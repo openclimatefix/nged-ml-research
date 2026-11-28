@@ -166,7 +166,7 @@ def net(
         arm_a=a,
         arm_b=b,
         wld=wld,
-        slc="in_force",
+        slc=common.VISIBLE_SLICE,
         metric="crps",
         prims=prims,
     )
@@ -205,7 +205,7 @@ def screen_in_force(
             arm_a=arm,
             arm_b=None,
             wld="train_family",
-            slc="in_force",
+            slc=common.VISIBLE_SLICE,
             metric=metric,
             prims=prims,
         )
@@ -258,16 +258,16 @@ def scenario_tables(
 def phase0_readings(*, out: Path | None = None) -> dict[str, Any]:
     """Return what Phase 0 and the gate wrote that the page reports beside the readings.
 
-    These are the survival curve's error against the generator's at each checkpoint, A1's table
-    (false alarms, miss rate and signed age bias by true age band), and the gate's depth ratios by
-    age band. A missing file reads as None.
+    These are the survival curve's error against the generator's at each checkpoint, the age head's
+    Phase 0 check (S1, S2, and S3), and the gate's depth ratios by age band. A missing file reads as
+    None.
     """
     root = out if out is not None else common.OUT
-    found: dict[str, Any] = {"curves": {}, "a1": {}, "gate_depth_ratio_by_band": None}
+    found: dict[str, Any] = {"curves": {}, "age_head": {}, "gate_depth_ratio_by_band": None}
     for path in sorted((root / "curves").glob("*.json")):
         found["curves"][path.stem] = json.loads(path.read_text())  # ty: ignore[invalid-assignment]
-    for path in sorted((root / "a1").glob("20*.json")):
-        found["a1"][path.stem] = json.loads(path.read_text())  # ty: ignore[invalid-assignment]
+    for path in sorted((root / "agehead").glob("check_*.json")):
+        found["age_head"][path.stem] = json.loads(path.read_text())  # ty: ignore[invalid-assignment]
     for name in ("gate_passed.json", "gate_last_run.json"):
         gate_path = root / name
         if gate_path.exists():
@@ -321,9 +321,9 @@ def compute_report(
         if drop_ld
         else kw
     )
-    c1 = contrast(**kw, a=s_star, b=common.ARM_M1, wld="train_family", slc="in_force")
-    c2 = contrast(**kw, a=s_star, b="LP", wld="train_family", slc="in_force")
-    c3 = contrast(**kw, a=s_star, b=common.ARM_W0, wld="train_family", slc="in_force")
+    c1 = contrast(**kw, a=s_star, b=common.ARM_M1, wld="train_family", slc=common.VISIBLE_SLICE)
+    c2 = contrast(**kw, a=s_star, b="LP", wld="train_family", slc=common.VISIBLE_SLICE)
+    c3 = contrast(**kw, a=s_star, b=common.ARM_W0, wld="train_family", slc=common.VISIBLE_SLICE)
     v1 = contrast(
         **kw,
         a=s_star,
@@ -336,7 +336,7 @@ def compute_report(
     n1 = net(**kw, a=s_star, b=common.ARM_M1, q=common.Q_MAIN)
     n3 = net(**kw, a=s_star, b=common.ARM_W0, q=common.Q_MAIN)
     held = {
-        name: contrast(**kw, a=s_star, b=other, wld="held_out", slc="in_force")
+        name: contrast(**kw, a=s_star, b=other, wld="held_out", slc=common.VISIBLE_SLICE)
         for name, other in (("C2", "LP"), ("C3", common.ARM_W0))
     }
     held_agrees = all(
@@ -365,8 +365,9 @@ def compute_report(
         a=s_star,
         b=common.ARM_M1,
         wld="train_family",
-        slc="in_force",
+        slc=common.VISIBLE_SLICE,
     )
+    prims0 = score.primary_indices(group="all14", labels=labels)
     report: dict = {
         "s_star": s_star,
         "C1": reading_dict(r=c1),
@@ -396,16 +397,18 @@ def compute_report(
     }
     report["report_only"] = {
         "W0_minus_M1": reading_dict(
-            r=contrast(**kw, a=common.ARM_W0, b=common.ARM_M1, wld="train_family", slc="in_force")
+            r=contrast(
+                **kw, a=common.ARM_W0, b=common.ARM_M1, wld="train_family", slc=common.VISIBLE_SLICE
+            )
         ),
         "LR_minus_LM": reading_dict(
-            r=contrast(**kw, a="LR", b="LM", wld="train_family", slc="in_force")
+            r=contrast(**kw, a="LR", b="LM", wld="train_family", slc=common.VISIBLE_SLICE)
         ),
         "LR_minus_LM_held_out": reading_dict(
-            r=contrast(**kw, a="LR", b="LM", wld="held_out", slc="in_force")
+            r=contrast(**kw, a="LR", b="LM", wld="held_out", slc=common.VISIBLE_SLICE)
         ),
         "LM_minus_LD": reading_dict(
-            r=contrast(**ld_kw, a="LM", b="LD", wld="train_family", slc="in_force")
+            r=contrast(**ld_kw, a="LM", b="LD", wld="train_family", slc=common.VISIBLE_SLICE)
         ),
         "C1_scaled": reading_dict(
             r=contrast(
@@ -413,18 +416,28 @@ def compute_report(
                 a=s_star,
                 b=common.ARM_M1,
                 wld="train_family",
-                slc="in_force",
+                slc=common.VISIBLE_SLICE,
                 metric="crps_scaled",
             )
         ),
         "C1_nmae": reading_dict(
             r=contrast(
-                **kw, a=s_star, b=common.ARM_M1, wld="train_family", slc="in_force", metric="nmae"
+                **kw,
+                a=s_star,
+                b=common.ARM_M1,
+                wld="train_family",
+                slc=common.VISIBLE_SLICE,
+                metric="nmae",
             )
         ),
         "C3_nmae": reading_dict(
             r=contrast(
-                **kw, a=s_star, b=common.ARM_W0, wld="train_family", slc="in_force", metric="nmae"
+                **kw,
+                a=s_star,
+                b=common.ARM_W0,
+                wld="train_family",
+                slc=common.VISIBLE_SLICE,
+                metric="nmae",
             )
         ),
     }
@@ -435,7 +448,7 @@ def compute_report(
                 a=sel,
                 b=common.ARM_M1,
                 wld="train_family",
-                slc="in_force",
+                slc=common.VISIBLE_SLICE,
             )
         )
     # B6: LM and LR can gain over LP by spreading the forecast, not by timing the end. Report C2 split
@@ -443,14 +456,21 @@ def compute_report(
     report["report_only"]["spread_check"] = {
         sel: {
             "C2_crps": reading_dict(
-                r=contrast(**kw, a=sel, b="LP", wld="train_family", slc="in_force")
+                r=contrast(**kw, a=sel, b="LP", wld="train_family", slc=common.VISIBLE_SLICE)
             ),
             "C2_nmae_of_median": reading_dict(
-                r=contrast(**kw, a=sel, b="LP", wld="train_family", slc="in_force", metric="nmae")
+                r=contrast(
+                    **kw, a=sel, b="LP", wld="train_family", slc=common.VISIBLE_SLICE, metric="nmae"
+                )
             ),
             "C2_cover90": reading_dict(
                 r=contrast(
-                    **kw, a=sel, b="LP", wld="train_family", slc="in_force", metric="cover90"
+                    **kw,
+                    a=sel,
+                    b="LP",
+                    wld="train_family",
+                    slc=common.VISIBLE_SLICE,
+                    metric="cover90",
                 )
             ),
         }
@@ -460,11 +480,41 @@ def compute_report(
     report["scenario_tables"] = scenario_tables(
         tables=tables, months=months, seeds=seeds, labels=labels, drop_ld=drop_ld
     )
+    report["older_than_history"] = {
+        "note": "report-only: shifts older than the 14 history days, expected null",
+        "n_rows_share": float(
+            sum(
+                tables[(m, s)][s_star]["train_family"][common.OLDER_SLICE]["n"][prims0].sum()
+                for m in months
+                for s in seeds
+            )
+            / max(
+                sum(
+                    tables[(m, s)][s_star]["train_family"]["in_force"]["n"][prims0].sum()
+                    for m in months
+                    for s in seeds
+                ),
+                1,
+            )
+        ),
+        **{
+            k: reading_dict(
+                r=contrast(**kw, a=s_star, b=b, wld="train_family", slc=common.OLDER_SLICE)
+            )
+            for k, b in (("C1", common.ARM_M1), ("C2", "LP"), ("C3", common.ARM_W0))
+        },
+    }
+    report["all_in_force"] = {
+        k: reading_dict(r=contrast(**kw, a=s_star, b=b, wld="train_family", slc="in_force"))
+        for k, b in (("C1", common.ARM_M1), ("C2", "LP"), ("C3", common.ARM_W0))
+    }
     report["phase0"] = phase0_readings()
     report["by_group"] = {
         g: {
             k: reading_dict(
-                r=contrast(**kw, a=s_star, b=b, wld="train_family", slc="in_force", group=g)
+                r=contrast(
+                    **kw, a=s_star, b=b, wld="train_family", slc=common.VISIBLE_SLICE, group=g
+                )
             )
             for k, b in (("C1", common.ARM_M1), ("C2", "LP"), ("C3", common.ARM_W0))
         }
@@ -494,7 +544,9 @@ def compute_report(
     }
     report["leave_one_primary_out"] = {
         lab: {
-            k: contrast(**kw, a=s_star, b=b, wld="train_family", slc="in_force", drop=(lab,)).point
+            k: contrast(
+                **kw, a=s_star, b=b, wld="train_family", slc=common.VISIBLE_SLICE, drop=(lab,)
+            ).point
             for k, b in (("C1", common.ARM_M1), ("C2", "LP"), ("C3", common.ARM_W0))
         }
         for lab in common.GROUP_OF_PRIMARY["all14"]
@@ -506,19 +558,21 @@ def compute_report(
                 a=s_star,
                 b=b,
                 wld="train_family",
-                slc="in_force",
+                slc=common.VISIBLE_SLICE,
             ).point
             for k, b in (("C1", common.ARM_M1), ("C2", "LP"), ("C3", common.ARM_W0))
         }
         for m in months
     }
     report["without_d5"] = {
-        k: contrast(**kw, a=s_star, b=b, wld="train_family", slc="in_force", drop=("D5",)).point
+        k: contrast(
+            **kw, a=s_star, b=b, wld="train_family", slc=common.VISIBLE_SLICE, drop=("D5",)
+        ).point
         for k, b in (("C1", common.ARM_M1), ("C2", "LP"), ("C3", common.ARM_W0))
     }
     report["eight_with_and_without_d8"] = {
         g: contrast(
-            **kw, a=s_star, b=common.ARM_M1, wld="train_family", slc="in_force", group=g
+            **kw, a=s_star, b=common.ARM_M1, wld="train_family", slc=common.VISIBLE_SLICE, group=g
         ).point
         for g in ("eight", "eight_no_d8")
     }
@@ -634,12 +688,17 @@ def render(*, report: dict) -> str:
     p0 = report["phase0"]
     for month, c in p0["curves"].items():  # ty: ignore[unresolved-attribute]
         lines.append(f"curve error {month}: worst {c.get('worst')}, ok {c.get('error_ok')}")
-    for month, a in p0["a1"].items():  # ty: ignore[unresolved-attribute]
+    for name, a in p0["age_head"].items():  # ty: ignore[unresolved-attribute]
         lines.append(
-            f"A1 {month}: tuned z {a.get('tuned_z')}, false alarms on real rows "
-            f"{a.get('false_alarm_real_all_rows')}, miss rate 3 to 10 days "
-            f"{a.get('miss_rate_true_age_3_to_10_days')}, signed age bias {a.get('age_bias_days')}"
+            f"age head {name}: S1 {a.get('s1_mae_days')} days, S2 {a.get('s2_auc')}, "
+            f"S3 {a.get('s3_false_alarm')}, passed {a.get('passed')}"
         )
+    older = report["older_than_history"]
+    lines.append(
+        "older than the history (report only): "
+        + ", ".join(f"{k} {older[k]['point']:+.3f}" for k in ("C1", "C2", "C3"))
+        + f", share of in-force rows {older['n_rows_share']:.3f}"
+    )
     lines.append(f"gate depth ratio by age band: {p0['gate_depth_ratio_by_band']}")
     return "\n".join(lines)
 

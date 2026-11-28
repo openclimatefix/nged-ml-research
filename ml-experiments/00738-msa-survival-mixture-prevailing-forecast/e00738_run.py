@@ -1,7 +1,7 @@
 # ruff: noqa: E501
 """The one entry point of experiment 738: one function per stage, started by `run.sh` or `run_workers.sh`.
 
-Stages in run order: `phase0` (worlds, curves, the A1 table, the stratum check, the gallery),
+Stages in run order: `phase0` (curves, the stratum check, the gallery, the age head check),
 `review-mark`, `smoke-fit`, `smoke-predict`, `smoke-collect`, `screen-fits` (fits, then predictions
 of the 4 screen folds at seed 0), `gate`, `gate-remedy`, `screen-score`, `full-fits`, `predict`,
 `score`, `members`, `protocol`, `report`, and `figures`. A stage needs the marker of the stage before
@@ -211,8 +211,8 @@ def sub_predict(
 
 def stage_one_task(*, args: argparse.Namespace) -> None:
     """Run one fit or prediction job in this process; the parent process started it for this job alone."""
-    if args.kind == "a1":
-        task_a1_fold(month=args.month)
+    if args.kind == "age_rows":
+        task_age_rows(month=args.month)
     elif args.kind == "fit":
         task_fit(arm=args.arm, month=args.month, seed=args.seed, device=args.device)
     else:
@@ -316,200 +316,35 @@ def task_strata_check() -> None:
         raise AssertionError(msg)
 
 
-def task_a1_table(*, month: str) -> None:  # noqa: PLR0915 - one linear Phase 0 report
-    """Print A1's accuracy by true age band and its false-alarm share, on a training world and on the real record (no fit needed)."""
+AGE_ROW_PASSES: tuple[int, ...] = (0, 1, 2, 3, 4, 5, 6)
+"""The training-space world passes of the age head's rows: pass 0 is held out, the others fit it."""
+TRANSFER_STRIDE: int = 6
+"""Half-hours between the origins taken inside a real transfer (3 hours)."""
+
+
+def history_rows(
+    *, tr: Any, source: Any, prim: np.ndarray, cc: np.ndarray, noise: float
+) -> np.ndarray:
+    """Return the age head's history-only inputs (N, `N_AGE_FEATURES`) at the given origins.
+
+    Args:
+        tr: Experiment 713's training module.
+        source: The source whose history power is read (injected or real).
+        prim: The Primary of each row.
+        cc: The origin index of each row.
+        noise: The fold's noise unit.
+    """
+    import e00738_model as lmdl
     import e00738_survival as surv
-    import e00738_train as train
-    import e00738_world as world
     import numpy as np
     import torch  # ty: ignore[unresolved-import]
 
-    data, tw, is_mw = load_fold(month=month, phase="train", device="cpu")
-    z = (data.clean - data.target_mean[:, None]) / data.target_std[:, None]
-    noise = surv.noise_unit_from_panel(z=z, cutoff_idx=data.cutoff_idx)
-    own_shifts = []
-    for p in range(16):
-        own_shifts.extend(
-            world.renewal_shifts(
-                space="train",
-                fit_seed=0,
-                month_idx=common.month_index(month=month),
-                pass_no=0,
-                primary=p,
-                window_start_idx=0,
-                window_end_idx=data.cutoff_idx,
-                is_mw=is_mw,
-            )
-        )
-    own = world.build_own(clean=data.clean, shifts=own_shifts, is_mw=is_mw)
-    sources = {
-        "injected": train.world_source(
-            base=tw.source,
-            clean=data.clean,
-            own=own,
-            target_mean=data.target_mean,
-            target_std=data.target_std,
-            device="cpu",
-        ),
-        "real": tw.source,
-    }
-    import e00713_train as tr  # ty: ignore[unresolved-import]
-
-    origins = np.arange(48 * 20 + 24, data.cutoff_idx - 48 * 3, 48 * 3)
-    prim, cc = np.meshgrid(np.arange(16), origins, indexing="ij")
-    prim, cc = prim.ravel(), cc.ravel()
     samples = tr.SampleSet(primary=prim, c_idx=cc, is_val=np.zeros(len(prim), bool))
-    hist: dict[str, tuple[np.ndarray, np.ndarray]] = {}
-    for name, src in sources.items():
-        power_rows, visible_rows = [], []
-        for start in range(0, len(prim), 512):
-            sel = np.arange(start, min(start + 512, len(prim)))
-            b = tr.batch_for(
-                source=src,
-                samples=samples,
-                index=sel,
-                lead=np.zeros(len(sel), int),
-                ensemble=False,
-                cut=10**9,
-                dropout=None,
-            )
-            power_rows.append(b.inputs.hist_power.numpy())
-            visible_rows.append(b.inputs.hist_visible.numpy())
-        hist[name] = (np.concatenate(power_rows), np.concatenate(visible_rows))
-    # A1's threshold is tuned on the real rows of the training period (this fold's cutoff is the
-    # earliest of the eight, so the rows lie in every fold's training window), never on a scoring
-    # month. These rows include the logged events, which overstates the false alarms slightly.
-    z_tuned, share_tuned = surv.tune_a1_z(
-        hist_power=hist["real"][0], visible=hist["real"][1], noise=noise
-    )
-    share_default = float(
-        (
-            surv.age_rule_a1(hist_power=hist["real"][0], visible=hist["real"][1], noise=noise) > 0
-        ).mean()
-    )
-    ages = {
-        name: surv.age_rule_a1(
-            hist_power=hp, visible=vis, noise=noise, z=z_tuned if z_tuned is not None else None
-        )
-        for name, (hp, vis) in hist.items()
-    }
-    by_prim = {p: [s for s in own_shifts if s.primary == p] for p in range(16)}
-    true_age = np.full(len(prim), -1.0)
-    since_end = np.full(len(prim), 1e9)
-    for i, (p, c) in enumerate(zip(prim, cc, strict=True)):
-        for s in by_prim[int(p)]:
-            if s.onset_idx <= c < s.end_idx:
-                true_age[i] = (c - s.onset_idx) / world.PER_DAY
-            elif c >= s.end_idx:
-                since_end[i] = min(since_end[i], (c - s.end_idx) / world.PER_DAY)
-    rows = {}
-    for band, lo, hi in common.A1_BANDS:
-        sel = (true_age >= lo) & (true_age < hi)
-        found = ages["injected"][sel]
-        rows[band] = {
-            "n": int(sel.sum()),
-            "share_zero": float((found == 0).mean()) if sel.any() else None,
-            "mean_abs_age_error": float(np.abs(found[found > 0] - true_age[sel][found > 0]).mean())
-            if (found > 0).any()
-            else None,
-            "mean_signed_age_error": float((found[found > 0] - true_age[sel][found > 0]).mean())
-            if (found > 0).any()
-            else None,
-        }
-    free = (true_age < 0) & (since_end > 15.0)
-    rows["false_alarm_injected_event_free"] = float((ages["injected"][free] > 0).mean())
-    rows["false_alarm_real_all_rows"] = float((ages["real"] > 0).mean())
-    rows["false_alarm_real_at_default_z"] = share_default
-    rows["default_z"] = common.A1_Z
-    rows["tuned_z"] = z_tuned
-    rows["bar_ok"] = z_tuned is not None and share_tuned <= common.A1_FALSE_ALARM_MAX
-    seen = (true_age >= 0) & (ages["injected"] > 0)
-    bias = float((ages["injected"][seen] - true_age[seen]).mean()) if seen.any() else None
-    rows["age_bias_days"] = bias
-    rows["age_bias_bar_days"] = common.A1_BIAS_MAX_DAYS
-    rows["age_bias_exceeds_bar"] = bias is not None and abs(bias) > common.A1_BIAS_MAX_DAYS
-    rows["noise_unit"] = noise
-    del torch
-    pooled = (true_age >= 3.0) & (true_age < 11.0)
-    miss_3_10 = float((ages["injected"][pooled] == 0).mean()) if pooled.any() else float("nan")
-    rows["miss_rate_by_true_age_band"] = {
-        band: rows[band]["share_zero"] for band, _, _ in common.A1_BANDS
-    }
-    rows["miss_rate_true_age_3_to_10_days"] = miss_3_10
-    common.atomic_json(obj=rows, path=common.OUT / "a1" / f"{month}.json")
-    print(json.dumps(rows, indent=1), flush=True)
-    a1_decide(
-        z_tuned=z_tuned,
-        share_tuned=share_tuned,
-        miss_3_10=miss_3_10,
-        month=month,
-        noise=noise,
-    )
-
-
-def a1_decide(
-    *,
-    z_tuned: float | None,
-    share_tuned: float,
-    miss_3_10: float,
-    month: str,
-    noise: float,
-    out: Path | None = None,
-) -> None:
-    """Stop Phase 0 when A1's tuning fails, and write the threshold file only when both limits hold.
-
-    Raises:
-        RuntimeError: When no threshold meets the false-alarm bar, or the miss rate on shifts with a
-            true age of 3 to 10 days is over the limit.
-    """
-    root = out if out is not None else common.OUT
-    if z_tuned is None:
-        msg = (
-            f"A1 cannot reach a false-alarm share of {common.A1_FALSE_ALARM_MAX} on the training "
-            f"rows at any threshold of the grid (share {share_tuned:.3f} at the largest). "
-            "Stop and report to the coordinator."
-        )
-        raise RuntimeError(msg)
-    if not miss_3_10 <= common.A1_MISS_MAX_3_10:
-        msg = (
-            f"A1 at the tuned threshold {z_tuned} misses {miss_3_10:.2f} of the shifts of 3 to 10 "
-            f"days, over the {common.A1_MISS_MAX_3_10} limit. Stop and report to the coordinator."
-        )
-        raise RuntimeError(msg)
-    common.atomic_json(
-        obj={
-            "z": z_tuned,
-            "false_alarm_share": share_tuned,
-            "tuned_on_fold": month,
-            "noise_unit": noise,
-            "miss_rate_true_age_3_to_10_days": miss_3_10,
-        },
-        path=root / common.A1_THRESHOLD_FILE,
-    )
-
-
-def task_a1_fold(*, month: str) -> None:
-    """Write the false-alarm share of the tuned threshold on one fold's own training rows (a child process only).
-
-    The rows are the real rows before the fold's cutoff, in the fold's own noise unit, so no scoring
-    month and no holdout row is read. They include logged events, which overstates the share.
-    """
-    import e00713_train as tr  # ty: ignore[unresolved-import]
-    import e00738_survival as surv
-    import numpy as np
-
-    data, tw, _ = load_fold(month=month, phase="train", device="cpu")
-    z = (data.clean - data.target_mean[:, None]) / data.target_std[:, None]
-    noise = surv.noise_unit_from_panel(z=z, cutoff_idx=data.cutoff_idx)
-    origins = np.arange(48 * 20 + 24, data.cutoff_idx - 48 * 3, 48 * 3)
-    prim, cc = np.meshgrid(np.arange(16), origins, indexing="ij")
-    prim, cc = prim.ravel(), cc.ravel()
-    samples = tr.SampleSet(primary=prim, c_idx=cc, is_val=np.zeros(len(prim), bool))
-    ages = []
+    out = []
     for start in range(0, len(prim), 512):
         sel = np.arange(start, min(start + 512, len(prim)))
         b = tr.batch_for(
-            source=tw.source,
+            source=source,
             samples=samples,
             index=sel,
             lead=np.zeros(len(sel), int),
@@ -517,69 +352,199 @@ def task_a1_fold(*, month: str) -> None:
             cut=10**9,
             dropout=None,
         )
-        ages.append(
-            surv.age_rule_a1(
-                hist_power=b.inputs.hist_power.numpy(),
-                visible=b.inputs.hist_visible.numpy(),
-                noise=noise,
-                z=surv.a1_threshold(),
-            )
+        power, visible = b.inputs.hist_power.numpy(), b.inputs.hist_visible.numpy()
+        soft = surv.soft_features(hist_power=power, visible=visible, noise=noise)
+        x = lmdl.history_inputs(
+            hist_power=b.inputs.hist_power,
+            hist_visible=b.inputs.hist_visible,
+            primary=b.inputs.primary,
+            soft=torch.from_numpy(soft),
         )
-    found = np.concatenate(ages)
-    common.atomic_json(
-        obj={
-            "month": month,
-            "rows": int(found.size),
-            "flagged": int((found > 0).sum()),
-            "share": float((found > 0).mean()),
-            "noise_unit": noise,
-            "z": surv.a1_threshold(),
-        },
-        path=common.OUT / "a1" / f"fold_{month}.json",
-    )
+        out.append(x.numpy())
+    return np.concatenate(out)
 
 
-def a1_fold_verdict(*, rows: list[dict]) -> dict:
-    """Return the per-fold and pooled false-alarm shares, and raise when a limit is broken.
+def real_transfer_origins(*, ids: np.ndarray, lo: int, hi: int) -> dict[str, np.ndarray]:
+    """Return the origins inside the 66 hand-filtered real transfers, on the Primaries they touch.
 
     Args:
-        rows: One record per fold with `month`, `rows`, `flagged`, and `share`.
+        ids: The `time_series_id` of each Primary in `primary` order.
+        lo: The first origin index a row may have.
+        hi: The first origin index a row may not have.
 
-    Raises:
-        RuntimeError: When any fold is above `A1_FOLD_FALSE_ALARM_MAX` or the pooled share is above
-            `A1_FALSE_ALARM_MAX`.
+    Returns:
+        `prim`, `c` (origin index), and `age` (days since the transfer's onset) of each row, and
+        `daily_inside` is not included: the caller marks the daily rows inside a transfer.
     """
-    pooled = sum(r["flagged"] for r in rows) / max(sum(r["rows"] for r in rows), 1)
-    worst = max(rows, key=lambda r: r["share"])
-    table = {
-        "by_fold": {r["month"]: r["share"] for r in rows},
-        "pooled": pooled,
-        "worst_fold": worst["month"],
+    import e00738_world as world
+    import numpy as np
+    import polars as pl
+    from studies.sources import ML_EXPERIMENTS_DATA_DIR
+
+    table = pl.read_parquet(ML_EXPERIMENTS_DATA_DIR / world.REAL_TRANSFERS_FILE)
+    prims, cs, ages, spans = [], [], [], []
+    for row in table.iter_rows(named=True):
+        series = {int(v) for v in str(row["series"]).split(",")}
+        for p, ts in enumerate(ids):
+            if int(ts) not in series:
+                continue
+            spans.append((p, int(row["onset"]), int(row["end"])))
+            for c in range(int(row["onset"]), int(row["end"]), TRANSFER_STRIDE):
+                if lo <= c < hi:
+                    prims.append(p)
+                    cs.append(c)
+                    ages.append((c - int(row["onset"])) / world.PER_DAY)
+    return {
+        "prim": np.array(prims, dtype=np.int64),
+        "c": np.array(cs, dtype=np.int64),
+        "age": np.array(ages),
+        "spans": np.array(spans, dtype=np.int64).reshape(-1, 3),
     }
-    if worst["share"] > common.A1_FOLD_FALSE_ALARM_MAX or pooled > common.A1_FALSE_ALARM_MAX:
+
+
+def task_age_rows(*, month: str) -> None:
+    """Build one fold's history-only inputs of the age head and write them to `agehead/rows_<month>.npz`.
+
+    The injected rows are the daily origins of `AGE_ROW_PASSES` training-space worlds, with the true
+    age class, true age, and depth in noise units. The real rows are the same origins on the real
+    record, and the transfer rows are origins every 3 hours inside the 66 real transfers. No fit.
+    """
+    import e00713_train as tr  # ty: ignore[unresolved-import]
+    import e00738_fit as fit
+    import e00738_survival as surv
+    import e00738_train as train
+    import numpy as np
+
+    data, tw, is_mw = load_fold(month=month, phase="train", device="cpu")
+    z = (data.clean - data.target_mean[:, None]) / data.target_std[:, None]
+    noise = surv.noise_unit_from_panel(z=z, cutoff_idx=data.cutoff_idx)
+    n_prim, grid_len = data.clean.shape
+    lo, hi = 48 * 20 + 24, data.cutoff_idx - 48 * 3
+    origins = np.arange(lo, hi, 48)
+    prim, cc = np.meshgrid(np.arange(n_prim), origins, indexing="ij")
+    prim, cc = prim.ravel(), cc.ravel()
+    arrays: dict[str, np.ndarray] = {"noise": np.array(noise)}
+    for pass_no in AGE_ROW_PASSES:
+        shifts = train.draw_shifts(
+            space="train",
+            fit_seed=0,
+            month=month,
+            pass_no=pass_no,
+            n_primaries=n_prim,
+            cutoff_idx=data.cutoff_idx,
+            is_mw=is_mw,
+        )
+        own = world_build_own(clean=data.clean, shifts=shifts, is_mw=is_mw)
+        src = train.world_source(
+            base=tw.source,
+            clean=data.clean,
+            own=own,
+            target_mean=data.target_mean,
+            target_std=data.target_std,
+            device="cpu",
+        )
+        grid = train.age_label_grid(shifts=shifts, n_primaries=n_prim, grid_len=grid_len)
+        label = grid[prim, cc].astype(np.int64)
+        true_age = np.full(len(prim), -1.0)
+        depth_noise = np.zeros(len(prim))
+        for s in shifts:
+            sel = (prim == s.primary) & (cc >= s.onset_idx) & (cc < s.end_idx)
+            true_age[sel] = (cc[sel] - s.onset_idx) / 48.0
+            depth_noise[sel] = s.depth / float(data.target_std[s.primary]) / noise
+        arrays[f"x_{pass_no}"] = history_rows(tr=tr, source=src, prim=prim, cc=cc, noise=noise)
+        arrays[f"label_{pass_no}"] = label
+        arrays[f"age_{pass_no}"] = true_age
+        arrays[f"depth_{pass_no}"] = depth_noise
+    ids = fit.site_table()["time_series_id"].to_numpy()
+    moves = real_transfer_origins(ids=ids, lo=lo, hi=hi)
+    inside = np.zeros(len(prim), dtype=bool)
+    for p, onset, end in moves["spans"]:
+        inside |= (prim == p) & (cc >= onset) & (cc < end)
+    arrays["real_x"] = history_rows(tr=tr, source=tw.source, prim=prim, cc=cc, noise=noise)
+    arrays["real_inside_transfer"] = inside
+    arrays["transfer_x"] = (
+        history_rows(tr=tr, source=tw.source, prim=moves["prim"], cc=moves["c"], noise=noise)
+        if moves["c"].size
+        else np.zeros((0, arrays["real_x"].shape[1]), dtype=np.float32)
+    )
+    arrays["transfer_age"] = moves["age"]
+    path = common.OUT / "agehead" / f"rows_{month}.npz"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp.npz")
+    np.savez_compressed(tmp, **arrays)  # ty: ignore[invalid-argument-type]
+    tmp.replace(path)
+
+
+def world_build_own(*, clean: Any, shifts: list, is_mw: Any) -> Any:
+    """Return the shift over capacity (16, grid) of a world's shifts."""
+    import e00738_world as world
+
+    return world.build_own(clean=clean, shifts=shifts, is_mw=is_mw)
+
+
+def task_age_head_check() -> None:
+    """Fit the age head on the training fold's injected rows, and write S1, S2, S3, and the transfer table.
+
+    The head is fit on passes 1 to 6 of the first screen fold (2025-11). S1 and S2 are read on that
+    fold's pass 0 and on the last fold's pass 0. S3 is read on every fold's real rows. A failed rule
+    raises, so the stage stops before any GPU fit.
+    """
+    import e00738_agehead as ah
+    import numpy as np
+
+    train_month, last_month = common.FOLDS[0], common.FOLDS[-1]
+    rows = {m: np.load(common.OUT / "agehead" / f"rows_{m}.npz") for m in common.FOLDS}
+    fit_passes = [p for p in AGE_ROW_PASSES if p != 0]
+    x = np.concatenate([rows[train_month][f"x_{p}"] for p in fit_passes])
+    y = np.concatenate([rows[train_month][f"label_{p}"] for p in fit_passes])
+    head = ah.train_head(x=x, label=y)
+    held: dict[str, dict] = {}
+    for m in (train_month, last_month):
+        r = rows[m]
+        held[f"{m}_pass0"] = ah.evaluate(
+            pi_inj=ah.probabilities(head=head, x=r["x_0"]),
+            true_age=r["age_0"],
+            depth_noise=r["depth_0"],
+            label=r["label_0"],
+            pi_real=ah.probabilities(head=head, x=r["real_x"]),
+        )
+    flagged, total, by_fold = 0, 0, {}
+    for m in common.FOLDS:
+        p_vis = ah.probabilities(head=head, x=rows[m]["real_x"])[:, ah.VISIBLE_CLASSES].sum(axis=1)
+        by_fold[m] = float((p_vis > 0.5).mean())
+        flagged += int((p_vis > 0.5).sum())
+        total += int(p_vis.size)
+    result = ah.verdict(held=held, s3_by_fold=by_fold, s3_pooled=flagged / max(total, 1))
+    r = rows[train_month]
+    outside = ~r["real_inside_transfer"]
+    result["held_out_sets"] = held
+    result["real_transfers"] = ah.transfer_table(
+        pi_inside=ah.probabilities(head=head, x=r["transfer_x"]),
+        age_inside=r["transfer_age"],
+        pi_outside=ah.probabilities(head=head, x=r["real_x"][outside]),
+    )
+    result["s1_mae_days"] = {k: v["s1_mae_days"] for k, v in held.items()}
+    result["s2_auc"] = {k: v["s2_auc"] for k, v in held.items()}
+    result["s3_false_alarm"] = result["s3"]["pooled"]
+    result["train_rows"] = len(y)
+    common.atomic_json(obj=result, path=common.OUT / "agehead" / f"check_{train_month}.json")
+    print(json.dumps(result, indent=1), flush=True)
+    if not result["passed"]:
         msg = (
-            f"A1's false-alarm share at the tuned threshold is {worst['share']:.3f} in fold "
-            f"{worst['month']} (limit {common.A1_FOLD_FALSE_ALARM_MAX}), pooled {pooled:.3f} "
-            f"(limit {common.A1_FALSE_ALARM_MAX}). Stop and report to the coordinator."
+            "the age head fails a Phase 0 rule: "
+            f"S1 {result['s1']['passed']}, S2 {result['s2']['passed']}, S3 {result['s3']['passed']}. "
+            "Stop and report to the coordinator."
         )
         raise RuntimeError(msg)
-    return table
 
 
-def task_a1_folds() -> None:
-    """Run the false-alarm check of the tuned threshold on all 8 folds, one child process per fold, and print the table."""
+def task_age_rows_folds() -> None:
+    """Build the age head's rows of all 8 folds, one child process per fold (experiment 713 reads its month at import)."""
     for month in common.FOLDS:
         phases.run_child(
-            argv=child_argv(kind="a1", month=month, seed=0, device="cpu"),
+            argv=child_argv(kind="age_rows", month=month, seed=0, device="cpu"),
             env=phases.child_env(month=month, phase="train"),
         )
-    rows = [json.loads((common.OUT / "a1" / f"fold_{m}.json").read_text()) for m in common.FOLDS]
-    try:
-        table = a1_fold_verdict(rows=rows)
-    finally:
-        print("A1 false-alarm share by fold:", {r["month"]: round(r["share"], 3) for r in rows})
-    common.atomic_json(obj=table, path=common.OUT / "a1" / "folds.json")
-    print(json.dumps(table, indent=1), flush=True)
 
 
 def task_gallery(*, month: str) -> None:
@@ -653,11 +618,11 @@ def finish_stage(*, name: str, tasks: list[str]) -> None:
 
 
 def stage_phase0(*, args: argparse.Namespace) -> None:
-    """Curves, the A1 table, the stratum check, and the gallery; then print the projection."""
+    """Curves, the stratum check, the gallery, and the age head check; then print the projection."""
     jobs: list[tuple[str, dict[str, Any]]] = [("strata_check", {})]
     jobs += [(f"curves_{m}", {"month": m}) for m in common.FOLDS]
-    jobs += [("a1_table_2025-11", {"month": "2025-11"}), ("gallery_2025-11", {"month": "2025-11"})]
-    jobs += [("a1_folds", {})]
+    jobs += [("gallery_2025-11", {"month": "2025-11"})]
+    jobs += [("age_rows", {}), ("age_head_check", {})]
 
     # a task's name selects its function, so each job carries its own callable
     failed = 0
@@ -666,10 +631,10 @@ def stage_phase0(*, args: argparse.Namespace) -> None:
         fn = (
             task_strata_check
             if name == "strata_check"
-            else task_a1_folds
-            if name == "a1_folds"
-            else task_a1_table
-            if name.startswith("a1")
+            else task_age_rows_folds
+            if name == "age_rows"
+            else task_age_head_check
+            if name == "age_head_check"
             else task_gallery
             if name.startswith("gallery")
             else task_curves
@@ -860,22 +825,6 @@ def screen_shifts(*, month: str):  # noqa: ANN201
     )
 
 
-def a1_age_bias() -> dict[str, object]:
-    """Return A1's mean signed age error that Phase 0 recorded, and whether it is over the 1-day bar.
-
-    A1's age is not changed. A bias over the bar is stated here so that a reader of the gate and of
-    every reading that rests on the survival ratio sees it.
-
-    Returns:
-        The bias in days by fold (None when Phase 0 wrote no table), and `exceeds_bar`.
-    """
-    found: dict[str, float | None] = {}
-    for path in sorted((common.OUT / "a1").glob("*.json")):
-        found[path.stem] = json.loads(path.read_text()).get("age_bias_days")
-    exceeds = any(v is not None and abs(v) > common.A1_BIAS_MAX_DAYS for v in found.values())
-    return {"by_fold": found, "bar_days": common.A1_BIAS_MAX_DAYS, "exceeds_bar": exceeds}
-
-
 def gate_discounts() -> dict[str, float]:
     """Return the survival discounts of a correct lead-free head, from the first screen fold's empirical curve."""
     import e00650_common as c650  # ty: ignore[unresolved-import]
@@ -906,8 +855,8 @@ def stage_gate() -> None:
     import polars as pl
 
     total = {
-        "num": 0.0, "den": 0.0, "num_seen": 0.0, "den_seen": 0.0,
-        "m1_num": 0.0, "m1_num_seen": 0.0, "rows": 0, "rows_seen": 0,
+        "num": 0.0, "den": 0.0, "num_visible": 0.0, "den_visible": 0.0,
+        "m1_num": 0.0, "m1_num_visible": 0.0, "rows": 0, "rows_visible": 0,
     }  # fmt: skip
     ratios: list[float] = []
     by_band: dict[str, list[float]] = {}
@@ -932,25 +881,26 @@ def stage_gate() -> None:
             for band, vals in got["depth_bands"].items():
                 by_band.setdefault(band, []).extend(vals)
     discounts = gate_discounts()
-    m1_follow = total["m1_num_seen"] / total["den_seen"] if total["den_seen"] > 0 else 0.0
+    m1_follow = total["m1_num_visible"] / total["den_visible"] if total["den_visible"] > 0 else 0.0
     record = gate.evaluate(
         oracle={
             "midday": gate.oracle_follow_synthetic(onset_half_hour_of_day=24),
             "midnight": gate.oracle_follow_synthetic(onset_half_hour_of_day=0),
         },
-        lp_follow=total["num_seen"] / total["den_seen"] if total["den_seen"] > 0 else float("nan"),
+        lp_follow=total["num_visible"] / total["den_visible"]
+        if total["den_visible"] > 0
+        else float("nan"),
         lp_follow_all_far=total["num"] / total["den"] if total["den"] > 0 else float("nan"),
         depth_ratio=float(np.median(ratios)) if ratios else float("nan"),
         m1_follow=m1_follow,
         discount_follow=discounts["check2"],
         discount_depth=discounts["check3"],
         diagnostics={
-            "a1_age_bias_days": a1_age_bias(),
             "m1_follow_all_far_rows": total["m1_num"] / total["den"] if total["den"] > 0 else None,
             "depth_ratio_by_band": {k: float(np.median(v)) for k, v in by_band.items()},
             "far_rows_lead_1_2": total["rows"],
-            "far_rows_a1_sees": total["rows_seen"],
-            "share_of_far_rows_a1_sees": total["rows_seen"] / max(total["rows"], 1),
+            "far_rows_visible": total["rows_visible"],
+            "share_of_far_rows_visible": total["rows_visible"] / max(total["rows"], 1),
         },
     )
     decision = gate.write_gate(
@@ -1274,7 +1224,7 @@ def parse_args(*, argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--worker", type=int, default=0)
     p.add_argument("--of", type=int, default=1)
     p.add_argument("--device", default="cuda")
-    p.add_argument("--kind", choices=("fit", "predict", "a1"), help="one-task only")
+    p.add_argument("--kind", choices=("fit", "predict", "age_rows"), help="one-task only")
     p.add_argument("--arm", help="one-task fit only")
     p.add_argument("--month", help="one-task only")
     p.add_argument("--seed", type=int, default=0, help="one-task only")

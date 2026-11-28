@@ -269,7 +269,7 @@ def test_depth_ratio_table_takes_the_median_by_age_band() -> None:
     true = np.full(5, 0.1)
     share = np.array([0.08, 0.06, 0.09, 0.05, 0.02])
     seen = np.array([True, True, True, True, False])
-    t = gate.depth_ratio_table(depth_share=share, true_depth=true, age=age, seen=seen)
+    t = gate.depth_ratio_table(depth_share=share, true_depth=true, age=age, visible=seen)
     assert t["3-5"] == pytest.approx(0.7)
     assert t["6-10"] == pytest.approx(0.9)
     assert t["11-15"] == pytest.approx(0.5)

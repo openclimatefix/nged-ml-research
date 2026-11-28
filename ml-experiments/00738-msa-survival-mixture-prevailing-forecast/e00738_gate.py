@@ -7,16 +7,18 @@ Three checks must pass:
    through the scorer, at a mid-day onset as well as at midnight.
 2. LP adds at least 0.75 of the depth that `M1` leaves unfollowed, of a shift that is in force and
    far from its end, to the median at lead days 1 and 2 (zero-based), beyond `M1`'s median, on the
-   rows where A1 sees the shift (A1's age is above zero). `M1` already follows a share f of the
-   shift on its own (its median on the injected panel minus its median on the real panel, over the
-   true depth, on the same rows), so a perfect head adds 1 - f. The bar is 0.75 (1 - f). The share
-   over all far rows is recorded as a diagnostic, because A1 cannot see a shift older than its
-   14-day history.
+   rows where the shift is visible: its true age is 3 to 13 days, so the shift has entered the
+   history rows and started within the 14 history days. `M1` already follows a share f of the shift
+   on its own (its median on the injected panel minus its median on the real panel, over the true
+   depth, on the same rows), so a perfect head adds 1 - f. The bar is 0.75 (1 - f). The share over
+   all far rows is recorded as a diagnostic, because no head can see a shift older than the history.
 3. The depth head's median depth divided by the true depth is at least 0.7 (1 - f) on shifts of 3 to
-   10 days, where A1 sees the shift.
+   10 days.
 
 Both bars are also multiplied by the mean survival ratio that a correct lead-free head carries over
-the 14 training leads (`survival_discount`), because LP's one depth per history cannot exceed that.
+the 14 training leads (`survival_discount`), because LP's one depth per history cannot exceed that,
+and by `SEPARABLE_MASS`, the share of the depth-weighted mass of the injected shifts that lies at 2
+noise units or more, because no head can find a shift below that.
 
 A first failure sets the remedy flag (cap 120, patience 15 for every head fit) and the 4 screen LP
 fits run again once. A second failure exits with code 5 and nothing else may run. No worker waives it.
@@ -93,7 +95,7 @@ def decide(*, passed: bool, remedy_done: bool) -> str:
 
 
 def depth_ratio_table(
-    *, depth_share: np.ndarray, true_depth: np.ndarray, age: np.ndarray, seen: np.ndarray
+    *, depth_share: np.ndarray, true_depth: np.ndarray, age: np.ndarray, visible: np.ndarray
 ) -> dict[str, float]:
     """Return the median of the head's depth over the true depth, by band of true age.
 
@@ -101,7 +103,7 @@ def depth_ratio_table(
         depth_share: The head's signed depth over capacity at each in-force sample.
         true_depth: The shift's signed depth over capacity at each sample.
         age: The true age in days at each sample.
-        seen: Whether A1 sees the shift (its age is above zero).
+        visible: Whether the shift is visible (its true age is under 14 days).
 
     Returns:
         The median ratio per band (NaN for an empty band), plus `3-10` for the gate.
@@ -109,15 +111,15 @@ def depth_ratio_table(
     out: dict[str, float] = {}
     ratio = depth_share / true_depth
     for name, lo, hi in DEPTH_BANDS:
-        sel = seen & (age >= lo) & (age < hi)
+        sel = visible & (age >= lo) & (age < hi)
         out[name] = float(np.median(ratio[sel])) if sel.any() else float("nan")
-    sel = seen & (age >= 3.0) & (age < 11.0)
+    sel = visible & (age >= 3.0) & (age < 11.0)
     out["3-10"] = float(np.median(ratio[sel])) if sel.any() else float("nan")
     return out
 
 
-CHECK2_AGES: Final[tuple[float, float]] = (2.0, 16.0)
-"""The ages in days at which A1 sees a shift, for the discount of check 2."""
+CHECK2_AGES: Final[tuple[float, float]] = (3.0, 13.0)
+"""The true ages in days of the visible shifts of check 2, for its discount."""
 CHECK3_AGES: Final[tuple[float, float]] = (3.0, 10.0)
 """The ages in days of the shifts of check 3."""
 
@@ -147,21 +149,28 @@ def survival_discount(
 
 
 def follow_bars(
-    *, m1_follow: float, discount_follow: float = 1.0, discount_depth: float = 1.0
+    *,
+    m1_follow: float,
+    discount_follow: float = 1.0,
+    discount_depth: float = 1.0,
+    separable: float = common.SEPARABLE_MASS,
 ) -> dict[str, float]:
     """Return the bars of checks 2 and 3 for `M1`'s own follow share, with the derivation.
 
     A perfect head adds the depth that `M1` leaves unfollowed, `1 - f`. A correct lead-free head adds
-    that depth times the mean survival ratio over the training leads, so the bars keep the plan's
-    fractions (0.75 for the follow share and 0.7 for the depth ratio) of that discounted depth.
+    that depth times the mean survival ratio over the training leads, and a head finds only the
+    shifts at 2 noise units or more, which hold the share `separable` of the depth-weighted mass. So
+    the bars keep the plan's fractions (0.75 for the follow share and 0.7 for the depth ratio) of
+    that discounted and separable depth.
 
     Args:
         m1_follow: `M1`'s own follow share f on the gate's rows.
         discount_follow: The mean survival ratio for the ages of check 2.
         discount_depth: The mean survival ratio for the ages of check 3.
+        separable: The share of the depth-weighted mass that a head can find.
 
     Returns:
-        `remaining` (1 - f, floored at 0.2), the two discounts, `lp_follow_bar`, and
+        `remaining` (1 - f, floored at 0.2), the two discounts, `separable`, `lp_follow_bar`, and
         `depth_ratio_bar`.
     """
     remaining = float(np.clip(1.0 - m1_follow, 0.2, 1.0))
@@ -169,8 +178,9 @@ def follow_bars(
         "remaining": remaining,
         "discount_follow": discount_follow,
         "discount_depth": discount_depth,
-        "lp_follow_bar": LP_FOLLOW_MIN * remaining * discount_follow,
-        "depth_ratio_bar": DEPTH_RATIO_MIN * remaining * discount_depth,
+        "separable": separable,
+        "lp_follow_bar": LP_FOLLOW_MIN * remaining * discount_follow * separable,
+        "depth_ratio_bar": DEPTH_RATIO_MIN * remaining * discount_depth * separable,
     }
 
 
@@ -190,11 +200,11 @@ def evaluate(
     Args:
         oracle: The oracle follow share by onset (`midday` and `midnight`).
         lp_follow: LP's pooled increment over `M1`'s median, as a share of the true depth, at lead
-            days 1 and 2 on far-stratum rows where A1 sees the shift.
+            days 1 and 2 on far-stratum rows where the shift is visible.
         depth_ratio: The median depth ratio (head depth over the full true depth) on shifts of 3 to
             10 days.
         lp_follow_all_far: The same share over all far-stratum rows (a diagnostic, not a check).
-        diagnostics: Other readings to record, such as the share of far rows that A1 sees.
+        diagnostics: Other readings to record, such as the share of far rows that are visible.
         m1_follow: `M1`'s own follow share on the same rows, which sets the bars.
         discount_follow: The expected survival discount of a correct lead-free head for check 2.
         discount_depth: The same for check 3.
@@ -224,10 +234,11 @@ def evaluate(
         f"{bars['remaining']:.3f}. A lead-free head trained over 14 lead days carries the mean "
         f"survival ratio, {discount_follow:.3f} for the ages of check 2 and {discount_depth:.3f} for "
         f"those of check 3. The bars keep the plan's fractions of the discounted depth: "
-        f"{LP_FOLLOW_MIN} x {bars['remaining']:.3f} x {discount_follow:.3f} = "
-        f"{bars['lp_follow_bar']:.3f} for LP's increment, and {DEPTH_RATIO_MIN} x "
-        f"{bars['remaining']:.3f} x {discount_depth:.3f} = {bars['depth_ratio_bar']:.3f} for the "
-        "depth ratio."
+        f"No head can find a shift below 2 noise units, which leaves {bars['separable']:.2f} of the "
+        f"depth-weighted mass. {LP_FOLLOW_MIN} x {bars['remaining']:.3f} x {discount_follow:.3f} x "
+        f"{bars['separable']:.2f} = {bars['lp_follow_bar']:.3f} for LP's increment, and "
+        f"{DEPTH_RATIO_MIN} x {bars['remaining']:.3f} x {discount_depth:.3f} x "
+        f"{bars['separable']:.2f} = {bars['depth_ratio_bar']:.3f} for the depth ratio."
     )
     return {
         "checks": checks,
@@ -237,31 +248,6 @@ def evaluate(
         "derivation": derivation,
         "diagnostics": {"lp_follow_all_far_rows": lp_follow_all_far, **(diagnostics or {})},
     }
-
-
-def age_per_row(*, frame: pl.DataFrame, diag: pl.DataFrame) -> np.ndarray:
-    """Return A1's age (days; 0 when A1 sees no shift) at each row of a forecast frame.
-
-    Args:
-        frame: A forecast frame (native-origin keys, `lead_day`).
-        diag: The diagnostics frame of the same arm and panel (one row per Primary, origin, and lead).
-
-    Returns:
-        One value per frame row, in the frame's row order.
-    """
-    key = frame.select(
-        "time_series_id",
-        pl.col("power_fcst_init_time").dt.epoch("us").alias("origin_us"),
-        "lead_day",
-    )
-    found = key.join(
-        diag.select("time_series_id", "origin_us", "lead_day", "age"),
-        on=["time_series_id", "origin_us", "lead_day"],
-        how="left",
-        maintain_order="left",
-    )
-    assert found["age"].null_count() == 0, "a forecast row has no diagnostics row"
-    return found["age"].to_numpy().astype(float)
 
 
 def panel_readings(
@@ -285,8 +271,8 @@ def panel_readings(
 
     Returns:
         `num` and `den` of LP's increment over `M1` as a share of the true depth, over all far rows
-        at lead days 1 and 2; `num_seen` and `den_seen` over those rows that A1 sees; `m1_num` and
-        `m1_num_seen`, the same sums for `M1`'s own follow (its median on the injected panel minus
+        at lead days 1 and 2; `num_visible` and `den_visible` over those rows whose shift is visible (true age 3 to
+        13 days); `m1_num` and `m1_num_visible`, the same sums for `M1`'s own follow (its median on the injected panel minus
         its median on the real panel); the row counts; and the depth ratios by band (a dict of
         lists) with the pooled 3-to-10-day ratio (a list of at most one value).
     """
@@ -308,19 +294,17 @@ def panel_readings(
     delta = np.nan_to_num(m1["actual"].to_numpy() - real["actual"].to_numpy())
     step = lp["q50"].to_numpy() - m1["q50"].to_numpy()
     m1_step = m1["q50"].to_numpy() - real["q50"].to_numpy()
-    seen_row = (
-        age_per_row(frame=lp, diag=diag) > 0 if diag is not None else np.zeros(m1.height, bool)
-    )
-    sel_seen = sel & seen_row
+    row_age = world.true_age_days(origin_idx=origin, onset_idx=onset_a[prim])
+    sel_vis = sel & (row_age >= common.OBSERVABLE_DAYS) & (row_age < common.VISIBLE_DAYS)
     out = {
         "num": float((step[sel] * delta[sel]).sum()),
         "den": float((delta[sel] ** 2).sum()),
-        "num_seen": float((step[sel_seen] * delta[sel_seen]).sum()),
-        "den_seen": float((delta[sel_seen] ** 2).sum()),
+        "num_visible": float((step[sel_vis] * delta[sel_vis]).sum()),
+        "den_visible": float((delta[sel_vis] ** 2).sum()),
         "m1_num": float((m1_step[sel] * delta[sel]).sum()),
-        "m1_num_seen": float((m1_step[sel_seen] * delta[sel_seen]).sum()),
+        "m1_num_visible": float((m1_step[sel_vis] * delta[sel_vis]).sum()),
         "rows": int(sel.sum()),
-        "rows_seen": int(sel_seen.sum()),
+        "rows_visible": int(sel_vis.sum()),
         "depth_ratio": [],
         "depth_bands": {},
     }
@@ -339,7 +323,7 @@ def panel_readings(
             depth_share=d["depth_share"].to_numpy()[in_force],
             true_depth=true[in_force],
             age=age[in_force],
-            seen=(d["age"].to_numpy() > 0)[in_force],
+            visible=(age < common.VISIBLE_DAYS)[in_force],
         )
         if not np.isnan(tab["3-10"]):
             out["depth_ratio"] = [tab["3-10"]]

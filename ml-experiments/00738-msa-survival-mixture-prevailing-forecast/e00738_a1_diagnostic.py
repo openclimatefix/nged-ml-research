@@ -23,6 +23,7 @@ import sys
 from typing import Any, Final
 
 import e00738_common as common
+import e00738_survival as surv
 import numpy as np
 
 DEPTH_BANDS_NOISE: Final[tuple[tuple[str, float, float], ...]] = (
@@ -41,20 +42,7 @@ Z_REPORTED: Final[float] = 3.5
 """The threshold that Phase 0 tuned on the real training rows of fold 2025-11 (report only)."""
 
 
-def auc(*, positive: np.ndarray, negative: np.ndarray) -> float:
-    """Return the probability that a random positive score exceeds a random negative one."""
-    if positive.size == 0 or negative.size == 0:
-        return float("nan")
-    order = np.argsort(np.concatenate([positive, negative]), kind="stable")
-    ranks = np.empty(order.size)
-    ranks[order] = np.arange(1, order.size + 1)
-    both = np.concatenate([positive, negative])
-    # average the ranks of ties
-    _, inverse, counts = np.unique(both, return_inverse=True, return_counts=True)
-    sums = np.bincount(inverse, weights=ranks)
-    ranks = (sums / counts)[inverse]
-    n_p = positive.size
-    return float((ranks[:n_p].sum() - n_p * (n_p + 1) / 2) / (n_p * negative.size))
+auc = surv.auc
 
 
 def soft_score(*, hist_power: np.ndarray, visible: np.ndarray, rows: int = 3) -> np.ndarray:
@@ -64,8 +52,6 @@ def soft_score(*, hist_power: np.ndarray, visible: np.ndarray, rows: int = 3) ->
     units of the input power (divide by the noise unit for noise units). Rows with fewer than
     `A1_MIN_REFERENCE_ROWS` reference rows score NaN.
     """
-    import e00738_survival as surv
-
     means, present = surv.row_summaries(hist_power=hist_power, visible=visible)
     ref_rows = slice(common.N_HISTORY // 2, common.N_HISTORY)
     n_ref = present[:, ref_rows].sum(axis=1)
@@ -104,7 +90,6 @@ def tables(
     Returns:
         The tables as nested dicts.
     """
-    import e00738_survival as surv
 
     def age(panel: tuple[np.ndarray, np.ndarray], z: float) -> np.ndarray:
         return surv.age_rule_a1(hist_power=panel[0], visible=panel[1], noise=noise, z=z)

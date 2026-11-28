@@ -124,7 +124,7 @@ def test_the_fit_and_predict_chains_run_every_job_through_the_child_wrappers() -
         assert "fn=task_fit" not in body and "fn=task_predict" not in body, stage_fn
 
 
-# --- F2 and F3: the gate maps rows to the right Primary, and judges only the rows A1 sees ------
+# --- F2 and F3: the gate maps rows to the right Primary, and judges only the visible rows ------
 
 IDS = np.array([25, 3, 11, 17, 26, 8, 2, 40, 31, 9, 14, 5, 19, 22, 7, 30])
 NATIVE = 48 * 100 + 18
@@ -133,8 +133,9 @@ NATIVE = 48 * 100 + 18
 def _gate_frames(*, ids: np.ndarray):
     """Return (m1, lp, real, diag, shifts, expected) for 16 Primaries in 4 classes.
 
-    Class 0 and 3: far and seen, LP adds the whole shift. Class 1: far and unseen, LP adds
-    nothing. Class 2: in force but near its end, so not far, LP adds nothing.
+    Class 0 and 3: far and visible (4 days old), LP adds the whole shift. Class 1: far and older
+    than the 14 history days (20 days old), LP adds nothing. Class 2: in force but near its end, so
+    not far, LP adds nothing.
     """
     import e00738_panel as panel
 
@@ -146,7 +147,7 @@ def _gate_frames(*, ids: np.ndarray):
             world.Shift(
                 primary=p,
                 kind="constant",
-                onset_idx=origin - 48 * 4,
+                onset_idx=origin - 48 * (20 if p % 4 == 1 else 4),
                 ramp_half_hours=1,
                 end_idx=origin + 48 * (40 if far else 5),
                 drawn_days=(48 * 44 if far else 48 * 9) / 48.0,
@@ -156,7 +157,7 @@ def _gate_frames(*, ids: np.ndarray):
             )
         )
     rows = {"m1": [], "lp": [], "real": []}
-    num_seen = den_seen = den_all = 0.0
+    num_visible = den_visible = den_all = 0.0
     diag_rows = []
     for p in range(16):
         d = shifts[p].depth
@@ -176,8 +177,8 @@ def _gate_frames(*, ids: np.ndarray):
                 add = d if klass in (0, 3) else 0.0
                 rows["lp"].append({**base, "actual": 0.3 + d, **q, "q50": 0.3 + add})
                 if klass in (0, 3):
-                    num_seen += d * d
-                    den_seen += d * d
+                    num_visible += d * d
+                    den_visible += d * d
                     den_all += d * d
                 elif klass == 1:
                     den_all += d * d
@@ -207,23 +208,23 @@ def _gate_frames(*, ids: np.ndarray):
             .select(*panel.KEYS, "lead_day", "actual", *panel.QCOLS)
         )
 
-    expected = {"seen": num_seen / den_seen, "all_far": num_seen / den_all}
+    expected = {"visible": num_visible / den_visible, "all_far": num_visible / den_all}
     return frame("m1"), frame("lp"), frame("real"), pl.DataFrame(diag_rows), shifts, expected
 
 
 def test_panel_readings_use_the_site_table_order_not_the_sorted_id_order() -> None:
     m1, lp, real, diag, shifts, want = _gate_frames(ids=IDS)
     got = gate.panel_readings(m1=m1, lp=lp, real=real, diag=diag, shifts=shifts, ids=IDS)
-    assert got["num_seen"] / got["den_seen"] == pytest.approx(1.0)
+    assert got["num_visible"] / got["den_visible"] == pytest.approx(1.0)
     assert got["num"] / got["den"] == pytest.approx(want["all_far"])
-    assert want["all_far"] < 0.9, "the unseen far rows must lower the all-rows share"
+    assert want["all_far"] < 0.9, "the older far rows must lower the all-rows share"
     # the sorted-id order is a different permutation, and gives a different (wrong) answer
     wrong = gate.panel_readings(m1=m1, lp=lp, real=real, diag=diag, shifts=shifts, ids=np.sort(IDS))
-    assert wrong["num_seen"] / wrong["den_seen"] != pytest.approx(1.0)
+    assert wrong["num_visible"] / wrong["den_visible"] != pytest.approx(1.0)
     assert IDS.tolist() != sorted(IDS.tolist()), "the test ids must be non-monotone"
 
 
-def test_stage_gate_with_non_monotone_ids_passes_on_the_seen_rows_only(
+def test_stage_gate_with_non_monotone_ids_passes_on_the_visible_rows_only(
     monkeypatch, tmp_path
 ) -> None:
     import e00738_predict as pred
@@ -259,7 +260,7 @@ def test_stage_gate_with_non_monotone_ids_passes_on_the_seen_rows_only(
     assert checks["lp_follow"]["value"] == pytest.approx(1.0)
     assert record["diagnostics"]["lp_follow_all_far_rows"] == pytest.approx(want["all_far"])
     assert checks["depth_ratio"]["value"] == pytest.approx(0.8)
-    assert 0.0 < record["diagnostics"]["share_of_far_rows_a1_sees"] < 1.0
+    assert 0.0 < record["diagnostics"]["share_of_far_rows_visible"] < 1.0
 
 
 def test_a_perfect_head_that_sees_only_part_of_the_far_rows_still_passes_check_two() -> None:
@@ -474,19 +475,6 @@ def test_the_remedy_refits_every_screen_head_fit_and_predicts_them(monkeypatch, 
         for arm in common.HEAD_ARMS:
             assert not any(p.exists() for p in common.fit_paths(arm=arm, month=m, seed=0).values())
         assert common.fit_paths(arm="W0", month=m, seed=0)["state"].exists(), "W0 is not refitted"
-
-
-# --- F9: the A1 bias bar -----------------------------------------------------------------------
-
-
-def test_the_gate_record_carries_the_a1_age_bias(monkeypatch, tmp_path) -> None:
-    monkeypatch.setattr(common, "OUT", tmp_path)
-    assert run.a1_age_bias()["exceeds_bar"] is False
-    (tmp_path / "a1").mkdir()
-    (tmp_path / "a1" / "2025-11.json").write_text(json.dumps({"age_bias_days": 1.6}))
-    got = run.a1_age_bias()
-    assert got["exceeds_bar"] is True and got["by_fold"] == {"2025-11": 1.6}
-    assert got["bar_days"] == common.A1_BIAS_MAX_DAYS == 1.0
 
 
 # --- F11: failure records, markers with several workers, the pass cap, and the busy GPU -----

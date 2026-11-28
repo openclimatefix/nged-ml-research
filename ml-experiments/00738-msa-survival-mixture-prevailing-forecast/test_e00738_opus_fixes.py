@@ -40,51 +40,6 @@ import e00738_world as world
 import e00738_worldcheck as wc
 import polars as pl
 
-# --- A1: the detection threshold is tuned on real event-free rows, and a failure stops the run ---
-
-
-def _quiet_rows(*, n: int, jump_share: float, seed: int = 0) -> tuple[np.ndarray, np.ndarray]:
-    """Return history rows with unit noise and a level jump of 5 noise units in a share of them."""
-    rng = np.random.default_rng(seed)
-    power = rng.normal(0.0, 0.05, (n, 14, 48))
-    jump = rng.random(n) < jump_share
-    power[jump, :4, :] += 5.0 * 0.05 * 3.0
-    return power, np.ones_like(power, dtype=bool)
-
-
-def test_tune_a1_z_returns_the_smallest_threshold_that_meets_the_bar() -> None:
-    power, visible = _quiet_rows(n=3000, jump_share=0.0)
-    z, share = surv.tune_a1_z(hist_power=power, visible=visible, noise=0.05 / np.sqrt(48))
-    assert z is not None and share <= common.A1_FALSE_ALARM_MAX
-    smaller = [g for g in common.A1_Z_GRID if g < z]
-    if smaller:
-        age = surv.age_rule_a1(
-            hist_power=power, visible=visible, noise=0.05 / np.sqrt(48), z=smaller[-1]
-        )
-        assert (age > 0).mean() > common.A1_FALSE_ALARM_MAX
-
-
-def test_tune_a1_z_reports_failure_when_no_threshold_on_the_grid_meets_the_bar() -> None:
-    power, visible = _quiet_rows(n=2000, jump_share=1.0)
-    z, share = surv.tune_a1_z(hist_power=power, visible=visible, noise=0.001)
-    assert z is None and share > common.A1_FALSE_ALARM_MAX
-
-
-def test_a1_threshold_is_read_from_phase_zero_and_refused_when_missing(
-    monkeypatch, tmp_path
-) -> None:
-    real = tmp_path / "real"
-    real.mkdir()
-    monkeypatch.setattr(common, "REAL_OUT", real)
-    folder = tmp_path / "data"
-    monkeypatch.setattr(common, "OUT", folder)
-    monkeypatch.setattr(common, "is_scratch", lambda out=None: False)
-    with pytest.raises(RuntimeError, match="threshold"):
-        surv.a1_threshold()
-    common.atomic_json(obj={"z": 4.5}, path=folder / common.A1_THRESHOLD_FILE)
-    assert surv.a1_threshold() == 4.5
-
-
 # --- A2: the empirical curve ------------------------------------------------------------------
 
 
@@ -177,11 +132,12 @@ def test_scoring_strata_use_the_drawn_end_and_never_clip() -> None:
 
 def test_the_gate_bars_scale_with_the_share_that_m1_already_follows() -> None:
     zero = gate.follow_bars(m1_follow=0.0)
-    assert zero["lp_follow_bar"] == pytest.approx(0.75) and zero[
+    sep = common.SEPARABLE_MASS
+    assert zero["lp_follow_bar"] == pytest.approx(0.75 * sep) and zero[
         "depth_ratio_bar"
-    ] == pytest.approx(0.7)
+    ] == pytest.approx(0.7 * sep)
     half = gate.follow_bars(m1_follow=0.5)
-    assert half["lp_follow_bar"] == pytest.approx(0.375)
+    assert half["lp_follow_bar"] == pytest.approx(0.375 * sep)
     assert gate.follow_bars(m1_follow=1.0)["remaining"] == pytest.approx(0.2)
     ok = {"midday": 1.0, "midnight": 1.0}
     assert gate.evaluate(oracle=ok, lp_follow=0.4, depth_ratio=0.36, m1_follow=0.5)["passed"]
@@ -357,12 +313,11 @@ def test_the_scenario_slices_are_the_ones_the_sums_hold() -> None:
     }  # fmt: skip
 
 
-def test_phase_zero_readings_read_the_curve_and_a1_files(tmp_path) -> None:
+def test_phase_zero_readings_read_the_curve_and_age_head_files(tmp_path) -> None:
     common.atomic_json(
         obj={"worst": 0.01, "error_ok": True}, path=tmp_path / "curves" / "2025-11.json"
     )
-    common.atomic_json(obj={"tuned_z": 5.0}, path=tmp_path / "a1" / "2025-11.json")
-    common.atomic_json(obj={"z": 5.0}, path=tmp_path / "a1" / "threshold.json")
+    common.atomic_json(obj={"passed": True}, path=tmp_path / "agehead" / "check_2025-11.json")
     found = report.phase0_readings(out=tmp_path)
     assert found["curves"]["2025-11"]["worst"] == 0.01
-    assert list(found["a1"]) == ["2025-11"]
+    assert list(found["age_head"]) == ["check_2025-11"]

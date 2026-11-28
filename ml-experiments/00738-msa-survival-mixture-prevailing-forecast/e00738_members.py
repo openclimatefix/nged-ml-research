@@ -18,6 +18,7 @@ import math
 from dataclasses import dataclass
 from typing import Final
 
+import e00738_common as common
 import e00738_score as score_mod
 import e00738_survival as surv
 import numpy as np
@@ -34,6 +35,8 @@ CRPS_TOLERANCE_POINTS: Final[float] = 0.10
 HORIZON_DAYS: Final[float] = 10.0
 T_MAX_DAYS: Final[float] = 1.0e4
 MAX_CHECK_ROWS: Final[int] = 2000
+MAX_P_NONE: Final[float] = 0.5
+"""The check reads the rows where the head puts at most this probability on "no shift"."""
 STEPS_PER_ROW: Final[int] = 48
 
 
@@ -126,6 +129,44 @@ def paths_at_leads(
     t_end = end_times(curve=curve, age_days=age_days, n=n)
     base = interp_quantile(q=base_q, tau=base_levels(n=n))
     on = (age_days + np.asarray(lead_days))[:, None] < t_end[None, :]
+    return base + depth * on, 1.0 - on.mean(axis=1)
+
+
+def marginal_paths_at_leads(
+    *,
+    base_q: np.ndarray,
+    depth: float,
+    pi: np.ndarray,
+    lead_days: np.ndarray,
+    curve: surv.SurvivalFunction,
+    n: int = N_PATHS,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Return the paths of a forecast whose age is a probability over the six age classes.
+
+    The first `round(pi_none n)` paths hold no shift. Each in-force class then takes its share of the
+    remaining paths, and those paths draw end times from the survival curve conditioned on the
+    class's age (`AGE_CLASS_DAYS`). The base levels keep the stride permutation of `base_levels`.
+
+    Args:
+        base_q: The base forecast's 11 quantiles at each lead, (n_lead, 11).
+        depth: The signed depth over capacity.
+        pi: The class probabilities (6,), the first being "none".
+        lead_days: The leads in days after the origin, (n_lead,).
+        curve: The survival function.
+        n: The number of paths.
+
+    Returns:
+        The paths (n_lead, n) and the share of paths that hold no shift at each lead (n_lead,).
+    """
+    edges = np.concatenate([[0], np.round(np.cumsum(pi) * n).astype(int)])
+    edges[-1] = n
+    base = interp_quantile(q=base_q, tau=base_levels(n=n))
+    on = np.zeros((len(lead_days), n), dtype=bool)
+    for k, age in enumerate(common.AGE_CLASS_DAYS, start=1):
+        lo, hi = int(edges[k]), int(edges[k + 1])
+        if hi > lo:
+            t_end = end_times(curve=curve, age_days=age, n=hi - lo)
+            on[:, lo:hi] = (age + np.asarray(lead_days))[:, None] < t_end[None, :]
     return base + depth * on, 1.0 - on.mean(axis=1)
 
 
@@ -356,7 +397,7 @@ def check_frames(
     curve: surv.SurvivalFunction,
     max_rows: int = MAX_CHECK_ROWS,
 ) -> dict[str, float]:
-    """Run the member-path check on the rows of a mixture arm where A1 sees a shift.
+    """Run the member-path check on the rows of a mixture arm where the age head sees a shift more likely than not.
 
     One row is one (Primary, origin, lead day): 48 half-hourly valid times. The arm's stored
     quantiles, `M1`'s stored quantiles, and the actuals come from the panel files, and A1's age and
@@ -365,8 +406,8 @@ def check_frames(
     Args:
         arm: The arm's forecast frame of a panel, sorted by the keys.
         base: `M1`'s forecast frame of the same panel, with the same keys.
-        diag: The arm's diagnostics frame (`time_series_id`, `origin_us`, `lead_day`, `age`,
-            `depth_share`).
+        diag: The arm's diagnostics frame (`time_series_id`, `origin_us`, `lead_day`, `pi_0` to
+            `pi_5`, `depth_share`).
         curve: The survival curve that the arm was fitted with.
         max_rows: At most this many rows are checked, evenly spaced.
 
@@ -396,26 +437,29 @@ def check_frames(
     y = blocks(arm, "actual").astype(float)
     q_arm = arm.select(qcols).to_numpy().reshape(n, STEPS_PER_ROW, 11).astype(float)
     q_base = base.select(qcols).to_numpy().reshape(n, STEPS_PER_ROW, 11).astype(float)
+    pi_cols = [f"pi_{k}" for k in range(common.N_AGE_CLASSES)]
     found = {
-        (int(t), int(o), int(k)): (float(a), float(d))
-        for t, o, k, a, d in zip(
+        (int(t), int(o), int(k)): (np.array(pi_row, dtype=float), float(d))
+        for t, o, k, d, *pi_row in zip(
             diag["time_series_id"].to_list(),
             diag["origin_us"].to_list(),
             diag["lead_day"].to_list(),
-            diag["age"].to_list(),
             diag["depth_share"].to_list(),
+            *(diag[c].to_list() for c in pi_cols),
             strict=True,
         )
     }
+    none = np.array([1.0, 0, 0, 0, 0, 0])
     rows = [
         i
         for i in range(n)
-        if found.get((int(tsid[i]), int(origin_us[i]), int(lead[i])), (0.0, 0.0))[0] > 0
+        if found.get((int(tsid[i]), int(origin_us[i]), int(lead[i])), (none, 0.0))[0][0]
+        <= MAX_P_NONE
         and np.isfinite(y[i]).all()
     ]
     if len(rows) > max_rows:
         rows = [rows[j] for j in np.linspace(0, len(rows) - 1, max_rows).astype(int)]
-    assert rows, "no row has a shift that A1 sees: nothing to check"
+    assert rows, "no row has a probability of a shift above half: nothing to check"
     acc: dict[str, list[float]] = {
         k: []
         for k in (
@@ -429,21 +473,21 @@ def check_frames(
         )
     }
     for i in rows:
-        age, depth = found[(int(tsid[i]), int(origin_us[i]), int(lead[i]))]
+        pi, depth = found[(int(tsid[i]), int(origin_us[i]), int(lead[i]))]
         leads = (STEPS_PER_ROW * int(lead[i]) + np.arange(STEPS_PER_ROW)) / STEPS_PER_ROW
-        p = surv.ratio(curve=curve, age_days=np.full(STEPS_PER_ROW, age), lead_days=leads)
-        got = check_origin(
-            base_q=q_base[i],
-            arm_q=q_arm[i],
-            depth=depth,
-            age_days=age,
-            lead_days=leads,
-            curve=curve,
-            p_arm=p,
+        p = sum(
+            pi[k] * surv.ratio(curve=curve, age_days=np.full(STEPS_PER_ROW, a_k), lead_days=leads)
+            for k, a_k in enumerate(common.AGE_CLASS_DAYS, start=1)
         )
-        paths, _ = paths_at_leads(
-            base_q=q_base[i], depth=depth, age_days=age, lead_days=leads, curve=curve
+        paths, off = marginal_paths_at_leads(
+            base_q=q_base[i], depth=depth, pi=pi, lead_days=leads, curve=curve
         )
+        inside = np.nonzero(leads <= HORIZON_DAYS)[0]
+        emp = np.quantile(paths, LEVELS, axis=1).T
+        got = {
+            "ended_gap": float(abs((off[inside[-1]] - pi[0]) - (1.0 - pi[0] - p[inside[-1]]))),
+            "quantile_gap": float(np.abs(emp - q_arm[i]).mean() * 100.0),
+        }
         acc["ended_gap"].append(got["ended_gap"])
         acc["quantile_gap"].append(got["quantile_gap"])
         emp = np.quantile(paths, LEVELS, axis=1).T

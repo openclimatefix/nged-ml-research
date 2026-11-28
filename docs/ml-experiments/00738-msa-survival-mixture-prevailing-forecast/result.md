@@ -40,32 +40,34 @@ prediction: >-
   folds, and 3 seeds. The arms are defined in "The arms": `M1`, W0 (a fine-tuned control with no
   level term), LP (level term, full persistence), LD, LM, and LR (survival versions), and S*, the
   survival version with the lowest in-force CRPS on the screen. In-force CRPS pools origins where a
-  shift is still on. C1 (S* minus `M1`, in force) lies between -4.5 and -1.5. C2 (S* minus LP, in
-  force) lies between -1.2 and -0.2, because half the injected shifts last 3 to 14 days and end
-  inside the horizon. C3 (S* minus W0, in force) lies between -0.8 and +0.6, with no direction
-  predicted, because W0 can follow a shift through its own history rows and S* cannot follow
-  a shift older than the 14 history rows. V1 (S* minus `M1`, event-free injected origins) lies
-  between -0.05 and +0.05. The net all-rows effect N1 = 0.05 C1 + 0.95 V1 then lies between -0.27 and
-  -0.03. S* is LD or LM, and LR beats it by under 0.3. V2 (S* minus `M1` on the real record, all rows,
-  no mask) lies between -0.03 and +0.12. Maintainer-side estimate of the verdicts: `partly
-  supported` 40%, `supported` 12%, `not supported` 20%, `small gain` 10%, `inconclusive` 15%,
-  `refuted` 3%. The prediction fails if any of C1, C2, C3, or V1 falls outside its range, or if
-  S* is LR.
+  shift is still on and began within the 14 history days (visible shifts), and Amendment 4 gives
+  the older shifts a report of their own. C1 (S* minus `M1`, visible in force) lies between -8 and
+  -2. C2 (S* minus LP, visible in force) lies between -4 and -0.5, because half the injected
+  shifts last 3 to 14 days and end inside the horizon. C3 (S* minus W0, visible in force) lies
+  between -2.5 and +2.0, with no direction predicted, because W0 reads the same history rows. V1
+  (S* minus `M1`, event-free injected origins) lies between -0.05 and +0.05. The net all-rows effect
+  N1 = 0.02 C1 + 0.98 V1 then lies between -0.21 and +0.01, and the part of the C1 range above -2.5
+  gives an N1 above -0.05, which fails the porting threshold. S* is LD or LM, and LR beats it by
+  under 0.3. V2 (S* minus `M1` on the real record, all rows, no mask) lies between -0.03 and +0.12.
+  Maintainer-side estimate of the verdicts: `partly supported` 30%, `supported` 6%, `not
+  supported` 25%, `small gain` 20%, `inconclusive` 16%, `refuted` 3%. The prediction fails if any
+  of C1, C2, C3, or V1 falls outside its range, or if S* is LR.
 decision_rule: >-
-  Fixed before any fit. S* is the arm of LD, LM, and LR with the lowest in-force unscaled CRPS on the
-  4 screen folds at seed 0 (an arm within 0.10 loses to the simpler arm, in the order LD, LM, LR).
-  The unscaled CRPS governs every reading, and the scaled figure is report-only. N1 = q C1 + (1 - q)
-  V1 is the net all-rows effect of the bundle, with q = 0.05 the assumed share of real rows in a
-  shift, and N3 = q C3 + (1 - q) V3 is the net effect of the survival structure alone, with V3 the
-  event-free difference S* minus W0. The porting threshold is on the net effect: N1 at or below
-  -0.05 (the protocol's 0.03 for a new head plus 0.02 for a new fitted step) and N3 at or below
-  -0.03 (a new head). A net effect is a gain when the upper limit of its 98.33% t interval on the 8
-  monthly differences (Bonferroni across N1, N3, and C2) and of the 98.33% month-block bootstrap
-  interval are both below zero, and each of the 3 seeds has the same sign. C2 is a gain on the same
-  rule with no threshold. V1 fails when its point estimate is above +0.02, the protocol's harm tier.
-  V2 is a report-only harm check, flagged when its point estimate is above +0.10. The verdict is
-  the first row of the "Verdict mapping" table that holds, and every outcome maps to one row. A
-  known-answer gate that no worker may waive must pass before any screen score is read.
+  Fixed before any fit. S* is the arm of LD, LM, and LR with the lowest in-force unscaled CRPS on
+  the 4 screen folds at seed 0 (an arm within 0.10 loses to the simpler arm, in the order LD, LM,
+  LR). The unscaled CRPS governs every reading, and the scaled figure is report-only. N1 = q C1 +
+  (1 - q) V1 is the net all-rows effect of the bundle, with q = 0.02 the share of real rows in a
+  shift that began within the 14 history days (Amendment 4), and N3 = q C3 + (1 - q) V3 is the net
+  effect of the survival structure alone, with V3 the event-free difference S* minus W0. The
+  porting threshold is on the net effect: N1 at or below -0.05 (the protocol's 0.03 for a new head
+  plus 0.02 for a new fitted step) and N3 at or below -0.03 (a new head). A net effect is a gain
+  when the upper limit of its 98.33% t interval on the 8 monthly differences (Bonferroni across
+  N1, N3, and C2) and of the 98.33% month-block bootstrap interval are both below zero, and each
+  of the 3 seeds has the same sign. C2 is a gain on the same rule with no threshold. V1 fails when
+  its point estimate is above +0.02, the protocol's harm tier. V2 is a report-only harm check,
+  flagged when its point estimate is above +0.10. The verdict is the first row of the "Verdict
+  mapping" table that holds, and every outcome maps to one row. A known-answer gate that no worker
+  may waive must pass before any screen score is read.
 benchmark: >-
   `M1`, the stored stage 3 forecasts of experiment 713 for seeds 0 to 2 on the 8 folds, re-run on the
   same injected worlds and on the real record; W0 as the matched control; LP as the proposal's
@@ -336,12 +338,10 @@ in a shift, N1 = q C1 + (1 - q) V1 and N3 = q C3 + (1 - q) V3, where V1 is S* mi
 injected event-free rows and V3 is S* minus W0 on the same rows. Porting the bundle adds a head
 (0.03 in the protocol's tier table) and a fitted step (0.02), so N1 must be at or below -0.05. Porting
 the survival head over a training world that the forecaster already uses adds a head, so N3 must be
-at or below -0.03. The in-force share q is 0.05: logged events cover 0.025 of the 5.9 million rows
-of experiment 713's protocol file (all arms pooled), 0.19 at the Primary with the most logged events
-(D5), and one final-test window of experiment 654 had 0.14 of its rows with the end detector's gate
-flag on, a figure that includes false alarms. NGED's log misses events, so q is twice the logged
-share. The printed report gives N1 and N3 at q of 0.025, 0.05, and 0.14, which are report-only apart
-from 0.05.
+at or below -0.03. The visible in-force share q is 0.02 (Amendment 4 gives the derivation): logged
+events cover 0.025 of the 5.9 million rows of experiment 713's protocol file (all arms pooled), and
+0.83 of the in-force hours of the 66 hand-filtered transfers lie within 14 days of the onset. The
+printed report gives N1 and N3 at q of 0.0145, 0.02, and 0.04, which are report-only apart from 0.02.
 
 **One gate and one check guard the rows where no shift is in force.** V1 reads injected event-free
 origins and fails when its point estimate is above +0.02, the protocol's tolerance for a group
@@ -686,6 +686,170 @@ counted readings use, and the report says so.
 exits with 64. A crash inside `gate-remedy` exits with 7, so that it is not read as the gate's
 second failure (code 5), and the stage can be rerun. A chain that has waited 2 hours in all for
 another session's GPU process exits with 75.
+
+## Amendment 4 before any fit
+
+**Amendment 4 (2026-11-28) removes the hard A1 gate and splits every contrast into visible and
+older shifts, after Phase 0 stopped on A1's miss limit and before any fit.** No fit, prediction, or
+score had run. The Phase 0 table of A1 on fold 2025-11 stopped the run as Amendment 2 required: at the
+tuned threshold of 3.5 noise units, the false-alarm share on real rows was 0.048 (0.18 at the default
+2.0), A1 missed 0.637 of the shifts of true age 3 to 10 days (limit 0.6), and the mean signed age
+error was -14.7 days. Of the 3552 in-force rows of that fold, 2514 (0.71) were older than 15 days.
+A report-only diagnostic (`e00738_a1_diagnostic.py`, on the same rows) then measured where the
+misses lie.
+
+**A1 misses the deep shifts as well, so the miss limit was a fair test of a poor rule.** For shifts
+of 3 to 10 days, A1 missed 0.96 of those under 1 noise unit, 0.86 at 1 to 2, 0.77 at 2 to 4, and 0.31
+above 4. The shifts under 1 noise unit are 0.12 of the injected shifts, and those under 2 noise
+units are 0.35. Dropping every shift under 1 noise unit still leaves a miss of 0.605. A1 reads 14
+history rows, so a shift older than 15 days fills the history and moves the reference level with it.
+A1 missed 0.95 of those shifts at every depth. The area under the ROC curve of a soft score (the mean
+deviation of the newest 3 history rows from the reference level, in noise units), for shifts of 3 to
+10 days against real rows, was 0.55 below 1 noise unit, 0.66 at 1 to 2, 0.80 at 2 to 4, and 0.97 above
+4. The history rows carry the information, and the hard gate throws it away.
+
+**The amendment supersedes A1 as a gate, and nothing else about the question.** The question stays:
+does carrying a level shift forward by a survival curve beat full persistence and beat `M1`? The
+amendment replaces the following parts of Amendments 1 to 3 and of the plan above: the `* seen` mask
+on the level term; A1's tuned threshold, its file `a1/threshold.json`, the false-alarm check on 8
+folds, the miss limit of 0.6, and the age-bias bar; the gate rows "where A1 sees the shift"; and the
+in-force share q of 0.05. A1 stays as one of the four soft inputs and as a report-only diagnostic.
+
+**A shift is visible when its onset lies less than 14 days before the origin, and older
+otherwise.** The 14 history rows cover 14 days, so no rule that reads only those rows can tell a
+shift older than 14 days from the new normal. Every contrast C1 to C3, the held-out contrasts, the
+choice of S*, the leave-one-out readings, and the net effects N1 and N3 use the visible rows
+(`in_force_visible`). The older rows (`in_force_older`) are a separate report of C1 to C3. Their
+expected effect is zero, because `M1`, W0, and every level-term arm read the same 14 rows. The
+report also prints C1 to C3 over all in-force rows, and the older rows' share of the in-force rows.
+A shift that lasts longer than 14 days cannot be forecast from 14 rows. A long-memory baseline, for
+example a level estimated from the last 60 to 120 days of daily means, would be needed, and it is
+outside this experiment.
+
+**The arms carry no hard gate.** Every arm reads the 14 history row means, the 14 presence flags,
+and four soft inputs, and learns the level directly. The soft inputs are the signed deviation of the
+newest 1, 3, and 7 history row means from the reference level (the mean of the oldest 7 rows), each
+in noise units and clipped to plus or minus 20, and the share of the 14 rows that A1 flags at
+its default threshold of 2.0 noise units. LP adds its level term to the three means at every lead
+with no mask. The `M1` equivalence at the start of training still holds, because the last layer of
+each head starts at zero.
+
+**The survival arms carry an age head that gives a probability over six classes.** The classes are
+"none" (no shift in force), and the true age of the in-force shift of 0 to 2, 3 to 5, 6 to 10, 11 to
+13, and 14 days or more. The first four in-force classes are visible and the last is older. The age
+head reads the same history-only inputs as LP (row means, presence flags, the Primary, and the soft
+inputs) through two hidden layers of 64 units, and it starts with zero weights in its last layer, so
+all six classes start equally likely. It is trained by cross-entropy on the injected worlds' known
+ages, weighted by the inverse class frequency to the power 0.5 (scaled to mean one, fixed from the
+first training world), with a weight of 1.0 against the mixture likelihood. Real rows carry no label
+and give no age loss.
+
+**The survival ratio is summed over the age classes.** For each in-force class k the ratio r_k(h) is
+read at the class's age (1, 4, 8, 12, and 21 days) from the empirical curve (LD and LM) or the
+learned hazards (LR). The carried level is the depth times the sum over the five in-force classes of
+the class probability times r_k(h). LD adds that product to the three means. LM and LR use it as the
+weight of the shifted branch, and the weight of the unshifted branch is one minus it. The class of
+14 days or more is read at 21 days, the first multiple of 7 days above the 14-day edge and below the
+28 days at which the long shifts of the generator start. A unit test shows that the sum with a
+one-hot class equals the single-age ratio.
+
+**The net effect uses the visible in-force share q_v = 0.02, with 0.0145 and 0.04 as sensitivities.**
+Experiment 713's protocol file has 0.025 of its 5.9 million rows inside a logged event. Of the
+in-force hours of the 66 hand-filtered real transfers, 0.83 lie within 14 days of the onset
+(the sum of min(hours, 336) over the sum of hours), so q_v = 0.025 x 0.83 = 0.0208, rounded to 0.02.
+The 66 transfers were filtered by hand as clear events and are probably shorter than the events the
+filter missed, so 0.83 may be high. The report prints N1 and N3 at q_v of 0.0145 (0.05 times the
+visible share 0.29 of the injected worlds) and of 0.04 (0.05 times 0.83) as report-only
+sensitivities. The thresholds are unchanged: N1 at or below -0.05 and N3 at or below -0.03, in
+unscaled CRPS. With V1 and V3 near zero, N1 needs a C1 on visible rows of at most -2.5 points of
+capacity, and N3 needs a C3 on visible rows of at most -1.5. At q_v = 0.0145 the needs are -3.45 and
+-2.07, and at 0.04 they are -1.25 and -0.75.
+
+**The prediction is recomputed for the visible rows, and the low end of the N1 range fails.** The
+mean injected depth is (0.50 - 0.03) / ln(50 / 3) = 0.167 of capacity. The survival ratio averages
+0.82 over ages 2 to 16 days. A head that knew the shift perfectly would remove at most
+0.82 x 16.7 = 13.7 points of CRPS. Shifts under 2 noise units cannot be separated from noise, so I
+predict that the head recovers 15 to 55 percent of the bound. Predicted C1 on visible rows lies
+between -8 and -2, C2 between -4 and -0.5, and C3 between -2.5 and +2.0 (no direction predicted,
+because W0 reads the same rows). V1 and V2 keep their ranges. The net effect N1 = 0.02 C1 + 0.98 V1
+then lies between -0.21 and +0.01, and the part of the C1 range above -2.5 gives an N1 above -0.05,
+which fails the porting threshold. The maintainer-side estimate of the verdicts moves to `partly
+supported` 30%, `supported` 6%, `not supported` 25%, `small gain` 20%, `inconclusive` 16%, and
+`refuted` 3%. The prediction fails if any of C1, C2, C3, or V1 falls outside its range, or if S* is
+LR.
+
+**The gate bars lose A1 and gain the separable share of the depth.** Check 2 reads the far-stratum
+rows at lead days 1 and 2 whose true age is 3 to 13 days. A shift younger than 3 days has changed no
+history row, because the newest history row is 2 days old at the origin. Check 3 reads the median
+depth ratio on shifts of 3 to 10 days, with no filter on A1. No head can find a shift under 2 noise
+units. Under the log-uniform depth law, the share of the depth-weighted mass at 2 noise units or
+more is (0.50 - 0.0738) / (0.50 - 0.03) = 0.91, where 0.0738 is 2 times the noise unit 0.2511 times the
+median standard deviation 0.147 of the 16 Primaries. Both bars are multiplied by 0.90, the fraction
+the amendment fixes. The bars are 0.75 and 0.7 times the unfollowed depth, times the survival
+discount, times 0.90. The discount of check 2 is the mean survival ratio over ages 3 to 13 days. The
+gate stays a smoke check of the machinery, and its bars are loose.
+
+**Phase 0 stops on three rules of the age head, which replace the A1 limits.** The check fits the
+same age head on passes 1 to 6 of the training worlds of fold 2025-11 on the CPU, and no weather or
+frozen base is involved. S1 and S2 are read on pass 0 of that fold and on pass 0 of the last fold.
+S3 is read on the real rows of every fold. The three rules are:
+
+| Rule | Limit | Derivation |
+|---|---|---|
+| S1: mean absolute error of the posterior-median age, on visible shifts of 3 to 13 days with a depth of 2 noise units or more | at most 2.5 days | A1 erred by 1.0 to 2.1 days at ages 3 to 10 where it saw a shift. A constant age (the median) errs by about 3.5 days over ages 0 to 14. The limit is 70 percent of the constant error |
+| S2: area under the ROC curve of the probability of a visible shift, those shifts against the real training rows | at least 0.88 | The hand-made soft score reached 0.80 at depth 2 to 4 and 0.97 above 4 at ages 3 to 10. Pooled by row counts (168 and 200) the score is 0.89, and a learned head on the same rows must match it |
+| S3: share of real training rows with a probability of a visible shift above 0.5 | at most 0.05 pooled and 0.10 in any fold | The false-alarm limits that Amendments 2 and 3 set for A1 |
+
+Shifts under 2 noise units and shifts younger than 3 days are reported and not required. A failed
+rule stops the stage with exit code 3 before any GPU fit. The same check prints the head's
+probability of a visible shift at origins inside the 66 real transfers and at the daily origins
+outside them, with the area under the ROC curve for the two groups. The 66 transfers have no depth in
+noise units on file, so that comparison is report-only.
+
+**The member-path check reads the class probabilities.** The first `round(p_none x 51)` paths hold no
+shift, and each in-force class takes its share of the remaining paths with end times drawn from the
+survival curve conditioned on the class's age. The share of paths with no shift is compared with
+one minus the summed ratio, and the quantile and CRPS gaps keep their tolerances. A unit test shows
+that a one-hot class gives the conditional paths of the earlier check.
+
+**The amended experiment can say whether, for shifts that began within the last 14 days, a level
+term that reads the history rows and is carried forward by a survival-weighted ratio beats `M1`,
+LP, and W0.** It cannot say anything about shifts older than 14 days, about shifts under 2 noise
+units, or about a hard age gate, which no arm uses now. A pass means the head helps on injected
+shifts and does no harm on the real record. The visible in-force share of the real record rests on
+66 transfers, and every net figure on this page carries that caveat.
+
+### Phase 0 result
+
+**On 2026-11-28 the age-head check passed S1 and S3, failed S2 on one of its two held-out months, and
+showed no signal on the 66 real transfers.** The check fitted the age head on the injected rows of
+fold 2025-11 and scored it on held-out injected rows of folds 2025-11 and 2026-06. No bar was
+changed.
+
+- **S1 passes.** The mean absolute error of the posterior-median age, on visible shifts of 3 to 13
+  days with a depth of 2 noise units or more, is 2.19 days on 2025-11 and 2.03 days on 2026-06
+  (limit 2.5 days). A constant age at the median of the true ages gives 2.67 and 2.69 days.
+- **S2 fails on 2025-11 and passes on 2026-06.** The ROC area of the probability of a visible shift,
+  injected shifts against real training rows, is 0.8675 on 2025-11 and 0.8915 on 2026-06 (limit
+  0.88). By depth on 2025-11 the area is 0.62 under 1 noise unit, 0.62 from 1 to 2, 0.80 from 2 to
+  4, and 0.92 over 4.
+- **S3 passes.** The share of real training rows with a probability of a visible shift over 0.5 is
+  0.047 pooled over the 8 folds (limit 0.05) and between 0.042 and 0.050 in each fold (limit 0.10).
+- **The head does not detect the 66 real transfers.** The mean probability of a visible shift is 0.220
+  at 2,873 origins inside a transfer and 0.230 at 35,276 daily origins outside every transfer. The
+  ROC area of inside against outside is 0.48 on all inside origins and 0.47 on the 1,481 origins 3
+  days or more after the onset.
+
+**The real-transfer reading shows that the head, as fitted on injected rows, separates nothing in
+the real record; it does not show that the injected worlds are wrong or that the survival ratio
+fails.** The two readings that would follow from it need evidence the check does not hold. Either
+the real transfers are mostly shallower than 2 noise units, where the head has little power even on
+injected rows (ROC area 0.62 under 2 noise units), or the injected shifts differ from real ones in
+a way the head can exploit. The check cannot tell these apart. The primary evaluation of the
+experiment is on injected worlds, where the amended contrasts are scored against known shifts, so
+the real-transfer reading limits what a pass can claim about the real record and does not change
+what the injected-world contrasts measure. The S2 miss on 2025-11 is a miss of the stop rule as
+written, and this paragraph records it as one.
 
 ## The gallery
 

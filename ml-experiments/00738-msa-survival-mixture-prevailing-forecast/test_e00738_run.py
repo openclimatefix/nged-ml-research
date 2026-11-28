@@ -263,7 +263,8 @@ def _synthetic_tables(*, months: tuple[str, ...], seeds: tuple[int, ...], gain: 
     """Return tables in which `LD`, `LM`, `LR`, and `LP` beat `M1` in force by `gain` points."""
     rng = np.random.default_rng(0)
     slices = [
-        "all", "in_force", "far", "middle", "near", "ended_24h", "ended_1_7", "event_free",
+        "all", "in_force", common.VISIBLE_SLICE, common.OLDER_SLICE,
+        "far", "middle", "near", "ended_24h", "ended_1_7", "event_free",
         "onset_ahead", "in_force_clipped", "event_free_ended_8_15",
         *(f"in_force_{n}" for n, _, _ in common.AGE_BANDS),
         *(f"in_force_lead_{d}" for d in range(1, 10)),

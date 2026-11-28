@@ -49,6 +49,8 @@ AGE_SLICES: Final[tuple[str, ...]] = tuple(f"in_force_{name}" for name, _, _ in 
 SCORING_SLICES: Final[tuple[str, ...]] = (
     "all",
     "in_force",
+    common.VISIBLE_SLICE,
+    common.OLDER_SLICE,
     *world.STRATA,
     "in_force_clipped",
     *AGE_SLICES,
@@ -187,6 +189,8 @@ def row_masks(
     since = (origin_idx - end[prim]) / world.PER_DAY
     in_force = np.isin(s, world.IN_FORCE)
     masks: dict[str, np.ndarray] = {"all": np.ones(len(s), bool), "in_force": in_force}
+    masks[common.VISIBLE_SLICE] = in_force & (age < common.VISIBLE_DAYS)
+    masks[common.OLDER_SLICE] = in_force & (age >= common.VISIBLE_DAYS)
     for name in (*world.STRATA, "in_force_clipped"):
         masks[name] = s == name
     for name, lo, hi in common.AGE_BANDS:

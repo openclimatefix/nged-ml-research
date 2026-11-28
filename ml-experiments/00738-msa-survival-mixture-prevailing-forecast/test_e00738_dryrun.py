@@ -157,7 +157,7 @@ def test_fit_predict_and_score_run_end_to_end_on_a_tiny_fold(dry: FakeData, tmp_
             "pass00_diag.parquet"
         )
     )
-    assert {"age", "depth_share", "p_mean"} <= set(diag.columns)
+    assert {"age", "depth_share", "p_mean", "p_visible", "pi_0", "pi_5"} <= set(diag.columns)
 
     month_start = data_start = dry.cutoff_idx
     del data_start
@@ -216,28 +216,43 @@ def test_fit_predict_and_score_run_end_to_end_on_a_tiny_fold(dry: FakeData, tmp_
         fit.load_for_prediction(arm="LP", month=MONTH, seed=0, data=dry, device="cpu")
 
 
-def test_phase_zero_tasks_run_on_the_tiny_fold(dry: FakeData) -> None:
+def test_phase_zero_tasks_run_on_the_tiny_fold(
+    dry: FakeData, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import e00738_model as lmdl
     import e00738_run as run
 
     run.task_strata_check()
     shares = json.loads((common.OUT / "checks" / "strata_shares.json").read_text())
     assert shares["off"] == {}
-    run.task_a1_table(month=MONTH)
-    table = json.loads((common.OUT / "a1" / f"{MONTH}.json").read_text())
-    assert "false_alarm_real_all_rows" in table
-    assert table["noise_unit"] > 0
+    origin = dry.cutoff_idx - 48 * 30 + 24
+    monkeypatch.setattr(run, "AGE_ROW_PASSES", (0, 1))
+    monkeypatch.setattr(
+        run,
+        "real_transfer_origins",
+        lambda **kw: {
+            "prim": np.array([0, 1, 1]),
+            "c": np.array([origin, origin, origin + 6]),
+            "age": np.array([0.0, 0.0, 0.125]),
+            "spans": np.array([[0, origin, origin + 12], [1, origin, origin + 12]]),
+        },
+    )
+    run.task_age_rows(month=MONTH)
+    rows = np.load(common.OUT / "agehead" / f"rows_{MONTH}.npz")
+    assert rows["x_0"].shape[1] == lmdl.N_AGE_FEATURES == rows["real_x"].shape[1]
+    assert rows["transfer_x"].shape == (3, lmdl.N_AGE_FEATURES)
+    assert set(np.unique(rows["label_0"])) <= set(range(common.N_AGE_CLASSES))
+    assert (rows["label_0"] > 0).any(), "the injected world must put some origins inside a shift"
+    assert (rows["age_0"][rows["label_0"] > 0] >= 0).all()
+    assert float(rows["noise"]) > 0
     run.task_gallery(month=MONTH)
-    assert table["age_bias_bar_days"] == common.A1_BIAS_MAX_DAYS
-    assert "age_bias_days" in table
-    assert "age_bias_exceeds_bar" in table
-    assert all("mean_signed_age_error" in v for k, v in table.items() if k in {"0-2", "3-5"})
 
 
 def test_the_level_head_starts_from_different_weights_for_different_seeds(dry: FakeData) -> None:
     def first_layer(seed: int) -> torch.Tensor:
         net = fit.head_model(
             arm="LR", month=MONTH, seed=seed, target_std=dry.target_std, noise=0.05,
-            curve=None, a1_z=2.0, device="cpu",
+            curve=None, device="cpu",
         )  # fmt: skip
         return net.level_head[0].weight.detach().clone()
 
@@ -251,7 +266,13 @@ def _level_readings(net: object, inp: object) -> dict[str, torch.Tensor]:
     h0, base, spread, _ = net.base_forward(inp)  # ty: ignore[unresolved-attribute]
     out = net.level_forward(inp)  # ty: ignore[unresolved-attribute]
     return {
-        "features": net.features_of(inp=inp, h0=h0, base=base, spread=spread),  # ty: ignore[unresolved-attribute]
+        "features": net.features_of(  # ty: ignore[unresolved-attribute]
+            inp=inp,
+            h0=h0,
+            base=base,
+            spread=spread,
+            soft=net.soft_of(inp=inp),  # ty: ignore[unresolved-attribute]
+        ),
         "age": out.age,
         "depth": out.depth,
         "p": out.p,

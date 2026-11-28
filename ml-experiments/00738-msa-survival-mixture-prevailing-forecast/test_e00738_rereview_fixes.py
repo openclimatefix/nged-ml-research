@@ -71,7 +71,8 @@ def test_an_ideal_lead_free_head_passes_the_gate(m1_follow: float) -> None:
 
 
 def test_gate_readings_just_off_the_bars_flip_the_decision() -> None:
-    bar2, bar3 = 0.75 * 0.5 * 0.8, 0.7 * 0.5 * 0.75
+    sep = common.SEPARABLE_MASS
+    bar2, bar3 = 0.75 * 0.5 * 0.8 * sep, 0.7 * 0.5 * 0.75 * sep
 
     def passed(lp: float, depth: float) -> bool:
         record = gate.evaluate(
@@ -158,43 +159,6 @@ def test_the_member_check_filter_leaves_only_whole_blocks() -> None:
         }
     )
     assert members.complete_blocks(frame=frame).height == 0
-
-
-# --- R4 and R5: A1 stops --------------------------------------------------------------------
-
-
-def _fold(month: str, share: float, rows: int = 1000) -> dict:
-    return {"month": month, "rows": rows, "flagged": int(share * rows), "share": share}
-
-
-def test_the_fold_check_stops_on_a_bad_fold_or_a_bad_pool_and_prints_the_table() -> None:
-    ok = [_fold(m, 0.03) for m in common.FOLDS]
-    assert run.a1_fold_verdict(rows=ok)["pooled"] == pytest.approx(0.03)
-    with pytest.raises(RuntimeError, match="2025-12"):
-        run.a1_fold_verdict(rows=[*ok[:1], _fold("2025-12", 0.12), *ok[2:]])
-    with pytest.raises(RuntimeError, match="pooled"):
-        run.a1_fold_verdict(rows=[_fold(m, 0.08) for m in common.FOLDS])
-
-
-def test_a1_decide_raises_on_a_failed_tuning_and_writes_the_file_only_on_success(tmp_path) -> None:
-    for z, miss in ((None, 0.1), (6.0, 0.7)):
-        with pytest.raises(RuntimeError, match="coordinator"):
-            run.a1_decide(
-                z_tuned=z, share_tuned=0.2, miss_3_10=miss, month="2025-11", noise=0.1, out=tmp_path
-            )
-        assert not (tmp_path / common.A1_THRESHOLD_FILE).exists()
-    run.a1_decide(
-        z_tuned=6.0, share_tuned=0.04, miss_3_10=0.3, month="2025-11", noise=0.1, out=tmp_path
-    )
-    assert (tmp_path / common.A1_THRESHOLD_FILE).exists()
-
-
-def test_the_gallery_draws_a1_with_the_tuned_threshold() -> None:
-    import inspect
-
-    import e00738_gallery as gallery
-
-    assert "z=surv.a1_threshold()" in inspect.getsource(gallery)
 
 
 # --- R6: the state-to-forecast link ------------------------------------------------------------

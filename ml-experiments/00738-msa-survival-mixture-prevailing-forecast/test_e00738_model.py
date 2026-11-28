@@ -37,7 +37,7 @@ def make_inputs(*, batch: int = 4, seed: int = 0) -> mdl.MsaInputs:
     g = torch.Generator().manual_seed(seed)
     r = lambda *shape: torch.randn(*shape, generator=g)  # noqa: E731
     visible = torch.rand(batch, 14, 48, generator=g) > 0.3
-    visible[:, 0, :] = True  # at least one visible row, so A1 sees history
+    visible[:, 0, :] = True  # at least one visible row
     return mdl.MsaInputs(
         primary=torch.arange(batch) % 16,
         lead_day=torch.arange(batch) % mdl.N_LEAD_DAYS,
@@ -98,13 +98,13 @@ def test_a_signed_depth_moves_the_means_of_lp_and_ld() -> None:
     net = make_net(mode="LP")
     torch.nn.init.constant_(net.level_head[-1].bias, 0.5)  # a depth of tanh(0.5) * limit
     out = net.level_forward(inp)
-    seen = out.age > 0
     base = net.base_forward(inp)[3]
     k = 3
     moved = out.out[..., k : 2 * k] - base[..., k : 2 * k]
-    assert torch.all(moved[~seen] == 0), "an unseen shift must leave the means alone"
-    if seen.any():
-        assert torch.allclose(moved[seen][:, 0, 0], out.depth[seen], atol=1e-6)
+    assert float(out.depth.detach().abs().min()) > 0.0, (
+        "the level term has no hard gate, so no row is zero"
+    )
+    assert torch.allclose(moved[:, 0, 0], out.depth, atol=1e-6)
 
 
 def test_ld_adds_depth_times_survival_ratio() -> None:
@@ -123,31 +123,40 @@ def test_visibility_limit_leaves_level_features_bit_identical() -> None:
     net = make_net(mode="LR")
     inp = make_inputs()
     h0, base, spread, _ = net.base_forward(inp)
-    before = net.features_of(inp=inp, h0=h0, base=base, spread=spread)
-    age_before = net.a1_age(inp=inp)
+    soft = net.soft_of(inp=inp)
+    before = net.features_of(inp=inp, h0=h0, base=base, spread=spread, soft=soft)
+    logits_before = net.level_forward(inp).age_logits
     hidden = ~inp.hist_visible
     assert hidden.any()
     noisy = torch.where(hidden, torch.full_like(inp.hist_power, 123.0), inp.hist_power)
     inp2 = inp.with_power(power=noisy, visible=inp.hist_visible)
     h02, base2, spread2, _ = net.base_forward(inp2)
-    after = net.features_of(inp=inp2, h0=h02, base=base2, spread=spread2)
+    soft2 = net.soft_of(inp=inp2)
+    after = net.features_of(inp=inp2, h0=h02, base=base2, spread=spread2, soft=soft2)
     assert torch.equal(before, after)
-    assert torch.equal(age_before, net.a1_age(inp=inp2))
+    assert torch.equal(soft, soft2)
+    assert torch.equal(logits_before, net.level_forward(inp2).age_logits)
 
 
 def test_features_have_the_planned_width() -> None:
     net = make_net(mode="LP")
     inp = make_inputs()
     h0, base, spread, _ = net.base_forward(inp)
-    assert net.features_of(inp=inp, h0=h0, base=base, spread=spread).shape == (
+    soft = net.soft_of(inp=inp)
+    assert soft.shape == (4, common.N_SOFT)
+    assert net.features_of(inp=inp, h0=h0, base=base, spread=spread, soft=soft).shape == (
         4,
         model.N_FEATURES_LP,
     )
-    assert model.N_FEATURES == 108
-    assert model.N_FEATURES_LP == 44
+    assert model.N_FEATURES == 108 + common.N_SOFT
+    assert model.N_FEATURES_LP == 44 + common.N_SOFT
+    assert model.N_AGE_FEATURES == model.N_FEATURES_LP
     ld = make_net(mode="LD")
     h0, base, spread, _ = ld.base_forward(inp)
-    assert ld.features_of(inp=inp, h0=h0, base=base, spread=spread).shape == (4, model.N_FEATURES)
+    assert ld.features_of(inp=inp, h0=h0, base=base, spread=spread, soft=soft).shape == (
+        4,
+        model.N_FEATURES,
+    )
 
 
 def test_lp_level_term_is_identical_at_every_lead() -> None:

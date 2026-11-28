@@ -276,7 +276,7 @@ def draw_gallery(*, clean_row: np.ndarray, out: Path | None = None) -> list[Path
                         hist_power=(z[idx] / max(np.nanstd(base), 1e-6))[None],
                         visible=vis[None],
                         noise=unit,
-                        z=surv.a1_threshold(),
+                        z=common.A1_Z,
                     )[0]
                 ),
                 (c - s.onset_idx) / world.PER_DAY,
@@ -285,7 +285,10 @@ def draw_gallery(*, clean_row: np.ndarray, out: Path | None = None) -> list[Path
     rows = [
         {"origin_day": a, "series": name, "age": v}
         for a, found, true in ages
-        for name, v in (("A1 age", found), ("true age", max(true, 0.0)))
+        for name, v in (
+            ("A1 age at the default threshold (report only)", found),
+            ("true age", max(true, 0.0)),
+        )
     ]
     chart = (
         alt.Chart(alt.Data(values=rows))  # ty: ignore[unresolved-attribute]
