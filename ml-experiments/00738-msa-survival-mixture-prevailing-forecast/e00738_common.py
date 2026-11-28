@@ -1,3 +1,4 @@
+# ruff: noqa: E501
 """Constants, paths, and small file helpers shared by the scripts of experiment 738.
 
 Nothing here reads private data. Every file the experiment writes goes under `OUT`, which is
@@ -105,8 +106,22 @@ N1_THRESHOLD: Final[float] = -0.05
 N3_THRESHOLD: Final[float] = -0.03
 V1_FAIL: Final[float] = 0.02
 V2_FLAG: Final[float] = 0.10
-Q_VALUES: Final[tuple[float, ...]] = (0.025, 0.05, 0.14)
-Q_MAIN: Final[float] = 0.05
+Q_VALUES: Final[tuple[float, ...]] = (0.0145, 0.02, 0.04)
+Q_MAIN: Final[float] = 0.02
+"""The share of real rows that lie in a shift that started within the 14 history days (the visible
+in-force share q_v). It is the logged-event share of experiment 713's protocol file, 0.025, times 0.83,
+the share of the in-force hours of the 66 hand-filtered transfers that lies within 14 days of the
+onset, rounded to 0.02. `Q_VALUES` are the report-only sensitivities: 0.0145 is 0.05 times the
+visible share of the injected worlds (0.29) and 0.04 is 0.05 times 0.83."""
+VISIBLE_DAYS: Final[float] = 14.0
+"""A shift is visible when its onset lies less than this many days before the origin."""
+OBSERVABLE_DAYS: Final[float] = 3.0
+"""A shift is observable in the history from this age: the newest history row is 2 days old, so a
+shift younger than 3 days has changed no history row."""
+VISIBLE_SLICE: Final[str] = "in_force_visible"
+OLDER_SLICE: Final[str] = "in_force_older"
+"""The two slices of the in-force rows: visible shifts carry every contrast and threshold, and older
+shifts are report-only."""
 TIE_MARGIN: Final[float] = 0.10
 N_BONFERRONI: Final[int] = 3
 LEVEL_BONFERRONI: Final[float] = 100.0 * (1.0 - 0.05 / N_BONFERRONI)
@@ -134,12 +149,40 @@ A1_BANDS: Final[tuple[tuple[str, float, float], ...]] = (
 )
 N_TRAIN_LEADS: Final[int] = 14
 """The lead days (zero-based 0 to 13) that the head fits train on."""
-A1_FALSE_ALARM_MAX: Final[float] = 0.05
-A1_FOLD_FALSE_ALARM_MAX: Final[float] = 0.10
-"""The largest false-alarm share of any one fold at the tuned threshold."""
-A1_BIAS_MAX_DAYS: Final[float] = 1.0
-"""The largest mean signed error of A1's age against the true age (days) that needs no remark. A
-larger bias is recorded in the gate file and stated beside every reading that rests on the age."""
+AGE_CLASSES: Final[tuple[str, ...]] = ("none", "0-2", "3-5", "6-10", "11-13", "14plus")
+"""The classes of the age head: no shift in force, then the true age of the in-force shift in days.
+The classes `0-2` to `11-13` are visible (age under 14 days) and `14plus` is older."""
+AGE_CLASS_EDGES: Final[tuple[float, ...]] = (3.0, 6.0, 11.0, 14.0)
+"""Upper edges (exclusive) of the classes `0-2`, `3-5`, `6-10`, and `11-13`, in days."""
+AGE_CLASS_DAYS: Final[tuple[float, ...]] = (1.0, 4.0, 8.0, 12.0, 21.0)
+"""The age at which the survival ratio is read for each in-force class (`0-2` to `14plus`). The
+`14plus` age of 21 days is the first multiple of 7 days above the 14-day edge and below the 28 days at
+which the long shifts of the generator start."""
+N_AGE_CLASSES: Final[int] = 6
+N_SOFT: Final[int] = 4
+"""The soft inputs: the signed deviation of the newest 1, 3, and 7 history row means from the
+reference level (in noise units), and the share of the 14 rows that A1 flags at its default threshold."""
+AGE_LOSS_WEIGHT: Final[float] = 1.0
+"""Weight of the age head's cross-entropy against the mixture likelihood, which is one per token."""
+AGE_CLASS_WEIGHT_POWER: Final[float] = 0.5
+"""Class weights are the inverse class frequency to this power, scaled to mean one."""
+AGE_FALSE_ALARM_MAX: Final[float] = 0.05
+"""S3: the largest share of real training rows with a probability of a visible shift above 0.5."""
+AGE_FOLD_FALSE_ALARM_MAX: Final[float] = 0.10
+"""S3 per fold: the largest share in any one fold."""
+AGE_MAE_MAX_DAYS: Final[float] = 2.5
+"""S1: the largest mean absolute age error (days) on visible shifts of 3 to 13 days and depth 2 noise
+units or more. A1 erred by 1.0 to 2.1 days where it saw a shift, and a constant age errs by about 3.5."""
+AGE_AUC_MIN: Final[float] = 0.88
+"""S2: the smallest area under the ROC curve of the probability of a visible shift on those shifts
+against the real training rows. The hand-made soft score reached 0.89 pooled."""
+AGE_MIN_DEPTH_NOISE: Final[float] = 2.0
+"""Shifts below this depth in noise units are reported and not required: the hand-made soft score
+reached 0.55 and 0.66 below 2 noise units."""
+SEPARABLE_MASS: Final[float] = 0.90
+"""The share of the depth-weighted mass of the injected shifts that lies at 2 noise units or more:
+(0.50 - 0.0738) / (0.50 - 0.03) = 0.91, with 0.0738 = 2 x the noise unit 0.2511 x the median standard
+deviation 0.147 of the Primaries, for a log-uniform depth between 0.03 and 0.50 of capacity."""
 CURVE_ERROR_MAX: Final[float] = 0.05
 CURVE_ERROR_DAYS: Final[tuple[float, ...]] = (1.0, 3.0, 7.0, 14.0, 28.0, 56.0)
 STRATUM_TOLERANCE: Final[float] = 0.03
@@ -174,12 +217,9 @@ N_HISTORY: Final[int] = 14
 MIN_AGE_DAYS: Final[int] = 2
 """The newest history row is 2 days old at the contract origin."""
 A1_Z: Final[float] = 2.0
-"""A1's default detection threshold in noise units. Phase 0 may replace it by the tuned value."""
+"""A1's default detection threshold in noise units, used by the soft inputs and the diagnostic."""
 A1_Z_GRID: Final[tuple[float, ...]] = tuple(2.0 + 0.25 * i for i in range(41))
-"""The thresholds that the one pre-registered remedy tries, 2.0 to 12.0 noise units."""
-A1_MISS_MAX_3_10: Final[float] = 0.6
-"""The largest share of shifts of 3 to 10 days that A1 may miss at the tuned threshold."""
-A1_THRESHOLD_FILE: Final[str] = "a1/threshold.json"
+"""The thresholds of the A1 diagnostic, 2.0 to 12.0 noise units (report only)."""
 HOLDOUT_START_US: Final[int] = 1_782_864_000_000_000
 """2026-07-01 00:00 UTC in microseconds. No valid time on or after it is forecast or scored."""
 A1_MIN_REFERENCE_ROWS: Final[int] = 3

@@ -1,3 +1,4 @@
+# ruff: noqa: E501
 """Training loops for the head arms and for W0, on injected worlds.
 
 The loop is a copy of `train_stage` of experiment 713 (`e00713_train.py`, not edited) with three
@@ -22,11 +23,14 @@ import e00713_model as mdl  # ty: ignore[unresolved-import]
 import e00713_train as tr  # ty: ignore[unresolved-import]
 import e00738_common as common
 import e00738_model as lmdl
+import e00738_survival as surv
 import e00738_world as world
 import numpy as np
 import torch  # ty: ignore[unresolved-import]
 
-ForwardNll = Callable[[torch.nn.Module, bt.Assembled], torch.Tensor]
+ForwardNll = Callable[[torch.nn.Module, bt.Assembled, torch.Tensor | None], torch.Tensor]
+"""A forward pass from the network, a batch, and the age class of each sample (None when the loss
+holds no age term, as in validation) to the loss of every target token (B, 48)."""
 
 
 @dataclass
@@ -79,6 +83,44 @@ def world_source(
     )
 
 
+def draw_shifts(
+    *,
+    space: str,
+    fit_seed: int,
+    month: str,
+    pass_no: int,
+    n_primaries: int,
+    cutoff_idx: int,
+    is_mw: np.ndarray,
+) -> list[world.Shift]:
+    """Return the shifts of one training or validation world, every Primary's in turn.
+
+    Args:
+        space: `train` or `valid`.
+        fit_seed: The seed of the fit.
+        month: The fold month.
+        pass_no: The pass (0 for the fixed validation world).
+        n_primaries: The number of Primaries (16).
+        cutoff_idx: The fold's cutoff; no shift runs past it.
+        is_mw: Per Primary, whether it reports signed megawatts.
+    """
+    shifts: list[world.Shift] = []
+    for p in range(n_primaries):
+        shifts.extend(
+            world.renewal_shifts(
+                space=space,
+                fit_seed=fit_seed,
+                month_idx=common.month_index(month=month),
+                pass_no=pass_no,
+                primary=p,
+                window_start_idx=0,
+                window_end_idx=cutoff_idx,
+                is_mw=is_mw,
+            )
+        )
+    return shifts
+
+
 def draw_world(
     *,
     space: str,
@@ -103,31 +145,61 @@ def draw_world(
     Returns:
         The float32 shift.
     """
-    shifts = []
-    for p in range(clean.shape[0]):
-        shifts.extend(
-            world.renewal_shifts(
-                space=space,
-                fit_seed=fit_seed,
-                month_idx=common.month_index(month=month),
-                pass_no=pass_no,
-                primary=p,
-                window_start_idx=0,
-                window_end_idx=cutoff_idx,
-                is_mw=is_mw,
-            )
-        )
+    shifts = draw_shifts(
+        space=space,
+        fit_seed=fit_seed,
+        month=month,
+        pass_no=pass_no,
+        n_primaries=clean.shape[0],
+        cutoff_idx=cutoff_idx,
+        is_mw=is_mw,
+    )
     return world.build_own(clean=clean, shifts=shifts, is_mw=is_mw)
 
 
-def head_forward(model: torch.nn.Module, b: bt.Assembled) -> torch.Tensor:
-    """Return the negative log-likelihood of a head arm's mixture (B, 48) for an assembled batch."""
+def age_label_grid(*, shifts: list[world.Shift], n_primaries: int, grid_len: int) -> np.ndarray:
+    """Return the age class (0 none, 1 to 5) of the in-force shift at every origin of every Primary.
+
+    Args:
+        shifts: The world's shifts.
+        n_primaries: The number of Primaries (16).
+        grid_len: The length of the half-hour grid.
+
+    Returns:
+        An int8 array (n_primaries, grid_len). A shift is in force from its onset to its end, and its
+        age is the days since the onset.
+    """
+    grid = np.zeros((n_primaries, grid_len), dtype=np.int8)
+    for s in shifts:
+        origins = np.arange(s.onset_idx, min(s.end_idx, grid_len))
+        age = (origins - s.onset_idx) / world.PER_DAY
+        grid[s.primary, origins] = surv.age_class_of(age_days=age, in_force=np.ones(age.size, bool))
+    return grid
+
+
+def head_forward(
+    model: torch.nn.Module, b: bt.Assembled, labels: torch.Tensor | None = None
+) -> torch.Tensor:
+    """Return the loss of a head arm's mixture (B, 48) for an assembled batch.
+
+    The loss is the mixture negative log-likelihood of each target token, plus, where `labels` are
+    given and the arm has an age head, the weighted cross-entropy of the age classes (the same
+    value on every token of a sample).
+    """
     assert isinstance(model, lmdl.LevelNet)
     lo = model.level_forward(b.inputs)
-    return lmdl.nll_of(out=lo.out, target=torch.nan_to_num(b.target), components=lo.components)
+    loss = lmdl.nll_of(out=lo.out, target=torch.nan_to_num(b.target), components=lo.components)
+    if labels is not None and lo.age_logits is not None:
+        ce = torch.nn.functional.cross_entropy(
+            lo.age_logits, labels, weight=model.age_class_weight, reduction="none"
+        )
+        loss = loss + common.AGE_LOSS_WEIGHT * ce[:, None]
+    return loss
 
 
-def w0_forward(model: torch.nn.Module, b: bt.Assembled) -> torch.Tensor:
+def w0_forward(
+    model: torch.nn.Module, b: bt.Assembled, labels: torch.Tensor | None = None
+) -> torch.Tensor:
     """Return the negative log-likelihood of W0's three-component mixture (B, 48)."""
     assert isinstance(model, mdl.MsaNet)
     return mdl.per_token_nll(out=model(b.inputs).out, target=torch.nan_to_num(b.target))
@@ -159,7 +231,7 @@ def validation_nll(
                     cut=cut,
                     dropout=None,
                 )
-                nll = fwd(model, b)
+                nll = fwd(model, b, None)
                 ok = torch.isfinite(b.target)
                 total += float(nll[ok].sum())
                 count += int(ok.sum())
@@ -230,18 +302,40 @@ def run_stage(  # noqa: PLR0915 - one linear training loop
         device=device,
     )
     train_idx = np.nonzero(~samples.is_val)[0]
+    n_primaries, grid_len = clean.shape
+    if isinstance(model, lmdl.LevelNet) and model.age_head is not None:
+        first = age_label_grid(
+            shifts=draw_shifts(
+                space="train",
+                fit_seed=fit_seed,
+                month=tw.month,
+                pass_no=0,
+                n_primaries=n_primaries,
+                cutoff_idx=tw.cutoff_idx,
+                is_mw=is_mw,
+            ),
+            n_primaries=n_primaries,
+            grid_len=grid_len,
+        )
+        counts = np.bincount(
+            first[samples.primary[train_idx], samples.c_idx[train_idx]].astype(np.int64),
+            minlength=common.N_AGE_CLASSES,
+        )
+        model.set_age_class_weights(weights=surv.class_weights(counts=counts))
     best, best_state, stale, step = float("inf"), None, 0, 0
     for epoch in range(cap):
         model.train()
-        own = draw_world(
+        shifts = draw_shifts(
             space="train",
             fit_seed=fit_seed,
             month=tw.month,
             pass_no=epoch,
-            clean=clean,
+            n_primaries=n_primaries,
             cutoff_idx=tw.cutoff_idx,
             is_mw=is_mw,
         )
+        own = world.build_own(clean=clean, shifts=shifts, is_mw=is_mw)
+        labels_grid = age_label_grid(shifts=shifts, n_primaries=n_primaries, grid_len=grid_len)
         source = world_source(
             base=tw.source,
             clean=clean,
@@ -271,7 +365,10 @@ def run_stage(  # noqa: PLR0915 - one linear training loop
             )
             w = tr.token_weights(target_idx=b.target_idx, world=tw, stage=stage)
             w = w * torch.isfinite(b.target)
-            loss = (w * fwd(model, b)).sum() / w.sum().clamp_min(1e-9)
+            labels = torch.from_numpy(
+                labels_grid[samples.primary[sel], samples.c_idx[sel]].astype(np.int64)
+            ).to(device)
+            loss = (w * fwd(model, b, labels)).sum() / w.sum().clamp_min(1e-9)
             step += 1
             for g in optimiser.param_groups:
                 g["lr"] = g["base_lr"] * min(1.0, step / tr.WARMUP_STEPS)
@@ -312,9 +409,12 @@ def head_groups(*, model: lmdl.LevelNet) -> list[dict]:
 
 
 def head_state(model: torch.nn.Module) -> dict[str, torch.Tensor]:
-    """Return the level head's state (the only part of a head arm that trains)."""
+    """Return the state of the level head and the age head (the only parts of a head arm that train)."""
     assert isinstance(model, lmdl.LevelNet)
-    return {f"level_head.{k}": v for k, v in model.level_head.state_dict().items()}
+    state = {f"level_head.{k}": v for k, v in model.level_head.state_dict().items()}
+    if model.age_head is not None:
+        state |= {f"age_head.{k}": v for k, v in model.age_head.state_dict().items()}
+    return state
 
 
 def full_state(model: torch.nn.Module) -> dict[str, torch.Tensor]:

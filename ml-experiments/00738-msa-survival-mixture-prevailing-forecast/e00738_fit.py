@@ -170,7 +170,6 @@ def head_model(  # noqa: ANN201 - `LevelNet` needs torch, imported lazily
     target_std: np.ndarray,
     noise: float,
     curve: surv.SurvivalFunction | None,
-    a1_z: float,
     device: str,
 ):
     """Return a `LevelNet` with the stored stage 3 `M1` base loaded and frozen.
@@ -180,9 +179,8 @@ def head_model(  # noqa: ANN201 - `LevelNet` needs torch, imported lazily
         month: The fold month.
         seed: The seed.
         target_std: Each Primary's standard deviation of power over capacity.
-        noise: A1's noise unit.
+        noise: The noise unit of the soft inputs.
         curve: The empirical survival curve (`LD` and `LM`).
-        a1_z: A1's detection threshold.
         device: The device.
 
     Returns:
@@ -192,9 +190,7 @@ def head_model(  # noqa: ANN201 - `LevelNet` needs torch, imported lazily
     import torch  # ty: ignore[unresolved-import]
 
     torch.manual_seed(head_init_seed(seed=seed))
-    net = lmdl.LevelNet(mode=arm, target_std=target_std, noise=noise, curve=curve, a1_z=a1_z).to(
-        device
-    )
+    net = lmdl.LevelNet(mode=arm, target_std=target_std, noise=noise, curve=curve).to(device)
     net.load_base(state=m1_state(month=month, seed=seed, stage=3, device=device))
     net.freeze_base()
     return net
@@ -265,7 +261,6 @@ def fit_job(*, arm: str, month: str, seed: int, device: str, remedy: bool = Fals
     else:
         z = (data.clean - data.target_mean[:, None]) / data.target_std[:, None]
         noise = surv.noise_unit_from_panel(z=z, cutoff_idx=data.cutoff_idx)
-        a1_z = surv.a1_threshold()
         curve = (
             fold_curve(month=month, seed=seed, cutoff_idx=data.cutoff_idx, is_mw=is_mw)
             if arm in {"LD", "LM"}
@@ -278,7 +273,6 @@ def fit_job(*, arm: str, month: str, seed: int, device: str, remedy: bool = Fals
             target_std=data.target_std,
             noise=noise,
             curve=curve,
-            a1_z=a1_z,
             device=device,
         )
         head_log = train738.fit_head_arm(
@@ -288,7 +282,6 @@ def fit_job(*, arm: str, month: str, seed: int, device: str, remedy: bool = Fals
         log["passes"] = head_log.passes
         log["cap_hit"] = head_log.cap_hit
         log["noise"] = noise
-        log["a1_z"] = a1_z
         if curve is not None:
             weibull = fold_weibull(month=month, seed=seed, cutoff_idx=data.cutoff_idx, is_mw=is_mw)
             log["curve"] = {"family": "empirical", "n_durations": len(curve.durations)}
@@ -301,9 +294,9 @@ def fit_job(*, arm: str, month: str, seed: int, device: str, remedy: bool = Fals
         state = {
             "mode": arm,
             "noise": noise,
-            "a1_z": a1_z,
             "curve": None if curve is None else surv.curve_record(curve=curve),
             "level_head": net.level_head.state_dict(),
+            "age_head": None if net.age_head is None else net.age_head.state_dict(),
         }
     log["seconds"] = round(time.time() - started, 1)
     log["end"] = time.strftime("%FT%TZ", time.gmtime())
@@ -360,18 +353,27 @@ def load_for_prediction(*, arm: str, month: str, seed: int, data: Any, device: s
         target_std=data.target_std,
         noise=float(saved["noise"]),
         curve=curve,
-        a1_z=float(saved["a1_z"]),
         device=device,
     )
     head.level_head.load_state_dict(saved["level_head"])
+    if head.age_head is not None:
+        head.age_head.load_state_dict(saved["age_head"])
     head.eval()
 
     def level(inp_: Any) -> tuple[object, dict[str, np.ndarray]]:
         lo = head.level_forward(inp_)
         limit = head.depth_limit[inp_.primary]
         depth_share = (lo.depth * common.LEVEL_DEPTH_LIMIT / limit).detach().cpu().numpy()
+        if lo.age_logits is None:
+            pi = np.zeros((depth_share.shape[0], common.N_AGE_CLASSES), dtype=np.float32)
+            pi[:, 0] = 1.0
+        else:
+            pi = torch.softmax(lo.age_logits, dim=-1).detach().cpu().numpy()
+        p_visible = pi[:, 1:5].sum(axis=1)
         diag = {
             "age": lo.age.detach().cpu().numpy(),
+            "p_visible": p_visible,
+            **{f"pi_{k}": pi[:, k] for k in range(common.N_AGE_CLASSES)},
             "depth_share": depth_share,
             "p_mean": lo.p.mean(dim=1).detach().cpu().numpy(),
         }
