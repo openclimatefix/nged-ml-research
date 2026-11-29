@@ -210,10 +210,13 @@ def windows(*, readings: pl.DataFrame, path: Path) -> None:
         )
         .properties(
             title=alt.TitleParams(
-                "The school columns scored worst at the start of a school holiday, with wide intervals",
+                "The school columns scored worst at the start of a school holiday",
                 subtitle=wrap(
-                    "Dot: estimate. Line: 95% interval, not corrected for the 7 windows, read after the scores were seen.",
-                    "Days 1 to 10, 8 held-in refit months, 3 seeds. Each window is a share of the school-window rows (first weekend 7%).",
+                    "Dot: estimate. Line: 95% interval, not corrected for the 7 windows.",
+                    "Windows read after the scores were seen. Days 1 to 10, 8 held-in refit months, 3 seeds.",
+                    "Each window is a share of the school-window rows (first weekend 7%).",
+                    "The first weekend is the largest window for C1 at the six and for C2;",
+                    "at the eight, 3 to 1 days before is larger.",
                 ),
                 subtitleFontSize=11,
             )
@@ -421,7 +424,7 @@ def horizon(*, ctx: s1.Context, tsid: int, path: Path) -> None:
             title=alt.TitleParams(
                 f"The 14-day forecast from one origin at Primary {FIGURE_PRIMARY}: bands widen with lead time",
                 subtitle=wrap(
-                    "Origin 12:00 UTC on 2025-12-19, the first day of the Christmas holiday; seed 0, refit month 2025-12.",
+                    "Origin 12:00 UTC on 2025-12-19, the last day of term (the holiday starts on Saturday 2025-12-20); seed 0, refit month 2025-12.",
                     "Line: median. Dark band: 50% interval. Light band: 90% interval.",
                     "Dashed black line: actual demand (% of capacity).",
                 ),

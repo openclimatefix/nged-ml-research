@@ -91,36 +91,39 @@ headline: >-
   -0.085 to +0.200) and 0.010 better at the six (-0.081 to +0.084). The coast closeness made no
   difference at the 4 coastal Primaries (C3 -0.004, -0.085 to +0.088). No planned interval lies
   wholly below or wholly above zero, so the verdict is `inconclusive`. The first weekend of a school
-  holiday scored worse than the control, +0.14 at the six and +0.13 at the eight, as it did in part
-  1 (read after the scores were seen).
+  holiday was among the windows that scored worst, +0.14 at the six and +0.13 at the eight against
+  the control, as in part 1 (read after the scores were seen).
 lessons: >-
   The experiment cannot say whether the school columns help in the date-time encoder, because the 8
-  held-in refit months hold about 5 independent school holidays and the 99% intervals are 0.17 to
+  held-in refit months hold 4 to 5 independent school holidays and the 99% intervals are 0.17 to
   0.29 points wide against effects of 0.01 to 0.05. The encoder does use the calendar: the stored
   stage 1 validation loss is 0.1975 with the real columns, 0.2117 without them, and 0.2329 with the
-  calendar shifted by 21 days, so a wrong calendar hurts. The coast closeness adds nothing in stage 1
-  (the permuted-coast arm scores 0.1978). Re-running stage 1 with the same seed reproduced the
+  calendar shifted by 21 days, so a wrong calendar hurts. The coast closeness adds nothing in stage
+  1 (the permuted-coast arm scores 0.1978). Re-running stage 1 with the same seed reproduced the
   stored control to 4e-7 points, so the control carries no pre-training noise. The first weekend of
-  a school holiday was the worst window again (+0.14 and +0.13 points against the control). The C1
-  readings at single Primaries run from -0.27 at D15 (a
-  short-history Primary reported beside the groups) to +0.29 at D19, and no Primary's interval
-  excludes zero.
+  a school holiday was among the worst windows again (+0.14 and +0.13 points against the control,
+  the largest window only for C1 at the six and for C2). The C1 readings at single Primaries run
+  from -0.27 at D15 (a short-history Primary reported beside the groups) to +0.29 at D19, and no
+  Primary's interval excludes zero.
 take_home_message: >-
   Telling the substation demand forecast about school holidays and the distance to the coast, at the
   point where the neural network learns the calendar from 6 to 7 years of data, did not lower its
   error in the weeks around school holidays: the error moved by +0.01 to +0.05 points of capacity,
   where a positive number is worse, and no change can be told from zero. The first weekend of a
-  school holiday scored worse again (+0.13 to +0.14), as it did in part 1. A test that could see an
-  effect this small would need several times more school holidays than the 5 in these 8 months.
+  school holiday was among the worst-scoring windows again (+0.13 to +0.14), as in part 1. A test
+  that could see an effect this small would need several times more school holidays than the 4 to 5
+  in these 8 months.
 advice:
   - >-
-    Test a school-holiday input on far more than the 5 school holidays that 8 monthly refits hold,
-    because the 99% intervals of C1, C2, and C3 are 0.17 to 0.29 points wide against effects of 0.01
-    to 0.05 points of capacity (the readings table in the Verdict section).
+    Test a school-holiday input on far more than the 4 to 5 school holidays that 8 monthly refits
+    hold, because the 99% intervals of C1, C2, and C3 are 0.17 to 0.29 points wide against effects
+    of 0.01 to 0.05 points of capacity (the readings table in the Verdict section).
   - >-
     Score the first weekend of a school holiday as its own pre-registered window on months not yet
-    scored, because both parts found the school columns worst there: +0.14 and +0.13 points against
-    R1 here and +0.33 and +0.39 against R0 in part 1 (the first-weekend paragraph).
+    scored, because both parts found the school columns among their worst there: +0.14 and +0.13
+    points against R1 here (the largest window for C1 at the six and for C2, but not at the eight,
+    where 3 to 1 days before a holiday is +0.149) and +0.33 and +0.39 against R0 in part 1 (the
+    first-weekend paragraph).
   - >-
     Do not expect a CRPS gain from moving the school columns from the mixer to the date-time
     encoder: C1 is +0.013 and +0.052 points against R1, intervals including zero (C1).
@@ -130,8 +133,8 @@ advice:
     control and 0.1975 for the real calendar (the loss paragraph in Checks).
   - >-
     Treat a control re-run with the same seed and code as exact: R1 reproduced experiment 677's
-    stored forecasts to 4e-7 points, so a contrast against R1 carries no re-pre-training noise on the
-    control side (the reproduction check in Checks).
+    stored forecasts to 4e-7 points, so a contrast against R1 carries no re-pre-training noise on
+    the control side (the reproduction check in Checks).
 production_status: not-for-production
 adopted_in: none
 ---
@@ -140,9 +143,9 @@ adopted_in: none
 Primary is to the coast, did not lower its error around school holidays, and the experiment cannot
 say whether the inputs help, harm, or change nothing.** The error moved by +0.01 to +0.05 points of
 capacity, where a positive number is worse, and every interval includes zero. The first weekend of a
-school holiday scored worse again (+0.13 to +0.14), as it did in
-[part 1](../00735-coast-and-school-holiday-signals-in-the-step-5-network-part-1/result.md). A test
-that could see an effect this small needs several times more school holidays than the 5 that these 8
+school holiday was among the worst-scoring windows again (+0.13 to +0.14), as it did in [part
+1](../00735-coast-and-school-holiday-signals-in-the-step-5-network-part-1/result.md). A test that
+could see an effect this small needs several times more school holidays than the 4 to 5 that these 8
 months hold. The verdict is `inconclusive`.
 
 **This experiment asked whether a neural network that forecasts the power drawn at 16 Primary
@@ -215,13 +218,22 @@ every window) SKE minus R1 is -0.035 at all 16 Primaries (95% interval -0.120 to
 | Eight MVA-only | 3.733 (6.652) | 3.785 (6.756) | 3.744 (6.687) | 3.767 (6.737) | 4.684 (8.230) | 5.531 (10.161) |
 | 4 coastal | 2.603 (4.637) | 2.662 (4.712) | 2.588 (4.619) | 2.666 (4.732) | 3.635 (6.151) | 3.802 (6.621) |
 
-**The first weekend of a school holiday scored worst, again.** On the 7% of school-window rows that
-fall on the first Saturday and Sunday of a holiday, SKE minus R1 is +0.142 at the six (95% interval
--0.078 to +0.344) and +0.130 at the eight (-0.111 to +0.296), against +0.33 and +0.39 for part 1's
-mixer columns. SKE minus SKE-S21 on those rows is +0.163 at all 16 Primaries (+0.029 to +0.296) and
-+0.459 at the 4 coastal Primaries (+0.000 to +0.942). The first-weekend windows were read after the
-scores were seen and are not corrected for 7 windows and 4 groups, so they decide nothing. The same
-pattern in part 1 and part 2 makes it the lead for a pre-registered test.
+**The first weekend of a school holiday was among the worst-scoring windows, again.** On the 7% of
+school-window rows that fall on the first Saturday and Sunday of a holiday, SKE minus R1 is +0.142
+at the six (95% interval -0.080 to +0.344) and +0.130 at the eight (-0.115 to +0.299), against +0.33
+and +0.39 for part 1's mixer columns. SKE minus SKE-S21 on those rows is +0.163 at all 16 Primaries
+(+0.029 to +0.296) and +0.459 at the 4 coastal Primaries (+0.000 to +0.942). These intervals are the
+descriptive readings of the scorer (one bootstrap run, the same as the windows figure). The first
+weekend is the largest window only for C1 at the six and for C2. At the eight, C1 for the 3 to 1
+days before a holiday is larger (+0.149 against +0.130), and so it is at the 4 coastal Primaries
+(+0.334 against +0.283). The first-weekend windows were read after the scores were seen and are not
+corrected for 7 windows and 4 groups, so they decide nothing. The same pattern in part 1 and part 2
+makes it the lead for a pre-registered test.
+
+The pre-registered fields in the front matter are those of the plan as revised after the Sonnet plan
+review and before any fit (commit 11dbf0349, "triage the plan review"; the hypothesis was edited
+once more before the first fit to say that rows start on 2019-09-17), and they have not changed
+since.
 
 **Three of the five predictions missed, one held, and one held only because the control reproduced
 the stored forecasts exactly.** P1 (SKE minus R1 of -0.03 to -0.10) missed at both groups, because
@@ -242,7 +254,7 @@ square root. The experiment cannot rule out an effect of 0.05 points in either d
 **What to try next.** The encoder does use the calendar (see the loss paragraph in Checks), so the
 inputs reach the neural network, but the scored school windows show no gain from them. The result
 cannot say whether the school columns help, harm, or do nothing, and it does not argue for adopting
-them. The first-weekend pattern appeared in part 1 (+0.33 and +0.39) and in part 2 (+0.14 and
+them. The large first-weekend errors appeared in part 1 (+0.33 and +0.39) and in part 2 (+0.14 and
 +0.13). A pre-registered test of the first weekend alone, on school holidays scored for the first
 time (the months from 2026-11 onward), is a smaller and sharper question than a repeat of C1.
 
@@ -289,46 +301,62 @@ were drawn. The losses figure shows fold 2026-01 and seed 0.
   include zero. Trigger 6 (interval width differs by more than a factor of 2 from the sister
   experiment) did not fire: the widths are 0.80 to 1.13 times part 1's. Trigger 7 (a later
   experiment depends on the result) did not fire, because no other page in `docs/` or
-  `ml-experiments/` cites the result. An audit that re-derives the headline contrasts from the
-  stored forecasts is required before merge, because triggers 2, 4, and 5 fired. The audit has not
-  run, and this page does not report its findings.
+  `ml-experiments/` cites the result. A fresh Sonnet audit then re-derived all 5 planned contrasts
+  from the raw stored forecasts with its own code and its own bootstrap (20,000 draws). It
+  reproduced every point estimate to 3 decimals (interval ends within 0.004), confirmed rule 6
+  (`inconclusive`), and found identical row keys in all arms (7,785,540 scored rows of 7,805,952),
+  no crossing quantiles, correct group membership, placebo columns as intended, and no valid time on
+  or after 2026-07-01. Triage of triggers 2, 4, and 5: the post hoc first-weekend explanation is
+  recorded below, the sign flips are within 0.02 of zero and change no verdict, and the R1-beats-SKE
+  point estimate has an interval that includes zero. The private audit report is
+  `data/ml-experiments/briefs/e735b_audit.md`. Two caveats come from the audit. "About 5 independent
+  school holidays" is generous: the October 2025 holiday is only partly scored (forecasts start on
+  2025-11-01, so it has no first weekend), and 4 first weekends are scored. Per holiday, C1 spans
+  -0.042 to +0.053 at the six and -0.033 to +0.115 at the eight. With midpoint-tau weights instead
+  of equal weights on the 11 levels, the conclusions hold (C1 +0.012 and +0.064, C2 -0.013 and
+  +0.049, C3 -0.007, all spanning zero).
 - **Trigger 2, explanation tested: the first weekend explains most of C1 at the six and little of it
   at the eight.** The first weekend is 7% of the school-window rows, so at +0.142 and +0.130 it
-  contributes about +0.010 and +0.009 points. Without the first weekend C1 is +0.003 at the six
-  (95% interval -0.051 to +0.082) and +0.046 at the eight (-0.032 to +0.135). C2 without the first
+  contributes about +0.010 and +0.009 points. Without the first weekend C1 is +0.003 at the six (95%
+  interval -0.051 to +0.082) and +0.046 at the eight (-0.032 to +0.135). C2 without the first
   weekend is -0.024 at the six (-0.071 to +0.038, negative in 6 of 8 refit months) and +0.032 at the
-  eight (-0.068 to +0.150). All of these are post hoc readings, and P1 and P2 still miss.
+  eight (-0.068 to +0.150). All of these are post hoc readings from separate bootstrap runs, so
+  their intervals differ slightly from the descriptive first-weekend intervals above, and P1 and P2
+  still miss.
 - **Triggers 4 and 5, leave-one-Primary-out.** Each group's contrast was recomputed 32 times,
-  leaving out one Primary each time, with the 99% interval and 20,000 draws. No leave-one-out
-  interval excludes zero, and none is a gain by the plan's four conditions. The sign flips are C2 at
-  the six without D5 (+0.006, from -0.010) or without D11 (+0.005), and C3 without D19 (+0.005, from
-  -0.004), all within 0.02 of zero. C1 at the eight without D19 falls from +0.052 to +0.018, and D19
-  has the largest C1 (+0.289), more than twice the median of the 16 per-Primary readings (+0.012),
-  which prompted this check. The 16 per-Primary readings of C1 range from -0.273 at D15 to +0.289 at
-  D19, 6 are negative, and no 95% interval excludes zero: D4 -0.135 and D22 -0.087 are the most
-  negative of the 14 counted Primaries, and D12 +0.206 and D8 +0.117 the most positive after D19.
+  leaving out one Primary each time, with the 99% interval and 20,000 draws. Of the 32 intervals, 0
+  excluded zero, 0 were gains by the plan's four conditions, and 3 were sign flips, so the verdict
+  rules give `inconclusive`. The sign flips are C2 at the six without D5 (+0.006, from -0.010) or
+  without D11 (+0.005), and C3 without D19 (+0.005, from -0.004), all within 0.02 of zero. C1 at the
+  eight without D19 falls from +0.052 to +0.018, and D19 has the largest C1 (+0.289), more than
+  twice the median of the 16 per-Primary readings (+0.012), which prompted this check. The 16
+  per-Primary readings of C1 range from -0.273 at D15 to +0.289 at D19, 6 are negative, and no 95%
+  interval excludes zero: D4 -0.135 and D22 -0.087 are the most negative of the 14 counted
+  Primaries, and D12 +0.206 and D8 +0.117 the most positive after D19.
 - **Controls.** R1 reproduces experiment 677's stored forecasts (the reference R0). Over all
   7,785,540 scored rows the pooled CRPS difference is -4.2e-7 points, and the largest difference in
-  any of the 179,466 cells (Primary, local date, lead day) is 2.6e-3 points. R1 minus R0 is 0.000 to
-  the third decimal in every window and group (largest absolute value 1.1e-6), so P5 held trivially
-  and stage 1 gives the same weights for the same seed. The replay gate (part 1's R0 pipeline in
-  2026-03, seeds 0 to 2, against experiment 677's stored forecasts) found a largest quantile
-  difference of 2.1e-6 of capacity against a tolerance of 5e-4, with no row present in one set only.
+  any of the 179,466 cells (Primary, local date, lead day) is 2.6e-3 points. Per window and group,
+  R1 minus R0 is at most 9.4e-6 points of CRPS (1.8e-5 for the error of the median), so P5 held
+  trivially. R1 matches R0 to 4e-7 pooled and not exactly: at row level R1's median differs from
+  R0's by more than 0.001 points on 33,924 of 7.8 million rows (0.4%), by up to 0.036 on 8 rows,
+  mostly in 2026-03 seed 0. The replay gate (part 1's R0 pipeline in 2026-03, seeds 0 to 2, against
+  experiment 677's stored forecasts) found a largest quantile difference of 2.1e-6 of capacity
+  against a tolerance of 5e-4, with no row present in one set only.
 - **Stage 1 validation loss shows the encoder uses the calendar.** The mean stored validation loss
   (negative log-likelihood of the mixture, on the validation rows of each stage, averaged over the
   24 fits) is 0.1975 for SKE, 0.2117 for R1, 0.2329 for SKE-S21, and 0.1978 for SKE-CP in stage 1;
   0.3430, 0.3490, 0.3553, and 0.3405 in stage 2; and 0.3705, 0.3789, 0.3847, and 0.3690 in stage 3.
-  The real calendar lowers the loss, a calendar shifted by 21 days raises it, and the permuted
-  coast changes nothing. The loss readings are descriptive and use all validation rows, not the school
+  The real calendar lowers the loss, a calendar shifted by 21 days raises it, and the permuted coast
+  changes nothing. The loss readings are descriptive and use all validation rows, not the school
   windows. Stage 3 stores its first epoch in 15 to 17 of 24 fits per arm.
 - **Tails.** All arms are too narrow in the tails on the school windows: of the actual values, 3.4%
   to 3.6% fall below q01 (nominal 1%), 8.3% to 8.7% below q05 (5%), and 89% to 90% below q95 (95%)
-  at the six, with similar numbers at the eight. SKE moves the share below q05 by +0.004 at the six
-  and +0.007 at the eight against R1. At the 4 coastal Primaries the signed error of the median on
-  school windows is +0.06 for R1, +0.83 for SKE, +0.53 for SKE-S21, and +0.71 for SKE-CP, so every
-  arm with the extra columns over-forecasts there, real or placebo. The avoidable-curtailment cost
-  is not computed, because this experiment forecasts Primary demand only and has no node or
-  generators.
+  at the six, and 2.9% to 3.2% below q01 and 92% to 93% below q95 at the eight. SKE moves the share
+  below q05 by +0.004 at the six and +0.007 at the eight against R1. At the 4 coastal Primaries the
+  signed error of the median on school windows is +0.06 for R1, +0.83 for SKE, +0.53 for SKE-S21,
+  and +0.71 for SKE-CP, so every arm with the extra columns over-forecasts there, real or placebo.
+  The avoidable-curtailment cost is not computed, because this experiment forecasts Primary demand
+  only and has no node or generators.
 - **The every-stage gate.** Every one of the 288 gate files (4 arms, 3 stages, 8 months, 3 seeds)
   shows the 8 columns, equal to the expected values, in the encoder input of the row, the day lag,
   and the week lag. On the row path of the training batch each column is non-constant and each
@@ -369,24 +397,26 @@ were drawn. The losses figure shows fold 2026-01 and seed 0.
   council. The academy's summer term ends on 16 July in both years, while the county's 2021-22
   summer term ends on 22 July, so the July holiday block may start a few days early. One row is
   assumed: the 2018-19 summer term ends on 2019-07-19, so that 2019-07-20 to 2019-09-02 is a holiday
-  block. Stage 1 rows start on 2019-09-17, so only SKE-S21 and the lag path at the start of the
-  grid read dates before 2019-09-03. The academy's calendar and the assumed row are not
-  data-processing rules.
+  block. Stage 1 rows start on 2019-09-17. The real arms read nothing before 2019-09-03; only
+  SKE-S21 (and its lag path, back to 2019-08-20) does. The academy's calendar and the assumed row
+  are not data-processing rules.
 - **Covid.** The columns say what the term dates say, not whether pupils attended. Stage 1 can learn
   `school_off` against lockdown demand in 2020 and early 2021, and this experiment does not model
   it.
 - **Compute.** The run log sums to 4.78 GPU-process-hours (131 GPU phases, 8.6 to 9.0 minutes per
   arm-month for each of the 4 arms, 4.7 minutes of that in stage 1 for 3 seeds) and 0.12 hours on
-  the CPU, with the replay gate (0.07 hours) included. The plan budgeted 0.35 hours for the smoke
-  test and 0.10 for the gate. The phase runner's running total of 5.06 hours also counted the smoke
-  test's log, which is no longer on disk. Two waits between phases, 26 and 71 minutes (1.61 hours),
-  are not counted, and the 6.5-hour stop line was not reached.
+  the CPU. The 4.78 GPU hours are the sum of `logs/phase_times.csv` and include the replay gate
+  (0.069 hours of GPU time). The smoke test took a further 0.285 hours, so the phase runner's
+  running total of 5.064 hours is 4.779 plus 0.285. The plan budgeted 0.35 hours for the smoke test
+  and 0.10 for the gate. Two waits between phases, 26 and 71 minutes (1.61 hours), are not counted,
+  and the 6.5-hour stop line was not reached.
 - **Rows.** Each arm scored 7,785,540 of 7,805,952 rows (3 seeds, 8 refit months, days 1 to 14). The
   20,412 half-hours without cleaned actuals are dropped, per refit month 233, 701, 0, 141, 247,
   1,315, 2,917, and 1,250 for 2025-11 to 2026-06 (per seed), and the count is the same in every arm.
 - **Reviews.** The code had a Sonnet code review, an Opus review of the changed encoder, calendar,
-  and gate code, and a second review of the fixes, before the first fit. The result audit, a Sonnet
-  numbers review, and a Sonnet prose review have not run.
+  and gate code, and a second review of the fixes, before the first fit. The independent result
+  audit and a numbers review have since run, and their findings are applied on this page. The prose
+  review has not run.
 
 ## Method
 
@@ -438,8 +468,8 @@ were drawn. The losses figure shows fold 2026-01 and seed 0.
 - Each of the 4 arms is fitted for 8 monthly refits (2025-11 to 2026-06) and seeds 0 to 2, 96 fits,
   and every arm trains its own stage 1. The fitted neural networks and their loss histories are
   stored under the experiment's data folder.
-- The run took 4.78 GPU-process-hours, with one GPU process at a time, one BLAS thread, and a memory
-  cap on every process.
+- The run took 4.78 GPU-process-hours plus 0.285 for the smoke test, with one GPU process at a time,
+  one BLAS thread, and a memory cap on every process.
 
 ### Measurement
 
@@ -469,10 +499,10 @@ were drawn. The losses figure shows fold 2026-01 and seed 0.
 - `e00735b_run.sh` and `e00735b_phases.py`: the driver and the phase runner, with review markers and
   the GPU-hours stop line. `e00735b_check_stages.py`: the every-stage gate. `e00735b_tests.py`:
   known-answer tests of the columns, the neural network, and the runners.
-- `e00735b_score.py`: the scorer, which imports part 1's `e00735_score.py` (cells, pairing, bootstrap,
-  gate) and writes the readings, verdict, metrics, and tables. `e00735b_report.py` prints every
-  number in this page and runs the leave-one-out and per-Primary readings. `e00735b_figures.py`
-  draws the figures.
+- `e00735b_score.py`: the scorer, which imports part 1's `e00735_score.py` (cells, pairing,
+  bootstrap, gate) and writes the readings, verdict, metrics, and tables. `e00735b_report.py` prints
+  every number in this page and runs the leave-one-out and per-Primary readings.
+  `e00735b_figures.py` draws the figures.
 - `lincolnshire_term_dates_2019_21.csv`: term dates for 2019-20 and 2020-21 and the assumed
   2018-19 summer-term row (written by this experiment, read by the calendar code).
 - Part 1's code, reused: `e00735_columns.py`, `e00735_windows.py`, `e00735_score.py`, and
@@ -486,8 +516,8 @@ were drawn. The losses figure shows fold 2026-01 and seed 0.
   `readings.csv` and `readings.json` (every reading and the verdict), `metrics.csv`,
   `median_minus_mean.csv`, `by_fit.csv`, `row_counts.csv`, `gate.json`, `audit_loo.csv`,
   `per_primary_c1.csv`, `report.txt`, and `cells/` (sums per Primary, local date, and lead day).
-  `logs/phase_times.csv` holds the phase times, and `raw/` holds the fetched term-date documents and
-  `LINEAGE.md`.
+  `logs/phase_times.csv` holds the phase times, `logs/smoke_phase_times.csv` holds the smoke test's
+  phase times, and `raw/` holds the fetched term-date documents and `LINEAGE.md`.
 - Read: experiment 677's stored forecasts (`chains/5/`) and B1 statistics (`chains/3b/`), the
   cleaned power table, the experiment 705 bundle's `primaries.json`, and part 1's scores in
   `data/ml-experiments/00735-coast-and-school-holiday-signals-in-the-step-5-network-part-1/`.
