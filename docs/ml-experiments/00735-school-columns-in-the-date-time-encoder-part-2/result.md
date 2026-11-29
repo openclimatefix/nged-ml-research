@@ -562,5 +562,5 @@ were drawn. The losses figure shows fold 2026-01 and seed 0.
 - **The frozen code hash covers the four hashed scripts and part 1's two scripts.** The 32 scored
   fits record the hash `caf27db27ac9...`. A later commit shortened docstring lines in
   `e00735b_k1.py`, `e00735b_model.py`, and `e00735b_stage1.py` so that the docstring linter passes,
-  which changed the hash of the working tree to `2233bd06e986...`. The abstract syntax trees with
+  which changed the hash of the checked-out code to `2233bd06e986...`. The abstract syntax trees with
   the docstrings removed are identical before and after the commit.
