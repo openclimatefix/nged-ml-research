@@ -1,3 +1,4 @@
+# ruff: noqa: PLR0915
 # ruff: noqa: E501, PT018
 """Experiment 735 part 2: the "every stage" gate of the 8 columns (CPU).
 
@@ -303,6 +304,22 @@ def main() -> int:
     parser.add_argument(
         "--from-json", default=None, help="a folder of the runner's checks_stage_*.json files"
     )
+    parser.add_argument("--arms", nargs="+", default=["R1", "SKE", "SKE-S21", "SKE-CP"])
+    parser.add_argument(
+        "--months",
+        nargs="+",
+        default=[
+            "2025-11",
+            "2025-12",
+            "2026-01",
+            "2026-02",
+            "2026-03",
+            "2026-04",
+            "2026-05",
+            "2026-06",
+        ],
+    )
+    parser.add_argument("--seeds", nargs="+", type=int, default=[0, 1, 2])
     args = parser.parse_args()
     if args.from_json:
         frame = read_json_checks(

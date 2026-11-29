@@ -8,7 +8,7 @@ title: >-
 theme: demand-inputs
 also_relevant_to:
   - production-reference-and-best-guess
-status: planned
+status: finished
 kind: other
 protocol: demand-v2
 size: >-
@@ -76,203 +76,418 @@ metric: >-
   CRPS (headline) and normalised MAE of the median, in points of capacity, with the signed error of
   the median, q01, q05, q95, and q99 coverage and pinball loss, by holiday window, group, and
   Primary, at days 1 to 10 (headline) and in every demand-v2 lead band.
+verdict: inconclusive
+best_arm: >-
+  None. No arm scored below the control R1 on the school windows. The arm closest to its reference
+  is SKE at the six signed-MW Primaries, +0.013 points of capacity worse than R1 (C1, 99% interval
+  -0.058 to +0.122, 3 seeds, 8 refit months).
+headline: >-
+  Giving the date-time encoder of the step-5 demand neural network the school-holiday and
+  coast-closeness columns in all three training stages did not lower its CRPS (the continuous ranked
+  probability score of the quantile forecast) in the weeks around school holidays: the change is
+  +0.013 points of capacity at the six signed-MW Primaries (99% interval -0.058 to +0.122) and
+  +0.052 at the eight MVA-only Primaries (-0.047 to +0.169), where a positive number is worse. The
+  real school calendar scored +0.041 worse than a calendar moved 21 days later at the eight (C2,
+  -0.085 to +0.200) and 0.010 better at the six (-0.081 to +0.084). The coast closeness made no
+  difference at the 4 coastal Primaries (C3 -0.004, -0.085 to +0.088). No planned interval lies
+  wholly below or wholly above zero, so the verdict is `inconclusive`. The first weekend of a school
+  holiday scored worse than the control, +0.14 at the six and +0.13 at the eight, as it did in part
+  1 (read after the scores were seen).
+lessons: >-
+  The experiment cannot say whether the school columns help in the date-time encoder, because the 8
+  held-in refit months hold about 5 independent school holidays and the 99% intervals are 0.17 to
+  0.29 points wide against effects of 0.01 to 0.05. The encoder does use the calendar: the stored
+  stage 1 validation loss is 0.1975 with the real columns, 0.2117 without them, and 0.2329 with the
+  calendar shifted by 21 days, so a wrong calendar hurts. The coast closeness adds nothing in stage 1
+  (the permuted-coast arm scores 0.1978). Re-running stage 1 with the same seed reproduced the
+  stored control to 4e-7 points, so the control carries no pre-training noise. The first weekend of
+  a school holiday was the worst window again (+0.14 and +0.13 points against the control). The C1
+  readings at single Primaries run from -0.27 at D15 (a
+  short-history Primary reported beside the groups) to +0.29 at D19, and no Primary's interval
+  excludes zero.
+take_home_message: >-
+  Telling the substation demand forecast about school holidays and the distance to the coast, at the
+  point where the neural network learns the calendar from 6 to 7 years of data, did not lower its
+  error in the weeks around school holidays: the error moved by +0.01 to +0.05 points of capacity,
+  where a positive number is worse, and no change can be told from zero. The first weekend of a
+  school holiday scored worse again (+0.13 to +0.14), as it did in part 1. A test that could see an
+  effect this small would need several times more school holidays than the 5 in these 8 months.
+advice:
+  - >-
+    Test a school-holiday input on far more than the 5 school holidays that 8 monthly refits hold,
+    because the 99% intervals of C1, C2, and C3 are 0.17 to 0.29 points wide against effects of 0.01
+    to 0.05 points of capacity (the readings table in the Verdict section).
+  - >-
+    Score the first weekend of a school holiday as its own pre-registered window on months not yet
+    scored, because both parts found the school columns worst there: +0.14 and +0.13 points against
+    R1 here and +0.33 and +0.39 against R0 in part 1 (the first-weekend paragraph).
+  - >-
+    Do not expect a CRPS gain from moving the school columns from the mixer to the date-time
+    encoder: C1 is +0.013 and +0.052 points against R1, intervals including zero (C1).
+  - >-
+    Read the stage 1 validation loss beside the CRPS of a calendar input, and run a shifted-calendar
+    twin, because the shifted calendar raised the stage 1 loss to 0.2329 against 0.2117 for the
+    control and 0.1975 for the real calendar (the loss paragraph in Checks).
+  - >-
+    Treat a control re-run with the same seed and code as exact: R1 reproduced experiment 677's
+    stored forecasts to 4e-7 points, so a contrast against R1 carries no re-pre-training noise on the
+    control side (the reproduction check in Checks).
 production_status: not-for-production
+adopted_in: none
 ---
 
-> **Plan, written before any fit. Status `planned`.** Nothing below has been run.
+**Telling the Primaries' demand neural network which days are school holidays, and how close each
+Primary is to the coast, did not lower its error around school holidays, and the experiment cannot
+say whether the inputs help, harm, or change nothing.** The error moved by +0.01 to +0.05 points of
+capacity, where a positive number is worse, and every interval includes zero. The first weekend of a
+school holiday scored worse again (+0.13 to +0.14), as it did in
+[part 1](../00735-coast-and-school-holiday-signals-in-the-step-5-network-part-1/result.md). A test
+that could see an effect this small needs several times more school holidays than the 5 that these 8
+months hold. The verdict is `inconclusive`.
 
-**This is part 2 of [experiment 735 part
-1](../00735-coast-and-school-holiday-signals-in-the-step-5-network-part-1/result.md).** Part 1 found
-that school-holiday columns at the step-5 neural network's mixer did not lower its error, and
-listed "school columns in the date-time encoder" under "Not done". Part 2 asks the same question
-with the columns placed where the neural network has years of data to learn them: the date-time
-encoder, which is pre-trained on ERA5 and CAMS rows from 2019-09-17 and then frozen.
+**This experiment asked whether a neural network that forecasts the power drawn at 16 Primary
+substations in Lincolnshire, up to 14 days ahead, forecasts better around school holidays if it is
+told which days are school holidays and how close each substation is to the coast.** Part 1 gave
+those inputs to the last stage of the neural network and found no gain. Part 2 gives 8 inputs per
+half-hour to the part of the neural network that reads the date and time, in all 3 training stages,
+including the first stage that learns from 6 to 7 years of past weather and calendar. We retrained
+the neural network once per refit month (8 monthly refits, 2025-11 to 2026-06) and per random seed
+(3 seeds) for each of 4 variants, and scored the school holidays and the 7 days on either side of
+each. The inputs did not lower the error: the change is +0.013 points of capacity at six substations
+and +0.052 at eight, where a point is 1% of a Primary's capacity. Both intervals include zero.
 
-## What the maintainer required
+## Verdict
 
-**The school-holiday columns and the coast-closeness columns must reach every training stage, not
-only the last** (maintainer, 2026-11-28, via the manager). The plan therefore gives both column
-groups to the date-time encoder in stage 1 (pre-training), stage 2 (encoders frozen, fresh mixer),
-and stage 3 (fine-tuning). Part 1 added them in stages 2 and 3 only.
+**The verdict is `inconclusive`, by the plan's sixth rule: none of the 5 planned readings has an
+interval wholly below zero, and none has one wholly above zero.** Every reading below is the paired
+difference of CRPS (the continuous ranked probability score of the 11-quantile forecast, in points
+of capacity, so a lower score is better) between an arm and its reference. The rows are the school
+windows (the 7 days before a school holiday, the holiday itself, and the 7 days after) of the 8
+refit months 2025-11 to 2026-06, at days 1 to 10 ahead, pooled over 3 seeds. Intervals are 99% (95%
+with a Bonferroni correction for 5 readings) from a two-level bootstrap over refit months, seeds,
+and 7-day blocks of valid dates, with 20,000 draws.
 
-## Design
+**Four variants of the step-5 neural network were trained, and each pair of them isolates one
+input.** The step-5 neural network is the candidate demand neural network of [experiment
+677](../00677-building-up-the-candidate-demand-network-one-component-at-a-time/result.md) (a weather
+encoder, a date-time encoder, a lag encoder, an 8-number embedding per Primary, and a mixer that
+outputs 11 quantiles).
 
-**The date-time encoder takes 8 more input columns, in all three stages.** The date-time encoder
-reads columns 14 to 34 of the 37-column row (21 solar-geometry, calendar, and holiday columns,
-`e00559_model.DATETIME_COLS`), plus the Primary's 8-number embedding. The new arms append 8 columns
-to the encoder's input, which widens its first layer from 29 to 37 inputs:
+- **R1, the control:** the neural network with its 21 date-time columns and nothing added, retrained
+  in every stage through this experiment's code.
+- **SKE, school and coast columns in the date-time encoder:** R1 plus 8 columns in all 3 stages.
+  Three columns say whether the date is in a school holiday, in the first weekend of one, or in a
+  block of at most 10 days (a half-term). Five columns hold the coast closeness `c` of the Primary,
+  `c` times each of the first two school columns, `c` times a bank-holiday flag, and `c` times a
+  weekend flag.
+- **SKE-S21, the placebo for the school signal:** SKE with the school calendar read 21 days earlier
+  in the school columns and in the two school products.
+- **SKE-CP, the placebo for the coast signal:** SKE with the coast closeness permuted between
+  Primaries in all 5 coast columns.
 
-- **School columns S1 to S3** (part 1's definition): `school_off` (on every date of a holiday
-  block, weekends included), `school_first_weekend` (the first Saturday and Sunday of a block),
-  and `school_half_term` (inside a block of at most 10 days). Every column uses the local date
-  (Europe/London) of the stamp minus 15 minutes.
-- **Coast columns K1 to K5** (part 1's definition): K1 `c = exp(-d / 5 km)`, where `d` is the
-  distance in kilometres from the Primary to the coast, then `c` times `school_off`,
-  `school_first_weekend`, `bank_holiday`, and a Saturday-or-Sunday flag. `c` is static per Primary
-  and exists for all 16 Primaries. K4 and K5 recompute the bank-holiday and weekend flags from the
-  stamp minus 15 minutes, so they differ from the encoder's existing `bank_holiday` and
-  `day_of_week_local` columns, which use the stamp itself (part 1 documents the difference).
-- **The 8 columns are not standardised.** They are 0 or 1, or `c` (0.003 to 0.87) times 0 or 1, so
-  they stay on one scale in every stage. Stage 1 trains the encoder from scratch with paired
-  initialisation: R1 draws the 29 original first-layer input columns from the seed, the new arms
-  copy those weights, and draw the 8 new columns' weights from a generator seeded 735 (uniform
-  within plus or minus 1 over the square root of 37), so the arms of one seed differ only in the
-  new columns. The 8 new columns' initial weights are the same for all 3 seeds, so the seed spread
-  does not sample the variation from initialising those columns.
-- **The 8 columns enter at every place the encoder is called.** The step-5 neural network passes
-  two inputs through the date-time encoder: the row itself, and the day lag and week lag, whose
-  weather and date-time columns are read at each lag's own valid time (`e00574_model._expected`,
-  called by `e00591_model.lag_embedding`). The 8 columns are deterministic functions of the valid
-  time and the Primary, so the lag path takes them at the lag's valid time. A zero fill would give
-  the frozen encoder a different input distribution at lag time than at row time, so the plan
-  rules it out.
-- **Stages 2 and 3 pass the 8 columns through the frozen encoder.** The encoder weights stay frozen,
-  so the columns reach the mixer through the encoder's output. Part 1's mixer columns are not
-  repeated, because a column both in the frozen encoder and in a zero-initialised mixer would mix
-  two mechanisms.
-- **The weather-by-coast columns W1 to W4 of part 1's arm SKW are not tested in part 2.** They read
-  the ensemble forecast's daily maximum temperature and mean shortwave, which have no counterpart
-  in the ERA5 and CAMS rows of stage 1. This is a departure from part 1's SKW arm.
+**The Primary groups are the six signed-MW Primaries, the eight MVA-only Primaries, and the 4
+coastal Primaries.** The six signed-MW Primaries (D5, D9, D10, D11, D14, and D16) are metered in
+megawatts and can export power. The eight MVA-only Primaries (D2, D3, D4, D8, D12, D19, D21, and
+D22) are metered in megavolt-amperes with reactive power assumed zero. The 4 coastal Primaries are
+within 3 km of the coast (D9, D2, D4, and D19), and the 3 inland Primaries (D11, D10, and D22) are
+the placebo group for the coast contrast. D15 and D18 are reported beside the groups and counted in
+none.
 
-**The school calendar covers the whole stage 1 record.** Stage 1 rows have valid times from
-2019-09-17. The calendar has four parts:
+| Reading | Arm minus reference | Six signed-MW | Eight MVA-only | 4 coastal |
+|---|---|---|---|---|
+| C1 | SKE minus R1 | +0.013 (-0.058 to +0.122) | +0.052 (-0.047 to +0.169) | +0.058 (-0.105 to +0.250), 95% |
+| C2 | SKE minus SKE-S21 | -0.010 (-0.081 to +0.084) | +0.041 (-0.085 to +0.200) | +0.074 (-0.125 to +0.372), 95% |
+| C3 | SKE minus SKE-CP | not read | not read | -0.004 (-0.085 to +0.088) |
+| Placebo | SKE-S21 minus R1 | +0.023 (-0.040 to +0.099) | +0.011 (-0.066 to +0.091) | not read |
+| Placebo | SKE-CP minus R1 | not read | not read | +0.062 (-0.084 to +0.240) |
 
-- Term dates for 2019-20 and 2020-21, parsed from Branston Community Academy's published term-date
-  PDFs (a Lincolnshire academy, so a proxy for the county calendar), in
-  `lincolnshire_term_dates_2019_21.csv`. The academy's summer term ends 16 July in both years,
-  while the county's 2021-22 term ends 22 July, so the July holiday block may start a few days
-  early. The fetch lineage is in the experiment's data folder.
-- One assumed row, the 2018-19 summer term ending 2019-07-19, so that 2019-07-20 to 2019-09-02 is a
-  holiday block. Only the 21-day shifted placebo and the lag path read dates before 2019-09-03.
-- Term dates for 2021-22 to 2025-26, from experiment 11's `lincolnshire_term_dates.csv`,
+**The placebos behave as placebos should, and the real columns did no better than they did.** The
+three placebo intervals (95%) include zero, and so does C3 at the 3 inland Primaries, -0.029 (-0.176
+to +0.105). The two 4-coastal entries of C1 and C2 are descriptive 95% readings, and the plan's C1
+and C2 are read at the six and the eight only. On all rows of the 8 months, SKE minus R1 is +0.011
+at the six (one-sided 95% upper bound +0.068), +0.017 at the eight (+0.065), and -0.013 at all 16
+Primaries (+0.029), so no group meets the plan's no-harm bound of +0.02. On ordinary days (outside
+every window) SKE minus R1 is -0.035 at all 16 Primaries (95% interval -0.120 to +0.029).
+
+| Mean CRPS (mean absolute error of the median), school windows | R1 | SKE | SKE-S21 | SKE-CP | Manual heuristic | Climatology |
+|---|---|---|---|---|---|---|
+| Six signed-MW | 3.300 (5.587) | 3.313 (5.599) | 3.323 (5.614) | 3.355 (5.689) | 4.235 (7.249) | 4.718 (8.224) |
+| Eight MVA-only | 3.733 (6.652) | 3.785 (6.756) | 3.744 (6.687) | 3.767 (6.737) | 4.684 (8.230) | 5.531 (10.161) |
+| 4 coastal | 2.603 (4.637) | 2.662 (4.712) | 2.588 (4.619) | 2.666 (4.732) | 3.635 (6.151) | 3.802 (6.621) |
+
+**The first weekend of a school holiday scored worst, again.** On the 7% of school-window rows that
+fall on the first Saturday and Sunday of a holiday, SKE minus R1 is +0.142 at the six (95% interval
+-0.078 to +0.344) and +0.130 at the eight (-0.111 to +0.296), against +0.33 and +0.39 for part 1's
+mixer columns. SKE minus SKE-S21 on those rows is +0.163 at all 16 Primaries (+0.029 to +0.296) and
++0.459 at the 4 coastal Primaries (+0.000 to +0.942). The first-weekend windows were read after the
+scores were seen and are not corrected for 7 windows and 4 groups, so they decide nothing. The same
+pattern in part 1 and part 2 makes it the lead for a pre-registered test.
+
+**Three of the five predictions missed, one held, and one held only because the control reproduced
+the stored forecasts exactly.** P1 (SKE minus R1 of -0.03 to -0.10) missed at both groups, because
+the readings are +0.013 and +0.052. P2 (SKE minus SKE-S21 of -0.02 to -0.08) missed: -0.010 at the
+six is smaller than the range and +0.041 at the eight has the wrong sign. P3 (SKE minus SKE-CP of
+0.00 to -0.05, zero likeliest) held at -0.004. P4 (all rows within -0.01 to +0.01) narrowly missed
+at the six (+0.011) and the eight (+0.017). P5 (R1 minus R0 within -0.05 to +0.05) held at 0.000.
+The predicted verdict, `inconclusive`, held.
+
+**The verdict would change only for a gain that is about as large as the whole predicted range, or
+for far narrower intervals.** A gain at the six needs a point estimate of at most -0.02 and an
+interval wholly below zero. With C1's half-width of 0.09 that means an estimate near -0.09, at the
+bottom of the predicted range. The sixth rule gives way to `not supported` when all five intervals
+lie inside -0.05 to +0.05. The five intervals are 0.17 to 0.29 wide, so each must narrow to 0.10,
+which takes about 3 to 8 times as many independent school holidays if the width falls with their
+square root. The experiment cannot rule out an effect of 0.05 points in either direction.
+
+**What to try next.** The encoder does use the calendar (see the loss paragraph in Checks), so the
+inputs reach the neural network, but the scored school windows show no gain from them. The result
+cannot say whether the school columns help, harm, or do nothing, and it does not argue for adopting
+them. The first-weekend pattern appeared in part 1 (+0.33 and +0.39) and in part 2 (+0.14 and
++0.13). A pre-registered test of the first weekend alone, on school holidays scored for the first
+time (the months from 2026-11 onward), is a smaller and sharper question than a repeat of C1.
+
+## Figures
+
+![The planned readings with their intervals and the predicted ranges](headline.svg)
+
+![SKE minus R1 and SKE minus SKE-S21 by school window](windows.svg)
+
+![C1 for each Primary](per_primary.svg)
+
+![Day-ahead forecasts of R1 and SKE at Primary D9 in two school holidays](day_ahead.svg)
+
+![The 14-day forecast of R1 and SKE from one origin at Primary D9](horizon.svg)
+
+![Training and validation loss against epoch for the four arms](losses.svg)
+
+The forecast examples show Primary D9, the Primary nearest the coast, chosen before its forecasts
+were drawn. The losses figure shows fold 2026-01 and seed 0.
+
+## Checks
+
+- **Median forecast minus mean forecast, per Primary.** The mean forecast is the quantile forecast's
+  midpoint-rule mean. The median is below the mean at every Primary in every arm, by 0.06 to 1.6
+  points of capacity at 15 Primaries and by 5.1 to 5.5 at D15 (the short-history Primary). SKE minus
+  R1 changes this gap by +0.030 points on average, and by more than 0.05 at 5 Primaries: D12 +0.267,
+  D15 -0.113, D4 +0.062, D19 +0.062, and D8 +0.053. D4, D8, D12, and D19 are in the eight, the group
+  where C1 is largest, so skew in SKE's forecast may contribute to C1 there. The experiment did not
+  test that.
+- **Error of the median beside every CRPS contrast.** The mean absolute error of the median, in
+  points of capacity, is stored in the scored cells. The error of the mean forecast is not
+  stored. The two contrasts agree in direction in all 9 readings: C1 six +0.013 against +0.013, C1
+  eight +0.052 against +0.105, C2 six -0.010 against -0.015, C2 eight +0.041 against +0.069, C3
+  -0.004 against -0.020, inland C3 -0.029 against -0.060, and the three placebos +0.023, +0.011,
+  and +0.062 against +0.028, +0.035, and +0.095. No interval of the error of the median excludes
+  zero in any of the 9.
+- **Audit triggers.** Trigger 1 (a control fails) did not fire: the three placebo intervals include
+  zero, R1 reproduces the stored control, and the replay gate passed. Trigger 2 (a result
+  contradicts its prediction) fired for P1 and P2, and the explanation tests are below. Trigger 3
+  (CRPS and error of the median disagree) did not fire. Trigger 4 (leaving one Primary out flips the
+  sign or the verdict) fired for the sign of 3 of 32 readings (below), and the verdict stays
+  `inconclusive` in all 32. Trigger 5 (a nested arm beats the arm that contains it) fired at the
+  point estimate: R1 has fewer inputs than SKE and scores 0.013 and 0.052 lower, with intervals that
+  include zero. Trigger 6 (interval width differs by more than a factor of 2 from the sister
+  experiment) did not fire: the widths are 0.80 to 1.13 times part 1's. Trigger 7 (a later
+  experiment depends on the result) did not fire, because no other page in `docs/` or
+  `ml-experiments/` cites the result. An audit that re-derives the headline contrasts from the
+  stored forecasts is required before merge, because triggers 2, 4, and 5 fired. The audit has not
+  run, and this page does not report its findings.
+- **Trigger 2, explanation tested: the first weekend explains most of C1 at the six and little of it
+  at the eight.** The first weekend is 7% of the school-window rows, so at +0.142 and +0.130 it
+  contributes about +0.010 and +0.009 points. Without the first weekend C1 is +0.003 at the six
+  (95% interval -0.051 to +0.082) and +0.046 at the eight (-0.032 to +0.135). C2 without the first
+  weekend is -0.024 at the six (-0.071 to +0.038, negative in 6 of 8 refit months) and +0.032 at the
+  eight (-0.068 to +0.150). All of these are post hoc readings, and P1 and P2 still miss.
+- **Triggers 4 and 5, leave-one-Primary-out.** Each group's contrast was recomputed 32 times,
+  leaving out one Primary each time, with the 99% interval and 20,000 draws. No leave-one-out
+  interval excludes zero, and none is a gain by the plan's four conditions. The sign flips are C2 at
+  the six without D5 (+0.006, from -0.010) or without D11 (+0.005), and C3 without D19 (+0.005, from
+  -0.004), all within 0.02 of zero. C1 at the eight without D19 falls from +0.052 to +0.018, and D19
+  has the largest C1 (+0.289), more than twice the median of the 16 per-Primary readings (+0.012),
+  which prompted this check. The 16 per-Primary readings of C1 range from -0.273 at D15 to +0.289 at
+  D19, 6 are negative, and no 95% interval excludes zero: D4 -0.135 and D22 -0.087 are the most
+  negative of the 14 counted Primaries, and D12 +0.206 and D8 +0.117 the most positive after D19.
+- **Controls.** R1 reproduces experiment 677's stored forecasts (the reference R0). Over all
+  7,785,540 scored rows the pooled CRPS difference is -4.2e-7 points, and the largest difference in
+  any of the 179,466 cells (Primary, local date, lead day) is 2.6e-3 points. R1 minus R0 is 0.000 to
+  the third decimal in every window and group (largest absolute value 1.1e-6), so P5 held trivially
+  and stage 1 gives the same weights for the same seed. The replay gate (part 1's R0 pipeline in
+  2026-03, seeds 0 to 2, against experiment 677's stored forecasts) found a largest quantile
+  difference of 2.1e-6 of capacity against a tolerance of 5e-4, with no row present in one set only.
+- **Stage 1 validation loss shows the encoder uses the calendar.** The mean stored validation loss
+  (negative log-likelihood of the mixture, on the validation rows of each stage, averaged over the
+  24 fits) is 0.1975 for SKE, 0.2117 for R1, 0.2329 for SKE-S21, and 0.1978 for SKE-CP in stage 1;
+  0.3430, 0.3490, 0.3553, and 0.3405 in stage 2; and 0.3705, 0.3789, 0.3847, and 0.3690 in stage 3.
+  The real calendar lowers the loss, a calendar shifted by 21 days raises it, and the permuted
+  coast changes nothing. The loss readings are descriptive and use all validation rows, not the school
+  windows. Stage 3 stores its first epoch in 15 to 17 of 24 fits per arm.
+- **Tails.** All arms are too narrow in the tails on the school windows: of the actual values, 3.4%
+  to 3.6% fall below q01 (nominal 1%), 8.3% to 8.7% below q05 (5%), and 89% to 90% below q95 (95%)
+  at the six, with similar numbers at the eight. SKE moves the share below q05 by +0.004 at the six
+  and +0.007 at the eight against R1. At the 4 coastal Primaries the signed error of the median on
+  school windows is +0.06 for R1, +0.83 for SKE, +0.53 for SKE-S21, and +0.71 for SKE-CP, so every
+  arm with the extra columns over-forecasts there, real or placebo. The avoidable-curtailment cost
+  is not computed, because this experiment forecasts Primary demand only and has no node or
+  generators.
+- **The every-stage gate.** Every one of the 288 gate files (4 arms, 3 stages, 8 months, 3 seeds)
+  shows the 8 columns, equal to the expected values, in the encoder input of the row, the day lag,
+  and the week lag. On the row path of the training batch each column is non-constant and each
+  school column holds both 0 and 1. R1 shows none of the columns. The check also asserts that
+  SKE-S21's school columns differ from SKE's on at least 5% of rows, and that SKE-CP's coast columns
+  differ at 14 or more of 16 Primaries. Each cell below is the range over the 24 fits, read on the
+  training batch.
+
+| Arm | Stage | Encoder input columns | New columns seen | School columns, share of ones | Coast columns, distinct values |
+|---|---|---|---|---|---|
+| R1 | 1 | 29 | none, on all 3 paths | not applicable | not applicable |
+| R1 | 2 | 29 | none, on all 3 paths | not applicable | not applicable |
+| R1 | 3 | 29 | none, on all 3 paths | not applicable | not applicable |
+| SKE | 1 | 37 | 8, on all 3 paths | 0.022 to 0.304 | 13 to 16 |
+| SKE | 2 | 37 | 8, on all 3 paths | 0.019 to 0.323 | 13 to 16 |
+| SKE | 3 | 37 | 8, on all 3 paths | 0.020 to 0.323 | 14 to 16 |
+| SKE-S21 | 1 | 37 | 8, on all 3 paths | 0.024 to 0.321 | 13 to 16 |
+| SKE-S21 | 2 | 37 | 8, on all 3 paths | 0.023 to 0.327 | 13 to 16 |
+| SKE-S21 | 3 | 37 | 8, on all 3 paths | 0.023 to 0.331 | 14 to 16 |
+| SKE-CP | 1 | 37 | 8, on all 3 paths | 0.022 to 0.304 | 13 to 16 |
+| SKE-CP | 2 | 37 | 8, on all 3 paths | 0.019 to 0.323 | 13 to 16 |
+| SKE-CP | 3 | 37 | 8, on all 3 paths | 0.020 to 0.323 | 13 to 16 |
+
+- **Look-ahead.** The 8 columns are functions of the valid time and the Primary alone, and the
+  published term dates are fixed in advance, so no column reads a weather product or a value after
+  the forecast origin. A known-answer test checks this, and the lag path reads the columns at each
+  lag's own valid time. The weather inputs are those of experiment 677's step-5 neural network,
   unchanged.
-- Terms 1 and 2 of 2026-27, from part 1's file, unchanged.
+- **Calendar check.** The parsed calendar has 45 terms from 2019-06-03 to 2026-12-18, each ending
+  before the next begins, and 44 holiday blocks. Christmas blocks run 13 to 18 days (7 blocks),
+  Easter blocks 16 to 19 days (7), summer blocks 42 to 51 days (8), and the other 22 blocks 9 or 10
+  days. Two blocks fall outside the planned ranges of 16 to 19 days at Christmas and 43 to 51 in
+  summer: 2023-12-21 to 2024-01-02 (13 days, in the training rows of stages 1 to 3) and 2026-07-23
+  to 2026-09-02 (42 days, after the last scored day). Both come from files that part 2 reads
+  unchanged, experiment 11's and part 1's.
+- **The calendar before 2021 is a proxy.** The terms of 2019-20 and 2020-21 come from the term-date
+  documents of one Lincolnshire academy, Branston Community Academy, and not from the county
+  council. The academy's summer term ends on 16 July in both years, while the county's 2021-22
+  summer term ends on 22 July, so the July holiday block may start a few days early. One row is
+  assumed: the 2018-19 summer term ends on 2019-07-19, so that 2019-07-20 to 2019-09-02 is a holiday
+  block. Stage 1 rows start on 2019-09-17, so only SKE-S21 and the lag path at the start of the
+  grid read dates before 2019-09-03. The academy's calendar and the assumed row are not
+  data-processing rules.
+- **Covid.** The columns say what the term dates say, not whether pupils attended. Stage 1 can learn
+  `school_off` against lockdown demand in 2020 and early 2021, and this experiment does not model
+  it.
+- **Compute.** The run log sums to 4.78 GPU-process-hours (131 GPU phases, 8.6 to 9.0 minutes per
+  arm-month for each of the 4 arms, 4.7 minutes of that in stage 1 for 3 seeds) and 0.12 hours on
+  the CPU, with the replay gate (0.07 hours) included. The plan budgeted 0.35 hours for the smoke
+  test and 0.10 for the gate. The phase runner's running total of 5.06 hours also counted the smoke
+  test's log, which is no longer on disk. Two waits between phases, 26 and 71 minutes (1.61 hours),
+  are not counted, and the 6.5-hour stop line was not reached.
+- **Rows.** Each arm scored 7,785,540 of 7,805,952 rows (3 seeds, 8 refit months, days 1 to 14). The
+  20,412 half-hours without cleaned actuals are dropped, per refit month 233, 701, 0, 141, 247,
+  1,315, 2,917, and 1,250 for 2025-11 to 2026-06 (per seed), and the count is the same in every arm.
+- **Reviews.** The code had a Sonnet code review, an Opus review of the changed encoder, calendar,
+  and gate code, and a second review of the fixes, before the first fit. The result audit, a Sonnet
+  numbers review, and a Sonnet prose review have not run.
 
-**The Covid closures of 2020 and early 2021 are a caveat, not a column.** The columns say what the
-published term dates say, not whether pupils attended. Stage 1 may therefore learn `school_off`
-against lockdown demand in those months. The page states this limit and does not model it.
+## Method
 
-## The arms
+### Architecture
 
-| Arm | In words | Stages 1, 2, and 3 read |
-|---|---|---|
-| R0 | the stored control: experiment 677's `k1_5w_sp1` forecasts, behind a replay gate | 21 encoder columns |
-| R1 | the control re-pre-trained through this experiment's code, with the 3 seeds and the initialisation shared with the three arms below | 21 encoder columns |
-| SKE | school and coast columns in the date-time encoder | S1 to S3, K1 to K5 |
-| SKE-S21 | placebo for the school signal: the school calendar read 21 days earlier in S1 to S3 and in the school products K2 and K3, in all three stages | shifted S1 to S3, K2, K3; real K1, K4, K5 |
-| SKE-CP | placebo for the coast signal: the coast closeness permuted between Primaries (part 1's permutation, seed 735) in K1 to K5, in all three stages | real S1 to S3; permuted K1 to K5 |
+- The step-5 neural network is arm 9a (`k1_5w_sp1`) of [experiment
+  677](../00677-building-up-the-candidate-demand-network-one-component-at-a-time/result.md), built
+  from [experiment
+  574](../00574-part-d-primaries-only-modular-recipe-lag-encoder-offset-and-add-one-arms/result.md),
+  [experiment 591](../00591-shared-lag-encoder-auxiliary-shift-depth-loss/result.md), and
+  [experiment
+  559](../00559-m0-leak-ladder-three-step-schedule-frozen-encoders-and-penalty/result.md): a weather
+  encoder, a date-time encoder, a lag encoder shared by a 1-day and a 1-week lag, an 8-number
+  embedding and an output offset per Primary, and a mixer that outputs a three-component Gaussian
+  mixture read as 11 quantiles. Encoders have 64 and 32 units, the mixer 64, and dropout is 0.1.
+- The date-time encoder of R1 reads the 21 date-time columns (sun position, hour-of-day harmonics,
+  day of the week, lockdown flag, Christmas columns, bank-holiday columns) and the Primary's
+  embedding, 29 inputs. In SKE, SKE-S21, and SKE-CP the encoder also reads the 8 columns S1 to S3
+  and K1 to K5, 37 inputs. The columns are not standardised.
+- The 8 columns enter at every call of the date-time encoder: the row itself, and the day lag and
+  the week lag, which read the columns at each lag's own valid time. Stages 2 and 3 pass them
+  through the frozen encoder, and no column enters the mixer.
+- The school columns use the local date (Europe/London) of the stamp minus 15 minutes. The calendar
+  is Lincolnshire's term dates: 2019-20 and 2020-21 from Branston Community Academy, 2021-22 to
+  2025-26 from [experiment
+  11](../00011-school-term-and-return-to-work-columns-stage1a-demand/result.md), and terms 1 and 2
+  of 2026-27 from part 1. The coast closeness is `c = exp(-d / 5 km)`, with `d` the distance from
+  the Primary to the coast, from 0.87 (D9) to 0.003 (D11).
+- SKE-S21 reads the calendar 21 days earlier in S1 to S3, K2, and K3. SKE-CP replaces `c` by another
+  Primary's closeness (part 1's permutation, seed 735) in K1 to K5. R1, SKE, SKE-S21, and SKE-CP
+  share the weights of the 29 original first-layer columns for the same seed, and the 8 new columns'
+  weights are drawn from a generator seeded 735, so the arms of one seed differ only in the new
+  columns.
+- Every input with a valid time carries only what was known at the origin: the weather is the 00Z
+  ECMWF ensemble run issued 9 hours before the 09:00 UTC origin (stages 2 and 3) or ERA5 and CAMS
+  estimates (stage 1), as in experiment 677, and the 8 columns are fixed functions of the date and
+  the Primary.
 
-**Every new arm re-runs stage 1 for each refit month and seed.** The frozen encoder is a different
-neural network once its first layer has 37 inputs, so the control's stored stage 1 weights cannot
-be reused. R1 repeats stage 1 with the 29-input encoder, which makes C1 a paired contrast with the
-same code, seeds, and initialisation as SKE. R0 stays as a descriptive link to part 1: R1 minus R0
-(P5) shows how much re-pre-training alone moves the score.
+### Training regime
 
-**The placebos are defined so that each contrast isolates one signal.** SKE-S21 shifts the school
-calendar everywhere it enters: S1 to S3, and the products K2 and K3. C2 (SKE minus SKE-S21)
-therefore removes the school signal including its coast interaction, and leaves the coast
-closeness itself (K1) and its bank-holiday and weekend products (K4, K5) real. SKE-CP permutes `c`
-in all of K1 to K5, so K2 and K3 take the permuted `c` times the real school columns. C3 (SKE minus
-SKE-CP) removes the coast signal and leaves the school calendar real.
+- The data are the 16 Primaries' cleaned power (the `substation_zero` half-hours dropped, D15 and
+  D18 cut before 2025-03-01). Stage 1 pre-trains the encoders on ERA5 and CAMS rows from 2019-09-17,
+  stage 2 trains a fresh mixer with the encoders frozen, and stage 3 fine-tunes with recency weights
+  and injected load shifts, on ensemble rows within 730 days before each monthly refit.
+- The loss is the negative log-likelihood of the mixture. The optimiser is AdamW with weight decay
+  1e-3, batch size 8,192, 20% of rows per epoch, patience 8, and gradient-norm clip 1.0, as in
+  experiment 677. Stages 1 and 2 run up to 60 epochs and store the best validation epoch, and stage
+  3 stores its first epoch in 64 of the 96 fits.
+- Each of the 4 arms is fitted for 8 monthly refits (2025-11 to 2026-06) and seeds 0 to 2, 96 fits,
+  and every arm trains its own stage 1. The fitted neural networks and their loss histories are
+  stored under the experiment's data folder.
+- The run took 4.78 GPU-process-hours, with one GPU process at a time, one BLAS thread, and a memory
+  cap on every process.
 
-## Planned contrasts and checks
+### Measurement
 
-- **C1:** SKE minus R1 at the six signed-MW Primaries and at the eight MVA-only Primaries.
-- **C2:** SKE minus SKE-S21 at both groups (the school signal).
-- **C3:** SKE minus SKE-CP at the 4 coastal Primaries (the coast signal), with the same contrast
-  at the 3 inland Primaries as a placebo.
-- **Descriptive:** SKE minus R0, R1 minus R0, part 1's arm S, and the manual heuristic.
-- **Same rows as part 1:** the 8 held-in refit months 2025-11 to 2026-06 with part 1's windows,
-  scored windows, cleaned actuals, and the D15 and D18 cut before 2025-03-01, so that the two parts
-  compare. The four months 2026-07 to 2026-10 decide nothing in part 1 and are not run in part 2,
-  which saves about a third of the compute and pays for R1.
-- **Departures from part 1's rule:** 5 readings instead of 6, so the intervals are read at 99%
-  instead of 99.17%, because the SKW, SE, and SEP readings (C4, C5) are not run. `refuted` needs C1
-  and C2 together, because C1 includes the noise of one re-pre-training draw per seed.
-- **The "every stage" gate (`e00735b_check_stages.py`):** for each arm and each stage (1, 2, 3), the
-  check builds a batch of the rows the stage trains on, and a batch of its day-lag and week-lag
-  rows, and asserts that the 8 new columns are in the encoder's input and are non-constant (more
-  than one distinct value, and for the school columns both 0 and 1 present). The check also
-  asserts that the shifted arm's school columns differ from the real arm's on at least 5% of rows,
-  that the permuted arm's coast columns differ from the real arm's at 14 of the 16 Primaries, and
-  that R0 and R1 have none of the columns. The check prints a table of arm, stage, input path (row,
-  day lag, week lag), column, distinct values, and share of ones, and the table goes in the
-  write-up.
-- **Look-ahead:** the calendar is fixed in advance and the coast closeness is static, so no new
-  column reads a weather product or any value after the forecast origin. The published 2026-27
-  term dates are known in advance of every refit that reads them. A test checks that the columns
-  of a row depend only on its valid time and its Primary.
-- **Replay gate:** part 1's R0 replay, run through part 1's pipeline in the gate month (2026-03,
-  seeds 0 to 2), must reproduce experiment 677's stored forecasts with a maximum quantile
-  difference of at most 5e-4 of capacity (part 1's rule) before any new arm runs. The gate does
-  not exercise part 2's runner, so the first check of the part 2 code on real files is the
-  smoke test, and R1 minus R0 (P5) is the descriptive check afterwards.
-- **Calendar check (data-validation):** the parsed calendar has ordered terms, no overlap, and
-  holiday gaps of 16 to 19 days at Christmas and Easter and 43 to 51 days in summer. The check ran
-  on 2026-11-28 and its output goes in the write-up.
-
-## GPU-process-hours
-
-| Item | Arm-months | Hours |
-|---|---|---|
-| Smoke test (4 arms, one epoch each, validation rows) | n/a | 0.35 |
-| Replay gate | 1 | 0.10 |
-| R1, SKE, SKE-S21, SKE-CP, each in 8 refits | 32 | 5.07 |
-| **Expected total** | | **5.52** |
-
-**Each arm-month takes about 9.5 minutes of GPU process time.** Part 1's stages 2 and 3 and the
-prediction pass took about 4.5 minutes (part 1's run took 5.83 hours for 73 arm-months). Stage 1
-adds about 3.5 minutes for 3 seeds (46 to 71 s per seed in experiment 677's logs, not re-measured)
-and about 1.5 minutes of row building for the wider input. The smoke test runs one epoch of each
-stage, so it does not measure stage 1; the first full arm-month measures it, and the projection is
-updated then.
-
-**The stop line is 6.5 GPU-process-hours, agreed with the manager.** If the measured time takes the
-projection over 6.5 hours, SKE-CP is dropped from the months from 2026-06 backwards in that order,
-and the page says so. The phase runner stops at 6.5 hours and asks.
-
-## Compute and memory
-
-- One GPU process at a time, on CPU cores 16 to 23, with `OMP_NUM_THREADS`, `MKL_NUM_THREADS`, and
-  `OPENBLAS_NUM_THREADS` set to 1, every Python command inside `systemd-run --user --scope -p
-  MemoryMax=16G -p MemorySwapMax=0 -p OOMPolicy=continue`.
-- Seeds, months, and arms write their own files atomically, so a crashed job reruns alone.
-- Scoring streams one month at a time. Expected peak memory is under 8 GB (part 1's scoring peak).
-
-## Reviews, in order
-
-- Sonnet plan review (done 2026-11-28; the findings are triaged in the pull request).
-- Sonnet writes the code, then one Opus code review limited to the diff of the changed encoder,
-  calendar, and gate code, then the smoke test, then the code hash is frozen. A re-review of fixed
-  code is a Sonnet review, because the Opus allowance is one review.
-- After the scored run: a Sonnet result review that re-derives the headline contrasts, a Sonnet
-  numbers review, and a Sonnet prose review.
-- The standing practices follow part 1: monthly refits, cleaned data, the D15 and D18 cut, fitted
-  models saved, tails and avoidable-curtailment cost reported, and examples of day-ahead and 14-day
-  forecasts.
-
-## Advice from earlier experiments
-
-The plan follows part 1's advice to score against a shifted twin trained in the same refits (C2 and
-C3), and to read the first weekend of a school holiday first (reported as a window). It departs from
-part 1's mixer placement on purpose, because that placement is what part 1 already tested. Part 1's
-advice to design a scored period with more than 5 independent school holidays is not followed: the
-same 8 months are scored so that the two parts compare, and the page states that the intervals will
-be about as wide as part 1's.
-
-## Not done in this experiment
-
-- The weather-by-coast columns W1 to W4 (stage 1 has no matching weather).
-- The columns at the mixer, or at both the encoder and the mixer.
-- The months 2026-07 to 2026-10.
-- A school calendar that models the Covid closures, or the East Midlands and Yorkshire school
-  calendars that visitors to the coast follow.
+- The rows are the daily 12:00 UTC origins of `backtest_year_2025_11_to_2026_10_daily_12utc` for the
+  8 refit months, with valid times before 2026-07-01, at days 1 to 10 ahead (the headline) and 11 to
+  14 (stored), against cleaned actuals.
+- The school windows are the 7 to 4 days before a school holiday, the 3 to 1 days before, the first
+  weekend, the rest of the holiday, the first 3 days after, and the 4 to 7 days after. The union is
+  the school window. Days outside every school and bank-holiday window are ordinary days.
+- The metrics are CRPS (headline), the mean absolute error of the median, the signed error of the
+  median, the coverage and pinball loss at q01, q05, q95, and q99, and the median minus the mean
+  forecast, all as points of capacity, from the cells in the scorer's output. The baselines are R1,
+  R0 (experiment 677's stored forecasts), the manual heuristic, and climatology.
+- The decision rule, intervals, and verdict mapping are those in the front matter and are not
+  repeated. A gain needs an interval wholly below zero, an estimate of at most -0.02, a negative
+  difference in at least 6 of 8 refit months and in at least 18 of 24 fits, and the placebo,
+  no-harm, and inland conditions. The leave-one-out and per-Primary readings use the same bootstrap
+  with 20,000 draws.
 
 ## Files
 
-- `ml-experiments/00735-school-columns-in-the-date-time-encoder-part-2/lincolnshire_term_dates_2019_21.csv`:
-  term dates for 2019-20 and 2020-21 (written by this experiment, read by the calendar code).
-- `data/ml-experiments/00735-school-columns-in-the-date-time-encoder-part-2/raw/`: the fetched pages
-  and `LINEAGE.md` (private, not committed).
-- Part 1's code and data, reused: see [part
-  1](../00735-coast-and-school-holiday-signals-in-the-step-5-network-part-1/result.md).
+- `ml-experiments/00735-school-columns-in-the-date-time-encoder-part-2/e00735b_columns.py`: the 8
+  columns, the extended school calendar, and the arms' options (written by this experiment).
+- `e00735b_model.py`: the step-5 neural network with the widened date-time encoder and the paired
+  initialisation. `e00735b_stage1.py`: stage 1 pre-training with the 8 columns. `e00735b_k1.py`:
+  the runner for stages 1, 2, and 3 and the prediction pass, a patched copy of part 1's runner.
+- `e00735b_run.sh` and `e00735b_phases.py`: the driver and the phase runner, with review markers and
+  the GPU-hours stop line. `e00735b_check_stages.py`: the every-stage gate. `e00735b_tests.py`:
+  known-answer tests of the columns, the neural network, and the runners.
+- `e00735b_score.py`: the scorer, which imports part 1's `e00735_score.py` (cells, pairing, bootstrap,
+  gate) and writes the readings, verdict, metrics, and tables. `e00735b_report.py` prints every
+  number in this page and runs the leave-one-out and per-Primary readings. `e00735b_figures.py`
+  draws the figures.
+- `lincolnshire_term_dates_2019_21.csv`: term dates for 2019-20 and 2020-21 and the assumed
+  2018-19 summer-term row (written by this experiment, read by the calendar code).
+- Part 1's code, reused: `e00735_columns.py`, `e00735_windows.py`, `e00735_score.py`, and
+  `e00735_diagnostic.py`, and the stored term dates of experiment 11 and of part 1; see
+  [part 1](../00735-coast-and-school-holiday-signals-in-the-step-5-network-part-1/result.md).
+- `data/ml-experiments/00735-school-columns-in-the-date-time-encoder-part-2/arms/k1_<ARM>_sp1/work/`
+  (written): per arm, the stage 1 to 3 weights, loss histories (`history_pre`, `history_step2`,
+  `history`), the forecasts (`fits/P5/<month>_d0_s<seed>.parquet`, 11 quantiles in megawatts), and
+  the gate files (`checks/checks_stage_*.json`). Arm `k1_R0_sp1` holds the replay gate's month only.
+- `data/ml-experiments/00735-school-columns-in-the-date-time-encoder-part-2/scores/` (written):
+  `readings.csv` and `readings.json` (every reading and the verdict), `metrics.csv`,
+  `median_minus_mean.csv`, `by_fit.csv`, `row_counts.csv`, `gate.json`, `audit_loo.csv`,
+  `per_primary_c1.csv`, `report.txt`, and `cells/` (sums per Primary, local date, and lead day).
+  `logs/phase_times.csv` holds the phase times, and `raw/` holds the fetched term-date documents and
+  `LINEAGE.md`.
+- Read: experiment 677's stored forecasts (`chains/5/`) and B1 statistics (`chains/3b/`), the
+  cleaned power table, the experiment 705 bundle's `primaries.json`, and part 1's scores in
+  `data/ml-experiments/00735-coast-and-school-holiday-signals-in-the-step-5-network-part-1/`.
