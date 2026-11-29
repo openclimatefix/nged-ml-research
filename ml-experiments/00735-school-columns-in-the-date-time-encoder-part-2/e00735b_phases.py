@@ -225,7 +225,10 @@ def compare_pretrain(
 
 
 def r1_reproduction_check(*, root: Path, month: str) -> int:
-    """Compare R1's stage 1 of a month with experiment 677's log; return 0, or `EXIT_FAILED` after writing the failure record."""
+    """Compare R1's stage 1 of a month with experiment 677's log.
+
+    Return 0, or `EXIT_FAILED` after writing the failure record.
+    """
     reference_logs = sorted(
         (Path(os.environ["DATA_PATH_INTERNAL"]) / "ml-experiments").glob(
             f"00677-*/logs/{month}_5w_pretrain.log"

@@ -121,7 +121,10 @@ _OWN_STATS: _Final = e.W / "stats" / "B1"
 
 
 def _stats_file(*, month: str):
-    """Return where the month's B1 statistics are read: stage 1 writes its own, the later stages read experiment 677's."""
+    """Return where the month's B1 statistics are read.
+
+    Stage 1 writes its own statistics, and the later stages read experiment 677's.
+    """
     folder = _OWN_STATS if MINE.command == "pretrain" else STATS_READ
     return folder / f"{month}.npz"
 

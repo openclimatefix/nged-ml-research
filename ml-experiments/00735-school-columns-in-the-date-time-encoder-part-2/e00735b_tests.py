@@ -166,7 +166,10 @@ def test_every_attribute_exists() -> None:
 
 
 def test_calendar_covers_stage_one() -> None:
-    """The calendar covers every real row (valid time from 2019-09-17), also read 28 days earlier, and has sane term gaps."""
+    """The calendar covers every real row, also read 28 days earlier, and has sane term gaps.
+
+    Real rows start at valid time 2019-09-17.
+    """
     cal = cols.calendar()
     first = p1.code_of(day=date(2019, 9, 17))
     assert cal.first_code <= first - cols.PLACEBO_SHIFT_DAYS - cols.LAG_READ_DAYS, (
@@ -204,7 +207,11 @@ def test_calendar_covers_stage_one() -> None:
 
 
 def test_assumed_row_and_shifted_arm_at_the_first_real_row() -> None:
-    """The assumed summer-term row makes 2019-07-20 to 2019-09-02 a holiday block, changes no column from 2019-09-03, and the shifted arm resolves at 2019-09-17."""
+    """The assumed summer-term row makes a holiday block and leaves the later columns unchanged.
+
+    The block runs from 2019-07-20 to 2019-09-02. No column changes from 2019-09-03, and the shifted
+    arm resolves at 2019-09-17.
+    """
     cal = cols.calendar()
     summer = cols.blocks()[0]
     assert (summer.first, summer.last) == (date(2019, 7, 20), date(2019, 9, 2)), summer
@@ -435,7 +442,10 @@ def test_stamp_minus_15_minutes_convention() -> None:
 
 
 def test_lag_table_equals_row_path() -> None:
-    """A lag row's columns (the table at the lag's grid index) equal the row path's columns at the same valid time and Primary."""
+    """A lag row's columns equal the row path's columns at the same valid time and Primary.
+
+    The lag row's columns are the table at the lag's grid index.
+    """
     c, cp = cols.coast_arrays()
     first_us, step_us = stamp_us(year=2019, month=9, day=1), 1_800_000_000
     n_grid = 62_000  # to 2022-03; the calendar covers it
@@ -498,7 +508,10 @@ def _torch_or_skip():  # noqa: ANN202
 
 
 def test_r1_equals_677_network() -> None:
-    """R1's network (no new column) gives experiment 677's `AuxLagMdn` outputs on the same weights, labels attached or not."""
+    """R1's network gives experiment 677's `AuxLagMdn` outputs on the same weights.
+
+    R1's network has no new column. The outputs match whether the labels are attached or not.
+    """
     torch = _torch_or_skip()
     if torch is None:
         return
@@ -557,7 +570,10 @@ def _ske_network(*, torch, stage: str = "ft", seed: int = 0):  # noqa: ANN001, A
 
 
 def test_columns_reach_the_encoder_in_row_and_lag_paths() -> None:
-    """The date-time encoder's input holds the 8 columns at the row's and at each lag's own time; they change the output."""
+    """The date-time encoder's input holds the 8 columns at the row's and each lag's time.
+
+    The 8 columns change the output.
+    """
     torch = _torch_or_skip()
     if torch is None:
         return
@@ -692,7 +708,10 @@ def test_paired_initialisation_and_state_dict() -> None:
 
 
 def test_stage_one_matrix_layout() -> None:
-    """The 8 columns sit at input index 60 to 67 in the pre-training matrix, the row, and the network, and the lags are at 43 and 44."""
+    """The 8 columns sit at input index 60 to 67, and the lags at 43 and 44.
+
+    This holds in the pre-training matrix, the row, and the network.
+    """
     import e00574_model as mod  # ty: ignore[unresolved-import]
     import e00735b_stage1 as stage1  # ty: ignore[unresolved-import]
 
@@ -825,7 +844,10 @@ def test_period_of_and_verdict() -> None:
 
 
 def test_failure_record_stores_traceback() -> None:
-    """A failed stage's record holds the exception message and the traceback, and a failed chain exits with 20, not the busy code 75."""
+    """A failed stage's record holds the exception message and the traceback.
+
+    A failed chain exits with 20, not the busy code 75.
+    """
     import e00735b_phases as phases  # ty: ignore[unresolved-import]
 
     with tempfile.TemporaryDirectory(prefix="e735b_") as tmp:
@@ -867,7 +889,10 @@ def test_failure_record_stores_traceback() -> None:
 
 
 def test_phase_runner_markers_and_stop_line() -> None:
-    """The phase runner refuses a phase with no review marker, stops at 6.5 GPU-process-hours, and needs the gate before `fit`."""
+    """The phase runner refuses a phase with no review marker and stops at 6.5 GPU-process-hours.
+
+    The phase runner also needs the gate before `fit`.
+    """
     import e00735b_phases as phases  # ty: ignore[unresolved-import]
 
     assert phases.STOP_HOURS == 6.5 or "STOP_HOURS" in os.environ, phases.STOP_HOURS
@@ -1109,7 +1134,10 @@ def _fake_mine(
 
 
 def test_r1_reproduction_check() -> None:
-    """The R1 check parses both logs, accepts equality, flags an epoch gap of up to 5 within 3e-3, skips missing seeds, and stops on anything else."""
+    """The R1 check parses both logs, accepts equality, and skips missing seeds.
+
+    The check flags an epoch gap of up to 5 within 3e-3, and stops on anything else.
+    """
     import e00735b_phases as phases  # ty: ignore[unresolved-import]
 
     ref = phases.parse_pretrain_log(text=FAKE_677_LOG)
@@ -1266,7 +1294,10 @@ def _gate_fixture(*, torch, arm_name: str, rows: int = 900):  # noqa: ANN001, AN
 
 
 def test_real_run_stage_gate_and_tags() -> None:
-    """`gate_stage` writes its JSON for an arm with the columns, shows none for R1, raises on a wrong table, and the stage tag catches changes."""
+    """`gate_stage` writes its JSON for an arm with the columns and shows none for R1.
+
+    `gate_stage` also raises on a wrong table, and the stage tag catches changes.
+    """
     torch = _torch_or_skip()
     if torch is None:
         return
@@ -1375,7 +1406,10 @@ def test_real_run_stage_gate_and_tags() -> None:
 
 
 def test_json_mode_coverage_and_contrasts() -> None:
-    """`--from-json` asserts coverage, rows, school 0 and 1, non-constant columns, and the plan's contrasts between arms."""
+    """`--from-json` asserts coverage, rows, school 0 and 1, and non-constant columns.
+
+    `--from-json` also asserts the plan's contrasts between arms.
+    """
     torch = _torch_or_skip()
     if torch is None:
         return
@@ -1491,7 +1525,10 @@ def test_json_mode_coverage_and_contrasts() -> None:
 
 
 def test_b1_stats_check_comes_first_and_gate_is_wired() -> None:
-    """Stage 1 compares the B1 statistics right after they are written, and the runner wires the gate into stages 1, 2, and 3."""
+    """Stage 1 compares the B1 statistics right after they are written.
+
+    The runner wires the gate into stages 1, 2, and 3.
+    """
     stage1_text = (HERE / "e00735b_stage1.py").read_text()
     assert (
         stage1_text.index("check_b1_stats(month)")

@@ -174,7 +174,10 @@ def table_tags(*, model: Any) -> dict[str, Any]:
 
 
 def datetime_sha(*, model: Any) -> str:
-    """Return the sha256 of the whole state of `model.datetime`: every parameter (weights and biases of both layers), by name."""
+    """Return the sha256 of the whole state of `model.datetime`, by parameter name.
+
+    The state is every parameter: the weights and biases of both layers.
+    """
     digest = hashlib.sha256()
     for name, value in sorted(model.datetime.state_dict().items()):
         digest.update(name.encode())
@@ -183,7 +186,11 @@ def datetime_sha(*, model: Any) -> str:
 
 
 def write_stage_tag(*, path: Path, arm: cols.ArmB, model: Any) -> None:
-    """Write the arm, the `table_new` hashes, and the hash of the date-time encoder's whole state beside a stage-1 checkpoint."""
+    """Write the arm and two hashes beside a stage-1 checkpoint.
+
+    The record holds the arm, the `table_new` hashes, and the hash of the date-time encoder's whole
+    state.
+    """
     write_json(
         path=path,
         payload={"arm": arm.name, "table_new": table_tags(model=model), "datetime_state_sha256": datetime_sha(model=model)},
@@ -402,7 +409,8 @@ def pretrain_arm(  # noqa: PLR0915
         smoke: Cap every pre-training at one epoch.
         code_hash: The code hash that is recorded beside each history file.
         checks_dir: Where the stage-1 gate writes its JSON file of each seed.
-        check_b1_stats: Called with the month right after the B1 statistics are written; raises if they differ from experiment 677's.
+        check_b1_stats: Called with the month right after the B1 statistics are written; raises if
+            they differ from experiment 677's.
     """
     assert e.SPEC.pretrain_from != "V3D5", "this arm uses the stored pre-training of experiment 572"
     c, k, r448, d560, lg = e.c, e.k, e.r448, e.d560, e.lg

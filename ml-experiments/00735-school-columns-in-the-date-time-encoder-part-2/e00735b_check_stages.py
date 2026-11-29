@@ -7,9 +7,10 @@ the date-time encoder (the row, the day lag, the week lag), this script feeds a 
 network class and reads the tensor that reaches the date-time encoder (a forward pre-hook on
 `network.datetime`). It asserts that:
 
-- an arm with the columns has an encoder input of 37 columns whose columns 21 to 28 equal the arm's 8
-  columns at that path's valid time and Primary (the row's valid time, or the grid time of the lag), and
-  an arm without them (R0, R1) has an encoder input of 29 columns and no new-column table;
+- an arm with the columns has an encoder input of 37 columns whose columns 21 to 28 equal the arm's
+  8 columns at that path's valid time and Primary (the row's valid time, or the grid time of the
+  lag), and an arm without them (R0, R1) has an encoder input of 29 columns and no new-column
+  table;
 - each of the 8 columns is non-constant (more than one distinct value), and each school column holds
   both 0 and 1;
 - SKE-S21's school columns S1 to S3 differ from SKE's on at least 5% of the rows, and SKE-CP's coast
@@ -103,7 +104,10 @@ def run_arm(
     c_true: np.ndarray,
     c_permuted: np.ndarray,
 ) -> dict[str, np.ndarray]:
-    """Return the date-time encoder's input at each path (name to array), after a forward pass of the arm's network."""
+    """Return the date-time encoder's input at each path (name to array).
+
+    The input is captured after a forward pass of the arm's network.
+    """
     width = arm.width
     stage_name = "pre" if stage == 1 else "ft"
     if arm.name == "R0":
@@ -183,7 +187,9 @@ def read_json_checks(
     *, folder: Path, arms: tuple[str, ...] = PLAN_ARMS, months: tuple[str, ...] = PLAN_MONTHS,
     seeds: tuple[int, ...] = PLAN_SEEDS,
 ) -> pl.DataFrame:  # fmt: skip
-    """Read the runner's stage-gate files under a folder (one subfolder per arm), assert their coverage and contents, and return the table.
+    """Read the runner's stage-gate files, assert their coverage and contents, and return the table.
+
+    The files are read under a folder with one subfolder per arm.
 
     The files found must be exactly those of every arm, stage 1 to 3, month, and seed that the
     arguments name. Every batch has rows. An arm with the columns shows them equal to the expected

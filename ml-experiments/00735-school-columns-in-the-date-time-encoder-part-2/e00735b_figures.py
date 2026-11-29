@@ -1,22 +1,25 @@
 # ruff: noqa: E501
-"""Experiment 735 part 2: the figures of the write-up, drawn from the scorer's outputs and the stored forecasts (CPU only).
+"""Experiment 735 part 2: the figures of the write-up, from the scorer's outputs (CPU only).
 
-README. Run after `e00735b_score.py` and `e00735b_report.py --part audit`, with the experiment folders on
-`PYTHONPATH` (source `ml-experiments/00524*/env.sh`) and inside a memory-capped `systemd-run` scope. It
-reads `scores/readings.csv`, `scores/per_primary_c1.csv`, the stored forecasts under
-`arms/k1_<arm>_sp1/work/fits/P5/`, the loss histories under `arms/k1_<arm>_sp1/work/history*`, and the cleaned
-power through part 1's scorer context, and writes SVG files into the experiment's docs folder (given by
-`--out`). Optimise each file afterwards with `npx svgo@4 --multipass --precision=1 --final-newline`.
+README. The figures are drawn from the scorer's outputs and the stored forecasts. Run after
+`e00735b_score.py` and `e00735b_report.py --part audit`, with the experiment folders on `PYTHONPATH`
+(source `ml-experiments/00524*/env.sh`) and inside a memory-capped `systemd-run` scope. It reads
+`scores/readings.csv`, `scores/per_primary_c1.csv`, the stored forecasts under
+`arms/k1_<arm>_sp1/work/fits/P5/`, the loss histories under `arms/k1_<arm>_sp1/work/history*`, and
+the cleaned power through part 1's scorer context, and writes SVG files into the experiment's docs
+folder (given by `--out`). Optimise each file afterwards with `npx svgo@4 --multipass --precision=1
+--final-newline`.
 
-Colours come from `plotting.ocf_theme` and are set explicitly (Brand Orange for the arm with the real
-columns, Data Blue for the control, Data Sky for the shifted-calendar twin, Data Purple for the
-permuted-coast twin). The charts are 680 pixels wide (the docs text column). Only substation demand and
-forecasts are drawn (no NGED metered generator), so calendar dates may appear on the axes.
+Colours come from `plotting.ocf_theme` and are set explicitly (Brand Orange for the arm with the
+real columns, Data Blue for the control, Data Sky for the shifted-calendar twin, Data Purple for the
+permuted-coast twin). The charts are 680 pixels wide (the docs text column). Only substation demand
+and forecasts are drawn (no NGED metered generator), so calendar dates may appear on the axes.
 
-Figures: `headline` (the planned readings with intervals and the predicted ranges), `windows` (SKE minus
-R1 and SKE minus SKE-S21 by school window), `per_primary` (C1 for each Primary), `day_ahead` (day-ahead
-forecasts of R1 and SKE at one Primary in a winter and a summer school holiday), `horizon` (the 14-day
-forecast of one origin), and `losses` (training and validation loss against epoch, stages 1 to 3).
+Figures: `headline` (the planned readings with intervals and the predicted ranges), `windows` (SKE
+minus R1 and SKE minus SKE-S21 by school window), `per_primary` (C1 for each Primary), `day_ahead`
+(day-ahead forecasts of R1 and SKE at one Primary in a winter and a summer school holiday),
+`horizon` (the 14-day forecast of one origin), and `losses` (training and validation loss against
+epoch, stages 1 to 3).
 """
 
 import argparse
@@ -292,7 +295,10 @@ def band_frames(
     hours: tuple[float, float],
     arms: tuple[str, ...],
 ) -> pl.DataFrame:
-    """Return quantiles and actuals, in points of capacity, for one Primary and one origin, over a window of lead hours."""
+    """Return quantiles and actuals, in points of capacity, for one Primary and one origin.
+
+    The result covers a window of lead hours.
+    """
     import e00668_score_lib as lib  # ty: ignore[unresolved-import]
 
     month = f"{origin.year}-{origin.month:02d}"
@@ -321,7 +327,10 @@ def band_frames(
 
 
 def day_ahead(*, ctx: s1.Context, tsid: int, path: Path) -> None:
-    """Draw the day-ahead forecast of R1 and SKE for the first Saturday of the Christmas holiday and a day of the May half-term."""
+    """Draw the day-ahead forecast of R1 and SKE for two days.
+
+    The days are the first Saturday of the Christmas holiday and a day of the May half-term.
+    """
     import altair as alt
     import plotting.ocf_theme  # noqa: F401
 
@@ -436,7 +445,10 @@ def horizon(*, ctx: s1.Context, tsid: int, path: Path) -> None:
 
 
 def losses(*, path: Path) -> None:
-    """Draw training and validation loss against epoch, per arm and stage, for one fold and one seed, with the stored epoch marked."""
+    """Draw training and validation loss against epoch, per arm and stage.
+
+    The chart is for one fold and one seed, with the stored epoch marked.
+    """
     import altair as alt
     import plotting.ocf_theme  # noqa: F401
 

@@ -1,5 +1,5 @@
 # ruff: noqa: E501, PLR0915
-"""Experiment 735 part 2: print every number the write-up quotes, and run the audit checks (CPU only, no refit).
+"""Experiment 735 part 2: print every number the write-up quotes, and run the audit checks.
 
 README. Run after `e00735b_score.py`, with the experiment folders on `PYTHONPATH` (source
 `ml-experiments/00524*/env.sh`), inside a memory-capped `systemd-run` scope. It reads the scorer's
@@ -8,6 +8,7 @@ outputs under experiment 735 part 2's data folder (`scores/readings.csv`, `readi
 the stage-gate files under `arms/*/work/checks/`, the loss histories under `arms/*/work/history*`, and
 `logs/phase_times.csv`. It writes `scores/audit_loo.csv`, `scores/per_primary_c1.csv`, and
 `scores/report.txt` (the same text it prints). It refits and rescores nothing from raw forecasts.
+The script runs on the CPU only.
 
 Parts (`--part`):
 
@@ -464,7 +465,10 @@ def loss_summary() -> None:
 
 
 def stage_gate_table() -> None:
-    """Print the every-stage gate as a markdown table, one row per arm and stage, over 3 paths, 24 fits, and the training batch."""
+    """Print the every-stage gate as a markdown table, one row per arm and stage.
+
+    Each row covers 3 paths, 24 fits, and the training batch.
+    """
     out("\n## Every-stage gate (training batch of each fit; 8 months x 3 seeds = 24 fits per cell)")
     folder = ROOT / "arms"
     frame = stages.read_json_checks(folder=folder)  # raises on any failure

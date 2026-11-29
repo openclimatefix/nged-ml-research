@@ -21,13 +21,13 @@ worktree root.
   and passes the date-time encoder `[21 table columns, 8 table_new columns, embedding]`. A missing lag
   (index below 0) reads zeros, as the 21 columns do.
 - **Paired initialisation.** The 37-input first layer copies the 29-input layer that `AuxLagMdn`
-  drew (every other weight and bias too), and draws only the 8 new columns' weights, from a
-  separate generator seeded with `EXTRA_COLUMN_SEED`, uniform in plus or minus 1 over the square root of
-  37 (PyTorch's default for a linear layer). The widened layer is built after every original weight
-  has been drawn, so every original weight equals the control's for the same seed. Building the
-  widened layer does consume the global random stream, so the stream differs from the control's
-  after construction. `e00574_fit.train` reseeds with `torch.manual_seed(seed)`, so the data order
-  and the dropout masks stay paired across arms.
+  drew (every other weight and bias too), and draws only the 8 new columns' weights, from a separate
+  generator seeded with `EXTRA_COLUMN_SEED`, uniform in plus or minus 1 over the square root of 37
+  (PyTorch's default for a linear layer). The widened layer is built after every original weight has
+  been drawn, so every original weight equals the control's for the same seed. Building the widened
+  layer does consume the global random stream, so the stream differs from the control's after
+  construction. `e00574_fit.train` reseeds with `torch.manual_seed(seed)`, so the data order and the
+  dropout masks stay paired across arms.
 """
 
 import math
