@@ -1231,7 +1231,8 @@ OOMPolicy=continue`, one thread for each numerical library, and cores 8 to 15 fo
 2026-11-28. These stages never ran: the real-environment smoke test, the screen fits, the
 known-answer gate, the full fits, prediction on the worlds and the real record, scoring, the report,
 the member-path check, the protocol scores, and the figures and loss plots. No GPU process started,
-and no fitted state, forecast, or score exists.
+and no fitted state, forecast, or score exists. Every Phase 0 number on this page comes from a
+JSON file in the experiment's data folder.
 
 **Three Phase 0 stages did not finish.** The stage `a1_table_2025-11` stopped the run by design,
 after it wrote `a1/2025-11.json`, because A1 broke its miss limit. The stages `a1_folds` and the A1
