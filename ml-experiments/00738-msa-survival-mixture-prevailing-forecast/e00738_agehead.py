@@ -1,15 +1,15 @@
 # ruff: noqa: E501
-"""The CPU check of the age head before any GPU fit: fit it on injected rows, then read S1, S2, and S3.
+"""The CPU check of the age head before any GPU fit: fit it on injected rows, then read AH1, AH2, and AH3.
 
 The check fits the same `AgeHead` module that the survival arms carry, on the history-only inputs
 of injected rows from one fold, and scores it on held-out injected rows and on real rows. It reads no
 weather and no frozen base, so it runs on the CPU in minutes. Three stop rules decide it:
 
-- S1: the mean absolute error of the posterior-median age, on visible shifts of 3 to 13 days with a
+- AH1: the mean absolute error of the posterior-median age, on visible shifts of 3 to 13 days with a
   depth of 2 noise units or more, is at most `AGE_MAE_MAX_DAYS`.
-- S2: the area under the ROC curve of the probability of a visible shift, those shifts against the
+- AH2: the area under the ROC curve of the probability of a visible shift, those shifts against the
   real training rows, is at least `AGE_AUC_MIN`.
-- S3: the share of real training rows with that probability above 0.5 is at most
+- AH3: the share of real training rows with that probability above 0.5 is at most
   `AGE_FALSE_ALARM_MAX` pooled over the folds and `AGE_FOLD_FALSE_ALARM_MAX` in any one fold.
 
 Shifts younger than 3 days have changed no history row, and shifts under 2 noise units cannot be
@@ -94,7 +94,7 @@ def evaluate(
     label: np.ndarray,
     pi_real: np.ndarray,
 ) -> dict[str, Any]:
-    """Return S1 and S2 on one set of held-out injected rows, against the real rows' probabilities.
+    """Return AH1 and AH2 on one set of held-out injected rows, against the real rows' probabilities.
 
     Args:
         pi_inj: The head's probabilities on the injected rows (N, 6).
@@ -104,7 +104,7 @@ def evaluate(
         pi_real: The head's probabilities on real training rows (M, 6).
 
     Returns:
-        S1 and S2 on the required set, the constant-age error, and report-only splits by depth.
+        AH1 and AH2 on the required set, the constant-age error, and report-only splits by depth.
     """
     p_vis = pi_inj[:, VISIBLE_CLASSES].sum(axis=1)
     p_vis_real = pi_real[:, VISIBLE_CLASSES].sum(axis=1)
@@ -150,7 +150,7 @@ def evaluate(
 def verdict(
     *, held: dict[str, dict[str, Any]], s3_by_fold: dict[str, float], s3_pooled: float
 ) -> dict[str, Any]:
-    """Return the pass or fail of S1, S2, and S3 over the held-out sets and the folds.
+    """Return the pass or fail of AH1, AH2, and AH3 over the held-out sets and the folds.
 
     Args:
         held: The `evaluate` output of each held-out set (the training fold's pass 0 and the last fold).

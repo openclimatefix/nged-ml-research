@@ -483,10 +483,10 @@ def world_build_own(*, clean: Any, shifts: list, is_mw: Any) -> Any:
 
 
 def task_age_head_check() -> None:
-    """Fit the age head on the training fold's injected rows, and write S1, S2, S3, and the transfer table.
+    """Fit the age head on the training fold's injected rows, and write AH1, AH2, AH3, and the transfer table.
 
-    The head is fit on passes 1 to 6 of the first screen fold (2025-11). S1 and S2 are read on that
-    fold's pass 0 and on the last fold's pass 0. S3 is read on every fold's real rows. A failed rule
+    The head is fit on passes 1 to 6 of the first screen fold (2025-11). AH1 and AH2 are read on that
+    fold's pass 0 and on the last fold's pass 0. AH3 is read on every fold's real rows. A failed rule
     raises, so the stage stops before any GPU fit.
     """
     import e00738_agehead as ah
@@ -532,7 +532,7 @@ def task_age_head_check() -> None:
     if not result["passed"]:
         msg = (
             "the age head fails a Phase 0 rule: "
-            f"S1 {result['s1']['passed']}, S2 {result['s2']['passed']}, S3 {result['s3']['passed']}. "
+            f"AH1 {result['s1']['passed']}, AH2 {result['s2']['passed']}, AH3 {result['s3']['passed']}. "
             "Stop and report to the coordinator."
         )
         raise RuntimeError(msg)

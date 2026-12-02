@@ -259,7 +259,7 @@ def phase0_readings(*, out: Path | None = None) -> dict[str, Any]:
     """Return what Phase 0 and the gate wrote that the page reports beside the readings.
 
     These are the survival curve's error against the generator's at each checkpoint, the age head's
-    Phase 0 check (S1, S2, and S3), and the gate's depth ratios by age band. A missing file reads as
+    Phase 0 check (AH1, AH2, and AH3), and the gate's depth ratios by age band. A missing file reads as
     None.
     """
     root = out if out is not None else common.OUT
@@ -690,8 +690,8 @@ def render(*, report: dict) -> str:
         lines.append(f"curve error {month}: worst {c.get('worst')}, ok {c.get('error_ok')}")
     for name, a in p0["age_head"].items():  # ty: ignore[unresolved-attribute]
         lines.append(
-            f"age head {name}: S1 {a.get('s1_mae_days')} days, S2 {a.get('s2_auc')}, "
-            f"S3 {a.get('s3_false_alarm')}, passed {a.get('passed')}"
+            f"age head {name}: AH1 {a.get('s1_mae_days')} days, AH2 {a.get('s2_auc')}, "
+            f"AH3 {a.get('s3_false_alarm')}, passed {a.get('passed')}"
         )
     older = report["older_than_history"]
     lines.append(

@@ -111,8 +111,10 @@ Q_MAIN: Final[float] = 0.02
 """The share of real rows that lie in a shift that started within the 14 history days (the visible
 in-force share q_v). It is the logged-event share of experiment 713's protocol file, 0.025, times 0.83,
 the share of the in-force hours of the 66 hand-filtered transfers that lies within 14 days of the
-onset, rounded to 0.02. `Q_VALUES` are the report-only sensitivities: 0.0145 is 0.05 times the
-visible share of the injected worlds (0.29) and 0.04 is 0.05 times 0.83."""
+onset, rounded to 0.02. `Q_VALUES` are the report-only historical sensitivities. They come from an in-force share of
+0.05 that the plan review assumed and Amendment 4 replaced by 0.025: 0.0145 is 0.05 times at most
+0.29 (the share of the in-force rows of the injected training worlds within 15 days of the onset),
+and 0.04 is 0.05 times 0.83."""
 VISIBLE_DAYS: Final[float] = 14.0
 """A shift is visible when its onset lies less than this many days before the origin."""
 OBSERVABLE_DAYS: Final[float] = 3.0
@@ -167,14 +169,14 @@ AGE_LOSS_WEIGHT: Final[float] = 1.0
 AGE_CLASS_WEIGHT_POWER: Final[float] = 0.5
 """Class weights are the inverse class frequency to this power, scaled to mean one."""
 AGE_FALSE_ALARM_MAX: Final[float] = 0.05
-"""S3: the largest share of real training rows with a probability of a visible shift above 0.5."""
+"""AH3: the largest share of real training rows with a probability of a visible shift above 0.5."""
 AGE_FOLD_FALSE_ALARM_MAX: Final[float] = 0.10
-"""S3 per fold: the largest share in any one fold."""
+"""AH3 per fold: the largest share in any one fold."""
 AGE_MAE_MAX_DAYS: Final[float] = 2.5
-"""S1: the largest mean absolute age error (days) on visible shifts of 3 to 13 days and depth 2 noise
+"""AH1: the largest mean absolute age error (days) on visible shifts of 3 to 13 days and depth 2 noise
 units or more. A1 erred by 1.0 to 2.1 days where it saw a shift, and a constant age errs by about 3.5."""
 AGE_AUC_MIN: Final[float] = 0.88
-"""S2: the smallest area under the ROC curve of the probability of a visible shift on those shifts
+"""AH2: the smallest area under the ROC curve of the probability of a visible shift on those shifts
 against the real training rows. The hand-made soft score reached 0.89 pooled."""
 AGE_MIN_DEPTH_NOISE: Final[float] = 2.0
 """Shifts below this depth in noise units are reported and not required: the hand-made soft score
