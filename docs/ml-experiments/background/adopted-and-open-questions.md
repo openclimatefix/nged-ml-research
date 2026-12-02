@@ -65,6 +65,11 @@ releases](https://openclimatefix.github.io/nged-substation-forecast/live_service
 - **Which extra inputs help Primary demand beyond the calendar and solar set?** A heating term gave
   0.14 points in cold hours on one winter, under its 0.3 target. Owner: [demand
   inputs](../themes/demand-inputs/index.md) (docs).
+- **Do school-holiday columns lower Primary demand error in the weeks around school holidays?** Two
+  experiments on the same 8 refit months found no gain: +0.01 to +0.08 points of capacity against
+  the control, every interval including zero, with about 5 school holidays in the months. Owner:
+  [demand inputs](../themes/demand-inputs/index.md) (exp 735 parts 1 and 2; 16 Primaries, 8 refit
+  months, 3 seeds; provisional).
 - **Does any forecast curtail less than another once about 2,500 series are scored, and are the
   forecast tails too narrow in general?** Owner: [curtailment
   cost](../themes/curtailment-cost/index.md) (docs).
