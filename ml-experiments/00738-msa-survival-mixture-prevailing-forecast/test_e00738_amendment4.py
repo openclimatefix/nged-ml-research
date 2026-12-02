@@ -7,6 +7,7 @@ import os
 import sys
 import tempfile
 from pathlib import Path
+from types import ModuleType
 
 import numpy as np
 import pytest
@@ -25,12 +26,19 @@ for _d in HERE.parent.glob("*"):
     }:  # fmt: skip
         sys.path.append(str(_d))
 
-import e00738_agehead as ah
 import e00738_common as common
 import e00738_members as members
 import e00738_score as score
 import e00738_survival as surv
 import e00738_world as world
+
+
+def _ah() -> ModuleType:
+    """Return the age-head module, which imports `torch` and so skips the test in CI."""
+    pytest.importorskip("torch", reason="the age-head module needs torch (workstation only)")
+    import e00738_agehead
+
+    return e00738_agehead
 
 
 def flat_history(
@@ -86,6 +94,7 @@ def test_class_weights_have_mean_one_and_favour_rare_classes() -> None:
 
 
 def test_the_label_grid_marks_each_shift_by_age() -> None:
+    pytest.importorskip("torch", reason="the module under test imports torch (workstation only)")
     import e00738_train as train
 
     s = world.Shift(primary=1, kind="constant", onset_idx=100, ramp_half_hours=1, end_idx=100 + 48 * 20,
@@ -185,7 +194,7 @@ def test_the_age_head_check_passes_on_separable_rows_and_fails_on_noise(
     import e00738_run as run
 
     monkeypatch.setattr(common, "OUT", tmp_path)
-    monkeypatch.setattr(ah, "EPOCHS", 40)
+    monkeypatch.setattr(_ah(), "EPOCHS", 40)
     monkeypatch.setattr(common, "HEAD_LR", 1e-2)
     monkeypatch.setattr(run, "AGE_ROW_PASSES", (0, 1))
     for separable, should_pass in ((True, True), (False, False)):
@@ -212,16 +221,16 @@ def test_the_age_head_check_passes_on_separable_rows_and_fails_on_noise(
 
 def test_the_age_head_verdict_applies_each_limit() -> None:
     held = {"a": {"s1_mae_days": 2.0, "s2_auc": 0.9}, "b": {"s1_mae_days": 2.4, "s2_auc": 0.89}}
-    ok = ah.verdict(held=held, s3_by_fold={"a": 0.04, "b": 0.06}, s3_pooled=0.05)
+    ok = _ah().verdict(held=held, s3_by_fold={"a": 0.04, "b": 0.06}, s3_pooled=0.05)
     assert ok["passed"]
-    assert not ah.verdict(
+    assert not _ah().verdict(
         held={**held, "c": {"s1_mae_days": 2.6, "s2_auc": 0.9}}, s3_by_fold={}, s3_pooled=0.0
     )["s1"]["passed"]
-    assert not ah.verdict(
+    assert not _ah().verdict(
         held={"a": {"s1_mae_days": 2.0, "s2_auc": 0.87}}, s3_by_fold={}, s3_pooled=0.0
     )["s2"]["passed"]
-    assert not ah.verdict(held=held, s3_by_fold={"a": 0.11}, s3_pooled=0.03)["s3"]["passed"]
-    assert not ah.verdict(held=held, s3_by_fold={"a": 0.04}, s3_pooled=0.051)["s3"]["passed"]
+    assert not _ah().verdict(held=held, s3_by_fold={"a": 0.11}, s3_pooled=0.03)["s3"]["passed"]
+    assert not _ah().verdict(held=held, s3_by_fold={"a": 0.04}, s3_pooled=0.051)["s3"]["passed"]
 
 
 def test_the_posterior_median_age_reads_the_visible_classes() -> None:
@@ -232,7 +241,7 @@ def test_the_posterior_median_age_reads_the_visible_classes() -> None:
             [0.9, 0.0, 0.0, 0.0, 0.05, 0.05],
         ]
     )
-    assert ah.posterior_median_age(pi=pi).tolist() == [1.0, 8.0, 12.0]
+    assert _ah().posterior_median_age(pi=pi).tolist() == [1.0, 8.0, 12.0]
 
 
 # --- the visible and older slices and the net effect ---------------------------------------------

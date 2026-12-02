@@ -9,7 +9,7 @@ theme: lagged-power-and-error-correction
 also_relevant_to:
   - lsc-detectors
   - switching-labels-in-the-forecast
-status: planned
+status: finished
 date: 2026-11-28
 kind: other
 protocol: demand-v2
@@ -24,7 +24,8 @@ size: >-
   named without searching; (4) it touches no serving path or degradation rule; (5) it changes no
   contract. Reviews, in order: a Sonnet plan review (done, 22 findings, all triaged), Sonnet
   code, a fresh Sonnet code review before the first fit, a real-environment smoke test, a Sonnet
-  numbers review, and a prose review.
+  numbers review, and a prose review. The experiment stopped before any fit, so only the plan
+  review, the code reviews, and the Phase 0 checks took place.
 hypothesis: >-
   The axial-attention demand forecaster `M1` of experiment 713, kept frozen, forecasts a Primary
   substation's demand better, in continuous ranked probability score (CRPS), at origins where an
@@ -78,6 +79,52 @@ metric: >-
   after equal width scaling, on leads of 24 h up to but not including 240 h after the 12:00 UTC
   contract origin, by the state of the shift at the origin, with the normalised mean absolute error
   of the median beside it.
+verdict: inconclusive
+production_status: not-for-production
+adopted_in: none
+best_arm: >-
+  none (no arm was fitted or scored; Phase 0 ran on the CPU and the age-head check failed its
+  registered rule S2 on one of two held-out months)
+headline: >-
+  The experiment stopped before any fit. The hard age rule A1 missed 0.637 of the shifts of 3 to 10
+  days at a false-alarm share of 0.048. The replacement age head found shifts on injected worlds
+  (mean age error 2.19 and 2.03 days, limit 2.5; ROC area 0.8675 and 0.8915 against the bar 0.88)
+  but did not detect the 66 real transfers (ROC area 0.48; mean probability 0.220 inside the
+  transfers and 0.230 outside).
+lessons: >-
+  A forecaster that reads 14 days of history cannot see a load shift older than 14 days, which is
+  0.71 of the in-force training rows in the fold we checked. A hard age gate cannot be tuned to
+  both a false-alarm share of 0.05 and a miss of 0.6 on the shifts that are visible. A learned age
+  head separates injected shifts of 2 noise units or more from real rows, and the same head shows
+  no signal on the real transfers, so the injected worlds and the real record differ in a way the
+  head can exploit, or the real transfers are too shallow to see. No fit ran, so none of this says
+  whether a survival curve helps a forecaster.
+take_home_message: >-
+  We do not know whether carrying a load shift forward with a survival curve improves the demand
+  forecast, because the experiment stopped before any forecaster was fitted. The checks that ran
+  show that a forecaster reading the last 14 days of power cannot see most shifts, and that a
+  learned age estimate which works on simulated shifts did not detect the 66 real transfers we
+  hold. A forecaster that remembers 60 to 120 days, and real labelled events, are the next things
+  to try.
+advice:
+  - >-
+    Give a forecaster that must carry a load shift forward a history of more than 14 days, for
+    example daily means over 60 to 120 days, because 0.71 of in-force rows in the fold 2025-11 lie
+    beyond 14 days and no rule on 14 rows can see them (section "Phase 0: the age rule and the age
+    head").
+  - >-
+    Do not gate a level term on a hard age rule that reads 14 history rows, because the rule missed
+    0.637 of the shifts of 3 to 10 days at a false-alarm share of 0.048 and no threshold reached a
+    miss below 0.6 at a false-alarm share below 0.05 (section "Phase 0: the age rule and the age
+    head").
+  - >-
+    Check a head trained on injected shifts against real labelled transfers before spending a GPU
+    fit on it, because the age head reached a ROC area of 0.87 to 0.89 on injected shifts and 0.48
+    on the 66 real transfers (section "Phase 0: the age rule and the age head").
+  - >-
+    Test a long-memory baseline, a level estimated from 60 to 120 days of daily means, as the next
+    step before a survival structure, because that is the baseline that can see the older shifts
+    (section "What a successor needs").
 ---
 
 **We ask whether a demand forecaster should carry a recent load shift forward with a survival
@@ -87,13 +134,135 @@ axial-attention neural network of experiments 713 to 733, which reads the last 1
 Primary's power, weather, and calendar as a matrix of days by half-hours. We freeze that neural
 network and train a small head that estimates the size of the shift in megawatts (the level term)
 from the 14 days. We compare four ways to carry the level term over the next 10 days: not at all, in
-full, decayed by one survival curve fitted to shift durations, and as a mixture whose chance of
-"the shift continues" is a survival curve, either fitted or learned. A survival curve gives the
-chance that a shift of a given age is still on after a given number of days. We score each way on
-real Primaries with load shifts of known start, depth, and end added to their power, and on the real
+full, decayed by one survival curve fitted to shift durations, and as a mixture whose chance of "the
+shift continues" is a survival curve, either fitted or learned. A survival curve gives the chance
+that a shift of a given age is still on after a given number of days. We score each way on real
+Primaries with load shifts of known start, depth, and end added to their power, and on the real
 record with nothing added. **The readings are on injected shifts from a generator that matches the
-training family, so they say what the structure can do, not what it does on real shifts.** This
-page is the plan, committed before any code runs. No result exists yet.
+training family, so they say what the structure can do, not what it does on real shifts.** This page
+records the plan as registered, and the experiment stopped before any fit, so none of the registered
+readings was tested.
+
+**The experiment stopped in Phase 0, before any forecaster was fitted, and the verdict is
+`inconclusive`.** The Phase 0 checks ran on the CPU. The strata and the survival curves passed. A
+hand-made rule that reads the 14 history rows to estimate the age of a shift (A1) missed 0.637 of
+the shifts that began 3 to 10 days before the origin, so four amendments replaced it with a learned
+age head. The age head passed two of its three registered rules, failed the third on one of two
+held-out months, and did not detect the 66 real transfers. The maintainer then decided to run no
+fit, and the GPU was unavailable.
+
+## Verdict
+
+**The verdict is `inconclusive`, because no arm was fitted, so the question about the survival curve
+was never put to a forecaster.** The verdict table below maps every outcome of the fits, and none of
+them occurred. Row 8, "anything else", holds. The verdict is not `not supported`, because that word
+needs row 3 to hold, and row 3 needs a number from a fit (V1 failing, or the interval of N1 inside
+-0.05 to +0.05). The verdict is not `invalid`, because row 1 needs a leakage test, a generator
+oracle, the reproduction of stored `M1`, or the known-answer gate to fail, and none of those stages
+ran. It is not `failed`, because no fit crashed. The closest precedent, [experiment
+723](../00723-msa-mva-bsp-closure-and-fast-hint-part-2-post-hoc/result.md), stopped on a
+pre-registered check and took `invalid`, because its own verdict table named that check in row 1.
+This page's table does not name the age-head rules, so the word the table supports is
+`inconclusive`. The prediction, the decision rule, and the verdict probabilities below are the
+registered ones, and no reading of them was tested.
+
+## Phase 0: the age rule and the age head
+
+**Phase 0 ran on the CPU on 2026-11-28, and its results are the only results of this experiment.** A
+fold is one test month, and every number below is for fold 2025-11 unless it names another.
+
+- **The strata check passed.** The simulated shares of rows by stratum matched the registered
+  shares: far 0.385 (registered 0.38), middle 0.105 (0.10), near 0.016 (0.015), ended within 24
+  hours 0.016 (0.015), ended 1 to 7 days before 0.091 (0.088), event-free 0.221 (0.225 at lead 10
+  days), and onset ahead 0.166 (0.17). No fault fired, and 108 rows of fold 2026-06 were dropped at
+  the holdout.
+- **The survival-curve check passed on all 8 folds.** The empirical curve of each fold's training
+  durations (23,301 durations in fold 2025-11) matched the drawn durations to a worst error of
+  0.0033 to 0.0125 at 1, 3, 7, 14, 28, and 56 days (limit 0.05).
+- **The hard age rule A1 failed its registered table.** A1 reads the 14 history rows and flags a
+  shift when a recent row differs from the reference level by more than a threshold of z noise
+  units. At the tuned z of 3.5, A1 flagged 0.048 of real rows (limit 0.05) and 0.18 at the default z
+  of 2.0. It missed 0.637 of the shifts that began 3 to 10 days before the origin (limit 0.6), and
+  its mean signed age error was -14.7 days. Of the 3,552 in-force rows, 2,514 (0.71) lay more than
+  15 days after the onset, and A1 missed 0.95 of them.
+- **A1's miss rate by age and depth.** By true age the miss was 0.84 at 0 to 2 days, 0.62 at 3 to 5,
+  0.65 at 6 to 10, 0.89 at 11 to 15, and 0.95 beyond 15 days. For shifts of 3 to 10 days by depth,
+  the miss was 0.96 under 1 noise unit, 0.86 from 1 to 2, 0.77 from 2 to 4, and 0.31 above 4.
+- **No threshold met both limits.** Over z from 2.0 to 12.0, the false-alarm share and the miss of
+  shifts of 3 to 10 days were: z 2.0, 0.184 and 0.449; z 3.0, 0.072 and 0.582; z 3.5, 0.048 and
+  0.637; z 5.0, 0.018 and 0.762; z 8.0, 0.006 and 0.903; z 12.0, 0.002 and 0.973.
+- **The history rows carry the information that the hard gate threw away.** The area under the ROC
+  curve of a hand-made soft score, for shifts of 3 to 10 days against real rows, was 0.55 below 1
+  noise unit, 0.66 from 1 to 2, 0.80 from 2 to 4, and 0.97 above 4.
+
+**Four amendments, each made before any fit, changed the design, and each has its own section
+below.**
+
+- **Amendment 1:** gate check 2 judged only the rows where A1 sees the shift, because 41% of far
+  rows lie on origins where the shift is older than the 14 history days.
+- **Amendment 2:** a second code review found that A1 at its default threshold flagged 0.198 of real
+  rows, four times its limit of 0.05, so A1's threshold was tuned and Phase 0 stopped if the tuning
+  failed. The same amendment changed the survival curve, the level head of LP, the holdout, the
+  strata, the gate bars, the choice of S*, the verdict, and the run guards.
+- **Amendment 3:** a re-review (ten findings) made the gate bars carry the survival discount of a
+  head that ignores the lead, made the smoke test read the predicted panels, and added a test that
+  fails without each filter at the holdout.
+- **Amendment 4:** the Phase 0 table of A1 stopped the run, so the hard gate was removed. Every
+  contrast was split into shifts visible in the 14 history rows and older shifts (report-only), the
+  survival arms gained a learned 6-class age head, and the net effect was recomputed for q_v = 0.02.
+
+**The age head passed S1 and S3, failed S2 on 2025-11 and passed it on 2026-06.** The head was
+fitted on injected rows of fold 2025-11 and scored on held-out injected rows of folds 2025-11 and
+2026-06.
+
+| Rule | Limit | Fold 2025-11 | Fold 2026-06 | Result |
+|---|---|---|---|---|
+| S1: mean absolute error of the posterior-median age, visible shifts of 3 to 13 days, depth of 2 noise units or more | at most 2.5 days | 2.19 days | 2.03 days | Pass |
+| S2: ROC area of the probability of a visible shift, those shifts against real rows | at least 0.88 | 0.8675 | 0.8915 | Fail on 2025-11 |
+| S3: share of real rows with that probability above 0.5, pooled over 8 folds | at most 0.05 (0.10 in any fold) | 0.042 | 0.050 | Pass (pooled 0.047) |
+
+A constant age at the median of the true ages gives an error of 2.67 days (2025-11) and 2.69 days
+(2026-06). The ROC area by depth was 0.62 under 1 noise unit, 0.62 from 1 to 2, 0.80 from 2 to 4,
+and 0.92 above 4 on 2025-11, and 0.59, 0.66, 0.81, and 0.94 on 2026-06. No bar was changed.
+
+**The age head does not detect the 66 real transfers.** The mean probability of a visible shift was
+0.220 at 2,873 origins inside a transfer and 0.230 at 35,276 daily origins outside every transfer.
+The ROC area of inside against outside was 0.48 on all inside origins and 0.47 on the 1,481 origins
+3 or more days after the onset. The share above 0.5 was 0.026 inside (0.036 at ages of 3 days or
+more).
+
+## What the experiment can and cannot conclude
+
+**The experiment can say that a rule on 14 history rows cannot carry a level term, and that the age
+head separates injected shifts from real rows only where the shift is 2 noise units or more.** It
+cannot say anything about the survival curve, the level term, or any contrast C1 to C3, N1, N3, V1,
+or V2, because none was computed.
+
+**The real-transfer reading does not show that the injected worlds are wrong, and it does not show
+that the survival structure fails.** Two explanations fit the numbers, and the check cannot separate
+them. The 66 real transfers may be mostly shallower than 2 noise units, where the head has a ROC
+area near 0.62 even on injected rows. Alternatively, the injected shifts may differ from real shifts
+in a way that the head can use. The 66 transfers were filtered by hand and carry no depth in noise
+units, and they are the only labelled real shifts the project holds.
+
+## What a successor needs
+
+**A successor needs three changes, and none of them is a fit of the experiment as registered.**
+
+- **A long-memory baseline.** A forecaster that estimates the level from 60 to 120 days of daily
+  means can see the 0.71 of in-force rows that lie beyond 14 days. The test is whether that baseline
+  beats `M1` where a shift is in force, before any survival structure is added.
+- **A level head with no hard gate.** The age head and the soft inputs of Amendment 4 are the
+  starting design, and the 6-class marginalised ratio is tested by unit tests only.
+- **Real labelled events.** The 66 transfers hold no depth in noise units, and the check on them
+  cannot separate shallow shifts from a worse head. A confirmation round with NGED would give
+  labelled events with depth and end times.
+
+## The plan as registered
+
+**The sections below, down to "Method", are the plan and its amendments as registered before any
+fit, and no fit tested them.** Their verbs describe what the registered design does. The sections
+"Checks", "Cost", and "Method" state the registered design, and "Files" says which stages ran.
 
 ## Why the experiment runs
 
@@ -145,24 +314,24 @@ the page and code named.
   megavolt-amperes (D2, D3, D4, D8, D12, D19, D21, D22), and D15 and D18 are report-only. The 14
   Primaries of the two groups are the scored Primaries on this page.
 
-**"Scaled" means the equal width scaling of experiments 652 and 654.** One point of capacity is 1% of
-a Primary's capacity. Each arm's quantile spread about its median is multiplied by one factor per
+**"Scaled" means the equal width scaling of experiments 652 and 654.** One point of capacity is 1%
+of a Primary's capacity. Each arm's quantile spread about its median is multiplied by one factor per
 arm, fold month, and seed, chosen so that the q05 to q95 band covers 0.90 of that month's
 training-family scoring rows pooled across strata. The scaling is a calibration fitted to the scored
-month's actuals, so the scaled figure is report-only. The unscaled figure governs every reading,
-and the printed report gives the fitted factors by arm.
+month's actuals, so the scaled figure is report-only. The unscaled figure governs every reading, and
+the printed report gives the fitted factors by arm.
 
 ## Design
 
 ### The arms
 
-**Every level-term arm keeps the stored stage 3 state of `M1` frozen as its base forecast, and trains
-only a small head on top of it, as experiment 652 trained R-haz on a frozen K1.** The base forecast
-is `M1`'s own forecast, so with the level term at zero an arm equals `M1`, and the harm on rows with
-no shift comes only from the head. The base is not blind to shifts, because `M1` follows 0.14 or
-more of an injected step through its history rows (experiment 713, known-answer check KA3), and
-training taught `M1` to follow little. The head therefore learns the depth that remains after the
-base's own following.
+**Every level-term arm keeps the stored stage 3 state of `M1` frozen as its base forecast, and
+trains only a small head on top of it, as experiment 652 trained R-haz on a frozen K1.** The base
+forecast is `M1`'s own forecast, so with the level term at zero an arm equals `M1`, and the harm on
+rows with no shift comes only from the head. The base is not blind to shifts, because `M1` follows
+0.14 or more of an injected step through its history rows (experiment 713, known-answer check KA3),
+and training taught `M1` to follow little. The head therefore learns the depth that remains after
+the base's own following.
 
 | Arm | What the arm is | Fitted or stored | Seeds |
 |---|---|---|---|
@@ -184,10 +353,10 @@ that difference.
 
 **The survival ratio is one formula, in days.** With `a` the age of the shift in days at the origin
 (the age rule below) and `h` the lead in days, p(a, h) = S(a + h) / S(a), where S is the survival
-function of shift durations. LD multiplies the depth by p(a, h). LM uses p(a, h) as the weight of the
-shifted branch. LR replaces S with the product of daily survival terms from 10 non-negative hazards,
-as in experiment 652's head, and gives the same floor as the fitted curve. A unit test asserts that
-LD, LM, and LR agree when the hazards are set to reproduce the fitted curve.
+function of shift durations. LD multiplies the depth by p(a, h). LM uses p(a, h) as the weight of
+the shifted branch. LR replaces S with the product of daily survival terms from 10 non-negative
+hazards, as in experiment 652's head, and gives the same floor as the fitted curve. A unit test
+asserts that LD, LM, and LR agree when the hazards are set to reproduce the fitted curve.
 
 **The seed count is 3, so the seed rule of the `study` skill has 3 seeds to check.** The in-force
 seed noise is not measured yet. Phase 0 prints the seed spread of one screen fold, and the cut list
@@ -195,15 +364,15 @@ and the tie margin of 0.10 read that figure.
 
 ### The level term and its inputs
 
-**The level head reads only the 14 history rows, the target row's weather and calendar, and the fold's
-training window.** The newest power reading is stamped 24 hours before the native origin (09:00
-UTC), and a history row of age `a` covers the 24 hours that start at 12:00 UTC `a` days before the
-contract origin. No value after that limit enters a feature. The head's input is the frozen `M1`'s
-pooled summary of the target row, the read-out's weighted mean and spread of similar days, the
-one-hot lead day, and the 14 row means of the standardised history power (zero and a presence flag
-where a row has no visible half-hour). The head has two hidden layers of 64 units. It outputs a
-signed depth in standardised units, limited by a tanh to 0.7 of capacity divided by the Primary's
-target standard deviation, which covers experiment 650's held-out depth of 0.65.
+**The level head reads only the 14 history rows, the target row's weather and calendar, and the
+fold's training window.** The newest power reading is stamped 24 hours before the native origin
+(09:00 UTC), and a history row of age `a` covers the 24 hours that start at 12:00 UTC `a` days
+before the contract origin. No value after that limit enters a feature. The head's input is the
+frozen `M1`'s pooled summary of the target row, the read-out's weighted mean and spread of similar
+days, the one-hot lead day, and the 14 row means of the standardised history power (zero and a
+presence flag where a row has no visible half-hour). The head has two hidden layers of 64 units. It
+outputs a signed depth in standardised units, limited by a tanh to 0.7 of capacity divided by the
+Primary's target standard deviation, which covers experiment 650's held-out depth of 0.65.
 
 **The age rule A1 gives the age of a shift from the history rows, and its accuracy is measured
 before any fit.** The reference level is the mean of the oldest 7 history rows. A1 counts the newest
@@ -212,37 +381,38 @@ unit is 1.4826 times the median absolute deviation of the daily differences of r
 fold's training window. The age is the count plus 2, because the newest usable row is 2 days old. A
 count of 0 means that no shift is seen, the level term is zero, and the arm equals `M1`.
 
-**A shift older than the 14 history rows is invisible to A1, and every level-term arm reduces to `M1`
-on such rows.** Such a shift fills the history, so the reference level is shifted as well, the count
-is 0, and no level term is added. In the scoring worlds about 33% of the in-force origins are older
-than 15 days (my simulation of experiment 650's generator), and the rows of a long shift are most of
-the in-force time. The base `M1` can still follow such a shift through its history rows, and W0 can
-follow it more. The page therefore reads C1 to C3 by age band (under 10 days, over 10 days, and
-over 15 days) beside the pooled reading, so that a reader can see where the survival structure acts.
+**A shift older than the 14 history rows is invisible to A1, and every level-term arm reduces to
+`M1` on such rows.** Such a shift fills the history, so the reference level is shifted as well, the
+count is 0, and no level term is added. In the scoring worlds about 33% of the in-force origins are
+older than 15 days (my simulation of experiment 650's generator), and the rows of a long shift are
+most of the in-force time. The base `M1` can still follow such a shift through its history rows, and
+W0 can follow it more. The page therefore reads C1 to C3 by age band (under 10 days, over 10 days,
+and over 15 days) beside the pooled reading, so that a reader can see where the survival structure
+acts.
 
 **Stage 0 prints an accuracy table for A1 before any fit.** For each band of the true age (0 to 2, 3
 to 5, 6 to 10, 11 to 15, and over 15 days) the table gives the share of in-force origins on which A1
 returns 0, the mean absolute age error in days, and A1's false-alarm share (the share of origins
 where A1 sees a shift that is not in force) on injected event-free rows and on real event-free rows.
-A1 is tuned only on the training worlds' true ages, never on a scoring world or a forecast score. The
-bar is a false-alarm share of at most 0.05 on real event-free rows. A1 that misses the bar is
+A1 is tuned only on the training worlds' true ages, never on a scoring world or a forecast score.
+The bar is a false-alarm share of at most 0.05 on real event-free rows. A1 that misses the bar is
 revised before the review marker is written.
 
 **Nothing in the level head can read the forecast period.** A unit test perturbs every power value
 after the visibility limit, every shift that starts after the origin, the noise unit, and the curve
-parameters, and asserts that the features, the depth, and the hazards of every arm are bit-identical.
-The test also covers the 3 hours of the age-2 row that lie after the 09:00 limit. The target row's
-weather is the 00Z ECMWF ensemble run of the origin day, as in experiment 713, and
+parameters, and asserts that the features, the depth, and the hazards of every arm are
+bit-identical. The test also covers the 3 hours of the age-2 row that lie after the 09:00 limit. The
+target row's weather is the 00Z ECMWF ensemble run of the origin day, as in experiment 713, and
 `e00713_weather_lookahead.py` prints a row to show it. The history rows use ERA5 and CAMS analyses,
 which a live service could not build for the 2 to 5 days before the origin, so every reading is a
 ceiling for a live forecast.
 
 **Pre-fit diagnostics test that the depth head has not collapsed to zero.** On the screen fits the
 report prints the head's median depth divided by the true depth by age band (3 to 5, 6 to 10, and 11
-to 15 days). A median ratio under 0.7 on shifts of 3 to 10 days voids the C2 and C3 readings and goes
-to the gate below. The head is trained on the likelihood alone, with no auxiliary loss on the true
-depth. An auxiliary loss would make the head's task easier than the task of a production head that
-has no true depth, and the frozen base removes the usual reason for a collapse (the base cannot
+to 15 days). A median ratio under 0.7 on shifts of 3 to 10 days voids the C2 and C3 readings and
+goes to the gate below. The head is trained on the likelihood alone, with no auxiliary loss on the
+true depth. An auxiliary loss would make the head's task easier than the task of a production head
+that has no true depth, and the frozen base removes the usual reason for a collapse (the base cannot
 explain a shift that the head leaves out of the level).
 
 ### The training worlds
@@ -250,14 +420,14 @@ explain a shift that the head leaves out of the level).
 **The new arms train on worlds where an injected shift sits in the history rows and in the target.**
 A world adds, for each Primary, a sequence of shifts to the cleaned power over the stage window. The
 generator copies experiment 650's draw: depth log-uniform from 3 to 50 points of capacity, a random
-sign, a constant or proportional shape (constant only at the MVA-only Primaries), a step or a ramp of
-6 to 48 hours, and a duration of 3 to 14 days with probability 0.5 and 28 to 112 days otherwise. A
-renewal process spaces the shifts with gaps drawn from an exponential distribution with a mean of
+sign, a constant or proportional shape (constant only at the MVA-only Primaries), a step or a ramp
+of 6 to 48 hours, and a duration of 3 to 14 days with probability 0.5 and 28 to 112 days otherwise.
+A renewal process spaces the shifts with gaps drawn from an exponential distribution with a mean of
 118 days, which puts about 25% of training origin days inside a shift (39.25 days of mean shift
 length divided by 39.25 + 118). The real share is 0.025 of rows inside logged events, so the
-training prior is high and the page names that. Each training pass draws a new world from the seed of
-the fit and the pass, and the seed space is disjoint from the scoring seeds (a test asserts it). A
-fixed validation world, drawn once per fold, serves early stopping.
+training prior is high and the page names that. Each training pass draws a new world from the seed
+of the fit and the pass, and the seed space is disjoint from the scoring seeds (a test asserts it).
+A fixed validation world, drawn once per fold, serves early stopping.
 
 **The duration mixture is an assumption, and the page says so.** The only measured durations we
 found are the 66 hand-filtered real transfers, of which 31 lasted a day or less, shorter than any
@@ -308,24 +478,23 @@ data smoke check must match them within 3 points of share (1 point for the near 
 The rows span leads of 1 to 10 days, and the event-free and onset-ahead shares depend on the lead,
 because the valid time moves with it. Over origins on days 0 to 29 of a month, pooled over leads of
 1 to 10 days, the simulated shares are: far 0.38, middle 0.10, near 0.015, ended in the last 24
-hours 0.015, ended 1 to 7 days before 0.09, event-free 0.29, and onset ahead 0.10. With every row
-at a lead of 10 days, event-free is 0.225 and onset ahead 0.17. In both cases 0.50 of origins are in
+hours 0.015, ended 1 to 7 days before 0.09, event-free 0.29, and onset ahead 0.10. With every row at
+a lead of 10 days, event-free is 0.225 and onset ahead 0.17. In both cases 0.50 of origins are in
 force and 0.33 of the in-force origins are older than 15 days. The clipping of shifts at the window
-edge moves the shares by under 1 point. "In force" pools far, middle, and near, and the strata
-are built from the shift as the generator drew it (its drawn end and drawn depth). No in-force row is
+edge moves the shares by under 1 point. "In force" pools far, middle, and near, and the strata are
+built from the shift as the generator drew it (its drawn end and drawn depth). No in-force row is
 dropped because the window would have cut the shift short, because that would drop rows on
 information that lies after the forecast. Every scored valid time lies before 2026-07-01, so the
 drawn end is exact for every scored row. An origin at the half-hour of the shift's end counts as
-ended in the
-last 24 hours. The scaling factor pools all strata of a month, so
-the factor cannot absorb a stratum. The event-free stratum can hold a history with a shift that
-ended 8 to 15 days before the origin, and the page reports that share.
+ended in the last 24 hours. The scaling factor pools all strata of a month, so the factor cannot
+absorb a stratum. The event-free stratum can hold a history with a shift that ended 8 to 15 days
+before the origin, and the page reports that share.
 
 ### Contrasts, thresholds, and gates
 
-**Three counted contrasts test the hypothesis.** Every contrast is the first arm minus the second, in
-unscaled CRPS, averaged over the rows of a month and then over months, so a negative number favours
-the first arm.
+**Three counted contrasts test the hypothesis.** Every contrast is the first arm minus the second,
+in unscaled CRPS, averaged over the rows of a month and then over months, so a negative number
+favours the first arm.
 
 | Id | Contrast | Question | Threshold |
 |---|---|---|---|
@@ -334,14 +503,15 @@ the first arm.
 | C3 | S* minus W0, in force | Does the survival head match a forecaster fine-tuned on the same worlds? | Net N3 at or below -0.03 |
 
 **The porting threshold is on the net unscaled effect over all rows.** With q the share of real rows
-in a shift, N1 = q C1 + (1 - q) V1 and N3 = q C3 + (1 - q) V3, where V1 is S* minus `M1` on
-injected event-free rows and V3 is S* minus W0 on the same rows. Porting the bundle adds a head
-(0.03 in the protocol's tier table) and a fitted step (0.02), so N1 must be at or below -0.05. Porting
-the survival head over a training world that the forecaster already uses adds a head, so N3 must be
-at or below -0.03. The visible in-force share q is 0.02 (Amendment 4 gives the derivation): logged
+in a shift, N1 = q C1 + (1 - q) V1 and N3 = q C3 + (1 - q) V3, where V1 is S* minus `M1` on injected
+event-free rows and V3 is S* minus W0 on the same rows. Porting the bundle adds a head (0.03 in the
+protocol's tier table) and a fitted step (0.02), so N1 must be at or below -0.05. Porting the
+survival head over a training world that the forecaster already uses adds a head, so N3 must be at
+or below -0.03. The visible in-force share q is 0.02 (Amendment 4 gives the derivation): logged
 events cover 0.025 of the 5.9 million rows of experiment 713's protocol file (all arms pooled), and
 0.83 of the in-force hours of the 66 hand-filtered transfers lie within 14 days of the onset. The
-printed report gives N1 and N3 at q of 0.0145, 0.02, and 0.04, which are report-only apart from 0.02.
+printed report gives N1 and N3 at q of 0.0145, 0.02, and 0.04, which are report-only apart from
+0.02.
 
 **One gate and one check guard the rows where no shift is in force.** V1 reads injected event-free
 origins and fails when its point estimate is above +0.02, the protocol's tolerance for a group
@@ -358,18 +528,18 @@ of capacity, because a gain after an ending can be offset by departures elsewher
 curve against a fitted curve, on the training family and on the held-out durations), LM minus LD (a
 mixture against a decay), scaled in-force CRPS, the readings at each q, the per-group and
 per-Primary versions of C1 to C3 with D15 and D18 beside the groups, and the contrasts of LD and LR
-beside S*. S* is chosen on 4 of the 8 folds that the counted readings also use. The selection bias is
-small, because the three candidates share the structure, and the page prints the reading on the 4
+beside S*. S* is chosen on 4 of the 8 folds that the counted readings also use. The selection bias
+is small, because the three candidates share the structure, and the page prints the reading on the 4
 unscreened folds, which must carry the sign of the 8-fold reading.
 
 ### Verdict mapping
 
-**The verdict is the first row that holds, fixed before any fit, and every outcome maps to exactly one
-row.** "Gain" for a net effect or for C2 means that the upper limits of the 98.33% t interval and of
-the 98.33% month-block bootstrap interval are both below zero. "Seeds agree" means that each of the 3
-seeds has the sign of the point estimate. "Held-out agrees" means that the point estimates of C2 and
-C3 on the held-out-duration world have the sign of the training-family point estimates. A test
-enumerates every combination of the 14 boolean states (16,384) and checks that each maps to one
+**The verdict is the first row that holds, fixed before any fit, and every outcome maps to exactly
+one row.** "Gain" for a net effect or for C2 means that the upper limits of the 98.33% t interval
+and of the 98.33% month-block bootstrap interval are both below zero. "Seeds agree" means that each
+of the 3 seeds has the sign of the point estimate. "Held-out agrees" means that the point estimates
+of C2 and C3 on the held-out-duration world have the sign of the training-family point estimates. A
+test enumerates every combination of the 14 boolean states (16,384) and checks that each maps to one
 verdict.
 
 | Order | Verdict | Condition |
@@ -426,8 +596,7 @@ rises is read as a harm of the training worlds on rows with no shift.
   visibility limit, by the perturbation test above.
 - **Streaming scoring.** The scorer reads one fold and one seed at a time. A forecast file holds
   16 Primaries by about 30 origins by 672 half-hours (322,560 rows) by 11 quantiles, about 15 MB, so
-  one fold and seed of 7 arms and 16 world passes peaks near 2 GB. The cap is 16 GB, and the
-  measured peak goes into the page.
+  one fold and seed of 7 arms and 16 world passes peaks near 2 GB. The cap is 16 GB.
 - **Time log and stop line.** A per-phase log of each job's device, start, and end, summed into
   GPU-process-hours after each phase, with a stop at 7.0 GPU-process-hours and at 12 CPU-hours.
 - **Review gates.** No stage runs before the review marker of the stage before it exists, and every
@@ -471,19 +640,18 @@ rises is read as a harm of the training worlds on rows with no shift.
 ## The known-answer gate
 
 **The gate runs after the screen fits and before any screen score is read.** The gate needs the
-trained LP and W0 fits of the 4 screen folds at seed 0, so the order is smoke test, screen fits, gate,
-screen scoring, full fits. Three checks must pass. An oracle that adds the true shift times the true
-survival to `M1`'s median forecast must return a follow share of at least 0.95 through the scorer, at
-a mid-day onset as well as at midnight. LP must add at least 0.75 of the depth that `M1` leaves
-unfollowed (Amendment 2 gives the derivation) of a shift that is in force and far from its end, to
-the median at lead days 1 to 2, beyond the median of `M1`, on the rows where A1 sees the shift (A1's
-age is above zero). The record also holds the same share over all far
-rows, and the share of far rows that A1 sees, as diagnostics. The depth head's median depth divided
-by the true depth must be at least 0.7 of the same remaining depth on shifts of 3 to 10 days.
-Checks 2 and 3 read only the rows
-where A1 sees the shift, so a head can pass while A1 misses many shifts. The Phase 0 table of A1
-reports the share of shifts that A1 misses by age band, and the gate record holds the share of far
-rows that A1 sees.
+trained LP and W0 fits of the 4 screen folds at seed 0, so the order is smoke test, screen fits,
+gate, screen scoring, full fits. Three checks must pass. An oracle that adds the true shift times
+the true survival to `M1`'s median forecast must return a follow share of at least 0.95 through the
+scorer, at a mid-day onset as well as at midnight. LP must add at least 0.75 of the depth that `M1`
+leaves unfollowed (Amendment 2 gives the derivation) of a shift that is in force and far from its
+end, to the median at lead days 1 to 2, beyond the median of `M1`, on the rows where A1 sees the
+shift (A1's age is above zero). The record also holds the same share over all far rows, and the
+share of far rows that A1 sees, as diagnostics. The depth head's median depth divided by the true
+depth must be at least 0.7 of the same remaining depth on shifts of 3 to 10 days. Checks 2 and 3
+read only the rows where A1 sees the shift, so a head can pass while A1 misses many shifts. The
+Phase 0 table of A1 reports the share of shifts that A1 misses by age band, and the gate record
+holds the share of far rows that A1 sees.
 
 **One remedy is pre-registered, and it runs once before the maintainer is called.** Experiment 713's
 equivalent gate failed four times at a cap of 60 passes and a patience of 8, and passed in runs
@@ -503,9 +671,9 @@ below are already written into the sections above, and this section gives the re
 **Gate check 2 judges only the rows where A1 sees the shift.** A1 reads a history of 14 daily rows,
 so it cannot see a shift that began more than about 15 days before the origin. The head then reads
 age zero, and LP adds exactly zero. In a simulation of the scoring generator (the training family, 8
-months, 12 passes, 16 Primaries, lead days 1 and 2), 41% of the far-stratum rows lie on origins where
-the shift is older than the 15-day history. Even a perfect head with a perfect A1 then reaches a
-share of 0.59 to 0.62 over all far rows (the figure depends on the age at which A1 stops seeing),
+months, 12 passes, 16 Primaries, lead days 1 and 2), 41% of the far-stratum rows lie on origins
+where the shift is older than the 15-day history. Even a perfect head with a perfect A1 then reaches
+a share of 0.59 to 0.62 over all far rows (the figure depends on the age at which A1 stops seeing),
 below the bar of 0.75, and the remedy cannot change that. The threshold stays at 0.75. The check now
 uses the far rows with A1's age above zero, and the share over all far rows is a diagnostic beside
 it.
@@ -517,10 +685,10 @@ the mean signed error of A1's age against the true age, by band and over all see
 beyond 1 day in either direction is recorded in the gate file, beside the readings that rest on the
 survival ratio. The definition of A1 is not changed.
 
-**The remedy refits every head arm.** The screen fits of LD, LM, and LR would otherwise keep a cap of
-60 passes while the LP fits and the 80 later head fits use a cap of 120, and S* would be chosen on a
-different recipe from the one that produces most of its counted cells. The remedy now refits all 16
-screen head fits. The cost table carries the extra fits.
+**The remedy refits every head arm.** The screen fits of LD, LM, and LR would otherwise keep a cap
+of 60 passes while the LP fits and the 80 later head fits use a cap of 120, and S* would be chosen
+on a different recipe from the one that produces most of its counted cells. The remedy now refits
+all 16 screen head fits. The cost table carries the extra fits.
 
 **The member-path check gets a different construction and tolerances from simulation.** The first
 construction gave path k the k-th lowest base level and the k-th longest end time, so the shift was
@@ -530,18 +698,19 @@ its value sits about 22% below the fair CRPS that the check compared it with. Th
 above removes the coupling, and the CRPS comparison now uses the scorer's formula on both sides.
 
 **The tolerances come from known-answer cases.** The base forecast is a normal distribution with a
-standard deviation of 1 to 5 points of capacity, the shifted branch is the same distribution moved by
-a depth of 3 to 20 points (either sign), and the stored forecast is the exact mixture quantiles at the
-survival ratio of a Weibull curve (shape 0.7 to 1.5, scale 5 to 40 days) at an A1 age of 2 to 14 days
-and a lead day of 1 to 9. Over 400 random cases of this kind, a right construction gives a mean gap of
-0.005 in the ended share (largest 0.010), 0.32 points in the quantiles (95th percentile 0.58, largest
-0.67), and 0.050 points in the CRPS (95th percentile 0.105, largest 0.224). The check reports a mean
-over thousands of rows, so each tolerance sits above the mean of its gap: 0.02 for the ended share,
-0.5 points for the quantiles, and 0.10 points for the CRPS. Two faults show that the tolerances
-detect an error. A base level tied to the end time (the first construction) gave a mean quantile gap
-of 1.74 points and a mean CRPS gap of 0.42 points. A stored forecast that follows a Weibull curve
-with a scale 30% too short or too long gave a mean ended-share gap of 0.094 or 0.058, and exceeded the
-ended-share tolerance in 99% or 91% of the cases. `members.tolerance_study` repeats the simulation.
+standard deviation of 1 to 5 points of capacity, the shifted branch is the same distribution moved
+by a depth of 3 to 20 points (either sign), and the stored forecast is the exact mixture quantiles
+at the survival ratio of a Weibull curve (shape 0.7 to 1.5, scale 5 to 40 days) at an A1 age of 2 to
+14 days and a lead day of 1 to 9. Over 400 random cases of this kind, a right construction gives a
+mean gap of 0.005 in the ended share (largest 0.010), 0.32 points in the quantiles (95th percentile
+0.58, largest 0.67), and 0.050 points in the CRPS (95th percentile 0.105, largest 0.224). The check
+reports a mean over thousands of rows, so each tolerance sits above the mean of its gap: 0.02 for
+the ended share, 0.5 points for the quantiles, and 0.10 points for the CRPS. Two faults show that
+the tolerances detect an error. A base level tied to the end time (the first construction) gave a
+mean quantile gap of 1.74 points and a mean CRPS gap of 0.42 points. A stored forecast that follows
+a Weibull curve with a scale 30% too short or too long gave a mean ended-share gap of 0.094 or
+0.058, and exceeded the ended-share tolerance in 99% or 91% of the cases. `members.tolerance_study`
+repeats the simulation.
 
 **The bootstrap keeps every seed.** The first plan drew one seed in each resample, so the
 bootstrap interval held seed noise that the t interval does not. The seed points of a reading were
@@ -689,24 +858,24 @@ another session's GPU process exits with 75.
 
 ## Amendment 4 before any fit
 
-**Amendment 4 (2026-11-28) removes the hard A1 gate and splits every contrast into visible and
-older shifts, after Phase 0 stopped on A1's miss limit and before any fit.** No fit, prediction, or
-score had run. The Phase 0 table of A1 on fold 2025-11 stopped the run as Amendment 2 required: at the
-tuned threshold of 3.5 noise units, the false-alarm share on real rows was 0.048 (0.18 at the default
-2.0), A1 missed 0.637 of the shifts of true age 3 to 10 days (limit 0.6), and the mean signed age
-error was -14.7 days. Of the 3552 in-force rows of that fold, 2514 (0.71) were older than 15 days.
-A report-only diagnostic (`e00738_a1_diagnostic.py`, on the same rows) then measured where the
-misses lie.
+**Amendment 4 (2026-11-28) removes the hard A1 gate and splits every contrast into visible and older
+shifts, after Phase 0 stopped on A1's miss limit and before any fit.** No fit, prediction, or score
+had run. The Phase 0 table of A1 on fold 2025-11 stopped the run as Amendment 2 required: at the
+tuned threshold of 3.5 noise units, the false-alarm share on real rows was 0.048 (0.18 at the
+default 2.0), A1 missed 0.637 of the shifts of true age 3 to 10 days (limit 0.6), and the mean
+signed age error was -14.7 days. Of the 3552 in-force rows of that fold, 2514 (0.71) were older than
+15 days. A report-only diagnostic (`e00738_a1_diagnostic.py`, on the same rows) then measured where
+the misses lie.
 
 **A1 misses the deep shifts as well, so the miss limit was a fair test of a poor rule.** For shifts
-of 3 to 10 days, A1 missed 0.96 of those under 1 noise unit, 0.86 at 1 to 2, 0.77 at 2 to 4, and 0.31
-above 4. The shifts under 1 noise unit are 0.12 of the injected shifts, and those under 2 noise
+of 3 to 10 days, A1 missed 0.96 of those under 1 noise unit, 0.86 at 1 to 2, 0.77 at 2 to 4, and
+0.31 above 4. The shifts under 1 noise unit are 0.12 of the injected shifts, and those under 2 noise
 units are 0.35. Dropping every shift under 1 noise unit still leaves a miss of 0.605. A1 reads 14
 history rows, so a shift older than 15 days fills the history and moves the reference level with it.
-A1 missed 0.95 of those shifts at every depth. The area under the ROC curve of a soft score (the mean
-deviation of the newest 3 history rows from the reference level, in noise units), for shifts of 3 to
-10 days against real rows, was 0.55 below 1 noise unit, 0.66 at 1 to 2, 0.80 at 2 to 4, and 0.97 above
-4. The history rows carry the information, and the hard gate throws it away.
+A1 missed 0.95 of those shifts at every depth. The area under the ROC curve of a soft score (the
+mean deviation of the newest 3 history rows from the reference level, in noise units), for shifts of
+3 to 10 days against real rows, was 0.55 below 1 noise unit, 0.66 at 1 to 2, 0.80 at 2 to 4, and
+0.97 above 4. The history rows carry the information, and the hard gate throws it away.
 
 **The amendment supersedes A1 as a gate, and nothing else about the question.** The question stays:
 does carrying a level shift forward by a survival curve beat full persistence and beat `M1`? The
@@ -753,13 +922,13 @@ weight of the shifted branch, and the weight of the unshifted branch is one minu
 28 days at which the long shifts of the generator start. A unit test shows that the sum with a
 one-hot class equals the single-age ratio.
 
-**The net effect uses the visible in-force share q_v = 0.02, with 0.0145 and 0.04 as sensitivities.**
-Experiment 713's protocol file has 0.025 of its 5.9 million rows inside a logged event. Of the
-in-force hours of the 66 hand-filtered real transfers, 0.83 lie within 14 days of the onset
-(the sum of min(hours, 336) over the sum of hours), so q_v = 0.025 x 0.83 = 0.0208, rounded to 0.02.
-The 66 transfers were filtered by hand as clear events and are probably shorter than the events the
-filter missed, so 0.83 may be high. The report prints N1 and N3 at q_v of 0.0145 (0.05 times the
-visible share 0.29 of the injected worlds) and of 0.04 (0.05 times 0.83) as report-only
+**The net effect uses the visible in-force share q_v = 0.02, with 0.0145 and 0.04 as
+sensitivities.** Experiment 713's protocol file has 0.025 of its 5.9 million rows inside a logged
+event. Of the in-force hours of the 66 hand-filtered real transfers, 0.83 lie within 14 days of the
+onset (the sum of min(hours, 336) over the sum of hours), so q_v = 0.025 x 0.83 = 0.0208, rounded to
+0.02. The 66 transfers were filtered by hand as clear events and are probably shorter than the
+events the filter missed, so 0.83 may be high. The report prints N1 and N3 at q_v of 0.0145 (0.05
+times the visible share 0.29 of the injected worlds) and of 0.04 (0.05 times 0.83) as report-only
 sensitivities. The thresholds are unchanged: N1 at or below -0.05 and N3 at or below -0.03, in
 unscaled CRPS. With V1 and V3 near zero, N1 needs a C1 on visible rows of at most -2.5 points of
 capacity, and N3 needs a C3 on visible rows of at most -1.5. At q_v = 0.0145 the needs are -3.45 and
@@ -783,11 +952,11 @@ rows at lead days 1 and 2 whose true age is 3 to 13 days. A shift younger than 3
 history row, because the newest history row is 2 days old at the origin. Check 3 reads the median
 depth ratio on shifts of 3 to 10 days, with no filter on A1. No head can find a shift under 2 noise
 units. Under the log-uniform depth law, the share of the depth-weighted mass at 2 noise units or
-more is (0.50 - 0.0738) / (0.50 - 0.03) = 0.91, where 0.0738 is 2 times the noise unit 0.2511 times the
-median standard deviation 0.147 of the 16 Primaries. Both bars are multiplied by 0.90, the fraction
-the amendment fixes. The bars are 0.75 and 0.7 times the unfollowed depth, times the survival
-discount, times 0.90. The discount of check 2 is the mean survival ratio over ages 3 to 13 days. The
-gate stays a smoke check of the machinery, and its bars are loose.
+more is (0.50 - 0.0738) / (0.50 - 0.03) = 0.91, where 0.0738 is 2 times the noise unit 0.2511 times
+the median standard deviation 0.147 of the 16 Primaries. Both bars are multiplied by 0.90, the
+fraction the amendment fixes. The bars are 0.75 and 0.7 times the unfollowed depth, times the
+survival discount, times 0.90. The discount of check 2 is the mean survival ratio over ages 3 to 13
+days. The gate stays a smoke check of the machinery, and its bars are loose.
 
 **Phase 0 stops on three rules of the age head, which replace the A1 limits.** The check fits the
 same age head on passes 1 to 6 of the training worlds of fold 2025-11 on the CPU, and no weather or
@@ -803,12 +972,12 @@ S3 is read on the real rows of every fold. The three rules are:
 Shifts under 2 noise units and shifts younger than 3 days are reported and not required. A failed
 rule stops the stage with exit code 3 before any GPU fit. The same check prints the head's
 probability of a visible shift at origins inside the 66 real transfers and at the daily origins
-outside them, with the area under the ROC curve for the two groups. The 66 transfers have no depth in
-noise units on file, so that comparison is report-only.
+outside them, with the area under the ROC curve for the two groups. The 66 transfers have no depth
+in noise units on file, so that comparison is report-only.
 
-**The member-path check reads the class probabilities.** The first `round(p_none x 51)` paths hold no
-shift, and each in-force class takes its share of the remaining paths with end times drawn from the
-survival curve conditioned on the class's age. The share of paths with no shift is compared with
+**The member-path check reads the class probabilities.** The first `round(p_none x 51)` paths hold
+no shift, and each in-force class takes its share of the remaining paths with end times drawn from
+the survival curve conditioned on the class's age. The share of paths with no shift is compared with
 one minus the summed ratio, and the quantile and CRPS gaps keep their tolerances. A unit test shows
 that a one-hot class gives the conditional paths of the earlier check.
 
@@ -821,9 +990,9 @@ shifts and does no harm on the real record. The visible in-force share of the re
 
 ### Phase 0 result
 
-**On 2026-11-28 the age-head check passed S1 and S3, failed S2 on one of its two held-out months, and
-showed no signal on the 66 real transfers.** The check fitted the age head on the injected rows of
-fold 2025-11 and scored it on held-out injected rows of folds 2025-11 and 2026-06. No bar was
+**On 2026-11-28 the age-head check passed S1 and S3, failed S2 on one of its two held-out months,
+and showed no signal on the 66 real transfers.** The check fitted the age head on the injected rows
+of fold 2025-11 and scored it on held-out injected rows of folds 2025-11 and 2026-06. No bar was
 changed.
 
 - **S1 passes.** The mean absolute error of the posterior-median age, on visible shifts of 3 to 13
@@ -835,10 +1004,10 @@ changed.
   4, and 0.92 over 4.
 - **S3 passes.** The share of real training rows with a probability of a visible shift over 0.5 is
   0.047 pooled over the 8 folds (limit 0.05) and between 0.042 and 0.050 in each fold (limit 0.10).
-- **The head does not detect the 66 real transfers.** The mean probability of a visible shift is 0.220
-  at 2,873 origins inside a transfer and 0.230 at 35,276 daily origins outside every transfer. The
-  ROC area of inside against outside is 0.48 on all inside origins and 0.47 on the 1,481 origins 3
-  days or more after the onset.
+- **The head does not detect the 66 real transfers.** The mean probability of a visible shift is
+  0.220 at 2,873 origins inside a transfer and 0.230 at 35,276 daily origins outside every transfer.
+  The ROC area of inside against outside is 0.48 on all inside origins and 0.47 on the 1,481 origins
+  3 days or more after the onset.
 
 **The real-transfer reading shows that the head, as fitted on injected rows, separates nothing in
 the real record; it does not show that the injected worlds are wrong or that the survival ratio
@@ -853,7 +1022,7 @@ written, and this paragraph records it as one.
 
 ## The gallery
 
-**The gallery is committed in a plan update before the first fit.** Each panel shows one component of
+**The gallery shows each component of the world on its own.** Each panel shows one component of
 the world separately, on a real Primary other than D8: the real cleaned power; one injected shift of
 each family (constant step, proportional shape, ramp, short, long, and held-out); the same shift in
 the history rows and in the target; the strata marked on one 40-day record; the fitted survival
@@ -895,10 +1064,10 @@ unaffected, and the check compares the formula with itself.
 mean forecast per Primary, the normalised error of the median beside every CRPS contrast (audit
 trigger 3), leave-one-Primary-out and leave-one-month-out versions of C1 to C3 including a line
 without D5 (which holds 0.19 of the real event rows), the eight MVA-only Primaries with and without
-D8, the reproduction of the stored `M1` on the real record (the tolerance is 1e-5 of capacity; if the
-first smoke run misses it, check the launcher for a TF32 setting or a batch size that differs from
-experiment 713's before touching the tolerance), the A1 accuracy table, the depth
-diagnostics, the fitted-curve error, and the fitted scaling factors by arm.
+D8, the reproduction of the stored `M1` on the real record (the tolerance is 1e-5 of capacity; if
+the first smoke run misses it, check the launcher for a TF32 setting or a batch size that differs
+from experiment 713's before touching the tolerance), the A1 accuracy table, the depth diagnostics,
+the fitted-curve error, and the fitted scaling factors by arm.
 
 ## Cost
 
@@ -907,7 +1076,7 @@ diagnostics, the fitted-curve error, and the fitted scaling factors by arm.
 forward pass and no backward pass through the trunk, so each head fit is projected at 1 minute. W0
 repeats stages 2 and 3 at 2.2 minutes, from the stored times of experiment 713 (stage 2 60 seconds
 and stage 3 66 seconds on average over its 40 `M1` fits). A pass of 3,360 forecasts took 1.6 seconds
-in experiment 726. The frozen-trunk fit time is not measured, and phase 0 times it.
+in experiment 726. The frozen-trunk fit time was not measured.
 
 | Phase | Jobs | GPU-process-hours | CPU-hours |
 |---|---|---|---|
@@ -921,18 +1090,17 @@ in experiment 726. The frozen-trunk fit time is not measured, and phase 0 times 
 | 7. Figures, loss plots, time series plots | 4 | 0.3 | 0.5 |
 | **Total** | **about 200** | **about 6.3** | **about 5.5** |
 
-**After the 20 screen fits, the projection is recomputed from the mean and the 90th percentile of the
-fit times, not from one fit, and the cut list fires on that figure.** The cuts, in order: drop LD
-(its contrast with LM is report-only), then fit seeds 0 and 1 only. No fold is cut from a counted
+**After the 20 screen fits, the projection is recomputed from the mean and the 90th percentile of
+the fit times, not from one fit, and the cut list fires on that figure.** The cuts, in order: drop
+LD (its contrast with LM is report-only), then fit seeds 0 and 1 only. No fold is cut from a counted
 reading, because the 8 months are the resampled unit. The manager approves any cut before phase 4.
 The launcher stops between jobs at the stop line and never inside a fit. A fit writes its state to a
-temporary name and renames the file when complete. The ledger counts a crashed attempt. The waits under
-contention are printed and booked as waits, and the stop line does not count them. A job treats the
-GPU as busy when `nvidia-smi` lists a compute
-process of another session, and backs off for 5 minutes. A chain that has waited 2 hours in all
-exits with code 75. The run uses one GPU process at a time under
-`systemd-run --user --scope -p MemoryMax=16G -p MemorySwapMax=0 -p OOMPolicy=continue`, one thread
-for each numerical library, and cores 8 to 15 for the CPU phases.
+temporary name and renames the file when complete. The ledger counts a crashed attempt. The waits
+under contention are printed and booked as waits, and the stop line does not count them. A job
+treats the GPU as busy when `nvidia-smi` lists a compute process of another session, and backs off
+for 5 minutes. A chain that has waited 2 hours in all exits with code 75. The run uses one GPU
+process at a time under `systemd-run --user --scope -p MemoryMax=16G -p MemorySwapMax=0 -p
+OOMPolicy=continue`, one thread for each numerical library, and cores 8 to 15 for the CPU phases.
 
 ## Method
 
@@ -967,8 +1135,7 @@ for each numerical library, and cores 8 to 15 for the CPU phases.
   learning rate is fixed here and not chosen on any score.
 - The loss is the mixture negative log-likelihood on the standardised, shifted target, with the
   training worlds' shifts in the history rows and the target.
-- Seeds 0 to 2. One refit per month. The GPU hours are 6.3 projected, and the measured figure goes
-  into the finished page.
+- Seeds 0 to 2. One refit per month. The projected GPU hours are 6.3, and none were spent.
 
 ### Measurement
 
@@ -990,6 +1157,25 @@ for each numerical library, and cores 8 to 15 for the CPU phases.
 - The decision rule, the gate, and the verdict mapping are above.
 
 ## Files
+
+**The experiment stopped before any fit, so only Phase 0 ran.** Phase 0 ran on the CPU on 2026-11-28
+and wrote the files below. These stages never ran: the real-environment smoke test, the screen fits,
+the known-answer gate, the full fits, prediction on the worlds and the real record, scoring, the
+report, the member-path check, the protocol scores, and the figures and loss plots. No GPU process
+started, and no fitted state, forecast, or score exists. The "Phase 0 result" and the age-head
+numbers came from `e00738_run.py` (the stages `strata_check`, `curves_*`, `a1_table_2025-11`,
+`gallery_2025-11`, `age_rows`, and `age_head_check`), `e00738_a1_diagnostic.py`, and
+`e00738_agehead.py`.
+
+- Phase 0 wrote, under `data/ml-experiments/00738-msa-survival-mixture-prevailing-forecast/`:
+  `checks/strata_shares.json` (the simulated and registered stratum shares), `curves/<month>.json`
+  (the survival-curve check of each fold), `a1/2025-11.json` (the table of A1 by age band), and
+  `figures/gallery/` (the world gallery, kept private), plus the ledger `time_log.csv`. - The A1
+  diagnostic wrote `a1/diagnostic_2025-11.json`, and the age-head check wrote
+  `agehead/check_2025-11.json` (S1, S2, S3, the by-depth table, and the real-transfer table). Both
+  ran in a scratch folder and were copied to the data folder. The inputs of the age-head check,
+  `agehead/rows_<month>.npz` (injected rows and real rows with their history-only inputs), stayed in
+  the scratch folder, and the stage `age_rows` rebuilds them.
 
 **The code lives in `ml-experiments/00738-msa-survival-mixture-prevailing-forecast/`.** Each script
 carries the id as `e00738_`. The implementation plan names each file, its tests, and the run order.

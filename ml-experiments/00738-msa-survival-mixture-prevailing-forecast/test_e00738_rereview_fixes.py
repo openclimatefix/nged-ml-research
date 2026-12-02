@@ -202,6 +202,7 @@ def test_a_sub_half_hour_shift_has_a_drawn_end_one_half_hour_after_its_onset() -
 
 
 def test_the_world_check_fires_on_an_unclipped_end(tmp_path) -> None:
+    pytest.importorskip("torch", reason="the module under test imports torch (workstation only)")
     for month in common.FOLDS:
         wc.write_worlds(month=month, out=tmp_path)
     good = wc.check_worlds(months=common.FOLDS, out=tmp_path)

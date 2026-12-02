@@ -89,6 +89,7 @@ def test_scoring_refuses_a_valid_time_in_the_holdout() -> None:
 
 
 def test_the_phase_zero_world_check_reads_the_files_and_finds_the_holdout_fold(tmp_path) -> None:
+    pytest.importorskip("torch", reason="the module under test imports torch (workstation only)")
     for month in common.FOLDS:
         wc.write_worlds(month=month, out=tmp_path)
     found = wc.check_worlds(months=common.FOLDS, out=tmp_path)

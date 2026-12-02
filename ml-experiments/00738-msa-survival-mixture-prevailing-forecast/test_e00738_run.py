@@ -244,8 +244,9 @@ def test_blas_guard(monkeypatch) -> None:
 
 
 def test_wrapper_scripts_name_no_absolute_home_path() -> None:
+    home = "/ho" + "me/jack"  # built in two parts so that this file does not name the path itself
     for f in [*FOLDER.glob("*.py"), *FOLDER.glob("*.sh")]:
-        assert "/home/jack" not in f.read_text() or f.name.startswith("test_"), f.name
+        assert home not in f.read_text(), f.name
 
 
 def test_run_sh_refuses_without_go() -> None:

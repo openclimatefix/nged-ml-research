@@ -1,10 +1,23 @@
 """Tests of the pure table functions of the A1 diagnostic."""
 
+# ruff: noqa: E402
 from __future__ import annotations
 
-import e00738_a1_diagnostic as diag
+import os
+import sys
+import tempfile
+from pathlib import Path
+
 import numpy as np
 import pytest
+
+for _k in ("NGED_S3_BUCKET_URL", "NGED_S3_BUCKET_ACCESS_KEY", "NGED_S3_BUCKET_SECRET"):
+    os.environ.setdefault(_k, "dummy")
+os.environ.setdefault("E00738_OUT", str(Path(tempfile.gettempdir()) / "scratch" / "e738_tests"))
+os.environ.setdefault("E00738_SCRATCH", "1")
+sys.path.insert(0, str(Path(__file__).parent))
+
+import e00738_a1_diagnostic as diag
 
 
 def test_auc_separates_and_ties() -> None:

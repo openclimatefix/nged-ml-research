@@ -53,6 +53,7 @@ def test_panel_path_is_under_the_arm_and_the_fold(tmp_path: Path) -> None:
 
 
 def test_all_panel_shifts_covers_every_panel_with_sixteen_shifts() -> None:
+    pytest.importorskip("torch", reason="the module under test imports torch (workstation only)")
     is_mw = np.array([True] * 8 + [False] * 8)
     shifts = pred.all_panel_shifts(
         month="2025-11", month_start=60_000, window_end=60_000 + 10**5, is_mw=is_mw,

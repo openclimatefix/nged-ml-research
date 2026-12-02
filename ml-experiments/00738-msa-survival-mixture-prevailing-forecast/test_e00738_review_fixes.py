@@ -227,6 +227,7 @@ def test_panel_readings_use_the_site_table_order_not_the_sorted_id_order() -> No
 def test_stage_gate_with_non_monotone_ids_passes_on_the_visible_rows_only(
     monkeypatch, tmp_path
 ) -> None:
+    pytest.importorskip("torch", reason="the module under test imports torch (workstation only)")
     import e00738_predict as pred
 
     monkeypatch.setattr(common, "OUT", tmp_path)
