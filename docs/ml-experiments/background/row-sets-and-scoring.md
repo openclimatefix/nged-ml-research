@@ -140,6 +140,10 @@ metrics](https://openclimatefix.github.io/nged-substation-forecast/roadmap/cost-
   quantiles of the three seeds of the correction network scored 0.123 below arm D at six
   substations, against 0.104 for the mean of the single-seed scores (exp 201, 220; 6 substations,
   one year; provisional).
+- **A neural network refitted with the same seed and code reproduces its stored forecasts almost
+  exactly, so a control re-run adds no noise of its own.** The re-pre-trained control R1 differed from
+  experiment 677's stored forecasts by 4e-7 points of CRPS over 7.8 million scored rows (exp 735
+  part 2; 16 Primaries, 8 refit months, 3 seeds; provisional).
 
 - **Score a joint scenario set per family as well as jointly.** The joint variogram score over 16
   Primaries, 3 wind farms, and 6 solar farms moved by 2% or less between constructions, while the
