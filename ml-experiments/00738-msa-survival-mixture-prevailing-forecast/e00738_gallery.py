@@ -85,7 +85,7 @@ def draw_gallery(*, clean_row: np.ndarray, out: Path | None = None) -> list[Path
 
     Args:
         clean_row: The Primary's cleaned power over capacity, at least 40 days of half-hours, NaN
-        where dropped.
+            where dropped.
         out: The output folder (`OUT` by default).
 
     Returns:

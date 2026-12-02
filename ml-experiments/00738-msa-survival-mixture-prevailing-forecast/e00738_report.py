@@ -194,6 +194,9 @@ def screen_in_force(
         months: The screen folds.
         labels: The 16 Primaries' labels.
         metric: `crps` (unscaled, which chooses S*) or `crps_scaled` (report only).
+
+    Returns:
+        The in-force CRPS by survival arm.
     """
     prims = score.primary_indices(group="all14", labels=labels)
     out = {}

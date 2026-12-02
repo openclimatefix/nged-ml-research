@@ -168,6 +168,9 @@ def depth_law(*, depth_share: np.ndarray, std: np.ndarray, noise: float) -> dict
         depth_share: Each shift's depth as a share of capacity.
         std: The standard deviation of the shift's Primary (share of capacity).
         noise: The noise unit in standardised units.
+
+    Returns:
+        The shift count, the share of shifts in each depth band, and depth quantiles.
     """
     d = depth_share / std / noise
     return {

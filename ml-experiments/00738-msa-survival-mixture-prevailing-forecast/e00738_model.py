@@ -239,7 +239,7 @@ class LevelNet(mdl.MsaNet):
 
         Args:
             state: The state dict of `MsaNet`, which holds every key of the base and none of the
-            heads.
+                heads.
         """
         result = self.load_state_dict(state, strict=False)
         assert not result.unexpected_keys, result.unexpected_keys
@@ -316,6 +316,9 @@ class LevelNet(mdl.MsaNet):
             lead_day: The zero-based lead day of each sample (B,).
             lead_days: The lead in days of each target token (B, 48).
             hazards: The 10 daily hazards (B, 10) for `LR`, else None.
+
+        Returns:
+            The ratios (B, 5, 48).
         """
         if self.mode == "LR":
             assert hazards is not None

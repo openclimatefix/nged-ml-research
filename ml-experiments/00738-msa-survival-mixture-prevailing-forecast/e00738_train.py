@@ -103,6 +103,9 @@ def draw_shifts(
         n_primaries: The number of Primaries (16).
         cutoff_idx: The fold's cutoff; no shift runs past it.
         is_mw: Per Primary, whether it reports signed megawatts.
+
+    Returns:
+        The shifts of every Primary.
     """
     shifts: list[world.Shift] = []
     for p in range(n_primaries):
@@ -271,7 +274,7 @@ def run_stage(  # noqa: PLR0915 - one linear training loop
         cap: The pass cap.
         patience: The patience in passes.
         state_of: Returns the part of the state to keep as the best (the head, or the whole
-        network).
+            network).
         on_pass: Called after each pass's validation with the pass number and the log.
 
     Returns:

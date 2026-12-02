@@ -55,6 +55,16 @@ def panel_done(*, arm: str, month: str, seed: int, name: str) -> bool:
 
     A file written by other code stops the run: it is neither reused nor overwritten.
 
+    Args:
+        arm: The arm.
+        month: The fold month.
+        seed: The seed.
+        name: The panel name.
+
+    Returns:
+        True when the forecast file, and the diagnostics file of a level arm, exist with the current
+        recipe.
+
     Raises:
         RuntimeError: When a file exists with another recipe hash.
     """

@@ -68,6 +68,9 @@ def pinball_points(*, y: np.ndarray, q: np.ndarray) -> np.ndarray:
     Args:
         y: Actual power over capacity, (n,).
         q: The 11 quantiles over capacity, (n, 11).
+
+    Returns:
+        The pinball loss of each row and level.
     """
     e = y[:, None] - q
     return np.maximum(LEVELS * e, (LEVELS - 1.0) * e) * 100.0

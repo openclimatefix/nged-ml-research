@@ -189,6 +189,11 @@ def recipe_matches(*, path: Path, modules: tuple[str, ...], folder: Path | None 
 def require_recipe(*, path: Path, modules: tuple[str, ...], folder: Path | None = None) -> None:
     """Raise unless the file's recipe hash is the current one.
 
+    Args:
+        path: The state or forecast file.
+        modules: The modules whose code the recipe hash covers.
+        folder: The code folder (this file's folder by default).
+
     Raises:
         RuntimeError: When the sidecar is missing or holds another hash.
     """
@@ -209,6 +214,9 @@ def require_all_recipes(*, out: Path | None = None, folder: Path | None = None) 
     Args:
         out: The output folder (`OUT` by default).
         folder: The code folder (this file's folder by default).
+
+    Returns:
+        The number of files checked.
 
     Raises:
         RuntimeError: When any file has no recipe file or another recipe hash, or a forecast came
@@ -653,7 +661,7 @@ def run_chain(
         device: `cpu` or `gpu`.
         stage: The phase for the ledger.
         exit_code: The code to exit with when any task failed (3 for a CPU stage, 5 for a GPU
-        chain).
+            chain).
     """
     failed = 0
     waited = 0.0

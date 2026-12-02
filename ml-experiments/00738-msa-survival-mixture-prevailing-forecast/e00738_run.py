@@ -333,6 +333,9 @@ def history_rows(
         prim: The Primary of each row.
         cc: The origin index of each row.
         noise: The fold's noise unit.
+
+    Returns:
+        The inputs, one row per origin.
     """
     import e00738_model as lmdl
     import e00738_survival as surv
