@@ -610,7 +610,7 @@ follows no earlier `advice` item that conflicts with the design.
   scorer, the two oracle forecasters (forecasters that output the known answer) of GH1 and GH2, and
   the follow-share measure, whose divisor starts at the onset half-hour.
 - `ml-experiments/00728-msa-switching-events-and-neighbour-rows/e00728_gate.py`: the checks GH1,
-  GH2, and GH4 to GH9. This script writes `gate_h.json`.
+  GH2, and GH4 to GH9. This script writes the file `gate_h.json`.
 - `ml-experiments/00728-msa-switching-events-and-neighbour-rows/test_e00728.py`: unit tests of the
   worlds and the scorer on synthetic data, including a test with a mid-day onset.
 - `ml-experiments/00728-msa-switching-events-and-neighbour-rows/run.sh`: the wrapper that runs a
