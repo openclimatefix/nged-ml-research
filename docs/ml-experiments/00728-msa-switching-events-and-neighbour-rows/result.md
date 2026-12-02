@@ -50,136 +50,150 @@ best_arm: >-
   none (no neural network was trained, so no arm was scored; the CPU-only gate G-H stopped the
   experiment at its check GH5)
 headline: >-
-  The gate stopped the experiment before any fit. Check GH4 passed: the 512 events of the test
-  world hold 93 counted temporary moves, against a floor of 60. Check GH5 stopped the experiment,
-  because 400 drawn training worlds held no permanent change at Primary 4 (Primary 8 held 5). Check
-  GH1 failed through a fault in the harness's follow-share divisor, which was fixed. The maintainer
-  agreed that the stop stands and the line is parked.
+  No neural network was trained, because the check that the synthetic training world covers every
+  Primary substation failed: 400 drawn training worlds held no permanent level shift at Primary 4
+  and only 5 at Primary 8. A separate fault in the scoring code, in the divisor of the follow share,
+  was also found and fixed. The test world held 93 usable temporary moves against a floor of 60. The
+  maintainer agreed that the stop stands and the experiment is parked.
 lessons: >-
-  The planned training world cannot place permanent changes at the two Primaries whose cleaned
-  power drops to near zero in isolated half-hours, because the floor test rejects an onset whenever
-  the power after it dips below the step's depth. The experiment therefore could not reach the
-  question it asked. A coverage check of the generator at every Primary, run on the stored history
-  before the floors were registered, would have found this without a gate. The follow-share
-  divisor started at midnight instead of at the onset half-hour, and a test at a mid-day onset
-  would have caught it earlier.
+  The planned training world placed no permanent change at Primary 4 and only 5 at Primary 8 in
+  400 draws. Both are Primaries that report apparent power (MVA-only), and their cleaned power
+  drops to near zero in isolated half-hours. The floor test rejects an onset whenever the power
+  after it dips below the depth of the step, so the experiment could not reach the question it
+  asked. A coverage check of the generator at every Primary, run on the stored history before the
+  floors were registered, would show whether any onset passes the floor test at Primary 4. The scoring
+  code measured the share of an injected step that the forecast follows by dividing by the step's
+  average from midnight of the onset day, and a unit test with a mid-day onset would have caught that
+  earlier.
 take_home_message: >-
   We do not know whether the rows of a Primary's electrical neighbours help the forecast hold the
   normal running arrangement during a switching event, because no neural network was trained. The
-  synthetic training world could not place permanent level shifts at one Primary, and the plan's
-  rule stops the experiment in that case. The maintainer agreed that the stop stands, so the idea
-  is parked.
+  plan requires every Primary to receive permanent level shifts in the training worlds, and the
+  synthetic world gave Primary 4 none, so the plan stops the experiment. The maintainer agreed that
+  the stop stands, and the experiment is parked.
 advice:
   - >-
     Run a coverage check of a synthetic generator at every Primary on the stored history, and
     register the floors only after it passes, because one Primary received no permanent change in
     400 training draws (section "What the gate found").
   - >-
-    Apply the same placement and floor rules to every kind of synthetic event, so that the group,
-    the sign, and the depth of a step do not predict its kind, because rules that differed by kind
-    gave a gap of +0.221 in the fall share (section "The plan, as registered").
+    Apply the same placement and floor rules to temporary moves and permanent changes, so that the
+    Primary type, the sign, and the depth of a step do not reveal which kind it is, because rules
+    that differed by kind made permanent changes fall 0.221 more often than temporary moves in a
+    probe (section "The plan, as registered").
   - >-
     Test every follow-share measure at a mid-day onset against an oracle, because a divisor that
-    started at midnight read a flat permanent change as 1.056 against a limit of 1 within 0.05
-    (section "The audit and harness fix A").
+    started at midnight made a flat permanent change read 1.056 when the check required 0.95 to
+    1.05 (section "A read-only audit found one fault in the scoring harness and fixed it").
 ---
 
-**We asked whether training the axial-attention demand network on synthetic switching events makes
-its forecast hold the normal running arrangement while a switching event sits in the history, and
-the experiment stopped before any neural network was trained.** A switching event is a temporary
-move of load from one Primary substation to another. The plan was to train the network on a
-synthetic world that holds temporary moves and permanent level shifts, once with the history rows of
-the Primary alone and once with the rows of its electrical neighbours added, and to score both on a
-second synthetic world that the training never shows. The first step is a gate, named G-H, that runs
-on the CPU before any training. Its coverage check found that the planned training world gives
-Primary 4 no permanent level shift in 400 drawn worlds, and the plan says that this stops the
-experiment. No neural network was trained, no GPU was used, and no forecast was scored.
+**The experiment stopped before any neural network was trained, so it did not answer whether training
+the axial-attention demand neural network on synthetic switching events keeps its forecast at the
+normal running arrangement.** The axial-attention demand neural network is the forecaster of
+[experiment 713](../00713-msa-axial-attention-demand-network-part-1/result.md) (the "MSA"), which forecasts
+the power that a Primary substation draws. A switching event is a temporary move of load from one
+Primary substation to another. The normal running arrangement is the switching state with no
+temporary move, so the forecast should hold the power the Primary would have drawn under it. The plan
+was to train the neural network on a synthetic world of temporary moves and permanent level shifts,
+once with the history rows of the Primary alone and once with the rows of its electrical neighbours
+added, and to score both on a second synthetic world that training never shows. A gate named G-H (the
+harness gate, which runs on the central processing unit before any training) checks the synthetic
+worlds first. The coverage check of G-H found that the planned training world gives Primary 4 no
+permanent level shift in 400 drawn worlds. The plan states that a Primary with no permanent level
+shift stops the experiment. The experiment used no graphics processing unit (GPU) and scored no
+forecast.
 
 ## Verdict
 
 **The verdict is `inconclusive`, and the page cannot say whether neighbour rows help.** The words
-`not supported` and `refuted` state that the hypothesis was tested and failed, and no fit ran, so
-neither word fits. The word `invalid` does not fit either. A known-answer check (GH1) failed through
-a fault in the harness, and the fault was fixed before any score was quoted. The maintainer agreed
-on 2026-11-25 that the stop stands, that the plan's rule is not changed after the fact, and that
-the line is parked. The decision rule, the contrasts, and the three prediction ranges of the plan
-below were never read against a result.
+`not supported` and `refuted` state that the hypothesis was tested and failed. No fit ran, so
+neither word fits. The word `invalid` does not fit either: a known-answer check (GH1) failed through
+a fault in the scoring harness, and the fault was fixed before any score was quoted (see "A
+read-only audit found one fault in the scoring harness and fixed it"). The maintainer agreed on
+2026-11-25 that the stop stands, that the plan's rule is not changed after the fact, and that the
+experiment is parked. No result was ever read against the decision rule, the contrasts, or the three
+prediction ranges of the plan below.
 
 ## What the gate found
 
-**The gate stopped the experiment at its check GH5 after its check GH4 passed.** Every number below
-is stored in `work/gate_h.json` in this experiment's data folder.
+**The gate stopped the experiment at its check GH5, after GH4 passed and GH1 failed through a harness
+fault.** Every number below is stored in `work/gate_h.json` in this experiment's data folder.
 
 - **GH4 passed.** The test world, called `g2`, holds 512 events: 256 permanent changes and 256
-  temporary moves. Of the 256 temporary moves, 160 have a metered mirror, and 98 of those have a
-  donor step of at least 0.10 of capacity (the design expected 81). Of the 98, 49 last 7 days or
-  more. The counted set, the moves of visible depth, holds 93 moves, of which 46 last 7 days or more.
-  The floor was 60. The moves per fold month are 20 (2025-11), 24 (2026-01), 25 (2026-04), and 24
-  (2026-06), each above the floor of 8. The counted slices hold 160,620 scorable rows while a move
-  is in force (slice 1) and 52,365 in the 7 days after it ends (slice 2).
+  temporary moves. Of the 256 temporary moves, 160 have a metered mirror (a step of opposite sign at
+  a recipient that has readings). Of those 160, 98 have a donor step of at least 0.10 of capacity;
+  the plan estimated 81. Of the 98, 49 last 7 days or more. The counted set, the temporary moves of
+  visible depth, holds 93 moves, of which 46 last 7 days or more. The count floor was 60. The moves
+  per fold month are 20 (2025-11), 24 (2026-01), 25 (2026-04), and 24 (2026-06), each above the count
+  floor of 8. The counted slices hold 160,620 scorable rows (target half-hours at a scored origin)
+  while a move is in force (slice 1) and 52,365 in the 7 days after it ends (slice 2).
 - **GH5 stopped the experiment on its coverage rule.** The 400 training draws, 50 for each of 8
   fold months, hold no permanent change at Primary 4. Primary 8 holds 5 permanent changes, so it
-  passes the clause that each Primary needs at least one event of each kind, and is starved all the
-  same. Both are MVA-only Primaries, whose readings are apparent power in MVA with no sign. The
-  cleaned power at both Primaries drops close to zero in isolated single half-hours, and the floor
-  test rejects an onset whenever the power from the onset to the fold month dips below the depth of
-  the step. The stop is the consequence that the plan pre-registers: the gate does not fall back,
-  and it changes no floor after a count is seen. The z-tests of the fall-share gap did not run,
+  passes the clause that each Primary needs at least one event of each kind. Primary 4 and Primary 8
+  are both MVA-only Primaries, whose readings are apparent power in megavolt-amperes with no sign.
+  The training world accepts a step at an MVA-only Primary only if the power stays above the depth of
+  the step from the onset to the start of the fold month (the floor test). The cleaned power at both
+  Primaries drops close to zero in isolated single half-hours, so the floor test rejects almost every
+  onset. The stop is the consequence that the plan pre-registers. The gate does not fall back, and
+  the plan changes no floor after a count is seen. The z-tests of the fall-share gap did not run,
   because the coverage stop comes first.
-- **GH1 failed, through the fault described under "The audit and harness fix A".** On disk, the
-  follow share of a flat permanent change reads 1.056 against a limit of 1 within 0.05. The file
-  predates the fix.
-- **GH2, GH6, GH7, GH8, and GH9 passed.** GH6 confirms that the 400 training seeds, the 128 `g2`
-  seeds, and the 4 held-out seeds do not overlap. GH7 confirms that the training draws have clean
-  targets and respect the cap on stacked permanent changes. GH8 confirms that the 256 permanent
-  changes of `g2` stay permanent in the scored month. GH9 confirms that arms `Rb` and `Rbn` read one
-  shared draw, by equal hashes. GH3, the reproduction of the stored forecasts of experiment 713's
-  `M*`, belongs to phase 0 and did not run.
+- **GH1 failed, through the fault described in the next section.** The stored follow share of a flat
+  permanent change reads 1.056, and GH1 requires a value between 0.95 and 1.05.
+- **GH2, GH6, GH7, GH8, and GH9 passed.** GH6 confirms that the 400 training seeds, the 128 random
+  seeds that build `g2`, and the 4 held-out seeds do not overlap. GH7 confirms that the training
+  draws have clean targets and respect the cap on stacked permanent changes. GH8 confirms that the
+  256 permanent changes of `g2` stay permanent in the scored month. GH9 confirms, by equal hashes,
+  that arm `Rb` (host rows alone) and arm `Rbn` (host rows plus neighbour rows) read one shared
+  draw. GH3, the reproduction of the stored forecasts of experiment 713's `M*`, belongs to phase 0 and
+  did not run.
 
-## The audit and harness fix A
+## A read-only audit found one fault in the scoring harness and fixed it
 
-**A read-only fault audit found one harness fault, which was fixed, and one fault in the design, which
-stands.** The audit ran after the gate stopped and was read-only.
+**The audit found one fault in the scoring harness, which was fixed (fault A), and one fault in the
+design, which stands (fault B).** The audit ran after the gate stopped.
 
 - **Fault A, the follow-share divisor (fixed).** The divisor averaged the injected change from
-  midnight of the onset day, and the generator places an onset at a random half-hour of that day.
-  The half-hours before the onset diluted the mean, so the follow share read too high. The same
-  fault inflated the follow shares of experiment 715 by 3% to 9%. The divisor now starts at the
-  onset half-hour, a unit test with a mid-day onset checks it, and the thresholds are unchanged. A
-  re-check that was limited to the diff passed at commit `2ee103829`, and GH1 and GH2 were reported
-  to pass in memory after the fix. No run on disk followed, because the line was parked, so
-  `gate_h.json` still holds the failed GH1.
+  midnight of the onset day. The generator places an onset at a random half-hour of that day, so the
+  half-hours before the onset diluted the mean and the follow share read too high. The same fault
+  inflated the follow shares of experiment 715 by 3 to 9 percent of their value. The divisor now
+  starts at the onset half-hour. A unit test with a mid-day onset checks the divisor. The thresholds
+  are unchanged. A review limited to the diff of the fix passed at commit `2ee103829`. A run of GH1
+  and GH2 after the fix passed in memory, and its output was not written to disk. The gate was not
+  rerun after the fix, because the maintainer parked the experiment, so `gate_h.json` still holds the
+  failed GH1.
 - **Fault B, the floor test at two Primaries (stands).** The isolated near-zero half-hours of
-  Primary 4 and Primary 8 make the floor test reject nearly every onset. Changing the rule so that
-  the two Primaries receive events would be a change of the pre-registered rule after a count was
-  seen, and the maintainer declined it.
+  Primary 4 and Primary 8 make the floor test reject nearly every onset there. Changing the rule so
+  that the two Primaries receive events would change a pre-registered rule after a count was seen.
+  The maintainer declined that change.
 
-## What a successor would need
+## What a rerun of the gate would need
 
 **A rerun of the gate passes only if the training draws hold at least one permanent change at every
-Primary, and that needs more permanent events at Primary 4 and more at Primary 8.** The cleaned power
-at the two Primaries would have to clear the floor test over a longer stretch, or the floor test
-would have to tolerate isolated near-zero half-hours. The plan fixed its floors in advance, so this
-page names the need and does not choose between the two ways of meeting it.
+Primary.** Primary 4 and Primary 8 therefore need permanent changes that the floor test now rejects.
+The cleaned power at the two Primaries would have to stay above each step's depth from the onset to
+the start of the fold month, or the floor test would have to tolerate isolated near-zero half-hours.
+The plan fixed its floors in advance, so this page names the need and recommends neither way of
+meeting it.
 
-## Checks
+## Write-up checks
 
 - **The median forecast minus the mean forecast, per site:** not applicable, because no forecast
   exists.
 - **The error of the mean or median forecast beside the quantile-score contrasts:** not applicable,
   because no contrast was scored.
 - **Audit triggers:** trigger 1 (a known-answer check failed) fired through GH1. The audit above
-  found its cause in the harness and not in a method under test. No other trigger can fire without a
-  score.
-- **Anonymisation:** every figure on the page is a count of synthetic events or of Primary
-  substations. The page names no generator, and shows no generator series.
+  traced the failure of GH1 to the harness and not to a method under test. No other trigger can fire
+  without a score.
+- **Anonymisation:** every result on the page is a count or a share of synthetic events at Primary
+  substations. The page names no generator and shows no generator series.
 - **Look-ahead:** the page quotes no weather input, and no forecast was made.
 
 ## The plan, as registered
 
-**The sections below are the plan as it stood when the gate ran, kept unchanged apart from the
-heading levels.** They describe the design that was never fitted, so every instruction in the future
-tense, every GPU-process-hour figure, and every prediction describes the plan and not a result.
+**The sections below are the plan as it stood when the gate ran, kept as registered apart from the
+heading levels.** The sections describe a design that was never fitted. Every statement in the future
+tense, every GPU-process-hour figure, and every prediction therefore describes the plan and not a
+result.
 
 ### Decisions of the maintainer
 
@@ -577,39 +591,36 @@ follows no earlier `advice` item that conflicts with the design.
 
 ## Method
 
-- **Architecture:** no network was built, and the arms of the plan (`M*`, `Rb`, `Rbn`) were never
-  fitted. Every arm would have been experiment 713's axial-attention demand network warm-started
-  from its stored stage 1 state, with `Rbn` adding the rows of electrical neighbours through
-  experiment 715's `stage3_mirror` mode.
+- **Architecture:** no neural network was fitted here. `M*` was fitted by experiment 713 and is
+  left unchanged. `Rb` and `Rbn` would have been experiment 713's axial-attention demand neural
+  network warm-started from its stored stage 1 state, with `Rbn` adding the rows of electrical
+  neighbours through experiment 715's `stage3_mirror` mode.
 - **Training regime:** none ran. The gate drew 400 synthetic training worlds, 50 for each of 8 fold
-  months, and read them without fitting anything. The compute spent is 0 GPU-process-hours and a few
-  CPU core-minutes.
-- **Measurement:** the gate G-H checks the harness on the CPU: oracle forecasters through the scorer
-  (GH1, GH2), the event counts of `g2` against floors of 60 pooled moves and 8 per fold month (GH4),
-  the balance of sign and site across the two kinds in `g2` and in the training draws (GH5), disjoint
-  seeds (GH6), clean targets and the cap on stacked permanent changes (GH7), the permanence of `g2`'s
-  permanent changes (GH8), and the shared draw of `Rb` and `Rbn` (GH9). A failed check stops the
-  experiment with no waiver.
+  months, and read them without fitting anything. The experiment used 0 GPU-process-hours, and the
+  gate ran on the central processing unit.
+- **Measurement:** the gate G-H ran the CPU checks listed under "The gate" in the plan below. GH3
+  belongs to phase 0 and did not run. A failed check stops the experiment with no waiver.
 
 ## Files
 
 - `ml-experiments/00728-msa-switching-events-and-neighbour-rows/e00728_worlds.py`: the training
   world as an extension of experiment 715's `mirror_world`, the visible depth, the seed lists, and
-  the counted event set. It runs in the gate.
+  the counted event set. The gate imports this module.
 - `ml-experiments/00728-msa-switching-events-and-neighbour-rows/e00728_score.py`: the event-level
-  scorer and the two oracle forecasters of GH1 and GH2, including the follow share with the divisor
-  that starts at the onset half-hour.
-- `ml-experiments/00728-msa-switching-events-and-neighbour-rows/e00728_gate.py`: the checks GH1
-  and GH2 and GH4 to GH9. It writes `gate_h.json`.
+  scorer, the two oracle forecasters (forecasters that output the known answer) of GH1 and GH2, and
+  the follow-share measure, whose divisor starts at the onset half-hour.
+- `ml-experiments/00728-msa-switching-events-and-neighbour-rows/e00728_gate.py`: the checks GH1,
+  GH2, and GH4 to GH9. This script writes `gate_h.json`.
 - `ml-experiments/00728-msa-switching-events-and-neighbour-rows/test_e00728.py`: unit tests of the
-  worlds and the scorer on synthetic data, including a mid-day onset.
+  worlds and the scorer on synthetic data, including a test with a mid-day onset.
 - `ml-experiments/00728-msa-switching-events-and-neighbour-rows/run.sh`: the wrapper that runs a
-  command under a memory cap, one thread for every numerical library, and the paths of the
-  experiments whose code this one imports.
+  command with a memory cap, with one thread per numerical library, and with the folders of the
+  experiments whose code experiment 728 imports on `PYTHONPATH`.
 - `data/ml-experiments/00728-msa-switching-events-and-neighbour-rows/work/gate_h.json`: the stored
   output of the gate, with the SHA-256 hashes of the three scripts as they ran. Written by
-  `e00728_gate.py`. It predates fix A, which is why it still holds the failed GH1.
+  `e00728_gate.py`. The gate has not been rerun since the divisor fix, so the file still holds the
+  failed GH1.
 - `data/ml-experiments/briefs/msa_architecture/switching_design.md`: the private design note that
-  the plan summarises, with its reviews in `switching_followup_review.md`.
+  the plan summarises, with the reviews of that note in `switching_followup_review.md`.
 - Not written, because the experiment stopped first: `e00728_train.py`, `e00728_fit.py`,
   `e00728_predict.py`, `e00728_figures.py`, `e00728_report.py`, and every prediction and fitted state.
