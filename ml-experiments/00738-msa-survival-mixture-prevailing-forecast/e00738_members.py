@@ -3,13 +3,13 @@
 
 CRPS at one valid time depends only on the marginal distribution at that valid time, so a mixture
 whose shifted branch has probability p at a lead scores the same as 51 paths whose end times are
-drawn from the same survival curve. A path is one draw of the base level (a quantile of `M1`'s forecast) plus the
-shift times the survival indicator (1 until the path's end time, 0 after it). The base level and the
-end time are drawn independently: the 51 end times are the conditional inverse of the survival
-curve at evenly spaced levels, and the 51 base levels are the same evenly spaced levels in a fixed
-order (a stride permutation) that is uncorrelated with the end-time order. The tolerances come
-from `known_answer_gaps`, which scores the construction against a Gaussian mixture whose quantiles
-are known exactly.
+drawn from the same survival curve. A path is one draw of the base level plus the shift times the
+survival indicator. The base level is a quantile of `M1`'s forecast, and the indicator is 1 until
+the path's end time and 0 after it. The base level and the end time are drawn independently: the 51
+end times are the conditional inverse of the survival curve at evenly spaced levels, and the 51 base
+levels are the same evenly spaced levels in a fixed order (a stride permutation) that is
+uncorrelated with the end-time order. The tolerances come from `known_answer_gaps`, which scores the
+construction against a Gaussian mixture whose quantiles are known exactly.
 """
 
 from __future__ import annotations
@@ -41,7 +41,10 @@ STEPS_PER_ROW: Final[int] = 48
 
 
 def isf(*, curve: surv.SurvivalFunction, s: np.ndarray) -> np.ndarray:
-    """Return the time t (days) with S(t) = s, by bisection (t = 0 where s >= 1, and the largest time where s <= 0)."""
+    """Return the time t (days) with S(t) = s, by bisection.
+
+    The time is 0 where s >= 1, and the largest time where s <= 0.
+    """
     s = np.asarray(s, dtype=float)
     lo = np.zeros_like(s)
     hi = np.full_like(s, T_MAX_DAYS)
@@ -397,7 +400,9 @@ def check_frames(
     curve: surv.SurvivalFunction,
     max_rows: int = MAX_CHECK_ROWS,
 ) -> dict[str, float]:
-    """Run the member-path check on the rows of a mixture arm where the age head sees a shift more likely than not.
+    """Run the member-path check on the rows where the age head sees a shift more likely than not.
+
+    The check runs on the rows of one mixture arm.
 
     One row is one (Primary, origin, lead day): 48 half-hourly valid times. The arm's stored
     quantiles, `M1`'s stored quantiles, and the actuals come from the panel files, and A1's age and

@@ -249,7 +249,7 @@ def t_interval(*, monthly: np.ndarray, level: float) -> tuple[float, float]:
 
 
 def net_effect(*, c: float, v: float, q: float) -> float:
-    """Return q * C + (1 - q) * V, the net all-rows effect, with q the share of real rows in a shift."""
+    """Return the net all-rows effect, q C + (1 - q) V, with q the share of real rows in a shift."""
     return q * c + (1.0 - q) * v
 
 
@@ -365,7 +365,8 @@ class VerdictState:
     """Every input of the verdict table, as booleans.
 
     Attributes:
-        invalid: A leakage test, a generator oracle, the reproduction of stored `M1`, or the known-answer gate failed.
+        invalid: A leakage test, a generator oracle, the reproduction of stored `M1`, or the
+            known-answer gate failed.
         n1_lower_above_zero: The lower limit of the 98.33% t interval of N1 is above 0.
         v1_fails: V1's point estimate is above +0.02.
         n1_inside_band: The 98.33% t interval of N1 lies inside -0.05 to +0.05.
@@ -379,7 +380,8 @@ class VerdictState:
             against W0) is below 0. N3 passes only with this and `n3_gain` and `n3_at_threshold`.
         c2_gain: C2 is a gain.
         c2_seeds: Each seed has the sign of C2's point estimate.
-        held_out_agrees: The point estimates of C2 and C3 on the held-out world have the sign of the training family's.
+        held_out_agrees: The point estimates of C2 and C3 on the held-out world have the sign of the
+            training family's.
     """
 
     invalid: bool
@@ -643,7 +645,9 @@ def net_reading(
 
 
 def choose_s_star(*, in_force: Mapping[str, float], margin: float = common.TIE_MARGIN) -> str:
-    """Return S*: the arm of LD, LM, LR with the lowest in-force unscaled CRPS, preferring the simpler arm within `margin`.
+    """Return S*, the arm of LD, LM, LR with the lowest in-force unscaled CRPS.
+
+    The simpler arm wins within `margin`.
 
     The scaled CRPS stays a report-only reading, because the scale factor is fitted on the same
     rows and can hide a loss in the unscaled score.

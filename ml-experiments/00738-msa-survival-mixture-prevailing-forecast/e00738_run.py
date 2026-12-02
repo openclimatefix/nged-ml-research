@@ -542,7 +542,10 @@ def task_age_head_check() -> None:
 
 
 def task_age_rows_folds() -> None:
-    """Build the age head's rows of all 8 folds, one child process per fold (experiment 713 reads its month at import)."""
+    """Build the age head's rows of all 8 folds, one child process per fold.
+
+    Experiment 713 reads its month at import, so each fold needs a process of its own.
+    """
     for month in common.FOLDS:
         phases.run_child(
             argv=child_argv(kind="age_rows", month=month, seed=0, device="cpu"),
@@ -687,7 +690,10 @@ def stage_smoke_fit(*, args: argparse.Namespace) -> None:
 
 
 def stage_smoke_predict(*, args: argparse.Namespace) -> None:
-    """Predict the real record and one world pass of the first screen fold, reproduce stored `M1`, and read the files with the scoring code."""
+    """Predict the real record and one world pass of the first screen fold.
+
+    The stage reproduces stored `M1` and reads the files with the scoring code.
+    """
     require_scratch()
     phases.require_stage(stage="smoke", out=smoke_marker_root())
     jobs = [
@@ -700,7 +706,9 @@ def stage_smoke_predict(*, args: argparse.Namespace) -> None:
 
 
 def stage_smoke_collect() -> None:
-    """Read the smoke predictions with the scoring code, write `smoke.ok` to the scratch folder, and write it to the data folder.
+    """Read the smoke predictions with the scoring code and write `smoke.ok`.
+
+    The file goes to the scratch folder and to the data folder.
 
     The marker in the data folder is the one file the smoke test writes there. `screen-fits` needs it.
     """
@@ -786,7 +794,10 @@ def stage_screen_fits(*, args: argparse.Namespace) -> None:
 
 
 def recompute_projection() -> dict[str, float]:
-    """Recompute the projection from the mean and the 90th percentile of the 20 screen fit times, not from one fit."""
+    """Recompute the projection from the mean and 90th percentile of the 20 screen fit times.
+
+    The projection does not rest on one fit.
+    """
     import e00738_fit as fit
     import numpy as np
 
@@ -812,7 +823,10 @@ def recompute_projection() -> dict[str, float]:
 
 
 def screen_shifts(*, month: str):  # noqa: ANN201
-    """Return the shifts of every scoring panel of a fold, with the fold's draws keyed as experiment 650 keys them."""
+    """Return the shifts of every scoring panel of a fold.
+
+    The fold's draws are keyed as experiment 650 keys them.
+    """
     import e00650_common as c650  # ty: ignore[unresolved-import]
     import e00738_fit as fit
     import e00738_predict as pred
@@ -848,7 +862,10 @@ def gate_discounts() -> dict[str, float]:
 
 
 def stage_gate() -> None:
-    """The known-answer gate on the screen fits and predictions; sets the remedy flag on a first failure, exits with code 5 on a second."""
+    """Run the known-answer gate on the screen fits and predictions.
+
+    A first failure sets the remedy flag, and a second failure exits with code 5.
+    """
     phases.require_stage(stage="gate")
     phases.require_all_recipes()
     import e00738_gate as gate
@@ -917,7 +934,9 @@ def stage_gate() -> None:
 
 
 def archive_first_attempt() -> bool:
-    """Move the 16 first-attempt screen head fits and their forecasts aside, once, and return whether it moved them.
+    """Move the 16 first-attempt screen head fits and their forecasts aside, once.
+
+    The function returns whether it moved them.
 
     A marker records that the move happened, so a rerun after a crash in the remedy resumes the
     remedy fits (each has its own done marker) and never moves the finished remedy fits away. The
@@ -948,7 +967,9 @@ def archive_first_attempt() -> bool:
 
 
 def stage_gate_remedy(*, args: argparse.Namespace) -> None:
-    """Refit the 16 screen head fits (LP, LD, LM, LR on 4 folds) with the remedy, predict them, and run the gate again.
+    """Refit the 16 screen head fits with the remedy, predict them, and run the gate again.
+
+    The fits are LP, LD, LM, and LR on 4 folds.
 
     The remedy (cap 120, patience 15) applies to every head arm alike, so every screen head fit is
     refitted under it. Then S* is chosen, and C2 is compared, between fits made with one recipe. The
@@ -983,7 +1004,10 @@ def stage_gate_remedy(*, args: argparse.Namespace) -> None:
 
 
 def stage_screen_score(*, args: argparse.Namespace) -> None:
-    """Score the screen folds at seed 0, choose S* by the decision rule (interim), and print the seed spread of stored M1."""
+    """Score the screen folds at seed 0 and choose S* by the decision rule (interim).
+
+    The stage also prints the seed spread of stored `M1`.
+    """
     phases.require_stage(stage="screen_score")
     phases.require_all_recipes()
     import e00738_fit as fit
@@ -1025,7 +1049,10 @@ def stage_screen_score(*, args: argparse.Namespace) -> None:
 
 
 def m1_seed_spread(*, month: str) -> float:
-    """Return the standard deviation, over the stored seeds of `M1`, of the fold's mean CRPS on the real record (points of capacity)."""
+    """Return the standard deviation of the fold's mean CRPS on the real record over `M1`'s seeds.
+
+    The unit is points of capacity.
+    """
     import e00738_score as score
     import numpy as np
     import polars as pl
@@ -1265,7 +1292,11 @@ def dispatch(*, args: argparse.Namespace) -> None:
 
 
 def main(*, argv: list[str] | None = None) -> None:
-    """Run a stage; a failure writes `failed/stage_<stage>.json` with the message and the traceback, and exits with code 3 (CPU) or 5 (GPU)."""
+    """Run a stage.
+
+    A failure writes `failed/stage_<stage>.json` with the message and the traceback, and exits with
+    code 3 (CPU) or 5 (GPU).
+    """
     args = parse_args(argv=argv)
     gpu = args.stage in GPU_STAGES
     if gpu and args.of != 1:

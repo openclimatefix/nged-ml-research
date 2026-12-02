@@ -271,10 +271,11 @@ def panel_readings(
 
     Returns:
         `num` and `den` of LP's increment over `M1` as a share of the true depth, over all far rows
-        at lead days 1 and 2; `num_visible` and `den_visible` over those rows whose shift is visible (true age 3 to
-        13 days); `m1_num` and `m1_num_visible`, the same sums for `M1`'s own follow (its median on the injected panel minus
-        its median on the real panel); the row counts; and the depth ratios by band (a dict of
-        lists) with the pooled 3-to-10-day ratio (a list of at most one value).
+        at lead days 1 and 2; `num_visible` and `den_visible` over those rows whose shift is visible
+        (true age 3 to 13 days); `m1_num` and `m1_num_visible`, the same sums for `M1`'s own follow
+        (its median on the injected panel minus its median on the real panel); the row counts; and
+        the depth ratios by band (a dict of lists) with the pooled 3-to-10-day ratio (a list of at
+        most one value).
     """
     assert m1.height == lp.height == real.height, "the panels differ in length"
     prim = score.primary_of(time_series_id=m1["time_series_id"].to_list(), ids=ids)

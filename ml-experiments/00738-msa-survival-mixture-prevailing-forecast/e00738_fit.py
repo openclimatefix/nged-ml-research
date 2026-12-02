@@ -1,11 +1,11 @@
 # ruff: noqa: E501
 """One fit job per (arm, fold, seed): W0, or a head arm on the frozen stored stage 3 state of `M1`.
 
-Run through `e00738_run.py one-task` in a child process of its own, one process per job. It sets `E00667_PHASE=train`, under which
-experiment 713's pipeline sets the cleaned power to NaN from the fold month's start, so no code
-path can read a held-out reading. It writes the state to `networks/<arm>/<month>_s<seed>.pt` and the
-log to `fits/<arm>/<month>_s<seed>.json`, each to a temporary name and then renamed. The stored
-states of `M1` are read, never written.
+Run through `e00738_run.py one-task` in a child process of its own, one process per job. It sets
+`E00667_PHASE=train`, under which experiment 713's pipeline sets the cleaned power to NaN from the
+fold month's start, so no code path can read a held-out reading. It writes the state to
+`networks/<arm>/<month>_s<seed>.pt` and the log to `fits/<arm>/<month>_s<seed>.json`, each to a
+temporary name and then renamed. The stored states of `M1` are read, never written.
 """
 
 from __future__ import annotations
