@@ -189,9 +189,12 @@ identical rows (experiment 742).
   and by lead band.
 - **Retraining noise.** Each seed's CRPS on the headline rows for arms S, I, and P and for
   experiment 666, from the per-seed fit files, and the placebo rule above.
-- **Peak memory and time.** The smoke peaks were measured on one farm (see Files); the caps in
-  `run_e00743.sh` are those peaks scaled to the full run with a factor of two to spare. The full
-  run is projected at about an hour of CPU time on cores 8 to 15 and about 7 GPU-minutes.
+- **Peak memory and time.** The smoke test (one farm, 95 runs before the backtest year, one refit,
+  one seed, two epochs) peaked at 1.4 GB (synthetic check), 1.2 GB (inputs, 50 s, of which the
+  spline took 1 s), 1.8 GB (fit, 11 s), 0.4 GB (export), 1.6 GB (score, two workers), and 1.4 GB
+  (charts). The caps in `run_e00743.sh` are those peaks scaled to the full run with a factor of two
+  to spare. The full run is projected at about an hour of CPU time on cores 8 to 15 and about 7
+  GPU-minutes.
 
 ## Charts
 
@@ -217,6 +220,8 @@ chart carries a generator name or identifier or a calendar date.
   ([experiment 742](../00742-solar-backtest-with-interpolated-cloudiness/result.md)) and
   experiment 666's folder
   ([experiment 666](../00666-one-year-backtest-of-simple-wind-and-solar-networks/result.md)).
+  `pyproject.toml` lists experiment 742's folder in `ty`'s `extra-paths` so that the type checker
+  resolves those imports.
 - Data read: experiment 742's `export/I/`, `export/P/`, `fits/I/`, `fits/P/`, `solar_inputs/I/`,
   and `private/labels.json`; experiment 666's `solar_inputs/`, `fits/solar/`, and the stored
   `solar.parquet`; the NWP store and the cleaned power.
