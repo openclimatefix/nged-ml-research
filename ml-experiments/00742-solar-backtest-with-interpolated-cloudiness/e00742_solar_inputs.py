@@ -16,10 +16,17 @@ each period keeps its mean. The changed columns are `ghi_mean`, `ghi_sd`, `pl_me
 `--arm I` (the headline arm) writes those inputs. Its four extra inputs (`relative_humidity`,
 `longwave`, `precipitation`, and `pressure_surface`, ensemble means) are joined on the native
 period's end as in experiment 666, so they stay constant inside each native window. `--arm IX`
-(the secondary arm) also interpolates the four extras linearly in time: each native value sits at
-its window's midpoint, each half-hour takes the value at its own midpoint, and the half-hours before
-the run's first window midpoint or after its last hold the nearest value. Only the same run's
-windows are read.
+(the secondary arm) also interpolates the four extras linearly in time, each half-hour taking the
+value at its own midpoint. Relative humidity and surface pressure are instantaneous at the stamp's
+`valid_time`, so each native value sits at the stamp itself, lead 0 included. Longwave and
+precipitation are means over the window that ends at the stamp, so each native value sits at its
+window's midpoint. Half-hours before the run's first anchor or after its last hold the nearest
+value. Only the same run's stamps are read.
+
+Every arm's observed power (`actual`, the training target) is read from experiment 666's stored
+inputs, joined on the run and the half-hour, so arms I and IX train on exactly the target that
+experiment 666 and arm P train on; the script asserts that the row keys and the null pattern of
+`actual` equal experiment 666's.
 
 Only windows of the same 00 UTC run are read, so every input is known at the run's origin.
 
@@ -49,7 +56,6 @@ import e00742_common as paths
 import numpy as np
 import polars as pl
 from ml_core.features._radiation import SHORT_WAVE, _resample_radiation
-from studies.power import scan_power
 from studies.pv_dataset import pv_sites
 
 RUNS_PER_CHUNK: Final[int] = 30
@@ -62,6 +68,8 @@ EXTRA_INPUTS: Final[tuple[str, ...]] = (
     "pressure_surface",
 )
 """The four ensemble-mean inputs that arm IX interpolates in time."""
+INSTANTANEOUS_EXTRAS: Final[frozenset[str]] = frozenset({"relative_humidity", "pressure_surface"})
+"""The extras valid at the stamp's instant; the other two are means over the preceding window."""
 
 
 def resample_ghi(
@@ -138,17 +146,24 @@ def interpolate_extras(*, extras: pl.DataFrame, targets: pl.DataFrame) -> pl.Dat
         targets: The half-hours to fill, with `init_time` and the half-hour's end `time`.
 
     Returns:
-        `targets`' keys with the four extras. Each native value is placed at its window's midpoint
-        (3-hour windows to lead 144 h, 6-hour windows after), and each half-hour takes the value at
-        its own midpoint. A half-hour outside the run's first and last midpoints holds the nearest
-        value, and a null native value is skipped. Only the same run's windows are read.
+        `targets`' keys with the four extras, each half-hour taking the value at its own midpoint.
+        An instantaneous extra (relative humidity, surface pressure) is anchored at its stamp,
+        lead 0 included; a period-mean extra (longwave, precipitation) is anchored at the midpoint
+        of the window that ends at its stamp (3-hour windows to lead 144 h, 6-hour windows after).
+        A half-hour outside the run's first and last anchors holds the nearest value, and a null
+        native value is skipped. Only the same run's stamps are read.
     """
     lead_hours = (pl.col("period_end") - pl.col("init_time")).dt.total_hours()
     width = pl.when(lead_hours <= common.THREE_HOURLY_UNTIL_HOURS).then(3).otherwise(6)
+    on_schedule = (lead_hours >= 0) & (lead_hours % width == 0)
+    stamp_s = pl.col("period_end").dt.epoch("s").cast(pl.Float64)
     anchors = (
-        extras.filter((lead_hours >= 3) & (lead_hours % width == 0))
-        .with_columns(anchor_s=(pl.col("period_end").dt.epoch("s") - width * 1800).cast(pl.Float64))
-        .sort("init_time", "anchor_s")
+        extras.filter(on_schedule)
+        .with_columns(
+            stamp_s=stamp_s,
+            middle_s=pl.when(lead_hours >= 3).then(stamp_s - width * 1800),
+        )
+        .sort("init_time", "period_end")
         .partition_by("init_time", as_dict=True, include_key=False)
     )
     pieces = []
@@ -166,9 +181,10 @@ def interpolate_extras(*, extras: pl.DataFrame, targets: pl.DataFrame) -> pl.Dat
         middle = (run_targets["time"].dt.epoch("s") - 900).cast(pl.Float64).to_numpy()
         values = {}
         for name in EXTRA_INPUTS:
-            known = native.filter(pl.col(name).is_not_null())
+            anchor = "stamp_s" if name in INSTANTANEOUS_EXTRAS else "middle_s"
+            known = native.filter(pl.col(name).is_not_null() & pl.col(anchor).is_not_null())
             values[name] = pl.Series(
-                np.interp(middle, known["anchor_s"].to_numpy(), known[name].to_numpy())
+                np.interp(middle, known[anchor].to_numpy(), known[name].to_numpy())
                 if known.height
                 else np.full(len(middle), np.nan)
             )
@@ -270,11 +286,12 @@ def build_farm(
         in_slice &= pl.col("init_time") <= init_to
     extras = old.read_extras(cell=cell)
     grid = old.sun_grid(latitude=row["latitude"], longitude=row["longitude"])
-    actual = (
-        scan_power()
-        .filter(pl.col("time_series_id") == row["time_series_id"])
-        .select("time", actual=pl.col("power") / row["effective_capacity_mw"])
+    stored = (
+        pl.scan_parquet(common.SOLAR_DIR / f"{site}.parquet")
+        .filter(in_slice)
+        .select("init_time", "time", "actual")
         .collect()
+        .sort("init_time", "time")
     )
     resample_started = time.time()
     ghi_keys, ghi_h = resample_ghi(
@@ -321,7 +338,7 @@ def build_farm(
     ]
     table = (
         pl.concat(pieces)
-        .join(actual, on="time", how="left")
+        .join(stored, on=["init_time", "time"], how="left", validate="1:1")
         .select(
             series=pl.lit(site),
             time_series_id=pl.lit(row["time_series_id"]).cast(pl.Int32),
@@ -340,6 +357,10 @@ def build_farm(
         )
         .sort("init_time", "time")
     )
+    keys_match = table.select("init_time", "time").equals(stored.select("init_time", "time"))
+    assert keys_match, f"{site}: the row keys differ from experiment 666's stored inputs"
+    same_nulls = table["actual"].is_null().equals(stored["actual"].is_null())
+    assert same_nulls, f"{site}: the null pattern of actual differs from experiment 666's"
     folder = paths.inputs_dir(arm=arm)
     folder.mkdir(parents=True, exist_ok=True)
     out = folder / f"{site}.parquet"

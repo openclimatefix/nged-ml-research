@@ -37,6 +37,8 @@ between the two half-hours it compares.
 
     PYTHONPATH=ml-experiments/00666-*:ml-experiments/00742-* <python> e00742_charts.py \
         [--arm I] [--label A] [--reference <file>] [--days 2025-10-01 ...]
+
+The charts go to `charts/<arm>/` in the data folder, so the runs for arms I and IX keep apart.
 """
 
 import argparse
@@ -436,12 +438,12 @@ def optimise(path: Path) -> None:
     path.write_text("\n".join(line.rstrip() for line in text.split("\n")))
 
 
-def save(*, chart: alt.TopLevelMixin, name: str) -> None:
+def save(*, chart: alt.TopLevelMixin, name: str, folder: Path) -> None:
     """Write a chart as an optimised SVG and a PNG to check the render, and report its size."""
-    paths.CHART_DIR.mkdir(parents=True, exist_ok=True)
-    svg = paths.CHART_DIR / f"{name}.svg"
+    folder.mkdir(parents=True, exist_ok=True)
+    svg = folder / f"{name}.svg"
     chart.save(svg)
-    chart.save(paths.CHART_DIR / f"{name}.png", scale_factor=1.0)
+    chart.save(folder / f"{name}.png", scale_factor=1.0)
     optimise(svg)
     size = svg.stat().st_size
     assert size < 500_000, f"{name}.svg is {size:,} bytes, over the 500 KB limit"
@@ -513,6 +515,7 @@ def main() -> None:
         )
         ghi_panels.append(ghi_panel(spread=spread, upsampled=upsampled, title=title))
     save(
+        folder=paths.CHART_DIR / args.arm,
         chart=charts.figure(
             panels=forecast_panels,
             number=1,
@@ -533,6 +536,7 @@ def main() -> None:
         name="forecast_examples",
     )
     save(
+        folder=paths.CHART_DIR / args.arm,
         chart=charts.figure(
             panels=ghi_panels,
             number=2,
@@ -552,6 +556,7 @@ def main() -> None:
     )
     n_farms = pl.read_parquet(paths.export_path(arm=args.arm))["time_series_id"].n_unique()
     save(
+        folder=paths.CHART_DIR / args.arm,
         chart=charts.figure(
             panels=[profile_chart()],
             number=3,

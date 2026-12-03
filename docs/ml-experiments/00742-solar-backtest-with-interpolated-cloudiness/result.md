@@ -248,5 +248,5 @@ result seen mid-run.
   [experiment 666](../00666-one-year-backtest-of-simple-wind-and-solar-networks/result.md).
 - Data (private): `data/ml-experiments/00742-solar-backtest-with-interpolated-cloudiness/`
   (`solar_inputs/<arm>/`, `fits/<arm>/`, `models/<arm>/`, `export/<arm>/solar.parquet`,
-  `scores/`, `charts/`, `review_markers/`, `time_log.csv`, `run_log.txt`, and
+  `scores/`, `charts/<arm>/` (arms I and IX), `review_markers/`, `time_log.csv`, `run_log.txt`, and
   `private/labels.json`). Arm P reads experiment 666's `solar_inputs/`.

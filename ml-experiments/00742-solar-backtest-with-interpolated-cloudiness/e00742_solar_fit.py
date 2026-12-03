@@ -12,7 +12,9 @@ arm's folders in experiment 742's data folder. And the training loop, which repe
 mean training loss of each epoch and the stopping-window loss, so a loss plot needs no refit. Each
 history is a JSON file next to the fit's quantile table, holding the two loss lists, the epoch
 whose weights were kept (1-based), and the fit's seconds. The history is written (atomically)
-before the quantile table is renamed into place, and a fit is skipped only when both files exist.
+before the quantile table is renamed into place. Each history also records a SHA-256 fingerprint of
+the arm's input files and of the fit's options (sites, run slice, epochs); a fit is skipped only
+when both files exist and the stored fingerprint matches, and is refitted otherwise.
 
     export DATA_PATH_INTERNAL=<path to the internal data folder>
     PYTHONPATH=ml-experiments/00666-*:ml-experiments/00742-* OMP_NUM_THREADS=1 \
@@ -25,11 +27,13 @@ uses to fit on validation-period rows only.
 """
 
 import argparse
+import hashlib
 import json
 import os
 import resource
 import time
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 for _name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
@@ -169,8 +173,31 @@ def fit_and_predict(
     return quantiles, history
 
 
+def inputs_fingerprint(*, arm: paths.ArmType, sites: list[str], options: str) -> str:
+    """Return the SHA-256 of the arm's input files for `sites` and of the fit's options."""
+    digest = hashlib.sha256(options.encode())
+    for site in sorted(sites):
+        path = paths.inputs_dir(arm=arm) / f"{site}.parquet"
+        digest.update(site.encode())
+        with path.open("rb") as handle:
+            for block in iter(lambda: handle.read(1 << 24), b""):
+                digest.update(block)
+    return digest.hexdigest()
+
+
+def finished(*, path: Path, fingerprint: str) -> bool:
+    """Return whether a fit's table and history exist and the history's fingerprint matches."""
+    history_path = path.with_suffix(".json")
+    if not (path.exists() and history_path.exists()):
+        return False
+    if json.loads(history_path.read_text()).get("inputs_sha256") == fingerprint:
+        return True
+    print(f"{path.name}: the inputs changed since this fit; refitting", flush=True)
+    return False
+
+
 def main() -> None:
-    """Fit every refit and seed, skipping finished parts."""
+    """Fit every refit and seed, skipping finished parts whose inputs have not changed."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--arm", choices=paths.ARMS, required=True)
     parser.add_argument("--seeds", type=int, nargs="+", default=list(common.SEEDS))
@@ -203,7 +230,16 @@ def main() -> None:
         init_from=parse(args.init_from),
         init_to=parse(args.init_to),
     )
-    print(f"arm {args.arm}: {frame.height:,} daylight rows on device {network.DEVICE}", flush=True)
+    fingerprint = inputs_fingerprint(
+        arm=args.arm,
+        sites=sites["site"].to_list(),
+        options=f"init_from={args.init_from} init_to={args.init_to} epochs={args.epochs}",
+    )
+    print(
+        f"arm {args.arm}: {frame.height:,} daylight rows on device {network.DEVICE}; "
+        f"inputs fingerprint {fingerprint[:12]}",
+        flush=True,
+    )
     started = time.time()
     refits = sorted(datetime.fromisoformat(r).replace(tzinfo=UTC) for r in args.refits)
     for refit in refits:
@@ -233,7 +269,7 @@ def main() -> None:
         for seed in args.seeds:
             path = out_dir / f"refit={refit:%Y-%m-%d}_seed={seed}.parquet"
             history_path = path.with_suffix(".json")
-            if path.exists() and history_path.exists():
+            if finished(path=path, fingerprint=fingerprint):
                 continue
             fit_started = time.time()
             fraction, history = fit_and_predict(
@@ -247,6 +283,7 @@ def main() -> None:
             history["seconds"] = time.time() - fit_started
             history["train_rows"] = train.height
             history["target_rows"] = target.height
+            history["inputs_sha256"] = fingerprint
             new_mw = target["series"].replace_strict(
                 {f: v["new_mw"] for f, v in cap.items()}, return_dtype=pl.Float64
             )

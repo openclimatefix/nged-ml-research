@@ -5,13 +5,15 @@
 #   ml-experiments/00742-solar-backtest-with-interpolated-cloudiness/run_e00742.sh [--smoke]
 #
 # The phases, in order: inputs_I, inputs_IX, synthetic, fit_I, fit_IX, fit_P, export_I,
-# export_IX, export_P, score, charts. Before a phase starts, the script checks for
+# export_IX, export_P, score, charts_I, charts_IX. Before a phase starts, the script checks for
 # <data folder>/review_markers/<phase>.ok and refuses to start the phase without it (exit 5).
 # Before each GPU phase, it waits until `nvidia-smi` lists no compute process, re-checking every
-# 60 s for up to 2 hours, and exits with code 4 if the GPU stays busy. A failed phase exits with
+# 60 s for up to 6 hours so that it yields to other experiments' GPU phases, and exits with code 4
+# if the GPU stays busy, or with code 6 if `nvidia-smi` itself fails. A failed phase exits with
 # code 3. Each phase writes to its own folder, and appends one line
-# (phase, device, start and end in UTC, seconds, peak resident memory in KB) to
-# <data folder>/time_log.csv. Every Python step runs in a memory-capped systemd scope on cores 0-7
+# (phase, device, start and end in UTC, seconds, peak resident memory in KB, status) to
+# <data folder>/time_log.csv, a failed phase included. A successful input phase deletes that arm's
+# fits and network states, so no fit on older inputs survives. Every Python step runs in a memory-capped systemd scope on cores 0-7
 # with one BLAS thread; the fits are the only GPU steps and run one at a time.
 #
 # --smoke runs every phase once on validation-period rows only: one farm, the 00 UTC runs
@@ -22,7 +24,20 @@
 # as the reference.
 
 set -Eeuo pipefail
-trap 'echo "run_e00742.sh: phase ${PHASE:-setup} failed" >&2; exit 3' ERR
+on_error() {
+    local message="run_e00742.sh: phase ${PHASE:-setup} failed"
+    echo "$message" >&2
+    if [[ -n "${DATA_DIR:-}" && -d "$DATA_DIR" ]]; then
+        echo "$message" >>"$DATA_DIR/run_log.txt"
+        rm -f "$DATA_DIR"/.peak.*
+        if [[ -n "${PHASE_START:-}" ]]; then
+            echo "$PHASE,${PHASE_DEVICE:-},$PHASE_START,$(date -u +%Y-%m-%dT%H:%M:%SZ),,,failed" \
+                >>"$DATA_DIR/time_log.csv"
+        fi
+    fi
+    exit 3
+}
+trap on_error ERR
 
 EXP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$EXP_DIR/../.." && pwd)"
@@ -56,6 +71,7 @@ if ((SMOKE)); then
         --days 2025-10-02 2025-10-03 2025-10-04)
 else
     DATA_DIR="$DATA_PATH_INTERNAL/ml-experiments/$SLUG"
+    unset E00742_DATA_DIR
     SITES=()
     INIT=()
     FIT=()
@@ -77,12 +93,20 @@ CAP_CHARTS=16G
 
 mkdir -p "$DATA_DIR"
 TIME_LOG="$DATA_DIR/time_log.csv"
-[[ -f "$TIME_LOG" ]] || echo "phase,device,start_utc,end_utc,seconds,peak_rss_kb" >"$TIME_LOG"
+[[ -f "$TIME_LOG" ]] || echo "phase,device,start_utc,end_utc,seconds,peak_rss_kb,status" >"$TIME_LOG"
 
 PY=(uv run --no-sync --project "$REPO" python)
 {
     echo "run started $(date -u +%Y-%m-%dT%H:%M:%SZ), smoke=$SMOKE"
     echo "commit $(git -C "$REPO" rev-parse HEAD)"
+    dirty="$(git -C "$REPO" status --porcelain -- . ':!.claude/scratch')"
+    if [[ -z "$dirty" ]]; then
+        echo "working tree clean (outside .claude/scratch)"
+    else
+        echo "working tree NOT clean; status and diff hash follow"
+        echo "$dirty"
+        echo "diff sha256 $(git -C "$REPO" diff HEAD | sha256sum | cut -d' ' -f1)"
+    fi
     "${PY[@]}" - <<'EOF'
 import json
 import sys
@@ -94,19 +118,28 @@ print(f"ml_core {url.get('vcs_info', {}).get('commit_id', 'unknown')}")
 EOF
 } | tee -a "$DATA_DIR/run_log.txt"
 
+log() {
+    # Print a message to stderr and append it to the run log.
+    echo "$1" >&2
+    echo "$1" >>"$DATA_DIR/run_log.txt"
+}
+
 wait_for_gpu() {
-    # Start a GPU phase only when no other process holds the GPU; give up after 2 hours.
+    # Start a GPU phase only when no other process holds the GPU; give up after 6 hours.
     local waited=0 busy
     while true; do
-        busy="$(nvidia-smi --query-compute-apps=pid --format=csv,noheader)"
+        if ! busy="$(nvidia-smi --query-compute-apps=pid --format=csv,noheader)"; then
+            log "run_e00742.sh: nvidia-smi failed before $PHASE; stopping"
+            exit 6
+        fi
         if [[ -z "$busy" ]]; then
             return 0
         fi
-        if ((waited >= 7200)); then
-            echo "run_e00742.sh: the GPU stayed busy for 2 hours before $PHASE; stopping" >&2
+        if ((waited >= 21600)); then
+            log "run_e00742.sh: the GPU stayed busy for 6 hours before $PHASE; stopping"
             exit 4
         fi
-        echo "run_e00742.sh: GPU busy (pids $(echo "$busy" | tr '\n' ' ')); waiting before $PHASE"
+        log "run_e00742.sh: GPU busy (pids $(echo "$busy" | tr '\n' ' ')); waiting before $PHASE"
         sleep 60
         waited=$((waited + 60))
     done
@@ -118,7 +151,7 @@ run_phase() {
     local device="$2" cap="$3" script="$4"
     shift 4
     if [[ ! -f "$DATA_DIR/review_markers/$PHASE.ok" ]]; then
-        echo "run_e00742.sh: no review marker $DATA_DIR/review_markers/$PHASE.ok; stopping" >&2
+        log "run_e00742.sh: no review marker $DATA_DIR/review_markers/$PHASE.ok; stopping"
         exit 5
     fi
     if [[ "$device" == GPU ]]; then
@@ -126,6 +159,8 @@ run_phase() {
     fi
     local start end peak_file
     start="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    PHASE_START="$start"
+    PHASE_DEVICE="$device"
     peak_file="$(mktemp -p "$DATA_DIR" ".peak.XXXXXX")"
     echo "== $PHASE ($device, cap $cap) from $start" | tee -a "$DATA_DIR/run_log.txt"
     systemd-run --user --scope --quiet -p MemoryMax="$cap" -p MemorySwapMax=0 \
@@ -137,12 +172,16 @@ run_phase() {
     local peak
     peak="$(tail -n 1 "$peak_file")"
     rm -f "$peak_file"
-    echo "$PHASE,$device,$start,$end,$seconds,$peak" >>"$TIME_LOG"
+    echo "$PHASE,$device,$start,$end,$seconds,$peak,ok" >>"$TIME_LOG"
+    PHASE_START=""
     echo "== $PHASE done in $seconds s, peak $peak KB" | tee -a "$DATA_DIR/run_log.txt"
 }
 
-run_phase inputs_I CPU "$CAP_INPUTS" e00742_solar_inputs.py --arm I "${SITES[@]}" "${INIT[@]}"
-run_phase inputs_IX CPU "$CAP_INPUTS" e00742_solar_inputs.py --arm IX "${SITES[@]}" "${INIT[@]}"
+for arm in I IX; do
+    run_phase "inputs_$arm" CPU "$CAP_INPUTS" e00742_solar_inputs.py --arm "$arm" "${SITES[@]}" \
+        "${INIT[@]}"
+    rm -rf "${DATA_DIR:?}/fits/$arm" "${DATA_DIR:?}/models/$arm"
+done
 run_phase synthetic CPU "$CAP_SYNTHETIC" e00742_synthetic_check.py
 for arm in I IX P; do
     run_phase "fit_$arm" GPU "$CAP_FIT" e00742_solar_fit.py --arm "$arm" "${FIT[@]}"
@@ -151,6 +190,8 @@ for arm in I IX P; do
     run_phase "export_$arm" CPU "$CAP_EXPORT" e00742_export.py --arm "$arm" "${EXPORT[@]}"
 done
 run_phase score CPU "$CAP_SCORE" e00742_score.py "${SCORE[@]}"
-run_phase charts CPU "$CAP_CHARTS" e00742_charts.py "${CHART[@]}"
+for arm in I IX; do
+    run_phase "charts_$arm" CPU "$CAP_CHARTS" e00742_charts.py --arm "$arm" "${CHART[@]}"
+done
 PHASE=done
 echo "run_e00742.sh: every phase finished" | tee -a "$DATA_DIR/run_log.txt"

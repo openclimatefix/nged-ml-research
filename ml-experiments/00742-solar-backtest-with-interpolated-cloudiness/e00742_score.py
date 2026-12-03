@@ -275,7 +275,8 @@ def edge_report(*, forecasts: dict[str, pl.DataFrame]) -> dict[str, float]:
             valid_time="time",
             value=pl.col("power").cast(pl.Float64),
         )
-        .drop_nulls("value")
+        # Observed power counts where it is finite, as in the scoring truth.
+        .filter(pl.col("value").is_finite())
         .collect()
         .with_columns(trajectory=pl.lit(0))
     )
@@ -832,8 +833,31 @@ def seed_scores(*, rows: pl.DataFrame, fit_dirs: dict[str, Path]) -> pl.DataFram
     return table
 
 
+def verdict(*, fall: float, upper: float, placebo_holds: bool | None) -> str:
+    """Return the pre-registered verdict: the first match in the plan's ordered list.
+
+    Args:
+        fall: The point estimate of the fall in the edge excess from the reference, in percent.
+        upper: The upper end of the 14-day-block interval of the overall daylight CRPS change.
+        placebo_holds: Whether |P - reference| is below half of |arm - reference|; None when no
+            arm P was scored, which the rule treats as a failure.
+
+    Returns:
+        One of `not supported`, `small gain`, `refuted`, `supported`, and `partly supported`.
+    """
+    if upper >= GUARD_POINTS:
+        return "not supported"
+    if fall < EDGE_RULE_FALL_PCT and placebo_holds and upper < 0:
+        return "small gain"
+    if fall < EDGE_RULE_FALL_PCT:
+        return "refuted"
+    if placebo_holds and upper < 0:
+        return "supported"
+    return "partly supported"
+
+
 def decisions(*, table: pl.DataFrame, edge: dict[str, float], arms: list[str]) -> None:
-    """Print the placebo rule and the deliverable rule."""
+    """Print the placebo rule, each family arm's verdict, IX minus I, and the deliverable rule."""
     crps = table.filter(
         (pl.col("metric") == "score")
         & (pl.col("scope") == "all rows")
@@ -844,14 +868,40 @@ def decisions(*, table: pl.DataFrame, edge: dict[str, float], arms: list[str]) -
     lower = dict(zip(crps["arm"], crps["lower"], strict=True))
     print("\nPlacebo rule: the skill change is not separable from training noise when")
     print(f"|P - reference| >= {PLACEBO_SHARE} x |arm - reference| in daylight CRPS.")
+    holds: dict[str, bool | None] = {}
     for arm in (a for a in FAMILY_ARMS if a in change):
         if "P" not in change:
-            print(f"arm {arm}: no arm P scored, rule not applied")
+            holds[arm] = None
+            print(f"arm {arm}: no arm P scored, the placebo is treated as failed")
             continue
-        separable = abs(change["P"]) < PLACEBO_SHARE * abs(change[arm])
+        holds[arm] = abs(change["P"]) < PLACEBO_SHARE * abs(change[arm])
         print(
             f"arm {arm}: change {change[arm]:+.4f}, P {change['P']:+.4f}; "
-            f"separable from training noise: {separable}"
+            f"separable from training noise: {holds[arm]}"
+        )
+    print(
+        f"\nVerdict (first match wins): F = point-estimate fall in the edge excess; U = upper end "
+        f"of the {LEVEL:.3f}% 14-day-block interval of the overall daylight CRPS change."
+    )
+    for arm in (a for a in FAMILY_ARMS if a in change):
+        fall = edge[f"fall_{arm}"]
+        label = verdict(fall=fall, upper=upper[arm], placebo_holds=holds[arm])
+        steps = "met" if fall >= EDGE_RULE_FALL_PCT else "not met"
+        print(
+            f"arm {arm}: F {fall:.1f}%, U {upper[arm]:+.4f}, placebo holds {holds[arm]}; "
+            f"verdict {label}; edge-step claim (F >= {EDGE_RULE_FALL_PCT}%) {steps}"
+        )
+        if not holds[arm]:
+            print(
+                f"arm {arm}: the skill change is not separable from training noise; "
+                "the skill claim is inconclusive whatever its interval"
+            )
+    if "I" in change and "IX" in change:
+        print(
+            "\nArm IX minus arm I (reference values, not tests): fall in the edge excess "
+            f"{edge['fall_IX'] - edge['fall_I']:+.1f} percentage points of the fall; edge excess "
+            f"{edge['IX'] - edge['I']:+.3f} points of capacity; overall daylight CRPS change "
+            f"{change['IX'] - change['I']:+.4f} points of capacity"
         )
     print(
         "\nDeliverable rule: an arm passes when its edge excess falls by "
@@ -940,7 +990,7 @@ def main() -> None:
         default=[f"{r:%Y-%m-%d}" for r in solar_fit.REFITS],
         help="Refit dates of the climatology (a smoke test passes its own).",
     )
-    parser.add_argument("--resamples", type=int, default=40_000)
+    parser.add_argument("--resamples", type=int, default=72_000)
     parser.add_argument("--workers", type=int, default=8)
     args = parser.parse_args()
     paths.SCORE_DIR.mkdir(parents=True, exist_ok=True)

@@ -47,7 +47,13 @@ def check_attributes() -> None:
         "DAYLIGHT_FLOOR_W_M2",
     ):
         assert hasattr(radiation, name), f"ml_core.features._radiation has no {name}"
-    for name in ("resample_ghi", "interpolate_extras", "build_day", "EXTRA_INPUTS"):
+    for name in (
+        "resample_ghi",
+        "interpolate_extras",
+        "build_day",
+        "EXTRA_INPUTS",
+        "INSTANTANEOUS_EXTRAS",
+    ):
         assert hasattr(new, name), f"e00742_solar_inputs has no {name}"
     for name in (
         "INPUTS",
@@ -138,24 +144,28 @@ def index_steps(
 
 
 def check_interpolated_extras() -> None:
-    """Assert that arm IX's interpolation is exact on a linear signal and stays inside its run."""
-    leads = [*range(3, common.THREE_HOURLY_UNTIL_HOURS + 1, 3), *range(150, 349, 6)]
+    """Assert that arm IX anchors each extra right, fits a linear signal, and stays in its run.
+
+    Relative humidity and surface pressure are instantaneous, so their native value is linear in the
+    stamp's own lead, lead 0 included. Longwave and precipitation are means over the window that
+    ends at the stamp, so their native value is linear in the window's midpoint; their lead-0 value
+    is set far off the line, so reading it would fail the check.
+    """
+    leads = [*range(0, common.THREE_HOURLY_UNTIL_HOURS + 1, 3), *range(150, 349, 6)]
     other = INIT + timedelta(days=1)
     rows = []
     for run, offset in ((INIT, 0.0), (other, 1000.0)):
         for lead in leads:
-            end = run + timedelta(hours=lead)
             width = 3 if lead <= common.THREE_HOURLY_UNTIL_HOURS else 6
-            middle_h = lead - width / 2
-            rows.append(
-                {
-                    "init_time": run,
-                    "period_end": end,
-                    **{
-                        name: offset + 2.0 * middle_h + k for k, name in enumerate(new.EXTRA_INPUTS)
-                    },
-                }
-            )
+            values = {}
+            for k, name in enumerate(new.EXTRA_INPUTS):
+                if name in new.INSTANTANEOUS_EXTRAS:
+                    values[name] = offset + 2.0 * lead + k
+                elif lead == 0:
+                    values[name] = 1e6
+                else:
+                    values[name] = offset + 2.0 * (lead - width / 2) + k
+            rows.append({"init_time": run, "period_end": run + timedelta(hours=lead), **values})
     extras = pl.DataFrame(rows)
     half_hours = pl.datetime_range(
         INIT + timedelta(minutes=30),
@@ -167,12 +177,20 @@ def check_interpolated_extras() -> None:
     targets = pl.DataFrame({"init_time": [INIT] * half_hours.len(), "time": half_hours})
     out = new.interpolate_extras(extras=extras, targets=targets).sort("time")
     middle_h = (out["time"] - INIT).dt.total_minutes().to_numpy() / 60.0 - 0.25
-    first, last = leads[0] - 1.5, leads[-1] - 3.0
-    expected_h = np.clip(middle_h, first, last)
     for k, name in enumerate(new.EXTRA_INPUTS):
+        if name in new.INSTANTANEOUS_EXTRAS:
+            expected_h = np.clip(middle_h, leads[0], leads[-1])
+        else:
+            expected_h = np.clip(middle_h, 3 - 1.5, leads[-1] - 3.0)
         worst = float(np.abs(out[name].to_numpy() - (2.0 * expected_h + k)).max())
-        assert worst < 1e-9, f"{name}: interpolation off by {worst} (or the next run leaked in)"
-    print("arm IX extras: linear signal reproduced, ends held, no leak between runs", flush=True)
+        assert worst < 1e-9, (
+            f"{name}: interpolation off by {worst} (wrong anchor or a run leaked in)"
+        )
+    print(
+        "arm IX extras: stamp anchors for the instantaneous pair, window midpoints for the means, "
+        "linear signal reproduced, ends held, no leak between runs",
+        flush=True,
+    )
 
 
 def main() -> None:
