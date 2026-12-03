@@ -47,11 +47,14 @@ decision_rule: >-
   correlation when its size is at least 0.2, any other statistic when its size is at least 5% of the
   series' 99th percentile of absolute value. The hierarchy tests H never vote, because a partner
   can be flipped too (series 2's partner is series 28); they are reported as a consistency check.
-  A flagged event is "confirmed" when at least one voting test, computed over the 7 days before and
-  the 7 days after the placed instant (or the flagged day where no instant can be placed), votes
-  the expected sign on one side and the wrong sign on the other. It is "rejected" when at least one
-  test votes the same sign on both sides and none changes, and "unconfirmed" when no test votes on
-  both sides. A series is judged "flipped from instant t" when an event at t is confirmed, and
+  A flagged event is judged by the tests that vote on both sides, computed over the 7 days before
+  and the 7 days after the placed instant (or the flagged day where no instant can be placed), and
+  restricted to the tests that apply in the pivot's calendar month. It is "confirmed" when at least
+  one test votes on both sides and every such test changes its vote, "rejected" when at least one
+  votes on both sides and none changes, and "unconfirmed" otherwise (no test votes on both sides,
+  or the tests conflict). This rule was tightened after the code review, before the full run: in
+  the reviewer's check on series 28, a single off-season test had confirmed a day that was not a
+  flip. A series is judged "flipped from instant t" when an event at t is confirmed, and
   "flipped over its whole history" when the voting monthly tests take the wrong sign in at least 75%
   of its testable months (a month is testable when at least one test votes in it). A series with
   neither is "consistent", which means only that the tests found no reversal; a series whose voting
@@ -112,30 +115,30 @@ and is left out of every test.
 **Reference tests** fix the expected sign from data other than the series itself. Each is computed
 per calendar month and compared with its expected sign. A test is used for a month only where both
 the series and its reference have at least 10 days of readings in that month, and votes only when
-its statistic is clear of zero, as the decision rule says. Over the 7-day windows either side of a
-flagged event, and over the first week of each series, every test of the series is computed
-whatever the month.
+its statistic is clear of zero, as the decision rule says. The same tests, with the same calendar
+months, are computed over the 7-day windows either side of a flagged event and over the first week
+of each series.
 
 - **D, demand reference (substations, November to February):** the Pearson correlation of the
-  series' half-hourly values with the sum of the MVA Primaries under the same bulk supply point
-  (3, 14, 15, and 26 under Boston; 9, 11, 24, and 25 under Skegness). The MVA sum cannot change sign,
+  series' half-hourly values with the sum of the MVA Primaries under the same bulk supply point (3,
+  14, 15, and 26 under Boston; 9, 11, 24, and 25 under Skegness). The MVA sum cannot change sign,
   and in winter reverse flow is rare, so the expected sign is positive. For a grid supply point the
   MVA Primaries under its one bulk supply point are used.
 - **H, hierarchy (substations, every month):** the correlation with the parent or child substation:
   each Primary with its bulk supply point, each bulk supply point with its grid supply point, and
-  series 12 with series 13. Expected positive. H cannot tell a flip of both members of a pair from no
-  flip, so H alone never fixes a sign.
+  series 12 with series 13. Expected positive. H cannot tell a flip of both members of a pair from
+  no flip, so H alone never fixes a sign.
 - **S, sunshine (substations, April to September, daylight rows):** the correlation of the
   half-hourly anomaly (the value minus the month's mean for that half-hour of the day) with the
-  anomaly of the summed, normalised output of the six metered solar farms. Sunnier days lower the
-  net demand at a substation, so the expected sign is negative.
+  anomaly of the mean normalised output of the metered solar farms that have a reading. Sunnier days
+  lower the net demand at a substation, so the expected sign is negative.
 - **W, wind reference (the MW wind farm, every month):** the correlation with the sum of the two MVA
   wind farms, which cannot change sign. Expected positive.
 - **P1, daylight (solar farms, every month):** the mean over rows with the sun more than 10 degrees
   above the horizon minus the mean over rows with the sun more than 5 degrees below it, at the trial
   area's centre. Expected positive.
-- **P2, other farms (solar farms, every month):** the correlation with the summed, normalised output
-  of the other five solar farms. Expected positive.
+- **P2, other farms (solar farms, every month):** the correlation with the mean normalised output of
+  the other five solar farms. Expected positive.
 - **G, export (biofuel and "other generation", every month):** the median of the readings that are
   not zero. A generator mostly exports, so the expected sign is positive. G is weak, because a site
   that mostly imports for its own load would fail it with a correct sign. A first look at the data
@@ -152,17 +155,19 @@ signals do not work, may be untestable too.
 For each day boundary d, it takes the mean profile by half-hour of the day over the 7 days before d
 (Pb) and the 7 days from d (Pa), and computes the negation ratio |Pa − Pb| / |Pa + Pb|, where |·| is
 the root-mean-square over the 48 half-hours. The ratio is near 0 when the two weeks look alike and
-large when the second week is the negative of the first. A day is flagged when the ratio is at
-least 2 and the root-mean-square of Pb and of Pa are each at least half the series' median absolute
+large when the second week is the negative of the first. A day is flagged when the ratio is at least
+2 and the root-mean-square of Pb and of Pa are each at least half the series' median absolute
 reading (so a near-flat week cannot flag). A ratio of 2 or more needs the two weeks to be close to
-mirror images: a change of level that keeps the sign, such as 5 MW falling to 2.5 MW, gives 0.33. Within a flagged day and the day
-either side, the instant is placed at the half-hour with the largest jump |x(t) − x(t−1)| among
-steps where the reading changes sign and keeps its size to within 25%. Where no step qualifies (a
-flip at night at a solar farm, or in a gap), the event keeps the flagged day as its pivot. Each
-event is then confirmed, rejected, or left unconfirmed by the reference tests over the 7 days
-either side, as the decision rule says. The output for each event is the stamp, the readings either
-side, the reference tests either side, and the proposed fix (negate the series before the
-instant).
+mirror images: a change of level that keeps the sign, such as 5 MW falling to 2.5 MW, gives 0.33.
+Within a flagged day and the day either side, the instant is placed by the best single change of
+sign: with P the mean profile by half-hour over the 7 days that end the day before the flagged day,
+the instant is the half-hour t that minimises the squared misfit of the readings before t to +P and
+of the readings from t to −P. (The code review found that the plan's first rule, the largest
+sign-changing jump, picked natural zero crossings over injected flips.) Where the profile has fewer
+than 5 days, the event keeps the flagged day as its pivot. Each event is then confirmed, rejected,
+or left unconfirmed by the reference tests over the 7 days either side, as the decision rule says.
+The output for each event is the stamp, the readings either side, the reference tests either side,
+and the proposed fix (negate the series before the instant).
 
 **The power check** injects a flip into a copy of each MW series at eight instants, spread evenly
 over its history at least 30 days from either end, by negating every reading before the instant,
@@ -171,13 +176,14 @@ a day within one day of each and whether the reference tests confirm the event. 
 28 is first negated before 2026-11-25 08:30, so its own flip does not count. The false-alarm rate
 is the number of events the detector flags on the real data, apart from series 28's.
 
-**The MVA level-shift check** divides each MVA series by the sum of the other MVA Primaries (for a
-Primary) or by the MW wind farm's absolute output (for a wind farm), takes the 28-day median of
-that ratio before and after each day, and flags a day where the two differ by more than a factor of
-1.5. A flag counts as a persistent level shift only where the ratio over the 90 days before and the
-90 days from the same day also differs, in the same direction, by more than a factor of 1.25, which
-a seasonal change in embedded solar or a few weeks of switching should not produce. The check also
-counts negative readings, which an MVA meter should never report.
+**The MVA level-shift check** compares each MVA series with the sum of the other MVA Primaries (for
+a Primary) or with the MW wind farm's absolute output (for a wind farm). It takes the ratio of the
+series' 28-day sum to the reference's 28-day sum, over days with complete readings, before and after
+each day, and flags a day where the two differ by more than a factor of 1.5. A flag counts as a
+persistent level shift only where the ratio over the 90 days before and the 90 days from the same
+day (each with at least 60 complete days) also differs, in the same direction, by more than a factor
+of 1.25, which a seasonal change in embedded solar or a few weeks of switching should not produce.
+The check also counts negative readings, which an MVA meter should never report.
 
 **The start and the end of each history** are tested and shown. The step detector needs a week
 either side, so it cannot see a flip in a series' first week. The first week of every MW series is

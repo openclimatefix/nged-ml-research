@@ -115,7 +115,6 @@ NEGATION_RATIO_FLAG: Final[float] = 2.0
 PROFILE_SIZE_FLOOR: Final[float] = 0.5
 """A week's profile must have a root-mean-square of at least this share of the series' median
 absolute reading for its day to be flagged."""
-INSTANT_SIZE_TOLERANCE: Final[float] = 0.25
 EVENT_GAP_DAYS: Final[int] = 2
 
 INJECTIONS_PER_SERIES: Final[int] = 8
@@ -126,6 +125,7 @@ LEVEL_WINDOW_DAYS: Final[int] = 28
 LEVEL_SHIFT_FACTOR: Final[float] = 1.5
 PERSISTENCE_WINDOW_DAYS: Final[int] = 90
 PERSISTENCE_FACTOR: Final[float] = 1.25
+MIN_PERSISTENCE_WINDOW_DAYS: Final[int] = 60
 FIRST_WEEK_LEVEL_FACTOR: Final[float] = 2.0
 FIRST_WEEK_COMPARISON_DAYS: Final[int] = 28
 MIN_LEVEL_WINDOW_DAYS: Final[int] = 20
@@ -459,7 +459,13 @@ def monthly_reference_tests(*, frame: pl.DataFrame) -> pl.DataFrame:
 
 
 def window_reference_tests(
-    *, frame: pl.DataFrame, series_id: int, start: dt.datetime, end: dt.datetime, scale: float
+    *,
+    frame: pl.DataFrame,
+    series_id: int,
+    start: dt.datetime,
+    end: dt.datetime,
+    scale: float,
+    month: int,
 ) -> pl.DataFrame:
     """Compute every reference test of one series over one window, ignoring the test's months.
 
@@ -469,6 +475,8 @@ def window_reference_tests(
         start: The window's first stamp (inclusive).
         end: The window's end (exclusive).
         scale: The series' 99th percentile of absolute value, for `vote`.
+        month: The calendar month whose tests apply (a test outside its months is skipped), the
+            month of the event's pivot for both of its windows.
 
     Returns:
         One row per test with at least `MIN_WINDOW_DAYS` days of rows in the window: `test`,
@@ -477,7 +485,7 @@ def window_reference_tests(
     window = frame.filter(pl.col("time").is_between(start, end, closed="left"))
     records: list[dict[str, object]] = []
     for test in reference_tests():
-        if test.series_id != series_id:
+        if test.series_id != series_id or month not in test.months:
             continue
         rows = _test_rows(frame=window, test=test)
         n_days = rows["day"].n_unique()
@@ -566,11 +574,25 @@ def _rms(array: np.ndarray) -> np.ndarray:
         return np.sqrt(np.nanmean(array**2, axis=1))
 
 
-def negation_ratios(*, values: pl.DataFrame) -> pl.DataFrame:
+def size_floor_of(*, values: pl.DataFrame) -> float:
+    """Return the step detector's size floor for one series, from its whole history.
+
+    Args:
+        values: `time` and `x` for one series.
+
+    Returns:
+        `PROFILE_SIZE_FLOOR` times the series' median absolute reading.
+    """
+    median = values["x"].abs().median()
+    return 0.0 if median is None else PROFILE_SIZE_FLOOR * float(median)  # ty: ignore[invalid-argument-type]
+
+
+def negation_ratios(*, values: pl.DataFrame, size_floor: float) -> pl.DataFrame:
     """Compute the step detector's negation ratio for every day boundary of one series.
 
     Args:
         values: `time` and `x` for one series, on the full half-hour grid.
+        size_floor: The series' floor from `size_floor_of` over its whole history.
 
     Returns:
         One row per day with both windows usable: `day`, `ratio`, `rms_before`, `rms_after`,
@@ -584,7 +606,6 @@ def negation_ratios(*, values: pl.DataFrame) -> pl.DataFrame:
     after = np.where(usable, after, np.nan)
     with np.errstate(invalid="ignore", divide="ignore"):
         ratio = _rms(after - before) / _rms(after + before)
-    size_floor = PROFILE_SIZE_FLOOR * float(values["x"].abs().median())  # ty: ignore[invalid-argument-type]
     rms_before = _rms(before)
     rms_after = _rms(after)
     frame = pl.DataFrame(
@@ -597,14 +618,15 @@ def negation_ratios(*, values: pl.DataFrame) -> pl.DataFrame:
     ).filter(pl.Series(values=complete))
     return frame.with_columns(
         size_floor=pl.lit(size_floor),
-        flagged=(pl.col("ratio") >= NEGATION_RATIO_FLAG)
+        flagged=pl.col("ratio").is_finite()
+        & (pl.col("ratio") >= NEGATION_RATIO_FLAG)
         & (pl.col("rms_before") >= size_floor)
         & (pl.col("rms_after") >= size_floor),
     )
 
 
 def flagged_events(*, ratios: pl.DataFrame) -> pl.DataFrame:
-    """Group flagged days less than `EVENT_GAP_DAYS` apart into events.
+    """Group flagged days at most `EVENT_GAP_DAYS` apart into events.
 
     Args:
         ratios: The output of `negation_ratios`.
@@ -638,36 +660,56 @@ def flagged_events(*, ratios: pl.DataFrame) -> pl.DataFrame:
 
 
 def place_instant(*, values: pl.DataFrame, peak_day: dt.datetime) -> dict[str, object]:
-    """Place a flagged event's instant at its largest clean sign-changing step.
+    """Place a flagged event's instant by the best single change from the old sign to the new.
 
-    The step is searched from the day before `peak_day` to the end of the day after it. A step
-    counts when both readings are present, half an hour apart, of opposite sign, and of sizes
-    within `INSTANT_SIZE_TOLERANCE` of each other.
+    The reference profile P is the mean by half-hour of the day over the `WINDOW_DAYS` days that
+    end the day before `peak_day`, so it carries the sign the series had before the event. Every
+    half-hour t from the day before `peak_day` to the end of the day after it is a candidate. The
+    instant is the t that minimises the squared misfit of the readings before t to +P and of the
+    readings from t to -P, over the same search window.
 
     Args:
         values: `time` and `x` for one series, on the full half-hour grid.
         peak_day: The event's day of largest negation ratio.
 
     Returns:
-        `instant` (the stamp of the first reading after the step), `reading_before`, and
-        `reading_after`, each None when no step qualifies.
+        `instant` (the stamp of the first reading with the new sign), `reading_before` (the last
+        reading before it), and `reading_after` (the reading at it), each None when fewer than
+        `MIN_WINDOW_DAYS` days build the profile or no reading falls in the search window.
     """
-    window = values.filter(
+    empty: dict[str, object] = {"instant": None, "reading_before": None, "reading_after": None}
+    reference_end = peak_day - dt.timedelta(days=1)
+    reference = values.filter(
         pl.col("time").is_between(
-            peak_day - dt.timedelta(days=1), peak_day + dt.timedelta(days=2), closed="left"
+            reference_end - dt.timedelta(days=WINDOW_DAYS), reference_end, closed="left"
         )
-    ).with_columns(previous=pl.col("x").shift(1))
-    larger = pl.max_horizontal(pl.col("x").abs(), pl.col("previous").abs())
-    steps = window.filter(
-        pl.col("x").is_not_null()
-        & pl.col("previous").is_not_null()
-        & (pl.col("x").sign() * pl.col("previous").sign() < 0)
-        & ((pl.col("x").abs() - pl.col("previous").abs()).abs() <= INSTANT_SIZE_TOLERANCE * larger)
-    ).with_columns(jump=(pl.col("x") - pl.col("previous")).abs())
-    if steps.height == 0:
-        return {"instant": None, "reading_before": None, "reading_after": None}
-    best = steps.sort("jump", descending=True).row(0, named=True)
-    return {"instant": best["time"], "reading_before": best["previous"], "reading_after": best["x"]}
+    ).with_columns(half_hour=pl.col("time").dt.hour() * 2 + pl.col("time").dt.minute() // 30)
+    if reference.drop_nulls("x")["time"].dt.truncate("1d").n_unique() < MIN_WINDOW_DAYS:
+        return empty
+    profile = reference.group_by("half_hour").agg(profile=pl.col("x").mean())
+    search = (
+        values.filter(
+            pl.col("time").is_between(reference_end, peak_day + dt.timedelta(days=2), closed="left")
+        )
+        .with_columns(half_hour=pl.col("time").dt.hour() * 2 + pl.col("time").dt.minute() // 30)
+        .join(profile, on="half_hour", how="left", maintain_order="left")
+        .sort("time")
+        .drop_nulls(["x", "profile"])
+    )
+    if search.height == 0:
+        return empty
+    x = search["x"].to_numpy()
+    reference_profile = search["profile"].to_numpy()
+    old_sign_misfit = np.concatenate([[0.0], np.cumsum((x - reference_profile) ** 2)])
+    new_sign_misfit = np.concatenate([[0.0], np.cumsum((x + reference_profile) ** 2)])
+    # Split k puts readings 0..k-1 on the old sign and k..n-1 on the new sign.
+    cost = old_sign_misfit + (new_sign_misfit[-1] - new_sign_misfit)
+    k = int(np.argmin(cost[1:-1])) + 1 if search.height > 1 else 0
+    return {
+        "instant": search["time"][k],
+        "reading_before": float(x[k - 1]) if k > 0 else None,
+        "reading_after": float(x[k]),
+    }
 
 
 def series_values(*, frame: pl.DataFrame, series_id: int) -> pl.DataFrame:
@@ -699,18 +741,22 @@ def judge_event(
 
     Returns:
         The outcome, and for a confirmed event the side ("before" or "after") on which the
-        changing tests vote the wrong sign, or "mixed" when they disagree about the side.
+        changing tests vote the wrong sign, or "mixed" when they disagree about the side. An event
+        is confirmed when at least one test votes on both sides and every such test changes its
+        vote, rejected when at least one votes on both sides and none changes, and unconfirmed
+        otherwise (no test votes on both sides, or the tests conflict).
     """
     both = before.join(after, on="test", suffix="_after").filter(
         (pl.col("vote") != 0) & (pl.col("vote_after") != 0)
     )
     changed = both.filter(pl.col("vote") != pl.col("vote_after"))
-    if changed.height > 0:
+    unchanged = both.height - changed.height
+    if changed.height > 0 and unchanged == 0:
         wrong_before = (changed["vote"] < 0).all()
         wrong_after = (changed["vote_after"] < 0).all()
         side = "before" if wrong_before else "after" if wrong_after else "mixed"
         return "confirmed", side
-    if both.height > 0:
+    if unchanged > 0 and changed.height == 0:
         return "rejected", None
     return "unconfirmed", None
 
@@ -732,13 +778,26 @@ def judge_instant(
     """
     window = dt.timedelta(days=WINDOW_DAYS)
     before = window_reference_tests(
-        frame=frame, series_id=series_id, start=pivot - window, end=pivot, scale=scale
+        frame=frame,
+        series_id=series_id,
+        start=pivot - window,
+        end=pivot,
+        scale=scale,
+        month=pivot.month,
     )
     after = window_reference_tests(
-        frame=frame, series_id=series_id, start=pivot, end=pivot + window, scale=scale
+        frame=frame,
+        series_id=series_id,
+        start=pivot,
+        end=pivot + window,
+        scale=scale,
+        month=pivot.month,
     )
     outcome, side = judge_event(before=before, after=after)
-    return before.join(after, on="test", how="full", suffix="_after"), outcome, side
+    tests = before.join(after, on="test", how="full", suffix="_after").with_columns(
+        test=pl.coalesce("test", "test_after")
+    )
+    return tests, outcome, side
 
 
 def step_detector(*, frame: pl.DataFrame) -> tuple[pl.DataFrame, pl.DataFrame]:
@@ -756,7 +815,7 @@ def step_detector(*, frame: pl.DataFrame) -> tuple[pl.DataFrame, pl.DataFrame]:
     events: list[dict[str, object]] = []
     for series in MW_SERIES:
         values = series_values(frame=frame, series_id=series)
-        ratios = negation_ratios(values=values)
+        ratios = negation_ratios(values=values, size_floor=size_floor_of(values=values))
         all_ratios.append(ratios.with_columns(series_id=pl.lit(series, dtype=pl.Int32)))
         for event in flagged_events(ratios=ratios).iter_rows(named=True):
             placed = place_instant(values=values, peak_day=event["peak_day"])
@@ -826,7 +885,12 @@ def edge_window_tests(*, frame: pl.DataFrame) -> pl.DataFrame:
         }
         for window, (start, end, ratio) in windows.items():
             tests = window_reference_tests(
-                frame=frame, series_id=series, start=start, end=end, scale=scales[series]
+                frame=frame,
+                series_id=series,
+                start=start,
+                end=end,
+                scale=scales[series],
+                month=start.month if window == "first_week" else KNOWN_FLIP_INSTANT.month,
             )
             parts.append(
                 tests.with_columns(
@@ -881,6 +945,7 @@ def injection_check(*, frame: pl.DataFrame) -> pl.DataFrame:
                 .alias(name)
             )
         values = series_values(frame=corrected, series_id=series)
+        size_floor = size_floor_of(values=values)
         for instant in _injection_instants(values=values):
             copy = corrected.filter(
                 pl.col("time").is_between(instant - margin, instant + margin)
@@ -888,7 +953,19 @@ def injection_check(*, frame: pl.DataFrame) -> pl.DataFrame:
                 pl.when(pl.col("time") < instant).then(-pl.col(name)).otherwise(name).alias(name)
             )
             copy_values = copy.select("time", x=pl.col(name))
-            ratios = negation_ratios(values=copy_values)
+            if copy_values["x"].count() == 0:
+                records.append(
+                    {
+                        "series_id": series,
+                        "instant": instant,
+                        "flagged": False,
+                        "peak_ratio_near": None,
+                        "outcome": None,
+                        "found": False,
+                    }
+                )
+                continue
+            ratios = negation_ratios(values=copy_values, size_floor=size_floor)
             day = instant.replace(hour=0, minute=0)
             near = ratios.filter(
                 pl.col("day").is_between(day - dt.timedelta(days=1), day + dt.timedelta(days=1))
@@ -953,7 +1030,8 @@ def mva_level_shifts(*, frame: pl.DataFrame) -> tuple[pl.DataFrame, pl.DataFrame
     daily = (
         frame.group_by("day")
         .agg(
-            *(pl.col(col(s)).mean() for s in (*MVA_SERIES, MW_WIND)),
+            *(pl.col(col(s)).mean() for s in MVA_SERIES),
+            pl.col(col(MW_WIND)).abs().mean(),
             *(pl.col(col(s)).count().alias(f"n_{s}") for s in (*MVA_SERIES, MW_WIND)),
         )
         .sort("day")
@@ -967,7 +1045,7 @@ def mva_level_shifts(*, frame: pl.DataFrame) -> tuple[pl.DataFrame, pl.DataFrame
             reference = pl.sum_horizontal([pl.col(col(s)) for s in others])
             ok = pl.all_horizontal([complete[s] for s in (series, *others)])
         else:
-            reference = pl.col(col(MW_WIND)).abs()
+            reference = pl.col(col(MW_WIND))
             ok = complete[series] & complete[MW_WIND]
         base = daily.select(
             "day",
@@ -981,6 +1059,9 @@ def mva_level_shifts(*, frame: pl.DataFrame) -> tuple[pl.DataFrame, pl.DataFrame
         )
         shift = pl.col(f"ratio_after_{short}") / pl.col(f"ratio_before_{short}")
         long_shift = pl.col(f"ratio_after_{long}") / pl.col(f"ratio_before_{long}")
+        long_complete = (pl.col(f"n_before_{long}") >= MIN_PERSISTENCE_WINDOW_DAYS) & (
+            pl.col(f"n_after_{long}") >= MIN_PERSISTENCE_WINDOW_DAYS
+        )
         up = (pl.col("shift") > LEVEL_SHIFT_FACTOR) & (pl.col("long_shift") > PERSISTENCE_FACTOR)
         down = (pl.col("shift") < 1 / LEVEL_SHIFT_FACTOR) & (
             pl.col("long_shift") < 1 / PERSISTENCE_FACTOR
@@ -992,7 +1073,7 @@ def mva_level_shifts(*, frame: pl.DataFrame) -> tuple[pl.DataFrame, pl.DataFrame
                 pl.col(f"ratio_after_{short}").alias("ratio_after"),
                 series_id=pl.lit(series, dtype=pl.Int32),
                 shift=shift,
-                long_shift=long_shift,
+                long_shift=pl.when(long_complete).then(long_shift),
             ).with_columns(
                 flagged=(pl.col("shift") > LEVEL_SHIFT_FACTOR)
                 | (pl.col("shift") < 1 / LEVEL_SHIFT_FACTOR),
