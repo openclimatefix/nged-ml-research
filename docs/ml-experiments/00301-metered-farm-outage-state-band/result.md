@@ -60,6 +60,17 @@ production_status: not-for-production
 adopted_in: none
 ---
 
+**The plant forecast in this experiment's outage count steps at 09, 12, and 15 UTC, because the
+shortwave behind it holds the clear-sky index of the ECMWF ensemble flat across each window.** The
+step-held shortwave reaches this experiment through experiment 224's ensemble member tables. No
+forecast was fitted; only the outage label, which compares power with the plant forecast, is
+affected. In a one-year solar backtest, [experiment
+742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) found that inputs held flat in
+each window make a solar forecast jump at those hours, and it could not detect a change in daylight
+CRPS when the inputs were interpolated in time instead: the change was within the retraining noise
+of about ±0.05 points of capacity. This experiment was not rerun with interpolated inputs, so
+whether its outage count would change is untested.
+
 **Outages of the six metered solar farms are too rare in the scored year to test an availability
 state, so the experiment stopped at its stop rule without fitting any model.** National Grid
 Electricity Distribution (NGED) meters six solar farms, labelled A to F here. We asked whether a

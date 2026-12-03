@@ -97,6 +97,16 @@ production_status: not-for-production
 adopted_in: none
 ---
 
+**The solar inputs of this experiment step at 09, 12, and 15 UTC, because the shortwave behind them
+holds the clear-sky index of the ECMWF ensemble flat across each window.**
+`e00293_members.build_farm` builds that shortwave. The plant shapes built from the ensemble
+shortwave for each tilt and clip setting step. In a one-year solar backtest, [experiment
+742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) found that inputs held flat in
+each window make a solar forecast jump at those hours, and it could not detect a change in daylight
+CRPS when the inputs were interpolated in time instead: the change was within the retraining noise
+of about ±0.05 points of capacity. This experiment was not rerun with interpolated inputs, so its
+solar forecasts may show the same steps, and whether its scores would change is untested.
+
 **Changing the plant's panel tilt from 35 to 20 degrees fixes most of its winter over-prediction on
 clear half-hours, but the forecast band as a whole does not improve, and a higher or softer power
 cap does nothing, so the plant's shape is not what limits the upper tail of the band.** National

@@ -84,6 +84,18 @@ advice:
     penalty and 0.012 below it at a penalty of 100 (C2 and the Checks).
 ---
 
+**The ensemble rows of this experiment's side check step at 09, 12, and 15 UTC, because the
+shortwave behind them holds the clear-sky index of the ECMWF ensemble flat across each window.**
+`e00218_ens.farm_ens_rows` builds that shortwave. Only the check that reruns the fold-1 plants on
+the ensemble mean at leads of 12 to 36 hours is affected; the main fits use CAMS irradiance. In a
+one-year solar backtest, [experiment
+742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) found that inputs held flat in
+each window make a solar forecast jump at those hours, and it could not detect a change in daylight
+CRPS when the inputs were interpolated in time instead: the change was within the retraining noise
+of about ±0.05 points of capacity. This experiment was not rerun with interpolated inputs, so its
+ensemble-driven plant outputs may show the same steps, and whether its scores would change is
+untested.
+
 **Giving each of the six metered solar farms its own plant parameters barely improves the fit, so the
 plant is probably not what limits it; the sunshine data is the likelier source.** NGED meters the
 output of six solar farms in its trial area, which this page labels A to F. We asked whether a plant

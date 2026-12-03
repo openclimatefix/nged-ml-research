@@ -85,6 +85,17 @@ advice:
     alone, because the plant alone overstates the neural network's gain by about a tenth of that
     gain (Figure 1).
 ---
+**The solar inputs of this experiment step at 09, 12, and 15 UTC, because the shortwave behind them
+holds the clear-sky index of the ECMWF ensemble flat across each window.** The step-held shortwave
+reaches this experiment through experiment 224's ensemble member tables. Every arm reads the
+ensemble shortwave and the plant's unit response from those tables. In a one-year solar backtest,
+[experiment 742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) found that inputs
+held flat in each window make a solar forecast jump at those hours, and it could not detect a change
+in daylight CRPS when the inputs were interpolated in time instead: the change was within the
+retraining noise of about ±0.05 points of capacity. This experiment was not rerun with interpolated
+inputs, so its solar forecasts may show the same steps, and whether its scores would change is
+untested.
+
 **A linear quantile regression on the lagged power and the ensemble spread scores within 0.5% of the
 neural network of experiment 243, so the network was not needed.** National Grid Electricity
 Distribution (NGED) meters six solar farms, labelled A to F. [Experiment

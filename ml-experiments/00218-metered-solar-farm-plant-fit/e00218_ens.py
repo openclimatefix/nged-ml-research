@@ -10,6 +10,7 @@ The ensemble mean exists at forecast time, unlike CAMS irradiance (about 2 days 
 temperature (about 5 days late) that the main fit used.
 """
 
+import warnings
 from datetime import timedelta
 from pathlib import Path
 from typing import Final
@@ -67,7 +68,24 @@ def ensemble_means(*, cell: int, first: pl.Series) -> pl.DataFrame:
 
 
 def farm_ens_rows(*, row: dict[str, float | str], scored_times: pl.Series) -> pl.DataFrame:
-    """Build one farm's half-hourly sun and sky from the ensemble means at its scored times."""
+    """Deprecated: holds the clear-sky index flat in each ENS window, so shortwave steps at edges.
+
+    The half-hourly shortwave is the window mean times cos(zenith) over the mean cos(zenith) in the
+    window, so a solar forecast trained on it jumps at 09, 12, and 15 UTC. Use
+    `ml_core.features._radiation._resample_radiation` instead. Experiment 742 measured the jumps:
+    <https://openclimatefix.github.io/nged-ml-research/ml-experiments/00742-solar-backtest-with-interpolated-cloudiness/result/>
+
+    Build one farm's half-hourly sun and sky from the ensemble means at its scored times.
+    """
+    warnings.warn(
+        message=(
+            "e00218_ens.farm_ens_rows holds the clear-sky index of ECMWF ENS shortwave "
+            "flat in each window; use ml_core.features._radiation._resample_radiation "
+            "(experiment 742)."
+        ),
+        category=DeprecationWarning,
+        stacklevel=2,
+    )
     periods = (
         pl.DataFrame({"time": scored_times})
         .with_columns(

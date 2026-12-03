@@ -126,6 +126,18 @@ code: ml-experiments/00436-joint-scenarios-across-demand-wind-solar-and-leads/
 production_status: not-for-production
 adopted_in: none
 ---
+**The solar-farm forecasts in this experiment step at 09, 12, and 15 UTC, and at 6-hour window edges
+beyond 144 hours of lead, because the shortwave behind them holds the clear-sky index of the ECMWF
+ensemble flat across each window.** The step-held shortwave reaches this experiment through
+experiment 430's stored forecasts and member arrays. The solar marginals, their ensemble ranks, and
+every joint score that includes the solar farms are affected; the demand and wind marginals are not.
+In a one-year solar backtest, [experiment
+742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) found that inputs held flat in
+each window make a solar forecast jump at those hours, and it could not detect a change in daylight
+CRPS when the inputs were interpolated in time instead: the change was within the retraining noise
+of about ±0.05 points of capacity. This experiment was not rerun with interpolated inputs, so its
+solar forecasts may show the same steps, and whether its scores would change is untested.
+
 > **Erratum (experiment 625, 2026-11-07).** The joint-block scores on this page are void. The
 > scoring script built each joint vector with `transpose(1, 0, 2).reshape(N_MEMBERS, -1)`, which put
 > the node axis in front of the member axis, so every "member" of the joint block mixed members and

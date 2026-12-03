@@ -54,6 +54,18 @@ take_home_message: >-
   sunny days is still too low, so use the 10 to 14 day solar band with care.
 production_status: not-for-production
 ---
+**The solar inputs of this experiment step at 09, 12, and 15 UTC, and at 6-hour window edges beyond
+144 hours of lead, because the shortwave behind them holds the clear-sky index of the ECMWF ensemble
+flat across each window.** `e00666_solar_inputs.build_day` builds that shortwave. The same function
+also holds the ensemble-mean longwave radiation, precipitation, relative humidity, and surface
+pressure flat in each window, and the physics-lite power and cell temperature inherit the shortwave
+steps; the wind forecasts are not affected. In a one-year solar backtest, [experiment
+742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) found that inputs held flat in
+each window make a solar forecast jump at those hours, and it could not detect a change in daylight
+CRPS when the inputs were interpolated in time instead: the change was within the retraining noise
+of about ±0.05 points of capacity. This experiment was not rerun with interpolated inputs, so its
+solar forecasts may show the same steps, and whether its scores would change is untested.
+
 **The year-long backtest is complete.** `wind.parquet` and `solar.parquet` hold forecasts for 365
 daily origins. Both neural networks score sensibly at every lead out to 14 days, and solar at days
 10 to 14 is only slightly better than climatology. The files are private (they hold the time series

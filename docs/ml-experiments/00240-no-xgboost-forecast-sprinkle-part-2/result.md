@@ -98,6 +98,17 @@ production_status: candidate
 adopted_in: none
 ---
 
+**The solar inputs of this experiment's solar arms step at 09, 12, and 15 UTC, because the shortwave
+behind them holds the clear-sky index of the ECMWF ensemble flat across each window.** The step-held
+shortwave reaches this experiment through experiment 224's ensemble member tables. Only the solar
+arms and their experiment 224 references are affected; the wind arms are not. In a one-year solar
+backtest, [experiment 742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) found
+that inputs held flat in each window make a solar forecast jump at those hours, and it could not
+detect a change in daylight CRPS when the inputs were interpolated in time instead: the change was
+within the retraining noise of about ±0.05 points of capacity. This experiment was not rerun with
+interpolated inputs, so its solar forecasts may show the same steps, and whether its scores would
+change is untested.
+
 **Take-home.** For solar farms, XGBoost helps most when it predicts the spread around the mean
 forecast of a
 physics-based solar plant model (a model that turns weather forecasts into farm output). The solar

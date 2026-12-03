@@ -104,6 +104,17 @@ production_status: candidate
 adopted_in: none
 ---
 
+**The solar inputs of this experiment step at 09, 12, and 15 UTC, and at 6-hour window edges beyond
+144 hours of lead, because the shortwave behind them holds the clear-sky index of the ECMWF ensemble
+flat across each window.** The step-held shortwave reaches this experiment through experiment 310's
+ensemble tables. Every arm reads the ensemble shortwave and the clear-sky index from those tables.
+In a one-year solar backtest, [experiment
+742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) found that inputs held flat in
+each window make a solar forecast jump at those hours, and it could not detect a change in daylight
+CRPS when the inputs were interpolated in time instead: the change was within the retraining noise
+of about ±0.05 points of capacity. This experiment was not rerun with interpolated inputs, so its
+solar forecasts may show the same steps, and whether its scores would change is untested.
+
 **Giving the mixture-density head of the solar-farm forecast more inputs does not lower its quantile
 score at any lead from 1 to 10 days. It lowers only the 0.99 pinball loss (the loss on the upper
 tail), by about 5% at days 3 to 7.** National Grid Electricity

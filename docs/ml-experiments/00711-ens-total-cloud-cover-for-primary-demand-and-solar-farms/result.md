@@ -102,6 +102,18 @@ production_status: not-for-production
 adopted_in: none
 ---
 
+**The solar-farm inputs of this experiment step at 09, 12, and 15 UTC, and at 6-hour window edges
+beyond 144 hours of lead, because the shortwave behind them holds the clear-sky index of the ECMWF
+ensemble flat across each window.** `e00711_solar_inputs.build_day` builds that shortwave. The same
+function also holds the ensemble-mean longwave radiation, precipitation, relative humidity, and
+surface pressure flat in each window; the cloud cover is interpolated, and the Primary demand arms
+are outside this note. In a one-year solar backtest, [experiment
+742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) found that inputs held flat in
+each window make a solar forecast jump at those hours, and it could not detect a change in daylight
+CRPS when the inputs were interpolated in time instead: the change was within the retraining noise
+of about ±0.05 points of capacity. This experiment was not rerun with interpolated inputs, so its
+solar forecasts may show the same steps, and whether its scores would change is untested.
+
 **Result: `inconclusive`. The experiment found no detectable gain from the ECMWF ensemble's forecast
 of total cloud cover, at the statistical precision these data allow.** We asked whether a forecast
 of cloud cover helps two forecasts that already use the weather. The first forecast is the power

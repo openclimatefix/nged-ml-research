@@ -107,6 +107,17 @@ production_status: not-for-production
 adopted_in: none
 ---
 
+**The ensemble rows of this experiment step at 09, 12, and 15 UTC, because the shortwave behind them
+holds the clear-sky index of the ECMWF ensemble flat across each window.** The step-held shortwave
+reaches this experiment through experiment 224's ensemble member tables. The scored rows and its
+baselines are affected; the CAMS past-weather training rows are not. In a one-year solar backtest,
+[experiment 742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) found that inputs
+held flat in each window make a solar forecast jump at those hours, and it could not detect a change
+in daylight CRPS when the inputs were interpolated in time instead: the change was within the
+retraining noise of about ±0.05 points of capacity. This experiment was not rerun with interpolated
+inputs, so its solar forecasts may show the same steps, and whether its scores would change is
+untested.
+
 **A neural network trained only for the tails beats XGBoost at the 0.99 quantile by 30%, but H5 from
 experiment 275 is slightly better than the tail network, and most of the gain comes from the
 physical power model underneath.** National Grid Electricity Distribution (NGED) meters the output

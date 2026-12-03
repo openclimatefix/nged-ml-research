@@ -119,6 +119,17 @@ production_status: not-for-production
 adopted_in: none
 ---
 
+**The solar inputs of this experiment step at 09, 12, and 15 UTC, and at 6-hour window edges beyond
+144 hours of lead, because the shortwave behind them holds the clear-sky index of the ECMWF ensemble
+flat across each window.** `e00430_members.build_farm` builds that shortwave, and the networks also
+read experiment 310's ensemble tables. Every solar arm takes its shortwave from these inputs. In a
+one-year solar backtest, [experiment
+742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) found that inputs held flat in
+each window make a solar forecast jump at those hours, and it could not detect a change in daylight
+CRPS when the inputs were interpolated in time instead: the change was within the retraining noise
+of about ±0.05 points of capacity. This experiment was not rerun with interpolated inputs, so its
+solar forecasts may show the same steps, and whether its scores would change is untested.
+
 **A one-pass neural network on the ensemble mean and spread is not beaten by any richer design we
 tested for the six metered solar farms.** National Grid Electricity Distribution (NGED) meters the
 farms, which are labelled A to F here. A 51-member ensemble weather forecast ("the ensemble") drives

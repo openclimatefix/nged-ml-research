@@ -25,6 +25,7 @@ experiment 218's `output` to float precision.
 """
 
 import os
+import warnings
 from datetime import timedelta
 from typing import Final
 
@@ -226,7 +227,26 @@ def build_day(
     speed_p: np.ndarray,
     extras: pl.DataFrame,
 ) -> pl.DataFrame:
-    """Return the rows with the 18 inputs filled for daylight half-hours that have a stamp."""
+    """Deprecated: holds the clear-sky index flat in each ENS window, so shortwave steps at edges.
+
+    The half-hourly shortwave is the window mean times cos(zenith) over the mean cos(zenith) in the
+    window, so a solar forecast trained on it jumps at 09, 12, and 15 UTC. The function also holds
+    the ensemble-mean longwave radiation, precipitation, relative humidity, and surface pressure
+    flat in each window, which adds to the jumps. Use
+    `ml_core.features._radiation._resample_radiation` instead. Experiment 742 measured the jumps:
+    <https://openclimatefix.github.io/nged-ml-research/ml-experiments/00742-solar-backtest-with-interpolated-cloudiness/result/>
+
+    Return the rows with the 18 inputs filled for daylight half-hours that have a stamp.
+    """
+    warnings.warn(
+        message=(
+            "e00666_solar_inputs.build_day holds the clear-sky index of ECMWF ENS shortwave "
+            "flat in each window; use ml_core.features._radiation._resample_radiation "
+            "(experiment 742)."
+        ),
+        category=DeprecationWarning,
+        stacklevel=2,
+    )
     ready = rows.filter(pl.col("daylight") & pl.col("idx").is_not_null())
     idx = ready["idx"].to_numpy()
     prev = ready["previous_idx"].fill_null(ready["idx"]).to_numpy()

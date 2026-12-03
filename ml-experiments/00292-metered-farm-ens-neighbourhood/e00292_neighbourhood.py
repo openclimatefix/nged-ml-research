@@ -14,6 +14,7 @@ is reported and skipped.
 """
 
 import os
+import warnings
 from datetime import UTC, datetime, timedelta
 from typing import Final
 
@@ -103,7 +104,24 @@ def sun_grid(*, latitude: float, longitude: float) -> pl.DataFrame:
 
 
 def build_farm(*, site: str, row: dict, cells_in_store: set[int]) -> dict[str, object]:  # noqa: PLR0915
-    """Write one farm's summaries and return its cell-availability report."""
+    """Deprecated: holds the clear-sky index flat in each ENS window, so shortwave steps at edges.
+
+    The half-hourly shortwave is the window mean times cos(zenith) over the mean cos(zenith) in the
+    window, so a solar forecast trained on it jumps at 09, 12, and 15 UTC. Use
+    `ml_core.features._radiation._resample_radiation` instead. Experiment 742 measured the jumps:
+    <https://openclimatefix.github.io/nged-ml-research/ml-experiments/00742-solar-backtest-with-interpolated-cloudiness/result/>
+
+    Write one farm's summaries and return its cell-availability report.
+    """
+    warnings.warn(
+        message=(
+            "e00292_neighbourhood.build_farm holds the clear-sky index of ECMWF ENS shortwave "
+            "flat in each window; use ml_core.features._radiation._resample_radiation "
+            "(experiment 742)."
+        ),
+        category=DeprecationWarning,
+        stacklevel=2,
+    )
     centre = nearest_cell(
         latitude=row["latitude"], longitude=row["longitude"], cells=cells_in_store
     )

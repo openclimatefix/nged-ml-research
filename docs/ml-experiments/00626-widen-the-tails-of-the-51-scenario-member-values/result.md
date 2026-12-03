@@ -111,6 +111,18 @@ production_status: not-for-production
 adopted_in: none
 ---
 
+**The solar-farm forecasts in this experiment step at 09, 12, and 15 UTC, and at 6-hour window edges
+beyond 144 hours of lead, because the shortwave behind them holds the clear-sky index of the ECMWF
+ensemble flat across each window.** The step-held shortwave reaches this experiment through
+experiment 436's scenarios, whose solar marginals and ranks came from experiment 310's ensemble
+tables and experiment 430's member arrays. The solar results and every score over all nodes are
+affected; the demand and wind results are not. In a one-year solar backtest, [experiment
+742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) found that inputs held flat in
+each window make a solar forecast jump at those hours, and it could not detect a change in daylight
+CRPS when the inputs were interpolated in time instead: the change was within the retraining noise
+of about ±0.05 points of capacity. This experiment was not rerun with interpolated inputs, so its
+solar forecasts may show the same steps, and whether its scores would change is untested.
+
 **Rescaling the 51 scenario values (the 51 values per series and half-hour that the forecast hands
 to a power-flow study) with a separate upper and lower factor (arm D) brought demand's q05 and q95
 exceedance to the registered 4% to 6% bar in every lead band, but not wind's or solar's.** Demand's

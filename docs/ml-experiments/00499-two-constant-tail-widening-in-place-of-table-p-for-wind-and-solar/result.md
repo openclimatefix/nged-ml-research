@@ -97,6 +97,18 @@ advice:
     them; its share above q99 differs from table P's by +1.25 points (per-farm bullet in Results).
 ---
 
+**The solar forecasts in this experiment step at 09, 12, and 15 UTC, and at 6-hour window edges
+beyond 144 hours of lead, because the shortwave behind them holds the clear-sky index of the ECMWF
+ensemble flat across each window.** The step-held shortwave reaches this experiment through
+experiment 461's stored forecasts, which were trained on experiment 310's ensemble tables and
+experiment 430's member arrays. Only the solar family is affected; the wind family is not. In a
+one-year solar backtest, [experiment
+742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) found that inputs held flat in
+each window make a solar forecast jump at those hours, and it could not detect a change in daylight
+CRPS when the inputs were interpolated in time instead: the change was within the retraining noise
+of about ±0.05 points of capacity. This experiment was not rerun with interpolated inputs, so its
+solar forecasts may show the same steps, and whether its scores would change is untested.
+
 **Two constants per farm tune the wind and solar tails about as well as table P on the stored
 forecasts, but the stored year is too short to prove it.** Table P is the recalibration of
 [experiment 450](../00450-wind-upper-tail-check-with-table-p-and-sweep/result.md) and [experiment

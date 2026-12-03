@@ -131,6 +131,17 @@ production_status: not-for-production
 adopted_in: none
 ---
 
+**The solar-farm forecast in Part 2 of this experiment steps at 09, 12, and 15 UTC, because the
+shortwave behind it holds the clear-sky index of the ECMWF ensemble flat across each window.** The
+step-held shortwave reaches this experiment through experiment 243's stored forecast, built on
+experiment 224's ensemble member tables. The same solar forecast is used in every arm, so the
+contrasts between arms do not depend on it; Part 1 uses no generator forecast. In a one-year solar
+backtest, [experiment 742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) found
+that inputs held flat in each window make a solar forecast jump at those hours, and it could not
+detect a change in daylight CRPS when the inputs were interpolated in time instead: the change was
+within the retraining noise of about ±0.05 points of capacity. This experiment was not rerun with
+interpolated inputs, so whether its absolute costs would change is untested.
+
 **Masking the load shifts that a label-free detector finds lowers curtailment cost by about a third
 when the forecast is judged against the normal running arrangement, but not when it is judged against
 the power the electricity network carried.** A load shift is demand moved from one substation to

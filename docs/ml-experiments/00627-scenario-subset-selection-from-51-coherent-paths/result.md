@@ -169,6 +169,18 @@ production_status: not-for-production
 adopted_in: none
 ---
 
+**The solar-farm forecasts in this experiment step at 09, 12, and 15 UTC, and at 6-hour window edges
+beyond 144 hours of lead, because the shortwave behind them holds the clear-sky index of the ECMWF
+ensemble flat across each window.** The step-held shortwave reaches this experiment through
+experiment 436's scenarios, whose solar marginals and ranks came from experiment 310's ensemble
+tables and experiment 430's member arrays. The solar and net-demand selection rules, and every score
+that includes the solar farms, are affected. In a one-year solar backtest, [experiment
+742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) found that inputs held flat in
+each window make a solar forecast jump at those hours, and it could not detect a change in daylight
+CRPS when the inputs were interpolated in time instead: the change was within the retraining noise
+of about ±0.05 points of capacity. This experiment was not rerun with interpolated inputs, so its
+solar forecasts may show the same steps, and whether its scores would change is untested.
+
 **We asked which 3, 5, or 10 of 51 forecast scenarios NGED should run by hand, and found that
 choosing 5 by rank on one measure beats choosing 5 at random but still misses the extremes.** At 10
 scenarios the mismatch fell below 10% of the range for every rule we tried; we did not test 6 to 9.
