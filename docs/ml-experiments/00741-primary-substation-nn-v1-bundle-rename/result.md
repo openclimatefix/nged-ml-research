@@ -36,16 +36,16 @@ best_arm: >-
   The renamed bundle `bundles/drop/2026-10`; 52 of 52 copied files byte-identical, and the bundle's
   reference check passes.
 headline: >-
-  The 2026-10 bundle is re-exported with the component named `primary_substation_nn_v1`; all 52
-  weight, standardiser, knot, and fixture files are byte-identical to experiment 727's, and every
-  JSON value is unchanged apart from the renames.
+  The bundle of the October 2026 refit is re-exported with the component named
+  `primary_substation_nn_v1`; all 52 weight, standardiser, offset-knot, and fixture files are
+  byte-identical to experiment 727's, and every JSON value is unchanged apart from the renames.
 lessons: >-
   A rename of a bundle's component needs no re-export of the numbers: copy the files byte for byte
-  and rewrite only the JSON keys, the paths, and the hashes. The rename's first draft assumed that
-  `network_name` was a top-level key of `config.json`; it sits under `shared`.
+  and rewrite only the JSON keys, the paths, and the SHA-256 hashes. The layout of the source
+  bundle's JSON has to be read first: `network_name` sits under `shared` in `config.json`.
 take_home_message: >-
   Production can read the demand forecaster for the 16 primary substations under its new name,
-  Primary substation neural net v1, from a new bundle whose forecasts are exactly those of the old
+  Primary substation neural net v1, from a new bundle whose numbers are exactly those of the old
   bundle: every weight and test file is a byte-for-byte copy. Only folder names, configuration
   keys, and the recipe name changed.
 advice:
@@ -60,20 +60,27 @@ production_status: candidate
 adopted_in: none
 ---
 
-**Status: finished.** The production repository renames the step-5 demand neural network, which it
-serves for the 16 primary substations (Primaries), to Primary substation neural net v1, with the
-identifier `primary_substation_nn_v1`. We asked whether the 2026-10 bundle of [experiment
-727](../00727-step-5-bundle-format-2-re-export/result.md) could be re-exported under the new name
-without changing any number. A bundle is the directory of weights, standardisers (the means and
-standard deviations that scale each input column), configuration, and test fixtures (stored inputs
-and outputs that production's code must reproduce) that production reads to run the neural
-network. We copied every file of the old bundle and renamed only folders, keys, and the recipe
-name. Every one of the 52 copied files is a byte-for-byte copy, and no other value changed.
+**Status: finished.** The production repository,
+[nged-substation-forecast](https://github.com/openclimatefix/nged-substation-forecast), is renaming
+the demand neural network it serves for the 16 primary substations ("Primaries") from the "step-5
+network" (step 5 of the ladder of components that [experiment
+677](../00677-building-up-the-candidate-demand-network-one-component-at-a-time/result.md) built) to
+Primary substation neural net v1, with the identifier `primary_substation_nn_v1`. Production reads
+the neural network from a bundle: a directory of weights (the learned numbers of the neural
+network), standardisers (the means and standard deviations that scale each input column),
+configuration files, and test fixtures (stored inputs and outputs that production's code must
+reproduce). We asked whether the bundle of the October 2026 monthly refit, which [experiment
+727](../00727-step-5-bundle-format-2-re-export/result.md) exported, could be re-exported under the
+new name without changing any number. We copied every file of that bundle and changed only folder
+names, JSON keys, and the `kind` field of `manifest.json`. All 52 copied files have the same SHA-256
+hash as their source, and no other value changed.
 
 **Supported: the renamed bundle holds exactly the numbers of experiment 727's bundle.** The bundle
 is at `data/ml-experiments/00741-primary-substation-nn-v1-bundle-rename/bundles/drop/2026-10`
-(96 MiB). Experiment 727's bundle stays where it was, unchanged, because production still reads it
-until the renamed loader merges.
+(96.1 MiB). Experiment 727's bundle stays where it was, unchanged, because production reads it
+until the renamed loader of [PR #1707 (Serve the step-5 neural-network demand forecast for the 16
+Primaries in the live service)](https://github.com/openclimatefix/nged-substation-forecast/pull/1707)
+merges.
 
 ## What changed
 
@@ -97,40 +104,43 @@ until the renamed loader merges.
 
 | Check | Result |
 |---|---|
-| Copied files with the SHA-256 of their source file (`e00741_verify.py`) | 52 of 52 (41 Parquet, 5 JSON, 3 `.npz`, 3 `.pt`; 96.1 MiB) |
+| Copied files with the SHA-256 of their source file (`e00741_verify.py`) | 52 of 52 (41 Parquet tables, 5 JSON files other than `config.json` and `manifest.json`, 3 numpy `.npz` and 3 PyTorch `.pt` weight files; 96.1 MiB) |
 | The same comparison with `cmp`, outside the verify script | 52 identical, 0 differ |
 | `config.json` and `manifest.json` values, types, and key order against the source with the renames applied | equal |
 | `sha256` listing of the new manifest against the files on disk | every file listed, every hash matches |
 | Folder names and component keys that still contain `step5` | none |
-| The bundle's `reference_check.py`, all stages | passed in 8 s; raw outputs within 2.6e-6, every other stage 0 |
+| The bundle's `reference_check.py`, all stages | passed in 8 s; largest absolute difference 2.6e-6 in the raw network outputs, and zero difference at every other stage |
 | Experiment 727's manifest hash before and after the run | unchanged |
 
 - **The verify script was shown to fail on a broken bundle.** On a scratch copy with one flipped
   byte in `seed1.npz` and one changed value in `config.json`, it reported both and exited with
   status 1.
-- **A fresh code review found three faults before the first run, and all three were fixed.** The
-  rename assumed `network_name` at the top level of `config.json` (it sits under `shared`); the
-  verify script made the same assumption; and the first draft overwrote the source's `code_sha256`
-  entry for `reference_check.py`. The source's `code_sha256` is now kept unchanged, and this
-  experiment's code hashes sit under `rename_reexport`.
+- **A fresh code review found three faults before the first run, and all three were fixed.**
+  `e00741_rename.py` and `e00741_verify.py` both assumed that `network_name` was a top-level key of
+  `config.json`, where it sits under `shared`. The first draft of `e00741_rename.py` also overwrote
+  the source's `code_sha256` entry for `reference_check.py`. The source's `code_sha256` is now kept
+  unchanged, and this experiment's code hashes sit under `rename_reexport`.
 - The reference check's raw-output error of 2.6e-6 is the difference between the stored outputs of
   a graphics-processing-unit pass and this check's pass on the central processing unit, as in
   experiment 727.
-- No forecast is scored, so the checks on the median minus the mean, on the error of the median
-  forecast, and the audit triggers do not apply.
+- No forecast is scored, so the forecast-quality checks that other write-ups list here (the median
+  forecast minus the mean forecast per site, and the error of the median forecast) do not apply, and
+  no audit trigger can fire.
 
 ## Method
 
 - **Architecture.** Unchanged from experiment 727: the neural network reads 60 input columns and
-  outputs a mixture of three Gaussian distributions, whose cumulative distribution function is
-  bisected at 13 quantile levels. Its three seeds' weights come from arm B of [experiment
+  outputs a mixture of three Gaussian distributions. Each of the 13 quantiles is found by bisection
+  of the mixture's cumulative distribution function.
+- **Weights.** The three seeds' weights come from arm B of [experiment
   704](../00704-cams-free-inference-for-the-primaries-step-5-network/result.md), refitted at
-  2026-10-01, which sets the two previous-day CAMS irradiance columns to zero.
+  2026-10-01. Arm B sets the two previous-day irradiance columns of the Copernicus Atmosphere
+  Monitoring Service (CAMS) to zero.
 - **Training regime.** No training.
 - **Export.** `e00741_rename.py` copies every file except `manifest.json`, `config.json`,
   `README.md`, and `reference_check.py` with `shutil.copyfile`, into the renamed folders. It
-  rewrites the two JSON files with only the renames listed above, builds the bundle in a `.partial`
-  folder, and renames the folder on success.
+  rewrites the two JSON files with only the renames listed above, builds the bundle in a temporary
+  folder with the suffix `.partial`, and renames the folder on success.
 - **Measurement.** `e00741_verify.py` re-derives the expected JSON from the source by its own code,
   compares the serialised JSON (so a change of type or key order fails), compares each copied
   file's SHA-256 with its source's, and checks the new manifest's hashes against the disk. The
