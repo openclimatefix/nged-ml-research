@@ -21,7 +21,8 @@ Primary substations, 4 supply points).
 **Boston and Skegness together have 19 half-hours beyond 0.9 times their earlier maximum export in
 the scored year, and more than 100 per node only at half that maximum.** The scored year runs from
 2025-07-02 to 2026-06-30. The figure counts export and import in separate panels, and also plots
-Bicker Fen, which is not scored. Source: [experiment
+Bicker Fen, which is not scored and whose export and import panels are swapped, because experiment
+84 drew Bicker Fen's stored readings before the sign repair. Source: [experiment
 84](../../00084-substation-limit-curtailment-cost-worked-example/result.md).
 
 ## Does it work?
@@ -145,10 +146,15 @@ added.
   times ([experiment
   84](../../00084-substation-limit-curtailment-cost-worked-example/result.md)). Re-check if the
   forecast lead window or the stored forecast sets change.
-- **Check the sign of each node.** Boston and Skegness are inferred as import-positive, Bicker Fen's
-  sign is unconfirmed, and Walpole's is unknown, so the metric excludes them ([experiment
-  84](../../00084-substation-limit-curtailment-cost-worked-example/result.md)). A wrong sign swaps
-  export and import. Re-check when NGED supplies the signs.
+- **Read every node as import-positive, now that the signs are checked.** [Experiment 739 (a
+  sign-flip audit of NGED's metered
+  series)](../../00739-sign-flip-audit-of-nged-metered-series/result.md) found that Boston,
+  Skegness, and Walpole follow NGED's convention, in which positive is power flowing towards
+  end-users. Bicker Fen follows the convention too once its stored readings carry the sign repair,
+  which the stored tables have done since 2026-12-03. Walpole's sign rests on its summer test alone,
+  because its winter test rarely votes. [Experiment
+  84](../../00084-substation-limit-curtailment-cost-worked-example/result.md) excluded Bicker Fen
+  and Walpole on the signs known at the time. A wrong sign swaps export and import.
 - **Store the 0.01 and 0.99 quantiles, and score tails with `studies.tail_calibration`.** The stored
   sets of experiment 48 stop at 0.95, so the tail table could not be read at 0.99 ([experiment
   83](../../00083-curtailment-cost-and-tail-calibration-worked-example/result.md)). Later sets store

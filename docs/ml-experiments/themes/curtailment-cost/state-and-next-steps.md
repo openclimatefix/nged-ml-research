@@ -106,9 +106,12 @@ Experiment 97 scores the later forecast.
   idea that NGED curtails early to keep headroom is the maintainer's unconfirmed understanding, and
   the questions for NGED are collected in [issue
   #1318](https://github.com/openclimatefix/nged-substation-forecast/issues/1318).
-- **Are the NGED baseline and the signs of the nodes right?** The baseline comes from the same
-  unconfirmed understanding. Boston and Skegness are inferred as import-positive, Bicker Fen's sign
-  is unconfirmed, and Walpole's is unknown, so the metric excludes both.
+- **Is the NGED baseline right?** The baseline comes from the same unconfirmed understanding. The
+  signs of the nodes are settled: [Experiment 739 (a sign-flip audit of NGED's metered
+  series)](../../00739-sign-flip-audit-of-nged-metered-series/result.md) found all four nodes
+  import-positive, with Bicker Fen read from the stored tables that carry the sign repair, and with
+  Walpole resting on its summer test alone. Experiment 84 excluded Bicker Fen and Walpole on the
+  signs known at the time.
 
 ## Next experiments
 
