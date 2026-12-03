@@ -41,6 +41,10 @@ count
   MVA Primaries; established).
 - **A negative value at an MVA series is a fault between the meter and us**, not an export
   (`PowerTimeSeries` field description) (code).
+- **Series 28 (Bicker Fen 132kV, D1) has the wrong sign before 2026-11-25 08:30 UTC, and no other
+  series was found reversed.** The convention, the fix, and the earlier results it affects are on
+  [sign convention and flipped signs](sign-convention-and-flipped-signs.md) (exp 739; every
+  series; established for series 28, provisional for the rest).
 - **GSPs and BSPs are not clean demand.** The GSPs are dominated by generation, and the BSPs sum the
   trial Primaries ([data-processing page](../data-processing.md#decide-which-rows-are-demand); exp
   103; 2 GSPs, 2 BSPs; established).
