@@ -86,6 +86,15 @@ code: ml-experiments/00033-best-guess-architecture-vs-production/
 
 # Experiment 33: does the best-guess architecture beat production, N1, and `manual_heuristic`?
 
+**Update (2026-12-03): after this experiment ran, [experiment 739 (a sign-flip audit of NGED's
+metered series)](../00739-sign-flip-audit-of-nged-metered-series/result.md) found that series 28
+(Bicker Fen 132kV, one of this page's grid supply points) was stored with a flipped sign before the
+half-hour stamped 2026-11-25 08:30 UTC.** The flipped sign is likely to have adversely affected
+every result on this page that uses Bicker Fen's readings. This experiment has not been re-run. The
+[background page on the sign convention and flipped
+signs](../background/sign-convention-and-flipped-signs.md) describes the flip, the fix, and some of
+the other experiments the flip affects.
+
 We asked whether our best-guess forecasting design beats the design now in production (the stored
 `xgboost_baseline`), a single-step model (N1), and a simple baseline (`manual_heuristic`), for
 demand, solar, and wind. The best guess is N1 plus a 14-day correction for Primary substation

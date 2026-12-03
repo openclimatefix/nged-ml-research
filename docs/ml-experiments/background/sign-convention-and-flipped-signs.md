@@ -1,12 +1,13 @@
 # Sign convention and flipped signs
 
-**One stored series has the wrong sign: Bicker Fen 132kV (series 28, D1) before the half-hour
-stamped 2026-11-25 08:30 UTC.** A search of every other series found no reversal, though a few
-series cannot be tested. This page states the sign convention, the one known flip and its fix, the
-earlier results that the flip affects, and how to check a sign. Reverse flow, where a correctly
-signed reading is negative, is covered by [reverse flow at the signed-MW
-Primaries](reverse-flow-at-signed-mw-primaries.md) and [reverse flow at the MVA
-Primaries](reverse-flow-at-mva-primaries.md).
+**NGED's history of one series has the wrong sign: Bicker Fen 132kV (series 28, D1) before the
+half-hour stamped 2026-11-25 08:30 UTC. The stored tables have carried the repair since their
+rebuild on 2026-12-03.** A
+search of every other series found no reversal, though a few series cannot be tested. This page
+states the sign convention, the one known flip and its fix, the earlier results that the flip
+affects, and how to check a sign. Reverse flow, where a correctly signed reading is negative, is
+covered by [reverse flow at the signed-MW Primaries](reverse-flow-at-signed-mw-primaries.md) and
+[reverse flow at the MVA Primaries](reverse-flow-at-mva-primaries.md).
 
 ## The convention
 
@@ -26,31 +27,33 @@ Primaries](reverse-flow-at-mva-primaries.md).
 
 ## Bicker Fen 132kV (series 28, D1): flipped until 2026-11-25 08:30 UTC
 
-- **Series 28's stored history before 2026-11-25 08:30 UTC is the negative of the true flow.** The
-  stored values step from -91.5 MW (stamped 08:00) to +89.4 MW (stamped 08:30), where NGED's stored
-  history joins its new feed. Independent reference tests give the wrong sign in all 58 testable
-  months before that instant, and series 28's first week is wrong too, so the flip runs from the
-  start of the history ([experiment 739](../00739-sign-flip-audit-of-nged-metered-series/result.md))
-  (exp 739; series 28, whole history; established).
-- **Negate series 28 before that instant only for a table or cache built before 2026-12-03.** The
-  workstation's power tables were rebuilt on 2026-12-03 with the production fix, [PR #1731 (Negate
-  series 28's power before 2026-11-25 08:30 UTC at
-  ingestion)](https://github.com/openclimatefix/nged-substation-forecast/pull/1731), so the
-  negation step on the [data-processing page](../data-processing.md#series-and-units) is no longer
-  needed for tables read after that date. A cache built earlier still carries the old sign (docs;
-  exp 740; workstation tables; established).
-- **Training the lag-enabled network on the wrong sign of series 28 made no detectable difference
-  to its forecasts.** Over the 12 monthly refits of the one-year backtest, the CRPS of the network
-  trained on the right sign minus the CRPS of the network trained on the wrong sign was -0.064
-  points of capacity at series 28 (interval -0.450 to +0.320) and +0.026 at series 27 (-0.365 to
-  +0.347), and the two seeds disagreed in sign at series 28. Experiment 669's scores for the two
-  grid supply points therefore stand ([experiment
+- **NGED's history of series 28 before 2026-11-25 08:30 UTC is the negative of the true flow.** The
+  unrepaired values step from -91.5 MW (stamped 08:00) to +89.4 MW (stamped 08:30), where NGED's
+  stored history joins its new feed. Independent reference tests give the wrong sign in all 58
+  testable months before that instant, and series 28's first week is wrong too, so the flip runs
+  from the start of the history ([experiment
+  739](../00739-sign-flip-audit-of-nged-metered-series/result.md)) (exp 739; series 28, whole
+  history; established).
+- **The stored tables carry the repair, so read series 28 as stored.** [PR #1731 (Negate series 28's
+  power before 2026-11-25 08:30 UTC at
+  ingestion)](https://github.com/openclimatefix/nged-substation-forecast/pull/1731) negates series
+  28's readings before that instant at ingestion. The raw and cleaned power tables were rebuilt with
+  the repair at about 16:14 UTC on 2026-12-03. A cached table or stored prediction made before that
+  rebuild still holds the flipped series ([data-processing
+  page](../data-processing.md#series-and-units)) (docs; data checked 2026-12-03).
+- **Retraining the lag-enabled neural network on the right sign of series 28 gave no change in
+  forecast skill that a one-year backtest could detect.** Over the 12 monthly refits, the continuous
+  ranked probability score (CRPS) of the neural network trained on the right sign minus that of the
+  neural network trained on the wrong sign was -0.064 points of capacity at series 28 (97.5% interval
+  -0.450 to +0.320) and +0.026 at series 27 (-0.365 to +0.347), and the two seeds disagreed in sign
+  at series 28. The one-year backtest's scores for the two grid supply points (experiment 669) are
+  therefore not shown to be wrong ([experiment
   740](../00740-gsp-retrain-after-series-28-sign-repair/result.md)) (exp 740; 2 grid supply points,
   12 monthly refits, 2 seeds; provisional).
 - **Re-read any earlier result that used series 28's sign.** These results were computed on the
-  flipped history. The list comes from a search of the write-ups for Bicker Fen, D1, and series 28,
-  plus two pages found by a reviewer, so a write-up that names only "the bulk and grid supply
-  points" may be missing:
+  flipped history. The list comes from a search of every write-up for Bicker Fen, D1, series 28,
+  "grid supply point", and "GSP", with each match read in context, so a write-up that refers to
+  Bicker Fen in other words may still be missing:
     - [Experiment 27](../00027-pvlive-lags-in-stage2-gsp-demand/result.md) found its "sign check
       failed": on summer middays its delta correlated with PV_Live at +0.45 at Bicker Fen and -0.26
       at Walpole.
@@ -73,23 +76,46 @@ Primaries](reverse-flow-at-mva-primaries.md).
       that it assumed the sign convention without checking it.
     - Experiments [3](../00003-era5-trained-stage1a-vs-ens-trained-demand/result.md),
       [5](../00005-lag-placement-stage1b-vs-stage2-demand/result.md),
+      [6](../00006-stage1a-demand-input-feature-sweep/result.md),
+      [8](../00008-lag-summaries-in-stage2-calibrator-demand/result.md),
+      [9](../00009-cams-trained-stage1a-vs-era5-trained-demand/result.md),
+      [11](../00011-school-term-and-return-to-work-columns-stage1a-demand/result.md),
+      [13](../00013-primary-demand-against-stored-baselines/result.md),
+      [14](../00014-cams-trained-stage1-with-stage0-ens-correction-demand/result.md),
+      [18](../00018-staged-chain-vs-n1-serving-latency-lag-anomalies-demand/result.md),
+      [21](../00021-error-correction-variants-bsp-gsp-demand/result.md),
+      [24](../00024-pooling-groupings-demand-xgboost/result.md),
+      [25](../00025-price-change-features-stage1-demand/result.md),
       [28](../00028-pvlive-forecast-in-stage2-gsp-demand/result.md),
+      [30](../00030-lagged-power-feature-sets-primary-demand/result.md),
+      [31](../00031-embedded-pv-features-primary-demand/result.md),
+      [32](../00032-substation-fingerprints-pooled-demand/result.md),
+      [33](../00033-best-guess-architecture-vs-production/result.md),
+      [34](../00034-retraining-cadence-and-cheap-proxies-demand/result.md),
+      [35](../00035-lead-weighted-quantile-blend-of-stored-models/result.md),
       [36](../00036-hierarchy-aware-bsp-gsp-forecasts/result.md),
+      [48](../00048-weekly-retraining-confirmation-and-extension-demand-generators/result.md),
+      [80](../00080-bm0-zero-base-margin-xgboost-quantile-models/result.md),
       [87](../00087-bg2-best-guess-assembled-with-drop-one-ablations/result.md),
+      [97](../00097-cal1-post-hoc-recalibration-of-bg2-quantiles-tails/result.md),
+      [102](../00102-simp1-simplifying-the-bg2-best-guess-before-production/result.md),
       [415](../00415-pooled-mixture-density-network-at-bulk-and-grid-supply-points/result.md),
       [426](../00426-mdn-neighbouring-primaries-graph-and-bottom-up-design/result.md),
       [475](../00475-recipe-on-bulk-and-grid-supply-points-against-pooled-plain-network/result.md),
       [564](../00564-pooled-primary-bsp-gsp-m2-reduced/result.md),
+      [570](../00570-price-encoder-part-1-known-answer-test-and-pretrained-stack/result.md),
       [619](../00619-bsp-gsp-lag-enabled-network-for-the-bake-off/result.md),
       [633](../00633-bakeoff-final-test-bg2-and-lag-enabled-bsp-gsp-network/result.md),
       [668](../00668-documentation-of-the-one-year-backtest-files-models-training-and-performance/result.md),
       [669](../00669-one-year-backtest-of-the-lag-network-at-bulk-and-grid-supply-points/result.md),
-      and [683](../00683-walk-forward-calibration-of-the-quantile-bands-in-the-one-year-backtest-files/result.md)
+      and
+      [683](../00683-walk-forward-calibration-of-the-quantile-bands-in-the-one-year-backtest-files/result.md)
       fit, score, or check the readings of Bicker Fen, one of the 4 bulk and grid supply points, and
       each carries an update note.
 
-  Whether each conclusion changes has not been checked (exp 3, 5, 27, 28, 36, 84, 87, 103, 386, 415,
-  426, 475, 506, 564, 604, 611, 619, 622, 629, 633, 668, 669, 683, 739; series 28; unchecked).
+  Whether each conclusion changes has not been checked (exp 3, 5, 6, 8, 9, 11, 13, 14, 18, 21, 24,
+  25, 27, 28, 30, 31, 32, 33, 34, 35, 36, 48, 80, 84, 87, 97, 102, 103, 386, 415, 426, 475, 506,
+  564, 570, 604, 611, 619, 622, 629, 633, 668, 669, 683, 739; series 28; unchecked).
 - **Series 28's hierarchy check could not catch the flip.** Skegness bulk supply point (series 2,
   D13) correlates negatively with series 28, which is equally consistent with either series being
   flipped. A sign check needs a reference that cannot be flipped

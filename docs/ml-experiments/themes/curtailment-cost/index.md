@@ -145,10 +145,19 @@ added.
   times ([experiment
   84](../../00084-substation-limit-curtailment-cost-worked-example/result.md)). Re-check if the
   forecast lead window or the stored forecast sets change.
-- **Check the sign of each node.** Boston and Skegness are inferred as import-positive, Bicker Fen's
-  sign is unconfirmed, and Walpole's is unknown, so the metric excludes them ([experiment
-  84](../../00084-substation-limit-curtailment-cost-worked-example/result.md)). A wrong sign swaps
-  export and import. Re-check when NGED supplies the signs.
+- **Read every node as import-positive, now that the signs are checked.** [Experiment 739 (a
+  sign-flip audit of NGED's metered
+  series)](../../00739-sign-flip-audit-of-nged-metered-series/result.md) found that Boston,
+  Skegness, and Walpole follow NGED's convention, in which positive is power flowing towards
+  end-users, as far as its tests can see. Bicker Fen's history was flipped before 2026-11-25 08:30
+  UTC, and the stored tables have carried the repair since 2026-12-03. Walpole's sign rests on its
+  summer test, which gives the expected sign in all 32 voting months; its winter demand test votes
+  in only 5 of 29 winter months, 3 of them wrong, and a reversal lasting one winter would go unseen.
+  [Experiment 84](../../00084-substation-limit-curtailment-cost-worked-example/result.md) excluded
+  Walpole and did not score Bicker Fen. Experiment 84 gave Bicker Fen a sign of +1, which matched
+  the flipped readings it read, so a re-run on the repaired tables needs -1. A cached table or
+  stored forecast made before the rebuild still holds the flipped series. A wrong sign swaps export
+  and import.
 - **Store the 0.01 and 0.99 quantiles, and score tails with `studies.tail_calibration`.** The stored
   sets of experiment 48 stop at 0.95, so the tail table could not be read at 0.99 ([experiment
   83](../../00083-curtailment-cost-and-tail-calibration-worked-example/result.md)). Later sets store

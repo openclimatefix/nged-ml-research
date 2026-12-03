@@ -72,6 +72,15 @@ code: ml-experiments/00030-lagged-power-feature-sets-primary-demand/
 
 # Which lagged power columns lower the error of Primary substation demand forecasts?
 
+**Update (2026-12-03): after this experiment ran, [experiment 739 (a sign-flip audit of NGED's
+metered series)](../00739-sign-flip-audit-of-nged-metered-series/result.md) found that series 28
+(Bicker Fen 132kV, one of this page's grid supply points) was stored with a flipped sign before the
+half-hour stamped 2026-11-25 08:30 UTC.** The flipped sign is likely to have adversely affected
+every result on this page that uses Bicker Fen's readings. This experiment has not been re-run. The
+[background page on the sign convention and flipped
+signs](../background/sign-convention-and-flipped-signs.md) describes the flip, the fix, and some of
+the other experiments the flip affects.
+
 We asked which earlier readings of power, taken at the same time of day in previous weeks or years,
 lower the error of a demand forecast for Primary substations (substations that step power down to
 the local distribution network). We gave a single-step model 3 lags, the 6 weekly lags, the 7 annual

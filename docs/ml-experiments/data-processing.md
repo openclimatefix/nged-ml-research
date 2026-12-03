@@ -68,21 +68,24 @@ of two bulk supply points into the bulk supply point's reading: reading the magn
 or converting it with a fitted sign scored within 0.03 points at one bulk supply point and 0.02 to
 0.03 points better with the sign at the other, where Stickney (D12) has reverse flow. Provisional.
 
-**Negate series 28 (Bicker Fen 132kV, a grid supply point) before the half-hour stamped
-2026-11-25 08:30 UTC only when reading a table or cache built before 2026-12-03 (experiments; high
-confidence).** NGED's history of series 28 before that instant has the wrong sign: the stored values
-step from -91.5 MW to +89.4 MW at the instant, and the reference tests give the wrong sign in all 58
-months before it in which a test voted. [PR #1731 (Negate series 28's power before 2026-11-25 08:30
-UTC at ingestion)](https://github.com/openclimatefix/nged-substation-forecast/pull/1731) makes the
-fix at ingestion, and the workstation's power tables were rebuilt with it on 2026-12-03. Drop the
-negation step for tables read after that date. A cache built before it still carries the old sign,
-so check a cache's build date before reusing it. Retraining the lag-enabled demand network at the 2
-grid supply points on the right sign made no detectable difference to its CRPS at either grid
-supply point, so the earlier backtest's scores for series 27 and 28 stand. No other MW series
-showed a reversal, but three cannot be tested by reference: series 12 (Wrangle T1) and two
-anonymised customer meters. Evidence: [experiment
-739](00739-sign-flip-audit-of-nged-metered-series/result.md), which searched every stored half-hour
-of every series up to 2026-12-03, and [experiment
+**Read series 28 (Bicker Fen 132kV, a grid supply point) as stored, because the stored tables carry
+its sign repair (experiments; high confidence).** NGED's history of series 28 before the half-hour
+stamped 2026-11-25 08:30 UTC has the wrong sign: the unrepaired values step from -91.5 MW to +89.4
+MW at that instant, and the reference tests give the wrong sign in all 58 months before it in which
+a test voted. [PR #1731 (Negate series 28's power before 2026-11-25 08:30 UTC at
+ingestion)](https://github.com/openclimatefix/nged-substation-forecast/pull/1731) negates those
+readings at ingestion. The raw and cleaned power tables were rebuilt with the repair at about 16:14
+UTC on 2026-12-03, so the stored reading at 08:00 is +91.5 MW, beside +89.4 MW at 08:30. A cached
+table or stored prediction made from the tables before that rebuild still holds the flipped series,
+so rebuild the cache or prediction before reusing it with series 28. No other MW series showed a
+reversal, but three cannot be tested by reference: series 12 (Wrangle T1) and two anonymised
+customer meters. Evidence: [experiment 739](00739-sign-flip-audit-of-nged-metered-series/result.md),
+which searched every stored half-hour of every series up to 2026-12-03.
+
+**Retraining the lag-enabled demand neural network at the 2 grid supply points on the right sign of
+series 28 gave no change in the continuous ranked probability score (CRPS) that a one-year backtest
+could detect (experiment 740; provisional).** The one-year backtest's scores for series 27 and 28
+(experiment 669) are therefore not shown to be wrong. Evidence: [experiment
 740](00740-gsp-retrain-after-series-28-sign-repair/result.md), which retrained on both signs.
 
 **Read power through the cleaned table, and read the raw table only when the question is about
