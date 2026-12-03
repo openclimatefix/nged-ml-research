@@ -36,8 +36,9 @@ The reference page [What is on disk](what-is-on-disk.md) says where each data se
 
 ## Four facts that have cost experiments time
 
-- **Series 28 (Bicker Fen 132kV) is stored with the wrong sign before 2026-11-25 08:30 UTC.**
-  Negate it until the production fix is in the stored tables
+- **The stored tables carry series 28's sign repair, but results and caches made before the
+  rebuild hold the flipped sign.** Series 28 is Bicker Fen 132kV, and the flip covers its readings
+  before 2026-11-25 08:30 UTC. The tables were rebuilt at about 16:14 UTC on 2026-12-03
   ([sign convention and flipped signs](sign-convention-and-flipped-signs.md)).
 - **The `TimeSeriesMetadata` table has 33 rows, and 32 series carry data.** Count 32 series; do not
   change 32 to 33 ([NGED power telemetry](nged-power-telemetry.md#the-series)).

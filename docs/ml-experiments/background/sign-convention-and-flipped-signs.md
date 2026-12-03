@@ -1,12 +1,13 @@
 # Sign convention and flipped signs
 
-**One stored series has the wrong sign: Bicker Fen 132kV (series 28, D1) before the half-hour
-stamped 2026-11-25 08:30 UTC.** A search of every other series found no reversal, though a few
-series cannot be tested. This page states the sign convention, the one known flip and its fix, the
-earlier results that the flip affects, and how to check a sign. Reverse flow, where a correctly
-signed reading is negative, is covered by [reverse flow at the signed-MW
-Primaries](reverse-flow-at-signed-mw-primaries.md) and [reverse flow at the MVA
-Primaries](reverse-flow-at-mva-primaries.md).
+**NGED's history of one series has the wrong sign: Bicker Fen 132kV (series 28, D1) before the
+half-hour stamped 2026-11-25 08:30 UTC. The stored tables have carried the repair since their
+rebuild on 2026-12-03.** A
+search of every other series found no reversal, though a few series cannot be tested. This page
+states the sign convention, the one known flip and its fix, the earlier results that the flip
+affects, and how to check a sign. Reverse flow, where a correctly signed reading is negative, is
+covered by [reverse flow at the signed-MW Primaries](reverse-flow-at-signed-mw-primaries.md) and
+[reverse flow at the MVA Primaries](reverse-flow-at-mva-primaries.md).
 
 ## The convention
 
@@ -26,16 +27,20 @@ Primaries](reverse-flow-at-mva-primaries.md).
 
 ## Bicker Fen 132kV (series 28, D1): flipped until 2026-11-25 08:30 UTC
 
-- **Series 28's stored history before 2026-11-25 08:30 UTC is the negative of the true flow.** The
-  stored values step from -91.5 MW (stamped 08:00) to +89.4 MW (stamped 08:30), where NGED's stored
-  history joins its new feed. Independent reference tests give the wrong sign in all 58 testable
-  months before that instant, and series 28's first week is wrong too, so the flip runs from the
-  start of the history ([experiment 739](../00739-sign-flip-audit-of-nged-metered-series/result.md))
-  (exp 739; series 28, whole history; established).
-- **Negate series 28 before that instant until the production fix is in the stored tables.** The
-  step is on the [data-processing page](../data-processing.md#series-and-units), and the production
-  fix is [PR #1731 (Negate series 28's power before 2026-11-25 08:30 UTC at
-  ingestion)](https://github.com/openclimatefix/nged-substation-forecast/pull/1731) (docs).
+- **NGED's history of series 28 before 2026-11-25 08:30 UTC is the negative of the true flow.** The
+  unrepaired values step from -91.5 MW (stamped 08:00) to +89.4 MW (stamped 08:30), where NGED's
+  stored history joins its new feed. Independent reference tests give the wrong sign in all 58
+  testable months before that instant, and series 28's first week is wrong too, so the flip runs
+  from the start of the history ([experiment
+  739](../00739-sign-flip-audit-of-nged-metered-series/result.md)) (exp 739; series 28, whole
+  history; established).
+- **The stored tables carry the repair, so read series 28 as stored.** [PR #1731 (Negate series 28's
+  power before 2026-11-25 08:30 UTC at
+  ingestion)](https://github.com/openclimatefix/nged-substation-forecast/pull/1731) negates series
+  28's readings before that instant at ingestion. The raw and cleaned power tables were rebuilt with
+  the repair at about 16:14 UTC on 2026-12-03. A cached table or stored prediction made before that
+  rebuild still holds the flipped series ([data-processing
+  page](../data-processing.md#series-and-units)) (docs; data checked 2026-12-03).
 - **Re-read any earlier result that used series 28's sign.** These results were computed on the
   flipped history. The list comes from a search of every write-up for Bicker Fen, D1, series 28,
   "grid supply point", and "GSP", with each match read in context, so a write-up that refers to
