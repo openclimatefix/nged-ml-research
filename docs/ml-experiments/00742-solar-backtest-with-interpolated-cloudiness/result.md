@@ -8,7 +8,7 @@ title: >-
 theme: generator-forecasting
 also_relevant_to:
   - production-reference-and-best-guess
-status: planned
+status: finished
 kind: other
 date: 2026-12-03
 size: >-
@@ -77,21 +77,262 @@ metric: >-
   q05-q95 coverage, tail shares above q99 and below q01, the skill score against climatology, each
   seed's CRPS, and the window-edge excess of q50 and of six inputs, by lead band (days 1, 2-3, 4-7,
   and 8-14) and by position inside the native window.
+verdict: refuted
+best_arm: >-
+  IX (shortwave from production's upsampler and the four other window-held inputs interpolated in
+  time): window-edge excess of q50 down 93.5%, from 3.489 to 0.229 points of capacity; daylight
+  CRPS change against experiment 666 -0.0123 [-0.0515, +0.0327] points of capacity (99.861%
+  interval).
+headline: >-
+  The pre-registered headline arm I (shortwave from production's upsampler only) cut the excess
+  half-hour change of the median forecast at 09:30, 12:30, and 15:30 UTC by 67.0%, short of the
+  75% the hypothesis needed, so the hypothesis is refuted. Arm IX, which also interpolates
+  humidity, longwave, precipitation, and surface pressure, cut the excess by 93.5% and is partly
+  supported: its edge claim holds, and its skill claim is inconclusive because the placebo refit
+  moved by more than half of its change. Against experiment 666's stored forecast, daylight CRPS
+  changed by -0.0011 (arm I) and -0.0123 (arm IX) points of capacity, both with intervals about
+  0.03 wide either side of zero. Post hoc, against the placebo refit that shares their capacity
+  divisor and seeds, the changes are -0.0283 [-0.0638, +0.0045] and -0.0395 [-0.1055, +0.0152].
+lessons: >-
+  The steps in experiment 666's solar backtest came from every weather input that was held
+  constant inside a 3-hour window, not only from shortwave: shortwave alone removed two thirds of
+  the excess, and interpolating humidity, longwave, precipitation, and surface pressure removed
+  nearly all the rest. Smoother inputs did not make the forecast measurably worse, and may make
+  it slightly better at leads of 1 to 7 days. The placebo refit failed to reproduce experiment
+  666, because the cleaned power store had changed since experiment 666 ran, which moved each
+  refit's capacity divisor by up to 0.11%; with an unchanged divisor (the last refit) the refit
+  reproduced experiment 666 bit for bit. A rescale of the target that small moved the three-seed
+  mean CRPS by 0.027 points of capacity, which is as large as the input effect, so contrasts of
+  this size need the stored divisor reused or more seeds.
+take_home_message: >-
+  Interpolating all the weather inputs in time, not only the sunshine, removes the visible steps
+  at 09, 12, and 15 UTC from the solar backtest (93.5% of the excess step gone), and the forecast's
+  accuracy stays about the same as the file sent before. The smoother file (arm IX) is ready to
+  replace the solar backtest file. Production already upsamples shortwave this way and
+  interpolates its other weather inputs in time, so there is nothing new to port.
+advice:
+  - >-
+    Upsample ECMWF ENS shortwave with production's `_resample_radiation`, and interpolate every
+    other window-held input in time as well; shortwave alone left a third of the window-edge step
+    in the solar forecast (verdict; input edge table).
+  - >-
+    Reuse the reference experiment's stored capacity divisor (`new_mw`) in a placebo refit, or
+    check that `capacity_before` still equals it; a 0.04-0.11% drift sent the placebo down a
+    different training path and moved its CRPS by 0.027 points (post-hoc check).
+  - >-
+    Expect a refit of a solar PLP network on a target rescaled by about 0.1% to move the
+    three-seed mean CRPS by about 0.03 points of capacity; do not read input effects smaller than
+    that from one three-seed refit (post-hoc check; seed table).
+  - >-
+    Measure window-edge steps with the edge excess of q50 (change at the edge minus the mean of
+    the neighbouring changes, over capacity) and the same statistic on each input, so the input
+    that causes a step is found before refitting (input edge table).
+production_status: not-for-production
+adopted_in: none
 ---
-**We ask whether a smoother way of turning the weather forecast's 3-hourly sunshine figures into
-half-hourly figures removes visible steps from the solar forecast, and whether it makes the forecast
-more accurate.** A recipient of the one-year solar backtest of
-[experiment 666](../00666-one-year-backtest-of-simple-wind-and-solar-networks/result.md) saw sharp
-steps in the forecast at 12:00 to 12:30 UTC. The ECMWF ensemble publishes shortwave radiation as
-an average over each 3-hour window (6-hour after 144 hours ahead). Experiment 666 spread each
-average over the window's half-hours in proportion to the sun's height, which holds the ratio of
-the forecast sunshine to clear-sky sunshine constant inside each window, so the half-hourly
-sunshine input jumps at each window edge. Within single forecast runs, the mean absolute
-half-hour change in the median forecast across the 12:00 window edge is about 7 to 10 times the
-change between the neighbouring half-hours, and the same holds at 09:00 and 15:00. This experiment
-refits the solar networks on inputs that production's own upsampler produces, scores the new
-forecast against experiment 666's on the same rows, and reports both the size of the steps and the
-change in accuracy.
+**We asked whether a smoother way of turning the weather forecast's 3-hourly figures into
+half-hourly figures removes the sharp steps that a recipient saw in our one-year solar forecast,
+and whether it changes the forecast's accuracy.** The forecast is the one-year solar backtest of
+[experiment 666](../00666-one-year-backtest-of-simple-wind-and-solar-networks/result.md): a small
+neural network that forecasts the output of 6 metered solar farms up to 14 days ahead from the
+ECMWF ensemble weather forecast. The ensemble gives sunshine (shortwave radiation) and four other
+inputs (humidity, longwave radiation, precipitation, and surface pressure) as one value per 3-hour
+window. Experiment 666 held each window's value flat across the window's half-hours, scaling only
+the sunshine by the sun's height, so the network's inputs jumped wherever two windows met, at 09,
+12, and 15 UTC, and the forecast jumped with them. We refitted the same neural network twice on
+smoother inputs: once with the sunshine spread by the method that production uses, and once with
+the four other inputs also interpolated in time. We measured the steps as the jump in the median
+forecast across each window edge, minus the average jump across the neighbouring half-hours, as a
+share of each farm's capacity.
+
+**Smoothing the sunshine alone removed 67% of that excess jump, and smoothing all five inputs
+removed 93.5% of it, while the forecast's accuracy stayed about the same.** The excess jump fell
+from 3.49 percentage points of capacity in experiment 666 to 1.15 with the sunshine smoothed and to
+0.23 with all five inputs smoothed; observed power has an excess of 0.12. The forecast's average
+error (defined below) moved by less than its uncertainty in both cases. The version with all five
+inputs smoothed is the file to send in place of experiment 666's solar file.
+
+## Verdict
+
+**The pre-registered hypothesis is refuted, because the headline arm removed less than the 75% of
+the excess jump that the prediction required.** The experiment has three arms, each a refit of
+experiment 666's solar network with 3 seeds and 4 refits: arm I takes shortwave from production's
+upsampler (`ml_core.features._radiation._resample_radiation`), arm IX is arm I plus the four other
+inputs interpolated in time, and arm P is a placebo that refits on experiment 666's own inputs. The
+decision rule, applied by `e00742_score.py` exactly as written before the run, printed:
+
+| Arm | Fall in the edge excess | Daylight CRPS change against experiment 666 (99.861% interval) | Placebo rule holds | Verdict |
+|---|---|---|---|---|
+| I (headline) | 67.0% | -0.0011 [-0.0289, +0.0324] | no | `refuted` |
+| IX (secondary) | 93.5% | -0.0123 [-0.0515, +0.0327] | no | `partly supported` |
+
+**Arm IX passes the deliverable rule and arm I does not.** The rule asks for a fall of 75% or more
+and an upper interval bound below +0.05 points of capacity, so `e00742_score.py` printed
+"deliverable: IX". For both arms the skill claim is inconclusive whatever its interval, because the
+placebo arm P moved by +0.0272 points against experiment 666, more than half of either arm's
+change. The window-edge claim stands on its own: met by arm IX, not met by arm I.
+
+**The daylight CRPS is the forecast's average probabilistic error, in percent of the farm's
+capacity, and a negative change is an improvement.** CRPS (continuous ranked probability score) is
+here the mean over the 11 forecast quantiles of the pinball loss, scored on daylight half-hours with
+a valid time before 2026-07-01 (502,266 rows across the 6 farms). A change of -0.03 points means the
+forecast's average error fell by 0.03% of capacity, on errors of about 2.7% of capacity.
+
+## How the accuracy changed
+
+**Against experiment 666's stored forecast, neither arm changed the overall error by more than
+0.013 points of capacity, and both intervals straddle zero.** Every number in the table comes from
+`scores/score_report.txt`, on the headline rows.
+
+| Forecast | Daylight CRPS (points of capacity) | Normalised MAE of the median (points of capacity) | Skill score against climatology (%) |
+|---|---|---|---|
+| Experiment 666 (stored) | 2.6969 | 10.3438 | 12.79 |
+| Arm I | 2.6958 | 10.3635 | 12.83 |
+| Arm IX | 2.6846 | 10.2800 | 13.19 |
+| Arm P (placebo refit) | 2.7241 | 10.5028 | 11.91 |
+| Climatology | 3.0924 | 11.8995 | 0 |
+
+**The placebo refit, which should have landed on experiment 666, scored 0.027 points worse, so the
+pre-registered contrast mixes the input change with a second change.** The post-hoc check below
+finds that second change: a drift in the capacity divisor of the training target, which arms I and
+IX share with arm P. Arm P is therefore the cleaner comparison for the effect of the inputs: arm P
+shares the capacity divisor, the training truth, the rows, the seeds, and the network with arms I
+and IX, and differs only in the inputs. The comparison against arm P was chosen after the scores
+were seen, so every number from it is labelled post hoc.
+
+**Post hoc, against arm P, smoothing the sunshine lowered the error by 0.028 points of capacity,
+and smoothing all five inputs lowered it by 0.040, with both intervals reaching just past zero.**
+The table gives the paired change in daylight CRPS, arm minus comparison, in points of capacity,
+with 99.861% intervals that resample 14-day blocks of forecast origins. Lead bands count days from
+the 12:00 UTC forecast origin; window ends are the two half-hours either side of a window edge,
+shoulders the next two in, and middle the rest.
+
+| Rows | I minus 666 (pre-registered) | IX minus 666 (pre-registered) | I minus P (post hoc) | IX minus P (post hoc) |
+|---|---|---|---|---|
+| All | -0.0011 [-0.0289, +0.0324] | -0.0123 [-0.0515, +0.0327] | -0.0283 [-0.0638, +0.0045] | -0.0395 [-0.1055, +0.0152] |
+| Lead 1 day | -0.0577 [-0.1054, -0.0098] | -0.0358 [-0.0816, +0.0230] | -0.0448 [-0.0771, -0.0112] | -0.0228 [-0.0699, +0.0255] |
+| Lead 2-3 days | -0.0441 [-0.0845, -0.0012] | -0.0167 [-0.0670, +0.0373] | -0.0343 [-0.0721, -0.0024] | -0.0069 [-0.0572, +0.0412] |
+| Lead 4-7 days | -0.0175 [-0.0420, +0.0121] | -0.0180 [-0.0736, +0.0477] | -0.0374 [-0.0668, -0.0041] | -0.0378 [-0.1090, +0.0286] |
+| Lead 8-14 days | +0.0294 [-0.0139, +0.0771] | -0.0042 [-0.0530, +0.0450] | -0.0189 [-0.0684, +0.0266] | -0.0524 [-0.1384, +0.0213] |
+| Window ends | -0.0253 [-0.0536, +0.0077] | -0.0263 [-0.0730, +0.0230] | -0.0439 [-0.0783, -0.0097] | -0.0449 [-0.1039, +0.0084] |
+| Window shoulders | -0.0138 [-0.0395, +0.0171] | -0.0122 [-0.0509, +0.0303] | -0.0246 [-0.0536, +0.0028] | -0.0230 [-0.0753, +0.0205] |
+| Window middle | +0.0157 [-0.0208, +0.0549] | -0.0059 [-0.0460, +0.0392] | -0.0229 [-0.0653, +0.0138] | -0.0444 [-0.1214, +0.0179] |
+| Ends minus middle | -0.0410 [-0.0762, -0.0103] | -0.0204 [-0.0436, +0.0048] | -0.0210 [-0.0407, +0.0015] | -0.0004 [-0.0237, +0.0256] |
+
+**The median forecast's error moves the same way against arm P.** The normalised mean absolute
+error of the median changes by -0.1393 [-0.3211, +0.0200] points for arm I minus arm P and by
+-0.2228 [-0.5384, +0.0136] for arm IX minus arm P (post hoc). Against experiment 666 the same
+changes are +0.0197 [-0.1208, +0.1879] for arm I and -0.0638 [-0.2433, +0.1323] for arm IX.
+
+**The post-hoc gains are as large as the movement of the placebo itself, so they are suggestive
+and not established.** The block bootstrap resamples forecast origins and treats the three-seed mean
+as fixed; it does not include how far a refit can move. The placebo shows that distance: a 0.04% to
+0.11% rescale of the training target moved the three-seed mean CRPS by +0.0272 points, about the
+same size as the -0.0283 of arm I minus arm P. The single seeds of one arm spread over 0.02 to 0.07
+points: experiment 666's from 2.705 to 2.725, arm P's from 2.728 to 2.767, arm I's from 2.698 to
+2.723, and arm IX's from 2.695 to 2.763. The pattern in the post-hoc table, where arm I gains most
+at leads of 1 to 7 days and at the window ends, is what smoother inputs should give, which a random
+refit would not give systematically.
+
+## Figures
+
+**Figure 1 shows the median forecast losing its kink at 12 UTC on four example days, and keeping
+the same shape elsewhere.** The days were chosen by the rule in "Chart rules (pre-registered)",
+before any chart was drawn. Farm A is one of the 6 solar farms, under a label drawn at random and
+kept privately; power is a share of capacity, and no day carries a date. The new forecast is arm
+IX, the deliverable.
+
+![Day-ahead forecasts of experiment 666 and arm IX on four example days at Solar farm A, with
+observed power](forecast_examples.svg)
+
+**Figure 2 shows where the kink came from: experiment 666's half-hourly sunshine input drops at
+each window edge, and the upsampler's input does not.** The thin lines are 9 of the 51 ensemble
+members, and the bold lines the ensemble mean.
+
+![Half-hourly shortwave input of experiment 666 and of arms I and IX on the same four
+days](shortwave_examples.svg)
+
+**Figure 3 shows the excess jump at 09:30, 12:30, and 15:30 UTC shrinking from experiment 666 to
+arm I to arm IX, over all 6 farms and every forecast up to 6 days ahead.** Observed power has no
+spike at the window edges. Arm I keeps a smaller spike at 12:30, which arm IX removes.
+
+![Mean absolute half-hour change in the median forecast by time of day, for experiment 666, arms
+I and IX, and observed power](edge_profile.svg)
+
+**The input diagnostic in `scores/score_report.txt` names the cause of arm I's remaining spike.**
+In units of each input's daylight standard deviation, experiment 666's shortwave jumped by an
+excess of 14.28% at the window edges, and the upsampler cut that to 0.78%. The four other inputs
+stayed flat inside each window in arm I, and their excess jumps were 50.83% (humidity), 25.10%
+(longwave), 27.00% (precipitation), and 8.90% (surface pressure). Arm IX cut all four to between
+-1.19% and 0.00%.
+
+**Figure 4 shows the training and stopping-window losses of one fit per arm, which behave alike in
+all three arms.** The fit is the second of the four refits, seed 0. The training loss still falls
+slowly at epoch 20, the stopping-window loss flattens after about 3 epochs, and arm IX's lowest
+stopping-window loss fell at the last epoch. The stopping-window loss sits below the training loss
+because the stopping window is the 61 winter days before the refit, when a farm's output is low.
+
+![Training and stopping-window losses per epoch for arms I, IX, and P, second refit, seed
+0](losses.svg)
+
+## Why the placebo moved (post hoc)
+
+**The placebo refit differs from experiment 666 only through the capacity divisor of its training
+target, and reproduces experiment 666 bit for bit where the divisor is unchanged.** Each fit divides
+the training target by the ratio of a new capacity (`capacity_before`, the 99.9th percentile of the
+farm's cleaned power over the 730 days before the refit) to the farm's stored capacity, and
+multiplies the forecast by that new capacity. `capacity_before` is recomputed from today's cleaned
+power store, which has changed since experiment 666 ran. `e00742_posthoc.py` reads the fit files
+and prints, per refit and seed (`scores/posthoc_report.txt`):
+
+- **At the last refit,** arm P's new capacity equals experiment 666's stored `new_mw` at every farm,
+  and arm P's q50 equals experiment 666's at every row for all 3 seeds. The monthly table of
+  `score_report.txt` shows arm P's CRPS equal to experiment 666's for the three origin months that
+  refit covers.
+- **At the other three refits,** arm P's new capacity is up to 0.111%, 0.037%, and 0.075% above
+  experiment 666's (never below), and arm P's q50 differs from experiment 666's by 0.79 to 2.57
+  points of capacity on average and by up to 59 points on single half-hours.
+- **Arms I and IX share arm P's new capacity** at every refit and seed, which the script asserts.
+
+**A rescale of 0.1% cannot by itself move a forecast by tens of points, so the rescale must send
+training down a different path.** The network's training is deterministic for fixed inputs, target,
+and seed, as the last refit shows, and a slightly different target changes every gradient step. The
+movement of arm P is therefore the movement of a refit on a target perturbed by about 0.1%, and the
+same holds for arms I and IX against experiment 666.
+
+## Checks
+
+- **Median forecast minus mean forecast, per site:** not computed, because the stored forecasts
+  are 11 quantiles with no mean.
+- **Error of the median beside every quantile-score contrast:** printed for every row of every
+  contrast. Against experiment 666, arm I's overall CRPS change (-0.0011) and its change in the
+  error of the median (+0.0197) point in different directions, which is audit trigger 3; both
+  intervals straddle zero, and against arm P the two changes agree in sign (post hoc).
+- **Triggers that fired:** trigger 1 (the placebo control failed its rule) and trigger 2 (prediction
+  5, that the placebo would land within 0.01 points of experiment 666, failed). This session tested
+  an explanation and recorded it in "Why the placebo moved". Trigger 3 fired as above. Triggers 4
+  to 7 did not fire: no leave-one-site-out check was run, the placebo's change sits inside its own
+  interval's half-width, no sister experiment scores these rows, and no later experiment depends on
+  the headline number. No audit has run yet; a manager decides whether one runs before merge.
+- **Look-ahead:** every input of every arm comes from the 00 UTC run of the forecast's own day, and
+  both interpolations read only windows of that run.
+- **Anonymisation:** the figures show one farm under a randomly drawn private label, as a share of
+  capacity, on undated example days; the page gives no generator name, identifier, or size.
+
+## Lessons for later experiments
+
+**Every input held flat inside a weather window makes a step, and the inputs other than shortwave
+made a third of the steps here.** Find the input behind a step with the input edge diagnostic
+before refitting.
+
+**A placebo refit needs the reference's exact training target, including its capacity divisor.**
+A drift of 0.04% to 0.11% in the divisor moved the three-seed mean CRPS by 0.027 points, as large
+as the input effect under test. A later placebo should reuse the stored `new_mw`, or assert that
+the recomputed value equals the stored one.
+
+**Contrasts of a few hundredths of a point between two three-seed refits of this network are near
+the size of refit-to-refit movement.** More seeds, or a seed-resampling interval, would be needed to
+establish a gain of that size.
 
 ## Design
 
@@ -153,7 +394,8 @@ as it builds it), and no load-shift scenarios apply.
   1e-4, batch 2048), stopping window of the last 61 days, 4 refits, 3 seeds, daylight half-hours at
   leads from 12 h to under 348 h, capacity at the 99.9th percentile of cleaned power over 730 days.
   Per-epoch training and stopping-window losses are stored per fit. The 36 fits (3 arms, 4 refits,
-  3 seeds) run one at a time on one GPU.
+  3 seeds) ran one at a time on one GPU, in 452 s (arm I), 418 s (arm IX), and 421 s (arm P) by
+  `time_log.csv`, about 0.36 GPU-process-hours in all.
 - **Training truth.** Every arm trains on exactly the observed power that experiment 666 and arm P
   train on: arms I and IX read `actual` from experiment 666's stored inputs, joined on the run and
   the half-hour, and the input build asserts that the row keys and the null pattern of `actual`
@@ -162,6 +404,11 @@ as it builds it), and no load-shift scenarios apply.
   training target. The scoring divisor, `capacity_before`, differs from experiment 666's stored
   `new_mw` by up to 0.11%; every arm, arm P included, and experiment 666's stored forecast are
   scored with the same divisor, so the difference cancels in every paired contrast.
+- **Training divisor (found after the run).** The fits also divide the training target by the
+  ratio of `capacity_before` to the stored capacity, and multiply the forecast by `capacity_before`,
+  so the same 0.04% to 0.11% drift changes the training target of arms I, IX, and P at three of the
+  four refits, though not the stored forecast of experiment 666. "Why the placebo moved" gives the
+  evidence.
 - **Export.** Same layout as experiment 666's `solar.parquet`, one file per arm; every quantile is
   zero on half-hours where the sun is not above the horizon at the middle of the half-hour.
 - **Measurement.** Daylight rows with valid time before 2026-07-01 are the headline; origins from
@@ -188,8 +435,12 @@ as it builds it), and no load-shift scenarios apply.
 - **Retraining noise.** The report prints each seed's CRPS on the headline rows for every arm and
   for experiment 666, from the per-seed fit files, beside the contrasts, and applies the placebo
   rule.
+- **Post-hoc contrasts.** `e00742_posthoc.py` scores arms I and IX against arm P's stored file in
+  place of experiment 666's, on the same headline rows, with the same metrics, scopes, 14-day-block
+  bootstrap, 72,000 resamples, and 99.861% level as `e00742_score.py`, whose functions it imports.
+  The script also compares each refit's and seed's fit file of arm P with experiment 666's.
 
-## Charts
+## Chart rules (pre-registered)
 
 **The write-up shows whether the new inputs make the forecast smoother with three kinds of
 chart, drawn after the full run.** The rules for choosing the example days are fixed before any
@@ -237,16 +488,39 @@ not as a test of the plan.
 happens between phases; the markers guard against starting a phase by accident, not against a
 result seen mid-run.
 
-## Files (planned)
+## Files
 
-- Code, in `ml-experiments/00742-solar-backtest-with-interpolated-cloudiness/`:
-  `run_e00742.sh` (runs the phases in order behind their review markers, under memory-capped
-  scopes, and writes the time log), `e00742_solar_inputs.py` (arms I and IX),
-  `e00742_solar_fit.py` (every arm), `e00742_export.py`, `e00742_score.py`,
-  `e00742_synthetic_check.py`, `e00742_charts.py`, and `e00742_common.py` (paths, arms, and the
-  private labels). The code imports the other pieces from the folder of
-  [experiment 666](../00666-one-year-backtest-of-simple-wind-and-solar-networks/result.md).
-- Data (private): `data/ml-experiments/00742-solar-backtest-with-interpolated-cloudiness/`
-  (`solar_inputs/<arm>/`, `fits/<arm>/`, `models/<arm>/`, `export/<arm>/solar.parquet`,
-  `scores/`, `charts/<arm>/` (arms I and IX), `review_markers/`, `time_log.csv`, `run_log.txt`, and
-  `private/labels.json`). Arm P reads experiment 666's `solar_inputs/`.
+- **Code**, in `ml-experiments/00742-solar-backtest-with-interpolated-cloudiness/`:
+    - `run_e00742.sh` runs the phases in order behind their review markers, under memory-capped
+      scopes, and writes the time log.
+    - `e00742_solar_inputs.py` builds the 18 inputs of arms I and IX, one parquet per farm.
+    - `e00742_solar_fit.py` fits every arm (4 refits, 3 seeds), and writes the per-seed quantile
+      tables, the loss histories, and the network state files.
+    - `e00742_export.py` averages the seeds, zeroes the night, and writes each arm's
+      `solar.parquet` in experiment 666's layout.
+    - `e00742_synthetic_check.py` checks the shortwave upsampler and the interpolation of the four
+      extras on synthetic days with a known answer, before the fits.
+    - `e00742_score.py` scores every arm against experiment 666 and prints the pre-registered
+      report and verdicts.
+    - `e00742_charts.py` draws Figures 1 to 3, and `e00742_loss_chart.py` draws Figure 4.
+    - `e00742_posthoc.py` prints the post-hoc capacity check and the contrasts against arm P.
+    - `e00742_common.py` holds the paths, the arms, and the private labels.
+
+    The code imports the other pieces from the folder of [experiment
+    666](../00666-one-year-backtest-of-simple-wind-and-solar-networks/result.md) and production's
+    upsampler from `ml_core`.
+
+- **Data (private)**, under `data/ml-experiments/00742-solar-backtest-with-interpolated-cloudiness/`:
+    - `solar_inputs/<arm>/` holds the inputs of arms I and IX (written); arm P reads experiment
+      666's `solar_inputs/` (read).
+    - `fits/<arm>/` holds one quantile table (MW, with `new_mw`) and one loss history (`train`,
+      `stop`, `best_epoch`) per refit and seed; `models/<arm>/` holds the network state files.
+    - `export/<arm>/solar.parquet` is each arm's forecast file; `export/IX/` is the deliverable,
+      with `DELIVERABLE_NOTES.md` beside it.
+    - `scores/score_report.txt` is the pre-registered report, `scores/posthoc_report.txt` the
+      post-hoc report, and `scores/contrasts.csv` and `scores/posthoc_contrasts_vs_P.csv` their
+      contrast tables.
+    - `charts/I/`, `charts/IX/`, and `charts/losses/` hold the rendered figures; `time_log.csv` and
+      `run_log.txt` record the run; `private/labels.json` maps farms to their chart letters.
+- **Read from experiment 666:** its stored `solar.parquet` in the shared backtest folder, its
+  per-seed fit files in `fits/solar/`, and its inputs in `solar_inputs/`.

@@ -623,6 +623,24 @@ within 5.3% of the midday peak, against 15.5% for linear interpolation ([experim
 661](00661-pv-ens-time-resolution-shortwave-interpolation-audit-and-bias-adapter/result.md)). The
 confidence is medium, and the entry is provisional until the experiment has had its reviews.
 
+**Upsample ECMWF ENS shortwave with production's `_resample_radiation`; never spread a window's mean
+by the sun's angle with a constant clear-sky index.** *Applies to: experiments and production.*
+Holding the clear-sky index constant inside each 3-hour window, which is what the native value
+times the half-hour's cosine of the zenith over the window's mean cosine does, makes the half-hourly
+shortwave jump at every window edge, and a solar forecast trained on that input jumps with it.
+Interpolate the window-held inputs other than shortwave in time as well: relative humidity and
+surface pressure are instantaneous, so anchor each value at its stamp, and longwave and
+precipitation are means over the window ending at the stamp, so anchor each value at the window's
+midpoint. Production interpolates its other continuous weather inputs in time already. In the
+one-year solar backtest at the six metered solar farms, at leads up to 144 hours, the excess jump of
+the median forecast at the window edges (the jump across the edge minus the mean jump across the
+neighbouring half-hours) fell by 67.0% with the upsampled shortwave alone and by 93.5% with the
+four other inputs interpolated too, from 3.49 to 0.23 points of capacity, with no measurable change
+in daylight CRPS ([experiment
+742](00742-solar-backtest-with-interpolated-cloudiness/result.md)). The confidence is medium for the
+steps and low for any change in skill, and the entry is provisional until the experiment has had
+its reviews.
+
 **Drop observations that were not known at run time when building the `manual_heuristic` and
 climatology references.** *Applies to: experiments and production.* `manual_heuristic` takes the
 quantiles of 13 earlier observed powers, 1 to 6 weeks and 49 to 55 weeks before the half-hour. When

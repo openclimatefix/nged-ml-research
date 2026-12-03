@@ -156,6 +156,13 @@ page](https://openclimatefix.github.io/nged-substation-forecast/roadmap/data-sou
   ([weather
   theme](../themes/weather-products-and-blending/index.md#gotchas-and-implementation-details); exp
   52, 54; blending arms; provisional).
+- **Every ENS input held flat inside a 3-hour window puts a step in a solar forecast at 09, 12,
+  and 15 UTC.** Upsampling shortwave with production's `_resample_radiation` removed 67% of the
+  excess step, and interpolating humidity, longwave, precipitation, and surface pressure as well
+  removed 93.5% (exp 742; 6 solar farms, one-year backtest; provisional).
+- **A placebo refit of the solar PLP network moved by 0.027 points of CRPS when the capacity
+  divisor of its training target drifted by 0.04% to 0.11%.** Reuse the reference's stored
+  `new_mw` in a placebo (exp 742; 6 solar farms, one-year backtest; provisional).
 - **Feed the run the service would have.** Experiment 53 assumed a 3-hour UKV delivery time that no
   experiment has measured (exp 53; UKV; provisional).
 
