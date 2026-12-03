@@ -42,47 +42,56 @@ prediction: >-
   supported`.
 decision_rule: >-
   Headline rows are daylight half-hours whose valid time is before 2026-07-01; arm S is the
-  treatment and experiment 742's arm I the benchmark. Three quantities decide the verdict. F is the
-  fall of arm S's window-edge excess from arm I's, as a point estimate; E is the upper end of the
-  interval of the paired arm S minus arm I edge excess. [L, U] is the interval of the overall
-  daylight CRPS change (arm S minus arm I), in points of capacity. Every interval is at 99.737%
-  (Bonferroni over the 19 contrasts below) and resamples whole 14-day blocks of origins. The
-  headline rows span about 18 blocks, so the ends of a 99.737% percentile interval rest on about 50
-  of the 40,000 resampled means in each tail and are coarse. The kinks count as removed when F is
-  50% or more and E is below 0. The seed check holds when each of the 3 seeds' paired change in
-  daylight CRPS (arm S's seed k minus arm I's seed k, on the headline rows both cover) has the same
-  sign as the overall change, arm S minus arm I. When the seed check fails, the skill change is
-  reported as not separable from seed noise and no skill claim is made. Experiment 742's arm P is no
-  placebo for this experiment: arm P refits experiment 666's stored inputs, but the effective
-  capacity is recomputed from the current cleaned power, which is 0.04% to 0.11% above experiment
-  666's stored value at three of the four refits, and arm P reproduces experiment 666 exactly at the
-  refit where the two agree. P minus 666 therefore measures that capacity drift, not training noise.
-  Arms S and I share the capacity, the truth, the rows, the seeds, and the network, so S minus I
-  needs no correction from arm P. The smallest skill gain worth porting is 0.02 points of capacity
-  (U below -0.02): porting the spline means a new resampler in `ml_core`, a review of it, and
-  retraining or re-checking every model that reads shortwave, the Primary substation network
-  included, so a gain that a paired interval only just separates from zero does not pay for that
-  work on skill alone; 0.02 points is about the size of the gain experiment 742's plan expected at
-  the window ends. The verdict is the first match in this ordered list. (a) U is +0.02 or more: `not
-  supported`; this non-inferiority guard does not depend on the seed check. (b) The kinks are not
-  removed: `refuted`, whatever the skill change, which is reported. (c) U is below -0.02 and the
-  seed check holds: `supported`. (d) U is below 0 and the seed check holds: `small gain`. (e) Every
-  other case (the kinks are removed and U lies between 0 and +0.02, or the seed check fails):
-  `partly supported`. A `small gain` therefore needs the kinks removed as well. A `partly supported`
-  or `small gain` result is a production candidate for smoothness only if the maintainer judges the
-  recipient's complaint about steps worth the porting work; the page will say so rather than
-  recommend it. The family of contrasts is arm S minus arm I with {daylight CRPS, normalised MAE of
-  the median} x {all rows, 4 lead bands, window ends, window shoulders, window middles}, the
-  ends-minus-middle difference of each metric, and the edge-excess contrast: 19 contrasts, 40,000
-  resamples each. Resampling single origins and calendar months gives sensitivity rows for the
-  overall CRPS change, outside the family. Months 2026-07 to 2026-10 (by origin) are descriptive
-  only.
+  treatment and arm I the benchmark, each with ten seeds (0 to 9); arm I's seeds 0 to 2 are
+  experiment 742's stored fits and seeds 3 to 9 are refitted here with experiment 742's arm I code
+  and inputs. Every contrast pairs arm S's seed k with arm I's seed k on the same rows, and its
+  change is the mean over the ten seeds of the paired per-seed change. Three quantities decide the
+  verdict. F is the fall of the window-edge excess of the ten-seed mean forecast of arm S from that
+  of arm I, as a point estimate; E is the upper end of the interval of the paired per-seed arm S
+  minus arm I edge excess. [L, U] is the interval of the overall daylight CRPS change (arm S minus
+  arm I), in points of capacity. Every interval is at 99.737% (Bonferroni over the 19 contrasts
+  below) and resamples 14-day blocks of origins and seeds jointly: each draw takes the blocks with
+  replacement and the seeds 0 to 9 with replacement, and averages the paired change over the drawn
+  blocks' rows and the drawn seeds, so the interval includes refit noise. The blocks-only interval,
+  with all ten seeds in every draw, is a sensitivity row. The headline rows span about 18 blocks, so
+  the ends of a 99.737% percentile interval rest on about 50 of the 40,000 resampled means in each
+  tail and are coarse. The kinks count as removed when F is 50% or more and E is below 0. The seed
+  check holds when the overall change, arm S minus arm I, and at least 8 of the 10 per-seed changes
+  in daylight CRPS share a sign. When the seed check fails, the skill change is reported as not
+  separable from seed noise and no skill claim is made. Experiment 742's arm P is no placebo for
+  this experiment: arm P refits experiment 666's stored inputs, but the effective capacity is
+  recomputed from the current cleaned power, which is 0.04% to 0.11% above experiment 666's stored
+  value at three of the four refits, and arm P reproduces experiment 666 exactly at the refit where
+  the two agree. P minus 666 therefore measures that capacity drift, not training noise. Arms S and
+  I share the capacity, the truth, the rows, the seeds, and the network, so S minus I needs no
+  correction from arm P. The smallest skill gain worth porting is 0.02 points of capacity (U below
+  -0.02): porting the spline means a new resampler in `ml_core`, a review of it, and retraining or
+  re-checking every model that reads shortwave, the Primary substation network included, so a gain
+  that a paired interval only just separates from zero does not pay for that work on skill alone;
+  0.02 points is about the size of the gain experiment 742's plan expected at the window ends. The
+  verdict is the first match in this ordered list. (a) U is +0.02 or more: `not supported`; this
+  non-inferiority guard does not depend on the seed check. (b) The kinks are not removed: `refuted`,
+  whatever the skill change, which is reported. (c) U is below -0.02 and the seed check holds:
+  `supported`. (d) U is below 0 and the seed check holds: `small gain`. (e) Every other case (the
+  kinks are removed and U lies between 0 and +0.02, or the seed check fails): `partly supported`. A
+  `small gain` therefore needs the kinks removed as well. A `partly supported` or `small gain`
+  result is a production candidate for smoothness only if the maintainer judges the recipient's
+  complaint about steps worth the porting work; the page will say so rather than recommend it. The
+  family of contrasts is arm S minus arm I with {daylight CRPS, normalised MAE of the median} x {all
+  rows, 4 lead bands, window ends, window shoulders, window middles}, the ends-minus-middle
+  difference of each metric, and the edge-excess contrast: 19 contrasts, 40,000 resamples each. The
+  blocks-only interval, and single origins and calendar months resampled jointly with seeds, give
+  sensitivity rows for the overall CRPS change, outside the family. Months 2026-07 to 2026-10 (by
+  origin) are descriptive only.
 benchmark: >-
-  Experiment 742's arm I export (`export/I/solar.parquet`) and per-seed fit files, read and not
-  refitted, on the same rows; experiment 742's arm P (experiment 666's inputs refitted, which
-  differs from experiment 666 by the drift in effective capacity described in the decision rule)
-  for reference; experiment 666's stored `solar.parquet` for reference; and the
-  climatology that experiment 742's scorer builds, for the skill score of every file.
+  Arm I with ten seeds: experiment 742's stored per-seed fit files of seeds 0 to 2, read and not
+  refitted, and seeds 3 to 9 refitted here into `fits/I_extra` with experiment 742's arm I code and
+  inputs, averaged into `export/I10/solar.parquet` as arm S's export is, on the same rows;
+  experiment 742's three-seed arm I export (`export/I/solar.parquet`, named I3) as the deliverable
+  reference only; experiment 742's arm P (experiment 666's inputs refitted, which differs from
+  experiment 666 by the drift in effective capacity described in the decision rule) for reference;
+  experiment 666's stored `solar.parquet` for reference; and the climatology that experiment 742's
+  scorer builds, for the skill score of every file.
 row_set_id: year_backtest_2025-11_to_2026-10_v1
 metric: >-
   Daylight CRPS (11-level quantile score) and normalised MAE of the median in points of capacity,
@@ -113,8 +122,20 @@ experiment 666's stored inputs, temperature and wind speed interpolated in time,
 inputs held constant inside each native window. Only each member's half-hour shortwave comes from
 the spline instead of from `ml_core.features._radiation._resample_radiation`, so the changed inputs
 are `ghi_mean`, `ghi_sd`, and the four physics-lite columns derived from shortwave (`pl_mean`,
-`pl_sd`, `cell_mean`, `cell_sd`). The fits, the refits, the seeds, the network, and the export are
-experiment 742's, imported from its folder.
+`pl_sd`, `cell_mean`, `cell_sd`). The fits, the refits, the network, and the export are
+experiment 742's, imported from its folder; the number of seeds is not (below).
+
+**Each arm has ten seeds, because three seeds cannot resolve the skill thresholds.** Experiment
+742's audit found that refitting the same recipe moves the three-seed mean daylight CRPS by about
+as much as this experiment's thresholds: a single seed's CRPS has a standard deviation of about
+0.05 points of capacity within one refit, so with three seeds an arm S minus arm I contrast cannot
+resolve a 0.02-point threshold. Arm S is therefore fitted with seeds 0 to 9 (40 fits). Arm I reuses
+experiment 742's stored seeds 0 to 2 and refits seeds 3 to 9 (28 fits) with experiment 742's arm I
+code and inputs, into this experiment's own folder; nothing is written to experiment 742's folder.
+Before those fits, a reproducibility check refits arm I's seed 0 at the first refit into this
+experiment's folder and compares its quantiles with experiment 742's stored seed-0 file; a
+difference is reported with its size and the run continues. Both arms' exports average the ten
+seeds quantile by quantile.
 
 **The spline follows the mean-preserving splines (mp-splines) of
 [Ruiz-Arias (2022)](https://doi.org/10.1016/j.solener.2022.10.038), applied to the clear-sky
@@ -174,7 +195,7 @@ the optimum of SciPy's SLSQP solver to 2e-14. The floor, gap, night, run-indepen
 width-change checks passed (`e00743_synthetic_check.py`).
 
 **Standing practices followed:** experiment 742's refits (2025-11-01, 2026-02-01, 2026-05-01,
-2026-08-01), 3 seeds, model state files and loss histories saved in the data folder, cleaned
+2026-08-01), 10 seeds per arm, model state files and loss histories saved in the data folder, cleaned
 data, the capacity rule of experiment 666, stored forecasts of experiments 742 and 666 reused as
 the benchmark and references, a per-phase time log, review markers before each phase, and tails
 reported. Departures: no climatology arm is refitted, and no load-shift scenarios apply. Advice
@@ -192,19 +213,25 @@ identical rows (experiment 742).
 - **Changed input.** Arm S's per-member half-hour shortwave comes from `e00743_spline.py` (above)
   on the native per-member shortwave; arm I's comes from production's `_resample_radiation`.
 - **Training regime.** Same as experiment 742: 20 epochs of AdamW (learning rate 2e-3, weight decay
-  1e-4, batch 2048), stopping window of the last 61 days, 4 refits, 3 seeds, daylight half-hours at
-  leads from 12 h to under 348 h, capacity at the 99.9th percentile of cleaned power over 730 days.
-  Per-epoch training and stopping-window losses are stored per fit. The 12 fits run one at a time
-  on one GPU, about 35 s each, so about 7 GPU-minutes.
+  1e-4, batch 2048), stopping window of the last 61 days, 4 refits, daylight half-hours at leads
+  from 12 h to under 348 h, capacity at the 99.9th percentile of cleaned power over 730 days. Seeds
+  0 to 9 for arm S (40 fits) and seeds 3 to 9 for arm I (28 fits), plus the one reproducibility
+  fit. Per-epoch training and stopping-window losses are stored per fit. The 69 fits run one at a
+  time on one GPU, about 35 s each, so about 40 GPU-minutes, each GPU phase waiting for an idle
+  GPU. The GPU budget is 1.5 GPU-hours of GPU-phase time: a fit script stops before its next fit
+  once the budget is spent, the run stops, and the overrun is reported.
 - **Measurement.** Daylight rows with valid time before 2026-07-01 are the headline; origins from
   2026-07 are descriptive. Scores are in points of capacity against cleaned observed power over the
-  stored effective capacity, with experiment 742's scorer functions. Intervals resample whole
-  14-day blocks of origins at the Bonferroni level above.
+  stored effective capacity, with experiment 742's scorer functions. Each seed's forecast is
+  sorted within the row and zeroed where the sun is down, as the export does; contrasts pair seed
+  k of arm S with seed k of arm I, and intervals resample 14-day blocks of origins and seeds
+  jointly at the Bonferroni level above.
 - **Window-edge excess.** Experiment 742's statistic: for each farm and forecast, the absolute
   change in q50 from the previous half-hour over the farm's stored effective capacity; the excess at
   an edge half-hour is that change minus the mean change at the half-hour before and the half-hour
   after, averaged over 09:30, 12:30, and 15:30 UTC, at leads up to 144 h. It is printed for
-  observed power, experiment 666, arm I, arm S, and arm P.
+  observed power, experiment 666, the ten-seed arms I and S, I3, and arm P. F uses the ten-seed
+  exports; the edge-excess contrast pairs each seed's excess on its daylight rows.
 - **Window position.** The ends of a window are its first and last half-hour, the shoulders its
   second and second-last, and the middle the rest (3-hour windows to lead 144 h, 6-hour after); the
   ends-minus-middle difference of the paired change tests where any effect lies.
@@ -213,20 +240,20 @@ identical rows (experiment 742).
 - **Skill score.** One minus the ratio of each file's CRPS to the CRPS of experiment 742's
   climatology (the farm's own power at the same month and half-hour before each refit), overall
   and by lead band.
-- **Seed noise.** Each seed's CRPS on the headline rows for arms S, I, and P and for experiment
-  666, from the per-seed fit files, and each seed's paired change, arm S minus arm I, for the seed
-  check above.
+- **Seed noise.** Each seed's CRPS on the headline rows for arms S and I (the scorer asserts that
+  each arm has exactly the planned seeds), for I3, arm P, and experiment 666, and each seed's
+  paired change, arm S minus arm I, for the seed check above.
 - **Floor-boundary edges.** F is split, descriptively, into floor-boundary edges, where one of the
   two 3-hour windows either side has a clear-sky average below the 20 W/m2 floor at that farm, and
   spline edges, where both pass. Neither arm can remove the step at a floor-boundary edge, because
   both keep a constant index in a window below the floor. In winter the 09:00 and 15:00 UTC edges
   are often floor-boundary edges, which dilutes F in winter.
 - **Peak memory and time.** The smoke test (one farm, 95 runs before the backtest year, one refit,
-  one seed, two epochs) peaked at 1.4 GB (synthetic check), 1.2 GB (inputs, 50 s, of which the
-  spline took 1 s), 1.8 GB (fit, 11 s), 0.4 GB (export), 1.6 GB (score, two workers), and 1.4 GB
-  (charts). The caps in `run_e00743.sh` are those peaks scaled to the full run with a factor of two
-  to spare. The full run is projected at about an hour of CPU time on cores 8 to 15 and about 7
-  GPU-minutes.
+  two seeds per arm, two epochs) peaked at 1.5 GB (synthetic check, 33 s), 1.4 GB (inputs, 45 s,
+  of which the spline took 2 s), 1.8 GB (fits, under 10 s per GPU phase), 0.4 GB (each export),
+  1.6 GB (score, 7 s), and 1.4 GB (charts, 32 s). The caps in `run_e00743.sh` are those peaks
+  scaled to the full run with a factor of two to spare. The full run is projected at about an hour
+  of CPU time on cores 8 to 15 and about 40 GPU-minutes.
 
 ## Charts
 
@@ -235,7 +262,8 @@ after the full run, with the example days fixed by experiment 742's rule.** (1) 
 of three synthetic members: the truth, production's upsampler, and the spline. (2) The member
 shortwave of production's upsampler and of the spline on four real days from runs before the
 backtest year, at one anonymised farm. (3) On experiment 742's four example days at the farm
-labelled "A", the day-ahead q50 and q05-q95 band of arms I and S over observed power. (4) For the
+labelled "A", the day-ahead q50 and q05-q95 band of the ten-seed arms I and S over observed
+power. (4) For the
 same runs, the members' half-hour shortwave input of arms I and S. (5) The mean absolute half-hour
 change in q50 by time of day for experiment 666, arms I and S, and observed power. The farm labels
 are experiment 742's private labels, read and never redrawn; power is a share of capacity, and no
@@ -258,5 +286,7 @@ chart carries a generator name or identifier or a calendar date.
   `solar.parquet`; the NWP store and the cleaned power.
 - Data written (private):
   `data/ml-experiments/00743-solar-backtest-with-mean-preserving-spline-cloudiness/`
-  (`solar_inputs/S/`, `fits/S/`, `models/S/`, `export/S/solar.parquet`, `scores/`, `charts/`,
-  `review_markers/`, `time_log.csv`, and `run_log.txt`).
+  (`solar_inputs/S/`, `fits/S/`, `models/S/`, `fits/I_extra/`, `models/I_extra/`, `fits/I_repro/`,
+  `models/I_repro/`, `reproducibility_I.json`, `export/S/solar.parquet`,
+  `export/I10/solar.parquet`, `scores/`, `charts/`, `review_markers/`, `time_log.csv`, and
+  `run_log.txt`).
