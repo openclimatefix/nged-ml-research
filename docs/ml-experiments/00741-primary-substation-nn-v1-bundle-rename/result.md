@@ -3,7 +3,8 @@ id: "00741"
 slug: primary-substation-nn-v1-bundle-rename
 title: >-
   Can the 2026-10 bundle of Primary substation neural net v1 be re-exported under its new name,
-  with every number byte-identical?
+  and with the bundle's names for the half-hour index and the trailing-weather columns, with every
+  number unchanged?
 theme: production-reference-and-best-guess
 also_relevant_to: []
 status: finished
@@ -37,8 +38,8 @@ best_arm: >-
   reference check passes.
 headline: >-
   The bundle of the October 2026 refit is re-exported with the component named
-  `primary_substation_nn_v1`; all 52 weight, standardiser, offset-knot, and fixture files are
-  byte-identical to experiment 727's, and every JSON value is unchanged apart from the renames.
+  `primary_substation_nn_v1`, and then with the half-hour index and `trailing_weather` names; no
+  weight, standardiser, offset-knot, or fixture value changed at either stage.
 lessons: >-
   A rename of a bundle's component needs no re-export of the numbers: copy the files byte for byte
   and rewrite only the JSON keys, the paths, and the SHA-256 hashes. The layout of the source
@@ -46,8 +47,8 @@ lessons: >-
 take_home_message: >-
   Production can read the demand forecaster for the 16 primary substations under its new name,
   Primary substation neural net v1, from a new bundle whose numbers are exactly those of the old
-  bundle: every weight and test file is a byte-for-byte copy. Only folder names, configuration
-  keys, and the recipe name changed.
+  bundle: every weight and test value is unchanged. Only folder names, configuration keys, column
+  names, and the recipe name changed.
 advice:
   - >-
     Rename a bundle's component by copying its array and fixture files byte for byte and rewriting
@@ -75,9 +76,17 @@ new name without changing any number. We copied every file of that bundle and ch
 names, JSON keys, and the `kind` field of `manifest.json`. All 52 copied files have the same SHA-256
 hash as their source, and no other value changed.
 
-**Supported: the renamed bundle holds exactly the numbers of experiment 727's bundle.** The bundle
-is at `data/ml-experiments/00741-primary-substation-nn-v1-bundle-rename/bundles/drop/2026-10`
-(96.1 MiB). Experiment 727's bundle stays where it was, unchanged, because production reads it
+A second stage renames two research terms that the production review asked to change. Research
+calls its half-hourly time axis the grid (half-hour 0 is 2019-09-01 00:00 UTC); the bundle now
+calls it the half-hour index. Research calls the 14 thermal-lag and solar-gain input columns B1;
+the bundle now calls them `trailing_weather`.
+
+**Supported: both renamed bundles hold exactly the numbers of experiment 727's bundle.** The first
+stage's bundle is at
+`data/ml-experiments/00741-primary-substation-nn-v1-bundle-rename/bundles/drop/2026-10`, and the
+second stage's at
+`data/ml-experiments/00741-primary-substation-nn-v1-bundle-rename/bundles_column_renames/drop/2026-10`
+(96.1 MiB each). Each earlier bundle stays where it was, unchanged, because production reads it
 until the renamed loader of [PR #1707 (Serve the step-5 neural-network demand forecast for the 16
 Primaries in the live service)](https://github.com/openclimatefix/nged-substation-forecast/pull/1707)
 merges.
@@ -100,6 +109,33 @@ merges.
   `export_checks.format_2_reexport.source_bundle`) and inside `standardisers.json` keep their
   `step-5` names, because they name folders that exist on disk under those names.
 
+## What the second stage changed
+
+The second stage, `e00741_rename_columns.py`, reads the first stage's bundle and renames:
+
+- in `config.json`: `shared.grid_start_utc` to `shared.half_hour_index_start_utc`,
+  `shared.grid_step_minutes` to `shared.half_hour_index_step_minutes`, and, under
+  `components.primary_substation_nn_v1`, `lag_grid_index_columns` to `lag_half_hour_index_columns`,
+  `column_slices.b1` to `column_slices.trailing_weather`, `n_b1` to `n_trailing_weather`, and
+  `b1_constants` to `trailing_weather_constants`;
+- in the rule texts `lags.rule` and `expected_weather.rule`: "grid steps", "grid index", and "B1
+  slots" to "half-hour index steps", "half-hour index", and "trailing_weather slots";
+- in `columns.json`: the names `day_lag_grid_index` and `week_lag_grid_index` to
+  `day_lag_half_hour_index` and `week_lag_half_hour_index`, and the groups `lag_grid_index` and
+  `b1` to `lag_half_hour_index` and `trailing_weather`;
+- in `standardisers.json`: the key `b1` to `trailing_weather`;
+- in `manifest.json`: `source_chain_paths.b1_statistics` to
+  `source_chain_paths.trailing_weather_statistics`, with the path unchanged;
+- in Parquet: `grid_index` and `grid_time` to `half_hour_index` and `half_hour_index_time` in
+  `expected_weather_rows.parquet` and every `lag_and_expected_rows.parquet`, and
+  `origin_grid_index`, `target_grid_index`, and the `raw__` and `std__` columns of
+  `day_lag_grid_index` and `week_lag_grid_index` to the `half_hour_index` names in every
+  `input_matrix.parquet`.
+
+The free-text history `export_checks.format_1_export.input_matrix`, research paths on disk
+(`stats/B1/`), and the research class string in `weights_index.json` keep the old names. The
+bundle's `README.md` says once which research names the two new names replace.
+
 ## Checks
 
 | Check | Result |
@@ -111,6 +147,11 @@ merges.
 | Folder names and component keys that still contain `step5` | none |
 | The bundle's `reference_check.py`, all stages | passed in 8 s; largest absolute difference 2.6e-6 in the raw network outputs, and zero difference at every other stage |
 | Experiment 727's manifest hash before and after the run | unchanged |
+| Second stage: files byte-identical to the first stage's bundle (`e00741_verify_columns.py`) | 39 of 39 not renamed |
+| Second stage: Parquet files with renamed columns, compared column by column for name, order, dtype, nulls, and bits | 11 files (1 `expected_weather_rows`, 5 `input_matrix`, 5 `lag_and_expected_rows`); 9,588,000 values, all equal |
+| Second stage: `config.json`, `columns.json`, `standardisers.json`, and `manifest.json` against the first stage with the renames applied | equal; no old name left in a key, and none in a value outside the history, paths, and class string listed above |
+| Second stage: the bundle's `reference_check.py` | passed in 8 s; same errors as the first stage |
+| Second stage: the first stage's manifest hash before and after the run | unchanged |
 
 - **The verify script was shown to fail on a broken bundle.** On a scratch copy with one flipped
   byte in `seed1.npz` and one changed value in `config.json`, it reported both and exited with
@@ -145,6 +186,13 @@ merges.
   compares the serialised JSON (so a change of type or key order fails), compares each copied
   file's SHA-256 with its source's, and checks the new manifest's hashes against the disk. The
   bundle's `reference_check.py` then runs on the new bundle with one thread.
+- **Second stage.** `e00741_rename_columns.py` copies every file without a renamed name byte for
+  byte, reads each Parquet file with a renamed column with Polars and writes it back with only the
+  column names changed (zstd compression), and rewrites the four JSON files with only the renames.
+  `e00741_verify_columns.py` applies the renames to the first stage's bundle by its own code and
+  compares every Parquet column's name, order, dtype, nulls, and bit pattern, and every JSON value
+  as serialised JSON. A first-stage rerun ships the `README.md` and `reference_check.py` of the
+  commit the first stage was exported at, so the first stage stays reproducible.
 
 ## Files
 
@@ -162,3 +210,11 @@ merges.
   renamed bundle, written.
 - `data/ml-experiments/00741-primary-substation-nn-v1-bundle-rename/run_log.txt`: the printed output
   of the rename, the verify script, and the reference check.
+- `ml-experiments/00741-primary-substation-nn-v1-bundle-rename/e00741_rename_columns.py`: builds the
+  second stage's bundle from the first stage's.
+- `ml-experiments/00741-primary-substation-nn-v1-bundle-rename/e00741_verify_columns.py`: the
+  second stage's checks, which apply the renames by their own code.
+- `data/ml-experiments/00741-primary-substation-nn-v1-bundle-rename/bundles_column_renames/drop/2026-10`:
+  the second stage's bundle, written.
+- `data/ml-experiments/00741-primary-substation-nn-v1-bundle-rename/run_log_column_renames.txt`: the
+  printed output of the second stage.
