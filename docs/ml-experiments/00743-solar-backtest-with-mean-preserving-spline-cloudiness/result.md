@@ -8,7 +8,7 @@ title: >-
 theme: generator-forecasting
 also_relevant_to:
   - production-reference-and-best-guess
-status: planned
+status: finished
 kind: other
 date: 2026-12-03
 size: >-
@@ -107,20 +107,340 @@ metric: >-
   q05-q95 coverage, tail shares above q99 and below q01, the skill score against climatology, each
   seed's CRPS, the window-edge excess of q50 by window position, and the window-edge excess of the
   inputs `ghi_mean` and `pl_mean`, by lead band (days 1, 2-3, 4-7, and 8-14).
+verdict: not supported
+best_arm: >-
+  I (production's upsampler, ten seeds), the benchmark: daylight CRPS 2.6895 points of capacity on
+  the headline rows. Arm S (mean-preserving spline, ten seeds) is smoother, with a window-edge
+  excess of q50 of 0.681 against 1.175 points of capacity, but its per-seed paired daylight CRPS
+  change against arm I is +0.0090 [-0.0383, +0.0820] points of capacity (99.737% interval over
+  14-day blocks of origins and seeds), so arm S is not shown to be as accurate.
+headline: >-
+  The pre-registered verdict is `not supported`, by rule (a): the upper end U of the 99.737%
+  interval of the per-seed paired daylight CRPS change, arm S minus arm I, is +0.0820 points of
+  capacity, above the +0.02 guard. The spline cut the window-edge excess of the ten-seed median
+  forecast by 42.1%, from 1.175 to 0.681 points of capacity, short of the 50% rule, although the
+  paired per-seed edge excess, -0.475 [-0.875, -0.123] points of capacity, lies wholly below zero.
+  The skill change is +0.0090 points of capacity per seed and +0.0034 [-0.0126, +0.0223] at the
+  level of the ten-seed exports; only 5 of the 10 per-seed changes share the sign of the overall
+  change, so the skill change is not separable from retraining noise.
+lessons: >-
+  A mean-preserving spline of the clear-sky index removed the step from the shortwave input
+  itself (the input's window-edge excess went from +0.78% to -0.69% of its daylight standard
+  deviation) but removed only 42.1% of the window-edge excess of the forecast, so most of what
+  remains in arm I's forecast does not come from the shortwave upsampler. Arm S changed shortwave
+  only, and the four inputs still held flat inside each 3-hour window are the likely source of the
+  rest (a hypothesis this experiment did not test; experiment 742's arm IX, which interpolated
+  them, reached 0.229 points of capacity). Ten seeds per arm showed how large retraining noise is
+  for this solar neural network: per-seed paired changes ran from -0.064 to +0.125 points of
+  capacity, and a single seed's daylight CRPS over the headline rows had a standard deviation of
+  0.031 (arm I) and 0.039 (arm S) points of capacity across seeds.
+take_home_message: >-
+  Spreading the weather forecast's 3-hourly sunshine over half-hours with a smooth curve that
+  keeps each 3-hour average made the solar forecast's leftover jumps at 09, 12, and 15 UTC 42%
+  smaller than with the live service's method, short of the 50% this experiment set out to show,
+  and did not measurably change the forecast's accuracy: the average daylight error changed by
+  +0.009 percentage points of capacity, with an uncertainty range from -0.038 to +0.082, and only 5
+  of 10 retrained copies of the neural network agreed on the direction. The jumps that remain
+  probably come from the four other weather inputs still held flat across each 3-hour window,
+  which experiment 742 found carry most of the jump, so the smooth curve is not worth adding to the
+  live service on this evidence.
+advice:
+  - >-
+    Interpolate every window-held ECMWF ENS input in time before judging a shortwave upsampler by
+    the window-edge excess of a solar forecast; with only shortwave changed, the mean-preserving
+    spline removed 42.1% of arm I's excess, while experiment 742's arm IX, with the other four
+    inputs interpolated, reached 0.229 points of capacity (window-edge results).
+  - >-
+    Do not port the mean-preserving spline of the clear-sky index to production for skill: its
+    per-seed paired daylight CRPS change against production's upsampler is +0.0090 [-0.0383,
+    +0.0820] points of capacity, and 5 of 10 seeds agree in sign (verdict).
+  - >-
+    Fit ten seeds per arm, and resample seeds jointly with 14-day blocks of origins, for any skill
+    contrast of experiment 666's solar neural network PLP; here the per-seed paired changes ran
+    from -0.064 to +0.125 points of capacity (retraining-noise check).
+  - >-
+    Report the export-level change of the ten-seed mean forecasts beside the per-seed paired change;
+    averaging ten seeds lowered the daylight CRPS by 0.030 (arm I) and 0.036 (arm S) points of
+    capacity, so the two estimands differ by the difference in that gain (retraining-noise check).
+production_status: not-for-production
+adopted_in: none
 ---
-**We ask whether a smoother way of turning the weather forecast's 3-hourly sunshine figures into
-half-hourly figures removes the last small steps from the solar forecast, and whether it changes
-the forecast's accuracy.** The ECMWF ensemble publishes shortwave radiation as an average over each
-3-hour window (6-hour after 144 hours ahead). Production's upsampler, which
-[experiment 742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) tests in the
-one-year solar backtest, interpolates the ratio of forecast sunshine to clear-sky sunshine (the
-clear-sky index) between window midpoints and then rescales each window on its own so that it
-keeps its average. That rescaling leaves a kink at every window edge: in an earlier look at the
-upsampler, the clear-sky index jumped by about 0.025 at 09:30, 12:30, and 15:30 UTC against about
-0.010 at other half-hours, roughly 3% of midday solar output. This experiment replaces the
-upsampler with a mean-preserving spline, a published method that fits one smooth curve through the
-whole day while keeping every window's average exactly. It refits experiment 742's solar network
-on the new inputs, and compares the new forecast with experiment 742's on the same rows.
+**We asked whether a smoother way of turning the weather forecast's 3-hourly sunshine figures into
+half-hourly figures removes the last small jumps from our one-year solar forecast at 09, 12, and 15
+UTC, and whether it changes the forecast's accuracy.** The forecast comes from a small neural
+network that forecasts the output of six metered solar farms up to 14 days ahead from the ensemble
+weather forecast of the European Centre for Medium-Range Weather Forecasts (ECMWF). The ensemble
+gives sunshine (shortwave radiation) as an average over each 3-hour window (6-hour after 144 hours
+ahead). [Experiment 742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) spread
+those averages over half-hours with the method our live forecasting service uses. That method
+interpolates the ratio of forecast sunshine to clear-sky sunshine (the clear-sky index) and then
+rescales each window on its own to keep its average, which leaves a bend in the index at every
+window edge. This experiment replaced the live service's method with a mean-preserving spline: the
+published method of [Ruiz-Arias (2022)](https://doi.org/10.1016/j.solener.2022.10.038), which fits
+one smooth curve through a whole day while keeping every window's average exactly. We refitted the
+same neural network on the new sunshine input with ten random seeds, refitted experiment 742's
+version with ten seeds too, and compared the two on the same rows.
+
+**The smooth curve removed the bend from the sunshine input and 42% of the leftover jump from the
+forecast, and the experiment found no change in accuracy that it could tell apart from retraining
+noise.** We measured the jumps as the excess jump: the jump in the median forecast across a window
+edge, minus the average jump across the neighbouring half-hours, as a percentage of each farm's
+capacity. Percentage points of capacity are written "points of capacity" below. The excess jump
+fell from 1.175 points of capacity with the live service's method to 0.681 with the smooth curve;
+observed power has an excess of 0.116. The forecast's average daylight error changed by +0.009
+points of capacity, on an error of about 2.7 points, with an uncertainty range from -0.038 to
++0.082. Retraining the same neural network with a different random seed moved that change by
+anything from -0.064 to +0.125 points of capacity.
+
+## Verdict
+
+**The daylight CRPS is the forecast's average probabilistic error, in points of capacity, and a
+negative change is an improvement.** CRPS (continuous ranked probability score) is here the mean
+over the 11 forecast quantiles of the pinball loss, scored on daylight half-hours with a valid time
+before 2026-07-01 (502,266 rows across the six farms). The normalised MAE (mean absolute error) of
+the median is the mean absolute difference between q50 and observed power, in the same units. The
+window-edge excess is the excess jump defined above, averaged over 09:30, 12:30, and 15:30 UTC at
+leads up to 144 hours.
+
+**The pre-registered verdict is `not supported`, by rule (a): U, the upper end of the interval of
+the overall daylight CRPS change, arm S minus arm I, is +0.0820 points of capacity, above the
++0.02 guard.** Arm S is the mean-preserving spline and arm I is the live service's upsampler
+(`ml_core.features._radiation._resample_radiation`), each the solar neural network PLP of
+[experiment 666](../00666-one-year-backtest-of-simple-wind-and-solar-networks/result.md)
+(physics-lite power plus raw weather) refitted with ten seeds. Every contrast pairs seed k of arm S
+with seed k of arm I, and every interval is at 99.737% (Bonferroni over 19 contrasts) and resamples
+14-day blocks of origins and seeds jointly. `e00743_score.py` applied the decision rule exactly as
+written before the run and printed:
+
+| Quantity | Value | Rule | Result |
+|---|---|---|---|
+| F, fall of the ten-seed window-edge excess, arm S from arm I | 42.1% | 50% or more | not met |
+| E, upper end of the paired per-seed edge-excess change | -0.123 points of capacity | below 0 | met |
+| Overall daylight CRPS change, arm S minus arm I (U is the upper end) | +0.0090 [-0.0383, +0.0820] | (a) U below +0.02 | not met |
+| Seed check: per-seed changes sharing the overall sign | 5 of 10 | 8 or more | not met |
+
+**Rule (a) is the first match, so the verdict is `not supported` whatever the other three
+quantities say.** Rule (b), kinks not removed, would also have applied, because F is below 50%. The
+plan predicted F of 50% or more with a best guess of 70%, and the verdict `partly supported`; both
+predictions failed. The guard fails because the interval is wide, not because arm S scored clearly
+worse: its point estimate, +0.0090, is inside the range of -0.02 to +0.01 that the plan predicted.
+
+### How the window-edge excess changed
+
+**The spline cut the window-edge excess of the ten-seed median forecast by 42.1%, and most of what
+remains sits at 12:30 UTC.** Every number comes from the score section of `run_log.txt`. Arm I3 is
+experiment 742's three-seed arm I export, and arm P is experiment 742's refit of experiment 666's
+inputs.
+
+| Forecast | Edge excess | Excess at 09:30 | Excess at 12:30 | Excess at 15:30 |
+|---|---|---|---|---|
+| Observed power | 0.116 | 0.308 | 0.005 | 0.035 |
+| Arm I (ten seeds) | 1.175 | 0.875 | 1.941 | 0.709 |
+| Arm S (ten seeds) | 0.681 | 0.376 | 1.400 | 0.266 |
+| Arm I3 (experiment 742, three seeds) | 1.151 | 0.649 | 2.196 | 0.608 |
+| Arm P (experiment 742) | 3.599 | 2.657 | 4.502 | 3.638 |
+| Experiment 666 | 3.489 | 2.588 | 4.483 | 3.396 |
+
+**The paired per-seed change in edge excess, arm S minus arm I, is -0.475 [-0.875, -0.123] points
+of capacity**, over 22,962 edge cases, 18 blocks of 14 days, and 10 seeds, with no case dropped. The
+spline therefore makes every seed's forecast smoother at the edges, though by less than the plan
+predicted. Experiment 742's arm IX, which kept the live service's sunshine method and interpolated
+the four other window-held inputs in time, reached an excess of 0.229 on the same statistic.
+
+**The spline removed the step from the sunshine input itself.** In units of each input's daylight
+standard deviation in experiment 666's inputs, the window-edge excess of the ensemble-mean
+shortwave `ghi_mean` was 14.28% in experiment 666, 0.78% in arm I, and -0.69% in arm S; for the
+mean physics-lite power `pl_mean`, the figures are 14.54%, 0.74%, and -0.72%. Arm S's input jumps
+slightly less across an edge than across its neighbours, within 1 percentage point of zero as the
+plan predicted.
+
+**Away from the clear-sky floor the fall is 40.4%, so the floor boundaries do not explain the
+shortfall (descriptive).** A floor-boundary edge has a neighbouring 3-hour window whose clear-sky
+average is below 20 W/m2, where both arms keep a constant clear-sky index. Over the 17,916 spline
+edges the excess fell from 1.542 to 0.918 points of capacity. Over the 5,046 floor-boundary edges
+the excess was already negative in both arms (-0.384 in arm I and -0.438 in arm S).
+
+**Arm S changed shortwave only, so the likely source of the remaining excess is the four inputs
+still held flat inside each window: relative humidity, longwave, precipitation, and surface
+pressure.** This is a hypothesis, which this experiment did not test. It rests on experiment 742's
+input diagnostic, where those four inputs jumped at the window edges by between 8.90% and 50.83%
+of their daylight standard deviations, and on arm IX's excess of 0.229.
+
+### How the accuracy changed
+
+**Every forecast except arm P scored within 0.008 points of capacity of every other, and arm S's
+skill score against climatology is 0.11 percentage points below arm I's.** The table gives scores
+on the headline rows, from the score section of `run_log.txt`; the arms are ten-seed means.
+
+| Forecast | Daylight CRPS | Normalised MAE of the median | q05-q95 coverage | Skill score against climatology (%) |
+|---|---|---|---|---|
+| Arm I (ten seeds) | 2.6895 | 10.3296 | 0.881 | 13.03 |
+| Arm S (ten seeds) | 2.6929 | 10.3456 | 0.878 | 12.92 |
+| Arm I3 (experiment 742) | 2.6958 | 10.3635 | 0.882 | 12.83 |
+| Arm P (experiment 742) | 2.7241 | 10.5028 | 0.879 | 11.91 |
+| Experiment 666 | 2.6969 | 10.3438 | 0.880 | 12.79 |
+| Climatology | 3.0924 | 11.8995 | 0.915 | 0 |
+
+**The paired changes by lead and by position inside the weather window all have intervals that
+include zero.** The table gives the change, arm S minus arm I, in points of capacity, averaged over
+the ten per-seed changes, with 99.737% intervals over 14-day blocks of origins and seeds. Lead
+bands count days from the 12:00 UTC forecast origin. The window ends are the two half-hours either
+side of a window edge, the shoulders the next two in, and the middle the rest.
+
+| Rows | Daylight CRPS | Normalised MAE of the median |
+|---|---|---|
+| All | +0.0090 [-0.0383, +0.0820] | +0.0260 [-0.2012, +0.3526] |
+| Lead 1 day | -0.0033 [-0.0415, +0.0455] | -0.0206 [-0.1601, +0.1804] |
+| Lead 2-3 days | +0.0026 [-0.0443, +0.0584] | +0.0201 [-0.1741, +0.2577] |
+| Lead 4-7 days | +0.0091 [-0.0548, +0.0942] | +0.0275 [-0.2655, +0.3920] |
+| Lead 8-14 days | +0.0126 [-0.0393, +0.0949] | +0.0337 [-0.2458, +0.4256] |
+| Window ends | +0.0075 [-0.0365, +0.0719] | +0.0309 [-0.1718, +0.3120] |
+| Window shoulders | +0.0073 [-0.0358, +0.0674] | +0.0236 [-0.1855, +0.2919] |
+| Window middle | +0.0104 [-0.0446, +0.0944] | +0.0249 [-0.2416, +0.4063] |
+| Ends minus middle | -0.0029 [-0.0303, +0.0207] | +0.0059 [-0.1279, +0.1305] |
+
+**The sensitivity rows, outside the family, agree in sign and include zero.** With all ten seeds in
+every draw (blocks only), the overall CRPS change is +0.0090 [-0.0096, +0.0325]. Resampling single
+origins with seeds gives [-0.0332, +0.0646], and calendar months with seeds [-0.0416, +0.0917].
+
+**The export-level change agrees in sign with the per-seed change, so no audit was triggered by
+the two estimands.** The export-level change compares the ten-seed mean forecasts, S10 minus I10:
++0.0034 [-0.0126, +0.0223] points of capacity for daylight CRPS and +0.0160 [-0.0722, +0.1127] for
+the normalised MAE of the median, with intervals over 14-day blocks only. The export-level rows
+decide nothing.
+
+**The per-seed changes split five and five, so the seed check fails and no skill claim is made.**
+The paired daylight CRPS change of each seed, arm S minus arm I, in points of capacity:
+
+| Seed | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Change | +0.0072 | +0.0224 | +0.0461 | -0.0162 | -0.0240 | -0.0242 | -0.0169 | -0.0641 | +0.0346 | +0.1246 |
+
+Seed 9 carries the largest change: arm S's seed 9 has the worst daylight CRPS of arm S's ten seeds
+(2.8087) and arm I's seed 9 the best of arm I's (2.6841). The upper end of the joint interval leans
+towards that seed.
+
+**Months from July 2026 are descriptive and split two and two.** By origin month, arm S's CRPS was
+lower than arm I's in July (3.1431 against 3.1794) and August (3.0624 against 3.0817), and higher in
+September (3.7439 against 3.6831) and October (3.5316 against 3.4746).
+
+### Retraining noise (post hoc)
+
+**Ten seeds per arm give a direct estimate of how far retraining alone moves this solar neural
+network's score, and the estimate agrees with experiment 742's audit.** `e00743_posthoc.py`
+prints, on the headline rows, the standard deviation across seeds of a single seed's daylight CRPS:
+0.0309 points of capacity for arm I (seeds from 2.6841 to 2.7801) and 0.0385 for arm S (2.6623 to
+2.8087). The ten paired per-seed changes have a standard deviation of 0.0521, so the ten-seed mean
+change has a standard error of 0.0165 and a rough 95% half-width of ±0.032 points of capacity.
+Experiment 742's audit estimated about ±0.05 for a contrast of two three-seed means, from a
+single-seed standard deviation of 0.0485 within one refit period. The two estimates are consistent,
+because a seed's score over the headline year averages three refit periods.
+
+**Averaging ten seeds lowers the daylight CRPS by about 0.03 points of capacity, by slightly more
+for arm S, which is why the export-level change is smaller than the per-seed change (post hoc).**
+The mean single-seed CRPS is 2.7197 for arm I and 2.7287 for arm S, against 2.6895 and 2.6929 for
+the ten-seed exports: gains of 0.030 and 0.036 points of capacity.
+
+## Figures
+
+**Figure 1 shows the day-ahead median forecasts of the two arms lying almost on top of each other
+on four example days.** The days are
+experiment 742's example days, chosen by its pre-registered rule before any chart was drawn. Solar
+farm A is one of the six solar farms, under a label drawn at random and kept privately; power is a
+share of capacity, and no day carries a date.
+
+![Day-ahead forecasts of arms I and S on four example days at Solar farm A, with observed
+power](forecast_examples.svg)
+
+**Figure 2 shows the half-hourly shortwave input of both arms on the same four days, where the
+two ensemble means are hard to tell apart at this scale.** The thin lines are 9 of the 51 ensemble
+members, and the bold lines the ensemble mean.
+
+![Half-hourly shortwave input of arms I and S on the same four days](shortwave_examples.svg)
+
+**Figure 3 shows the jump across the 09, 12, and 15 UTC window edges shrinking from experiment 666
+to arm I to arm S, over all six farms and every forecast up to 6 days ahead.** Observed power has
+no spike at the window edges. Arm S keeps a spike at 12 UTC, smaller than arm I's.
+
+![Mean absolute half-hour change in the median forecast by time of day, for experiment 666, arms
+I and S, and observed power](edge_profile.svg)
+
+**Figure 4 shows the spline on a synthetic run, where the truth is known: the spline follows the
+smooth truth, and the live service's upsampler bends at every window edge, most visibly on the
+6-hour windows.**
+
+![Clear-sky index of three synthetic members: the truth, the live service's upsampler, and the
+spline](synthetic_index.svg)
+
+**Figure 5 shows the same comparison on four real days from runs before the backtest year, at
+Solar farm A's location.** Some of the upsampler's member curves bend at window edges, and the
+spline's member curves do not; the ensemble means of the two methods stay close.
+
+![Half-hourly shortwave of the live service's upsampler and the spline on four real
+days](real_shortwave.svg)
+
+**Figure 6 shows the training and stopping-window losses of one fit per arm, which behave alike
+(added post hoc).** The fit is the second of the four refits, seed 0. The stopping-window loss
+flattens after about 3 epochs, and the kept epoch is 9 for arm I and 7 for arm S.
+
+![Training and stopping-window losses per epoch for arms I and S, second refit, seed
+0](losses.svg)
+
+**Figure 7 shows one forecast over its whole 14-day horizon, where the two arms are hard to tell
+apart at this scale (added post hoc).** The forecast is the one that example day 2 of Figure 1
+comes from, at Solar farm A.
+
+![One 14-day forecast of arms I and S at Solar farm A, with observed power](horizon.svg)
+
+## Checks
+
+- **Reproducibility:** arm I's seed 0, refitted here at the first refit, equals experiment 742's
+  stored seed-0 file on all 185,472 rows, with a largest difference of 0 MW, so the refitted arm I
+  seeds 3 to 9 come from the same code path as experiment 742's.
+- **Median forecast minus mean forecast, per farm (post hoc):** the mean comes from a
+  piecewise-linear quantile function through the 11 levels, held flat below q01 and above q99. In
+  points of capacity on the headline rows, q50 minus the mean is +0.76 (arm I) and +0.80 (arm S)
+  overall, and positive at every farm, from +0.63 to +0.89. Arm S's median sits higher against
+  observed power than arm I's at every farm: q50 minus observed power is +0.81 (arm I) and +1.08
+  (arm S) overall.
+
+    | Farm | q50 minus mean, arm I | q50 minus mean, arm S | q50 minus observed, arm I | q50 minus observed, arm S |
+    |---|---|---|---|---|
+    | A | +0.85 | +0.89 | +0.66 | +0.92 |
+    | B | +0.63 | +0.67 | +1.06 | +1.28 |
+    | C | +0.73 | +0.78 | +2.24 | +2.62 |
+    | D | +0.77 | +0.82 | -0.57 | -0.32 |
+    | E | +0.78 | +0.82 | +1.20 | +1.46 |
+    | F | +0.76 | +0.81 | +0.17 | +0.46 |
+    | All | +0.76 | +0.80 | +0.81 | +1.08 |
+
+- **Error of the median beside every quantile-score contrast:** printed for every row of every
+  contrast above. Overall, both metrics move the same way (+0.0090 and +0.0260).
+- **Triggers that fired:**
+    - Trigger 2 (a result contradicts its own prediction): F was 42.1% against a predicted 50% or
+      more, and the verdict was `not supported` against a predicted `partly supported`. The
+      explanation offered above, the four window-held inputs, is untested. No audit has run at this
+      commit.
+    - Trigger 3 (the quantile score and the error of the median disagree in sign): only for the
+      ends-minus-middle difference (CRPS -0.0029 against median error +0.0059), where both
+      intervals include zero.
+    - Trigger 4 (leaving one site out flips a sign or a verdict), checked post hoc on the
+      export-level CRPS change only: without one farm the change runs from +0.0009 to +0.0053,
+      against +0.0034 with all six, so no farm flips its sign.
+    - Triggers 1 (a control fails), 5 (a nested arm or a null control moves the score), 6 (a
+      headline interval more than twice or less than half as wide as a sister experiment's), and 7
+      (a later experiment depends on an unreplicated headline) did not fire. The reproducibility
+      check passed. The joint interval of the overall CRPS change is 1.96 times as wide as
+      experiment 742's interval for arm I against experiment 666, because this experiment's
+      interval also resamples seeds; its blocks-only interval is 0.69 times as wide.
+- **Look-ahead:** every input of every arm comes from the 00 UTC run of the forecast's own day, and
+  the spline reads only windows of that run; a synthetic check asserts that a second run passed
+  alongside leaves the first run's values unchanged.
+- **Spline solver:** across the six farms' inputs, the lower bound on the clear-sky index was
+  active in 1.5% to 2.0% of (window, member) pairs, and no run needed the least-squares fallback.
+- **Anonymisation:** the figures show one farm under a randomly drawn private label, as a share of
+  capacity, on undated example days and on days counted from the forecast origin; the page gives no
+  generator name, identifier, or size.
 
 ## Design
 
@@ -131,7 +451,7 @@ experiment 666's stored inputs, temperature and wind speed interpolated in time,
 inputs held constant inside each native window. Only each member's half-hour shortwave comes from
 the spline instead of from `ml_core.features._radiation._resample_radiation`, so the changed inputs
 are `ghi_mean`, `ghi_sd`, and the four physics-lite columns derived from shortwave (`pl_mean`,
-`pl_sd`, `cell_mean`, `cell_sd`). The fits, the refits, the network, and the export are
+`pl_sd`, `cell_mean`, `cell_sd`). The fits, the refits, the neural network, and the export are
 experiment 742's, imported from its folder; the number of seeds is not (below).
 
 **Each arm has ten seeds, because three seeds cannot resolve the skill thresholds.** Experiment
@@ -213,89 +533,122 @@ identical rows (experiment 742).
 
 ## Method
 
-- **Architecture.** The solar network PLP of experiment 666, as in experiment 742: 18 inputs (the
-  ensemble mean and spread of shortwave, temperature, and wind speed; relative humidity, longwave,
-  precipitation, and surface pressure; the mean and spread of physics-lite power and cell
-  temperature; the sun's elevation and the sine and cosine of its azimuth; and the lead), two
-  hidden layers of 64 units, a three-component Gaussian mixture centred on the mean physics-lite
-  power, no pretraining, and no farm column.
-- **Changed input.** Arm S's per-member half-hour shortwave comes from `e00743_spline.py` (above)
-  on the native per-member shortwave; arm I's comes from production's `_resample_radiation`.
-- **Training regime.** Same as experiment 742: 20 epochs of AdamW (learning rate 2e-3, weight decay
-  1e-4, batch 2048), stopping window of the last 61 days, 4 refits, daylight half-hours at leads
-  from 12 h to under 348 h, capacity at the 99.9th percentile of cleaned power over 730 days. Seeds
-  0 to 9 for arm S (40 fits) and seeds 3 to 9 for arm I (28 fits), plus the one reproducibility
-  fit. Per-epoch training and stopping-window losses are stored per fit. The 69 fits run one at a
-  time on one GPU, about 35 s each, so about 40 GPU-minutes, each GPU phase waiting for an idle
-  GPU. The GPU budget is 1.5 GPU-hours of GPU-phase time: a fit script stops before its next fit
-  once the budget is spent, the run stops, and the overrun is reported.
-- **Measurement.** Daylight rows with valid time before 2026-07-01 are the headline; origins from
-  2026-07 are descriptive. Scores are in points of capacity against cleaned observed power over the
-  stored effective capacity, with experiment 742's scorer functions. Each seed's forecast is
-  sorted within the row and zeroed where the sun is down, as the export does; contrasts pair seed
-  k of arm S with seed k of arm I, and intervals resample 14-day blocks of origins and seeds
-  jointly at the Bonferroni level above.
-- **Window-edge excess.** Experiment 742's statistic: for each farm and forecast, the absolute
-  change in q50 from the previous half-hour over the farm's stored effective capacity; the excess at
-  an edge half-hour is that change minus the mean change at the half-hour before and the half-hour
-  after, averaged over 09:30, 12:30, and 15:30 UTC, at leads up to 144 h. It is printed for
-  observed power, experiment 666, the ten-seed arms I and S, I3, and arm P. F uses the ten-seed
-  exports; the edge-excess contrast pairs each seed's excess on its daylight rows.
-- **Window position.** The ends of a window are its first and last half-hour, the shoulders its
-  second and second-last, and the middle the rest (3-hour windows to lead 144 h, 6-hour after); the
-  ends-minus-middle difference of the paired change tests where any effect lies.
-- **Input check.** The same edge statistic on `ghi_mean` and `pl_mean` for experiment 666, arm I,
-  and arm S, in units of each input's daylight standard deviation in experiment 666's inputs.
-- **Skill score.** One minus the ratio of each file's CRPS to the CRPS of experiment 742's
-  climatology (the farm's own power at the same month and half-hour before each refit), overall
-  and by lead band.
-- **Seed noise.** Each seed's CRPS on the headline rows for arms S and I (the scorer asserts that
-  each arm has exactly the planned seeds), for I3, arm P, and experiment 666, and each seed's
-  paired change, arm S minus arm I, for the seed check above.
-- **Floor-boundary edges.** F is split, descriptively, into floor-boundary edges, where one of the
-  two 3-hour windows either side has a clear-sky average below the 20 W/m2 floor at that farm, and
-  spline edges, where both pass. Neither arm can remove the step at a floor-boundary edge, because
-  both keep a constant index in a window below the floor. In winter the 09:00 and 15:00 UTC edges
-  are often floor-boundary edges, which dilutes F in winter.
-- **Peak memory and time.** The smoke test (one farm, 95 runs before the backtest year, one refit,
-  two seeds per arm, two epochs) peaked at 1.5 GB (synthetic check, 33 s), 1.4 GB (inputs, 45 s,
-  of which the spline took 2 s), 1.8 GB (fits, under 10 s per GPU phase), 0.4 GB (each export),
-  1.6 GB (score, 7 s), and 1.4 GB (charts, 32 s). The caps in `run_e00743.sh` are those peaks
-  scaled to the full run with a factor of two to spare. The full run is projected at about an hour
-  of CPU time on cores 8 to 15 and about 40 GPU-minutes.
+**Architecture.**
 
-## Charts
+- The solar neural network PLP (physics-lite power plus raw weather) of experiment 666, as in
+  experiment 742: 18 inputs (the ensemble mean and spread of shortwave, temperature, and wind
+  speed; relative humidity, longwave, precipitation, and surface pressure; the mean and spread of
+  physics-lite power and cell temperature; the sun's elevation and the sine and cosine of its
+  azimuth; and the lead), two hidden layers of 64 units, a three-component Gaussian mixture
+  centred on the mean physics-lite power, no pretraining, and no farm column. Physics-lite power is
+  a fixed irradiance-and-cell-temperature formula for solar power, computed for each ensemble
+  member. The output is 11 quantiles (q01 to q99) read from the mixture.
+- Arm S's per-member half-hour shortwave comes from `e00743_spline.py` ("Design") on the native
+  per-member shortwave; arm I's comes from the live service's `_resample_radiation`. Every other
+  input is built as in experiment 742's arm I.
+- Every half-hour's inputs come from the 00 UTC run of the forecast's own day, and the spline reads
+  only windows of that run, so no input is newer than the forecast origin.
 
-**The write-up will show whether the spline makes the forecast smoother with five charts, drawn
-after the full run, with the example days fixed by experiment 742's rule.** (1) The clear-sky index
-of three synthetic members: the truth, production's upsampler, and the spline. (2) The member
-shortwave of production's upsampler and of the spline on four real days from runs before the
-backtest year, at one anonymised farm. (3) On experiment 742's four example days at the farm
-labelled "A", the day-ahead q50 and q05-q95 band of the ten-seed arms I and S over observed
-power. (4) For the
-same runs, the members' half-hour shortwave input of arms I and S. (5) The mean absolute half-hour
-change in q50 by time of day for experiment 666, arms I and S, and observed power. The farm labels
-are experiment 742's private labels, read and never redrawn; power is a share of capacity, and no
-chart carries a generator name or identifier or a calendar date.
+**Training regime.**
 
-## Files (planned)
+- The weather is the 51-member ECMWF ensemble (ENS) forecast, 00 UTC runs from 2024-04-01 to
+  2026-10-31, with the 6 metered solar farms and experiment 666's rows and daylight flag; the
+  training target is read from experiment 666's stored inputs, as in experiment 742.
+- Same as experiment 742: 20 epochs of AdamW (learning rate 2e-3, weight decay 1e-4, batch 2048),
+  stopping window of the last 61 days, 4 refits (2025-11-01, 2026-02-01, 2026-05-01, and
+  2026-08-01), daylight half-hours at leads from 12 h to under 348 h, and capacity at the 99.9th
+  percentile of cleaned power over 730 days. Per-epoch training and stopping-window losses are
+  stored per fit.
+- Seeds 0 to 9 for arm S (40 fits); arm I's seeds 0 to 2 are experiment 742's stored fits, and
+  seeds 3 to 9 were refitted here (28 fits), after one reproducibility fit of seed 0 at the first
+  refit. The 69 fits ran one at a time on one GPU in 2,403 s by `time_log.csv` (35 s for the
+  reproducibility fit, 979 s for arm I, and 1,389 s for arm S), about 0.67 GPU-process-hours, inside
+  the 1.5 GPU-hour budget. The whole run took 48 minutes of wall time on cores 8 to 15.
+- Export: the ten seeds of each arm averaged quantile by quantile, sorted within each row, and set
+  to zero on half-hours where the sun is not above the horizon at the middle of the half-hour, in
+  experiment 666's `solar.parquet` layout.
 
-- Code, in `ml-experiments/00743-solar-backtest-with-mean-preserving-spline-cloudiness/`:
-  `e00743_spline.py` (the spline, a pure function), `e00743_synthetic_check.py` (the synthetic
-  checks and charts 1 and 2), `e00743_solar_inputs.py` (arm S's inputs), `e00743_solar_fit.py`,
-  `e00743_export.py`, `e00743_score.py`, `e00743_charts.py` (charts 3 to 5), `e00743_common.py`
-  (paths), and `run_e00743.sh` (runs the phases behind review markers, under memory-capped scopes
-  on cores 8 to 15, and writes the time log). The code imports experiment 742's folder
-  ([experiment 742](../00742-solar-backtest-with-interpolated-cloudiness/result.md)) and
-  experiment 666's folder
-  ([experiment 666](../00666-one-year-backtest-of-simple-wind-and-solar-networks/result.md)).
-- Data read: experiment 742's `export/I/`, `export/P/`, `fits/I/`, `fits/P/`, `solar_inputs/I/`,
-  `solar_inputs/P/` (the daylight flags), `private/labels.json`, and the last line of
-  `run_log.txt`; experiment 666's `solar_inputs/`, `fits/solar/`, and the stored
-  `solar.parquet`; the NWP store and the cleaned power.
-- Data written (private):
-  `data/ml-experiments/00743-solar-backtest-with-mean-preserving-spline-cloudiness/`
-  (`solar_inputs/S/`, `fits/S/`, `models/S/`, `fits/I_extra/`, `models/I_extra/`, `fits/I_repro/`,
-  `models/I_repro/`, `reproducibility_I.json`, `export/S/solar.parquet`,
-  `export/I10/solar.parquet`, `scores/`, `charts/`, `review_markers/`, `time_log.csv`, and
-  `run_log.txt`).
+**Measurement.**
+
+- Daylight rows with valid time before 2026-07-01 are the headline; origins from 2026-07 are
+  descriptive. Each score compares the forecast with cleaned observed power, both divided by the
+  farm's stored effective capacity, in points of capacity, with experiment 742's scorer functions.
+- Each seed's forecast is sorted within the row and zeroed where the sun is down, as the export is.
+  Contrasts pair seed k of arm S with seed k of arm I, and the change is the mean over the ten
+  seeds of the paired per-seed change.
+- Intervals resample 14-day blocks of origins and the ten seeds jointly, with replacement, 40,000
+  times, at 99.737% (Bonferroni over 19 contrasts). The family is {daylight CRPS, normalised MAE of
+  the median} x {all rows, 4 lead bands, window ends, window shoulders, window middles}, the
+  ends-minus-middle difference of each metric, and the edge-excess contrast. The blocks-only
+  interval, single origins, calendar months, and the export-level change S10 minus I10 are
+  sensitivity rows outside the family.
+- Window-edge excess: for each farm and forecast, the absolute change in q50 from the previous
+  half-hour over the farm's stored effective capacity; the excess at an edge half-hour is that
+  change minus the mean change at the half-hour before and the half-hour after, averaged over
+  09:30, 12:30, and 15:30 UTC, at leads up to 144 h. F uses the ten-seed exports; the edge-excess
+  contrast pairs each seed's excess on its daylight rows. The same statistic on `ghi_mean` and
+  `pl_mean` is divided by each input's daylight standard deviation in experiment 666's inputs.
+- Window position: the ends of a window are its first and last half-hour, the shoulders its second
+  and second-last, and the middle the rest (3-hour windows to lead 144 h, 6-hour after).
+- Skill score: one minus the ratio of each file's CRPS to the CRPS of experiment 742's climatology
+  (the farm's own power at the same month and half-hour before each refit), on the same headline
+  rows.
+- Retraining noise: each seed's CRPS on the headline rows for arms S and I, and each seed's paired
+  change for the seed check. `e00743_posthoc.py` adds, post hoc, the spread across seeds, the
+  ensemble gain, the median-minus-mean table, and the leave-one-farm-out export-level change.
+- Measured peaks: 1.5 GB (synthetic check), 1.6 GB (inputs), 2.9 to 4.4 GB (fits), 4.2 GB (each
+  export), 6.3 GB (score), and 1.6 GB (charts), each under its cap in `run_e00743.sh`.
+
+## Deviations
+
+**The run followed the plan, with no code fix between the plan's last amendment and the full
+run.** Every phase ran once, at the plan's last commit, behind its review marker. The plan was
+amended three times before the full run, each time before any run on rows of the backtest year:
+to bound the clear-sky index with the quadratic programme and break runs of windows at nights, to
+fit ten seeds per arm with the joint bootstrap and the seed check, and to print the export-level
+change.
+
+**Three additions came after the scores were seen, and each is labelled post hoc on this page:**
+`e00743_posthoc.py` (the retraining-noise spread, the ensemble gain, the median-minus-mean table,
+and the leave-one-farm-out change), and Figures 6 and 7 (`e00743_extra_charts.py`). The two
+synthetic charts were renumbered from Figures 1 and 2 to Figures 4 and 5 for this page, which
+reran `e00743_synthetic_check.py`; its checks printed the same results.
+
+## Files
+
+- **Code**, in `ml-experiments/00743-solar-backtest-with-mean-preserving-spline-cloudiness/`:
+    - `run_e00743.sh` runs the phases in order behind their review markers, under memory-capped
+      scopes on cores 8 to 15, and writes the time log and the run log.
+    - `e00743_spline.py` holds the mean-preserving spline and the minimum-curvature quadratic
+      programme, as pure functions.
+    - `e00743_synthetic_check.py` checks the spline on synthetic runs with a known answer and draws
+      Figures 4 and 5.
+    - `e00743_solar_inputs.py` builds arm S's 18 inputs, one parquet per farm.
+    - `e00743_solar_fit.py` fits arm S, the extra seeds of arm I, and the reproducibility fit, and
+      writes the per-seed quantile tables, the loss histories, and the neural network state files.
+    - `e00743_export.py` averages each arm's ten seeds into its `solar.parquet`.
+    - `e00743_score.py` prints the pre-registered report and the verdict.
+    - `e00743_charts.py` draws Figures 1 to 3, and `e00743_extra_charts.py` Figures 6 and 7.
+    - `e00743_posthoc.py` prints the post-hoc checks.
+    - `e00743_common.py` holds the paths, the seeds, and the private labels.
+
+    The code imports the folders of [experiment
+    742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) and [experiment
+    666](../00666-one-year-backtest-of-simple-wind-and-solar-networks/result.md), and the clear-sky
+    curve and the upsampler from `ml_core`.
+
+- **Data written (private)**, under
+  `data/ml-experiments/00743-solar-backtest-with-mean-preserving-spline-cloudiness/`:
+    - `solar_inputs/S/` holds arm S's inputs.
+    - `fits/S/`, `fits/I_extra/`, and `fits/I_repro/` hold one quantile table (MW) and one loss
+      history (`train`, `stop`, `best_epoch`) per refit and seed; `models/` holds the matching
+      neural network state files; `reproducibility_I.json` holds the reproducibility check.
+    - `export/S/solar.parquet` and `export/I10/solar.parquet` are the ten-seed forecast files.
+    - `scores/` holds the report's tables (`contrasts.csv`, `edge_excess.csv`,
+      `edge_excess_floor_split.csv`, `input_edge_excess.csv`, `seed_scores.csv`,
+      `seed_changes.csv`, and others) and `posthoc_report.txt`; `run_log.txt` holds the printed
+      report; `time_log.csv` the per-phase times; and `charts/` the rendered figures.
+- **Data read:** experiment 742's `export/I/`, `export/P/`, `fits/I/`, `fits/P/`,
+  `solar_inputs/I/`, `solar_inputs/P/` (the daylight flags), and `private/labels.json`; experiment
+  666's `solar_inputs/`, `fits/solar/`, and stored `solar.parquet`; the ECMWF ENS store and the
+  cleaned power.

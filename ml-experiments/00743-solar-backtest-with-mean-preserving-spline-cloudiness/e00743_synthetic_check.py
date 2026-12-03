@@ -673,7 +673,7 @@ def main() -> None:
                     edges=EDGE_HOURS_6,
                 ),
             ],
-            number=1,
+            number=4,
             title="Clear-sky index of a synthetic run: production's upsampler and the spline",
             subtitle=[
                 (
@@ -701,7 +701,7 @@ def main() -> None:
         folder=folder,
         chart=charts.figure(
             panels=real_panels(row=row),
-            number=2,
+            number=5,
             title="Half-hourly shortwave on four real days: production's upsampler and the spline",
             subtitle=[
                 (
