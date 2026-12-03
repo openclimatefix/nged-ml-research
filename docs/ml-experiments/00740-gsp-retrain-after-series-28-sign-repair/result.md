@@ -292,13 +292,13 @@ against 13.929 for climatology. At D6, arm R scored 13.719 and arm W 13.562 agai
   -0.115 at D6 (-0.272 to -0.001), against allowed upper bounds of +0.121 and +0.104 (1% of arm R's
   mean CRPS of 12.143 and 10.430). The bundle may therefore feed the two CAMS columns as zeros.
 - **The leakage gate** passed. One fold was refitted at seed 0 with every power reading from the
-  training cut-off on set to missing, and the forecasts moved by at most 3.6e-6 of capacity in arm W and 9.0e-5 in arm R, under the
-  limit of 1e-3. **The origin-time test** passed in both arms, on 365 origins and 560 matched
-  weather values. **The hash comparison** found all 1,206 shared cache files unchanged. The
-  comparison's baseline was rewritten when the run resumed, so a file scan by modification time
-  covered the first launch: nothing under experiments 607's, 633's, or 669's data folders changed
-  during the run. **The equality test of the power grids** and the run itself exited 0 at every
-  phase.
+  training cut-off on set to missing, and the forecasts moved by at most 3.6e-6 of capacity in arm W
+  and 9.0e-5 in arm R, under the limit of 1e-3. **The origin-time test** passed in both arms, on 365
+  origins and 560 matched weather values. **The hash comparison** found all 1,206 shared cache files
+  unchanged. The comparison's baseline was rewritten when the run resumed, so a file scan by
+  modification time covered the first launch: nothing under experiments 607's, 633's, or 669's data
+  folders changed during the run. **The equality test of the power grids** and the run itself exited
+  0 at every phase.
 - **Compute** was 0.691 GPU process-hours and 0.322 CPU process-hours, as the time log totals them,
   against an estimate of about 2 GPU process-hours and a stop line of 4.
 

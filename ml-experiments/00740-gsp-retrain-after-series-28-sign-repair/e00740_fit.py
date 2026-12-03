@@ -240,6 +240,22 @@ def recording_train(  # noqa: PLR0912, PLR0915 - a line-for-line copy of `e00574
     one-epoch limit of a smoke run. The reproduction gate (arm W against experiment 669's stored
     forecasts) tests that the copy trains as the original does.
 
+    Args:
+        model: The network to train.
+        x: The input matrix.
+        z: The standardised targets.
+        w: The per-row loss weights.
+        p: The per-row series index.
+        is_val: The mask of early-stopping rows.
+        seed: The random seed.
+        lr: The learning rate.
+        max_epochs: The most epochs to run.
+        fresh_lr: The learning rate of a fresh mixer, or None.
+        frozen: Whether the encoders are frozen.
+        anchor: The weights the L2 penalty pulls towards, or None.
+        lam: The weight of the L2 penalty.
+        device: The torch device.
+
     Returns:
         The number of epochs run and the best validation negative log-likelihood.
     """
@@ -540,6 +556,12 @@ def readout(
     Test rows are the fold's month of daily origins (as `fit_arm` forecasts them); validation rows
     are the fold's early-stopping rows, which the smoke run scores instead of the test month.
 
+    Args:
+        f669: Experiment 669's fold module, installed for the arm.
+        args: The parsed command line, with the months, seeds, and row set.
+        model_dir: The folder of the saved fine-tuned networks.
+        out_suffix: The suffix of the output files' folder.
+
     Returns:
         Per fold and seed, the largest difference of the 11 levels from the stored forecast (test
         rows only).
@@ -654,6 +676,14 @@ def compare_weather(
     *, z: Any, run_origin: int, summary: Any, series: int, names: list[str], site: str
 ) -> int:
     """Assert that a few test rows' ENS columns equal the summary file of the run's issue date.
+
+    Args:
+        z: One site's test arrays.
+        run_origin: The origin of the rows to sample.
+        summary: The ENS summary table of the run's issue date.
+        series: The time series ID of the site.
+        names: The input matrix's column names.
+        site: The site's name, for the error message.
 
     Returns:
         The number of values compared.

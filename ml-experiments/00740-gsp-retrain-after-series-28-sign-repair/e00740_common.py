@@ -186,6 +186,10 @@ def install_arm(*, arm: ArmType, e00669_root: Path | None = None) -> None:
     Must run before `e00669_common` is imported and before any array is loaded. `e00669_root`
     replaces the arm's root as `E00669_ROOT` (the hidden-power gate runs under a folder of its own).
 
+    Args:
+        arm: The arm to install, "R" (series 28 right-signed) or "W" (wrong-signed).
+        e00669_root: The folder to use instead of the arm's root, or None for the arm's root.
+
     Raises:
         IsolationError: If `e00669_common` is already imported, an arm is already installed, the
             arrays are already loaded, or arm R's power file does not exist.
@@ -421,6 +425,11 @@ def gate_phase(*, marker: MarkerType, smoke: bool, writes: Path) -> None:
 
     A smoke run needs the code review. A run that writes into the experiment's data folder needs
     `marker`. A CPU check that writes only under a scratch root needs no marker.
+
+    Args:
+        marker: The review marker a full run of the phase needs.
+        smoke: Whether the phase runs in smoke mode.
+        writes: The folder the phase writes into.
 
     Raises:
         GateError: If the marker the phase needs is missing or stale.

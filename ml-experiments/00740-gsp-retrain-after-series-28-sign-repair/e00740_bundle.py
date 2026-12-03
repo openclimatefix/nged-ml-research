@@ -591,6 +591,13 @@ def write_bundle(*, cap: dict[str, Any], out: Path, month: str, checks: dict[str
 def stored_gap(*, cap: dict[str, Any], month: str) -> dict[str, float]:
     """Return the largest gap of the CPU quantiles from the stored GPU readout, per seed.
 
+    Args:
+        cap: The prediction pass that `capture` returns, with each seed's 13 CPU quantiles.
+        month: The refit month, which names the stored readout files.
+
+    Returns:
+        Per seed (`s0`, `s1`), the largest absolute gap as a fraction of capacity.
+
     Raises:
         IsolationError: If a seed's stored readout is missing, does not cover every fixture row,
             or differs from the CPU quantiles by more than `GPU_TOLERANCE` of capacity.
