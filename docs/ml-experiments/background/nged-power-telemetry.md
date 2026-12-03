@@ -42,7 +42,7 @@ count
 - **A negative value at an MVA series is a fault between the meter and us**, not an export
   (`PowerTimeSeries` field description) (code).
 - **NGED's history of series 28 (Bicker Fen 132kV, D1) has the wrong sign before 2026-11-25 08:30
-  UTC, and the stored tables carry the repair from 2026-12-03.** The convention, the fix, and the
+  UTC, and the stored tables have carried the repair since their rebuild on 2026-12-03.** The convention, the fix, and the
   earlier results it affects are on [sign convention and flipped
   signs](sign-convention-and-flipped-signs.md) (exp 739; series 28; established).
 - **No other series was found reversed, though three MW series cannot be tested** ([sign convention
