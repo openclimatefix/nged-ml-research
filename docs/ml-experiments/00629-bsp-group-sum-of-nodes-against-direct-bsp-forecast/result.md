@@ -103,8 +103,8 @@ metered series)](../00739-sign-flip-audit-of-nged-metered-series/result.md) foun
 half-hour stamped 2026-11-25 08:30 UTC.** The flipped sign is likely to have adversely affected
 every result on this page that uses Bicker Fen's readings. This experiment has not been re-run. The
 [background page on the sign convention and flipped
-signs](../background/sign-convention-and-flipped-signs.md) lists the other affected experiments and
-the fix.
+signs](../background/sign-convention-and-flipped-signs.md) describes the flip, the fix, and some of
+the other experiments the flip affects.
 
 **Summing coherent scenarios of the 16 Primaries did not give a usable tail for either bulk supply
 point (BSP), and the nodes the sum leaves out are the largest cause we found; the coupling cannot be

@@ -36,8 +36,8 @@ Primaries](reverse-flow-at-mva-primaries.md).
   step is on the [data-processing page](../data-processing.md#series-and-units), and the production
   fix is [PR #1731 (Negate series 28's power before 2026-11-25 08:30 UTC at
   ingestion)](https://github.com/openclimatefix/nged-substation-forecast/pull/1731) (docs).
-- **Re-read any earlier result that used series 28's sign.** These results were computed on the
-  flipped history:
+- **Re-read any earlier result that used series 28's sign.** These results, among others not yet
+  listed, were computed on the flipped history:
     - [Experiment 27](../00027-pvlive-lags-in-stage2-gsp-demand/result.md) found its "sign check
       failed": on summer middays its delta correlated with PV_Live at +0.45 at Bicker Fen and -0.26
       at Walpole.
@@ -69,12 +69,13 @@ Primaries](reverse-flow-at-mva-primaries.md).
 
 ## Every other series
 
-- **No other MW series shows a reversal.** Every testable month has the expected sign at 9 of the
-  other 11 MW substations and at 8 of the 10 MW customer meters. Walpole 132kV (series 27, D6) has
-  the wrong sign in 3 of its 37 testable months, all winter months, which its wind-dominated flow
-  explains. No instant elsewhere was found at which a series became its own mirror image
-  ([experiment 739](../00739-sign-flip-audit-of-nged-metered-series/result.md)) (exp 739; 22 MW
-  series to 2026-12-03; provisional).
+- **No other MW series shows a reversal.** Every testable month has the expected sign at 9 of the 10
+  other testable MW substations and at 8 of the 10 MW customer meters. Walpole 132kV (series 27, D6)
+  has the wrong sign in 3 of its 37 testable months, all winter months. Those months are consistent
+  with Walpole's flow swinging with wind rather than demand, which was not tested. No instant
+  elsewhere was found at which a series became its own mirror image ([experiment
+  739](../00739-sign-flip-audit-of-nged-metered-series/result.md)) (exp 739; 22 MW series to
+  2026-12-03; provisional).
 - **Three MW series cannot be tested against independent data:** Wrangle T1 (series 12, D15) and
   two anonymised customer meters. Wrangle T1's negative readings look like steady embedded export,
   not a reversed meter: its winter profile rises in the evening, from -1.06 MW at midnight to -0.07
@@ -93,11 +94,12 @@ Primaries](reverse-flow-at-mva-primaries.md).
   median of -0.05; its summer test against the solar farms has the expected sign in all 32 voting
   months ([experiment 739](../00739-sign-flip-audit-of-nged-metered-series/result.md)) (exp 739;
   series 27; provisional).
-- **Every MVA series reads as demand rather than its mirror on at least one of two tests.** An MVA
-  reading cannot hold a reversed sign, so the remaining fault would be values that rise when demand
-  falls. None of the eight Primaries or two wind farms metered in MVA shows that fault on both
-  tests; Stickney's summer test reads the other way, for a cause not shown ([reverse flow at the MVA
-  Primaries](reverse-flow-at-mva-primaries.md#every-mva-series-reads-as-demand-not-as-mirrored-demand))
+- **Every MVA Primary reads as demand rather than its mirror on at least one of two votes, and both
+  MVA wind farms follow the MW wind farm.** An MVA reading cannot hold a reversed sign, so the
+  remaining fault would be values that rise when demand falls. None of the eight Primaries metered
+  in MVA shows that fault on both votes. Stickney's summer vote reads the other way, for a cause not
+  shown ([reverse flow at the MVA
+  Primaries](reverse-flow-at-mva-primaries.md#every-mva-primary-reads-as-demand-on-at-least-one-test))
   (exp 739; 10 series; provisional).
 
 ## How to check a sign

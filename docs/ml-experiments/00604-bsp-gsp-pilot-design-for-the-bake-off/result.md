@@ -21,8 +21,8 @@ prediction: >-
   under 3 GPU-h, and the grid supply points are close to copies of the bulk supply points beneath
   them (the claim of experiment 563).
 decision_rule: >-
-  Stop and ask the manager if the projected cost of the whole pilot exceeds 6 GPU-h. Otherwise report
-  a ranked list of at most three designs.
+  Stop and ask the manager if the projected cost of the whole pilot exceeds 6 GPU-h. Otherwise
+  report a ranked list of at most three designs.
 benchmark: none, because no model is fitted.
 row_set_id: none, because no model is scored.
 metric: Counts, shares, and a GPU-hour projection.
@@ -46,10 +46,10 @@ take_home_message: >-
   second.
 lessons:
   - >-
-    In this data check, the grid supply points were not near-copies of the bulk supply points beneath
-    them: the bulk supply point's mean power is 19 MW against 164 MW for its grid supply point at
-    Walpole, and the correlation of the two series over all years is 0.30 (Walpole) and -0.51
-    (Bicker Fen).
+    In this data check, the grid supply points were not near-copies of the bulk supply points
+    beneath them: the bulk supply point's mean power is 19 MW against 164 MW for its grid supply
+    point at Walpole, and the correlation of the two series over all years is 0.30 (Walpole) and
+    -0.51 (Bicker Fen).
 advice:
   - >-
     Do not describe the grid supply points as copies of the bulk supply points beneath them, because
@@ -68,8 +68,8 @@ metered series)](../00739-sign-flip-audit-of-nged-metered-series/result.md) foun
 half-hour stamped 2026-11-25 08:30 UTC.** The flipped sign is likely to have adversely affected
 every result on this page that uses Bicker Fen's readings. This experiment has not been re-run. The
 [background page on the sign convention and flipped
-signs](../background/sign-convention-and-flipped-signs.md) lists the other affected experiments and
-the fix.
+signs](../background/sign-convention-and-flipped-signs.md) describes the flip, the fix, and some of
+the other experiments the flip affects.
 
 **A pilot that backtests a forecast of the 2 bulk supply points (BSPs) and 2 grid supply points
 (GSPs) is affordable and its data are clean; the projected cost is about 1.9 GPU-h, against a
@@ -109,7 +109,8 @@ Table 1. The 4 series. Capacity is the effective capacity (MW) in `data/effectiv
 - **History before each fold.** In the 24 months before each of the five fold starts, D17, D13, and
   D6 have all but at most 2 half-hours of 35,040. D1 has 33,351 (95.2%), because of the 2025 gap.
 
-![Weekly mean power of the 4 series, bulk supply points above, grid supply points below](figure_1_history.svg)
+![Weekly mean power of the 4 series, bulk supply points above, grid supply points
+below](figure_1_history.svg)
 
 *Figure 1. Weekly mean power of the 4 series. Look at the grid supply point D1 (purple): its level
 rises from about -60 MW in 2021 to near zero in 2026, which is a drift of 60 MW inside a series of
@@ -136,7 +137,8 @@ Table 2. Grid supply point minus the bulk supply point beneath it, by hierarchy 
 - **At Bicker Fen the correlation is negative.** The residual of GSP minus BSP carries generation
   that the bulk supply point does not.
 
-![Walpole above Boston, and Bicker Fen above Skegness, 14 days of June 2026](figure_2_pairs_june_2026.svg)
+![Walpole above Boston, and Bicker Fen above Skegness, 14 days of June
+2026](figure_2_pairs_june_2026.svg)
 
 *Figure 2. Two pairs, 14 days from 2026-06-08. Look at the top panel: Walpole (D6, orange) moves
 with a daily shape that Boston (D17, blue) does not share. Look at the bottom panel: Bicker Fen (D1,

@@ -83,8 +83,8 @@ metered series)](../00739-sign-flip-audit-of-nged-metered-series/result.md) foun
 half-hour stamped 2026-11-25 08:30 UTC.** The flipped sign is likely to have adversely affected
 every result on this page that uses Bicker Fen's readings. This experiment has not been re-run. The
 [background page on the sign convention and flipped
-signs](../background/sign-convention-and-flipped-signs.md) lists the other affected experiments and
-the fix.
+signs](../background/sign-convention-and-flipped-signs.md) describes the flip, the fix, and some of
+the other experiments the flip affects.
 
 **The data lets the differentiable-physics series go ahead, with three changes.** Start 13 of the 16
 Primary substations later than their first record, fix the lockdown window in advance, and count
@@ -113,13 +113,15 @@ test the planned modelling choices, and figures 9 to 11 test the generator scree
 correlation, and the MVA dark rows. The two metered generators appear only in figure 9, as G-a and
 G-b, as aggregate statistics with no dates.
 
-![Figure 1: Months with clean data per series, 2019 to 2026, with switching events](figure_01_availability.svg)
+![Figure 1: Months with clean data per series, 2019 to 2026, with switching
+events](figure_01_availability.svg)
 
 ![Figure 2: Net power in four weeks at the 8 MW Primaries](figure_02_raw_weeks.svg)
 
 ![Figure 3: Monthly level by hour band at the 8 MW Primaries](figure_03_monthly_levels.svg)
 
-![Figure 4: First 12 months against the same months later, 16 Primaries](figure_04_early_calibration.svg)
+![Figure 4: First 12 months against the same months later, 16
+Primaries](figure_04_early_calibration.svg)
 
 ![Figure 5: Mean daily profile by season-year at the 8 MW Primaries](figure_05_profiles.svg)
 

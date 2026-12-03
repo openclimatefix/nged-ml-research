@@ -86,13 +86,13 @@ best_arm: >-
 headline: >-
   Series 28 (Bicker Fen 132kV) is the only MW series that looks flipped. The reference tests give
   the expected sign in every testable month at 9 of the 10 testable MW substations other than series
-  28 and at all 8 testable MW customer meters. Series 27's three wrong winter months come from its
-  wind-dominated flow, and no other event the step detector flagged looks like
-  a flip on inspection. The pre-registered verdict is `refuted`, because the rule confirmed one
-  event at an anonymised customer meter (G8). A post hoc look shows that the G8 event is the meter
-  going from a small idle import (mean -0.09 of its 99th percentile) to several days of export (mean
-  +0.84), not a reversed meter. Series 12 (Wrangle T1) and two customer meters cannot be tested by
-  reference.
+  28 and at all 8 testable MW customer meters. Series 27's three wrong winter months are consistent
+  with series 27's flow swinging with wind rather than demand, which was not tested. No other event
+  the step detector flagged looks like a flip on inspection. The pre-registered verdict is
+  `refuted`, because the rule confirmed one event at an anonymised customer meter (G8). A post hoc
+  look shows that the G8 event is the meter going from a small idle import (mean -0.09 of its 99th
+  percentile) to several days of export (mean +0.84), not a reversed meter. Series 12 (Wrangle T1)
+  and two customer meters cannot be tested by reference.
 lessons: >-
   The monthly reference tests fix the sign of most series without relying on any other MW series:
   winter correlation with the MVA Primaries' sum, summer anomaly correlation with the metered solar
@@ -152,8 +152,8 @@ reading of series 28 stamped before 2026-11-25 08:30 UTC. The readings either si
 **No other MW series shows a reversal in these tests.** Every testable month has the expected sign
 at 9 of the 10 testable MW substations other than series 28, and at all 8 testable MW customer
 meters. The tenth substation, series 27 (Walpole 132kV, a grid supply point), has the wrong sign in
-3 of its 37 testable months, all of them winter months. Series 27's wind-dominated flow explains
-those three months (below).
+3 of its 37 testable months, all of them winter months. Those three months are consistent with
+series 27's flow swinging with wind rather than demand (below), though that cause was not tested.
 
 ![A grid with one row per series and one column per month. Every cell is green (expected sign)
 except series 28's, which are red up to 2026-10, and three winter cells for series 27. Generators
@@ -165,11 +165,11 @@ meters, G8 and G6. A reversal shorter than about a month would go unseen at thos
 series 27, and at a fourth customer meter, G1. At series 27 a reversal lasting one winter would go
 unseen too.
 
-**An MVA series cannot hold a reversed sign, and every MVA series reads as demand on at least one
-post hoc test.** An MVA meter reports the size of the flow and not its direction. A post hoc check
-finds that, on at least one of its two votes, every MVA series rises and falls with demand rather
-than mirroring demand. Stickney's summer vote reads as mirrored, for a cause the check does not
-show.
+**An MVA series cannot hold a reversed sign, every MVA Primary reads as demand on at least one post
+hoc vote, and both MVA wind farms follow the MW wind farm.** An MVA meter reports the size of the
+flow and not its direction. A post hoc check finds that, on at least one of its two votes, every MVA
+Primary rises and falls with demand rather than mirroring demand. Stickney's summer vote reads as
+mirrored, for a cause the check does not show.
 
 ## Verdict
 
@@ -385,10 +385,10 @@ half-hours), so neither is mirrored.
   contrast.** Not applicable, because the experiment makes no forecast.
 - **Audit triggers.** Trigger 2 (a result contradicts its own prediction, and no tested explanation
   is recorded) fired. P2's failure has a tested explanation (the G8 event, above), and so does the
-  power check's low detection rate at series 27 (series 27's wind-dominated flow, which the demand
-  test cannot read). P3's shortfall at two solar farms and P5's MVA shifts have no tested
-  explanation. The findings of the trigger-2 audit are triaged in the pull request.
-- **Cleaned rows.** None of the 1,288 half-hours on the pivot days of the 27 flagged events is
+  power check's low detection rate at series 27 (series 27's winter demand test abstains in 24 of 29
+  winter months). P3's shortfall at two solar farms and P5's MVA shifts have no tested explanation.
+  The findings of the trigger-2 audit are triaged in the pull request.
+- **Cleaned rows.** None of the 1,288 half-hours on the peak day of each of the 27 flagged events is
   dropped by the cleaned table.
 - **Anonymisation.** The page names substations only. Customer meters appear under labels G1 to G12
   drawn at random once and kept only in the private data folder, with power as a share of each
@@ -456,11 +456,11 @@ were these: the confirmation rule was tightened to the pivot's calendar month an
 test changing, the instant placement became the best sign-change fit, and the MVA check took ratios
 of sums with a 60-day minimum and a cut-over comparison.
 
-**One fix and four post hoc checks came after the results were seen.** The fix moved each series'
+**One fix and five post hoc checks came after the results were seen.** The fix moved each series'
 first week to start at its first day with 40 or more readings, because an isolated first reading had
 made some first weeks almost empty. The fix changed only the first-week table. The post hoc checks
-cover G8, series 27, series 12, and the orientation of the MVA series. The audit script ran in under
-10 seconds of wall-clock time, on CPU only.
+cover G8, series 27, series 12, the cleaned rows on the flagged event days, and the orientation of
+the MVA series. The audit script ran in under 10 seconds of wall-clock time, on CPU only.
 
 ## Files
 

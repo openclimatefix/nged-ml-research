@@ -117,7 +117,7 @@ the readings or from a fitted model. The eight Primaries metered in signed MW ar
   110](../00110-differentiable-physics-5-embedded-generation-and-capacity/result.md)) (exp 110; 6
   Primaries; provisional).
 
-## Every MVA series reads as demand, not as mirrored demand
+## Every MVA Primary reads as demand on at least one test
 
 - **All eight MVA Primaries rise and fall with demand.** In winter seven of the eight correlate
   positively with their signed-MW bulk supply point (median +0.37 to +0.84); Marsh Lane's median is
