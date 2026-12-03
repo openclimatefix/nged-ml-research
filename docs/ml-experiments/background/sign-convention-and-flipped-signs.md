@@ -41,6 +41,15 @@ covered by [reverse flow at the signed-MW Primaries](reverse-flow-at-signed-mw-p
   the repair at about 16:14 UTC on 2026-12-03. A cached table or stored prediction made before that
   rebuild still holds the flipped series ([data-processing
   page](../data-processing.md#series-and-units)) (docs; data checked 2026-12-03).
+- **Retraining the lag-enabled neural network on the right sign of series 28 gave no change in
+  forecast skill that a one-year backtest could detect.** Over the 12 monthly refits, the continuous
+  ranked probability score (CRPS) of the neural network trained on the right sign minus that of the
+  neural network trained on the wrong sign was -0.064 points of capacity at series 28 (97.5% interval
+  -0.450 to +0.320) and +0.026 at series 27 (-0.365 to +0.347), and the two seeds disagreed in sign
+  at series 28. The one-year backtest's scores for the two grid supply points (experiment 669) are
+  therefore not shown to be wrong ([experiment
+  740](../00740-gsp-retrain-after-series-28-sign-repair/result.md)) (exp 740; 2 grid supply points,
+  12 monthly refits, 2 seeds; provisional).
 - **Re-read any earlier result that used series 28's sign.** These results were computed on the
   flipped history. The list comes from a search of every write-up for Bicker Fen, D1, series 28,
   "grid supply point", and "GSP", with each match read in context, so a write-up that refers to
@@ -166,4 +175,4 @@ covered by [reverse flow at the signed-MW Primaries](reverse-flow-at-signed-mw-p
   joins its new feed, so check the half-hours either side of any such join (exp 739; series 28;
   provisional).
 
-Last checked against experiment 739.
+Last checked against experiment 740.

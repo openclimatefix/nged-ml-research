@@ -82,6 +82,12 @@ reversal, but three cannot be tested by reference: series 12 (Wrangle T1) and tw
 customer meters. Evidence: [experiment 739](00739-sign-flip-audit-of-nged-metered-series/result.md),
 which searched every stored half-hour of every series up to 2026-12-03.
 
+**Retraining the lag-enabled demand neural network at the 2 grid supply points on the right sign of
+series 28 gave no change in the continuous ranked probability score (CRPS) that a one-year backtest
+could detect (experiment 740; provisional).** The one-year backtest's scores for series 27 and 28
+(experiment 669) are therefore not shown to be wrong. Evidence: [experiment
+740](00740-gsp-retrain-after-series-28-sign-repair/result.md), which retrained on both signs.
+
 **Read power through the cleaned table, and read the raw table only when the question is about
 availability.** The cleaned table holds only unflagged rows
 (`nged_data.storage.scan_cleaned_power`). Applies to experiments and production. Evidence: the
