@@ -183,7 +183,8 @@ def row_losses(*, frame: pl.DataFrame, levels13: tuple[float, ...]) -> pl.DataFr
         median_minus_mean=pl.Series(
             median - frame["mean"].to_numpy()
             if "mean" in frame.columns
-            else np.full(len(y), np.nan)
+            else np.full(len(y), np.nan),
+            dtype=pl.Float64,
         ),
     )
     return out.with_columns(
