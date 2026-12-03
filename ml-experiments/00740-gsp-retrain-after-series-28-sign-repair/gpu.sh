@@ -1,0 +1,60 @@
+#!/bin/bash
+# Experiment 740's launcher: one phase, one process, under a memory-capped systemd scope.
+#
+# usage: gpu.sh MARKER {cpu|gpu} PHASE SCRIPT [args]
+#   MARKER  the review marker the phase needs (code_review, smoke_review, results_review), or
+#           "none" for a CPU check that writes only under a scratch E00740_ROOT
+#   PHASE   a short name for the time log
+#
+# Exit codes: 0 done; 3 the phase failed (a failure record is under $ROOT/logs); 5 the review
+# marker is missing or stale; 75 the GPU is busy with another process; 76 the GPU has too little
+# free memory. The time log ($ROOT/logs/phase_times.tsv) gets one line per phase: phase, device,
+# start, end, and exit code.
+set -u
+D="$(cd "$(dirname "$0")" && pwd)"
+R=$(cd "$D/../.." && pwd)
+cd "$R" || exit 3
+: "${DATA_PATH_INTERNAL:?set DATA_PATH_INTERNAL to the private data folder}"
+export DATA_PATH_INTERNAL MLFLOW_DISABLE_AGENT_HINT=1
+source ml-experiments/00524*/env.sh
+MARKER=$1 DEVICE=$2 PHASE=$3
+shift 3
+SCRIPT=$1
+ROOT="${E00740_ROOT:-$DATA_PATH_INTERNAL/ml-experiments/00740-gsp-retrain-after-series-28-sign-repair}"
+PY="$R/.venv/bin/python"
+if [ "$MARKER" != "none" ]; then
+  env E00740_ROOT="${E00740_ROOT:-}" "$PY" "$D/e00740_common.py" require "$MARKER" "$SCRIPT" \
+    || exit 5
+fi
+if [ "$DEVICE" = "gpu" ]; then
+  busy=$(nvidia-smi --query-compute-apps=pid --format=csv,noheader | grep -c .)
+  if [ "$busy" -gt 0 ]; then
+    echo "GPU busy: $busy compute process(es); $PHASE not started" >&2
+    exit 75
+  fi
+  free=$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits | head -1)
+  if [ "$free" -lt 25000 ]; then
+    echo "GPU has $free MiB free, under 25000; $PHASE not started" >&2
+    exit 76
+  fi
+  VISIBLE="${CUDA_VISIBLE_DEVICES:-0}"
+else
+  VISIBLE=""
+fi
+mkdir -p "$ROOT/logs"
+start=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+systemd-run --user --scope -q -p MemoryMax="${MEM_CAP:-16G}" -p MemorySwapMax=0 \
+  -p OOMPolicy=continue env OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+  POLARS_MAX_THREADS="${POLARS_MAX_THREADS:-1}" CUDA_VISIBLE_DEVICES="$VISIBLE" \
+  PYTHONPATH="$PYTHONPATH" E00740_ROOT="${E00740_ROOT:-}" E00669_HIDE=0 \
+  DATA_PATH_INTERNAL="$DATA_PATH_INTERNAL" MLFLOW_DISABLE_AGENT_HINT=1 \
+  NGED_S3_BUCKET_URL=x NGED_S3_BUCKET_ACCESS_KEY=x NGED_S3_BUCKET_SECRET=x \
+  "$PY" "$D/$@"
+code=$?
+end=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+printf '%s\t%s\t%s\t%s\t%s\n' "$PHASE" "$DEVICE" "$start" "$end" "$code" >> "$ROOT/logs/phase_times.tsv"
+case $code in
+  0) exit 0 ;;
+  5) exit 5 ;;
+  *) exit 3 ;;
+esac
