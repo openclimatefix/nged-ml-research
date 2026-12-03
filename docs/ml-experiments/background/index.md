@@ -39,7 +39,6 @@ The reference page [What is on disk](what-is-on-disk.md) says where each data se
 - **Series 28 (Bicker Fen 132kV) is stored with the wrong sign before 2026-11-25 08:30 UTC.**
   Negate it until the production fix is in the stored tables
   ([sign convention and flipped signs](sign-convention-and-flipped-signs.md)).
-
 - **The `TimeSeriesMetadata` table has 33 rows, and 32 series carry data.** Count 32 series; do not
   change 32 to 33 ([NGED power telemetry](nged-power-telemetry.md#the-series)).
 - **ERA5 reaches the forecast about 5 days late.** Any ERA5 value used at a lag time is a ceiling.
@@ -70,4 +69,4 @@ The reference page [What is on disk](what-is-on-disk.md) says where each data se
   tag to `overturned by N`, where N is its id, and rewrites the bullet to state the present fact.
 - **Do not copy a rule from a page that owns it.** Link the owner page instead.
 
-Last checked against experiment 321.
+Last checked against experiment 739.
