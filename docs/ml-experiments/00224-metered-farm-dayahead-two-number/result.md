@@ -77,16 +77,12 @@ production_status: not-for-production
 adopted_in: none
 ---
 
-**The solar inputs of this experiment step at 09, 12, and 15 UTC, because the shortwave behind them
-holds the clear-sky index of the ECMWF ensemble flat across each window.**
-`e00224_members.build_farm` builds that shortwave. The ensemble-mean and member shortwave, the beam
-and diffuse split derived from it, and the plant's unit response all step. In a one-year solar
-backtest, [experiment 742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) found
-that inputs held flat in each window make a solar forecast jump at those hours, and it could not
-detect a change in daylight CRPS when the inputs were interpolated in time instead: the change was
-within the retraining noise of about ±0.05 points of capacity. This experiment was not rerun with
-interpolated inputs, so its solar forecasts may show the same steps, and whether its scores would
-change is untested.
+**The solar inputs of this experiment step at 09, 12, and 15 UTC, because the clear-sky index of the
+ECMWF ensemble shortwave behind them is held flat within each 3-hour window.** Every arm uses these
+inputs, which `e00224_members.build_farm` builds. [Experiment
+742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) removed these steps by
+interpolating the inputs in time, and found no change in daylight CRPS larger than its retraining
+noise, so this experiment's scores are probably little affected but were not re-measured.
 
 **The 51 members of the weather ensemble help a single metered solar farm's day-ahead forecast only
 a little, and two numbers per half-hour carry nearly all of that help.** NGED meters the output of

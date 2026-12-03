@@ -77,17 +77,14 @@ advice:
 production_status: not-for-production
 adopted_in: none
 ---
-**The solar forecasts in this bake-off step at 09, 12, and 15 UTC, and at 6-hour window edges beyond
-144 hours of lead, because the shortwave behind them holds the clear-sky index of the ECMWF ensemble
-flat across each window.** The step-held shortwave reaches this experiment through experiment 430's,
-493's, and 310's stored forecasts, which were trained on experiment 310's ensemble tables. The solar
-candidates are affected; the floor references built from observed power and the wind candidates are
-not. In a one-year solar backtest, [experiment
-742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) found that inputs held flat in
-each window make a solar forecast jump at those hours, and it could not detect a change in daylight
-CRPS when the inputs were interpolated in time instead: the change was within the retraining noise
-of about ±0.05 points of capacity. This experiment was not rerun with interpolated inputs, so its
-solar forecasts may show the same steps, and whether its scores would change is untested.
+
+**The solar forecasts in this bake-off step at 09, 12, and 15 UTC, and at the 6-hour window edges
+beyond 144 hours of lead, because the clear-sky index of the ECMWF ensemble shortwave behind them is
+held flat within each ensemble window.** The solar candidates are affected; the floor references
+built from observed power and the wind candidates are not. [Experiment
+742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) removed these steps by
+interpolating the inputs in time, and found no change in daylight CRPS larger than its retraining
+noise, so this experiment's scores are probably little affected but were not re-measured.
 
 **Wind default 2 scores clearly better than `climatology` and a little better than wind default 1,
 and solar `a2_member` scores better than every solar reference, though not decisively against the

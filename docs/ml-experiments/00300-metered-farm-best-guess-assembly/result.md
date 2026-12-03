@@ -90,16 +90,12 @@ production_status: candidate
 adopted_in: none
 ---
 
-**The solar inputs of this experiment step at 09, 12, and 15 UTC, because the shortwave behind them
-holds the clear-sky index of the ECMWF ensemble flat across each window.** The step-held shortwave
-reaches this experiment through experiment 224's ensemble member tables. Every part of the assembled
-forecast reads the ensemble shortwave and the plant's unit response from those tables. In a one-year
-solar backtest, [experiment 742](../00742-solar-backtest-with-interpolated-cloudiness/result.md)
-found that inputs held flat in each window make a solar forecast jump at those hours, and it could
-not detect a change in daylight CRPS when the inputs were interpolated in time instead: the change
-was within the retraining noise of about ±0.05 points of capacity. This experiment was not rerun
-with interpolated inputs, so its solar forecasts may show the same steps, and whether its scores
-would change is untested.
+**The solar inputs of this experiment step at 09, 12, and 15 UTC, because the clear-sky index of the
+ECMWF ensemble shortwave behind them is held flat within each 3-hour window.** Every part of the
+assembled forecast is affected. [Experiment
+742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) removed these steps by
+interpolating the inputs in time, and found no change in daylight CRPS larger than its retraining
+noise, so this experiment's scores are probably little affected but were not re-measured.
 
 **The assembled forecast scores 3.3% better than XGBoost on the quantile score (lower is better)
 and 43% better at the 0.99 pinball loss when a farm trains on its own history.** With no history for

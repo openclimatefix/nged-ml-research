@@ -61,15 +61,12 @@ adopted_in: none
 ---
 
 **The plant forecast in this experiment's outage count steps at 09, 12, and 15 UTC, because the
-shortwave behind it holds the clear-sky index of the ECMWF ensemble flat across each window.** The
-step-held shortwave reaches this experiment through experiment 224's ensemble member tables. No
-forecast was fitted; only the outage label, which compares power with the plant forecast, is
-affected. In a one-year solar backtest, [experiment
-742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) found that inputs held flat in
-each window make a solar forecast jump at those hours, and it could not detect a change in daylight
-CRPS when the inputs were interpolated in time instead: the change was within the retraining noise
-of about ±0.05 points of capacity. This experiment was not rerun with interpolated inputs, so
-whether its outage count would change is untested.
+clear-sky index of the ECMWF ensemble shortwave behind it is held flat within each 3-hour window.**
+No forecast was fitted; only the outage label, which compares power with the plant forecast, is
+affected. [Experiment 742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) removed
+these steps by interpolating the inputs in time, and found no change in daylight CRPS larger than
+its retraining noise, so this experiment's scores are probably little affected but were not
+re-measured.
 
 **Outages of the six metered solar farms are too rare in the scored year to test an availability
 state, so the experiment stopped at its stop rule without fitting any model.** National Grid

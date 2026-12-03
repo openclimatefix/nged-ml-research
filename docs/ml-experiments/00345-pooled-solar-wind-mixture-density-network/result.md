@@ -106,16 +106,13 @@ production_status: candidate
 adopted_in: none
 ---
 
-**The solar inputs of this experiment step at 09, 12, and 15 UTC, and at 6-hour window edges beyond
-144 hours of lead, because the shortwave behind them holds the clear-sky index of the ECMWF ensemble
-flat across each window.** The step-held shortwave reaches this experiment through experiment 310's
-ensemble tables. Every solar arm and the pooled arms trained on solar rows are affected; the
-wind-only arm is not. In a one-year solar backtest, [experiment
-742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) found that inputs held flat in
-each window make a solar forecast jump at those hours, and it could not detect a change in daylight
-CRPS when the inputs were interpolated in time instead: the change was within the retraining noise
-of about ±0.05 points of capacity. This experiment was not rerun with interpolated inputs, so its
-solar forecasts may show the same steps, and whether its scores would change is untested.
+**The solar inputs of this experiment step at 09, 12, and 15 UTC, and at the 6-hour window edges
+beyond 144 hours of lead, because the clear-sky index of the ECMWF ensemble shortwave behind them is
+held flat within each ensemble window.** Every solar arm and the pooled arms trained on solar rows
+are affected; the wind-only arm is not. [Experiment
+742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) removed these steps by
+interpolating the inputs in time, and found no change in daylight CRPS larger than its retraining
+noise, so this experiment's scores are probably little affected but were not re-measured.
 
 **One neural network trained across all six solar farms forecasts each farm as well as a separate
 network on the physical plant model, to within 0.8%. Adding wind farms to the same network does not

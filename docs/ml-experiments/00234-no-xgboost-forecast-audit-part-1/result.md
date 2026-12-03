@@ -75,16 +75,12 @@ advice:
     XGBoost at the 0.99 quantile (Figure 2).
 ---
 
-**The solar forecasts audited by this experiment step at 09, 12, and 15 UTC, because the shortwave
-behind them holds the clear-sky index of the ECMWF ensemble flat across each window.** The step-held
-shortwave reaches this experiment through experiment 224's stored forecasts, which were built on its
-ensemble member tables. Only the solar part is affected; the demand and wind parts are not. In a
-one-year solar backtest, [experiment
-742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) found that inputs held flat in
-each window make a solar forecast jump at those hours, and it could not detect a change in daylight
-CRPS when the inputs were interpolated in time instead: the change was within the retraining noise
-of about ±0.05 points of capacity. This experiment was not rerun with interpolated inputs, so its
-solar forecasts may show the same steps, and whether its scores would change is untested.
+**The solar forecasts audited by this experiment step at 09, 12, and 15 UTC, because the clear-sky
+index of the ECMWF ensemble shortwave behind them is held flat within each 3-hour window.** Only the
+solar part, taken from experiment 224, is affected; the demand and wind parts are not. [Experiment
+742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) removed these steps by
+interpolating the inputs in time, and found no change in daylight CRPS larger than its retraining
+noise, so this experiment's scores are probably little affected but were not re-measured.
 
 **Take-home.** An XGBoost-free forecast of Primary substation demand scores 7.5% better than BG2, the
 XGBoost best guess, at 12 to 36 hours ahead. XGBoost is a gradient-boosted decision-tree model, and

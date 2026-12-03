@@ -81,17 +81,13 @@ advice:
     less accurate than the lagless forecast in 3 of 7 events (Part B table).
 ---
 
-**The solar forecasts in Part A of this experiment step at 09, 12, and 15 UTC, and at 6-hour window
-edges beyond 144 hours of lead, because the shortwave behind them holds the clear-sky index of the
-ECMWF ensemble flat across each window.** The step-held shortwave reaches this experiment through
-experiment 461's and experiment 310's stored forecasts, which were trained on experiment 310's
-ensemble tables. The solar charts and contrasts are affected; the wind charts and Part B on demand
-are not. In a one-year solar backtest, [experiment
-742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) found that inputs held flat in
-each window make a solar forecast jump at those hours, and it could not detect a change in daylight
-CRPS when the inputs were interpolated in time instead: the change was within the retraining noise
-of about ±0.05 points of capacity. This experiment was not rerun with interpolated inputs, so its
-solar forecasts may show the same steps, and whether its scores would change is untested.
+**The solar forecasts in Part A of this experiment step at 09, 12, and 15 UTC, and at the 6-hour
+window edges beyond 144 hours of lead, because the clear-sky index of the ECMWF ensemble shortwave
+behind them is held flat within each ensemble window.** The solar charts and contrasts in Part A are
+affected; the wind charts and Part B on demand are not. [Experiment
+742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) removed these steps by
+interpolating the inputs in time, and found no change in daylight CRPS larger than its retraining
+noise, so this experiment's scores are probably little affected but were not re-measured.
 
 > **Correction (2026-11-04).** The gap to K2-S1 above 24 h of lead on this page is voided. K2-S1
 > mixes in experiment 404's lag-free head, which took its weather from the freshest run at each
