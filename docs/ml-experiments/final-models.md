@@ -478,6 +478,12 @@ one-year backtest at leads of 0 to 14 days, on the 3,879,313 half-hours that eve
   0.32 to 0.64), more than any component added after step 3b. In the 7 days after the 10 logged
   shifts that the experiment pools, the monthly arms score worse (5.77 against 5.23 for step 5, and
   5.69 against 5.15 for step 8); no interval was computed for that slice.
+- **Production serves step 5 as Primary substation neural net v1 (`primary_substation_nn_v1`).**
+  Primary substation neural net v1 is step 5 refitted monthly, with the two previous-day CAMS
+  irradiance columns set to zero (arm B of [experiment
+  704](00704-cams-free-inference-for-the-primaries-step-5-network/result.md)). [Experiment
+  741](00741-primary-substation-nn-v1-bundle-rename/result.md) exports the bundle that production
+  reads.
 - **The final Candidate is step 8 trained with injected events.** The one-year backtest files are
   the monthly-refit files of experiment 667, which score 7.53 on the same rows. Step 9b, the
   Candidate at monthly refits, scores 7.48. The experiment 677 ladder differs from experiment 667 by
