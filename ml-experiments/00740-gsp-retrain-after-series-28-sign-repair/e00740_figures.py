@@ -138,33 +138,59 @@ def crps_by_lead(*, summary: pl.DataFrame, rows: str) -> alt.TopLevelMixin:
 
 
 def monthly_gap(*, summary: pl.DataFrame) -> alt.TopLevelMixin:
-    """Return figure (b): R minus W CRPS per fold, with arm R's seed gap as a band."""
+    """Return figure (b): R minus W CRPS per fold and series, with arm R's seed gap as a band."""
     nets = summary.filter(pl.col("slice") == "month", pl.col("model") == "network")
     wide = nets.pivot(on=["arm", "seed"], index=["series", "month"], values="crps13")
     data = wide.select(
         "series",
         "month",
         gap=(pl.col('{"R",-1}') - pl.col('{"W",-1}')) * 100,
+        seed0=(pl.col('{"R",0}') - pl.col('{"W",0}')) * 100,
+        seed1=(pl.col('{"R",1}') - pl.col('{"W",1}')) * 100,
         noise=(pl.col('{"R",0}') - pl.col('{"R",1}')).abs() * 100,
     ).with_columns(lo=-pl.col("noise"), hi=pl.col("noise"))
-    base = alt.Chart(data).encode(x=alt.X("month:O", title="Fold (test month)"))
-    band = base.mark_area(color=ocf_theme.DATA_SKY_LIGHT, opacity=0.8, aria=False).encode(  # ty: ignore[unresolved-attribute]
-        y=alt.Y("lo:Q", title="R minus W CRPS (points; negative favours R)"), y2="hi:Q"
-    )
-    dots = base.mark_line(point=True, color=ocf_theme.BRAND_ORANGE, aria=False).encode(y="gap:Q")  # ty: ignore[unresolved-attribute]
-    zero = alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(color="#666666").encode(y="y:Q")  # ty: ignore[unresolved-attribute]
-    return (
-        alt.layer(band, zero, dots, data=data)
-        .properties(width=WIDTH - 80, height=170)
-        .facet(row=alt.Row("series:N", title=None))
-        .properties(
-            title=alt.Title(
-                "Arm R minus arm W, CRPS over 13 levels, per fold",
-                subtitle=[
-                    "Line: two-seed average difference. Shaded band: plus or minus arm R's own",
-                    "seed 0 against seed 1 gap in the same fold. Grey rule: no difference.",
-                ],
+    panels = []
+    for series in SERIES_LABEL.values():
+        mine_rows = data.filter(pl.col("series") == series).sort("month")
+        seeds = mine_rows.unpivot(
+            on=["seed0", "seed1"], index="month", variable_name="seed", value_name="value"
+        )
+        x = alt.X("month:O", title="Fold (test month)")
+        band = (
+            alt.Chart(mine_rows)  # ty: ignore[unresolved-attribute]
+            .mark_bar(color=ocf_theme.DATA_SKY_LIGHT, opacity=0.8, width=24, aria=False)
+            .encode(x=x, y=alt.Y("lo:Q", title="R − W (pts)"), y2="hi:Q")
+        )
+        zero = (
+            alt.Chart(pl.DataFrame({"y": [0.0]}))  # ty: ignore[unresolved-attribute]
+            .mark_rule(color="#666666")
+            .encode(y="y:Q")
+        )
+        line = (
+            alt.Chart(mine_rows)  # ty: ignore[unresolved-attribute]
+            .mark_line(
+                point=alt.OverlayMarkDef(color=ocf_theme.BRAND_ORANGE, size=50),
+                color=ocf_theme.BRAND_ORANGE,
+                aria=False,
             )
+            .encode(x=x, y="gap:Q")
+        )
+        dots = (
+            alt.Chart(seeds)  # ty: ignore[unresolved-attribute]
+            .mark_point(color=ocf_theme.BRAND_ORANGE, shape="cross", size=40, aria=False)
+            .encode(x=x, y="value:Q")
+        )
+        panels.append(
+            alt.layer(band, zero, line, dots).properties(width=WIDTH - 80, height=170, title=series)
+        )
+    return alt.vconcat(*panels).properties(
+        title=alt.Title(
+            "Arm R minus arm W, CRPS over 13 levels, per fold (negative favours R)",
+            subtitle=[
+                "Line: two-seed average difference. Crosses: each seed's difference. Shaded",
+                "bar: plus or minus arm R's own seed 0 against seed 1 gap in the same fold.",
+                "Grey rule: no difference.",
+            ],
         )
     )
 
@@ -290,7 +316,7 @@ def forecast_examples(
 
 def loss_histories(*, month: str, seed: int) -> alt.TopLevelMixin:
     """Return figure (d): training and validation loss by epoch per arm, stored epoch marked."""
-    rows, best = [], []
+    panels = []
     for arm in mine.ARMS:
         path = (
             mine.arm_root(arm=arm)
@@ -301,49 +327,59 @@ def loss_histories(*, month: str, seed: int) -> alt.TopLevelMixin:
             / f"{month}_s{seed}.json"
         )
         body = json.loads(path.read_text())
+        rows = []
         for e in body["epochs"]:
             rows += [
-                {"arm": f"Arm {arm}", "epoch": e["epoch"], "loss": e["train"], "kind": "Training"},
-                {"arm": f"Arm {arm}", "epoch": e["epoch"], "loss": e["val"], "kind": "Validation"},
+                {"epoch": e["epoch"], "loss": e["train"], "kind": "Training"},
+                {"epoch": e["epoch"], "loss": e["val"], "kind": "Validation"},
             ]
-        best.append({"arm": f"Arm {arm}", "epoch": body["best_epoch"]})
-    data, marks = pl.DataFrame(rows), pl.DataFrame(best)
-    line = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
-        .mark_line(point=True, aria=False)
-        .encode(
-            x=alt.X("epoch:Q", title="Epoch"),
-            y=alt.Y(
-                "loss:Q",
-                title="Negative log-likelihood (smaller is better)",
-                scale=alt.Scale(zero=False),
-            ),
-            color=alt.Color(
-                "kind:N",
-                scale=alt.Scale(
-                    domain=["Training", "Validation"],
-                    range=[ocf_theme.DATA_BLUE, ocf_theme.BRAND_ORANGE],
+        data = pl.DataFrame(rows)
+        line = (
+            alt.Chart(data)  # ty: ignore[unresolved-attribute]
+            .mark_line(point=True, aria=False)
+            .encode(
+                x=alt.X(
+                    "epoch:Q",
+                    title="Epoch",
+                    axis=alt.Axis(tickMinStep=1, format="d"),
+                    # start at 0 so a stored epoch of 1 sits clear of the axis
+                    scale=alt.Scale(domain=[0, int(data["epoch"].max())]),  # ty: ignore[invalid-argument-type]
                 ),
-                title=None,
-                legend=alt.Legend(orient="top"),
-            ),
-        )
-    )
-    rule = alt.Chart(marks).mark_rule(color="#666666", strokeDash=[4, 3]).encode(x="epoch:Q")  # ty: ignore[unresolved-attribute]
-    return (
-        alt.layer(line, rule)
-        .properties(width=WIDTH - 80, height=150)
-        .facet(row=alt.Row("arm:N", title=None), data=data)
-        .properties(
-            title=alt.Title(
-                f"Fine-tuning loss of the {month} fold, seed {seed}",
-                subtitle=[
-                    "Training: the recency-weighted negative log-likelihood with dropout on,",
-                    "averaged over the batches during each epoch. Validation: the unweighted",
-                    "negative log-likelihood. Dashed rule: the epoch of the stored weights",
-                    "(lowest validation loss).",
-                ],
+                y=alt.Y("loss:Q", title="NLL", scale=alt.Scale(zero=False)),
+                color=alt.Color(
+                    "kind:N",
+                    scale=alt.Scale(
+                        domain=["Training", "Validation"],
+                        range=[ocf_theme.DATA_BLUE, ocf_theme.BRAND_ORANGE],
+                    ),
+                    title=None,
+                    legend=alt.Legend(orient="top"),
+                ),
+                detail="kind:N",
             )
+        )
+        best = pl.DataFrame({"epoch": [body["best_epoch"]], "label": ["stored"]})
+        rule = (
+            alt.Chart(best)  # ty: ignore[unresolved-attribute]
+            .mark_rule(color="#333333", strokeDash=[5, 3], strokeWidth=2)
+            .encode(x="epoch:Q")
+        )
+        text = (
+            alt.Chart(best)  # ty: ignore[unresolved-attribute]
+            .mark_text(align="left", dx=4, dy=-60, color="#333333")
+            .encode(x="epoch:Q", text="label:N")
+        )
+        panels.append(
+            alt.layer(line, rule, text).properties(width=WIDTH - 80, height=150, title=f"Arm {arm}")
+        )
+    return alt.vconcat(*panels).properties(
+        title=alt.Title(
+            f"Fine-tuning loss of the {month} fold, seed {seed}",
+            subtitle=[
+                "Training: the recency-weighted negative log-likelihood (NLL) with dropout on,",
+                "averaged over the batches during each epoch. Validation: the unweighted NLL.",
+                "Dashed rule: the epoch of the stored weights (lowest validation loss).",
+            ],
         )
     )
 
