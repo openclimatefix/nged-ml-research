@@ -18,22 +18,26 @@ size: >-
   serving path and no degradation rule; (5) it changes no contract. One Opus code review, one
   Sonnet review of the write-up, one Sonnet prose review, and an audit if a trigger fires.
 hypothesis: >-
-  The lag-enabled demand network forecasts series 28 (Bicker Fen 132kV, the grid supply point
-  labelled D1) better when it trains on the right sign of series 28 than when it trains on the
-  wrong sign, for example through the weights it shares with series 27 (Walpole 132kV, D6) and
-  through the weather inputs.
+  The lag-enabled demand network, which is shared by the two grid supply points, forecasts both
+  series 28 (Bicker Fen 132kV, D1) and series 27 (Walpole 132kV, D6) better when series 28 has the
+  right sign in training than when it has the wrong sign, because with both series signed the same
+  way the shared weights can learn behaviour common to both grid supply points, such as the
+  response of demand and embedded solar output to the weather.
 prediction: >-
-  Written before any fit. Equivalence on series 28 is the likely result, because the network treats
-  a flipped sign symmetrically: its targets and lags are z-scored per series, and its quantile
-  levels and loss are symmetric. Any gain would come through the weights shared with series 27, so
-  the difference on series 27 (C2) may move either way. Each prediction can fail.
+  Written before any fit. Arm R has a lower CRPS than arm W on both series (C1 and C2 below zero),
+  by more than the margin derived from experiment 669's seed pairs. The prediction can fail: the
+  network's targets and lags are z-scored per series and its loss is symmetric, so the sign of one
+  series can make little difference to what it learns, and an equivalence result is the main
+  alternative.
 decision_rule: >-
   The threshold for adopting the retraining is zero, because the repaired tables exist and
   retraining costs production nothing extra. Verdict map, written before the run, for C1 (R minus
   W, CRPS, series 28, 12 folds): supported if the interval excludes zero in R's favour and each
   per-seed pair (R seed 0 minus W seed 0, R seed 1 minus W seed 1) agrees in direction; equivalent
   (the sign makes no difference to skill) if the interval lies inside the margin derived from
-  experiment 669's seed pairs; refuted if C1 favours W; inconclusive otherwise. The Bonferroni
+  experiment 669's seed pairs; refuted if C1 favours W; inconclusive otherwise. C2 (series 27) is
+  read on the same map, and the hypothesis is fully supported only if C1 and C2 are both supported;
+  partly supported if only one is. The Bonferroni
   family holds C1 and C2 (level 1 minus 0.05 over 2). The bootstrap uses the month blocks of
   `studies.bootstrap`, so there are 12 blocks. Every margin and tolerance is computed before any fit
   by the committed script `e00740_margins.py`, from experiment 669's own seed 0 against seed 1
@@ -83,7 +87,8 @@ wrongly signed forecast is wrong.** Each arm is scored in its own sign conventio
 as negating arm W's series-28 quantiles, re-sorting them, and scoring them against the right-signed
 truth, because CRPS is unchanged when forecast and truth are both negated. A difference between the
 arms can therefore come only from what the network learns, for example through the weights it shares
-with series 27 and through the weather inputs. Equivalence is the likely result.
+with series 27 and through the weather inputs. The hypothesis is that the right sign helps at both
+grid supply points; equivalence is the main alternative.
 
 ## Planned figures
 
@@ -256,7 +261,8 @@ figures.
   Bonferroni correction over 2 contrasts. Each is also reported on the MAE of the median, for audit
   trigger 3, and each per-seed pair must agree in direction.
     - **C1 (verdict).** R minus W, CRPS, series 28, 12 folds.
-    - **C2 (finding).** R minus W, CRPS, series 27, 12 folds. Only the shared weights differ.
+    - **C2 (verdict, with C1).** R minus W, CRPS, series 27, 12 folds. Series 27's own data are
+      identical in both arms, so only the shared weights differ.
     - **Seed-noise reference (outside the family).** Seed 0 against seed 1 of arm R, per series,
       because the two-seed average keeps training noise out of the other intervals.
 - **Statistical caveat.** The 12 monthly blocks share one year, and the 2 series are 2 of the 4
