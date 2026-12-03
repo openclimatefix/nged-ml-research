@@ -19,8 +19,10 @@ Commands:
 
 - `import-check` (CPU): imports the closure under the arm, checks every imported attribute
   exists, runs the isolation asserts, and prints D1's `clean_stack()` mean (positive in arm R,
-  negative in arm W). Writes nothing.
-- `testrows` (CPU): experiment 669's test matrices (`inputs/raw_test`), built from the arm's power.
+  negative in arm W). It refuses to run unless `E00740_ROOT` points outside the experiment's data
+  folder, because importing the closure makes `e00611_pool.install`'s links under the arm's root.
+- `testrows` (CPU): experiment 669's test matrices (`inputs/raw_test`) of the two GSP sites only,
+  built from the arm's power.
 - `pretrain-wt`, `step2`, `fit`, `assemble`: experiment 669's commands for the GSP group. With
   `--hidden` (one fold, seed 0) they run under `arm_X/hidden_gate` with `E00669_HIDE=1`, so
   experiment 669's fold code sets every power reading from the cutoff on to NaN.
@@ -70,6 +72,10 @@ READOUT_MATCH: Final[float] = 1e-5
 STATE: dict[str, Any] = {"stage": "", "month": "", "smoke": False, "history": None}
 """The running stage, the fold built last, the smoke flag, and the loss-history folder."""
 CHECKS: dict[str, Any] = {"months": {}}
+WEATHER_SAMPLE_ORIGINS: Final[int] = 5
+"""Origins per site whose test-row weather the origin test compares with the summary files."""
+WEATHER_SAMPLE_STRIDE: Final[int] = 97
+"""Every 97th test row of a sampled origin is compared (a stride prime to 48 half-hours)."""
 
 
 def parse_args() -> argparse.Namespace:
@@ -109,7 +115,10 @@ def gate(*, args: argparse.Namespace) -> None:
         msg = "a smoke run must not write into the experiment's data folder"
         raise mine.IsolationError(msg)
     if args.command == "import-check":
-        print("import-check writes nothing: no review gate", flush=True)
+        if mine.under_data_dir(path=mine.experiment_root()):
+            msg = "import-check makes links under the arm's root; set E00740_ROOT to a scratch path"
+            raise mine.GateError(msg)
+        print("import-check writes only links under the scratch root: no review gate", flush=True)
     elif args.command in GPU_COMMANDS or args.command == "testrows":
         mine.require_marker(marker="code_review" if args.smoke else "smoke_review")
     else:
@@ -193,6 +202,30 @@ def check_isolation(*, f669: ModuleType, arm: mine.ArmType, hidden: bool) -> Non
         raise mine.IsolationError(msg)
     mine.assert_installed(arm=arm)
     print(f"arm {arm}: {len(rules)} isolation rules hold", flush=True)
+
+
+def hide_from_cap(*, e: ModuleType, month: str) -> None:
+    """Set every power reading from the cutoff minus 3 hours on to NaN in the hidden run.
+
+    Experiment 669's fold code hides readings from the cutoff (the month's start) on. The network
+    claims to read nothing newer than the cutoff minus 3.5 hours, so this hides from grid index
+    `cut - 6` (cutoff minus 3 hours) on and keeps the reading at exactly `cut - 7`, which makes the
+    hidden-power gate test the 3.5-hour claim.
+    """
+    c = e.c
+    cut = int((c.us(t=c.month_start(month=month)) - c.prep422.GRID_START_US) // c.prep422.STEP_US)
+    _clean_stack = c.clean_stack
+
+    def clean_stack() -> np.ndarray:
+        """Return experiment 669's hidden power stack with the 3.5-hour window also hidden."""
+        clean = _clean_stack().copy()
+        clean[:, cut - 6 :] = np.nan
+        return clean
+
+    c.clean_stack = clean_stack
+    print(
+        f"hidden run: power from grid index {cut - 6} (cutoff minus 3 hours) on is NaN", flush=True
+    )
 
 
 def recording_train(  # noqa: PLR0912, PLR0915 - a line-for-line copy of `e00574_fit.train`
@@ -617,6 +650,29 @@ def hidden_compare(*, f669: ModuleType, args: argparse.Namespace, arm: mine.ArmT
         raise mine.IsolationError(msg)
 
 
+def compare_weather(
+    *, z: Any, run_origin: int, summary: Any, series: int, names: list[str], site: str
+) -> int:
+    """Assert that a few test rows' ENS columns equal the summary file of the run's issue date.
+
+    Returns:
+        The number of values compared.
+    """
+    import polars as pl
+
+    columns = [n for n in names if n.startswith(("mean_", "std_"))]
+    rows = np.nonzero(z["origin"] == run_origin)[0][::WEATHER_SAMPLE_STRIDE]
+    valid = pl.Series(z["valid"][rows]).cast(pl.Datetime("us", "UTC"))
+    table = summary.filter(pl.col("time_series_id") == series).select("valid_time", *columns)
+    keyed = pl.DataFrame({"valid_time": valid}).join(table, on="valid_time", how="left")
+    expected = keyed.select(columns).to_numpy().astype(np.float64)
+    seen = z["x"][rows][:, [names.index(c) for c in columns]].astype(np.float64)
+    if not np.allclose(seen, expected, rtol=1e-5, atol=1e-5, equal_nan=False):
+        msg = f"{site}: test-row weather differs from the summary file of its run's issue date"
+        raise mine.IsolationError(msg)
+    return int(seen.size)
+
+
 def origin_test(*, f669: ModuleType) -> None:
     """Assert on every test row that the weather and the lags were known at the native origin."""
     import polars as pl
@@ -628,22 +684,27 @@ def origin_test(*, f669: ModuleType) -> None:
     cap_us = int(3.5 * 3_600_000_000)
     delay = int(e.common.PUBLICATION_DELAY.total_seconds() * 1_000_000)
     report: dict[str, Any] = {}
+    names, _, _ = e.prep.feature_names(scheme="summary")
     for row in e.prep.primaries().iter_rows(named=True):
         z = np.load(Path(k.ROOT) / "inputs" / "raw_test" / "summary" / f"{row['site']}.npz")
         origin, valid = z["origin"], z["valid"]
         origin_idx = (origin - grid_start) // step
         target_idx = (valid - grid_start) // step
         runs = np.unique(origin)
+        sampled = set(runs[np.linspace(0, len(runs) - 1, WEATHER_SAMPLE_ORIGINS).astype(int)])
+        compared = 0
         for run_origin in runs:
             issued = datetime.fromtimestamp((run_origin - delay) / 1e6, UTC)
-            summary = pl.read_parquet(
-                Path(e.prep.SUMMARY_DIR) / f"init={issued:%Y-%m-%d}.parquet",
-                columns=["power_fcst_init_time"],
-            )
+            summary = pl.read_parquet(Path(e.prep.SUMMARY_DIR) / f"init={issued:%Y-%m-%d}.parquet")
             native = datetime.fromtimestamp(run_origin / 1e6, UTC)
             if not (summary["power_fcst_init_time"] == native).all() or issued > native:
                 msg = f"{row['site']}: the ENS run for origin {native} was not issued by then"
                 raise mine.IsolationError(msg)
+            if run_origin in sampled:
+                compared += compare_weather(
+                    z=z, run_origin=run_origin, summary=summary, series=row["time_series_id"],
+                    names=names, site=row["site"],
+                )  # fmt: skip
         lags = e.lg.lag_indices(
             target_idx=target_idx, origin_idx=origin_idx, cap_steps=e.SPEC.cap_steps
         )
@@ -660,7 +721,10 @@ def origin_test(*, f669: ModuleType) -> None:
                 msg = f"{row['site']}: a {name} lag's expected-weather run is after the lag time"
                 raise mine.IsolationError(msg)
             shares[name] = {"rows": int(ok.sum()), "weather_run_found": float(have.mean())}
-        report[row["site"]] = {"rows": len(origin), "origins": len(runs), "lags": shares}
+        report[row["site"]] = {
+            "rows": len(origin), "origins": len(runs), "lags": shares,
+            "weather_values_matched_to_summary": compared,
+        }  # fmt: skip
     CHECKS["origin_test"] = report
     print("origin-time test passed:", report, flush=True)
 
@@ -686,12 +750,18 @@ def run_testrows(*, arm: mine.ArmType) -> None:
     import e00087_fit_demand as fd  # ty: ignore[unresolved-import]
     import e00669_testrows as testrows  # ty: ignore[unresolved-import]
 
+    k = sys.modules["e00669_common"]
+    gsp_sites = tuple(mine.SITE_OF_SERIES[s] for s in (mine.SERIES_28, mine.SERIES_27))
+    if not set(gsp_sites) <= set(k.NODE_SITES):
+        msg = f"experiment 669's node sites {k.NODE_SITES} lack {gsp_sites}"
+        raise mine.IsolationError(msg)
+    k.NODE_SITES = gsp_sites  # ty: ignore[unresolved-attribute]
     testrows.main()
     _, arrays = fd._series_and_arrays()
     mine.assert_d1_sign(arm=arm, d1_mean=float(np.nanmean(arrays["D1"].power)), what="power array")
 
 
-def run(*, args: argparse.Namespace) -> None:  # noqa: PLR0915 - one branch per command
+def run(*, args: argparse.Namespace) -> None:  # noqa: PLR0912, PLR0915 - one branch per command
     """Install the arm, import the closure, and run the command."""
     arm: mine.ArmType = args.arm
     gate(args=args)
@@ -715,6 +785,8 @@ def run(*, args: argparse.Namespace) -> None:  # noqa: PLR0915 - one branch per 
         msg = "the hidden run reads the arm's expected-weather cache; run the arm's fits first"
         raise mine.IsolationError(msg)
     e.train = recording_train
+    if args.hidden:
+        hide_from_cap(e=e, month=args.months[0])
     STATE["history"] = Path(f669.W) / "loss_history"
     STATE["stage"] = STAGE_OF.get(args.command, args.command)
     install_build_month_recorder(e=e, arm=arm)

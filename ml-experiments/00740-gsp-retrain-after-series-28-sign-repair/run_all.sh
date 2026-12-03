@@ -5,7 +5,9 @@
 #
 # usage: run_all.sh --smoke             one epoch of every stage, fold 2026-03, outputs under
 #                                       .claude/scratch/e740_smoke, later stages on validation rows
-#        CAMS_MARGIN=M run_all.sh       the full chain into the experiment's data folder
+#        CAMS_MARGIN=M run_all.sh       the full chain into the experiment's data folder; CAMS-zero
+#                                       passes when its CRPS interval's upper bound minus arm R's
+#                                       is at most M x arm R's mean CRPS (0.01 = 1%)
 set -u
 D="$(cd "$(dirname "$0")" && pwd)"
 R=$(cd "$D/../.." && pwd)
@@ -13,11 +15,11 @@ SMOKE=()
 if [ "${1:-}" = "--smoke" ]; then
   export E00740_ROOT="$R/.claude/scratch/e740_smoke"
   SMOKE=(--smoke)
-  FIT=code_review CPU=code_review ROWS=validation CAMS=(--cams-margin 0)
+  FIT=code_review CPU=code_review ROWS=validation CAMS=(--cams-margin 0.01)
   MARGINS_OUT=(--out "$E00740_ROOT/margins")
 else
   unset E00740_ROOT
-  : "${CAMS_MARGIN:?fix the CAMS-zero margin (share of capacity) before the chain runs}"
+  : "${CAMS_MARGIN:?set CAMS_MARGIN, the CAMS-zero margin as a fraction of arm R CRPS (0.01)}"
   FIT=smoke_review CPU=code_review ROWS=test CAMS=(--cams-margin "$CAMS_MARGIN")
   MARGINS_OUT=()
 fi
@@ -44,6 +46,9 @@ for ARM in W R; do
   step $FIT gpu "fit-$ARM" e00740_fit.py fit --arm $ARM "${SMOKE[@]}"
   step $FIT cpu "assemble-$ARM" e00740_fit.py assemble --arm $ARM "${SMOKE[@]}"
   step $FIT gpu "readout-$ARM" e00740_fit.py readout --arm $ARM --rows $ROWS "${VARIANTS[@]}" "${SMOKE[@]}"
+  if [ ${#SMOKE[@]} -gt 0 ]; then
+    step $FIT gpu "readout-test-$ARM" e00740_fit.py readout --arm $ARM --rows test --seeds 0 "${SMOKE[@]}"
+  fi
   step $FIT cpu "origin-test-$ARM" e00740_fit.py origin-test --arm $ARM "${SMOKE[@]}"
   for STAGE in pretrain-wt step2 fit; do
     step $FIT gpu "hidden-$STAGE-$ARM" e00740_fit.py $STAGE --arm $ARM --hidden --seeds 0 "${SMOKE[@]}"

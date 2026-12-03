@@ -104,7 +104,7 @@ IMPORTED_ATTRIBUTES: Final[dict[str, tuple[str, ...]]] = {
     ),
     "e00087_fit_demand": ("_CACHE", "_series_and_arrays"),
     "e00397_models": ("mixture_parts", "mixture_quantiles", "Z_LIMIT", "BISECTION_STEPS", "LEVELS"),
-    "e00397_prep": ("INPUT_CLIP_SD", "SUMMARY_DIR", "RAW_DIR", "primaries"),
+    "e00397_prep": ("INPUT_CLIP_SD", "SUMMARY_DIR", "RAW_DIR", "primaries", "feature_names"),
     "e00410_stale_predict": ("cleaned_power", "FLAGGED_KEYS"),
     "e00418_prep": ("RAW_DIR",),
     "e00422_prep": ("GRID_START_US", "STEP_US", "cleaned_arrays"),
@@ -126,7 +126,7 @@ IMPORTED_ATTRIBUTES: Final[dict[str, tuple[str, ...]]] = {
     "e00574_model": ("b1_cols",),
     "e00611_pool": ("WORK", "group_table", "install", "prep422"),
     "e00633_common": ("ROOT", "E607", "redirect"),
-    "e00669_common": ("ROOT", "SHARED", "MONTHS", "TAG", "N_ORIGINS", "HALF_HOURS"),
+    "e00669_common": ("ROOT", "SHARED", "MONTHS", "TAG", "NODE_SITES", "N_ORIGINS", "HALF_HOURS"),
     "e00669_fit": ("e", "W", "assemble", "ROOT"),
     "e00669_testrows": ("main",),
 }  # fmt: skip
@@ -138,6 +138,14 @@ INSTALLED: dict[str, str] = {}
 
 class IsolationError(RuntimeError):
     """An arm's inputs or outputs are not where the isolation rules put them."""
+
+
+class ProcessExitError(RuntimeError):
+    """A phase's process ended with an exit code that Python did not set (a signal or a crash)."""
+
+
+SIGNAL_EXIT: Final[int] = 128
+"""Exit codes from 128 up mean the process was ended by signal `code - 128` (9 is an OOM kill)."""
 
 
 class GateError(RuntimeError):
@@ -287,10 +295,91 @@ def missing_attributes(*, modules: dict[str, object]) -> list[str]:
     return missing
 
 
+CLOSURE_MODULES: Final[tuple[str, ...]] = (
+    "e00011_term_dates",
+    "e00087_common",
+    "e00087_fit_demand",
+    "e00087_offset",
+    "e00087_regimes",
+    "e00377_adapter",
+    "e00377_score",
+    "e00381_score",
+    "e00391_stage1",
+    "e00397_fit",
+    "e00397_models",
+    "e00397_prep",
+    "e00400_blend",
+    "e00400_mixture",
+    "e00402_counterfactual",
+    "e00402_inject",
+    "e00402_mixture",
+    "e00402_worlds",
+    "e00410_stale_predict",
+    "e00418_prep",
+    "e00422_prep",
+    "e00428_data",
+    "e00428_fit",
+    "e00428_history",
+    "e00428_models",
+    "e00428_predict",
+    "e00428_windows",
+    "e00437_features",
+    "e00448_run",
+    "e00510_common",
+    "e00510_fit",
+    "e00511_common",
+    "e00511_fit",
+    "e00513_data",
+    "e00513_shape",
+    "e00515_features",
+    "e00515_fit",
+    "e00515_placebo",
+    "e00545_model",
+    "e00558_lags",
+    "e00559_extra",
+    "e00559_model",
+    "e00559_model_drift",
+    "e00559_wt",
+    "e00560_data",
+    "e00560_model",
+    "e00562_columns",
+    "e00565_model_variants",
+    "e00568_spread",
+    "e00569_columns",
+    "e00572_lags",
+    "e00572_model",
+    "e00574_fit",
+    "e00574_model",
+    "e00591_model",
+    "e00611_pool",
+    "e00633_common",
+    "e00669_common",
+    "e00669_fit",
+    "e00669_fold",
+    "e00669_testrows",
+)
+"""The 61 modules of earlier experiments that experiment 740's scripts import."""
+
+
 def script_hashes() -> dict[str, str]:
-    """Return the SHA-256 of every script and launcher in this folder."""
-    files = sorted([*CODE_DIR.glob("*.py"), *CODE_DIR.glob("*.sh")])
-    return {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
+    """Return the SHA-256 of this folder's scripts, the import closure, and `src/studies`.
+
+    This folder's scripts are keyed by file name, the closure's modules as `closure/<file>`, and
+    `src/studies`' files as `studies/<path>`, so an edit to any code a phase runs makes a marker
+    stale.
+    """
+    files = {p.name: p for p in [*CODE_DIR.glob("*.py"), *CODE_DIR.glob("*.sh")]}
+    experiments = CODE_DIR.parent
+    for name in CLOSURE_MODULES:
+        found = sorted(experiments.glob(f"*/{name}.py"))
+        if len(found) != 1:
+            msg = f"the closure module {name} is in {len(found)} experiment folders, not 1"
+            raise IsolationError(msg)
+        files[f"closure/{name}.py"] = found[0]
+    studies = experiments.parent / "src" / "studies"
+    for path in studies.rglob("*.py"):
+        files[f"studies/{path.relative_to(studies)}"] = path
+    return {key: hashlib.sha256(files[key].read_bytes()).hexdigest() for key in sorted(files)}
 
 
 def require_marker(*, marker: MarkerType, script: str | None = None) -> None:
@@ -432,6 +521,7 @@ def run_guarded(*, phase: str, arm: str, main: Callable[[], None]) -> int:
         return MISSING_MARKER_EXIT
     except Exception as error:  # noqa: BLE001 - every failure is recorded, then the exit code says so
         path = write_failure_record(folder=logs, phase=phase, arm=arm, error=error)
+        record_peak(folder=logs, phase=f"{phase} (failed)", arm=arm)
         traceback.print_exception(error)
         print(f"FAILED: {phase} (arm {arm}); record {path}", file=sys.stderr, flush=True)
         return FAILED_CHAIN_EXIT
@@ -450,8 +540,19 @@ def main() -> None:
         except GateError as error:
             print(f"REFUSED: {error}", file=sys.stderr)
             sys.exit(MISSING_MARKER_EXIT)
+    elif command == "exit-record" and len(sys.argv) == 5:
+        code = int(sys.argv[4])
+        cause = f"killed by signal {code - 128}" if code >= SIGNAL_EXIT else "ended outside Python"
+        error = ProcessExitError(f"the process exited with code {code} ({cause})")
+        path = write_failure_record(
+            folder=experiment_root() / "logs", phase=sys.argv[2], arm=sys.argv[3], error=error
+        )
+        print(f"FAILED: {sys.argv[2]} exited with code {code}; record {path}", file=sys.stderr)
     else:
-        print("usage: e00740_common.py hashes | require MARKER SCRIPT", file=sys.stderr)
+        print(
+            "usage: e00740_common.py hashes | require MARKER SCRIPT | exit-record PHASE ARM CODE",
+            file=sys.stderr,
+        )
         sys.exit(2)
 
 

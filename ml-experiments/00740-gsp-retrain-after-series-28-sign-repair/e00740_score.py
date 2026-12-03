@@ -23,7 +23,8 @@ match experiment 669's stored forecast to at most 1e-3 of capacity on the 11 lev
 W, 13-level CRPS, series 28 and series 27) at 97.5% (Bonferroni over 2) with the per-seed
 directions and the MAE versions, the seed-noise margin and reference, the verdict map, arm R against
 both baselines, the CAMS-zero check, the cross-arm checks of the fit, and summary tables by lead
-band, month, and cold winter nights.
+band, month, and cold winter nights. The CAMS-zero check passes when the upper bound of the paired
+interval of CAMS-zero minus real-CAMS CRPS is at most `--cams-margin` times arm R's mean CRPS.
 
 Usage:
     python e00740_score.py losses --arm {R|W} [--rows {test|validation}] [--months ...] [--smoke]
@@ -74,8 +75,8 @@ def parse_args() -> argparse.Namespace:
         args.months = [mine.SMOKE_MONTH] if args.smoke else list(mine.MONTHS)
     if args.command == "losses" and args.arm is None:
         parser.error("losses needs --arm")
-    if args.command == "contrasts" and args.cams_margin is None and args.rows == "test":
-        parser.error("the plan fixes no CAMS-zero margin; pass --cams-margin before the check")
+    if args.command == "contrasts" and args.cams_margin is None:
+        parser.error("pass --cams-margin (0.01 is 1% of arm R's mean 13-level CRPS)")
     return args
 
 
@@ -337,6 +338,11 @@ def interval(
         name: f.filter(pl.col("time_series_id") == series, pl.col("seed") >= 0).select(keep)
         for name, f in frames.items()
     }
+    for name, frame in arm_losses.items():
+        bad = int(frame[metric].is_null().sum()) + int(frame[metric].is_nan().sum())
+        if bad:
+            msg = f"{name}: {bad} rows of series {series} have no {metric}"
+            raise mine.IsolationError(msg)
     treatment, reference = list(arm_losses)
     table = losses_for_bootstrap(arm_losses=arm_losses)
     lower, upper = bootstrap_difference_at_level(
@@ -475,12 +481,16 @@ def contrasts(*, args: argparse.Namespace) -> None:
                 frames={"zero": network(table=tables["R"], model="network_camszero"), "R": r_net},
                 series=series, metric="crps13", level=95.0,
             )  # fmt: skip
-            m = args.cams_margin
-            cams["inside_margin"] = (
-                None if m is None else bool(cams["lower"] <= 0 <= cams["upper"] and
-                                            -m <= cams["lower"] and cams["upper"] <= m)
-            )  # fmt: skip
+            r_rows = r_net.filter(pl.col("time_series_id") == series, pl.col("seed") >= 0)
+            r_mean = float(np.mean(r_rows["crps13"].to_numpy()))
+            cams["arm_R_mean_crps13"] = r_mean
+            cams["allowed_upper"] = args.cams_margin * r_mean
+            cams["passed"] = bool(cams["upper"] <= cams["allowed_upper"])
             result[label]["cams_zero_minus_R"] = cams
+    if not (args.rows == "test" and gate["passed"] is True):
+        for label in ("C1", "C2"):
+            result[label]["verdict"] = "withheld"
+        result["withheld_because"] = "the reproduction gate has not passed on the test rows"
     verdicts = [result["C1"]["verdict"], result["C2"]["verdict"]]
     result["hypothesis"] = (
         "supported" if verdicts == ["supported", "supported"]

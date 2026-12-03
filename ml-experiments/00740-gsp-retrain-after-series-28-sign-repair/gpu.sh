@@ -6,7 +6,8 @@
 #           "none" for a CPU check that writes only under a scratch E00740_ROOT
 #   PHASE   a short name for the time log
 #
-# Exit codes: 0 done; 3 the phase failed (a failure record is under $ROOT/logs); 5 the review
+# Exit codes: 0 done; 3 the phase failed (a failure record is under $ROOT/logs, also written here
+# for an exit code Python did not set, such as 137 after an OOM kill); 5 the review
 # marker is missing or stale; 75 the GPU is busy with another process; 76 the GPU has too little
 # free memory. The time log ($ROOT/logs/phase_times.tsv) gets one line per phase: phase, device,
 # start, end, and exit code.
@@ -56,5 +57,10 @@ printf '%s\t%s\t%s\t%s\t%s\n' "$PHASE" "$DEVICE" "$start" "$end" "$code" >> "$RO
 case $code in
   0) exit 0 ;;
   5) exit 5 ;;
-  *) exit 3 ;;
+  3) exit 3 ;;
+  *)
+    # A code Python's guard did not set (an OOM kill, a signal, a crash): record it, then fail.
+    ARM=$(printf '%s\n' "$@" | grep -A1 -x -- --arm | tail -1)
+    env E00740_ROOT="${E00740_ROOT:-}" "$PY" "$D/e00740_common.py" exit-record "$PHASE" "${ARM:--}" "$code"
+    exit 3 ;;
 esac

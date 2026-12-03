@@ -7,7 +7,8 @@ convention, as a share of effective capacity), so arm R's baselines carry the re
 W's the wrong one.
 
 - **Climatology.** The production `ClimatologyForecaster`, trained per fold on the cleaned power
-  with valid time in (first origin minus 730 days, first origin minus 3.5 hours].
+  with valid time in (month start minus 730 days, month start minus 3.5 hours], the window the
+  fold's network trains on.
 - **Manual heuristic.** The production `ManualHeuristicForecaster`'s 13 lags (6 weekly lags of 168
   to 1008 hours, 7 annual lags of 49 to 55 weeks), each one member. A member is dropped when its
   analogue half-hour (valid time minus the lag) is later than the native origin minus 3.5 hours,
@@ -21,7 +22,7 @@ Usage: python e00740_baselines.py --arm {R|W} [--months ...] [--rows {test|valid
 
 import argparse
 import os
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Final
 
 import e00740_common as mine
@@ -100,20 +101,17 @@ def _delivery_levels() -> list[float]:
     return [float(q) for q in DELIVERY_QUANTILES]
 
 
-def climatology(*, truth: pl.DataFrame, keys: pl.DataFrame) -> pl.DataFrame:
+def climatology(*, truth: pl.DataFrame, keys: pl.DataFrame, month: str) -> pl.DataFrame:
     """Return the production climatology's members, trained on the fold's earlier power."""
     from baseline_forecasters.climatology import (  # ty: ignore[unresolved-import]
         ClimatologyForecaster,
     )
     from ml_core import BaseForecasterConfig  # ty: ignore[unresolved-import]
 
-    first = keys["power_fcst_init_time"].min()
-    if not isinstance(first, datetime):
-        msg = "the fold has no forecast keys"
-        raise mine.IsolationError(msg)
+    start = datetime.strptime(month, "%Y-%m").replace(tzinfo=UTC)
     train = truth.filter(
-        pl.col("valid_time") > first - timedelta(days=CLIMATOLOGY_DAYS),
-        pl.col("valid_time") <= first - LAG_CAP,
+        pl.col("valid_time") > start - timedelta(days=CLIMATOLOGY_DAYS),
+        pl.col("valid_time") <= start - LAG_CAP,
     )
     forecaster = ClimatologyForecaster(BaseForecasterConfig(selected_features=set()))
     forecaster.train(
@@ -124,7 +122,7 @@ def climatology(*, truth: pl.DataFrame, keys: pl.DataFrame) -> pl.DataFrame:
     return pl.DataFrame(out).select(*KEYS, "ensemble_member", "power_fcst")
 
 
-def manual_heuristic(*, truth: pl.DataFrame, keys: pl.DataFrame) -> pl.DataFrame:
+def manual_heuristic(*, truth: pl.DataFrame, keys: pl.DataFrame, month: str) -> pl.DataFrame:
     """Return the manual heuristic's members: one per lag whose analogue was known at the origin."""
     from baseline_forecasters.manual_heuristic import (  # ty: ignore[unresolved-import]
         ManualHeuristicForecaster,
@@ -167,13 +165,17 @@ def run(*, args: argparse.Namespace) -> None:
     for month in args.months:
         keys = keys_of(arm=arm, month=month, rows=args.rows)
         for name, build in (("climatology", climatology), ("manual_heuristic", manual_heuristic)):
-            table = quantiles_of(members=build(truth=truth, keys=keys), keys=keys)
+            members = build(truth=truth, keys=keys, month=month)
+            table = quantiles_of(members=members, keys=keys)
+            empty = table["members"].is_null().sum()
+            if empty and args.rows == "test":
+                msg = f"{name} {month}: {empty:,} test rows have no members"
+                raise mine.IsolationError(msg)
             target = out_root / name / f"{month}.parquet"
             target.parent.mkdir(parents=True, exist_ok=True)
             temporary = target.with_suffix(".tmp")
             table.write_parquet(temporary)
             temporary.replace(target)
-            empty = table["members"].is_null().sum()
             print(f"arm {arm} {name} {month}: {table.height:,} rows, {empty:,} without members")
 
 

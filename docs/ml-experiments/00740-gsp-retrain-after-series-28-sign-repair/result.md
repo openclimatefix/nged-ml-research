@@ -46,8 +46,10 @@ decision_rule: >-
   it is fed per-seed losses so that resampling carries training noise. The margin is computed on
   the same metric and aggregation as C1 and C2, which is the 13-level CRPS over 12 folds: it is
   arm R's own seed 0 against seed 1 difference, fixed as a rule before the fits, although the number
-  comes after them. The CAMS-zero check, which is prediction only, has its own tighter rule: a paired
-  interval over the 12 months on the same networks, with no seed margin. The reproduction gate for
+  comes after them. The CAMS-zero check, which is prediction only, has its own rule: it passes if
+  the upper bound of the paired interval over the 12 months, on the same networks, of CAMS-zero
+  minus real-CAMS 13-level CRPS is at most 1% of arm R's mean 13-level CRPS for that series (the
+  mean over both seeds), with no seed margin. The reproduction gate for
   arm W is that its stored forecasts match experiment 669's to a maximum absolute quantile
   difference of at most 1e-3 of capacity, per seed, on the 11 research levels, on all 12 folds;
   experiment 669's own seed-pair gap, computed by `e00740_margins.py` before any fit, sizes an
@@ -251,10 +253,11 @@ figures.
   at or before the origin minus 3.5 hours.
 - **CAMS-free inference check.** Arm R is rescored on the 12 folds, prediction only, with the two
   previous-day CAMS columns fed as zeros, as experiment 704 did for the Primaries (production stores
-  no CAMS). Pre-registered: if the paired interval of the CRPS difference over the 12 months, on the
-  same
-  networks, includes zero and lies inside a margin fixed before the check, the production bundle uses
-  zeros. The check uses no seed margin.
+  no CAMS). Pre-registered: if the upper bound of the paired interval of the 13-level CRPS
+  difference (CAMS-zero minus real CAMS) over the 12 months, on the same networks, is at most 1% of
+  arm R's mean 13-level CRPS for that series (the mean over both seeds), the production bundle uses
+  zeros. A CAMS-zero forecast that is significantly better also passes. The check uses no seed
+  margin.
 - **Compute.** The estimate is about 2 GPU-process-hours (experiment 669 spent about 2 for both
   groups and 12 folds), with a stop line at 4. One GPU process uses 1 to 4 cores. Every run is inside
   a memory-capped `systemd-run` scope, with the cap set from the smoke test's measured peak. A "fits
