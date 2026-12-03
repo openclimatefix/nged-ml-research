@@ -156,6 +156,11 @@ page](https://openclimatefix.github.io/nged-substation-forecast/roadmap/data-sou
   ([weather
   theme](../themes/weather-products-and-blending/index.md#gotchas-and-implementation-details); exp
   52, 54; blending arms; provisional).
+- **Every ECMWF ENS input held flat inside a 3-hour window puts a step in a solar forecast at 09,
+  12, and 15 UTC.** Upsampling shortwave with production's `_resample_radiation` removed 67% of the
+  excess step (the step across a window edge beyond the step across the neighbouring half-hours),
+  and interpolating humidity, longwave, precipitation, and surface pressure as well removed 93.5%
+  (exp 742; six solar farms, one-year backtest; provisional).
 - **Feed the run the service would have.** Experiment 53 assumed a 3-hour UKV delivery time that no
   experiment has measured (exp 53; UKV; provisional).
 
