@@ -10,7 +10,7 @@ from typing import Final
 
 import numpy as np
 import polars as pl
-from e00739_audit import KNOWN_FLIP_INSTANT, add_references, col, load_wide
+from e00739_audit import KNOWN_FLIP_INSTANT, REPO_DATA_DIR, add_references, col, load_wide
 from e00739_report import LABELS, read
 
 RUN_SHARE: Final[float] = 0.5
@@ -106,12 +106,42 @@ def wrangle_profiles(*, frame: pl.DataFrame) -> None:
     print(by_year.sort("year"))
 
 
+def cleaned_drops() -> None:
+    """Count the flagged event days' half-hours that the cleaned table drops, and its start cut."""
+    cleaned = pl.scan_delta(str(REPO_DATA_DIR / "NGED" / "cleaned_power_time_series.delta"))
+    events = read("step_events").select(
+        series_id=pl.col("series_id").cast(pl.Int32), day=pl.col("peak_day").dt.date()
+    )
+    on_event_days = (
+        cleaned.with_columns(day=pl.col("time").dt.date())
+        .join(events.lazy(), left_on=["time_series_id", "day"], right_on=["series_id", "day"])
+        .select(dropped=pl.col("drop_reason").is_not_null().sum(), rows=pl.len())
+        .collect()
+    )
+    start_cut = (
+        cleaned.filter(pl.col("drop_reason") == "initial_analogue_noise")
+        .group_by("time_series_id")
+        .len()
+        .collect()
+    )
+    print("== Cleaned table on the flagged event days (post hoc) ==")
+    print(
+        f"{events.height} event days: {on_event_days['rows'][0]} half-hours, "
+        f"{on_event_days['dropped'][0]} dropped by the cleaned table"
+    )
+    print(
+        f"start cut initial_analogue_noise: {start_cut.height} series, "
+        f"{start_cut['len'].min()} to {start_cut['len'].max()} half-hours each"
+    )
+
+
 def main() -> None:
     """Print every post hoc check."""
     frame = add_references(wide=load_wide())
     generator_event(frame=frame)
     walpole_cut_over(frame=frame)
     wrangle_profiles(frame=frame)
+    cleaned_drops()
 
 
 if __name__ == "__main__":

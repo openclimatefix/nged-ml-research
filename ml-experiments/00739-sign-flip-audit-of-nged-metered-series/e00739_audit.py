@@ -10,6 +10,7 @@ level-shift check on the MVA series.
 """
 
 import datetime as dt
+import secrets
 import warnings
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -65,7 +66,9 @@ MVA_SERIES: Final[tuple[int, ...]] = MVA_PRIMARIES + MVA_WIND
 GENERATORS_WITH_DATA: Final[tuple[int, ...]] = tuple(sorted((*CUSTOMERS_MW, *MVA_WIND)))
 """The 12 customer meters with more than one reading, which figures and pages show anonymised."""
 
-GENERATOR_LABEL_SEED: Final[int] = 739
+GENERATOR_LABELS_PATH: Final[Path] = EXPERIMENT_DIR / "generator_labels.parquet"
+"""The private mapping of customer meters to labels, drawn once from an unseeded generator so that
+nothing in the repository can reproduce it."""
 
 BOSTON_GROUP: Final[frozenset[int]] = frozenset({BOSTON_BSP, WALPOLE_GSP, *BOSTON_MW_PRIMARIES})
 PARENT: Final[dict[int, int]] = {
@@ -1159,18 +1162,29 @@ def mva_level_shifts(*, frame: pl.DataFrame) -> tuple[pl.DataFrame, pl.DataFrame
 
 
 def generator_labels() -> pl.DataFrame:
-    """Return the fixed anonymised label of each customer meter with data.
+    """Return the anonymised label of each customer meter with data.
+
+    The labels are read from the private data folder. Where no labels exist yet, they are drawn
+    once from the operating system's random source and written there, so the repository holds no
+    seed from which the mapping could be rebuilt.
 
     Returns:
         `series_id` and `label` (G1 to G12), private: the mapping is never published.
     """
-    order = np.random.default_rng(GENERATOR_LABEL_SEED).permutation(len(GENERATORS_WITH_DATA))
-    return pl.DataFrame(
+    if GENERATOR_LABELS_PATH.exists():
+        return pl.read_parquet(GENERATOR_LABELS_PATH)
+    order = secrets.SystemRandom().sample(
+        range(len(GENERATORS_WITH_DATA)), k=len(GENERATORS_WITH_DATA)
+    )
+    labels = pl.DataFrame(
         {
             "series_id": [GENERATORS_WITH_DATA[i] for i in order],
             "label": [f"G{k + 1}" for k in range(len(order))],
         }
     ).sort("series_id")
+    GENERATOR_LABELS_PATH.parent.mkdir(parents=True, exist_ok=True)
+    labels.write_parquet(GENERATOR_LABELS_PATH)
+    return labels
 
 
 def main() -> None:
