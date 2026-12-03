@@ -34,12 +34,16 @@ The report holds, in order:
 2. The same edge statistic on the inputs `ghi_mean` and `pl_mean` for experiment 666, arm I, and
    arm S, in units of each input's daylight standard deviation in experiment 666's inputs. A
    missing input file of any of the three sources raises.
-3. The family of contrasts, arm S minus arm I: daylight CRPS and the normalised MAE of the median,
+3. The family of contrasts, arm S minus arm I (U, the per-seed paired overall CRPS change, decides
+   the verdict): daylight CRPS and the normalised MAE of the median,
    each overall, by lead band (days 1, 2-3, 4-7, 8-14), and by window position (ends, shoulders,
    middle), plus the ends-minus-middle difference of each metric, and the edge-excess contrast of
    item 1: 19 contrasts, each interval at 100 x (1 - 0.05 / 19) = 99.737%. Sensitivity rows for the
    overall CRPS change, outside the family: 14-day blocks with all seeds in every draw, and single
-   origins and calendar months resampled jointly with seeds.
+   origins and calendar months resampled jointly with seeds. Also outside the family, the
+   export-level change of overall daylight CRPS and normalised MAE (the score of the ten-seed mean
+   forecast S10 minus that of I10, after sorting and the night zero), with a 14-day-block interval;
+   it is printed beside U, and a sign disagreement with U's point estimate is flagged for audit.
 4. Each seed's CRPS and normalised MAE on the headline rows for arms S and I (asserting that each
    arm has exactly the planned seeds), for I3, arm P, and experiment 666, and each seed's paired
    arm S minus arm I CRPS change; the seed check holds when the overall change and at least 8 of
@@ -53,7 +57,7 @@ The script reads the stored files only; run it as follows.
 
     export DATA_PATH_INTERNAL=<path to the internal data folder>
     PYTHONPATH=ml-experiments/00666-*:ml-experiments/00742-*:ml-experiments/00743-* \
-        <python> e00743_score.py [--resamples N] [--seeds 0 1] [--no-e666]
+        <python> e00743_score.py [--resamples N] [--smoke --seeds 0 1 --no-e666]
 """
 
 import argparse
@@ -88,6 +92,8 @@ GUARD_POINTS: Final[float] = 0.02
 """Non-inferiority margin: an upper end at or above +0.02 points of capacity is `not supported`."""
 PORT_GAIN_POINTS: Final[float] = -0.02
 """The smallest daylight CRPS gain worth porting on skill alone (upper end below -0.02)."""
+EXPORT_SCOPE: Final[str] = "all rows, S10 - I10"
+"""The export-level rows: the scores of the ten-seed means, arm S minus arm I; not in the family."""
 BOOTSTRAP_SEED: Final[int] = 743
 """The seed of every joint resample of blocks and seeds."""
 INPUT_COLUMNS: Final[tuple[str, ...]] = ("ghi_mean", "pl_mean")
@@ -256,7 +262,7 @@ def check_seeds(*, frame: pl.DataFrame, name: str, seeds: list[int]) -> None:
 
 def paired_matrix(
     *, treatment: pl.DataFrame, reference: pl.DataFrame, keys: list[str], column: str
-) -> tuple[pl.DataFrame, np.ndarray]:
+) -> tuple[pl.DataFrame, np.ndarray, int]:
     """Return the keys and the (keys, seeds) matrix of treatment minus reference of `column`.
 
     Args:
@@ -266,7 +272,8 @@ def paired_matrix(
         column: The value to difference.
 
     Returns:
-        The cases, sorted, and the paired change of each case and seed, seeds in ascending order.
+        The cases, sorted; the paired change of each case and seed, seeds in ascending order; and
+        the number of cases dropped because a seed of either arm lacks them.
     """
     joined = treatment.select(*keys, "seed", column).join(
         reference.select(*keys, "seed", column),
@@ -276,11 +283,13 @@ def paired_matrix(
         validate="1:1",
     )
     n_seeds = joined["seed"].n_unique()
-    complete = joined.group_by(keys).agg(n=pl.len()).filter(pl.col("n") == n_seeds).select(keys)
+    per_case = joined.group_by(keys).agg(n=pl.len())
+    complete = per_case.filter(pl.col("n") == n_seeds).select(keys)
+    every_case = pl.concat([treatment.select(keys), reference.select(keys)]).unique()
     ordered = joined.join(complete, on=keys, how="semi").sort(*keys, "seed")
     difference = (ordered[column] - ordered[f"{column}_ref"]).to_numpy().reshape(-1, n_seeds)
     cases = ordered.select(keys).gather_every(n_seeds)
-    return cases, difference
+    return cases, difference, every_case.height - complete.height
 
 
 def edge_report(
@@ -288,6 +297,7 @@ def edge_report(
     forecasts: dict[str, pl.DataFrame],
     seed_frames: dict[str, pl.DataFrame],
     resamples: int,
+    smoke: bool,
 ) -> dict[str, float]:
     """Print the half-hour profile and the edge excess of each forecast and of observed power.
 
@@ -295,6 +305,7 @@ def edge_report(
         forecasts: Each file's rows by name; "I" and "S" (the ten-seed exports) are required.
         seed_frames: Each seed's forecast of arms "S" and "I", from `seed_forecasts`.
         resamples: The resamples of the edge-excess contrast.
+        smoke: Whether this is a smoke test, in which dropped edge cases are allowed.
 
     Returns:
         Each source's mean edge excess (points of capacity), and F with the bounds of the paired
@@ -392,9 +403,17 @@ def edge_report(
                 ).with_columns(seed=pl.lit(seed))
             )
         per_seed[name] = pl.concat(pieces).with_columns(excess=100 * pl.col("excess"))
-    cases, difference = paired_matrix(
+    cases, difference, dropped = paired_matrix(
         treatment=per_seed["S"], reference=per_seed["I"], keys=case_keys, column="excess"
     )
+    print(
+        f"edge-excess contrast: {dropped:,} cases dropped because a seed of arm S or arm I lacks "
+        "them",
+        flush=True,
+    )
+    if dropped and not smoke:
+        msg = f"{dropped} edge cases lack a seed of arm S or arm I"
+        raise ValueError(msg)
     blocks = cases.select(block=e742.block_of(kind="14-day block"))["block"].to_numpy()
     _, sums, counts = block_sums(
         difference=difference, blocks=blocks, mask=np.ones(len(blocks), dtype=bool)
@@ -530,7 +549,7 @@ def contrasts(
     )
     out = []
     for metric in e742.METRICS:
-        cases, difference = paired_matrix(
+        cases, difference, _ = paired_matrix(
             treatment=seed_losses["S"],
             reference=seed_losses["I"],
             keys=e742.KEYS,
@@ -625,6 +644,29 @@ def contrasts(
                     resample_seeds=True,
                     family=False,
                 )
+    exported = rows.filter(pl.col("headline"))
+    blocks = exported["14-day block"].to_numpy()
+    for metric in e742.METRICS:
+        difference = (exported[f"{metric}_S"] - exported[f"{metric}_ref"]).to_numpy()[:, None]
+        _, sums, counts = block_sums(
+            difference=difference, blocks=blocks, mask=np.ones(len(blocks), dtype=bool)
+        )
+        lower, upper = joint_bounds(
+            parts=[(1.0, sums, counts)], level=LEVEL, resamples=resamples, resample_seeds=False
+        )
+        out.append(
+            {
+                "metric": metric,
+                "scope": EXPORT_SCOPE,
+                "blocks_kind": "14-day block",
+                "seeds_resampled": False,
+                "rows": exported.height,
+                "change": float(difference.mean()),
+                "lower": lower,
+                "upper": upper,
+                "family": False,
+            }
+        )
     table = pl.DataFrame(out).with_columns(
         excludes_zero=(pl.col("lower") > 0) | (pl.col("upper") < 0),
     )
@@ -691,7 +733,7 @@ def seed_scores(
     print("\nEach seed's daylight CRPS and normalised MAE on the headline rows it covers")
     print(table)
     table.write_csv(paths.SCORE_DIR / "seed_scores.csv")
-    cases, difference = paired_matrix(
+    cases, difference, _ = paired_matrix(
         treatment=losses["S"], reference=losses["I"], keys=e742.KEYS, column="score"
     )
     seeds = sorted(losses["S"]["seed"].unique().to_list())
@@ -739,6 +781,22 @@ def decisions(*, table: pl.DataFrame, edge: dict[str, float], seeds: pl.DataFram
         (pl.col("metric") == "score") & (pl.col("scope") == "all rows") & pl.col("family")
     ).row(0, named=True)
     change = overall["change"]
+    print("\nThe per-seed paired estimand (U decides the verdict) beside the export-level change")
+    for metric in e742.METRICS:
+        paired = table.filter(
+            (pl.col("metric") == metric) & (pl.col("scope") == "all rows") & pl.col("family")
+        ).row(0, named=True)
+        exported = table.filter(
+            (pl.col("metric") == metric) & (pl.col("scope") == EXPORT_SCOPE)
+        ).row(0, named=True)
+        disagree = np.sign(paired["change"]) != np.sign(exported["change"])
+        print(
+            f"{metric:10s} per-seed paired {paired['change']:+.4f} [{paired['lower']:+.4f}, "
+            f"{paired['upper']:+.4f}]; export level S10 - I10 {exported['change']:+.4f} "
+            f"[{exported['lower']:+.4f}, {exported['upper']:+.4f}] (14-day blocks)"
+            + ("  SIGN DISAGREEMENT: audit before writing up" if disagree else ""),
+            flush=True,
+        )
     signs = np.sign(seeds["change"].to_numpy())
     needed = math.ceil(paths.SEED_AGREEMENT_SHARE * seeds.height)
     matching = int((signs == np.sign(change)).sum())
@@ -832,7 +890,14 @@ def main() -> None:
     )
     parser.add_argument("--seeds", type=int, nargs="+", default=list(paths.SEEDS))
     parser.add_argument("--resamples", type=int, default=40_000)
+    parser.add_argument(
+        "--smoke",
+        action="store_true",
+        help="A smoke test: any seeds, and dropped edge cases are reported but allowed.",
+    )
     args = parser.parse_args()
+    if not args.smoke and sorted(args.seeds) != list(paths.SEEDS):
+        parser.error(f"the full run scores seeds {paths.SEEDS}")
     paths.SCORE_DIR.mkdir(parents=True, exist_ok=True)
     pl.Config.set_tbl_rows(100)
     pl.Config.set_tbl_cols(40)
@@ -894,7 +959,9 @@ def main() -> None:
     forecasts = {"I": frames["I"], "S": arm_s, "I3": frames["I3"], "P": frames["P"]}
     if "e666" in frames:
         forecasts["e666"] = frames["e666"]
-    edge = edge_report(forecasts=forecasts, seed_frames=seed_frames, resamples=args.resamples)
+    edge = edge_report(
+        forecasts=forecasts, seed_frames=seed_frames, resamples=args.resamples, smoke=args.smoke
+    )
     input_edge_report(
         runs=arm_s["nwp_init_time"].unique().sort().to_list(),
         sites=arm_s["time_series_id"].unique().cast(pl.Int32).to_list(),

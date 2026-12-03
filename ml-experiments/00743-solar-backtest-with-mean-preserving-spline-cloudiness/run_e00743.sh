@@ -20,8 +20,10 @@
 # phase it waits until
 # `nvidia-smi` lists no compute process, re-checking every 60 s for up to 6 hours, and exits with
 # code 4 if the GPU stays busy, or with code 6 if `nvidia-smi` itself fails. A failed phase exits
-# with code 3. Each phase appends one line (phase, device, start and end in UTC, seconds, peak
-# resident memory in KB, status) to <data folder>/time_log.csv, a failed phase included. A
+# with code 3, except a fit stopped at the GPU budget, which exits with code 8. Each phase
+# appends one line (phase, device, start and end in UTC, seconds, peak resident memory in KB,
+# status) to <data folder>/time_log.csv, a failed phase included. The run log records the
+# commit, whether the tree is clean, the interpreter, and the `ml_core` commit. A
 # successful input phase deletes arm S's fits, network states, and export, so no fit on older
 # inputs survives (the fit script also refits any fit whose input fingerprint changed). Every
 # Python step runs in a memory-capped systemd scope on cores 8-15 with one BLAS thread; the fits
@@ -85,7 +87,7 @@ if ((SMOKE)); then
     SEEDS_I_EXTRA=(--seeds 1)
     EXPORT=(--partial --seeds 0 1)
     SYNTHETIC=(--site "$SMOKE_SITE")
-    SCORE=(--no-e666 --refits 2025-10-01 --resamples 200 --seeds 0 1)
+    SCORE=(--smoke --no-e666 --refits 2025-10-01 --resamples 200 --seeds 0 1)
     CHART=(--site "$SMOKE_SITE" --days 2025-10-02 2025-10-03 2025-10-04)
 else
     DATA_DIR="$DATA_PATH_INTERNAL/ml-experiments/$SLUG"
@@ -153,6 +155,15 @@ PY=(uv run --no-sync --project "$REPO" python)
         echo "diff sha256 $(git -C "$REPO" diff HEAD | sha256sum | cut -d' ' -f1)"
     fi
     echo "experiment 742's folder: ${E00742_DATA_DIR:-default}"
+    "${PY[@]}" - <<'EOF'
+import json
+import sys
+from importlib.metadata import distribution
+
+url = json.loads(distribution("ml_core").read_text("direct_url.json") or "{}")
+print(f"interpreter {sys.executable}")
+print(f"ml_core {url.get('vcs_info', {}).get('commit_id', 'unknown')}")
+EOF
 } | tee -a "$DATA_DIR/run_log.txt"
 
 wait_for_gpu() {
@@ -188,7 +199,7 @@ run_phase() {
     if [[ "$device" == GPU ]]; then
         wait_for_gpu
     fi
-    local start end peak_file
+    local start end peak_file status=0
     start="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     PHASE_START="$start"
     PHASE_DEVICE="$device"
@@ -197,7 +208,17 @@ run_phase() {
     systemd-run --user --scope --quiet -p MemoryMax="$cap" -p MemorySwapMax=0 \
         -p OOMPolicy=continue \
         taskset -c "$CORES" /usr/bin/time -f "%M" -o "$peak_file" \
-        "${PY[@]}" "$EXP_DIR/$script" "$@" 2>&1 | tee -a "$DATA_DIR/run_log.txt"
+        "${PY[@]}" "$EXP_DIR/$script" "$@" 2>&1 | tee -a "$DATA_DIR/run_log.txt" \
+        || status="${PIPESTATUS[0]}"
+    if ((status == 8)) && [[ "$device" == GPU ]]; then
+        log "run_e00743.sh: phase $PHASE stopped at the GPU budget of $GPU_BUDGET_SECONDS s; stopping"
+        echo "$PHASE,$device,$start,$(date -u +%Y-%m-%dT%H:%M:%SZ),,,budget" >>"$TIME_LOG"
+        rm -f "$peak_file"
+        exit 8
+    fi
+    if ((status != 0)); then
+        on_error
+    fi
     end="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     local seconds=$(($(date -d "$end" +%s) - $(date -d "$start" +%s)))
     local peak
