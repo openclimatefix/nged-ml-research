@@ -42,25 +42,29 @@ prediction: >-
   P differs from experiment 666 by less than 0.01 points of daylight CRPS overall.
 decision_rule: >-
   Headline rows are daylight half-hours whose valid time is before 2026-07-01. Arm I is the
-  headline arm. It is supported when its window-edge excess falls by 75% or more AND the upper end
-  of the Bonferroni-corrected interval of the paired change in daylight CRPS (arm I minus
-  experiment 666) is below +0.05 points of capacity. The +0.05 bound is a non-inferiority guard for
-  replacing the stored deliverable, because production already uses the upsampler, so the change
-  costs nothing to port and any gain whose interval excludes zero is worth having. The verdict is
-  `supported` when the guard holds and the interval of the overall CRPS change excludes zero on
-  the negative side; `small gain` when it excludes zero but the edge excess falls by less than
-  75%; `partly supported` when the edge excess falls by 75% or more and the interval of the CRPS
-  change includes zero but stays below +0.05; `refuted` when the edge excess falls by less than
-  75%; `not supported` when the upper end reaches +0.05 or more. Placebo rule: if |P - 666| is at
-  least half of |I - 666| in overall daylight CRPS, the skill change is reported as not separable
-  from training noise, whatever its interval. Arm IX is secondary and answers whether the extras
-  explain any remaining step. The deliverable to the recipient is whichever of arms I and IX passes
-  both the 75% rule and the +0.05 guard, with the larger fall in edge excess; if neither passes,
+  headline arm. Two quantities decide the verdict. F is the fall in arm I's window-edge excess from
+  experiment 666's value, as a point estimate. [L, U] is the 99.861% interval, resampling 14-day
+  blocks of origins, of the paired change in overall daylight CRPS (arm I minus experiment 666),
+  in points of capacity. The +0.05 bound on U is a non-inferiority guard for replacing the stored
+  deliverable, because production already uses the upsampler, so the change costs nothing to port
+  and any gain whose interval excludes zero is worth having. The placebo holds when |P - 666| is
+  less than half of |I - 666| in overall daylight CRPS (point estimates). The verdict is the first
+  match in this ordered list. (a) U is +0.05 or more: `not supported`. (b) F is below 75%, the
+  placebo holds, and U is below 0: `small gain`. (c) F is below 75%: `refuted`. (d) F is 75% or
+  more, the placebo holds, and U is below 0: `supported`. (e) Every other case (F is 75% or more,
+  U is below +0.05, and either U is 0 or more or the placebo fails): `partly supported`. An
+  interval wholly below zero (U below 0) counts as excluding zero on the negative side, whatever
+  its width. When the placebo fails, the report states that the skill change is not separable from
+  training noise, and the skill claim is `inconclusive` whatever its interval; the claim about the
+  window-edge steps (F against 75%) stands on its own and is reported separately. Arm IX is
+  secondary and answers whether the extras explain any remaining step. The deliverable to the
+  recipient is whichever of arms I and IX passes both the 75% rule and the +0.05 guard, with the
+  larger fall in edge excess; if neither passes,
   experiment 666's file stays. Intervals resample whole 14-day blocks of origins. The family of
   contrasts is arms I and IX, each with {daylight CRPS, normalised MAE of the median} x {all rows,
   4 lead bands, window ends, window shoulders, window middles} plus the ends-minus-middle
   difference of each metric: 36 contrasts, so each interval has coverage 100 x (1 - 0.05 / 36) =
-  99.86% and 40,000 resamples. Arm P's intervals, and the resampling of single origins and of
+  99.861% and 72,000 resamples. Arm P's intervals, and the resampling of single origins and of
   calendar months, are reported at the same level outside the family. Months 2026-07 to 2026-10
   (by origin) are descriptive only.
 benchmark: >-
@@ -111,9 +115,12 @@ change leaves behind.
 
 - **Arm I (interpolated shortwave)** is the headline arm: shortwave from production's upsampler,
   the four extras as in experiment 666.
-- **Arm IX (interpolated extras)** is arm I plus the four extras interpolated linearly in time:
-  each native value sits at its window's midpoint, each half-hour takes the value at its own
-  midpoint, and half-hours outside the run's first and last midpoints hold the nearest value.
+- **Arm IX (interpolated extras)** is arm I plus the four extras interpolated linearly in time,
+  each half-hour taking the value at its own midpoint. Relative humidity and surface pressure are
+  instantaneous values at the stamp's valid time, so each native value sits at its stamp, lead 0
+  included. Longwave and precipitation are means over the window that ends at the stamp, so each
+  native value sits at its window's midpoint. Half-hours outside the run's first and last anchors
+  hold the nearest value.
 - **Arm P (placebo)** refits the network on experiment 666's own stored inputs. Arm P minus
   experiment 666 measures how much a refit alone moves the score, and checks that the fit code
   reproduces experiment 666.
@@ -147,6 +154,14 @@ as it builds it), and no load-shift scenarios apply.
   leads from 12 h to under 348 h, capacity at the 99.9th percentile of cleaned power over 730 days.
   Per-epoch training and stopping-window losses are stored per fit. The 36 fits (3 arms, 4 refits,
   3 seeds) run one at a time on one GPU.
+- **Training truth.** Every arm trains on exactly the observed power that experiment 666 and arm P
+  train on: arms I and IX read `actual` from experiment 666's stored inputs, joined on the run and
+  the half-hour, and the input build asserts that the row keys and the null pattern of `actual`
+  equal experiment 666's. The cleaned-power store has since dropped 3,378 half-hours of one farm
+  between 2024-04-01 and 2024-06-16, so rebuilding `actual` from it would have changed the
+  training target. The scoring divisor, `capacity_before`, differs from experiment 666's stored
+  `new_mw` by up to 0.11%; every arm, arm P included, and experiment 666's stored forecast are
+  scored with the same divisor, so the difference cancels in every paired contrast.
 - **Export.** Same layout as experiment 666's `solar.parquet`, one file per arm; every quantile is
   zero on half-hours where the sun is not above the horizon at the middle of the half-hour.
 - **Measurement.** Daylight rows with valid time before 2026-07-01 are the headline; origins from
@@ -206,6 +221,21 @@ its edge excess (2.95 to 0.79 percentage points of the series' maximum, a 73% fa
 the edge statistic, and the split into window ends, shoulders, and middles were added after that
 number was seen; arm P and the per-seed scores were added at the same time. Every later smoke test
 reads origins before 2025-11-01 only.
+
+**A second code review, before any full-run number existed, amended the plan again.** The verdict
+mapping became the ordered list in the decision rule, which covers every case, including an
+interval wholly below zero whose upper end is below +0.05 and a placebo failure. Arm IX's
+relative humidity and surface pressure are anchored at their stamps, because both are
+instantaneous; the first plan anchored all four extras at window midpoints. Arms I and IX read
+their training target from experiment 666's stored inputs. The resamples rose from 40,000 to
+72,000. Prediction (3) stays as written, but a smooth diurnal curve gives observed power a
+non-zero edge excess of its own (the half-hour change near noon is small and rises towards
+morning and evening), so the observed value is reported as a reference for the forecasts' excess,
+not as a test of the plan.
+
+**Every phase's review marker is created before the unattended full run starts**, so no review
+happens between phases; the markers guard against starting a phase by accident, not against a
+result seen mid-run.
 
 ## Files (planned)
 
