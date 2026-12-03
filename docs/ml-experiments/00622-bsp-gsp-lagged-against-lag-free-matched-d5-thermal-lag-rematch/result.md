@@ -104,6 +104,15 @@ production_status: not-for-production
 adopted_in: none
 ---
 
+**Update (2026-12-03): after this experiment ran, [experiment 739 (a sign-flip audit of NGED's
+metered series)](../00739-sign-flip-audit-of-nged-metered-series/result.md) found that series 28
+(Bicker Fen 132kV, the grid supply point labelled D1) was stored with a flipped sign before the
+half-hour stamped 2026-11-25 08:30 UTC.** The flipped sign is likely to have adversely affected
+every result on this page that uses Bicker Fen's readings. This experiment has not been re-run. The
+[background page on the sign convention and flipped
+signs](../background/sign-convention-and-flipped-signs.md) describes the flip, the fix, and some of
+the other experiments the flip affects.
+
 **In these 2 bulk supply points (BSPs), 2 grid supply points (GSPs), and 5 development months,
 giving the demand network the previous day's and the previous week's power lowered its error at
 days 1 to 3 by 0.11 points of capacity at the BSPs, and by 0.73 points at the GSPs, when the two
@@ -127,12 +136,12 @@ a 3-day embargo of [experiment
 (arm P5), and the thermal-lag and solar-gain columns of [experiment
 569](../00569-modular-network-inputs-through-matching-encoders-in-pretraining-and-fine-tuning-run-1/result.md),
 on the same 5 development months (2025-10, 2025-12, 2026-01, 2026-03, 2026-06), the same 2 seeds,
-and the rows and scoring of experiment 611. Labels: D5 is the output offset of experiment 565; B1
-is the thermal-lag and solar-gain columns; BG2 is the weekly-refitted XGBoost reference model; D13
-and D17 are the 2 BSPs, D1 and D6 the 2 GSPs. The lag-free arm is the lag-enabled network with the
+and the rows and scoring of experiment 611. Labels: D5 is the output offset of experiment 565; B1 is
+the thermal-lag and solar-gain columns; BG2 is the weekly-refitted XGBoost reference model; D13 and
+D17 are the 2 BSPs, D1 and D6 the 2 GSPs. The lag-free arm is the lag-enabled network with the
 day-lag and week-lag power values, missing flags, and ages replaced by their "absent" encoding in
-every row of pre-training, fine-tuning, and scoring. Load-shifts are ignored: no gate, no
-synthetic load-shifts, no neighbour inputs.
+every row of pre-training, fine-tuning, and scoring. Load-shifts are ignored: no gate, no synthetic
+load-shifts, no neighbour inputs.
 
 ## Figures
 

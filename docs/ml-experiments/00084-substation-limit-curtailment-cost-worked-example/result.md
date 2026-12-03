@@ -60,6 +60,15 @@ advice:
 
 # Experiment 84: the substation-limit curtailment metric on the pilot, a worked example
 
+**Update (2026-12-03): after this experiment ran, [experiment 739 (a sign-flip audit of NGED's
+metered series)](../00739-sign-flip-audit-of-nged-metered-series/result.md) found that series 28
+(Bicker Fen 132kV, the grid supply point labelled D1) was stored with a flipped sign before the
+half-hour stamped 2026-11-25 08:30 UTC.** The flipped sign is likely to have adversely affected
+every result on this page that uses Bicker Fen's readings. This experiment has not been re-run. The
+[background page on the sign convention and flipped
+signs](../background/sign-convention-and-flipped-signs.md) describes the flip, the fix, and some of
+the other experiments the flip affects.
+
 **Two substations hold too few half-hours beyond a limit to rank forecasts: at 0.9 times each
 substation's earlier maximum export there are 19.** We asked what it would have cost if the
 electricity network operator had capped nearby generators whenever a forecast said a substation
@@ -166,10 +175,10 @@ excess was left as breach. Climatology orders no cuts at 0.9, so its whole avoid
 The perfect forecast still costs GBP 87,460 because it cuts a little more than needed: some
 generators produce more than their estimated capacity, and the cap removes that extra output.
 
-**At the published thermal limit, both figures are absolute costs.** The one scored half-hour is 0.038
-MWh over the limit. Every arm except the perfect forecast costs GBP 1,540 (0.038 MWh x 20 x GBP
-2,000, because none ordered a cut) and the perfect forecast costs GBP 1,225. The avoidable cost is
-GBP 315.
+**At the published thermal limit, both figures are absolute costs.** The one scored half-hour is
+0.038 MWh over the limit. Every arm except the perfect forecast costs GBP 1,540 (0.038 MWh x 20 x
+GBP 2,000, because none ordered a cut) and the perfect forecast costs GBP 1,225. The avoidable cost
+is GBP 315.
 
 ## Cost per arm
 
@@ -212,13 +221,13 @@ for their headroom, while climatology instructs none.
 
 ## What to watch
 
-- **Generators without a forecast:** summed over the six arms, 100,632 of 754,272 generator-half-hours
-  (13%) on the scored rows had no finite forecast. Those generators were not capped, gave no relief,
-  and so add to the breach. None had a forecast with no metered output.
+- **Generators without a forecast:** summed over the six arms, 100,632 of 754,272
+  generator-half-hours (13%) on the scored rows had no finite forecast. Those generators were not
+  capped, gave no relief, and so add to the breach. None had a forecast with no metered output.
 - **Forecast capped at capacity:** a generator forecast above its effective capacity is capped at
   the capacity, as `node_curtailment` requires. All arms are capped alike.
-- **Thermal limits:** Boston's highest export in all history, 45.08 MW, sits on the published 45.0 MW
-  limit, so 45.0 MW may be an operating ceiling or a clipped meter.
+- **Thermal limits:** Boston's highest export in all history, 45.08 MW, sits on the published 45.0
+  MW limit, so 45.0 MW may be an operating ceiling or a clipped meter.
 - **Anonymisation:** no generator appears singly. Every generator figure is a sum over at least 4
   generators, in GBP or MWh, and the table joining generators to substations stays in the private
   data folder.

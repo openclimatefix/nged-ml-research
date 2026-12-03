@@ -74,9 +74,9 @@ take_home_message: >-
   reading does much worse than BG2 (the weekly XGBoost model), by 1.0 points at the bulk supply
   points and 2.0 at the grid supply points, and scores about level with the manual heuristic and
   climatology. The gap is largest on day 1 and shrinks with lead, which is consistent with the
-  stack lacking the recent-power input that BG2 has; this explanation is untested. Both forecasts have
-  tail errors: BG2's 5% quantile covers 2.8% to 4.4% of readings (too wide), and the stack's covers
-  5.5% to 10.4% (too narrow, most clearly at D1).
+  stack lacking the recent-power input that BG2 has; this explanation is untested. Both forecasts
+  have tail errors: BG2's 5% quantile covers 2.8% to 4.4% of readings (too wide), and the stack's
+  covers 5.5% to 10.4% (too narrow, most clearly at D1).
 lessons:
   - >-
     Days 1 to 10 gap to BG2 is smallest at D13 (+0.55) and largest at D1 (+2.54); the lower end of
@@ -119,9 +119,9 @@ take_home_message: >-
   reading does much worse than BG2 (the weekly XGBoost model), by 1.0 points at the bulk supply
   points and 2.0 at the grid supply points, and scores about level with the manual heuristic and
   climatology. The gap is largest on day 1 and shrinks with lead, which is consistent with the
-  stack lacking the recent-power input that BG2 has; this explanation is untested. Both forecasts have
-  tail errors: BG2's 5% quantile covers 2.8% to 4.4% of readings (too wide), and the stack's covers
-  5.5% to 10.4% (too narrow, most clearly at D1).
+  stack lacking the recent-power input that BG2 has; this explanation is untested. Both forecasts
+  have tail errors: BG2's 5% quantile covers 2.8% to 4.4% of readings (too wide), and the stack's
+  covers 5.5% to 10.4% (too narrow, most clearly at D1).
 lessons:
   - >-
     Days 1 to 10 gap to BG2 is smallest at D13 (+0.55) and largest at D1 (+2.54); the lower end of
@@ -149,6 +149,15 @@ date: 2026-10-29
 ---
 
 # Top-down forecasts at four bulk and grid supply points: a GAM stack against a weekly XGBoost model
+
+**Update (2026-12-03): after this experiment ran, [experiment 739 (a sign-flip audit of NGED's
+metered series)](../00739-sign-flip-audit-of-nged-metered-series/result.md) found that series 28
+(Bicker Fen 132kV, the grid supply point labelled D1) was stored with a flipped sign before the
+half-hour stamped 2026-11-25 08:30 UTC.** The flipped sign is likely to have adversely affected
+every result on this page that uses Bicker Fen's readings. This experiment has not been re-run. The
+[background page on the sign convention and flipped
+signs](../background/sign-convention-and-flipped-signs.md) describes the flip, the fix, and some of
+the other experiments the flip affects.
 
 **A generalised additive model (GAM) with a correction stage, fitted on the aggregate readings of
 two bulk supply points and two grid supply points, scores 1.0 to 2.0 points of capacity worse than

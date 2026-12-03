@@ -117,7 +117,7 @@ the readings or from a fitted model. The eight Primaries metered in signed MW ar
   110](../00110-differentiable-physics-5-embedded-generation-and-capacity/result.md)) (exp 110; 6
   Primaries; provisional).
 
-## Every MVA series reads as demand, not as mirrored demand
+## Every MVA Primary reads as demand on at least one test
 
 - **All eight MVA Primaries rise and fall with demand.** In winter seven of the eight correlate
   positively with their signed-MW bulk supply point (median +0.37 to +0.84); Marsh Lane's median is
@@ -126,7 +126,7 @@ the readings or from a fitted model. The eight Primaries metered in signed MW ar
   cause but is not shown. Stickney passes on the winter test and Marsh Lane on the summer test. The
   check was post hoc
   ([experiment
-  739](../00739-sign-flip-audit-of-nged-metered-series/result.md#mva-series-read-as-demand-not-as-mirrored-demand-post-hoc))
+  739](../00739-sign-flip-audit-of-nged-metered-series/result.md#whether-each-mva-series-reads-as-demand-post-hoc))
   (exp 739; 8 Primaries and 2 wind farms; provisional).
 - **A sunnier-than-usual midday is a sign test only at a Primary without reverse flow.** On series
   16, a signed-MW Primary, folded with injected solar until 77% of its midday half-hours reversed,

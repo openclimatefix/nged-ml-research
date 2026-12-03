@@ -65,6 +65,15 @@ code: ml-experiments/00027-pvlive-lags-in-stage2-gsp-demand/
 
 # Does PV_Live at the lag times help the stage 2 forecast of GSP demand?
 
+**Update (2026-12-03): after this experiment ran, [experiment 739 (a sign-flip audit of NGED's
+metered series)](../00739-sign-flip-audit-of-nged-metered-series/result.md) found that series 28
+(Bicker Fen 132kV, the grid supply point labelled D1) was stored with a flipped sign before the
+half-hour stamped 2026-11-25 08:30 UTC.** The flipped sign is likely to have adversely affected
+every result on this page that uses Bicker Fen's readings. This experiment has not been re-run. The
+[background page on the sign convention and flipped
+signs](../background/sign-convention-and-flipped-signs.md) describes the flip, the fix, and some of
+the other experiments the flip affects.
+
 We asked whether Sheffield Solar's estimate of solar generation at the earlier times used as inputs
 (the lag times, such as 24 and 48 hours before the forecast origin) helps the second step of a
 demand forecast at two grid supply points. We gave the second step that estimate and compared its
@@ -160,17 +169,17 @@ Size: medium. One Sonnet review of the plan and one of the code.
 
 ### Plan: arms
 
-Series: Walpole (series D6) and Bicker Fen (series D1), the two GSPs of the 20 demand series, matched
-to PV_Live's `WALP_B` and `BICF_1`. The calibrator is experiment 00005's `l3` arm for the primary
-training window (from 2023-09): stage 2 XGBoost models, one per series and seed, on the stage 1a
-member statistics, the lead, and the recent-origin inputs, with 00005's hyperparameters. The stage
-1a statistics, the out-of-fold ERA5 predictions, and the observed-power lags are read from experiment
-00005's stored work folder, so no stage 1a is refitted for the calibrator arms.
+Series: Walpole (series D6) and Bicker Fen (series D1), the two GSPs of the 20 demand series,
+matched to PV_Live's `WALP_B` and `BICF_1`. The calibrator is experiment 00005's `l3` arm for the
+primary training window (from 2023-09): stage 2 XGBoost models, one per series and seed, on the
+stage 1a member statistics, the lead, and the recent-origin inputs, with 00005's hyperparameters.
+The stage 1a statistics, the out-of-fold ERA5 predictions, and the observed-power lags are read from
+experiment 00005's stored work folder, so no stage 1a is refitted for the calibrator arms.
 
 - **A0:** the `l3` inputs, no PV_Live.
-- **A1, PV_Live level:** `l3` plus PV_Live's `generation_mw` divided by the series' effective capacity
-  at six positions: the lags of 24, 48, 168, and 336 hours, and the same time of day and the same
-  time of week as the target, at the newest usable day and week.
+- **A1, PV_Live level:** `l3` plus PV_Live's `generation_mw` divided by the series' effective
+  capacity at six positions: the lags of 24, 48, 168, and 336 hours, and the same time of day and
+  the same time of week as the target, at the newest usable day and week.
 - **A2, PV_Live share:** `l3` plus `generation_percent_of_capacity` divided by 100 at the same six
   positions. The share is of PV_Live's own installed capacity, so it stays comparable as capacity
   grows.
@@ -205,8 +214,8 @@ a ceiling for PV_Live as well as for ERA5.
 with PV_Live than the plain delta is. An hour-of-day and season split of A3 minus A0 is exploratory.
 
 **Past weather.** The delta uses stage 1a's prediction at ERA5 weather at the lag times, as in
-experiment 00005. ERA5 arrives about 5 days late, so every arm is a ceiling for the delta; PV_Live is
-a measurement and has no such gap. The comparison across arms is unaffected, because every arm
+experiment 00005. ERA5 arrives about 5 days late, so every arm is a ceiling for the delta; PV_Live
+is a measurement and has no such gap. The comparison across arms is unaffected, because every arm
 shares the same delta.
 
 **Rows and seeds.** The 73 runs of `fold_a_every5d_v1`, valid times before 2026-07-01, 3 seeds

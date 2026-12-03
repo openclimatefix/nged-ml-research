@@ -33,8 +33,8 @@ decision_rule: >-
   stated beside each contrast, with its minimum detectable effect. A contrast counts as a gain when
   its Bonferroni month-block interval (5 blocks) excludes zero.
 benchmark: >-
-  Climatology of the fold's training window; weekly XGBoost model (BG2) of experiment 87 (stored forecasts),
-  scored on the rows it shares with each design.
+  Climatology of the fold's training window; weekly XGBoost model (BG2) of experiment 87 (stored
+  forecasts), scored on the rows it shares with each design.
 row_set_id: experiment_611_nodes_v1
 metric: >-
   CRPS in points of effective capacity, q05 to q95 coverage, and q05 to q95 width, by lead band
@@ -80,6 +80,15 @@ advice:
 production_status: not-for-production
 adopted_in: none
 ---
+
+**Update (2026-12-03): after this experiment ran, [experiment 739 (a sign-flip audit of NGED's
+metered series)](../00739-sign-flip-audit-of-nged-metered-series/result.md) found that series 28
+(Bicker Fen 132kV, the grid supply point labelled D1) was stored with a flipped sign before the
+half-hour stamped 2026-11-25 08:30 UTC.** The flipped sign is likely to have adversely affected
+every result on this page that uses Bicker Fen's readings. This experiment has not been re-run. The
+[background page on the sign convention and flipped
+signs](../background/sign-convention-and-flipped-signs.md) describes the flip, the fix, and some of
+the other experiments the flip affects.
 
 **A neural network that reads weather and the calendar but no recent power forecasts the two bulk
 supply points (BSPs) better than the weekly XGBoost model (BG2), and the two grid supply points
