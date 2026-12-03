@@ -183,7 +183,10 @@ each day, and flags a day where the two differ by more than a factor of 1.5. A f
 persistent level shift only where the ratio over the 90 days before and the 90 days from the same
 day (each with at least 60 complete days) also differs, in the same direction, by more than a factor
 of 1.25, which a seasonal change in embedded solar or a few weeks of switching should not produce.
-The check also counts negative readings, which an MVA meter should never report.
+A shift in the last 60 days of a series therefore cannot be called persistent. Because the 28-day
+windows cannot reach the 2026-11-25 cut-over, the check also compares the ratio over the 7 days
+from the cut-over with the 7 days before it. The check also counts negative readings, which an MVA
+meter should never report.
 
 **The start and the end of each history** are tested and shown. The step detector needs a week
 either side, so it cannot see a flip in a series' first week. The first week of every MW series is
