@@ -8,13 +8,18 @@ research experiment 677; `drop` is arm B of research experiment 704, which sets 
 previous-day CAMS irradiance columns to zero), the refit month, the training cut-off, the research
 commit, and the SHA-256 of every other file.
 
+**Two names in this bundle differ from the research code's names.** `trailing_weather` is the set of
+14 thermal-lag and solar-gain columns that research calls "B1". The half-hour index counts
+half-hours from `shared.half_hour_index_start_utc` (2019-09-01 00:00 UTC is half-hour 0); research
+calls it the grid index.
+
 **Production re-implements every feature, so the fixtures are the defence against skew.** Each
 fixture origin holds the raw weather inputs, every input column before and after standardisation,
 the network outputs, and the quantiles, for all 16 Primaries. `reference_check.py` rebuilds the
 standardised matrix from the `raw__` columns and reproduces the quantiles with `torch`, `numpy`, and
 `polars` only. The check does not rebuild the `raw__` columns themselves: the ENS summary, the solar
-and calendar columns, and the B1 columns are checked only against the fixture files, so production
-must compare its own values of those columns with `input_matrix.parquet`. Run it with
+and calendar columns, and the `trailing_weather` columns are checked only against the fixture files,
+so production must compare its own values of those columns with `input_matrix.parquet`. Run it with
 `python -I reference_check.py` (inputs and raw outputs to 1e-5, quantiles to 2e-5 of capacity,
 because the stored raw outputs come from a graphics-processing-unit (GPU) pass).
 
@@ -51,11 +56,11 @@ Only the input columns and the raw network outputs (`raw_out_*`) are independent
   research git commit and dirty flags, pinned production-package commit, library versions, source
   paths on the research workstation, seeds, a `components` section, the export checks, and the
   SHA-256 of every file.
-- `config.json`: every constant. `shared` holds the constants of the contract and the grid.
-  `components.primary_substation_nn_v1` holds the neural network's: input clip, lag rule and age
-  codes, column slices, quantile levels, bisection range and steps, standard-deviation clamp,
-  expected-weather rule, B1 constants, and the training provenance (half-life, embargoes, seeds).
-  Training provenance is informational: inference does not read it.
+- `config.json`: every constant. `shared` holds the constants of the contract and the half-hour
+  index. `components.primary_substation_nn_v1` holds the neural network's: input clip, lag rule and
+  age codes, column slices, quantile levels, bisection range and steps, standard-deviation clamp,
+  expected-weather rule, `trailing_weather` constants, and the training provenance (half-life,
+  embargoes, seeds). Training provenance is informational: inference does not read it.
     - `quantile_levels` holds the 13 levels that National Grid Electricity Distribution (NGED)
       delivers: 0.01, 0.02, 0.05, 0.10, 0.20, 0.35, 0.50, 0.65, 0.80, 0.90, 0.95, 0.98, and 0.99.
       Fixture columns are named `q<percentile>`, from `q01` for 0.01 to `q99` for 0.99.
@@ -71,8 +76,8 @@ Only the input columns and the raw network outputs (`raw_out_*`) are independent
   origin.
 - `components/primary_substation_nn_v1/standardisers.json`: mean and standard deviation of the 37
   lag-free columns (float32 arithmetic, then clip at plus or minus 5), the day-lag and week-lag
-  value statistics (float64), the 14 B1 columns' mean and standard deviation (float32, no clip), and
-  the per-Primary target mean and standard deviation.
+  value statistics (float64), the 14 `trailing_weather` columns' mean and standard deviation
+  (float32, no clip), and the per-Primary target mean and standard deviation.
 - `components/primary_substation_nn_v1/offset_knots.json`: number of offset knots and the date of
   each knot. The values are in the weight files (`knots_old`, `knot_new`).
 - `components/primary_substation_nn_v1/expected_weather_rows.parquet`: the expected-weather rows

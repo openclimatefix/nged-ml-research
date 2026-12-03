@@ -11,7 +11,8 @@ copies every weight, standardiser, knot, and fixture file byte for byte, and cha
   the top level of `manifest.json`) becomes `primary_substation_nn_v1`;
 - in `manifest.json`, the recipe kind `demand_network_step5` becomes `primary_substation_nn_v1`, and
   every file path under `components.<name>.files` points at the renamed folders;
-- `README.md` and `reference_check.py` are this folder's copies, which use the new names.
+- `README.md` and `reference_check.py` are this folder's copies at `STAGE_1_COMMIT`, which use the
+  new component name and the stage 1 column names.
 
 The manifest keeps the source bundle's research commit, refit, export checks, source paths, and
 `code_sha256`, and gains a `rename_reexport` section, which holds the SHA-256 of this folder's code.
@@ -28,11 +29,19 @@ from pathlib import Path
 from typing import Any, Final
 
 HERE: Final = Path(__file__).resolve().parent
+STAGE_1_COMMIT: Final = "30d9efad64e0e7d24ac4cb93b4e6d628df061993"
+"""The commit whose `bundle_readme.md` and `reference_check.py` stage 1 ships.
+
+Stage 2 (`e00741_rename_columns.py`) changed this folder's copies to the column names of stage 2, so
+stage 1 reads the copies that match its own `config.json` from git at this commit.
+"""
 OLD_NAME: Final = "step5"
 NEW_NAME: Final = "primary_substation_nn_v1"
 OLD_KIND: Final = "demand_network_step5"
 NEW_KIND: Final = "primary_substation_nn_v1"
 REWRITTEN_FILES: Final = ("manifest.json", "config.json", "README.md", "reference_check.py")
+STAGE_1_SHIPPED: Final = ("bundle_readme.md", "reference_check.py")
+REPO_ROOT: Final = HERE.parent.parent
 SOURCE_CODE_FILES: Final = (
     "e00741_rename.py",
     "e00741_verify.py",
@@ -55,6 +64,25 @@ def sha256(*, path: Path) -> str:
         for block in iter(lambda: handle.read(1 << 20), b""):
             digest.update(block)
     return digest.hexdigest()
+
+
+def stage_1_file(*, name: str) -> bytes:
+    """Return a file of this folder as it was at `STAGE_1_COMMIT`.
+
+    Args:
+        name: A file name in this folder, one of `STAGE_1_SHIPPED`.
+
+    Returns:
+        The file's bytes at that commit.
+    """
+    assert name in STAGE_1_SHIPPED, name
+    relative = HERE.relative_to(REPO_ROOT).as_posix()
+    return subprocess.run(
+        ["git", "show", f"{STAGE_1_COMMIT}:{relative}/{name}"],
+        check=True,
+        capture_output=True,
+        cwd=REPO_ROOT,
+    ).stdout
 
 
 def write_json(*, obj: object, path: Path) -> None:
@@ -202,8 +230,11 @@ def main() -> None:
 
     config = json.loads((src / "config.json").read_text())
     write_json(obj=renamed_config(config=config), path=out / "config.json")
-    shutil.copyfile(HERE / "bundle_readme.md", out / "README.md")
-    shutil.copyfile(HERE / "reference_check.py", out / "reference_check.py")
+    for name, target in (
+        ("bundle_readme.md", "README.md"),
+        ("reference_check.py", "reference_check.py"),
+    ):
+        (out / target).write_bytes(stage_1_file(name=name))
 
     manifest = renamed_manifest(manifest=old_manifest)
     manifest["rename_reexport"] = {
@@ -223,7 +254,12 @@ def main() -> None:
             " the component key and shared.network_name. Paths under source_chain_paths and"
             " export_checks name research folders on disk and keep their original names."
         ),
-        "code_sha256": {name: sha256(path=HERE / name) for name in SOURCE_CODE_FILES},
+        "code_sha256": {
+            name: hashlib.sha256(stage_1_file(name=name)).hexdigest()
+            if name in STAGE_1_SHIPPED
+            else sha256(path=HERE / name)
+            for name in SOURCE_CODE_FILES
+        },
         "git": git_state(),
     }
     files = sorted(p for p in out.rglob("*") if p.is_file() and p.name != "manifest.json")

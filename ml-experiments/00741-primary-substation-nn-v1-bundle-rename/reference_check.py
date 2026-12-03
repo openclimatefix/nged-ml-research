@@ -97,8 +97,8 @@ def lag_columns(
     """Return one lag's value, missing flag, and age code (rows, 3), float32.
 
     `power` is the lag's cleaned power as a fraction of the Primary's effective capacity (NaN when
-    missing), `lag_index` the grid index of the lag's half-hour (negative when absent), `which` 0 for
-    the day lag and 1 for the week lag.
+    missing), `lag_index` the half-hour index of the lag's half-hour (negative when absent), `which`
+    0 for the day lag and 1 for the week lag.
     """
     config = bundle["config"]["components"][COMPONENT]["lags"]
     stats = bundle["standardisers"]["lag"]["day" if which == 0 else "week"]
@@ -131,7 +131,7 @@ def build_input_matrix(*, rows: pl.DataFrame, lag_power: dict, bundle: dict) -> 
     """Return the (rows, 60) standardised matrix from the fixture's raw columns.
 
     `rows` holds the `input_matrix.parquet` rows of one origin; `lag_power` maps
-    (primary_index, grid_index) to the cleaned power fraction (NaN when missing).
+    (primary_index, half_hour_index) to the cleaned power fraction (NaN when missing).
     """
     names = [c["name"] for c in bundle["columns"]]
     config = bundle["config"]["components"][COMPONENT]
@@ -143,9 +143,9 @@ def build_input_matrix(*, rows: pl.DataFrame, lag_power: dict, bundle: dict) -> 
         raw=raw37, standardisers=standardisers, clip_sd=config["input_clip_sd"]
     )
     primary = rows["primary_index"].to_numpy()
-    target = rows["target_grid_index"].to_numpy()
+    target = rows["target_half_hour_index"].to_numpy()
     for which, name in enumerate(("day", "week")):
-        idx = rows[f"raw__{name}_lag_grid_index"].to_numpy().astype(np.int64)
+        idx = rows[f"raw__{name}_lag_half_hour_index"].to_numpy().astype(np.int64)
         power = np.array(
             [
                 lag_power.get((int(p), int(i)), np.nan) if i >= 0 else np.nan
@@ -157,20 +157,20 @@ def build_input_matrix(*, rows: pl.DataFrame, lag_power: dict, bundle: dict) -> 
         x[:, start:stop] = lag_columns(
             power=power, lag_index=idx, target_index=target, which=which, bundle=bundle
         )
-        x[:, config["lag_grid_index_columns"][which]] = idx
+        x[:, config["lag_half_hour_index_columns"][which]] = idx
     x[:, config["knot_position_column"]] = knot_position(
         valid_us=rows["valid_time"].dt.epoch("us").to_numpy(), config=config
     )
-    b1 = rows.select([f"raw__{name}" for name in names[46:]]).to_numpy().astype(np.float32)
-    mean = np.asarray(standardisers["b1"]["mean"], dtype=np.float32)
-    std = np.asarray(standardisers["b1"]["std"], dtype=np.float32)
-    z = (b1 - mean) / std
+    trailing = rows.select([f"raw__{name}" for name in names[46:]]).to_numpy().astype(np.float32)
+    mean = np.asarray(standardisers["trailing_weather"]["mean"], dtype=np.float32)
+    std = np.asarray(standardisers["trailing_weather"]["std"], dtype=np.float32)
+    z = (trailing - mean) / std
     x[:, 46:] = np.where(np.isfinite(z), z, 0.0).astype(np.float32)
     return x
 
 
 def expected_table(*, bundle: dict) -> dict[tuple[int, int], torch.Tensor]:
-    """Return the standardised expected-weather rows by (primary, grid index).
+    """Return the standardised expected-weather rows by (primary, half-hour index).
 
     The rows are float16, as in the research network.
     """
@@ -183,7 +183,7 @@ def expected_table(*, bundle: dict) -> dict[tuple[int, int], torch.Tensor]:
     raw = frame.select([f"raw__{n}" for n in names]).to_numpy().astype(np.float32)
     z = np.clip((raw - mean) / std, -config["input_clip_sd"], config["input_clip_sd"])
     z16 = np.nan_to_num(z, nan=0.0).astype(np.float16)
-    keys = zip(frame["primary_index"].to_list(), frame["grid_index"].to_list(), strict=True)
+    keys = zip(frame["primary_index"].to_list(), frame["half_hour_index"].to_list(), strict=True)
     return {key: torch.from_numpy(z16[i]) for i, key in enumerate(keys)}
 
 
@@ -207,7 +207,11 @@ def forward(
     n = len(x)
     emb = w["embedding.weight"][primary]
     weather_in = torch.cat(
-        [x[:, cols["weather"][0] : cols["weather"][1]], emb, x[:, cols["b1"][0] : cols["b1"][1]]],
+        [
+            x[:, cols["weather"][0] : cols["weather"][1]],
+            emb,
+            x[:, cols["trailing_weather"][0] : cols["trailing_weather"][1]],
+        ],
         dim=-1,
     )
     hw = F.gelu(mlp(w=w, prefix="weather", x=weather_in, layers=(0, 3)))
@@ -223,15 +227,16 @@ def forward(
     width = len(config["expected_weather"]["x37_positions"])
     outs = []
     for j, name in enumerate(("day", "week")):
-        idx = x[:, config["lag_grid_index_columns"][j]].long()
-        # A missing lag (grid index < 0) reads a zero row; any other absent key is a bundle error.
+        idx = x[:, config["lag_half_hour_index_columns"][j]].long()
+        # A missing lag (half-hour index < 0) reads a zero row; any other absent key is a bundle
+        # error.
         rows = torch.stack(
             [
                 table[(int(p), int(i))] if i >= 0 else torch.zeros(width, dtype=torch.float16)
                 for p, i in zip(primary.tolist(), idx.tolist(), strict=True)
             ]
         ).float()
-        pad = torch.zeros(n, config["n_b1"])
+        pad = torch.zeros(n, config["n_trailing_weather"])
         ehw = F.gelu(
             mlp(
                 w=w,
@@ -355,7 +360,7 @@ def check(*, root: Path, tolerance: float, quantile_tolerance: float) -> bool:
         lag_power = {
             (int(p), int(i)): float(v)
             for p, i, v in zip(
-                lags["primary_index"], lags["grid_index"], lags["power_fraction"], strict=True
+                lags["primary_index"], lags["half_hour_index"], lags["power_fraction"], strict=True
             )
         }
         x = build_input_matrix(rows=rows, lag_power=lag_power, bundle=bundle)

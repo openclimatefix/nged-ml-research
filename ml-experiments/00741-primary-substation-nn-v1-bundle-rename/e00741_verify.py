@@ -11,8 +11,9 @@ Usage: `python e00741_verify.py --src BUNDLE_727 --new BUNDLE_741`. The script d
    key `components.step5` and `shared.network_name` are renamed.
 3. `manifest.json` holds the same JSON values, types, and key order as the source, once the
    source's component key, kind, file paths, and network name are renamed, apart from `sha256` and
-   the new `rename_reexport` section. `README.md` and `reference_check.py` equal this folder's
-   copies.
+   the new `rename_reexport` section. `README.md` and `reference_check.py` have the hashes that
+   `rename_reexport.code_sha256` records for this folder's copies at export time (stage 2 changed
+   this folder's copies).
 4. The `sha256` listing of the new manifest covers every file and matches the files on disk.
 5. No file name, no key or value in the component sections of `config.json` and `manifest.json`,
    and neither `network_name` still contains `step5`.
@@ -136,10 +137,10 @@ def main() -> None:
     got = {k: v for k, v in new_manifest.items() if k not in MANIFEST_FIELDS_ALLOWED_TO_DIFFER}
     if json.dumps(got) != json.dumps(expected_manifest(old=old_manifest)):
         failures.append("manifest.json values differ beyond the renames")
-    here = Path(__file__).resolve().parent
+    shipped_code = new_manifest["rename_reexport"]["code_sha256"]
     for shipped, source in (("README.md", "bundle_readme.md"), ("reference_check.py", None)):
-        if sha256(path=new / shipped) != sha256(path=here / (source or shipped)):
-            failures.append(f"{shipped} differs from this folder's copy")
+        if sha256(path=new / shipped) != shipped_code[source or shipped]:
+            failures.append(f"{shipped} differs from the copy that rename_reexport hashed")
     for relative, digest in old_manifest["sha256"].items():
         target = rename_text(text=relative)
         if relative not in NOT_COPIED and new_manifest["sha256"].get(target) != digest:
