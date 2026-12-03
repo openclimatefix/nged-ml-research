@@ -68,15 +68,17 @@ of two bulk supply points into the bulk supply point's reading: reading the magn
 or converting it with a fitted sign scored within 0.03 points at one bulk supply point and 0.02 to
 0.03 points better with the sign at the other, where Stickney (D12) has reverse flow. Provisional.
 
-**Negate series 28 (Bicker Fen 132kV, a grid supply point) before the half-hour stamped
-2026-11-25 08:30 UTC, until the production fix is in the stored tables (experiments; high
-confidence).** NGED's history of series 28 before that instant has the wrong sign: the stored values
-step from -91.5 MW to +89.4 MW at the instant, and the reference tests give the wrong sign in all 58
-months before it in which a test voted. [PR #1731 (Negate series 28's power before 2026-11-25 08:30
-UTC at ingestion)](https://github.com/openclimatefix/nged-substation-forecast/pull/1731) makes the
-fix at ingestion; drop this step once the tables are rebuilt with it. No other MW series showed a
-reversal, but three cannot be tested by reference: series 12 (Wrangle T1) and two anonymised
-customer meters. Evidence: [experiment
+**Read series 28 (Bicker Fen 132kV, a grid supply point) as stored, because the stored tables carry
+its sign repair (experiments; high confidence).** NGED's history of series 28 before the half-hour
+stamped 2026-11-25 08:30 UTC has the wrong sign: the unrepaired values step from -91.5 MW to +89.4
+MW at that instant, and the reference tests give the wrong sign in all 58 months before it in which
+a test voted. [PR #1731 (Negate series 28's power before 2026-11-25 08:30 UTC at
+ingestion)](https://github.com/openclimatefix/nged-substation-forecast/pull/1731) negates those
+readings at ingestion. The raw and cleaned power tables were rebuilt with the repair on 2026-12-03,
+so the stored readings at 08:00 and 08:30 are +91.5 MW and +89.4 MW. A cached table or stored
+prediction made from the tables before 2026-12-03 still holds the flipped series, so rebuild it
+before reusing it with series 28. No other MW series showed a reversal, but three cannot be tested
+by reference: series 12 (Wrangle T1) and two anonymised customer meters. Evidence: [experiment
 739](00739-sign-flip-audit-of-nged-metered-series/result.md), which searched every stored half-hour
 of every series up to 2026-12-03.
 
