@@ -39,8 +39,8 @@ covered by [reverse flow at the signed-MW Primaries](reverse-flow-at-signed-mw-p
   ingestion)](https://github.com/openclimatefix/nged-substation-forecast/pull/1731) negates series
   28's readings before that instant at ingestion. The raw and cleaned power tables were rebuilt with
   the repair at about 16:14 UTC on 2026-12-03. A cached table or stored prediction made before that
-  rebuild still holds the flipped series ([data-processing page](../data-processing.md#series-and-units)) (docs; data
-  checked 2026-12-03).
+  rebuild still holds the flipped series ([data-processing
+  page](../data-processing.md#series-and-units)) (docs; data checked 2026-12-03).
 - **Re-read any earlier result that used series 28's sign.** These results were computed on the
   flipped history. The list comes from a search of the write-ups for Bicker Fen, D1, and series 28,
   plus two pages found by a reviewer, so a write-up that names only "the bulk and grid supply

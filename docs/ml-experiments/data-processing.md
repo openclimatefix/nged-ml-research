@@ -77,10 +77,10 @@ ingestion)](https://github.com/openclimatefix/nged-substation-forecast/pull/1731
 readings at ingestion. The raw and cleaned power tables were rebuilt with the repair at about 16:14
 UTC on 2026-12-03, so the stored reading at 08:00 is +91.5 MW, beside +89.4 MW at 08:30. A cached
 table or stored prediction made from the tables before that rebuild still holds the flipped series,
-so rebuild the cache or prediction before reusing it with series 28. No other MW series showed a reversal, but three cannot be tested
-by reference: series 12 (Wrangle T1) and two anonymised customer meters. Evidence: [experiment
-739](00739-sign-flip-audit-of-nged-metered-series/result.md), which searched every stored half-hour
-of every series up to 2026-12-03.
+so rebuild the cache or prediction before reusing it with series 28. No other MW series showed a
+reversal, but three cannot be tested by reference: series 12 (Wrangle T1) and two anonymised
+customer meters. Evidence: [experiment 739](00739-sign-flip-audit-of-nged-metered-series/result.md),
+which searched every stored half-hour of every series up to 2026-12-03.
 
 **Read power through the cleaned table, and read the raw table only when the question is about
 availability.** The cleaned table holds only unflagged rows
