@@ -1,21 +1,27 @@
 # ruff: noqa: E402
-"""Fit solar network PLP quarterly on experiment 742's inputs and forecast every daily origin.
+"""Fit solar network PLP quarterly on one arm's inputs and forecast every daily origin.
 
 Copied from experiment 666's `e00666_solar_fit.py`, which holds the full description. The refits
 (2025-11-01, 2026-02-01, 2026-05-01, 2026-08-01), the 3 seeds, the 18 inputs, the network (imported
 from experiment 666's `e00666_network.py`), the 20 epochs, the 61-day stopping window, and the
-capacity rule are unchanged. Three things differ. The script reads `e00742_solar_inputs.py`'s
-files. It writes the network states, the quantile tables, and the per-epoch losses to experiment
-742's data folder. And the training loop, which repeats `e00666_network.fit_network` line for line
-(same random draws, same updates), also records the mean training loss of each epoch and the
-stopping-window loss, so a loss plot needs no refit. Each history is a JSON file next to the fit's
-quantile table, holding the two loss lists, the epoch whose weights were kept (1-based), and the
-fit's seconds.
+capacity rule are unchanged. Three things differ. The script reads the inputs of one arm: the
+files of `e00742_solar_inputs.py` for arms I and IX, and experiment 666's stored inputs for the
+placebo arm P. It writes the network states, the quantile tables, and the per-epoch losses to that
+arm's folders in experiment 742's data folder. And the training loop, which repeats
+`e00666_network.fit_network` line for line (same random draws, same updates), also records the
+mean training loss of each epoch and the stopping-window loss, so a loss plot needs no refit. Each
+history is a JSON file next to the fit's quantile table, holding the two loss lists, the epoch
+whose weights were kept (1-based), and the fit's seconds. The history is written (atomically)
+before the quantile table is renamed into place, and a fit is skipped only when both files exist.
 
     export DATA_PATH_INTERNAL=<path to the internal data folder>
     PYTHONPATH=ml-experiments/00666-*:ml-experiments/00742-* OMP_NUM_THREADS=1 \
         systemd-run --user --scope -p MemoryMax=16G -p MemorySwapMax=0 -p OOMPolicy=continue \
-        <python> ml-experiments/00742-*/e00742_solar_fit.py [--seeds 0 1 2] [--refits 2025-11-01]
+        <python> ml-experiments/00742-*/e00742_solar_fit.py --arm I [--seeds 0 1 2] \
+        [--refits 2025-11-01] [--init-from 2025-07-01 --init-to 2025-10-03]
+
+`--init-from` and `--init-to` (inclusive) keep only the 00 UTC runs of a slice, which a smoke test
+uses to fit on validation-period rows only.
 """
 
 import argparse
@@ -23,7 +29,7 @@ import json
 import os
 import resource
 import time
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 for _name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
@@ -39,11 +45,21 @@ import torch  # ty: ignore[unresolved-import]
 from studies.pv_dataset import pv_sites
 
 
-def load_rows(*, sites: list[str]) -> pl.DataFrame:
+def load_rows(
+    *,
+    arm: paths.ArmType,
+    sites: list[str],
+    init_from: datetime | None,
+    init_to: datetime | None,
+) -> pl.DataFrame:
     """Return the farms' daylight half-hours that have all 18 inputs, with lead below 348 h."""
-    frame = pl.concat([pl.read_parquet(paths.SOLAR_DIR / f"{s}.parquet") for s in sites]).filter(
-        pl.col("daylight") & (pl.col("lead_hours") < old.MAX_LEAD_HOURS)
-    )
+    keep = pl.col("daylight") & (pl.col("lead_hours") < old.MAX_LEAD_HOURS)
+    if init_from is not None:
+        keep &= pl.col("init_time") >= init_from
+    if init_to is not None:
+        keep &= pl.col("init_time") <= init_to
+    folder = paths.inputs_dir(arm=arm)
+    frame = pl.concat([pl.read_parquet(folder / f"{s}.parquet") for s in sites]).filter(keep)
     missing = frame.select(pl.col(list(old.COLUMNS)).null_count()).row(0)
     if any(missing):
         msg = f"daylight rows with missing inputs: {missing}"
@@ -113,7 +129,13 @@ def fit_network_with_history(
 
 
 def fit_and_predict(
-    *, train: pl.DataFrame, target: pl.DataFrame, refit: datetime, seed: int, epochs: int
+    *,
+    arm: paths.ArmType,
+    train: pl.DataFrame,
+    target: pl.DataFrame,
+    refit: datetime,
+    seed: int,
+    epochs: int,
 ) -> tuple[np.ndarray, dict[str, object]]:
     """Train one network, save its state, and return `target`'s quantiles and the loss history."""
     cutoff = refit - timedelta(days=old.REFIT_GAP_DAYS)
@@ -132,8 +154,9 @@ def fit_and_predict(
         epochs=epochs,
         seed=seed,
     )
-    paths.MODEL_DIR.mkdir(parents=True, exist_ok=True)
-    tmp = paths.MODEL_DIR / f"solar_PLP_{refit:%Y-%m-%d}_seed{seed}.tmp"
+    models = paths.model_dir(arm=arm)
+    models.mkdir(parents=True, exist_ok=True)
+    tmp = models / f"solar_PLP_{refit:%Y-%m-%d}_seed{seed}.tmp"
     torch.save({"state": state, "mean": mean.tolist(), "std": std.tolist()}, tmp)
     tmp.rename(tmp.with_suffix(".pt"))
     quantiles = network.predict_quantiles(
@@ -149,27 +172,41 @@ def fit_and_predict(
 def main() -> None:
     """Fit every refit and seed, skipping finished parts."""
     parser = argparse.ArgumentParser()
+    parser.add_argument("--arm", choices=paths.ARMS, required=True)
     parser.add_argument("--seeds", type=int, nargs="+", default=list(common.SEEDS))
     parser.add_argument(
         "--refits",
         type=str,
         nargs="+",
         default=[f"{r:%Y-%m-%d}" for r in old.REFITS],
-        help="Refit dates to run (a smoke test passes one).",
+        help="Refit dates (a smoke test passes one date before 2025-11-01).",
     )
+    parser.add_argument("--init-from", type=str, default=None)
+    parser.add_argument("--init-to", type=str, default=None)
     parser.add_argument("--epochs", type=int, default=old.EPOCHS)
     parser.add_argument(
         "--sites", nargs="+", default=None, help="Farms to fit on (a smoke test passes one)."
     )
     args = parser.parse_args()
-    out_dir = paths.FIT_DIR / "solar"
+
+    def parse(text: str | None) -> datetime | None:
+        return None if text is None else datetime.fromisoformat(text).replace(tzinfo=UTC)
+
+    out_dir = paths.fit_dir(arm=args.arm)
     out_dir.mkdir(parents=True, exist_ok=True)
     sites = pv_sites()
     if args.sites is not None:
         sites = sites.filter(pl.col("site").is_in(args.sites))
-    frame = load_rows(sites=sites["site"].to_list())
+    frame = load_rows(
+        arm=args.arm,
+        sites=sites["site"].to_list(),
+        init_from=parse(args.init_from),
+        init_to=parse(args.init_to),
+    )
+    print(f"arm {args.arm}: {frame.height:,} daylight rows on device {network.DEVICE}", flush=True)
     started = time.time()
-    for refit in (r for r in old.REFITS if f"{r:%Y-%m-%d}" in args.refits):
+    refits = sorted(datetime.fromisoformat(r).replace(tzinfo=UTC) for r in args.refits)
+    for refit in refits:
         end = old.month_add(start=refit, months=old.REFIT_MONTHS)
         cutoff = refit - timedelta(days=old.REFIT_GAP_DAYS)
         cap = {
@@ -190,13 +227,22 @@ def main() -> None:
             "a training row is valid after the refit"
         )
         target = frame.filter((pl.col("init_time") >= refit) & (pl.col("init_time") < end))
+        if train.height == 0 or target.height == 0:
+            msg = f"refit {refit:%Y-%m-%d}: {train.height} training rows, {target.height} target"
+            raise ValueError(msg)
         for seed in args.seeds:
             path = out_dir / f"refit={refit:%Y-%m-%d}_seed={seed}.parquet"
-            if path.exists():
+            history_path = path.with_suffix(".json")
+            if path.exists() and history_path.exists():
                 continue
             fit_started = time.time()
             fraction, history = fit_and_predict(
-                train=train, target=target, refit=refit, seed=seed, epochs=args.epochs
+                arm=args.arm,
+                train=train,
+                target=target,
+                refit=refit,
+                seed=seed,
+                epochs=args.epochs,
             )
             history["seconds"] = time.time() - fit_started
             history["train_rows"] = train.height
@@ -213,12 +259,14 @@ def main() -> None:
                     for i, q in enumerate(common.QUANTILES)
                 },
             )
+            history_tmp = path.with_suffix(".json.tmp")
+            history_tmp.write_text(json.dumps(history))
+            history_tmp.rename(history_path)
             table.write_parquet(path.with_suffix(".tmp"))
             path.with_suffix(".tmp").rename(path)
-            history_path = path.with_suffix(".json")
-            history_path.write_text(json.dumps(history))
             print(
-                f"solar PLP refit {refit:%Y-%m-%d} seed {seed}: {table.height:,} rows, "
+                f"arm {args.arm} solar PLP refit {refit:%Y-%m-%d} seed {seed}: "
+                f"{table.height:,} rows, "
                 f"{history['seconds']:.0f} s the fit, {time.time() - started:.0f} s in all, "
                 f"best epoch {history['best_epoch']}, peak memory "
                 f"{resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1e6:.1f} GB",

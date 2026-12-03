@@ -13,12 +13,20 @@ midpoints within each daylight block, multiplies by the half-hour clear-sky curv
 each period keeps its mean. The changed columns are `ghi_mean`, `ghi_sd`, `pl_mean`, `pl_sd`,
 `cell_mean`, and `cell_sd`.
 
+`--arm I` (the headline arm) writes those inputs. Its four extra inputs (`relative_humidity`,
+`longwave`, `precipitation`, and `pressure_surface`, ensemble means) are joined on the native
+period's end as in experiment 666, so they stay constant inside each native window. `--arm IX`
+(the secondary arm) also interpolates the four extras linearly in time: each native value sits at
+its window's midpoint, each half-hour takes the value at its own midpoint, and the half-hours before
+the run's first window midpoint or after its last hold the nearest value. Only the same run's
+windows are read.
+
 Only windows of the same 00 UTC run are read, so every input is known at the run's origin.
 
     export DATA_PATH_INTERNAL=<path to the internal data folder>
     PYTHONPATH=ml-experiments/00666-*:ml-experiments/00742-* OMP_NUM_THREADS=1 \
         systemd-run --user --scope -p MemoryMax=16G -p MemorySwapMax=0 -p OOMPolicy=continue \
-        <python> ml-experiments/00742-*/e00742_solar_inputs.py [--sites A B] \
+        <python> ml-experiments/00742-*/e00742_solar_inputs.py --arm I [--sites A B] \
         [--init-from 2025-07-01 --init-to 2025-11-04]
 
 `--init-from` and `--init-to` (the first and last 00 UTC run, inclusive) keep a slice for a smoke
@@ -47,6 +55,13 @@ from studies.pv_dataset import pv_sites
 RUNS_PER_CHUNK: Final[int] = 30
 """Runs resampled together, which bounds the memory of the upsampler's lazy query."""
 GROUP_COLUMNS: Final[list[str]] = ["nwp_init_time", "time_series_id", "ensemble_member"]
+EXTRA_INPUTS: Final[tuple[str, ...]] = (
+    "relative_humidity",
+    "longwave",
+    "precipitation",
+    "pressure_surface",
+)
+"""The four ensemble-mean inputs that arm IX interpolates in time."""
 
 
 def resample_ghi(
@@ -114,6 +129,53 @@ def resample_ghi(
     return ghi_keys, np.concatenate(value_pieces)
 
 
+def interpolate_extras(*, extras: pl.DataFrame, targets: pl.DataFrame) -> pl.DataFrame:
+    """Return the four extra inputs interpolated linearly in time inside each run (arm IX).
+
+    Args:
+        extras: Experiment 666's `read_extras` frame: one row per run (`init_time`) and native
+            period end (`period_end`), with the four ensemble means.
+        targets: The half-hours to fill, with `init_time` and the half-hour's end `time`.
+
+    Returns:
+        `targets`' keys with the four extras. Each native value is placed at its window's midpoint
+        (3-hour windows to lead 144 h, 6-hour windows after), and each half-hour takes the value at
+        its own midpoint. A half-hour outside the run's first and last midpoints holds the nearest
+        value, and a null native value is skipped. Only the same run's windows are read.
+    """
+    lead_hours = (pl.col("period_end") - pl.col("init_time")).dt.total_hours()
+    width = pl.when(lead_hours <= common.THREE_HOURLY_UNTIL_HOURS).then(3).otherwise(6)
+    anchors = (
+        extras.filter((lead_hours >= 3) & (lead_hours % width == 0))
+        .with_columns(anchor_s=(pl.col("period_end").dt.epoch("s") - width * 1800).cast(pl.Float64))
+        .sort("init_time", "anchor_s")
+        .partition_by("init_time", as_dict=True, include_key=False)
+    )
+    pieces = []
+    for (run,), run_targets in (
+        targets.select("init_time", "time")
+        .unique()
+        .sort("init_time", "time")
+        .partition_by("init_time", as_dict=True)
+        .items()
+    ):
+        native = anchors.get((run,))
+        if native is None:
+            msg = f"run {run} has no native extras"
+            raise ValueError(msg)
+        middle = (run_targets["time"].dt.epoch("s") - 900).cast(pl.Float64).to_numpy()
+        values = {}
+        for name in EXTRA_INPUTS:
+            known = native.filter(pl.col(name).is_not_null())
+            values[name] = pl.Series(
+                np.interp(middle, known["anchor_s"].to_numpy(), known[name].to_numpy())
+                if known.height
+                else np.full(len(middle), np.nan)
+            )
+        pieces.append(run_targets.with_columns(**values))
+    return pl.concat(pieces).with_columns(pl.col(list(EXTRA_INPUTS)).fill_nan(None))
+
+
 def build_day(
     *,
     rows: pl.DataFrame,
@@ -122,12 +184,14 @@ def build_day(
     temp_p: np.ndarray,
     speed_p: np.ndarray,
     extras: pl.DataFrame,
+    interpolated_extras: pl.DataFrame | None,
 ) -> pl.DataFrame:
     """Return the rows with the 18 inputs filled for daylight half-hours that have a stamp.
 
     As experiment 666's `build_day`, except that the members' shortwave is read from `ghi_h` (the
     upsampler's half-hour means) at the half-hour's `gidx` instead of being the native value times
-    the cosine ratio.
+    the cosine ratio. With `interpolated_extras` (arm IX), the four extras come from that frame,
+    keyed on the half-hour, instead of from `extras` keyed on the native period's end.
     """
     ready = rows.filter(pl.col("daylight") & pl.col("idx").is_not_null()).join(
         ghi_keys, on=["init_time", "time"], how="left", maintain_order="left"
@@ -161,20 +225,27 @@ def build_day(
         azimuth_sin=pl.Series(np.sin(azimuth)),
         azimuth_cos=pl.Series(np.cos(azimuth)),
     )
-    computed = computed.join(
-        ready.select("init_time", "time", "period_end").join(
-            extras, on=["init_time", "period_end"], how="left"
-        ),
-        on=["init_time", "time"],
-        how="left",
-    ).drop("period_end")
+    if interpolated_extras is None:
+        computed = computed.join(
+            ready.select("init_time", "time", "period_end").join(
+                extras, on=["init_time", "period_end"], how="left"
+            ),
+            on=["init_time", "time"],
+            how="left",
+        ).drop("period_end")
+    else:
+        computed = computed.join(
+            interpolated_extras, on=["init_time", "time"], how="left", validate="1:1"
+        )
     return rows.join(computed, on=["init_time", "time"], how="left").with_columns(
         lead_hours=(pl.col("time") - pl.col("init_time")).dt.total_minutes() / 60.0
     )
 
 
-def build_farm(*, site: str, init_from: datetime | None, init_to: datetime | None) -> None:
-    """Write one farm's file; raise on archive gaps."""
+def build_farm(
+    *, arm: paths.ArmType, site: str, init_from: datetime | None, init_to: datetime | None
+) -> None:
+    """Write one farm's file of the arm's inputs; raise on archive gaps."""
     started = time.time()
     row = pv_sites().filter(pl.col("site") == site).row(0, named=True)
     store_cells = (
@@ -219,19 +290,35 @@ def build_farm(*, site: str, init_from: datetime | None, init_to: datetime | Non
         flush=True,
     )
     stamp_keys = keys.rename({"valid_time": "period_end"})
-    pieces = []
-    for day in common.SOLAR_DAYS:
-        rows = old.day_rows(grid=grid, stamp_keys=stamp_keys, day=day).filter(in_slice)
-        pieces.append(
-            build_day(
-                rows=rows,
-                ghi_keys=ghi_keys,
-                ghi_h=ghi_h,
-                temp_p=temp_p,
-                speed_p=speed_p,
-                extras=extras,
-            )
+    day_tables = [
+        old.day_rows(grid=grid, stamp_keys=stamp_keys, day=day).filter(in_slice)
+        for day in common.SOLAR_DAYS
+    ]
+    interpolated = None
+    if arm == "IX":
+        interpolated = interpolate_extras(
+            extras=extras,
+            targets=pl.concat(
+                [
+                    rows.filter(pl.col("daylight") & pl.col("idx").is_not_null()).select(
+                        "init_time", "time"
+                    )
+                    for rows in day_tables
+                ]
+            ),
         )
+    pieces = [
+        build_day(
+            rows=rows,
+            ghi_keys=ghi_keys,
+            ghi_h=ghi_h,
+            temp_p=temp_p,
+            speed_p=speed_p,
+            extras=extras,
+            interpolated_extras=interpolated,
+        )
+        for rows in day_tables
+    ]
     table = (
         pl.concat(pieces)
         .join(actual, on="time", how="left")
@@ -243,17 +330,23 @@ def build_farm(*, site: str, init_from: datetime | None, init_to: datetime | Non
             day="day",
             lead_hours="lead_hours",
             daylight="daylight",
-            **{name: pl.col(name) for name in old.INPUTS if name != "lead_hours"},
+            # Experiment 666 stores the four extras as Float32; arm IX's interpolation keeps that.
+            **{
+                name: pl.col(name).cast(pl.Float32) if name in EXTRA_INPUTS else pl.col(name)
+                for name in old.INPUTS
+                if name != "lead_hours"
+            },
             actual="actual",
         )
         .sort("init_time", "time")
     )
-    paths.SOLAR_DIR.mkdir(parents=True, exist_ok=True)
-    out = paths.SOLAR_DIR / f"{site}.parquet"
+    folder = paths.inputs_dir(arm=arm)
+    folder.mkdir(parents=True, exist_ok=True)
+    out = folder / f"{site}.parquet"
     table.write_parquet(out.with_suffix(".tmp"))
     out.with_suffix(".tmp").rename(out)
     print(
-        f"{site}: {table.height:,} rows, cell {cell}, {time.time() - started:.0f} s, "
+        f"arm {arm}, {site}: {table.height:,} rows, cell {cell}, {time.time() - started:.0f} s, "
         f"peak memory {resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1e6:.1f} GB",
         flush=True,
     )
@@ -262,6 +355,7 @@ def build_farm(*, site: str, init_from: datetime | None, init_to: datetime | Non
 def main() -> None:
     """Build the chosen farms, one after another."""
     parser = argparse.ArgumentParser()
+    parser.add_argument("--arm", choices=paths.BUILT_ARMS, required=True)
     parser.add_argument("--sites", nargs="+", default=pv_sites()["site"].to_list())
     parser.add_argument("--init-from", type=str, default=None)
     parser.add_argument("--init-to", type=str, default=None)
@@ -271,7 +365,9 @@ def main() -> None:
         return None if text is None else datetime.fromisoformat(text).replace(tzinfo=UTC)
 
     for site in args.sites:
-        build_farm(site=site, init_from=parse(args.init_from), init_to=parse(args.init_to))
+        build_farm(
+            arm=args.arm, site=site, init_from=parse(args.init_from), init_to=parse(args.init_to)
+        )
 
 
 if __name__ == "__main__":

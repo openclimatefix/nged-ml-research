@@ -1,4 +1,4 @@
-"""Write experiment 742's `solar.parquet`, laid out as experiment 666's and post-processed alike.
+"""Write one arm's `solar.parquet`, laid out as experiment 666's and post-processed alike.
 
 The layout is that of `e00666_export.py` (which describes it in full): per series, daily origins
 from 2025-11-01 to 2026-10-31 (365) and 672 half-hours from 12:00 UTC on the origin day, with
@@ -11,20 +11,23 @@ Post-processing, as the backtest folder's README documents for `solar.parquet`: 
 zero on half-hours where the sun is not above the horizon at the middle of the half-hour (the
 apparent zenith at `valid_time` minus 15 minutes is 90 degrees or more), a rule copied from
 `e00668_clamp_fixes.py`. Half-hours without daylight in experiment 666's sense carry no forecast
-and are zero too; they all fall under the same rule. The file goes to this experiment's `export/`
-folder, never to the shared backtest folder.
+and are zero too; they all fall under the same rule. The file goes to this experiment's
+`export/<arm>/` folder, never to the shared backtest folder, and any older file there is deleted
+before the new one is built.
 
     export DATA_PATH_INTERNAL=<path to the internal data folder>
-    PYTHONPATH=ml-experiments/00666-*:ml-experiments/00742-* <python> e00742_export.py [--partial]
+    PYTHONPATH=ml-experiments/00666-*:ml-experiments/00742-* <python> e00742_export.py --arm I \
+        [--partial]
 
-`--partial` is for a smoke test: it keeps the series and origins that the fit files cover, and
-skips the checks that need the full year.
+`--partial` is for a smoke test: it keeps the series and origins that the fit files cover (which
+may lie before the backtest year), and skips the checks that need the full year.
 """
 
 import argparse
 import os
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
+from typing import Final
 
 os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 
@@ -36,7 +39,7 @@ import polars as pl
 from studies.pv_dataset import pv_sites
 from studies.solar import zenith
 
-ROW_GROUP_SIZE = 91_980
+ROW_GROUP_SIZE: Final[int] = 91_980
 
 
 def average_seeds(
@@ -74,10 +77,33 @@ def night_mask(*, frame: pl.DataFrame) -> np.ndarray:
     return night
 
 
-def solar_frame(*, partial: bool) -> pl.DataFrame:
+def partial_grid(*, ids: list[int], runs: list[datetime]) -> pl.DataFrame:
+    """Return the contract's keys for the given series and 00 UTC runs (a smoke test's grid)."""
+    offsets = pl.Series(
+        [
+            timedelta(hours=common.RUN_TO_ORIGIN_HOURS, minutes=30 * k)
+            for k in range(common.HORIZON_HALF_HOURS)
+        ]
+    )
+    return (
+        pl.DataFrame({"time_series_id": pl.Series(ids, dtype=pl.Int32)})
+        .join(
+            pl.DataFrame({"nwp_init_time": pl.Series(runs, dtype=pl.Datetime("us", "UTC"))}),
+            how="cross",
+        )
+        .join(pl.DataFrame({"offset": offsets}), how="cross")
+        .with_columns(valid_time=pl.col("nwp_init_time") + pl.col("offset"))
+        .drop("offset")
+    )
+
+
+def solar_frame(*, arm: paths.ArmType, partial: bool) -> pl.DataFrame:
     """Return the solar file's rows, with zeros wherever the sun is not above the horizon."""
     keys = ["time_series_id", "init_time", "time"]
-    files = list((paths.FIT_DIR / "solar").glob("refit=*_seed=*.parquet"))
+    files = list(paths.fit_dir(arm=arm).glob("refit=*_seed=*.parquet"))
+    if not files:
+        msg = f"arm {arm} has no fit files in {paths.fit_dir(arm=arm)}"
+        raise ValueError(msg)
     seeds = {int(p.stem.split("seed=")[1]) for p in files}
     refits = {p.stem.split("_seed=")[0] for p in files}
     mean = average_seeds(
@@ -86,27 +112,26 @@ def solar_frame(*, partial: bool) -> pl.DataFrame:
         n_refits=len(refits) if partial else 4,
         n_seeds=len(seeds) if partial else len(common.SEEDS),
     ).rename({"init_time": "nwp_init_time", "time": "valid_time"})
+    folder = paths.inputs_dir(arm=arm)
     flags = pl.concat(
         [
-            pl.read_parquet(paths.SOLAR_DIR / f"{s}.parquet").select(
+            pl.read_parquet(folder / f"{s}.parquet").select(
                 "time_series_id",
                 nwp_init_time="init_time",
                 valid_time="time",
                 daylight="daylight",
             )
             for s in pv_sites()["site"].to_list()
-            if (paths.SOLAR_DIR / f"{s}.parquet").exists()
+            if (folder / f"{s}.parquet").exists()
         ]
     )
-    ids = (
-        flags["time_series_id"].unique().sort().to_list()
-        if partial
-        else pv_sites()["time_series_id"].to_list()
-    )
-    full = old.grid(ids=ids)
     if partial:
-        origins = mean["nwp_init_time"].unique()
-        full = full.filter(pl.col("nwp_init_time").is_in(origins.implode()))
+        full = partial_grid(
+            ids=mean["time_series_id"].unique().sort().to_list(),
+            runs=mean["nwp_init_time"].unique().sort().to_list(),
+        )
+    else:
+        full = old.grid(ids=pv_sites()["time_series_id"].to_list())
     joined = full.join(
         flags, on=["time_series_id", "nwp_init_time", "valid_time"], how="left"
     ).join(mean, on=["time_series_id", "nwp_init_time", "valid_time"], how="left")
@@ -165,14 +190,16 @@ def check(*, frame: pl.DataFrame, n_series: int, n_origins: int) -> None:
 def main() -> None:
     """Build, check, and write the file."""
     parser = argparse.ArgumentParser()
+    parser.add_argument("--arm", choices=paths.ARMS, required=True)
     parser.add_argument("--partial", action="store_true")
     args = parser.parse_args()
-    frame = solar_frame(partial=args.partial)
+    path = paths.export_path(arm=args.arm)
+    path.unlink(missing_ok=True)
+    frame = solar_frame(arm=args.arm, partial=args.partial)
     n_series = frame["time_series_id"].n_unique()
     n_origins = common.N_ORIGINS if not args.partial else frame["nwp_init_time"].n_unique()
     check(frame=frame, n_series=n_series if args.partial else 6, n_origins=n_origins)
-    paths.EXPORT_DIR.mkdir(parents=True, exist_ok=True)
-    path = paths.EXPORT_DIR / "solar.parquet"
+    path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
     frame.write_parquet(tmp, compression="zstd", row_group_size=ROW_GROUP_SIZE)
     tmp.rename(path)

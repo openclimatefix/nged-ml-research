@@ -9,6 +9,9 @@ inside a window is at most a quarter of the excess that experiment 666's spreadi
 excess for experiment 666's spreading (the native value times the cosine of the zenith over the
 window's mean cosine) is large, which shows the check can see a step.
 The upsampler keeps a small residual step, because each window is rescaled to keep its own mean.
+A fifth check covers arm IX's `interpolate_extras`: a variable linear in time is reproduced exactly
+between window midpoints, the half-hours outside the first and last midpoints hold the nearest
+value, and a second run with different values does not leak into the first.
 
     PYTHONPATH=ml-experiments/00666-*:ml-experiments/00742-* <python> e00742_synthetic_check.py
 """
@@ -44,7 +47,17 @@ def check_attributes() -> None:
         "DAYLIGHT_FLOOR_W_M2",
     ):
         assert hasattr(radiation, name), f"ml_core.features._radiation has no {name}"
-    for name in ("INPUTS", "day_rows", "sun_grid", "physics_lite", "read_members", "archive_gaps"):
+    for name in ("resample_ghi", "interpolate_extras", "build_day", "EXTRA_INPUTS"):
+        assert hasattr(new, name), f"e00742_solar_inputs has no {name}"
+    for name in (
+        "INPUTS",
+        "day_rows",
+        "sun_grid",
+        "physics_lite",
+        "read_members",
+        "read_extras",
+        "archive_gaps",
+    ):
         assert hasattr(old, name), f"e00666_solar_inputs has no {name}"
     for name in ("MEMBERS", "THREE_HOURLY_UNTIL_HOURS", "LAST_LEAD_HOURS", "SOLAR_DAYS"):
         assert hasattr(common, name), f"e00666_common has no {name}"
@@ -124,9 +137,48 @@ def index_steps(
     return float(np.nanmean(change[after_edge])), float(np.nanmean(change[~after_edge]))
 
 
+def check_interpolated_extras() -> None:
+    """Assert that arm IX's interpolation is exact on a linear signal and stays inside its run."""
+    leads = [*range(3, common.THREE_HOURLY_UNTIL_HOURS + 1, 3), *range(150, 349, 6)]
+    other = INIT + timedelta(days=1)
+    rows = []
+    for run, offset in ((INIT, 0.0), (other, 1000.0)):
+        for lead in leads:
+            end = run + timedelta(hours=lead)
+            width = 3 if lead <= common.THREE_HOURLY_UNTIL_HOURS else 6
+            middle_h = lead - width / 2
+            rows.append(
+                {
+                    "init_time": run,
+                    "period_end": end,
+                    **{
+                        name: offset + 2.0 * middle_h + k for k, name in enumerate(new.EXTRA_INPUTS)
+                    },
+                }
+            )
+    extras = pl.DataFrame(rows)
+    half_hours = pl.datetime_range(
+        INIT + timedelta(minutes=30),
+        INIT + timedelta(hours=348),
+        interval="30m",
+        time_zone="UTC",
+        eager=True,
+    )
+    targets = pl.DataFrame({"init_time": [INIT] * half_hours.len(), "time": half_hours})
+    out = new.interpolate_extras(extras=extras, targets=targets).sort("time")
+    middle_h = (out["time"] - INIT).dt.total_minutes().to_numpy() / 60.0 - 0.25
+    first, last = leads[0] - 1.5, leads[-1] - 3.0
+    expected_h = np.clip(middle_h, first, last)
+    for k, name in enumerate(new.EXTRA_INPUTS):
+        worst = float(np.abs(out[name].to_numpy() - (2.0 * expected_h + k)).max())
+        assert worst < 1e-9, f"{name}: interpolation off by {worst} (or the next run leaked in)"
+    print("arm IX extras: linear signal reproduced, ends held, no leak between runs", flush=True)
+
+
 def main() -> None:
     """Run the checks."""
     check_attributes()
+    check_interpolated_extras()
     stamps, native, truth = synthetic_native()
     ghi_keys, ghi_h = new.resample_ghi(
         ghi_p=native, keys=stamps, time_series_id=1, latitude=LATITUDE, longitude=LONGITUDE
