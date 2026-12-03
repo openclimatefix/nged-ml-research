@@ -49,40 +49,49 @@ decision_rule: >-
   verdict. F is the fall of the window-edge excess of the ten-seed mean forecast of arm S from that
   of arm I, as a point estimate; E is the upper end of the interval of the paired per-seed arm S
   minus arm I edge excess. [L, U] is the interval of the overall daylight CRPS change (arm S minus
-  arm I), in points of capacity. Every interval is at 99.737% (Bonferroni over the 19 contrasts
-  below) and resamples 14-day blocks of origins and seeds jointly: each draw takes the blocks with
-  replacement and the seeds 0 to 9 with replacement, and averages the paired change over the drawn
-  blocks' rows and the drawn seeds, so the interval includes refit noise. The blocks-only interval,
-  with all ten seeds in every draw, is a sensitivity row. The headline rows span about 18 blocks, so
-  the ends of a 99.737% percentile interval rest on about 50 of the 40,000 resampled means in each
-  tail and are coarse. The kinks count as removed when F is 50% or more and E is below 0. The seed
-  check holds when the overall change, arm S minus arm I, and at least 8 of the 10 per-seed changes
-  in daylight CRPS share a sign. When the seed check fails, the skill change is reported as not
-  separable from seed noise and no skill claim is made. Experiment 742's arm P is no placebo for
-  this experiment: arm P refits experiment 666's stored inputs, but the effective capacity is
-  recomputed from the current cleaned power, which is 0.04% to 0.11% above experiment 666's stored
-  value at three of the four refits, and arm P reproduces experiment 666 exactly at the refit where
-  the two agree. P minus 666 therefore measures that capacity drift, not training noise. Arms S and
-  I share the capacity, the truth, the rows, the seeds, and the network, so S minus I needs no
-  correction from arm P. The smallest skill gain worth porting is 0.02 points of capacity (U below
-  -0.02): porting the spline means a new resampler in `ml_core`, a review of it, and retraining or
-  re-checking every model that reads shortwave, the Primary substation network included, so a gain
-  that a paired interval only just separates from zero does not pay for that work on skill alone;
-  0.02 points is about the size of the gain experiment 742's plan expected at the window ends. The
-  verdict is the first match in this ordered list. (a) U is +0.02 or more: `not supported`; this
-  non-inferiority guard does not depend on the seed check. (b) The kinks are not removed: `refuted`,
-  whatever the skill change, which is reported. (c) U is below -0.02 and the seed check holds:
-  `supported`. (d) U is below 0 and the seed check holds: `small gain`. (e) Every other case (the
-  kinks are removed and U lies between 0 and +0.02, or the seed check fails): `partly supported`. A
-  `small gain` therefore needs the kinks removed as well. A `partly supported` or `small gain`
-  result is a production candidate for smoothness only if the maintainer judges the recipient's
-  complaint about steps worth the porting work; the page will say so rather than recommend it. The
-  family of contrasts is arm S minus arm I with {daylight CRPS, normalised MAE of the median} x {all
-  rows, 4 lead bands, window ends, window shoulders, window middles}, the ends-minus-middle
-  difference of each metric, and the edge-excess contrast: 19 contrasts, 40,000 resamples each. The
-  blocks-only interval, and single origins and calendar months resampled jointly with seeds, give
-  sensitivity rows for the overall CRPS change, outside the family. Months 2026-07 to 2026-10 (by
-  origin) are descriptive only.
+  arm I), in points of capacity; this per-seed paired estimand, the mean over the ten seeds of the
+  per-seed paired loss difference, decides the verdict. Beside it, the report prints the
+  export-level change for overall daylight CRPS and normalised MAE of the median: the score of S10
+  minus the score of I10, where S10 and I10 are the ten-seed mean forecasts after sorting within the
+  row and the night zero, with an interval that resamples 14-day blocks of origins at the same
+  Bonferroni level. The two estimands differ by design: the CRPS of a mean of forecasts is at most
+  the mean of their CRPS, so the export-level change differs from U's point estimate by the
+  difference between the arms in that ensemble gain. The export-level rows are outside the family
+  and decide nothing, but a sign disagreement between U's point estimate and the export-level CRPS
+  change triggers an audit before the result is written up. Every interval is at 99.737% (Bonferroni
+  over the 19 contrasts below) and resamples 14-day blocks of origins and seeds jointly: each draw
+  takes the blocks with replacement and the seeds 0 to 9 with replacement, and averages the paired
+  change over the drawn blocks' rows and the drawn seeds, so the interval includes refit noise. The
+  blocks-only interval, with all ten seeds in every draw, is a sensitivity row. The headline rows
+  span about 18 blocks, so the ends of a 99.737% percentile interval rest on about 50 of the 40,000
+  resampled means in each tail and are coarse. The kinks count as removed when F is 50% or more and
+  E is below 0. The seed check holds when the overall change, arm S minus arm I, and at least 8 of
+  the 10 per-seed changes in daylight CRPS share a sign. When the seed check fails, the skill change
+  is reported as not separable from seed noise and no skill claim is made. Experiment 742's arm P is
+  no placebo for this experiment: arm P refits experiment 666's stored inputs, but the effective
+  capacity is recomputed from the current cleaned power, which is 0.04% to 0.11% above experiment
+  666's stored value at three of the four refits, and arm P reproduces experiment 666 exactly at the
+  refit where the two agree. P minus 666 therefore measures that capacity drift, not training noise.
+  Arms S and I share the capacity, the truth, the rows, the seeds, and the network, so S minus I
+  needs no correction from arm P. The smallest skill gain worth porting is 0.02 points of capacity
+  (U below -0.02): porting the spline means a new resampler in `ml_core`, a review of it, and
+  retraining or re-checking every model that reads shortwave, the Primary substation network
+  included, so a gain that a paired interval only just separates from zero does not pay for that
+  work on skill alone; 0.02 points is about the size of the gain experiment 742's plan expected at
+  the window ends. The verdict is the first match in this ordered list. (a) U is +0.02 or more: `not
+  supported`; this non-inferiority guard does not depend on the seed check. (b) The kinks are not
+  removed: `refuted`, whatever the skill change, which is reported. (c) U is below -0.02 and the
+  seed check holds: `supported`. (d) U is below 0 and the seed check holds: `small gain`. (e) Every
+  other case (the kinks are removed and U lies between 0 and +0.02, or the seed check fails):
+  `partly supported`. A `small gain` therefore needs the kinks removed as well. A `partly supported`
+  or `small gain` result is a production candidate for smoothness only if the maintainer judges the
+  recipient's complaint about steps worth the porting work; the page will say so rather than
+  recommend it. The family of contrasts is arm S minus arm I with {daylight CRPS, normalised MAE of
+  the median} x {all rows, 4 lead bands, window ends, window shoulders, window middles}, the
+  ends-minus-middle difference of each metric, and the edge-excess contrast: 19 contrasts, 40,000
+  resamples each. The blocks-only interval, and single origins and calendar months resampled jointly
+  with seeds, give sensitivity rows for the overall CRPS change, outside the family. Months 2026-07
+  to 2026-10 (by origin) are descriptive only.
 benchmark: >-
   Arm I with ten seeds: experiment 742's stored per-seed fit files of seeds 0 to 2, read and not
   refitted, and seeds 3 to 9 refitted here into `fits/I_extra` with experiment 742's arm I code and
