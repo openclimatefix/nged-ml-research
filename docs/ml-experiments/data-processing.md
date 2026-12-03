@@ -633,17 +633,18 @@ shortwave jump at every window edge, and a solar forecast trained on that input 
 Interpolate the window-held inputs other than shortwave in time as well: relative humidity and
 surface pressure are instantaneous, so anchor each value at its stamp, and longwave and
 precipitation are means over the window ending at the stamp, so anchor each value at the window's
-midpoint. Production interpolates its other continuous inputs in time already (longwave by PCHIP
-through window midpoints). Production anchors precipitation at the stamp, contrary to this rule;
-production has dew point rather than relative humidity. In the
-one-year solar backtest at the six metered solar farms, at leads up to 144 hours, the excess jump of
-the median forecast at the window edges (the jump across the edge minus the mean jump across the
-neighbouring half-hours) fell by 67.0% with the upsampled shortwave alone and by 93.5% with the
-four other inputs interpolated too, from 3.49 to 0.23 points of capacity, with no measurable change
-in daylight CRPS, which a refit alone moves by about 0.03 to 0.05 points of capacity ([experiment
-742](00742-solar-backtest-with-interpolated-cloudiness/result.md)). The confidence is medium for the
-steps and low for any change in skill, and the entry is provisional until the experiment has had
-its reviews.
+midpoint. Production interpolates its other continuous inputs in time already, longwave by
+piecewise cubic Hermite interpolation (PCHIP) through window midpoints. Production anchors
+precipitation at the stamp, contrary to this rule. Production has dew point rather than relative
+humidity. The evidence comes from the one-year solar backtest at the six metered solar farms, at
+leads up to 144 hours ([experiment 742](00742-solar-backtest-with-interpolated-cloudiness/result.md)).
+There, the excess jump of the median forecast at the window edges (the jump across the edge minus
+the mean jump across the neighbouring half-hours) fell by 67.0%, from 3.49 to 1.15 points of
+capacity, with the upsampled shortwave alone, and by 93.5%, to 0.23 points, with the four other
+inputs interpolated too. Daylight CRPS showed no measurable change: retraining on unchanged inputs
+moved the score by +0.027 points of capacity, and retraining noise is about ±0.05 points at 95%
+confidence. The confidence is medium for the steps and low for any change in skill, and the entry
+is provisional until the experiment has had its reviews.
 
 **Drop observations that were not known at run time when building the `manual_heuristic` and
 climatology references.** *Applies to: experiments and production.* `manual_heuristic` takes the
