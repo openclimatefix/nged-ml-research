@@ -21,28 +21,27 @@ size: >-
 hypothesis: >-
   Adding the 2 bulk supply points (BSPs) and 2 grid supply points (GSPs) to the training rows of the
   modular lag-free network M0 (experiment 545, replicated in 554), with a one-hot input saying
-  whether a series is a Primary, a BSP, or a GSP, lowers the Primaries' CRPS at leads of 24 to 120
-  h, because the weather and calendar encoders see more examples of how weather and calendar drive
-  load.
+  whether a series is a Primary, a BSP, or a GSP, lowers the Primaries' CRPS at leads of 24 to 120 h,
+  because the weather and calendar encoders see more examples of how weather and calendar drive load.
 prediction: >-
   Written before any score is read. P1. M2-a (extra series in pretraining and fine-tuning) beats M0
   by at least 0.05 points of capacity (CRPS, pooled 24-120 h) at the eight MVA-only Primaries and is
-  within 0.03 of M0 at the six signed-MW Primaries; the prediction fails if M2-a is within 0.02 of
-  M0 at both groups. P2. M2-b (pretraining only) is no better than M2-a. P3. The injected-shift leak
-  (all leads, mean of five folds) of M2-a does not rise by more than 1.0 point of capacity above
-  M0's, if the stress run is affordable. Four extra series are few, so the expected gain is small.
+  within 0.03 of M0 at the six signed-MW Primaries; the prediction fails if M2-a is within 0.02 of M0
+  at both groups. P2. M2-b (pretraining only) is no better than M2-a. P3. The injected-shift leak
+  (all leads, mean of five folds) of M2-a does not rise by more than 1.0 point of capacity above M0's,
+  if the stress run is affordable. Four extra series are few, so the expected gain is small.
 decision_rule: >-
   A gain counts when the Bonferroni month-block interval (5 blocks, near the minimum to maximum of
   the five folds; 42 counted tests: 3 arms times 2 Primary groups times 7 lead bands) excludes zero
   and the pooled 24-120 h point estimate meets P1. The threshold of 0.05 is the cost of a pooled
   training set (four more series to clean, align, and refit daily), and sits below the minimum
-  detectable effect, so a pass reads "interval excludes zero". The experiment fails if M2-a is
-  within 0.02 of M0 at both groups. The BSP and GSP scores are reported, not tested.
+  detectable effect, so a pass reads "interval excludes zero". The experiment fails if M2-a is within
+  0.02 of M0 at both groups. The BSP and GSP scores are reported, not tested.
 benchmark: >-
-  M0 of experiment 554 (5 seeds; seeds 0 and 1 are experiment 545's stored fits), on experiment
-  511's rows. The arms here use seeds 0 and 1, so the contrast is against M0's seeds 0 and 1 (the
-  same 2 seeds); the 5-seed M0 is a report-only reference. L-1d (experiment 511),
-  `manual_heuristic`, and `climatology` are report-only references.
+  M0 of experiment 554 (5 seeds; seeds 0 and 1 are experiment 545's stored fits), on experiment 511's
+  rows. The arms here use seeds 0 and 1, so the contrast is against M0's seeds 0 and 1 (the same 2
+  seeds); the 5-seed M0 is a report-only reference. L-1d (experiment 511), `manual_heuristic`, and
+  `climatology` are report-only references.
 row_set_id: experiment_470_intersection_v1
 metric: >-
   CRPS in points of effective capacity by the seven lead bands of experiment 521, at the eight
@@ -50,13 +49,13 @@ metric: >-
   series separately.
 verdict: not supported
 best_arm: >-
-  None. At the eight MVA-only Primaries, CRPS over leads of 24 to 120 h is 4.465 points for M0
-  (seeds 0 and 1) and 4.491, 4.481, and 4.496 for M2-a, M2-b, and M2-c.
+  None. At the eight MVA-only Primaries, CRPS over leads of 24 to 120 h is 4.465 points for M0 (seeds
+  0 and 1) and 4.491, 4.481, and 4.496 for M2-a, M2-b, and M2-c.
 headline: >-
-  Training on 2 bulk and 2 grid supply points as well as the 16 Primaries did not lower the
-  Primaries' error. M2-a minus M0 at 24 to 120 h is +0.026 at the eight (Bonferroni interval -0.048
-  to +0.125) and -0.054 at the six (-0.169 to +0.022). The pooled network forecasts the four extra
-  series better than a climatology (CRPS 5.0 to 18.4 against 6.8 to 23.1).
+  Training on 2 bulk and 2 grid supply points as well as the 16 Primaries did not lower the Primaries'
+  error. M2-a minus M0 at 24 to 120 h is +0.026 at the eight (Bonferroni interval -0.048 to +0.125)
+  and -0.054 at the six (-0.169 to +0.022). The pooled network forecasts the four extra series
+  better than a climatology (CRPS 5.0 to 18.4 against 6.8 to 23.1).
 lessons: >-
   Four extra series are too few to change what the shared encoders learn from 16 Primaries. The
   Primaries' error stays within noise of M0 whether the extra series enter pretraining, fine-tuning,
@@ -96,10 +95,10 @@ the other experiments the flip affects.
 
 **Adding two bulk supply points (BSPs) and two grid supply points (GSPs) to the training rows of the
 modular lag-free demand neural network M0 did not lower its forecast error at the 16 primary
-substations ("Primaries") at leads of 24 to 120 h.** Error is the continuous ranked probability
-score (CRPS, lower is better), in percentage points of each series' effective capacity. The pooled
-network M2-a minus M0 is +0.026 at the eight Primaries that report apparent power in MVA (Bonferroni
-interval -0.048 to +0.125) and -0.054 at the six that report signed power in MW (-0.169 to +0.022).
+substations ("Primaries") at leads of 24 to 120 h.** Error is the continuous ranked probability score
+(CRPS, lower is better), in percentage points of each series' effective capacity. The pooled network
+M2-a minus M0 is +0.026 at the eight Primaries that report apparent power in MVA (Bonferroni interval
+-0.048 to +0.125) and -0.054 at the six that report signed power in MW (-0.169 to +0.022).
 Neither difference is larger than the smallest effect the experiment could detect (0.113 and 0.128).
 At longer leads of 120 to 240 h, M2-a is better at the six (-0.106, interval -0.308 to -0.023). The
 same network forecasts the four extra series better than a climatology. Verdict: not supported.
@@ -139,16 +138,16 @@ comes from the 2-seed spread of M2-a.
 **The Primaries did not gain.** Absolute CRPS at 24 to 120 h at the eight is 4.491 (M2-a), 4.481
 (M2-b), 4.496 (M2-c), 4.465 (M0, seeds 0 and 1), 4.433 (M0, 5 seeds), 4.609 (L-1d, 5 seeds), and
 5.521 (`manual_heuristic`). At the six it is 3.213, 3.225, 3.300, 3.267, 3.245, 3.306, and 4.686.
-M2-a was worse than M0 in 2 of 5 folds at the eight and in 2 of 5 at the six. Leaving D8 out does
-not change the sign of any 24-120 h contrast in the table. Other bands and sets have intervals that
+M2-a was worse than M0 in 2 of 5 folds at the eight and in 2 of 5 at the six. Leaving D8 out does not
+change the sign of any 24-120 h contrast in the table. Other bands and sets have intervals that
 exclude zero: M2-a minus M0 at the six is -0.106 at 120-240 h (-0.308 to -0.023) and -0.078 over all
 leads (-0.230 to -0.005); M2-b at the six is -0.067 at 12-24 h (-0.130 to -0.010); M2-c at the eight
 is +0.054 at 120-240 h (+0.025 to +0.105); and M2-c at D8 alone is -0.094 at 24-120 h (-0.184 to
--0.049). With 42 counted tests, a few such intervals are expected by chance. Of the pre-registered
-predictions, P1 failed on both clauses (no gain of 0.05 at the eight; at the six M2-a is 0.054 away
-from M0, outside the allowed 0.03). The rule that fails the experiment (within 0.02 of M0 at both
-groups) did not fire, so the verdict rests on the gain threshold. P2 held (M2-b minus M2-a is
--0.010, interval -0.069 to +0.035), and P3 was not tested (below).
+-0.049). With 42 counted tests, a few such intervals are expected by chance. Of the pre-registered predictions,
+P1 failed on both clauses (no gain of 0.05 at the eight; at the six M2-a is 0.054 away from M0, outside
+the allowed 0.03). The rule that fails the experiment (within 0.02 of M0 at both groups) did not
+fire, so the verdict rests on the gain threshold. P2 held (M2-b minus M2-a is -0.010, interval -0.069
+to +0.035), and P3 was not tested (below).
 
 **The extra series are forecast better by the pooled network than by a climatology, and only if they
 are fine-tuned.** CRPS at 24 to 120 h, over the five folds (climatology is the empirical quantiles
