@@ -662,11 +662,11 @@ def flagged_events(*, ratios: pl.DataFrame) -> pl.DataFrame:
 def place_instant(*, values: pl.DataFrame, peak_day: dt.datetime) -> dict[str, object]:
     """Place a flagged event's instant by the best single change from the old sign to the new.
 
-    The reference profile P is the mean by half-hour of the day over the `WINDOW_DAYS` days that
-    end the day before `peak_day`, so it carries the sign the series had before the event. Every
-    half-hour t from the day before `peak_day` to the end of the day after it is a candidate. The
-    instant is the t that minimises the squared misfit of the readings before t to +P and of the
-    readings from t to -P, over the same search window.
+    The reference profile P is the mean by half-hour of the day over the `WINDOW_DAYS` days ending
+    at the start of the day before `peak_day`, so it carries the sign the series had before the
+    event. Every half-hour t from the day before `peak_day` to the end of the day after it is a
+    candidate. The instant is the t that minimises the squared misfit of the readings before t to
+    +P and of the readings from t to -P, over the same search window.
 
     Args:
         values: `time` and `x` for one series, on the full half-hour grid.
@@ -961,6 +961,7 @@ def injection_check(*, frame: pl.DataFrame) -> pl.DataFrame:
                         "flagged": False,
                         "peak_ratio_near": None,
                         "outcome": None,
+                        "placed_instant": None,
                         "found": False,
                     }
                 )
@@ -973,9 +974,11 @@ def injection_check(*, frame: pl.DataFrame) -> pl.DataFrame:
             flagged = bool(near["flagged"].any())
             outcome: EventOutcomeType | None = None
             side: str | None = None
+            placed_instant: object = None
             if flagged:
                 peak_day = near.filter("flagged").sort("ratio")["day"][-1]
                 placed = place_instant(values=copy_values, peak_day=peak_day)
+                placed_instant = placed["instant"]
                 pivot = placed["instant"] or peak_day
                 _, outcome, side = judge_instant(
                     frame=copy,
@@ -990,18 +993,19 @@ def injection_check(*, frame: pl.DataFrame) -> pl.DataFrame:
                     "flagged": flagged,
                     "peak_ratio_near": near["ratio"].max(),
                     "outcome": outcome,
+                    "placed_instant": placed_instant,
                     "found": flagged and outcome == "confirmed" and side == "before",
                 }
             )
     return pl.DataFrame(records)
 
 
-def _rolling_ratio(*, days: int) -> list[pl.Expr]:
+def _rolling_ratio(*, days: int, min_samples: int) -> list[pl.Expr]:
     def before(name: str) -> pl.Expr:
-        return pl.col(name).rolling_sum(days).shift(1)
+        return pl.col(name).rolling_sum(days, min_samples=min_samples).shift(1)
 
     def after(name: str) -> pl.Expr:
-        return pl.col(name).reverse().rolling_sum(days).reverse()
+        return pl.col(name).reverse().rolling_sum(days, min_samples=min_samples).reverse()
 
     return [
         (before("x") / before("ref")).alias(f"ratio_before_{days}"),
@@ -1009,6 +1013,39 @@ def _rolling_ratio(*, days: int) -> list[pl.Expr]:
         before("valid").alias(f"n_before_{days}"),
         after("valid").alias(f"n_after_{days}"),
     ]
+
+
+def _cut_over_shift(
+    *, daily: pl.DataFrame, series_id: int, complete: dict[int, pl.Expr]
+) -> float | None:
+    """Return the ratio-to-reference over the week from the cut-over over the week before it.
+
+    Args:
+        daily: The daily means built in `mva_level_shifts`.
+        series_id: The MVA series.
+        complete: Per series, whether a day has all 48 readings.
+
+    Returns:
+        The shift, or None where either week has fewer than `MIN_WINDOW_DAYS` complete days.
+    """
+    if series_id in MVA_PRIMARIES:
+        others = [s for s in MVA_PRIMARIES if s != series_id]
+        reference = pl.sum_horizontal([pl.col(col(s)) for s in others])
+        ok = pl.all_horizontal([complete[s] for s in (series_id, *others)])
+    else:
+        reference = pl.col(col(MW_WIND))
+        ok = complete[series_id] & complete[MW_WIND]
+    cut_over_day = KNOWN_FLIP_INSTANT.replace(hour=0, minute=0)
+    week = dt.timedelta(days=WINDOW_DAYS)
+    ratios = []
+    for start in (cut_over_day - week, cut_over_day):
+        days = daily.filter(pl.col("day").is_between(start, start + week, closed="left") & ok)
+        if days.height < MIN_WINDOW_DAYS:
+            return None
+        ratios.append(
+            float(days[col(series_id)].sum()) / float(days.select(reference).sum().item())
+        )
+    return ratios[1] / ratios[0]
 
 
 def mva_level_shifts(*, frame: pl.DataFrame) -> tuple[pl.DataFrame, pl.DataFrame]:
@@ -1053,7 +1090,10 @@ def mva_level_shifts(*, frame: pl.DataFrame) -> tuple[pl.DataFrame, pl.DataFrame
             ref=pl.when(ok).then(reference).fill_null(0.0),
             valid=ok.cast(pl.Int64),
         )
-        rolled = base.with_columns(*_rolling_ratio(days=short), *_rolling_ratio(days=long)).filter(
+        rolled = base.with_columns(
+            *_rolling_ratio(days=short, min_samples=short),
+            *_rolling_ratio(days=long, min_samples=MIN_PERSISTENCE_WINDOW_DAYS),
+        ).filter(
             (pl.col(f"n_before_{short}") >= MIN_LEVEL_WINDOW_DAYS)
             & (pl.col(f"n_after_{short}") >= MIN_LEVEL_WINDOW_DAYS)
         )
@@ -1087,6 +1127,7 @@ def mva_level_shifts(*, frame: pl.DataFrame) -> tuple[pl.DataFrame, pl.DataFrame
                 "n_readings": frame[col(s)].count(),
                 "n_negative": int((frame[col(s)] < 0).sum()),
                 "min_reading": frame[col(s)].min(),
+                "cut_over_shift": _cut_over_shift(daily=daily, series_id=s, complete=complete),
             }
             for s in MVA_SERIES
         ]
