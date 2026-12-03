@@ -78,6 +78,15 @@ pull_request: https://github.com/openclimatefix/nged-substation-forecast/pull/12
 
 # Do school-term and return-to-work columns lower the stage 1a demand error after Christmas, at Easter, and in school holidays?
 
+**Update (2026-12-03): after this experiment ran, [experiment 739 (a sign-flip audit of NGED's
+metered series)](../00739-sign-flip-audit-of-nged-metered-series/result.md) found that series 28
+(Bicker Fen 132kV, one of this page's grid supply points) was stored with a flipped sign before the
+half-hour stamped 2026-11-25 08:30 UTC.** The flipped sign is likely to have adversely affected
+every result on this page that uses Bicker Fen's readings. This experiment has not been re-run. The
+[background page on the sign convention and flipped
+signs](../background/sign-convention-and-flipped-signs.md) describes the flip, the fix, and some of
+the other experiments the flip affects.
+
 We asked whether telling a demand model when people return to work after New Year and when
 Lincolnshire's schools are in term lowers its error in the weeks after Christmas, around Easter, and
 in school half-terms. We added those calendar columns to a weather-to-power model and compared its

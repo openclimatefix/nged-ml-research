@@ -62,6 +62,15 @@ pull_request: https://github.com/openclimatefix/nged-substation-forecast/pull/12
 
 # Do summaries of recent power help the stage 2 calibrator?
 
+**Update (2026-12-03): after this experiment ran, [experiment 739 (a sign-flip audit of NGED's
+metered series)](../00739-sign-flip-audit-of-nged-metered-series/result.md) found that series 28
+(Bicker Fen 132kV, one of this page's grid supply points) was stored with a flipped sign before the
+half-hour stamped 2026-11-25 08:30 UTC.** The flipped sign is likely to have adversely affected
+every result on this page that uses Bicker Fen's readings. This experiment has not been re-run. The
+[background page on the sign convention and flipped
+signs](../background/sign-convention-and-flipped-signs.md) describes the flip, the fix, and some of
+the other experiments the flip affects.
+
 We asked whether giving the second step of a demand forecast a few summaries of recent power, such
 as the minimum, mean, and maximum over the last 24 hours, helps when it already has the individual
 recent readings. We added six such summaries and compared the forecast error for the Primary
