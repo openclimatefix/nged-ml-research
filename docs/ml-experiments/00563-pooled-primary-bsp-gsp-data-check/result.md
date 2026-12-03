@@ -50,6 +50,15 @@ production_status: not-for-production
 adopted_in: none
 ---
 
+**Update (2026-12-03): after this experiment ran, [experiment 739 (a sign-flip audit of NGED's
+metered series)](../00739-sign-flip-audit-of-nged-metered-series/result.md) found that series 28
+(Bicker Fen 132kV, the grid supply point labelled D1) was stored with a flipped sign before the
+half-hour stamped 2026-11-25 08:30 UTC.** The flipped sign is likely to have adversely affected
+every result on this page that uses Bicker Fen's readings. This experiment has not been re-run. The
+[background page on the sign convention and flipped
+signs](../background/sign-convention-and-flipped-signs.md) describes the flip, the fix, and some of
+the other experiments the flip affects.
+
 **The check stopped the experiment: NGED's metadata holds 4 bulk supply point (BSP) and grid
 supply point (GSP) series, below the 8 the experiment brief required.** No neural network was
 fitted and no GPU time was used. By the hierarchy file, each GSP's power should include one BSP's

@@ -71,6 +71,15 @@ pull_request: https://github.com/openclimatefix/nged-substation-forecast/pull/11
 
 # Where should lagged power enter a two-stage demand forecast?
 
+**Update (2026-12-03): after this experiment ran, [experiment 739 (a sign-flip audit of NGED's
+metered series)](../00739-sign-flip-audit-of-nged-metered-series/result.md) found that series 28
+(Bicker Fen 132kV, the grid supply point labelled D1) was stored with a flipped sign before the
+half-hour stamped 2026-11-25 08:30 UTC.** The flipped sign is likely to have adversely affected
+every result on this page that uses Bicker Fen's readings. This experiment has not been re-run. The
+[background page on the sign convention and flipped
+signs](../background/sign-convention-and-flipped-signs.md) describes the flip, the fix, and some of
+the other experiments the flip affects.
+
 We asked where recent measured power should enter a demand forecast built in stages. Stage 1a turns
 weather into a demand forecast. Stage 1b is a second model that corrects stage 1a using recent
 power. Stage 2 is a calibrator that sets the spread of the forecast (its 5% to 95% band). Recent

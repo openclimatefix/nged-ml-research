@@ -36,8 +36,8 @@ Primaries](reverse-flow-at-mva-primaries.md).
   step is on the [data-processing page](../data-processing.md#series-and-units), and the production
   fix is [PR #1731 (Negate series 28's power before 2026-11-25 08:30 UTC at
   ingestion)](https://github.com/openclimatefix/nged-substation-forecast/pull/1731) (docs).
-- **Re-read any earlier result that used series 28's sign.** These results, among others not yet
-  listed, were computed on the flipped history:
+- **Re-read any earlier result that used series 28's sign.** These results were computed on the
+  flipped history:
     - [Experiment 27](../00027-pvlive-lags-in-stage2-gsp-demand/result.md) found its "sign check
       failed": on summer middays its delta correlated with PV_Live at +0.45 at Bicker Fen and -0.26
       at Walpole.
@@ -58,9 +58,25 @@ Primaries](reverse-flow-at-mva-primaries.md).
       Bicker Fen unscored, marked "sign unconfirmed".
     - [Experiment 386](../00386-bsp-gsp-demand-v1-top-down-bg2-gam-simple-xgboost/result.md) states
       that it assumed the sign convention without checking it.
+    - Experiments [3](../00003-era5-trained-stage1a-vs-ens-trained-demand/result.md),
+      [5](../00005-lag-placement-stage1b-vs-stage2-demand/result.md),
+      [28](../00028-pvlive-forecast-in-stage2-gsp-demand/result.md),
+      [36](../00036-hierarchy-aware-bsp-gsp-forecasts/result.md),
+      [415](../00415-pooled-mixture-density-network-at-bulk-and-grid-supply-points/result.md),
+      [426](../00426-mdn-neighbouring-primaries-graph-and-bottom-up-design/result.md),
+      [475](../00475-recipe-on-bulk-and-grid-supply-points-against-pooled-plain-network/result.md),
+      [563](../00563-pooled-primary-bsp-gsp-data-check/result.md),
+      [564](../00564-pooled-primary-bsp-gsp-m2-reduced/result.md),
+      [619](../00619-bsp-gsp-lag-enabled-network-for-the-bake-off/result.md),
+      [633](../00633-bakeoff-final-test-bg2-and-lag-enabled-bsp-gsp-network/result.md),
+      [668](../00668-documentation-of-the-one-year-backtest-files-models-training-and-performance/result.md),
+      and
+      [669](../00669-one-year-backtest-of-the-lag-network-at-bulk-and-grid-supply-points/result.md)
+      fit, score, or check Bicker Fen's readings as one of the bulk and grid supply points, and each
+      carries an update note.
 
-  Whether each conclusion changes has not been checked (exp 27, 84, 103, 386, 506, 604, 611, 622,
-  629, 739; series 28; unchecked).
+  Whether each conclusion changes has not been checked (exp 3, 5, 27, 28, 36, 84, 103, 386, 415,
+  426, 475, 506, 563, 564, 604, 611, 619, 622, 629, 633, 668, 669, 739; series 28; unchecked).
 - **Series 28's hierarchy check could not catch the flip.** Skegness bulk supply point (series 2,
   D13) correlates negatively with series 28, which is equally consistent with either series being
   flipped. A sign check needs a reference that cannot be flipped
