@@ -81,7 +81,7 @@ def test_marker_refuses_changed_and_unrecorded_scripts(
     (tmp_path / "code_review.json").write_text(json.dumps({"scripts": hashes}))
     mine.require_marker(marker="code_review", script="e00740_fit.py")
     with pytest.raises(mine.GateError, match="not among"):
-        mine.require_marker(marker="code_review", script="e00740_report.py")
+        mine.require_marker(marker="code_review", script="e00740_absent.py")
     stale = dict(hashes, **{"e00740_fit.py": "0" * 64})
     (tmp_path / "code_review.json").write_text(json.dumps({"scripts": stale}))
     with pytest.raises(mine.GateError, match="changed"):
