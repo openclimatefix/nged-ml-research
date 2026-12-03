@@ -14,8 +14,10 @@ date: 2026-12-03
 size: >-
   Anything else. (1) Stores private Parquet inputs and forecasts, fitted-network state files, and
   per-epoch loss histories in the data folder only. (2) More than one design would test the
-  hypothesis (a discrete minimum-curvature fit, or a cubic histospline, instead of Ruiz-Arias's
-  quadratic splines); this experiment follows the published quadratic mean-preserving splines.
+  hypothesis (a cubic histospline instead of Ruiz-Arias's quadratic splines, or Ruiz-Arias's own
+  cubic relaxation where the bound binds); this experiment follows the published quadratic
+  mean-preserving splines where the bound does not bind, and a discrete minimum-curvature fit
+  where it does.
   (3) Spans code from experiments 742 and 666, which this folder imports, and production's
   clear-sky curve in `ml_core`. (4) Touches no serving path and no degradation rule. (5) Changes no
   contract.
@@ -44,32 +46,42 @@ decision_rule: >-
   fall of arm S's window-edge excess from arm I's, as a point estimate; E is the upper end of the
   interval of the paired arm S minus arm I edge excess. [L, U] is the interval of the overall
   daylight CRPS change (arm S minus arm I), in points of capacity. Every interval is at 99.737%
-  (Bonferroni over the 19 contrasts below) and resamples whole 14-day blocks of origins. The kinks
-  count as removed when F is 50% or more and E is below 0. The placebo holds when |P - 666| (arm P
-  of experiment 742 minus experiment 666, overall daylight CRPS) is less than half of |S - I|. The
-  smallest skill gain worth porting is 0.02 points of capacity (U below -0.02): porting the
-  spline means a new resampler in `ml_core`, a review of it, and retraining or re-checking every
-  model that reads shortwave, the Primary substation network included, so a gain that a paired
-  interval only just separates from zero does not pay for that work on skill alone; 0.02 points
-  is about the size of the gain experiment 742's plan expected at the window ends. The verdict is
-  the first match in this ordered list. (a) U is +0.02 or more: `not supported`. (b) The kinks are
-  not removed, U is below 0, and the placebo holds: `small gain`. (c) The kinks are not removed:
-  `refuted`. (d) U is below -0.02 and the placebo holds: `supported`. (e) U is below 0 and the
-  placebo holds: `small gain`. (f) Every other case (the kinks are removed and U lies between 0
-  and +0.02, or the placebo fails): `partly supported`. When the placebo fails, the skill claim is
-  `inconclusive` whatever its interval, and the claim about the kinks stands on its own. A
-  `partly supported` or `small gain` result is a production candidate for smoothness only if the
-  maintainer judges the recipient's complaint about steps worth the porting work; the page will
-  say so rather than recommend it. The family of contrasts is arm S minus arm I with {daylight
-  CRPS, normalised MAE of the median} x {all rows, 4 lead bands, window ends, window shoulders,
-  window middles}, the ends-minus-middle difference of each metric, and the edge-excess contrast:
-  19 contrasts, 40,000 resamples each. Resampling single origins and calendar months gives
-  sensitivity rows for the overall CRPS change, outside the family. Months 2026-07 to 2026-10 (by
-  origin) are descriptive only.
+  (Bonferroni over the 19 contrasts below) and resamples whole 14-day blocks of origins. The
+  headline rows span about 18 blocks, so the ends of a 99.737% percentile interval rest on about 50
+  of the 40,000 resampled means in each tail and are coarse. The kinks count as removed when F is
+  50% or more and E is below 0. The seed check holds when each of the 3 seeds' paired change in
+  daylight CRPS (arm S's seed k minus arm I's seed k, on the headline rows both cover) has the same
+  sign as the overall change, arm S minus arm I. When the seed check fails, the skill change is
+  reported as not separable from seed noise and no skill claim is made. Experiment 742's arm P is no
+  placebo for this experiment: arm P refits experiment 666's stored inputs, but the effective
+  capacity is recomputed from the current cleaned power, which is 0.04% to 0.11% above experiment
+  666's stored value at three of the four refits, and arm P reproduces experiment 666 exactly at the
+  refit where the two agree. P minus 666 therefore measures that capacity drift, not training noise.
+  Arms S and I share the capacity, the truth, the rows, the seeds, and the network, so S minus I
+  needs no correction from arm P. The smallest skill gain worth porting is 0.02 points of capacity
+  (U below -0.02): porting the spline means a new resampler in `ml_core`, a review of it, and
+  retraining or re-checking every model that reads shortwave, the Primary substation network
+  included, so a gain that a paired interval only just separates from zero does not pay for that
+  work on skill alone; 0.02 points is about the size of the gain experiment 742's plan expected at
+  the window ends. The verdict is the first match in this ordered list. (a) U is +0.02 or more: `not
+  supported`; this non-inferiority guard does not depend on the seed check. (b) The kinks are not
+  removed: `refuted`, whatever the skill change, which is reported. (c) U is below -0.02 and the
+  seed check holds: `supported`. (d) U is below 0 and the seed check holds: `small gain`. (e) Every
+  other case (the kinks are removed and U lies between 0 and +0.02, or the seed check fails):
+  `partly supported`. A `small gain` therefore needs the kinks removed as well. A `partly supported`
+  or `small gain` result is a production candidate for smoothness only if the maintainer judges the
+  recipient's complaint about steps worth the porting work; the page will say so rather than
+  recommend it. The family of contrasts is arm S minus arm I with {daylight CRPS, normalised MAE of
+  the median} x {all rows, 4 lead bands, window ends, window shoulders, window middles}, the
+  ends-minus-middle difference of each metric, and the edge-excess contrast: 19 contrasts, 40,000
+  resamples each. Resampling single origins and calendar months gives sensitivity rows for the
+  overall CRPS change, outside the family. Months 2026-07 to 2026-10 (by origin) are descriptive
+  only.
 benchmark: >-
   Experiment 742's arm I export (`export/I/solar.parquet`) and per-seed fit files, read and not
-  refitted, on the same rows; experiment 742's arm P (experiment 666's inputs refitted) as the
-  training-noise reference; experiment 666's stored `solar.parquet` for reference; and the
+  refitted, on the same rows; experiment 742's arm P (experiment 666's inputs refitted, which
+  differs from experiment 666 by the drift in effective capacity described in the decision rule)
+  for reference; experiment 666's stored `solar.parquet` for reference; and the
   climatology that experiment 742's scorer builds, for the skill score of every file.
 row_set_id: year_backtest_2025-11_to_2026-10_v1
 metric: >-
@@ -115,25 +127,34 @@ average is therefore weighted by the clear-sky curve, so the window's sunshine, 
 what is kept. A run of two windows takes a straight-line index and a single window a constant index.
 The system is solved once per run of windows and shared by the 51 members.
 
-**Dawn, dusk, gaps, and the change of window width are handled as production handles them.** A
+**A spline never crosses a missing window, a window below the daylight floor, or a night.** A
 window joins the spline only when its clear-sky average is at least production's
-`DAYLIGHT_FLOOR_W_M2` (20 W/m2); a window below the floor keeps a constant clear-sky index, and a
-window with no sunlight keeps its average as a constant. A spline never crosses a missing window or
-a window below the floor, so nothing is interpolated across a gap. The 6-hour windows after lead
-144 h are simply wider pieces of the same spline, so the index stays continuous where the width
-changes.
+`DAYLIGHT_FLOOR_W_M2` (20 W/m2); a window below the floor keeps a constant clear-sky index, as in
+production, and a window with no sunlight keeps its average as a constant. An edge where the
+half-hours on both sides have no clear-sky sunshine ends the run of windows. That rule matters
+after lead 144 h in summer, when the 18-24 and 00-06 UTC 6-hour windows both pass the floor:
+without the rule, one spline would run across the nights for up to about 9 days. The 6-hour
+windows after lead 144 h are wider pieces of the same spline, so the index stays continuous where
+the width changes. The step between a window below the floor and its sunlit neighbour remains in
+both arms, which the floor split of F below measures.
 
-**The clear-sky index is bounded below by zero, and every window keeps its average exactly.** Where
-the spline dips below zero on a sunlit half-hour, that half-hour is set to zero and the window's
-other half-hours are lowered by one common amount of index that restores the window's average,
-repeated until none is negative. This clip-and-redistribute rule is that of
-[Rymes and Myers (2001)](https://doi.org/10.1016/S0038-092X(01)00052-4), who restore each
-period's mean after clipping in their iterative smoothing. Ruiz-Arias instead replaces the
-offending quadratic and its neighbours with cubics and solves a constrained optimisation, which
-this experiment does not do. When the bound binds, the index steps at that window's edges. On 95
-runs of one farm before the backtest year, the bound bound in 1.4% of (window, member) pairs, mostly
-in windows whose index is below 0.4. The input build prints the share for every farm. There is no
-upper bound on the index.
+**The clear-sky index is bounded below by zero, and every window keeps its average exactly.**
+Where a member's quadratic spline dips below zero on a sunlit half-hour anywhere in a run of
+windows, that member's run is solved instead as a small quadratic programme. The unknowns are the
+run's half-hour clear-sky index values, the objective is the sum of their squared second
+differences, and the constraints are the exact clear-sky-weighted window averages and an index of
+at least zero on every sunlit half-hour. Runs where the bound does not bind therefore use the
+quadratic spline, and runs where the bound binds use this discrete minimum-curvature fit, which
+stays smooth through the bound window instead of stepping at its edges.
+[Rymes and Myers (2001)](https://doi.org/10.1016/S0038-092X(01)00052-4) restore each period's mean
+after clipping negative values, which leaves a step at the edges of a clipped window, and
+Ruiz-Arias replaces the offending quadratic and its neighbours with cubics; this experiment uses
+neither. A primal active-set method that both adds and drops bounds solves the programme. On 118
+runs of one farm spread over the archive, the bound bound in 1.7% of (window, member) pairs, and
+at window edges next to a bound window the mean excess of the half-hour shortwave change was
+1.9 W/m2 (95th percentile 5.7 W/m2), against 5.1 W/m2 (19.8 W/m2) for clipping each window and
+shifting its other half-hours. The input build prints the share for every farm. There is no upper
+bound on the index.
 
 **Weather is origin-time only.** Each run's spline reads only that run's windows, and a synthetic
 check asserts that a second run passed alongside leaves the first run's values unchanged.
@@ -143,9 +164,14 @@ members whose clear-sky index is a smooth sine, at 53 degrees north near midsumm
 kept its mean to 5e-16 of the largest window mean. The mean absolute change of the index across a
 3-hour window edge was 0.0179 against 0.0178 inside a window (truth 0.0177 and 0.0178), where
 production's upsampler gave 0.0269 against 0.0157. On the 6-hour windows the spline gave 0.0181
-against 0.0170, and production's upsampler 0.0561 against 0.0118. The root mean square error of the
-index against the truth fell from 0.0046 (production's upsampler) to 0.0003. The bound, floor, gap,
-run-independence, and width-change checks passed (`e00743_synthetic_check.py`).
+against 0.0169, and production's upsampler 0.0561 against 0.0118. The root mean square error of the
+index against the truth fell from 0.0046 (production's upsampler) to 0.0003. A dark window between
+bright windows makes the quadratic spline dip to an index of -0.120. The quadratic programme keeps
+every half-hour non-negative and every window's average to 6e-13 W/m2, and its largest index
+excess at the dark window's edges is 0.051, against 0.138 for clip-and-shift. On 200 random runs
+of windows, a quarter with two neighbouring windows of zero average, the active-set method reached
+the optimum of SciPy's SLSQP solver to 2e-14. The floor, gap, night, run-independence, and
+width-change checks passed (`e00743_synthetic_check.py`).
 
 **Standing practices followed:** experiment 742's refits (2025-11-01, 2026-02-01, 2026-05-01,
 2026-08-01), 3 seeds, model state files and loss histories saved in the data folder, cleaned
@@ -187,8 +213,14 @@ identical rows (experiment 742).
 - **Skill score.** One minus the ratio of each file's CRPS to the CRPS of experiment 742's
   climatology (the farm's own power at the same month and half-hour before each refit), overall
   and by lead band.
-- **Retraining noise.** Each seed's CRPS on the headline rows for arms S, I, and P and for
-  experiment 666, from the per-seed fit files, and the placebo rule above.
+- **Seed noise.** Each seed's CRPS on the headline rows for arms S, I, and P and for experiment
+  666, from the per-seed fit files, and each seed's paired change, arm S minus arm I, for the seed
+  check above.
+- **Floor-boundary edges.** F is split, descriptively, into floor-boundary edges, where one of the
+  two 3-hour windows either side has a clear-sky average below the 20 W/m2 floor at that farm, and
+  spline edges, where both pass. Neither arm can remove the step at a floor-boundary edge, because
+  both keep a constant index in a window below the floor. In winter the 09:00 and 15:00 UTC edges
+  are often floor-boundary edges, which dilutes F in winter.
 - **Peak memory and time.** The smoke test (one farm, 95 runs before the backtest year, one refit,
   one seed, two epochs) peaked at 1.4 GB (synthetic check), 1.2 GB (inputs, 50 s, of which the
   spline took 1 s), 1.8 GB (fit, 11 s), 0.4 GB (export), 1.6 GB (score, two workers), and 1.4 GB
@@ -220,10 +252,9 @@ chart carries a generator name or identifier or a calendar date.
   ([experiment 742](../00742-solar-backtest-with-interpolated-cloudiness/result.md)) and
   experiment 666's folder
   ([experiment 666](../00666-one-year-backtest-of-simple-wind-and-solar-networks/result.md)).
-  `pyproject.toml` lists experiment 742's folder in `ty`'s `extra-paths` so that the type checker
-  resolves those imports.
 - Data read: experiment 742's `export/I/`, `export/P/`, `fits/I/`, `fits/P/`, `solar_inputs/I/`,
-  and `private/labels.json`; experiment 666's `solar_inputs/`, `fits/solar/`, and the stored
+  `solar_inputs/P/` (the daylight flags), `private/labels.json`, and the last line of
+  `run_log.txt`; experiment 666's `solar_inputs/`, `fits/solar/`, and the stored
   `solar.parquet`; the NWP store and the cleaned power.
 - Data written (private):
   `data/ml-experiments/00743-solar-backtest-with-mean-preserving-spline-cloudiness/`
