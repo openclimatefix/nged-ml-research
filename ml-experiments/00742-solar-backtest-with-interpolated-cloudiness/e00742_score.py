@@ -45,6 +45,8 @@ The report holds, in order:
    below q01, the climatology's CRPS, and each file's skill score against the climatology.
 7. The same scores by origin month for the descriptive months.
 
+Run the script with these commands:
+
     export DATA_PATH_INTERNAL=<path to the internal data folder>
     PYTHONPATH=ml-experiments/00666-*:ml-experiments/00742-* \
         <python> e00742_score.py [--arms I IX P] [--resamples N] [--workers 8]
@@ -254,6 +256,9 @@ def capacity_frame() -> pl.DataFrame:
 
 def edge_report(*, forecasts: dict[str, pl.DataFrame]) -> dict[str, float]:
     """Print the half-hour profile and the edge excess of each forecast and of observed power.
+
+    Args:
+        forecasts: Each source's forecast file (the reference and the arms), keyed by name.
 
     Returns:
         Each source's mean edge excess, in percent of capacity.

@@ -85,6 +85,17 @@ def fit_network_with_history(
 ) -> tuple[network.MixtureHead, dict[str, torch.Tensor], dict[str, object]]:
     """Train as `e00666_network.fit_network` does, and also return the per-epoch losses.
 
+    Args:
+        x: The input columns, one row per training or stopping-window row.
+        mu: The mean physics-lite power of each row, the centre of the mixture.
+        y: The capacity-scaled target of each row.
+        is_fit: True on the rows the network trains on.
+        is_stop: True on the stopping-window rows.
+        mean: The per-column mean used to standardise `x`.
+        std: The per-column standard deviation used to standardise `x`.
+        epochs: The number of epochs.
+        seed: The seed of the weights and of the batch order.
+
     Returns:
         The network with the best epoch's weights loaded, those weights, and a history with the
         mean training loss per epoch (`train`, over the epoch's batches, as the weights changed),

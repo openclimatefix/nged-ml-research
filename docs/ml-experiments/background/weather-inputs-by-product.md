@@ -160,9 +160,10 @@ page](https://openclimatefix.github.io/nged-substation-forecast/roadmap/data-sou
   and 15 UTC.** Upsampling shortwave with production's `_resample_radiation` removed 67% of the
   excess step, and interpolating humidity, longwave, precipitation, and surface pressure as well
   removed 93.5% (exp 742; 6 solar farms, one-year backtest; provisional).
-- **A placebo refit of the solar PLP network moved by 0.027 points of CRPS when the capacity
-  divisor of its training target drifted by 0.04% to 0.11%.** Reuse the reference's stored
-  `new_mw` in a placebo (exp 742; 6 solar farms, one-year backtest; provisional).
+- **A refit of the solar PLP network with unchanged inputs moved the three-seed mean daylight CRPS
+  by 0.027 points of capacity.** A 0.04% to 0.11% drift in one farm's capacity divisor sent the
+  training down an unrelated path; seed noise is about 0.04 points per refit period, so a skill
+  change of that size needs more seeds (exp 742; 6 solar farms, one-year backtest; provisional).
 - **Feed the run the service would have.** Experiment 53 assumed a 3-hour UKV delivery time that no
   experiment has measured (exp 53; UKV; provisional).
 

@@ -239,6 +239,14 @@ def forecast_panel(
         .encode(x=x, y=alt.Y("q05:Q", scale=alt.Scale(domain=[0, 1], clamp=True)), y2="q95:Q")  # ty: ignore[unresolved-attribute]
         for name in ("reference", arm)
     ]
+    edges = [
+        alt.Chart(forecast.filter(pl.col("arm") == arm))
+        .mark_line(
+            clip=True, aria=False, strokeWidth=1.0, strokeDash=[3, 2], color=ARM_COLOURS[arm]
+        )
+        .encode(x=x, y=alt.Y(f"{q}:Q", scale=alt.Scale(domain=[0, 1], clamp=True)))  # ty: ignore[unresolved-attribute]
+        for q in ("q05", "q95")
+    ]
     lines = pl.concat(
         [
             forecast.select(arm=pl.col("arm").replace(ARM_LABELS), hour="hour", value="q50"),
@@ -260,7 +268,7 @@ def forecast_panel(
         .mark_rule(color=ocf.BLACK_1, opacity=0.5, strokeDash=list(charts.DASH), aria=False)
         .encode(x="hour:Q")  # ty: ignore[unresolved-attribute]
     )
-    return alt.layer(*bands, line, rules).properties(
+    return alt.layer(*bands, *edges, line, rules).properties(
         width=charts.CONTENT_WIDTH_PX - 90, height=PANEL_HEIGHT_PX, title=title
     )
 
@@ -285,6 +293,12 @@ def member_ghi(
     *, row: dict, day: date, keys: pl.DataFrame, ghi_p: np.ndarray
 ) -> tuple[pl.DataFrame, pl.DataFrame]:
     """Return experiment 666's and experiment 742's member half-hour shortwave for the day's run.
+
+    Args:
+        row: The farm's row of `pv_sites`, with `time_series_id`, `latitude`, and `longitude`.
+        day: The example day; the run is the 00 UTC run of the day before.
+        keys: The native stamps of the example runs, with `init_time`, `valid_time`, and `idx`.
+        ghi_p: The native per-member shortwave (W/m2), one row per native stamp in `keys`.
 
     Returns:
         Two frames with `time`, `hour`, `member`, and `ghi`: the constant-index spreading first,
@@ -525,9 +539,10 @@ def main() -> None:
                     f"{label}. Forecasts made at 12:00 UTC the previous day from that day's "
                     "00 UTC weather run, so the hours shown (04:00 to 20:00 UTC, daylight only) "
                     "sit 28 to 44 hours after the run. Line: median (q50). Shade: q05 to q95 "
-                    "band. Black line: observed power. Each half-hour is drawn at its middle. "
-                    "Dashed rules: 09, 12, and 15 UTC, where the weather forecast's 3-hour "
-                    "windows meet. Power is a share of the farm's capacity. "
+                    f"band; the {ARM_LABELS[args.arm]} band is also outlined with short dashes. "
+                    "Black line: observed power. Each half-hour is drawn at its middle. "
+                    "Long-dashed grey rules: 09, 12, and 15 UTC, where the weather forecast's "
+                    "3-hour windows meet. Power is a share of the farm's capacity. "
                     f"{ARM_NOTES[args.arm]}"
                 ),
             ],
