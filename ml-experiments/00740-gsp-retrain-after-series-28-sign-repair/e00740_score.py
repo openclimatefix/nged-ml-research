@@ -493,7 +493,8 @@ def contrasts(*, args: argparse.Namespace) -> None:
         result["withheld_because"] = "the reproduction gate has not passed on the test rows"
     verdicts = [result["C1"]["verdict"], result["C2"]["verdict"]]
     result["hypothesis"] = (
-        "supported" if verdicts == ["supported", "supported"]
+        "withheld" if "withheld" in verdicts
+        else "supported" if verdicts == ["supported", "supported"]
         else "partly supported" if "supported" in verdicts else "not supported"
     )  # fmt: skip
     if args.smoke or args.rows == "validation":
