@@ -56,6 +56,15 @@ advice:
     than normal running there (verified transfer table).
 ---
 
+**Update (2026-12-03): after this experiment ran, [experiment 739 (a sign-flip audit of NGED's
+metered series)](../00739-sign-flip-audit-of-nged-metered-series/result.md) found that series 28
+(Bicker Fen 132kV, the grid supply point labelled D1) was stored with a flipped sign before the
+half-hour stamped 2026-11-25 08:30 UTC.** The flipped sign is likely to have adversely affected
+every result on this page that uses Bicker Fen's readings. This experiment has not been re-run. The
+[background page on the sign convention and flipped
+signs](../background/sign-convention-and-flipped-signs.md) describes the flip, the fix, and some of
+the other experiments the flip affects.
+
 This page documents the five Parquet files of the one-year backtest in
 `data/ml-experiments/backtest_year_2025-11_to_2026-10/`. It has two readers: the colleague at NGED
 who receives the files, and an engineer who must re-implement one of the five models behind them.
