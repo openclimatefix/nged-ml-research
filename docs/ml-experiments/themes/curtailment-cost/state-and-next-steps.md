@@ -106,12 +106,13 @@ Experiment 97 scores the later forecast.
   idea that NGED curtails early to keep headroom is the maintainer's unconfirmed understanding, and
   the questions for NGED are collected in [issue
   #1318](https://github.com/openclimatefix/nged-substation-forecast/issues/1318).
-- **Is the NGED baseline right?** The baseline comes from the same unconfirmed understanding. The
-  signs of the nodes are settled: [Experiment 739 (a sign-flip audit of NGED's metered
-  series)](../../00739-sign-flip-audit-of-nged-metered-series/result.md) found all four nodes
-  import-positive, with Bicker Fen read from the stored tables that carry the sign repair, and with
-  Walpole resting on its summer test alone. Experiment 84 excluded Bicker Fen and Walpole on the
-  signs known at the time.
+- **Is the NGED baseline right?** The baseline comes from the same unconfirmed understanding. [Experiment
+  739 (a sign-flip audit of NGED's metered
+  series)](../../00739-sign-flip-audit-of-nged-metered-series/result.md) checked the signs of the
+  nodes. It found Boston, Skegness, and Walpole import-positive, and Bicker Fen flipped before
+  2026-11-25 08:30 UTC. The stored tables have carried Bicker Fen's repair since 2026-12-03.
+  Walpole's sign rests on its summer test, because its winter demand test votes in only 5 of 29
+  winter months and 3 of those 5 votes are wrong.
 
 ## Next experiments
 
