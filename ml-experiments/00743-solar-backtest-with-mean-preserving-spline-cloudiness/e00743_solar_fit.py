@@ -33,7 +33,7 @@ for _name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
 import e00666_common as common
 import e00666_network as network
 import e00666_solar_fit as old
-import e00742_solar_fit as e742
+import e00742_solar_fit as e742  # ty: ignore[unresolved-import]
 import e00743_common as paths
 import numpy as np
 import polars as pl

@@ -31,9 +31,9 @@ from typing import Final
 os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 
 import altair as alt
-import e00742_charts as e742
-import e00742_common as e742_paths
-import e00742_solar_inputs as e742_inputs
+import e00742_charts as e742  # ty: ignore[unresolved-import]
+import e00742_common as e742_paths  # ty: ignore[unresolved-import]
+import e00742_solar_inputs as e742_inputs  # ty: ignore[unresolved-import]
 import e00743_common as paths
 import e00743_solar_inputs as inputs
 import numpy as np

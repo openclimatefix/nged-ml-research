@@ -23,19 +23,28 @@ CSI and its slope are continuous across every inner edge, the 3-hour to 6-hour c
 144 h included, because the 6-hour windows simply have a wider x range.
 
 A window is usable when its native mean is present and its clear-sky mean Cbar_j is at least
-production's `DAYLIGHT_FLOOR_W_M2` (20 W/m2). A segment never crosses a missing window or a window
-below the floor, so nothing is interpolated across a gap. A window below the floor (dawn and dusk)
-keeps a constant CSI, G_j * C_h / Cbar_j, which keeps its mean, and a window whose clear-sky mean
-is zero keeps the constant G_j, as production's upsampler does.
+production's `DAYLIGHT_FLOOR_W_M2` (20 W/m2). A segment never crosses a missing window, a window
+below the floor, or a night: an edge where the half-hours on both sides have no clear-sky
+shortwave ends the segment, so a summer night between two 6-hour windows that pass the floor is
+not bridged. Nothing is therefore interpolated across a gap or a night. A window below the floor
+(dawn and dusk) keeps a constant CSI, G_j * C_h / Cbar_j, which keeps its mean, and a window whose
+clear-sky mean is zero keeps the constant G_j, as production's upsampler does.
 
-The CSI is bounded below by zero. Where the spline dips below zero on a half-hour with sunlight,
-the half-hour is clipped to zero and the window's other half-hours are shifted down by one common
-amount of CSI that restores the window's mean, repeated until no half-hour is negative. The
-clip-and-redistribute rule is that of [Rymes and Myers (2001)](https://doi.org/10.1016/S0038-092X(01)00052-4),
-whose iterative smoothing restores each period's mean after clipping negative values. The mean stays
-exact; the CSI then has a step at the edges of that window only. Ruiz-Arias instead relaxes the
-neighbouring splines to cubics and solves a constrained optimisation, which this module does not.
-There is no upper bound on the CSI. A negative native mean above -1 W/m2 is read as zero.
+The CSI is bounded below by zero on every half-hour with sunlight. Where a member's quadratic
+spline dips below zero on such a half-hour anywhere in a segment, that member's whole segment is
+solved instead as a small quadratic programme (`minimum_curvature`): the unknowns are the
+segment's half-hour CSI values, the objective is the sum of squared second differences of those
+values, and the constraints are the exact clear-sky-weighted window means and a CSI of at least
+zero on every sunlit half-hour. The programme is solved by a primal active-set method that both
+adds and drops bounds, from the feasible start of a constant CSI in each window. The CSI therefore
+stays smooth through a window whose bound binds, with no step at that window's edges, and every
+mean stays exact. This replaces Ruiz-Arias's own bound handling (relaxing the neighbouring
+quadratics to cubics) and the clip-and-redistribute rule of
+[Rymes and Myers (2001)](https://doi.org/10.1016/S0038-092X(01)00052-4), which restores each
+period's mean after clipping but leaves a step at the edges of a clipped window. The discrete
+minimum-curvature fit is a different curve from the quadratic spline, so a member's segment is one
+or the other, never a mixture. There is no upper bound on the CSI. A negative native mean above
+-1 W/m2 is read as zero.
 
 Every member is solved separately with the same matrix (the clear-sky curve does not depend on the
 member), and every run separately, so no value outside its own run enters.
@@ -49,7 +58,12 @@ from ml_core.features._radiation import DAYLIGHT_FLOOR_W_M2
 
 NEGATIVE_TOLERANCE_W_M2: Final[float] = 1.0
 """A native mean below minus this raises; a smaller negative mean is read as zero."""
-MAX_CLIP_ROUNDS: Final[int] = 50
+MAX_ACTIVE_SET_STEPS: Final[int] = 500
+"""The active-set method raises if it has not converged after this many steps."""
+STEP_TOLERANCE: Final[float] = 1e-12
+"""A step of the active-set method smaller than this (in CSI) counts as no step."""
+MULTIPLIER_TOLERANCE: Final[float] = 1e-10
+"""A bound's Lagrange multiplier above minus this counts as non-negative."""
 
 
 @dataclass(frozen=True)
@@ -58,13 +72,16 @@ class SplineResult:
 
     Attributes:
         values: Half-hour means in W/m2, shape (half-hours, members); NaN in a missing window.
-        clipped: The number of (window, member) pairs in which the bound bound.
+        clipped: The number of (window, member) pairs in which the quadratic spline dipped below
+            zero on a sunlit half-hour, so that the bound bound.
+        bounded_segments: The number of (segment, member) pairs solved by the quadratic programme.
         spline_windows: The number of windows solved by the spline (per member).
         floor_windows: The number of present windows below the clear-sky floor (per member).
     """
 
     values: np.ndarray
     clipped: int
+    bounded_segments: int
     spline_windows: int
     floor_windows: int
 
@@ -109,38 +126,139 @@ def segment_system(
     return matrix
 
 
-def clip_window(*, csi: np.ndarray, weights: np.ndarray, target: float) -> tuple[np.ndarray, bool]:
-    """Return one window's CSI made non-negative with its weighted mean kept, and whether it bound.
+def _equality_solve(
+    *, hessian: np.ndarray, constraints: np.ndarray, rhs: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """Return the minimiser of s'Hs/2 subject to constraints @ s = rhs, and the multipliers.
+
+    The multipliers nu satisfy H s + constraints' nu = 0. Should the system be singular, the
+    least-squares solution is used instead.
+    """
+    n, m = hessian.shape[0], constraints.shape[0]
+    kkt = np.zeros((n + m, n + m))
+    kkt[:n, :n] = hessian
+    kkt[:n, n:] = constraints.T
+    kkt[n:, :n] = constraints
+    right = np.concatenate([np.zeros(n), rhs])
+    try:
+        solution = np.linalg.solve(kkt, right)
+    except np.linalg.LinAlgError:
+        solution = None
+    if solution is None or not np.allclose(kkt @ solution, right, rtol=0.0, atol=1e-9):
+        solution = np.linalg.lstsq(kkt, right, rcond=None)[0]
+    return solution[:n], solution[n:]
+
+
+def minimum_curvature(
+    *, targets: np.ndarray, window_index: np.ndarray, weights: np.ndarray, sunlit: np.ndarray
+) -> np.ndarray:
+    """Return a segment's half-hour CSI of least curvature with exact means and no negative value.
+
+    Minimises the sum of squared second differences of the half-hour CSI subject to each window's
+    clear-sky-weighted mean of the CSI equalling its target and the CSI being at least zero on
+    every sunlit half-hour, by the primal active-set method of Nocedal and Wright (Numerical
+    Optimization, algorithm 16.3) from the feasible start of a constant CSI in each window.
 
     Args:
-        csi: The window's half-hour CSI of one member.
-        weights: The half-hours' clear-sky weights, summing to one.
-        target: The weighted mean of the CSI to keep (the window's G_j / Cbar_j).
+        targets: Each window's mean CSI, G_j / Cbar_j, non-negative, shape (windows,).
+        window_index: The window (0 to windows - 1) of each half-hour of the segment, in order.
+        weights: Each half-hour's clear-sky weight within its window (summing to one per window).
+        sunlit: Whether each half-hour has clear-sky shortwave; only these are bounded.
 
     Returns:
-        The clipped CSI and whether any half-hour was clipped.
+        The half-hour CSI, zero where the bound binds.
     """
-    sunlit = weights > 0
-    if not (csi[sunlit] < 0).any():
-        return csi, False
-    out = csi.copy()
-    fixed = np.zeros(len(csi), dtype=bool)
-    for _ in range(MAX_CLIP_ROUNDS):
-        negative = sunlit & ~fixed & (out < 0)
-        if not negative.any():
-            return out, True
-        fixed |= negative
-        out[fixed] = 0.0
-        free = sunlit & ~fixed
-        free_weight = weights[free].sum()
-        if free_weight <= 0:
-            if target > 1e-12:
-                msg = f"a window with mean CSI {target} has no sunlit half-hour left to hold it"
-                raise ValueError(msg)
-            return np.where(sunlit, 0.0, out), True
-        out[free] += (target - (weights[free] * out[free]).sum()) / free_weight
-    msg = f"clipping did not converge in {MAX_CLIP_ROUNDS} rounds"
+    n = len(window_index)
+    difference = np.diff(np.eye(n), n=2, axis=0)
+    hessian = 2.0 * difference.T @ difference
+    # A window whose mean is zero holds every sunlit half-hour at zero; fixing those half-hours
+    # and dropping the window's mean equation keeps the constraints independent, so the bounds'
+    # multipliers are unique and the active-set method cannot cycle on them.
+    positive = targets > 0
+    fixed = sunlit & ~positive[window_index]
+    means = np.zeros((int(positive.sum()), n))
+    rows = np.flatnonzero(positive[window_index])
+    means[np.searchsorted(np.flatnonzero(positive), window_index[rows]), rows] = weights[rows]
+    pinned = np.eye(n)[fixed]
+    csi = targets[window_index].astype(np.float64)
+    working = np.zeros(n, dtype=bool)
+    for _ in range(MAX_ACTIVE_SET_STEPS):
+        held = np.flatnonzero(working)
+        constraints = np.vstack([means, pinned, np.eye(n)[held]])
+        rhs = np.concatenate([targets[positive], np.zeros(len(pinned) + len(held))])
+        candidate, multipliers = _equality_solve(hessian=hessian, constraints=constraints, rhs=rhs)
+        step = candidate - csi
+        if np.abs(step).max() < STEP_TOLERANCE:
+            bound_multipliers = -multipliers[len(means) + len(pinned) :]
+            if len(held) == 0 or bound_multipliers.min() >= -MULTIPLIER_TOLERANCE:
+                return np.where(sunlit, np.maximum(candidate, 0.0), candidate)
+            working[held[int(np.argmin(bound_multipliers))]] = False
+            continue
+        blocking = sunlit & ~fixed & ~working & (step < 0)
+        length = 1.0
+        blocker = -1
+        if blocking.any():
+            ratios = np.maximum(csi[blocking], 0.0) / -step[blocking]
+            best = int(np.argmin(ratios))
+            if ratios[best] < 1.0:
+                length = float(ratios[best])
+                blocker = int(np.flatnonzero(blocking)[best])
+        csi = csi + length * step
+        if blocker >= 0:
+            csi[blocker] = 0.0
+            working[blocker] = True
+    msg = f"the active-set method did not converge in {MAX_ACTIVE_SET_STEPS} steps"
     raise ValueError(msg)
+
+
+def _solve_segment(
+    *,
+    widths: np.ndarray,
+    positions: list[np.ndarray],
+    weights: list[np.ndarray],
+    targets: np.ndarray,
+    sunlit: np.ndarray,
+) -> tuple[np.ndarray, int, int]:
+    """Return one segment's half-hour CSI of every member, and how often the bound bound.
+
+    Args:
+        widths: Each window's width in hours, shape (n,).
+        positions: For each window, its half-hours' midpoints in hours since the window's start.
+        weights: For each window, its half-hours' clear-sky weights, summing to one.
+        targets: Each window's mean CSI of each member, shape (n, members).
+        sunlit: Whether each of the segment's half-hours has clear-sky shortwave.
+
+    Returns:
+        The CSI, shape (half-hours, members); the number of (window, member) pairs whose quadratic
+        spline dipped below zero on a sunlit half-hour; and the number of members whose segment
+        the quadratic programme solved.
+    """
+    n = len(widths)
+    matrix = segment_system(widths=widths, positions=positions, weights=weights)
+    rhs = np.zeros((3 * n, targets.shape[1]))
+    rhs[:n] = targets
+    coefficients = np.linalg.solve(matrix, rhs)
+    csi = np.concatenate(
+        [
+            coefficients[3 * i][None, :] * positions[i][:, None] ** 2
+            + coefficients[3 * i + 1][None, :] * positions[i][:, None]
+            + coefficients[3 * i + 2][None, :]
+            for i in range(n)
+        ]
+    )
+    window_index = np.repeat(np.arange(n), [len(x) for x in positions])
+    negative = (csi < 0) & sunlit[:, None]
+    clipped = bounded = 0
+    for m in np.flatnonzero(negative.any(axis=0)):
+        clipped += len(np.unique(window_index[negative[:, m]]))
+        bounded += 1
+        csi[:, m] = minimum_curvature(
+            targets=targets[:, m],
+            window_index=window_index,
+            weights=np.concatenate(weights),
+            sunlit=sunlit,
+        )
+    return csi, clipped, bounded
 
 
 def mean_preserving_spline(
@@ -168,7 +286,7 @@ def mean_preserving_spline(
         floor: The smallest window clear-sky mean (W/m2) for a window to join a spline.
 
     Returns:
-        The half-hour means and the counts of clipped, spline, and floor windows.
+        The half-hour means and the counts of clipped, bounded, spline, and floor windows.
     """
     n_windows, n_members = native.shape
     missing = np.isnan(native)
@@ -204,34 +322,29 @@ def mean_preserving_spline(
             segments
             and segments[-1][-1] == j - 1
             and abs(window_start_hours[j] - window_end_hours[j - 1]) < 1e-9
+            and not (clear_sky[members_of[j - 1][-1]] <= 0 and clear_sky[members_of[j][0]] <= 0)
         )
         if joins:
             segments[-1].append(int(j))
         else:
             segments.append([int(j)])
-    clipped = 0
+    clipped = bounded_segments = 0
     for segment in segments:
-        widths = window_end_hours[segment] - window_start_hours[segment]
-        positions = [middle_hours[members_of[j]] - window_start_hours[j] for j in segment]
-        weights = [clear_sky[members_of[j]] / clear_sum[j] for j in segment]
-        matrix = segment_system(widths=widths, positions=positions, weights=weights)
-        targets = native[segment] / clear_mean[segment][:, None]
-        rhs = np.zeros((3 * len(segment), n_members))
-        rhs[: len(segment)] = targets
-        coefficients = np.linalg.solve(matrix, rhs)
-        for i, j in enumerate(segment):
-            x = positions[i]
-            a, b, c = coefficients[3 * i], coefficients[3 * i + 1], coefficients[3 * i + 2]
-            csi = a[None, :] * x[:, None] ** 2 + b[None, :] * x[:, None] + c[None, :]
-            for m in np.flatnonzero((csi < 0).any(axis=0)):
-                csi[:, m], bound = clip_window(
-                    csi=csi[:, m], weights=weights[i], target=float(targets[i, m])
-                )
-                clipped += int(bound)
-            out[members_of[j]] = csi * clear_sky[members_of[j]][:, None]
+        hours = np.concatenate([members_of[j] for j in segment])
+        csi, segment_clipped, segment_bounded = _solve_segment(
+            widths=window_end_hours[segment] - window_start_hours[segment],
+            positions=[middle_hours[members_of[j]] - window_start_hours[j] for j in segment],
+            weights=[clear_sky[members_of[j]] / clear_sum[j] for j in segment],
+            targets=native[segment] / clear_mean[segment][:, None],
+            sunlit=clear_sky[hours] > 0,
+        )
+        clipped += segment_clipped
+        bounded_segments += segment_bounded
+        out[hours] = csi * clear_sky[hours][:, None]
     return SplineResult(
         values=out,
         clipped=clipped,
+        bounded_segments=bounded_segments,
         spline_windows=int(usable.sum()),
         floor_windows=floor_windows,
     )

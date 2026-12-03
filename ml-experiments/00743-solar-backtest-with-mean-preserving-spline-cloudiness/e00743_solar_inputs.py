@@ -33,7 +33,7 @@ os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 
 import e00666_common as common
 import e00666_solar_inputs as old
-import e00742_solar_inputs as e742
+import e00742_solar_inputs as e742  # ty: ignore[unresolved-import]
 import e00743_common as paths
 import e00743_spline as spline
 import numpy as np
@@ -119,7 +119,7 @@ def spline_resample_ghi(
         longitude=longitude,
     )
     key_pieces, value_pieces = [], []
-    clipped = spline_windows = floor_windows = 0
+    clipped = bounded_segments = spline_windows = floor_windows = 0
     for (run,), stamps in keys.sort("init_time", "valid_time").group_by(
         "init_time", maintain_order=True
     ):
@@ -143,6 +143,7 @@ def spline_resample_ghi(
             clear_sky=clear,
         )
         clipped += result.clipped
+        bounded_segments += result.bounded_segments
         spline_windows += result.spline_windows
         floor_windows += result.floor_windows
         keep = end_h <= common.LAST_LEAD_HOURS
@@ -170,7 +171,8 @@ def spline_resample_ghi(
     print(
         f"spline: {spline_windows:,} spline windows and {floor_windows:,} windows below the "
         f"clear-sky floor per member; the CSI bound bound in {clipped:,} (window, member) pairs "
-        f"({100 * clipped / max(spline_windows * common.MEMBERS, 1):.3f}%)",
+        f"({100 * clipped / max(spline_windows * common.MEMBERS, 1):.3f}%), and "
+        f"{bounded_segments:,} (segment, member) pairs were solved by the quadratic programme",
         flush=True,
     )
     return ghi_keys, values

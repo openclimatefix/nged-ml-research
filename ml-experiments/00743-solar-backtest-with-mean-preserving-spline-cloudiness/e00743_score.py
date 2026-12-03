@@ -1,12 +1,13 @@
 """Score arm S's `solar.parquet` against experiment 742's arm I, and print the report.
 
-Every file is read as stored: arm S's export, and experiment 742's arm I, arm P (placebo), and
-experiment 666's stored file, none refitted. The truth, the capacity, the loss, the daylight rows,
-the climatology, the lead bands, the window positions, and the 14-day blocks of origins are
-experiment 742's (`e00742_score.py`, imported): observed power is the cleaned power over the stored
-effective capacity, scores are in points of capacity, and the CRPS is the mean pinball loss over
-the 11 levels times 100. Headline rows have a valid time before 2026-07-01; rows from origin months
-2026-07 to 2026-10 are descriptive. Nothing is written to experiment 742's folder.
+Every file is read as stored: arm S's export, and experiment 742's arm I, arm P (experiment 666's
+inputs refitted), and experiment 666's stored file, none refitted. The truth, the capacity, the
+loss, the daylight rows, the climatology, the lead bands, the window positions, and the 14-day
+blocks of origins are experiment 742's (`e00742_score.py`, imported): observed power is the
+cleaned power over the stored effective capacity, scores are in points of capacity, and the CRPS is
+the mean pinball loss over the 11 levels times 100. Headline rows have a valid time before
+2026-07-01; rows from origin months 2026-07 to 2026-10 are descriptive. Nothing is written to
+experiment 742's folder.
 
 The report holds, in order:
 
@@ -15,19 +16,24 @@ The report holds, in order:
    minus the mean change at the half-hours either side, leads up to 144 h) for observed power,
    experiment 666, arm I, arm S, and arm P; F, the fall of arm S's excess from arm I's, in percent;
    and the paired arm S minus arm I excess per forecast and edge, with its interval (a family
-   contrast).
+   contrast). F is also split, descriptively, into floor-boundary edges (one of the two windows
+   either side has a clear-sky mean below production's 20 W/m2 floor at that farm, so both arms
+   keep a constant index there and neither can remove the step) and spline edges (both windows
+   pass the floor).
 2. The same edge statistic on the inputs `ghi_mean` and `pl_mean` for experiment 666, arm I, and
-   arm S, in units of each input's daylight standard deviation in experiment 666's inputs.
+   arm S, in units of each input's daylight standard deviation in experiment 666's inputs. A
+   missing input file of any of the three sources raises.
 3. The family of contrasts, arm S minus arm I: daylight CRPS and the normalised MAE of the median,
    each overall, by lead band (days 1, 2-3, 4-7, 8-14), and by window position (ends, shoulders,
    middle), plus the ends-minus-middle difference of each metric, and the edge-excess contrast of
    item 1: 19 contrasts, each interval at 100 x (1 - 0.05 / 19) = 99.737%, resampling whole 14-day
    blocks of origins. Resampling single origins and calendar months gives sensitivity rows for the
    overall CRPS change, outside the family.
-4. Each seed's CRPS and normalised MAE on the headline rows, for arms S, I, P, and experiment 666.
-5. The placebo rule: |P - 666| below half of |S - I| in overall daylight CRPS.
-6. The verdict, first match in the plan's ordered list.
-7. Per lead band, each file's CRPS, normalised MAE, q05-q95 coverage, tail shares, the
+4. Each seed's CRPS and normalised MAE on the headline rows, for arms S, I, P, and experiment 666,
+   and each seed's paired arm S minus arm I CRPS change on the rows both cover; the seed check
+   holds when every seed's change has the sign of the overall change.
+5. The verdict, first match in the plan's ordered list.
+6. Per lead band, each file's CRPS, normalised MAE, q05-q95 coverage, tail shares, the
    climatology's CRPS, and each file's skill score against the climatology; the descriptive
    months.
 
@@ -43,7 +49,7 @@ import dataclasses
 import multiprocessing
 import os
 from concurrent.futures import ProcessPoolExecutor
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Final
 
@@ -51,12 +57,14 @@ os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 
 import e00666_common as common
 import e00666_solar_fit as solar_fit
-import e00742_common as e742_paths
-import e00742_export as e742_export
-import e00742_score as e742
+import e00742_common as e742_paths  # ty: ignore[unresolved-import]
+import e00742_export as e742_export  # ty: ignore[unresolved-import]
+import e00742_score as e742  # ty: ignore[unresolved-import]
 import e00743_common as paths
+import e00743_solar_inputs as inputs
 import numpy as np
 import polars as pl
+from ml_core.features._radiation import DAYLIGHT_FLOOR_W_M2
 from studies.power import scan_power
 from studies.pv_dataset import pv_sites
 
@@ -70,10 +78,11 @@ GUARD_POINTS: Final[float] = 0.02
 """Non-inferiority margin: an upper end at or above +0.02 points of capacity is `not supported`."""
 PORT_GAIN_POINTS: Final[float] = -0.02
 """The smallest daylight CRPS gain worth porting on skill alone (upper end below -0.02)."""
-PLACEBO_SHARE: Final[float] = 0.5
 EDGE_SEED: Final[int] = 743
 """The seed of the edge-excess contrast's block bootstrap."""
 INPUT_COLUMNS: Final[tuple[str, ...]] = ("ghi_mean", "pl_mean")
+WINDOW_HALF_HOURS: Final[int] = 6
+"""Half-hours in a 3-hour window, the width of every window at the edges scored (leads to 144 h)."""
 
 
 def block_bounds(
@@ -87,6 +96,52 @@ def block_bounds(
     means = sums[drawn].sum(axis=1) / counts[drawn].sum(axis=1)
     tail = (100.0 - level) / 2.0
     return float(np.percentile(means, tail)), float(np.percentile(means, 100.0 - tail))
+
+
+def floor_edges(*, excess: pl.DataFrame) -> pl.DataFrame:
+    """Flag each farm, day, and edge whose neighbouring windows are not both above the floor.
+
+    The windows either side of an edge are the 3-hour windows that end and start there; an edge
+    is a floor-boundary edge when either window's mean of production's half-hour clear-sky curve
+    at the farm is below `DAYLIGHT_FLOOR_W_M2`.
+
+    Args:
+        excess: Rows with `time_series_id`, `day`, and `edge_end` (the edge half-hour's end, in
+            minutes after midnight UTC).
+
+    Returns:
+        One row per farm, day, and edge in `excess`, with the boolean `floor_edge`.
+    """
+    keys = excess.select("time_series_id", "day", "edge_end").unique()
+    sites = pv_sites().select(
+        pl.col("time_series_id").cast(keys.schema["time_series_id"]), "latitude", "longitude"
+    )
+    pieces = []
+    for (series_id,), group in keys.join(sites, on="time_series_id").group_by("time_series_id"):
+        first = group["day"].min()
+        last = group["day"].max()
+        assert isinstance(first, date)
+        assert isinstance(last, date)
+        start = datetime.combine(first, datetime.min.time(), tzinfo=UTC)
+        sky = inputs.clear_sky_grid(
+            start=start,
+            end=datetime.combine(last, datetime.min.time(), tzinfo=UTC) + timedelta(days=1),
+            time_series_id=int(series_id),
+            latitude=float(group["latitude"][0]),
+            longitude=float(group["longitude"][0]),
+        )
+        day_offset = np.array([(d - first).days for d in group["day"].to_list()])
+        # Index of the half-hour ending at the edge (the first half-hour after the edge ends 30
+        # minutes later, at edge_end).
+        edge = day_offset * 48 + (group["edge_end"].to_numpy() - 30) // 30 - 1
+        before = np.stack([sky[edge - k] for k in range(WINDOW_HALF_HOURS)]).mean(axis=0)
+        after = np.stack([sky[edge + 1 + k] for k in range(WINDOW_HALF_HOURS)]).mean(axis=0)
+        pieces.append(
+            group.select("time_series_id", "day", "edge_end").with_columns(
+                floor_edge=pl.Series(np.minimum(before, after) < DAYLIGHT_FLOOR_W_M2)
+            )
+        )
+    return pl.concat(pieces)
 
 
 def edge_report(*, forecasts: dict[str, pl.DataFrame], resamples: int) -> dict[str, float]:
@@ -190,6 +245,40 @@ def edge_report(*, forecasts: dict[str, pl.DataFrame], resamples: int) -> dict[s
         f"{paired.height:,} cases)  family",
         flush=True,
     )
+    flags = floor_edges(excess=pl.concat([excess["I"], excess["S"]]))
+    split = []
+    for floor_edge in (True, False):
+        cases: dict[str, int] = {}
+        means_pct: dict[str, float] = {}
+        for name in ("I", "S"):
+            subset = (
+                excess[name]
+                .join(flags, on=["time_series_id", "day", "edge_end"])
+                .filter(pl.col("floor_edge") == floor_edge)
+            )
+            cases[name] = subset.height
+            means_pct[name] = (
+                e742.summarise_excess(excess=subset)["edge_excess_pct"]
+                if subset.height
+                else float("nan")
+            )
+        split.append(
+            {
+                "edges": "floor boundary" if floor_edge else "spline",
+                "cases_I": cases["I"],
+                "cases_S": cases["S"],
+                "excess_I_pct": means_pct["I"],
+                "excess_S_pct": means_pct["S"],
+                "fall_pct": 100 * (1 - means_pct["S"] / means_pct["I"]),
+            }
+        )
+    split_table = pl.DataFrame(split)
+    print(
+        "\nDescriptive: F split into floor-boundary edges (a neighbouring window below the 20 W/m2 "
+        "clear-sky floor; neither arm can remove the step there) and spline edges"
+    )
+    print(split_table.with_columns(pl.col(pl.Float64).round(3)))
+    split_table.write_csv(paths.SCORE_DIR / "edge_excess_floor_split.csv")
     table.write_csv(paths.SCORE_DIR / "edge_excess.csv")
     wide.write_csv(paths.SCORE_DIR / "edge_profile.csv")
     return {**means, "fall": fall, "edge_lower": lower, "edge_upper": upper}
@@ -206,9 +295,10 @@ def input_edge_report(*, runs: list[datetime], sites: list[int]) -> None:
     frames = {}
     for source, folder in sources.items():
         files = [folder / f"{s}.parquet" for s in names]
-        if not all(f.exists() for f in files):
-            print(f"input edge statistic: {source} lacks some farms' inputs, left out", flush=True)
-            continue
+        lacking = [str(f) for f in files if not f.exists()]
+        if lacking:
+            msg = f"input edge statistic: {source} lacks inputs: {', '.join(lacking)}"
+            raise FileNotFoundError(msg)
         frames[source] = (
             pl.scan_parquet(files)
             .filter(
@@ -225,8 +315,6 @@ def input_edge_report(*, runs: list[datetime], sites: list[int]) -> None:
             )
             .collect()
         )
-    if "e666" not in frames:
-        return
     rows = []
     for column in INPUT_COLUMNS:
         scale = frames["e666"].group_by("time_series_id").agg(scale=pl.col(column).std())
@@ -316,14 +404,23 @@ def contrasts(*, rows: pl.DataFrame, resamples: int, workers: int) -> pl.DataFra
     return table
 
 
-def seed_scores(*, rows: pl.DataFrame, fit_dirs: dict[str, Path]) -> None:
-    """Print each seed's daylight CRPS on the headline rows, from the per-seed fit files.
+def seed_scores(*, rows: pl.DataFrame, fit_dirs: dict[str, Path]) -> pl.DataFrame:
+    """Print each seed's daylight CRPS on the headline rows, and each seed's arm S minus arm I.
 
     The per-seed quantiles are sorted within the row and zeroed by the export's night rule, as in
-    experiment 742's `seed_scores`, and scored on the headline rows that each seed covers.
+    experiment 742's `seed_scores`, and scored on the headline rows that each seed covers. The
+    paired change pairs arm S's seed k with arm I's seed k on the rows both cover.
+
+    Args:
+        rows: The scored rows, with `headline`, `actual`, and `capacity_mw`.
+        fit_dirs: Each source's folder of per-refit, per-seed fit files; "I" and "S" are required.
+
+    Returns:
+        One row per seed with `seed`, `rows`, and `change`, arm S's CRPS minus arm I's.
     """
     headline = rows.filter(pl.col("headline")).select(*e742.KEYS, "actual", "capacity_mw")
     out = []
+    per_row: dict[str, pl.DataFrame] = {}
     for name, folder in fit_dirs.items():
         files = sorted(folder.glob("refit=*_seed=*.parquet"))
         if not files:
@@ -340,10 +437,13 @@ def seed_scores(*, rows: pl.DataFrame, fit_dirs: dict[str, Path]) -> None:
         night = e742_export.night_mask(frame=joined)
         values = np.sort(joined.select(common.QUANTILES).to_numpy(), axis=1)
         values[night] = 0.0
-        frame = joined.select("seed", "actual", "capacity_mw").with_columns(
+        frame = joined.select(*e742.KEYS, "seed", "actual", "capacity_mw").with_columns(
             **{q: pl.Series(values[:, i]) for i, q in enumerate(common.QUANTILES)}
         )
-        losses = e742.per_row_losses(frame=frame, suffix="").with_columns(seed=frame["seed"])
+        losses = e742.per_row_losses(frame=frame, suffix="").with_columns(
+            frame.select(*e742.KEYS, "seed")
+        )
+        per_row[name] = losses.select(*e742.KEYS, "seed", "score")
         for seed, group in losses.group_by("seed", maintain_order=True):
             out.append(
                 {
@@ -359,70 +459,75 @@ def seed_scores(*, rows: pl.DataFrame, fit_dirs: dict[str, Path]) -> None:
     print(table)
     if out:
         table.write_csv(paths.SCORE_DIR / "seed_scores.csv")
+    if "S" not in per_row or "I" not in per_row:
+        msg = "per-seed fit files of arm S or arm I are missing"
+        raise FileNotFoundError(msg)
+    paired = (
+        per_row["S"]
+        .join(per_row["I"], on=[*e742.KEYS, "seed"], suffix="_i")
+        .group_by("seed")
+        .agg(rows=pl.len(), change=(pl.col("score") - pl.col("score_i")).mean())
+        .sort("seed")
+    )
+    print("\nEach seed's paired daylight CRPS change, arm S minus arm I (points of capacity)")
+    print(paired.with_columns(pl.col("change").round(4)))
+    paired.write_csv(paths.SCORE_DIR / "seed_changes.csv")
+    return paired
 
 
-def verdict(*, fall: float, edge_upper: float, upper: float, placebo_holds: bool) -> str:
+def verdict(*, fall: float, edge_upper: float, upper: float, seeds_agree: bool) -> str:
     """Return the pre-registered verdict: the first match in the plan's ordered list.
 
     Args:
         fall: F, the fall of arm S's edge excess from arm I's, in percent.
         edge_upper: The upper end of the paired arm S minus arm I edge-excess interval.
         upper: U, the upper end of the overall daylight CRPS change (arm S minus arm I).
-        placebo_holds: Whether |P - 666| is below half of |S - I| in daylight CRPS.
+        seeds_agree: Whether every seed's paired CRPS change has the sign of the overall change.
 
     Returns:
-        One of `not supported`, `small gain`, `refuted`, `supported`, and `partly supported`.
+        One of `not supported`, `refuted`, `supported`, `small gain`, and `partly supported`.
     """
     edges_removed = fall >= EDGE_RULE_FALL_PCT and edge_upper < 0
     if upper >= GUARD_POINTS:
         return "not supported"
-    if not edges_removed and upper < 0 and placebo_holds:
-        return "small gain"
     if not edges_removed:
         return "refuted"
-    if upper < PORT_GAIN_POINTS and placebo_holds:
+    if upper < PORT_GAIN_POINTS and seeds_agree:
         return "supported"
-    if upper < 0 and placebo_holds:
+    if upper < 0 and seeds_agree:
         return "small gain"
     return "partly supported"
 
 
-def decisions(*, table: pl.DataFrame, edge: dict[str, float], rows: pl.DataFrame) -> None:
-    """Print the placebo rule and the verdict."""
+def decisions(*, table: pl.DataFrame, edge: dict[str, float], seeds: pl.DataFrame) -> None:
+    """Print the seed check and the verdict."""
     overall = table.filter(
         (pl.col("metric") == "score")
         & (pl.col("scope") == "all rows")
         & (pl.col("blocks_kind") == "14-day block")
     ).row(0, named=True)
-    headline = rows.filter(pl.col("headline"))
     change = overall["change"]
-    if "score_e666" in headline.columns and "score_P" in headline.columns:
-        placebo = e742.mean_of(headline["score_P"] - headline["score_e666"])
-        holds = abs(placebo) < PLACEBO_SHARE * abs(change)
-        print(
-            f"\nPlacebo rule: |P - 666| = {abs(placebo):.4f}, |S - I| = {abs(change):.4f}; "
-            f"separable from training noise: {holds}"
-        )
-    else:
-        holds = False
-        print("\nPlacebo rule: arm P or experiment 666 not scored; treated as failed")
+    signs = np.sign(seeds["change"].to_numpy())
+    agree = bool(seeds.height > 0 and (signs == np.sign(change)).all())
+    print(
+        f"\nSeed check: overall arm S minus arm I {change:+.4f}; per seed "
+        + ", ".join(f"{int(r['seed'])}: {r['change']:+.4f}" for r in seeds.iter_rows(named=True))
+        + f"; every seed has the overall sign: {agree}"
+    )
     label = verdict(
         fall=edge["fall"],
         edge_upper=edge["edge_upper"],
         upper=overall["upper"],
-        placebo_holds=holds,
+        seeds_agree=agree,
     )
     print(
         f"Verdict (first match wins): F {edge['fall']:.1f}% (rule {EDGE_RULE_FALL_PCT:.0f}%), "
         f"edge-excess upper {edge['edge_upper']:+.3f}, U {overall['upper']:+.4f} (guard "
-        f"+{GUARD_POINTS}, porting gain {PORT_GAIN_POINTS}), placebo holds {holds}: {label}",
+        f"+{GUARD_POINTS}, porting gain {PORT_GAIN_POINTS}), seeds agree {agree}: {label}",
         flush=True,
     )
-    if not holds:
-        print(
-            "the skill change is not separable from training noise; the skill claim is "
-            "inconclusive whatever its interval"
-        )
+    if not agree:
+        print("the skill change is not separable from seed noise; the skill claim is not made")
 
 
 def absolute_tables(*, rows: pl.DataFrame, arms: list[str]) -> None:
@@ -557,7 +662,7 @@ def main() -> None:
     )
     absolute_tables(rows=rows, arms=list(others))
     table = contrasts(rows=rows, resamples=args.resamples, workers=args.workers)
-    seed_scores(
+    seeds = seed_scores(
         rows=rows,
         fit_dirs={
             "I": e742_paths.fit_dir(arm="I"),
@@ -566,7 +671,7 @@ def main() -> None:
             "e666": common.FIT_DIR / "solar",
         },
     )
-    decisions(table=table, edge=edge, rows=rows)
+    decisions(table=table, edge=edge, seeds=seeds)
 
 
 if __name__ == "__main__":

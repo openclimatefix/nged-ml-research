@@ -6,9 +6,11 @@
 #
 # The phases, in order: synthetic, inputs_S, fit_S, export_S, score, charts. Before a phase
 # starts, the script checks for <data folder>/review_markers/<phase>.ok and refuses to start the
-# phase without it (exit 5). Before the full run it also checks that experiment 742's arm I and arm
-# P exports and fit files exist, and refuses to start without them (exit 7), because experiment 743
-# reads them as its benchmark and never refits them. Before the GPU phase it waits until
+# phase without it (exit 5). Before the full run it also checks that experiment 742 has finished
+# (its run log ends a run with "run_e00742.sh: every phase finished", and its private labels, its
+# six arm I input files, and its arm I and arm P exports and 12 fit files each exist), and refuses
+# to start without them (exit 7), because experiment 743 reads them as its benchmark and never
+# refits them. Before the GPU phase it waits until
 # `nvidia-smi` lists no compute process, re-checking every 60 s for up to 6 hours, and exits with
 # code 4 if the GPU stays busy, or with code 6 if `nvidia-smi` itself fails. A failed phase exits
 # with code 3. Each phase appends one line (phase, device, start and end in UTC, seconds, peak
@@ -49,6 +51,7 @@ SLUG="00743-solar-backtest-with-mean-preserving-spline-cloudiness"
 CORES="8-15"
 
 : "${DATA_PATH_INTERNAL:?set DATA_PATH_INTERNAL to the internal data folder}"
+export DATA_PATH_INTERNAL
 export NGED_S3_BUCKET_URL="${NGED_S3_BUCKET_URL:-https://example.com}"
 export NGED_S3_BUCKET_ACCESS_KEY="${NGED_S3_BUCKET_ACCESS_KEY:-dummy}"
 export NGED_S3_BUCKET_SECRET="${NGED_S3_BUCKET_SECRET:-dummy}"
@@ -85,6 +88,12 @@ else
     SCORE=(--workers 8)
     CHART=()
     E742_DATA="$DATA_PATH_INTERNAL/ml-experiments/00742-solar-backtest-with-interpolated-cloudiness"
+    if ! grep -qx "run_e00742.sh: every phase finished" "$E742_DATA/run_log.txt" 2>/dev/null \
+        || [[ ! -f "$E742_DATA/private/labels.json" ]] \
+        || [[ "$(ls "$E742_DATA/solar_inputs/I"/*.parquet 2>/dev/null | wc -l)" -ne 6 ]]; then
+        echo "run_e00743.sh: experiment 742 has not finished (run log, labels, or arm I inputs); stopping" >&2
+        exit 7
+    fi
     for arm in I P; do
         if [[ ! -f "$E742_DATA/export/$arm/solar.parquet" ]] \
             || [[ "$(ls "$E742_DATA/fits/$arm"/refit=*_seed=*.parquet 2>/dev/null | wc -l)" -ne 12 ]]; then

@@ -14,7 +14,7 @@ import os
 from pathlib import Path
 from typing import Final
 
-import e00742_common as e742
+import e00742_common as e742  # ty: ignore[unresolved-import]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 SLUG: Final[str] = "00743-solar-backtest-with-mean-preserving-spline-cloudiness"

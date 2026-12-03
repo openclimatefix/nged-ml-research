@@ -21,7 +21,7 @@ os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 
 import e00666_common as common
 import e00666_export as old
-import e00742_export as e742
+import e00742_export as e742  # ty: ignore[unresolved-import]
 import e00743_common as paths
 import polars as pl
 from studies.pv_dataset import pv_sites

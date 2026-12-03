@@ -11,8 +11,12 @@ the native value. The script asserts, and prints the numbers behind each asserti
 3. on the 3-hour windows, the mean absolute change of the clear-sky index across a window edge is
    no larger than inside a window (production's upsampler and experiment 666's spreading are
    printed beside it), and the same holds on the 6-hour windows and across lead 144 h;
-4. a member with one nearly dark window between bright windows makes the spline dip below zero;
-   the bound clips it, the window keeps its mean, and the clipped count is positive;
+4. a member with one nearly dark window between bright windows makes the quadratic spline dip
+   below zero; the quadratic programme keeps every half-hour non-negative and every window's mean,
+   its index has at most half the edge excess of clip-and-shift at the bound window's edges, and a
+   second member whose spline stays positive keeps its quadratic spline; (4b) on random segments,
+   a quarter of them with two neighbouring windows of zero mean, the active-set method reaches
+   SLSQP's optimum;
 5. a window whose clear-sky mean is below the floor keeps a constant clear-sky index
    (G x C_h / Cbar), and a window with no sunlight keeps the constant G;
 6. a missing window stays missing, and the half-hours before it do not change when the values
@@ -20,7 +24,9 @@ the native value. The script asserts, and prints the numbers behind each asserti
 7. two runs passed together give each run the result it gets alone;
 8. where two 3-hour windows give way to two 6-hour windows in daylight, the index changes by at
    most twice its mean change inside the windows (lead 144 h of a 00 UTC run is midnight, so the
-   synthetic run cannot test this).
+   synthetic run cannot test this);
+9. a night between two 6-hour windows that both pass the floor ends the spline: the second
+   window's values do not change when the first window's mean changes.
 
 It then draws two charts to `<data folder>/charts/spline/`: the clear-sky index of three members on
 the synthetic run (truth, production's upsampler, and the spline) on one day of 3-hour windows and
@@ -48,9 +54,9 @@ os.environ.setdefault("NGED_S3_BUCKET_SECRET", "dummy")
 import altair as alt
 import e00666_common as common
 import e00666_solar_inputs as old
-import e00742_charts as charts742
-import e00742_solar_inputs as e742
-import e00742_synthetic_check as synthetic
+import e00742_charts as charts742  # ty: ignore[unresolved-import]
+import e00742_solar_inputs as e742  # ty: ignore[unresolved-import]
+import e00742_synthetic_check as synthetic  # ty: ignore[unresolved-import]
 import e00743_common as paths
 import e00743_solar_inputs as inputs
 import e00743_spline as spline
@@ -58,6 +64,7 @@ import ml_core.features._radiation as radiation
 import numpy as np
 import plotting.ocf_theme as ocf
 import polars as pl
+from scipy import optimize
 from studies.pv_dataset import pv_sites
 
 from studies import charts
@@ -84,6 +91,8 @@ EDGE_TOLERANCE: Final[float] = 0.1
 """The spline's edge-minus-inside change may exceed the truth's by this share of the truth's inside
 change: on a smooth day the edge change is then no larger than the inside change, up to rounding of
 the discrete half-hour grid."""
+QP_CASES: Final[int] = 200
+"""Random segments on which check 4b compares the active-set method with SLSQP."""
 EDGE_HOURS_3: Final[list[float]] = [6.0, 9.0, 12.0, 15.0, 18.0]
 EDGE_HOURS_6: Final[list[float]] = [6.0, 12.0, 18.0]
 
@@ -234,33 +243,166 @@ def simple_run(*, native_means: list[float], clear: list[float]) -> spline.Splin
     )
 
 
-def check_bounds_floor_gaps() -> None:
-    """Run checks 4 to 7 on small hand-made runs."""
+def clip_and_shift(*, csi: np.ndarray, target: float) -> np.ndarray:
+    """Return one window's CSI clipped at zero and shifted to keep its mean (equal weights).
+
+    The rule this experiment's plan first used, kept here only as the comparator of check 4.
+    """
+    out = csi.copy()
+    fixed = np.zeros(len(out), dtype=bool)
+    while (out[~fixed] < 0).any():
+        fixed |= out < 0
+        out[fixed] = 0.0
+        out[~fixed] += target - out.sum() / len(out)
+    return out
+
+
+def edge_excess_at(*, csi: np.ndarray, edge: int) -> float:
+    """Return the CSI change across half-hour `edge` minus the mean change either side of it."""
+    change = np.abs(np.diff(csi))
+    return float(change[edge - 1] - (change[edge - 2] + change[edge]) / 2)
+
+
+def check_bound() -> None:
+    """Run check 4: a dark window forces the bound; means stay exact and no step appears."""
     clear = [300.0, 700.0, 800.0, 700.0, 300.0]
-    dark = simple_run(native_means=[250.0, 600.0, 5.0, 600.0, 250.0], clear=clear)
+    means_w = np.array([250.0, 600.0, 5.0, 600.0, 250.0])
+    bright = np.array([250.0, 600.0, 650.0, 600.0, 250.0])
+    dark = spline.mean_preserving_spline(
+        window_start_hours=np.arange(5) * 3.0,
+        window_end_hours=np.arange(1, 6) * 3.0,
+        native=np.column_stack([means_w, bright]),
+        window_of=np.repeat(np.arange(5), 6),
+        middle_hours=np.arange(30) * 0.5 + 0.25,
+        clear_sky=np.repeat(np.asarray(clear), 6),
+    )
     unbounded = spline.segment_system(
         widths=np.full(5, 3.0),
         positions=[np.arange(6) * 0.5 + 0.25] * 5,
         weights=[np.full(6, 1 / 6)] * 5,
     )
-    rhs = np.zeros(15)
-    rhs[:5] = np.array([250.0, 600.0, 5.0, 600.0, 250.0]) / np.asarray(clear)
+    rhs = np.zeros((15, 2))
+    rhs[:5] = np.column_stack([means_w, bright]) / np.asarray(clear)[:, None]
     coefficients = np.linalg.solve(unbounded, rhs)
     x = np.arange(6) * 0.5 + 0.25
-    raw_min = float((coefficients[6] * x**2 + coefficients[7] * x + coefficients[8]).min())
-    means = dark.values[:, 0].reshape(5, 6).mean(axis=1)
-    error = float(np.abs(means - [250.0, 600.0, 5.0, 600.0, 250.0]).max())
+    raw = np.concatenate(
+        [
+            coefficients[3 * j, 0] * x**2
+            + coefficients[3 * j + 1, 0] * x
+            + coefficients[3 * j + 2, 0]
+            for j in range(5)
+        ]
+    )
+    raw_bright = np.concatenate(
+        [
+            coefficients[3 * j, 1] * x**2
+            + coefficients[3 * j + 1, 1] * x
+            + coefficients[3 * j + 2, 1]
+            for j in range(5)
+        ]
+    )
+    shifted = raw.copy()
+    shifted[12:18] = clip_and_shift(csi=raw[12:18], target=means_w[2] / clear[2])
+    values = dark.values[:, 0]
+    csi = values / np.repeat(np.asarray(clear), 6)
+    error = float(np.abs(values.reshape(5, 6).mean(axis=1) - means_w).max())
+    excess_qp = max(edge_excess_at(csi=csi, edge=12), edge_excess_at(csi=csi, edge=18))
+    excess_shift = max(edge_excess_at(csi=shifted, edge=12), edge_excess_at(csi=shifted, edge=18))
+    bright_error = float(
+        np.abs(dark.values[:, 1] - raw_bright * np.repeat(np.asarray(clear), 6)).max()
+    )
     print(
-        f"4. dark window: unbounded spline's smallest index {raw_min:.3f}; after the bound "
-        f"smallest half-hour {dark.values.min():.3g} W/m2, window means kept to {error:.1e} "
-        f"W/m2, {dark.clipped} window clipped",
+        f"4. dark window: the quadratic spline's smallest index {raw.min():.3f}; with the bound "
+        f"the smallest half-hour is {values.min():.3g} W/m2, window means kept to {error:.1e} "
+        f"W/m2, {dark.clipped} window and {dark.bounded_segments} segment bound; the largest "
+        f"index excess at the bound window's edges is {excess_qp:+.4f} (clip-and-shift "
+        f"{excess_shift:+.4f}); the unbounded member differs from its quadratic spline by "
+        f"{bright_error:.1e} W/m2",
         flush=True,
     )
-    assert raw_min < 0, "the case does not make the spline dip below zero"
-    assert dark.values.min() >= 0, "the bound left a negative half-hour"
+    assert raw.min() < 0, "the case does not make the spline dip below zero"
+    assert values.min() >= 0, "the bound left a negative half-hour"
     assert error < 1e-9, "the bound changed a window's mean"
     assert dark.clipped == 1, "the clipped count is wrong"
+    assert dark.bounded_segments == 1, "the bounded segment count is wrong"
+    assert excess_qp < 0.5 * excess_shift, "the bound window still steps at its edges"
+    assert bright_error < 1e-9, "a member whose spline stays positive was changed"
+    check_programme_optimal()
 
+
+def check_programme_optimal() -> None:
+    """Run check 4b: the active-set method matches a general solver on random segments."""
+    rng = np.random.default_rng(seed=743)
+    worst_gap = worst_mean = 0.0
+    for case in range(QP_CASES):
+        n_windows = int(rng.integers(2, 7))
+        n = 6 * n_windows
+        clear = np.abs(rng.normal(500.0, 200.0, n))
+        clear[: int(rng.integers(0, 3))] = 0.0
+        window_index = np.repeat(np.arange(n_windows), 6)
+        weights = clear / np.bincount(window_index, weights=clear)[window_index]
+        targets = rng.uniform(0.0, 1.0, n_windows)
+        dim = int(rng.integers(n_windows))
+        targets[dim] = rng.uniform(0.0, 0.02)
+        if case % 4 == 0:
+            # Two neighbouring windows with no shortwave: every bound on them binds at once.
+            targets[dim : dim + 2] = 0.0
+        sunlit = clear > 0
+        csi = spline.minimum_curvature(
+            targets=targets, window_index=window_index, weights=weights, sunlit=sunlit
+        )
+        difference = np.diff(np.eye(n), n=2, axis=0)
+        means = np.zeros((n_windows, n))
+        means[window_index, np.arange(n)] = weights
+        reference = optimize.minimize(
+            lambda v, d=difference: float(((d @ v) ** 2).sum()),
+            targets[window_index],
+            jac=lambda v, d=difference: 2 * d.T @ (d @ v),
+            method="SLSQP",
+            constraints=[
+                {"type": "eq", "fun": lambda v, a=means, t=targets: a @ v - t},
+                {"type": "ineq", "fun": lambda v, s=sunlit: v[s]},
+            ],
+            options={"ftol": 1e-14, "maxiter": 1000},
+        )
+        mine = float(((difference @ csi) ** 2).sum())
+        worst_gap = max(worst_gap, (mine - reference.fun) / max(reference.fun, 1e-12))
+        worst_mean = max(worst_mean, float(np.abs(means @ csi - targets).max()))
+        assert csi[sunlit].min() >= 0, "the programme left a negative sunlit half-hour"
+    print(
+        f"4b. on {QP_CASES} random segments the active-set method's curvature exceeds SLSQP's by "
+        f"at most {worst_gap:.1e} (relative); means kept to {worst_mean:.1e}",
+        flush=True,
+    )
+    assert worst_gap < 1e-6, "the active-set method is not optimal"
+    assert worst_mean < 1e-9, "the programme changed a window's mean"
+
+
+def check_night_break() -> None:
+    """Run check 9: a spline does not cross a night between two windows that pass the floor."""
+    middle = np.arange(24) * 0.5 + 0.25
+    clear_h = np.where(middle < 3.0, 300.0 * (3.0 - middle) / 3.0, 0.0)
+    clear_h += np.where(middle > 9.0, 300.0 * (middle - 9.0) / 3.0, 0.0)
+    clear_h = np.where((middle > 3.0) & (middle < 9.0), 0.0, clear_h)
+
+    def run(first: float) -> spline.SplineResult:
+        return spline.mean_preserving_spline(
+            window_start_hours=np.array([0.0, 6.0]),
+            window_end_hours=np.array([6.0, 12.0]),
+            native=np.array([[first], [60.0]]),
+            window_of=np.repeat(np.arange(2), 12),
+            middle_hours=middle,
+            clear_sky=clear_h,
+        )
+
+    one, two = run(40.0), run(5.0)
+    assert one.spline_windows == 2, "the case's windows do not pass the floor"
+    assert np.array_equal(one.values[12:], two.values[12:]), "a spline crossed the night"
+    print("9. a night between two windows that pass the floor ends the spline", flush=True)
+
+
+def check_bounds_floor_gaps() -> None:
+    """Run checks 5 to 7 on small hand-made runs."""
     floor = simple_run(native_means=[10.0, 400.0, 500.0, 3.0], clear=[8.0, 600.0, 700.0, 0.0])
     dawn = floor.values[:6, 0]
     night = floor.values[18:, 0]
@@ -326,7 +468,8 @@ def check_width_change() -> None:
     start, end = np.array([0.0, 3.0, 6.0, 12.0]), np.array([3.0, 6.0, 12.0, 18.0])
     middle = np.arange(36) * 0.5 + 0.25
     clear_h = 900.0 * np.sin(np.pi * middle / 18.0)
-    index = 0.4 + 0.3 * np.sin(2 * np.pi * middle / 20.0)
+    # The index stays high enough that the quadratic spline never needs the bound.
+    index = 0.6 + 0.3 * np.sin(2 * np.pi * middle / 20.0)
     window_of = np.searchsorted(end, middle)
     native_w = np.array([(index * clear_h)[window_of == j].mean() for j in range(4)])
     widths = spline.mean_preserving_spline(
@@ -346,6 +489,7 @@ def check_width_change() -> None:
         f"inside the windows {inside:.4f} (truth {float(np.abs(np.diff(index)).mean()):.4f})",
         flush=True,
     )
+    assert widths.bounded_segments == 0, "the case tests the bound, not the quadratic spline"
     assert at_switch <= 2 * inside, "the spline steps where the window width changes"
 
 
@@ -504,8 +648,10 @@ def main() -> None:
     args = parser.parse_args()
     check_attributes()
     series = check_synthetic()
+    check_bound()
     check_bounds_floor_gaps()
     check_width_change()
+    check_night_break()
     folder = paths.CHART_DIR / "spline"
     charts742.save(
         folder=folder,
