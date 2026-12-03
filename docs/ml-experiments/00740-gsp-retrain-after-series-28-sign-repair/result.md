@@ -14,7 +14,9 @@ size: >-
   fine-tuned networks (2 arms, 12 folds, 2 seeds each), the stored forecasts, and a production
   bundle, and it rebuilds the pre-training, fine-tuning, and test matrices per arm; (2) one design
   is defensible, because the question fixes the network and the folds; (3) it spans the import
-  closure of experiment 669, whose callers cannot be named without searching; (4) it touches no
+  closure of experiment 669 (experiments 87, 397, 410, 418, 422, 428, 437, 448, 510, 511, 545, 558,
+  559, 560, 562, 565, 568, 569, 572, 574, 591, 611, 622, and 633), whose callers cannot be named
+  without searching; (4) it touches no
   serving path and no degradation rule; (5) it changes no contract. One Opus code review, one
   Sonnet review of the write-up, one Sonnet prose review, and an audit if a trigger fires.
 hypothesis: >-
@@ -24,27 +26,33 @@ hypothesis: >-
   way the shared weights can learn behaviour common to both grid supply points, such as the
   response of demand and embedded solar output to the weather.
 prediction: >-
-  Written before any fit. Arm R has a lower CRPS than arm W on both series (C1 and C2 below zero),
-  by more than the margin derived from experiment 669's seed pairs. The prediction can fail: the
-  network's targets and lags are z-scored per series and its loss is symmetric, so the sign of one
-  series can make little difference to what it learns, and an equivalence result is the main
-  alternative.
+  Written before any fit. Arm R has a lower CRPS than arm W on both series (C1 and C2 below zero).
+  The mechanism is the shared weights. The lag statistics are pooled over both series, and the
+  encoders and mixer are shared with only an additive per-series embedding, so in arm W they must
+  learn D1's weather response with the opposite sign to D6's, and no weight symmetry maps W onto R.
+  Parts of the network are sign-equivariant (the per-series z-scored targets, the per-series offset,
+  the symmetric mixture loss, and the symmetric quantile levels), so the size of the gain is not
+  predicted. The prediction can fail, and an equivalence result is the main alternative.
 decision_rule: >-
   The threshold for adopting the retraining is zero, because the repaired tables exist and
-  retraining costs production nothing extra. Verdict map, written before the run, for C1 (R minus
-  W, CRPS, series 28, 12 folds): supported if the interval excludes zero in R's favour and each
-  per-seed pair (R seed 0 minus W seed 0, R seed 1 minus W seed 1) agrees in direction; equivalent
-  (the sign makes no difference to skill) if the interval lies inside the margin derived from
-  experiment 669's seed pairs; refuted if C1 favours W; inconclusive otherwise. C2 (series 27) is
-  read on the same map, and the hypothesis is fully supported only if C1 and C2 are both supported;
-  partly supported if only one is. The Bonferroni
-  family holds C1 and C2 (level 1 minus 0.05 over 2). The bootstrap uses the month blocks of
-  `studies.bootstrap`, so there are 12 blocks. Every margin and tolerance is computed before any fit
-  by the committed script `e00740_margins.py`, from experiment 669's own seed 0 against seed 1
-  forecasts, per series and per fold. The gate for arm W is that its gap to experiment 669's stored
-  forecasts is no larger than experiment 669's seed-pair gap, on all 12 folds. The bundle of phase B
-  is exported only if C1 does not favour W and arm R beats climatology and the manual heuristic over
-  the 12 folds.
+  retraining costs production nothing extra. Verdict map, written before the run, for each of C1 (R
+  minus W, CRPS, series 28, 12 folds) and C2 (the same for series 27): supported if the interval
+  excludes zero in R's favour and each per-seed pair (R seed 0 minus W seed 0, R seed 1 minus W seed
+  1) agrees in direction, which wins over equivalence because the threshold is zero; equivalent if
+  the interval includes zero and lies inside the margin; refuted if the interval excludes zero in
+  W's favour; inconclusive otherwise. The hypothesis is supported if C1 and C2 are both supported,
+  and partly supported if only one is. The Bonferroni family holds C1 and C2 (level 1 minus 0.05
+  over 2). The bootstrap uses the month blocks of `studies.bootstrap`, so there are 12 blocks, and
+  it is fed per-seed losses so that resampling carries training noise. The margin is computed on
+  the same metric and aggregation as C1 and C2, which is the 13-level CRPS over 12 folds: it is
+  arm R's own seed 0 against seed 1 difference, fixed as a rule before the fits, although the number
+  comes after them. The CAMS-zero check, which is prediction only, has its own tighter rule: a paired
+  interval over the 12 months on the same networks, with no seed margin. The reproduction gate for
+  arm W is that its stored forecasts match experiment 669's to a maximum absolute quantile
+  difference of at most 1e-3 of capacity, per seed, on the 11 research levels, on all 12 folds;
+  experiment 669's own seed-pair gap, computed by `e00740_margins.py` before any fit, sizes an
+  explained miss only. The bundle of phase B is exported only if C1 does not favour W and arm R
+  beats climatology and the manual heuristic over the 12 folds.
 benchmark: >-
   Arm W (the network trained on the wrong sign of series 28, a reproduction of experiment 669),
   month by half-hour climatology, and the production manual heuristic. Reference for the
@@ -113,12 +121,20 @@ figures.
 - **Which audit triggers fired**, and how each finding was triaged.
 - **The margins and the reproduction gate**, from `e00740_margins.py`, and arm W against experiment
   669's stored forecasts on all 12 folds.
-- **The isolation asserts**: the R and W state files have different hashes, and D1's `target_mean`
-  has opposite signs in the two arms.
-- **The equality test**: arm R's series 28 equals the rebuilt cleaned table on every key, and arm W's
-  series 28 is its negation.
-- **The flag check**: the flags of experiment 398 do not depend on the sign (`substation_zero` and
-  `initial_analogue_noise`), and the number of dropped half-hours per fold.
+- **The isolation asserts**: a checks file per arm records `target_mean`, `target_std`, the lag
+  statistics, and the B1 statistics (which live only in `mr.base` and `CTX["stats"]`). D1's
+  `target_mean` has opposite signs in the two arms, and the 37-column standardiser is identical
+  across arms. After the arms' power is installed, D1's `clean_stack()` row has a positive mean in
+  arm R and a negative mean in arm W.
+- **The lag statistics and clipping**: the pooled lag mean and standard deviation, and the share of
+  D1's lags clipped at plus or minus 5, per arm per fold.
+- **The equality test**: arm R's series 28 is the exact negation of experiment 607's grid, and
+  equals the rebuilt cleaned table on every key where `drop_reason` is null.
+- **The flag check**: experiment 398's flag file holds only `substation_zero` for these series (855
+  flags at D1 and 1 at D6), which does not depend on the sign, and the number of dropped half-hours
+  per fold.
+- **The shared-cache check**: the hashes of the read-only shared weather caches are equal before
+  and after the run, and no path under `SHARED` changes.
 - **The leakage gate**: the `E00669_HIDE` run on one fold, and the origin-time test that every ENS
   run used was issued at or before the native origin and every lag reading is at or before the
   origin minus 3.5 hours.
@@ -166,22 +182,46 @@ figures.
 - **Origin.** The network runs at its own 09:00 UTC origin (the 00Z run plus 9 hours), and the
   output is relabelled to 12:00 UTC. Every input read at 09:00 was available at 12:00.
 - **The arms differ only in the sign of series 28.** Arm W takes experiment 607's observed-power
-  grid as stored, which holds NGED's old wrongly signed history. Arm R takes the same grid with
-  series 28 negated at every half-hour. All power in the folds predates 2026-11-25 08:30, so every
-  series-28 reading in the grid has the wrong sign. A test checks that arm R's series 28 equals the
-  rebuilt cleaned table on every key. Series 27 is identical in the two arms.
+  grid as stored, which holds NGED's old wrongly signed history. Arm R takes the exact negation of
+  series 28 in that grid. Experiment 607's grid holds 122,704 D1 readings and 125,117 D6 readings
+  and ends 2026-11-06 14:00, and all of them predate 2026-11-25 08:30. Series 27 is identical in the
+  two arms. Power enters the code only through `common.OBSERVED_PATH`, then
+  `fd._series_and_arrays()` (cached per process), then `clean_stack`. `k633.redirect()`
+  (`e00633_common.py`) resets `OBSERVED_PATH` to experiment 607's file on every call, and
+  `e00669_fold.py`, `e00669_testrows.py`, and `e00669_score.py` all call it. The per-arm wrapper
+  therefore patches `k633.redirect` (or `k633.E607`) for each arm before any import loads the
+  arrays, and asserts after the install that D1's `clean_stack()` row has a positive mean in arm R
+  and a negative mean in arm W.
+- **Why the sign can matter to this network.** The lag statistics are not per series: `lag_stats`
+  (`e00572_lags.py`) returns one mean and standard deviation per lag, pooled over both series. On
+  experiment 607's history, arm W's pooled lag mean is 0.042 and standard deviation 0.430, against
+  0.178 and 0.393 for arm R. The missing-lag code 0 (30% lag dropout) sits between D1 (-0.14) and
+  D6 (+0.22) in arm W, and near both in arm R. D1's lag z-score runs from -3.1 to 3.8 in arm W and
+  from -4.7 to 2.8 in arm R, so the plus or minus 5 clip differs. The encoders and mixer are shared,
+  use GELU (which is not an odd function), and have only an additive per-series embedding
+  (`e00591_model.py`), so in arm W they must learn D1's weather response with the opposite sign to
+  D6's, and no weight symmetry maps arm W onto arm R. Four parts are sign-equivariant: the
+  per-series z-scored targets (`e00428_data.py`), the per-series offset (`e00574_model.py`), the
+  symmetric mixture loss, and the symmetric quantile levels. The pooled lag statistics, the shared
+  weights, and the clip are the routes through which the hypothesis can hold. The page logs the lag
+  statistics and the share of D1's lags clipped, per arm per fold.
 
 ### Training regime
 
-- **Data facts that the plan rests on, checked on 2026-12-03.** Before the change, series 27 is
-  identical in the old raw table and the rebuilt tables (126,173 readings), and series 28's 124,711
-  readings are exactly the negation of the rebuilt values (1,107 of them are zero, so equal too).
+- **Data facts that the plan rests on, checked on 2026-12-03.** The rebuilt table has 1,107 extra
+  D1 rows and 156 extra D6 rows beyond experiment 607's grid, all zeros with a non-null
+  `drop_reason`, and its time column is `time`, not `valid_time`. On the shared keys the values
+  match exactly, with D1 negated. Before the change, series 27 is identical in the old raw table and
+  the rebuilt tables, and series 28's 124,711 readings in the old raw table are exactly the negation
+  of the rebuilt values.
 - **Schedule.** The full recipe of experiment 669, unchanged: ERA5 and CAMS pre-training on
   pseudo-runs ending 2026-07-31, a step 2 with a fresh mixer of seed 12345 and frozen encoders, and
   a fine-tune with a 90-day half-life on the 730 days before the cut-off, with targets ending 3.5
   hours before it, a 3-day embargo, and 30% lag dropout (15% of those days mask only the day lag).
   Pre-training and step 2 run per fold and per seed, so the experiment runs 48 of each and 48
-  fine-tunes. The pre-training rows are rebuilt per arm with series 28's sign per arm.
+  fine-tunes. The pre-training rows need no per-arm rebuild of weather, because their targets come
+  from the cleaned arrays (`e00448_run.py`) and the experiment 633 caches hold weather only. Those
+  caches are shared read-only, and their hashes are asserted before and after the run.
 - **Folds.** Experiment 669's 12 monthly folds, 2025-11 to 2026-10, each refit on the first of the
   month, with daily origins at 12:00 UTC and a 14-day horizon. The fits are 2 arms, 12 folds, and 2
   seeds (0 and 1), and the seeds are averaged quantile by quantile and sorted. No input extension is
@@ -194,29 +234,38 @@ figures.
   `e00669_common.py` reads it at import. Otherwise the shared work folder, the pre-trained, step-2,
   model, and statistics files keyed only by month and seed (skipped when present), the `raw_test`
   files (the test-row script skips existing files and asserts 365 origins), and the `prep418.RAW_DIR`
-  symlinks to experiment 564's `raw_pretrain` would be shared between arms. Every cache path that
-  `e00669_fold.install` points at experiment 633's shared folders (`SUMMARY_DIR`, `RAW_DIR`,
-  `W560`, `TRAILING_DIR`), and the cache of `e00560_data.raw_table`, is redirected per arm into this
-  experiment's data folder, because `raw_table` silently loads an existing cache of the wrong
-  length. The expected-weather tables hold weather and calendar columns only, so they carry no sign.
-  Asserts show that the R and W state files have different hashes and that D1's `target_mean` has
-  opposite signs in the two arms.
+  symlinks to experiment 564's `raw_pretrain` would be shared between arms. Every cache that holds
+  power, and the cache of `e00560_data.raw_table`, is redirected per arm into this experiment's data
+  folder, because `raw_table` silently loads an existing cache of the wrong length. The main check
+  is the checks file of statistics (above), not a state-file hash, because any two GPU runs differ.
+  `k.SHARED` ignores `E00669_ROOT`, so a per-arm scorer reads `ROOT/work/gsp/seed_preds`, and the
+  plan never reuses `e00669_score` (which reads `k.SHARED/gsps.parquet`) or `e00669_export` without
+  `--out` (which writes to `SHARED`). An assert shows that no path under `SHARED` changes.
 - **Cleaning.** Both arms keep experiment 669's flag file (experiment 398), so arm W changes nothing
-  from experiment 669's recipe. The flags (`substation_zero` and `initial_analogue_noise`) do not
-  depend on the sign, and the plan checks that. The page reports the number of dropped half-hours
-  per fold. The D15 and D18 cut does not apply, because both are Primaries.
+  from experiment 669's recipe. For series 27 and 28 the file holds only `substation_zero` flags (855
+  at D1 and 1 at D6), which do not depend on the sign, and the plan checks that. The page reports the
+  number of dropped half-hours per fold. The D15 and D18 cut does not apply, because both are
+  Primaries.
 - **Leakage guard.** The `E00669_HIDE=1` gate runs on one fold, as in experiment 669. A test asserts
   that every ENS run used was issued at or before the native origin, and that every lag reading is
   at or before the origin minus 3.5 hours.
 - **CAMS-free inference check.** Arm R is rescored on the 12 folds, prediction only, with the two
   previous-day CAMS columns fed as zeros, as experiment 704 did for the Primaries (production stores
-  no CAMS). Pre-registered: if the CRPS difference lies inside the margin that `e00740_margins.py`
-  derives, the production bundle uses zeros.
+  no CAMS). Pre-registered: if the paired interval of the CRPS difference over the 12 months, on the
+  same
+  networks, includes zero and lies inside a margin fixed before the check, the production bundle uses
+  zeros. The check uses no seed margin.
 - **Compute.** The estimate is about 2 GPU-process-hours (experiment 669 spent about 2 for both
   groups and 12 folds), with a stop line at 4. One GPU process uses 1 to 4 cores. Every run is inside
   a memory-capped `systemd-run` scope, with the cap set from the smoke test's measured peak. A "fits
   starting" line goes to the manager, and a per-phase time log records each job's device, start, and
   end.
+- **Guards and departures.** The code carries three cheap guards: a test that every attribute taken
+  from an imported module exists, a failure record that stores the exception message and traceback,
+  and a non-zero exit code for a failed chain that differs from the GPU-busy launcher's. The hash of
+  every edited reviewed script is recorded, and a re-check limited to the diff precedes its next run.
+  The smoke test runs every later stage on validation rows only. At the maintainer's request, Opus
+  writes and reviews the code, where the skill's default is Sonnet.
 - **Standing practices followed.** Monthly refits; cleaned data; every fitted model's state file and
   loss history saved in `data/ml-experiments/00740-gsp-retrain-after-series-28-sign-repair/`;
   stored forecasts of experiment 669 reused as the reference; the tails; loss plots; forecast
@@ -229,10 +278,17 @@ figures.
 ### Measurement
 
 - **Truth and rows.** Each arm is scored against truth in its own sign convention, which equals
-  scoring arm W's negated and re-sorted series-28 quantiles against the right-signed truth. The
-  right-signed truth is the rebuilt cleaned table for series 27 and 28. The scorer replaces the
-  old-sign `observed.parquet` read by the test rows' `y` and `e00669_score.observed`, and an assert
-  shows that arm R's D1 truth has a positive mean.
+  scoring arm W's negated and re-sorted series-28 quantiles against the right-signed truth. Arm W is
+  scored on experiment 607's grid plus the flags of experiment 398, and arm R on its negation, so
+  the rows are experiment 669's. The scorer reads no old-sign file other than that grid, and an
+  assert shows that arm R's D1 truth has a positive mean. Predictions are stored as Parquet in the
+  experiment's data folder, outside `experiment_store`, because `write_predictions` raises for valid
+  times at or after 2026-07-01. The fit code reads out only the 11 levels of `common.LEVELS`, so the
+  13 delivery levels are read out from the saved models in a separate pass. For the mean error and
+  the one-sided tails, W's D1 values are negated (q01 swaps with q99) before the arms are compared.
+  The expected scoring peak memory is below 1 GB: a month of 31 origins holds 31 x 672 leads x 2
+  series x 13 quantiles x 4 bytes, about 2.2 MB per seed, and the scorer streams one fold and one
+  seed at a time.
 - **Metrics.** Per series (27 and 28 separately) and arm: CRPS over the 13 delivery levels, the
   normalised MAE of the median, the MAE and the mean error of the median in MW, q05 to q95 coverage,
   and q01, q05, q95, and q99 coverage and pinball loss, by lead band (days 0 to 1, 1 to 3, 3 to 7, 7
@@ -247,22 +303,28 @@ figures.
   (`data/ml-experiments/00669-*/work/gsp/seed_preds/K_LG35_B1/*_s{0,1}.parquet`, a fraction of
   capacity) differ between seed 0 and seed 1 by a median absolute quantile difference of about 3.4
   points of capacity on D1 and 3.8 on D6 on 4 of the folds, and single-seed CRPS differences reach
-  0.30 to 0.42 points per month on D1. A fixed tolerance such as 0.3 or 0.5 points is therefore
-  smaller than the training noise. The committed script `e00740_margins.py` computes, before any fit
-  and per series and per fold, the quantile and CRPS gaps between experiment 669's two seeds. The
-  gate is that arm W's gap to experiment 669 (the median absolute quantile difference on the 11
-  research levels, and the CRPS of both) is no larger than that seed-pair gap on all 12 folds. The
-  equivalence margins of C1 and C2 and the CAMS-zero margin come from the same script. The scoring
-  code reads experiment 669's Parquet files directly, because `experiment_store.read_predictions`
-  raises on a different `row_set_id`. The page does not quote arm W numbers until the gate is
-  checked or the gap is explained.
+  0.30 to 0.42 points per month on D1, so a fixed tolerance of 0.3 or 0.5 points is smaller than
+  the training noise. The equivalence margin is therefore a rule fixed before the fits: arm R's own
+  seed 0 against seed 1 difference in 13-level CRPS, aggregated over the 12 folds as C1 and C2 are.
+  The number is read after the fits. The committed script `e00740_margins.py` computes, before any
+  fit, experiment 669's seed-pair gaps per series and per fold from its stored forecasts (11 levels,
+  which is not the same metric, so they size only an explained gate miss). Experiment 669's own
+  audit reproduced its 2026-03 GSP fold to 5e-6 of capacity, so the gate is strict: arm W matches
+  experiment 669's stored forecasts to a maximum absolute quantile difference of at most 1e-3 of
+  capacity, per seed, on the 11 levels, on all 12 folds. The scoring code reads experiment 669's
+  Parquet files directly, because `experiment_store.read_predictions` raises on a different
+  `row_set_id`. The page does not quote arm W numbers until the gate is checked or the gap is
+  explained.
 - **Planned contrasts.** A paired bootstrap through `experiment_store.losses_for_bootstrap` and
-  `studies.bootstrap.bootstrap_difference_at_level` uses the default month blocks (12 blocks) and a
-  Bonferroni correction over 2 contrasts. Each is also reported on the MAE of the median, for audit
+  `studies.bootstrap.bootstrap_difference_at_level` uses the default month blocks (12 blocks), a
+  Bonferroni correction over 2 contrasts, and per-seed losses (R seed 0 paired with W seed 0, and R
+  seed 1 with W seed 1), so that resampling carries training noise. Each is also reported on the
+  MAE of the median, for audit
   trigger 3, and each per-seed pair must agree in direction.
     - **C1 (verdict).** R minus W, CRPS, series 28, 12 folds.
     - **C2 (verdict, with C1).** R minus W, CRPS, series 27, 12 folds. Series 27's own data are
-      identical in both arms, so only the shared weights differ.
+      identical in both arms, so only the shared weights, the pooled lag statistics, and the clip
+      differ.
     - **Seed-noise reference (outside the family).** Seed 0 against seed 1 of arm R, per series,
       because the two-seed average keeps training noise out of the other intervals.
 - **Statistical caveat.** The 12 monthly blocks share one year, and the 2 series are 2 of the 4
@@ -287,12 +349,15 @@ new fit and no input extension are needed. It follows the bundle format 2 of [ex
 with the 13 delivery levels, a `model_release` field in the manifest, golden fixtures of every raw
 and standardised input and every output at 5 origins, and a reference check that reproduces the
 outputs with numpy, polars, and scipy only. A new exporter is needed, because this network has
-3.5-hour lags, 14 thermal-lag and solar-gain columns, the knot column, and a series embedding.
+3.5-hour lags, 14 thermal-lag and solar-gain columns, the knot column, and a series embedding. A
+prediction pass with arm R's root and sign captures the lag statistics and the `target_mean`, as
+`e00705_capture.py` does, and the bundle carries the pooled lag statistics.
 Nothing is pushed to nged-substation-forecast.
 
-**The bundle cannot fix three production gaps.** The network runs at a native 09:00 UTC origin that
+**The bundle cannot fix five production gaps.** The network runs at a native 09:00 UTC origin that
 is relabelled 12:00. Its 3.5-hour lags need power no older than 3.5 hours at run time. No rule exists
-for a late ECMWF run.
+for a late ECMWF run. The lag encoder needs expected-weather rows at the lag times. The 14
+thermal-lag and solar-gain columns need day 1 of earlier 00Z runs at serve time.
 
 ## Order of work
 
