@@ -42,9 +42,9 @@ covered by [reverse flow at the signed-MW Primaries](reverse-flow-at-signed-mw-p
   rebuild still holds the flipped series ([data-processing
   page](../data-processing.md#series-and-units)) (docs; data checked 2026-12-03).
 - **Re-read any earlier result that used series 28's sign.** These results were computed on the
-  flipped history. The list comes from a search of the write-ups for Bicker Fen, D1, and series 28,
-  plus two pages found by a reviewer, so a write-up that names only "the bulk and grid supply
-  points" may be missing:
+  flipped history. The list comes from a search of every write-up for Bicker Fen, D1, series 28,
+  "grid supply point", and "GSP", with each match read in context, so a write-up that refers to
+  Bicker Fen in other words may still be missing:
     - [Experiment 27](../00027-pvlive-lags-in-stage2-gsp-demand/result.md) found its "sign check
       failed": on summer middays its delta correlated with PV_Live at +0.45 at Bicker Fen and -0.26
       at Walpole.
@@ -67,23 +67,46 @@ covered by [reverse flow at the signed-MW Primaries](reverse-flow-at-signed-mw-p
       that it assumed the sign convention without checking it.
     - Experiments [3](../00003-era5-trained-stage1a-vs-ens-trained-demand/result.md),
       [5](../00005-lag-placement-stage1b-vs-stage2-demand/result.md),
+      [6](../00006-stage1a-demand-input-feature-sweep/result.md),
+      [8](../00008-lag-summaries-in-stage2-calibrator-demand/result.md),
+      [9](../00009-cams-trained-stage1a-vs-era5-trained-demand/result.md),
+      [11](../00011-school-term-and-return-to-work-columns-stage1a-demand/result.md),
+      [13](../00013-primary-demand-against-stored-baselines/result.md),
+      [14](../00014-cams-trained-stage1-with-stage0-ens-correction-demand/result.md),
+      [18](../00018-staged-chain-vs-n1-serving-latency-lag-anomalies-demand/result.md),
+      [21](../00021-error-correction-variants-bsp-gsp-demand/result.md),
+      [24](../00024-pooling-groupings-demand-xgboost/result.md),
+      [25](../00025-price-change-features-stage1-demand/result.md),
       [28](../00028-pvlive-forecast-in-stage2-gsp-demand/result.md),
+      [30](../00030-lagged-power-feature-sets-primary-demand/result.md),
+      [31](../00031-embedded-pv-features-primary-demand/result.md),
+      [32](../00032-substation-fingerprints-pooled-demand/result.md),
+      [33](../00033-best-guess-architecture-vs-production/result.md),
+      [34](../00034-retraining-cadence-and-cheap-proxies-demand/result.md),
+      [35](../00035-lead-weighted-quantile-blend-of-stored-models/result.md),
       [36](../00036-hierarchy-aware-bsp-gsp-forecasts/result.md),
+      [48](../00048-weekly-retraining-confirmation-and-extension-demand-generators/result.md),
+      [80](../00080-bm0-zero-base-margin-xgboost-quantile-models/result.md),
       [87](../00087-bg2-best-guess-assembled-with-drop-one-ablations/result.md),
+      [97](../00097-cal1-post-hoc-recalibration-of-bg2-quantiles-tails/result.md),
+      [102](../00102-simp1-simplifying-the-bg2-best-guess-before-production/result.md),
       [415](../00415-pooled-mixture-density-network-at-bulk-and-grid-supply-points/result.md),
       [426](../00426-mdn-neighbouring-primaries-graph-and-bottom-up-design/result.md),
       [475](../00475-recipe-on-bulk-and-grid-supply-points-against-pooled-plain-network/result.md),
       [564](../00564-pooled-primary-bsp-gsp-m2-reduced/result.md),
+      [570](../00570-price-encoder-part-1-known-answer-test-and-pretrained-stack/result.md),
       [619](../00619-bsp-gsp-lag-enabled-network-for-the-bake-off/result.md),
       [633](../00633-bakeoff-final-test-bg2-and-lag-enabled-bsp-gsp-network/result.md),
       [668](../00668-documentation-of-the-one-year-backtest-files-models-training-and-performance/result.md),
       [669](../00669-one-year-backtest-of-the-lag-network-at-bulk-and-grid-supply-points/result.md),
-      and [683](../00683-walk-forward-calibration-of-the-quantile-bands-in-the-one-year-backtest-files/result.md)
+      and
+      [683](../00683-walk-forward-calibration-of-the-quantile-bands-in-the-one-year-backtest-files/result.md)
       fit, score, or check the readings of Bicker Fen, one of the 4 bulk and grid supply points, and
       each carries an update note.
 
-  Whether each conclusion changes has not been checked (exp 3, 5, 27, 28, 36, 84, 87, 103, 386, 415,
-  426, 475, 506, 564, 604, 611, 619, 622, 629, 633, 668, 669, 683, 739; series 28; unchecked).
+  Whether each conclusion changes has not been checked (exp 3, 5, 6, 8, 9, 11, 13, 14, 18, 21, 24,
+  25, 27, 28, 30, 31, 32, 33, 34, 35, 36, 48, 80, 84, 87, 97, 102, 103, 386, 415, 426, 475, 506,
+  564, 570, 604, 611, 619, 622, 629, 633, 668, 669, 683, 739; series 28; unchecked).
 - **Series 28's hierarchy check could not catch the flip.** Skegness bulk supply point (series 2,
   D13) correlates negatively with series 28, which is equally consistent with either series being
   flipped. A sign check needs a reference that cannot be flipped
