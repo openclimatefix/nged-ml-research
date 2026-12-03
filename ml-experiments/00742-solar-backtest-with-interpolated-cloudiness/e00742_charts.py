@@ -1,0 +1,503 @@
+"""Draw experiment 742's charts: do the new inputs make the forecast smoother?
+
+Run after the full fits, the export, and `e00742_score.py` (chart 3 reads its `edge_profile.csv`).
+The charts go to `<data folder>/charts/` as SVG; copy them to the experiment's docs folder after
+looking at each rendered to PNG. All three charts follow the repository's anonymisation rule for
+NGED's metered generators: farms are "Solar farm A", "Solar farm B", and so on (the labels of
+`studies.pv_dataset.pv_sites`), power is a share of capacity with no megawatts, there is no
+generator name or id, and no axis or caption carries a calendar date (only "example day N" and
+hours UTC). Marks carry no accessibility text, because Vega would write each value into the SVG.
+
+**The rule for the example days, fixed before any chart was looked at.** The chart farm is the
+alphabetically first site (override with `--site`). A candidate day is a calendar day D from
+2025-11-02 to 2026-06-30 on which at least 95% of the farm's 32 observed half-hours that end between
+04:00 and 20:00 UTC are present. The day's clear-sky index k is the observed energy over those
+hours divided by the 90th percentile of that energy over the candidate days within 15 days of D.
+Rank the candidate days by k. Example day 1 (sunny) is the day at the 5/6 quantile of k, example
+day 2 (broken cloud) is the day at the 3/6 quantile, and example day 3 (overcast) is the day at the
+1/6 quantile. Example day 4 (broken cloud, second) is, among the candidate days whose k lies
+between the 1/3 and 2/3 quantiles, the day at the median of the mean absolute half-hour change of
+observed power between 08:00 and 16:00 UTC (the next in that order if it is example day 2).
+
+Chart 1: for each example day, the day-ahead q50 and q05-q95 band of experiments 666 and 742 (the
+forecast with origin 12:00 UTC on the previous day, from that day's 00 UTC run) over the observed
+power, with a rule at each of 09, 12, and 15 UTC. Chart 2: for the same runs, the 51 members'
+half-hour shortwave input (W/m2), as experiment 666 built it and as experiment 742 builds it, with
+the ensemble mean in bold. The chart recomputes both from the NWP store and asserts that the means
+equal the `ghi_mean` stored in each experiment's inputs. Chart 3: the mean absolute half-hour
+change in q50 by half-hour of day for both experiments and for observed power.
+
+    PYTHONPATH=ml-experiments/00666-*:ml-experiments/00742-* <python> e00742_charts.py [--site A]
+"""
+
+import argparse
+import os
+import subprocess
+from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
+from typing import Final
+
+os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
+
+import altair as alt
+import e00666_common as common
+import e00666_solar_inputs as old
+import e00742_common as paths
+import e00742_solar_inputs as new
+import numpy as np
+import plotting.ocf_theme as ocf
+import polars as pl
+from studies.pv_dataset import pv_sites
+
+from studies import charts
+
+HEADLINE_FIRST_DAY: Final[date] = date(2025, 11, 2)
+HEADLINE_LAST_DAY: Final[date] = date(2026, 6, 30)
+DAY_FIRST_HOUR: Final[float] = 4.0
+DAY_LAST_HOUR: Final[float] = 20.0
+MIN_PRESENT_SHARE: Final[float] = 0.95
+REFERENCE_WINDOW_DAYS: Final[int] = 15
+EDGE_HOURS: Final[tuple[int, ...]] = (9, 12, 15)
+ARM_LABELS: Final[dict[str, str]] = {
+    "e666": "Experiment 666 (before)",
+    "e742": "Experiment 742 (after)",
+    "observed": "Observed power",
+}
+ARM_COLOURS: Final[dict[str, str]] = {
+    "e666": ocf.BRAND_ORANGE,
+    "e742": ocf.DATA_BLUE,
+    "observed": ocf.BLACK_1,
+}
+BAND_COLOURS: Final[dict[str, str]] = {
+    "e666": ocf.BRAND_ORANGE_LIGHT,
+    "e742": ocf.DATA_BLUE_LIGHT,
+}
+PANEL_HEIGHT_PX: Final[int] = 150
+SHOWN_MEMBERS: Final[tuple[int, ...]] = tuple(range(0, 51, 6))
+DAY_NAMES: Final[tuple[str, ...]] = ("sunny", "broken cloud", "overcast", "broken cloud, second")
+
+
+def hour_axis(*, domain: tuple[float, float], values: list[int]) -> alt.X:
+    """Return the x encoding of an hour-of-day axis with human divisions."""
+    return alt.X(
+        "hour:Q",
+        title="Hour of day (UTC), at the end of the half-hour",
+        scale=alt.Scale(domain=list(domain), nice=False),
+        axis=alt.Axis(values=values),
+    )
+
+
+def hours_of(*, column: str = "valid_time") -> pl.Expr:
+    """Return the hour of day at the end of the half-hour as a number."""
+    return (
+        pl.col(column).dt.hour().cast(pl.Float64)
+        + pl.col(column).dt.minute().cast(pl.Float64) / 60.0
+    )
+
+
+def observed_fraction(*, row: dict) -> pl.DataFrame:
+    """Return the farm's observed power as a share of capacity, with its valid time."""
+    return (
+        pl.read_parquet(common.OUTPUT_DIR / "ground_truth_solar.parquet")
+        .filter(pl.col("time_series_id") == row["time_series_id"])
+        .select(
+            "valid_time", observed=pl.col("power").cast(pl.Float64) / row["effective_capacity_mw"]
+        )
+    )
+
+
+def choose_days(*, observed: pl.DataFrame) -> list[date]:
+    """Return the four example days by the rule in the module docstring."""
+    hour = hours_of()
+    daily = (
+        observed.filter(hour.is_between(DAY_FIRST_HOUR + 0.5, DAY_LAST_HOUR))
+        .with_columns(day=pl.col("valid_time").dt.date())
+        .group_by("day")
+        .agg(present=pl.col("observed").drop_nulls().len(), energy=pl.col("observed").sum())
+        .filter(
+            (pl.col("present") >= MIN_PRESENT_SHARE * 32)
+            & pl.col("day").is_between(HEADLINE_FIRST_DAY, HEADLINE_LAST_DAY)
+        )
+        .sort("day")
+    )
+    days = daily["day"].to_list()
+    energy = daily["energy"].to_numpy()
+    reference = np.array(
+        [
+            np.quantile(
+                energy[[abs((other - day).days) <= REFERENCE_WINDOW_DAYS for other in days]], 0.9
+            )
+            for day in days
+        ]
+    )
+    index = energy / reference
+    order = np.argsort(index, kind="stable")
+    n = len(order)
+
+    def at_quantile(q: float) -> int:
+        return int(order[round(q * (n - 1))])
+
+    picked = [at_quantile(5 / 6), at_quantile(3 / 6), at_quantile(1 / 6)]
+    variability = (
+        observed.filter(hour.is_between(8.0, 16.0))
+        .with_columns(day=pl.col("valid_time").dt.date(), step=pl.col("observed").diff().abs())
+        .group_by("day")
+        .agg(change=pl.col("step").mean())
+    )
+    change = np.array(
+        [float(variability.filter(pl.col("day") == day)["change"].item() or 0.0) for day in days]
+    )
+    middle = list(order[round(n / 3) : round(2 * n / 3)])
+    by_change = sorted(middle, key=lambda i: change[i])
+    position = (len(by_change) - 1) // 2
+    fourth = by_change[position]
+    if fourth == picked[1]:
+        fourth = by_change[position + 1]
+    picked.append(int(fourth))
+    for name, i in zip(DAY_NAMES, picked, strict=True):
+        print(f"example day ({name}): clear-sky index {index[i]:.2f}", flush=True)
+    return [days[i] for i in picked]
+
+
+def forecast_day(*, row: dict, day: date, frames: dict[str, pl.DataFrame]) -> pl.DataFrame:
+    """Return the day-ahead quantiles of both files for `day`, in shares of capacity, by hour."""
+    origin = datetime(day.year, day.month, day.day, 12, tzinfo=UTC) - timedelta(days=1)
+    start = datetime(day.year, day.month, day.day, tzinfo=UTC)
+    pieces = []
+    for arm, frame in frames.items():
+        pieces.append(
+            frame.filter(
+                (pl.col("time_series_id") == row["time_series_id"])
+                & (pl.col("power_fcst_init_time") == origin)
+                & (pl.col("valid_time") > start + timedelta(hours=DAY_FIRST_HOUR))
+                & (pl.col("valid_time") <= start + timedelta(hours=DAY_LAST_HOUR))
+            ).select(
+                arm=pl.lit(arm),
+                hour=hours_of(),
+                **{
+                    q: pl.col(q).cast(pl.Float64) / row["effective_capacity_mw"]
+                    for q in ("q05", "q50", "q95")
+                },
+            )
+        )
+    return pl.concat(pieces)
+
+
+def forecast_panel(*, forecast: pl.DataFrame, observed: pl.DataFrame, title: str) -> charts.Panel:
+    """Return one example day's panel: both q50 lines and bands, observed power, and edge rules."""
+    arms = list(ARM_LABELS.values())
+    colours = alt.Scale(domain=arms, range=list(ARM_COLOURS.values()))
+    x = hour_axis(domain=(DAY_FIRST_HOUR, DAY_LAST_HOUR), values=[4, 8, 12, 16, 20])
+    y = alt.Y("value:Q", title="Share of capacity", scale=alt.Scale(domain=[0, 1], clamp=True))
+    bands = [
+        alt.Chart(forecast.filter(pl.col("arm") == arm))
+        .mark_area(opacity=0.35, color=BAND_COLOURS[arm], clip=True, aria=False)
+        .encode(x=x, y=alt.Y("q05:Q", scale=alt.Scale(domain=[0, 1], clamp=True)), y2="q95:Q")  # ty: ignore[unresolved-attribute]
+        for arm in ("e666", "e742")
+    ]
+    lines = pl.concat(
+        [
+            forecast.select(arm=pl.col("arm").replace(ARM_LABELS), hour="hour", value="q50"),
+            observed.select(arm=pl.lit(ARM_LABELS["observed"]), hour="hour", value="observed"),
+        ]
+    ).drop_nulls()
+    line = (
+        alt.Chart(lines)
+        .mark_line(clip=True, aria=False, strokeWidth=1.8)
+        .encode(  # ty: ignore[unresolved-attribute]
+            x=x,
+            y=y,
+            color=alt.Color("arm:N", scale=colours, legend=alt.Legend(title=None, orient="top")),
+            detail="arm:N",
+        )
+    )
+    rules = (
+        alt.Chart(pl.DataFrame({"hour": [float(h) for h in EDGE_HOURS]}))
+        .mark_rule(color=ocf.BLACK_1, opacity=0.5, strokeDash=list(charts.DASH), aria=False)
+        .encode(x="hour:Q")  # ty: ignore[unresolved-attribute]
+    )
+    return alt.layer(*bands, line, rules).properties(
+        width=charts.CONTENT_WIDTH_PX - 90, height=PANEL_HEIGHT_PX, title=title
+    )
+
+
+def native_runs(*, row: dict, days: list[date]) -> tuple[pl.DataFrame, np.ndarray, np.ndarray]:
+    """Return the farm's stamp keys of the example runs, the native shortwave, and the cell."""
+    store_cells = (
+        pl.scan_delta(old.NWP_URI)
+        .filter(pl.col("init_time") == common.ENS_START)
+        .select("h3_index")
+        .unique()
+        .collect()["h3_index"]
+        .to_list()
+    )
+    cell = old.nearest_cell(latitude=row["latitude"], longitude=row["longitude"], cells=store_cells)
+    keys, ghi_p, _, _ = old.read_members(cell=cell)
+    runs = [datetime(d.year, d.month, d.day, tzinfo=UTC) - timedelta(days=1) for d in days]
+    return keys.filter(pl.col("init_time").is_in(runs)), ghi_p, np.array(runs)
+
+
+def member_ghi(
+    *, row: dict, day: date, keys: pl.DataFrame, ghi_p: np.ndarray
+) -> tuple[pl.DataFrame, pl.DataFrame]:
+    """Return experiment 666's and experiment 742's member half-hour shortwave for the day's run.
+
+    Returns:
+        Two frames with `time`, `hour`, `member`, and `ghi`: the constant-index spreading first,
+        the upsampler's second.
+    """
+    run = datetime(day.year, day.month, day.day, tzinfo=UTC) - timedelta(days=1)
+    start = datetime(day.year, day.month, day.day, tzinfo=UTC)
+    window = (pl.col("time") > start + timedelta(hours=DAY_FIRST_HOUR)) & (
+        pl.col("time") <= start + timedelta(hours=DAY_LAST_HOUR)
+    )
+    grid = old.sun_grid(latitude=row["latitude"], longitude=row["longitude"]).filter(window)
+    run_keys = keys.filter(pl.col("init_time") == run)
+    spread = grid.join(
+        run_keys.select(end3="valid_time", idx="idx"), on="end3", how="left", maintain_order="left"
+    )
+    assert spread["idx"].null_count() == 0, "a stamp of the example run is missing"
+    scale = (spread["cosine"] / spread["mean_cosine3"]).to_numpy()
+    old_ghi = ghi_p[spread["idx"].to_numpy()] * scale[:, None]
+    ghi_keys, ghi_h = new.resample_ghi(
+        ghi_p=ghi_p,
+        keys=run_keys,
+        time_series_id=row["time_series_id"],
+        latitude=row["latitude"],
+        longitude=row["longitude"],
+    )
+    positions = spread.select("time").join(
+        ghi_keys.filter(pl.col("init_time") == run), on="time", how="left", maintain_order="left"
+    )
+    new_ghi = ghi_h[positions["gidx"].to_numpy()]
+    out = [
+        pl.DataFrame(
+            {
+                "time": spread["time"].repeat_by(51).explode(),
+                "member": np.tile(np.arange(51), spread.height),
+                "ghi": values.reshape(-1),
+            }
+        ).with_columns(hour=hours_of(column="time"))
+        for values in (old_ghi, new_ghi)
+    ]
+    return out[0], out[1]
+
+
+def check_against_inputs(
+    *, site: str, run: datetime, spread: pl.DataFrame, upsampled: pl.DataFrame
+) -> None:
+    """Assert that the member means equal the `ghi_mean` stored in each experiment's inputs."""
+    for label, frame, folder in (
+        ("experiment 666", spread, common.SOLAR_DIR),
+        ("experiment 742", upsampled, paths.SOLAR_DIR),
+    ):
+        stored = (
+            pl.read_parquet(folder / f"{site}.parquet")
+            .filter(pl.col("init_time") == run)
+            .select("time", "ghi_mean")
+            .drop_nulls()
+        )
+        mean = frame.group_by("time").agg(ghi=pl.col("ghi").mean())
+        joined = stored.join(mean, on="time", how="inner")
+        assert joined.height > 0, f"{label}: no half-hour in common with the stored inputs"
+        worst = float(np.abs((joined["ghi_mean"] - joined["ghi"]).to_numpy()).max())
+        assert worst < 1e-3, f"{label}: member mean differs from the stored ghi_mean by {worst}"
+
+
+def ghi_panel(*, spread: pl.DataFrame, upsampled: pl.DataFrame, title: str) -> charts.Panel:
+    """Return one example day's panel of member shortwave, before and after."""
+    arms = [ARM_LABELS["e666"], ARM_LABELS["e742"]]
+    colours = alt.Scale(domain=arms, range=[ARM_COLOURS["e666"], ARM_COLOURS["e742"]])
+    frame = pl.concat(
+        [
+            spread.with_columns(arm=pl.lit(arms[0])),
+            upsampled.with_columns(arm=pl.lit(arms[1])),
+        ]
+    )
+    x = hour_axis(domain=(DAY_FIRST_HOUR, DAY_LAST_HOUR), values=[4, 8, 12, 16, 20])
+    y = alt.Y("ghi:Q", title="Shortwave (W/m2)")
+    color = alt.Color("arm:N", scale=colours, legend=alt.Legend(title=None, orient="top"))
+    members = (
+        alt.Chart(
+            frame.filter(pl.col("member").is_in(list(SHOWN_MEMBERS))).select(
+                "arm", "hour", "member", "ghi"
+            )
+        )
+        .mark_line(opacity=0.35, strokeWidth=0.8, clip=True, aria=False)
+        .encode(x=x, y=y, color=color, detail=alt.Detail(["arm:N", "member:N"]))  # ty: ignore[unresolved-attribute]
+    )
+    mean = (
+        alt.Chart(frame.group_by("arm", "hour").agg(ghi=pl.col("ghi").mean()))
+        .mark_line(strokeWidth=2.2, clip=True, aria=False)
+        .encode(x=x, y=y, color=color, detail="arm:N")  # ty: ignore[unresolved-attribute]
+    )
+    rules = (
+        alt.Chart(pl.DataFrame({"hour": [float(h) for h in EDGE_HOURS]}))
+        .mark_rule(color=ocf.BLACK_1, opacity=0.5, strokeDash=list(charts.DASH), aria=False)
+        .encode(x="hour:Q")  # ty: ignore[unresolved-attribute]
+    )
+    return alt.layer(members, mean, rules).properties(
+        width=charts.CONTENT_WIDTH_PX - 90, height=PANEL_HEIGHT_PX, title=title
+    )
+
+
+def profile_chart() -> charts.Panel:
+    """Return chart 3: the mean absolute half-hour change in q50 by half-hour of day."""
+    profile = pl.read_csv(paths.SCORE_DIR / "edge_profile.csv")
+    long = (
+        profile.unpivot(index="hhmm", variable_name="source", value_name="change")
+        .with_columns(
+            hour=pl.col("hhmm") / 60.0,
+            arm=pl.col("source").replace(ARM_LABELS),
+            change=pl.col("change"),
+        )
+        .select("arm", "hour", "change")
+    )
+    minutes = profile["hhmm"].to_numpy()
+    domain = (float(minutes.min()) / 60.0 - 0.25, float(minutes.max()) / 60.0 + 0.25)
+    x = hour_axis(domain=domain, values=[9, 12, 15])
+    color = alt.Color(
+        "arm:N",
+        scale=alt.Scale(domain=list(ARM_LABELS.values()), range=list(ARM_COLOURS.values())),
+        legend=alt.Legend(title=None, orient="top"),
+    )
+    y = alt.Y("change:Q", title="Mean absolute change (% of series maximum)")
+    line = (
+        alt.Chart(long)
+        .mark_line(point=True, aria=False, strokeWidth=1.8)
+        .encode(x=x, y=y, color=color, detail="arm:N")  # ty: ignore[unresolved-attribute]
+    )
+    rules = (
+        alt.Chart(pl.DataFrame({"hour": [float(h) for h in EDGE_HOURS]}))
+        .mark_rule(color=ocf.BLACK_1, opacity=0.5, strokeDash=list(charts.DASH), aria=False)
+        .encode(x="hour:Q")  # ty: ignore[unresolved-attribute]
+    )
+    return alt.layer(line, rules).properties(width=charts.CONTENT_WIDTH_PX - 90, height=220)
+
+
+def optimise(path: Path) -> None:
+    """Run svgo on a figure and strip trailing whitespace."""
+    subprocess.run(
+        ["npx", "svgo@4", "--multipass", "--precision=1", "--final-newline", str(path)],
+        check=False,
+    )
+    text = path.read_text()
+    path.write_text("\n".join(line.rstrip() for line in text.split("\n")))
+
+
+def save(*, chart: alt.TopLevelMixin, name: str) -> None:
+    """Write a chart as an optimised SVG and a PNG to check the render, and report its size."""
+    paths.CHART_DIR.mkdir(parents=True, exist_ok=True)
+    svg = paths.CHART_DIR / f"{name}.svg"
+    chart.save(svg)
+    chart.save(paths.CHART_DIR / f"{name}.png", scale_factor=1.0)
+    optimise(svg)
+    size = svg.stat().st_size
+    assert size < 500_000, f"{name}.svg is {size:,} bytes, over the 500 KB limit"
+    print(f"wrote {svg} ({size / 1000:.0f} KB)", flush=True)
+
+
+def main() -> None:
+    """Draw and save the three charts."""
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--site", type=str, default=None)
+    parser.add_argument(
+        "--days",
+        type=str,
+        nargs="+",
+        default=None,
+        help="Example days as ISO dates, replacing the rule (a smoke test passes them).",
+    )
+    args = parser.parse_args()
+    sites = pv_sites().sort("site")
+    site = args.site or sites["site"][0]
+    row = sites.filter(pl.col("site") == site).row(0, named=True)
+    label = f"Solar farm {site}"
+    observed = observed_fraction(row=row)
+    days = (
+        choose_days(observed=observed)
+        if args.days is None
+        else [date.fromisoformat(text) for text in args.days]
+    )
+    frames = {
+        "e666": pl.read_parquet(common.OUTPUT_DIR / "solar.parquet"),
+        "e742": pl.read_parquet(paths.EXPORT_DIR / "solar.parquet"),
+    }
+    forecast_panels, ghi_panels = [], []
+    keys, ghi_p, _ = native_runs(row=row, days=days)
+    for number, (day, name) in enumerate(zip(days, DAY_NAMES, strict=False), start=1):
+        title = f"Example day {number} ({name})"
+        start = datetime(day.year, day.month, day.day, tzinfo=UTC)
+        day_observed = observed.filter(
+            (pl.col("valid_time") > start + timedelta(hours=DAY_FIRST_HOUR))
+            & (pl.col("valid_time") <= start + timedelta(hours=DAY_LAST_HOUR))
+        ).select(hour=hours_of(), observed="observed")
+        forecast_panels.append(
+            forecast_panel(
+                forecast=forecast_day(row=row, day=day, frames=frames),
+                observed=day_observed,
+                title=title,
+            )
+        )
+        spread, upsampled = member_ghi(row=row, day=day, keys=keys, ghi_p=ghi_p)
+        check_against_inputs(
+            site=site, run=start - timedelta(days=1), spread=spread, upsampled=upsampled
+        )
+        ghi_panels.append(ghi_panel(spread=spread, upsampled=upsampled, title=title))
+    save(
+        chart=charts.figure(
+            panels=forecast_panels,
+            number=1,
+            title="Day-ahead forecasts before and after the change, on four example days",
+            subtitle=[
+                (
+                    f"{label}. Day-ahead forecast for four example days (hours UTC, daylight "
+                    "only), from the run 24 to 48 hours earlier. Line: median (q50). Shade: q05 to "
+                    "q95 band. Black line: observed power. Dashed rules: 09, 12, and 15 UTC, where "
+                    "the weather forecast's 3-hour windows meet. Power is a share of the farm's "
+                    "capacity."
+                ),
+            ],
+            figure_planning=None,
+        ),
+        name="forecast_examples",
+    )
+    save(
+        chart=charts.figure(
+            panels=ghi_panels,
+            number=2,
+            title="Half-hourly shortwave input before and after the change, on the same days",
+            subtitle=[
+                (
+                    f"{label}. Half-hourly shortwave radiation (W/m2) fed to the network, from the "
+                    "same 00 UTC run as figure 1. Thin lines: 9 of the 51 ensemble members. Bold: "
+                    "member mean. Dashed rules: 09, 12, and 15 UTC."
+                ),
+            ],
+            figure_planning=None,
+        ),
+        name="shortwave_examples",
+    )
+    save(
+        chart=charts.figure(
+            panels=[profile_chart()],
+            number=3,
+            title="Mean half-hour change in the median forecast, by hour of day",
+            subtitle=[
+                (
+                    "Mean absolute change in q50 from the previous half-hour, as a percentage of "
+                    "the "
+                    "series' maximum, by the hour at which the half-hour ends (UTC). All 6 solar "
+                    "farms, forecasts up to 6 days ahead, rows before July of the backtest year. "
+                    "Observed power is the reference with no window structure. Dashed rules: 09, "
+                    "12, and 15 UTC."
+                ),
+            ],
+            figure_planning=None,
+        ),
+        name="edge_profile",
+    )
+
+
+if __name__ == "__main__":
+    main()

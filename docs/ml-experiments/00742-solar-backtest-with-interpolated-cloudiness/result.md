@@ -134,15 +134,17 @@ apply.
 
 **The write-up shows whether the new inputs make the forecast smoother with three kinds of
 chart, drawn after the full run.** The rules for choosing the example days are fixed before any
-chart is looked at: the days with a complete set of daylight half-hours at one farm, ranked by the
-day's clear-sky index (observed daylight energy over the clear-sky energy), and the sunny, the
-broken-cloud, and the overcast example are the days at the 5/6, 3/6, and 1/6 quantile of that
-index, with a fourth day at the 1/2 quantile of the index's day-to-day change in the observed
-power. (1) For each example day, one forecast run's day-ahead q50 and q05-q95 band of experiments
-666 and 742, over the observed power, with vertical rules at 09, 12, and 15 UTC. (2) For the same
-days, the 51 members' half-hour shortwave input of both experiments, which shows the steps
-disappear. (3) The mean absolute half-hour change in q50 by half-hour of day, for experiments 666
-and 742 and for observed power. The charts name the farms "Solar farm A", "Solar farm B", and so
+chart is looked at. The chart farm is the first by label. A candidate day has at least 95% of
+its observed half-hours between 04:00 and 20:00 UTC, and its clear-sky index is its observed energy
+over the 90th percentile of that energy on candidate days within 15 days. The sunny, the
+broken-cloud, and the overcast examples are the candidate days at the 5/6, 3/6, and 1/6 quantile
+of that index, and a fourth example is the day at the median of the mean absolute half-hour change
+of observed power among the days between the 1/3 and 2/3 quantiles. (1) For each example day, one
+forecast run's day-ahead q50 and q05-q95 band of experiments 666 and 742, over the observed power,
+with vertical rules at 09, 12, and 15 UTC. (2) For the same runs, the 51 members' half-hour
+shortwave input of both experiments, which shows whether the steps disappear. (3) The mean absolute
+half-hour change in q50 by half-hour of day, for experiments 666 and 742 and for observed power.
+The charts name the farms "Solar farm A", "Solar farm B", and so
 on, plot power as a fraction of capacity, give no generator name or identifier and no calendar
 date on any axis or caption (only "example day 1" and hours UTC), and are exported as optimised
 SVG files.
@@ -151,7 +153,8 @@ SVG files.
 
 - Code, in `ml-experiments/00742-solar-backtest-with-interpolated-cloudiness/`:
   `e00742_solar_inputs.py`, `e00742_solar_fit.py`, `e00742_export.py`, `e00742_score.py`,
-  `e00742_synthetic_check.py`, `e00742_charts.py`, and `e00742_common.py` (paths); it imports the other pieces from the folder of
+  `e00742_synthetic_check.py`, `e00742_charts.py`, and `e00742_common.py` (paths). The code imports
+  the other pieces from the folder of
   [experiment 666](../00666-one-year-backtest-of-simple-wind-and-solar-networks/result.md).
 - Data (private): `data/ml-experiments/00742-solar-backtest-with-interpolated-cloudiness/`
   (`solar_inputs/`, `fits/`, `models/`, `export/solar.parquet`, `scores/`).
