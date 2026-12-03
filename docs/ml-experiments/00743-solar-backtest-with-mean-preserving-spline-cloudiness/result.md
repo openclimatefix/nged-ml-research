@@ -128,21 +128,24 @@ lessons: >-
   itself (the input's window-edge excess went from +0.78% to -0.69% of its daylight standard
   deviation) but removed only 42.1% of the window-edge excess of the forecast, so most of what
   remains in arm I's forecast does not come from the shortwave upsampler. Arm S changed shortwave
-  only, and the four inputs still held flat inside each 3-hour window are the likely source of the
-  rest (a hypothesis this experiment did not test; experiment 742's arm IX, which interpolated
-  them, reached 0.229 points of capacity). Ten seeds per arm showed how large retraining noise is
-  for this solar neural network: per-seed paired changes ran from -0.064 to +0.125 points of
-  capacity, and a single seed's daylight CRPS over the headline rows had a standard deviation of
-  0.031 (arm I) and 0.039 (arm S) points of capacity across seeds.
+  only, and the four inputs still held flat inside each 3-hour window carry the rest: in the
+  audit's post-hoc prediction-only check, arm S's stored neural networks given those four inputs
+  interpolated in time had an edge excess of -0.160 points of capacity, against 0.681 on their own
+  inputs (the neural networks were trained on flat inputs, so the check tests their response and
+  is not a refit). Ten seeds per arm showed how large retraining noise is for this solar neural
+  network: per-seed paired changes ran from -0.064 to +0.125 points of capacity, a single seed's
+  daylight CRPS over the headline rows had a standard deviation of 0.031 (arm I) and 0.039 (arm S)
+  points of capacity across seeds, and pairing seed k of one arm with seed k of the other carried
+  no information (correlation -0.12, post hoc).
 take_home_message: >-
   Spreading the weather forecast's 3-hourly sunshine over half-hours with a smooth curve that
   keeps each 3-hour average made the solar forecast's leftover jumps at 09, 12, and 15 UTC 42%
   smaller than with the live service's method, short of the 50% this experiment set out to show,
-  and did not measurably change the forecast's accuracy: the average daylight error changed by
-  +0.009 percentage points of capacity, with an uncertainty range from -0.038 to +0.082, and only 5
-  of 10 retrained copies of the neural network agreed on the direction. The jumps that remain
-  probably come from the four other weather inputs still held flat across each 3-hour window,
-  which experiment 742 found carry most of the jump, so the smooth curve is not worth adding to the
+  and the experiment could not tell whether it changed the forecast's accuracy: the average
+  daylight error changed by +0.009 percentage points of capacity, with an uncertainty range from
+  -0.038 to +0.082, which does not rule out a loss four times the 0.02 limit the experiment set. A
+  follow-up check gave the stored neural networks the four other weather inputs interpolated in
+  time as well, and the remaining jumps disappeared, so the smooth curve is not worth adding to the
   live service on this evidence.
 advice:
   - >-
@@ -158,6 +161,11 @@ advice:
     Fit ten seeds per arm, and resample seeds jointly with 14-day blocks of origins, for any skill
     contrast of experiment 666's solar neural network PLP; here the per-seed paired changes ran
     from -0.064 to +0.125 points of capacity (retraining-noise check).
+  - >-
+    Do not read a seed check from pairing seed k of one arm with seed k of another for this solar
+    neural network: the two are independent training runs (correlation -0.12 here), and 8 or more
+    of 10 changes shared a sign in only 5.1% of random pairings of the same 20 fits (post-hoc
+    seed-pairing check).
   - >-
     Report the export-level change of the ten-seed mean forecasts beside the per-seed paired change;
     averaging ten seeds lowered the daylight CRPS by 0.030 (arm I) and 0.036 (arm S) points of
@@ -182,15 +190,15 @@ same neural network on the new sunshine input with ten random seeds, refitted ex
 version with ten seeds too, and compared the two on the same rows.
 
 **The smooth curve removed the bend from the sunshine input and 42% of the leftover jump from the
-forecast, and the experiment found no change in accuracy that it could tell apart from retraining
-noise.** We measured the jumps as the excess jump: the jump in the median forecast across a window
-edge, minus the average jump across the neighbouring half-hours, as a percentage of each farm's
-capacity. Percentage points of capacity are written "points of capacity" below. The excess jump
-fell from 1.175 points of capacity with the live service's method to 0.681 with the smooth curve;
-observed power has an excess of 0.116. The forecast's average daylight error changed by +0.009
-points of capacity, on an error of about 2.7 points, with an uncertainty range from -0.038 to
-+0.082. Retraining the same neural network with a different random seed moved that change by
-anything from -0.064 to +0.125 points of capacity.
+forecast, and the experiment could not tell whether accuracy changed: the uncertainty range does not
+rule out a loss of up to 0.082 percentage points of capacity.** We measured the jumps as the excess
+jump: the jump in the median forecast across a window edge, minus the average jump across the
+neighbouring half-hours, as a percentage of each farm's capacity. Percentage points of capacity are
+written "points of capacity" below. The excess jump fell from 1.175 points of capacity with the live
+service's method to 0.681 with the smooth curve; observed power has an excess of 0.116. The
+forecast's average daylight error changed by +0.009 points of capacity, on an error of about 2.7
+points, with an uncertainty range from -0.038 to +0.082. Retraining the same neural network with a
+different random seed moved that change by anything from -0.064 to +0.125 points of capacity.
 
 ## Verdict
 
@@ -243,7 +251,8 @@ inputs.
 
 **The paired per-seed change in edge excess, arm S minus arm I, is -0.475 [-0.875, -0.123] points
 of capacity**, over 22,962 edge cases, 18 blocks of 14 days, and 10 seeds, with no case dropped. The
-spline therefore makes every seed's forecast smoother at the edges, though by less than the plan
+spline therefore makes the forecast smoother at the edges when seeds are resampled too, though by
+less than the plan
 predicted. Experiment 742's arm IX, which kept the live service's sunshine method and interpolated
 the four other window-held inputs in time, reached an excess of 0.229 on the same statistic.
 
@@ -252,7 +261,11 @@ standard deviation in experiment 666's inputs, the window-edge excess of the ens
 shortwave `ghi_mean` was 14.28% in experiment 666, 0.78% in arm I, and -0.69% in arm S; for the
 mean physics-lite power `pl_mean`, the figures are 14.54%, 0.74%, and -0.72%. Arm S's input jumps
 slightly less across an edge than across its neighbours, within 1 percentage point of zero as the
-plan predicted.
+plan predicted. Prediction (2) therefore held: the input excess fell by more than 75% from arm I's
+and ended within 1 percentage point of zero. Arm I's shortwave spread inputs also stepped at 12:30
+UTC, by 8.52% (`ghi_sd`) and 8.50% (`pl_sd`), and the spline cut those to 0.71% and 0.63%; at 09:30
+and 15:30 the spline raised the spreads' excess slightly, for `ghi_sd` from 1.39% to 2.09% and
+from 1.64% to 2.26% (post hoc, audit).
 
 **Away from the clear-sky floor the fall is 40.4%, so the floor boundaries do not explain the
 shortfall (descriptive).** A floor-boundary edge has a neighbouring 3-hour window whose clear-sky
@@ -260,11 +273,34 @@ average is below 20 W/m2, where both arms keep a constant clear-sky index. Over 
 edges the excess fell from 1.542 to 0.918 points of capacity. Over the 5,046 floor-boundary edges
 the excess was already negative in both arms (-0.384 in arm I and -0.438 in arm S).
 
-**Arm S changed shortwave only, so the likely source of the remaining excess is the four inputs
-still held flat inside each window: relative humidity, longwave, precipitation, and surface
-pressure.** This is a hypothesis, which this experiment did not test. It rests on experiment 742's
-input diagnostic, where those four inputs jumped at the window edges by between 8.90% and 50.83%
-of their daylight standard deviations, and on arm IX's excess of 0.229.
+**Arm S changed shortwave only, and the remaining excess comes from the four inputs still held flat
+inside each window: relative humidity, longwave, precipitation, and surface pressure (post hoc,
+audit).** The audit gave the stored neural networks the same inputs with those four replaced by
+experiment 742's values interpolated in time, and predicted again without refitting. Arm S's neural
+networks then had an edge excess of -0.160 points of capacity, against 0.681 on their own inputs.
+The control, arm S's neural networks on arm S's inputs run on the CPU, reproduces the stored export
+to 7.7e-6 MW. The table gives the edge excess of the ten-seed mean q50 in points of capacity, from
+`scores/audit_checks_report.txt`, printed by `e00743_audit_checks.py`; the audit report is in the
+private `data/ml-experiments/briefs/` folder.
+
+| Neural networks and inputs | Mean | 09:30 | 12:30 | 15:30 |
+|---|---|---|---|---|
+| Arm S, arm S inputs (control) | 0.681 | 0.376 | 1.400 | 0.266 |
+| Arm S, all four held inputs interpolated | -0.160 | -0.073 | -0.317 | -0.090 |
+| Arm S, humidity interpolated alone | -0.006 | -0.658 | 1.075 | -0.435 |
+| Arm S, longwave interpolated alone | 0.703 | 0.968 | 0.565 | 0.578 |
+| Arm S, precipitation interpolated alone | 0.591 | 0.446 | 1.003 | 0.325 |
+| Arm S, pressure interpolated alone | 0.670 | 0.364 | 1.367 | 0.280 |
+| Arm I, arm I inputs (control) | 1.175 | 0.875 | 1.941 | 0.709 |
+| Arm I, arm IX inputs | 0.283 | 0.207 | 0.373 | 0.268 |
+
+**No single input removes the excess alone.** The steps of humidity and longwave partly cancel
+each other at 09:30 and 15:30, and longwave carries the largest share at 12:30. Arm I's neural
+networks on arm IX's inputs (0.283) come close to experiment 742's refitted arm IX (0.229, three
+seeds), so the prediction-only swap is a fair stand-in for a refit here. The neural networks were
+trained on flat inputs, so the check tests the trained neural networks' response and is not a
+refit. The negative excess means the forecast changes slightly less across an edge than across its
+neighbours.
 
 ### How the accuracy changed
 
@@ -320,6 +356,16 @@ Seed 9 carries the largest change: arm S's seed 9 has the worst daylight CRPS of
 (2.8087) and arm I's seed 9 the best of arm I's (2.6841). The upper end of the joint interval leans
 towards that seed.
 
+**Pairing seed k of arm S with seed k of arm I carries no information, so the seed check reads
+noise (post hoc, audit).** Across the ten seeds, the correlation between arm S's and arm I's
+single-seed CRPS is -0.12, and the standard deviation of the paired changes, 0.0521, exceeds the
+unpaired value of 0.0493. Seed k of the two arms are independent training runs: arm S trains on
+different inputs, arm I's seeds 0 to 2 are experiment 742's fits, and seeds 3 to 9 are refits.
+Over 2,000 random pairings of the same 20 fits, 8 or more of the 10 changes share a sign in 5.1% of
+pairings (median 6 of 10), so with a true change near zero the seed check almost never passes. U
+runs from +0.053 to +0.090 over 200 pairings (median +0.079) and never falls below +0.02, so rule
+(a) does not depend on the pairing.
+
 **Months from July 2026 are descriptive and split two and two.** By origin month, arm S's CRPS was
 lower than arm I's in July (3.1431 against 3.1794) and August (3.0624 against 3.0817), and higher in
 September (3.7439 against 3.6831) and October (3.5316 against 3.4746).
@@ -327,14 +373,18 @@ September (3.7439 against 3.6831) and October (3.5316 against 3.4746).
 ### Retraining noise (post hoc)
 
 **Ten seeds per arm give a direct estimate of how far retraining alone moves this solar neural
-network's score, and the estimate agrees with experiment 742's audit.** `e00743_posthoc.py`
-prints, on the headline rows, the standard deviation across seeds of a single seed's daylight CRPS:
-0.0309 points of capacity for arm I (seeds from 2.6841 to 2.7801) and 0.0385 for arm S (2.6623 to
-2.8087). The ten paired per-seed changes have a standard deviation of 0.0521, so the ten-seed mean
-change has a standard error of 0.0165 and a rough 95% half-width of ±0.032 points of capacity.
-Experiment 742's audit estimated about ±0.05 for a contrast of two three-seed means, from a
-single-seed standard deviation of 0.0485 within one refit period. The two estimates are consistent,
-because a seed's score over the headline year averages three refit periods.
+network's score, and the noise is somewhat larger than experiment 742's audit implied.**
+`e00743_posthoc.py` prints, on the headline rows, the standard deviation across seeds of a single
+seed's daylight CRPS: 0.0309 points of capacity for arm I (seeds from 2.6841 to 2.7801) and 0.0385
+for arm S (2.6623 to 2.8087). The ten paired per-seed changes have a standard deviation of 0.0521,
+so the ten-seed mean change has a standard error of 0.0165 and a rough 95% half-width of ±0.032
+points of capacity, from retraining noise alone. Experiment 742's audit put the retraining part of a
+contrast of two three-seed means over the headline year at a standard deviation of 0.0230, which
+implies a single-seed standard deviation over the year of 0.0230 / sqrt(2/3) = 0.028. This
+experiment measured 0.031 (arm I) and 0.0385 (arm S): somewhat larger than experiment 742 predicted,
+within what ten seeds can resolve. Counting the 14-day blocks as well, the audit's joint bootstrap
+at 95% gives -0.0226 to +0.0505, and the blocks-only 95% interval is -0.0039 to +0.0237 (post hoc,
+audit).
 
 **Averaging ten seeds lowers the daylight CRPS by about 0.03 points of capacity, by slightly more
 for arm S, which is why the export-level change is smaller than the per-seed change (post hoc).**
@@ -343,11 +393,11 @@ the ten-seed exports: gains of 0.030 and 0.036 points of capacity.
 
 ## Figures
 
-**Figure 1 shows the day-ahead median forecasts of the two arms lying almost on top of each other
-on four example days.** The days are
-experiment 742's example days, chosen by its pre-registered rule before any chart was drawn. Solar
-farm A is one of the six solar farms, under a label drawn at random and kept privately; power is a
-share of capacity, and no day carries a date.
+**Figure 1 shows the day-ahead median forecasts of the two arms lying almost on top of each other on
+four example days, except that on example day 4 both arms drop at 09 UTC, arm S by more.** The days
+are experiment 742's example days, chosen by its pre-registered rule before any chart was drawn.
+Solar farm A is one of the six solar farms, under a label drawn at random and kept privately; power
+is a share of capacity, and no day carries a date.
 
 ![Day-ahead forecasts of arms I and S on four example days at Solar farm A, with observed
 power](forecast_examples.svg)
@@ -401,8 +451,8 @@ comes from, at Solar farm A.
   piecewise-linear quantile function through the 11 levels, held flat below q01 and above q99. In
   points of capacity on the headline rows, q50 minus the mean is +0.76 (arm I) and +0.80 (arm S)
   overall, and positive at every farm, from +0.63 to +0.89. Arm S's median sits higher against
-  observed power than arm I's at every farm: q50 minus observed power is +0.81 (arm I) and +1.08
-  (arm S) overall.
+  observed power than arm I's at every farm (not tested against retraining noise): q50 minus
+  observed power is +0.81 (arm I) and +1.08 (arm S) overall.
 
     | Farm | q50 minus mean, arm I | q50 minus mean, arm S | q50 minus observed, arm I | q50 minus observed, arm S |
     |---|---|---|---|---|
@@ -418,21 +468,38 @@ comes from, at Solar farm A.
   contrast above. Overall, both metrics move the same way (+0.0090 and +0.0260).
 - **Triggers that fired:**
     - Trigger 2 (a result contradicts its own prediction): F was 42.1% against a predicted 50% or
-      more, and the verdict was `not supported` against a predicted `partly supported`. The
-      explanation offered above, the four window-held inputs, is untested. No audit has run at this
-      commit.
+      more, and the verdict was `not supported` against a predicted `partly supported`. The audit
+      tested the explanation post hoc: with the four window-held inputs interpolated, arm S's stored
+      neural networks have an edge excess of -0.160 points of capacity, against 0.681 on their own
+      inputs. The neural networks were trained on flat inputs, so the check tests their response and
+      is not a refit. The numbers are in `scores/audit_checks_report.txt`, printed by
+      `e00743_audit_checks.py`; the audit report is in the private `data/ml-experiments/briefs/`
+      folder.
     - Trigger 3 (the quantile score and the error of the median disagree in sign): only for the
       ends-minus-middle difference (CRPS -0.0029 against median error +0.0059), where both
-      intervals include zero.
-    - Trigger 4 (leaving one site out flips a sign or a verdict), checked post hoc on the
-      export-level CRPS change only: without one farm the change runs from +0.0009 to +0.0053,
-      against +0.0034 with all six, so no farm flips its sign.
+      intervals include zero; per seed, the two metrics agree in sign at 8 of 10 seeds (post hoc,
+      audit).
+    - Trigger 4 (leaving one site out flips a sign or a verdict) did not fire, checked post hoc by
+      the audit on the per-seed paired change that decides U. Without one farm the change runs
+      from +0.0056 to +0.0112 and U from +0.069 to +0.090, and 5 of 10 seeds share the sign each
+      time, so no farm flips the sign, the seed check, or the verdict.
+
+        | Farm left out | Change | 99.737% interval | Seeds sharing the sign |
+        |---|---|---|---|
+        | A | +0.0100 | [-0.0378, +0.0858] | 5 of 10 |
+        | B | +0.0081 | [-0.0411, +0.0821] | 5 of 10 |
+        | C | +0.0056 | [-0.0402, +0.0687] | 5 of 10 |
+        | D | +0.0112 | [-0.0390, +0.0900] | 5 of 10 |
+        | E | +0.0092 | [-0.0378, +0.0838] | 5 of 10 |
+        | F | +0.0096 | [-0.0405, +0.0886] | 5 of 10 |
+
     - Triggers 1 (a control fails), 5 (a nested arm or a null control moves the score), 6 (a
       headline interval more than twice or less than half as wide as a sister experiment's), and 7
       (a later experiment depends on an unreplicated headline) did not fire. The reproducibility
       check passed. The joint interval of the overall CRPS change is 1.96 times as wide as
       experiment 742's interval for arm I against experiment 666, because this experiment's
-      interval also resamples seeds; its blocks-only interval is 0.69 times as wide.
+      interval also resamples seeds; its blocks-only interval is 0.69 times as wide (both ratios
+      post hoc).
 - **Look-ahead:** every input of every arm comes from the 00 UTC run of the forecast's own day, and
   the spline reads only windows of that run; a synthetic check asserts that a second run passed
   alongside leaves the first run's values unchanged.
@@ -488,48 +555,48 @@ windows after lead 144 h are wider pieces of the same spline, so the index stays
 the width changes. The step between a window below the floor and its sunlit neighbour remains in
 both arms, which the floor split of F below measures.
 
-**The clear-sky index is bounded below by zero, and every window keeps its average exactly.**
-Where a member's quadratic spline dips below zero on a sunlit half-hour anywhere in a run of
-windows, that member's run is solved instead as a small quadratic programme. The unknowns are the
-run's half-hour clear-sky index values, the objective is the sum of their squared second
-differences, and the constraints are the exact clear-sky-weighted window averages and an index of
-at least zero on every sunlit half-hour. Runs where the bound does not bind therefore use the
-quadratic spline, and runs where the bound binds use this discrete minimum-curvature fit, which
-stays smooth through the bound window instead of stepping at its edges.
-[Rymes and Myers (2001)](https://doi.org/10.1016/S0038-092X(01)00052-4) restore each period's mean
-after clipping negative values, which leaves a step at the edges of a clipped window, and
-Ruiz-Arias replaces the offending quadratic and its neighbours with cubics; this experiment uses
-neither. A primal active-set method that both adds and drops bounds solves the programme. On 118
-runs of one farm spread over the archive, the bound bound in 1.7% of (window, member) pairs, and
-at window edges next to a bound window the mean excess of the half-hour shortwave change was
-1.9 W/m2 (95th percentile 5.7 W/m2), against 5.1 W/m2 (19.8 W/m2) for clipping each window and
-shifting its other half-hours. The input build prints the share for every farm. There is no upper
-bound on the index.
+**The clear-sky index is bounded below by zero, and every window keeps its average exactly.** Where
+a member's quadratic spline dips below zero on a sunlit half-hour anywhere in a run of windows, that
+member's run is solved instead as a small quadratic programme. The unknowns are the run's half-hour
+clear-sky index values, the objective is the sum of their squared second differences, and the
+constraints are the exact clear-sky-weighted window averages and an index of at least zero on every
+sunlit half-hour. Runs where the bound does not bind therefore use the quadratic spline, and runs
+where the bound binds use this discrete minimum-curvature fit, which stays smooth through the bound
+window instead of stepping at its edges. [Rymes and Myers
+(2001)](https://doi.org/10.1016/S0038-092X(01)00052-4) restore each period's mean after clipping
+negative values, which leaves a step at the edges of a clipped window, and Ruiz-Arias replaces the
+offending quadratic and its neighbours with cubics; this experiment uses neither. A primal
+active-set method that both adds and drops bounds solves the programme. On 118 runs of one farm
+spread over the archive (plan-time smoke check), the bound bound in 1.7% of (window, member) pairs,
+and at window edges next to a bound window the mean excess of the half-hour shortwave change was 1.9
+W/m2 (95th percentile 5.7 W/m2), against 5.1 W/m2 (19.8 W/m2) for clipping each window and shifting
+its other half-hours. The input build prints the share for every farm. There is no upper bound on
+the index.
 
 **Weather is origin-time only.** Each run's spline reads only that run's windows, and a synthetic
 check asserts that a second run passed alongside leaves the first run's values unchanged.
 
-**The synthetic check passed before this plan was written.** On experiment 742's synthetic run (51
+**The synthetic check (`e00743_synthetic_check.py`) passes.** On experiment 742's synthetic run (51
 members whose clear-sky index is a smooth sine, at 53 degrees north near midsummer), every window
-kept its mean to 5e-16 of the largest window mean. The mean absolute change of the index across a
-3-hour window edge was 0.0179 against 0.0178 inside a window (truth 0.0177 and 0.0178), where
-production's upsampler gave 0.0269 against 0.0157. On the 6-hour windows the spline gave 0.0181
+keeps its mean to 5e-16 of the largest window mean. The mean absolute change of the index across a
+3-hour window edge is 0.0179 against 0.0178 inside a window (truth 0.0177 and 0.0178), where
+production's upsampler gives 0.0269 against 0.0157. On the 6-hour windows the spline gives 0.0181
 against 0.0169, and production's upsampler 0.0561 against 0.0118. The root mean square error of the
-index against the truth fell from 0.0046 (production's upsampler) to 0.0003. A dark window between
+index against the truth falls from 0.0046 (production's upsampler) to 0.0003. A dark window between
 bright windows makes the quadratic spline dip to an index of -0.120. The quadratic programme keeps
 every half-hour non-negative and every window's average to 6e-13 W/m2, and its largest index
 excess at the dark window's edges is 0.051, against 0.138 for clip-and-shift. On 200 random runs
-of windows, a quarter with two neighbouring windows of zero average, the active-set method reached
+of windows, a quarter with two neighbouring windows of zero average, the active-set method reaches
 the optimum of SciPy's SLSQP solver to 2e-14. The floor, gap, night, run-independence, and
-width-change checks passed (`e00743_synthetic_check.py`).
+width-change checks pass.
 
 **Standing practices followed:** experiment 742's refits (2025-11-01, 2026-02-01, 2026-05-01,
-2026-08-01), 10 seeds per arm, model state files and loss histories saved in the data folder, cleaned
-data, the capacity rule of experiment 666, stored forecasts of experiments 742 and 666 reused as
-the benchmark and references, a per-phase time log, review markers before each phase, and tails
-reported. Departures: no climatology arm is refitted, and no load-shift scenarios apply. Advice
-from earlier experiments followed: the effective-capacity divisor (experiment 453), and scoring on
-identical rows (experiment 742).
+2026-08-01), 10 seeds per arm, model state files and loss histories saved in the data folder,
+cleaned data, the capacity rule of experiment 666, stored forecasts of experiments 742 and 666
+reused as the benchmark and references, a per-phase time log, review markers before each phase, and
+tails reported. Departures: no climatology arm is refitted, and no load-shift scenarios apply.
+Advice from earlier experiments followed: the effective-capacity divisor (experiment 453), and
+scoring on identical rows (experiment 742).
 
 ## Method
 
