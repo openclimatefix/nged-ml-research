@@ -55,6 +55,26 @@ def _labels() -> dict[int, str]:
     return names
 
 
+def display_order(*, series: tuple[int, ...], names: dict[int, str]) -> list[str]:
+    """Order series for a chart: substations as given, then generators by label number.
+
+    Sorting the generators by label keeps the code's order of series ids out of the published
+    charts, so the chart cannot be used to match a label to a series id.
+
+    Args:
+        series: The series to show.
+        names: The printable names.
+
+    Returns:
+        The printable names in display order.
+    """
+    substations = [names[s] for s in series if s not in GENERATORS_WITH_DATA]
+    generators = sorted(
+        (names[s] for s in series if s in GENERATORS_WITH_DATA), key=lambda label: int(label[1:])
+    )
+    return substations + generators
+
+
 def _save(*, chart: alt.TopLevelMixin, name: str) -> None:
     FIGURE_DIR.mkdir(parents=True, exist_ok=True)
     chart.save(str(FIGURE_DIR / f"{name}.svg"))
@@ -231,7 +251,7 @@ def power_check_figure(*, injections: pl.DataFrame, names: dict[int, str]) -> al
             )
         )
     )
-    order = [names[s] for s in MW_SERIES]
+    order = display_order(series=MW_SERIES, names=names)
     dots = (
         alt.Chart(per_series)  # ty: ignore[unresolved-attribute]
         .mark_point(filled=True, size=70, aria=False)
@@ -311,7 +331,7 @@ def first_days_figure(*, frame: pl.DataFrame, names: dict[int, str]) -> alt.Face
             )
         )
     long = pl.concat(parts)
-    order = [names[s] for s in (*MW_SERIES, *MVA_SERIES)]
+    order = display_order(series=(*MW_SERIES, *MVA_SERIES), names=names)
     line = (
         alt.Chart()  # ty: ignore[unresolved-attribute]
         .mark_line(color=DATA_BLUE, strokeWidth=0.8, aria=False)
@@ -337,7 +357,7 @@ def first_days_figure(*, frame: pl.DataFrame, names: dict[int, str]) -> alt.Face
                     (
                         "Hourly mean power over each series' own 99th percentile of absolute value,"
                         " clamped "
-                        "to ±1.2. MW series first, then MVA."
+                        "to ±1.2. Substations first, then generators in label order."
                     ),
                     "Day 0: first day with 40 or more readings. Series 28 is negative throughout.",
                 ],
