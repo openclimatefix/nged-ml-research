@@ -53,8 +53,9 @@ decision_rule: >-
   arm W is that its stored forecasts match experiment 669's to a maximum absolute quantile
   difference of at most 1e-3 of capacity, per seed, on the 11 research levels, on all 12 folds;
   experiment 669's own seed-pair gap, computed by `e00740_margins.py` before any fit, sizes an
-  explained miss only. The bundle of phase B is exported only if C1 does not favour W and arm R
-  beats climatology and the manual heuristic over the 12 folds.
+  explained miss only. The bundle of phase B is exported only if the reproduction gate passed, C1
+  does not favour W, and arm R beats both climatology and the manual heuristic on both series (C1
+  and C2) over the 12 folds.
 benchmark: >-
   Arm W (the network trained on the wrong sign of series 28, a reproduction of experiment 669),
   month by half-hour climatology, and the production manual heuristic. Reference for the
@@ -342,8 +343,9 @@ figures.
 
 ## Phase B: production bundle
 
-**Phase B follows the scoring and changes no scored result.** It runs only if C1 does not favour W
-and arm R beats climatology and the manual heuristic over the 12 folds. The bundle is arm R's
+**Phase B follows the scoring and changes no scored result.** It runs only if the reproduction
+gate passed, C1 does not favour W, and arm R beats both climatology and the manual heuristic on both
+series (C1 and C2) over the 12 folds. The bundle is arm R's
 2026-10 refit (cut-off 2026-10-01), which matches the Primaries bundle `bundles/drop/2026-10`, so no
 new fit and no input extension are needed. It follows the bundle format 2 of [experiment
 727](../00727-step-5-bundle-format-2-re-export/result.md) and [experiment

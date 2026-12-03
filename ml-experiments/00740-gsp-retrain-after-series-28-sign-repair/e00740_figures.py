@@ -9,15 +9,18 @@ run through `npx svgo@4 --multipass --precision=1 --final-newline`:
   the climatology, and the manual heuristic (two-seed average);
 - `monthly_r_minus_w.svg`: R minus W CRPS per fold and series, with the band of arm R's own seed-0
   against seed-1 gap;
-- `forecast_examples.svg`: one day-ahead window and one full 14-day forecast per series, arms R and
-  W, against the observed power (arm W's series 28 in its own, wrong sign);
+- `forecast_examples.svg`: per series and arm, the first week of a forecast from a winter fold
+  (`--month`) beside the first week of a forecast from a summer fold (`--summer-month`), and the
+  winter forecast's full 14 days, against the observed power (arm W's series 28 in its own, wrong
+  sign);
 - `loss_histories.svg`: training and validation loss against epoch for one fold and seed per arm,
   with the epoch of the stored weights marked.
 
 Series 27 and 28 are grid supply points (substations), not generators, so the charts name them and
 put calendar dates on the axes.
 
-Usage: python e00740_figures.py [--rows {test|validation}] [--month 2026-01] [--seed 0] [--out DIR]
+Usage: python e00740_figures.py [--rows {test|validation}] [--month 2026-01]
+    [--summer-month 2026-07] [--seed 0] [--out DIR]
 """
 
 import argparse
@@ -25,7 +28,7 @@ import json
 import subprocess
 from datetime import timedelta
 from pathlib import Path
-from typing import Any, Final
+from typing import Any, Final, cast
 
 import altair as alt
 import e00740_common as mine
@@ -55,7 +58,8 @@ def parse_args() -> argparse.Namespace:
     """Parse the command line."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--rows", choices=("test", "validation"), default="test")
-    parser.add_argument("--month", default="2026-01", help="fold of the forecast and loss examples")
+    parser.add_argument("--month", default="2026-01", help="winter fold of the examples")
+    parser.add_argument("--summer-month", default="2026-07", help="summer fold of the examples")
     parser.add_argument("--seed", type=int, default=0, help="seed of the loss-history example")
     parser.add_argument("--out", type=Path, default=DOCS)
     return parser.parse_args()
@@ -176,69 +180,106 @@ def forecasts(*, arm: mine.ArmType, month: str) -> pl.DataFrame:
     return stacked.group_by(KEYS).agg(pl.col("q05", "q50", "q95").mean()).sort(KEYS)
 
 
-def forecast_examples(*, month: str, capacity: dict[int, float]) -> alt.TopLevelMixin:
-    """Return figure (c): a day-ahead window and a 14-day forecast per series, R and W."""
+def forecast_panel(
+    *,
+    table: pl.DataFrame,
+    truth: pl.DataFrame,
+    arm: mine.ArmType,
+    days: int,
+    width: int,
+    title: str,
+) -> alt.LayerChart:
+    """Return one panel: the first `days` days of the forecast from the fold's first origin."""
+    origin = table["power_fcst_init_time"].min()
+    start = origin + timedelta(hours=3)  # ty: ignore[unsupported-operator]
+    end = start + timedelta(days=days)
+    f = table.filter(
+        pl.col("power_fcst_init_time") == origin,
+        pl.col("valid_time") >= start,
+        pl.col("valid_time") < end,
+    )
+    t = truth.filter(pl.col("valid_time") >= start, pl.col("valid_time") < end)
+    step = 2 if days <= 7 else 1  # a one-week panel is half width, so label every other day
+    axis = alt.Axis(format="%a %d %b", tickCount={"interval": "day", "step": step}, labelAngle=0)
+    hue = SYSTEMS[next(s for s in SYSTEMS if f"Arm {arm}" in s)]
+    band = (
+        alt.Chart(f)  # ty: ignore[unresolved-attribute]
+        .mark_area(color=hue, opacity=0.25, aria=False)
+        .encode(
+            x=alt.X("valid_time:T", title=None, axis=axis), y=alt.Y("q05:Q", title="MW"), y2="q95:Q"
+        )
+    )
+    median = alt.Chart(f).mark_line(color=hue, aria=False).encode(x="valid_time:T", y="q50:Q")  # ty: ignore[unresolved-attribute]
+    obs = (
+        alt.Chart(t)  # ty: ignore[unresolved-attribute]
+        .mark_line(color="#222222", strokeWidth=1, aria=False)
+        .encode(x="valid_time:T", y="power:Q")
+    )
+    layered = alt.layer(band, median, obs).properties(width=width, height=110, title=title)
+    return cast("alt.LayerChart", layered)  # `properties` is typed as returning a union
+
+
+def forecast_examples(
+    *, month: str, summer_month: str, capacity: dict[int, float]
+) -> alt.TopLevelMixin:
+    """Return figure (c): a winter and a summer week and a winter 14 days, per series and arm."""
     observed = pl.read_parquet(
         mine.observed_path(arm="R"), columns=["time_series_id", "valid_time", "power"]
     )
     observed = observed.with_columns(pl.col("time_series_id").cast(pl.Int32))
-    panels = []
+    tables = {
+        (arm, m): forecasts(arm=arm, month=m) for arm in mine.ARMS for m in (month, summer_month)
+    }
+    half = (WIDTH - 80 - 20 - 60) // 2  # leaves room for the second panel's y axis
+    groups: list[alt.VConcatChart] = []
     for series in (mine.SERIES_28, mine.SERIES_27):
         for arm in mine.ARMS:
-            table = forecasts(arm=arm, month=month).filter(pl.col("time_series_id") == series)
-            origin = table["power_fcst_init_time"].min()
-            start = origin + timedelta(hours=3)  # ty: ignore[unsupported-operator]
             sign = -1.0 if arm == "W" and series == mine.SERIES_28 else 1.0
-            one = table.filter(
-                pl.col("power_fcst_init_time") == origin,
-                pl.col("valid_time") >= start,
-                pl.col("valid_time") < start + timedelta(days=14),
-            ).with_columns(pl.col("q05", "q50", "q95") * capacity[series])
-            truth = observed.filter(
-                pl.col("time_series_id") == series,
-                pl.col("valid_time") >= start,
-                pl.col("valid_time") < start + timedelta(days=14),
-            ).with_columns(power=pl.col("power") * sign)
-            for span, days in (("Day ahead", 1), ("14 days", 14)):
-                end = start + timedelta(days=days)
-                f = one.filter(pl.col("valid_time") < end)
-                t = truth.filter(pl.col("valid_time") < end)
-                label = f"{SERIES_LABEL[series]}, arm {arm}" + (
-                    " (wrong sign, as arm W sees it)" if sign < 0 else ""
+            truth = observed.filter(pl.col("time_series_id") == series).with_columns(
+                power=pl.col("power") * sign
+            )
+            label = f"{SERIES_LABEL[series]}, arm {arm}" + (
+                " (wrong sign, as arm W sees it)" if sign < 0 else ""
+            )
+
+            def table(*, m: str, arm: mine.ArmType = arm, series: int = series) -> pl.DataFrame:
+                """Return the arm's forecast of fold `m` for the series, in MW."""
+                return (
+                    tables[(arm, m)]
+                    .filter(pl.col("time_series_id") == series)
+                    .with_columns(pl.col("q05", "q50", "q95") * capacity[series])
                 )
-                band = (
-                    alt.Chart(f)  # ty: ignore[unresolved-attribute]
-                    .mark_area(
-                        color=SYSTEMS[next(s for s in SYSTEMS if f"Arm {arm}" in s)],
-                        opacity=0.25,
-                        aria=False,
-                    )
-                    .encode(
-                        x=alt.X("valid_time:T", title=None),
-                        y=alt.Y("q05:Q", title="MW"),
-                        y2="q95:Q",
-                    )
+
+            weeks = [
+                forecast_panel(
+                    table=table(m=m),
+                    truth=truth,
+                    arm=arm,
+                    days=7,
+                    width=half,
+                    title=f"First week, {m} fold",
                 )
-                median = (
-                    alt.Chart(f)  # ty: ignore[unresolved-attribute]
-                    .mark_line(
-                        color=SYSTEMS[next(s for s in SYSTEMS if f"Arm {arm}" in s)], aria=False
-                    )
-                    .encode(x="valid_time:T", y="q50:Q")
+                for m in (month, summer_month)
+            ]
+            fortnight = forecast_panel(
+                table=table(m=month),
+                truth=truth,
+                arm=arm,
+                days=14,
+                width=WIDTH - 80,
+                title=f"14 days, {month} fold",
+            )
+            groups.append(
+                alt.vconcat(
+                    alt.hconcat(*weeks, spacing=20),
+                    fortnight,
+                    title=alt.Title(label, fontSize=14, anchor="start"),
                 )
-                obs = (
-                    alt.Chart(t)  # ty: ignore[unresolved-attribute]
-                    .mark_line(color="#222222", strokeWidth=1, aria=False)
-                    .encode(x="valid_time:T", y="power:Q")
-                )
-                panels.append(
-                    alt.layer(band, median, obs).properties(
-                        width=WIDTH - 80, height=110, title=f"{label}: {span.lower()}"
-                    )
-                )
-    return alt.vconcat(*panels).properties(
+            )
+    return alt.vconcat(*groups, spacing=30).properties(
         title=alt.Title(
-            f"Forecasts from the first origin of the {month} fold against the observed power",
+            f"Forecasts from the first origin of a winter ({month}) and a summer ({summer_month}) "
+            "fold",
             subtitle=[
                 "Shaded: 5% to 95% quantiles. Coloured line: median. Black line: observed",
                 "power (uncleaned). Two-seed average where both seeds are stored.",
@@ -296,7 +337,12 @@ def loss_histories(*, month: str, seed: int) -> alt.TopLevelMixin:
         .properties(
             title=alt.Title(
                 f"Fine-tuning loss of the {month} fold, seed {seed}",
-                subtitle=["Dashed rule: the epoch of the stored weights (lowest validation loss)."],
+                subtitle=[
+                    "Training: the recency-weighted negative log-likelihood with dropout on,",
+                    "averaged over the batches during each epoch. Validation: the unweighted",
+                    "negative log-likelihood. Dashed rule: the epoch of the stored weights",
+                    "(lowest validation loss).",
+                ],
             )
         )
     )
@@ -317,7 +363,9 @@ def run(*, args: argparse.Namespace) -> None:
     save(chart=crps_by_lead(summary=summary, rows=args.rows), out=args.out, name="crps_by_lead")
     save(chart=monthly_gap(summary=summary), out=args.out, name="monthly_r_minus_w")
     save(
-        chart=forecast_examples(month=args.month, capacity=capacity),
+        chart=forecast_examples(
+            month=args.month, summer_month=args.summer_month, capacity=capacity
+        ),
         out=args.out,
         name="forecast_examples",
     )

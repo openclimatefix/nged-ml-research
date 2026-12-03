@@ -9,8 +9,7 @@ For every fixture origin the script
 
 1. rebuilds the standardised columns from the raw columns of `input_matrix.parquet`: the 37
    lag-free columns, the day and week lag value, missing flag, age code and grid index (from the
-   lag rule, the origin, and the target index), and the 14 B1 columns; the knot position is
-   compared with the stored value only;
+   lag rule, the origin, and the target index), and the 14 B1 columns;
 2. rebuilds the expected-weather rows that the lag encoder reads from their raw values;
 3. runs the forward pass of every seed in float32 from the stored standardised matrix, and
    compares the 9 raw outputs;
@@ -19,6 +18,14 @@ For every fixture origin the script
    the seed mean after the sort, and as the 12:00 UTC contract rows in megawatts.
 
 Exit status 1 if any difference exceeds its tolerance.
+
+Two inputs are taken from the fixture and not rebuilt. The knot position (column 45) is copied from
+`raw__knot_position`, so the check does not test the knot rule in `offset_knots.json`. The day-lag
+and week-lag power values (`raw__day_lag_value` and `raw__week_lag_value`, cleaned power as a
+fraction of effective capacity) are read from the fixture, so the check does not test the cleaning
+of the telemetry or the lookup of the reading at the lag's grid index. The check also does not
+rebuild the raw 37 lag-free columns or the raw B1 columns from weather data: production must compare
+its own values of every `raw__` column with `input_matrix.parquet`.
 """
 
 import argparse
@@ -267,7 +274,7 @@ def check(*, root: Path, tolerance: float, quantile_tolerance: float) -> bool:
         "seed_mean": 0.0,
         "contract_mw_relative": 0.0,
     }
-    capacity = {p["time_series_id"]: p["capacity_mw"] for p in bundle["primaries"]}
+    capacity = {p["time_series_id"]: p["capacity_mw"] for p in bundle["primaries"]["primaries"]}
     shared = bundle["shared"]
     for folder in sorted((root / "fixtures" / COMPONENT).glob("origin=*")):
         frame = pl.read_parquet(folder / "input_matrix.parquet")

@@ -7,27 +7,37 @@ input matrix, the pooled lag statistics, the per-series target mean and standard
 expected-weather rows that the lag encoder reads, and every seed's 9 raw outputs and 13 quantiles.
 It writes the layout of experiment 727's format 2, with one network component, `gsp_lag`:
 
-- `manifest.json`: format version 2, `model_release` (0: not a release), the arm, fold, seeds,
-  fixture origins, export checks, research commit, and the SHA-256 of every other file;
+- `README.md`: the bundle's own description, copied from `bundle_readme.md`, with its departures
+  from experiment 727's layout;
+- `manifest.json`: format version 2, `model_release` (0: not a release), the arm, refit month and
+  time, training cut-off, seeds, fixture origins, library versions, the pooled lag statistics,
+  `export_checks` (the phase-B gate and the CPU-against-GPU check), the research commit, and the
+  SHA-256 of every other file;
 - `config.json`: NGED's 13 delivery levels, the column slices, the lag rule (3.5-hour cap), the
   read-out constants;
-- `primaries.json`: series 28 (D1) and series 27 (D6), with capacities;
+- `primaries.json`: series 28 (D1) and series 27 (D6), with capacities, H3 cell, and coordinates;
 - `components/gsp_lag/`: `columns.json` (the 60 columns in order), `standardisers.json`,
-  `offset_knots.json`, `expected_weather_rows.parquet`, and `weights/seed<N>.npz`;
+  `offset_knots.json` (with each knot's date), `expected_weather_rows.parquet`, and
+  `weights/seed<N>.npz` beside `weights/seed<N>.pt`;
 - `fixtures/gsp_lag/origin=<date>/`: `input_matrix.parquet` (every column raw and standardised),
   `outputs_native.parquet` (raw outputs and quantiles per seed, the seed mean), and
   `outputs_contract.parquet` (12:00 UTC origin, megawatts, 672 half-hours);
 - `reference_check.py`, which reproduces the outputs with numpy, polars, and scipy only.
 
-The export is refused unless `contrasts.json` shows that C1 does not favour arm W and that arm R
-beats the climatology and the manual heuristic on both series (with `--smoke`, the gate is printed
-and not enforced, because the smoke run scores validation rows).
+The export is refused unless `contrasts.json` shows that the reproduction gate passed, that C1 does
+not favour arm W, and that arm R beats the climatology and the manual heuristic on both series (with
+`--smoke`, the gate is printed and not enforced, because the smoke run scores validation rows). The
+export also stops if the CPU quantiles differ from the stored GPU readout by more than 2e-5 of
+capacity at any seed, or if a stored readout is missing. The bundle is built in `<out>.partial` and
+renamed to `<out>` only when every file is written.
 
 Usage: python e00740_bundle.py [--month 2026-10] [--out DIR] [--contrasts FILE] [--smoke]
+    [--seeds 0 1]
 """
 
 import argparse
 import hashlib
+import importlib.metadata
 import json
 import os
 import shutil
@@ -47,6 +57,10 @@ COMPONENT: Final[str] = "gsp_lag"
 FORMAT_VERSION: Final[str] = "2"
 MODEL_RELEASE: Final[int] = 0
 FIXTURE_ORIGINS: Final[int] = 5
+GPU_TOLERANCE: Final[float] = 2e-5
+"""Largest CPU-against-GPU quantile gap, as a fraction of capacity (experiment 727's tolerance)."""
+FIRST_KNOT_MONTH: Final[str] = "2019-09"
+D1_SERIES: Final[int] = 28
 LAG_NAMES: Final[tuple[str, ...]] = (
     "day_lag_value",
     "day_lag_missing",
@@ -68,6 +82,14 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--out", type=Path, default=None)
     parser.add_argument("--contrasts", type=Path, default=None)
     parser.add_argument("--smoke", action="store_true")
+    parser.add_argument(
+        "--seeds",
+        type=int,
+        nargs="+",
+        default=list(mine.SEEDS),
+        help="seeds to export; only a smoke run may export fewer than all (its test readout "
+        "holds seed 0 only)",
+    )
     return parser.parse_args()
 
 
@@ -242,6 +264,11 @@ def capture(*, month: str, seeds: list[int]) -> dict[str, Any]:  # noqa: PLR0915
     clean = e.c.clean_stack()
     mine.assert_d1_sign(arm="R", d1_mean=float(np.nanmean(clean[0])), what="clean_stack() row")
     mr = e.k.build_month(month=month, clean=clean)
+    ids = e.prep.primaries().sort("primary")
+    d1 = ids["time_series_id"].to_list().index(D1_SERIES)
+    mine.assert_d1_sign(
+        arm="R", d1_mean=float(mr.base.target_mean[d1]), what="target_mean of the fold"
+    )
     CAPTURE.update(on=True, raw37=[], raw_b1=[])
     test = e.data.build_test(month=month, standardiser=mr.base.standardiser)
     CAPTURE["on"] = False
@@ -289,7 +316,6 @@ def capture(*, month: str, seeds: list[int]) -> dict[str, Any]:  # noqa: PLR0915
         "std": np.stack([table[p, i].numpy() for p, i in keys]).astype(np.float32),
     }
     b1_scales = np.load(e.stats_file(month=month))
-    ids = e.prep.primaries().sort("primary")
     return {
         "e": e,
         "x": x,
@@ -314,6 +340,9 @@ def capture(*, month: str, seeds: list[int]) -> dict[str, Any]:  # noqa: PLR0915
         "ids": ids["time_series_id"].to_list(),
         "sites": ids["site"].to_list(),
         "stored13": Path(f669.W) / "seed_preds13" / mine.TAG,
+        "weight_files": {
+            seed: Path(f669.W) / "models" / mine.TAG / f"{month}_d0_s{seed}.pt" for seed in seeds
+        },
     }
 
 
@@ -321,6 +350,51 @@ def capacities(*, ids: list[int]) -> list[float]:
     """Return the effective capacities (MW) of the series, in primary order."""
     _, capacity, _ = mine.cleaned_truth()
     return [capacity[i] for i in ids]
+
+
+def series_rows(*, ids: list[int], capacity: list[float]) -> list[dict[str, Any]]:
+    """Return `primaries.json`'s rows, in primary order, named as experiment 727 names them."""
+    import e00087_fit_demand as fd  # ty: ignore[unresolved-import]
+
+    series, _ = fd._series_and_arrays()
+    table = {int(r["time_series_id"]): r for r in series.iter_rows(named=True)}
+    return [
+        {
+            "primary_index": i,
+            "time_series_id": int(t),
+            "d_label": table[t]["site"],
+            "substation_type": table[t]["substation_type"],
+            "unit": table[t]["units"],
+            "h3_res_5": int(table[t]["h3_res_5"]),
+            "latitude": float(table[t]["latitude"]),
+            "longitude": float(table[t]["longitude"]),
+            "effective_capacity_mw": c,
+            "capacity_mw": c,
+        }
+        for i, (t, c) in enumerate(zip(ids, capacity, strict=True))
+    ]
+
+
+def knot_dates(*, n_knots: int, month: str) -> list[str]:
+    """Return the date of each offset knot: the first of every month from 2019-09 to `month`."""
+    first = np.datetime64(FIRST_KNOT_MONTH, "M")
+    dates = [f"{first + np.timedelta64(i, 'M')}-01" for i in range(n_knots)]
+    if dates[-1] != f"{month}-01":
+        msg = f"the last of {n_knots} offset knots is {dates[-1]}, not {month}-01"
+        raise mine.IsolationError(msg)
+    return dates
+
+
+def library_versions() -> dict[str, Any]:
+    """Return the versions of the libraries the export used, and the pinned production commit."""
+    versions: dict[str, Any] = {
+        name: importlib.metadata.version(name) for name in ("torch", "numpy", "polars", "scipy")
+    }
+    direct = json.loads(
+        importlib.metadata.distribution("ml_core").read_text("direct_url.json") or "{}"
+    )
+    versions["pinned_production_package_commit"] = direct.get("vcs_info", {}).get("commit_id")
+    return versions
 
 
 def fixture_frames(
@@ -400,16 +474,7 @@ def write_bundle(*, cap: dict[str, Any], out: Path, month: str, checks: dict[str
     write_json(obj=config, path=out / "config.json")
     write_json(obj=columns, path=comp / "columns.json")
     write_json(
-        obj=[
-            {
-                "primary_index": i,
-                "time_series_id": int(t),
-                "site": s,
-                "capacity_mw": c,
-                "effective_capacity_mw": c,
-            }
-            for i, (t, s, c) in enumerate(zip(cap["ids"], cap["sites"], capacity, strict=True))
-        ],
+        obj={"primaries": series_rows(ids=cap["ids"], capacity=capacity)},
         path=out / "primaries.json",
     )
     st = cap["standardiser"]
@@ -438,16 +503,24 @@ def write_bundle(*, cap: dict[str, Any], out: Path, month: str, checks: dict[str
         path=comp / "standardisers.json",
     )
     first = cap["weights"][next(iter(cap["weights"]))]
+    n_knots = int(first["knots_old"].shape[1] + 1)
     write_json(
         obj={
-            "n_knots": int(first["knots_old"].shape[1] + 1),
+            "n_knots": n_knots,
+            "first_knot_month": FIRST_KNOT_MONTH,
+            "knot_dates": knot_dates(n_knots=n_knots, month=month),
+            "rule": "knot k is the first of month 2019-09 + k months; knots_old holds knots 0 .. "
+            "n-2, knot_new holds knot n-1; the position of a valid time is months since 2019-09 "
+            "plus the fraction of its month, clamped to [0, n-1]; linear interpolation per "
+            "series; the offset is added to the mixture component means in z units",
             "values": "knots_old and knot_new in the weight files",
         },
         path=comp / "offset_knots.json",
     )
+    (comp / "weights").mkdir(parents=True, exist_ok=True)
     for seed, arrays in cap["weights"].items():
-        (comp / "weights").mkdir(parents=True, exist_ok=True)
         np.savez(comp / "weights" / f"seed{seed}.npz", **arrays)  # ty: ignore[invalid-argument-type]
+        shutil.copyfile(cap["weight_files"][seed], comp / "weights" / f"seed{seed}.pt")
     ex = cap["expected"]
     positions = config["components"][COMPONENT]["expected_weather"]["x37_positions"]
     names = [columns[i]["name"] for i in positions]
@@ -467,36 +540,67 @@ def write_bundle(*, cap: dict[str, Any], out: Path, month: str, checks: dict[str
         folder.mkdir(parents=True, exist_ok=True)
         for name, frame in frames.items():
             frame.write_parquet(folder / f"{name}.parquet")
-    shutil.copy(HERE / "reference_check.py", out / "reference_check.py")
+    shutil.copyfile(HERE / "reference_check.py", out / "reference_check.py")
+    shutil.copyfile(HERE / "bundle_readme.md", out / "README.md")
     files = sorted(p for p in out.rglob("*") if p.is_file() and p.name != "manifest.json")
+    refit = datetime.fromisoformat(f"{month}-01T00:00:00+00:00")
+    seeds = sorted(cap["weights"])
     write_json(
         obj={
             "bundle_format_version": FORMAT_VERSION,
             "model_release": MODEL_RELEASE,
-            "network": COMPONENT,
+            "network_name": COMPONENT,
             "experiment": mine.NAME,
             "arm": "R (series 28 sign repaired)",
             "refit_month": month,
-            "seeds": sorted(cap["weights"]),
+            "refit_time_utc": refit.isoformat(),
+            "training_cutoff_utc": (refit - timedelta(hours=3.5)).isoformat(),
+            "training_cutoff_rule": "the fold's cutoff is 00:00 UTC on the first of the refit "
+            "month; no power reading after the cutoff minus 3.5 hours is read in training",
+            "created_utc": datetime.now(tz=UTC).isoformat(timespec="seconds"),
+            "research_git": git_commit(),
+            "library_versions": library_versions(),
+            "seeds": seeds,
+            "pooled_lag_statistics": {
+                "day": {"mean": cap["stats"][0, 0], "std": cap["stats"][0, 1]},
+                "week": {"mean": cap["stats"][1, 0], "std": cap["stats"][1, 1]},
+                "note": "pooled over both series; the same values as standardisers.json `lag`",
+            },
+            "components": {
+                COMPONENT: {
+                    "kind": "gsp_lag_network",
+                    "seeds": seeds,
+                    "files": {
+                        "weights": [f"components/{COMPONENT}/weights/seed{s}.npz" for s in seeds],
+                        "weights_research_torch": [
+                            f"components/{COMPONENT}/weights/seed{s}.pt" for s in seeds
+                        ],
+                    },
+                }
+            },
             "fixture_origins": [
                 datetime.fromtimestamp(o / 1e6, UTC).isoformat() for o in cap["picks"]
             ],
-            "export_gate": checks,
-            "research": git_commit(),
-            "exported_utc": datetime.now(tz=UTC).isoformat(),
-            "files": {str(p.relative_to(out)): sha256(path=p) for p in files},
+            "export_checks": checks,
+            "sha256": {str(p.relative_to(out)): sha256(path=p) for p in files},
         },
         path=out / "manifest.json",
     )
 
 
 def stored_gap(*, cap: dict[str, Any], month: str) -> dict[str, float]:
-    """Return the largest gap of the CPU quantiles from the stored GPU readout, per seed."""
+    """Return the largest gap of the CPU quantiles from the stored GPU readout, per seed.
+
+    Raises:
+        IsolationError: If a seed's stored readout is missing, does not cover every fixture row,
+            or differs from the CPU quantiles by more than `GPU_TOLERANCE` of capacity.
+    """
     gaps = {}
     for seed, out in cap["outputs"].items():
         path = cap["stored13"] / f"{month}_s{seed}.parquet"
         if not path.exists():
-            continue
+            msg = f"seed {seed} has no stored GPU readout at {path}"
+            raise mine.IsolationError(msg)
         stored = pl.read_parquet(path).with_columns(pl.col("time_series_id").cast(pl.Int32))
         mine_frame = pl.DataFrame(
             {
@@ -508,10 +612,16 @@ def stored_gap(*, cap: dict[str, Any], month: str) -> dict[str, float]:
         joined = mine_frame.join(
             stored, on=["time_series_id", "power_fcst_init_time", "valid_time"], suffix="_gpu"
         )
+        if joined.height != len(cap["x"]):
+            msg = f"seed {seed}: {joined.height} stored rows match the {len(cap['x'])} fixture rows"
+            raise mine.IsolationError(msg)
         gap = joined.select(
             *[(pl.col(q) - pl.col(f"{q}_gpu")).abs().max() for q in mine.DELIVERY_COLUMNS]
         ).to_numpy()
         gaps[f"s{seed}"] = float(np.max(gap))
+        if not gaps[f"s{seed}"] <= GPU_TOLERANCE:
+            msg = f"seed {seed}: CPU quantiles differ from the GPU readout by {gaps[f's{seed}']}"
+            raise mine.IsolationError(msg)
     return gaps
 
 
@@ -522,16 +632,31 @@ def run(*, args: argparse.Namespace) -> None:
         args.contrasts
         or root / "scores" / ("validation" if args.smoke else "test") / "contrasts.json"
     )
-    checks = export_gate(path=contrasts, smoke=args.smoke)
-    out = args.out or root / "bundle" / args.month
-    mine.gate_phase(marker="results_review", smoke=False, writes=out)
-    if out.exists() and any(out.iterdir()):
-        msg = f"{out} is not empty"
+    gate = export_gate(path=contrasts, smoke=args.smoke)
+    if sorted(args.seeds) != sorted(mine.SEEDS) and not args.smoke:
+        msg = f"a bundle holds every seed {list(mine.SEEDS)}, not {args.seeds}"
+        raise mine.GateError(msg)
+    final = (args.out or root / "bundle" / args.month).resolve()
+    out = final.with_name(final.name + ".partial")
+    mine.gate_phase(marker="results_review", smoke=False, writes=final)
+    if final.exists():
+        msg = f"{final} exists"
         raise mine.IsolationError(msg)
-    cap = capture(month=args.month, seeds=list(mine.SEEDS))
-    checks["cpu_minus_stored_gpu_13_levels"] = stored_gap(cap=cap, month=args.month)
+    if out.exists():
+        shutil.rmtree(out)
+    cap = capture(month=args.month, seeds=sorted(args.seeds))
+    checks = {
+        "phase_b_gate": gate,
+        "phase_b_gate_source": str(contrasts),
+        "cpu_minus_stored_gpu_13_levels": stored_gap(cap=cap, month=args.month),
+        "cpu_minus_stored_gpu_tolerance": GPU_TOLERANCE,
+        "cpu_minus_stored_gpu_note": "largest absolute difference, as a fraction of capacity, of "
+        "the CPU quantiles at the fixture rows from the stored GPU readout of the scored run",
+        "fixture_rows": len(cap["x"]),
+    }
     write_bundle(cap=cap, out=out, month=args.month, checks=checks)
-    print(f"wrote the bundle to {out}", flush=True)
+    out.rename(final)
+    print(f"wrote the bundle to {final}", flush=True)
 
 
 def main() -> None:
