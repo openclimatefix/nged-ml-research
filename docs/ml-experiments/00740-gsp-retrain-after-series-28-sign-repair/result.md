@@ -37,9 +37,10 @@ prediction: >-
   margin (C3a, C3b). No prediction is made about the median bias of D1. Each prediction can fail.
 decision_rule: >-
   The threshold for adopting the retraining is zero, because the repaired tables exist and
-  retraining is a scheduled step that costs production nothing extra. The verdict comes from the
-  final scoring (origins 2026-11-25 to 2026-12-16, truth read on 2026-12-17) and carries C5 and
-  C4a, a Bonferroni family of 2 (level 1 minus 0.05 over 2). Supported if C5 excludes zero in R's
+  retraining is a scheduled step that costs production nothing extra. The verdict comes from fold
+  P's 8 origins (2026-11-25 to 2026-12-02, truth to 2026-12-03 08:00), the only post-change data
+  that exist when the experiment runs, and carries C5 and C4a,
+  a Bonferroni family of 2 (level 1 minus 0.05 over 2). Supported if C5 excludes zero in R's
   favour and each per-seed pair (R seed 0 minus N seed 0, R seed 1 minus N seed 1) excludes zero in
   the same direction; equivalent (a sign flip at serving does as well as retraining) if the C5
   interval lies inside the margin derived from experiment 669's seed pairs; refuted if C5 excludes
@@ -48,10 +49,10 @@ decision_rule: >-
   reference lies outside the family. Every margin and gate tolerance is computed before any fit, by
   the committed script `e00740_margins.py`, from experiment 669's own seed 0 against seed 1
   forecasts, per series and per fold. The gate for arm W is that its gap to experiment 669's stored
-  forecasts is no larger than experiment 669's seed-pair gap. The interim read (origins 2026-11-25
-  to 2026-12-02) is labelled interim and decides nothing. The bundle in phase B is exported only if
-  C1 does not favour W and arm R beats climatology and the manual heuristic on both fold sets
-  (the interim read suffices).
+  forecasts is no larger than experiment 669's seed-pair gap. With 8 origin days, C5 can exclude
+  zero only if almost every day favours one arm, so inconclusive is a likely verdict and is
+  reported as such. The bundle in phase B is exported only if C1 does not favour W and arm R beats
+  climatology and the manual heuristic on both fold sets.
 benchmark: >-
   Arm N (the network trained on the wrong sign, with the sign negated at serving), arm W, the
   sign-adjusted W, month by half-hour climatology, and the production manual heuristic. Reference
@@ -206,10 +207,9 @@ figures.
   2026-07-31, as experiment 669's August to October folds did, rebuilt per arm with series 28's sign
   per arm. The pre-training is not extended to the cut-off, because ERA5 arrives about 5 days late.
 - **Folds P and E.** Fold P is one refit per arm with the training cut-off at 2026-11-25 08:30 UTC.
-  Interim reading: origins labelled 12:00 UTC on 2026-11-25 to 2026-12-02 (8 origins), scored
-  against truth to 2026-12-03 08:00. Final scoring: origins 2026-11-25 to 2026-12-16, scored against
-  truth read on 2026-12-17 from the rebuilt cleaned table and the ENS runs to that date, with the
-  fold P fits unchanged. Folds E are 4 of experiment 669's monthly folds, one per season: 2025-11,
+  Its origins are labelled 12:00 UTC on 2026-11-25 to 2026-12-02 (8 origins), scored against
+  truth to 2026-12-03 08:00, the last reading in the rebuilt table when the experiment runs.
+  Folds E are 4 of experiment 669's monthly folds, one per season: 2025-11,
   2026-01, 2026-04, and 2026-06, each refit on the first of the month with daily origins at 12:00
   and a 14-day horizon. The fits are 2 arms, 5 folds, and 2 seeds (0 and 1), and the seeds are
   averaged quantile by quantile and sorted. The 4 folds E are the standing practice's four-season
@@ -251,12 +251,12 @@ figures.
   dependence, and asserts that the flags agree between a run on arm R's power and a run on arm W's
   power. The page reports the number of dropped half-hours per fold. The D15 and D18 cut does not
   apply, because both are Primaries.
-- **Inputs extended for fold P only.** ENS node summaries for runs 2026-11-01 to 2026-12-16 are
+- **Inputs extended for fold P only.** ENS node summaries for runs 2026-11-01 to 2026-12-03 are
   built by experiment 633's `e00633_frames.py` and `e00633_nodes.py summaries`, and written to this
   experiment's folder. The `trailing437_nodes` tables are rebuilt to the end of the truth. ERA5 is
   not extended, because the pre-training ends 2026-07-31 and the thermal-lag columns read the ENS
   analysis proxy and the previous day's CAMS; the plan checks that no other input reads ERA5 past
-  2026-10-31. CAMS irradiance at the 4 nodes from 2026-11-01 to 2026-12-16 is fetched for the 2
+  2026-10-31. CAMS irradiance at the 4 nodes from 2026-11-01 to 2026-12-03 is fetched for the 2
   thermal-lag columns that read the previous UTC day's CAMS, following the `data-download` and
   `data-validation` skills. If the CAMS-zero check passes (below), the bundle uses zeros and fold P
   could run without the fetch, but the fetch stays in the plan for the scoring with real CAMS. If
@@ -296,7 +296,7 @@ figures.
   607 that the raw test rows' `y` (`e00669_testrows.py`) and `e00669_score.observed` read. An assert
   shows that pre-change D1 truth has a positive mean. Folds E score the whole month of each fold's
   origins, at all 14 days of leads. Fold P scores every valid time with an observed reading. In the
-  interim read the data end at 2026-12-03 08:00, so the origin blocks are unequal in size (about 40
+  fold P the data end at 2026-12-03 08:00, so the origin blocks are unequal in size (about 40
   to 376 rows each), five origins (2026-11-25 to 2026-11-29) reach the 3 to 8 day band, and fold P
   weights short leads more than folds E do. The page states the origin count per lead band.
 - **Metrics.** Per series, arm, and fold set: CRPS over the 13 delivery levels (above), the
@@ -331,7 +331,7 @@ figures.
   also reported on the MAE of the median, for audit trigger 3, and each per-seed pair (R seed 0
   minus the comparator's seed 0, R seed 1 minus the comparator's seed 1) must exclude zero in the
   same direction, which meets the skill's "interval over repeated seeds" rule.
-    - **C5 (verdict).** R minus N, CRPS, series 28, fold P (final scoring).
+    - **C5 (verdict).** R minus N, CRPS, series 28, fold P.
     - **C4a (finding).** R minus sign-adjusted W, series 28, folds E. C4b is the same in fold P and
       is descriptive.
     - **C1 (sanity check).** R minus W, series 28, fold P.
@@ -358,7 +358,7 @@ figures.
 ## Phase B: production bundle
 
 **Phase B follows the scoring and changes no scored result.** It runs only if C1 does not favour W
-and arm R beats climatology and the manual heuristic on both fold sets (the interim read suffices).
+and arm R beats climatology and the manual heuristic on both fold sets.
 It refits arm R's recipe at the 2026-12-01 monthly cut-off with 2 seeds, and exports the networks
 in the bundle format 2 of [experiment
 727](../00727-step-5-bundle-format-2-re-export/result.md), following [experiment
@@ -387,8 +387,8 @@ for a late ECMWF run.
    `.claude/scratch/`, followed by every later stage on validation rows only.
 4. The input build: per-arm power grids, the W construction and its equality test, the ENS, CAMS,
    and trailing-table extension with the `data-validation` checks.
-5. The fits, after the maintainer restarts the workstation, then the interim read.
-6. The final scoring on 2026-12-17, the CAMS-zero check, a results review, a write-up review against
+5. The fits, after the maintainer restarts the workstation.
+6. The scoring, the CAMS-zero check, a results review, a write-up review against
    the printed report, a prose review, and an audit if a trigger fires.
 7. Phase B, if its gate passes.
 
