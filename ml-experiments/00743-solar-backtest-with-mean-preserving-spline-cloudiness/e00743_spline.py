@@ -75,6 +75,8 @@ class SplineResult:
         clipped: The number of (window, member) pairs in which the quadratic spline dipped below
             zero on a sunlit half-hour, so that the bound bound.
         bounded_segments: The number of (segment, member) pairs solved by the quadratic programme.
+        lstsq_fallbacks: The number of the programme's steps whose linear system was singular, so
+            that its least-squares solution was used.
         spline_windows: The number of windows solved by the spline (per member).
         floor_windows: The number of present windows below the clear-sky floor (per member).
     """
@@ -82,6 +84,7 @@ class SplineResult:
     values: np.ndarray
     clipped: int
     bounded_segments: int
+    lstsq_fallbacks: int
     spline_windows: int
     floor_windows: int
 
@@ -128,11 +131,11 @@ def segment_system(
 
 def _equality_solve(
     *, hessian: np.ndarray, constraints: np.ndarray, rhs: np.ndarray
-) -> tuple[np.ndarray, np.ndarray]:
+) -> tuple[np.ndarray, np.ndarray, bool]:
     """Return the minimiser of s'Hs/2 subject to constraints @ s = rhs, and the multipliers.
 
     The multipliers nu satisfy H s + constraints' nu = 0. Should the system be singular, the
-    least-squares solution is used instead.
+    least-squares solution is used instead, and the third value is True.
     """
     n, m = hessian.shape[0], constraints.shape[0]
     kkt = np.zeros((n + m, n + m))
@@ -144,14 +147,16 @@ def _equality_solve(
         solution = np.linalg.solve(kkt, right)
     except np.linalg.LinAlgError:
         solution = None
-    if solution is None or not np.allclose(kkt @ solution, right, rtol=0.0, atol=1e-9):
+    fallback = solution is None or not np.allclose(kkt @ solution, right, rtol=0.0, atol=1e-9)
+    if fallback:
         solution = np.linalg.lstsq(kkt, right, rcond=None)[0]
-    return solution[:n], solution[n:]
+    assert solution is not None
+    return solution[:n], solution[n:], fallback
 
 
 def minimum_curvature(
     *, targets: np.ndarray, window_index: np.ndarray, weights: np.ndarray, sunlit: np.ndarray
-) -> np.ndarray:
+) -> tuple[np.ndarray, int]:
     """Return a segment's half-hour CSI of least curvature with exact means and no negative value.
 
     Minimises the sum of squared second differences of the half-hour CSI subject to each window's
@@ -166,7 +171,8 @@ def minimum_curvature(
         sunlit: Whether each half-hour has clear-sky shortwave; only these are bounded.
 
     Returns:
-        The half-hour CSI, zero where the bound binds.
+        The half-hour CSI, zero where the bound binds, and how many steps fell back to the
+        least-squares solution of a singular system.
     """
     n = len(window_index)
     difference = np.diff(np.eye(n), n=2, axis=0)
@@ -182,16 +188,20 @@ def minimum_curvature(
     pinned = np.eye(n)[fixed]
     csi = targets[window_index].astype(np.float64)
     working = np.zeros(n, dtype=bool)
+    fallbacks = 0
     for _ in range(MAX_ACTIVE_SET_STEPS):
         held = np.flatnonzero(working)
         constraints = np.vstack([means, pinned, np.eye(n)[held]])
         rhs = np.concatenate([targets[positive], np.zeros(len(pinned) + len(held))])
-        candidate, multipliers = _equality_solve(hessian=hessian, constraints=constraints, rhs=rhs)
+        candidate, multipliers, fallback = _equality_solve(
+            hessian=hessian, constraints=constraints, rhs=rhs
+        )
+        fallbacks += int(fallback)
         step = candidate - csi
         if np.abs(step).max() < STEP_TOLERANCE:
             bound_multipliers = -multipliers[len(means) + len(pinned) :]
             if len(held) == 0 or bound_multipliers.min() >= -MULTIPLIER_TOLERANCE:
-                return np.where(sunlit, np.maximum(candidate, 0.0), candidate)
+                return np.where(sunlit, np.maximum(candidate, 0.0), candidate), fallbacks
             working[held[int(np.argmin(bound_multipliers))]] = False
             continue
         blocking = sunlit & ~fixed & ~working & (step < 0)
@@ -218,7 +228,7 @@ def _solve_segment(
     weights: list[np.ndarray],
     targets: np.ndarray,
     sunlit: np.ndarray,
-) -> tuple[np.ndarray, int, int]:
+) -> tuple[np.ndarray, int, int, int]:
     """Return one segment's half-hour CSI of every member, and how often the bound bound.
 
     Args:
@@ -230,8 +240,8 @@ def _solve_segment(
 
     Returns:
         The CSI, shape (half-hours, members); the number of (window, member) pairs whose quadratic
-        spline dipped below zero on a sunlit half-hour; and the number of members whose segment
-        the quadratic programme solved.
+        spline dipped below zero on a sunlit half-hour; the number of members whose segment the
+        quadratic programme solved; and the programme's least-squares fallbacks.
     """
     n = len(widths)
     matrix = segment_system(widths=widths, positions=positions, weights=weights)
@@ -248,17 +258,18 @@ def _solve_segment(
     )
     window_index = np.repeat(np.arange(n), [len(x) for x in positions])
     negative = (csi < 0) & sunlit[:, None]
-    clipped = bounded = 0
+    clipped = bounded = fallbacks = 0
     for m in np.flatnonzero(negative.any(axis=0)):
         clipped += len(np.unique(window_index[negative[:, m]]))
         bounded += 1
-        csi[:, m] = minimum_curvature(
+        csi[:, m], member_fallbacks = minimum_curvature(
             targets=targets[:, m],
             window_index=window_index,
             weights=np.concatenate(weights),
             sunlit=sunlit,
         )
-    return csi, clipped, bounded
+        fallbacks += member_fallbacks
+    return csi, clipped, bounded, fallbacks
 
 
 def mean_preserving_spline(
@@ -328,10 +339,10 @@ def mean_preserving_spline(
             segments[-1].append(int(j))
         else:
             segments.append([int(j)])
-    clipped = bounded_segments = 0
+    clipped = bounded_segments = lstsq_fallbacks = 0
     for segment in segments:
         hours = np.concatenate([members_of[j] for j in segment])
-        csi, segment_clipped, segment_bounded = _solve_segment(
+        csi, segment_clipped, segment_bounded, segment_fallbacks = _solve_segment(
             widths=window_end_hours[segment] - window_start_hours[segment],
             positions=[middle_hours[members_of[j]] - window_start_hours[j] for j in segment],
             weights=[clear_sky[members_of[j]] / clear_sum[j] for j in segment],
@@ -340,11 +351,13 @@ def mean_preserving_spline(
         )
         clipped += segment_clipped
         bounded_segments += segment_bounded
+        lstsq_fallbacks += segment_fallbacks
         out[hours] = csi * clear_sky[hours][:, None]
     return SplineResult(
         values=out,
         clipped=clipped,
         bounded_segments=bounded_segments,
+        lstsq_fallbacks=lstsq_fallbacks,
         spline_windows=int(usable.sum()),
         floor_windows=floor_windows,
     )

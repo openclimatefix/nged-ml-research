@@ -12,9 +12,10 @@ least 95% of the observed half-hours between 04:00 and 20:00 UTC, and the sunny,
 overcast days at the 5/6, 3/6, and 1/6 quantiles of the daily clear-sky index, plus a second
 broken-cloud day chosen by the variability of observed power.
 
-Chart 1: for each example day, the day-ahead q50 and q05-q95 band of arm I and arm S over the
-observed power, with a rule at 09, 12, and 15 UTC. Chart 2: for the same runs, 9 of the 51
-members' half-hour shortwave input and the member mean, arm I against arm S; the chart recomputes
+Chart 1: for each example day, the day-ahead q50 and q05-q95 band of arm I and arm S (each the
+ten-seed export) over the observed power, with a rule at 09, 12, and 15 UTC. Chart 2: for the
+same runs, 9 of the 51 members' half-hour shortwave input and the member mean, arm I against arm
+S; the chart recomputes
 both from the NWP store and asserts that the means equal the stored `ghi_mean` of each arm's
 inputs. Chart 3: the mean absolute half-hour change in q50 by time of day for experiment 666, arm
 I, arm S, and observed power.
@@ -241,7 +242,7 @@ def main() -> None:
         else [date.fromisoformat(text) for text in args.days]
     )
     frames = {
-        "I": pl.read_parquet(e742_paths.export_path(arm="I")),
+        "I": pl.read_parquet(paths.I10_EXPORT_PATH),
         "S": pl.read_parquet(paths.EXPORT_PATH),
     }
     keys, ghi_p, _ = e742.native_runs(row=row, days=days)

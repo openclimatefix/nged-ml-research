@@ -119,7 +119,7 @@ def spline_resample_ghi(
         longitude=longitude,
     )
     key_pieces, value_pieces = [], []
-    clipped = bounded_segments = spline_windows = floor_windows = 0
+    clipped = bounded_segments = lstsq_fallbacks = spline_windows = floor_windows = 0
     for (run,), stamps in keys.sort("init_time", "valid_time").group_by(
         "init_time", maintain_order=True
     ):
@@ -144,6 +144,7 @@ def spline_resample_ghi(
         )
         clipped += result.clipped
         bounded_segments += result.bounded_segments
+        lstsq_fallbacks += result.lstsq_fallbacks
         spline_windows += result.spline_windows
         floor_windows += result.floor_windows
         keep = end_h <= common.LAST_LEAD_HOURS
@@ -172,7 +173,8 @@ def spline_resample_ghi(
         f"spline: {spline_windows:,} spline windows and {floor_windows:,} windows below the "
         f"clear-sky floor per member; the CSI bound bound in {clipped:,} (window, member) pairs "
         f"({100 * clipped / max(spline_windows * common.MEMBERS, 1):.3f}%), and "
-        f"{bounded_segments:,} (segment, member) pairs were solved by the quadratic programme",
+        f"{bounded_segments:,} (segment, member) pairs were solved by the quadratic programme, "
+        f"with {lstsq_fallbacks:,} least-squares fallbacks on a singular system",
         flush=True,
     )
     return ghi_keys, values

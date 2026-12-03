@@ -334,6 +334,7 @@ def check_programme_optimal() -> None:
     """Run check 4b: the active-set method matches a general solver on random segments."""
     rng = np.random.default_rng(seed=743)
     worst_gap = worst_mean = 0.0
+    total_fallbacks = 0
     for case in range(QP_CASES):
         n_windows = int(rng.integers(2, 7))
         n = 6 * n_windows
@@ -348,9 +349,10 @@ def check_programme_optimal() -> None:
             # Two neighbouring windows with no shortwave: every bound on them binds at once.
             targets[dim : dim + 2] = 0.0
         sunlit = clear > 0
-        csi = spline.minimum_curvature(
+        csi, fallbacks = spline.minimum_curvature(
             targets=targets, window_index=window_index, weights=weights, sunlit=sunlit
         )
+        total_fallbacks += fallbacks
         difference = np.diff(np.eye(n), n=2, axis=0)
         means = np.zeros((n_windows, n))
         means[window_index, np.arange(n)] = weights
@@ -371,7 +373,8 @@ def check_programme_optimal() -> None:
         assert csi[sunlit].min() >= 0, "the programme left a negative sunlit half-hour"
     print(
         f"4b. on {QP_CASES} random segments the active-set method's curvature exceeds SLSQP's by "
-        f"at most {worst_gap:.1e} (relative); means kept to {worst_mean:.1e}",
+        f"at most {worst_gap:.1e} (relative); means kept to {worst_mean:.1e}; "
+        f"{total_fallbacks} least-squares fallbacks",
         flush=True,
     )
     assert worst_gap < 1e-6, "the active-set method is not optimal"

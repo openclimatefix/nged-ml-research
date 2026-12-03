@@ -4,13 +4,20 @@
 #   export DATA_PATH_INTERNAL=<path to the internal data folder>
 #   ml-experiments/00743-solar-backtest-with-mean-preserving-spline-cloudiness/run_e00743.sh [--smoke]
 #
-# The phases, in order: synthetic, inputs_S, fit_S, export_S, score, charts. Before a phase
+# The phases, in order: synthetic, inputs_S, reproduce_I, fit_I, fit_S, export_S, export_I10,
+# score, charts. reproduce_I refits arm I's seed 0 at the first refit into this experiment's folder
+# and reports how far it is from experiment 742's stored file (a difference is reported, not
+# fatal); fit_I fits arm I's seeds 3 to 9 on experiment 742's arm I inputs into fits/I_extra;
+# fit_S fits arm S's seeds 0 to 9. The three GPU phases share a budget of 1.5 GPU-hours (5,400 s
+# of phase time): a fit script stops before its next fit once the budget is spent, which fails
+# the phase. Before a phase
 # starts, the script checks for <data folder>/review_markers/<phase>.ok and refuses to start the
 # phase without it (exit 5). Before the full run it also checks that experiment 742 has finished
 # (its run log ends a run with "run_e00742.sh: every phase finished", and its private labels, its
 # six arm I input files, and its arm I and arm P exports and 12 fit files each exist), and refuses
 # to start without them (exit 7), because experiment 743 reads them as its benchmark and never
-# refits them. Before the GPU phase it waits until
+# refits them; that refusal is written to the run log as well as to stderr. Before each GPU
+# phase it waits until
 # `nvidia-smi` lists no compute process, re-checking every 60 s for up to 6 hours, and exits with
 # code 4 if the GPU stays busy, or with code 6 if `nvidia-smi` itself fails. A failed phase exits
 # with code 3. Each phase appends one line (phase, device, start and end in UTC, seconds, peak
@@ -18,12 +25,13 @@
 # successful input phase deletes arm S's fits, network states, and export, so no fit on older
 # inputs survives (the fit script also refits any fit whose input fingerprint changed). Every
 # Python step runs in a memory-capped systemd scope on cores 8-15 with one BLAS thread; the fits
-# are the only GPU step and run one at a time.
+# are the only GPU steps and run one at a time.
 #
 # --smoke runs every phase once on validation-period rows only, matching experiment 742's smoke
 # test: one farm, the 00 UTC runs 2025-07-01 to 2025-10-03, one refit on 2025-10-01 (forecast
-# origins 2025-10-01 to 2025-10-03, before the backtest year), one seed, two epochs, and a few
-# hundred resamples. Its data folder is .claude/scratch/743-smoke, and it reads experiment 742's
+# origins 2025-10-01 to 2025-10-03, before the backtest year), two seeds per arm (arm I's seed 0
+# from experiment 742's smoke folder, seed 1 refitted here), two epochs, and a few hundred
+# resamples. Its data folder is .claude/scratch/743-smoke, and it reads experiment 742's
 # arm I and arm P from experiment 742's smoke folder (E00742_SMOKE_DIR) and leaves experiment
 # 666's file out, which holds no origin before 2025-11-01.
 
@@ -72,10 +80,12 @@ if ((SMOKE)); then
     SMOKE_SITE="${SMOKE_SITE:-F}"
     SITES=(--sites "$SMOKE_SITE")
     INIT=(--init-from 2025-07-01 --init-to 2025-10-03)
-    FIT=(--refits 2025-10-01 --seeds 0 --epochs 2 "${SITES[@]}" "${INIT[@]}")
-    EXPORT=(--partial)
+    FIT=(--refits 2025-10-01 --epochs 2 "${SITES[@]}" "${INIT[@]}")
+    SEEDS_S=(--seeds 0 1)
+    SEEDS_I_EXTRA=(--seeds 1)
+    EXPORT=(--partial --seeds 0 1)
     SYNTHETIC=(--site "$SMOKE_SITE")
-    SCORE=(--no-e666 --refits 2025-10-01 --resamples 200 --workers 2)
+    SCORE=(--no-e666 --refits 2025-10-01 --resamples 200 --seeds 0 1)
     CHART=(--site "$SMOKE_SITE" --days 2025-10-02 2025-10-03 2025-10-04)
 else
     DATA_DIR="$DATA_PATH_INTERNAL/ml-experiments/$SLUG"
@@ -83,21 +93,34 @@ else
     SITES=()
     INIT=()
     FIT=()
+    SEEDS_S=(--seeds 0 1 2 3 4 5 6 7 8 9)
+    SEEDS_I_EXTRA=(--seeds 3 4 5 6 7 8 9)
     EXPORT=()
     SYNTHETIC=()
-    SCORE=(--workers 8)
+    SCORE=()
     CHART=()
+fi
+
+mkdir -p "$DATA_DIR"
+
+log() {
+    # Print a message to stderr and append it to the run log.
+    echo "$1" >&2
+    echo "$1" >>"$DATA_DIR/run_log.txt"
+}
+
+if ((!SMOKE)); then
     E742_DATA="$DATA_PATH_INTERNAL/ml-experiments/00742-solar-backtest-with-interpolated-cloudiness"
     if ! grep -qx "run_e00742.sh: every phase finished" "$E742_DATA/run_log.txt" 2>/dev/null \
         || [[ ! -f "$E742_DATA/private/labels.json" ]] \
         || [[ "$(ls "$E742_DATA/solar_inputs/I"/*.parquet 2>/dev/null | wc -l)" -ne 6 ]]; then
-        echo "run_e00743.sh: experiment 742 has not finished (run log, labels, or arm I inputs); stopping" >&2
+        log "run_e00743.sh: experiment 742 has not finished (run log, labels, or arm I inputs); stopping"
         exit 7
     fi
     for arm in I P; do
         if [[ ! -f "$E742_DATA/export/$arm/solar.parquet" ]] \
             || [[ "$(ls "$E742_DATA/fits/$arm"/refit=*_seed=*.parquet 2>/dev/null | wc -l)" -ne 12 ]]; then
-            echo "run_e00743.sh: experiment 742's arm $arm is not finished; stopping" >&2
+            log "run_e00743.sh: experiment 742's arm $arm is not finished; stopping"
             exit 7
         fi
     done
@@ -108,11 +131,12 @@ fi
 CAP_SYNTHETIC=8G
 CAP_INPUTS=16G
 CAP_FIT=16G
+GPU_BUDGET_SECONDS=5400
+GPU_USED=0
 CAP_EXPORT=16G
 CAP_SCORE=32G
 CAP_CHARTS=16G
 
-mkdir -p "$DATA_DIR"
 TIME_LOG="$DATA_DIR/time_log.csv"
 [[ -f "$TIME_LOG" ]] || echo "phase,device,start_utc,end_utc,seconds,peak_rss_kb,status" >"$TIME_LOG"
 
@@ -130,12 +154,6 @@ PY=(uv run --no-sync --project "$REPO" python)
     fi
     echo "experiment 742's folder: ${E00742_DATA_DIR:-default}"
 } | tee -a "$DATA_DIR/run_log.txt"
-
-log() {
-    # Print a message to stderr and append it to the run log.
-    echo "$1" >&2
-    echo "$1" >>"$DATA_DIR/run_log.txt"
-}
 
 wait_for_gpu() {
     # Start a GPU phase only when no other process holds the GPU; give up after 6 hours.
@@ -186,15 +204,31 @@ run_phase() {
     peak="$(tail -n 1 "$peak_file")"
     rm -f "$peak_file"
     echo "$PHASE,$device,$start,$end,$seconds,$peak,ok" >>"$TIME_LOG"
+    if [[ "$device" == GPU ]]; then
+        GPU_USED=$((GPU_USED + seconds))
+    fi
     PHASE_START=""
     echo "== $PHASE done in $seconds s, peak $peak KB" | tee -a "$DATA_DIR/run_log.txt"
+}
+
+budget() {
+    # The GPU seconds left of the budget, never below zero.
+    local left=$((GPU_BUDGET_SECONDS - GPU_USED))
+    echo $((left > 0 ? left : 0))
 }
 
 run_phase synthetic CPU "$CAP_SYNTHETIC" e00743_synthetic_check.py "${SYNTHETIC[@]}"
 run_phase inputs_S CPU "$CAP_INPUTS" e00743_solar_inputs.py "${SITES[@]}" "${INIT[@]}"
 rm -rf "${DATA_DIR:?}/fits/S" "${DATA_DIR:?}/models/S" "${DATA_DIR:?}/export/S"
-run_phase fit_S GPU "$CAP_FIT" e00743_solar_fit.py "${FIT[@]}"
-run_phase export_S CPU "$CAP_EXPORT" e00743_export.py "${EXPORT[@]}"
+run_phase reproduce_I GPU "$CAP_FIT" e00743_solar_fit.py --arm I --reproduce "${FIT[@]}" \
+    --budget-seconds "$(budget)"
+run_phase fit_I GPU "$CAP_FIT" e00743_solar_fit.py --arm I "${SEEDS_I_EXTRA[@]}" "${FIT[@]}" \
+    --budget-seconds "$(budget)"
+run_phase fit_S GPU "$CAP_FIT" e00743_solar_fit.py --arm S "${SEEDS_S[@]}" "${FIT[@]}" \
+    --budget-seconds "$(budget)"
+log "run_e00743.sh: the GPU phases took $GPU_USED s of the $GPU_BUDGET_SECONDS s budget"
+run_phase export_S CPU "$CAP_EXPORT" e00743_export.py --arm S "${EXPORT[@]}"
+run_phase export_I10 CPU "$CAP_EXPORT" e00743_export.py --arm I10 "${EXPORT[@]}"
 run_phase score CPU "$CAP_SCORE" e00743_score.py "${SCORE[@]}"
 run_phase charts CPU "$CAP_CHARTS" e00743_charts.py "${CHART[@]}"
 PHASE=done
