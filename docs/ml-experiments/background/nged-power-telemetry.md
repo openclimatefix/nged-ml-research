@@ -41,9 +41,16 @@ count
   MVA Primaries; established).
 - **A negative value at an MVA series is a fault between the meter and us**, not an export
   (`PowerTimeSeries` field description) (code).
-- **GSPs and BSPs are not clean demand.** The GSPs are dominated by generation, and the BSPs sum the
-  trial Primaries ([data-processing page](../data-processing.md#decide-which-rows-are-demand); exp
-  103; 2 GSPs, 2 BSPs; established).
+- **Series 28 (Bicker Fen 132kV, D1) has the wrong sign before 2026-11-25 08:30 UTC.** The
+  convention, the fix, and the earlier results it affects are on [sign convention and flipped
+  signs](sign-convention-and-flipped-signs.md) (exp 739; series 28; established).
+- **No other series was found reversed, though three MW series cannot be tested** ([sign convention
+  and flipped signs](sign-convention-and-flipped-signs.md#every-other-series)) (exp 739; every
+  series to 2026-12-03; provisional).
+- **GSPs and BSPs are not clean demand.** The BSPs sum the trial Primaries. The GSPs were judged
+  "dominated by generation" on series 28's flipped sign, so that half needs re-checking
+  ([data-processing page](../data-processing.md#decide-which-rows-are-demand); exp 103, computed on
+  series 28's flipped sign; 2 GSPs, 2 BSPs; unchecked).
 
 ## Raw and cleaned tables
 
@@ -145,4 +152,4 @@ page](https://openclimatefix.github.io/nged-substation-forecast/background/netwo
   over the series' whole observed history.** One point is 1% of that value. See the
   [glossary](../glossary.md#capacity-and-points-of-capacity) (code).
 
-Last checked against experiment 697.
+Last checked against experiment 739.

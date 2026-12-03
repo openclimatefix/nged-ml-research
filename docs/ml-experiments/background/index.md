@@ -15,22 +15,30 @@ the planner did not open.
 5. **[Substation information fields](substation-information-fields.md)**: metadata, hierarchy, capacity.
 6. **[Reverse flow at the signed-MW Primaries](reverse-flow-at-signed-mw-primaries.md)**: where
    power is negative, and how deep.
-7. **[Metered generators and anonymisation](metered-generators-and-anonymisation.md)**: farms, caps,
+7. **[Reverse flow at the MVA Primaries](reverse-flow-at-mva-primaries.md)**: which of the eight
+   are thought to reverse, and what has been tried to recover the sign.
+8. **[Sign convention and flipped signs](sign-convention-and-flipped-signs.md)**: the convention,
+   the one flipped series, and how to check a sign.
+9. **[Metered generators and anonymisation](metered-generators-and-anonymisation.md)**: farms, caps,
    labels.
-8. **[Market and other data](market-and-other-data.md)**: prices, PV_Live, DFS, null results.
-9. **[Problems and the best forecast](problems-and-current-best-forecast.md)**: baselines, best
-   guess, scores.
-10. **[Adopted and open questions](adopted-and-open-questions.md)**: what is settled, who owns the rest.
-11. **[Switching events](switching-events.md)**: load transfers between substations, and what a
+10. **[Market and other data](market-and-other-data.md)**: prices, PV_Live, DFS, null results.
+11. **[Problems and the best forecast](problems-and-current-best-forecast.md)**: baselines, best
+    guess, scores.
+12. **[Adopted and open questions](adopted-and-open-questions.md)**: what is settled, who owns the
+    rest.
+13. **[Switching events](switching-events.md)**: load transfers between substations, and what a
     detector must output.
-12. **[Data processing](../data-processing.md)**: steps every experiment applies to the data.
-13. **[Glossary](../glossary.md)**: terms the experiment pages use without defining.
+14. **[Data processing](../data-processing.md)**: steps every experiment applies to the data.
+15. **[Glossary](../glossary.md)**: terms the experiment pages use without defining.
 
 The reference page [What is on disk](what-is-on-disk.md) says where each data set sits under
 `data/` and how to read it.
 
-## Three facts that have cost experiments time
+## Four facts that have cost experiments time
 
+- **Series 28 (Bicker Fen 132kV) is stored with the wrong sign before 2026-11-25 08:30 UTC.**
+  Negate it until the production fix is in the stored tables
+  ([sign convention and flipped signs](sign-convention-and-flipped-signs.md)).
 - **The `TimeSeriesMetadata` table has 33 rows, and 32 series carry data.** Count 32 series; do not
   change 32 to 33 ([NGED power telemetry](nged-power-telemetry.md#the-series)).
 - **ERA5 reaches the forecast about 5 days late.** Any ERA5 value used at a lag time is a ceiling.
@@ -61,4 +69,4 @@ The reference page [What is on disk](what-is-on-disk.md) says where each data se
   tag to `overturned by N`, where N is its id, and rewrites the bullet to state the present fact.
 - **Do not copy a rule from a page that owns it.** Link the owner page instead.
 
-Last checked against experiment 321.
+Last checked against experiment 739.

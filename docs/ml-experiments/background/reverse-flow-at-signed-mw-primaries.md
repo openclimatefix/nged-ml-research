@@ -6,10 +6,9 @@ half-hours.** Reverse flow means a half-hour in which the signed active-power re
 records, for the eight Primaries that National Grid Electricity Distribution (NGED) meters in signed
 MW, how often and how deeply reverse flow occurs, and what that means for training a detector that
 recovers the sign of a reading that has been folded into a magnitude. The Primaries metered only in
-megavolt-amperes (MVA), the unit of apparent power, are covered by [experiment
-79](../00079-pvdis-7-mw-at-mva-only-primaries/result.md) and [experiment
-110](../00110-differentiable-physics-5-embedded-generation-and-capacity/result.md), and the units
-are explained on the [NGED power telemetry page](nged-power-telemetry.md).
+megavolt-amperes (MVA), the unit of apparent power, are covered by [reverse flow at the MVA
+Primaries](reverse-flow-at-mva-primaries.md), and the units are explained on the [NGED power
+telemetry page](nged-power-telemetry.md).
 
 ## What was counted
 

@@ -1,0 +1,119 @@
+# Sign convention and flipped signs
+
+**One stored series has the wrong sign: Bicker Fen 132kV (series 28, D1) before the half-hour
+stamped 2026-11-25 08:30 UTC.** A search of every other series found no reversal, though a few
+series cannot be tested. This page states the sign convention, the one known flip and its fix, the
+earlier results that the flip affects, and how to check a sign. Reverse flow, where a correctly
+signed reading is negative, is covered by [reverse flow at the signed-MW
+Primaries](reverse-flow-at-signed-mw-primaries.md) and [reverse flow at the MVA
+Primaries](reverse-flow-at-mva-primaries.md).
+
+## The convention
+
+- **At a substation (grid supply point, bulk supply point, or Primary), a positive MW reading is
+  power flowing towards end-users.** A negative reading is net export up the electricity network
+  (the `contracts` package's README; [final models](../final-models.md)) (code).
+- **At a customer meter, a positive MW reading is the customer sending power to NGED.** A generator
+  that idles on its own station load therefore reads slightly negative between runs
+  ([experiment 739](../00739-sign-flip-audit-of-nged-metered-series/result.md#verdict)) (code; exp
+  739; one customer meter; provisional).
+- **An MVA reading is apparent power and is never negative.** A negative value at an MVA series is a
+  fault between the meter and us, not an export ([NGED power
+  telemetry](nged-power-telemetry.md#units)) (code). The eight Primaries metered in MVA hold no
+  negative reading, and the two wind farms metered in MVA hold one, of -0.1 ([experiment
+  739](../00739-sign-flip-audit-of-nged-metered-series/result.md)) (exp 739; 10 series;
+  established).
+
+## Bicker Fen 132kV (series 28, D1): flipped until 2026-11-25 08:30 UTC
+
+- **Series 28's stored history before 2026-11-25 08:30 UTC is the negative of the true flow.** The
+  stored values step from -91.5 MW (stamped 08:00) to +89.4 MW (stamped 08:30), where NGED's stored
+  history joins its new feed. Independent reference tests give the wrong sign in all 58 testable
+  months before that instant, and series 28's first week is wrong too, so the flip runs from the
+  start of the history ([experiment 739](../00739-sign-flip-audit-of-nged-metered-series/result.md))
+  (exp 739; series 28, whole history; established).
+- **Negate series 28 before that instant until the production fix is in the stored tables.** The
+  step is on the [data-processing page](../data-processing.md#series-and-units), and the production
+  fix is [PR #1731 (Negate series 28's power before 2026-11-25 08:30 UTC at
+  ingestion)](https://github.com/openclimatefix/nged-substation-forecast/pull/1731) (docs).
+- **Re-read any earlier result that used series 28's sign.** These results were computed on the
+  flipped history:
+    - [Experiment 27](../00027-pvlive-lags-in-stage2-gsp-demand/result.md) found its "sign check
+      failed": on summer middays its delta correlated with PV_Live at +0.45 at Bicker Fen and -0.26
+      at Walpole.
+    - [Experiment 629](../00629-bsp-group-sum-of-nodes-against-direct-bsp-forecast/result.md)
+      found the meter minus its Primaries at -39.6 MW at Bicker Fen against +135.8 MW at Walpole.
+    - [Experiment 103](../00103-differentiable-physics-1-data-look/result.md)'s generator screen
+      flags D1 on 73% of dark half-hours, and the [data-processing
+      page](../data-processing.md#decide-which-rows-are-demand) calls the grid supply points
+      "dominated by generation", partly on D1 reading below 5 points of capacity on 75% of nights.
+    - [Experiment 506](../00506-mva-sign-evidence-dip-depth-and-gated-solar-rule/result.md) counts
+      D1 as 69.4% negative and "mostly generation".
+    - [Experiment 604](../00604-bsp-gsp-pilot-design-for-the-bake-off/result.md) reads Bicker Fen's
+      correlation of -0.51 with the bulk supply point beneath it as generation, and experiments
+      [611](../00611-bsp-gsp-pilot-backtests-for-the-bake-off/result.md) and
+      [622](../00622-bsp-gsp-lagged-against-lag-free-matched-d5-thermal-lag-rematch/result.md)
+      describe D1 as the grid supply point that mostly exports power.
+    - [Experiment 84](../00084-substation-limit-curtailment-cost-worked-example/result.md) left
+      Bicker Fen unscored, marked "sign unconfirmed".
+    - [Experiment 386](../00386-bsp-gsp-demand-v1-top-down-bg2-gam-simple-xgboost/result.md) states
+      that it assumed the sign convention without checking it.
+
+  Whether each conclusion changes has not been checked (exp 27, 84, 103, 386, 506, 604, 611, 622,
+  629, 739; series 28; unchecked).
+- **Series 28's hierarchy check could not catch the flip.** Skegness bulk supply point (series 2,
+  D13) correlates negatively with series 28, which is equally consistent with either series being
+  flipped. A sign check needs a reference that cannot be flipped
+  ([experiment 739](../00739-sign-flip-audit-of-nged-metered-series/result.md)) (exp 739; series 2
+  and 28; provisional).
+
+## Every other series
+
+- **No other MW series shows a reversal.** Every testable month has the expected sign at 10 of the
+  other 11 MW substations and at 8 of the 10 MW customer meters, and no instant elsewhere was found
+  at which a series became its own mirror image
+  ([experiment 739](../00739-sign-flip-audit-of-nged-metered-series/result.md)) (exp 739; 22 MW
+  series to 2026-12-03; provisional).
+- **Three MW series cannot be tested against independent data:** Wrangle T1 (series 12, D15) and
+  two anonymised customer meters. Wrangle T1's negative readings look like steady embedded export,
+  not a reversed meter: its winter profile rises in the evening, from -1.06 MW at midnight to -0.07
+  MW at 18:00 UTC, and its reverse flow is described under [D15 on the signed-MW
+  page](reverse-flow-at-signed-mw-primaries.md#d15-reverse-flow-as-the-usual-state)
+  ([experiment 739](../00739-sign-flip-audit-of-nged-metered-series/result.md#series-12-wrangle-t1))
+  (exp 739; series 12; provisional).
+- **A reversal shorter than about a month would go unseen at Wrangle T1, at Walpole 132kV (series
+  27, D6), and at three customer meters.** On copies with a flip injected at eight instants, the
+  search found at most 1 of 8 at those series, against 5 to 8 of 8 at most substations and solar
+  farms ([experiment
+  739](../00739-sign-flip-audit-of-nged-metered-series/result.md#power-to-find-a-flip)) (exp 739; 22
+  MW series; provisional).
+- **Walpole's sign cannot be read from winter demand.** Walpole swung between -374 and +486 MW over
+  the three weeks around 2026-11-25, and its winter correlation with the Boston MVA Primaries has a
+  median of -0.05; its summer test against the solar farms has the expected sign in all 32 voting
+  months ([experiment 739](../00739-sign-flip-audit-of-nged-metered-series/result.md)) (exp 739;
+  series 27; provisional).
+- **Every MVA series reads as demand rather than its mirror.** An MVA reading cannot hold a
+  reversed sign, so the remaining fault would be values that rise when demand falls; none of the
+  eight Primaries or two wind farms metered in MVA shows that ([reverse flow at the MVA
+  Primaries](reverse-flow-at-mva-primaries.md#every-mva-series-reads-as-demand-not-as-mirrored-demand))
+  (exp 739; 10 series; provisional).
+
+## How to check a sign
+
+- **Use a reference that cannot itself be flipped.** In experiment 739 the references bottom out
+  in the MVA Primaries' sum (a magnitude), the sun's position, and the metered solar farms, whose
+  sign the sun's position fixes. A parent or child MW series can be flipped too, as series 28,
+  the grid supply point above series 2, was ([experiment
+  739](../00739-sign-flip-audit-of-nged-metered-series/result.md)) (exp 739; method; provisional).
+- **Test a substation against the MVA Primaries' sum in winter, and against the solar farms'
+  output in summer.** In winter the correlation should be positive; in summer, a sunnier half-hour
+  than usual should lower the reading (exp 739; 12 MW substations; provisional).
+- **Do not judge a customer meter by the median of its non-zero readings.** A generator that idles
+  on its own load for a week and then exports passes that test as a flip
+  ([experiment 739](../00739-sign-flip-audit-of-nged-metered-series/result.md#verdict)) (exp 739;
+  one customer meter; provisional).
+- **Look for a flip at a feed boundary.** Series 28's flip sits exactly where NGED's stored history
+  joins its new feed, so check the half-hours either side of any such join (exp 739; series 28;
+  provisional).
+
+Last checked against experiment 739.
