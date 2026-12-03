@@ -69,9 +69,10 @@ Primaries](reverse-flow-at-mva-primaries.md).
 
 ## Every other series
 
-- **No other MW series shows a reversal.** Every testable month has the expected sign at 10 of the
-  other 11 MW substations and at 8 of the 10 MW customer meters, and no instant elsewhere was found
-  at which a series became its own mirror image
+- **No other MW series shows a reversal.** Every testable month has the expected sign at 9 of the
+  other 11 MW substations and at 8 of the 10 MW customer meters. Walpole 132kV (series 27, D6) has
+  the wrong sign in 3 of its 37 testable months, all winter months, which its wind-dominated flow
+  explains. No instant elsewhere was found at which a series became its own mirror image
   ([experiment 739](../00739-sign-flip-audit-of-nged-metered-series/result.md)) (exp 739; 22 MW
   series to 2026-12-03; provisional).
 - **Three MW series cannot be tested against independent data:** Wrangle T1 (series 12, D15) and
@@ -85,16 +86,17 @@ Primaries](reverse-flow-at-mva-primaries.md).
   27, D6), and at three customer meters.** On copies with a flip injected at eight instants, the
   search found at most 1 of 8 at those series, against 5 to 8 of 8 at most substations and solar
   farms ([experiment
-  739](../00739-sign-flip-audit-of-nged-metered-series/result.md#power-to-find-a-flip)) (exp 739; 22
-  MW series; provisional).
+  739](../00739-sign-flip-audit-of-nged-metered-series/result.md#how-many-injected-flips-the-tests-find))
+  (exp 739; 22 MW series; provisional).
 - **Walpole's sign cannot be read from winter demand.** Walpole swung between -374 and +486 MW over
   the three weeks around 2026-11-25, and its winter correlation with the Boston MVA Primaries has a
   median of -0.05; its summer test against the solar farms has the expected sign in all 32 voting
   months ([experiment 739](../00739-sign-flip-audit-of-nged-metered-series/result.md)) (exp 739;
   series 27; provisional).
-- **Every MVA series reads as demand rather than its mirror.** An MVA reading cannot hold a
-  reversed sign, so the remaining fault would be values that rise when demand falls; none of the
-  eight Primaries or two wind farms metered in MVA shows that ([reverse flow at the MVA
+- **Every MVA series reads as demand rather than its mirror on at least one of two tests.** An MVA
+  reading cannot hold a reversed sign, so the remaining fault would be values that rise when demand
+  falls. None of the eight Primaries or two wind farms metered in MVA shows that fault on both
+  tests; Stickney's summer test reads the other way, for a cause not shown ([reverse flow at the MVA
   Primaries](reverse-flow-at-mva-primaries.md#every-mva-series-reads-as-demand-not-as-mirrored-demand))
   (exp 739; 10 series; provisional).
 

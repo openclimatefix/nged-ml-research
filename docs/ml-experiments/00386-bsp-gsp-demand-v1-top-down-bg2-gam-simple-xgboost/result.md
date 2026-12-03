@@ -150,6 +150,15 @@ date: 2026-10-29
 
 # Top-down forecasts at four bulk and grid supply points: a GAM stack against a weekly XGBoost model
 
+**Update (2026-12-03): after this experiment ran, [experiment 739 (a sign-flip audit of NGED's
+metered series)](../00739-sign-flip-audit-of-nged-metered-series/result.md) found that series 28
+(Bicker Fen 132kV, the grid supply point labelled D1) was stored with a flipped sign before the
+half-hour stamped 2026-11-25 08:30 UTC.** The flipped sign is likely to have adversely affected
+every result on this page that uses Bicker Fen's readings. This experiment has not been re-run. The
+[background page on the sign convention and flipped
+signs](../background/sign-convention-and-flipped-signs.md) lists the other affected experiments and
+the fix.
+
 **A generalised additive model (GAM) with a correction stage, fitted on the aggregate readings of
 two bulk supply points and two grid supply points, scores 1.0 to 2.0 points of capacity worse than
 BG2 and about level with two simple benchmarks.** A bulk supply point (BSP) connects the 132 kV

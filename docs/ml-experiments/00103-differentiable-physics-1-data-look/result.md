@@ -77,6 +77,15 @@ code: ml-experiments/00103-differentiable-physics-1-data-look/
 ---
 # Differentiable physics, part 1: which substations, rows, and dates the model can use
 
+**Update (2026-12-03): after this experiment ran, [experiment 739 (a sign-flip audit of NGED's
+metered series)](../00739-sign-flip-audit-of-nged-metered-series/result.md) found that series 28
+(Bicker Fen 132kV, the grid supply point labelled D1) was stored with a flipped sign before the
+half-hour stamped 2026-11-25 08:30 UTC.** The flipped sign is likely to have adversely affected
+every result on this page that uses Bicker Fen's readings. This experiment has not been re-run. The
+[background page on the sign convention and flipped
+signs](../background/sign-convention-and-flipped-signs.md) lists the other affected experiments and
+the fix.
+
 **The data lets the differentiable-physics series go ahead, with three changes.** Start 13 of the 16
 Primary substations later than their first record, fix the lockdown window in advance, and count
 eligible long-history MW sites at each tuning year's first day (5 at 2024-07-01, because D9 holds

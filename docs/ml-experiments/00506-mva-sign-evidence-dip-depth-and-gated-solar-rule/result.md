@@ -91,6 +91,15 @@ advice:
     gated-rule test; no stored capacity table covers them (Part 4).
 ---
 
+**Update (2026-12-03): after this experiment ran, [experiment 739 (a sign-flip audit of NGED's
+metered series)](../00739-sign-flip-audit-of-nged-metered-series/result.md) found that series 28
+(Bicker Fen 132kV, the grid supply point labelled D1) was stored with a flipped sign before the
+half-hour stamped 2026-11-25 08:30 UTC.** The flipped sign is likely to have adversely affected
+every result on this page that uses Bicker Fen's readings. This experiment has not been re-run. The
+[background page on the sign convention and flipped
+signs](../background/sign-convention-and-flipped-signs.md) lists the other affected experiments and
+the fix.
+
 **Take-home.** A dip of the apparent power towards zero at sunny middays is a useful screen but not
 a signed label. Eight primary substations (D2, D3, D4, D8, D12, D19, D21, D22) have meters that
 report apparent power in MVA, which includes reactive power and is never negative, so NGED has no

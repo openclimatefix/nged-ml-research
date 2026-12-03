@@ -126,7 +126,7 @@ the readings or from a fitted model. The eight Primaries metered in signed MW ar
   cause but is not shown. Stickney passes on the winter test and Marsh Lane on the summer test. The
   check was post hoc
   ([experiment
-  739](../00739-sign-flip-audit-of-nged-metered-series/result.md#mva-series-read-as-demand-not-as-mirrored-demand-post-hoc))
+  739](../00739-sign-flip-audit-of-nged-metered-series/result.md#whether-each-mva-series-reads-as-demand-post-hoc))
   (exp 739; 8 Primaries and 2 wind farms; provisional).
 - **A sunnier-than-usual midday is a sign test only at a Primary without reverse flow.** On series
   16, a signed-MW Primary, folded with injected solar until 77% of its midday half-hours reversed,
