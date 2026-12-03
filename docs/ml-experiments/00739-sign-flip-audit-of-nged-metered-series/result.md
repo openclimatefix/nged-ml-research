@@ -8,7 +8,7 @@ theme: hierarchy-and-pooling
 also_relevant_to:
   - generator-forecasting
   - metered-solar-farms
-status: planned
+status: finished
 date: 2026-12-03
 kind: other
 size: >-
@@ -76,143 +76,317 @@ metric: >-
   Per series and calendar month, the sign of each reference statistic against its expected sign;
   per series and day, the negation ratio of the step detector; per series, the share of injected
   flips the step detector finds.
+verdict: refuted
+best_arm: >-
+  None: the experiment has no arms. The positive control passed: the step detector placed series
+  28's flip at the half-hour stamped 2026-11-25 08:30 UTC (negation ratio 10.3, readings -91.5 MW
+  then +89.4 MW), and the reference tests gave series 28 the wrong sign in 58 of its 58 testable
+  months before that instant.
+headline: >-
+  Series 28 (Bicker Fen 132kV) is the only MW series that looks flipped: the reference tests give
+  the expected sign in every testable month at 10 of the other 11 MW substations and at 8 of the 10
+  MW customer meters, and the step detector found no other instant at which a series became its own
+  mirror image. The pre-registered verdict is `refuted`, because the rule confirmed one event at an
+  anonymised customer meter (G1); a post hoc look shows that event is the meter going from a small
+  idle import (mean -0.09 of its 99th percentile) to several days of export (mean +0.84), not a
+  reversed meter. Series 12 (Wrangle T1) and two customer meters cannot be tested by reference.
+lessons: >-
+  The monthly reference tests (winter correlation with the MVA Primaries' sum, summer anomaly
+  correlation with the metered solar farms, and the sun's position for the solar farms) fix the sign
+  of most series without relying on any other MW series, and they gave series 28 the wrong sign in
+  all 58 testable months. The step detector found the real flip with a ratio of 10.3, far above any
+  other day, and found 5 to 8 of 8 injected flips at most substations and solar farms. The
+  confirmation rule is too loose for a customer meter that exports in runs: a run that starts after
+  a week of idle import looks like a flip to a test of the median non-zero reading. Four predictions
+  missed: the rule flagged 17 events outside series 28 (fewer than 10 predicted) and confirmed one;
+  the power check found fewer than 6 of 8 injected flips at series 7, 12, 27, and 28 and at 2 of the
+  6 solar farms; and 6 of the 10 MVA series showed a level shift that the rule calls persistent.
+  The chart of the MVA ratios shows those shifts as seasonal swings, not steps; that reading was not
+  tested. The test cannot see a flip shorter than about a month at series 12 and 27 or at three
+  customer meters, where the power check found at most 1 of 8.
+take_home_message: >-
+  Only series 28 (Bicker Fen 132kV) needs its sign fixing; no other stored MW series is reversed,
+  as far as these tests can see. Three series cannot be checked against independent data (series
+  12, Wrangle T1, and two anonymised customer meters), and a reversal shorter than about a month at
+  those three or at series 27 (Walpole 132kV) would go unseen.
+advice:
+  - >-
+    Negate series 28 before the half-hour stamped 2026-11-25 08:30 UTC in any experiment that reads
+    the stored tables before the production fix lands; no other MW series needs a sign change
+    (headline; the data-processing page).
+  - >-
+    Do not judge a customer meter's sign by the median of its non-zero readings: an exporting site
+    that idles on its own load for a week passes as a flip (the G1 event).
+  - >-
+    Check a suspected sign flip at a substation against the MVA Primaries' sum in winter and the
+    solar farms in summer, not against a parent or child MW series, which can be flipped too
+    (series 2 against series 28).
+  - >-
+    Do not read series 27 (Walpole 132kV) against demand: its winter correlation with the Boston MVA
+    sum has a median of -0.05 over 29 winter months, and its flow swung from -374 to +486 MW in the
+    three weeks around 2026-11-25.
+production_status: not-for-production
+adopted_in: none
 ---
 
-**Status: planned.** This page is the plan; the write-up replaces it when the tests have run.
+We asked whether any of NGED's metered power series stores power with the wrong sign, as series 28
+(Bicker Fen 132kV, a grid supply point) does until the half-hour stamped 2026-11-25 08:30 UTC. For
+each series we found independent data that fix the sign, compared the two month by month, and
+searched every day of every history for a week that is the mirror image of the week before.
 
-## Question
+**Series 28 is the only series that looks flipped, and the evidence for its flip is strong.** The
+search placed series 28's flip at the right half-hour, and the independent data gave series 28 the
+wrong sign in all 58 months before that half-hour in which a test could decide. The proposed fix is
+the one in [PR #1731 (Negate series 28's power before 2026-11-25 08:30 UTC at
+ingestion)](https://github.com/openclimatefix/nged-substation-forecast/pull/1731): negate every
+reading of series 28 stamped before 2026-11-25 08:30 UTC. The readings either side are -91.5 MW
+(08:00) and +89.4 MW (08:30).
 
-Series 28 (Bicker Fen 132kV, a grid supply point metered in MW) had the wrong sign in NGED's data
-until the half-hour stamped 2026-11-25 08:30 UTC, and NGED will not republish the history. This
-experiment asks whether any other series metered in MW has a reversed sign for part or all of its
-history, and whether any series metered in MVA shows a level shift that suggests a changed meter or
-changed wiring. An MVA meter reports the size of the flow and not its direction, so its sign cannot
-be tested.
+**No other MW series shows a reversal.** Every testable month has the expected sign at 10 of the
+other 11 MW substations and 8 of the 10 MW customer meters. Three series cannot be tested against
+independent data: series 12 (Wrangle T1, a Primary transformer) and two anonymised customer meters,
+G1 and G10. A reversal shorter than about a month would go unseen at those three and at series 27
+(Walpole 132kV, a grid supply point). The MVA series cannot show a reversal at all, because an MVA
+meter reports the size of the flow and not its direction.
 
-The answer matters because the production pipeline, and every experiment in this repository, trains
-on the stored history. A reversed stretch of history teaches a forecast the mirror image of the
-demand it should learn.
+## Verdict
 
-## Series and groups
+**The pre-registered verdict is `refuted`, because the rule confirmed one event outside series 28;
+post hoc, that event is not a flip.** The event is at G1, an anonymised customer meter that exports
+in runs. Around the event, G1 imported a little power while idle (mean -0.088 of its own 99th
+percentile) and then exported near full output for 3.3 days (mean +0.837). The
+reference test for G1, the median of its non-zero readings, therefore changed from negative to
+positive, which the rule reads as a flip. A reversed meter would mirror the readings, so the
+idle import would be about as large as the export; here the export is 9.6 times the idle import.
+The readings either side of the placed instant are -0.172 and -0.170 of the 99th percentile, so no
+step happens there either. This reading of the event was made after the results were seen.
 
-The metadata table holds 33 series; 32 have more than one reading. Series 32 has one stored reading
-and is left out of every test.
+| Prediction | Result |
+|---|---|
+| P1: series 28 found at 08:30 and wrong before | **Pass.** Ratio 10.3, placed at 08:30, wrong side before (winter demand correlation -0.49 before, +0.65 after); wrong sign in 58 of 58 testable months |
+| P2: no other MW series flipped | **Fail as registered** (G1 confirmed); passes post hoc |
+| P3: at least 6 of 8 injected flips found at each MW substation and solar farm | **Fail** at series 7 (5), 12 (0), 27 (1), and 28 (4), and at 2 of the 6 solar farms (5 each) |
+| P4: fewer than 10 events outside series 28, none confirmed | **Fail.** 17 events, 1 confirmed |
+| P5: no persistent MVA level shift | **Fail.** 6 of the 10 MVA series |
 
-- **Substations in MW (12 series):** bulk supply points 1 (Boston) and 2 (Skegness), grid supply
-  points 27 (Walpole) and 28 (Bicker Fen), and Primaries 7, 8, 10, 12, 13, 16, 17, and 18. Series 12
-  and 13 are the two transformers of one Primary (Wrangle T1 and T2).
-- **Customer meters in MW (10 series):** NGED's metered generators, six of them solar farms. The
-  write-up shows them, and the two MVA customer meters below, only under anonymised labels (G1 to
-  G12, one fixed permutation over the 12 customer meters with data), with power normalised by each
-  site's own 99th percentile, with time counted from each site's first reading rather than on
-  calendar dates, and without saying which test applies to which label. The private tables hold
-  the mapping.
-- **Series in MVA (10 series):** Primaries 3, 9, 11, 14, 15, 24, 25, and 26, and two customer meters
-  at wind farms.
+## Series 28 and the cut-over
 
-## Tests
+![Four panels of stored power in MW from 2026-11-18 to 2026-12-03 for series 28, 2, 27, and 1.
+Series 28 steps from about -90 MW to +90 MW at the dashed line at 2026-11-25 08:30 UTC; series 2 and
+1 run continuously across the line; series 27 swings between about -370 and +440 MW with no
+step.](cut_over.svg)
 
-**Reference tests** fix the expected sign from data other than the series itself. Each is computed
-per calendar month and compared with its expected sign. A test is used for a month only where both
-the series and its reference have at least 10 days of readings in that month, and votes only when
-its statistic is clear of zero, as the decision rule says. The same tests, with the same calendar
-months, are computed over the 7-day windows either side of a flagged event and over the first week
-of each series.
+**Series 28 is the only series whose readings step from one sign to the other at NGED's cut-over.**
+The cut-over at 2026-11-25 08:30 UTC is where the stored history joins the new feed. The 7 days
+before and after the cut-over were tested for every MW series. Series 28's winter demand test is
+wrong before the cut-over (correlation -0.49) and right after it. Series 27's winter demand test is
+wrong after the cut-over (-0.39), but series 27 shows no step: its readings go from -100.6 MW at
+08:00 to -89.2 MW at 08:30.
 
-- **D, demand reference (substations, November to February):** the Pearson correlation of the
-  series' half-hourly values with the sum of the MVA Primaries under the same bulk supply point (3,
-  14, 15, and 26 under Boston; 9, 11, 24, and 25 under Skegness). The MVA sum cannot change sign,
-  and in winter reverse flow is rare, so the expected sign is positive. For a grid supply point the
-  MVA Primaries under its one bulk supply point are used.
-- **H, hierarchy (substations, every month):** the correlation with the parent or child substation:
-  each Primary with its bulk supply point, each bulk supply point with its grid supply point, and
-  series 12 with series 13. Expected positive. H cannot tell a flip of both members of a pair from
-  no flip, so H alone never fixes a sign.
-- **S, sunshine (substations, April to September, daylight rows):** the correlation of the
-  half-hourly anomaly (the value minus the month's mean for that half-hour of the day) with the
-  anomaly of the mean normalised output of the metered solar farms that have a reading. Sunnier days
-  lower the net demand at a substation, so the expected sign is negative.
-- **W, wind reference (the MW wind farm, every month):** the correlation with the sum of the two MVA
-  wind farms, which cannot change sign. Expected positive.
-- **P1, daylight (solar farms, every month):** the mean over rows with the sun more than 10 degrees
-  above the horizon minus the mean over rows with the sun more than 5 degrees below it, at the trial
-  area's centre. Expected positive.
-- **P2, other farms (solar farms, every month):** the correlation with the mean normalised output of
-  the other five solar farms. Expected positive.
-- **G, export (biofuel and "other generation", every month):** the median of the readings that are
-  not zero. A generator mostly exports, so the expected sign is positive. G is weak, because a site
-  that mostly imports for its own load would fail it with a correct sign. A first look at the data
-during the plan review found that the biofuel generator's median non-zero reading is negative for
-long stretches, so the biofuel generator is expected to be "untestable by reference", and the
-"other generation" site, whose readings stop in January 2026 and whose metadata says its analogue
-signals do not work, may be untestable too.
-- **B1 and B2 (battery, every month):** B1 is the monthly mean, expected negative because a battery
-  loses energy on each cycle and so imports more than it exports; B2 is the mean over 16:00 to
-  19:00 UTC minus the mean over the rest of the day, expected positive because a battery that
-  trades usually discharges into the evening peak. Both are weak.
+**Series 27 is a wind-dominated grid supply point, so the demand test cannot fix its sign.** Its
+weekly means over the three weeks around the cut-over are +162, +10, and -68 MW, and its readings
+swing between -374 and +486 MW. Over 29 winter months, series 27's correlation with the Boston MVA
+sum has a median of -0.05 (range -0.37 to +0.25). The test voted in only 5 of those months, and 3
+of the 5 gave the wrong sign. Its summer test against the solar farms has the expected sign in all
+32 months where it voted (median correlation -0.33).
 
-**The step detector** looks for a single instant at which the series becomes its own mirror image.
-For each day boundary d, it takes the mean profile by half-hour of the day over the 7 days before d
-(Pb) and the 7 days from d (Pa), and computes the negation ratio |Pa − Pb| / |Pa + Pb|, where |·| is
-the root-mean-square over the 48 half-hours. The ratio is near 0 when the two weeks look alike and
-large when the second week is the negative of the first. A day is flagged when the ratio is at least
-2 and the root-mean-square of Pb and of Pa are each at least half the series' median absolute
-reading (so a near-flat week cannot flag). A ratio of 2 or more needs the two weeks to be close to
-mirror images: a change of level that keeps the sign, such as 5 MW falling to 2.5 MW, gives 0.33.
-Within a flagged day and the day either side, the instant is placed by the best single change of
-sign: with P the mean profile by half-hour over the 7 days that end the day before the flagged day,
-the instant is the half-hour t that minimises the squared misfit of the readings before t to +P and
-of the readings from t to −P. (The code review found that the plan's first rule, the largest
-sign-changing jump, picked natural zero crossings over injected flips.) Where the profile has fewer
-than 5 days, the event keeps the flagged day as its pivot. Each event is then confirmed, rejected,
-or left unconfirmed by the reference tests over the 7 days either side, as the decision rule says.
-The output for each event is the stamp, the readings either side, the reference tests either side,
-and the proposed fix (negate the series before the instant).
+![A grid with one row per series and one column per month. Every cell is green (expected sign)
+except series 28's, which are red up to 2026-10, and three winter cells for series 27. Generators
+are shown on months since their first reading.](monthly_grid.svg)
 
-**The power check** injects a flip into a copy of each MW series at eight instants, spread evenly
-over its history at least 30 days from either end, by negating every reading before the instant,
-one instant at a time, at 08:30 UTC on the chosen day, and records whether the step detector flags
-a day within one day of each and whether the reference tests confirm the event. The stored series
-28 is first negated before 2026-11-25 08:30, so its own flip does not count. The false-alarm rate
-is the number of events the detector flags on the real data, apart from series 28's.
+## Power to find a flip
 
-**The MVA level-shift check** compares each MVA series with the sum of the other MVA Primaries (for
-a Primary) or with the MW wind farm's absolute output (for a wind farm). It takes the ratio of the
-series' 28-day sum to the reference's 28-day sum, over days with complete readings, before and after
-each day, and flags a day where the two differ by more than a factor of 1.5. A flag counts as a
-persistent level shift only where the ratio over the 90 days before and the 90 days from the same
-day (each with at least 60 complete days) also differs, in the same direction, by more than a factor
-of 1.25, which a seasonal change in embedded solar or a few weeks of switching should not produce.
-A shift in the last 60 days of a series therefore cannot be called persistent. Because the 28-day
-windows cannot reach the 2026-11-25 cut-over, the check also compares the ratio over the 7 days
-from the cut-over with the 7 days before it. The check also counts negative readings, which an MVA
-meter should never report.
+![Bars of injected flips found per series, of 8. Most substations and solar farms find 5 to 8;
+series 12, series 27, and three customer meters find 0 or 1.](power_check.svg)
 
-**The start and the end of each history** are tested and shown. The step detector needs a week
-either side, so it cannot see a flip in a series' first week. The first week of every MW series is
-therefore tested by its reference tests directly, and is flagged when a test votes the wrong sign or
-when the mean absolute reading of the first week differs from that of the next 4 weeks by more than
-a factor of 2. The 7 days before and after 2026-11-25 08:30, the cut-over between NGED's two
-queries, are tested the same way for every MW series. The figures show the first 14 days of every
-series and 2026-11-18 onwards for every series.
+**The whole rule found most injected flips at substations and solar farms, and almost none at five
+series.** Each MW series was copied 8 times, and in each copy every reading before one instant was
+negated. The rule found 6 to 8 of 8 at series 1, 2, 8, 10, 13, 16, 17, and 18 and at four of the
+solar farms and the MW wind farm, and 5 at series 7 and at the other two solar farms. It found 4 of
+8 at series 28 (after correcting series 28's real flip), 1 at series 27, and none at series 12, G1,
+G5, and G10.
 
-## Planned figures
+**At series 12, 27, G1, G5, and G10 the monthly tests are the only check, so a reversal shorter
+than a month there would go unseen.** A reversal lasting a whole month or more would still turn that
+month's vote wrong wherever a test votes. Series 27 and G5 have voting months throughout, and none
+is wrong apart from series 27's three winter months above. Series 12, G1, and G10 have 5, 5, and 0
+testable months.
 
-- The series 28 positive control: the readings around 2026-11-25 08:30, and the monthly reference
-  statistics D and H for series 28 over its whole history.
-- A grid of series by month, coloured by whether the reference tests take the expected sign, for
-  the substations (on calendar months) and for the generators (on months since the first reading).
-- The step detector's negation ratio over time for every MW series, with the flag threshold.
-- The first 14 days of every series, and the last two weeks of every series, generators anonymised
-  and normalised.
-- The MVA ratio-to-reference over time, with any flagged level shift marked.
-- The share of injected flips found, per series.
+## The flagged events
 
-## Standing practices
+**The step detector flagged 27 events: 10 at series 28, 7 at G1, 6 at series 12, and 4 at series
+27.** An event is a run of days on which the 7-day profile from that day is close to the negative
+of the 7-day profile before it. Apart from the real flip at series 28, the rule rejected 5 events
+and left 20 unconfirmed, because no reference test voted on both sides. The table lists every
+substation event that no test rejected; the six G1 events are left out because their dates would
+identify the site, and in all six the export test is negative on both sides.
 
-The forecast-specific practices (monthly refits, cleaned data for training, the D15 and D18 cut,
-saved models, forecast example plots, loss curves, weather look-ahead, and load-shift scenarios) do
-not apply, because the experiment fits no model and makes no forecast. The experiment reads the raw
-power table rather than the cleaned one so that the half-hours the cleaned table drops at the start
-of a series are still searched; the write-up says how many of the flagged half-hours the cleaned
-table drops. Anonymisation is checked before the pull request leaves draft.
+| Series | Placed instant (UTC) | Readings either side (MW) | Votes either side |
+|---|---|---|---|
+| 12 | 2025-10-22 20:30 | 0.1 → -0.1 | none |
+| 12 | 2026-03-09 00:30 | 0.2 → 0.1 | none |
+| 12 | 2026-05-21 09:00 | 0.4 → -0.5 | solar right, then none |
+| 27 | 2020-08-11 03:30 | 4.4 → -0.8 | solar right, then none |
+| 27 | 2021-02-22 23:30 | 15.9 → -32.5 | demand right, then none |
+| 27 | 2026-11-10 23:30 | -92.0 → -102.4 | demand right, then none |
+| 28 | eight instants, 2020-01 to 2025-02 | steps of at most 51 MW, against 181 MW at the real flip | wrong or none, never right |
+
+**None of these events looks like a flip.** At series 12 the readings either side differ by at most
+0.9 MW and cross zero, which the series does every day. At series 27 every test that voted before
+the event gave the expected sign. Series 28's eight earlier events sit inside its wrong-signed
+history, and every test that voted there gave the wrong sign.
+None of the 27 event days falls in rows that the cleaned table drops.
+
+![Power of one anonymised customer meter, as a share of its own 99th percentile, from 7 days before
+to 7 days after the flagged day. The meter imports about 0.1 while idle, exports near 0.8 for about
+three days, then idles again.](generator_event.svg)
+
+## Series 12 (Wrangle T1)
+
+**Series 12's negative readings look like steady export from embedded generation, not a reversed
+meter, but no reference test can confirm the sign.** Series 12 read exactly zero through 2024. In
+2025 its mean was -1.33 MW, with 88% of readings negative, and its sister transformer, series 13
+(Wrangle T2), averaged +2.43 MW. Series 12's December and January profile rises in the evening, from
+-1.06 MW at midnight to -0.07 MW at 18:00 UTC, which is the shape of household demand on top of a
+steady export. A reversed meter would put the evening peak at the bottom of the profile. Only 5
+months had a voting test, all with the expected sign, below the 6 months the rule needs.
+
+## Start of each history
+
+![Small multiples of the first 14 days of every series, normalised. No series changes sign within
+its first fortnight; series 28 is negative throughout.](first_days.svg)
+
+**No series reverses within its first fortnight.** The first week of each series starts on its first
+day with 40 or more readings. The reference tests voted in the first week of 9 of the 22 MW series,
+and only series 28's test was wrong (summer test +0.335), which agrees with series 28 being flipped
+from its start. At 13 of the 22 MW series no test voted in the first week, so those weeks are
+checked only by eye. Four series read far less in their first week than in the next four (series 1,
+7, and 18, and G10, at 0.0004 to 0.22 of the later level). The cleaned table drops the first 90 days
+of every series as start-up noise, which covers those weeks.
+
+## MVA series
+
+![One panel per MVA series showing the ratio of its 28-day sum to its neighbours' 28-day sum from
+2019 to 2026. Ratios drift with the seasons; days flagged as persistent level shifts are
+orange.](mva_ratio.svg)
+
+**The MVA series show no step at the cut-over, and their flagged level shifts look like seasonal
+swings.** For each MVA Primary the ratio of its 28-day sum to the sum of the other seven changes by
+a factor of 0.93 to 1.02 across the cut-over. The rule calls a level shift persistent at series 14
+(Stickney, 7 episodes), 15 (Langrick, 1), 26 (Marsh Lane, 3), and 11 (Ingoldmells, 4, all in 2020
+and 2021), and at both MVA wind farms (5 and 2 episodes). The chart shows these as slow swings that
+repeat with the seasons, not as steps, but that reading was not tested. Only one MVA reading in the
+whole history is negative (-0.1, at a wind farm).
+
+## What the test cannot show
+
+- **A reversal shorter than about a month at series 12, 27, G1, G5, or G10**, where the step
+  detector and the confirmation found at most 1 of 8 injected flips.
+- **Any reversal at series 12, G1, or G10 over the whole history**, because fewer than 6 months had a
+  voting test.
+- **A reversal of an MVA series**, because an MVA meter reports only the size of the flow.
+- **A reversal of a series and of its reference together.** The references bottom out in data that
+  cannot be reversed: the MVA Primaries, the sun's position, and the solar farms, whose own sign is
+  fixed by the sun's position.
+- **A reversal after 2026-12-03**, the last stored stamp.
+
+## Checks
+
+- **Median forecast minus mean forecast, and the error of the median beside each quantile-score
+  contrast.** Not applicable, because the experiment makes no forecast.
+- **Audit triggers.** Trigger 2 (a result contradicts its own prediction, and no tested explanation
+  is recorded) fired. P2's failure has a tested explanation (the G1 event, above), and so does series
+  27's low power (its demand test). P3's shortfall at two solar farms and P5's MVA shifts have no
+  tested explanation. The audit's findings are triaged in the pull request.
+- **Cleaned rows.** None of the 1,288 half-hours on the 27 flagged event days is dropped by the
+  cleaned table.
+- **Anonymisation.** The page names substations only. Customer meters appear under labels G1 to G12
+  from one fixed permutation, with power as a share of each meter's own 99th percentile, time
+  counted in days or months from an unnamed start, and no calendar date.
+
+## Method
+
+### Data
+
+- The raw power table `power_time_series.delta`, every series, every stored half-hour up to the
+  last stamp (2026-12-03 for most series), read without the cleaned table's drops so that the start
+  of each history is searched too.
+- 32 series: 12 substations in MW, 10 customer meters in MW, 8 Primaries in MVA, and 2 wind farms in
+  MVA. Series 32 has one reading and is left out.
+- The sign convention from NGED's contract: at a substation, positive is power flowing towards
+  end-users; at a customer meter, positive is the customer sending power to NGED.
+
+### Reference tests
+
+Each test is computed per calendar month, used where the series and its reference have 10 or
+more days of readings, and voting only when the correlation is at least 0.2 in size, or another
+statistic is at least 5% of the series' 99th percentile of absolute value.
+
+- **D, demand (substations, November to February):** the correlation with the sum of the four MVA
+  Primaries under the same bulk supply point; expected positive.
+- **S, sunshine (substations, April to September, daylight):** the correlation of the half-hourly
+  anomaly with the anomaly of the solar farms' mean normalised output; expected negative.
+- **H, hierarchy (substations):** the correlation with the parent or child MW series; reported, never
+  voting.
+- **P1 and P2 (solar farms):** daylight mean minus night mean (sun above 10° against below -5°), and
+  the correlation with the other farms' mean; both expected positive.
+- **W (the MW wind farm):** the correlation with the two MVA wind farms' sum; expected positive.
+- **G (two other customer meters):** the median of the non-zero readings; expected positive.
+- **B1 and B2 (the battery):** the monthly mean (expected negative) and the evening mean minus the
+  rest of the day (expected positive).
+
+### Step detector
+
+- For each day d, Pb and Pa are the mean half-hourly profiles over the 7 days before d and the 7 days
+  from d. The negation ratio is rms(Pa − Pb) / rms(Pa + Pb), over the 48 half-hours.
+- A day is flagged when the ratio is at least 2 and both profiles' root mean square is at least half
+  the series' median absolute reading. Flagged days at most 2 days apart form one event.
+- The instant is the half-hour that best splits the readings around the event into +P before and −P
+  after, where P is the profile of the 7 days before.
+- An event is confirmed, rejected, or unconfirmed by the reference tests of the pivot's calendar
+  month over the 7 days either side, as the decision rule in the front matter says.
+
+### Power check, edges, and MVA
+
+- Power: 8 flips injected per MW series, evenly spaced at least 30 days from either end, by negating
+  every reading before 08:30 UTC on the chosen day; series 28 is corrected first.
+- Edges: the first 7 days from each series' first day with 40 or more readings, and the 7 days
+  either side of the 2026-11-25 cut-over, each tested by the reference tests and by the ratio of its
+  mean absolute reading to the next 4 weeks'.
+- MVA: the ratio of a series' 28-day sum to its reference's 28-day sum (the other seven MVA
+  Primaries, or the absolute output of the MW wind farm for an MVA wind farm), flagged when it moves
+  by more than a factor of 1.5 across a day. A flag is persistent when the 90-day ratio, with at least
+  60 complete days each side, moves the same way by more than 1.25.
+
+**Changes to the plan, and the order of work.** The plan was committed before any test ran, revised
+after a plan review, and changed twice after code reviews and before the full run: the confirmation
+rule was tightened to the pivot's calendar month and to every voting test changing, the instant
+placement became the best sign-change fit, and the MVA check took ratios of sums with a 60-day
+minimum and a cut-over comparison. After the results were seen, one fix was made: each series' first
+week was moved to start at its first day with 40 or more readings, because an isolated first reading
+had made some first weeks almost empty. The fix changed only the first-week table. The post hoc
+checks of G1, series 27, and series 12 were written after the results were seen. The audit script
+ran in under 10 seconds of wall-clock time, on CPU only.
+
+## Files
+
+- `ml-experiments/00739-sign-flip-audit-of-nged-metered-series/e00739_audit.py`: loads the raw power
+  table, runs the reference tests, the step detector, the power check, the edge windows, and the MVA
+  check, and writes the summary tables.
+- `ml-experiments/00739-sign-flip-audit-of-nged-metered-series/e00739_report.py`: prints the
+  judgements from the summary tables, with customer meters under their labels and their dates
+  withheld, to `report.txt`.
+- `ml-experiments/00739-sign-flip-audit-of-nged-metered-series/e00739_posthoc.py`: the post hoc
+  checks of the G1 event, series 27 at the cut-over, and series 12 and 13, printed to `posthoc.txt`.
+- `ml-experiments/00739-sign-flip-audit-of-nged-metered-series/e00739_figures.py`: draws the six
+  figures on this page.
+- `data/NGED/power_time_series.delta` (read): the raw power table, one row per series and half-hour.
+- `data/NGED/metadata.parquet` and `data/NGED/substation_hierarchy_2026-10-15` (read): units,
+  types, and the parent of each substation.
+- `data/ml-experiments/00739-sign-flip-audit-of-nged-metered-series/` (written, private):
+  `monthly_tests.parquet` (series, month, test, statistic, vote), `step_ratios.parquet` (series,
+  day, negation ratio, flag), `step_events.parquet` (series, days, instant, readings either side,
+  tests either side, outcome), `edge_windows.parquet`, `injections.parquet` (series, injected
+  instant, placed instant, outcome), `mva_shifts.parquet`, `mva_negatives.parquet`,
+  `generator_labels.parquet` (the private mapping of labels to series), `report.txt`,
+  `posthoc.txt`, and `timelog.txt`.

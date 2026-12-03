@@ -93,7 +93,9 @@ def monthly_judgement(*, monthly: pl.DataFrame) -> pl.DataFrame:
         )
     )
     return summary.with_columns(
-        judgement=pl.when(pl.col("wrong_share") >= WHOLE_HISTORY_SHARE)
+        judgement=pl.when(pl.col("testable_months") == 0)
+        .then(pl.lit("untestable by reference"))
+        .when(pl.col("wrong_share") >= WHOLE_HISTORY_SHARE)
         .then(pl.lit("flipped over its whole history"))
         .when(
             (pl.col("testable_months") < MIN_TESTABLE_MONTHS)

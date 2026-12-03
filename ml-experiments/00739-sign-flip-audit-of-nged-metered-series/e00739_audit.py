@@ -131,6 +131,7 @@ FIRST_WEEK_COMPARISON_DAYS: Final[int] = 28
 MIN_LEVEL_WINDOW_DAYS: Final[int] = 20
 
 HALF_HOURS_PER_DAY: Final[int] = 48
+MIN_READINGS_FIRST_DAY: Final[int] = 40
 
 
 def as_datetime(value: object) -> dt.datetime:
@@ -842,10 +843,33 @@ def step_detector(*, frame: pl.DataFrame) -> tuple[pl.DataFrame, pl.DataFrame]:
     return pl.concat(all_ratios), pl.DataFrame(events)
 
 
+def first_full_day(*, frame: pl.DataFrame, series_id: int) -> dt.datetime:
+    """Return the start of a series' first day with at least `MIN_READINGS_FIRST_DAY` readings.
+
+    Several series begin with one isolated reading followed by a gap of weeks, so the first stamp
+    is not where the series' history really starts.
+
+    Args:
+        frame: The wide frame.
+        series_id: The series.
+
+    Returns:
+        The day's first instant (UTC midnight).
+    """
+    counts = (
+        frame.filter(pl.col(col(series_id)).is_not_null())
+        .group_by("day")
+        .len()
+        .filter(pl.col("len") >= MIN_READINGS_FIRST_DAY)
+    )
+    return as_datetime(counts["day"].min())
+
+
 def edge_window_tests(*, frame: pl.DataFrame) -> pl.DataFrame:
     """Test each MW series' first week, and the weeks either side of the cut-over.
 
-    The step detector cannot see a flip in a series' first week, so the first week is tested
+    The step detector cannot see a flip in a series' first week, so the first week (from the first
+    day with at least `MIN_READINGS_FIRST_DAY` readings) is tested
     against its references directly, and its mean absolute reading is compared with that of the
     next `FIRST_WEEK_COMPARISON_DAYS` days. The cut-over between NGED's two queries is the known
     flip instant of series 28.
@@ -861,8 +885,7 @@ def edge_window_tests(*, frame: pl.DataFrame) -> pl.DataFrame:
     week = dt.timedelta(days=WINDOW_DAYS)
     parts: list[pl.DataFrame] = []
     for series in MW_SERIES:
-        present = frame.filter(pl.col(col(series)).is_not_null())["time"]
-        first: dt.datetime = present.min()  # ty: ignore[invalid-assignment]
+        first = first_full_day(frame=frame, series_id=series)
         first_week = frame.filter(pl.col("time").is_between(first, first + week, closed="left"))
         next_weeks = frame.filter(
             pl.col("time").is_between(
