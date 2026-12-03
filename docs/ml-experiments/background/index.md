@@ -37,7 +37,7 @@ The reference page [What is on disk](what-is-on-disk.md) says where each data se
 ## Four facts that have cost experiments time
 
 - **Series 28 (Bicker Fen 132kV) is stored with the wrong sign before 2026-11-25 08:30 UTC.**
-  Negate it until the production fix is in the stored tables
+  Negate it only when reading a table or cache built before 2026-12-03
   ([sign convention and flipped signs](sign-convention-and-flipped-signs.md)).
 - **The `TimeSeriesMetadata` table has 33 rows, and 32 series carry data.** Count 32 series; do not
   change 32 to 33 ([NGED power telemetry](nged-power-telemetry.md#the-series)).
@@ -69,4 +69,4 @@ The reference page [What is on disk](what-is-on-disk.md) says where each data se
   tag to `overturned by N`, where N is its id, and rewrites the bullet to state the present fact.
 - **Do not copy a rule from a page that owns it.** Link the owner page instead.
 
-Last checked against experiment 739.
+Last checked against experiment 740.

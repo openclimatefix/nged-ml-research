@@ -32,10 +32,21 @@ Primaries](reverse-flow-at-mva-primaries.md).
   months before that instant, and series 28's first week is wrong too, so the flip runs from the
   start of the history ([experiment 739](../00739-sign-flip-audit-of-nged-metered-series/result.md))
   (exp 739; series 28, whole history; established).
-- **Negate series 28 before that instant until the production fix is in the stored tables.** The
-  step is on the [data-processing page](../data-processing.md#series-and-units), and the production
-  fix is [PR #1731 (Negate series 28's power before 2026-11-25 08:30 UTC at
-  ingestion)](https://github.com/openclimatefix/nged-substation-forecast/pull/1731) (docs).
+- **Negate series 28 before that instant only for a table or cache built before 2026-12-03.** The
+  workstation's power tables were rebuilt on 2026-12-03 with the production fix, [PR #1731 (Negate
+  series 28's power before 2026-11-25 08:30 UTC at
+  ingestion)](https://github.com/openclimatefix/nged-substation-forecast/pull/1731), so the
+  negation step on the [data-processing page](../data-processing.md#series-and-units) is no longer
+  needed for tables read after that date. A cache built earlier still carries the old sign (docs;
+  exp 740; workstation tables; established).
+- **Training the lag-enabled network on the wrong sign of series 28 made no detectable difference
+  to its forecasts.** Over the 12 monthly refits of the one-year backtest, the CRPS of the network
+  trained on the right sign minus the CRPS of the network trained on the wrong sign was -0.064
+  points of capacity at series 28 (interval -0.450 to +0.320) and +0.026 at series 27 (-0.365 to
+  +0.347), and the two seeds disagreed in sign at series 28. Experiment 669's scores for the two
+  grid supply points therefore stand ([experiment
+  740](../00740-gsp-retrain-after-series-28-sign-repair/result.md)) (exp 740; 2 grid supply points,
+  12 monthly refits, 2 seeds; provisional).
 - **Re-read any earlier result that used series 28's sign.** These results were computed on the
   flipped history. The list comes from a search of the write-ups for Bicker Fen, D1, and series 28,
   plus two pages found by a reviewer, so a write-up that names only "the bulk and grid supply
@@ -138,4 +149,4 @@ Primaries](reverse-flow-at-mva-primaries.md).
   joins its new feed, so check the half-hours either side of any such join (exp 739; series 28;
   provisional).
 
-Last checked against experiment 739.
+Last checked against experiment 740.

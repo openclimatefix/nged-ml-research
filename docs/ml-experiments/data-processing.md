@@ -69,16 +69,21 @@ or converting it with a fitted sign scored within 0.03 points at one bulk supply
 0.03 points better with the sign at the other, where Stickney (D12) has reverse flow. Provisional.
 
 **Negate series 28 (Bicker Fen 132kV, a grid supply point) before the half-hour stamped
-2026-11-25 08:30 UTC, until the production fix is in the stored tables (experiments; high
+2026-11-25 08:30 UTC only when reading a table or cache built before 2026-12-03 (experiments; high
 confidence).** NGED's history of series 28 before that instant has the wrong sign: the stored values
 step from -91.5 MW to +89.4 MW at the instant, and the reference tests give the wrong sign in all 58
 months before it in which a test voted. [PR #1731 (Negate series 28's power before 2026-11-25 08:30
 UTC at ingestion)](https://github.com/openclimatefix/nged-substation-forecast/pull/1731) makes the
-fix at ingestion; drop this step once the tables are rebuilt with it. No other MW series showed a
-reversal, but three cannot be tested by reference: series 12 (Wrangle T1) and two anonymised
-customer meters. Evidence: [experiment
+fix at ingestion, and the workstation's power tables were rebuilt with it on 2026-12-03. Drop the
+negation step for tables read after that date. A cache built before it still carries the old sign,
+so check a cache's build date before reusing it. Retraining the lag-enabled demand network at the 2
+grid supply points on the right sign made no detectable difference to its CRPS at either grid
+supply point, so the earlier backtest's scores for series 27 and 28 stand. No other MW series
+showed a reversal, but three cannot be tested by reference: series 12 (Wrangle T1) and two
+anonymised customer meters. Evidence: [experiment
 739](00739-sign-flip-audit-of-nged-metered-series/result.md), which searched every stored half-hour
-of every series up to 2026-12-03.
+of every series up to 2026-12-03, and [experiment
+740](00740-gsp-retrain-after-series-28-sign-repair/result.md), which retrained on both signs.
 
 **Read power through the cleaned table, and read the raw table only when the question is about
 availability.** The cleaned table holds only unflagged rows
