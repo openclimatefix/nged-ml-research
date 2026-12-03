@@ -147,7 +147,8 @@ other 11 MW substations and 8 of the 10 MW customer meters. Three series cannot 
 independent data: series 12 (Wrangle T1, a Primary transformer) and two anonymised customer meters,
 G1 and G10. A reversal shorter than about a month would go unseen at those three and at series 27
 (Walpole 132kV, a grid supply point). The MVA series cannot show a reversal at all, because an MVA
-meter reports the size of the flow and not its direction.
+meter reports the size of the flow and not its direction. A post hoc check finds that every MVA
+series rises and falls with demand rather than mirroring it.
 
 ## Verdict
 
@@ -264,7 +265,7 @@ checked only by eye. Four series read far less in their first week than in the n
 7, and 18, and G10, at 0.0004 to 0.22 of the later level). The cleaned table drops the first 90 days
 of every series as start-up noise, which covers those weeks.
 
-## MVA series
+## MVA level shifts
 
 ![One panel per MVA series showing the ratio of its 28-day sum to its neighbours' 28-day sum from
 2019 to 2026. Ratios drift with the seasons; days flagged as persistent level shifts are
@@ -278,13 +279,65 @@ and 2021), and at both MVA wind farms (5 and 2 episodes). The chart shows these 
 repeat with the seasons, not as steps, but that reading was not tested. Only one MVA reading in the
 whole history is negative (-0.1, at a wind farm).
 
+## MVA series read as demand, not its mirror (post hoc)
+
+**Every MVA Primary reads as demand rather than as its mirror, and neither MVA wind farm is
+mirrored.** This check was designed after the results above were seen, so every number in this
+section is post hoc. An MVA meter stores the size of the flow, so it cannot hold a reversed sign:
+the stored data hold no negative reading at any MVA Primary. The one fault left to test is a mirror,
+where the stored values rise when demand falls, as they would for demand mirrored about a constant
+or for a generator's series stored under a Primary's name. The check has two votes per month:
+
+- **Winter vote, November to February:** the correlation with the parent bulk supply point (Boston
+  or Skegness), which is metered in signed MW. Expected positive.
+- **Summer vote, April to September, 10:00 to 14:00 UTC:** the correlation of the reading with the
+  solar farms' mean normalised output, after both have had their mean removed within each year,
+  14-day block, half-hour, and weekday-or-weekend group. A day sunnier than its neighbours should
+  lower demand, so the expected sign is negative. The vote is also reported in three bins of solar
+  output (below 0.35, 0.35 to 0.65, and above 0.65 of the farms' 99th percentile).
+
+**Both votes reverse cleanly on a mirrored copy of a signed-MW Primary, and only the summer vote is
+fooled by folded reverse flow.** On series 7, 10, 16, and 17, the winter median is +0.55 to +0.84
+and the summer correlation is -0.64 to -0.77; the mirrored copies give the same numbers with the
+opposite sign, and the absolute value changes nothing. Solar injected into series 16 until 77% of
+its midday half-hours reversed, then folded by taking the absolute value, turned the summer vote
+positive in all 42 months while the low-sun bin stayed at -0.87 and the winter median stayed at
++0.58.
+
+| MVA Primary | Winter median (months negative of months) | Summer, low-sun bin | Summer months voting negative / positive, of 42 |
+|---|---|---|---|
+| Sleaford Road Boston (series 3) | +0.48 (0 of 18) | -0.35 | 41 / 0 |
+| Langrick (series 15) | +0.62 (0 of 18) | -0.31 | 41 / 0 |
+| Warth Lane Skegness (series 25) | +0.84 (0 of 30) | -0.31 | 41 / 0 |
+| Chapel St Leonards (series 9) | +0.70 (0 of 30) | -0.27 | 41 / 0 |
+| Alford (series 24) | +0.79 (0 of 30) | -0.17 | 40 / 0 |
+| Ingoldmells (series 11) | +0.66 (0 of 30) | -0.12 | 34 / 0 |
+| Stickney (series 14) | +0.37 (1 of 18) | +0.07 | 0 / 40 |
+| Marsh Lane (series 26) | +0.06 (5 of 18) | -0.09 | 29 / 0 |
+
+**Stickney's summer vote reads "mirrored" because Stickney has large reverse flow, which the meter
+folds.** Earlier experiments put reverse flow at Stickney on every sunny midday from April to
+September ([experiment 152](../00152-dp-mva-fold-aware-gam-k-at-mva-only-primaries/result.md)), and
+the folded calibration copy gives the same pattern. Stickney's winter vote is positive in 17 of 18
+months, so Stickney reads as demand.
+
+**Marsh Lane passes on the summer vote alone.** The series changed meaning in April 2025, so each era
+was tested separately: the summer vote is negative in 19 of 30 months before April 2025 and in 10 of
+11 months from May 2025, and positive in none. The winter vote is too weak to decide in either era
+(median +0.04 and +0.11).
+
+**The two MVA wind farms follow the MW wind farm** (correlation +0.81 and +0.82 over 122,899 shared
+half-hours), so neither is mirrored.
+
 ## What the test cannot show
 
 - **A reversal shorter than about a month at series 12, 27, G1, G5, or G10**, where the step
   detector and the confirmation found at most 1 of 8 injected flips.
 - **Any reversal at series 12, G1, or G10 over the whole history**, because fewer than 6 months had a
   voting test.
-- **A reversal of an MVA series**, because an MVA meter reports only the size of the flow.
+- **A reversal of an MVA series**, because an MVA meter reports only the size of the flow. The
+  post hoc check above can find a mirror lasting about a month or more in November to February or
+  April to September, but not a swap between two Primaries.
 - **A reversal of a series and of its reference together.** The references bottom out in data that
   cannot be reversed: the MVA Primaries, the sun's position, and the solar farms, whose own sign is
   fixed by the sun's position.
@@ -378,6 +431,9 @@ ran in under 10 seconds of wall-clock time, on CPU only.
   withheld, to `report.txt`.
 - `ml-experiments/00739-sign-flip-audit-of-nged-metered-series/e00739_posthoc.py`: the post hoc
   checks of the G1 event, series 27 at the cut-over, and series 12 and 13, printed to `posthoc.txt`.
+- `ml-experiments/00739-sign-flip-audit-of-nged-metered-series/e00739_mva_orientation.py`: the post
+  hoc check that each MVA series reads as demand, with its calibration on signed-MW Primaries,
+  printed to `mva_orientation.txt`.
 - `ml-experiments/00739-sign-flip-audit-of-nged-metered-series/e00739_figures.py`: draws the six
   figures on this page.
 - `data/NGED/power_time_series.delta` (read): the raw power table, one row per series and half-hour.
@@ -389,4 +445,4 @@ ran in under 10 seconds of wall-clock time, on CPU only.
   tests either side, outcome), `edge_windows.parquet`, `injections.parquet` (series, injected
   instant, placed instant, outcome), `mva_shifts.parquet`, `mva_negatives.parquet`,
   `generator_labels.parquet` (the private mapping of labels to series), `report.txt`,
-  `posthoc.txt`, and `timelog.txt`.
+  `posthoc.txt`, `mva_orientation.txt`, and `timelog.txt`.
