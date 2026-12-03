@@ -37,7 +37,9 @@ Primaries](reverse-flow-at-mva-primaries.md).
   fix is [PR #1731 (Negate series 28's power before 2026-11-25 08:30 UTC at
   ingestion)](https://github.com/openclimatefix/nged-substation-forecast/pull/1731) (docs).
 - **Re-read any earlier result that used series 28's sign.** These results were computed on the
-  flipped history:
+  flipped history. The list comes from a search of the write-ups for Bicker Fen, D1, and series 28,
+  plus two pages found by a reviewer, so a write-up that names only "the bulk and grid supply
+  points" may be missing:
     - [Experiment 27](../00027-pvlive-lags-in-stage2-gsp-demand/result.md) found its "sign check
       failed": on summer middays its delta correlated with PV_Live at +0.45 at Bicker Fen and -0.26
       at Walpole.
@@ -62,21 +64,21 @@ Primaries](reverse-flow-at-mva-primaries.md).
       [5](../00005-lag-placement-stage1b-vs-stage2-demand/result.md),
       [28](../00028-pvlive-forecast-in-stage2-gsp-demand/result.md),
       [36](../00036-hierarchy-aware-bsp-gsp-forecasts/result.md),
+      [87](../00087-bg2-best-guess-assembled-with-drop-one-ablations/result.md),
       [415](../00415-pooled-mixture-density-network-at-bulk-and-grid-supply-points/result.md),
       [426](../00426-mdn-neighbouring-primaries-graph-and-bottom-up-design/result.md),
       [475](../00475-recipe-on-bulk-and-grid-supply-points-against-pooled-plain-network/result.md),
-      [563](../00563-pooled-primary-bsp-gsp-data-check/result.md),
       [564](../00564-pooled-primary-bsp-gsp-m2-reduced/result.md),
       [619](../00619-bsp-gsp-lag-enabled-network-for-the-bake-off/result.md),
       [633](../00633-bakeoff-final-test-bg2-and-lag-enabled-bsp-gsp-network/result.md),
       [668](../00668-documentation-of-the-one-year-backtest-files-models-training-and-performance/result.md),
-      and
-      [669](../00669-one-year-backtest-of-the-lag-network-at-bulk-and-grid-supply-points/result.md)
-      fit, score, or check Bicker Fen's readings as one of the bulk and grid supply points, and each
-      carries an update note.
+      [669](../00669-one-year-backtest-of-the-lag-network-at-bulk-and-grid-supply-points/result.md),
+      and [683](../00683-walk-forward-calibration-of-the-quantile-bands-in-the-one-year-backtest-files/result.md)
+      fit, score, or check the readings of Bicker Fen, one of the 4 bulk and grid supply points, and
+      each carries an update note.
 
-  Whether each conclusion changes has not been checked (exp 3, 5, 27, 28, 36, 84, 103, 386, 415,
-  426, 475, 506, 563, 564, 604, 611, 619, 622, 629, 633, 668, 669, 739; series 28; unchecked).
+  Whether each conclusion changes has not been checked (exp 3, 5, 27, 28, 36, 84, 87, 103, 386, 415,
+  426, 475, 506, 564, 604, 611, 619, 622, 629, 633, 668, 669, 683, 739; series 28; unchecked).
 - **Series 28's hierarchy check could not catch the flip.** Skegness bulk supply point (series 2,
   D13) correlates negatively with series 28, which is equally consistent with either series being
   flipped. A sign check needs a reference that cannot be flipped

@@ -83,6 +83,7 @@ advice:
 production_status: not-for-production
 adopted_in: none
 ---
+
 **Update (2026-12-03): after this experiment ran, [experiment 739 (a sign-flip audit of NGED's
 metered series)](../00739-sign-flip-audit-of-nged-metered-series/result.md) found that series 28
 (Bicker Fen 132kV, the grid supply point labelled D1) was stored with a flipped sign before the
