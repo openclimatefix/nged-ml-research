@@ -46,7 +46,8 @@ of the 20-seed served forecast, the skill against experiment 742's climatology),
 estimates of the descriptive arms against arm B on the same seeds, the Pitman-Morgan test of equal
 variance in paired samples, the correlation of per-seed CRPS between arms, the kept-epoch
 distribution, and experiment 745's edge step excess `Ef_S_edge` of q50 on each arm's 20-seed
-served forecast and averaged over its single seeds 0 to 19. Arms are read one at a time.
+served forecast and averaged over its single seeds 0 to 19, beside `Eo_S_edge` of observed power at
+the same knots and the difference `dS = Ef - Eo`. Arms are read one at a time.
 
     export DATA_PATH_INTERNAL=<path to the internal data folder>
     PYTHONPATH=ml-experiments/00666-*:ml-experiments/00742-*:ml-experiments/00746-* \
@@ -91,6 +92,10 @@ TAILS: Final[tuple[tuple[str, int, str], ...]] = (
 """The tail quantiles reported: name, column, and the side whose share is its coverage."""
 SERVED_CHUNK_ROWS: Final[int] = 2048
 """Rows per pass of the resampled served forecasts, to bound their memory."""
+NONFINITE_LIMIT: Final[float] = 0.001
+"""The largest share of resamples whose statistic may be non-finite before `bca` raises. A smoke
+test, with 2 seeds, draws the same seed twice in about half its resamples (a seed SD of zero), so
+it prints the count and does not raise."""
 RESAMPLE_CHUNK: Final[int] = 2000
 """Block resamples per pass of the variance of q50."""
 
@@ -107,6 +112,8 @@ class Rows:
     block: np.ndarray
     n_blocks: int
     clim_crps: np.ndarray
+    grid: pl.DataFrame
+    """Every half-hour of each trajectory, for the step statistic (`e00746_steps.full_grid`)."""
 
 
 @dataclass
@@ -128,6 +135,7 @@ class ArmSummary:
     served_draws: np.ndarray | None
     step_served: dict[str, float]
     step_single: dict[str, float]
+    step_observed: dict[str, float]
 
 
 @dataclass
@@ -249,12 +257,16 @@ def build_rows(*, refits: list[datetime], seed: int) -> Rows:
         .sort("time_series_id", "nwp_init_time", "valid_time")
     )
     sites = pv_sites()
+    earliest, latest = keys.select(
+        earliest=pl.col("valid_time").min() - steps.GRID_MARGIN,
+        latest=pl.col("valid_time").max() + steps.GRID_MARGIN,
+    ).row(0)
     truth = (
         scan_power()
         .filter(
             pl.col("time_series_id").is_in(keys["time_series_id"].unique().cast(pl.Int64).to_list())
-            & (pl.col("time") >= keys["valid_time"].min())
-            & (pl.col("time") <= keys["valid_time"].max())
+            & (pl.col("time") >= earliest)
+            & (pl.col("time") <= latest)
         )
         .select("time_series_id", valid_time="time", power="power")
         .collect()
@@ -266,6 +278,11 @@ def build_rows(*, refits: list[datetime], seed: int) -> Rows:
             capacity_mw=pl.col("effective_capacity_mw").cast(pl.Float64),
         )
         .filter(pl.col("actual").is_finite())
+    )
+    grid = steps.full_grid(
+        forecast_keys=keys,
+        observed=truth.select("time_series_id", "valid_time", observed=100.0 * pl.col("actual")),
+        end=e742.HEADLINE_END,
     )
     joined = keys.join(truth, on=["time_series_id", "valid_time"], how="inner")
     clim = climatology(keys=joined.select(e742.KEYS), refits=refits)
@@ -295,6 +312,7 @@ def build_rows(*, refits: list[datetime], seed: int) -> Rows:
         block=block,
         n_blocks=len(unique),
         clim_crps=pinball(y=y, q=clim_q),
+        grid=grid,
     )
 
 
@@ -376,11 +394,11 @@ def served_draw_sums(*, pool: np.ndarray, counts: np.ndarray, rows: Rows) -> np.
     for start in range(0, len(head), SERVED_CHUNK_ROWS):
         chosen = head[start : start + SERVED_CHUNK_ROWS]
         block = pool[:, chosen, :].reshape(n_seeds, -1)
-        served = (weights @ block).reshape(len(counts), len(chosen), n_levels)
-        loss = pinball(y=rows.y[chosen].astype(np.float32)[None, :], q=served)
-        onehot = np.zeros((len(chosen), rows.n_blocks), dtype=np.float32)
+        served = (weights @ block).reshape(len(counts), len(chosen), n_levels).astype(np.float64)
+        loss = pinball(y=rows.y[chosen].astype(np.float64)[None, :], q=served)
+        onehot = np.zeros((len(chosen), rows.n_blocks), dtype=np.float64)
         onehot[np.arange(len(chosen)), rows.block[chosen]] = 1.0
-        out += (loss @ onehot).astype(np.float64)
+        out += loss @ onehot
     return out
 
 
@@ -472,7 +490,7 @@ def summarise_arm(
     measured = {"served": served20[:, 5]} | {
         f"seed {seeds[k]}": forecasts[k, :, 5] for k in pool_index
     }
-    edge = steps.edge_step_excess(keys=rows.keys, columns=measured)
+    edge = steps.edge_step_excess(grid=rows.grid, keys=rows.keys, columns=measured)
     single = [edge[f"seed {seeds[k]}"] for k in pool_index]
     summary = ArmSummary(
         arm=arm,
@@ -490,6 +508,7 @@ def summarise_arm(
         served_draws=served_draws,
         step_served=edge["served"],
         step_single={r: float(np.mean([s[r] for s in single])) for r in ("3h", "6h")},
+        step_observed=edge["observed"],
     )
     del forecasts, crps_rows, mae_rows, q50, pool
     print(
@@ -575,20 +594,41 @@ def mean_q50_variance(
 
 
 def bca(
-    *, estimate: float, boot: np.ndarray, jack: np.ndarray, level: float
+    *,
+    estimate: float,
+    boot: np.ndarray,
+    jack: np.ndarray,
+    level: float,
+    label: str,
+    nonfinite_limit: float,
 ) -> tuple[float, float]:
     """Return the bias-corrected and accelerated interval of a statistic.
+
+    Resamples whose statistic is not finite are dropped. The count dropped is printed, and the
+    function raises if more than `nonfinite_limit` of the resamples are dropped.
 
     Args:
         estimate: The statistic on the full sample.
         boot: The statistic on each resample.
         jack: The statistic with each seed left out in turn.
         level: The two-sided coverage, such as 0.9833.
+        label: The statistic's name in the printed count and the message.
+        nonfinite_limit: The largest share of resamples that may be dropped, `NONFINITE_LIMIT`
+            except in a smoke test.
 
     Returns:
         The lower and upper ends.
     """
-    boot = boot[np.isfinite(boot)]
+    finite = np.isfinite(boot)
+    dropped = int((~finite).sum())
+    print(f"{label}: {dropped} of {len(boot):,} resamples not finite, dropped", flush=True)
+    if dropped > nonfinite_limit * len(boot):
+        msg = (
+            f"{label}: {dropped} of {len(boot):,} resamples are not finite, over "
+            f"{nonfinite_limit:.1%}"
+        )
+        raise ValueError(msg)
+    boot = boot[finite]
     share = (np.sum(boot < estimate) + 0.5 * np.sum(boot == estimate)) / len(boot)
     share = min(max(share, 0.5 / len(boot)), 1.0 - 0.5 / len(boot))
     z0 = stats.norm.ppf(share)
@@ -613,7 +653,13 @@ def leave_one_out(n: int) -> np.ndarray:
 
 
 def primary_contrast(
-    *, arm: ArmSummary, base: ArmSummary, rows: Rows, draws: Draws, level: float
+    *,
+    arm: ArmSummary,
+    base: ArmSummary,
+    rows: Rows,
+    draws: Draws,
+    level: float,
+    nonfinite_limit: float,
 ) -> dict[str, object]:
     """Return R, Q, D, and d of one primary arm against arm B, with their BCa intervals."""
     if arm.seeds != base.seeds:
@@ -653,7 +699,14 @@ def primary_contrast(
         estimate = float(function(full_blocks, np.ones((1, n)))[0])
         boot = function(draws.blocks, draws.seeds)
         jack = function(jack_blocks, jack_w)
-        lower, upper = bca(estimate=estimate, boot=boot, jack=jack, level=level)
+        lower, upper = bca(
+            estimate=estimate,
+            boot=boot,
+            jack=jack,
+            level=level,
+            label=f"{arm.arm} {name}",
+            nonfinite_limit=nonfinite_limit,
+        )
         if log:
             estimate, lower, upper = np.exp(estimate), np.exp(lower), np.exp(upper)
         out |= {name: float(estimate), f"{name}_lower": lower, f"{name}_upper": upper}
@@ -664,7 +717,12 @@ def primary_contrast(
     difference = arm.served_draws - base.served_draws
     boot = (draws.blocks * difference[draws.pairing]).sum(axis=1) / (draws.blocks @ counts)
     lower, upper = bca(
-        estimate=estimate, boot=boot, jack=arm.served_jack - base.served_jack, level=level
+        estimate=estimate,
+        boot=boot,
+        jack=arm.served_jack - base.served_jack,
+        level=level,
+        label=f"{arm.arm} D",
+        nonfinite_limit=nonfinite_limit,
     )
     out |= {"D": estimate, "D_lower": lower, "D_upper": upper}
     out["mean_sd_q50_ratio"] = arm.mean_sd_q50 / base.mean_sd_q50
@@ -785,7 +843,14 @@ def report(
 
     primary = pl.DataFrame(
         [
-            primary_contrast(arm=summaries[a], base=base, rows=rows, draws=draws, level=level)
+            primary_contrast(
+                arm=summaries[a],
+                base=base,
+                rows=rows,
+                draws=draws,
+                level=level,
+                nonfinite_limit=1.0 if smoke else NONFINITE_LIMIT,
+            )
             for a in paths.PRIMARY_ARMS
         ]
     )
@@ -847,6 +912,12 @@ def report(
             "step_served_6h": s.step_served["6h"],
             "step_single_mean_3h": s.step_single["3h"],
             "step_single_mean_6h": s.step_single["6h"],
+            "step_observed_3h": s.step_observed["3h"],
+            "step_observed_6h": s.step_observed["6h"],
+            "step_served_minus_observed_3h": s.step_served["3h"] - s.step_observed["3h"],
+            "step_served_minus_observed_6h": s.step_served["6h"] - s.step_observed["6h"],
+            "step_single_mean_minus_observed_3h": s.step_single["3h"] - s.step_observed["3h"],
+            "step_single_mean_minus_observed_6h": s.step_single["6h"] - s.step_observed["6h"],
         }
         if name != paths.BENCHMARK_ARM and len(s.seeds) > 1:
             row |= descriptive_ratios(arm=s, base=base, rows=rows)
@@ -863,7 +934,8 @@ def report(
     table.write_csv(folder / "absolute.csv")
     print(
         f"\n## Every arm (headline rows; climatology CRPS {clim:.4f}; R_vs_B, Q_vs_B, d_vs_B "
-        "against arm B on the arm's own seeds; step: Ef_S_edge of q50, points of capacity)"
+        "against arm B on the arm's own seeds; step: Ef_S_edge of q50, Eo_S_edge of observed "
+        "power, and dS = Ef - Eo, points of capacity)"
     )
     with pl.Config(tbl_rows=200, tbl_cols=12, tbl_width_chars=260, float_precision=4):
         print(table.transpose(include_header=True, header_name="measure", column_names="arm"))

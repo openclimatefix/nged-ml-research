@@ -12,18 +12,32 @@ at or after, and the knot is left out otherwise. A solar knot is kept only when 
 horizon an hour before and an hour after it. Within a regime, an edge is a clock time that is a
 multiple of the step, a midpoint lies halfway between, and every other clock time is a control.
 
-`edge_step_excess` is new here. It computes the point estimate of experiment 745's `Ef_S_edge`,
-which `e00745_kinks.bootstrap_profiles` gives as row 0 of its draws: the mean of `S` over the knots
-at each clock time, minus the unweighted mean of those per-clock-time means over the control clock
-times, averaged without weights over the edge clock times. It computes no interval. Two inputs
-differ from experiment 745's. The forecast is divided by the farm's stored effective capacity (the
-unit of experiment 742's scores) rather than by the backtest folder's `series_capacity.parquet`. And
-the rows are this experiment's scored rows: daylight half-hours (experiment 666's flag) with
-observed power and a climatology, valid before 2026-07-01. Every scored row has observed power, so
-experiment 745's requirement that observed power be present at each knot drops no knot here.
+`full_grid` and `edge_step_excess` are new here. `edge_step_excess` computes the point estimates of
+experiment 745's `Ef_S_edge` and `Eo_S_edge`, which `e00745_kinks.bootstrap_profiles` gives as row 0
+of its draws: the mean of `S` over the knots at each clock time, minus the unweighted mean of those
+per-clock-time means over the control clock times, averaged without weights over the edge clock
+times. `Ef` measures a forecast's
+q50 and `Eo` observed power, at the same knots, and `dS = Ef - Eo`. No interval is computed.
+
+The knots lie on each trajectory's full half-hourly grid, from 3 hours before its first forecast row
+to 3 hours after its last, as experiment 745's served files hold every half-hour. On that grid:
+
+- A scored row carries the forecast's q50.
+- A half-hour with no forecast row (outside experiment 666's daylight flag) carries a q50 of zero,
+  as the night does in a served file.
+- A forecast row that is not scored (it lacks observed power or a climatology) carries no value, so
+  every knot whose six half-hours include the row is dropped. Experiment 745 drops a knot that lacks
+  observed power in the same way; a forecast row that lacks only a climatology is dropped here and
+  kept by experiment 745.
+- Observed power is the metered power at every half-hour of the grid, and a knot is dropped where
+  observed power is missing at any of its six half-hours, as in experiment 745.
+
+The forecast and observed power are divided by the farm's stored effective capacity (the unit of
+experiment 742's scores) rather than by the backtest folder's `series_capacity.parquet`, and only
+valid times before 2026-07-01 enter the grid, as in experiment 745's headline rows.
 """
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Final
 
 import numpy as np
@@ -38,6 +52,8 @@ BY: Final[list[str]] = ["time_series_id", "nwp_init_time"]
 """The columns that identify one forecast trajectory (one farm and one 00 UTC run)."""
 BATCH_COLUMNS: Final[int] = 6
 """Forecast columns measured per pass, to bound the memory of the window expressions."""
+GRID_MARGIN: Final[timedelta] = timedelta(hours=3)
+"""How far each trajectory's grid reaches before its first and after its last forecast row."""
 
 
 def knot_expressions(*, value: str, by: list[str], suffix: str) -> list[pl.Expr]:
@@ -153,36 +169,97 @@ def sun_up_both_sides(*, knots: pl.DataFrame) -> np.ndarray:
     return keep
 
 
-def edge_step_excess(
-    *, keys: pl.DataFrame, columns: dict[str, np.ndarray]
-) -> dict[str, dict[str, float]]:
-    """Return experiment 745's edge step excess `Ef_S_edge` of each forecast, per regime.
+def full_grid(
+    *, forecast_keys: pl.DataFrame, observed: pl.DataFrame, end: datetime
+) -> pl.DataFrame:
+    """Return every half-hour of each trajectory, with observed power and the forecast-row flag.
 
     Args:
+        forecast_keys: Every forecast row's `time_series_id`, `nwp_init_time`, and `valid_time`.
+        observed: Observed power, `time_series_id`, `valid_time`, and `observed` in points of
+            capacity.
+        end: The grid holds valid times before this instant only.
+
+    Returns:
+        One row per half-hour from `GRID_MARGIN` before each trajectory's first forecast row (but
+        after its run) to `GRID_MARGIN` after its last, sorted, with `observed` (null where
+        missing) and `forecast_row`.
+    """
+    half_hour = timedelta(minutes=30)
+    spans = forecast_keys.group_by(BY).agg(
+        start=pl.max_horizontal(
+            pl.col("valid_time").min() - GRID_MARGIN, pl.col("nwp_init_time").first() + half_hour
+        ),
+        stop=pl.col("valid_time").max() + GRID_MARGIN,
+    )
+    return (
+        spans.select(*BY, valid_time=pl.datetime_ranges("start", "stop", interval="30m"))
+        .explode("valid_time")
+        .filter(pl.col("valid_time") < end)
+        .join(
+            forecast_keys.select(*BY, "valid_time", forecast_row=pl.lit(value=True)),
+            on=[*BY, "valid_time"],
+            how="left",
+            validate="1:1",
+        )
+        .join(observed, on=["time_series_id", "valid_time"], how="left", validate="m:1")
+        .with_columns(pl.col("forecast_row").fill_null(value=False))
+        .sort(*BY, "valid_time")
+    )
+
+
+def edge_step_excess(
+    *, grid: pl.DataFrame, keys: pl.DataFrame, columns: dict[str, np.ndarray]
+) -> dict[str, dict[str, float]]:
+    """Return experiment 745's edge step excess of each forecast and of observed power, per regime.
+
+    Args:
+        grid: Every half-hour of each trajectory: `time_series_id`, `nwp_init_time`,
+            `valid_time`, `observed` (points of capacity, null where missing), and `forecast_row`
+            (whether the half-hour has a forecast row).
         keys: The scored rows' `time_series_id`, `nwp_init_time`, and `valid_time`.
         columns: Each forecast's q50 in points of capacity, aligned with `keys`.
 
     Returns:
-        For each forecast, `{"3h": ..., "6h": ...}`: the mean of the step statistic over the edge
-        clock times, minus its mean over the control clock times, in points of capacity.
+        For each forecast, `{"3h": ..., "6h": ...}`: `Ef_S_edge`, the mean of the step statistic
+        over the edge clock times minus its mean over the control clock times, in points of
+        capacity. The key `observed` holds `Eo_S_edge`, measured on observed power at the same
+        knots.
     """
+    if "observed" in columns:
+        msg = "no forecast may be named `observed`"
+        raise ValueError(msg)
+    located = grid.join(keys.with_row_index("row"), on=[*BY, "valid_time"], how="left")
+    if located["row"].null_count() != located.height - keys.height:
+        msg = "some scored rows are missing from the grid"
+        raise ValueError(msg)
+    row = located["row"].fill_null(-1).to_numpy().astype(np.int64)
+    forecast_row = located["forecast_row"].to_numpy()
     names = list(columns)
     out: dict[str, dict[str, float]] = {}
     reference: pl.DataFrame | None = None
     keep: np.ndarray | None = None
     for start in range(0, len(names), BATCH_COLUMNS):
         batch = names[start : start + BATCH_COLUMNS]
-        frame = keys.select(*BY, "valid_time").with_columns(
-            **{f"v{i}": pl.Series(columns[name]) for i, name in enumerate(batch)}
+        measured = {"observed": "_o"} | {f"v{i}": f"_{i}" for i in range(len(batch))}
+        frame = located.select(*BY, "valid_time", "observed").with_columns(
+            **{
+                f"v{i}": pl.Series(
+                    np.where(
+                        row >= 0,
+                        columns[name][np.maximum(row, 0)],
+                        np.where(forecast_row, np.nan, 0.0),
+                    )
+                ).fill_nan(None)
+                for i, name in enumerate(batch)
+            }
         )
-        knots = knot_statistics(
-            frame=frame, by=BY, values={f"v{i}": f"_{i}" for i in range(len(batch))}
-        )
+        knots = knot_statistics(frame=frame, by=BY, values=measured)
         lead = (pl.col("valid_time") - pl.col("nwp_init_time")).dt.total_minutes()
         knots = knots.select(
             *BY,
             "valid_time",
-            *[f"S_{i}" for i in range(len(batch))],
+            *[f"S{suffix}" for suffix in measured.values()],
             regime=pl.when(lead + STENCIL_HALF_WIDTH_MINUTES <= THREE_HOURLY_UNTIL_MINUTES)
             .then(pl.lit("3h"))
             .when(lead - STENCIL_HALF_WIDTH_MINUTES >= THREE_HOURLY_UNTIL_MINUTES)
@@ -199,13 +276,16 @@ def edge_step_excess(
             raise ValueError(msg)
         assert keep is not None
         kept = knots.filter(pl.Series(keep))
-        for i, name in enumerate(batch):
+        targets = [(f"S_{i}", name) for i, name in enumerate(batch)]
+        if start == 0:
+            targets.append(("S_o", "observed"))
+        for statistic, name in targets:
             out[name] = {}
             for regime in ("3h", "6h"):
                 per_minute = (
                     kept.filter(pl.col("regime") == regime)
                     .group_by("minute")
-                    .agg(value=pl.col(f"S_{i}").mean())
+                    .agg(value=pl.col(statistic).mean())
                     .with_columns(
                         cls=knot_class(minute=pl.col("minute"), step_minutes=step_of(regime))
                     )

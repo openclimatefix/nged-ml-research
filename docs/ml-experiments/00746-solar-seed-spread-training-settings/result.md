@@ -180,8 +180,9 @@ intervals for the primary arms), the mean single-seed CRPS, the CRPS of the 3-se
 the 20-seed served forecasts, the normalised mean absolute error (MAE) of the median, q01, q05, q95,
 and q99 coverage and pinball loss, the skill score against climatology, the correlation of per-seed
 CRPS between arms, and the Pitman-Morgan test as a sensitivity row. The step statistic is experiment
-745's edge step excess `Ef_S_edge` at q50 (the step statistic at window-edge clock times minus its
-mean at control clock times, forecast minus observed power), copied from `e00745_kinks.py` at commit
+745's edge step excess `Ef_S_edge` at q50 (the forecast's step statistic at window-edge clock times
+minus its mean at control clock times), reported beside the same excess of observed power on the
+same knots and the difference of the two, copied from `e00745_kinks.py` at commit
 `2a8cc12f2` with the source named in the copy, on each arm's 20-seed served forecast and on single
 seeds.
 

@@ -8,7 +8,8 @@
 # charts. Before a phase starts, the script checks for <data folder>/review_markers/<phase>.ok and
 # refuses to start the phase without it (exit 5).
 #
-# gate fits the constant run's seeds 0 to 2 at the three refits (one process), then runs
+# gate runs e00746_fit.py --selftest, fits the constant run's seeds 0 to 2 at the three refits
+# (one process), then runs
 # e00746_gate.py, which compares arm B with experiment 742's stored arm IX fits and exits with
 # code 10 if any differs by more than 1e-5 of capacity; this script then stops with code 10. Each
 # fit phase runs two worker processes at once, one with the run's even seeds on cores 8-11 and one
@@ -229,16 +230,21 @@ run_phase() {
 }
 
 run_gate() {
-    # The gate phase: fit the constant run's gate seeds, then compare arm B with the reference.
+    # The gate phase: run the fit script's selftest, fit the constant run's gate seeds, then
+    # compare arm B with the reference.
     PHASE=gate
     local status=0
     check_marker
     PHASE_START="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     PHASE_DEVICE=GPU-phase
-    local peak_fit peak_gate
+    local peak_test peak_fit peak_gate
+    peak_test="$(mktemp -p "$DATA_DIR" ".peak.XXXXXX")"
     peak_fit="$(mktemp -p "$DATA_DIR" ".peak.XXXXXX")"
     peak_gate="$(mktemp -p "$DATA_DIR" ".peak.XXXXXX")"
     echo "== gate (GPU-phase, cap $CAP_FIT) from $PHASE_START" | tee -a "$DATA_DIR/run_log.txt"
+    python_step "$CORES" "$CAP_FIT" "$peak_test" "$DATA_DIR/logs/gate.log" e00746_fit.py \
+        --selftest || status=$?
+    stop_on "$status"
     python_step "$CORES" "$CAP_FIT" "$peak_fit" "$DATA_DIR/logs/gate.log" e00746_fit.py \
         --run constant --seeds "${GATE_SEEDS[@]}" --worker gate "${FIT[@]}" || status=$?
     stop_on "$status"
@@ -246,8 +252,8 @@ run_gate() {
         "${GATE[@]}" || status=$?
     stop_on "$status"
     local peak
-    peak="$(sort -n "$peak_fit" "$peak_gate" | tail -n 1)"
-    rm -f "$peak_fit" "$peak_gate"
+    peak="$(sort -n "$peak_test" "$peak_fit" "$peak_gate" | tail -n 1)"
+    rm -f "$peak_test" "$peak_fit" "$peak_gate"
     finish_phase GPU-phase "$PHASE_START" "$peak"
 }
 

@@ -576,6 +576,34 @@ def load(args: argparse.Namespace) -> tuple[pl.DataFrame, pl.DataFrame, list[str
     return sites, frame, names
 
 
+def fit_fingerprint(
+    *, args: argparse.Namespace, settings: paths.RunSettings, names: list[str]
+) -> str:
+    """Return the fingerprint each fit's history stores as `inputs_sha256`.
+
+    The fingerprint is the SHA-256 of experiment 742's input files for the farms in `names`, of the
+    run's settings, of the initialisation window and farms in `args`, and of the text of
+    `e00746_fit.py` and `e00746_common.py`, so a change to the inputs, the settings, or either
+    script invalidates every fit made before it.
+
+    Args:
+        args: The parsed arguments, for `init_from` and `init_to`.
+        settings: The run's settings, with the epochs the fit used.
+        names: The farms' site codes.
+
+    Returns:
+        The fingerprint as hexadecimal text.
+    """
+    return e742.inputs_fingerprint(
+        arm=paths.INPUTS_ARM,
+        sites=names,
+        options=(
+            f"init_from={args.init_from} init_to={args.init_to} sites={sorted(names)} "
+            f"{settings.options()} code={paths.code_sha256()}"
+        ),
+    )
+
+
 def count_steps(args: argparse.Namespace) -> None:
     """Print each run's training rows and optimiser steps per epoch at each refit; fit nothing."""
     sites, frame, _ = load(args)
@@ -605,14 +633,7 @@ def run_fits(args: argparse.Namespace) -> None:
         msg = f"run {args.run} has no seeds {sorted(unknown)} in the plan"
         raise ValueError(msg)
     sites, frame, names = load(args)
-    fingerprint = e742.inputs_fingerprint(
-        arm=paths.INPUTS_ARM,
-        sites=names,
-        options=(
-            f"init_from={args.init_from} init_to={args.init_to} sites={sorted(names)} "
-            f"{settings.options()}"
-        ),
-    )
+    fingerprint = fit_fingerprint(args=args, settings=settings, names=names)
     print(
         f"run {settings.name} ({args.worker}): {frame.height:,} daylight rows on device "
         f"{network.DEVICE}; seeds {list(seeds)}; fingerprint {fingerprint[:12]}",
@@ -665,7 +686,6 @@ def run_fits(args: argparse.Namespace) -> None:
                     "arm": arm,
                     "weights": weights,
                     "stored_epoch": stored_epoch(weights=weights, history=history),
-                    "best_epoch": stored_epoch(weights=weights, history=history),
                 }
                 rows = save_arm(
                     arm=arm, data=data, seed=seed, fraction=fractions[arm], history=arm_history
@@ -754,6 +774,62 @@ def check_trajectory() -> None:
         raise AssertionError(msg)
 
 
+def check_average() -> None:
+    """Raise unless the moving average after 2 epochs matches a hand-rolled average of the steps.
+
+    The hand-rolled loop repeats the constant run's random draws and optimiser steps, copies the
+    raw weights at the end of epoch 1, and after every step of epoch 2 sets
+    `avg = 0.9995 * avg + 0.0005 * w` in float64.
+    """
+    data = synthetic(rows=10_000, seed=2)
+    mean = data["x"][data["is_fit"]].mean(axis=0)
+    std = data["x"][data["is_fit"]].std(axis=0)
+    settings = replace(paths.RUNS["constant"], epochs=2)
+    _, states, _ = train_run(**data, mean=mean, std=std, settings=settings, seed=7)
+    device = network.DEVICE
+    torch.manual_seed(7)
+    x = torch.tensor((data["x"] - mean) / std, dtype=torch.float32, device=device)
+    mu = torch.tensor(data["mu"], dtype=torch.float32, device=device)
+    y = torch.tensor(data["y"], dtype=torch.float32, device=device)
+    model = network.MixtureHead(x.shape[1]).to(device)
+    optimiser = torch.optim.AdamW(
+        model.parameters(), lr=settings.learning_rate, weight_decay=network.WEIGHT_DECAY
+    )
+    fit_i = torch.tensor(np.flatnonzero(data["is_fit"]), device=device)
+    generator = torch.Generator().manual_seed(7)
+    average: dict[str, torch.Tensor] = {}
+    for epoch in range(settings.epochs):
+        model.train()
+        order = fit_i[torch.randperm(len(fit_i), generator=generator).to(device)]
+        for start in range(0, len(order), settings.batch):
+            i = order[start : start + settings.batch]
+            loss = model.nll({"x": x[i], "mu": mu[i], "actual": y[i]})
+            optimiser.zero_grad()
+            loss.backward()
+            optimiser.step()
+            if average:
+                for name, weight in model.named_parameters():
+                    average[name] = 0.9995 * average[name] + 0.0005 * weight.detach().double()
+        if epoch == 0:
+            average = {n: w.detach().double().clone() for n, w in model.named_parameters()}
+    largest = max(
+        float((states["ema_last"][name].double() - value).abs().max())
+        for name, value in average.items()
+    )
+    moved = max(
+        float((states["ema_last"][name].double() - states["raw_last"][name].double()).abs().max())
+        for name in average
+    )
+    if largest > 1e-5 or moved <= 100 * largest:
+        msg = f"the moving average differs from the hand-rolled average by up to {largest:.3g}"
+        raise AssertionError(msg)
+    print(
+        f"selftest: after 2 epochs the moving average matches a hand-rolled float64 average to "
+        f"{largest:.2g} (the raw weights differ from the average by up to {moved:.2g})",
+        flush=True,
+    )
+
+
 def check_schedule() -> None:
     """Raise unless the average leaves the cosine run's raw trajectory alone and the rate decays."""
     data = synthetic(rows=10_000, seed=1)
@@ -809,13 +885,29 @@ def check_leakage() -> None:
             continue
         msg = "the leakage assertion let a row at the refit through"
         raise AssertionError(msg)
-    print("selftest: the leakage assertion raises on a row at the refit", flush=True)
+    days = [refit - timedelta(days=d) for d in range(100, 2, -1)]
+    train = pl.DataFrame({"time": [*days, refit], "init_time": [*days, days[-1]]})
+    data = RefitData(refit=refit, train=train, target=train.clear(), capacity={})
+    try:
+        fit_and_predict(data=data, settings=paths.RUNS["constant"], seed=0)
+    except ValueError as error:
+        if "stopping-window" not in str(error):
+            raise
+    else:
+        msg = "fit_and_predict trained on stopping-window rows with a row at the refit"
+        raise AssertionError(msg)
+    print(
+        "selftest: the leakage assertion raises on a row at the refit, and fit_and_predict "
+        "raises on a stopping-window row at the refit",
+        flush=True,
+    )
 
 
 def selftest() -> None:
     """Run every check on synthetic data and on the imported modules; raise on any failure."""
     check_imports()
     check_trajectory()
+    check_average()
     check_schedule()
     check_leakage()
     print("selftest passed", flush=True)

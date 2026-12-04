@@ -325,7 +325,12 @@ def fan_panel(
     origin: datetime,
     truth: pl.DataFrame,
 ) -> charts.Panel:
-    """Return one arm's fan of the seeds' day-ahead q50 over observed power."""
+    """Return one arm's fan of the seeds' day-ahead q50 over observed power.
+
+    Each seed's 11 quantiles are sorted within the row and set to zero where the sun is below the
+    horizon at the middle of the half-hour, as `load_arm` in `e00746_score.py` does, before the
+    seed's q50 is taken.
+    """
     day = origin + timedelta(days=1)
     frame = pl.concat(
         [
@@ -338,10 +343,18 @@ def fan_panel(
         (pl.col("time") > day + timedelta(hours=DAY_FIRST_HOUR))
         & (pl.col("time") <= day + timedelta(hours=DAY_LAST_HOUR))
     )
+    values = np.sort(frame.select(common.QUANTILES).to_numpy(), axis=1)
+    values[
+        e742_export.night_mask(
+            frame=frame.select(
+                time_series_id=pl.lit(row["time_series_id"], dtype=pl.Int64), valid_time="time"
+            )
+        )
+    ] = 0.0
     lines = frame.select(
         "seed",
         hour=e742.hours_of(column="time"),
-        value=pl.col("q50") / row["effective_capacity_mw"],
+        value=pl.Series(values[:, common.QUANTILES.index("q50")]) / row["effective_capacity_mw"],
     )
     x = e742.hour_axis(
         domain=(DAY_FIRST_HOUR, DAY_LAST_HOUR), values=[4, 8, 12, 16, 20], title=e742.MIDDLE_TITLE

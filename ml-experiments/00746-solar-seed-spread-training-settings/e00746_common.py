@@ -24,6 +24,7 @@ epoch 1 therefore equals the raw weights' loss.
 writes to experiment 742's or experiment 666's folder.
 """
 
+import hashlib
 import json
 import os
 from dataclasses import dataclass
@@ -205,6 +206,19 @@ RESAMPLES: Final[int] = 20_000
 SEED_DRAWS: Final[int] = 2_000
 """Pre-drawn resampled sets of the served seeds, each paired at random with block resamples."""
 BOOTSTRAP_SEED: Final[int] = 746
+
+
+CODE_FILES: Final[tuple[str, ...]] = ("e00746_fit.py", "e00746_common.py")
+"""The scripts whose text enters each fit's fingerprint, so a change to either invalidates a fit."""
+
+
+def code_sha256() -> str:
+    """Return the SHA-256 of the text of the scripts in `CODE_FILES`, in that order."""
+    digest = hashlib.sha256()
+    for name in CODE_FILES:
+        digest.update(name.encode())
+        digest.update((Path(__file__).parent / name).read_bytes())
+    return digest.hexdigest()
 
 
 def fit_dir(*, arm: ArmName) -> Path:

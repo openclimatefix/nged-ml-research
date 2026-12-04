@@ -15,6 +15,10 @@ rows, so the script fits experiment 742's own loop (`e00742_solar_fit.fit_networ
 on the same rows, refits, seeds, and epochs that the smoke test passed to `e00746_fit.py`, and
 compares arm B's table with that reference in the same way.
 
+Both forms refuse an arm B fit whose history's `inputs_sha256` differs from the fingerprint that
+`e00746_fit.py` would compute now, so a fit made before a change to the inputs, the settings, or
+the fit scripts never passes the gate.
+
     export DATA_PATH_INTERNAL=<path to the internal data folder>
     PYTHONPATH=ml-experiments/00666-*:ml-experiments/00742-*:ml-experiments/00746-* \
         <python> e00746_gate.py [--recompute --refits 2025-10-01 --seeds 0 --epochs 2 \
@@ -26,6 +30,7 @@ import json
 import os
 import sys
 import traceback
+from dataclasses import replace
 from datetime import UTC, datetime
 
 os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
@@ -41,6 +46,7 @@ import e00746_common as paths
 import e00746_fit as fit
 import numpy as np
 import polars as pl
+import torch  # ty: ignore[unresolved-import]
 
 KEYS = ["time_series_id", "init_time", "time"]
 
@@ -132,6 +138,43 @@ def recomputed_reference(
     return table, (datetime.now(tz=UTC) - started).total_seconds()
 
 
+def current_fingerprint(*, args: argparse.Namespace) -> str:
+    """Return the fingerprint `e00746_fit.py` would store now for the gate's constant-run fits.
+
+    Args:
+        args: The gate's parsed arguments: `recompute`, `epochs`, `sites`, `init_from`, and
+            `init_to`.
+
+    Returns:
+        The fingerprint as hexadecimal text.
+    """
+    settings = paths.RUNS["constant"]
+    if args.recompute:
+        settings = replace(settings, epochs=args.epochs)
+    sites = fit.pv_sites()
+    if args.sites is not None:
+        sites = sites.filter(pl.col("site").is_in(args.sites))
+    return fit.fit_fingerprint(args=args, settings=settings, names=sites["site"].to_list())
+
+
+def read_arm_b(*, refit: str, seed: int, fingerprint: str) -> pl.DataFrame:
+    """Return arm B's table of one refit and seed, refusing a fit made with another fingerprint."""
+    path = paths.fit_path(
+        arm="B", refit=datetime.fromisoformat(refit).replace(tzinfo=UTC), seed=seed
+    )
+    if not path.exists():
+        msg = f"arm B's fit {path} does not exist; run the constant run's seeds first"
+        raise FileNotFoundError(msg)
+    stored = json.loads(path.with_suffix(".json").read_text()).get("inputs_sha256")
+    if stored != fingerprint:
+        msg = (
+            f"arm B's fit {path} has fingerprint {str(stored)[:12]}, not the current "
+            f"{fingerprint[:12]}: its inputs, settings, or code changed; refit it first"
+        )
+        raise ValueError(msg)
+    return pl.read_parquet(path)
+
+
 def main() -> None:
     """Run the gate and exit with code 10 if any pair fails."""
     parser = argparse.ArgumentParser()
@@ -151,8 +194,14 @@ def main() -> None:
     ):
         parser.error("the full gate compares seeds 0 to 2 at the three refits")
     results = []
+    fingerprint = current_fingerprint(args=args)
     if args.recompute:
         sites, frame, _ = fit.load(args)
+        if torch.cuda.is_available():
+            total = torch.cuda.get_device_properties(0).total_memory
+            torch.cuda.set_per_process_memory_fraction(
+                min(1.0, paths.GPU_MEMORY_CAP_GB * 1e9 / total)
+            )
     for refit in sorted(args.refits):
         data = None
         if args.recompute:
@@ -160,13 +209,7 @@ def main() -> None:
                 frame=frame, sites=sites, refit=datetime.fromisoformat(refit).replace(tzinfo=UTC)
             )
         for seed in args.seeds:
-            path = paths.fit_path(
-                arm="B", refit=datetime.fromisoformat(refit).replace(tzinfo=UTC), seed=seed
-            )
-            if not path.exists():
-                msg = f"arm B's fit {path} does not exist; run the constant run's seeds first"
-                raise FileNotFoundError(msg)
-            ours = pl.read_parquet(path)
+            ours = read_arm_b(refit=refit, seed=seed, fingerprint=fingerprint)
             if data is not None:
                 theirs, seconds = recomputed_reference(data=data, seed=seed, epochs=args.epochs)
                 print(f"refit {refit} seed {seed}: experiment 742's loop took {seconds:.1f} s")
