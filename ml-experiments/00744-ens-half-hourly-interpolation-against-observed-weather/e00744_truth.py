@@ -350,15 +350,20 @@ def shortwave_series(
             return []
         points = solar_points()
         quarter = pl.read_parquet(CAMS15_PATH)
-        # Two 15-minute means ending at t - 15 min and t make the half-hour ending at t.
+        # Two 15-minute means ending at t - 15 min and t make the half-hour ending at t; the
+        # half-hour's reliability is the lower of the two.
         table = (
             quarter.with_columns(time=pl.col("time").dt.offset_by("15m").dt.truncate("30m"))
             .group_by("site", "time")
-            .agg(ghi=pl.col("ghi_w_m2").mean(), n=pl.len())
+            .agg(
+                ghi=pl.col("ghi_w_m2").mean(),
+                reliability=pl.col("reliability").min(),
+                n=pl.len(),
+            )
             .filter(pl.col("n") == 2)
             .drop("n")
         )
-        step, columns = 0.5, ["ghi"]
+        step, columns = 0.5, ["ghi", "reliability"]
     if sites is not None:
         points = points.filter(pl.col("site").is_in(sites))
     for row in points.iter_rows(named=True):
