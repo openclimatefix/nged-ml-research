@@ -88,21 +88,24 @@ class Farm:
 def load_farm(site: str) -> Farm:
     """Deprecated: holds the extra ENS variables flat across each 3-hour step of the store.
 
-    The as-of join gives every half-hour the value of the latest 3-hourly stamp, so longwave,
-    precipitation, humidity, and pressure step every 3 hours.
-    Use `ml_core.features._nwp._upsample_nwp_to_half_hourly` instead, which interpolates each
-    variable in time and anchors period means at the window midpoint.
-    Experiment 742 measured the steps that window-held inputs cause in a solar forecast:
+    The as-of join gives every half-hour the value of the latest 3-hourly stamp at or before its
+    end, so the relative humidity, longwave radiation, precipitation, surface and mean-sea-level
+    pressure, 500 hPa geopotential height, and 10 m and 100 m wind speed step every 3 hours, and
+    five of each window's six half-hours take the previous window's mean. Use
+    `ml_core.features._nwp._upsample_nwp_to_half_hourly` instead, which conserves each short-wave
+    window's mean, places long-wave window means at the window midpoints, and interpolates the other
+    variables linearly between stamps. Experiment 742 measured the steps that window-held inputs
+    cause in a solar forecast:
     <https://openclimatefix.github.io/nged-ml-research/ml-experiments/00742-solar-backtest-with-interpolated-cloudiness/result/>
 
     Return a farm's rows, features, and the plant scale and ceiling fitted on its tuning months.
     """
     warnings.warn(
         message=(
-            "e00272_common.load_farm holds the extra ECMWF ENS variables flat across each 3-hour step"
-            "; use ml_core.features._nwp._upsample_nwp_to_half_hourly (experiment 742)."
+            "e00272_common.load_farm holds the extra ECMWF ENS variables flat across each 3-hour "
+            "step; use ml_core.features._nwp._upsample_nwp_to_half_hourly (experiment 742)."
         ),
-        category=DeprecationWarning,
+        category=FutureWarning,
         stacklevel=2,
     )
     table = pl.read_parquet(E224_DIR / "members" / f"{site}_b0.parquet")

@@ -98,12 +98,16 @@ production_status: not-for-production
 adopted_in: none
 ---
 
-**The ensemble inputs of this experiment step at 09, 12, and 15 UTC, because the clear-sky index of
-the ECMWF ensemble shortwave behind them is held flat within each 3-hour window.** Every arm that
-uses the ensemble is affected; the UKV inputs are not. [Experiment
-742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) removed these steps by
-interpolating the inputs in time, and found no change in daylight CRPS larger than its retraining
-noise, so this experiment's scores are probably little affected but were not re-measured.
+> **Note (experiment 742, 2026-12-04).** The ensemble inputs of this experiment step at 09, 12, and
+> 15 UTC, because the clear-sky index of the ECMWF (European Centre for Medium-Range Weather
+> Forecasts) ensemble shortwave behind them is held flat within each 3-hour window. Every arm that
+> uses the ensemble is affected; the UKV inputs are not.
+> [Experiment 742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) interpolated
+> these inputs in time, which removed most of the steps (67.0% of the excess change at the window
+> edges from interpolating shortwave alone; 93.5% with the other inputs too). Experiment 742 could
+> not detect a change in daylight CRPS (continuous ranked probability score): the change stayed
+> within retraining noise of about ±0.05 points of capacity. Whether this experiment's scores would
+> change is untested, and probably small.
 
 **Adding the Met Office UKV weather forecast to the ECMWF ensemble lowers the day-ahead error of a
 metered solar farm by 1% to 2%, which is small.** UKV (the Met Office's UK Variable-resolution

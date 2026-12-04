@@ -88,13 +88,16 @@ advice:
     to a Primary and the farms probably connect at the bulk supply point (Design).
 ---
 
-**The solar-farm forecasts in this experiment's costs step at 09, 12, and 15 UTC, because the
-clear-sky index of the ECMWF ensemble shortwave behind them is held flat within each 3-hour
-window.** The reported avoidable costs are affected; the check that the member-wise path reproduces
-the quantile path is not. [Experiment
-742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) removed these steps by
-interpolating the inputs in time, and found no change in daylight CRPS larger than its retraining
-noise, so this experiment's scores are probably little affected but were not re-measured.
+> **Note (experiment 742, 2026-12-04).** The solar-farm forecasts in this experiment's costs step at
+> 09, 12, and 15 UTC, because the clear-sky index of the ECMWF (European Centre for Medium-Range
+> Weather Forecasts) ensemble shortwave behind them is held flat within each 3-hour window. The
+> reported avoidable costs are affected; the check that the member-wise path reproduces the quantile
+> path is not. [Experiment 742](../00742-solar-backtest-with-interpolated-cloudiness/result.md)
+> interpolated these inputs in time, which removed most of the steps (67.0% of the excess change at
+> the window edges from interpolating shortwave alone; 93.5% with the other inputs too).
+> Experiment 742 could not detect a change in daylight CRPS (continuous ranked probability score):
+> the change stayed within retraining noise of about ±0.05 points of capacity. Whether the costs
+> would change is untested.
 
 **The curtailment metric can now take ensemble members and it reproduces experiment 255, but 34% of
 the stored solar-farm forecasts it was checked on list their quantiles out of order.** The metric

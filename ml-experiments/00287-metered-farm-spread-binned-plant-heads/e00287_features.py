@@ -80,20 +80,22 @@ def extra_weather(site: str) -> pl.DataFrame:
     """Deprecated: keys the extra ENS variables by window end, so the join holds them flat.
 
     Joining on (init_time, period_end) gives every half-hour in a window the value stamped at the
-    window's end, so longwave, precipitation, humidity, and pressure step at the window edges.
-    Use `ml_core.features._nwp._upsample_nwp_to_half_hourly` instead, which interpolates each
-    variable in time and anchors period means at the window midpoint.
-    Experiment 742 measured the steps that window-held inputs cause in a solar forecast:
+    window's end, so the relative humidity, longwave radiation, precipitation, surface and
+    mean-sea-level pressure, 500 hPa geopotential height, and 10 m and 100 m wind speed step at the
+    window edges. Use `ml_core.features._nwp._upsample_nwp_to_half_hourly` instead, which conserves
+    each short-wave window's mean, places long-wave window means at the window midpoints, and
+    interpolates the other variables linearly between stamps. Experiment 742 measured the steps that
+    window-held inputs cause in a solar forecast:
     <https://openclimatefix.github.io/nged-ml-research/ml-experiments/00742-solar-backtest-with-interpolated-cloudiness/result/>
 
     Return the farm's extra ensemble variables keyed by (init_time, period_end).
     """
     warnings.warn(
         message=(
-            "e00287_features.extra_weather keys the extra ECMWF ENS variables for a step-held join"
-            "; use ml_core.features._nwp._upsample_nwp_to_half_hourly (experiment 742)."
+            "e00287_features.extra_weather keys the extra ECMWF ENS variables for a step-held "
+            "join; use ml_core.features._nwp._upsample_nwp_to_half_hourly (experiment 742)."
         ),
-        category=DeprecationWarning,
+        category=FutureWarning,
         stacklevel=2,
     )
     return pl.read_parquet(common.E270_DIR / f"extra_{site}.parquet").rename(

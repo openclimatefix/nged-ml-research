@@ -55,13 +55,16 @@ take_home_message: >-
 production_status: not-for-production
 ---
 
-**The solar inputs of this experiment step at 09, 12, and 15 UTC, and at the 6-hour window edges
-beyond 144 hours of lead, because the clear-sky index of the ECMWF ensemble shortwave behind them is
-held flat within each ensemble window.** The same function holds longwave, precipitation, humidity,
-and pressure flat too; the wind forecasts are not affected. [Experiment
-742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) removed these steps by
-interpolating the inputs in time, and found no change in daylight CRPS larger than its retraining
-noise, so this experiment's scores are probably little affected but were not re-measured.
+> **Note (experiment 742, 2026-12-04).** The solar inputs of this experiment step at 09, 12, and
+> 15 UTC, and at the 6-hour window edges beyond 144 hours of lead, because the clear-sky index of
+> the ECMWF (European Centre for Medium-Range Weather Forecasts) ensemble shortwave behind them is
+> held flat within each ensemble window. The same function holds longwave, precipitation, humidity,
+> and pressure flat too; the wind forecasts are not affected.
+> [Experiment 742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) interpolated
+> these inputs in time, which removed most of the steps (93.5% of the excess change at the window
+> edges). Experiment 742 could not detect a change in daylight CRPS (continuous ranked probability
+> score): the change stayed within retraining noise of about ±0.05 points of capacity. Whether this
+> experiment's scores would change is untested, and probably small.
 
 **The year-long backtest is complete.** `wind.parquet` and `solar.parquet` hold forecasts for 365
 daily origins. Both neural networks score sensibly at every lead out to 14 days, and solar at days

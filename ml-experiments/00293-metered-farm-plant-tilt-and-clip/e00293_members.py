@@ -135,18 +135,18 @@ def build_farm(site: str) -> str:
 
     The half-hourly shortwave is the window mean times cos(zenith) over the mean cos(zenith) in the
     window, so a solar forecast trained on it jumps at 09, 12, and 15 UTC. Use
-    `ml_core.features._radiation._resample_radiation` instead. Experiment 742 measured the jumps:
+    `ml_core.features._radiation._resample_radiation` instead. Experiment 742 measured the steps
+    that window-held inputs cause in a solar forecast:
     <https://openclimatefix.github.io/nged-ml-research/ml-experiments/00742-solar-backtest-with-interpolated-cloudiness/result/>
 
     Write the shapes file for one farm and check it against experiment 224's band-0 table.
     """
     warnings.warn(
         message=(
-            "e00293_members.build_farm holds the clear-sky index of ECMWF ENS shortwave "
-            "flat in each window; use ml_core.features._radiation._resample_radiation "
-            "(experiment 742)."
+            "e00293_members.build_farm holds the clear-sky index of ECMWF ENS shortwave flat in "
+            "each window; use ml_core.features._radiation._resample_radiation (experiment 742)."
         ),
-        category=DeprecationWarning,
+        category=FutureWarning,
         stacklevel=2,
     )
     row = pv_sites().filter(pl.col("site") == site).row(0, named=True)
