@@ -12,8 +12,11 @@ Runs before any score is computed, and exits non-zero if any check fails:
    windows dry under PR-M; IN-L, IN-H, and IN-A reproduce a straight line; LW-L and LW-P
    reproduce a straight line inside the anchor range; a constant clear-sky index comes back from
    every shortwave method; `knot_terms` returns hand-computed values.
-4. **No look-ahead.** Test 2 interpolates a run from that run's arrays alone: the output for one
-   run is unchanged when another run's arrays and every truth are altered.
+4. **Imported attributes.** Every attribute a script of this folder reads from an imported
+   experiment module exists.
+5. **No look-ahead.** With the ENS reader patched to add an altered copy of the previous run's
+   rows, and every truth outside the run's span altered, Test 2's `run_one` writes the same four
+   tables; with every truth altered, the knot, window, and bound tables are unchanged.
 
 Run it through this folder's `e00744_run.sh`, which puts this folder and experiment 743's on
 `PYTHONPATH`:
@@ -24,8 +27,12 @@ ml-experiments/00744-*/e00744_run.sh 8G e00744_check.py [--real-run 2025-07-01]
 """
 
 import argparse
+import ast
+import importlib
+import shutil
 import sys
 from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
 from typing import Final
 
 import e00744_common as common
@@ -258,49 +265,145 @@ def known_answers() -> None:  # noqa: PLR0915
     )
 
 
-def look_ahead() -> None:
-    """Check that Test 2's interpolation of one run reads that run's arrays only."""
-    run_a = datetime(2025, 6, 1, tzinfo=UTC)
-    run_b = datetime(2025, 6, 2, tzinfo=UTC)
-    frame_a = synthetic_run(run=run_a, members=2, seed=5).filter(pl.col("time_series_id") == 1)
-    frame_b = synthetic_run(run=run_b, members=2, seed=6).filter(pl.col("time_series_id") == 1)
+def _sorted(frame: pl.DataFrame) -> pl.DataFrame:
+    """Return a table with its columns and rows in a fixed order, for comparison."""
+    keys = sorted(frame.columns)
+    return frame.select(keys).sort(keys, nulls_last=True)
 
-    def native(frame: pl.DataFrame, run: datetime) -> test2.CellRun | None:
-        frame = frame.with_columns(
-            h3_index=pl.lit(0, dtype=pl.Int64), **{c: pl.col(c).fill_null(0.0) for c in (SW, LW)}
+
+def _same_tables(*, first: Path, second: Path, names: tuple[str, ...]) -> bool:
+    """Return whether two Test 2 run folders hold identical tables of the given names."""
+    for name in names:
+        a, b = first / f"{name}.parquet", second / f"{name}.parquet"
+        if a.exists() != b.exists():
+            return False
+        if a.exists() and not _sorted(pl.read_parquet(a)).equals(_sorted(pl.read_parquet(b))):
+            return False
+    return True
+
+
+def look_ahead(*, day: date) -> None:
+    """Check that Test 2 reads only its own run's rows, and that its interpolation reads no truth.
+
+    The ENS reader is patched to return, beside the run's own rows, an altered copy of the previous
+    day's run (whose valid times overlap the run's), and the truths are altered: first only outside
+    the run's 0 to 360 h span, where every one of the run's tables must be unchanged; then
+    everywhere, where the knot, window, and bound tables, which read no truth, must be unchanged.
+    """
+    run = datetime(day.year, day.month, day.day, tzinfo=UTC)
+    other = run - timedelta(days=1)
+    points = test2.points_table(sites=["A", "W1"])
+    sarah = pl.DataFrame(
+        {"site": [], "time": [], "ghi": []},
+        schema={"site": pl.String, "time": pl.Datetime("us", "UTC"), "ghi": pl.Float64},
+    )
+    truth = test2.truth_tables(points=points, sarah=sarah)
+    end = run + timedelta(hours=360)
+
+    def altered_truth(*, everywhere: bool) -> dict[tuple[str, str], dict[str, pl.DataFrame]]:
+        outside = (pl.col("time") <= run) | (pl.col("time") > end)
+        where = pl.lit(value=True) if everywhere else outside
+        return {
+            key: {
+                name: frame.with_columns(
+                    value=pl.when(where).then(pl.col("value") * 3 + 1).otherwise(pl.col("value"))
+                )
+                for name, frame in tables.items()
+            }
+            for key, tables in truth.items()
+        }
+
+    original_reader = common.read_ens_run
+
+    def mixed_reader(*, run: datetime, cells: list[int]) -> pl.DataFrame:
+        own = original_reader(run=run, cells=cells)
+        previous = original_reader(run=other, cells=cells)
+        numeric = [c for c in common.ENS_COLUMNS if c in previous.columns]
+        previous = previous.with_columns(**{c: pl.col(c) * 3 + 1 for c in numeric})
+        return pl.concat([own, previous], how="vertical_relaxed")
+
+    root = common.scratch_or_data(smoke=True) / "check_look_ahead"
+    shutil.rmtree(root, ignore_errors=True)
+    folders = {name: root / name for name in ("plain", "outside", "everywhere")}
+    test2.run_one(run=run, points=points, truth=truth, folder=folders["plain"], stamp="check")
+    common.read_ens_run = mixed_reader  # ty: ignore[invalid-assignment]
+    try:
+        test2.run_one(
+            run=run,
+            points=points,
+            truth=altered_truth(everywhere=False),
+            folder=folders["outside"],
+            stamp="check",
         )
-        return test2.cell_run(frame=frame, run=run)
-
-    a = native(frame_a, run_a)
-    b = native(frame_b, run_b)
-    assert a is not None
-    assert b is not None
-    first = test2.interpolate_cell(cell=a, latitude=52.0, longitude=-2.0)[1]
-    altered = test2.CellRun(
-        run=b.run,
-        stamps=b.stamps,
-        members=b.members,
-        values={k: v * 3 + 1 for k, v in b.values.items()},
-    )
-    test2.interpolate_cell(cell=altered, latitude=52.0, longitude=-2.0)
-    second = test2.interpolate_cell(cell=a, latitude=52.0, longitude=-2.0)[1]
-    same = all(
-        np.array_equal(first[g][m], second[g][m], equal_nan=True) for g in first for m in first[g]
-    )
-    check(same, "look-ahead: one run's interpolation is unchanged when another run's arrays change")
-    # Every value at lead L depends only on stamps of the same run: altering stamps after the run's
-    # last stamp is impossible, and the run's arrays are its 85 stamps only.
+        test2.run_one(
+            run=run,
+            points=points,
+            truth=altered_truth(everywhere=True),
+            folder=folders["everywhere"],
+            stamp="check",
+        )
+    finally:
+        common.read_ens_run = original_reader
+    run_folder = f"run={day}"
     check(
-        len(a.stamps) == 85 and a.stamps[-1] - a.stamps[0] == 360.0,
-        "look-ahead: a run carries its own 85 stamps only",
+        _same_tables(
+            first=folders["plain"] / run_folder,
+            second=folders["outside"] / run_folder,
+            names=("knots", "windows", "bounds", "errors"),
+        ),
+        "look-ahead: another run's rows and truths outside the run's span change no table",
     )
+    check(
+        _same_tables(
+            first=folders["plain"] / run_folder,
+            second=folders["everywhere"] / run_folder,
+            names=("knots", "windows", "bounds"),
+        ),
+        "look-ahead: truths altered everywhere change no knot, window, or bound table",
+    )
+    check(
+        not _same_tables(
+            first=folders["plain"] / run_folder,
+            second=folders["everywhere"] / run_folder,
+            names=("errors",),
+        ),
+        "look-ahead: the test has power (altering the truths everywhere changes the errors)",
+    )
+    shutil.rmtree(root, ignore_errors=True)
+
+
+def imported_attributes() -> None:
+    """Check that every attribute this folder's scripts read from an imported module exists."""
+    here = Path(__file__).resolve().parent
+    for path in sorted(here.glob("e00744_*.py")):
+        tree = ast.parse(path.read_text())
+        aliases: dict[str, str] = {}
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for name in node.names:
+                    if name.name.startswith("e00"):
+                        aliases[name.asname or name.name] = name.name
+        missing = []
+        for node in ast.walk(tree):
+            if (
+                isinstance(node, ast.Attribute)
+                and isinstance(node.value, ast.Name)
+                and node.value.id in aliases
+            ):
+                try:
+                    module = importlib.import_module(aliases[node.value.id])
+                except ImportError:
+                    continue
+                if not hasattr(module, node.attr):
+                    missing.append(f"{node.value.id}.{node.attr}")
+        check(not missing, f"imported attributes exist in {path.name}: missing {missing}")
 
 
 def real_run(*, day: date) -> None:
     """Compare SW-P, LW-P, PR-P, and IN-L with production on one stored run at 3 cells."""
     run = datetime(day.year, day.month, day.day, tzinfo=UTC)
     points = common.with_cells(common.farm_points()).head(3)
-    frame = common.read_ens_run(run=run, cells=points["h3_index"].to_list())
+    frame = common.read_ens_run(run=run, cells=points["h3_index"].to_list()).drop("init_time")
     # Production's own units: precipitation and pressure back to the store's.
     frame = frame.with_columns(
         precipitation_surface=pl.col(PR) / common.SECONDS_PER_HOUR,
@@ -330,6 +433,7 @@ def main() -> None:
     """Run every check; exit 1 if any fails."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--real-run", type=date.fromisoformat, default=date(2025, 7, 1))
+    parser.add_argument("--look-ahead-run", type=date.fromisoformat, default=date(2025, 6, 17))
     args = parser.parse_args()
     run = datetime(2025, 6, 20, tzinfo=UTC)
     native = synthetic_run(run=run, members=3, seed=0)
@@ -344,7 +448,8 @@ def main() -> None:
     winter = synthetic_run(run=run - timedelta(days=180), members=2, seed=3)
     production_match(native=winter, coordinates=coordinates, label="synthetic winter run")
     known_answers()
-    look_ahead()
+    imported_attributes()
+    look_ahead(day=args.look_ahead_run)
     real_run(day=args.real_run)
     print(f"{len(FAILURES)} checks failed", flush=True)
     sys.exit(1 if FAILURES else 0)

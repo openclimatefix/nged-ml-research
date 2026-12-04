@@ -16,6 +16,7 @@ Conventions, as the plan states them:
   10-minute mean ending 10 minutes before the label, treated as the value at the label.
 """
 
+import argparse
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -539,3 +540,29 @@ def truth_series(
     if truth == "era5":
         return era5_series(group=group, first_day=first_day, last_day=last_day, sites=sites)
     return midas_series(group=group, first_day=first_day, last_day=last_day, sites=sites)
+
+
+def main() -> None:
+    """Extract SARAH-3 at Test 2's points (farms, wind farms, demand points) for `--sarah`.
+
+    The lag scan against CAMS runs on the extraction before it is used.
+    """
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--first", type=date.fromisoformat, required=True)
+    parser.add_argument("--last", type=date.fromisoformat, required=True)
+    parser.add_argument("--sites", nargs="*")
+    parser.add_argument("--out", type=Path, required=True)
+    args = parser.parse_args()
+    points = pl.concat(
+        [common.farm_points(), common.wind_points(), common.demand_points()],
+        how="vertical_relaxed",
+    )
+    if args.sites is not None:
+        points = points.filter(pl.col("site").is_in(args.sites))
+    table = extract_sarah(points=points, first_day=args.first, last_day=args.last, cache=args.out)
+    check_sarah_convention(sarah=table, record=args.out.with_suffix(".lag_scan.csv"))
+    print(f"SARAH-3: {table.height:,} rows at {points.height} points written to {args.out}")
+
+
+if __name__ == "__main__":
+    main()

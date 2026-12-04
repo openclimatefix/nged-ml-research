@@ -8,25 +8,31 @@ ensemble standard deviation (population), and member 0 are then checked for step
 the knots (gate G1), and the ensemble mean is scored against ERA5 (every group but shortwave) and
 CAMS and SARAH-3 (shortwave) by lead band.
 
-Writes, per run, Parquet tables of sums under `<out>/test2/run=<date>/`:
+Writes, per run, Parquet tables of sums under `<out>/test2/run=<date>/`, each with a
+`code_stamp` column and `errors` written last; a run is skipped only when its `errors` table carries
+the current stamp. A failed run writes a failure record under `failures/` and the script exits
+with `FAILED_EXIT`. Every row counts only where every method (and, for `errors`, the truth) is
+finite.
 
 - `knots`: per point, group, method, series (`mean`, `sd`, `member0`), knot kind, knot clock
-  time, lead band, and regime: `change`, `neighbour_change`, `corner`, `neighbour_corner`, `n`.
-- `errors`: per point, group, method, truth, lead band: `sum_abs`, `sum_sq`, `n`.
+  time, lead band, regime, and `switch_lead` (the exact lead in hours for knots at leads 132 to
+  156 h, -1 elsewhere): `change`, `neighbour_change`, `corner`, `neighbour_corner`, `n`.
+- `errors`: per point, group, method, truth, variant ("all", or "reliable" for CAMS), lead band,
+  short-lead band, and `switch` (lead in 132 to 156 h): `sum_abs`, `sum_sq`, `n`.
 - `windows`: per point, group, method, regime: window-mean error sums over members.
 - `bounds`: per point, group, method: `negative`, `n_values`, `csi_high`, `n_daylight`,
   `depression_negative`.
-- `cost`: the run's CPU seconds per group.
 
 Run it through this folder's `e00744_run.sh`:
 
 ```bash
 ml-experiments/00744-*/e00744_run.sh 12G e00744_test2.py --runs 2024-04-02 ... \
-    [--sites A B W1 D1] [--sarah sarah.parquet] [--smoke]
+    --sarah sarah.parquet [--sites A B W1 D1] [--smoke]
 ```
 """
 
 import argparse
+import sys
 import time
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
@@ -48,6 +54,11 @@ GROUP_METHODS: Final[dict[str, tuple[str, ...]]] = {
     "wind_100m": interp.INSTANT_METHODS,
     "surface_pressure": interp.INSTANT_METHODS,
 }
+SWITCH_LEADS: Final[tuple[float, float]] = (132.0, 156.0)
+"""Leads (start, end] around the 3-hourly to 6-hourly switch at 144 h; knots there keep their
+exact lead, and errors there are summed separately."""
+RELIABLE: Final[float] = 0.9
+FAILED_EXIT: Final[int] = 3
 WET_MM_PER_HOUR: Final[float] = 0.05
 CSI_HIGH: Final[float] = 1.5
 NEGATIVE_TOLERANCE: Final[float] = -1e-6
@@ -80,12 +91,12 @@ class CellRun:
 
 
 def cell_run(*, frame: pl.DataFrame, run: datetime) -> CellRun | None:
-    """Return one cell's arrays, dropping a member with any missing value after lead 0.
+    """Return one cell's arrays from the rows of `run` only, dropping a member with a missing value.
 
     Returns None when member 0 (the control) is incomplete, as `studies.dp_ens_weather` skips
     such a run.
     """
-    frame = frame.sort("ensemble_member", "valid_time")
+    frame = frame.filter(pl.col("init_time") == run).sort("ensemble_member", "valid_time")
     stamps = np.array(sorted(set(common.hours_of(frame["valid_time"]))))
     members = np.array(sorted(frame["ensemble_member"].unique().to_list()))
     arrays = {}
@@ -196,8 +207,9 @@ def _band(lead: np.ndarray) -> np.ndarray:
 
 
 def _sum_by(
-    keys: dict[str, np.ndarray], values: dict[str, np.ndarray], by: list[str]
+    *, keys: dict[str, np.ndarray], values: dict[str, np.ndarray], by: list[str]
 ) -> pl.DataFrame:
+    """Aggregate value columns by key columns, summing, ignoring NaN."""
     frame = pl.DataFrame({**keys, **values})
     return frame.group_by(by).agg(*[pl.col(c).fill_nan(None).sum().alias(c) for c in values])
 
@@ -225,6 +237,9 @@ def score_cell(
     left = np.concatenate([np.arange(len(edges)), np.arange(len(middles))])
     right = np.concatenate([np.arange(len(edges)) + 1, np.arange(len(middles))])
     knot_lead = knots - run_hours
+    in_switch = (knot_lead > SWITCH_LEADS[0]) & (knot_lead <= SWITCH_LEADS[1])
+    # The exact lead in hours inside the switch, and -1 elsewhere (a group key, never null).
+    switch_lead = np.where(in_switch, np.round(knot_lead, 1), -1.0)
     knot_band = _band(knot_lead)
     knot_regime = np.where(knot_lead <= 144.0 + 1e-6, "3-hourly", "6-hourly")
     clock = np.round((knots % 24.0) * 60).astype(np.int64)
@@ -244,16 +259,26 @@ def score_cell(
             mask = mask_mean
         else:
             mask = np.ones(len(knots), dtype=bool)
+        # Knot terms of every method first, so every method is scored on the same knots.
+        series_names = ("mean", "sd", "member0")
+        all_terms = {}
+        finite = np.ones((len(knots), len(series_names)), dtype=bool)
         for method in methods:
             values = half[group][method]
-            series = {
-                "mean": values.mean(axis=1),
-                "sd": values.std(axis=1),
-                "member0": values[:, 0],
-            }
-            matrix = np.column_stack(list(series.values()))
+            matrix = np.column_stack([values.mean(axis=1), values.std(axis=1), values[:, 0]])
             terms = interp.knot_terms(values=matrix, positions=grid.middles, knots=knots)
-            for column, name in enumerate(series):
+            all_terms[method] = terms
+            for term in (
+                terms.change,
+                terms.neighbour_change,
+                terms.corner,
+                terms.neighbour_corner,
+            ):
+                finite &= np.isfinite(term)
+        for method in methods:
+            values = half[group][method]
+            terms = all_terms[method]
+            for column, name in enumerate(series_names):
                 use = mask_m0 if (group == "precipitation" and name == "member0") else mask
                 term = {
                     "change": terms.change[:, column],
@@ -261,19 +286,23 @@ def score_cell(
                     "corner": terms.corner[:, column],
                     "neighbour_corner": terms.neighbour_corner[:, column],
                 }
-                keep = use & ~np.isnan(term["change"]) & ~np.isnan(term["neighbour_corner"])
+                keep = use & finite[:, column]
                 if not keep.any():
                     continue
                 tables["knots"].append(
                     _sum_by(
-                        {
+                        keys={
                             "knot_kind": kind[keep],
                             "clock": clock[keep],
                             "band": knot_band[keep].astype(str),
                             "regime": knot_regime[keep],
+                            "switch_lead": switch_lead[keep],
                         },
-                        {**{k: t[keep] for k, t in term.items()}, "n": np.ones(int(keep.sum()))},
-                        ["knot_kind", "clock", "band", "regime"],
+                        values={
+                            **{k: t[keep] for k, t in term.items()},
+                            "n": np.ones(int(keep.sum())),
+                        },
+                        by=["knot_kind", "clock", "band", "regime", "switch_lead"],
                     ).with_columns(
                         **{k: pl.lit(v) for k, v in base.items()},
                         group=pl.lit(group),
@@ -301,13 +330,13 @@ def score_cell(
                 difference = means - native
                 tables["windows"].append(
                     _sum_by(
-                        {"regime": regime[use]},
-                        {
+                        keys={"regime": regime[use]},
+                        values={
                             "sum_sq": difference[use] ** 2,
                             "sum_native": native[use],
                             "n": np.ones(int(use.sum())),
                         },
-                        ["regime"],
+                        by=["regime"],
                     ).with_columns(
                         **{k: pl.lit(v) for k, v in base.items()},
                         group=pl.lit(group),
@@ -347,51 +376,75 @@ def score_cell(
                         }
                     )
                 )
-        # Errors of the ensemble mean against each truth, by lead band.
+        # Errors of the ensemble mean against each truth, by lead band, on the hours where the
+        # truth and every method are finite. CAMS adds the "reliable" variant, which drops every
+        # hour of an ENS window holding an hour of reliability below `RELIABLE`.
         for truth_name, truth in truths.get(group, {}).items():
             if truth.is_empty():
                 continue
             truth_hours = common.hours_of(truth["time"])
             truth_values = truth["value"].to_numpy()
+            forecasts: dict[str, np.ndarray] = {}
+            ends = hourly
             for method in methods:
                 if group in ("shortwave", "longwave", "precipitation"):
                     mean = half[group][method].mean(axis=1, keepdims=True)
                     if truth_name == "sarah":
-                        ends, forecast = grid.ends, mean[:, 0]
+                        ends, forecasts[method] = grid.ends, mean[:, 0]
                     else:
                         ends, values = interp.hourly_from_half_hours(
                             half_hours=mean, ends=grid.ends
                         )
-                        forecast = values[:, 0]
+                        forecasts[method] = values[:, 0]
                 else:
-                    ends, forecast = hourly, at_query[group][method].mean(axis=1)
-                index = np.searchsorted(truth_hours, ends - 1e-6)
-                found = (index < len(truth_hours)) & (
-                    np.abs(truth_hours[np.minimum(index, len(truth_hours) - 1)] - ends) < 1e-6
+                    forecasts[method] = at_query[group][method].mean(axis=1)
+            index = np.searchsorted(truth_hours, ends - 1e-6)
+            found = (index < len(truth_hours)) & (
+                np.abs(truth_hours[np.minimum(index, len(truth_hours) - 1)] - ends) < 1e-6
+            )
+            observed = np.full(len(ends), np.nan)
+            observed[found] = truth_values[index[found]]
+            common_mask = np.isfinite(observed)
+            for forecast in forecasts.values():
+                common_mask &= np.isfinite(forecast)
+            variants = {"all": common_mask}
+            if "reliability" in truth.columns:
+                reliability = np.full(len(ends), np.nan)
+                reliability[found] = truth["reliability"].to_numpy()[index[found]]
+                window = np.clip(
+                    np.searchsorted(grid.stamps, ends - 1e-6) - 1, 0, len(grid.window_start) - 1
                 )
-                observed = np.full(len(ends), np.nan)
-                observed[found] = truth_values[index[found]]
-                error = forecast - observed
-                keep = ~np.isnan(error)
+                low = np.zeros(len(grid.window_start), dtype=bool)
+                np.logical_or.at(low, window, ~(reliability >= RELIABLE))
+                variants["reliable"] = common_mask & ~low[window]
+            lead = ends - run_hours
+            in_switch = (lead > SWITCH_LEADS[0]) & (lead <= SWITCH_LEADS[1])
+            for variant, keep in variants.items():
                 if not keep.any():
                     continue
-                lead = ends - run_hours
-                tables["errors"].append(
-                    _sum_by(
-                        {"band": _band(lead[keep]).astype(str), "short": _short_band(lead[keep])},
-                        {
-                            "sum_abs": np.abs(error[keep]),
-                            "sum_sq": error[keep] ** 2,
-                            "n": np.ones(int(keep.sum())),
-                        },
-                        ["band", "short"],
-                    ).with_columns(
-                        **{k: pl.lit(v) for k, v in base.items()},
-                        group=pl.lit(group),
-                        method=pl.lit(method),
-                        truth=pl.lit(truth_name),
+                for method, forecast in forecasts.items():
+                    error = forecast - observed
+                    tables["errors"].append(
+                        _sum_by(
+                            keys={
+                                "band": _band(lead[keep]).astype(str),
+                                "short": _short_band(lead[keep]),
+                                "switch": in_switch[keep],
+                            },
+                            values={
+                                "sum_abs": np.abs(error[keep]),
+                                "sum_sq": error[keep] ** 2,
+                                "n": np.ones(int(keep.sum())),
+                            },
+                            by=["band", "short", "switch"],
+                        ).with_columns(
+                            **{k: pl.lit(v) for k, v in base.items()},
+                            group=pl.lit(group),
+                            method=pl.lit(method),
+                            truth=pl.lit(truth_name),
+                            variant=pl.lit(variant),
+                        )
                     )
-                )
     return tables
 
 
@@ -414,7 +467,7 @@ def points_table(*, sites: list[str] | None) -> pl.DataFrame:
 
 
 def truth_tables(
-    *, points: pl.DataFrame, sarah: pl.DataFrame | None
+    *, points: pl.DataFrame, sarah: pl.DataFrame
 ) -> dict[tuple[str, str], dict[str, pl.DataFrame]]:
     """Return, per (site, group), each truth as `time` and `value`, in the experiment's units."""
     era5 = {
@@ -443,16 +496,15 @@ def truth_tables(
             out[(row["site"], group)] = {"era5": frame.sort("time")}
         shortwave = {
             "cams": cams.filter(pl.col("site") == row["site"])
-            .select("time", value=pl.col("ghi"))
+            .select("time", "reliability", value=pl.col("ghi"))
             .sort("time")
         }
-        if sarah is not None:
-            shortwave["sarah"] = (
-                sarah.filter(pl.col("site") == row["site"])
-                .select("time", value=pl.col("ghi"))
-                .drop_nulls()
-                .sort("time")
-            )
+        shortwave["sarah"] = (
+            sarah.filter(pl.col("site") == row["site"])
+            .select("time", value=pl.col("ghi"))
+            .drop_nulls()
+            .sort("time")
+        )
         out[(row["site"], "shortwave")] = shortwave
     return out
 
@@ -463,12 +515,21 @@ def run_one(
     points: pl.DataFrame,
     truth: dict[tuple[str, str], dict[str, pl.DataFrame]],
     folder: Path,
+    stamp: str,
 ) -> float:
-    """Score one run at every point and write its tables; return its CPU seconds."""
+    """Score one run at every point and write its tables, `errors` last; return its CPU seconds.
+
+    A run is skipped only when its `errors` table exists and carries the current code stamp; a
+    run written by other code is scored again and replaced.
+    """
     started = time.process_time()
     target = folder / f"run={run:%Y-%m-%d}"
-    if (target / "errors.parquet").exists():
+    done = target / "errors.parquet"
+    if done.exists() and pl.read_parquet(done, columns=["code_stamp"])[
+        "code_stamp"
+    ].unique().to_list() == [stamp]:
         return 0.0
+    done.unlink(missing_ok=True)
     frame = common.read_ens_run(run=run, cells=points["h3_index"].unique().to_list())
     tables: dict[str, list[pl.DataFrame]] = {"knots": [], "errors": [], "windows": [], "bounds": []}
     for row in points.iter_rows(named=True):
@@ -486,34 +547,54 @@ def run_one(
         for name, parts in result.items():
             tables[name].extend(parts)
     target.mkdir(parents=True, exist_ok=True)
-    for name, parts in tables.items():
-        if parts:
-            pl.concat(parts, how="diagonal_relaxed").write_parquet(target / f"{name}.tmp")
-    for name in tables:
-        if (target / f"{name}.tmp").exists():
-            (target / f"{name}.tmp").rename(target / f"{name}.parquet")
+    for name in ("knots", "windows", "bounds", "errors"):
+        parts = tables[name]
+        if not parts:
+            continue
+        path = target / f"{name}.parquet"
+        pl.concat(parts, how="diagonal_relaxed").with_columns(
+            code_stamp=pl.lit(stamp)
+        ).write_parquet(path.with_suffix(".tmp"))
+        path.with_suffix(".tmp").rename(path)
     return time.process_time() - started
 
 
 def main() -> None:
-    """Run Test 2 on the given runs."""
+    """Run Test 2 on the given runs; exit 3 if any run failed."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--runs", nargs="+", type=date.fromisoformat, required=True)
     parser.add_argument("--sites", nargs="*")
-    parser.add_argument("--sarah", type=Path)
+    parser.add_argument(
+        "--sarah",
+        type=Path,
+        required=True,
+        help="SARAH-3 at the points (`e00744_truth.py sarah`), covering every run's valid times",
+    )
     parser.add_argument("--smoke", action="store_true")
     args = parser.parse_args()
+    if not args.sarah.exists():
+        msg = f"no SARAH-3 table at {args.sarah}"
+        raise SystemExit(msg)
     out = common.scratch_or_data(smoke=args.smoke) / "test2"
+    stamp = common.code_stamp()
     points = points_table(sites=args.sites)
-    sarah = pl.read_parquet(args.sarah) if args.sarah and args.sarah.exists() else None
-    truth = truth_tables(points=points, sarah=sarah)
+    truth = truth_tables(points=points, sarah=pl.read_parquet(args.sarah))
     total = 0.0
+    failed = []
     for day in args.runs:
         run = datetime(day.year, day.month, day.day, tzinfo=UTC)
-        seconds = run_one(run=run, points=points, truth=truth, folder=out)
+        try:
+            seconds = run_one(run=run, points=points, truth=truth, folder=out, stamp=stamp)
+        except Exception as error:  # noqa: BLE001 - recorded, and the run exits non-zero below
+            path = common.write_failure(folder=out / "failures", name=f"{day}", error=error)
+            print(f"test2 run {day} failed: {error} (record {path})", flush=True)
+            failed.append(day)
+            continue
         total += seconds
         print(f"test2 run {day}: {points.height} points, {seconds:.1f} CPU s", flush=True)
-    print(f"test2: {len(args.runs)} runs, {total:.1f} CPU s", flush=True)
+    print(f"test2: {len(args.runs)} runs, {len(failed)} failed, {total:.1f} CPU s", flush=True)
+    if failed:
+        sys.exit(FAILED_EXIT)
 
 
 if __name__ == "__main__":
