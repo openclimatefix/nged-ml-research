@@ -8,13 +8,13 @@ it, and scales the variance of the 27 scores by n / (n - 1). The contrast of two
 exports then has a seed standard error of sqrt(2 * V3 * 3 / n).
 
 The solar recipe calibrates that estimate. `e00745_power.py` measured the standard error of
-experiment 743's paired ten-seed solar contrast directly (blocks and seeds, 0.0144 points of
-capacity); the ratio of that measurement to the solar estimate from three seeds at ten seeds gives
-a factor that carries the block part and the effect of pairing. The wind standard error at n seeds
-is that factor times the wind estimate. Both recipes are scored on valid times before 2026-07-01;
-solar on daylight half-hours only, wind with experiment 210's idle mask, as experiment 666 scores
-them. Three seeds give the seed variance only two degrees of freedom, so the result is a rough
-sizing, not a measurement.
+experiment 743's paired ten-seed solar contrast from its joint resamples (blocks and seeds, 0.0155
+points of capacity); the ratio of that measurement to the solar estimate from three seeds at ten
+seeds gives a factor that carries the block part and the effect of pairing. The wind standard error
+at n seeds is that factor times the wind estimate. Both recipes are scored on valid times before
+2026-07-01; solar on daylight half-hours only, wind with experiment 210's idle mask, as experiment
+666 scores them. Three seeds give the seed variance only two degrees of freedom, so the result is a
+rough sizing, not a measurement.
 
     export DATA_PATH_INTERNAL=<path to the internal data folder>
     PYTHONPATH=ml-experiments/00666-<slug> OMP_NUM_THREADS=1 \
@@ -37,10 +37,11 @@ import polars as pl
 from studies.pv_dataset import pv_sites, wind_sites
 
 HEADLINE_END: Final = datetime(2026, 7, 1, tzinfo=UTC)
-SOLAR_MEASURED_SE_TEN: Final[float] = 0.0144
-"""`power_report.txt`: experiment 743's paired ten-seed solar contrast, blocks and seeds."""
+SOLAR_MEASURED_SE_TEN: Final[float] = 0.0155
+"""`power_report.txt`: experiment 743's paired ten-seed solar contrast, projected from the joint
+resamples of blocks and seeds."""
 MARGIN: Final[float] = 0.03
-SEED_COUNTS: Final[tuple[int, ...]] = (10, 20, 30)
+SEED_COUNTS: Final[tuple[int, ...]] = (10, 20, 25, 30)
 ONE_SIDED_Z: Final[float] = NormalDist().inv_cdf(0.95)
 KEYS: Final[list[str]] = ["time_series_id", "power_fcst_init_time", "valid_time"]
 

@@ -13,10 +13,16 @@ sums of the paired CRPS change are stored per seed draw. Each of `RESAMPLES` res
 one seed draw at random with a draw of the blocks. A sensitivity row draws the two arms' seeds
 independently.
 
-The variance splits into a block part (all ten seeds, blocks resampled) and a seed part (all
-blocks, seeds resampled). The seed part is scaled by n / (n - 1) to undo the shrinkage of a
-with-replacement draw, and halved for a twenty-seed export. Under a true difference of zero, the
-one-sided 95% test of `PM20 - C20 < M` gives `supported` with probability
+The projection to n seeds starts from the joint resamples, so the interaction of blocks and seeds
+stays in: `V(n) = V_joint - V_seed + V_seed * n0 / (n0 - 1) * n0 / n`, where `V_joint` is the
+variance of the joint resamples, `V_seed` the variance over seed draws with every block (as drawn,
+with replacement), and `n0 = 10`. The factor n0 / (n0 - 1) undoes the shrinkage of a
+with-replacement draw; the variance of ten seeds has nine degrees of freedom, so the seed part
+itself is uncertain by about a third of its standard deviation. A normal approximation with the
+block-only and seed-only parts added is printed beside the projection.
+
+Under a true difference of zero, the one-sided 95% test of `PM20 - C20 < M` gives `supported` with
+probability
 `Phi(M / SE - 1.645)` and `refuted` (the lower bound at or above M) with probability
 `1 - Phi(M / SE + 1.645)`.
 
@@ -29,7 +35,7 @@ import math
 import os
 from datetime import UTC, datetime
 from statistics import NormalDist
-from typing import Final
+from typing import Any, Final
 
 os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 
@@ -50,7 +56,9 @@ ONE_SIDED_Z: Final[float] = NormalDist().inv_cdf(0.95)
 TWO_SIDED_Z: Final[float] = NormalDist().inv_cdf(0.975)
 MARGINS: Final[tuple[float, ...]] = (0.01, 0.02, 0.03, 0.05)
 TRUE_DIFFERENCES: Final[tuple[float, ...]] = (0.0, 0.01, 0.02)
-SEED_COUNTS: Final[tuple[int, ...]] = (10, 20)
+SEED_COUNTS: Final[tuple[int, ...]] = (10, 20, 25, 30)
+DECIDING_MARGIN: Final[float] = 0.03
+"""The margin the maintainer chose on 2026-12-04."""
 
 
 def export_crps(*, quantiles: np.ndarray, actual: np.ndarray) -> np.ndarray:
@@ -60,8 +68,9 @@ def export_crps(*, quantiles: np.ndarray, actual: np.ndarray) -> np.ndarray:
     return 100.0 * np.maximum(levels * d, (levels - 1.0) * d).mean(axis=1)
 
 
-def seed_cube(*, frame: pl.DataFrame, headline: pl.DataFrame) -> np.ndarray:
+def seed_cube(*, frame: pl.DataFrame, headline: pl.DataFrame, name: str) -> np.ndarray:
     """Return the quantiles over capacity as (rows, seeds, levels), rows in `headline` order."""
+    e743.check_seeds(frame=frame, name=name, seeds=list(paths.SEEDS))
     joined = (
         headline.select(*e742.KEYS, "capacity_mw")
         .with_row_index("row")
@@ -141,12 +150,14 @@ def main() -> None:
                 files=sorted(paths.FIT_DIR.glob("refit=*_seed=*.parquet")), origins=origins
             ),
             headline=headline,
+            name="S",
         ),
         "I": seed_cube(
             frame=e743.seed_forecasts(
                 files=paths.arm_i_fit_files(seeds=list(paths.SEEDS)), origins=origins
             ),
             headline=headline,
+            name="I",
         ),
     }
     n_seeds = cubes["S"].shape[1]
@@ -158,8 +169,11 @@ def main() -> None:
     point = float(full.sum() / counts.sum())
     print(
         f"recomputed S10 - I10 from the seeds: {point:+.4f} points, over {len(block_labels)} "
-        f"14-day blocks"
+        f"14-day blocks; difference from the stored exports {point - stored:+.2e}"
     )
+    if abs(point - stored) > 1e-9:
+        msg = f"the recomputed contrast {point} does not match the stored exports' {stored}"
+        raise AssertionError(msg)
 
     generator = np.random.default_rng(RANDOM_SEED)
     paired = np.empty((SEED_DRAWS, len(block_labels)))
@@ -172,7 +186,7 @@ def main() -> None:
     blocks = e743.draw_counts(generator=generator, size=len(block_labels), resamples=RESAMPLES)
     blocks_only = (blocks @ full) / (blocks @ counts)
     variance_blocks = float(blocks_only.var())
-    results = {}
+    results: dict[str, dict[str, Any]] = {}
     for name, sums in (("paired seeds", paired), ("independent seeds", independent)):
         pick = generator.integers(0, SEED_DRAWS, RESAMPLES)
         joint = (blocks * sums[pick]).sum(axis=1) / (blocks @ counts)
@@ -180,6 +194,7 @@ def main() -> None:
         results[name] = {
             "joint": joint,
             "variance_seeds": float(seed_only.var()) * n_seeds / (n_seeds - 1),
+            "variance_seeds_raw": float(seed_only.var()),
             "seed_mean": float(seed_only.mean()),
         }
 
@@ -194,19 +209,47 @@ def main() -> None:
             f"{percentile_half_width(joint, z=ONE_SIDED_Z):.4f}"
         )
 
-    print("\nexpected half-widths (normal approximation), points of capacity")
-    print("seeds per arm | seed pairing | SE | one-sided 95% half-width | two-sided 95% half-width")
+    project(results=results, n_seeds=n_seeds, variance_blocks=variance_blocks)
+    print(f"\nrun finished {datetime.now(tz=UTC):%Y-%m-%d %H:%M} UTC")
+
+
+def project(*, results: dict[str, dict[str, Any]], n_seeds: int, variance_blocks: float) -> None:
+    """Print the projected standard errors, the verdict probabilities, and the seeds needed."""
+    print("\nexpected half-widths, points of capacity")
+    print(
+        "seeds per arm | seed pairing | SE projected from the joint resamples | one-sided 95% "
+        "half-width | two-sided 95% half-width | SE, block and seed parts added"
+    )
     standard_errors = {}
     for name, result in results.items():
+        joint_variance = float(result["joint"].var())
         for n in SEED_COUNTS:
-            se = math.sqrt(variance_blocks + result["variance_seeds"] * n_seeds / n)
+            se = math.sqrt(
+                joint_variance
+                - result["variance_seeds_raw"]
+                + result["variance_seeds"] * n_seeds / n
+            )
+            added = math.sqrt(variance_blocks + result["variance_seeds"] * n_seeds / n)
             standard_errors[name, n] = se
             print(
-                f"{n} | {name} | {se:.4f} | {ONE_SIDED_Z * se:.4f} | {TWO_SIDED_Z * se:.4f}",
+                f"{n} | {name} | {se:.4f} | {ONE_SIDED_Z * se:.4f} | {TWO_SIDED_Z * se:.4f} | "
+                f"{added:.4f}"
             )
 
     probabilities(standard_errors=standard_errors)
-    print(f"\nrun finished {datetime.now(tz=UTC):%Y-%m-%d %H:%M} UTC")
+    result = results["paired seeds"]
+    joint_variance = float(result["joint"].var())
+    target = 0.85
+    for n in range(10, 41):
+        se = math.sqrt(
+            joint_variance - result["variance_seeds_raw"] + result["variance_seeds"] * n_seeds / n
+        )
+        if NormalDist().cdf(DECIDING_MARGIN / se - ONE_SIDED_Z) >= target:
+            print(
+                f"\nfewest seeds per arm giving P(supported) >= {target} at M = {DECIDING_MARGIN} "
+                f"and a true change of 0 (paired seeds, projected): {n} (SE {se:.4f})"
+            )
+            break
 
 
 def probabilities(*, standard_errors: dict[tuple[str, int], float]) -> None:
