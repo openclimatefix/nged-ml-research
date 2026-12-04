@@ -84,128 +84,145 @@ best_arm: >-
   +0.084) and +0.022 at series 27 (-0.198 to +0.280), and moved the share of series 28's readings
   below the median from 54.7% to 53.6%.
 headline: >-
-  About half of arm R's +13.0 MW mean error of the median at series 28 is the skew of its forecast
-  distribution (the median sits 6.4 MW above the mixture mean), and the rest is a level error that
+  About half of arm R's +13.0 MW mean error of the median at series 28 comes from the skew of its
+  forecast distribution (the median sits 6.4 MW above the mixture mean). The rest is an offset that
   swings from +48 MW (2025-11) to -27 MW (2026-10) by month. The selected shift, S28h, was
   non-inferior at series 28 (CRPS -0.142 points, 97.5% interval -0.392 to +0.084, margin 0.121) but
   unresolved at series 27 (+0.022, -0.198 to +0.280, margin 0.104), and the share below the median
-  moved by only -1.1 points (-4.1 to +1.7). Full-strength shifts made series 27 worse (S14 +0.63,
-  S28 +0.25 points). A hindsight oracle that removes each month's own median error gained 0.315
-  points at series 28 (-0.564 to -0.092), so the most any level correction could gain is small.
+  moved by only -1.1 percentage points (-4.1 to +1.7). The full-size shifts had point estimates of
+  +0.63 (S14) and +0.25 (S28) points at series 27, both intervals including zero. A hindsight oracle
+  that removes each month's own median error gained 0.315 points at series 28 (-0.564 to -0.092),
+  so a correction held constant for a calendar month could gain at most 2.6%.
 lessons: >-
   The mean error of a median forecast is not a bias measure for a skewed forecast: at series 28 the
   mixture's median sits 6.4 MW above its mean, so half of the +13 MW is expected. The share of
-  readings below the median (54.7%) is the measure. The remaining error is a month-scale level
-  that persists for weeks (week-to-week correlation of day-0 errors 0.67) but not from one month to
-  the next (0.19), so a shift by the last 2 to 8 weeks of errors chases levels that have already
-  moved, and at full strength widens the tails. The 90-day half-life fine-tune's offset knots move
-  by about 1.4 MW per fold, too little to explain a 40 MW month, and the 855 flagged zeros fall in
-  fine-tuning windows only, where the cleaning drops them.
+  readings below the median (54.7%) is the measure. The remaining error is an offset that lasts
+  several weeks (week-to-week correlation of day-0 errors 0.67 over 53 weeks) but carries over only
+  weakly to the next month (0.19 over 11 pairs of months), so a shift by the last 2 to 8 weeks of
+  errors often follows an offset that has already moved. The offset knots of the fine-tune move by
+  about 1.4 MW per monthly refit, too little to explain a 40 MW month, and the 855 flagged zeros
+  fall in training windows only, where the cleaning drops them.
 take_home_message: >-
-  The grid supply point forecast at Bicker Fen is not as biased as its +13 MW average error
-  suggests: half of that number comes from the forecast's lopsided spread, and the rest swings up
-  and down by month in a way that recent errors cannot predict. Shifting the forecast by its recent
-  errors did not help reliably and made the Walpole forecast worse at full strength, so production
-  should serve the retrained network as it is, with no correction step.
+  The forecast at Bicker Fen 132kV, whose median runs 13 MW above the readings on average, is less
+  biased than that number suggests. Half of it comes from the forecast distribution being skewed,
+  so its median sits above its mean, and the rest is an offset that changes from month to month
+  and that recent errors predict only weakly. Shifting the forecast by its recent errors did not
+  help reliably at either grid supply point, so production should serve the retrained neural
+  network as it is, with no correction step.
 advice:
   - >-
     Measure the bias of a median forecast by the share of readings below it, not by its mean error,
     wherever the forecast distribution is skewed: at series 28 the median sits 6.4 MW above the
     mixture mean, half of the +13 MW mean error (Diagnosis).
   - >-
-    Do not add a shift by recent errors after the grid supply point network: the selected half-size
-    28-day shift was unresolved at series 27, and full-size 14-day and 28-day shifts raised series
-    27's CRPS by 0.63 and 0.25 points (Verdict).
+    Do not add a shift by recent errors after the grid supply point neural network: the selected
+    half-size 28-day shift was unresolved at series 27, and the full-size 14-day and 28-day shifts
+    had point estimates of +0.63 and +0.25 points of CRPS there (Verdict).
   - >-
     Bound the gain of a level correction with a hindsight oracle before building one: removing each
     month's own median error at series 28 gained only 0.315 points of CRPS, 2.6% (Verdict).
   - >-
-    Look for the cause of series 28's month-long level swings in NGED's running arrangements or a
-    generator's availability, not in the weather: the swings show at lead day 0 (18% to 75% of
-    readings below the median by month), and day-0 weekly errors at series 27 and 28 correlate
-    -0.37 (Diagnosis).
+    Check NGED's running arrangements and the availability of large generators when looking for the
+    cause of series 28's month-long offsets, as well as the weather: the offsets are as large in the
+    first 24 hours of the forecast (18% to 75% of readings below the median by month), and weekly
+    errors at series 27 and 28 correlate -0.37, a weak hint not tested for significance (Diagnosis).
 production_status: not-for-production
 adopted_in: none
 ---
 
-**Take-home.** The grid supply point forecast at Bicker Fen 132kV is less biased than its +13 MW
-average error suggests. Half of that number comes from the forecast's lopsided spread, and the rest
-is a level that swings up and down by month in a way that recent errors cannot predict. Shifting the
-forecast by its recent errors did not help reliably, and at full strength made the Walpole forecast
-worse. Production should serve the retrained network ([experiment
-740](../00740-gsp-retrain-after-series-28-sign-repair/result.md), arm R) as it is, with no
-correction step.
+**Take-home.** The forecast at Bicker Fen 132kV, whose median runs 13 MW above the readings on
+average, is less biased than that number suggests. Half of the 13 MW comes from the forecast
+distribution being skewed, so its median sits above its mean. The rest is an offset that stays
+roughly constant for weeks and changes from month to month, and recent errors predict it only
+weakly. Shifting the forecast by its recent errors did not help reliably: at Walpole 132kV, the
+other grid supply point, the experiment could not rule out a loss. Production should serve the
+retrained neural network ([experiment 740](../00740-gsp-retrain-after-series-28-sign-repair/result.md),
+the GSP retrain on series 28's corrected sign, arm R) as it is, with no correction step.
 
-**We asked why the median forecast at Bicker Fen 132kV (series 28) runs about 13 MW above the
-readings, and whether a cheap correction removes the excess.** The forecast comes from the neural
-network that production will serve at the two grid supply points (GSPs), the substations where the
-transmission grid feeds NGED's network. Experiment 740 retrained the network with series 28's
-corrected sign and forecast a year (2025-11 to 2026-10) from a 12:00 UTC origin each day, 14 days
-ahead. We first took apart the stored forecasts' error by month, lead time, and hour. We then tried
-shifting each forecast up or down by the median of its errors over the previous 2, 4, or 8 weeks,
-using only readings that would have been known when the forecast was made.
+**We asked why the median forecast at Bicker Fen 132kV (series 28 in our data) runs about 13 MW
+above the readings, and whether a cheap correction removes the excess.** The forecast comes from
+the neural network that production will serve at the two grid supply points (GSPs), the substations
+where the transmission grid feeds National Grid Electricity Distribution's (NGED's) distribution
+network. An earlier data error had flipped the sign of series 28's readings, and experiment 740
+retrained the neural network on the corrected sign. It forecast a year (2025-11 to 2026-10), 14
+days ahead, from a forecast made at 12:00 UTC each day (the origin). We first took apart the stored
+forecasts' error by month, lead time, and hour. We then tried shifting each forecast up or down by
+the median of its errors over the previous 2, 4, or 8 weeks, using only readings that would have
+been known when the forecast was made.
 
-**Half of the 13 MW is not an error.** The network forecasts a lopsided distribution with a long
-tail towards export, so its median sits 6.4 MW above its mean. A well-placed median has half the
-readings below it, and 54.7% of series 28's readings fell below this one. The rest of the excess is
-a level that is too high in some months and too low in others: the share below the median was 72%
-to 76% in 2025-11, 2025-12, and 2026-04, but 18% in 2026-01 at lead day 0. The shift by recent
-errors moved that share only from 54.7% to 53.6%.
+**Half of the 13 MW is not an error.** Export is negative power at this substation, and the neural
+network forecasts a distribution with a long tail towards export, which pulls the mean 6.4 MW below
+the median. A well-placed median has half the readings below it, and 54.7% of series 28's readings
+fell below arm R's median. The rest of the excess is an offset that is too high in some months and
+too low in others. In forecasts for the first 24 hours after the origin (lead day 0), the share
+below the median was 72%, 75%, and 74% in 2025-11, 2025-12, and 2026-04, but 18% in 2026-01. The
+selected shift, S28h (half the median error over the trailing 28 days), moved the yearly share only
+from 54.7% to 53.6%.
 
 ## Verdict
 
-**Inconclusive.** The pre-registered rule needed the selected shift to be non-inferior on the
-continuous ranked probability score (CRPS) at both GSPs, and the share below the median to move
-towards 50% with an interval excluding zero. CRPS is twice the mean pinball loss over NGED's 13
-quantile levels, in points of effective capacity (percent of 170.9 MW at series 28 and 384.3 MW at
-series 27); lower is better, so 0.12 points at series 28 is 0.2 MW. The non-inferiority margin was 1%
-of arm R's CRPS. The intervals resample whole months and a seed, at 97.5% (Bonferroni over 2).
+**Inconclusive, because the design could not show that S28h is no worse at series 27.** The
+pre-registered rule needed the selected shift to be non-inferior on the continuous ranked
+probability score (CRPS) at both GSPs, and the share below the median to move towards 50% with an
+interval excluding zero. CRPS is twice the mean pinball loss over NGED's 13 quantile levels, in
+points of effective capacity (percent of 170.9 MW at series 28 and 384.3 MW at series 27). Lower is
+better. At series 28, 0.12 points is 0.2 MW. The margin was 1% of arm R's CRPS. A contrast is
+non-inferior when its interval's upper bound is at most the margin, and unresolved when the
+interval straddles the margin and is wider than it. The intervals resample whole months and a
+seed, at 97.5% (Bonferroni over 2).
 
 | Contrast (S28h minus arm R) | Estimate | 97.5% interval | Margin | Status |
 |---|---|---|---|---|
 | V1: CRPS, series 28 (Bicker Fen, D1) | -0.142 | -0.392 to +0.084 | 0.121 | non-inferior |
 | V2: CRPS, series 27 (Walpole, D6) | +0.022 | -0.198 to +0.280 | 0.104 | unresolved |
-| Share below the median, series 28 (points) | -1.1 | -4.1 to +1.7 | | includes zero |
+| Share below the median, series 28 (percentage points) | -1.1 | -4.1 to +1.7 | | includes zero |
 | V1 on the held-out months 2026-07 to 2026-10 | +0.057 | (4 months) | 0.121 | below the margin |
 
-**The selection picked the half-size 28-day shift (S28h) on the months before 2026-07.** Mean CRPS
-over both series on those months was 12.158 for S28h, 12.230 for arm R, 12.338 for S56, 12.382 for
-S28, and 12.696 for S14. V2's interval is wider than its margin, so the design could not show
-non-inferiority at Walpole. The full-strength shifts did worse there: S14 +0.630 points (-0.413 to
-+2.496) and S28 +0.250 (-0.214 to +0.875).
+**The selection picked S28h on the months before 2026-07.** Mean CRPS over both series on those
+months was 12.158 for S28h, 12.230 for arm R, 12.338 for S56, 12.382 for S28, and 12.696 for S14.
+On the four held-out months S28h scored +0.057 points worse than arm R at series 28 (seeds +0.075
+and +0.040), against -0.142 over the year, which suggests that part of the yearly gain comes from
+the selection. The full-size shifts had worse point estimates at series 27: S14 +0.630 points
+(-0.413 to +2.496) and S28 +0.250 (-0.214 to +0.875), both intervals including zero.
 
-**Even perfect hindsight gains little.** An oracle that removes each origin month's own median error
-cut CRPS by 0.315 points at series 28 (-0.564 to -0.092), 2.6% of arm R's 12.143, and by 0.487 at
-series 27 (-0.863 to -0.154). No causal correction can beat this oracle on month-level bias.
+**Even perfect hindsight gains little from a monthly offset.** An oracle that removes each origin
+month's own median error cut CRPS by 0.315 points at series 28 (-0.564 to -0.092), 2.6% of arm R's
+12.143, and by 0.487 at series 27 (-0.863 to -0.154). No shift held constant for a calendar month
+and built from past readings can beat this oracle; a shift that changes within the month could.
 
 ## Figures
 
 ![Share of readings below the median by month and lead](share_below_median_by_month.svg)
 
-**The level error lasts whole months and shows at every lead, including lead day 0.** Lags of power
-3.5 hours old do not pull the median back.
+**The offset lasts whole months and shows at every lead, including lead day 0.** The power readings
+from 3.5 hours before the origin, which the neural network reads as inputs, do not pull the median
+back.
 
 ![Series 28's level history](level_history.svg)
 
-**Series 28's midday export has grown each spring since 2022** (April to June midday mean +16 MW in
-2022, -17 MW in 2023, -30 MW in 2024, -76 MW in 2025, and -113 MW in 2026), while the night level
-has stayed between about -10 and +42 MW since 2023. Climatology, fitted on each fold's history, is
-biased +27.5 MW, twice the network's error.
+**Series 28's spring midday export has grown every year since 2022.** The April to June midday mean
+was +16 MW in 2022, -17 MW in 2023, -30 MW in 2024, -76 MW in 2025, and -113 MW in 2026. The night
+mean has stayed between about -10 and +42 MW since 2023. Climatology, fitted on each monthly
+refit's history, is biased +27.5 MW, twice arm R's +13 MW.
 
 ![Forecast examples](forecast_examples.svg)
 
 **In 2025-11 the median sits above the readings for most of the fortnight; in 2026-10 it sits below
-them after the first week.** Each panel starts at the first origin of the fold.
+them after the first week.** Each panel starts at the first origin of the monthly refit.
 
 ![Recentring against arm R](recentring.svg)
 
-**The shift trims the high months by a few MW but follows the level after it has moved.** The
-oracle, which knows each month's level, flattens the monthly error to between -1 and +10 MW.
+**S28h trims the high months by 5 to 13 MW but follows the offset after it has moved.** The monthly
+mean error falls from 48.5 to 39.7 MW in 2025-11, 35.8 to 23.1 MW in 2025-12, and 36.4 to 31.4 MW
+in 2026-04. The oracle, which knows each month's offset, flattens the monthly error to between -1
+and +10 MW.
 
 ## Results
 
 **Every number below comes from the same 243,437 scored rows per seed and series, holding 17,751
-distinct half-hourly readings from 365 origin days, scored per seed and averaged.**
+distinct half-hourly readings from 365 origin days (experiment 740's counts), scored per seed and
+averaged.** The normalised mean absolute error (nMAE) of the median is the mean absolute error as a
+percentage of effective capacity.
 
 | Series | System | CRPS | nMAE (%) | Mean error (MW) | Below median | q05-q95 coverage |
 |---|---|---|---|---|---|---|
@@ -217,60 +234,72 @@ distinct half-hourly readings from 365 origin days, scored per seed and averaged
 | 27 | S28h | 10.452 | 22.76 | +6.73 | 49.2% | 86.7% |
 | 27 | S28 | 10.680 | 23.15 | +7.68 | 49.4% | 85.8% |
 
-**The normalised mean absolute error (nMAE) of the median is the mean absolute error as a percentage
-of effective capacity.** Its S28h minus arm R contrast was -0.479 points at series 28 (-1.238 to
-+0.164) and +0.018 at series 27 (-0.442 to +0.549), the same directions as CRPS.
+**The nMAE contrasts point the same way as the CRPS contrasts.** S28h minus arm R was -0.479 points
+of nMAE at series 28 (-1.238 to +0.164) and +0.018 at series 27 (-0.442 to +0.549).
 
-**The tails at series 28 barely move under S28h and widen under the full shifts.** Readings above
-q99 were 0.6% for arm R, 1.1% for S28h, and 2.3% for S28 (target 1%); readings above q95 were 6.0%,
-6.5%, and 8.0% (target 5%). Readings below q05 were 6.6%, 6.1%, and 6.1%, and below q01 1.3%, 1.2%,
-and 1.2%. The q99 pinball loss was 0.621, 0.623, and 0.687 points.
+**Under S28h the tails at series 28 move toward their targets; under the full shifts the upper
+tail widens.** The share of readings above the 99th-percentile forecast (q99) was 0.6% for arm R,
+1.1% for S28h, and 2.3% for S28 (target 1%). Above q95 it was 6.0%, 6.5%, and 8.0% (target 5%).
+Below q05 it was 6.6%, 6.1%, and 6.1%, and below q01 1.3%, 1.2%, and 1.2%. The q99 pinball loss
+was 0.621, 0.623, and 0.687 points.
 
 ## Diagnosis
 
 - **Skew.** The median minus the mixture mean is +6.4 MW over the year (seed 0 +6.3, seed 1 +6.5),
-  rising from +1.3 MW at lead day 0 to +9.5 MW at days 7 to 14. The mean forecast's error is +6.6 MW.
+  rising from +1.3 MW at lead day 0 to +9.5 MW at days 7 to 14. The mean forecast's error is +6.6
+  MW.
 - **Lead.** The median's error grows from +3.7 MW (51.5% below) at days 0 to 1 to +18.2 MW (56.0%
-  below) at days 7 to 14. Over the year the error at day 0 is small because high and low months
+  below) at days 7 to 14. Over the year the error at day 0 is small, because high and low months
   cancel.
 - **Time of day.** At days 0 to 3 the share below the median is 58.0% at midday (09:00 to 15:30
-  UTC) and 48.9% at night (21:00 to 04:30 UTC), so the midday export growth leaves the short-lead
-  median too high at midday only.
-- **Month regimes.** The monthly mean error ranges from +48.5 MW (2025-11) to -26.9 MW (2026-10).
-  The weekly day-0 error correlates 0.67 with the week before, but the monthly error correlates
-  only 0.19 with the month before. Weekly day-0 errors at series 27 and 28 correlate -0.37 over 53
-  weeks, a weak hint that power moves between the two GSPs.
-- **Offset knots.** The newest knot of the output offset moves by a median of about 1.4 MW per fold
-  (knot step times series 28's 73.8 MW standard deviation over the last two years, an
-  approximation). The step correlates +0.68 with the fold's error, but it is far too small to make
-  a 40 MW month.
+  UTC) and 48.9% at night (21:00 to 04:30 UTC). The growing midday export therefore leaves the
+  short-lead median too high at midday only.
+- **Month offsets.** The monthly mean error ranges from +48.5 MW (2025-11) to -26.9 MW (2026-10).
+  The weekly day-0 error correlates 0.67 with the week before, over 53 weeks, but the monthly error
+  correlates only 0.19 with the month before, over 11 pairs. Weekly day-0 errors at series 27 and
+  28 correlate -0.37, a weak hint that power moves between the two GSPs; with errors this
+  autocorrelated, the correlation rests on few independent weeks and was not tested for
+  significance.
+- **Offset knots.** The neural network adds a slowly varying offset to its output, set by monthly
+  knots, and the fine-tune trains only the newest knot. That knot moves by a median of about 1.4 MW
+  per monthly refit (knot step times series 28's 73.8 MW standard deviation over the last two
+  years, an approximation). The step correlates +0.68 with the month's error. The step is far too
+  small to make a 40 MW month.
 - **Flagged zeros.** The 855 `substation_zero` half-hours fall in 2025-01 (121), 2025-04 (92),
-  2025-08 (246), and 2025-09 (396), all in fine-tuning windows, and the cleaning drops them. None is
-  scored. They cannot pull the forecast, because the network never trains on them.
-- **Early stopping.** The 17 fits that kept fine-tuning epoch 1 or 2 average +16.2 MW of error;
-  the 7 that kept a later epoch average +4.4 MW. The later epochs all fall in the folds 2026-05 to
-  2026-10, so the comparison is confounded with season and shows no cause.
-- **Recency weighting.** Not tested without a refit. The spring folds, whose 90-day half-life
-  window holds mostly winter days, carry the largest midday error, which fits the explanation but
-  does not prove it.
+  2025-08 (246), and 2025-09 (396), all inside training windows, and none is scored. Experiment
+  740's pre-training and fine-tuning targets both come from the cleaned arrays, which drop them, so
+  the flagged half-hours cannot pull the forecast.
+- **Early stopping.** Of the 24 fits (12 monthly refits times 2 seeds), the 17 that kept
+  fine-tuning epoch 1 or 2 fall in months whose mean error averages +16.2 MW; the 7 that kept a
+  later epoch fall in months averaging +4.4 MW. The error is the month's, shared by both seeds, not
+  each fit's own. The later epochs all fall in 2026-05 to 2026-10, so the comparison is confounded
+  with season and shows no cause.
+- **Recency weighting.** We did not test recency weighting, because that needs a refit. The spring
+  refits, whose 90-day half-life window holds mostly winter days, carry the largest midday error.
+  That fits the explanation that the half-life underweights the previous spring, but does not prove
+  it.
 
 ## Checks
 
-- **Median minus mean forecast per site:** +6.4 MW at series 28 and the same quantity is reported
-  for series 27 by experiment 740 (+2.870 points of capacity).
-- **Error of the median beside each CRPS contrast:** nMAE contrasts point the same way as CRPS at
-  both series (above), so audit trigger 3 did not fire.
+- **Median minus mean forecast per site:** +6.4 MW at series 28, and +11.0 MW (2.870 points of
+  capacity) at series 27, as experiment 740 reports.
+- **Error of the median beside each CRPS contrast:** the nMAE contrasts of V1 and V2 point the same
+  way as CRPS. S56, outside the verdict, splits at series 28 (CRPS +0.085, nMAE -0.28 points):
+  S56 moves the median closer but widens the upper tail.
 - **Triggers.** Trigger 2 (a result against its prediction) applies to the share prediction, which
-  failed; the session tested an explanation (month-to-month persistence 0.19 and the oracle's
-  headroom) and recorded it here, so no audit was run. No control failed, no nested arm beat its
-  container, and no later design depends on this result's sign.
+  failed. This experiment tested an explanation (month-to-month persistence 0.19 and the oracle's
+  headroom) and recorded it here, so no audit was run. Trigger 3 fires only for S56, which is not a
+  verdict contrast, and is explained above. No control failed. No arm with less input beat the arm
+  that contains it. Leaving one site out does not apply, because each contrast is one series. No
+  sister experiment scored the same contrast, so trigger 6 does not apply. No later design depends
+  on this result's sign.
 - **Consistency:** this experiment's arm R CRPS matched experiment 740's stored per-row CRPS
   exactly (largest gap 0.0) on every row.
 - **Origin-time inputs:** a test asserts that the shift reads no reading after 05:30 UTC on the
-  origin day and matches an oracle median at a mid-day origin; the code review recomputed one
-  shift by hand.
-- **Caveat:** the errors use experiment 740's cleaned readings; the `substation_zero` rule is the
-  same rule production applies at ingestion, so the shift saw no reading production would not.
+  origin day and matches an oracle median at a mid-day origin. The code review recomputed one shift
+  by hand.
+- **Caveat:** the errors use experiment 740's cleaned readings. The `substation_zero` rule is the
+  rule production applies at ingestion, so the shift saw no reading production would not.
 
 ## Method
 
@@ -278,42 +307,46 @@ and 1.2%. The q99 pinball loss was 0.621, 0.623, and 0.687 points.
 
 - **The forecasts are experiment 740's arm R, unchanged**: the lag-enabled mixture-density neural
   network for the two GSPs (series 27 and 28 pooled, shared weights with a per-series embedding and
-  output offset), reading 37 lag-free columns (ENS ensemble mean and spread of 7 weather variables,
-  21 calendar columns, 2 lead columns), 8 lag columns with a 3.5-hour lag cap, the offset-knot
-  position, and 14 thermal-lag and solar-gain columns. Its 13 quantiles are read off the mixture.
+  output offset). It reads 37 lag-free columns (the mean and spread of 7 weather variables from the
+  ECMWF ensemble (ENS), 21 calendar columns, and 2 lead columns), 8 lag columns with a 3.5-hour lag
+  cap, the offset-knot position, and 14 thermal-lag and solar-gain columns. The neural network's 13
+  quantiles are read off the mixture.
 - **The recentring arms add a constant to all 13 quantiles of each forecast.** The constant is the
   median of (reading minus median forecast) over the readings in the trailing 14 (S14), 28 (S28),
   or 56 (S56) days up to 05:30 UTC on the origin day, or half of S28's (S28h). Each reading's error
-  is from the previous day's forecast at lead day 0. With under 3 days of errors the shift is zero,
-  and no stored forecast precedes 2025-11-01, so S56 equals S28 until late December. Each seed is
+  is from the previous day's forecast at lead day 0. With under 3 days of errors the shift is zero.
+  No stored forecast precedes 2025-11-01, so S56 equals S28 until late December. Each seed is
   shifted by its own errors.
 - **Exploratory arms:** S28dn shifts midday rows (09:00 to 15:30 UTC) and the other rows by
-  separate 28-day medians, needing 3 days of each block's own half-hours; the oracle removes each
+  separate 28-day medians, needing 3 days of each block's own half-hours. The oracle removes each
   origin month's own median error with hindsight.
 
 ### Training regime
 
-- No network was trained. The arms are tier 1 post-processing of experiment 740's stored forecasts
-  (12 monthly refits, 2025-11 to 2026-10, seeds 0 and 1, 90-day half-life fine-tune on 730 days).
+- No neural network was trained. The arms post-process experiment 740's stored forecasts (12
+  monthly refits, 2025-11 to 2026-10, seeds 0 and 1, fine-tune with a 90-day half-life on 730
+  days).
 - Compute: about 2 CPU minutes for the shifts and 2 for the report, on 2 cores, peak 1.8 GB. No
   GPU. No loss plot, because nothing was fitted.
 
 ### Measurement
 
 - **Rows:** experiment 740's scored rows, 243,437 per seed and series, cleaned of `substation_zero`
-  half-hours. The valid times after 2026-07-01 are scored, as in experiments 669 and 740, but the
-  arm was selected on origins before 2026-07 with valid times before 2026-07-01.
+  half-hours. The valid times after 2026-07-01 are scored, as in experiments 669 (the one-year
+  backtest of the lag-enabled network) and 740, but the arm was selected on origins before 2026-07
+  with valid times before 2026-07-01.
 - **Metrics:** CRPS over 13 levels, the share below the median, the mean error and nMAE of the
   median, and q01, q05, q95, and q99 coverage and pinball loss, by series, month, and lead band.
 - **Intervals:** `experiment_store.losses_for_bootstrap` and
-  `studies.bootstrap.bootstrap_difference_at_level` with 12 month blocks and a seed draw, 10,000
-  resamples, at 97.5%.
+  `studies.bootstrap.bootstrap_difference_at_level` with 12 month blocks and one seed drawn per
+  resample, 10,000 resamples, at 97.5%.
 - **Verdict map:** as pre-registered in the front matter, after the plan review's changes and
   before any shifted forecast was scored.
 - **Reviews:** an Opus plan review (eight findings, all accepted: a sharper cutoff statement, a
   power check that only applies to an interval straddling the margin, an interval on the share, all
-  four arms reported, the oracle and S28dn arms added); an Opus code review (no leakage; four fixes
-  applied, including a verdict-map bug) and a re-check of the diff.
+  four arms reported, and the oracle and S28dn arms added); an Opus code review (no leakage; four
+  fixes applied, including a verdict-map bug) and a re-check of the diff; an Opus review of the
+  write-up against the printed numbers; and an Opus prose review.
 
 ## Files
 
@@ -329,7 +362,7 @@ and 1.2%. The q99 pinball loss was 0.621, 0.623, and 0.687 points.
 - `.../test_e00748_shift.py`: the origin-time and oracle tests of the shift.
 - Read: `data/ml-experiments/00740-gsp-retrain-after-series-28-sign-repair/arm_R/` (stored
   13-level forecasts `work/gsp/seed_preds13/`, per-row losses `scores/test/losses/`, observed grid
-  `inputs/observed.parquet`, fine-tune loss histories, and saved networks), and experiment 398's
-  `flagged_keys.parquet`.
+  `inputs/observed.parquet`, fine-tune loss histories, and saved networks), and the
+  `flagged_keys.parquet` of experiment 398 (the rescore without flagged zero readings).
 - Written: `data/ml-experiments/00748-gsp-series-28-median-bias-diagnosis-and-recentring/`
   (`losses/`, `shifts.parquet`, `report.json`, `diagnosis.json`, `reviewed_hashes.txt`).
