@@ -544,6 +544,15 @@ post-hoc row.
 - **`e00744_interp.py` stays in this experiment's folder.**
 - **Step 2's fast path is approved as a separate experiment.**
 
+**Experiment 745 measured production's corners in the shipped power forecasts, and the corner gate
+S2 on the instantaneous variables is the gate most likely to matter downstream.** The figures below
+are descriptive and change no gate. On the median forecast, the worst corner at a window edge
+exceeds observed power by 0.49 percentage points of capacity at the Primaries, 0.60 at the BSPs,
+0.95 at the GSPs, and 0.70 at the wind farms, where 0.70 points is 76% of wind's typical
+half-hourly change. The wind network reads only wind speed, wind direction, and temperature,
+through `TabularFeatureEngineer`, and production interpolates all three linearly between stamps.
+The pre-registered gates stand unchanged.
+
 ## Which `ml_core` built the stored summaries
 
 **Every stored Primary, BSP, and GSP summary was built after production's radiation resampler
@@ -577,7 +586,18 @@ production repository's history.
   did on 15 runs. The runs cover the four builds: 2024-06-18 (built from the ENS store on
   2026-10-30), 2025-07-01 (a stage 1 pilot frame), 2025-07-02 (an experiment 48 frame), and
   2026-08-18 (built on 2026-11-06) for the Primary summaries, and 2026-08-18 for the BSP and GSP
-  summaries. The result is recorded here before the full run.
+  summaries.
+
+**The rebuilt summaries match the stored summaries bit for bit on all 5 runs.** The largest
+absolute difference over every mean and standard-deviation column of the 5 runs at 3 series each
+is 0, and every stored row has a rebuilt row (7 CPU seconds, 742 MB peak). Experiment 745 (an
+audit of steps and corners in production's half-hourly inputs, not yet published) found the same
+match on 3 ENS runs of the Primary, BSP, and GSP summaries against the pin f9dcd2277. The
+manifest of the Primary bundle pins `ml_core` at 2c1bb51fe (2026-10-28), and 2c1bb51fe has the
+same upsampler: its `_radiation.py` is identical to the pin's, and its `_nwp.py` differs only by
+the grouping-column change of commit 84609f50d. The stored summaries are therefore production's
+methods as the pin f9dcd2277 and the bundle's 2c1bb51fe both run them, and step 2 compares
+against those methods.
 
 ## Sizing Test 2 from the smoke test
 
@@ -605,6 +625,50 @@ smoke test runs.** The smoke test runs Test 2 on 12 runs spread evenly from 2024
   before the full run.** The smoke test's numbers are interim and the write-up quotes none of
   them.
 
+### The smoke-test sizing: 121 weekly runs at all 31 points
+
+**The rule asks for far more runs than exist, so Test 2 takes every weekly run that the rule's cap
+allows: 121 runs from 2024-04-02 to 2026-07-21, at all 31 points.** Every number in this
+subsection is interim and comes from the smoke test's 12 runs at 6 points (A, B, W1, D1, D2, and
+D3), scored with `e00744_size.py`.
+
+- **How the statistics were read.** The smoke test has no Test 1 truth at its points and months,
+  so S1 and S2 are read in the variable's own unit, before the division by the truth's change. The
+  division is by a quantity common to every method at a point, month, and knot hour, so a
+  method's standard error relative to the gate's allowance is unchanged. The hold reference is not
+  gated, and the linear reference is not gated on S2, because each is its own reference. A knot
+  hour whose allowance is below 5% of the largest allowance in its group, regime, and series does
+  not set the size (1,545 of 3,033 gated knot hours, mostly shortwave at night, where the
+  reference barely changes across the knot).
+- **Smoothness.** The largest count is about 15 million runs, for production's shortwave method
+  on member 0 at the 12:00 UTC window edge in the 6-hourly regime. There SW-P's corner excess is
+  about 650 times the allowance, so the gate's verdict is not in doubt, but the rule asks for a
+  standard error a quarter of the allowance whatever the distance from the gate. The rule
+  therefore cannot be met by any run count.
+- **Error contrasts.** The largest count is 10,782 runs, for PR-M against PR-P in the 3-hourly
+  band; temperature's contrasts need 274 to 521 runs, and every other group's contrasts need at
+  most 291.
+- **What 121 runs resolve.** With 121 runs, the excess of 1,337 of the 1,488 gated smoothness
+  statistics above the floor lies more than 3.20 standard errors from the gate's allowance, so
+  their pass or fail is settled. The 151 unsettled statistics are 144 S2 statistics and 7 shortwave
+  S1 statistics. Of the 30 short-lead contrasts the smoke test could score (SARAH-3 was not read),
+  19 have a Bonferroni interval whose half-width is below 0.5% of production's error. The wider
+  are wind in the 6-hourly band (0.7% to 0.8%), temperature (0.8% to 1.0%), SW-H in the 3-hourly
+  band (0.52%), and precipitation (1.6% and 4.7%). Test 2's contrasts are the second family that
+  checks Test 1, and G2 itself is judged on Test 1.
+- **Cells.** All 31 points are kept, because the measured cost below projects the whole experiment
+  under the 15 CPU-hour stop rule. The 31 points fall in 9 ENS cells; each point is scored
+  separately, because shortwave's clear sky and the truths are read at the point.
+- **Measured cost.** Test 2 took 8.6 CPU seconds per run at 6 points (1.4 CPU seconds per point
+  and run) and a 3.6 GB peak, so 121 runs at 31 points need about 1.5 CPU-hours. Test 1 took 0.2
+  to 0.4 CPU seconds per series and month after a fixed load of up to 8 CPU seconds, so its full
+  run (121 ERA5 cells in 8 groups, 28 CAMS points, 238 SARAH-3 points, 40 MIDAS Open stations, and
+  the 15-minute CAMS points) needs about 9 CPU-hours, and the whole experiment about 11
+  CPU-hours. Every Test 1 job peaked under 2 GB.
+- **A larger size the stop rule would allow.** All 821 daily runs before 2026-07-01 at all 31
+  points would take about 10 CPU-hours for Test 2 alone, so the whole experiment would exceed the
+  stop rule. The rule fixes weekly runs, so this sizing takes no daily runs.
+
 ## Deviations from the plan
 
 **These changes were made before any method ran on data.**
@@ -613,12 +677,26 @@ smoke test runs.** The smoke test runs Test 2 on 12 runs spread evenly from 2024
   shortwave value would put the whole diurnal cycle into the reference's steps, so S1's allowance
   would no longer measure a step that a forecast's input could carry. A clear-sky index held flat
   is solar network PLP's shortwave input.
-- **Test 1's pseudo-runs keep the stamps from 24 h to 96 h (the 3-hourly regime) and from 150 h to
-  216 h (the 6-hourly regime), not all 85 stamps.** The scored day then sits at least 18 hours
-  from either end of its pseudo-run. Every method except the longwave spline (LW-S) and the
-  precipitation curve (PR-M) is local, so the cut changes nothing at the scored day. The smoke test
-  measures how much LW-S and PR-M change at the scored day when the pseudo-run carries all 85
-  stamps.
+- **Test 1 rebuilds each truth as one continuous series per step regime, cut into chunks of 10
+  scored days with 2 days of windows on each side, not as pseudo-runs started at D minus 2 and D
+  minus 7 days.** The windows in the 3-hourly regime end at 00, 03, ..., 21 UTC and in the
+  6-hourly regime at 00, 06, 12, and 18 UTC, the clock times of ENS's windows for a 00Z run, so
+  every day is scored in both regimes as the plan requires. Every method except the longwave
+  spline (LW-S) is local to a few windows, and PR-M to one wet stretch, so a chunk gives the same
+  values as one long series. The smoke test measured the margin: with 5 days instead of 2, LW-S's
+  daily mean absolute error changed by at most 1e-4 W/m², and PR-M's and LW-P's did not change.
+  The chunked series has no lead time, so the two diagnostics outside the gates that the plan built
+  from pseudo-runs (the switch at 144 h and the first step from lead 0) are not computed in Test 1.
+  Test 2 reports the first step in its 0 to 12 h lead band, from real runs.
+- **MIDAS Open values are not filtered on their quality-control flags.** Flag 6 is on 99% of the
+  radiation rows and 95% of the air-temperature rows, and the MIDAS Open README found that flag 106
+  marks whole stations whose values agree with ERA5 and that flag 6006 does not single out the bad
+  hours. An hourly radiation total below zero (3 rows) is dropped.
+- **Test 2 uses 121 weekly runs, from 2024-04-02 to 2026-07-21, whose valid times reach
+  2026-08-05.** The sizing rule below asked for more runs than the weeks before 2026-07-01 hold, so
+  the runs extend past 2026-06-30 to the last weekly run whose short-lead bands end before ERA5's
+  last hour on disk, as the maintainer's decision above allows. No power is read. The long-lead
+  bands of the last two runs have no ERA5 or CAMS truth; the smoothness gate needs no truth.
 - **SARAH-3's 200 random points are drawn from the ENS store's 1,671 cells, which cover the
   electricity network area, not from the whole of Great Britain.** No land mask of Great Britain
   is on disk, and every cell of the ENS store is on land.

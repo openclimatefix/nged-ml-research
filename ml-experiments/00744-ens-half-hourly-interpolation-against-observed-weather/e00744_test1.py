@@ -1,0 +1,633 @@
+# ruff: noqa: PLR0912, PLR0915
+"""Test 1 of experiment 744: rebuild known weather from its own ENS-shaped windows.
+
+For each truth series (one point, one group), each step regime (3-hourly windows ending at 00,
+03, ..., 21 UTC, as ENS's steps to 144 h fall for a 00Z run; or 6-hourly windows ending at 00, 06,
+12, and 18 UTC, as its steps after 144 h fall), the truth is averaged (a period mean) or sampled (an
+instantaneous variable) into windows, every method rebuilds the series, and the rebuilt series is
+scored against the truth at the truth's own resolution. Nothing here is a forecast: the windows
+come from the truth itself, so the scores measure the interpolation alone.
+
+The series is processed in chunks of `CHUNK_DAYS` scored days with `MARGIN_DAYS` of windows each
+side. Every method except the longwave spline (LW-S) is local to a few windows (and the shortwave
+methods and PR-M to one day or one wet stretch), so a chunk gives the same values on its scored
+days as one long series would. Running with `--margin-days 5` writes under `margin_5/` and
+measures what the margin changes for LW-S and PR-M.
+
+Writes, per truth and group, Parquet tables of sums under `<out>/test1/<truth>/<group>/`:
+
+- `errors`: per site, UTC day, regime, method, and variant ("all", or "reliable" for CAMS
+  windows whose every hour has a reliability of at least 0.9): `sum_abs`, `sum_sq`, `n`.
+- `knots`: per site, month, regime, knot kind ("edge" or "midpoint"), knot clock time (minutes
+  after 00 UTC), and method (`truth` for the truth itself): `change`, `neighbour_change`,
+  `corner`, `neighbour_corner`, `n`.
+- `windows`: per site, month, regime, method: `sum_sq` of the rebuilt window mean minus the native
+  mean, `sum_native`, `n` (daylight windows for shortwave, wet for precipitation, all otherwise).
+- `bounds`: per site, month, regime, method: `negative`, `n_values`, `csi_high` and
+  `n_daylight` (shortwave), `depression_negative` (dew point), `dry_rain` and `n_dry`
+  (precipitation), `sum_abs_d2` and `n_d2` (for the roughness ratio R, the truth included).
+- `timing`: per site, month, regime, method, shift (samples; positive moves the rebuilt series
+  later): `sum_abs`, `n`.
+
+Run it through this folder's `e00744_run.sh`:
+
+```bash
+ml-experiments/00744-*/e00744_run.sh 8G e00744_test1.py --truth era5 --group longwave \
+    [--first 2024-04-01 --last 2026-06-30] [--sites ...] [--smoke] [--margin-days 5]
+```
+"""
+
+import argparse
+import time
+from dataclasses import dataclass
+from datetime import date, timedelta
+from pathlib import Path
+from typing import Final
+
+import e00744_common as common
+import e00744_interp as interp
+import e00744_truth as truths
+import numpy as np
+import polars as pl
+
+REGIMES: Final[dict[str, float]] = {"3-hourly": 3.0, "6-hourly": 6.0}
+CHUNK_DAYS: Final[int] = 10
+MARGIN_DAYS: Final[int] = 2
+WET_MM_PER_HOUR: Final[float] = 0.05
+"""A precipitation knot counts for G1 only inside a stretch of windows each at least this wet."""
+RELIABLE: Final[float] = 0.9
+CSI_HIGH: Final[float] = 1.5
+NEGATIVE_TOLERANCE: Final[float] = -1e-6
+MAX_SHIFT_HOURS: Final[dict[str, float]] = {"precipitation": 6.0}
+DEFAULT_SHIFT_HOURS: Final[float] = 3.0
+METHODS_OF: Final[dict[str, tuple[str, ...]]] = {
+    "shortwave": interp.SHORTWAVE_METHODS,
+    "longwave": interp.LONGWAVE_METHODS,
+    "precipitation": interp.PRECIPITATION_METHODS,
+}
+
+
+@dataclass
+class Tables:
+    """Row lists of the five output tables."""
+
+    errors: list[pl.DataFrame]
+    knots: list[pl.DataFrame]
+    windows: list[pl.DataFrame]
+    bounds: list[pl.DataFrame]
+    timing: list[pl.DataFrame]
+
+
+def methods_of(group: str) -> tuple[str, ...]:
+    """Return the methods scored for a group."""
+    return METHODS_OF.get(group, interp.INSTANT_METHODS)
+
+
+def _native_period(
+    *, series: truths.TruthSeries, grid: interp.Grid, values: np.ndarray
+) -> np.ndarray:
+    """Return each window's mean of a period truth; NaN unless every sample in it is present."""
+    start = np.searchsorted(series.times, grid.window_start + series.resolution_hours - 1e-6)
+    stop = np.searchsorted(series.times, grid.window_end + 1e-6)
+    expected = np.round((grid.window_end - grid.window_start) / series.resolution_hours).astype(int)
+    out = np.full(len(start), np.nan)
+    for j, (a, b) in enumerate(zip(start, stop, strict=True)):
+        chunk = values[a:b]
+        if b - a == expected[j] and not np.isnan(chunk).any():
+            out[j] = chunk.mean()
+    return out
+
+
+def _to_truth_resolution(
+    *, series: truths.TruthSeries, grid: interp.Grid, half_hours: np.ndarray
+) -> np.ndarray:
+    """Return a period method's half-hour means at the truth's samples (NaN where absent)."""
+    if series.resolution_hours == 1.0:
+        ends, values = interp.hourly_from_half_hours(half_hours=half_hours, ends=grid.ends)
+    else:
+        ends, values = grid.ends, half_hours
+    index = np.searchsorted(series.times, ends - 1e-6)
+    out = np.full((len(series.times), half_hours.shape[1]), np.nan)
+    inside = (index < len(series.times)) & (
+        np.abs(series.times[np.minimum(index, len(series.times) - 1)] - ends) < 1e-6
+    )
+    out[index[inside]] = values[inside]
+    return out
+
+
+def _period_methods(
+    *,
+    series: truths.TruthSeries,
+    group: str,
+    grid: interp.Grid,
+    native: np.ndarray,
+    clear_sky: np.ndarray | None,
+) -> dict[str, np.ndarray]:
+    """Return each period method's half-hour values for one chunk, shape (H, 1) each."""
+    column = native[:, None]
+    out: dict[str, np.ndarray] = {}
+    if group == "shortwave":
+        assert clear_sky is not None
+        frame = interp.shortwave_frame(grid=grid, clear_sky=clear_sky)
+        for method in interp.SHORTWAVE_METHODS:
+            out[method] = interp.shortwave(method=method, grid=grid, frame=frame, native=column)
+    elif group == "longwave":
+        for method in interp.LONGWAVE_METHODS:
+            out[method] = interp.longwave(method=method, grid=grid, native=column)
+    else:
+        # A continuous series has a window ending at the first stamp: its mean is the value
+        # production would read there.
+        first = np.array([np.nan])
+        for method in interp.PRECIPITATION_METHODS:
+            out[method] = interp.precipitation(
+                method=method, grid=grid, native=column, first_stamp_value=first
+            )
+    del series
+    return out
+
+
+def _instant_methods(
+    *, stamps: np.ndarray, stamp_values: dict[str, np.ndarray], query: np.ndarray, group: str
+) -> tuple[dict[str, np.ndarray], dict[str, np.ndarray]]:
+    """Return each instantaneous method's value at the query times, and its auxiliary values.
+
+    Runs of contiguous present stamps are interpolated separately; a query outside every run
+    is NaN. Dew point is the interpolated temperature minus the interpolated dew-point depression
+    (floored at zero at the stamps); wind is the speed of the interpolated components.
+
+    Args:
+        stamps: The stamp times in hours since 1970, shape (S,).
+        stamp_values: Each component's value at the stamps, shape (S,).
+        query: The times to evaluate at, in hours since 1970, shape (Q,).
+        group: The variable group.
+
+    Returns:
+        The scored value of each method, shape (Q,); and, for dew point, the interpolated
+        depression of each method (for the bound count).
+    """
+    present = np.ones(len(stamps), dtype=bool)
+    for values in stamp_values.values():
+        present &= ~np.isnan(values)
+    out: dict[str, np.ndarray] = {m: np.full(len(query), np.nan) for m in interp.INSTANT_METHODS}
+    aux: dict[str, np.ndarray] = {m: np.full(len(query), np.nan) for m in interp.INSTANT_METHODS}
+    edges = np.flatnonzero(np.diff(np.concatenate([[0], present.astype(int), [0]]))).tolist()
+    for a, b in zip(edges[::2], edges[1::2], strict=True):
+        if b - a < 4:
+            continue
+        s = stamps[a:b]
+        inside = (query >= s[0] - 1e-6) & (query <= s[-1] + 1e-6)
+        q = query[inside]
+        for method in interp.INSTANT_METHODS:
+
+            def run(
+                values: np.ndarray,
+                method: interp.InstantMethod = method,
+                s: np.ndarray = s,
+                a: int = a,
+                b: int = b,
+                q: np.ndarray = q,
+            ) -> np.ndarray:
+                return interp.instant(
+                    method=method, stamps=s, values=values[a:b, None], query_hours=q
+                )[:, 0]
+
+            if group == "dew_point":
+                temperature = run(stamp_values["temperature"])
+                depression = run(
+                    np.maximum(stamp_values["temperature"] - stamp_values["dew_point"], 0.0)
+                )
+                out[method][inside] = temperature - depression
+                aux[method][inside] = depression
+            elif group in ("wind_10m", "wind_100m"):
+                out[method][inside] = np.hypot(run(stamp_values["u"]), run(stamp_values["v"]))
+            else:
+                out[method][inside] = run(stamp_values["value"])
+    return out, aux
+
+
+def _knots(
+    *, grid: interp.Grid, first: float, last: float
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Return the knot times in (first, last], each knot's kind, and the windows either side.
+
+    Args:
+        grid: The chunk's window grid.
+        first: The start of the scored span, exclusive, in hours since 1970.
+        last: The end of the scored span, inclusive, in hours since 1970.
+
+    Returns:
+        Knot times; kind 0 for an edge (a stamp) and 1 for a window midpoint; and for each knot
+        the windows that touch it (an edge: the windows ending and starting there; a midpoint:
+        its own window twice).
+    """
+    edges = grid.stamps[1:-1]
+    edge_left = np.arange(len(edges))
+    middles = (grid.window_start + grid.window_end) / 2
+    times = np.concatenate([edges, middles])
+    kind = np.concatenate([np.zeros(len(edges), dtype=int), np.ones(len(middles), dtype=int)])
+    left = np.concatenate([edge_left, np.arange(len(middles))])
+    right = np.concatenate([edge_left + 1, np.arange(len(middles))])
+    keep = (times > first + 1e-6) & (times <= last + 1e-6)
+    return times[keep], kind[keep], np.stack([left[keep], right[keep]])
+
+
+def _frame_by(
+    keys: dict[str, np.ndarray], values: dict[str, np.ndarray], by: list[str]
+) -> pl.DataFrame:
+    """Aggregate value columns by key columns, summing, ignoring NaN."""
+    frame = pl.DataFrame({**keys, **values})
+    sums = [pl.col(c).fill_nan(None).sum().alias(c) for c in values]
+    return frame.group_by(by).agg(*sums)
+
+
+def score_chunk(
+    *,
+    series: truths.TruthSeries,
+    group: str,
+    regime: str,
+    first: float,
+    last: float,
+    clear_sky_all: np.ndarray | None,
+    clear_sky_hours: np.ndarray | None,
+    margin_days: int,
+    tables: Tables,
+) -> None:
+    """Score every method on the scored days (first, last] of one chunk, appending to `tables`."""
+    step = REGIMES[regime]
+    margin = margin_days * 24.0
+    stamps = np.arange(first - margin, last + margin + 1e-6, step)
+    grid = interp.grid_of(stamps=stamps)
+    methods = methods_of(group)
+    sample_positions = series.times - (
+        series.resolution_hours / 2 if series.kind == "period" else 0.0
+    )
+    sample_in = (series.times > stamps[0] + 1e-6) & (series.times <= stamps[-1] + 1e-6)
+    times = series.times[sample_in]
+    positions = sample_positions[sample_in]
+    scored = (times > first + 1e-6) & (times <= last + 1e-6)
+    extra: dict[str, np.ndarray] = {}
+    native = None
+    clear = None
+    if series.kind == "period":
+        truth = series.values["value"]
+        native = _native_period(series=series, grid=grid, values=truth)
+        if np.isnan(native).all():
+            return
+        if group == "shortwave":
+            assert clear_sky_all is not None
+            assert clear_sky_hours is not None
+            index = np.searchsorted(clear_sky_hours, grid.ends - 1e-6)
+            clear = clear_sky_all[index]
+        half_hours = _period_methods(
+            series=series, group=group, grid=grid, native=native, clear_sky=clear
+        )
+        rebuilt = {
+            m: _to_truth_resolution(series=series, grid=grid, half_hours=half_hours[m])[
+                sample_in, 0
+            ]
+            for m in methods
+        }
+        truth_values = truth[sample_in]
+    else:
+        stamp_index = np.searchsorted(series.times, stamps - 1e-6)
+        valid = (stamp_index < len(series.times)) & (
+            np.abs(series.times[np.minimum(stamp_index, len(series.times) - 1)] - stamps) < 1e-6
+        )
+        stamp_values = {}
+        for name, values in series.values.items():
+            column = np.full(len(stamps), np.nan)
+            column[valid] = values[stamp_index[valid]]
+            stamp_values[name] = column
+        rebuilt, extra = _instant_methods(
+            stamps=stamps, stamp_values=stamp_values, query=times, group=group
+        )
+        if group == "dew_point":
+            truth_values = series.values["dew_point"][sample_in]
+        elif group in ("wind_10m", "wind_100m"):
+            truth_values = np.hypot(series.values["u"][sample_in], series.values["v"][sample_in])
+        else:
+            truth_values = series.values["value"][sample_in]
+        half_hours = {}
+    day = np.floor((times - 1e-6) / 24.0).astype(np.int64)
+    day_dates = (
+        (pl.Series(day * 86400 * 1_000_000).cast(pl.Datetime("us", "UTC"))).dt.date().to_numpy()
+    )
+    month = np.array([f"{d.year:04d}-{d.month:02d}" for d in day_dates.tolist()])
+    base = {"truth": series.truth, "group": group, "site": series.site, "regime": regime}
+
+    # Errors per day.
+    window_of_sample = np.clip(
+        np.searchsorted(grid.stamps, times - 1e-6) - 1, 0, len(grid.window_start) - 1
+    )
+    variants = {"all": np.ones(len(times), dtype=bool)}
+    if series.reliability is not None:
+        reliability = series.reliability[sample_in]
+        low = np.zeros(len(grid.window_start), dtype=bool)
+        np.logical_or.at(low, window_of_sample, ~(reliability >= RELIABLE))
+        variants["reliable"] = ~low[window_of_sample]
+    for variant, mask in variants.items():
+        for method in methods:
+            error = rebuilt[method] - truth_values
+            keep = scored & mask & ~np.isnan(error)
+            if not keep.any():
+                continue
+            tables.errors.append(
+                _frame_by(
+                    {"day": day[keep]},
+                    {
+                        "sum_abs": np.abs(error[keep]),
+                        "sum_sq": error[keep] ** 2,
+                        "n": np.ones(int(keep.sum())),
+                    },
+                    ["day"],
+                ).with_columns(
+                    **{k: pl.lit(v) for k, v in base.items()},
+                    method=pl.lit(method),
+                    variant=pl.lit(variant),
+                )
+            )
+
+    # Steps and corners at the knots, at the truth's resolution.
+    knot_times, knot_kind, touching = _knots(grid=grid, first=first, last=last)
+    matrix = np.column_stack([truth_values, *[rebuilt[m] for m in methods]])
+    terms = interp.knot_terms(values=matrix, positions=positions, knots=knot_times)
+    knot_mask = np.ones(len(knot_times), dtype=bool)
+    if group == "shortwave" and clear is not None and native is not None:
+        frame = interp.shortwave_frame(grid=grid, clear_sky=clear)
+        daylight = frame.window_clear_sky >= interp.DAYLIGHT_FLOOR_W_M2
+        knot_mask = daylight[touching[0]] & daylight[touching[1]]
+    if group == "precipitation" and native is not None:
+        wet = np.nan_to_num(native, nan=0.0) >= WET_MM_PER_HOUR
+        knot_mask = wet[touching[0]] & wet[touching[1]]
+    knot_day = np.floor((knot_times - 1e-6) / 24.0).astype(np.int64)
+    knot_month = np.array(
+        [
+            f"{d.year:04d}-{d.month:02d}"
+            for d in (
+                pl.Series(knot_day * 86400 * 1_000_000).cast(pl.Datetime("us", "UTC")).dt.date()
+            ).to_list()
+        ]
+    )
+    clock = np.round((knot_times % 24.0) * 60).astype(np.int64)
+    for column, method in enumerate(["truth", *methods]):
+        values = {
+            "change": terms.change[:, column] - 0,
+            "neighbour_change": terms.neighbour_change[:, column],
+            "corner": terms.corner[:, column],
+            "neighbour_corner": terms.neighbour_corner[:, column],
+        }
+        keep = knot_mask & ~np.isnan(values["change"]) & ~np.isnan(values["neighbour_corner"])
+        if not keep.any():
+            continue
+        tables.knots.append(
+            _frame_by(
+                {
+                    "month": knot_month[keep],
+                    "knot_kind": np.where(knot_kind[keep] == 0, "edge", "midpoint"),
+                    "clock": clock[keep],
+                },
+                {**{k: v[keep] for k, v in values.items()}, "n": np.ones(int(keep.sum()))},
+                ["month", "knot_kind", "clock"],
+            ).with_columns(**{k: pl.lit(v) for k, v in base.items()}, method=pl.lit(method))
+        )
+
+    # Window means, bounds, leakage, and roughness.
+    window_month = None
+    if series.kind == "period" and native is not None:
+        scored_windows = (
+            (grid.window_end > first + 1e-6) & (grid.window_end <= last + 1e-6) & ~np.isnan(native)
+        )
+        if group == "shortwave" and clear is not None:
+            frame = interp.shortwave_frame(grid=grid, clear_sky=clear)
+            scored_windows &= frame.window_clear_sky >= interp.DAYLIGHT_FLOOR_W_M2
+        if group == "precipitation":
+            scored_windows &= native >= interp.DRY_MM_PER_HOUR
+        window_day = np.floor((grid.window_end - 1e-6) / 24.0).astype(np.int64)
+        window_month = np.array(
+            [
+                f"{d.year:04d}-{d.month:02d}"
+                for d in (
+                    pl.Series(window_day * 86400 * 1_000_000)
+                    .cast(pl.Datetime("us", "UTC"))
+                    .dt.date()
+                ).to_list()
+            ]
+        )
+        for method in methods:
+            means = interp.window_means(
+                grid=grid, half_hours=np.nan_to_num(half_hours[method], nan=0.0)
+            )[:, 0]
+            difference = means - native
+            keep = scored_windows & ~np.isnan(difference)
+            if keep.any():
+                tables.windows.append(
+                    _frame_by(
+                        {"month": window_month[keep]},
+                        {
+                            "sum_sq": difference[keep] ** 2,
+                            "sum_native": native[keep],
+                            "n": np.ones(int(keep.sum())),
+                        },
+                        ["month"],
+                    ).with_columns(**{k: pl.lit(v) for k, v in base.items()}, method=pl.lit(method))
+                )
+    half_scored = (grid.ends > first + 1e-6) & (grid.ends <= last + 1e-6)
+    half_day = np.floor((grid.ends - 1e-6) / 24.0).astype(np.int64)
+    half_month = np.array(
+        [
+            f"{d.year:04d}-{d.month:02d}"
+            for d in (
+                pl.Series(half_day * 86400 * 1_000_000).cast(pl.Datetime("us", "UTC")).dt.date()
+            ).to_list()
+        ]
+    )
+    for column, method in enumerate(["truth", *methods]):
+        series_values = matrix[:, column]
+        d2 = np.full(len(series_values), np.nan)
+        d2[1:-1] = np.abs(series_values[2:] - 2 * series_values[1:-1] + series_values[:-2])
+        keep = scored & ~np.isnan(d2)
+        rows = {"sum_abs_d2": d2, "n_d2": np.ones(len(d2))}
+        frame_d2 = _frame_by(
+            {"month": month[keep]}, {k: v[keep] for k, v in rows.items()}, ["month"]
+        )
+        if method == "truth":
+            tables.bounds.append(
+                frame_d2.with_columns(
+                    **{k: pl.lit(v) for k, v in base.items()}, method=pl.lit(method)
+                )
+            )
+            continue
+        extras: dict[str, np.ndarray] = {}
+        if series.kind == "period" and native is not None:
+            values = half_hours[method][:, 0]
+            in_window = ~np.isnan(native)[grid.window_of]
+            mask = half_scored & in_window & ~np.isnan(values)
+            extras["negative"] = (values < NEGATIVE_TOLERANCE).astype(float)
+            extras["n_values"] = np.ones(len(values))
+            if group == "shortwave" and clear is not None:
+                frame = interp.shortwave_frame(grid=grid, clear_sky=clear)
+                day_half = (clear > 0) & (frame.window_clear_sky >= interp.DAYLIGHT_FLOOR_W_M2)[
+                    grid.window_of
+                ]
+                with np.errstate(invalid="ignore", divide="ignore"):
+                    extras["csi_high"] = (
+                        day_half & (values / np.where(clear > 0, clear, 1.0) > CSI_HIGH)
+                    ).astype(float)
+                extras["n_daylight"] = day_half.astype(float)
+            if group == "precipitation":
+                dry = (native < interp.DRY_MM_PER_HOUR)[grid.window_of]
+                extras["n_dry"] = dry.astype(float)
+                extras["dry_rain"] = (dry & (values > interp.DRY_MM_PER_HOUR)).astype(float)
+            bound_frame = _frame_by(
+                {"month": half_month[mask]}, {k: v[mask] for k, v in extras.items()}, ["month"]
+            )
+        else:
+            values = rebuilt[method]
+            mask = scored & ~np.isnan(values)
+            extras["n_values"] = np.ones(len(values))
+            if group == "dew_point":
+                extras["depression_negative"] = (extra[method] < NEGATIVE_TOLERANCE).astype(float)
+            if group in ("wind_10m", "wind_100m", "surface_pressure", "temperature"):
+                extras["negative"] = np.zeros(len(values))
+            bound_frame = _frame_by(
+                {"month": month[mask]}, {k: v[mask] for k, v in extras.items()}, ["month"]
+            )
+        tables.bounds.append(
+            bound_frame.join(frame_d2, on="month", how="full", coalesce=True).with_columns(
+                **{k: pl.lit(v) for k, v in base.items()}, method=pl.lit(method)
+            )
+        )
+
+    # Timing shift.
+    limit = MAX_SHIFT_HOURS.get(group, DEFAULT_SHIFT_HOURS)
+    steps = round(limit / series.resolution_hours)
+    for method in methods:
+        values = rebuilt[method]
+        for shift in range(-steps, steps + 1):
+            moved = np.full(len(values), np.nan)
+            if shift >= 0:
+                moved[shift:] = values[: len(values) - shift]
+            else:
+                moved[:shift] = values[-shift:]
+            error = np.abs(moved - truth_values)
+            keep = scored & ~np.isnan(error)
+            if not keep.any():
+                continue
+            tables.timing.append(
+                _frame_by(
+                    {"month": month[keep]},
+                    {"sum_abs": error[keep], "n": np.ones(int(keep.sum()))},
+                    ["month"],
+                ).with_columns(
+                    **{k: pl.lit(v) for k, v in base.items()},
+                    method=pl.lit(method),
+                    shift_minutes=pl.lit(round(shift * series.resolution_hours * 60)),
+                )
+            )
+    del window_month
+
+
+def score_series(
+    *,
+    series: truths.TruthSeries,
+    group: str,
+    first_day: date,
+    last_day: date,
+    margin_days: int,
+    tables: Tables,
+) -> None:
+    """Score one truth series in both regimes, chunk by chunk."""
+    clear_all = clear_hours = None
+    if group == "shortwave":
+        start = (
+            common.hours_at(common.EPOCH)
+            + (first_day - date(1970, 1, 1)).days * 24.0
+            - margin_days * 24.0
+        )
+        stop = (last_day - date(1970, 1, 1)).days * 24.0 + 24.0 + margin_days * 24.0 + 12.0
+        clear_hours = np.arange(start + 0.5, stop + 1e-6, 0.5)
+        clear_all = common.clear_sky(
+            ends_hours=clear_hours, latitude=series.latitude, longitude=series.longitude
+        )
+    for regime in REGIMES:
+        day = first_day + timedelta(days=1)
+        # The first and last day of the span serve only as margin.
+        end_day = last_day - timedelta(days=1)
+        while day <= end_day:
+            chunk_last = min(day + timedelta(days=CHUNK_DAYS - 1), end_day)
+            first = (day - date(1970, 1, 1)).days * 24.0
+            last = ((chunk_last - date(1970, 1, 1)).days + 1) * 24.0
+            score_chunk(
+                series=series,
+                group=group,
+                regime=regime,
+                first=first,
+                last=last,
+                clear_sky_all=clear_all,
+                clear_sky_hours=clear_hours,
+                margin_days=margin_days,
+                tables=tables,
+            )
+            day = chunk_last + timedelta(days=1)
+
+
+def write_tables(*, tables: Tables, folder: Path) -> None:
+    """Write the five tables to `folder`, atomically."""
+    folder.mkdir(parents=True, exist_ok=True)
+    for name in ("errors", "knots", "windows", "bounds", "timing"):
+        parts = getattr(tables, name)
+        if not parts:
+            continue
+        frame = pl.concat(parts, how="diagonal_relaxed")
+        target = folder / f"{name}.parquet"
+        frame.write_parquet(target.with_suffix(".tmp"))
+        target.with_suffix(".tmp").rename(target)
+
+
+def main() -> None:
+    """Run Test 1 for one truth and one group."""
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--truth", required=True)
+    parser.add_argument("--group", required=True, choices=truths.GROUPS)
+    parser.add_argument("--first", type=date.fromisoformat, default=date(2019, 9, 1))
+    parser.add_argument("--last", type=date.fromisoformat, default=date(2026, 6, 30))
+    parser.add_argument("--sites", nargs="*")
+    parser.add_argument("--smoke", action="store_true")
+    parser.add_argument("--margin-days", type=int, default=MARGIN_DAYS)
+    args = parser.parse_args()
+    out = common.scratch_or_data(smoke=args.smoke)
+    if args.margin_days != MARGIN_DAYS:
+        out = out / f"margin_{args.margin_days}"
+
+    started = time.process_time()
+    sarah_cache = (
+        out / "truth" / f"sarah_{args.first}_{args.last}{'_smoke' if args.sites else ''}.parquet"
+    )
+    series_list = truths.truth_series(
+        truth=args.truth,
+        group=args.group,
+        first_day=args.first,
+        last_day=args.last,
+        sites=args.sites,
+        sarah_cache=sarah_cache,
+    )
+    tables = Tables(errors=[], knots=[], windows=[], bounds=[], timing=[])
+    for series in series_list:
+        score_series(
+            series=series,
+            group=args.group,
+            first_day=args.first,
+            last_day=args.last,
+            margin_days=args.margin_days,
+            tables=tables,
+        )
+    write_tables(tables=tables, folder=out / "test1" / args.truth / args.group)
+    print(
+        f"test1 {args.truth} {args.group}: {len(series_list)} series, {args.first} to {args.last}, "
+        f"{time.process_time() - started:.1f} CPU s",
+        flush=True,
+    )
+
+
+if __name__ == "__main__":
+    main()
