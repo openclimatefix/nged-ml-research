@@ -40,8 +40,10 @@ seed term). The cell passes when R_delta is at most the R floor and that largest
 most the edge floor, which uses the edge seed term and the largest half-width of the edge means'
 block intervals.
 Before it, the script prints the reported form that gates nothing, PM30's R_edge against 10% of
-C30's plus the floor; after it, PM30 against experiment 742's stored three-seed arm IX file with no
-seed term, and each disjoint three-seed subset of PM30 against that file. Wind: the step check is
+C30's plus the floor; after it, the positive control, C30 against IX30 with the same seed terms
+(gates nothing; it should fail in every 3-hourly cell), PM30 against experiment 742's stored
+three-seed arm IX file with no seed term, and each disjoint three-seed subset of PM30 against that
+file. Wind: the step check is
 `e00745_gate.one_sided_check`, WS20's own R_edge at most WC20's own R_edge plus WS20's floor in
 every cell; the paired form, with its mean signed delta H at each edge clock time, is printed and
 gates nothing, because H counts a corner that WS20 removes as a step. The wind corner gate reads
@@ -499,6 +501,46 @@ def print_paired(*, cells: dict[str, dict[str, float | list[float] | bool]]) -> 
         )
 
 
+def positive_control_section(
+    *,
+    plan: Plan,
+    frames: dict[str, pl.DataFrame],
+    reference: pl.DataFrame,
+    seed_terms: dict[str, gate.SeedTerms] | None,
+) -> dict[str, dict[str, float | list[float] | bool]]:
+    """Print the solar positive control, the control arm against the reference; it gates nothing.
+
+    Args:
+        plan: The arms of the technology.
+        frames: The served forecast of each arm.
+        reference: The served reference forecast.
+        seed_terms: The permutation seed terms of the new arm against the reference.
+
+    Returns:
+        The paired gate's report per cell.
+    """
+    report = gate.paired_gate(
+        new=frames[plan.control],
+        ref=reference,
+        halves=None,
+        solar=True,
+        label="positive control",
+        seed_terms=seed_terms,
+    )
+    print(
+        f"\n## Positive control, gates nothing: {plan.control} against {plan.reference} with "
+        f"the same seed terms; every 3-hourly cell should fail, because {plan.control} has "
+        "none of the interpolation"
+    )
+    print_paired(cells=report)
+    three_hourly = [c["passes"] for k, c in report.items() if k.endswith("3h")]
+    print(
+        f"positive control fails in {three_hourly.count(False)} of {len(three_hourly)} "
+        "3-hourly cells"
+    )
+    return report
+
+
 def step_gate_section(
     *, technology: TechnologyType, plan: Plan, frames: dict[str, pl.DataFrame], smoke: bool
 ) -> tuple[bool, dict[str, object]]:
@@ -579,6 +621,13 @@ def step_gate_section(
         f"from {seed_text}"
     )
     print_paired(cells=paired)
+    positive_control = (
+        positive_control_section(
+            plan=plan, frames=frames, reference=reference, seed_terms=seed_terms
+        )
+        if technology == "solar"
+        else None
+    )
     if technology == "wind":
         one_sided = gate.one_sided_check(
             new=frames[plan.new], ref=reference, halves=halves, solar=False, label="one-sided"
@@ -636,6 +685,7 @@ def step_gate_section(
         )
     return all(bool(c["passes"]) for c in paired.values()), {
         "paired": paired,
+        "positive_control_c30_against_ix30": positive_control,
         "stored_ix": stored_paired,
         "alone": new_alone,
     }
