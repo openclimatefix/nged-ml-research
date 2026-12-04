@@ -132,6 +132,9 @@ def loss_history_dir(*, arm: str, stage: str) -> Path:
     Args:
         arm: `O`, `R3L`, or `R3`.
         stage: `stageA` (arm O only), `step2` (arms R3L and R3), or `finetune`.
+
+    Returns:
+        The folder that holds the stage's loss-history files.
     """
     base = mine.E750_WORK if arm == "R3" else root() / f"arm_{arm}" / "work" / k740.GROUP
     return base / "loss_history" / stage
@@ -208,6 +211,11 @@ def read_window(*, path: Path) -> pl.DataFrame:
 
 def assert_same_rows(*, reference: pl.DataFrame, other: pl.DataFrame, what: str) -> None:
     """Raise unless two frames hold the same keys (an anti-join both ways), once each.
+
+    Args:
+        reference: The frame whose keys the other must equal.
+        other: The frame to check.
+        what: A label for the error message.
 
     Raises:
         IsolationError: If either anti-join is non-empty or either frame repeats a key.
@@ -452,6 +460,9 @@ def group_sums(
         selection: Whether each row's valid time is before `SELECTION_END`.
         crps: The CRPS per row.
         error: The median's absolute error per row.
+
+    Returns:
+        One row per selection flag, lead day, and band, with the row count and the two sums.
     """
     cell = (selection.astype(np.int64) * LEAD_DAYS + flags["lead_day"]) * 2 + flags["sun"]
     size = 2 * LEAD_DAYS * 2

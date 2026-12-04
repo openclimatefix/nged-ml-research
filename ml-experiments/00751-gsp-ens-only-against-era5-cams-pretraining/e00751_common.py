@@ -42,7 +42,9 @@ RAW_DIR: Final[Path] = INPUTS / "raw"
 TRAILING_DIR: Final[Path] = INPUTS / "trailing437_nodes"
 FLAGGED_KEYS: Final[Path] = INPUTS / "flagged_keys.parquet"
 K633_TRAILING_DIR: Final[Path] = (
-    next(ML_EXPERIMENTS_DATA_DIR.glob("00633-*")) / "inputs" / "trailing437_nodes"
+    next(ML_EXPERIMENTS_DATA_DIR.glob("00633-*"), ML_EXPERIMENTS_DATA_DIR / "00633-missing")
+    / "inputs"
+    / "trailing437_nodes"
 )
 """Experiment 633's B1 tables, which arm R3's fine-tunes and forecasts read; read only."""
 E740_OBSERVED: Final[Path] = k740.DATA_DIR / "arm_R" / "inputs" / "observed.parquet"
@@ -190,6 +192,10 @@ def script_hashes() -> dict[str, str]:
 def require_marker(*, marker: MarkerType, script: str) -> None:
     """Refuse to continue unless the marker exists and records every script as it is now.
 
+    Args:
+        marker: The marker's name (`code_review`, `smoke_review`, or `results_review`).
+        script: The script's key, such as `e751/e00751_fit.py`.
+
     Raises:
         k740.GateError: If the marker is missing, a recorded hash differs from the hash now, or
             `script` (keyed as `e751/<name>`) is not among the recorded scripts.
@@ -325,6 +331,10 @@ def knot_summary(*, knots: np.ndarray, last_month: str) -> dict[str, float | int
     Args:
         knots: All knots, shape (series, knots, 1) or (series, knots).
         last_month: The fold's month, whose knot is the last.
+
+    Returns:
+        The count of knots from `FIRST_KNOT_MONTH`, how many are non-zero, whether all are zero, and
+        their largest and mean absolute values.
     """
     first = knot_index(month=FIRST_KNOT_MONTH)
     used = np.asarray(knots)[:, first : knot_index(month=last_month) + 1].reshape(len(knots), -1)
@@ -352,6 +362,16 @@ def climatology_table(
     *, primary: np.ndarray, valid_us: np.ndarray, x: np.ndarray, columns: np.ndarray, n_primary: int
 ) -> np.ndarray:
     """Return the mean of `x[:, columns]` by series, UTC month, and half-hour of the day.
+
+    Args:
+        primary: The series index of each row.
+        valid_us: Each row's valid time in microseconds since the epoch, UTC.
+        x: The input matrix, one row per forecast row.
+        columns: The columns of `x` to average.
+        n_primary: The number of series.
+
+    Returns:
+        An array of shape (series, 12, 48, len(columns)) of means.
 
     Raises:
         ValueError: If a series, month, and half-hour cell has no row.

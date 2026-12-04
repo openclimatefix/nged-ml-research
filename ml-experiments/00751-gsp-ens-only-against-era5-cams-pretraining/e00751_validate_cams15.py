@@ -106,6 +106,9 @@ def hourly_match(*, frame: pl.DataFrame) -> dict:
     The hourly file is a separate request at a 1-hour step, so a match checks the factor of 4 and
     the period-end label over every hour the two files share, not only the overlapping day.
 
+    Args:
+        frame: The 15-minute CAMS frame.
+
     Returns:
         The hours compared, the last hour the hourly file covers, the hours with fewer than four
         15-minute values, and for each column the largest and the mean absolute difference in W/m²

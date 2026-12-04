@@ -232,6 +232,10 @@ def final_verdict(*, c1: dict[str, Any], c3: dict[str, Any]) -> dict[str, Any]:
     refutation is not a better verdict than inconclusive and cannot arise from a wide interval
     unless the point lies far below zero.
 
+    Args:
+        c1: The deciding contrast's summary (point, interval, and half-width).
+        c3: The contrast of the ENS-only arm against the long-history arm.
+
     Returns:
         The mechanical verdict, whether the screen applies, the reported verdict, and the
         prediction checks (C1's upper bound against the predicted +0.05, C3's sign).

@@ -171,6 +171,14 @@ def targets() -> pl.DataFrame:
 def build_run(*, run: datetime, out: Path) -> str:
     """Write one run's summary of D1 and D6 into `out` if absent; return a progress line.
 
+    Args:
+        run: The run's `init_time`.
+        out: The folder that holds the run's summary file.
+
+    Returns:
+        A progress line that gives the run's date and either the rows written and the seconds taken
+        or `exists`.
+
     Raises:
         ValueError: If `run_summary`'s checks fail, or the table has the wrong columns.
     """
@@ -313,6 +321,13 @@ def cmd_summaries(*, args: argparse.Namespace) -> int:
 def compare_summaries(*, mine: pl.DataFrame, stored: pl.DataFrame) -> dict[str, float]:
     """Return the maximum absolute difference per weather column between two summary tables.
 
+    Args:
+        mine: The summaries this experiment rebuilt.
+        stored: Experiment 633's stored summaries.
+
+    Returns:
+        The largest absolute difference of each weather column.
+
     Raises:
         ValueError: If the two tables do not hold the same keys.
     """
@@ -394,6 +409,11 @@ def overlap_report(*, site: str, rebuilt: dict, stored: dict) -> dict:
     other is counted, and every twin's `x`, `y`, and `lead` are compared with a per-column
     tolerance of `ROWS_RTOL` times the column's largest absolute stored value.
 
+    Args:
+        site: The site name, `D1` or `D6`.
+        rebuilt: The rebuilt rows' arrays.
+        stored: Experiment 633's stored rows' arrays.
+
     Returns:
         The row counts, the unmatched counts in both directions, the number of values beyond the
         tolerance, and the worst difference relative to each column's scale.
@@ -454,6 +474,14 @@ def overlap_report(*, site: str, rebuilt: dict, stored: dict) -> dict:
 
 def join_matrix(*, site: str, rebuilt: dict, stored: dict) -> dict[str, np.ndarray]:
     """Return the rebuilt rows before `STORED_FROM` followed by experiment 633's rows unchanged.
+
+    Args:
+        site: The site name, `D1` or `D6`.
+        rebuilt: The rebuilt rows' arrays.
+        stored: Experiment 633's stored rows' arrays.
+
+    Returns:
+        The joined rows' arrays, in origin order.
 
     Raises:
         ValueError: If the rows are not in origin order, a key repeats, or the two parts overlap.
