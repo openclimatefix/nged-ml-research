@@ -150,21 +150,21 @@ best_arm: >-
   intervals, all excluding zero). No shortwave method passed all four gates.
 headline: >-
   No shortwave method passed all four gates, so the pre-registered mapping gives "refuted" and no
-  shortwave recipe goes to step 2. Production's shortwave method fails the smoothness gate (G1) by
-  a factor of 16.7; the smooth rescale SW-R keeps production's accuracy (-0.44% of production's
-  mean absolute error against 15-minute CAMS at 3-hourly windows, interval -0.84% to -0.05%) but
-  fails G1 by 4.41; the mean-preserving spline SW-S fails by 1.25 and is 1.3% to 1.9% less
-  accurate. A cubic spline (IN-C) passed all four gates for 100 m wind speed and surface pressure
-  and, for temperature, was 4.6% (3-hourly) to 9.2% (6-hourly) more accurate than production's
-  linear method against MIDAS Open stations. Fallbacks for longwave (LW-S), precipitation (PR-M),
-  and temperature with dew point (IN-H) are more accurate than production but fail G1 by 1.38,
-  2.85, and 1.75, and production's linear method stays for 10 m wind speed. Forecast skill was not
-  measured.
+  shortwave recipe goes to step 2. Production's shortwave method fails the smoothness gate (G1) by a
+  factor of 16.7; the smooth rescale SW-R keeps production's accuracy (-0.44% of production's mean
+  absolute error against 15-minute CAMS at 3-hourly windows, interval -0.84% to -0.05%) but fails G1
+  by a factor of 4.41; the mean-preserving spline SW-S fails by a factor of 1.25 and is 1.3% to 1.9%
+  less accurate. A cubic spline (IN-C) passed all four gates for 100 m wind speed and surface
+  pressure and, for temperature, was 4.6% (3-hourly) to 9.2% (6-hourly) more accurate than
+  production's linear method against MIDAS Open stations. Fallbacks for longwave (LW-S),
+  precipitation (PR-M), and temperature with dew point (IN-H) are more accurate than production's
+  methods but fail G1 by factors of 1.38, 2.85, and 1.75, and production's linear method stays for
+  10 m wind speed. Forecast skill was not measured.
 lessons: >-
   The smoothness gate is in effect a test for a continuous second derivative, so only the cubic
   spline passed it at 3-hourly steps, while PCHIP, modified Akima, and the midpoint-PCHIP inside
   SW-R failed. The ensemble-spread allowance is about a quarter of the allowance for the mean, so
-  the spread decides most fallbacks, and four methods pass on the mean and fail on the spread. The
+  the spread decides most fallbacks. Four methods pass on the mean and fail on the spread. The
   gain of PR-M against ERA5's own windows (-43.6% to -37.9%) shrinks to about -6.3% at 12 to 84 h
   and about zero at 150 to 198 h on real forecasts, so a rebuild test overstates the gain. For
   noisy variables the answer depends on the truth: post hoc, a cubic spline was better against ERA5
@@ -172,33 +172,34 @@ lessons: >-
   this experiment did not explain. No truth covers the :30 value of an instantaneous variable.
 take_home_message: >-
   No way of interpolating ECMWF's 3-hourly shortwave radiation to half-hours is both smooth and as
-  accurate as production's method, so production's shortwave method stays and the sunshine inputs
-  still carry some steps and corners. A cubic spline through the stamps removed the corners for 100
-  m wind speed, surface pressure, and 2 m temperature without losing accuracy, and smoother
-  fallbacks exist for longwave, precipitation, and the dew point, which still carry small corners.
-  The experiment scored weather, not power, so whether smoother inputs change forecast skill is
-  still unknown, and experiment 745 and a later refit are the places to measure it.
+  accurate as production's method, so production's shortwave method stays. The sunshine inputs
+  therefore still carry some steps and corners. A cubic spline through the stamps removed the
+  corners for 100 m wind speed, surface pressure, and 2 m temperature without losing accuracy.
+  Smoother fallback methods exist for longwave, precipitation, and the dew point, but those fallback
+  methods still carry small corners. The experiment scored weather, not power, so whether smoother
+  inputs change forecast skill is still unknown, and experiment 745 and a later refit are the places
+  to measure the effect on skill.
 advice:
   - >-
     Test a cubic spline (IN-C) through the ENS stamps for 100 m wind speed and surface pressure in
-    the shipping networks; it passed all four gates against ERA5 (gate table; contrasts).
+    the shipping neural networks; IN-C passed all four gates against ERA5 (gate table; contrasts).
   - >-
-    Keep production's shortwave method until a method is found that is smoother and no less
-    accurate than SW-R; SW-R fails the smoothness gate by 4.41 and SW-S is 1.3% to 1.9% less
+    Keep production's shortwave method until a method is found that is smoother and no less accurate
+    than SW-R; SW-R fails the smoothness gate by a factor of 4.41 and SW-S is 1.3% to 1.9% less
     accurate (gate table; shortwave section).
   - >-
-    Do not interpolate the dew point with a cubic spline or modified Akima; both put the dew point
-    above the temperature in 0.58% and 0.12% of half-hours, so use PCHIP on the dew-point
-    depression or a measured hybrid (G3 table).
+    Do not interpolate the dew point with a cubic spline or modified Akima; the cubic spline puts
+    the dew point above the temperature in 0.58% of half-hours and modified Akima in 0.12%, so use
+    PCHIP on the dew-point depression or a measured hybrid (G3 table).
   - >-
     Treat LW-S, PR-M, and IN-H as smoother fallbacks to test, not as fixes; each fails the
-    smoothness gate by 1.38 to 2.85 on Test 2's ensemble spread (gate table).
+    smoothness gate by a factor of 1.38 to 2.85 on Test 2's ensemble spread (gate table).
   - >-
     Do not quote PR-M's -43.6% against ERA5 as a forecast gain; on real runs it is about -6.3% at
     12 to 84 h and about zero at 150 to 198 h (Test 2 short-lead table).
   - >-
     Score ensemble spread, not only the mean, when judging an interpolation method for smoothness;
-    the spread decides four methods that pass on the mean (G1 table, Test 1 against Test 2).
+    the spread fails four methods that pass on the mean (G1 table, Test 1 against Test 2).
   - >-
     Score noisy variables, such as 10 m wind speed and the dew point, against both stations and
     ERA5 before choosing a method; the sign of the contrast changed with the truth (exploratory
@@ -211,82 +212,89 @@ production_status: not-for-production
 adopted_in: none
 ---
 **Status: finished. Verdict: refuted by the pre-registered mapping, which is narrower than it
-sounds. No shortwave method passed all four gates, so no shortwave recipe goes to step 2. The result
-does not say that interpolation fails to help.**
+sounds. No shortwave method passed all four gates, so no shortwave recipe goes to step 2, the
+retrain that tests each recipe in the shipping forecasts. The result does not say that interpolation
+fails to help.**
 
 **We asked how the European Centre for Medium-Range Weather Forecasts (ECMWF) ensemble's 3-hourly
 and 6-hourly weather values should be turned into half-hourly values so that the half-hours look
-like real weather.** The ensemble, ENS, reports each weather variable every 3 hours for the first 6
-days of a forecast and every 6 hours after, and our forecasts need a value every half-hour. We took
-observed and reanalysed weather (CAMS satellite-derived sunshine, ERA5 reanalysis, and MIDAS Open
-weather stations), averaged or sampled it into 3-hour and 6-hour windows exactly as ENS reports
-each variable, rebuilt the half-hours with each interpolation method, and measured two qualities.
-The first quality is accuracy: how far the rebuilt series lies from the real series. The second is
-smoothness: whether the rebuilt series has jumps or changes of slope at the times where its pieces
-join, which real weather does not have. We then ran the same smoothness measurements on 121 real
-weekly ENS forecasts, member by member. No power or energy forecast was made or scored, so this
-page says nothing about forecast skill.
+like real weather.** The ensemble, ENS, is 51 forecasts (members) of the same weather, and reports
+each weather variable every 3 hours for the first 6 days of a forecast and every 6 hours after. Each
+time at which ENS reports a value is a stamp. ENS reports a period mean (shortwave, longwave, and
+precipitation) as the mean over the window that ends at its stamp, and reports every other variable,
+an instantaneous variable, as the value at its stamp. Our forecasts need a value every half-hour. In
+Test 1, we took observed and reanalysed weather, averaged or sampled it into 3-hour and 6-hour
+windows exactly as ENS reports each variable, rebuilt the half-hours with each interpolation method,
+and measured two qualities. The weather came from three data sets: satellite-derived sunshine from
+the Copernicus Atmosphere Monitoring Service (CAMS), the ERA5 reanalysis, and weather stations in
+the Met Office Integrated Data Archive System (MIDAS) Open. The first quality is accuracy: how far
+the rebuilt series lies from the real series. The second quality is smoothness: whether the rebuilt
+series has jumps or changes of slope at the times where its pieces join, which real weather does not
+have. In Test 2, we then ran the same smoothness measurements on 121 real weekly ENS forecasts,
+member by member. No power or energy forecast was made or scored, so this page says nothing about
+forecast skill.
 
-**Take-home message: no way of interpolating ENS shortwave is both smooth and accurate, but
-smoothness can be bought without losing accuracy for 100 m wind speed, surface pressure, and 2 m
-temperature.** A cubic spline through the stamps (IN-C) passed all four gates for 100
-m wind speed, surface pressure, and 2 m temperature (temperature on its own, without the dew
-point), and was more accurate than production's linear method against ERA5 (100 m wind speed and
-surface pressure) and against weather stations (temperature). Production's shortwave method is the
-least smooth of the shortwave methods, failing
-the smoothness allowance by a factor of 16.7. Every alternative that keeps its accuracy is
-still 4.4 times too rough at its worst, and the one that is nearly smooth enough (1.25 times) is
-1.3%
-to 1.9% less accurate. Longwave, precipitation, and the dew point have fallback methods that are
-more accurate and smoother than production's but still fail the smoothness gate by factors of 1.38
-to 2.85. For 10 m wind speed, the evidence is split, and the stations favour production's linear
-method. Whether any of this helps a power forecast is unmeasured: experiment 745 (an audit of the
-steps and corners in production's half-hourly inputs and shipped power forecasts) and a later
-refit are the places to measure it.
+**Take-home message: no way of interpolating ENS shortwave is both smooth and accurate, but a
+smoother method loses no accuracy for 100 m wind speed, surface pressure, and 2 m temperature.** A
+cubic spline through the stamps (IN-C) passed all four gates for 100 m wind speed, surface pressure,
+and 2 m temperature (temperature on its own, without the dew point), and was more accurate than
+production's linear method against ERA5 (100 m wind speed and surface pressure) and against weather
+stations (temperature). Production's shortwave method is the least smooth of the shortwave methods,
+failing the smoothness allowance by a factor of 16.7. Every alternative that keeps production's
+accuracy is still 4.4 times too rough at its worst. The alternative that is nearly smooth enough
+(1.25 times) is 1.3% to 1.9% less accurate. Longwave, precipitation, and the dew point have fallback
+methods that are more accurate and smoother than production's but still fail the smoothness gate by
+factors of 1.38 to 2.85. For 10 m wind speed, the evidence is split, and the stations favour
+production's linear method. Whether any of these methods helps a power forecast is unmeasured.
+Experiment 745 (an audit of the steps and corners in production's half-hourly inputs and shipped
+power forecasts) and a later refit are the places to measure the effect on a power forecast.
 
 ## The methods, in plain words
 
-**Each group of variables has production's method and one to three alternatives; the table gives
-the names used on this page.** Every method is scored on identical windows. The "step hold" holds
-each window's value flat, and the "linear reference" of each kind joins the window values with
-straight lines. Both references anchor the smoothness gate and are not candidates. The Method
-section gives the full definitions.
+**Each group of variables has production's method and one to three alternatives; the table gives the
+names used on this page.** Every method is scored on identical windows. The "step hold" holds each
+window's value flat, and the "linear reference" of each kind (SW-L, LW-L, PR-L, and, for the
+instantaneous variables, production's own IN-L) joins the window values with straight lines. Both
+references anchor the smoothness gate and are not candidates. The Method section gives the full
+definitions.
 
 | Group | Production's method | Alternatives |
 |---|---|---|
-| Shortwave (sunshine) | SW-P: clear-sky index linear between window midpoints, then each window rescaled to keep its mean | SW-H: smooth (PCHIP) curve of the clear-sky index, no rescale; SW-S: mean-preserving spline of the index; SW-R: smooth curve with a smooth rescale |
+| Shortwave (sunshine) | SW-P: clear-sky index (shortwave divided by its clear-sky value) linear between window midpoints, then each window rescaled to keep its mean | SW-H: smooth (PCHIP, piecewise cubic Hermite interpolating polynomial) curve of the clear-sky index, no rescale; SW-S: mean-preserving spline of the index; SW-R: smooth curve with a smooth rescale |
 | Longwave | LW-P: smooth (PCHIP) curve through the window means | LW-S: mean-preserving spline |
 | Precipitation | PR-P: straight lines between the stamps | PR-M: least-curved non-negative curve that keeps every window's mean |
 | Temperature, dew point, wind, pressure | IN-L: straight lines between the stamps | IN-H: PCHIP; IN-A: modified Akima; IN-C: cubic spline |
 
-**The four gates are the pre-registered pass marks.** G1 asks that the method leave no step (S1)
-and no corner (S2) at the times where its pieces join, beyond what real weather has, within an
-allowance. The allowance is 10% of the step hold's step for S1 and 25% of the linear reference's
+**The four gates are the pre-registered pass marks.** G1 asks that the method leave no step (S1) and
+no corner (S2) at the times where its pieces join (the knots), beyond what real weather has, within
+an allowance. The allowance is 10% of the step hold's step for S1 and 25% of the linear reference's
 corner for S2. G2 asks that the method's mean absolute error (MAE) against observed or reanalysed
-weather exceed production's by less than 1% of production's error. G3 asks that the method break
-no physical bound, such as negative sunshine or a dew point above the temperature. G4 asks that a
+weather exceed production's by less than 1% of production's error. G3 asks that the method break no
+physical bound, such as negative sunshine or a dew point above the temperature. G4 asks that a
 period-mean variable keep each native window's mean to within 0.5%.
 
 ## Verdict
 
 **The verdict is `refuted`, because rule (b) of the pre-registered verdict mapping applies: no
-shortwave method, production's included, passes all four gates.** The mapping was written before
-any method ran, and it orders the rules so that a failed shortwave group decides the verdict
+shortwave method, production's included, passes all four gates.** The mapping was written before any
+method ran. The mapping orders the rules so that a failed shortwave group decides the verdict
 whatever the other seven groups show. The word "refuted" refers to the hypothesis that every group
-has a method passing all four gates. It does not refute interpolation: the sections below show
-which methods improve on production and by how much.
+has a method passing all four gates. The verdict does not refute interpolation: the sections below
+show which methods improve on production and by how much.
 
 **For shortwave, no recipe goes to step 2, and production's method stays.** SW-R is the best-ranked
-fallback and is offered for the maintainer's decision only. Two pre-registered rules conflict
-here: the general fallback amendment recommends the best-ranked method for every group, and the
-specific rule for a refuted verdict hands step 2 no shortwave recipe. The specific rule governs.
+fallback and is offered for the maintainer's decision only. Two pre-registered rules conflict here:
+the general fallback amendment (listed under Caveats) recommends the best-ranked method for every
+group, and the specific rule for a refuted verdict hands step 2 no shortwave recipe. The specific
+rule governs.
 
 **Eight groups, two regimes of step width, and two tests gave this gate table.** The table lists
 each candidate and each production method. "Worst pooled excess over allowance" is the factor by
-which a method fails G1 in its worst cell (a value above 1.00 fails; the linear methods read 4.00
-by construction, because their allowance is a quarter of their own corner). Test 2, which uses
-real forecasts, decides G1 where Test 1 and Test 2 disagree. Dew point and temperature share
-a method, so a method must pass the gates of both groups. G4 applies only to period means.
+which a method fails G1 in its worst cell, where a cell is one truth or forecast series, one step
+regime, and one statistic. A value above 1.00 fails, and the linear methods read 4.00 by
+construction, because their allowance is a quarter of their own corner. Test 2, which uses real
+forecasts, decides G1 where Test 1 and Test 2 disagree. Dew point and temperature share a method, so
+a method must pass the gates of both groups. G4 applies only to period means.
 
 | Group | Method | G1 (decided by Test 2) | Test 1 G1 | Test 2 G1 | Worst pooled excess over allowance | G2 | G3 | G4 | Passes all four |
 |---|---|---|---|---|---|---|---|---|---|
@@ -325,8 +333,8 @@ a method, so a method must pass the gates of both groups. G4 applies only to per
 **Test 1 and Test 2 disagree about G1 for four methods, and the disagreement is not a
 contradiction.** LW-S, PR-M, PR-L, and IN-A (for surface pressure) pass G1 on Test 1 and fail it on
 Test 2. Test 1 rebuilds a single weather series, so it has no ensemble spread. Test 2 also checks
-the spread of the 51 members, whose smoothness allowance is about a quarter of the allowance for
-the ensemble mean, so the spread decides most of the fallbacks.
+the spread of the 51 members. The spread's smoothness allowance is about a quarter of the allowance
+for the ensemble mean, so the spread decides most of the fallbacks.
 
 ## Result per variable
 
@@ -335,42 +343,43 @@ the ensemble mean, so the spread decides most of the fallbacks.
 **Production's shortwave method (SW-P) fails the smoothness gate by a factor of 16.7, the worst of
 any shortwave method.** The figure below shows SW-P's corner excess (S2) and step excess (S1) in the
 clear-sky index at 3-hourly knots, against each method's allowance. The dashed rule is the gate.
-SW-P rises well above the rule at the window edges, while the alternatives stay close to it.
+SW-P rises well above the rule at the window edges, while the alternatives stay close to the rule.
 
 ![Test 1 steps and corners by knot hour, one panel per group and statistic. Production's methods
 peak at the knots; the cubic spline and the other alternatives sit near the dashed
 allowance.](figures/K1.svg)
 
-**SW-R keeps production's accuracy with about a quarter of production's smoothness excess, but
-still fails G1 by 4.41.** SW-R's MAE against CAMS 15-minute data is 0.44% below production's
-at 3-hourly windows (99.891% interval from -0.84% to -0.05%). Against CAMS hourly data it is 0.25%
-below (-0.79% to +0.28%), so the hourly interval includes zero. At 6-hourly windows the 15-minute
-interval ends just below zero (-0.60%, -1.20% to -0.01%), and a 14-day-block sensitivity analysis
-puts its upper end at +0.07%. Only the 3-hourly 15-minute contrast excludes zero under both block
-lengths. On real ENS runs, SW-R is within 0.32% of production's error in every lead band.
+**SW-R keeps production's accuracy with about a quarter of production's smoothness excess, but still
+fails G1 by a factor of 4.41.** SW-R's MAE against CAMS 15-minute data is 0.44% below production's
+at 3-hourly windows (99.891% interval from -0.84% to -0.05%). Against CAMS hourly data, SW-R's MAE
+is 0.25% below (-0.79% to +0.28%), so the hourly interval includes zero. At 6-hourly windows the
+15-minute interval ends just below zero (-0.60%, -1.20% to -0.01%). A sensitivity analysis with
+14-day blocks puts the upper end of that interval at +0.07%. Only the 3-hourly 15-minute contrast
+excludes zero under both block lengths. On real ENS runs, SW-R is within 0.32% of production's error
+in every lead band.
 
-**SW-S is nearly smooth enough (1.25 times the allowance) but is 1.3% to 1.9% less accurate.** Its
-MAE exceeds production's by 1.33% against CAMS 15-minute data and 1.91% against CAMS hourly data
-(interval +1.02% to +2.85%) at 3-hourly windows, so it fails G2 against both truths. SW-S also
-puts a visible bump in the ensemble spread of the shortwave near 39 h in one example run (figure
-below).
+**SW-S is nearly smooth enough (1.25 times the allowance) but is 1.3% to 1.9% less accurate.**
+SW-S's MAE exceeds production's by 1.33% against CAMS 15-minute data and 1.91% against CAMS hourly
+data (interval +1.02% to +2.85%) at 3-hourly windows, so SW-S fails G2 against both truths. SW-S
+also puts a visible bump in the ensemble spread of the shortwave near 39 h in one example run (the
+spread figure under "Smoothness on real forecasts").
 
 **SW-H (smooth curve, no rescale) is 5.2% to 7.8% less accurate and fails G4, because it does not
 keep the window means.** The root-mean-square window-mean error is 4.3% (3-hourly) and 6.0%
 (6-hourly) of the mean native window value, against the 0.5% limit.
 
 **SW-R slightly overshoots the clear-sky index, and the margin is thin.** In Test 1, SW-R's
-clear-sky index exceeds 1.5 in 6,312 of 6.53 million daylight half-hours (0.0967%, against a
-limit of 0.1 percentage points above production), where production exceeds it in 10. SW-S exceeds
-it in 5,336. The same share on real ENS runs is 0.019%.
+clear-sky index exceeds 1.5 in 6,312 of 6.53 million daylight half-hours (0.0967%, against a limit
+of 0.1 percentage points above production), where production's index exceeds 1.5 in 10. SW-S's index
+exceeds 1.5 in 5,336. The same share on real ENS runs is 0.019%.
 
-**Examples: a clear summer day, a cloudy summer day, a broken-cloud day, a winter day, a spring
-day, and an autumn day at a demand point, rebuilt from 3-hourly windows.** Each panel set also
-shows 12 hours centred on a window edge and on a window midpoint, drawn from the first day. The
-methods differ little on the clear day and more on the cloudy and broken-cloud days. No method
-reproduces the half-hourly wiggles of the real sunshine, which no method can see, so
-the roughness ratio R of every rebuilt shortwave series against 15-minute CAMS data is between 0.17
-and 0.30 at 3-hourly and 6-hourly windows.
+**Examples: a clear summer day, a cloudy summer day, a broken-cloud day, a winter day, a spring day,
+and an autumn day at a demand point, rebuilt from 3-hourly windows.** Each panel set also shows 12
+hours centred on a window edge and on a window midpoint, drawn from the first day. The methods
+differ little on the clear day and more on the cloudy and broken-cloud days. No method reproduces
+the half-hourly wiggles of the real sunshine, which no method can see, so the roughness ratio R (the
+rebuilt series' mean absolute second difference over the truth's) of every rebuilt shortwave series
+against 15-minute CAMS data is between 0.17 and 0.30 at 3-hourly and 6-hourly windows.
 
 ![Shortwave at a demand point, 3-hourly windows, six days in six weather categories, against
 15-minute CAMS data.](figures/examples_shortwave_demand.svg)
@@ -393,10 +402,10 @@ windows.](figures/examples_shortwave_station_6h.svg)
 
 **LW-S, the mean-preserving spline, has an MAE against ERA5 that is 4.41% below production's at
 3-hourly windows and 6.61% below at 6-hourly windows (intervals -4.78% to -4.05% and -7.18% to
--6.06%).** It keeps every window's mean exactly and passes G1 on Test 1. It fails G1 on Test 2,
-by a factor of 1.38 in its worst pooled cell, which is the ensemble spread. Production's PCHIP
-(LW-P) fails G4, with a window-mean error of 0.55% (3-hourly) and 0.86% (6-hourly) of the mean
-native window value, and fails G1 by 2.70.
+-6.06%).** It keeps every window's mean exactly and passes G1 on Test 1. It fails G1 on Test 2, by a
+factor of 1.38 in its worst pooled cell, which is the ensemble spread. Production's PCHIP (LW-P)
+fails G4, with a window-mean error of 0.55% (3-hourly) and 0.86% (6-hourly) of the mean native
+window value, and fails G1 by a factor of 2.70.
 
 ![Longwave against ERA5, 3-hourly windows, three random days. The four methods differ by less than
 the width of the line.](figures/examples_longwave_era5.svg)
@@ -407,12 +416,12 @@ the width of the line.](figures/examples_longwave_era5.svg)
 
 **Production's precipitation method (PR-P) places rain 60 minutes late at 3-hourly windows and 180
 minutes late at 6-hourly windows, and gives rain to 16.9% (3-hourly) and 28.3% (6-hourly) of the
-half-hours in windows where ENS reports none.** PR-M has zero lateness and zero dry-window
-leakage, and keeps the window totals exactly. Against ERA5 hourly precipitation, PR-M's MAE is
-43.61% below production's at 3-hourly windows and 37.85% below at 6-hourly windows (intervals
--49.51% to -37.98% and -43.30% to -32.66%). That large gain comes from rebuilding ERA5's own
-windows; it is a rebuild test, and the real forecasts show less, as the Test 2 section reports.
-PR-M fails G1 on Test 2 by 2.85, so it is a fallback.
+half-hours in windows where ENS reports none.** PR-M has zero lateness and zero dry-window leakage,
+and keeps the window totals exactly. Against ERA5 hourly precipitation, PR-M's MAE is 43.61% below
+production's at 3-hourly windows and 37.85% below at 6-hourly windows (intervals -49.51% to -37.98%
+and -43.30% to -32.66%). That large gain comes from rebuilding ERA5's own windows. The real
+forecasts show less, as the section on accuracy on real forecasts reports. PR-M fails G1 on Test 2
+by a factor of 2.85, so it is a fallback.
 
 ![Precipitation: error against timing shift for each method, and the share of dry-window half-hours
 given rain.](figures/precipitation.svg)
@@ -433,10 +442,9 @@ times the allowance.
 is 2.52% above production's at 3-hourly windows (interval +2.18% to +2.86%), which fails G2, and
 0.58% of its half-hours in Test 2 have a dew point above the temperature, against a G3 limit of
 0.01%. The modified Akima method (IN-A) has the same fault on 0.12% of half-hours. PCHIP (IN-H)
-never overshoots: it passes G2 and G3, with a dew-point MAE within 0.4% of production's, but it
-fails G1
-by 1.75 for the dew point and 1.42 for temperature. IN-H is the fallback for the pair, and its
-temperature MAE is 4.79% below production's at 3-hourly windows.
+never overshoots: IN-H passes G2 and G3, with a dew-point MAE within 0.4% of production's, but IN-H
+fails G1 by factors of 1.75 for the dew point and 1.42 for temperature. IN-H is the fallback for the
+pair, and its temperature MAE is 4.79% below production's at 3-hourly windows.
 
 ![2 m temperature against MIDAS Open, 3-hourly windows, three random
 days.](figures/examples_temperature_midas.svg)
@@ -645,16 +653,16 @@ not measured.
 **The maintainer's goal is smooth, believable forecasts that keep their skill.** The results
 sort the groups into three sets.
 
-- **Candidates to test in the shipping networks now.** IN-C for 100 m wind speed and surface
+- **Candidates to test in the shipping neural networks now.** IN-C for 100 m wind speed and surface
   pressure, which passed every gate against ERA5.
 - **Smoother fallbacks to test.** LW-S for longwave, PR-M for precipitation, and IN-H for the
-  temperature and dew-point pair. Each fails G1 by 1.38 to 2.85, so none removes the corners, and
-  each is more accurate or equally accurate on rebuilt weather.
-- **Open questions.** Shortwave, where SW-R is the best-ranked fallback and still fails G1 by
-  4.41, and 10 m wind speed, where the stations and ERA5 disagree.
+  temperature and dew-point pair. Each fails G1 by a factor of 1.38 to 2.85, so none removes the
+  corners, and each is more accurate or equally accurate on rebuilt weather.
+- **Open questions.** Shortwave, where SW-R is the best-ranked fallback and still fails G1 by a
+  factor of 4.41, and 10 m wind speed, where the stations and ERA5 disagree.
 
-**The effect on forecast skill is unknown.** No power was scored. Experiment 745 and a later
-refit are the places to measure it.
+**The effect on forecast skill is unknown.** No power was scored. Experiment 745 and a later refit
+are the places to measure the effect.
 
 ## Predictions scored
 
@@ -678,8 +686,8 @@ table scores each prediction in the plan's `prediction` field.
 
 ## Checks
 
-- **The median minus the mean forecast, per site:** not applicable, because no forecast of power
-  was made.
+- **The median minus the mean forecast, per site:** not applicable, because no forecast of power was
+  made.
 - **The error of the mean or median forecast beside each quantile contrast:** not applicable, for
   the same reason. Every contrast here is on the MAE of a weather variable.
 - **Triggers fired:** trigger 2 of the `ml-experiment` skill's "Audit before merge" fired, because
@@ -699,7 +707,8 @@ table scores each prediction in the plan's `prediction` field.
 - **The CAMS "reliable" variant,** which drops every window that holds an hour with a reliability
   flag below 0.9, leaves the shortwave ranking unchanged: SW-R remains 0.75% to 1.43% more accurate
   than production against CAMS, and SW-S's 6-hourly intervals include zero.
-- **The SARAH-3 lag scan** found the smallest difference at the convention's lag of 0 minutes.
+- **The lag scan against SARAH-3**, a satellite-derived sunshine data set, found the smallest
+  difference at the convention's lag of 0 minutes.
 - **Bounds:** no method produced a negative shortwave, longwave, or precipitation value, and the
   dew-point depression, floored at zero, leaves no half-hour with the dew point above the
   temperature.
@@ -726,11 +735,11 @@ sums are monthly, and G2 uses 7-day blocks (a 14-day sensitivity agrees).
 
 **ERA5 is the only truth for longwave, precipitation, 100 m wind speed, and surface pressure, and
 its limits apply to every result for those groups.** ERA5 is smooth output of the same Integrated
-Forecasting System that produces ENS, which favours smooth methods, and it is a weak truth for the
-timing of precipitation. MIDAS Open values are noisy at the knots, and MIDAS quality flags were not
-used. An hourly truth cannot see half-hour corners, and CAMS is a satellite-derived estimate.
-Test 2's G2 truth for temperature, dew point, and 10 m wind speed is ERA5, not the pre-registered
-first truth (MIDAS Open).
+Forecasting System that produces ENS. That smoothness favours smooth methods, and ERA5 is a weak
+truth for the timing of precipitation. MIDAS Open values are noisy at the knots, and MIDAS quality
+flags were not used. An hourly truth cannot see half-hour corners, and CAMS is a satellite-derived
+estimate. Test 2's G2 truth for temperature, dew point, and 10 m wind speed is ERA5, not the
+pre-registered first truth (MIDAS Open).
 
 **G1 in practice tests for a continuous second derivative, and the 1% margin of G2 is on rebuilt
 weather, not forecast skill.** Slope-continuous methods (PCHIP, modified Akima, and the midpoint
@@ -746,18 +755,18 @@ stamp. ERA5 shortwave and longwave ran twice at once, with identical atomic writ
 
 ## Lessons
 
-**The smoothness gate is a test of a continuous second derivative, so only a cubic spline passes
-it at 3-hourly steps.** PCHIP and modified Akima keep the slope continuous but leave a corner in
-the curvature that is larger than a quarter of the linear method's corner. A mean-keeping method
-for a period variable passes on the ensemble mean and fails on the ensemble spread.
+**The smoothness gate is a test of a continuous second derivative, so only a cubic spline passes it
+at 3-hourly steps.** PCHIP and modified Akima keep the slope continuous but leave a corner in the
+curvature that is larger than a quarter of the linear method's corner. The mean-keeping methods for
+period variables here (LW-S and PR-M) pass on the ensemble mean and fail on the ensemble spread.
 
-**Accuracy and smoothness do not conflict for the instantaneous variables that ERA5 scores.** The
-cubic spline was the most accurate or among the most accurate methods for temperature, 100 m wind
-speed, and surface pressure, and the smoothest. It lost accuracy for the dew point and the 10 m
-wind speed against stations, where the truth is noisy.
+**Accuracy and smoothness did not conflict in this experiment for the instantaneous variables that
+ERA5 scores.** The cubic spline was the most accurate or among the most accurate methods for
+temperature, 100 m wind speed, and surface pressure, and the smoothest. The cubic spline lost
+accuracy for the dew point and the 10 m wind speed against stations, where the truth is noisy.
 
-**Rebuild tests exaggerate the gain for precipitation.** PR-M's -43.6% on ERA5's own windows
-became -6.3% on real forecasts at 12 to 84 h and about zero at 150 to 198 h.
+**In this experiment, the rebuild test exaggerated the gain for precipitation.** PR-M's -43.6% on
+ERA5's own windows became -6.3% on real forecasts at 12 to 84 h and about zero at 150 to 198 h.
 
 **No truth covers the :30 value of an instantaneous variable, so no method is shown to be "most like
 real weather" at the half-hour.** The recipe rests on the hourly tests and the smoothness gate.
@@ -766,9 +775,10 @@ real weather" at the half-hour.** The recipe rests on the hourly tests and the s
 
 **The next experiment should measure whether the candidates change a forecast's skill.** The first
 check is a prediction-only pass of 100 m wind speed and surface pressure with IN-C through the
-stored networks, which experiment 745 and a later refit can run. The open questions are the
-shortwave recipe, which needs a method that is both smoother and no less accurate than SW-R, the
-10 m wind-speed truth, and the IN-C and IN-H hybrid for temperature and the dew point.
+stored neural networks, which experiment 745 and a later refit can run. Three questions stay open.
+The shortwave recipe needs a method that is both smoother and no less accurate than SW-R, the right
+truth for 10 m wind speed is unresolved, and the IN-C and IN-H hybrid for temperature and the dew
+point is unmeasured.
 
 ## Method
 
