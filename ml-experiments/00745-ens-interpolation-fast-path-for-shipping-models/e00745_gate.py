@@ -318,9 +318,9 @@ def paired_gate(
         ref: The reference served forecast (arm IX for solar, arm WC20 for wind).
         halves: Two served forecasts whose R_Δ is the floor's seed term, when `seed_terms` is
             None.
-        seed_terms: The seed term per `<band> <regime>` key, from `permutation_terms`.
         solar: Whether to keep only the knots with the sun up 90 minutes either side.
         label: A name that seeds the block draws.
+        seed_terms: The seed term per `<band> <regime>` key, from `permutation_terms`.
 
     Returns:
         A report per `<band> <regime>` key.
