@@ -247,7 +247,7 @@ def build_layout(*, refits: Sequence[str], smoke: bool) -> list[RefitRows]:
             n_short=int((~headline).sum()),
         )
         info.counts = np.bincount(info.cell(), minlength=2 * n_blocks).reshape(n_blocks, 2)
-        share = info.n_truth / max(size, 1)
+        share = info.n_truth / max(size - info.n_short, 1)
         print(
             f"rows {refit}: {size:,} contract rows, {info.n_truth:,} with cleaned truth "
             f"({share:.1%}), {n_blocks} blocks of {paths.BLOCK_DAYS} origin days",
