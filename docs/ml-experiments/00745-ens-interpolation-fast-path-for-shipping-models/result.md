@@ -115,25 +115,29 @@ decision_rule: >-
   when R_delta is at most the R floor and the largest absolute mean signed delta H at one edge clock
   time is at most the edge floor. The R floor, in points of capacity of step height, is the largest
   of 0.1 (the visibility floor), the half-width of R_delta's 95% interval from 14-day blocks of
-  origins, and the seed term: the 99th percentile of R_delta over 200 random matched splits of
-  PM30's and IX30's sixty seeds, drawn with numpy's default_rng(745), each split comparing the
-  served mean of fifteen PM30 seeds and fifteen IX30 seeds with that of the other fifteen of each.
-  The edge floor is the largest of 0.1, the largest half-width over the edge clock times of the 95%
-  block intervals of the mean signed delta H, and the edge seed term: the 99th percentile, over the
-  same 200 splits, of the largest absolute mean signed delta H at one edge clock time. Printed and
-  gating nothing, a positive control: C30 against IX30 with PM30's and IX30's seed terms, which
-  should fail in every 3-hourly cell. Also printed and gating nothing: first the 10% form (PM30's
-  own R_edge below 10% of C30's plus the floor), then PM30 against experiment 742's stored
-  three-seed arm IX file with no seed term, and PM30's ten disjoint three-seed subsets against that
-  file; S, J, and K are reported and gate nothing. The paired-difference form was fixed on
-  2026-12-04, after the second Opus review and before PM30 runs, with arm IX's R and the calibration
-  below already known; arm IX30 and the matched seed term were added the same day, before any real
-  fit, after the first calibration and the smoke tests had been seen. The permutation seed term
-  replaced the single matched split the same day, before any real fit, after the matched calibration
-  had been seen; its 99th percentile was chosen after the permutation calibration below. The edge
-  seed term was added the same day, before any real fit, after that calibration had shown a
-  seed-noise outlier in arm I's q95 cell in the 6-hourly regime. PM30 - IX30 in overall daylight
-  CRPS is reported with a two-sided 95% interval from paired seeds and decides nothing. Attribution,
+  origins, and the R seed term. The edge floor is the largest of 0.1, the largest half-width over
+  the edge clock times of the 95% block intervals of the mean signed delta H, and the edge seed
+  term. Both seed terms come from one joint threshold over 200 random matched splits of PM30's and
+  IX30's sixty seeds, drawn with numpy's default_rng(745), each split comparing the served mean of
+  fifteen PM30 seeds and fifteen IX30 seeds with that of the other fifteen of each. In each split,
+  R_delta and the largest absolute mean signed delta H at one edge clock time are divided, in each
+  of the six cells, by their median over the splits (the scale); the split's score is the largest of
+  these twelve ratios; T is the 95th percentile of the scores; and each seed term is T times its
+  scale. Printed and gating nothing, a positive control: C30 against IX30 with PM30's and IX30's
+  seed terms, which should fail in every 3-hourly cell. Also printed and gating nothing: first the
+  10% form (PM30's own R_edge below 10% of C30's plus the floor), then PM30 against experiment 742's
+  stored three-seed arm IX file with no seed term, and PM30's ten disjoint three-seed subsets
+  against that file; S, J, and K are reported and gate nothing. The paired-difference form was fixed
+  on 2026-12-04, after the second Opus review and before PM30 runs, with arm IX's R and the
+  calibration below already known; arm IX30 and the matched seed term were added the same day,
+  before any real fit, after the first calibration and the smoke tests had been seen. The
+  permutation seed term replaced the single matched split the same day, before any real fit, after
+  the matched calibration had been seen; its 99th percentile was chosen after the permutation
+  calibration below. The edge seed term was added the same day, before any real fit, after that
+  calibration had shown a seed-noise outlier in arm I's q95 cell in the 6-hourly regime. The joint
+  threshold replaced the per-cell percentiles the same day, before any fit was scored, after the
+  family-wise false-fail rates of 0.11 to 0.16 had been seen. PM30 - IX30 in overall daylight CRPS
+  is reported with a two-sided 95% interval from paired seeds and decides nothing. Attribution,
   fixed now: a failing cell that fails when phase S2 feeds arm PM's inputs through arm IX's three
   stored networks, and passes when it feeds arm PMS's inputs (arm PM with only the shortwave
   replaced by experiment 743's mean-preserving spline) through the same networks, both against arm
@@ -200,7 +204,7 @@ metric: >-
   overall CRPS over all half-hours, by lead band, with the same tails, coverage, and statistics.
 ---
 
-**Status: running; the second and third Opus reviews' findings and decisions 8 to 11 are applied,
+**Status: running; the second and third Opus reviews' findings and decisions 8 to 12 are applied,
 every script is smoke-tested, the example days are chosen, and the fits started on 2026-12-04.** We
 are asking whether the five forecasts that ship to production before mid-December read their weather
 forecast in a way that has no artificial jumps. The weather forecast is the ensemble of the European
@@ -238,11 +242,11 @@ carry them out.** Every fit still waits for a fresh review of the fit and scorin
    arm that interpolates each member's wind components smoothly through the stamps is added, and it
    faces the same margin M = 0.03.
 
-**Seven more decisions were made on 2026-12-04, after the first Opus script review and before any
+**Eight more decisions were made on 2026-12-04, after the first Opus script review and before any
 real fit; the second Opus review amended decision 5, decisions 8 and 9 followed the gate calibration
-and the smoke tests, decision 10 followed the matched calibration, and decision 11 followed the permutation
-calibration, whose numbers had all been seen.** Arm IX's
-root-mean-square step R was already known when decision 5 was made.
+and the smoke tests, decision 10 followed the matched calibration, decision 11 followed the
+permutation calibration, and decision 12 followed the edge-term calibration, whose numbers had all
+been seen.** Arm IX's root-mean-square step R was already known when decision 5 was made.
 
 - **Decision 5: Step gate, paired against arm IX (amended by decision 8).** The fast path exists to
   remove the edges where inputs are held flat, not to remove the corners of production's own
@@ -287,6 +291,15 @@ root-mean-square step R was already known when decision 5 was made.
   the edge floor. The decision was made with one seed-noise outlier already seen: in arm I's q95
   cell in the 6-hourly regime, the split of seeds 0 to 4 against 5 to 9 has a mean signed delta H
   of 0.85 points of capacity at 06:00 UTC, and its R_delta ranks 122nd of the 126 splits.
+- **Decision 12: One joint threshold for both seed terms in all six cells.** Decision 11's two
+  tests per cell, each at its own 99th percentile, falsely failed a five-seed null pair in 11% to
+  16% of held-out splits, and the decision was made with those rates seen. In each of the 200
+  matched splits, each cell's R_delta and largest absolute edge mean are divided by their median
+  over the splits, and the split's score is the largest of the twelve ratios. T is the 95th
+  percentile of the scores, and each seed term is T times its median, so a pair of seed groups with
+  no true difference fails at least one cell in about 5% of splits by construction. The floors keep
+  their 0.1 minimum and their block half-widths. The 97.5th percentile would replace the 95th if
+  the calibrated family-wise false-fail rate had exceeded about 10%; it did not.
 
 **Example time series plots are part of the write-up, with the example days chosen by a rule
 written now.** The maintainer asked for enough plots that a reader can judge by eye how smooth each
@@ -880,15 +893,16 @@ the same way from the edge means.
   the solar forecast's mean half-hourly change at the edges (4.4 points at q50). The value is a
   judgement, and the maintainer accepted it.
 - **Origin noise.** The half-width of R_delta's 95% interval from 14-day blocks of origins.
-- **Seed noise.** The 99th percentile of R_delta over 200 random matched splits of the sixty seeds,
-  drawn by numpy's `default_rng(745)`. Each split compares the served mean of fifteen PM30 seeds and
-  fifteen IX30 seeds with that of the other fifteen of each, so the difference of the two mixes has
-  the seed noise of PM30 minus IX30 and none of its systematic part. Each seed's quantiles are
-  sorted and zero on the same night rows, so the H of a mix is the weighted sum of the seeds' own
-  H, which the smoke test confirmed to 1e-6; 200 splits take seconds. The edge seed term is the
-  99th percentile, over the same splits, of the largest absolute mean signed delta H at one edge
-  clock time, and the edge floor's origin noise is the largest half-width of the edge means' 95%
-  block intervals.
+- **Seed noise.** Both seed terms come from 200 random matched splits of the sixty seeds, drawn by
+  numpy's `default_rng(745)`. Each split compares the served mean of fifteen PM30 seeds and fifteen
+  IX30 seeds with that of the other fifteen of each, so the difference of the two mixes has the seed
+  noise of PM30 minus IX30 and none of its systematic part. In each split, each cell's R_delta and
+  largest absolute edge mean are divided by their median over the splits, and the split's score is
+  the largest of the twelve ratios. T is the 95th percentile of the scores, and each seed term is T
+  times its median. Each seed's quantiles are sorted and zero on the same night rows, so the H of a
+  mix is the weighted sum of the seeds' own H, which the smoke test confirmed to 1e-6; 200 splits
+  take seconds. The edge floor's origin noise is the largest half-width of the edge means' 95% block
+  intervals.
 
 **The scorer prints a positive control and three readings that gate nothing.** The positive control
 is C30 against IX30 with PM30's and IX30's seed terms; C30 holds its inputs flat over each weather
@@ -983,8 +997,29 @@ own 99th percentile, so the family-wise rate at the 99th rose from 0.03 to 0.11 
 0.11 to 0.16 (arm I), above the 5 to 10% target. The smallest failing step fell from 0.75 to 3
 points to 0.5 to 2 points on arm S. Arm I's q95 cell in the 6-hourly regime still fails at the
 smallest height tried, 0.05 points, because the split of seeds 0 to 4 against 5 to 9 holds the
-outlier that decision 11 names. Whether to keep the 99th percentile for both terms is left to the
-coordinator and the maintainer before the gate is scored.
+outlier that decision 11 names. Decision 12 replaced the two per-cell percentiles with one joint
+threshold.
+
+**The fifth calibration, of the joint threshold, falsely fails a null pair in 0 of 63 held-out
+splits on arm S and 1 of 63 on arm I, so T stays at the 95th percentile.** The same 126 splits, the
+same 63 calibration and 63 held-out splits, and the same injections were rerun with the joint
+threshold (`gate_calibration_permutation_joint_report.txt`).
+
+| Null arm, five seeds against five | Percentile of the split scores | T | R seed term, six cells (points of capacity) | Edge seed term, six cells (points of capacity) | Family-wise false-fail rate, held out | Smallest injected height that fails (points of capacity) |
+|---|---:|---:|---:|---:|---:|---:|
+| Arm S | 95th | 2.59 | 1.11 to 3.88 | 0.82 to 1.25 | 0.00 | 0.75 to 2 |
+| Arm S | 97.5th | 2.73 | 1.17 to 4.09 | 0.86 to 1.32 | 0.00 | 0.75 to 2 |
+| Arm I | 95th | 2.79 | 1.28 to 3.64 | 0.75 to 1.18 | 0.02 | 0.05 to 3 |
+| Arm I | 97.5th | 3.03 | 1.39 to 3.95 | 0.81 to 1.28 | 0.02 | 0.2 to 3 |
+
+The held-out rates sit below the 5% the construction aims at, which 63 overlapping splits cannot
+separate from 5%: with a true rate of 5%, no false fail in 63 independent splits has a probability
+of about 4%. The joint threshold is less sensitive than decision 11's per-cell terms, whose
+smallest failing step on arm S was 0.5 to 2 points. The one arm I failure at 0.05 points is in the
+q50 cell in the 6-hourly regime, where the split of seeds 0 to 4 against 5 to 9 sits just above its
+floor and three injected patterns tip it; that cell also holds the one held-out false fail. At
+thirty seeds per arm, the null statistics and the terms both shrink by about 0.4 times, so the
+smallest failing step should shrink to about 0.3 to 0.8 points of capacity.
 
 **A step that remains only because of production's own shortwave rescale is a production finding,
 not a refutation.** The attribution rule in the front matter fixes the test before any fit: phase S2
@@ -1164,10 +1199,9 @@ the eight seed-curve workers each hold one arm's quantiles.
   the rest.
 - **The solar gate cannot see a small step.** On stored forecasts the paired difference resolves a
   solar step of 0.2 to 0.75 points of capacity in the 3-hourly regime, not the 0.1-point floor. With
-  the permutation seed term at the 99th percentile, the smallest step that fails a five-seed null
-  pair is 0.75 to 3 points, and about 0.3 to 1.2 points is expected at thirty seeds. Two five-seed
-  forecasts that differ only in seeds still fail in at least one cell in 3% (arm S) and 11% (arm I)
-  of held-out splits.
+  the joint threshold, the smallest step that fails a five-seed null pair is 0.75 to 2 points on arm
+  S, and about 0.3 to 0.8 points is expected at thirty seeds. Two five-seed forecasts that differ
+  only in seeds fail in at least one cell in 0 (arm S) and 1 (arm I) of 63 held-out splits.
 - **The demand corner figures rest on a 3-seed backtest.** Primary substation neural net v1's
   backtest averages three seeds, as its production bundle does. The solar backtest of experiment 666
   averages three seeds (0, 1, and 2); production has no solar forecaster yet, and the seed-count
@@ -1201,8 +1235,8 @@ the eight seed-curve workers each hold one arm's quantiles.
   thirty-seed served forecast as the estimand; the deciding contrast one-sided at 95% from 40,000
   joint draws of 14-day origin blocks and seeds, centred on the point estimate; the absolute margin
   M; the step gate on R at q05, q50, and q95 in both lead regimes, paired against arm IX30 on the
-  same knots, with a seed term from the 99th percentile of R_delta over 200 random matched splits of
-  the two arms' seeds; climatology as experiment 742 builds it.
+  same knots, with seed terms from one joint threshold over 200 random matched splits of the two arms'
+  seeds; climatology as experiment 742 builds it.
 - **Wind.** Wind network S of experiment 666, unchanged: the member mean and standard deviation of
   the 10 m and 100 m wind speed, the sine and cosine of the 100 m direction, air temperature, and
   the physics-lite power (a cubic power curve of the 100 m speed between cut-in at 3 m/s and rated
@@ -1270,7 +1304,9 @@ the eight seed-curve workers each hold one arm's quantiles.
   each arm's seeds into the served forecast and checks the layout.
 - `ml-experiments/00745-ens-interpolation-fast-path-for-shipping-models/e00745_gate.py`: the
   paired-difference step gate with its permutation seed term, the one-sided wind step check, and
-  their calibration by injected steps and bumps; `--calibrate --permutation` writes
+  their calibration by injected steps and bumps; `--calibrate --joint` writes
+  `gate_calibration_permutation_joint.json` and `gate_calibration_permutation_joint_report.txt`,
+  `--calibrate --permutation` writes
   `gate_calibration_permutation.json` and `gate_calibration_permutation_report.txt`, and
   `--calibrate` writes `gate_calibration_matched.json` and `gate_calibration_matched_report.txt`
   (the first calibration, with the new arm's own halves for the seed term, wrote
