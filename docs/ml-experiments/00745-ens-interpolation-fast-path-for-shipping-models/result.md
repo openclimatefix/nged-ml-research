@@ -973,8 +973,8 @@ cell when R_delta exceeds the R floor or the largest edge mean exceeds the edge 
 
 | Null arm, five seeds against five | Percentile | Edge seed term, six cells (points of capacity) | False-fail rate per cell, held out | Family-wise false-fail rate, held out | Smallest injected height that fails (points of capacity) |
 |---|---:|---:|---:|---:|---:|
-| Arm S | 95th | 0.48 to 1.24 | 0.02 to 0.17 | 0.38 | 0.5 to 2 |
-| Arm S | 99th | 0.64 to 1.39 | 0.00 to 0.05 | 0.11 | 0.5 to 2 |
+| Arm S | 95th | 0.48 to 1.24 | 0.02 to 0.18 | 0.38 | 0.5 to 2 |
+| Arm S | 99th | 0.63 to 1.39 | 0.00 to 0.05 | 0.11 | 0.5 to 2 |
 | Arm I | 95th | 0.44 to 1.18 | 0.06 to 0.13 | 0.40 | 0.05 to 3 |
 | Arm I | 99th | 0.50 to 1.42 | 0.00 to 0.05 | 0.16 | 0.05 to 3 |
 
