@@ -56,9 +56,11 @@ against the mean of its seeds 1 and 2, with no seed halves.
 """
 
 import argparse
+import itertools
 import json
 import os
 import zlib
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final, Literal
@@ -268,7 +270,7 @@ def generator_for(name: str) -> np.random.Generator:
 
 
 def cell_report(
-    *, cells: Cells, halves: Cells | None, name: str
+    *, cells: Cells, halves: Cells | None, name: str, seed_term: float | None = None
 ) -> dict[str, float | list[float] | bool]:
     """Return the gate's numbers for one cell: R_Δ with its interval, the edge means, the floor."""
     weights = block_weights(n_blocks=cells.n.shape[0], generator=generator_for(name))
@@ -276,11 +278,12 @@ def cell_report(
     lo, hi = np.nanpercentile(r[1:], [2.5, 97.5])
     edge_lo = np.nanpercentile(edges[1:], 2.5, axis=0)
     edge_hi = np.nanpercentile(edges[1:], 97.5, axis=0)
-    seed_term = (
-        float(abs(measures(cells=halves, weights=np.ones((1, halves.n.shape[0])))[0][0]))
-        if halves is not None
-        else 0.0
-    )
+    if seed_term is None:
+        seed_term = (
+            float(abs(measures(cells=halves, weights=np.ones((1, halves.n.shape[0])))[0][0]))
+            if halves is not None
+            else 0.0
+        )
     floor = max(kinks.VISIBILITY_FLOOR, float(hi - lo) / 2, seed_term)
     largest = float(np.nanmax(np.abs(edges[0])))
     return {
@@ -306,13 +309,16 @@ def paired_gate(
     halves: tuple[pl.DataFrame, pl.DataFrame] | None,
     solar: bool,
     label: str,
+    seed_terms: dict[str, float] | None = None,
 ) -> dict[str, dict[str, float | list[float] | bool]]:
     """Return the gate's report per band and regime for `new` against `ref`.
 
     Args:
         new: The served forecast under test.
         ref: The reference served forecast (arm IX for solar, arm WC20 for wind).
-        halves: The served forecasts of `new`'s two seed halves, for the floor's seed term.
+        halves: Two served forecasts whose R_Δ is the floor's seed term, when `seed_terms` is
+            None.
+        seed_terms: The seed term per `<band> <regime>` key, from `permutation_terms`.
         solar: Whether to keep only the knots with the sun up 90 minutes either side.
         label: A name that seeds the block draws.
 
@@ -332,8 +338,12 @@ def paired_gate(
             half_cells = (
                 cells_of(knots=half_knots, regime=regime) if half_knots is not None else None
             )
-            out[f"{band} {regime}"] = cell_report(
-                cells=cells, halves=half_cells, name=f"{label} {band} {regime}"
+            key = f"{band} {regime}"
+            out[key] = cell_report(
+                cells=cells,
+                halves=half_cells,
+                name=f"{label} {key}",
+                seed_term=None if seed_terms is None else seed_terms[key],
             )
     return out
 
@@ -434,6 +444,137 @@ def calibrate_one_sided(
                         break
                 failing[f"{key} {pattern} {'+' if sign > 0 else '-'}"] = first
     return {"base": base, "smallest_failing_height": failing}
+
+
+# The 99th percentile: on the stored five-seed nulls the 95th percentile gave a family-wise
+# false-fail rate of 0.19 (arm S) and 0.22 (arm I) over the six cells, against 0.03 and 0.11 here.
+PERMUTATION_SPLITS: Final[int] = 200
+PERMUTATION_PERCENTILE: Final[float] = 99.0
+PERMUTATION_SEED: Final[int] = 745
+
+
+@dataclass(frozen=True)
+class SeedKnots:
+    """One regime's knots of one band, with each seed's jump H in its own column of `h`."""
+
+    cells_index: tuple[np.ndarray, np.ndarray]
+    shape: tuple[int, int]
+    minutes: np.ndarray
+    cls: np.ndarray
+    h: np.ndarray
+
+
+def seed_knots(*, frames: Iterable[pl.DataFrame], solar: bool) -> dict[str, SeedKnots]:
+    """Return, per `<band> <regime>`, every seed's H on the knots all the seeds share.
+
+    Each frame is one seed's served forecast. H is linear in the forecast and a served forecast is
+    the mean of its seeds' sorted quantiles (sorted already, and zero on the same night rows), so
+    the H of any mix of seeds is the matching weighted sum of these columns.
+    """
+    tables: dict[str, pl.DataFrame] = {}
+    for i, frame in enumerate(frames):
+        zero = frame.with_columns(pl.lit(0.0).alias(q) for q in common.QUANTILES)
+        for band in kinks.BANDS:
+            knots = difference_knots(new=frame, ref=zero, band=band, solar=solar).rename(
+                {"H_d": f"h{i}"}
+            )
+            tables[band] = (
+                knots
+                if band not in tables
+                else tables[band].join(
+                    knots.select(*KEYS, f"h{i}"), on=KEYS, how="inner", validate="1:1"
+                )
+            )
+    out = {}
+    for band, table in tables.items():
+        columns = [c for c in table.columns if c.startswith("h") and c[1:].isdigit()]
+        for regime in REGIMES:
+            part = table.filter(pl.col("regime") == regime)
+            if part.is_empty():
+                msg = f"no knots in the {regime} regime of {band}"
+                raise ValueError(msg)
+            blocks = np.array(part["block"].unique().sort().to_list())
+            minutes = np.array(part["minute"].unique().sort().to_list())
+            cls = (
+                pl.DataFrame({"minute": minutes})
+                .select(
+                    kinks.knot_class(minute=pl.col("minute"), step_minutes=kinks.step_of(regime))
+                )
+                .to_series()
+                .to_numpy()
+            )
+            out[f"{band} {regime}"] = SeedKnots(
+                cells_index=(
+                    np.searchsorted(blocks, part["block"].to_numpy()),
+                    np.searchsorted(minutes, part["minute"].to_numpy()),
+                ),
+                shape=(len(blocks), len(minutes)),
+                minutes=minutes,
+                cls=cls,
+                h=part.select(columns).to_numpy().astype(np.float64),
+            )
+    return out
+
+
+def cells_for(*, knots: SeedKnots, weights: np.ndarray) -> Cells:
+    """Return the cell sums of the jump of the seed mix that `weights` defines."""
+    h = knots.h @ weights
+    n, s1, s2 = np.zeros(knots.shape), np.zeros(knots.shape), np.zeros(knots.shape)
+    np.add.at(n, knots.cells_index, 1.0)
+    np.add.at(s1, knots.cells_index, h)
+    np.add.at(s2, knots.cells_index, h * h)
+    return Cells(minutes=knots.minutes, cls=knots.cls, n=n, s1=s1, s2=s2)
+
+
+def matched_split(
+    *, groups: list[np.ndarray], n_seeds: int, generator: np.random.Generator
+) -> np.ndarray:
+    """Return the weights of one random matched split: half of each group's seeds in each mix.
+
+    Each mix gets +1 or -1 over its own seed count, so the weights give mix 1 minus mix 2. A group
+    of odd size puts its spare seed in a random mix.
+    """
+    first: list[int] = []
+    second: list[int] = []
+    for group in groups:
+        order = generator.permutation(group)
+        cut = len(order) // 2 + (int(generator.integers(0, 2)) if len(order) % 2 else 0)
+        first.extend(order[:cut].tolist())
+        second.extend(order[cut:].tolist())
+    weights = np.zeros(n_seeds)
+    weights[first] = 1.0 / len(first)
+    weights[second] = -1.0 / len(second)
+    return weights
+
+
+def split_r(*, knots: SeedKnots, weights: np.ndarray) -> float:
+    """Return R_Δ of one seed mix on the full sample of blocks."""
+    cells = cells_for(knots=knots, weights=weights)
+    return float(measures(cells=cells, weights=np.ones((1, cells.n.shape[0])))[0][0])
+
+
+def permutation_terms(
+    *,
+    knots: dict[str, SeedKnots],
+    groups: list[np.ndarray],
+    splits: int = PERMUTATION_SPLITS,
+    percentile: float = PERMUTATION_PERCENTILE,
+    seed: int = PERMUTATION_SEED,
+) -> dict[str, float]:
+    """Return, per cell, the percentile of R_Δ over random matched splits of the seeds.
+
+    Every mix in a split holds half of each group's seeds, so a systematic difference between two
+    groups (PM30 against IX30) cancels and only seed noise is left.
+    """
+    generator = np.random.default_rng(seed)
+    n_seeds = next(iter(knots.values())).h.shape[1]
+    draws = [
+        matched_split(groups=groups, n_seeds=n_seeds, generator=generator) for _ in range(splits)
+    ]
+    return {
+        key: float(np.percentile([split_r(knots=k, weights=w) for w in draws], percentile))
+        for key, k in knots.items()
+    }
 
 
 def calibrate(
@@ -554,11 +695,145 @@ def wind_base_pair() -> tuple[pl.DataFrame, pl.DataFrame]:
     return served((0,)), served((1, 2))
 
 
+PERMUTATION_REPORT_PATH: Final[Path] = paths.DATA_DIR / "gate_calibration_permutation.json"
+
+
+def single_seed_frames(*, arm: Literal["S", "I"]) -> list[pl.DataFrame]:
+    """Return experiment 743's arm S or arm I served one seed at a time, seeds 0 to 9."""
+    if arm == "S":
+        files = sorted(e743.FIT_DIR.glob("refit=*_seed=*.parquet"))
+        flags = export.daylight_flags(folder=e743.INPUTS_DIR, column="daylight")
+        by_seed = {s: [p for p in files if int(p.stem.split("seed=")[1]) == s] for s in range(10)}
+    else:
+        flags = export.daylight_flags(folder=e742.inputs_dir(arm="I"), column="daylight")
+        by_seed = {s: e743.arm_i_fit_files(seeds=[s]) for s in range(10)}
+    return [export.served_solar(files=by_seed[s], flags=flags, full_year=True) for s in range(10)]
+
+
+def calibrate_permutation(*, arm: Literal["S", "I"]) -> dict[str, object]:
+    """Calibrate the permutation seed term on ten stored seeds of one arm, split five against five.
+
+    The 126 distinct splits of ten seeds into two fives are shuffled with a fixed seed; the first
+    63 set the term (the 95th and the 99th percentile of R_Δ per cell) and the other 63, held out,
+    are null pairs tested against the gate with that term. The split of seeds 0-4 against 5-9 then
+    takes injected steps and bumps to find the smallest height at which the gate fails.
+    """
+    knots = seed_knots(frames=single_seed_frames(arm=arm), solar=True)
+    firsts = [c for c in itertools.combinations(range(10), 5) if 0 in c]
+    generator = np.random.default_rng(PERMUTATION_SEED)
+    order = generator.permutation(len(firsts))
+    weights = []
+    for i in order:
+        w = np.full(10, -0.2)
+        w[list(firsts[i])] = 0.2
+        weights.append(w)
+    calibration, held_out = weights[: len(weights) // 2], weights[len(weights) // 2 :]
+    out: dict[str, object] = {
+        "splits": {"calibration": len(calibration), "held_out": len(held_out)}
+    }
+    base_w = np.where(np.arange(10) < 5, 0.2, -0.2)
+    for percentile in (95.0, 99.0):
+        terms = {
+            key: float(
+                np.percentile([split_r(knots=k, weights=w) for w in calibration], percentile)
+            )
+            for key, k in knots.items()
+        }
+        fails = dict.fromkeys(knots, 0)
+        any_fail = 0
+        for j, w in enumerate(held_out):
+            failed = False
+            for key, k in knots.items():
+                report = cell_report(
+                    cells=cells_for(knots=k, weights=w),
+                    halves=None,
+                    name=f"held out {arm} {j} {key}",
+                    seed_term=terms[key],
+                )
+                if not report["passes"]:
+                    fails[key] += 1
+                    failed = True
+            any_fail += failed
+        smallest: dict[str, float | None] = {}
+        for key, k in knots.items():
+            base_cells = cells_for(knots=k, weights=base_w)
+            base = cell_report(
+                cells=base_cells, halves=None, name=f"base {arm} {key}", seed_term=terms[key]
+            )
+            floor = float(base["floor"])  # ty: ignore[invalid-argument-type]
+            ones = np.ones((1, base_cells.n.shape[0]))
+            for pattern in PATTERNS:
+                for sign in (1.0, -1.0):
+                    first = None
+                    for height in HEIGHTS:
+                        r, edges = measures(
+                            cells=inject(cells=base_cells, pattern=pattern, height=sign * height),
+                            weights=ones,
+                        )
+                        if r[0] > floor or np.nanmax(np.abs(edges[0])) > floor:
+                            first = height
+                            break
+                    smallest[f"{key} {pattern} {'+' if sign > 0 else '-'}"] = first
+        out[f"p{percentile:g}"] = {
+            "terms": terms,
+            "false_fail_rate": {key: fails[key] / len(held_out) for key in knots},
+            "family_wise_false_fail_rate": any_fail / len(held_out),
+            "smallest_failing_height": smallest,
+        }
+    return out
+
+
+def print_permutation(*, arm: str, report: dict[str, object]) -> None:
+    """Print one arm's permutation calibration."""
+    print(
+        f"\n== arm {arm}: permutation seed term, five-seed nulls {report['splits']} ==", flush=True
+    )
+    for name in ("p95", "p99"):
+        part = report[name]
+        print(f"-- {name}: family-wise false-fail rate {part['family_wise_false_fail_rate']:.3f}")  # ty: ignore[not-subscriptable]
+        for key, term in part["terms"].items():  # ty: ignore[not-subscriptable]
+            heights = [
+                h
+                for k, h in part["smallest_failing_height"].items()  # ty: ignore[not-subscriptable]
+                if k.startswith(key) and not (key.endswith("6h") and "15:00" in k)
+            ]
+            shown = (
+                f"{min(heights):g} to {max(heights):g}"
+                if heights and all(h is not None for h in heights)
+                else f"above {HEIGHTS[-1]:g} for some patterns"
+            )
+            print(
+                f"{key}: term {term:.3f}, false-fail rate "
+                f"{part['false_fail_rate'][key]:.3f}, smallest failing height (all edge "  # ty: ignore[not-subscriptable]
+                f"patterns, 15:00 left out in the 6-hourly regime) {shown}",
+                flush=True,
+            )
+
+
+def main_permutation() -> None:
+    """Calibrate the permutation seed term on arms S and I and write the report."""
+    stamp = paths.code_stamp(scripts=SCRIPTS, options="permutation")
+    if not paths.claim(path=PERMUTATION_REPORT_PATH, stamp=stamp):
+        print(f"{PERMUTATION_REPORT_PATH} exists with a matching stamp", flush=True)
+        return
+    reports = {}
+    for arm in ("S", "I"):
+        reports[arm] = calibrate_permutation(arm=arm)
+        print_permutation(arm=arm, report=reports[arm])
+    PERMUTATION_REPORT_PATH.write_text(json.dumps(reports, indent=2))
+    paths.write_stamp(path=PERMUTATION_REPORT_PATH, stamp=stamp)
+    print(f"wrote {PERMUTATION_REPORT_PATH}", flush=True)
+
+
 def main() -> None:
     """Run the calibration on the solar and wind base pairs and write the report."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--calibrate", action="store_true", required=True)
-    parser.parse_args()
+    parser.add_argument("--permutation", action="store_true")
+    args = parser.parse_args()
+    if args.permutation:
+        main_permutation()
+        return
     stamp = paths.code_stamp(scripts=SCRIPTS, options="calibrate")
     if not paths.claim(path=REPORT_PATH, stamp=stamp):
         print(f"{REPORT_PATH} exists with a matching stamp", flush=True)

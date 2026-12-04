@@ -33,7 +33,8 @@ end is at or above its scaled margin. The outcome that rule (c) to (e) alone wou
 rule (b), is printed beside it.
 
 **Gates.** Solar: the paired step gate is `e00745_gate.paired_gate`, PM30 against IX30, with the
-seed term from the matched mixes (PM30's and IX30's seeds 100-114 against both arms' 115-129).
+seed term from `e00745_gate.permutation_terms`: per cell, the 99th percentile of R_delta over 200
+random matched splits of the sixty seeds, each mix holding fifteen PM30 and fifteen IX30 seeds.
 Before it, the script prints the reported form that gates nothing, PM30's R_edge against 10% of
 C30's plus the floor; after it, PM30 against experiment 742's stored three-seed arm IX file with no
 seed term, and each disjoint three-seed subset of PM30 against that file. Wind: the step check is
@@ -524,30 +525,33 @@ def step_gate_section(
             f"{'below' if float(cell['R_delta_edge']) <= limit else 'above'}"  # ty: ignore[invalid-argument-type]
         )
     reference = frames[plan.reference]
+    seed_terms = None
+    gate_halves: tuple[pl.DataFrame, pl.DataFrame] | None = halves
     if technology == "solar":
-        ref_split = halves_of(arm=plan.reference, plan=plan, smoke=smoke)
-        sizes = (len(split[0]), len(split[1]))
-        ref_sizes = (len(ref_split[0]), len(ref_split[1]))
-        gate_halves = (
-            gate.blend(
-                parts=[
-                    (halves[0], sizes[0]),
-                    (served(arm=plan.reference, seeds=ref_split[0], smoke=smoke), ref_sizes[0]),
-                ]
+        new_seeds, ref_seeds = seeds_of(plan.new), seeds_of(plan.reference)
+        started = time.time()
+        knots = gate.seed_knots(
+            frames=(
+                served(arm=arm, seeds=(seed,), smoke=smoke)
+                for arm, seeds in ((plan.new, new_seeds), (plan.reference, ref_seeds))
+                for seed in seeds
             ),
-            gate.blend(
-                parts=[
-                    (halves[1], sizes[1]),
-                    (served(arm=plan.reference, seeds=ref_split[1], smoke=smoke), ref_sizes[1]),
-                ]
-            ),
+            solar=True,
         )
+        seed_terms = gate.permutation_terms(
+            knots=knots,
+            groups=[
+                np.arange(len(new_seeds)),
+                np.arange(len(new_seeds), len(new_seeds) + len(ref_seeds)),
+            ],
+        )
+        gate_halves = None
         seed_text = (
-            f"matched mixes: {plan.new} and {plan.reference} seeds {split[0][0]}-{split[0][-1]} "
-            f"against seeds {split[1][0]}-{split[1][-1]} of both"
+            f"the {gate.PERMUTATION_PERCENTILE:g}th percentile of R_delta over "
+            f"{gate.PERMUTATION_SPLITS} random matched splits of {plan.new}'s and "
+            f"{plan.reference}'s seeds ({time.time() - started:.0f} s)"
         )
     else:
-        gate_halves = halves
         seed_text = f"{plan.new}'s seed halves"
     paired = gate.paired_gate(
         new=frames[plan.new],
@@ -555,6 +559,7 @@ def step_gate_section(
         halves=gate_halves,
         solar=technology == "solar",
         label="gate",
+        seed_terms=seed_terms,
     )
     title = (
         "Paired step gate"
