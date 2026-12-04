@@ -183,12 +183,15 @@ those other routes.
 all.** At days 6 to 13, each arm is scored a second time, prediction only, with its 14 ENS columns
 (the mean and standard deviation of 7 variables) replaced by their month-by-half-hour climatology.
 The climatology is the mean of each column over the fold's 730-day fine-tune rows at the series'
-cell, by UTC calendar month and half-hour of the day. Only the forecast weather at the valid time
-is replaced. The B1 thermal-lag and solar-gain columns and the lag-time expected-weather table read
-weather from before the origin, so they keep their real values. An arm "moves" when the 95% paired
-month-block interval of its climatology-minus-real CRPS excludes zero. If neither arm moves,
-neither arm uses the long-lead weather, and C2 measures shape and calibration, not solar physics.
-This readout is descriptive and outside the family.
+cell whose lead is at least 147 hours from the 09:00 native origin (days 6 to 13 only), by UTC
+calendar month and half-hour of the day. The restriction applies to the mean columns and to the
+standard-deviation columns, so that the replacement spread is as large as the spread of the rows it
+replaces. Only the forecast weather at the valid time is replaced. The B1 thermal-lag and solar-gain
+columns and the lag-time expected-weather table read weather from before the origin, so they keep
+their real values. An arm "moves" when the 95% paired month-block interval of its
+climatology-minus-real CRPS excludes zero. If neither arm moves, neither arm uses the long-lead
+weather, and C2 measures shape and calibration, not solar physics. This readout is descriptive and
+outside the family.
 
 ## Data
 
