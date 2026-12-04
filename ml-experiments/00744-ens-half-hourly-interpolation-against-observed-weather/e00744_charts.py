@@ -974,7 +974,12 @@ def knot_profile_figure(
             continue
         keys = ["group", "regime", "space"]
         allowance = (
-            report.g1_rows(knots=frame, keys=keys, has_truth=has_truth)
+            report.g1_rows(
+                knots=frame,
+                keys=keys,
+                has_truth=has_truth,
+                block=pl.col("month" if has_truth else "run"),
+            )
             .group_by("regime", "statistic")
             .agg(pl.col("allowance").first())
             .with_columns(

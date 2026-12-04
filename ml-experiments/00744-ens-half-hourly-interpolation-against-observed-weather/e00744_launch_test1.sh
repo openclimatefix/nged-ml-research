@@ -47,7 +47,7 @@ if [[ "${E00744_CAMS15:-0}" == "1" ]]; then
         echo "no 15-minute CAMS file at the expected path: cannot run the cams15 job"
         exit 3
     fi
-    if pgrep -f e00744_fetch_cams15.py >/dev/null; then
+    if pgrep -f "python.* e00744_fetch_cams15.py" >/dev/null; then
         echo "e00744_fetch_cams15.py is still running: the cams15 job waits for the fetch"
         exit 3
     fi

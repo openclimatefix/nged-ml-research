@@ -1,0 +1,42 @@
+drawn points: demand D21, ERA5 E53.25_-0.50, radiation station 61986, weather station 61986
+MIDAS Open temperature: 1 of 1 stations with values are scored (at least 80% of hours present over each station's active span)
+MIDAS Open dew_point: 1 of 1 stations with values are scored (at least 80% of hours present over each station's active span)
+MIDAS Open wind_10m: 1 of 1 stations with values are scored (at least 80% of hours present over each station's active span)
+shortwave_demand: ['2026-05-30 (clear summer)', '2026-05-03 (cloudy summer)', '2025-05-06 (broken cloud)', '2025-02-08 (winter)', '2024-04-29 (spring)', '2024-10-15 (autumn)']
+shortwave_era5: ['2022-04-11 (any day)', '2021-10-06 (any day)']
+shortwave_station: ['2022-09-02 (any day)', '2021-11-15 (any day)']
+longwave_era5: ['2022-07-23 (any day)', '2024-08-08 (any day)', '2019-11-19 (any day)']
+precipitation_era5: ['2019-11-04 (showery)', '2024-07-06 (long rain)', '2024-07-25 (any day)']
+temperature_era5: ['2022-03-30 (any day)', '2019-11-28 (any day)', '2019-10-19 (any day)']
+temperature_midas: ['2023-03-10 (any day)', '2024-07-08 (any day)', '2025-03-11 (any day)']
+dew_point_era5: ['2020-03-27 (any day)', '2021-07-31 (any day)', '2019-09-20 (any day)']
+dew_point_midas: ['2018-09-21 (any day)', '2023-06-01 (any day)', '2017-08-18 (any day)']
+wind_10m_era5: ['2022-12-27 (frontal passage)', '2021-07-25 (any day)', '2023-12-26 (any day)']
+wind_10m_midas: ['2025-10-19 (frontal passage)', '2023-07-08 (any day)', '2019-12-09 (any day)']
+wind_100m_era5: ['2025-11-18 (frontal passage)', '2020-06-11 (any day)', '2025-11-14 (any day)']
+surface_pressure_era5: ['2021-10-01 (frontal passage)', '2024-03-23 (any day)', '2022-02-21 (any day)']
+wrote $DATA_PATH_INTERNAL/ml-experiments/00744-ens-half-hourly-interpolation-against-observed-weather/charts/switch_1.svg (21 KB)
+wrote $DATA_PATH_INTERNAL/ml-experiments/00744-ens-half-hourly-interpolation-against-observed-weather/charts/switch_2.svg (21 KB)
+wrote $DATA_PATH_INTERNAL/ml-experiments/00744-ens-half-hourly-interpolation-against-observed-weather/charts/horizon_1_shortwave.svg (86 KB)
+wrote $DATA_PATH_INTERNAL/ml-experiments/00744-ens-half-hourly-interpolation-against-observed-weather/charts/horizon_1_temperature.svg (115 KB)
+wrote $DATA_PATH_INTERNAL/ml-experiments/00744-ens-half-hourly-interpolation-against-observed-weather/charts/horizon_2_shortwave.svg (84 KB)
+wrote $DATA_PATH_INTERNAL/ml-experiments/00744-ens-half-hourly-interpolation-against-observed-weather/charts/horizon_2_temperature.svg (115 KB)
+wrote $DATA_PATH_INTERNAL/ml-experiments/00744-ens-half-hourly-interpolation-against-observed-weather/charts/examples_shortwave_demand.svg (84 KB)
+wrote $DATA_PATH_INTERNAL/ml-experiments/00744-ens-half-hourly-interpolation-against-observed-weather/charts/examples_shortwave_era5.svg (22 KB)
+wrote $DATA_PATH_INTERNAL/ml-experiments/00744-ens-half-hourly-interpolation-against-observed-weather/charts/examples_shortwave_station.svg (22 KB)
+wrote $DATA_PATH_INTERNAL/ml-experiments/00744-ens-half-hourly-interpolation-against-observed-weather/charts/examples_longwave_era5.svg (44 KB)
+wrote $DATA_PATH_INTERNAL/ml-experiments/00744-ens-half-hourly-interpolation-against-observed-weather/charts/examples_precipitation_era5.svg (44 KB)
+wrote $DATA_PATH_INTERNAL/ml-experiments/00744-ens-half-hourly-interpolation-against-observed-weather/charts/examples_temperature_era5.svg (51 KB)
+wrote $DATA_PATH_INTERNAL/ml-experiments/00744-ens-half-hourly-interpolation-against-observed-weather/charts/examples_temperature_midas.svg (51 KB)
+wrote $DATA_PATH_INTERNAL/ml-experiments/00744-ens-half-hourly-interpolation-against-observed-weather/charts/examples_dew_point_era5.svg (81 KB)
+wrote $DATA_PATH_INTERNAL/ml-experiments/00744-ens-half-hourly-interpolation-against-observed-weather/charts/examples_dew_point_midas.svg (81 KB)
+wrote $DATA_PATH_INTERNAL/ml-experiments/00744-ens-half-hourly-interpolation-against-observed-weather/charts/examples_wind_10m_era5.svg (113 KB)
+wrote $DATA_PATH_INTERNAL/ml-experiments/00744-ens-half-hourly-interpolation-against-observed-weather/charts/examples_wind_10m_midas.svg (112 KB)
+wrote $DATA_PATH_INTERNAL/ml-experiments/00744-ens-half-hourly-interpolation-against-observed-weather/charts/examples_wind_100m_era5.svg (113 KB)
+wrote $DATA_PATH_INTERNAL/ml-experiments/00744-ens-half-hourly-interpolation-against-observed-weather/charts/examples_surface_pressure_era5.svg (47 KB)
+wrote $DATA_PATH_INTERNAL/ml-experiments/00744-ens-half-hourly-interpolation-against-observed-weather/charts/K1.svg (324 KB)
+wrote $DATA_PATH_INTERNAL/ml-experiments/00744-ens-half-hourly-interpolation-against-observed-weather/charts/K2.svg (324 KB)
+wrote $DATA_PATH_INTERNAL/ml-experiments/00744-ens-half-hourly-interpolation-against-observed-weather/charts/K3.svg (268 KB)
+wrote $DATA_PATH_INTERNAL/ml-experiments/00744-ens-half-hourly-interpolation-against-observed-weather/charts/contrasts.svg (13 KB)
+wrote $DATA_PATH_INTERNAL/ml-experiments/00744-ens-half-hourly-interpolation-against-observed-weather/charts/precipitation.svg (50 KB)
+EXIT 0
