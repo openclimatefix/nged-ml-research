@@ -970,8 +970,18 @@ def main() -> None:
         print("ERA5 sensitivity: G1 on Test 1 without the knots at 06, 09, 18, and 21 UTC")
         print(
             era5_rows.filter(pl.col("gated"))
+            .group_by("group", "method", "statistic", "truth", "regime")
+            .agg(
+                pooled=(pl.col("excess") * pl.col("n")).sum() / pl.col("n").sum(),
+                allowance=pl.col("allowance").first(),
+                gated_hours=pl.len(),
+            )
             .group_by("group", "method", "statistic")
-            .agg(gated=pl.len(), failing=(~pl.col("passes")).sum())
+            .agg(
+                cells=pl.len(),
+                cells_failing_pooled=(pl.col("pooled") > pl.col("allowance")).sum(),
+                passes_pooled=(pl.col("pooled") <= pl.col("allowance")).all(),
+            )
             .sort("group", "method", "statistic")
         )
 
@@ -1362,11 +1372,20 @@ def main() -> None:
         print("Test 2: S1 and S2 of the ensemble mean in the 0 to 12 h band (the first step)")
         print(first_step.sort("group", "method"))
     print("Conflicts with Test 2:", conflicts)
+    shortwave_refuted = not bool(gate_table.filter(pl.col("group") == "shortwave")["passes"].any())
     for group in truths.GROUPS:
         chosen_here = recipes[group] or PRODUCTION[group]
         gates_here = g1_of.get((group, chosen_here), {})
+        # The plan's specific rule governs: when the verdict is refuted, step 2 gets no recommended
+        # shortwave recipe and production's shortwave method stays.
+        label = f"Recipe, {group}: {chosen_here}"
+        if group == "shortwave" and shortwave_refuted:
+            label = (
+                f"Recipe, shortwave: best-ranked fallback {chosen_here}, for the maintainer's "
+                f"decision; production's shortwave method ({PRODUCTION[group]}) stays"
+            )
         print(
-            f"Recipe, {group}: {chosen_here} ({basis[group]}); G1 by Test 1: "
+            f"{label} ({basis[group]}); G1 by Test 1: "
             f"{gates_here.get('G1_Test 1')}, by Test 2: {gates_here.get('G1_Test 2')}, decided "
             f"by {gates_here.get('decided_by')}; Test 2 G2 conflict: {conflicts[group]}"
         )

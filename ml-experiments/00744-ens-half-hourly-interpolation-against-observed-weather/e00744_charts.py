@@ -124,20 +124,45 @@ TRUTH_NAMES: Final[dict[str, str]] = {
     "era5": "ERA5",
     "midas": "MIDAS Open",
 }
+DARK_GREEN: Final[str] = "#0B9B63"
+"""A darker shade of Data Green, at 3.6:1 against white (Data Green itself is below 3:1)."""
+DARK_SKY: Final[str] = "#0A88B5"
+"""A darker shade of Data Sky, at 4.0:1 against white (Data Sky itself is below 3:1)."""
 CANDIDATE_STYLES: Final[dict[str, tuple[str, list[int]]]] = {
     "SW-H": (ocf.DATA_BLUE, [1, 0]),
-    "SW-S": (ocf.DATA_GREEN, [7, 3]),
+    "SW-S": (DARK_GREEN, [7, 3]),
     "SW-R": (ocf.DATA_PURPLE, [2, 2]),
-    "LW-S": (ocf.DATA_GREEN, [7, 3]),
-    "PR-M": (ocf.DATA_GREEN, [7, 3]),
+    "LW-S": (DARK_GREEN, [7, 3]),
+    "PR-M": (DARK_GREEN, [7, 3]),
     "IN-H": (ocf.DATA_BLUE, [1, 0]),
-    "IN-A": (ocf.DATA_GREEN, [7, 3]),
-    "IN-C": (ocf.DATA_SKY, [2, 2]),
+    "IN-A": (DARK_GREEN, [7, 3]),
+    "IN-C": (ocf.DATA_PURPLE, [2, 2]),
 }
-"""Each candidate's colour and dash. Two candidates of one group never share a colour, and the
-dash tells them apart where two colours come close under colour-vision deficiency (Data Blue and
-Data Purple under deuteranopia). IN-L is both production and the linear reference, so Data Sky is
-free for IN-C."""
+"""Each candidate's colour and dash. Two candidates of one group never share a colour. The dash and
+the marker (`MARKERS`) tell methods apart where two colours come close under colour-vision
+deficiency (Data Blue and Data Purple under deuteranopia, Data Orange and Dark Green under
+protanopia). The darker shades keep every line at 3:1 or more against the white background."""
+MARKERS: Final[dict[str, str]] = {
+    "Truth": "circle",
+    "Step hold": "square",
+    "SW-P": "circle",
+    "LW-P": "circle",
+    "PR-P": "circle",
+    "IN-L": "circle",
+    "SW-L": "diamond",
+    "LW-L": "diamond",
+    "PR-L": "diamond",
+    "SW-H": "triangle-up",
+    "SW-S": "triangle-down",
+    "SW-R": "cross",
+    "LW-S": "triangle-up",
+    "PR-M": "triangle-up",
+    "IN-H": "triangle-up",
+    "IN-A": "triangle-down",
+    "IN-C": "cross",
+}
+"""Each method's marker, a backup to its colour and dash. Production is a circle, the linear
+reference a diamond, the step hold a square."""
 HOLD_GREY: Final[str] = "#8C8C8C"
 """A neutral mid grey for the step-hold reference, a reference line rather than a data series."""
 NATIVE_GREY: Final[str] = ocf.GREY_3
@@ -155,7 +180,7 @@ def method_colours(group: str) -> dict[str, str]:
         elif method == production:
             colours[method] = ocf.BRAND_ORANGE
         elif method == linear:
-            colours[method] = ocf.DATA_SKY
+            colours[method] = DARK_SKY
         else:
             colours[method] = CANDIDATE_STYLES[method][0]
     return colours
@@ -219,7 +244,9 @@ def _stamp_values(*, series: truths.TruthSeries, stamps: np.ndarray) -> dict[str
     return out
 
 
-def rebuild_day(*, series: truths.TruthSeries, day: date, variable: str) -> Drawn:
+def rebuild_day(
+    *, series: truths.TruthSeries, day: date, variable: str, regime: str = DAY_REGIME
+) -> Drawn:
     """Rebuild one truth day with every method in the 3-hourly regime, as Test 1 does.
 
     Args:
@@ -227,6 +254,7 @@ def rebuild_day(*, series: truths.TruthSeries, day: date, variable: str) -> Draw
         day: The UTC day drawn.
         variable: The quantity drawn: the series' group, or for instantaneous groups also
             "relative_humidity" (dew point series), "u" or "v" (wind series).
+        regime: The step regime to rebuild in ("3-hourly" or "6-hourly").
 
     Returns:
         The lines and native values over the day.
@@ -234,7 +262,7 @@ def rebuild_day(*, series: truths.TruthSeries, day: date, variable: str) -> Draw
     group = series.group
     first = _day_hours(day)
     last = first + 24.0
-    step = test1.REGIMES[DAY_REGIME]
+    step = test1.REGIMES[regime]
     stamps = np.arange(first - MARGIN_HOURS, last + MARGIN_HOURS + 1e-6, step)
     grid = interp.grid_of(stamps=stamps)
     rows: list[pl.DataFrame] = []
@@ -504,6 +532,7 @@ def line_panel(
     x_domain: tuple[float, float],
     x_title: str,
     x_values: list[float],
+    y_label: str | None = None,
 ) -> charts.Panel:
     """Return one panel: every method's line, the truth, and the native values."""
     colours = method_colours(group)
@@ -518,6 +547,8 @@ def line_panel(
     y_title = f"{NAMES.get(variable, variable)} ({UNITS.get(variable, UNITS.get(group, ''))})"
     if variable in ("u", "v"):
         y_title = f"{NAMES[group].replace('speed', variable + ' component')} (m/s)"
+    if y_label is not None:
+        y_title = y_label
     lo, hi = x_domain
     lines = drawn.lines.filter(pl.col("x").is_between(lo, hi))
     native = drawn.native.filter((pl.col("x2") >= lo) & (pl.col("x") <= hi)).with_columns(
@@ -536,6 +567,9 @@ def line_panel(
             .mark_point(color=NATIVE_GREY, size=60, filled=True, clip=True, aria=False)
             .encode(x=x, y=alt.Y("value:Q", title=y_title))  # ty: ignore[unresolved-attribute]
         )
+    third = (pl.col("x") - 0.25) / 3.0
+    marked = lines.filter(((third - third.round()).abs() < 1e-6) & (pl.col("line") != "Truth"))
+    shape_scale = alt.Scale(domain=labels, range=[MARKERS.get(label, "circle") for label in labels])
     layers.append(
         alt.Chart(lines)
         .mark_line(strokeWidth=1.6, clip=True, aria=False)
@@ -551,6 +585,20 @@ def line_panel(
                 legend=alt.Legend(title=None, orient="top", labelLimit=0),
             ),
             detail="line:N",
+        )
+    )
+    layers.append(
+        alt.Chart(marked)
+        .mark_point(size=28, filled=True, clip=True, aria=False)
+        .encode(  # ty: ignore[unresolved-attribute]
+            x=x,
+            y=alt.Y("value:Q", title=y_title),
+            color=alt.Color("line:N", scale=scale, legend=None),
+            shape=alt.Shape(
+                "line:N",
+                scale=shape_scale,
+                legend=alt.Legend(title=None, orient="top", labelLimit=0),
+            ),
         )
     )
     return alt.layer(*layers).properties(width=PANEL_WIDTH_PX, height=PANEL_HEIGHT_PX, title=title)
@@ -611,7 +659,7 @@ def save(*, chart: alt.VConcatChart, name: str, folder: Path) -> None:
     share colours.
     """
     folder.mkdir(parents=True, exist_ok=True)
-    chart = chart.resolve_scale(color="independent", strokeDash="independent")
+    chart = chart.resolve_scale(color="independent", strokeDash="independent", shape="independent")
     svg = folder / f"{name}.svg"
     chart.save(svg)
     chart.save(folder / f"{name}.png", scale_factor=1.0)
@@ -630,17 +678,20 @@ def native_note(group: str) -> str:
     """Return the subtitle sentence that says how the native values are drawn."""
     if truths.KIND_OF.get(group, "instant") == "period":
         return (
-            "Grey bars: the windowed truth, the 3-hour means that the methods start from, as ENS "
+            "Grey bars: the windowed truth, the window means that the methods start from, as ENS "
             "reports a period mean."
         )
-    return "Grey dots: the truth at the 3-hourly stamps, which the methods start from."
+    return "Grey dots: the truth at the stamps, which the methods start from."
 
 
-LINES_NOTE: Final[str] = (
-    "Black: the truth. Coloured lines: each method's half-hourly series (orange is production's "
-    "method; dashed grey the step hold). Each half-hour is drawn at its middle. Shortwave is drawn "
-    "over daylight hours only."
-)
+def lines_note(group: str) -> str:
+    """Return the subtitle sentence that names the lines, with the daylight note for shortwave."""
+    note = (
+        "Black: the truth. Coloured lines: each method's half-hourly series (orange is "
+        "production's method; dashed grey the step hold; each method has its own marker every 3 "
+        "hours). Each half-hour is drawn at its middle."
+    )
+    return f"{note} Shortwave is drawn over daylight hours only." if group == "shortwave" else note
 
 
 # --- figures -----------------------------------------------------------------------------------
@@ -688,13 +739,14 @@ def example_figure(
     folder: Path,
     name: str,
     zoom: bool,
+    regime: str = DAY_REGIME,
 ) -> None:
     """Draw one figure of example days, one panel per day and variable, and save it."""
     panels = []
     for example in examples:
         series = series_of[(example.truth, example.group, example.site)]
         for variable in variables:
-            drawn = rebuild_day(series=series, day=example.day, variable=variable)
+            drawn = rebuild_day(series=series, day=example.day, variable=variable, regime=regime)
             label = (
                 f"{TRUTH_NAMES[example.truth]} at {place_label(example.site)}, "
                 f"{example.day:%d %B %Y}"
@@ -716,10 +768,10 @@ def example_figure(
             title=title,
             subtitle=[
                 (
-                    f"Test 1: the truth averaged or sampled into 3-hour windows as ENS reports "
-                    f"{NAMES[group].lower()}, then rebuilt by each method. {native_note(group)} "
-                    f"{LINES_NOTE} Days drawn at random within categories fixed before any result "
-                    f"(seed 744)."
+                    f"Test 1: the truth averaged or sampled into {regime[0]}-hour windows as ENS "
+                    f"reports {NAMES[group].lower()}, then rebuilt by each method. "
+                    f"{native_note(group)} {lines_note(group)} Days drawn at random within "
+                    "categories fixed before any result (seed 744)."
                 )
             ],
             figure_planning=None,
@@ -804,7 +856,7 @@ def member_panel(
     )
     members = sorted(n for n in lines["line"].unique().to_list() if n != "Ensemble mean")
     names = ["Ensemble mean", *members]
-    colours = [ocf.BLACK_1, *[ocf.DATA_BLUE, ocf.DATA_SKY, ocf.DATA_GREEN][: len(members)]]
+    colours = [ocf.BLACK_1, *[ocf.DATA_BLUE, DARK_SKY, DARK_GREEN][: len(members)]]
     line_layer = (
         alt.Chart(lines)
         .mark_line(clip=True, aria=False)
@@ -895,6 +947,84 @@ def test2_figures(
                 figure_planning=None,
             ),
             name=f"switch_{number}",
+            folder=folder,
+        )
+    spread_day = next((d for d in horizon_runs if d in cells), None)
+    if spread_day is not None:
+        cell, grid, half, _ = cells[spread_day]
+        run_hours = common.hours_at(cell.run)
+        panels = []
+        for group in ("shortwave", "temperature"):
+            column = {
+                "shortwave": "downward_short_wave_radiation_flux_surface",
+                "temperature": "temperature_2m",
+            }[group]
+            spread = cell.values[column].std(axis=1, ddof=1)
+            if group == "shortwave":
+                native = pl.DataFrame(
+                    {
+                        "x": cell.stamps[:-1] - run_hours,
+                        "x2": cell.stamps[1:] - run_hours,
+                        "value": spread[1:],
+                    }
+                )
+            else:
+                native = pl.DataFrame(
+                    {
+                        "x": cell.stamps - run_hours,
+                        "x2": cell.stamps - run_hours,
+                        "value": spread,
+                    }
+                )
+            rows = [
+                pl.DataFrame(
+                    {"x": grid.middles - run_hours, "value": values.std(axis=1, ddof=1)}
+                ).with_columns(line=pl.lit(line_label(name)))
+                for name, values in half[group].items()
+                if "|" not in name
+            ]
+            drawn = Drawn(
+                lines=pl.concat(rows).with_columns(pl.col("value").fill_nan(None)),
+                native=native,
+                origin=run_hours,
+                knots=pl.DataFrame(),
+            )
+            for domain, ticks, where in (
+                ((36.0, 60.0), [36.0, 42.0, 48.0, 54.0, 60.0], "3-hourly steps"),
+                (SWITCH_RANGE, SWITCH_TICKS, "the switch at 144 h"),
+            ):
+                panels.append(
+                    line_panel(
+                        drawn=drawn,
+                        group=group,
+                        variable=group,
+                        title=(
+                            f"{NAMES[group]}: spread across members, {where}, run of "
+                            f"{spread_day:%d %B %Y} at {site}"
+                        ),
+                        x_domain=domain,
+                        x_title="Lead time (hours)",
+                        x_values=ticks,
+                        y_label=f"Standard deviation over members ({UNITS[group]})",
+                    )
+                )
+        save(
+            chart=charts.figure(
+                panels=panels,
+                number="SD1",
+                title="The ensemble spread that each method interpolates",
+                subtitle=[
+                    (
+                        "Test 2: the standard deviation over the ensemble members of each method's "
+                        "half-hourly series, from one real ENS 00 UTC run (drawn at random, seed "
+                        "744), around a 3-hourly knot and around the switch at 144 h. Grey: the "
+                        "standard deviation of the native values. The G1 test on the spread "
+                        "gates each method's corners in this series. No truth is drawn."
+                    )
+                ],
+                figure_planning=None,
+            ),
+            name="spread_example",
             folder=folder,
         )
     for number, run_day in enumerate(horizon_runs, start=1):
@@ -1083,38 +1213,96 @@ def knot_profile_figure(
     )
 
 
+DESCRIPTIVE_NAMES: Final[dict[str, str]] = {
+    "SW-L": "SW-L (descriptive)",
+    "LW-L": "LW-L (descriptive)",
+    "PR-L": "PR-L (descriptive)",
+}
+
+
 def contrast_figure(*, contrasts: list[dict], folder: Path) -> None:
-    """Draw every planned contrast's estimate and interval, as a share of production's error."""
+    """Draw every planned contrast's estimate and interval, one panel and one axis per group.
+
+    Each group has its own x axis, because the groups' errors differ by factors of 50 and one
+    shared axis would squeeze the shortwave contrasts into a few pixels. The linear references
+    (SW-L, LW-L, PR-L) are descriptive rows outside the 46-contrast family, drawn as grey open
+    diamonds; candidates are blue filled dots.
+    """
     if not contrasts:
         return
     frame = pl.DataFrame(contrasts).with_columns(
-        row=pl.concat_str(
-            [pl.col("group"), pl.col("method"), pl.col("truth"), pl.col("regime")], separator=" · "
+        row=pl.format(
+            "{} against {}, {} windows",
+            pl.col("method").replace(DESCRIPTIVE_NAMES),
+            pl.col("truth").replace(TRUTH_NAMES),
+            pl.col("regime").str.replace("-hourly", "-hour"),
         ),
+        kind=pl.when(pl.col("family"))
+        .then(pl.lit("Candidate (in the 46-contrast family)"))
+        .otherwise(pl.lit("Descriptive row (outside the family)")),
         share=pl.col("share") * 100,
         low=pl.col("low") * 100,
         high=pl.col("high") * 100,
     )
-    y = alt.Y("row:N", title=None, sort=None, axis=alt.Axis(labelLimit=260))
-    x = alt.X("share:Q", title="MAE minus production's (% of production's MAE; negative is better)")
-    base = alt.Chart(frame)
-    chart = alt.layer(
-        base.mark_rule(color=ocf.DATA_BLUE, aria=False).encode(x=alt.X("low:Q"), x2="high:Q", y=y),  # ty: ignore[unresolved-attribute]
-        base.mark_point(filled=True, color=ocf.DATA_BLUE, size=40, aria=False).encode(x=x, y=y),  # ty: ignore[unresolved-attribute]
-        alt.Chart(pl.DataFrame({"share": [0.0, 1.0]}))
-        .mark_rule(color=ocf.BLACK_1, strokeDash=[4, 3], aria=False)
-        .encode(x="share:Q"),  # ty: ignore[unresolved-attribute]
-    ).properties(width=charts.CONTENT_WIDTH_PX - 300, height=14 * frame.height)
+    kinds = ["Candidate (in the 46-contrast family)", "Descriptive row (outside the family)"]
+    colour = alt.Color(
+        "kind:N",
+        scale=alt.Scale(domain=kinds, range=[ocf.DATA_BLUE, HOLD_GREY]),
+        legend=alt.Legend(title=None, orient="top", labelLimit=0),
+    )
+    panels = []
+    for group in truths.GROUPS:
+        part = frame.filter(pl.col("group") == group).sort("kind", "row")
+        if part.is_empty():
+            continue
+        y = alt.Y("row:N", title=None, sort=list(part["row"]), axis=alt.Axis(labelLimit=330))
+        x = alt.X(
+            "share:Q",
+            title="MAE minus production's (% of production's MAE; negative is better)",
+            scale=alt.Scale(zero=False),
+        )
+        base = alt.Chart(part)
+        zero = alt.Chart(pl.DataFrame({"share": [0.0]})).mark_rule(
+            color=ocf.BLACK_1, strokeDash=[4, 3], aria=False
+        )
+        margin = alt.Chart(pl.DataFrame({"share": [1.0]})).mark_rule(
+            color=ocf.BLACK_1, strokeDash=[1, 3], aria=False
+        )
+        panels.append(
+            alt.layer(
+                base.mark_rule(aria=False).encode(  # ty: ignore[unresolved-attribute]
+                    x=alt.X("low:Q", scale=alt.Scale(zero=False)), x2="high:Q", y=y, color=colour
+                ),
+                base.mark_point(filled=True, size=45, aria=False).encode(  # ty: ignore[unresolved-attribute]
+                    x=x,
+                    y=y,
+                    color=colour,
+                    shape=alt.Shape(
+                        "kind:N",
+                        scale=alt.Scale(domain=kinds, range=["circle", "diamond"]),
+                        legend=None,
+                    ),
+                ),
+                zero.encode(x="share:Q"),  # ty: ignore[unresolved-attribute]
+                margin.encode(x="share:Q"),  # ty: ignore[unresolved-attribute]
+            ).properties(
+                width=charts.CONTENT_WIDTH_PX - 420,
+                height=22 * part.height + 30,
+                title=f"{NAMES[group]}, production's method is {report.PRODUCTION[group]}",
+            )
+        )
     save(
         chart=charts.figure(
-            panels=[chart],
+            panels=panels,
             number="C1",
             title="Each candidate's Test 1 error against production's",
             subtitle=[
                 (
                     "Dot: mean absolute error minus production's, as a share of production's. "
-                    "Line: the 99.861% Bonferroni interval from resampling whole 7-day blocks. "
-                    "Dashed rules: no difference, and the G2 margin of +1%."
+                    f"Line: the {report.LEVEL:.3f}% Bonferroni interval (46 contrasts) from "
+                    "resampling whole 7-day blocks. Dashed rule: no difference. Dotted rule: the "
+                    "G2 margin of +1%. Each group has its own axis. Grey rows are descriptive "
+                    "linear references, outside the family."
                 )
             ],
             figure_planning=None,
@@ -1356,19 +1544,23 @@ def main() -> None:
                 figures.append(
                     (key, variables, f"{NAMES[group]} against {TRUTH_NAMES[truth]}", True)
                 )
+    # Each figure is drawn in the 3-hourly regime and again in the 6-hourly regime, on the same
+    # days: the seeded rule is not redrawn, so it picks the same days.
     for number, (key, variables, title, zoom) in enumerate(figures, start=1):
         if not examples.get(key):
             continue
-        example_figure(
-            examples=examples[key],
-            series_of=series_of,
-            variables=variables,
-            number=f"E{number}",
-            title=title,
-            folder=folder,
-            name=f"examples_{key}",
-            zoom=zoom,
-        )
+        for regime, suffix in (("3-hourly", ""), ("6-hourly", "_6h")):
+            example_figure(
+                examples=examples[key],
+                series_of=series_of,
+                variables=variables,
+                number=f"E{number}{'b' if suffix else ''}",
+                title=f"{title} ({regime} windows)",
+                folder=folder,
+                name=f"examples_{key}{suffix}",
+                zoom=zoom,
+                regime=regime,
+            )
 
     # The statistics.
     knots1 = report.read_tables(folder=out, name="knots")
@@ -1398,6 +1590,19 @@ def main() -> None:
             label="Test 2, ensemble mean",
             folder=folder,
             name="K3",
+            by_lead=True,
+        )
+        knot_profile_figure(
+            knots=knots2.filter((pl.col("series") == "sd") & (pl.col("regime") == "3-hourly")),
+            label="Test 2, ensemble standard deviation",
+            folder=folder,
+            name="K4",
+        )
+        knot_profile_figure(
+            knots=knots2.filter(pl.col("series") == "sd"),
+            label="Test 2, ensemble standard deviation",
+            folder=folder,
+            name="K5",
             by_lead=True,
         )
     report_path = out / "report.json"

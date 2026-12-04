@@ -708,7 +708,11 @@ inputs and forecasts with, and fixtures for a port.**
   recipe came from the fallback, step 2 receives the method with its G1 factor and the gates it
   passed, labelled as a fallback, and for a group where production was kept, production's method
   with the reason. Step 2 treats a fallback recipe as a candidate to test, not as a finding that the
-  steps are removed.
+  steps are removed. The general fallback amendment ("Amendments made after the smoke tests"), which
+  recommends the best-ranked method for every group, and this specific rule for a refuted verdict
+  conflict for shortwave. The specific rule governs: when the verdict is refuted, the report prints
+  the best-ranked shortwave method as a fallback for the maintainer's decision, and production's
+  shortwave method stays.
 - **What step 2 must fix before it fits anything.** Its non-inferiority margin on each forecast's
   skill, its seed count (experiment 743 found ten seeds per arm the minimum for solar network PLP),
   and its output-level step statistic: experiment 742's edge excess, on the median and on the q05
@@ -981,6 +985,17 @@ D3), scored with `e00744_size.py` under the amended G1 rule.
   Test 1, whose stored sums are monthly, and 14-day blocks in Test 2). The dew point's bound with
   the depression floored at zero is reported outside the gates. "G1 pooled against pooled" gives
   the rule.
+- **Test 1's G1 reference intervals use calendar-month blocks.** Test 1's stored sums are monthly, so
+  14-day blocks were not available. The maintainer accepted calendar-month blocks on 2026-12-04.
+- **The pooled-G1 commit landed after the full-run jobs started.** Commit 9c15df832 (15:42Z, 8
+  minutes after the full-run jobs started at 15:34Z) changed only `e00744_report.py`, which no job
+  reads, and no report was run on the full tables before 21:12Z. Test 1's and Test 2's stored sums
+  do not depend on that commit.
+- **ERA5 shortwave and longwave ran twice at once.** The launcher and a parallel stream both ran the
+  two jobs between 18:09Z and 18:57Z. Every part file is written atomically and each job is
+  deterministic, so the two runs wrote identical files.
+- **Test 2's G2 truth for temperature, dew point, and 10 m wind is ERA5, not MIDAS Open.** Test 2's
+  accuracy contrasts for those three groups are read against ERA5 at each point.
 - **A method passes G1 only if every primary truth and series holds a gated knot hour in each
   regime, across the statistics that are gated.** The plan did not say what a method with no gated
   knot hour scores.
