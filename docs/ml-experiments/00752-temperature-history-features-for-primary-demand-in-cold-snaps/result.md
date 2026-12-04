@@ -11,9 +11,10 @@ status: planned
 kind: change
 protocol: demand-v2
 size: >-
-  Anything else. (1) It stores 162 fitted neural networks (3 arms; 9 seeds at each of 5 monthly
-  refits and 3 seeds at each of 3 refits) with their weights, loss histories, and per-row forecasts,
-  plus a table of the 16 new columns per Primary, about 2.4 GB, all private. (2) More than one
+  Anything else. (1) It stores 198 fitted neural networks (3 arms; 9 seeds at each of 5 monthly
+  refits and 3 seeds at each of 3 refits, plus 3 seeds at each of 4 replicate refits) with their
+  weights, loss histories, and per-row forecasts, plus a table of the 16 new columns per Primary
+  and the longer ENS window's input caches, about 7 GB, all private. (2) More than one
   design defensibly tests the hypothesis
   (weather encoder in all three stages or mixer only; one bundle or one arm per feature family), so
   the plan fixes one and names the others. (3) It patches code of experiments 735 part 2, 677, 574,
@@ -39,8 +40,10 @@ prediction: >-
   signed-MW Primaries and -0.03 to -0.10 at the eight MVA-only Primaries. P2 (C2, TH minus THP on
   cold nights): -0.02 to -0.08 at both groups. P3 (C3, TH minus R1 on all rows of December to
   February): 0.00 to -0.04 at both groups. P4: TH minus R1 on all rows of the 8 months lies within
-  -0.02 to +0.02. P5: THP minus R1 on cold nights lies within -0.04 to +0.04. P6: R1 reproduces
-  experiment 704's stored arm-B forecasts in 2026-02 within 1e-5 of capacity. The likeliest misses
+  -0.02 to +0.02. P5: THP minus R1 on cold nights lies within -0.04 to +0.04. P6: a replay fit
+  of R1 on network v1's own 730-day window reproduces experiment 704's stored arm-B forecasts in
+  2026-02 within 1e-5 of capacity. R1 on the longer window of this experiment is not replayable.
+  The likeliest misses
   are P1 and P2, because neural network v1 already reads three trailing temperature means and a
   cold-run counter, and experiment 574's P6 arm (72-hour mean added to the same family of neural
   network) added nothing. At a true effect of 0.10 the cold-night power is about 55 to 65%, and
@@ -81,10 +84,11 @@ decision_rule: >-
   here, because a win needs a serving change.
 benchmark: >-
   R1, the control (Primary substation demand neural network v1 re-pre-trained through this
-  experiment's code with the new columns absent); experiment 704's stored arm-B (`drop`) forecasts
-  as the reference row `stored` and as the replay gate in 2026-02; experiment 677's stored
-  `k1_5w_sp1` forecasts as a descriptive row; the manual heuristic, climatology, and BG2 from
-  experiment 677's joint pass on shared rows.
+  experiment's code with the new columns absent, and its ENS stages trained on the longer window);
+  experiment 704's stored arm-B (`drop`) forecasts as the reference row `stored` and, through one
+  small replay fit on network v1's own 730-day window, as the replay gate in 2026-02;
+  experiment 677's stored `k1_5w_sp1` forecasts as a descriptive row; the manual heuristic,
+  climatology, and BG2 from experiment 677's joint pass on shared rows.
 row_set_id: backtest_year_2025_11_to_2026_10_daily_12utc
 metric: >-
   CRPS (headline) and normalised MAE of the median, in points of capacity, with twCRPS, the signed
@@ -189,7 +193,7 @@ At a lag's own time the new slots read 0, the standardised mean, as the B1 slots
 | Stage | Rows | Source of `h` |
 |---|---|---|
 | 1, pre-training (encoders learn) | ERA5 and CAMS pseudo-runs from 2019-09-17 to the refit | ERA5 at every half-hour |
-| 2, mixer on ENS (encoders frozen) | ENS runs within 730 days before the refit, from 2024-04-01 | Analysis proxy before the origin, the run's own forecast after |
+| 2, mixer on ENS (encoders frozen) | ENS runs within the ENS window of the refit (next section but one) | Analysis proxy before the origin, the run's own forecast after |
 | 3, fine-tune (encoders frozen) | As stage 2, with recency weights and injected load shifts | As stage 2 |
 | Scoring and production | Each 00Z ENS run, origin 09:00 UTC | As stage 2 |
 
@@ -239,7 +243,7 @@ that the climatology window ends on 2024-03-31 and that the feature module reads
 ## Winters and cold snaps that each stage sees
 
 **Stage 1 sees 6 complete winters and 17 cold snaps before the first refit, while the ENS stages
-see 1 to 2 winters.** A cold snap here is a run of at least 3 days whose ERA5 daily mean,
+see 2 winters.** A cold snap here is a run of at least 3 days whose ERA5 daily mean,
 averaged over the 16 Primaries, is at or below 3 degrees C, and a long snap lasts at least 5 days.
 The cold-night census counts half-hours from 19:00 to 06:00 local time at or below 3 degrees C.
 
@@ -255,10 +259,10 @@ The cold-night census counts half-hours from 19:00 to 06:00 local time at or bel
 
 | Refit | Stage 1 winters, snaps | ENS-stage winters, snaps | Scored month's snaps |
 |---|---|---|---|
-| 2025-11 | 6, 17 | 1 (2024-25), 4 | 0 |
-| 2025-12 | 6 plus November 2025, 17 | 1 plus November 2025, 4 | 0 |
-| 2026-01 | 6 plus November to December, 17 | 1 plus November to December, 4 | 2 (from 2026-01-02, 5 days; from 2026-01-08, 3 days) |
-| 2026-02 | 6 plus November to January, 19 | 1 plus November to January, 6 | 0 |
+| 2025-11 | 6, 17 | 2 (2023-24 and 2024-25), 6 | 0 |
+| 2025-12 | 6 plus November 2025, 17 | 2 plus November 2025, 6 | 0 |
+| 2026-01 | 6 plus November to December, 17 | 2 plus November to December, 6 | 2 (from 2026-01-02, 5 days; from 2026-01-08, 3 days) |
+| 2026-02 | 6 plus November to January, 19 | 2 plus November to January, 8 | 0 |
 | 2026-03 to 2026-06 | 7, 19 | 2, 6 | 0 |
 
 **The scored months hold one cold spell, in early January 2026, so the cold-snap slices are
@@ -266,18 +270,27 @@ descriptive.** At the Primary level, 210 Primary-days had a daily mean at or bel
 25 runs of at least 3 such days, all in January 2026. The verdict therefore rests on cold nights
 and on winter rows, which occur in every month from November to March.
 
-**The ENS stages keep network v1's 730-day window, from 2024-04-01, and do not reach back to 2020.**
-The encoders, which read the new columns, are frozen after stage 1, so the new columns are learned
-from stage 1's 6 winters, and the ENS stages only teach the mixer to read the encoder. Filling the
-window from the back-fill would change the reference network, since experiment 707 found
-window-length effects of 0.03 to 0.08 points, the size of the effect sought, and would void the
-replay gate. That option is an open question for the manager below.
+**Every arm trains its ENS stages on a longer window than network v1's 730 days for the refits
+2025-11 to 2026-02.** The window starts on 2023-09-01 for those four refits (792, 822, 853, and 884
+days before the refit) and is filled from experiment 707's back-fill of the ENS archive, which adds
+winter 2023-24 (2 long cold snaps) to the ENS stages. The refits 2026-03 to 2026-06 keep network
+v1's 730-day window and its own rows. The replicate refits 2024-12 to 2025-03 use the 730 days
+before the refit, which reach back into the back-fill as well. The back-fill rows have the 46
+columns of the main rows, and the 14 B1 columns of those rows come from experiment 437's tables,
+which this experiment rebuilds for the longer window with the two CAMS columns at zero.
+
+**R1 on the longer window is not a replay of network v1, so the control is R1 and the replay gate is
+a separate small fit.** Experiment 707 found window-length effects of 0.03 to 0.08 points, the size
+of the effect sought, so every arm shares the window and only the contrasts between arms are read.
+The stored forecasts of experiment 704 cannot be compared with R1 on the longer window. The replay
+gate therefore trains R1 once on network v1's own 730-day window and inputs at 2026-02, seed 0, and
+compares it with experiment 704's stored forecast.
 
 ## Arms
 
 | Arm | Weather encoder extras | Role |
 |---|---|---|
-| R1 | The 14 B1 columns, CAMS columns at zero in every stage | Control: network v1 re-pre-trained through this code |
+| R1 | The 14 B1 columns, CAMS columns at zero in every stage | Control: network v1 re-pre-trained through this code, on the longer ENS window |
 | TH | B1 plus the 16 TH columns | Network v1 plus temperature history |
 | THP | B1 plus the 16 TH columns taken from a donor day | Shuffled-day placebo of the same width |
 
@@ -342,6 +355,14 @@ neural networks. It cannot resolve a marginal gain of 0.02 to 0.05 beyond what B
 narrow is unlikely under the second noise source, so `inconclusive` is the likelier verdict than
 `not supported`. Eleven seeds at every refit would cost about 14 GPU-process-hours.
 
+**The winter 2024-25 replicate is a pre-registered secondary readout, outside the verdict.** The
+three arms are refitted at the refits 2024-12 to 2025-03 with 3 seeds each (36 fits), and the same
+contrasts are read at 95% as descriptive numbers. The replicate adds one winter of scored rows (4
+cold snaps in the ERA5 census) to the single winter of the primary readings. With 3 seeds at 4
+refits its minimum detectable effect is larger than the primary readings', roughly by the factor
+that the MDE table gives between 6 and 3 seeds (about 1.2), so a replicate that agrees in sign with
+the primary readings is evidence of direction only. The replicate cannot change the verdict.
+
 **Pre-registered descriptive readings decide nothing:** cold-snap onset (the first 3 days of a run
 of at least 3 days with a Primary's ERA5 daily mean at or below 3 degrees C), long cold snaps (all
 days of such runs of at least 5 days), unusually cold days (a daily mean at least 3 K below `C`),
@@ -368,19 +389,26 @@ needed. The change stops at the maintainer.
 
 ## Compute, disk, and memory
 
-**The plan needs about 8.9 GPU-process-hours including the smoke test, inside the brief's 6 to
-10.** Experiment 735 part 2 ran 96 full three-stage fits in 4.78 GPU-process-hours, 3.0 minutes per
-fit. Allowing about 6% for the wider encoder input and the column build gives 3.2 minutes per fit.
-The 162 fits (3 arms times 5 refits times 9 seeds, plus 3 arms times 3 refits times 3 seeds) take
-8.6 hours, and the smoke test about 0.3. The phase runner stops at 9.5 GPU-process-hours and asks.
-No stored fit is reused, because every arm re-pre-trains.
+**The plan needs about 12.0 GPU-process-hours including the replicate, the replay fit, and the smoke
+test, and the stop line is 13.0.** Experiment 735 part 2 ran 96 full three-stage fits in 4.78
+GPU-process-hours, 3.0 minutes per fit. The wider encoder input and the column build add about 6%,
+and the longer ENS window adds about 0.2 minutes to each fit of the four refits that use it, which
+gives 3.5 minutes per fit on average. The 162 primary fits take 9.5 hours, the 36 replicate fits
+2.1 hours, the replay fit 0.06 hours, and the smoke test about 0.3 hours (the manager's estimate
+for the replicate alone was 2.6 hours). The estimate is 12.0 hours, and the phase runner stops at
+13.0 hours (the estimate plus 8%) and asks. No stored fit is reused, because every arm
+re-pre-trains.
 
 - **GPU slot request:** two GPU processes at once, each capped at 12 GB of GPU memory, on cores 24
-  to 29, for about 4.5 hours of wall time. Each process runs under `systemd-run --user --scope -p
+  to 29, for about 6 hours of wall time. Each process runs under `systemd-run --user --scope -p
   MemoryMax=16G -p MemorySwapMax=0 -p OOMPolicy=continue`, with one BLAS thread and `taskset`.
-- **Disk:** about 2.4 GB in the experiment's data folder (2.1 GB of fits at the 13 MB per fit that
-  experiment 735 part 2 used, 0.2 GB of feature tables, 0.1 GB of score cells); the request is 3 GB
-  of the 163 GB free.
+- **Disk:** about 7 GB in the experiment's data folder, of the 155 GB free on a disk that is 92%
+  full. The 198 fits and the replay fit take 2.7 GB (13.5 MB per fit, measured on experiment 735
+  part 2), the feature tables 1.7 GB (the run tables are 1.6 GB, not the 0.2 GB that an earlier
+  draft stated), experiment 437's trailing tables for the longer window 1.1 GB, the expected-input
+  cache of the longer window about 1 GB (not yet measured), and the score cells 0.3 GB. Stored
+  files stay lean: one parquet of forecasts and one set of weights per fit, loss histories as small
+  JSON files, and no copy of the merged raw rows (a reader merges the two sources on the fly).
 - **Peak memory:** 7 GB per fit process (experiment 731 measured 6.8 GB) and about 3 GB for the
   scorer, which streams one fit at a time. The column build runs on the CPU first, under a 16 GB
   cap.
@@ -396,7 +424,8 @@ GPU-hours stop line, review markers, and script hashes. The full 8 months replac
 as the stop rule requires. No data is simulated, and no generator is shown.
 
 **Stored predictions reused:** experiment 704's arm-B forecasts (`arms/drop`, refits 2025-11,
-2026-02, 2026-04, and 2026-06, seeds 0 to 2) for the replay gate and the `stored` row; experiment
+2026-02, 2026-04, and 2026-06, seeds 0 to 2) for the replay gate (2026-02, seed 0) and the `stored` row;
+experiment
 677's `k1_5w_sp1` forecasts; the manual heuristic, climatology, and BG2 rows of experiment 677's
 joint pass; experiment 735 part 2's score cells for the power calculation only.
 
@@ -430,16 +459,16 @@ finite values in every stage, `t_anom` below -3 K on the January 2026 rows, `sea
 on the first cold day of 2025-26, and THP's columns differing from TH's. It prints one example row
 per stage, scores the validation week only, and times a fit for the GPU-hours check.
 
-**The replay gate compares R1 with experiment 704's stored arm-B forecasts in 2026-02 at a tolerance
-of 1e-5 of capacity.** If R1 misses the tolerance, the runner stops, a session diagnoses the
-difference between the two code paths, and no fit runs until R1 reproduces the stored forecasts or
-the manager approves a looser tolerance with the reason written down.
+**The replay gate compares a fit of R1 on network v1's own window with experiment 704's stored
+arm-B forecast in 2026-02 at a tolerance of 1e-5 of capacity.** The gate fit uses seed 0, the
+730-day window, and experiment 677's own inputs, and writes under the experiment's `gate` folder.
+The arms of the long run skip the gate, because they cannot reproduce a stored forecast by design.
+If the gate fit misses the tolerance, the runner stops, a session diagnoses the difference between
+the two code paths, and no fit of the long run starts until the gate fit reproduces the stored
+forecast or the manager approves a looser tolerance with the reason written down.
 
 ## Open questions for the manager
 
-1. **GPU slot:** 8.9 GPU-process-hours, two processes, stop line 9.5.
-2. **ENS window:** filling network v1's 730-day ENS window from experiment 707's back-fill would add
-   winter 2023-24 (2 long snaps) to the ENS stages of refits 2025-11 to 2026-02, at the cost of a
-   changed reference and no replay gate. The plan keeps network v1's window.
-3. **A second winter:** a descriptive replicate of R1 and TH at refits 2024-12 to 2025-03 would add
-   winter 2024-25 to the scored rows, for about 2.6 more GPU-process-hours.
+1. **GPU slot:** 12.0 GPU-process-hours, two processes, stop line 13.0.
+2. **Decided and applied:** the longer ENS window for every arm, the replay fit on network v1's own
+   window, and the winter 2024-25 replicate as a secondary readout.
