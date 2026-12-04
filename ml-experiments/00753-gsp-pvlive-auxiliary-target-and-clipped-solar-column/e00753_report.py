@@ -29,6 +29,10 @@ The decision rule (front matter of the experiment's `result.md`):
 Secondary contrasts (series 27, all leads, each lead band, the 09:00 to 15:30 UTC valid-time band,
 all 12 months) are descriptive: their intervals hold the data variance only.
 
+In smoke mode (`E753_SMOKE=1`) the report reads the smoke run's scores (fold 2026-03, seeds 0 and
+9, validation rows), accepts whatever origin-month blocks they hold, and prints a banner saying that
+every number is smoke-only.
+
 Usage: python e00753_report.py [--resamples 20000]
 """
 
@@ -92,7 +96,7 @@ def losses() -> pl.LazyFrame:
 
 def minute_of_day() -> pl.Expr:
     """Return a row's valid time as minutes after midnight UTC."""
-    return pl.col("valid_time").dt.hour() * 60 + pl.col("valid_time").dt.minute()
+    return pl.col("valid_time").dt.hour().cast(pl.Int32) * 60 + pl.col("valid_time").dt.minute()
 
 
 SLICES: Final[dict[str, pl.Expr]] = {
@@ -128,6 +132,8 @@ def paired_blocks(*, a: str, b: str, series: int, keep: pl.Expr) -> dict[str, An
         .collect()
         .pivot(on="model", index=ROW_KEYS, values="crps13")
     )
+    if frame.is_empty():
+        return {"months": [], "totals": np.zeros(0), "counts": np.zeros(0)}
     if frame.select(pl.col(a).is_null().sum() + pl.col(b).is_null().sum()).item():
         msg = f"{a} and {b} hold different rows at series {series}"
         raise ValueError(msg)
@@ -226,7 +232,7 @@ def primary_contrast(*, arm: str, series: int, n_resamples: int) -> dict[str, An
     """
     keep = SLICES["primary rows, selection months"]
     blocks = paired_blocks(a=f"{arm}_avg", b="C_avg", series=series, keep=keep)
-    if tuple(blocks["months"]) != SELECTION_MONTHS:
+    if not mine.is_smoke() and tuple(blocks["months"]) != SELECTION_MONTHS:
         msg = f"the primary scope holds the blocks {blocks['months']}"
         raise ValueError(msg)
     total = float(blocks["counts"].sum())
@@ -246,7 +252,7 @@ def primary_contrast(*, arm: str, series: int, n_resamples: int) -> dict[str, An
         t_se**2 + seed_variance
     )
     pairs = []
-    for seed in mine.SEEDS:
+    for seed in mine.active_seeds():
         pair = paired_blocks(a=f"{arm}_seed_{seed}", b=f"C_seed_{seed}", series=series, keep=keep)
         pairs.append(float(pair["totals"].sum() / pair["counts"].sum()))
     below = sum(p < 0 for p in pairs)
@@ -375,7 +381,7 @@ def print_primary(*, c: dict[str, Any]) -> None:
         f"t interval (7 df) [{c['t_interval_7df'][0]:+.4f}, {c['t_interval_7df'][1]:+.4f}]"
     )
     print(
-        f"  seed pairs below zero: {c['pairs_below_zero']} of 10; pairs "
+        f"  seed pairs below zero: {c['pairs_below_zero']} of {len(c['seed_pairs'])}; pairs "
         f"{[round(p, 4) for p in c['seed_pairs']]}"
     )
     print(
@@ -392,9 +398,9 @@ def validation_losses(*, arm: str) -> dict[str, Any]:
     out: dict[str, dict[str, float]] = {}
     for stage in ("pretrain", "step2", "finetune"):
         out[stage] = {}
-        for month in mine.MONTHS:
+        for month in mine.active_months():
             values = []
-            for seed in mine.SEEDS:
+            for seed in mine.active_seeds():
                 path = work / stage / f"{month}_s{seed}.json"
                 if path.exists():
                     values.append(float(json.loads(path.read_text())["best_val"]))
@@ -419,6 +425,10 @@ def edge_section() -> dict[str, Any]:
 
 def run(*, n_resamples: int) -> None:
     """Print every number and write `headline.json`."""
+    if mine.is_smoke():
+        print(
+            "SMOKE RUN: validation rows, fold 2026-03, seeds 0 and 9; every number is smoke-only."
+        )
     meta = json.loads((root() / "scores" / "meta.json").read_text())
     capacity = {int(s): float(c) for s, c in meta["capacity_mw"].items()}
     headline: dict[str, Any] = {
@@ -476,7 +486,7 @@ def run(*, n_resamples: int) -> None:
             frame=table.filter(
                 pl.col("model").is_in(
                     [
-                        *[f"{m}_seed_{s}" for m in ("C", "X", "S") for s in mine.SEEDS],
+                        *[f"{m}_seed_{s}" for m in ("C", "X", "S") for s in mine.active_seeds()],
                         *MODELS_ABSOLUTE,
                     ]
                 )

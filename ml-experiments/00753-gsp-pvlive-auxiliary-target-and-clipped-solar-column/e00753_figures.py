@@ -24,6 +24,10 @@ charts into `docs/ml-experiments/00753-gsp-pvlive-auxiliary-target-and-clipped-s
 Series 27 and 28 are grid supply points (substations), not generators, so the charts name them and
 put calendar dates on the axes. PV_Live is public data.
 
+In smoke mode (`E753_SMOKE=1`) the figures read the smoke run's scores, use validation dates (the
+example origins and clip-chart days of `SMOKE_DATES`), and write into `<top root>/figures/`, never
+into the docs folder.
+
 Usage: python e00753_figures.py [--winter-origin 2026-01-14] [--summer-origin 2026-06-10]
     [--sunny-day 2026-06-10] [--cloudy-day 2026-05-12] [--loss-fold 2026-03] [--out DIR]
 """
@@ -72,16 +76,43 @@ GREY: Final[str] = "#9A9A9A"
 DAY_MEDIANS: Final[tuple[str, ...]] = ("C", "X", "S")
 
 
+FULL_DATES: Final[dict[str, str]] = {
+    "winter": "2026-01-14",
+    "summer": "2026-06-10",
+    "sunny": "2026-06-10",
+    "cloudy": "2026-05-12",
+}
+"""The test-month dates of the examples (the origin days, and the days of the clip charts)."""
+SMOKE_DATES: Final[dict[str, str]] = {
+    "winter": "2024-12-04",
+    "summer": "2025-05-21",
+    "sunny": "2025-05-22",
+    "cloudy": "2025-05-20",
+}
+"""Dates that the smoke run's validation forecasts hold (origins run in weeks from 2024-06-17)."""
+
+
+def smoke_out() -> Path:
+    """Return the smoke run's figure folder, under its scratch root."""
+    return mine.top_root() / "figures"
+
+
 def parse_args() -> argparse.Namespace:
     """Parse the command line."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--winter-origin", default="2026-01-14")
-    parser.add_argument("--summer-origin", default="2026-06-10")
-    parser.add_argument("--sunny-day", default="2026-06-10")
-    parser.add_argument("--cloudy-day", default="2026-05-12")
-    parser.add_argument("--loss-fold", default="2026-03")
-    parser.add_argument("--out", type=Path, default=DOCS)
-    return parser.parse_args()
+    smoke = mine.is_smoke()
+    dates = SMOKE_DATES if smoke else FULL_DATES
+    parser.add_argument("--winter-origin", default=dates["winter"])
+    parser.add_argument("--summer-origin", default=dates["summer"])
+    parser.add_argument("--sunny-day", default=dates["sunny"])
+    parser.add_argument("--cloudy-day", default=dates["cloudy"])
+    parser.add_argument("--loss-fold", default=mine.SMOKE_MONTH if smoke else "2026-03")
+    parser.add_argument("--out", type=Path, default=smoke_out() if smoke else DOCS)
+    args = parser.parse_args()
+    if smoke and args.out.resolve() == DOCS.resolve():
+        msg = "smoke mode must not write into the docs folder"
+        raise ValueError(msg)
+    return args
 
 
 def save(*, chart: alt.TopLevelMixin, out: Path, name: str) -> None:
@@ -123,30 +154,40 @@ def headline_contrast(*, headline: dict[str, Any]) -> alt.TopLevelMixin:
                 "upper": body["upper"],
             }
         )
-    base = alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
     y = alt.Y("arm:N", title=None, sort=list(ARM_LABEL.values()))
-    interval = base.mark_rule(strokeWidth=3, color=ocf_theme.BRAND_ORANGE, aria=False).encode(  # ty: ignore[unresolved-attribute]
-        y=y,
-        x=alt.X(
-            "lower:Q",
-            title="CRPS minus the control's (points of capacity; below 0 is better)",
-        ),
-        x2="upper:Q",
-    )
-    point = base.mark_point(filled=True, size=80, color="#222222", aria=False).encode(  # ty: ignore[unresolved-attribute]
-        y=y, x="point:Q"
-    )
-    zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#666666", aria=False).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
-    )  # ty: ignore[unresolved-attribute]
-    size = (
-        alt.Chart(pl.DataFrame({"x": [-0.05]}))  # ty: ignore[unresolved-attribute]
-        .mark_rule(color="#666666", strokeDash=[4, 3], aria=False)
-        .encode(x="x:Q")
-    )
-    layered = alt.layer(interval, point, zero, size).properties(width=PLOT_WIDTH, height=90)
+    zero_frame = pl.DataFrame({"x": [0.0]})
+    size_frame = pl.DataFrame({"x": [headline["size_points"]]})
+    panels = []
+    for label in SERIES_LABEL.values():
+        base = alt.Chart(pl.DataFrame([r for r in rows if r["series"] == label]))  # ty: ignore[unresolved-attribute]
+        interval = base.mark_rule(strokeWidth=3, color=ocf_theme.BRAND_ORANGE, aria=False).encode(  # ty: ignore[unresolved-attribute]
+            y=y,
+            x=alt.X(
+                "lower:Q",
+                title="CRPS minus the control's (points of capacity; below 0 is better)",
+            ),
+            x2="upper:Q",
+        )
+        point = base.mark_point(filled=True, size=80, color="#222222", aria=False).encode(  # ty: ignore[unresolved-attribute]
+            y=y, x="point:Q"
+        )
+        zero = (
+            alt.Chart(zero_frame)  # ty: ignore[unresolved-attribute]
+            .mark_rule(color="#666666", aria=False)
+            .encode(x="x:Q")
+        )
+        size = (
+            alt.Chart(size_frame)  # ty: ignore[unresolved-attribute]
+            .mark_rule(color="#666666", strokeDash=[4, 3], aria=False)
+            .encode(x="x:Q")
+        )
+        panels.append(
+            alt.layer(interval, point, zero, size).properties(
+                width=PLOT_WIDTH, height=90, title=label
+            )
+        )
     return (
-        layered.facet(row=alt.Row("series:N", title=None, sort=list(SERIES_LABEL.values())))
+        alt.vconcat(*panels, spacing=25)
         .resolve_scale(x="shared")
         .properties(
             title=alt.Title(
@@ -239,13 +280,13 @@ def crps_by_lead(*, headline: dict[str, Any]) -> alt.TopLevelMixin:
 
 def read_day(*, model: str, series: int, origin: datetime, capacity: float) -> pl.DataFrame:
     """Return one origin's 10-seed quantile average of one model, in MW."""
-    month = origin.strftime("%Y-%m")
+    month = mine.SMOKE_MONTH if mine.is_smoke() else origin.strftime("%Y-%m")
     columns_q = ["q05", "q20", "q50", "q80", "q95"]
     frames = [
         score.read_window(path=score.model_dir(model=model) / f"{month}_s{seed}.parquet").filter(
             pl.col("time_series_id") == series, pl.col("power_fcst_init_time") == origin
         )
-        for seed in mine.SEEDS
+        for seed in mine.active_seeds()
     ]
     return (
         pl.concat(frames)
@@ -477,7 +518,7 @@ def aux_loss_history(*, fold: str) -> alt.TopLevelMixin:
     """Return arm X's auxiliary validation loss in pre-training, one line per seed."""
     folder = mine.arm_dir(arm="X") / "arm_R" / "work" / mine.GROUP / "loss_history" / "pretrain"
     rows, constants = [], []
-    for seed in mine.SEEDS:
+    for seed in mine.active_seeds():
         body = json.loads((folder / f"{fold}_s{seed}.json").read_text())
         rows += [
             {"seed": seed, "epoch": e["epoch"], "loss": e["aux_val"]}
@@ -516,7 +557,7 @@ def loss_histories(*, fold: str) -> alt.TopLevelMixin:
     rows = []
     for arm in ("X", "S"):
         folder = mine.arm_dir(arm=arm) / "arm_R" / "work" / mine.GROUP / "loss_history" / "finetune"
-        for seed in mine.SEEDS:
+        for seed in mine.active_seeds():
             body = json.loads((folder / f"{fold}_s{seed}.json").read_text())
             for e in body["epochs"]:
                 rows.append(

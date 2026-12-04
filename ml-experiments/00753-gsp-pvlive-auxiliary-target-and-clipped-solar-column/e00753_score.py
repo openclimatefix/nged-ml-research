@@ -31,6 +31,12 @@ pinball loss over the 13 delivery levels, times 100. A row is a *primary row* wh
 - `edge/{month}.parquet`: the window-edge changes of the median (experiment 742's statistic).
 - `meta.json`: capacities, row counts per fold, and the results of the checks.
 
+Smoke mode (`E753_SMOKE=1`, see `e00753_common.py`) reads the validation forecasts
+(`seed_preds13_val`) of fold 2026-03, seeds 0 and 9, of arms X and S and of the smoke run's own arm
+R, which stands in for the control. It scores every validation row, skips the baselines (the
+stored ones cover only test rows), and skips the checks that tie a fold to its test month. Its
+numbers exist to run the code and mean nothing else.
+
 Usage: python e00753_score.py [--months ...] [--seeds ...]
 """
 
@@ -83,10 +89,21 @@ def root() -> Path:
 
 
 def model_dir(*, model: str) -> Path:
-    """Return the folder of a model's 13-level forecasts."""
+    """Return the folder of a model's 13-level forecasts.
+
+    In smoke mode the control is the smoke run's arm R, and every folder holds validation rows.
+    """
+    if mine.is_smoke():
+        arm = mine.SMOKE_CONTROL_ARM if model == "C" else model
+        return mine.seed_dir(arm=arm, validation=True)
     if model == "C":
         return mine.E750_SEED_PREDS13
     return mine.seed_dir(arm=model)
+
+
+def active_baselines() -> tuple[str, ...]:
+    """Return the scored baselines: none in smoke mode, which holds no validation baselines."""
+    return () if mine.is_smoke() else BASELINES
 
 
 def check_roots() -> None:
@@ -206,7 +223,7 @@ def load_fold(*, month: str, seeds: tuple[int, ...], truth: pl.DataFrame) -> Fol
             assert_same_rows(reference=reference, other=frame, what=f"{month} {model} seed {seed}")
     keys = reference.select(KEYS).with_row_index("row")
     wrong_month = keys.filter(pl.col("power_fcst_init_time").dt.strftime("%Y-%m") != month).height
-    if wrong_month:
+    if wrong_month and not mine.is_smoke():
         msg = f"{month}: {wrong_month} rows have an origin outside the fold's month"
         raise k740.IsolationError(msg)
     selected = keys.filter(pl.col("valid_time") < SELECTION_END_UTC).height
@@ -228,7 +245,7 @@ def load_fold(*, month: str, seeds: tuple[int, ...], truth: pl.DataFrame) -> Fol
             int((np.diff(q[i], axis=1) < 0).any(axis=1).sum()) for i in range(len(seeds))
         ]
     baselines = {}
-    for name in BASELINES:
+    for name in active_baselines():
         base = read_window(path=mine.E740_BASELINES / name / f"{month}.parquet")
         aligned = keys.join(base, on=KEYS, how="left", validate="1:1").sort("row")
         baselines[name] = aligned.select(mine.DELIVERY_COLUMNS).to_numpy().astype(np.float64)
@@ -456,13 +473,14 @@ def score(*, months: list[str], seeds: tuple[int, ...]) -> None:
     before = k740.shared_listing()
     truth, capacity = truth_and_capacity()
     meta: dict[str, Any] = {
+        "smoke": mine.is_smoke(),
         "seeds": list(seeds),
         "months": months,
         "capacity_mw": capacity,
         "models": list(MODELS),
         "selection_end": mine.SELECTION_END,
         "primary_max_lead_days": PRIMARY_MAX_DAYS,
-        "control": str(mine.E750_SEED_PREDS13),
+        "control": str(model_dir(model="C")),
         "folds": {},
     }
     for month in months:
@@ -500,8 +518,8 @@ def score(*, months: list[str], seeds: tuple[int, ...]) -> None:
 def main() -> None:
     """Parse the arguments and run the scorer under the failure guard."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--months", nargs="+", default=list(mine.MONTHS))
-    parser.add_argument("--seeds", nargs="+", type=int, default=list(mine.SEEDS))
+    parser.add_argument("--months", nargs="+", default=list(mine.active_months()))
+    parser.add_argument("--seeds", nargs="+", type=int, default=list(mine.active_seeds()))
     args = parser.parse_args()
     seeds = tuple(args.seeds)
     raise SystemExit(

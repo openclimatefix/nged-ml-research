@@ -31,6 +31,9 @@ in MW; "reading minus median" is the sign of the error in check 1 and 6.
    each arm minus the control on primary selection rows, with a month-block 95% interval (data
    variance only), and whether its sign agrees with the CRPS contrast's.
 
+In smoke mode (`E753_SMOKE=1`) the readouts run once on the validation forecasts of fold 2026-03,
+seeds 0 and 9, and the baselines are left out; every number is smoke-only.
+
 Usage: python e00753_checks.py [--resamples 20000]
 """
 
@@ -454,7 +457,7 @@ def print_accumulated(*, acc: Accumulator) -> dict[str, Any]:
     for scope in SCOPE_NAMES:
         emit(f"\n=== Check 3: smoothness, {scope} ===")
         for series in mine.SERIES:
-            for name in (*MODEL_NAMES, *score.BASELINES, "observed"):
+            for name in (*MODEL_NAMES, *score.active_baselines(), "observed"):
                 d2_sum, d2_n, steps, origins = acc.smooth[(scope, series, name)]
                 body = {
                     "mean_abs_second_difference": d2_sum / d2_n if d2_n else None,
@@ -574,10 +577,10 @@ def run(*, n_resamples: int) -> None:
     """Compute and print every readout, and write the JSON and the text log."""
     started = time.monotonic()
     score.check_roots()
-    seeds = tuple(mine.SEEDS)
+    seeds = tuple(mine.active_seeds())
     truth, capacity = score.truth_and_capacity()
     acc = Accumulator()
-    for month in mine.MONTHS:
+    for month in mine.active_months():
         fold = score.load_fold(month=month, seeds=seeds, truth=truth)
         fold_checks(month=month, fold=fold, seeds=seeds, acc=acc, capacity=capacity)
         print(f"read {month}", flush=True)

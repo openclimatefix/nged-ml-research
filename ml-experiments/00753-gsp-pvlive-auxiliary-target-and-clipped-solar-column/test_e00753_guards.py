@@ -475,3 +475,92 @@ def test_torch_load_factor_u_equals_the_numpy_reference() -> None:
         sw_std=std,
     ).numpy()
     assert np.allclose(actual, expected, atol=1e-9)
+
+
+# --- the smoke mode of the scoring stages --------------------------------------------------------
+
+
+def test_smoke_mode_reads_validation_forecasts_of_the_smoke_arms(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """In smoke mode the control is the smoke arm R and every folder holds validation rows."""
+    score = importlib.import_module("e00753_score")
+    monkeypatch.setenv("E753_ROOT", str(tmp_path))
+    monkeypatch.delenv(mine.SMOKE_ENV, raising=False)
+    assert mine.active_months() == mine.MONTHS
+    assert mine.active_seeds() == mine.SEEDS
+    assert score.model_dir(model="C") == mine.E750_SEED_PREDS13
+    assert score.model_dir(model="X") == mine.seed_dir(arm="X")
+    assert score.active_baselines() == score.BASELINES
+    monkeypatch.setenv(mine.SMOKE_ENV, "1")
+    assert mine.active_months() == ("2026-03",)
+    assert mine.active_seeds() == (0, 9)
+    assert score.active_baselines() == ()
+    for model in ("X", "S"):
+        assert score.model_dir(model=model) == mine.seed_dir(arm=model, validation=True)
+    control = score.model_dir(model="C")
+    assert control == mine.seed_dir(arm="R", validation=True)
+    assert control.parts[-2] == "seed_preds13_val"
+    assert tmp_path.resolve() in control.parents
+    assert mine.E750_NAME not in str(control)
+
+
+def test_smoke_mode_refuses_the_experiments_own_data_folder(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A smoke run without a scratch root, or on the data folder, raises."""
+    monkeypatch.setenv(mine.SMOKE_ENV, "1")
+    monkeypatch.delenv("E753_ROOT", raising=False)
+    with pytest.raises(mine.GateError):
+        mine.top_root()
+    monkeypatch.setenv("E753_ROOT", str(mine.DATA_DIR))
+    with pytest.raises(mine.GateError):
+        mine.top_root()
+    monkeypatch.setenv("E753_ROOT", str(tmp_path))
+    assert mine.top_root() == tmp_path.resolve()
+
+
+def test_smoke_mode_accepts_only_the_code_review_marker(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Smoke mode needs `code_review.json` to exist, ignores its hashes, and refuses later markers."""
+    monkeypatch.setattr(mine, "REVIEWS_DIR", tmp_path)
+    monkeypatch.setenv("E753_ROOT", str(tmp_path / "root"))
+    monkeypatch.setenv(mine.SMOKE_ENV, "1")
+    with pytest.raises(mine.GateError, match="missing"):
+        mine.require_marker(marker="code_review", script="e753/e00753_score.py")
+    (tmp_path / "code_review.json").write_text('{"scripts": {"e753/e00753_score.py": "stale"}}')
+    mine.require_marker(marker="code_review", script="e753/e00753_score.py")
+    (tmp_path / "fixed_code_review.json").write_text('{"scripts": {}}')
+    with pytest.raises(mine.GateError, match="smoke mode may use only"):
+        mine.require_marker(marker="fixed_code_review", script="e753/e00753_score.py")
+    monkeypatch.delenv(mine.SMOKE_ENV)
+    with pytest.raises(mine.GateError, match="changed since the review"):
+        mine.require_marker(marker="code_review", script="e753/e00753_score.py")
+
+
+def test_smoke_figures_never_write_the_docs_folder(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Smoke mode's figure folder is under the scratch root, and `--out` cannot name the docs."""
+    figures = importlib.import_module("e00753_figures")
+    monkeypatch.setenv("E753_ROOT", str(tmp_path))
+    monkeypatch.setenv(mine.SMOKE_ENV, "1")
+    monkeypatch.setattr(sys, "argv", ["e00753_figures.py"])
+    args = figures.parse_args()
+    assert args.out == tmp_path.resolve() / "figures"
+    assert args.loss_fold == mine.SMOKE_MONTH
+    assert args.winter_origin == figures.SMOKE_DATES["winter"]
+    monkeypatch.setattr(sys, "argv", ["e00753_figures.py", "--out", str(figures.DOCS)])
+    with pytest.raises(ValueError, match="docs folder"):
+        figures.parse_args()
+    monkeypatch.delenv(mine.SMOKE_ENV)
+    monkeypatch.setattr(sys, "argv", ["e00753_figures.py"])
+    assert figures.parse_args().out == figures.DOCS
+
+
+def test_minute_of_day_does_not_overflow() -> None:
+    """The report's minute of the day counts to 1,439 (an 8-bit hour times 60 would wrap)."""
+    report = importlib.import_module("e00753_report")
+    frame = pl.DataFrame({"valid_time": [datetime(2026, 3, 1, 12, 30, tzinfo=UTC)]})
+    assert frame.select(m=report.minute_of_day())["m"].to_list() == [750]

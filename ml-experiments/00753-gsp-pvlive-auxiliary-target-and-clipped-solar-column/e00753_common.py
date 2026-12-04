@@ -21,6 +21,12 @@ Each `reviews/<marker>.json` holds the body `python e00753_common.py hashes` pri
 `reviews/e740/<marker>.json` holds the body experiment 740's `python e00740_common.py hashes`
 prints, which experiment 740's scripts check through `e00753_run740.py`.
 
+Smoke mode (`E753_SMOKE=1`, set by `run_score.sh --smoke`) runs the scorer, the report, the checks,
+and the figures once on validation forecasts under a scratch `E753_ROOT`, for fold 2026-03 and seeds
+0 and 9. It needs only `reviews/code_review.json` to exist (its hashes are not compared, because
+the smoke run edits scripts after that review) and refuses every other marker and the experiment's
+own data folder, so it can never write a number that a verdict reads.
+
 Usage: `python e00753_common.py hashes` prints the review-marker body;
 `python e00753_common.py require MARKER SCRIPT` exits 5 if the marker is missing or stale.
 """
@@ -125,6 +131,19 @@ PVLIVE_MARKET: Final[Path] = (
 )
 """PV_Live half-hours from 2019 (start-labelled), fetched by the market download."""
 
+SMOKE_ENV: Final[str] = "E753_SMOKE"
+"""The environment variable (set to `1`) that switches the scoring stages to smoke mode."""
+SMOKE_MONTH: Final[str] = "2026-03"
+"""The one fold the smoke run holds."""
+SMOKE_SEEDS: Final[tuple[int, ...]] = (0, 9)
+"""The seeds the smoke run holds."""
+SMOKE_CONTROL_ARM: Final[str] = "R"
+"""The smoke run's control: its own arm R (experiment 750's stored forecasts are never read)."""
+SMOKE_MARKER: Final[MarkerType] = "code_review"
+"""The only marker a smoke run may use."""
+VALIDATION_SUBDIR: Final[str] = "seed_preds13_val"
+"""The folder of validation-row forecasts at 13 levels, beside `seed_preds13` (test rows)."""
+
 MISSING_MARKER_EXIT: Final[int] = 5
 FAILED_EXIT: Final[int] = 3
 GATE_FAILED_EXIT: Final[int] = 4
@@ -138,10 +157,33 @@ class GateError(k740.GateError):
     """
 
 
+def is_smoke() -> bool:
+    """Return whether the scoring stages run in smoke mode (`E753_SMOKE=1`)."""
+    return os.environ.get(SMOKE_ENV) == "1"
+
+
+def active_months() -> tuple[str, ...]:
+    """Return the folds the scoring stages read: the smoke fold in smoke mode, else `MONTHS`."""
+    return (SMOKE_MONTH,) if is_smoke() else MONTHS
+
+
+def active_seeds() -> tuple[int, ...]:
+    """Return the seeds the scoring stages read: the smoke seeds in smoke mode, else `SEEDS`."""
+    return SMOKE_SEEDS if is_smoke() else SEEDS
+
+
 def top_root() -> Path:
-    """Return the folder that holds the arms: `E753_ROOT`, or the experiment's data folder."""
+    """Return the folder that holds the arms: `E753_ROOT`, or the experiment's data folder.
+
+    Raises:
+        GateError: In smoke mode, if `E753_ROOT` is unset or is the experiment's data folder.
+    """
     override = os.environ.get("E753_ROOT")
-    return Path(override).resolve() if override else DATA_DIR
+    root = Path(override).resolve() if override else DATA_DIR
+    if is_smoke() and (override is None or root == DATA_DIR.resolve()):
+        msg = "smoke mode needs E753_ROOT set to a scratch folder, not the experiment's data folder"
+        raise GateError(msg)
+    return root
 
 
 def arm_dir(*, arm: str) -> Path:
@@ -149,9 +191,16 @@ def arm_dir(*, arm: str) -> Path:
     return top_root() / arm
 
 
-def seed_dir(*, arm: str) -> Path:
-    """Return the folder of an arm's forecasts at 13 levels (one Parquet file per month and seed)."""
-    return arm_dir(arm=arm) / "arm_R" / "work" / GROUP / "seed_preds13" / TAG
+def seed_dir(*, arm: str, validation: bool = False) -> Path:
+    """Return the folder of an arm's forecasts at 13 levels (one Parquet file per month and seed).
+
+    Args:
+        arm: The arm.
+        validation: Whether to return the folder of the validation rows' forecasts instead of the
+            test rows' (smoke mode reads only the validation rows).
+    """
+    subdir = VALIDATION_SUBDIR if validation else "seed_preds13"
+    return arm_dir(arm=arm) / "arm_R" / "work" / GROUP / subdir / TAG
 
 
 def reviews_dir() -> Path:
@@ -183,9 +232,17 @@ def require_marker(*, marker: MarkerType, script: str) -> None:
             asking script is not in the marker.
     """
     path = REVIEWS_DIR / f"{marker}.json"
+    if is_smoke() and marker != SMOKE_MARKER:
+        msg = f"smoke mode may use only the {SMOKE_MARKER} marker, not {marker}"
+        raise GateError(msg)
     if not path.exists():
         msg = f"review marker {path} is missing; this phase waits for its review"
         raise GateError(msg)
+    if is_smoke():
+        print(
+            f"review marker {marker} found; smoke mode does not compare script hashes", flush=True
+        )
+        return
     recorded: dict[str, str] = json.loads(path.read_text())["scripts"]
     now = script_hashes()
     changed = sorted(n for n in recorded if recorded[n] != now.get(n))
