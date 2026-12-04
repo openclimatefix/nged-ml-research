@@ -63,8 +63,12 @@ decision_rule: >-
   estimate is at most -0.02 (the demand-v2 minimum gain for a new input), and the seed-mean
   difference is negative in at least two thirds of the refit months that hold the slice and in at
   least two thirds of the fits. A reading wholly above zero is harm. No-harm condition per group
-  (used in the verdict): TH minus R1 on all rows of the 8 months, demand-v2 month-block bootstrap,
-  95% interval not wholly above zero. The protocol's stricter test (one-sided 95% upper bound at
+  (used in the verdict): TH minus R1 on all rows of the 8 months, read with the same two-level
+  bootstrap (refit months, then seeds, then 7-day blocks) at 95%, interval not wholly above zero.
+  This reading does not use demand-v2's month-block bootstrap, because that bootstrap resamples
+  months only and treats each month's seed mean as one fixed forecast. Retraining noise of about
+  0.05 points is as large as the effect sought, so an interval that ignores it would be too narrow
+  and would grant no-harm too easily. The protocol's stricter test (one-sided 95% upper bound at
   most +0.02, with the q01 and q99 pinball tails within +0.05) is left for the adoption step,
   because a truly neutral TH would pass it only about 35% of the time with this plan's noise and
   about 23% of the time with the seed noise of experiment 735's SKE-R1 contrast. Placebo: THP minus
@@ -234,9 +238,10 @@ Open-Meteo's archives) are not used, because the network v1 serving path reads E
 as experiment 569's `Extras.fit` does for B1, and a missing value reads 0 after standardising.
 
 **A leakage test runs before any fit and must pass bit for bit.** Both parts read the same frozen
-climatology table `C`, which neither part rebuilds. For 10,000 random rows of the ENS stages,
-spread over every fold, the first part rebuilds the 16 columns after deleting every run initialised
-after the row's run and all ERA5, and requires identical values. For 10,000 stage 1 rows, the second
+climatology table `C`, which neither part rebuilds. For 10,000 random rows of the ENS stages, from
+runs between 2022-11-01 and 2026-06-30 and spread over every fold, the first part rebuilds the 16
+columns after deleting every run initialised after the row's run and all ERA5, and requires
+identical values. For 10,000 stage 1 rows, the second
 part sets ERA5 after the valid time to missing and requires identical values. The test also asserts
 that the climatology window ends on 2024-03-31 and that the feature module reads no power.
 
@@ -277,7 +282,11 @@ winter 2023-24 (2 long cold snaps) to the ENS stages. The refits 2026-03 to 2026
 v1's 730-day window and its own rows. The replicate refits 2024-12 to 2025-03 use the 730 days
 before the refit, which reach back into the back-fill as well. The back-fill rows have the 46
 columns of the main rows, and the 14 B1 columns of those rows come from experiment 437's tables,
-which this experiment rebuilds for the longer window with the two CAMS columns at zero.
+which this experiment rebuilds for the longer window with the two CAMS columns at zero. The refits
+that keep the 730-day window and the replay gate read experiment 704's `drop` tables (also CAMS at
+zero), and the pre-training rows of every arm carry 0.0 in both columns, as experiment 704's `drop`
+arm does. Stage 1 asserts that its B1 statistics equal the ones experiment 704 stored for the
+months it stored them (2025-11, 2026-02, 2026-04, and 2026-06).
 
 **R1 on the longer window is not a replay of network v1, so the control is R1 and the replay gate is
 a separate small fit.** Experiment 707 found window-length effects of 0.03 to 0.08 points, the size
@@ -372,12 +381,22 @@ dates. Every metric table adds q01, q05, q95, and q99 coverage and pinball loss,
 coverage, twCRPS, the avoidable-curtailment cost at the six signed-MW Primaries, and the four
 load-shift scenarios that demand-v2 requires.
 
+**Three of those metrics need a definition.** The twCRPS is the quantile score after raising the
+actual value and every forecast quantile to a threshold from below, as `studies.eval_protocol`
+defines it. The threshold is each Primary's 95th percentile of its own cleaned power before the
+first refit month, and it is missing for D15 and D18, which have under 12 months of cleaned power.
+The window-edge step is the excess jump of the median forecast across an edge of an ECMWF ensemble
+(ENS) window over the mean jump across the two neighbouring half-hours. An edge is the step from a
+half-hour stamped on a multiple of 3 hours UTC to the next half-hour, counted at leads up to 144
+hours, where the windows are 3 hours wide. The avoidable-curtailment cost is the mean over a month's
+seeds, summed over the months, so that a 9-seed month and a 3-seed month weigh alike.
+
 **The write-up shows many cold-weather forecasts against the readings.** It plots the January 2026
 cold spell at 8 Primaries (both groups) for R1, TH, and THP, day-ahead and at day 5, with medians
 and 50% and 90% bands, plus a winter and a summer 14-day forecast, the loss curves of one fold and
 seed per arm, and the stage 1 validation loss of every arm. A smoothness measure (the mean absolute
-half-hour change of the median, against the readings' own) and experiment 745's window-edge step
-statistic are reported per arm, together with the median minus the mean forecast per Primary.
+half-hour change of the median, against the readings' own) and a window-edge step statistic are
+reported per arm, together with the median minus the mean forecast per Primary.
 
 ## What production would have to compute
 

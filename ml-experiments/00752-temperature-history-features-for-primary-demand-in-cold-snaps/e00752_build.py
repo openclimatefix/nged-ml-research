@@ -115,7 +115,9 @@ def cmd_manifest() -> None:
         "climatology_sha256": str(np.load(f.climatology_path())["sha256"]),
     }
     path = folder / "table_manifest.json"
-    path.write_text(json.dumps(payload, indent=1))
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    tmp.write_text(json.dumps(payload, indent=1))
+    tmp.rename(path)
     print("manifest", path, "runs", len(origins), "missing", payload["missing_run_dates"])
 
 

@@ -4,7 +4,7 @@
 README. Both parts read the same frozen climatology table `C`, which this script never rebuilds.
 
 - **Part 1 (ENS rows).** It draws 10,000 random rows of the ENS stages (2,500 pairs of a run and a
-  Primary, 4 random leads each) from runs between 2023-08-01 and 2026-06-30, spread over every
+  Primary, 4 random leads each) from runs between 2022-11-01 and 2026-06-30, spread over every
   refit month. For each pair it deletes every run initialised after the row's run (and never reads
   ERA5), rebuilds the 16 columns with `run_columns`, and requires values identical bit for bit to
   the stored table.
@@ -22,6 +22,7 @@ Writes `work/checks/leakage_test.json` (and exits 1 on any failure). Usage:
 import argparse
 import ast
 import json
+import os
 import time
 from datetime import UTC, datetime
 from pathlib import Path
@@ -77,9 +78,9 @@ def part1(*, rows: int) -> dict:
     lo = int(
         np.searchsorted(
             origins,
-            f.grid_index_of(us=np.array([int(datetime(2023, 8, 1, tzinfo=UTC).timestamp() * 1e6)]))[
-                0
-            ],
+            f.grid_index_of(
+                us=np.array([int(datetime(2022, 11, 1, tzinfo=UTC).timestamp() * 1e6)])
+            )[0],
         )
     )
     hi = int(
@@ -168,7 +169,9 @@ def main() -> None:
     result["passed"] = True
     result["finished_utc"] = datetime.now(UTC).isoformat()
     a.out.parent.mkdir(parents=True, exist_ok=True)
-    a.out.write_text(json.dumps(result, indent=1))
+    tmp = a.out.with_name(f"{a.out.name}.{os.getpid()}.tmp")
+    tmp.write_text(json.dumps(result, indent=1))
+    tmp.rename(a.out)
     print("LEAKAGE TEST PASSED", a.out)
 
 

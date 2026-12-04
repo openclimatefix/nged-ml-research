@@ -1,4 +1,4 @@
-# ruff: noqa: E501, PT018
+# ruff: noqa: E501, PLR0915, PT018
 """Experiment 752: score the arms R1, TH, and THP, run the two-level bootstrap, and map the readings to a verdict.
 
 README. The scorer reads each arm's stored forecasts (`arms/k1_<ARM>_sp1/work/fits/P5/<month>_d0_s<seed>.parquet`,
@@ -84,7 +84,7 @@ MONTHS: Final = arms_table.PRIMARY_MONTHS
 REPLICATE: Final = arms_table.REPLICATE_MONTHS
 GATE_TOLERANCE: Final = 1e-5
 GATE_EXIT_CODE: Final = 22
-CELLS_VERSION: Final = "1"
+CELLS_VERSION: Final = "2"
 N_BOOT: Final = 20_000
 CHUNK: Final = 2_000
 FAMILY_LEVEL: Final = 1.0 - 0.05 / 6
@@ -99,8 +99,12 @@ THIN_DATES: Final = 20
 HOLDOUT_US: Final = int(arms_table.HOLDOUT_FIRST_DAY.timestamp() * 1e6)
 SUM_COLUMNS: Final = (
     "crps", "mae", "signed", "pin01", "pin05", "pin95", "pin99", "cov01", "cov05", "cov95", "cov99",
-    "gap", "smooth",
+    "gap", "smooth", "tsmooth", "edge", "twcrps",
 )  # fmt: skip
+STEP_COLUMNS: Final = ("smooth", "tsmooth", "edge", "twcrps")
+"""Sum columns whose mean divides by their own count (`nsm`, `nsm`, `nedge`, `ntw`), not by the rows."""
+EDGE_MAX_LEAD_H: Final = 144.0
+"""ENS windows are 3 hours wide to this lead (6 hours after it), so the window-edge statistic counts to here."""
 KEY_COLUMNS: Final = ("m", "seed", "primary", "vday", "lead_day", "night")
 GROUPS_OF_LABELS: Final = {"six signed-MW": f.SIX_SIGNED, "eight MVA-only": f.EIGHT_MVA}
 SHORT_HISTORY_LABELS: Final = ("D15", "D18")
@@ -126,6 +130,8 @@ class Context:
     """(Primaries, feature grid) bool: sun below -5 degrees and ERA5 at or below 3 degrees C."""
     day: pl.DataFrame
     """One row per Primary and local date: `tmean`, `tmin`, `anom`, `cold`, `onset`, `long`, `unusual`."""
+    tw_threshold: np.ndarray
+    """Each Primary row's twCRPS threshold in points of capacity (NaN where it has under 12 months of readings)."""
 
     def padded_grid(self, *, last: int) -> np.ndarray:
         """Return the cleaned grid, padded with NaN to at least `last + 1` half-hours."""
@@ -184,8 +190,37 @@ def day_table(*, era5: np.ndarray, clim: np.ndarray, cal: f.Calendar) -> pl.Data
     return pl.concat(parts).drop("n")
 
 
-def make_context() -> Context:
-    """Load the cleaned power, the capacities, the day flags, and the cold-night grid once."""
+def tw_thresholds(*, grid: np.ndarray, cap: np.ndarray, before: datetime) -> np.ndarray:
+    """Return each row's twCRPS threshold (`studies.eval_protocol.metrics`): the 95th percentile of its power before `before`, in points.
+
+    The threshold is NaN where the first reading is under `MIN_HISTORY_MONTHS` months before `before`,
+    as in `metrics.twcrps_thresholds`.
+    """
+    import e00668_score_lib as lib  # ty: ignore[unresolved-import]
+    from studies.eval_protocol import metrics
+
+    total = before.year * 12 + before.month - 1 - metrics.MIN_HISTORY_MONTHS
+    needed = datetime(total // 12, total % 12 + 1, 1, tzinfo=UTC)
+    cut = int(lib.grid_index(times=pl.Series([before]))[0])
+    needed_idx = int(lib.grid_index(times=pl.Series([needed]))[0])
+    out = np.full(grid.shape[0], np.nan)
+    for i in range(grid.shape[0]):
+        seen = grid[i, :cut]
+        finite = np.flatnonzero(np.isfinite(seen))
+        if len(finite) and finite[0] <= needed_idx:
+            out[i] = np.quantile(seen[finite] / cap[i] * 100.0, metrics.TW_THRESHOLD_QUANTILE)
+    return out
+
+
+FIRST_REFIT: Final = arms_table.month_start(month=arms_table.PRIMARY_MONTHS[0])
+
+
+def make_context(*, before: datetime = FIRST_REFIT) -> Context:
+    """Load the cleaned power, the capacities, the day flags, and the cold-night grid once.
+
+    Args:
+        before: The twCRPS thresholds use only power before this time (the first refit month).
+    """
     import e00668_score_lib as lib  # ty: ignore[unresolved-import]
     from studies.eval_protocol.slices import COLD_NIGHT_MAX_TEMPERATURE_C, NIGHT_ELEVATION_DEG
 
@@ -225,6 +260,7 @@ def make_context() -> Context:
     return Context(
         ids=ids, cap=cap, primary_of_row=np.asarray([primary_of[t] for t in ids], dtype=np.int64), row_of_tsid=row_of,
         grid=grid, labels=labels, cold_night=cold_night, day=day_table(era5=era5, clim=clim, cal=cal),
+        tw_threshold=tw_thresholds(grid=grid, cap=cap, before=before),
     )  # fmt: skip
 
 
@@ -237,6 +273,23 @@ def times_of_grid(*, n: int) -> pl.Series:
         time_zone="UTC",
         eager=True,
     )
+
+
+_DROPPED: dict[str, pl.DataFrame] = {}
+
+
+def substation_zero_half_hours() -> pl.DataFrame:
+    """Return the (`time_series_id`, `valid_time`) pairs that the backtest's ground-truth file drops as `substation_zero`."""
+    import e00668_score_lib as lib  # ty: ignore[unresolved-import]
+
+    if "gt" not in _DROPPED:
+        _DROPPED["gt"] = (
+            pl.read_parquet(lib.FOLDER / "ground_truth_primaries.parquet")
+            .filter(pl.col("drop_reason") == "substation_zero")
+            .select(pl.col("time_series_id").cast(pl.Int64), "valid_time")
+            .unique()
+        )
+    return _DROPPED["gt"]
 
 
 def mean_weights() -> np.ndarray:
@@ -306,6 +359,22 @@ def write_cells(*, cells: pl.DataFrame, out: Path, stamp: dict[str, str]) -> Non
 # ----------------------------------------------------------------------------- cells
 
 
+def write_text_atomic(*, path: Path, text: str) -> None:
+    """Write a text file through a temporary file and a rename."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    tmp.write_text(text)
+    tmp.rename(path)
+
+
+def write_csv_atomic(*, frame: pl.DataFrame, path: Path) -> None:
+    """Write a CSV file through a temporary file and a rename."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    frame.write_csv(tmp)
+    tmp.rename(path)
+
+
 def cells_from_contract(*, rows: pl.DataFrame, ctx: Context, month_index: int, scenarios: dict[str, pl.DataFrame] | None) -> tuple[pl.DataFrame, pl.DataFrame, dict]:  # fmt: skip
     """Return the sums per Primary, local date, lead day, and cold-night flag, the scenario sums, and the row counts."""
     import e00668_score_lib as lib  # ty: ignore[unresolved-import]
@@ -323,6 +392,21 @@ def cells_from_contract(*, rows: pl.DataFrame, ctx: Context, month_index: int, s
     y = grid[row, vidx] * scale
     ok = np.isfinite(y) & np.isfinite(q).all(axis=1)
     counts = {"rows": len(y), "scored": int(ok.sum()), "no_truth": int((~np.isfinite(y)).sum())}
+    no_truth = (
+        pl.DataFrame(
+            {
+                "time_series_id": rows["time_series_id"].cast(pl.Int64),
+                "valid_time": rows["valid_time"],
+            }
+        )
+        .filter(pl.Series(~np.isfinite(y)))
+        .unique()
+    )
+    counts["no_truth_half_hours"] = no_truth.height
+    counts["substation_zero_half_hours"] = no_truth.join(
+        substation_zero_half_hours(), on=["time_series_id", "valid_time"], how="semi"
+    ).height
+    # (the dropped half-hours of this fold: unique series and valid times without a reading, and those the ground-truth file drops as `substation_zero`)
     sel = np.flatnonzero(ok)
     q, y, lead_h, row, vidx, oidx = q[sel], y[sel], lead_h[sel], row[sel], vidx[sel], oidx[sel]
     stamp_us = rows["valid_time"].dt.epoch("us").to_numpy()[sel]
@@ -338,6 +422,32 @@ def cells_from_contract(*, rows: pl.DataFrame, ctx: Context, month_index: int, s
         False, (row[1:] == row[:-1]) & (oidx[1:] == oidx[:-1]) & (vidx[1:] - vidx[:-1] == 1)
     ]
     smooth = np.where(same, step, 0.0)
+    tstep = np.r_[np.nan, np.abs(np.diff(y))]
+    tsmooth = np.where(same, tstep, 0.0)
+    # window-edge step: the excess jump of the median across an ENS window edge over the mean jump across the two neighbouring half-hours.
+    # An edge lies between the stamps at hh:00 with hh a multiple of 3 and the next half-hour (period-end stamps), at leads up to 144 hours.
+    into = np.where(same, step, np.nan)
+    before_step = np.r_[np.nan, into[:-1]]
+    after_step = np.r_[into[1:], np.nan]
+    earlier_us = np.r_[0, stamp_us[:-1]]
+    at_edge = (
+        same
+        & ((earlier_us // 3_600_000_000) % 3 == 0)
+        & ((earlier_us // 60_000_000) % 60 == 0)
+        & (lead_h <= EDGE_MAX_LEAD_H)
+    )
+    excess = into - 0.5 * (before_step + after_step)
+    edge_ok = at_edge & np.isfinite(excess)
+    # twCRPS: the quantile score after max(x, threshold), the threshold being each Primary's 95th percentile of earlier power
+    from studies.eval_protocol import metrics
+
+    threshold = ctx.tw_threshold[row]
+    tw_ok = np.isfinite(threshold)
+    tw = np.where(
+        tw_ok,
+        metrics.tail_weighted_score(actual=y, quantiles=q, threshold=np.nan_to_num(threshold)),
+        0.0,
+    )
     frame = pl.DataFrame(
         {
             "primary": primary.astype(np.int8),
@@ -352,7 +462,12 @@ def cells_from_contract(*, rows: pl.DataFrame, ctx: Context, month_index: int, s
             "cov95": (y <= q[:, 9]).astype(np.float64), "cov99": (y <= q[:, 10]).astype(np.float64),
             "gap": q[:, 5] - q @ mean_weights(),
             "smooth": smooth,
+            "tsmooth": tsmooth,
+            "edge": np.where(edge_ok, excess, 0.0),
+            "twcrps": tw,
             "nsm": same.astype(np.int32),
+            "nedge": edge_ok.astype(np.int32),
+            "ntw": tw_ok.astype(np.int32),
             "chk": (oidx + 7 * vidx).astype(np.int64),
         }
     )  # fmt: skip
@@ -361,6 +476,8 @@ def cells_from_contract(*, rows: pl.DataFrame, ctx: Context, month_index: int, s
         .agg(
             pl.len().cast(pl.Int32).alias("n"),
             pl.col("nsm").sum(),
+            pl.col("nedge").sum(),
+            pl.col("ntw").sum(),
             pl.col("chk").sum(),
             *[pl.col(c).sum() for c in SUM_COLUMNS],
         )
@@ -412,7 +529,7 @@ def load_scenarios() -> dict[str, pl.DataFrame] | None:
 
 def stage_cells(*, arms: list[str], months: tuple[str, ...]) -> None:
     """Write the cells of every fit that exists and has no current cell file, one fit at a time."""
-    ctx = make_context()
+    ctx = make_context(before=arms_table.month_start(month=months[0]))
     scenarios = load_scenarios()
     count_rows = []
     for arm in arms:
@@ -440,7 +557,7 @@ def stage_cells(*, arms: list[str], months: tuple[str, ...]) -> None:
         new = pl.DataFrame(count_rows)
         if path.exists():
             new = pl.concat([pl.read_csv(path), new]).unique(["arm", "month", "seed"], keep="last")
-        new.sort("arm", "month", "seed").write_csv(path)
+        write_csv_atomic(frame=new.sort("arm", "month", "seed"), path=path)
 
 
 def load_arm(*, arm: str, months: tuple[str, ...], kind: str = "cells") -> pl.DataFrame | None:
@@ -706,9 +823,18 @@ def pooled(*, frame: pl.DataFrame, mask: np.ndarray) -> dict[str, float]:
         "dates": int(sel.select(pl.col("vday").n_unique()).item()),
     }
     for c in SUM_COLUMNS:
-        if c == "smooth":
+        if c in STEP_COLUMNS:
             continue
         out[c] = float(sel[c].sum() / n)
+    out["cov_q05_q95"] = (
+        out["cov95"] - out["cov05"]
+    )  # share of rows between the forecast q05 and q95 (nominal 0.90)
+    for c, count, name in (
+        ("smooth", "nsm", "median_step"), ("tsmooth", "nsm", "readings_step"),
+        ("edge", "nedge", "window_edge_excess"), ("twcrps", "ntw", "twcrps"),
+    ):  # fmt: skip
+        k = float(sel[count].sum())
+        out[name] = float(sel[c].sum() / k) if k else float("nan")
     return out
 
 
@@ -870,11 +996,13 @@ def stage_contrasts(*, months: tuple[str, ...], replicate: bool) -> dict[str, An
                 level=PLAIN_LEVEL,
             ),
         )
-    pl.DataFrame(rows_out).write_csv(out_dir / "readings.csv")
+    write_csv_atomic(frame=pl.DataFrame(rows_out), path=out_dir / "readings.csv")
     verdict_out: dict[str, Any] = {}
     if not replicate:
         verdict_out = verdict(r=results)
-        (out_dir / "verdict.json").write_text(json.dumps(verdict_out, indent=1, default=str))
+        write_text_atomic(
+            path=out_dir / "verdict.json", text=json.dumps(verdict_out, indent=1, default=str)
+        )
         print("VERDICT", verdict_out["verdict"], "by rule", verdict_out["rule"], flush=True)
     metric_tables(arms=arms, ctx=ctx, out_dir=out_dir)  # type: ignore[arg-type]
     scenario_tables(months=months, ctx=ctx, out_dir=out_dir)
@@ -917,7 +1045,7 @@ def metric_tables(*, arms: dict[str, pl.DataFrame], ctx: Context, out_dir: Path)
                     )
     table = pl.DataFrame(parts, infer_schema_length=None)
     table = table.with_columns(thin=pl.col("dates").fill_null(0) < THIN_DATES)
-    table.write_csv(out_dir / "metrics_by_group_slice.csv")
+    write_csv_atomic(frame=table, path=out_dir / "metrics_by_group_slice.csv")
     smooth = []
     for arm, frame in arms.items():
         s = frame.filter(
@@ -927,6 +1055,9 @@ def metric_tables(*, arms: dict[str, pl.DataFrame], ctx: Context, out_dir: Path)
             {
                 "arm": arm,
                 "mean_abs_half_hour_change_of_median": float(s["smooth"].sum() / s["nsm"].sum()),
+                "mean_abs_half_hour_change_of_readings": float(s["tsmooth"].sum() / s["nsm"].sum()),
+                "window_edge_excess_of_median": float(s["edge"].sum() / max(s["nedge"].sum(), 1)),
+                "window_edge_steps": int(s["nedge"].sum()),
             }
         )
         per = (
@@ -936,7 +1067,7 @@ def metric_tables(*, arms: dict[str, pl.DataFrame], ctx: Context, out_dir: Path)
             .with_columns(arm=pl.lit(arm))
         )
         per.write_csv(out_dir / f"median_minus_mean_{arm}.csv")
-    pl.DataFrame(smooth).write_csv(out_dir / "smoothness.csv")
+    write_csv_atomic(frame=pl.DataFrame(smooth), path=out_dir / "smoothness.csv")
     with pl.Config(tbl_rows=60, tbl_cols=14, float_precision=3):
         print(
             table.filter(
@@ -952,8 +1083,10 @@ def metric_tables(*, arms: dict[str, pl.DataFrame], ctx: Context, out_dir: Path)
                 "mae",
                 "pin01",
                 "pin99",
+                "twcrps",
                 "cov05",
                 "cov95",
+                "cov_q05_q95",
                 "gap",
             )
         )
@@ -980,7 +1113,7 @@ def scenario_tables(*, months: tuple[str, ...], ctx: Context, out_dir: Path) -> 
                 )
                 r = reading(pair=pair, mask=mask, name=f"scn {name} {scn} {g}", level=PLAIN_LEVEL)
                 rows.append({"arm": name, "scenario": scn, "group": g, **r})
-    pl.DataFrame(rows).write_csv(out_dir / "scenarios.csv")
+    write_csv_atomic(frame=pl.DataFrame(rows), path=out_dir / "scenarios.csv")
     print(
         pl.DataFrame(rows).select("arm", "scenario", "group", "rows", "estimate", "lower", "upper")
     )
@@ -1000,6 +1133,7 @@ def stage_curtail(*, months: tuple[str, ...]) -> None:
         {"time_series_id": table["time_series_id"].cast(pl.Int64), "label": table["d_label"]}
     )
     ids = ctx.ids
+    scored_start = arms_table.month_start(month=months[0])
     flows = []
     assert lib.GRID_START == f.GRID_START
     stamps = times_of_grid(n=ctx.grid.shape[1])
@@ -1036,7 +1170,7 @@ def stage_curtail(*, months: tuple[str, ...]) -> None:
                         forecasts={arm: rows},
                         series=series,
                         flows=flows,
-                        scored_start=datetime(2025, 11, 1, tzinfo=UTC),
+                        scored_start=scored_start,
                     )
                 except ValueError as error:
                     print(arm, month, seed, "undefined:", error)
@@ -1046,15 +1180,26 @@ def stage_curtail(*, months: tuple[str, ...]) -> None:
     if out:
         result = pl.concat(out)
         (ROOT / "scores").mkdir(parents=True, exist_ok=True)
-        result.write_csv(ROOT / "scores" / "curtailment_cost.csv")
-        print(result.group_by("arm").agg(pl.col("avoidable_cost_gbp").sum()).sort("arm"))
+        write_csv_atomic(frame=result, path=ROOT / "scores" / "curtailment_cost.csv")
+        per_month = result.group_by("arm", "month").agg(
+            pl.col("avoidable_cost_gbp").mean(), seeds=pl.col("seed").n_unique()
+        )  # the mean over a month's seeds, so that 9-seed and 3-seed months weigh alike
+        print(per_month.group_by("arm").agg(pl.col("avoidable_cost_gbp").sum()).sort("arm"))
+        print("avoidable cost (pounds): per-seed mean within each month, summed over the months")
 
 
 # ----------------------------------------------------------------------------- correlation, gate, smoke
 
 
-def stage_corr() -> None:
-    """Print and write the correlation between TH and THP for each of the 16 columns, on stage-1 and ENS rows of 2026-01."""
+def stage_corr(*, out: Path | None = None) -> pl.DataFrame:
+    """Print and write the correlation between TH and THP for each of the 16 columns, on stage-1 and ENS rows of 2026-01.
+
+    Args:
+        out: The folder of `th_thp_correlation.csv`; defaults to `<root>/scores`.
+
+    Returns:
+        The table of correlations.
+    """
     import e00752_rows as rows
 
     refit = arms_table.month_start(month=arms_table.SMOKE_MONTH)
@@ -1087,15 +1232,15 @@ def stage_corr() -> None:
             [float(np.corrcoef(a2[ok, j], b2[ok, j])[0, 1]) for j in range(f.N_TH)]
         )
     )
-    out = ROOT / "scores"
-    out.mkdir(parents=True, exist_ok=True)
-    table.write_csv(out / "th_thp_correlation.csv")
+    out = out or ROOT / "scores"
+    write_csv_atomic(frame=table, path=out / "th_thp_correlation.csv")
     print(
         "TH against THP, correlation per column (random rows; 1 means the placebo equals the real column)"
     )
     with pl.Config(tbl_rows=20, float_precision=3):
         print(table)
     print("THP unfilled rows", thp.unfilled)
+    return table
 
 
 def stage_gate() -> int:
@@ -1127,8 +1272,9 @@ def stage_gate() -> int:
     )
     print(f"GATE {'PASSED' if passed else 'FAILED'} (tolerance {GATE_TOLERANCE:.0e})")
     (ROOT / "scores").mkdir(parents=True, exist_ok=True)
-    (ROOT / "scores" / "gate.json").write_text(
-        json.dumps(
+    write_text_atomic(
+        path=ROOT / "scores" / "gate.json",
+        text=json.dumps(
             {
                 "worst": worst,
                 "tolerance": GATE_TOLERANCE,
@@ -1136,15 +1282,92 @@ def stage_gate() -> int:
                 "rows_only_r1": only_r1,
                 "rows_only_stored": only_stored,
             }
-        )
+        ),
     )
     return 0 if passed else GATE_EXIT_CODE
 
 
+def smoke_feature_checks(*, folder: Path) -> list[str]:
+    """Check the stored temperature-history columns on the smoke month, print one example row per stage, and return the failures.
+
+    Checks that `t_anom` falls below -3 K at some Primary in January 2026, that `season_cold_days`
+    is 0 on the first cold day (ERA5 daily mean at or below 3 degrees C) of the 2025-26 heating
+    season, and prints one stage-1 row and one ENS row (the rows stages 2 and 3 read) of the TH and
+    THP arms, with the TH row's standardised values where the smoke run wrote its statistics.
+    """
+    import e00752_rows as rows
+
+    failures: list[str] = []
+    table = np.load(f.table_dir() / "era5_grid_table.npy", mmap_mode="r")
+    cal = f.calendar()
+    jan_a = int((datetime(2026, 1, 1, tzinfo=UTC) - f.GRID_START).total_seconds() // 1800)
+    jan_b = int((datetime(2026, 2, 1, tzinfo=UTC) - f.GRID_START).total_seconds() // 1800)
+    anom_min = np.nanmin(np.asarray(table[:, jan_a:jan_b, f.TH_COLUMNS.index("t_anom")]), axis=1)
+    print("t_anom, January 2026, minimum per Primary (K):", np.round(anom_min, 1).tolist())
+    if not (anom_min < -3.0).any():
+        failures.append("t_anom never falls below -3 K in January 2026")
+    era5 = f.load_era5()
+    season_first = int((datetime(2025, 9, 1, tzinfo=UTC) - f.GRID_START).total_seconds() // 1800)
+    col = f.TH_COLUMNS.index("season_cold_days")
+    for k in range(era5.shape[0]):
+        days = cal.day_code[season_first:jan_b]
+        daily = (
+            pl.DataFrame({"d": days, "t": era5[k, season_first:jan_b]})
+            .group_by("d", maintain_order=True)
+            .agg(pl.col("t").mean())
+        )
+        cold = daily.filter(pl.col("t") <= f.COLD_DAY_C)
+        if not cold.height:
+            print(f"Primary {k}: no cold day before 2026-02-01")
+            continue
+        first_day = int(cold["d"][0])
+        values = np.asarray(table[k, season_first:jan_b, col])[days == first_day]
+        print(
+            f"Primary {k}: first cold day code {first_day}, season_cold_days on it: max {np.nanmax(values):.0f}"
+        )
+        if np.nanmax(values) != 0:
+            failures.append(f"Primary {k}: season_cold_days is not 0 on the first cold day")
+    refit = arms_table.month_start(month=arms_table.SMOKE_MONTH)
+    target = int((datetime(2025, 12, 20, 12, tzinfo=UTC) - f.GRID_START).total_seconds() // 1800)
+    for arm in ("TH", "THP"):
+        src = rows.ThSource(arm=arm, refit=refit)
+        stats = (
+            folder
+            / "arms"
+            / "k1_TH_sp1"
+            / "work"
+            / "stats"
+            / "TH"
+            / f"{arms_table.SMOKE_MONTH}.npz"
+        )
+        if arm == "TH" and stats.exists():
+            src.load_stats(path=stats)
+        raw1 = src.stage1_raw(primary=np.array([0]), target_idx=np.array([target]))
+        origin = int(src.origins[np.searchsorted(src.origins, target - 48 * 3)])
+        raw2 = src.ens_raw(
+            primary=np.array([0]), origin_idx=np.array([origin]), valid_idx=np.array([origin + 30])
+        )
+        for stage, raw in (("stage 1 (ERA5 row)", raw1), ("stages 2 and 3 (ENS row)", raw2)):
+            print(
+                f"example {arm} {stage}:",
+                dict(zip(f.TH_COLUMNS, np.round(raw[0], 3).tolist(), strict=True)),
+            )
+            if src.mean is not None:
+                print(f"  standardised: {np.round(src.scale(raw=raw)[0], 3).tolist()}")
+    stage_corr(out=folder / "scores")
+    return failures
+
+
 def stage_smoke() -> int:
-    """Score each smoke arm's stage-3 validation rows, check the quantiles, and print the time of each arm."""
+    """Score each smoke arm's stage-3 validation rows, check the quantiles and the columns, and print the time of each arm.
+
+    Returns:
+        0, or 1 when an arm has no forecast file, when its quantiles are not finite and sorted, or
+        when a feature check fails.
+    """
     taus = np.asarray([0.01, 0.05, 0.10, 0.25, 0.40, 0.50, 0.60, 0.75, 0.90, 0.95, 0.99])
     base: np.ndarray | None = None
+    missing: list[str] = []
     for arm in ARMS:
         path = next(
             iter((SMOKE_ROOT / "arms" / f"k1_{arm}_sp1" / "work" / "valpred").glob("*_s0.parquet")),
@@ -1152,6 +1375,7 @@ def stage_smoke() -> int:
         )
         if path is None:
             print(arm, "no valpred file")
+            missing.append(arm)
             continue
         fr = pl.read_parquet(path)
         q = (
@@ -1184,7 +1408,13 @@ def stage_smoke() -> int:
             / 60.0
         )
         print(t.group_by("arm", "phase").agg(pl.col("minutes").sum()).sort("arm", "phase"))
-    return 0
+    failures = smoke_feature_checks(folder=SMOKE_ROOT)
+    if missing:
+        failures.append(f"no valpred file for the arms {missing}")
+    for line in failures:
+        print("SMOKE FAILURE:", line)
+    print("SMOKE", "FAILED" if failures else "PASSED")
+    return 1 if failures else 0
 
 
 def main() -> int:
@@ -1210,7 +1440,7 @@ def main() -> int:
         stage_contrasts(months=months, replicate=args.replicate)
     if args.stage in {"curtail", "all"}:
         stage_curtail(months=months)
-    if args.stage in {"corr", "all"}:
+    if args.stage == "corr" or (args.stage == "all" and not args.replicate):
         stage_corr()
     return 0
 

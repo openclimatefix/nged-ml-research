@@ -13,8 +13,9 @@ phases, in order:
 
 - `features` (CPU): the synthetic known-answer checks (`e00752_synthetic.py`) and the leakage test
   (`e00752_leakage.py`); no fit;
-- `smoke` (GPU): every arm at one refit month (2026-01), seed 0, one epoch per stage, then a forecast
-  of the stage-3 validation rows only, scored by `e00752_score.py --smoke`; output goes to
+- `smoke` (GPU): every arm at one refit month (2026-01), seed 0, one epoch per stage (`pretrain`,
+  `step2`, `fit`), then `valpred`, a forecast of the stage-3 validation rows only, scored by
+  `e00752_score.py --smoke`, which exits non-zero when an arm has no forecast file or a feature check fails; output goes to
   `.claude/scratch/e752_smoke/`, never to the experiment's data folder;
 - `gate` (GPU): arm R1 at 2026-02 on experiment 677's own 730-day window and inputs, seed 0, written to
   `<root>/gate`, compared with experiment 704's stored `drop` forecast by `e00752_score.py --gate`
@@ -36,7 +37,7 @@ of `e00752_run.sh`.
 
 Usage: python e00752_phases.py PHASE [--arms R1 TH ...] [--months 2025-11 ...] [--dry-run]
 [--accept-over-budget]. Environment: `CORES` (default 24,25), `CAP` (memory cap per process, default
-12G), `R752` (the data folder, which must contain 00752).
+16G; the GPU memory of each process is capped at 12 GB by `E00752_GPU_CAP_GB`), `R752` (the data folder, which must contain 00752).
 """
 
 import argparse
@@ -74,6 +75,8 @@ EXIT_BUSY: Final = 75
 """All exit codes are listed at the top of `e00752_run.sh`."""
 SMOKE_ROOT: Final = REPO / ".claude" / "scratch" / "e752_smoke" / "00752-smoke"
 JOB_STAGES: Final = ("pretrain", "step2", "fit", "pfit")
+SMOKE_STAGES: Final = ("pretrain", "step2", "fit", "valpred")
+"""The smoke test trains (stages 1 to 3) and then forecasts the stage-3 validation rows (`valpred`); it never runs the prediction pass."""
 
 
 def seeds_of(*, month: str) -> list[str]:
@@ -143,7 +146,8 @@ def failure_record(*, root: Path, arm: str, month: str, stage: str, code: int) -
     message = trace.strip().splitlines()[-1] if trace.strip() else "no log"
     path = root / "failures" / f"{month}_{arm}_{stage}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
+    tmp = path.with_name(f"{path.name}.tmp")
+    tmp.write_text(
         json.dumps(
             {
                 "arm": arm, "month": month, "stage": stage, "exit_code": code,
@@ -153,6 +157,30 @@ def failure_record(*, root: Path, arm: str, month: str, stage: str, code: int) -
             indent=1,
         )
     )  # fmt: skip
+    tmp.rename(path)
+    return path
+
+
+def write_cpu_failure(*, root: Path, cmd: list[str], code: int, output: str) -> Path:
+    """Write the exit code and the traceback (or the end of the output) of a failed CPU command to `<root>/failures/`."""
+    at = output.rfind("Traceback (most recent call last)")
+    trace = output[at:] if at >= 0 else output[-4000:]
+    message = trace.strip().splitlines()[-1] if trace.strip() else "no output"
+    stamp = datetime.now(UTC)
+    path = root / "failures" / f"cpu_{Path(cmd[0]).stem}_{stamp:%Y%m%dT%H%M%S}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f"{path.name}.tmp")
+    tmp.write_text(
+        json.dumps(
+            {
+                "command": cmd, "exit_code": code, "when_utc": stamp.isoformat(),
+                "exception_message": message, "traceback": trace,
+            },
+            indent=1,
+        )
+    )  # fmt: skip
+    tmp.rename(path)
+    print("failure record", path, flush=True)
     return path
 
 
@@ -182,7 +210,19 @@ def run_cpu(*, cmd: list[str], root: Path, cores: str, cap: str) -> int:
         f"E00677_ROOT={root} R752={root} taskset -c {cores} {REPO}/.venv/bin/python " + " ".join(cmd),
     ]  # fmt: skip
     print("cpu:", " ".join(cmd), flush=True)
-    return subprocess.call(scoped, env=os.environ)
+    proc = subprocess.Popen(
+        scoped, env=os.environ, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
+    )
+    assert proc.stdout is not None
+    lines: list[str] = []
+    for line in proc.stdout:
+        print(line, end="", flush=True)
+        lines.append(line)
+        del lines[:-400]  # keep the last 400 lines for the failure record
+    code = proc.wait()
+    if code != 0:
+        write_cpu_failure(root=root, cmd=cmd, code=code, output="".join(lines))
+    return code
 
 
 def gate_passed(*, root: Path) -> bool:
@@ -208,7 +248,7 @@ def main() -> int:  # noqa: PLR0911
     args = parser.parse_args()
     root = root_folder()
     cores = os.environ.get("CORES", "24,25")
-    cap = os.environ.get("CAP", "12G")
+    cap = os.environ.get("CAP", "16G")
     marker = root / "review_markers" / args.phase
     if not marker.exists() and not args.dry_run:
         print(f"refusing to start phase {args.phase}: no review marker {marker}")
@@ -264,7 +304,10 @@ def main() -> int:  # noqa: PLR0911
         if projected > STOP_HOURS and not args.accept_over_budget:
             print("over the line: stop and ask the manager")
             return EXIT_STOP
-    print(f"{args.phase}: {len(jobs)} jobs, 1 GPU process at a time, cores {cores}", flush=True)
+    print(
+        f"{args.phase}: {len(jobs)} jobs, one at a time per invocation (at most 2 GPU processes of experiment 752 run at once), cores {cores}",
+        flush=True,
+    )
     print(
         f"fits starting: {len(jobs)} arm-months, memory cap {cap}, cores {cores},"
         f" spent {gpu_hours(csv_paths=csvs):.2f} GPU-process-hours",
@@ -284,9 +327,9 @@ def main() -> int:  # noqa: PLR0911
             print(f"STOP: {spent:.3f} GPU-process-hours, the next job would pass {STOP_HOURS}: ask")
             return EXIT_STOP
         if args.dry_run:
-            print("dry run:", arm, month, JOB_STAGES)
+            print("dry run:", arm, month, SMOKE_STAGES if smoke else JOB_STAGES)
             continue
-        for stage in JOB_STAGES:
+        for stage in SMOKE_STAGES if smoke else JOB_STAGES:
             code = run_job(
                 arm=arm,
                 month=month,

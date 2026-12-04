@@ -1,4 +1,4 @@
-# ruff: noqa: ANN001, ANN003, ANN201, ANN202, D103, E402, E501, I001, PT018
+# ruff: noqa: ANN001, ANN002, ANN003, ANN201, ANN202, D103, E402, E501, I001, PT018
 """Experiment 752: stages 1, 2, and 3 of the step-5 network with 16 temperature-history columns.
 
 README. This script runs stage 1 ("pretrain"), stage 2 ("step2"), stage 3 ("fit": train phase, then
@@ -12,7 +12,7 @@ it executes on import and is run as a script. It relies on experiments 677 (`e00
 PYTHONPATH: source `ml-experiments/00524*/env.sh` from the worktree root. Set `DATA_PATH_INTERNAL`,
 `E00677_ROOT` (this experiment's folder under `data/ml-experiments/`, or a scratch folder whose name
 contains `00752`), `E00677_MONTH`, `E00677_SPAN=1`, `E00677_PHASE` (train or predict), `STATS677`
-(experiment 677's `chains/3b/<month>/work`, read only: the stored B1 statistics), `E00752_ARM`,
+(experiment 704's `arms/drop/chains/5/<month>/work`, read only: the stored B1 statistics of its CAMS-free arm), `E00752_ARM`,
 `E00752_GATE` (1 for the replay gate: experiment 677's own 730-day window and inputs, arm R1), and
 `E00752_SMOKE` (1 caps every stage at one epoch). Use `e00752_run.sh`, which sets all of them.
 
@@ -21,7 +21,7 @@ encoder of experiment 677's stored stage 1. Stage 1 writes
 `arms/k1_<ARM>_sp1/work/pretrained_P2/<month>_s<seed>.pt` and `<month>_s<seed>.tag.json` (the arm, the
 sha256 of the weather encoder's state, and of the TH statistics), stage 2 reads it and writes
 `step2/P5`, and stage 3 reads stage 2's file. Stage 1 re-derives the B1 statistics and asserts that
-they equal experiment 677's stored file. Stage 1 also fits the TH statistics (the mean and standard
+they equal experiment 704's stored `drop` file where it has one. Stage 1 also fits the TH statistics (the mean and standard
 deviation of the 16 real columns on the fold's stage-1 rows) and writes `work/stats/TH/<month>.npz`,
 which stages 2 and 3 and the scorer read.
 
@@ -29,10 +29,15 @@ which stages 2 and 3 and the scorer read.
 label columns follow them. The lag path pads the 16 slots with zeros. Marked patch blocks (search for
 `E752 PATCH`) hold every change to the code of experiment 677 and 735 part 2.
 
+**CAMS-free inputs.** Every arm is CAMS-free, as experiment 704's `drop` arm is: `e00752_longwindow.patch_cams_zero` makes the pre-training rows carry 0.0 in
+`cams_prev_day_mean` and `cams_prev_day_csi`, and the trailing tables are experiment 704's `drop` tables (the 730-day window and the gate) or this experiment's long tables (CAMS at 0.0).
+
 **The ENS window.** Outside the gate, `e00752_longwindow.install` makes stages 2 and 3 read the merged
 raw rows of experiment 707's back-fill and experiment 677 when `e00752_arms.uses_backfill` holds.
 
-Usage: python e00752_k1.py NAME {pretrain|step2|fit|valpred} --months M --seeds S...
+Usage: python e00752_k1.py NAME {pretrain|step2|fit|valpred|dryrun} --months M --seeds S...
+(`dryrun` runs on the CPU: it builds the month's training rows and test rows through the patched
+pipeline, with `E00677_PHASE=predict`, and prints their shapes; it fits nothing.)
 """
 
 import argparse
@@ -45,12 +50,12 @@ from typing import Final as _Final
 
 _p = argparse.ArgumentParser()
 _p.add_argument("name")
-_p.add_argument("command", choices=("fit", "pretrain", "step2", "valpred"))
+_p.add_argument("command", choices=("fit", "pretrain", "step2", "valpred", "dryrun"))
 _p.add_argument("--months", nargs="+", required=True)
 _p.add_argument("--seeds", nargs="+", type=int, default=[0, 1])
 MINE = _p.parse_args()
 sys.argv = [
-    "e00591_arm.py", "A1", "fit" if MINE.command == "valpred" else MINE.command,
+    "e00591_arm.py", "A1", "fit" if MINE.command in {"valpred", "dryrun"} else MINE.command,
     "--months", *MINE.months, "--seeds", *map(str, MINE.seeds),
 ]  # fmt: skip
 
@@ -84,6 +89,13 @@ assert "00752" in E752_ROOT_TEXT and "00677" not in E752_ROOT_TEXT, ("set E00677
 E752_ARM: _Final = os.environ.get("E00752_ARM", "")
 assert E752_ARM in _arms.ARMS, ("set E00752_ARM", E752_ARM)
 assert MINE.name == f"k1_{E752_ARM}", (MINE.name, E752_ARM)
+GPU_CAP_GB: _Final = float(os.environ.get("E00752_GPU_CAP_GB", "12"))
+if (
+    torch.cuda.is_available()
+):  # at most two processes of this experiment share the GPU, each capped at 12 GB
+    torch.cuda.set_per_process_memory_fraction(
+        min(1.0, GPU_CAP_GB * 2**30 / torch.cuda.get_device_properties(0).total_memory)
+    )
 E752_SMOKE: _Final = os.environ.get("E00752_SMOKE", "") == "1"
 E752_GATE: _Final = os.environ.get("E00752_GATE", "") == "1"
 assert not E752_GATE or (E752_ARM == "R1" and MINE.months == [_arms.GATE_MONTH]), (
@@ -113,7 +125,7 @@ assert e.EMBARGO_DAYS == 3, "the base embargo is experiment 574's 3 days"
 arm.CHAIN = OUT / "work"
 assert "00752" in str(arm.CHAIN) and "00677" not in str(arm.CHAIN)
 STATS_READ: _Final = Path(os.environ["STATS677"]) / "stats" / "B1"
-"""Experiment 677's stored B1 statistics of the month, read only."""
+"""Experiment 704's stored `drop`-arm B1 statistics of the month (CAMS columns zero), read only; the variable keeps its old name."""
 # <<< E752 PATCH END (B: the chain is this arm's own folder; nothing is read from experiment 677's stage 1)
 fold.install(e, months=MINE.months)
 # >>> E752 PATCH BEGIN (C: every command writes to this arm's own folder; the ENS window; B1 statistics)
@@ -125,18 +137,19 @@ if _arms.uses_backfill(month=MINE.months[0], gate=E752_GATE):
     _lw.install(e=e, window_days=_arms.window_days(month=MINE.months[0]))
     print("ENS window", _arms.window_days(month=MINE.months[0]), "days before the refit, merged back-fill rows", flush=True)  # fmt: skip
 else:
-    print("ENS window of experiment 677 (730 days, its own rows)", flush=True)
+    _lw.use_drop_tables()
+    print("ENS window of experiment 677 (730 days, its own rows); experiment 704's CAMS-free tables", flush=True)  # fmt: skip
 
 
 def _has_677_stats(*, month: str) -> bool:
-    """Return True if experiment 677 stored B1 statistics for the month (the replicate months have none)."""
+    """Return True if experiment 704 stored `drop`-arm B1 statistics for the month (the replicate months have none)."""
     return (STATS_READ / f"{month}.npz").exists()
 
 
 def _stats_file(*, month: str):
     """Return where the month's B1 statistics are read.
 
-    Stage 1 writes its own. Later stages read experiment 677's where it stored them, and this arm's
+    Stage 1 writes its own. Later stages read experiment 704's where it stored them, and this arm's
     own (which stage 1 wrote with experiment 677's code) for the replicate months.
     """
     own = MINE.command == "pretrain" or not _has_677_stats(month=month)
@@ -252,7 +265,7 @@ def build_test_columns(*, month, standardiser):
 e.data.build_test = build_test_columns
 # <<< E752 PATCH END (D: the arm's columns, network, and smoke cap)
 
-if MINE.command in {"fit", "valpred"}:
+if MINE.command in {"fit", "valpred", "dryrun"}:
     e.EMBARGO_DAYS = E3_EMBARGO_DAYS
     _select_rows = e.c.select_rows
 
@@ -298,15 +311,15 @@ _write_history = _stage1.write_json
 
 
 def _check_b1_stats(month: str) -> None:
-    """Raise unless the B1 statistics that stage 1 wrote for the month equal experiment 677's stored statistics, where it has them."""
+    """Raise unless the B1 statistics that stage 1 wrote for the month equal experiment 704's stored `drop` statistics, where it has them."""
     if not _has_677_stats(month=month):
         print(
-            month, "no stored B1 statistics of experiment 677; this arm's own are used", flush=True
+            month, "no stored B1 statistics of experiment 704; this arm's own are used", flush=True
         )
         return
     mine, stored = np.load(_OWN_STATS / f"{month}.npz"), np.load(STATS_READ / f"{month}.npz")
     assert np.array_equal(mine["mean"], stored["mean"]) and np.array_equal(mine["std"], stored["std"]), (
-        "stage 1's B1 statistics differ from experiment 677's stored statistics", month,
+        "stage 1's B1 statistics differ from experiment 704's stored statistics", month,
     )  # fmt: skip
 
 
@@ -496,4 +509,42 @@ elif MINE.command == "valpred":
         print("wrote", _path, _frame.height, "rows", flush=True)
         del _model_net
     # <<< E752 PATCH END (H)
-torch.cuda.empty_cache()
+elif MINE.command == "dryrun":
+    # >>> E752 PATCH BEGIN (I: CPU dry run of the row builders; no network is built)
+    _tensor_to = torch.Tensor.to
+
+    def _to_cpu(self, *args, **kwargs):
+        """Send every `.to("cuda")` of the pipeline's table attachment to the CPU, so that the dry run needs no GPU."""
+        args = tuple("cpu" if x == "cuda" else x for x in args)
+        if kwargs.get("device") == "cuda":
+            kwargs["device"] = "cpu"
+        return _tensor_to(self, *args, **kwargs)
+
+    torch.Tensor.to = _to_cpu  # ty: ignore[invalid-assignment]
+    if not _stats_file(
+        month=MINE.months[0]
+    ).exists():  # a replicate month, whose stage 1 has not run: borrow another month's statistics, for this dry run only
+        _borrowed = (
+            STATS_READ.parent.parent.parent.parent
+            / "2025-11"
+            / "work"
+            / "stats"
+            / "B1"
+            / "2025-11.npz"
+        )
+        e.stats_file = lambda **_: _borrowed
+        print("dry run: no B1 statistics of this month yet; borrowing", _borrowed, flush=True)
+    e.k.build_month = arm.build_month_syn
+    _month = MINE.months[0]
+    _clean = e.c.clean_stack()
+    _mr = e.k.build_month(month=_month, clean=_clean)
+    print(f"{_month}: training rows {_mr.x.shape}, dtype {_mr.x.dtype}, finite {bool(np.isfinite(_mr.x).all())}", flush=True)  # fmt: skip
+    import e00574_model as _mod  # ty: ignore[unresolved-import]
+
+    _b1 = _mr.x[:, _mod.b1_cols(n_b1=e.N_B1)]
+    print(f"{_month}: B1 columns, standard deviation of each: {np.round(_b1.std(axis=0), 3).tolist()}", flush=True)  # fmt: skip
+    _test = e.data.build_test(month=_month, standardiser=_mr.base.standardiser)
+    print(f"{_month}: test rows {None if _test is None else _test.x.shape}", flush=True)
+    # <<< E752 PATCH END (I)
+if torch.cuda.is_available():
+    torch.cuda.empty_cache()

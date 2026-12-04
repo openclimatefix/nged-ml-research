@@ -2,24 +2,27 @@
 # Experiment 752, driver: stage 1 ("pretrain"), stage 2 ("step2"), stage 3 ("fit": train phase),
 # and the prediction pass ("pfit") of one arm at one refit month, or the smoke test's validation-row
 # forecast ("valpred"). Every arm trains its own stage 1 (the encoder has more inputs than experiment
-# 677's stored one), under this experiment's own data folder; experiment 677's folder is read only for
-# the stored B1 statistics.
+# 677's stored one), under this experiment's own data folder; experiment 704's folder is read only for
+# the stored B1 statistics of its CAMS-free arm.
 #
-# README. Runs `e00752_k1.py` (relies on experiments 677, 574, 581, 591, 510, on part 1's
-# `e00752_columns.py` and `e00752_diagnostic.py`, and on `e00752b_columns.py`, `e00752b_model.py`, and
-# `e00752b_stage1.py`). PYTHONPATH: this script sources `ml-experiments/00524*/env.sh`, which puts every
-# experiment folder on it. Needs `uv sync --group gpu` and runs `.venv/bin/python` directly (never `uv run`,
-# which would move the job out of its scope).
+# README. Runs `e00752_k1.py`, which relies on experiments 677, 574, 581, 591, 510, 437, 560, and 704 (read
+# only: its CAMS-free trailing tables and stored B1 statistics), on experiment 707's back-fill through
+# `e00752_longwindow.py`, and on this folder's `e00752_arms.py`, `e00752_features.py`, `e00752_model.py`,
+# `e00752_rows.py`, and `e00752_stage1.py`. PYTHONPATH: this script sources `ml-experiments/00524*/env.sh`,
+# which puts every experiment folder on it. Needs `uv sync --group gpu` and runs `.venv/bin/python` directly
+# (never `uv run`, which would move the job out of its scope).
 #
 # usage: [GATE=1] e00752_run.sh ARM MONTH PHASE   ARM: R1 TH THP; MONTH: 2024-12 .. 2026-06;
 #                                         PHASE: pretrain | step2 | fit | pfit | valpred | all (pretrain, step2, fit, pfit)
-# env:   DATA_PATH_INTERNAL (required), SEEDS ("0 1 2"), CORES (default 22,23), CAP (default 12G),
-#        R752 and R677 (data folders; R752 must contain school-columns-in-the-date-time-encoder-part-2
-#        or 00752-smoke, and not 00677). GATE=1: the replay gate (arm R1, month 2026-02, experiment 677's own
-#        730-day window and inputs), written to $R752/gate, SMOKE=1 (one epoch per stage, output
-#        to .claude/scratch/e752_smoke/00752-smoke, never the experiment's data folder)
+# env:   DATA_PATH_INTERNAL (required), SEEDS ("0 1 2"), CORES (default 22,23),
+#        CAP (system memory cap of one process, default 16G), GPU_CAP_GB (GPU memory cap of one process, default
+#        12, enforced inside the process through `torch.cuda.set_per_process_memory_fraction`),
+#        R752 and R704 (data folders; R752 must contain 00752-temperature-history-features-for-primary-demand-in-cold-snaps
+#        or 00752-smoke, and not 00677; R704 is experiment 704's folder). GATE=1: the replay gate (arm R1, month
+#        2026-02, experiment 677's own 730-day window and experiment 704's CAMS-free tables), written to $R752/gate.
+#        SMOKE=1: one epoch per stage, output to .claude/scratch/e752_smoke/00752-smoke, never the experiment's data folder.
 # This launcher checks no review markers: only `e00752_phases.py` does, so run phases through it.
-# `STOP_HOURS` from the environment is read by `e00752_phases.py` only, and is clamped to at most 6.5.
+# `STOP_HOURS` from the environment is read by `e00752_phases.py` only, and is clamped to at most 13.0.
 # Every stage is skipped when its output exists. Each Python command runs in a systemd scope with a memory
 # cap and no swap, one BLAS thread, pinned to CORES. Phase times go to $R752/logs/phase_times.csv.
 # EXIT CODES of this launcher and of `e00752_phases.py` (the only place that lists them; the Python
@@ -31,8 +34,8 @@
 #   22  e00752_score.py --gate (passed through by phases.py): the replay gate FAILED
 #   75  the GPU is busy (run.sh, passed through by phases.py): nothing was started and nothing failed;
 #       wait and run the same command again. The guard is the one of part 1 (`nvidia-smi` totals leave
-#       room for 6 GB under 36 GB, at most 2 GPU processes across all agents, one process of experiment
-#       752, a lock file).
+#       room for one process's 12 GB under 36 GB, at most 2 GPU processes across all agents, so at most
+#       2 processes of experiment 752, one lock file per slot).
 #   1   is never used on purpose: it is a Python crash.
 set -uo pipefail
 ARM=$1; M=$2; PHASE=$3
@@ -40,7 +43,7 @@ D="$(cd "$(dirname "$0")" && pwd)"
 REPO=$(cd "$D/../.." && pwd)
 cd "$REPO"
 : "${DATA_PATH_INTERNAL:?set DATA_PATH_INTERNAL to the private data folder}"
-R677=${R677:-$DATA_PATH_INTERNAL/ml-experiments/00677-building-up-the-candidate-demand-network-one-component-at-a-time}
+R704=${R704:-$DATA_PATH_INTERNAL/ml-experiments/00704-cams-free-inference-for-the-primaries-step-5-network}
 if [ "${SMOKE:-0}" = 1 ]; then
   R752=$REPO/.claude/scratch/e752_smoke/00752-smoke
   export E00752_SMOKE=1
@@ -53,7 +56,8 @@ fi
 case $ARM in R1|TH|THP) ;; *) echo "bad arm $ARM"; exit 2 ;; esac
 SEEDS=${SEEDS:-0 1 2}
 CORES=${CORES:-22,23}
-CAP=${CAP:-12G}
+CAP=${CAP:-16G}
+GPU_CAP_GB=${GPU_CAP_GB:-12}
 source "$(ls -d ml-experiments/00524*)/env.sh"   # PYTHONPATH, OMP_NUM_THREADS=1
 if [ "${GATE:-0}" = 1 ]; then
   [ "$ARM" = R1 ] && [ "$M" = 2026-02 ] || { echo "the gate is arm R1 at 2026-02"; exit 2; }
@@ -63,8 +67,8 @@ else
 fi
 mkdir -p "$R752/logs"
 export E00677_ROOT=$R752 E00677_SPAN=1 E00677_MONTH=$M E00752_ARM=$ARM
-export STATS677=$R677/chains/3b/$M/work   # experiment 677's stored B1 statistics, read only
-[ -f "$STATS677/stats/B1/$M.npz" ] || echo "no stored B1 statistics of experiment 677 for $M (a replicate month); stage 1 writes its own"
+export STATS677=$R704/arms/drop/chains/5/$M/work   # experiment 704's stored CAMS-free (drop) B1 statistics, read only; the name is kept
+[ -f "$STATS677/stats/B1/$M.npz" ] || echo "no stored B1 statistics of experiment 704 for $M; stage 1 writes its own"
 A="--months $M --seeds $SEEDS"
 ARMDIR=$R752/arms/k1_${ARM}_sp1/work
 TAG=${M}_${ARM}
@@ -74,7 +78,7 @@ py() {  # one Python process: memory cap, no swap, one BLAS thread, pinned cores
   systemd-run --user --scope -q -p MemoryMax="$CAP" -p MemorySwapMax=0 -p OOMPolicy=continue \
     env OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 PYTHONPATH="$PYTHONPATH" \
     DATA_PATH_INTERNAL="$DATA_PATH_INTERNAL" NGED_S3_BUCKET_URL=x NGED_S3_BUCKET_ACCESS_KEY=x NGED_S3_BUCKET_SECRET=x \
-    E00677_ROOT="$R752" E00677_SPAN=1 E00677_MONTH="$M" E00752_ARM="$ARM" E00752_SMOKE="$E00752_SMOKE" E00752_GATE="$E00752_GATE" \
+    E00677_ROOT="$R752" E00677_SPAN=1 E00677_MONTH="$M" E00752_ARM="$ARM" E00752_SMOKE="$E00752_SMOKE" E00752_GATE="$E00752_GATE" E00752_GPU_CAP_GB="$GPU_CAP_GB" \
     STATS677="$STATS677" E00677_PHASE="$E00677_PHASE" \
     taskset -c "$CORES" "$REPO/.venv/bin/python" "$@"
 }
@@ -101,12 +105,12 @@ have_fits() { for s in $SEEDS; do [ -f "$ARMDIR/fits/P5/${M}_d0_s$s.parquet" ] |
 have_valpred() { for s in $SEEDS; do [ -f "$ARMDIR/valpred/${M}_d0_s$s.parquet" ] || return 1; done; }
 
 EXIT_BUSY=75
-gpu_guard() {  # refuse to start while the GPU is busy; the lock is held until this script exits
+gpu_guard() {  # refuse to start while the GPU is busy; the slot's lock is held until this script exits
   command -v nvidia-smi >/dev/null || return 0
-  local used_mb ours=0 others=0 pid
+  local used_mb ours=0 others=0 pid slot
   used_mb=$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits | awk '{s+=$1} END {print s+0}')
-  if [ $((used_mb + 6144)) -gt 36864 ]; then
-    echo "the GPU holds ${used_mb} MB; 6 GB more would pass the 36 GB total" >&2; return 1
+  if [ $((used_mb + GPU_CAP_GB * 1024)) -gt 36864 ]; then
+    echo "the GPU holds ${used_mb} MB; ${GPU_CAP_GB} GB more would pass the 36 GB total" >&2; return 1
   fi
   for pid in $(nvidia-smi --query-compute-apps=pid --format=csv,noheader); do
     if tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | grep -q 'e00752'; then ours=$((ours + 1)); else others=$((others + 1)); fi
@@ -114,11 +118,13 @@ gpu_guard() {  # refuse to start while the GPU is busy; the lock is held until t
   if [ $((ours + others)) -ge 2 ]; then
     echo "GPU processes: ${ours} of experiment 752 and ${others} of others; at most 2 GPU processes run at once across all agents" >&2; return 1
   fi
-  if [ "$ours" -ge 1 ]; then echo "a process of experiment 752 already holds the GPU" >&2; return 1; fi
   mkdir -p "$HOME/.cache"
-  exec 8>"$HOME/.cache/e00752_gpu.lock"
-  flock -n 8 || { echo "another worker of experiment 752 holds the lock" >&2; return 1; }
-  return 0
+  for slot in 1 2; do  # two slots: two processes of experiment 752 may run at once, each capped at GPU_CAP_GB
+    exec 8>"$HOME/.cache/e00752_gpu_$slot.lock"
+    if flock -n 8; then return 0; fi
+  done
+  echo "both GPU slots of experiment 752 are held" >&2
+  return 1
 }
 
 run_stage() {  # run_stage NAME PHASE-ENV COMMAND ARGS...: time one Python stage; the log keeps the traceback
