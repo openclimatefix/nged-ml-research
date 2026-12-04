@@ -1,9 +1,10 @@
 # ruff: noqa: E501
 """Experiment 753: the PV_Live label builder and the solar columns of arm S (CPU).
 
-Two arrays on experiment 607's half-hour grid (2019-09-01 00:00 to `e00633_common.GRID_END`, where
-index `i` is the valid time `GRID_START + i * 30 min`, the end of the half-hour as in every
-forecast file of this repository) are built here.
+Two arrays on experiment 607's half-hour grid (2019-09-01 00:00, where index `i` is the valid time
+`GRID_START + i * 30 min`, the end of the half-hour as in every forecast file of this repository)
+are built here. The label array ends at `e00633_common.GRID_END`, and the solar array at
+`SOLAR_GRID_END`, which is later because test rows run 14 days past the last origin.
 
 - **PV_Live labels** (`pvlive_labels`): the load factor of PV_Live's estimate of the solar output
   of grid supply points 24 (Bicker Fen, network primary 0, D1, series 28) and 298 (Walpole, network
@@ -49,7 +50,13 @@ from studies.sources import ML_EXPERIMENTS_DATA_DIR
 GRID_START: Final[datetime] = datetime(2019, 9, 1, tzinfo=UTC)
 """`e00087_common.GRID_START`, asserted equal when the grid is built."""
 GRID_END: Final[datetime] = datetime(2026, 11, 10, 23, 30, tzinfo=UTC)
-"""`e00633_common.GRID_END`, asserted equal when the grid is built."""
+"""`e00633_common.GRID_END`, asserted equal when the label grid is built."""
+SOLAR_GRID_END: Final[datetime] = datetime(2026, 12, 31, 23, 30, tzinfo=UTC)
+"""The last stamp of the solar grid. Test rows run 14 days past the last origin (valid times to
+2026-11-15 00:00), so the grid, which depends on valid time and site alone, ends later than
+`GRID_END`."""
+SOLAR_GRID_MIN_MARGIN: Final[timedelta] = timedelta(days=15)
+"""The solar grid must end at least this long after `GRID_END`."""
 STEP: Final[timedelta] = timedelta(minutes=30)
 GRID_SITES: Final[tuple[str, str]] = ("D1", "D6")
 """The sites of network primaries 0 and 1, in primary order."""
@@ -61,8 +68,13 @@ CHOSEN_SHIFT_MINUTES: Final[int] = 30
 
 
 def grid_length() -> int:
-    """Return the number of half-hours on the grid."""
+    """Return the number of half-hours on the label grid."""
     return int((GRID_END - GRID_START) / STEP) + 1
+
+
+def solar_grid_length() -> int:
+    """Return the number of half-hours on the solar grid."""
+    return int((SOLAR_GRID_END - GRID_START) / STEP) + 1
 
 
 def grid_index_of(*, times: pl.Series) -> np.ndarray:
@@ -96,11 +108,19 @@ def load_factor_frame(*, shift_minutes: int = CHOSEN_SHIFT_MINUTES) -> pl.DataFr
     Returns:
         Columns `gsp_id`, `valid_time`, `generation_mw`, `capacity_mwp`, and `load_factor`, which
         is null where the generation is null or the capacity is null or not positive.
+
+    Raises:
+        ValueError: If a grid supply point's name differs from `PVLIVE_GSP_NAMES`.
     """
     frame = pl.read_parquet(
         mine.PVLIVE_MARKET,
-        columns=["time", "gsp_id", "generation_mw", "capacity_mwp"],
+        columns=["time", "gsp_id", "gsp_name", "generation_mw", "capacity_mwp"],
     ).filter(pl.col("gsp_id").is_in(list(mine.PVLIVE_GSP_OF_PRIMARY)))
+    for gsp, name in zip(mine.PVLIVE_GSP_OF_PRIMARY, mine.PVLIVE_GSP_NAMES, strict=True):
+        found = frame.filter(pl.col("gsp_id") == gsp)["gsp_name"].unique().to_list()
+        if found != [name]:
+            msg = f"PV_Live grid supply point {gsp} is named {found}, expected {name}"
+            raise ValueError(msg)
     return frame.select(
         gsp_id=pl.col("gsp_id").cast(pl.Int32),
         valid_time=pl.col("time") + pl.duration(minutes=shift_minutes),
@@ -264,9 +284,12 @@ def solar_grid() -> dict[str, np.ndarray]:
     if common.GRID_START != GRID_START or k633.GRID_END != GRID_END:
         msg = "the grid constants of e00753_columns differ from experiment 87's and 633's"
         raise ValueError(msg)
+    if SOLAR_GRID_END < k633.GRID_END + SOLAR_GRID_MIN_MARGIN:
+        msg = "the solar grid must end at least 15 days after the label grid, as test rows do"
+        raise ValueError(msg)
     # Index i is the valid time GRID_START + i * 30 min, so the first stamp is GRID_START itself.
     times = pl.datetime_range(
-        GRID_START, GRID_END, interval="30m", time_unit="us", time_zone="UTC", eager=True
+        GRID_START, SOLAR_GRID_END, interval="30m", time_unit="us", time_zone="UTC", eager=True
     )
     coordinates = series_coordinates()
     ghi = np.zeros((2, len(times)), dtype=np.float32)
@@ -322,9 +345,10 @@ def load_solar_grid() -> dict[str, np.ndarray]:
     if not _GRID_CACHE:
         with np.load(solar_grid_path()) as stored:
             _GRID_CACHE.update(ghi_cs=stored["ghi_cs"], g_cs=stored["g_cs"])
-        if _GRID_CACHE["ghi_cs"].shape != (2, grid_length()):
+        if _GRID_CACHE["ghi_cs"].shape != (2, solar_grid_length()):
             msg = (
-                f"the solar grid has shape {_GRID_CACHE['ghi_cs'].shape}, not (2, {grid_length()})"
+                f"the solar grid has shape {_GRID_CACHE['ghi_cs'].shape}, "
+                f"not (2, {solar_grid_length()}); rebuild it with `solar-grid`"
             )
             raise ValueError(msg)
     return _GRID_CACHE
@@ -341,6 +365,48 @@ def solar_columns(*, primary: np.ndarray, target_idx: np.ndarray) -> np.ndarray:
     ).astype(np.float32)
 
 
+# --- node summaries of the ensemble-mean weather -------------------------------------------------
+
+NODE_ORIGIN_HOUR_UTC: Final[int] = 9
+"""The native origin of every node summary file, 09:00 UTC on the day in its name."""
+
+
+def node_summary_dir() -> Path:
+    """Return experiment 633's node summaries, the files that arms X and S and the control read.
+
+    Experiment 669's fold module points `prep.SUMMARY_DIR` here; the checks and figures read the
+    same folder directly, because they run in a process where that module is not installed.
+    """
+    import e00633_common as k633  # ty: ignore[unresolved-import]
+
+    return k633.ROOT / "inputs" / "ens_summary_nodes"
+
+
+def read_node_summary(*, run_day: datetime, series: int) -> pl.DataFrame:
+    """Return one series' rows of the node summary file of the run issued on a day.
+
+    The series are the time series IDs of the node summaries themselves (28 and 27), not the
+    position of a Primary substation in experiment 397's table.
+
+    Args:
+        run_day: A datetime on the run's day.
+        series: The time series ID, 28 or 27.
+
+    Returns:
+        The file's rows of the series: `valid_time`, `mean_shortwave`, and the other summary columns.
+
+    Raises:
+        ValueError: If the file has no row of the series or its origin is not 09:00 UTC on the day.
+    """
+    path = node_summary_dir() / f"init={run_day:%Y-%m-%d}.parquet"
+    table = pl.read_parquet(path).filter(pl.col("time_series_id") == series)
+    expected = datetime(run_day.year, run_day.month, run_day.day, NODE_ORIGIN_HOUR_UTC, tzinfo=UTC)
+    if table.is_empty() or not (table["power_fcst_init_time"] == expected).all():
+        msg = f"{path} has no rows of series {series} or its origin is not {expected}"
+        raise ValueError(msg)
+    return table
+
+
 # --- commands -----------------------------------------------------------------------------------
 
 
@@ -353,7 +419,7 @@ def command_solar_grid() -> None:
     np.savez_compressed(temporary, **grid)  # ty: ignore[invalid-argument-type]
     temporary.replace(target)
     times = pl.datetime_range(
-        GRID_START, GRID_END, interval="30m", time_unit="us", time_zone="UTC", eager=True
+        GRID_START, SOLAR_GRID_END, interval="30m", time_unit="us", time_zone="UTC", eager=True
     )
     noon = np.nonzero((times.dt.hour() == 11).to_numpy() & (times.dt.minute() == 30).to_numpy())[0]
     june = noon[times.dt.month().to_numpy()[noon] == 6]

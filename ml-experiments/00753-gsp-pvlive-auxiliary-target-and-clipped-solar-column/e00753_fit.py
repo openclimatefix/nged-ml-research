@@ -1,5 +1,4 @@
 # ruff: noqa: E501, PLR0915
-# ruff: noqa: E501
 """Experiment 753: the per-arm wrapper over experiment 740's fit code, for arms X, S, X0, and S0 (GPU).
 
 Experiment 740's `e00740_fit.py` installs arm R (series 28 with its sign repaired) under an arm

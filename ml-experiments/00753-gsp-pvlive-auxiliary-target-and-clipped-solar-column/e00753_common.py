@@ -108,6 +108,9 @@ AUX_STOP_RATIO: Final[float] = 0.8
 the loss of a constant predictor."""
 PVLIVE_GSP_OF_PRIMARY: Final[tuple[int, int]] = (24, 298)
 """PV_Live grid supply point IDs of network primaries 0 (D1, series 28) and 1 (D6, series 27)."""
+PVLIVE_GSP_NAMES: Final[tuple[str, str]] = ("BICF_1", "WALP_B")
+"""The names the download's `gsp_name` column holds for those two IDs, asserted by the label
+builder."""
 
 E740_ROOT: Final[Path] = k740.DATA_DIR
 E740_BASELINES: Final[Path] = E740_ROOT / "arm_R" / "baselines" / "test"
@@ -127,8 +130,12 @@ FAILED_EXIT: Final[int] = 3
 GATE_FAILED_EXIT: Final[int] = 4
 
 
-class GateError(RuntimeError):
-    """A review marker is missing or records scripts that have changed since the review."""
+class GateError(k740.GateError):
+    """A review marker is missing or records scripts that have changed since the review.
+
+    The class derives from experiment 740's `GateError`, so `k740.run_guarded` returns the marker
+    exit code (5) for a refusal raised inside this experiment's fit script.
+    """
 
 
 def top_root() -> Path:

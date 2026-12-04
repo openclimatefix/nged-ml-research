@@ -29,7 +29,7 @@ they change nothing:
 
 from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Final
+from typing import Final, cast
 
 import e00397_models as base  # ty: ignore[unresolved-import]
 import e00559_model as m  # ty: ignore[unresolved-import]
@@ -132,10 +132,11 @@ class SolarAuxLagMdn(aux.AuxLagMdn):
         self.base_n_b1 = base_n_b1
         self.n_inputs = mod.TAU + 1 + base_n_b1
         self.sw_col = sw_col
+        self.sw_mean_value, self.sw_std_value = float(sw_mean), float(sw_std)
         self.register_buffer("sw_mean", torch.tensor(float(sw_mean)), persistent=False)
         self.register_buffer("sw_std", torch.tensor(float(sw_std)), persistent=False)
         if variant == "solar":
-            first = self.weather[0]  # ty: ignore[not-subscriptable]
+            first = cast(nn.Linear, self.weather[0])  # ty: ignore[not-subscriptable]
             zeros = torch.zeros(first.out_features, N_SOLAR_COLUMNS)
             first.weight = nn.Parameter(torch.cat([first.weight.data, zeros], dim=1))
             first.in_features += N_SOLAR_COLUMNS
@@ -167,8 +168,8 @@ class SolarAuxLagMdn(aux.AuxLagMdn):
             sw_standardised=x[:, self.sw_col],
             ghi=ghi,
             gain=gain,
-            sw_mean=self.sw_mean,
-            sw_std=self.sw_std,
+            sw_mean=self.sw_mean_value,
+            sw_std=self.sw_std_value,
         )
         clipped = softmin(u=u, k=self.k_values()[primary])
         centre, width = mine.LOAD_FACTOR_SCALE

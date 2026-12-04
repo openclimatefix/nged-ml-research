@@ -134,14 +134,19 @@ is near 0.17 points, which is the 80%-power figure from experiment 750.
 1. **Known-answer gates.** Arm X0 (auxiliary weight 0) and arm S0 (both solar inputs forced to
    exact zero, new weights initialised at zero) must each reproduce experiment 750's stored seed 0
    forecasts on 2 folds (2025-12 and 2026-06) to within 1e-4 of capacity. A gap from 1e-4 to 1e-3
-   continues and is reported as loose. A gap above 1e-3 stops that arm.
+   continues and is reported as loose, and the write-up says whether the gap is numerical or a
+   wiring fault: a guard test compares the forward pass of each gate network with experiment 669's
+   network on the CPU (it must agree to 1e-6), and arm S0's wider first layer can change the GPU's
+   matrix-multiply kernel, which moves the last bits. A gap above 1e-3 stops that arm.
 2. **Arm X's auxiliary loss must fall.** After 3 epochs of the smoke pre-training, the auxiliary
    validation loss must be below 0.8 times the loss of a constant predictor (the training rows'
    mean load factor). Otherwise arm X stops.
 3. **Arm S's origin test must pass.** The test recomputes `u` for every test row from the ensemble
    run issued 9 hours before the origin, and asserts that it equals the network's own `u` to 1e-4.
    A negative control from the next day's run must differ on at least half of the daylight rows.
-   If the test fails, arm S stops.
+   If the test fails, arm S stops. Rule 2 runs right after the first two seeds' pre-training of
+   arm X, and rule 3 runs on the two gate months right after gate S0, so either stops the arm
+   before its step 2 and fine-tuning or its own fits; both repeat over every fold after the fits.
 
 ## Method
 
@@ -177,6 +182,19 @@ is near 0.17 points, which is the 80%-power figure from experiment 750.
   only for pre-training rows with valid time at least 3 days before the refit, the label rides as
   one extra column of the pre-training matrix only, and the model raises if a label column reaches
   the forward pass in evaluation mode.
+- **Choices and caveats of the code review.** Weight decay (1e-3 at a learning rate of 5e-4) acts
+  on arm S's clip parameters `r_g` too, a pull towards `softplus(0)` = 0.693 of about 5e-7 of
+  `r_g` per step, which is negligible. `r_g` trains in step 2 and fine-tuning while the weather
+  encoder weights that read the clipped column are frozen, so `r_g` moves only through the
+  mixer's response, and the fitted `k_g` is logged after each stage. At a lag's own time the solar
+  slots read 0, which is a load factor of 0.1 after the fixed scaling, the same convention as
+  arm R's other extra weather columns. The PV_Live labels are the download's latest revisions
+  (`updated_at` from 2026-05-09), so a fold before that date sees revisions made after its refit,
+  and the 3-day embargo does not cover revisions; the labels are a pre-training target only. The
+  clip-active share in the `k_g` log uses `u` from the unclipped short-wave, while the network
+  reads the short-wave clipped at 5 standard deviations, which rarely differs. The label
+  builder's alignment check compares PV_Live files over 2024-01 to 2026-10, which includes rows
+  after 2026-07-01, but only as a pass-or-fail alignment test that tunes nothing.
 - **Compute.** About 0.75 GPU process-hours per arm, 1.65 in total with the gates and the smoke
   run. The brief's 2.75 hours came from experiment 740's scaling, and experiment 750 measured 0.72
   hours for one 10-seed arm.
@@ -201,16 +219,26 @@ is near 0.17 points, which is the 80%-power figure from experiment 750.
 ## Files
 
 - `ml-experiments/00753-gsp-pvlive-auxiliary-target-and-clipped-solar-column/e00753_common.py`:
-  the roots, the arms, the constants, and the review markers. To be written.
-- `e00753_run740.py`: runs experiment 740's scripts unchanged under this experiment's markers. To
-  be written.
-- `e00753_columns.py`: the PV_Live label builder, the clear-sky grid, and the reference formula for
-  `u`. To be written.
-- `e00753_model.py`: the network class with arm X's head and arm S's columns. To be written.
+  the roots, the arms, the constants, and the review markers (`GateError` derives from experiment
+  740's, so a stale marker exits 5).
+- `e00753_run740.py`: runs experiment 740's scripts unchanged under this experiment's markers.
+- `e00753_columns.py`: the PV_Live label builder (with the grid supply point name check), the
+  clear-sky solar grid, which runs to 2026-12-31 so that it covers every test row, the reference
+  formula for `u`, and the reader of experiment 633's node summaries that the checks and figures
+  use.
+- `e00753_model.py`: the network class with arm X's head and arm S's columns.
 - `e00753_fit.py`: the fit script, with the origin test for `u`, the `k_g` log, and the auxiliary
-  loss check. To be written.
-- `e00753_grid.py`, `e00753_gate.py`: the fit grid and the known-answer gates. To be written.
+  loss check.
+- `e00753_grid.py`, `e00753_gate.py`: the fit grid and the known-answer gates.
 - `e00753_score.py`, `e00753_report.py`, `e00753_checks.py`, `e00753_figures.py`: the scorer, the
-  printed report, the checks, and the figures. To be written.
-- `gpu.sh`, `run_fits.sh`, `run_score.sh`, `test_e00753_guards.py`: the launcher, the chains, and
-  the guard tests. To be written.
+  printed report, the checks, and the figures.
+- `gpu.sh`, `run_fits.sh`, `run_score.sh`: the launcher and the chains.
+- `test_e00753_guards.py`: the guard tests, including the label-column rule, equality with
+  experiment 669's network at initialisation, and the solar-grid coverage.
+- `data/ml-experiments/00753-gsp-pvlive-auxiliary-target-and-clipped-solar-column/`: written by
+  the experiment, one folder per arm (`X`, `S`, `X0`, `S0`), `inputs/solar_grid.npz`, `checks/`,
+  `logs/`, and `reviews/`.
+- `data/studies/downloads/market/pv_live_gsp/pv_live_gsp.parquet`: read, PV_Live's half-hourly
+  estimates for grid supply points 24 and 298.
+- `data/ml-experiments/00633-bakeoff-final-test-bg2-and-lag-enabled-bsp-gsp-network/inputs/ens_summary_nodes/`:
+  read, the ensemble-mean weather summaries (`mean_shortwave`) of series 27 and 28.

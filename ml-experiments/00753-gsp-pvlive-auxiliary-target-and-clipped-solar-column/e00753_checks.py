@@ -39,7 +39,6 @@ import json
 import resource
 import time
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Any, Final
 
 import e00753_columns as columns
@@ -153,8 +152,6 @@ def fold_checks(
     capacity: dict[int, float],
 ) -> None:
     """Add one fold's smoothness, median-minus-mean, and slope inputs to the accumulator."""
-    import e00397_prep as prep  # ty: ignore[unresolved-import]
-
     grid = columns.load_solar_grid()
     start = int(columns.GRID_START.timestamp() * 1e6)
     keys = fold.keys
@@ -227,13 +224,13 @@ def fold_checks(
             & (minute <= report.DAYLIGHT_BAND_MINUTES[1])
         )
         if band.any():
-            ids = prep.primaries().sort("primary")["time_series_id"].to_list()
             hand = rows[band]
             days = np.unique(origin[hand].astype("datetime64[D]"))
             shortwave = np.full(len(hand), np.nan)
             for day in days:
-                path = Path(prep.SUMMARY_DIR) / f"init={np.datetime_as_string(day)}.parquet"
-                table = pl.read_parquet(path).filter(pl.col("time_series_id") == ids[primary])
+                table = columns.read_node_summary(
+                    run_day=datetime.fromisoformat(str(day)).replace(tzinfo=UTC), series=series
+                )
                 pick = np.flatnonzero(origin[hand].astype("datetime64[D]") == day)
                 wanted = pl.DataFrame(
                     {"valid_time": pl.Series(valid[hand][pick]).cast(pl.Datetime("us", "UTC"))}

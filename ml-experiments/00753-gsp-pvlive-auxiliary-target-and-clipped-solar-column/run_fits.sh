@@ -11,6 +11,10 @@
 # estimate is 1.65). Do not merge or rebase the branch during a run: the markers hash every
 # closure module and src/studies, so an update stops the chain with 5.
 #
+# Stop rule 2 (arm X's auxiliary loss) runs right after the first seeds' pre-training, and stop rule
+# 3 (arm S's origin test for `u`) runs on the gate months right after gate S0; both repeat in the
+# `checks` phase over every fold.
+#
 # The smoke run needs reviews/code_review.json and reviews/e740/code_review.json; the full run
 # needs reviews/smoke_review.json and reviews/e740/smoke_review.json (see e00753_common.py).
 #
@@ -79,6 +83,10 @@ fits() {
   shift
   local scope=("$@")
   fitstep gpu "pretrain-$label" pretrain-wt "${MONTHS_ARGS[@]}" --seeds "${scope[@]}"
+  # Stop rule 2 runs on the first seeds' pre-training histories, before step 2 and fine-tuning.
+  if [ "$ARM" = "X" ] && [ "$label" = "first" ]; then
+    fitstep cpu "aux-check-early" aux-check "${MONTHS_ARGS[@]}" --seeds "${scope[@]}"
+  fi
   fitstep gpu "step2-$label" step2 "${MONTHS_ARGS[@]}" --seeds "${scope[@]}"
   fitstep gpu "fit-$label" fit "${MONTHS_ARGS[@]}" --seeds "${scope[@]}"
   fitstep cpu "assemble-$label" assemble "${MONTHS_ARGS[@]}" --seeds "${scope[@]}"
@@ -134,6 +142,11 @@ for arm in "${ARMS[@]}"; do
   inputs
   fits gate 0
   step $M cpu gate 753 e00753_gate.py --arm "$gate_arm"
+  # Stop rule 3 runs on the gate months, before any of arm S's own fits. Arm S0 builds the same
+  # solar columns as arm S, and the test reads no fitted weight.
+  if [ "$arm" = "S" ]; then
+    fitstep gpu "u-origin-test-gate" u-origin-test "${MONTHS_ARGS[@]}"
+  fi
   MONTHS_ARGS=()
   ARM=$arm
   inputs

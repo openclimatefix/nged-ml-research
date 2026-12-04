@@ -360,15 +360,12 @@ def clip_level(*, primary: int) -> float:
 
 def clip_day(*, day: str, label: str, truth: pl.DataFrame, capacity: float) -> alt.TopLevelMixin:
     """Return one day at series 28: `u`, its soft minimum, PV_Live's load factor, and the medians."""
-    import e00397_prep as prep  # ty: ignore[unresolved-import]
-
     series, primary = 28, 0
     origin = datetime.fromisoformat(day).replace(hour=12, tzinfo=UTC) - timedelta(days=1)
     start = origin + timedelta(hours=12)
     end = start + timedelta(hours=24)
-    ids = prep.primaries().sort("primary")["time_series_id"].to_list()
-    table = pl.read_parquet(Path(prep.SUMMARY_DIR) / f"init={origin:%Y-%m-%d}.parquet").filter(
-        pl.col("time_series_id") == ids[primary], pl.col("valid_time").is_between(start, end)
+    table = columns.read_node_summary(run_day=origin, series=series).filter(
+        pl.col("valid_time").is_between(start, end)
     )
     grid = columns.load_solar_grid()
     labels = columns.pvlive_labels()
