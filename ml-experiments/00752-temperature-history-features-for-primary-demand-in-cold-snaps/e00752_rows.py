@@ -208,6 +208,7 @@ class ThSource:
     def save_stats(self, *, path: Path) -> None:
         """Write the statistics atomically."""
         path.parent.mkdir(parents=True, exist_ok=True)
+        assert self.mean is not None and self.std is not None, "fit the statistics first"
         tmp = path.with_name(path.name + ".tmp.npz")
         np.savez(tmp, mean=self.mean, std=self.std)
         tmp.rename(path)

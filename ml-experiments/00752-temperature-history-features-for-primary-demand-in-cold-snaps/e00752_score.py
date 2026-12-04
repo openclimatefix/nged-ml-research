@@ -84,7 +84,7 @@ MONTHS: Final = arms_table.PRIMARY_MONTHS
 REPLICATE: Final = arms_table.REPLICATE_MONTHS
 GATE_TOLERANCE: Final = 1e-5
 GATE_EXIT_CODE: Final = 22
-CELLS_VERSION: Final = "2"
+CELLS_VERSION: Final = "3"
 N_BOOT: Final = 20_000
 CHUNK: Final = 2_000
 FAMILY_LEVEL: Final = 1.0 - 0.05 / 6
@@ -99,12 +99,14 @@ THIN_DATES: Final = 20
 HOLDOUT_US: Final = int(arms_table.HOLDOUT_FIRST_DAY.timestamp() * 1e6)
 SUM_COLUMNS: Final = (
     "crps", "mae", "signed", "pin01", "pin05", "pin95", "pin99", "cov01", "cov05", "cov95", "cov99",
-    "gap", "smooth", "tsmooth", "edge", "twcrps",
+    "gap", "smooth", "tsmooth", "edge", "edge2", "away2", "twcrps",
 )  # fmt: skip
-STEP_COLUMNS: Final = ("smooth", "tsmooth", "edge", "twcrps")
-"""Sum columns whose mean divides by their own count (`nsm`, `nsm`, `nedge`, `ntw`), not by the rows."""
-EDGE_MAX_LEAD_H: Final = 144.0
-"""ENS windows are 3 hours wide to this lead (6 hours after it), so the window-edge statistic counts to here."""
+STEP_COLUMNS: Final = ("smooth", "tsmooth", "edge", "edge2", "away2", "twcrps")
+"""Sum columns whose mean divides by their own count (`nsm`, `nsm`, `nedge`, `nedge`, `naway`, `ntw`), not by the rows."""
+CORRELATION_MAX: Final = 0.999
+"""The smoke test fails when any column of TH correlates with its THP placebo above this."""
+EDGE_MAX_LEAD_H: Final = 135.0
+"""The window-edge statistics count edges at leads up to this many hours, inside the range where the ENS windows are 3 hours wide."""
 KEY_COLUMNS: Final = ("m", "seed", "primary", "vday", "lead_day", "night")
 GROUPS_OF_LABELS: Final = {"six signed-MW": f.SIX_SIGNED, "eight MVA-only": f.EIGHT_MVA}
 SHORT_HISTORY_LABELS: Final = ("D15", "D18")
@@ -425,7 +427,7 @@ def cells_from_contract(*, rows: pl.DataFrame, ctx: Context, month_index: int, s
     tstep = np.r_[np.nan, np.abs(np.diff(y))]
     tsmooth = np.where(same, tstep, 0.0)
     # window-edge step: the excess jump of the median across an ENS window edge over the mean jump across the two neighbouring half-hours.
-    # An edge lies between the stamps at hh:00 with hh a multiple of 3 and the next half-hour (period-end stamps), at leads up to 144 hours.
+    # An edge lies between the stamps at hh:00 with hh a multiple of 3 and the next half-hour (period-end stamps), at leads up to `EDGE_MAX_LEAD_H` hours.
     into = np.where(same, step, np.nan)
     before_step = np.r_[np.nan, into[:-1]]
     after_step = np.r_[into[1:], np.nan]
@@ -438,6 +440,9 @@ def cells_from_contract(*, rows: pl.DataFrame, ctx: Context, month_index: int, s
     )
     excess = into - 0.5 * (before_step + after_step)
     edge_ok = at_edge & np.isfinite(excess)
+    # second difference: |step into this stamp - step into the previous stamp|, at edges and, as the comparison, at steps away from edges
+    second = np.abs(into - before_step)
+    away_ok = same & ~at_edge & (lead_h <= EDGE_MAX_LEAD_H) & np.isfinite(second)
     # twCRPS: the quantile score after max(x, threshold), the threshold being each Primary's 95th percentile of earlier power
     from studies.eval_protocol import metrics
 
@@ -464,6 +469,9 @@ def cells_from_contract(*, rows: pl.DataFrame, ctx: Context, month_index: int, s
             "smooth": smooth,
             "tsmooth": tsmooth,
             "edge": np.where(edge_ok, excess, 0.0),
+            "edge2": np.where(edge_ok, second, 0.0),
+            "away2": np.where(away_ok, second, 0.0),
+            "naway": away_ok.astype(np.int32),
             "twcrps": tw,
             "nsm": same.astype(np.int32),
             "nedge": edge_ok.astype(np.int32),
@@ -477,6 +485,7 @@ def cells_from_contract(*, rows: pl.DataFrame, ctx: Context, month_index: int, s
             pl.len().cast(pl.Int32).alias("n"),
             pl.col("nsm").sum(),
             pl.col("nedge").sum(),
+            pl.col("naway").sum(),
             pl.col("ntw").sum(),
             pl.col("chk").sum(),
             *[pl.col(c).sum() for c in SUM_COLUMNS],
@@ -556,7 +565,9 @@ def stage_cells(*, arms: list[str], months: tuple[str, ...]) -> None:
         path = ROOT / "scores" / "row_counts.csv"
         new = pl.DataFrame(count_rows)
         if path.exists():
-            new = pl.concat([pl.read_csv(path), new]).unique(["arm", "month", "seed"], keep="last")
+            new = pl.concat([pl.read_csv(path), new], how="diagonal_relaxed").unique(
+                ["arm", "month", "seed"], keep="last"
+            )
         write_csv_atomic(frame=new.sort("arm", "month", "seed"), path=path)
 
 
@@ -825,16 +836,17 @@ def pooled(*, frame: pl.DataFrame, mask: np.ndarray) -> dict[str, float]:
     for c in SUM_COLUMNS:
         if c in STEP_COLUMNS:
             continue
-        out[c] = float(sel[c].sum() / n)
+        out[c] = float(sel[c].sum()) / n
     out["cov_q05_q95"] = (
         out["cov95"] - out["cov05"]
     )  # share of rows between the forecast q05 and q95 (nominal 0.90)
     for c, count, name in (
         ("smooth", "nsm", "median_step"), ("tsmooth", "nsm", "readings_step"),
-        ("edge", "nedge", "window_edge_excess"), ("twcrps", "ntw", "twcrps"),
+        ("edge", "nedge", "window_edge_excess"), ("edge2", "nedge", "window_edge_second_difference"),
+        ("away2", "naway", "away_from_edge_second_difference"), ("twcrps", "ntw", "twcrps"),
     ):  # fmt: skip
         k = float(sel[count].sum())
-        out[name] = float(sel[c].sum() / k) if k else float("nan")
+        out[name] = float(sel[c].sum()) / k if k else float("nan")
     return out
 
 
@@ -1054,10 +1066,17 @@ def metric_tables(*, arms: dict[str, pl.DataFrame], ctx: Context, out_dir: Path)
         smooth.append(
             {
                 "arm": arm,
-                "mean_abs_half_hour_change_of_median": float(s["smooth"].sum() / s["nsm"].sum()),
-                "mean_abs_half_hour_change_of_readings": float(s["tsmooth"].sum() / s["nsm"].sum()),
-                "window_edge_excess_of_median": float(s["edge"].sum() / max(s["nedge"].sum(), 1)),
+                "mean_abs_half_hour_change_of_median": float(s["smooth"].sum())
+                / float(s["nsm"].sum()),
+                "mean_abs_half_hour_change_of_readings": float(s["tsmooth"].sum())
+                / float(s["nsm"].sum()),
+                "window_edge_excess_of_median": float(s["edge"].sum())
+                / max(float(s["nedge"].sum()), 1.0),
                 "window_edge_steps": int(s["nedge"].sum()),
+                "second_difference_at_edges": float(s["edge2"].sum())
+                / max(float(s["nedge"].sum()), 1.0),
+                "second_difference_away_from_edges": float(s["away2"].sum())
+                / max(float(s["naway"].sum()), 1.0),
             }
         )
         per = (
@@ -1066,7 +1085,7 @@ def metric_tables(*, arms: dict[str, pl.DataFrame], ctx: Context, out_dir: Path)
             .sort("primary")
             .with_columns(arm=pl.lit(arm))
         )
-        per.write_csv(out_dir / f"median_minus_mean_{arm}.csv")
+        write_csv_atomic(frame=per, path=out_dir / f"median_minus_mean_{arm}.csv")
     write_csv_atomic(frame=pl.DataFrame(smooth), path=out_dir / "smoothness.csv")
     with pl.Config(tbl_rows=60, tbl_cols=14, float_precision=3):
         print(
@@ -1181,11 +1200,20 @@ def stage_curtail(*, months: tuple[str, ...]) -> None:
         result = pl.concat(out)
         (ROOT / "scores").mkdir(parents=True, exist_ok=True)
         write_csv_atomic(frame=result, path=ROOT / "scores" / "curtailment_cost.csv")
-        per_month = result.group_by("arm", "month").agg(
+        per_fit = result.group_by("arm", "month", "seed").agg(
+            avoidable_cost_gbp=pl.col("avoidable_cost_gbp").sum(),
+            n_null=pl.col("avoidable_cost_gbp").is_null().sum(),
+            n_series=pl.len(),
+        )  # the sum over the Primaries of one fit; a null cost adds nothing, and is counted
+        n_null = int(per_fit["n_null"].sum())
+        print("Primaries with a null avoidable cost, summed over fits:", n_null, "of", int(per_fit["n_series"].sum()))  # fmt: skip
+        per_month = per_fit.group_by("arm", "month").agg(
             pl.col("avoidable_cost_gbp").mean(), seeds=pl.col("seed").n_unique()
-        )  # the mean over a month's seeds, so that 9-seed and 3-seed months weigh alike
+        )  # then the mean over a month's seeds, so that 9-seed and 3-seed months weigh alike
         print(per_month.group_by("arm").agg(pl.col("avoidable_cost_gbp").sum()).sort("arm"))
-        print("avoidable cost (pounds): per-seed mean within each month, summed over the months")
+        print(
+            "avoidable cost (pounds): summed over the Primaries, mean over the seeds, summed over the months"
+        )
 
 
 # ----------------------------------------------------------------------------- correlation, gate, smoke
@@ -1240,6 +1268,11 @@ def stage_corr(*, out: Path | None = None) -> pl.DataFrame:
     with pl.Config(tbl_rows=20, float_precision=3):
         print(table)
     print("THP unfilled rows", thp.unfilled)
+    too_close = table.filter(
+        (pl.col("correlation_stage1") > CORRELATION_MAX)
+        | (pl.col("correlation_ens") > CORRELATION_MAX)
+    )
+    assert too_close.is_empty(), ("TH and THP correlate above the limit: the placebo equals the real column", too_close)  # fmt: skip
     return table
 
 

@@ -21,6 +21,9 @@
 #        or 00752-smoke, and not 00677; R704 is experiment 704's folder). GATE=1: the replay gate (arm R1, month
 #        2026-02, experiment 677's own 730-day window and experiment 704's CAMS-free tables), written to $R752/gate.
 #        SMOKE=1: one epoch per stage, output to .claude/scratch/e752_smoke/00752-smoke, never the experiment's data folder.
+# The CPU dry run (`e00752_k1.py k1_ARM dryrun`) is not a phase of this launcher. It builds the scored month's test rows
+# and writes a code-hash marker under E00677_ROOT, so it refuses any root but a scratch folder whose name contains
+# `00752-dryrun` (for example .claude/scratch/e752_dryrun/00752-dryrun); never point it at the experiment's data folder.
 # This launcher checks no review markers: only `e00752_phases.py` does, so run phases through it.
 # `STOP_HOURS` from the environment is read by `e00752_phases.py` only, and is clamped to at most 13.0.
 # Every stage is skipped when its output exists. Each Python command runs in a systemd scope with a memory

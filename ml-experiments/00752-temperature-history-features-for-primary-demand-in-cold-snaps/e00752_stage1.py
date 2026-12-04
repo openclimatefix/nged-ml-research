@@ -131,9 +131,10 @@ def check_stage_tag(*, path: Path, arm: str, model: Any, source: rows_mod.ThSour
         "the weather encoder differs from stage 1's"
     )
     if source is not None:
+        assert source.mean is not None and source.std is not None, "the statistics are not fitted"
         assert tag["stats_sha256"] == stats_sha(mean=source.mean, std=source.std), (
             "statistics differ"
-        )  # ty: ignore[invalid-argument-type]
+        )
 
 
 def _recorder(*, seen: list[np.ndarray]) -> Any:
@@ -207,7 +208,7 @@ def gate_stage(
                     for j, name in enumerate(f.TH_COLUMNS)
                 ]  # fmt: skip
                 if batch == "train":
-                    assert all(c["distinct"] > 1 for c in entry["columns"]), (
+                    assert all(float(c["distinct"]) > 1 for c in entry["columns"]), (
                         arm,
                         stage,
                         "a column is constant",

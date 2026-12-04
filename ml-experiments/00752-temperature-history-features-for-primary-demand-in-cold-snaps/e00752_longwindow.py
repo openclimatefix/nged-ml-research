@@ -37,6 +37,7 @@ Usage: `python e00752_longwindow.py {summaries|coverage|build437|zerocams|check}
 import argparse
 import importlib
 import os
+import shutil
 import sys
 from pathlib import Path
 from typing import Any, Final
@@ -118,9 +119,42 @@ class NpProxy:
             return self._merged.load(site=path.stem)
         return np.load(file, *args, **kwargs)
 
+    def save(self, file: Any, arr: Any, *args: Any, **kwargs: Any) -> None:
+        """Write a `.npy` file atomically: to a temporary name in the same folder, then rename."""
+        path = Path(str(file))
+        if path.suffix != ".npy":
+            path = path.with_name(path.name + ".npy")
+        tmp = path.with_name(path.name + ".tmp")
+        with tmp.open("wb") as handle:
+            np.save(handle, arr, *args, **kwargs)
+        tmp.replace(path)
+
     def __getattr__(self, name: str) -> Any:
         """Forward every other attribute to numpy."""
         return getattr(np, name)
+
+
+EXPECTED_667: Final[Path] = (
+    next(ML_EXPERIMENTS_DATA_DIR.glob("00667-*")) / "inputs" / "w560" / "expected"
+)
+"""Experiment 667's expected-input cache; read only."""
+
+
+def copy_expected_pre() -> None:
+    """Copy experiment 667's pseudo-run (`pre`) expected-input arrays into this experiment's cache.
+
+    The `pre` table is built from ERA5/CAMS pseudo-runs and does not depend on the ENS window, so
+    experiment 667's arrays are valid here. Each file is written to a temporary name and renamed.
+    """
+    target = W560_LONG / "expected"
+    target.mkdir(parents=True, exist_ok=True)
+    for name in ("expected_pre_cols.npy", "expected_pre_origin.npy"):
+        if (target / name).exists():
+            continue
+        tmp = target / (name + ".tmp")
+        shutil.copyfile(EXPECTED_667 / name, tmp)
+        tmp.replace(target / name)
+        print("copied", EXPECTED_667 / name, "to", target / name, flush=True)
 
 
 def write_stubs() -> None:
@@ -160,12 +194,13 @@ def install(*, e: Any, window_days: int) -> None:
     merged = MergedRaw(main_dir=main_dir.parent)
     proxy = NpProxy(merged=merged)
     write_stubs()
+    copy_expected_pre()
     data.np = proxy  # ty: ignore[invalid-assignment]
     d560.np = proxy  # ty: ignore[invalid-assignment]
     for name in CAMS_MODULES:  # the proxy forwards everything but a read under MARKER_DIR to numpy
         module = importlib.import_module(name)
         if hasattr(module, "np"):
-            module.np = proxy
+            setattr(module, "np", proxy)  # noqa: B010
     e.prep.RAW_DIR = MARKER_DIR
     e.prep.WINDOW_DAYS = window_days
     c510.WINDOW_DAYS = window_days

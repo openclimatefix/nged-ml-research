@@ -76,6 +76,7 @@ ROOT = (
 )
 # >>> E752 PATCH BEGIN (A: root assertion, arm, and code hash)
 import dataclasses as _dc
+import datetime as _dt
 
 import e00752_arms as _arms
 import e00752_features as _f
@@ -86,13 +87,17 @@ import e00752_stage1 as _stage1
 
 E752_ROOT_TEXT: _Final = str(ROOT)
 assert "00752" in E752_ROOT_TEXT and "00677" not in E752_ROOT_TEXT, ("set E00677_ROOT to experiment 752's folder", E752_ROOT_TEXT)  # fmt: skip
+assert MINE.command != "dryrun" or "00752-dryrun" in E752_ROOT_TEXT or "00752-smoke" in E752_ROOT_TEXT, (
+    "the dry run builds the scored month's test rows and writes a code-hash marker: set E00677_ROOT to a scratch folder named 00752-dryrun",
+    E752_ROOT_TEXT,
+)  # fmt: skip
 E752_ARM: _Final = os.environ.get("E00752_ARM", "")
 assert E752_ARM in _arms.ARMS, ("set E00752_ARM", E752_ARM)
 assert MINE.name == f"k1_{E752_ARM}", (MINE.name, E752_ARM)
 GPU_CAP_GB: _Final = float(os.environ.get("E00752_GPU_CAP_GB", "12"))
 if (
-    torch.cuda.is_available()
-):  # at most two processes of this experiment share the GPU, each capped at 12 GB
+    torch.cuda.is_available() and MINE.command != "dryrun"
+):  # no CUDA context for the CPU-only dry run; at most two processes of this experiment share the GPU, each capped at 12 GB
     torch.cuda.set_per_process_memory_fraction(
         min(1.0, GPU_CAP_GB * 2**30 / torch.cuda.get_device_properties(0).total_memory)
     )
@@ -174,7 +179,22 @@ def source_for(month: str):
     if month not in _SOURCES:
         _SOURCES[month] = _rows.ThSource(arm=E752_ARM, refit=_arms.month_start(month=month))
         stats = TH_STATS_DIR / f"{month}.npz"
-        if MINE.command != "pretrain":
+        if (
+            MINE.command == "dryrun" and not stats.exists()
+        ):  # no stage 1 yet: fit the statistics on random stage-1 rows, in the scratch root
+            _rng = np.random.default_rng(752)
+            _n = 200_000
+            _first = int(
+                (_dt.datetime(2023, 10, 1, tzinfo=_dt.UTC) - _f.GRID_START).total_seconds() // 1800
+            )
+            _last = (
+                int((_arms.month_start(month=month) - _f.GRID_START).total_seconds() // 1800)
+                - 48 * 8
+            )
+            _SOURCES[month].fit(raw=_SOURCES[month].stage1_raw(primary=_rng.integers(0, 16, _n), target_idx=_rng.integers(_first, _last, _n), real=True))  # fmt: skip
+            _SOURCES[month].save_stats(path=stats)
+            print("dry run: fitted TH statistics on 200,000 random rows ->", stats, flush=True)
+        elif MINE.command != "pretrain":
             assert stats.exists(), ("stage 1 has not written the TH statistics", str(stats))
             _SOURCES[month].load_stats(path=stats)
     return _SOURCES[month]
@@ -301,7 +321,9 @@ if _marker.exists():
 else:
     assert not _existing, ("outputs without a code-hash marker: delete them", str(_marker))
     _marker.parent.mkdir(parents=True, exist_ok=True)
-    _marker.write_text(E752_CODE_HASH + "\n")
+    _marker_tmp = _marker.with_name(_marker.name + ".tmp")
+    _marker_tmp.write_text(E752_CODE_HASH + "\n")
+    _marker_tmp.replace(_marker)
 print(
     "CODE HASH", E752_CODE_HASH, "ARM", E752_ARM, "gate", E752_GATE, "smoke", E752_SMOKE, flush=True
 )
@@ -451,7 +473,8 @@ elif MINE.command == "fit":
     for _month in e.ARGS.months:
         for _seed in e.ARGS.seeds:
             _name = f"checks_fit_{_month}_{E752_ARM}_s{_seed}_{os.environ.get('E00677_PHASE', 'train')}.json"
-            (_checks_dir / _name).write_text(
+            _checks_tmp = _checks_dir / (_name + ".tmp")
+            _checks_tmp.write_text(
                 _json2.dumps(
                     {
                         "month": _month, "arm": E752_ARM, "seed": _seed, "code_hash": E752_CODE_HASH,
@@ -461,6 +484,7 @@ elif MINE.command == "fit":
                     indent=1, default=str,
                 )
             )  # fmt: skip
+            _checks_tmp.replace(_checks_dir / _name)
     print("CHECKS PASSED", {a: v for a, v in e.CHECK.items() if a != "months"})
 elif MINE.command == "valpred":
     # >>> E752 PATCH BEGIN (H: the smoke test's forecast of the stage-3 validation rows; the scored month stays closed)
@@ -518,7 +542,7 @@ elif MINE.command == "dryrun":
         args = tuple("cpu" if x == "cuda" else x for x in args)
         if kwargs.get("device") == "cuda":
             kwargs["device"] = "cpu"
-        return _tensor_to(self, *args, **kwargs)
+        return _tensor_to(self, *args, **kwargs)  # ty: ignore[no-matching-overload]
 
     torch.Tensor.to = _to_cpu  # ty: ignore[invalid-assignment]
     if not _stats_file(

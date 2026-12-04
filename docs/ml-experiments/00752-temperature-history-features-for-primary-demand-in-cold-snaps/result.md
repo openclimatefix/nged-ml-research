@@ -387,9 +387,13 @@ defines it. The threshold is each Primary's 95th percentile of its own cleaned p
 first refit month, and it is missing for D15 and D18, which have under 12 months of cleaned power.
 The window-edge step is the excess jump of the median forecast across an edge of an ECMWF ensemble
 (ENS) window over the mean jump across the two neighbouring half-hours. An edge is the step from a
-half-hour stamped on a multiple of 3 hours UTC to the next half-hour, counted at leads up to 144
-hours, where the windows are 3 hours wide. The avoidable-curtailment cost is the mean over a month's
-seeds, summed over the months, so that a 9-seed month and a 3-seed month weigh alike.
+half-hour stamped on a multiple of 3 hours UTC to the next half-hour, counted at leads up to 135
+hours, where the windows are 3 hours wide. A second statistic, the second difference, is the absolute
+difference between the jump across an edge and the jump into the previous half-hour; the write-up
+compares its mean at edges with its mean at steps away from edges. The avoidable-curtailment cost
+is summed over the Primaries within each fit, averaged over a month's seeds, and then summed over
+the months, so that a 9-seed month and a 3-seed month weigh alike. Primaries with a null cost
+are counted and reported, not dropped silently.
 
 **The write-up shows many cold-weather forecasts against the readings.** It plots the January 2026
 cold spell at 8 Primaries (both groups) for R1, TH, and THP, day-ahead and at day 5, with medians
@@ -435,7 +439,7 @@ re-pre-trains.
 ## Standing practices
 
 **The experiment follows every standing practice of the `ml-experiment` skill that applies.** It
-refits monthly, drops and counts the `substation_zero` half-hours per fold, cuts D15 and D18 before
+refits monthly, drops and counts the `substation_zero` half-hours per fold (the count is 0 for the replicate months by construction, because the ground-truth file covers only 2025-11 to 2026-10 and holds 23 such half-hours), cuts D15 and D18 before
 2025-03-01, and saves every fitted network with its loss history. It reports the tails, cold nights,
 and curtailment cost, and plots example forecasts and loss curves. It runs the leakage test above,
 streams the scoring, sends the manager the "fits starting" line, and keeps a per-phase time log, the
