@@ -2,11 +2,16 @@
 
 Primary substation neural net v1 and the BSP and GSP lag networks read the member mean and the
 population standard deviation of 7 ENS variables, interpolated member by member to half-hours by
-`ml_core.features._nwp._upsample_nwp_to_half_hourly`. The stored tables were built on 2026-10-14 to
-2026-11-07 with whichever `ml_core` the workstation held at the time. This script rebuilds a few
+`ml_core.features._nwp._upsample_nwp_to_half_hourly`. The stored tables of the three runs checked
+were written on 2026-10-30 (Primaries, runs of 2024-06-03 and 2025-12-01), 2026-11-06 (Primaries,
+run of 2026-08-03), and 2026-11-07 (nodes, all three runs), with whichever `ml_core` the workstation
+held at the time. This script rebuilds a few
 runs from the ENS archive with the `ml_core` that `pyproject.toml` pins now, through the same
 functions (`e00048_build_frames._half_hourly_rows` and `e00397_prep.summarise`), and prints the
-largest absolute difference per column against the stored tables. It fits nothing.
+largest absolute difference per column against the stored tables. It reads the ENS archive through
+its Delta log, so only the files of the current table version are read. Equality is NaN-aware (two
+NaNs or two nulls match), and the script raises unless every stored key and every stored non-null
+value has a rebuilt partner and every pair is equal. It fits nothing.
 
     export DATA_PATH_INTERNAL=<path to the internal data folder>
     PYTHONPATH=ml-experiments/00087-bg2-best-guess-assembled-with-drop-one-ablations:\
@@ -31,8 +36,8 @@ RUNS: Final[tuple[datetime, ...]] = (
     datetime(2025, 12, 1, tzinfo=UTC),
     datetime(2026, 8, 3, tzinfo=UTC),
 )
-"""One run built from the archive in 2026-10, one from a frame stored in 2026-10, one built in
-2026-11."""
+"""Three runs whose stored summaries were written on 2026-10-30, 2026-11-06, and 2026-11-07."""
+MODEL_ID: Final[str] = "ECMWF_ENS_0_25_degree"
 PRIMARY_DIR: Final[Path] = next(ML_EXPERIMENTS_DATA_DIR.glob("00607-*")) / "work" / "ens_summary"
 NODE_DIR: Final[Path] = (
     next(ML_EXPERIMENTS_DATA_DIR.glob("00633-*")) / "inputs" / "ens_summary_nodes"
@@ -41,16 +46,38 @@ KEYS: Final[list[str]] = ["time_series_id", "power_fcst_init_time", "valid_time"
 
 
 def archive_partition(*, run: datetime) -> Path:
-    """Return a run's folder in the ENS Delta table as the archive names it since 2026-11-18.
+    """Return a marker path naming one run, which `DeltaPolars.scan_parquet` reads through Delta.
 
-    `e00048_build_frames.partition_path` names the folders `init_time=<date>%2000%3A00%3A00.000000`,
-    and the table rewritten by the 2020-10-15 back-fill names them
-    `init_time=<date>T00%3A00%3A00.000000Z`.
+    `e00048_build_frames._half_hourly_rows` scans `partition_path(run=run) / "*.parquet"`, which
+    reads every file in the run's folder, including files a rewrite of the table has removed from
+    the Delta log. This process replaces `partition_path` and the module's `pl` so that the scan
+    goes through the Delta log instead; nothing on disk or in any other process changes, and other
+    builders that import `partition_path` still name the folders as before the rewrite of
+    2026-11-18.
     """
-    return build.common.ARCHIVE_DIR / f"init_time={run:%Y-%m-%d}T00%3A00%3A00.000000Z"
+    return build.common.ARCHIVE_DIR / f"run={run:%Y-%m-%dT%H:%M:%S}"
+
+
+class DeltaPolars:
+    """Polars, except that `scan_parquet` of a run marker scans that run through the Delta log."""
+
+    def __getattr__(self, name: str) -> object:
+        """Return the Polars attribute of the same name."""
+        return getattr(pl, name)
+
+    def scan_parquet(self, source: object, **kwargs: object) -> pl.LazyFrame:
+        """Return a Delta scan of one run for a run marker, else Polars' own `scan_parquet`."""
+        path = Path(str(source))
+        if path.parent.name.startswith("run=") and path.parent.parent == build.common.ARCHIVE_DIR:
+            run = datetime.fromisoformat(path.parent.name.removeprefix("run=")).replace(tzinfo=UTC)
+            return pl.scan_delta(str(build.common.ARCHIVE_DIR.parent)).filter(
+                (pl.col("nwp_model_id") == MODEL_ID) & (pl.col("init_time") == run)
+            )
+        return pl.scan_parquet(source, **kwargs)  # ty: ignore[invalid-argument-type]
 
 
 build.partition_path = archive_partition
+build.pl = DeltaPolars()
 
 
 def rebuild(*, run: datetime, targets: pl.DataFrame) -> pl.DataFrame:
@@ -60,32 +87,35 @@ def rebuild(*, run: datetime, targets: pl.DataFrame) -> pl.DataFrame:
 
 
 def compare(*, stored: pl.DataFrame, rebuilt: pl.DataFrame, label: str) -> float:
-    """Print and return the largest absolute difference over the shared columns and keys."""
+    """Print and return the largest absolute difference; raise on any gap or mismatch."""
     columns = [c for c in stored.columns if c not in KEYS and c in rebuilt.columns]
-    joined = stored.join(rebuilt, on=KEYS, how="full", suffix="_new", coalesce=True)
-    missing = joined.filter(pl.any_horizontal(pl.col(f"{c}_new").is_null() for c in columns[:1]))
-    extra = joined.filter(pl.any_horizontal(pl.col(c).is_null() for c in columns[:1]))
-    worst = 0.0
-    compared = 0
+    joined = stored.join(rebuilt, on=KEYS, how="left", suffix="_new")
+    absent_keys = stored.height - stored.join(rebuilt, on=KEYS, how="semi").height
+    extra_keys = rebuilt.height - rebuilt.join(stored, on=KEYS, how="semi").height
+    worst, compared, unpartnered, unequal = 0.0, 0, 0, 0
     for column in columns:
-        compared += joined.select(
-            (pl.col(column).is_not_null() & pl.col(f"{column}_new").is_not_null()).sum()
-        ).item()
-        diff = (
-            joined.select(
-                (pl.col(column).cast(pl.Float64) - pl.col(f"{column}_new").cast(pl.Float64))
-                .abs()
-                .max()
-            ).item()
-            or 0.0
-        )
-        worst = max(worst, float(diff))
+        old, new = pl.col(column).cast(pl.Float64), pl.col(f"{column}_new").cast(pl.Float64)
+        same = (old.is_null() & new.is_null()) | (old.is_nan() & new.is_nan()) | (old == new)
+        counts = joined.select(
+            compared=(old.is_not_null() & new.is_not_null()).sum(),
+            unpartnered=(old.is_not_null() & new.is_null()).sum(),
+            unequal=(~same.fill_null(value=False)).sum(),
+            worst=(old - new).abs().filter((old - new).abs().is_finite()).max(),
+        ).row(0, named=True)
+        compared += counts["compared"]
+        unpartnered += counts["unpartnered"]
+        unequal += counts["unequal"]
+        worst = max(worst, float(counts["worst"] or 0.0))
     print(
         f"{label}: {stored.height:,} stored rows, {rebuilt.height:,} rebuilt rows, "
-        f"{missing.height} stored keys absent from the rebuild, {extra.height} rebuilt keys absent "
+        f"{absent_keys} stored keys absent from the rebuild, {extra_keys} rebuilt keys absent "
         f"from the store, {compared:,} non-null value pairs compared over {len(columns)} columns, "
-        f"largest absolute difference {worst:.3g}"
+        f"{unpartnered} stored values without a rebuilt partner, {unequal} unequal pairs "
+        f"(NaN-aware), largest absolute difference {worst:.3g}"
     )
+    if absent_keys or unpartnered or unequal:
+        msg = f"{label}: the rebuild does not reproduce the stored table"
+        raise AssertionError(msg)
     return worst
 
 
