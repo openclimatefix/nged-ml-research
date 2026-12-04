@@ -4,9 +4,9 @@ slug: ens-interpolation-fast-path-for-shipping-models
 title: >-
   Do the five forecasts that ship to production before mid-December read ECMWF ENS weather that is
   interpolated in time by production's own methods, with nothing held flat inside a weather window,
-  can the solar forecast be moved onto those methods without losing skill or showing visible
-  steps, and can a smooth interpolation of the wind components remove the wind forecast's corners
-  without losing skill?
+  can the solar forecast be moved onto those methods without losing skill or showing visible steps,
+  and can a smooth interpolation of the wind components remove the wind forecast's corners without
+  losing skill?
 theme: production-reference-and-best-guess
 also_relevant_to:
   - generator-forecasting
@@ -20,36 +20,36 @@ size: >-
   precipitation follow other rules; a secondary arm separates the one change that is not an
   interpolation (the daylight rule). (3) Spans code from experiments 666, 742, 743, 48, 397, 415,
   and 633, and production's `ml_core` at the pinned commit; adds a wind refit with a new
-  interpolation of the wind components. (4) Touches no serving path and no
-  degradation rule. (5) Changes no contract. Reviews: an Opus plan review (the result decides what
-  ships), a second Opus review of the revised plan, a Sonnet code review and a smoke test before
-  the first fit, a Sonnet review of the write-up against the printed reports, an audit if a trigger
-  fires, and a Sonnet prose review.
+  interpolation of the wind components. (4) Touches no serving path and no degradation rule. (5)
+  Changes no contract. Reviews: an Opus plan review (the result decides what ships), a second Opus
+  review of the revised plan, a Sonnet code review and a smoke test before the first fit, a Sonnet
+  review of the write-up against the printed reports, an audit if a trigger fires, and a Sonnet
+  prose review.
 hypothesis: >-
   Four of the five shipping forecasts (Primary substation neural net v1, the BSP and GSP lag
   networks, and wind network S) already read ENS weather interpolated by production's
   `ml_core.features._nwp._upsample_nwp_to_half_hourly`, so their stored backtests show no step at
   the weather-window edges above a visibility floor. Solar network PLP holds five inputs and its
   daylight rule flat inside each window; rebuilding every input with production's upsampler, with
-  the daylight rule set at each half-hour's own sun position, and refitting with twenty seeds
-  removes the window-edge steps from the served twenty-seed mean forecast without a loss of
-  daylight CRPS of M or more, where M = 0.03 points of capacity, fixed before any fit. Wind
-  network S bends at every ENS stamp because production interpolates the wind components linearly;
-  rebuilding its member inputs with a piecewise cubic Hermite interpolating polynomial (PCHIP) of
-  each member's wind components through the stamps, wind speed derived after, removes the corners
-  at the stamps without a loss of CRPS of M or more.
+  the daylight rule set at each half-hour's own sun position, and refitting with thirty seeds
+  removes the window-edge steps from the served thirty-seed mean forecast without a loss of daylight
+  CRPS of M or more, where M = 0.03 points of capacity, fixed before any fit. Wind network S bends
+  at every ENS stamp because production interpolates the wind components linearly; rebuilding its
+  member inputs with a piecewise cubic Hermite interpolating polynomial (PCHIP) of each member's
+  wind components through the stamps, wind speed derived after, removes the corners at the stamps
+  without a loss of CRPS of M or more.
 prediction: >-
   Written before any solar fit. (1) Classification: the four forecasts are class (a), the solar
   forecast class (b); the input checks and the step measurement below already support the first
-  half. (2) Smoothness: arm PM20's edge step excess (step statistic S at the window-edge clock
+  half. (2) Smoothness: arm PM30's edge step excess (step statistic S at the window-edge clock
   times, minus its mean at the control clock times) is about 0.1 to 0.2 points of capacity at q50 in
-  the 3-hourly regime, against 2.58 for arm C20 if C20 matches experiment 666's stored file, with
-  the largest single clock time at 12:00 or 15:00 UTC near 0.3 to 0.5 points, as arm IX shows; PM20
+  the 3-hourly regime, against 2.58 for arm C30 if C30 matches experiment 666's stored file, with
+  the largest single clock time at 12:00 or 15:00 UTC near 0.3 to 0.5 points, as arm IX shows; PM30
   passes the step gate in all six band-and-regime cells. If a cell fails, the failing clock time is
   12:00 UTC and phase S2 attributes the step to production's shortwave rescale. Corners remain at
-  the knots of production's linear interpolation. (3) Skill: PM20 minus C20 in overall daylight CRPS
+  the knots of production's linear interpolation. (3) Skill: PM30 minus C30 in overall daylight CRPS
   is about -0.01 points of capacity (range -0.04 to +0.02), with a one-sided 95% half-width near
-  0.018 points. (4) The placebo (C20's seeds 100 to 109 against 110 to 119) lies within its own
+  0.018 points. (4) The placebo (C30's seeds 100 to 114 against 115 to 129) lies within its own
   interval of zero. (5) Predicted verdict: `supported` if the maintainer picks M = 0.03 or 0.05
   points of capacity; `inconclusive` is about as likely as `supported` if M = 0.02. Written after
   the maintainer chose M = 0.03, before any fit: (6) Wind: WS20 minus WC20 in overall CRPS is about
@@ -58,77 +58,84 @@ prediction: >-
   floor, and the predicted verdict is `supported`. (7) Seed count: the CRPS gain from 5 to 20 seeds
   is under 0.01 points of capacity for both technologies, and its interval includes zero, so the
   recommended seed count is 3 or 5. Written after the Opus script review, before any fit, once the
-  step gate moved to the root-mean-square step R: (8) PM20's edge R at q50 in the 3-hourly regime is
-  about 0.9 to 1.2 points of capacity, near arm IX's 1.10, against about 6.5 for C20, so PM20 fails
+  step gate moved to the root-mean-square step R: (8) PM30's edge R at q50 in the 3-hourly regime is
+  about 0.9 to 1.2 points of capacity, near arm IX's 1.10, against about 6.5 for C30, so PM30 fails
   the reviewer's form of the R gate in at least one q50 cell, as arm IX does, unless the second
   review changes the gate. (9) At twenty seeds, a solar forecast whose skill is truly unchanged
-  comes out `supported` with probability about 0.78.
+  comes out `supported` with probability about 0.78, and at thirty seeds about 0.85. Written after
+  the gate moved to the paired form against arm IX, before any fit: (10) PM30 passes the paired step
+  gate in all six band-and-regime cells, with its edge R within 0.2 points of arm IX's in each cell.
+  (11) Wind: WS20's 2K/L at q50, 3-hourly, falls from about 2.5 to below 1, and its share of edge
+  knots bending beyond the controls' 95th percentile falls from about 34% to below 10%.
 decision_rule: >-
   Headline rows are daylight half-hours (sun above the horizon at the half-hour's midpoint) with a
   valid time from 2025-11-01 to before 2026-07-01. The estimand is the served forecast: the mean of
   the seeds' quantiles, level by level, sorted, then the night clamp, exported in the layout of
-  `solar.parquet`. Arms: C20 (experiment 666's recipe, seeds 100 to 119), PM20 (production's
-  methods, seeds 100 to 119; the headline), and PMw10 (production's interpolation with experiment
+  `solar.parquet`. Arms: C30 (experiment 666's recipe, seeds 100 to 129), PM30 (production's
+  methods, seeds 100 to 129; the headline), and PMw10 (production's interpolation with experiment
   666's window-mean daylight rule, seeds 100 to 109; secondary). Margin: M = 0.03 points of capacity
   of overall daylight CRPS, absolute, chosen by the maintainer on 2026-12-04 before any fit.
-  Deciding contrast: D = PM20 - C20 in overall daylight CRPS, tested alone and one-sided at 95%.
-  Interval: 2,000 seed draws, each taking twenty seed indices with replacement, the same indices in
-  both arms, and averaging each arm's drawn seeds into a served forecast; per-block CRPS sums stored
-  per draw; 40,000 resamples, each pairing one stored seed draw at random with a draw of 14-day
-  blocks of origins with replacement. The interval is centred on the point estimate: U = D + (95th
-  percentile of the resamples - their mean), and L = D - (their mean - 5th percentile). Secondary
-  contrasts, which only separate `supported` from `partly supported`: PM20 - C20 in normalised MAE
-  of the median overall, and in daylight CRPS in each lead band (days 1, 2-3, 4-7, 8-14); five
-  contrasts, each with a two-sided 99% interval (Bonferroni over the five), and each compared with M
-  scaled by C20's own ratio of that metric to its overall daylight CRPS. PMw10 - C20 and PM20 -
-  PMw10 are reported with 95% intervals and decide nothing. Placebo: C20's seeds 100 to 109 against
-  seeds 110 to 119, two ten-seed served forecasts, with a two-sided 95% interval from the same
-  machinery. Step gate, on the knots that `e00745_kinks.py` keeps (forecast and observed power on
-  the same rows, all six half-hours of the stencil present, the stencil inside one lead regime,
-  solar knots with the sun up 90 minutes before and 90 minutes after): the jump H at a knot is the
-  value at the knot of a least-squares line through the three half-hours after it minus that of a
-  line through the three half-hours before, so a step of height h gives H = h; R at a clock time is
-  the signed square root of the mean of H squared there minus its mean at the control clock times
-  (every clock time except the edges, the midpoints, and the knot 30 minutes before each); R_edge
-  pools the edge clock times. For each of q05, q50, and q95 and each lead regime (3-hourly when the
-  stencil lies at or before 144 hours after the 00Z run, 6-hourly at or after), PM20's R_edge may be
-  at most 10% of C20's plus a floor, and PM20's largest R at one edge clock time at most 10% of
-  C20's largest plus the same floor. The floor, in points of capacity of step height, is the largest
-  of 0.1 (the visibility floor), the half-width of PM20's 95% interval of R_edge from 14-day blocks
-  of origins, and the difference in R_edge between C20's two ten-seed halves. S, J, and K are
-  reported and gate nothing. R was fixed after the Opus script review and before any fit. Arm IX
-  fails this form of the gate in three of six cells, so the second Opus review may change its form;
-  any change is written here before PM20 runs. Attribution, fixed now: a failing cell whose failing
-  clock times all lose their excess below the limit when phase S2 replaces only the shortwave input
-  with experiment 743's mean-preserving spline is attributed to production's shortwave rescale; a
-  failing clock time within one hour of sunrise or sunset at any farm is attributed to the night
-  clamp. Verdict, first match: (a) the gate fails in a cell not wholly attributed as above:
-  `refuted`. (b) The placebo interval excludes zero: `inconclusive`, because the interval method
-  understates retraining noise. (c) L is M or more: `refuted` (a loss of at least M). (d) U is M or
-  more: `inconclusive`; the page states the largest loss not excluded (U), and the shipping decision
-  goes to the maintainer with the numbers. (e) U is below M: `supported`, unless a secondary
-  contrast's lower end is at or above its scaled margin, which gives `partly supported` with the
-  metric or band named. A gate failure wholly attributed to production's shortwave rescale or to the
-  night clamp is not a refutation: it is reported as a production finding, and the verdict continues
-  at (b). No extension: twenty seeds per deciding arm from the start replace the earlier conditional
-  extension, so the decision has one look. The deliverable is PM20's export if the verdict is
-  `supported` or `partly supported`; otherwise experiment 742's arm IX file stays the smooth copy
-  and the maintainer decides. Months 2026-07 to 2026-10 (by origin) are fitted and exported but
-  descriptive only. Every number before the final scoring is interim. WIND, the same machinery with
-  these differences: arms WC20 (experiment 666's wind recipe, member inputs rebuilt with
-  production's upsampler, seeds 100 to 119) and WS20 (the same with each member's 10 m and 100 m
-  wind components interpolated by PCHIP through the stamps, speed and direction derived after, seeds
-  100 to 119); experiment 666's 12 monthly refits; headline rows are every half-hour with a valid
-  time from 2025-11-01 to before 2026-07-01, with experiment 210's idle mask, as experiment 666
-  scores wind; deciding contrast WS20 - WC20 in overall CRPS, one-sided 95%, against the same M =
-  0.03 points of capacity, unscaled because wind is scored in the same unit (points of capacity);
-  secondary contrasts and placebo as for solar. Wind corner gate, for each of q05, q50, and q95 and
-  each lead regime: WS20's edge corner excess Ef_K_edge at most 25% of WC20's plus the floor, and
-  its largest Ef_K at one stamp at most 25% of WC20's largest plus the floor; and WS20's R_edge at
-  most WC20's plus the floor (the smooth arm may not add steps). The floor is built as for solar.
-  The verdict mapping is solar's, with the corner gate in place of the step gate and no attribution
-  clause. SEED COUNT, descriptive, no new fits: for each arm with twenty seeds, the CRPS of the
-  k-seed served forecast for k = 1, 3, 5, 10, and 20, each k below 20 averaged over 50 random
+  Deciding contrast: D = PM30 - C30 in overall daylight CRPS, tested alone and one-sided at 95%.
+  Interval: 2,000 seed draws, each taking as many seed indices as the arm has seeds (thirty for
+  solar), with replacement, the same indices in both arms, and averaging each arm's drawn seeds into
+  a served forecast; per-block CRPS sums stored per draw; 40,000 resamples, each pairing one stored
+  seed draw at random with a draw of 14-day blocks of origins with replacement. The interval is
+  centred on the point estimate: U = D + (95th percentile of the resamples - their mean), and L = D
+  - (their mean - 5th percentile). Secondary contrasts, which only separate `supported` from `partly
+  supported`: PM30 - C30 in normalised MAE of the median overall, and in daylight CRPS in each lead
+  band (days 1, 2-3, 4-7, 8-14); five contrasts, each with a two-sided 99% interval (Bonferroni over
+  the five), and each compared with M scaled by C30's own ratio of that metric to its overall
+  daylight CRPS. PMw10 - C30 and PM30 - PMw10 are reported with 95% intervals and decide nothing.
+  Placebo: C30's seeds 100 to 114 against seeds 115 to 129, two fifteen-seed served forecasts, with
+  a two-sided 95% interval from the same machinery. Step gate, on the knots that `e00745_kinks.py`
+  keeps (forecast and observed power on the same rows, all six half-hours of the stencil present,
+  the stencil inside one lead regime, solar knots with the sun up 90 minutes before and 90 minutes
+  after): the jump H at a knot is the value at the knot of a least-squares line through the three
+  half-hours after it minus that of a line through the three half-hours before, so a step of height
+  h gives H = h; R at a clock time is the signed square root of the mean of H squared there minus
+  its mean at the control clock times (every clock time except the edges, the midpoints, and the
+  knot 30 minutes before each); R_edge pools the edge clock times. For each of q05, q50, and q95 and
+  each lead regime (3-hourly when the stencil lies at or before 144 hours after the 00Z run,
+  6-hourly at or after), on the same knots, PM30's R_edge may be at most arm IX's R_edge plus a
+  floor, and PM30's largest R at one edge clock time at most arm IX's largest plus the same floor.
+  The floor, in points of capacity of step height, is the largest of 0.1 (the visibility floor), the
+  half-width of PM30's 95% interval of R_edge from 14-day blocks of origins, and the difference in
+  R_edge between C30's two fifteen-seed halves. Whether PM30's R_edge is below 10% of C30's plus the
+  floor is reported and gates nothing; S, J, and K are reported and gate nothing. The paired form
+  against arm IX was fixed on 2026-12-04, after the Opus script review and before PM30 runs, with
+  arm IX's R already known. Attribution, fixed now: a failing cell whose failing clock times all
+  lose their excess below the limit when phase S2 replaces only the shortwave input with experiment
+  743's mean-preserving spline is attributed to production's shortwave rescale; a failing clock time
+  within one hour of sunrise or sunset at any farm is attributed to the night clamp. Verdict, first
+  match: (a) the gate fails in a cell not wholly attributed as above: `refuted`. (b) The placebo
+  interval excludes zero: `inconclusive`, because the interval method understates retraining noise.
+  (c) L is M or more: `refuted` (a loss of at least M). (d) U is M or more: `inconclusive`; the page
+  states the largest loss not excluded (U), and the shipping decision goes to the maintainer with
+  the numbers. (e) U is below M: `supported`, unless a secondary contrast's lower end is at or above
+  its scaled margin, which gives `partly supported` with the metric or band named. A gate failure
+  wholly attributed to production's shortwave rescale or to the night clamp is not a refutation: it
+  is reported as a production finding, and the verdict continues at (b). No extension: thirty seeds
+  per solar deciding arm from the start replace the earlier conditional extension, so the decision
+  has one look. The deliverable is PM30's export if the verdict is `supported` or `partly
+  supported`; otherwise experiment 742's arm IX file stays the smooth copy and the maintainer
+  decides. Months 2026-07 to 2026-10 (by origin) are fitted and exported but descriptive only. Every
+  number before the final scoring is interim. WIND, the same machinery with these differences: arms
+  WC20 (experiment 666's wind recipe, member inputs rebuilt with production's upsampler, seeds 100
+  to 119) and WS20 (the same with each member's 10 m and 100 m wind components interpolated by PCHIP
+  through the stamps, speed and direction derived after, seeds 100 to 119); experiment 666's 12
+  monthly refits; headline rows are every half-hour with a valid time from 2025-11-01 to before
+  2026-07-01, with experiment 210's idle mask, as experiment 666 scores wind; deciding contrast WS20
+  - WC20 in overall CRPS, one-sided 95%, against the same M = 0.03 points of capacity, unscaled
+  because wind is scored in the same unit (points of capacity); secondary contrasts and placebo as
+  for solar. Wind corner gate, for each of q05, q50, and q95 and each lead regime: WS20's edge
+  corner excess Ef_K_edge at most 25% of WC20's plus the floor, and its largest Ef_K at one stamp at
+  most 25% of WC20's largest plus the floor; and, on the same knots, WS20's R_edge at most WC20's
+  plus the floor (the smooth arm may not add steps). The headline smoothness measures for wind,
+  reported beside the gate, are 2K/L and the share of edge knots whose K exceeds the 95th percentile
+  of the control knots. The floor is built as for solar. The verdict mapping is solar's, with the
+  corner gate in place of the step gate and no attribution clause. SEED COUNT, descriptive, no new
+  fits: for each arm with twenty or thirty seeds, the CRPS of the k-seed served forecast for k = 1,
+  3, 5, 10, 20, and, for solar, 30, each k below the arm's seed count averaged over 50 random
   subsets of k positions within each of the 2,000 seed draws, with the 14-day block resampling of
   the deciding contrast; the gain from k to the next size up with a two-sided 95% interval; and
   R_edge and Ef_K_edge per k. Rule, per technology, on the arm that would ship: twenty seeds are
@@ -136,13 +143,12 @@ decision_rule: >-
   side; otherwise the recommendation is the smallest k in (1, 3, 5, 10) whose gain from k to the
   next size up has an interval that includes zero.
 benchmark: >-
-  Arm C20 (experiment 666's recipe refitted with twenty fresh seeds on inputs rebuilt from today's
+  Arm C30 (experiment 666's recipe refitted with thirty fresh seeds on inputs rebuilt from today's
   ENS store); experiment 666's stored `solar.parquet` and experiment 742's arm IX file
   (`solar_smooth_weather_inputs.parquet`) as references; and the climatology that experiment 742's
   scorer builds, for the skill score of every file. For the four class (a) forecasts, the benchmark
-  of the step measurement is the forecast's own control clock times, with observed power on the
-  same rows beside it. For wind, arm WC20, with experiment 666's stored `wind.parquet` as a
-  reference.
+  of the step measurement is the forecast's own control clock times, with observed power on the same
+  rows beside it. For wind, arm WC20, with experiment 666's stored `wind.parquet` as a reference.
 row_set_id: year_backtest_2025-11_to_2026-10_v1
 metric: >-
   Daylight CRPS (11-level quantile score) and normalised MAE of the median, in points of capacity,
@@ -151,7 +157,6 @@ metric: >-
   experiment 742's step excess J, and the corner excess K of q05, q50, and q95 by knot clock time
   and lead regime, each as an excess over the control clock times, beside observed power's. Wind:
   overall CRPS over all half-hours, by lead band, with the same tails, coverage, and statistics.
-
 ---
 
 **Status: planned; the maintainer's decisions are recorded, the Opus script review's fixes are
@@ -176,20 +181,36 @@ calibrated backtest copies adds steps of its own where its lead bands change.
 ## Decisions made before any fit
 
 **The maintainer made four decisions on 2026-12-04, before any fit, and this plan is amended to
-carry them out.** Every fit still waits for the Opus review of the scripts and its fixes.
+carry them out.** Every fit still waits for the second Opus review of the scripts and the gate.
 
 1. **Margin.** M = 0.03 points of capacity of overall daylight CRPS, absolute, for the solar
    contrast. With twenty seeds per arm, a solar forecast whose skill is truly unchanged comes out
    `supported` with probability 0.86 by the first power table, and 0.78 by the table re-projected
-   after the script review; thirty seeds per deciding arm restore about 0.85, and the section on
-   skill below gives the options.
+   after the script review; thirty seeds per deciding arm restore about 0.85, and decision 6 below
+   adopts thirty.
 2. **Visibility floor.** 0.1 points of capacity, accepted as proposed.
 3. **Seed count.** Production serves twenty seeds for solar only if twenty clearly beat fewer. A
-   seed-count curve, from the twenty seeds each arm already has, decides the recommendation by the
-   rule in the front matter. The section on the seed-count curve below gives the method.
+   seed-count curve, from the seeds each arm already has (thirty per solar deciding arm, twenty per
+   wind arm), decides the recommendation by the rule in the front matter. The section on the
+   seed-count curve below gives the method.
 4. **Wind corners.** The corners of wind network S are not acceptable for the first release. A wind
    arm that interpolates each member's wind components smoothly through the stamps is added, and it
    faces the same margin M = 0.03.
+
+**Three more decisions were made on 2026-12-04, after the Opus script review and before the new
+solar arm runs.** Arm IX's root-mean-square step R was already known when decision 5 was made.
+
+- **Decision 5: Step gate, paired against arm IX.** The fast path exists to remove the edges where
+  inputs are held flat, not to remove the corners of production's own shortwave interpolation, which
+  is experiment 744's question. On the same knots, PM30's R_edge, and its largest R at one edge
+  clock time, may each exceed arm IX's by at most the floor, in each of the six band-and-regime
+  cells. Whether PM30 also falls below 10% of C30's R plus the floor is reported and gates nothing.
+  The wind arm is gated the same way against arm WC20, and its headline smoothness measures are 2K/L
+  and the share of edge knots that bend beyond the controls' 95th percentile.
+- **Decision 6: Seeds.** Thirty seeds for each solar deciding arm, so the solar arms are C30 and
+  PM30 (seeds 100 to 129), and twenty for each wind arm. The plan needs about 8.8 GPU-process-hours,
+  inside the stop line of 10.
+- **Decision 7: Seed-count rule.** Accepted as written in the front matter.
 
 **Example time series plots are part of the write-up, with the example days chosen by a rule
 written now.** The maintainer asked for enough plots that a reader can judge by eye how smooth each
@@ -252,23 +273,27 @@ seeds give that variance only two degrees of freedom, so the table is a sizing, 
 
 **The wind gate tests corners, and also checks that the smooth arm adds no steps.** WS20's corner
 excess Ef_K at the stamps may keep at most 25% of WC20's plus the floor, at q05, q50, and q95 in
-each regime, and so may its largest corner at one stamp. A limit of 25%, looser than solar's 10%,
-allows for the slope changes that real weather puts at some stamps. WS20's root-mean-square step
-R_edge may not exceed WC20's by more than the floor. K also responds to steps, so the step check
-guards against a smooth arm that trades corners for steps. The page also reports twice the largest
-corner at one stamp over the mean half-hourly change at the edges (2K/L), which is 2.47 for
-experiment 666's wind file in the 3-hourly regime.
+each regime, and so may its largest corner at one stamp. A limit of 25%, looser than solar's paired
+gate, allows for the slope changes that real weather puts at some stamps. On the same knots, WS20's
+root-mean-square step R_edge may not exceed WC20's by more than the floor. K also responds to steps,
+so the step check guards against a smooth arm that trades corners for steps.
+
+**The headline smoothness measures for wind are 2K/L and the share of edge knots that bend beyond
+the controls.** 2K/L is twice the largest corner at one stamp over the mean half-hourly change at
+the edges; it is 2.47 for experiment 666's wind file in the 3-hourly regime. The share counts the
+edge knots whose K exceeds the 95th percentile of the wind forecast's own control knots; it is 33.8%
+(3-hourly) and 65.0% (6-hourly) for experiment 666's file, against about 5% for observed power.
 
 ## The seed-count curve
 
-**Each arm's twenty seeds give the curve of skill against seed count with no new fits.** For each of
-the 2,000 seed draws of the deciding interval, the scorer averages 50 random subsets of k positions
-of the drawn indices into k-seed served forecasts, for k = 1, 3, 5, and 10, and keeps the mean
-per-block CRPS sums; k = 20 is the draw itself. Pairing each seed draw with the 14-day block draws
-gives a two-sided 95% interval on the gain from each size to the next. The page reports the curve
-for every twenty-seed arm (C20, PM20, WC20, and WS20), with the root-mean-square step R_edge and the
-corner excess Ef_K_edge of each k-seed forecast, because averaging fewer seeds may leave a forecast
-rougher.
+**Each arm's seeds give the curve of skill against seed count with no new fits.** For each of the
+2,000 seed draws of the deciding interval, the scorer averages 50 random subsets of k positions of
+the drawn indices into k-seed served forecasts, for k = 1, 3, 5, 10, and 20 below the arm's seed
+count, and keeps the mean per-block CRPS sums; the full draw gives k = 30 for the solar deciding
+arms and k = 20 for the wind arms. Pairing each seed draw with the 14-day block draws gives a
+two-sided 95% interval on the gain from each size to the next. The page reports the curve for C30,
+PM30, WC20, and WS20, with the root-mean-square step R_edge and the corner excess Ef_K_edge of each
+k-seed forecast, because averaging fewer seeds may leave a forecast rougher.
 
 **The recommendation applies to the arm that would ship, by a rule fixed now.** Twenty seeds are
 recommended only if the gain from 5 to 20 seeds has an interval wholly on the side of twenty.
@@ -298,7 +323,7 @@ chosen is skipped in favour of the next candidate.
 
 - **Example days.** For each example day, the day-ahead forecast (the 12:00 UTC origin of the day
   before) of every arm: q50 as a line, the q10 to q90 band as a shade, and observed power as a black
-  line. Solar shows arms C20, PM20, and PMw10, with experiment 666's stored file; wind shows arms
+  line. Solar shows arms C30, PM30, and PMw10, with experiment 666's stored file; wind shows arms
   WC20 and WS20.
 - **Zoomed panels.** For each example day, 12 hours around 12:00 UTC (which holds the 09:00,
   12:00, and 15:00 UTC edges for solar and five stamps for wind), with the stamps marked and every
@@ -442,12 +467,35 @@ and of arm IX: up at the 09:30 UTC knot and down at 14:00 UTC, both control cloc
   forecast.
 - **R and the mean |H| do not.** The mean square already carries the diurnal shape of the solar
   forecast, so the square root of its change was 0.19 for an added 0.1 at 09:30 in experiment 666's
-  file and 0.00 at 14:00, where the added step opposes the existing jump. The mean |H| moved by 0.01
-  for a step of 0.1 and by 0.4 to 0.5 for a step of 1.0.
+  file and 0.00 at 14:00, where the added step opposes the existing jump. The mean |H| moved by
+  -0.01 to 0.02 for a step of 0.1 and by 0.16 to 0.49 for a step of 1.0.
 - **S moved by 0.01 to 0.03 for a step of 0.1** and by 0.27 to 0.41 for a step of 1.0.
 - **The clock-time profile of a solar forecast varies by more than any small step.** Experiment
   666's mean signed H runs from +1.7 points at 06:00 UTC to -3.6 at 15:00 UTC, and arm IX's from
   +1.5 to -1.4, mostly from the diurnal shape that observed power shares.
+
+**The calibration tables give the change in the mean signed H and the mean |H| at the two knots
+that carry the added step, at q50, from `kinks/calibration.csv`.** The signed change equals the
+added step to the last digit in every row, so only the up-step at 09:30 UTC is shown for it.
+
+| File | Regime | Added step | Signed H change, 09:30 up | &#124;H&#124; change, 09:30 up | &#124;H&#124; change, 14:00 down |
+|---|---|---:|---:|---:|---:|
+| Experiment 666 | 3-hourly | 0.1 | +0.10 | +0.009 | -0.004 |
+| Experiment 666 | 3-hourly | 0.3 | +0.30 | +0.050 | +0.008 |
+| Experiment 666 | 3-hourly | 0.5 | +0.50 | +0.128 | +0.037 |
+| Experiment 666 | 3-hourly | 1.0 | +1.00 | +0.448 | +0.157 |
+| Experiment 666 | 6-hourly | 0.1 | +0.10 | -0.003 | +0.009 |
+| Experiment 666 | 6-hourly | 0.3 | +0.30 | +0.025 | +0.045 |
+| Experiment 666 | 6-hourly | 0.5 | +0.50 | +0.092 | +0.114 |
+| Experiment 666 | 6-hourly | 1.0 | +1.00 | +0.397 | +0.423 |
+| Arm IX | 3-hourly | 0.1 | +0.10 | +0.020 | +0.013 |
+| Arm IX | 3-hourly | 0.3 | +0.30 | +0.082 | +0.058 |
+| Arm IX | 3-hourly | 0.5 | +0.50 | +0.171 | +0.122 |
+| Arm IX | 3-hourly | 1.0 | +1.00 | +0.488 | +0.367 |
+| Arm IX | 6-hourly | 0.1 | +0.10 | -0.007 | +0.006 |
+| Arm IX | 6-hourly | 0.3 | +0.30 | -0.002 | +0.040 |
+| Arm IX | 6-hourly | 0.5 | +0.50 | +0.035 | +0.108 |
+| Arm IX | 6-hourly | 1.0 | +1.00 | +0.267 | +0.411 |
 
 **The stored files' root-mean-square edge steps, from `kinks_report.txt`, are below.** R is the
 gate's statistic; S and K are diagnostics. All values are for q50 in the 3-hourly regime, in points
@@ -531,16 +579,17 @@ of experiment 683's per-band scale would bring these jumps into the served forec
 draft of this plan gated on S with a floor of 0.1 points, chosen after the S and J values of arm IX
 had been printed. Under that rule arm IX passed every cell. The review found that S hides steps
 below about a point on real trajectories, so the gate now uses R. R and the visibility floor are
-fixed in the decision rule before arm PM20 runs. Arm IX's numbers under R are already known, so the
-second review of the gate reads them too.
+fixed in the decision rule before arm PM30 runs. Arm IX's numbers under R were already known when
+the gate was moved, on 2026-12-04, to the paired form against arm IX that the decision rule now
+states.
 
 **Under the reviewer's form of the R gate, arm IX fails three of the six cells.** That form allows
 at most 10% of experiment 666's R plus the floor. Arm IX passes q05 in the 3-hourly regime and q95
-in both regimes. It fails q05 in the 6-hourly regime (0.64 against a limit of 0.35), and q50 in
-both regimes (1.10 against 0.94 in the 3-hourly regime, and 0.96 against 0.95 in the 6-hourly
-regime). Its corners count in R at half their size, through H = c/2, and the solar diurnal shape
-makes its floor 0.3 points or more. The page sets out the gate options for the second review in
-the section on the step gate below.
+in both regimes. It fails q05 in the 6-hourly regime (0.64 against a limit of 0.35), and q50 in both
+regimes (1.10 against 0.94 in the 3-hourly regime, and 0.96 against 0.95 in the 6-hourly regime).
+Its corners count in R at half their size, through H = c/2, and the solar diurnal shape makes its
+floor 0.3 points or more. That form is therefore reported for PM30 and gates nothing; the section on
+the step gate below gives the paired gate that decides.
 
 ## The plan for the solar forecast
 
@@ -553,7 +602,7 @@ evaluates every instantaneous variable at the half-hour's end label. Porting arm
 writing research-only interpolation code into production. The recipe of arm PM needs no new
 interpolation code in production, because its inputs are the upsampler's own output.
 
-- **Arm PM20 (headline).** For each run, the 51 members at the farm's H3 cell pass through
+- **Arm PM30 (headline).** For each run, the 51 members at the farm's H3 cell pass through
   `_upsample_nwp_to_half_hourly` with the farm's coordinates. Shortwave, temperature, 10 m wind
   speed (from the interpolated wind components), the physics-lite power, and the Faiman cell
   temperature are computed per member and summarised as mean and standard deviation. Relative
@@ -561,13 +610,13 @@ interpolation code in production, because its inputs are the upsampler's own out
   experiment 666, so that only the interpolation changes. Longwave, precipitation, and surface
   pressure are ensemble means of the upsampler's output. A half-hour is a daylight half-hour, for
   training and for the gate inside the neural network, when the cosine of the solar zenith at its
-  midpoint is positive. Twenty seeds, 100 to 119.
+  midpoint is positive. Thirty seeds, 100 to 129.
 - **Arm PMw10 (secondary).** Arm PM's inputs with experiment 666's daylight rule (the window's mean
-  cosine), seeds 100 to 109. PMw10 against PM20 shows how much of any change comes from the daylight
+  cosine), seeds 100 to 109. PMw10 against PM30 shows how much of any change comes from the daylight
   rule rather than from the interpolation.
-- **Arm C20.** Experiment 666's recipe, rebuilt from today's ENS store with experiment 666's code,
-  seeds 100 to 119. Its two halves, seeds 100 to 109 and 110 to 119, form the placebo, which checks
-  that the interval method holds the retraining noise. Arms PM20 and C20 share seed numbers, and the
+- **Arm C30.** Experiment 666's recipe, rebuilt from today's ENS store with experiment 666's code,
+  seeds 100 to 129. Its two halves, seeds 100 to 114 and 115 to 129, form the placebo, which checks
+  that the interval method holds the retraining noise. Arms PM30 and C30 share seed numbers, and the
   bootstrap draws the same seed indices in both, which is the design the margin's power analysis
   assumed.
 - **Unchanged in every arm.** Experiment 666's network PLP (two layers of 64 units, a 3-component
@@ -595,7 +644,7 @@ experiment 742's input edge table, before any fit.
 maintainer chose M = 0.03 points of capacity from the three options below.** A refit of experiment
 666's recipe with new seeds already moves the served forecast's daylight CRPS. The margin is
 absolute, in points of capacity of overall daylight CRPS, and is written into the decision rule
-before any fit. Only the deciding contrast, PM20 minus C20 in overall daylight CRPS, sets the
+before any fit. Only the deciding contrast, PM30 minus C30 in overall daylight CRPS, sets the
 verdict, so it is tested alone and one-sided at 95%.
 
 **Experiment 743's stored arms give the expected interval: a one-sided 95% half-width of 0.026
@@ -612,9 +661,10 @@ script asserts, and the bootstrap mean is +0.0037. The joint resamples have a st
 projected variance is the joint variance with its raw seed part replaced by the seed part scaled to
 n: V(n) = V_joint - V_seed + V_seed x (10/9) x (10/n). The factor 10/9, n/(n-1) for ten seeds,
 corrects the seed part for drawing with replacement, and the scorer applies the same correction by
-inflating each resample's seed deviation by sqrt(20/19). Adding the two parts, as the first draft of
-this plan did, gave 0.0110 at twenty seeds, below the 0.0124 projected (`power_report.txt`). Drawing
-the two arms' seeds independently widens each half-width by about 0.001 points.
+inflating each resample's seed deviation by sqrt(n/(n-1)), sqrt(30/29) for solar and sqrt(20/19) for
+wind. Adding the two parts, as the first draft of this plan did, gave 0.0110 at twenty seeds, below
+the 0.0124 projected (`power_report.txt`). Drawing the two arms' seeds independently widens each
+half-width by about 0.001 points.
 
 | Seeds per arm | Standard error | One-sided 95% half-width | Two-sided 95% half-width | P(supported) at M = 0.03, true change 0 | Same, true change +0.01 |
 |---:|---:|---:|---:|---:|---:|
@@ -629,28 +679,28 @@ assume a normal sampling distribution with the standard errors above, and they h
 arm PM's retraining noise matches experiment 743's arms, which changed shortwave alone. Rules (a)
 and (b) of the verdict only lower P(supported) further, because a gate failure or a placebo interval
 that excludes zero turns a `supported` into another verdict. Thirty seeds for arms C and PM, with
-PMw at ten, make 280 solar fits, about 2.8 GPU-process-hours against 2.0 for twenty; the choice
-between twenty and thirty goes to the maintainer before any fit. The ten-seed estimate of the seed
-part is itself uncertain: with ten seeds per arm, its standard error is about a quarter of its
-value, so the true P(supported) at twenty seeds could lie anywhere from about 0.7 to 0.85. For
-scale, the overall daylight CRPS is about 2.7 points of capacity, and experiment 743's guard against
-a loss was 0.02 points.
+PMw at ten, make 280 solar fits, about 2.8 GPU-process-hours against 2.0 for twenty; the plan uses
+thirty, decided on 2026-12-04 before any fit. The ten-seed estimate of the seed part is itself
+uncertain: with ten seeds per arm, its standard error is about a quarter of its value, so the true
+P(supported) at twenty seeds could lie anywhere from about 0.7 to 0.85. For scale, the overall
+daylight CRPS is about 2.7 points of capacity, and experiment 743's guard against a loss was 0.02
+points.
 
-**After the fits, the page reports how well the power table held.** For each arm with twenty seeds,
-the scorer prints the seed standard deviation of daylight CRPS across single-seed forecasts, the
-placebo PM20 beside C20, and the standard error of the deciding contrast from the joint resamples
-beside the 0.0124 projected here.
+**After the fits, the page reports how well the power table held.** For each arm, the scorer prints
+the seed standard deviation of daylight CRPS across single-seed forecasts, PM30's beside C30's, and
+the standard error of the deciding contrast from the joint resamples beside the 0.0112 projected
+here for thirty seeds.
 
-**Twenty seeds per deciding arm replace the earlier conditional extension.** The extension added
-ten seeds only when the first interval was too wide, which is a second look at the data with no
-correction for it. Fitting twenty seeds for arms PM and C from the start gives one look, a one-sided
-5% error rate that holds, and the narrower interval in the table, for 0.8 GPU-process-hours more
-than ten seeds.
+**Thirty seeds per deciding arm replace the earlier conditional extension.** The extension added ten
+seeds only when the first interval was too wide, which is a second look at the data with no
+correction for it. Fitting thirty seeds for arms PM and C from the start gives one look, a one-sided
+5% error rate that holds, and the narrower interval in the table, for about 1.6 GPU-process-hours
+more than ten seeds.
 
 **The secondary contrasts sit outside the deciding test and only separate `supported` from `partly
 supported`.** The normalised MAE of the median overall and the daylight CRPS in each of the 4 lead
 bands each get a two-sided 99% interval (Bonferroni over the five). Each is compared with M scaled
-by arm C20's own ratio of that metric to its overall daylight CRPS, so a band whose CRPS is twice
+by arm C30's own ratio of that metric to its overall daylight CRPS, so a band whose CRPS is twice
 the average gets twice the margin. PMw10's contrasts and the placebo decide nothing beyond rule
 (b).
 
@@ -660,38 +710,28 @@ the mean of the resamples can sit off the point estimate (+0.0037 against +0.003
 reports the resamples' mean and builds each end from the point estimate plus the distance of the
 percentile from that mean.
 
-**The step gate measures each forecast's root-mean-square step R against its own control clock
-times, with a floor in units of step height.** At each of q05, q50, and q95, and in each lead
-regime, arm PM20's R_edge may be at most 10% of arm C20's plus a floor, and so may its largest R at
-one edge clock time. The floor is the largest of three quantities.
+**The step gate asks whether PM30 is at least as smooth as arm IX on the same knots, with a floor in
+units of step height.** Arm IX is the smooth copy that stays in use if PM30 does not ship. At each
+of q05, q50, and q95, and in each lead regime, PM30's R_edge may exceed arm IX's by at most a floor,
+and so may its largest R at one edge clock time. Whether PM30's R_edge is below 10% of C30's plus
+the floor is reported and gates nothing. The floor is the largest of three quantities.
 
 - **Visibility floor, 0.1 points of capacity of step height.** A step of 0.1 points is about 2% of
-the 6.5-point root-mean-square step that experiment 666's file shows at the edges, and about 2% of
-the solar forecast's mean half-hourly change at the edges (4.4 points at q50). The value is a
-judgement, and the maintainer accepted it.
-- **Origin noise.** The half-width of arm PM20's own 95% interval of R_edge from 14-day blocks of
+  the 6.5-point root-mean-square step that experiment 666's file shows at the edges, and about 2% of
+  the solar forecast's mean half-hourly change at the edges (4.4 points at q50). The value is a
+  judgement, and the maintainer accepted it.
+- **Origin noise.** The half-width of PM30's own 95% interval of R_edge from 14-day blocks of
   origins.
-- **Seed noise.** The difference in R_edge between arm C20's two ten-seed halves.
+- **Seed noise.** The difference in R_edge between C30's two fifteen-seed halves.
 
-**The calibration above shows that this form of the gate cannot see a 0.1-point solar step, and arm
-IX fails it.** The clock-time baseline of R carries the solar diurnal shape and production's
-corners, so R at a control clock time already ranges from about -2.2 to 1.4 points, and an added
-0.1-point step moves R by less than 0.1. The second Opus review decides the gate's form before PM20
-runs. The options are:
-
-- **Keep R as written.** PM20 then probably fails a q50 cell, as arm IX does, through production's
-corners and the diurnal shape, and the verdict is `refuted` unless the shortwave attribution
-explains the failing clock times.
-- **Anchor the limit to arm IX.** PM20's R_edge and largest R may exceed arm IX's stored values by
-at most the floor. Arm IX is the smooth copy that ships if PM20 does not, so the gate asks whether
-PM20 is at least as smooth as the fallback.
-- **Pair PM20 with C20 on the same knots.** The paired change in H, as in the calibrated-copy table
-above, removes the diurnal shape that both arms share, so a statistic on the paired change resolves
-a smaller step. The gate would then need a limit on the paired change that does not penalise
-removing C20's steps.
-- **Compare the two lead regimes at one clock time.** 09:00 and 15:00 UTC are edges in the 3-hourly
-regime and controls in the 6-hourly regime, so the difference in mean H squared between the regimes
-at those clock times measures a step against the same diurnal shape.
+**The gate is paired against arm IX because production's interpolation leaves edge features of about
+1 point of capacity at q50, and removing those is a later experiment's job.** Arm IX, whose
+shortwave is production's, has an edge R of 1.10 points at q50 in the 3-hourly regime. The fast path
+exists to remove the edges where inputs are held flat, which experiment 666's R of 6.48 shows. A
+step of 0.1 points is not resolvable on these files: R at a control clock time already ranges from
+about -2.2 to 1.4 points with the solar diurnal shape, an added 0.1-point step moves R by less than
+0.1, and the practical limit is 0.3 to 1 point. Removing the corners that remain waits for
+experiment 744's choice of interpolation and a refit.
 
 **A step that remains only because of production's own shortwave rescale or the night clamp is a
 production finding, not a refutation.** The attribution rule in the front matter fixes the test
@@ -751,7 +791,7 @@ experiment 744 later asks for one; they come from experiments 666, 669, and 677 
 | S0 | Solar | Rebuild arm C inputs from today's store, compare with experiment 666's stored inputs to 1e-6; build arm PM and PMw inputs; plot the inputs on example days | CPU | About 20 minutes |
 | S1 | Solar | Code review, then a one-epoch smoke test of every arm on the real files | GPU | About 0.05 GPU-process-hours |
 | S2 | Solar | Prediction-only check and shortwave attribution through 13 stored networks | GPU | About 0.03 GPU-process-hours |
-| S3 | Solar | Fits: (20 + 20 + 10 seeds) x 4 refits = 200 fits | GPU | About 2.0 GPU-process-hours |
+| S3 | Solar | Fits: (30 + 30 + 10 seeds) x 4 refits = 280 fits | GPU | About 2.8 GPU-process-hours |
 | S4 | Solar | Exports, scoring with the joint bootstrap and the seed-count curve, H, R, S, J, and K, charts | CPU | About 1 hour |
 | Done | Wind | Seed sizing from experiment 666's three stored seeds | CPU | Done |
 | W1 | Wind | Rebuild experiment 615's runs from the ENS store; build WC and WS member summaries; check WC against experiment 666's stored summaries to 1e-6; plot the inputs | CPU | To be timed on one month first |
@@ -762,21 +802,21 @@ experiment 744 later asks for one; they come from experiments 666, 669, and 677 
 | Conditional | BSPs and GSPs | 3 arms x 10 seeds, both groups | GPU | About 30 GPU-process-hours |
 | Conditional | Primaries | 3 arms x 12 monthly refits x 10 seeds | GPU | About 25 GPU-process-hours |
 
-**The plan needs about 8.0 GPU-process-hours, 2.1 for solar and 5.9 for wind, or 8.8 with thirty
-solar seeds per deciding arm, and the stop line is 10.** The ML manager's slot allows one GPU
-process at a time on cores 0 to 7, capped at 12 GB of GPU memory, so solar and wind run one after
-the other and the wall time equals the GPU-process-hours. Each smoke test measures the peak GPU
-memory of one fit process and the session stops if it exceeds 12 GB. Each phase writes its device,
-start, and end to `time_log.csv`. The session tells the coordinator the moment the fits of phases S3
-and W3 start and the moment they finish, and starts no fit until the second Opus review is back and
+**The plan needs about 8.8 GPU-process-hours, 2.9 for solar and 5.9 for wind, and the stop line is
+10.** The ML manager's slot allows one GPU process at a time on cores 0 to 7, capped at 12 GB of GPU
+memory, so solar and wind run one after the other and the wall time equals the GPU-process-hours.
+Each smoke test measures the peak GPU memory of one fit process and the session stops if it exceeds
+12 GB. Each phase writes its device, start, and end to `time_log.csv`. The session tells the
+coordinator the moment the fits of phases S3 and W3 start and the moment they finish, adds a line to
+the shared `SLOTS.md` when fits start, and starts no fit until the second Opus review is back and
 its fixes are applied.
 
 **The scorer fits in memory without chunking rows.** One arm's per-seed quantiles on the headline
-rows take 20 seeds x 502,266 rows x 11 levels in 64-bit floats, about 0.9 GB, so the three arms take
-about 2.7 GB. The power analysis held two ten-seed arms at about 2.4 GB resident. The scorer
-computes one of its 2,000 seed draws at a time, keeps only that draw's per-block sums, and runs
-under `systemd-run` with a 16 GB cap, no swap, and one BLAS thread. `e00745_kinks.py` runs under a
-48 GB cap.
+rows take 30 seeds x 502,266 rows x 11 levels in 64-bit floats, about 1.3 GB, so the three solar
+arms (70 seeds) take about 3.1 GB. The power analysis held two ten-seed arms at about 2.4 GB
+resident. The scorer computes one of its 2,000 seed draws at a time, keeps only that draw's
+per-block sums, and runs under `systemd-run` with a 16 GB cap, no swap, and one BLAS thread.
+`e00745_kinks.py` runs under a 48 GB cap.
 
 ## Deliverables
 
@@ -829,9 +869,9 @@ under `systemd-run` with a 16 GB cap, no swap, and one BLAS thread. `e00745_kink
 
 ## Open risks
 
-- **Corners stay in the demand forecasts and the solar forecast.** Production's linear
-  interpolation bends every forecast at the stamps. Only the wind arm removes the bends here; for
-  the others, only experiment 744 and a later refit can remove them.
+- **Corners stay in the demand forecasts and the solar forecast.** Production's linear interpolation
+  bends every forecast at the stamps. Only the wind arm removes the bends here; for the others, only
+  experiment 744 and a later refit can remove them.
 - **The wind sizing is rough.** It rests on three seeds per recipe and a calibration factor borrowed
   from solar. If the wind arms' retraining noise is larger, `inconclusive` becomes more likely, and
   the placebo shows it.
@@ -846,21 +886,22 @@ under `systemd-run` with a 16 GB cap, no swap, and one BLAS thread. `e00745_kink
 - **The daylight rule confounds arm PM.** Arm PM changes the rows the network trains on at dawn and
   dusk as well as the interpolation. Arm PMw separates the two, but arm PMw is secondary.
 - **Production's shortwave rescale may leave a step.** Arm IX, whose shortwave is production's, has
-  a root-mean-square step of 1.43 points of capacity at 15:00 UTC in the 3-hourly regime at q50,
-  above the reviewer's form of the gate. Arm PM may show the same; the attribution in phase S2
-  decides whether such a step is a production finding.
+  a root-mean-square step of 1.43 points of capacity at 15:00 UTC in the 3-hourly regime at q50. The
+  paired gate allows PM30 the same, so a step of that size passes; experiment 744 and a refit are
+  where the remaining corners can be removed.
 - **Precipitation placed at the window's end shifts it half a window late.** Precipitation is a weak
   input to the solar forecast, but experiment 744 may change the rule.
 - **The ENS store was rewritten.** Arm C's inputs are rebuilt from today's store and compared with
   experiment 666's; any difference makes the rebuilt inputs the control for every arm, and the page
   reports it.
-- **The step gate's form is not settled.** The Opus script review replaced the step statistic S with
-  the jump H and R, and the calibration shows R cannot resolve a 0.1-point solar step on these
-  files. The second Opus review decides the gate; the numbers above are re-printed after any fix.
+- **The step gate cannot see a small step.** The calibration shows R cannot resolve a 0.1-point
+  solar step on these files, so the paired gate guards against a step of roughly 0.3 points or more
+  beyond arm IX's. The second Opus review checks the scripts and the gate, and the numbers above are
+  re-printed after any fix.
 - **The demand corner figures rest on a 3-seed backtest.** Primary substation neural net v1's
-  backtest averages three seeds, as its production bundle does. The solar backtest of experiment
-  666 averages three seeds (0, 1, and 2); production has no solar forecaster yet, and the
-  seed-count curve sets the recommendation.
+  backtest averages three seeds, as its production bundle does. The solar backtest of experiment 666
+  averages three seeds (0, 1, and 2); production has no solar forecaster yet, and the seed-count
+  curve sets the recommendation.
 
 ## Method
 
@@ -880,16 +921,15 @@ under `systemd-run` with a 16 GB cap, no swap, and one BLAS thread. `e00745_kink
   the 6 metered solar farms pooled, with ENS runs from 2024-04-01. Valid times before the day before
   each refit train the network, and the last 61 days serve for early stopping. AdamW, learning rate
   0.002, batch 2,048, weight decay 0.0001, 20 epochs, and the epoch with the lowest stopping-window
-  negative log-likelihood kept. Twenty seeds for arms C and PM and ten for arm PMw; 200 fits; about
-  2.0 GPU-process-hours (280 fits and about 2.8 with thirty seeds for arms C and PM). No
-  pre-training and no synthetic data.
+  negative log-likelihood kept. Thirty seeds for arms C and PM and ten for arm PMw; 280 fits; about
+  2.8 GPU-process-hours. No pre-training and no synthetic data.
 - **Measurement.** Daylight half-hours with valid times from 2025-11-01 to before 2026-07-01,
   against cleaned observed power divided by the production effective capacity. Daylight CRPS over
   the 11 quantiles and the normalised MAE of the median, in points of capacity, by lead band; the
-  twenty-seed served forecast as the estimand; the deciding contrast one-sided at 95% from 40,000
+  thirty-seed served forecast as the estimand; the deciding contrast one-sided at 95% from 40,000
   joint draws of 14-day origin blocks and seeds, centred on the point estimate; the absolute margin
-  M; the step gate on R at q05, q50, and q95 in both lead regimes; climatology as experiment 742
-  builds it.
+  M; the step gate on R at q05, q50, and q95 in both lead regimes, paired against arm IX on the same
+  knots; climatology as experiment 742 builds it.
 - **Wind.** Wind network S of experiment 666, unchanged: the member mean and standard deviation of
   the 10 m and 100 m wind speed, the sine and cosine of the 100 m direction, air temperature, and
   the physics-lite power (a cubic power curve of the 100 m speed between cut-in at 3 m/s and rated
@@ -897,7 +937,8 @@ under `systemd-run` with a 16 GB cap, no swap, and one BLAS thread. `e00745_kink
   62-day stopping window, and experiment 210's idle mask. Arm WC: production's linear components.
   Arm WS: PCHIP components through the stamps. Twenty seeds per arm; 480 fits; about 5.9
   GPU-process-hours. Measurement on every half-hour with a valid time from 2025-11-01 to before
-  2026-07-01, the margin M = 0.03, and the corner gate on K.
+  2026-07-01, the margin M = 0.03, the corner gate on K, and 2K/L and the corner share as the
+  headline smoothness measures.
 
 ## Files
 
