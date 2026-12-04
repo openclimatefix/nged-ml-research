@@ -146,6 +146,13 @@ def stamp_path(path: Path) -> Path:
 def claim(*, path: Path, stamp: str) -> bool:
     """Return True when `path` must be written, False when it exists with the same stamp.
 
+    Args:
+        path: The output to be written.
+        stamp: The code-hash stamp of the run that would write it.
+
+    Returns:
+        True when `path` does not exist, False when it exists with the same stamp.
+
     Raises:
         RefuseOverwriteError: When `path` exists with another stamp or with no stamp.
     """
@@ -173,6 +180,12 @@ def write_stamp(*, path: Path, stamp: str, extra: dict[str, object] | None = Non
 
 def require_attributes(*, required: dict[ModuleType, Iterable[str]]) -> None:
     """Raise if a module lacks an attribute that a script takes from it.
+
+    Args:
+        required: The attribute names that the script takes from each module.
+
+    Returns:
+        None.
 
     Raises:
         AttributeError: Naming every missing attribute.

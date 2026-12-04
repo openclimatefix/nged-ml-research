@@ -47,6 +47,13 @@ def check_gpu_memory() -> float:
 def save_state(*, path: Path, payload: dict[str, object]) -> Path:
     """Save a network's state to a temporary file beside `path`; `write_fit` moves it into place.
 
+    Args:
+        path: The final path of the network state file.
+        payload: The network's state dictionary and the settings that rebuild the network.
+
+    Returns:
+        The temporary file that holds the state.
+
     Raises:
         RefuseOverwriteError: When `path` already exists.
     """
