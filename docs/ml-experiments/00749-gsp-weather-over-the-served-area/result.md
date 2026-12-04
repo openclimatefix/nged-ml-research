@@ -48,20 +48,20 @@ decision_rule: >-
   midday (09:00 to 15:00 UTC) ENS shortwave exceeds 0.995 at both GSPs, stop before fitting and
   report the descriptive check. Primary contrast C0: arm A minus arm P, CRPS over the 13 delivery
   levels averaged over the two GSPs with equal weight, all 12 folds, all leads, 10 seeds per arm
-  paired by seed (seed s gives both arms the same initial weights and batch order).
-  Interval: two-sided 95% paired month-block bootstrap over the 12 monthly blocks from
-  `studies.bootstrap`, on the mean over the 10 seed pairs. Secondary contrasts C1 (series 28, Bicker Fen, D1) and C2 (series 27,
-  Walpole, D6), the same at 97.5% (Bonferroni over 2). Seed rule: A beats P in at least 8 of the 10
-  seed pairs on C0. Map: supported if C0's interval lies wholly below zero, its point estimate is at
-  most -0.10, the seed rule holds, and neither C1 nor C2 has an interval wholly above zero; partly
-  supported if C0 meets those conditions except that C1 or C2 has an interval wholly above zero (a
-  loss at one GSP), which also triggers an audit; small gain if C0's interval lies wholly below zero
-  and the seed rule holds but the point estimate is above -0.10; not supported if C0's interval lies
-  inside plus or minus 0.10; refuted if C0's interval lies wholly above zero; inconclusive
-  otherwise. Placebo check (audit trigger 5): arm P minus experiment 740's stored arm R seeds 0 and
-  1 should move CRPS by no more than the half-width of its own paired interval. The midday
-  contrasts, contrasts by lead day, the share of readings below the median, and the mean error of
-  the median in MW at series 28 are reported and are not in the verdict.
+  paired by seed (seed s gives both arms the same initial weights and batch order). Interval:
+  two-sided 95% paired month-block bootstrap over the 12 monthly blocks from `studies.bootstrap`, on
+  the mean over the 10 seed pairs. Secondary contrasts C1 (series 28, Bicker Fen, D1) and C2 (series
+  27, Walpole, D6), the same at 97.5% (Bonferroni over 2). Seed rule: A beats P in at least 8 of the
+  10 seed pairs on C0. Map: supported if C0's interval lies wholly below zero, its point estimate is
+  at most -0.10, the seed rule holds, and neither C1 nor C2 has an interval wholly above zero;
+  partly supported if C0 meets those conditions except that C1 or C2 has an interval wholly above
+  zero (a loss at one GSP), which also triggers an audit; small gain if C0's interval lies wholly
+  below zero and the seed rule holds but the point estimate is above -0.10; not supported if C0's
+  interval lies inside plus or minus 0.10; refuted if C0's interval lies wholly above zero;
+  inconclusive otherwise. Placebo check (audit trigger 5): arm P minus experiment 740's stored arm R
+  seeds 0 and 1 should move CRPS by no more than the half-width of its own paired interval. The
+  midday contrasts, contrasts by lead day, the share of readings below the median, and the mean
+  error of the median in MW at series 28 are reported and are not in the verdict.
 benchmark: >-
   Arm P, the same-column-count placebo: arm R's recipe plus three columns holding the home cell's
   shortwave, temperature, and wind speed built by the same code path as arm A's columns with weight
