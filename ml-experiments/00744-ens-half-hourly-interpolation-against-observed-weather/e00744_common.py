@@ -8,7 +8,10 @@ label (`A` to `F`, `W1` to `W3`, `D1` to `D22`, an ERA5 grid label, a MIDAS Open
 or a random-cell label `R1` to `R200`).
 """
 
+import hashlib
+import json
 import os
+import traceback
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
@@ -43,6 +46,45 @@ RANDOM_CELLS: Final[int] = 200
 RANDOM_CELL_SEED: Final[int] = 744
 """Seed of the random ENS cells; the cells are weather points, not generators, so it is public."""
 SECONDS_PER_HOUR: Final[float] = 3600.0
+
+
+STAMPED_MODULES: Final[tuple[str, ...]] = (
+    "e00744_common.py",
+    "e00744_interp.py",
+    "e00744_truth.py",
+    "e00744_test1.py",
+    "e00744_test2.py",
+)
+"""The scripts whose source sets the code stamp, with experiment 743's spline."""
+
+
+def code_stamp() -> str:
+    """Return a short hash of the source that computes every stored table.
+
+    The hash covers this folder's `STAMPED_MODULES` and experiment 743's `e00743_spline.py`, so a
+    part file written by older code never passes for one written by the current code.
+    """
+    here = Path(__file__).resolve().parent
+    spline = next(here.parent.glob("00743-*")) / "e00743_spline.py"
+    digest = hashlib.sha256()
+    for path in [*(here / name for name in STAMPED_MODULES), spline]:
+        digest.update(path.name.encode())
+        digest.update(path.read_bytes())
+    return digest.hexdigest()[:16]
+
+
+def write_failure(*, folder: Path, name: str, error: BaseException) -> Path:
+    """Write a failure record holding the exception message and its traceback; return its path."""
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"{name}.json"
+    record = {
+        "name": name,
+        "error": f"{type(error).__name__}: {error}",
+        "traceback": "".join(traceback.format_exception(error)),
+        "code_stamp": code_stamp(),
+    }
+    path.write_text(json.dumps(record, indent=2))
+    return path
 
 
 def scratch_or_data(*, smoke: bool) -> Path:
@@ -189,7 +231,7 @@ def ens_partition(*, run: datetime) -> Path:
 
 
 def read_ens_run(*, run: datetime, cells: list[int]) -> pl.DataFrame:
-    """Return one run's native rows at the given cells, with `ensemble_member` and `valid_time`.
+    """Return one run's native rows at the given cells, keyed by `init_time`, member, valid time.
 
     Units are converted to the experiment's: precipitation from kg m-2 s-1 to mm/h, surface
     pressure from Pa to hPa. Temperature and dew point are already in degrees C.
@@ -199,6 +241,7 @@ def read_ens_run(*, run: datetime, cells: list[int]) -> pl.DataFrame:
         .filter(pl.col("h3_index").is_in(cells))
         .select("h3_index", "ensemble_member", "valid_time", *ENS_COLUMNS)
         .with_columns(
+            init_time=pl.lit(run).cast(pl.Datetime("us", "UTC")),
             precipitation_surface=pl.col("precipitation_surface").cast(pl.Float64)
             * SECONDS_PER_HOUR,
             pressure_surface=pl.col("pressure_surface").cast(pl.Float64) / 100.0,

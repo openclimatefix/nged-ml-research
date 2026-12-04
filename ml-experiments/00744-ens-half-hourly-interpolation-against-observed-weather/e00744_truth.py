@@ -97,8 +97,31 @@ CAMS15_PATH: Final[Path] = (
     common.WEATHER_DIR / "CAMS" / "fifteen_minute" / "cams_fifteen_minute.parquet"
 )
 SARAH_FILL: Final[int] = -999
+TRUTH_SPANS: Final[dict[Truth, tuple[date, date]]] = {
+    "cams": (date(2019, 9, 1), date(2026, 6, 30)),
+    "sarah": (date(2021, 1, 1), date(2026, 6, 30)),
+    "cams15": (date(2024, 4, 1), date(2026, 6, 30)),
+    "midas_radiation": (date(2017, 1, 1), date(2025, 12, 31)),
+    "era5": (date(2019, 9, 1), date(2026, 6, 30)),
+    "midas": (date(2017, 1, 1), date(2025, 12, 31)),
+}
+"""Each truth's span on disk, cut at 2026-06-30: Test 1's default first and last day."""
+SARAH_LAG_SLOTS: Final[tuple[int, ...]] = (-2, -1, 0, 1, 2)
+"""The lags scanned, in half-hour slots added to the convention (slot s ends at s + 30 minutes)."""
 MIN_HOURLY_SHARE: Final[float] = 0.8
-"""A MIDAS Open station counts as hourly when at least this share of its hours has a value."""
+"""A MIDAS Open station is scored when at least this share of the hours between its first and last
+complete hour inside the scored span has a value."""
+
+
+def primary_truths(group: Group) -> tuple[Truth, ...]:
+    """Return a group's primary truths: for shortwave, 15-minute CAMS replaces SARAH-3 if present.
+
+    The decision rule makes 15-minute CAMS a primary truth, and SARAH-3 secondary, if the
+    15-minute download lands before the run.
+    """
+    if group == "shortwave" and CAMS15_PATH.exists():
+        return ("cams", "cams15")
+    return PRIMARY_TRUTHS[group]
 
 
 @dataclass(frozen=True)
@@ -232,6 +255,70 @@ def extract_sarah(
     return table
 
 
+def sarah_lag_scan(*, sarah: pl.DataFrame, cams: pl.DataFrame) -> pl.DataFrame:
+    """Score SARAH-3 against CAMS hourly at each lag of `SARAH_LAG_SLOTS`.
+
+    At lag k, every SARAH-3 half-hour label moves by k half-hours; the two half-hours ending at
+    h - 30 minutes and h then make the hour ending at h, which is compared with CAMS's hour ending
+    at h at the points both truths share. Lag 0 is the convention that Test 1 uses.
+
+    Args:
+        sarah: SARAH-3 as `site`, `time` (half-hour end label), `ghi`.
+        cams: CAMS hourly as `site`, `time` (hour end label), `ghi`.
+
+    Returns:
+        `lag_minutes`, `mae` (W/m2), and `n` (hours compared), one row per lag.
+    """
+    rows = []
+    for slots in SARAH_LAG_SLOTS:
+        hourly = (
+            sarah.drop_nulls("ghi")
+            .with_columns(time=pl.col("time").dt.offset_by(f"{30 * slots}m"))
+            .with_columns(
+                time=pl.col("time").dt.offset_by("-1m").dt.truncate("1h").dt.offset_by("1h")
+            )
+            .group_by("site", "time")
+            .agg(sarah=pl.col("ghi").mean(), n=pl.len())
+            .filter(pl.col("n") == 2)
+        )
+        joined = hourly.join(
+            cams.select("site", "time", "ghi").drop_nulls("ghi"), on=["site", "time"]
+        )
+        rows.append(
+            {
+                "lag_minutes": 30 * slots,
+                "mae": joined.select((pl.col("sarah") - pl.col("ghi")).abs().mean()).item(),
+                "n": joined.height,
+            }
+        )
+    return pl.DataFrame(rows)
+
+
+def check_sarah_convention(*, sarah: pl.DataFrame, record: Path) -> None:
+    """Run the lag scan at the points shared with CAMS, write it, and raise unless lag 0 wins.
+
+    Args:
+        sarah: SARAH-3 as `site`, `time` (half-hour end label), `ghi`.
+        record: The CSV the scan is written to.
+
+    Raises:
+        ValueError: If no scanned point has CAMS, or another lag has a lower error than lag 0.
+    """
+    cams = common.cams_hourly()
+    shared = sarah.filter(pl.col("site").is_in(cams["site"].unique().to_list()))
+    if shared.is_empty():
+        msg = "the SARAH-3 lag scan needs at least one point that CAMS also covers"
+        raise ValueError(msg)
+    scan = sarah_lag_scan(sarah=shared, cams=cams)
+    record.parent.mkdir(parents=True, exist_ok=True)
+    scan.write_csv(record)
+    print(f"SARAH-3 lag scan against CAMS:\n{scan}", flush=True)
+    best = int(scan.sort("mae")["lag_minutes"][0])
+    if best != 0:
+        msg = f"SARAH-3's label convention is off: lag {best} minutes beats lag 0 against CAMS"
+        raise ValueError(msg)
+
+
 def shortwave_series(
     *, truth: Truth, first_day: date, last_day: date, sites: list[str] | None, sarah_cache: Path
 ) -> list[TruthSeries]:
@@ -255,6 +342,7 @@ def shortwave_series(
         table = extract_sarah(
             points=points, first_day=first_day, last_day=last_day, cache=sarah_cache
         )
+        check_sarah_convention(sarah=table, record=sarah_cache.with_suffix(".lag_scan.csv"))
         step, columns = 0.5, ["ghi"]
     else:
         if not CAMS15_PATH.exists():
@@ -381,14 +469,21 @@ def midas_series(
             .collect()
         )
         table = table.join(raw, on=["site", "time"], how="left")
-    hours = (last - first).total_seconds() / 3600 + 1
     out: list[TruthSeries] = []
+    candidates = 0
     for site, frame in table.group_by("site", maintain_order=True):
         name = str(site[0])
         if sites is not None and name not in sites:
             continue
-        present = frame.drop_nulls(subset=needed).height
-        if present < MIN_HOURLY_SHARE * hours:
+        complete = frame.drop_nulls(subset=needed)
+        if complete.is_empty():
+            continue
+        candidates += 1
+        # Completeness is judged over the station's active span inside the scored span, so a
+        # station that opened or closed part-way is kept for the years it reported.
+        active_first, active_last = complete["time"].min(), complete["time"].max()
+        active_hours = (active_last - active_first).total_seconds() / 3600 + 1  # ty: ignore[unsupported-operator]
+        if complete.height < MIN_HOURLY_SHARE * active_hours:
             continue
         position = stations.filter(pl.col("site") == name)
         if position.is_empty():
@@ -415,6 +510,11 @@ def midas_series(
                 values=values,
             )
         )
+    print(
+        f"MIDAS Open {group}: {len(out)} of {candidates} stations with values are scored "
+        f"(at least {MIN_HOURLY_SHARE:.0%} of hours present over each station's active span)",
+        flush=True,
+    )
     return out
 
 
