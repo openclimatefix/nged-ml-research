@@ -268,7 +268,7 @@ and a summer day-ahead forecast and a full 14-day forecast for each arm at each 
   R3L minus R3 (C4) is -0.086 (-0.583 to +0.411).
 - **Reviews and triage:** see the pull request body.
 
-![Training and validation losses of stage A or step 2 and of the fine-tune, one fold and one seed per arm](loss_histories.svg)
+![Training and validation losses, one fold and one seed per arm](loss_histories.svg)
 
 ## Lessons
 
