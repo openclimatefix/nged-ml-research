@@ -7,7 +7,7 @@ title: >-
 theme: production-reference-and-best-guess
 also_relevant_to:
   - weather-products-and-blending
-status: planned
+status: finished
 kind: other
 size: >-
   Anything else, not simple. (1) It stores area-weight tables, area-mean weather tables built from
@@ -77,168 +77,218 @@ metric: >-
   day, valid-time band, and month.
 protocol: none
 date: 2026-12-04
+verdict: not supported
+best_arm: >-
+  None. No network was fitted: the stop rule written before the run fired, because the ENS
+  weather averaged over each GSP's NESO region was almost identical to the weather at the GSP's own
+  cell.
+headline: >-
+  Midday ENS shortwave averaged over the NESO region correlated 0.9995 with the home cell at
+  Bicker Fen (series 28) and 0.9991 at Walpole (series 27), above the pre-registered 0.995 stop
+  limit, so arms A and P were not fitted. Post hoc, after removing the month-by-half-hour cycle,
+  the correlation was still 0.995 to 0.999 at every lead, and the area mean tracked PV_Live's solar
+  anomaly no better than the home cell (0.800 against 0.798 at Bicker Fen, 0.801 against 0.791 at
+  Walpole, on lead day 0). Interim, with PV_Live values known only after the event: arm R's midday
+  error moved by -0.75 MW (95% interval -0.91 to -0.62) at Bicker Fen and -1.61 MW (-1.82 to -1.39)
+  at Walpole per MW of unusual solar output, before 2026-07-01.
+lessons: >-
+  The ECMWF ENS shortwave field is too smooth for an average over a GSP's region of about 1,900
+  square km to differ from the cell over the GSP's map point 16 to 26 km away, so moving the ENS
+  sample point or averaging it cannot add information at this scale. Arm R nevertheless misses a
+  large share of day-to-day changes in embedded solar output, about half at Bicker Fen on lead day
+  0 and nearly all of it beyond day 6, so the limit is the skill of the ENS sunshine forecast, not
+  where it is sampled. The anomaly regression cannot explain experiment 748's month-long offsets,
+  because the anomaly averages to zero within each month.
+take_home_message: >-
+  Averaging the ECMWF ensemble weather forecast over the whole area a grid supply point serves gives
+  almost exactly the same numbers as the single cell the grid supply point forecast already reads,
+  so the experiment stopped before training any network. The grid supply point forecast does miss
+  much of the day-to-day swing in embedded solar output, but the cause is the weather forecast's
+  skill, so a sharper weather product or a live solar estimate is the next idea to test.
+advice:
+  - >-
+    Do not average the ECMWF ENS over a GSP's area to sharpen the weather input: over regions of
+    about 1,900 square km the midday shortwave anomaly correlated 0.995 to 0.999 with the GSP's own
+    cell (post hoc check).
+  - >-
+    State a similarity stop rule on anomalies with the daily and seasonal cycle removed, not on raw
+    values, which carry the cycle and overstate how alike two weather series are (stop rule).
+  - >-
+    Expect the GSP network's midday error to follow unusual solar output: about -0.75 MW per MW at
+    Bicker Fen and -1.6 MW per MW at Walpole, steeper at long leads, on ex-post PV_Live estimates
+    (Part B).
+  - >-
+    Map a GSP to PV_Live or NESO regions by name (BICF_1 is PV_Live gsp_id 24, WALP_B is 298): the
+    GSP's own map point lies outside its region at both GSPs (Part B and descriptive check).
+production_status: not-for-production
+adopted_in: none
 ---
 
-**Plan.** This page is the plan of experiment 749, written before any fit. It becomes the write-up
-when the experiment finishes.
+**Take-home.** Averaging the ECMWF ensemble weather forecast (ENS) over the whole area each grid
+supply point serves gives almost the same numbers as the single cell the forecast already reads, so
+the experiment stopped before training any neural network. The grid supply point forecast does miss
+much of the day-to-day swing in embedded solar output, about half of it at Bicker Fen on the first
+forecast day. The limit is the skill of the weather forecast, not where it is sampled. The verdict
+is "not supported".
 
-**We ask whether the grid supply point neural network forecasts better when it can see the weather
-where the customers are.** The network forecasts the power flow at two grid supply points (GSPs),
-the substations where the transmission grid feeds NGED's distribution network: Bicker Fen 132kV
-(series 28) and Walpole 132kV (series 27). It reads the ECMWF ensemble weather forecast (ENS) at a
-single cell, the one over the GSP's own map point. Each GSP's map point lies outside the GSP's
-region in NESO's boundary map and outside the area of the Primaries it feeds: 38 km from the
-centre of the Primaries' area at Bicker Fen and 34 km at Walpole. [Experiment
-748](../00748-gsp-series-28-median-bias-diagnosis-and-recentring/result.md) found that the median
-forecast at Bicker Fen is too high at midday, and that midday export there grew from 30 MW in spring
-2024 to 113 MW in spring 2026 as embedded solar spread. A cell 38 km from the solar panels cannot see
-the clouds over them.
+**We asked whether the grid supply point (GSP) neural network forecasts better when it can see the
+weather where its customers are.** The network ([experiment
+740](../00740-gsp-retrain-after-series-28-sign-repair/result.md)'s arm R) forecasts the power flow
+at two GSPs, the substations where the transmission grid feeds NGED's distribution network: Bicker
+Fen 132kV (series 28) and Walpole 132kV (series 27). It reads the ENS at one cell, the one over the
+GSP's map point, and that point lies outside the region the GSP serves at both GSPs. We built the
+ENS averaged over each GSP's region in NESO's boundary map, and planned to train the network with
+and without those averages. The plan included a rule, written before any training: stop if the
+averaged sunshine forecast is nearly identical to the single cell's.
 
-## Design
+**The rule fired.** The averaged midday sunshine forecast moved almost exactly with the single
+cell's at both GSPs, even after removing the daily and seasonal cycles. A second, read-only part of
+the experiment compared arm R's stored forecasts with Sheffield Solar's PV_Live estimates of solar
+output in each GSP's region. When solar output was higher than usual for the month and time of day,
+arm R's median forecast was too high by about three quarters of the extra output at Bicker Fen, and
+by more than the extra output at Walpole.
 
-**Two arms, refitted on the same 12 monthly folds with 10 seeds each.**
+## Verdict
 
-- **Arm A (area):** experiment 740's arm R recipe plus three columns appended to its
-  trailing-weather block (B1): shortwave irradiance, 2-metre temperature, and 10-metre wind speed,
-  each averaged over the GSP's served area. Fine-tuning and test rows take the ENS ensemble mean;
-  pre-training rows take ERA5 from the 0.25-degree box of [experiment
-  607](../00607-bakeoff-extend-cached-inputs-to-2026-10-31/result.md).
-- **Arm P (placebo):** arm R's recipe plus three columns built by the same code with weight 1 on the
-  GSP's home cell, so both arms' new columns come from ERA5 in pre-training and from ENS afterwards.
-  Arm P has the same column count and parameter shapes as arm A and carries no new information.
-  Arm R's own pre-training shortwave is CAMS, so the placebo is not a plain copy of arm R's columns.
-- **References:** experiment 740's stored arm R forecasts (seeds 0 and 1), month-by-half-hour
-  climatology, and the manual heuristic.
+**Not supported: the stop rule, written before the run, fired before any network was trained.**
+The rule stopped the experiment if the correlation between area-mean and home-cell midday (09:00 to
+15:00 UTC) ENS shortwave exceeded 0.995 at both GSPs. The correlation was 0.9995 at Bicker Fen and
+0.9991 at Walpole, over 944 daily runs. The two regions draw on 22 and 20 distinct 0.25-degree ENS
+grid points, so the similarity does not come from a shared grid point. Arms A and P (planned below)
+were not fitted, and no CRPS contrast exists.
 
-**What a null result covers.** At each lag's own time the network reads the single-cell weather and
-the B1 slots read zero, as in arm R, so arm A shows the area weather on the target side only. A
-null result therefore rules out appended columns, not area weather in general. A swap arm (area
-means in place of the single-cell columns, at the lag times too) is the next step if arm A shows a
-gain or a null.
+| | Bicker Fen (series 28) | Walpole (series 27) |
+|---|---|---|
+| NESO region (area) | `BICF_1` (1,831 square km) | `WALP_B` (1,976 square km) |
+| Region centre to GSP map point | 16 km | 26 km |
+| Distinct ENS grid points in the region | 22 | 20 |
+| Midday ENS correlation with home cell: shortwave, temperature, wind | 0.9995, 0.9995, 0.995 | 0.9991, 0.9995, 0.994 |
+| Midday shortwave root-mean-square gap | 6.7 W per square metre | 8.8 W per square metre |
 
-**The served area of a GSP is its region in NESO's GSP boundary map.** NESO publishes [GIS
-boundaries for GB grid supply points](https://www.neso.energy/data-portal/gis-boundaries-gb-grid-supply-points)
-under the NESO Open Data Licence. The release used is GSP Regions 20260209, whose regions are
-approximate Thiessen polygons around the lowest-level electricity network assets, each assigned to a
-GSP. Series 27 takes region `WALP_B`, the East Midlands side of Walpole, and series 28 takes region
-`BICF_1`. The file stays in the private data folder.
+**Post hoc, the similarity survives removing the cycles.** The raw correlation carries the daily
+and seasonal cycle, which overstates how alike the two series are. A check written after the rule
+fired removes each GSP's month-by-half-hour mean. On origins from 2025-11 to valid times before
+2026-07-01, the anomaly correlation was 0.995 to 0.999 at every lead day, and the root-mean-square
+gap was 4 to 13 W per square metre against an anomaly standard deviation of 60 to 115. Against
+PV_Live's solar anomaly on lead day 0, the area mean correlated 0.800 and the home cell 0.798 at
+Bicker Fen; at Walpole, 0.801 and 0.791. The rule was not loosened.
 
-**The NESO regions contain the areas of the Primaries each GSP feeds, and are 2.6 to 2.9 times
-larger.** The union of the Primary polygons in `NGED/metadata.parquet` (`area_wkt`), with
-`NGED/substation_hierarchy_2026-10-15/Substations.csv` mapping each Primary to its GSP, covers
-about 630 square km at Walpole and 700 square km at Bicker Fen. The NESO regions cover about 1,960
-and 1,830 square km, and each holds 99.8% of its Primary union. Neither NESO region contains its
-GSP's map point: Walpole's point lies in `WALP_1`, the side of Walpole that UK Power Networks
-serves, and Bicker Fen's point lies in `WALP_B`. Arm P's home cell stays the cell over the map
-point, the cell arm R reads. The descriptive check reports both areas, and only the NESO region
-enters the fits. Each GSP also feeds EHV and HV customers that have a map point and no polygon: 5
-at Bicker Fen and 8 at Walpole. The write-up says how many of them fall inside the NESO region.
+![Area-mean against home-cell midday shortwave anomaly](area_vs_home_shortwave.svg)
 
-**Weights.** The served area is filled with H3 resolution-9 cells, each counted by its centroid.
-Each ENS H3 resolution-5 cell gets the share of resolution-9 cells whose parent it is. Each ERA5
-0.25-degree point gets the share whose centroid lies nearest to it. Weights sum to 1 per GSP. The
-code asserts that the ERA5 box covers every centroid, that every weighted ENS cell has all 51
-members in every run used, and that every new column is finite.
+![Example days of area-mean and home-cell shortwave](area_vs_home_example_days.svg)
 
-**Units and time conventions match the single-cell columns.** A known-answer test runs the area code
-with weight 1 on the home cell and must reproduce the `mean_*` columns of experiment 633's ENS
-summaries and the ERA5 features of the pre-training rows to within 1e-5. ENS cells are upsampled to
-half-hours with the existing routine before weighting; wind speed is computed per member from its
-two components before the ensemble mean. ERA5 shortwave is converted from an hourly accumulation in
-J per square metre to W per square metre, temperature from K to degrees C, and the ERA5T rows
-(`expver` 0005, 2026-10 only) are kept explicitly.
+![The NESO regions, the Primaries' areas, the ENS cells, and each GSP's map point](served_area_map.svg)
 
-**Every weather value is known at the forecast origin.** The ENS area means come from the 00:00 UTC
-run of the origin day, the run arm R's single-cell columns use, published before the 09:00 UTC
-native origin. Fine-tuning and test rows join through arm R's existing run lookup. A test asserts
-every test row's ENS init time is at or before its origin, and experiment 740's hidden-data gate is
-rerun with the new columns. ERA5 enters pre-training only, as in arm R. A missing ENS run fails the
-build, as in arm R; every run is present in the backtest year, and production's fallback to the
-latest available run applies unchanged.
+## Part B: arm R misses much of the day-to-day swing in solar output
 
-**A descriptive check runs before any fit.** It reports, per GSP, the weighted ENS cells and the
-distinct 0.25-degree points behind them, maps of the served area, the cells, and the GSP's point,
-and the correlation and root-mean-square difference between the area mean and the home cell for
-midday shortwave, temperature, and wind speed, in ENS and in ERA5. The stop rule in the decision
-rule applies to it.
+**Interim, using PV_Live values known only after the event.** The error is the reading minus arm
+R's median forecast in MW, on half-hours ending 09:00 to 15:30 UTC, both seeds. The PV anomaly is
+PV_Live's output minus its month-by-half-hour mean, in MW. A slope of -1 means the forecast misses
+the extra solar output one for one. Intervals are 95%, resampling whole months.
 
-## Part B: do PV_Live's solar estimates explain arm R's daytime errors?
+| Valid times before 2026-07-01 | Bicker Fen (series 28) | Walpole (series 27) |
+|---|---|---|
+| Midday mean error | -24.8 MW | +20.7 MW |
+| Slope on PV anomaly | -0.75 (-0.91 to -0.62) | -1.61 (-1.82 to -1.39) |
+| R² on PV anomaly (range by month) | 0.19 (0.04 to 0.36) | 0.11 (0.04 to 0.41) |
+| Slope on PV output within each half-hour of day | -0.38 (-0.63 to -0.16) | -0.89 (-1.54 to -0.40) |
+| Slope on PV anomaly, lead day 0 and lead day 13 | -0.53 and -0.88 | -0.98 and -2.03 |
 
-**Part B is a read-only diagnostic on experiment 740's stored arm R forecasts, run on the CPU before
-any fit.** It adds no arm and no verdict, and every number from it is labelled interim. The
-maintainer named the source.
+**The miss grows with lead time.** At Bicker Fen the forecast misses about half of an unusual
+solar swing on lead day 0 and nearly all of it by day 13, as the ENS loses the ability to foresee
+cloud. Walpole's slope steeper than -1 means its reading falls by more than PV_Live's extra output:
+either PV_Live undercounts solar in `WALP_B`, or sunny days also lower demand there, and this
+diagnostic cannot tell which. The PV anomaly averages to zero within each month, so it cannot
+explain the month-long offsets of [experiment
+748](../00748-gsp-series-28-median-bias-diagnosis-and-recentring/result.md), whose monthly midday
+errors at Bicker Fen this part reproduces exactly for 2025-11 to 2026-09.
 
-**The source is Sheffield Solar's [PV_Live](https://www.solar.sheffield.ac.uk/pvlive/) estimate of
-solar generation per GSP region.** PV_Live's region names match NESO's: `BICF_1` is PV_Live
-`gsp_id` 24 (series 28) and `WALP_B` is `gsp_id` 298 (series 27), both in the East Midlands
-(PV_Live `pes_id` 11). The fetch holds half-hourly generation in MW, installed capacity in MWp, and
-the time of the latest revision, from 2024-01-01 to 2026-12-01; `datetime_gmt` marks the end of
-each half-hour. The values are the revision current at fetch time, so they are ex post.
+![Bicker Fen midday error against PV anomaly](pvlive_error_vs_anomaly_series_28.svg)
 
-**The diagnostic regresses the daytime error of arm R's median on the PV_Live estimate.** The
-error is the reading minus the median forecast in MW, on the half-hours ending 09:00 to 15:30 UTC
-(experiment 748's midday block), both seeds, by GSP, month, and lead day. Experiment 748 stored the
-opposite sign, and its numbers are negated for comparison. Three fits, each in MW:
+![Walpole midday error against PV anomaly](pvlive_error_vs_anomaly_series_27.svg)
 
-- **Generation:** the error on PV_Live generation. Season and time of day confound this slope, so it
-  partly measures the daily shape of the error.
-- **Generation within the half-hour of day:** the same, after removing each half-hour-of-day mean
-  from both sides.
-- **Anomaly:** the error on the PV_Live load factor minus its month-by-half-hour mean over the
-  backtest year, times capacity, which isolates sunnier- or cloudier-than-usual half-hours. The
-  anomaly averages to zero within each month, so this fit cannot explain a bias that lasts a month;
-  it tests only misses at the scale of half-hours and days.
+**Whether PV_Live is known at a forecast origin is open.** The fetched table holds only the latest
+revision of each estimate. PV_Live's publication lag and revision size were not checked, and an
+input experiment would need the initial estimates.
 
-**The load factor uses PV_Live's `capacity_mwp` column.** PV_Live also publishes
-`installedcapacity_mwp`, which is a few percent higher.
+**What the next experiment could answer.** Two directions follow from these results, neither
+agreed: a weather product with finer resolution than the ENS (ICON-D2 or the Met Office UKV) at
+short leads, and PV_Live's near-real-time estimate as a lag input, if its publication lag allows.
 
-**Outputs:** each slope (MW of error per MW of PV_Live generation) with a 95% month-block interval,
-R² by month and lead day, the midday mean error with the MW the fit explains, and experiment 748's
-bias tables as the baseline (series 28 only, the series 748 diagnosed). A slope near -1 on the
-anomaly would mean the network misses embedded solar output nearly one for one. Only valid times
-before 2026-07-01 may inform any later choice of input; the backtest year to 2026-10 is reported
-for description.
+## Checks
 
-**Whether PV_Live is knowable at the origin decides any later input proposal.** PV_Live publishes
-an initial estimate shortly after each half-hour and revises it later; the fetched table holds only
-the latest revision. The write-up states the publication lag and revision size from PV_Live's
-documentation before any proposal to use PV_Live as an input, and an input experiment would need
-the initial estimates.
+- **Median minus mean forecast, per site:** no new forecasts were made; arm R's median sits 6.4 MW
+  above its mean at Bicker Fen (experiment 748).
+- **Error of the median beside each quantile-score contrast:** no CRPS contrast exists; Part B
+  reports only errors of the median.
+- **Triggers:** none fired. Trigger 2 (a result against its prediction) does not apply, because the
+  stop came from a pre-registered rule and its explanation, the smoothness of the ENS field, was
+  tested by the post hoc check above.
+- **Known answers:** with weight 1 on the home cell, the area code reproduced experiment 633's ENS
+  summaries and the pre-training ERA5 features with a gap of 0.0.
+- **Time alignment:** PV_Live's time stamp and the reading's `valid_time` both mark the end of the
+  half-hour; the data agree, though weakly at Walpole (the correlation at a one-half-hour shift was
+  within 0.0014 of the unshifted correlation).
+- **Not shown:** example forecasts and training-loss plots, because no network was trained.
 
-## Power
+## Method
 
-**Seed noise alone allows a 97.5% half-width of about 0.065 points per GSP with 10 seed pairs.** The
-estimate comes from the monthly CRPS gap between arm R's two seeds in experiment 740 (0.21 points
-for one pair), scaled by the square root of the pair count; the pooled contrast's 95% half-width is
-about 0.04 points. Month-to-month variation in the true effect widens both.
+**Architecture (planned, not run).**
 
-## Standing practices
+- Arm A was experiment 740's arm R (the lag-enabled mixture-density neural network, shared by both
+  GSPs) plus three columns appended to its 14-column trailing-weather block (B1): ENS mean
+  shortwave irradiance, 2-metre temperature, and 10-metre wind speed, averaged over the GSP's NESO
+  region.
+- Arm P had the same three columns at the home cell, built by the same code with weight 1, so both
+  arms had the same column count and parameter shapes.
+- Every ENS value came from the 00:00 UTC run of the origin day, 9 hours before the native 09:00
+  UTC origin; a test refuses a run issued after the origin.
 
-- **Followed:** monthly refits on arm R's schedule; cleaned data with `substation_zero` half-hours
-  dropped (counts reported per fold); saved networks and loss histories; reuse of stored arm R
-  forecasts as a reference; the tail table (q01, q05, q95, and q99 coverage and pinball loss) and
-  cold winter nights; example forecasts (a day-ahead and a full 14-day horizon, winter and summer,
-  at both GSPs); training and validation loss plots; per-phase time log; review gates checked by
-  the phases script; a "fits starting" line to the manager; every job in a memory-capped
-  `systemd-run` scope with 1 BLAS thread.
-- **Advice followed:** experiment 740's advice to compare retrained networks with several seeds and
-  a seed-noise estimate from more than one seed pair; arm P's spread over 10 seeds is reported as
-  the new estimate.
-- **Departed from:** the four-month screen, because the full year costs about 2.5
-  GPU-process-hours for both arms; the D15 and D18 cut, which does not apply to GSPs; the
-  avoidable-curtailment cost, because no generator forecasts are fitted.
-- **Not applicable:** load-shift scenarios, the synthetic world gallery, generator anonymisation
-  (both series are substations).
+**Training regime (planned, not run).**
 
-## Compute
+- Monthly refits for 2025-11 to 2026-10 on arm R's recipe, 10 seeds per arm, pre-training on ERA5
+  averaged the same way, fine-tuning and testing on ENS.
+- No GPU time was used.
 
-- Arm R took about 0.25 GPU-process-hours for 12 folds x 2 seeds in experiment 740, so 2 arms x 12
-  folds x 10 seeds is about 2.5 GPU-process-hours; the stop line is 4 GPU-process-hours.
-- Building the area-mean tables reads about 12 ENS cells per daily run over 944 runs and the ERA5
-  box, on cores 30-31 under a 16 GB memory cap. The scorer streams one fold at a time; its expected
-  peak is under 3 GB (740's scorer peaked at about 2.6 GB with 2 seeds), and the measured peak is
-  recorded.
+**Measurement.**
+
+- **Served area:** NESO's GSP Regions 20260209 (NESO Open Data Licence), `BICF_1` for series 28
+  and `WALP_B` for series 27, each holding 99.8% of the union of the areas of the Primaries that
+  GSP feeds (700 and 635 square km). Of the 13 EHV and HV customers fed directly from the two GSPs, 12
+  lie inside their NESO region and one lies 1 km outside it.
+- **Weights:** each ENS H3 resolution-5 cell weighted by its share of the region's H3
+  resolution-9 cells; each ERA5 0.25-degree point by the share of resolution-9 centroids nearest to
+  it; weights sum to 1.
+- **Stop rule:** the correlation of raw midday area-mean and home-cell ENS shortwave over all 944
+  runs from 2024-04-01 to 2026-10-31, at a limit of 0.995 at both GSPs.
+- **Part B:** experiment 740's stored arm R forecasts, seeds 0 and 1, the 12 monthly folds of the
+  backtest year to 2026-10-31; PV_Live's regional estimates (gsp_id 24 for `BICF_1`, 298 for
+  `WALP_B`) from 2024-01 to 2026-11, load factor on PV_Live's `capacity_mwp`; ordinary least
+  squares of the error on each regressor; month-block bootstrap from `studies.bootstrap`.
 
 ## Files
 
-To be written when the experiment finishes.
+- `ml-experiments/00749-gsp-weather-over-the-served-area/e00749_common.py`: constants, review-gate
+  markers, and the hook that points experiment 740's code at this experiment.
+- `e00749_area.py`: builds the region weights and the area-mean and home-cell ENS and ERA5 tables;
+  run once.
+- `e00749_describe.py`: the descriptive check, the stop rule, and `served_area_map.svg`.
+- `e00749_posthoc_anomaly.py`: the post hoc anomaly correlations.
+- `e00749_stop_figures.py`: `area_vs_home_shortwave.svg` and `area_vs_home_example_days.svg`.
+- `e00749_fetch_pvlive.py`: fetches the PV_Live estimates, one cached file per region and quarter.
+- `e00749_pvlive_diagnostic.py`: Part B's regressions and figures.
+- `e00749_lookup.py`, `e00749_fit.py`, `e00749_score.py`, `e00749_report.py`,
+  `e00749_figures.py`, `gpu.sh`, `run_all.sh`, `test_e00749_guards.py`: the fit, scoring, and
+  report chain for arms A and P, with its tests; the tests ran and passed, the fits did not run.
+- `data/ml-experiments/00749-gsp-weather-over-the-served-area/neso/`: NESO's GSP region files
+  (read; private copy).
+- `data/ml-experiments/00749-gsp-weather-over-the-served-area/inputs/`: the weights and the
+  area-mean and home-cell tables (written).
+- `data/ml-experiments/00749-gsp-weather-over-the-served-area/describe/`: `describe.json` and
+  `posthoc_anomaly.parquet` (written).
+- `data/ml-experiments/00749-gsp-weather-over-the-served-area/pvlive/`: the PV_Live estimates
+  (written).
+- `data/ml-experiments/00749-gsp-weather-over-the-served-area/pvlive_diag/`: Part B's tables and
+  run log (written).
+- `data/ml-experiments/00740-gsp-retrain-after-series-28-sign-repair/arm_R/`: arm R's stored
+  forecasts and readings (read).

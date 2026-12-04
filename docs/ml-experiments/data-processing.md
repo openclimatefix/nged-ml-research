@@ -586,6 +586,23 @@ experiment's `printed/signals_download.txt`.
 
 ## Weather products
 
+**Find a grid supply point's region in NESO's boundary map or PV_Live by its name, never by
+the GSP's map point.** *Applies to: experiments and production.* Bicker Fen 132kV (series 28) is
+region `BICF_1` (PV_Live `gsp_id` 24), and the NGED side of Walpole 132kV (series 27) is `WALP_B`
+(PV_Live `gsp_id` 298). Neither GSP's map point lies inside its own region: Walpole's lies in
+`WALP_1`, the side UK Power Networks serves, and Bicker Fen's lies in `WALP_B`. Each NESO region
+holds 99.8% of the areas of the Primaries its GSP feeds ([experiment
+749](00749-gsp-weather-over-the-served-area/result.md)). The evidence is NESO's GSP Regions
+20260209 at the two GSPs. The confidence is high, and the entry is provisional until the experiment
+has had its reviews.
+
+**Do not expect an ECMWF ENS average over a GSP's region to differ from the cell over the GSP.**
+*Applies to: experiments.* Over regions of about 1,900 square km, the midday shortwave anomaly
+averaged over the region correlated 0.995 to 0.999 with the cell over the GSP's map point 16 to 26
+km away, at every lead ([experiment 749](00749-gsp-weather-over-the-served-area/result.md)). The
+evidence is the two GSPs, 2025-11 to 2026-06. The confidence is medium, and the entry is provisional
+until the experiment has had its reviews.
+
 **Train each model on the history of the weather product that will serve it, and do not train on the
 Centre for Environmental Data Analysis (CEDA) archive of the Met Office's UKV forecast and then
 serve the live UKV.** UKV is the Met Office's UK Variable-resolution forecast, on a 2 km grid. The
