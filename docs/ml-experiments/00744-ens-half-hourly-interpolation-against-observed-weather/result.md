@@ -62,9 +62,12 @@ decision_rule: >-
   the allowance at every knot hour of the method's own joins and of production's joins that holds
   at least 200 knots; other knot hours are reported, not gated. G1 is checked on Test 1 at each
   truth's own resolution, and on Test 2's half-hourly ensemble mean, ensemble standard deviation,
-  and member 0, where the truth's excess is taken as zero. Shortwave is checked in daylight only
-  (window clear-sky mean at least 20 W/m2); precipitation only at knots inside wet stretches (runs
-  of windows each with a native mean of at least 0.05 mm/h). G2, accuracy (intervals): on Test 1,
+  and member 0, where the truth's excess is taken as zero. Every method is gated, the two
+  references included. Shortwave's S1 and S2 are gated on the clear-sky index, at knots where the
+  sun is at least 10 degrees above the horizon at every half-hour of the knot's stencil; shortwave
+  in W/m2 is reported, not gated, in daylight (window clear-sky mean at least 20 W/m2).
+  Precipitation is checked only at knots inside wet stretches (runs of windows each with a native
+  mean of at least 0.05 mm/h). G2, accuracy (intervals): on Test 1,
   against each primary truth of the group and in each step regime, the upper end of the Bonferroni
   interval of the method's mean absolute error minus production's is below +1% of production's
   mean absolute error. G3, physical bounds: no more half-hours outside a hard bound than production
@@ -506,14 +509,33 @@ zero, so the allowance there was close to zero, and any method would fail on noi
   (Test 2 takes the truth's excess as zero). Dividing both sides by the truth's neighbouring
   change, as the first plan did, cannot change a pass or a fail, so the ratio is reported only.
 
-**One case is not settled by this rule and goes to the second code review: the linear reference's
-pooled S2 for shortwave in Test 2's 6-hourly regime is negative on the ensemble mean and on member
-0.** SW-L is linear in the clear-sky index, so its half-hourly shortwave takes the curvature of the
-clear sky. At its 6-hourly joins (03:00, 09:00, 15:00, and 21:00 UTC) the neighbouring half-hours
-near sunrise and sunset bend more than the join itself does, so the linear reference's excess is
-below zero and the allowance is not positive. Any method with a positive excess there fails.
-`e00744_report.py` counts and prints every gated row whose allowance is not positive, and no rule
-for those rows is fixed yet.
+**Shortwave's S1 and S2 are gated on the clear-sky index, at knots where the sun is high, because
+in W/m² the linear reference's S2 allowance can be negative.** SW-L is linear in the clear-sky
+index, so its half-hourly shortwave takes the curvature of the clear sky. At SW-L's 6-hourly joins
+(03:00, 09:00, 15:00, and 21:00 UTC) the neighbouring half-hours near sunrise and sunset bend more
+than the join itself does. In the first smoke test the linear reference's pooled S2 in W/m² was
+therefore below zero on Test 2's ensemble mean and member 0, and no method could pass there. The
+maintainer decided on 2026-12-04, before any number of the full run, how the rule reads:
+
+- **The space.** Shortwave's S1, S2, and allowances are computed on the clear-sky index, the space
+  every shortwave method interpolates in. The clear sky's own curvature then leaves the statistic.
+- **The sun gate.** A knot counts only if the sun is at least 10 degrees above the horizon at the
+  start and the end of every half-hour of the knot's stencil: the samples two before to three after
+  a knot between samples, and two before to two after a knot on a sample. Near sunrise and sunset
+  the clear-sky index divides by a small number, so the index is noisy there.
+- **No clamp.** An allowance at or below zero is not raised to zero. `e00744_report.py` counts and
+  prints every gated row whose allowance is not positive. The smoke-test sizing found none of the
+  1,638 gated statistics with an allowance at or below zero.
+- **The W/m² version.** S1 and S2 in W/m² are still computed in daylight and reported, not gated.
+  The `space` column of the knot tables says which version a row holds (`unit` or
+  `clear_sky_index`).
+
+**The two references are gated like every other method.** The hold fails S1 and the linear reference
+fails S2 by construction, because each reference's allowance is a fraction of the reference's own
+pooled excess: 10% for the hold and 25% for the linear reference.
+An earlier version of `e00744_report.py` exempted the linear reference from S2. IN-L is both
+production's instantaneous method and that group's linear reference, so the exemption let IN-L pass
+S2 unexamined, and the first smoke report recommended IN-L for five groups on that ground alone.
 
 **The planned contrasts are the 36 comparisons of a candidate with production that the algebra has
 not already settled.** Shortwave has 12 (SW-H, SW-S, and SW-R, in two regimes, against two truths),
@@ -583,8 +605,11 @@ truth; the maintainer approved the download, which does not hold up the run.** E
 disk holds 1-hour steps; the service also offers 15-minute and 1-minute steps. The download follows
 the `data-download` and `data-validation` skills. The download for 2024-04-01 to 2026-06-30 has
 landed and passed its validation: 2,206,848 rows, one for every 15 minutes at every point, with no
-null value. A second fetch, extending the file back to 2019-09-01, is running; Test 1 scores
-15-minute CAMS over 2024-04-01 to 2026-06-30, the span this plan fixed.
+null value. A second fetch, extending the file back to 2019-09-01, is running. The maintainer
+decided on 2026-12-04, before any number, that Test 1 scores 15-minute CAMS over the whole fetched
+span from 2019-09-01 to 2026-06-30, once the extension lands and passes its validation. If the
+extension is not ready when the other Test 1 jobs are, those jobs run first and the 15-minute CAMS
+job runs afterwards as a job of its own (`E00744_CAMS15=1 e00744_launch_test1.sh`).
 
 - **Size.** 28 points over 2024-04-01 to 2026-06-30 (821 days) at 96 values a day: about 2.2
   million rows, about 260 MB of raw CSV, and about 35 MB as Parquet.
@@ -713,22 +738,21 @@ D3), scored with `e00744_size.py` under the amended G1 rule.
   allowance pooled over the reference's own joins. The hold reference is not gated, and the
   linear reference is not gated on S2, because each is its own reference. The smoke test holds
   about a tenth of the full run's knots, so the sizing does not apply the 200-knot minimum, and
-  the smoke test gives 1,881 gated statistics. For 64 of the 1,881, the allowance is not
-  positive: shortwave S2 in the 6-hourly regime, on the ensemble mean and member 0, the open case
-  under "G1 as amended before any number". Those 64 statistics cannot set a size, and the other
-  1,817 do.
-- **Smoothness.** The largest count is about 1.9 million runs, for SW-R's shortwave corner excess
-  on the ensemble spread at the 09:00 UTC midpoint in the 6-hourly regime. There SW-R's excess is
-  about 28 times the allowance, so the gate's verdict is not in doubt, but the rule asks for a
-  standard error a quarter of the allowance whatever the distance from the gate. The rule
-  therefore cannot be met by any run count.
+  the smoke test gives 1,638 gated statistics, shortwave's on the clear-sky index. None of the
+  1,638 has an allowance at or below zero.
+- **Smoothness.** The largest count is 18,695 runs, for SW-P's shortwave corner excess on member 0
+  at the 12:00 UTC window edge in the 6-hourly regime. There SW-P's excess is about 33 times the
+  allowance, so the gate's verdict is not in doubt, but the rule asks for a standard error a
+  quarter of the allowance whatever the distance from the gate. The weeks before 2026-07-01 hold
+  far fewer runs than 18,695.
 - **Error contrasts.** The largest count is 10,782 runs, for PR-M against PR-P in the 3-hourly
   band; temperature's contrasts need 274 to 521 runs, and every other group's contrasts need at
   most 291.
-- **What 121 runs resolve.** With 121 runs, the excess of 1,665 of the 1,817 gated smoothness
+- **What 121 runs resolve.** With 121 runs, the excess of 1,511 of the 1,638 gated smoothness
   statistics lies more than 3.20 standard errors from the allowance, so their pass or fail is
-  settled. The 152 unsettled statistics are 135 S2 statistics, spread over every group, 15
-  shortwave S1 statistics, and 2 precipitation S1 statistics. Of the 36 short-lead contrasts, 25
+  settled. The 127 unsettled statistics are 125 S2 statistics, spread over every group (dew point
+  16, longwave 19, precipitation 10, shortwave 8, surface pressure 13, temperature 16, 100 m wind
+  23, and 10 m wind 20), and 2 precipitation S1 statistics. Of the 36 short-lead contrasts, 25
   have a Bonferroni interval whose half-width is below 0.5% of production's error. The wider are
   SW-H in the 3-hourly band against CAMS (0.56%), wind in the 6-hourly band (0.69% to 0.77%),
   temperature (0.75% to 1.04%), and precipitation (1.6% and 4.7%). Test 2's contrasts are the
@@ -736,7 +760,7 @@ D3), scored with `e00744_size.py` under the amended G1 rule.
 - **Cells.** All 31 points are kept, because the measured cost below projects the whole experiment
   under the 15 CPU-hour stop rule. The 31 points fall in 9 ENS cells; each point is scored
   separately, because shortwave's clear sky and the truths are read at the point.
-- **Measured cost.** Test 2 took 8.6 CPU seconds per run at 6 points (1.4 CPU seconds per point
+- **Measured cost.** Test 2 took 8.9 CPU seconds per run at 6 points (1.5 CPU seconds per point
   and run) and a 3.6 GB peak, so 121 runs at 31 points need about 1.5 CPU-hours. Test 1 took 0.2
   to 0.4 CPU seconds per series and month after a fixed load of up to 8 CPU seconds, so its full
   run (121 ERA5 cells in 8 groups, 28 CAMS points, 238 SARAH-3 points, 40 MIDAS Open stations, and
@@ -806,6 +830,15 @@ D3), scored with `e00744_size.py` under the amended G1 rule.
 - **A precipitation window counts as dry when its native mean is below 1e-4 mm/h,** because
   ERA5's de-accumulated hourly precipitation is rarely exactly zero. PR-M holds a dry window at
   zero.
+- **Shortwave's G1 is gated on the clear-sky index at knots where the sun is at least 10 degrees
+  up, and S1 and S2 in W/m² are reported only.** The plan gated shortwave in W/m² in daylight,
+  where the linear reference's S2 allowance can be negative. The maintainer decided the rule on
+  2026-12-04, before any number of the full run; "G1 as amended before any number" gives it.
+- **The two references are gated, and fail their own statistic by construction.** The plan did not
+  say whether a reference is gated on its own statistic, and the first version of the report
+  exempted the linear reference from S2, which let IN-L pass S2 unexamined.
+- **15-minute CAMS is scored from 2019-09-01, not from 2024-04-01,** once the extended download
+  passes its validation, as the maintainer decided on 2026-12-04, before any number.
 
 ## Practicalities
 
@@ -916,8 +949,9 @@ listed, before it reads any method's output.
 - **Shortwave categories,** from the truth's daily clear-sky index (the day's irradiation over the
   clear-sky irradiation) at the drawn point: clear summer, May to August with an index of at least
   0.8; cloudy summer, May to August with an index below 0.3; broken cloud, April to September with
-  an index from 0.4 to 0.7 and a standard deviation of the half-hourly index in the top quarter of
-  such days; winter, December to February; spring, March and April; autumn, September to November.
+  an index from 0.4 to 0.7 and a standard deviation of the half-hourly index, at half-hours with the
+  sun at least 10 degrees up, in the top quarter of such days; winter, December to February;
+  spring, March and April; autumn, September to November.
   The demand point, the ERA5 cell, and the MIDAS Open station are each drawn at random once.
 - **A frontal passage** is a day whose ERA5 surface pressure falls by at least 8 hPa within 12
   hours and whose 10 m wind direction turns by at least 60 degrees in the same 12 hours.
@@ -926,11 +960,22 @@ listed, before it reads any method's output.
   day of long rain** has a wet spell of at least 8 consecutive hours of at least 0.5 mm/h.
 - **Every other example day** is drawn at random from all days of the truth's span, and each Test
   2 run from the 121 runs. Members are drawn at random from the 51.
-- **The zoomed knots** are the knot of each kind nearest 12:00 UTC on each example day.
+- **The zoomed knots** are the window edge and the window midpoint nearest 12:00 UTC on each
+  group's first example day. ENS's windows end at its stamps, so the window edge is also a stamp.
 
 **The figures show no power, and no metered solar or wind farm appears in them.** The example
 points are demand points (D1 to D22), ERA5 cells, and MIDAS Open stations, which may be labelled.
 The charts follow the `dataviz` skill, and every SVG goes through `svgo` before it is committed.
+
+**`e00744_charts.py` draws every figure above and ran end to end on the smoke test's tables.** The
+smoke test read 3 months at 2 demand points, so it drew 24 figures and skipped the winter, autumn,
+and long-rain days, which had no candidate day in that span. Test 2's switch and whole-horizon
+figures are drawn for shortwave and temperature: the switch figures show the ensemble mean of every
+method, and each whole-horizon figure shows one group of one run, with a panel per method holding
+the ensemble mean and 3 members. The statistics figures are K1, S1 and S2 by knot hour from Test
+1's first primary truth; K2, the same from Test 2's ensemble mean; K3, S1 and S2 of Test 2's
+ensemble mean by exact lead from 132 to 156 h; C1, each method's error relative to production with
+its interval; and P1, the precipitation methods' timing curves and dry-window leakage.
 
 ## Method
 
@@ -971,7 +1016,8 @@ The charts follow the `dataviz` skill, and every SVG goes through `svgo` before 
   the truths, `e00744_test1.py` and `e00744_test2.py` score the methods,
   `e00744_launch_test1.sh` runs every Test 1 job, `e00744_check.py` runs the known-answer,
   production-match, and look-ahead checks, `e00744_size.py` sizes Test 2, `e00744_report.py`
-  prints the report and runs the bootstraps, and `e00744_charts.py` (planned) draws the figures.
+  prints the report and runs the bootstraps, and `e00744_charts.py` draws the figures.
+  `e00744_launch_test1.sh` runs the 15-minute CAMS job only with `E00744_CAMS15=1`.
 - `data/ml-experiments/00744-ens-half-hourly-interpolation-against-observed-weather/` (written):
   the error sums, the sampled half-hourly series, and the report.
 - Read: `NWP` (ENS, `nwp_model_id=ECMWF_ENS_0_25_degree`), `studies/weather/CAMS/site_points/`,
