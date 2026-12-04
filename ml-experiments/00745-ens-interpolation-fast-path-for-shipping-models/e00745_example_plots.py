@@ -68,18 +68,20 @@ def trajectory(*, name: str, origin: datetime) -> pl.DataFrame:
     )
 
 
-def chart(*, frame: pl.DataFrame, title: str) -> alt.LayerChart:
+def chart(*, frame: pl.DataFrame, title: str) -> alt.LayerChart | alt.FacetChart:
     """Return the band, median, observed line, and stamp rules of one trajectory."""
     base = alt.Chart(frame).encode(x=alt.X("hours:Q", title="Hours after the 12:00 UTC origin"))
-    band = base.mark_area(opacity=0.25).encode(
+    band = base.mark_area(opacity=0.25).encode(  # ty: ignore[unresolved-attribute]
         y=alt.Y("q05:Q", title="Points of capacity"), y2="q95:Q"
     )
-    median = base.mark_line(point=alt.OverlayMarkDef(size=12)).encode(y="q50:Q")
-    observed = base.mark_line(color="black", strokeDash=[3, 2]).encode(y="observed:Q")
+    median = base.mark_line(point=alt.OverlayMarkDef(size=12)).encode(y="q50:Q")  # ty: ignore[unresolved-attribute]
+    observed = base.mark_line(color="black", strokeDash=[3, 2]).encode(  # ty: ignore[unresolved-attribute]
+        y="observed:Q"
+    )
     stamps = (
         alt.Chart(pl.DataFrame({"hours": [float(h) for h in range(0, HOURS + 1, 3)]}))
         .mark_rule(color="grey", opacity=0.3)
-        .encode(x="hours:Q")
+        .encode(x="hours:Q")  # ty: ignore[unresolved-attribute]
     )
     return alt.layer(stamps, band, median, observed).properties(width=640, height=200, title=title)
 
