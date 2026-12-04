@@ -186,12 +186,8 @@ own input recipe is scored as a benchmark row, and step 2 compares the recipe wi
 - **Primary substation neural net v1, and the BSP and GSP networks.** Their ensemble summaries
   (`00607-*/work/ens_summary/`, `00633-*/inputs/ens_summary_nodes/`) were built by
   `e00048_build_frames._half_hourly_rows`, which calls production's `_upsample_nwp_to_half_hourly`.
-  The `ml_core` commit behind those builds is not recorded in this repository, whose history does
-  not hold `ml_core`. Before the run, the build step names that commit from the production
-  repository's history at each build date, rebuilds 5 runs at 3 cells with it, and checks that the
-  stored summaries agree to 1e-5, as [experiment
-  661](../00661-pv-ens-time-resolution-shortwave-interpolation-audit-and-bias-adapter/result.md)
-  did on 15 runs. Step 2's control is the stored summaries.
+  The upsampler behind every stored summary is the upsampler in the pinned `ml_core`, as "Which
+  `ml_core` built the stored summaries" below shows. Step 2's control is the stored summaries.
 - **Solar network PLP.** [Experiment
   666](../00666-one-year-backtest-of-simple-wind-and-solar-networks/result.md) spread shortwave over
   each window in proportion to the cosine of the solar zenith (a clear-sky index held flat inside
@@ -243,10 +239,10 @@ control as it was trained.
 
 **Every group compares production's method with one to three alternatives, and every method is
 scored on identical windows.** Each method runs on one run's stamps of one ensemble member at a
-time, so nothing from another run or another member enters. Two references are scored in every
-group to anchor the smoothness gate: the step-hold reference (each window's value held flat inside
-the window), which has a step at every edge, and the linear reference of the group's kind, which
-has a corner at every knot.
+time, so nothing from another run or another member enters. Two references are scored in every group
+to anchor the smoothness gate: the step-hold reference (each window's value held flat inside the
+window, and for shortwave the window's clear-sky index), which has a step at every edge, and the
+linear reference of the group's kind, which has a corner at every knot.
 
 - **Shortwave.** Every method works on the clear-sky index, with production's Haurwitz half-hour
   clear-sky shortwave, so the methods differ only in how the index is spread.
@@ -317,7 +313,8 @@ each variable, rebuilds the series with each method, and scores the rebuilt seri
 original.** A period mean becomes the mean over each window ending at the stamp, and an
 instantaneous variable becomes the value at the stamp. The windowed values come from the truth
 itself, so Test 1 measures only the interpolation error, with no forecast error mixed in. Test 1
-scores no valid time on or after 2026-07-01.
+scores valid times before 2026-07-01, and adds later weather only under the rule in "The
+maintainer's decisions" below.
 
 **Each truth day is rebuilt inside two pseudo-runs, one per step regime, built on ENS's exact step
 grid.** A pseudo-run starts at 00 UTC on its initialisation day and has ENS's 85 stamps: every 3
@@ -342,7 +339,7 @@ and on the smoothness gate.
 | Truth | Variables | Resolution and convention | Points and span | What the truth can test | What the truth cannot test |
 |---|---|---|---|---|---|
 | CAMS radiation service, at the six solar farms and the 22 demand points | Shortwave | Hourly means, stamped at the hour's end (checked: every file holds 1-hour steps) | Farms A to F and points D1 to D22, 2019-09-01 to 2026-06-30 | 3-hour and 6-hour windows rebuilt as hourly means | Anything inside an hour |
-| SARAH-3 (CM SAF satellite record) | Shortwave | Half-hourly instantaneous snapshots, 0.05-degree grid over the UK | The 28 farm and demand points, the 10 MIDAS Open radiation stations, and 200 land points drawn once at random across Great Britain, 2021-01-01 to 2026-06-30 | Windows rebuilt as half-hours, with a snapshot standing in for a half-hour mean | Anything finer than a half-hour; a snapshot adds cloud noise that a mean would not have |
+| SARAH-3 (CM SAF satellite record) | Shortwave | Half-hourly instantaneous snapshots, 0.05-degree grid over the UK | The 28 farm and demand points, the 10 MIDAS Open radiation stations, and 200 points drawn once at random from the ENS store's cells, 2021-01-01 to 2026-06-30 | Windows rebuilt as half-hours, with a snapshot standing in for a half-hour mean | Anything finer than a half-hour; a snapshot adds cloud noise that a mean would not have |
 | CAMS at 15 minutes (optional, below) | Shortwave | 15-minute means | The 28 farm and demand points, 2024-04-01 to 2026-06-30 | Half-hour means exactly | Anything finer than 15 minutes |
 | MIDAS Open radiation stations | Shortwave | Hourly totals, stamped at the hour's end | 10 stations, 2017 to 2025 | As for CAMS hourly, on a pyranometer | Anything inside an hour |
 | ERA5 (`stage1_box`, ARCO-ERA5) | Every group | Hourly; accumulations over the hour ending at the stamp, every other variable at the stamp | 121 cells of 0.25 degrees around the trial area, 2019-09-01 to 2026-06-30 | 2 hidden hourly values per 3-hour step and 5 per 6-hour step | The :30 value of an instantaneous variable |
@@ -381,11 +378,11 @@ checked on the ensemble mean, the ensemble standard deviation, and member 0. For
 larger than interpolation error at long leads, so Test 2's error contrasts confirm Test 1 only at
 the short lead bands (12 to 84 h in the 3-hourly regime, 150 to 198 h in the 6-hourly regime).
 
-- **Runs.** One 00Z run a week from 2024-04-02 (about 115 runs), with valid times before
-  2026-07-01. The ENS store's H3 resolution-5 cells are read as experiments 666 and 742 read them
-  (`pl.scan_delta` on `NWP` under `DATA_PATH_INTERNAL`, one cell at a time). A member with a
-  missing value is dropped from its run, and a run whose control member is incomplete is skipped,
-  as `studies.dp_ens_weather` does.
+- **Runs.** Up to one 00Z run a week from 2024-04-02 (about 115 runs) with valid times before
+  2026-07-01, at the size that "Sizing Test 2 from the smoke test" below sets. The ENS store's H3
+  resolution-5 cells are read as experiments 666 and 742 read them (`pl.scan_delta` on `NWP` under
+  `DATA_PATH_INTERNAL`, one cell at a time). A member with a missing value is dropped from its run,
+  and a run whose control member is incomplete is skipped, as `studies.dp_ens_weather` does.
 - **Cells.** The H3 cells that hold the six solar farms, the three wind farms, and the 22 demand
   points: about 30 cells, fewer where points share a cell.
 - **Truths.** CAMS hourly and SARAH-3 for shortwave at the farm and demand points, and ERA5 hourly
@@ -498,20 +495,21 @@ inputs and forecasts with, and fixtures for a port.**
   and its output-level step statistic: experiment 742's edge excess, on the median and on the q05
   and q95 bands.
 
-**Step 2 has a possible fast path, which this plan offers as an option and does not commit to.** The
+**Step 2 has a fast path, which the maintainer approved as a separate experiment; the fast path
+does not change this experiment.** The
 path is production's methods applied to every input, with no input held flat inside a window, plus a
 prediction-only check that feeds the new inputs through the stored networks and measures the edge
 excess of their output, as experiment 743's audit did for solar network PLP. The fast path would
 show quickly whether the steps go; only a retrain shows the skill.
 
-## The optional 15-minute CAMS download
+## The 15-minute CAMS download
 
-**A 15-minute CAMS download at the 28 farm and demand points would be the best half-hourly
-shortwave truth; the plan's default is to fetch it, pending the maintainer's approval, without
-holding up the run.** Every CAMS file on disk holds 1-hour steps; the service also offers 15-minute
-and 1-minute steps. The download follows the `data-download` and `data-validation` skills. If the
-download has not landed and been validated when the run starts, the run uses SARAH-3, and the
-15-minute data are scored later as a labelled post-hoc row.
+**A 15-minute CAMS download at the 28 farm and demand points would be the best half-hourly shortwave
+truth; the maintainer approved the download, which does not hold up the run.** Every CAMS file on
+disk holds 1-hour steps; the service also offers 15-minute and 1-minute steps. The download follows
+the `data-download` and `data-validation` skills. If the download has not landed and been validated
+when the run starts, the run uses SARAH-3, and the 15-minute data are scored later as a labelled
+post-hoc row.
 
 - **Size.** 28 points over 2024-04-01 to 2026-06-30 (821 days) at 96 values a day: about 2.2
   million rows, about 260 MB of raw CSV, and about 35 MB as Parquet.
@@ -525,19 +523,108 @@ download has not landed and been validated when the run starts, the run uses SAR
 - **Where.** The download is small point time series, not a gridded archive, so it can run on the
   workstation.
 
-## Defaults pending the maintainer's approval
+## The maintainer's decisions
 
-**The plan adopts the plan review's recommended answer to each open question as its default, and
-the run goes ahead on these defaults unless the maintainer changes one.**
+**The maintainer approved the plan on 2026-12-04 and answered each open question.**
 
-- Fetch the 15-minute CAMS data to 2026-06-30, without holding up the run.
-- Fetch no MIDAS Open rain.
-- Gate thresholds: S1 at 10% of the step-hold reference's excess, S2 at 25% of the linear
-  reference's excess, G2 at 1% of production's mean absolute error, and G4 at 0.5%.
-- Cover no mean sea-level pressure, total cloud cover, geopotential height, or precipitation type.
-- Interpolate the dew-point depression with temperature's method.
-- Score no valid time on or after 2026-07-01 in either test.
-- Keep `e00744_interp.py` in this experiment's folder.
+- **The 15-minute CAMS download is approved.** A separate session fetches the data into
+  `data/studies/weather/CAMS/fifteen_minute/` with `e00744_fetch_cams15.py` in this experiment's
+  folder.
+- **The gate thresholds are approved:** S1 at 10% of the step-hold reference's excess, S2 at 25%
+  of the linear reference's excess, G2 at 1% of production's mean absolute error, and G4 at 0.5%.
+- **The scope is approved.** Mean sea-level pressure, total cloud cover, geopotential height, and
+  precipitation type stay uncovered, dew point follows temperature's method through the dew-point
+  depression, and no MIDAS Open rain is fetched.
+- **Weather after 2026-06-30 may be used, because this experiment scores weather and reads no
+  power.** The hold-out from 2026-07-01 protects power forecasts, and no power enters any test
+  here. Weather after 2026-06-30 is added only where a test needs the rows: Test 2 extends past
+  2026-06-30 only if the sizing rule below asks for more runs than the weeks before 2026-07-01
+  hold, and Test 1 extends a truth only if the truth has fewer than 365 days before 2026-07-01.
+  Every such use is listed under "Deviations from the plan".
+- **`e00744_interp.py` stays in this experiment's folder.**
+- **Step 2's fast path is approved as a separate experiment.**
+
+## Which `ml_core` built the stored summaries
+
+**Every stored Primary, BSP, and GSP summary was built after production's radiation resampler
+reached `main`, by code whose upsampler matches the pinned `ml_core`.** The production repository
+records no build commit, so the commit was found from the files' modification times and the
+production repository's history.
+
+- **The Primary summaries.** `00607-*/work/ens_summary/` holds 944 daily runs. The 821 runs from
+  2024-04-01 to 2026-06-30 are hard links to experiment 397's files, written on 2026-10-30. Of
+  those 821 runs, 365 were summarised from stored member frames, not from the ENS store: the 73
+  frames of the stage 1 pilot, written on 2026-10-14, and the 292 frames of experiment 48, written
+  on 2026-10-16. The 123 runs from 2026-07-01 to 2026-10-31 were written on 2026-11-06 by
+  experiment 607 through experiment 561's builder.
+- **The BSP and GSP summaries.** `00633-*/inputs/ens_summary_nodes/` links the 821 files that
+  experiment 415 wrote on 2026-10-30 and adds 123 runs written on 2026-11-07.
+- **Every builder calls production's `_upsample_nwp_to_half_hourly`**, either through
+  `e00048_build_frames._half_hourly_rows` or through `studies/stage1_pilot/demand_build_ens.py`.
+- **The commits on the production repository's `main` at the build times** are 4cdacee09
+  (2026-10-14), b1b6afb6e (2026-10-16), ef8555b96 (2026-10-30), and 4a6ebcbd3 (2026-11-06 and
+  2026-11-07). The radiation resampler reached `main` on 2026-10-13 (merge 53d2ee853 of PR 1166),
+  before every build.
+- **Between each of those four commits and the pinned f9dcd2277,** `_radiation.py` is unchanged,
+  and `_nwp.py` changes only in how the upsampler picks its grouping columns (commit 84609f50d,
+  PR 1705). That change gives identical output for the builders' columns. No other commit on any
+  branch of the production repository touches either file between 2026-10-13 and 2026-11-18, so
+  the result does not depend on which branch a build ran on.
+- **The equivalence check** rebuilds 5 runs at 3 cells with the pinned `ml_core`
+  (`e00744_check_summaries.py`) and compares the rebuilt summaries with the stored ones to 1e-5,
+  as [experiment
+  661](../00661-pv-ens-time-resolution-shortwave-interpolation-audit-and-bias-adapter/result.md)
+  did on 15 runs. The runs cover the four builds: 2024-06-18 (built from the ENS store on
+  2026-10-30), 2025-07-01 (a stage 1 pilot frame), 2025-07-02 (an experiment 48 frame), and
+  2026-08-18 (built on 2026-11-06) for the Primary summaries, and 2026-08-18 for the BSP and GSP
+  summaries. The result is recorded here before the full run.
+
+## Sizing Test 2 from the smoke test
+
+**Test 2's number of runs and cells is set from the smoke test by a rule fixed here, before the
+smoke test runs.** The smoke test runs Test 2 on 12 runs spread evenly from 2024-04-02 to
+2026-06-23, at 6 cells: 2 solar-farm cells, 1 wind-farm cell, and 3 demand cells.
+
+- **For each gated smoothness statistic** (S1 and S2, per method, knot hour, step regime, and
+  series: the ensemble mean, the ensemble spread, and member 0), the per-run values give a
+  between-run standard deviation. The runs needed are the fewest for which 3.20 standard errors
+  are at most a quarter of the gate's allowance at that knot hour. The allowance is 10% of the
+  step-hold reference's S1, or 25% of the linear reference's S2, and 3.20 is the two-sided normal
+  quantile at the plan's Bonferroni level of 99.861%.
+- **For each short-lead error contrast**, the runs needed are the fewest for which 3.20 standard
+  errors of the paired difference are at most 0.5% of production's mean absolute error, half the
+  1% margin.
+- **Test 2's run count** is the largest of those counts, rounded up to a multiple of 4 (the
+  bootstrap block), and at least 26 runs. Fewer runs than 115 are spread evenly over the weeks
+  from 2024-04-02, never taken as consecutive weeks. A count above 115 extends the runs past
+  2026-06-30, to the last week for which the truths exist.
+- **Every cell of the plan is kept** unless the smoke test's measured cost projects the full run
+  above the 15 CPU-hour stop rule. Demand cells are then dropped first, in the order D22 down to
+  D1, and farm cells last.
+- **The chosen size is written below as a smoke-test sizing, with the numbers that set it,
+  before the full run.** The smoke test's numbers are interim and the write-up quotes none of
+  them.
+
+## Deviations from the plan
+
+**These changes were made before any method ran on data.**
+
+- **The shortwave step-hold reference holds the clear-sky index flat, not the shortwave.** A flat
+  shortwave value would put the whole diurnal cycle into the reference's steps, so S1's allowance
+  would no longer measure a step that a forecast's input could carry. A clear-sky index held flat
+  is solar network PLP's shortwave input.
+- **Test 1's pseudo-runs keep the stamps from 24 h to 96 h (the 3-hourly regime) and from 150 h to
+  216 h (the 6-hourly regime), not all 85 stamps.** The scored day then sits at least 18 hours
+  from either end of its pseudo-run. Every method except the longwave spline (LW-S) and the
+  precipitation curve (PR-M) is local, so the cut changes nothing at the scored day. The smoke test
+  measures how much LW-S and PR-M change at the scored day when the pseudo-run carries all 85
+  stamps.
+- **SARAH-3's 200 random points are drawn from the ENS store's 1,671 cells, which cover the
+  electricity network area, not from the whole of Great Britain.** No land mask of Great Britain
+  is on disk, and every cell of the ENS store is on land.
+- **A precipitation window counts as dry when its native mean is below 1e-4 mm/h,** because
+  ERA5's de-accumulated hourly precipitation is rarely exactly zero. PR-M holds a dry window at
+  zero.
 
 ## Practicalities
 
@@ -630,10 +717,10 @@ them, because this experiment's question is those items.**
 
 - Test 1: CAMS hourly at the six farms and the 22 demand points, SARAH-3 half-hourly, ERA5 hourly
   (`stage1_box`), and MIDAS Open hourly stations, each rebuilt inside pseudo-runs in the 3-hourly
-  and 6-hourly regimes; the 15-minute CAMS if it is approved and lands before the run. No valid
-  time on or after 2026-07-01.
-- Test 2: one ENS 00Z run a week from 2024-04-02 with valid times before 2026-07-01, 51 members,
-  about 30 H3 cells.
+  and 6-hourly regimes; the 15-minute CAMS if it lands before the run. Valid times before
+  2026-07-01, extended only under the rule in "The maintainer's decisions".
+- Test 2: ENS 00Z runs from 2024-04-02, 51 members, about 30 H3 cells, at the size that "Sizing
+  Test 2 from the smoke test" sets.
 
 **Measurement.**
 
