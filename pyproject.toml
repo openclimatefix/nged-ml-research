@@ -371,6 +371,7 @@ extra-paths = [
 # that import them, directly or through the differentiable-physics modules, and the tests and
 # scripts that go with those.
 include = [
+    "ml-experiments/00750-gsp-lag-network-ten-seeds/e00750_gate.py",
     "src/studies/battery_recurrence.py",
     "ml-experiments/00241-pv-capacity-calibrated-interval/e00241_calibrate.py",
     "ml-experiments/00239-pv-capacity-seasonal-efficiency-curve/e00239_common.py",
