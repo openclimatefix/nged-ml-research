@@ -45,6 +45,12 @@ before running the tests**, because the `contracts` package builds its settings 
 is tmpfs, a different filesystem from `~/.cache/uv`, so `uv` cannot hardlink packages across that
 boundary and falls back to copying every package into RAM.
 
+**Never run `find`, `bfs`, `fd`, or a recursive `grep` from `/` or from `/mnt`.** The workstation
+mounts an 18 TB backup disk with many dated snapshots, and a search that starts at the root crawls
+all of it. One such `find` read 8 GB in 26 minutes and never finished. Search inside the repository,
+`~/.claude/skills`, or the data folder that `DATA_PATH_INTERNAL` names. Where a skill names a script
+without a path, load the bundled skill of that name instead of searching for the script.
+
 ## Skills
 
 Detail that only matters while you are touching one specific thing lives in
