@@ -26,11 +26,15 @@ the mean `ΔH` over the edge clock times, and the edge seed term. For the solar 
 IX30, `permutation_terms` draws 200 random matched splits of the sixty seeds with
 `default_rng(745)`; each split compares the mean of fifteen PM30 and fifteen IX30 seeds with that of
 the other fifteen of each, so the difference of the mixes has the seed noise of the difference of
-the arms and none of its systematic part. The R seed term is the 99th percentile of R_Δ over the
-splits, and the edge seed term the 99th percentile of the largest `|mean ΔH|` at one edge clock
-time. The cell passes when R_Δ is at most the R floor and the largest `|mean ΔH|` at one edge clock
-time is at most the edge floor. Where no seed terms are supplied, the R seed term is R_Δ between two
-given halves (the one-sided check), and the edge floor equals the R floor.
+the arms and none of its systematic part. For each of the six cells (three bands, two regimes) and
+each of the two criteria (R_Δ, and the largest `|mean ΔH|` at one edge clock time), the scale is
+the median of that statistic over the splits. A split's score is the largest ratio of a statistic
+to its scale over the twelve cell-and-criterion pairs, and the multiplier T is the 95th percentile
+of the split scores: one T for the whole gate. The R seed term of a cell is T times its R scale,
+and the edge seed term is T times its edge scale. The cell passes when R_Δ is at most the R floor
+and the largest `|mean ΔH|` at one edge clock time is at most the edge floor. Where no seed terms
+are supplied, the R seed term is R_Δ between two given halves (the one-sided check), and the edge
+floor equals the R floor.
 
 **One-sided step check (wind).** `one_sided_check` asks whether the new arm's own R_edge (its jumps
 against a zero forecast) is at most the reference's own R_edge plus the floor, with the new arm's
@@ -478,10 +482,10 @@ def calibrate_one_sided(
     return {"base": base, "smallest_failing_height": failing}
 
 
-# The 99th percentile: on the stored five-seed nulls the 95th percentile gave a family-wise
-# false-fail rate of 0.19 (arm S) and 0.22 (arm I) over the six cells, against 0.03 and 0.11 here.
 PERMUTATION_SPLITS: Final[int] = 200
-PERMUTATION_PERCENTILE: Final[float] = 99.0
+# The joint multiplier's percentile. 97.5 is the fallback if the calibrated family-wise false-fail
+# rate on held-out null pairs exceeds about 10%.
+JOINT_PERCENTILE: Final[float] = 95.0
 PERMUTATION_SEED: Final[int] = 745
 
 
@@ -491,6 +495,20 @@ class SeedTerms:
 
     r: float
     edge: float
+
+
+@dataclass(frozen=True)
+class JointTerms:
+    """The joint threshold: the multiplier T, its percentile, and the per-cell scales and terms.
+
+    `scales` holds each cell's median R_Δ (`r`) and median largest edge mean (`edge`) over the
+    splits, and `terms` holds T times each of them.
+    """
+
+    multiplier: float
+    percentile: float
+    scales: dict[str, SeedTerms]
+    terms: dict[str, SeedTerms]
 
 
 @dataclass(frozen=True)
@@ -606,27 +624,71 @@ def percentile_terms(
     return out
 
 
+def joint_terms(
+    *, knots: dict[str, SeedKnots], draws: list[np.ndarray], percentile: float
+) -> JointTerms:
+    """Return the joint threshold over seed-mix draws.
+
+    For each cell and each criterion (R_Δ, and the largest `|mean ΔH|` at one edge clock time) the
+    scale is the median of the statistic over the draws. A draw's score is the largest signed ratio
+    of a statistic to its scale over all cells and criteria, and T is the `percentile` of the
+    scores. Each cell's seed terms are T times its scales.
+
+    Args:
+        knots: Each cell's seeds' jumps.
+        draws: The seed-mix weights of each draw.
+        percentile: The percentile of the draws' scores that sets T.
+
+    Returns:
+        T, its percentile, and each cell's scales and seed terms.
+
+    Raises:
+        ValueError: If a scale is zero or negative, which would break the ratio.
+    """
+    stats = {
+        key: np.array([split_measures(knots=k, weights=w) for w in draws])
+        for key, k in knots.items()
+    }
+    scales = {}
+    for key, values in stats.items():
+        r_scale, edge_scale = np.median(values, axis=0)
+        if r_scale <= 0 or edge_scale <= 0:
+            msg = f"{key}: median R_delta {r_scale:.4g} or median edge mean {edge_scale:.4g} <= 0"
+            raise ValueError(msg)
+        scales[key] = SeedTerms(r=float(r_scale), edge=float(edge_scale))
+    ratios = np.stack([stats[key] / np.array([scales[key].r, scales[key].edge]) for key in stats])
+    multiplier = float(np.percentile(ratios.max(axis=(0, 2)), percentile))
+    return JointTerms(
+        multiplier=multiplier,
+        percentile=percentile,
+        scales=scales,
+        terms={
+            key: SeedTerms(r=multiplier * s.r, edge=multiplier * s.edge)
+            for key, s in scales.items()
+        },
+    )
+
+
 def permutation_terms(
     *,
     knots: dict[str, SeedKnots],
     groups: list[np.ndarray],
     splits: int = PERMUTATION_SPLITS,
-    percentile: float = PERMUTATION_PERCENTILE,
+    percentile: float = JOINT_PERCENTILE,
     seed: int = PERMUTATION_SEED,
-) -> dict[str, SeedTerms]:
-    """Return, per cell, the seed terms: percentiles over random matched splits of the seeds.
+) -> JointTerms:
+    """Return the joint threshold from random matched splits of the seeds.
 
-    The R seed term is the percentile of R_Δ, and the edge seed term is the percentile of the
-    largest `|mean ΔH|` at one edge clock time, both over the same splits. Every mix in a split
-    holds half of each group's seeds, so a systematic difference between two groups (PM30 against
-    IX30) cancels and only seed noise is left.
+    Every mix in a split holds half of each group's seeds, so a systematic difference between two
+    groups (PM30 against IX30) cancels and only seed noise is left. `joint_terms` turns the splits
+    into the multiplier T, the per-cell scales, and the per-cell seed terms.
     """
     generator = np.random.default_rng(seed)
     n_seeds = next(iter(knots.values())).h.shape[1]
     draws = [
         matched_split(groups=groups, n_seeds=n_seeds, generator=generator) for _ in range(splits)
     ]
-    return percentile_terms(knots=knots, draws=draws, percentile=percentile)
+    return joint_terms(knots=knots, draws=draws, percentile=percentile)
 
 
 def calibrate(
@@ -751,6 +813,8 @@ def wind_base_pair() -> tuple[pl.DataFrame, pl.DataFrame]:
 
 
 PERMUTATION_REPORT_PATH: Final[Path] = paths.DATA_DIR / "gate_calibration_permutation_edge.json"
+JOINT_REPORT_PATH: Final[Path] = paths.DATA_DIR / "gate_calibration_permutation_joint.json"
+JOINT_CALIBRATION_PERCENTILES: Final[tuple[float, ...]] = (95.0, 97.5)
 
 
 def single_seed_frames(*, arm: Literal["S", "I"]) -> list[pl.DataFrame]:
@@ -883,12 +947,169 @@ def main_permutation() -> None:
     print(f"wrote {PERMUTATION_REPORT_PATH}", flush=True)
 
 
+def split_weights() -> tuple[list[np.ndarray], list[np.ndarray]]:
+    """Return the 126 five-against-five splits of ten seeds, shuffled: 63 to calibrate, 63 held out.
+
+    The splits are the 126 distinct choices of a first mix of five seeds that contains seed 0,
+    shuffled with `default_rng(PERMUTATION_SEED)`.
+    """
+    firsts = [c for c in itertools.combinations(range(10), 5) if 0 in c]
+    order = np.random.default_rng(PERMUTATION_SEED).permutation(len(firsts))
+    weights = []
+    for i in order:
+        w = np.full(10, -0.2)
+        w[list(firsts[i])] = 0.2
+        weights.append(w)
+    return weights[: len(weights) // 2], weights[len(weights) // 2 :]
+
+
+def smallest_failing_heights(
+    *, base_cells: Cells, floor: float, edge_floor: float
+) -> dict[str, float | None]:
+    """Return, per injected pattern and sign, the smallest height at which the gate fails.
+
+    The gate fails when R_Δ exceeds `floor` or the largest `|mean ΔH|` at one edge clock time
+    exceeds `edge_floor`. A pattern that never fails within `HEIGHTS` maps to None.
+    """
+    smallest: dict[str, float | None] = {}
+    ones = np.ones((1, base_cells.n.shape[0]))
+    for pattern in PATTERNS:
+        for sign in (1.0, -1.0):
+            first = None
+            for height in HEIGHTS:
+                r, edges = measures(
+                    cells=inject(cells=base_cells, pattern=pattern, height=sign * height),
+                    weights=ones,
+                )
+                if r[0] > floor or np.nanmax(np.abs(edges[0])) > edge_floor:
+                    first = height
+                    break
+            smallest[f"{pattern} {'+' if sign > 0 else '-'}"] = first
+    return smallest
+
+
+def calibrate_joint(*, arm: Literal["S", "I"]) -> dict[str, object]:
+    """Calibrate the joint threshold on ten stored seeds of one arm, five against five.
+
+    The first 63 of the 126 splits (`split_weights`) set the scales and T at each percentile in
+    `JOINT_CALIBRATION_PERCENTILES`. The other 63 are held-out null pairs: a pair fails when any
+    cell's R_Δ exceeds its R floor or any cell's largest edge mean exceeds its edge floor, with the
+    floors `cell_report` builds (block half-widths, the visibility floor, and the joint seed
+    terms). The split of seeds 0-4 against 5-9 then takes injected steps and bumps to find the
+    smallest height at which each cell fails.
+    """
+    knots = seed_knots(frames=single_seed_frames(arm=arm), solar=True)
+    calibration, held_out = split_weights()
+    base_w = np.where(np.arange(10) < 5, 0.2, -0.2)
+    out: dict[str, object] = {
+        "splits": {"calibration": len(calibration), "held_out": len(held_out)}
+    }
+    for percentile in JOINT_CALIBRATION_PERCENTILES:
+        joint = joint_terms(knots=knots, draws=calibration, percentile=percentile)
+        fails = dict.fromkeys(knots, 0)
+        any_fail = 0
+        for j, w in enumerate(held_out):
+            failed = False
+            for key, k in knots.items():
+                report = cell_report(
+                    cells=cells_for(knots=k, weights=w),
+                    halves=None,
+                    name=f"held out {arm} {j} {key}",
+                    seed_term=joint.terms[key].r,
+                    edge_seed_term=joint.terms[key].edge,
+                )
+                if not report["passes"]:
+                    fails[key] += 1
+                    failed = True
+            any_fail += failed
+        smallest: dict[str, float | None] = {}
+        floors = {}
+        for key, k in knots.items():
+            base_cells = cells_for(knots=k, weights=base_w)
+            base = cell_report(
+                cells=base_cells,
+                halves=None,
+                name=f"base {arm} {key}",
+                seed_term=joint.terms[key].r,
+                edge_seed_term=joint.terms[key].edge,
+            )
+            floor = float(base["floor"])  # ty: ignore[invalid-argument-type]
+            edge_floor = float(base["edge_floor"])  # ty: ignore[invalid-argument-type]
+            floors[key] = {"r": floor, "edge": edge_floor}
+            for pattern, height in smallest_failing_heights(
+                base_cells=base_cells, floor=floor, edge_floor=edge_floor
+            ).items():
+                smallest[f"{key} {pattern}"] = height
+        out[f"p{percentile:g}"] = {
+            "multiplier": joint.multiplier,
+            "scales": {key: {"r": t.r, "edge": t.edge} for key, t in joint.scales.items()},
+            "terms": {key: {"r": t.r, "edge": t.edge} for key, t in joint.terms.items()},
+            "base_floors": floors,
+            "false_fail_rate": {key: fails[key] / len(held_out) for key in knots},
+            "family_wise_false_fail_rate": any_fail / len(held_out),
+            "smallest_failing_height": smallest,
+        }
+    return out
+
+
+def print_joint(*, arm: str, report: dict[str, object]) -> None:
+    """Print one arm's joint calibration: T, scales, terms, false-fail rates, failing heights."""
+    print(f"\n== arm {arm}: joint threshold, five-seed nulls {report['splits']} ==", flush=True)
+    for percentile in JOINT_CALIBRATION_PERCENTILES:
+        part = report[f"p{percentile:g}"]
+        print(
+            f"-- p{percentile:g}: T {part['multiplier']:.3f}, family-wise false-fail rate "  # ty: ignore[not-subscriptable]
+            f"{part['family_wise_false_fail_rate']:.3f}",  # ty: ignore[not-subscriptable]
+            flush=True,
+        )
+        for key, term in part["terms"].items():  # ty: ignore[not-subscriptable]
+            scale = part["scales"][key]  # ty: ignore[not-subscriptable]
+            heights = {
+                k: h
+                for k, h in part["smallest_failing_height"].items()  # ty: ignore[not-subscriptable]
+                if k.startswith(key)
+            }
+            numeric = [h for h in heights.values() if h is not None]
+            shown = (
+                f"{min(numeric):g} to {max(numeric):g}"
+                if numeric
+                else f"above {HEIGHTS[-1]:g} for every pattern"
+            )
+            unfailed = [k for k, h in heights.items() if h is None]
+            print(
+                f"{key}: R scale {scale['r']:.3f}, edge scale {scale['edge']:.3f}, R term "
+                f"{term['r']:.3f}, edge term {term['edge']:.3f}, false-fail rate "
+                f"{part['false_fail_rate'][key]:.3f}, smallest failing height {shown}"  # ty: ignore[not-subscriptable]
+                + (f", never fails: {unfailed}" if unfailed else ""),
+                flush=True,
+            )
+
+
+def main_joint() -> None:
+    """Calibrate the joint threshold on arms S and I and write the report."""
+    stamp = paths.code_stamp(scripts=SCRIPTS, options="permutation_joint")
+    if not paths.claim(path=JOINT_REPORT_PATH, stamp=stamp):
+        print(f"{JOINT_REPORT_PATH} exists with a matching stamp", flush=True)
+        return
+    reports = {}
+    for arm in ("S", "I"):
+        reports[arm] = calibrate_joint(arm=arm)
+        print_joint(arm=arm, report=reports[arm])
+    JOINT_REPORT_PATH.write_text(json.dumps(reports, indent=2))
+    paths.write_stamp(path=JOINT_REPORT_PATH, stamp=stamp)
+    print(f"wrote {JOINT_REPORT_PATH}", flush=True)
+
+
 def main() -> None:
     """Run the calibration on the solar and wind base pairs and write the report."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--calibrate", action="store_true", required=True)
     parser.add_argument("--permutation", action="store_true")
+    parser.add_argument("--joint", action="store_true")
     args = parser.parse_args()
+    if args.joint:
+        main_joint()
+        return
     if args.permutation:
         main_permutation()
         return

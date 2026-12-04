@@ -33,12 +33,14 @@ end is at or above its scaled margin. The outcome that rule (c) to (e) alone wou
 rule (b), is printed beside it.
 
 **Gates.** Solar: the paired step gate is `e00745_gate.paired_gate`, PM30 against IX30, with the
-seed terms from `e00745_gate.permutation_terms`: per cell, the 99th percentile over 200 random
-matched splits of the sixty seeds, each mix holding fifteen PM30 and fifteen IX30 seeds, of R_delta
-(the R seed term) and of the largest absolute mean signed delta H at one edge clock time (the edge
-seed term). The cell passes when R_delta is at most the R floor and that largest edge mean is at
-most the edge floor, which uses the edge seed term and the largest half-width of the edge means'
-block intervals.
+seed terms from `e00745_gate.permutation_terms`: 200 random matched splits of the sixty seeds, each
+mix holding fifteen PM30 and fifteen IX30 seeds. Per cell, the scale of R_delta and the scale of
+the largest absolute mean signed delta H at one edge clock time are their medians over the splits.
+A split's score is its largest statistic-to-scale ratio over the six cells and two criteria, and
+the multiplier T is the 95th percentile of the scores. The R seed term is T times the R scale, and
+the edge seed term is T times the edge scale. The cell passes when R_delta is at most the R floor
+and that largest edge mean is at most the edge floor, which uses the edge seed term and the largest
+half-width of the edge means' block intervals.
 Before it, the script prints the reported form that gates nothing, PM30's R_edge against 10% of
 C30's plus the floor; after it, the positive control, C30 against IX30 with the same seed terms
 (gates nothing; it should fail in every 3-hourly cell), PM30 against experiment 742's stored
@@ -598,19 +600,23 @@ def step_gate_section(
             ),
             solar=True,
         )
-        seed_terms = gate.permutation_terms(
+        joint = gate.permutation_terms(
             knots=knots,
             groups=[
                 np.arange(len(new_seeds)),
                 np.arange(len(new_seeds), len(new_seeds) + len(ref_seeds)),
             ],
         )
+        seed_terms = joint.terms
         gate_halves = None
+        scale_text = "; ".join(
+            f"{key}: R {t.r:.3f}, edge {t.edge:.3f}" for key, t in joint.scales.items()
+        )
         seed_text = (
-            f"the {gate.PERMUTATION_PERCENTILE:g}th percentile of R_delta and of the largest edge "
-            f"mean dH over "
-            f"{gate.PERMUTATION_SPLITS} random matched splits of {plan.new}'s and "
-            f"{plan.reference}'s seeds ({time.time() - started:.0f} s)"
+            f"T = {joint.multiplier:.3f} times the median scales, T the {joint.percentile:g}th "
+            f"percentile over {gate.PERMUTATION_SPLITS} random matched splits of {plan.new}'s "
+            f"and {plan.reference}'s seeds of the largest statistic-to-scale ratio over cells "
+            f"and criteria ({time.time() - started:.0f} s); scales ({scale_text})"
         )
     else:
         seed_text = f"{plan.new}'s seed halves"
