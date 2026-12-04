@@ -45,7 +45,7 @@ def runs_needed(*, sd: float, margin: float) -> float:
 
 def smoothness(knots: pl.DataFrame) -> pl.DataFrame:
     """Return the runs each gated S1 and S2 statistic needs, per gated knot hour."""
-    keys = ["group", "regime", "series"]
+    keys = ["group", "regime", "series", "space"]
     hour = [*keys, "knot_kind", "clock"]
     terms = {
         "S1": pl.col("change") - pl.col("neighbour_change"),
@@ -76,10 +76,13 @@ def smoothness(knots: pl.DataFrame) -> pl.DataFrame:
             (pl.col("group") == key["group"])
             & (pl.col("regime") == key["regime"])
             & (pl.col("series") == key["series"])
+            & (pl.col("space") == key["space"])
         )
         for row in frame.iter_rows(named=True):
             method = row["method"]
-            if row["knot_kind"] not in report.gated_kinds(group=group, method=method):
+            if key["space"] != report.gated_space(group) or row["knot_kind"] not in (
+                report.gated_kinds(group=group, method=method)
+            ):
                 continue
             here = spread.filter(
                 (pl.col("method") == method)

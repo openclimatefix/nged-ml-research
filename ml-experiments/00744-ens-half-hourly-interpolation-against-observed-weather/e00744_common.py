@@ -209,6 +209,55 @@ def clear_sky(*, ends_hours: np.ndarray, latitude: float, longitude: float) -> n
     return joined["_clear_sky"].to_numpy()
 
 
+def solar_elevation(*, hours: np.ndarray, latitude: float, longitude: float) -> np.ndarray:
+    """Return the sun's elevation above the horizon, in degrees, at each time.
+
+    Uses NOAA's general solar position equations (accurate to a few tenths of a degree), which is
+    ample for a 10-degree threshold.
+
+    Args:
+        hours: Times in hours since 1970-01-01 00:00 UTC.
+        latitude: Degrees north.
+        longitude: Degrees east.
+
+    Returns:
+        The elevation in degrees, shape like `hours`.
+    """
+    moments = (np.asarray(hours) * 3600.0).astype("datetime64[s]")
+    years = moments.astype("datetime64[Y]")
+    day_of_year = (moments.astype("datetime64[D]") - years.astype("datetime64[D]")).astype(
+        np.float64
+    ) + 1.0
+    hour_of_day = (moments - moments.astype("datetime64[D]")).astype(np.float64) / 3600.0
+    year_length = (
+        (years + np.timedelta64(1, "Y")).astype("datetime64[D]") - years.astype("datetime64[D]")
+    ).astype(np.float64)
+    gamma = 2.0 * np.pi / year_length * (day_of_year - 1.0 + (hour_of_day - 12.0) / 24.0)
+    declination = (
+        0.006918
+        - 0.399912 * np.cos(gamma)
+        + 0.070257 * np.sin(gamma)
+        - 0.006758 * np.cos(2 * gamma)
+        + 0.000907 * np.sin(2 * gamma)
+        - 0.002697 * np.cos(3 * gamma)
+        + 0.00148 * np.sin(3 * gamma)
+    )
+    equation_of_time = 229.18 * (
+        0.000075
+        + 0.001868 * np.cos(gamma)
+        - 0.032077 * np.sin(gamma)
+        - 0.014615 * np.cos(2 * gamma)
+        - 0.040849 * np.sin(2 * gamma)
+    )
+    solar_minutes = hour_of_day * 60.0 + equation_of_time + 4.0 * longitude
+    hour_angle = np.radians(solar_minutes / 4.0 - 180.0)
+    lat = np.radians(latitude)
+    sin_elevation = np.sin(lat) * np.sin(declination) + np.cos(lat) * np.cos(declination) * np.cos(
+        hour_angle
+    )
+    return np.degrees(np.arcsin(np.clip(sin_elevation, -1.0, 1.0)))
+
+
 # --- ENS --------------------------------------------------------------------------------------
 
 ENS_COLUMNS: Final[tuple[str, ...]] = (

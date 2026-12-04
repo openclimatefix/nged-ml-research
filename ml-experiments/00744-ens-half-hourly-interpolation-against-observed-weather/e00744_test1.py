@@ -30,8 +30,11 @@ only where the truth and every method are finite.
 
 - `errors`: per site, UTC day, regime, method, and variant: `sum_abs`, `sum_sq`, `n`.
 - `knots`: per site, month, regime, knot kind ("edge" or "midpoint"), knot clock time (minutes
-  after 00 UTC), method (`truth` for the truth itself), and variant: `change`,
-  `neighbour_change`, `corner`, `neighbour_corner`, `n`.
+  after 00 UTC), method (`truth` for the truth itself), variant, and `space`: `change`,
+  `neighbour_change`, `corner`, `neighbour_corner`, `n`. `space` is "unit" (the variable's own
+  unit; for shortwave, knots touching two daylight windows), and for shortwave also
+  "clear_sky_index" (the series over its clear sky, at knots whose every stencil sample has the
+  sun at least 10 degrees high at its start and its end).
 - `windows`: per site, month, regime, method, and variant: `sum_sq` of the rebuilt window mean
   minus the native mean, `sum_native`, `n` (daylight windows for shortwave, windows of at least
   1e-4 mm/h for precipitation, all otherwise).
@@ -95,6 +98,7 @@ TABLE_KEYS: Final[dict[str, list[str]]] = {
         "month",
         "knot_kind",
         "clock",
+        "space",
     ],
     "windows": ["truth", "group", "site", "regime", "method", "variant", "month"],
     "bounds": ["truth", "group", "site", "regime", "method", "variant", "month"],
@@ -418,6 +422,40 @@ def score_chunk(
     if group == "precipitation" and native is not None:
         wet = np.nan_to_num(native, nan=0.0) >= WET_MM_PER_HOUR
         knot_mask &= wet[touching[0]] & wet[touching[1]]
+    # The knot sets per space: "unit" (the variable's own unit; gated for every group but
+    # shortwave), and for shortwave "clear_sky_index" (gated), on knots whose every stencil
+    # sample has the sun at least `SUN_ELEVATION_FLOOR_DEG` high at its start and end.
+    spaces: dict[str, tuple[interp.KnotTerms, np.ndarray]] = {"unit": (terms, knot_mask)}
+    if group == "shortwave" and clear is not None:
+        clear_res = _to_truth_resolution(series=series, grid=grid, half_hours=clear[:, None])[
+            sample_in, 0
+        ]
+        half_width = series.resolution_hours / 2
+        elevation = np.minimum(
+            common.solar_elevation(
+                hours=positions - half_width,
+                latitude=series.latitude,
+                longitude=series.longitude,
+            ),
+            common.solar_elevation(
+                hours=positions + half_width,
+                latitude=series.latitude,
+                longitude=series.longitude,
+            ),
+        )
+        sun_ok = (elevation >= interp.SUN_ELEVATION_FLOOR_DEG) & (clear_res > 0)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            index_matrix = np.where(sun_ok[:, None], matrix / clear_res[:, None], np.nan)
+        index_terms = interp.knot_terms(values=index_matrix, positions=positions, knots=knot_times)
+        index_mask = interp.knot_stencil_all(ok=sun_ok, positions=positions, knots=knot_times)
+        for term in (
+            index_terms.change,
+            index_terms.neighbour_change,
+            index_terms.corner,
+            index_terms.neighbour_corner,
+        ):
+            index_mask &= np.isfinite(term).all(axis=1)
+        spaces["clear_sky_index"] = (index_terms, index_mask)
     knot_month = _months(knot_times)
     clock = np.round((knot_times % 24.0) * 60).astype(np.int64)
     d2 = np.full(matrix.shape, np.nan)
@@ -470,9 +508,11 @@ def score_chunk(
                     method,
                 )
 
-        # Steps and corners at the knots, at the truth's resolution.
-        keep = knot_mask & level["knot"]
-        if keep.any():
+        # Steps and corners at the knots, at the truth's resolution, in each space.
+        for space, (space_terms, space_mask) in spaces.items():
+            keep = space_mask & level["knot"]
+            if not keep.any():
+                continue
             for column, method in enumerate(["truth", *methods]):
                 add(
                     "knots",
@@ -483,14 +523,14 @@ def score_chunk(
                             "clock": clock[keep],
                         },
                         values={
-                            "change": terms.change[keep, column],
-                            "neighbour_change": terms.neighbour_change[keep, column],
-                            "corner": terms.corner[keep, column],
-                            "neighbour_corner": terms.neighbour_corner[keep, column],
+                            "change": space_terms.change[keep, column],
+                            "neighbour_change": space_terms.neighbour_change[keep, column],
+                            "corner": space_terms.corner[keep, column],
+                            "neighbour_corner": space_terms.neighbour_corner[keep, column],
                             "n": np.ones(int(keep.sum())),
                         },
                         by=["month", "knot_kind", "clock"],
-                    ),
+                    ).with_columns(space=pl.lit(space)),
                     variant,
                     method,
                 )

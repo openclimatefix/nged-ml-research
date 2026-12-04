@@ -12,7 +12,9 @@ Reads Test 1's and Test 2's tables of sums and applies the decision rule in the 
   allowance at any knot hour of the method's own joins or of production's joins that holds at
   least `MIN_KNOTS` knots. Other knot hours are reported, not gated. In Test 2 the truth's excess
   is zero. Test 1 is gated against each primary truth; Test 2 on the ensemble mean, the ensemble
-  standard deviation, and member 0.
+  standard deviation, and member 0. Shortwave is gated on the clear-sky index, at knots whose
+  every stencil sample has the sun at least 10 degrees high; its statistics in W/m² are reported,
+  not gated.
 - **G2, accuracy.** Each candidate's mean absolute error minus production's, Test 1, per primary
   truth and regime, as a share of production's: the upper end of the Bonferroni interval
   (99.861%, 100,000 resamples of 7-day blocks with every point drawn together) must be below +1%.
@@ -135,6 +137,11 @@ SIMPLICITY: Final[dict[str, int]] = {
 """The plan's tie order: linear, PCHIP, modified Akima, smooth rescale, mean-preserving spline.
 Production's methods rank with linear, which their pieces are."""
 PERIOD_GROUPS: Final[frozenset[str]] = frozenset({"shortwave", "longwave", "precipitation"})
+
+
+def gated_space(group: str) -> str:
+    """Return the knot space G1 gates: the clear-sky index for shortwave, the unit otherwise."""
+    return "clear_sky_index" if group == "shortwave" else "unit"
 
 
 def gated_kinds(*, group: str, method: str) -> frozenset[str]:
@@ -333,9 +340,12 @@ def g1_rows(*, knots: pl.DataFrame, keys: list[str], has_truth: bool) -> pl.Data
                 ("S1", "d1", "e1", "t_neighbour"),
                 ("S2", "d2", "e2", "t_corner"),
             ):
-                reference = "hold" if statistic == "S1" else LINEAR[group]
+                # A reference is gated like every other method, so it fails its own statistic by
+                # construction (its excess is the whole of what the allowance is a share of); IN-L,
+                # production's method and the linear reference for the instantaneous groups,
+                # therefore fails S2.
                 gated = (
-                    method not in {reference, "hold"}
+                    key["space"] == gated_space(group)
                     and row["knot_kind"] in gated_kinds(group=group, method=method)
                     and row["n"] >= MIN_KNOTS
                 )
@@ -435,13 +445,13 @@ def main() -> None:
     # G1.
     g1_test1 = g1_rows(
         knots=knots.filter((pl.col("variant") == "all") & is_primary),
-        keys=["truth", "group", "regime"],
+        keys=["truth", "group", "regime", "space"],
         has_truth=True,
     )
     g1_test2 = None
     if test2["knots"] is not None:
         g1_test2 = g1_rows(
-            knots=test2["knots"], keys=["group", "regime", "series"], has_truth=False
+            knots=test2["knots"], keys=["group", "regime", "series", "space"], has_truth=False
         )
     g1 = g1_verdicts(test1=g1_test1, test2=g1_test2)
     print("G1: gated knot hours failing, per group and method (Test 1 and Test 2)")
@@ -451,9 +461,9 @@ def main() -> None:
         print(
             label,
             table.filter(pl.col("gated"))
-            .group_by("group", "method", "statistic")
+            .group_by("group", "space", "method", "statistic")
             .agg(gated=pl.len(), failing=(~pl.col("passes")).sum(), worst=pl.col("excess").max())
-            .sort("group", "method", "statistic"),
+            .sort("group", "space", "method", "statistic"),
         )
         no_allowance = table.filter(pl.col("gated") & (pl.col("allowance") <= 0.0))
         print(
@@ -461,7 +471,7 @@ def main() -> None:
             f"at its own joins; see the plan's open question): {no_allowance.height}"
         )
         if no_allowance.height:
-            print(no_allowance.group_by("group", "statistic", "regime").len())
+            print(no_allowance.group_by("group", "space", "statistic", "regime").len())
 
     # G2 and the planned contrasts.
     test1_errors = errors.filter((pl.col("variant") == "all") & is_primary)

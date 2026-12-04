@@ -14,9 +14,12 @@ the current stamp. A failed run writes a failure record under `failures/` and th
 with `FAILED_EXIT`. Every row counts only where every method (and, for `errors`, the truth) is
 finite.
 
-- `knots`: per point, group, method, series (`mean`, `sd`, `member0`), knot kind, knot clock
-  time, lead band, regime, and `switch_lead` (the exact lead in hours for knots at leads 132 to
-  156 h, -1 elsewhere): `change`, `neighbour_change`, `corner`, `neighbour_corner`, `n`.
+- `knots`: per point, group, method, series (`mean`, `sd`, `member0`), `space`, knot kind, knot
+  clock time, lead band, regime, and `switch_lead` (the exact lead in hours for knots at leads 132
+  to 156 h, -1 elsewhere): `change`, `neighbour_change`, `corner`, `neighbour_corner`, `n`.
+  `space` is "unit" (the variable's own unit), and for shortwave also "clear_sky_index" (the
+  series over the half-hour clear sky, at knots whose every stencil half-hour has the sun at least
+  10 degrees high at its start and its end).
 - `errors`: per point, group, method, truth, variant ("all", or "reliable" for CAMS), lead band,
   short-lead band, and `switch` (lead in 132 to 156 h): `sum_abs`, `sum_sq`, `n`.
 - `windows`: per point, group, method, regime: window-mean error sums over members.
@@ -245,6 +248,14 @@ def score_cell(
     clock = np.round((knots % 24.0) * 60).astype(np.int64)
     frame = interp.shortwave_frame(grid=grid, clear_sky=clear)
     daylight = frame.window_clear_sky >= interp.DAYLIGHT_FLOOR_W_M2
+    # Shortwave's gated space, the clear-sky index, uses only knots whose every stencil
+    # half-hour has the sun at least `SUN_ELEVATION_FLOOR_DEG` high at its start and its end.
+    elevation = np.minimum(
+        common.solar_elevation(hours=grid.ends - 0.5, latitude=latitude, longitude=longitude),
+        common.solar_elevation(hours=grid.ends, latitude=latitude, longitude=longitude),
+    )
+    sun_ok = (elevation >= interp.SUN_ELEVATION_FLOOR_DEG) & (clear > 0)
+    sun_knots = interp.knot_stencil_all(ok=sun_ok, positions=grid.middles, knots=knots)
     for group, methods in GROUP_METHODS.items():
         if group == "shortwave":
             mask = daylight[left] & daylight[right]
@@ -259,34 +270,46 @@ def score_cell(
             mask = mask_mean
         else:
             mask = np.ones(len(knots), dtype=bool)
-        # Knot terms of every method first, so every method is scored on the same knots.
+        # Knot terms of every method first, so every method is scored on the same knots, in
+        # each space: "unit" for every group, and "clear_sky_index" for shortwave.
         series_names = ("mean", "sd", "member0")
-        all_terms = {}
-        finite = np.ones((len(knots), len(series_names)), dtype=bool)
+        spaces = ("unit", "clear_sky_index") if group == "shortwave" else ("unit",)
+        all_terms: dict[tuple[str, str], interp.KnotTerms] = {}
+        finite = {space: np.ones((len(knots), len(series_names)), dtype=bool) for space in spaces}
         for method in methods:
             values = half[group][method]
             matrix = np.column_stack([values.mean(axis=1), values.std(axis=1), values[:, 0]])
-            terms = interp.knot_terms(values=matrix, positions=grid.middles, knots=knots)
-            all_terms[method] = terms
-            for term in (
-                terms.change,
-                terms.neighbour_change,
-                terms.corner,
-                terms.neighbour_corner,
-            ):
-                finite &= np.isfinite(term)
+            for space in spaces:
+                if space == "clear_sky_index":
+                    with np.errstate(divide="ignore", invalid="ignore"):
+                        space_matrix = np.where(sun_ok[:, None], matrix / clear[:, None], np.nan)
+                else:
+                    space_matrix = matrix
+                terms = interp.knot_terms(values=space_matrix, positions=grid.middles, knots=knots)
+                all_terms[(method, space)] = terms
+                for term in (
+                    terms.change,
+                    terms.neighbour_change,
+                    terms.corner,
+                    terms.neighbour_corner,
+                ):
+                    finite[space] &= np.isfinite(term)
         for method in methods:
             values = half[group][method]
-            terms = all_terms[method]
-            for column, name in enumerate(series_names):
+            for space, (column, name) in (
+                (sp, c) for sp in spaces for c in enumerate(series_names)
+            ):
+                terms = all_terms[(method, space)]
                 use = mask_m0 if (group == "precipitation" and name == "member0") else mask
+                if space == "clear_sky_index":
+                    use = sun_knots
                 term = {
                     "change": terms.change[:, column],
                     "neighbour_change": terms.neighbour_change[:, column],
                     "corner": terms.corner[:, column],
                     "neighbour_corner": terms.neighbour_corner[:, column],
                 }
-                keep = use & finite[:, column]
+                keep = use & finite[space][:, column]
                 if not keep.any():
                     continue
                 tables["knots"].append(
@@ -308,6 +331,7 @@ def score_cell(
                         group=pl.lit(group),
                         method=pl.lit(method),
                         series=pl.lit(name),
+                        space=pl.lit(space),
                     )
                 )
             # Window means over members, and bounds.

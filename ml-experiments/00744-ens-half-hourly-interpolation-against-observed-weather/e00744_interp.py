@@ -54,6 +54,9 @@ DRY_MM_PER_HOUR: Final[float] = 1e-4
 """A precipitation window whose native mean is below this rate (mm/h) is dry; PR-M holds it at 0."""
 RESCALE_TOLERANCE: Final[float] = 1e-3
 """SW-R stops once every daylight window's mean is within this fraction of its native mean."""
+SUN_ELEVATION_FLOOR_DEG: Final[float] = 10.0
+"""Shortwave's smoothness gate on the clear-sky index uses only knots whose every stencil sample
+has the sun at least this high (degrees) at its start and its end."""
 RESCALE_ITERATIONS: Final[int] = 20
 """SW-R stops after this many corrections whether or not the tolerance is met."""
 DRY_PAD_HALF_HOURS: Final[int] = 2
@@ -845,6 +848,35 @@ def knot_terms(*, values: np.ndarray, positions: np.ndarray, knots: np.ndarray) 
         corner=corner,
         neighbour_corner=neighbour_corner,
     )
+
+
+def knot_stencil_all(*, ok: np.ndarray, positions: np.ndarray, knots: np.ndarray) -> np.ndarray:
+    """Return, per knot, whether `ok` holds at every sample that `knot_terms` reads for the knot.
+
+    The stencil is samples i - 2 to i + 3 for a knot between samples i and i + 1, and i - 2 to
+    i + 2 for a knot on sample i; a stencil that leaves the series gives False.
+
+    Args:
+        ok: One flag per sample, shape (N,).
+        positions: Each sample's position in hours, evenly spaced, shape (N,).
+        knots: The knot times in hours, shape (K,).
+
+    Returns:
+        One flag per knot, shape (K,).
+    """
+    n = len(positions)
+    step = positions[1] - positions[0]
+    offset = (knots - positions[0]) / step
+    on = np.abs(offset - np.round(offset)) < 1e-6
+    i = np.where(on, np.round(offset), np.floor(offset)).astype(np.int64)
+    padded = np.zeros(n + 6, dtype=bool)
+    padded[3 : n + 3] = ok
+    out = np.ones(len(knots), dtype=bool)
+    for shift in range(-2, 4):
+        index = np.clip(i + shift + 3, 0, n + 5)
+        needed = (shift <= 2) | ~on
+        out &= padded[index] | ~needed
+    return out
 
 
 def hourly_from_half_hours(
