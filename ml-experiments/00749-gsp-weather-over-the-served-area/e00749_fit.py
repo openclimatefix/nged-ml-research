@@ -106,6 +106,9 @@ def gate(*, args: argparse.Namespace) -> None:
     scratch-only checks need no marker and refuse to write into the data folder. Every other
     command needs the smoke review before writing into the experiment's data folder.
 
+    Args:
+        args: The parsed command line; the gate reads `command` and `smoke`.
+
     Raises:
         GateError: If the marker the command needs is missing or stale, or a scratch-only command
             or a smoke run points at the data folder.

@@ -80,10 +80,17 @@ class WeatherLookup:
     ) -> np.ndarray:
         """Return the ENS columns of fine-tuning or test rows, shape (rows, 3), float32.
 
+        Args:
+            series: Each row's time series ID.
+            origin_idx: Each row's origin, as a half-hour index from the grid start.
+            target_idx: Each row's valid time, as a half-hour index from the grid start.
+
+        Returns:
+            Shortwave, temperature, and wind speed of each row's (origin, valid time), in row order.
+
         Raises:
             MissingWeatherError: If a row has no table row, a value is not finite, or the row's
-                ENS run
-                was issued after the row's origin.
+                ENS run was issued after the row's origin.
         """
         out = np.full((len(series), len(VARIABLES)), np.nan, dtype=np.float32)
         want = np.asarray(origin_idx, dtype=np.int64) * (1 << KEY_SHIFT) + np.asarray(
@@ -112,6 +119,13 @@ class WeatherLookup:
 
     def era5(self, *, series: np.ndarray, target_idx: np.ndarray) -> np.ndarray:
         """Return the ERA5 columns of pre-training rows at their valid times, shape (rows, 3).
+
+        Args:
+            series: Each row's time series ID.
+            target_idx: Each row's valid time, as a half-hour index from the grid start.
+
+        Returns:
+            Shortwave, temperature, and wind speed at each row's valid time, in row order.
 
         Raises:
             MissingWeatherError: If a row's valid time is not in the table or a value is not finite.

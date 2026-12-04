@@ -152,6 +152,12 @@ def primary_union(*, series: int) -> shapely.Geometry:
 def neso_region(*, series: int) -> shapely.Geometry:
     """Return the GSP's NESO region polygon, selected by its `GSPs` property.
 
+    Args:
+        series: The GSP's time series ID, 27 or 28.
+
+    Returns:
+        The region polygon in longitude and latitude (EPSG:4326).
+
     Raises:
         BuildError: If the map holds no feature or more than one feature with the GSP's name, or
             the region contains less than 99% of the area of the GSP's Primary union.

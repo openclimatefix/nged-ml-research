@@ -37,6 +37,10 @@ HEADER: Final[str] = (
 def quarter_starts(*, first: dt.date, end: dt.date) -> list[dt.date]:
     """List the first day of each quarter from `first` up to but not including `end`.
 
+    Args:
+        first: The first quarter's start date.
+        end: The date the list stops before.
+
     Returns:
         The quarter start dates.
     """
@@ -51,6 +55,11 @@ def quarter_starts(*, first: dt.date, end: dt.date) -> list[dt.date]:
 
 def fetch_chunk(*, gsp_id: int, start: dt.date, stop: dt.date) -> str:
     """Download one chunk of PV_Live estimates as CSV text.
+
+    Args:
+        gsp_id: PV_Live's GSP ID.
+        start: The chunk's first day.
+        stop: The day the chunk ends before.
 
     Returns:
         The CSV text, header included.
