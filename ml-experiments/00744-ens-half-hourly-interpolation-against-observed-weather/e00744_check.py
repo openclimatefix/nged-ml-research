@@ -18,6 +18,8 @@ Runs before any score is computed, and exits non-zero if any check fails:
    rows, and every truth outside the run's span altered, Test 2's `run_one` writes the same four
    tables; with every truth altered, the knot, window, and bound tables are unchanged.
 
+It writes `checks.json` (the code stamp and the failed checks), which `e00744_report.py` reads.
+
 Run it through this folder's `e00744_run.sh`, which puts this folder and experiment 743's on
 `PYTHONPATH`:
 
@@ -29,6 +31,7 @@ ml-experiments/00744-*/e00744_run.sh 8G e00744_check.py [--real-run 2025-07-01]
 import argparse
 import ast
 import importlib
+import json
 import shutil
 import sys
 from datetime import UTC, date, datetime, timedelta
@@ -434,6 +437,9 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--real-run", type=date.fromisoformat, default=date(2025, 7, 1))
     parser.add_argument("--look-ahead-run", type=date.fromisoformat, default=date(2025, 6, 17))
+    parser.add_argument(
+        "--smoke", action="store_true", help="write the record to the scratch folder"
+    )
     args = parser.parse_args()
     run = datetime(2025, 6, 20, tzinfo=UTC)
     native = synthetic_run(run=run, members=3, seed=0)
@@ -452,6 +458,10 @@ def main() -> None:
     look_ahead(day=args.look_ahead_run)
     real_run(day=args.real_run)
     print(f"{len(FAILURES)} checks failed", flush=True)
+    record = common.scratch_or_data(smoke=args.smoke) / "checks.json"
+    record.write_text(
+        json.dumps({"code_stamp": common.code_stamp(), "failures": FAILURES}, indent=2)
+    )
     sys.exit(1 if FAILURES else 0)
 
 
