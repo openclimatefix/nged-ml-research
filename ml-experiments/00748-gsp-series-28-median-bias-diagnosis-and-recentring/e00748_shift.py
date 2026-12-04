@@ -42,7 +42,7 @@ def lead0_errors(*, forecasts: pl.DataFrame, truth: pl.DataFrame) -> pl.DataFram
 
 
 def trailing_shifts(
-    *, errors: pl.DataFrame, native_inits: np.ndarray, days: int
+    *, errors: pl.DataFrame, native_inits: np.ndarray, days: int, min_errors: int = c.MIN_ERRORS
 ) -> tuple[np.ndarray, np.ndarray]:
     """Return the median error over the trailing window of each origin, and the error count.
 
@@ -50,9 +50,10 @@ def trailing_shifts(
         errors: `valid_time` and `error`, sorted by valid time.
         native_inits: Each origin's native 09:00 UTC time, as datetime64[us].
         days: The trailing window's length in days.
+        min_errors: The fewest errors that give a non-zero shift.
 
     Returns:
-        The shift per origin (zero where fewer than `MIN_ERRORS` errors exist), and the count of
+        The shift per origin (zero where fewer than `min_errors` errors exist), and the count of
         errors behind it.
     """
     times = errors["valid_time"].dt.replace_time_zone(None).to_numpy().astype("datetime64[us]")
@@ -64,7 +65,7 @@ def trailing_shifts(
     shifts = np.zeros(len(native_inits))
     counts = hi - lo
     for i in range(len(native_inits)):
-        if counts[i] >= c.MIN_ERRORS:
+        if counts[i] >= min_errors:
             shifts[i] = float(np.median(values[lo[i] : hi[i]]))
     return shifts, counts
 
@@ -118,7 +119,15 @@ def recentre_day_night(*, forecasts: pl.DataFrame, truth: pl.DataFrame, days: in
     parts = []
     for day in (True, False):
         block = errors.filter(is_day() == day)
-        shifts, _ = trailing_shifts(errors=block, native_inits=natives, days=days)
+        # 3 days of this block's own half-hours: 14 a day at midday, 34 a day otherwise.
+        per_day = (
+            2 * (c.DAY_HOURS[1] - c.DAY_HOURS[0] + 1)
+            if day
+            else 48 - 2 * (c.DAY_HOURS[1] - c.DAY_HOURS[0] + 1)
+        )
+        shifts, _ = trailing_shifts(
+            errors=block, native_inits=natives, days=days, min_errors=3 * per_day
+        )
         table = origins.select("power_fcst_init_time", shift=pl.Series(shifts))
         rows = forecasts.filter(is_day() == day).join(table, on="power_fcst_init_time", how="left")
         parts.append(rows.with_columns([pl.col(q) + pl.col("shift") for q in c.COLUMNS]))
@@ -162,8 +171,8 @@ def main() -> None:
             per_arm["S28dn"].append(c.score(frame=dn))
             for arm, (days, fraction) in c.ARMS.items():
                 shifted, table = recentre(forecasts=one, truth=truth, days=days, fraction=fraction)
-                scored = shifted.join(truth, on=["time_series_id", "valid_time"], how="inner")
-                per_arm[arm].append(c.score(frame=scored))
+                joined = shifted.join(truth, on=["time_series_id", "valid_time"], how="inner")
+                per_arm[arm].append(c.score(frame=joined))
                 shift_tables.append(
                     table.with_columns(arm=pl.lit(arm), seed=pl.lit(seed), time_series_id=series)
                 )

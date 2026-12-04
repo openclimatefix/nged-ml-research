@@ -145,22 +145,27 @@ def verdict(
     s1, s2 = status(v=v1, margin=margins[28]), status(v=v2, margin=margins[27])
     distance_r = abs(share_r - 0.5) * 100
     distance_new = abs(share_r * 100 + share["difference"] - 50)
-    toward = distance_new < distance_r
-    if "inferior" in (s1, s2) or not toward:
+    if "inferior" in (s1, s2) or distance_new > distance_r:
         return "refuted"
     if s1 != "non-inferior" or s2 != "non-inferior":
         return "inconclusive"
     # Arm R's share is above 50%, so the share must fall: the interval lies wholly below zero.
     excludes = share["upper"] < 0 if share_r > 0.5 else share["lower"] > 0
-    if excludes and held_v1 <= margins[28]:
+    fails = int(not excludes) + int(held_v1 > margins[28])
+    if fails == 0 and distance_new < distance_r:
         return "supported"
-    return "partly supported"
+    if fails == 1 and distance_new < distance_r:
+        return "partly supported"
+    return "inconclusive"
 
 
 def main() -> None:
     """Print and store the selection, contrasts, verdict, and the tables the page quotes."""
     arms = load()
     report: dict = {"consistency_max_crps_gap": consistency(arm_r=arms["R"])}
+    if report["consistency_max_crps_gap"] > 1e-9:
+        msg = f"arm R's CRPS differs from experiment 740's by {report['consistency_max_crps_gap']}"
+        raise ValueError(msg)
     sel = {
         a: 100
         * float(
