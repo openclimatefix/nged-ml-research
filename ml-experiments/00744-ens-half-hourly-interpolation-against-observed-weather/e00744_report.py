@@ -316,7 +316,9 @@ def g1_rows(
 
     Returns:
         One row per key, method, statistic, and knot hour, with `excess`, `allowance`, `n`,
-        `gated`, `passes`, `flattening` (S1 below minus the S1 allowance), and the reported ratio
+        `gated`, `excluded` (the reference's pooled excess for the cell, which is the allowance
+        divided by its share, is at or below zero, so the cell is not gated), `passes`,
+        `flattening` (S1 below minus the S1 allowance), and the reported ratio
         `ratio` (Test 1 only: the method's summed excess over the truth's, divided by the truth's
         summed neighbouring change for S1, or summed neighbouring second difference for S2, at
         the knot hour).
@@ -365,6 +367,11 @@ def g1_rows(
             "S1": S1_SHARE * pooled("hold", "d1"),
             "S2": S2_SHARE * pooled(LINEAR[group], "d2"),
         }
+        # Where a reference's pooled excess is at or below zero (or the reference has no knots),
+        # the reference shows no feature beyond the truth's own to remove, so the cell (truth or
+        # series, group, regime, statistic) is not gated. No gated row then has an allowance that
+        # is not positive, so no factor is infinite.
+        excluded = {statistic: not (value > 0) for statistic, value in allowance.items()}
         for row in frame.iter_rows(named=True):
             method = row["method"]
             for statistic, column, summed, truth_summed, truth_neighbour in (
@@ -379,6 +386,7 @@ def g1_rows(
                     key["space"] == gated_space(group)
                     and row["knot_kind"] in gated_kinds(group=group, method=method)
                     and row["n"] >= min_knots
+                    and not excluded[statistic]
                 )
                 ratio = None
                 if row[truth_neighbour]:
@@ -395,6 +403,7 @@ def g1_rows(
                         "allowance": allowance[statistic],
                         "ratio": ratio,
                         "gated": gated,
+                        "excluded": excluded[statistic],
                         "passes": (not gated) or row[column] <= allowance[statistic],
                         "flattening": statistic == "S1" and row[column] < -allowance[statistic],
                     }
@@ -402,14 +411,50 @@ def g1_rows(
     return pl.DataFrame(rows)
 
 
+def report_ungated(*, table: pl.DataFrame, label: str, column: str) -> None:
+    """Print the cells not gated because the reference's excess is at or below zero.
+
+    Args:
+        table: The `g1_rows` table of one test.
+        label: The test's name, for the printed headings.
+        column: The column naming the truth or series.
+    """
+    cells = ["group", column, "space", "regime", "statistic"]
+    in_gated_space = pl.col("space") == (
+        pl.when(pl.col("group") == "shortwave")
+        .then(pl.lit("clear_sky_index"))
+        .otherwise(pl.lit("unit"))
+    )
+    table = table.filter(in_gated_space)
+    ungated = table.filter(pl.col("excluded"))
+    print(f"{label}: ungated: reference excess <= 0 (cells and each method's pooled excess)")
+    if ungated.height == 0:
+        print("none")
+    else:
+        print(
+            ungated.group_by([*cells, "allowance", "method"])
+            .agg(excess=(pl.col("excess") * pl.col("n")).sum() / pl.col("n").sum())
+            .sort([*cells, "method"])
+        )
+    # A truth or series that holds no gated cell at all, for a group and regime.
+    gated = table.filter(pl.col("gated")).select("group", column, "regime").unique()
+    every = table.select("group", column, "regime").unique()
+    empty = every.join(gated, on=["group", column, "regime"], how="anti")
+    if empty.height:
+        print(f"!!! {label}: NO GATED CELL for these (group, {column}, regime); G1 fails them:")
+        print(empty.sort("group", column, "regime"))
+
+
 def g1_summary(
     *, tables: dict[str, tuple[pl.DataFrame, str, dict[str, list[str]]]]
 ) -> pl.DataFrame:
     """Return G1 per group and method, failing any method left untested somewhere.
 
-    A method passes G1 only if every expected (truth or series, regime, statistic) of every test
-    holds at least one gated knot hour, and every gated knot hour passes. Without the first
-    condition a method with no gated knot hour would pass by default.
+    A method passes G1 only if every expected (truth or series, regime) of every test holds at
+    least one gated knot hour, across the statistics whose cells are gated, and every gated knot
+    hour passes. A cell whose reference excess is at or below zero is not applicable and counts
+    toward neither condition. Without the first condition a method with no gated knot hour would
+    pass by default.
 
     Args:
         tables: Per test label, the `g1_rows` table, the column naming the truth or series, and
@@ -417,29 +462,24 @@ def g1_summary(
 
     Returns:
         One row per group and method: `gated`, `failing`, `untested` (the uncovered
-        combinations), `worst` (the largest excess over allowance across gated knot hours,
-        infinite where an allowance is not positive and the excess is), and `G1`.
+        combinations), `worst` (the largest excess over allowance across gated knot hours, whose
+        allowances are all positive), and `G1`.
     """
     regimes = ("3-hourly", "6-hourly")
     rows = []
     for test, (table, column, expected_of) in tables.items():
         gated = table.filter(pl.col("gated")).with_columns(
-            factor=pl.when(pl.col("allowance") > 0)
-            .then(pl.col("excess") / pl.col("allowance"))
-            .when(pl.col("excess") > 0)
-            .then(float("inf"))
-            .otherwise(0.0)
+            factor=pl.col("excess") / pl.col("allowance")
         )
         for (group, method), frame in table.group_by("group", "method"):
             expected = expected_of.get(str(group), [])
             mine = gated.filter((pl.col("group") == group) & (pl.col("method") == method))
-            covered = set(mine.select(column, "regime", "statistic").unique().iter_rows())
+            covered = set(mine.select(column, "regime").unique().iter_rows())
             untested = [
-                f"{test}:{value}:{regime}:{statistic}"
+                f"{test}:{value}:{regime}"
                 for value in expected
                 for regime in regimes
-                for statistic in ("S1", "S2")
-                if (value, regime, statistic) not in covered
+                if (value, regime) not in covered
                 and frame.filter(pl.col(column) == value).height > 0
             ]
             missing = [f"{test}:{value}" for value in expected if value not in frame[column]]
@@ -702,6 +742,7 @@ def main() -> None:
     g1_table = g1_summary(tables=tables)
     print("G1 per group and method: gated knot hours, failing, untested, worst excess/allowance")
     print(g1_table)
+    column_of = {"Test 1": "truth", "Test 2": "series"}
     for table, label in ((g1_test1, "Test 1"), (g1_test2, "Test 2")):
         if table is None:
             continue
@@ -712,10 +753,7 @@ def main() -> None:
             .agg(gated=pl.len(), failing=(~pl.col("passes")).sum(), worst=pl.col("excess").max())
             .sort("group", "space", "method", "statistic"),
         )
-        no_allowance = table.filter(pl.col("gated") & (pl.col("allowance") <= 0.0))
-        print(f"{label}: gated rows whose allowance is not positive: {no_allowance.height}")
-        if no_allowance.height:
-            print(no_allowance.group_by("group", "space", "statistic", "regime").len())
+        report_ungated(table=table, label=label, column=column_of[label])
         flattening = table.filter(pl.col("flattening") & (pl.col("method") != "hold"))
         print(f"{label}: knot hours flagged as flattening (S1 below minus the allowance)")
         print(

@@ -64,7 +64,12 @@ decision_rule: >-
   production's joins that holds at least 200 knots; other knot hours are reported, not gated. G1 is
   checked on Test 1 at each truth's own resolution, and on Test 2's half-hourly ensemble mean,
   ensemble standard deviation, and member 0, where the truth's excess is taken as zero. Every method
-  is gated, the two references included. Shortwave's S1 and S2 are gated on the clear-sky index, at
+  is gated, the two references included. Where a reference's pooled excess for a cell (truth or
+  series, group, regime, statistic) is at or below zero, the reference shows no feature beyond the
+  truth's own to remove, so the cell is not gated, is counted as not applicable, and is printed in
+  its own table with each method's excess; G1 then needs at least one gated cell per truth or
+  series and regime across the remaining statistics (amended on 2026-12-04, after the smoke value
+  was seen). Shortwave's S1 and S2 are gated on the clear-sky index, at
   knots where the sun is at least 10 degrees above the horizon at every half-hour of the knot's
   stencil; shortwave in W/m2 is reported, not gated, in daylight (window clear-sky mean at least 20
   W/m2). Precipitation is checked only at knots inside wet stretches (runs of windows each with a
@@ -478,7 +483,8 @@ those.
 
 - **G1, smoothness.** At every gated knot hour, S1 is at most 10% of the step-hold reference's
   excess over the truth, and S2 at most 25% of the linear reference's, each reference's excess
-  pooled over the reference's own joins. Test 2 checks the ensemble mean, the ensemble spread, and
+  pooled over the reference's own joins. A cell whose reference excess is at or below zero is not
+  gated. Test 2 checks the ensemble mean, the ensemble spread, and
   member 0.
 - **G2, accuracy.** On Test 1, against each primary truth and in each regime, the method is not
   worse than production's by 1% of production's mean absolute error, judged by the upper end of a
@@ -531,12 +537,12 @@ maintainer decided on 2026-12-04, before any number of the full run, how the rul
   start and the end of every half-hour of the knot's stencil: the samples two before to three after
   a knot between samples, and two before to two after a knot on a sample. Near sunrise and sunset
   the clear-sky index divides by a small number, so the index is noisy there.
-- **No clamp.** An allowance at or below zero is not raised to zero. `e00744_report.py` counts and
-  prints every gated row whose allowance is not positive. In the second smoke test none of Test
-  2's 1,998 gated statistics had an allowance at or below zero. In Test 1, against 15-minute CAMS
+- **No clamp.** An allowance at or below zero is not raised to zero; the cell is not gated, as "The
+  no-clamp case" below says. In the second smoke test none of Test 2's 1,998 gated statistics had
+  an allowance at or below zero. In Test 1, against 15-minute CAMS
   in the 6-hourly regime, the S2 allowance on the clear-sky index was below zero (interim, 3
-  months): the truth's own corner excess at SW-L's joins exceeded SW-L's. That case goes to the
-  maintainer before the full run, and no rule for it is fixed yet.
+  months): the truth's own corner excess at SW-L's joins exceeded SW-L's. "The no-clamp case" below
+  gives the rule the maintainer's delegate fixed for it.
 - **The W/m² version.** S1 and S2 in W/m² are still computed in daylight and reported, not gated.
   The `space` column of the knot tables says which version a row holds (`unit` or
   `clear_sky_index`).
@@ -547,6 +553,24 @@ pooled excess: 10% for the hold and 25% for the linear reference.
 An earlier version of `e00744_report.py` exempted the linear reference from S2. IN-L is both
 production's instantaneous method and that group's linear reference, so the exemption let IN-L pass
 S2 unexamined, and the first smoke report recommended IN-L for five groups on that ground alone.
+
+**The no-clamp case: a cell whose reference excess is at or below zero is not gated.** On
+2026-12-04, before any number of the full run, the maintainer's delegate fixed the rule for the case
+above. The smoke value had been seen: in Test 1 against 15-minute CAMS, 6-hourly regime, shortwave
+S2 on the clear-sky index, the truth bends more at SW-L's joins (09:00 and 15:00 UTC) than SW-L
+does, the allowance was -0.0012, and every method's G1 factor was infinite, so the fallback tied
+all methods.
+
+- **The rule.** Where a reference's pooled excess for a cell (truth or series, group, regime,
+  statistic) is at or below zero, the reference shows no feature beyond the truth's own to remove.
+  The cell is not gated for that statistic, so no gated row has an allowance that is not positive
+  and no factor is infinite.
+- **Not a failure.** A cell excluded by the rule is not applicable. It fails no method, and a method
+  is not counted as untested there. G1 needs at least one gated cell per truth or series and regime,
+  across the statistics that remain. A truth with no gated cell at all for a group and regime fails
+  G1 for every method, and the report prints that case loudly.
+- **Reported.** `e00744_report.py` prints each excluded cell in its own table, "ungated: reference
+  excess <= 0", with each method's pooled excess.
 
 ### Amendments made after the smoke tests
 
@@ -571,8 +595,9 @@ G1 stays as written, and the plan makes no prediction for IN-C.
   gives the factor by which that method fails G1. The verdict is then at most partly supported. The
   report prints "none found (production kept)" only if no method passes G2, G3, and G4.
 - **No method passes G1 untested.** A method passes G1 only if every primary truth of Test 1 and
-  every series of Test 2 holds at least one gated knot hour in each regime for each statistic.
-  Without this condition, a method whose knot hours all fell below 200 knots would pass by default.
+  every series of Test 2 holds at least one gated knot hour in each regime, across the statistics
+  whose cells are gated (see "The no-clamp case"). Without this condition, a method whose knot
+  hours all fell below 200 knots would pass by default.
 
 **The planned contrasts are the 46 comparisons of a candidate with production that the algebra has
 not already settled.** Shortwave has 12 (SW-H, SW-S, and SW-R, in two regimes, against two truths),
@@ -888,7 +913,13 @@ D3), scored with `e00744_size.py` under the amended G1 rule.
   allowance, and caps the verdict at partly supported. The plan kept production's method in that
   case.
 - **A method passes G1 only if every primary truth and series holds a gated knot hour in each
-  regime for each statistic.** The plan did not say what a method with no gated knot hour scores.
+  regime, across the statistics that are gated.** The plan did not say what a method with no gated
+  knot hour scores.
+- **A cell whose reference excess is at or below zero is not gated, and counts as not
+  applicable.** The plan set no rule for a non-positive allowance. The maintainer's delegate fixed
+  the rule on 2026-12-04, before any number of the full run and after the smoke value (the S2
+  allowance of -0.0012 against 15-minute CAMS, 6-hourly regime, on the clear-sky index) had been
+  seen; "G1 as amended before any number" gives the rule.
 
 ## Practicalities
 
