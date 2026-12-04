@@ -118,8 +118,8 @@ gpu_guard() {  # refuse to start while the GPU is busy; the slot's lock is held 
   for pid in $(nvidia-smi --query-compute-apps=pid --format=csv,noheader); do
     if tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | grep -q 'e00752'; then ours=$((ours + 1)); else others=$((others + 1)); fi
   done
-  if [ $((ours + others)) -ge 2 ]; then
-    echo "GPU processes: ${ours} of experiment 752 and ${others} of others; at most 2 GPU processes run at once across all agents" >&2; return 1
+  if [ "$others" -ge 5 ]; then  # manager 2026-12-04: others limit raised from 2 to 5 (7 processes in total)
+    echo "GPU processes: ${ours} of experiment 752 and ${others} of others; at most 5 GPU processes of others are allowed beside ours (limit raised from 2 by the manager)" >&2; return 1
   fi
   mkdir -p "$HOME/.cache"
   for slot in 1 2; do  # two slots: two processes of experiment 752 may run at once, each capped at GPU_CAP_GB

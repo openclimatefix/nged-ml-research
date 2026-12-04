@@ -438,8 +438,10 @@ re-pre-trains.
 
 ## Standing practices
 
-**The experiment follows every standing practice of the `ml-experiment` skill that applies.** It
-refits monthly, drops and counts the `substation_zero` half-hours per fold (the count is 0 for the replicate months by construction, because the ground-truth file covers only 2025-11 to 2026-10 and holds 23 such half-hours), cuts D15 and D18 before
+refits monthly, drops and counts the `substation_zero` half-hours per fold (the count is 0 for the
+replicate months by construction, because the ground-truth file covers only 2025-11 to 2026-10 and
+holds 23 such half-hours), cuts D15 and D18 before 2025-03-01, and saves every fitted network with
+its loss history. It reports the tails, cold nights,
 2025-03-01, and saves every fitted network with its loss history. It reports the tails, cold nights,
 and curtailment cost, and plots example forecasts and loss curves. It runs the leakage test above,
 streams the scoring, sends the manager the "fits starting" line, and keeps a per-phase time log, the
@@ -493,5 +495,10 @@ forecast or the manager approves a looser tolerance with the reason written down
 ## Open questions for the manager
 
 1. **GPU slot:** 12.0 GPU-process-hours, two processes, stop line 13.0.
+   **Changed during the run (2026-12-04, manager):** the launcher's guard on other agents' GPU
+   processes was raised from 2 to 5, because the GPU held 4 processes using 7 GB of 49 GB.
+   Experiment 752 keeps its own limit of 2 processes at 12 GB each on cores 24 to 27. The stop line
+   may rise to 16.0 GPU-process-hours; any raise is disclosed in the pull request. Fits that share
+   the GPU may run slower, which does not change any score.
 2. **Decided and applied:** the longer ENS window for every arm, the replay fit on network v1's own
    window, and the winter 2024-25 replicate as a secondary readout.
