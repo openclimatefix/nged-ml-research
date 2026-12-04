@@ -726,8 +726,8 @@ table scores each prediction in the plan's `prediction` field.
   8-run blocks in Test 2 move the intervals by up to about 0.6 percentage points in Test 1 (the
   lower end of PR-M's 3-hourly interval moves from -49.51% to -50.13%, and that of IN-C's 6-hourly
   temperature interval from -10.69% to -11.16%) and a few tenths in Test 2. The 6-hourly SW-R
-  contrast against CAMS 15-minute data in Test 1 no longer excludes zero, and some 100 m and 10 m wind-speed intervals in Test 2
-  cross zero.
+  contrast against CAMS 15-minute data in Test 1 no longer excludes zero, and some 100 m and 10 m
+  wind-speed intervals in Test 2 cross zero.
 - **The ERA5 smoothness results hold without the knots at 06, 09, 18, and 21 UTC:** the sensitivity
   table drops those knots, where ERA5's own forecast and analysis segments join. IN-C still passes
   both statistics for 100 m wind speed and surface pressure.
