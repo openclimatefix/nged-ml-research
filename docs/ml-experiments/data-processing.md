@@ -659,6 +659,25 @@ supported`). In these two
 experiments, interpolating the other inputs removed more of the excess than changing the shortwave
 upsampler did.
 
+Production's other inputs have further faults, measured against rebuilt weather and real ENS
+runs ([experiment 744](00744-ens-half-hourly-interpolation-against-observed-weather/result.md);
+provisional; the experiment scored weather, not power). Production anchors precipitation at the
+stamp, which places rain 60 minutes late at 3-hourly windows and 180 minutes late at 6-hourly
+windows, and puts rain into 16.9% (3-hourly) and 28.3% (6-hourly) of the half-hours in windows where
+ENS reports none. Production's longwave PCHIP through window midpoints does not keep each window's
+mean: the root-mean-square window-mean error is 0.55% (3-hourly) and 0.86% (6-hourly) of the mean
+native value.
+
+**Never interpolate the dew point with a cubic spline or a modified Akima spline; use PCHIP on the
+dew-point depression, or floor the depression at zero.** *Applies to: experiments and production.*
+Interpolating the dew point directly with a cubic spline through the stamps puts the dew point above
+the temperature in 0.58% of the half-hours of 121 real ENS forecasts, and the modified Akima spline
+does so in 0.12%, where the physical limit allows 0.01%. PCHIP does not overshoot, and flooring the
+interpolated depression (the temperature minus the dew point) at zero leaves no such half-hour
+([experiment 744](00744-ens-half-hourly-interpolation-against-observed-weather/result.md); 31
+points, 121 weekly runs; provisional). The confidence is medium, and the entry is provisional until
+the experiment has had its reviews.
+
 **Drop observations that were not known at run time when building the `manual_heuristic` and
 climatology references.** *Applies to: experiments and production.* `manual_heuristic` takes the
 quantiles of 13 earlier observed powers, 1 to 6 weeks and 49 to 55 weeks before the half-hour. When
