@@ -152,6 +152,17 @@ class Plan:
     curve_ks: tuple[int, ...]
 
 
+SCRIPTS: Final[tuple[Path, ...]] = (
+    Path(__file__),
+    paths.CODE_DIR / "e00745_common.py",
+    paths.CODE_DIR / "e00745_export.py",
+    paths.CODE_DIR / "e00745_fitting.py",
+    paths.CODE_DIR / "e00745_gate.py",
+    paths.CODE_DIR / "e00745_kinks.py",
+)
+"""The scorer and the experiment modules it imports, whose bytes stamp the score file."""
+
+
 PLANS: Final[dict[TechnologyType, Plan]] = {
     "solar": Plan(
         new="PM30",
@@ -843,6 +854,11 @@ def main() -> None:  # noqa: PLR0912, PLR0915 - one linear report
         time_curve()
         return
     technology: TechnologyType = args.technology
+    out = paths.DATA_DIR / "scores" / f"{technology}{'_smoke' if args.smoke else ''}.json"
+    stamp = paths.code_stamp(scripts=SCRIPTS, options=f"technology={technology} smoke={args.smoke}")
+    if not paths.claim(path=out, stamp=stamp):
+        print(f"{out} exists with a matching stamp", flush=True)
+        return
     plan = PLANS[technology]
     draws, resamples, curve_draws = (
         (20, 400, 8) if args.smoke else (SEED_DRAWS, RESAMPLES, CURVE_DRAWS)
@@ -1067,9 +1083,9 @@ def main() -> None:  # noqa: PLR0912, PLR0915 - one linear report
         "verdict": verdict,
         "gate": gate_report,
     }
-    out = paths.DATA_DIR / "scores" / f"{technology}{'_smoke' if args.smoke else ''}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(report, indent=2, default=str))
+    paths.write_stamp(path=out, stamp=stamp)
     print(f"\nwrote {out}; {time.time() - started:.0f} s in all")
 
 
