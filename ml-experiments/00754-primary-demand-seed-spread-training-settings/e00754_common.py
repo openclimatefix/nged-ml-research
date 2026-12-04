@@ -120,7 +120,7 @@ SERVED_DRAWS: Final[int] = 1_000
 BLOCK_DAYS: Final[int] = 7
 BOOTSTRAP_SEED: Final[int] = 754
 HOLDOUT_START: Final[datetime] = datetime(2026, 7, 1, tzinfo=UTC)
-GPU_BUDGET_HOURS: Final[float] = 10.5
+GPU_BUDGET_HOURS: Final[float] = 14.0
 """A chain step refuses to start once the time log's `GPU` lines sum to this."""
 
 EXIT_FAILED: Final[int] = 9

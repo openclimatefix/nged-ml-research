@@ -28,7 +28,7 @@
 #
 # Time log: every chain step appends one GPU line to <data folder>/time_log.csv
 # (phase,device,start_utc,end_utc,seconds,peak_rss_kb,status); the chain refuses to start a step
-# once those lines sum to 10.5 hours (exit code 8, and this script stops with code 8). Each phase
+# once those lines sum to 14 hours (exit code 8, and this script stops with code 8). Each phase
 # appends one line of its own (device GPU-phase or CPU), which the GPU sum ignores. A Python
 # script's own failure exits with code 9 and writes its exception and traceback to
 # <data folder>/failures/. Any other failed phase exits with code 3. Every Python step runs with

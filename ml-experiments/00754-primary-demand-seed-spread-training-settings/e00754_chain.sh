@@ -35,7 +35,7 @@ if [ "$ARM" = PF ]; then STEPS=${*:-step2 fit pfit}; else STEPS=${*:-pretrain st
 A="--months $M --seeds $SEEDS_LIST"
 PY=$REPO/.venv/bin/python
 TIME_LOG=$BASE/time_log.csv
-BUDGET_SECONDS=$(awk 'BEGIN { printf "%d", 10.5 * 3600 }')
+BUDGET_SECONDS=$(awk 'BEGIN { printf "%d", 14 * 3600 }')
 set -e
 if [ "${E00754_REQUIRE_GATE:-0}" = 1 ]; then
   if ! grep -q '"passed": true' "$BASE/gate.json" 2>/dev/null; then
