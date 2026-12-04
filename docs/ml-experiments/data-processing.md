@@ -652,9 +652,10 @@ moved the score by +0.027 points of capacity, and retraining noise is about ±0.
 confidence. The confidence is medium for the steps and low for any change in skill, and the entry
 is provisional until the experiment has had its reviews. A mean-preserving spline of the clear-sky
 index in place of `_resample_radiation`, with the four other inputs still held flat, removed 42.1%
-of the remaining excess, from 1.175 to 0.681 points of capacity, and showed no change in skill
-separable from retraining noise ([experiment
-743](00743-solar-backtest-with-mean-preserving-spline-cloudiness/result.md)). In these two
+of the remaining excess, from 1.175 to 0.681 points of capacity, while its uncertainty range did
+not rule out a loss of up to 0.082 points of capacity in daylight CRPS ([experiment
+743](00743-solar-backtest-with-mean-preserving-spline-cloudiness/result.md); verdict `not
+supported`). In these two
 experiments, interpolating the other inputs removed more of the excess than changing the shortwave
 upsampler did.
 
