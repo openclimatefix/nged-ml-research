@@ -54,14 +54,20 @@ decision_rule: >-
   refit. A seed's forecast is its three refits' quantiles, sorted within the row, with the night
   set to zero. Primary arms: E, CL, and K, each compared with arm B. R_a is the standard deviation
   (ddof 1) across seeds of single-seed daylight CRPS on the headline rows, arm a over arm B. Q_a is
-  the mean over headline rows of the standard deviation across seeds of q50, arm a over arm B. D_a
+  the root-mean-square seed standard deviation of q50 (the square root of the mean over headline
+  rows of the variance across seeds, ddof 1, of q50), arm a over arm B; the root-mean-square form
+  can be rebuilt in each resample from per-block sums, and the ratio of plain mean standard
+  deviations is printed beside it without an interval. D_a
   is the daylight CRPS of arm a's twenty-seed served forecast (seeds 0 to 19; mean of the seeds'
   quantiles, level by level, sorted, night zero) minus arm B's; d_a is the same change in mean
   single-seed daylight CRPS. Intervals: 20,000 resamples, each drawing 14-day blocks of origins
-  with replacement and one set of seed indices with replacement, the same blocks and the same seed
-  indices for every arm, because seed k gives every arm the same initial weights and batch order;
-  per-seed and per-block loss sums are computed once, and each resample combines them. Intervals
-  are bias-corrected and accelerated (BCa, with the acceleration from a jackknife over seeds),
+  with replacement and one set of seed indices (from seeds 0 to 39) with replacement, the same
+  blocks and the same seed indices for every arm, because seed k gives every arm the same initial
+  weights and batch order; per-seed and per-block loss sums are computed once, and each resample
+  combines them. For D_a, 2,000 draws of twenty seed indices from seeds 0 to 19, the same indices in
+  arm a and arm B, are averaged into served forecasts once, and each block resample is paired with
+  one of those draws at random, as in experiment 745. Intervals are bias-corrected and accelerated
+  (BCa, with the acceleration from a jackknife over the seeds each statistic uses),
   on the log scale for R_a and Q_a, two-sided at 1 - 0.05/3 (Bonferroni over the three primary
   arms). An arm shrinks the spread when the upper end of R_a's interval is below 1. An arm is not
   worse when the upper ends of both D_a's and d_a's intervals are below +0.03 points of capacity
@@ -135,8 +141,8 @@ differences measure only the weights kept.
   average alone, and both, each in the form a user of the setting would ship (a decayed schedule ends
   at its last epoch). Every other arm is descriptive.
 - **The moving average.** The exponential moving average of the parameters has a decay of 0.9995 per
-  step. About 770 to 950 steps make an epoch at batch 2,048 (1.58 to 1.94 million training rows), so
-  the average spans about 2 epochs. It starts from the weights at the end of epoch 1, so the initial
+  step. About 710 to 890 steps make an epoch at batch 2,048 (1.45 to 1.81 million training rows,
+  counted at the three refits), so the average spans about 2.3 to 2.8 epochs. It starts from the weights at the end of epoch 1, so the initial
   weights never enter it. The network has no batch-normalisation buffers, so the parameters are the
   whole state. Each epoch's stopping-window loss is computed on the raw and on the averaged weights.
 - **Arm G** runs 80 epochs at batch 8,192, which matches arm B's number of optimiser steps, so the
