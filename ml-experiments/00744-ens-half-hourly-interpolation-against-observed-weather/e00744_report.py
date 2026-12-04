@@ -75,6 +75,12 @@ G2_MARGIN: Final[float] = 0.01
 G3_SHARE: Final[float] = 1e-4
 G3_CSI_SLACK: Final[float] = 0.001
 G4_SHARE: Final[float] = 0.005
+REFERENCE_RESAMPLES: Final[int] = 10_000
+"""Resamples of the interval that decides whether a reference's pooled excess is gated."""
+REFERENCE_LEVEL: Final[float] = 95.0
+"""Coverage in percent of the interval that decides whether a reference's pooled excess is gated."""
+REFERENCE_BLOCK_RUNS: Final[int] = 2
+"""Weekly runs in one block (14 days) of the reference interval in Test 2."""
 BLOCK_DAYS: Final[int] = 7
 BLOCK_RUNS: Final[int] = 4
 CHECK_RECORD: Final[str] = "checks.json"
@@ -302,8 +308,56 @@ def read_tables(*, folder: Path, name: str) -> pl.DataFrame | None:
     return pl.concat([pl.read_parquet(p) for p in paths], how="diagonal_relaxed")
 
 
+def reference_interval(
+    *, blocks: pl.DataFrame | None, method: str, excess: str, truth: str, compute: bool
+) -> tuple[float, float]:
+    """Return the 95% block-bootstrap interval of a reference's pooled excess per knot.
+
+    The excess is pooled over the reference's own join knots, as the allowance is, and each block
+    is resampled whole.
+
+    Args:
+        blocks: One cell's per-block sums with `method`, `knot_kind`, `block`, the excess column,
+            the truth column, and `n`; None where the cell has none.
+        method: The reference method (the hold for S1, the linear reference for S2).
+        excess: The column holding the method's summed excess.
+        truth: The column holding the truth's summed excess on the same knots.
+        compute: Whether the cell is in the space G1 gates; other cells are not bootstrapped.
+
+    Returns:
+        The lower and upper ends, or NaN for both when the cell is not gated, or the reference has
+        no knots.
+    """
+    if blocks is None or not compute:
+        return math.nan, math.nan
+    own = blocks.filter(
+        (pl.col("method") == method) & pl.col("knot_kind").is_in(list(JOINS[method]))
+    )
+    if own.height == 0:
+        return math.nan, math.nan
+    totals = (
+        own.group_by("block")
+        .agg(total=(pl.col(excess) - pl.col(truth)).sum(), n=pl.col("n").sum())
+        .sort("block")
+    )
+    counts = totals["n"].to_numpy()
+    if counts.sum() <= 0:
+        return math.nan, math.nan
+    return bootstrap_block_totals(
+        block_sums=totals["total"].to_numpy()[None, :],
+        block_counts=counts,
+        level=REFERENCE_LEVEL,
+        n_resamples=REFERENCE_RESAMPLES,
+    )
+
+
 def g1_rows(
-    *, knots: pl.DataFrame, keys: list[str], has_truth: bool, min_knots: int = MIN_KNOTS
+    *,
+    knots: pl.DataFrame,
+    keys: list[str],
+    has_truth: bool,
+    block: pl.Expr,
+    min_knots: int = MIN_KNOTS,
 ) -> pl.DataFrame:
     """Return each method's excess per knot over the truth's, against the reference's allowance.
 
@@ -312,12 +366,17 @@ def g1_rows(
         keys: The columns one allowance is pooled within (such as truth, group, regime).
         has_truth: Whether `knots` holds the truth's own rows (`method` "truth"); Test 2 does not,
             and the truth's excess is then zero.
+        block: The expression naming the block of `knots` that the reference's interval resamples
+            whole: the calendar month in Test 1 (the finest block its stored sums allow) and 14
+            days (two weekly runs) in Test 2.
         min_knots: The fewest knots a gated knot hour holds.
 
     Returns:
         One row per key, method, statistic, and knot hour, with `excess`, `allowance`, `n`,
-        `gated`, `excluded` (the reference's pooled excess for the cell, which is the allowance
-        divided by its share, is at or below zero, so the cell is not gated), `passes`,
+        `gated`, `excluded` (the cell is not gated because the reference's pooled excess, which is
+        the allowance divided by its share, is at or below zero or its 95% block-bootstrap
+        interval includes zero), `ref_low` and `ref_high` (that interval), `passes` (the
+        hour-level comparison, a diagnostic only),
         `flattening` (S1 below minus the S1 allowance), and the reported ratio
         `ratio` (Test 1 only: the method's summed excess over the truth's, divided by the truth's
         summed neighbouring change for S1, or summed neighbouring second difference for S2, at
@@ -348,10 +407,32 @@ def g1_rows(
         d1=(pl.col("e1") - pl.col("t1")) / pl.col("n"),
         d2=(pl.col("e2") - pl.col("t2")) / pl.col("n"),
     )
+    references = ["hold", *sorted(set(LINEAR.values()))]
+    by_block = (
+        knots.filter(pl.col("method").is_in(["truth", *references]))
+        .with_columns(block=block)
+        .group_by([*hour, "block", "method"])
+        .agg(
+            e1=(pl.col("change") - pl.col("neighbour_change")).sum(),
+            e2=(pl.col("corner") - pl.col("neighbour_corner")).sum(),
+            n=pl.col("n").sum(),
+        )
+    )
+    if has_truth:
+        truth_blocks = by_block.filter(pl.col("method") == "truth").select(
+            *hour, "block", t1=pl.col("e1"), t2=pl.col("e2")
+        )
+        by_block = by_block.filter(pl.col("method") != "truth").join(
+            truth_blocks, on=[*hour, "block"], how="left"
+        )
+    else:
+        by_block = by_block.with_columns(t1=pl.lit(0.0), t2=pl.lit(0.0))
+    block_frames = by_block.partition_by(keys, as_dict=True)
     rows = []
     for key_values, frame in sums.group_by(keys, maintain_order=True):
         key = dict(zip(keys, key_values, strict=True))
         group = str(key["group"])
+        blocks_here = block_frames.get(tuple(key_values))
 
         def pooled(method: str, column: str, frame: pl.DataFrame = frame) -> float:
             own = frame.filter(
@@ -367,11 +448,30 @@ def g1_rows(
             "S1": S1_SHARE * pooled("hold", "d1"),
             "S2": S2_SHARE * pooled(LINEAR[group], "d2"),
         }
-        # Where a reference's pooled excess is at or below zero (or the reference has no knots),
-        # the reference shows no feature beyond the truth's own to remove, so the cell (truth or
-        # series, group, regime, statistic) is not gated. No gated row then has an allowance that
-        # is not positive, so no factor is infinite.
-        excluded = {statistic: not (value > 0) for statistic, value in allowance.items()}
+        # Where a reference's pooled excess is at or below zero, has no knots, or has a 95%
+        # interval that includes zero, the reference shows no feature beyond the truth's own to
+        # remove, so the cell (truth or series, group, regime, statistic) is not gated. No gated
+        # row then has an allowance that is not positive, so no factor is infinite.
+        gated_here = key["space"] == gated_space(group)
+        interval = {
+            "S1": reference_interval(
+                blocks=blocks_here, method="hold", excess="e1", truth="t1", compute=gated_here
+            ),
+            "S2": reference_interval(
+                blocks=blocks_here,
+                method=LINEAR[group],
+                excess="e2",
+                truth="t2",
+                compute=gated_here,
+            ),
+        }
+        # The cell is gated only where the reference's pooled excess is positive and its 95%
+        # block-bootstrap interval excludes zero, so a reference whose excess is not
+        # distinguishable from zero does not set an allowance.
+        excluded = {
+            statistic: not (allowance[statistic] > 0 and interval[statistic][0] > 0)
+            for statistic in allowance
+        }
         for row in frame.iter_rows(named=True):
             method = row["method"]
             for statistic, column, summed, truth_summed, truth_neighbour in (
@@ -404,6 +504,8 @@ def g1_rows(
                         "ratio": ratio,
                         "gated": gated,
                         "excluded": excluded[statistic],
+                        "ref_low": interval[statistic][0],
+                        "ref_high": interval[statistic][1],
                         "passes": (not gated) or row[column] <= allowance[statistic],
                         "flattening": statistic == "S1" and row[column] < -allowance[statistic],
                     }
@@ -412,7 +514,11 @@ def g1_rows(
 
 
 def report_ungated(*, table: pl.DataFrame, label: str, column: str) -> None:
-    """Print the cells not gated because the reference's excess is at or below zero.
+    """Print the cells not gated, because the reference's excess is not shown to be positive.
+
+    A cell is not gated where the reference's pooled excess is at or below zero, or its 95%
+    block-bootstrap interval includes zero. The table gives the reference's pooled excess per
+    knot (the allowance divided by its share), its interval, and each method's pooled excess.
 
     Args:
         table: The `g1_rows` table of one test.
@@ -425,14 +531,22 @@ def report_ungated(*, table: pl.DataFrame, label: str, column: str) -> None:
         .then(pl.lit("clear_sky_index"))
         .otherwise(pl.lit("unit"))
     )
-    table = table.filter(in_gated_space)
+    table = table.filter(in_gated_space).with_columns(
+        reference_excess=pl.col("allowance")
+        / pl.when(pl.col("statistic") == "S1").then(S1_SHARE).otherwise(S2_SHARE)
+    )
     ungated = table.filter(pl.col("excluded"))
-    print(f"{label}: ungated: reference excess <= 0 (cells and each method's pooled excess)")
+    print(
+        f"{label}: ungated cells: the reference's pooled excess is at or below zero or its 95% "
+        "interval includes zero (cells and each method's pooled excess)"
+    )
     if ungated.height == 0:
         print("none")
     else:
         print(
-            ungated.group_by([*cells, "allowance", "method"])
+            ungated.group_by(
+                [*cells, "reference_excess", "ref_low", "ref_high", "allowance", "method"]
+            )
             .agg(excess=(pl.col("excess") * pl.col("n")).sum() / pl.col("n").sum())
             .sort([*cells, "method"])
         )
@@ -448,22 +562,27 @@ def report_ungated(*, table: pl.DataFrame, label: str, column: str) -> None:
 def g1_summary(
     *, tables: dict[str, tuple[pl.DataFrame, str, dict[str, list[str]]]]
 ) -> pl.DataFrame:
-    """Return G1 per group and method, failing any method left untested somewhere.
+    """Return G1 per group and method, pooled over gated knot hours, failing any untested method.
 
-    A method passes G1 only if every expected (truth or series, regime) of every test holds at
-    least one gated knot hour, across the statistics whose cells are gated, and every gated knot
-    hour passes. A cell whose reference excess is at or below zero is not applicable and counts
-    toward neither condition. Without the first condition a method with no gated knot hour would
-    pass by default.
+    A method passes G1 in one test only if every expected (truth or series, regime) holds at
+    least one gated knot hour, across the statistics whose cells are gated, and the method's
+    excess pooled over its gated knot hours (weighted by knots) is at most the allowance in every
+    cell (truth or series, group, regime, statistic). A cell whose reference excess is not gated is
+    not applicable and counts toward neither condition. Without the first condition a method with
+    no gated knot hour would pass by default. The worst single knot hour is a diagnostic and gates
+    nothing. Where both tests are present, Test 2 decides G1 and Test 1's verdict is reported.
 
     Args:
         tables: Per test label, the `g1_rows` table, the column naming the truth or series, and
             per group the values that column must cover.
 
     Returns:
-        One row per group and method: `gated`, `failing`, `untested` (the uncovered
-        combinations), `worst` (the largest excess over allowance across gated knot hours, whose
-        allowances are all positive), and `G1`.
+        One row per group and method: `gated` (gated knot hours), `failing` (cells whose pooled
+        excess is above the allowance, in the deciding test), `untested` (the uncovered
+        combinations, in the deciding test), `worst` (the largest pooled excess over allowance in
+        the deciding test, whose allowances are all positive), `worst_hour` (the largest single
+        knot hour's excess over allowance in the deciding test, a diagnostic), `G1_Test 1` and
+        `G1_Test 2` (each test's verdict, null where the test is absent), `decided_by`, and `G1`.
     """
     regimes = ("3-hourly", "6-hourly")
     rows = []
@@ -471,9 +590,19 @@ def g1_summary(
         gated = table.filter(pl.col("gated")).with_columns(
             factor=pl.col("excess") / pl.col("allowance")
         )
+        pooled = (
+            gated.group_by("group", "method", column, "regime", "statistic")
+            .agg(
+                pooled=(pl.col("excess") * pl.col("n")).sum() / pl.col("n").sum(),
+                allowance=pl.col("allowance").first(),
+                worst_hour=pl.col("factor").max(),
+            )
+            .with_columns(pooled_factor=pl.col("pooled") / pl.col("allowance"))
+        )
         for (group, method), frame in table.group_by("group", "method"):
             expected = expected_of.get(str(group), [])
             mine = gated.filter((pl.col("group") == group) & (pl.col("method") == method))
+            mine_pooled = pooled.filter((pl.col("group") == group) & (pl.col("method") == method))
             covered = set(mine.select(column, "regime").unique().iter_rows())
             untested = [
                 f"{test}:{value}:{regime}"
@@ -489,22 +618,49 @@ def g1_summary(
                     "method": method,
                     "test": test,
                     "gated": mine.height,
-                    "failing": int((~mine["passes"]).sum()),
+                    "failing": int((mine_pooled["pooled"] > mine_pooled["allowance"]).sum()),
                     "untested": [*missing, *untested],
-                    "worst": float(mine["factor"].max()) if mine.height else math.nan,  # ty: ignore[invalid-argument-type]
+                    "worst": float(mine_pooled["pooled_factor"].max())  # ty: ignore[invalid-argument-type]
+                    if mine_pooled.height
+                    else math.nan,
+                    "worst_hour": float(mine["factor"].max()) if mine.height else math.nan,  # ty: ignore[invalid-argument-type]
                 }
             )
-    summary = (
-        pl.DataFrame(rows)
-        .group_by("group", "method")
-        .agg(
-            gated=pl.col("gated").sum(),
-            failing=pl.col("failing").sum(),
-            untested=pl.col("untested").explode().drop_nulls(),
-            worst=pl.col("worst").max(),
-        )
-        .with_columns(G1=(pl.col("failing") == 0) & (pl.col("untested").list.len() == 0))
+    per_test = pl.DataFrame(rows).with_columns(
+        passes=(pl.col("failing") == 0) & (pl.col("untested").list.len() == 0)
     )
+    deciding = "Test 2" if "Test 2" in tables else "Test 1"
+    summary = (
+        per_test.filter(pl.col("test") == deciding)
+        .select(
+            "group",
+            "method",
+            "gated",
+            "failing",
+            "untested",
+            "worst",
+            "worst_hour",
+            G1=pl.col("passes"),
+            decided_by=pl.lit(deciding),
+        )
+        .join(
+            per_test.filter(pl.col("test") == "Test 1").select(
+                "group", "method", **{"G1_Test 1": pl.col("passes")}
+            ),
+            on=["group", "method"],
+            how="left",
+        )
+    )
+    if "Test 2" in tables:
+        summary = summary.join(
+            per_test.filter(pl.col("test") == "Test 2").select(
+                "group", "method", **{"G1_Test 2": pl.col("passes")}
+            ),
+            on=["group", "method"],
+            how="left",
+        )
+    else:
+        summary = summary.with_columns(**{"G1_Test 2": pl.lit(None, dtype=pl.Boolean)})
     return summary.sort("group", "method")
 
 
@@ -720,11 +876,17 @@ def main() -> None:
         runs = test2["errors"]["run"].n_unique()
         print(f"Test 2 holds {runs} runs at {test2['errors']['site'].n_unique()} points")
 
-    # G1.
+    # G1. Test 2's block is 14 days (two weekly runs) from its first run; Test 1's stored sums are
+    # monthly, so its block is the calendar month.
+    test2_block = (
+        (pl.col("run").str.to_date() - pl.col("run").str.to_date().min()).dt.total_days()
+        // (7 * REFERENCE_BLOCK_RUNS)
+    ).alias("block")
     g1_test1 = g1_rows(
         knots=knots.filter((pl.col("variant") == "all") & is_primary),
         keys=["truth", "group", "regime", "space"],
         has_truth=True,
+        block=pl.col("month"),
         min_knots=min_knots,
     )
     tables: dict[str, tuple[pl.DataFrame, str, dict[str, list[str]]]] = {
@@ -736,12 +898,26 @@ def main() -> None:
             knots=test2["knots"],
             keys=["group", "regime", "series", "space"],
             has_truth=False,
+            block=test2_block,
             min_knots=min_knots,
         )
         tables["Test 2"] = (g1_test2, "series", {g: list(SERIES) for g in truths.GROUPS})
     g1_table = g1_summary(tables=tables)
-    print("G1 per group and method: gated knot hours, failing, untested, worst excess/allowance")
+    print(
+        "G1 per group and method, pooled over gated knot hours (Test 2 decides where it is "
+        "present): gated knot hours, failing cells, untested, worst pooled excess/allowance, and "
+        "the worst single knot hour's excess/allowance (a diagnostic, ungated)"
+    )
     print(g1_table)
+    disagree = g1_table.filter(
+        pl.col("G1_Test 2").is_not_null() & (pl.col("G1_Test 1") != pl.col("G1_Test 2"))
+    )
+    print("G1 where Test 1 and Test 2 disagree (Test 2 decides)")
+    print(
+        disagree.select("group", "method", "G1_Test 1", "G1_Test 2", "G1")
+        if disagree.height
+        else "none"
+    )
     column_of = {"Test 1": "truth", "Test 2": "series"}
     for table, label in ((g1_test1, "Test 1"), (g1_test2, "Test 2")):
         if table is None:
@@ -750,7 +926,11 @@ def main() -> None:
             label,
             table.filter(pl.col("gated"))
             .group_by("group", "space", "method", "statistic")
-            .agg(gated=pl.len(), failing=(~pl.col("passes")).sum(), worst=pl.col("excess").max())
+            .agg(
+                gated=pl.len(),
+                failing_hours=(~pl.col("passes")).sum(),
+                worst=pl.col("excess").max(),
+            )
             .sort("group", "space", "method", "statistic"),
         )
         report_ungated(table=table, label=label, column=column_of[label])
@@ -784,6 +964,7 @@ def main() -> None:
             knots=era5_knots,
             keys=["truth", "group", "regime", "space"],
             has_truth=True,
+            block=pl.col("month"),
             min_knots=min_knots,
         )
         print("ERA5 sensitivity: G1 on Test 1 without the knots at 06, 09, 18, and 21 UTC")
@@ -857,6 +1038,20 @@ def main() -> None:
     print(bound_sums.sort("group", "method"))
     if dew is not None:
         print(dew.sort("method"))
+        print(
+            "Variant, outside the gates: the dew point's bound with the interpolated depression "
+            "floored at zero. Flooring leaves no half-hour with the dew point above the "
+            "temperature, so the share is zero by construction for every method; the unfloored "
+            "share is what the floor removes. The floor's effect on the dew point's errors and "
+            "on S1 and S2 is not stored."
+        )
+        print(
+            dew.with_columns(
+                unfloored_share=pl.col("dew_above") / pl.col("dew_n"),
+                floored_share=pl.lit(0.0),
+                unfloored_below_g3_share=(pl.col("dew_above") / pl.col("dew_n")) < G3_SHARE,
+            ).sort("method")
+        )
     roughness = primary_bounds.group_by("group", "truth", "regime", "method").agg(
         d2=pl.col("sum_abs_d2").sum() / pl.col("n_d2").sum()
     )
@@ -933,6 +1128,9 @@ def main() -> None:
             "method": method,
             "G1": bool(g1_of.get((group, method), {}).get("G1", False)),
             "G1_worst": g1_of.get((group, method), {}).get("worst", math.nan),
+            "G1_worst_hour": g1_of.get((group, method), {}).get("worst_hour", math.nan),
+            "G1_Test 1": g1_of.get((group, method), {}).get("G1_Test 1"),
+            "G1_Test 2": g1_of.get((group, method), {}).get("G1_Test 2"),
             "G2": g2(group, method),
             "G3": g3(group, method),
             "G4": g4(group, method),
@@ -943,7 +1141,10 @@ def main() -> None:
     gate_table = pl.DataFrame(gates).with_columns(
         passes=pl.col("G1") & pl.col("G2") & pl.col("G3") & pl.col("G4")
     )
-    print("Gates (G1_worst: the largest excess over allowance at any gated knot hour)")
+    print(
+        "Gates (G1 is decided by Test 2 where present; G1_worst: the largest pooled excess over "
+        "allowance; G1_worst_hour: the largest single knot hour's, a diagnostic)"
+    )
     print(gate_table)
 
     def gate(group: str, method: str, name: str) -> bool:
@@ -1012,7 +1213,9 @@ def main() -> None:
         return float(rows["share"].mean()) if rows.height else math.inf  # ty: ignore[invalid-argument-type]
 
     def worst_g1(groups: tuple[str, ...], method: str) -> float:
-        return max(float(g1_of.get((g, method), {}).get("worst", math.inf)) for g in groups)
+        """Return the largest pooled G1 factor over `groups`, with a NaN (no gated cell) as inf."""
+        factors = [float(g1_of.get((g, method), {}).get("worst", math.inf)) for g in groups]
+        return max(math.inf if math.isnan(f) else f for f in factors)
 
     recipes: dict[str, str | None] = {}
     basis: dict[str, str] = {}
@@ -1040,26 +1243,40 @@ def main() -> None:
             why = "passes all four gates"
         else:
             # The fallback fixed on 2026-12-04: the method passing G2 to G4 with the smallest
-            # worst-knot-hour G1 excess over allowance, reported with that factor.
+            # pooled G1 excess over allowance (the amendment of 2026-12-04, second, pools over
+            # gated knot hours), reported with that factor. Production is the fallback's own
+            # choice only when no candidate passing G2 to G4 has a smaller factor, and then no
+            # factor is printed.
             fallback = [
                 m
                 for m in passing(group, ("G2", "G3", "G4"))
                 if all(m in passing(g, ("G2", "G3", "G4")) for g in groups)
             ]
-            if fallback:
-                chosen = min(fallback, key=lambda m: (worst_g1(groups, m), SIMPLICITY[m]))
-                why = (
-                    f"fallback: no method passes all four gates; {chosen} passes G2 to G4 and "
-                    f"fails G1 by a factor of {worst_g1(groups, chosen):.2f} at its worst gated "
-                    "knot hour"
-                )
+            candidates = [m for m in fallback if m != PRODUCTION[group]]
+            if not candidates:
+                why = "production kept (every candidate fails G2 to G4)"
             else:
-                why = "none found (production kept)"
+                chosen = min(fallback, key=lambda m: (worst_g1(groups, m), SIMPLICITY[m]))
+                if chosen == PRODUCTION[group]:
+                    why = (
+                        "production kept (no candidate that passes G2 to G4 has a smaller "
+                        "pooled G1 excess than production)"
+                    )
+                    chosen = None
+                else:
+                    pair = (
+                        " (the maximum over the temperature and dew-point groups)"
+                        if len(groups) > 1
+                        else ""
+                    )
+                    why = (
+                        f"fallback: no method passes all four gates; {chosen} passes G2 to G4 "
+                        f"and fails G1 by a factor of {worst_g1(groups, chosen):.2f} in its "
+                        f"worst pooled cell{pair}"
+                    )
         for g in groups:
             recipes[g] = chosen
             basis[g] = why
-    for group in truths.GROUPS:
-        print(f"Recipe, {group}: {recipes[group] or PRODUCTION[group]} ({basis[group]})")
 
     # Test 2: the second family at the short-lead bands, and the conflict check on the recipe.
     conflicts: dict[str, bool] = dict.fromkeys(truths.GROUPS, False)
@@ -1145,6 +1362,14 @@ def main() -> None:
         print("Test 2: S1 and S2 of the ensemble mean in the 0 to 12 h band (the first step)")
         print(first_step.sort("group", "method"))
     print("Conflicts with Test 2:", conflicts)
+    for group in truths.GROUPS:
+        chosen_here = recipes[group] or PRODUCTION[group]
+        gates_here = g1_of.get((group, chosen_here), {})
+        print(
+            f"Recipe, {group}: {chosen_here} ({basis[group]}); G1 by Test 1: "
+            f"{gates_here.get('G1_Test 1')}, by Test 2: {gates_here.get('G1_Test 2')}, decided "
+            f"by {gates_here.get('decided_by')}; Test 2 G2 conflict: {conflicts[group]}"
+        )
 
     # Verdict mapping, first match.
     shortwave_passes = bool(gate_table.filter(pl.col("group") == "shortwave")["passes"].any())

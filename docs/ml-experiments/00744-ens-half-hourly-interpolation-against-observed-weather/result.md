@@ -54,22 +54,30 @@ prediction: >-
 decision_rule: >-
   Fixed before any method is run on data; G1, the instantaneous candidates, and the recipe rule
   amended on 2026-12-04, after smoke-test numbers and before any number of the full run (see
-  "Amendments made after the smoke tests" and "Deviations from the plan"). GATES. G1, smoothness
+  "Amendments made after the smoke tests", "G1 pooled against pooled", and "Deviations from the
+  plan"). GATES. G1, smoothness
   (point estimates, in each step regime): S1, the step excess, and S2, the corner excess, are each a
   method's mean excess per knot over the truth's mean excess at the same knots, in the variable's
   unit. The allowance is 10% of the step-hold reference's S1, or 25% of the linear reference's S2,
   each pooled over every knot of the reference's own knot set (the hold's window edges; the linear
   reference's joins), per truth (Test 1) or series (Test 2), group, and regime. A method passes when
-  its S1 and S2 are at most the allowance at every knot hour of the method's own joins and of
-  production's joins that holds at least 200 knots; other knot hours are reported, not gated. G1 is
+  its S1 and S2, each pooled over its gated knot hours (the knot hours of the method's own joins
+  and of production's joins that hold at least 200 knots, weighted by knots), are at most the
+  allowance in every cell (truth or series, group, regime, statistic) (the pooled rule, amended on
+  2026-12-04 after the smoke numbers had been seen: it replaces a comparison of every single knot
+  hour with the pooled allowance). The worst single knot hour's excess over allowance is printed for
+  every method as a diagnostic and gates nothing. Other knot hours are reported, not gated. G1 is
   checked on Test 1 at each truth's own resolution, and on Test 2's half-hourly ensemble mean,
   ensemble standard deviation, and member 0, where the truth's excess is taken as zero. Every method
-  is gated, the two references included. Where a reference's pooled excess for a cell (truth or
-  series, group, regime, statistic) is at or below zero, the reference shows no feature beyond the
-  truth's own to remove, so the cell is not gated, is counted as not applicable, and is printed in
-  its own table with each method's excess; G1 then needs at least one gated cell per truth or
-  series and regime across the remaining statistics (amended on 2026-12-04, after the smoke value
-  was seen). Shortwave's S1 and S2 are gated on the clear-sky index, at
+  is gated, the two references included. A cell (truth or series, group, regime, statistic) is
+  gated only if the reference's pooled excess is positive and its 95% block-bootstrap interval
+  excludes zero (blocks of calendar months in Test 1, whose stored sums are monthly, and of 14 days
+  in Test 2). Otherwise the reference shows no feature beyond the truth's own to remove, so the
+  cell is not gated, is counted as not applicable, and is printed in its own table with each
+  method's excess; G1 then needs at least one gated cell per truth or series and regime across the
+  remaining statistics (amended on 2026-12-04, after the smoke value was seen). Where Test 1 and
+  Test 2 disagree on G1, Test 2, which uses real forecasts, decides, and the report prints both
+  results and which one decided. Shortwave's S1 and S2 are gated on the clear-sky index, at
   knots where the sun is at least 10 degrees above the horizon at every half-hour of the knot's
   stencil; shortwave in W/m2 is reported, not gated, in daylight (window clear-sky mean at least 20
   W/m2). Precipitation is checked only at knots inside wet stretches (runs of windows each with a
@@ -101,11 +109,13 @@ decision_rule: >-
   passing G1, G2, and G3, the method with the smallest window-mean error wins. Temperature and dew
   point take one method between them, applied to temperature and to the dew-point depression, and
   that method must pass the gates of both groups. If no method passes all four gates, the
-  recommended method is the one passing G2, G3, and G4 with the smallest worst-knot-hour G1 excess
-  over allowance, reported with the factor by which it fails G1, and the group caps the verdict at
-  partly supported; only if no method passes G2, G3, and G4 is the group's recipe "none found" and
-  production's method kept for step 2. Test 2 confirms: if the lower end of the Bonferroni interval
-  of the recipe's mean absolute error minus production's, at either short-lead band, is above +1% of
+  recommended method is the one passing G2, G3, and G4 with the smallest pooled G1 excess over
+  allowance, reported with the factor by which it fails G1 (for the temperature and dew-point pair,
+  the maximum over the two groups), and the group caps the verdict at partly supported; if no
+  candidate passes G2, G3, and G4, or none has a smaller factor than production's, production's
+  method is kept for step 2 and no factor is printed. Test 2 confirms: if the lower end of the
+  Bonferroni interval of the recipe's mean absolute error minus production's, at either short-lead
+  band, is above +1% of
   production's against the group's first primary truth, the group is marked "conflict" and goes to
   the maintainer. Primary truths: shortwave, CAMS hourly and SARAH-3 half-hourly (15-minute CAMS
   replaces SARAH-3 if it lands before the run, and SARAH-3 becomes secondary); longwave,
@@ -481,11 +491,12 @@ those.
 **Each group's recipe must pass four gates, and the full rule, with every threshold, is in the
 `decision_rule` field above.**
 
-- **G1, smoothness.** At every gated knot hour, S1 is at most 10% of the step-hold reference's
-  excess over the truth, and S2 at most 25% of the linear reference's, each reference's excess
-  pooled over the reference's own joins. A cell whose reference excess is at or below zero is not
-  gated. Test 2 checks the ensemble mean, the ensemble spread, and
-  member 0.
+- **G1, smoothness.** S1, pooled over the method's gated knot hours, is at most 10% of the
+  step-hold reference's excess over the truth, and S2 at most 25% of the linear reference's, each
+  reference's excess pooled over the reference's own joins ("G1 pooled against pooled" gives the
+  rule). A cell whose reference excess is at or below zero, or whose 95% interval includes zero,
+  is not gated. Test 2 checks the ensemble mean, the ensemble spread, and member 0, and decides G1
+  where it disagrees with Test 1.
 - **G2, accuracy.** On Test 1, against each primary truth and in each regime, the method is not
   worse than production's by 1% of production's mean absolute error, judged by the upper end of a
   Bonferroni interval.
@@ -591,13 +602,52 @@ G1 stays as written, and the plan makes no prediction for IN-C.
 - **No new longwave method.** A mean-preserving method with a continuous second derivative for
   longwave would be SW-S's construction applied to longwave, and LW-S is already that construction.
 - **The fallback.** If no method passes all four gates in a group, the recommended method is the one
-  passing G2, G3, and G4 with the smallest worst-knot-hour G1 excess over allowance, and the report
-  gives the factor by which that method fails G1. The verdict is then at most partly supported. The
-  report prints "none found (production kept)" only if no method passes G2, G3, and G4.
+  passing G2, G3, and G4 with the smallest pooled G1 excess over allowance, and the report gives the
+  factor by which that method fails G1. The verdict is then at most partly supported. Where the
+  fallback is production, or no candidate passes G2, G3, and G4, the report prints "production kept"
+  with its reason and no factor.
 - **No method passes G1 untested.** A method passes G1 only if every primary truth of Test 1 and
   every series of Test 2 holds at least one gated knot hour in each regime, across the statistics
   whose cells are gated (see "The no-clamp case"). Without this condition, a method whose knot
   hours all fell below 200 knots would pass by default.
+
+### G1 pooled against pooled
+
+**On 2026-12-04, before any number of the full run and after the smoke numbers had been seen, the
+maintainer's delegate changed the G1 test from "every gated knot hour is at most the allowance" to
+"the excess pooled over the gated knot hours is at most the allowance".** The third Opus code review
+found that the earlier test compares a single knot hour's excess with an allowance that is a mean
+over every knot hour of the reference, so a method fails if it is bad at one hour even when it is
+good on average. The review's check: IN-C's S2 excess is at most 0.31 of IN-L's at every knot hour,
+yet IN-C fails at its worst hour, because that hour lies above the pooled mean that sets the
+allowance. The smoke numbers (interim, 3 months of Test 1 and 12 runs of Test 2) had been seen when
+the decision was made, and the rule was fixed before the full run's tables were read.
+
+- **The pooled test.** For each method, truth or series, group, regime, and statistic, the method's
+  excess is the knot-weighted mean over its gated knot hours (those of its own joins and of
+  production's joins that hold at least 200 knots). The method passes the cell if the pooled excess
+  is at most the allowance, 10% of the hold's pooled S1 or 25% of the linear reference's pooled S2.
+  A method passes G1 in a test if it passes every cell and holds no untested truth or series and
+  regime.
+- **The worst knot hour.** The largest single knot hour's excess over allowance is printed for every
+  method as a diagnostic, `worst_hour`, and gates nothing. The fallback's factor is the largest
+  pooled excess over allowance, the same quantity the gate uses.
+- **A continuous ungated rule.** A cell is gated for a statistic only if the reference's pooled
+  excess is positive and its 95% block-bootstrap interval excludes zero. Test 1's stored sums are
+  monthly, so its blocks are calendar months, the finest block that the stored sums allow; Test 2's
+  blocks are 14 days (two weekly runs). Each interval uses 10,000 resamples of the block totals
+  with the same routine as the planned contrasts. A cell that fails the rule is reported in the
+  ungated table with the reference's pooled excess and interval, and counts as not applicable.
+- **Test 2 decides.** Test 2 uses real forecasts and needs no truth, so it decides G1 where it
+  disagrees with Test 1. The report prints each method's G1 in both tests, lists the methods on
+  which they disagree, and prints on each recipe line both results and which test decided.
+- **The dew point above the temperature.** A method whose interpolant can overshoot (a cubic spline
+  or modified Akima, unlike PCHIP) can take the dew-point depression below zero between stamps, and
+  so put the dew point above the temperature. G3 for the dew point therefore fails by construction
+  for any such non-monotone method. The report also prints, outside the gates, the
+  bound with the interpolated depression floored at zero, which leaves no half-hour with the dew
+  point above the temperature. The floor's effect on the dew point's errors and on S1 and S2 is not
+  stored, so the variant is not gated.
 
 **The planned contrasts are the 46 comparisons of a candidate with production that the algebra has
 not already settled.** Shortwave has 12 (SW-H, SW-S, and SW-R, in two regimes, against two truths),
@@ -651,6 +701,14 @@ inputs and forecasts with, and fixtures for a port.**
 - **Fixtures.** This experiment stores no fixture arrays. Every method in `e00744_interp.py` is a
   deterministic function of one run's arrays, so a port to production can draw its own fixtures
   from any stored ENS run and show that the port reproduces the recipe.
+- **When the verdict is refuted, or a group's recipe came from the fallback.** If no shortwave
+  method passes all four gates, the verdict is refuted, and step 2 receives the diagnostics, the
+  module, and the table of every method's gate results, but no recommended shortwave recipe;
+  production's shortwave method stays, and the maintainer decides what follows. For a group whose
+  recipe came from the fallback, step 2 receives the method with its G1 factor and the gates it
+  passed, labelled as a fallback, and for a group where production was kept, production's method
+  with the reason. Step 2 treats a fallback recipe as a candidate to test, not as a finding that the
+  steps are removed.
 - **What step 2 must fix before it fits anything.** Its non-inferiority margin on each forecast's
   skill, its seed count (experiment 743 found ten seeds per arm the minimum for solar network PLP),
   and its output-level step statistic: experiment 742's edge excess, on the median and on the q05
@@ -851,6 +909,8 @@ D3), scored with `e00744_size.py` under the amended G1 rule.
   spline (LW-S) is local to a few windows, and PR-M to one wet stretch, so a chunk gives the same
   values as one long series. The smoke test measured the margin: with 5 days instead of 2, LW-S's
   daily mean absolute error changed by at most 1e-4 W/m², and PR-M's and LW-P's did not change.
+  The third code review measured the same margin for IN-C, whose spline is global within a chunk:
+  with 5 days instead of 2, IN-C's rebuilt temperature changed by at most 1.1e-5 °C.
   The chunked series has no lead time, so the two diagnostics outside the gates that the plan built
   from pseudo-runs (the switch at 144 h and the first step from lead 0) are not computed in Test 1.
   Test 2 reports the first step in its 0 to 12 h lead band, from real runs.
@@ -909,9 +969,18 @@ D3), scored with `e00744_size.py` under the amended G1 rule.
   2026-12-04, after the smoke test showed IN-H and IN-A failing S2 and before any number of the
   full run; "Amendments made after the smoke tests" gives the reasons.
 - **A group with no method passing all four gates gets a fallback recommendation, not "none
-  found".** The fallback names the method passing G2, G3, and G4 with the smallest G1 excess over
-  allowance, and caps the verdict at partly supported. The plan kept production's method in that
-  case.
+  found".** The fallback names the method passing G2, G3, and G4 with the smallest pooled G1 excess
+  over allowance, and caps the verdict at partly supported. The plan kept production's method in
+  that case.
+- **G1 compares the excess pooled over a method's gated knot hours with the allowance, not every
+  knot hour with it, and Test 2 decides where the tests disagree.** The maintainer's delegate
+  decided this on 2026-12-04, before any number of the full run and after the smoke numbers had
+  been seen, because a worst-hour test fails any method that is above average at one hour. The
+  worst hour is printed as a diagnostic. A cell is also gated only if the reference's pooled excess
+  is positive with a 95% block-bootstrap interval that excludes zero (calendar-month blocks in
+  Test 1, whose stored sums are monthly, and 14-day blocks in Test 2). The dew point's bound with
+  the depression floored at zero is reported outside the gates. "G1 pooled against pooled" gives
+  the rule.
 - **A method passes G1 only if every primary truth and series holds a gated knot hour in each
   regime, across the statistics that are gated.** The plan did not say what a method with no gated
   knot hour scores.
