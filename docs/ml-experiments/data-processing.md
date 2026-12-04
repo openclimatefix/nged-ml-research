@@ -598,7 +598,7 @@ has had its reviews.
 
 **Do not expect an ECMWF ENS average over a GSP's region to differ from the cell over the GSP.**
 *Applies to: experiments.* Over regions of about 1,900 square km, the midday shortwave anomaly
-averaged over the region correlated 0.995 to 0.999 with the cell over the GSP's map point 16 to 26
+averaged over the region correlated 0.994 to 0.999 with the cell over the GSP's map point 16 to 26
 km away, at every lead ([experiment 749](00749-gsp-weather-over-the-served-area/result.md)). The
 evidence is the two GSPs, 2025-11 to 2026-06. The confidence is medium, and the entry is provisional
 until the experiment has had its reviews.

@@ -86,7 +86,7 @@ headline: >-
   Midday ENS shortwave averaged over the NESO region correlated 0.9995 with the home cell at
   Bicker Fen (series 28) and 0.9991 at Walpole (series 27), above the pre-registered 0.995 stop
   limit, so arms A and P were not fitted. Post hoc, after removing the month-by-half-hour cycle,
-  the correlation was still 0.995 to 0.999 at every lead, and the area mean tracked PV_Live's solar
+  the correlation was still 0.994 to 0.999 at every lead, and the area mean tracked PV_Live's solar
   anomaly no better than the home cell (0.800 against 0.798 at Bicker Fen, 0.801 against 0.791 at
   Walpole, on lead day 0). Interim, with PV_Live values known only after the event: arm R's midday
   error moved by -0.75 MW (95% interval -0.91 to -0.62) at Bicker Fen and -1.61 MW (-1.82 to -1.39)
@@ -108,7 +108,7 @@ take_home_message: >-
 advice:
   - >-
     Do not average the ECMWF ENS over a GSP's area to sharpen the weather input: over regions of
-    about 1,900 square km the midday shortwave anomaly correlated 0.995 to 0.999 with the GSP's own
+    about 1,900 square km the midday shortwave anomaly correlated 0.994 to 0.999 with the GSP's own
     cell (post hoc check).
   - >-
     State a similarity stop rule on anomalies with the daily and seasonal cycle removed, not on raw
@@ -168,7 +168,7 @@ were not fitted, and no CRPS contrast exists.
 **Post hoc, the similarity survives removing the cycles.** The raw correlation carries the daily
 and seasonal cycle, which overstates how alike the two series are. A check written after the rule
 fired removes each GSP's month-by-half-hour mean. On origins from 2025-11 to valid times before
-2026-07-01, the anomaly correlation was 0.995 to 0.999 at every lead day, and the root-mean-square
+2026-07-01, the anomaly correlation was 0.994 to 0.999 at every lead day, and the root-mean-square
 gap was 4 to 13 W per square metre against an anomaly standard deviation of 60 to 115. Against
 PV_Live's solar anomaly on lead day 0, the area mean correlated 0.800 and the home cell 0.798 at
 Bicker Fen; at Walpole, 0.801 and 0.791. The rule was not loosened.
