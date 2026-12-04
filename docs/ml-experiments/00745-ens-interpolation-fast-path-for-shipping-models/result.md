@@ -4,8 +4,9 @@ slug: ens-interpolation-fast-path-for-shipping-models
 title: >-
   Do the five forecasts that ship to production before mid-December read ECMWF ENS weather that is
   interpolated in time by production's own methods, with nothing held flat inside a weather window,
-  and can the solar forecast be moved onto those methods without losing skill or showing visible
-  steps?
+  can the solar forecast be moved onto those methods without losing skill or showing visible
+  steps, and can a smooth interpolation of the wind components remove the wind forecast's corners
+  without losing skill?
 theme: production-reference-and-best-guess
 also_relevant_to:
   - generator-forecasting
@@ -18,7 +19,8 @@ size: >-
   hypothesis: production's methods exactly (chosen), or experiment 742's arm IX, whose longwave and
   precipitation follow other rules; a secondary arm separates the one change that is not an
   interpolation (the daylight rule). (3) Spans code from experiments 666, 742, 743, 48, 397, 415,
-  and 633, and production's `ml_core` at the pinned commit. (4) Touches no serving path and no
+  and 633, and production's `ml_core` at the pinned commit; adds a wind refit with a new
+  interpolation of the wind components. (4) Touches no serving path and no
   degradation rule. (5) Changes no contract. Reviews: an Opus plan review (the result decides what
   ships), a second Opus review of the revised plan, a Sonnet code review and a smoke test before
   the first fit, a Sonnet review of the write-up against the printed reports, an audit if a trigger
@@ -31,7 +33,11 @@ hypothesis: >-
   daylight rule flat inside each window; rebuilding every input with production's upsampler, with
   the daylight rule set at each half-hour's own sun position, and refitting with twenty seeds
   removes the window-edge steps from the served twenty-seed mean forecast without a loss of
-  daylight CRPS of M or more, where M is an absolute margin fixed before any fit.
+  daylight CRPS of M or more, where M = 0.03 points of capacity, fixed before any fit. Wind
+  network S bends at every ENS stamp because production interpolates the wind components linearly;
+  rebuilding its member inputs with a piecewise cubic Hermite interpolating polynomial (PCHIP) of
+  each member's wind components through the stamps, wind speed derived after, removes the corners
+  at the stamps without a loss of CRPS of M or more.
 prediction: >-
   Written before any solar fit. (1) Classification: the four forecasts are class (a), the solar
   forecast class (b); the input checks and the step measurement below already support the first
@@ -46,16 +52,21 @@ prediction: >-
   95% half-width near 0.018 points. (4) The placebo (C20's seeds 100 to 109 against 110 to 119)
   lies within its own interval of zero. (5) Predicted verdict: `supported` if the maintainer picks
   M = 0.03 or 0.05 points of capacity; `inconclusive` is about as likely as `supported` if M =
-  0.02.
+  0.02. Written after the maintainer chose M = 0.03, before any fit: (6) Wind: WS20 minus WC20 in
+  overall CRPS is about 0.00 points of capacity (range -0.03 to +0.02); WS20's corner excess Ef_K at
+  the stamps at q50, 3-hourly, falls from about 0.56 points to below 0.1, its step excess stays
+  below the visibility floor, and the predicted verdict is `supported`. (7) Seed count: the CRPS
+  gain from 5 to 20 seeds is under 0.01 points of capacity for both technologies, and its interval
+  includes zero, so the recommended seed count is 3 or 5.
 decision_rule: >-
   Headline rows are daylight half-hours (sun above the horizon at the half-hour's midpoint) with a
   valid time from 2025-11-01 to before 2026-07-01. The estimand is the served forecast: the mean of
   the seeds' quantiles, level by level, sorted, then the night clamp, exported in the layout of
   `solar.parquet`. Arms: C20 (experiment 666's recipe, seeds 100 to 119), PM20 (production's
   methods, seeds 100 to 119; the headline), and PMw10 (production's interpolation with experiment
-  666's window-mean daylight rule, seeds 100 to 109; secondary). Margin: M is an absolute margin in
-  points of capacity of overall daylight CRPS, PENDING THE MAINTAINER'S CHOICE among 0.02, 0.03, and
-  0.05; no fit starts until the chosen value is written here. Deciding contrast: D = PM20 - C20 in
+  666's window-mean daylight rule, seeds 100 to 109; secondary). Margin: M = 0.03 points of
+  capacity of overall daylight CRPS, absolute, chosen by the maintainer on 2026-12-04 before any
+  fit. Deciding contrast: D = PM20 - C20 in
   overall daylight CRPS, tested alone and one-sided at 95%. Interval: 2,000 seed draws, each taking
   twenty seed indices with replacement, the same indices in both arms, and averaging each arm's
   drawn seeds into a served forecast; per-block CRPS sums stored per draw; 40,000 resamples, each
@@ -91,38 +102,199 @@ decision_rule: >-
   extension, so the decision has one look. The deliverable is PM20's export if the verdict is
   `supported` or `partly supported`; otherwise experiment 742's arm IX file stays the smooth copy
   and the maintainer decides. Months 2026-07 to 2026-10 (by origin) are fitted and exported but
-  descriptive only. Every number before the final scoring is interim.
+  descriptive only. Every number before the final scoring is interim. WIND, the same machinery with
+  these differences: arms WC20 (experiment 666's wind recipe, member inputs rebuilt with
+  production's upsampler, seeds 100 to 119) and WS20 (the same with each member's 10 m and 100 m
+  wind components interpolated by PCHIP through the stamps, speed and direction derived after,
+  seeds 100 to 119); experiment 666's 12 monthly refits; headline rows are every half-hour with a
+  valid time from 2025-11-01 to before 2026-07-01, with experiment 210's idle mask, as experiment
+  666 scores wind; deciding contrast WS20 - WC20 in overall CRPS, one-sided 95%, against the same
+  M = 0.03 points of capacity, unscaled because wind is scored in the same unit (points of
+  capacity); secondary contrasts and placebo as for solar. Wind corner gate, for each of q05, q50,
+  and q95 and each lead regime: WS20's edge corner excess Ef_K_edge at most 25% of WC20's plus the
+  floor, and its largest Ef_K at one stamp at most 25% of WC20's largest plus the floor; and WS20's
+  edge step excess Ef_S_edge at most WC20's plus the floor (the smooth arm may not add steps). The
+  floor is built as for solar. The verdict mapping is solar's, with the corner gate in place of the
+  step gate and no attribution clause. SEED COUNT, descriptive, no new fits: for each arm with
+  twenty seeds, the CRPS of the k-seed served forecast for k = 1, 3, 5, 10, and 20, each k below 20
+  averaged over 50 random subsets of k positions within each of the 2,000 seed draws, with the
+  14-day block resampling of the deciding contrast; the gain from k to the next size up with a
+  two-sided 95% interval; and Ef_S_edge and Ef_K_edge per k. Rule, per technology, on the arm that
+  would ship: twenty seeds are recommended only if the gain from 5 to 20 seeds has an interval that
+  excludes zero on the better side; otherwise the recommendation is the smallest k in (1, 3, 5, 10)
+  whose gain from k to the next size up has an interval that includes zero.
 benchmark: >-
   Arm C20 (experiment 666's recipe refitted with twenty fresh seeds on inputs rebuilt from today's
   ENS store); experiment 666's stored `solar.parquet` and experiment 742's arm IX file
   (`solar_smooth_weather_inputs.parquet`) as references; and the climatology that experiment 742's
   scorer builds, for the skill score of every file. For the four class (a) forecasts, the benchmark
   of the step measurement is the forecast's own control clock times, with observed power on the
-  same rows beside it.
+  same rows beside it. For wind, arm WC20, with experiment 666's stored `wind.parquet` as a
+  reference.
 row_set_id: year_backtest_2025-11_to_2026-10_v1
 metric: >-
   Daylight CRPS (11-level quantile score) and normalised MAE of the median, in points of capacity,
   by lead band (days 1, 2-3, 4-7, 8-14); q05-q95 coverage; tail shares above q99 and below q01;
   skill score against climatology; the step statistic S, experiment 742's step excess J, and the
   corner excess K of q05, q50, and q95 by knot clock time and lead regime, each as an excess over
-  the control clock times, beside observed power's.
+  the control clock times, beside observed power's. Wind: overall CRPS over all half-hours, by
+  lead band, with the same tails, coverage, and statistics.
 ---
 
-**Status: planned; the solar margin M awaits the maintainer.** We are asking whether the five
-forecasts that ship to production before mid-December read their weather forecast in a way that
-has no artificial jumps. The weather forecast is the ensemble of the European Centre for
-Medium-Range Weather Forecasts (ECMWF ENS), which gives each weather variable once every 3 hours up
-to 144 hours ahead and once every 6 hours after. Each forecast needs weather for every half-hour,
-so the 3-hourly figures have to be spread over the half-hours. Holding each figure flat over its
-3-hour window makes the power forecast jump where two windows meet, which an expert reader sees at
-once and does not believe. Production has its own way of spreading the figures, which interpolates
-every variable in time. This plan checks which of the five forecasts already use production's way,
-measures the jumps and bends in all five stored backtests, and plans a refit of the one forecast
-that does not, the solar forecast. Three checks that fit nothing have run already. Four of the five
-forecasts read weather identical, to the last bit, to a rebuild with production's code. Only the
-solar forecast steps at the window edges by more than 0.1 points of capacity on average. And the
-band calibration of the calibrated backtest copies adds steps of its own where its lead bands
-change.
+**Status: planned; the maintainer's decisions are recorded, and fits wait for the script review.**
+We are asking whether the five forecasts that ship to production before mid-December read their
+weather forecast in a way that has no artificial jumps. The weather forecast is the ensemble of the
+European Centre for Medium-Range Weather Forecasts (ECMWF ENS), which gives each weather variable
+once every 3 hours up to 144 hours ahead and once every 6 hours after. Each forecast needs weather
+for every half-hour, so the 3-hourly figures have to be spread over the half-hours. Holding each
+figure flat over its 3-hour window makes the power forecast jump where two windows meet, which an
+expert reader sees at once and does not believe. Production has its own way of spreading the
+figures, which interpolates every variable in time. This plan checks which of the five forecasts
+already use production's way, measures the jumps and bends in all five stored backtests, and plans a
+refit of the one forecast that does not, the solar forecast. A second refit smooths the wind
+forecast, whose bends at the ENS stamps the maintainer judged not acceptable for the first release.
+Three checks that fit nothing have run already. Four of the five forecasts read weather identical,
+to the last bit, to a rebuild with production's code. Only the solar forecast steps at the window
+edges by more than 0.1 points of capacity on average. And the band calibration of the calibrated
+backtest copies adds steps of its own where its lead bands change.
+
+## Decisions made before any fit
+
+**The maintainer made four decisions on 2026-12-04, before any fit, and this plan is amended to
+carry them out.** Every fit still waits for the Opus review of the scripts and its fixes.
+
+1. **Margin.** M = 0.03 points of capacity of overall daylight CRPS, absolute, for the solar
+   contrast. With twenty seeds per arm, a solar forecast whose skill is truly unchanged comes out
+   `supported` with probability 0.86 and `inconclusive` with probability 0.14.
+2. **Visibility floor.** 0.1 points of capacity, accepted as proposed.
+3. **Seed count.** Production serves twenty seeds for solar only if twenty clearly beat fewer. A
+   seed-count curve, from the twenty seeds each arm already has, decides the recommendation by the
+   rule in the front matter. The section on the seed-count curve below gives the method.
+4. **Wind corners.** The corners of wind network S are not acceptable for the first release. A wind
+   arm that interpolates each member's wind components smoothly through the stamps is added, and it
+   faces the same margin M = 0.03.
+
+**Example time series plots are part of the write-up, with the example days chosen by a rule
+written now.** The maintainer asked for enough plots that a reader can judge by eye how smooth each
+recipe's forecast is against observed power. The section on example plots below gives the rule and
+the set of plots.
+
+## The plan for the wind forecast
+
+**Arm WS20 interpolates each ensemble member's wind components with a monotone cubic through the
+stamps, then derives speed and direction.** Production interpolates the wind components linearly
+between stamps, so the slope of every member's wind speed changes at each stamp, and the slope of
+the forecast power changes with it. A piecewise cubic Hermite interpolating polynomial (PCHIP) has a
+continuous first derivative, so the slope does not change at a stamp, and PCHIP does not overshoot
+between two stamps. The steps of the wind arm are:
+
+- **Stamp values.** For each run and member, the stamp values of the 10 m and 100 m wind speed and
+  direction come from the stored member rows, where the half-hourly value at a stamp equals the
+  ENS value. They are converted to the components u = speed x sin(direction) and v = speed x
+  cos(direction). Experiment 615's member folder is empty, so the runs from 2025-06-17 to
+  2026-06-15 are rebuilt from the ENS store with experiment 666's `build_run` first.
+- **Interpolation.** One function, `interpolate_components`, takes one member's stamp times and
+  component values and returns the half-hourly values. Arm WS20 implements the function with PCHIP;
+  arm WC20 implements it with production's linear rule. If [experiment
+  744](../00744-ens-half-hourly-interpolation-against-observed-weather/result.md) (choosing an
+  interpolation per variable against observed weather) picks another method for wind, a third
+  implementation of that one function is the only code that changes.
+- **The 144-hour switch.** The stamps are 3-hourly to 144 hours after the 00Z run and 6-hourly
+  after. PCHIP runs over the whole uneven stamp grid of a run at once, so the curve stays smooth
+  through the switch, and its slope at each stamp is set from the actual spacing on each side.
+- **Derived inputs.** Speed is the length of the interpolated (u, v), and direction comes from its
+  angle; the physics-lite power and the member summaries follow as in experiment 666. Temperature
+  stays on production's linear rule, so the two arms differ only in the wind components.
+- **Unchanged.** Experiment 666's wind network S, its 12 monthly refits, 40 epochs, 62-day stopping
+  window, optimiser, and idle mask.
+
+**Arm WC20 rebuilds experiment 666's inputs with the same code path, so the two arms share every
+step but the interpolation.** Phase W1 checks that WC20's rebuilt summaries equal experiment 666's
+stored summaries to 1e-6, as phase W0 did for three runs.
+
+**The wind margin is the solar margin unscaled, because both are scored in points of capacity.**
+Wind's overall CRPS is about 4.36 points of capacity, so M = 0.03 is 0.7% of it, against 1.1% of
+solar's daylight CRPS. The wind test is therefore stricter in relative terms.
+
+**Twenty seeds per wind arm give a chance of `supported` similar to solar's, by a rough sizing.**
+No stored wind contrast exists, so `e00745_wind_power.py` measured the seed noise of each recipe's
+three-seed export from experiment 666's three stored seeds (all 27 ordered draws), then scaled the
+wind figure by the ratio between experiment 743's measured solar standard error and the same
+three-seed estimate for solar (a factor of 2.37, which carries the block part). The seed standard
+deviation of the three-seed export's CRPS is 0.0076 points for wind and 0.0078 for solar. Three
+seeds give that variance only two degrees of freedom, so the table is a sizing, not a measurement
+(`wind_power_report.txt`).
+
+| Seeds per wind arm | Standard error | One-sided 95% half-width | P(supported), true change 0 | P(supported), true change +0.01 |
+|---:|---:|---:|---:|---:|
+| 10 | 0.0139 | 0.0229 | 0.69 | 0.42 |
+| 20 | 0.0099 | 0.0162 | 0.92 | 0.65 |
+| 30 | 0.0080 | 0.0132 | 0.98 | 0.80 |
+
+**The wind gate tests corners, and also checks that the smooth arm adds no steps.** WS20's corner
+excess Ef_K at the stamps may keep at most 25% of WC20's plus the floor, at q05, q50, and q95 in
+each regime, and so may its largest corner at one stamp. A limit of 25%, looser than solar's 10%,
+allows for the slope changes that real weather puts at some stamps. WS20's step excess may not
+exceed WC20's by more than the floor. The page also reports the change of slope against the mean
+half-hourly change (2K/L), which is 1.74 for experiment 666's wind file in the 3-hourly regime.
+
+## The seed-count curve
+
+**Each arm's twenty seeds give the curve of skill against seed count with no new fits.** For each
+of the 2,000 seed draws of the deciding interval, the scorer averages 50 random subsets of k
+positions of the drawn indices into k-seed served forecasts, for k = 1, 3, 5, and 10, and keeps the
+mean per-block CRPS sums; k = 20 is the draw itself. Pairing each seed draw with the 14-day block
+draws gives a two-sided 95% interval on the gain from each size to the next. The page reports the
+curve for every twenty-seed arm (C20, PM20, WC20, and WS20), with the step excess Ef_S_edge and the
+corner excess Ef_K_edge of each k-seed forecast, because averaging fewer seeds may leave a forecast
+rougher.
+
+**The recommendation applies to the arm that would ship, by a rule fixed now.** Twenty seeds are
+recommended only if the gain from 5 to 20 seeds has an interval wholly on the side of twenty.
+Otherwise the recommendation is the smallest k in 1, 3, 5, and 10 whose gain from k to the next
+size up has an interval that includes zero: adding seeds beyond that k is not shown to help.
+
+## Example plots
+
+**The example days are chosen by a rule written before any fit, from observed power and the ENS
+forecast only.** `e00745_example_days.py` applies the rule and writes the chosen farm-days to a
+private file. Only farm-days with every half-hour observed, and for wind none in experiment 210's
+idle mask, are eligible, from 2025-11-01 to 2026-10-31. Seasons are December to February, March to
+May, June to August, and September to November. Ties go to the earliest day, and a farm-day already
+chosen is skipped in favour of the next candidate.
+
+- **Solar, 12 days.** For each season, one clear day (the highest daily clear-sky index, which is
+  observed energy over pvlib's clear-sky energy at the farm), one cloudy day (the lowest clear-sky
+  index of at least 0.05, to leave out outages), and one broken-cloud day (the largest mean absolute
+  half-hourly change in daylight, among days with a clear-sky index from 0.3 to 0.7).
+- **Wind, 8 days.** One ramp up and one ramp down (the largest rise and fall of the 6-hour rolling
+  mean of observed power within a day); one frontal passage (the largest 6-hour change in the
+  ensemble-mean 100 m wind direction at leads of 24 to 48 hours, with an ensemble-mean 100 m speed
+  of at least 6 m/s); one calm spell (the lowest daily mean of observed power); and, for each
+  season, the day whose daily mean of observed power is closest to that season's median.
+
+**Every example shows each arm's forecast and observed power at half-hourly resolution.**
+
+- **Example days.** For each example day, the day-ahead forecast (the 12:00 UTC origin of the day
+  before) of every arm: q50 as a line, the q10 to q90 band as a shade, and observed power as a black
+  line. Solar shows arms C20, PM20, and PMw10, with experiment 666's stored file; wind shows arms
+  WC20 and WS20.
+- **Zoomed panels.** For each example day, 12 hours around 12:00 UTC (which holds the 09:00,
+  12:00, and 15:00 UTC edges for solar and five stamps for wind), with the stamps marked and every
+  half-hour drawn as a point. For wind, one more zoomed panel lies in the 6-hourly regime.
+- **Full horizon.** One forecast per technology over all 14 days, from the origin of the first solar
+  clear day and of the wind frontal passage, with the 144-hour switch marked.
+- **Weather inputs.** For solar, the ensemble-mean shortwave of arm C (clear-sky index held flat)
+  beside arm PM's (production's upsampler) on the clear and broken-cloud days of one season. For
+  wind, the ensemble-mean 100 m speed of arm WC (linear components) beside arm WS's (PCHIP) on the
+  frontal-passage day.
+
+**The plots identify no generator.** The solar farms are labelled A to F and the wind farms A to C,
+by a private mapping. Power is per unit of capacity. The axes carry hours of the day or days after
+the origin, never a calendar date, and the surrounding text names only the season, month, and year.
+Every mark sets `aria=False`. Colours come from `plotting.ocf_theme` and are checked with the
+`dataviz` skill's palette check. Every SVG is run through `npx svgo@4 --multipass --precision=1
+--final-newline`.
 
 ## Which forecasts already use production's interpolation
 
@@ -380,13 +552,11 @@ attribution does not explain, the session stops and finds the input that steps, 
 ### Skill, and what "no skill loss" means here
 
 **"No skill loss" needs a margin, because no experiment can show a change of exactly zero; the
-margin is the maintainer's choice, and the plan gives the chance of each verdict for three
-values.** A refit of experiment 666's recipe with new seeds already moves the served forecast's
-daylight CRPS. The earlier draft derived the margin from the arms' own retraining noise, which made
-`supported` reachable only when the interval was narrower than the noise that set the margin. The
-margin is now absolute, in points of capacity of overall daylight CRPS, and is written into the
-decision rule before any fit. Only the deciding contrast, PM20 minus C20 in overall daylight CRPS,
-sets the verdict, so it is tested alone and one-sided at 95%.
+maintainer chose M = 0.03 points of capacity from the three options below.** A refit of experiment
+666's recipe with new seeds already moves the served forecast's daylight CRPS. The margin is
+absolute, in points of capacity of overall daylight CRPS, and is written into the decision rule
+before any fit. Only the deciding contrast, PM20 minus C20 in overall daylight CRPS, sets the
+verdict, so it is tested alone and one-sided at 95%.
 
 **Experiment 743's stored arms give the expected interval: a one-sided 95% half-width of 0.024
 points of capacity with ten seeds per arm and 0.018 with twenty.** `e00745_power.py` fitted nothing.
@@ -469,9 +639,7 @@ every knot and gates nothing.
 - **Origin-time weather:** the solar inputs come from the 00Z run of the origin day, which the
   scripts assert row by row, with leads from 12 to 347.5 hours.
 - **Losses:** one plot per arm of the training and stopping-window losses, second refit, seed 100.
-- **Forecast plots:** day-ahead forecasts on four days chosen by experiment 742's rule, and one
-  14-day forecast, for arms C20 and PM20, with the knots marked; solar farm labels anonymised, with
-  no dates.
+- **Forecast plots:** the example plots set out above, with farm labels anonymised and no dates.
 - **Tails and cost:** q01, q05, q95, and q99 coverage and pinball loss are reported; the
   avoidable-curtailment cost is not, because no curtailment rule exists for the metered solar farms.
 - **Advice followed:** seeds resampled jointly with 14-day blocks (experiment 743), the export-level
@@ -479,22 +647,24 @@ every knot and gates nothing.
   before any refit (experiment 742). One departure: experiment 742's placebo mixed a capacity drift
   into retraining noise, so every arm here shares one freshly computed divisor.
 
-## Wind, Primaries, BSPs, and GSPs: measurement only
+## Primaries, BSPs, and GSPs: measurement only
 
-**The four class (a) forecasts need no retrain on the fast path, because their inputs are already
-production's and their stored backtests show no window-edge step above the visibility floor.**
+**The three class (a) demand forecasts need no retrain on the fast path, because their inputs are
+already production's and their stored backtests show no window-edge step above the visibility
+floor.**
 Primary substation neural net v1 ships today, so its measurement above is this experiment's whole
 answer for that forecast: steps at 00:30, 09:00, and the change of date, none from the weather, and
-corners at the stamps of about a third of the forecast's mean half-hourly change. Wind network S
-bends at the stamps by more than its mean half-hourly change, the largest corners of the five. None
-of the four is refitted unless experiment 744 picks a smoother method that changes their inputs,
-which would be a later experiment.
+corners at the stamps of about a third of the forecast's mean half-hourly change. None of the
+three is refitted unless experiment 744 picks a smoother method that changes their inputs, which
+would be a later experiment. Wind network S, whose inputs are also production's, bends at the
+stamps by more than its mean half-hourly change, and the wind plan above refits it.
 
 ## Order, compute, and schedule
 
 **The phases run in shipping order, one GPU process at a time on cores 0 to 7.** The solar figures
 come from the time logs of experiment 742 (37.7 seconds per fit for 12 fits) and experiment 743 (34.7
-seconds per fit for 40 fits). The conditional rows give the cost of a refit with the same design if
+seconds per fit for 40 fits). The wind figures come from experiment 666's wind logs (36 fits, about
+44 seconds per fit). The conditional rows give the cost of a refit with the same design if
 experiment 744 later asks for one; they come from experiments 666, 669, and 677 and are rough.
 
 | Phase | Forecast | Work | Device | Estimate |
@@ -506,15 +676,21 @@ experiment 744 later asks for one; they come from experiments 666, 669, and 677 
 | S1 | Solar | Code review, then a one-epoch smoke test of every arm on the real files | GPU | About 0.05 GPU-process-hours |
 | S2 | Solar | Prediction-only check and shortwave attribution through 13 stored networks | GPU | About 0.03 GPU-process-hours |
 | S3 | Solar | Fits: (20 + 20 + 10 seeds) x 4 refits = 200 fits | GPU | About 2.0 GPU-process-hours |
-| S4 | Solar | Exports, scoring with the joint bootstrap, S, J, and K, charts | CPU | About 40 minutes |
-| Conditional | Wind | 3 arms x 12 refits x 10 seeds | GPU | About 9 GPU-process-hours |
+| S4 | Solar | Exports, scoring with the joint bootstrap and the seed-count curve, S, J, and K, charts | CPU | About 1 hour |
+| Done | Wind | Seed sizing from experiment 666's three stored seeds | CPU | Done |
+| W1 | Wind | Rebuild experiment 615's runs from the ENS store; build WC and WS member summaries; check WC against experiment 666's stored summaries to 1e-6; plot the inputs | CPU | To be timed on one month first |
+| W2 | Wind | Code review, then a one-epoch smoke test of both arms | GPU | About 0.05 GPU-process-hours |
+| W3 | Wind | Fits: (20 + 20 seeds) x 12 refits = 480 fits | GPU | About 5.9 GPU-process-hours |
+| W4 | Wind | Exports, scoring, the seed-count curve, S and K, charts | CPU | About 1 hour |
+| Done | Both | Example days chosen by the rule, before any fit | CPU | Minutes |
 | Conditional | BSPs and GSPs | 3 arms x 10 seeds, both groups | GPU | About 30 GPU-process-hours |
 | Conditional | Primaries | 3 arms x 12 monthly refits x 10 seeds | GPU | About 25 GPU-process-hours |
 
-**The stop line is 3 GPU-process-hours for this experiment, against a plan of about 2.1.** Each
-phase writes its device, start, and end to `time_log.csv`, and the session sends the manager a
-"fits starting" line before phase S3, after the maintainer's margin is written into the decision
-rule.
+**The plan needs about 8.0 GPU-process-hours, 2.1 for solar and 5.9 for wind, and the stop line
+is 10.** Running solar and wind as two GPU processes at once would take about 6 hours of wall time.
+Each phase writes its device, start, and end to `time_log.csv`. The session sends the manager a
+"fits starting" line before phases S3 and W3, and starts no fit until the Opus script review is back
+and its fixes are applied.
 
 **The scorer fits in memory without chunking rows.** One arm's per-seed quantiles on the headline
 rows take 20 seeds x 502,266 rows x 11 levels in 64-bit floats, about 0.9 GB, so the three arms take
@@ -528,6 +704,11 @@ under `systemd-run` with a 16 GB cap and no swap.
   columns, types, row order, and 1,471,680 rows, quantiles in MW, night clamp applied), written to
   the backtest folder with a notes file like experiment 742's, only if the verdict is `supported` or
   `partly supported`.
+- **Wind export.** `wind_smooth_components.parquet`, arm WS20's served forecast in the layout of
+  experiment 666's `wind.parquet`, with a notes file, only if the wind verdict is `supported` or
+  `partly supported`.
+- **Seed-count recommendation.** For each technology, the seed count that the rule recommends, with
+  the curve, its intervals, and the step and corner excess per seed count.
 - **No calibrated solar copy with experiment 683's per-band scale.** A calibrated copy ships only if
   its band scale varies smoothly with lead. One option, not built here, makes the scale linear in
   lead between the band centres (12, 48, 120, and 252 hours from the origin) and constant outside
@@ -538,12 +719,17 @@ under `systemd-run` with a 16 GB cap and no swap.
       speed per member from the interpolated components, then take the mean and the population
       standard deviation. The bundle README of experiment 727, which production PR 1707 reads,
       already states this recipe for the Primaries.
-    - **Wind network S:** the member rows of production's `TabularFeatureEngineer`, summarised as
-      mean and standard deviation over members.
+    - **Wind network S:** if the verdict allows it, arm WS's recipe: each member's wind components
+      interpolated by `interpolate_components` (PCHIP through the stamps), speed and direction
+      derived after, and the mean and standard deviation over members. Otherwise the member rows of
+      production's `TabularFeatureEngineer`, summarised the same way.
     - **Solar network PLP:** arm PM's recipe above, if the verdict allows it.
 - **Production changes each forecast would need, named here and made only in
   `nged-substation-forecast` under human review.**
-    - **Primaries, BSPs, GSPs, and wind:** none to the interpolation. A port of experiment 683's
+    - **Wind:** a PCHIP interpolation of the wind components in place of production's linear rule,
+      for wind only, if the verdict allows it. The change sits in the wind feature step, not in
+      `_upsample_nwp_to_half_hourly`, so the demand forecasts keep their inputs.
+    - **Primaries, BSPs, and GSPs:** none to the interpolation. A port of experiment 683's
       band calibration to any of them would add the steps measured above; a smooth-in-lead scale
       would not.
     - **Solar:** no interpolation code. The port needs a solar feature step that runs on the
@@ -563,12 +749,17 @@ under `systemd-run` with a 16 GB cap and no swap.
 
 ## Open risks
 
-- **Corners stay.** Production's linear interpolation bends every forecast at the stamps, and in the
-  wind forecast the change of slope at a stamp is up to twice the mean half-hourly change. The
-  maintainer may judge those corners visible; only experiment 744 and a later refit can remove them.
-- **The margin is pending.** No fit starts until the maintainer picks M. With M = 0.02 points of
-  capacity, a forecast whose skill is truly unchanged comes out `inconclusive` about 43% of the
-  time.
+- **Corners stay in the demand forecasts and the solar forecast.** Production's linear
+  interpolation bends every forecast at the stamps. Only the wind arm removes the bends here; for
+  the others, only experiment 744 and a later refit can remove them.
+- **The wind sizing is rough.** It rests on three seeds per recipe and a calibration factor borrowed
+  from solar. If the wind arms' retraining noise is larger, `inconclusive` becomes more likely, and
+  the placebo shows it.
+- **A smooth wind curve can move the forecast between stamps.** PCHIP keeps every stamp value, but
+  between stamps the member speeds differ from the linear arm's, most where the wind turns quickly.
+  The CRPS contrast tests whether that difference loses skill.
+- **Fewer seeds may look rougher.** The seed-count curve reports the step and corner excess per seed
+  count, so a recommendation of fewer seeds comes with its smoothness.
 - **The power analysis rests on another experiment's arms.** Experiment 743's arms changed only
   shortwave. If arm PM's retraining noise is larger, the interval is wider than the table says, and
   the placebo shows it.
@@ -587,8 +778,8 @@ under `systemd-run` with a 16 GB cap and no swap.
   the same Sonnet review as the fit code, and the numbers above are re-printed after any fix.
 - **The demand corner figures rest on a 3-seed backtest.** Primary substation neural net v1's
   backtest averages three seeds, as its production bundle does. The solar backtest of experiment
-  666 averages three seeds (0, 1, and 2); production has no solar forecaster yet, so the number of
-  seeds production will serve for solar is not set.
+  666 averages three seeds (0, 1, and 2); production has no solar forecaster yet, and the
+  seed-count curve sets the recommendation.
 
 ## Method
 
@@ -617,6 +808,14 @@ under `systemd-run` with a 16 GB cap and no swap.
   joint draws of 14-day origin blocks and seeds, centred on the point estimate; the absolute margin
   M; the step gate on S at q05, q50, and q95 in both lead regimes; climatology as experiment 742
   builds it.
+- **Wind.** Wind network S of experiment 666, unchanged: the member mean and standard deviation of
+  the 10 m and 100 m wind speed, the sine and cosine of the 100 m direction, air temperature, and
+  the physics-lite power (a cubic power curve of the 100 m speed between cut-in at 3 m/s and rated
+  at 12 m/s, zero from 25 m/s), with the lead; 12 monthly refits from 2025-11-01, 40 epochs, a
+  62-day stopping window, and experiment 210's idle mask. Arm WC: production's linear components.
+  Arm WS: PCHIP components through the stamps. Twenty seeds per arm; 480 fits; about 5.9
+  GPU-process-hours. Measurement on every half-hour with a valid time from 2025-11-01 to before
+  2026-07-01, the margin M = 0.03, and the corner gate on K.
 
 ## Files
 
@@ -641,13 +840,20 @@ under `systemd-run` with a 16 GB cap and no swap.
 - `ml-experiments/00745-ens-interpolation-fast-path-for-shipping-models/e00745_wind_identity.py`:
   rebuilds three runs of the wind member rows with today's `ml_core` and compares their summaries
   with experiments 659's and 666's `wind_features` (phase W0). Imports experiment 666.
+- `ml-experiments/00745-ens-interpolation-fast-path-for-shipping-models/e00745_wind_power.py`: sizes
+  the wind arms' seed count from experiment 666's three stored wind and solar seeds, calibrated to
+  experiment 743's measured solar standard error. Imports experiment 666.
 - `data/ml-experiments/backtest_year_2025-11_to_2026-10/`: the five backtest files, the four
   calibrated copies, experiment 742's `solar_smooth_weather_inputs.parquet`, the ground-truth files,
   and `series_capacity.parquet`; read only.
 - `data/ml-experiments/00745-ens-interpolation-fast-path-for-shipping-models/`: `kinks_report.txt`,
-  `power_report.txt`, `input_identity_report.txt`, and `wind_identity_report.txt`, the printed
+  `power_report.txt`, `wind_power_report.txt`, `input_identity_report.txt`, and
+  `wind_identity_report.txt`, the printed
   reports that this page quotes.
 - Planned: `e00745_solar_inputs.py` (phase S0), `e00745_predict_only.py` (S2),
   `e00745_solar_fit.py` (S3, built on experiment 742's fit code), `e00745_export.py`,
-  `e00745_score.py` (S4), and `e00745_charts.py`, with their outputs under
+  `e00745_score.py` (S4 and W4, with the seed-count curve), `e00745_example_days.py` (the example
+  days, before any fit), `e00745_wind_inputs.py` (W1, holding `interpolate_components`),
+  `e00745_wind_fit.py` (W3, built on experiment 666's wind fit code), and `e00745_charts.py`, with
+  their outputs under
   `data/ml-experiments/00745-*/`.
