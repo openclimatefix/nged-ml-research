@@ -38,24 +38,35 @@ prediction: >-
   4 bulk and grid supply points raised the quantile score by 0.36 points with an interval including
   zero (experiment 21), so a loss is a live outcome.
 decision_rule: >-
-  The threshold for porting is zero CRPS gain, because a shift by recent errors is one cheap step
-  after the network and needs only the readings production already stores. Arms: S14, S28, and S56
-  shift every quantile by the median of (reading minus median forecast) over the trailing 14, 28,
-  or 56 days of readings known at the origin (valid time at or before the native 09:00 UTC origin
-  minus 3.5 hours), taking each reading's error from the stored forecast of the latest earlier
-  origin at lead day 0; S28h shifts by half of S28's shift. Before 3 days of errors exist the shift
-  is zero. Each seed is shifted by its own errors. Selection: the arm with the lowest mean CRPS over
-  both series on origins 2025-11 to 2026-06 with valid times before 2026-07-01. Verdict contrasts,
-  Bonferroni over 2 (97.5%): V1, selected arm minus arm R, CRPS over 13 levels, series 28, all 12
-  months; V2, the same at series 27 (Walpole 132kV, D6). Margin: 1% of arm R's CRPS per series
-  (0.121 points at series 28, 0.104 at series 27). Power check: if either interval's half-width
-  exceeds its margin, that contrast is inconclusive. Map: supported if V1 and V2 upper bounds are at
-  most their margins and the share below the median at series 28 moves to within 2 points of 50%;
-  a CRPS interval wholly below zero at series 28 is reported as a gain; refuted if either upper
-  bound exceeds its margin with a half-width inside the margin, or if the share below the median
-  moves away from 50%; partly supported if the share moves toward 50% but stays more than 2 points
-  away while both series are non-inferior; inconclusive otherwise. The months 2026-07 to 2026-10,
-  outside the selection, are reported separately as a held-out check and do not set the verdict.
+  A shift that is non-inferior on CRPS at both grid supply points and moves the share of readings
+  below the median toward 50% is recommended for porting, because it is one cheap step after the
+  network that needs only the readings production already stores; a CRPS gain is reported but not
+  required. Arms: S14, S28, and S56 shift every quantile by the median of (reading minus median
+  forecast) over the readings whose valid time lies in the trailing 14, 28, or 56 days up to 05:30
+  UTC on the origin day (the native 09:00 UTC origin minus the network's 3.5-hour lag cap, which is
+  the relabelled 12:00 origin minus 6.5 hours); S28h shifts by half of S28's shift. Each reading's
+  error comes from the scored window at relabelled lead day 0 (valid time under 24 hours after the
+  12:00 origin), so it comes from the previous day's origin and every reading has one error. Before
+  3 days of errors exist the shift is zero; no stored forecast precedes 2025-11-01, so S56 equals
+  S28 until late December. Each seed is shifted by its own errors, and only seeds 0 and 1 are
+  scored. Selection: the arm with the lowest mean over both series of CRPS on origins 2025-11 to
+  2026-06 with valid times before 2026-07-01. Verdict contrasts, two-sided 97.5% month-block
+  intervals (Bonferroni over 2): V1, selected arm minus arm R, CRPS over 13 levels, series 28, all
+  12 months; V2, the same at series 27 (Walpole 132kV, D6). Margin: 1% of arm R's CRPS per series
+  (about 0.121 points at series 28 and 0.104 at series 27). Share outcome: the change in the share
+  of readings below the median at series 28 (both seeds pooled, all leads, 12 months), with the same
+  kind of interval; "toward 50%" means the absolute distance from 50% falls. Map: a contrast is
+  non-inferior if its upper bound is at most the margin; it is inferior if its lower bound is above
+  the margin, or its upper bound is above the margin with a half-width inside the margin; otherwise
+  it is unresolved. Refuted if V1 or V2 is inferior, or if the share moves away from 50%. Supported
+  if V1 and V2 are non-inferior, the share interval excludes zero in the direction of 50%, and the
+  held-out point estimate of V1 on origins 2026-07 to 2026-10 (outside the selection, too few
+  months for an interval) is at most the margin. Partly supported if V1 and V2 are non-inferior and
+  the share moves toward 50% but one of the other two conditions fails. Inconclusive otherwise. A
+  V1 interval wholly below zero is reported as a gain. All four arms' V1 and V2 are reported, so the
+  effect of the selection is visible. Exploratory and outside the verdict: an oracle that removes
+  each month's own median error at series 28 (the headroom), and S28dn, which shifts the valid hours
+  09:00 to 15:30 UTC and the other hours by separate trailing medians.
 benchmark: >-
   Arm R of experiment 740 (the lag-enabled mixture-density grid supply point network trained on
   series 28's corrected sign, two seeds, monthly refits), its month-by-half-hour climatology, and the
@@ -92,6 +103,13 @@ refit, so the question decides whether production needs a correction step.
   half-life against the growth of midday export), and early stopping (the kept epoch per fold
   against that fold's bias).
 - Plot the forecast against the readings in the most biased months.
+- Say in advance what implicates each suspect. A level shift: climatology, trained on the history,
+  is biased more than the network (it is +27.6 MW), and the error persists across lead bands and
+  months. The offset knots: the newest knot moves against the month's bias. The flagged zeros: the
+  855 half-hours enter the fine-tuning targets uncleaned, which would pull the forecast toward
+  zero. The recency weighting: the daytime bias is largest in the spring folds, whose 90-day
+  half-life window holds mostly winter days. Early stopping: folds that kept epoch 1 or 2 carry a
+  larger bias; with 12 folds this check is correlational only.
 
 **Fix, pre-registered above.** Four recentring arms on arm R's stored forecasts, selected on months
 before 2026-07, scored on all 12 months with the four held-out months shown separately.
