@@ -23,9 +23,13 @@ that file exists. It prints, in order:
    metrics (audit trigger 3); and how U and the seed check depend on which seed of arm S is paired
    with which seed of arm I.
 
-    export DATA_PATH_INTERNAL=<path to the internal data folder>
-    PYTHONPATH=ml-experiments/00666-*:ml-experiments/00742-*:ml-experiments/00743-* \
-        OMP_NUM_THREADS=1 <python> ml-experiments/00743-*/e00743_audit_checks.py
+Run it from the repository root:
+
+```bash
+export DATA_PATH_INTERNAL=/path/to/data
+PYTHONPATH=ml-experiments/00666-*:ml-experiments/00742-*:ml-experiments/00743-* \
+    OMP_NUM_THREADS=1 .venv/bin/python ml-experiments/00743-*/e00743_audit_checks.py
+```
 """
 
 import io
