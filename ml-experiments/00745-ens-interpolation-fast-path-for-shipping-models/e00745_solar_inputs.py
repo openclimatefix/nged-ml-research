@@ -52,6 +52,7 @@ import time
 import warnings
 from datetime import UTC, datetime, timedelta
 from itertools import batched
+from pathlib import Path
 from typing import Final
 
 os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
@@ -60,8 +61,12 @@ for _name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
 
 import e00666_common as common
 import e00666_solar_inputs as old
+import e00742_solar_inputs as e742  # ty: ignore[unresolved-import]
 import e00743_solar_inputs as e743  # ty: ignore[unresolved-import]
+import e00743_spline as spline  # ty: ignore[unresolved-import]
 import e00745_common as paths
+import ml_core.features._nwp as nwp
+import ml_core.features._radiation as radiation
 import numpy as np
 import polars as pl
 from ml_core.features._nwp import _upsample_nwp_to_half_hourly
@@ -112,7 +117,9 @@ CHECK_TOLERANCE: Final[float] = 1e-6
 SCRIPTS: Final = (
     paths.CODE_DIR / "e00745_solar_inputs.py",
     paths.CODE_DIR / "e00745_common.py",
+    *(Path(str(module.__file__)) for module in (common, old, e742, e743, spline, nwp, radiation)),
 )
+"""This script, its helper module, and the source of every module whose code builds the rows."""
 
 
 def read_native(*, cell: int) -> pl.DataFrame:
