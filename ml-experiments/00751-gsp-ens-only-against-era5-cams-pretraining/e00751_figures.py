@@ -644,7 +644,7 @@ def example_panel(
         .mark_area(color=colour, opacity=0.2, aria=False)
         .encode(
             x=x,
-            y=alt.Y("q05:Q", title="Power (MW; series 28 in the negated sign of arm R)"),
+            y=alt.Y("q05:Q", title="Power (MW)"),
             y2="q95:Q",
         )
     )

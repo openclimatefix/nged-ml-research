@@ -694,6 +694,14 @@ rule. Evidence: [experiment
 480](00480-xgboost-cams-columns-at-mva-only-primaries-lab-conditions/result.md) and [experiment
 504](00504-neural-demand-leak-free-recent-cams-irradiance-inputs/result.md).
 
+**Read the ECMWF ensemble archive through `Nwp.scan_delta`, not through a folder-name pattern.** The
+archive's partition folder names changed (`init_time=...T00%3A00...`), so the `partition_path` of
+experiment 48 and the `PARTITION_PATTERN` of experiment 707 no longer find any folder. Experiment
+707's `run_summary` reads through `Nwp.scan_delta` and still works. Applies to experiments that
+rebuild ENS summaries. Evidence: [experiment
+751](00751-gsp-ens-only-against-era5-cams-pretraining/result.md), whose rebuilt D1 and D6 summaries
+equal experiment 633's stored summaries on the overlap.
+
 ## Wind farms
 
 **Do not compute air density from the ECMWF ensemble's surface pressure for a model trained on ERA5
