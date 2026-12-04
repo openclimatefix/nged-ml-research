@@ -19,13 +19,17 @@ for solar the sun up 90 minutes before and after the knot):
 - **Intervals** resample 14-day blocks of origins with replacement (2,000 draws, 95% percentile
   intervals); the interval of R_Δ is the signed root of the interval of the mean-square excess.
 
-The floor of a cell, in points of capacity of step height, is the largest of the visibility floor
-(0.1), the half-width of R_Δ's 95% block interval, and the seed term: R_Δ between two matched
-mixes, each the seed-weighted mean of one half of the new arm's seeds and one half of the reference
-arm's (for PM30 against IX30, seeds 100 to 114 of both against seeds 115 to 129 of both). Each mix
-holds as many seeds as one arm, and each holds both arms equally, so the difference of the mixes
-has the seed noise of the difference of the arms and none of its systematic part. The cell passes
-when R_Δ is at most the floor and the largest `|mean ΔH|` at one edge clock time is at most the
+Each cell has two floors, in points of capacity of step height. The R floor is the largest of the
+visibility floor (0.1), the half-width of R_Δ's 95% block interval, and the R seed term: R_Δ
+between two matched mixes, each the seed-weighted mean of one half of the new arm's seeds and one
+half of the reference arm's (for PM30 against IX30, seeds 100 to 114 of both against seeds 115 to
+129 of both). Each mix holds as many seeds as one arm, and each holds both arms equally, so the
+difference of the mixes has the seed noise of the difference of the arms and none of its systematic
+part. The edge floor is the largest of the visibility floor, the largest half-width of the 95%
+block intervals of the mean `ΔH` over the edge clock times, and the edge seed term: the largest
+`|mean ΔH|` at one edge clock time between the same matched mixes. The cell passes when R_Δ is at
+most the R floor and the largest `|mean ΔH|` at one edge clock time is at most the edge floor. Where
+no edge seed term is supplied (the halves path, the one-sided check), the edge floor equals the R
 floor.
 
 **One-sided step check (wind).** `one_sided_check` asks whether the new arm's own R_edge (its jumps
@@ -270,9 +274,27 @@ def generator_for(name: str) -> np.random.Generator:
 
 
 def cell_report(
-    *, cells: Cells, halves: Cells | None, name: str, seed_term: float | None = None
+    *,
+    cells: Cells,
+    halves: Cells | None,
+    name: str,
+    seed_term: float | None = None,
+    edge_seed_term: float | None = None,
 ) -> dict[str, float | list[float] | bool]:
-    """Return the gate's numbers for one cell: R_Δ with its interval, the edge means, the floor."""
+    """Return the gate's numbers for one cell: R_Δ with its interval, the edge means, the floors.
+
+    Args:
+        cells: The cell sums of the cell's knots.
+        halves: The cell sums of the seed halves' difference, for the R seed term when
+            `seed_term` is None.
+        name: A name that seeds the block draws.
+        seed_term: The R seed term, or None to take R_Δ of `halves` (0 without halves).
+        edge_seed_term: The edge seed term, or None to give the edge floor the R floor's value.
+
+    Returns:
+        R_Δ, its interval, the edge means and their intervals, both seed terms, both floors, and
+        whether the cell passes.
+    """
     weights = block_weights(n_blocks=cells.n.shape[0], generator=generator_for(name))
     r, edges = measures(cells=cells, weights=weights)
     lo, hi = np.nanpercentile(r[1:], [2.5, 97.5])
@@ -286,6 +308,12 @@ def cell_report(
         )
     floor = max(kinks.VISIBILITY_FLOOR, float(hi - lo) / 2, seed_term)
     largest = float(np.nanmax(np.abs(edges[0])))
+    edge_half_width = float(np.nanmax((edge_hi - edge_lo) / 2))
+    edge_floor = (
+        floor
+        if edge_seed_term is None
+        else max(kinks.VISIBILITY_FLOOR, edge_half_width, edge_seed_term)
+    )
     return {
         "R_delta_edge": float(r[0]),
         "R_delta_edge_lo": float(lo),
@@ -298,7 +326,10 @@ def cell_report(
         "half_width": float(hi - lo) / 2,
         "seed_halves_R": seed_term,
         "floor": floor,
-        "passes": bool(r[0] <= floor and largest <= floor),
+        "edge_seed_term": floor if edge_seed_term is None else edge_seed_term,
+        "edge_half_width": edge_half_width,
+        "edge_floor": edge_floor,
+        "passes": bool(r[0] <= floor and largest <= edge_floor),
     }
 
 
@@ -309,7 +340,7 @@ def paired_gate(
     halves: tuple[pl.DataFrame, pl.DataFrame] | None,
     solar: bool,
     label: str,
-    seed_terms: dict[str, float] | None = None,
+    seed_terms: dict[str, SeedTerms] | None = None,
 ) -> dict[str, dict[str, float | list[float] | bool]]:
     """Return the gate's report per band and regime for `new` against `ref`.
 
@@ -320,7 +351,7 @@ def paired_gate(
             None.
         solar: Whether to keep only the knots with the sun up 90 minutes either side.
         label: A name that seeds the block draws.
-        seed_terms: The seed term per `<band> <regime>` key, from `permutation_terms`.
+        seed_terms: The R and edge seed terms per `<band> <regime>` key, from `permutation_terms`.
 
     Returns:
         A report per `<band> <regime>` key.
@@ -343,7 +374,8 @@ def paired_gate(
                 cells=cells,
                 halves=half_cells,
                 name=f"{label} {key}",
-                seed_term=None if seed_terms is None else seed_terms[key],
+                seed_term=None if seed_terms is None else seed_terms[key].r,
+                edge_seed_term=None if seed_terms is None else seed_terms[key].edge,
             )
     return out
 
@@ -454,6 +486,14 @@ PERMUTATION_SEED: Final[int] = 745
 
 
 @dataclass(frozen=True)
+class SeedTerms:
+    """One cell's seed terms: the R_Δ term and the largest-edge-mean term, in points of capacity."""
+
+    r: float
+    edge: float
+
+
+@dataclass(frozen=True)
 class SeedKnots:
     """One regime's knots of one band, with each seed's jump H in its own column of `h`."""
 
@@ -547,10 +587,23 @@ def matched_split(
     return weights
 
 
-def split_r(*, knots: SeedKnots, weights: np.ndarray) -> float:
-    """Return R_Δ of one seed mix on the full sample of blocks."""
+def split_measures(*, knots: SeedKnots, weights: np.ndarray) -> tuple[float, float]:
+    """Return R_Δ and the largest `|mean ΔH|` at one edge clock time of one seed mix."""
     cells = cells_for(knots=knots, weights=weights)
-    return float(measures(cells=cells, weights=np.ones((1, cells.n.shape[0])))[0][0])
+    r, edges = measures(cells=cells, weights=np.ones((1, cells.n.shape[0])))
+    return float(r[0]), float(np.nanmax(np.abs(edges[0])))
+
+
+def percentile_terms(
+    *, knots: dict[str, SeedKnots], draws: list[np.ndarray], percentile: float
+) -> dict[str, SeedTerms]:
+    """Return, per cell, the percentile of R_Δ and of the largest edge mean over seed-mix draws."""
+    out = {}
+    for key, k in knots.items():
+        pairs = np.array([split_measures(knots=k, weights=w) for w in draws])
+        r, edge = np.percentile(pairs, percentile, axis=0)
+        out[key] = SeedTerms(r=float(r), edge=float(edge))
+    return out
 
 
 def permutation_terms(
@@ -560,21 +613,20 @@ def permutation_terms(
     splits: int = PERMUTATION_SPLITS,
     percentile: float = PERMUTATION_PERCENTILE,
     seed: int = PERMUTATION_SEED,
-) -> dict[str, float]:
-    """Return, per cell, the percentile of R_Δ over random matched splits of the seeds.
+) -> dict[str, SeedTerms]:
+    """Return, per cell, the seed terms: percentiles over random matched splits of the seeds.
 
-    Every mix in a split holds half of each group's seeds, so a systematic difference between two
-    groups (PM30 against IX30) cancels and only seed noise is left.
+    The R seed term is the percentile of R_Δ, and the edge seed term is the percentile of the
+    largest `|mean ΔH|` at one edge clock time, both over the same splits. Every mix in a split
+    holds half of each group's seeds, so a systematic difference between two groups (PM30 against
+    IX30) cancels and only seed noise is left.
     """
     generator = np.random.default_rng(seed)
     n_seeds = next(iter(knots.values())).h.shape[1]
     draws = [
         matched_split(groups=groups, n_seeds=n_seeds, generator=generator) for _ in range(splits)
     ]
-    return {
-        key: float(np.percentile([split_r(knots=k, weights=w) for w in draws], percentile))
-        for key, k in knots.items()
-    }
+    return percentile_terms(knots=knots, draws=draws, percentile=percentile)
 
 
 def calibrate(
@@ -588,7 +640,8 @@ def calibrate(
     """Return the base gate and, per band, regime, pattern, and sign, two smallest heights.
 
     `smallest_failing_height` is the smallest injected height at which the gate fails with the base
-    pair's floor (None above 1.0); it says nothing where the base pair already fails.
+    pair's R floor and edge floor (None above 3.0); it says nothing where the base pair already
+    fails.
     `smallest_resolved_height` is the smallest height at which R_Δ or the mean ΔH at one edge
     clock time leaves the base pair's own 95% block interval: the smallest step the measurement
     resolves, whether or not the gate passes.
@@ -605,6 +658,7 @@ def calibrate(
             cells = cells_of(knots=knots, regime=regime)
             cell = base[f"{band} {regime}"]
             floor = float(cell["floor"])  # ty: ignore[invalid-argument-type]
+            edge_floor = float(cell["edge_floor"])  # ty: ignore[invalid-argument-type]
             edge_lo = np.asarray(cell["edge_mean_dH_lo"])
             edge_hi = np.asarray(cell["edge_mean_dH_hi"])
             ones = np.ones((1, cells.n.shape[0]))
@@ -615,7 +669,7 @@ def calibrate(
                         injected = inject(cells=cells, pattern=pattern, height=sign * height)
                         r, edges = measures(cells=injected, weights=ones)
                         if failing is None and (
-                            r[0] > floor or np.nanmax(np.abs(edges[0])) > floor
+                            r[0] > floor or np.nanmax(np.abs(edges[0])) > edge_floor
                         ):
                             failing = height
                         outside = (
@@ -640,7 +694,8 @@ def print_calibration(*, name: str, report: dict[str, object]) -> None:
             f"{key}: R_delta_edge {cell['R_delta_edge']:+.3f} "
             f"[{cell['R_delta_edge_lo']:+.3f}, {cell['R_delta_edge_hi']:+.3f}], largest |mean dH| "
             f"at an edge {cell['largest_abs_edge_mean_dH']:.3f}, seed halves R "
-            f"{cell['seed_halves_R']:.3f}, floor {cell['floor']:.3f}, passes {cell['passes']}",
+            f"{cell['seed_halves_R']:.3f}, floor {cell['floor']:.3f}, edge floor "
+            f"{cell['edge_floor']:.3f}, passes {cell['passes']}",
             flush=True,
         )
     print(
@@ -695,7 +750,7 @@ def wind_base_pair() -> tuple[pl.DataFrame, pl.DataFrame]:
     return served((0,)), served((1, 2))
 
 
-PERMUTATION_REPORT_PATH: Final[Path] = paths.DATA_DIR / "gate_calibration_permutation.json"
+PERMUTATION_REPORT_PATH: Final[Path] = paths.DATA_DIR / "gate_calibration_permutation_edge.json"
 
 
 def single_seed_frames(*, arm: Literal["S", "I"]) -> list[pl.DataFrame]:
@@ -711,12 +766,14 @@ def single_seed_frames(*, arm: Literal["S", "I"]) -> list[pl.DataFrame]:
 
 
 def calibrate_permutation(*, arm: Literal["S", "I"]) -> dict[str, object]:
-    """Calibrate the permutation seed term on ten stored seeds of one arm, split five against five.
+    """Calibrate the two permutation seed terms on ten stored seeds of one arm, five against five.
 
     The 126 distinct splits of ten seeds into two fives are shuffled with a fixed seed; the first
-    63 set the term (the 95th and the 99th percentile of R_Δ per cell) and the other 63, held out,
-    are null pairs tested against the gate with that term. The split of seeds 0-4 against 5-9 then
-    takes injected steps and bumps to find the smallest height at which the gate fails.
+    63 set the terms (the 95th and the 99th percentile, per cell, of R_Δ and of the largest
+    `|mean ΔH|` at one edge clock time) and the other 63, held out, are null pairs tested against
+    the gate with those terms: a null pair fails when R_Δ exceeds the R floor or the largest edge
+    mean exceeds the edge floor. The split of seeds 0-4 against 5-9 then takes injected steps and
+    bumps to find the smallest height at which the gate fails.
     """
     knots = seed_knots(frames=single_seed_frames(arm=arm), solar=True)
     firsts = [c for c in itertools.combinations(range(10), 5) if 0 in c]
@@ -733,12 +790,7 @@ def calibrate_permutation(*, arm: Literal["S", "I"]) -> dict[str, object]:
     }
     base_w = np.where(np.arange(10) < 5, 0.2, -0.2)
     for percentile in (95.0, 99.0):
-        terms = {
-            key: float(
-                np.percentile([split_r(knots=k, weights=w) for w in calibration], percentile)
-            )
-            for key, k in knots.items()
-        }
+        terms = percentile_terms(knots=knots, draws=calibration, percentile=percentile)
         fails = dict.fromkeys(knots, 0)
         any_fail = 0
         for j, w in enumerate(held_out):
@@ -748,7 +800,8 @@ def calibrate_permutation(*, arm: Literal["S", "I"]) -> dict[str, object]:
                     cells=cells_for(knots=k, weights=w),
                     halves=None,
                     name=f"held out {arm} {j} {key}",
-                    seed_term=terms[key],
+                    seed_term=terms[key].r,
+                    edge_seed_term=terms[key].edge,
                 )
                 if not report["passes"]:
                     fails[key] += 1
@@ -758,9 +811,14 @@ def calibrate_permutation(*, arm: Literal["S", "I"]) -> dict[str, object]:
         for key, k in knots.items():
             base_cells = cells_for(knots=k, weights=base_w)
             base = cell_report(
-                cells=base_cells, halves=None, name=f"base {arm} {key}", seed_term=terms[key]
+                cells=base_cells,
+                halves=None,
+                name=f"base {arm} {key}",
+                seed_term=terms[key].r,
+                edge_seed_term=terms[key].edge,
             )
             floor = float(base["floor"])  # ty: ignore[invalid-argument-type]
+            edge_floor = float(base["edge_floor"])  # ty: ignore[invalid-argument-type]
             ones = np.ones((1, base_cells.n.shape[0]))
             for pattern in PATTERNS:
                 for sign in (1.0, -1.0):
@@ -770,12 +828,12 @@ def calibrate_permutation(*, arm: Literal["S", "I"]) -> dict[str, object]:
                             cells=inject(cells=base_cells, pattern=pattern, height=sign * height),
                             weights=ones,
                         )
-                        if r[0] > floor or np.nanmax(np.abs(edges[0])) > floor:
+                        if r[0] > floor or np.nanmax(np.abs(edges[0])) > edge_floor:
                             first = height
                             break
                     smallest[f"{key} {pattern} {'+' if sign > 0 else '-'}"] = first
         out[f"p{percentile:g}"] = {
-            "terms": terms,
+            "terms": {key: {"r": t.r, "edge": t.edge} for key, t in terms.items()},
             "false_fail_rate": {key: fails[key] / len(held_out) for key in knots},
             "family_wise_false_fail_rate": any_fail / len(held_out),
             "smallest_failing_height": smallest,
@@ -784,7 +842,7 @@ def calibrate_permutation(*, arm: Literal["S", "I"]) -> dict[str, object]:
 
 
 def print_permutation(*, arm: str, report: dict[str, object]) -> None:
-    """Print one arm's permutation calibration."""
+    """Print one arm's permutation calibration: both seed terms and false-fail rates per cell."""
     print(
         f"\n== arm {arm}: permutation seed term, five-seed nulls {report['splits']} ==", flush=True
     )
@@ -803,7 +861,7 @@ def print_permutation(*, arm: str, report: dict[str, object]) -> None:
                 else f"above {HEIGHTS[-1]:g} for some patterns"
             )
             print(
-                f"{key}: term {term:.3f}, false-fail rate "
+                f"{key}: R term {term['r']:.3f}, edge term {term['edge']:.3f}, false-fail rate "
                 f"{part['false_fail_rate'][key]:.3f}, smallest failing height (all edge "  # ty: ignore[not-subscriptable]
                 f"patterns, 15:00 left out in the 6-hourly regime) {shown}",
                 flush=True,
@@ -811,8 +869,8 @@ def print_permutation(*, arm: str, report: dict[str, object]) -> None:
 
 
 def main_permutation() -> None:
-    """Calibrate the permutation seed term on arms S and I and write the report."""
-    stamp = paths.code_stamp(scripts=SCRIPTS, options="permutation")
+    """Calibrate the permutation seed terms on arms S and I and write the report."""
+    stamp = paths.code_stamp(scripts=SCRIPTS, options="permutation_edge")
     if not paths.claim(path=PERMUTATION_REPORT_PATH, stamp=stamp):
         print(f"{PERMUTATION_REPORT_PATH} exists with a matching stamp", flush=True)
         return

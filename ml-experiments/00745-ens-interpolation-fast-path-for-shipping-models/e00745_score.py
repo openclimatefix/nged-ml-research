@@ -33,8 +33,12 @@ end is at or above its scaled margin. The outcome that rule (c) to (e) alone wou
 rule (b), is printed beside it.
 
 **Gates.** Solar: the paired step gate is `e00745_gate.paired_gate`, PM30 against IX30, with the
-seed term from `e00745_gate.permutation_terms`: per cell, the 99th percentile of R_delta over 200
-random matched splits of the sixty seeds, each mix holding fifteen PM30 and fifteen IX30 seeds.
+seed terms from `e00745_gate.permutation_terms`: per cell, the 99th percentile over 200 random
+matched splits of the sixty seeds, each mix holding fifteen PM30 and fifteen IX30 seeds, of R_delta
+(the R seed term) and of the largest absolute mean signed delta H at one edge clock time (the edge
+seed term). The cell passes when R_delta is at most the R floor and that largest edge mean is at
+most the edge floor, which uses the edge seed term and the largest half-width of the edge means'
+block intervals.
 Before it, the script prints the reported form that gates nothing, PM30's R_edge against 10% of
 C30's plus the floor; after it, PM30 against experiment 742's stored three-seed arm IX file with no
 seed term, and each disjoint three-seed subset of PM30 against that file. Wind: the step check is
@@ -487,8 +491,11 @@ def print_paired(*, cells: dict[str, dict[str, float | list[float] | bool]]) -> 
         print(
             f"{key}: R_delta_edge {cell['R_delta_edge']:+.3f} [{cell['R_delta_edge_lo']:+.3f}, "
             f"{cell['R_delta_edge_hi']:+.3f}]; floor {cell['floor']:.3f} (half-width "
-            f"{cell['half_width']:.3f}, seed term {cell['seed_halves_R']:.3f}); mean signed dH at "
-            f"edges {edges}; passes {cell['passes']}"
+            f"{cell['half_width']:.3f}, seed term {cell['seed_halves_R']:.3f}); largest |mean dH| "
+            f"{cell['largest_abs_edge_mean_dH']:.3f} against edge floor {cell['edge_floor']:.3f} "
+            f"(half-width {cell['edge_half_width']:.3f}, edge seed term "
+            f"{cell['edge_seed_term']:.3f}); mean signed dH at edges {edges}; "
+            f"passes {cell['passes']}"
         )
 
 
@@ -547,7 +554,8 @@ def step_gate_section(
         )
         gate_halves = None
         seed_text = (
-            f"the {gate.PERMUTATION_PERCENTILE:g}th percentile of R_delta over "
+            f"the {gate.PERMUTATION_PERCENTILE:g}th percentile of R_delta and of the largest edge "
+            f"mean dH over "
             f"{gate.PERMUTATION_SPLITS} random matched splits of {plan.new}'s and "
             f"{plan.reference}'s seeds ({time.time() - started:.0f} s)"
         )
