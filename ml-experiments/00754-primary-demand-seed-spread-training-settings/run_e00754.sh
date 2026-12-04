@@ -64,7 +64,10 @@ export NGED_S3_BUCKET_SECRET="${NGED_S3_BUCKET_SECRET:-dummy}"
 export MLFLOW_DISABLE_AGENT_HINT=1
 export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 cd "$REPO"
-source ml-experiments/00524*/env.sh # every experiment folder on PYTHONPATH, as experiment 704's chain does
+# Only the experiment folders this experiment imports (pythonpath_folders.txt): every folder of the
+# repository together make PYTHONPATH about 115 kB, too long for the child processes to start.
+PYTHONPATH="$(sed "s|^|$PWD/ml-experiments/|; s|\$|/:|" "$(dirname "${BASH_SOURCE[0]:-$0}")/pythonpath_folders.txt" | tr -d '\n')${PYTHONPATH:-}"
+export PYTHONPATH
 
 SMOKE=0
 if [[ "${1:-}" == "--smoke" ]]; then

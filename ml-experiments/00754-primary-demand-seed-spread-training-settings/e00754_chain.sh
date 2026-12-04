@@ -45,7 +45,10 @@ fi
 
 mkdir -p $R/logs $CHAIN677 $R/checks
 cd "$REPO"
-source ml-experiments/00524*/env.sh
+# Only the experiment folders this experiment imports (pythonpath_folders.txt): every folder of the
+# repository together make PYTHONPATH about 115 kB, too long for the child processes to start.
+PYTHONPATH="$(sed "s|^|$PWD/ml-experiments/|; s|\$|/:|" "$D/pythonpath_folders.txt" | tr -d '\n')${PYTHONPATH:-}"
+export PYTHONPATH
 export E00754_DATA_DIR=$BASE
 
 log_line() {  # PHASE START END PEAK STATUS: one time-log line (GPU device), under a lock
