@@ -10,6 +10,11 @@
 # skips those series, so the launcher can be rerun after a crash. A job that fails is logged and
 # the launcher moves on; the launcher exits 3 if any job failed.
 #
+# The 15-minute CAMS job runs only with E00744_CAMS15=1. Its span widens to the fetched span from
+# 2019-09-01 once that extension has landed and validated, so it runs as its own job afterwards:
+#   E00744_CAMS15=1 ml-experiments/00744-*/e00744_launch_test1.sh
+# runs every job, and every job but cams15 then skips its series on their current stamps.
+#
 # DATA_PATH_INTERNAL and the three NGED_S3_* variables must be exported first, as CLAUDE.md says.
 set -uo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -33,10 +38,13 @@ jobs=(
     "midas dew_point"
     "midas wind_10m"
 )
-if [[ -f "$cams15" ]]; then
-    jobs+=("cams15 shortwave")
-else
-    echo "no 15-minute CAMS file at the expected path: skipping the cams15 job"
+if [[ "${E00744_CAMS15:-0}" == "1" ]]; then
+    if [[ -f "$cams15" ]]; then
+        jobs+=("cams15 shortwave")
+    else
+        echo "no 15-minute CAMS file at the expected path: cannot run the cams15 job"
+        exit 3
+    fi
 fi
 
 failed=0
