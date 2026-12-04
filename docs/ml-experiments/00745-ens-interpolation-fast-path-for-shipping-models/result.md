@@ -965,6 +965,27 @@ splits, so a rate of 0.02 is one split and none of the rates is precise. At thir
 the null R_delta and the term both shrink by about 0.4 times, so the smallest failing step should
 shrink to about 0.3 to 1.2 points of capacity.
 
+**The fourth calibration adds the edge seed term of decision 11, which makes the gate see smaller
+steps and raises the family-wise false-fail rate to 0.11 to 0.16 at the 99th percentile.** The same
+126 splits, the same 63 calibration and 63 held-out splits, and the same injections were rerun
+with both seed terms (`gate_calibration_permutation_edge_report.txt`). A held-out split fails a
+cell when R_delta exceeds the R floor or the largest edge mean exceeds the edge floor.
+
+| Null arm, five seeds against five | Percentile | Edge seed term, six cells (points of capacity) | False-fail rate per cell, held out | Family-wise false-fail rate, held out | Smallest injected height that fails (points of capacity) |
+|---|---:|---:|---:|---:|---:|
+| Arm S | 95th | 0.48 to 1.24 | 0.02 to 0.17 | 0.38 | 0.5 to 2 |
+| Arm S | 99th | 0.64 to 1.39 | 0.00 to 0.05 | 0.11 | 0.5 to 2 |
+| Arm I | 95th | 0.44 to 1.18 | 0.06 to 0.13 | 0.40 | 0.05 to 3 |
+| Arm I | 99th | 0.50 to 1.42 | 0.00 to 0.05 | 0.16 | 0.05 to 3 |
+
+The R seed terms are unchanged from the third calibration. Each cell now runs two tests, each at its
+own 99th percentile, so the family-wise rate at the 99th rose from 0.03 to 0.11 (arm S) and from
+0.11 to 0.16 (arm I), above the 5 to 10% target. The smallest failing step fell from 0.75 to 3
+points to 0.5 to 2 points on arm S. Arm I's q95 cell in the 6-hourly regime still fails at the
+smallest height tried, 0.05 points, because the split of seeds 0 to 4 against 5 to 9 holds the
+outlier that decision 11 names. Whether to keep the 99th percentile for both terms is left to the
+coordinator and the maintainer before the gate is scored.
+
 **A step that remains only because of production's own shortwave rescale is a production finding,
 not a refutation.** The attribution rule in the front matter fixes the test before any fit: phase S2
 feeds arm PM's and arm PMS's inputs through arm IX's three stored networks, against arm IX's stored
