@@ -64,7 +64,8 @@ ARM_TITLES: Final[dict[str, str]] = {
 }
 WINTER_REFIT: Final[str] = "2026-02"
 SUMMER_REFIT: Final[str] = "2026-06"
-LOSS_REFIT: Final[str] = "2026-02"
+LOSS_REFIT: Final[str] = paths.GATE_REFIT
+"""The gate's refit: arm C refits seeds 0 to 2 there even when the gate passes."""
 FAN_HEIGHT_PX: Final[int] = 90
 
 
@@ -273,12 +274,8 @@ def loss_panel(*, arm: str, stage: str, seeds: list[int], refit: str) -> charts.
                 )
     title = f"Arm {arm}, stage {stage}"
     if not curves:
-        return (
-            alt.Chart(pl.DataFrame({"epoch": [0], "loss": [0.0]}))  # ty: ignore[unresolved-attribute]
-            .mark_point(aria=False)
-            .encode(x="epoch:Q", y="loss:Q")
-            .properties(title=title, width=WIDTH_PX, height=60)
-        )
+        msg = f"no loss history for arm {arm}, stage {stage}, seeds {seeds} at the {refit} refit"
+        raise FileNotFoundError(msg)
     colour = alt.Color(
         "kind:N",
         scale=alt.Scale(

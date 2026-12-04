@@ -240,9 +240,9 @@ def check_known_answer() -> None:
 
     One trajectory of 20 half-hours at 2026-01-01 12:00 UTC from the 00 UTC run (lead 12 h, in the
     3-hourly regime). The line `v = 10 + 2 k` has no step at any knot. The line with its second
-    half shifted up by 5 at the half-hour of the knot at 15:00 has a step statistic of 5 / 2 at
-    the knot, because the misses of the two straight lines through the half-hours either side
-    are both 2.5 in magnitude with opposite signs.
+    half shifted up by 5 (the jump lies between 16:30 and 17:00) has a step statistic of 5 at the
+    knot of 16:30 and 0 at every other knot: the misses of the two straight lines through the
+    half-hours either side are 5 and -5, and S is the smaller magnitude.
     """
     from datetime import UTC, datetime, timedelta
 
@@ -267,7 +267,12 @@ def check_known_answer() -> None:
     flat = sums.filter(pl.col("name") == "line")
     assert flat["total"].sum() == 0.0, flat
     jumped = sums.filter(pl.col("name") == "stepped")
-    assert jumped["total"].sum() > 0.0, jumped
+    nonzero = jumped.filter(pl.col("total") != 0.0)
+    assert nonzero.height == 1, nonzero
+    assert nonzero["minute"][0] == 16 * 60 + 30, nonzero
+    assert nonzero["total"][0] == 5.0, nonzero
+    assert nonzero["n"][0] == 1, nonzero
+    assert (jumped["n"] == 1).all(), jumped
     assert (sums.filter(pl.col("name") == "observed")["total"].sum()) == 0.0
     print(
         f"step statistic: a straight line has total step {flat['total'].sum()}, "

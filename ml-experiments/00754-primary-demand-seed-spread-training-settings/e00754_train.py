@@ -433,11 +433,13 @@ def selftest() -> None:  # noqa: PLR0915
         floor: float | None = None,
         keep: paths.KeepKind = "best",
         snapshots: list | None = None,
+        fresh_lr: float | None = None,
+        frozen: bool = False,
     ) -> tuple[int, float, list[dict[str, float]]]:
         return train_loop(
             e=e, model=model, x=data["x"], z=data["z"], w=data["w"], p=data["p"],
-            is_val=data["is_val"], seed=3, lr=lr, max_epochs=max_epochs, fresh_lr=None,
-            frozen=False, anchor=None, lam=0.0, device="cpu", schedule=schedule, floor=floor,
+            is_val=data["is_val"], seed=3, lr=lr, max_epochs=max_epochs, fresh_lr=fresh_lr,
+            frozen=frozen, anchor=None, lam=0.0, device="cpu", schedule=schedule, floor=floor,
             keep=keep, snapshots=snapshots,
         )  # fmt: skip
 
@@ -463,6 +465,31 @@ def selftest() -> None:  # noqa: PLR0915
             f"e00574_fit.train's ({ours[0]} epochs, kept val {ours[1]:.6f})",
             flush=True,
         )
+        # 1b. the stage-2 path (a fresh rate for the mixer, frozen encoders), and a run that
+        # early stopping ends before the epoch limit
+        for label, max_epochs, lr, fresh_lr, frozen in (
+            ("stage-2 path", 6, 5e-4, 5e-4, True),
+            ("early stop", 200, 5e-2, None, False),
+        ):
+            torch.manual_seed(1)
+            first = Toy()
+            second = Toy()
+            second.load_state_dict(first.state_dict())
+            ours = run(first, max_epochs=max_epochs, lr=lr, fresh_lr=fresh_lr, frozen=frozen)
+            reference = e.train(
+                model=second, x=data["x"], z=data["z"], w=data["w"], p=data["p"],
+                is_val=data["is_val"], seed=3, lr=lr, max_epochs=max_epochs,
+                fresh_lr=fresh_lr, frozen=frozen, anchor=None, lam=0.0, device="cpu",
+            )  # fmt: skip
+            assert ours[:2] == reference, (label, ours[:2], reference)
+            for name, tensor in first.state_dict().items():
+                assert torch.equal(tensor, second.state_dict()[name]), (label, name)
+            if label == "early stop":
+                assert ours[0] < max_epochs, "patience did not stop the run"
+            print(
+                f"selftest: {label} is bit-identical to e00574_fit.train ({ours[0]} epochs)",
+                flush=True,
+            )
         # 2. the cosine rate: peak at the first step, floor at the last, never rises
         total = 1000
         rates = [learning_rate_at(step=s, total=total, peak=5e-4, floor=5e-6) for s in range(total)]

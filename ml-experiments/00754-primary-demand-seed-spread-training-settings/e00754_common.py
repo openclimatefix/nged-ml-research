@@ -16,7 +16,6 @@ pre-training on ERA5 and CAMS rows): its learning-rate schedule and which epoch'
 may be written under experiment 667's, 677's, or 704's folder.
 """
 
-import fcntl
 import hashlib
 import json
 import os
@@ -140,7 +139,12 @@ GROUP_TITLES: Final[dict[str, str]] = {
 }
 SERVED_SEED_COUNTS: Final[tuple[int, ...]] = (1, 3, 5, 10, 20)
 
-FINGERPRINT_FILES: Final[tuple[str, ...]] = ("e00754_train.py", "e00754_run.py", "e00754_chain.sh")
+FINGERPRINT_FILES: Final[tuple[str, ...]] = (
+    "e00754_train.py",
+    "e00754_run.py",
+    "e00754_chain.sh",
+    "e00754_common.py",
+)
 """The files whose source enters the gate's fingerprint; a change to any voids the gate."""
 
 
@@ -257,31 +261,6 @@ def stamp(moment: float) -> str:
     return datetime.fromtimestamp(moment, tz=UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def append_time_log(*, line: str) -> None:
-    """Append one line to the time log under an exclusive lock, writing the header if new."""
-    TIME_LOG.parent.mkdir(parents=True, exist_ok=True)
-    with TIME_LOG.open("a+") as handle:
-        fcntl.flock(handle, fcntl.LOCK_EX)
-        handle.seek(0)
-        if not handle.read(1):
-            handle.write(TIME_LOG_HEADER + "\n")
-        handle.write(line + "\n")
-        handle.flush()
-        fcntl.flock(handle, fcntl.LOCK_UN)
-
-
-def gpu_seconds_logged() -> float:
-    """Return the sum of the `seconds` of the time log's `GPU` lines (one per chain step)."""
-    if not TIME_LOG.exists():
-        return 0.0
-    total = 0.0
-    for line in TIME_LOG.read_text().splitlines()[1:]:
-        fields = line.split(",")
-        if len(fields) >= 5 and fields[1] == "GPU" and fields[4]:
-            total += float(fields[4])
-    return total
-
-
 def record_failure(*, label: str, error: BaseException) -> None:
     """Write the exception message and traceback of a failed script run to `failures/`."""
     FAILURE_DIR.mkdir(parents=True, exist_ok=True)
@@ -296,13 +275,6 @@ def record_failure(*, label: str, error: BaseException) -> None:
     path = FAILURE_DIR / f"{label}_{os.getpid()}.json"
     path.write_text(json.dumps(record, indent=2))
     print(f"failure recorded in {path}", file=sys.stderr, flush=True)
-
-
-def require_marker(*, phase: str) -> None:
-    """Exit with `EXIT_NO_MARKER` unless the phase's review marker exists."""
-    if not (MARKER_DIR / f"{phase}.ok").exists():
-        print(f"no review marker {MARKER_DIR / f'{phase}.ok'}", file=sys.stderr, flush=True)
-        sys.exit(EXIT_NO_MARKER)
 
 
 def require_gate() -> dict:

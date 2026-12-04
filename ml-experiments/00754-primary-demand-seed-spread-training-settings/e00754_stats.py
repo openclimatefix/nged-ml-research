@@ -266,6 +266,12 @@ def contrast(
     ones_weights = [np.ones((1, s)) for s in seeds_per_refit]
     log_r_full, d_full = spread_and_change(a=a, c=c, blocks=ones_blocks, weights=ones_weights)
     big_d_full = served_change(a=a, c=c, blocks=ones_blocks)
+    # The resamples draw seed multisets with replacement, which hold fewer distinct seeds than the
+    # served forecast of all seeds. BCa therefore runs on the statistic of the pre-drawn sets, and
+    # both ends are shifted by the multiset bias, so the interval is about the served forecast.
+    all_sets = [np.arange(x.shape[0]) for x in a.served_draw]
+    big_d_sets = float(served_change(a=a, c=c, blocks=ones_blocks, pairing=all_sets).mean())
+    big_d_bias = float(big_d_full[0]) - big_d_sets
     log_r_boot, d_boot = spread_and_change(
         a=a, c=c, blocks=resamples.blocks, weights=resamples.seeds
     )
@@ -284,7 +290,7 @@ def contrast(
     for name, estimate, boot, jack, log in (
         ("R", float(log_r_full[0]), log_r_boot, np.array(log_r_jack), True),
         ("d", float(d_full[0]), d_boot, np.array(d_jack), False),
-        ("D", float(big_d_full[0]), big_d_boot, np.array(big_d_jack), False),
+        ("D", big_d_sets, big_d_boot, np.array(big_d_jack), False),
     ):
         lower, upper = bca(
             estimate=estimate,
@@ -295,7 +301,10 @@ def contrast(
             nonfinite_limit=nonfinite_limit,
         )
         boots[name] = boot
-        shown = (estimate, lower, upper)
+        if name == "D":
+            out["D_multiset_bias"] = big_d_bias
+        shift = big_d_bias if name == "D" else 0.0
+        shown = (estimate + shift, lower + shift, upper + shift)
         if log:
             shown = (float(np.exp(estimate)), float(np.exp(lower)), float(np.exp(upper)))
         out |= {name: shown[0], f"{name}_lower": shown[1], f"{name}_upper": shown[2]}

@@ -29,6 +29,7 @@ import e00754_common as paths
 import e00754_score as score
 import e00754_stats as st
 import numpy as np
+import polars as pl
 
 
 def merge_blocks(*, data: st.GroupData, width: int = 2) -> st.GroupData:
@@ -182,6 +183,13 @@ def interval_checks(
                 lo, hi = st.percentile_interval(boot=boot, level=paths.INTERVAL_LEVEL)
                 if name == "R":
                     lo, hi = float(np.exp(lo)), float(np.exp(hi))
+                if name == "D":
+                    lo, hi = lo + base["D_multiset_bias"], hi + base["D_multiset_bias"]
+                    lines.append(
+                        f"  {arm} {group} D multiset bias (D of all 20 seeds minus the mean D of "
+                        f"the pre-drawn seed sets, added to both ends): "
+                        f"{base['D_multiset_bias']:+.5f}"
+                    )
                 lines.append(
                     f"  {arm} {group} {name}: BCa 7-day [{base[name + '_lower']:.4f}, "
                     f"{base[name + '_upper']:.4f}]; percentile 7-day [{lo:.4f}, {hi:.4f}]; "
@@ -214,12 +222,24 @@ def correlations(*, parts: Mapping[str, list[score.ArmRefit]], lines: list[str])
 
 
 def dropped_rows(*, infos: dict[str, score.RefitRows], lines: list[str]) -> None:
-    """Print the contract rows without cleaned truth at each refit."""
-    lines.append("7. contract rows without cleaned truth (dropped half-hours), per refit")
+    """Print the contract rows without headline truth at each refit, `substation_zero` apart."""
+    lines.append("7. contract rows without headline truth (dropped half-hours), per refit")
+    zero = (
+        pl.scan_delta(str(score.lib.REPO_DATA_DIR / "NGED" / "cleaned_power_time_series.delta"))
+        .filter(pl.col("drop_reason") == "substation_zero")
+        .select("time_series_id", valid_time="time")
+        .unique()
+        .collect()
+    )
     for refit, info in infos.items():
+        keys = list(score.x667.KEYS)
+        missing = info.all_keys.join(info.keys.select(*keys), on=keys, how="anti")
+        flagged = missing.join(zero, on=["time_series_id", "valid_time"], how="semi").height
+        other = info.n_all - info.n_truth - info.n_short
         lines.append(
-            f"  {refit}: {info.n_all - info.n_truth:,} of {info.n_all:,} "
-            f"({(info.n_all - info.n_truth) / info.n_all:.2%})"
+            f"  {refit}: {info.n_all:,} contract rows; {info.n_short:,} of D15 and D18 "
+            f"(not headline rows); {other:,} without cleaned truth ({other / info.n_all:.2%}); "
+            f"of all rows outside the headline, {flagged:,} are substation_zero half-hours"
         )
 
 

@@ -102,7 +102,8 @@ months = set(json.load(open(sys.argv[1])).get("months", {}))
 if months != {sys.argv[2]}:
     sys.exit(f"{sys.argv[1]} holds months {sorted(months)}, not {sys.argv[2]}: another fold wrote it")
 PYEOF
-  cp "$src" "$R/checks/${M}_$1.json"
+  [ $? -eq 0 ] || { echo "months check of $src failed"; exit 1; }
+  cp "$src" "$R/checks/${M}_$1.json" || { echo "cannot copy $src"; exit 1; }
 }
 touch $R/logs/.start_${M}_$$
 checks() {  # the checks of experiment 704's e00704_checks.py; any failure ends the chain
@@ -111,7 +112,11 @@ checks() {  # the checks of experiment 704's e00704_checks.py; any failure ends 
 stats_check() { E00704_ARM=drop checks stats drop $CHAIN677/stats/B1/$M.npz; }
 pf_prelude() {  # arm PF: arm C's seed-0 stage-1 weights under every seed's name, and the standardiser
   local src=$E704/chains/5/$M/work
-  [ -f "$src/pretrained_P2/${M}_s0.pt" ] || { echo "no stored stage-1 file $src/pretrained_P2/${M}_s0.pt"; exit 1; }
+  # a failed gate means arm C's own seed 0 differs from experiment 704's file: re-anchor on arm C's
+  if ! grep -q '"use_stored": true' "$BASE/gate.json" 2>/dev/null; then
+    src=$BASE/arms/C/chains/5/$M/work
+  fi
+  [ -f "$src/pretrained_P2/${M}_s0.pt" ] || { echo "no stage-1 file $src/pretrained_P2/${M}_s0.pt"; exit 1; }
   mkdir -p "$CHAIN677/pretrained_P2" "$CHAIN677/stats/B1"
   for k in $SEEDS_LIST; do cp -n "$src/pretrained_P2/${M}_s0.pt" "$CHAIN677/pretrained_P2/${M}_s$k.pt"; done
   cp -n "$src/stats/B1/$M.npz" "$CHAIN677/stats/B1/$M.npz"
@@ -135,7 +140,7 @@ do_fit() {
   keep_checks fit $start
   mkdir -p $R/checks/logs  # the fit's own logs (epochs); the pfit that follows overwrites them
   for f in $R/arms/k1_5w_sp1/work/logs/P5/${M}_d0_s*.json; do
-    if grep -q '"epochs"' "$f"; then cp "$f" $R/checks/logs/; fi
+    if grep -q '"epochs"' "$f"; then cp "$f" $R/checks/logs/ || return 1; fi
   done
   flock -u 9
 }

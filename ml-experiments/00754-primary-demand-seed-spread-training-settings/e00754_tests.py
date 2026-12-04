@@ -141,6 +141,86 @@ def test_known_answers() -> None:
     )
 
 
+def nonlinear_group(*, values: list[np.ndarray], scale: float, blocks: int = 4) -> st.GroupData:
+    """Return sums whose served CRPS falls with the number of distinct seeds averaged.
+
+    The served CRPS of a seed set is `mean + scale / distinct seeds`, so a multiset drawn with
+    replacement scores worse than the served forecast of all the distinct seeds.
+    """
+    count = np.full(blocks, 100.0)
+    sets = st.served_sets(n_seeds=len(values[0]), sets=40, seed=11)
+    distinct = np.array([len(set(row.tolist())) for row in sets], dtype=float)
+    crps, counts, served, jack, draw = [], [], [], [], []
+    for v in values:
+        n = len(v)
+        crps.append(v[:, None] * count[None, :])
+        counts.append(count)
+        served.append(np.full(blocks, v.mean() + scale / n) * count)
+        jack.append(
+            np.stack(
+                [
+                    np.full(blocks, np.delete(v, i).mean() + scale / (n - 1)) * count
+                    for i in range(n)
+                ]
+            )
+        )
+        draw.append(np.stack([np.full(blocks, v.mean() + scale / k) * count for k in distinct]))
+    return st.GroupData(
+        crps_block=crps, counts=counts, served_block=served, served_jack=jack, served_draw=draw
+    )
+
+
+def test_served_change_resampling() -> None:
+    """D's interval is finite, has positive width, and holds D of all the distinct seeds."""
+    generator = np.random.default_rng(4)
+    control = nonlinear_group(
+        values=[generator.normal(50.0, 1.0, 20), generator.normal(100.0, 1.0, 20)], scale=3.0
+    )
+    candidate = nonlinear_group(
+        values=[generator.normal(50.0, 0.5, 20) - 0.1, generator.normal(100.0, 0.5, 20) - 0.1],
+        scale=1.5,
+    )
+    resamples = st.make_resamples(
+        n_blocks=[4, 4], n_seeds=[20, 20], n_sets=[40, 40], resamples=2000, seed=9
+    )
+    result = st.contrast(a=candidate, c=control, resamples=resamples, level=0.9875, label="nl")
+    assert np.isfinite([result["D"], result["D_lower"], result["D_upper"]]).all(), result
+    assert result["D_upper"] > result["D_lower"], result
+    assert result["D_lower"] < result["D"] < result["D_upper"], result
+    assert abs(result["D_multiset_bias"]) > 1e-3, "the multisets must differ from the 20 seeds"
+    print(
+        f"[3c] D with a CRPS that depends on the distinct seeds: {result['D']:+.4f} "
+        f"[{result['D_lower']:+.4f}, {result['D_upper']:+.4f}], multiset bias "
+        f"{result['D_multiset_bias']:+.4f}",
+        flush=True,
+    )
+
+
+def test_headline_groups() -> None:
+    """The headline rows of a held-in refit hold 6 and 8 Primaries; D15 and D18 are left out."""
+    import e00754_score as score
+
+    original = paths.forecast_path
+
+    def stored(*, arm: str, refit: str, seed: int) -> Path:
+        _ = arm
+        return paths.stored_fit_path(refit=refit, seed=seed)
+
+    setattr(paths, "forecast_path", stored)  # noqa: B010
+    try:
+        (info,) = score.build_layout(refits=[paths.GATE_REFIT], smoke=False)
+    finally:
+        setattr(paths, "forecast_path", original)  # noqa: B010
+    for g, expected in enumerate((6, 8)):
+        labels = set(info.labels[info.group == g].tolist())
+        assert len(labels) == expected, (g, sorted(labels))
+    assert not {"D15", "D18"} & set(info.labels.tolist()), "D15 and D18 are not headline rows"
+    print(
+        "[3d] headline groups: 6 signed-MW and 8 MVA-only Primaries, D15 and D18 left out",
+        flush=True,
+    )
+
+
 def test_stratified_pairing() -> None:
     """Each resample draws blocks and seeds within each refit, the same for every arm."""
     one = st.make_resamples(n_blocks=[5, 4], n_seeds=[20, 20], n_sets=[7, 7], resamples=50, seed=3)
@@ -345,6 +425,8 @@ def main() -> None:
         test_imported_attributes,
         test_known_answers,
         test_stratified_pairing,
+        test_served_change_resampling,
+        test_headline_groups,
         test_step_statistic,
         test_chain_glob,
         test_training_patch,

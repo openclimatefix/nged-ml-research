@@ -75,6 +75,8 @@ DRAW_CHUNK: Final[int] = 25
 TAILS: Final[tuple[str, ...]] = ("q01", "q05", "q95", "q99")
 TAUS32: Final[np.ndarray] = lib.TAUS.astype(np.float32)
 MIN_TRUTH_SHARE: Final[float] = 0.95
+HEADLINE_PRIMARIES: Final[tuple[int, int]] = (6, 8)
+"""The number of Primaries in the six and eight groups of the headline rows."""
 STEP_SEED_COLUMNS: Final[int] = 20
 """The most single seeds whose own step statistic is measured (the mean over single seeds)."""
 
@@ -108,6 +110,8 @@ class RefitRows:
     n_truth: int
     clim: np.ndarray
     heur: np.ndarray
+    n_short: int = 0
+    """Contract rows of D15 and D18, which are not headline rows."""
     counts: np.ndarray = field(default_factory=lambda: np.zeros((0, 2)))
 
     def cell(self) -> np.ndarray:
@@ -155,6 +159,12 @@ class ArmRefit:
     steps: pl.DataFrame | None
     crossed_rows: int
     served3_mw: pl.DataFrame | None
+    slice_rows: dict[str, np.ndarray] = field(default_factory=dict)
+    """Per slice: the number of headline rows in each group, (2,)."""
+    band_rows: np.ndarray = field(default_factory=lambda: np.zeros((0, 2)))
+    """(bands, 2): the number of headline rows per lead band and group."""
+    primary_rows: np.ndarray = field(default_factory=lambda: np.zeros(16))
+    """(16,): the number of headline rows per Primary."""
 
 
 # ------------------------------------------------------------------------------ rows
@@ -198,7 +208,9 @@ def build_layout(*, refits: Sequence[str], smoke: bool) -> list[RefitRows]:
         start += size
         y = rows.y[part]
         origin_day = whole["power_fcst_init_time"].dt.day().to_numpy()[part]
-        truth = np.isfinite(y)
+        # D15 and D18 form a third group that no decision reads: not headline rows.
+        headline = np.array([lab not in sc.SHORT_HISTORY for lab in rows.label[part]])
+        truth = np.isfinite(y) & headline
         keep = np.flatnonzero(truth)
         keys = frame.select("time_series_id", "nwp_init_time", "power_fcst_init_time", "valid_time")
         keys_h = keys[keep.tolist()]
@@ -210,6 +222,9 @@ def build_layout(*, refits: Sequence[str], smoke: bool) -> list[RefitRows]:
         winter = np.isin(valid_local.dt.month().to_numpy(), slices.WINTER_MONTHS)
         cold = sc.cold_night_mask(rows=SimpleNamespace(keys=keys_h))  # ty: ignore[invalid-argument-type]
         n_blocks = int(block.max()) + 1
+        for g, expected in enumerate(HEADLINE_PRIMARIES):
+            found = len(set(label[group == g].tolist()))
+            assert found == expected, (refit, g, found, expected)
         info = RefitRows(
             refit=refit,
             held_out=refit == paths.HELD_OUT,
@@ -229,6 +244,7 @@ def build_layout(*, refits: Sequence[str], smoke: bool) -> list[RefitRows]:
             n_truth=len(keep),
             clim=heuristic["climatology"][part][keep],
             heur=heuristic["heuristic"][part][keep],
+            n_short=int((~headline).sum()),
         )
         info.counts = np.bincount(info.cell(), minlength=2 * n_blocks).reshape(n_blocks, 2)
         share = info.n_truth / max(size, 1)
@@ -418,6 +434,11 @@ def summarise(  # noqa: PLR0915
         steps=step_sums,
         crossed_rows=crossed,
         served3_mw=mw,
+        slice_rows={
+            k: by_group(values=np.ones(n), info=info, mask=m) for k, m in slice_masks.items()
+        },
+        band_rows=np.bincount(band_cell, minlength=2 * len(BAND_NAMES)).reshape(len(BAND_NAMES), 2),
+        primary_rows=np.bincount(primary, minlength=16).astype(np.float64),
     )
 
 
@@ -623,11 +644,25 @@ def per_arm_rows(*, arm: str, parts: list[ArmRefit], scope: str) -> list[dict[st
                 add(group, f"{which}_{measure}", float(total / rows))
         add(group, "q50_rms_seed_sd", float(np.sqrt(sum(p.q50_var_sum[g] for p in parts) / rows)))
         for name in ("winter", "cold_nights"):
+            n_rows = sum(p.slice_rows[name][g] for p in parts)
             n_slice = sum(p.slice_sum[name][:, g].sum() / len(p.seeds) for p in parts)
-            add(group, f"{name}_crps_sums_per_seed", float(n_slice))
+            add(group, f"{name}_rows", float(n_rows))
+            add(group, f"{name}_single_crps", float(n_slice / n_rows))
+            add(
+                group,
+                f"{name}_served_crps",
+                float(sum(p.served_slice_sum[name][g] for p in parts) / n_rows),
+            )
         for b, band in enumerate(BAND_NAMES):
-            band_rows = sum(p.band_sum[:, b, g].sum() / len(p.seeds) for p in parts)
-            add(group, f"band_{band}_single_crps_sum_per_seed", float(band_rows))
+            n_rows = sum(p.band_rows[b, g] for p in parts)
+            band_sum = sum(p.band_sum[:, b, g].sum() / len(p.seeds) for p in parts)
+            add(group, f"band_{band}_rows", float(n_rows))
+            add(group, f"band_{band}_single_crps", float(band_sum / n_rows))
+            add(
+                group,
+                f"band_{band}_served_crps",
+                float(sum(p.served_band_sum[b, g] for p in parts) / n_rows),
+            )
     pooled_steps = steps.pool_sums(parts=[p.steps for p in parts if p.steps is not None])
     out.extend(
         {
@@ -640,6 +675,27 @@ def per_arm_rows(*, arm: str, parts: list[ArmRefit], scope: str) -> list[dict[st
         for row in steps.excess(sums=pooled_steps).iter_rows(named=True)
     )
     return out
+
+
+def held_out_seeds(*, arms: Sequence[str]) -> list[int]:
+    """Return the held-out refit's seeds, those with a forecast file for every scored arm.
+
+    The plan's cut order allows the 2026-08 refit to drop to seeds 0 to 4, so the seeds come from
+    the files present. Raises unless every arm has the same seeds, and at least two.
+    """
+    found = {
+        arm: [
+            seed
+            for seed in paths.HELD_OUT_SEEDS
+            if paths.forecast_path(arm=arm, refit=paths.HELD_OUT, seed=seed).exists()
+        ]
+        for arm in arms
+    }
+    reference = found[arms[0]]
+    if any(v != reference for v in found.values()) or len(reference) < 2:
+        msg = f"the arms' seeds at {paths.HELD_OUT} differ or number under 2: {found}"
+        raise ValueError(msg)
+    return reference
 
 
 def run_scoring(args: argparse.Namespace) -> None:
@@ -657,7 +713,10 @@ def run_scoring(args: argparse.Namespace) -> None:
             if arm == "PF" and refit not in paths.PF_REFITS:
                 continue
             info = infos[refit]
-            seeds = list(paths.seeds_of(arm=arm, refit=refit))
+            if refit == paths.HELD_OUT and arm != "PF":
+                seeds = held_out_seeds(arms=arms)
+            else:
+                seeds = list(paths.seeds_of(arm=arm, refit=refit))
             if args.seeds:
                 seeds = seeds[: args.seeds]
             q, crossed = load_seeds(arm=arm, info=info, seeds=seeds)
@@ -680,6 +739,24 @@ def run_scoring(args: argparse.Namespace) -> None:
         smoke_checks(layout=layout, arms=arms, refits=refits, args=args)
         return
     report(infos=infos, arms=arms, held_in=held_in, args=args)
+
+
+def check_held_out_coverage() -> None:
+    """Raise unless each headline series has `MIN_TRUTH_SHARE` truth over 2026-08-01 to 09-14."""
+    site = sc.site_map().filter(~pl.col("label").is_in(sc.SHORT_HISTORY))
+    ids = sorted(site["time_series_id"].to_list())
+    grid = lib.cleaned_grid(ids=ids)
+    start, stop = lib.grid_index(
+        times=pl.Series(
+            [paths.HOLDOUT_START.replace(month=8), paths.HOLDOUT_START.replace(month=9, day=15)]
+        )
+    )
+    expected = int(stop) - int(start)
+    share = np.isfinite(grid[:, int(start) : int(stop)]).sum(axis=1) / expected
+    print(f"held-out truth coverage: lowest series {share.min():.1%} of {expected} half-hours")
+    if share.min() < MIN_TRUTH_SHARE:
+        msg = f"cleaned truth covers {share.min():.1%} of 2026-08-01 to 2026-09-14 for a series"
+        raise ValueError(msg)
 
 
 def smoke_checks(
@@ -707,6 +784,7 @@ def smoke_checks(
                 "crossed_rows": part.crossed_rows,
                 "finite": True,
             }
+    check_held_out_coverage()
     # the decision machinery runs on the smoke sums (two seeds), its numbers not printed
     if len(arms) > 1 and refits:
         parts = {a: load_parts(arm=a, refits=refits) for a in arms}
@@ -816,34 +894,76 @@ def report(
     (paths.SCORE_DIR / "score_report.txt").write_text("\n".join(out.lines) + "\n")
 
 
+def slice_means(*, parts: list[ArmRefit], g: int, name: str) -> tuple[float, float, float]:
+    """Return a slice's or lead band's rows, mean single-seed CRPS, and served CRPS at group `g`.
+
+    A name that starts with `band_` is a lead band; any other name is a slice.
+    """
+    if name.startswith("band_"):
+        b = BAND_NAMES.index(name.removeprefix("band_"))
+        rows = sum(p.band_rows[b, g] for p in parts)
+        single = sum(p.band_sum[:, b, g].mean() for p in parts)
+        served = sum(p.served_band_sum[b, g] for p in parts)
+    else:
+        rows = sum(p.slice_rows[name][g] for p in parts)
+        single = sum(p.slice_sum[name][:, g].mean() for p in parts)
+        served = sum(p.served_slice_sum[name][g] for p in parts)
+    return float(rows), float(single / rows), float(served / rows)
+
+
 def write_slices_and_primaries(
     *, arms: Sequence[str], held_in: Sequence[str], slice_rows: list[dict[str, object]]
 ) -> None:
-    """Write `slices.csv` (winter and cold nights) and `per_primary.csv` for the held-in refits."""
+    """Write `slices.csv` (winter, cold nights, lead bands) and `per_primary.csv`, held-in refits.
+
+    Each row of `slices.csv` has the half-hour count, the mean single-seed CRPS, the served CRPS,
+    and the change d of each against arm C. Each row of `per_primary.csv` has the Primary's
+    half-hour count, its mean single-seed CRPS, its within-refit seed SD, d and R against arm C,
+    and whether the Primary has the largest d of the arm's Primaries.
+    """
     infos_parts = {a: load_parts(arm=a, refits=held_in) for a in arms}
+    control = infos_parts[paths.CONTROL]
     primary_rows: list[dict[str, object]] = []
+    names = ["winter", "cold_nights", *[f"band_{b}" for b in BAND_NAMES]]
     for arm, parts in infos_parts.items():
         for g, group in enumerate(paths.GROUPS):
-            for name in ("winter", "cold_nights"):
-                sums = sum(p.slice_sum[name][:, g] for p in parts)  # (seeds,)
-                served = sum(p.served_slice_sum[name][g] for p in parts)
+            for name in names:
+                rows, single, served = slice_means(parts=parts, g=g, name=name)
+                _, single_c, served_c = slice_means(parts=control, g=g, name=name)
                 slice_rows.append(
                     {
                         "arm": arm,
                         "group": group,
                         "slice": name,
-                        "seed_sum_mean": float(np.mean(sums)),
-                        "seed_sum_sd": float(np.std(sums, ddof=1)),
-                        "served_sum": float(served),
+                        "rows": rows,
+                        "single_crps": single,
+                        "served_crps": served,
+                        "d_single_vs_c": single - single_c,
+                        "d_served_vs_c": served - served_c,
                     }
                 )
+        table = []
         for i in range(16):
-            per_seed = [p.primary_sum[:, i] for p in parts]
-            primary_rows.append(
-                {"arm": arm, "primary_index": i,
-                 "crps_sum_mean": float(np.mean([x.mean() for x in per_seed])),
-                 "within_refit_sd_sum": float(np.sqrt(np.mean([x.var(ddof=1) for x in per_seed])))}
-            )  # fmt: skip
+            rows = sum(p.primary_rows[i] for p in parts)
+            if rows == 0 or any(p.primary_rows[i] == 0 for p in parts):
+                continue  # D15 and D18 are not headline rows
+            sds = [np.var(p.primary_sum[:, i] / p.primary_rows[i], ddof=1) for p in parts]
+            sds_c = [np.var(c.primary_sum[:, i] / c.primary_rows[i], ddof=1) for c in control]
+            mean = sum(p.primary_sum[:, i].mean() for p in parts) / rows
+            mean_c = sum(c.primary_sum[:, i].mean() for c in control) / rows
+            table.append(
+                {
+                    "arm": arm,
+                    "primary_index": i,
+                    "rows": float(rows),
+                    "single_crps": float(mean),
+                    "within_refit_sd": float(np.sqrt(np.mean(sds))),
+                    "d_vs_c": float(mean - mean_c),
+                    "R_vs_c": float(np.sqrt(np.mean(sds) / np.mean(sds_c))),
+                }
+            )
+        worst = max(table, key=lambda r: r["d_vs_c"])
+        primary_rows.extend({**r, "worst_d": r is worst} for r in table)
     pl.DataFrame(slice_rows).write_csv(paths.SCORE_DIR / "slices.csv")
     pl.DataFrame(primary_rows).write_csv(paths.SCORE_DIR / "per_primary.csv")
 
