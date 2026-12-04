@@ -48,5 +48,8 @@ for ARM in O R3L; do
   step $M gpu "hidden-compare-$ARM" e00751_fit.py hidden-compare --arm $ARM --months 2026-03 \
     --seeds 0 "${SMOKE[@]}"
 done
+if [ ${#SMOKE[@]} -gt 0 ]; then
+  step $M gpu climreadout-test-R3 e00751_fit.py climreadout --arm R3 --rows test --seeds 0 "${SMOKE[@]}"
+fi
 step $M gpu climreadout-R3 e00751_fit.py climreadout --arm R3 --rows $ROWS "${SMOKE[@]}"
 echo "chain finished"

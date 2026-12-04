@@ -578,7 +578,9 @@ def trailing_differences() -> int:
     for site in SITES:
         mine = pl.read_parquet(TRAILING_DIR / f"{site}.parquet")
         stored = pl.read_parquet(K633_TRAILING_DIR / f"{site}.parquet")
-        joined = stored.join(mine, on=["origin_us", "valid_us"], suffix="_n", how="inner")
+        joined = stored.join(
+            mine, on=["origin_us", "valid_us"], suffix="_n", how="inner", validate="1:1"
+        )
         print(f"{site}: rebuilt rows {mine.height}, first origin {mine['origin_us'].min()}")
         for label, part in (
             ("before the gate (informational)", joined.filter(pl.col("origin_us") < gate_from)),

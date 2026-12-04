@@ -41,6 +41,10 @@ SUMMARY_DIR: Final[Path] = INPUTS / "ens_summary_nodes"
 RAW_DIR: Final[Path] = INPUTS / "raw"
 TRAILING_DIR: Final[Path] = INPUTS / "trailing437_nodes"
 FLAGGED_KEYS: Final[Path] = INPUTS / "flagged_keys.parquet"
+K633_TRAILING_DIR: Final[Path] = (
+    next(ML_EXPERIMENTS_DATA_DIR.glob("00633-*")) / "inputs" / "trailing437_nodes"
+)
+"""Experiment 633's B1 tables, which arm R3's fine-tunes and forecasts read; read only."""
 E740_OBSERVED: Final[Path] = k740.DATA_DIR / "arm_R" / "inputs" / "observed.parquet"
 """Experiment 740's arm R power grid (series 28 negated), read only."""
 E750_NAME: Final[str] = "00750-gsp-lag-network-ten-seeds"
@@ -51,6 +55,8 @@ E750_PRETRAINED: Final[Path] = E750_WORK / f"pretrained_{k740.TAG}"
 E750_STATS: Final[Path] = E750_WORK / "stats" / "B1"
 E750_MODELS: Final[Path] = E750_WORK / "models" / k740.TAG
 E750_CHECKS: Final[Path] = E750_ARM_R / "checks"
+E750_W560: Final[Path] = E750_ARM_R / "inputs" / "w560"
+"""Experiment 750's expected-weather cache, built from experiment 633's matrices; read only."""
 
 ARMS: Final[tuple[ArmType, ...]] = ("O", "R3L", "R3")
 FIT_ARMS: Final[tuple[ArmType, ...]] = ("O", "R3L")

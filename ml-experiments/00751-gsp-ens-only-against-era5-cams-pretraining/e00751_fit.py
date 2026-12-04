@@ -191,21 +191,40 @@ def link_control(*, e: Any, args: argparse.Namespace) -> None:
                 link(source=mine.E750_PRETRAINED / target.name, target=target)
 
 
-def patch_inputs(*, e: Any, arm: str) -> None:
-    """Point experiment 669's inputs at experiment 751's, after `e00669_fold.install` set them."""
+def long_window_process(*, command: str) -> bool:
+    """Return whether the command is `step2`, the only one that builds rows before 2024-04.
+
+    Arm O's stage A and arm R3L's step 2 read the long window, whose rows before 2024-04-01 need
+    this experiment's B1 tables and expected-weather cache. Every other command, the fine-tunes and
+    all test-time inputs included, reads experiment 633's B1 tables and experiment 750's cache, so
+    that its inputs equal arm R3's.
+    """
+    return command == "step2"
+
+
+def patch_inputs(*, e: Any, arm: str, command: str) -> None:
+    """Point experiment 669's inputs at experiment 751's, after `e00669_fold.install` set them.
+
+    The B1 tables and the expected-weather cache are this experiment's only in the `step2`
+    process (`long_window_process`); the other processes read arm R3's own.
+    """
     stale: Any = sys.modules["e00410_stale_predict"]
     f437: Any = sys.modules["e00437_features"]
     e.prep.RAW_DIR = mine.RAW_DIR
     e.prep.SUMMARY_DIR = mine.SUMMARY_DIR
-    f437.TRAILING_DIR = mine.TRAILING_DIR
     stale.FLAGGED_KEYS = mine.FLAGGED_KEYS
-    e.W560 = mine.arm_root(arm=arm) / "inputs" / "w560"
+    if long_window_process(command=command):
+        f437.TRAILING_DIR = mine.TRAILING_DIR
+        e.W560 = mine.arm_root(arm=arm) / "inputs" / "w560"
+    else:
+        f437.TRAILING_DIR = mine.K633_TRAILING_DIR
+        e.W560 = mine.E750_W560
 
 
 def check_w560(*, e: Any) -> None:
     """Raise unless a cached expected-weather table covers the long window (not a stale cache)."""
     cache = Path(e.W560) / "expected" / "expected_ft_origin.npy"
-    if not cache.exists():
+    if Path(e.W560) == mine.E750_W560 or not cache.exists():
         return
     origin = np.load(cache, mmap_mode="r")
     c = e.c
@@ -233,6 +252,7 @@ def check_isolation(*, f669: Any, args: argparse.Namespace) -> None:
     work = root / "work" / k740.GROUP
     stale = sys.modules["e00410_stale_predict"]
     names = e.data.non_lag_layout()[1]
+    long = long_window_process(command=args.command)
     rules = {
         "every imported attribute exists": not missing,
         "e00669_common.ROOT is the arm's root": Path(k.ROOT) == root,
@@ -249,10 +269,13 @@ def check_isolation(*, f669: Any, args: argparse.Namespace) -> None:
         == work / "raw_pretrain",
         "training matrices are experiment 751's": Path(e.prep.RAW_DIR) == mine.RAW_DIR,
         "summaries are experiment 751's": Path(e.prep.SUMMARY_DIR) == mine.SUMMARY_DIR,
-        "trailing tables are experiment 751's": Path(sys.modules["e00437_features"].TRAILING_DIR)
-        == mine.TRAILING_DIR,
+        "trailing tables are experiment 751's for step2, else 633's": Path(
+            sys.modules["e00437_features"].TRAILING_DIR
+        )
+        == (mine.TRAILING_DIR if long else mine.K633_TRAILING_DIR),
         "flags are experiment 751's": Path(stale.FLAGGED_KEYS) == mine.FLAGGED_KEYS,
-        "raw_table's cache is the arm's": Path(e.W560) == base / "inputs" / "w560",
+        "raw_table's cache is the arm's for step2, else 750's": Path(e.W560)
+        == (base / "inputs" / "w560" if long else mine.E750_W560),
         "the power grid is experiment 740's arm R": k740.observed_path(arm="R")
         == mine.E740_OBSERVED,
         "pre-trained weights go under the arm's root": Path(e.pretrained_dir()).is_relative_to(
@@ -537,6 +560,7 @@ def stage_a(*, e: Any, args: argparse.Namespace) -> None:
             mr = e.k.build_month(month=month, clean=clean)
             g = e.k.GpuMonth(mr=mr, device=args.device)
             refit = e.c.select_rows(rows=mr, cutoff=cut, half_life_days=e.UNIFORM_HALF_LIFE)
+        check_w560(e=e)
         refit = e.embargoed(mr=mr, refit=refit, cut=cut)
         rows = check_long_rows(e=e, mr=mr, refit=refit, cut=cut)
         for seed in todo:
@@ -594,6 +618,7 @@ def step2_long(*, e: Any, args: argparse.Namespace) -> None:
             continue
         with window(e=e, days=mine.long_window_days(month=month)):
             e.step2(months=[month], seeds=todo, device=args.device)
+        check_w560(e=e)
         built = BUILD[month]
         start = datetime.fromisoformat(mine.LONG_WINDOW_START).replace(tzinfo=UTC)
         first_built = datetime.fromisoformat(built["first_valid_built"])
@@ -637,6 +662,55 @@ def ens_columns(*, e: Any) -> np.ndarray:
         msg = f"the ENS columns are {columns}"
         raise k740.IsolationError(msg)
     return columns
+
+
+def check_against_750(
+    *, f669: Any, model: Any, x: np.ndarray, primary: np.ndarray, keys: Any, mr: Any,
+    month: str, seed: int, device: str,
+) -> None:  # fmt: skip
+    """Raise `GateFailedError` unless an unmodified readout equals experiment 750's forecasts.
+
+    Reads out experiment 750's network on the rows `x` (nothing replaced), joins the 13 levels with
+    experiment 750's stored `seed_preds13` forecasts on the three keys (inner, one to one, every row
+    found), and compares them with `k740.GATE_TOLERANCE`. The result is an end-to-end check of every
+    test-time input under this experiment's root: B1 tables, expected-weather cache, scalers, and
+    test matrices. The largest difference goes into `CHECKS["r3_unmodified_vs_750"]`.
+    """
+    import polars as pl
+
+    e = f669.e
+    q13, _, _ = f740.read_out(e=e, model=model, x=x, primary=primary, rows=mr.base, device=device)
+    mine_frame = keys.hstack(pl.DataFrame(q13, schema=list(k740.DELIVERY_COLUMNS), orient="row"))
+    stored = pl.read_parquet(
+        mine.E750_WORK / "seed_preds13" / k740.TAG / f"{month}_s{seed}.parquet"
+    )
+    names = ["time_series_id", "power_fcst_init_time", "valid_time"]
+    joined = mine_frame.join(
+        stored.select(*names, *k740.DELIVERY_COLUMNS), on=names, how="inner", suffix="_750",
+        validate="1:1",
+    )  # fmt: skip
+    if joined.height != mine_frame.height:
+        msg = (
+            f"R3 {month} s{seed}: {mine_frame.height - joined.height} of {mine_frame.height} "
+            "rows have no forecast in experiment 750's file"
+        )
+        raise mine.GateFailedError(msg)
+    largest = max(
+        float((joined[c].cast(pl.Float64) - joined[f"{c}_750"].cast(pl.Float64)).abs().max())  # ty: ignore[invalid-argument-type]
+        for c in k740.DELIVERY_COLUMNS
+    )
+    record = f740.CHECKS.setdefault("r3_unmodified_vs_750", {})
+    record[f"{month}_s{seed}"] = {"largest_difference": largest, "rows": joined.height}
+    print(
+        f"R3 {month} s{seed}: unmodified readout vs experiment 750, largest {largest:.3e}",
+        flush=True,
+    )
+    if largest > k740.GATE_TOLERANCE:
+        msg = (
+            f"R3 {month} s{seed}: the unmodified readout differs from experiment 750's forecasts "
+            f"by {largest:.3e}, above {k740.GATE_TOLERANCE}"
+        )
+        raise mine.GateFailedError(msg)
 
 
 def climreadout(*, f669: Any, args: argparse.Namespace) -> None:
@@ -695,6 +769,7 @@ def climreadout(*, f669: Any, args: argparse.Namespace) -> None:
             )
         far = (valid - origin) / 3.6e9 >= mine.CLIM_MIN_LEAD_HOURS
         x, primary, origin, valid = x[far], primary[far], origin[far], valid[far]
+        unmodified = x
         x = mine.apply_climatology(
             x=x, primary=primary, valid_us=valid, table=table, columns=columns
         )
@@ -706,6 +781,11 @@ def climreadout(*, f669: Any, args: argparse.Namespace) -> None:
             )
             model.eval()
             model.table = e.CTX["table_ft"]
+            if args.arm == "R3" and args.rows == "test":
+                check_against_750(
+                    f669=f669, model=model, x=unmodified, primary=primary, keys=keys,
+                    mr=mr, month=month, seed=seed, device=args.device,
+                )  # fmt: skip
             q13, _, mixture_mean = f740.read_out(
                 e=e, model=model, x=x, primary=primary, rows=mr.base, device=args.device
             )
@@ -793,7 +873,7 @@ def run(*, args: argparse.Namespace) -> None:  # noqa: PLR0912, PLR0915 - one br
         require_control(args=args)
     f669 = f740.load_closure(args=args)
     e = f669.e
-    patch_inputs(e=e, arm=args.arm)
+    patch_inputs(e=e, arm=args.arm, command=args.command)
     if args.hidden and not (Path(e.W560) / "expected" / "expected_ft_cols.npy").exists():
         msg = "the hidden run reads the arm's expected-weather cache; run the arm's fits first"
         raise k740.IsolationError(msg)
@@ -841,7 +921,12 @@ def run(*, args: argparse.Namespace) -> None:  # noqa: PLR0912, PLR0915 - one br
         m: scaler_digest_record(e=e, month=m) for m in SCALERS if m in args.months
     }
     f740.CHECKS["seconds"] = round(time.monotonic() - started, 1)
-    f740.write_checks(args=args)
+    checks_args = argparse.Namespace(**vars(args))
+    if args.arm == "R3":
+        # Arm R3 is read out under arm R3L's root, and `write_checks` names the file by command,
+        # rows, months, and seeds only: without its own name, arm R3's file replaces arm R3L's.
+        checks_args.command = f"{args.command}-R3"
+    f740.write_checks(args=checks_args)
     k740.assert_shared_unchanged(before=before)
 
 
