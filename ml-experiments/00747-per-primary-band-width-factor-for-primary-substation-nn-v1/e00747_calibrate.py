@@ -180,6 +180,11 @@ def fit_factors(
 ) -> tuple[dict[str, dict[str, float]], list[dict]]:
     """Fit the K, C, and P factors on the rows whose valid time is before `cutoff`.
 
+    Args:
+        src: The forecasts and truth the factors are fitted on.
+        cutoff: Rows whose valid time is at or after this instant are left out of the fit.
+        labels: The Primary labels, in the order that sets each Primary's weight index.
+
     Returns:
         The factors per arm and Primary label, and one diagnostic record per Primary.
     """
@@ -306,9 +311,9 @@ def step_statistic(
     `x` holds trajectories one after another, each starting at `start` with `length` half-hours and
     sorted by `vidx`. The knot at position k lies between half-hours k and k + 1 (the half-hour
     ending at the knot and the one ending 30 minutes later); S is NaN where k - 1 or k + 2 falls
-    outside the trajectory or the four half-hours from k - 1 to k + 2 are not consecutive. With D_L = x(k+1) - (2 x(k) -
-    x(k-1)) and D_R = x(k) - (2 x(k+1) - x(k+2)), S = min(|D_L|, |D_R|) where the two have opposite
-    signs and 0 otherwise.
+    outside the trajectory or the four half-hours from k - 1 to k + 2 are not consecutive. With D_L
+    = x(k+1) - (2 x(k) - x(k-1)) and D_R = x(k) - (2 x(k+1) - x(k+2)), S = min(|D_L|, |D_R|) where
+    the two have opposite signs and 0 otherwise.
     """
     s = np.full(len(x), np.nan)
     for a, n in zip(start, length, strict=True):
@@ -351,12 +356,12 @@ def step_selftest() -> None:
 def step_table(*, src: Source, arms: dict[str, np.ndarray], keep: np.ndarray) -> pl.DataFrame:
     """Return, per arm and band, the step excess at window edges and at the lead boundaries.
 
-    A trajectory is one Primary and origin. A knot is used where its four half-hours are present
-    and consecutive, and only knots inside `keep` are averaged. The rows need no truth. The edge excess is the mean S at the
-    weather-window edges minus the mean S at the control clock times, per regime (3-hourly up to
-    144 hours after the 00Z run, 6-hourly after, knots whose stencil straddles 144 hours left
-    out). The lead-boundary excess is the mean S at a knot lead of 23.5, 71.5, or 167.5 hours minus
-    the mean S at the same clock time one day before and one day after.
+    A trajectory is one Primary and origin. A knot is used where its four half-hours are present and
+    consecutive, and only knots inside `keep` are averaged. The rows need no truth. The edge excess
+    is the mean S at the weather-window edges minus the mean S at the control clock times, per
+    regime (3-hourly up to 144 hours after the 00Z run, 6-hourly after, knots whose stencil
+    straddles 144 hours left out). The lead-boundary excess is the mean S at a knot lead of 23.5,
+    71.5, or 167.5 hours minus the mean S at the same clock time one day before and one day after.
     """
     rows = src.rows
     order = np.lexsort((rows.vidx, rows.oidx, rows.row))
