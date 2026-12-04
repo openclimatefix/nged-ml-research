@@ -455,6 +455,13 @@ def main() -> None:
             .agg(gated=pl.len(), failing=(~pl.col("passes")).sum(), worst=pl.col("excess").max())
             .sort("group", "method", "statistic"),
         )
+        no_allowance = table.filter(pl.col("gated") & (pl.col("allowance") <= 0.0))
+        print(
+            f"{label}: gated rows whose allowance is not positive (the reference adds no excess "
+            f"at its own joins; see the plan's open question): {no_allowance.height}"
+        )
+        if no_allowance.height:
+            print(no_allowance.group_by("group", "statistic", "regime").len())
 
     # G2 and the planned contrasts.
     test1_errors = errors.filter((pl.col("variant") == "all") & is_primary)

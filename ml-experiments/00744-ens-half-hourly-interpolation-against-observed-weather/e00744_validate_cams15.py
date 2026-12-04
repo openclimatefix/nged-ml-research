@@ -41,8 +41,12 @@ STUCK_RUN_STEPS: Final[int] = 8
 def gaps_per_site(*, frame: pl.DataFrame) -> dict[str, int]:
     """Return the number of missing 15-minute stamps per site, where it is not zero."""
     expected = pl.datetime_range(
-        start=pl.datetime(2024, 4, 1, 0, 15, time_zone="UTC"),
-        end=pl.datetime(2026, 7, 1, 0, 0, time_zone="UTC"),
+        start=datetime.datetime.combine(
+            fetch.FIRST_DATE, datetime.time(0, 15), tzinfo=datetime.UTC
+        ),
+        end=datetime.datetime.combine(
+            fetch.LAST_DATE + datetime.timedelta(days=1), datetime.time(), tzinfo=datetime.UTC
+        ),
         interval="15m",
         time_unit=frame.schema["time"].time_unit,  # ty: ignore[unresolved-attribute]
         eager=True,

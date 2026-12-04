@@ -3,7 +3,7 @@
 Experiment 744 (choosing how to interpolate each ECMWF ENS weather variable to half-hours) scores
 half-hourly irradiance against an observed truth. The hourly CAMS files cannot test anything inside
 an hour, so this script fetches the same Atmosphere Data Store (ADS) dataset,
-`cams-solar-radiation-timeseries`, at a 15-minute step, for 2024-04-01 to 2026-06-30.
+`cams-solar-radiation-timeseries`, at a 15-minute step, for 2019-09-01 to 2026-06-30.
 
 **The points and the request are the hourly fetches' own.** The farms are
 `studies.pv_dataset.pv_sites` (labels `A` to `F`), as in `studies/beam_diffuse_split/fetch_cams.py`,
@@ -20,7 +20,8 @@ from every CSV before it is renamed into place.
 multiplied by 4 to give the mean flux in W m⁻².** Each row's `Observation period` names the
 interval's start and end; the end is kept, as in the hourly files.
 
-Each point is requested one calendar year at a time (84 requests), three at a time. A chunk whose
+Each point is requested one calendar year at a time, with 2024 split at 1 April (252 requests),
+three at a time. A chunk whose
 raw CSV exists is skipped, so a crashed run resumes where it stopped. Output under
 `CAMS_PRODUCT_DIR / fifteen_minute`: raw CSVs under `raw/`, `cams_fifteen_minute.parquet`,
 `lineage.json`, and `README.md`.
@@ -77,7 +78,13 @@ OUTPUT_PATH: Final[Path] = OUTPUT_DIR / "cams_fifteen_minute.parquet"
 FINGERPRINT_PATH: Final[Path] = OUTPUT_DIR / ".points_fingerprint"
 HOURLY_DEMAND_FINGERPRINT_PATH: Final[Path] = hourly.OUTPUT_DIR / ".series_fingerprint"
 
-FIRST_DATE: Final[datetime.date] = datetime.date(2024, 4, 1)
+FIRST_DATE: Final[datetime.date] = datetime.date(2019, 9, 1)
+EXTRA_CHUNK_STARTS: Final[tuple[datetime.date, ...]] = (datetime.date(2024, 4, 1),)
+"""Dates where a chunk starts inside a year.
+
+The download first covered 2024-04-01 onwards, so 2024 is split there and the raw files already
+fetched for 2024-04-01 to 2024-12-31 keep their names and are not requested again.
+"""
 LAST_DATE: Final[datetime.date] = datetime.date(2026, 6, 30)
 STEP_MINUTES: Final[int] = 15
 STEPS_PER_DAY: Final[int] = 24 * 60 // STEP_MINUTES
@@ -121,11 +128,14 @@ class PointChunk(NamedTuple):
 
 
 def date_chunks() -> list[tuple[datetime.date, datetime.date]]:
-    """Return `FIRST_DATE` to `LAST_DATE` cut at calendar-year boundaries."""
-    return [
-        (max(FIRST_DATE, datetime.date(year, 1, 1)), min(LAST_DATE, datetime.date(year, 12, 31)))
-        for year in range(FIRST_DATE.year, LAST_DATE.year + 1)
-    ]
+    """Return `FIRST_DATE` to `LAST_DATE` cut at year boundaries and at `EXTRA_CHUNK_STARTS`."""
+    starts = sorted(
+        {FIRST_DATE}
+        | {datetime.date(year, 1, 1) for year in range(FIRST_DATE.year + 1, LAST_DATE.year + 1)}
+        | {start for start in EXTRA_CHUNK_STARTS if FIRST_DATE < start <= LAST_DATE}
+    )
+    ends = [start - datetime.timedelta(days=1) for start in starts[1:]] + [LAST_DATE]
+    return list(zip(starts, ends, strict=True))
 
 
 def request_body(*, chunk: PointChunk) -> dict[str, object]:
@@ -179,7 +189,7 @@ def load_points() -> pl.DataFrame:
 
 
 def build_chunks(*, points: pl.DataFrame) -> list[PointChunk]:
-    """Return one chunk per point per calendar year, in point order then date order."""
+    """Return one chunk per point per date chunk, in point order then date order."""
     return [
         PointChunk(
             site=str(row["site"]),
@@ -431,7 +441,8 @@ def write_notes(
         source_address=hourly.ADS_URL,
         request_description=(
             f"{hourly.DATASET}, observed-cloud sky type, 15-minute step, universal time, CSV, one "
-            f"request per point per calendar year for {FIRST_DATE} to {LAST_DATE}"
+            f"request per point per calendar year (2024 split at 2024-04-01) for {FIRST_DATE} to "
+            f"{LAST_DATE}"
         ),
         variables=["ghi", "bhi", "dhi", "clear_sky_ghi", "reliability"],
         extra={
