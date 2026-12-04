@@ -319,6 +319,7 @@ def step_statistic(
         left = v[2:-1] - (2 * v[1:-2] - v[:-3])
         right = v[1:-2] - (2 * v[2:-1] - v[3:])
         stat = np.where(left * right < 0, np.minimum(np.abs(left), np.abs(right)), 0.0)
+        stat[~np.isfinite(left * right)] = np.nan
         stat[(t[3:] - t[:-3]) != 3] = np.nan
         s[a + 1 : a + n - 2] = stat
     return s
@@ -459,14 +460,13 @@ def summarise(
     for system, per in scored.items():
         for metric, values in per.items():
             v = values[mask]
-            v = v[np.isfinite(v)]
             out.append(
                 {
                     **scope,
                     "system": system,
                     "metric": metric,
                     "rows": int(v.size),
-                    "value": float(v.mean()) if v.size else float("nan"),
+                    "value": float(v.mean()) if v.size and np.isfinite(v).all() else float("nan"),
                 }
             )
     return out
@@ -526,6 +526,9 @@ def main() -> None:
         served_months = list(SERVED_MONTHS)
         scored_months = list(SCORED_MONTHS)
         served_scored = list(SERVED_SCORED)
+    if not args.smoke and out_dir.exists() and any(out_dir.iterdir()):
+        msg = f"{out_dir} is not empty; a re-run must not overwrite published tables"
+        raise FileExistsError(msg)
     out_dir.mkdir(parents=True, exist_ok=True)
 
     step_selftest()
@@ -711,10 +714,10 @@ def main() -> None:
                     for i, c in enumerate(s704.x667.QCOLS)
                 ]
             )
-            for arm, q in (
-                q_arms | {"CF": np.where(cf_mask[:, None], q_arms["CF"], q_arms["U"])}
-            ).items()
+            for arm, q in q_arms.items()
+            if arm != "CF"
         }
+        """Arm CF is left out of the cost, which `curtailment_costs` sums over all scored months."""
         cost = s704.curtailment_costs(
             spec=s704.spec_of(key="704"), frames=mw, rows=sub.rows, ok=every
         )

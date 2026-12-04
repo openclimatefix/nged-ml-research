@@ -330,8 +330,9 @@ def main() -> None:
     )
     site = s704.site_map()
     label_of = dict(zip(site["time_series_id"].to_list(), site["label"].to_list(), strict=True))
-    # Examples: the Primary and origin whose 14-day CRPS of arm U is nearest the median of its month,
-    # in a winter month and a summer month, and the two Primaries with the lowest uncalibrated coverage.
+    # Examples: in a winter and a summer month, the forecast whose served band missed a share of the
+    # 14-day horizon nearest that month's median share; then, on two Primaries, the forecast whose
+    # served band missed most often.
     u_scored = u.with_columns(
         miss=((pl.col("actual") < pl.col("q05")) | (pl.col("actual") > pl.col("q95"))).cast(
             pl.Float64
