@@ -77,8 +77,9 @@ class Tee(io.TextIOBase):
 
     def write(self, text: str) -> int:
         """Write `text` to both."""
-        sys.__stdout__.write(text)
-        sys.__stdout__.flush()
+        if sys.__stdout__ is not None:
+            sys.__stdout__.write(text)
+            sys.__stdout__.flush()
         return self.buffer_text.write(text)
 
 
@@ -474,7 +475,7 @@ def skill_checks() -> None:
         .sort("seed")
     )
     print(seed_scores.with_columns(pl.exclude("seed").round(4)))
-    change = float(paired["d_crps"].mean())
+    change = float(paired["d_crps"].to_numpy().mean())
     sums, counts = per_block(frame=paired, column="d_crps")
     lower, upper = joint_interval(sums=sums, counts=counts, level=score.LEVEL)
     print(
@@ -510,7 +511,7 @@ def leave_one_farm_out(*, paired: pl.DataFrame) -> None:
     for farm_id, label in sorted(labels.items(), key=lambda kv: kv[1]):
         kept = paired.filter(pl.col("time_series_id").cast(pl.Int64) != farm_id)
         per_seed = kept.group_by("seed").agg(c=pl.col("d_crps").mean()).sort("seed")["c"]
-        mean = float(kept["d_crps"].mean())
+        mean = float(kept["d_crps"].to_numpy().mean())
         agree = int((np.sign(per_seed.to_numpy()) == np.sign(mean)).sum())
         k_sums, k_counts = per_block(frame=kept, column="d_crps")
         k_lower, k_upper = joint_interval(sums=k_sums, counts=k_counts, level=score.LEVEL)

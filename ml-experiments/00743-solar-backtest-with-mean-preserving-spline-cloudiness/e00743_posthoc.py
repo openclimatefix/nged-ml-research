@@ -57,7 +57,7 @@ def retraining_noise() -> None:
         .sort("source")
     )
     changes = pl.read_csv(paths.SCORE_DIR / "seed_changes.csv")["change"]
-    sd = float(changes.std())
+    sd = float(changes.to_numpy().std(ddof=1))
     error = sd / math.sqrt(changes.len())
     print(
         f"paired change S - I: mean {changes.mean():+.4f}, SD across seeds {sd:.4f}, range "
