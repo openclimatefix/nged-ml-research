@@ -400,9 +400,9 @@ def edge_rows(*, keys: pl.DataFrame, values: dict[str, np.ndarray]) -> pl.DataFr
 def row_flags(*, keys: pl.DataFrame) -> dict[str, np.ndarray]:
     """Return per-row lead (days, float), lead day (0 to 13), and the three valid-time flags."""
     lead_minutes = (keys["valid_time"] - keys["power_fcst_init_time"]).dt.total_minutes().to_numpy()
-    valid_minute = (
-        keys["valid_time"].dt.hour().to_numpy() * 60 + keys["valid_time"].dt.minute().to_numpy()
-    )
+    valid_minute = keys["valid_time"].dt.hour().to_numpy().astype(np.int64) * 60 + keys[
+        "valid_time"
+    ].dt.minute().to_numpy().astype(np.int64)
     local = keys["valid_time"].dt.convert_time_zone("Europe/London")
     local_hour = local.dt.hour().to_numpy()
     winter = np.isin(local.dt.month().to_numpy(), (12, 1, 2))

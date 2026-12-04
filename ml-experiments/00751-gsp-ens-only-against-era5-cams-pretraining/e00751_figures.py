@@ -50,9 +50,9 @@ SERIES_LABEL: Final[dict[int, str]] = {
 }
 GREY: Final[str] = "#6E6E6E"
 ARM_LABEL: Final[dict[str, str]] = {
-    "O": "O: ENS only",
-    "R3L": "R3L: long ENS history",
-    "R3": "R3: control",
+    "O": "ENS-only (arm O)",
+    "R3L": "Arm R3L: long ENS history",
+    "R3": "Arm R3: control",
 }
 ARM_COLOUR: Final[dict[str, str]] = {
     "O": ocf_theme.BRAND_ORANGE,
@@ -62,20 +62,20 @@ ARM_COLOUR: Final[dict[str, str]] = {
 ARM_ORDER: Final[list[str]] = [ARM_LABEL[a] for a in ("O", "R3L", "R3")]
 ARM_RANGE: Final[list[str]] = [ARM_COLOUR[a] for a in ("O", "R3L", "R3")]
 CONTRAST_LABEL: Final[dict[str, str]] = {
-    "C1": "C1: O minus R3, days 0 to 5 (decides)",
-    "C2": "C2: O minus R3, days 6 to 13",
-    "C3": "C3: O minus R3L, days 0 to 5 (decides)",
+    "C1": "C1: ENS-only minus R3, days 0 to 5 (decides)",
+    "C2": "C2: ENS-only minus R3, days 6 to 13",
+    "C3": "C3: ENS-only minus R3L, days 0 to 5",
     "C4": "C4: R3L minus R3, days 0 to 13",
-    "C5": "C5: O minus R3, days 0 to 13",
+    "C5": "C5: ENS-only minus R3, days 0 to 13",
 }
 SCOPE_NOTE: Final[dict[str, str]] = {
     "selection": "Valid times before 2026-07-01 (the rows that decide the verdict).",
     "all": "All 12 monthly folds, 2025-11 to 2026-10 (descriptive).",
 }
 MODEL_LABEL: Final[dict[str, str]] = {
-    "O": "O: ENS only",
-    "R3L": "R3L: long ENS history",
-    "R3": "R3: control",
+    "O": "ENS-only (arm O)",
+    "R3L": "Arm R3L: long ENS history",
+    "R3": "Arm R3: control",
     "climatology": "Climatology",
     "manual_heuristic": "Manual heuristic",
     "observed": "Cleaned readings",
@@ -297,17 +297,21 @@ def contrasts_by_month(*, headline: dict[str, Any]) -> alt.TopLevelMixin:
         data = pl.DataFrame(rows).with_columns(
             contrast=pl.col("contrast").replace_strict(CONTRAST_LABEL),
             fold=pl.when(pl.col("month") >= score.FIRST_CONFIRMATION_FOLD)
-            .then(pl.lit("Confirmation folds"))
-            .otherwise(pl.lit("Selection months")),
+            .then(pl.lit("Folds 2026-07 to 2026-10"))
+            .otherwise(pl.lit("Folds 2025-11 to 2026-06")),
         )
         order = list(CONTRAST_LABEL.values())
         base = alt.Chart().encode(  # ty: ignore[unresolved-attribute]
             x=alt.X("month:O", title="Origin month", axis=alt.Axis(labelAngle=-45)),
-            y=alt.Y("difference:Q", title="CRPS difference (points)"),
+            y=alt.Y(
+                "difference:Q",
+                title="CRPS difference (points)",
+                axis=alt.Axis(tickCount=5, format=".1f"),
+            ),
             color=alt.Color(
                 "fold:N",
                 scale=alt.Scale(
-                    domain=["Selection months", "Confirmation folds"],
+                    domain=["Folds 2025-11 to 2026-06", "Folds 2026-07 to 2026-10"],
                     range=[ocf_theme.DATA_BLUE, ocf_theme.BRAND_ORANGE],
                 ),
                 title=None,
@@ -372,6 +376,7 @@ def climatology_readout(*, headline: dict[str, Any], scope: str) -> alt.TopLevel
                 "crps:Q",
                 title="CRPS at days 6 to 13 (points of capacity; lower is better)",
                 scale=alt.Scale(zero=False),
+                axis=alt.Axis(tickCount=5, format=".1f"),
             ),
             color=alt.Color(
                 "weather:N",
@@ -462,6 +467,7 @@ def smoothness(*, headline: dict[str, Any], scope: str) -> alt.TopLevelMixin:
                 "d2:Q",
                 title="Mean absolute second difference of the median (points of capacity)",
                 scale=alt.Scale(zero=True),
+                axis=alt.Axis(tickCount=5, format=".1f"),
             ),
             color=alt.Color(
                 "lead_band:N",

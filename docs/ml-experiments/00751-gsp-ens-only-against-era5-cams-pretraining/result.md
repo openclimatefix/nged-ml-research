@@ -15,12 +15,12 @@ size: >-
   arms, 12 folds, 10 seeds), their forecasts at 13 levels, and new ENS-derived input caches for
   series 27 and 28 from 2020-10-15 to 2024-03-31; (2) more than one design defensibly tests the
   hypothesis (how long the ENS history is, whether the encoders stay frozen, which scalers the long
-  rows use); (3) it patches experiment 740's import closure (experiment 669 and the 24 experiments
-  under it), whose callers cannot be named without searching; (4) it touches no serving path and no
-  degradation rule; (5) it changes no contract. Reviews, as the manager's brief sets them: Opus plan
-  review, Opus code review, a second Opus review of the fixed code before the long run, an Opus
-  review of the scorer, an Opus review of the write-up against the printed report, and a prose
-  review, plus an audit if a trigger fires. Sonnet agents write the code and the write-up.
+  rows use); (3) it patches experiment 740's import closure at call time (experiment 669 and the 24
+  experiments under it), whose callers cannot be named without searching; (4) it touches no serving
+  path and no degradation rule; (5) it changes no contract. Reviews, as the manager's brief sets
+  them: Opus plan review, Opus code review, a second Opus review of the fixed code before the long
+  run, an Opus review of the scorer, an Opus review of the write-up against the printed report, and
+  a prose review, plus an audit if a trigger fires. Sonnet agents write the code and the write-up.
 hypothesis: >-
   At the 2 grid supply points, pre-training the lag-enabled mixture-density neural network on
   ERA5 and CAMS estimates of past weather teaches its weather encoder how sunshine drives the
@@ -94,30 +94,33 @@ headline: >-
   estimate has the opposite sign, but the interval contains both 0 and +0.05, and the verdict is
   inconclusive. The interval's half-width of 0.554 exceeds the 0.05 screen limit, so the experiment
   is a screen. Arm O minus R3L at days 0 to 5 (C3) was +0.328 (+0.020 to +0.635): at equal ENS
-  history, pre-training lowered the CRPS. R3L minus R3 over all leads (C4) was -0.342 (-0.777 to
-  +0.093): the longer ENS history lowered the CRPS with pre-training kept, but the interval
-  contains 0.
+  history, pre-training lowered the CRPS. The prediction's third part, that R3L is within 0.03
+  points of R3 over all leads (C4), was not shown: C4 was -0.342 (-0.777 to +0.093), so R3L's point
+  estimate was lower, but its interval contains 0 and the band.
 lessons: >-
-  The sign of the pre-training effect at series 28 follows the season. Arm O minus R3 at days 0 to
-  5 is -0.40, -0.70, and -0.75 points in November, December, and January (ENS-only better), about
-  zero in February and March, and +0.53, -0.05, and +0.27 in April, May, and June, and +0.76,
-  +0.31, and +0.14 in July, August, and September
-  (pre-training better). These are post hoc per-month values without intervals, so they are a
-  hypothesis for a later experiment, not a finding. The month-block standard error of a contrast
-  between two training recipes is 0.08 to 0.21 points at the GSPs, 20 to 50 times the 0.004 of
-  experiment 750's seed-count contrast, because the gap between two recipes changes sign from month to
-  month. Eight selection months cannot resolve a 0.05-point effect. At days 6 to 13, all three
-  arms at series 28 score 0.78 to 0.85 points worse when their ENS inputs are replaced by monthly
-  climatology (95% intervals exclude 0), so the long-lead ENS weather carries information at
-  series 28, and no arm at series 27 uses it.
+  At series 28, the winter advantage of ENS-only training over R3 comes from the longer ENS
+  history, not from the absence of pre-training. In the post hoc per-month values (no intervals),
+  C3 (arm O minus R3L, pre-training at equal history) is positive, so pre-training helped, in 11
+  of 12 months (negative only in January, -0.12), while C4 (R3L minus R3, the longer history) is
+  -0.62, -1.02, and -0.26 points in November, December, and January and +0.05, -0.44, and +0.06
+  in April, May, and June. The cold winter nights agree: R3L scores 11.835 and O 11.877 against
+  12.514 for R3. These values are a hypothesis for a later experiment, not a finding. The
+  month-block standard error of a contrast between two training recipes is 0.07 to 0.21 points at
+  the GSPs, 17 to 54 times the 0.004 of experiment 750's seed-count contrast, because the gap
+  between two recipes changes sign from month to month. Eight selection months cannot resolve a
+  0.05-point effect. On the 8 selection months, replacing the days 6 to 13 ENS inputs by monthly
+  climatology raised every arm's CRPS at series 28 by 0.78 to 0.85 points (95% intervals exclude
+  0), but the readout does not hold on the 4 confirmation folds (no arm moves at series 28, and
+  arms O and R3L move at series 27) or on all 12 folds (no arm moves at either series), so the
+  long-lead weather's value is not settled.
 take_home_message: >-
-  At the two grid supply points, training the neural network on ECMWF weather forecasts alone
-  scored about the same as the production recipe that first pre-trains on past weather estimates
-  (ERA5 and CAMS): 0.13 points of CRPS better at Bicker Fen on the 8 selection months, with an
-  interval that spans from 0.69 better to 0.42 worse. One year of data cannot tell the two recipes
-  apart, so the production recipe stays. Giving the production recipe a longer history of weather
-  forecasts (from 2021-10) lowered the Bicker Fen error by 0.34 points, but that gain is not yet
-  certain either.
+  At the two grid supply points, training the neural network on ECMWF weather forecasts alone scored
+  about the same as the production recipe that first pre-trains on past weather estimates (ERA5 and
+  CAMS): 0.13 points of CRPS better at Bicker Fen at lead days 0 to 5 on the 8 selection months,
+  with an interval that spans from 0.69 better to 0.42 worse. The 8 selection months cannot tell the
+  two recipes apart, so the production recipe stays. Giving the production recipe a longer history
+  of weather forecasts (from 2021-10) scored 0.34 points better at Bicker Fen over all leads, but
+  that interval also contains 0.
 advice:
   - >-
     Keep the 3-step recipe (ERA5 and CAMS pre-training, ENS step 2, 90-day-half-life fine-tune) for
@@ -125,20 +128,22 @@ advice:
     rule).
   - >-
     Test the longer ENS history in step 2 (R3L: ENS rows from 2021-10-01) again before adopting it:
-    it scored 0.34 points of CRPS better than R3 at series 28 and 0.10 better at series 27, but its
-    interval at series 28 reaches +0.09 and its median is less smooth (C4, smoothness).
+    it scored 0.34 points of CRPS better than R3 at series 28 and 0.10 better at series 27 on the
+    selection months, but its interval at series 28 reaches +0.09, its median is less smooth, and
+    at series 27 the confirmation folds give +0.33 (C4, smoothness, confirmation folds).
   - >-
-    Pre-register a seasonal contrast before the next test of pre-training at series 28: the effect
-    is negative in November to January and positive in April to September in the per-month values,
-    and a whole-year contrast hides both (per-month contrasts table).
+    Pre-register one contrast for the longer ENS history and a separate one for pre-training before
+    the next test at series 28, and split each by season: the post hoc per-month values put the
+    winter gain in the history (C4) and show pre-training helping in 11 of 12 months (C3, per-month
+    table).
   - >-
     Expect a contrast between two training recipes at a grid supply point to need a 99% half-width
-    of about 0.4 to 0.6 points with 8 selection months, and plan the next recipe test on more folds
-    or more seeds of paired arms that share step 1 (C1 to C5 intervals).
+    of about 0.3 to 0.8 points with 8 selection months, and plan the next recipe test on more folds
+    or on paired arms that share step 1 (C1 to C5 intervals).
   - >-
-    Do not read the long-lead ENS weather as unused at series 28: replacing days 6 to 13 ENS inputs
-    by month-by-half-hour climatology raised every arm's CRPS by 0.78 to 0.85 points (climatological
-    weather readout).
+    Do not read the long-lead ENS weather as unused or as used at series 28 from one readout:
+    replacing days 6 to 13 ENS inputs by climatology raised every arm's CRPS by 0.78 to 0.85
+    points on the selection months only (climatological-weather readout, all three scopes).
 production_status: not-for-production
 adopted_in: none
 ---
@@ -161,8 +166,8 @@ experiment 750's 10 seeds) stays.
   from 2021-10-01, and stage B is R3's fine-tune.
 - **R3L (3 steps on the long history):** R3's pre-trained network, then step 2 on ENS rows from
   2021-10-01, then R3's fine-tune.
-- **Score:** CRPS (continuous ranked probability score, averaged over NGED's 13 quantile levels) in
-  points of capacity (a score of 12.7 is a loss equal to 12.7% of the series' capacity);
+- **Score:** CRPS (continuous ranked probability score, 2 times the mean pinball loss over NGED's 13
+  quantile levels) in points of capacity (a score of 12.7 is a loss equal to 12.7% of the series' capacity);
   lower is better. Series 28 is the family (170.9 MW capacity), and series 27 is
   a secondary reading (384.3 MW). Every forecast averages 10 seeds. The verdict reads the 8 selection
   months (valid times before 2026-07-01); the 4 later months are a confirmation reading.
@@ -173,8 +178,10 @@ experiment 750's 10 seeds) stays.
 28) is -0.134 points with a 99% interval of -0.688 to +0.420. The interval's half-width is 0.554
 points, and the plan said an experiment with a half-width above 0.05 is reported as a screen whose
 verdict cannot be better than inconclusive. The mechanical verdict map gives the same answer,
-because the interval contains 0. The prediction (C1 of at least +0.05) is not refuted either: the
-point estimate has the opposite sign, but the interval contains +0.05.
+because the interval contains 0. The prediction's first two parts are not refuted: C1's point estimate
+has the opposite sign, but its interval contains +0.05, and C3's point estimate is above 0. The
+third part, that R3L is within 0.03 points of R3 over all leads, is not shown: C4's point estimate
+is -0.342 and its interval (-0.777 to +0.093) contains the band but is far wider than it.
 
 | Contrast (series 28, selection months) | Point | 99% interval |
 |---|---|---|
@@ -201,28 +208,56 @@ and its interval contains 0.
 
 ![CRPS by lead day for the three arms and the two baselines](crps_by_lead_day.svg)
 
-## Days 0 to 5 decide, and days 6 to 13 add little
+## Days 0 to 5 decide; days 6 to 13 show the same gap
 
-**The plan named days 0 to 5 as the deciding lead band, and days 6 to 13 (C2) are no different.** C2
-is -0.136 points and C1 is -0.134, so the predicted smaller gap at days 6 to 13 is not shown. The
-readout with climatological weather found that all three arms use the long-lead ENS weather at
-series 28: replacing the 14 ENS columns by month-by-half-hour climatology raised the CRPS at days 6
-to 13 by 0.78 (O), 0.80 (R3L), and 0.85 points (R3), and each 95% interval excludes 0. At series 27
-no arm moves (-0.08 for each), so there C2 measures shape and calibration, not solar physics. On the
-4 confirmation folds the series 28 readout moves no arm.
+**The plan named days 0 to 5 as the deciding lead band, because the ENS irradiance forecast is
+close to climatology beyond day 6, and C2 at days 6 to 13 shows a gap of the same size.** C2 is
+-0.136 points and C1 is -0.134, so the predicted smaller gap at days 6 to 13 is not shown. The
+readout with climatological weather replaces the 14 ENS columns at days 6 to 13 by
+month-by-half-hour climatology. On the 8 selection months it raised the CRPS at series 28 by 0.78
+(O), 0.80 (R3L), and 0.85 points (R3), each with a 95% interval that excludes 0, and at series 27
+it moved no arm (-0.08 for each). On the 4 confirmation folds the series 28 readout reverses sign
+(-0.20, -0.21, and -0.21) and moves no arm, and at series 27 it moves arms O (+0.17) and R3L
+(+0.25). On all 12 folds it moves no arm at either series (series 28: +0.44 to +0.48). The
+readout therefore does not settle whether the long-lead ENS weather carries information, and at
+series 27 the plan reads C2 as shape and calibration rather than solar physics.
 
 ![The climatological-weather readout at days 6 to 13](climatology_readout.svg)
 
 ## Per-month contrasts
 
-**The sign of C1 at series 28 follows the season, but these per-month values have no intervals and
-were read after the scores.** C1 on all valid times of each fold is -0.40, -0.70, and -0.75 in November,
-December, and January (ENS-only better), about +0.05 and +0.04 in February and March, +0.53 in April,
--0.05 in May, +0.27 in June, and +0.76, +0.31, and +0.14 in July, August, and September
-(pre-training better), then -0.04 in October. This is a hypothesis for a later experiment. The cold
-winter nights agree: at series 28, O scores 11.877 and R3L 11.835 against 12.514 for R3.
+**At series 28, the winter advantage of ENS-only training over R3 sits in the longer ENS history
+(C4), while pre-training at equal history (C3) helps in 11 of 12 months.** These per-month values
+use every valid time of each fold, have no intervals, and were read after the scores, so they are
+post hoc and a hypothesis for a later experiment. C1 (O minus R3, days 0 to 5) is -0.40, -0.70, and
+-0.75 in November, December, and January, +0.05 and +0.04 in February and March, +0.53, -0.05, and
++0.27 in April, May, and June, and +0.76, +0.31, +0.14, and -0.04 in July to October (the last 4
+are confirmation folds). C3 is positive in every month except January (-0.12), including
++0.34 in November and +0.59 in December. C4 (R3L minus R3, all leads) is -0.62, -1.02, and -0.26 in
+November to January and +0.05, -0.44, and +0.06 in April to June. The cold winter nights agree:
+at series 28, R3L scores 11.835 and O 11.877 against 12.514 for R3, so the two arms with the long
+ENS history are better and pre-training at equal history changes little (O minus R3L is +0.04).
 
 ![Per-month contrasts of the 5 planned contrasts](contrasts_by_month.svg)
+
+## Scores in detail
+
+**The three arms score within 0.5 points of each other in every column, and all three beat
+climatology and the manual heuristic by 2 to 3 points at series 28 and 0.8 to 1.5 at series 27.**
+The table gives the CRPS on the 8 selection months, in points of capacity.
+
+| Series | Arm | Days 0 to 5 | Days 6 to 13 | All leads | 09:00 to 15:00 UTC | Rest of the day |
+|---|---|---|---|---|---|---|
+| 28 | O (ENS only) | 10.353 | 14.306 | 12.583 | 14.899 | 11.811 |
+| 28 | R3L | 10.025 | 14.192 | 12.376 | 14.560 | 11.648 |
+| 28 | R3 (control) | 10.487 | 14.441 | 12.718 | 14.906 | 11.989 |
+| 28 | Climatology | 14.754 | 14.821 | 14.792 | | |
+| 28 | Manual heuristic | 15.533 | 15.780 | 15.672 | | |
+| 27 | O (ENS only) | 10.734 | 11.780 | 11.324 | 12.535 | 10.920 |
+| 27 | R3L | 10.825 | 11.803 | 11.376 | 12.437 | 11.023 |
+| 27 | R3 (control) | 11.019 | 11.831 | 11.477 | 12.573 | 11.112 |
+| 27 | Climatology | 12.291 | 12.233 | 12.258 | | |
+| 27 | Manual heuristic | 12.810 | 12.862 | 12.839 | | |
 
 ## Forecasts look believable
 
@@ -231,8 +266,9 @@ winter nights agree: at series 28, O scores 11.877 and R3L 11.835 against 12.514
 1.70 (R3) points at series 28, against 7.94 for the readings and 1.63 for climatology. At series 27 the
 values are 1.63, 1.67, and 1.54 against 4.70 for the readings. The window-edge excess at 09:30,
 12:30, and 15:30 UTC is 0.127 (O), 0.098 (R3L), and 0.139 (R3) at series 28, and -0.187, -0.118, and
--0.074 at series 27, so no arm jumps at the window edges. The example forecasts below show a winter
-and a summer day-ahead forecast and a full 14-day forecast for each arm at each series.
+-0.074 at series 27, against 0.013 and -0.316 for the cleaned readings and 0.292 and -0.239 for
+climatology, so no arm jumps at the window edges. The example forecasts below show a winter and a
+summer day-ahead forecast and a full 14-day forecast for each arm at each series.
 
 ![Smoothness of the median](smoothness.svg)
 
@@ -244,25 +280,42 @@ and a summer day-ahead forecast and a full 14-day forecast for each arm at each 
 
 - **Median minus mean forecast (stored mean):** the median sits above the mean by 3.73 (O), 3.15
   (R3L), and 3.65 (R3) points of capacity at series 28, and by 2.84, 2.94, and 3.04 at series 27, so
-  no arm's spread shifts its forecast more than another's.
-- **Error of the median beside every CRPS contrast:** the contrast on the mean absolute error of
-  the median has the same sign as the CRPS contrast in all 10 planned contrasts. The normalised MAE
-  of the median at series 28 is 29.107 (O), 28.500 (R3L), and 29.298 (R3) percent of capacity, and at
-  series 27 24.761, 25.018, and 25.365.
-- **Tails:** below-q05 shares at series 28 are 6.35 (O), 6.01 (R3L), and 6.63 (R3) percent
-  (nominal 5), and above-q95 shares 5.68, 5.84, and 6.53. The q05 to q95 coverage is 88.0, 88.2, and
-  86.8 percent (nominal 90).
-- **Seeds:** the standard deviation of a single seed's CRPS at series 28 is 0.095 (O), 0.121 (R3L),
-  and 0.140 (R3). R3's 10-seed score, 12.718 and 11.477, equals experiment 750's.
+  all three medians sit 3 to 4 points above the mean, and R3L's sits 0.5 points closer at series
+  28.
+- **Error of the median beside every CRPS contrast:** the contrast on the mean absolute error of the
+  median has the same sign as the CRPS contrast in all 10 planned contrasts on the selection months.
+  The normalised MAE of the median at series 28 is 29.107 (O), 28.500 (R3L), and 29.298 (R3) percent
+  of capacity, and at series 27 24.761, 25.018, and 25.365.
+- **Tails (selection months, percent of readings):** at series 28 the below-q01 shares are 1.31
+  (O), 1.20 (R3L), and 1.18 (R3) and the above-q99 shares 0.48, 0.42, and 0.60 (nominal 1). The
+  below-q05 shares are 6.35, 6.01, and 6.63 and the above-q95 shares 5.68, 5.84, and 6.53 (nominal
+  5). The q05 to q95 coverage is 88.0, 88.2, and 86.8 (nominal 90). At series 27 the below-q05
+  shares are 4.73, 4.92, and 4.32 and the above-q95 shares 7.63, 7.14, and 8.17, so the upper tail
+  is under-covered in every arm. Cold winter nights (December to February, 18:00 to 06:00 London
+  time) score 13.566 (O), 13.663 (R3L), and 13.738 (R3) at series 27.
+- **Seeds (selection months, single-seed CRPS, lowest to highest):** at series 28, O 12.509 to
+  12.801 (standard deviation 0.095), R3L 12.188 to 12.584 (0.121), and R3 12.575 to 13.010
+  (0.140). At series 27, O 11.230 to 11.582, R3L 11.284 to 11.597, and R3 11.400 to 11.918. R3's
+  10-seed score, 12.718 and 11.477, equals experiment 750's.
+- **Gates before the fits:** experiment 707's step check at 2023-06-27 and 2024-04-01 passed (the
+  largest step was 1.1 standard deviations, dew point at 2024-04-01), the rebuilt training rows
+  matched experiment 633's stored rows on the overlap with no value beyond tolerance, and the
+  origin-time test ran on both new arms.
 - **Controls:** arm R3's unmodified readout matches experiment 750's stored forecasts within
   2.3e-4 of capacity (tolerance 1e-3), and both new arms' hidden-power gates (every power reading
   from the cut-off on set to missing) passed with a largest quantile difference of 1.6e-6.
-- **Audit triggers:** none fired. The controls passed. The prediction's value of +0.05 lies inside
-  C1's interval. The CRPS and median-error contrasts agree in sign. There are only 2 sites, so no
-  leave-one-out check applies. No arm that contains another scored beyond its interval. C1's
-  month-block standard error (0.15) is far above the 0.004 of experiment 750's seed-count contrast,
-  but that contrast compares one recipe with itself, so it is not the same contrast. No later
-  experiment's design depends on this result yet.
+- **Audit triggers:** none fired, and no audit was run. (1) The controls passed. (2) C1's
+  interval contains the predicted +0.05, and C3's point estimate is above 0. C4's point estimate
+  lies outside the predicted band of 0.03 points, but its interval contains the band, so the
+  result does not contradict the prediction. The per-month values and the cold winter nights
+  point to the longer ENS history in winter as the explanation, which is post hoc. (3) The CRPS
+  and median-error contrasts agree in sign. (4) There are only 2 sites, so no leave-one-out check
+  applies. (5) Every arm serves the same inputs, so no arm is nested by input, and the controls
+  (reproduction gate 2.3e-4, hidden-power gate 1.6e-6 of capacity) moved far less than any
+  half-width. (6) The sister contrast on the same rows is experiment 740's arm R minus arm W at
+  series 28, with a 97.5% half-width of 0.385. C1's 99% half-width of 0.554 is 1.44 times that,
+  and C5 on all 12 folds, 0.388, is 1.01 times it. (7) No later experiment's design depends on
+  this result yet.
 - **Confirmation folds (2026-07 to 2026-10, decide nothing):** C1 is +0.293 at series 28 (interval
   -0.631 to +1.217) and C5 is +0.130, so the sign of O minus R3 flips relative to the selection months;
   R3L minus R3 (C4) is -0.086 (-0.583 to +0.411).
@@ -273,9 +326,11 @@ and a summer day-ahead forecast and a full 14-day forecast for each arm at each 
 ## Lessons
 
 - **At the 2 GSPs, 8 selection months cannot resolve a 0.05-point effect.** The month-block standard
-  error of a contrast between two recipes is 0.08 to 0.21 points, and the 99% half-width is 0.30 to 0.80.
-- **Pre-training's sign at series 28 changes with the season in the per-month values.** The values
-  are post hoc, so a later experiment should pre-register the seasonal contrast.
+  error of a contrast between two recipes is 0.07 to 0.21 points, and the 99% half-width is 0.30
+  to 0.80.
+- **At series 28, the winter advantage of ENS-only training comes from the longer ENS history in
+  the per-month values, and pre-training at equal history helps in 11 of 12 months.** The values
+  are post hoc, so a later experiment should pre-register the contrasts.
 - **R3L is the best arm at series 28 in the selection months, but its interval contains 0 and its
   median is less smooth than R3's.**
 - **ENS-only training is competitive at series 27, where arm O has the lowest selection CRPS
@@ -283,7 +338,8 @@ and a summer day-ahead forecast and a full 14-day forecast for each arm at each 
 
 ## Method
 
-**The text below was committed as the plan before any fit; "What changed after the plan" lists the differences.**
+**The text below is the plan committed in `bb59ae549` before any fit, with the amendments listed in
+"What changed after the plan".**
 
 **We ask whether the grid supply point (GSP) neural network needs to learn from estimates of past
 weather before it learns from weather forecasts.** The neural network forecasts the power at Bicker
@@ -482,9 +538,14 @@ outside the family.
 - **Stage B and step 3 read arm R3's stored rows, not the rebuilt rows, after the code review.** A
   row-digest guard (exit 4) and a gate that the B1 tables equal experiment 633's enforce this.
 - **The fits ran on cores 30 and 31 and took 0.88 GPU-process-hours, against the 2.5 planned.**
-- **The screen rule applied, as the plan anticipated.**
 - **Arm R3L's hidden-power gate reuses experiment 750's step 1**, because both arms share it.
-- **The smoke test read only the 2026-03 test month, to gate.**
+- **The readout's lead restriction (at least 147 hours from the 09:00 native origin, days 6 to 13
+  only) and its mean-and-spread sentence were added to the plan in commit `cf94823e0`, before the
+  smoke run and the first fit.** The `size` field's list of reviews also changed after the plan.
+- **The smoke run read the 2026-03 test month only to check its gates.**
+- **The scorer's 09:00 to 15:00 UTC band was empty in the first report because of an integer
+  overflow, which the write-up review found.** The scorer is fixed and every number here comes from
+  the re-run, which left every other number unchanged.
 
 ## Files
 
