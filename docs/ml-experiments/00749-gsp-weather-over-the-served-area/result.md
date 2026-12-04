@@ -24,22 +24,22 @@ size: >-
 hypothesis: >-
   Experiment 740's arm R, the lag-enabled mixture-density neural network for the 2 grid supply
   points (GSPs), reads the ECMWF ENS weather forecast at one cell: the H3 resolution-5 cell holding
-  the GSP's own map point. That point lies outside the area the GSP serves, 34 km from the area's
-  centre at Walpole (series 27) and 38 km at Bicker Fen (series 28); the area is the union of the
-  polygons of the Primaries each GSP feeds. Appending three columns to the network's trailing-
-  weather block (B1), holding the ENS mean shortwave irradiance, temperature, and wind speed
-  averaged over the served area, lowers the network's CRPS at the GSPs, most at midday. The
-  experiment does not test why: a gain could come from where the customers are or from smoothing the
-  ENS over a larger area.
+  the GSP's own map point. That point lies outside the GSP's region in NESO's GSP boundary map, about
+  26 km from the region's centre at Walpole (series 27) and 16 km at Bicker Fen (series 28), and
+  outside the Primaries each GSP feeds. Appending three columns to the network's trailing-weather
+  block (B1), holding the ENS mean shortwave irradiance, temperature, and wind speed averaged over
+  the NESO region, lowers the network's CRPS at the GSPs, most at midday. The experiment does not
+  test why: a gain could come from where the customers are or from smoothing the ENS over a larger
+  area.
 prediction: >-
   Written before any fit. Arm A (area-mean columns) has a lower CRPS over NGED's 13 delivery levels
   than arm P (placebo columns, same count), by at least 0.10 points of capacity pooled over both
   GSPs, and at each GSP. Outside the verdict, the gain is larger in the 09:00 to 15:00 UTC valid-
   time band than over the whole day, and at series 28 arm A moves the share of readings below the
   median toward 50% and shrinks the midday mean error of the median (experiment 748 found 54.7%
-  below the median and a midday median that is too high). The prediction can fail: the served areas
-  are 640 to 710 square km, an ENS cell holds about 250 square km, the area may span only a few
-  distinct ENS grid points, and the weather 35 km away may be close enough.
+  below the median and a midday median that is too high). The prediction can fail: the NESO regions
+  cover about 1,830 to 1,960 square km against about 250 square km for one ENS cell, the region may
+  span only a few distinct ENS grid points, and the weather 16 to 26 km away may be close enough.
 decision_rule: >-
   Threshold 0.10 points of CRPS (about 1% of arm R's CRPS at either GSP), because the change adds a
   pipeline step to production: an area-weight table per GSP and three area-mean columns built from
@@ -86,8 +86,9 @@ when the experiment finishes.
 where the customers are.** The network forecasts the power flow at two grid supply points (GSPs),
 the substations where the transmission grid feeds NGED's distribution network: Bicker Fen 132kV
 (series 28) and Walpole 132kV (series 27). It reads the ECMWF ensemble weather forecast (ENS) at a
-single cell, the one over the GSP's own map point. Each GSP's map point lies outside the area of the
-Primaries it feeds, 38 km from the area's centre at Bicker Fen and 34 km at Walpole. [Experiment
+single cell, the one over the GSP's own map point. Each GSP's map point lies outside the GSP's
+region in NESO's boundary map and outside the area of the Primaries it feeds: 38 km from the
+centre of the Primaries' area at Bicker Fen and 34 km at Walpole. [Experiment
 748](../00748-gsp-series-28-median-bias-diagnosis-and-recentring/result.md) found that the median
 forecast at Bicker Fen is too high at midday, and that midday export there grew from 30 MW in spring
 2024 to 113 MW in spring 2026 as embedded solar spread. A cell 38 km from the solar panels cannot see
@@ -115,12 +116,23 @@ null result therefore rules out appended columns, not area weather in general. A
 means in place of the single-cell columns, at the lag times too) is the next step if arm A shows a
 gain or a null.
 
-**The served area of a GSP is the union of the area polygons of the Primaries it feeds.** The
-polygons are in `NGED/metadata.parquet` (`area_wkt`, longitude then latitude, 7 of them
-multipolygons), and `NGED/substation_hierarchy_2026-10-15/Substations.csv` (32 rows) maps each
-substation to its GSP; every row is in the metadata. Each GSP also feeds EHV and HV customers that
-have a map point and no polygon: 5 at Bicker Fen and 8 at Walpole. The write-up lists their
-distances from the served area and does not weight them.
+**The served area of a GSP is its region in NESO's GSP boundary map.** NESO publishes [GIS
+boundaries for GB grid supply points](https://www.neso.energy/data-portal/gis-boundaries-gb-grid-supply-points)
+under the NESO Open Data Licence. The release used is GSP Regions 20260209, whose regions are
+approximate Thiessen polygons around the lowest-level electricity network assets, each assigned to a
+GSP. Series 27 takes region `WALP_B`, the East Midlands side of Walpole, and series 28 takes region
+`BICF_1`. The file stays in the private data folder.
+
+**The NESO regions contain the areas of the Primaries each GSP feeds, and are 2.6 to 2.9 times
+larger.** The union of the Primary polygons in `NGED/metadata.parquet` (`area_wkt`), with
+`NGED/substation_hierarchy_2026-10-15/Substations.csv` mapping each Primary to its GSP, covers
+about 630 square km at Walpole and 700 square km at Bicker Fen. The NESO regions cover about 1,960
+and 1,830 square km, and each holds 99.8% of its Primary union. Neither NESO region contains its
+GSP's map point: Walpole's point lies in `WALP_1`, the side of Walpole that UK Power Networks
+serves, and Bicker Fen's point lies in `WALP_B`. Arm P's home cell stays the cell over the map
+point, the cell arm R reads. The descriptive check reports both areas, and only the NESO region
+enters the fits. Each GSP also feeds EHV and HV customers that have a map point and no polygon: 5
+at Bicker Fen and 8 at Walpole. The write-up says how many of them fall inside the NESO region.
 
 **Weights.** The served area is filled with H3 resolution-9 cells, each counted by its centroid.
 Each ENS H3 resolution-5 cell gets the share of resolution-9 cells whose parent it is. Each ERA5
