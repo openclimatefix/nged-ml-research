@@ -586,21 +586,22 @@ experiment's `printed/signals_download.txt`.
 
 ## Weather products
 
-**Find a grid supply point's region in NESO's boundary map or PV_Live by its name, never by
-the GSP's map point.** *Applies to: experiments and production.* Bicker Fen 132kV (series 28) is
-region `BICF_1` (PV_Live `gsp_id` 24), and the NGED side of Walpole 132kV (series 27) is `WALP_B`
-(PV_Live `gsp_id` 298). Neither GSP's map point lies inside its own region: Walpole's lies in
+**Find a grid supply point's (GSP's) region in NESO's boundary map or Sheffield Solar's PV_Live
+by the region's code (`BICF_1`, `WALP_B`), never by the GSP's map point.** *Applies to: experiments
+and production.* Bicker Fen 132kV (series 28) is region `BICF_1` (PV_Live `gsp_id` 24), and the
+NGED side of Walpole 132kV (series 27) is `WALP_B` (PV_Live `gsp_id` 298). Neither GSP's map point lies inside its own region: Walpole's lies in
 `WALP_1`, the side UK Power Networks serves, and Bicker Fen's lies in `WALP_B`. Each NESO region
 holds 99.8% of the areas of the Primaries its GSP feeds ([experiment
 749](00749-gsp-weather-over-the-served-area/result.md)). The evidence is NESO's GSP Regions
 20260209 at the two GSPs. The confidence is high, and the entry is provisional until the experiment
 has had its reviews.
 
-**Do not expect an ECMWF ENS average over a GSP's region to differ from the cell over the GSP.**
-*Applies to: experiments.* Over regions of about 1,900 square km, the midday shortwave anomaly
-averaged over the region correlated 0.994 to 0.999 with the cell over the GSP's map point 16 to 26
-km away, at every lead ([experiment 749](00749-gsp-weather-over-the-served-area/result.md)). The
-evidence is the two GSPs, 2025-11 to 2026-06. The confidence is medium, and the entry is provisional
+**Do not expect an ECMWF ENS average over a GSP's region to differ from the ENS grid cell over the
+GSP's map point.** *Applies to: experiments.* Over regions of about 1,900 square km, the midday
+shortwave anomaly (09:00 to 15:30 UTC, daily and seasonal cycle removed) averaged over the region
+correlated 0.995 to 0.999 with that cell 16 to 26 km away, on every lead day ([experiment
+749](00749-gsp-weather-over-the-served-area/result.md)). The evidence is the two GSPs, 2025-11 to
+2026-06. The confidence is medium, and the entry is provisional
 until the experiment has had its reviews.
 
 **Train each model on the history of the weather product that will serve it, and do not train on the
