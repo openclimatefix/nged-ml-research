@@ -498,7 +498,8 @@ forecast or the manager approves a looser tolerance with the reason written down
    **Changed during the run (2026-12-04, manager):** the launcher's guard on other agents' GPU
    processes was raised from 2 to 5, because the GPU held 4 processes using 7 GB of 49 GB.
    Experiment 752 keeps its own limit of 2 processes at 12 GB each on cores 24 to 27. The stop line
-   may rise to 16.0 GPU-process-hours; any raise is disclosed in the pull request. Fits that share
+   was raised from 13.0 to 16.0 GPU-process-hours on 2026-12-04 (manager and maintainer), because the
+   primary fits and the replicate together project to about 12.5 hours on a shared GPU. Fits that share
    the GPU may run slower, which does not change any score.
 2. **Decided and applied:** the longer ENS window for every arm, the replay fit on network v1's own
    window, and the winter 2024-25 replicate as a secondary readout.

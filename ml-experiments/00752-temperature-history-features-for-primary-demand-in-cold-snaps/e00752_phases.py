@@ -59,11 +59,11 @@ import e00752_arms as arms_table  # noqa: E402
 NAME: Final = "00752-temperature-history-features-for-primary-demand-in-cold-snaps"
 ARMS: Final = ("R1", "TH", "THP")
 PHASES: Final = ("features", "smoke", "gate", "fit", "replicate", "score", "figures")
-STOP_HOURS: Final = min(float(os.environ.get("STOP_HOURS", "13.0")), 13.0)
+STOP_HOURS: Final = min(float(os.environ.get("STOP_HOURS", "16.0")), 16.0)  # raised from 13.0 on 2026-12-04, manager
 """The line, in GPU-process-hours, past which the runner stops and asks.
 
 13.0 is the plan's estimate of 12.0 hours (198 fits, the replay fit, and the smoke test) plus 8%. The
-environment variable `STOP_HOURS` may lower the line and cannot raise it.
+environment variable `STOP_HOURS` may lower the line and cannot raise it above 16.0.
 """
 PLANNED_MINUTES_PER_FIT: Final = 3.5
 """The plan's estimate of the minutes one fit takes (stages 1, 2, and 3 and the prediction pass), used until a job has been measured."""
