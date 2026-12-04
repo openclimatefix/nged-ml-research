@@ -20,17 +20,17 @@ for solar the sun up 90 minutes before and after the knot):
   intervals); the interval of R_Δ is the signed root of the interval of the mean-square excess.
 
 Each cell has two floors, in points of capacity of step height. The R floor is the largest of the
-visibility floor (0.1), the half-width of R_Δ's 95% block interval, and the R seed term: R_Δ
-between two matched mixes, each the seed-weighted mean of one half of the new arm's seeds and one
-half of the reference arm's (for PM30 against IX30, seeds 100 to 114 of both against seeds 115 to
-129 of both). Each mix holds as many seeds as one arm, and each holds both arms equally, so the
-difference of the mixes has the seed noise of the difference of the arms and none of its systematic
-part. The edge floor is the largest of the visibility floor, the largest half-width of the 95%
-block intervals of the mean `ΔH` over the edge clock times, and the edge seed term: the largest
-`|mean ΔH|` at one edge clock time between the same matched mixes. The cell passes when R_Δ is at
-most the R floor and the largest `|mean ΔH|` at one edge clock time is at most the edge floor. Where
-no edge seed term is supplied (the halves path, the one-sided check), the edge floor equals the R
-floor.
+visibility floor (0.1), the half-width of R_Δ's 95% block interval, and the R seed term. The edge
+floor is the largest of the visibility floor, the largest half-width of the 95% block intervals of
+the mean `ΔH` over the edge clock times, and the edge seed term. For the solar gate, PM30 against
+IX30, `permutation_terms` draws 200 random matched splits of the sixty seeds with
+`default_rng(745)`; each split compares the mean of fifteen PM30 and fifteen IX30 seeds with that of
+the other fifteen of each, so the difference of the mixes has the seed noise of the difference of
+the arms and none of its systematic part. The R seed term is the 99th percentile of R_Δ over the
+splits, and the edge seed term the 99th percentile of the largest `|mean ΔH|` at one edge clock
+time. The cell passes when R_Δ is at most the R floor and the largest `|mean ΔH|` at one edge clock
+time is at most the edge floor. Where no seed terms are supplied, the R seed term is R_Δ between two
+given halves (the one-sided check), and the edge floor equals the R floor.
 
 **One-sided step check (wind).** `one_sided_check` asks whether the new arm's own R_edge (its jumps
 against a zero forecast) is at most the reference's own R_edge plus the floor, with the new arm's
