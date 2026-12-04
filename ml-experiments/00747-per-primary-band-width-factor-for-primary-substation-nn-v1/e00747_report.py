@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 from typing import Final
 
+import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
@@ -133,19 +134,19 @@ def main() -> None:
             applied = applied.filter(pl.col("origin_month") == "CF")
         else:
             applied = applied.filter(~pl.col("origin_month").is_in(["CF", "production"]))
-        fmax = float(applied[f"f_{'C' if arm == 'CF' else arm}"].max())  # ty: ignore[invalid-argument-type]
+        column = applied[f"f_{'C' if arm == 'CF' else arm}"]
+        extremes = (float(column.min()), float(column.max()))  # ty: ignore[invalid-argument-type]
         s = steps.pivot(on="band", index=["arm", "kind"], values="excess")
         u = s.filter(pl.col("arm") == "U")
         a = s.filter(pl.col("arm") == arm)
         joined = a.join(u, on="kind", suffix="_u")
         ok = True
         for band in ("q05", "q95"):
-            bound = (
-                fmax * joined[f"{band}_u"].abs()
-                + abs(1 - fmax) * joined["q50_u"].abs()
-                + STEP_FLOOR
-            )
-            ok &= bool((joined[band] <= bound).all())
+            u_band = np.abs(joined[f"{band}_u"].to_numpy())
+            u_mid = np.abs(joined["q50_u"].to_numpy())
+            bound = np.max([f * u_band + abs(1 - f) * u_mid for f in extremes], axis=0)
+            bound = bound + STEP_FLOOR
+            ok &= bool(np.all(joined[band].to_numpy() <= bound))
         return ok
 
     print("\n=== steps (excess of S over controls, points of capacity)")
@@ -197,7 +198,7 @@ def main() -> None:
         verdict = "supported"
     elif c_core and sum(not x for x in (count_c, fixed_ok, transfer_c)) == 1:
         verdict = "partly supported"
-    elif (not crps_c or not cov_c) and crps_k and raise_k and step_k and transfer_k:
+    elif (not crps_c or not (cov_c and count_c)) and crps_k and raise_k and step_k and transfer_k:
         verdict = "small gain"
     else:
         verdict = "not supported"

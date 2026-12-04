@@ -1,7 +1,7 @@
 # ruff: noqa: E501
 """Experiment 747: the figures of the page (SVG, optimised with svgo).
 
-Usage: python e00747_figures.py [score folder] [output folder]
+Usage: python e00747_figures.py [score folder] [output folder] [experiments data folder]
 
 Reads the tables of `e00747_calibrate.py` and the stored prediction sets `parent-u` and `parent-c`,
 and writes into `docs/ml-experiments/00747-*/`:
@@ -267,7 +267,11 @@ def example(
     band = (
         alt.Chart(pc)  # ty: ignore[unresolved-attribute]
         .mark_area(opacity=0.25, color=COLOURS["C"])
-        .encode(x=x, y=alt.Y("q05:Q", title="Power (MW or MVA)"), y2="q95:Q")
+        .encode(
+            x=x,
+            y=alt.Y("q05:Q", title="Power (MW or MVA)", scale=alt.Scale(zero=False)),
+            y2="q95:Q",
+        )
     )
     u_lo = (
         alt.Chart(pu)  # ty: ignore[unresolved-attribute]
@@ -296,6 +300,7 @@ def main() -> None:
     """Draw every figure."""
     folder = Path(sys.argv[1]) if len(sys.argv) > 1 else ML_EXPERIMENTS_DATA_DIR / NAME / "score"
     out = Path(sys.argv[2]) if len(sys.argv) > 2 else REPO / "docs" / "ml-experiments" / NAME
+    data_dir = Path(sys.argv[3]) if len(sys.argv) > 3 else ML_EXPERIMENTS_DATA_DIR
     scores = pl.read_csv(folder / "scores_long.csv")
     contrasts = pl.read_csv(folder / "contrasts.csv")
     factors = pl.read_csv(folder / "factors.csv")
@@ -317,8 +322,12 @@ def main() -> None:
     contrasts_chart(contrasts=contrasts, out=out)
     factors_chart(factors=factors, out=out)
 
-    u = read_predictions(experiment_id=747, name="parent-u", row_set_id=ROW_SET_ID)
-    c = read_predictions(experiment_id=747, name="parent-c", row_set_id=ROW_SET_ID)
+    u = read_predictions(
+        experiment_id=747, name="parent-u", row_set_id=ROW_SET_ID, data_dir=data_dir
+    )
+    c = read_predictions(
+        experiment_id=747, name="parent-c", row_set_id=ROW_SET_ID, data_dir=data_dir
+    )
     site = s704.site_map()
     label_of = dict(zip(site["time_series_id"].to_list(), site["label"].to_list(), strict=True))
     # Examples: the Primary and origin whose 14-day CRPS of arm U is nearest the median of its month,
@@ -335,7 +344,9 @@ def main() -> None:
         .filter(pl.col("len") >= 600)
     )
     picks = []
-    for month in ("2026-01", "2026-06"):
+    present = per["month"].unique().sort().to_list()
+    months = [m for m in ("2026-01", "2026-06") if m in present] or present[:1]
+    for month in months:
         m = per.filter(pl.col("month") == month)
         target = float(m["miss"].median())  # ty: ignore[invalid-argument-type]
         best = (

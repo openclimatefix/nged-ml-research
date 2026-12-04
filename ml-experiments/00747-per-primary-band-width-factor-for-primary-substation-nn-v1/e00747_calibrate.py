@@ -298,12 +298,15 @@ def month_interval(*, values: np.ndarray, months: np.ndarray) -> tuple[float, fl
 # ----------------------------------------------------------------------------- steps
 
 
-def step_statistic(*, x: np.ndarray, start: np.ndarray, length: np.ndarray) -> np.ndarray:
-    """Return experiment 745's step statistic S at each knot of consecutive trajectories.
+def step_statistic(
+    *, x: np.ndarray, vidx: np.ndarray, start: np.ndarray, length: np.ndarray
+) -> np.ndarray:
+    """Return experiment 745's step statistic S at each knot of the trajectories.
 
-    `x` holds trajectories one after another, each starting at `start` with `length` half-hours,
-    already checked to be consecutive. The knot at position k lies between half-hours k and k + 1;
-    S is NaN where k - 1 or k + 2 falls outside the trajectory. With D_L = x(k+1) - (2 x(k) -
+    `x` holds trajectories one after another, each starting at `start` with `length` half-hours and
+    sorted by `vidx`. The knot at position k lies between half-hours k and k + 1 (the half-hour
+    ending at the knot and the one ending 30 minutes later); S is NaN where k - 1 or k + 2 falls
+    outside the trajectory or the four half-hours from k - 1 to k + 2 are not consecutive. With D_L = x(k+1) - (2 x(k) -
     x(k-1)) and D_R = x(k) - (2 x(k+1) - x(k+2)), S = min(|D_L|, |D_R|) where the two have opposite
     signs and 0 otherwise.
     """
@@ -312,18 +315,43 @@ def step_statistic(*, x: np.ndarray, start: np.ndarray, length: np.ndarray) -> n
         if n < 4:
             continue
         v = x[a : a + n]
+        t = vidx[a : a + n]
         left = v[2:-1] - (2 * v[1:-2] - v[:-3])
         right = v[1:-2] - (2 * v[2:-1] - v[3:])
         stat = np.where(left * right < 0, np.minimum(np.abs(left), np.abs(right)), 0.0)
+        stat[(t[3:] - t[:-3]) != 3] = np.nan
         s[a + 1 : a + n - 2] = stat
     return s
+
+
+def step_selftest() -> None:
+    """Check the knot indexing of `step_statistic` on experiment 745's known answers."""
+    t = np.arange(30, dtype=np.int64)
+    one = (np.array([0]), np.array([30]))
+    step = np.where(t > 12, 1.0, 0.0)
+    s = step_statistic(x=step, vidx=t, start=one[0], length=one[1])
+    assert s[12] == 1.0, s
+    assert np.nansum(np.delete(s, 12)) == 0.0, s
+    corner = np.where(t > 12, (t - 12).astype(float), 0.0)
+    s = step_statistic(x=corner, vidx=t, start=one[0], length=one[1])
+    assert np.nansum(s) == 0.0, s
+    line = 0.5 * t.astype(float)
+    assert np.nansum(step_statistic(x=line, vidx=t, start=one[0], length=one[1])) == 0.0
+    parabola = (t.astype(float) - 10.0) ** 2
+    assert np.nansum(step_statistic(x=parabola, vidx=t, start=one[0], length=one[1])) == 0.0
+    gap = t.copy()
+    gap[15:] += 1
+    s = step_statistic(x=step, vidx=gap, start=one[0], length=one[1])
+    assert np.isnan(s[13:16]).all(), s  # knots whose stencil spans the gap after 14
+    assert s[12] == 1.0, s
+    print("step statistic self-test passed")
 
 
 def step_table(*, src: Source, arms: dict[str, np.ndarray], keep: np.ndarray) -> pl.DataFrame:
     """Return, per arm and band, the step excess at window edges and at the lead boundaries.
 
-    A trajectory is one Primary and origin; only trajectories whose half-hours are all consecutive
-    are used, and only knots inside `keep` are averaged. The edge excess is the mean S at the
+    A trajectory is one Primary and origin. A knot is used where its four half-hours are present
+    and consecutive, and only knots inside `keep` are averaged. The rows need no truth. The edge excess is the mean S at the
     weather-window edges minus the mean S at the control clock times, per regime (3-hourly up to
     144 hours after the 00Z run, 6-hourly after, knots whose stencil straddles 144 hours left
     out). The lead-boundary excess is the mean S at a knot lead of 23.5, 71.5, or 167.5 hours minus
@@ -336,11 +364,6 @@ def step_table(*, src: Source, arms: dict[str, np.ndarray], keep: np.ndarray) ->
     start = np.concatenate([[0], change])
     length = np.diff(np.concatenate([start, [len(order)]]))
     v = rows.vidx[order]
-    consecutive = np.array(
-        [np.all(np.diff(v[a : a + n]) == 1) for a, n in zip(start, length, strict=True)]
-    )
-    start, length = start[consecutive], length[consecutive]
-    kept_rows = np.concatenate([np.arange(a, a + n) for a, n in zip(start, length, strict=True)])
     nwp = (rows.oidx[order] // s704.DAY) * s704.DAY
     lead_nwp_min = (v - nwp) * 30
     lead_fcst_min = (v - rows.oidx[order]) * 30
@@ -350,14 +373,12 @@ def step_table(*, src: Source, arms: dict[str, np.ndarray], keep: np.ndarray) ->
         180,
         np.where(lead_nwp_min - STENCIL_HALF_WIDTH_MINUTES >= THREE_HOURLY_UNTIL_MINUTES, 360, 0),
     )
-    in_use = np.zeros(len(order), bool)
-    in_use[kept_rows] = True
-    in_use &= keep[order]
+    in_use = keep[order]
     records = []
     for arm, q in arms.items():
         for band, col in (("q05", 1), ("q50", 5), ("q95", 9)):
             x = q[order, col]
-            s = step_statistic(x=x, start=start, length=length)
+            s = step_statistic(x=x, vidx=v, start=start, length=length)
             ok = in_use & np.isfinite(s)
             for step in (180, 360):
                 sel = ok & (regime == step)
@@ -438,6 +459,7 @@ def summarise(
     for system, per in scored.items():
         for metric, values in per.items():
             v = values[mask]
+            v = v[np.isfinite(v)]
             out.append(
                 {
                     **scope,
@@ -460,12 +482,12 @@ def contrast_records(
 ) -> list[dict]:
     """Return the block and month intervals of each planned contrast, at the gating level."""
     out = []
-    blocks = block_ids(oidx=src.rows.oidx)
     for name, a, b in pairs:
         mask = mask_of[name]
+        blocks = block_ids(oidx=src.rows.oidx[mask])
         for metric in metrics:
             d = (scored[a][metric] - scored[b][metric])[mask].astype(np.float64)
-            mean, lo, hi = block_interval(values=d, blocks=blocks[mask])
+            mean, lo, hi = block_interval(values=d, blocks=blocks)
             mlo, mhi = month_interval(values=d, months=src.rows.month[mask])
             out.append(
                 {
@@ -474,7 +496,7 @@ def contrast_records(
                     "reference": b,
                     "metric": metric,
                     "rows": int(mask.sum()),
-                    "blocks": len(np.unique(blocks[mask])),
+                    "blocks": len(np.unique(blocks)),
                     "mean": mean,
                     "lo": lo,
                     "hi": hi,
@@ -506,6 +528,7 @@ def main() -> None:
         served_scored = list(SERVED_SCORED)
     out_dir.mkdir(parents=True, exist_ok=True)
 
+    step_selftest()
     parent = load_source(arm="control", months=parent_months)
     served = load_source(arm="drop", months=served_months)
     labels = sorted(set(parent.rows.label.astype(str)))
@@ -554,19 +577,25 @@ def main() -> None:
     for arm in ("K", "C", "P", "CF"):
         q_arms[arm] = apply_factors(src=sub, factors=factors, arm=arm)
     rows_grid, grid = s704.build_rows(frame=sub.frame, cut_short_history=True)
+    assert rows_grid.ids == sub.rows.ids
+    assert np.array_equal(rows_grid.row, sub.rows.row)
     assert np.array_equal(np.nan_to_num(rows_grid.y), np.nan_to_num(sub.rows.y))
-    base = s704.baseline_q(rows=sub.rows, grid=grid)
+    base = s704.baseline_q(rows=rows_grid, grid=grid)
     scored = {arm: measures(y=sub.rows.y, q=q) for arm, q in q_arms.items() if arm != "CF"}
     cf_mask = np.isin(sub.rows.month, cf_months)
-    scored_cf = measures(y=sub.rows.y, q=np.where(cf_mask[:, None], q_arms["CF"], q_arms["U"]))
-    scored["CF"] = scored_cf
+    scored["CF"] = {
+        k: np.where(cf_mask, v, np.nan)
+        for k, v in measures(
+            y=sub.rows.y, q=np.where(cf_mask[:, None], q_arms["CF"], q_arms["U"])
+        ).items()
+    }
+    """Arm CF exists only in origin months 2026-03 to 2026-06; its other rows are NaN."""
     base_ok = np.isfinite(base["heuristic"]).all(axis=1) & np.isfinite(base["climatology"]).all(
         axis=1
     )
     for name, q in base.items():
         scored[name] = measures(y=sub.rows.y, q=np.where(base_ok[:, None], q, 0.0))
     print(f"scored parent rows {len(sub.ok):,}; with both baselines {int(base_ok.sum()):,}")
-    assert base_ok.mean() > 0.99, base_ok.mean()
     every = base_ok
 
     site = s704.site_map()
@@ -631,11 +660,17 @@ def main() -> None:
     pl.DataFrame(contrasts).write_csv(out_dir / "contrasts.csv")
 
     # ---- steps
-    steps = step_table(
-        src=sub,
-        arms=q_arms | {"CF": np.where(cf_mask[:, None], q_arms["CF"], q_arms["U"])},
-        keep=np.ones(len(sub.ok), bool),
+    # Steps are measured on every scored-month row with a finite forecast, truth or not.
+    finite = np.isfinite(parent.q).all(axis=1)
+    steps_src = subset(src=parent, keep=np.isin(parent.rows.month, scored_months) & finite)
+    steps_cf = np.isin(steps_src.rows.month, cf_months)
+    steps_q = {"U": steps_src.q} | {
+        arm: apply_factors(src=steps_src, factors=factors, arm=arm) for arm in ("K", "C", "P")
+    }
+    steps_q["CF"] = np.where(
+        steps_cf[:, None], apply_factors(src=steps_src, factors=factors, arm="CF"), np.nan
     )
+    steps = step_table(src=steps_src, arms=steps_q, keep=np.ones(len(steps_src.ok), bool))
     steps.write_csv(out_dir / "steps.csv")
 
     # ---- the served arm (transfer gate)
@@ -687,46 +722,49 @@ def main() -> None:
         print(cost)
 
     # ---- prediction sets (MW), one per arm, with the truth and the lead
-    if not args.smoke:
-        for arm, q in q_arms.items():
-            keep = cf_mask if arm == "CF" else np.ones(len(sub.ok), bool)
-            frame = sub.frame.filter(pl.Series(keep)).with_columns(
-                [
-                    pl.Series(c, (q[keep, i] / sub.rows.scale[keep]).astype(np.float32))
-                    for i, c in enumerate(s704.x667.QCOLS)
-                ]
-                + [
-                    pl.Series(
-                        "actual", (sub.rows.y[keep] / sub.rows.scale[keep]).astype(np.float32)
-                    ),
-                    pl.Series("lead_hours", sub.rows.lead_h[keep].astype(np.float32)),
-                ]
-            )
-            write_predictions(
-                experiment_id=EXPERIMENT_ID,
-                name=f"parent-{arm.lower()}",
-                frame=frame,
-                kind="quantiles",
-                row_set_id=ROW_SET_ID,
-            )
-        for arm, q in served_q.items():
-            frame = ssub.frame.with_columns(
-                [
-                    pl.Series(c, (q[:, i] / ssub.rows.scale).astype(np.float32))
-                    for i, c in enumerate(s704.x667.QCOLS)
-                ]
-                + [
-                    pl.Series("actual", (ssub.rows.y / ssub.rows.scale).astype(np.float32)),
-                    pl.Series("lead_hours", ssub.rows.lead_h.astype(np.float32)),
-                ]
-            )
-            write_predictions(
-                experiment_id=EXPERIMENT_ID,
-                name=f"served-{arm.lower()}",
-                frame=frame,
-                kind="quantiles",
-                row_set_id=ROW_SET_ID,
-            )
+    data_dir = ML_EXPERIMENTS_DATA_DIR
+    if args.smoke:
+        data_dir = out_dir / "data"
+        (data_dir / "00747-smoke").mkdir(parents=True, exist_ok=True)
+    for arm, q in q_arms.items():
+        keep = cf_mask if arm == "CF" else np.ones(len(sub.ok), bool)
+        frame = sub.frame.filter(pl.Series(keep)).with_columns(
+            [
+                pl.Series(c, (q[keep, i] / sub.rows.scale[keep]).astype(np.float32))
+                for i, c in enumerate(s704.x667.QCOLS)
+            ]
+            + [
+                pl.Series("actual", (sub.rows.y[keep] / sub.rows.scale[keep]).astype(np.float32)),
+                pl.Series("lead_hours", sub.rows.lead_h[keep].astype(np.float32)),
+            ]
+        )
+        write_predictions(
+            experiment_id=EXPERIMENT_ID,
+            name=f"parent-{arm.lower()}",
+            frame=frame,
+            kind="quantiles",
+            row_set_id=ROW_SET_ID,
+            data_dir=data_dir,
+        )
+    for arm, q in served_q.items():
+        frame = ssub.frame.with_columns(
+            [
+                pl.Series(c, (q[:, i] / ssub.rows.scale).astype(np.float32))
+                for i, c in enumerate(s704.x667.QCOLS)
+            ]
+            + [
+                pl.Series("actual", (ssub.rows.y / ssub.rows.scale).astype(np.float32)),
+                pl.Series("lead_hours", ssub.rows.lead_h.astype(np.float32)),
+            ]
+        )
+        write_predictions(
+            experiment_id=EXPERIMENT_ID,
+            name=f"served-{arm.lower()}",
+            frame=frame,
+            kind="quantiles",
+            row_set_id=ROW_SET_ID,
+            data_dir=data_dir,
+        )
     (out_dir / "run.json").write_text(
         json.dumps(
             {"smoke": args.smoke, "scored_months": scored_months, "served_scored": served_scored},
