@@ -120,7 +120,7 @@ def gate(*, args: argparse.Namespace) -> None:
         if mine.under_data_dir(path=root) or not root.is_relative_to(mine.CODE_DIR.parents[1]):
             msg = "a smoke run writes under the repository's .claude/scratch; set E751_ROOT there"
             raise k740.IsolationError(msg)
-    elif root != mine.DATA_DIR and args.command != "import-check":
+    elif root.resolve() != mine.DATA_DIR.resolve() and args.command != "import-check":
         msg = f"a real run writes into {mine.DATA_DIR}, not {root}"
         raise k740.IsolationError(msg)
     if args.command == "import-check":
