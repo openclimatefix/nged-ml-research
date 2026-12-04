@@ -178,6 +178,13 @@ class SolarAuxLagMdn(aux.AuxLagMdn):
     def forward(self, x: torch.Tensor, primary: torch.Tensor | None = None) -> torch.Tensor:
         """Return the 9 raw outputs; with a label column (training only) also set `AUX`.
 
+        Args:
+            x: The input rows; with a label column (training only), the last column holds the label.
+            primary: The index of each row's primary substation, for the embedding.
+
+        Returns:
+            The raw outputs, shape (rows, 9).
+
         Raises:
             ValueError: If a row has the label column outside `labels_allowed()`, or its width is
                 not the network's input width.

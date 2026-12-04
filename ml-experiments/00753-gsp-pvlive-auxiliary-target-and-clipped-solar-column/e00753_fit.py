@@ -634,6 +634,9 @@ def kg_log(*, args: argparse.Namespace) -> None:
 def aux_check(*, args: argparse.Namespace) -> None:
     """Apply stop rule 2 to arm X's pre-training histories.
 
+    Args:
+        args: The parsed command line, whose `months` and `seeds` name the histories to check.
+
     Raises:
         StopRuleError: If a history's auxiliary validation loss at its last epoch is not below
             `AUX_STOP_RATIO` times the loss of a constant predictor, or no history exists.

@@ -1,7 +1,7 @@
-# ruff: noqa: E501
 """Experiment 753: constants, paths, and review gates.
 
-The arms are the PV_Live auxiliary-target arm (X) and the clipped-solar-column arm (S), which refit experiment 740's arm R with seeds 0 to 9.
+The arms are the PV_Live auxiliary-target arm (X) and the clipped-solar-column arm (S), which
+refit experiment 740's arm R with seeds 0 to 9.
 
 Every fit runs experiment 740's reviewed scripts, or this folder's `e00753_fit.py` (which imports
 them), with `E00740_ROOT` set to `<experiment 753's data folder>/<ARM>`, where `ARM` is X, S, or one
@@ -175,6 +175,9 @@ def active_seeds() -> tuple[int, ...]:
 def top_root() -> Path:
     """Return the folder that holds the arms: `E753_ROOT`, or the experiment's data folder.
 
+    Returns:
+        The folder that holds one sub-folder per arm.
+
     Raises:
         GateError: In smoke mode, if `E753_ROOT` is unset or is the experiment's data folder.
     """
@@ -198,6 +201,9 @@ def seed_dir(*, arm: str, validation: bool = False) -> Path:
         arm: The arm.
         validation: Whether to return the folder of the validation rows' forecasts instead of the
             test rows' (smoke mode reads only the validation rows).
+
+    Returns:
+        The folder of the arm's forecasts.
     """
     subdir = VALIDATION_SUBDIR if validation else "seed_preds13"
     return arm_dir(arm=arm) / "arm_R" / "work" / GROUP / subdir / TAG

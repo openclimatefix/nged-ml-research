@@ -89,6 +89,15 @@ def stored_means(
 ) -> np.ndarray:
     """Return each seed's stored `mean` column on the fold's rows, shape (seeds, rows).
 
+    Args:
+        model: The model's name.
+        month: The fold's month.
+        seeds: The seeds to read.
+        keys: The fold's rows, whose key columns every file's scored window must match.
+
+    Returns:
+        The stored means, one row per seed.
+
     Raises:
         IsolationError: If a file's scored window holds other rows than the fold's.
     """
