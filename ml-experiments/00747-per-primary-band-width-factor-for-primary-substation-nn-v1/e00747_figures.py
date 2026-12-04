@@ -48,7 +48,7 @@ ARM_LABEL: Final = {
     "CF": "CF: C fitted once, never refitted",
 }
 SCOPE: Final = (
-    "16 Primaries, origin months 2025-12 to 2026-06, daily 12:00 UTC origins, leads 0 to 14 days"
+    "16 Primaries, origin months 2025-12 to 2026-06, daily 12:00 UTC origins, lead days 0 to 13"
 )
 
 

@@ -118,48 +118,53 @@ best_arm: >-
   [-0.001, +0.100].
 headline: >-
   One walk-forward factor per Primary on the band half-width raised q05-to-q95 coverage from 83.7%
-  to 87.7%, short of 90%, while the CRPS point estimate got worse by 0.045 points of capacity; the
-  CRPS intervals were too wide for the non-inferiority test, and a factor never refitted made CRPS
-  worse beyond doubt (+0.108 [+0.043, +0.175]).
+  to 87.7%, and the 98% band stayed outside its tolerance, while the CRPS point estimate got worse
+  by 0.045 points of capacity; the CRPS intervals were too wide for the non-inferiority test, and a
+  factor never refitted made CRPS worse, with its 98.33% interval [+0.043, +0.175] excluding zero.
 lessons: >-
   The coverage shortfall of the Primary bands changes from month to month (arm C's coverage ran
-  from 82.3% to 93.4%), so a factor fitted on earlier months lags it, and with hindsight the
-  month's own factor would have lowered CRPS by 0.130. Coverage is almost flat in lead, so the
-  shape of a constant-in-lead factor was right and its timing was wrong. An unlogged three-week
-  shift at D15 in March 2026 made up 69% of the CRPS contrast of the CRPS-minimising arm (post
-  hoc). Factors fitted on v1's own months agreed with the parent's within 0.05 at only 3 to 5 of
-  the 16 Primaries.
+  from 82.3% to 93.4%), so a factor fitted on earlier months lags it; with hindsight, the month's
+  own factor would have lowered CRPS by 0.130 (post hoc, an in-sample bound). Pooled coverage is
+  almost flat in lead, which is consistent with a constant-in-lead factor. D15 made up 69% of the
+  CRPS contrast of the CRPS-minimising arm, almost all of it from an unlogged three-week shift in
+  March 2026 (post hoc). Arm C's factors fitted on v1's own months agreed with the parent's within
+  0.05 at only 3 to 5 of the 16 Primaries.
 take_home_message: >-
   Widening the demand forecast's bands for each Primary by a fixed factor learnt from earlier months
-  made the bands contain the observed demand more often, but not as often as promised, and probably
-  made the forecast slightly less accurate overall. A factor learnt once and never updated made it
-  clearly worse. Production should not add a band-widening factor to Primary substation neural net
-  v1.
+  made the bands contain the observed demand more often, but not as often as promised, and the
+  probabilistic score got slightly worse, though not by more than chance could explain. A factor
+  learnt once and never updated made the probabilistic score clearly worse, while the central
+  forecast is unchanged in every arm. Production should not add a band-widening factor to Primary
+  substation neural net v1.
 advice:
   - >-
     Do not add a constant per-Primary band-width factor to Primary substation neural net v1; the
-    walk-forward factor raised CRPS (C1 +0.045, C2 +0.033, both underpowered) and a factor never
-    refitted raised it beyond doubt (C4 +0.108).
+    walk-forward factor's CRPS point estimates were worse (C1 +0.045, C2 +0.033, intervals
+    including zero) and a factor never refitted was worse with its interval excluding zero (C4
+    +0.108).
   - >-
-    Calibrate Primary bands with a method that tracks month-to-month change, not an expanding
-    window: the month's own factor would have lowered CRPS by 0.130 points (audit, post hoc).
+    Test whether a Primary band calibration that tracks month-to-month change beats an expanding
+    window; only a hindsight bound exists so far (the month's own factor would have lowered CRPS
+    by 0.130 points; audit, post hoc, in-sample).
   - >-
     Fit any Primary band calibration on the network it will be applied to; factors fitted on v1's
-    parent and on v1 itself agreed within 0.05 at only 3 to 5 of 16 Primaries (Checks).
+    parent and on v1 itself agreed within 0.05 at only 3 to 5 of 16 Primaries for arm C and 2 to 6
+    for arm K (Checks).
   - >-
     Check D15 in March 2026 before trusting a pooled Primary contrast: an unlogged three-week shift
-    there made up 69% of C2 (audit, post hoc).
+    there made D15 69% of C2 (audit, post hoc).
 production_status: not-for-production
 adopted_in: none
 ---
 
 **Status: finished. Verdict: inconclusive, by the pre-registered rule.** Widening each Primary's
-bands by one factor brought the 90% band of the demand forecast from 83.7% to 87.7% coverage, but
-not to 90%, and the point estimate of the CRPS got worse by 0.045 points of capacity (about 1.1%).
-The CRPS intervals were too wide to decide the non-inferiority test, so the rule returns
-`inconclusive`. Every other measurement points the same way: a factor fitted on earlier months
-over-widens the next month's bands at some Primaries and under-widens them at others, so the
-recommendation is not to ship a band-width factor for Primary substation neural net v1.
+bands by one factor brought the 90% band of the demand forecast from 83.7% to 87.7% coverage, and
+the point estimate of the CRPS got worse by 0.045 points of capacity (about 1.1%). The CRPS
+intervals were too wide to decide the non-inferiority test, so the rule returns `inconclusive`, and
+the recommendation is none: no band-width factor for Primary substation neural net v1. A factor
+fitted once and never refitted made CRPS worse with an interval excluding zero, and a factor fitted
+on earlier months over-widens the next month's bands at some Primaries and under-widens them at
+others.
 
 The forecast is Primary substation neural net v1, which production serves for the 16 primary
 substations ("Primaries"). Its 90% band, from the 5th to the 95th percentile, should contain the
@@ -170,13 +175,40 @@ by construction.
 
 ## Results
 
-**Widening raised coverage by 3 to 4 points but left every band short of nominal.** Pooled over the
+**Widening raised coverage by 1 to 6 points, but the 98% band and the per-Primary count failed the
+coverage gate.** Pooled over the
 16 Primaries and origin months 2025-12 to 2026-06, the q05-to-q95 band covered 83.7% of the
 observed half-hours as served (arm U), 87.1% under the factor that minimises CRPS on earlier months
 (arm K), 87.7% under the smallest factor that makes the 90% band cover 90% of earlier months (arm
-C), and 84.6% under one factor for all Primaries (arm P). The 50% band moved from 42.9% to 48.9%
-under arm C, and the 98% band from 95.1% to 96.2%. Arm C's q05-to-q95 coverage was within 3 points
-of 90% at 8 of the 16 Primaries, against the 12 the gate needs.
+C), and 84.6% under one factor for all Primaries (arm P). Under arm C the 50% band covered 48.9%
+(U 42.9%), the 80% band 78.0% (U 72.2%), and the 98% band 96.2% (U 95.1%). The 50%, 80%, and 90%
+bands are within their 3-point tolerance; the 98% band misses its 1.5-point tolerance by 0.26
+points, so the coverage-bands gate fails. Arm C's q05-to-q95 coverage was within 3 points of 90% at
+8 of the 16 Primaries, against the 12 the gate needs.
+
+**Per Primary, arm C's q05-to-q95 coverage ranged from 81.3% (D15) to 93.2% (D10).** The groups
+are the six signed-MW Primaries, whose telemetry records the direction of power flow; the eight
+MVA-only Primaries, whose telemetry records apparent power without a direction; and D15 and D18,
+whose history is short. The intervals come from the same 14-day block bootstrap as the contrasts.
+
+| Primary | Group | U coverage (%) | Arm C coverage (%) and 98.33% interval |
+|---|---|---|---|
+| D2 | MVA-only | 84.8 | 89.2 [85.9, 92.4] |
+| D3 | MVA-only | 88.0 | 86.1 [78.8, 91.0] |
+| D4 | MVA-only | 82.3 | 90.6 [85.5, 94.7] |
+| D5 | signed-MW | 70.7 | 84.3 [64.5, 99.2] |
+| D8 | MVA-only | 90.0 | 90.7 [88.1, 93.2] |
+| D9 | signed-MW | 82.9 | 88.4 [84.3, 92.1] |
+| D10 | signed-MW | 88.4 | 93.2 [89.8, 96.0] |
+| D11 | signed-MW | 82.9 | 88.3 [79.4, 94.4] |
+| D12 | MVA-only | 88.4 | 84.2 [77.5, 90.4] |
+| D14 | signed-MW | 85.3 | 92.1 [89.2, 94.6] |
+| D15 | short history | 84.1 | 81.3 [64.2, 93.6] |
+| D16 | signed-MW | 77.9 | 86.1 [72.4, 96.5] |
+| D18 | short history | 89.4 | 90.2 [84.3, 94.2] |
+| D19 | MVA-only | 82.0 | 86.4 [82.9, 89.8] |
+| D21 | MVA-only | 83.7 | 89.5 [86.4, 91.8] |
+| D22 | MVA-only | 79.1 | 81.8 [73.1, 89.5] |
 
 ![Coverage of each central band minus its nominal coverage, for arms U, K, C, and P](band_coverage.svg)
 
@@ -195,11 +227,13 @@ with its two-sided 98.33% interval from resampling 14-day blocks of origin days.
 - **C1 and C2 are underpowered.** The power check fails a contrast whose interval half-width is 0.03
   or more, and both half-widths are about 0.05, so neither can pass the non-inferiority gate and
   the rule's first branch gives `inconclusive`.
-- **The factor fitted once and never refitted (arm CF) made CRPS worse beyond doubt**, by 0.108
-  points over March to June 2026, and still covered only 88.7% of those months.
+- **The factor fitted once and never refitted (arm CF) made CRPS worse**, by 0.108 points over March
+  to June 2026, with its interval excluding zero. Its coverage of those months, 88.7%, is within the
+  3-point tolerance, so arm CF fails the fixed-factor gate on CRPS alone.
 - **On the forecasts production actually serves** (experiment 704's arm `drop`, origin months
   2026-02, 2026-04, and 2026-06), arm C reached 90.4% coverage but raised CRPS by +0.049 [+0.034,
-  +0.063], and arm K raised it by +0.030 [+0.005, +0.051]. Those three months come from a different
+  +0.063], and arm K raised it by +0.0303 [+0.005, +0.051], failing the transfer gate's "below
+  +0.03" by 0.0003. Those three months come from a different
   network from the one the factors were fitted on, so they are the transfer test, not the headline.
 - **One pooled factor (arm P) left CRPS unchanged** (4.0971 against 4.0970) and raised coverage by
   only 0.9 points, so the per-Primary factors are what move both coverage and CRPS.
@@ -220,23 +254,24 @@ the best factor is about 0.94 to 1.18.
 
 **One unlogged shift at D15 explains the two surprises (post hoc).** From 8 to 30 March 2026 the
 measured demand at D15 sat 40 to 80 points of capacity above the median forecast, and no logged
-event covers the shift. The walk-forward fit had set D15's factor to 0.80 for March, so D15 in March
-alone makes up 69% of C2. Without D15 in March, C2 is +0.006 [−0.015, +0.025], inside the
-prediction, and C3 (arm K minus P) is +0.002 [−0.028, +0.026]. C1 is still +0.017 [−0.009, +0.039]
-and C4 is still +0.060 [+0.028, +0.093], so the exclusion does not rescue a widening factor, and
-the pre-registered verdict stands.
+event covers the shift. The walk-forward fit had set D15's factor to 0.80 for March. D15 makes up
+69% of C2, almost all of it from March. Without D15 in March, C2 is +0.006 [−0.015, +0.025], inside
+the prediction, and C3 (arm K minus P) is +0.002 [−0.028, +0.026]. C1 is still +0.017 [−0.009,
++0.039] and C4 is still +0.060 [+0.028, +0.093], so the exclusion does not rescue a widening factor,
+and the pre-registered verdict stands.
 
 ![q05-to-q95 coverage by origin month](coverage_by_month.svg)
 
 ![Arm C's factor per Primary and origin month](factors.svg)
 
-**Coverage is almost flat in lead time, so a factor constant in lead was the right shape.** Under U
+**Pooled coverage is almost flat in lead time.** Under U
 the q05-to-q95 coverage falls from 85.6% on lead day 0 to 83.2% on lead day 13; under arm C from
-89.0% to 87.4%.
+89.0% to 87.4%. The flat pooled profile is consistent with a factor constant in lead, though it does
+not show the shape is right at each Primary.
 
 ![q05-to-q95 coverage by lead day](coverage_by_lead_day.svg)
 
-**Widening does not fix the misses that come from an error in the median.** Inside NGED's logged
+**Coverage stayed low where the median forecast was far off.** Inside NGED's logged
 load-shift events, arm C covered only 76.6% (U 73.1%), and on cold winter nights 78.6% (U 76.5%).
 Outside events and at least 7 days after one, arm C covered 90.9% (U 87.1%) but raised CRPS from
 4.027 to 4.099. NGED's logs may miss events, so the "outside events" rows may hold unlogged events
@@ -247,7 +282,8 @@ and the event rows undercount.
 Each figure shades arm C's q05-to-q95 band in orange, draws the band as served in dashed blue, the
 median in grey (the same in both), and the observed demand in black. Examples 1 and 2 are typical
 forecasts from 2026-01 and 2026-06, chosen by the share of half-hours outside the served band;
-examples 3 and 4 are the two forecasts whose served band missed most often.
+examples 3 and 4 are the worst forecast, by the share of half-hours outside the served band, at
+each of two different Primaries.
 
 ![Example 1, day ahead](example_1_day_ahead.svg)
 
@@ -281,22 +317,24 @@ examples 3 and 4 are the two forecasts whose served band missed most often.
 | Avoidable-curtailment cost, limit at 50% (£ million) | 66.85 | 67.96 | 69.83 | 69.46 |
 
 - **Widening left the lower-tail pinball loss about unchanged and raised the upper-tail loss.** The
-  pinball loss at q95 and q99 rose by 8% to 12% under arms K and C, although the served band misses
+  pinball loss at q95 and q99 rose by 7% to 12% under arms K and C, although the served band misses
   above q95 (8.7% of half-hours) more often than below q05 (7.6%).
-- **The curtailment cost does not separate the arms.** The cost is summed over the six signed-MW
-  Primaries and origin months 2025-12 to 2026-06, with each Primary's limit at 90% or 50% of its
-  largest flow before the scored period, as experiment 704 measures it.
+- **The curtailment cost differs little between the arms, and has no interval.** At the 50% limit
+  arm C is £3.0 million (4.5%) above U; at the 90% limit the arms lie within £0.35 million. The cost
+  is summed over the six signed-MW Primaries and origin months 2025-12 to 2026-06, with each
+  Primary's limit at 90% or 50% of its largest flow before the scored period, as experiment 704
+  measures it.
 
 ### Predictions, scored
 
 - **Sanity reproduction:** U covered 83.7%, inside the expected 82% to 86%.
-- **P1, wrong on CRPS:** arm K's median factors ran from 0.975 to 1.17 (predicted 1.03 to 1.12) and
-  raised coverage by 3.3 points (predicted 1 to 4), but changed CRPS by +0.033 (predicted −0.02 to
-  +0.01).
+- **P1, wrong on factors and CRPS, right on coverage:** arm K's median factors ran from 0.975 to
+  1.17 (predicted 1.03 to 1.12) and raised coverage by 3.3 points (predicted 1 to 4), but changed
+  CRPS by +0.033 (predicted −0.02 to +0.01).
 - **P2, right:** arm C reached 87.7% (predicted 87% to 90%) and raised CRPS by +0.045 (predicted
   +0.01 to +0.06).
-- **P3, wrong:** under arm C the 50% band still under-covers (48.9%), and by less than the 98% band
-  (96.2%).
+- **P3, wrong:** under arm C the 50% band still under-covers (48.9%, 1.1 points short), and by less
+  than the 98% band (96.2%, 1.8 points short).
 - **P4, wrong:** per-Primary factors (arm K) scored 0.033 worse than one pooled factor (arm P), not
   up to 0.01 better.
 - **P5, right:** arm C's coverage varied by 11 points between origin months.
@@ -308,6 +346,9 @@ examples 3 and 4 are the two forecasts whose served band missed most often.
 - **Gates (all as pre-registered):** coverage bands FAIL, per-Primary count FAIL (8 of 16), C1 CRPS
   FAIL and underpowered, C2 CRPS FAIL and underpowered, K coverage raise pass, C step pass, K step
   pass, CF fixed-factor FAIL, C transfer FAIL, K transfer FAIL.
+- **Coverage by lead band under arm C** was 89.0%, 88.5%, 87.8%, 87.4%, and 87.1% for lead days 0
+  to 1, 1 to 3, 3 to 7, 7 to 10, and 10 to 14, so every band is within the 4 points of 90% the plan
+  expected.
 - **The median is unchanged:** normalised MAE of the median is 7.313 in every arm, and 6.809 on the
   served arm's rows.
 - **Median minus mean:** −0.70 points of capacity pooled under U and −0.75 under arm C; the
@@ -316,8 +357,8 @@ examples 3 and 4 are the two forecasts whose served band missed most often.
 - **The month bootstrap agrees** with the block bootstrap: C1 [−0.021, +0.131], C2 [−0.023,
   +0.115], C4 [+0.034, +0.197].
 - **Factors fitted on the served arm's own earlier months disagree with the parent's:** within 0.05
-  at 3 to 5 of the 16 Primaries per month, against the 12 expected, so the parent network is not a
-  close stand-in for v1's band width.
+  at 3 to 5 of the 16 Primaries per month for arm C and 2 to 6 for arm K, against the 12 expected,
+  so the parent network is not a close stand-in for v1's band width.
 - **Arm C's factor reached the 2.00 cap** at 4 Primary-months (D5 and D16, each in origin months
   2026-02 and 2026-03, and so also in arm CF), and no Primary fell back to the pooled factor.
 - **Steps:** experiment 745's step statistic was evaluated with the bound at the smallest and the
@@ -352,15 +393,19 @@ examples 3 and 4 are the two forecasts whose served band missed most often.
   of v1), seeds 0, 1, and 2 averaged level by level and sorted, with each seed's 09:00 UTC run
   served as the 12:00 UTC contract forecast, as in experiment 704. The transfer test reads
   experiment 704's arm `drop` (the network v1 serves) for 2026-02, 2026-04, and 2026-06.
-- **Scored rows:** origin months 2025-12 to 2026-06, 2.18 million half-hours, no valid time on or
-  after 2026-07-01. 2025-11 is fitting history only.
+- **Scored rows:** origin months 2025-12 to 2026-06, no valid time on or after 2026-07-01.
+  2025-11 is fitting history only.
 - **Fitting window:** for origin month m, every row whose valid time is before 00:00 UTC on the
   first day of m, from origins since 2025-11, with each lead day given equal weight per Primary.
 - **Grid:** 0.80 to 2.00 in steps of 0.005; arm K by a coarse-then-fine search of the convex CRPS
   curve, arm C by bisection on coverage.
 - **Truth:** cleaned power with the `substation_zero` half-hours dropped, and D15 and D18 cut before
-  2025-03-01. Rows without truth per origin month: 701 (2025-12), 0 (2026-01), 141 (2026-02), 247
-  (2026-03), 1,315 (2026-04), 2,917 (2026-05), and 392 (2026-06).
+  2025-03-01. Rows without a cleaned truth per origin month (flagged by `substation_zero`, missing,
+  or cut; the code does not count the `substation_zero` half-hours separately): 701 (2025-12), 0
+  (2026-01), 141 (2026-02), 247 (2026-03), 1,315 (2026-04), 2,917 (2026-05), and 392 (2026-06).
+- **Rows with both baselines:** as in experiment 704, only the rows where climatology and the
+  manual heuristic both have a forecast are scored: 2,179,091 of the 2,198,447 rows with a finite
+  truth and forecast. The audit found every contrast keeps its sign on all 2,198,447 rows.
 - **Interval:** non-overlapping 14-day blocks of origin days (16 blocks; 9 for C4; 8 for the
   transfer contrasts), 20,000 resamples, at the 98.33% level that a Bonferroni correction over C1,
   C2, and C4 sets.
