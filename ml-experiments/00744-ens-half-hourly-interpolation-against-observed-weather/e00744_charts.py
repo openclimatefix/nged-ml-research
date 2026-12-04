@@ -124,7 +124,20 @@ TRUTH_NAMES: Final[dict[str, str]] = {
     "era5": "ERA5",
     "midas": "MIDAS Open",
 }
-OTHER_COLOURS: Final[tuple[str, ...]] = (ocf.DATA_BLUE, ocf.DATA_PURPLE, ocf.DATA_GREEN)
+CANDIDATE_STYLES: Final[dict[str, tuple[str, list[int]]]] = {
+    "SW-H": (ocf.DATA_BLUE, [1, 0]),
+    "SW-S": (ocf.DATA_GREEN, [7, 3]),
+    "SW-R": (ocf.DATA_PURPLE, [2, 2]),
+    "LW-S": (ocf.DATA_GREEN, [7, 3]),
+    "PR-M": (ocf.DATA_GREEN, [7, 3]),
+    "IN-H": (ocf.DATA_BLUE, [1, 0]),
+    "IN-A": (ocf.DATA_GREEN, [7, 3]),
+    "IN-C": (ocf.DATA_SKY, [2, 2]),
+}
+"""Each candidate's colour and dash. Two candidates of one group never share a colour, and the
+dash tells them apart where two colours come close under colour-vision deficiency (Data Blue and
+Data Purple under deuteranopia). IN-L is both production and the linear reference, so Data Sky is
+free for IN-C."""
 HOLD_GREY: Final[str] = "#8C8C8C"
 """A neutral mid grey for the step-hold reference, a reference line rather than a data series."""
 NATIVE_GREY: Final[str] = ocf.GREY_3
@@ -132,13 +145,11 @@ NATIVE_GREY: Final[str] = ocf.GREY_3
 
 
 def method_colours(group: str) -> dict[str, str]:
-    """Return each method's colour: production orange, linear sky, the hold grey, others after."""
-    methods = test1.methods_of(group)
+    """Return each method's colour: production orange, linear sky, hold grey, candidates fixed."""
     production = report.PRODUCTION[group]
     linear = report.LINEAR[group]
     colours: dict[str, str] = {"truth": ocf.BLACK_1}
-    others = iter(OTHER_COLOURS)
-    for method in methods:
+    for method in test1.methods_of(group):
         if method == "hold":
             colours[method] = HOLD_GREY
         elif method == production:
@@ -146,8 +157,22 @@ def method_colours(group: str) -> dict[str, str]:
         elif method == linear:
             colours[method] = ocf.DATA_SKY
         else:
-            colours[method] = next(others)
+            colours[method] = CANDIDATE_STYLES[method][0]
     return colours
+
+
+def place_label(site: str) -> str:
+    """Return a point's label for a chart: an ERA5 grid cell's coordinates are never printed."""
+    return "a random ERA5 grid cell" if site.startswith("E") and "_" in site else site
+
+
+def method_dash(method: str) -> list[int]:
+    """Return a method's dash: the hold dashed, candidates by `CANDIDATE_STYLES`, else solid."""
+    if method == "hold":
+        return [4, 3]
+    if method in CANDIDATE_STYLES:
+        return CANDIDATE_STYLES[method][1]
+    return [1, 0]
 
 
 def line_label(method: str) -> str:
@@ -520,8 +545,10 @@ def line_panel(
             color=alt.Color(
                 "line:N", scale=scale, legend=alt.Legend(title=None, orient="top", labelLimit=0)
             ),
-            strokeDash=alt.condition(
-                alt.datum.line == "Step hold", alt.value([4, 3]), alt.value([1, 0])
+            strokeDash=alt.StrokeDash(
+                "line:N",
+                scale=alt.Scale(domain=labels, range=[method_dash(m) for m in colours]),
+                legend=alt.Legend(title=None, orient="top", labelLimit=0),
             ),
             detail="line:N",
         )
@@ -548,10 +575,10 @@ def day_panel(*, drawn: Drawn, group: str, variable: str, title: str) -> charts.
     )
 
 
-def zoom_panels(*, drawn: Drawn, group: str, variable: str, title: str) -> list[charts.Panel]:
+def zoom_panels(*, drawn: Drawn, group: str, variable: str) -> list[charts.Panel]:
     """Return the two zoomed panels: 12 hours centred on the edge and the midpoint nearest noon."""
     out = []
-    for kind, name in (("edge", "window edge and stamp"), ("midpoint", "window midpoint")):
+    for kind, name in (("edge", "window edge (a stamp)"), ("midpoint", "window midpoint")):
         knots = drawn.knots.filter(pl.col("kind") == kind)
         centre = float(knots["x"][int(np.argmin(np.abs(knots["x"].to_numpy() - 12.0)))])
         zoomed = Drawn(
@@ -565,7 +592,7 @@ def zoom_panels(*, drawn: Drawn, group: str, variable: str, title: str) -> list[
                 drawn=zoomed,
                 group=group,
                 variable=variable,
-                title=f"{title}: 12 hours around the {name} at {centre:g} h UTC",
+                title=f"Same day, 6 hours either side of the {name} at {centre:g} h UTC",
                 x_domain=(-ZOOM_HOURS, ZOOM_HOURS),
                 x_title="Hours from the knot",
                 x_values=[-6.0, -3.0, 0.0, 3.0, 6.0],
@@ -584,7 +611,7 @@ def save(*, chart: alt.VConcatChart, name: str, folder: Path) -> None:
     share colours.
     """
     folder.mkdir(parents=True, exist_ok=True)
-    chart = chart.resolve_scale(color="independent")
+    chart = chart.resolve_scale(color="independent", strokeDash="independent")
     svg = folder / f"{name}.svg"
     chart.save(svg)
     chart.save(folder / f"{name}.png", scale_factor=1.0)
@@ -669,16 +696,15 @@ def example_figure(
         for variable in variables:
             drawn = rebuild_day(series=series, day=example.day, variable=variable)
             label = (
-                f"{TRUTH_NAMES[example.truth]} at {example.site}, {example.day:%d %B %Y}"
+                f"{TRUTH_NAMES[example.truth]} at {place_label(example.site)}, "
+                f"{example.day:%d %B %Y}"
                 f" ({example.category})"
             )
             panels.append(
                 day_panel(drawn=drawn, group=example.group, variable=variable, title=label)
             )
             if zoom and example is examples[0] and variable == variables[0]:
-                panels.extend(
-                    zoom_panels(drawn=drawn, group=example.group, variable=variable, title=label)
-                )
+                panels.extend(zoom_panels(drawn=drawn, group=example.group, variable=variable))
     if not panels:
         print(f"figure {number}: no example day drawn", flush=True)
         return
@@ -917,11 +943,15 @@ def test2_figures(
 def knot_profile_figure(
     *, knots: pl.DataFrame, label: str, folder: Path, name: str, by_lead: bool = False
 ) -> None:
-    """Draw S1 and S2 per knot for every group, the truth and references included.
+    """Draw S1 and S2 for every group: each method's excess over the truth's, and the allowance.
 
     The x axis is the knot hour (UTC), or, with `by_lead`, the knot's exact lead in hours across
-    the switch from 3-hourly to 6-hourly steps at 144 h (Test 2's `switch_lead`).
+    the switch from 3-hourly to 6-hourly steps at 144 h (Test 2's `switch_lead`). The step-hold
+    reference is left off the panels, because its S1 excess is ten times the S1 allowance by
+    construction and would flatten every other line; a dashed rule draws the allowance, per
+    regime where the panel holds both.
     """
+    has_truth = bool((knots["method"] == "truth").any())
     if by_lead:
         knots = knots.filter(pl.col("switch_lead") >= 0).with_columns(x=pl.col("switch_lead"))
         x_title, x_domain, x_values = (
@@ -942,44 +972,76 @@ def knot_profile_figure(
         )
         if frame.is_empty():
             continue
-        colours = method_colours(group)
-        profile = (
-            frame.group_by("method", "x")
-            .agg(
-                S1=(pl.col("change") - pl.col("neighbour_change")).sum() / pl.col("n").sum(),
-                S2=(pl.col("corner") - pl.col("neighbour_corner")).sum() / pl.col("n").sum(),
-            )
+        keys = ["group", "regime", "space"]
+        allowance = (
+            report.g1_rows(knots=frame, keys=keys, has_truth=has_truth)
+            .group_by("regime", "statistic")
+            .agg(pl.col("allowance").first())
             .with_columns(
-                hour=pl.col("x"),
+                x=pl.when(pl.col("regime") == "6-hourly").then(144.0).otherwise(x_domain[0]),
+                x2=pl.when(pl.col("regime") == "3-hourly").then(144.0).otherwise(x_domain[1]),
+            )
+        )
+        if not by_lead:
+            allowance = allowance.with_columns(x=pl.lit(x_domain[0]), x2=pl.lit(x_domain[1]))
+        sums = frame.group_by("method", "x").agg(
+            e1=(pl.col("change") - pl.col("neighbour_change")).sum(),
+            e2=(pl.col("corner") - pl.col("neighbour_corner")).sum(),
+            n=pl.col("n").sum(),
+        )
+        if has_truth:
+            truth = sums.filter(pl.col("method") == "truth").select(
+                "x", t1=pl.col("e1"), t2=pl.col("e2")
+            )
+            sums = sums.filter(pl.col("method") != "truth").join(truth, on="x", how="left")
+        else:
+            sums = sums.with_columns(t1=pl.lit(0.0), t2=pl.lit(0.0))
+        colours = {m: c for m, c in method_colours(group).items() if m not in ("truth", "hold")}
+        profile = (
+            sums.filter(pl.col("method").is_in(list(colours)))
+            .with_columns(
+                S1=(pl.col("e1") - pl.col("t1")) / pl.col("n"),
+                S2=(pl.col("e2") - pl.col("t2")) / pl.col("n"),
                 line=pl.col("method").replace({m: line_label(m) for m in colours}),
             )
-            .unpivot(index=["line", "hour"], on=["S1", "S2"], variable_name="statistic")
-            .sort("line", "statistic", "hour")
+            .unpivot(index=["line", "x"], on=["S1", "S2"], variable_name="statistic")
+            .sort("line", "statistic", "x")
         )
         labels = [line_label(m) for m in colours if line_label(m) in set(profile["line"])]
-        scale = alt.Scale(
-            domain=labels, range=[colours[m] for m in colours if line_label(m) in labels]
+        methods = [m for m in colours if line_label(m) in labels]
+        colour = alt.Color(
+            "line:N",
+            scale=alt.Scale(domain=labels, range=[colours[m] for m in methods]),
+            legend=alt.Legend(title=None, orient="top", labelLimit=0, symbolStrokeWidth=2),
+        )
+        dash = alt.StrokeDash(
+            "line:N",
+            scale=alt.Scale(domain=labels, range=[method_dash(m) for m in methods]),
+            legend=alt.Legend(title=None, orient="top", labelLimit=0, symbolStrokeWidth=2),
         )
         unit = "clear-sky index" if group == "shortwave" else UNITS[group]
+        x = alt.X(
+            "x:Q",
+            title=x_title,
+            scale=alt.Scale(domain=x_domain, nice=False),
+            axis=alt.Axis(values=x_values),
+        )
         for statistic, what in (("S1", "step"), ("S2", "corner")):
-            panels.append(
+            y_title = [f"{statistic} excess per knot", f"({unit}; lower is smoother)"]
+            lines = (
                 alt.Chart(profile.filter(pl.col("statistic") == statistic))
                 .mark_line(point=True, aria=False)
                 .encode(  # ty: ignore[unresolved-attribute]
-                    x=alt.X(
-                        "hour:Q",
-                        title=x_title,
-                        scale=alt.Scale(domain=x_domain, nice=False),
-                        axis=alt.Axis(values=x_values),
-                    ),
-                    y=alt.Y("value:Q", title=f"{statistic} per knot ({unit}; lower is smoother)"),
-                    color=alt.Color(
-                        "line:N",
-                        scale=scale,
-                        legend=alt.Legend(title=None, orient="top", labelLimit=0),
-                    ),
+                    x=x, y=alt.Y("value:Q", title=y_title), color=colour, strokeDash=dash
                 )
-                .properties(
+            )
+            rule = (
+                alt.Chart(allowance.filter(pl.col("statistic") == statistic))
+                .mark_rule(color=ocf.BLACK_1, strokeDash=[4, 3], strokeWidth=1.2, aria=False)
+                .encode(x=x, x2="x2:Q", y="allowance:Q")  # ty: ignore[unresolved-attribute]
+            )
+            panels.append(
+                alt.layer(lines, rule).properties(
                     width=PANEL_WIDTH_PX,
                     height=PANEL_HEIGHT_PX,
                     title=f"{NAMES[group]}: {what} excess ({statistic})",
@@ -987,6 +1049,7 @@ def knot_profile_figure(
             )
     if not panels:
         return
+    excess = "excess over the truth's at the same knots" if has_truth else "excess"
     save(
         chart=charts.figure(
             panels=panels,
@@ -995,9 +1058,11 @@ def knot_profile_figure(
             subtitle=[
                 (
                     "S1: the change across a knot minus the mean change one sample either side. "
-                    "S2: the same for the second difference. Both are means per knot, in the "
-                    "variable's unit (shortwave as a clear-sky index, sun at least 10 degrees "
-                    "high). Window edges fall on the stamps and midpoints between them. "
+                    "S2: the same for the second difference. Each line is a method's mean "
+                    f"{excess} per knot, in the variable's unit (shortwave as a clear-sky index, "
+                    "sun at least 10 degrees high). Black dashed rule: the G1 allowance; a method "
+                    "passes at a gated knot hour on or below the rule. The step hold is not "
+                    "drawn: its S1 is ten times the S1 allowance by construction. "
                     + (
                         "Every knot at leads 132 to 156 h: ENS steps every 3 hours to 144 h and "
                         "every 6 hours after."
