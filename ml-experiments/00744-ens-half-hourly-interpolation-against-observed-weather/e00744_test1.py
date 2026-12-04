@@ -9,10 +9,11 @@ scored against the truth at the truth's own resolution. Nothing here is a foreca
 come from the truth itself, so the scores measure the interpolation alone.
 
 The series is processed in chunks of `CHUNK_DAYS` scored days with `MARGIN_DAYS` of windows each
-side. Every method except the longwave spline (LW-S) is local to a few windows (and the shortwave
-methods and PR-M to one day or one wet stretch), so a chunk gives the same values on its scored
-days as one long series would. Running with `--margin-days 5` writes under `margin_5/` and
-measures what the margin changes for LW-S and PR-M.
+side. Every method except the two global splines, the longwave spline (LW-S) and the cubic spline
+through the stamps (IN-C), is local to a few windows (and the shortwave methods and PR-M to one
+day or one wet stretch), so a chunk gives the same values on its scored days as one long series
+would. Running with `--margin-days 5` writes under `margin_5/` and measures what the margin
+changes for LW-S, IN-C, and PR-M.
 
 Each series is summed and written to its own part files under
 `<out>/test1/<truth>/<group>/parts/<first>_<last>/<site>/`, with a `code_stamp` file written last;
@@ -476,11 +477,17 @@ def score_chunk(
         if group == "precipitation":
             scored_windows &= native >= interp.DRY_MM_PER_HOUR
         window_month = _months(grid.window_end)
+        # A window is scored only where every method gives every one of its half-hours: a NaN
+        # half-hour from any method drops the window for all, so no mean is taken over a gap.
+        any_gap = np.zeros(len(grid.window_end), dtype=bool)
         for method in methods:
+            values = half_hours[method]
             means[method] = interp.window_means(
-                grid=grid, half_hours=np.nan_to_num(half_hours[method], nan=0.0)
+                grid=grid, half_hours=np.nan_to_num(values, nan=0.0)
             )[:, 0]
-        scored_windows &= _finite([means[m] for m in methods])
+            gaps = interp.window_means(grid=grid, half_hours=np.isnan(values).astype(float))
+            any_gap |= gaps[:, 0] > 0
+        scored_windows &= ~any_gap & _finite([means[m] for m in methods])
         half_finite = _finite([half_hours[m][:, 0] for m in methods])
         in_window = ~np.isnan(native)[grid.window_of]
 

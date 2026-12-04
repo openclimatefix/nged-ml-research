@@ -30,12 +30,12 @@ from typing import Final, Literal
 import e00743_spline as spline  # ty: ignore[unresolved-import]
 import numpy as np
 from ml_core.features._radiation import DAYLIGHT_FLOOR_W_M2
-from scipy.interpolate import Akima1DInterpolator, PchipInterpolator
+from scipy.interpolate import Akima1DInterpolator, CubicSpline, PchipInterpolator
 
 type ShortwaveMethod = Literal["hold", "SW-P", "SW-L", "SW-H", "SW-S", "SW-R"]
 type LongwaveMethod = Literal["hold", "LW-P", "LW-L", "LW-S"]
 type PrecipitationMethod = Literal["hold", "PR-P", "PR-L", "PR-M"]
-type InstantMethod = Literal["hold", "IN-L", "IN-H", "IN-A"]
+type InstantMethod = Literal["hold", "IN-L", "IN-H", "IN-A", "IN-C"]
 type CurveKind = Literal["linear", "pchip"]
 
 SHORTWAVE_METHODS: Final[tuple[ShortwaveMethod, ...]] = (
@@ -48,7 +48,7 @@ SHORTWAVE_METHODS: Final[tuple[ShortwaveMethod, ...]] = (
 )
 LONGWAVE_METHODS: Final[tuple[LongwaveMethod, ...]] = ("hold", "LW-P", "LW-L", "LW-S")
 PRECIPITATION_METHODS: Final[tuple[PrecipitationMethod, ...]] = ("hold", "PR-P", "PR-L", "PR-M")
-INSTANT_METHODS: Final[tuple[InstantMethod, ...]] = ("hold", "IN-L", "IN-H", "IN-A")
+INSTANT_METHODS: Final[tuple[InstantMethod, ...]] = ("hold", "IN-L", "IN-H", "IN-A", "IN-C")
 HALF_HOUR_HOURS: Final[float] = 0.5
 DRY_MM_PER_HOUR: Final[float] = 1e-4
 """A precipitation window whose native mean is below this rate (mm/h) is dry; PR-M holds it at 0."""
@@ -738,9 +738,13 @@ def instant(
 ) -> np.ndarray:
     """Return one instantaneous method's values at the query times, shape (Q, M).
 
-    IN-L is production's linear interpolation between stamps; IN-H is PCHIP and IN-A modified
-    Akima (`makima`) through the stamps; the step-hold reference gives each query the value at
-    the end stamp of its window. Every method holds the end values beyond the stamps.
+    IN-L is production's linear interpolation between stamps; IN-H is PCHIP, IN-A modified Akima
+    (`makima`), and IN-C a not-a-knot cubic spline through the stamps. IN-C is the only method
+    here with a continuous second derivative, so the only one with no corner at the stamps. A
+    cubic spline is global, but a stamp's influence decays by a factor of 2 + sqrt(3), about 3.7,
+    per stamp: 8 stamps away (2 days at 6-hourly steps) the influence is below 3e-5 of the
+    stamp's value. The step-hold reference gives each query the value at the end stamp of its
+    window. Every method holds the end values beyond the stamps.
 
     Args:
         method: The method.
@@ -771,6 +775,8 @@ def instant(
             return PchipInterpolator(stamps, values, axis=0)(q)
         case "IN-A":
             return Akima1DInterpolator(stamps, values, axis=0, method="makima")(q)
+        case "IN-C":
+            return CubicSpline(stamps, values, axis=0, bc_type="not-a-knot")(q)
 
 
 # --- diagnostics ------------------------------------------------------------------------------

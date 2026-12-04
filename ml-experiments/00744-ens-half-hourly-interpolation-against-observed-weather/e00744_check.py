@@ -9,7 +9,7 @@ Runs before any score is computed, and exits non-zero if any check fails:
 2. **Production match, real.** The same comparison on one stored ENS run at 3 cells, all members.
 3. **Known answers.** Window means kept exactly by SW-P, SW-S, LW-S, PR-M, and the step-holds,
    and to `RESCALE_TOLERANCE` by SW-R; no negative value from any shortwave method or PR-M; dry
-   windows dry under PR-M; IN-L, IN-H, and IN-A reproduce a straight line; LW-L and LW-P
+   windows dry under PR-M; IN-L, IN-H, IN-A, and IN-C reproduce a straight line; LW-L and LW-P
    reproduce a straight line inside the anchor range; a constant clear-sky index comes back from
    every shortwave method; `knot_terms` returns hand-computed values.
 4. **Imported attributes.** Every attribute a script of this folder reads from an imported
@@ -242,7 +242,7 @@ def known_answers() -> None:  # noqa: PLR0915
         print(f"     {method}: rains in {leak:.0%} of dry half-hours (expected above zero)")
     straight = (2.0 + 0.3 * (stamps - start))[:, None] * np.ones((1, 2))
     query = np.linspace(stamps[0], stamps[-1], 997)
-    for method in ("IN-L", "IN-H", "IN-A"):
+    for method in ("IN-L", "IN-H", "IN-A", "IN-C"):
         values = interp.instant(method=method, stamps=stamps, values=straight, query_hours=query)
         check(
             bool(np.allclose(values, (2.0 + 0.3 * (query - start))[:, None], atol=1e-9)),

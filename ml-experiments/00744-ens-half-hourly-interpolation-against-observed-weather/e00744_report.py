@@ -17,7 +17,8 @@ Reads Test 1's and Test 2's tables of sums and applies the decision rule in the 
   not gated.
 - **G2, accuracy.** Each candidate's mean absolute error minus production's, Test 1, per primary
   truth and regime, as a share of production's: the upper end of the Bonferroni interval
-  (99.861%, 100,000 resamples of 7-day blocks with every point drawn together) must be below +1%.
+  (99.891%, Bonferroni over 46 contrasts, 100,000 resamples of 7-day blocks with every point drawn
+  together) must be below +1%.
 - **G3, physical bounds.** No larger share of half-hours outside a hard bound than production's,
   and below 0.01%; for shortwave, the share of daylight half-hours with a clear-sky index above
   1.5 no more than 0.1 percentage points above production's. The dew point above the
@@ -25,14 +26,27 @@ Reads Test 1's and Test 2's tables of sums and applies the decision rule in the 
 - **G4, mean keeping.** For period means, the root-mean-square window-mean error is at most 0.5%
   of the mean native window value, in every primary truth and regime.
 
-Then each group's recipe by the plan's recipe rule, Test 2's conflict check at its short-lead
-bands, and the verdict mapping. The script refuses to report unless `e00744_check.py` passed with
-the current code stamp, and maps a failed look-ahead check to `invalid`.
+A method passes G1 only if every primary truth (Test 1) and every series (Test 2) holds at least
+one gated knot hour in each regime for each statistic, so a method cannot pass G1 untested.
+
+Then each group's recipe by the plan's recipe rule, Test 2's second family and conflict check at
+its short-lead bands, and the verdict mapping. Where no method passes all four gates, the
+fallback amended on 2026-12-04 recommends the method passing G2 to G4 with the smallest
+worst-knot-hour G1 excess over allowance, prints that factor, and caps the verdict at "partly
+supported"; "none found (production kept)" is printed only if no method passes G2 to G4. The
+report also prints every output the plan lists outside the gates: the reliable CAMS variant, the
+block-length sensitivity, ERA5's sensitivity row without its own join hours, the flattening flag,
+the roughness ratio R, the dry-window leakage, Test 2's errors by lead band, and S1 and S2 across
+the switch at 144 h and in the first 12 hours.
+
+Outside a smoke test, a missing truth, a missing Test 2 table, or a missing timing table stops
+the report. The script refuses to report unless `e00744_check.py` passed with the current code
+stamp, and maps a failed look-ahead check to `invalid`.
 
 `timing` rows hold the shift applied to the rebuilt series (positive moves it later): a method
 that runs late is best at a negative shift, so its lateness is the negative of the best shift.
 
-    ml-experiments/00744-*/e00744_run.sh 16G e00744_report.py [--smoke]
+    ml-experiments/00744-*/e00744_run.sh 16G e00744_report.py [--smoke [--min-knots 50]]
 """
 
 import argparse
@@ -54,7 +68,7 @@ MIN_KNOTS: Final[int] = 200
 """A knot hour is gated only when it holds at least this many knots (see the plan's G1
 amendment): a knot hour at the edge of daylight or of a wet stretch can otherwise hold a handful
 of knots, and a ratio over so few knots says more about those days than about the method."""
-N_CONTRASTS: Final[int] = 36
+N_CONTRASTS: Final[int] = 46
 LEVEL: Final[float] = 100.0 * (1.0 - 0.05 / N_CONTRASTS)
 N_RESAMPLES: Final[int] = 100_000
 G2_MARGIN: Final[float] = 0.01
@@ -64,6 +78,10 @@ G4_SHARE: Final[float] = 0.005
 BLOCK_DAYS: Final[int] = 7
 BLOCK_RUNS: Final[int] = 4
 CHECK_RECORD: Final[str] = "checks.json"
+SERIES: Final[tuple[str, ...]] = ("mean", "sd", "member0")
+"""Test 2's gated series: the ensemble mean, the ensemble standard deviation, and member 0."""
+ERA5_JOIN_CLOCKS: Final[tuple[int, ...]] = (360, 540, 1080, 1260)
+"""ERA5's own joins (06, 09, 18, and 21 UTC, in minutes), left out of ERA5's sensitivity row."""
 
 PRODUCTION: Final[dict[str, str]] = {
     "shortwave": "SW-P",
@@ -89,11 +107,11 @@ CANDIDATES: Final[dict[str, tuple[str, ...]]] = {
     "shortwave": ("SW-H", "SW-S", "SW-R"),
     "longwave": ("LW-S",),
     "precipitation": ("PR-M",),
-    "temperature": ("IN-H", "IN-A"),
-    "dew_point": ("IN-H", "IN-A"),
-    "wind_10m": ("IN-H", "IN-A"),
-    "wind_100m": ("IN-H", "IN-A"),
-    "surface_pressure": ("IN-H", "IN-A"),
+    "temperature": ("IN-H", "IN-A", "IN-C"),
+    "dew_point": ("IN-H", "IN-A", "IN-C"),
+    "wind_10m": ("IN-H", "IN-A", "IN-C"),
+    "wind_100m": ("IN-H", "IN-A", "IN-C"),
+    "surface_pressure": ("IN-H", "IN-A", "IN-C"),
 }
 """The planned contrasts' candidates, each against `PRODUCTION`."""
 DESCRIPTIVE: Final[frozenset[str]] = frozenset({"SW-L", "LW-L", "PR-L"})
@@ -114,6 +132,7 @@ JOINS: Final[dict[str, frozenset[str]]] = {
     "IN-L": frozenset({"edge"}),
     "IN-H": frozenset({"edge"}),
     "IN-A": frozenset({"edge"}),
+    "IN-C": frozenset({"edge"}),
 }
 """The knot set where each method's pieces join: window edges (the stamps) or window midpoints.
 SW-P joins its index at the midpoints and rescales each window, which steps at the edges; PR-P
@@ -129,14 +148,21 @@ SIMPLICITY: Final[dict[str, int]] = {
     "LW-P": 1,
     "SW-H": 1,
     "IN-A": 2,
+    "IN-C": 3,
     "SW-R": 3,
     "LW-S": 4,
     "SW-S": 4,
     "PR-M": 4,
 }
 """The plan's tie order: linear, PCHIP, modified Akima, smooth rescale, mean-preserving spline.
-Production's methods rank with linear, which their pieces are."""
+Production's methods rank with linear, which their pieces are. IN-C, added on 2026-12-04, ranks
+after modified Akima; it never ties with the smooth rescale, which is shortwave's."""
 PERIOD_GROUPS: Final[frozenset[str]] = frozenset({"shortwave", "longwave", "precipitation"})
+
+
+GATED_SPACE: Final[dict[str, str]] = {
+    group: "clear_sky_index" if group == "shortwave" else "unit" for group in PRODUCTION
+}
 
 
 def gated_space(group: str) -> str:
@@ -276,7 +302,9 @@ def read_tables(*, folder: Path, name: str) -> pl.DataFrame | None:
     return pl.concat([pl.read_parquet(p) for p in paths], how="diagonal_relaxed")
 
 
-def g1_rows(*, knots: pl.DataFrame, keys: list[str], has_truth: bool) -> pl.DataFrame:
+def g1_rows(
+    *, knots: pl.DataFrame, keys: list[str], has_truth: bool, min_knots: int = MIN_KNOTS
+) -> pl.DataFrame:
     """Return each method's excess per knot over the truth's, against the reference's allowance.
 
     Args:
@@ -284,11 +312,14 @@ def g1_rows(*, knots: pl.DataFrame, keys: list[str], has_truth: bool) -> pl.Data
         keys: The columns one allowance is pooled within (such as truth, group, regime).
         has_truth: Whether `knots` holds the truth's own rows (`method` "truth"); Test 2 does not,
             and the truth's excess is then zero.
+        min_knots: The fewest knots a gated knot hour holds.
 
     Returns:
         One row per key, method, statistic, and knot hour, with `excess`, `allowance`, `n`,
-        `gated`, `passes`, and the reported ratio `ratio` (Test 1 only: the method's summed
-        excess over the truth's summed neighbouring change at the knot hour).
+        `gated`, `passes`, `flattening` (S1 below minus the S1 allowance), and the reported ratio
+        `ratio` (Test 1 only: the method's summed excess over the truth's, divided by the truth's
+        summed neighbouring change for S1, or summed neighbouring second difference for S2, at
+        the knot hour).
     """
     hour = [*keys, "knot_kind", "clock"]
     sums = knots.group_by([*hour, "method"]).agg(
@@ -336,9 +367,9 @@ def g1_rows(*, knots: pl.DataFrame, keys: list[str], has_truth: bool) -> pl.Data
         }
         for row in frame.iter_rows(named=True):
             method = row["method"]
-            for statistic, column, neighbour, truth_neighbour in (
-                ("S1", "d1", "e1", "t_neighbour"),
-                ("S2", "d2", "e2", "t_corner"),
+            for statistic, column, summed, truth_summed, truth_neighbour in (
+                ("S1", "d1", "e1", "t1", "t_neighbour"),
+                ("S2", "d2", "e2", "t2", "t_corner"),
             ):
                 # A reference is gated like every other method, so it fails its own statistic by
                 # construction (its excess is the whole of what the allowance is a share of); IN-L,
@@ -347,11 +378,11 @@ def g1_rows(*, knots: pl.DataFrame, keys: list[str], has_truth: bool) -> pl.Data
                 gated = (
                     key["space"] == gated_space(group)
                     and row["knot_kind"] in gated_kinds(group=group, method=method)
-                    and row["n"] >= MIN_KNOTS
+                    and row["n"] >= min_knots
                 )
                 ratio = None
                 if row[truth_neighbour]:
-                    ratio = row[neighbour] / row[truth_neighbour]
+                    ratio = (row[summed] - row[truth_summed]) / row[truth_neighbour]
                 rows.append(
                     {
                         **key,
@@ -365,129 +396,102 @@ def g1_rows(*, knots: pl.DataFrame, keys: list[str], has_truth: bool) -> pl.Data
                         "ratio": ratio,
                         "gated": gated,
                         "passes": (not gated) or row[column] <= allowance[statistic],
+                        "flattening": statistic == "S1" and row[column] < -allowance[statistic],
                     }
                 )
     return pl.DataFrame(rows)
 
 
-def g1_verdicts(*, test1: pl.DataFrame | None, test2: pl.DataFrame | None) -> dict:
-    """Return, per group and method, whether G1 passes on every gated row of both tests."""
-    verdict: dict[tuple[str, str], bool] = {}
-    for table in (test1, test2):
-        if table is None:
-            continue
+def g1_summary(
+    *, tables: dict[str, tuple[pl.DataFrame, str, dict[str, list[str]]]]
+) -> pl.DataFrame:
+    """Return G1 per group and method, failing any method left untested somewhere.
+
+    A method passes G1 only if every expected (truth or series, regime, statistic) of every test
+    holds at least one gated knot hour, and every gated knot hour passes. Without the first
+    condition a method with no gated knot hour would pass by default.
+
+    Args:
+        tables: Per test label, the `g1_rows` table, the column naming the truth or series, and
+            per group the values that column must cover.
+
+    Returns:
+        One row per group and method: `gated`, `failing`, `untested` (the uncovered
+        combinations), `worst` (the largest excess over allowance across gated knot hours,
+        infinite where an allowance is not positive and the excess is), and `G1`.
+    """
+    regimes = ("3-hourly", "6-hourly")
+    rows = []
+    for test, (table, column, expected_of) in tables.items():
+        gated = table.filter(pl.col("gated")).with_columns(
+            factor=pl.when(pl.col("allowance") > 0)
+            .then(pl.col("excess") / pl.col("allowance"))
+            .when(pl.col("excess") > 0)
+            .then(float("inf"))
+            .otherwise(0.0)
+        )
         for (group, method), frame in table.group_by("group", "method"):
-            ok = bool(frame.filter(pl.col("gated"))["passes"].all())
-            verdict[(str(group), str(method))] = verdict.get((str(group), str(method)), True) and ok
-    return verdict
-
-
-def main() -> None:
-    """Print every gate, contrast, recipe, and the verdict; write `report.json`."""
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--smoke", action="store_true")
-    args = parser.parse_args()
-    out = common.scratch_or_data(smoke=args.smoke)
-    stamp = common.code_stamp()
-    check_bootstrap_copy()
-    record_path = out / CHECK_RECORD
-    if not record_path.exists():
-        msg = f"run e00744_check.py first: no {record_path}"
-        raise SystemExit(msg)
-    record = json.loads(record_path.read_text())
-    if record["code_stamp"] != stamp:
-        msg = f"{record_path} was written by code stamp {record['code_stamp']}, not {stamp}"
-        raise SystemExit(msg)
-    look_ahead_failed = any("look-ahead" in f for f in record["failures"])
-    other_failures = [f for f in record["failures"] if "look-ahead" not in f]
-    if other_failures:
-        msg = f"e00744_check.py failed: {other_failures}"
-        raise SystemExit(msg)
-    pl.Config.set_tbl_rows(200)
-    pl.Config.set_tbl_width_chars(220)
-    pl.Config.set_tbl_cols(30)
-
-    errors = read_tables(folder=out, name="errors")
-    knots = read_tables(folder=out, name="knots")
-    windows = read_tables(folder=out, name="windows")
-    bounds = read_tables(folder=out, name="bounds")
-    timing = read_tables(folder=out, name="timing")
-    if errors is None or knots is None or windows is None or bounds is None:
-        msg = "Test 1's tables are missing"
-        raise SystemExit(msg)
-    for name, table in (("errors", errors), ("knots", knots), ("windows", windows)):
-        stamps = table["code_stamp"].unique().to_list()
-        if stamps != [stamp]:
-            msg = f"Test 1 {name} carries code stamps {stamps}, not {stamp}"
-            raise SystemExit(msg)
-    test2_folder = out / "test2"
-    test2 = {
-        name: (
-            pl.read_parquet(test2_folder / "run=*" / f"{name}.parquet")
-            if any(test2_folder.glob(f"run=*/{name}.parquet"))
-            else None
+            expected = expected_of.get(str(group), [])
+            mine = gated.filter((pl.col("group") == group) & (pl.col("method") == method))
+            covered = set(mine.select(column, "regime", "statistic").unique().iter_rows())
+            untested = [
+                f"{test}:{value}:{regime}:{statistic}"
+                for value in expected
+                for regime in regimes
+                for statistic in ("S1", "S2")
+                if (value, regime, statistic) not in covered
+                and frame.filter(pl.col(column) == value).height > 0
+            ]
+            missing = [f"{test}:{value}" for value in expected if value not in frame[column]]
+            rows.append(
+                {
+                    "group": group,
+                    "method": method,
+                    "test": test,
+                    "gated": mine.height,
+                    "failing": int((~mine["passes"]).sum()),
+                    "untested": [*missing, *untested],
+                    "worst": float(mine["factor"].max()) if mine.height else math.nan,  # ty: ignore[invalid-argument-type]
+                }
+            )
+    summary = (
+        pl.DataFrame(rows)
+        .group_by("group", "method")
+        .agg(
+            gated=pl.col("gated").sum(),
+            failing=pl.col("failing").sum(),
+            untested=pl.col("untested").explode().drop_nulls(),
+            worst=pl.col("worst").max(),
         )
-        for name in ("knots", "errors", "bounds")
-    }
-    if test2["errors"] is not None:
-        stamps = test2["errors"]["code_stamp"].unique().to_list()
-        if stamps != [stamp]:
-            msg = f"Test 2 carries code stamps {stamps}, not {stamp}"
-            raise SystemExit(msg)
-
-    primary: dict[str, tuple[str, ...]] = {
-        group: truths.primary_truths(group) for group in truths.GROUPS
-    }
-    is_primary = pl.struct("group", "truth").map_elements(
-        lambda r: r["truth"] in primary[r["group"]], return_dtype=pl.Boolean
+        .with_columns(G1=(pl.col("failing") == 0) & (pl.col("untested").list.len() == 0))
     )
+    return summary.sort("group", "method")
 
-    # G1.
-    g1_test1 = g1_rows(
-        knots=knots.filter((pl.col("variant") == "all") & is_primary),
-        keys=["truth", "group", "regime", "space"],
-        has_truth=True,
-    )
-    g1_test2 = None
-    if test2["knots"] is not None:
-        g1_test2 = g1_rows(
-            knots=test2["knots"], keys=["group", "regime", "series", "space"], has_truth=False
-        )
-    g1 = g1_verdicts(test1=g1_test1, test2=g1_test2)
-    print("G1: gated knot hours failing, per group and method (Test 1 and Test 2)")
-    for table, label in ((g1_test1, "Test 1"), (g1_test2, "Test 2")):
-        if table is None:
-            continue
-        print(
-            label,
-            table.filter(pl.col("gated"))
-            .group_by("group", "space", "method", "statistic")
-            .agg(gated=pl.len(), failing=(~pl.col("passes")).sum(), worst=pl.col("excess").max())
-            .sort("group", "space", "method", "statistic"),
-        )
-        no_allowance = table.filter(pl.col("gated") & (pl.col("allowance") <= 0.0))
-        print(
-            f"{label}: gated rows whose allowance is not positive (the reference adds no excess "
-            f"at its own joins; see the plan's open question): {no_allowance.height}"
-        )
-        if no_allowance.height:
-            print(no_allowance.group_by("group", "space", "statistic", "regime").len())
 
-    # G2 and the planned contrasts.
-    test1_errors = errors.filter((pl.col("variant") == "all") & is_primary)
+def contrast_rows(
+    *,
+    errors: pl.DataFrame,
+    primary: dict[str, tuple[str, ...]],
+    variant: str,
+    block_days: int,
+    descriptive: bool = True,
+) -> pl.DataFrame:
+    """Return Test 1's contrasts of each candidate (and descriptive method) with production."""
     contrasts = []
+    scoped = errors.filter(pl.col("variant") == variant)
     for group, candidates in CANDIDATES.items():
-        for truth in primary[group]:
+        for truth in primary.get(group, ()):
             for regime in ("3-hourly", "6-hourly"):
-                scope = test1_errors.filter(
+                scope = scoped.filter(
                     (pl.col("group") == group)
                     & (pl.col("truth") == truth)
                     & (pl.col("regime") == regime)
                 )
-                for method in (*candidates, *sorted(DESCRIPTIVE & set(scope["method"]))):
+                extra = sorted(DESCRIPTIVE & set(scope["method"])) if descriptive else []
+                for method in (*candidates, *extra):
                     interval = paired_interval(
                         errors=scope.drop("variant", "code_stamp"),
-                        block=pl.col("day") // BLOCK_DAYS,
+                        block=pl.col("day") // block_days,
                         method=method,
                         reference=PRODUCTION[group],
                     )
@@ -507,23 +511,296 @@ def main() -> None:
                             "n": interval.n,
                         }
                     )
-    contrast_table = pl.DataFrame(contrasts)
+    return pl.DataFrame(contrasts)
+
+
+def test2_truths(
+    *, group: str, primary: dict[str, tuple[str, ...]], present: list[str]
+) -> list[str]:
+    """Return the truths Test 2 contrasts a group with: its primary truths there, else ERA5."""
+    truths_here = [t for t in primary[group] if t in present]
+    return truths_here or ["era5"]
+
+
+def test2_contrasts(
+    *,
+    errors: pl.DataFrame,
+    primary: dict[str, tuple[str, ...]],
+    block_runs: int,
+    methods: dict[str, tuple[str, ...]],
+) -> pl.DataFrame:
+    """Return Test 2's short-lead contrasts of each method with production, the second family."""
+    runs = sorted(errors["run"].unique().to_list())
+    block_of = pl.DataFrame({"run": runs, "block": [i // block_runs for i in range(len(runs))]})
+    t2 = errors.filter(pl.col("variant") == "all").join(block_of, on="run")
+    present = t2["truth"].unique().to_list()
+    rows = []
+    for group, candidates in methods.items():
+        for truth in test2_truths(group=group, primary=primary, present=present):
+            for band in common.SHORT_LEAD_BANDS:
+                scope = (
+                    t2.filter(
+                        (pl.col("group") == group)
+                        & (pl.col("truth") == truth)
+                        & (pl.col("short") == band)
+                    )
+                    .group_by("run", "site", "method", "block")
+                    .agg(pl.col("sum_abs", "n").sum())
+                )
+                for method in candidates:
+                    if method == PRODUCTION[group]:
+                        continue
+                    interval = paired_interval(
+                        errors=scope,
+                        block=pl.col("block"),
+                        method=method,
+                        reference=PRODUCTION[group],
+                    )
+                    if interval is None:
+                        continue
+                    rows.append(
+                        {
+                            "group": group,
+                            "truth": truth,
+                            "band": band,
+                            "method": method,
+                            "share": interval.share,
+                            "low": interval.low,
+                            "high": interval.high,
+                            "production_mae": interval.production_mae,
+                            "n": interval.n,
+                        }
+                    )
+    return pl.DataFrame(rows)
+
+
+def require(*, ok: bool, message: str, smoke: bool) -> None:
+    """Stop the report on a missing input, or warn about the gap in a smoke test.
+
+    Args:
+        ok: Whether the input is present.
+        message: What is missing.
+        smoke: Whether this is a smoke test, which only warns.
+
+    Raises:
+        SystemExit: If `ok` is false outside a smoke test.
+    """
+    if ok:
+        return
+    if not smoke:
+        raise SystemExit(message)
+    print(f"WARNING (smoke): {message}", flush=True)
+
+
+def main() -> None:
+    """Print every gate, contrast, recipe, and the verdict; write `report.json`."""
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--smoke", action="store_true")
+    parser.add_argument(
+        "--min-knots",
+        type=int,
+        default=MIN_KNOTS,
+        help="smoke tests only: the fewest knots a gated knot hour holds",
+    )
+    args = parser.parse_args()
+    if args.min_knots != MIN_KNOTS and not args.smoke:
+        msg = f"--min-knots is for smoke tests; the plan fixes {MIN_KNOTS}"
+        raise SystemExit(msg)
+    smoke = bool(args.smoke)
+    min_knots = int(args.min_knots)
+    out = common.scratch_or_data(smoke=smoke)
+    stamp = common.code_stamp()
+    check_bootstrap_copy()
+    record_path = out / CHECK_RECORD
+    if not record_path.exists():
+        msg = f"run e00744_check.py first: no {record_path}"
+        raise SystemExit(msg)
+    record = json.loads(record_path.read_text())
+    if record["code_stamp"] != stamp:
+        msg = f"{record_path} was written by code stamp {record['code_stamp']}, not {stamp}"
+        raise SystemExit(msg)
+    look_ahead_failed = any("look-ahead" in f for f in record["failures"])
+    other_failures = [f for f in record["failures"] if "look-ahead" not in f]
+    if other_failures:
+        msg = f"e00744_check.py failed: {other_failures}"
+        raise SystemExit(msg)
+    pl.Config.set_tbl_rows(400)
+    pl.Config.set_tbl_width_chars(240)
+    pl.Config.set_tbl_cols(30)
+    if smoke:
+        print(f"SMOKE TEST: every number is interim; gated knot hours hold >= {min_knots} knots")
+
+    errors = read_tables(folder=out, name="errors")
+    knots = read_tables(folder=out, name="knots")
+    windows = read_tables(folder=out, name="windows")
+    bounds = read_tables(folder=out, name="bounds")
+    timing = read_tables(folder=out, name="timing")
+    if errors is None or knots is None or windows is None or bounds is None:
+        msg = "Test 1's tables are missing"
+        raise SystemExit(msg)
+    require(ok=timing is not None, message="Test 1's timing tables are missing", smoke=smoke)
+    for name, table in (("errors", errors), ("knots", knots), ("windows", windows)):
+        stamps = table["code_stamp"].unique().to_list()
+        if stamps != [stamp]:
+            msg = f"Test 1 {name} carries code stamps {stamps}, not {stamp}"
+            raise SystemExit(msg)
+    test2_folder = out / "test2"
+    test2 = {
+        name: (
+            pl.read_parquet(test2_folder / "run=*" / f"{name}.parquet")
+            if any(test2_folder.glob(f"run=*/{name}.parquet"))
+            else None
+        )
+        for name in ("knots", "errors", "bounds")
+    }
+    for name, table in test2.items():
+        require(ok=table is not None, message=f"Test 2's {name} tables are missing", smoke=smoke)
+        if table is not None:
+            stamps = table["code_stamp"].unique().to_list()
+            if stamps != [stamp]:
+                msg = f"Test 2 {name} carries code stamps {stamps}, not {stamp}"
+                raise SystemExit(msg)
+
+    primary: dict[str, tuple[str, ...]] = {
+        group: truths.primary_truths(group) for group in truths.GROUPS
+    }
+    is_primary = pl.struct("group", "truth").map_elements(
+        lambda r: r["truth"] in primary[r["group"]], return_dtype=pl.Boolean
+    )
+    for group in truths.GROUPS:
+        for truth in primary[group]:
+            for name, table in (("errors", errors), ("knots", knots)):
+                here = table.filter((pl.col("group") == group) & (pl.col("truth") == truth))
+                require(
+                    ok=here.height > 0,
+                    message=f"Test 1 {name} has no rows for {group} against {truth}",
+                    smoke=smoke,
+                )
+    if test2["errors"] is not None:
+        runs = test2["errors"]["run"].n_unique()
+        print(f"Test 2 holds {runs} runs at {test2['errors']['site'].n_unique()} points")
+
+    # G1.
+    g1_test1 = g1_rows(
+        knots=knots.filter((pl.col("variant") == "all") & is_primary),
+        keys=["truth", "group", "regime", "space"],
+        has_truth=True,
+        min_knots=min_knots,
+    )
+    tables: dict[str, tuple[pl.DataFrame, str, dict[str, list[str]]]] = {
+        "Test 1": (g1_test1, "truth", {g: list(ts) for g, ts in primary.items()})
+    }
+    g1_test2 = None
+    if test2["knots"] is not None:
+        g1_test2 = g1_rows(
+            knots=test2["knots"],
+            keys=["group", "regime", "series", "space"],
+            has_truth=False,
+            min_knots=min_knots,
+        )
+        tables["Test 2"] = (g1_test2, "series", {g: list(SERIES) for g in truths.GROUPS})
+    g1_table = g1_summary(tables=tables)
+    print("G1 per group and method: gated knot hours, failing, untested, worst excess/allowance")
+    print(g1_table)
+    for table, label in ((g1_test1, "Test 1"), (g1_test2, "Test 2")):
+        if table is None:
+            continue
+        print(
+            label,
+            table.filter(pl.col("gated"))
+            .group_by("group", "space", "method", "statistic")
+            .agg(gated=pl.len(), failing=(~pl.col("passes")).sum(), worst=pl.col("excess").max())
+            .sort("group", "space", "method", "statistic"),
+        )
+        no_allowance = table.filter(pl.col("gated") & (pl.col("allowance") <= 0.0))
+        print(f"{label}: gated rows whose allowance is not positive: {no_allowance.height}")
+        if no_allowance.height:
+            print(no_allowance.group_by("group", "space", "statistic", "regime").len())
+        flattening = table.filter(pl.col("flattening") & (pl.col("method") != "hold"))
+        print(f"{label}: knot hours flagged as flattening (S1 below minus the allowance)")
+        print(
+            flattening.select(
+                *[c for c in ("truth", "series") if c in flattening.columns],
+                "group",
+                "regime",
+                "space",
+                "method",
+                "knot_kind",
+                "clock",
+                "n",
+                "excess",
+                "allowance",
+            ).sort("group", "method", "clock")
+            if flattening.height
+            else "none"
+        )
+    # ERA5's own joins: the sensitivity row without the knots at 06, 09, 18, and 21 UTC.
+    era5_knots = knots.filter(
+        (pl.col("variant") == "all")
+        & (pl.col("truth") == "era5")
+        & is_primary
+        & ~pl.col("clock").is_in(ERA5_JOIN_CLOCKS)
+    )
+    if era5_knots.height:
+        era5_rows = g1_rows(
+            knots=era5_knots,
+            keys=["truth", "group", "regime", "space"],
+            has_truth=True,
+            min_knots=min_knots,
+        )
+        print("ERA5 sensitivity: G1 on Test 1 without the knots at 06, 09, 18, and 21 UTC")
+        print(
+            era5_rows.filter(pl.col("gated"))
+            .group_by("group", "method", "statistic")
+            .agg(gated=pl.len(), failing=(~pl.col("passes")).sum())
+            .sort("group", "method", "statistic")
+        )
+
+    # G2 and the planned contrasts.
+    test1_errors = errors.filter(is_primary)
+    contrast_table = contrast_rows(
+        errors=test1_errors, primary=primary, variant="all", block_days=BLOCK_DAYS
+    )
     print(f"G2: planned contrasts, {LEVEL:.3f}% intervals, share of production's error")
     print(contrast_table.sort("group", "method", "truth", "regime"))
     family = contrast_table.filter(pl.col("family")).height
     if family != N_CONTRASTS:
         print(f"WARNING: {family} contrasts in the family, the plan pre-registers {N_CONTRASTS}")
+    print(f"Block sensitivity (outside the family): Test 1 with {2 * BLOCK_DAYS}-day blocks")
+    print(
+        contrast_rows(
+            errors=test1_errors,
+            primary=primary,
+            variant="all",
+            block_days=2 * BLOCK_DAYS,
+            descriptive=False,
+        ).sort("group", "method", "truth", "regime")
+    )
+    cams_truths = {t: ts for t, ts in primary.items() if any("cams" in x for x in ts)}
+    reliable = errors.filter(pl.col("variant") == "reliable")
+    if reliable.height:
+        print("Reliable CAMS variant (outside the family): windows with a flag below 0.9 dropped")
+        print(
+            contrast_rows(
+                errors=reliable,
+                primary={g: tuple(t for t in ts if "cams" in t) for g, ts in cams_truths.items()},
+                variant="reliable",
+                block_days=BLOCK_DAYS,
+            ).sort("group", "method", "truth", "regime")
+        )
 
     def g2(group: str, method: str) -> bool:
         if method == PRODUCTION[group]:
             return True
         rows = contrast_table.filter((pl.col("group") == group) & (pl.col("method") == method))
-        return rows.height > 0 and bool((rows["high"] < G2_MARGIN).all())
+        expected = len(primary[group]) * 2
+        return rows.height == expected and bool((rows["high"] < G2_MARGIN).all())
 
     # G3: Test 1 bounds for every bound but the dew point above the temperature, which is
     # counted half-hourly in Test 2.
+    primary_bounds = bounds.filter((pl.col("variant") == "all") & is_primary)
     bound_sums = (
-        bounds.filter((pl.col("variant") == "all") & is_primary & (pl.col("method") != "truth"))
+        primary_bounds.filter(pl.col("method") != "truth")
         .group_by("group", "method")
         .agg(pl.col("negative", "n_values", "csi_high", "n_daylight").sum())
     )
@@ -542,6 +819,30 @@ def main() -> None:
     print(bound_sums.sort("group", "method"))
     if dew is not None:
         print(dew.sort("method"))
+    roughness = primary_bounds.group_by("group", "truth", "regime", "method").agg(
+        d2=pl.col("sum_abs_d2").sum() / pl.col("n_d2").sum()
+    )
+    truth_d2 = roughness.filter(pl.col("method") == "truth").select(
+        "group", "truth", "regime", truth_d2=pl.col("d2")
+    )
+    print("Roughness ratio R (reported, not gated): mean |second difference| over the truth's")
+    print(
+        roughness.filter(pl.col("method") != "truth")
+        .join(truth_d2, on=["group", "truth", "regime"])
+        .with_columns(R=pl.col("d2") / pl.col("truth_d2"))
+        .select("group", "truth", "regime", "method", "R")
+        .sort("group", "truth", "regime", "method")
+    )
+    leakage = primary_bounds.filter(
+        (pl.col("group") == "precipitation") & (pl.col("method") != "truth")
+    )
+    if leakage.height:
+        print("Dry-window leakage: share of half-hours in dry windows given rain (%)")
+        print(
+            leakage.group_by("truth", "regime", "method")
+            .agg(share=100 * pl.col("dry_rain").sum() / pl.col("n_dry").sum())
+            .sort("truth", "regime", "method")
+        )
 
     def g3(group: str, method: str) -> bool:
         def share(row: pl.DataFrame, count: str, total: str) -> float:
@@ -587,11 +888,13 @@ def main() -> None:
         return rows.height > 0 and bool((rows["share"] <= G4_SHARE).all())
 
     # Gates per group and method.
+    g1_of = {(r["group"], r["method"]): r for r in g1_table.iter_rows(named=True)}
     gates = [
         {
             "group": group,
             "method": method,
-            "G1": g1.get((group, method), False),
+            "G1": bool(g1_of.get((group, method), {}).get("G1", False)),
+            "G1_worst": g1_of.get((group, method), {}).get("worst", math.nan),
             "G2": g2(group, method),
             "G3": g3(group, method),
             "G4": g4(group, method),
@@ -602,15 +905,21 @@ def main() -> None:
     gate_table = pl.DataFrame(gates).with_columns(
         passes=pl.col("G1") & pl.col("G2") & pl.col("G3") & pl.col("G4")
     )
-    print("Gates")
+    print("Gates (G1_worst: the largest excess over allowance at any gated knot hour)")
     print(gate_table)
 
-    def passing(group: str) -> list[str]:
-        return gate_table.filter((pl.col("group") == group) & pl.col("passes"))["method"].to_list()
+    def gate(group: str, method: str, name: str) -> bool:
+        rows = gate_table.filter((pl.col("group") == group) & (pl.col("method") == method))
+        return rows.height > 0 and bool(rows[name][0])
+
+    def passing(group: str, names: tuple[str, ...] = ("G1", "G2", "G3", "G4")) -> list[str]:
+        methods = gate_table.filter(pl.col("group") == group)["method"].to_list()
+        return [m for m in methods if all(gate(group, m, n) for n in names)]
 
     def first_truth_mae(group: str, method: str) -> float:
         scope = test1_errors.filter(
-            (pl.col("group") == group)
+            (pl.col("variant") == "all")
+            & (pl.col("group") == group)
             & (pl.col("truth") == primary[group][0])
             & (pl.col("method") == method)
         )
@@ -620,14 +929,6 @@ def main() -> None:
         production = PRODUCTION[group]
         if not allowed:
             return None
-        if group == "precipitation":
-            g4_first = (
-                g4_table.filter(pl.col("group") == group)
-                .group_by("method")
-                .agg(rms=pl.col("rms").mean())
-            )
-            ranked = g4_first.filter(pl.col("method").is_in(allowed)).sort("rms")
-            return str(ranked["method"][0])
         if production in allowed:
             better = contrast_table.filter(
                 (pl.col("group") == group)
@@ -646,7 +947,9 @@ def main() -> None:
             allowed = winners
         best = min(allowed, key=lambda m: first_truth_mae(group, m))
         scope = test1_errors.filter(
-            (pl.col("group") == group) & (pl.col("truth") == primary[group][0])
+            (pl.col("variant") == "all")
+            & (pl.col("group") == group)
+            & (pl.col("truth") == primary[group][0])
         ).drop("variant", "code_stamp")
         tied = [best]
         for other in allowed:
@@ -666,57 +969,153 @@ def main() -> None:
                 tied.append(other)
         return min(tied, key=lambda m: (SIMPLICITY[m], first_truth_mae(group, m)))
 
-    recipes: dict[str, str | None] = {}
-    for group in truths.GROUPS:
-        if group in ("temperature", "dew_point"):
-            continue
-        recipes[group] = choose(group, passing(group))
-    # Temperature and dew point take one method, which must pass both groups' gates.
-    shared = [m for m in passing("temperature") if m in passing("dew_point")]
-    recipes["temperature"] = recipes["dew_point"] = choose("temperature", shared)
+    def window_error(group: str, method: str) -> float:
+        rows = g4_table.filter((pl.col("group") == group) & (pl.col("method") == method))
+        return float(rows["share"].mean()) if rows.height else math.inf  # ty: ignore[invalid-argument-type]
 
-    # Test 2 confirms: conflict if the recipe is worse than production by more than 1% with
-    # confidence at either short-lead band, against the group's first primary truth (ERA5 for
-    # the MIDAS Open groups, which Test 2 cannot read).
-    conflicts: dict[str, bool] = {}
+    def worst_g1(groups: tuple[str, ...], method: str) -> float:
+        return max(float(g1_of.get((g, method), {}).get("worst", math.inf)) for g in groups)
+
+    recipes: dict[str, str | None] = {}
+    basis: dict[str, str] = {}
+    for groups in (
+        ("shortwave",),
+        ("longwave",),
+        ("precipitation",),
+        ("temperature", "dew_point"),
+        ("wind_10m",),
+        ("wind_100m",),
+        ("surface_pressure",),
+    ):
+        group = groups[0]
+        # Temperature and dew point take one method, which must pass both groups' gates.
+        if group == "precipitation":
+            # G4 decides among the methods passing G1, G2, and G3.
+            ranked = sorted(
+                passing(group, ("G1", "G2", "G3")), key=lambda m: window_error(group, m)
+            )
+            chosen = next((m for m in ranked if gate(group, m, "G4")), None)
+        else:
+            shared = [m for m in passing(group) if all(m in passing(g) for g in groups)]
+            chosen = choose(group, shared)
+        if chosen is not None:
+            why = "passes all four gates"
+        else:
+            # The fallback fixed on 2026-12-04: the method passing G2 to G4 with the smallest
+            # worst-knot-hour G1 excess over allowance, reported with that factor.
+            fallback = [
+                m
+                for m in passing(group, ("G2", "G3", "G4"))
+                if all(m in passing(g, ("G2", "G3", "G4")) for g in groups)
+            ]
+            if fallback:
+                chosen = min(fallback, key=lambda m: (worst_g1(groups, m), SIMPLICITY[m]))
+                why = (
+                    f"fallback: no method passes all four gates; {chosen} passes G2 to G4 and "
+                    f"fails G1 by a factor of {worst_g1(groups, chosen):.2f} at its worst gated "
+                    "knot hour"
+                )
+            else:
+                why = "none found (production kept)"
+        for g in groups:
+            recipes[g] = chosen
+            basis[g] = why
+    for group in truths.GROUPS:
+        print(f"Recipe, {group}: {recipes[group] or PRODUCTION[group]} ({basis[group]})")
+
+    # Test 2: the second family at the short-lead bands, and the conflict check on the recipe.
+    conflicts: dict[str, bool] = dict.fromkeys(truths.GROUPS, False)
     if test2["errors"] is not None:
-        runs = sorted(test2["errors"]["run"].unique().to_list())
-        block_of = pl.DataFrame({"run": runs, "block": [i // BLOCK_RUNS for i in range(len(runs))]})
-        t2 = test2["errors"].filter(pl.col("variant") == "all").join(block_of, on="run")
-        for group, recipe in recipes.items():
-            conflicts[group] = False
-            if recipe is None or recipe == PRODUCTION[group]:
-                continue
-            first = primary[group][0]
-            truth = first if first in t2["truth"].unique().to_list() else "era5"
-            for band in common.SHORT_LEAD_BANDS:
-                scope = (
-                    t2.filter(
-                        (pl.col("group") == group)
-                        & (pl.col("truth") == truth)
-                        & (pl.col("short") == band)
-                    )
-                    .group_by("run", "site", "method", "block")
-                    .agg(pl.col("sum_abs", "n").sum())
-                )
-                interval = paired_interval(
-                    errors=scope,
-                    block=pl.col("block"),
-                    method=recipe,
-                    reference=PRODUCTION[group],
-                )
-                if interval is not None and interval.low > G2_MARGIN:
-                    conflicts[group] = True
-    print("Recipes:", recipes)
+        t2_family = test2_contrasts(
+            errors=test2["errors"], primary=primary, block_runs=BLOCK_RUNS, methods=CANDIDATES
+        )
+        print(f"Test 2 short-lead family, {LEVEL:.3f}% intervals, share of production's error")
+        print(t2_family.sort("group", "method", "truth", "band") if t2_family.height else "none")
+        print(f"Block sensitivity (outside the family): Test 2 with {2 * BLOCK_RUNS}-run blocks")
+        sensitivity = test2_contrasts(
+            errors=test2["errors"], primary=primary, block_runs=2 * BLOCK_RUNS, methods=CANDIDATES
+        )
+        print(
+            sensitivity.sort("group", "method", "truth", "band") if sensitivity.height else "none"
+        )
+        recipe_methods: dict[str, tuple[str, ...]] = {
+            g: (r,) for g, r in recipes.items() if r is not None and r != PRODUCTION[g]
+        }
+        if recipe_methods:
+            recipe_rows = test2_contrasts(
+                errors=test2["errors"],
+                primary={g: primary[g][:1] for g in primary},
+                block_runs=BLOCK_RUNS,
+                methods=recipe_methods,
+            )
+            for row in recipe_rows.iter_rows(named=True):
+                if row["low"] > G2_MARGIN:
+                    conflicts[row["group"]] = True
+        t2 = test2["errors"].filter(pl.col("variant") == "all")
+        by_band = t2.group_by("group", "truth", "band", "method").agg(
+            mae=pl.col("sum_abs").sum() / pl.col("n").sum()
+        )
+        production_mae = by_band.filter(
+            pl.col("method") == pl.col("group").replace_strict(PRODUCTION)
+        ).select("group", "truth", "band", production=pl.col("mae"))
+        print("Test 2: mean absolute error by lead band as a share of production's (0-12 h is the")
+        print("first step from lead 0)")
+        print(
+            by_band.join(production_mae, on=["group", "truth", "band"])
+            .with_columns(share=pl.col("mae") / pl.col("production") - 1.0)
+            .pivot(on="band", index=["group", "truth", "method"], values="share")
+            .sort("group", "truth", "method")
+        )
+        switch = (
+            t2.filter(pl.col("switch"))
+            .group_by("group", "truth", "method")
+            .agg(mae=pl.col("sum_abs").sum() / pl.col("n").sum())
+        )
+        print("Test 2: mean absolute error at leads 132 to 156 h (the switch at 144 h)")
+        print(switch.sort("group", "truth", "method"))
+    if test2["knots"] is not None:
+        at_switch = (
+            test2["knots"]
+            .filter(
+                (pl.col("switch_lead") >= 0)
+                & (pl.col("series") == "mean")
+                & (pl.col("space") == pl.col("group").replace_strict(GATED_SPACE))
+            )
+            .group_by("group", "method", "switch_lead")
+            .agg(
+                S1=(pl.col("change") - pl.col("neighbour_change")).sum() / pl.col("n").sum(),
+                S2=(pl.col("corner") - pl.col("neighbour_corner")).sum() / pl.col("n").sum(),
+                n=pl.col("n").sum(),
+            )
+        )
+        print("Test 2: S1 and S2 of the ensemble mean by exact lead across the switch at 144 h")
+        print(at_switch.sort("group", "method", "switch_lead"))
+        first_step = (
+            test2["knots"]
+            .filter(
+                (pl.col("band") == "0-12")
+                & (pl.col("series") == "mean")
+                & (pl.col("space") == pl.col("group").replace_strict(GATED_SPACE))
+            )
+            .group_by("group", "method")
+            .agg(
+                S1=(pl.col("change") - pl.col("neighbour_change")).sum() / pl.col("n").sum(),
+                S2=(pl.col("corner") - pl.col("neighbour_corner")).sum() / pl.col("n").sum(),
+                n=pl.col("n").sum(),
+            )
+        )
+        print("Test 2: S1 and S2 of the ensemble mean in the 0 to 12 h band (the first step)")
+        print(first_step.sort("group", "method"))
     print("Conflicts with Test 2:", conflicts)
 
     # Verdict mapping, first match.
     shortwave_passes = bool(gate_table.filter(pl.col("group") == "shortwave")["passes"].any())
+    all_pass = all(basis[g] == "passes all four gates" for g in truths.GROUPS)
     if look_ahead_failed:
         verdict = "invalid"
     elif not shortwave_passes:
         verdict = "refuted"
-    elif all(r is not None for r in recipes.values()) and not any(conflicts.values()):
+    elif all_pass and not any(conflicts.values()):
         verdict = "supported"
     else:
         verdict = "partly supported"
@@ -737,13 +1136,17 @@ def main() -> None:
         json.dumps(
             {
                 "code_stamp": stamp,
+                "smoke": smoke,
+                "min_knots": min_knots,
                 "verdict": verdict,
                 "recipes": recipes,
+                "recipe_basis": basis,
                 "conflicts": conflicts,
                 "gates": gate_table.to_dicts(),
                 "contrasts": contrast_table.to_dicts(),
             },
             indent=2,
+            default=str,
         )
     )
 

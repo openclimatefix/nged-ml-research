@@ -1,15 +1,15 @@
 """Size Test 2 of experiment 744 from the smoke test's per-run statistics.
 
 The rule is the plan's "Sizing Test 2 from the smoke test" section. For each gated smoothness
-statistic, the runs needed are the fewest for which 3.20 between-run standard errors are at most a
-quarter of the gate's allowance; for each short-lead error contrast, the fewest for which 3.20
+statistic, the runs needed are the fewest for which 3.27 between-run standard errors are at most a
+quarter of the gate's allowance; for each short-lead error contrast, the fewest for which 3.27
 standard errors of the paired difference are at most 0.5% of production's mean absolute error.
 
 Each statistic follows the amended G1 rule in `e00744_report.py`: a method's mean excess per knot,
 in the variable's own unit, at each knot hour of the method's own joins and of production's joins;
 the allowance is the reference's mean excess per knot pooled over the reference's own knot set
 (the hold's window edges for S1, the linear reference's joins for S2), per group, regime, and
-series. The hold is not gated, and the linear reference is not gated on S2.
+series. The sizing skips the hold's S1 and the linear reference's S2, which fail by construction.
 
     python e00744_size.py [--smoke]
 """
@@ -22,9 +22,10 @@ from typing import Final
 import e00744_common as common
 import e00744_report as report
 import polars as pl
+from scipy.stats import norm
 
-Z: Final[float] = 3.20
-"""Two-sided normal quantile at the plan's Bonferroni level of 99.861%."""
+Z: Final[float] = float(norm.ppf(1.0 - (1.0 - report.LEVEL / 100.0) / 2.0))
+"""Two-sided normal quantile at the plan's Bonferroni level (99.891% over 46 contrasts: 3.27)."""
 SHARE_OF_ALLOWANCE: Final[float] = 0.25
 ERROR_SHARE: Final[float] = 0.005
 BLOCK_RUNS: Final[int] = 4
