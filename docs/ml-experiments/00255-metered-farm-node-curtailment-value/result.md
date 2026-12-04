@@ -94,6 +94,18 @@ advice:
     Investigate why the full-capacity baseline beats every farm forecast at Skegness before using
     farm forecasts to set caps there (Figure 3).
 ---
+
+> **Note (experiment 742, 2026-12-04).** The solar-farm forecasts in this experiment step at 09, 12,
+> and 15 UTC, because the clear-sky index of the ECMWF (European Centre for Medium-Range Weather
+> Forecasts) ensemble shortwave behind them is held flat within each 3-hour window. The
+> farm-forecast arms are affected; the floor arms, the baseline, and the perfect-forecast arm are
+> not. [Experiment 742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) interpolated
+> these inputs in time, which removed most of the steps (67.0% of the excess change at the window
+> edges from interpolating shortwave alone; 93.5% with the other inputs too). Experiment 742 could
+> not detect a change in daylight CRPS (continuous ranked probability score): the change stayed
+> within retraining noise of about ±0.05 points of capacity. Whether this experiment's scores would
+> change is untested, and probably small.
+
 **Forecasting each solar farm's output cut the cost of curtailing at Boston and raised it at
 Skegness, so across the two bulk supply points (132 kV to 33 kV substations) the saving of about a
 quarter is smaller than the uncertainty in the estimate.** National Grid Electricity Distribution

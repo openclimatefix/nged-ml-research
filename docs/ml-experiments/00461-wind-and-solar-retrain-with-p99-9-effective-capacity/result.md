@@ -82,6 +82,18 @@ adopted_in: none
 code: ml-experiments/00461-wind-and-solar-retrain-with-p99-9-effective-capacity/
 ---
 
+> **Note (experiment 742, 2026-12-04).** The solar inputs of this experiment step at 09, 12, and
+> 15 UTC, and at the 6-hour window edges beyond 144 hours of lead, because the clear-sky index of
+> the ECMWF (European Centre for Medium-Range Weather Forecasts) ensemble shortwave behind them is
+> held flat within each ensemble window, as are the relative humidity, longwave radiation,
+> precipitation, surface and mean-sea-level pressure, 500 hPa geopotential height, and 10 m and
+> 100 m wind speed. The solar refits are affected; the wind refits are not.
+> [Experiment 742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) interpolated
+> these inputs in time, which removed most of the steps (93.5% of the excess change at the window
+> edges). Experiment 742 could not detect a change in daylight CRPS (continuous ranked probability
+> score): the change stayed within retraining noise of about ±0.05 points of capacity. Whether this
+> experiment's scores would change is untested, and probably small.
+
 **Take-home: setting each wind farm's capacity to the 99.9th percentile of its earlier power keeps
 the wind forecast as accurate and changes the share of actuals above the 99% quantile forecast only
 slightly, from 0.96% to 0.88% (all three farms were already under the 1.5% limit). For solar the

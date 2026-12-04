@@ -96,6 +96,18 @@ production_status: not-for-production
 adopted_in: none
 ---
 
+> **Note (experiment 742, 2026-12-04).** The solar-farm forecast in this experiment's costs steps at
+> 09, 12, and 15 UTC, because the clear-sky index of the ECMWF (European Centre for Medium-Range
+> Weather Forecasts) ensemble shortwave behind it is held flat within each 3-hour window. The same
+> solar forecast is used in every arm, so the step affects the contrasts only through where the
+> curtailment limit falls; the absolute costs include it directly.
+> [Experiment 742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) interpolated
+> these inputs in time, which removed most of the steps (67.0% of the excess change at the window
+> edges from interpolating shortwave alone; 93.5% with the other inputs too). Experiment 742 could
+> not detect a change in daylight CRPS (continuous ranked probability score): the change stayed
+> within retraining noise of about ±0.05 points of capacity. Whether the costs would change is
+> untested.
+
 **A load shift between two Primary substations under the same bulk supply point (BSP) changes the
 avoidable curtailment cost at the BSP by 0.2% to 0.7% of its value on the real record, and a shift
 across the boundary between the two BSPs by 1.4% to 5.5%.** A load shift is demand that the

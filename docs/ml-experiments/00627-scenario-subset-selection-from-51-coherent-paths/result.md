@@ -169,6 +169,19 @@ production_status: not-for-production
 adopted_in: none
 ---
 
+> **Note (experiment 742, 2026-12-04).** The solar-farm forecasts in this experiment step at 09, 12,
+> and 15 UTC, and at the 6-hour window edges beyond 144 hours of lead, because the clear-sky index
+> of the ECMWF (European Centre for Medium-Range Weather Forecasts) ensemble shortwave behind them
+> is held flat within each ensemble window, as are the relative humidity, longwave radiation,
+> precipitation, surface and mean-sea-level pressure, 500 hPa geopotential height, and 10 m and
+> 100 m wind speed. The solar and net-demand selection rules, and every score that includes the
+> solar farms, are affected; the wind and demand rules are not.
+> [Experiment 742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) interpolated
+> these inputs in time, which removed most of the steps (93.5% of the excess change at the window
+> edges). Experiment 742 could not detect a change in daylight CRPS (continuous ranked probability
+> score): the change stayed within retraining noise of about ±0.05 points of capacity. Whether this
+> experiment's scores would change is untested, and probably small.
+
 **We asked which 3, 5, or 10 of 51 forecast scenarios NGED should run by hand, and found that
 choosing 5 by rank on one measure beats choosing 5 at random but still misses the extremes.** At 10
 scenarios the mismatch fell below 10% of the range for every rule we tried; we did not test 6 to 9.

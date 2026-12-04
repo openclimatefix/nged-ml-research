@@ -105,6 +105,17 @@ advice:
     of half-hours and the sum inherits the excess (One-farm control).
 ---
 
+> **Note (experiment 742, 2026-12-04).** The solar forecasts summed by this experiment step at
+> 09, 12, and 15 UTC, because the clear-sky index of the ECMWF (European Centre for Medium-Range
+> Weather Forecasts) ensemble shortwave behind them is held flat within each 3-hour window, as are
+> the relative humidity, longwave radiation, precipitation, surface and mean-sea-level pressure,
+> 500 hPa geopotential height, and 10 m and 100 m wind speed. Both summed forecasts are affected.
+> [Experiment 742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) interpolated
+> these inputs in time, which removed most of the steps (93.5% of the excess change at the window
+> edges). Experiment 742 could not detect a change in daylight CRPS (continuous ranked probability
+> score): the change stayed within retraining noise of about ±0.05 points of capacity. Whether this
+> experiment's scores would change is untested, and probably small.
+
 **Summing the 51 members of the weather forecast farm by farm gives a band for the three farms'
 total output that is almost as wide as adding the farms' quantiles, and both bands are too wide. A
 band from a Gaussian copula with a correlation fitted on the errors of the other 11 months comes

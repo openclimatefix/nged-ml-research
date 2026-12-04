@@ -75,6 +75,17 @@ advice:
     XGBoost at the 0.99 quantile (Figure 2).
 ---
 
+> **Note (experiment 742, 2026-12-04).** The solar forecasts audited by this experiment step at
+> 09, 12, and 15 UTC, because the clear-sky index of the ECMWF (European Centre for Medium-Range
+> Weather Forecasts) ensemble shortwave behind them is held flat within each 3-hour window. Only the
+> solar part, taken from experiment 224, is affected; the demand and wind parts are not.
+> [Experiment 742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) interpolated
+> these inputs in time, which removed most of the steps (67.0% of the excess change at the window
+> edges from interpolating shortwave alone; 93.5% with the other inputs too). Experiment 742 could
+> not detect a change in daylight CRPS (continuous ranked probability score): the change stayed
+> within retraining noise of about ±0.05 points of capacity. Whether this experiment's scores would
+> change is untested, and probably small.
+
 **Take-home.** An XGBoost-free forecast of Primary substation demand scores 7.5% better than BG2, the
 XGBoost best guess, at 12 to 36 hours ahead. XGBoost is a gradient-boosted decision-tree model, and
 production uses it today. The XGBoost-free forecasts for metered solar farms and metered wind farms

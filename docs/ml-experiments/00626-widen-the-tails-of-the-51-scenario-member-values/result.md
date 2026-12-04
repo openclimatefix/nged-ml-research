@@ -111,6 +111,19 @@ production_status: not-for-production
 adopted_in: none
 ---
 
+> **Note (experiment 742, 2026-12-04).** The solar-farm forecasts in this experiment step at 09, 12,
+> and 15 UTC, and at the 6-hour window edges beyond 144 hours of lead, because the clear-sky index
+> of the ECMWF (European Centre for Medium-Range Weather Forecasts) ensemble shortwave behind them
+> is held flat within each ensemble window, as are the relative humidity, longwave radiation,
+> precipitation, surface and mean-sea-level pressure, 500 hPa geopotential height, and 10 m and
+> 100 m wind speed. The solar results and every score over all nodes are affected; the demand and
+> wind results are not.
+> [Experiment 742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) interpolated
+> these inputs in time, which removed most of the steps (93.5% of the excess change at the window
+> edges). Experiment 742 could not detect a change in daylight CRPS (continuous ranked probability
+> score): the change stayed within retraining noise of about ±0.05 points of capacity. Whether this
+> experiment's scores would change is untested, and probably small.
+
 **Rescaling the 51 scenario values (the 51 values per series and half-hour that the forecast hands
 to a power-flow study) with a separate upper and lower factor (arm D) brought demand's q05 and q95
 exceedance to the registered 4% to 6% bar in every lead band, but not wind's or solar's.** Demand's

@@ -84,6 +84,18 @@ adopted_in: none
 code: ml-experiments/00466-wind-and-solar-recency-weighting/
 ---
 
+> **Note (experiment 742, 2026-12-04).** The solar inputs of this experiment step at 09, 12, and
+> 15 UTC, and at the 6-hour window edges beyond 144 hours of lead, because the clear-sky index of
+> the ECMWF (European Centre for Medium-Range Weather Forecasts) ensemble shortwave behind them is
+> held flat within each ensemble window, as are the relative humidity, longwave radiation,
+> precipitation, surface and mean-sea-level pressure, 500 hPa geopotential height, and 10 m and
+> 100 m wind speed. The solar refits are affected; the wind refits are not.
+> [Experiment 742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) interpolated
+> these inputs in time, which removed most of the steps (93.5% of the excess change at the window
+> edges). Experiment 742 could not detect a change in daylight CRPS (continuous ranked probability
+> score): the change stayed within retraining noise of about ±0.05 points of capacity. Whether this
+> experiment's scores would change is untested, and probably small.
+
 **Take-home: weighting recent training rows more does not improve the wind or solar forecasts, so
 the line closes. The wind neural network scores 0.22% to 0.25% worse with half-lives of 9 and 4.5
 months.

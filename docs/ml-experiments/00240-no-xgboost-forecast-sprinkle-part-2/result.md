@@ -98,6 +98,17 @@ production_status: candidate
 adopted_in: none
 ---
 
+> **Note (experiment 742, 2026-12-04).** The solar inputs of this experiment's solar arms step at
+> 09, 12, and 15 UTC, because the clear-sky index of the ECMWF (European Centre for Medium-Range
+> Weather Forecasts) ensemble shortwave behind them is held flat within each 3-hour window. Only the
+> solar arms are affected; the wind arms are not.
+> [Experiment 742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) interpolated
+> these inputs in time, which removed most of the steps (67.0% of the excess change at the window
+> edges from interpolating shortwave alone; 93.5% with the other inputs too). Experiment 742 could
+> not detect a change in daylight CRPS (continuous ranked probability score): the change stayed
+> within retraining noise of about ±0.05 points of capacity. Whether this experiment's scores would
+> change is untested, and probably small.
+
 **Take-home.** For solar farms, XGBoost helps most when it predicts the spread around the mean
 forecast of a
 physics-based solar plant model (a model that turns weather forecasts into farm output). The solar

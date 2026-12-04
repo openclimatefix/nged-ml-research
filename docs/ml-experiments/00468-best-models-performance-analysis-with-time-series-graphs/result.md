@@ -86,6 +86,19 @@ advice:
 > target's valid time (leads of 9 to 33 h at every horizon), a look-ahead that a forecast made at
 > the origin does not have. The gap at 0 to 24 h is unchanged, and comparisons that do not involve
 > K2-S1 are unaffected. The rebuilt K2-S1 will restate the gaps. Evidence: experiments 531 and 532.
+>
+> **Note (experiment 742, 2026-12-04).** The solar forecasts in Part A of this experiment step at
+> 09, 12, and 15 UTC, and at the 6-hour window edges beyond 144 hours of lead, because the clear-sky
+> index of the ECMWF (European Centre for Medium-Range Weather Forecasts) ensemble shortwave behind
+> them is held flat within each ensemble window, as are the relative humidity, longwave radiation,
+> precipitation, surface and mean-sea-level pressure, 500 hPa geopotential height, and 10 m and
+> 100 m wind speed. The solar charts and contrasts in Part A are affected; the wind charts and Part
+> B on demand are not.
+> [Experiment 742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) interpolated
+> these inputs in time, which removed most of the steps (93.5% of the excess change at the window
+> edges). Experiment 742 could not detect a change in daylight CRPS (continuous ranked probability
+> score): the change stayed within retraining noise of about ±0.05 points of capacity. Whether this
+> experiment's scores would change is untested, and probably small.
 
 **Take-home.** Over a year, the wind and solar forecasts that experiment 461 selected have tails
 close to the shares expected of a perfectly calibrated forecast. Single months miss, and the demand

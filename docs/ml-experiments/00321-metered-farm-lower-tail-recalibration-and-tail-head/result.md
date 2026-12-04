@@ -119,6 +119,18 @@ production_status: candidate
 adopted_in: none
 ---
 
+> **Note (experiment 742, 2026-12-04).** The solar inputs of this experiment's solar arms step at
+> 09, 12, and 15 UTC, and at the 6-hour window edges beyond 144 hours of lead, because the clear-sky
+> index of the ECMWF (European Centre for Medium-Range Weather Forecasts) ensemble shortwave behind
+> them is held flat within each ensemble window, as are the relative humidity, longwave radiation,
+> precipitation, surface and mean-sea-level pressure, 500 hPa geopotential height, and 10 m and
+> 100 m wind speed. Every solar arm is affected; the wind cross-breed is not.
+> [Experiment 742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) interpolated
+> these inputs in time, which removed most of the steps (93.5% of the excess change at the window
+> edges). Experiment 742 could not detect a change in daylight CRPS (continuous ranked probability
+> score): the change stayed within retraining noise of about ±0.05 points of capacity. Whether this
+> experiment's scores would change is untested, and probably small.
+
 **The lowest quantile of the solar-farm forecast needs no fix for a farm with its own earlier data,
 because the earlier "3.3 times too many misses" counted half-hours that read exactly zero.**
 National Grid Electricity Distribution (NGED) meters six solar farms, labelled A to F. Metered solar

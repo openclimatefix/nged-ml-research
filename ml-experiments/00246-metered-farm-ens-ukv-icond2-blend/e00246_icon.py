@@ -10,6 +10,7 @@ to m/s.
     uv run --no-sync python ml-experiments/00246-*/e00246_icon.py
 """
 
+import warnings
 from datetime import timedelta
 
 import e00246_common as common
@@ -32,7 +33,30 @@ def cosine(*, site: str, times: pl.Series) -> np.ndarray:
 
 
 def build(site: str) -> pl.DataFrame:
-    """Return the ICON-D2 columns for one farm's band 0 rows."""
+    """Deprecated: holds the ICON-D2 clear-sky index flat in each hour, so shortwave steps hourly.
+
+    The half-hourly shortwave and direct radiation are the hour's mean times cos(zenith) at the
+    half-hour's midpoint over the hour's mean cos(zenith), so they step on every hour, and
+    `icon_wind_ms` is held flat within each hour too. Production has no resampler for hourly
+    ICON-D2. Interpolate the clear-sky index between hour midpoints while conserving each hour's
+    mean, as `ml_core.features._radiation._resample_radiation` (`_shape_short_wave`) does for ECMWF
+    windows, and interpolate the other variables in time as
+    `ml_core.features._nwp._upsample_nwp_to_half_hourly` does for ECMWF ENS: it conserves each
+    short-wave window's mean, places long-wave window means at the window midpoints, and
+    interpolates the other variables linearly between stamps. Experiment 742 measured the steps that
+    window-held inputs cause in a solar forecast:
+    <https://openclimatefix.github.io/nged-ml-research/ml-experiments/00742-solar-backtest-with-interpolated-cloudiness/result/>
+
+    Return the ICON-D2 columns for one farm's band 0 rows.
+    """
+    warnings.warn(
+        message=(
+            "e00246_icon.build holds the ICON-D2 clear-sky index flat in each hour; use an hourly"
+            " mean-conserving interpolation of the clear-sky index (experiment 742)."
+        ),
+        category=FutureWarning,
+        stacklevel=2,
+    )
     rows = pl.read_parquet(common.members_table(site=site, band=0)).select("time", "init_time")
     icon = (
         pl.read_parquet(common.ICON_PATH)

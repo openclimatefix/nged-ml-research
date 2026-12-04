@@ -91,6 +91,18 @@ advice:
 production_status: candidate
 adopted_in: none
 ---
+
+> **Note (experiment 742, 2026-12-04).** The solar inputs of this experiment step at 09, 12, and
+> 15 UTC, and at the 6-hour window edges beyond 144 hours of lead, because the clear-sky index of
+> the ECMWF (European Centre for Medium-Range Weather Forecasts) ensemble shortwave behind them is
+> held flat within each ensemble window. The solar arms are affected, and their longwave,
+> precipitation, humidity, and pressure are held flat in each window too; the wind arms are not.
+> [Experiment 742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) interpolated
+> these inputs in time, which removed most of the steps (93.5% of the excess change at the window
+> edges). Experiment 742 could not detect a change in daylight CRPS (continuous ranked probability
+> score): the change stayed within retraining noise of about ±0.05 points of capacity. Whether this
+> experiment's scores would change is untested, and probably small.
+
 **A small network that sees only the average and spread of the weather forecasts scores no worse than
 the two current defaults for the 3 wind farms and the 6 solar farms, and a hand-written power curve
 as an extra input adds little.** The two current defaults are wind default 2 and solar `a2_member`

@@ -99,6 +99,19 @@ advice:
     Judge any new solar-farm model against the linear fit of experiment 257 and a neural network
     with no plant (the blind network), because the blind network beat the plant by 2.7% here (X3).
 ---
+
+> **Note (experiment 742, 2026-12-04).** The solar inputs of this experiment step at 09, 12, and
+> 15 UTC, because the clear-sky index of the ECMWF (European Centre for Medium-Range Weather
+> Forecasts) ensemble shortwave behind them is held flat within each 3-hour window, as are the
+> relative humidity, longwave radiation, precipitation, surface and mean-sea-level pressure, 500 hPa
+> geopotential height, and 10 m and 100 m wind speed. Every arm is affected, because the weather
+> adapter corrects these step-held columns.
+> [Experiment 742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) interpolated
+> these inputs in time, which removed most of the steps (93.5% of the excess change at the window
+> edges). Experiment 742 could not detect a change in daylight CRPS (continuous ranked probability
+> score): the change stayed within retraining noise of about ±0.05 points of capacity. Whether this
+> experiment's scores would change is untested, and probably small.
+
 **Extra ensemble weather variables gave no detectable gain in the solar-farm power forecast when
 they entered as a learned correction to the plant (the physical model that turns a weather forecast
 into farm power).** The National Grid Electricity Distribution (NGED) meters six solar farms,

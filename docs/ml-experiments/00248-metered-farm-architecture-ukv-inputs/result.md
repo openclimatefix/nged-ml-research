@@ -75,6 +75,17 @@ production_status: not-for-production
 adopted_in: none
 ---
 
+> **Note (experiment 742, 2026-12-04).** The ensemble inputs of this experiment step at 09, 12, and
+> 15 UTC, because the clear-sky index of the ECMWF (European Centre for Medium-Range Weather
+> Forecasts) ensemble shortwave behind them is held flat within each 3-hour window. Every arm is
+> affected, through experiment 224's member tables; the UKV inputs are not.
+> [Experiment 742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) interpolated
+> these inputs in time, which removed most of the steps (67.0% of the excess change at the window
+> edges from interpolating shortwave alone; 93.5% with the other inputs too). Experiment 742 could
+> not detect a change in daylight CRPS (continuous ranked probability score): the change stayed
+> within retraining noise of about ±0.05 points of capacity. Whether this experiment's scores would
+> change is untested, and probably small.
+
 **Giving the neural heads UKV irradiance and cloud columns lowers a metered solar farm's quantile
 score by about 1%, and XGBoost gains as much, so UKV is a small gain, below the 3% threshold.**
 Experiment 248 is part (B) of the architecture comparison in [experiment

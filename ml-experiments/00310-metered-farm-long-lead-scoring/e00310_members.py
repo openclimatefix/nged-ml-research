@@ -15,6 +15,7 @@ stamps. Day `d` takes, for a half-hour ending `T`, the run whose lead is in
 
 import multiprocessing
 import os
+import warnings
 from datetime import timedelta
 from typing import Final
 
@@ -141,7 +142,24 @@ def unit_response(
 
 
 def build_farm(site: str) -> str:
-    """Write every day's table and member array for one farm."""
+    """Deprecated: holds the clear-sky index flat in each ENS window, so shortwave steps at edges.
+
+    The half-hourly shortwave is the window mean times cos(zenith) over the mean cos(zenith) in the
+    window, so a solar forecast trained on it jumps at 09, 12, and 15 UTC (and at the 6-hour edges
+    beyond 144 h). Use `ml_core.features._radiation._resample_radiation` instead. Experiment 742
+    measured the steps that window-held inputs cause in a solar forecast:
+    <https://openclimatefix.github.io/nged-ml-research/ml-experiments/00742-solar-backtest-with-interpolated-cloudiness/result/>
+
+    Write every day's table and member array for one farm.
+    """
+    warnings.warn(
+        message=(
+            "e00310_members.build_farm holds the clear-sky index of ECMWF ENS shortwave flat in "
+            "each window; use ml_core.features._radiation._resample_radiation (experiment 742)."
+        ),
+        category=FutureWarning,
+        stacklevel=2,
+    )
     row = pv_sites().filter(pl.col("site") == site).row(0, named=True)
     store_cells = (
         pl.scan_delta(NWP_URI)

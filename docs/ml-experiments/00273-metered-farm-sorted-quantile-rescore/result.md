@@ -71,6 +71,19 @@ advice:
     report the rate beside the score, because experiment 268 found 26,344 crossing rows among
     77,897 after a padding step created them (the Numbers bullet on experiment 268).
 ---
+
+> **Note (experiment 742, 2026-12-04).** The stored forecasts that this experiment rescores step at
+> 09, 12, and 15 UTC, because the clear-sky index of the ECMWF (European Centre for Medium-Range
+> Weather Forecasts) ensemble shortwave behind them is held flat within each 3-hour window, and the
+> ICON-D2 shortwave in experiment 246's forecasts steps on every hour. Every rescored forecast is
+> affected; sorting the quantiles does not remove the steps.
+> [Experiment 742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) interpolated
+> these inputs in time, which removed most of the steps (67.0% of the excess change at the window
+> edges from interpolating shortwave alone; 93.5% with the other inputs too). Experiment 742 could
+> not detect a change in daylight CRPS (continuous ranked probability score): the change stayed
+> within retraining noise of about ±0.05 points of capacity. Experiment 742 did not test the ICON-D2
+> steps. Whether this experiment's scores would change is untested, and probably small.
+
 **The stored forecasts of seven metered-farm experiments have no crossing quantiles, because their
 fit scripts already sorted the 11 quantiles, so sorting again changes nothing and no verdict
 moves.** National Grid Electricity Distribution (NGED) meters six solar farms, labelled A to F.
