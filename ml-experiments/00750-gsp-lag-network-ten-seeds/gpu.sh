@@ -16,7 +16,8 @@
 # E750_ROOT (default: the experiment's data folder) is the root every output goes under; a smoke run
 # sets it under the repository's .claude/scratch.
 #
-# Exit codes: 0 done; 4 the reproduction gate failed; 3 the phase failed (a failure record for a code Python did not set is written
+# Exit codes: 0 done; 4 the grid check or reproduction gate failed; 3 the phase failed (a failure
+# record for a code Python did not set is written
 # by experiment 740's exit-record); 5 the review marker is missing or stale; 76 the GPU has under
 # 4000 MiB free. The GPU is shared with other sessions, so another session's process does not stop a
 # phase; experiment 750 runs one GPU process at a time because the phases run in series.
@@ -40,6 +41,7 @@ PY="$R/.venv/bin/python"
 env E750_ROOT="$ROOT" "$PY" "$D/e00750_common.py" require "$MARKER" "e750/${RUN[0]##*/}" || exit 5
 if [ "$DEVICE" = "gpu" ]; then
   free=$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits | head -1)
+  [ -n "$free" ] || { echo "nvidia-smi gave no free memory; $PHASE not started" >&2; exit 76; }
   if [ "$free" -lt 4000 ]; then
     echo "GPU has $free MiB free, under 4000; $PHASE not started" >&2
     exit 76

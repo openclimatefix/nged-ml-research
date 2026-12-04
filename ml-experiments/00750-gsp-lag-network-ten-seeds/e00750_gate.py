@@ -2,19 +2,22 @@
 
 For each month and seed, the refitted forecast at NGED's 13 delivery levels (`seed_preds13` under
 experiment 750's root) is joined to experiment 740's stored forecast on the series, the origin, and
-the valid time. The gate passes when both frames hold the same rows and the largest absolute
-quantile difference, as a share of capacity, is at most `GATE_TOLERANCE` in every month and seed.
+the valid time. The gate passes when both frames hold the same rows, no quantile is NaN or null,
+and the largest absolute quantile difference, as a share of capacity, is at most `GATE_TOLERANCE`
+in every month and seed; a pass with a difference above `GATE_LOOSE` is a loose reproduction.
 The result is written to `checks/reproduction_gate.json` under the root; a failed gate exits with
 code 4, which differs from a failed phase (3) and a missing marker (5).
 
 Usage: python e00750_gate.py [--seeds 0 1] [--months ...] [--report-only]
 `--report-only` (the smoke run, whose one-epoch networks cannot match) prints and writes the
-differences without failing.
+differences without failing on their size, but still fails when the rows differ.
 """
 
 import argparse
 import json
+import math
 import os
+import subprocess
 import sys
 from pathlib import Path
 from typing import Final
@@ -51,17 +54,36 @@ def largest_difference(*, month: str, seed: int) -> dict[str, float | int]:
     )
     joined = refit.join(stored, on=KEYS, how="inner", suffix="_stored", validate="1:1")
     rows_match = joined.height == refit.height == stored.height
+    columns = [*mine.DELIVERY_COLUMNS, *[f"{q}_stored" for q in mine.DELIVERY_COLUMNS]]
+    # Polars' `max` skips NaN, so a non-finite quantile on either side fails the cell outright.
+    non_finite = joined.select(
+        pl.sum_horizontal(*[(~pl.col(c).is_finite()).fill_null(True).sum() for c in columns])
+    ).item()
     diffs = joined.select(
         pl.max_horizontal(
             *[(pl.col(q) - pl.col(f"{q}_stored")).abs().max() for q in mine.DELIVERY_COLUMNS]
         )
     ).item()
+    ok = rows_match and not non_finite and diffs is not None
     return {
         "refit_rows": refit.height,
         "stored_rows": stored.height,
         "joined_rows": joined.height,
-        "largest_difference": float(diffs) if rows_match else float("inf"),
+        "rows_match": rows_match,
+        "non_finite_values": int(non_finite or 0),
+        "largest_difference": float(diffs) if ok else float("inf"),
     }
+
+
+def versions() -> dict[str, str]:
+    """Return the torch, CUDA, and GPU driver versions, for comparison with experiment 740's run."""
+    import torch
+
+    driver = subprocess.run(
+        ["nvidia-smi", "--query-gpu=driver_version", "--format=csv,noheader"],
+        capture_output=True, text=True, check=False,
+    ).stdout.strip()  # fmt: skip
+    return {"torch": torch.__version__, "cuda": str(torch.version.cuda), "driver": driver}
 
 
 def main() -> None:
@@ -76,9 +98,23 @@ def main() -> None:
         for month in args.months
         for seed in args.seeds
     }
-    worst = max(r["largest_difference"] for r in record.values())
+    worst = max(float(r["largest_difference"]) for r in record.values())
+    rows_match = all(r["rows_match"] for r in record.values())
     passed = worst <= mine.GATE_TOLERANCE
-    body = {"tolerance": mine.GATE_TOLERANCE, "worst": worst, "passed": passed, "cells": record}
+    body = {
+        "tolerance": mine.GATE_TOLERANCE,
+        "loose_above": mine.GATE_LOOSE,
+        "worst": worst if math.isfinite(worst) else "inf",
+        "passed": passed,
+        "loose": passed and worst > mine.GATE_LOOSE,
+        "rows_match": rows_match,
+        "versions": versions(),
+        "cells": {
+            cell: {k: (v if not isinstance(v, float) or math.isfinite(v) else "inf")
+                   for k, v in r.items()}
+            for cell, r in record.items()
+        },
+    }  # fmt: skip
     target = root() / "checks" / "reproduction_gate.json"
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(body, indent=1))
@@ -86,8 +122,10 @@ def main() -> None:
         print(f"{cell}: rows {r['refit_rows']:,} / {r['stored_rows']:,}, "
               f"largest difference {r['largest_difference']:.3g}")  # fmt: skip
     print(f"reproduction gate: worst {worst:.3g} against {mine.GATE_TOLERANCE:g}: "
-          f"{'PASSED' if passed else 'FAILED'}; wrote {target}", flush=True)  # fmt: skip
-    if not passed and not args.report_only:
+          f"{'FAILED' if not passed else 'PASSED (loose)' if body['loose'] else 'PASSED'}; "
+          f"wrote {target}", flush=True)  # fmt: skip
+    # A smoke run's one-epoch networks cannot match, but its rows must.
+    if not rows_match or (not passed and not args.report_only):
         sys.exit(GATE_FAILED_EXIT)
 
 

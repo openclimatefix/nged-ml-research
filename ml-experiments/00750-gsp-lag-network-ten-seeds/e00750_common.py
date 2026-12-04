@@ -7,6 +7,15 @@ folder, so experiment 740's own data folder is only read. Experiment 740's scrip
 on experiment 740's review markers; this module adds experiment 750's own markers, which record the
 hashes of this folder's scripts and of everything experiment 740's markers cover.
 
+Four marker files gate the chain, each written only when its review passes:
+
+- `reviews/code_review.json` and `reviews/e740/code_review.json` before the smoke run;
+- `reviews/smoke_review.json` and `reviews/e740/smoke_review.json` before the full fits.
+
+Each `reviews/<marker>.json` holds the body `python e00750_common.py hashes` prints; each
+`reviews/e740/<marker>.json` holds the body experiment 740's `python e00740_common.py hashes`
+prints, which experiment 740's scripts check through `e00750_run740.py`.
+
 Usage: `python e00750_common.py hashes` prints the review-marker body;
 `python e00750_common.py require MARKER SCRIPT` exits 5 if the marker is missing or stale.
 """
@@ -17,10 +26,13 @@ import sys
 from pathlib import Path
 from typing import Final, Literal
 
-import e00740_common as k740
+import e00740_common as k740  # ty: ignore[unresolved-import]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 MarkerType = Literal["code_review", "fixed_code_review", "smoke_review", "results_review"]
+"""`code_review` gates the smoke run; `smoke_review`, written after the smoke run and the second
+review of the fixed code, gates the full fits; `fixed_code_review` gates the scorer and report, and
+`results_review` the figures."""
 
 NAME: Final[str] = "00750-gsp-lag-network-ten-seeds"
 DATA_DIR: Final[Path] = ML_EXPERIMENTS_DATA_DIR / NAME
@@ -44,15 +56,17 @@ SELECTION_END: Final[str] = "2026-07-01"
 """Valid times before this date are the selection months, the only rows that decide the verdict."""
 GATE_TOLERANCE: Final[float] = 1e-3
 """The largest allowed absolute quantile difference from experiment 740's stored arm R forecasts,
-as a share of capacity: experiment 740's own reproduction gate, which its arm W passed at 1.2e-5."""
+as a share of capacity, over all 13 levels; experiment 740's own gate allowed it on 11 levels."""
+GATE_LOOSE: Final[float] = 1e-4
+"""A pass with a larger difference than this is reported as a loose reproduction."""
 
 E740_ROOT: Final[Path] = k740.DATA_DIR
-E740_SEED_PREDS13: Final[Path] = (
-    E740_ROOT / "arm_R" / "work" / "gsp" / "seed_preds13" / TAG
-)
+E740_SEED_PREDS13: Final[Path] = E740_ROOT / "arm_R" / "work" / "gsp" / "seed_preds13" / TAG
 """Experiment 740's stored arm R forecasts at 13 levels (share of capacity, native origin)."""
 E740_BASELINES: Final[Path] = E740_ROOT / "arm_R" / "baselines" / "test"
 """Experiment 740's climatology and manual-heuristic forecasts for arm R's test rows."""
+E740_OBSERVED: Final[Path] = E740_ROOT / "arm_R" / "inputs" / "observed.parquet"
+"""Experiment 740's arm R power grid (series 28 negated), which the rebuilt grid must equal."""
 SEED_PREDS13: Final[Path] = DATA_DIR / "arm_R" / "work" / "gsp" / "seed_preds13" / TAG
 """This experiment's forecasts at 13 levels, one Parquet file per month and seed."""
 
@@ -108,7 +122,7 @@ def main() -> None:
     command = sys.argv[1] if len(sys.argv) > 1 else ""
     if command == "hashes":
         print(json.dumps({"scripts": script_hashes()}, indent=1))
-    elif command == "require" and len(sys.argv) == 4:  # noqa: PLR2004 - command, marker, script
+    elif command == "require" and len(sys.argv) == 4:
         try:
             require_marker(marker=sys.argv[2], script=sys.argv[3])  # ty: ignore[invalid-argument-type]
         except GateError as error:
