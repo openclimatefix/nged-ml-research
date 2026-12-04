@@ -1,20 +1,22 @@
 """Size experiment 745's wind seeds from experiment 666's three stored seeds; fits nothing.
 
-Experiment 666 stored three seeds (0, 1, 2) of one wind recipe and of one solar recipe, so no
-stored wind contrast exists to bootstrap as `e00745_power.py` does for solar. The script measures,
-for each recipe, the seed variance of the overall CRPS of a three-seed export: it enumerates all 27
-ordered draws of three seeds with replacement, averages each draw's quantiles into an export, scores
-it, and scales the variance of the 27 scores by n / (n - 1). The contrast of two independent n-seed
-exports then has a seed standard error of sqrt(2 * V3 * 3 / n).
+Experiment 666 stored three seeds (0, 1, 2) of one wind recipe and of one solar recipe, so no stored
+wind contrast exists to bootstrap as `e00745_power.py` does for solar. The script measures, for each
+recipe, the seed variance of the overall CRPS of a three-seed export: it enumerates all 27 ordered
+draws of three seeds with replacement, averages each draw's quantiles into an export, scores it, and
+scales the variance of the 27 scores by n / (n - 1). The contrast of two independent n-seed exports
+then has a seed standard error of sqrt(2 * V3 * 3 / n).
 
 The solar recipe calibrates that estimate. `e00745_power.py` measured the standard error of
 experiment 743's paired ten-seed solar contrast from its joint resamples (blocks and seeds, 0.0155
 points of capacity); the ratio of that measurement to the solar estimate from three seeds at ten
 seeds gives a factor that carries the block part and the effect of pairing. The wind standard error
-at n seeds is that factor times the wind estimate. Both recipes are scored on valid times before
-2026-07-01; solar on daylight half-hours only, wind with experiment 210's idle mask, as experiment
-666 scores them. Three seeds give the seed variance only two degrees of freedom, so the result is a
-rough sizing, not a measurement.
+at ten seeds is that factor times the wind estimate. At other seed counts the wind standard error
+follows solar's projected ratios, SE(n) / SE(10) from `power_report.txt`, because the block part
+does not shrink with seeds and a pure seed scaling would overstate the gain from more seeds. Both
+recipes are scored on valid times before 2026-07-01; solar on daylight half-hours only, wind with
+experiment 210's idle mask, as experiment 666 scores them. Three seeds give the seed variance only
+two degrees of freedom, so the result is a rough sizing, not a measurement.
 
     export DATA_PATH_INTERNAL=<path to the internal data folder>
     PYTHONPATH=ml-experiments/00666-<slug> OMP_NUM_THREADS=1 \
@@ -40,7 +42,11 @@ HEADLINE_END: Final = datetime(2026, 7, 1, tzinfo=UTC)
 SOLAR_MEASURED_SE_TEN: Final[float] = 0.0155
 """`power_report.txt`: experiment 743's paired ten-seed solar contrast, projected from the joint
 resamples of blocks and seeds."""
+SOLAR_PROJECTED_SE: Final[dict[int, float]] = {10: 0.0155, 20: 0.0124, 25: 0.0117, 30: 0.0112}
+"""`power_report.txt`: the projected standard error of the paired solar contrast at n seeds."""
 MARGIN: Final[float] = 0.03
+PLACEBO_PASS: Final[float] = 0.95
+"""The chance that the placebo's two-sided 90% interval includes zero when the arms truly match."""
 SEED_COUNTS: Final[tuple[int, ...]] = (10, 20, 25, 30)
 ONE_SIDED_Z: Final[float] = NormalDist().inv_cdf(0.95)
 KEYS: Final[list[str]] = ["time_series_id", "power_fcst_init_time", "valid_time"]
@@ -138,12 +144,18 @@ def main() -> None:
         f"{SOLAR_MEASURED_SE_TEN:.4f}; calibration factor {factor:.2f}"
     )
     print(f"\nwind sizing, margin M = {MARGIN} points, one-sided 95%")
-    print("seeds per arm | SE | one-sided half-width | P(supported) at true 0 | at true +0.01")
+    print(
+        "seeds per arm | SE | one-sided half-width | P(supported) at true 0 | at true +0.01 | "
+        f"at true 0 with the placebo rule (x {PLACEBO_PASS})"
+    )
     for n in SEED_COUNTS:
-        se = factor * seed_se(results["wind"], n)
+        se = factor * seed_se(results["wind"], 10) * SOLAR_PROJECTED_SE[n] / SOLAR_PROJECTED_SE[10]
         at_zero = NormalDist().cdf(MARGIN / se - ONE_SIDED_Z)
         at_one = NormalDist().cdf((MARGIN - 0.01) / se - ONE_SIDED_Z)
-        print(f"{n} | {se:.4f} | {ONE_SIDED_Z * se:.4f} | {at_zero:.3f} | {at_one:.3f}")
+        print(
+            f"{n} | {se:.4f} | {ONE_SIDED_Z * se:.4f} | {at_zero:.3f} | {at_one:.3f} | "
+            f"{at_zero * PLACEBO_PASS:.3f}"
+        )
     print(f"\nrun finished {datetime.now(tz=UTC):%Y-%m-%d %H:%M} UTC")
 
 
