@@ -584,16 +584,19 @@ system warnings, NESO's day-ahead demand forecast and historic demand, Elexon's 
 Carbon Intensity API, and the gov.uk bank holidays. Each download prints its coverage in the
 experiment's `printed/signals_download.txt`.
 
-**Shift PV_Live's `datetime_gmt` back by 30 minutes to label each half-hour by its end, and use its
-values only as a training target dated at least 3 days before the refit (provisional).** *Applies
-to: experiments.* PV_Live's `datetime_gmt` is the start of the half-hour, and the stored `time`
-column used here is that value minus 30 minutes. PV_Live is revised after publication, so a
-label for the last days before a refit is not yet final. [Experiment
-753](00753-gsp-pvlive-auxiliary-target-and-clipped-solar-column/result.md) shifted the labels, kept
-only labels dated at least 3 days before each refit, and used them as a pre-training target only.
-The 3-day cutoff does not cover later revisions: the download's latest revisions (`updated_at`
-from 2026-05-09) mean a fold before that date saw revisions made after its refit. The evidence is
-the 2 grid supply points, 2025-11 to 2026-10. The confidence is medium.
+**Label PV_Live by the end of the half-hour: use `datetime_gmt` as it is, or add 30 minutes to
+the market download's `time` column, which holds the start, and use its values only as a training
+target dated at least 3 days before the refit (provisional).** *Applies to: experiments.* PV_Live's
+`datetime_gmt` is the end of the half-hour, and the download's `time` column is that value minus 30
+minutes. [Experiment
+753](00753-gsp-pvlive-auxiliary-target-and-clipped-solar-column/result.md) added 30 minutes to
+`time`, and checked that the +30-minute shift correlates with experiment 749's end-labelled file
+better than a shift of 0 or +60 minutes. PV_Live is revised after publication, so a label for the
+last days before a refit is not yet final. Experiment 753 kept only labels dated at least 3 days
+before each refit, and used them as a pre-training target only. The 3-day cutoff does not cover
+later revisions: the download holds PV_Live's latest revisions, dated from 2026-05-09
+(`updated_at`), so a fold refitted before that date was trained on revisions made after its refit.
+The evidence is two grid supply points, 2025-11 to 2026-10. The confidence is medium.
 
 ## Weather products
 

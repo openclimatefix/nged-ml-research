@@ -219,7 +219,7 @@ def seed_pairs(*, headline: dict[str, Any]) -> alt.TopLevelMixin:
                 domain=list(ARM_LABEL.values()), range=[ocf_theme.DATA_BLUE, ocf_theme.BRAND_ORANGE]
             ),
             title=None,
-            legend=alt.Legend(orient="top"),
+            legend=alt.Legend(orient="top", labelLimit=0),
         ),
     )
     zero = (
@@ -263,7 +263,7 @@ def crps_by_lead(*, headline: dict[str, Any]) -> alt.TopLevelMixin:
                 "system:N",
                 scale=alt.Scale(domain=domain, range=[SYSTEM_COLOUR[d] for d in domain]),
                 title=None,
-                legend=alt.Legend(orient="top", columns=2),
+                legend=alt.Legend(orient="top", columns=2, labelLimit=0),
             ),
         )
         .properties(width=PLOT_WIDTH, height=190)
@@ -348,7 +348,7 @@ def example_panel(
                 "system:N",
                 scale=alt.Scale(domain=domain, range=[SYSTEM_COLOUR[d] for d in domain]),
                 title=None,
-                legend=alt.Legend(orient="top", columns=1),
+                legend=alt.Legend(orient="top", columns=1, labelLimit=0),
             ),
         )
     )
@@ -437,7 +437,11 @@ def clip_day(*, day: str, label: str, truth: pl.DataFrame, capacity: float) -> a
         .encode(
             x=x,
             y=alt.Y("value:Q", title="Load factor"),
-            color=alt.Color("variable:N", title=None, legend=alt.Legend(orient="top", columns=1)),
+            color=alt.Color(
+                "variable:N",
+                title=None,
+                legend=alt.Legend(orient="top", columns=1, labelLimit=0),
+            ),
         )
         .properties(width=PLOT_WIDTH, height=170)
     )
@@ -461,17 +465,21 @@ def clip_day(*, day: str, label: str, truth: pl.DataFrame, capacity: float) -> a
                 "system:N",
                 scale=alt.Scale(domain=domain, range=[SYSTEM_COLOUR[d] for d in domain]),
                 title=None,
-                legend=alt.Legend(orient="top", columns=1),
+                legend=alt.Legend(orient="top", columns=1, labelLimit=0),
             ),
         ),
         alt.Chart(readings)  # ty: ignore[unresolved-attribute]
         .mark_line(color="#222222", aria=False)
         .encode(x=x, y="power:Q"),
     ).properties(width=PLOT_WIDTH, height=170)
-    return alt.vconcat(top, bottom, spacing=20).properties(
-        title=alt.Title(
-            f"{label}: {day}, series 28, forecast from 12:00 UTC the day before",
-            subtitle=["Black: cleaned readings."],
+    return (
+        alt.vconcat(top, bottom, spacing=20)
+        .resolve_scale(color="independent")
+        .properties(
+            title=alt.Title(
+                f"{label}: {day}, series 28, forecast from 12:00 UTC the day before",
+                subtitle=["Black: cleaned readings."],
+            )
         )
     )
 
@@ -610,7 +618,7 @@ def top_decile_error(*, checks: dict[str, Any]) -> alt.TopLevelMixin:
         .mark_bar(aria=False)
         .encode(
             x=alt.X("error:Q", title="Mean of reading minus median (points of capacity)"),
-            y=alt.Y("system:N", title=None, sort=domain),
+            y=alt.Y("system:N", title=None, sort=domain, axis=alt.Axis(labelLimit=0)),
             color=alt.Color(
                 "system:N",
                 scale=alt.Scale(domain=domain, range=[SYSTEM_COLOUR[d] for d in domain]),
@@ -653,7 +661,7 @@ def smoothness_and_edges(*, checks: dict[str, Any]) -> alt.TopLevelMixin:
         .mark_bar(aria=False)
         .encode(
             x=alt.X("second_difference:Q", title="Mean absolute second difference (points)"),
-            y=alt.Y("system:N", title=None, sort=domain),
+            y=alt.Y("system:N", title=None, sort=domain, axis=alt.Axis(labelLimit=0)),
             color=alt.Color(
                 "system:N",
                 scale=alt.Scale(domain=domain, range=[colour[d] for d in domain]),
@@ -672,7 +680,9 @@ def smoothness_and_edges(*, checks: dict[str, Any]) -> alt.TopLevelMixin:
     edge_rows = [
         {
             "series": SERIES_LABEL[r["time_series_id"]],
-            "system": SYSTEM_LABEL.get(f"{r['model']}_avg", r["model"]),
+            "system": "Readings"
+            if r["model"] == "observed"
+            else SYSTEM_LABEL.get(f"{r['model']}_avg", r["model"]),
             "excess": r["excess"],
         }
         for r in checks["edge"]["by_model"]
@@ -683,7 +693,7 @@ def smoothness_and_edges(*, checks: dict[str, Any]) -> alt.TopLevelMixin:
         .mark_bar(aria=False)
         .encode(
             x=alt.X("excess:Q", title="Window-edge step minus neighbouring steps (points)"),
-            y=alt.Y("system:N", title=None),
+            y=alt.Y("system:N", title=None, axis=alt.Axis(labelLimit=0)),
         )
         .properties(width=PLOT_WIDTH, height=110)
         .facet(row=alt.Row("series:N", title=None, sort=list(SERIES_LABEL.values())))

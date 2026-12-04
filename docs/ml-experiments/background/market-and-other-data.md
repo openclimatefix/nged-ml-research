@@ -77,9 +77,9 @@ docs).
   2 GSPs; provisional).
 - **Predicting PV_Live's load factor as a second pre-training target, or adding a clipped solar
   column, gave no resolved gain at the grid supply points.** Each lowered the 13-level CRPS by
-  about 0.05 points at Bicker Fen with intervals that contain zero, and neither changed the median's
+  about 0.05 points at Bicker Fen, with intervals that contain zero. Neither changed the median's
   error in the top decile of PV_Live's load factor, about 35.5 points of capacity (exp 753; 2 GSPs,
-  one year; provisional).
+  1 year; provisional).
 - **Add a placebo twin to every price input**, a copy with the right level and the wrong timing
   (exp 10, 15; Primaries; provisional).
 
