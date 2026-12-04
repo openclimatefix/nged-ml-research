@@ -171,14 +171,14 @@ lessons: >-
   and worse against MIDAS Open stations for 10 m wind speed and the dew point, a difference that
   this experiment did not explain. No truth covers the :30 value of an instantaneous variable.
 take_home_message: >-
-  No way of interpolating ECMWF's 3-hourly shortwave radiation to half-hours is both smooth and as
-  accurate as production's method, so production's shortwave method stays. The sunshine inputs
-  therefore still carry some steps and corners. A cubic spline through the stamps removed the
-  corners for 100 m wind speed, surface pressure, and 2 m temperature without losing accuracy.
-  Smoother fallback methods exist for longwave, precipitation, and the dew point, but those fallback
-  methods still carry small corners. The experiment scored weather, not power, so whether smoother
-  inputs change forecast skill is still unknown, and experiment 745 and a later refit are the places
-  to measure the effect on skill.
+  This experiment scored weather, not forecast skill, so whether smoother inputs change a power
+  forecast is still unknown; experiment 745 and a later refit are the places to measure it. No way
+  of interpolating ECMWF's 3-hourly shortwave radiation to half-hours is both smooth and as accurate
+  as production's method, so production's shortwave method stays and the sunshine inputs still carry
+  some steps and corners. A cubic spline through the stamps (the times at which the ensemble
+  reports a value) removed the corners for 100 m wind speed, surface pressure, and 2 m temperature
+  without losing accuracy. For the temperature and dew-point pair, the pre-registered rule picks
+  PCHIP (IN-H), a smoother fallback that still carries small corners.
 advice:
   - >-
     Test a cubic spline (IN-C) through the ENS stamps for 100 m wind speed and surface pressure in
@@ -211,11 +211,6 @@ advice:
 production_status: not-for-production
 adopted_in: none
 ---
-**Status: finished. Verdict: refuted by the pre-registered mapping, which is narrower than it
-sounds. No shortwave method passed all four gates, so no shortwave recipe goes to step 2, the
-retrain that tests each recipe in the shipping forecasts. The result does not say that interpolation
-fails to help.**
-
 **We asked how the European Centre for Medium-Range Weather Forecasts (ECMWF) ensemble's 3-hourly
 and 6-hourly weather values should be turned into half-hourly values so that the half-hours look
 like real weather.** The ensemble, ENS, is 51 forecasts (members) of the same weather, and reports
@@ -226,13 +221,19 @@ an instantaneous variable, as the value at its stamp. Our forecasts need a value
 Test 1, we took observed and reanalysed weather, averaged or sampled it into 3-hour and 6-hour
 windows exactly as ENS reports each variable, rebuilt the half-hours with each interpolation method,
 and measured two qualities. The weather came from three data sets: satellite-derived sunshine from
-the Copernicus Atmosphere Monitoring Service (CAMS), the ERA5 reanalysis, and weather stations in
+the Copernicus Atmosphere Monitoring Service (CAMS), ERA5 (ECMWF's fifth-generation reanalysis, a
+reconstruction of past weather from observations and a weather model), and the weather stations of
 the Met Office Integrated Data Archive System (MIDAS) Open. The first quality is accuracy: how far
 the rebuilt series lies from the real series. The second quality is smoothness: whether the rebuilt
 series has jumps or changes of slope at the times where its pieces join, which real weather does not
-have. In Test 2, we then ran the same smoothness measurements on 121 real weekly ENS forecasts,
-member by member. No power or energy forecast was made or scored, so this page says nothing about
-forecast skill.
+have. In Test 2, we then ran the same smoothness measurements, and scored accuracy at short leads, on
+121 real weekly ENS forecasts, member by member. No power or energy forecast was made or scored,
+so this page says nothing about forecast skill.
+
+**Status: finished. Verdict: refuted by the pre-registered mapping, which is narrower than it
+sounds. No shortwave method passed all four gates, so no shortwave recipe goes to step 2, the
+retrain that tests each recipe in the shipping forecasts. The result does not say that interpolation
+fails to help.**
 
 **Take-home message: no way of interpolating ENS shortwave is both smooth and accurate, but a
 smoother method loses no accuracy for 100 m wind speed, surface pressure, and 2 m temperature.** A
@@ -341,12 +342,12 @@ for the ensemble mean, so the spread decides most of the fallbacks.
 ### Shortwave: production is the roughest method, and no alternative is both smooth and accurate
 
 **Production's shortwave method (SW-P) fails the smoothness gate by a factor of 16.7, the worst of
-any shortwave method.** The figure below shows SW-P's corner excess (S2) and step excess (S1) in the
-clear-sky index at 3-hourly knots, against each method's allowance. The dashed rule is the gate.
-SW-P rises well above the rule at the window edges, while the alternatives stay close to the rule.
+any shortwave method.** The factor comes from the ensemble spread in Test 2 (figure K4 under
+"Smoothness on real forecasts"), the cell in which SW-P is furthest above its allowance. The figure
+below shows Test 1's step excess (S1) and corner excess (S2) by knot hour on the first primary truth
+of each group, with the gate as the dashed rule.
 
-![Test 1 steps and corners by knot hour, one panel per group and statistic. Production's methods
-peak at the knots; the cubic spline and the other alternatives sit near the dashed
+![Test 1 steps and corners by knot hour, one panel per group and statistic, against the dashed
 allowance.](figures/K1.svg)
 
 **SW-R keeps production's accuracy with about a quarter of production's smoothness excess, but still
@@ -369,9 +370,12 @@ keep the window means.** The root-mean-square window-mean error is 4.3% (3-hourl
 (6-hourly) of the mean native window value, against the 0.5% limit.
 
 **SW-R slightly overshoots the clear-sky index, and the margin is thin.** In Test 1, SW-R's
-clear-sky index exceeds 1.5 in 6,312 of 6.53 million daylight half-hours (0.0967%, against a limit
-of 0.1 percentage points above production), where production's index exceeds 1.5 in 10. SW-S's index
-exceeds 1.5 in 5,336. The same share on real ENS runs is 0.019%.
+clear-sky index exceeds 1.5 in 6,312 of 6.53 million daylight half-hours, where production's index
+exceeds 1.5 in 10. That is 0.0965 percentage points above production's (6,312 minus 10, over 6.53
+million), against the 0.1 limit. SW-S's index exceeds 1.5 in 5,336. On real ENS runs, SW-R's index
+exceeds 1.5 in 13,522 of 70.58 million daylight half-hours (0.019%), against 57 for production. The
+count sums the stored Test 2 bounds tables over every run and point and has no interval, and the
+post hoc block of `e00744_report.py` prints it.
 
 **Examples: a clear summer day, a cloudy summer day, a broken-cloud day, a winter day, a spring day,
 and an autumn day at a demand point, rebuilt from 3-hourly windows.** Each panel set also shows 12
@@ -469,7 +473,16 @@ days.](figures/examples_temperature_midas.svg)
 3-hourly windows.** At 3-hourly windows, IN-H is 1.27% worse (interval +1.13% to +1.41%), IN-A is
 1.55% worse, and IN-C is 5.12% worse. At 6-hourly windows, IN-H is 0.17% worse with an interval
 that includes zero (-0.05% to +0.38%). The pre-registered recipe rule therefore keeps production's
-method. The exploratory comparison below shows that the stations and ERA5 disagree.
+method.
+
+**On real ENS runs scored against ERA5, all three candidates are better than production's linear
+method at 12 to 84 h, which is the main evidence that the question is split.** IN-H is 0.65% better
+(interval -1.06% to -0.24%), IN-A is 0.69% better (-1.14% to -0.22%), and IN-C is 0.83% better
+(-1.52% to -0.09%), and every interval excludes zero. At 150 to 198 h, the intervals of IN-C and
+IN-H reach zero, and that of IN-A ends just below it. Test 2's truth for 10 m wind speed is ERA5,
+not the pre-registered MIDAS Open stations, and the post hoc block of `e00744_report.py` prints the
+same contrasts. The stations and ERA5 disagree, as the exploratory comparison in "Exploratory post
+hoc findings" shows.
 
 ![10 m wind speed against MIDAS Open, 3-hourly windows, a frontal passage and two random days, with
 the u and v components.](figures/examples_wind_10m_midas.svg)
@@ -621,8 +634,9 @@ point, and 10 m wind speed is ERA5, not the pre-registered MIDAS Open stations.
 **PR-M's gain on real forecasts is about -6.3% (interval -9.9% to -3.2%) at 12 to 84 h and about
 zero at 150 to 198 h, against -43.6% in the rebuild test.** The two numbers answer different
 questions, and the page does not quote the rebuild test as a forecast improvement. IN-C improves
-100 m wind speed by about 1% in both bands. Surface pressure, temperature, and the dew point change
-by about zero. SW-R changes shortwave error by no more than 0.06% in either band.
+100 m wind speed by about 1% in both bands, although the 150 to 198 h interval includes zero.
+Surface pressure, temperature, and the dew point change by about zero. SW-R changes shortwave
+error by no more than 0.06% in either band.
 
 **At leads 0 to 12 h, which hold the first step of each run, LW-S's error is 2.4% above
 production's, and the temperature methods IN-H and IN-C are 1.6% and 1.8% above.** The first
@@ -635,14 +649,17 @@ about the first step, because Test 1 has no first-step diagnostic.
 seen.** Neither enters the verdict.
 
 **The answer for noisy variables depends on the truth.** At 3-hourly windows, scored against ERA5
-and against MIDAS Open stations, the 10 m wind-speed contrast for IN-C is -2.8% against ERA5 and
-+5.1% against MIDAS Open, IN-H is -4.3% against ERA5 and +1.3% against MIDAS Open, and the dew-point
-contrast for IN-C is -7.8% against ERA5 and +2.5% against MIDAS Open. The ERA5 numbers come from
-the Opus result review's re-derivation from the stored tables and are not in the printed report. A
-possible mechanism, which was not tested, is that station values are noisy at the knots and a
-spline amplifies the noise, while real ENS stamp values are smooth. Keeping production's linear
-method for 10 m wind speed therefore rests on a station truth that may favour linear
-interpolation, and the question is unresolved.
+and against MIDAS Open stations, the 10 m wind-speed contrast for IN-C is -2.84% against ERA5 and
++5.12% against MIDAS Open, IN-H is -4.27% against ERA5 and +1.27% against MIDAS Open, and the
+dew-point contrast for IN-C is -7.82% against ERA5 and +2.52% against MIDAS Open. IN-C's 2 m
+temperature is 20.7% more accurate than production's against ERA5 and 4.60% more accurate against
+MIDAS Open. These are point shares of production's error on the rows both methods score, with no
+interval. The post hoc block of `e00744_report.py` prints them, and the printed report
+(`report_out.txt`) holds them. A possible mechanism, which was not tested, is that station values
+are noisy at the knots and a spline amplifies the noise, while real ENS stamp values are smooth.
+Test 2's ERA5 result for 10 m wind speed (the 10 m wind section above) is the main evidence that
+the question is split. Keeping production's linear method for 10 m wind speed therefore rests on a
+station truth that may favour linear interpolation, and the question is unresolved.
 
 **A hybrid is possible: IN-C for temperature and IN-H for the dew-point depression.** IN-C passes
 all four gates for temperature and IN-H passes G2 and G3 for the dew point, but the combination was
@@ -680,7 +697,7 @@ table scores each prediction in the plan's `prediction` field.
 | (3) PR-M passes all four gates, keeps dry windows dry, and is 5% to 15% more accurate | Wrong on gates and size: PR-M fails G1 on Test 2 (2.85) and is 43.6% (3-hourly) and 37.9% (6-hourly) more accurate; right on dry windows |
 | (4) Production's linear method fails G1 on the corner statistic | Right |
 | (4) IN-H and IN-A pass G1 | Wrong: both fail (IN-H 1.12 to 1.97, IN-A 1.10 to 1.79) |
-| (4) IN-H and IN-A are within ±1% of linear at 3-hourly steps and between -2% and +1% at 6-hourly steps | Wrong for temperature (-4% to -9%), 100 m wind speed, and surface pressure; right for the dew point |
+| (4) IN-H and IN-A are within ±1% of linear at 3-hourly steps and between -2% and +1% at 6-hourly steps | Wrong for temperature (-4% to -9%), 100 m wind speed, and surface pressure, and for 10 m wind speed against MIDAS Open (IN-H +1.27%, IN-A +1.55% at 3-hourly steps); right for the dew point |
 | (4) IN-A can break the dew-point bound | Right: 0.12% of half-hours |
 | (5) The verdict is `supported` | Wrong: `refuted` |
 
@@ -692,15 +709,25 @@ table scores each prediction in the plan's `prediction` field.
   the same reason. Every contrast here is on the MAE of a weather variable.
 - **Triggers fired:** trigger 2 of the `ml-experiment` skill's "Audit before merge" fired, because
   the result contradicts the plan's own predictions (see "Predictions scored"). An Opus result
-  review on 2026-12-04 re-derived the headline numbers from the stored tables by its own code and
-  found them to agree, and the page's numbers match the printed report.
-- **The two tests agree with each other on the ranking:** Test 1 passes and Test 2 fails G1 for
-  LW-S, PR-L, PR-M, and IN-A (surface pressure). Test 2 decides, and the cause is that Test 1 has no
-  ensemble spread.
+  review (a review by a fresh agent running the Opus language model, which did not write the
+  experiment) on 2026-12-04 re-derived the headline numbers from the stored tables by its own code
+  and found them to agree, and the page's numbers match the printed report. Its findings and how
+  each was triaged are in `data/ml-experiments/briefs/744_result_review_findings.md`.
+- **Trigger 7 arguably fires,** because step 2 (the retrain that tests each recipe in the shipping
+  forecasts) and experiment 745 (an audit of the steps and corners in production's half-hourly
+  inputs and shipped power forecasts) depend on this result, and nothing has replicated it. The
+  Opus result review above re-derived the headline numbers but did not replicate the experiment.
+- **The CPU-hours in the Method section come from the run logs,** under the data folder's `logs/`,
+  and not from the printed report: about 11 CPU-hours for Test 1 and 1.76 CPU-hours for Test 2.
+- **The two tests disagree on G1 for four methods, and Test 2 decides:** Test 1 passes and Test 2
+  fails G1 for LW-S, PR-L, PR-M, and IN-A (surface pressure). The cause is that Test 1 has no
+  ensemble spread. The two tests agree on every other G1 result.
 - **The block length changes only the intervals that end near zero:** 14-day blocks in Test 1 and
-  8-run blocks in Test 2 move the intervals by less than 0.1 percentage points in Test 1 and a few
-  tenths in Test 2. The 6-hourly SW-R contrast against CAMS 15-minute data in Test 1 no longer
-  excludes zero, and some 100 m and 10 m wind-speed intervals in Test 2 cross zero.
+  8-run blocks in Test 2 move the intervals by up to about 0.6 percentage points in Test 1 (the
+  lower end of PR-M's 3-hourly interval moves from -49.51% to -50.13%, and that of IN-C's 6-hourly
+  temperature interval from -10.69% to -11.16%) and a few tenths in Test 2. The 6-hourly SW-R
+  contrast against CAMS 15-minute data in Test 1 no longer excludes zero, and some 100 m and 10 m wind-speed intervals in Test 2
+  cross zero.
 - **The ERA5 smoothness results hold without the knots at 06, 09, 18, and 21 UTC:** the sensitivity
   table drops those knots, where ERA5's own forecast and analysis segments join. IN-C still passes
   both statistics for 100 m wind speed and surface pressure.
@@ -744,7 +771,8 @@ pre-registered first truth (MIDAS Open).
 **G1 in practice tests for a continuous second derivative, and the 1% margin of G2 is on rebuilt
 weather, not forecast skill.** Slope-continuous methods (PCHIP, modified Akima, and the midpoint
 PCHIP inside SW-R) cannot pass G1 at 3-hourly steps, and only the cubic spline passed. The G3 margin
-for SW-R is thin: 0.0967% against the 0.1 percentage-point limit in Test 1. The dew-point bound is
+for SW-R is thin: 0.0965 percentage points above production's (6,312 minus 10, over 6.53
+million) against the 0.1 limit in Test 1. The dew-point bound is
 counted on Test 2 only. There are no Test 1 diagnostics at 144 h or at the first step, because
 Test 1 rebuilds a chunked series with no lead time.
 
@@ -760,10 +788,13 @@ at 3-hourly steps.** PCHIP and modified Akima keep the slope continuous but leav
 curvature that is larger than a quarter of the linear method's corner. The mean-keeping methods for
 period variables here (LW-S and PR-M) pass on the ensemble mean and fail on the ensemble spread.
 
-**Accuracy and smoothness did not conflict in this experiment for the instantaneous variables that
-ERA5 scores.** The cubic spline was the most accurate or among the most accurate methods for
-temperature, 100 m wind speed, and surface pressure, and the smoothest. The cubic spline lost
-accuracy for the dew point and the 10 m wind speed against stations, where the truth is noisy.
+**Accuracy and smoothness did not conflict in this experiment for 2 m temperature, 100 m wind
+speed, and surface pressure.** The cubic spline was more accurate than production's linear method
+for all three (temperature scored against MIDAS Open, the other two against ERA5), and the smoothest.
+It was the least accurate of the three candidates for 100 m wind speed (-3.99%, against -6.03% for
+IN-A and -4.88% for IN-H) and at 3-hourly windows for temperature (-4.60%, against -6.01% and
+-4.79%). The cubic spline lost accuracy for the dew point and the 10 m wind speed against stations,
+where the truth is noisy.
 
 **In this experiment, the rebuild test exaggerated the gain for precipitation.** PR-M's -43.6% on
 ERA5's own windows became -6.3% on real forecasts at 12 to 84 h and about zero at 150 to 198 h.
