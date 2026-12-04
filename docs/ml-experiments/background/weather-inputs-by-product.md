@@ -165,6 +165,15 @@ page](https://openclimatefix.github.io/nged-substation-forecast/roadmap/data-sou
   the excess left by the upsampler, with no skill change separable from retraining noise and a
   possible loss of up to 0.08 points of capacity not ruled out (exp 743;
   same farms and backtest; provisional).
+- **A cubic spline through the ECMWF ENS stamps passes every smoothness, accuracy, bound, and
+  mean-keeping gate for 100 m wind speed and surface pressure.** It was also more accurate than
+  production's linear method against ERA5 (exp 744; 31 points, 121 runs; provisional).
+- **No shortwave method is both smooth and as accurate as production's.** Production's method is the
+  roughest of those tested, and the smoothest alternative is 1.3% to 1.9% less accurate (exp 744;
+  31 points, 121 runs; provisional).
+- **Gains measured on rebuilt weather shrink on real forecasts.** The gain of the precipitation
+  method PR-M over production's, -43.6% against ERA5 windows, is -6.3% at leads of 12 to 84 hours on
+  real ENS runs (exp 744; 31 points, 121 runs; provisional).
 - **Feed the run the service would have.** Experiment 53 assumed a 3-hour UKV delivery time that no
   experiment has measured (exp 53; UKV; provisional).
 
