@@ -6,7 +6,7 @@ folder) and to the data folder's `charts/` as a PNG for checking the render. The
 repository's anonymisation rule for NGED's metered generators: the farm is named by experiment
 742's private label ("Solar A" to "Solar F", read only), power is a share of capacity, there is no
 generator name, identifier, capacity, or coordinate, no axis or caption carries a calendar date
-(the captions give the month and year only), and marks carry no accessibility text.
+(the captions say "one spring day of the backtest year"), and marks carry no accessibility text.
 
 1. Training and stopping-window losses of one refit (`--refit`, default 2026-02-01) and three seeds
    (0 to 2) per run, one panel per run: the training loss, the raw weights' stopping-window loss,
@@ -431,7 +431,6 @@ def main() -> None:
     farm = f"Solar {labels[row['time_series_id']]}"
     day = date.fromisoformat(args.day)
     origin = datetime(day.year, day.month, day.day, tzinfo=UTC) - timedelta(days=1)
-    period = f"{day:%B %Y}"
 
     save(
         chart=charts.figure(
@@ -498,9 +497,9 @@ def main() -> None:
             title="How far the seeds' day-ahead medians spread, by training setting",
             subtitle=[
                 (
-                    f"{farm}, one day in {period}, forecast at 12:00 UTC the day before. Orange: "
-                    f"q50 of each of {len(args.seeds)} seeds. Black: observed power. Share of "
-                    "capacity; daylight hours only, each half-hour at its middle."
+                    f"{farm}, one spring day of the backtest year, forecast at 12:00 UTC the day "
+                    f"before. Orange: q50 of each of {len(args.seeds)} seeds. Black: observed "
+                    "power. Share of capacity; daylight hours only, each half-hour at its middle."
                 ),
             ],
             figure_planning=None,
@@ -524,8 +523,11 @@ def main() -> None:
         ).with_columns(x=e742.hours_of())
         for arm, frame in served.items()
     }
-    hour_x = e742.hour_axis(
-        domain=(DAY_FIRST_HOUR, DAY_LAST_HOUR), values=[4, 8, 12, 16, 20], title=e742.MIDDLE_TITLE
+    hour_x = alt.X(
+        "x:Q",
+        title=e742.MIDDLE_TITLE,
+        scale=alt.Scale(domain=[DAY_FIRST_HOUR, DAY_LAST_HOUR], nice=False),
+        axis=alt.Axis(values=[4, 8, 12, 16, 20], format="d"),
     )
     save(
         chart=charts.figure(
@@ -541,9 +543,9 @@ def main() -> None:
             title="Day-ahead forecast of the twenty-seed served forecast, four arms",
             subtitle=[
                 (
-                    f"{farm}, one day in {period}, forecast at 12:00 UTC the day before. Line: "
-                    f"q50 of the mean of {len(args.seeds)} seeds. Shade: q05 to q95. Black: "
-                    "observed power. Share of capacity; daylight hours only."
+                    f"{farm}, one spring day of the backtest year, forecast at 12:00 UTC the day "
+                    f"before. Line: q50 of the mean of {len(args.seeds)} seeds. Shade: q05 to q95. "
+                    "Black: observed power. Share of capacity; daylight hours only."
                 ),
             ],
             figure_planning=None,
@@ -572,8 +574,8 @@ def main() -> None:
             title="The same forecast over its whole 14-day horizon",
             subtitle=[
                 (
-                    f"{farm}, the forecast made at 12:00 UTC the day before the day of figure 4 "
-                    f"({period}). Line: q50 of the mean of {len(args.seeds)} seeds. Shade: q05 to "
+                    f"{farm}, the forecast made at 12:00 UTC the day before the day of figure 4. "
+                    f"Line: q50 of the mean of {len(args.seeds)} seeds. Shade: q05 to "
                     "q95. Black: observed power. Share of capacity."
                 ),
             ],
