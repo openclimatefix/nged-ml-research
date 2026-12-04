@@ -167,11 +167,16 @@ def scatter(*, rows: pl.DataFrame, correlation: dict[int, float]) -> alt.TopLeve
         )
     subtitle = wrap(
         text=(
-            "ENS shortwave anomaly: the forecast minus its mean for the same GSP, month and "
+            "Post hoc. ENS shortwave anomaly: the forecast minus its mean for the same GSP, "
+            "month and "
             "half-hour. Lead day 0, half-hours ending 09:00 to 15:30 UTC, valid times 2025-11 to "
             "2026-06. Grey dot: one half-hour. Dashed line: area equals home cell. Anomaly "
             "correlation r: "
-            + "; ".join(f"{NAME_OF_SERIES[s]} {correlation[s]:.3f}" for s in NAME_OF_SERIES)
+            + "; ".join(
+                f"{NAME_OF_SERIES[s]} {correlation[s]:.3f} "
+                f"({rows.filter(pl.col('time_series_id') == s).height:,} half-hours)"
+                for s in NAME_OF_SERIES
+            )
             + "."
         )
     )
@@ -283,7 +288,7 @@ def example_days(*, wide: pl.DataFrame, first: dt.date) -> alt.TopLevelMixin:
             text="The two ENS shortwave forecasts move together through cloudy and clear days",
             subtitle=wrap(
                 text=(
-                    f"Lead day 0, half-hours ending 09:00 to 15:30 UTC, {first:%-d} to "
+                    f"Post hoc. Lead day 0, half-hours ending 09:00 to 15:30 UTC, {first:%-d} to "
                     f"{last:%-d %B %Y}: the {EXAMPLE_DAYS} consecutive days of May 2026 whose "
                     "daily mean home-cell shortwave varies most from day to day. x axis: UTC hour "
                     "at the end of the half-hour. Each day's lines join two forecast runs: the "
