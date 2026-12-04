@@ -21,13 +21,17 @@ standardiser (`models/<arm>/solar_PLP_<refit>_seed<seed>.pt`), a JSON history, a
 table in experiment 742's fit-file layout (`fits/<arm>/refit=<refit>_seed=<seed>.parquet`), each
 atomically, the table last. The history holds the per-epoch losses, the best epochs, the kept
 epoch, the steps per epoch, the learning rate at the first and last step, the seconds, the peak
-GPU memory, the row counts, and a SHA-256 fingerprint of the input files and of the run's settings.
+GPU memory, the row counts, and a SHA-256 fingerprint of the input files, of the run's settings, and
+of the source of this script and of the experiment 742 and 666 modules it trains with.
 A fit is skipped only when every arm's table and history exist and every fingerprint matches. The
 script asserts that no training or stopping-window row has a valid time or a run at or after the
 refit.
 
 Each fit appends a `GPU` line to the time log. Before each fit, the script sums the time log's
-`GPU` lines and stops with exit code 8 once they reach 6 GPU-process-hours. An exception is
+`GPU` lines and stops with exit code 8 once they reach 6 GPU-process-hours. Except in the gate's own
+fit (`--worker gate`), the script refuses to fit, with exit code 11, unless `gate.json` exists,
+records a passed gate, and holds the fingerprint the constant run would have now with the same
+farms, window, and epochs. An exception is
 written, with its traceback, to `failures/` and the script exits with code 9.
 
     export DATA_PATH_INTERNAL=<path to the internal data folder>
@@ -53,12 +57,14 @@ import math
 import os
 import resource
 import sys
+import tempfile
 import time
 import traceback
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Final
+from unittest import mock
 
 os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 for _name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
@@ -69,6 +75,7 @@ import e00666_network as network
 import e00666_solar_fit as old
 import e00742_solar_fit as e742  # ty: ignore[unresolved-import]
 import e00746_common as paths
+import e00746_steps as steps
 import numpy as np
 import polars as pl
 import torch  # ty: ignore[unresolved-import]
@@ -604,6 +611,34 @@ def fit_fingerprint(
     )
 
 
+def require_gate(*, args: argparse.Namespace, names: list[str]) -> None:
+    """Exit with code 11 unless `gate.json` records a passed gate on the current constant run.
+
+    Args:
+        args: The parsed arguments, for `epochs`, `init_from`, and `init_to`.
+        names: The farms' site codes.
+    """
+    constant = paths.RUNS["constant"]
+    if args.epochs is not None:
+        constant = replace(constant, epochs=args.epochs)
+    expected = fit_fingerprint(args=args, settings=constant, names=names)
+    problem = None
+    if not paths.GATE_PATH.exists():
+        problem = f"{paths.GATE_PATH} does not exist"
+    else:
+        gate = json.loads(paths.GATE_PATH.read_text())
+        if not gate.get("passed"):
+            problem = f"{paths.GATE_PATH} records a failed gate"
+        elif gate.get("fit_fingerprint") != expected:
+            problem = (
+                f"{paths.GATE_PATH} holds fingerprint {str(gate.get('fit_fingerprint'))[:12]}, "
+                f"not the constant run's current {expected[:12]}"
+            )
+    if problem is not None:
+        print(f"refusing to fit: {problem}; run the gate phase first", flush=True)
+        sys.exit(paths.EXIT_NO_GATE)
+
+
 def count_steps(args: argparse.Namespace) -> None:
     """Print each run's training rows and optimiser steps per epoch at each refit; fit nothing."""
     sites, frame, _ = load(args)
@@ -634,6 +669,8 @@ def run_fits(args: argparse.Namespace) -> None:
         raise ValueError(msg)
     sites, frame, names = load(args)
     fingerprint = fit_fingerprint(args=args, settings=settings, names=names)
+    if args.worker != "gate":
+        require_gate(args=args, names=names)
     print(
         f"run {settings.name} ({args.worker}): {frame.height:,} daylight rows on device "
         f"{network.DEVICE}; seeds {list(seeds)}; fingerprint {fingerprint[:12]}",
@@ -885,17 +922,23 @@ def check_leakage() -> None:
             continue
         msg = "the leakage assertion let a row at the refit through"
         raise AssertionError(msg)
-    days = [refit - timedelta(days=d) for d in range(100, 2, -1)]
-    train = pl.DataFrame({"time": [*days, refit], "init_time": [*days, days[-1]]})
-    data = RefitData(refit=refit, train=train, target=train.clear(), capacity={})
-    try:
-        fit_and_predict(data=data, settings=paths.RUNS["constant"], seed=0)
-    except ValueError as error:
-        if "stopping-window" not in str(error):
-            raise
-    else:
-        msg = "fit_and_predict trained on stopping-window rows with a row at the refit"
-        raise AssertionError(msg)
+    unreal = datetime(2000, 1, 1, tzinfo=UTC)
+    days = [unreal - timedelta(days=d) for d in range(100, 2, -1)]
+    train = pl.DataFrame({"time": [*days, unreal], "init_time": [*days, days[-1]]})
+    data = RefitData(refit=unreal, train=train, target=train.clear(), capacity={})
+    with (
+        tempfile.TemporaryDirectory(prefix="e00746-selftest-") as folder,
+        mock.patch.dict(os.environ, {"E00746_DATA_DIR": folder}),
+        mock.patch.object(paths, "DATA_DIR", Path(folder)),
+    ):
+        try:
+            fit_and_predict(data=data, settings=paths.RUNS["constant"], seed=0)
+        except ValueError as error:
+            if "stopping-window" not in str(error):
+                raise
+        else:
+            msg = "fit_and_predict trained on stopping-window rows with a row at the refit"
+            raise AssertionError(msg)
     print(
         "selftest: the leakage assertion raises on a row at the refit, and fit_and_predict "
         "raises on a stopping-window row at the refit",
@@ -910,6 +953,7 @@ def selftest() -> None:
     check_average()
     check_schedule()
     check_leakage()
+    steps.check_grid()
     print("selftest passed", flush=True)
 
 

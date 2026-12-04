@@ -25,6 +25,7 @@ writes to experiment 742's or experiment 666's folder.
 """
 
 import hashlib
+import importlib.util
 import json
 import os
 from dataclasses import dataclass
@@ -110,6 +111,8 @@ EXIT_BUDGET: Final[int] = 8
 """A fit script's exit code when it stops at the GPU budget."""
 EXIT_GATE: Final[int] = 10
 """The gate's exit code when arm B does not reproduce experiment 742's stored fits."""
+EXIT_NO_GATE: Final[int] = 11
+"""A fit script's exit code when `gate.json` is missing, failed, or holds another fingerprint."""
 
 PRIMARY_SEEDS: Final[tuple[int, ...]] = tuple(range(40))
 OTHER_SEEDS: Final[tuple[int, ...]] = tuple(range(20))
@@ -208,16 +211,30 @@ SEED_DRAWS: Final[int] = 2_000
 BOOTSTRAP_SEED: Final[int] = 746
 
 
-CODE_FILES: Final[tuple[str, ...]] = ("e00746_fit.py", "e00746_common.py")
-"""The scripts whose text enters each fit's fingerprint, so a change to either invalidates a fit."""
+CODE_MODULES: Final[tuple[str, ...]] = (
+    "e00746_fit",
+    "e00742_solar_fit",
+    "e00666_network",
+    "e00666_solar_fit",
+)
+"""The modules whose source enters each fit's fingerprint, so a change to any invalidates a fit.
+
+This module is left out: every training setting it holds (the rate, the schedule, the final rate,
+the batch, the epochs, the moving average's use, decay, and start epoch, and the arms) enters the
+fingerprint through `RunSettings.options`, so an edit to an unrelated constant here refits nothing.
+"""
 
 
 def code_sha256() -> str:
-    """Return the SHA-256 of the text of the scripts in `CODE_FILES`, in that order."""
+    """Return the SHA-256 of the source files of the modules in `CODE_MODULES`, in that order."""
     digest = hashlib.sha256()
-    for name in CODE_FILES:
+    for name in CODE_MODULES:
+        spec = importlib.util.find_spec(name)
+        if spec is None or spec.origin is None:
+            msg = f"module {name} is not on the path; add its folder to PYTHONPATH"
+            raise ModuleNotFoundError(msg)
         digest.update(name.encode())
-        digest.update((Path(__file__).parent / name).read_bytes())
+        digest.update(Path(spec.origin).read_bytes())
     return digest.hexdigest()
 
 

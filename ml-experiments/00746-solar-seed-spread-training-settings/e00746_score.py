@@ -258,8 +258,8 @@ def build_rows(*, refits: list[datetime], seed: int) -> Rows:
     )
     sites = pv_sites()
     earliest, latest = keys.select(
-        earliest=pl.col("valid_time").min() - steps.GRID_MARGIN,
-        latest=pl.col("valid_time").max() + steps.GRID_MARGIN,
+        earliest=pl.col("valid_time").min(),
+        latest=pl.col("valid_time").max(),
     ).row(0)
     truth = (
         scan_power()
@@ -605,7 +605,7 @@ def bca(
     """Return the bias-corrected and accelerated interval of a statistic.
 
     Resamples whose statistic is not finite are dropped. The count dropped is printed, and the
-    function raises if more than `nonfinite_limit` of the resamples are dropped.
+    function raises if more than `nonfinite_limit` of the resamples are dropped, or if all are.
 
     Args:
         estimate: The statistic on the full sample.
@@ -622,6 +622,9 @@ def bca(
     finite = np.isfinite(boot)
     dropped = int((~finite).sum())
     print(f"{label}: {dropped} of {len(boot):,} resamples not finite, dropped", flush=True)
+    if dropped == len(boot):
+        msg = f"{label}: none of the {len(boot):,} resamples is finite"
+        raise ValueError(msg)
     if dropped > nonfinite_limit * len(boot):
         msg = (
             f"{label}: {dropped} of {len(boot):,} resamples are not finite, over "

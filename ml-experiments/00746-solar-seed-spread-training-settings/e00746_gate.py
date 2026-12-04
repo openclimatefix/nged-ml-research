@@ -8,7 +8,8 @@ experiment 742's stored arm IX table of the same refit and seed on (`time_series
 `time`) and reports the largest absolute difference over the 11 quantiles, as a share of the
 refit's capacity (`new_mw`). The gate passes when every pair has the same rows, the same capacity,
 and a largest difference of at most 1e-5 of capacity. Otherwise the script exits with code 10.
-The report goes to stdout and to `gate.json`.
+The report goes to stdout and to `gate.json`, with the fingerprint of arm B's fits, which
+`e00746_fit.py` checks before every later fit.
 
 `--recompute` is the smoke test's form of the gate. Experiment 742 stored no fit on a smoke test's
 rows, so the script fits experiment 742's own loop (`e00742_solar_fit.fit_network_with_history`)
@@ -230,6 +231,7 @@ def main() -> None:
         if args.recompute
         else "experiment 742's stored arm IX fits",
         "tolerance_share_of_capacity": paths.GATE_TOLERANCE,
+        "fit_fingerprint": fingerprint,
         "passed": passed,
         "pairs": results,
     }

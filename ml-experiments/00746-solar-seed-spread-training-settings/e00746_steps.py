@@ -16,15 +16,20 @@ multiple of the step, a midpoint lies halfway between, and every other clock tim
 experiment 745's `Ef_S_edge` and `Eo_S_edge`, which `e00745_kinks.bootstrap_profiles` gives as row 0
 of its draws: the mean of `S` over the knots at each clock time, minus the unweighted mean of those
 per-clock-time means over the control clock times, averaged without weights over the edge clock
-times. `Ef` measures a forecast's
-q50 and `Eo` observed power, at the same knots, and `dS = Ef - Eo`. No interval is computed.
+times. `Ef` measures a forecast's q50 and `Eo` observed power, at the same knots, and
+`dS = Ef - Eo`. No interval is computed.
 
-The knots lie on each trajectory's full half-hourly grid, from 3 hours before its first forecast row
-to 3 hours after its last, as experiment 745's served files hold every half-hour. On that grid:
+The knots lie on each trajectory's half-hourly grid, from its first forecast row to its last, with
+every half-hour between them, as experiment 745's served files hold every half-hour. The grid never
+reaches past either end of the forecast rows, because a half-hour there may be daylight that the
+forecast does not cover, and a zero there would make a step that the served forecast does not
+have. On that grid:
 
 - A scored row carries the forecast's q50.
-- A half-hour with no forecast row (outside experiment 666's daylight flag) carries a q50 of zero,
-  as the night does in a served file.
+- A half-hour with no forecast row and the sun below the horizon at its middle
+  (`e00742_export.night_mask`) carries a q50 of zero, as the night does in a served file.
+- A half-hour with no forecast row and the sun above the horizon carries no value, so every knot
+  whose six half-hours include it is dropped.
 - A forecast row that is not scored (it lacks observed power or a climatology) carries no value, so
   every knot whose six half-hours include the row is dropped. Experiment 745 drops a knot that lacks
   observed power in the same way; a forecast row that lacks only a climatology is dropped here and
@@ -37,9 +42,10 @@ experiment 742's scores) rather than by the backtest folder's `series_capacity.p
 valid times before 2026-07-01 enter the grid, as in experiment 745's headline rows.
 """
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Final
 
+import e00742_export as e742_export  # ty: ignore[unresolved-import]
 import numpy as np
 import polars as pl
 from studies.pv_dataset import pv_sites
@@ -52,8 +58,6 @@ BY: Final[list[str]] = ["time_series_id", "nwp_init_time"]
 """The columns that identify one forecast trajectory (one farm and one 00 UTC run)."""
 BATCH_COLUMNS: Final[int] = 6
 """Forecast columns measured per pass, to bound the memory of the window expressions."""
-GRID_MARGIN: Final[timedelta] = timedelta(hours=3)
-"""How far each trajectory's grid reaches before its first and after its last forecast row."""
 
 
 def knot_expressions(*, value: str, by: list[str], suffix: str) -> list[pl.Expr]:
@@ -172,7 +176,7 @@ def sun_up_both_sides(*, knots: pl.DataFrame) -> np.ndarray:
 def full_grid(
     *, forecast_keys: pl.DataFrame, observed: pl.DataFrame, end: datetime
 ) -> pl.DataFrame:
-    """Return every half-hour of each trajectory, with observed power and the forecast-row flag.
+    """Return every half-hour of each trajectory, with observed power and how to fill it.
 
     Args:
         forecast_keys: Every forecast row's `time_series_id`, `nwp_init_time`, and `valid_time`.
@@ -181,18 +185,14 @@ def full_grid(
         end: The grid holds valid times before this instant only.
 
     Returns:
-        One row per half-hour from `GRID_MARGIN` before each trajectory's first forecast row (but
-        after its run) to `GRID_MARGIN` after its last, sorted, with `observed` (null where
-        missing) and `forecast_row`.
+        One row per half-hour from each trajectory's first forecast row to its last, sorted, with
+        `observed` (null where missing), `forecast_row`, and `night_zero` (true on a half-hour
+        without a forecast row whose middle has the sun below the horizon).
     """
-    half_hour = timedelta(minutes=30)
     spans = forecast_keys.group_by(BY).agg(
-        start=pl.max_horizontal(
-            pl.col("valid_time").min() - GRID_MARGIN, pl.col("nwp_init_time").first() + half_hour
-        ),
-        stop=pl.col("valid_time").max() + GRID_MARGIN,
+        start=pl.col("valid_time").min(), stop=pl.col("valid_time").max()
     )
-    return (
+    grid = (
         spans.select(*BY, valid_time=pl.datetime_ranges("start", "stop", interval="30m"))
         .explode("valid_time")
         .filter(pl.col("valid_time") < end)
@@ -206,6 +206,93 @@ def full_grid(
         .with_columns(pl.col("forecast_row").fill_null(value=False))
         .sort(*BY, "valid_time")
     )
+    gaps = np.flatnonzero(~grid["forecast_row"].to_numpy())
+    night_zero = np.zeros(grid.height, dtype=bool)
+    night_zero[gaps] = e742_export.night_mask(frame=grid[gaps.tolist()])
+    return grid.with_columns(night_zero=pl.Series(night_zero))
+
+
+def forecast_frame(
+    *, located: pl.DataFrame, columns: dict[str, np.ndarray], batch: list[str]
+) -> pl.DataFrame:
+    """Return the grid's keys, observed power, and one column `v<i>` per forecast in `batch`.
+
+    Args:
+        located: The grid joined with the scored rows' index `row` (null off the scored rows).
+        columns: Each forecast's q50, aligned with the scored rows.
+        batch: The forecasts to lay on the grid.
+
+    Returns:
+        The frame, with each forecast's q50 on the scored rows, zero where `night_zero`, and null
+        elsewhere.
+    """
+    row = located["row"].fill_null(-1).to_numpy().astype(np.int64)
+    zero = located["night_zero"].to_numpy()
+    return located.select(*BY, "valid_time", "observed").with_columns(
+        **{
+            f"v{i}": pl.Series(
+                np.where(row >= 0, columns[name][np.maximum(row, 0)], np.where(zero, 0.0, np.nan))
+            ).fill_nan(None)
+            for i, name in enumerate(batch)
+        }
+    )
+
+
+def check_grid() -> None:
+    """Raise unless a trajectory that starts and ends in daylight gets no knot touching padding.
+
+    The synthetic trajectory has forecast rows from 09:00 to 15:00 UTC on 2025-06-15 and
+    2025-06-16 at the first solar farm. The grid must run from the first forecast row to the last,
+    and every half-hour of every knot's six that has no forecast row must be night.
+    """
+    site = pv_sites().row(0, named=True)
+    run = datetime(2025, 6, 15, tzinfo=UTC)
+    stamps = [
+        run + timedelta(days=day, hours=9, minutes=30 * k) for day in (0, 1) for k in range(13)
+    ]
+    keys = pl.DataFrame(
+        {
+            "time_series_id": pl.Series([site["time_series_id"]] * len(stamps), dtype=pl.Int64),
+            "nwp_init_time": [run] * len(stamps),
+            "valid_time": stamps,
+        }
+    )
+    every = pl.datetime_range(
+        run, run + timedelta(days=3), interval="30m", eager=True, time_zone="UTC"
+    )
+    observed = pl.DataFrame(
+        {
+            "time_series_id": pl.Series([site["time_series_id"]] * len(every), dtype=pl.Int64),
+            "valid_time": every,
+            "observed": np.full(len(every), 50.0),
+        }
+    )
+    grid = full_grid(forecast_keys=keys, observed=observed, end=run + timedelta(days=30))
+    if grid["valid_time"].min() != stamps[0] or grid["valid_time"].max() != stamps[-1]:
+        msg = "the grid reaches past the trajectory's first or last forecast row"
+        raise AssertionError(msg)
+    located = grid.join(keys.with_row_index("row"), on=[*BY, "valid_time"], how="left")
+    frame = forecast_frame(located=located, columns={"f": np.full(keys.height, 50.0)}, batch=["f"])
+    knots = knot_statistics(frame=frame, by=BY, values={"observed": "_o", "v0": "_0"})
+    if knots.height == 0:
+        msg = "the synthetic trajectory has no knot"
+        raise AssertionError(msg)
+    stencil = knots.select(
+        *BY,
+        valid_time=pl.concat_list(
+            [pl.col("valid_time") + timedelta(minutes=30 * k) for k in range(-2, 4)]
+        ),
+    ).explode("valid_time")
+    touched = stencil.join(grid, on=[*BY, "valid_time"], how="left")
+    padding = touched.filter(~pl.col("forecast_row").fill_null(value=False))
+    if padding.filter(~pl.col("night_zero").fill_null(value=False)).height:
+        msg = "a knot touches a half-hour that is neither a forecast row nor night"
+        raise AssertionError(msg)
+    print(
+        f"selftest: a trajectory starting and ending in daylight gets a grid from its first to its "
+        f"last forecast row, and none of its {knots.height} knots touches padding",
+        flush=True,
+    )
 
 
 def edge_step_excess(
@@ -215,8 +302,8 @@ def edge_step_excess(
 
     Args:
         grid: Every half-hour of each trajectory: `time_series_id`, `nwp_init_time`,
-            `valid_time`, `observed` (points of capacity, null where missing), and `forecast_row`
-            (whether the half-hour has a forecast row).
+            `valid_time`, `observed` (points of capacity, null where missing), `forecast_row`,
+            and `night_zero`, as `full_grid` returns it.
         keys: The scored rows' `time_series_id`, `nwp_init_time`, and `valid_time`.
         columns: Each forecast's q50 in points of capacity, aligned with `keys`.
 
@@ -233,8 +320,6 @@ def edge_step_excess(
     if located["row"].null_count() != located.height - keys.height:
         msg = "some scored rows are missing from the grid"
         raise ValueError(msg)
-    row = located["row"].fill_null(-1).to_numpy().astype(np.int64)
-    forecast_row = located["forecast_row"].to_numpy()
     names = list(columns)
     out: dict[str, dict[str, float]] = {}
     reference: pl.DataFrame | None = None
@@ -242,18 +327,7 @@ def edge_step_excess(
     for start in range(0, len(names), BATCH_COLUMNS):
         batch = names[start : start + BATCH_COLUMNS]
         measured = {"observed": "_o"} | {f"v{i}": f"_{i}" for i in range(len(batch))}
-        frame = located.select(*BY, "valid_time", "observed").with_columns(
-            **{
-                f"v{i}": pl.Series(
-                    np.where(
-                        row >= 0,
-                        columns[name][np.maximum(row, 0)],
-                        np.where(forecast_row, np.nan, 0.0),
-                    )
-                ).fill_nan(None)
-                for i, name in enumerate(batch)
-            }
-        )
+        frame = forecast_frame(located=located, columns=columns, batch=batch)
         knots = knot_statistics(frame=frame, by=BY, values=measured)
         lead = (pl.col("valid_time") - pl.col("nwp_init_time")).dt.total_minutes()
         knots = knots.select(

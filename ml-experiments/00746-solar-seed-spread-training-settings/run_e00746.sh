@@ -23,7 +23,9 @@
 # fit once those lines sum to 6 GPU-process-hours (exit code 8), and this script then stops with
 # code 8. Each phase appends one line (phase, device, start and end in UTC, seconds, peak resident
 # memory in KB, status); a fit phase's line has device GPU-phase (its wall time, both workers),
-# so it does not enter the GPU sum. Any other failed phase exits with code 3. A Python script's own
+# so it does not enter the GPU sum. A fit outside the gate phase refuses to start, and this script
+# stops with code 11, when gate.json is missing, failed, or holds a fingerprint other than the
+# constant run's current one. Any other failed phase exits with code 3. A Python script's own
 # failure exits with code 9 and writes its exception and traceback to <data folder>/failures/.
 # Every Python step runs with one BLAS thread.
 #
@@ -198,6 +200,12 @@ stop_on() {
         echo "$PHASE,$PHASE_DEVICE,$PHASE_START,$(date -u +%Y-%m-%dT%H:%M:%SZ),,,budget" \
             >>"$TIME_LOG"
         exit 8
+    fi
+    if ((status == 11)); then
+        log "run_e00746.sh: a fit refused to start: $DATA_DIR/gate.json is missing, failed, or stale"
+        echo "$PHASE,$PHASE_DEVICE,$PHASE_START,$(date -u +%Y-%m-%dT%H:%M:%SZ),,,no gate" \
+            >>"$TIME_LOG"
+        exit 11
     fi
     if ((status == 10)); then
         log "run_e00746.sh: the reproducibility gate failed; see $DATA_DIR/gate.json"
