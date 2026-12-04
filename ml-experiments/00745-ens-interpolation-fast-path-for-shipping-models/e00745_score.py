@@ -37,10 +37,12 @@ seed terms from `e00745_gate.permutation_terms`: 200 random matched splits of th
 mix holding fifteen PM30 and fifteen IX30 seeds. Per cell, the scale of R_delta and the scale of
 the largest absolute mean signed delta H at one edge clock time are their medians over the splits.
 A split's score is its largest statistic-to-scale ratio over the six cells and two criteria, and
-the multiplier T is the 95th percentile of the scores. The R seed term is T times the R scale, and
-the edge seed term is T times the edge scale. The cell passes when R_delta is at most the R floor
-and that largest edge mean is at most the edge floor, which uses the edge seed term and the largest
-half-width of the edge means' block intervals.
+the multiplier T is the 95th percentile of the scores. A scale whose median is not above zero is
+the median of the absolute values (the visibility floor if that is at most 1e-6), and the report
+names every such cell. The R seed term is T times the R scale, and the edge seed term is T times
+the edge scale. The cell passes when R_delta is at most the R floor and that largest edge mean is
+at most the edge floor, which uses the edge seed term and the largest half-width of the edge means'
+block intervals.
 Before it, the script prints the reported form that gates nothing, PM30's R_edge against 10% of
 C30's plus the floor; after it, the positive control, C30 against IX30 with the same seed terms
 (gates nothing; it should fail in every 3-hourly cell), PM30 against experiment 742's stored
@@ -616,7 +618,9 @@ def step_gate_section(
             f"T = {joint.multiplier:.3f} times the median scales, T the {joint.percentile:g}th "
             f"percentile over {gate.PERMUTATION_SPLITS} random matched splits of {plan.new}'s "
             f"and {plan.reference}'s seeds of the largest statistic-to-scale ratio over cells "
-            f"and criteria ({time.time() - started:.0f} s); scales ({scale_text})"
+            f"and criteria ({time.time() - started:.0f} s); scales ({scale_text}); cells and "
+            f"criteria on a fallback scale (median not above zero): "
+            f"{'; '.join(joint.fallbacks) or 'none'}"
         )
     else:
         seed_text = f"{plan.new}'s seed halves"

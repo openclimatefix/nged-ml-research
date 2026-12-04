@@ -300,6 +300,17 @@ been seen.** Arm IX's root-mean-square step R was already known when decision 5 
   no true difference fails at least one cell in about 5% of splits by construction. The floors keep
   their 0.1 minimum and their block half-widths. The 97.5th percentile would replace the 95th if
   the calibrated family-wise false-fail rate had exceeded about 10%; it did not.
+- **Decision 12b: A fallback scale where a cell's median is not above zero.** Made on 2026-12-04
+  before any fit is scored, after the two-seed scorer smoke test had shown a median R_delta of
+  -0.055 in the q50 cell of the 6-hourly regime. R_delta is signed, so a cell with little seed noise
+  can have a median at or below zero, which would make its ratios meaningless. When a cell's median
+  of a criterion over the splits is at most zero, the scale is the median of the absolute values of
+  that criterion, and when that is at most 1e-6 the scale is the 0.1 visibility floor. The code
+  never raises for a non-positive scale, and the scorer and the calibration print every cell and
+  criterion that used a fallback. A self-test (`e00745_gate.py --calibrate --self-test`) checks the
+  rule.
+  The calibration on the stored five-seed nulls of arms S and I, rerun with the rule, used no
+  fallback scale and gave the same multipliers and false-fail rates as before.
 
 **Example time series plots are part of the write-up, with the example days chosen by a rule
 written now.** The maintainer asked for enough plots that a reader can judge by eye how smooth each

@@ -502,13 +502,15 @@ class JointTerms:
     """The joint threshold: the multiplier T, its percentile, and the per-cell scales and terms.
 
     `scales` holds each cell's median R_Δ (`r`) and median largest edge mean (`edge`) over the
-    splits, and `terms` holds T times each of them.
+    splits, and `terms` holds T times each of them. `fallbacks` names each cell and criterion
+    whose median was not above zero, so that its scale came from `scale_of`'s fallback.
     """
 
     multiplier: float
     percentile: float
     scales: dict[str, SeedTerms]
     terms: dict[str, SeedTerms]
+    fallbacks: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -624,6 +626,27 @@ def percentile_terms(
     return out
 
 
+MINIMUM_SCALE: Final[float] = 1e-6
+
+
+def scale_of(*, values: np.ndarray) -> tuple[float, str | None]:
+    """Return the scale of one criterion in one cell over the splits, and how it was found.
+
+    The scale is the median of `values`. When that median is not above zero (R_Δ is signed, so a
+    cell with little seed noise can have a negative median), the scale is the median of the absolute
+    values, and when that is not above `MINIMUM_SCALE` either, the visibility floor. The second
+    element is None when the median itself was used, else `"median of absolute values"` or
+    `"visibility floor"`.
+    """
+    median = float(np.median(values))
+    if median > 0:
+        return median, None
+    absolute = float(np.median(np.abs(values)))
+    if absolute > MINIMUM_SCALE:
+        return absolute, "median of absolute values"
+    return kinks.VISIBILITY_FLOOR, "visibility floor"
+
+
 def joint_terms(
     *, knots: dict[str, SeedKnots], draws: list[np.ndarray], percentile: float
 ) -> JointTerms:
@@ -632,7 +655,8 @@ def joint_terms(
     For each cell and each criterion (R_Δ, and the largest `|mean ΔH|` at one edge clock time) the
     scale is the median of the statistic over the draws. A draw's score is the largest signed ratio
     of a statistic to its scale over all cells and criteria, and T is the `percentile` of the
-    scores. Each cell's seed terms are T times its scales.
+    scores. Each cell's seed terms are T times its scales. A median that is not above zero takes
+    `scale_of`'s fallback scale, and `fallbacks` of the result names those cells and criteria.
 
     Args:
         knots: Each cell's seeds' jumps.
@@ -640,22 +664,23 @@ def joint_terms(
         percentile: The percentile of the draws' scores that sets T.
 
     Returns:
-        T, its percentile, and each cell's scales and seed terms.
-
-    Raises:
-        ValueError: If a scale is zero or negative, which would break the ratio.
+        T, its percentile, each cell's scales and seed terms, and the fallbacks used.
     """
     stats = {
         key: np.array([split_measures(knots=k, weights=w) for w in draws])
         for key, k in knots.items()
     }
     scales = {}
+    fallbacks: list[str] = []
     for key, values in stats.items():
-        r_scale, edge_scale = np.median(values, axis=0)
-        if r_scale <= 0 or edge_scale <= 0:
-            msg = f"{key}: median R_delta {r_scale:.4g} or median edge mean {edge_scale:.4g} <= 0"
-            raise ValueError(msg)
-        scales[key] = SeedTerms(r=float(r_scale), edge=float(edge_scale))
+        r_scale, r_how = scale_of(values=values[:, 0])
+        edge_scale, edge_how = scale_of(values=values[:, 1])
+        scales[key] = SeedTerms(r=r_scale, edge=edge_scale)
+        fallbacks.extend(
+            f"{key} {criterion}: {how}"
+            for criterion, how in (("R_delta", r_how), ("edge mean", edge_how))
+            if how is not None
+        )
     ratios = np.stack([stats[key] / np.array([scales[key].r, scales[key].edge]) for key in stats])
     multiplier = float(np.percentile(ratios.max(axis=(0, 2)), percentile))
     return JointTerms(
@@ -666,6 +691,7 @@ def joint_terms(
             key: SeedTerms(r=multiplier * s.r, edge=multiplier * s.edge)
             for key, s in scales.items()
         },
+        fallbacks=tuple(fallbacks),
     )
 
 
@@ -1042,6 +1068,7 @@ def calibrate_joint(*, arm: Literal["S", "I"]) -> dict[str, object]:
                 smallest[f"{key} {pattern}"] = height
         out[f"p{percentile:g}"] = {
             "multiplier": joint.multiplier,
+            "fallbacks": list(joint.fallbacks),
             "scales": {key: {"r": t.r, "edge": t.edge} for key, t in joint.scales.items()},
             "terms": {key: {"r": t.r, "edge": t.edge} for key, t in joint.terms.items()},
             "base_floors": floors,
@@ -1060,6 +1087,10 @@ def print_joint(*, arm: str, report: dict[str, object]) -> None:
         print(
             f"-- p{percentile:g}: T {part['multiplier']:.3f}, family-wise false-fail rate "  # ty: ignore[not-subscriptable]
             f"{part['family_wise_false_fail_rate']:.3f}",  # ty: ignore[not-subscriptable]
+            flush=True,
+        )
+        print(
+            f"   fallback scales: {part['fallbacks'] or 'none'}",  # ty: ignore[not-subscriptable]
             flush=True,
         )
         for key, term in part["terms"].items():  # ty: ignore[not-subscriptable]
@@ -1100,13 +1131,34 @@ def main_joint() -> None:
     print(f"wrote {JOINT_REPORT_PATH}", flush=True)
 
 
+def self_test_scale_fallback() -> None:
+    """Check `scale_of` on a positive, a negative, and an all-zero median, and print the outcomes.
+
+    Raises:
+        AssertionError: If a scale or its reason is not the one the rule gives.
+    """
+    positive = scale_of(values=np.array([0.1, 0.2, 0.3]))
+    assert positive == (0.2, None), positive
+    negative = scale_of(values=np.array([-0.3, -0.1, 0.05]))
+    assert negative == (0.1, "median of absolute values"), negative
+    zero = scale_of(values=np.zeros(5))
+    assert zero == (kinks.VISIBILITY_FLOOR, "visibility floor"), zero
+    tiny = scale_of(values=np.full(5, -1e-9))
+    assert tiny == (kinks.VISIBILITY_FLOOR, "visibility floor"), tiny
+    print(f"scale_of self-test passed: {positive}, {negative}, {zero}, {tiny}", flush=True)
+
+
 def main() -> None:
     """Run the calibration on the solar and wind base pairs and write the report."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--calibrate", action="store_true", required=True)
     parser.add_argument("--permutation", action="store_true")
     parser.add_argument("--joint", action="store_true")
+    parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
+    if args.self_test:
+        self_test_scale_fallback()
+        return
     if args.joint:
         main_joint()
         return
