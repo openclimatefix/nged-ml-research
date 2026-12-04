@@ -20,21 +20,34 @@ for solar the sun up 90 minutes before and after the knot):
   intervals); the interval of R_Δ is the signed root of the interval of the mean-square excess.
 
 The floor of a cell, in points of capacity of step height, is the largest of the visibility floor
-(0.1), the half-width of R_Δ's 95% block interval, and R_Δ of the new arm's two seed halves against
-each other. The cell passes when R_Δ is at most the floor and the largest `|mean ΔH|` at one edge
-clock time is at most the floor.
+(0.1), the half-width of R_Δ's 95% block interval, and the seed term: R_Δ between two matched
+mixes, each the seed-weighted mean of one half of the new arm's seeds and one half of the reference
+arm's (for PM30 against IX30, seeds 100 to 114 of both against seeds 115 to 129 of both). Each mix
+holds as many seeds as one arm, and each holds both arms equally, so the difference of the mixes
+has the seed noise of the difference of the arms and none of its systematic part. The cell passes
+when R_Δ is at most the floor and the largest `|mean ΔH|` at one edge clock time is at most the
+floor.
+
+**One-sided step check (wind).** `one_sided_check` asks whether the new arm's own R_edge (its jumps
+against a zero forecast) is at most the reference's own R_edge plus the floor, with the new arm's
+seed halves for the seed term. The paired form counts every corner that a smooth arm removes as a
+difference, because H responds to a corner at half its size, so it cannot tell a removed corner
+from an added step.
 
 **Calibration.** Adding a pattern `h · g(clock time)` to the difference trajectory adds `h · G(k)`
 to every knot's `ΔH`, where `G(k)` is the weighted sum of `g` over the knot's six half-hours with
 the weights of H (5/12, -1/3, -13/12, 13/12, 1/3, -5/12). The calibration therefore needs only each
 cell's count, sum of `ΔH`, and sum of `ΔH²`. It injects four patterns, each in both signs, at
-heights from 0.05 to 1.0 points of capacity, and prints the smallest height at which the gate
+heights from 0.05 to 3.0 points of capacity, and prints the smallest height at which the gate
 fails with the base pair's floor: a bump from 09:00 to 12:00 UTC, a bump from 12:00 to 15:00, a step
-up from 12:00 to the end of the day, and a step up from 15:00. The solar base pair is experiment
-743's arm S (ten seeds) against experiment 742's arm IX, the two arms closest to arm PM30 and arm
-IX that exist before any fit, with arm S's seed halves 0-4 and 5-9 for the floor. The wind base pair
-is a rough proxy: experiment 666's wind seed 0 against the mean of its seeds 1 and 2, with no seed
-halves.
+up from 12:00 to the end of the day, and a step up from 15:00. No stored solar arm has thirty
+seeds, so the matched floor is checked on the largest null pairs the stored seeds allow: experiment
+743's arm S seeds 0-4 against 5-9 and arm I (experiment 742's seeds 0-2 with experiment 743's 3-9)
+seeds 0-4 against 5-9, each with the matched mixes {0, 1, 5, 6, 7} and {2, 3, 4, 8, 9}. Arm S's ten
+seeds against arm I's ten, with the mixes S 0-4 and I 0-4 against S 5-9 and I 5-9, stand for PM30
+against IX30: the two arms differ in the shortwave interpolation, so that pair need not pass. The
+wind check is calibrated in its one-sided form on a rough proxy: experiment 666's wind seed 0
+against the mean of its seeds 1 and 2, with no seed halves.
 
     export DATA_PATH_INTERNAL=<path to the internal data folder>
     PYTHONPATH=ml-experiments/00666-<slug>:ml-experiments/00742-<slug>:ml-experiments/00743-<slug> \
@@ -55,6 +68,7 @@ for _name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
     os.environ.setdefault(_name, "1")
 
 import e00666_common as common
+import e00742_common as e742  # ty: ignore[unresolved-import]
 import e00743_common as e743  # ty: ignore[unresolved-import]
 import e00745_common as paths
 import e00745_export as export
@@ -80,7 +94,8 @@ paths.require_attributes(
             "block_of",
             "signed_root",
         ),
-        e743: ("FIT_DIR", "INPUTS_DIR"),
+        e742: ("inputs_dir",),
+        e743: ("FIT_DIR", "INPUTS_DIR", "arm_i_fit_files"),
     }
 )
 
@@ -98,7 +113,7 @@ H_WEIGHTS: Final[tuple[float, ...]] = (5 / 12, -1 / 3, -13 / 12, 13 / 12, 1 / 3,
 """The weights of H on the half-hours ending at k - 60, k - 30, k, k + 30, k + 60, and k + 90."""
 REGIMES: Final[tuple[str, ...]] = ("3h", "6h")
 KEYS: Final[list[str]] = ["time_series_id", "nwp_init_time", "power_fcst_init_time", "valid_time"]
-REPORT_PATH: Final[Path] = paths.DATA_DIR / "gate_calibration.json"
+REPORT_PATH: Final[Path] = paths.DATA_DIR / "gate_calibration_matched.json"
 SCRIPTS: Final[tuple[Path, ...]] = (
     Path(__file__),
     paths.CODE_DIR / "e00745_kinks.py",
@@ -323,6 +338,104 @@ def paired_gate(
     return out
 
 
+def blend(*, parts: list[tuple[pl.DataFrame, int]]) -> pl.DataFrame:
+    """Return the seed-weighted mean of served forecasts on their shared rows, level by level.
+
+    Each part is a served forecast and the number of seeds it averages, so the result equals the
+    served forecast of all the parts' seeds together wherever every part forecasts the row.
+    """
+    total = sum(n for _, n in parts)
+    joined = parts[0][0].select(
+        *KEYS, **{q: pl.col(q).cast(pl.Float64) * parts[0][1] for q in common.QUANTILES}
+    )
+    for i, (frame, n) in enumerate(parts[1:]):
+        joined = joined.join(
+            frame.select(
+                *KEYS, **{f"{q}_{i}": pl.col(q).cast(pl.Float64) * n for q in common.QUANTILES}
+            ),
+            on=KEYS,
+            how="inner",
+            validate="1:1",
+        ).with_columns(pl.col(q) + pl.col(f"{q}_{i}") for q in common.QUANTILES)
+    return joined.select(*KEYS, *(pl.col(q) / total for q in common.QUANTILES))
+
+
+def one_sided_check(
+    *,
+    new: pl.DataFrame,
+    ref: pl.DataFrame,
+    halves: tuple[pl.DataFrame, pl.DataFrame] | None,
+    solar: bool,
+    label: str,
+) -> dict[str, dict[str, object]]:
+    """Return, per cell, the new arm's own R_edge against the reference's own R_edge plus a floor.
+
+    The floor is the new arm's: the largest of 0.1, the half-width of its own R_edge's block
+    interval, and R_Δ of its two seed halves. Each cell also keeps the new arm's own cell sums, so
+    that the calibration can inject a pattern without recomputing the knots.
+    """
+    zero = new.with_columns(pl.lit(0.0).alias(q) for q in common.QUANTILES)
+    out: dict[str, dict[str, object]] = {}
+    for band in kinks.BANDS:
+        own = difference_knots(new=new, ref=zero, band=band, solar=solar)
+        other = difference_knots(new=ref, ref=zero, band=band, solar=solar)
+        half_knots = (
+            difference_knots(new=halves[0], ref=halves[1], band=band, solar=solar)
+            if halves is not None
+            else None
+        )
+        for regime in REGIMES:
+            cells = cells_of(knots=own, regime=regime)
+            mine = cell_report(
+                cells=cells,
+                halves=cells_of(knots=half_knots, regime=regime)
+                if half_knots is not None
+                else None,
+                name=f"{label} own {band} {regime}",
+            )
+            theirs = cell_report(
+                cells=cells_of(knots=other, regime=regime),
+                halves=None,
+                name=f"{label} ref {band} {regime}",
+            )
+            r_new, r_ref = float(mine["R_delta_edge"]), float(theirs["R_delta_edge"])  # ty: ignore[invalid-argument-type]
+            floor = float(mine["floor"])  # ty: ignore[invalid-argument-type]
+            out[f"{band} {regime}"] = {
+                "R_edge_new": r_new,
+                "R_edge_ref": r_ref,
+                "floor": floor,
+                "passes": r_new <= r_ref + floor,
+                "cells": cells,
+            }
+    return out
+
+
+def calibrate_one_sided(
+    *, new: pl.DataFrame, ref: pl.DataFrame, solar: bool, label: str
+) -> dict[str, object]:
+    """Return the base one-sided check and the smallest injected height at which a cell fails.
+
+    The pattern is added to the new arm's jumps; the reference's R_edge and the floor stay at their
+    base values.
+    """
+    base = one_sided_check(new=new, ref=ref, halves=None, solar=solar, label=label)
+    failing: dict[str, float | None] = {}
+    for key, cell in base.items():
+        cells: Cells = cell.pop("cells")  # ty: ignore[invalid-assignment]
+        limit = float(cell["R_edge_ref"]) + float(cell["floor"])  # ty: ignore[invalid-argument-type]
+        ones = np.ones((1, cells.n.shape[0]))
+        for pattern in PATTERNS:
+            for sign in (1.0, -1.0):
+                first = None
+                for height in HEIGHTS:
+                    injected = inject(cells=cells, pattern=pattern, height=sign * height)
+                    if measures(cells=injected, weights=ones)[0][0] > limit:
+                        first = height
+                        break
+                failing[f"{key} {pattern} {'+' if sign > 0 else '-'}"] = first
+    return {"base": base, "smallest_failing_height": failing}
+
+
 def calibrate(
     *,
     new: pl.DataFrame,
@@ -404,23 +517,30 @@ def print_calibration(*, name: str, report: dict[str, object]) -> None:
         print(f"  {key}: fails at {shown[0]}, resolved at {shown[1]}", flush=True)
 
 
-def solar_base_pair() -> dict[str, pl.DataFrame]:
-    """Return experiment 743's arm S served from seed sets, and experiment 742's arm IX file."""
-    files = sorted(e743.FIT_DIR.glob("refit=*_seed=*.parquet"))
-    flags = export.daylight_flags(folder=e743.INPUTS_DIR, column="daylight")
+def solar_base_pair() -> dict[str, tuple[pl.DataFrame, int]]:
+    """Return served forecasts of seed sets of experiment 743's arm S and of arm I, with counts."""
+    s_files = sorted(e743.FIT_DIR.glob("refit=*_seed=*.parquet"))
+    s_flags = export.daylight_flags(folder=e743.INPUTS_DIR, column="daylight")
+    i_flags = export.daylight_flags(folder=e742.inputs_dir(arm="I"), column="daylight")
 
-    def served(seeds: range) -> pl.DataFrame:
-        chosen = [p for p in files if int(p.stem.split("seed=")[1]) in seeds]
-        return export.served_solar(files=chosen, flags=flags, full_year=True)
+    def served_s(seeds: tuple[int, ...]) -> tuple[pl.DataFrame, int]:
+        chosen = [p for p in s_files if int(p.stem.split("seed=")[1]) in seeds]
+        return export.served_solar(files=chosen, flags=s_flags, full_year=True), len(seeds)
 
-    return {
-        "S10": served(range(10)),
-        "IX": pl.read_parquet(kinks.BACKTEST_DIR / "solar_smooth_weather_inputs.parquet"),
-        "S 0-4": served(range(5)),
-        "S 5-9": served(range(5, 10)),
-        "S 0-2": served(range(3)),
-        "S 3-5": served(range(3, 6)),
+    def served_i(seeds: tuple[int, ...]) -> tuple[pl.DataFrame, int]:
+        chosen = e743.arm_i_fit_files(seeds=list(seeds))
+        return export.served_solar(files=chosen, flags=i_flags, full_year=True), len(seeds)
+
+    sets = {
+        "0-4": (0, 1, 2, 3, 4),
+        "5-9": (5, 6, 7, 8, 9),
+        "mix 1": (0, 1, 5, 6, 7),
+        "mix 2": (2, 3, 4, 8, 9),
+        "0-9": tuple(range(10)),
     }
+    out = {f"S {k}": served_s(v) for k, v in sets.items()}
+    out |= {f"I {k}": served_i(v) for k, v in sets.items()}
+    return out
 
 
 def wind_base_pair() -> tuple[pl.DataFrame, pl.DataFrame]:
@@ -445,36 +565,36 @@ def main() -> None:
         return
     s = solar_base_pair()
     pairs = {
-        "solar: experiment 743's arm S (10 seeds) against arm IX, floor from S's halves": (
-            s["S10"],
-            s["IX"],
-            (s["S 0-4"], s["S 5-9"]),
-            True,
-        ),
-        "solar null pair: arm S seeds 0-4 against seeds 5-9, no seed term": (
-            s["S 0-4"],
-            s["S 5-9"],
-            None,
-            True,
-        ),
-        "solar null pair: arm S seeds 0-2 against seeds 3-5, no seed term": (
-            s["S 0-2"],
-            s["S 3-5"],
-            None,
+        "solar null pair, matched floor: arm S seeds 0-4 against 5-9, mixes {0,1,5,6,7} and "
+        "{2,3,4,8,9}": (s["S 0-4"][0], s["S 5-9"][0], (s["S mix 1"][0], s["S mix 2"][0]), True),
+        "solar null pair, matched floor: arm I seeds 0-4 against 5-9, mixes {0,1,5,6,7} and "
+        "{2,3,4,8,9}": (s["I 0-4"][0], s["I 5-9"][0], (s["I mix 1"][0], s["I mix 2"][0]), True),
+        "solar, matched floor: arm S (10 seeds) against arm I (10 seeds), mixes S 0-4 + I 0-4 "
+        "against S 5-9 + I 5-9": (
+            s["S 0-9"][0],
+            s["I 0-9"][0],
+            (blend(parts=[s["S 0-4"], s["I 0-4"]]), blend(parts=[s["S 5-9"], s["I 5-9"]])),
             True,
         ),
     }
-    wind_new, wind_ref = wind_base_pair()
-    pairs["wind (rough proxy): experiment 666's seed 0 against its seeds 1 and 2"] = (
-        wind_new,
-        wind_ref,
-        None,
-        False,
-    )
     reports = {}
     for name, (new, ref, halves, solar) in pairs.items():
         reports[name] = calibrate(new=new, ref=ref, halves=halves, solar=solar, label=name)
         print_calibration(name=name, report=reports[name])
+    wind_new, wind_ref = wind_base_pair()
+    name = "wind (rough proxy), one-sided check: experiment 666's seed 0 against its seeds 1 and 2"
+    reports[name] = calibrate_one_sided(new=wind_new, ref=wind_ref, solar=False, label=name)
+    print(f"\n== {name} ==", flush=True)
+    for key, cell in reports[name]["base"].items():  # ty: ignore[unresolved-attribute]
+        print(
+            f"{key}: own R_edge {cell['R_edge_new']:+.3f}, reference R_edge "
+            f"{cell['R_edge_ref']:+.3f}, floor {cell['floor']:.3f}, passes {cell['passes']}",
+            flush=True,
+        )
+    print("smallest injected height (points of capacity) at which the check fails:", flush=True)
+    for key, height in reports[name]["smallest_failing_height"].items():  # ty: ignore[unresolved-attribute]
+        shown = f"above {HEIGHTS[-1]:g}" if height is None else f"{height:g}"
+        print(f"  {key}: fails at {shown}", flush=True)
     REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
     REPORT_PATH.write_text(json.dumps(reports, indent=2))
     paths.write_stamp(path=REPORT_PATH, stamp=stamp)

@@ -26,21 +26,25 @@ seeds independently, at two-sided 95%. Solar also reports PMw10 - C30 and PM30 -
 with each arm's seeds drawn independently.
 
 **Verdict, first match:** (a) the step gate fails in a cell not attributed to production's
-shortwave rescale by phase S2 (solar), or the corner gate or the paired step check fails (wind):
+shortwave rescale by phase S2 (solar), or the corner gate or the one-sided step check fails (wind):
 `refuted`; (b) the placebo interval excludes zero: `inconclusive`; (c) L >= M: `refuted`; (d) U >=
 M: `inconclusive`; (e) U < M: `supported`, or `partly supported` when a secondary contrast's lower
 end is at or above its scaled margin. The outcome that rule (c) to (e) alone would give, without
 rule (b), is printed beside it.
 
-**Gates.** The paired step gate is `e00745_gate.paired_gate` (new arm against arm IX for solar and
-against WC20 for wind), with the new arm's two seed halves for the floor's seed term; before it,
-the script prints the reported form that gates nothing, the new arm's R_edge against 10% of the
-control arm's plus the floor, and beside it each disjoint three-seed subset of the new arm against
-the reference, because arm IX has three seeds and the new arm thirty. The wind corner gate reads
+**Gates.** Solar: the paired step gate is `e00745_gate.paired_gate`, PM30 against IX30, with the
+seed term from the matched mixes (PM30's and IX30's seeds 100-114 against both arms' 115-129).
+Before it, the script prints the reported form that gates nothing, PM30's R_edge against 10% of
+C30's plus the floor; after it, PM30 against experiment 742's stored three-seed arm IX file with no
+seed term, and each disjoint three-seed subset of PM30 against that file. Wind: the step check is
+`e00745_gate.one_sided_check`, WS20's own R_edge at most WC20's own R_edge plus WS20's floor in
+every cell; the paired form, with its mean signed delta H at each edge clock time, is printed and
+gates nothing, because H counts a corner that WS20 removes as a step. The wind corner gate reads
 `e00745_kinks`'s corner excess K: WS20's edge excess Ef_K_edge at most 25% of WC20's plus a floor,
 and its largest excess at one stamp at most 25% of WC20's largest plus the floor. The floor, in K
 units, is the largest of 0.1, the half-width of WS20's 95% block interval of Ef_K_edge, and the
-difference in Ef_K_edge between WC20's two seed halves.
+difference in Ef_K_edge between WC20's two seed halves. PM30 - IX30 in overall CRPS is reported with
+a two-sided 95% interval from paired seeds and decides nothing.
 
 **Seed count.** For each k in 1, 3, 5, 10, 20, and for solar 30, the point is the mean CRPS of the
 served k-seed forecast over 20 random subsets of k of the arm's real seeds, drawn without
@@ -146,7 +150,7 @@ PLANS: Final[dict[TechnologyType, Plan]] = {
         new="PM30",
         control="C30",
         seeds=paths.SOLAR_SEEDS,
-        reference="IX",
+        reference="IX30",
         halves=(paths.SOLAR_SEEDS[:15], paths.SOLAR_SEEDS[15:]),
         curve_ks=(1, 3, 5, 10, 20, 30),
     ),
@@ -466,6 +470,27 @@ def kinks_summary(
     return out
 
 
+def print_paired(*, cells: dict[str, dict[str, float | list[float] | bool]]) -> None:
+    """Print each cell of a paired gate: R_Δ, the floor, and the mean signed ΔH at each edge."""
+    for key, cell in cells.items():
+        edges = ", ".join(
+            f"{m // 60:02d}:{m % 60:02d} {v:+.3f} [{lo:+.3f}, {hi:+.3f}]"
+            for m, v, lo, hi in zip(
+                cell["edge_minutes"],  # ty: ignore[invalid-argument-type]
+                cell["edge_mean_dH"],  # ty: ignore[invalid-argument-type]
+                cell["edge_mean_dH_lo"],  # ty: ignore[invalid-argument-type]
+                cell["edge_mean_dH_hi"],  # ty: ignore[invalid-argument-type]
+                strict=True,
+            )
+        )
+        print(
+            f"{key}: R_delta_edge {cell['R_delta_edge']:+.3f} [{cell['R_delta_edge_lo']:+.3f}, "
+            f"{cell['R_delta_edge_hi']:+.3f}]; floor {cell['floor']:.3f} (half-width "
+            f"{cell['half_width']:.3f}, seed term {cell['seed_halves_R']:.3f}); mean signed dH at "
+            f"edges {edges}; passes {cell['passes']}"
+        )
+
+
 def step_gate_section(
     *, technology: TechnologyType, plan: Plan, frames: dict[str, pl.DataFrame], smoke: bool
 ) -> tuple[bool, dict[str, object]]:
@@ -499,35 +524,78 @@ def step_gate_section(
             f"{'below' if float(cell['R_delta_edge']) <= limit else 'above'}"  # ty: ignore[invalid-argument-type]
         )
     reference = frames[plan.reference]
+    if technology == "solar":
+        ref_split = halves_of(arm=plan.reference, plan=plan, smoke=smoke)
+        sizes = (len(split[0]), len(split[1]))
+        ref_sizes = (len(ref_split[0]), len(ref_split[1]))
+        gate_halves = (
+            gate.blend(
+                parts=[
+                    (halves[0], sizes[0]),
+                    (served(arm=plan.reference, seeds=ref_split[0], smoke=smoke), ref_sizes[0]),
+                ]
+            ),
+            gate.blend(
+                parts=[
+                    (halves[1], sizes[1]),
+                    (served(arm=plan.reference, seeds=ref_split[1], smoke=smoke), ref_sizes[1]),
+                ]
+            ),
+        )
+        seed_text = (
+            f"matched mixes: {plan.new} and {plan.reference} seeds {split[0][0]}-{split[0][-1]} "
+            f"against seeds {split[1][0]}-{split[1][-1]} of both"
+        )
+    else:
+        gate_halves = halves
+        seed_text = f"{plan.new}'s seed halves"
     paired = gate.paired_gate(
         new=frames[plan.new],
         ref=reference,
-        halves=halves,
+        halves=gate_halves,
         solar=technology == "solar",
         label="gate",
     )
-    print(f"\n## Paired step gate: {plan.new} against {plan.reference}, on the same knots")
-    for key, cell in paired.items():
-        edges = ", ".join(
-            f"{m // 60:02d}:{m % 60:02d} {v:+.3f} [{lo:+.3f}, {hi:+.3f}]"
-            for m, v, lo, hi in zip(
-                cell["edge_minutes"],  # ty: ignore[invalid-argument-type]
-                cell["edge_mean_dH"],  # ty: ignore[invalid-argument-type]
-                cell["edge_mean_dH_lo"],  # ty: ignore[invalid-argument-type]
-                cell["edge_mean_dH_hi"],  # ty: ignore[invalid-argument-type]
-                strict=True,
+    title = (
+        "Paired step gate"
+        if technology == "solar"
+        else "Paired step check (reported, gates nothing)"
+    )
+    print(
+        f"\n## {title}: {plan.new} against {plan.reference}, on the same knots; seed term "
+        f"from {seed_text}"
+    )
+    print_paired(cells=paired)
+    if technology == "wind":
+        one_sided = gate.one_sided_check(
+            new=frames[plan.new], ref=reference, halves=halves, solar=False, label="one-sided"
+        )
+        print(
+            f"\n## One-sided step check: {plan.new}'s own R_edge at most {plan.reference}'s plus "
+            f"the floor ({plan.new}'s halves for the seed term)"
+        )
+        for key, cell in one_sided.items():
+            cell.pop("cells")
+            print(
+                f"{key}: {plan.new} R_edge {cell['R_edge_new']:+.3f}, {plan.reference} R_edge "
+                f"{cell['R_edge_ref']:+.3f}, floor {cell['floor']:.3f}; passes {cell['passes']}"
             )
-        )
-        print(
-            f"{key}: R_delta_edge {cell['R_delta_edge']:+.3f} [{cell['R_delta_edge_lo']:+.3f}, "
-            f"{cell['R_delta_edge_hi']:+.3f}]; floor {cell['floor']:.3f} (half-width "
-            f"{cell['half_width']:.3f}, seed halves {cell['seed_halves_R']:.3f}); mean dH at "
-            f"edges {edges}; passes {cell['passes']}"
-        )
+        passes = all(bool(c["passes"]) for c in one_sided.values())
+        return passes, {"one_sided": one_sided, "paired_reported": paired, "alone": new_alone}
+    stored = frames["IX"]
+    stored_paired = gate.paired_gate(
+        new=frames[plan.new], ref=stored, halves=None, solar=True, label="stored IX"
+    )
+    print(
+        f"\n## {plan.new} against experiment 742's stored arm IX file (three seeds), no seed term "
+        "(reported, gates nothing)"
+    )
+    print_paired(cells=stored_paired)
     if technology == "solar":
+        reference = stored
         print(
-            f"\n## {plan.new}'s disjoint three-seed subsets against {plan.reference} (arm IX "
-            f"has three seeds, {plan.new} thirty; reported, gates nothing)"
+            f"\n## {plan.new}'s disjoint three-seed subsets against the stored arm IX file (three "
+            f"seeds; reported, gates nothing)"
         )
         fitted = seeds_of(plan.new)
         size = min(3, len(fitted))
@@ -553,7 +621,11 @@ def step_gate_section(
                 high=pl.col("R_delta_edge").max(),
             )
         )
-    return all(bool(c["passes"]) for c in paired.values()), {"paired": paired, "alone": new_alone}
+    return all(bool(c["passes"]) for c in paired.values()), {
+        "paired": paired,
+        "stored_ix": stored_paired,
+        "alone": new_alone,
+    }
 
 
 def corner_gate_section(
@@ -713,7 +785,7 @@ def main() -> None:  # noqa: PLR0912, PLR0915 - one linear report
         (20, 400, 8) if args.smoke else (SEED_DRAWS, RESAMPLES, CURVE_DRAWS)
     )
     started = time.time()
-    arms = (plan.new, plan.control) + (("PMw10",) if technology == "solar" else ())
+    arms = (plan.new, plan.control) + (("PMw10", "IX30") if technology == "solar" else ())
     frames = {arm: served(arm=arm, seeds=seeds_of(arm), smoke=args.smoke) for arm in arms}
     if technology == "solar":
         if args.smoke:
@@ -853,6 +925,24 @@ def main() -> None:  # noqa: PLR0912, PLR0915 - one linear report
             )
             print(f"\n## {a} - {b}, two-sided 95%, seeds drawn independently (decides nothing)")
             print(contrast_table(full=d_full, values=d_values, counts=counts, low=2.5, high=97.5))
+        x_full, x_sums = draw_difference(
+            new=cubes["PM30"],
+            old=cubes["IX30"],
+            scoring=scoring,
+            draws=draws,
+            paired=True,
+            generator=generator,
+        )
+        x_values = resample(
+            full=x_full,
+            sums=x_sums,
+            counts=counts,
+            n_seeds=n,
+            resamples=resamples,
+            generator=generator,
+        )
+        print("\n## PM30 - IX30, two-sided 95%, paired seeds (secondary, decides nothing)")
+        print(contrast_table(full=x_full, values=x_values, counts=counts, low=2.5, high=97.5))
         gate_ok, gate_report = step_gate_section(
             technology=technology, plan=plan, frames=frames, smoke=args.smoke
         )
@@ -897,7 +987,7 @@ def main() -> None:  # noqa: PLR0912, PLR0915 - one linear report
         f"{PROJECTED_SE[technology]:.4f} projected"
     )
 
-    for arm in (plan.new,):
+    for arm in (plan.new, plan.control):
         seed_curve(
             cube=cubes[arm],
             scoring=scoring,

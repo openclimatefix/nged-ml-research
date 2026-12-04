@@ -12,6 +12,9 @@ experiment 666's `fit_network` line for line and records each epoch's losses.
   (sun above the horizon at the midpoint) is True, seeds 100 to 129.
 - **PMw10** trains on arm PM's inputs on the half-hours whose `daylight_window` flag (experiment
   666's rule) is True, seeds 100 to 109.
+- **IX30** trains on experiment 742's stored arm IX inputs (read only; `daylight` is experiment
+  666's window rule), seeds 100 to 129, so that the step gate compares PM30 with a thirty-seed
+  forecast of arm IX's recipe.
 
 A refit trains on rows whose half-hour is before the refit minus one day and whose run is before
 the refit, which the script asserts, and forecasts the runs from the refit to three months later.
@@ -184,7 +187,7 @@ def main() -> None:  # noqa: PLR0915 - one linear driver
     names = sites["site"].to_list()
     for name in names:
         source = inputs / f"{name}.parquet"
-        if not paths.stamp_path(source).exists():
+        if arm.inputs != "IX" and not paths.stamp_path(source).exists():
             msg = f"{source} has no stamp; build it with e00745_solar_inputs.py"
             raise FileNotFoundError(msg)
     frame = load_rows(

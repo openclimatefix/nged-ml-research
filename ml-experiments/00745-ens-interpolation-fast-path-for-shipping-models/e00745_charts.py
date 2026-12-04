@@ -48,11 +48,12 @@ COLOURS: Final[dict[str, str]] = {
     "C30": ocf.DATA_SKY,
     "PM30": ocf.BRAND_ORANGE,
     "PMw10": ocf.DATA_BLUE,
+    "IX30": ocf.DATA_GREEN,
     "WC20": ocf.DATA_SKY,
     "WS20": ocf.BRAND_ORANGE,
 }
 ARMS: Final[dict[str, tuple[str, ...]]] = {
-    "solar": ("C30", "PM30", "PMw10"),
+    "solar": ("C30", "PM30", "PMw10", "IX30"),
     "wind": ("WC20", "WS20"),
 }
 CHART_DIR: Final[Path] = paths.DATA_DIR / "charts"

@@ -45,8 +45,8 @@ BUDGET_EXIT_CODE: Final[int] = 8
 GPU_MEMORY_CAP_GB: Final[float] = 12.0
 """The ML manager's cap on one GPU process's memory."""
 
-type SolarInputType = Literal["C", "PM", "PMS"]
-type SolarArmType = Literal["C30", "PM30", "PMw10"]
+type SolarInputType = Literal["C", "PM", "PMS", "IX"]
+type SolarArmType = Literal["C30", "PM30", "PMw10", "IX30"]
 type WindArmType = Literal["WC20", "WS20"]
 type WindInputType = Literal["WC", "WS"]
 
@@ -69,14 +69,30 @@ SOLAR_ARMS: Final[dict[SolarArmType, SolarArm]] = {
     "C30": SolarArm(inputs="C", seeds=SOLAR_SEEDS, daylight="daylight"),
     "PM30": SolarArm(inputs="PM", seeds=SOLAR_SEEDS, daylight="daylight"),
     "PMw10": SolarArm(inputs="PM", seeds=PMW_SEEDS, daylight="daylight_window"),
+    "IX30": SolarArm(inputs="IX", seeds=SOLAR_SEEDS, daylight="daylight"),
 }
-"""Arm C30's `daylight` is experiment 666's window rule; arm PM's file holds both rules."""
+"""Arms C30's and IX30's `daylight` is experiment 666's window rule; arm PM's file holds both rules.
+
+Arm IX30 refits experiment 742's arm IX recipe with arm PM30's thirty seeds, so that the paired step
+gate compares two thirty-seed forecasts."""
+E742_IX_INPUTS_DIR: Final[Path] = (
+    ML_EXPERIMENTS_DATA_DIR
+    / "00742-solar-backtest-with-interpolated-cloudiness"
+    / "solar_inputs"
+    / "IX"
+)
+"""Experiment 742's stored arm IX inputs, which arm IX30 reads and never writes."""
 
 WIND_ARMS: Final[dict[WindArmType, WindInputType]] = {"WC20": "WC", "WS20": "WS"}
 
 
 def solar_inputs_dir(*, inputs: SolarInputType) -> Path:
-    """Return the folder of one parquet per solar farm holding one input recipe's 18 inputs."""
+    """Return the folder of one parquet per solar farm holding one input recipe's 18 inputs.
+
+    Recipe IX is experiment 742's stored folder, read only; the others are experiment 745's own.
+    """
+    if inputs == "IX":
+        return E742_IX_INPUTS_DIR
     return DATA_DIR / "solar_inputs" / inputs
 
 
