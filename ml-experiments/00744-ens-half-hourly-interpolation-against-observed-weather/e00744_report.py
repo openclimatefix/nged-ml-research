@@ -788,6 +788,76 @@ def require(*, ok: bool, message: str, smoke: bool) -> None:
     print(f"WARNING (smoke): {message}", flush=True)
 
 
+def post_hoc_point_shares(*, errors: pl.DataFrame) -> pl.DataFrame:
+    """Return each candidate's point share of the linear method's error, per truth and regime.
+
+    The share is the candidate's summed absolute error over the linear method's (IN-L), minus 1,
+    on the rows both score; it has no interval. Exploratory: the plan did not ask for it.
+    """
+    keys = [c for c in errors.columns if c not in ("method", "sum_abs", "sum_sq", "n")]
+    rows = []
+    for truth in ("era5", "midas"):
+        for group in ("wind_10m", "dew_point", "temperature"):
+            scope = errors.filter(
+                (pl.col("variant") == "all")
+                & (pl.col("truth") == truth)
+                & (pl.col("group") == group)
+            )
+            reference = scope.filter(pl.col("method") == "IN-L").select(*keys, "sum_abs", "n")
+            for method in ("IN-H", "IN-A", "IN-C"):
+                candidate = scope.filter(pl.col("method") == method).select(*keys, "sum_abs", "n")
+                paired = candidate.join(reference, on=keys, suffix="_ref").filter(
+                    pl.col("n") == pl.col("n_ref")
+                )
+                for regime in ("3-hourly", "6-hourly"):
+                    rows_here = paired.filter(pl.col("regime") == regime)
+                    if rows_here.is_empty():
+                        continue
+                    rows.append(
+                        {
+                            "truth": truth,
+                            "group": group,
+                            "method": method,
+                            "regime": regime,
+                            "share_of_linear": float(rows_here["sum_abs"].sum())
+                            / float(rows_here["sum_abs_ref"].sum())
+                            - 1.0,
+                            "n": int(rows_here["n"].sum()),
+                        }
+                    )
+    return pl.DataFrame(rows)
+
+
+def report_post_hoc(*, errors: pl.DataFrame, test2: dict[str, pl.DataFrame | None]) -> None:
+    """Print the exploratory post hoc numbers that `result.md` quotes; none enters the verdict."""
+    print("Post hoc (exploratory, outside the plan's family and the verdict)")
+    print("Test 1: point share of the linear method's error (IN-L), against ERA5 and MIDAS Open")
+    print(post_hoc_point_shares(errors=errors).sort("group", "method", "regime", "truth"))
+    if test2["errors"] is not None:
+        print(
+            f"Test 2 against ERA5, 10 m wind speed: candidates minus IN-L, {LEVEL:.3f}% intervals"
+        )
+        print(
+            test2_contrasts(
+                errors=test2["errors"],
+                primary={"wind_10m": ("era5",)},
+                block_runs=BLOCK_RUNS,
+                methods={"wind_10m": CANDIDATES["wind_10m"]},
+            ).sort("method", "band")
+        )
+    if test2["bounds"] is not None:
+        shortwave = (
+            test2["bounds"]
+            .filter(pl.col("group") == "shortwave")
+            .group_by("method")
+            .agg(csi_high=pl.col("csi_high").sum(), n_daylight=pl.col("n_daylight").sum())
+            .with_columns(share_percent=100.0 * pl.col("csi_high") / pl.col("n_daylight"))
+        )
+        print("Test 2: real ENS daylight half-hours with a clear-sky index above 1.5, summed over")
+        print("every run and point (a count, no interval)")
+        print(shortwave.sort("method"))
+
+
 def main() -> None:
     """Print every gate, contrast, recipe, and the verdict; write `report.json`."""
     parser = argparse.ArgumentParser()
@@ -1414,6 +1484,7 @@ def main() -> None:
         )
         print("Timing: the best shift applied to the rebuilt series; lateness is its negative")
         print(best_shift.sort("group", "method", "truth", "regime"))
+    report_post_hoc(errors=errors, test2=test2)
     (out / "report.json").write_text(
         json.dumps(
             {

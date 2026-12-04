@@ -153,17 +153,17 @@ shape: (307, 10)
 │ ---    ┆ ---              ┆ ---      ┆ ---             ┆ ---    ┆ ---       ┆ ---   ┆ ---      ┆ ---        ┆ ---       │
 │ str    ┆ str              ┆ str      ┆ str             ┆ str    ┆ str       ┆ i64   ┆ f64      ┆ f64        ┆ f64       │
 ╞════════╪══════════════════╪══════════╪═════════════════╪════════╪═══════════╪═══════╪══════════╪════════════╪═══════════╡
-│ midas  ┆ dew_point        ┆ 6-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 0     ┆ 93233.0  ┆ -0.181316  ┆ 0.122714  │
 │ midas  ┆ dew_point        ┆ 3-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 0     ┆ 93291.0  ┆ -0.15822   ┆ 0.077041  │
+│ midas  ┆ dew_point        ┆ 6-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 0     ┆ 93233.0  ┆ -0.181316  ┆ 0.122714  │
 │ midas  ┆ dew_point        ┆ 3-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 180   ┆ 93270.0  ┆ -0.157404  ┆ 0.077041  │
 │ midas  ┆ dew_point        ┆ 3-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 360   ┆ 93215.0  ┆ -0.244954  ┆ 0.077041  │
 │ midas  ┆ dew_point        ┆ 6-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 360   ┆ 92969.0  ┆ -0.295463  ┆ 0.122714  │
 │ midas  ┆ dew_point        ┆ 6-hourly ┆ unit            ┆ IN-A   ┆ midpoint  ┆ 540   ┆ 92833.0  ┆ -0.162624  ┆ 0.122714  │
 │ midas  ┆ dew_point        ┆ 3-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 540   ┆ 92835.0  ┆ -0.236629  ┆ 0.077041  │
-│ midas  ┆ dew_point        ┆ 6-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 720   ┆ 92646.0  ┆ -0.300309  ┆ 0.122714  │
 │ midas  ┆ dew_point        ┆ 3-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 720   ┆ 92623.0  ┆ -0.246632  ┆ 0.077041  │
-│ midas  ┆ dew_point        ┆ 6-hourly ┆ unit            ┆ IN-A   ┆ midpoint  ┆ 900   ┆ 92771.0  ┆ -0.194064  ┆ 0.122714  │
+│ midas  ┆ dew_point        ┆ 6-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 720   ┆ 92646.0  ┆ -0.300309  ┆ 0.122714  │
 │ midas  ┆ dew_point        ┆ 3-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 900   ┆ 92775.0  ┆ -0.255519  ┆ 0.077041  │
+│ midas  ┆ dew_point        ┆ 6-hourly ┆ unit            ┆ IN-A   ┆ midpoint  ┆ 900   ┆ 92771.0  ┆ -0.194064  ┆ 0.122714  │
 │ midas  ┆ dew_point        ┆ 3-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 1080  ┆ 93143.0  ┆ -0.213404  ┆ 0.077041  │
 │ midas  ┆ dew_point        ┆ 6-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 1080  ┆ 92932.0  ┆ -0.236497  ┆ 0.122714  │
 │ midas  ┆ dew_point        ┆ 3-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 1260  ┆ 93273.0  ┆ -0.161537  ┆ 0.077041  │
@@ -186,10 +186,10 @@ shape: (307, 10)
 │ midas  ┆ dew_point        ┆ 3-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 0     ┆ 93291.0  ┆ -0.168589  ┆ 0.077041  │
 │ midas  ┆ dew_point        ┆ 6-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 0     ┆ 93233.0  ┆ -0.194047  ┆ 0.122714  │
 │ midas  ┆ dew_point        ┆ 3-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 180   ┆ 93270.0  ┆ -0.186992  ┆ 0.077041  │
-│ midas  ┆ dew_point        ┆ 6-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 360   ┆ 92969.0  ┆ -0.320506  ┆ 0.122714  │
 │ midas  ┆ dew_point        ┆ 3-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 360   ┆ 93215.0  ┆ -0.27111   ┆ 0.077041  │
-│ midas  ┆ dew_point        ┆ 3-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 540   ┆ 92835.0  ┆ -0.232805  ┆ 0.077041  │
+│ midas  ┆ dew_point        ┆ 6-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 360   ┆ 92969.0  ┆ -0.320506  ┆ 0.122714  │
 │ midas  ┆ dew_point        ┆ 6-hourly ┆ unit            ┆ IN-H   ┆ midpoint  ┆ 540   ┆ 92833.0  ┆ -0.155661  ┆ 0.122714  │
+│ midas  ┆ dew_point        ┆ 3-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 540   ┆ 92835.0  ┆ -0.232805  ┆ 0.077041  │
 │ midas  ┆ dew_point        ┆ 6-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 720   ┆ 92646.0  ┆ -0.322675  ┆ 0.122714  │
 │ midas  ┆ dew_point        ┆ 3-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 720   ┆ 92623.0  ┆ -0.259271  ┆ 0.077041  │
 │ midas  ┆ dew_point        ┆ 6-hourly ┆ unit            ┆ IN-H   ┆ midpoint  ┆ 900   ┆ 92771.0  ┆ -0.191789  ┆ 0.122714  │
@@ -200,12 +200,12 @@ shape: (307, 10)
 │ midas  ┆ dew_point        ┆ 6-hourly ┆ unit            ┆ IN-L   ┆ midpoint  ┆ 180   ┆ 93262.0  ┆ -0.155175  ┆ 0.122714  │
 │ midas  ┆ dew_point        ┆ 3-hourly ┆ unit            ┆ IN-L   ┆ edge      ┆ 360   ┆ 93215.0  ┆ -0.107566  ┆ 0.077041  │
 │ midas  ┆ dew_point        ┆ 6-hourly ┆ unit            ┆ IN-L   ┆ edge      ┆ 360   ┆ 92969.0  ┆ -0.153863  ┆ 0.122714  │
-│ midas  ┆ dew_point        ┆ 3-hourly ┆ unit            ┆ IN-L   ┆ edge      ┆ 540   ┆ 92835.0  ┆ -0.087755  ┆ 0.077041  │
 │ midas  ┆ dew_point        ┆ 6-hourly ┆ unit            ┆ IN-L   ┆ midpoint  ┆ 540   ┆ 92833.0  ┆ -0.254612  ┆ 0.122714  │
+│ midas  ┆ dew_point        ┆ 3-hourly ┆ unit            ┆ IN-L   ┆ edge      ┆ 540   ┆ 92835.0  ┆ -0.087755  ┆ 0.077041  │
 │ midas  ┆ dew_point        ┆ 3-hourly ┆ unit            ┆ IN-L   ┆ edge      ┆ 720   ┆ 92623.0  ┆ -0.092474  ┆ 0.077041  │
 │ midas  ┆ dew_point        ┆ 6-hourly ┆ unit            ┆ IN-L   ┆ edge      ┆ 720   ┆ 92646.0  ┆ -0.138634  ┆ 0.122714  │
-│ midas  ┆ dew_point        ┆ 3-hourly ┆ unit            ┆ IN-L   ┆ edge      ┆ 900   ┆ 92775.0  ┆ -0.109419  ┆ 0.077041  │
 │ midas  ┆ dew_point        ┆ 6-hourly ┆ unit            ┆ IN-L   ┆ midpoint  ┆ 900   ┆ 92771.0  ┆ -0.254478  ┆ 0.122714  │
+│ midas  ┆ dew_point        ┆ 3-hourly ┆ unit            ┆ IN-L   ┆ edge      ┆ 900   ┆ 92775.0  ┆ -0.109419  ┆ 0.077041  │
 │ midas  ┆ dew_point        ┆ 3-hourly ┆ unit            ┆ IN-L   ┆ edge      ┆ 1080  ┆ 93143.0  ┆ -0.08413   ┆ 0.077041  │
 │ midas  ┆ dew_point        ┆ 6-hourly ┆ unit            ┆ IN-L   ┆ midpoint  ┆ 1260  ┆ 93265.0  ┆ -0.177361  ┆ 0.122714  │
 │ era5   ┆ longwave         ┆ 3-hourly ┆ unit            ┆ LW-L   ┆ midpoint  ┆ 90    ┆ 301653.0 ┆ -1.576637  ┆ 1.174825  │
@@ -223,8 +223,8 @@ shape: (307, 10)
 │ era5   ┆ longwave         ┆ 3-hourly ┆ unit            ┆ LW-P   ┆ midpoint  ┆ 630   ┆ 301653.0 ┆ -3.506653  ┆ 1.174825  │
 │ era5   ┆ longwave         ┆ 3-hourly ┆ unit            ┆ LW-P   ┆ midpoint  ┆ 810   ┆ 301653.0 ┆ -3.262291  ┆ 1.174825  │
 │ era5   ┆ longwave         ┆ 3-hourly ┆ unit            ┆ LW-P   ┆ midpoint  ┆ 990   ┆ 301653.0 ┆ -1.829627  ┆ 1.174825  │
-│ era5   ┆ longwave         ┆ 3-hourly ┆ unit            ┆ LW-P   ┆ edge      ┆ 1080  ┆ 301653.0 ┆ -1.301747  ┆ 1.174825  │
 │ era5   ┆ longwave         ┆ 6-hourly ┆ unit            ┆ LW-P   ┆ edge      ┆ 1080  ┆ 301653.0 ┆ -2.616833  ┆ 1.634367  │
+│ era5   ┆ longwave         ┆ 3-hourly ┆ unit            ┆ LW-P   ┆ edge      ┆ 1080  ┆ 301653.0 ┆ -1.301747  ┆ 1.174825  │
 │ era5   ┆ longwave         ┆ 3-hourly ┆ unit            ┆ LW-P   ┆ midpoint  ┆ 1170  ┆ 301653.0 ┆ -1.994838  ┆ 1.174825  │
 │ era5   ┆ longwave         ┆ 3-hourly ┆ unit            ┆ LW-P   ┆ midpoint  ┆ 1350  ┆ 301653.0 ┆ -2.826543  ┆ 1.174825  │
 │ era5   ┆ longwave         ┆ 3-hourly ┆ unit            ┆ LW-S   ┆ midpoint  ┆ 90    ┆ 301653.0 ┆ -2.39473   ┆ 1.174825  │
@@ -251,19 +251,19 @@ shape: (307, 10)
 │ era5   ┆ precipitation    ┆ 3-hourly ┆ unit            ┆ PR-L   ┆ midpoint  ┆ 1170  ┆ 62592.0  ┆ -0.067948  ┆ 0.033165  │
 │ era5   ┆ precipitation    ┆ 3-hourly ┆ unit            ┆ PR-L   ┆ midpoint  ┆ 1350  ┆ 56703.0  ┆ -0.100489  ┆ 0.033165  │
 │ era5   ┆ precipitation    ┆ 3-hourly ┆ unit            ┆ PR-M   ┆ midpoint  ┆ 90    ┆ 57765.0  ┆ -0.095866  ┆ 0.033165  │
-│ era5   ┆ precipitation    ┆ 6-hourly ┆ unit            ┆ PR-M   ┆ edge      ┆ 360   ┆ 44083.0  ┆ -0.093935  ┆ 0.02999   │
 │ era5   ┆ precipitation    ┆ 3-hourly ┆ unit            ┆ PR-M   ┆ edge      ┆ 360   ┆ 42213.0  ┆ -0.061748  ┆ 0.033165  │
+│ era5   ┆ precipitation    ┆ 6-hourly ┆ unit            ┆ PR-M   ┆ edge      ┆ 360   ┆ 44083.0  ┆ -0.093935  ┆ 0.02999   │
 │ era5   ┆ precipitation    ┆ 3-hourly ┆ unit            ┆ PR-M   ┆ midpoint  ┆ 450   ┆ 72409.0  ┆ -0.057035  ┆ 0.033165  │
 │ era5   ┆ precipitation    ┆ 3-hourly ┆ unit            ┆ PR-M   ┆ midpoint  ┆ 630   ┆ 86019.0  ┆ -0.063821  ┆ 0.033165  │
 │ era5   ┆ precipitation    ┆ 3-hourly ┆ unit            ┆ PR-M   ┆ midpoint  ┆ 810   ┆ 84855.0  ┆ -0.104804  ┆ 0.033165  │
 │ era5   ┆ precipitation    ┆ 3-hourly ┆ unit            ┆ PR-M   ┆ midpoint  ┆ 990   ┆ 68644.0  ┆ -0.081187  ┆ 0.033165  │
-│ era5   ┆ precipitation    ┆ 3-hourly ┆ unit            ┆ PR-M   ┆ edge      ┆ 1080  ┆ 40012.0  ┆ -0.04577   ┆ 0.033165  │
 │ era5   ┆ precipitation    ┆ 6-hourly ┆ unit            ┆ PR-M   ┆ edge      ┆ 1080  ┆ 41036.0  ┆ -0.083224  ┆ 0.02999   │
+│ era5   ┆ precipitation    ┆ 3-hourly ┆ unit            ┆ PR-M   ┆ edge      ┆ 1080  ┆ 40012.0  ┆ -0.04577   ┆ 0.033165  │
 │ era5   ┆ precipitation    ┆ 3-hourly ┆ unit            ┆ PR-M   ┆ midpoint  ┆ 1170  ┆ 62592.0  ┆ -0.062756  ┆ 0.033165  │
 │ era5   ┆ precipitation    ┆ 3-hourly ┆ unit            ┆ PR-M   ┆ midpoint  ┆ 1350  ┆ 56703.0  ┆ -0.089644  ┆ 0.033165  │
 │ era5   ┆ precipitation    ┆ 3-hourly ┆ unit            ┆ PR-P   ┆ midpoint  ┆ 90    ┆ 57765.0  ┆ -0.10422   ┆ 0.033165  │
-│ era5   ┆ precipitation    ┆ 3-hourly ┆ unit            ┆ PR-P   ┆ edge      ┆ 360   ┆ 42213.0  ┆ -0.136388  ┆ 0.033165  │
 │ era5   ┆ precipitation    ┆ 6-hourly ┆ unit            ┆ PR-P   ┆ edge      ┆ 360   ┆ 44083.0  ┆ -0.125186  ┆ 0.02999   │
+│ era5   ┆ precipitation    ┆ 3-hourly ┆ unit            ┆ PR-P   ┆ edge      ┆ 360   ┆ 42213.0  ┆ -0.136388  ┆ 0.033165  │
 │ era5   ┆ precipitation    ┆ 3-hourly ┆ unit            ┆ PR-P   ┆ midpoint  ┆ 450   ┆ 72409.0  ┆ -0.055097  ┆ 0.033165  │
 │ era5   ┆ precipitation    ┆ 3-hourly ┆ unit            ┆ PR-P   ┆ midpoint  ┆ 630   ┆ 86019.0  ┆ -0.068849  ┆ 0.033165  │
 │ era5   ┆ precipitation    ┆ 3-hourly ┆ unit            ┆ PR-P   ┆ midpoint  ┆ 810   ┆ 84855.0  ┆ -0.103425  ┆ 0.033165  │
@@ -278,14 +278,14 @@ shape: (307, 10)
 │ cams   ┆ shortwave        ┆ 3-hourly ┆ unit            ┆ SW-H   ┆ midpoint  ┆ 450   ┆ 55151.0  ┆ -6.525019  ┆ 3.373414  │
 │ cams   ┆ shortwave        ┆ 3-hourly ┆ clear_sky_index ┆ SW-H   ┆ midpoint  ┆ 630   ┆ 44122.0  ┆ -0.059352  ┆ 0.013895  │
 │ cams   ┆ shortwave        ┆ 3-hourly ┆ unit            ┆ SW-H   ┆ midpoint  ┆ 630   ┆ 69804.0  ┆ -26.410141 ┆ 3.373414  │
+│ cams15 ┆ shortwave        ┆ 3-hourly ┆ unit            ┆ SW-H   ┆ midpoint  ┆ 810   ┆ 69804.0  ┆ -4.535897  ┆ 4.463245  │
 │ cams   ┆ shortwave        ┆ 3-hourly ┆ unit            ┆ SW-H   ┆ midpoint  ┆ 810   ┆ 69804.0  ┆ -22.434122 ┆ 3.373414  │
 │ cams   ┆ shortwave        ┆ 3-hourly ┆ clear_sky_index ┆ SW-H   ┆ midpoint  ┆ 810   ┆ 43755.0  ┆ -0.04883   ┆ 0.013895  │
-│ cams15 ┆ shortwave        ┆ 3-hourly ┆ unit            ┆ SW-H   ┆ midpoint  ┆ 810   ┆ 69804.0  ┆ -4.535897  ┆ 4.463245  │
-│ cams   ┆ shortwave        ┆ 3-hourly ┆ clear_sky_index ┆ SW-H   ┆ midpoint  ┆ 990   ┆ 4060.0   ┆ -0.051724  ┆ 0.013895  │
 │ cams   ┆ shortwave        ┆ 3-hourly ┆ unit            ┆ SW-H   ┆ midpoint  ┆ 990   ┆ 54562.0  ┆ -4.87202   ┆ 3.373414  │
+│ cams   ┆ shortwave        ┆ 3-hourly ┆ clear_sky_index ┆ SW-H   ┆ midpoint  ┆ 990   ┆ 4060.0   ┆ -0.051724  ┆ 0.013895  │
 │ cams   ┆ shortwave        ┆ 3-hourly ┆ unit            ┆ SW-H   ┆ edge      ┆ 1080  ┆ 21912.0  ┆ -3.738092  ┆ 3.373414  │
-│ cams   ┆ shortwave        ┆ 6-hourly ┆ unit            ┆ SW-L   ┆ edge      ┆ 360   ┆ 16929.0  ┆ -12.801272 ┆ 4.648376  │
 │ cams   ┆ shortwave        ┆ 3-hourly ┆ unit            ┆ SW-L   ┆ edge      ┆ 360   ┆ 21702.0  ┆ -10.387768 ┆ 3.373414  │
+│ cams   ┆ shortwave        ┆ 6-hourly ┆ unit            ┆ SW-L   ┆ edge      ┆ 360   ┆ 16929.0  ┆ -12.801272 ┆ 4.648376  │
 │ cams   ┆ shortwave        ┆ 3-hourly ┆ unit            ┆ SW-L   ┆ midpoint  ┆ 450   ┆ 55151.0  ┆ -4.960314  ┆ 3.373414  │
 │ cams   ┆ shortwave        ┆ 3-hourly ┆ clear_sky_index ┆ SW-L   ┆ midpoint  ┆ 630   ┆ 44122.0  ┆ -0.042812  ┆ 0.013895  │
 │ cams   ┆ shortwave        ┆ 3-hourly ┆ unit            ┆ SW-L   ┆ midpoint  ┆ 630   ┆ 69804.0  ┆ -21.158607 ┆ 3.373414  │
@@ -296,34 +296,34 @@ shape: (307, 10)
 │ cams   ┆ shortwave        ┆ 3-hourly ┆ unit            ┆ SW-L   ┆ midpoint  ┆ 990   ┆ 54562.0  ┆ -3.718428  ┆ 3.373414  │
 │ cams   ┆ shortwave        ┆ 3-hourly ┆ unit            ┆ SW-P   ┆ midpoint  ┆ 450   ┆ 55151.0  ┆ -11.854285 ┆ 3.373414  │
 │ cams   ┆ shortwave        ┆ 3-hourly ┆ clear_sky_index ┆ SW-P   ┆ midpoint  ┆ 450   ┆ 1128.0   ┆ -0.036602  ┆ 0.013895  │
-│ cams   ┆ shortwave        ┆ 3-hourly ┆ clear_sky_index ┆ SW-P   ┆ midpoint  ┆ 630   ┆ 44122.0  ┆ -0.082393  ┆ 0.013895  │
 │ cams   ┆ shortwave        ┆ 3-hourly ┆ unit            ┆ SW-P   ┆ midpoint  ┆ 630   ┆ 69804.0  ┆ -34.709461 ┆ 3.373414  │
+│ cams   ┆ shortwave        ┆ 3-hourly ┆ clear_sky_index ┆ SW-P   ┆ midpoint  ┆ 630   ┆ 44122.0  ┆ -0.082393  ┆ 0.013895  │
 │ cams   ┆ shortwave        ┆ 3-hourly ┆ clear_sky_index ┆ SW-P   ┆ midpoint  ┆ 810   ┆ 43755.0  ┆ -0.07193   ┆ 0.013895  │
 │ cams15 ┆ shortwave        ┆ 3-hourly ┆ unit            ┆ SW-P   ┆ midpoint  ┆ 810   ┆ 69804.0  ┆ -4.931597  ┆ 4.463245  │
 │ cams   ┆ shortwave        ┆ 3-hourly ┆ unit            ┆ SW-P   ┆ midpoint  ┆ 810   ┆ 69804.0  ┆ -31.264101 ┆ 3.373414  │
-│ cams   ┆ shortwave        ┆ 3-hourly ┆ unit            ┆ SW-P   ┆ midpoint  ┆ 990   ┆ 54562.0  ┆ -5.827662  ┆ 3.373414  │
 │ cams   ┆ shortwave        ┆ 3-hourly ┆ clear_sky_index ┆ SW-P   ┆ midpoint  ┆ 990   ┆ 4060.0   ┆ -0.084481  ┆ 0.013895  │
+│ cams   ┆ shortwave        ┆ 3-hourly ┆ unit            ┆ SW-P   ┆ midpoint  ┆ 990   ┆ 54562.0  ┆ -5.827662  ┆ 3.373414  │
 │ cams   ┆ shortwave        ┆ 3-hourly ┆ unit            ┆ SW-P   ┆ edge      ┆ 1080  ┆ 21912.0  ┆ -5.463217  ┆ 3.373414  │
-│ cams   ┆ shortwave        ┆ 6-hourly ┆ unit            ┆ SW-R   ┆ edge      ┆ 360   ┆ 16929.0  ┆ -15.109871 ┆ 4.648376  │
 │ cams   ┆ shortwave        ┆ 3-hourly ┆ unit            ┆ SW-R   ┆ edge      ┆ 360   ┆ 21702.0  ┆ -7.49962   ┆ 3.373414  │
+│ cams   ┆ shortwave        ┆ 6-hourly ┆ unit            ┆ SW-R   ┆ edge      ┆ 360   ┆ 16929.0  ┆ -15.109871 ┆ 4.648376  │
 │ cams15 ┆ shortwave        ┆ 3-hourly ┆ clear_sky_index ┆ SW-R   ┆ midpoint  ┆ 450   ┆ 21641.0  ┆ -0.014074  ┆ 0.013608  │
 │ cams   ┆ shortwave        ┆ 3-hourly ┆ unit            ┆ SW-R   ┆ midpoint  ┆ 450   ┆ 55151.0  ┆ -3.499643  ┆ 3.373414  │
 │ cams   ┆ shortwave        ┆ 6-hourly ┆ clear_sky_index ┆ SW-R   ┆ midpoint  ┆ 540   ┆ 21641.0  ┆ -0.016558  ┆ 0.016417  │
-│ cams   ┆ shortwave        ┆ 3-hourly ┆ unit            ┆ SW-R   ┆ midpoint  ┆ 630   ┆ 69804.0  ┆ -26.428256 ┆ 3.373414  │
 │ cams   ┆ shortwave        ┆ 3-hourly ┆ clear_sky_index ┆ SW-R   ┆ midpoint  ┆ 630   ┆ 44122.0  ┆ -0.061735  ┆ 0.013895  │
-│ cams15 ┆ shortwave        ┆ 3-hourly ┆ clear_sky_index ┆ SW-R   ┆ midpoint  ┆ 810   ┆ 52926.0  ┆ -0.013913  ┆ 0.013608  │
-│ cams   ┆ shortwave        ┆ 3-hourly ┆ clear_sky_index ┆ SW-R   ┆ midpoint  ┆ 810   ┆ 43755.0  ┆ -0.053212  ┆ 0.013895  │
-│ cams   ┆ shortwave        ┆ 3-hourly ┆ unit            ┆ SW-R   ┆ midpoint  ┆ 810   ┆ 69804.0  ┆ -23.268049 ┆ 3.373414  │
+│ cams   ┆ shortwave        ┆ 3-hourly ┆ unit            ┆ SW-R   ┆ midpoint  ┆ 630   ┆ 69804.0  ┆ -26.428256 ┆ 3.373414  │
 │ cams15 ┆ shortwave        ┆ 3-hourly ┆ unit            ┆ SW-R   ┆ midpoint  ┆ 810   ┆ 69804.0  ┆ -5.955168  ┆ 4.463245  │
+│ cams   ┆ shortwave        ┆ 3-hourly ┆ unit            ┆ SW-R   ┆ midpoint  ┆ 810   ┆ 69804.0  ┆ -23.268049 ┆ 3.373414  │
+│ cams   ┆ shortwave        ┆ 3-hourly ┆ clear_sky_index ┆ SW-R   ┆ midpoint  ┆ 810   ┆ 43755.0  ┆ -0.053212  ┆ 0.013895  │
+│ cams15 ┆ shortwave        ┆ 3-hourly ┆ clear_sky_index ┆ SW-R   ┆ midpoint  ┆ 810   ┆ 52926.0  ┆ -0.013913  ┆ 0.013608  │
 │ cams   ┆ shortwave        ┆ 3-hourly ┆ clear_sky_index ┆ SW-R   ┆ midpoint  ┆ 990   ┆ 4060.0   ┆ -0.060814  ┆ 0.013895  │
 │ cams   ┆ shortwave        ┆ 3-hourly ┆ unit            ┆ SW-R   ┆ edge      ┆ 1080  ┆ 21912.0  ┆ -5.540407  ┆ 3.373414  │
 │ cams   ┆ shortwave        ┆ 6-hourly ┆ unit            ┆ SW-R   ┆ edge      ┆ 1080  ┆ 17207.0  ┆ -5.551014  ┆ 4.648376  │
-│ cams   ┆ shortwave        ┆ 6-hourly ┆ unit            ┆ SW-S   ┆ edge      ┆ 360   ┆ 16929.0  ┆ -13.220555 ┆ 4.648376  │
 │ cams   ┆ shortwave        ┆ 3-hourly ┆ unit            ┆ SW-S   ┆ edge      ┆ 360   ┆ 21702.0  ┆ -10.10884  ┆ 3.373414  │
+│ cams   ┆ shortwave        ┆ 6-hourly ┆ unit            ┆ SW-S   ┆ edge      ┆ 360   ┆ 16929.0  ┆ -13.220555 ┆ 4.648376  │
 │ cams   ┆ shortwave        ┆ 3-hourly ┆ clear_sky_index ┆ SW-S   ┆ midpoint  ┆ 630   ┆ 44122.0  ┆ -0.05276   ┆ 0.013895  │
 │ cams   ┆ shortwave        ┆ 3-hourly ┆ unit            ┆ SW-S   ┆ midpoint  ┆ 630   ┆ 69804.0  ┆ -26.120149 ┆ 3.373414  │
-│ cams   ┆ shortwave        ┆ 3-hourly ┆ clear_sky_index ┆ SW-S   ┆ midpoint  ┆ 810   ┆ 43755.0  ┆ -0.044724  ┆ 0.013895  │
 │ cams   ┆ shortwave        ┆ 3-hourly ┆ unit            ┆ SW-S   ┆ midpoint  ┆ 810   ┆ 69804.0  ┆ -23.182593 ┆ 3.373414  │
+│ cams   ┆ shortwave        ┆ 3-hourly ┆ clear_sky_index ┆ SW-S   ┆ midpoint  ┆ 810   ┆ 43755.0  ┆ -0.044724  ┆ 0.013895  │
 │ cams   ┆ shortwave        ┆ 3-hourly ┆ clear_sky_index ┆ SW-S   ┆ midpoint  ┆ 990   ┆ 4060.0   ┆ -0.050709  ┆ 0.013895  │
 │ cams   ┆ shortwave        ┆ 3-hourly ┆ unit            ┆ SW-S   ┆ edge      ┆ 1080  ┆ 21912.0  ┆ -5.017013  ┆ 3.373414  │
 │ era5   ┆ surface_pressure ┆ 3-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 180   ┆ 301653.0 ┆ -0.102878  ┆ 0.095563  │
@@ -332,14 +332,14 @@ shape: (307, 10)
 │ era5   ┆ surface_pressure ┆ 3-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 1260  ┆ 301653.0 ┆ -0.104488  ┆ 0.095563  │
 │ midas  ┆ temperature      ┆ 3-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 0     ┆ 93884.0  ┆ -0.164602  ┆ 0.137384  │
 │ midas  ┆ temperature      ┆ 3-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 180   ┆ 93869.0  ┆ -0.171072  ┆ 0.137384  │
-│ midas  ┆ temperature      ┆ 6-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 360   ┆ 93609.0  ┆ -0.333695  ┆ 0.245293  │
 │ midas  ┆ temperature      ┆ 3-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 360   ┆ 93824.0  ┆ -0.270272  ┆ 0.137384  │
+│ midas  ┆ temperature      ┆ 6-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 360   ┆ 93609.0  ┆ -0.333695  ┆ 0.245293  │
 │ midas  ┆ temperature      ┆ 3-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 540   ┆ 93480.0  ┆ -0.289497  ┆ 0.137384  │
 │ midas  ┆ temperature      ┆ 6-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 720   ┆ 93324.0  ┆ -0.356037  ┆ 0.245293  │
 │ midas  ┆ temperature      ┆ 3-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 720   ┆ 93307.0  ┆ -0.220376  ┆ 0.137384  │
 │ midas  ┆ temperature      ┆ 3-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 900   ┆ 93438.0  ┆ -0.22178   ┆ 0.137384  │
-│ midas  ┆ temperature      ┆ 3-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 1080  ┆ 93754.0  ┆ -0.23458   ┆ 0.137384  │
 │ midas  ┆ temperature      ┆ 6-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 1080  ┆ 93566.0  ┆ -0.306739  ┆ 0.245293  │
+│ midas  ┆ temperature      ┆ 3-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 1080  ┆ 93754.0  ┆ -0.23458   ┆ 0.137384  │
 │ midas  ┆ temperature      ┆ 3-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 1260  ┆ 93870.0  ┆ -0.140676  ┆ 0.137384  │
 │ midas  ┆ temperature      ┆ 3-hourly ┆ unit            ┆ IN-C   ┆ edge      ┆ 360   ┆ 93824.0  ┆ -0.148496  ┆ 0.137384  │
 │ midas  ┆ temperature      ┆ 6-hourly ┆ unit            ┆ IN-C   ┆ midpoint  ┆ 540   ┆ 93480.0  ┆ -0.257021  ┆ 0.245293  │
@@ -349,18 +349,18 @@ shape: (307, 10)
 │ midas  ┆ temperature      ┆ 6-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 0     ┆ 93836.0  ┆ -0.247753  ┆ 0.245293  │
 │ midas  ┆ temperature      ┆ 3-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 0     ┆ 93884.0  ┆ -0.185355  ┆ 0.137384  │
 │ midas  ┆ temperature      ┆ 3-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 180   ┆ 93869.0  ┆ -0.214718  ┆ 0.137384  │
-│ midas  ┆ temperature      ┆ 3-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 360   ┆ 93824.0  ┆ -0.316136  ┆ 0.137384  │
 │ midas  ┆ temperature      ┆ 6-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 360   ┆ 93609.0  ┆ -0.406582  ┆ 0.245293  │
+│ midas  ┆ temperature      ┆ 3-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 360   ┆ 93824.0  ┆ -0.316136  ┆ 0.137384  │
 │ midas  ┆ temperature      ┆ 3-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 540   ┆ 93480.0  ┆ -0.295142  ┆ 0.137384  │
-│ midas  ┆ temperature      ┆ 3-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 720   ┆ 93307.0  ┆ -0.281686  ┆ 0.137384  │
 │ midas  ┆ temperature      ┆ 6-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 720   ┆ 93324.0  ┆ -0.421019  ┆ 0.245293  │
+│ midas  ┆ temperature      ┆ 3-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 720   ┆ 93307.0  ┆ -0.281686  ┆ 0.137384  │
 │ midas  ┆ temperature      ┆ 3-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 900   ┆ 93438.0  ┆ -0.306239  ┆ 0.137384  │
 │ midas  ┆ temperature      ┆ 6-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 1080  ┆ 93566.0  ┆ -0.369352  ┆ 0.245293  │
 │ midas  ┆ temperature      ┆ 3-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 1080  ┆ 93754.0  ┆ -0.256812  ┆ 0.137384  │
 │ midas  ┆ temperature      ┆ 3-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 1260  ┆ 93870.0  ┆ -0.157564  ┆ 0.137384  │
 │ midas  ┆ temperature      ┆ 6-hourly ┆ unit            ┆ IN-L   ┆ midpoint  ┆ 540   ┆ 93480.0  ┆ -0.374514  ┆ 0.245293  │
-│ era5   ┆ wind_100m        ┆ 6-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 0     ┆ 301653.0 ┆ -0.172329  ┆ 0.157025  │
 │ era5   ┆ wind_100m        ┆ 3-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 0     ┆ 301653.0 ┆ -0.117703  ┆ 0.091462  │
+│ era5   ┆ wind_100m        ┆ 6-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 0     ┆ 301653.0 ┆ -0.172329  ┆ 0.157025  │
 │ era5   ┆ wind_100m        ┆ 3-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 180   ┆ 301653.0 ┆ -0.118453  ┆ 0.091462  │
 │ era5   ┆ wind_100m        ┆ 6-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 360   ┆ 301653.0 ┆ -0.206495  ┆ 0.157025  │
 │ era5   ┆ wind_100m        ┆ 3-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 360   ┆ 301653.0 ┆ -0.156527  ┆ 0.091462  │
@@ -371,95 +371,95 @@ shape: (307, 10)
 │ era5   ┆ wind_100m        ┆ 3-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 900   ┆ 301653.0 ┆ -0.153959  ┆ 0.091462  │
 │ era5   ┆ wind_100m        ┆ 3-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 1080  ┆ 301653.0 ┆ -0.156243  ┆ 0.091462  │
 │ era5   ┆ wind_100m        ┆ 6-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 1080  ┆ 301653.0 ┆ -0.216431  ┆ 0.157025  │
-│ era5   ┆ wind_100m        ┆ 6-hourly ┆ unit            ┆ IN-A   ┆ midpoint  ┆ 1260  ┆ 301653.0 ┆ -0.236239  ┆ 0.157025  │
 │ era5   ┆ wind_100m        ┆ 3-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 1260  ┆ 301653.0 ┆ -0.30433   ┆ 0.091462  │
+│ era5   ┆ wind_100m        ┆ 6-hourly ┆ unit            ┆ IN-A   ┆ midpoint  ┆ 1260  ┆ 301653.0 ┆ -0.236239  ┆ 0.157025  │
 │ era5   ┆ wind_100m        ┆ 3-hourly ┆ unit            ┆ IN-C   ┆ edge      ┆ 360   ┆ 301653.0 ┆ -0.09344   ┆ 0.091462  │
 │ era5   ┆ wind_100m        ┆ 6-hourly ┆ unit            ┆ IN-C   ┆ midpoint  ┆ 540   ┆ 301653.0 ┆ -0.327829  ┆ 0.157025  │
 │ era5   ┆ wind_100m        ┆ 3-hourly ┆ unit            ┆ IN-C   ┆ edge      ┆ 540   ┆ 301653.0 ┆ -0.303158  ┆ 0.091462  │
-│ era5   ┆ wind_100m        ┆ 3-hourly ┆ unit            ┆ IN-C   ┆ edge      ┆ 1260  ┆ 301653.0 ┆ -0.23932   ┆ 0.091462  │
 │ era5   ┆ wind_100m        ┆ 6-hourly ┆ unit            ┆ IN-C   ┆ midpoint  ┆ 1260  ┆ 301653.0 ┆ -0.259849  ┆ 0.157025  │
+│ era5   ┆ wind_100m        ┆ 3-hourly ┆ unit            ┆ IN-C   ┆ edge      ┆ 1260  ┆ 301653.0 ┆ -0.23932   ┆ 0.091462  │
 │ era5   ┆ wind_100m        ┆ 3-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 0     ┆ 301653.0 ┆ -0.137574  ┆ 0.091462  │
 │ era5   ┆ wind_100m        ┆ 6-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 0     ┆ 301653.0 ┆ -0.198895  ┆ 0.157025  │
 │ era5   ┆ wind_100m        ┆ 3-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 180   ┆ 301653.0 ┆ -0.138288  ┆ 0.091462  │
 │ era5   ┆ wind_100m        ┆ 3-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 360   ┆ 301653.0 ┆ -0.176684  ┆ 0.091462  │
 │ era5   ┆ wind_100m        ┆ 6-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 360   ┆ 301653.0 ┆ -0.234139  ┆ 0.157025  │
-│ era5   ┆ wind_100m        ┆ 6-hourly ┆ unit            ┆ IN-H   ┆ midpoint  ┆ 540   ┆ 301653.0 ┆ -0.297205  ┆ 0.157025  │
 │ era5   ┆ wind_100m        ┆ 3-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 540   ┆ 301653.0 ┆ -0.39331   ┆ 0.091462  │
-│ era5   ┆ wind_100m        ┆ 3-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 720   ┆ 301653.0 ┆ -0.185318  ┆ 0.091462  │
+│ era5   ┆ wind_100m        ┆ 6-hourly ┆ unit            ┆ IN-H   ┆ midpoint  ┆ 540   ┆ 301653.0 ┆ -0.297205  ┆ 0.157025  │
 │ era5   ┆ wind_100m        ┆ 6-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 720   ┆ 301653.0 ┆ -0.232252  ┆ 0.157025  │
+│ era5   ┆ wind_100m        ┆ 3-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 720   ┆ 301653.0 ┆ -0.185318  ┆ 0.091462  │
 │ era5   ┆ wind_100m        ┆ 3-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 900   ┆ 301653.0 ┆ -0.178199  ┆ 0.091462  │
-│ era5   ┆ wind_100m        ┆ 3-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 1080  ┆ 301653.0 ┆ -0.179051  ┆ 0.091462  │
 │ era5   ┆ wind_100m        ┆ 6-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 1080  ┆ 301653.0 ┆ -0.243056  ┆ 0.157025  │
-│ era5   ┆ wind_100m        ┆ 6-hourly ┆ unit            ┆ IN-H   ┆ midpoint  ┆ 1260  ┆ 301653.0 ┆ -0.227086  ┆ 0.157025  │
+│ era5   ┆ wind_100m        ┆ 3-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 1080  ┆ 301653.0 ┆ -0.179051  ┆ 0.091462  │
 │ era5   ┆ wind_100m        ┆ 3-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 1260  ┆ 301653.0 ┆ -0.325893  ┆ 0.091462  │
-│ era5   ┆ wind_100m        ┆ 3-hourly ┆ unit            ┆ IN-L   ┆ edge      ┆ 540   ┆ 301653.0 ┆ -0.206655  ┆ 0.091462  │
+│ era5   ┆ wind_100m        ┆ 6-hourly ┆ unit            ┆ IN-H   ┆ midpoint  ┆ 1260  ┆ 301653.0 ┆ -0.227086  ┆ 0.157025  │
 │ era5   ┆ wind_100m        ┆ 6-hourly ┆ unit            ┆ IN-L   ┆ midpoint  ┆ 540   ┆ 301653.0 ┆ -0.375861  ┆ 0.157025  │
+│ era5   ┆ wind_100m        ┆ 3-hourly ┆ unit            ┆ IN-L   ┆ edge      ┆ 540   ┆ 301653.0 ┆ -0.206655  ┆ 0.091462  │
 │ era5   ┆ wind_100m        ┆ 6-hourly ┆ unit            ┆ IN-L   ┆ midpoint  ┆ 900   ┆ 301653.0 ┆ -0.157441  ┆ 0.157025  │
-│ era5   ┆ wind_100m        ┆ 6-hourly ┆ unit            ┆ IN-L   ┆ midpoint  ┆ 1260  ┆ 301653.0 ┆ -0.307782  ┆ 0.157025  │
 │ era5   ┆ wind_100m        ┆ 3-hourly ┆ unit            ┆ IN-L   ┆ edge      ┆ 1260  ┆ 301653.0 ┆ -0.131569  ┆ 0.091462  │
+│ era5   ┆ wind_100m        ┆ 6-hourly ┆ unit            ┆ IN-L   ┆ midpoint  ┆ 1260  ┆ 301653.0 ┆ -0.307782  ┆ 0.157025  │
 │ midas  ┆ wind_10m         ┆ 3-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 0     ┆ 55818.0  ┆ -0.306268  ┆ 0.084691  │
 │ midas  ┆ wind_10m         ┆ 6-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 0     ┆ 55780.0  ┆ -0.327416  ┆ 0.128721  │
-│ midas  ┆ wind_10m         ┆ 6-hourly ┆ unit            ┆ IN-A   ┆ midpoint  ┆ 180   ┆ 55799.0  ┆ -0.223342  ┆ 0.128721  │
 │ midas  ┆ wind_10m         ┆ 3-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 180   ┆ 55805.0  ┆ -0.310031  ┆ 0.084691  │
+│ midas  ┆ wind_10m         ┆ 6-hourly ┆ unit            ┆ IN-A   ┆ midpoint  ┆ 180   ┆ 55799.0  ┆ -0.223342  ┆ 0.128721  │
 │ midas  ┆ wind_10m         ┆ 6-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 360   ┆ 55669.0  ┆ -0.357082  ┆ 0.128721  │
 │ midas  ┆ wind_10m         ┆ 3-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 360   ┆ 55755.0  ┆ -0.345765  ┆ 0.084691  │
-│ midas  ┆ wind_10m         ┆ 3-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 540   ┆ 55613.0  ┆ -0.336964  ┆ 0.084691  │
 │ midas  ┆ wind_10m         ┆ 6-hourly ┆ unit            ┆ IN-A   ┆ midpoint  ┆ 540   ┆ 55612.0  ┆ -0.226882  ┆ 0.128721  │
-│ midas  ┆ wind_10m         ┆ 3-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 720   ┆ 55564.0  ┆ -0.30827   ┆ 0.084691  │
+│ midas  ┆ wind_10m         ┆ 3-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 540   ┆ 55613.0  ┆ -0.336964  ┆ 0.084691  │
 │ midas  ┆ wind_10m         ┆ 6-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 720   ┆ 55562.0  ┆ -0.407425  ┆ 0.128721  │
-│ midas  ┆ wind_10m         ┆ 3-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 900   ┆ 55657.0  ┆ -0.352442  ┆ 0.084691  │
+│ midas  ┆ wind_10m         ┆ 3-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 720   ┆ 55564.0  ┆ -0.30827   ┆ 0.084691  │
 │ midas  ┆ wind_10m         ┆ 6-hourly ┆ unit            ┆ IN-A   ┆ midpoint  ┆ 900   ┆ 55653.0  ┆ -0.264677  ┆ 0.128721  │
+│ midas  ┆ wind_10m         ┆ 3-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 900   ┆ 55657.0  ┆ -0.352442  ┆ 0.084691  │
 │ midas  ┆ wind_10m         ┆ 3-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 1080  ┆ 55786.0  ┆ -0.405258  ┆ 0.084691  │
 │ midas  ┆ wind_10m         ┆ 6-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 1080  ┆ 55666.0  ┆ -0.454373  ┆ 0.128721  │
 │ midas  ┆ wind_10m         ┆ 6-hourly ┆ unit            ┆ IN-A   ┆ midpoint  ┆ 1260  ┆ 55823.0  ┆ -0.202519  ┆ 0.128721  │
 │ midas  ┆ wind_10m         ┆ 3-hourly ┆ unit            ┆ IN-A   ┆ edge      ┆ 1260  ┆ 55831.0  ┆ -0.313373  ┆ 0.084691  │
-│ midas  ┆ wind_10m         ┆ 3-hourly ┆ unit            ┆ IN-C   ┆ edge      ┆ 0     ┆ 55818.0  ┆ -0.222092  ┆ 0.084691  │
 │ midas  ┆ wind_10m         ┆ 6-hourly ┆ unit            ┆ IN-C   ┆ edge      ┆ 0     ┆ 55780.0  ┆ -0.25968   ┆ 0.128721  │
-│ midas  ┆ wind_10m         ┆ 3-hourly ┆ unit            ┆ IN-C   ┆ edge      ┆ 180   ┆ 55805.0  ┆ -0.227267  ┆ 0.084691  │
+│ midas  ┆ wind_10m         ┆ 3-hourly ┆ unit            ┆ IN-C   ┆ edge      ┆ 0     ┆ 55818.0  ┆ -0.222092  ┆ 0.084691  │
 │ midas  ┆ wind_10m         ┆ 6-hourly ┆ unit            ┆ IN-C   ┆ midpoint  ┆ 180   ┆ 55799.0  ┆ -0.238078  ┆ 0.128721  │
-│ midas  ┆ wind_10m         ┆ 6-hourly ┆ unit            ┆ IN-C   ┆ edge      ┆ 360   ┆ 55669.0  ┆ -0.278994  ┆ 0.128721  │
+│ midas  ┆ wind_10m         ┆ 3-hourly ┆ unit            ┆ IN-C   ┆ edge      ┆ 180   ┆ 55805.0  ┆ -0.227267  ┆ 0.084691  │
 │ midas  ┆ wind_10m         ┆ 3-hourly ┆ unit            ┆ IN-C   ┆ edge      ┆ 360   ┆ 55755.0  ┆ -0.24962   ┆ 0.084691  │
+│ midas  ┆ wind_10m         ┆ 6-hourly ┆ unit            ┆ IN-C   ┆ edge      ┆ 360   ┆ 55669.0  ┆ -0.278994  ┆ 0.128721  │
 │ midas  ┆ wind_10m         ┆ 3-hourly ┆ unit            ┆ IN-C   ┆ edge      ┆ 540   ┆ 55613.0  ┆ -0.237156  ┆ 0.084691  │
 │ midas  ┆ wind_10m         ┆ 6-hourly ┆ unit            ┆ IN-C   ┆ midpoint  ┆ 540   ┆ 55612.0  ┆ -0.255967  ┆ 0.128721  │
-│ midas  ┆ wind_10m         ┆ 6-hourly ┆ unit            ┆ IN-C   ┆ edge      ┆ 720   ┆ 55562.0  ┆ -0.301669  ┆ 0.128721  │
 │ midas  ┆ wind_10m         ┆ 3-hourly ┆ unit            ┆ IN-C   ┆ edge      ┆ 720   ┆ 55564.0  ┆ -0.217581  ┆ 0.084691  │
+│ midas  ┆ wind_10m         ┆ 6-hourly ┆ unit            ┆ IN-C   ┆ edge      ┆ 720   ┆ 55562.0  ┆ -0.301669  ┆ 0.128721  │
 │ midas  ┆ wind_10m         ┆ 6-hourly ┆ unit            ┆ IN-C   ┆ midpoint  ┆ 900   ┆ 55653.0  ┆ -0.286895  ┆ 0.128721  │
 │ midas  ┆ wind_10m         ┆ 3-hourly ┆ unit            ┆ IN-C   ┆ edge      ┆ 900   ┆ 55657.0  ┆ -0.25356   ┆ 0.084691  │
 │ midas  ┆ wind_10m         ┆ 6-hourly ┆ unit            ┆ IN-C   ┆ edge      ┆ 1080  ┆ 55666.0  ┆ -0.365049  ┆ 0.128721  │
 │ midas  ┆ wind_10m         ┆ 3-hourly ┆ unit            ┆ IN-C   ┆ edge      ┆ 1080  ┆ 55786.0  ┆ -0.30031   ┆ 0.084691  │
-│ midas  ┆ wind_10m         ┆ 6-hourly ┆ unit            ┆ IN-C   ┆ midpoint  ┆ 1260  ┆ 55823.0  ┆ -0.225791  ┆ 0.128721  │
 │ midas  ┆ wind_10m         ┆ 3-hourly ┆ unit            ┆ IN-C   ┆ edge      ┆ 1260  ┆ 55831.0  ┆ -0.214791  ┆ 0.084691  │
+│ midas  ┆ wind_10m         ┆ 6-hourly ┆ unit            ┆ IN-C   ┆ midpoint  ┆ 1260  ┆ 55823.0  ┆ -0.225791  ┆ 0.128721  │
 │ midas  ┆ wind_10m         ┆ 6-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 0     ┆ 55780.0  ┆ -0.353703  ┆ 0.128721  │
 │ midas  ┆ wind_10m         ┆ 3-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 0     ┆ 55818.0  ┆ -0.326686  ┆ 0.084691  │
-│ midas  ┆ wind_10m         ┆ 3-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 180   ┆ 55805.0  ┆ -0.331682  ┆ 0.084691  │
 │ midas  ┆ wind_10m         ┆ 6-hourly ┆ unit            ┆ IN-H   ┆ midpoint  ┆ 180   ┆ 55799.0  ┆ -0.218485  ┆ 0.128721  │
-│ midas  ┆ wind_10m         ┆ 3-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 360   ┆ 55755.0  ┆ -0.368754  ┆ 0.084691  │
+│ midas  ┆ wind_10m         ┆ 3-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 180   ┆ 55805.0  ┆ -0.331682  ┆ 0.084691  │
 │ midas  ┆ wind_10m         ┆ 6-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 360   ┆ 55669.0  ┆ -0.381217  ┆ 0.128721  │
-│ midas  ┆ wind_10m         ┆ 3-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 540   ┆ 55613.0  ┆ -0.361426  ┆ 0.084691  │
+│ midas  ┆ wind_10m         ┆ 3-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 360   ┆ 55755.0  ┆ -0.368754  ┆ 0.084691  │
 │ midas  ┆ wind_10m         ┆ 6-hourly ┆ unit            ┆ IN-H   ┆ midpoint  ┆ 540   ┆ 55612.0  ┆ -0.216391  ┆ 0.128721  │
+│ midas  ┆ wind_10m         ┆ 3-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 540   ┆ 55613.0  ┆ -0.361426  ┆ 0.084691  │
 │ midas  ┆ wind_10m         ┆ 6-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 720   ┆ 55562.0  ┆ -0.436305  ┆ 0.128721  │
 │ midas  ┆ wind_10m         ┆ 3-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 720   ┆ 55564.0  ┆ -0.340325  ┆ 0.084691  │
 │ midas  ┆ wind_10m         ┆ 3-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 900   ┆ 55657.0  ┆ -0.384526  ┆ 0.084691  │
 │ midas  ┆ wind_10m         ┆ 6-hourly ┆ unit            ┆ IN-H   ┆ midpoint  ┆ 900   ┆ 55653.0  ┆ -0.259159  ┆ 0.128721  │
-│ midas  ┆ wind_10m         ┆ 3-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 1080  ┆ 55786.0  ┆ -0.431169  ┆ 0.084691  │
 │ midas  ┆ wind_10m         ┆ 6-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 1080  ┆ 55666.0  ┆ -0.480394  ┆ 0.128721  │
-│ midas  ┆ wind_10m         ┆ 6-hourly ┆ unit            ┆ IN-H   ┆ midpoint  ┆ 1260  ┆ 55823.0  ┆ -0.191419  ┆ 0.128721  │
+│ midas  ┆ wind_10m         ┆ 3-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 1080  ┆ 55786.0  ┆ -0.431169  ┆ 0.084691  │
 │ midas  ┆ wind_10m         ┆ 3-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 1260  ┆ 55831.0  ┆ -0.335252  ┆ 0.084691  │
-│ midas  ┆ wind_10m         ┆ 3-hourly ┆ unit            ┆ IN-L   ┆ edge      ┆ 0     ┆ 55818.0  ┆ -0.128572  ┆ 0.084691  │
+│ midas  ┆ wind_10m         ┆ 6-hourly ┆ unit            ┆ IN-H   ┆ midpoint  ┆ 1260  ┆ 55823.0  ┆ -0.191419  ┆ 0.128721  │
 │ midas  ┆ wind_10m         ┆ 6-hourly ┆ unit            ┆ IN-L   ┆ edge      ┆ 0     ┆ 55780.0  ┆ -0.173223  ┆ 0.128721  │
+│ midas  ┆ wind_10m         ┆ 3-hourly ┆ unit            ┆ IN-L   ┆ edge      ┆ 0     ┆ 55818.0  ┆ -0.128572  ┆ 0.084691  │
 │ midas  ┆ wind_10m         ┆ 6-hourly ┆ unit            ┆ IN-L   ┆ midpoint  ┆ 180   ┆ 55799.0  ┆ -0.281687  ┆ 0.128721  │
 │ midas  ┆ wind_10m         ┆ 3-hourly ┆ unit            ┆ IN-L   ┆ edge      ┆ 180   ┆ 55805.0  ┆ -0.137301  ┆ 0.084691  │
 │ midas  ┆ wind_10m         ┆ 3-hourly ┆ unit            ┆ IN-L   ┆ edge      ┆ 360   ┆ 55755.0  ┆ -0.153599  ┆ 0.084691  │
 │ midas  ┆ wind_10m         ┆ 6-hourly ┆ unit            ┆ IN-L   ┆ edge      ┆ 360   ┆ 55669.0  ┆ -0.194156  ┆ 0.128721  │
-│ midas  ┆ wind_10m         ┆ 3-hourly ┆ unit            ┆ IN-L   ┆ edge      ┆ 540   ┆ 55613.0  ┆ -0.128503  ┆ 0.084691  │
 │ midas  ┆ wind_10m         ┆ 6-hourly ┆ unit            ┆ IN-L   ┆ midpoint  ┆ 540   ┆ 55612.0  ┆ -0.325285  ┆ 0.128721  │
+│ midas  ┆ wind_10m         ┆ 3-hourly ┆ unit            ┆ IN-L   ┆ edge      ┆ 540   ┆ 55613.0  ┆ -0.128503  ┆ 0.084691  │
 │ midas  ┆ wind_10m         ┆ 6-hourly ┆ unit            ┆ IN-L   ┆ edge      ┆ 720   ┆ 55562.0  ┆ -0.151762  ┆ 0.128721  │
-│ midas  ┆ wind_10m         ┆ 6-hourly ┆ unit            ┆ IN-L   ┆ midpoint  ┆ 900   ┆ 55653.0  ┆ -0.353202  ┆ 0.128721  │
 │ midas  ┆ wind_10m         ┆ 3-hourly ┆ unit            ┆ IN-L   ┆ edge      ┆ 900   ┆ 55657.0  ┆ -0.120012  ┆ 0.084691  │
-│ midas  ┆ wind_10m         ┆ 6-hourly ┆ unit            ┆ IN-L   ┆ edge      ┆ 1080  ┆ 55666.0  ┆ -0.256158  ┆ 0.128721  │
+│ midas  ┆ wind_10m         ┆ 6-hourly ┆ unit            ┆ IN-L   ┆ midpoint  ┆ 900   ┆ 55653.0  ┆ -0.353202  ┆ 0.128721  │
 │ midas  ┆ wind_10m         ┆ 3-hourly ┆ unit            ┆ IN-L   ┆ edge      ┆ 1080  ┆ 55786.0  ┆ -0.176961  ┆ 0.084691  │
-│ midas  ┆ wind_10m         ┆ 6-hourly ┆ unit            ┆ IN-L   ┆ midpoint  ┆ 1260  ┆ 55823.0  ┆ -0.27946   ┆ 0.128721  │
+│ midas  ┆ wind_10m         ┆ 6-hourly ┆ unit            ┆ IN-L   ┆ edge      ┆ 1080  ┆ 55666.0  ┆ -0.256158  ┆ 0.128721  │
 │ midas  ┆ wind_10m         ┆ 3-hourly ┆ unit            ┆ IN-L   ┆ edge      ┆ 1260  ┆ 55831.0  ┆ -0.113417  ┆ 0.084691  │
+│ midas  ┆ wind_10m         ┆ 6-hourly ┆ unit            ┆ IN-L   ┆ midpoint  ┆ 1260  ┆ 55823.0  ┆ -0.27946   ┆ 0.128721  │
 └────────┴──────────────────┴──────────┴─────────────────┴────────┴───────────┴───────┴──────────┴────────────┴───────────┘
 Test 2 shape: (78, 7)
 ┌──────────────────┬─────────────────┬────────┬───────────┬───────┬───────────────┬────────────┐
@@ -583,26 +583,26 @@ shape: (80, 10)
 │ sd     ┆ precipitation ┆ 3-hourly ┆ unit            ┆ PR-L   ┆ midpoint  ┆ 1170  ┆ 6485.0  ┆ -0.01839  ┆ 0.011357  │
 │ sd     ┆ precipitation ┆ 3-hourly ┆ unit            ┆ PR-L   ┆ midpoint  ┆ 1350  ┆ 6352.0  ┆ -0.021749 ┆ 0.011357  │
 │ sd     ┆ precipitation ┆ 3-hourly ┆ unit            ┆ PR-M   ┆ midpoint  ┆ 90    ┆ 5280.0  ┆ -0.011707 ┆ 0.011357  │
-│ sd     ┆ shortwave     ┆ 3-hourly ┆ clear_sky_index ┆ SW-H   ┆ midpoint  ┆ 630   ┆ 18074.0 ┆ -0.002361 ┆ 0.002223  │
 │ sd     ┆ shortwave     ┆ 3-hourly ┆ unit            ┆ SW-H   ┆ midpoint  ┆ 630   ┆ 22506.0 ┆ -0.825462 ┆ 0.564505  │
-│ mean   ┆ shortwave     ┆ 3-hourly ┆ unit            ┆ SW-H   ┆ edge      ┆ 720   ┆ 22506.0 ┆ -1.943561 ┆ 1.917467  │
+│ sd     ┆ shortwave     ┆ 3-hourly ┆ clear_sky_index ┆ SW-H   ┆ midpoint  ┆ 630   ┆ 18074.0 ┆ -0.002361 ┆ 0.002223  │
 │ sd     ┆ shortwave     ┆ 6-hourly ┆ unit            ┆ SW-H   ┆ edge      ┆ 720   ┆ 33759.0 ┆ -0.626389 ┆ 0.341383  │
+│ mean   ┆ shortwave     ┆ 3-hourly ┆ unit            ┆ SW-H   ┆ edge      ┆ 720   ┆ 22506.0 ┆ -1.943561 ┆ 1.917467  │
 │ mean   ┆ shortwave     ┆ 6-hourly ┆ unit            ┆ SW-H   ┆ edge      ┆ 720   ┆ 33759.0 ┆ -4.06171  ┆ 1.291501  │
-│ sd     ┆ shortwave     ┆ 3-hourly ┆ unit            ┆ SW-H   ┆ midpoint  ┆ 810   ┆ 22506.0 ┆ -0.785267 ┆ 0.564505  │
 │ sd     ┆ shortwave     ┆ 3-hourly ┆ clear_sky_index ┆ SW-H   ┆ midpoint  ┆ 810   ┆ 17955.0 ┆ -0.00242  ┆ 0.002223  │
+│ sd     ┆ shortwave     ┆ 3-hourly ┆ unit            ┆ SW-H   ┆ midpoint  ┆ 810   ┆ 22506.0 ┆ -0.785267 ┆ 0.564505  │
 │ sd     ┆ shortwave     ┆ 3-hourly ┆ clear_sky_index ┆ SW-L   ┆ midpoint  ┆ 450   ┆ 8793.0  ┆ -0.003736 ┆ 0.002223  │
 │ sd     ┆ shortwave     ┆ 3-hourly ┆ clear_sky_index ┆ SW-L   ┆ midpoint  ┆ 630   ┆ 18074.0 ┆ -0.003812 ┆ 0.002223  │
 │ sd     ┆ shortwave     ┆ 3-hourly ┆ unit            ┆ SW-L   ┆ midpoint  ┆ 630   ┆ 22506.0 ┆ -1.569986 ┆ 0.564505  │
-│ sd     ┆ shortwave     ┆ 6-hourly ┆ unit            ┆ SW-L   ┆ edge      ┆ 720   ┆ 33759.0 ┆ -0.684087 ┆ 0.341383  │
 │ mean   ┆ shortwave     ┆ 6-hourly ┆ unit            ┆ SW-L   ┆ edge      ┆ 720   ┆ 33759.0 ┆ -4.31859  ┆ 1.291501  │
+│ sd     ┆ shortwave     ┆ 6-hourly ┆ unit            ┆ SW-L   ┆ edge      ┆ 720   ┆ 33759.0 ┆ -0.684087 ┆ 0.341383  │
 │ mean   ┆ shortwave     ┆ 3-hourly ┆ unit            ┆ SW-L   ┆ edge      ┆ 720   ┆ 22506.0 ┆ -2.705595 ┆ 1.917467  │
 │ sd     ┆ shortwave     ┆ 3-hourly ┆ unit            ┆ SW-L   ┆ midpoint  ┆ 810   ┆ 22506.0 ┆ -1.695846 ┆ 0.564505  │
 │ sd     ┆ shortwave     ┆ 3-hourly ┆ clear_sky_index ┆ SW-L   ┆ midpoint  ┆ 810   ┆ 17955.0 ┆ -0.003834 ┆ 0.002223  │
 │ sd     ┆ shortwave     ┆ 3-hourly ┆ clear_sky_index ┆ SW-L   ┆ midpoint  ┆ 990   ┆ 8801.0  ┆ -0.003373 ┆ 0.002223  │
 │ sd     ┆ shortwave     ┆ 6-hourly ┆ unit            ┆ SW-P   ┆ edge      ┆ 360   ┆ 10899.0 ┆ -2.645076 ┆ 0.341383  │
 │ sd     ┆ shortwave     ┆ 3-hourly ┆ clear_sky_index ┆ SW-P   ┆ midpoint  ┆ 450   ┆ 8793.0  ┆ -0.004619 ┆ 0.002223  │
-│ sd     ┆ shortwave     ┆ 3-hourly ┆ unit            ┆ SW-P   ┆ midpoint  ┆ 630   ┆ 22506.0 ┆ -1.9433   ┆ 0.564505  │
 │ sd     ┆ shortwave     ┆ 3-hourly ┆ clear_sky_index ┆ SW-P   ┆ midpoint  ┆ 630   ┆ 18074.0 ┆ -0.005104 ┆ 0.002223  │
+│ sd     ┆ shortwave     ┆ 3-hourly ┆ unit            ┆ SW-P   ┆ midpoint  ┆ 630   ┆ 22506.0 ┆ -1.9433   ┆ 0.564505  │
 │ sd     ┆ shortwave     ┆ 3-hourly ┆ clear_sky_index ┆ SW-P   ┆ midpoint  ┆ 810   ┆ 17955.0 ┆ -0.004975 ┆ 0.002223  │
 │ sd     ┆ shortwave     ┆ 3-hourly ┆ unit            ┆ SW-P   ┆ midpoint  ┆ 810   ┆ 22506.0 ┆ -2.03307  ┆ 0.564505  │
 │ sd     ┆ shortwave     ┆ 3-hourly ┆ clear_sky_index ┆ SW-P   ┆ midpoint  ┆ 990   ┆ 8801.0  ┆ -0.004504 ┆ 0.002223  │
@@ -621,17 +621,17 @@ shape: (80, 10)
 │ sd     ┆ temperature   ┆ 3-hourly ┆ unit            ┆ IN-L   ┆ edge      ┆ 900   ┆ 22506.0 ┆ -0.025321 ┆ 0.017397  │
 │ mean   ┆ wind_100m     ┆ 6-hourly ┆ unit            ┆ IN-L   ┆ edge      ┆ 0     ┆ 30008.0 ┆ -0.060555 ┆ 0.041804  │
 │ sd     ┆ wind_100m     ┆ 3-hourly ┆ unit            ┆ IN-L   ┆ edge      ┆ 540   ┆ 22506.0 ┆ -0.022715 ┆ 0.021774  │
-│ sd     ┆ wind_100m     ┆ 6-hourly ┆ unit            ┆ IN-L   ┆ edge      ┆ 720   ┆ 33759.0 ┆ -0.036771 ┆ 0.034252  │
 │ sd     ┆ wind_100m     ┆ 3-hourly ┆ unit            ┆ IN-L   ┆ edge      ┆ 720   ┆ 22506.0 ┆ -0.025138 ┆ 0.021774  │
+│ sd     ┆ wind_100m     ┆ 6-hourly ┆ unit            ┆ IN-L   ┆ edge      ┆ 720   ┆ 33759.0 ┆ -0.036771 ┆ 0.034252  │
 │ mean   ┆ wind_100m     ┆ 6-hourly ┆ unit            ┆ IN-L   ┆ edge      ┆ 720   ┆ 33759.0 ┆ -0.042223 ┆ 0.041804  │
 │ sd     ┆ wind_100m     ┆ 3-hourly ┆ unit            ┆ IN-L   ┆ edge      ┆ 900   ┆ 22506.0 ┆ -0.02549  ┆ 0.021774  │
-│ mean   ┆ wind_100m     ┆ 6-hourly ┆ unit            ┆ IN-L   ┆ edge      ┆ 1080  ┆ 33759.0 ┆ -0.06226  ┆ 0.041804  │
 │ sd     ┆ wind_100m     ┆ 3-hourly ┆ unit            ┆ IN-L   ┆ edge      ┆ 1080  ┆ 22506.0 ┆ -0.024086 ┆ 0.021774  │
+│ mean   ┆ wind_100m     ┆ 6-hourly ┆ unit            ┆ IN-L   ┆ edge      ┆ 1080  ┆ 33759.0 ┆ -0.06226  ┆ 0.041804  │
 │ sd     ┆ wind_100m     ┆ 3-hourly ┆ unit            ┆ IN-L   ┆ edge      ┆ 1260  ┆ 22506.0 ┆ -0.022719 ┆ 0.021774  │
 │ sd     ┆ wind_10m      ┆ 3-hourly ┆ unit            ┆ IN-H   ┆ edge      ┆ 900   ┆ 22506.0 ┆ -0.015884 ┆ 0.015718  │
-│ mean   ┆ wind_10m      ┆ 6-hourly ┆ unit            ┆ IN-L   ┆ edge      ┆ 720   ┆ 33759.0 ┆ -0.086192 ┆ 0.05911   │
-│ sd     ┆ wind_10m      ┆ 3-hourly ┆ unit            ┆ IN-L   ┆ edge      ┆ 720   ┆ 22506.0 ┆ -0.017843 ┆ 0.015718  │
 │ sd     ┆ wind_10m      ┆ 6-hourly ┆ unit            ┆ IN-L   ┆ edge      ┆ 720   ┆ 33759.0 ┆ -0.028245 ┆ 0.025201  │
+│ sd     ┆ wind_10m      ┆ 3-hourly ┆ unit            ┆ IN-L   ┆ edge      ┆ 720   ┆ 22506.0 ┆ -0.017843 ┆ 0.015718  │
+│ mean   ┆ wind_10m      ┆ 6-hourly ┆ unit            ┆ IN-L   ┆ edge      ┆ 720   ┆ 33759.0 ┆ -0.086192 ┆ 0.05911   │
 │ sd     ┆ wind_10m      ┆ 3-hourly ┆ unit            ┆ IN-L   ┆ edge      ┆ 900   ┆ 22506.0 ┆ -0.018529 ┆ 0.015718  │
 │ sd     ┆ wind_10m      ┆ 3-hourly ┆ unit            ┆ IN-L   ┆ edge      ┆ 1080  ┆ 22506.0 ┆ -0.01634  ┆ 0.015718  │
 │ sd     ┆ wind_10m      ┆ 3-hourly ┆ unit            ┆ IN-L   ┆ edge      ┆ 1260  ┆ 22506.0 ┆ -0.016533 ┆ 0.015718  │
@@ -1193,55 +1193,55 @@ Test 2: mean absolute error by lead band as a share of production's (0-12 h is t
 first step from lead 0)
 shape: (45, 9)
 ┌──────────────────┬───────┬────────┬───────────┬───────────┬───────────┬───────────┬───────────┬───────────┐
-│ group            ┆ truth ┆ method ┆ 84-144    ┆ 36-84     ┆ 12-36     ┆ 240-360   ┆ 144-240   ┆ 0-12      │
+│ group            ┆ truth ┆ method ┆ 144-240   ┆ 0-12      ┆ 12-36     ┆ 240-360   ┆ 84-144    ┆ 36-84     │
 │ ---              ┆ ---   ┆ ---    ┆ ---       ┆ ---       ┆ ---       ┆ ---       ┆ ---       ┆ ---       │
 │ str              ┆ str   ┆ str    ┆ f64       ┆ f64       ┆ f64       ┆ f64       ┆ f64       ┆ f64       │
 ╞══════════════════╪═══════╪════════╪═══════════╪═══════════╪═══════════╪═══════════╪═══════════╪═══════════╡
-│ dew_point        ┆ era5  ┆ IN-A   ┆ 0.000045  ┆ 0.000021  ┆ 0.002015  ┆ 0.000284  ┆ -0.000228 ┆ 0.001584  │
-│ dew_point        ┆ era5  ┆ IN-C   ┆ 0.000131  ┆ 0.000866  ┆ 0.006444  ┆ 0.000783  ┆ 0.000429  ┆ 0.0066    │
-│ dew_point        ┆ era5  ┆ IN-H   ┆ 0.000303  ┆ 0.000171  ┆ 0.002258  ┆ 0.000077  ┆ -0.000209 ┆ 0.002896  │
+│ dew_point        ┆ era5  ┆ IN-A   ┆ -0.000228 ┆ 0.001584  ┆ 0.002015  ┆ 0.000284  ┆ 0.000045  ┆ 0.000021  │
+│ dew_point        ┆ era5  ┆ IN-C   ┆ 0.000429  ┆ 0.0066    ┆ 0.006444  ┆ 0.000783  ┆ 0.000131  ┆ 0.000866  │
+│ dew_point        ┆ era5  ┆ IN-H   ┆ -0.000209 ┆ 0.002896  ┆ 0.002258  ┆ 0.000077  ┆ 0.000303  ┆ 0.000171  │
 │ dew_point        ┆ era5  ┆ IN-L   ┆ 0.0       ┆ 0.0       ┆ 0.0       ┆ 0.0       ┆ 0.0       ┆ 0.0       │
-│ dew_point        ┆ era5  ┆ hold   ┆ 0.005177  ┆ 0.031996  ┆ 0.118237  ┆ 0.004749  ┆ 0.013022  ┆ 0.134104  │
-│ longwave         ┆ era5  ┆ LW-L   ┆ 0.002594  ┆ 0.00614   ┆ 0.007429  ┆ 0.002385  ┆ 0.003303  ┆ 0.002245  │
+│ dew_point        ┆ era5  ┆ hold   ┆ 0.013022  ┆ 0.134104  ┆ 0.118237  ┆ 0.004749  ┆ 0.005177  ┆ 0.031996  │
+│ longwave         ┆ era5  ┆ LW-L   ┆ 0.003303  ┆ 0.002245  ┆ 0.007429  ┆ 0.002385  ┆ 0.002594  ┆ 0.00614   │
 │ longwave         ┆ era5  ┆ LW-P   ┆ 0.0       ┆ 0.0       ┆ 0.0       ┆ 0.0       ┆ 0.0       ┆ 0.0       │
-│ longwave         ┆ era5  ┆ LW-S   ┆ -0.002576 ┆ -0.004987 ┆ -0.002173 ┆ -0.001414 ┆ -0.003879 ┆ 0.024466  │
-│ longwave         ┆ era5  ┆ hold   ┆ 0.005929  ┆ 0.020133  ┆ 0.043582  ┆ 0.005688  ┆ 0.006955  ┆ 0.04401   │
-│ precipitation    ┆ era5  ┆ PR-L   ┆ -0.012099 ┆ -0.053431 ┆ -0.046533 ┆ -0.003414 ┆ -0.004406 ┆ -0.056523 │
-│ precipitation    ┆ era5  ┆ PR-M   ┆ -0.013092 ┆ -0.058853 ┆ -0.074167 ┆ -0.001848 ┆ -0.003089 ┆ -0.06446  │
+│ longwave         ┆ era5  ┆ LW-S   ┆ -0.003879 ┆ 0.024466  ┆ -0.002173 ┆ -0.001414 ┆ -0.002576 ┆ -0.004987 │
+│ longwave         ┆ era5  ┆ hold   ┆ 0.006955  ┆ 0.04401   ┆ 0.043582  ┆ 0.005688  ┆ 0.005929  ┆ 0.020133  │
+│ precipitation    ┆ era5  ┆ PR-L   ┆ -0.004406 ┆ -0.056523 ┆ -0.046533 ┆ -0.003414 ┆ -0.012099 ┆ -0.053431 │
+│ precipitation    ┆ era5  ┆ PR-M   ┆ -0.003089 ┆ -0.06446  ┆ -0.074167 ┆ -0.001848 ┆ -0.013092 ┆ -0.058853 │
 │ precipitation    ┆ era5  ┆ PR-P   ┆ 0.0       ┆ 0.0       ┆ 0.0       ┆ 0.0       ┆ 0.0       ┆ 0.0       │
-│ precipitation    ┆ era5  ┆ hold   ┆ -0.009679 ┆ -0.04715  ┆ -0.042897 ┆ -0.001574 ┆ -0.003225 ┆ -0.033101 │
-│ shortwave        ┆ cams  ┆ SW-H   ┆ -0.000411 ┆ 0.001343  ┆ -0.000395 ┆ -0.000749 ┆ 0.001578  ┆ 0.006664  │
-│ shortwave        ┆ cams  ┆ SW-L   ┆ -0.000798 ┆ 0.003204  ┆ -0.001495 ┆ -0.001177 ┆ 0.000777  ┆ 0.012237  │
+│ precipitation    ┆ era5  ┆ hold   ┆ -0.003225 ┆ -0.033101 ┆ -0.042897 ┆ -0.001574 ┆ -0.009679 ┆ -0.04715  │
+│ shortwave        ┆ cams  ┆ SW-H   ┆ 0.001578  ┆ 0.006664  ┆ -0.000395 ┆ -0.000749 ┆ -0.000411 ┆ 0.001343  │
+│ shortwave        ┆ cams  ┆ SW-L   ┆ 0.000777  ┆ 0.012237  ┆ -0.001495 ┆ -0.001177 ┆ -0.000798 ┆ 0.003204  │
 │ shortwave        ┆ cams  ┆ SW-P   ┆ 0.0       ┆ 0.0       ┆ 0.0       ┆ 0.0       ┆ 0.0       ┆ 0.0       │
-│ shortwave        ┆ cams  ┆ SW-R   ┆ -0.000214 ┆ -0.000852 ┆ -0.000029 ┆ 0.000131  ┆ -0.000333 ┆ -0.00319  │
-│ shortwave        ┆ cams  ┆ SW-S   ┆ -0.000071 ┆ -0.000982 ┆ 0.001692  ┆ 0.001196  ┆ 0.000259  ┆ -0.001268 │
-│ shortwave        ┆ cams  ┆ hold   ┆ 0.001339  ┆ 0.009275  ┆ 0.00736   ┆ 0.000153  ┆ 0.001628  ┆ 0.03252   │
-│ shortwave        ┆ sarah ┆ SW-H   ┆ -0.000412 ┆ 0.000681  ┆ 0.003212  ┆ -0.00065  ┆ 0.001113  ┆ 0.002482  │
-│ shortwave        ┆ sarah ┆ SW-L   ┆ -0.000036 ┆ 0.003313  ┆ 0.005599  ┆ -0.00084  ┆ 0.000655  ┆ 0.007071  │
+│ shortwave        ┆ cams  ┆ SW-R   ┆ -0.000333 ┆ -0.00319  ┆ -0.000029 ┆ 0.000131  ┆ -0.000214 ┆ -0.000852 │
+│ shortwave        ┆ cams  ┆ SW-S   ┆ 0.000259  ┆ -0.001268 ┆ 0.001692  ┆ 0.001196  ┆ -0.000071 ┆ -0.000982 │
+│ shortwave        ┆ cams  ┆ hold   ┆ 0.001628  ┆ 0.03252   ┆ 0.00736   ┆ 0.000153  ┆ 0.001339  ┆ 0.009275  │
+│ shortwave        ┆ sarah ┆ SW-H   ┆ 0.001113  ┆ 0.002482  ┆ 0.003212  ┆ -0.00065  ┆ -0.000412 ┆ 0.000681  │
+│ shortwave        ┆ sarah ┆ SW-L   ┆ 0.000655  ┆ 0.007071  ┆ 0.005599  ┆ -0.00084  ┆ -0.000036 ┆ 0.003313  │
 │ shortwave        ┆ sarah ┆ SW-P   ┆ 0.0       ┆ 0.0       ┆ 0.0       ┆ 0.0       ┆ 0.0       ┆ 0.0       │
-│ shortwave        ┆ sarah ┆ SW-R   ┆ -0.000277 ┆ -0.001238 ┆ -0.000695 ┆ 0.000314  ┆ -0.000288 ┆ -0.002783 │
-│ shortwave        ┆ sarah ┆ SW-S   ┆ -0.000403 ┆ -0.002    ┆ -0.000801 ┆ 0.001296  ┆ 0.000324  ┆ -0.001968 │
-│ shortwave        ┆ sarah ┆ hold   ┆ 0.001444  ┆ 0.007672  ┆ 0.011818  ┆ -0.000154 ┆ 0.001493  ┆ 0.024641  │
-│ surface_pressure ┆ era5  ┆ IN-A   ┆ -0.000339 ┆ 0.000186  ┆ -0.00089  ┆ 0.000144  ┆ -0.000107 ┆ -0.002975 │
-│ surface_pressure ┆ era5  ┆ IN-C   ┆ -0.000411 ┆ 0.000195  ┆ -0.001007 ┆ 0.000136  ┆ -0.00014  ┆ -0.002415 │
-│ surface_pressure ┆ era5  ┆ IN-H   ┆ -0.000323 ┆ 0.000244  ┆ -0.000843 ┆ 0.000121  ┆ -0.000099 ┆ -0.003638 │
+│ shortwave        ┆ sarah ┆ SW-R   ┆ -0.000288 ┆ -0.002783 ┆ -0.000695 ┆ 0.000314  ┆ -0.000277 ┆ -0.001238 │
+│ shortwave        ┆ sarah ┆ SW-S   ┆ 0.000324  ┆ -0.001968 ┆ -0.000801 ┆ 0.001296  ┆ -0.000403 ┆ -0.002    │
+│ shortwave        ┆ sarah ┆ hold   ┆ 0.001493  ┆ 0.024641  ┆ 0.011818  ┆ -0.000154 ┆ 0.001444  ┆ 0.007672  │
+│ surface_pressure ┆ era5  ┆ IN-A   ┆ -0.000107 ┆ -0.002975 ┆ -0.00089  ┆ 0.000144  ┆ -0.000339 ┆ 0.000186  │
+│ surface_pressure ┆ era5  ┆ IN-C   ┆ -0.00014  ┆ -0.002415 ┆ -0.001007 ┆ 0.000136  ┆ -0.000411 ┆ 0.000195  │
+│ surface_pressure ┆ era5  ┆ IN-H   ┆ -0.000099 ┆ -0.003638 ┆ -0.000843 ┆ 0.000121  ┆ -0.000323 ┆ 0.000244  │
 │ surface_pressure ┆ era5  ┆ IN-L   ┆ 0.0       ┆ 0.0       ┆ 0.0       ┆ 0.0       ┆ 0.0       ┆ 0.0       │
-│ surface_pressure ┆ era5  ┆ hold   ┆ 0.004653  ┆ 0.020022  ┆ 0.069012  ┆ 0.000452  ┆ 0.007422  ┆ 0.043     │
-│ temperature      ┆ era5  ┆ IN-A   ┆ -0.000685 ┆ -0.001495 ┆ -0.000596 ┆ -0.001915 ┆ -0.004465 ┆ 0.008488  │
-│ temperature      ┆ era5  ┆ IN-C   ┆ 0.000371  ┆ 0.001307  ┆ 0.00569   ┆ -0.00156  ┆ -0.005855 ┆ 0.017587  │
-│ temperature      ┆ era5  ┆ IN-H   ┆ -0.000638 ┆ -0.001832 ┆ -0.000754 ┆ 0.000007  ┆ -0.000705 ┆ 0.015985  │
+│ surface_pressure ┆ era5  ┆ hold   ┆ 0.007422  ┆ 0.043     ┆ 0.069012  ┆ 0.000452  ┆ 0.004653  ┆ 0.020022  │
+│ temperature      ┆ era5  ┆ IN-A   ┆ -0.004465 ┆ 0.008488  ┆ -0.000596 ┆ -0.001915 ┆ -0.000685 ┆ -0.001495 │
+│ temperature      ┆ era5  ┆ IN-C   ┆ -0.005855 ┆ 0.017587  ┆ 0.00569   ┆ -0.00156  ┆ 0.000371  ┆ 0.001307  │
+│ temperature      ┆ era5  ┆ IN-H   ┆ -0.000705 ┆ 0.015985  ┆ -0.000754 ┆ 0.000007  ┆ -0.000638 ┆ -0.001832 │
 │ temperature      ┆ era5  ┆ IN-L   ┆ 0.0       ┆ 0.0       ┆ 0.0       ┆ 0.0       ┆ 0.0       ┆ 0.0       │
-│ temperature      ┆ era5  ┆ hold   ┆ 0.148837  ┆ 0.290232  ┆ 0.423448  ┆ 0.131341  ┆ 0.228382  ┆ 0.587492  │
-│ wind_100m        ┆ era5  ┆ IN-A   ┆ -0.004178 ┆ -0.007616 ┆ -0.010973 ┆ -0.004299 ┆ -0.006639 ┆ -0.012694 │
-│ wind_100m        ┆ era5  ┆ IN-C   ┆ -0.005917 ┆ -0.009943 ┆ -0.011129 ┆ -0.006331 ┆ -0.009698 ┆ -0.001706 │
-│ wind_100m        ┆ era5  ┆ IN-H   ┆ -0.00378  ┆ -0.006873 ┆ -0.009669 ┆ -0.003891 ┆ -0.00607  ┆ -0.01076  │
+│ temperature      ┆ era5  ┆ hold   ┆ 0.228382  ┆ 0.587492  ┆ 0.423448  ┆ 0.131341  ┆ 0.148837  ┆ 0.290232  │
+│ wind_100m        ┆ era5  ┆ IN-A   ┆ -0.006639 ┆ -0.012694 ┆ -0.010973 ┆ -0.004299 ┆ -0.004178 ┆ -0.007616 │
+│ wind_100m        ┆ era5  ┆ IN-C   ┆ -0.009698 ┆ -0.001706 ┆ -0.011129 ┆ -0.006331 ┆ -0.005917 ┆ -0.009943 │
+│ wind_100m        ┆ era5  ┆ IN-H   ┆ -0.00607  ┆ -0.01076  ┆ -0.009669 ┆ -0.003891 ┆ -0.00378  ┆ -0.006873 │
 │ wind_100m        ┆ era5  ┆ IN-L   ┆ 0.0       ┆ 0.0       ┆ 0.0       ┆ 0.0       ┆ 0.0       ┆ 0.0       │
-│ wind_100m        ┆ era5  ┆ hold   ┆ -0.000593 ┆ 0.01973   ┆ 0.088228  ┆ -0.005126 ┆ -0.000184 ┆ 0.172968  │
-│ wind_10m         ┆ era5  ┆ IN-A   ┆ -0.004229 ┆ -0.006476 ┆ -0.007951 ┆ -0.003709 ┆ -0.006422 ┆ -0.007707 │
-│ wind_10m         ┆ era5  ┆ IN-C   ┆ -0.005909 ┆ -0.008098 ┆ -0.008749 ┆ -0.00551  ┆ -0.009641 ┆ -0.006375 │
-│ wind_10m         ┆ era5  ┆ IN-H   ┆ -0.003795 ┆ -0.006085 ┆ -0.007509 ┆ -0.003194 ┆ -0.005611 ┆ -0.007027 │
+│ wind_100m        ┆ era5  ┆ hold   ┆ -0.000184 ┆ 0.172968  ┆ 0.088228  ┆ -0.005126 ┆ -0.000593 ┆ 0.01973   │
+│ wind_10m         ┆ era5  ┆ IN-A   ┆ -0.006422 ┆ -0.007707 ┆ -0.007951 ┆ -0.003709 ┆ -0.004229 ┆ -0.006476 │
+│ wind_10m         ┆ era5  ┆ IN-C   ┆ -0.009641 ┆ -0.006375 ┆ -0.008749 ┆ -0.00551  ┆ -0.005909 ┆ -0.008098 │
+│ wind_10m         ┆ era5  ┆ IN-H   ┆ -0.005611 ┆ -0.007027 ┆ -0.007509 ┆ -0.003194 ┆ -0.003795 ┆ -0.006085 │
 │ wind_10m         ┆ era5  ┆ IN-L   ┆ 0.0       ┆ 0.0       ┆ 0.0       ┆ 0.0       ┆ 0.0       ┆ 0.0       │
-│ wind_10m         ┆ era5  ┆ hold   ┆ 0.000832  ┆ 0.019259  ┆ 0.063134  ┆ 0.001458  ┆ 0.006225  ┆ 0.054361  │
+│ wind_10m         ┆ era5  ┆ hold   ┆ 0.006225  ┆ 0.054361  ┆ 0.063134  ┆ 0.001458  ┆ 0.000832  ┆ 0.019259  │
 └──────────────────┴───────┴────────┴───────────┴───────────┴───────────┴───────────┴───────────┴───────────┘
 Test 2: mean absolute error at leads 132 to 156 h (the switch at 144 h)
 shape: (45, 4)
@@ -1860,4 +1860,77 @@ shape: (90, 7)
 │ wind_10m         ┆ midas  ┆ 3-hourly ┆ hold   ┆ 60            ┆ 0.508672  ┆ -60              │
 │ wind_10m         ┆ midas  ┆ 6-hourly ┆ hold   ┆ 120           ┆ 0.781003  ┆ -120             │
 └──────────────────┴────────┴──────────┴────────┴───────────────┴───────────┴──────────────────┘
-EXIT 0
+Post hoc (exploratory, outside the plan's family and the verdict)
+Test 1: point share of the linear method's error (IN-L), against ERA5 and MIDAS Open
+shape: (36, 6)
+┌───────┬─────────────┬────────┬──────────┬─────────────────┬─────────┐
+│ truth ┆ group       ┆ method ┆ regime   ┆ share_of_linear ┆ n       │
+│ ---   ┆ ---         ┆ ---    ┆ ---      ┆ ---             ┆ ---     │
+│ str   ┆ str         ┆ str    ┆ str      ┆ f64             ┆ i64     │
+╞═══════╪═════════════╪════════╪══════════╪═════════════════╪═════════╡
+│ era5  ┆ dew_point   ┆ IN-A   ┆ 3-hourly ┆ -0.093981       ┆ 7239672 │
+│ midas ┆ dew_point   ┆ IN-A   ┆ 3-hourly ┆ -0.006825       ┆ 2238107 │
+│ era5  ┆ dew_point   ┆ IN-A   ┆ 6-hourly ┆ -0.049197       ┆ 7239672 │
+│ midas ┆ dew_point   ┆ IN-A   ┆ 6-hourly ┆ -0.002618       ┆ 2236298 │
+│ era5  ┆ dew_point   ┆ IN-C   ┆ 3-hourly ┆ -0.078234       ┆ 7239672 │
+│ midas ┆ dew_point   ┆ IN-C   ┆ 3-hourly ┆ 0.025163        ┆ 2238107 │
+│ era5  ┆ dew_point   ┆ IN-C   ┆ 6-hourly ┆ -0.029568       ┆ 7239672 │
+│ midas ┆ dew_point   ┆ IN-C   ┆ 6-hourly ┆ 0.025031        ┆ 2236298 │
+│ era5  ┆ dew_point   ┆ IN-H   ┆ 3-hourly ┆ -0.074274       ┆ 7239672 │
+│ midas ┆ dew_point   ┆ IN-H   ┆ 3-hourly ┆ -0.003353       ┆ 2238107 │
+│ era5  ┆ dew_point   ┆ IN-H   ┆ 6-hourly ┆ -0.032867       ┆ 7239672 │
+│ midas ┆ dew_point   ┆ IN-H   ┆ 6-hourly ┆ 0.000045        ┆ 2236298 │
+│ era5  ┆ temperature ┆ IN-A   ┆ 3-hourly ┆ -0.201078       ┆ 7239672 │
+│ midas ┆ temperature ┆ IN-A   ┆ 3-hourly ┆ -0.06013        ┆ 2252334 │
+│ era5  ┆ temperature ┆ IN-A   ┆ 6-hourly ┆ -0.178083       ┆ 7239672 │
+│ midas ┆ temperature ┆ IN-A   ┆ 6-hourly ┆ -0.091558       ┆ 2250791 │
+│ era5  ┆ temperature ┆ IN-C   ┆ 3-hourly ┆ -0.207407       ┆ 7239672 │
+│ midas ┆ temperature ┆ IN-C   ┆ 3-hourly ┆ -0.045964       ┆ 2252334 │
+│ era5  ┆ temperature ┆ IN-C   ┆ 6-hourly ┆ -0.203167       ┆ 7239672 │
+│ midas ┆ temperature ┆ IN-C   ┆ 6-hourly ┆ -0.09172        ┆ 2250791 │
+│ era5  ┆ temperature ┆ IN-H   ┆ 3-hourly ┆ -0.164745       ┆ 7239672 │
+│ midas ┆ temperature ┆ IN-H   ┆ 3-hourly ┆ -0.047867       ┆ 2252334 │
+│ era5  ┆ temperature ┆ IN-H   ┆ 6-hourly ┆ -0.084749       ┆ 7239672 │
+│ midas ┆ temperature ┆ IN-H   ┆ 6-hourly ┆ -0.041523       ┆ 2250791 │
+│ era5  ┆ wind_10m    ┆ IN-A   ┆ 3-hourly ┆ -0.050991       ┆ 7239672 │
+│ midas ┆ wind_10m    ┆ IN-A   ┆ 3-hourly ┆ 0.015489        ┆ 1340230 │
+│ era5  ┆ wind_10m    ┆ IN-A   ┆ 6-hourly ┆ -0.058683       ┆ 7239672 │
+│ midas ┆ wind_10m    ┆ IN-A   ┆ 6-hourly ┆ 0.002396        ┆ 1339278 │
+│ era5  ┆ wind_10m    ┆ IN-C   ┆ 3-hourly ┆ -0.028428       ┆ 7239672 │
+│ midas ┆ wind_10m    ┆ IN-C   ┆ 3-hourly ┆ 0.051157        ┆ 1340230 │
+│ era5  ┆ wind_10m    ┆ IN-C   ┆ 6-hourly ┆ -0.035532       ┆ 7239672 │
+│ midas ┆ wind_10m    ┆ IN-C   ┆ 6-hourly ┆ 0.027205        ┆ 1339278 │
+│ era5  ┆ wind_10m    ┆ IN-H   ┆ 3-hourly ┆ -0.042726       ┆ 7239672 │
+│ midas ┆ wind_10m    ┆ IN-H   ┆ 3-hourly ┆ 0.01272         ┆ 1340230 │
+│ era5  ┆ wind_10m    ┆ IN-H   ┆ 6-hourly ┆ -0.051026       ┆ 7239672 │
+│ midas ┆ wind_10m    ┆ IN-H   ┆ 6-hourly ┆ 0.001656        ┆ 1339278 │
+└───────┴─────────────┴────────┴──────────┴─────────────────┴─────────┘
+Test 2 against ERA5, 10 m wind speed: candidates minus IN-L, 99.891% intervals
+shape: (6, 9)
+┌──────────┬───────┬──────────┬────────┬───────────┬───────────┬───────────┬────────────────┬────────┐
+│ group    ┆ truth ┆ band     ┆ method ┆ share     ┆ low       ┆ high      ┆ production_mae ┆ n      │
+│ ---      ┆ ---   ┆ ---      ┆ ---    ┆ ---       ┆ ---       ┆ ---       ┆ ---            ┆ ---    │
+│ str      ┆ str   ┆ str      ┆ str    ┆ f64       ┆ f64       ┆ f64       ┆ f64            ┆ i64    │
+╞══════════╪═══════╪══════════╪════════╪═══════════╪═══════════╪═══════════╪════════════════╪════════╡
+│ wind_10m ┆ era5  ┆ 3-hourly ┆ IN-A   ┆ -0.006892 ┆ -0.011414 ┆ -0.002226 ┆ 0.756648       ┆ 270072 │
+│ wind_10m ┆ era5  ┆ 6-hourly ┆ IN-A   ┆ -0.006243 ┆ -0.012821 ┆ -0.000057 ┆ 1.518966       ┆ 180048 │
+│ wind_10m ┆ era5  ┆ 3-hourly ┆ IN-C   ┆ -0.008281 ┆ -0.015208 ┆ -0.000877 ┆ 0.756648       ┆ 270072 │
+│ wind_10m ┆ era5  ┆ 6-hourly ┆ IN-C   ┆ -0.009334 ┆ -0.01949  ┆ 0.000187  ┆ 1.518966       ┆ 180048 │
+│ wind_10m ┆ era5  ┆ 3-hourly ┆ IN-H   ┆ -0.006486 ┆ -0.010575 ┆ -0.002377 ┆ 0.756648       ┆ 270072 │
+│ wind_10m ┆ era5  ┆ 6-hourly ┆ IN-H   ┆ -0.005554 ┆ -0.011586 ┆ 0.000028  ┆ 1.518966       ┆ 180048 │
+└──────────┴───────┴──────────┴────────┴───────────┴───────────┴───────────┴────────────────┴────────┘
+Test 2: real ENS daylight half-hours with a clear-sky index above 1.5, summed over
+every run and point (a count, no interval)
+shape: (6, 4)
+┌────────┬──────────┬────────────┬───────────────┐
+│ method ┆ csi_high ┆ n_daylight ┆ share_percent │
+│ ---    ┆ ---      ┆ ---        ┆ ---           │
+│ str    ┆ f64      ┆ f64        ┆ f64           │
+╞════════╪══════════╪════════════╪═══════════════╡
+│ SW-H   ┆ 25.0     ┆ 7.058349e7 ┆ 0.000035      │
+│ SW-L   ┆ 42.0     ┆ 7.058349e7 ┆ 0.00006       │
+│ SW-P   ┆ 57.0     ┆ 7.058349e7 ┆ 0.000081      │
+│ SW-R   ┆ 13522.0  ┆ 7.058349e7 ┆ 0.019157      │
+│ SW-S   ┆ 12314.0  ┆ 7.058349e7 ┆ 0.017446      │
+│ hold   ┆ 56.0     ┆ 7.058349e7 ┆ 0.000079      │
+└────────┴──────────┴────────────┴───────────────┘
