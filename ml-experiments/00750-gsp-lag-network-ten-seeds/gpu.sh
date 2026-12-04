@@ -38,7 +38,11 @@ case $FOLDER in
 esac
 ROOT="${E750_ROOT:-$DATA_PATH_INTERNAL/ml-experiments/00750-gsp-lag-network-ten-seeds}"
 PY="$R/.venv/bin/python"
-env E750_ROOT="$ROOT" "$PY" "$D/e00750_common.py" require "$MARKER" "e750/${RUN[0]##*/}" || exit 5
+env E750_ROOT="$ROOT" "$PY" "$D/e00750_common.py" require "$MARKER" "e750/${RUN[0]##*/}"
+gate=$?
+# Only the marker check's own refusal is a 5; an import error or a hashing error is a failure.
+[ $gate -eq 5 ] && exit 5
+[ $gate -ne 0 ] && exit 3
 if [ "$DEVICE" = "gpu" ]; then
   free=$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits | head -1)
   [ -n "$free" ] || { echo "nvidia-smi gave no free memory; $PHASE not started" >&2; exit 76; }

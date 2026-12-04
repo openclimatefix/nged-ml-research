@@ -25,7 +25,8 @@ def main() -> None:
     root = Path(override).resolve() if override else mine.DATA_DIR
     rebuilt = pl.read_parquet(root / "arm_R" / "inputs" / "observed.parquet")
     stored = pl.read_parquet(mine.E740_OBSERVED)
-    same = rebuilt.equals(stored, null_equal=True)
+    # `equals` ignores dtypes, so the schemas are compared too.
+    same = rebuilt.schema == stored.schema and rebuilt.equals(stored, null_equal=True)
     print(f"rebuilt grid {rebuilt.shape} against experiment 740's {stored.shape}: "
           f"{'identical' if same else 'DIFFERENT'}", flush=True)  # fmt: skip
     if not same:

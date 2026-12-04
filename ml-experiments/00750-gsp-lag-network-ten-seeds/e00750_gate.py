@@ -10,7 +10,8 @@ code 4, which differs from a failed phase (3) and a missing marker (5).
 
 Usage: python e00750_gate.py [--seeds 0 1] [--months ...] [--report-only]
 `--report-only` (the smoke run, whose one-epoch networks cannot match) prints and writes the
-differences without failing on their size, but still fails when the rows differ.
+differences without failing on their size, but still fails when the rows differ or a quantile
+is NaN or null.
 """
 
 import argparse
@@ -124,8 +125,9 @@ def main() -> None:
     print(f"reproduction gate: worst {worst:.3g} against {mine.GATE_TOLERANCE:g}: "
           f"{'FAILED' if not passed else 'PASSED (loose)' if body['loose'] else 'PASSED'}; "
           f"wrote {target}", flush=True)  # fmt: skip
-    # A smoke run's one-epoch networks cannot match, but its rows must.
-    if not rows_match or (not passed and not args.report_only):
+    # A smoke run's one-epoch networks cannot match, but its rows must, and no quantile may be NaN.
+    non_finite = any(r["non_finite_values"] for r in record.values())
+    if not rows_match or non_finite or (not passed and not args.report_only):
         sys.exit(GATE_FAILED_EXIT)
 
 
