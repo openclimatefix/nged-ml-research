@@ -102,6 +102,11 @@ def to_hourly(*, frame: pl.DataFrame, columns: list[str]) -> pl.DataFrame:
 def hourly_match(*, frame: pl.DataFrame, hourly_path: Path, columns: list[str]) -> dict:
     """Compare hourly means of the 15-minute values with a stored hourly CAMS file.
 
+    Args:
+        frame: The 15-minute values, with `site`, `time`, and `columns`.
+        hourly_path: The stored hourly CAMS Parquet file to compare with.
+        columns: The irradiance columns compared, in W/m².
+
     Returns:
         The hours compared, the hours with fewer than four 15-minute values, and for each column
         the largest and the mean absolute difference in W/m² and the count above 0.01 W/m².

@@ -166,6 +166,9 @@ def expected_rows(*, chunk: PointChunk) -> int:
 def load_points() -> pl.DataFrame:
     """Return the 28 points with `site`, `latitude`, and `longitude`, farms first.
 
+    Returns:
+        The farm points (A to F) and then the demand points (D1 to D22).
+
     Raises:
         SystemExit: If the labels are not exactly `A` to `F` and `D1` to `D22`, if a coordinate is
             null, or if the demand points differ from those the hourly demand fetch used. The
@@ -205,6 +208,9 @@ def build_chunks(*, points: pl.DataFrame) -> list[PointChunk]:
 
 def check_fingerprint(*, points: pl.DataFrame) -> None:
     """Record the points' fingerprint, or raise if the raw files were fetched for other points.
+
+    Args:
+        points: The points this run fetches, with `site`, `latitude`, and `longitude`.
 
     Raises:
         SystemExit: If a stored fingerprint differs from this run's.
@@ -409,6 +415,14 @@ def measure_first(*, chunk: PointChunk, n_chunks: int) -> None:
 
 def combine(*, chunks: list[PointChunk]) -> tuple[pl.DataFrame, dict[str, int], dict[str, int]]:
     """Read every chunk's CSV, raise on a duplicate key, and return the frame, nulls, and gaps.
+
+    Args:
+        chunks: Every point's date chunks, each with its raw CSV on disk.
+
+    Returns:
+        The combined 15-minute frame sorted by site and time; the count of null or NaN values in
+        each output column and the reliability flag; and, for each chunk whose row count differs
+        from the expected count, rows found minus rows expected.
 
     Raises:
         RuntimeError: If a (site, time) pair appears more than once across the raw files.
