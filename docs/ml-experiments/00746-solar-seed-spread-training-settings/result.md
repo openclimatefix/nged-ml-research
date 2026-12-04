@@ -99,14 +99,15 @@ metric: >-
   at q50.
 verdict: partly supported
 best_arm: >-
-  Of the three primary arms, CL (cosine decay to 2e-5, last epoch kept, 40 seeds) is the best by the
-  pre-registered rule: its seed standard deviation of single-seed daylight CRPS is 0.382 [0.200,
-  0.595] times arm B's (98.33% BCa interval), but its single-seed CRPS is +0.0267 [+0.0003, +0.0524]
-  points of capacity worse, so it is not shown to be as accurate. Arm K (cosine decay and moving
-  average) is indistinguishable from CL (R 0.381). The post hoc best arms are the descriptive arms
-  S8 (8-epoch cosine decay, 20 seeds: seed standard deviation 0.0140, 20-seed served CRPS 3.0830
-  against 3.1028 for B) and LR5 (constant rate 5e-4, best epoch, 20 seeds: 0.0186 and 3.0836), which
-  were not pre-registered as a contrast.
+  Of the three primary arms, the one with the lowest spread ratio is CL (cosine decay to 2e-5, last
+  epoch kept, 40 seeds, R 0.38; K is equal within error and has the smaller change in served CRPS):
+  its seed standard deviation of single-seed daylight CRPS is 0.382 [0.200, 0.595] times arm B's
+  (98.33% BCa interval), but its single-seed CRPS is +0.0267 [+0.0003, +0.0524] points of capacity
+  worse, so it is not shown to be as accurate. Arm K (cosine decay and moving average) is
+  indistinguishable from CL (R 0.381). The post hoc best arms are the descriptive arms S8 (8-epoch
+  cosine decay, 20 seeds: seed standard deviation 0.0140, 20-seed served CRPS 3.0830 against 3.1028
+  for B) and LR5 (constant rate 5e-4, best epoch, 20 seeds: 0.0186 and 3.0836), which were not
+  pre-registered as a contrast.
 headline: >-
   The pre-registered verdict is `partly supported`, by rule (b): arms CL and K shrink the seed
   spread but are not shown to be as accurate as arm B. Against arm B (current recipe, 40 seeds, seed
@@ -115,32 +116,33 @@ headline: >-
   CL, and 0.381 [0.196, 0.601] for K (98.33% BCa intervals over 14-day blocks and seeds). The change
   D in the 20-seed served CRPS is +0.0173 [-0.0102, +0.0495] for E, +0.0403 [+0.0131, +0.0701] for
   CL, and +0.0375 [+0.0110, +0.0672] for K, where the limit for "not worse" is an upper end below
-  +0.03 points of capacity. Descriptive arms S8 and LR5, which stop training early, cut the seed
-  standard deviation by 68% and 57% and lowered the 20-seed served CRPS by 0.020 and 0.019 points of
-  capacity, a post hoc lead that needs its own pre-registered test.
+  +0.03 points of capacity. Descriptive arms S8 (8-epoch cosine decay) and LR5 (constant rate 5e-4)
+  cut the seed standard deviation by 68% and 57% and lowered the 20-seed served CRPS by 0.020 and
+  0.019 points of capacity, a post hoc lead that needs its own pre-registered test.
 lessons: >-
   The seed-to-seed spread of one solar network's score fell by about 62% when the learning rate
   decayed to near zero (R 0.382), while the moving average alone did almost nothing (R 0.904 [0.603,
-  1.362]). The forecasts of different seeds agreed only 17% to 19% more closely (Q 0.83 and 0.81).
+  1.362]). The spread of the seeds' median forecasts fell by only 17% to 19% (Q 0.83 and 0.81).
   Keeping the last of 20 epochs, which a decayed schedule invites, made each network 0.032 points of
   capacity worse (C to CL); a post hoc check points to this, not the decay, as the cause of the
   accuracy loss, because the stopping-window loss is lowest well before epoch 20 (the median kept
-  epoch of arm B is 8, 9, and 6 at the three refits). The two arms that end where that loss
-  flattens, S8 (8 epochs) and LR5 (low constant rate), cut the spread by 57% to 68% and lowered the
-  CRPS, but only post hoc. The training settings did not move the window-edge step statistic by more
-  than 0.05 points of capacity in any arm except LR5 at 6-hour windows (+0.051), so the settings are
-  not a route to smoother forecasts. Arm B's served CRPS was 3.1455 for one seed, 3.0999 for the
-  first 3 seeds, 3.1100 on average over four 5-seed sets (3.1022 to 3.1268), and 3.1028 for 20 seeds,
-  so one 3-seed draw is not evidence of how many seeds suffice.
+  epoch of arm B is 8, 9, and 6 at the three refits). The two arms S8 (8-epoch cosine decay) and LR5
+  (constant rate 5e-4, best epoch) cut the spread by 57% to 68% and lowered the CRPS, but only post
+  hoc. The training settings did not move the window-edge step statistic by more than 0.05 points of
+  capacity in any arm except LR5 at 6-hour windows (+0.051), so the settings are not a route to
+  smoother forecasts. Arm B's served CRPS was 3.1455 for one seed, 3.0999 for the first 3 seeds,
+  3.1100 on average over four 5-seed sets (3.1022 to 3.1268), and 3.1028 for 20 seeds, so one 3-seed
+  draw is not evidence of how many seeds suffice.
 take_home_message: >-
   Letting the learning rate of the solar forecasting network fall to nearly zero made the average
-  error of its daylight forecast about 0.04 percentage points of capacity (about 1%) worse, and the
-  experiment could not rule out a loss of up to 0.07. The scores of networks retrained from
-  different random starts spread about 60% less, but their forecasts agreed only 17% to 19% more
-  closely. A post hoc check points to keeping the last of 20 training epochs, not the falling rate,
-  as the cause of the loss, and two settings that stop training early lowered the error by about
-  0.02 points and the spread by more than half, which is a lead for a follow-up test on the Primary
-  substation demand network and a later refit.
+  error of its daylight forecast about 0.04 points of capacity (about 1%) worse, and the experiment
+  could not rule out a loss of up to 0.07. The standard deviation of the score across networks
+  retrained from different random starts fell by about 60%, but the spread of their median forecasts
+  fell by only 17% to 19%. A post hoc check points to keeping the last of 20 training epochs, not the
+  falling rate, as the cause of the loss. An 8-epoch cosine decay and a constant learning rate of
+  5e-4 lowered the error by about 0.02 points of capacity and cut the spread by 57% to 68%. They are
+  a lead for a pre-registered follow-up on the Primary substation demand network and at a later
+  refit date.
 advice:
   - >-
     Do not add a moving average of the weights alone to the solar network's training: it did not
@@ -148,9 +150,9 @@ advice:
     [-0.0077, +0.0475] points of capacity, has an interval that includes zero (primary table).
   - >-
     End any decaying learning-rate schedule where the stopping-window loss flattens, not after 20
-    epochs: keeping the last of 20 epochs cost 0.032 points of capacity of single-seed CRPS under a
-    cosine decay (C to CL) and 0.103 under a constant rate (B to L), and a post hoc check points to
-    the last epoch, not the decay, as the cause (per-arm table, Checks).
+    epochs: keeping the last of 20 epochs made the single-seed CRPS 0.032 points of capacity worse
+    under a cosine decay (C to CL) and 0.103 worse under a constant rate (B to L), and a post hoc
+    check points to the last epoch, not the decay, as the cause (per-arm table, Checks).
   - >-
     Test an 8-epoch cosine decay (S8) and a constant rate of 5e-4 (LR5) in a pre-registered
     experiment before adopting either: post hoc they cut the seed standard deviation by 68% and 57%
@@ -167,45 +169,49 @@ production_status: not-for-production
 adopted_in: none
 ---
 **Letting the learning rate of the solar forecasting network fall to nearly zero made its daylight
-forecast about 0.04 percentage points of capacity (about 1%) worse, and made the scores of networks
-retrained from different random starts spread about 60% less, so the experiment could not show that
-the forecast was no worse.** A post hoc check points to keeping the last of 20 training epochs, not
-the falling rate, as the cause of the loss in accuracy. The forecasts of the retrained networks
-agreed only 17% to 19% more closely (a disagreement ratio of 0.83 and 0.81). Two settings that stop
-training early cut the spread by more than half and also lowered the error by about 0.02 points, but
-the experiment did not pre-register that comparison, so they are a lead for a follow-up and not a
-finding. The next experiment should test an 8-epoch cosine decay and a constant learning rate of
-5e-4 in advance, on the Primary substation demand network and at a later refit. The verdict word is
-`partly supported`.
+forecast about 0.04 points of capacity worse on the continuous ranked probability score (CRPS),
+about 1% of the current recipe's 3.10, so the experiment could not show the forecast to be as
+accurate as the current recipe.** The same change made the scores of networks retrained from
+different random starts spread about 60% less. The falling-rate run also kept the weights from the
+last of its 20 training epochs, and a check not planned in advance points to that choice, not the
+falling rate, as the cause of the loss in accuracy. The spread of the networks' median forecasts
+fell by only 17% to 19% (it was 0.83 and 0.81 times the current recipe's, with and without a moving
+average of the weights). Two settings, an 8-epoch cosine decay and a constant learning rate of 5e-4,
+cut the score spread by 57% to 68% and lowered the error by about 0.02 points of capacity, but they
+were chosen after the scores were seen (post hoc), so they are a lead for a follow-up and not a
+finding. The next experiment should test both settings, pre-registered (that is, fixing the
+comparison and its pass mark before the run), on the Primary substation demand network and at a
+later refit date.
 
 **We asked whether a different way of training the solar forecasting network makes networks that
 start from different random seeds agree more closely, without making the forecast worse.** A seed is
 the number that sets a network's initial weights and the order of its training batches, so two
-networks trained with different seeds on the same data differ only by chance. The network forecasts
-the output of six metered solar farms up to 14 days ahead, as in [experiment
-666](../00666-one-year-backtest-of-simple-wind-and-solar-networks/result.md), and [experiment
-743](../00743-solar-backtest-with-mean-preserving-spline-cloudiness/result.md) found that retraining
-the network moves its score by about as much as the recipe changes we test. The same holds for
-the Primary substation demand network, whose 8 seeds in [experiment
+networks trained with different seeds on the same data differ only by chance. The CRPS is the
+average error of a probabilistic forecast, here over daylight half-hours and in points of capacity
+(percentage points of each farm's effective capacity). The seed standard deviation, which we call
+the spread, is the standard deviation across seeds of each seed's CRPS. A served forecast is the
+average of several seeds' forecasts, quantile by quantile, as the solar backtest does. The network
+forecasts the output of six metered solar farms up to 14 days ahead, as in [experiment
+666](../00666-one-year-backtest-of-simple-wind-and-solar-networks/result.md).
+[Experiment 743](../00743-solar-backtest-with-mean-preserving-spline-cloudiness/result.md) found
+that retraining the network moves its score by about as much as the recipe changes we test. The same
+holds for the Primary substation demand network, whose 8 seeds in [experiment
 699](../00699-injection-in-every-training-stage-of-the-candidate-demand-network/result.md) had a
-seed standard deviation of 0.0315 against a CRPS of about 4.13. We retrained the same
-network 420 times with five sets of training settings, up to 40 seeds each, and measured how far the
-seeds' scores spread. The score is the continuous ranked probability score (CRPS), the average error
-of a probabilistic forecast, here over daylight half-hours and in points of capacity (percentage
-points of each farm's effective capacity). The spread is the standard deviation across seeds of each
-seed's CRPS. A served forecast is the average of several seeds' forecasts, as the solar backtest
-ships.
+seed standard deviation of 0.0315 points of capacity against a CRPS of about 4.13. The experiment
+trained the network 420 times: five training runs of 20 or 40 seeds, each refitted at three dates
+(Method). Each run stores one or more arms, each arm a rule for which weights to keep; the arm
+letters are listed under Method.
 
-**The pre-registered verdict is `partly supported`, by rule (b).** Rule (b) applies when at least one
-primary arm shrinks the seed spread but is not shown to be as accurate as arm B, the current recipe.
-An arm shrinks the spread when the upper end of the 98.33% interval of R, its seed standard deviation
-over arm B's, is below 1. An arm is not worse when the upper ends of the intervals of both D (the
-change in the 20-seed served CRPS) and d (the change in mean single-seed CRPS) are below +0.03
-points of capacity. Arms CL (cosine decay, last epoch) and K (cosine decay with a moving average,
-last epoch) shrank the spread, with R near 0.38, and their D and d intervals reach above +0.03.
-Arm E (moving average, best epoch) did not shrink it.
-Arm B's own seed standard deviation was 0.0400 points of capacity, a mean single-seed CRPS of
-3.1455, and a 20-seed served CRPS of 3.1028, against 3.5709 for climatology.
+**The pre-registered verdict is `partly supported`, by rule (b).** Rule (b) applies when at least
+one primary arm shrinks the seed spread but is not shown to be as accurate as arm B, the current
+recipe. An arm shrinks the spread when the upper end of the 98.33% interval of R, its seed standard
+deviation over arm B's, is below 1. An arm is not worse when the upper ends of the intervals of both
+D (the change in the 20-seed served CRPS) and d (the change in mean single-seed CRPS) are below
++0.03 points of capacity. Arms CL (cosine decay, last epoch) and K (cosine decay with a moving
+average, last epoch) shrank the spread, with R near 0.38, and their D and d intervals reach above
++0.03. Arm E (moving average, best epoch) did not shrink the spread. Arm B had a seed standard
+deviation of 0.0400 points of capacity, a mean single-seed CRPS of 3.1455, and a 20-seed served CRPS
+of 3.1028, against 3.5709 for climatology.
 
 | Primary arm against B | R: seed SD ratio | Q: ratio of q50 disagreement | D: 20-seed served CRPS | d: mean single-seed CRPS |
 |---|---|---|---|---|
@@ -213,63 +219,73 @@ Arm B's own seed standard deviation was 0.0400 points of capacity, a mean single
 | CL: cosine decay, last epoch | 0.382 [0.200, 0.595] | 0.831 [0.732, 0.928] | +0.0403 [+0.0131, +0.0701] | +0.0267 [+0.0003, +0.0524] |
 | K: cosine decay and moving average, last epoch | 0.381 [0.196, 0.601] | 0.810 [0.714, 0.906] | +0.0375 [+0.0110, +0.0672] | +0.0225 [-0.0035, +0.0483] |
 
-Intervals are BCa at 98.33%. Q is the root-mean-square seed standard deviation of the median
-forecast (q50), arm over arm B. D and d are in points of capacity, and positive means worse than arm
-B. Several predictions failed. Arm B's seed standard deviation was 0.040 against 0.03 predicted. Q
-for E, CL, and K was 0.99, 0.83, and 0.81 against 0.6, 0.6, and 0.4. CL's R of 0.38 was below its
-predicted range of 0.5 to 1.0. D for CL and K was +0.0403 and +0.0375 against the +0.01 and 0.00
-predicted. R of arms L, S8, and G was 0.77, 0.32, and 1.27 against 1.1, 0.6, and 0.9. The step
-statistic of LR5 moved by +0.051, not under 0.05.
+Intervals are BCa (bias-corrected and accelerated) at 98.33%, the Bonferroni level for three primary
+arms. Q is the root-mean-square seed standard deviation of the median forecast (q50), arm over arm
+B. D and d are in points of capacity, and positive means worse than arm B.
+
+**Several predictions made before the run failed.** Arm B's seed standard deviation was 0.040
+against 0.03 predicted. Q for E, CL, and K was 0.99, 0.83, and 0.81 against 0.6, 0.6, and 0.4. CL's
+R of 0.38 was below its predicted range of 0.5 to 1.0. D for CL and K was +0.0403 and +0.0375
+against the +0.01 and 0.00 predicted. R of arm L (constant rate, last epoch), arm S8 (8-epoch cosine
+decay), and arm G (batch 8,192) was 0.77, 0.32, and 1.27 against 1.1, 0.6, and 0.9. The window-edge
+step statistic (defined below) of arm LR5 (constant rate 5e-4) moved by +0.051 points of capacity,
+not under 0.05.
 
 **Every arm, with the descriptive arms marked.** Arms L, EL, C, S8, LR5, and G were pre-registered
 as descriptive and decide nothing. S8 and LR5 carry 20 seeds, have no intervals, and their
-differences from arm B in the text below use arm B's seeds 0 to 19, so they are post hoc readings.
+differences from arm B in the text below use arm B's seeds 0 to 19. Those comparisons were not
+pre-registered, so they are post hoc readings.
 
-| Arm | Role | Seeds | Mean single-seed CRPS | Seed SD | 20-seed served CRPS | 3-seed served CRPS | nMAE of served median | Kept epoch, median at each refit |
-|---|---|---|---|---|---|---|---|---|
-| B | benchmark | 40 | 3.1455 | 0.0400 | 3.1028 | 3.0999 | 11.92 | 8, 9, 6 |
-| E | primary | 40 | 3.1612 | 0.0362 | 3.1201 | 3.1321 | 12.01 | 16.5, 18.5, 9 |
-| CL | primary | 40 | 3.1723 | 0.0153 | 3.1431 | 3.1475 | 12.13 | 20, 20, 20 |
-| K | primary | 40 | 3.1680 | 0.0152 | 3.1403 | 3.1455 | 12.12 | 20, 20, 20 |
-| L | descriptive | 40 | 3.2488 | 0.0310 | 3.1809 | 3.1712 | 12.26 | 20, 20, 20 |
-| EL | descriptive | 40 | 3.2147 | 0.0213 | 3.1746 | 3.1934 | 12.25 | 20, 20, 20 |
-| C | descriptive | 40 | 3.1407 | 0.0231 | 3.1090 | 3.1148 | 11.95 | 15, 13.5, 7 |
-| S8 | descriptive (post hoc lead) | 20 | 3.0990 | 0.0140 | 3.0830 | 3.0847 | 11.80 | 8, 8, 8 |
-| LR5 | descriptive (post hoc lead) | 20 | 3.1011 | 0.0186 | 3.0836 | 3.0804 | 11.80 | 17, 15.5, 15 |
-| G | descriptive | 20 | 3.1519 | 0.0555 | 3.1070 | 3.1530 | 11.96 | 30.5, 25, 26 |
+| Arm | What it keeps | Role | Seeds | Mean single-seed CRPS | Seed SD | 20-seed served CRPS | 3-seed served CRPS | nMAE of served median | Kept epoch, median at each refit |
+|---|---|---|---|---|---|---|---|---|---|
+| B | constant rate 2e-3, raw weights, best epoch | benchmark | 40 | 3.1455 | 0.0400 | 3.1028 | 3.0999 | 11.92 | 8, 9, 6 |
+| E | constant rate, moving average, best epoch | primary | 40 | 3.1612 | 0.0362 | 3.1201 | 3.1321 | 12.01 | 16.5, 18.5, 9 |
+| CL | cosine decay, raw weights, last epoch | primary | 40 | 3.1723 | 0.0153 | 3.1431 | 3.1475 | 12.13 | 20, 20, 20 |
+| K | cosine decay, moving average, last epoch | primary | 40 | 3.1680 | 0.0152 | 3.1403 | 3.1455 | 12.12 | 20, 20, 20 |
+| L | constant rate, raw weights, last epoch | descriptive | 40 | 3.2488 | 0.0310 | 3.1809 | 3.1712 | 12.26 | 20, 20, 20 |
+| EL | constant rate, moving average, last epoch | descriptive | 40 | 3.2147 | 0.0213 | 3.1746 | 3.1934 | 12.25 | 20, 20, 20 |
+| C | cosine decay, raw weights, best epoch | descriptive | 40 | 3.1407 | 0.0231 | 3.1090 | 3.1148 | 11.95 | 15, 13.5, 7 |
+| S8 | 8-epoch cosine decay, raw weights, last epoch | descriptive (post hoc lead) | 20 | 3.0990 | 0.0140 | 3.0830 | 3.0847 | 11.80 | 8, 8, 8 |
+| LR5 | constant rate 5e-4, raw weights, best epoch | descriptive (post hoc lead) | 20 | 3.1011 | 0.0186 | 3.0836 | 3.0804 | 11.80 | 17, 15.5, 15 |
+| G | batch 8,192, rate 4e-3, 80 epochs, raw weights, best epoch | descriptive | 20 | 3.1519 | 0.0555 | 3.1070 | 3.1530 | 11.96 | 30.5, 25, 26 |
 
 CRPS and nMAE (normalised mean absolute error) are in points of capacity, over 434,600 daylight
 half-hours. The kept epoch is the one whose weights were stored, at the 2025-11-01, 2026-02-01, and
-2026-05-01 refits, and arm G has 80 epochs. On seeds 0 to 19, arm S8 has a seed standard deviation
-0.32 times arm B's and a mean single-seed CRPS 0.049 lower, and arm LR5 has 0.43 times and 0.047
-lower. The 20-seed served CRPS of arms S8 and LR5 is 0.020 and 0.019 lower than arm B's. Arm C (R
-0.576, d -0.0048) also lowered both the spread and the mean single-seed CRPS, but its 20-seed served
-CRPS is 0.006 above arm B's. Arms S8 and LR5 lowered both the spread and the 20-seed served CRPS,
-and they are the lead for the next experiment. They are post hoc, carry 20 seeds, have no intervals,
-and are no part of the verdict, so adopting either needs a replication with pre-registered
-intervals. At 3 seeds, the count the solar backtest ships, the served CRPS is 3.0999 for B, 3.1475
-for CL, 3.1455 for K, 3.0847 for S8, and 3.0804 for LR5, so CL is about 0.048 worse than B and S8
-and LR5 are about 0.015 to 0.020 better. The four 5-seed served sets of arm B score 3.1022 to
-3.1268, with a mean of 3.1100 (3.1482 for CL), against 3.1028 for 20 seeds, so one 3-seed draw says
-little about how many seeds suffice.
+2026-05-01 refits. On seeds 0 to 19, arm S8 has a seed standard deviation 0.32 times arm B's and a
+mean single-seed CRPS 0.049 lower, and arm LR5 has 0.43 times and 0.047 lower. The 20-seed served
+CRPS of arms S8 and LR5 is 0.020 and 0.019 lower than arm B's. Arm C (R 0.576, d -0.0048) also
+lowered both the spread and the mean single-seed CRPS, but its 20-seed served CRPS is 0.006 above
+arm B's. Arms S8 and LR5 lowered both the spread and the 20-seed served CRPS, and they are the lead
+for the next experiment. Arms S8 and LR5 are post hoc, carry 20 seeds, have no intervals, and are no
+part of the verdict, so adopting either needs a replication with pre-registered intervals. Arm G
+runs 80 epochs.
 
-**The step statistic did not separate the arms.** Experiment 745's window-edge step statistic of the
-served median ran from 0.106 to 0.218 points of capacity across arms, at 3-hour and 6-hour windows.
-The largest move from arm B was +0.051 at 6-hour windows in arm LR5, just over the 0.05 that the
-plan predicted, and every other move was smaller. The served-minus-observed difference at 6-hour
-windows runs from 0.96 to 1.02, because the observed-power step excess is -0.80 there; this is
-large, unexplained, identical across arms, and decides nothing.
+**One 3-seed draw says little about how many seeds suffice.** At 3 seeds, the count the solar
+backtest ships, the served CRPS is 3.0999 for B, 3.1475 for CL, 3.1455 for K, 3.0847 for S8, and
+3.0804 for LR5, so CL is about 0.048 worse than B, while S8 and LR5 are about 0.015 to 0.020 better.
+The four 5-seed served sets of arm B score 3.1022 to 3.1268, with a mean of 3.1100 (CL's four 5-seed
+sets average 3.1482), against 3.1028 for 20 seeds.
+
+**The step statistic did not separate the arms.** Experiment 745's window-edge step statistic is the
+extra size of the step in the median forecast between half-hours at the edges of the ensemble's
+3-hour and 6-hour weather windows, compared with other clock times, in points of capacity. Its
+value for the served median ran from 0.106 to 0.218 across arms, at 3-hour and 6-hour windows. The
+largest move from arm B was +0.051 at 6-hour windows in arm LR5, just over the 0.05 that the plan
+predicted, and every other move was smaller. The served-minus-observed difference at 6-hour windows
+runs from 0.96 to 1.02 points of capacity, because the observed-power step excess is -0.80 points of
+capacity there. The 6-hour difference is large, unexplained, identical across arms, and decides
+nothing.
 
 ![Figure 1: training and stopping-window loss per epoch for each training run.](losses.svg)
 
-Figure 1 shows the training loss and the stopping-window loss per epoch for seeds 0 to 2 at one
-refit, and, in the batch-8,192 run (arm G), one of the three seeds with both its training loss and
-its stopping-window loss spiking near epochs 46 to 52.
+Figure 1 shows the training loss and the stopping-window loss per epoch for seeds 0 to 2 at the
+2026-02-01 refit. In arm G (batch 8,192), one of the three seeds has both losses spike near epochs
+46 to 52.
 
 ![Figure 2: each seed's daylight CRPS, by arm.](seed_crps.svg)
 
 Figure 2 plots every seed's CRPS by arm, so the narrower strips of arms CL, K, S8, and LR5 and the
-shifted strips of arms L and EL can be seen directly.
+strips of arms L and EL, shifted to higher CRPS, can be seen directly.
 
 ![Figure 3: the seeds' median forecasts over one day, by arm.](q50_fan.svg)
 
@@ -315,14 +331,14 @@ Every pinball loss is within 0.006 points of capacity of arm B's.
   cosine run's last epoch has a stopping-window loss 0.018 nats worse (mean over 40 seeds) than its
   best epoch at 2026-05-01, against 0.004 and 0.008 at the other refits. Arm C, the same cosine run
   with its best epoch kept, has d of -0.005 and a 20-seed served CRPS 0.006 above B's. Arm L has d
-  of +0.103, mostly at 2026-02-01 (+0.164) and 2026-05-01 (+0.104). The decay is therefore not what
-  hurts: keeping the last of 20 epochs is. The last epoch of S8 has a stopping-window loss within
-  0.001 (mean over 20 seeds) of its best, so it shows no late overfitting. In arm E the kept epoch
-  moves later (median 16 to 18 at the first two refits), which is consistent with this explanation
-  but untested.
+  of +0.103, mostly at 2026-02-01 (+0.164) and 2026-05-01 (+0.104). The check points to keeping the
+  last of 20 epochs, not the decay, as the cause. The last epoch of S8 has a stopping-window loss
+  within 0.001 (mean over 20 seeds) of its best, so it shows no late overfitting. In arm E the kept
+  epoch moves later (median 16 to 18 at the first two refits), which is consistent with this
+  explanation but untested.
 - **The spread comes mostly from one refit.** Arm B's seed standard deviation at the three refits is
   0.041, 0.081, and 0.039, so 2026-02-01 dominates, and B's kept epoch there ranges from 2 to 20.
-  CL's are 0.035, 0.029, and 0.030.
+  CL's seed standard deviations at the three refits are 0.035, 0.029, and 0.030.
 - **Interval method.** The conclusion that CL shrinks the spread also holds under a plain percentile
   interval: [0.267, 0.884] with 2,000 resamples, against BCa [0.200, 0.595]. The bootstrap median,
   0.445, sits above the point estimate of 0.38.
@@ -333,22 +349,27 @@ Every pinball loss is within 0.006 points of capacity of arm B's.
 - **Seed pairing.** The per-seed CRPS of B and CL correlate at -0.26 over seeds 0 to 19. Sharing a
   seed's initial weights and batch order did not make the pairs agree, as experiment 743 found for
   arms with different inputs.
-- **Audit.** The independent results review re-derived the headline numbers from the stored fits
-  with separate code, agreed with the scorer to four decimals, and ran the seven triggers. It is the
-  audit of triggers 2 and 5 and is saved at `data/ml-experiments/briefs/746_results_audit.md` (a
-  private folder). Each of its findings was accepted and is in this page: the verdict mapping, the
-  percentile interval, the tested explanation, the one-refit spread, the post hoc labels, the
-  3-seed and 5-seed CRPS, the seed pairing, and the unexplained 6-hour step.
+- **Audit.** The audit triggers are the seven conditions in the `ml-experiment` skill's "Audit
+  before merge" section, such as a failed control, a result contradicting its own prediction, and a
+  nested arm beating the arm that contains it. An independent results review re-derived the headline
+  numbers from the stored fits with separate code, agreed with the scorer to four decimals, and ran
+  the seven triggers. The review is the audit of triggers 2 and 5 and is saved at
+  `data/ml-experiments/briefs/746_results_audit.md` (a private folder). Each of its findings was
+  accepted and is in this page: the verdict mapping, the percentile interval, the tested
+  explanation, the one-refit spread, the post hoc labels, the 3-seed and 5-seed CRPS, the seed
+  pairing, and the unexplained 6-hour step.
 - **Triggers.** Trigger 2 fired: D for CL and K (+0.0403 and +0.0375) lies outside the predicted
   ranges; Q for CL, K, and E is 0.83, 0.81, and 0.99 against 0.6, 0.4, and 0.6; CL's R of 0.38 is
   below its predicted range of 0.5 to 1.0; arm B's seed standard deviation is 0.040 against 0.03
   predicted, mostly because of the row set (0.0346 on experiment 743's all-flagged rows); and the
   6-hour step of LR5 is 0.051 above B's against under 0.05 predicted. The tested explanation above
-  covers D. Trigger 5 fired: S8 beats CL by 0.073, and E is worse than B (d +0.016). Triggers 1, 3,
-  and 4 did not fire: the nMAE moves the same way as the CRPS for every arm, and leaving out each of
-  the six farms in turn gives CL's R between 0.375 and 0.395 and D for CL between +0.037 and +0.043.
-  Trigger 6 was not evaluated, because no sister interval is available. Trigger 7 would fire if a
-  later experiment builds on S8 or LR5 before a replication.
+  covers D. Trigger 5 fired: S8 beats CL by 0.073 in single-seed CRPS, and E is worse than B (d
+  +0.016). Trigger 1 (a control fails) did not fire, because the reproducibility gate passed.
+  Trigger 3 did not fire, because the nMAE moves the same way as the CRPS for every arm. Trigger 4
+  did not fire, because leaving out each of the six farms in turn changed no sign: CL's R stays
+  between 0.375 and 0.395 and D for CL between +0.037 and +0.043. Trigger 6 was not evaluated,
+  because no sister interval (the interval of the same contrast in a closely related experiment) is
+  available. Trigger 7 would fire if a later experiment builds on S8 or LR5 before a replication.
 
 ## Method
 
@@ -422,12 +443,12 @@ Every pinball loss is within 0.006 points of capacity of arm B's.
   B. Q is the square root of the mean over rows of the variance across seeds of q50, arm over arm B.
   D is the CRPS of the mean of seeds 0 to 19's quantiles, level by level and sorted, minus arm B's.
   d is the same change in the mean single-seed CRPS.
-- **Intervals.** They are bias-corrected and accelerated (BCa) intervals ([Efron
+- **Intervals.** The intervals are bias-corrected and accelerated (BCa) intervals ([Efron
   (1987)](https://doi.org/10.1080/01621459.1987.10478410)) from 20,000 resamples of 14-day blocks and
   of seed indices, with the same indices for every arm, because seed k gives every arm the same
   initial weights and batch order. The level is 98.33%, a Bonferroni correction over the three
   primary arms. D uses 2,000 pre-drawn sets of 20 seeds from seeds 0 to 19.
-- **Leads.** The scored rows pool leads of 12 h to under 348 h (0 to 14 days).
+- **Leads.** The scored rows pool leads from 12 hours to under 348 hours (0.5 to 14.5 days).
 - **Checks script.** `e00746_checks.py` prints the per-refit changes and seed standard deviations,
   the per-refit last-epoch minus best-epoch stopping-window loss, a percentile interval for CL's R,
   the leave-one-farm-out range of R and D, and the seed standard deviation of experiment 699's
@@ -436,14 +457,15 @@ Every pinball loss is within 0.006 points of capacity of arm B's.
   the margin the maintainer chose for this network in experiment 745.
 - **Verdict.** The ordered rule is in the front matter. The descriptive arms, the 3-seed and 5-seed
   served forecasts, the Pitman-Morgan test, and the step statistic decide nothing.
-- **Step statistic.** It is experiment 745's window-edge step excess at q50, copied from its
-  `e00745_kinks.py` at commit `2a8cc12f2`, for the 20-seed served forecast and single seeds.
+- **Step statistic.** The step statistic is experiment 745's window-edge step excess at q50, copied
+  from its `e00745_kinks.py` at commit `2a8cc12f2`, for the 20-seed served forecast and single
+  seeds.
 
 ## Deviations
 
 - **The GPU stop was raised from 6 to 7.5 GPU-process-hours.** The gate's fits took 49 to 76 s each,
-  which projected 6.8 GPU-process-hours, and the manager agreed to the higher stop. The run used
-  5.65 hours, so the change affected no result.
+  which projected 6.8 GPU-process-hours, and the ML experiment manager agreed to the higher stop.
+  The run used 5.65 hours, so the change affected no result.
 - **Q was defined as a root-mean-square.** The plan's first draft used the mean seed standard
   deviation. The plan was amended before any fit, and the ratio of mean standard deviations is
   printed beside Q (E 0.959, CL 0.826, K 0.806) without an interval.
@@ -455,8 +477,7 @@ Every pinball loss is within 0.006 points of capacity of arm B's.
   experiment 743's, which the plan's estimate was based on.
 - **The gate passed with a difference of exactly 0,** against a tolerance of 1e-5 of capacity.
 - **Reviews.** A smoke test ran every phase before the full run. Two Opus code reviews and a re-check
-  of the diff found problems that were fixed before the fits, none rejected apart from two nits
-  deferred. The pull request body will repeat this.
+  of the diff found problems that were fixed before the fits; two nits were deferred and none was rejected.
 
 ## Files
 
