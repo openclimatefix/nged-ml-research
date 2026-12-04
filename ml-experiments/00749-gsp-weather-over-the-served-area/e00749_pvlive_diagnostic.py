@@ -17,12 +17,16 @@ PV_Live `gsp_id` 298), both seeds, and valid times whose UTC hour is 9 to 15 (la
 - **PV anomaly:** the load factor minus its mean over the same calendar month and half-hour of day,
   the mean taken over every PV_Live half-hour from 2025-11-01 to 2026-10-31 (the backtest year).
   The anomaly in MW is the anomaly times `capacity_mwp`.
-- **fit:** ordinary least squares of the error on one regressor (PV generation in MW, or the PV
-  anomaly in MW), on the rows of both seeds pooled. R² is the squared correlation.
+- **fit:** ordinary least squares of the error on one regressor, on the rows of both seeds pooled.
+  R² is the squared correlation. Three regressors: PV generation in MW (`generation_mw`); the PV
+  anomaly in MW (`anomaly_mw`); and PV generation in MW with half-hour-of-day fixed effects
+  (`generation_fe_mw`), where the error and the generation are each demeaned within valid
+  half-hour of day, GSP, and period before the fit, so its R² is the within-R².
 - **explained mean error:** the OLS fit gives mean error = intercept + slope x mean regressor, so
   slope x mean regressor is the part of the group's mean error that the regressor's mean level
   accounts for. `explained_own_mw` uses the group's own slope; `explained_pooled_mw` uses the GSP's
-  pooled slope fitted on valid times before 2026-07-01. The share is each divided by the mean error.
+  pooled slope fitted on valid times before 2026-07-01. The share is each divided by the mean error,
+  and is left empty where the mean error is under 1 MW in size.
   The anomaly averages to about zero over a whole month by construction, so for the anomaly this
   share is near zero and R² carries the information.
 - **interval:** a 95% interval of the slope from resampling whole forecast months (the fold month,
@@ -30,13 +34,16 @@ PV_Live `gsp_id` 298), both seeds, and valid times whose UTC hour is 9 to 15 (la
   count. A single month has one block, so the by-month slopes carry no interval.
 
 Results are split into valid times before 2026-07-01 (`period` "before_2026_07", the only rows that
-may inform a later choice of input) and the whole year (`period` "whole_year", description only).
+may inform a later choice of input) and the whole year (`period` "whole_year", valid times from
+2025-11-01 to 2026-10-31, description only). The October fold's valid times in 2026-11 are dropped.
 
 Time alignment: PV_Live's `datetime_gmt` marks the end of each half-hour, and so does our
 `valid_time` (the `contracts` power schema's "end time of the 30-minute observation period"), so
-the two join on equal timestamps. `check_alignment` asserts this from the data: the day-to-day
-anomaly of each GSP's reading correlates most negatively with PV_Live's anomaly at a shift of zero
-half-hours.
+the two join on equal timestamps with no shift. `check_alignment` checks this against the data:
+the day-to-day anomaly of each GSP's reading should correlate most negatively with PV_Live's
+anomaly at a shift of zero half-hours. Neighbouring shifts correlate almost as strongly, so the
+check prints the gap between the best and second-best shift, asserts only that the best shift is
+0 or -1, and warns if it is not 0; the documented end-of-period definitions set the convention.
 
 Run (`--smoke` reads one fold, prints shapes only, and writes nothing):
 
@@ -63,7 +70,7 @@ from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 PeriodType = Literal["before_2026_07", "whole_year"]
 GroupingType = Literal["pooled", "seed", "month", "lead_day"]
-RegressorType = Literal["generation_mw", "anomaly_mw"]
+RegressorType = Literal["generation_mw", "anomaly_mw", "generation_fe_mw"]
 
 LABEL: Final[str] = "interim, ex-post PV_Live"
 """The label every printed or stored number carries."""
@@ -106,8 +113,18 @@ N_BINS: Final[int] = 25
 """Equal-count bins of the PV anomaly drawn on the figure."""
 WIDTH: Final[int] = 680
 """The docs text column's width in pixels (`studies.charts.CONTENT_WIDTH_PX`)."""
+DOTS: Final[str] = "Half-hours, binned by PV anomaly (mean error per bin)"
+"""The legend entry of the figure's dots."""
 SUBTITLE_CHARS: Final[int] = 92
 """Characters per subtitle line that fit the plot area."""
+RESPONSE_OF_REGRESSOR: Final[dict[str, str]] = {
+    "generation_mw": "error_mw",
+    "anomaly_mw": "error_mw",
+    "generation_fe_mw": "error_fe_mw",
+}
+"""The error column fitted against each regressor; the fixed-effects fit uses the demeaned error."""
+MIN_MEAN_ERROR_MW: Final[float] = 1.0
+"""A share of the mean error is left empty where the mean error is smaller than this in size."""
 STAT_KEYS: Final[tuple[str, ...]] = ("n", "sx", "sy", "sxx", "sxy", "syy")
 """The sufficient statistics of a simple regression, in the order `sums` returns them."""
 
@@ -119,7 +136,7 @@ def load_pvlive() -> pl.DataFrame:
         `time_series_id`, `valid_time` (end of the half-hour, PV_Live's `datetime_gmt`),
         `generation_mw`, `capacity_mwp`, `load_factor`, `anomaly` (load factor minus its
         month-by-half-hour mean over the backtest year), and `anomaly_mw`. Half-hours with no
-        PV_Live generation are dropped (44 in the fetch, each a single dawn half-hour);
+        PV_Live generation are dropped (44 in the fetch, each a single half-hour at dawn or dusk);
         `midday_errors` raises if a scored midday row then finds no PV_Live value.
     """
     raw = pl.read_parquet(PVLIVE).filter(pl.col("gsp_id").is_in(list(GSP_OF_SERIES.values())))
@@ -127,6 +144,18 @@ def load_pvlive() -> pl.DataFrame:
     print(
         f"PV_Live half-hours with no generation, dropped: {missing.height}, at UTC hours "
         f"{sorted(missing['datetime_gmt'].dt.hour().unique().to_list())}"
+    )
+    ranges = raw.select(
+        capacity_mwp_min=pl.col("capacity_mwp").min(),
+        capacity_mwp_max=pl.col("capacity_mwp").max(),
+        installedcapacity_mwp_min=pl.col("installedcapacity_mwp").min(),
+        installedcapacity_mwp_max=pl.col("installedcapacity_mwp").max(),
+    ).row(0, named=True)
+    print(
+        "Load factor = generation_mw / capacity_mwp. Ranges over both regions, MWp: "
+        f"capacity_mwp {ranges['capacity_mwp_min']:.1f} to {ranges['capacity_mwp_max']:.1f}; "
+        f"installedcapacity_mwp {ranges['installedcapacity_mwp_min']:.1f} to "
+        f"{ranges['installedcapacity_mwp_max']:.1f}"
     )
     pv = (
         raw.filter(pl.col("generation_mw").is_not_null())
@@ -189,7 +218,7 @@ def check_alignment(*, pv: pl.DataFrame) -> pl.DataFrame:
         PV_Live and the mean daily dip of the reading over April to August.
 
     Raises:
-        AssertionError: If a series' most negative correlation is not at a shift of zero.
+        AssertionError: If a series' most negative correlation is at a shift other than 0 or -1.
     """
     observed = (
         pl.read_parquet(E740_OBSERVED, columns=["time_series_id", "valid_time", "power"])
@@ -243,12 +272,21 @@ def check_alignment(*, pv: pl.DataFrame) -> pl.DataFrame:
         .select("time_series_id", reading_dip_hour="tod")
     )
     table = table.join(pv_peak, on="time_series_id").join(reading_dip, on="time_series_id")
-    best = table.sort("correlation").group_by("time_series_id", maintain_order=True).first()
-    for row in best.iter_rows(named=True):
-        assert row["shift_half_hours"] == 0, (
-            f"series {row['time_series_id']}: PV_Live aligns best at a shift of "
-            f"{row['shift_half_hours']} half-hours, not 0"
+    for (series,), rows in table.sort("correlation").group_by(
+        "time_series_id", maintain_order=True
+    ):
+        best, second = rows.row(0, named=True), rows.row(1, named=True)
+        print(
+            f"series {series}: best shift {best['shift_half_hours']} "
+            f"(correlation {best['correlation']:.4f}), second {second['shift_half_hours']} "
+            f"({second['correlation']:.4f}), gap {second['correlation'] - best['correlation']:.4f}"
         )
+        assert best["shift_half_hours"] in (0, -1), (
+            f"series {series}: PV_Live aligns best at a shift of "
+            f"{best['shift_half_hours']} half-hours, neither 0 nor -1"
+        )
+        if best["shift_half_hours"] != 0:
+            print(f"WARNING: series {series} aligns best at shift -1; the join keeps shift 0")
     return table
 
 
@@ -260,8 +298,9 @@ def midday_errors(*, months: tuple[str, ...], pv: pl.DataFrame) -> pl.DataFrame:
         pv: The PV_Live table from `load_pvlive`.
 
     Returns:
-        One row per series, seed, origin, and midday valid time: `month` (fold), `lead_day`
-        (0 to 13), `error_mw` (reading minus median), and the PV_Live columns.
+        One row per series, seed, origin, and midday valid time before `CLIMATOLOGY_END`:
+        `month` (fold), `lead_day` (0 to 13), `half_hour` (of the day, 0 to 47), `error_mw`
+        (reading minus median), and the PV_Live columns.
 
     Raises:
         ValueError: If a midday row finds no PV_Live value.
@@ -283,11 +322,18 @@ def midday_errors(*, months: tuple[str, ...], pv: pl.DataFrame) -> pl.DataFrame:
                     "valid_time",
                     month=pl.lit(month),
                     lead_day=pl.col("lead_days").floor().cast(pl.Int32),
+                    half_hour=pl.col("valid_time").dt.hour() * 2
+                    + pl.col("valid_time").dt.minute() // 30,
                     # `score` stores median minus reading; the error here is reading minus median.
                     error_mw=-pl.col("err") * capacity,
                 )
             )
-    errors = pl.concat(parts).join(pv, on=["time_series_id", "valid_time"], how="left")
+    errors = pl.concat(parts)
+    tail = errors.filter(pl.col("valid_time") >= CLIMATOLOGY_END).height
+    print(f"midday rows at or after {CLIMATOLOGY_END:%Y-%m-%d}, dropped: {tail}")
+    errors = errors.filter(pl.col("valid_time") < CLIMATOLOGY_END).join(
+        pv, on=["time_series_id", "valid_time"], how="left"
+    )
     if errors["generation_mw"].is_null().any() or errors["anomaly"].is_null().any():
         msg = "a midday valid time has no PV_Live value"
         raise ValueError(msg)
@@ -354,8 +400,9 @@ def group_fit(*, rows: pl.DataFrame, regressor: RegressorType, interval: bool) -
     Returns:
         Row count, means, slope, intercept, R², and the slope's interval.
     """
+    response = RESPONSE_OF_REGRESSOR[regressor]
     x = rows[regressor].to_numpy()
-    y = rows["error_mw"].to_numpy()
+    y = rows[response].to_numpy()
     slope, intercept, r2 = fit_from_sums(s=sums(x=x, y=y))
     low = high = float("nan")
     if interval:
@@ -364,13 +411,13 @@ def group_fit(*, rows: pl.DataFrame, regressor: RegressorType, interval: bool) -
         stats = np.zeros((len(seeds), len(months), len(STAT_KEYS)))
         for (seed, month), part in rows.group_by("seed", "month"):
             stats[seeds.index(seed), months.index(month)] = sums(
-                x=part[regressor].to_numpy(), y=part["error_mw"].to_numpy()
+                x=part[regressor].to_numpy(), y=part[response].to_numpy()
             )
         low, high = slope_interval(stats=stats)
     return {
         "rows": rows.height,
         "months": rows["month"].n_unique(),
-        "mean_error_mw": float(y.mean()),
+        "mean_error_mw": float(rows["error_mw"].mean()),  # ty: ignore[invalid-argument-type]
         "mean_regressor_mw": float(x.mean()),
         "mean_load_factor": float(rows["load_factor"].mean()),  # ty: ignore[invalid-argument-type]
         "mean_anomaly": float(rows["anomaly"].mean()),  # ty: ignore[invalid-argument-type]
@@ -402,11 +449,16 @@ def fits(*, errors: pl.DataFrame) -> pl.DataFrame:
         "month": "month",
         "lead_day": "lead_day",
     }
-    regressors: tuple[RegressorType, ...] = ("generation_mw", "anomaly_mw")
+    regressors: tuple[RegressorType, ...] = ("generation_mw", "anomaly_mw", "generation_fe_mw")
+    within = ["half_hour"]
     records = []
     for series in GSP_OF_SERIES:
         for period, keep in periods.items():
-            subset = errors.filter(pl.col("time_series_id") == series, keep)
+            subset = errors.filter(pl.col("time_series_id") == series, keep).with_columns(
+                generation_fe_mw=pl.col("generation_mw")
+                - pl.col("generation_mw").mean().over(within),
+                error_fe_mw=pl.col("error_mw") - pl.col("error_mw").mean().over(within),
+            )
             for grouping, column in groupings.items():
                 groups = (
                     [("all", subset)]
@@ -440,10 +492,14 @@ def fits(*, errors: pl.DataFrame) -> pl.DataFrame:
             explained_pooled_mw=pl.col("pooled_slope") * pl.col("mean_regressor_mw"),
         )
         .with_columns(
-            share_own=pl.col("explained_own_mw") / pl.col("mean_error_mw"),
-            share_pooled=pl.col("explained_pooled_mw") / pl.col("mean_error_mw"),
-            label=pl.lit(LABEL),
+            [
+                pl.when(pl.col("mean_error_mw").abs() >= MIN_MEAN_ERROR_MW)
+                .then(pl.col(f"explained_{kind}_mw") / pl.col("mean_error_mw"))
+                .alias(f"share_{kind}")
+                for kind in ("own", "pooled")
+            ]
         )
+        .with_columns(label=pl.lit(LABEL))
         .sort(
             "time_series_id",
             "period",
@@ -499,6 +555,7 @@ def figure(*, errors: pl.DataFrame, table: pl.DataFrame, series: int) -> alt.Top
         .group_by("bin")
         .agg(pl.col("anomaly_mw").mean(), pl.col("error_mw").mean(), rows=pl.len())
         .sort("bin")
+        .with_columns(fit=pl.lit(DOTS))
     )
     pooled = table.filter(
         pl.col("time_series_id") == series,
@@ -531,10 +588,16 @@ def figure(*, errors: pl.DataFrame, table: pl.DataFrame, series: int) -> alt.Top
             "error_mw": [mean_y - (x - mean_x) for x in x_range],
         }
     )
+    dashes = {
+        names["whole_year"]: [1, 0],
+        names["before_2026_07"]: [6, 3],
+        "Slope -1 through the mean (solar missed one for one)": [2, 2],
+    }
     colours = {
+        DOTS: t.ENSEMBLE_LINE,
         names["whole_year"]: t.BRAND_ORANGE,
         names["before_2026_07"]: t.DATA_BLUE,
-        "Slope -1 through the mean (solar missed one for one)": t.ENSEMBLE_LINE,
+        "Slope -1 through the mean (solar missed one for one)": t.BLACK_1,
     }
     colour = alt.Color(
         "fit:N",
@@ -551,8 +614,8 @@ def figure(*, errors: pl.DataFrame, table: pl.DataFrame, series: int) -> alt.Top
     )
     dots = (
         alt.Chart(binned)
-        .mark_circle(size=60, color=t.BRAND_ORANGE, opacity=0.9)
-        .encode(x=x, y=y, tooltip=["anomaly_mw:Q", "error_mw:Q", "rows:Q"])  # ty: ignore[unresolved-attribute]
+        .mark_circle(size=60, opacity=0.9)
+        .encode(x=x, y=y, color=colour, tooltip=["anomaly_mw:Q", "error_mw:Q", "rows:Q"])  # ty: ignore[unresolved-attribute]
     )
     fit_lines = (
         alt.Chart(pl.concat([lines, reference]))
@@ -563,7 +626,7 @@ def figure(*, errors: pl.DataFrame, table: pl.DataFrame, series: int) -> alt.Top
             color=colour,
             strokeDash=alt.StrokeDash(
                 "fit:N",
-                scale=alt.Scale(domain=list(colours), range=[[1, 0], [6, 3], [2, 2]]),
+                scale=alt.Scale(domain=list(dashes), range=list(dashes.values())),
                 legend=None,
             ),
         )
@@ -572,8 +635,8 @@ def figure(*, errors: pl.DataFrame, table: pl.DataFrame, series: int) -> alt.Top
     subtitle = wrap(
         text=(
             f"Interim, ex-post PV_Live. Experiment 740's arm R, both seeds, valid times 09:00 to "
-            f"15:30 UTC, 2025-11 to 2026-11. Dot: mean error in one of {N_BINS} equal-count bins "
-            f"of the PV anomaly ({rows.height:,} rows). Slope, whole year: "
+            f"15:30 UTC, 2025-11-01 to 2026-10-31. Grey dot: mean error in one of {N_BINS} "
+            f"equal-count bins of the PV anomaly ({rows.height:,} rows). Slope, whole year: "
             f"{whole['slope']:.2f} (95% month-block interval {whole['slope_low']:.2f} to "
             f"{whole['slope_high']:.2f}), R² {whole['r2']:.3f}; before 2026-07-01: "
             f"{before['slope']:.2f} ({before['slope_low']:.2f} to {before['slope_high']:.2f})."
@@ -622,7 +685,9 @@ def report(*, table: pl.DataFrame, baseline: pl.DataFrame, errors: pl.DataFrame)
         "slope_low",
         "slope_high",
         "r2",
+        "explained_own_mw",
         "share_own",
+        "explained_pooled_mw",
         "share_pooled",
     ]
     for grouping in ("pooled", "seed", "lead_day", "month"):
@@ -638,6 +703,32 @@ def report(*, table: pl.DataFrame, baseline: pl.DataFrame, errors: pl.DataFrame)
     )
     print(f"\n== series 28 midday mean error by fold month vs experiment 748 ({LABEL}) ==")
     print(comparison)
+    by_month = (
+        table.filter(pl.col("grouping") == "month")
+        .group_by("time_series_id", "period", "regressor")
+        .agg(r2_month_min=pl.col("r2").min(), r2_month_max=pl.col("r2").max())
+    )
+    summary = (
+        table.filter(pl.col("grouping") == "pooled")
+        .join(by_month, on=["time_series_id", "period", "regressor"], how="left")
+        .select(
+            "time_series_id",
+            "period",
+            "regressor",
+            "mean_error_mw",
+            "slope",
+            "slope_low",
+            "slope_high",
+            "r2",
+            "r2_month_min",
+            "r2_month_max",
+            "explained_own_mw",
+            "explained_pooled_mw",
+        )
+        .sort("time_series_id", "period", "regressor")
+    )
+    print(f"\n== summary, pooled fits ({LABEL}) ==")
+    print(summary)
 
 
 def main() -> None:
@@ -647,7 +738,7 @@ def main() -> None:
     smoke = parser.parse_args().smoke
     pv = load_pvlive()
     alignment = check_alignment(pv=pv)
-    print(f"== time alignment ({LABEL}): best shift is 0 half-hours for both GSPs ==")
+    print(f"== time alignment ({LABEL}) ==")
     print(alignment)
     months = (SMOKE_MONTH,) if smoke else c48.MONTHS
     errors = midday_errors(months=months, pv=pv)
@@ -662,8 +753,8 @@ def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     alignment.with_columns(label=pl.lit(LABEL)).write_parquet(OUT / "alignment.parquet")
     table.write_parquet(OUT / "fits.parquet")
-    baseline.write_parquet(OUT / "baseline_748.parquet")
-    errors.write_parquet(OUT / "midday_errors.parquet")
+    baseline.with_columns(label=pl.lit(LABEL)).write_parquet(OUT / "baseline_748.parquet")
+    errors.with_columns(label=pl.lit(LABEL)).write_parquet(OUT / "midday_errors.parquet")
     for series in GSP_OF_SERIES:
         save(
             chart=figure(errors=errors, table=table, series=series),
