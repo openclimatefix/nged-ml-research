@@ -176,18 +176,28 @@ the time of the latest revision, from 2024-01-01 to 2026-12-01; `datetime_gmt` m
 each half-hour. The values are the revision current at fetch time, so they are ex post.
 
 **The diagnostic regresses the daytime error of arm R's median on the PV_Live estimate.** The
-error is the reading minus the median forecast in MW, as in experiment 748, on valid times from
-09:00 to 15:00 UTC, both seeds, by GSP, month, and lead day. Two regressors:
+error is the reading minus the median forecast in MW, on the half-hours ending 09:00 to 15:30 UTC
+(experiment 748's midday block), both seeds, by GSP, month, and lead day. Experiment 748 stored the
+opposite sign, and its numbers are negated for comparison. Three fits, each in MW:
 
-- **PV load factor:** PV_Live generation divided by PV_Live's capacity in MWp.
-- **PV anomaly:** the load factor minus its month-by-half-hour mean over the backtest year, which
-  isolates sunnier- or cloudier-than-usual half-hours.
+- **Generation:** the error on PV_Live generation. Season and time of day confound this slope, so it
+  partly measures the daily shape of the error.
+- **Generation within the half-hour of day:** the same, after removing each half-hour-of-day mean
+  from both sides.
+- **Anomaly:** the error on the PV_Live load factor minus its month-by-half-hour mean over the
+  backtest year, times capacity, which isolates sunnier- or cloudier-than-usual half-hours. The
+  anomaly averages to zero within each month, so this fit cannot explain a bias that lasts a month;
+  it tests only misses at the scale of half-hours and days.
 
-**Outputs:** the slope (MW of error per MW of PV_Live generation) with a 95% month-block interval,
-R² by month and lead day, the share of the midday mean error that the regression explains, and
-experiment 748's bias tables as the baseline. A slope near -1 on the anomaly would mean the
-network misses embedded solar output nearly one for one. Only valid times before 2026-07-01 may
-inform any later choice of input; the full year is reported for description.
+**The load factor uses PV_Live's `capacity_mwp` column.** PV_Live also publishes
+`installedcapacity_mwp`, which is a few percent higher.
+
+**Outputs:** each slope (MW of error per MW of PV_Live generation) with a 95% month-block interval,
+R² by month and lead day, the midday mean error with the MW the fit explains, and experiment 748's
+bias tables as the baseline (series 28 only, the series 748 diagnosed). A slope near -1 on the
+anomaly would mean the network misses embedded solar output nearly one for one. Only valid times
+before 2026-07-01 may inform any later choice of input; the backtest year to 2026-10 is reported
+for description.
 
 **Whether PV_Live is knowable at the origin decides any later input proposal.** PV_Live publishes
 an initial estimate shortly after each half-hour and revises it later; the fetched table holds only
