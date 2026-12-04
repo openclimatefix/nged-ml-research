@@ -162,6 +162,39 @@ and the correlation and root-mean-square difference between the area mean and th
 midday shortwave, temperature, and wind speed, in ENS and in ERA5. The stop rule in the decision
 rule applies to it.
 
+## Part B: do PV_Live's solar estimates explain arm R's daytime errors?
+
+**Part B is a read-only diagnostic on experiment 740's stored arm R forecasts, run on the CPU before
+any fit.** It adds no arm and no verdict, and every number from it is labelled interim. The
+maintainer named the source.
+
+**The source is Sheffield Solar's [PV_Live](https://www.solar.sheffield.ac.uk/pvlive/) estimate of
+solar generation per GSP region.** PV_Live's region names match NESO's: `BICF_1` is PV_Live
+`gsp_id` 24 (series 28) and `WALP_B` is `gsp_id` 298 (series 27), both in the East Midlands
+(PV_Live `pes_id` 11). The fetch holds half-hourly generation in MW, installed capacity in MWp, and
+the time of the latest revision, from 2024-01-01 to 2026-12-01; `datetime_gmt` marks the end of
+each half-hour. The values are the revision current at fetch time, so they are ex post.
+
+**The diagnostic regresses the daytime error of arm R's median on the PV_Live estimate.** The
+error is the reading minus the median forecast in MW, as in experiment 748, on valid times from
+09:00 to 15:00 UTC, both seeds, by GSP, month, and lead day. Two regressors:
+
+- **PV load factor:** PV_Live generation divided by PV_Live's capacity in MWp.
+- **PV anomaly:** the load factor minus its month-by-half-hour mean over the backtest year, which
+  isolates sunnier- or cloudier-than-usual half-hours.
+
+**Outputs:** the slope (MW of error per MW of PV_Live generation) with a 95% month-block interval,
+R² by month and lead day, the share of the midday mean error that the regression explains, and
+experiment 748's bias tables as the baseline. A slope near -1 on the anomaly would mean the
+network misses embedded solar output nearly one for one. Only valid times before 2026-07-01 may
+inform any later choice of input; the full year is reported for description.
+
+**Whether PV_Live is knowable at the origin decides any later input proposal.** PV_Live publishes
+an initial estimate shortly after each half-hour and revises it later; the fetched table holds only
+the latest revision. The write-up states the publication lag and revision size from PV_Live's
+documentation before any proposal to use PV_Live as an input, and an input experiment would need
+the initial estimates.
+
 ## Power
 
 **Seed noise alone allows a 97.5% half-width of about 0.065 points per GSP with 10 seed pairs.** The
