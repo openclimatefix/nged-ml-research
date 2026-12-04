@@ -164,7 +164,9 @@ where the stopping-window loss rose most and the best epoch was 3 to 5, so the l
 results may not carry over to it. Experiment 743's fits took 28 to 39 s each on the GPU, and the
 8-epoch run is shorter, so the fits need about 4 GPU-process-hours. They run as two processes on the
 manager's slot (cores 8 to 15, two GPU processes of at most 12 GB). The run stops between fits and
-asks the manager if the time log passes 6 GPU-process-hours.
+asks the manager if the time log passes 6 GPU-process-hours. Amended during the run, before any
+score: the gate's fits took 50 to 76 s each, so the 420 fits project to about 6.8 GPU-process-hours,
+and the manager raised the stop to 7.5 GPU-process-hours with the same two processes.
 
 **Reproducibility gate.** The constant run, with seeds 0 to 2, must give experiment 742's stored arm
 IX quantiles for arm B at the three refits to within 1e-5 of capacity at every row, or the

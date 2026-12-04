@@ -97,7 +97,7 @@ EMA_START_EPOCH: Final[int] = 1
 """The average starts as a copy of the raw weights at the end of this (1-based) epoch."""
 FINAL_LEARNING_RATE: Final[float] = 2e-5
 """The cosine schedule's learning rate at the last optimiser step."""
-GPU_BUDGET_HOURS: Final[float] = 6.0
+GPU_BUDGET_HOURS: Final[float] = 7.5
 """A fit script stops before its next fit once the time log's `GPU` lines sum to this."""
 GPU_MEMORY_CAP_GB: Final[float] = 12.0
 """Each fit process caps its own GPU memory here (the slot allows two processes of 12 GB)."""
