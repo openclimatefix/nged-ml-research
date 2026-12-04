@@ -123,7 +123,9 @@ fit() { # fit <phase> <script> <arm>
 }
 
 if in_phase S0; then
-    for inputs in C PM PMS; do
+    # Arm C is rebuilt from today's store and compared with experiment 666's stored inputs.
+    run_step S0 solar_inputs_C 0 e00745_solar_inputs.py --inputs C --check
+    for inputs in PM PMS; do
         run_step S0 "solar_inputs_${inputs}" 0 e00745_solar_inputs.py --inputs "${inputs}"
     done
 fi
