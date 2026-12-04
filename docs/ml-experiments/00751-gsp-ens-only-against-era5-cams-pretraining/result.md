@@ -162,14 +162,14 @@ experiment 750's 10 seeds) stays.
   740](../00740-gsp-retrain-after-series-28-sign-repair/result.md) (the GSP retrain after series
   28's sign repair), with ENS step 2 on the last 730 days. Its forecasts are the 10 seeds of
   [experiment 750](../00750-gsp-lag-network-ten-seeds/result.md) (ten seeds of arm R).
-- **O (ENS-only):** no pre-training. Stage A trains the whole network from random weights on ENS rows
-  from 2021-10-01, and stage B is R3's fine-tune.
+- **O (ENS-only):** no pre-training. Stage A trains the whole network from random weights on ENS
+  rows from 2021-10-01, and stage B is R3's fine-tune.
 - **R3L (3 steps on the long history):** R3's pre-trained network, then step 2 on ENS rows from
   2021-10-01, then R3's fine-tune.
 - **Score:** CRPS (continuous ranked probability score, 2 times the mean pinball loss over NGED's 13
-  quantile levels) in points of capacity (a score of 12.7 is a loss equal to 12.7% of the series' capacity);
-  lower is better. Series 28 is the family (170.9 MW capacity), and series 27 is
-  a secondary reading (384.3 MW). Every forecast averages 10 seeds. The verdict reads the 8 selection
+  quantile levels) in points of capacity (a score of 12.7 is a loss equal to 12.7% of the series'
+  capacity); lower is better. Series 28 is the family (170.9 MW capacity), and series 27 is a
+  secondary reading (384.3 MW). Every forecast averages 10 seeds. The verdict reads the 8 selection
   months (valid times before 2026-07-01); the 4 later months are a confirmation reading.
 
 ## Verdict
@@ -181,7 +181,7 @@ verdict cannot be better than inconclusive. The mechanical verdict map gives the
 because the interval contains 0. The prediction's first two parts are not refuted: C1's point estimate
 has the opposite sign, but its interval contains +0.05, and C3's point estimate is above 0. The
 third part, that R3L is within 0.03 points of R3 over all leads, is not shown: C4's point estimate
-is -0.342 and its interval (-0.777 to +0.093) contains the band but is far wider than it.
+is -0.342 and its interval (-0.777 to +0.093) contains the band but is far wider than the band.
 
 | Contrast (series 28, selection months) | Point | 99% interval |
 |---|---|---|
@@ -304,21 +304,21 @@ summer day-ahead forecast and a full 14-day forecast for each arm at each series
 - **Controls:** arm R3's unmodified readout matches experiment 750's stored forecasts within
   2.3e-4 of capacity (tolerance 1e-3), and both new arms' hidden-power gates (every power reading
   from the cut-off on set to missing) passed with a largest quantile difference of 1.6e-6.
-- **Audit triggers:** none fired, and no audit was run. (1) The controls passed. (2) C1's
-  interval contains the predicted +0.05, and C3's point estimate is above 0. C4's point estimate
-  lies outside the predicted band of 0.03 points, but its interval contains the band, so the
-  result does not contradict the prediction. The per-month values and the cold winter nights
-  point to the longer ENS history in winter as the explanation, which is post hoc. (3) The CRPS
-  and median-error contrasts agree in sign. (4) There are only 2 sites, so no leave-one-out check
-  applies. (5) Every arm serves the same inputs, so no arm is nested by input, and the controls
-  (reproduction gate 2.3e-4, hidden-power gate 1.6e-6 of capacity) moved far less than any
-  half-width. (6) The sister contrast on the same rows is experiment 740's arm R minus arm W at
-  series 28, with a 97.5% half-width of 0.385. C1's 99% half-width of 0.554 is 1.44 times that,
-  and C5 on all 12 folds, 0.388, is 1.01 times it. (7) No later experiment's design depends on
-  this result yet.
+- **Audit triggers:** none fired, and no audit was run. (1) The controls passed. (2) C1's interval
+  contains the predicted +0.05, and C3's point estimate is above 0. C4's point estimate lies outside
+  the predicted band of 0.03 points, but its interval contains the band, so the result does not
+  contradict the prediction. The per-month values and the cold winter nights point to the longer ENS
+  history in winter as the explanation. That explanation is post hoc. (3) The CRPS and median-error
+  contrasts agree in sign. (4) There are only 2 sites, so no leave-one-out check applies. (5) Every
+  arm serves the same inputs, so no arm is nested by input, and the controls (reproduction gate
+  2.3e-4, hidden-power gate 1.6e-6 of capacity) moved far less than any half-width. (6) The sister
+  contrast on the same rows is experiment 740's arm R minus arm W at series 28, with a 97.5%
+  half-width of 0.385. C1's 99% half-width of 0.554 is 1.44 times the half-width of that sister
+  contrast, and C5 on all 12 folds, 0.388, is 1.01 times the same half-width. (7) No later
+  experiment's design depends on this result yet.
 - **Confirmation folds (2026-07 to 2026-10, decide nothing):** C1 is +0.293 at series 28 (interval
-  -0.631 to +1.217) and C5 is +0.130, so the sign of O minus R3 flips relative to the selection months;
-  R3L minus R3 (C4) is -0.086 (-0.583 to +0.411).
+  -0.631 to +1.217) and C5 is +0.130, so the sign of O minus R3 flips relative to the selection
+  months; R3L minus R3 (C4) is -0.086 (-0.583 to +0.411).
 - **Reviews and triage:** see the pull request body.
 
 ![Training and validation losses, one fold and one seed per arm](loss_histories.svg)
@@ -530,15 +530,15 @@ outside the family.
 
 ## What changed after the plan
 
-- **The rebuilt rows lack a stored twin from 2025-07-01.** Experiment 633's stored rows end before the
-  rebuilt matrix does, so 5,055 rows at D1 and 5,042 at D6 have no stored counterpart. The `rows`
-  gate in `e00751_inputs.py` has a named, counted exception for them, recorded as
-  `seam_2025_07_01` in `rows_overlap_check.json`. The cause is probably a build boundary in
-  experiment 397's stored rows; it is not confirmed.
+- **The rebuilt rows lack a stored twin from 2025-07-01.** Experiment 633's stored rows end before
+  the rebuilt matrix does, so 5,055 rows at D1 and 5,042 at D6 have no stored counterpart. The
+  `rows` gate in `e00751_inputs.py` has a named, counted exception for them, recorded as
+  `seam_2025_07_01` in `rows_overlap_check.json`. The probable cause, a build boundary in experiment
+  397's stored rows, is not confirmed.
 - **Stage B and step 3 read arm R3's stored rows, not the rebuilt rows, after the code review.** A
   row-digest guard (exit 4) and a gate that the B1 tables equal experiment 633's enforce this.
 - **The fits ran on cores 30 and 31 and took 0.88 GPU-process-hours, against the 2.5 planned.**
-- **Arm R3L's hidden-power gate reuses experiment 750's step 1**, because both arms share it.
+- **Arm R3L's hidden-power gate reuses experiment 750's step 1**, because R3L and R3 share step 1.
 - **The readout's lead restriction (at least 147 hours from the 09:00 native origin, days 6 to 13
   only) and its mean-and-spread sentence were added to the plan in commit `cf94823e0`, before the
   smoke run and the first fit.** The `size` field's list of reviews also changed after the plan.
