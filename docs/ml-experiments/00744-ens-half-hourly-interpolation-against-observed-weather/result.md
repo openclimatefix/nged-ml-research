@@ -52,13 +52,17 @@ prediction: >-
   slightly better at day 7). IN-H is the recipe for these groups, because IN-A can overshoot and
   break the dew-point bound. (5) The predicted verdict is `supported`.
 decision_rule: >-
-  Fixed before any method is run on data. GATES. G1, smoothness (point estimates, by knot hour, in
-  each step regime): S1, the step excess, keeps at most 10% of the step-hold reference's excess
-  over the truth, and S2, the corner excess, keeps at most 25% of the linear reference's excess
-  over the truth; that is, S1(h) <= S1_truth(h) + 0.10 x (S1_hold(h) - S1_truth(h)) and S2(h) <=
-  S2_truth(h) + 0.25 x (S2_linear(h) - S2_truth(h)) at every knot hour h. G1 is checked on Test 1
-  at each truth's own resolution, and on Test 2's half-hourly ensemble mean, ensemble standard
-  deviation, and member 0, where S_truth is taken as zero. Shortwave is checked in daylight only
+  Fixed before any method is run on data; G1 amended on 2026-12-04, before any number was
+  computed (see "Deviations from the plan"). GATES. G1, smoothness (point estimates, in each step
+  regime): S1, the step excess, and S2, the corner excess, are each a method's mean excess per knot
+  over the truth's mean excess at the same knots, in the variable's unit. The allowance is 10% of
+  the step-hold reference's S1, or 25% of the linear reference's S2, each pooled over every knot of
+  the reference's own knot set (the hold's window edges; the linear reference's joins), per truth
+  (Test 1) or series (Test 2), group, and regime. A method passes when its S1 and S2 are at most
+  the allowance at every knot hour of the method's own joins and of production's joins that holds
+  at least 200 knots; other knot hours are reported, not gated. G1 is checked on Test 1 at each
+  truth's own resolution, and on Test 2's half-hourly ensemble mean, ensemble standard deviation,
+  and member 0, where the truth's excess is taken as zero. Shortwave is checked in daylight only
   (window clear-sky mean at least 20 W/m2); precipitation only at knots inside wet stretches (runs
   of windows each with a native mean of at least 0.05 mm/h). G2, accuracy (intervals): on Test 1,
   against each primary truth of the group and in each step regime, the upper end of the Bonferroni
@@ -351,10 +355,34 @@ that an XGBoost model given CAMS had a mean absolute error of 5.09% of capacity 
 farms, against 5.49% given SARAH-3. Both are therefore primary truths for shortwave, CAMS at hourly
 resolution and SARAH-3 at half-hourly resolution. The SARAH-3 README found that the slots 60 and 30
 minutes before an hour-ending CAMS label match CAMS best, so the slot stamped 30 minutes before a
-half-hour's end label stands for that half-hour. The build checks that convention with a lag scan
-against CAMS before Test 1 uses the convention. CAMS's reliability flag is below 1 on about 14% of
-hours, almost all at low sun, so every shortwave result is reported twice: with every hour, which
-decides the gates, and without any window holding an hour of reliability below 0.9.
+half-hour's end label stands for that half-hour. The SARAH-3 build checks that convention with a
+lag scan against CAMS hourly at the points the two truths share, and stops unless the convention's
+lag gives the smallest mean absolute difference. On the smoke test's SARAH-3 extract (about
+100,000 hours), the convention's lag gave 16.1 W/m², against 26.7 W/m² with the slots moved 30
+minutes earlier and 29.3 W/m² with the slots moved 30 minutes later.
+
+**15-minute CAMS replaces SARAH-3 as a primary truth for shortwave whenever the 15-minute file is
+on disk, and SARAH-3 becomes secondary.** `e00744_truth.primary_truths` makes the switch. The
+download's README and validation record confirm the two conventions that Test 1 relies on: each
+value is the service's 15-minute irradiation (Wh/m² per 15 minutes) multiplied by 4, a mean
+irradiance in W/m², and each value is labelled at the end of its 15 minutes. The four 15-minute
+values of each hour average to the hourly CAMS file's value within 0.00023 W/m² at all 28 points.
+Test 1 makes each half-hour from the two 15-minute values ending at and 15 minutes before the
+half-hour's end, and gives the half-hour the lower of their two reliability flags.
+
+**Every CAMS result is reported twice, in every table of both tests: with every hour, which
+decides the gates, and as a "reliable" variant.** The reliable variant drops every ENS window that
+holds an hour with CAMS's reliability flag below 0.9, and every knot that touches such a window.
+About 10% of CAMS hours have a reliability below 0.9, almost all at dawn and dusk. A 3-hour or
+6-hour window is dropped whole when one of its hours is unreliable, so the reliable variant drops
+about 40% of Test 2's CAMS hours.
+
+**Every method is scored on the same samples.** Within each series, a sample is scored only where
+the truth and every method are finite, and a knot only where every sample the knot statistics
+read is finite for the truth and every method. A MIDAS Open station is scored only where at least
+80% of the hours between its first and last complete hour in the scored span hold a value, so a
+station that opened or closed part-way is kept for the years it reported, and the report prints
+how many stations each group scores.
 
 **ERA5 is the only truth for longwave, precipitation, 100 m wind, and surface pressure, and ERA5
 has joins of its own.** ERA5 is a weather model constrained by observations, so its hourly shape is
@@ -386,24 +414,29 @@ the short lead bands (12 to 84 h in the 3-hourly regime, 150 to 198 h in the 6-h
 - **Cells.** The H3 cells that hold the six solar farms, the three wind farms, and the 22 demand
   points: about 30 cells, fewer where points share a cell.
 - **Truths.** CAMS hourly and SARAH-3 for shortwave at the farm and demand points, and ERA5 hourly
-  at the ERA5 cell that holds each point for every other group.
+  at the ERA5 cell that holds each point for every other group. Test 2 reads SARAH-3 from an
+  extract made once at Test 2's points, and refuses to run without the extract.
+- **The switch at 144 h.** Every knot at a lead from 132 h to 156 h keeps its exact lead, and the
+  error table holds a separate row for leads from 132 h to 156 h, so the report can show any step
+  or error change at the switch from 3-hourly to 6-hourly steps.
 
 ## Metrics
 
 **Every metric is fixed here with its unit and its better direction.** A "knot" is a time where a
 method's pieces join: a window edge, a stamp, or a window midpoint. The smoothness statistics are
-computed at all three knot sets and reported by knot hour (such as 09:00 or 10:30 UTC); the gate
-uses the worst knot hour.
+computed at all three knot sets and reported by knot hour (such as 09:00 or 10:30 UTC); G1 gates
+the knot hours of each method's own joins and of production's joins, as "Inference and the
+decision rule" sets out.
 
 | Metric | Definition | Unit | Better |
 |---|---|---|---|
 | Error | Mean absolute error and root-mean-square error of the rebuilt series against the truth, at the truth's resolution | W/m², mm/h, °C, m/s, hPa | Lower |
 | Window-mean error | Rebuilt window mean minus native window mean, as a root-mean-square value and as a share of the mean native window value | Variable's unit, and % | Nearer zero |
 | Bounds | Count of half-hours with shortwave, longwave, or precipitation below zero, or a dew point above the temperature; share of daylight half-hours with a clear-sky index above 1.5 | Count, % | Lower |
-| Step excess S1 | Ratio of sums over the knots at one knot hour: the summed absolute change across the knot minus the summed mean absolute change one sample before and one sample after, over the summed mean absolute change of the truth per sample at the same points, months, and hour | Ratio | Nearer the truth's own value |
-| Corner excess S2 | As S1 for the absolute second difference | Ratio | Nearer the truth's own value |
+| Step excess S1 | Mean over the knots at one knot hour of the absolute change across the knot minus the mean absolute change one sample before and one sample after, minus the same quantity for the truth at the same knots (zero in Test 2); Test 1 also reports the summed excess over the truth's summed neighbouring change at the same knots, as a ratio | Variable's unit (ratio reported) | Lower |
+| Corner excess S2 | As S1 for the absolute second difference | Variable's unit (ratio reported) | Lower |
 | Roughness ratio R | Mean absolute second difference of the rebuilt series over the same quantity of the truth, at the truth's resolution; reported, not gated | Ratio | Read with the error: well below 1 means detail smoothed away |
-| Timing shift | The shift, in half-hours from -360 to +360 minutes for precipitation and -180 to +180 minutes for the other groups, that minimises the mean absolute error against the truth | Minutes | Nearer zero |
+| Timing shift | The shift, in half-hours from -360 to +360 minutes for precipitation and -180 to +180 minutes for the other groups, that minimises the mean absolute error against the truth; a positive shift moves the rebuilt series later, so a method that runs late is best at a negative shift, and the report gives each method's lateness as the negative of its best shift | Minutes | Nearer zero |
 | Dry-window leakage | Share of half-hours in a window with zero native precipitation that the method gives rain | % | Lower |
 
 **Where a knot falls between two samples, the change across the knot is the difference of those
@@ -411,15 +444,15 @@ two samples; where a knot falls on a sample, the change across the knot is the l
 differences that touch the sample.** The second difference at a knot is the mean of the second
 differences at the two samples nearest the knot. At half-hour resolution with values at half-hour
 midpoints, every stamp, edge, and midpoint (on the hour or at hh:30) falls between two samples. At
-an hourly instantaneous truth, a stamp falls on a sample. The denominator of S1 and S2 is the same
-for every method, so S1 and S2 compare methods directly. In Test 2 the denominator is the truth's
-value from Test 1 at the same point, month, and hour, and the truth's own S1 and S2 are taken as
-zero.
+an hourly instantaneous truth, a stamp falls on a sample. S1 and S2 are compared with the
+allowance in the variable's unit, so no denominator enters G1. Test 2 has no truth at the
+half-hours it gates, so the truth's own S1 and S2 are taken as zero there, and Test 2 reports no
+ratio.
 
 **A strongly negative S1 is flagged, not passed silently.** PCHIP sets its slope to zero at a local
 peak or trough, so a PCHIP series can change less across a knot than at its neighbours. Any knot
-hour where a method's S1 falls below the truth's value by more than the 10% band is reported as
-flattening, with an example day.
+hour where a method's S1 is below minus the S1 allowance is reported as flattening, with an
+example day.
 
 **A 1% margin on the rebuilt weather is conservative for the forecasts.** Test 2 will show how small
 the interpolation error is beside the forecast error at every lead, and a method within 1% of
@@ -432,15 +465,55 @@ those.
 **Each group's recipe must pass four gates, and the full rule, with every threshold, is in the
 `decision_rule` field above.**
 
-- **G1, smoothness.** At every knot hour, S1 keeps at most 10% of the step-hold reference's excess
-  over the truth, and S2 keeps at most 25% of the linear reference's excess over the truth, on the
-  ensemble mean, the ensemble spread, and member 0.
+- **G1, smoothness.** At every gated knot hour, S1 is at most 10% of the step-hold reference's
+  excess over the truth, and S2 at most 25% of the linear reference's, each reference's excess
+  pooled over the reference's own joins. Test 2 checks the ensemble mean, the ensemble spread, and
+  member 0.
 - **G2, accuracy.** On Test 1, against each primary truth and in each regime, the method is not
   worse than production's by 1% of production's mean absolute error, judged by the upper end of a
   Bonferroni interval.
 - **G3, physical bounds.** No more violations than production, and fewer than 0.01% of half-hours.
+  The count of half-hours with a dew point above the temperature comes from Test 2 only, because
+  only Test 2 holds the half-hourly temperature and dew point that a network reads together.
 - **G4, mean keeping.** For period means, the window means are kept to within 0.5% in
   root-mean-square terms.
+
+### G1 as amended before any number
+
+**G1 was amended on 2026-12-04, after the code review and before any number was computed: each
+allowance now comes from the reference's own knot set, and only the knot hours where a method or
+production joins its pieces are gated.** The plan as first written set the allowance knot hour by
+knot hour, from the reference's excess at that knot hour. At a knot hour where the reference does
+not join its pieces, such as a window midpoint for the hold, the reference's excess is close to
+zero, so the allowance there was close to zero, and any method would fail on noise.
+
+- **The allowance.** For S1, 10% of the hold's mean excess per knot over the truth's, pooled over
+  every window edge; for S2, 25% of the linear reference's, pooled over the linear reference's
+  joins (window midpoints for SW-L, LW-L, and PR-L; stamps, which are the window edges, for IN-L).
+  One allowance is computed per truth (Test 1) or series (Test 2), per group, and per regime.
+- **The gated knot hours.** Every knot hour of the method's own joins and of production's joins:
+  window edges for the hold, SW-S, LW-S, PR-P, PR-M, IN-L, IN-H, and IN-A; window midpoints for
+  SW-L, SW-H, SW-R, LW-P, LW-L, and PR-L; both for SW-P. Every method is therefore gated where
+  production joins, so a recipe cannot pass by being smooth at its own joins while keeping a step
+  where production had one. PR-P joins at the stamps, which are window edges, so its stamp
+  corners are gated. Knot hours outside those sets are reported, not gated.
+- **The minimum count.** A knot hour is gated only if it holds at least 200 knots. A knot hour at
+  the edge of daylight or of a wet stretch can hold a handful of knots, where one unusual day
+  decides the mean; 200 knots is more than half a year of daily knots at one point, and every
+  knot hour of a full truth's span or of Test 2's 121 runs at 31 points that is not at such an
+  edge holds far more.
+- **The comparison.** In the variable's unit, as excess over the truth's excess at the same knots
+  (Test 2 takes the truth's excess as zero). Dividing both sides by the truth's neighbouring
+  change, as the first plan did, cannot change a pass or a fail, so the ratio is reported only.
+
+**One case is not settled by this rule and goes to the second code review: the linear reference's
+pooled S2 for shortwave in Test 2's 6-hourly regime is negative on the ensemble mean and on member
+0.** SW-L is linear in the clear-sky index, so its half-hourly shortwave takes the curvature of the
+clear sky. At its 6-hourly joins (03:00, 09:00, 15:00, and 21:00 UTC) the neighbouring half-hours
+near sunrise and sunset bend more than the join itself does, so the linear reference's excess is
+below zero and the allowance is not positive. Any method with a positive excess there fails.
+`e00744_report.py` counts and prints every gated row whose allowance is not positive, and no rule
+for those rows is fixed yet.
 
 **The planned contrasts are the 36 comparisons of a candidate with production that the algebra has
 not already settled.** Shortwave has 12 (SW-H, SW-S, and SW-R, in two regimes, against two truths),
@@ -464,8 +537,9 @@ squared errors and the row count. Rows are totalled per block (7 consecutive day
 consecutive weekly runs in Test 2, every point of the block together), and a resample draws whole
 blocks and divides the drawn total of the paired difference by the drawn count, as
 `studies.bootstrap.bootstrap_month_totals` does. That function fixes 2,000 resamples, so this
-folder's copy takes the resample count as an argument, and the code review checks that the copy
-returns `bootstrap_month_totals`'s bounds exactly at 2,000 resamples and 95%. A difference in mean
+folder's copy takes the resample count as an argument, and `e00744_report.py` checks, every time
+it runs, that the copy returns `bootstrap_month_totals`'s bounds exactly at 2,000 resamples and
+95%. A difference in mean
 absolute error is read as a share of production's point estimate, which the rule treats as fixed.
 
 **The verdict mapping is fixed before the run.** In order: `invalid` if a method read truth from the
@@ -507,9 +581,10 @@ show quickly whether the steps go; only a retrain shows the skill.
 **A 15-minute CAMS download at the 28 farm and demand points would be the best half-hourly shortwave
 truth; the maintainer approved the download, which does not hold up the run.** Every CAMS file on
 disk holds 1-hour steps; the service also offers 15-minute and 1-minute steps. The download follows
-the `data-download` and `data-validation` skills. If the download has not landed and been validated
-when the run starts, the run uses SARAH-3, and the 15-minute data are scored later as a labelled
-post-hoc row.
+the `data-download` and `data-validation` skills. The download for 2024-04-01 to 2026-06-30 has
+landed and passed its validation: 2,206,848 rows, one for every 15 minutes at every point, with no
+null value. A second fetch, extending the file back to 2019-09-01, is running; Test 1 scores
+15-minute CAMS over 2024-04-01 to 2026-06-30, the span this plan fixed.
 
 - **Size.** 28 points over 2024-04-01 to 2026-06-30 (821 days) at 96 values a day: about 2.2
   million rows, about 260 MB of raw CSV, and about 35 MB as Parquet.
@@ -536,11 +611,12 @@ post-hoc row.
   precipitation type stay uncovered, dew point follows temperature's method through the dew-point
   depression, and no MIDAS Open rain is fetched.
 - **Weather after 2026-06-30 may be used, because this experiment scores weather and reads no
-  power.** The hold-out from 2026-07-01 protects power forecasts, and no power enters any test
-  here. Weather after 2026-06-30 is added only where a test needs the rows: Test 2 extends past
-  2026-06-30 only if the sizing rule below asks for more runs than the weeks before 2026-07-01
-  hold, and Test 1 extends a truth only if the truth has fewer than 365 days before 2026-07-01.
-  Every such use is listed under "Deviations from the plan".
+  power value.** The hold-out from 2026-07-01 protects power forecasts, and no power enters any test
+  here. The site-list helpers in `studies.pv_dataset`, which return the farms' points, scan the
+  power table for row counts only. Weather after 2026-06-30 is added only where a test needs the
+  rows: Test 2 extends past 2026-06-30 only if the sizing rule below asks for more runs than the
+  weeks before 2026-07-01 hold, and Test 1 extends a truth only if the truth has fewer than 365
+  days before 2026-07-01. Every such use is listed under "Deviations from the plan".
 - **`e00744_interp.py` stays in this experiment's folder.**
 - **Step 2's fast path is approved as a separate experiment.**
 
@@ -630,32 +706,33 @@ smoke test runs.** The smoke test runs Test 2 on 12 runs spread evenly from 2024
 **The rule asks for far more runs than exist, so Test 2 takes every weekly run that the rule's cap
 allows: 121 runs from 2024-04-02 to 2026-07-21, at all 31 points.** Every number in this
 subsection is interim and comes from the smoke test's 12 runs at 6 points (A, B, W1, D1, D2, and
-D3), scored with `e00744_size.py`.
+D3), scored with `e00744_size.py` under the amended G1 rule.
 
-- **How the statistics were read.** The smoke test has no Test 1 truth at its points and months,
-  so S1 and S2 are read in the variable's own unit, before the division by the truth's change. The
-  division is by a quantity common to every method at a point, month, and knot hour, so a
-  method's standard error relative to the gate's allowance is unchanged. The hold reference is not
-  gated, and the linear reference is not gated on S2, because each is its own reference. A knot
-  hour whose allowance is below 5% of the largest allowance in its group, regime, and series does
-  not set the size (1,545 of 3,033 gated knot hours, mostly shortwave at night, where the
-  reference barely changes across the knot).
-- **Smoothness.** The largest count is about 15 million runs, for production's shortwave method
-  on member 0 at the 12:00 UTC window edge in the 6-hourly regime. There SW-P's corner excess is
-  about 650 times the allowance, so the gate's verdict is not in doubt, but the rule asks for a
+- **How the statistics were read.** Each gated statistic is a method's mean excess per knot at one
+  knot hour of the method's own joins or production's joins, in the variable's unit, against an
+  allowance pooled over the reference's own joins. The hold reference is not gated, and the
+  linear reference is not gated on S2, because each is its own reference. The smoke test holds
+  about a tenth of the full run's knots, so the sizing does not apply the 200-knot minimum, and
+  the smoke test gives 1,881 gated statistics. For 64 of the 1,881, the allowance is not
+  positive: shortwave S2 in the 6-hourly regime, on the ensemble mean and member 0, the open case
+  under "G1 as amended before any number". Those 64 statistics cannot set a size, and the other
+  1,817 do.
+- **Smoothness.** The largest count is about 1.9 million runs, for SW-R's shortwave corner excess
+  on the ensemble spread at the 09:00 UTC midpoint in the 6-hourly regime. There SW-R's excess is
+  about 28 times the allowance, so the gate's verdict is not in doubt, but the rule asks for a
   standard error a quarter of the allowance whatever the distance from the gate. The rule
   therefore cannot be met by any run count.
 - **Error contrasts.** The largest count is 10,782 runs, for PR-M against PR-P in the 3-hourly
   band; temperature's contrasts need 274 to 521 runs, and every other group's contrasts need at
   most 291.
-- **What 121 runs resolve.** With 121 runs, the excess of 1,337 of the 1,488 gated smoothness
-  statistics above the floor lies more than 3.20 standard errors from the gate's allowance, so
-  their pass or fail is settled. The 151 unsettled statistics are 144 S2 statistics and 7 shortwave
-  S1 statistics. Of the 30 short-lead contrasts the smoke test could score (SARAH-3 was not read),
-  19 have a Bonferroni interval whose half-width is below 0.5% of production's error. The wider
-  are wind in the 6-hourly band (0.7% to 0.8%), temperature (0.8% to 1.0%), SW-H in the 3-hourly
-  band (0.52%), and precipitation (1.6% and 4.7%). Test 2's contrasts are the second family that
-  checks Test 1, and G2 itself is judged on Test 1.
+- **What 121 runs resolve.** With 121 runs, the excess of 1,665 of the 1,817 gated smoothness
+  statistics lies more than 3.20 standard errors from the allowance, so their pass or fail is
+  settled. The 152 unsettled statistics are 135 S2 statistics, spread over every group, 15
+  shortwave S1 statistics, and 2 precipitation S1 statistics. Of the 36 short-lead contrasts, 25
+  have a Bonferroni interval whose half-width is below 0.5% of production's error. The wider are
+  SW-H in the 3-hourly band against CAMS (0.56%), wind in the 6-hourly band (0.69% to 0.77%),
+  temperature (0.75% to 1.04%), and precipitation (1.6% and 4.7%). Test 2's contrasts are the
+  second family that checks Test 1, and G2 itself is judged on Test 1.
 - **Cells.** All 31 points are kept, because the measured cost below projects the whole experiment
   under the 15 CPU-hour stop rule. The 31 points fall in 9 ENS cells; each point is scored
   separately, because shortwave's clear sky and the truths are read at the point.
@@ -700,6 +777,32 @@ D3), scored with `e00744_size.py`.
 - **SARAH-3's 200 random points are drawn from the ENS store's 1,671 cells, which cover the
   electricity network area, not from the whole of Great Britain.** No land mask of Great Britain
   is on disk, and every cell of the ENS store is on land.
+- **G1's allowance comes from each reference's own knot set, pooled per truth or series, group,
+  and regime, and only the knot hours of a method's own joins and of production's joins are
+  gated, at 200 knots or more.** The plan set the allowance per knot hour, which put a near-zero
+  allowance at every knot hour where the reference does not join. "G1 as amended before any
+  number" gives the rule and its reasons.
+- **G1 compares excesses in the variable's unit, and Test 2 has no denominator.** The plan
+  divided S1 and S2 by the truth's neighbouring change and, in Test 2, by Test 1's value at the
+  same point, month, and hour. Dividing both sides of the gate by one positive number cannot
+  change a pass or a fail, and Test 1's value from other months and other points would only add
+  noise, so Test 1 reports the ratio and Test 2 reports none.
+- **The sizing rule's 5% floor is dropped.** The first sizing excluded every knot hour whose
+  allowance was below 5% of the largest allowance in its group, regime, and series, on the stated
+  ground that the gate could not fail there by more than the floor. That ground was wrong: a tiny
+  allowance makes the gate easier to fail, not harder. Under the amended G1 every gated knot hour
+  shares one pooled allowance, so no knot hour has a tiny allowance of its own and no floor is
+  needed.
+- **Production's method is a re-implementation checked against `ml_core`, not a call into
+  `ml_core`.** The plan called `_upsample_nwp_to_half_hourly` directly. `e00744_interp.py`
+  re-implements SW-P, LW-P, PR-P, and IN-L, so that every method runs on the same window arrays,
+  and `e00744_check.py` checks the re-implementation against `ml_core` to 1e-6 of each variable's
+  scale before any score.
+- **IN-L floors the dew-point depression at zero, so IN-L's bound row differs from
+  production's.** Every instantaneous method interpolates the temperature and the dew-point
+  depression, with the depression floored at zero at the stamps. Production interpolates the dew
+  point itself, so a stamp where ENS has the dew point above the temperature gives production
+  bound violations that IN-L does not have. G3 compares each candidate with IN-L's row.
 - **A precipitation window counts as dry when its native mean is below 1e-4 mm/h,** because
   ERA5's de-accumulated hourly precipitation is rarely exactly zero. PR-M holds a dry window at
   zero.
@@ -722,8 +825,19 @@ manager.
   time. If the projected total exceeds 15 CPU-hours, Test 2 drops to one run every two weeks, and
   then to the farm cells only, until the projection is under 15 CPU-hours; the write-up states the
   cut.
-- **Memory.** One worker holds one cell's runs one at a time, under 2 GB; 4 workers run in a scope
-  capped at 8 GB. The measured peak is recorded.
+- **Memory.** Test 1 writes one part file per series and combines the parts at the end, so a
+  job holds one series at a time and a crash loses one series. Every Test 1 job runs alone in a
+  scope capped at 8 GB with no swap; the maintainer allowed up to 32 GB, which the measured peak
+  does not need. On 20 ERA5 dew-point series over 2025, the job peaked at 1.9 GB (1,896,928 KB of
+  resident memory) in 63 CPU seconds, and a rerun skipped all 20 series, whose part files carried
+  the current code stamp, in 25 CPU seconds. Test 2 runs in a scope capped at 8 GB.
+- **Restarts.** Every table and part file carries a stamp of the code that wrote it, and a job
+  skips work only where the stamp matches. Test 1 refuses to overwrite final tables written by
+  other code unless asked to replace them, and writes its error table last, so a table that
+  exists is complete. A failed series or run writes a failure record with its traceback, and the
+  job exits 3. `e00744_launch_test1.sh` runs every truth and group over each truth's span on disk
+  (MIDAS Open from 2017, SARAH-3 from 2021, CAMS and ERA5 from 2019-09-01, 15-minute CAMS from
+  2024-04-01).
 - **Storage.** Per-(point, day) and per-(point, run, lead band) sums of every metric, plus each
   method's full half-hourly series for 10 runs, for plots: under 1 GB in
   `data/ml-experiments/00744-ens-half-hourly-interpolation-against-observed-weather/`.
@@ -732,7 +846,8 @@ manager.
   method's output for a run is unchanged when every other run's array and every truth array is
   altered. No method is fitted on any truth.
 - **Anonymisation.** Weather at the solar farms is shown under the labels A to F, at the wind farms
-  under W1 to W3, and at the demand points under D1 to D22, with no coordinates. No power is read.
+  under W1 to W3, and at the demand points under D1 to D22, with no coordinates. No power value is
+  read; `studies.pv_dataset`'s site-list helpers scan the power table for row counts only.
 - **Reviews.** The Opus review of this plan is the plan review. A fresh Opus agent reviews the code
   before the first number, a real-environment smoke test runs on one cell and one month, an Opus
   agent checks the shortwave result, a review checks the write-up against the printed report, an
@@ -768,17 +883,54 @@ them, because this experiment's question is those items.**
 
 ## Planned figures
 
-**The figures show the data and the methods before any contrast.**
+**The figures show the data and the methods before any contrast, with many example days, and the
+example days are chosen by a rule fixed here, before any result is seen.** The maintainer asked
+for these figures on 2026-12-04. Every example plot draws each method as its own line, the truth
+as a line of its own, and each native ENS window value as a horizontal segment across its window
+(for a period mean) or as a point at its stamp (for an instantaneous value).
 
-1. Real days of each truth, with each method's rebuilt series and the windows the series was built
-   from: a clear day, a broken-cloud day, and an overcast day for shortwave, a rainy day for
-   precipitation, and a front passing for temperature and wind.
-2. S1 and S2 of every method by knot hour, beside the truth's own values and the two references.
-3. The error of each method against each primary truth, per group and regime, with intervals,
-   relative to production.
-4. A 15-day ENS run interpolated by each method at one farm, ensemble mean and spread, around the
-   switch at 144 h.
-5. The timing shift and dry-window leakage of the precipitation methods.
+1. **Shortwave, Test 1.** At least 6 days at a demand point against 15-minute CAMS, or SARAH-3
+   if 15-minute CAMS has not landed: a clear summer day, a cloudy summer day, a broken-cloud day,
+   a winter day, a spring day, and an autumn day. Also 2 days at an ERA5 cell and 2 days at a
+   MIDAS Open radiation station.
+2. **The other groups, Test 1.** At least 3 days each of longwave, temperature, dew point, wind
+   speed with its u and v components, surface pressure, relative humidity, and precipitation,
+   against ERA5 and, where MIDAS Open measures the variable, against a MIDAS Open station. The
+   wind and pressure days include a frontal passage; the precipitation days include a showery day
+   and a day of long rain.
+3. **Zoomed panels.** For each group, 12 hours centred on a window edge, on a stamp, and on a
+   window midpoint, taken from the example days.
+4. **The switch at 144 h.** At least 2 Test 2 runs at leads 132 to 156 h, and S1 and S2 by exact
+   lead across the switch.
+5. **Test 2's whole horizon.** At least 2 runs from 0 to 360 h, with the ensemble mean and 3
+   members for each method.
+6. **The statistics.** S1 and S2 of every method by knot hour, beside the truth's own values and
+   the two references; the error of each method against each primary truth, per group and regime,
+   with intervals, relative to production; and the timing shift and dry-window leakage of the
+   precipitation methods.
+
+**The example days and runs are drawn at random within weather categories defined from the truth
+alone.** `e00744_charts.py` uses `numpy.random.default_rng(744)` and draws once, in the order
+listed, before it reads any method's output.
+
+- **Shortwave categories,** from the truth's daily clear-sky index (the day's irradiation over the
+  clear-sky irradiation) at the drawn point: clear summer, May to August with an index of at least
+  0.8; cloudy summer, May to August with an index below 0.3; broken cloud, April to September with
+  an index from 0.4 to 0.7 and a standard deviation of the half-hourly index in the top quarter of
+  such days; winter, December to February; spring, March and April; autumn, September to November.
+  The demand point, the ERA5 cell, and the MIDAS Open station are each drawn at random once.
+- **A frontal passage** is a day whose ERA5 surface pressure falls by at least 8 hPa within 12
+  hours and whose 10 m wind direction turns by at least 60 degrees in the same 12 hours.
+- **A showery day** has an ERA5 daily total of at least 2 mm in at least 3 separate wet spells
+  (hours of at least 0.1 mm/h, separated by dry hours) with no wet spell longer than 3 hours. **A
+  day of long rain** has a wet spell of at least 8 consecutive hours of at least 0.5 mm/h.
+- **Every other example day** is drawn at random from all days of the truth's span, and each Test
+  2 run from the 121 runs. Members are drawn at random from the 51.
+- **The zoomed knots** are the knot of each kind nearest 12:00 UTC on each example day.
+
+**The figures show no power, and no metered solar or wind farm appears in them.** The example
+points are demand points (D1 to D22), ERA5 cells, and MIDAS Open stations, which may be labelled.
+The charts follow the `dataviz` skill, and every SVG goes through `svgo` before it is committed.
 
 ## Method
 
@@ -786,17 +938,20 @@ them, because this experiment's question is those items.**
 
 - The arms are the methods of "The candidate methods" above, each implemented once in
   `e00744_interp.py` and run per run and per member.
-- Production's method is called through `ml_core.features._nwp._upsample_nwp_to_half_hourly` on
-  the same native frames, so the benchmark is production's code, not a copy.
+- Production's method is re-implemented in `e00744_interp.py` (SW-P, LW-P, PR-P, and IN-L), so
+  that it runs on the same window arrays as every other method. `e00744_check.py` checks the
+  re-implementation against `ml_core.features._nwp._upsample_nwp_to_half_hourly` to 1e-6 of each
+  variable's scale, on a synthetic run with missing windows and on a stored ENS run at 3 cells.
 - Experiment 743's mean-preserving spline is imported from its folder, with that folder on
   `PYTHONPATH`.
 
 **Data.**
 
 - Test 1: CAMS hourly at the six farms and the 22 demand points, SARAH-3 half-hourly, ERA5 hourly
-  (`stage1_box`), and MIDAS Open hourly stations, each rebuilt inside pseudo-runs in the 3-hourly
-  and 6-hourly regimes; the 15-minute CAMS if it lands before the run. Valid times before
-  2026-07-01, extended only under the rule in "The maintainer's decisions".
+  (`stage1_box`), and MIDAS Open hourly stations, each rebuilt as one continuous series per step
+  regime in chunks of 10 scored days, as "Deviations from the plan" records; the 15-minute CAMS if
+  it lands before the run. Valid times before 2026-07-01, extended only under the rule in "The
+  maintainer's decisions".
 - Test 2: ENS 00Z runs from 2024-04-02, 51 members, about 30 H3 cells, at the size that "Sizing
   Test 2 from the smoke test" sets.
 
@@ -811,11 +966,12 @@ them, because this experiment's question is those items.**
 
 - `docs/ml-experiments/00744-ens-half-hourly-interpolation-against-observed-weather/result.md`:
   this plan, then the write-up.
-- `ml-experiments/00744-ens-half-hourly-interpolation-against-observed-weather/` (planned):
-  `e00744_interp.py` holds the methods and the diagnostics, `e00744_truth.py` builds the
-  pseudo-runs of the truths, `e00744_test1.py` and `e00744_test2.py` score the methods,
-  `e00744_report.py` prints the report and runs the bootstraps, and `e00744_charts.py` draws the
-  figures.
+- `ml-experiments/00744-ens-half-hourly-interpolation-against-observed-weather/`:
+  `e00744_interp.py` holds the methods and the diagnostics, `e00744_truth.py` reads and windows
+  the truths, `e00744_test1.py` and `e00744_test2.py` score the methods,
+  `e00744_launch_test1.sh` runs every Test 1 job, `e00744_check.py` runs the known-answer,
+  production-match, and look-ahead checks, `e00744_size.py` sizes Test 2, `e00744_report.py`
+  prints the report and runs the bootstraps, and `e00744_charts.py` (planned) draws the figures.
 - `data/ml-experiments/00744-ens-half-hourly-interpolation-against-observed-weather/` (written):
   the error sums, the sampled half-hourly series, and the report.
 - Read: `NWP` (ENS, `nwp_model_id=ECMWF_ENS_0_25_degree`), `studies/weather/CAMS/site_points/`,
