@@ -32,7 +32,7 @@ SUBTITLE_CHARS: Final[int] = 92
 
 BANDS: Final[dict[str, str]] = {
     "0-1": t.BRAND_ORANGE,
-    "1-3": t.DATA_PURPLE,
+    "1-3": t.DATA_GREEN,
     "3-7": t.DATA_BLUE,
     "7-14": t.DATA_SKY,
 }
@@ -70,14 +70,14 @@ def save(*, chart: alt.TopLevelMixin, name: str) -> None:
 def share_by_month(*, diagnosis: dict) -> alt.TopLevelMixin:
     """Return the share of readings below the median by month and lead band."""
     frame = pl.DataFrame(diagnosis["by_month_and_band"]).with_columns(
-        share=100 * pl.col("share_below_median"), month=pl.col("month") + "-15"
+        share=100 * pl.col("share_below_median")
     )
     colour = alt.Scale(domain=list(BANDS), range=list(BANDS.values()))
     lines = (
         alt.Chart(frame)  # ty: ignore[unresolved-attribute]
         .mark_line(point=True, aria=False)
         .encode(
-            x=alt.X("month:T", title=None, axis=alt.Axis(format="%b %Y", labelAngle=0)),
+            x=alt.X("month:O", title="Origin month", axis=alt.Axis(labelAngle=-45)),
             y=alt.Y(
                 "share:Q",
                 title="Readings below the median forecast (%)",
@@ -93,7 +93,7 @@ def share_by_month(*, diagnosis: dict) -> alt.TopLevelMixin:
     )
     rule = (
         alt.Chart(pl.DataFrame({"y": [50.0]}))  # ty: ignore[unresolved-attribute]
-        .mark_rule(color=t.GREY_2, strokeDash=[4, 3])
+        .mark_rule(color="#555555", strokeDash=[4, 3])
         .encode(y="y:Q")
     )
     return (
@@ -103,6 +103,7 @@ def share_by_month(*, diagnosis: dict) -> alt.TopLevelMixin:
             height=260,
             title=alt.Title(
                 "Series 28: the median forecast runs high or low for whole months, at every lead",
+                anchor="start",
                 subtitle=wrap(
                     text=(
                         "Share of readings below arm R's median forecast, by origin month and "
@@ -142,13 +143,17 @@ def level_history(*, diagnosis: dict) -> alt.TopLevelMixin:
         alt.Chart(frame)  # ty: ignore[unresolved-attribute]
         .mark_line(point=True, aria=False)
         .encode(
-            x=alt.X("date:T", title=None, axis=alt.Axis(format="%Y", labelAngle=0)),
+            x=alt.X(
+                "date:T",
+                title=None,
+                axis=alt.Axis(format="%Y", labelAngle=0, tickCount={"interval": "year", "step": 1}),
+            ),
             y=alt.Y("mean_mw:Q", title="Mean reading (MW; negative is export)"),
             color=alt.Color(
                 "part:N",
                 scale=colour,
                 title=None,
-                legend=alt.Legend(orient="top", direction="horizontal"),
+                legend=alt.Legend(orient="top", direction="horizontal", labelLimit=0),
             ),
         )
     )
@@ -163,7 +168,8 @@ def level_history(*, diagnosis: dict) -> alt.TopLevelMixin:
             width=WIDTH - 80,
             height=240,
             title=alt.Title(
-                "Series 28 exports more at midday every year, while its night level moves little",
+                "Series 28's spring midday export has grown every year since 2022",
+                anchor="start",
                 subtitle=wrap(
                     text=(
                         "Quarterly mean of the readings (MW, right sign) at Bicker Fen 132kV, "
@@ -197,8 +203,11 @@ def example_panel(
     end = origin + timedelta(days=days)  # ty: ignore[unsupported-operator]
     f = table.filter(pl.col("power_fcst_init_time") == origin, pl.col("valid_time") < end)
     o = truth.filter(pl.col("valid_time") >= origin, pl.col("valid_time") < end)
-    step = 2 if days <= 7 else 1
-    axis = alt.Axis(format="%d %b", tickCount={"interval": "day", "step": step}, labelAngle=0)
+    if days == 1:
+        axis = alt.Axis(format="%H:%M", tickCount={"interval": "hour", "step": 6}, labelAngle=0)
+    else:
+        step = 2 if days <= 7 else 1
+        axis = alt.Axis(format="%d %b", tickCount={"interval": "day", "step": step}, labelAngle=0)
     band = (
         alt.Chart(f)  # ty: ignore[unresolved-attribute]
         .mark_area(color=t.BRAND_ORANGE, opacity=0.25, aria=False)
@@ -257,6 +266,7 @@ def forecast_examples() -> alt.TopLevelMixin:
     return alt.vconcat(*rows, spacing=20).properties(
         title=alt.Title(
             "Series 28: forecasts from the first 12:00 UTC origin of a high and a low month",
+            anchor="start",
             subtitle=wrap(
                 text=(
                     "Orange line: arm R's median (two-seed average). Shaded: 5% to 95%. "
@@ -280,13 +290,13 @@ def recentring(*, report: dict) -> alt.TopLevelMixin:
     frame = pl.concat(
         pl.DataFrame(tables[f"{a}_month"]).with_columns(system=pl.lit(label))
         for a, label in names.items()
-    ).with_columns(month=pl.col("month") + "-15")
+    )
     colour = alt.Scale(domain=list(ARM_COLOURS), range=list(ARM_COLOURS.values()))
     monthly = (
         alt.Chart(frame)  # ty: ignore[unresolved-attribute]
         .mark_line(point=True, aria=False)
         .encode(
-            x=alt.X("month:T", title=None, axis=alt.Axis(format="%b %Y", labelAngle=0)),
+            x=alt.X("month:O", title="Origin month", axis=alt.Axis(labelAngle=-45)),
             y=alt.Y("mean_error_mw:Q", title="Mean error of the median (MW)"),
             color=alt.Color(
                 "system:N",
@@ -359,6 +369,7 @@ def recentring(*, report: dict) -> alt.TopLevelMixin:
     ).properties(
         title=alt.Title(
             "Shifting by recent errors against arm R as stored",
+            anchor="start",
             subtitle=wrap(
                 text=(
                     "Top: mean error of the median at series 28 by origin month (MW; zero "

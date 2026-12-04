@@ -198,6 +198,40 @@ def main() -> None:
         np.corrcoef(step, knots["mean_error_mw"].to_numpy())[0, 1]
     )
     out["flagged_half_hours"] = flags.height
+    monthly = tables["by_month"]["mean_error_mw"].to_numpy()
+    out["monthly_error_lag1_correlation"] = float(np.corrcoef(monthly[:-1], monthly[1:])[0, 1])
+    out["series_28_std_mw_last_two_years"] = float(
+        np.std(
+            observed.filter(pl.col("valid_time") >= pl.datetime(2024, 11, 1, time_zone="UTC"))[
+                "power"
+            ].to_numpy()
+        )
+    )
+    out["knot_step_mw_median_abs"] = (
+        float(np.median(np.abs(step))) * out["series_28_std_mw_last_two_years"]
+    )
+    weekly = (
+        pl.concat(
+            pl.read_parquet(c.LOSSES / f"{m}.parquet").filter(
+                pl.col("model") == "network", pl.col("seed").is_in(c.SEEDS), pl.col("lead_days") < 1
+            )
+            for m in c.MONTHS
+        )
+        .with_columns(
+            mw=pl.col("err")
+            * pl.col("time_series_id").replace_strict(c.CAPACITY_MW, return_dtype=pl.Float64),
+            week=pl.col("valid_time").dt.truncate("1w"),
+        )
+        .group_by("week", "time_series_id")
+        .agg(pl.col("mw").mean())
+        .pivot(on="time_series_id", index="week", values="mw")
+        .drop_nulls()
+        .sort("week")
+    )
+    e28, e27 = weekly["28"].to_numpy(), weekly["27"].to_numpy()
+    out["weekly_day0_error_correlation_27_28"] = float(np.corrcoef(e28, e27)[0, 1])
+    out["weekly_day0_error_lag1_correlation_28"] = float(np.corrcoef(e28[:-1], e28[1:])[0, 1])
+    out["weeks"] = len(e28)
     for name, table in tables.items():
         print(name)
         print(table)
