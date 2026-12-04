@@ -160,7 +160,11 @@ page](https://openclimatefix.github.io/nged-substation-forecast/roadmap/data-sou
   12, and 15 UTC.** Upsampling shortwave with production's `_resample_radiation` removed 67% of the
   excess step (the step across a window edge beyond the step across the neighbouring half-hours),
   and interpolating humidity, longwave, precipitation, and surface pressure as well removed 93.5%
-  (exp 742; six solar farms, one-year backtest; provisional).
+  (exp 742; six solar farms, one-year backtest; provisional). A mean-preserving spline of the
+  clear-sky index in place of the upsampler, with the four other inputs still flat, removed 42.1% of
+  the excess left by the upsampler, with no skill change separable from retraining noise and a
+  possible loss of up to 0.08 points of capacity not ruled out (exp 743;
+  same farms and backtest; provisional).
 - **Feed the run the service would have.** Experiment 53 assumed a 3-hour UKV delivery time that no
   experiment has measured (exp 53; UKV; provisional).
 
