@@ -91,10 +91,10 @@ adopted_in: none
 ---
 
 **The solar inputs of this experiment step at 09, 12, and 15 UTC, because the clear-sky index of the
-ECMWF ensemble shortwave behind them is held flat within each 3-hour window.** Every part of the
-assembled forecast is affected. [Experiment
-742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) removed these steps by
-interpolating the inputs in time, and found no change in daylight CRPS larger than its retraining
+ECMWF ensemble shortwave behind them is held flat within each 3-hour window, as are the longwave,
+precipitation, humidity, and pressure inputs.** Every part of the assembled forecast is affected.
+[Experiment 742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) removed these steps
+by interpolating the inputs in time, and found no change in daylight CRPS larger than its retraining
 noise, so this experiment's scores are probably little affected but were not re-measured.
 
 **The assembled forecast scores 3.3% better than XGBoost on the quantile score (lower is better)

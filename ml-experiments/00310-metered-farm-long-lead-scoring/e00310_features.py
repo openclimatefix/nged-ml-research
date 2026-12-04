@@ -7,6 +7,7 @@ run), and the clock. A band pools its days; a half-hour then appears once per da
 that day's run.
 """
 
+import warnings
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import cache
@@ -82,7 +83,25 @@ def output_series(site: str) -> pl.DataFrame:
 
 @cache
 def extra_weather(site: str) -> pl.DataFrame:
-    """Return the farm's extra ensemble variables keyed by (init_time, period_end)."""
+    """Deprecated: keys the extra ENS variables by window end, so the join holds them flat.
+
+    Joining on (init_time, period_end) gives every half-hour in a window the value stamped at the
+    window's end, so longwave, precipitation, humidity, and pressure step at the window edges.
+    Use `ml_core.features._nwp._upsample_nwp_to_half_hourly` instead, which interpolates each
+    variable in time and anchors period means at the window midpoint.
+    Experiment 742 measured the steps that window-held inputs cause in a solar forecast:
+    <https://openclimatefix.github.io/nged-ml-research/ml-experiments/00742-solar-backtest-with-interpolated-cloudiness/result/>
+
+    Return the farm's extra ensemble variables keyed by (init_time, period_end).
+    """
+    warnings.warn(
+        message=(
+            "e00310_features.extra_weather keys the extra ECMWF ENS variables for a step-held join"
+            "; use ml_core.features._nwp._upsample_nwp_to_half_hourly (experiment 742)."
+        ),
+        category=DeprecationWarning,
+        stacklevel=2,
+    )
     return pl.read_parquet(common.E270_DIR / f"extra_{site}.parquet").rename(
         {"valid_time": "period_end"}
     )

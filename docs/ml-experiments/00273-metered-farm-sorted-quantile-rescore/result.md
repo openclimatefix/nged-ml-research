@@ -73,10 +73,11 @@ advice:
 ---
 
 **The stored forecasts that this experiment rescores step at 09, 12, and 15 UTC, because the
-clear-sky index of the ECMWF ensemble shortwave behind them is held flat within each 3-hour
-window.** Every rescored forecast is affected; sorting the quantiles does not remove the steps.
-[Experiment 742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) removed these steps
-by interpolating the inputs in time, and found no change in daylight CRPS larger than its retraining
+clear-sky index of the ECMWF ensemble shortwave behind them is held flat within each 3-hour window,
+and the ICON-D2 shortwave in experiment 246's forecasts steps on every hour.** Every rescored
+forecast is affected; sorting the quantiles does not remove the steps. [Experiment
+742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) removed these steps by
+interpolating the inputs in time, and found no change in daylight CRPS larger than its retraining
 noise, so this experiment's scores are probably little affected but were not re-measured.
 
 **The stored forecasts of seven metered-farm experiments have no crossing quantiles, because their

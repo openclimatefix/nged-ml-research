@@ -106,10 +106,10 @@ advice:
 ---
 
 **The solar forecasts summed by this experiment step at 09, 12, and 15 UTC, because the clear-sky
-index of the ECMWF ensemble shortwave behind them is held flat within each 3-hour window.** Both
-summed forecasts are affected. [Experiment
-742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) removed these steps by
-interpolating the inputs in time, and found no change in daylight CRPS larger than its retraining
+index of the ECMWF ensemble shortwave behind them is held flat within each 3-hour window, as are the
+longwave, precipitation, humidity, and pressure inputs.** Both summed forecasts are affected.
+[Experiment 742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) removed these steps
+by interpolating the inputs in time, and found no change in daylight CRPS larger than its retraining
 noise, so this experiment's scores are probably little affected but were not re-measured.
 
 **Summing the 51 members of the weather forecast farm by farm gives a band for the three farms'

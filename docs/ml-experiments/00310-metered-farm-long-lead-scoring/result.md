@@ -88,11 +88,11 @@ adopted_in: none
 
 **The solar inputs of this experiment step at 09, 12, and 15 UTC, and at the 6-hour window edges
 beyond 144 hours of lead, because the clear-sky index of the ECMWF ensemble shortwave behind them is
-held flat within each ensemble window.** Every solar arm at every lead from 1 to 10 days is
-affected. [Experiment 742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) removed
-these steps by interpolating the inputs in time, and found no change in daylight CRPS larger than
-its retraining noise, so this experiment's scores are probably little affected but were not
-re-measured.
+held flat within each ensemble window, as are the longwave, precipitation, humidity, and pressure
+inputs.** Every solar arm at every lead from 1 to 10 days is affected. [Experiment
+742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) removed these steps by
+interpolating the inputs in time, and found no change in daylight CRPS larger than its retraining
+noise, so this experiment's scores are probably little affected but were not re-measured.
 
 **The assembled forecast still beats climatology at day 10, so it can serve forecasts of
 solar-farm power from 1 to 10 days ahead; plant-fed XGBoost cannot.** National Grid Electricity

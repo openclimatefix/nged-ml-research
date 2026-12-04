@@ -101,8 +101,9 @@ advice:
 ---
 
 **The solar inputs of this experiment step at 09, 12, and 15 UTC, because the clear-sky index of the
-ECMWF ensemble shortwave behind them is held flat within each 3-hour window.** Every arm is
-affected, because the weather adapter corrects these step-held columns. [Experiment
+ECMWF ensemble shortwave behind them is held flat within each 3-hour window, as are the longwave,
+precipitation, humidity, and pressure inputs.** Every arm is affected, because the weather adapter
+corrects these step-held columns. [Experiment
 742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) removed these steps by
 interpolating the inputs in time, and found no change in daylight CRPS larger than its retraining
 noise, so this experiment's scores are probably little affected but were not re-measured.

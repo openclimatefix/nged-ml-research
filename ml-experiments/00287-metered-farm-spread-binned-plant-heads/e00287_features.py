@@ -5,6 +5,7 @@ farm's nearest cell, the plant forecast, the farm's own power one or two days ea
 clock. The groups are cumulative rungs of the ladder.
 """
 
+import warnings
 from functools import cache
 from typing import Final
 
@@ -76,7 +77,25 @@ def availability(*, frame: pl.DataFrame, mu: np.ndarray) -> tuple[np.ndarray, np
 
 @cache
 def extra_weather(site: str) -> pl.DataFrame:
-    """Return the farm's extra ensemble variables keyed by (init_time, period_end)."""
+    """Deprecated: keys the extra ENS variables by window end, so the join holds them flat.
+
+    Joining on (init_time, period_end) gives every half-hour in a window the value stamped at the
+    window's end, so longwave, precipitation, humidity, and pressure step at the window edges.
+    Use `ml_core.features._nwp._upsample_nwp_to_half_hourly` instead, which interpolates each
+    variable in time and anchors period means at the window midpoint.
+    Experiment 742 measured the steps that window-held inputs cause in a solar forecast:
+    <https://openclimatefix.github.io/nged-ml-research/ml-experiments/00742-solar-backtest-with-interpolated-cloudiness/result/>
+
+    Return the farm's extra ensemble variables keyed by (init_time, period_end).
+    """
+    warnings.warn(
+        message=(
+            "e00287_features.extra_weather keys the extra ECMWF ENS variables for a step-held join"
+            "; use ml_core.features._nwp._upsample_nwp_to_half_hourly (experiment 742)."
+        ),
+        category=DeprecationWarning,
+        stacklevel=2,
+    )
     return pl.read_parquet(common.E270_DIR / f"extra_{site}.parquet").rename(
         {"valid_time": "period_end"}
     )

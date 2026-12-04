@@ -95,11 +95,11 @@ adopted_in: none
 
 **The ensemble inputs of this experiment step at 09, 12, and 15 UTC, because the clear-sky index of
 the ECMWF ensemble shortwave behind them is held flat within each 3-hour window.** Every arm that
-uses the ensemble is affected, and the ICON-D2 inputs hold the clear-sky index flat within each hour
-in the same way. [Experiment 742](../00742-solar-backtest-with-interpolated-cloudiness/result.md)
-removed these steps by interpolating the inputs in time, and found no change in daylight CRPS larger
-than its retraining noise, so this experiment's scores are probably little affected but were not
-re-measured.
+uses the ensemble is affected, and the ICON-D2 shortwave steps on every hour, because its clear-sky
+index is held flat within each hour. [Experiment
+742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) removed these steps by
+interpolating the inputs in time, and found no change in daylight CRPS larger than its retraining
+noise, so this experiment's scores are probably little affected but were not re-measured.
 
 **Adding the German ICON-D2 weather forecast to the ECMWF ensemble and the Met Office UKV lowers the
 day-ahead error of a metered solar farm by 1.0%, which is under the 1.5% we set as worth a fourth

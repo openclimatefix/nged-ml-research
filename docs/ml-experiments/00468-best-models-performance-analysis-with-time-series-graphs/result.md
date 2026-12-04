@@ -83,8 +83,9 @@ advice:
 
 **The solar forecasts in Part A of this experiment step at 09, 12, and 15 UTC, and at the 6-hour
 window edges beyond 144 hours of lead, because the clear-sky index of the ECMWF ensemble shortwave
-behind them is held flat within each ensemble window.** The solar charts and contrasts in Part A are
-affected; the wind charts and Part B on demand are not. [Experiment
+behind them is held flat within each ensemble window, as are the longwave, precipitation, humidity,
+and pressure inputs.** The solar charts and contrasts in Part A are affected; the wind charts and
+Part B on demand are not. [Experiment
 742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) removed these steps by
 interpolating the inputs in time, and found no change in daylight CRPS larger than its retraining
 noise, so this experiment's scores are probably little affected but were not re-measured.
