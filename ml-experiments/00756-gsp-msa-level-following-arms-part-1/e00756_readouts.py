@@ -100,7 +100,10 @@ def onset_position(*, age: int) -> int:
 
 
 def end_position(*, kind: str) -> int:
-    """Return the first time-ordered position after the step: the end of the history, or `END_DAYS` before the origin."""
+    """Return the first time-ordered position after the step.
+
+    The position is the end of the history, or `END_DAYS` before the origin.
+    """
     if kind == "persistent":
         return level.N_TOKENS
     return (level.N_ROWS - (mine.FOLLOW_TEMPORARY_END_DAYS - lay.MIN_AGE + 1)) * level.N_COLS

@@ -223,7 +223,10 @@ def test_mixture_quantiles_copy_equals_experiment_740() -> None:
 
 
 def test_step_injection() -> None:
-    """Steps are zero before the onset, the depth after it and on the target, NaN stays, both signs, share and range."""
+    """Steps are zero before the onset and the depth after it and on the target.
+
+    NaN stays, both signs occur, and the share and range are as drawn.
+    """
     need_torch()
     import torch
 
@@ -272,7 +275,10 @@ def test_step_injection() -> None:
 
 
 def test_delta_input_and_night_mask() -> None:
-    """Delta equals a hand computation, the flag is set with few night tokens, and the mask selects 10 half-hours a day."""
+    """Delta equals a hand computation and the flag is set with few night tokens.
+
+    The mask selects 10 half-hours a day.
+    """
     need_torch()
     import torch
 
@@ -358,7 +364,10 @@ def test_detector_not_imported_by_fit_or_predict() -> None:
 
 
 def test_follow_share_oracle() -> None:
-    """An oracle that returns the mean of its history column gives the oracle fraction; the temporary move's ideal is 0."""
+    """An oracle that returns the mean of its history column gives the oracle fraction.
+
+    The temporary move's ideal is 0.
+    """
     history = np.zeros((5, 14))
     clean = history.mean(axis=1, keepdims=True) + np.zeros((5, 3))
     stepped = history.copy()
@@ -373,7 +382,10 @@ def test_follow_share_oracle() -> None:
 
 
 def test_seam_excess() -> None:
-    """A jump of 1 at a 12:00 UTC boundary gives an excess of 1 (neighbour changes are 0); a smooth line gives 0."""
+    """A jump of 1 at a 12:00 UTC boundary gives an excess of 1; a smooth line gives 0.
+
+    The neighbour changes are 0.
+    """
     times = np.datetime64("2026-03-10T12:30") + np.arange(672) * np.timedelta64(30, "m")
     minutes = (times - times.astype("datetime64[D]")) / np.timedelta64(1, "m")
     seam_index = int(np.flatnonzero(minutes == 12 * 60)[1])
@@ -391,7 +403,10 @@ def test_seam_excess() -> None:
 
 
 def test_scorer_key_rules_and_crps() -> None:
-    """The intersection drops and reports a missing key, a late selection row raises, and a toy CRPS equals the hand value."""
+    """The intersection drops and reports a missing key, and a late selection row raises.
+
+    A toy CRPS equals the hand value.
+    """
     pytest.importorskip("e00740_common")
     pytest.importorskip("e00753_common")
     import e00753_score as s753  # ty: ignore[unresolved-import]

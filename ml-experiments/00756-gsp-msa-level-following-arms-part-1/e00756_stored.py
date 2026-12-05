@@ -342,7 +342,10 @@ def oracle_by_model(*, oracle: pl.DataFrame, series: int) -> dict[str, dict[str,
 
 
 def shrinks_level_swing(*, reading: dict[str, dict[str, float]], model: str, control: str) -> bool:
-    """Return whether a model shrinks the level swing: its oracle gain is under 0.25 and its CRPS is not above the control's."""
+    """Return whether a model shrinks the level swing.
+
+    The model shrinks it if its oracle gain is under 0.25 and its CRPS is not above the control's.
+    """
     return (
         reading[model]["oracle_gain"] < mine.ORACLE_SHRINK_BELOW
         and reading[model]["crps"] <= reading[control]["crps"]

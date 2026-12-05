@@ -25,7 +25,6 @@ Output under `<data root>/scores/`:
 - `seam/{month}.parquet`: the lead-day seam excess per model, series, and origin.
 - `dropped.parquet` and `meta.json` (capacities, row counts, checks, peak resident memory).
 
-
 Smoke mode (`E756_SMOKE=1`) reads the validation forecasts (`seed_preds13_val`) of fold 2026-03 for
 the four arms only (no arm R, no baselines) and scores every row. Its numbers mean nothing.
 
@@ -100,6 +99,10 @@ def model_path(*, model: str, month: str, seed: int) -> Path:
 
 def onsets_by_series() -> dict[int, list[level.Onset]]:
     """Return the detected onsets of each series from `checks/onsets.parquet`.
+
+    Returns:
+        The onsets of each series id, in the file's order; every list is empty where the file is
+        missing in a smoke run.
 
     Raises:
         ScoringError: The file is missing and the run is not a smoke run. A smoke run goes on with

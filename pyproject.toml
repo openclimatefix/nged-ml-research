@@ -372,6 +372,15 @@ extra-paths = [
 # scripts that go with those.
 include = [
     "ml-experiments/00750-gsp-lag-network-ten-seeds/e00750_gate.py",
+    "ml-experiments/00756-gsp-msa-level-following-arms-part-1/e00756_checks.py",
+    "ml-experiments/00756-gsp-msa-level-following-arms-part-1/e00756_fit.py",
+    "ml-experiments/00756-gsp-msa-level-following-arms-part-1/e00756_inputs.py",
+    "ml-experiments/00756-gsp-msa-level-following-arms-part-1/e00756_level.py",
+    "ml-experiments/00756-gsp-msa-level-following-arms-part-1/e00756_model.py",
+    "ml-experiments/00756-gsp-msa-level-following-arms-part-1/e00756_predict.py",
+    "ml-experiments/00756-gsp-msa-level-following-arms-part-1/e00756_readouts.py",
+    "ml-experiments/00756-gsp-msa-level-following-arms-part-1/e00756_train.py",
+    "ml-experiments/00756-gsp-msa-level-following-arms-part-1/test_e00756_guards.py",
     "ml-experiments/00751-gsp-ens-only-against-era5-cams-pretraining/e00751_common.py",
     "ml-experiments/00751-gsp-ens-only-against-era5-cams-pretraining/e00751_fit.py",
     "ml-experiments/00746-solar-seed-spread-training-settings/e00746_charts.py",

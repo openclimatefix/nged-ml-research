@@ -179,8 +179,8 @@ page](https://openclimatefix.github.io/nged-substation-forecast/roadmap/data-sou
 - **The ERA5 table ends on 2026-10-31, so a fold whose forecast windows run past that date cannot be
   scored on ERA5 weather.** Experiment 756 dropped its 2026-10 fold for this reason (exp 756; the
   stored table; provisional).
-- **Training history cells that fall back from the ECMWF ensemble to analysis weather are 23.7% in
-  fold 2025-11, falling month by month to 2.5% in folds 2026-05 and 2026-06.** In 2026-06 the share
-  is 4.9% at Bicker Fen and 0.06% at Walpole (exp 756; 2 supply points, 8 folds; provisional).
+- **The share of training history cells that fall back from the ECMWF ensemble to analysis weather
+  is 23.7% in fold 2025-11, falling month by month to 2.5% in folds 2026-05 and 2026-06.** In
+  2026-06 the share is 4.9% at Bicker Fen and 0.06% at Walpole (exp 756; 2 supply points, 8 folds; provisional).
 
 Last checked against experiment 756.

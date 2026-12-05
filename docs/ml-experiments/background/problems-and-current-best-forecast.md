@@ -189,11 +189,13 @@ forecast](https://openclimatefix.github.io/nged-substation-forecast/roadmap/stag
   756](../00756-gsp-msa-level-following-arms-part-1/result.md)) (exp 756; 2 supply points, 8
   selection months, 5 seeds against arm R's 10; provisional).
 - **The MSA's median forecast jumps at each 12:00 UTC seam between lead days by 1.7 to 1.8 points of
-  capacity at Bicker Fen and 3.8 at Walpole, and arm R does not.** An MSA given a night-level input
-  (M2) or PV_Live history (M3) forecast a median absolute change of 0.22 and 0.015 points from the
-  unchanged MSA at the
-  median ([experiment 756](../00756-gsp-msa-level-following-arms-part-1/result.md)) (exp 756; 2
-  supply points, 8 selection months; provisional).
+  capacity at Bicker Fen and 3.8 at Walpole, and arm R does not** ([experiment
+  756](../00756-gsp-msa-level-following-arms-part-1/result.md)) (exp 756; 2 supply points, 8
+  selection months; provisional).
+- **A night-level input (M2) and PV_Live history (M3) barely changed the MSA's forecast.** They
+  moved the median forecast of the unchanged MSA by a median absolute 0.22 and 0.015 points of
+  capacity at Bicker Fen ([experiment 756](../00756-gsp-msa-level-following-arms-part-1/result.md))
+  (exp 756; 2 supply points, 8 selection months; provisional).
 
 ## Superseded positions
 

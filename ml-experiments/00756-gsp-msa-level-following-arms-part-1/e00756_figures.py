@@ -15,7 +15,8 @@ optimised with `npx svgo@4 --multipass --precision=1 --final-newline`:
 - `forecasts_series_<s>_<season>_<horizon>.svg`: for each series, a winter and a summer origin, the
   day-ahead and the full 14-day forecast, one panel per system with the 60% and 90% bands (the
   stored levels hold q20 to q80 and q05 to q95, not a 50% band) against the readings;
-- `level_shifts_series_N_part_K.svg` (four onsets per file, per series): from 14 days before to 21 days after each detected onset, the
+- `level_shifts_series_N_part_K.svg` (four onsets per file, per series): from 14 days before to 21
+  days after each detected onset, the
   stitched lead-day-1 and lead-day-7 medians of arm R, M0, and the arm with the lowest counted
   contrast;
 - `attention_across_series_<s>.svg` and `attention_readout_series_<s>.svg`: the across-day attention
@@ -143,7 +144,7 @@ def average_forecast(
 
 
 def lead_day_of(*, frame: pl.DataFrame) -> pl.DataFrame:
-    """Add `lead_day`: 1 for valid times in the first 24 hours after the 12:00 UTC origin, 2 for the next 24, and so on."""
+    """Add `lead_day`, 1 for the first 24 hours after the 12:00 UTC origin, 2 for the next 24, and so on."""
     minutes = (pl.col("valid_time") - pl.col("power_fcst_init_time")).dt.total_minutes()
     return frame.with_columns(lead_day=((minutes - 1) // 1440 + 1).cast(pl.Int32))
 

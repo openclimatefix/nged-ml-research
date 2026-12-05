@@ -3,7 +3,7 @@ id: "00756"
 slug: gsp-msa-level-following-arms-part-1
 title: >-
   Does the axial-attention demand network, given ways to follow a shift in the demand level,
-  forecast the two grid supply points better than the production GSP network (arm R)?
+  forecast the two grid supply points better than the production GSP neural network (arm R)?
 theme: production-reference-and-best-guess
 also_relevant_to:
   - lagged-power-and-error-correction
@@ -26,7 +26,7 @@ size: >-
   the printed report, a prose review, and an audit if a trigger fires.
 hypothesis: >-
   Experiment 713's axial-attention demand network (the MSA), trained at series 28 (Bicker Fen
-  132kV, D1) and series 27 (Walpole 132kV, D6) with one of three level-following additions (M1:
+  132kV, D1) and series 27 (Walpole 132kV) with one of three level-following additions (M1:
   training on injected persistent level steps that shift history and target together; M2: an
   explicit input, the night-time level of the last 2 days minus that of the last 14 days; M3:
   PV_Live's estimate of the GSP region's solar generation as a history channel, at least 48 hours
@@ -95,7 +95,7 @@ metric: >-
   mean pinball loss over NGED's 13 delivery quantile levels. Also the normalised MAE of the median,
   the MAE and mean error of the median in MW, the share of readings below the median by month,
   q05 to q95 coverage, q01, q05, q95, and q99 coverage and pinball loss, per series, by lead band
-  (days 0 to 1, 1 to 3, 3 to 7, 7 to 10, and 10 to 14), by month, and in the three level-shift
+  (days 0 to 1, 1 to 3, 3 to 7, 7 to 10, and 10 to 14), by month, and in the four level-shift
   slices; the level-swing oracle gain of experiment 748; the follow share on injected steps; and
   two smoothness measures (the lead-day seam excess at 12:00 UTC and experiment 742's window-edge
   excess).
@@ -109,16 +109,16 @@ best_arm: >-
   +0.3041), so the interval contains zero and the gain of 0.17 points that would be worth porting
   is not shown.
 headline: >-
-  At series 28 (Bicker Fen 132kV, D1), all leads, valid times before 2026-07-01, the four counted
+  At series 28 (Bicker Fen 132kV), all leads, valid times before 2026-07-01, the four counted
   contrasts of an axial-attention arm minus arm R were C0 (M0) +0.1036 (98.75% interval -0.3226 to
   +0.5298), C1 (M1) -0.1007 (-0.5056 to +0.3041), C2 (M2) +0.0965 (-0.3407 to +0.5336), and C3 (M3)
   +0.1013 (-0.3255 to +0.5280), so the verdict is row 8, inconclusive. The prediction failed:
-  C2's point is +0.0965, not at or below -0.10. At series 27 (Walpole 132kV, D6) the four points
+  C2's point is +0.0965, not at or below -0.10. At series 27 (Walpole 132kV) the four points
   are +0.1622, +0.1739, +0.1295, and +0.1620, with intervals about 0.7 points on each side. The
   half-widths of the counted intervals (0.405 to 0.437) are larger than the 0.315-point headroom
   that experiment 748 measured and than the 0.17-point porting threshold, so the design could not
   have shown a gain worth porting. On this page's oracle, arm R's headroom is 0.088 (experiment
-  748's 0.315 used a different oracle), which makes detection even less possible.
+  748's 0.315 used a different oracle), so a gain worth porting is even harder to detect.
 lessons: >-
   M2 and M3 left the forecasts almost as M0 made them: the median absolute change of the median
   forecast against M0 is 0.2166 points of capacity for M2 and 0.0149 for M3 at series 28, and M2's
@@ -135,11 +135,11 @@ lessons: >-
 take_home_message: >-
   Teaching the axial-attention network to follow level changes did not measurably cut forecast
   error at the two grid supply points, and the comparison with production's network varies too much
-  from month to month (intervals of about +-0.4 points of capacity) to show a gain worth porting.
+  from month to month (intervals of about ±0.4 points of capacity) to show a gain worth porting.
   The injected-step version beat the plain network by 0.2 points at Bicker Fen, but not at Walpole,
-  with wider bands and a smaller bias that suggest recalibration. Every version of this network
-  jumps at 12:00 UTC each day, so a later experiment should fix that jump and test against a plain
-  recalibration.
+  with wider bands and a smaller bias that suggest that the gain comes from recalibration. Every
+  version of this network jumps at 12:00 UTC each day, so a later experiment should fix that jump
+  and test against a plain recalibration.
 advice:
   - >-
     Do not read a gap of 0.4 points of capacity or less between a 5-seed axial-attention arm and arm
@@ -170,59 +170,68 @@ adopted_in: none
 ---
 
 **We asked whether a neural network that reads a grid supply point's last 14 days of readings, and
-is taught to carry a recent change in the demand level forward, forecasts the two grid supply points
-better than the neural network that production serves.** A grid supply point (GSP) is a substation
-where the transmission grid feeds NGED's distribution network. Series 28 (Bicker Fen 132kV, D1) and
-series 27 (Walpole 132kV, D6) are the two GSPs in this project. Production serves arm R of
-[experiment 740](../00740-gsp-retrain-after-series-28-sign-repair/result.md) (the GSP retrain after
-series 28's sign repair), a neural network that outputs a mixture of probability distributions.
-[Experiment 748](../00748-gsp-series-28-median-bias-diagnosis-and-recentring/result.md) (the
-diagnosis of series 28's median bias) found that arm R's median forecast sits too high in some
-months and too low in others at series 28.
+is taught to carry a recent change in the demand level (the typical size of the readings, such as
+their average over a night) forward, forecasts the two grid supply points better than the neural
+network that production serves.** A grid supply point (GSP) is a substation where the transmission
+grid feeds the distribution network of National Grid Electricity Distribution (NGED). Series 28
+(Bicker Fen 132kV) and series 27 (Walpole 132kV) are the two GSPs in this project. Production serves
+arm R (an arm is one version of a forecaster that an experiment compares) of [experiment
+740](../00740-gsp-retrain-after-series-28-sign-repair/result.md) (the GSP retrain after series 28's
+sign repair), a neural network that outputs a mixture of probability distributions. [Experiment
+748](../00748-gsp-series-28-median-bias-diagnosis-and-recentring/result.md) (the diagnosis of series
+28's median bias) found that arm R's median forecast sits too high in some months and too low in
+others at series 28.
 
 **We tested the axial-attention demand network (the MSA) of [experiment
 713](../00713-msa-axial-attention-demand-network-part-1/result.md), which forecasts one target day
-from a matrix of the 14 previous days, in four versions called arms.** M0 is the MSA unchanged. M1
-is trained on level steps that we injected into the history and the target. M2 reads an extra input,
-the night-time level of the last 2 days minus that of the last 14 days. M3 reads PV_Live's estimate
-of solar generation in the GSP's region (PV_Live is Sheffield Solar's published estimate). We fitted
-each arm in 8 monthly refits, from 2025-11 to 2026-06, with 5 random starting points (seeds) per
-refit, and scored the forecasts against the same readings as arm R's 10 stored seeds.
+from a matrix of the 14 previous days, in four arms.** M0 is the MSA unchanged. M1 is trained on
+level steps (sudden, persistent shifts of the demand level) that we injected into the history and
+the target. M2 reads an extra input, the night-time level of the last 2 days minus that of the last
+14 days. M3 reads PV_Live's estimate of solar generation in the GSP's region (PV_Live is Sheffield
+Solar's published estimate). We fitted each arm in 8 monthly refits, from 2025-11 to 2026-06, with 5
+random starting points (seeds) per refit, and scored the forecasts against the same readings that
+arm R's 10-seed forecasts were scored on.
 
 **The result is inconclusive, and the prediction written before any fit failed.** The counted
 contrasts are each arm's continuous ranked probability score (CRPS, the error of the forecast's
-whole range of quantiles, in points of capacity) minus arm R's. At series 28 they are +0.1036 (M0),
--0.1007 (M1), +0.0965 (M2), and +0.1013 (M3), and every interval contains zero. The intervals are
-about 0.43 points on each side, so the experiment could not have shown a gain of the 0.17 points
-that would justify porting an arm to production.
+whole range of quantiles) minus arm R's. The CRPS is in points of capacity: one point is 1% of the
+series' effective capacity, which is 170.9 MW at series 28 and 384.3 MW at series 27. At series 28
+the contrasts are +0.1036 (M0), -0.1007 (M1), +0.0965 (M2), and +0.1013 (M3), and every interval
+contains zero. Each interval has a 98.75% level instead of 95%, because four contrasts are counted
+and the Bonferroni correction for four contrasts gives each one 98.75%. The intervals are about
+0.43 points on each side, so the experiment could not have shown a gain of the 0.17 points that
+would justify porting an arm to production. That threshold is the seed noise of [experiment
+750](../00750-gsp-lag-network-ten-seeds/result.md) at series 28, rescaled to 5 seeds and to the
+98.75% level (see "Measurement").
 
 ## Take-home message
 
 **The level-following arms did not measurably cut the CRPS at the GSPs, and the
 design's noise is larger than the gain it was built to find.** The error of every arm swings from
 month to month: the pre-registered contrast of M0 against arm R at series 28 runs from -0.50 points
-in 2026-05 to +0.65 in 2026-03. A year of data has 8 such months, so the counted intervals are
+in 2026-05 to +0.65 in 2026-03. The scored period has 8 such months, so the counted intervals are
 0.405 to 0.437 points on each side, against the 0.17-point threshold and experiment 748's
 0.315-point headroom. A gain equal to the whole 0.315-point headroom would not by itself have moved
 a counted interval off zero.
 
 **M2 and M3 are effectively M0.** The median forecast of M2 differs from M0's by a median of 0.2166
-points of capacity at series 28, and M3's by 0.0149. Before any fit, M2's input correlated 0.0077
-at night and -0.0495 at midday with arm R's median error. The mechanism that M2 and M3 were meant to
-test did not operate, so their result says nothing about night-level inputs or PV_Live history in
-general.
+points of capacity at series 28, and M3's by 0.0149. Before any fit, M2's input correlated 0.0077 at
+night and -0.0495 at midday with arm R's median error. The mechanism that M2 and M3 were meant to
+test did not operate, so the M2 and M3 results say nothing about night-level inputs or PV_Live
+history in general.
 
 **M1 is the only arm that moved the forecasts, and it helped mainly by calibration.** M1 scored
-0.2043 points better than M0 at series 28 (D1, 97.5% interval -0.4079 to -0.0007), and 0.0117 worse
-at series 27. At series 28, M1's 90% band covers 0.8891 of readings against 0.8649 for M0, and its
-mean error of the median is +5.945 against +6.691 points. M1 also follows a temporary level move
-more than M0 does, which is the wrong behaviour. M1 also follows persistent steps more than M0
-(0.612 against 0.479 for a step 13 days old, lead day 1, series 28).
+0.2043 points better than M0 at series 28 (difference D1, 97.5% interval -0.4079 to -0.0007), and
+0.0117 worse at series 27. At series 28, M1's 90% band covers 0.8891 of readings against 0.8649 for
+M0, and its mean error of the median is +5.945 against +6.691 points. M1 follows a temporary level
+move more than M0 does, which is the wrong behaviour (0.374 against 0.298 at lead day 1, series 28;
+ideal 0). M1 follows persistent steps more than M0 does, too (0.612 against 0.479 for a step 13 days
+old, lead day 1, series 28; ideal 1).
 
-**Every MSA arm leaves a jump in the median at 12:00 UTC.** The jump is 1.7454 to 1.8212 points
-of capacity at series 28 and 3.7804 to 3.8412 at series 27, against -0.0696 and -0.0018 for arm R.
-Expert readers judge forecasts by eye, so this is a believability problem before it is a score
-problem.
+**Every MSA arm leaves a jump in the median at 12:00 UTC (Coordinated Universal Time).** The jump is
+1.7454 to 1.8212 points of capacity at series 28 and 3.7804 to 3.8412 at series 27, against -0.0696
+and -0.0018 for arm R. Expert readers judge forecasts by eye, so the 12:00 UTC jump is a
+believability problem before it is a score problem.
 
 **The next experiment should remove the 12:00 UTC jump and test M1's injected-step training against
 a plain recalibration of M0**, before any further level-following mechanism is added (see "What
@@ -260,7 +269,7 @@ the next experiment should answer").
 **The experiment could not have detected a gain worth porting.** The counted half-widths are 0.426,
 0.405, 0.437, and 0.427 points, against experiment 748's oracle headroom of 0.315 and the
 porting threshold of 0.17 points. On this page's oracle, arm R's headroom is 0.088 (experiment
-748's 0.315 used a different oracle), which makes detection even less possible. The plan expected
+748's 0.315 used a different oracle), so a gain worth porting is even harder to detect. The plan expected
 0.2 to 0.3 points, taken from experiment 753's
 variants of arm R, which track each other from month to month and so give a narrow paired interval.
 The MSA arms do not track arm R: the month-by-month difference of C0 at series 28 is -0.3703
@@ -274,7 +283,7 @@ variance is no larger than arm R's, as the plan assumed.
 **Every arm beats month-by-half-hour climatology and the manual heuristic at both GSPs.** The
 table gives the 13-level CRPS and the error of the median on the 157,906 scored rows of each series
 (valid times before 2026-07-01, all leads). The error of the median is in the report's points of
-capacity: the mean absolute error, then the mean error (positive means the median is too high).
+capacity: the mean absolute error (MAE), then the mean error (positive means the median is too high).
 
 | Forecast | CRPS, series 28 | MAE of the median, series 28 | Mean error of the median, series 28 | CRPS, series 27 | MAE of the median, series 27 | Mean error of the median, series 27 |
 |---|---|---|---|---|---|---|
@@ -302,15 +311,16 @@ larger for every MSA arm than for arm R.*
 
 ![CRPS in the four level-shift scenarios](slices.svg)
 
-*Figure 3. CRPS in the four scenarios of the plan (all rows, outside, inside, and 7 days after a
-detected onset). The detected onsets come from a hindsight rule on the readings, because NGED's
-event log holds no GSP event.*
+*Figure 3. CRPS in the four scenarios of the plan (all rows; outside, neither inside nor after;
+inside, 0 to 14 days after a detected onset; and after, 14 to 21 days after a detected onset). The
+detected onsets come from a hindsight rule on the readings, because NGED's event log holds no GSP
+event.*
 
 ![Tails and cold winter nights](tails.svg)
 
 *Figure 4. CRPS and mean error of the median in the lowest 5% of readings, the highest 5%, and cold
-winter nights. At series 28 the lowest readings fall below M0's q01 forecast in 18.4% of cases, and
-below arm R's in 12.2%.*
+winter nights. At series 28 the lowest readings fall below M0's q01 forecast (the 1% quantile) in
+18.4% of cases, and below arm R's in 12.2%.*
 
 ![Smoothness at the 12:00 UTC seam](smoothness.svg)
 
@@ -511,14 +521,16 @@ quiet origin and on origins 1, 3, and 7 days after a detected onset.*
 - **PV_Live coverage.** PV_Live is complete for every stage 2 window except 4 half-hours in the
   window of fold 2026-05 and 7 half-hours in the window of fold 2026-06, at each series. The stored
   file holds counts, not times.
-- **Training weather fallback.** The share of training history cells that fall back from ECMWF
-  ensemble to analysis weather is 0.2366 (2025-11), 0.1955, 0.1531, 0.1106, 0.0723, 0.0298, 0.0247,
-  and 0.0247 (2026-06). Fold 2025-11 has 0.2607 (series 28) and 0.2125 (series 27) of its history on
-  fallback, and its month's contrast (-0.3703 at series 28, +0.2689 at series 27) does not stand
-  out from the other months, whose contrasts range from -0.5035 to +0.6489 at series 28.
-- **The CAMS-zero read-out.** Setting the two previous-day CAMS columns to zero lowers the CRPS by
-  0.1115 (M0) and 0.1042 (M1) at series 27 and by 0.0601 and 0.0317 at series 28, so zeroing the
-  columns, as production serves arm R, does not worsen the forecasts.
+- **Training weather fallback.** The share of training history cells that fall back from the ECMWF
+  (European Centre for Medium-Range Weather Forecasts) ensemble (ENS) to analysis weather is 0.2366
+  (2025-11), 0.1955, 0.1531, 0.1106, 0.0723, 0.0298, 0.0247, and 0.0247 (2026-06). Fold 2025-11 has
+  0.2607 (series 28) and 0.2125 (series 27) of its history on fallback, and its month's contrast
+  (-0.3703 at series 28, +0.2689 at series 27) does not stand out from the other months, whose
+  contrasts range from -0.5035 to +0.6489 at series 28.
+- **The CAMS-zero read-out.** Setting the two previous-day CAMS (Copernicus Atmosphere Monitoring
+  Service) columns to zero lowers the CRPS by 0.1115 (M0) and 0.1042 (M1) at series 27 and by 0.0601
+  and 0.0317 at series 28, so zeroing the columns, as production serves arm R, does not worsen the
+  forecasts.
 - **Screen and stop rules.** The four-fold screen passed and the futility rule did not fire. No
   arm scored worse than climatology there, and no stop rule fired.
 - **Sizes of the run.** The run used 160 main fits and 2 hidden-gate fits, and 3.992
@@ -528,7 +540,7 @@ quiet origin and on origins 1, 3, and 7 days after a detected onset.*
 
 ## Audit
 
-**Six audit triggers were checked, and the Opus audit and the Opus results review both ran after the
+**Seven audit triggers were checked, and the Opus audit and the Opus results review both ran after the
 code and write-up reviews.** The audit and review reports are in the maintainer's chat summary and
 are not on disk, so this section records their findings as the session received them. A figure
 marked "audit code" below comes from the audit's own re-derivation and is not printed by a
@@ -580,10 +592,9 @@ MSA that forecasts the target day in one pass, or smooths across the 12:00 UTC b
 seam without losing score? Second, does M0 with its quantiles widened and debiased by a fitted
 correction, with no injected steps, match M1's 0.20-point gain over M0 at series 28? Third, does an
 MSA that reads GSP power at the 3.5-hour delay that GSP readings allow, instead of the 24-hour delay
-that experiment 713 keeps, close M0's loss against arm R at days 7 to 14? This suggestion commits
-the project to nothing, and a follow-up would use a contrast with less month-to-month noise than a
-contrast against arm R, because M1 minus M0 had a data standard error of 0.052 against 0.148 for M1
-minus arm R.
+that experiment 713 keeps, close M0's loss against arm R at days 7 to 14? A follow-up would use a
+contrast with less month-to-month noise than a contrast against arm R, because M1 minus M0 had a
+data standard error of 0.052 against 0.148 for M1 minus arm R.
 
 ## Method
 
@@ -597,9 +608,9 @@ written.
   [Experiment 713](../00713-msa-axial-attention-demand-network-part-1/result.md) (the MSA part 1)
   forecasts one target day of 48 half-hours from a matrix of the 14 previous days, with attention
   along the days and along the half-hours, and the number of series is set to 2 (series 28 is row 0,
-  series 27 is row 1, the order of the GSP group's pool). M0 is experiment 713's `M1` arm, with
-  weather, date-time, and embedding encoders loaded from the pre-training of experiment 750's arm R
-  for the same fold and seed and frozen.
+  series 27 is row 1, the order of the GSP group's pool). M0 is experiment 713's `M1` arm (not this
+  page's M1), with weather, date-time, and embedding encoders loaded from the pre-training of
+  experiment 750's arm R for the same fold and seed and frozen.
 - **The output is a 3-component mixture, read out at NGED's 13 delivery quantile levels.** The
   read-out bisects the mixture's distribution function (experiment 740's `mixture_quantiles_at`),
   rescales to shares of capacity, and stores the forecasts in experiment 750's layout (native 09:00
@@ -611,28 +622,29 @@ written.
   one-year backtest at the bulk and grid supply points). Arm R reads power at 3.5 hours.
 - **The history rows read the weather that a live service holds at the origin.** The rule is
   [experiment 725](../00725-msa-live-buildable-history-weather/result.md)'s: ECMWF ensemble runs
-  held at the origin at ages 2 to 6 days, CAMS analyses only up to UTC day D - 3, and ERA5 analyses
-  only from age 7. Every scored target row reads the ECMWF ensemble 00:00 UTC run of the origin day,
-  issued 9 hours before the native origin.
+  held at the origin at ages 2 to 6 days, CAMS analyses only up to UTC day D - 3, and ERA5 (ECMWF's
+  fifth-generation reanalysis) analyses only from age 7. Every scored target row reads the ECMWF
+  ensemble 00:00 UTC run of the origin day, issued 9 hours before the native origin.
 - **M1 adds no parameters.** Its stages 2 and 3 train on persistent steps: each training sample
   receives a step with probability 0.3, with an onset drawn uniformly over the visible history
   tokens, a depth drawn uniformly from 3% to 30% of effective capacity with a random sign, added to
   every history token at or after the onset and to every target token (in standardised units).
-  Missing half-hours stay missing. The design follows experiment 710's synthetic switching with the
-  opposite reward, as the GSP research plan of 2026-12-04 proposed.
+  Missing half-hours stay missing. The design follows [experiment
+  710](../00710-ens-only-one-shot-training-recipe/result.md)'s synthetic switching with the opposite
+  reward, as the GSP research plan of 2026-12-04 proposed.
 - **M2 adds about 400 parameters, all starting at zero.** The input `Δ` is the mean standardised
   reading over the visible night half-hours (periods ending 22:30 to 03:00 UTC) of the 2 newest
   history days minus the same mean over all 14, with a flag that is 1, and `Δ` 0, where fewer than 8
   night half-hours are visible. `[Δ, flag]` enters through a zero-initialised linear map (2 to 64)
   added to every target-row token and as 2 extra head inputs with zero weights.
-- **M3 adds about 2,300 parameters, starting at zero.** PV_Live's half-hourly generation for
+- **M3 adds about 2,300 parameters, starting at zero.** M3 feeds PV_Live's half-hourly generation
+  through [experiment 716](../00716-msa-unmetered-pv-part-1-history-estimate/result.md)'s
+  history-token path after dividing by the series' effective capacity. The generation is for
   `BICF_1` (`gsp_id` 24, series 28) and `WALP_B` (`gsp_id` 298, series 27), stamped at the
   half-hour's end as [experiment
   753](../00753-gsp-pvlive-auxiliary-target-and-clipped-solar-column/result.md) (the PV_Live
-  auxiliary target) established, divided by the series' effective capacity, enters through
-  [experiment 716](../00716-msa-unmetered-pv-part-1-history-estimate/result.md)'s history-token
-  path. A history token sees the value only where its end stamp is at least 48 hours before the
-  native origin.
+  auxiliary target) established. A history token sees the value only where its end stamp is at least
+  48 hours before the native origin.
 - **The GSP's children do not enter as rows.** [Experiment
   715](../00715-msa-neighbour-row-group-in-the-axial-attention-demand-network/result.md) found no
   gain from neighbour rows at the Primaries.
@@ -646,8 +658,9 @@ written.
 - **Training follows experiment 713's three stages.** Stage 1 trains on daily origins from 2019-10
   to the fold's cutoff with ERA5 and CAMS target weather. Stage 2 trains on the 730 days before the
   cutoff with the ECMWF ensemble 00:00 UTC run, targets cut 3 further days. Stage 3 uses targets cut
-  7 further days, a 90-day recency half-life, and the lag-only temporary shifts of experiment 581's
-  bank, which teach the MSA not to follow a move that has ended.
+  7 further days, a 90-day recency half-life, and the lag-only temporary shifts of [experiment
+  581](../00581-robust-multiweek-lag-encoder-x3/result.md)'s bank, which teach the MSA not to follow
+  a move that has ended.
 - **M0 fits all three stages, and M1 to M3 fit stages 2 and 3 from M0's stage 1 of the same fold and
   seed.** Every Dk (Mk minus M0) is therefore paired by seed.
 - **The optimiser is AdamW with batch 256 and a patience of 8.** Block dropout of history power
@@ -673,10 +686,10 @@ written.
   31.7% of the stream, depths 0.0327 to 0.2985, both signs) carry a nonzero step from the onset on.
 - **The timing projection was corrected before any main-run fit.** The first formula multiplied each
   arm's seed-0 fit and predict time (251 s for M0, 183 s for M1, 171 s for M2, and 160 s for M3) by
-  40, which counted the per-fit fixed cost of building the fold's data once per seed. One process
-  fits and predicts all 5 seeds of an arm and fold and pays that cost once. The first formula
+  40, which counted the fixed time of each fit (building the fold's data) once per seed. One process
+  fits and predicts all 5 seeds of an arm and fold and spends that time once. The first formula
   projected 9.73 GPU-process-hours (`p3.log`), above the 8.0-hour stop line. The corrected formula
-  takes each arm's fixed cost from the smoke run, counts it 8 times, and adds the marginal per-seed
+  takes each arm's fixed time from the smoke run, counts it 8 times, and adds the marginal per-seed
   time 40 times, and projects 6.53 GPU-process-hours (`p3h.log`). Phase P3
   also scored fold 2026-03 at seed 0 before the correction, and nobody read those scores before the
   correction.
@@ -720,7 +733,7 @@ written.
   the mean pinball loss over the 13 levels.** The report also prints the MAE and mean error of the
   median, the share of readings below the median by month, the 90% band's coverage, the lowest 5%,
   highest 5%, and cold-winter-night groups, and the lead bands (days 0 to 1, 1 to 3, 3 to 7, 7 to
-  10, and 10 to 14). Every model, arm R, and the baselines are scored on the intersection of their
+  10, and 10 to 14). Every MSA arm, arm R, and the baselines are scored on the intersection of their
   keys. The baselines are month-by-half-hour climatology and the production manual heuristic, as
   experiment 740 stored them.
 - **The level shifts are detected by a hindsight rule, used only for slices and plots.** The night
@@ -750,13 +763,15 @@ written.
   the avoidable-curtailment cost do not apply to the GSPs.
 - **Earlier advice followed and departed from.** The experiment followed experiment 750's advice to
   use arm R's 10-seed average as the control and to read contrasts against its seed-noise
-  half-width, experiment 753's expected half-widths (which proved too small for the MSA),
-  experiment 748's advice to measure a median's bias by the share of readings below it, experiment
-  740's corrected sign and CAMS-zero read-out, experiment 725's live-buildable history weather, and
-  experiment 733's advice to time a fit before fixing the pass cap. It departed from experiment
-  750's 10 seeds per arm (5 seeds, for cost), from experiment 713's advice to score a learned
-  read-out with no attention, from experiment 716's advice to use a wrong-day placebo for a history
-  input (M3 has none), and from experiment 738's longer memory (the brief fixed 14 days).
+  half-width, experiment 753's expected half-widths (which proved too small for the MSA), experiment
+  748's advice to measure a median's bias by the share of readings below it, experiment 740's
+  corrected sign and CAMS-zero read-out, experiment 725's live-buildable history weather, and
+  [experiment 733](../00733-msa-forecaster-with-untangled-d8-history/result.md)'s advice to time a
+  fit before fixing the pass cap. It departed from experiment 750's 10 seeds per arm (5 seeds, to
+  halve GPU time), from experiment 713's advice to score a learned read-out with no attention, from
+  experiment 716's advice to use a wrong-day placebo for a history input (M3 has none), and from
+  [experiment 738](../00738-msa-survival-mixture-prevailing-forecast/result.md)'s longer memory (the
+  brief fixed 14 days).
 
 ## Files
 

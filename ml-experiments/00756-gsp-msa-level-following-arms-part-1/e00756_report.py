@@ -128,6 +128,10 @@ def block_se(*, totals: np.ndarray, counts: np.ndarray, n_resamples: int) -> flo
 def jackknife_variance(*, model: str, series: int) -> float | None:
     """Return the delete-one-seed jackknife variance of a model's average CRPS (selection rows).
 
+    Args:
+        model: The model name, for example `M1_avg`.
+        series: The `time_series_id` whose selection rows are read.
+
     Returns:
         The variance, or None where fewer than 2 seeds were scored (no jackknife rows exist).
     """

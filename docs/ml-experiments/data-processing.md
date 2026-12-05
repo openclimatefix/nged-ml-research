@@ -551,16 +551,16 @@ interval): readings 0 hours old lowered the score by 0.016 points, readings 24 h
 Provisional: the delay was not measured on live telemetry. Confidence: low for the delay, medium for
 the size of its effect.
 
-**Read a grid supply point's power at the 3.5-hour delay when the network can use it, and know that
-the axial-attention network (the MSA) keeps a 24-hour delay (provisional).** *Applies to:
+**Read a grid supply point's power at the 3.5-hour delay when the neural network can use it, and
+know that the axial-attention network (the MSA) keeps a 24-hour delay (provisional).** *Applies to:
 experiments and production.* Experiment 669 treats the two GSPs' readings as available 3.5 hours
 after the half-hour they cover, which is arm R's delay. The MSA of experiment 713 hides the newest
 48 half-hours (`POWER_CAP_STEPS`), so its newest reading is 24 hours old at the 09:00 UTC origin.
-[Experiment 756](00756-gsp-msa-level-following-arms-part-1/result.md) kept the 24-hour delay, so
-its comparison with arm R is a comparison of the MSA as it stands, and the Opus audit found that
-the MSA loses to arm R at lead days 7 to 14 by 0.31 and 0.39 points (an audit figure that no
-committed script prints). The evidence is the two GSPs, 2025-11 to 2026-06. The confidence is low
-for any effect of the delay, because no experiment has run the MSA at 3.5 hours.
+[Experiment 756](00756-gsp-msa-level-following-arms-part-1/result.md) kept the 24-hour delay, so its
+comparison with arm R is a comparison of the MSA as it stands. The Opus audit found that the MSA
+loses to arm R at lead days 7 to 14 by 0.31 and 0.39 points (an audit figure that no committed
+script prints). The evidence is the two GSPs, 2025-11 to 2026-06. The confidence is low for any
+effect of the delay, because no experiment has run the MSA at 3.5 hours.
 
 **When power readings are missing, let the Kalman filter coast and widen the quantile bands; do not
 fall back to the convex demand model with no correction (provisional, low to medium confidence).**
