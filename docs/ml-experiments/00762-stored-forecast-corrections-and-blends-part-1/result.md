@@ -9,7 +9,7 @@ theme: production-reference-and-best-guess
 also_relevant_to:
   - lagged-power-and-error-correction
   - calibration-and-uncertainty
-status: planned
+status: done
 kind: other
 size: >-
   Simple to medium. (1) It stores under 0.2 GB (per-row score tables and fitted parameters). (2) More
@@ -91,6 +91,23 @@ metric: >-
   q05 to q95 coverage; the seam excess of the median at 12:00 UTC; the median absolute change of
   the q50 between consecutive issues.
 date: 2026-12-05
+verdict: inconclusive
+best_arm: >-
+  None yet: on the development months no counted contrast reads gain.
+headline: >-
+  Interim: on the 7 development months none of the three GSP contrasts reads gain.
+lessons: >-
+  Interim, before the sealed block and the Primary pilot are read.
+take_home_message: >-
+  Interim: averaging stored forecasts with each other or with the previous day's forecast, and
+  shifting them by the last days' error, did not lower the error clearly on the development months.
+  The final message replaces this one.
+advice:
+  - >-
+    Treat the recent-error correction at series 28 as unproven: a shuffled shift gains as much
+    (interim, test 1).
+production_status: not-for-production
+adopted_in: none
 ---
 
 **We ask whether four small changes to forecasts that are already stored make them score better.**
@@ -257,6 +274,28 @@ number is descriptive, and the page labels it so.
 - **Peak memory:** one origin month of one arm is about 42,000 rows by 13 quantiles by 10 seeds
   (under 40 MB), and the Primary refits hold 20 seeds of about 0.5 million rows by 11 quantiles
   (under 1 GB); the run stays under 8 GB, capped at 16 GB.
+
+## Development result (interim, written before the sealed block is scored)
+
+**On the 7 development months (origins 2025-12 to 2026-06), none of the three GSP contrasts reads
+"gain", and E2 is not non-inferior.** Every number below is interim until the sealed block and the
+reviews are done. Points of effective capacity; negative is better; interval level 1 - 0.05/4.
+
+| Contrast | Point | Interval | Months negative (of 7) | Reading |
+|---|---|---|---|---|
+| E1: A1 minus arm R, series 28, days 0 to 3 | -0.199 | -0.793 to +0.396 | 4 | no gain |
+| E2: A1 minus arm R, series 28, days 4 to 5 | -0.078 | -0.338 to +0.183 | 4 | not non-inferior |
+| B1: blend minus better member, series 28, all leads | -0.088 | -0.248 to +0.072 | 5 | no gain |
+| D1: previous-day blend minus R, series 28, days 7 to 13 | -0.025 | -0.122 to +0.072 | 5 | no gain |
+
+- **Test 1.** At series 28 the shuffled-shift null gains as much as A1 (null mean -0.199, A1 -0.199),
+  so the gain at series 28 comes from the month's level offset, not from the last days' error. At
+  series 27 A1's change (-0.151) lies beyond the null's 97.5th percentile (+0.054).
+- **Test 2.** The weight on the stitched MSA did not collapse (it was below 0.2 in 0 of 7 folds).
+- **Test 4.** The seed-split averaging floor at series 28 is +0.003 (the interval contains 0).
+
+The sealed block (origins 2026-07 to 2026-10, arm R only) is scored next, and the full results
+replace this section.
 
 ## Files
 
