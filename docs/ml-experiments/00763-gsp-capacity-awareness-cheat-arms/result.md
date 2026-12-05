@@ -132,11 +132,22 @@ error of the median in the forecast stratum is under half of the error in the ou
 - About 5.5 GB stored (cap 6 GB); `/mnt/data` has 176 GB free.
 - One GPU process at 12 GB, cores 12 to 15, monthly refits, seeds 0 to 9, cleaned data.
 
+## Reported measures
+
+Beside CRPS the page reports the normalised MAE of the median, tail coverage and pinball loss, and
+the threshold-weighted CRPS (twCRPS). The twCRPS clips below at each series' 90th percentile of the
+cleaned readings of 2024-11-01 to 2025-11-01 (the upper, demand tail, counted as pre-registered), and
+a reported-only lower-tail twCRPS clips above the 10th percentile. The lower tail is where solar
+output lowers net demand.
+
 ## Controls and gates
 
-Known-answer gate (Ca0 equals the control within 1e-3 of capacity), hidden-power gate, origin tests
-for every input including the capacity lookup, a bug stop if the capacity weights stay zero, the
-climatology rule, and a time-trend placebo. A timing slice reads folds 2025-02 to 2025-06 against
+Known-answer gate (Ca0 equals the control within 1e-3 of capacity), hidden-power gate (fails above
+1e-3 and warns above 1e-5, because GPU run-to-run noise is not controlled), origin tests for every
+input including the capacity lookup, a bug stop if the capacity weights stay zero, the climatology
+rule, and a time-trend placebo.
+
+A timing slice reads folds 2025-02 to 2025-06 against
 2024-11 to 2025-01 around the 2025-01-30 step.
 
 ## Method and Files

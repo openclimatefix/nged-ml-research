@@ -356,7 +356,11 @@ def closure_files() -> list[Path]:
                 for p in [*folder.glob("*.py"), *folder.glob("*.sh")]
                 if not p.name.startswith("test_")
             )
-    files.extend(sorted(CODE_DIR.parent.glob("00524-*/env.sh")))
+    env_files = sorted(CODE_DIR.parent.glob("00524-*/env.sh"))
+    if not env_files:
+        msg = f"the file 00524-*/env.sh is missing next to {CODE_DIR.name}"
+        raise GateError(msg)
+    files.extend(env_files)
     files.extend((CODE_DIR.parents[1] / "src" / "studies").rglob("*.py"))
     return sorted(files)
 
