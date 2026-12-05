@@ -2,35 +2,38 @@
 """Experiment 752: stages 1, 2, and 3 of the step-5 network with 16 temperature-history columns.
 
 README. This script runs stage 1 ("pretrain"), stage 2 ("step2"), stage 3 ("fit": train phase, then
-"pfit": predict phase), and the smoke test's validation-row forecast ("valpred") of one arm (R1, TH, or
-THP) at one refit month. It follows experiment 735 part 2's runner `e00735b_k1.py` (a copy of
-experiment 677's `e00677_k1.py`) and, like it, imports `e00591_arm` with its module state patched, so
-it executes on import and is run as a script. It relies on experiments 677 (`e00677_fold`), 574, 581,
-591, 510, 437, 560, 707 (through `e00752_longwindow`), and on this experiment's `e00752_arms`,
+"pfit": predict phase), and the smoke test's validation-row forecast ("valpred") of one arm (R1, TH,
+or THP) at one refit month. It follows experiment 735 part 2's runner `e00735b_k1.py` (a copy of
+experiment 677's `e00677_k1.py`) and, like it, imports `e00591_arm` with its module state patched,
+so it executes on import and is run as a script. It relies on experiments 677 (`e00677_fold`), 574,
+581, 591, 510, 437, 560, 707 (through `e00752_longwindow`), and on this experiment's `e00752_arms`,
 `e00752_features`, `e00752_model`, `e00752_rows`, and `e00752_stage1`.
 
 PYTHONPATH: source `ml-experiments/00524*/env.sh` from the worktree root. Set `DATA_PATH_INTERNAL`,
 `E00677_ROOT` (this experiment's folder under `data/ml-experiments/`, or a scratch folder whose name
 contains `00752`), `E00677_MONTH`, `E00677_SPAN=1`, `E00677_PHASE` (train or predict), `STATS677`
-(experiment 704's `arms/drop/chains/5/<month>/work`, read only: the stored B1 statistics of its CAMS-free arm), `E00752_ARM`,
-`E00752_GATE` (1 for the replay gate: experiment 677's own 730-day window and inputs, arm R1), and
-`E00752_SMOKE` (1 caps every stage at one epoch). Use `e00752_run.sh`, which sets all of them.
+(experiment 704's `arms/drop/chains/5/<month>/work`, read only: the stored B1 statistics of its
+CAMS-free arm), `E00752_ARM`, `E00752_GATE` (1 for the replay gate: experiment 677's own 730-day
+window and inputs, arm R1), and `E00752_SMOKE` (1 caps every stage at one epoch). Use
+`e00752_run.sh`, which sets all of them.
 
 **Every arm trains stage 1 itself.** The weather encoder of TH and THP has 16 more inputs than the
 encoder of experiment 677's stored stage 1. Stage 1 writes
-`arms/k1_<ARM>_sp1/work/pretrained_P2/<month>_s<seed>.pt` and `<month>_s<seed>.tag.json` (the arm, the
-sha256 of the weather encoder's state, and of the TH statistics), stage 2 reads it and writes
+`arms/k1_<ARM>_sp1/work/pretrained_P2/<month>_s<seed>.pt` and `<month>_s<seed>.tag.json` (the arm,
+the sha256 of the weather encoder's state, and of the TH statistics), stage 2 reads it and writes
 `step2/P5`, and stage 3 reads stage 2's file. Stage 1 re-derives the B1 statistics and asserts that
-they equal experiment 704's stored `drop` file where it has one. Stage 1 also fits the TH statistics (the mean and standard
-deviation of the 16 real columns on the fold's stage-1 rows) and writes `work/stats/TH/<month>.npz`,
-which stages 2 and 3 and the scorer read.
+they equal experiment 704's stored `drop` file where it has one. Stage 1 also fits the TH statistics
+(the mean and standard deviation of the 16 real columns on the fold's stage-1 rows) and writes
+`work/stats/TH/<month>.npz`, which stages 2 and 3 and the scorer read.
 
 **Row layout.** The 16 TH columns are input index 60 to 75, after the 14 B1 columns, and stage 3's
 label columns follow them. The lag path pads the 16 slots with zeros. Marked patch blocks (search for
 `E752 PATCH`) hold every change to the code of experiment 677 and 735 part 2.
 
-**CAMS-free inputs.** Every arm is CAMS-free, as experiment 704's `drop` arm is: `e00752_longwindow.patch_cams_zero` makes the pre-training rows carry 0.0 in
-`cams_prev_day_mean` and `cams_prev_day_csi`, and the trailing tables are experiment 704's `drop` tables (the 730-day window and the gate) or this experiment's long tables (CAMS at 0.0).
+**CAMS-free inputs.** Every arm is CAMS-free, as experiment 704's `drop` arm is:
+`e00752_longwindow.patch_cams_zero` makes the pre-training rows carry 0.0 in `cams_prev_day_mean`
+and `cams_prev_day_csi`, and the trailing tables are experiment 704's `drop` tables (the 730-day
+window and the gate) or this experiment's long tables (CAMS at 0.0).
 
 **The ENS window.** Outside the gate, `e00752_longwindow.install` makes stages 2 and 3 read the merged
 raw rows of experiment 707's back-fill and experiment 677 when `e00752_arms.uses_backfill` holds.
@@ -147,7 +150,10 @@ else:
 
 
 def _has_677_stats(*, month: str) -> bool:
-    """Return True if experiment 704 stored `drop`-arm B1 statistics for the month (the replicate months have none)."""
+    """Return True if experiment 704 stored `drop`-arm B1 statistics for the month.
+
+    The replicate months have none.
+    """
     return (STATS_READ / f"{month}.npz").exists()
 
 
@@ -219,7 +225,10 @@ e.new_model = new_model_752
 
 
 def _th_block(*, mr_or_test, month: str, origin_idx, valid_idx, primary):
-    """Return the standardised TH block of ENS rows, and record the share of non-zero values and the unfilled rows."""
+    """Return the standardised TH block of ENS rows.
+
+    Also record the share of non-zero values and the unfilled rows.
+    """
     src = source_for(month)
     raw = src.ens_raw(primary=primary, origin_idx=origin_idx, valid_idx=valid_idx)
     return src.scale(raw=raw)
@@ -333,7 +342,10 @@ _write_history = _stage1.write_json
 
 
 def _check_b1_stats(month: str) -> None:
-    """Raise unless the B1 statistics that stage 1 wrote for the month equal experiment 704's stored `drop` statistics, where it has them."""
+    """Raise unless stage 1's B1 statistics for the month equal experiment 704's stored ones.
+
+    The comparison covers experiment 704's `drop` statistics, where it has them.
+    """
     if not _has_677_stats(month=month):
         print(
             month, "no stored B1 statistics of experiment 704; this arm's own are used", flush=True
@@ -538,7 +550,10 @@ elif MINE.command == "dryrun":
     _tensor_to = torch.Tensor.to
 
     def _to_cpu(self, *args, **kwargs):
-        """Send every `.to("cuda")` of the pipeline's table attachment to the CPU, so that the dry run needs no GPU."""
+        """Send every `.to("cuda")` of the pipeline's table attachment to the CPU.
+
+        The dry run then needs no GPU.
+        """
         args = tuple("cpu" if x == "cuda" else x for x in args)
         if kwargs.get("device") == "cuda":
             kwargs["device"] = "cpu"

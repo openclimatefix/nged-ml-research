@@ -1,11 +1,11 @@
-# ruff: noqa: E501, E731
+# ruff: noqa: E731
 """Experiment 752: cold snaps per heating season from ERA5, mean over the 16 Primaries.
 
 README. A cold day has an ERA5 daily mean at or below 3 degrees C (Europe/London local dates, the
 mean over the 16 Primaries). The script prints each run of at least 3 cold days and, per heating
-season (1 September to 31 August), the number of runs, of runs of at least 5 days, of cold days, and the
-cold-night hours per Primary. It shows how many winters each training stage sees.
-PYTHONPATH: source `ml-experiments/00524*/env.sh`. Usage: `python e00752_winters.py`.
+season (1 September to 31 August), the number of runs, of runs of at least 5 days, of cold days, and
+the cold-night hours per Primary. It shows how many winters each training stage sees. PYTHONPATH:
+source `ml-experiments/00524*/env.sh`. Usage: `python e00752_winters.py`.
 """
 
 import e00752_features as feat

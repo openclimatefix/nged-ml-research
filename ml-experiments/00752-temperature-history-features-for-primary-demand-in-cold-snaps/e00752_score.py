@@ -1,5 +1,7 @@
 # ruff: noqa: E501, PLR0915, PT018
-"""Experiment 752: score the arms R1, TH, and THP, run the two-level bootstrap, and map the readings to a verdict.
+"""Experiment 752: score the arms R1, TH, and THP and map the readings to a verdict.
+
+The scorer also runs the two-level bootstrap.
 
 README. The scorer reads each arm's stored forecasts (`arms/k1_<ARM>_sp1/work/fits/P5/<month>_d0_s<seed>.parquet`,
 keyed by the network's 09:00 origin), relabels them to the 12:00 contract through
@@ -19,25 +21,27 @@ A second file under `scores/scn/` holds the sums of the load-shift scenarios. Ev
 bootstrap reading afterwards works on those sums. A cell file is current when its stamp (the sha256
 of the fits file and `CELLS_VERSION`) equals the fit's.
 
-**Slices.** Cold nights are the demand-v2 slice: the sun more than 5 degrees below the horizon (at the
-middle of the half-hour) and the ERA5 temperature at 3 degrees C or below. Winter is a local valid date in
-December to February. The day flags come from each Primary's ERA5 daily mean (`tmean`) by local date:
-a cold day has `tmean` at or below 3 degrees C; cold-snap onset is the first 3 days of a run of at
-least 3 cold days; a long cold snap is every day of a run of at least 5 cold days; an unusually
-cold day has `tmean` at least 3 K below the mean of the climatology `C` over the same half-hours.
+**Slices.** Cold nights are the demand-v2 slice: the sun more than 5 degrees below the horizon (at
+the middle of the half-hour) and the ERA5 temperature at 3 degrees C or below. Winter is a local
+valid date in December to February. The day flags come from each Primary's ERA5 daily mean (`tmean`)
+by local date: a cold day has `tmean` at or below 3 degrees C; cold-snap onset is the first 3 days
+of a run of at least 3 cold days; a long cold snap is every day of a run of at least 5 cold days; an
+unusually cold day has `tmean` at least 3 K below the mean of the climatology `C` over the same
+half-hours.
 
-**The unit of the interval is the fit.** The two-level bootstrap draws refit months with replacement,
-then each drawn month's seeds with replacement among the seeds that month has (9 or 3), then the 7-day
-blocks of valid dates with replacement inside each drawn month (the same blocks for every seed). A reading
-is the paired difference of CRPS, arm minus reference, pooled over all draws as a ratio of sums, days 1
-to 10, valid times before 2026-07-01, 20,000 draws.
+**The unit of the interval is the fit.** The two-level bootstrap draws refit months with
+replacement, then each drawn month's seeds with replacement among the seeds that month has (9 or 3),
+then the 7-day blocks of valid dates with replacement inside each drawn month (the same blocks for
+every seed). A reading is the paired difference of CRPS, arm minus reference, pooled over all draws
+as a ratio of sums, days 1 to 10, valid times before 2026-07-01, 20,000 draws.
 
-**Rules fixed by the plan.** The family has 6 readings at 99.17% (C1, C2, C3 at each metering group). A
-gain needs an interval wholly below zero, an estimate of at most -0.02, a negative seed-mean
-difference in at least two thirds of the refit months that hold the slice, and a negative difference in at
-least two thirds of the fits. The placebo reading is THP minus R1 on cold nights at 95%. The no-harm
-condition is TH minus R1 on all rows, a 95% interval not wholly above zero. `verdict` applies rules 1
-to 6 of the plan. The winter 2024-25 replicate (`--replicate`) is descriptive and has no verdict.
+**Rules fixed by the plan.** The family has 6 readings at 99.17% (C1, C2, C3 at each metering
+group). A gain needs an interval wholly below zero, an estimate of at most -0.02, a negative
+seed-mean difference in at least two thirds of the refit months that hold the slice, and a negative
+difference in at least two thirds of the fits. The placebo reading is THP minus R1 on cold nights at
+95%. The no-harm condition is TH minus R1 on all rows, a 95% interval not wholly above zero.
+`verdict` applies rules 1 to 6 of the plan. The winter 2024-25 replicate (`--replicate`) is
+descriptive and has no verdict.
 
 The replay gate (`--gate`) compares the R1 forecast of `<root>/gate` at 2026-02, seed 0, with
 experiment 704's stored `drop` forecast, quantile by quantile in fractions of capacity, at 1e-5.
@@ -193,10 +197,11 @@ def day_table(*, era5: np.ndarray, clim: np.ndarray, cal: f.Calendar) -> pl.Data
 
 
 def tw_thresholds(*, grid: np.ndarray, cap: np.ndarray, before: datetime) -> np.ndarray:
-    """Return each row's twCRPS threshold (`studies.eval_protocol.metrics`): the 95th percentile of its power before `before`, in points.
+    """Return each row's twCRPS threshold (`studies.eval_protocol.metrics`), in points.
 
-    The threshold is NaN where the first reading is under `MIN_HISTORY_MONTHS` months before `before`,
-    as in `metrics.twcrps_thresholds`.
+    The threshold is the 95th percentile of the row's power before `before`. It is NaN where the
+    first reading is under `MIN_HISTORY_MONTHS` months before `before`, as in
+    `metrics.twcrps_thresholds`.
     """
     import e00668_score_lib as lib  # ty: ignore[unresolved-import]
     from studies.eval_protocol import metrics
@@ -417,7 +422,10 @@ def write_csv_atomic(*, frame: pl.DataFrame, path: Path) -> None:
 
 
 def cells_from_contract(*, rows: pl.DataFrame, ctx: Context, month_index: int, scenarios: dict[str, pl.DataFrame] | None) -> tuple[pl.DataFrame, pl.DataFrame, dict]:  # fmt: skip
-    """Return the sums per Primary, local date, lead day, and cold-night flag, the scenario sums, and the row counts."""
+    """Return the sums per Primary, local date, lead day, and cold-night flag.
+
+    Also return the scenario sums and the row counts.
+    """
     import e00668_score_lib as lib  # ty: ignore[unresolved-import]
 
     taus = np.asarray(lib.TAUS)
@@ -1202,7 +1210,10 @@ def scenario_tables(*, months: tuple[str, ...], ctx: Context, out_dir: Path) -> 
 
 
 def stage_curtail(*, months: tuple[str, ...]) -> None:
-    """Write the avoidable curtailment cost of every arm at the six signed-MW Primaries (pounds), one fit at a time."""
+    """Write the avoidable curtailment cost of every arm at the six signed-MW Primaries (pounds).
+
+    The function handles one fit at a time.
+    """
     import e00668_score_lib as lib  # ty: ignore[unresolved-import]
     from studies.eval_protocol import metrics
 

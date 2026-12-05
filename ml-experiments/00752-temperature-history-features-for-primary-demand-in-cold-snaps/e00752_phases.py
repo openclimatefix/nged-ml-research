@@ -15,29 +15,30 @@ phases, in order:
   (`e00752_leakage.py`); no fit;
 - `smoke` (GPU): every arm at one refit month (2026-01), seed 0, one epoch per stage (`pretrain`,
   `step2`, `fit`), then `valpred`, a forecast of the stage-3 validation rows only, scored by
-  `e00752_score.py --smoke`, which exits non-zero when an arm has no forecast file or a feature check fails; output goes to
-  `.claude/scratch/e752_smoke/`, never to the experiment's data folder;
-- `gate` (GPU): arm R1 at 2026-02 on experiment 677's own 730-day window and inputs, seed 0, written to
-  `<root>/gate`, compared with experiment 704's stored `drop` forecast by `e00752_score.py --gate`
-  (tolerance 1e-5). The long-window arms skip this gate by design: they cannot be replayed;
+  `e00752_score.py --smoke`, which exits non-zero when an arm has no forecast file or a feature
+  check fails; output goes to `.claude/scratch/e752_smoke/`, never to the experiment's data folder;
+- `gate` (GPU): arm R1 at 2026-02 on experiment 677's own 730-day window and inputs, seed 0, written
+  to `<root>/gate`, compared with experiment 704's stored `drop` forecast by `e00752_score.py
+  --gate` (tolerance 1e-5). The long-window arms skip this gate by design: they cannot be replayed;
 - `fit` (GPU): the 162 fits of the 8 primary refit months, one job at a time, month by month;
 - `replicate` (GPU): the 36 fits of the replicate refit months 2024-12 to 2025-03 (descriptive);
 - `score` (CPU): `e00752_score.py --stage all`;
 - `figures` (CPU): `e00752_figures.py`.
 
 Every job's stage times go to `<root>/logs/phase_times.csv` (arm, month, phase, device, start, end).
-Before each GPU job this script sums the device-`cuda` rows of that file, of the gate's file, and of the
-smoke file into GPU-process-hours, prints the running total, and refuses to start a job when the total
-reaches the stop line (`STOP_HOURS`, 13.0 hours: the plan's estimate of 12.0 hours plus 8%) or when the
-total plus the mean job time would pass it. A failed job writes a record with the exception message
-and the traceback to `<root>/failures/` and ends the chain with exit code 20. The stop line ends the
-chain with exit code 21, a failed replay gate with 22, a busy GPU with 75 (nothing failed: run the
-same command again later), and a missing marker or a bad argument with 2. The full list is at the top
-of `e00752_run.sh`.
+Before each GPU job this script sums the device-`cuda` rows of that file, of the gate's file, and of
+the smoke file into GPU-process-hours, prints the running total, and refuses to start a job when the
+total reaches the stop line (`STOP_HOURS`, 13.0 hours: the plan's estimate of 12.0 hours plus 8%) or
+when the total plus the mean job time would pass it. A failed job writes a record with the exception
+message and the traceback to `<root>/failures/` and ends the chain with exit code 20. The stop line
+ends the chain with exit code 21, a failed replay gate with 22, a busy GPU with 75 (nothing failed:
+run the same command again later), and a missing marker or a bad argument with 2. The full list is
+at the top of `e00752_run.sh`.
 
 Usage: python e00752_phases.py PHASE [--arms R1 TH ...] [--months 2025-11 ...] [--dry-run]
 [--accept-over-budget]. Environment: `CORES` (default 24,25), `CAP` (memory cap per process, default
-16G; the GPU memory of each process is capped at 12 GB by `E00752_GPU_CAP_GB`), `R752` (the data folder, which must contain 00752).
+16G; the GPU memory of each process is capped at 12 GB by `E00752_GPU_CAP_GB`), `R752` (the data
+folder, which must contain 00752).
 """
 
 import argparse

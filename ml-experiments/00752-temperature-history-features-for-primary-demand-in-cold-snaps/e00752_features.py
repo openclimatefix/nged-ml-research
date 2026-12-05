@@ -19,11 +19,16 @@ The 16 columns, in `TH_COLUMNS` order, with `h` in degrees C and `C` the frozen 
 
 1. `t_anom`: `h - C` at the valid time.
 2. `t_anom_mean_24h`: the mean of `h - C` over the last 48 half-hours.
-3. `t_mean_3d`, 4. `t_mean_7d`: means over the last 144 and 336 half-hours.
-5. `hdd_3d`, 6. `hdd_7d`: sums of `max(15.5 - h, 0)` over the same windows, in degree-days
-   (each half-hour is 1/48 of a day).
-7. to 10. `ewma_6h`, `ewma_1d`, `ewma_3d`, `ewma_7d`: exponentially weighted means with half-lives of
-   6, 24, 72, and 168 hours, over the last 28 days (1,344 half-hours; weights `0.5 ** (age / half-life)`).
+3. `t_mean_3d`: the mean over the last 144 half-hours.
+4. `t_mean_7d`: the mean over the last 336 half-hours.
+5. `hdd_3d`: the sum of `max(15.5 - h, 0)` over the last 144 half-hours, in degree-days (each
+   half-hour is 1/48 of a day).
+6. `hdd_7d`: the same sum over the last 336 half-hours.
+7. `ewma_6h`: an exponentially weighted mean with a half-life of 6 hours, over the last 28 days
+   (1,344 half-hours; weights `0.5 ** (age / half-life)`).
+8. `ewma_1d`: the same mean with a half-life of 24 hours.
+9. `ewma_3d`: the same mean with a half-life of 72 hours.
+10. `ewma_7d`: the same mean with a half-life of 168 hours.
 11. `t_min_72h`: the minimum over the last 144 half-hours.
 12. `t_change_24h`: `h` minus `h` 48 half-hours earlier.
 13. `t_mean_24h_change`: the 24-hour mean minus the 24-hour mean one day earlier.

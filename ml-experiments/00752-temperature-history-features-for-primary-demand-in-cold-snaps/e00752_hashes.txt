@@ -11,3 +11,4 @@ code hash of the seven hashed files (k1, arms, features, longwindow, model, rows
 7c791395c4b37f8943c453102f8477681fe6fe223a3f3df57a58eea1bfc6ff60  -
 
 e00752_rows.py raw hash changed (ty-ignore comments only); docstring and ty-ignore only; AST equal, checked 2026-12-05. The recorded code hash above covers the old bytes of e00752_rows.py. The other six hashed files are byte-identical.
+e00752_k1.py, e00752_features.py: docstring markdown rewrap only; AST equal, checked 2026-12-05 (e00752_score.py, e00752_phases.py, e00752_winters.py also rewrapped; not hashed).
