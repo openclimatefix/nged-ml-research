@@ -255,6 +255,17 @@ switched-out transformer. Evidence: [experiment
 132](00132-ro-nc-rescored-with-p12-and-p13-residuals-in-2025/result.md). Confidence: medium, from 5
 transfers at one Primary substation.
 
+**The list of `substation_zero` half-hours in the backtest's ground-truth file starts on 2025-11-01,
+so an earlier winter cannot drop them (provisional; low confidence).** The file
+`ground_truth_primaries.parquet` of the backtest folder holds 23 distinct flagged half-hours, between
+2025-11-10 and 2026-03-05, and no row before 2025-11-01. A score of an earlier winter therefore
+cannot drop the half-hours that the rule flags. A score of winter 2024-25 on the same cleaned power
+counts 0 dropped half-hours. Whether that winter holds any `substation_zero` reading was not
+checked. Applies to experiments that score a replicate winter.
+Evidence: [experiment
+752](00752-temperature-history-features-for-primary-demand-in-cold-snaps/result.md), the replicate
+refits 2024-12 to 2025-03.
+
 **A reference number printed before the scorers run can count rows that the scorers later drop,
 because a baseline forecast is not finite there (provisional; low confidence).** In experiment 699,
 24,060 forecast rows at series 12 and 13 (valid times from 2025-12-01 to 2026-03-14) were in the
@@ -584,7 +595,39 @@ system warnings, NESO's day-ahead demand forecast and historic demand, Elexon's 
 Carbon Intensity API, and the gov.uk bank holidays. Each download prints its coverage in the
 experiment's `printed/signals_download.txt`.
 
+**Label PV_Live by the end of the half-hour: use `datetime_gmt` as it is, or add 30 minutes to
+the market download's `time` column, which holds the start, and use its values only as a training
+target dated at least 3 days before the refit (provisional).** *Applies to: experiments.* PV_Live's
+`datetime_gmt` is the end of the half-hour, and the download's `time` column is that value minus 30
+minutes. [Experiment
+753](00753-gsp-pvlive-auxiliary-target-and-clipped-solar-column/result.md) added 30 minutes to
+`time`, and checked that the +30-minute shift correlates with experiment 749's end-labelled file
+better than a shift of 0 or +60 minutes. PV_Live is revised after publication, so a label for the
+last days before a refit is not yet final. Experiment 753 kept only labels dated at least 3 days
+before each refit, and used them as a pre-training target only. The 3-day cutoff does not cover
+later revisions: the download holds PV_Live's latest revisions, dated from 2026-05-09
+(`updated_at`), so a fold refitted before that date was trained on revisions made after its refit.
+The evidence is two grid supply points, 2025-11 to 2026-10. The confidence is medium.
+
 ## Weather products
+
+**Find a grid supply point's (GSP's) region in NESO's boundary map or Sheffield Solar's PV_Live by
+the region's code (`BICF_1`, `WALP_B`), never by the GSP's map point.** *Applies to: experiments and
+production.* Bicker Fen 132kV (series 28) is region `BICF_1` (PV_Live `gsp_id` 24), and the NGED
+side of Walpole 132kV (series 27) is `WALP_B` (PV_Live `gsp_id` 298). Neither GSP's map point lies
+inside its own region: Walpole's lies in `WALP_1`, the side UK Power Networks serves, and Bicker
+Fen's lies in `WALP_B`. Each NESO region holds 99.8% of the areas of the Primaries its GSP feeds
+([experiment 749](00749-gsp-weather-over-the-served-area/result.md)). The evidence is NESO's GSP
+Regions 20260209 at the two GSPs. The confidence is high, and the entry is provisional until the
+experiment has had its reviews.
+
+**Do not expect an ECMWF ENS average over a GSP's region to differ from the ENS grid cell over the
+GSP's map point.** *Applies to: experiments.* Over regions of about 1,900 square km, the midday
+shortwave anomaly (09:00 to 15:30 UTC, daily and seasonal cycle removed) averaged over the region
+correlated 0.995 to 0.999 with that cell 16 to 26 km away, on every lead day ([experiment
+749](00749-gsp-weather-over-the-served-area/result.md)). The evidence is the two GSPs, 2025-11 to
+2026-06. The confidence is medium, and the entry is provisional
+until the experiment has had its reviews.
 
 **Train each model on the history of the weather product that will serve it, and do not train on the
 Centre for Environmental Data Analysis (CEDA) archive of the Met Office's UKV forecast and then
@@ -685,6 +728,25 @@ that dropping wind farm A or B changes the sign of the CRPS contrast, whose inte
 in every case, and that no experiment has replicated the result. The confidence is medium, and the
 entry is provisional until the experiment has had its reviews.
 
+Production's other inputs have further faults, measured against rebuilt weather and real ENS
+runs ([experiment 744](00744-ens-half-hourly-interpolation-against-observed-weather/result.md);
+provisional; the experiment scored weather, not power). Production anchors precipitation at the
+stamp, which places rain 60 minutes late at 3-hourly windows and 180 minutes late at 6-hourly
+windows, and puts rain into 16.9% (3-hourly) and 28.3% (6-hourly) of the half-hours in windows where
+ENS reports none. Production's longwave PCHIP through window midpoints does not keep each window's
+mean: the root-mean-square window-mean error is 0.55% (3-hourly) and 0.86% (6-hourly) of the mean
+native value.
+
+**Never interpolate the dew point with a cubic spline or a modified Akima spline; use PCHIP on the
+dew-point depression, or floor the depression at zero.** *Applies to: experiments and production.*
+Interpolating the dew point directly with a cubic spline through the stamps puts the dew point above
+the temperature in 0.58% of the half-hours of 121 real ENS forecasts, and the modified Akima spline
+does so in 0.12%, where the physical limit allows 0.01%. PCHIP does not overshoot, and flooring the
+interpolated depression (the temperature minus the dew point) at zero leaves no such half-hour
+([experiment 744](00744-ens-half-hourly-interpolation-against-observed-weather/result.md); 31
+points, 121 weekly runs; provisional). The confidence is medium, and the entry is provisional until
+the experiment has had its reviews.
+
 **Drop observations that were not known at run time when building the `manual_heuristic` and
 climatology references.** *Applies to: experiments and production.* `manual_heuristic` takes the
 quantiles of 13 earlier observed powers, 1 to 6 weeks and 49 to 55 weeks before the half-hour. When
@@ -719,6 +781,14 @@ points at the 8 MVA-only Primaries), so the delay is a limit on the input and no
 rule. Evidence: [experiment
 480](00480-xgboost-cams-columns-at-mva-only-primaries-lab-conditions/result.md) and [experiment
 504](00504-neural-demand-leak-free-recent-cams-irradiance-inputs/result.md).
+
+**Read the ECMWF ensemble archive through `Nwp.scan_delta`, not through a folder-name pattern.** The
+archive's partition folder names changed (`init_time=...T00%3A00...`), so the `partition_path` of
+experiment 48 and the `PARTITION_PATTERN` of experiment 707 no longer find any folder. Experiment
+707's `run_summary` reads through `Nwp.scan_delta` and still works. Applies to experiments that
+rebuild ENS summaries. Evidence: [experiment
+751](00751-gsp-ens-only-against-era5-cams-pretraining/result.md), whose rebuilt D1 and D6 summaries
+equal experiment 633's stored summaries on the overlap.
 
 ## Wind farms
 

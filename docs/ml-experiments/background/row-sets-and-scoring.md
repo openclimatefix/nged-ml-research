@@ -44,6 +44,9 @@ and terms are in the [glossary](../glossary.md).
   2024-07-01 (exp 103; 5 Primaries; established).
 - **Choose a row set that covers every weekday**, and give each experiment a climatology row
   (exp 3; fold A; provisional).
+- **A score of a winter before 2025-11 drops no half-hours, and its dropped-half-hour count reads 0
+  by construction.** The reason is in the [`data-processing`](../data-processing.md) entry on the
+  `substation_zero` list (exp 752; 16 Primaries, winter 2024-25 replicate; provisional).
 
 ## The score and its intervals
 
@@ -115,6 +118,10 @@ metrics](https://openclimatefix.github.io/nged-substation-forecast/roadmap/cost-
 
 ## How to score and gate an experiment
 
+- **Plan a cold-night contrast from the interval a similar experiment realised, not from the
+  planned minimum detectable effect.** Experiment 752 planned 0.11 to 0.13 points of capacity and
+  realised about 0.25 at the six signed-MW and 0.22 at the eight MVA-only Primaries, with all 7
+  refit months that hold cold nights in one winter (exp 752; 14 Primaries, 7 months of cold nights; provisional).
 - **Run a known-answer gate before reading any contrast.** Inject a known step or shift into real
   residuals, or use a fake-ensemble gate, so that a null cannot be a wiring fault. Experiments
   128, 142, and 172 narrowly missed or failed their gates, so their contrasts are inconclusive,
@@ -144,6 +151,42 @@ metrics](https://openclimatefix.github.io/nged-substation-forecast/roadmap/cost-
   exactly, so a control re-run adds no noise of its own.** The re-pre-trained control R1 differed from
   experiment 677's stored forecasts by 4e-7 points of CRPS over 7.8 million scored rows (exp 735
   part 2; 16 Primaries, 8 refit months, 3 seeds; provisional).
+- **Averaging 10 seeds instead of 2 lowers the grid supply point neural network's CRPS by about
+  0.036 points of capacity at series 28 and 0.046 at series 27 against the mean over all 45 pairs
+  of seeds, but one year cannot separate that size from a 0.03-point threshold.** The convexity
+  guarantee holds against the mean over pairs, not against any particular pair: seeds 0 and 1, the
+  pair production serves, are 0.141 and 0.024 points worse than the 10-seed average. The gain
+  follows CRPS(k) = A + B/k, and it is seasonal: at series 28 it ran from -0.058 in 2025-12 to
+  about -0.022 to -0.026 in February, May, and June (exp 750, the 10-seed run of the grid supply
+  point network; 2 GSPs, 8 selection months, 10 seeds; provisional).
+- **For a later grid supply point contrast between two 10-seed arms, the seed-noise half-width is
+  about 0.12 points at series 28 and 0.15 at series 27 on 8 selection months (0.08 and 0.09 on all
+  12 months), and detecting an effect with 80% power needs about 1.37 times that.** The
+  half-width's own 90% range is about 0.73 to 1.65 times the stated value, because all 126 splits
+  share the same 10 seeds, and the half-width belongs to arm R (exp 750; 2 GSPs, 10 seeds;
+  provisional).
+- **A same-seed refit can differ from stored forecasts by up to 2e-4 of capacity in one fold-seed,
+  so do not gate a reproduction at 1e-5.** The worst gap over 24 refits (2 seeds in each of 12
+  folds, at all 13 quantile levels) against experiment 740's stored forecasts was 0.000225 of
+  capacity, and the scores did not change (exp 750; 2 GSPs, 12 folds; provisional).
+- **The Primary demand neural network's seed spread sits mostly in one refit and one or two
+  Primaries, so a ratio of spreads over 4 refits resolves far less than 76 degrees of freedom
+  suggest.** The control's (a constant pre-training rate of 5e-4) within-refit seed standard
+  deviation of single-seed CRPS was 0.1128 at 2025-11 and 0.0206 at 2026-06 at the six signed-MW
+  Primaries. A 98.75% interval for the ratio of a constant 1.25e-4 rate's spread to the control's
+  reached from 0.43 to 1.22 at an observed ratio of 0.71, and leaving one Primary out moved the
+  ratio across 1 ([experiment 754](../00754-primary-demand-seed-spread-training-settings/result.md))
+  (exp 754; 14 Primaries, 4 refits, 20 seeds; provisional).
+- **Seeds 0 to 2, the three seeds production serves, were a lucky draw for the Primary demand
+  control: quote the expected 3-seed served CRPS beside them.** On seeds 0 to 2 the control's served
+  CRPS was 2.8540 at the six signed-MW Primaries and 3.7693 at the eight MVA-only Primaries, lower
+  than the cosine-decay arm's by 0.0085 and 0.0271, while the mean over random 3-seed subsets was
+  higher than that arm's by 0.0022 and 0.0042 (exp 754; 14 Primaries, 4 refits, 20 seeds;
+  provisional).
+- **A same-seed refit of the Primary demand network can differ from stored forecasts by 1.06e-3 of
+  capacity in one quantile, with a CRPS difference of 7.8e-6 points, so a gate on the largest
+  quantile difference at 5e-4 fails while the score reproduces.** The gate refitted seeds 0 to 2 at
+  the 2026-04 refit (exp 754; 16 Primaries, 1 refit, 3 seeds; provisional).
 
 - **Score a joint scenario set per family as well as jointly.** The joint variogram score over 16
   Primaries, 3 wind farms, and 6 solar farms moved by 2% or less between constructions, while the
@@ -151,4 +194,4 @@ metrics](https://openclimatefix.github.io/nged-substation-forecast/roadmap/cost-
   whether or not the families are coupled, so it cannot test cross-family dependence (exp 436; 44
   Tuesday runs, 10 months; provisional).
 
-Last checked against experiment 321.
+Last checked against experiment 754.
