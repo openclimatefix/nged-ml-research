@@ -1,0 +1,325 @@
+# ruff: noqa: E501, E402, D103
+"""Experiment 759: guard tests for the imported names, the look-ahead guards, the sealed gate, and the copy of k1.
+
+The tests run on the CPU. A test that needs `torch` skips where it is absent (CI has none). The tests
+read no stored forecast and fit nothing.
+"""
+
+import ast
+import difflib
+import importlib
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+from typing import Final
+
+HERE = Path(__file__).resolve().parent
+# pytest leaves the experiment folders off `sys.path`: add this folder and every earlier one.
+for _folder in [HERE, *sorted(HERE.parent.glob("0*/"))]:
+    if str(_folder) not in sys.path:
+        sys.path.append(str(_folder))
+
+import e00759_common as paths
+import e00759_level as level
+import numpy as np
+import pytest
+
+FOLDER: Final[Path] = HERE
+MODULES: Final[tuple[str, ...]] = (
+    "common", "level", "stats", "score", "gate", "sealed", "banks", "reach", "gallery", "charts",
+    "train", "k1", "bankp", "run",
+)  # fmt: skip
+TORCH_MODULES: Final[frozenset[str]] = frozenset({"train", "k1", "bankp", "run"})
+EXPERIMENT_MODULE: Final[re.Pattern[str]] = re.compile(r"^e00\d{3}_")
+
+
+def need_torch() -> None:
+    """Skip the test where `torch` is absent."""
+    pytest.importorskip("torch")
+
+
+# --- imports -----------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("name", MODULES)
+def test_imported_attributes_exist(name: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every `module.attr` or `from module import attr` that a script takes from an `e00*` module exists."""
+    if name in TORCH_MODULES:
+        need_torch()
+    monkeypatch.setattr(sys, "argv", ["pytest"])
+    tree = ast.parse((FOLDER / f"e00759_{name}.py").read_text())
+    aliases: dict[str, str] = {}
+    missing: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if EXPERIMENT_MODULE.match(alias.name) and not alias.name.startswith("e00759_"):
+                    aliases[alias.asname or alias.name] = alias.name
+        elif (
+            isinstance(node, ast.ImportFrom)
+            and node.module
+            and EXPERIMENT_MODULE.match(node.module)
+            and not node.module.startswith("e00759_")
+        ):
+            try:
+                module = importlib.import_module(node.module)
+            except SystemExit:  # a module that parses the command line at import
+                continue
+            missing.extend(
+                f"{node.module}.{a.name}" for a in node.names if not hasattr(module, a.name)
+            )
+    for node in ast.walk(tree):
+        if (
+            isinstance(node, ast.Attribute)
+            and isinstance(node.value, ast.Name)
+            and node.value.id in aliases
+        ):
+            try:
+                module = importlib.import_module(aliases[node.value.id])
+            except SystemExit:
+                continue
+            if not hasattr(module, node.attr):
+                missing.append(f"{aliases[node.value.id]}.{node.attr}")
+    assert not missing, missing
+
+
+def test_attribute_list_exists() -> None:
+    """The common module's list of attributes taken from earlier experiments all exist (CPU modules)."""
+    paths.check_imports(attributes=paths.ATTRIBUTES_FROM_EARLIER_EXPERIMENTS)
+
+
+def test_torch_attribute_list_exists(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Experiment 591's arm module parses `A1 fit` at import, then sets the command line of experiment 574's."""
+    need_torch()
+    monkeypatch.setenv("E00704_ARM", "drop")
+    monkeypatch.setattr(sys, "argv", ["e00591_arm.py", "A1", "fit"])
+    importlib.import_module("e00591_arm")
+    paths.check_imports(attributes=paths.TORCH_ATTRIBUTES_FROM_EARLIER_EXPERIMENTS)
+
+
+def test_no_workstation_home_paths() -> None:
+    """No script or shell file of the folder names a path under the maintainer home folder."""
+    home = "/hom" + "e/" + "jack"
+    for path in FOLDER.iterdir():
+        if path.suffix in {".py", ".sh"}:
+            assert home not in path.read_text(), path.name
+
+
+@pytest.mark.parametrize("script", ["e00759_chain.sh", "run_e00759.sh"])
+def test_shell_scripts_parse(script: str) -> None:
+    done = subprocess.run(
+        ["bash", "-n", str(FOLDER / script)], capture_output=True, text=True, check=False
+    )
+    assert done.returncode == 0, done.stderr
+
+
+def test_pythonpath_folders_exist_and_hold_this_folder() -> None:
+    names = (FOLDER / "pythonpath_folders.txt").read_text().split()
+    assert paths.SLUG in names
+    assert all((FOLDER.parent / n).is_dir() for n in names), [
+        n for n in names if not (FOLDER.parent / n).is_dir()
+    ]
+    imported = {
+        m.group(1)[1:]
+        for f in FOLDER.glob("e00759_*.py")
+        for m in re.finditer(r"^\s*(?:import|from) (e00\d{3})_", f.read_text(), re.MULTILINE)
+        if not m.group(1).startswith("e00759")
+    }
+    folders = {n[:5] for n in names}
+    for number in imported:
+        assert number in folders, number
+
+
+# --- the safe data folder ----------------------------------------------------------------------
+
+
+def test_data_folder_refuses_earlier_experiments(tmp_path: Path) -> None:
+    paths.assert_safe_data_dir(data_dir=tmp_path / "00759-x")
+    for forbidden in paths.FORBIDDEN_FOLDERS:
+        with pytest.raises(Exception, match=forbidden):
+            paths.assert_safe_data_dir(data_dir=tmp_path / f"{forbidden}-some-experiment")
+
+
+# --- look-ahead --------------------------------------------------------------------------------
+
+
+def test_onset_never_within_a_day_of_the_origin() -> None:
+    """No drawn onset exceeds origin minus 48 half-hours, over many epochs."""
+    n = 2000
+    origin = np.repeat(np.arange(n // 4) * 48 + 5000, 4)
+    lead = np.tile(np.arange(4), n // 4) * 5
+    day = np.minimum(origin + lead + 48 - 96, origin - paths.CAP_STEPS)
+    week = day - 6 * 48
+    table = level.build_run_table(
+        primary=np.zeros(n, dtype=np.int64), origin_idx=origin.astype(np.int64),
+        day_idx=day.astype(np.int64), week_idx=week.astype(np.int64),
+        day_visible=np.ones(n, dtype=bool), week_visible=np.ones(n, dtype=bool),
+        is_val=np.zeros(n, dtype=bool),
+    )  # fmt: skip
+    for epoch in range(20):
+        draw = level.draw_epoch(
+            table=table, rng=np.random.default_rng([epoch, paths.STEP_SEED_TAG]), placebo_rng=None
+        )
+        runs = np.flatnonzero(draw.inject)
+        assert (draw.onset[runs] <= table.run_origin_idx[runs] - paths.CAP_STEPS).all()
+
+
+def test_only_two_lag_columns_are_named() -> None:
+    assert paths.DAY_LAG_COLUMN == 37
+    assert paths.WEEK_LAG_COLUMN == 40
+    assert {paths.DAY_MISSING_COLUMN, paths.WEEK_MISSING_COLUMN} == {38, 41}
+
+
+def test_predict_phase_refuses_to_draw(monkeypatch: pytest.MonkeyPatch) -> None:
+    need_torch()
+    import e00759_train as train
+
+    n = 40
+    context = level.RowContext(
+        primary=np.zeros(n, dtype=np.int64), origin_idx=np.full(n, 3000, dtype=np.int64),
+        day_idx=np.full(n, 2000, dtype=np.int64), week_idx=np.full(n, 1500, dtype=np.int64),
+        day_visible=np.ones(n, dtype=bool), week_visible=np.ones(n, dtype=bool),
+        is_val=np.zeros(n, dtype=bool), lag_std=np.ones(2), target_std=np.ones(n),
+    )  # fmt: skip
+    plan = train.make_plan(context=context, stage=2, seed=0, kind="linked")
+    monkeypatch.setenv("E00677_PHASE", "fit")
+    shifts, stats = train.draw_for_epoch(plan=plan, epoch=0, device="cpu")
+    assert set(shifts) == {"add_day", "add_week", "add_z"}
+    assert "step_draw_seconds" in stats
+    monkeypatch.setenv("E00677_PHASE", "predict")
+    with pytest.raises(RuntimeError, match="predict phase"):
+        train.draw_for_epoch(plan=plan, epoch=0, device="cpu")
+
+
+def test_train_selftest() -> None:
+    need_torch()
+    import e00759_train as train
+
+    train.selftest()
+
+
+# --- the copy of experiment 677's k1 -----------------------------------------------------------
+
+
+def test_k1_copy_differs_only_in_marked_blocks_and_two_deletions() -> None:
+    """Outside the `# E00759 PATCH` blocks the copy equals experiment 677's file, minus two deletions."""
+    original = next(FOLDER.parent.glob("00677*/e00677_k1.py")).read_text().splitlines()
+    kept, inside = [], False
+    for line in (FOLDER / "e00759_k1.py").read_text().splitlines():
+        if "# E00759 PATCH" in line:
+            inside = True
+        elif "# E00759 END" in line:
+            inside = False
+        elif not inside:
+            kept.append(line)
+    changes = [
+        d for d in difflib.unified_diff(original, kept, lineterm="", n=0)
+        if d[:1] in {"+", "-"} and d[:3] not in {"+++", "---"} and d[1:].strip()
+    ]  # fmt: skip
+    added = [c for c in changes if c.startswith("+")]
+    removed = [c for c in changes if c.startswith("-")]
+    assert not added, added
+    text = "\n".join(removed)
+    assert 'choices=("fit", "pretrain", "step2")' in text
+    assert "assert set(MINE.months)" in text
+    assert len(removed) == 1 + 14, removed
+
+
+# --- the failure record ------------------------------------------------------------------------
+
+
+def test_record_failure_writes_the_exception(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(paths, "FAILURE_DIR", tmp_path / "failures")
+    error = ValueError("deliberate")
+    paths.record_failure(label="unit", error=error)
+    (written,) = (tmp_path / "failures").glob("unit_*.json")
+    record = json.loads(written.read_text())
+    assert record["exception"] == "ValueError: deliberate"
+    assert any("deliberate" in line for line in record["traceback"])
+
+
+def test_run_script_rejects_a_bad_arm() -> None:
+    need_torch()
+    env = os.environ | {"E00759_ARM": "nonsense"}
+    done = subprocess.run(
+        [sys.executable, str(FOLDER / "e00759_run.py"), "e00759_k1.py", "--help"],
+        capture_output=True, text=True, env=env, check=False, cwd=FOLDER,
+    )  # fmt: skip
+    assert done.returncode == paths.EXIT_FAILED, done.stderr[-500:]
+
+
+# --- the sealed gate ---------------------------------------------------------------------------
+
+
+def git(*, repo: Path, args: list[str]) -> str:
+    done = subprocess.run(
+        ["git", "-C", str(repo), "-c", "user.email=t@example.com", "-c", "user.name=t", *args],
+        capture_output=True, text=True, check=True,
+    )  # fmt: skip
+    return done.stdout.strip()
+
+
+def test_sealed_marker_gate(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    git(repo=repo, args=["init", "-q", "-b", "main"])
+    relative = "dev/verdict_dev.json"
+    verdict = tmp_path / "verdict_dev.json"
+    marker = tmp_path / "sealed_commit.txt"
+    (repo / "dev").mkdir()
+    (repo / relative).write_text('{"a": 1}\n')
+    git(repo=repo, args=["add", "."])
+    git(repo=repo, args=["commit", "-q", "-m", "verdict"])
+    good = git(repo=repo, args=["rev-parse", "HEAD"])
+    args = {
+        "repo": repo,
+        "marker": marker,
+        "verdict": verdict,
+        "committed_verdict_relative": relative,
+    }
+
+    assert "does not exist" in str(paths.sealed_marker_problem(**args))  # no marker
+    marker.write_text(good)
+    assert "does not exist" in str(paths.sealed_marker_problem(**args))  # no data-folder verdict
+    verdict.write_text('{"a": 1}\n')
+    assert paths.sealed_marker_problem(**args) is None
+    verdict.write_text('{"a": 2}\n')
+    assert "differs" in str(paths.sealed_marker_problem(**args))  # mismatched verdict
+    verdict.write_text('{"a": 1}\n')
+    marker.write_text("0" * 40)
+    assert "does not exist" in str(paths.sealed_marker_problem(**args))  # unknown commit
+    git(repo=repo, args=["checkout", "-q", "-b", "other"])
+    (repo / "x").write_text("x")
+    git(repo=repo, args=["add", "."])
+    git(repo=repo, args=["commit", "-q", "-m", "other"])
+    other = git(repo=repo, args=["rev-parse", "HEAD"])
+    git(repo=repo, args=["checkout", "-q", "main"])
+    marker.write_text(other)
+    assert "not an ancestor" in str(paths.sealed_marker_problem(**args))  # not an ancestor of HEAD
+    marker.write_text("")
+    assert "empty" in str(paths.sealed_marker_problem(**args))
+
+
+def test_require_sealed_marker_exits_without_marker(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(paths, "SEALED_MARKER", tmp_path / "none.txt")
+    with pytest.raises(SystemExit) as raised:
+        paths.require_sealed_marker()
+    assert raised.value.code == paths.EXIT_SEALED
+
+
+def test_code_fingerprint_is_stable() -> None:
+    assert paths.code_sha256() == paths.code_sha256()
+    assert len(paths.code_sha256()) == 64
+
+
+def test_gallery_check() -> None:
+    import e00759_gallery as gallery
+
+    gallery.check()
