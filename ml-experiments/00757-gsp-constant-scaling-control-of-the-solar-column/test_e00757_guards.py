@@ -13,6 +13,7 @@ import argparse
 import ast
 import importlib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -615,9 +616,12 @@ def test_the_per_month_function_never_builds_test_rows(monkeypatch: pytest.Monke
     e.k = SimpleNamespace(build_month=lambda *, month, clean: mr)
     with pytest.raises(mine.ConstantsError, match="logged no ratio"):
         fit.month_constants(e=e, month="2026-03", clean=np.zeros(1), paths_sha256="0" * 64)
+    e.build_test = e.data.build_test
     fit.install_no_test_rows(e=e)
     with pytest.raises(k740.IsolationError, match="c-build must not build test rows"):
         e.data.build_test()
+    with pytest.raises(k740.IsolationError, match="c-build must not build test rows"):
+        e.build_test()
 
 
 # --- the patch -----------------------------------------------------------------------------------
@@ -974,9 +978,23 @@ def test_marker_gates(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(mine, "reviews_dir", lambda: tmp_path)
     with pytest.raises(mine.GateError, match="missing"):
         mine.require_marker(marker="code_review")
-    (tmp_path / "code_review.ok").write_text("")
-    assert mine.require_marker(marker="code_review", script="e00757_fit.py") == {}
     hashes = mine.script_hashes()
+    (tmp_path / "plan_review.ok").write_text("")
+    assert mine.require_marker(marker="plan_review") == {}
+    for body in ("", "{}", '{"scripts": []}', '{"scripts": "x"}', "[1]"):
+        (tmp_path / "code_review.ok").write_text(body)
+        with pytest.raises(mine.GateError, match="must hold the scripts hashes"):
+            mine.require_marker(marker="code_review", script="e00757_fit.py")
+    (tmp_path / "code_review.ok").write_text(json.dumps({"scripts": hashes}))
+    assert mine.require_marker(marker="code_review", script="e00757_fit.py")["scripts"] == hashes
+    # `constants_frozen.ok` holds the table's hash and the scripts, and passes.
+    (tmp_path / "constants_frozen.ok").write_text(
+        json.dumps({"constants_sha256": "0" * 64, "scripts": hashes})
+    )
+    mine.require_marker(marker="constants_frozen", script="e00757_fit.py")
+    (tmp_path / "constants_frozen.ok").write_text(json.dumps({"constants_sha256": "0" * 64}))
+    with pytest.raises(mine.GateError, match="must hold the scripts hashes"):
+        mine.require_marker(marker="constants_frozen")
     assert {"e00757_fit.py", "e00757_gate.py", "gpu.sh", "run_fits.sh", "run_score.sh"} <= set(
         hashes
     )
@@ -1285,6 +1303,14 @@ def contrast(
             "supported",
             True,
         ),
+        # K beats SP outright even though CK is inconclusive
+        (
+            contrast(verdict="inconclusive"),
+            contrast(lower=-0.09, upper=-0.01, pairs=8),
+            1.4,
+            "supported",
+            True,
+        ),
         # refuted: CK refuted, or CK inconclusive with CKP's lower bound above 0
         (
             contrast(verdict="refuted", lower=0.01, upper=0.05),
@@ -1439,3 +1465,45 @@ def test_series_of_primary_follows_the_grid_sites() -> None:
         columns753.GRID_SITES
     )
     assert set(mine.CLIP_LEVEL) == set(mine.SERIES)
+
+
+@pytest.mark.parametrize("which", ["tmp", "755"])
+def test_gpu_launcher_refuses_a_foreign_root(tmp_path: Path, which: str) -> None:
+    """`gpu.sh` exits 3 for a root that is not this experiment's, and creates no `logs/` folder there."""
+    root = tmp_path / "foreign" if which == "tmp" else s755.DATA_DIR
+    logs = root / "logs"
+    existed = logs.exists()
+    env = {
+        "PATH": os.environ["PATH"],
+        "DATA_PATH_INTERNAL": str(tmp_path / "data"),
+        "E757_ARM": "K",
+        "E757_ROOT": str(root),
+        "E757_ENV_SOURCED": "1",
+    }
+    done = subprocess.run(
+        ["bash", str(FOLDER / "gpu.sh"), "code_review", "cpu", "x", "e00757_fit.py"],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert done.returncode == 3, done.stderr
+    assert "refusing root" in done.stderr
+    assert logs.exists() == existed
+    assert which == "755" or not root.exists()
+
+
+@pytest.mark.parametrize("missing", ["DATA_PATH_INTERNAL", "E757_ARM"])
+def test_gpu_launcher_exits_3_without_its_variables(missing: str) -> None:
+    """`gpu.sh` exits 3, not the shell's 1, when `DATA_PATH_INTERNAL` or `E757_ARM` is unset."""
+    env = {"PATH": os.environ["PATH"], "DATA_PATH_INTERNAL": "/nonexistent", "E757_ARM": "K"}
+    del env[missing]
+    done = subprocess.run(
+        ["bash", str(FOLDER / "gpu.sh"), "code_review", "cpu", "x", "e00757_fit.py"],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert done.returncode == 3, done.stderr
+    assert missing in done.stderr

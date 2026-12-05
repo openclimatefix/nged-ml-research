@@ -175,8 +175,12 @@ class GateError(s755.GateError):
     """
 
 
-class RootError(GateError):
-    """The root binding failed: a helper would read or write outside this experiment's root."""
+class RootError(k740.IsolationError):
+    """The root binding failed: a helper would read or write outside this experiment's root.
+
+    The class derives from experiment 740's `IsolationError`, so `k740.run_guarded` records it as a
+    failure (exit 3), not as a review-marker refusal (exit 5).
+    """
 
 
 class ConstantsError(k740.IsolationError):
@@ -430,6 +434,12 @@ def marker_body(*, marker: MarkerType) -> dict:
     return body if isinstance(body, dict) else {}
 
 
+PINNED_MARKERS: Final = frozenset(
+    {"code_review", "smoke_review", "second_review", "constants_frozen", "results_review"}
+)
+"""The markers whose body must record the scripts' hashes; `plan_review` alone may be empty."""
+
+
 def require_marker(*, marker: MarkerType, script: str | None = None) -> dict:
     """Refuse to continue unless the marker exists and records this folder's scripts as they are.
 
@@ -442,11 +452,14 @@ def require_marker(*, marker: MarkerType, script: str | None = None) -> dict:
         The marker's JSON body.
 
     Raises:
-        GateError: If the marker is missing, or a recorded hash differs from the hash now, or the
-            asking script is not recorded.
+        GateError: If the marker is missing, a pinned marker holds no scripts hashes, a recorded
+            hash differs from the hash now, or the asking script is not recorded.
     """
     body = marker_body(marker=marker)
     recorded = body.get("scripts")
+    if marker in PINNED_MARKERS and not isinstance(recorded, dict):
+        msg = f"{marker}.ok must hold the scripts hashes (`e00757_common.py hashes`)"
+        raise GateError(msg)
     if isinstance(recorded, dict):
         now = script_hashes()
         changed = sorted(n for n in recorded if recorded[n] != now.get(n))

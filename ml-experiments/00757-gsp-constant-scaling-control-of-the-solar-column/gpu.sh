@@ -32,8 +32,8 @@ set -u
 D="$(cd "$(dirname "$0")" && pwd)"
 R=$(cd "$D/../.." && pwd)
 cd "$R" || exit 3
-: "${DATA_PATH_INTERNAL:?set DATA_PATH_INTERNAL to the private data folder}"
-: "${E757_ARM:?set E757_ARM to K or K1}"
+[ -n "${DATA_PATH_INTERNAL:-}" ] || { echo "set DATA_PATH_INTERNAL to the private data folder" >&2; exit 3; }
+[ -n "${E757_ARM:-}" ] || { echo "set E757_ARM to K or K1" >&2; exit 3; }
 export DATA_PATH_INTERNAL MLFLOW_DISABLE_AGENT_HINT=1
 if [ -z "${E757_ENV_SOURCED:-}" ]; then source ml-experiments/00524*/env.sh; export E757_ENV_SOURCED=1; fi  # a second source would double PYTHONPATH past the 128 KB limit of one environment string
 MARKERS=$1 DEVICE=$2 PHASE=$3 SCRIPT=$4

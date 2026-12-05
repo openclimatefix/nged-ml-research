@@ -233,6 +233,12 @@ def experiment_verdict(*, ck: dict[str, Any], ckp: dict[str, Any], share: float)
         `verdict` (supported, partly supported, refuted, or inconclusive), `k_beats_sp`, and `reason`.
     """
     beats = beats_sp(upper=ckp["upper"], pairs_below=ckp["pairs_below_zero"])
+    if beats:
+        return {
+            "verdict": "supported",
+            "k_beats_sp": True,
+            "reason": "K beats SP outright: CKP's upper bound below 0 and at least 7 of 10 pairs below 0",
+        }
     if ck["verdict"] == "supported":
         if ckp["lower"] <= 0 and share >= mine.SHARE_NEEDED:
             return {

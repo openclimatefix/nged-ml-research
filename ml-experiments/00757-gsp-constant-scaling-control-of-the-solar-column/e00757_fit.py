@@ -385,13 +385,14 @@ def month_constants(
 
 
 def install_no_test_rows(*, e: ModuleType) -> None:
-    """Make `e.data.build_test` raise, so `c-build` cannot read any test row."""
+    """Make `e.data.build_test` and `e.build_test` raise, so `c-build` cannot read any test row."""
 
     def refuse(*_args: object, **_kwargs: object) -> None:
         msg = "c-build must not build test rows"
         raise k740.IsolationError(msg)
 
     e.data.build_test = refuse  # ty: ignore[unresolved-attribute]
+    e.build_test = refuse  # ty: ignore[unresolved-attribute]  # 669's fold module rebinds it
 
 
 def build_constants(*, e: ModuleType, args: argparse.Namespace, clean: np.ndarray) -> None:
