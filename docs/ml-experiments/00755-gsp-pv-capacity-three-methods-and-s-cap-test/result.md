@@ -821,8 +821,8 @@ to 1.18 from PV_Live, against arm S's fitted 1.20).
   paths, and per-farm recoveries that stay private), `inputs/` (the shared inputs, the gate record,
   and the validation record), `scores/`, `logs/` (`report.txt`, `checks_stdout.txt`,
   `phase_times.tsv`), `posthoc/`, `probe750/`, `reviews/` (the review markers), and
-  `figures_held_back/`. The farm data enter only as pooled scalars: no farm label, size, date, or
-  series is in any published file.
+  `figures_held_back/`. The metered-generator data enter only as pooled scalars: no label, size, date,
+  or series of an individual generator is in any published file.
 - **`data/ml-experiments/00753-gsp-pvlive-auxiliary-target-and-clipped-solar-column/`**: read, arm
   S's 120 pre-trained states and its stored forecasts (the control), from [experiment
   753](../00753-gsp-pvlive-auxiliary-target-and-clipped-solar-column/result.md).

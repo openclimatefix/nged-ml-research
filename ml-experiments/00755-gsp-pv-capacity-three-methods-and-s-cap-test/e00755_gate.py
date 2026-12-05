@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Experiment 755's known-answer gate: arm S1 against experiment 753's stored arm S.
 
 Arm S1 is the S-cap code with the capacity ratio held at 1 on every row, started from experiment
@@ -12,8 +11,9 @@ share of capacity, is at most `GATE_TOLERANCE` (1e-3). A pass with a difference 
 `<755 root>/S1/checks/known_answer_gate.json`, and a failed gate exits with code 4, which differs
 from a failed phase (3), a missing marker (5), and the launcher's busy-GPU code (75).
 
-The gate needs the smoke-review marker (the code-review marker in a smoke run) and never reads experiment 753's review markers.
-Run with `PYTHONPATH` holding every experiment folder (`source ml-experiments/00524*/env.sh`).
+The gate needs the smoke-review marker (the code-review marker in a smoke run) and never reads
+experiment 753's review markers. Run with `PYTHONPATH` holding every experiment folder
+(`source ml-experiments/00524*/env.sh`).
 
 Usage: python e00755_gate.py [--seeds 0] [--months 2025-12 2026-06] [--report-only]
 `--report-only` (the smoke run) prints and writes the differences without failing on their size,

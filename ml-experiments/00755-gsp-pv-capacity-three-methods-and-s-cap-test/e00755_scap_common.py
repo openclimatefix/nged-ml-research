@@ -177,6 +177,9 @@ def is_smoke() -> bool:
 def top_root() -> Path:
     """Return the folder that holds the arms: `E755_ROOT`, or the experiment's data folder.
 
+    Returns:
+        The folder that holds the arms.
+
     Raises:
         GateError: In smoke mode, if `E755_ROOT` is unset or is the experiment's data folder.
     """
@@ -258,6 +261,12 @@ def script_hashes() -> dict[str, str]:
 def marker_body(*, marker: MarkerType) -> dict:
     """Return a marker's JSON body, or an empty mapping if the file holds none.
 
+    Args:
+        marker: The review marker whose file is read.
+
+    Returns:
+        The marker's JSON body, or an empty mapping.
+
     Raises:
         GateError: If the marker file is missing.
     """
@@ -307,6 +316,9 @@ def require_marker(*, marker: MarkerType, script: str | None = None) -> dict:
 def entering_paths_and_z() -> tuple[tuple[str, ...], float]:
     """Return the paths that entered S-cap and the family-wise `z`, read from `paths_frozen.ok`.
 
+    Returns:
+        The names of the paths that entered S-cap, and the family-wise `z`.
+
     Raises:
         GateError: If the marker is missing or lacks an `entering` list or a positive `z`.
     """
@@ -328,6 +340,9 @@ def assert_paths_frozen_match(*, arm: str) -> None:
 
     S1 reads no path and SQ (the stale-path control) enters every run, so neither needs to be in
     `entering`; a smoke run writes no marker and is exempt.
+
+    Args:
+        arm: The arm whose path table is checked.
 
     Raises:
         GateError: If the SHA-256 of the path table differs from the one in the marker, or arm SP or

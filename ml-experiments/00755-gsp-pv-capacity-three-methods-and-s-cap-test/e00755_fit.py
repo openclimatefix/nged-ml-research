@@ -116,6 +116,9 @@ def required_markers(*, args: argparse.Namespace) -> tuple[mine.MarkerType, ...]
 def gate(*, args: argparse.Namespace) -> None:
     """Apply the review gate of the command with experiment 755's markers.
 
+    Args:
+        args: The parsed command line; `smoke` selects a smoke run.
+
     Raises:
         IsolationError: If a smoke run would write outside the repository's scratch folder or into
             the experiment's data folder.
@@ -142,6 +145,12 @@ def arm_root_r(*, arm: str) -> Path:
 
 def copy_verified(*, source: Path, target: Path, manifest: dict[str, str], key: str) -> None:
     """Copy a file or recreate a link, skipping a file that is already identical, and record it.
+
+    Args:
+        source: The file or link to copy.
+        target: Where the copy goes.
+        manifest: The map from key to SHA-256 (or `link:<destination>`) that this call extends.
+        key: The manifest key under which the copy is recorded.
 
     Raises:
         IsolationError: If the copy's SHA-256 differs from the source's.
@@ -188,6 +197,9 @@ def prepare(*, args: argparse.Namespace) -> None:
     The pre-trained states, the B1 scale files, and the solar grid are the ones every S-cap arm
     starts from; the copies are hash-checked against experiment 753's files and the manifest is
     written under the arm's `checks/`.
+
+    Args:
+        args: The parsed command line; `arm` names the arm whose folder is filled.
 
     Raises:
         IsolationError: If a source file is missing or a copy differs from its source.
@@ -455,6 +467,14 @@ def _assert_knot_windows_end_early(
 
     The knot used is the latest one at or before the start of the origin's month, and its
     `window_end` must be at or before `origin - margin`, on the row's own primary.
+
+    Args:
+        window_ends: For each primary, the knot times and the `window_end` of each knot, in
+            microseconds.
+        margin_us: The margin that a window must end before the origin, in microseconds.
+        primary: For each row, the index of the row's primary (0 or 1).
+        origin_idx: For each row, the index of the row's origin.
+        label: A name for the check, used in the error message.
 
     Raises:
         IsolationError: If any row's knot window ends too late.

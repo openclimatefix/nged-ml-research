@@ -400,6 +400,11 @@ def demeaned_by_cell(*, values: np.ndarray, cell: np.ndarray) -> np.ndarray:
 def date_statistics(*, cells: ProbeCells, response: np.ndarray, solar: np.ndarray) -> np.ndarray:
     """Return the within-cell sufficient statistics of each probe date for `y ~ solar + temp`.
 
+    Args:
+        cells: The probe cells, with each row's cell, date, and temperature.
+        response: The probed response of each row.
+        solar: The solar input of each row.
+
     Returns:
         Shape (dates, 6): `ss`, `st`, `tt`, `sy`, `ty`, `yy`, each summed over the date's
         within-cell-demeaned rows.
@@ -525,6 +530,12 @@ def cell_responses(
 
     These are the two axes of the probe-response chart. The caller must pass an uninjected window:
     an injected response would reveal the farm.
+
+    Args:
+        site: The site's inputs.
+        rows: The row indices of the window.
+        seed: The seed of the surrogate.
+        config: The surrogate's configuration, or None for the default.
 
     Returns:
         `(solar, response)`, or None if the window holds no probe cell.

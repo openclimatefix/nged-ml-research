@@ -194,7 +194,7 @@ def test_arms_and_paths_agree() -> None:
 def test_path_knot_windows_end_before_the_knot(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A knot's data window ends at least the path's margin before the knot, and no reading is newer than the window."""
+    """A knot's window ends at least the path's margin before the knot, and no reading is newer."""
     table = tmp_path / "paths.parquet"
     monkeypatch.setattr(mine, "paths_file", lambda: table)
     months = [(2026, 1), (2026, 2)]
@@ -541,7 +541,7 @@ def test_forward_with_r_one_equals_arm_s(trained: bool) -> None:
 
 
 def test_arm_s_state_loads_with_the_pretrained_loader_rules() -> None:
-    """Arm S's pre-trained state (without `mixer_ft.*`) loads with only `mixer_ft.*` missing and no unexpected key."""
+    """Arm S's pre-trained state (without `mixer_ft.*`) loads, missing only `mixer_ft.*`."""
     _, arm_s, capped = build_networks(trained=True)
     raw = arm_s.state_dict()
     state = {a: v for a, v in raw.items() if not a.startswith("mixer_ft.")}
@@ -719,7 +719,7 @@ def test_a_path_with_no_positive_capacity_leaves_the_entering_paths(
 
 
 def test_smoke_paths_are_written_where_the_fit_reads_them() -> None:
-    """The smoke table goes to `<smoke root>/inputs`, which is `inputs_dir()` when `E755_ROOT` is the smoke root."""
+    """The smoke table goes to `<smoke root>/inputs`, which is `inputs_dir()` in a smoke run."""
     source = (FOLDER / "e00755_paths.py").read_text()
     assert 'SMOKE_DIR / "inputs"' in source
 
@@ -744,7 +744,7 @@ def test_temperature_forward_fill_stops_after_a_few_hours() -> None:
 
 
 def test_r_origin_row_check_compares_each_rows_knot_window_with_its_origin() -> None:
-    """The per-row check passes for a window ending a week before the origin month and fails for one ending later."""
+    """The per-row check passes for a window ending a week before the origin month, not later."""
     fit = import_fit_or_skip()
     knots = np.array([int(knot(year=2026, month=m).timestamp() * 1e6) for m in (1, 2)])
     early = np.array([k - 7 * 86_400 * 10**6 for k in knots])
@@ -995,7 +995,7 @@ def test_scorer_never_holds_two_models_at_once() -> None:
 
 
 def test_series_28_readings_are_the_repaired_ones() -> None:
-    """Series 28's readings in experiment 753's arm S inputs have a positive mean (the sign repair of experiment 739)."""
+    """Series 28's readings in experiment 753's arm S inputs have a positive mean (experiment 739)."""
     path = mine.E753_S_ROOT / "inputs" / "observed.parquet"
     if not path.exists():
         pytest.skip("experiment 753's data folder is absent")

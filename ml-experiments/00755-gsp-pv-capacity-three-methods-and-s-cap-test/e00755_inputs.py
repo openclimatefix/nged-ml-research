@@ -198,6 +198,12 @@ def assert_series_28_sign(*, readings: pl.DataFrame) -> float:
     Experiment 739 found series 28 stored with the opposite sign; the repaired truth has a positive
     mean. Experiment 103's `rows.parquet` has a negative one.
 
+    Args:
+        readings: The cleaned readings, with `time_series_id` and `y_mw` columns.
+
+    Returns:
+        The mean of series 28's readings in MW.
+
     Raises:
         ValueError: If the mean is not positive.
     """
@@ -248,6 +254,9 @@ def read_cams15() -> pl.DataFrame:
 
     Raises:
         ValueError: If the two files overlap in time, or the seam is not exactly 15 minutes wide.
+
+    Returns:
+        The 15-minute CAMS rows of both sites, sorted by site and time.
     """
     main = pl.read_parquet(common.CAMS15_MAIN_PATH).filter(pl.col("site").is_in(["D1", "D6"]))
     new = pl.read_parquet(common.E751_CAMS15_PATH)

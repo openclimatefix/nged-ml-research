@@ -219,6 +219,9 @@ def validate_paths(*, paths: pl.DataFrame) -> None:
     and the convex fit and 48 hours for PV_Live (the stale path's rows are PV_Live's, 12 months
     earlier, so they obey the 48-hour rule a fortiori).
 
+    Args:
+        paths: The path table, one row per path, series, and knot.
+
     Raises:
         AssertionError: If any row breaks a rule.
     """
@@ -268,6 +271,9 @@ def assemble_paths(*, per_path_by_series: Mapping[int, Mapping[str, pl.DataFrame
     Args:
         per_path_by_series: For each series, each path's knot rows (`value_mw`, `window_start`,
             `window_end`, `source_max_time`, `held_flat`, and optionally `raw_mw`).
+
+    Returns:
+        The path table, with one row per path, series, and knot.
     """
     parts = []
     for series, per_path in per_path_by_series.items():

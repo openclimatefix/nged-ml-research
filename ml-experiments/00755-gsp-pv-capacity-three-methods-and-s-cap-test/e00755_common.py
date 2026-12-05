@@ -280,6 +280,9 @@ def marker_path(*, marker: MarkerType) -> Path:
 def require_marker(*, marker: MarkerType) -> None:
     """Refuse to continue unless the marker file exists.
 
+    Args:
+        marker: The review marker whose file must exist.
+
     Raises:
         GateError: If the marker is missing.
     """

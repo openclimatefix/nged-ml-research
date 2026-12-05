@@ -145,6 +145,10 @@ def snapshot() -> dict[str, Any]:
 def assert_same_snapshot(*, before: Mapping[str, Any], after: Mapping[str, Any]) -> None:
     """Refuse a change in the hashes or in the listing of experiment 750's folder.
 
+    Args:
+        before: The snapshot taken before the run, with `sha256` and `listing` maps.
+        after: The snapshot taken after the run, with the same keys.
+
     Raises:
         IsolationError: If any file read changed, or any file was added, removed, or rewritten.
     """

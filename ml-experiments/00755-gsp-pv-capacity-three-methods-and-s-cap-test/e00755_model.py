@@ -6,8 +6,8 @@ Run with `PYTHONPATH` holding the experiment folders (`source ml-experiments/005
 `CapSolarLagMdn` is `e00753_model.SolarAuxLagMdn` with `variant="solar"` and one more input column
 per row, `r`, the ratio of a capacity path's value at the row's origin month to its value at the
 fold's refit month. The row ends with three data-side columns: `GHI_cs` (at `n_inputs - 3`), `g_cs`
-(at `n_inputs - 2`), and `r` (at `n_inputs - 1`). The network forms `u` and `softmin(u, k_g)` as arm S
-does, then multiplies both by `r` before the fixed affine map, so the two columns equal arm S's
+(at `n_inputs - 2`), and `r` (at `n_inputs - 1`). The network forms `u` and `softmin(u, k_g)` as
+arm S does, then multiplies both by `r` before the fixed affine map, so the two columns equal arm S's
 when `r` is 1. `r` has no weight of its own, so the module's state dictionary has the keys of arm
 S's, and arm S's pre-trained state loads into it with the loader of experiment 574
 (`load_pretrained_fresh`, which leaves only `mixer_ft.*` missing).

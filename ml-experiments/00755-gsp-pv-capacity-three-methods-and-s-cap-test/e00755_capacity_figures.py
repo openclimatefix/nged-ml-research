@@ -442,6 +442,9 @@ def chart_knee_profiles(*, knee_rss: pl.DataFrame) -> alt.Chart:
 
     Args:
         knee_rss: Columns `method`, `series`, `season_year`, and the list `rss` over `KNEE_GRID`.
+
+    Returns:
+        The chart of relative residual sum of squares against the knee.
     """
     rows = []
     for r in knee_rss.iter_rows(named=True):
