@@ -29,7 +29,7 @@ D="$(cd "$(dirname "$0")" && pwd)"
 R=$(cd "$D/../.." && pwd)
 PY="$R/.venv/bin/python"
 cd "$R" || exit 3
-source ml-experiments/00524*/env.sh
+if [ -z "${E755_ENV_SOURCED:-}" ]; then source ml-experiments/00524*/env.sh; export E755_ENV_SOURCED=1; fi  # a second source would double PYTHONPATH past the 128 KB limit of one environment string
 GPU_HOURS_NOTE="${GPU_HOURS_NOTE:-3.5}"
 GPU_HOURS_STOP="${GPU_HOURS_STOP:-4.0}"
 noted=0

@@ -29,7 +29,7 @@ cd "$R" || exit 3
 : "${DATA_PATH_INTERNAL:?set DATA_PATH_INTERNAL to the private data folder}"
 : "${E755_ARM:?set E755_ARM to S1, SP, SV, SL, or SQ}"
 export DATA_PATH_INTERNAL MLFLOW_DISABLE_AGENT_HINT=1
-source ml-experiments/00524*/env.sh
+if [ -z "${E755_ENV_SOURCED:-}" ]; then source ml-experiments/00524*/env.sh; export E755_ENV_SOURCED=1; fi  # a second source would double PYTHONPATH past the 128 KB limit of one environment string
 MARKERS=$1 DEVICE=$2 PHASE=$3 SCRIPT=$4
 shift 4
 case $E755_ARM in

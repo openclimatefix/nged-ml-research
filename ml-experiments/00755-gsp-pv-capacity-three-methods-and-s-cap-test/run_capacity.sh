@@ -27,7 +27,7 @@ R=$(cd "$D/../.." && pwd)
 cd "$R" || exit 3
 : "${DATA_PATH_INTERNAL:?set DATA_PATH_INTERNAL to the private data folder}"
 export DATA_PATH_INTERNAL MLFLOW_DISABLE_AGENT_HINT=1
-source ml-experiments/00524*/env.sh
+if [ -z "${E755_ENV_SOURCED:-}" ]; then source ml-experiments/00524*/env.sh; export E755_ENV_SOURCED=1; fi  # a second source would double PYTHONPATH past the 128 KB limit of one environment string
 TOP="${E755_ROOT:-$DATA_PATH_INTERNAL/ml-experiments/00755-gsp-pv-capacity-three-methods-and-s-cap-test}"
 if [ "${1:-}" = "smoke" ]; then
   # Smoke outputs go only under the repository's scratch folder
