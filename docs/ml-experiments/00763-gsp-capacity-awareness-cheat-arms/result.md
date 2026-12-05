@@ -1,0 +1,132 @@
+---
+id: "00763"
+slug: gsp-capacity-awareness-cheat-arms
+title: >-
+  Does telling the grid supply point neural network how much solar capacity sits behind each grid
+  supply point lower its forecast error, beyond what a plain time trend gives?
+theme: production-reference-and-best-guess
+also_relevant_to:
+  - hierarchy-and-pooling
+status: planned
+kind: other
+size: >-
+  Anything else, not simple. (1) It stores about 5.5 GB of fitted networks and forecasts; (2) more
+  than one design is defensible (an input channel, a capacity-scaled solar branch, a longer
+  window); (3) it patches experiment 753's and 755's reviewed training code, whose callers cannot be
+  named without searching; (4) it touches no serving path and no degradation rule; (5) it changes no
+  contract. The manager's brief sets the reviews: Opus for planning and every review, Sonnet for code
+  and the write-up.
+hypothesis: >-
+  The lag-enabled mixture-density neural network of experiment 740 (arm R) forecasts net demand at
+  Bicker Fen 132kV (series 28) better at leads up to 5 days when it receives the solar capacity
+  behind the grid supply point as an input, because the unmetered solar there grew from about 113 to
+  about 297 MWp (megawatts peak, DC) and the network otherwise infers the growth only from its power
+  lags, its monthly output offsets, and its recency weighting. The first test is a "cheat": the
+  capacity is PV_Live's latest revision, which looks ahead of every forecast origin.
+prediction: >-
+  Written before any fit. At series 28, leads above 0 and up to 120 hours, development months, the
+  capacity input (arm Ca) lowers the 13-level CRPS by less than 0.05 points of capacity against its
+  time-trend placebo (arm Ta), because the stage 1 monthly offsets and the power lags already carry
+  most level shifts; the capacity-scaled solar branch (arm Cb) has a point estimate at or below its
+  placebo's (arm Tb). The expected verdict is inconclusive or small gain. The minimum detectable
+  effect is about 0.06 to 0.09 points, so a gain at the 0.05 threshold may be undetectable.
+decision_rule: >-
+  Four counted contrasts at series 28 (13-level CRPS of the 10-seed quantile average, points of
+  capacity, leads above 0 and up to 120 hours, development months, paired by seed): Q1 Ca minus Ta,
+  Q2 Cb minus Tb, Q3 the better of Ca and Cb (chosen by the lower development CRPS at series 27)
+  minus RL, Q4 CaX minus TaX. Interval: point plus or minus 2.4977 times the square root of the
+  month-block bootstrap variance plus the delete-one-seed jackknife variance (98.75%, Bonferroni
+  over 4). A contrast is supported if its upper bound is below 0 and at least 7 of 10 seed pairs are
+  below 0, and refuted if its lower bound is at or above 0. A cheat arm shows an IMPROVEMENT, which
+  alone unlocks the as-of arm Cd and its fetch, if its placebo contrast is supported and its
+  contrast against its control has a point estimate at or below -0.05 points. The threshold is
+  0.05 because a port adds a daily capacity input and an as-of data feed to production. Verdicts:
+  supported if an improvement exists and Cd keeps at least half of it with an upper bound below 0;
+  partly supported if an improvement exists and Cd was not run or keeps less; small gain if a
+  placebo contrast is supported with no improvement; refuted if no placebo contrast is supported
+  and every lower bound is above -0.05; inconclusive otherwise. The sealed block (origins 2026-07
+  to 2026-11) is scored once after the development verdict is committed, and can veto a port but
+  cannot create one.
+benchmark: >-
+  RL (experiment 751's R3L in the interim pilot, experiment 760's RL in the full design), plus
+  month-by-half-hour climatology, the manual heuristic, and experiment 757's constant-scaling arm as
+  context.
+row_set_id: backtest_year_2025_11_to_2026_10_daily_12utc
+metric: >-
+  CRPS in points of effective capacity (series 27 384.3 MW, series 28 170.9 MW), as 2 times the
+  mean pinball loss over NGED's 13 delivery quantile levels, plus the normalised MAE of the median,
+  tail coverage and pinball loss, and strata defined by the forecast.
+date: 2026-12-05
+production_status: not-for-production
+---
+
+**This page is the plan, committed before any fit.** It will be rewritten as the write-up when the
+fits finish.
+
+## Question
+
+**Does the forecast of net demand at the two grid supply points improve when the neural network is
+told the solar capacity behind each point, beyond what a plain upward time trend gives?** Bicker
+Fen 132kV (series 28) and Walpole 132kV (series 27) have large unmetered solar capacity that grew
+in steps, for example +70 MWp at Bicker Fen on 2025-01-30. The experiment feeds PV_Live's
+`capacity_mwp` (DC) to the network as an input, in addition to the substation-ID embedding.
+
+## Cheat first
+
+**Every capacity value is PV_Live's latest revision, last updated between 2026-05-07 and
+2026-10-15, so it looks ahead of every forecast origin.** The page will say so wherever it quotes a
+number. The look-ahead has four parts: the revision date, PV_Live's back-dated attribution of
+steps, a step after the cut-off inside a test month (fold 2025-01), and no look-ahead in readings,
+weather, or lags (experiment 740's origin test). The capacity is read at the origin, not the valid
+time, and is held fixed over the 14-day horizon. The as-of arm Cd (the capacity first published at
+or before each origin) runs only if a cheat arm shows an improvement; the free fetch is not made
+otherwise.
+
+## Arms and run order
+
+- **RL:** the control, experiment 751's R3L (interim) and experiment 760's RL (full design).
+- **Ca0:** known-answer gate; Ca's code with the capacity weights pinned to zero.
+- **Ca (first to run):** the standardised capacity as one more input to the weather encoder, the
+  date-time encoder, and the mixer, with zero-initialised weights held outside the frozen encoders.
+- **Ta:** the placebo for Ca, a straight line in time from the capacity at the start of the stage 2
+  window to the capacity at the cut-off, with no capacity information.
+- **Cb and Tb:** a small solar branch (the capacity ratio times a function of forecast shortwave and
+  cosine zenith, output layer starting at zero), and its endpoint-matched time-line placebo.
+- **RX, CaX, TaX:** stage 2 on ENS rows back to 2020-10-15, the first run in the ECMWF archive;
+  readings reach back to 2019-09. PV_Live shows both points flat until 2022-08, so the window
+  separates capacity from trend by adding a flat stretch.
+- **Cd:** the as-of arm, conditional as above. **Context only:** experiment 755's SL and SQ and
+  experiment 757's constant scaling K are reported, not refitted.
+
+## Phases
+
+- **Phase A (interim pilot, now):** Ca and Ta on experiment 750's stored stage 1 networks, 12 folds,
+  scored on the 8 development months, labelled interim. Control: experiment 751's R3L, whose
+  fine-tune rows truncate to 14 to 23 months of ENS at folds 2025-11 to 2026-03.
+- **Phase B (after experiment 760 stores its arm R stage 1 states):** all arms on 25 folds
+  (2024-11 to 2026-11); 20 development folds, 5 sealed.
+
+## Strata
+
+**Sunny half-hours are defined by the forecast:** the top decile of the forecast ENS-mean shortwave
+at the valid time, and the top decile of the forecast clear-sky index. The old stratum, the top
+decile of PV_Live's observed load factor, is reported beside them as descriptive only if the
+error of the median in the forecast stratum is under half of the error in the outcome stratum.
+
+## Compute and storage
+
+- 5.2 GPU-process-hours unconditional, up to 7.35 with conditional arms, stop line 9.0.
+- About 5.5 GB stored (cap 6 GB); `/mnt/data` has 176 GB free.
+- One GPU process at 12 GB, cores 8 to 15, monthly refits, seeds 0 to 9, cleaned data, the D15 and
+  D18 cut (not relevant: the GSPs only).
+
+## Controls and gates
+
+Known-answer gate (Ca0 equals the control within 1e-3 of capacity), hidden-power gate, origin tests
+for every input including the capacity lookup, a bug stop if the capacity weights stay zero, the
+climatology rule, and a time-trend placebo. A timing slice reads folds 2025-02 to 2025-06 against
+2024-11 to 2025-01 around the 2025-01-30 step.
+
+## Method, Files
+
+To be written with the results.
