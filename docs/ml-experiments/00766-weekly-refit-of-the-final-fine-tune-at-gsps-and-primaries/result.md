@@ -241,19 +241,9 @@ cut-off or origin.** Each assertion below is a test in the code, and a failure v
 
 ## Weather inputs: which interpolation this experiment uses
 
-**At the GSPs, stage 3 reads the same ENS summaries as the stored stages 1 and 2, which hold
-shortwave radiation flat across the ensemble's 3-hour and 6-hour steps.** Experiment 760 found
-shortwave radiation unchanged between consecutive half-hours in 64% of the rows of its summary
-file. This experiment departs from the standing smooth-ENS rule on purpose: a smooth stage 3 on
-top of stage-2 networks trained on step-held inputs would change two factors at once and break the
-paired contrast. The scores are therefore not comparable with any arm that reads smoothly
-interpolated ENS inputs. The smoke test records the share of unchanged consecutive half-hours of
-each ENS column that stage 3 reads.
+**At the GSPs, stage 3 reads the same ENS summaries as the stored stages 1 and 2, and the smoke test found those summaries interpolated to half-hours.** In the smoke month (2025-03) 44.6% of consecutive half-hours had an unchanged mean shortwave radiation, almost all of them pairs of night-time zeros. Excluding pairs in which both values are zero, the unchanged share was 14.1% for shortwave radiation, all of it at night at values under 0.2 W/m², 0.2% for precipitation, and 0% for temperature. No ENS column is held flat across the ensemble's 3-hour or 6-hour steps, so the standing smooth-ENS rule is met. Experiment 760's figure of 64% unchanged shortwave rows counts night-time zeros too, and is not evidence of step-holding. The plan first assumed step-held inputs; the smoke review corrected it.
 
-**At the Primaries, Primary NN v1 reads ENS summaries built through production's half-hourly
-interpolation (`_upsample_nwp_to_half_hourly`), and stage 3 reads the same summaries.** The
-implementer confirms that the interpolation is applied per ensemble member before the mean and the
-spread are taken, and the write-up states the answer.
+**At the Primaries, Primary NN v1 reads ENS summaries built through production's half-hourly interpolation (`_upsample_nwp_to_half_hourly`), and stage 3 reads the same summaries.** In the smoke refit (2026-04) the unchanged share of shortwave radiation was 36.6% with night-time zero pairs and 2.9% without them. The implementer has not yet confirmed that the interpolation is applied per ensemble member before the mean and the spread are taken, and the write-up states the answer.
 
 ## Readouts reported but not counted
 
