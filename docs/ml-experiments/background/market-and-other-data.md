@@ -80,6 +80,14 @@ docs).
   about 0.05 points at Bicker Fen, with intervals that contain zero. Neither changed the median's
   error in the top decile of PV_Live's load factor, about 35.5 points of capacity (exp 753; 2 GSPs,
   1 year; provisional).
+- **PV_Live's `capacity_mwp` in the download is the latest revision, so it cannot be an as-of input.**
+  Every row was updated on or after 2026-05-09, and a path built from it looks ahead of its
+  publication at every refit (exp 755; 2 GSPs; provisional).
+- **Multiplying the solar column of experiment 753's grid supply point neural network (arm S) by a
+  growing capacity path lowered CRPS at Bicker Fen, but a PV_Live path moved 12 months late gained
+  as much.** The surrogate-probe path gave -0.0934 points (97.5% interval -0.1461 to -0.0408), the
+  stale path -0.1317, and Walpole showed no gain, so the gain is not evidence for capacity timing
+  (exp 755; 2 GSPs, 1 year; small gain; provisional).
 - **Add a placebo twin to every price input**, a copy with the right level and the wrong timing
   (exp 10, 15; Primaries; provisional).
 

@@ -249,4 +249,20 @@ releases](https://openclimatefix.github.io/nged-substation-forecast/live_service
   Primary scores near 5 and the 5-Primary scores near 2.7 come from different rows ([row sets and
   scoring](row-sets-and-scoring.md)) (docs).
 
+- **Lowering the Primary demand neural network's constant pre-training rate from 5e-4 to 1.25e-4
+  raised mean single-seed CRPS at the eight MVA-only Primaries at the 2025-11 refit by 0.1318 points
+  of capacity, a shift present in every seed, and left the pre-training validation loss 0.037 to
+  0.038 nats higher.** A cosine decay from 5e-4 to 5e-6 over 60 epochs changed mean single-seed CRPS
+  by -0.0072 at the six signed-MW Primaries and -0.0076 at the eight MVA-only Primaries, with
+  intervals that include zero ([experiment
+  754](../00754-primary-demand-seed-spread-training-settings/result.md)) (exp 754; 14 Primaries, 4
+  refits, 20 seeds; provisional).
+- **In the held-out 2026-08 refit, 58% of the observed half-hours at the signed-MW Primary labelled
+  D14 lay below q01 of every arm's served forecast, a median bias of -8.8 points of capacity.**
+  Experiment 754's results audit saw the shift every week from 2026-07-27 to 2026-09-14 and suspects
+  a change of level or configuration after the training window. At the six signed-MW Primaries,
+  13.9% of half-hours lay below the served q01, against 1% nominal ([experiment
+  754](../00754-primary-demand-seed-spread-training-settings/result.md)) (exp 754; D14, 1 refit, 10
+  seeds, from the audit; provisional).
+
 Last checked against experiment 756.

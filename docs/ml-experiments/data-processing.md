@@ -255,6 +255,17 @@ switched-out transformer. Evidence: [experiment
 132](00132-ro-nc-rescored-with-p12-and-p13-residuals-in-2025/result.md). Confidence: medium, from 5
 transfers at one Primary substation.
 
+**The list of `substation_zero` half-hours in the backtest's ground-truth file starts on 2025-11-01,
+so an earlier winter cannot drop them (provisional; low confidence).** The file
+`ground_truth_primaries.parquet` of the backtest folder holds 23 distinct flagged half-hours, between
+2025-11-10 and 2026-03-05, and no row before 2025-11-01. A score of an earlier winter therefore
+cannot drop the half-hours that the rule flags. A score of winter 2024-25 on the same cleaned power
+counts 0 dropped half-hours. Whether that winter holds any `substation_zero` reading was not
+checked. Applies to experiments that score a replicate winter.
+Evidence: [experiment
+752](00752-temperature-history-features-for-primary-demand-in-cold-snaps/result.md), the replicate
+refits 2024-12 to 2025-03.
+
 **A reference number printed before the scorers run can count rows that the scorers later drop,
 because a baseline forecast is not finite there (provisional; low confidence).** In experiment 699,
 24,060 forecast rows at series 12 and 13 (valid times from 2025-12-01 to 2026-03-14) were in the
@@ -724,7 +735,33 @@ not rule out a loss of up to 0.082 points of capacity in daylight CRPS ([experim
 743](00743-solar-backtest-with-mean-preserving-spline-cloudiness/result.md); verdict `not
 supported`). In these two
 experiments, interpolating the other inputs removed more of the excess than changing the shortwave
-upsampler did.
+upsampler did. Rebuilding every input with production's own methods, with the daylight rule set at
+each half-hour (arm PM30 of [experiment
+745](00745-ens-interpolation-fast-path-for-shipping-models/result.md)), left the daylight CRPS
+unchanged, -0.0110 [-0.0254, +0.0025] points of capacity against experiment 666's inputs, and cut
+the root-mean-square edge step at the 3-hourly stamps from 3.6 to 6.5 down to +0.54 at q05 and +1.08
+at q50 (no edge excess at q95). The jumps of arm PM30 still differed from those of experiment 742's
+arm IX by 0.32 to 0.44 points of capacity in three 3-hourly cells, with PM30's own steps larger in
+those cells, which fails the pre-registered paired gate (verdict `refuted (a)`; 30 seeds per arm,
+one-year backtest, six solar farms; confidence medium). The two differences from arm IX, the
+interpolation rules of the four other inputs and the per-half-hour daylight rule, were not
+separated.
+
+**Interpolate each ECMWF ENS member's 10 m and 100 m wind components by PCHIP through the stamps,
+and derive wind speed and direction after.** *Applies to: experiments, and to production once it
+adopts the rule; production interpolates the components linearly today.* Linear interpolation of
+the components leaves a corner in the wind forecast at every stamp. In the one-year wind backtest
+at the three metered wind farms ([experiment
+745](00745-ens-interpolation-fast-path-for-shipping-models/result.md)), a piecewise cubic Hermite
+interpolating polynomial (PCHIP) of each member's components, fitted with 20 seeds, cut the
+median forecast's corner excess at the 3-hourly stamps from 0.908 to 0.124 points of capacity and
+left the overall CRPS unchanged, -0.0007 [-0.0059, +0.0047] points of capacity against a margin of
+0.03 (verdict `supported`). Gate a smoother input on the corner excess and on the forecast's own
+step size, not on the paired jump, because the paired jump counts each removed corner as a step.
+A 20-seed mean beat a 5-seed mean by +0.0043 [+0.0019, +0.0067] points of CRPS. The audit found
+that dropping wind farm A or B changes the sign of the CRPS contrast, whose interval includes zero
+in every case, and that no experiment has replicated the result. The confidence is medium, and the
+entry is provisional until the experiment has had its reviews.
 
 Production's other inputs have further faults, measured against rebuilt weather and real ENS
 runs ([experiment 744](00744-ens-half-hourly-interpolation-against-observed-weather/result.md);
@@ -1141,6 +1178,20 @@ experiments that inject or compare a farm's output. Evidence: [experiment
 698](00698-gas-engine-state-tracker-part-5-does-pv-harm-the-disaggregation/result.md), from
 `e00698_audit.py`, one farm of four, two spans. Fill the gap with the farm's own average for that
 month and half-hour, and leave the filled half-hours out of every score.
+
+**Use PV_Live's `capacity_mwp` only as a look-ahead bound, and follow three rules when building a
+solar capacity path at a grid supply point (medium confidence, provisional).** *Applies to:
+experiments and production.* First, the download holds the latest revision of PV_Live's
+`capacity_mwp` (every row was updated on or after 2026-05-09), so a path built from it cannot be an
+as-of input and any gain from it is an optimistic bound. Second, the 15-minute CAMS irradiance is
+end-labelled and stored in Wh/m2 per 15 minutes, so multiply by 4 to get W/m2 (the maximum global
+irradiance is then 913.5 W/m2, and the summer hour-of-day profile is symmetric about 12:00 UTC). A
+correlation test cannot tell a start, midpoint, or end stamp apart (0.995 to 0.996), so the label
+follows the file's documentation. Third, series 28's readings need the sign repair of [experiment
+740](00740-gsp-retrain-after-series-28-sign-repair/result.md) (its readings were stored with the
+wrong sign) before any capacity fit, because the fit reads the sign of the solar term. The evidence
+is two grid supply points and 7 season-years ([experiment
+755](00755-gsp-pv-capacity-three-methods-and-s-cap-test/result.md)).
 
 ## Switching and the switching log
 

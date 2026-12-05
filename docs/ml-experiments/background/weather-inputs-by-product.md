@@ -165,6 +165,16 @@ page](https://openclimatefix.github.io/nged-substation-forecast/roadmap/data-sou
   the excess left by the upsampler, with no skill change separable from retraining noise and a
   possible loss of up to 0.08 points of capacity not ruled out (exp 743;
   same farms and backtest; provisional).
+- **Production's own interpolation of every solar input loses no skill, and its window-edge
+  jumps still differ from experiment 742's arm IX.** Arm PM30 scored -0.0110 [-0.0254, +0.0025]
+  points of capacity of daylight CRPS against experiment 666's inputs, and its jumps differed from
+  arm IX's by 0.32 to 0.44 points in the three 3-hourly cells, where its own steps were also
+  larger (exp 745; six solar farms, 30 seeds per arm, one-year backtest; provisional).
+- **A piecewise cubic Hermite interpolating polynomial (PCHIP) through the stamps removes the
+  corners of the wind forecast with no loss of CRPS.** The median forecast's corner excess at the
+  3-hourly stamps fell from 0.908 to 0.124 points of capacity, and the CRPS contrast was -0.0007
+  [-0.0059, +0.0047] points of capacity (exp 745; the three metered wind farms, 20 seeds per arm,
+  one-year backtest; provisional).
 - **A cubic spline through the ECMWF ENS stamps passes every smoothness, accuracy, bound, and
   mean-keeping gate for 100 m wind speed and surface pressure.** It was also more accurate than
   production's linear method against ERA5 (exp 744; 31 points, 121 runs; provisional).
