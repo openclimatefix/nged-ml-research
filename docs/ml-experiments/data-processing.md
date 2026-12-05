@@ -661,10 +661,11 @@ upsampler did. Rebuilding every input with production's own methods, with the da
 each half-hour (arm PM30 of [experiment
 745](00745-ens-interpolation-fast-path-for-shipping-models/result.md)), left the daylight CRPS
 unchanged, -0.0110 [-0.0254, +0.0025] points of capacity against experiment 666's inputs, and cut
-the root-mean-square edge step at the 3-hourly stamps from 3.6 to 6.5 down to 0.54 to 1.08 points
-of capacity. Arm PM30 still stepped by 0.30 to 0.44 points more than experiment 742's arm IX in
-three 3-hourly cells, which fails the pre-registered paired gate (verdict `refuted (a)`; 30 seeds per
-arm, one-year backtest, six solar farms; confidence medium). The two differences from arm IX, the
+the root-mean-square edge step at the 3-hourly stamps from 3.6 to 6.5 down to +0.54 at q05 and +1.08
+at q50 (no edge excess at q95). The jumps of arm PM30 still differed from those of experiment 742's
+arm IX by 0.32 to 0.44 points of capacity in three 3-hourly cells, with PM30's own steps larger in
+those cells, which fails the pre-registered paired gate (verdict `refuted (a)`; 30 seeds per arm,
+one-year backtest, six solar farms; confidence medium). The two differences from arm IX, the
 interpolation rules of the four other inputs and the per-half-hour daylight rule, were not
 separated.
 
@@ -672,15 +673,17 @@ separated.
 and derive wind speed and direction after.** *Applies to: experiments, and to production once it
 adopts the rule; production interpolates the components linearly today.* Linear interpolation of
 the components leaves a corner in the wind forecast at every stamp. In the one-year wind backtest
-at the metered wind farms ([experiment
+at the three metered wind farms ([experiment
 745](00745-ens-interpolation-fast-path-for-shipping-models/result.md)), a piecewise cubic Hermite
 interpolating polynomial (PCHIP) of each member's components, fitted with 20 seeds, cut the
 median forecast's corner excess at the 3-hourly stamps from 0.908 to 0.124 points of capacity and
 left the overall CRPS unchanged, -0.0007 [-0.0059, +0.0047] points of capacity against a margin of
 0.03 (verdict `supported`). Gate a smoother input on the corner excess and on the forecast's own
 step size, not on the paired jump, because the paired jump counts each removed corner as a step.
-A 20-seed mean beat a 5-seed mean by +0.0043 [+0.0019, +0.0067] points of CRPS. The confidence is
-medium, and the entry is provisional until the experiment has had its reviews.
+A 20-seed mean beat a 5-seed mean by +0.0043 [+0.0019, +0.0067] points of CRPS. The audit found
+that dropping wind farm A or B changes the sign of the CRPS contrast, whose interval includes zero
+in every case, and that no experiment has replicated the result. The confidence is medium, and the
+entry is provisional until the experiment has had its reviews.
 
 **Drop observations that were not known at run time when building the `manual_heuristic` and
 climatology references.** *Applies to: experiments and production.* `manual_heuristic` takes the
