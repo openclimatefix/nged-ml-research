@@ -15,7 +15,7 @@ optimised with `npx svgo@4 --multipass --precision=1 --final-newline`:
 - `forecasts_series_<s>_<season>_<horizon>.svg`: for each series, a winter and a summer origin, the
   day-ahead and the full 14-day forecast, one panel per system with the 60% and 90% bands (the
   stored levels hold q20 to q80 and q05 to q95, not a 50% band) against the readings;
-- `level_shifts.svg` (one per series): from 14 days before to 21 days after each detected onset, the
+- `level_shifts_series_N_part_K.svg` (four onsets per file, per series): from 14 days before to 21 days after each detected onset, the
   stitched lead-day-1 and lead-day-7 medians of arm R, M0, and the arm with the lowest counted
   contrast;
 - `attention_across_series_<s>.svg` and `attention_readout_series_<s>.svg`: the across-day attention
@@ -56,6 +56,8 @@ SHIFT_DAYS_BEFORE: Final[int] = 14
 SHIFT_DAYS_AFTER: Final[int] = 21
 STITCH_LEADS: Final[tuple[int, ...]] = (1, 7)
 MAX_SHIFT_PANELS: Final[int] = 12
+SHIFT_PANELS_PER_FIGURE: Final[int] = 4
+"""Panels per level-shift figure; 12 panels in one SVG are over 600 KB."""
 MIN_SHIFT_PANELS: Final[int] = 6
 SEAM_HOURS: Final[int] = 6
 SLICE_ORDER: Final[tuple[str, ...]] = ("all", "outside", "inside", "after")
@@ -502,19 +504,27 @@ def level_shift_figures(*, truth: pl.DataFrame, best: str, out: Path) -> None:
             )
             for d in dates
         ]
-        plots.save(
-            chart=alt.vconcat(*panels, spacing=18).properties(  # ty: ignore[invalid-argument-type]
-                title=plots.title(
-                    main=f"{plots.SERIES_LABEL[series]}: forecasts around each detected level shift",
-                    sub=(
-                        "Black: cleaned readings. Coloured: the medians of lead day 1 (solid) and lead day 7 "
-                        "(dashed) of consecutive origins, joined end to end; M-arm medians average 5 seeds, "
-                        "arm R's 10. Dashed grey rule: the onset day, from a hindsight rule applied to the readings."
-                    ),
-                )
-            ),
-            out=out, name=f"level_shifts_series_{series}",
-        )  # fmt: skip
+        pages = [
+            panels[i : i + SHIFT_PANELS_PER_FIGURE]
+            for i in range(0, len(panels), SHIFT_PANELS_PER_FIGURE)
+        ]
+        for page_number, page in enumerate(pages, start=1):
+            plots.save(
+                chart=alt.vconcat(*page, spacing=18).properties(  # ty: ignore[invalid-argument-type]
+                    title=plots.title(
+                        main=(
+                            f"{plots.SERIES_LABEL[series]}: forecasts around each detected level shift "
+                            f"(part {page_number} of {len(pages)})"
+                        ),
+                        sub=(
+                            "Black: cleaned readings. Coloured: the medians of lead day 1 (solid) and lead day 7 "
+                            "(dashed) of consecutive origins, joined end to end; M-arm medians average 5 seeds, "
+                            "arm R's 10. Dashed grey rule: the onset day, from a hindsight rule applied to the readings."
+                        ),
+                    )
+                ),
+                out=out, name=f"level_shifts_series_{series}_part_{page_number}",
+            )  # fmt: skip
     if total < MIN_SHIFT_PANELS:
         print(
             f"warning: only {total} detected onsets in the selection months; the plan asks for at least {MIN_SHIFT_PANELS}",
@@ -587,7 +597,7 @@ def attention_across_chart(*, across: pl.DataFrame, series: int) -> alt.TopLevel
                 legend=alt.Legend(orient="top"),
             ),
         )
-        .properties(width=(plots.PLOT_WIDTH - 40) // 3, height=60)
+        .properties(width=(plots.PLOT_WIDTH - 170) // 3, height=60)
         .facet(
             column=alt.Column("arm:N", title=None, sort=list(mine.ATTENTION_ARMS)),
             row=alt.Row(
@@ -670,7 +680,22 @@ def loss_frame(*, fold: str, seed: int = 0) -> pl.DataFrame:
                         "best": body["best_pass"],
                     }
                 )
-    return pl.DataFrame(rows)
+    seen = {(row["arm"], row["stage"]) for row in rows}
+    for arm in mine.ARMS:
+        for stage in (1, 2, 3):
+            if (arm, f"Stage {stage}") not in seen:
+                # An empty cell keeps the facet grid complete; a missing cell shifts later rows up.
+                rows.append(  # noqa: PERF401
+                    {
+                        "arm": arm,
+                        "stage": f"Stage {stage}",
+                        "pass": 1,
+                        "kind": "Training",
+                        "loss": None,
+                        "best": None,
+                    }
+                )
+    return pl.DataFrame(rows, schema_overrides={"loss": pl.Float64, "best": pl.Int64})
 
 
 def loss_chart(*, frame: pl.DataFrame, fold: str) -> alt.TopLevelMixin:
@@ -741,25 +766,27 @@ def smoothness_chart(*, seam: pl.DataFrame, edge: pl.DataFrame) -> alt.TopLevelM
         domain = [
             plots.SYSTEM_LABEL[s] for s in SYSTEMS if plots.SYSTEM_LABEL[s] in set(data["system"])
         ]
-        charts.append(
-            alt.Chart(data)  # ty: ignore[unresolved-attribute]
-            .mark_bar(aria=False)
-            .encode(
-                x=alt.X("value:Q", title=label),
-                y=alt.Y("system:N", title=None, sort=domain, axis=alt.Axis(labelLimit=0)),
-                color=alt.Color(
-                    "system:N",
-                    scale=alt.Scale(domain=domain, range=[plots.SYSTEM_COLOUR[d] for d in domain]),
-                    legend=None,
-                ),
+        for series_label in plots.SERIES_LABEL.values():
+            charts.append(  # noqa: PERF401
+                alt.Chart(data.filter(pl.col("series") == series_label))  # ty: ignore[unresolved-attribute]
+                .mark_bar(aria=False)
+                .encode(
+                    x=alt.X("value:Q", title=label),
+                    y=alt.Y("system:N", title=None, sort=domain, axis=alt.Axis(labelLimit=0)),
+                    color=alt.Color(
+                        "system:N",
+                        scale=alt.Scale(
+                            domain=domain, range=[plots.SYSTEM_COLOUR[d] for d in domain]
+                        ),
+                        legend=None,
+                    ),
+                )
+                .properties(width=plots.PLOT_WIDTH - 140, height=95, title=series_label)
             )
-            .properties(width=plots.PLOT_WIDTH - 140, height=95)
-            .facet(row=alt.Row("series:N", title=None, sort=list(plots.SERIES_LABEL.values())))
-        )
     return alt.vconcat(*charts, spacing=28).properties(
         title=plots.title(
-            main="Smoothness of the median forecast: a jump at the seam is the excess over the neighbouring steps",
-            sub="Smaller is smoother. Seams join two lead-day rows that the axial-attention network forecasts from separate samples; arm R has no seam. Selection months.",
+            main="Smoothness of the median forecast at the seam and at the window edges",
+            sub="Excess: the jump over the neighbouring steps. Smaller is smoother. Seams join two lead-day rows that the axial-attention network forecasts from separate samples; arm R has no seam. Selection months.",
         )
     )
 
@@ -919,17 +946,20 @@ def follow_chart(*, follow: pl.DataFrame) -> alt.TopLevelMixin:
         )
     )
     domain = [plots.SYSTEM_LABEL[s] for s in mine.ARMS]
-    chart = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
-        .mark_line(point=True, strokeWidth=1.2, aria=False)
-        .encode(
-            x=alt.X("lead_day:Q", title="Lead day", axis=alt.Axis(tickMinStep=1, format="d")),
-            y=alt.Y("follow_share:Q", title="Share of the injected step followed by the median"),
-            color=plots.system_colour(domain=domain),
+    panels = []
+    for series in sorted(data["series"].unique().to_list()):
+        panels.append(  # noqa: PERF401
+            alt.Chart(data.filter(pl.col("series") == series))  # ty: ignore[unresolved-attribute]
+            .mark_line(point=True, strokeWidth=1.2, aria=False)
+            .encode(
+                x=alt.X("lead_day:Q", title="Lead day", axis=alt.Axis(tickMinStep=1, format="d")),
+                y=alt.Y("follow_share:Q", title="Share followed"),
+                color=plots.system_colour(domain=domain),
+            )
+            .properties(width=(plots.PLOT_WIDTH - 40) // 2, height=100, title=series)
+            .facet(facet=alt.Facet("condition:N", title=None), columns=2)
         )
-        .properties(width=(plots.PLOT_WIDTH - 60) // 2, height=100)
-        .facet(row=alt.Row("series:N", title=None), column=alt.Column("condition:N", title=None))
-    )
+    chart = alt.vconcat(*panels, spacing=24)  # ty: ignore[invalid-argument-type]
     return chart.properties(
         title=plots.title(
             main="Follow share on injected level steps of 10% of capacity",
