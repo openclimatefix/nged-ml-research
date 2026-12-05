@@ -31,8 +31,8 @@ hypothesis: >-
 prediction: >-
   Written before any fit. Judged on point estimates, pooling over all admitted GSPs (arm PA) scores a
   lower CRPS than the two-GSP control with the same inputs (arm O2) by at least 0.20 points of
-  capacity at series 28 and by at least 0.10 at series 27, on the 20 development months. Pooling over the neighbours only (arm
-  PN) lands between O2 and PA. The prediction can fail: the two NGED series are large 132 kV supply
+  capacity at series 28 and by at least 0.10 at series 27, on the 20 development months.
+  Pooling over the neighbours only (arm PN) lands between O2 and PA. The prediction can fail: the two NGED series are large 132 kV supply
   points with solar and wind embedded behind them, and the Elexon GSPs are mostly demand-only
   points, so the extra rows may teach a demand response that does not transfer, and one network may
   fit the other GSPs and neglect the two it is scored on.
