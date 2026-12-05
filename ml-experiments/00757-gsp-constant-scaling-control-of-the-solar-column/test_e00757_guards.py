@@ -28,9 +28,9 @@ for _folder in [HERE, *sorted(HERE.parent.glob("0*/"))]:
     if str(_folder) not in sys.path:
         sys.path.append(str(_folder))
 
-import e00740_common as k740
-import e00755_common as common755
-import e00755_scap_common as s755
+import e00740_common as k740  # ty: ignore[unresolved-import]
+import e00755_common as common755  # ty: ignore[unresolved-import]
+import e00755_scap_common as s755  # ty: ignore[unresolved-import]
 import e00757_common as mine
 import numpy as np
 import polars as pl
@@ -86,7 +86,7 @@ def import_or_skip(name: str) -> ModuleType:
 
 @pytest.mark.parametrize("name", MODULES)
 def test_imported_attributes_exist(name: str) -> None:
-    """Every `module.attr` that a script takes from an `e00753_*`, `e00740_*`, `e00755_*`, or `e00757_*` module exists."""
+    """Every attribute a script takes from an `e00753_*`, `e00740_*`, `e00755_*`, or `e00757_*` module exists."""
     if name not in LIGHT_MODULES:
         pytest.importorskip("torch")
         pytest.importorskip("e00397_models")
@@ -111,7 +111,7 @@ def test_imported_attributes_exist(name: str) -> None:
 
 
 def test_never_imports_experiment_755_writers() -> None:
-    """No script imports experiment 755's posthoc, audit, scorer, or report modules (they write under 755's folders)."""
+    """No script imports experiment 755's posthoc, audit, scorer, or report modules."""
     offenders = []
     for path in FOLDER.glob("e00757_*.py"):
         for node in ast.walk(ast.parse(path.read_text())):
@@ -125,7 +125,7 @@ def test_never_imports_experiment_755_writers() -> None:
 
 
 def test_no_script_uses_experiment_755_writers_through_an_alias() -> None:
-    """No script reaches `write_paths_frozen*` or `log_phase*` of experiment 755 through `common755`, `s755`, or `f755`."""
+    """No script reaches 755's `write_paths_frozen*` or `log_phase*` through `common755`, `s755`, or `f755`."""
     offenders = [
         f"{path.name}: {node.value.id}.{node.attr}"
         for path in FOLDER.glob("e00757_*.py")
@@ -201,7 +201,7 @@ def clean_environment(*, monkeypatch: pytest.MonkeyPatch, root: Path, arm: str |
 
 
 def test_bind_root_points_every_helper_at_this_experiment(monkeypatch: pytest.MonkeyPatch) -> None:
-    """After `bind_root`, experiment 755's `top_root()` and `OUTPUT_DIR` and experiment 753's root are this experiment's."""
+    """After `bind_root`, the roots of experiments 753 and 755 are this experiment's."""
     clean_environment(monkeypatch=monkeypatch, root=mine.DATA_DIR, arm="K")
     root = mine.bind_root(arm="K")
     assert root == mine.DATA_DIR.resolve()

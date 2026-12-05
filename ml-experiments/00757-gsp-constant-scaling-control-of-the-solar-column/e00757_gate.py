@@ -27,8 +27,8 @@ import sys
 from pathlib import Path
 from typing import Final
 
-import e00755_gate as gate755
-import e00755_scap_common as s755
+import e00755_gate as gate755  # ty: ignore[unresolved-import]
+import e00755_scap_common as s755  # ty: ignore[unresolved-import]
 import e00757_common as mine
 
 GATE_ARM: Final[str] = "K1"

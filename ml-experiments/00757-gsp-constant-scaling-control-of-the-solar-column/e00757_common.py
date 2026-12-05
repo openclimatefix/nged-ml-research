@@ -37,8 +37,8 @@ from typing import Any, Final, Literal
 
 import e00740_common as k740  # ty: ignore[unresolved-import]
 import e00753_columns as columns753  # ty: ignore[unresolved-import]
-import e00755_common as common755
-import e00755_scap_common as s755
+import e00755_common as common755  # ty: ignore[unresolved-import]
+import e00755_scap_common as s755  # ty: ignore[unresolved-import]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
@@ -531,7 +531,9 @@ def assert_gpu_peak(*, peak_bytes: int, phase: str) -> float:
 
 
 def constant_of(*, r: np.ndarray, u: np.ndarray, w: np.ndarray) -> float:
-    """Return `sum(w * r * u) / sum(w * u)`, the loss-weighted mean of the scaled solar column over that of `u`.
+    """Return `sum(w * r * u) / sum(w * u)`.
+
+    This is the loss-weighted mean of the scaled solar column over that of `u`.
 
     Args:
         r: Arm SP's ratio on each training row.
@@ -578,7 +580,9 @@ def mean_ratio(*, r: np.ndarray, w: np.ndarray) -> float:
 
 
 def soft_mismatch(*, c: float, r: np.ndarray, u: np.ndarray, w: np.ndarray, k: float) -> float:
-    """Return the relative difference of the weighted mean of `c * softmin(u, k)` from that of `r * softmin(u, k)`.
+    """Return the relative difference of two weighted means of the soft-clipped column.
+
+    The means are those of `c * softmin(u, k)` and `r * softmin(u, k)`.
 
     Args:
         c: The constant.
@@ -707,7 +711,8 @@ def load_constants(*, verify: bool) -> dict[tuple[str, str], np.ndarray]:
         `s755.SERIES_OF_PRIMARY`.
 
     Raises:
-        ConstantsError: If the table fails `check_constants`, its SHA-256 differs from the marker's, or its `paths_sha256` column differs from the
+        ConstantsError: If the table fails `check_constants`, its SHA-256 differs from the
+            marker's, or its `paths_sha256` column differs from the
             frozen path hash.
     """
     path = constants_file()

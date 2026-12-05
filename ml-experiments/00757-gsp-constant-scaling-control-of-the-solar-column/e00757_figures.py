@@ -41,7 +41,7 @@ from typing import Any, Final, cast
 import altair as alt
 import e00753_figures as f753  # ty: ignore[unresolved-import]
 import e00753_score as s753  # ty: ignore[unresolved-import]
-import e00755_scap_common as s755
+import e00755_scap_common as s755  # ty: ignore[unresolved-import]
 import e00757_common as mine
 import e00757_score as score
 import polars as pl

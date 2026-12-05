@@ -50,8 +50,8 @@ import e00740_common as k740  # ty: ignore[unresolved-import]
 import e00740_fit as f740  # ty: ignore[unresolved-import]
 import e00753_columns as columns  # ty: ignore[unresolved-import]
 import e00753_fit as f753  # ty: ignore[unresolved-import]
-import e00755_fit as f755
-import e00755_scap_common as s755
+import e00755_fit as f755  # ty: ignore[unresolved-import]
+import e00755_scap_common as s755  # ty: ignore[unresolved-import]
 import e00757_common as mine
 import numpy as np
 import polars as pl
@@ -230,7 +230,9 @@ def install_constant_patch(*, e: ModuleType, args: argparse.Namespace) -> None:
 
 
 def u_of_rows(*, x: np.ndarray) -> np.ndarray:
-    """Return the network's solar load factor `u` for rows whose last three columns are `GHI_cs`, `g_cs`, and `r`.
+    """Return the network's solar load factor `u`.
+
+    The rows' last three columns are `GHI_cs`, `g_cs`, and `r`.
 
     Uses experiment 753's `load_factor_u` with the fold's short-wave standardiser, in float64, as
     experiment 753's `u_origin_test` does. Call it only after the fold's `build_month`, which sets

@@ -600,6 +600,10 @@ irradiance of 20 W/m²). They differ from the "other hours" of the shift analysi
   `results_review` marker was rewritten with the new hashes of all scripts of the folder, and the
   figures phase and the per-fold phase ran after the rewrite. The other markers still hold the
   earlier hashes of the scripts they reviewed.
+- **Docstrings and type-checker comments were edited after the last run, so the final scripts differ
+  from every marker's hashes.** The edit wrapped docstring lines to 100 columns and added
+  `# ty: ignore[unresolved-import]` comments on the imports of experiment 755's modules. No
+  statement of code changed, and the 105 guard tests pass on the final files.
 - **The plan's expectation for series 27's constants was corrected before any score.** The plan
   first expected series 27's constants to be close to 1. The smoke run's constants for the 2026-03
   fold were about 0.87 to 0.88, read from the stored path before any score, so the plan was

@@ -46,7 +46,7 @@ from typing import Any
 
 import e00753_report as r753  # ty: ignore[unresolved-import]
 import e00753_score as s753  # ty: ignore[unresolved-import]
-import e00755_scap_common as s755
+import e00755_scap_common as s755  # ty: ignore[unresolved-import]
 import e00757_common as mine
 import numpy as np
 import polars as pl
@@ -421,7 +421,10 @@ def check_scorer_gate(*, ours: dict[str, Any], stored: dict[str, Any]) -> dict[s
 def paired_secondary(
     *, a: str, b: str, series: int, keep: pl.Expr, n_resamples: int, column: str = "crps13"
 ) -> dict[str, Any]:
-    """Return a descriptive contrast of two models' averages with a month-block 95% interval (data variance only)."""
+    """Return a descriptive contrast of two models' averages.
+
+    The interval is a month-block 95% interval (data variance only).
+    """
     blocks = (
         r753.paired_blocks(a=f"{a}_avg", b=f"{b}_avg", series=series, keep=keep)
         if column == "crps13"
