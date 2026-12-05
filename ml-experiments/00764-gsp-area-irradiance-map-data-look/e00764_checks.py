@@ -7,8 +7,9 @@ Reads the `main` fits and writes `<DATA_DIR>/checks.json` with, per series:
 - `split_half_null`: the Spearman correlation between `map` weights fitted on odd and on even months
   of the whole window (the correlation expected from resampling alone);
 - `farm_match`: the Spearman correlation of the mean `map` weights with the register's operational
-  solar capacity per pixel, both smoothed over the 3 by 3 neighbouring pixels, with a permutation
-  null (capacity shuffled over the pixels, 5,000 draws) and its 95th percentile;
+  solar capacity per pixel, both smoothed over the 3 by 3 neighbouring pixels, with a
+  permutation null (raw capacity shuffled over the pixels and then smoothed, 5,000 draws) and its
+  95th percentile;
 - `ring_share`: the share of the `map_ring` weight on ring pixels, mean over folds.
 
 Usage: python e00764_checks.py
@@ -31,6 +32,14 @@ def smooth(*, values: np.ndarray, lat: np.ndarray, lon: np.ndarray) -> np.ndarra
         near = (np.abs(lat - lat[i]) <= 0.051) & (np.abs(lon - lon[i]) <= 0.051)
         out[i] = values[near].mean()
     return out
+
+
+def neighbours(*, lat: np.ndarray, lon: np.ndarray) -> np.ndarray:
+    """Return the row-normalised matrix that averages each pixel with its neighbours."""
+    near = (np.abs(lat[:, None] - lat[None, :]) <= 0.051) & (
+        np.abs(lon[:, None] - lon[None, :]) <= 0.051
+    )
+    return near / near.sum(axis=1, keepdims=True)
 
 
 def split_half(*, series: int) -> float:
@@ -84,8 +93,9 @@ def main() -> None:
         sm_map = smooth(values=mean_map, lat=lat, lon=lon)
         sm_cap = smooth(values=repd, lat=lat, lon=lon)
         r_real = float(spearmanr(sm_map, sm_cap).statistic)
+        weights = neighbours(lat=lat, lon=lon)
         null = np.array(
-            [spearmanr(sm_map, rng.permutation(sm_cap)).statistic for _ in range(N_PERM)]
+            [spearmanr(sm_map, weights @ rng.permutation(repd)).statistic for _ in range(N_PERM)]
         )
         ring_weights = [d[f"w_map_ring_{g}"] for g in folds]
         ring_share = float(np.mean([w[n_in:].sum() / w.sum() for w in ring_weights]))

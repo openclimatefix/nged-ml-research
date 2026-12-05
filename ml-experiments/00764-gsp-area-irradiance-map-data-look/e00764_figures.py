@@ -128,7 +128,7 @@ def contrasts(*, score: dict) -> alt.TopLevelMixin:
                 title=alt.TitleParams(
                     [
                         series,
-                        "Dot: held-out estimate. Line: interval from resampling whole months (98.75% for the primary stratum, 95% elsewhere).",
+                        "Dot: held-out estimate. Line: interval from resampling whole months (98.75% for the first two contrasts in every stratum, 95% for the others).",
                     ],
                     anchor="start",
                     fontSize=12,
