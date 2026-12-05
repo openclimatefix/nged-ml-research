@@ -212,6 +212,9 @@ def run() -> None:
     if not common.is_phase_b():
         msg = f"the sealed scorer is phase B's: set {common.PHASE_ENV}=B"
         raise common.GateError(msg)
+    if common.is_smoke():
+        msg = "the sealed scorer refuses smoke mode"
+        raise common.GateError(msg)
     common.gate_command(command="sealed", smoke=False, script=Path(__file__).name)
     root = common.scores_dir()
     problems = refusals(root=root)

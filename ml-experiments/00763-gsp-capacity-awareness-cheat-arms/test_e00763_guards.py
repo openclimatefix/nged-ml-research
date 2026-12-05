@@ -1811,6 +1811,10 @@ def test_the_sealed_scorer_refuses_without_phase_b_review_or_marker(
     with pytest.raises(common.GateError, match="phase B"):
         sealed.run()
     monkeypatch.setenv(common.PHASE_ENV, "B")
+    monkeypatch.setenv(common.SMOKE_ENV, "1")
+    with pytest.raises(common.GateError, match="refuses smoke"):
+        sealed.run()
+    monkeypatch.delenv(common.SMOKE_ENV)
     with pytest.raises(common.GateError, match="missing"):  # no second_review marker
         sealed.run()
     (scratch / "reviews").mkdir()
