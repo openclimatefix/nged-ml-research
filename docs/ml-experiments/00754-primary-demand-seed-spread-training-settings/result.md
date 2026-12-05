@@ -112,51 +112,52 @@ best_arm: >-
   stays the recipe.
 headline: >-
   The pre-registered verdict is `inconclusive`. Against the control (constant 5e-4), the ratio R of
-  the within-refit seed standard deviation of single-seed CRPS is 0.921 [0.664, 1.138] (CD) and 0.710
-  [0.432, 1.223] (LQ, constant 1.25e-4) at the six signed-MW Primaries, and 1.176 [0.861, 1.965] (CD)
-  and 1.110 [0.821, 1.814] (LQ) at the eight MVA-only Primaries (98.75% BCa intervals, 20 seeds per
-  arm at each of 4 monthly refits). The change D in the CRPS of the 20-seed served forecast is
-  -0.0003 [-0.0217, +0.0147] (CD) and +0.0032 [-0.0297, +0.0342] (LQ) at the six, and -0.0016
-  [-0.0247, +0.0313] (CD) and +0.0273 [-0.0173, +0.1015] (LQ) at the eight, in points of capacity,
-  against a control of 2.8439 and 3.7556. The held-out 2026-08 refit (10 seeds, 95% intervals)
-  decides nothing; it agrees with the held-in refits in direction for CD's spread ratio at both groups
-  and for CD's CRPS change at the six only.
+  the within-refit seed standard deviation of single-seed CRPS is 0.921 [0.664, 1.138] (CD, a cosine
+  decay from 5e-4 to 5e-6) and 0.710 [0.432, 1.223] (LQ, constant 1.25e-4) at the six signed-MW
+  Primaries, and 1.176 [0.861, 1.965] (CD) and 1.110 [0.821, 1.814] (LQ) at the eight MVA-only
+  Primaries (98.75% BCa intervals, 20 seeds per arm at each of 4 monthly refits). The change D20 in
+  the CRPS of the 20-seed served forecast (lower is better) is -0.0003 [-0.0217, +0.0147] (CD) and
+  +0.0032 [-0.0297, +0.0342] (LQ) at the six, and -0.0016 [-0.0247, +0.0313] (CD) and +0.0273
+  [-0.0173, +0.1015] (LQ) at the eight, in points of capacity, against a control of 2.8439 and
+  3.7556. The held-out 2026-08 refit (10 seeds, 95% intervals) decides nothing; it agrees with the
+  held-in refits in direction for CD's spread ratio at both groups and for CD's CRPS change at the
+  six only.
 lessons: >-
-  The cosine decay is as accurate as the constant rate and may be marginally better (single-seed
-  d -0.0072 and -0.0076), but the experiment cannot tell it from no change in the seed spread (R
-  0.921 and 1.176). A cut as large as the solar network's (R about 0.3 to 0.4) is ruled out for
-  CD, and a ratio between about 0.6 and 1 is not resolved. The control's seed spread sits mostly in
-  one refit (the within-refit standard deviation is 0.1128 at 2025-11 and 0.0206 at 2026-06 at the
-  six) and in one or two Primaries within it, so each ratio reads a few heavy cells and the plan's
-  76 degrees of freedom overstate the information. The constant 1.25e-4 rate left stage-1 validation
+  The cosine decay is as accurate as the constant rate and may be marginally better (single-seed d
+  -0.0072 and -0.0076), but the experiment cannot tell it from no change in the seed spread (R 0.921
+  and 1.176). A cut as large as the solar neural network's (R about 0.3 to 0.4) is ruled out for CD,
+  and a ratio between about 0.6 and 1 is not resolved. The control's seed spread sits mostly in one
+  refit (the within-refit standard deviation is 0.1128 at 2025-11 and 0.0206 at 2026-06 at the six)
+  and in one or two Primaries within it, so each ratio reads a few heavy cells and the plan's 76
+  degrees of freedom overstate the information. The constant 1.25e-4 rate left stage-1 validation
   loss 0.037 to 0.038 nats above the control's and raised CRPS at the 2025-11 refit by 0.1318 points
-  at the eight, in every seed. Seeds 0 to 2, the three that production serves, are a lucky draw for
-  the control: on them CD and LQ are worse by 0.0085 and 0.0293 at the six, while over random
-  3-seed subsets they are 0.0022 and 0.0017 better. Stages 2 and 3 carry 9% of the control's seed
-  variance at the six and 40% at the eight (arm PF), so a pre-training change can only shrink part
-  of the spread at the eight.
+  at the eight, in every seed. Seeds 0 to 2, the three seeds production serves, are a lucky draw for
+  the control: on seeds 0 to 2 CD and LQ are worse by 0.0085 and 0.0293 at the six, while over
+  random 3-seed subsets CD and LQ are 0.0022 and 0.0017 better. Stages 2 and 3 carry 9% of the
+  control's seed variance at the six and 40% at the eight (arm PF), so a pre-training change can
+  only shrink part of the spread at the eight.
 take_home_message: >-
-  Changing the learning rate used to pre-train the demand network did not make copies retrained from
-  different random starts agree more closely, and it moved the forecast error by no more than about
-  0.03 percentage points of a substation's capacity for the cosine decay, while the lower constant
-  rate could not be shown harmless at the eight MVA-only substations. The experiment rules out a cut
-  in the disagreement as large as the solar network's but cannot see a smaller cut, because most of
-  the disagreement sits in one retraining month and one or two substations. Production keeps its
-  recipe.
+  Changing the learning rate used to pre-train the demand neural network did not measurably change
+  how closely copies retrained from different random starts agree, and it moved the forecast error
+  by no more than about 0.03 percentage points of a substation's capacity for the cosine decay,
+  while the lower constant rate could not be shown harmless at the eight substations metered only in
+  MVA. The experiment rules out, for the cosine decay, a cut in the disagreement as large as the
+  solar neural network's but cannot see a smaller cut, because most of the disagreement sits in one
+  retraining month and one or two substations. Production keeps its recipe.
 advice:
   - >-
-    Do not expect a pre-training learning-rate change to shrink the demand network's seed spread
-    as it did the solar network's: the cosine decay's ratio is 0.921 [0.664, 1.138] at the six and
-    1.176 [0.861, 1.965] at the eight (primary table, Figure 1).
+    Do not expect a pre-training learning-rate change to shrink the demand network's seed spread as
+    it did the solar network's: the cosine decay's ratio is 0.921 [0.664, 1.138] at the six and
+    1.176 [0.861, 1.965] at the eight (headline-contrasts table, Figure 1).
   - >-
     Lead with the expected 3-seed served CRPS, the mean over random 3-seed subsets, and label seeds
     0 to 2 as one draw: on seeds 0 to 2 the cosine decay is 0.0085 worse at the six, and over random
-    subsets it is 0.0022 better (served-CRPS table, Check on seeds 0 to 2).
+    subsets it is 0.0022 better (absolute-scores table; audit finding 6).
   - >-
     Add refit months before adding seeds when measuring a seed spread: the control's within-refit
-    standard deviation is 0.1128 at 2025-11 and 0.0206 at 2026-06 at the six, so a few cells decide
-    each ratio, and a 40-seed top-up of about 8 GPU-process-hours would very likely stay
-    inconclusive (Checks, the concentration of the spread).
+    standard deviation is 0.1128 at 2025-11 and 0.0206 at 2026-06 at the six, so a few
+    seed-Primary-refit cells decide each ratio, and a 40-seed top-up of about 8 GPU-process-hours
+    would very likely stay inconclusive (Checks, the concentration of the spread).
   - >-
     Do not lower the constant pre-training rate to 1.25e-4: stage-1 validation loss is 0.037 to
     0.038 nats above the control's, and CRPS at the 2025-11 refit is 0.1318 points worse at the
@@ -172,16 +173,19 @@ advice:
 production_status: not-for-production
 adopted_in: none
 ---
-**Changing the learning rate used to pre-train the demand network did not measurably change how much
-retrained copies of the network disagree. The cosine decay changed the forecast error by no more
-than about 0.03 points of capacity either way, and the lower constant rate could not be shown
-harmless at the eight MVA-only Primaries.** A point of capacity is 1% of a Primary substation's
-effective capacity. The experiment rules out a cut in the disagreement as large as the one that the
-same change gave the solar network in [experiment
-746](../00746-solar-seed-spread-training-settings/result.md), where the ratio of the spread to the
-control's was about 0.3 to 0.4. The experiment cannot resolve a ratio between about 0.6 and 1,
-because most of the control's disagreement sits in one retraining month and one or two substations.
-The verdict is `inconclusive`. Production keeps its recipe, and nothing changes now.
+**Changing the learning rate used to pre-train Primary substation neural net v1, the demand neural
+network production serves, did not measurably change how much retrained copies of that neural
+network disagree. A cosine decay of the rate from 5e-4 to 5e-6 changed the forecast error by no more
+than about 0.03 points of capacity either way, and a constant rate of 1.25e-4, a quarter of
+production's 5e-4, could not be shown harmless at the eight MVA-only Primaries.** A point of
+capacity is 1% of a Primary substation's effective capacity. The experiment rules out, for the
+cosine decay, a cut in the disagreement as large as the cut that the same change gave the solar
+neural network in [experiment 746](../00746-solar-seed-spread-training-settings/result.md), where
+the ratio of the spread to the spread of the unchanged recipe was about 0.3 to 0.4. The experiment
+cannot resolve a spread ratio between about 0.6 and 1 for the cosine decay, or between about 0.43
+and 1 for the lower constant rate at the six signed-MW Primaries, because most of the control's
+disagreement sits in one retraining month and one or two substations. The verdict is `inconclusive`.
+Production keeps its recipe, and nothing changes now.
 
 **We asked whether two learning-rate settings for the first training stage make retrained copies of
 Primary substation neural net v1 agree more closely, and forecast demand better.** Primary
@@ -195,31 +199,36 @@ from 5e-4 to 5e-6 over the same 60 epochs and keeps the last epoch, as the cosin
 [Loshchilov and Hutter (2017)](https://doi.org/10.48550/arXiv.1608.03983) does. Arm LQ holds the
 rate constant at 1.25e-4, a quarter of the control's.
 
-**We retrained each arm with 20 seeds at each of four monthly refits, measured the spread and the
+**We retrained each arm with 20 seeds at each of 4 monthly refits, measured the spread and the
 accuracy with intervals, and checked a fifth refit whose forecasts lie in the held-out period.** The
 accuracy measure is the continuous ranked probability score (CRPS), the error of a probabilistic
 forecast, in points of capacity, where a lower number is better. The spread measure is R, the ratio
 of an arm's seed standard deviation of single-seed CRPS to the control's, pooled over the four
-refits (a value below 1 means the copies agree more closely). The six signed-MW Primaries and the
-eight MVA-only Primaries are read separately, and the Method section defines every other term.
+refits (a value below 1 means the copies agree more closely). The six signed-MW Primaries are the
+Primaries that NGED meters in signed active power, in megawatts (MW), apart from D15 and D18, which
+are reported only. The eight MVA-only Primaries are metered only in apparent power, in
+megavolt-amperes (MVA). The two groups are read separately, and the Method section defines every
+other term.
 
-**The pre-registered verdict is `inconclusive`, by the last rule of the decision rule.** Arm CD is
-shown not worse than the control at both groups (the upper ends of the intervals of the change in
-single-seed CRPS d and of the change D20 in the 20-seed served CRPS are below +0.05 points of
-capacity), but it neither shrinks the spread (the upper ends of R's intervals are 1.138 and 1.965)
-nor improves CRPS (the upper ends of the intervals of d are above 0). Arm LQ is not shown not worse
-at the eight, because the upper ends of its intervals of d and D20 are +0.0927 and +0.1015. No arm
-is shown worse, and no interval of R lies above 1. The predicted verdict was `partly supported`
-through arm CD, with `inconclusive` about as likely.
+**The pre-registered verdict is `inconclusive`, by rule (e) of the pre-registered decision rule,
+which applies when no earlier rule does.** Arm CD is shown not worse than the control at both groups
+(the upper ends of the intervals of the change in single-seed CRPS d and of the change D20 in the
+20-seed served CRPS are below +0.05 points of capacity), but it neither shrinks the spread (the
+upper ends of R's intervals are 1.138 and 1.965) nor improves CRPS (the upper ends of the intervals
+of d are above 0). Arm LQ fails the not-worse test at the eight, because the upper ends of its
+intervals of d and D20 are +0.0927 and +0.1015. No arm is shown worse, and no interval of R lies
+above 1. The predicted verdict was `partly supported` through arm CD, with `inconclusive` about as
+likely.
 
 ## What the experiment rules out and what it cannot resolve
 
-- **Rules out:** a cut in the seed spread as large as the solar network's by the cosine decay. The
-  interval of R for CD reaches down only to 0.664 at the six and to 0.861 at the eight.
-- **Cannot resolve:** a spread ratio between about 0.6 and 1 for either arm, and a CRPS change
-  smaller than about 0.03 points of capacity at the six (and about 0.06 at the eight for LQ). The
-  plan's power statement said an observed R below about 0.75 would exclude 1, and LQ's R of 0.710 at
-  the six still has an upper end of 1.223.
+- **Rules out:** a cut in the seed spread by the cosine decay as large as the cut in the solar
+  neural network's seed spread. The interval of R for CD reaches down only to 0.664 at the six and
+  to 0.861 at the eight.
+- **Cannot resolve:** a spread ratio between about 0.6 and 1 for CD (about 0.43 and 1 for LQ at the
+  six), and a CRPS change smaller than about 0.03 points of capacity at the six (and about 0.06 at
+  the eight for LQ). The plan's power statement said an observed R below about 0.75 would exclude 1,
+  and LQ's R of 0.710 at the six still has an upper end of 1.223.
 - **Seeds 0 to 2 are a lucky draw for the control.** Production serves the mean of seeds 0, 1, and
   2. On those seeds the control's served CRPS is lower than CD's and LQ's at both groups. Over
   random 3-seed subsets, CD's expected served CRPS is lower than the control's at both groups, and
@@ -267,10 +276,10 @@ D (the same change as D20, here over 10 seeds):
 
 **Every arm's CRPS is about 2.8 to 2.9 points at the six and about 3.75 to 3.85 at the eight, and
 averaging more seeds lowers the score by far more than any arm changes it.** The table gives the
-mean CRPS over the held-in headline rows (about 447,000 half-hours at the six and about 596,000
-at the eight, from the report's 4.4711e+05 and 5.9614e+05), of a single seed, of the expected served
-forecast over random subsets of 3, 5, and 10 seeds from seeds 0 to 19, and of all 20 seeds. The
-"seeds 0 to 2" column is the served forecast the production bundle's three seeds give.
+mean CRPS over the held-in headline rows (447,109 half-hours at the six and 596,143 at the eight,
+from `per_arm.csv`), of a single seed, of the expected served forecast over random subsets of 3, 5,
+and 10 seeds from seeds 0 to 19, and of all 20 seeds. The "seeds 0 to 2" column is the served
+forecast the production bundle's three seeds give.
 
 | Group | Arm | 1 seed | Seeds 0 to 2 (one draw) | 3 seeds, expected | 5 seeds, expected | 10 seeds, expected | 20 seeds |
 |---|---|---|---|---|---|---|---|
@@ -282,12 +291,13 @@ forecast over random subsets of 3, 5, and 10 seeds from seeds 0 to 19, and of al
 | eight | LQ | 3.8643 | 3.7979 | 3.8059 | 3.7978 | 3.7836 | 3.7829 |
 
 **The normalised mean absolute error of the median forecast moves in the same direction as CRPS in
-every contrast.** For the single-seed mean at the six it is 5.2198 (C), 5.2108 (CD), and 5.2075
-(LQ), and at the eight 6.9297, 6.9171, and 6.9731. For the 20-seed served median it is 5.1175,
-5.1154, and 5.1202 at the six, and 6.7724, 6.7662, and 6.8340 at the eight (points of capacity).
+every contrast.** For the single-seed mean at the six the normalised MAE is 5.2198 (C), 5.2108 (CD),
+and 5.2075 (LQ), and at the eight 6.9297, 6.9171, and 6.9731. For the 20-seed served median the
+normalised MAE is 5.1175, 5.1154, and 5.1202 at the six, and 6.7724, 6.7662, and 6.8340 at the eight
+(points of capacity).
 
-**The seed spread of each arm, in points of capacity, is the root mean square over the four refits
-of the standard deviation across 20 seeds of single-seed CRPS.**
+**The seed spread of each arm, in points of capacity, is the root mean square over the 4 refits of
+the standard deviation across 20 seeds of single-seed CRPS.**
 
 | Group | Arm | Within-refit seed SD (root mean square over 4 refits) | The same, pooled over refits as experiment 746 did | Root-mean-square seed SD of q50 |
 |---|---|---|---|---|
@@ -322,9 +332,10 @@ rows. The control's within-refit seed standard deviation at the six is 0.1128, 0
 
 **Figure 3 shows the 20 seeds' medians on one winter day and one summer day at one signed-MW
 Primary, and the seeds agree closely in every arm.** The Primaries labelled D9 (winter) and D5
-(summer) and the days were chosen from arm C alone, as the one whose day-ahead CRPS is closest to
-the median, so the choice cannot favour an arm. The width of each fan is the seed disagreement. A
-difference in width between arms is hard to see by eye.
+(summer) and the days were chosen from arm C alone, as the Primary-and-day pair whose day-ahead CRPS
+is closest to the median day-ahead CRPS of all such pairs, so the choice cannot favour an arm. The
+width of each fan is the seed disagreement. A difference in width between arms is hard to see by
+eye.
 
 ![Figure 4: the day-ahead forecast of the 20-seed average of each arm, with the observed power.](day_ahead.svg)
 
@@ -350,14 +361,15 @@ about a third of the standard deviation at the eight.** Arm PF (descriptive) sta
 arm C's seed-0 pre-trained weights, so its spread is what stages 2 and 3 add alone. Over seeds 0 to
 9 at 2025-11 and 2026-04, the PF standard deviation is 0.0295 at the six against 0.0977 for arm C
 (ratio 0.302, so stages 2 and 3 carry 0.091 of the variance), and 0.0792 against 0.1247 at the eight
-(ratio 0.635, so they carry 0.403).
+(ratio 0.635, so stages 2 and 3 carry 0.403).
 
 ![Figure 8: training and validation loss per epoch, by stage.](losses.svg)
 
-**Figure 8 shows the training and validation loss of stages 1 to 3 for arms C, CD, and LQ.** The
-orange dot marks the epoch kept. Arm C keeps an epoch near the 60-epoch cap in stage 1, arm CD
-ends on the last epoch by design, and arm LQ's validation loss is still falling at epoch 60. In
-stage 3 the validation loss is lowest within the first few epochs.
+**Figure 8 shows the training and validation loss per epoch, stages 1 to 3 for arms C and CD and
+stage 1 for arm LQ, for seeds 0 to 2 at the 2026-04 refit.** The orange dot marks the epoch kept.
+Arm C keeps an epoch near the 60-epoch cap in stage 1, arm CD ends on the last epoch by design, and
+arm LQ's validation loss is nearly flat by epoch 60 and runs all 60 epochs. In stage 3 the
+validation loss is lowest within the first few epochs.
 
 ## Tails, the median, and the slices
 
@@ -368,12 +380,12 @@ points of capacity.
 
 | Group | Arm | Below q01 | Below q05 | Above q95 | Above q99 | Pinball q01 | Pinball q05 | Pinball q95 | Pinball q99 |
 |---|---|---|---|---|---|---|---|---|---|
-| six | C | 2.01% | 7.94% | 93.54% | 98.51% | 0.1716 | 0.6340 | 0.7287 | 0.1931 |
-| six | CD | 2.04% | 7.88% | 93.71% | 98.54% | 0.1722 | 0.6341 | 0.7299 | 0.1940 |
-| six | LQ | 2.15% | 7.74% | 93.64% | 98.46% | 0.1747 | 0.6330 | 0.7336 | 0.1960 |
-| eight | C | 2.07% | 7.90% | 92.63% | 97.93% | 0.2185 | 0.8244 | 0.9738 | 0.2637 |
-| eight | CD | 2.17% | 8.02% | 92.87% | 98.08% | 0.2189 | 0.8275 | 0.9687 | 0.2594 |
-| eight | LQ | 2.44% | 8.39% | 93.12% | 98.19% | 0.2204 | 0.8346 | 0.9692 | 0.2598 |
+| six | C | 2.01% | 7.94% | 6.46% | 1.49% | 0.1716 | 0.6340 | 0.7287 | 0.1931 |
+| six | CD | 2.04% | 7.88% | 6.29% | 1.46% | 0.1722 | 0.6341 | 0.7299 | 0.1940 |
+| six | LQ | 2.15% | 7.74% | 6.36% | 1.54% | 0.1747 | 0.6330 | 0.7336 | 0.1960 |
+| eight | C | 2.07% | 7.90% | 7.37% | 2.07% | 0.2185 | 0.8244 | 0.9738 | 0.2637 |
+| eight | CD | 2.17% | 8.02% | 7.13% | 1.92% | 0.2189 | 0.8275 | 0.9687 | 0.2594 |
+| eight | LQ | 2.44% | 8.39% | 6.88% | 1.81% | 0.2204 | 0.8346 | 0.9692 | 0.2598 |
 
 **The avoidable-curtailment cost at the six signed-MW Primaries, from the 3-seed served forecast
 (seeds 0 to 2, a limit of 0.9 of the scaled capacity), is £539,892 for C, £576,811 for CD, and
@@ -385,10 +397,11 @@ one draw for the control (above), so it is descriptive.
 
 **Figure 9 shows that both candidate arms score lower on cold nights, with a larger change at the
 eight, and that the winter rows move less.** The winter rows are the valid times in local December
-to February (112,896 half-hours at the six and 150,528 at the eight). The cold-night rows are those
-with the sun more than 5 degrees below the horizon and an ERA5 temperature of 3 degrees Celsius or
-below (20,831 and 19,770 half-hours). The table gives the change against the control, in points of
-capacity (negative is better), for the mean single seed and for the 20-seed served forecast.
+to February (112,896 half-hours at the six and 150,528 at the eight). The cold-night rows are the
+half-hours with the sun more than 5 degrees below the horizon and an ERA5 temperature of 3 degrees
+Celsius or below (20,831 and 19,770 half-hours). The table gives the change against the control, in
+points of capacity (negative is better), for the mean single seed and for the 20-seed served
+forecast.
 
 | Group | Rows | CD single seed | CD served | LQ single seed | LQ served |
 |---|---|---|---|---|---|
@@ -407,9 +420,9 @@ the eight is +0.0603 at leads of 0 to 1 days, +0.0554 at 1 to 3 days, +0.0377 at
 **Figure 10 shows that no arm changes the step at the edges of the forecast windows by more than
 0.024 points of capacity.** The step statistic, from experiment 745, measures the extra kink in q50
 at the clock times where the ensemble weather forecast's 3-hour steps (up to 144 hours after the
-run) or 6-hour steps begin and end, beyond the kink at control clock times in between. A window of 3
-hours or 6 hours is one such step. The pre-registered bound was 0.05 points. The largest difference
-from arm C is 0.0233 (LQ, mean over single seeds, 6-hour windows at the eight).
+run) or 6-hour steps begin and end, beyond the kink at the clock times in between, which are not
+step edges. Each 3-hour or 6-hour step is one window. The pre-registered bound was 0.05 points. The
+largest difference from arm C is 0.0233 (LQ, mean over single seeds, 6-hour windows at the eight).
 
 ## Checks
 
@@ -421,19 +434,21 @@ from arm C is 0.0233 (LQ, mean over single seeds, 6-hour windows at the eight).
 - **Error of the median beside the quantile-score contrasts.** The normalised MAE of the median
   moves in the same direction as CRPS in every contrast, for example CD at the six -0.0090 for the
   single-seed mean (5.2108 against 5.2198) beside CRPS -0.0072, and LQ at the eight +0.0434 (6.9731
-  against 6.9297) beside +0.0141. Trigger 3 did not fire.
+  against 6.9297) beside +0.0141. The audit trigger for a quantile score and a median error that
+  disagree did not fire.
 - **Replay gate (disclosed in Deviations).** The gate failed on the quantile tolerance only, so arm
   C refitted seeds 0 to 2 at all four held-in refits, and the refitted control reproduces experiment
-  704's printed 3-seed served CRPS (2.8540 and 3.7693).
+  704's stored 3-seed served CRPS (`score/scores_long.csv` of experiment 704: 2.8540 and 3.7693).
 - **Dropped half-hours.** The contract rows without cleaned truth were 0 (0.00%), 29 (0.01%), 811
   (0.25%), and 196 (0.08%) at the four refits, and 40,320, 37,632, 40,320, and 30,912 rows of D15
   and D18, which are reported only, were left out of the headline rows.
 - **Stage-1 validation loss against the prediction.** The plan predicted that CD's last-epoch loss
-  would lie 0.002 to 0.010 nats below the control's best-epoch loss. It lies 0.0074 to 0.0106 above
-  (for example 0.25496 against 0.24760 at 2025-11), yet CD's CRPS is equal or slightly better. LQ's
-  best-epoch loss is 0.037 to 0.038 nats above the control's at the four held-in refits, against a
-  predicted 0.01 to 0.03. The control's last epoch is 0.00282 to 0.00350 nats worse than its best at
-  the held-in refits.
+  would lie 0.002 to 0.010 nats below the control's best-epoch loss. CD's last-epoch loss lies
+  0.0074 to 0.0087 nats above the control's at the four held-in refits (0.0106 at the held-out
+  2026-08 refit; for example 0.25496 against 0.24760 at 2025-11), yet CD's CRPS is equal or slightly
+  better. LQ's best-epoch loss is 0.037 to 0.038 nats above the control's at the four held-in
+  refits, against a predicted 0.01 to 0.03. The control's last epoch is 0.00282 to 0.00350 nats
+  worse than its best at the held-in refits.
 - **Arm PF.** The ratios 0.302 and 0.635 lie inside the predicted 0.2 to 0.7, so most of the spread
   sits in pre-training at the six, and 40% of the variance sits in stages 2 and 3 at the eight.
 - **Pairing of the arms' seeds.** The plan assumed no gain from pairing, after a correlation of
@@ -444,8 +459,8 @@ from arm C is 0.0233 (LQ, mean over single seeds, 6-hour windows at the eight).
   that also resamples days disagree. The audit finds that the day-block part of the resample adds
   the width.
 - **Leave-one-Primary-out.** R crosses 1 in all four arm-and-group cells when one Primary is left
-  out. For CD at the six, R rises from 0.921 to 1.012 and to 1.050 when D10 or D11 is left out in
-  turn. For CD at the eight, R falls from 1.176 to 0.794 with D22 left out. For LQ at the six, R
+  out. For CD at the six, R rises from 0.921 to 1.050 with D10 left out and to 1.012 with D11 left
+  out. For CD at the eight, R falls from 1.176 to 0.794 with D22 left out. For LQ at the six, R
   rises from 0.710 to 1.139 with D10 left out. The checks report prints Primaries by position, and
   the D labels here come from the audit.
 - **Interval method.** The 14-day-block BCa intervals and the percentile intervals agree with the
@@ -456,8 +471,8 @@ from arm C is 0.0233 (LQ, mean over single seeds, 6-hour windows at the eight).
   audit traces this to the Primary labelled D14: 58% of its observed half-hours lie below q01 and
   the median bias is -8.8 points of capacity, every week from 2026-07-27 to 2026-09-14, which
   suggests a change of level or configuration after the training window. The break is shared by
-  every arm, so no contrast moves, and the held-out six-group readout is dominated by it. It is a
-  check and not a contrast.
+  every arm, so no contrast moves, and the held-out six-group readout is dominated by the D14 break.
+  The D14 tail is a check, not a contrast.
 
 ### Triggers and the audit
 
@@ -468,8 +483,8 @@ triggers: the control did not fail (no); the result contradicts its prediction (
 the eight is 1.176 against a predicted 0.45 to 1.0, and CD's stage-1 loss moved the wrong way); the
 quantile score and the median error disagree (no); a leave-one-Primary-out sign flips (yes, above);
 a nested arm beats its container (does not apply); the interval widths differ from a sister
-experiment (partly, in line with experiment 746 but 1.7 to 1.9 times the plan's power statement); a
-later design depends on the result (low). Findings and triage:
+experiment (partly, in line with experiment 746 but 1.7 to 1.9 times as wide as the plan's power
+statement assumed); a later design depends on the result (low). Findings and triage:
 
 - **1, the concentration of the spread (accepted, written up).** The 2025-11 refit carries 71% (six)
   and 67% (eight) of the control's pooled seed variance, and leaving it out moves LQ's R at the six
@@ -484,11 +499,14 @@ later design depends on the result (low). Findings and triage:
 - **5, LQ's refit-level d of +0.1318 at the eight and 2025-11 (accepted).** The shift is common to
   every seed: the median difference is +0.130, and removing the worst seed leaves +0.116. The shift
   comes from D4 (+0.60 points, in every seed) and D19 (+0.45), while LQ is better at D2, D8, and
-  D21. More seeds would not remove the shift, and it is why LQ is not shown not worse at the eight.
-- **6, seeds 0 to 2 are a lucky draw (accepted, now leads the absolute-scores table).** On seeds 0
-  to 2, CD is worse than C by +0.0085 (six) and +0.0271 (eight) and LQ by +0.0293 and +0.0286. Over
-  random 3-seed subsets CD's change is -0.0022 and -0.0042, and LQ's is -0.0017 and +0.0213.
-- **7, the held-out D14 tail (accepted, in Checks).** Flagged to the manager.
+  D21. More seeds would not remove the shift, and the shift is why LQ fails the not-worse test at
+  the eight.
+- **6, seeds 0 to 2 are a lucky draw (accepted; the absolute-scores table labels seeds 0 to 2 as one
+  draw).** On seeds 0 to 2, CD is worse than C by +0.0085 (six) and +0.0271 (eight) and LQ by
+  +0.0293 and +0.0286. Over random 3-seed subsets CD's change is -0.0022 and -0.0042, and LQ's is
+  -0.0017 and +0.0213.
+- **7, the held-out D14 tail (accepted, in Checks).** The audit flagged the D14 tail to the ML
+  experiment manager.
 - **8, the replay gate (accepted as a nit).** Seed 1's largest quantile difference was 1.06e-3 of
   capacity against 5e-4, and its CRPS difference 7.8e-6 points against 1e-4. No contrast depends on
   the stored files.
@@ -568,8 +586,8 @@ the architecture, stages 2 and 3, the seed count, the bundle format, and product
 - **Headline rows:** the half-hours with valid time before 2026-07-01 forecast by the four held-in
   refits, from the daily 12:00 UTC contract origins of each refit's month, at 672 half-hours of lead
   (14 days). The six signed-MW and the eight MVA-only Primaries are read separately. D15 and D18 are
-  reported only. The row set is `backtest_year_2025_11_to_2026_10_daily_12utc`, with about
-  447,000 and 596,000 rows at the two groups.
+  reported only. The row set is `backtest_year_2025_11_to_2026_10_daily_12utc`, with 447,109 and
+  596,143 rows at the two groups.
 - **Metrics:** CRPS as the mean 11-level quantile score, in points of capacity, per seed and per
   refit; R, the square root of the mean over the 4 refits of the across-seed variance (ddof 1) of
   single-seed CRPS, arm over control; d, the change in mean single-seed CRPS; D20, the change in the
@@ -591,7 +609,7 @@ the architecture, stages 2 and 3, the seed count, the bundle format, and product
 - **References:** climatology and the manual heuristic of experiment 704's scorer.
 - **Not reported:** the four load-shift scenarios, because no arm changes the injected shifts or the
   lag inputs. The few-fold screen was not run, because the four held-in refits are already the
-  cheapest set that has a stored control.
+  smallest set of refits that has a stored control.
 
 ### Reviews
 
@@ -614,7 +632,7 @@ the architecture, stages 2 and 3, the seed count, the bundle format, and product
 - **The GPU stop line was raised from 10.5 to 14 hours.** The measured stage-1 time was 101 seconds
   per seed, against 77 seconds in experiment 704, and the smoke review flagged the estimate. The run
   used 12.37 GPU-process-hours.
-- **Twenty seeds per arm.** The manager declined the brief's 40 seeds.
+- **Twenty seeds per arm.** The ML experiment manager declined the brief's 40 seeds.
 - **The 2026-08 refit is a held-out readout.** All its scored valid times lie after 2026-07-01, so
   its numbers carry the label "held-out", use 95% intervals, and inform no choice.
 - **One phases script bug was found and fixed before the fits.** The chain put every experiment
