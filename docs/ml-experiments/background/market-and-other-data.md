@@ -98,5 +98,8 @@ docs).
   availability](../data-processing.md#timestamps-and-availability)).
 - **Weekday evenings, high half-hourly prices, and D8's own demand peak coincide, so the engine's
   running cannot be tied to the price alone** (exp 697; D8 and 3 host Primaries; provisional).
+- **PV_Live's `pv_live_gsp` file for both grid supply points misses 4 half-hours in the 730 days
+  before 2026-05 and 7 in the 730 days before 2026-06, and has none missing for earlier folds.**
+  The check lists counts, not times (exp 756; 2 supply points, 8 folds; provisional).
 
-Last checked against experiment 755.
+Last checked against experiment 756.
