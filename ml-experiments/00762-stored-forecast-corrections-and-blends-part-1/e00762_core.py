@@ -60,8 +60,6 @@ U_GRID: Final[np.ndarray] = np.round(np.arange(0.0, 0.5001, 0.1), 1)
 N_LEAD_DAYS: Final[int] = 14
 U_ZERO_DAYS: Final[int] = 3
 """Lead days 0 to 2 keep u = 0."""
-LAST_PARTNERED_DAY: Final[int] = 12
-"""The previous origin's window ends 312 hours after the origin, so lead day 13 has no partner."""
 Carry = tuple[int, np.ndarray, np.ndarray]
 """The last window of an earlier month: its origin, its valid times, and its quantiles."""
 
@@ -293,22 +291,24 @@ def fit_u(
 ) -> np.ndarray:
     """Return the weight on the previous origin's forecast for each of the 14 lead days.
 
-    Lead days 0 to 2 are fixed at 0. Lead days 3 to 12 take the `U_GRID` value that minimises CRPS
-    on earlier rows of that lead day that have a partner. Lead day 13 has no partner, so its value
-    repeats lead day 12's and only shapes the interpolation.
+    Lead days 0 to 2 are fixed at 0. Lead days 3 to 13 take the `U_GRID` value that minimises CRPS
+    on earlier rows of that lead day that have a partner. If lead day 13 has fewer than
+    `MIN_FIT_ROWS` such rows (the case for windows cut at 672 half-hours, whose partners end at lead
+    312 hours), its value repeats lead day 12's.
     """
     u = np.zeros(N_LEAD_DAYS)
     day = np.floor(lead_h / 24.0).astype(int)
     usable = has & np.isfinite(y) & (valid_us < cutoff_us)
-    for k in range(U_ZERO_DAYS, LAST_PARTNERED_DAY + 1):
+    for k in range(U_ZERO_DAYS, N_LEAD_DAYS):
         rows = usable & (day == k)
         if rows.sum() < MIN_FIT_ROWS:
+            if k == N_LEAD_DAYS - 1:
+                u[k] = u[k - 1]
             continue
         scores = [
             base.crps13(q=(1.0 - v) * q[rows] + v * partner[rows], y=y[rows]).mean() for v in U_GRID
         ]
         u[k] = U_GRID[int(np.argmin(scores))]
-    u[N_LEAD_DAYS - 1] = u[LAST_PARTNERED_DAY]
     return u
 
 

@@ -86,6 +86,22 @@ class T1Params:
     fitted: bool
     """False if there were too few rows and the pair is the identity (1, 0)."""
 
+    def at_bound(self) -> dict[str, bool]:
+        """Return whether the fitted factor and shift sit on an edge of their search range.
+
+        An unfitted pair (the identity) is not at a bound. A pair on an edge may be the edge of the
+        range, not the optimum, and the page says so.
+        """
+        if not self.fitted:
+            return {"factor_at_bound": False, "shift_at_bound": False}
+        tolerance = 1e-9
+        return {
+            "factor_at_bound": any(abs(self.factor - edge) < tolerance for edge in FACTOR_RANGE),
+            "shift_at_bound": any(
+                abs(self.shift - edge) < tolerance for edge in SHIFT_RANGE_POINTS
+            ),
+        }
+
 
 @dataclass
 class ColdRows:
@@ -399,7 +415,8 @@ def block_interval(
 ) -> tuple[float, float, float]:
     """Return the pooled mean and its percentile interval from resampling blocks within each refit.
 
-    Each resample draws, at every refit, as many blocks with replacement as the refit has, and the
+    The blocks are the 7-day origin blocks of experiment 754 (`e00754_common.BLOCK_DAYS`). Each
+    resample draws, at every refit, as many blocks with replacement as the refit has, and the
     statistic is the pooled sum over the pooled row count. `level` is two-sided, in percent. The
     interval is NaN where a resample holds no rows.
     """

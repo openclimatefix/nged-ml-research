@@ -18,8 +18,9 @@ truth, the forecast temperature, and the T2 shifts) into a pack file of the refi
 **Stage `score`** reads the packs only. It fits T1 walk-forward (refit k on the refits before k;
 2025-11 is fit-only), runs the perturbation checks and the reproduction gate against experiment
 754's stored summaries, scores P0, T1, and T2 at the development refits, and prints and writes the
-readouts K1 and K2 for both groups, each refit alone, the q01 coverage on cold nights, 7-day
-origin-block intervals, and the leave-one-refit-out cross-fit (labelled not walk-forward):
+readouts K1 and K2 for both groups, each refit alone, the share of readings below the q01 forecast
+on cold nights, intervals from 7-day origin blocks (`e00754_common.BLOCK_DAYS`; the plan page says
+5-day blocks), and the leave-one-refit-out cross-fit (labelled not walk-forward):
 
     python e00762_primary_run.py score
 
@@ -34,13 +35,13 @@ Run with `DATA_PATH_INTERNAL` set and the folders of `pythonpath_folders.txt` of
 
 import argparse
 import json
-import subprocess
 import sys
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Final
 
 import e00754_common as paths  # ty: ignore[unresolved-import]
+import e00762_gate as gate
 import e00762_primary_calib as calib
 import e00762_primary_inputs as inputs
 import numpy as np
@@ -60,22 +61,18 @@ GATE_RELATIVE_TOLERANCE: Final[float] = 1e-3
 
 
 def require_marker(*, marker: Path | None) -> None:
-    """Raise unless `marker` holds the hash of a commit that is an ancestor of HEAD."""
-    if marker is None or not marker.is_file():
-        msg = "the held-out refit needs --marker FILE holding the development-verdict commit hash"
-        raise PermissionError(msg)
-    commit = marker.read_text().strip()
-    if len(commit) != 40 or any(c not in "0123456789abcdef" for c in commit):
-        msg = f"{marker} must hold one 40-character commit hash, not {commit!r}"
-        raise PermissionError(msg)
-    ancestor = subprocess.run(
-        ["git", "merge-base", "--is-ancestor", commit, "HEAD"],
-        check=False,
-        capture_output=True,
-    )
-    if ancestor.returncode != 0:
-        msg = f"commit {commit} from {marker} is not an ancestor of HEAD"
-        raise PermissionError(msg)
+    """Raise `PermissionError` unless the marker passes `e00762_gate.require_marker_commit`.
+
+    The development report that must exist is the development readouts table.
+    """
+    try:
+        gate.require_marker_commit(
+            marker=marker,
+            code_dir=Path(__file__).resolve().parent,
+            report_file=inputs.REPORT_DIR / "readouts_development.csv",
+        )
+    except gate.GateError as error:
+        raise PermissionError(str(error)) from error
 
 
 def seeds_for(*, refit: str, limit: int | None) -> list[int]:
@@ -141,6 +138,9 @@ def prepare(*, refits: Sequence[str], seed_limit: int | None, marker: Path | Non
             outcome_cold=outcome,
             t2_shift=shift,
         )
+        if np.isnan(temperature).any():
+            msg = f"{info.refit}: some rows have no ensemble-mean forecast temperature"
+            raise ValueError(msg)
         path = inputs.save_pack(pack=pack)
         print(
             f"pack {info.refit}: {len(seeds)} seeds, {len(series):,} rows, {crossed} crossed rows, "
@@ -150,9 +150,6 @@ def prepare(*, refits: Sequence[str], seed_limit: int | None, marker: Path | Non
             f"{int(outcome.sum()):,} outcome-cold rows -> {path}",
             flush=True,
         )
-        if np.isnan(temperature).any():
-            msg = f"{info.refit}: some rows have no ensemble-mean forecast temperature"
-            raise ValueError(msg)
 
 
 # ------------------------------------------------------------------------------ score
@@ -274,7 +271,11 @@ def readout_rows(
     forecasts: dict[str, np.ndarray],
     resamples: int,
 ) -> list[dict[str, object]]:
-    """Return the readout rows of a variant against P0: per group, stratum, and refit and pooled."""
+    """Return the readout rows of a variant against P0: per group, stratum, and refit and pooled.
+
+    The interval resamples the 7-day origin blocks of each refit. `below_q01_*` is the share of
+    readings below the q01 forecast of P0 and of the variant (about 0.01 if q01 is calibrated).
+    """
     rows: list[dict[str, object]] = []
     for g, group_name in enumerate(GROUP_NAMES):
         for stratum in STRATA:
@@ -315,8 +316,8 @@ def readout_rows(
                         "crps_change": point,
                         "low": low,
                         "high": high,
-                        "q01_coverage_p0": cover["P0"][0] / max(cover["P0"][1], 1.0),
-                        "q01_coverage_new": cover[variant][0] / max(cover[variant][1], 1.0),
+                        "below_q01_p0": cover["P0"][0] / max(cover["P0"][1], 1.0),
+                        "below_q01_new": cover[variant][0] / max(cover[variant][1], 1.0),
                     }
                 )
     return rows
@@ -441,6 +442,7 @@ def write_outputs(
             "shift_points": p.shift,
             "fit_rows": p.rows,
             "fitted": p.fitted,
+            **p.at_bound(),
         }
         for label, source in (
             ("walk-forward", params),

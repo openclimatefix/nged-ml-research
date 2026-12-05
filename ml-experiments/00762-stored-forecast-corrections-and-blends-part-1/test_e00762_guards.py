@@ -6,6 +6,8 @@ from pathlib import Path
 import e00761_core as base  # ty: ignore[unresolved-import]
 import e00762_checks as checks
 import e00762_core as core
+import e00762_gate as gate
+import e00762_gsp_report as report
 import e00762_gsp_run as run
 import numpy as np
 import pytest
@@ -189,9 +191,39 @@ def test_fit_u_keeps_days_zero_to_two_at_zero_and_chooses_an_informative_partner
         q=q, partner=partner, has=has, y=y, lead_h=lead, valid_us=np.arange(n), cutoff_us=n
     )
     assert (u[:3] == 0).all()
-    assert u[3:13].mean() > 0.3
-    assert u[13] == u[12]
+    assert u[3:].mean() > 0.3
+    assert u[13] > 0
     assert u.max() <= 0.5
+
+
+def test_fit_u_repeats_day_12_for_a_last_day_without_partners() -> None:
+    generator = np.random.default_rng(3)
+    n = 20_000
+    lead = generator.uniform(0, 312, n)
+    y = generator.normal(0.3, 0.05, n)
+    spread = np.linspace(-1, 1, 13)[None, :] * 0.05
+    q = (y + generator.normal(0, 0.1, n))[:, None] + spread
+    partner = (y + generator.normal(0, 0.1, n))[:, None] + spread
+    u = core.fit_u(
+        q=q, partner=partner, has=np.ones(n, dtype=bool), y=y, lead_h=lead,
+        valid_us=np.arange(n), cutoff_us=n,
+    )  # fmt: skip
+    assert u[13] == u[12]
+    assert u[12] > 0
+
+
+def test_partner_rows_of_uncut_windows_reach_lead_day_13() -> None:
+    longer = base.WINDOW + 12
+    origin, valid, q = _windows(origins=3, window=longer)
+    partner, has = core.partner_rows(origin_us=origin, valid_us=valid, q=q)
+    second = origin == core.DAY_US
+    lead_h = (valid - origin) / core.HOUR_US
+    assert has[second].sum() == longer - 48
+    assert np.array_equal(has[second], lead_h[second] < 336 + 6 - 24)
+    assert (lead_h[second][has[second]] >= 312).any()
+    assert np.array_equal(
+        partner[second][has[second]][:, 0], valid[second][has[second]].astype(float)
+    )
 
 
 def test_u_at_is_zero_through_lead_day_two_and_continuous() -> None:
@@ -218,6 +250,65 @@ def test_issue_changes_are_in_points_of_capacity() -> None:
     partner[:, core.Q50] = 0.01
     has = np.array([True, False, True])
     assert np.allclose(core.issue_changes(q=q, partner=partner, has=has), [1.0, 1.0])
+
+
+def test_test_verdicts_follow_the_plans_rows() -> None:
+    def verdict(**kwargs: object) -> tuple[str, str]:
+        args = {
+            "gates_ok": True, "reading": "gain", "e2_ok": True, "sealed_point": -0.02,
+            "collapsed_": False, "has_sealed_readout": True,
+        }  # fmt: skip
+        return report.test_verdict(**{**args, **kwargs})  # ty: ignore[invalid-argument-type]
+
+    assert verdict() == ("supported", "supported")
+    assert verdict(sealed_point=None) == ("pending", "development: gain")
+    assert verdict(sealed_point=0.01) == ("partly supported", "partly supported")
+    assert verdict(reading="small gain", sealed_point=None) == (
+        "partly supported", "partly supported",
+    )  # fmt: skip
+    assert verdict(e2_ok=False, sealed_point=None)[0] == "partly supported"
+    assert verdict(has_sealed_readout=False, sealed_point=None) == (
+        "partly supported", "supported, unconfirmed, no port",
+    )  # fmt: skip
+    assert verdict(reading="no gain")[0] == "not supported"
+    assert verdict(collapsed_=True, has_sealed_readout=False)[0] == "not supported"
+    assert verdict(gates_ok=False, reading="harm")[0] == "invalid"
+
+
+def test_the_experiment_verdict_is_pending_while_a_test_is_pending() -> None:
+    pending = {
+        "test_1": ("pending", "development: gain"),
+        "test_2": ("partly supported", "supported, unconfirmed, no port"),
+        "test_4": ("supported", "supported"),
+    }
+    assert report.experiment_verdict(verdicts=pending) == "pending"
+    done = {**pending, "test_1": ("supported", "supported")}
+    assert report.experiment_verdict(verdicts=done) == "supported"
+    invalid = {**pending, "test_4": ("invalid", "invalid")}
+    assert report.experiment_verdict(verdicts=invalid) == "invalid"
+
+
+def test_the_marker_gate_needs_an_ancestor_commit_a_report_and_a_written_up_plan(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    code_dir = Path(__file__).resolve().parent
+    head = gate.subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=code_dir, capture_output=True, text=True, check=True
+    ).stdout.strip()
+    marker = tmp_path / "marker.txt"
+    marker.write_text(f"{head} development verdict\n")
+    report_file = tmp_path / "verdict.json"
+    with pytest.raises(gate.GateError, match="does not exist"):
+        gate.require_marker_commit(marker=marker, code_dir=code_dir, report_file=report_file)
+    report_file.write_text("{}")
+    monkeypatch.setattr(gate, "result_text_at", lambda **_: "status: planned\n")
+    with pytest.raises(gate.GateError, match="planned"):
+        gate.require_marker_commit(marker=marker, code_dir=code_dir, report_file=report_file)
+    monkeypatch.setattr(gate, "result_text_at", lambda **_: "status: complete\n")
+    assert (
+        gate.require_marker_commit(marker=marker, code_dir=code_dir, report_file=report_file)
+        == head
+    )
 
 
 def test_the_sealed_block_refuses_without_a_valid_marker(tmp_path: Path) -> None:

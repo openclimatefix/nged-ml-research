@@ -47,7 +47,12 @@ TWO_GROUP_PAIRS: Final[frozenset[str]] = frozenset(
     {"B1-better", "B1-R_c", "M1st-R_c", "better-R_c"}
 )
 NO_JACKKNIFE_PAIRS: Final[frozenset[str]] = frozenset(
-    {"FLOOR_a-FLOOR_a_better", "FLOOR_c-FLOOR_c_better"}
+    {"FLOOR_a-FLOOR_a_better", "FLOOR_c-FLOOR_c_better", "M1st_D1-M1st"}
+)
+FLOOR_LABEL: Final[str] = (
+    "seed-split averaging floor (test 4): arm R seeds 0 to 4 blended with seeds 5 to 9 on test 2's "
+    "band grid of weights, on all of arm R's rows (not only the rows with a partner), "
+    "minus the better half"
 )
 
 
@@ -192,6 +197,7 @@ def test_verdict(
     e2_ok: bool | None,
     sealed_point: float | None,
     collapsed_: bool,
+    has_sealed_readout: bool,
 ) -> tuple[str, str]:
     """Return a test's verdict and its label, by the plan's first-row-that-applies rule.
 
@@ -201,22 +207,36 @@ def test_verdict(
         e2_ok: Whether E2 holds (None for tests that have no E2).
         sealed_point: The sealed block's point for the same contrast, or None if not run.
         collapsed_: Whether test 2's weight collapsed.
+        has_sealed_readout: Whether the test has a sealed readout (tests 1 and 4; test 2 has none).
+
+    Returns:
+        The verdict and its label. A test that would reach `supported` or `partly supported` by its
+        sealed sign, and whose sealed result is missing, returns `pending`.
     """
     if not gates_ok:
         return "invalid", "invalid"
     if collapsed_ or reading in ("no gain", "harm"):
+        # Row 4: the contrast reads "no gain" or "harm", or test 2 is labelled "collapsed".
         return "not supported", "not supported"
-    if reading == "gain" and e2_ok is not False and sealed_point is not None and sealed_point < 0:
-        return "supported", "supported"
-    if reading == "gain" and e2_ok is not False and sealed_point is None:
+    gain_holds = reading == "gain" and e2_ok is not False
+    if gain_holds and not has_sealed_readout:
         return "partly supported", "supported, unconfirmed, no port"
+    if gain_holds and sealed_point is None:
+        return "pending", "development: gain"
+    if gain_holds and sealed_point is not None and sealed_point < 0:
+        return "supported", "supported"
     return "partly supported", "partly supported"
 
 
 def experiment_verdict(*, verdicts: dict[str, tuple[str, str]]) -> str:
-    """Return the experiment's verdict from tests 1, 2, and 4 (test 3 never sets it)."""
+    """Return the experiment's verdict from tests 1, 2, and 4 (test 3 never sets it).
+
+    The verdict is `pending` while any test is pending (and no test is invalid).
+    """
     if any(v[0] == "invalid" for v in verdicts.values()):
         return "invalid"
+    if any(v[0] == "pending" for v in verdicts.values()):
+        return "pending"
     full = all(v[1] in ("supported", "supported, unconfirmed, no port") for v in verdicts.values())
     if full:
         return "supported"
@@ -260,6 +280,39 @@ def issue_table(*, issue: pl.DataFrame) -> pl.DataFrame:
             .with_columns(window=pl.lit(name))
         )
     return pl.concat(frames).sort(["universe", "series", "arm", "window"])
+
+
+TABLE_KEYS: Final[tuple[str, ...]] = (
+    "pair", "series", "window", "rows", "point", "lower", "upper", "months_negative", "n_blocks",
+)  # fmt: skip
+
+
+def flat_table(*, records: list[dict[str, Any]]) -> pl.DataFrame:
+    """Return the printable columns of contrast records (a missing field becomes null)."""
+    return pl.DataFrame(
+        [{k: r.get(k) for k in TABLE_KEYS} for r in records], infer_schema_length=None
+    )
+
+
+def floor_readouts(*, jack: pl.DataFrame) -> list[dict[str, Any]]:
+    """Return the seed-split averaging floor of test 4 per series and lead window."""
+    out = []
+    for series in run.SERIES:
+        for window in ("all", "E1", *core.BAND_NAMES):
+            result = contrast(
+                jack=jack, pair="FLOOR_a-FLOOR_a_better", window=window, series=series
+            )
+            out.append({"label": FLOOR_LABEL, **result})
+    return out
+
+
+def d1_m1_readouts(*, jack: pl.DataFrame) -> list[dict[str, Any]]:
+    """Return D1's recipe on M1-st (reported, not counted) per series and lead window."""
+    return [
+        contrast(jack=jack, pair="M1st_D1-M1st", window=window, series=series)
+        for series in run.SERIES
+        for window in ("all", "d7_14", *core.BAND_NAMES)
+    ]
 
 
 def plain_terms(*, jack: pl.DataFrame) -> pl.DataFrame:
@@ -326,14 +379,16 @@ def report() -> int:
         "test_1": test_verdict(
             gates_ok=ok, reading=readings["E1"], e2_ok=e2_ok,
             sealed_point=None if sealed is None else sealed["E1"], collapsed_=False,
+            has_sealed_readout=True,
         ),
         "test_2": test_verdict(
             gates_ok=ok, reading=readings["B1"], e2_ok=None, sealed_point=None,
-            collapsed_=collapse["collapsed"],
+            collapsed_=collapse["collapsed"], has_sealed_readout=False,
         ),
         "test_4": test_verdict(
             gates_ok=ok, reading=readings["D1"], e2_ok=None,
             sealed_point=None if sealed is None else sealed["D1"], collapsed_=False,
+            has_sealed_readout=True,
         ),
     }  # fmt: skip
     verdict = experiment_verdict(verdicts=verdicts)
@@ -344,6 +399,10 @@ def report() -> int:
     print(f"permutation null (series, E1): {json.dumps(nulls, indent=1)}")
     print(f"test 2 collapse: {json.dumps(collapse, indent=1)}")
     print(f"sealed points: {sealed}")
+    floor = floor_readouts(jack=jack)
+    print(f"{FLOOR_LABEL}:\n{flat_table(records=floor)}")
+    d1_m1 = d1_m1_readouts(jack=jack)
+    print(f"D1 on the stitched M1 (reported, not counted):\n{flat_table(records=d1_m1)}")
     print(arm_table(summary=summary))
     print(seam_table(seam=read_table(block="dev", name="seam")))
     print(issue_table(issue=read_table(block="dev", name="issue")))
@@ -363,6 +422,8 @@ def report() -> int:
                 "null": nulls,
                 "collapse": collapse,
                 "sealed_points": sealed,
+                "seed_split_averaging_floor": floor,
+                "d1_on_m1_stitched": d1_m1,
                 "test_verdicts": verdicts,
                 "verdict": verdict,
                 "gates_passed": ok,

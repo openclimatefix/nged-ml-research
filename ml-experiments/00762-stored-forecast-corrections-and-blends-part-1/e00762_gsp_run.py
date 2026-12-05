@@ -11,13 +11,29 @@ Two blocks, run by two invocations:
   tests, and the delete-one-seed refits that feed the jackknife. It never opens a later month.
 - `--block sealed` loads all 12 origin months, scores 2026-07 to 2026-10, and runs tests 1 and 4 on
   arm R only (the MSA stops at 2026-06). It refuses to run unless `--marker` names a file whose
-  first word is the hash of the commit that holds the development verdict, which must be an
-  ancestor of HEAD, and the development run's `gates.json` must say it passed.
+  first word is the hash of the commit that holds the development verdict (see `e00762_gate`: an
+  ancestor of HEAD, `scores_dev/verdict.json` present, the plan page at that commit no longer
+  `status: planned`), and the development run's `gates.json` must say it passed.
 
 Row set: the rows of experiment 750's `avg_all` losses (valid times with a cleaned reading). The
 reading is experiment 756's `scores/truth.parquet` `observed` on those rows; the scorer checks that
 it equals the reading that experiment 750's `avg_all` row implies (median minus `err` / 100) and
-records the gap in `gates.json`. Leads are measured from the 12:00 UTC stamp.
+records the gap in `gates.json`. Leads are measured from the 12:00 UTC stamp. The scored window
+of a row is the 672 half-hours from the stamp, as in experiment 750; test 4's partners come from
+the stored window before it cut, which runs from the stamp to 00:00 UTC on day d + 15, so the
+previous origin's forecast reaches lead 324 hours and lead day 13 has partners.
+
+**Readings as served.** The readings are experiment 750's cleaned readings. Experiment 750's
+cleaning flags (the `substation_zero` rule's exact zeros, the pointwise rules, and the upstream
+rules) were not audited for causality: a flag may have been set with knowledge of later readings.
+The corrections are not repeated with the readings as served, and only cleaned readings are used.
+
+Perturbation gates in `gates.json`: the synthetic checks (a) and (b) of `e00762_checks`, and a
+real-data check (b) at the last month of `--months`: readings from the month's first origin on and
+quantiles from its cutoff on are corrupted in every earlier month, the walk-forward states are run
+again from the first month, and every fitted number of that month (shift weights, u, blend weights,
+better member) must be bit-identical. A second run, which corrupts the 10 days before the cutoff
+instead, must change a fitted number (the power control).
 
 Writes under `$E762_ROOT` (default `$DATA_PATH_INTERNAL/ml-experiments/00762-.../`)
 `scores_{block}/`: `jack/`, `summary/`, `seam/`, `issue/`, `fits/`, and `null/` (one Parquet file
@@ -29,8 +45,6 @@ Usage: `python e00762_gsp_run.py --block dev [--months 2025-11 2025-12]`.
 import argparse
 import json
 import os
-import re
-import subprocess
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -40,6 +54,7 @@ import e00761_core as base  # ty: ignore[unresolved-import]
 import e00761_run as run761  # ty: ignore[unresolved-import]
 import e00762_checks as checks
 import e00762_core as core
+import e00762_gate as gate
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
@@ -76,6 +91,12 @@ READING_TOLERANCE: Final[float] = 1e-5
 CRPS_TOLERANCE: Final[float] = 1e-5
 """The largest per-row gap, in points of capacity, from experiment 750's `avg_all` CRPS."""
 MISSING_MARKER_EXIT: Final[int] = 5
+MIN_COMMON_SHARE: Final[float] = 0.95
+"""The least share of arm R's rows that arm R and M1 must both cover."""
+FIRST_ORIGIN_HOUR: Final[int] = 12
+SHADOW_POWER_DAYS: Final[int] = 10
+"""How many days before the cutoff the power control of the real-data check (b) corrupts."""
+GateError = gate.GateError
 WINDOWS: Final[dict[str, tuple[float, float]]] = {
     "all": (0.0, 1e9), **dict(zip(core.BAND_NAMES, core.BANDS_H, strict=True)),
     "E1": core.E1_WINDOW_H, "E2": core.E2_WINDOW_H,
@@ -89,14 +110,12 @@ PAIRS_COMMON: Final[tuple[tuple[str, str], ...]] = (
     ("B1", "better"), ("B1", "R_c"), ("M1st", "R_c"), ("better", "R_c"),
 )  # fmt: skip
 """Arm minus control on the rows that arm R and M1-st both cover."""
+PAIRS_M1_D1: Final[tuple[tuple[str, str], ...]] = (("M1st_D1", "M1st"),)
+"""D1's recipe on M1-st's own windows, on the rows with a previous-origin partner (uncounted)."""
 PAIRS_FLOOR: Final[tuple[tuple[str, str], ...]] = (
     ("FLOOR_a", "FLOOR_a_better"), ("FLOOR_c", "FLOOR_c_better"),
 )  # fmt: skip
 """The seed-split noise floors (full fit only)."""
-
-
-class GateError(RuntimeError):
-    """The sealed block was asked to run without a valid development marker."""
 
 
 @dataclass
@@ -110,11 +129,19 @@ class SeriesMonth:
         lead_h: Hours from the stamp to the valid time.
         y: The reading, NaN on rows outside experiment 750's row set.
         stack: Arm R's seeds, shape (10, rows, 13), float32.
+        origin_full_us: The stamp of each row of the window before it is cut (valid time from the
+            stamp to 00:00 UTC on day d + 15), the rows that test 4's partners are taken from.
+        valid_full_us: The valid time of each uncut row.
+        stack_full: Arm R's seeds on the uncut rows, shape (10, uncut rows, 13), float32.
+        window_rows: The positions in the uncut rows of the scored rows (672 per window).
         cutoff_us: 05:30 UTC on the month's first origin day; fits read only valid times before it.
         minute: The minute of the UTC day of each half-hour of the first window.
         common_r: Positions (in this series' rows) of the rows that arm R and M1 both cover.
         common_m: Matching positions in `stack_m`.
         stack_m: M1's 5 seeds for this series, shape (5, rows, 13), or None.
+        origin_m_us: The stamp of each row of `stack_m`.
+        valid_m_us: The valid time of each row of `stack_m`.
+        y_m: The reading on each row of `stack_m` (NaN outside the rows common to arm R).
     """
 
     series: int
@@ -123,19 +150,37 @@ class SeriesMonth:
     lead_h: np.ndarray
     y: np.ndarray
     stack: np.ndarray
+    origin_full_us: np.ndarray
+    valid_full_us: np.ndarray
+    stack_full: np.ndarray
+    window_rows: np.ndarray
     cutoff_us: int
     minute: np.ndarray
     common_r: np.ndarray | None = None
     common_m: np.ndarray | None = None
     stack_m: np.ndarray | None = None
+    origin_m_us: np.ndarray | None = None
+    valid_m_us: np.ndarray | None = None
+    y_m: np.ndarray | None = None
+
+
+def scored_window(*, keys: pl.DataFrame) -> np.ndarray:
+    """Return which uncut rows are in the 672 scored half-hours of their window."""
+    inside = (pl.col("valid_time") < pl.col("power_fcst_init_time") + pl.duration(days=14)).alias(
+        "inside"
+    )
+    return keys.select(inside)["inside"].to_numpy()
 
 
 def read_arm_r_month(*, month: str) -> tuple[pl.DataFrame, np.ndarray]:
-    """Read the 10 seeds of one month, cut to the 672 scored half-hours, origin stamped 12:00 UTC.
+    """Read the 10 seeds of one month, origin stamped 12:00 UTC, windows not cut at 14 days.
+
+    A window runs from its stamp to the last stored valid time (00:00 UTC on day d + 15). The 672
+    half-hours that experiment 750 scores are `scored_window`.
 
     Raises:
-        ValueError: If the seeds disagree on their keys, a quantile is not finite, or a window does
-            not hold 672 rows.
+        ValueError: If the seeds disagree on their keys, a quantile is not finite, or a scored
+            window does not hold 672 rows.
     """
     keys: pl.DataFrame | None = None
     stack = []
@@ -144,10 +189,7 @@ def read_arm_r_month(*, month: str) -> tuple[pl.DataFrame, np.ndarray]:
         frame = (
             pl.read_parquet(R_PREDS / f"{month}_s{seed}.parquet")
             .with_columns(pl.col("time_series_id").cast(pl.Int32), stamp=start)
-            .filter(
-                pl.col("valid_time") >= pl.col("stamp"),
-                pl.col("valid_time") < pl.col("stamp") + pl.duration(days=14),
-            )
+            .filter(pl.col("valid_time") >= pl.col("stamp"))
             .with_columns(power_fcst_init_time=pl.col("stamp"))
             .sort(KEYS)
         )
@@ -160,7 +202,11 @@ def read_arm_r_month(*, month: str) -> tuple[pl.DataFrame, np.ndarray]:
     if keys is None:
         msg = "no seed"
         raise ValueError(msg)
-    counts = keys.group_by(["time_series_id", "power_fcst_init_time"]).len()["len"]
+    counts = (
+        keys.filter(pl.Series(scored_window(keys=keys)))
+        .group_by(["time_series_id", "power_fcst_init_time"])
+        .len()["len"]
+    )
     array = np.stack(stack)
     if (counts != base.WINDOW).any() or not np.isfinite(array).all():
         msg = f"arm R {month}: a window is incomplete or a quantile is not finite"
@@ -220,38 +266,68 @@ def common_rows(*, keys_r: pl.DataFrame, keys_m: pl.DataFrame) -> tuple[np.ndarr
 def build_series_month(
     *,
     series: int,
-    keys: pl.DataFrame,
+    keys_full: pl.DataFrame,
     y: np.ndarray,
-    stack: np.ndarray,
+    stack_full: np.ndarray,
     msa: tuple[pl.DataFrame, np.ndarray] | None,
 ) -> SeriesMonth:
-    """Slice one series out of a month's arrays and attach the MSA rows that arm R shares."""
-    rows = np.flatnonzero((keys["time_series_id"] == series).to_numpy())
-    origin_us = keys["power_fcst_init_time"].dt.epoch("us").to_numpy()[rows]
-    valid_us = keys["valid_time"].dt.epoch("us").to_numpy()[rows]
-    if (valid_us % core.STEP_US).any():
+    """Slice one series out of a month's arrays and attach the MSA rows that arm R shares.
+
+    Args:
+        series: The series.
+        keys_full: The keys of the uncut rows of all series.
+        y: The reading of the scored rows of all series (in the order of the scored rows of
+            `keys_full`).
+        stack_full: Arm R's seeds on the uncut rows of all series.
+        msa: M1's keys and seeds for the month, or None.
+
+    Raises:
+        ValueError: If a valid time is off the half-hour grid, or arm R and M1 share fewer than
+            `MIN_COMMON_SHARE` of arm R's rows.
+    """
+    window = scored_window(keys=keys_full)
+    is_series = (keys_full["time_series_id"] == series).to_numpy()
+    rows_full = np.flatnonzero(is_series)
+    window_rows = np.flatnonzero(window[rows_full])
+    scored_index = np.cumsum(window) - 1
+    y_rows = y[scored_index[rows_full[window_rows]]]
+    origin_full_us = keys_full["power_fcst_init_time"].dt.epoch("us").to_numpy()[rows_full]
+    valid_full_us = keys_full["valid_time"].dt.epoch("us").to_numpy()[rows_full]
+    origin_us, valid_us = origin_full_us[window_rows], valid_full_us[window_rows]
+    if (valid_full_us % core.STEP_US).any():
         msg = "a valid time is not on the half-hour grid"
         raise ValueError(msg)
+    stack_series = stack_full[:, rows_full]
     minute = (valid_us[: base.WINDOW] // 60_000_000) % 1440
     sm = SeriesMonth(
         series=series,
         origin_us=origin_us,
         valid_us=valid_us,
         lead_h=core.lead_hours(origin_us=origin_us, valid_us=valid_us),
-        y=y[rows],
-        stack=stack[:, rows],
+        y=y_rows,
+        stack=stack_series[:, window_rows],
+        origin_full_us=origin_full_us,
+        valid_full_us=valid_full_us,
+        stack_full=stack_series,
+        window_rows=window_rows,
         cutoff_us=int(origin_us.min()) - core.ORIGIN_TO_CUT_US,
         minute=minute,
     )
     if msa is not None:
         keys_m, stack_m = msa
         in_m = np.flatnonzero((keys_m["time_series_id"] == series).to_numpy())
-        ri, mi = common_rows(
-            keys_r=keys.filter(pl.Series(keys["time_series_id"] == series)), keys_m=keys_m
-        )
+        keys_window = keys_full.filter(pl.Series(window & is_series))
+        ri, mi = common_rows(keys_r=keys_window, keys_m=keys_m)
+        if len(ri) < MIN_COMMON_SHARE * len(sm.y):
+            msg = f"series {series}: arm R and M1 share {len(ri)} of arm R's {len(sm.y)} rows"
+            raise ValueError(msg)
         local_m = np.searchsorted(in_m, mi)
         sm.common_r, sm.common_m = ri, local_m
         sm.stack_m = stack_m[:, in_m]
+        sm.origin_m_us = keys_m["power_fcst_init_time"].dt.epoch("us").to_numpy()[in_m]
+        sm.valid_m_us = keys_m["valid_time"].dt.epoch("us").to_numpy()[in_m]
+        sm.y_m = np.full(len(in_m), np.nan)
+        sm.y_m[local_m] = sm.y[ri]
     return sm
 
 
@@ -288,17 +364,19 @@ class RState:
         self.history: list[dict[str, np.ndarray]] = []
         self.carry: core.Carry | None = None
 
-    def step(self, *, sm: SeriesMonth, q: np.ndarray) -> dict[str, Any]:
+    def step(self, *, sm: SeriesMonth, q_full: np.ndarray) -> dict[str, Any]:
         """Return arm R, A1, A3, and D1 for the month, fitted on earlier months only.
 
         Args:
             sm: The series' month.
-            q: Arm R's sorted average, shape (rows, 13).
+            q_full: Arm R's sorted average on the uncut rows, shape (uncut rows, 13). The scored
+                rows are `sm.window_rows`; the uncut rows give the partners of D1.
 
         Returns:
             The forecasts by arm, the partner flag, the fitted parameters, and the per-origin shift
             and weights for the permutation null.
         """
+        q = q_full[sm.window_rows]
         core.build_error_grid(
             grid=self.grid, grid_start_us=GRID_START_US, valid_us=sm.valid_us, lead_h=sm.lead_h,
             y=sm.y, q50=q[:, core.Q50],
@@ -308,10 +386,11 @@ class RState:
             grid=self.grid, grid_start_us=GRID_START_US, origin_us=unique
         )
         s1 = s1_origin[inverse]
-        s3 = core.origin_shifts(
+        s3_origin = core.origin_shifts(
             grid=self.grid, grid_start_us=GRID_START_US, origin_us=unique,
             stale_days=core.STALE_DAYS,
-        )[inverse]  # fmt: skip
+        )  # fmt: skip
+        s3 = s3_origin[inverse]
         error = sm.y - q[:, core.Q50]
         h = self.history
         w1, w3 = (
@@ -322,9 +401,10 @@ class RState:
             )
             for key in ("s1", "s3")
         )  # fmt: skip
-        partner, has = core.partner_rows(
-            origin_us=sm.origin_us, valid_us=sm.valid_us, q=q, carry=self.carry
+        partner_full, has_full = core.partner_rows(
+            origin_us=sm.origin_full_us, valid_us=sm.valid_full_us, q=q_full, carry=self.carry
         )
+        partner, has = partner_full[sm.window_rows], has_full[sm.window_rows]
         if h:
             u = core.fit_u(
                 q=np.concatenate([x["q"] for x in h]).astype(np.float64),
@@ -352,12 +432,65 @@ class RState:
                 "partner": partner[keep].astype(np.float32), "has": has[keep].astype(np.float64),
             }
         )  # fmt: skip
-        self.carry = core.last_window(origin_us=sm.origin_us, valid_us=sm.valid_us, q=q)
+        self.carry = core.last_window(
+            origin_us=sm.origin_full_us, valid_us=sm.valid_full_us, q=q_full
+        )
         return {
             "arms": arms, "has": has, "w1": w1, "w3": w3, "u": u, "s1_origin": s1_origin,
             "inverse": inverse, "origins_with_shift": int((s1_origin != 0).sum()),
-            "origins": len(unique),
+            "origins_with_s3": int((s3_origin != 0).sum()), "origins": len(unique),
         }  # fmt: skip
+
+
+class PartnerState:
+    """Test 4's blend with the previous origin, on windows that are already scored whole (M1-st)."""
+
+    def __init__(self) -> None:
+        """Start with no history and no carried window."""
+        self.history: list[dict[str, np.ndarray]] = []
+        self.carry: core.Carry | None = None
+
+    def step(self, *, sm: SeriesMonth, q: np.ndarray) -> dict[str, Any]:
+        """Return D1's recipe on M1-st's own rows, fitted on earlier months only.
+
+        Args:
+            sm: The series' month, with M1's origins, valid times, and readings attached.
+            q: M1-st's sorted quantiles on its rows, shape (rows, 13).
+
+        Returns:
+            The blend, the partner flag, the leads, and the fitted u.
+        """
+        assert sm.origin_m_us is not None
+        assert sm.valid_m_us is not None
+        assert sm.y_m is not None
+        lead = core.lead_hours(origin_us=sm.origin_m_us, valid_us=sm.valid_m_us)
+        partner, has = core.partner_rows(
+            origin_us=sm.origin_m_us, valid_us=sm.valid_m_us, q=q, carry=self.carry
+        )
+        h = self.history
+        if h:
+            u = core.fit_u(
+                q=np.concatenate([x["q"] for x in h]).astype(np.float64),
+                partner=np.concatenate([x["partner"] for x in h]).astype(np.float64),
+                has=concat(history=h, key="has").astype(bool),
+                y=concat(history=h, key="y"), lead_h=concat(history=h, key="lead"),
+                valid_us=concat(history=h, key="valid"), cutoff_us=sm.cutoff_us,
+            )  # fmt: skip
+        else:
+            u = np.zeros(core.N_LEAD_DAYS)
+        blended = core.blend_previous(
+            q=q, partner=partner, has=has, u_row=core.u_at(lead_h=lead, u=u)
+        )
+        keep = np.isfinite(sm.y_m)
+        self.history.append(
+            {
+                "lead": lead[keep], "y": sm.y_m[keep], "valid": sm.valid_m_us[keep],
+                "q": q[keep].astype(np.float32), "partner": partner[keep].astype(np.float32),
+                "has": has[keep].astype(np.float64),
+            }
+        )  # fmt: skip
+        self.carry = core.last_window(origin_us=sm.origin_m_us, valid_us=sm.valid_m_us, q=q)
+        return {"blend": blended, "has": has, "lead": lead, "u": u}
 
 
 class BlendState:
@@ -521,34 +654,15 @@ def permutation_null(
 
 
 def require_dev_marker(*, marker: Path | None) -> str:
-    """Refuse unless the marker names a commit of this history and the development run passed.
-
-    Args:
-        marker: A file whose first word is the hash of the commit that holds the development
-            verdict.
-
-    Returns:
-        The commit hash.
+    """Refuse unless the marker names the development-verdict commit and the development run passed.
 
     Raises:
-        GateError: If the marker is missing or malformed, its commit is not an ancestor of HEAD, or
-            the development run's `gates.json` is missing or failed.
+        GateError: If `e00762_gate.require_marker_commit` refuses (the report file is
+            `scores_dev/verdict.json`), or the development run's `gates.json` is missing or failed.
     """
-    if marker is None or not marker.exists():
-        msg = f"the marker file {marker} is missing; the sealed block waits for the dev verdict"
-        raise GateError(msg)
-    words = marker.read_text().split()
-    commit = words[0] if words else ""
-    if not re.fullmatch(r"[0-9a-f]{40}", commit):
-        msg = f"{marker} does not start with a 40-character commit hash"
-        raise GateError(msg)
-    ancestor = subprocess.run(
-        ["git", "merge-base", "--is-ancestor", commit, "HEAD"],
-        cwd=CODE_DIR, capture_output=True, check=False,
-    )  # fmt: skip
-    if ancestor.returncode != 0:
-        msg = f"commit {commit} is not an ancestor of HEAD"
-        raise GateError(msg)
+    commit = gate.require_marker_commit(
+        marker=marker, code_dir=CODE_DIR, report_file=DATA_DIR / "scores_dev" / "verdict.json"
+    )
     gates = DATA_DIR / "scores_dev" / "gates.json"
     if not gates.exists() or not json.loads(gates.read_text())["passed"]:
         msg = f"{gates} is missing or records a failed development run"
@@ -583,6 +697,7 @@ class States:
     b: dict[tuple[str, int, int], BlendState]
     floor_a: dict[int, BlendState]
     floor_c: dict[int, BlendState]
+    m_partner: dict[int, PartnerState]
     issue_carry: dict[tuple[str, int], core.Carry]
 
 
@@ -594,6 +709,8 @@ class Output:
     issue: list[pl.DataFrame]
     nulls: list[pl.DataFrame]
     gates: list[dict[str, Any]]
+    reference: dict[int, dict[str, np.ndarray]]
+    """Per series, the full-fit numbers that the real-data perturbation check compares."""
 
 
 def common_scenario(
@@ -702,8 +819,9 @@ def process_series(  # noqa: PLR0912, PLR0915
     full_common: tuple[dict[str, np.ndarray], dict[str, Any]] | None = None
     jack = out.tables["jack"]
     for d in deletions:
-        q = avg_r(stack=sm.stack, deleted=d)
-        step = states.r[(d, series)].step(sm=sm, q=q)
+        q_full = avg_r(stack=sm.stack_full, deleted=d)
+        q = q_full[sm.window_rows]
+        step = states.r[(d, series)].step(sm=sm, q_full=q_full)
         label = {"scenario": "R", "del_seed": d, "series": series, "month": month}
         if scored:
             jack += contrast_records(
@@ -733,18 +851,32 @@ def process_series(  # noqa: PLR0912, PLR0915
             if has_msa:
                 full_common = (arms, b)
     assert full_r is not None
-    q_full, step_full = full_r
-    out.gates.append(gate_row(sm=sm, q=q_full, ctx=ctx, rows=rows))
+    q_all, step_full = full_r
+    out.gates.append(gate_row(sm=sm, q=q_all, ctx=ctx, rows=rows))
+    out.reference[series] = {
+        "w1": step_full["w1"], "w3": step_full["w3"], "u": step_full["u"],
+        **(
+            {}
+            if full_common is None
+            else {
+                "blend_weights": full_common[1]["weights"],
+                "member": np.array([full_common[1]["member"]]),
+            }
+        ),
+    }  # fmt: skip
     for e in m_deletions:
         if e == NO_DELETION or not has_msa:
             continue
-        arms, _ = common_scenario(sm=sm, q_r=q_full, q_m=m_st[e], state=states.b[("M", e, series)])
+        arms, _ = common_scenario(sm=sm, q_r=q_all, q_m=m_st[e], state=states.b[("M", e, series)])
         if scored:
             jack += contrast_records(
                 arms=arms, pairs=PAIRS_COMMON, y=sm.y[sm.common_r], lead_h=sm.lead_h[sm.common_r],
                 extra=None,
                 label={"scenario": "M", "del_seed": e, "series": series, "month": month},
             )  # fmt: skip
+    d1_m: dict[str, Any] | None = None
+    if has_msa:
+        d1_m = states.m_partner[series].step(sm=sm, q=m_st[NO_DELETION])
     floors = (
         floor_arms(sm=sm, floor_a=states.floor_a[series], floor_c=states.floor_c[series])
         if has_msa
@@ -785,6 +917,10 @@ def process_series(  # noqa: PLR0912, PLR0915
         label=label, test="1", name="origins_with_shift_and_origins",
         values=[step_full["origins_with_shift"], step_full["origins"]],
     )  # fmt: skip
+    fits += fit_records(
+        label=label, test="1", name="origins_with_s3_shift_and_origins",
+        values=[step_full["origins_with_s3"], step_full["origins"]],
+    )  # fmt: skip
     full_label = {"scenario": "R", "del_seed": NO_DELETION, **label}
     if "FLOOR_a" in floors:
         jack += contrast_records(
@@ -793,7 +929,7 @@ def process_series(  # noqa: PLR0912, PLR0915
         )  # fmt: skip
     out.nulls.append(
         permutation_null(
-            sm=sm, q=q_full, step=step_full,
+            sm=sm, q=q_all, step=step_full,
             seed=(NULL_SEED, ALL_MONTHS.index(month), series),
         ).with_columns(series=pl.lit(series), month=pl.lit(month))
     )  # fmt: skip
@@ -814,13 +950,152 @@ def process_series(  # noqa: PLR0912, PLR0915
         arms={"FLOOR_c": floors["FLOOR_c"], "FLOOR_c_better": floors["FLOOR_c_better"]},
         pairs=(PAIRS_FLOOR[1],), y=y_c, lead_h=lead_c, extra=None, label=full_label,
     )  # fmt: skip
+    if d1_m is not None:
+        assert sm.y_m is not None
+        jack += contrast_records(
+            arms={"M1st_D1": d1_m["blend"], "M1st": m_st[NO_DELETION]}, pairs=PAIRS_M1_D1,
+            y=sm.y_m, lead_h=d1_m["lead"], extra=d1_m["has"], label=full_label,
+        )  # fmt: skip
+        fits += fit_records(label=label, test="4", name="u_day_m1st", values=d1_m["u"])
     fits += fit_records(label=label, test="2", name="blend_w", values=b["weights"])
     fits += fit_records(label=label, test="2", name="better_member", values=[b["member"]])
 
 
+@dataclass
+class Shadow:
+    """The real-data perturbation check (b): walk-forward states re-run on corrupted history.
+
+    Two variants run in step with the main run, one full-fit state each. Variant `after` corrupts
+    what the plan says no fit may read (readings from the target month's first origin on,
+    quantiles from its cutoff on) in every month before the target; its fitted numbers at the
+    target month must equal the clean run's, bit for bit. Variant `before` corrupts the
+    `SHADOW_POWER_DAYS` days before the cutoff instead; it must change a fitted number, so a check
+    that passes because it reads nothing is caught. The target month itself is never corrupted.
+    """
+
+    target: str
+    first_origin_us: int
+    cutoff_us: int
+    states: dict[str, dict[int, tuple[RState, BlendState]]]
+
+    @classmethod
+    def start(cls, *, target: str) -> Shadow:
+        """Return the check for target month `YYYY-MM` (first origin 12:00 UTC on day 1)."""
+        first = datetime(int(target[:4]), int(target[5:7]), 1, FIRST_ORIGIN_HOUR, tzinfo=UTC)
+        first_us = int(first.timestamp()) * 1_000_000
+        return cls(
+            target=target,
+            first_origin_us=first_us,
+            cutoff_us=first_us - core.ORIGIN_TO_CUT_US,
+            states={v: {s: (RState(), BlendState()) for s in SERIES} for v in ("after", "before")},
+        )
+
+    def masks(self, *, variant: str, valid_us: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Return which readings and which quantile rows a variant corrupts, by valid time."""
+        if variant == "after":
+            return valid_us >= self.first_origin_us, valid_us >= self.cutoff_us
+        low = self.cutoff_us - SHADOW_POWER_DAYS * core.DAY_US
+        both = (valid_us >= low) & (valid_us < self.cutoff_us)
+        return both, both
+
+    def corrupted_sms(
+        self,
+        *,
+        variant: str,
+        keys_full: pl.DataFrame,
+        y: np.ndarray,
+        stack_full: np.ndarray,
+        msa: tuple[pl.DataFrame, np.ndarray] | None,
+    ) -> dict[int, SeriesMonth]:
+        """Return each series' month rebuilt from copies with the variant's corruption."""
+        garbage = checks.GARBAGE + np.arange(len(base.COLUMNS))
+        valid_full = keys_full["valid_time"].dt.epoch("us").to_numpy()
+        reading_full, quantile_full = self.masks(variant=variant, valid_us=valid_full)
+        scored = scored_window(keys=keys_full)
+        y_bad = y.copy()
+        y_bad[reading_full[scored] & np.isfinite(y)] = checks.GARBAGE
+        stack_bad = stack_full.copy()
+        stack_bad[:, quantile_full] = garbage
+        msa_bad = None
+        if msa is not None:
+            keys_m, stack_m = msa
+            quantile_m = self.masks(
+                variant=variant, valid_us=keys_m["valid_time"].dt.epoch("us").to_numpy()
+            )[1]
+            stack_m_bad = stack_m.copy()
+            stack_m_bad[:, quantile_m] = garbage
+            msa_bad = (keys_m, stack_m_bad)
+        return {
+            s: build_series_month(
+                series=s, keys_full=keys_full, y=y_bad, stack_full=stack_bad, msa=msa_bad
+            )
+            for s in SERIES
+        }
+
+    def step(
+        self,
+        *,
+        month: str,
+        keys_full: pl.DataFrame,
+        y: np.ndarray,
+        stack_full: np.ndarray,
+        msa: tuple[pl.DataFrame, np.ndarray] | None,
+        clean: dict[int, SeriesMonth],
+        reference: dict[int, dict[str, np.ndarray]],
+    ) -> dict[str, Any] | None:
+        """Advance both variants by one month; at the target month return the comparison."""
+        is_target = month == self.target
+        fitted: dict[str, dict[int, dict[str, np.ndarray]]] = {}
+        for variant, per_series in self.states.items():
+            sms = (
+                clean
+                if is_target
+                else self.corrupted_sms(
+                    variant=variant, keys_full=keys_full, y=y, stack_full=stack_full, msa=msa
+                )
+            )
+            fitted[variant] = {}
+            for series, (r_state, b_state) in per_series.items():
+                sm = sms[series]
+                q_full = avg_r(stack=sm.stack_full, deleted=NO_DELETION)
+                step = r_state.step(sm=sm, q_full=q_full)
+                numbers = {"w1": step["w1"], "w3": step["w3"], "u": step["u"]}
+                if sm.stack_m is not None:
+                    q_m = m1_stitched(stack_m=sm.stack_m, deleted=NO_DELETION)
+                    _, b = common_scenario(
+                        sm=sm, q_r=q_full[sm.window_rows], q_m=q_m, state=b_state
+                    )
+                    numbers |= {"blend_weights": b["weights"], "member": np.array([b["member"]])}
+                fitted[variant][series] = numbers
+        if not is_target:
+            return None
+        if self.first_origin_us != int(clean[SERIES[0]].origin_us.min()):
+            msg = f"{month}: the first origin is not 12:00 UTC on day 1"
+            raise ValueError(msg)
+        same = {
+            str(s): {k: bool(np.array_equal(v, fitted["after"][s][k])) for k, v in ref.items()}
+            for s, ref in reference.items()
+        }
+        changed = any(
+            not np.array_equal(v, fitted["before"][s][k])
+            for s, ref in reference.items()
+            for k, v in ref.items()
+        )
+        return {
+            "month": month,
+            "identical_when_corrupted_after_the_cutoff": same,
+            "power_control_changes_a_fitted_number": changed,
+        }
+
+
 def gates_pass(*, gates: dict[str, Any]) -> bool:
     """Return whether every perturbation check, row set, reading, and CRPS reproduction passed."""
-    checks_ok = all(gates["perturbation"].values())
+    real = gates["perturbation_real"]
+    real_ok = real.get("skipped", False) or (
+        all(all(v.values()) for v in real["identical_when_corrupted_after_the_cutoff"].values())
+        and real["power_control_changes_a_fitted_number"]
+    )
+    checks_ok = all(gates["perturbation"].values()) and real_ok
     rows_ok = all(
         g["reading_gap_rows_above_tolerance"] == 0
         and g["crps_gap_max"] < CRPS_TOLERANCE
@@ -859,25 +1134,43 @@ def run(*, block: str, months: tuple[str, ...]) -> dict[str, Any]:
         },
         floor_a={s: BlendState() for s in SERIES},
         floor_c={s: BlendState() for s in SERIES},
+        m_partner={s: PartnerState() for s in SERIES},
         issue_carry={},
     )
-    gates: dict[str, Any] = {"perturbation": checks.run_checks(), "months": {}}
+    shadow = Shadow.start(target=months[-1]) if len(months) > 1 else None
+    gates: dict[str, Any] = {
+        "perturbation": checks.run_checks(),
+        "perturbation_real": {"skipped": True},
+        "months": {},
+    }
     for month in months:
-        keys, stack = read_arm_r_month(month=month)
+        keys_full, stack_full = read_arm_r_month(month=month)
+        keys = keys_full.filter(pl.Series(scored_window(keys=keys_full)))
         ctx = month_context(month=month, keys=keys, truth=truth)
         msa = run761.read_seed_stack(arm="M1", fold=month) if dev else None
         scored = month in scored_months
         out = Output(
             tables={k: [] for k in ("jack", "summary", "seam", "fits")},
-            issue=[], nulls=[], gates=[],
+            issue=[], nulls=[], gates=[], reference={},
         )  # fmt: skip
+        clean: dict[int, SeriesMonth] = {}
         for series in SERIES:
-            sm = build_series_month(series=series, keys=keys, y=ctx["y"], stack=stack, msa=msa)
+            sm = build_series_month(
+                series=series, keys_full=keys_full, y=ctx["y"], stack_full=stack_full, msa=msa
+            )
+            clean[series] = sm
             rows = np.flatnonzero((keys["time_series_id"] == series).to_numpy())
             process_series(
                 sm=sm, month=month, scored=scored, states=states, out=out, ctx=ctx, rows=rows,
                 deletions=deletions, m_deletions=m_deletions,
             )  # fmt: skip
+        if shadow is not None:
+            real = shadow.step(
+                month=month, keys_full=keys_full, y=ctx["y"], stack_full=stack_full, msa=msa,
+                clean=clean, reference=out.reference,
+            )  # fmt: skip
+            if real is not None:
+                gates["perturbation_real"] = real
         gates["months"][month] = out.gates
         if scored:
             for name, table in out.tables.items():

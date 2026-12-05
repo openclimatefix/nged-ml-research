@@ -130,10 +130,10 @@ window, as experiment 750 scores them.
   756's `seed_preds13/{M0,M1}`, stitched by experiment 761's `stitch` function (its only constant
   is fixed, so stitching leaks nothing). Primaries: experiment 754's control C, through experiment
   754's loader. The arms of experiments 753, 755, and 757 are not run in part 1.
-- **Strata.** Strata are set from what is known at the origin: the lead band, and whether the
-  valid half-hour has the sun above the horizon (a calendar fact). The sunny-half-hour decile of
-  idea 3 needs the ENS clear-sky index, which no stored forecast holds, so part 1 does not report
-  it. Test 3's cold-night stratum is defined from the forecast (below), and the outcome-defined
+- **Strata.** Strata are set from what is known at the origin: the lead band. The sun-above-
+  horizon stratum needs the GSPs' coordinates, which no stored file holds, and the
+  sunny-half-hour decile of idea 3 needs the ENS clear-sky index, which no stored forecast holds,
+  so part 1 reports neither. Test 3's cold-night stratum is defined from the forecast (below), and the outcome-defined
   stratum (the ERA5 temperature, experiment 754's `cold_nights` slice) is reported beside it.
 - **Smoothness.** Every weight changes linearly in lead hours, never in steps at 12:00 UTC: the
   weights of tests 2 and 4 are interpolated between band or lead-day centres. Every arm reports the
@@ -215,7 +215,7 @@ that means anything, and is a pilot.
   old) over the last 28 days, using as many days as the refit month holds, from day 4.
 - **Readouts, all uncounted.** K1: T1 minus P0, six signed-MW Primaries, cold-night rows. K2: T1
   minus P0, all rows. The same for the eight; T2; q01 coverage on cold nights; each refit alone;
-  intervals from 5-day origin blocks inside each refit, as experiment 754 uses; and a
+  intervals from 7-day origin blocks inside each refit, as experiment 754 uses; and a
   leave-one-refit-out cross-fit, labelled as not walk-forward, to show how large the effect could
   be.
 
