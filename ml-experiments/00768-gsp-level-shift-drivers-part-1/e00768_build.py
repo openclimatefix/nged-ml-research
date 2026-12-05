@@ -3,7 +3,7 @@
 Reads `raw/gp9/GP9_<year>.zip` and `raw/ipd/IPD_<year>.zip` (Elexon open settlement data, flow
 CDCA-I030) under the experiment's data folder. Each monthly file holds several settlement runs
 for many settlement dates, so the script keeps, for each GSP, settlement date, and period, the row
-from the latest run type (RF, R3, R2, R1, SF, II, DF). Writes `gsp_power.parquet` (MW, import
+from the latest run type (DF, RF, R3, R2, R1, SF, II). Writes `gsp_power.parquet` (MW, import
 positive) for the GSP groups near NGED's East Midlands area. Run with `DATA_PATH_INTERNAL` set.
 """
 
@@ -16,7 +16,7 @@ from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 OUT: Final = ML_EXPERIMENTS_DATA_DIR / "00768-gsp-level-shift-drivers-part-1"
 KEEP_GROUPS: Final = ("_A", "_B", "_E", "_M")
-RUN_RANK: Final = {"RF": 6, "R3": 5, "R2": 4, "R1": 3, "SF": 2, "II": 1, "DF": 0}
+RUN_RANK: Final = {"RF": 6, "R3": 5, "R2": 4, "R1": 3, "SF": 2, "II": 1, "DF": 7}
 COLS: Final = {
     "GSP Group Id": "grp",
     "Settlement Date": "sd",
