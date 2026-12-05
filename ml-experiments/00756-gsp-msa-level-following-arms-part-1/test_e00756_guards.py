@@ -701,11 +701,49 @@ def test_predict_skips_a_forecast_newer_than_its_state(
         path.parent.mkdir(parents=True, exist_ok=True)
     state.write_text("s")
     out.write_text("f")
+    record = out.with_suffix(".counters.json")
+    record.write_text(json.dumps({"code_hash": predict.predict_code_hash()}))
     os.utime(state, (1000, 1000))
     os.utime(out, (2000, 2000))
     assert predict.forecast_current(args=args, seed=0)
+    record.write_text(json.dumps({"code_hash": "stale"}))
+    assert not predict.forecast_current(args=args, seed=0)
+    record.write_text(json.dumps({"code_hash": predict.predict_code_hash()}))
     os.utime(out, (500, 500))
     assert not predict.forecast_current(args=args, seed=0)
+
+
+def test_closure_hash_follows_the_scripts_closure(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The closure hash changes when a file of the script's closure changes, and only then."""
+    base = mine.script_hashes()
+    script = "e756/e00756_predict.py"
+    first = mine.closure_hash(script=script)
+    inside = min(mine.script_closure(script=script))
+    outside = "e756/e00756_figures.py"
+    assert outside not in mine.script_closure(script=script)
+    monkeypatch.setattr(mine, "script_hashes", lambda: {**base, outside: "x"})
+    assert mine.closure_hash(script=script) == first
+    monkeypatch.setattr(mine, "script_hashes", lambda: {**base, inside: "x"})
+    assert mine.closure_hash(script=script) != first
+
+
+def test_smoothness_frames_skip_the_report_fold(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The seam excess of the report-only fold stays out of the smoothness means."""
+    figures = importlib.import_module("e00756_figures")
+    monkeypatch.setattr(figures, "root", lambda: tmp_path)
+    for kind in ("seam", "edge"):
+        (tmp_path / "scores" / kind).mkdir(parents=True)
+    for fold, value in (("2026-03", 1.0), (mine.REPORT_FOLD, 100.0)):
+        pl.DataFrame(
+            {"model": ["R"], "time_series_id": [28], "seam_excess": [value]}
+        ).write_parquet(tmp_path / "scores" / "seam" / f"{fold}.parquet")
+    pl.DataFrame(
+        {"model": ["R"], "time_series_id": [28], "selection": [True], "excess": [2.0]}
+    ).write_parquet(tmp_path / "scores" / "edge" / "2026-03.parquet")
+    seam, _ = figures.smoothness_frames()
+    assert seam["value"].to_list() == [1.0]
 
 
 def test_marker_hashes_only_the_code_the_script_runs(

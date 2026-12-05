@@ -125,11 +125,12 @@ case $PHASE in
     step code_review gpu gallery - e00756_gallery.py --device cuda
     ;;
   P1)
+    # The trap counts the smoke GPU time even when a smoke step fails and `step` exits.
+    [ $DRY -eq 1 ] || trap 'E756_ROOT="$TOP" "$PY" "$D/e00756_common.py" import-smoke-hours' EXIT
     step code_review cpu check-inputs - e00756_checks.py inputs
     fit_predict code_review 2026-03 "0" validation --smoke
     step code_review cpu score - e00756_score.py
     step code_review cpu report - e00756_report.py report
-    [ $DRY -eq 1 ] || E756_ROOT="$TOP" "$PY" "$D/e00756_common.py" import-smoke-hours
     ;;
   P2)
     for c in hidden-power poison poison-train; do

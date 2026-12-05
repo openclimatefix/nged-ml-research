@@ -202,13 +202,27 @@ def check_keys_against_control(
 
 
 def forecast_current(*, args: argparse.Namespace, seed: int) -> bool:
-    """Return whether the seed's forecast file exists and is newer than its stage 3 state."""
+    """Return whether the seed's forecast is newer than its stage 3 state and from this code.
+
+    The forecast's `.counters.json` records the hash of this script's import closure, so a change
+    to the predict script or to a module it imports makes the forecast stale.
+    """
     state = mine.state_path(arm=args.arm, fold=args.fold, seed=seed, stage=3, hidden=args.hidden)
     out = mine.forecast_path(
         arm=args.arm, fold=args.fold, seed=seed, rows="test" if args.rows == "test" else "val",
         variant=args.variant, hidden=args.hidden,
     )  # fmt: skip
-    return out.exists() and state.exists() and out.stat().st_mtime > state.stat().st_mtime
+    if not (out.exists() and state.exists() and out.stat().st_mtime > state.stat().st_mtime):
+        return False
+    record = out.with_suffix(".counters.json")
+    if not record.exists():
+        return False
+    return json.loads(record.read_text()).get("code_hash") == predict_code_hash()
+
+
+def predict_code_hash() -> str:
+    """Return the hash of the files that this script runs, recorded beside every forecast."""
+    return mine.closure_hash(script="e756/e00756_predict.py")
 
 
 def run(*, args: argparse.Namespace) -> None:
@@ -260,7 +274,13 @@ def run(*, args: argparse.Namespace) -> None:
         counters = inputs.counters(data=data)
         mine.write_text_atomic(
             path=out.with_suffix(".counters.json"),
-            text=json.dumps({"stats_hash": data.stats_hash, "live_source_counters": counters}),
+            text=json.dumps(
+                {
+                    "stats_hash": data.stats_hash,
+                    "code_hash": predict_code_hash(),
+                    "live_source_counters": counters,
+                }
+            ),
         )
         print(f"wrote {out} ({frame.height:,} rows); live source counters {counters}", flush=True)
 

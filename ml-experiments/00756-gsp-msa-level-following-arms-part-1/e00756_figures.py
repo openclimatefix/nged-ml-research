@@ -729,7 +729,8 @@ def loss_chart(*, frame: pl.DataFrame, fold: str) -> alt.TopLevelMixin:
 
 def smoothness_frames() -> tuple[pl.DataFrame, pl.DataFrame]:
     """Return the mean seam excess and the mean window-edge excess per system and series."""
-    seam = pl.read_parquet(root() / "scores" / "seam" / "*.parquet")
+    seam_paths = sorted((root() / "scores" / "seam").glob("*.parquet"))
+    seam = pl.concat([pl.read_parquet(p) for p in seam_paths if p.stem != mine.REPORT_FOLD])
     edge = pl.read_parquet(root() / "scores" / "edge" / "*.parquet").filter(pl.col("selection"))
     seam_mean = seam.group_by("model", "time_series_id").agg(value=pl.col("seam_excess").mean())
     edge_mean = edge.group_by("model", "time_series_id").agg(value=pl.col("excess").mean())

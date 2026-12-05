@@ -332,7 +332,9 @@ origin, and a test proves each rule on the stored inputs.**
 - **Training.** A poison test sets every reading from the fold's cutoff on to 1e6 and asserts that
   every training and validation batch of every stage is unchanged; a hidden-power gate fits M0 and
   M1 once (fold 2026-03, seed 0) from a power file with every reading from the cutoff set to NaN
-  and requires the forecasts to match the normal fits within 1e-3 of capacity. The gate runs after the timing gate, because it compares with the normal forecasts, and every fit sets PyTorch's deterministic-algorithms mode so that two fits of the same inputs agree.
+  and requires the forecasts to match the normal fits within 1e-3 of capacity. The gate runs after
+  the timing gate, because it compares with the normal forecasts, and every fit sets PyTorch's
+  deterministic-algorithms mode so that two fits of the same inputs agree.
 - **No tuned choice reads a scored valid time on or after 2026-07-01.** Every constant above is
   fixed in this plan; early stopping reads held-out origin days before the cutoff; the scorer raises
   if a row on or after 2026-07-01 enters a counted reading, or the screen rule; and
@@ -409,6 +411,8 @@ origin, and a test proves each rule on the stored inputs.**
   loss plots; origin-time inputs proven by tests; scoring streamed one fold at a time; a per-phase
   time log; review markers that gate each phase; the mid-day onset test and an oracle check of the
   follow share; the synthetic-world gallery; and a draft pull request.
+- **Unhashed imports:** experiments 713, 716, 725, and 753 modules are imported without being
+  hashed, so they must not change during the run.
 - **Not applicable:** the D15 and D18 cut (both series are GSPs); the avoidable-curtailment cost
   (experiment 669 reports none for the GSPs); anonymisation beyond the usual check (the GSPs are
   substations and PV_Live is public).

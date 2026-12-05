@@ -367,6 +367,23 @@ def script_closure(*, script: str) -> set[str]:
     return {f"{prefix}{n}" for n in seen} | {f"{prefix}{p.name}" for p in CODE_DIR.glob("*.sh")}
 
 
+def closure_hash(*, script: str) -> str:
+    """Return one hash of the bytes of every file in `script_closure(script=script)`.
+
+    Args:
+        script: The asking script, keyed as in `script_hashes` (`e756/<name>`).
+
+    Returns:
+        The hex digest, which changes when any file the script runs changes.
+    """
+    now = script_hashes()
+    digest = hashlib.sha256()
+    for key in sorted(script_closure(script=script)):
+        digest.update(key.encode())
+        digest.update(now[key].encode())
+    return digest.hexdigest()
+
+
 def require_marker(*, marker: MarkerType, script: str) -> None:
     """Refuse to continue unless the marker exists and records the asking script's code as now.
 
