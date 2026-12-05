@@ -109,12 +109,13 @@ def run(*, e: Any, arm: Any, passes: list[int] | None, device: str) -> None:
             for i, cut in enumerate(cuts):
                 day = e.f.day_of(month=month, cut=cut)
                 model = arm.new_model(n_primaries=n_primaries).to(device)
-                model.load_state_dict(
-                    torch.load(
-                        e.model_file(tag=e.SPEC.tag, month=month, day=day, seed=seed),
-                        map_location=device,
+                if paths.reads_stored_models(arm=arm_name, refit=month):
+                    model_path = paths.stored_754_model_path(
+                        tag=e.SPEC.tag, refit=month, day=day, seed=seed
                     )
-                )
+                else:
+                    model_path = e.model_file(tag=e.SPEC.tag, month=month, day=day, seed=seed)
+                model.load_state_dict(torch.load(model_path, map_location=device))
                 model.eval()
                 lo, hi = e.k.window_of(month=month, cadence=e.CADENCE, index=i)
                 base = e.window_frame(

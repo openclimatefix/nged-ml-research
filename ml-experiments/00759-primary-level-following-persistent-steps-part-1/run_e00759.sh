@@ -117,6 +117,8 @@ SEALED_P0=(2026-07 2026-09 2026-10)
     done
 } | tee -a "$DATA_DIR/run_log.txt"
 
+PHASE_PEAK_KB=0  # the largest peak resident set (kB) of the python steps of the running phase
+
 log() {
     echo "$1" >&2
     echo "$1" >>"$DATA_DIR/run_log.txt"
@@ -169,7 +171,8 @@ finish_phase() {
     local device="$1" start="$2" end seconds
     end="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     seconds=$(($(date -d "$end" +%s) - $(date -d "$start" +%s)))
-    echo "$PHASE,$device,$start,$end,$seconds,,ok" >>"$TIME_LOG"
+    echo "$PHASE,$device,$start,$end,$seconds,${PHASE_PEAK_KB/#0/},ok" >>"$TIME_LOG"
+    PHASE_PEAK_KB=0
     PHASE_START=""
     echo "== $PHASE done in $seconds s; GPU lines sum to $(gpu_hours) h" | tee -a "$DATA_DIR/run_log.txt"
 }
@@ -202,9 +205,15 @@ python_step() {
     shift 4
     trap - ERR
     set +e
+    local peak_file
+    peak_file="$(mktemp)"
     systemd-run --user --scope --quiet -p MemoryMax="$cap" -p MemorySwapMax=0 -p OOMPolicy=continue \
-        taskset -c "$cores" "${PY[@]}" "$EXP_DIR/$script" "$@" 2>&1 | tee -a "$log_file" "$DATA_DIR/run_log.txt"
-    local status="${PIPESTATUS[0]}"
+        taskset -c "$cores" /usr/bin/time -f %M -o "$peak_file" "${PY[@]}" "$EXP_DIR/$script" "$@" 2>&1 \
+        | tee -a "$log_file" "$DATA_DIR/run_log.txt"
+    local status="${PIPESTATUS[0]}" peak
+    peak="$(tail -n 1 "$peak_file" 2>/dev/null)"
+    rm -f "$peak_file"
+    if [[ "$peak" =~ ^[0-9]+$ ]] && ((peak > PHASE_PEAK_KB)); then PHASE_PEAK_KB="$peak"; fi
     set -e
     trap on_error ERR
     return "$status"
@@ -356,7 +365,10 @@ phase_fit_rest() {
         run_chain "$DATA_DIR/logs/fit_rest.log" chain_run "$SEEDS_DEV" P1 "$refit"
         run_chain "$DATA_DIR/logs/fit_rest.log" chain_run "$SEEDS_DEV" P1P "$refit"
     done
-    if ! use_stored; then  # P0 at the two remaining reused refits (the gate's 3 seeds at 2026-04 are reused)
+    # On the gate fallback, P0 at the two remaining reused refits. The gate's seeds 0 to 2 at 2026-04 are
+    # not refitted: experiment 574's step2 and fit_arm skip a seed whose stage-2 file, saved model, and
+    # forecast file already exist (e00574_fit.py lines 1036 and 983), which the gate's fit left in P0's folder.
+    if ! use_stored; then
         for refit in 2026-04 2026-06; do
             run_chain "$DATA_DIR/logs/fit_rest.log" chain_run "$SEEDS_DEV" P0 "$refit"
         done

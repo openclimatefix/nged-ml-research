@@ -15,8 +15,8 @@ The copied share is the least-squares slope of the median's change on the shift,
 day lag lies inside the shift (`e00759_level.copied_share`), pooled over refits, passes, and seeds,
 with the standard deviation over seeds. On the persistent bank it is read separately for rows with
 only the day lag shifted and rows with both lags shifted. The script also prints the lag-pattern
-overlap of the two banks' rows. The temporary bank's files do not hold the week lag's shift, so its
-rows count as day lag only.
+overlap. The temporary shifts' lag patterns come from the record that P1's stage-3 fit at 2025-11
+writes to its history file (`e00759_train.pattern_record`), from experiment 591's synthetic events.
 """
 
 import json
@@ -100,10 +100,6 @@ def main() -> None:
                 flush=True,
             )
             record[f"{arm} temporary"] = shares
-            patterns.setdefault(arm, {})["temporary"] = level.lag_patterns(
-                day_shifted=np.ones(temporary.height, dtype=bool),
-                week_shifted=np.zeros(temporary.height, dtype=bool),
-            )
         persistent = read_persistent(arm=arm)
         if persistent.height:
             persistent = persistent.with_columns(
@@ -121,14 +117,27 @@ def main() -> None:
             patterns.setdefault(arm, {})["persistent"] = level.lag_patterns(
                 day_shifted=day, week_shifted=week
             )
-    for arm, both in patterns.items():
-        if "temporary" in both and "persistent" in both:
+    pattern_record = paths.read_pattern_record()
+    if pattern_record is None or pattern_record["lag_patterns_temporary"] is None:
+        print(
+            "no lag-pattern record in P1's stage-3 history at 2025-11; overlap not computed",
+            flush=True,
+        )
+    else:
+        temporary_patterns = pattern_record["lag_patterns_temporary"]
+        record["training pattern overlap"] = pattern_record["pattern_overlap"]
+        print(
+            f"training lag patterns: persistent {pattern_record['lag_patterns_persistent']}, "
+            f"temporary {temporary_patterns}; overlap {pattern_record['pattern_overlap']:.3f}",
+            flush=True,
+        )
+        for arm, both in patterns.items():
             overlap = level.pattern_overlap(
-                persistent=both["persistent"], temporary=both["temporary"]
+                persistent=both["persistent"], temporary=temporary_patterns
             )
             print(
-                f"{arm} lag patterns, persistent {both['persistent']}, temporary {both['temporary']}; "
-                f"overlap {overlap:.3f}",
+                f"{arm} persistent-bank lag patterns {both['persistent']}; overlap with the "
+                f"temporary shifts' patterns {overlap:.3f}",
                 flush=True,
             )
             record[f"{arm} overlap"] = overlap

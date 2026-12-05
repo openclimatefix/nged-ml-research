@@ -14,7 +14,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
-from typing import Final
+from typing import Any, Final
 
 HERE = Path(__file__).resolve().parent
 # pytest leaves the experiment folders off `sys.path`: add this folder and every earlier one.
@@ -323,3 +323,59 @@ def test_gallery_check() -> None:
     import e00759_gallery as gallery
 
     gallery.check()
+
+
+def toy_plan() -> tuple[Any, Any]:
+    import e00759_train as train
+
+    n = 600
+    rng = np.random.default_rng(0)
+    origin = np.repeat(np.arange(n // 6) * 48 + 5000, 6).astype(np.int64)
+    day = origin - 48 - rng.integers(0, 3, size=n) * 48
+    context = level.RowContext(
+        primary=np.zeros(n, dtype=np.int64), origin_idx=origin, day_idx=day, week_idx=day - 288,
+        day_visible=np.ones(n, dtype=bool), week_visible=rng.random(n) > 0.5,
+        is_val=np.zeros(n, dtype=bool), lag_std=np.ones(2), target_std=np.ones(n),
+    )  # fmt: skip
+    return train, train.make_plan(context=context, stage=3, seed=0, kind="linked")
+
+
+def test_pattern_record_holds_both_patterns_and_the_overlap(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    need_torch()
+    monkeypatch.setenv("E00677_PHASE", "fit")
+    train, plan = toy_plan()
+    n = len(plan.context.primary)
+    aux = np.full((n, 2), np.nan, dtype=np.float32)
+    aux[::3, 0] = 0.1  # the temporary bank shifts only the day lag, on every third row
+    record = train.pattern_record(plan=plan, aux=aux)  # ty: ignore[invalid-argument-type]
+    assert record["lag_patterns_temporary"] == {"day only": 1.0, "week only": 0.0, "both": 0.0}
+    assert sum(record["lag_patterns_persistent"].values()) == pytest.approx(1.0)  # ty: ignore[unresolved-attribute]
+    assert 0.0 <= record["pattern_overlap"] <= 1.0  # ty: ignore[unsupported-operator]
+    assert np.isnan(train.pattern_record(plan=plan, aux=None)["pattern_overlap"])  # ty: ignore[invalid-argument-type]
+
+
+def test_arm_p2_is_not_wired() -> None:
+    need_torch()
+    import e00759_train as train
+
+    with pytest.raises(NotImplementedError):
+        train.make_train(e=object(), arm="P2")
+
+
+def test_sealed_scorer_refuses_when_a_verdict_exists(tmp_path: Path) -> None:
+    folders = [
+        str(FOLDER.parent / n) for n in (FOLDER / "pythonpath_folders.txt").read_text().split()
+    ]
+    env = os.environ | {
+        "E00759_DATA_DIR": str(tmp_path / "00759-data"),
+        "PYTHONPATH": os.pathsep.join(folders),
+    }
+    sealed = tmp_path / "00759-data" / "scores" / "sealed"
+    sealed.mkdir(parents=True)
+    (sealed / "sealed_verdict.json").write_text("{}")
+    done = subprocess.run(
+        [sys.executable, str(FOLDER / "e00759_sealed.py")], capture_output=True, text=True, env=env, check=False, cwd=FOLDER
+    )  # fmt: skip
+    assert done.returncode == paths.EXIT_SEALED, done.stderr[-400:]

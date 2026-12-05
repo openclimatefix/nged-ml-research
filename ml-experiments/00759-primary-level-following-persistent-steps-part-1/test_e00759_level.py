@@ -74,25 +74,86 @@ def shifts_of(
 
 
 def test_copied_share_oracle_mid_day_onset() -> None:
-    """A forecast that copies 0.4 of a step with a mid-day onset reads 0.4 only with the right mask."""
+    """The bank's mask equals the rows whose day lag truly moved, and a forecast copying 0.4 reads 0.4."""
+    pytest.importorskip("torch")  # e00759_bankp imports torch at module level
+    from datetime import UTC, datetime
+    from types import SimpleNamespace
+
+    import e00759_bankp as bankp
+
+    grid_start = datetime(2019, 9, 1, tzinfo=UTC)
+    step_us = 1_800_000_000
+    fake = SimpleNamespace(
+        c=SimpleNamespace(
+            us=lambda *, t: int(t.timestamp() * 1e6),
+            prep422=SimpleNamespace(
+                GRID_START_US=int(grid_start.timestamp() * 1e6), STEP_US=step_us
+            ),
+        )
+    )
+    onset = bankp.onset_index(e=fake, month="2025-11")
+    expected = (datetime(2025, 11, paths.BANK_ONSET_DAY, 13, 30, tzinfo=UTC) - grid_start) // (
+        datetime(2019, 9, 1, 0, 30, tzinfo=UTC) - grid_start
+    )
+    assert onset == expected
+    assert onset % DAY == 27  # 13:30 UTC is the 28th half-hour of the day
+
     rng = np.random.default_rng(1)
-    n = 2000
-    day_idx = rng.integers(0, 4 * DAY, size=n)
-    onset = 2 * DAY + 27  # mid-day: half-hour 27 of the third day
-    visible = rng.random(n) > 0.05
-    inside = level.day_shifted_mask(day_idx=day_idx, day_visible=visible, onset_idx=onset)
-    shift = np.where(inside, 0.15, 0.0) * rng.choice([-1.0, 1.0], size=n)
-    change = 0.4 * shift + rng.normal(0.0, 0.002, size=n)
-    assert level.copied_share(change=change, shift=shift, mask=inside) == pytest.approx(
-        0.4, abs=0.01
+    clean = rng.uniform(0.2, 0.8, size=(3, onset + 10 * DAY))
+    depths = bankp.pass_depths(pass_index=0, n_primaries=3) * np.array([1.0, -1.0, 1.0])
+    fixed = bankp.stepped_clean(clean=clean, onset=onset, depths=depths)
+
+    # explicit rows: 13:00 on the onset day (one half-hour early), 13:30 (the onset), and later lags
+    primary = np.array([0, 0, 1, 1, 2, 2, 0, 1])
+    day_idx = np.array(
+        [onset - 1, onset, onset - 1, onset, onset - DAY, onset + 1, onset + DAY, onset + 3 * DAY]
     )
-    # a mask that starts a day early dilutes the share with rows that carry no shift
-    wrong = level.day_shifted_mask(day_idx=day_idx, day_visible=visible, onset_idx=onset - DAY)
-    assert level.copied_share(change=change, shift=shift, mask=wrong) == pytest.approx(
-        0.4, abs=0.01
+    true_shift = fixed[primary, day_idx] - clean[primary, day_idx]
+    mask = level.day_shifted_mask(
+        day_idx=day_idx, day_visible=np.ones(len(day_idx), dtype=bool), onset_idx=onset
     )
-    # dividing by the wrong row count (a mask that ignores the onset in the average) changes the answer
-    assert abs(float(change[wrong].mean() / 0.15) - 0.4) > 0.02
+    assert np.array_equal(mask, true_shift != 0)
+    assert mask.tolist() == [False, True, False, True, False, True, True, True]
+    late = level.day_shifted_mask(
+        day_idx=day_idx, day_visible=np.ones(len(day_idx), dtype=bool), onset_idx=onset + 1
+    )
+    assert not late[1], "a mask one half-hour late drops the 13:30 rows"
+    hidden = level.day_shifted_mask(day_idx=day_idx, day_visible=~mask, onset_idx=onset)
+    assert not hidden.any(), "a lag that is not visible is never shifted"
+
+    # a forecast that copies 0.4 of the true shift reads 0.4, with signs of both kinds in the rows
+    n = 4000
+    p = rng.integers(0, 3, size=n)
+    idx = rng.integers(onset - 2 * DAY, onset + 6 * DAY, size=n)
+    shift = fixed[p, idx] - clean[p, idx]
+    rows_in = level.day_shifted_mask(
+        day_idx=idx, day_visible=np.ones(n, dtype=bool), onset_idx=onset
+    )
+    assert np.array_equal(rows_in, shift != 0)
+    assert (shift > 0).any()
+    assert (shift < 0).any()
+    change = np.where(
+        rows_in, 0.4 * shift, rng.normal(0.0, 0.01, size=n)
+    )  # unshifted rows move by noise
+    assert level.copied_share(change=change, shift=shift, mask=rows_in) == pytest.approx(
+        0.4, abs=1e-9
+    )
+    # a mask that also reads the unshifted rows adds their noise to the numerator only
+    assert level.copied_share(change=change, shift=shift) == pytest.approx(0.4, abs=1e-9)
+    # reading the change over every row against the mean depth dilutes the share: it is not the slope
+    assert abs(float(change.mean() / np.abs(shift[rows_in]).mean()) - 0.4) > 0.05
+
+
+def test_stored_p0_models_resolve_to_experiment_754(monkeypatch: pytest.MonkeyPatch) -> None:
+    """P0 at a reused refit reads experiment 754's saved models when the gate used its files."""
+    monkeypatch.setattr(paths, "use_stored_p0", lambda: True)
+    assert paths.reads_stored_models(arm="P0", refit="2026-04")
+    assert not paths.reads_stored_models(arm="P1", refit="2026-04")
+    assert not paths.reads_stored_models(arm="P0", refit="2024-11")
+    path = paths.stored_754_model_path(tag="P5", refit="2026-04", day=3, seed=1)
+    assert path == paths.D754 / "arms" / "k1_5w_sp1" / "work" / "models" / "P5" / "2026-04_d3_s1.pt"
+    monkeypatch.setattr(paths, "use_stored_p0", lambda: False)
+    assert not paths.reads_stored_models(arm="P0", refit="2026-04")
 
 
 def test_copied_share_nan_without_shift() -> None:

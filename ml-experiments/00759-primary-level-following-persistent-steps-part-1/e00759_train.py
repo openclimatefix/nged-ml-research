@@ -55,6 +55,11 @@ IMPORTED_FROM_574: Final[tuple[str, ...]] = (
 STAGE_NUMBER: Final[dict[str, int]] = {"step2": 2, "ft": 3}
 ROW_CONTEXT: dict[str, level.RowContext] = {}
 """The row context of the most recent `refit_tensors` call of a wrapped `GpuMonth`."""
+ROW_AUX: dict[str, np.ndarray | None] = {}
+"""The (rows, 2) shifts of the temporary bank's synthetic events at each returned row's day and week
+lag (experiment 591's `AUX` labels; NaN where the lag is missing), or None where the month has none."""
+PATTERN_REFIT: Final[str] = "2025-11"
+PATTERN_ARM: Final[str] = "P1"
 
 
 @dataclass(frozen=True)
@@ -128,6 +133,9 @@ def with_row_context(*, base: type) -> type:
             )
             assert len(context.primary) == tensors["x"].shape[0], "context and tensors differ"
             ROW_CONTEXT["current"] = context
+            aux = sys.modules.get("e00591_arm")
+            labels = getattr(aux, "AUX", {}).get(id(self.mr)) if aux is not None else None
+            ROW_AUX["current"] = None if labels is None else np.asarray(labels)[refit.index]
             return tensors
 
     WithRowContext.__name__ = f"WithRowContext{base.__name__}"
@@ -211,6 +219,34 @@ def guard_build_test(*, e: Any, build: Callable[..., Any]) -> Callable[..., Any]
         )
 
     return guarded
+
+
+def pattern_record(*, plan: StepPlan, aux: np.ndarray | None) -> dict[str, object]:
+    """Return the lag patterns of the first epoch's persistent steps and of the temporary bank's shifts.
+
+    Both are taken over the training rows. The persistent patterns come from the first epoch's draw;
+    the temporary patterns come from the non-zero entries of experiment 591's synthetic-event labels
+    (`aux`). The record also holds `pattern_overlap`, the share of persistent-step rows whose lag
+    pattern the temporary shifts also produce (NaN when `aux` is None).
+    """
+    draw_shifts, _ = draw_for_epoch(plan=plan, epoch=0, device="cpu")
+    train = ~plan.context.is_val
+    persistent = level.lag_patterns(
+        day_shifted=draw_shifts["add_day"].numpy()[train] != 0,
+        week_shifted=draw_shifts["add_week"].numpy()[train] != 0,
+    )
+    record: dict[str, object] = {"lag_patterns_persistent": persistent}
+    if aux is None:
+        record["lag_patterns_temporary"] = None
+        record["pattern_overlap"] = float("nan")
+        return record
+    temporary = level.lag_patterns(
+        day_shifted=(np.nan_to_num(aux[:, 0]) != 0)[train],
+        week_shifted=(np.nan_to_num(aux[:, 1]) != 0)[train],
+    )
+    record["lag_patterns_temporary"] = temporary
+    record["pattern_overlap"] = level.pattern_overlap(persistent=persistent, temporary=temporary)
+    return record
 
 
 def make_plan(
@@ -481,6 +517,9 @@ class StageTag:
 def make_train(*, e: Any, arm: paths.ArmName) -> Callable[..., tuple[int, float]]:
     """Return the replacement of `e.train` for an arm: same signature, returns `(epochs, best)`."""
     settings = paths.ARMS[arm]
+    if settings.m2:
+        msg = f"arm {arm} needs M2's input, which no network wiring supplies yet"
+        raise NotImplementedError(msg)
 
     def train(*, seed: int, lr: float, max_epochs: int, **kwargs: Any) -> tuple[int, float]:
         stage = StageTag.stage
@@ -502,6 +541,15 @@ def make_train(*, e: Any, arm: paths.ArmName) -> Callable[..., tuple[int, float]
             plan = make_plan(
                 context=context, stage=STAGE_NUMBER[stage], seed=seed, kind=settings.steps
             )
+        extra: dict[str, object] = {}
+        if (
+            plan is not None
+            and arm == PATTERN_ARM
+            and stage == "ft"
+            and os.environ.get("E00677_MONTH") == PATTERN_REFIT
+            and os.environ.get("E00677_PHASE") != "predict"
+        ):
+            extra = pattern_record(plan=plan, aux=ROW_AUX.get("current"))
         if os.environ.get("E00759_SMOKE_EPOCHS"):
             max_epochs = int(os.environ["E00759_SMOKE_EPOCHS"])  # the smoke run: few epochs
         epochs, kept_val, history = train_loop(
@@ -511,7 +559,7 @@ def make_train(*, e: Any, arm: paths.ArmName) -> Callable[..., tuple[int, float]
             arm=arm,
             stage=stage,
             seed=seed,
-            settings={"rate": lr, "steps": settings.steps if plan is not None else "none"},
+            settings={"rate": lr, "steps": settings.steps if plan is not None else "none", **extra},
             records=history,
             kept_val=kept_val,
         )

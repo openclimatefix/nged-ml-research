@@ -4,13 +4,15 @@
 The sealed block is the refits 2026-07, 2026-08, 2026-09, and 2026-10 at seeds 0 to 4 for P0, P1, and
 P1P, with valid times kept up to the end of the cleaned readings (2026-11-06). The script refuses
 (exit code 12) unless `e00759_common.require_sealed_marker` accepts the commit marker, and refuses
-when `scores/sealed/` already exists. It writes there once and prints the points of L1, L2, and L3
+when `scores/sealed/sealed_verdict.json` already exists. It stages its output in `scores/sealed.tmp/`, renames the folder at the end, and prints the
+points of L1, L2, and L3
 (P1 minus P0 at the six, P1 minus P0 at the eight, P1 minus P1P at all 14), pooled over the sealed
 rows, and D14's named case at 2026-08: P0's and P1's served CRPS and the share of D14's rows at or
 below q01. No interval decides anything, and nothing here is tuned on.
 """
 
 import json
+import shutil
 import sys
 import traceback
 
@@ -56,12 +58,15 @@ def main() -> None:
     if problem is not None:
         print(f"sealed scorer refused: {problem}", file=sys.stderr, flush=True)
         sys.exit(paths.EXIT_SEALED)
-    if paths.SEALED_DIR.exists():
-        print(f"sealed scorer refused: {paths.SEALED_DIR} exists", file=sys.stderr, flush=True)
+    verdict_file = paths.SEALED_DIR / "sealed_verdict.json"
+    if verdict_file.exists():
+        print(f"sealed scorer refused: {verdict_file} exists", file=sys.stderr, flush=True)
         sys.exit(paths.EXIT_SEALED)
     try:
         paths.check_imports(attributes=paths.ATTRIBUTES_FROM_EARLIER_EXPERIMENTS)
-        paths.SEALED_DIR.mkdir(parents=True)
+        staging = paths.SEALED_DIR.with_name(paths.SEALED_DIR.name + ".tmp")
+        shutil.rmtree(staging, ignore_errors=True)
+        staging.mkdir(parents=True)
         for refit in paths.SEALED_REFITS:
             score.process_refit(refit=refit, history=[], rc=False)
         points = sealed_points(refits=paths.SEALED_REFITS)
@@ -70,8 +75,12 @@ def main() -> None:
             print(f"sealed {name}: {value:+.4f} points of capacity (no interval)", flush=True)
         print(f"sealed named case {NAMED_PRIMARY} at {NAMED_REFIT}: {case}", flush=True)
         record = {"points": points, "named_case": case, "code_sha256": paths.code_sha256()}
-        (paths.SEALED_DIR / "sealed_verdict.json").write_text(json.dumps(record, indent=2))
         assert all(np.isfinite(v) for v in points.values())
+        (staging / "sealed_verdict.json").write_text(json.dumps(record, indent=2))
+        shutil.rmtree(
+            paths.SEALED_DIR, ignore_errors=True
+        )  # a folder left by a failed run holds no verdict
+        staging.rename(paths.SEALED_DIR)
     except Exception as error:  # noqa: BLE001 - every failure is recorded, then the exit code set
         paths.record_failure(label="sealed", error=error)
         traceback.print_exception(error)

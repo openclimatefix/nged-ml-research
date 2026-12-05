@@ -188,7 +188,7 @@ models_dir() {  # the saved stage-3 models of the arm at this refit (experiment 
   fi
 }
 do_bankt() {  # experiment 677's held-out bank, through e00759_run.py so that E00704_ARM=drop holds
-  E00677_ROOT=$BASE/banks/temporary/$ARM E00677_PHASE=predict MEMORY_MAX=${BANK_MEMORY_MAX:-20G} \
+  E00677_ROOT=$BASE/banks/temporary/$ARM E00677_PHASE=predict MEMORY_MAX=${BANK_MEMORY_MAX:-16G} \
     run "00677-*/e00677_cand.py" P0+D50 bank --models-from "$(models_dir)" --work-suffix "_${M}_${ARM}_sp1" \
     --synthetic 1 --months $M --seeds $SEEDS_LIST > $BASE/banks/temporary/logs_${ARM}_${M}_bankt.log 2>&1
 }

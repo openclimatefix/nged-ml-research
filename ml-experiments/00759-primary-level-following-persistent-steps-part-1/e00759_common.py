@@ -286,6 +286,16 @@ def stored_754_fit_path(*, refit: str, seed: int) -> Path:
     return D754 / "arms" / "k1_5w_sp1" / "work" / "fits" / "P5" / f"{refit}_d0_s{seed}.parquet"
 
 
+def stored_754_model_path(*, tag: str, refit: str, day: int, seed: int) -> Path:
+    """Return experiment 754's arm C saved stage-3 model of a refit, cut-off day, and seed (read only)."""
+    return D754 / "arms" / "k1_5w_sp1" / "work" / "models" / tag / f"{refit}_d{day}_s{seed}.pt"
+
+
+def reads_stored_models(*, arm: str, refit: str) -> bool:
+    """Return whether an arm's saved models at a refit are experiment 754's (P0, reused refit, gate used them)."""
+    return arm == "P0" and refit in REUSED_REFITS and use_stored_p0()
+
+
 def stored_754_stage1_dir(*, refit: str) -> Path:
     """Return experiment 754's arm C chain folder at a refit (read only)."""
     return D754 / "chains" / "5" / refit / "work"
@@ -305,6 +315,19 @@ def stage1_source_dir(*, refit: str) -> Path:
 def history_path(*, arm: str, stage: str, refit: str, seed: int) -> Path:
     """Return the per-epoch history file of one training run."""
     return arm_dir(arm=arm) / "history" / stage / f"{refit}_s{seed}.json"
+
+
+def read_pattern_record() -> dict | None:
+    """Return P1's stage-3 history record at 2025-11, seed 0, which holds the lag-pattern record.
+
+    The record has `lag_patterns_persistent`, `lag_patterns_temporary`, and `pattern_overlap`. It is
+    None when the file does not exist yet or holds no pattern record.
+    """
+    path = history_path(arm="P1", stage="ft", refit="2025-11", seed=0)
+    if not path.exists():
+        return None
+    body = json.loads(path.read_text())
+    return body if "lag_patterns_temporary" in body else None
 
 
 def persistent_bank_path(*, arm: str, refit: str, pass_index: int, seed: int) -> Path:

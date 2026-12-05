@@ -1,3 +1,4 @@
+# ruff: noqa: E501
 """Experiment 759's reach check for arm P2 (CPU): does experiment 756's M2 input track P0's error?
 
 P2 runs only if the Pearson correlation, over every development forecast run, of M2's input with
@@ -5,8 +6,8 @@ P0's mean median error over the run's 14 days exceeds `REACH_MIN` in magnitude a
 the pooled eight. A forecast run is one Primary and one origin. M2's input is the mean standardised
 reading over the visible night half-hours of the 2 newest history days minus the mean over the 14
 newest days (`e00759_level.delta_input_np`). The history holds the 14 days of cleaned readings that
-end at the half-hour before the origin, and each series is standardised by its own mean and
-standard deviation over the cleaned grid. P0's median error is the served median minus the cleaned
+end `CAP_STEPS` half-hours before the origin, and each series is standardised by its own mean and
+standard deviation over the readings before the refit's cut-off. P0's median error is the served median minus the cleaned
 reading, in points of capacity, averaged over the run's scored rows.
 
 The script writes `scores/reach.json` with the correlations, the run counts, and whether either
@@ -32,7 +33,7 @@ GRID_START_US: Final[int] = int(lib.GRID_START.timestamp() * 1e6)
 
 
 def history_blocks(
-    *, grid: np.ndarray, series: np.ndarray, origin: np.ndarray
+    *, grid: np.ndarray, series: np.ndarray, origin: np.ndarray, cutoff_idx: int
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Return the standardised history of each run, shaped (runs, days, 48), newest day first.
 
@@ -40,22 +41,30 @@ def history_blocks(
         grid: (series, half-hours) cleaned power with NaN where unread.
         series: Each run's row in `grid`.
         origin: Each run's origin half-hour on the grid.
+        cutoff_idx: The refit's cut-off half-hour; each series is standardised on the readings before it.
 
     Returns:
         The standardised power (0 where unread), the visible mask, and the night mask, each
-        (runs, days, 48). Every slot lies strictly before the origin.
+        (runs, days, 48). The newest slot is `CAP_STEPS` half-hours before the origin.
     """
-    mean = np.nanmean(grid, axis=1)
-    sd = np.nanstd(grid, axis=1)
+    before = grid[:, :cutoff_idx]
+    mean = np.nanmean(before, axis=1)
+    sd = np.nanstd(before, axis=1)
     days = np.arange(HISTORY_DAYS)[:, None]
     slots = np.arange(SLOTS_PER_DAY)[None, :]
     index = (
-        origin[:, None, None] - 1 - days[None] * SLOTS_PER_DAY - (SLOTS_PER_DAY - 1 - slots)[None]
+        origin[:, None, None]
+        - paths.CAP_STEPS
+        - days[None] * SLOTS_PER_DAY
+        - (SLOTS_PER_DAY - 1 - slots)[None]
     )
     index = np.clip(index, 0, grid.shape[1] - 1)
     raw = grid[series[:, None, None], index]
     visible = np.isfinite(raw) & (
-        origin[:, None, None] - 1 - days[None] * SLOTS_PER_DAY - (SLOTS_PER_DAY - 1 - slots)[None]
+        origin[:, None, None]
+        - paths.CAP_STEPS
+        - days[None] * SLOTS_PER_DAY
+        - (SLOTS_PER_DAY - 1 - slots)[None]
         >= 0
     )
     z = (raw - mean[series][:, None, None]) / np.maximum(sd[series], 1e-9)[:, None, None]
@@ -82,6 +91,7 @@ def runs_of_refit(*, refit: str) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         grid=info.grid,
         series=info.grid_row[first].astype(np.int64),
         origin=info.oidx[first].astype(np.int64),
+        cutoff_idx=(info.cutoff_us - GRID_START_US) // HALF_HOUR_US,
     )
     delta, _ = level.delta_input_np(hist_power=power, hist_visible=visible, night=night)
     return delta, run_error, info.primary[first]

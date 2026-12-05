@@ -10,7 +10,7 @@ quantiles, as a share of capacity; and the difference of the seed's pooled CRPS 
 - Pass: every seed's largest quantile difference is at most `GATE_QUANTILE_TOL` (1e-3). Then
   `use_stored` is true, and the scorer reads experiment 754's files at the reused refits.
 - Fallback: every seed's difference is at most `GATE_FALLBACK_TOL` (5e-3) and every seed's CRPS
-  difference is under `GATE_CRPS_TOL` (1e-4 points). Then `passed` is true and `use_stored` is false:
+  difference is at most `GATE_CRPS_TOL` (1e-4 points). Then `passed` is true and `use_stored` is false:
   P0's stages 2 and 3 are refitted at all four reused refits and used instead of the stored files.
 - Otherwise `passed` is false and the script exits with code 10.
 
@@ -95,7 +95,7 @@ def decide(*, results: list[dict[str, object]]) -> tuple[bool, bool]:
     if all(d <= paths.GATE_QUANTILE_TOL for d in differences):
         return True, True
     if all(d <= paths.GATE_FALLBACK_TOL for d in differences) and all(
-        c < paths.GATE_CRPS_TOL for c in crps
+        c <= paths.GATE_CRPS_TOL for c in crps
     ):
         return True, False
     return False, False
@@ -202,17 +202,19 @@ def run_timing() -> None:
         f"timing: median step_draw_seconds per epoch {median_draw:.3f} (limit {paths.DRAW_SECONDS_LIMIT})",
         flush=True,
     )
+    dropped = (paths.MARKER_DIR / "drop_p1l").exists()
     full = projected_hours(
         logged_hours=logged_hours,
         seconds_per_fit=seconds_per_fit,
-        drop_p1l=False,
+        drop_p1l=dropped,
         fallback=fallback,
     )
     without_p1l = projected_hours(
         logged_hours=logged_hours, seconds_per_fit=seconds_per_fit, drop_p1l=True, fallback=fallback
     )
     print(
-        f"timing: projected {full:.2f} GPU hours with P1L, {without_p1l:.2f} without (budget "
+        f"timing: projected {full:.2f} GPU hours ({'P1L dropped by review marker' if dropped else 'with P1L'}), "
+        f"{without_p1l:.2f} without P1L (budget "
         f"{paths.GPU_BUDGET_HOURS}); P2 is not planned",
         flush=True,
     )

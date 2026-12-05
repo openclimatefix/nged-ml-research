@@ -36,7 +36,7 @@ GALLERY_SEED: Final[int] = 7590
 
 def lag_times(*, vidx: np.ndarray, oidx: np.ndarray, period: int) -> np.ndarray:
     """Return, per row, the latest `valid - k * period` half-hour that lies before the origin."""
-    behind = np.maximum(vidx - (oidx - 1), 0)
+    behind = np.maximum(vidx - (oidx - paths.CAP_STEPS), 0)
     steps = -(-behind // period)
     return vidx - steps * period
 
@@ -100,20 +100,25 @@ def gallery_rows(
     }
 
 
-def report(*, out: dict[str, Any]) -> float:
-    """Print the shares, depths, and lag-pattern overlap of a gallery draw; return the overlap."""
+def report(*, out: dict[str, Any], temporary: dict[str, float] | None) -> float:
+    """Print the shares, depths, and lag-pattern overlap of a gallery draw (`temporary`: the temporary shifts' patterns, or None); return the overlap."""
     inject = out["inject"]
     depth = out["depth"]
     assert isinstance(inject, np.ndarray)
     assert isinstance(depth, np.ndarray)
     patterns = out["patterns"]
     assert isinstance(patterns, dict)
-    temporary = {"day only": 1.0, "week only": 0.0, "both": 0.0}
+    if temporary is None:
+        print(
+            f"gallery: lag patterns {patterns}; the temporary patterns are not yet on file",
+            flush=True,
+        )
+        return float("nan")
     overlap = level.pattern_overlap(persistent=patterns, temporary=temporary)
     print(
         f"gallery: {int(inject.sum()):,} of {len(inject):,} runs injected "
         f"({inject.mean():.3f}); mean absolute depth {np.abs(depth[inject]).mean():.3f}; "
-        f"lag patterns {patterns}; overlap with the temporary bank's day-only rows {overlap:.3f}",
+        f"lag patterns {patterns}; overlap with the temporary shifts' patterns {overlap:.3f}",
         flush=True,
     )
     return overlap
@@ -135,7 +140,9 @@ def check() -> None:
         grid=grid, series=np.array(series), oidx=np.array(oidx), vidx=np.array(vidx),
         rng_seed=GALLERY_SEED,
     )  # fmt: skip
-    overlap = report(out=out)
+    overlap = report(
+        out=out, temporary={"day only": 0.6, "week only": 0.2, "both": 0.2}
+    )  # a stand-in: the check needs no history file
     assert np.isfinite(overlap), "the lag-pattern overlap is not finite"
     assert 0.0 <= overlap <= 1.0, f"the lag-pattern overlap {overlap} is outside 0 to 1"
     assert out["inject"].any(), "no run was injected"  # ty: ignore[unresolved-attribute]
@@ -164,7 +171,8 @@ def draw_plots(*, refit: str, out_dir: Path) -> None:
         grid=grid, series=info.grid_row[use], oidx=info.oidx[use], vidx=info.vidx[use],
         rng_seed=GALLERY_SEED,
     )  # fmt: skip
-    report(out=out)
+    record = paths.read_pattern_record()
+    report(out=out, temporary=None if record is None else record["lag_patterns_temporary"])
     run_of_row = np.asarray(out["run_of_row"])
     injected = np.flatnonzero(np.asarray(out["inject"]))
     pick = injected[:: max(len(injected) // SHOWN_RUNS, 1)][:SHOWN_RUNS]

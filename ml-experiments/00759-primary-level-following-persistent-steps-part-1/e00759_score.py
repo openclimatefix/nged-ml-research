@@ -114,6 +114,8 @@ class RefitRows:
     oidx: np.ndarray
     """Each headline row's origin on the grid."""
     n_short: int = 0
+    dropped_half_hours: dict[str, int] = field(default_factory=dict)
+    """Headline half-hours with no cleaned truth, by the backtest file's drop reason (unique series and valid time)."""
 
 
 @dataclass
@@ -202,6 +204,71 @@ def extended_events(*, site: pl.DataFrame) -> pl.DataFrame:
     return pl.concat([logged, verified.cast(logged.schema)]).unique().sort("label", "start")
 
 
+def dropped_by_reason(*, frame: pl.DataFrame, missing: np.ndarray) -> dict[str, int]:
+    """Count the unique (series, valid time) half-hours without truth by the ground-truth file's reason.
+
+    As `e00704_score.truth_checks` does: `substation_zero`, `absent_from_file` (no reason in the
+    file), and `other_reason`.
+    """
+    gt = pl.read_parquet(lib.FOLDER / "ground_truth_primaries.parquet").select(
+        pl.col("time_series_id").cast(pl.Int64), "valid_time", "drop_reason"
+    )
+    lost = (
+        frame.select(pl.col("time_series_id").cast(pl.Int64), "valid_time")
+        .filter(pl.Series(missing))
+        .unique()
+        .join(
+            gt.unique(["time_series_id", "valid_time"]),
+            on=["time_series_id", "valid_time"],
+            how="left",
+        )
+    )
+    reason = pl.col("drop_reason")
+    counts = lost.select(
+        substation_zero=(reason == "substation_zero").sum(),
+        absent_from_file=reason.is_null().sum(),
+        other_reason=(reason.is_not_null() & (reason != "substation_zero")).sum(),
+    )
+    return {k: int(v) for k, v in counts.row(0, named=True).items()}
+
+
+def short_history_readout(*, refits: Sequence[str]) -> dict[str, dict[str, float]]:
+    """Return the served CRPS of each arm at each report-only short-history Primary (D15 and D18).
+
+    These Primaries are outside every contrast. Per Primary and arm, the value is the mean over the
+    rows with a cleaned reading, pooled over the refits, of the CRPS of the arm's served forecast
+    (points of capacity).
+    """
+    totals: dict[tuple[str, str], list[float]] = {}
+    for refit in refits:
+        frame = read_contract(arm="P0", refit=refit, seed=0)
+        rows, _ = sc.build_rows(frame=frame, cut_short_history=True)
+        short = np.isin(rows.label, paths.SHORT_HISTORY) & np.isfinite(rows.y)
+        if not short.any():
+            continue
+        for arm in arms_at(refit=refit, with_p1l=False):
+            q = np.stack(
+                [
+                    read_contract(arm=arm, refit=refit, seed=seed)
+                    .select(x667.QCOLS)
+                    .to_numpy()[short]
+                    .astype(np.float32)
+                    * rows.scale[short][:, None]
+                    for seed in paths.seeds_of(refit=refit)
+                ]
+            )
+            crps = crps_rows(y=rows.y[short].astype(np.float32), q=served_of(q=q))
+            for label in sorted(set(rows.label[short].tolist())):
+                use = rows.label[short] == label
+                total = totals.setdefault((label, arm), [0.0, 0.0])
+                total[0] += float(crps[use].sum())
+                total[1] += float(use.sum())
+    out: dict[str, dict[str, float]] = {}
+    for (label, arm), (total, n) in sorted(totals.items()):
+        out.setdefault(label, {})[arm] = total / n
+    return out
+
+
 def build_layout(*, refit: str) -> RefitRows:
     """Return the headline rows of one refit, from P0's seed-0 forecast and the truth."""
     sealed = refit in paths.SEALED_REFITS
@@ -249,9 +316,12 @@ def build_layout(*, refit: str) -> RefitRows:
             f"the cleaned truth covers {share:.1%} of the {refit} rows, under {MIN_TRUTH_SHARE:.0%}"
         )
         raise ValueError(msg)
-    dropped = int((~np.isfinite(rows.y) & headline).sum())
+    missing = ~np.isfinite(rows.y) & headline
+    dropped = int(missing.sum())
+    reasons = dropped_by_reason(frame=frame, missing=missing)
     print(
-        f"rows {refit}: {dropped:,} headline half-hours dropped for want of cleaned truth",
+        f"rows {refit}: {dropped:,} headline rows dropped for want of cleaned truth; unique half-hours "
+        f"by drop reason {reasons}",
         flush=True,
     )
     valid_us = keys_h["valid_time"].dt.epoch("us").to_numpy().astype(np.int64)
@@ -281,6 +351,7 @@ def build_layout(*, refit: str) -> RefitRows:
         grid_row=rows.row[keep],
         oidx=rows.oidx[keep],
         n_short=n_short,
+        dropped_half_hours=reasons,
     )
 
 
@@ -688,6 +759,10 @@ def development_report(
     report.line(f"refits {list(refits)}; valid times before {paths.HOLDOUT:%Y-%m-%d}; seeds 0 to 9")
     dropped = {i.refit: i.n_all - i.n_short - i.n_truth for i in infos}
     report.line(f"contract rows without cleaned truth, per refit: {dropped}")
+    report.line(
+        "dropped headline half-hours by reason, per refit: "
+        f"{ {i.refit: i.dropped_half_hours for i in infos} }"
+    )
     report.line()
     # counted contrasts
     counted = {
@@ -826,6 +901,10 @@ def development_report(
     primary_mmm = {labels[p]: float(arms["P0"][0].metrics["mmm"][p]) for p in scored}
     _ = primary_mmm
     transfer_slice_rows(infos=infos)
+    short_history = short_history_readout(refits=refits)
+    report.line(
+        f"Report-only short-history Primaries, served CRPS by arm (outside every contrast): {short_history}"
+    )
     try:
         costs = curtailment(parts_by_arm={a: arms[a] for a in ("P0", "P1", "P1P")})
         report.line(f"Avoidable curtailment cost at the six (served forecast):\n{costs}")
@@ -864,6 +943,7 @@ def development_report(
         "widths": widths,
         "reported": reported,
         "readings": readings,
+        "short_history": short_history,
         "verdict_by_sealed_sign": verdicts,
         "code_sha256": paths.code_sha256(),
     }
