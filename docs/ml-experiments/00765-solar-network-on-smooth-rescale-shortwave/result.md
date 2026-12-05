@@ -32,8 +32,10 @@ prediction: >-
   about 0.00 points of capacity (range -0.02 to +0.02), because experiment 745 found no change in
   skill between the held-flat and the production-interpolated shortwave. (2) The standard error of
   the deciding contrast at 20 seeds is taken from experiment 745's own machinery on its stored
-  files (PM30 minus C30 restricted to seeds 100 to 119), computed and recorded in this plan before
-  any fit; experiment 745 projected 0.0124 at 20 seeds and measured 0.0085 at 30. (3) SW-R
+  files (PM30 minus C30 restricted to seeds 100 to 119),  computed by `e00765_power.py` on
+  2026-12-05 before any SR20 fit: PM20 minus C20 over 434,600 rows has D = -0.0178 and SE =
+  0.0112, so a truly unchanged forecast comes out `supported` with probability 0.85, or 0.80 with
+  the placebo rule (experiment 745 projected SE 0.0124 at 20 seeds). (3) SW-R
   reproduces each window's native mean to within 1e-3 relative on real ENS runs
   for at least 99% of daylight windows, and its half-hourly shortwave differs from SW-P's most at
   sunrise, sunset, and broken-cloud windows. (4) SR20's own R_edge at q50 in the 3-hourly regime
