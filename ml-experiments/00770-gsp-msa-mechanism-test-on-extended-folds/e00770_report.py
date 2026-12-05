@@ -239,6 +239,8 @@ def screen_readings(*, frame: pl.DataFrame) -> dict[str, Any]:
         r["model"]: r["crps"]
         for r in sub.group_by("model").agg(crps=pl.col("crps13").mean()).to_dicts()
     }
+    if "R_avg" not in crps:
+        return {"crps": crps, "gap_to_R": {}, "futility": False}
     arms = [a for a in mine.ARMS if f"{a}_avg" in crps]
     gap = {arm: crps[f"{arm}_avg"] - crps["R_avg"] for arm in arms}
     return {
@@ -278,10 +280,20 @@ def table(*, frame: pl.DataFrame, by: list[str]) -> pl.DataFrame:
     )
 
 
+def scored_folds(*, root: Path | None = None) -> list[str]:
+    """Return the development folds that have a loss table, in fold order."""
+    folder = (root or scores_dir()) / "losses"
+    return [f for f in mine.DEV_FOLDS if (folder / f"{f}.parquet").exists()]
+
+
 def min_seeds_per_fold(*, root: Path | None = None) -> int:
-    """Return the fewest seeds that any counted arm holds on any development fold."""
+    """Return the fewest seeds that any counted arm holds on any development fold (0 for a fold not scored)."""
+    folder = (root or scores_dir()) / "losses"
     fewest = len(mine.SEEDS)
-    for path in sorted(((root or scores_dir()) / "losses").glob("*.parquet")):
+    for fold in mine.DEV_FOLDS:
+        path = folder / f"{fold}.parquet"
+        if not path.exists():
+            return 0
         models = pl.read_parquet(path, columns=["model"])["model"].unique().to_list()
         for arm in COUNTED_ARMS:
             fewest = min(fewest, sum(m.startswith(f"{arm}_seed_") for m in models))
@@ -373,34 +385,58 @@ def loss_gap_lines() -> list[str]:
 
 
 def run(*, n_boot: int) -> int:
-    """Compute every counted and reported reading, print the report, and write `verdict.json`."""
-    frame = read_losses()
+    """Compute every counted and reported reading, print the report, and write `verdict.json`.
+
+    The stop rules, the invalid check, and the futility rule are decided first. A stop, a futility
+    stop, or a missing fold or arm writes the verdict row without computing the contrasts (the
+    counted contrasts need every development fold and every counted arm).
+    """
+    folds = scored_folds()
+    frame = read_losses(months=folds) if folds else pl.DataFrame()
     lines: list[str] = []
-    counted = {
-        name: contrast(
-            frame=frame, first=a, second=b, series=mine.SERIES[0], z=mine.Z_COUNTED,
-            n_boot=n_boot, paired=paired,
-        )
-        for name, (a, b, paired) in COUNTED.items()
-    }  # fmt: skip
-    reported = {
-        (label, s): contrast(
-            frame=frame, first=a, second=b, series=s, z=mine.Z_COUNTED, n_boot=n_boot,
-            paired=a in mine.WARM_ARMS and b == "M0",
-        )
-        for label, (a, b) in REPORTED.items()
-        for s in mine.SERIES
-        if not frame.filter(pl.col("model") == f"{a}_avg").is_empty()
-    }  # fmt: skip
     invalid_reasons = mine.check_problems(newer_than_marker=False)
-    screen_reading = screen_readings(frame=read_losses(months=list(mine.SCREEN_FOLDS)))
+    screen_done = all(f in folds for f in mine.SCREEN_FOLDS)
+    screen_reading = (
+        screen_readings(frame=read_losses(months=list(mine.SCREEN_FOLDS)))
+        if screen_done
+        else {"futility": False, "note": "the screen folds are not all scored"}
+    )
+    stop = "gpu_hours" if mine.gpu_process_hours() >= mine.GPU_HOURS_STOP else None
+    models = set(frame["model"].unique().to_list()) if folds else set()
+    needed = {f"{m}_avg" for a, b, _ in COUNTED.values() for m in (a, b)}
+    complete = len(folds) == len(mine.DEV_FOLDS) and needed <= models
+    compute = complete and stop is None and not screen_reading["futility"]
+    counted: dict[str, dict[str, Any]] | None = None
+    reported: dict[tuple[str, int], dict[str, Any]] = {}
+    if compute:
+        counted = {
+            name: contrast(
+                frame=frame, first=a, second=b, series=mine.SERIES[0], z=mine.Z_COUNTED,
+                n_boot=n_boot, paired=paired,
+            )
+            for name, (a, b, paired) in COUNTED.items()
+        }  # fmt: skip
+        reported = {
+            (label, s): contrast(
+                frame=frame, first=a, second=b, series=s, z=mine.Z_COUNTED, n_boot=n_boot,
+                paired=a in mine.WARM_ARMS and b == "M0",
+            )
+            for label, (a, b) in REPORTED.items()
+            for s in mine.SERIES
+            if {f"{a}_avg", f"{b}_avg"} <= models
+        }  # fmt: skip
     row, word = verdict_row(
-        stop=("gpu_hours" if mine.gpu_process_hours() >= mine.GPU_HOURS_STOP else None),
-        invalid=bool(invalid_reasons), min_seeds=min_seeds_per_fold(), futility=screen_reading["futility"], n=counted,
+        stop=stop, invalid=bool(invalid_reasons), min_seeds=min_seeds_per_fold(),
+        futility=screen_reading["futility"], n=counted,
     )  # fmt: skip
     lines.append(f"VERDICT ROW {row}: {word}")
+    if not compute:
+        lines.append(
+            f"counted contrasts not computed: folds scored {len(folds)} of {len(mine.DEV_FOLDS)}, "
+            f"stop {stop}, futility {screen_reading['futility']}, counted models present {needed <= models}"
+        )
     lines.extend(f"INVALID: {reason}" for reason in invalid_reasons)
-    for name, c in counted.items():
+    for name, c in (counted or {}).items():
         lines.append(
             f"{name} ({c['first']} minus {c['second']}, series 28): {c['point']:+.4f}"
             f" [{c['lower']:+.4f}, {c['upper']:+.4f}] data se {c['se_data']:.4f}, seed se"
@@ -416,14 +452,15 @@ def run(*, n_boot: int) -> int:
         lines.append(
             f"{label}, series {s}: {c['point']:+.4f} [{c['lower']:+.4f}, {c['upper']:+.4f}]"
         )
-    avg = frame.filter(pl.col("model").str.ends_with("_avg"))
-    lines.append(
-        "by model, all leads (tails: coverage and pinball at q01, q05, q95, q99):\n"
-        + str(table(frame=avg, by=[]))
-    )
-    lines.append("by month:\n" + str(table(frame=avg, by=["month"])))
-    lines.extend(seam_lines())
-    lines.extend(dropped_lines())
+    if folds:
+        avg = frame.filter(pl.col("model").str.ends_with("_avg"))
+        lines.append(
+            "by model, all leads (tails: coverage and pinball at q01, q05, q95, q99):\n"
+            + str(table(frame=avg, by=[]))
+        )
+        lines.append("by month:\n" + str(table(frame=avg, by=["month"])))
+        lines.extend(seam_lines())
+        lines.extend(dropped_lines())
     lines.extend(fallback_lines())
     lines.extend(follow_lines())
     lines.extend(loss_gap_lines())

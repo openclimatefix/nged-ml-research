@@ -35,7 +35,12 @@
 # GPU-process-hours and stops with exit 4 at 12.0. A phase that does not exit 0 stops the chain and
 # passes its exit code on (3 failed, 4 a check or gate failed, 5 marker missing, 75 another GPU
 # phase is running, 76 too little free GPU memory). Do not merge or rebase the branch during a run:
-# the markers hash every closure module.
+# a marker hashes this folder's modules that the script imports and both shell files, experiment
+# 761's stitching, experiment 740's files, and the modules of experiments 581, 632, 713, 725, and
+# 753 that `EXTERNAL_GLOBS` in `e00770_common.py` lists. A fit's code hash covers the common,
+# recipe, inputs, level, model, patch, train, and fit modules and the same external modules; a
+# change to any of them makes finished fits and forecasts stale. The shell files are not in a code
+# hash, so editing them leaves finished fits valid.
 set -u
 D="$(cd "$(dirname "$0")" && pwd)"
 R=$(cd "$D/../.." && pwd)

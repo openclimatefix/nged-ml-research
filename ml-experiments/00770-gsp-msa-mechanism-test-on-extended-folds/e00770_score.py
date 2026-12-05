@@ -318,7 +318,7 @@ def score(
     arms: tuple[str, ...] | None = None,
     arm_seeds: tuple[int, ...] = mine.SEEDS,
     sealed: bool = False,
-) -> None:
+) -> dict[str, Any]:
     """Score the folds and write the tables and `meta.json`.
 
     Args:
@@ -326,7 +326,12 @@ def score(
         arms: The MSA arms to score (arm R and the baselines are always scored); None for
             `active_arms()`, which leaves out a dropped M0g.
         arm_seeds: The seeds of the MSA arms.
-        sealed: True only from `e00770_sealed.py`, which checks the sealed marker first.
+        sealed: True only from `e00770_sealed.py`, which checks the sealed marker first. The sealed
+            scorer does not write `meta.json`: its caller writes it last, so a crash leaves the sealed
+            block unscored.
+
+    Returns:
+        The contents of `meta.json`.
 
     Raises:
         SealedRefusedError: If a sealed fold is named and `sealed` is False, or a development fold
@@ -367,7 +372,14 @@ def score(
         frame=pl.concat(dropped_truth_all, how="diagonal"), target=out / "dropped_truth.parquet"
     )
     meta["peak_resident_mb"] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
-    mine.write_text_atomic(path=out / "meta.json", text=json.dumps(meta, indent=1))
+    if not sealed:
+        mine.write_text_atomic(path=out / "meta.json", text=json.dumps(meta, indent=1))
+    return meta
+
+
+def _run(*, months: list[str], arms: tuple[str, ...], seeds: tuple[int, ...]) -> None:
+    """Run the development scorer, discarding its meta record (written to disk)."""
+    score(months=months, arms=arms, arm_seeds=seeds)
 
 
 def main() -> None:
@@ -382,7 +394,7 @@ def main() -> None:
     seeds = tuple(args.seeds) if args.seeds else mine.SEEDS
     raise SystemExit(
         mine.run_guarded(
-            phase="score", arm="-", main=lambda: score(months=months, arms=arms, arm_seeds=seeds)
+            phase="score", arm="-", main=lambda: _run(months=months, arms=arms, seeds=seeds)
         )
     )
 

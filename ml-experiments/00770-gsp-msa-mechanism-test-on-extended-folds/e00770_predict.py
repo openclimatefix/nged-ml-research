@@ -294,6 +294,7 @@ def run(*, args: argparse.Namespace) -> None:
         samples = tr.make_samples(world=world, stage=2, placebo=False)
     origins = origins_for(data=data, rows=args.rows, samples=samples)
     for seed in pending:
+        mine.assert_under_gpu_stop()
         if args.rows == "test":
             check_against_fit_log(
                 arm=args.arm, fold=args.fold, seed=seed, data=data, hidden=args.hidden

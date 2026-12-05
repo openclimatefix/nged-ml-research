@@ -381,6 +381,7 @@ def chain_root(*, hidden: bool = False) -> Path:
 
 
 CODE_HASH_MODULES: Final[tuple[str, ...]] = (
+    "e00770_common.py",
     "e00770_recipe.py",
     "e00770_inputs.py",
     "e00770_level.py",
@@ -401,6 +402,9 @@ def code_hash() -> str:
     for name in CODE_HASH_MODULES:
         digest.update(name.encode())
         digest.update((CODE_DIR / name).read_bytes())
+    for key, path in external_files().items():
+        digest.update(key.encode())
+        digest.update(path.read_bytes())
     return digest.hexdigest()
 
 
@@ -412,16 +416,34 @@ def write_text_atomic(*, path: Path, text: str) -> None:
     temporary.replace(path)
 
 
+EXTERNAL_GLOBS: Final[tuple[str, ...]] = (
+    "00713-*/e00713_*.py",
+    "00725-*/e00725_*.py",
+    "00632-*/e00632_data.py",
+    "00581-*/e00581_bank.py",
+    "00753-*/e00753_score.py",
+)
+"""Earlier experiments' modules that the fit, the checks, or the scorer run and that the markers and
+the fit hash cover (experiment 740's own set covers the rest of the closure)."""
+
+
+def external_files() -> dict[str, Path]:
+    """Return the earlier experiments' files of `EXTERNAL_GLOBS`, keyed `ext/<file name>`."""
+    root = REPO_DIR / "ml-experiments"
+    return {f"ext/{p.name}": p for pattern in EXTERNAL_GLOBS for p in sorted(root.glob(pattern))}
+
+
 def script_hashes() -> dict[str, str]:
     """Return the SHA-256 of this folder's scripts, experiment 761's stitching, and 740's files.
 
     This folder's files are keyed as `e770/<name>`, experiment 761's stitching module as
-    `e761/e00761_core.py`; experiment 740's keys (its scripts, the closure's modules, and
+    `e761/e00761_core.py`, the modules of `EXTERNAL_GLOBS` as `ext/<name>`; experiment 740's keys (its scripts, the closure's modules, and
     `src/studies`) stay as they are.
     """
     files = {f"e770/{p.name}": p for p in [*CODE_DIR.glob("*.py"), *CODE_DIR.glob("*.sh")]}
     for stitch in (REPO_DIR / "ml-experiments").glob("00761-*/e00761_core.py"):
         files["e761/e00761_core.py"] = stitch
+    files.update(external_files())
     out = {key: hashlib.sha256(path.read_bytes()).hexdigest() for key, path in files.items()}
     out.update(k740.script_hashes())
     return dict(sorted(out.items()))
@@ -460,7 +482,7 @@ def script_closure(*, script: str) -> set[str]:
             )
             pending.extend(f"{m}.py" for m in modules if (CODE_DIR / f"{m}.py").exists())
     keys = {f"{prefix}{n}" for n in seen} | {f"{prefix}{p.name}" for p in CODE_DIR.glob("*.sh")}
-    return keys | {"e761/e00761_core.py"}
+    return keys | {"e761/e00761_core.py", *external_files()}
 
 
 def closure_hash(*, script: str) -> str:
@@ -500,9 +522,6 @@ def require_marker(*, marker: MarkerType, script: str, reviews: Path | None = No
     if not path.exists():
         msg = f"review marker {path} is missing; this phase waits for its review"
         raise GateError(msg)
-    if is_smoke() and marker == "code_review":
-        print(f"review marker {marker} found; smoke mode does not compare hashes", flush=True)
-        return
     recorded: dict[str, str] = json.loads(path.read_text())["scripts"]
     now = script_hashes()
     relevant = script_closure(script=script) | {
@@ -696,6 +715,10 @@ def import_smoke_hours(*, smoke_log: Path, main_log: Path) -> int:
 
 TIMING_EXTRA_HOURS_READOUTS: Final[float] = 0.3
 """The allowance for the follow-share bank."""
+TIMING_EXTRA_HOURS_GALLERY: Final[float] = 0.1
+"""The allowance for the injected-step gallery (one fold's data build on the GPU)."""
+TIMING_SAFETY_FACTOR: Final[float] = 1.1
+"""The projection multiplies the remaining fits and forecasts by this margin."""
 HIDDEN_GATE_ARMS: Final[tuple[str, ...]] = ("M0", "M1", "M0f")
 MARGINAL_FLOOR_SHARE: Final[float] = 0.2
 """The least share of an arm's seed-0 time that the projection treats as per-seed work."""
@@ -758,7 +781,8 @@ def timing_projection(*, path: Path | None = None, folds: int = len(FOLDS_ALL)) 
         full = folds * sum(fixed[a] for a in arms) + folds * len(SEEDS) * sum(
             marginal[a] for a in arms
         )
-        return spent + full - sum(seed_zero[a] for a in arms) + hidden + TIMING_EXTRA_HOURS_READOUTS
+        remaining = TIMING_SAFETY_FACTOR * (full - sum(seed_zero[a] for a in arms))
+        return spent + remaining + hidden + TIMING_EXTRA_HOURS_READOUTS + TIMING_EXTRA_HOURS_GALLERY
 
     return {
         **{f"hours_{a}_seed_0": h for a, h in seed_zero.items()},
@@ -767,6 +791,8 @@ def timing_projection(*, path: Path | None = None, folds: int = len(FOLDS_ALL)) 
         "spent": spent,
         "hidden_gate": hidden,
         "readouts": TIMING_EXTRA_HOURS_READOUTS,
+        "gallery": TIMING_EXTRA_HOURS_GALLERY,
+        "safety_factor": TIMING_SAFETY_FACTOR,
         "projected_total": total(ARMS),
         "projected_total_without_m0g": total(CORE_ARMS),
     }
@@ -820,18 +846,58 @@ def required_check_files() -> dict[str, list[Path]]:
     return {"leakage": [folder / n for n in leakage], "other": [folder / n for n in other]}
 
 
+CHECK_PREFIX: Final[dict[str, str]] = {
+    "adapter": "adapter_",
+    "origin": "origin_",
+    "ens-fallback": "ens_fallback_",
+    "poison": "poison_predict_",
+    "poison-train": "poison_train_",
+    "hidden-power": "hidden_power",
+    "hidden-compare": "hidden_compare",
+    "synthetic": "synthetic_",
+    "inputs": "inputs",
+}
+"""The record-file prefix of each `e00770_checks.py` subcommand."""
+
+
+def failure_superseded(*, phase: str, failed_at: float, files: list[Path]) -> bool:
+    """Return whether every required record of a failed check's subcommand was rewritten after the failure.
+
+    Args:
+        phase: The failed phase, `checks <subcommand>` with ` fresh` appended for M0f's sources.
+        failed_at: The failure record's modification time.
+        files: Every required check record.
+
+    Returns:
+        True when the subcommand's records (the fresh ones only for a fresh failure, the default
+        ones otherwise) all exist and are newer than the failure.
+    """
+    words = phase.split()
+    fresh = words[-1] == "fresh"
+    prefix = CHECK_PREFIX.get(words[1] if len(words) > 1 else "")
+    if prefix is None:
+        return False
+    mine_files = [
+        p for p in files if p.name.startswith(prefix) and p.name.endswith("_fresh.json") == fresh
+    ]
+    return bool(mine_files) and all(
+        p.exists() and p.stat().st_mtime > failed_at for p in mine_files
+    )
+
+
 def check_problems(*, newer_than_marker: bool) -> list[str]:
     """Return why the check records do not clear the leakage gates (an empty list when they do).
 
     A problem is a required record that is missing, a record older than the `fixed_code_review`
-    marker (when `newer_than_marker`), or a failure record of a check phase that no later
-    regeneration of the whole set has superseded.
+    marker (when `newer_than_marker`), or a failure record of a check phase whose subcommand has
+    not rewritten all of its records since (`failure_superseded`), so that a partial re-run of one
+    check clears that check's failure and no other.
     """
     required = required_check_files()
     problems = [
         f"{p.name} is missing" for files in required.values() for p in files if not p.exists()
     ]
-    present = [p for files in required.values() for p in files if p.exists()]
+    every = [p for files in required.values() for p in files]
     if newer_than_marker:
         marker = REVIEWS_DIR / "fixed_code_review.json"
         if not marker.exists():
@@ -842,11 +908,13 @@ def check_problems(*, newer_than_marker: bool) -> list[str]:
                 for p in required["leakage"]
                 if p.exists() and p.stat().st_mtime < marker.stat().st_mtime
             ]
-    oldest = min((p.stat().st_mtime for p in present), default=0.0)
     for record in sorted((DATA_DIR / "logs").glob("failure_*.json")):
         body = json.loads(record.read_text())
-        if str(body.get("phase", "")).startswith("checks ") and record.stat().st_mtime > oldest:
-            problems.append(f"{record.name}: a check phase failed ({body.get('phase')})")
+        phase = str(body.get("phase", ""))
+        if phase.startswith("checks ") and not failure_superseded(
+            phase=phase, failed_at=record.stat().st_mtime, files=every
+        ):
+            problems.append(f"{record.name}: a check phase failed ({phase})")
     return problems
 
 

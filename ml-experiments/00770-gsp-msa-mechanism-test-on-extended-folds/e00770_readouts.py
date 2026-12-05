@@ -247,9 +247,10 @@ def main() -> None:
     parser.add_argument("--fold", default=None)
     parser.add_argument("--device", default="cuda")
     args = parser.parse_args()
-    mine.require_marker(marker="smoke_review", script="e770/e00770_readouts.py")
 
     def go() -> None:
+        mine.require_marker(marker="smoke_review", script="e770/e00770_readouts.py")
+        mine.assert_under_gpu_stop()
         if args.fold is None:
             merge_follow()
         else:

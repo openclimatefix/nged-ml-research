@@ -604,10 +604,10 @@ def test_timing_projection_from_the_time_log(tmp_path: Path) -> None:
     hidden = sum(seed_zero[a] for a in mine.HIDDEN_GATE_ARMS)
     expected = (
         out["spent"]
-        + full
-        - sum(seed_zero[a] for a in mine.CORE_ARMS)
+        + mine.TIMING_SAFETY_FACTOR * (full - sum(seed_zero[a] for a in mine.CORE_ARMS))
         + hidden
         + mine.TIMING_EXTRA_HOURS_READOUTS
+        + mine.TIMING_EXTRA_HOURS_GALLERY
     )
     assert out["projected_total_without_m0g"] == pytest.approx(expected)
     # a missing line raises
@@ -786,10 +786,10 @@ def test_dropped_m0g_leaves_the_active_arms(
     assert set(mine.active_arms()) == set(mine.ARMS) - {"M0g"}
 
 
-def test_recipe_constants_are_hashed_and_common_is_not() -> None:
-    """The recipe module decides whether a fit is current; a path or gate change in the common module does not."""
+def test_recipe_and_common_are_hashed() -> None:
+    """The recipe and common modules decide whether a fit is current, with the earlier experiments' modules."""
     assert "e00770_recipe.py" in mine.CODE_HASH_MODULES
-    assert "e00770_common.py" not in mine.CODE_HASH_MODULES
+    assert "e00770_common.py" in mine.CODE_HASH_MODULES
     import e00770_recipe as recipe
 
     assert mine.STEP_PROB == recipe.STEP_PROB
@@ -873,3 +873,70 @@ def test_scorer_skips_a_missing_arm_seed_file(
     )
     with pytest.raises(score.ScoringError):
         score.load_fold(month="2025-03", arms=("M0",), arm_seeds=(0, 1), truth=pl.DataFrame())
+
+
+def test_closure_covers_the_earlier_experiments_modules() -> None:
+    """The marker closure and the fit hash include the modules of experiments 581, 632, 713, 725, and 753."""
+    keys = set(mine.external_files())
+    for name in (
+        "ext/e00713_train.py",
+        "ext/e00725_rule.py",
+        "ext/e00632_data.py",
+        "ext/e00581_bank.py",
+        "ext/e00753_score.py",
+    ):
+        assert name in keys, name
+        assert name in mine.script_hashes()
+        assert name in mine.script_closure(script="e770/e00770_fit.py")
+
+
+def test_smoke_mode_still_compares_hashes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A stale `code_review` marker is refused in smoke mode too."""
+    monkeypatch.setenv("E770_SMOKE", "1")
+    reviews = tmp_path / "reviews"
+    reviews.mkdir()
+    (reviews / "code_review.json").write_text(
+        json.dumps({"scripts": {**mine.script_hashes(), "e770/e00770_fit.py": "stale"}})
+    )
+    with pytest.raises(mine.GateError):
+        mine.require_marker(marker="code_review", script="e770/e00770_fit.py", reviews=reviews)
+
+
+def test_a_check_failure_is_cleared_by_rewriting_that_checks_records(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A partial re-run of one check supersedes that check's failure only."""
+    import os
+
+    monkeypatch.setattr(mine, "DATA_DIR", tmp_path)
+    (tmp_path / "checks").mkdir()
+    (tmp_path / "logs").mkdir()
+    files = [p for group in mine.required_check_files().values() for p in group]
+    for path in files:
+        path.write_text("{}")
+        os.utime(path, (1000, 1000))
+    failed_at = 2000.0
+    assert not mine.failure_superseded(phase="checks poison", failed_at=failed_at, files=files)
+    for path in files:
+        if path.name.startswith("poison_predict_") and not path.name.endswith("_fresh.json"):
+            os.utime(path, (3000, 3000))
+    assert mine.failure_superseded(phase="checks poison", failed_at=failed_at, files=files)
+    assert not mine.failure_superseded(
+        phase="checks poison fresh", failed_at=failed_at, files=files
+    )
+    assert not mine.failure_superseded(phase="checks origin", failed_at=failed_at, files=files)
+
+
+def test_report_writes_a_stop_row_without_the_contrasts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With no loss tables the report writes row 2 (no folds scored) instead of crashing."""
+    import e00770_report as report
+
+    monkeypatch.setattr(mine, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(mine, "REVIEWS_DIR", tmp_path / "reviews")
+    (tmp_path / "scores").mkdir()
+    assert report.run(n_boot=10) == mine.EXIT_DONE
+    body = json.loads((tmp_path / "scores" / "verdict.json").read_text())
+    assert body["verdict_row"] in {1, 2}
+    assert body["counted"] is None

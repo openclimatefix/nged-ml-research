@@ -19,6 +19,7 @@ exits before it builds the fold's data.
 """
 
 import argparse
+import hashlib
 import json
 import os
 import resource
@@ -102,8 +103,13 @@ def worlds(*, data: inputs.FoldData, fold: str) -> tuple[tr.World, tr.World]:
 def fit_unit(
     *, arm: str, unit: str, rows: tuple[int, ...] | None, fold: str, seed: int, device: str,
     data: inputs.FoldData, hidden: bool, max_passes: int, warmup: int,
-) -> list[dict]:  # fmt: skip
-    """Fit the stages of one network (one arm, or one group of M0g) and return its stage logs."""
+) -> tuple[list[dict], dict | None]:  # fmt: skip
+    """Fit the stages of one network (one arm, or one group of M0g).
+
+    Returns:
+        The stage logs, and for a warm arm the M0 stage 1 state it started from (path, SHA-256,
+        and the M0 fit log's code hash), else None.
+    """
     world1, world3 = worlds(data=data, fold=fold)
     warm = arm in mine.WARM_ARMS
     model = new_model(arm=arm, seed=seed, fold=fold, device=device, load_encoders=not warm)
@@ -122,6 +128,13 @@ def fit_unit(
             )
             raise mine.CheckFailedError(msg)
     stage_logs: list[dict] = []
+    started_from = None
+    if warm:
+        started_from = {
+            "path": str(stage1),
+            "sha256": hashlib.sha256(stage1.read_bytes()).hexdigest(),
+            "m0_code_hash": m0_log["code_hash"],
+        }
     for stage in stages_of(arm=arm):
         world = world1 if stage == 1 else world3
         samples = tr.make_samples(world=world, stage=stage, placebo=False, primaries=rows)
@@ -144,7 +157,7 @@ def fit_unit(
             f"{record.best_pass}, val {record.best_val:.4f}, cap hit {record.cap_hit}",
             flush=True,
         )
-    return stage_logs
+    return stage_logs, started_from
 
 
 def fit_one(
@@ -154,12 +167,15 @@ def fit_one(
     """Fit every network of (arm, fold, seed) and return the fit log."""
     started = time.monotonic()
     stage_logs: list[dict] = []
+    stage1_from: dict | None = None
     for unit, rows in mine.units_of(arm=arm):
-        stage_logs += fit_unit(
+        unit_logs, stage1_from = fit_unit(
             arm=arm, unit=unit, rows=rows, fold=fold, seed=seed, device=device, data=data,
             hidden=hidden, max_passes=max_passes, warmup=warmup,
         )  # fmt: skip
+        stage_logs += unit_logs
     log = {
+        "stage1_started_from": stage1_from,
         "arm": arm, "fold": fold, "seed": seed, "hidden": hidden, "stages": stage_logs,
         "passes": {f"{e['unit']}-{e['stage']}": e["passes"] for e in stage_logs},
         "cap_hit": {f"{e['unit']}-{e['stage']}": e["cap_hit"] for e in stage_logs},
