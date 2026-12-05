@@ -10,7 +10,8 @@ then renamed. The commands run in this order:
    sign). Gates: every shared half-hour equals experiment 740's grid within 1e-4 MW, series 28 is
    never the negative, the old rows' lag columns are unchanged, and series 28's November 2026 mean
    is positive.
-2. `flags`: the `substation_zero` half-hours of series 27 and 28 (855 and 1, none after 2025-09).
+2. `flags`: the `substation_zero` half-hours of series 27 and 28 (882 and 10 in all; 855 and 1 from
+   2024-01-01; 856 and 2 from 2022-11-01; none after 2025-09).
 3. `check-summaries`: rebuilds the 31 ENS runs of October 2026 and compares them with experiment
    633's stored summaries (exit 4 above 1e-4).
 4. `summaries`: links experiment 751's summaries and builds the runs of 2026-11-01 to 2026-12-04;
@@ -64,7 +65,16 @@ LAG_HOURS: Final[dict[str, int]] = {
     "power_lag_24h": 24, "power_lag_48h": 48, "power_lag_168h": 168, "power_lag_336h": 336,
 }  # fmt: skip
 OBSERVED_TOLERANCE: Final[float] = 1e-4
-FLAG_COUNTS: Final[dict[int, int]] = {k740.SERIES_28: 855, k740.SERIES_27: 1}
+FLAG_COUNTS: Final[dict[int, int]] = {k740.SERIES_28: 882, k740.SERIES_27: 10}
+"""All `substation_zero` flags of the cleaned power table (the gate)."""
+FLAG_SUBSETS: Final[dict[str, tuple[datetime, dict[int, int]]]] = {
+    "from_2024_01_01": (datetime(2024, 1, 1, tzinfo=UTC), {k740.SERIES_28: 855, k740.SERIES_27: 1}),
+    "from_2022_11_01": (
+        datetime(2022, 11, 1, tzinfo=UTC),
+        {k740.SERIES_28: 856, k740.SERIES_27: 2},
+    ),
+}
+"""Flags inside later windows, printed beside the total (report only)."""
 LAST_FLAG: Final[datetime] = datetime(2025, 9, 30, 23, 30, tzinfo=UTC)
 CHECK_RUNS_FIRST: Final[datetime] = datetime(2026, 10, 1, tzinfo=UTC)
 NEW_RUNS_FIRST: Final[datetime] = datetime(2026, 11, 1, tzinfo=UTC)
@@ -241,6 +251,15 @@ def cmd_flags(*, args: argparse.Namespace) -> int:
     keys = ["time_series_id", "valid_time"]
     counts = {int(s): int((fresh["time_series_id"] == s).sum()) for s in SERIES_IDS}
     check(ok=counts == FLAG_COUNTS, message=f"flag counts {counts} differ from {FLAG_COUNTS}")
+    subsets = {
+        name: {
+            int(s): int(((fresh["time_series_id"] == s) & (fresh["valid_time"] >= start)).sum())
+            for s in SERIES_IDS
+        }
+        for name, (start, _) in FLAG_SUBSETS.items()
+    }
+    for name, (_, expected) in FLAG_SUBSETS.items():
+        print(f"flags {name}: {subsets[name]} (expected {expected})", flush=True)
     last_flag: Any = fresh["valid_time"].max()
     check(
         ok=last_flag <= LAST_FLAG,
@@ -251,7 +270,7 @@ def cmd_flags(*, args: argparse.Namespace) -> int:
         check(ok=same, message="experiment 751's flagged keys differ from the cleaned table's")
     if not target.exists():
         in751.atomic_write_parquet(frame=flagged if flagged is not None else fresh, target=target)
-    print(f"flags: {counts}; none after {LAST_FLAG:%Y-%m}", flush=True)
+    print(f"flags: {counts} {subsets}; none after {LAST_FLAG:%Y-%m}", flush=True)
     return 0
 
 

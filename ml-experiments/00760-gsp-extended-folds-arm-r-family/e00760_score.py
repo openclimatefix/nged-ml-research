@@ -28,7 +28,7 @@ import json
 import os
 import resource
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Final
 
@@ -227,6 +227,21 @@ def row_index(*, keys: pl.DataFrame, of: pl.DataFrame) -> np.ndarray:
     return joined["row"].to_numpy()
 
 
+def origin_window_violations(*, keys: pl.DataFrame, month: str, rows: str) -> int:
+    """Return how many rows of `keys` have an origin outside the window their row set allows.
+
+    Test rows have origins in the fold's month. Validation rows are the held-out weeks of the
+    730-day training window, so their origins lie in [cut-off minus 730 days, cut-off), with the
+    cut-off at the start of the fold's month.
+    """
+    origin = pl.col("power_fcst_init_time")
+    if rows == "test":
+        return keys.filter(origin.dt.strftime("%Y-%m") != month).height
+    cut = datetime.fromisoformat(f"{month}-01").replace(tzinfo=UTC)
+    low = cut - timedelta(days=mine.FINE_TUNE_WINDOW_DAYS)
+    return keys.filter(~((origin >= low) & (origin < cut))).height
+
+
 def load_fold(
     *, month: str, seeds: tuple[int, ...], truth: pl.DataFrame, window: RowWindow, rows: str
 ) -> tuple[Any, dict[str, Any]]:
@@ -272,9 +287,9 @@ def load_fold(
     keys, dropped = common_keys(frames=windows)
     keys = keys.filter(pl.col("valid_time") < window.valid_end)
     check_selection_rows(keys=keys, window=window)
-    wrong_month = keys.filter(pl.col("power_fcst_init_time").dt.strftime("%Y-%m") != month).height
-    if wrong_month:
-        msg = f"{month}: {wrong_month} rows have an origin outside the fold's month"
+    wrong = origin_window_violations(keys=keys, month=month, rows=rows)
+    if wrong:
+        msg = f"{month}: {wrong} rows have an origin outside the {rows} rows' origin window"
         raise ScoringError(msg)
     aligned_q = {a: q[:, row_index(keys=keys, of=windows[a]), :] for a, q in quantiles.items()}
     aligned_m = {a: m[:, row_index(keys=keys, of=windows[a])] for a, m in means.items()}

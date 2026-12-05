@@ -177,9 +177,9 @@ files.
   2026-07-31, so every fold from 2026-08, the ship fold included, pre-trains on data that ends at
   2026-07-31. Experiment 750's arm R had the same limit, and the extension leaves these matrices
   unchanged.
-- **`substation_zero` flags:** 855 half-hours of series 28 (in 2025-01, 2025-04, 2025-08, and
-  2025-09) and 1 of series 27 (in 2025-07); the cleaned power table holds none for either series
-  after 2025-09. The scorer drops flagged rows through the cleaned truth and prints the count
+- **`substation_zero` flags:** the cleaned power table holds 882 half-hours of series 28 and 10 of
+  series 27 (2019-12-25 to 2025-09-18, none after). From 2024-01-01 they are 855 and 1, and from
+  2022-11-01, the earliest training row of fold 2024-11, they are 856 and 2. The scorer drops flagged rows through the cleaned truth and prints the count
   dropped per fold and series.
 
 ## Contrasts, rules, and verdict

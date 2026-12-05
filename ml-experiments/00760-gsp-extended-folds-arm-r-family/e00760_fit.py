@@ -600,8 +600,8 @@ def install_recorder(*, e: Any, args: argparse.Namespace) -> None:
 
     def build_month(*, month: str, clean: np.ndarray) -> Any:
         """Build the fold's rows with experiment 574's code, then record the fold's statistics."""
+        f740.STATE["month"] = month  # before `original`: its `EX.scale` calls are filed by fold
         mr = original(month=month, clean=clean)
-        f740.STATE["month"] = month
         base = mr.base
         if is_d1_group:
             k740.assert_d1_sign(
@@ -762,7 +762,7 @@ CAMS_FINITE: dict[str, dict[str, list[int]]] = {}
 """Per stage and fold, the finite raw CAMS values and the number of CAMS values."""
 
 
-def record_cams_finite(*, e: Any, smoke: bool) -> None:
+def record_cams_finite(*, e: Any) -> None:
     """Record the share of finite raw CAMS values per stage and fold, and raise below 1.
 
     `Extras.scale` turns a NaN into the standardised column mean without a message, so a missing
@@ -782,12 +782,7 @@ def record_cams_finite(*, e: Any, smoke: bool) -> None:
         tally = CAMS_FINITE.setdefault(stage, {}).setdefault(month, [0, 0])
         tally[0] += int(np.isfinite(block).sum())
         tally[1] += int(block.size)
-        if (
-            stage != "pretrain"
-            and not smoke
-            and month != mine.SHIP_FOLD
-            and not np.isfinite(block).all()
-        ):
+        if stage != "pretrain" and month != mine.SHIP_FOLD and not np.isfinite(block).all():
             bad = int((~np.isfinite(block)).sum())
             msg = f"{month} {stage}: {bad} raw CAMS values are not finite"
             raise mine.GateFailedError(msg)
@@ -1082,6 +1077,41 @@ def hidden_decision(*, difference: float, repeat: float | None) -> dict[str, Any
     return {"passed": bool(difference <= 2 * repeat), "needs_determinism": False}
 
 
+def hidden_diagnostics(
+    *, e: Any, work: Path, hidden_work: Path, month: str, seed: int
+) -> dict[str, Any]:
+    """Return experiment 740's hidden-gate diagnostics: weight differences and equal B1 scales.
+
+    The largest absolute weight difference between the real and the hidden run is listed per
+    stage (a stage whose files are missing reads None). The B1 scales of the two runs must be
+    equal: the hidden run hides power from the cut-off on, which stage 1 does not read.
+    """
+    import torch  # ty: ignore[unresolved-import]
+
+    stages = {
+        "pretrain": (Path(e.pretrained_dir()), hidden_work / f"pretrained_{k740.TAG}"),
+        "step2": (work / "step2" / k740.TAG, hidden_work / "step2" / k740.TAG),
+        "finetune": (work / "models" / k740.TAG, hidden_work / "models" / k740.TAG),
+    }
+    weights: dict[str, float | None] = {}
+    for label, (real, hidden) in stages.items():
+        name = f"{month}_d0_s{seed}.pt" if label == "finetune" else f"{month}_s{seed}.pt"
+        if not (real / name).exists() or not (hidden / name).exists():
+            weights[label] = None
+            continue
+        a = torch.load(real / name, map_location="cpu")
+        b = torch.load(hidden / name, map_location="cpu")
+        weights[label] = max(float((a[n].double() - b[n].double()).abs().max()) for n in a)
+    real_b1 = np.load(e.stats_file(month=month))
+    hidden_path = hidden_work / "stats" / "B1" / f"{month}.npz"
+    hidden_b1 = np.load(hidden_path) if hidden_path.exists() else None
+    equal = hidden_b1 is not None and bool(
+        np.array_equal(real_b1["mean"], hidden_b1["mean"])
+        and np.array_equal(real_b1["std"], hidden_b1["std"])
+    )
+    return {"largest_weight_difference": weights, "b1_scales_equal": equal}
+
+
 def hidden_compare(*, f669: Any, args: argparse.Namespace) -> None:
     """Run the hidden-power gate: the hidden run's forecasts must equal the real run's.
 
@@ -1106,7 +1136,13 @@ def hidden_compare(*, f669: Any, args: argparse.Namespace) -> None:
     )  # fmt: skip
     repeat = largest_difference_13(a=repeat_path, b=real) if repeat_path.exists() else None
     decision = hidden_decision(difference=difference, repeat=repeat)
+    diagnostics = hidden_diagnostics(
+        e=f669.e, work=work, hidden_work=hidden_work, month=month, seed=seed
+    )
+    if not diagnostics["b1_scales_equal"]:
+        decision = {**decision, "passed": False, "needs_determinism": False}
     result = {
+        **diagnostics,
         "arm": args.arm, "group": args.group, "month": month, "seed": seed,
         "largest_quantile_difference": difference, "repeat_difference": repeat,
         "tolerance": mine.HIDDEN_TOL, "loose_tolerance": mine.HIDDEN_LOOSE_TOL, **decision,
@@ -1180,7 +1216,7 @@ def run(*, args: argparse.Namespace) -> None:  # noqa: PLR0912, PLR0915 - one br
     install_recorder(e=e, args=args)
     if args.arm == "RL":
         install_scalers(e=e, args=args)
-    record_cams_finite(e=e, smoke=args.smoke)
+    record_cams_finite(e=e)
     if args.arm == "RZ":
         zero_cams(e=e)
     install_fine_tune_log(e=e)
@@ -1228,7 +1264,9 @@ def run(*, args: argparse.Namespace) -> None:  # noqa: PLR0912, PLR0915 - one br
     elif command == "hidden-compare":
         hidden_compare(f669=f669, args=args)
     elif command == "origin-test":
-        f740.origin_test(f669=f669)
+        # `--months 2026-12` tests the ship origins against `raw_ship`.
+        with test_matrices(root=root, month=args.months[0] if len(args.months) == 1 else ""):
+            f740.origin_test(f669=f669)
     f740.record_b1_scales(e=e, months=args.months)
     f740.CHECKS["e760"] = {m: scaler_digest_record(e=e, month=m) for m in args.months}
     if args.arm == "RZ":

@@ -426,15 +426,17 @@ def _bash(script: str, *, env: dict[str, str]) -> subprocess.CompletedProcess[st
 
 
 def test_sourcing_env_twice_leaves_pythonpath_unchanged(tmp_path: Path) -> None:
-    """The guarded `source env.sh` of both scripts keeps PYTHONPATH one copy long (B1)."""
+    """The path-content guard of both scripts keeps PYTHONPATH one copy long (B1, N-M1)."""
     guard = (
-        'if [ -z "${E760_ENV_DONE:-}" ]; then source ml-experiments/00524*/env.sh; '
-        "export E760_ENV_DONE=1; fi"
+        'case ":${PYTHONPATH:-}:" in '
+        '*":$R/ml-experiments/00760-gsp-extended-folds-arm-r-family/:"*) ;; '
+        "*) source ml-experiments/00524*/env.sh ;; esac"
     )
     for name in ("gpu.sh", "run_fits.sh"):
-        assert "E760_ENV_DONE" in (HERE / name).read_text()
+        text = (HERE / name).read_text()
+        assert '*":$R/ml-experiments/00760-gsp-extended-folds-arm-r-family/:"*)' in text
     done = _bash(
-        f'{guard}; a=${{#PYTHONPATH}}; {guard}; b=${{#PYTHONPATH}}; echo "$a $b"',
+        f'R="$PWD"; {guard}; a=${{#PYTHONPATH}}; {guard}; b=${{#PYTHONPATH}}; echo "$a $b"',
         env={"DATA_PATH_INTERNAL": str(tmp_path), "PYTHONPATH": ""},
     )
     first, second = done.stdout.split()
@@ -446,10 +448,21 @@ def test_launcher_refusal_survives_a_parent_that_sourced_env(tmp_path: Path) -> 
     """With PYTHONPATH already set by the parent, `gpu.sh` reaches its marker check (exit 5)."""
     done = _bash(
         f'export DATA_PATH_INTERNAL="{tmp_path}"; source ml-experiments/00524*/env.sh; '
-        f"export E760_ENV_DONE=1; bash {HERE}/gpu.sh no_such_marker cpu t e00760_gate.py",
-        env={"E760_ROOT": str(tmp_path), "MLFLOW_DISABLE_AGENT_HINT": "1"},
+        f"bash {HERE}/gpu.sh no_such_marker cpu t e00760_gate.py",
+        env={"E760_ROOT": str(tmp_path), "MLFLOW_DISABLE_AGENT_HINT": "1", "PYTHONPATH": ""},
     )
     assert done.returncode == 5, done.stderr
+
+
+def test_dry_run_lists_fold_steps_from_any_directory_and_shell(tmp_path: Path) -> None:
+    """`run_fits.sh --dry-run P2` finds the folds from any directory and with PYTHONPATH empty."""
+    done = subprocess.run(
+        [str(HERE / "run_fits.sh"), "--dry-run", "P2"], cwd=tmp_path, capture_output=True,
+        text=True, check=False,
+        env={**os.environ, "PYTHONPATH": "", "MLFLOW_DISABLE_AGENT_HINT": "1"},
+    )  # fmt: skip
+    assert done.returncode == 0, done.stderr
+    assert sum(line.startswith("DRY") for line in done.stdout.splitlines()) > 30
 
 
 def test_demand_frame_comes_from_the_summary_when_no_frame_exists(tmp_path: Path) -> None:
@@ -601,7 +614,7 @@ def test_finite_cams_recorder_raises_outside_the_ship_fold() -> None:
     fake = SimpleNamespace(
         EX=ex, cols569=SimpleNamespace(COLUMNS={"b1": names}), SPEC=SimpleNamespace(b1="b1")
     )
-    fit.record_cams_finite(e=fake, smoke=False)
+    fit.record_cams_finite(e=fake)
     raw = np.array([[1.0, np.nan, 2.0]])
     f740.STATE.update(stage="finetune", month="2025-03")
     with pytest.raises(mine.GateFailedError, match="not finite"):
@@ -634,7 +647,7 @@ def test_smoke_chain_reads_the_ship_fold_on_test_rows_and_compares_hidden_on_tes
 
     done = subprocess.run(
         [str(HERE / "run_fits.sh"), "--dry-run", "P1"], capture_output=True, text=True,
-        check=False, env={**os.environ, "MLFLOW_DISABLE_AGENT_HINT": "1"},
+        check=False, env={**os.environ, "PYTHONPATH": "", "MLFLOW_DISABLE_AGENT_HINT": "1"},
     )  # fmt: skip
     lines = [line for line in done.stdout.splitlines() if line.startswith("DRY")]
     ship = next(x for x in lines if "readout-R-ship-2026-12" in x)
@@ -643,3 +656,27 @@ def test_smoke_chain_reads_the_ship_fold_on_test_rows_and_compares_hidden_on_tes
     assert names.index("readout-test-R-2025-03") < names.index("hidden-compare-R-2025-03")
     assert any("MEM_CAP" in (HERE / "run_fits.sh").read_text() for _ in [0])
     assert "repeat-pretrain-R-for-RL" in (HERE / "run_fits.sh").read_text()
+
+
+def test_validation_rows_pass_the_origin_window_before_the_cutoff() -> None:
+    """Validation origins lie in the 730 days before the fold; test origins in the month (N-B2)."""
+    import polars as pl
+
+    score = load(name="e00760_score")
+    origin = [datetime(2025, 2, 20, 9, tzinfo=UTC), datetime(2025, 3, 5, 9, tzinfo=UTC)]
+    keys = pl.DataFrame({"power_fcst_init_time": origin})
+    assert score.origin_window_violations(keys=keys, month="2025-03", rows="validation") == 1
+    assert score.origin_window_violations(keys=keys, month="2025-03", rows="test") == 1
+    early = pl.DataFrame({"power_fcst_init_time": [datetime(2023, 1, 1, tzinfo=UTC)]})
+    assert score.origin_window_violations(keys=early, month="2025-03", rows="validation") == 1
+
+
+def test_flag_gate_holds_all_flags_and_names_the_subsets() -> None:
+    """The flag gate is 882 and 10 in all, with 855 and 1 from 2024 and 856 and 2 from 2022-11."""
+    data = load(name="e00760_data")
+    k740 = load(name="e00740_common")
+    assert data.FLAG_COUNTS == {k740.SERIES_28: 882, k740.SERIES_27: 10}
+    assert {n: c for n, (_, c) in data.FLAG_SUBSETS.items()} == {
+        "from_2024_01_01": {k740.SERIES_28: 855, k740.SERIES_27: 1},
+        "from_2022_11_01": {k740.SERIES_28: 856, k740.SERIES_27: 2},
+    }

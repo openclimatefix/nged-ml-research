@@ -31,12 +31,14 @@ if [ "${1:-}" = "--dry-run" ]; then
 fi
 PHASE_NAME=${1:?usage: run_fits.sh [--dry-run] PHASE}
 : "${DATA_PATH_INTERNAL:?set DATA_PATH_INTERNAL to the private data folder}"
-# Source env.sh once per process tree (gpu.sh checks the same guard): a second sourcing doubles
-# PYTHONPATH past the 128 KiB limit on one environment string.
-if [ -z "${E760_ENV_DONE:-}" ]; then
-  source "$R"/ml-experiments/00524*/env.sh
-  export E760_ENV_DONE=1
-fi
+# env.sh builds PYTHONPATH from $PWD, so run from the worktree root. Source it only when PYTHONPATH
+# lacks this folder (gpu.sh checks the same): a second sourcing doubles PYTHONPATH past the 128 KiB
+# limit on one environment string.
+cd "$R" || exit 3
+case ":${PYTHONPATH:-}:" in
+  *":$R/ml-experiments/00760-gsp-extended-folds-arm-r-family/:"*) ;;
+  *) source ml-experiments/00524*/env.sh ;;
+esac
 PY="$R/.venv/bin/python"
 NAME=00760-gsp-extended-folds-arm-r-family
 SMOKE=() M=smoke_review ROWS=test
@@ -48,7 +50,16 @@ else
 fi
 ROOT="${E760_ROOT:-$DATA_PATH_INTERNAL/ml-experiments/$NAME}"
 
-months() { env E760_ROOT="$ROOT" "$PY" "$D/e00760_common.py" months "$1"; }
+# Load the named month sets once, at top level, so that an empty answer stops the phase (an exit
+# inside a command substitution would only end the substitution).
+for set_name in gate rest folds all; do
+  out=$(env E760_ROOT="$ROOT" "$PY" "$D/e00760_common.py" months "$set_name")
+  if [ -z "$out" ]; then
+    echo "months $set_name printed nothing; PYTHONPATH or the folder sets are wrong" >&2
+    exit 3
+  fi
+  declare "MONTHS_$set_name=$out"
+done
 
 step() {
   if [ $DRY -eq 1 ]; then
@@ -151,25 +162,27 @@ case $PHASE_NAME in
     step $M cpu report e00760_report.py --smoke ;;
   P2)
     # shellcheck disable=SC2046
-    fits R R - $(months gate)
+    fits R R - $MONTHS_gate
     step $M cpu gate e00760_gate.py
     step $M cpu audit e00760_gate.py --audit ;;
   P3)
     # shellcheck disable=SC2046
-    fits R R - $(months rest) 2026-12
-    step $M cpu origin-test-R e00760_fit.py origin-test --arm R ;;
+    fits R R - $MONTHS_rest 2026-12
+    step $M cpu origin-test-R e00760_fit.py origin-test --arm R
+    step $M cpu origin-test-R-ship e00760_fit.py origin-test --arm R --months 2026-12 ;;
   P4)
     # shellcheck disable=SC2046
-    arm_all RL $(months all)
+    arm_all RL $MONTHS_all
     step $M cpu rl-against-751 e00760_gate.py --rl
-    step $M cpu origin-test-RL e00760_fit.py origin-test --arm RL ;;
+    step $M cpu origin-test-RL e00760_fit.py origin-test --arm RL
+    step $M cpu origin-test-RL-ship e00760_fit.py origin-test --arm RL --months 2026-12 ;;
   P5)
     # shellcheck disable=SC2046
-    arm_all RZ $(months folds)
+    arm_all RZ $MONTHS_folds
     step $M cpu origin-test-RZ e00760_fit.py origin-test --arm RZ ;;
   P6)
     # shellcheck disable=SC2046
-    arm_all RG $(months folds)
+    arm_all RG $MONTHS_folds
     step $M cpu origin-test-RG-d1 e00760_fit.py origin-test --arm RG --group gsp_d1
     step $M cpu origin-test-RG-d6 e00760_fit.py origin-test --arm RG --group gsp_d6 ;;
   P7)

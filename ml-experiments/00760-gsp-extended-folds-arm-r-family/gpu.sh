@@ -28,11 +28,11 @@ cd "$R" || exit 3
 : "${DATA_PATH_INTERNAL:?set DATA_PATH_INTERNAL to the private data folder}"
 export DATA_PATH_INTERNAL MLFLOW_DISABLE_AGENT_HINT=1
 # env.sh prepends every experiment folder to PYTHONPATH on each sourcing; two copies exceed the
-# 128 KiB limit on one environment string, so source it once per process tree.
-if [ -z "${E760_ENV_DONE:-}" ]; then
-  source ml-experiments/00524*/env.sh
-  export E760_ENV_DONE=1
-fi
+# 128 KiB limit on one environment string, so source it only when PYTHONPATH lacks this folder.
+case ":${PYTHONPATH:-}:" in
+  *":$R/ml-experiments/00760-gsp-extended-folds-arm-r-family/:"*) ;;
+  *) source ml-experiments/00524*/env.sh ;;
+esac
 MARKER=$1 DEVICE=$2 PHASE=$3
 shift 3
 SCRIPT=$1
