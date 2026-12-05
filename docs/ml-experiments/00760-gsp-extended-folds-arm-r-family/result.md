@@ -276,6 +276,12 @@ about 10% wider (2.759 against 2.498) and decides nothing.
 - **The plan calls the short ENS cache experiment 607's; it is experiment 633's,** whose summaries
   and training matrices start with the 2024-04-01 run. The conclusion is unchanged: folds 2025-11
   to 2026-03 of experiment 750 trained stages 2 and 3 on 14 to 23 months of ENS.
+- **The CAMS file ends on 2026-12-01 00:00, so the ship fold's last three origins (2026-12-02 to
+  2026-12-04) have no previous-day CAMS values.** Arm R and arm RL read those two columns as missing,
+  and the scaling step replaces a missing value with the column mean. Arm RZ is unaffected. The
+  ship fold is not scored, so the choice changes no counted number.
+- **The weather demand frames of the folds without a stored frame are built from this experiment's
+  own ENS summaries,** and the stored frames of experiment 669 are used where they exist.
 - **A verdict is defined for the experiment,** read on C1 alone, because the plan names four
   contrasts and three rules but no experiment-level verdict.
 
