@@ -151,6 +151,24 @@ metrics](https://openclimatefix.github.io/nged-substation-forecast/roadmap/cost-
   exactly, so a control re-run adds no noise of its own.** The re-pre-trained control R1 differed from
   experiment 677's stored forecasts by 4e-7 points of CRPS over 7.8 million scored rows (exp 735
   part 2; 16 Primaries, 8 refit months, 3 seeds; provisional).
+- **Averaging 10 seeds instead of 2 lowers the grid supply point neural network's CRPS by about
+  0.036 points of capacity at series 28 and 0.046 at series 27 against the mean over all 45 pairs
+  of seeds, but one year cannot separate that size from a 0.03-point threshold.** The convexity
+  guarantee holds against the mean over pairs, not against any particular pair: seeds 0 and 1, the
+  pair production serves, are 0.141 and 0.024 points worse than the 10-seed average. The gain
+  follows CRPS(k) = A + B/k, and it is seasonal: at series 28 it ran from -0.058 in 2025-12 to
+  about -0.022 to -0.026 in February, May, and June (exp 750, the 10-seed run of the grid supply
+  point network; 2 GSPs, 8 selection months, 10 seeds; provisional).
+- **For a later grid supply point contrast between two 10-seed arms, the seed-noise half-width is
+  about 0.12 points at series 28 and 0.15 at series 27 on 8 selection months (0.08 and 0.09 on all
+  12 months), and detecting an effect with 80% power needs about 1.37 times that.** The
+  half-width's own 90% range is about 0.73 to 1.65 times the stated value, because all 126 splits
+  share the same 10 seeds, and the half-width belongs to arm R (exp 750; 2 GSPs, 10 seeds;
+  provisional).
+- **A same-seed refit can differ from stored forecasts by up to 2e-4 of capacity in one fold-seed,
+  so do not gate a reproduction at 1e-5.** The worst gap over 24 refits (2 seeds in each of 12
+  folds, at all 13 quantile levels) against experiment 740's stored forecasts was 0.000225 of
+  capacity, and the scores did not change (exp 750; 2 GSPs, 12 folds; provisional).
 
 - **Score a joint scenario set per family as well as jointly.** The joint variogram score over 16
   Primaries, 3 wind farms, and 6 solar farms moved by 2% or less between constructions, while the
@@ -158,4 +176,4 @@ metrics](https://openclimatefix.github.io/nged-substation-forecast/roadmap/cost-
   whether or not the families are coupled, so it cannot test cross-family dependence (exp 436; 44
   Tuesday runs, 10 months; provisional).
 
-Last checked against experiment 321.
+Last checked against experiment 750.
