@@ -7,9 +7,24 @@ number for Ca is an optimistic bound. Arm Ta replaces the capacity with a straig
 that has Ca's start and end capacity. Arm Ca0 is Ca's code with the capacity weights pinned to
 zero, which must reproduce RL.
 
-Phase A (this code) runs Ca0, Ca, and Ta on experiment 750's stored stage 1 networks, 12 folds,
-and scores the 8 development months 2025-11 to 2026-06. Arms Cb and Tb (the capacity-scaled solar
-branch and its placebo) belong to phase B and are refused here.
+Phase A runs Ca0, Ca, and Ta on experiment 750's stored stage 1 networks, 12 folds, and scores the
+8 development months 2025-11 to 2026-06.
+
+Phase B (selected by `E763_PHASE=B`, which `gpu.sh` sets) runs the arms Ca, Ta, Cb, and Tb on 25
+folds (2024-11 to 2026-11) and seeds 0 to 9, on experiment 760's stage 1 networks and extended
+inputs, with the known-answer gates Ca0 and Cb0, and scores the 20 development months 2024-11 to
+2026-06. Its control RL is experiment 760's arm RL. The 5 folds 2026-07 to 2026-11 are fitted and
+never scored until `scores/verdict.json` is committed and `reviews/sealed_marker.json` names that
+commit (`e00763_sealed.py`). Phase B keeps its arms, tables, and scores under `<root>/phase_b/`, so
+phase A's outputs stay as they are.
+
+**How phase B obtains experiment 760's code.** Experiment 760's code is not merged, and a script of
+this folder may import only merged code. Phase B therefore reads experiment 760's data in place
+(its inputs, its arm R stage 1 networks and B1 scales, its arm RL forecasts, all read only) and
+holds a COPY of the minimal code it needs in `e00763_ext760.py` and `e00763_sealed.py`. Each copy
+names, in its header, the commit of the branch `origin/e11-gsp-extended-folds` that it was copied
+from (`E760_COMMIT`) and lists what was changed. The copied code is hashed by the review markers
+like every other script of this folder. Nothing here imports a module of experiment 760's folder.
 
 Every script of this folder runs with `PYTHONPATH` holding the experiment folders
 (`source ml-experiments/00524*/env.sh`). `E763_ROOT` (default: this experiment's data folder) is
@@ -36,30 +51,49 @@ from typing import Final, Literal
 
 from studies.sources import ML_EXPERIMENTS_DATA_DIR, STUDIES_DATA_DIR
 
-ArmType = Literal["Ca0", "Ca", "Ta", "Cb", "Tb"]
+ArmType = Literal["Ca0", "Cb0", "Ca", "Ta", "Cb", "Tb"]
 MarkerType = Literal[
     "plan_review", "code_review", "smoke_review", "second_review", "results_review"
 ]
+PhaseType = Literal["A", "B"]
 
 NAME: Final[str] = "00763-gsp-capacity-awareness-cheat-arms"
 DATA_DIR: Final[Path] = ML_EXPERIMENTS_DATA_DIR / NAME
 CODE_DIR: Final[Path] = Path(__file__).resolve().parent
 ROOT_ENV: Final[str] = "E763_ROOT"
 SMOKE_ENV: Final[str] = "E763_SMOKE"
+PHASE_ENV: Final[str] = "E763_PHASE"
+"""`B` selects phase B; anything else (or unset) is phase A."""
+PHASE_B_DIRNAME: Final[str] = "phase_b"
+"""The folder of `top_root()` that holds phase B's arms, tables, and scores."""
 
 PHASE_A_ARMS: Final[tuple[ArmType, ...]] = ("Ca0", "Ca", "Ta")
 """The arms phase A fits. Ca0 is the known-answer gate; Ca and Ta are the counted pair of Q1."""
-PHASE_B_ARMS: Final[tuple[ArmType, ...]] = ("Cb", "Tb")
-"""Phase B arms (the capacity-scaled solar branch and its placebo), refused by phase A's code."""
-ARMS: Final[tuple[ArmType, ...]] = (*PHASE_A_ARMS, *PHASE_B_ARMS)
-CAP_MODE_OF_ARM: Final[dict[str, str]] = {"Ca0": "zero", "Ca": "input", "Ta": "input"}
-"""The mode of `CapacityLagMdn` for each phase A arm."""
-Z_KIND_OF_ARM: Final[dict[str, str]] = {"Ca0": "capacity", "Ca": "capacity", "Ta": "line"}
-"""Which column an arm's `z` is: the standardised PV_Live capacity, or its time-line placebo."""
+PHASE_B_ARMS: Final[tuple[ArmType, ...]] = ("Ca0", "Cb0", "Ca", "Ta", "Cb", "Tb")
+"""Phase B's arms: the known-answer gates Ca0 and Cb0, the pair Ca and Ta of Q1, and the pair Cb
+and Tb of Q2."""
+ARMS: Final[tuple[ArmType, ...]] = PHASE_B_ARMS
+GATE_ARM_OF: Final[dict[str, str]] = {"Ca": "Ca0", "Ta": "Ca0", "Cb": "Cb0", "Tb": "Cb0"}
+"""The arm whose known-answer gate must have passed before an arm fits."""
+CAP_MODE_OF_ARM: Final[dict[str, str]] = {
+    "Ca0": "zero", "Ca": "input", "Ta": "input", "Cb0": "solar_zero", "Cb": "solar", "Tb": "solar",
+}  # fmt: skip
+"""The mode of `CapacityLagMdn` for each arm."""
+Z_KIND_OF_ARM: Final[dict[str, str]] = {
+    "Ca0": "capacity", "Ca": "capacity", "Ta": "line",
+    "Cb0": "capacity", "Cb": "capacity", "Tb": "line",
+}  # fmt: skip
+"""Which source an arm's dedicated column takes: PV_Live's capacity, or its time-line placebo. Arms
+Ca0, Ca, and Ta standardise it per series; arms Cb0, Cb, and Tb carry the raw ratio `r`."""
+RAW_RATIO_ARMS: Final[frozenset[str]] = frozenset({"Cb0", "Cb", "Tb"})
+"""Arms whose dedicated column is the raw capacity ratio `r`, with no per-series standardiser."""
 CONTROL: Final[str] = "RL"
-"""The control's model name in the score tables: experiment 751's stored arm R3L."""
+"""The control's model name in the score tables: experiment 751's stored arm R3L in phase A,
+experiment 760's arm RL in phase B."""
 CAP_NAMES: Final[tuple[str, ...]] = ("cap_weather", "cap_datetime", "cap_mixer")
 """The names of the three top-level capacity vectors of `CapacityLagMdn`."""
+SOLAR_H_PREFIX: Final[str] = "solar_h."
+"""The parameter-name prefix of arm Cb's solar branch `h` (its output layer is `solar_h.<last>`)."""
 READOUT_VARIANTS: Final[tuple[str, ...]] = ("cut", "plus20")
 """Free readouts on Ca's networks: the capacity held at the cut-off, and the capacity times 1.2."""
 CUT_MODEL: Final[str] = "Ca-cut"
@@ -89,12 +123,36 @@ MONTHS: Final[tuple[str, ...]] = (
 never scored."""
 DEVELOPMENT_MONTHS: Final[tuple[str, ...]] = MONTHS[:8]
 """The 8 origin-month blocks of the interim scoring, 2025-11 to 2026-06."""
+
+
+def _months(*, first: str, count: int) -> tuple[str, ...]:
+    """Return `count` consecutive `YYYY-MM` months from `first`."""
+    year, month = (int(part) for part in first.split("-"))
+    return tuple(
+        f"{year + (month - 1 + i) // 12}-{(month - 1 + i) % 12 + 1:02d}" for i in range(count)
+    )
+
+
+MONTHS_B: Final[tuple[str, ...]] = _months(first="2024-11", count=25)
+"""The 25 folds of phase B, 2024-11 to 2026-11, named by the month of their cut-off (the same
+folds as experiment 760's)."""
+DEVELOPMENT_MONTHS_B: Final[tuple[str, ...]] = MONTHS_B[:20]
+"""The 20 origin-month blocks of phase B's development scoring, 2024-11 to 2026-06."""
+SEALED_MONTHS_B: Final[tuple[str, ...]] = MONTHS_B[20:]
+"""The 5 sealed folds, 2026-07 to 2026-11: fitted, scored once after the verdict is committed."""
+SEALED_VALID_END: Final[datetime] = datetime(2026, 12, 1, tzinfo=UTC)
+"""Sealed rows have a valid time before this instant."""
+TIMING_EARLY_B: Final[tuple[str, ...]] = ("2024-11", "2024-12", "2025-01")
+TIMING_LATE_B: Final[tuple[str, ...]] = ("2025-02", "2025-03", "2025-04", "2025-05", "2025-06")
+"""The timing slices around the capacity step of 2025-01-30: folds before it, and folds after."""
 SEEDS: Final[tuple[int, ...]] = tuple(range(10))
 FIRST_SEEDS: Final[tuple[int, ...]] = (0, 1)
 REST_SEEDS: Final[tuple[int, ...]] = tuple(range(2, 10))
 KNOWN_ANSWER_MONTHS: Final[tuple[str, ...]] = ("2026-05", "2026-06")
 KNOWN_ANSWER_SEEDS: Final[tuple[int, ...]] = (0, 1)
 HIDDEN_MONTH: Final[str] = "2025-11"
+HIDDEN_MONTH_B: Final[str] = "2024-11"
+"""Phase B's hidden-power gate fold (Ca and Cb at seed 0)."""
 HIDDEN_SEED: Final[int] = 0
 SMOKE_MONTH: Final[str] = "2026-03"
 SCORER_SMOKE_SEEDS: Final[tuple[int, ...]] = (0,)
@@ -184,6 +242,10 @@ STAGE_MARKERS: Final[dict[str, tuple[MarkerType, ...]]] = {
     "hidden-compare": ("smoke_review",),
     "weights-log": ("smoke_review",),
     "score": ("smoke_review",),
+    "import-check": ("code_review",),
+    "testrows-link": ("code_review",),
+    "verdict": ("smoke_review",),
+    "sealed": ("second_review",),
 }
 """The review marker each command of a real run needs. A smoke run needs only `code_review`."""
 
@@ -192,6 +254,22 @@ E751_NAME: Final[str] = "00751-gsp-ens-only-against-era5-cams-pretraining"
 E751_DATA: Final[Path] = ML_EXPERIMENTS_DATA_DIR / E751_NAME
 CONTROL_SEED_PREDS13: Final[Path] = E751_DATA / "arm_R3L" / "work" / GROUP / "seed_preds13" / TAG
 """Experiment 751's stored arm R3L forecasts at 13 levels, seeds 0 to 9: the control RL."""
+
+E760_NAME: Final[str] = "00760-gsp-extended-folds-arm-r-family"
+E760_DATA: Final[Path] = ML_EXPERIMENTS_DATA_DIR / E760_NAME
+E760_COMMIT: Final[str] = "44a618acc8ef7166c29d829a5277dd6615f0d67f"
+"""The commit of the branch `origin/e11-gsp-extended-folds` that `e00763_ext760.py` and
+`e00763_sealed.py` were copied from (`git rev-parse HEAD` of the branch's worktree on 2026-12-05).
+A test compares it with the header of both copies."""
+E760_INPUTS: Final[Path] = E760_DATA / "inputs"
+"""Experiment 760's extended inputs (observed power, flags, ENS summaries to 2026-12, raw and test
+matrices, trailing tables), read in place."""
+E760_ARM_R: Final[Path] = E760_DATA / "arm_R"
+E760_ARM_R_WORK: Final[Path] = E760_ARM_R / "work" / GROUP
+"""Experiment 760's arm R: its stage 1 networks `pretrained_<tag>/<fold>_s<seed>.pt`, its B1 scales
+`stats/B1/<fold>.npz`, and the checks files that record each fold's scalers."""
+E760_RL_SEED_PREDS13: Final[Path] = E760_DATA / "arm_RL" / "work" / GROUP / "seed_preds13" / TAG
+"""Experiment 760's arm RL forecasts at 13 levels, seeds 0 to 9: phase B's control RL."""
 
 
 class GateError(RuntimeError):
@@ -203,17 +281,49 @@ class NanLossError(RuntimeError):
 
 
 class PhaseBError(RuntimeError):
-    """An arm of phase B was asked for in phase A's code."""
+    """An arm of phase B was asked for in a phase A process, or an arm is unknown."""
 
 
 def hidden_month(*, smoke: bool) -> str:
-    """Return the hidden-power gate's fold: `SMOKE_MONTH` in a smoke run, else `HIDDEN_MONTH`."""
-    return SMOKE_MONTH if smoke else HIDDEN_MONTH
+    """Return the hidden-power gate's fold: `SMOKE_MONTH` in a smoke run, else the phase's fold."""
+    if smoke:
+        return SMOKE_MONTH
+    return HIDDEN_MONTH_B if is_phase_b() else HIDDEN_MONTH
 
 
 def is_smoke() -> bool:
     """Return whether the phase runs in smoke mode (`E763_SMOKE=1`)."""
     return os.environ.get(SMOKE_ENV) == "1"
+
+
+def is_phase_b() -> bool:
+    """Return whether the process runs phase B (`E763_PHASE=B`)."""
+    return os.environ.get(PHASE_ENV) == "B"
+
+
+def phase() -> PhaseType:
+    """Return `B` in a phase B process and `A` otherwise."""
+    return "B" if is_phase_b() else "A"
+
+
+def phase_months() -> tuple[str, ...]:
+    """Return the folds of the running phase: 12 in phase A, 25 in phase B."""
+    return MONTHS_B if is_phase_b() else MONTHS
+
+
+def development_months() -> tuple[str, ...]:
+    """Return the development folds of the running phase: 8 in phase A, 20 in phase B."""
+    return DEVELOPMENT_MONTHS_B if is_phase_b() else DEVELOPMENT_MONTHS
+
+
+def phase_arms() -> tuple[ArmType, ...]:
+    """Return the arms of the running phase."""
+    return PHASE_B_ARMS if is_phase_b() else PHASE_A_ARMS
+
+
+def row_set_id() -> str:
+    """Return the row-set identifier of the running phase's development scoring."""
+    return ROW_SET_ID_B if is_phase_b() else ROW_SET_ID_A
 
 
 def top_root() -> Path:
@@ -233,14 +343,38 @@ def top_root() -> Path:
     return root
 
 
+def phase_root() -> Path:
+    """Return the folder of the running phase: `top_root()`, or its `phase_b` folder in phase B."""
+    return top_root() / PHASE_B_DIRNAME if is_phase_b() else top_root()
+
+
 def arm_dir(*, arm: str) -> Path:
-    """Return an arm's root, which is also the arm's `E00740_ROOT` and `E751_ROOT`."""
-    return top_root() / arm
+    """Return an arm's root, which is also the arm's `E00740_ROOT`."""
+    return phase_root() / arm
+
+
+def arm_leaf() -> str:
+    """Return the sub-folder of an arm's root that is the arm's `E00669_ROOT`.
+
+    Phase A keeps experiment 751's name `arm_R3L`; phase B keeps experiment 760's name `arm_RL`,
+    because each phase runs the code and layout of its control.
+    """
+    return "arm_RL" if is_phase_b() else "arm_R3L"
+
+
+def run_root(*, arm: str) -> Path:
+    """Return the arm's `E00669_ROOT`: the folder that holds `work/gsp`, `inputs`, and `checks`."""
+    return arm_dir(arm=arm) / arm_leaf()
 
 
 def work_dir(*, arm: str) -> Path:
-    """Return an arm's `work/gsp` folder (experiment 751's arm R3L layout)."""
-    return arm_dir(arm=arm) / "arm_R3L" / "work" / GROUP
+    """Return an arm's `work/gsp` folder."""
+    return run_root(arm=arm) / "work" / GROUP
+
+
+def control_seed_preds13() -> Path:
+    """Return the folder of the control RL's forecasts: experiment 760's arm RL in phase B."""
+    return E760_RL_SEED_PREDS13 if is_phase_b() else CONTROL_SEED_PREDS13
 
 
 def seed_dir(*, arm: str, suffix: str = "") -> Path:
@@ -259,20 +393,25 @@ def seed_dir(*, arm: str, suffix: str = "") -> Path:
 def model_dir(*, model: str) -> Path:
     """Return the folder of a score-table model: the control RL, Ca-cut, or an arm's forecasts."""
     if model == CONTROL:
-        return CONTROL_SEED_PREDS13
+        return control_seed_preds13()
     if model == CUT_MODEL:
         return seed_dir(arm="Ca", suffix="_cut")
     return seed_dir(arm=model)
 
 
 def inputs_dir() -> Path:
-    """Return the folder of the shared inputs (the capacity tables)."""
-    return top_root() / "inputs"
+    """Return the folder of the shared inputs (the capacity tables) of the running phase."""
+    return phase_root() / "inputs"
 
 
 def capacity_dir() -> Path:
     """Return the folder of the capacity tables written by `e00763_capacity.py`."""
     return inputs_dir() / "capacity"
+
+
+def scores_dir() -> Path:
+    """Return the folder the scorers of the running phase write."""
+    return phase_root() / "scores"
 
 
 def reviews_dir() -> Path:
@@ -302,20 +441,21 @@ def write_text_atomic(*, target: Path, text: str) -> None:
     temporary.replace(target)
 
 
-def refuse_phase_b(*, arm: str) -> None:
-    """Raise unless the arm is one of phase A's.
+def check_arm(*, arm: str) -> None:
+    """Raise unless the arm belongs to the running phase.
 
     Args:
         arm: The arm named on the command line.
 
     Raises:
-        PhaseBError: If the arm is Cb or Tb, which phase B implements after its own review.
+        PhaseBError: If the arm is unknown, or is not one of the running phase's arms (Cb, Tb, and
+            Cb0 belong to phase B; phase B's arms run only with `E763_PHASE=B`).
     """
-    if arm in PHASE_B_ARMS:
-        msg = f"arm {arm} belongs to phase B, which waits for experiment 760's stage 1 states"
-        raise PhaseBError(msg)
-    if arm not in PHASE_A_ARMS:
+    if arm not in ARMS:
         msg = f"unknown arm {arm!r}"
+        raise PhaseBError(msg)
+    if arm not in phase_arms():
+        msg = f"arm {arm} belongs to phase B; set {PHASE_ENV}=B, which waits for experiment 760"
         raise PhaseBError(msg)
 
 

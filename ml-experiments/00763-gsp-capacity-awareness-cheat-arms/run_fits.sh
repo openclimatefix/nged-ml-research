@@ -2,7 +2,17 @@
 # Experiment 763's phase A chain: arm Ca0 (the known-answer gate), arm Ca, the hidden-power gate,
 # arm Ta, the readout variants of Ca, and the interim scorer, phase by phase through gpu.sh.
 # Every arm refits experiment 751's arm R3L from experiment 750's stored stage 1 networks, so no
-# phase pre-trains. Cb and Tb (phase B) are refused by every script.
+# phase pre-trains. Cb, Tb, and Cb0 (phase B) are refused by every script in phase A.
+#
+# With --phase-b the chain is phase B: the known-answer gates Ca0 and Cb0 (each against experiment
+# 760's arm RL, so each gate exits 6 until arm RL's forecasts exist), the arms Ca, Ta, Cb, and Tb
+# on 25 folds (2024-11 to 2026-11) and seeds 0 to 9 from experiment 760's arm R stage 1 networks,
+# the hidden-power gates of Ca and Cb at fold 2024-11, the origin tests, and the development
+# scorer (20 folds, 2024-11 to 2026-06) with the verdict writer. The 5 folds 2026-07 to 2026-11
+# are fitted and read out but never scored by this chain; `--phase-b --sealed` runs only the
+# sealed scorer, which refuses (exit 5) unless `scores/verdict.json` is committed and
+# `reviews/sealed_marker.json` names that commit. Phase B's outputs are under
+# <root>/phase_b/. Phase B costs about 0.67 GPU-process-hours per arm over 25 folds.
 #
 # The chain stops at the first phase that does not exit 0 and passes its exit code on: 3 a failed
 # phase, 4 a gate failed, 5 a review marker is missing or stale, 6 experiment 751's inputs or
@@ -17,6 +27,8 @@
 # smoke_review; Ca and Ta also need Ca0's known-answer gate. A smoke run needs only code_review.
 #
 # usage: run_fits.sh --dry-run   print every phase and the projected GPU-process-hours; run nothing
+#        run_fits.sh --phase-b   the phase B chain (with --dry-run, --smoke as for phase A;
+#                                --phase-b --sealed runs the sealed scorer only)
 #        run_fits.sh --smoke     fold 2026-03, seed 0 for each arm and seeds 0 and 1 for the gate,
 #                                every arm, 1 epoch each, outputs
 #                                under .claude/scratch/e763_smoke. Each arm is read out on validation
@@ -27,8 +39,8 @@
 #                                seed 0, skipping the baselines and the check of RL against
 #                                experiment 751's headline, which need all 10 seeds and 8 folds
 #        run_fits.sh             the full phase A chain
-# The flags --smoke and --dry-run may be given together, in either order; any other argument is
-# refused (exit 2).
+# The flags --smoke, --dry-run, --phase-b, and --sealed may be given together, in any order; any
+# other argument is refused (exit 2). --sealed needs --phase-b and is refused with --smoke.
 set -u
 D="$(cd "$(dirname "$0")" && pwd)"
 R=$(cd "$D/../.." && pwd)
@@ -46,13 +58,22 @@ SCORE_ARGS=()
 FIRST=(0 1)
 REST=(2 3 4 5 6 7 8 9)
 SMOKE_RUN=0
+PHASE_B=0
+SEALED=0
 for arg in "$@"; do
   case "$arg" in
     --dry-run) DRY=1 ;;
     --smoke) SMOKE_RUN=1 ;;
-    *) echo "unknown argument: $arg (use --dry-run and/or --smoke)" >&2; exit 2 ;;
+    --phase-b) PHASE_B=1 ;;
+    --sealed) SEALED=1 ;;
+    *) echo "unknown argument: $arg (use --dry-run, --smoke, --phase-b, --sealed)" >&2; exit 2 ;;
   esac
 done
+if [ $SEALED -eq 1 ] && { [ $PHASE_B -eq 0 ] || [ $SMOKE_RUN -eq 1 ]; }; then
+  echo "--sealed needs --phase-b and cannot be a smoke run" >&2
+  exit 2
+fi
+if [ $PHASE_B -eq 1 ]; then export E763_PHASE=B; else unset E763_PHASE; fi
 if [ $SMOKE_RUN -eq 1 ]; then
   export E763_ROOT="$R/.claude/scratch/e763_smoke" E763_SMOKE=1
   SMOKE=(--smoke) ROWS=validation MONTHS=(--months 2026-03) GATE_MONTHS=(--months 2026-03)
@@ -61,6 +82,7 @@ if [ $SMOKE_RUN -eq 1 ]; then
   FIRST=(0) REST=()
 else
   unset E763_ROOT E763_SMOKE
+  if [ $PHASE_B -eq 1 ]; then HIDDEN_ARGS=(--hidden --months 2024-11 --seeds 0); fi
 fi
 # Projected GPU-process-hours per phase, from experiment 751's timings (step 2 11.3 min, fine-tune
 # 5.2 min, readout 2.0 min for 120 chains): about 0.32 per arm over 12 folds.
@@ -120,6 +142,72 @@ fit() {  # fit LABEL SEEDS...: step 2, fine-tune, assemble, readout for the curr
     step gpu "readout-test-$label" e00763_fit.py readout --arm "$ARM" "${MONTHS[@]}" --rows test --seeds 0 "${SMOKE[@]}"
   fi
 }
+
+# --- phase B ---------------------------------------------------------------------------------
+if [ $PHASE_B -eq 1 ]; then
+  # Projected GPU-process-hours, from experiment 751's timings scaled to 25 folds: about 0.67 per
+  # arm (step 2, fine-tune, readout), 0.06 per known-answer gate, 0.05 per hidden-power gate, and
+  # 0.10 for Ca's readout variants.
+  PROJECT_GATE_B=0.06 PROJECT_ARM_B=0.67 PROJECT_HIDDEN_B=0.05 PROJECT_VARIANTS_B=0.10
+  if [ $SEALED -eq 1 ]; then
+    ARM=Ca0
+    step cpu sealed e00763_sealed.py
+    echo "sealed scorer finished"
+    exit 0
+  fi
+  # Phase B0: the shared CPU tables, and every arm's inputs (stage 1 hashes, linked test rows).
+  ARM=Ca0
+  step cpu capacity-tables e00763_fit.py capacity-tables "${SMOKE[@]}"
+  for ARM in Ca0 Cb0 Ca Ta Cb Tb; do
+    step cpu prepare e00763_fit.py prepare --arm "$ARM" "${SMOKE[@]}"
+    step cpu testrows-link e00763_fit.py testrows-link --arm "$ARM" "${SMOKE[@]}"
+  done
+  # Phase B1: the known-answer gates. Each gate arm is its network's code with the new weights
+  # pinned to zero, so it must reproduce experiment 760's arm RL; the gate exits 6 until arm RL
+  # has forecasts for the gate folds.
+  for ARM in Ca0 Cb0; do
+    step gpu cap-origin-test-gate e00763_fit.py cap-origin-test --arm "$ARM" "${GATE_MONTHS[@]}" "${SMOKE[@]}"
+    step gpu step2-gate e00763_fit.py step2 --arm "$ARM" "${GATE_MONTHS[@]}" --seeds 0 1 "${SMOKE[@]}"
+    step gpu fit-gate e00763_fit.py fit --arm "$ARM" "${GATE_MONTHS[@]}" --seeds 0 1 "${SMOKE[@]}"
+    step cpu assemble-gate e00763_fit.py assemble --arm "$ARM" "${GATE_MONTHS[@]}" --seeds 0 1 "${SMOKE[@]}"
+    step gpu readout-gate e00763_fit.py readout --arm "$ARM" "${GATE_MONTHS[@]}" --rows $ROWS --seeds 0 1 "${SMOKE[@]}"
+    if [ ${#SMOKE[@]} -gt 0 ]; then
+      step gpu readout-test-gate e00763_fit.py readout --arm "$ARM" "${GATE_MONTHS[@]}" --rows test --seeds 0 "${SMOKE[@]}"
+    fi
+    step cpu weights-log-gate e00763_fit.py weights-log --arm "$ARM" "${GATE_MONTHS[@]}" --seeds 0 1 "${SMOKE[@]}"
+    step cpu known-answer e00763_fit.py known-answer --arm "$ARM" "${SMOKE[@]}"
+    project $PROJECT_GATE_B
+  done
+  # Phase B2: the four arms on 25 folds, the hidden-power gates of Ca and Cb, the origin tests.
+  for ARM in Ca Ta Cb Tb; do
+    step gpu cap-origin-test e00763_fit.py cap-origin-test --arm "$ARM" "${MONTHS[@]}" "${SMOKE[@]}"
+    fit first "${FIRST[@]}"
+    if [ ${#REST[@]} -gt 0 ]; then fit rest "${REST[@]}"; fi
+    step cpu weights-log e00763_fit.py weights-log --arm "$ARM" "${MONTHS[@]}" --seeds "${FIRST[@]}" "${REST[@]}" "${SMOKE[@]}"
+    project $PROJECT_ARM_B
+    if [ "$ARM" = Ca ]; then
+      step gpu readout-variants e00763_fit.py readout-variants --arm Ca "${MONTHS[@]}" --seeds "${FIRST[@]}" "${REST[@]}" "${SMOKE[@]}"
+      project $PROJECT_VARIANTS_B
+    fi
+    if [ "$ARM" = Ca ] || [ "$ARM" = Cb ]; then
+      step gpu hidden-step2 e00763_fit.py step2 --arm "$ARM" "${HIDDEN_ARGS[@]}" "${SMOKE[@]}"
+      step gpu hidden-fit e00763_fit.py fit --arm "$ARM" "${HIDDEN_ARGS[@]}" "${SMOKE[@]}"
+      step gpu hidden-compare e00763_fit.py hidden-compare --arm "$ARM" "${SMOKE[@]}"
+      step gpu origin-test e00763_fit.py origin-test --arm "$ARM" "${MONTHS[@]}" "${SMOKE[@]}"
+      project $PROJECT_HIDDEN_B
+    fi
+  done
+  # Phase B3: the development scorer (CPU) of RL, Ca, Ta, Cb, Tb, and Ca-cut, with the verdict
+  # writer, under arm Ca0's root. It never reads a fold after 2026-06.
+  ARM=Ca0
+  step cpu score e00763_score.py "${SCORE_ARGS[@]}" --verdict
+  if [ $DRY -eq 1 ]; then
+    echo "[dry-run] projected GPU-process-hours (unconditional phase B): $projected; stop line 9.0"
+  else
+    echo "phase B chain finished"
+  fi
+  exit 0
+fi
 
 # Phase A0: the shared CPU tables, and every arm's inputs.
 ARM=Ca0

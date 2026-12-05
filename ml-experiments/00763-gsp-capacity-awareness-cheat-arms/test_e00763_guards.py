@@ -7,7 +7,10 @@ the per-fold standardisers (pre-cut-off origins only), the Ta line, the review m
 GPU-hours accountant, the scorer's guards and arithmetic, the model's equality with arm R at the
 start of stage 2 (torch), the strict load of stage 1 (torch), the auxiliary loss (torch), the
 gradients and optimiser groups of the capacity vectors (torch), the exact zero of arm Ca0's
-vectors (torch), and that every attribute taken from another module exists.
+vectors (torch), and that every attribute taken from another module exists. The phase B tests
+cover the 25 folds, the copied-module commit header, the sealed-fold guards and marker, the raw
+ratio of arms Cb and Tb, the bug stop on the output layer of `h`, the verdict map, and the
+launcher's phase B dry run.
 """
 
 import ast
@@ -50,6 +53,7 @@ def no_smoke_variables(monkeypatch: pytest.MonkeyPatch) -> None:
     """Run every test without the smoke variables, which `run_fits.sh --smoke` exports."""
     monkeypatch.delenv(common.SMOKE_ENV, raising=False)
     monkeypatch.delenv(common.ROOT_ENV, raising=False)
+    monkeypatch.delenv(common.PHASE_ENV, raising=False)
 
 
 @pytest.fixture
@@ -1223,3 +1227,1113 @@ def test_readout_defaults_to_the_base_variant_and_readout_variants_to_the_capaci
             sys, "argv", ["e00763_fit.py", command, "--arm", "Ca", "--months", "2026-03"]
         )
         assert fit.parse_args().variants == expected
+
+
+# --- arms Cb and Tb ------------------------------------------------------------------------------
+
+
+def build_solar_pair(*, mods: dict[str, Any], mode: str = "solar") -> tuple[Any, Any]:
+    """Return arm R's network and arm Cb's network (`solar` or `solar_zero`), same weights."""
+    torch, net, aux = mods["torch"], mods["net"], mods["aux"]
+    torch.manual_seed(0)
+    parent = aux.AuxLagMdn(
+        n_primaries=N_PRIMARIES, stage="ft", n_knots=N_KNOTS, n_b1=N_B1, kind="shared"
+    )
+    for q in parent.parameters():
+        torch.nn.init.normal_(q, std=0.1) if q.dim() > 1 else torch.nn.init.normal_(q, std=0.05)
+    child = net.CapacityLagMdn(
+        n_primaries=N_PRIMARIES, stage="ft", n_knots=N_KNOTS, n_b1=N_B1, cap_mode=mode
+    )
+    missing = child.load_state_dict(parent.state_dict(), strict=False)
+    assert all(k.startswith("solar_h.") for k in missing.missing_keys), missing
+    assert not missing.unexpected_keys
+    table = torch.randn(N_PRIMARIES, N_GRID, 28)
+    parent.table, child.table = table, table
+    return parent.eval(), child.eval()
+
+
+def make_solar_rows(*, mods: dict[str, Any], child: Any, ratio: float = 1.3) -> tuple[Any, Any]:
+    """Return rows whose ratio slot holds `ratio`, with positive and negative `cos_zenith`."""
+    x, primary = make_rows(mods=mods, width=child.label_col, z=ratio)
+    x[::2, 14] = 0.6  # cos_zenith is column 14 of arm R's row
+    x[1::2, 14] = -0.4
+    return x, primary
+
+
+def test_the_solar_columns_are_where_experiment_753_reads_them(
+    torch_modules: dict[str, Any],
+) -> None:
+    net = torch_modules["net"]
+    assert (net.SW_COL, net.SW_STD_COL, net.COS_ZENITH_COL) == (0, 7, 14)
+    import e00397_prep as prep  # ty: ignore[unresolved-import]
+
+    names, standardise, _ = prep.feature_names(scheme="summary")
+    assert names[0] == "mean_shortwave" and standardise[0]
+    assert names[7] == "std_shortwave" and standardise[7]
+    assert names[14] == "cos_zenith" and not standardise[14]
+
+
+def test_arm_cb_equals_arm_r_exactly_at_the_start(torch_modules: dict[str, Any]) -> None:
+    torch = torch_modules["torch"]
+    for mode in ("solar", "solar_zero"):
+        parent, child = build_solar_pair(mods=torch_modules, mode=mode)
+        x_child, primary = make_solar_rows(mods=torch_modules, child=child)
+        x_parent = x_child[:, : parent.label_col]
+        with torch.no_grad():
+            assert torch.equal(parent(x_parent, primary), child(x_child, primary)), mode
+        assert child.label_col == parent.label_col + 1
+        assert not [n for n in child.state_dict() if n.startswith("cap_")]
+
+
+def test_h_has_width_16_no_dropout_and_a_zero_output_layer_and_is_built_last(
+    torch_modules: dict[str, Any],
+) -> None:
+    torch, net = torch_modules["torch"], torch_modules["net"]
+    _, child = build_solar_pair(mods=torch_modules)
+    layers = list(child.solar_h)
+    assert [type(layer).__name__ for layer in layers] == ["Linear", "GELU", "Linear"]
+    assert (layers[0].in_features, layers[0].out_features, layers[2].out_features) == (11, 16, 1)
+    assert bool((layers[2].weight == 0).all()) and bool((layers[2].bias == 0).all())
+    assert float(layers[0].weight.detach().abs().sum()) > 0
+
+    # Building h inside fork_rng leaves the global random stream and every other weight as arm Ca's.
+    def build(mode: str) -> tuple[Any, Any]:
+        torch.manual_seed(5)
+        model = net.CapacityLagMdn(
+            n_primaries=N_PRIMARIES, stage="ft", n_knots=N_KNOTS, n_b1=N_B1, cap_mode=mode
+        )
+        return model, torch.rand(3)
+
+    solar, after_solar = build("solar")
+    other, after_other = build("input")
+    assert torch.equal(after_solar, after_other)
+    for name, value in other.state_dict().items():
+        if not name.startswith("cap_"):
+            assert torch.equal(solar.state_dict()[name], value), name
+
+
+def test_delta_is_added_to_all_three_means_and_scales_with_the_ratio_and_cos_zenith(
+    torch_modules: dict[str, Any],
+) -> None:
+    torch = torch_modules["torch"]
+    parent, child = build_solar_pair(mods=torch_modules)
+    with torch.no_grad():
+        torch.nn.init.normal_(child.solar_h[-1].weight, std=0.5)
+        child.solar_h[-1].bias.fill_(0.2)
+    x, primary = make_solar_rows(mods=torch_modules, child=child, ratio=1.3)
+    with torch.no_grad():
+        base_out = parent(x[:, : parent.label_col], primary)
+        out = child(x, primary)
+        delta = child.solar_delta(x=x, emb=child.embedding(primary))
+        x_half = x.clone()
+        x_half[:, child.z_col] = 0.65
+        delta_half = child.solar_delta(x=x_half, emb=child.embedding(primary))
+    diff = out - base_out
+    assert torch.allclose(diff[:, 0:3], torch.zeros(N_ROWS, 3)), "log-weights must not move"
+    assert torch.allclose(diff[:, 6:9], torch.zeros(N_ROWS, 3)), "scales must not move"
+    for j in range(3, 6):
+        assert torch.allclose(diff[:, j], delta, atol=1e-6), j
+    assert torch.allclose(delta_half, delta / 2, atol=1e-6)
+    night = x[:, 14] < 0
+    assert bool((delta[night] == 0).all()) and bool((delta[~night].abs() > 0).any())
+
+
+def test_h_gets_gradients_with_frozen_encoders_and_sits_in_exactly_one_group(
+    torch_modules: dict[str, Any],
+) -> None:
+    torch, net = torch_modules["torch"], torch_modules["net"]
+    _, child = build_solar_pair(mods=torch_modules)
+    for part in (child.weather, child.datetime):
+        for q in part.parameters():
+            q.requires_grad_(False)
+    x, primary = make_solar_rows(mods=torch_modules, child=child)
+    child.train()
+    child(x, primary).square().sum().backward()
+    # At the start the output layer is zero, so only its own weights get a gradient; the hidden
+    # layer's gradient is zero until the output layer moves.
+    last = child.solar_h[-1]
+    assert last.weight.grad is not None and float(last.weight.grad.abs().sum()) > 0
+    assert last.bias.grad is not None and float(last.bias.grad.abs().sum()) > 0
+    child.zero_grad()
+    with torch.no_grad():
+        torch.nn.init.normal_(last.weight, std=0.5)
+    child(x, primary).square().sum().backward()
+    h_params = list(child.solar_h.parameters())
+    assert len(h_params) == 4
+    for q in h_params:
+        assert q.grad is not None and float(q.grad.abs().sum()) > 0
+    assert all(q.grad is None for q in child.weather.parameters())
+    for fresh in (False, True):
+        groups = net.training_groups(model=child, frozen=True, fresh=fresh)
+        ids = [[id(q) for q in g] for g in groups]
+        for q in h_params:
+            assert [i for i, g in enumerate(ids) if id(q) in g] == [0], fresh
+    assert not [n for n, _ in child.named_parameters() if n.startswith("cap_")]
+    del torch
+
+
+def test_the_solar_zero_network_stays_pinned_and_equals_arm_r(
+    torch_modules: dict[str, Any],
+) -> None:
+    torch, net = torch_modules["torch"], torch_modules["net"]
+    parent, child = build_solar_pair(mods=torch_modules, mode="solar_zero")
+    assert not [n for n, _ in child.named_parameters() if n.startswith("solar_h.")]
+    assert [n for n in child.state_dict() if n.startswith("solar_h.")]
+    x, primary = make_solar_rows(mods=torch_modules, child=child, ratio=2.0)
+    optimiser = torch.optim.AdamW(child.parameters(), lr=1e-2, weight_decay=1e-3)
+    child.train()
+    for _ in range(3):
+        optimiser.zero_grad()
+        child(x, primary).square().sum().backward()
+        optimiser.step()
+    for q in child.parameters():
+        q.requires_grad_(True)
+    net.assert_solar_zero(model=child)
+    child.eval()
+    parent.load_state_dict(
+        {k: v for k, v in child.state_dict().items() if not k.startswith("solar_h.")}
+    )
+    with torch.no_grad():
+        assert torch.equal(parent(x[:, : parent.label_col], primary), child(x, primary))
+    _, trainable = build_solar_pair(mods=torch_modules, mode="solar")
+    with pytest.raises(AssertionError):
+        net.assert_solar_zero(model=trainable)
+
+
+def test_stage_1_loads_strictly_apart_from_h_in_the_solar_modes(
+    torch_modules: dict[str, Any],
+) -> None:
+    torch, net, aux = torch_modules["torch"], torch_modules["net"], torch_modules["aux"]
+    pre = aux.AuxLagMdn(
+        n_primaries=N_PRIMARIES, stage="pre", n_knots=N_KNOTS, n_b1=N_B1, kind="shared"
+    )
+    for q in pre.parameters():
+        torch.nn.init.normal_(q, std=0.1)
+    for mode in ("solar", "solar_zero"):
+        child = net.CapacityLagMdn(
+            n_primaries=N_PRIMARIES, stage="ft", n_knots=N_KNOTS, n_b1=N_B1, cap_mode=mode
+        )
+        net.load_stage1_into_ft(model=child, state=pre.state_dict())
+        state = child.state_dict()
+        for name, value in pre.state_dict().items():
+            if name == "knots" or name.startswith("mixer_ft."):
+                continue
+            assert torch.equal(state[name], value), name
+        broken = {**pre.state_dict(), "unexpected_tensor": torch.zeros(1)}
+        with pytest.raises(AssertionError):
+            net.load_stage1_into_ft(model=child, state=broken)
+
+
+def test_expected_equals_experiment_574s_for_arm_cb_whatever_the_ratio(
+    torch_modules: dict[str, Any],
+) -> None:
+    torch, mod = torch_modules["torch"], torch_modules["mod"]
+    _, child = build_solar_pair(mods=torch_modules)
+    with torch.no_grad():
+        torch.nn.init.normal_(child.solar_h[-1].weight, std=0.5)
+    for ratio in (0.0, 1.7):
+        x, primary = make_solar_rows(mods=torch_modules, child=child, ratio=ratio)
+        emb = child.embedding(primary)
+        with torch.no_grad():
+            mine = child._expected(x=x, primary=primary, emb=emb)
+            theirs = mod.PartDMdn._expected(child, x=x, primary=primary, emb=emb)
+        for (hw, hd), (hw_574, hd_574) in zip(mine, theirs, strict=True):
+            assert torch.equal(hw, hw_574) and torch.equal(hd, hd_574)
+
+
+def test_the_auxiliary_loss_is_nonzero_for_arm_cb(torch_modules: dict[str, Any]) -> None:
+    torch, aux = torch_modules["torch"], torch_modules["aux"]
+    _, child = build_solar_pair(mods=torch_modules)
+    x, primary = make_solar_rows(mods=torch_modules, child=child)
+    child.train()
+    aux.STASH.clear()
+    child(torch.cat([x, torch.randn(N_ROWS, 2)], dim=1), primary)
+    assert float(aux.STASH["aux"].detach().abs().sum()) > 0
+
+
+# --- arm Cb's ratio and arm Tb's line ------------------------------------------------------------
+
+
+def test_the_ratio_is_one_at_the_cutoff_and_is_the_capacity_over_the_cutoff_capacity() -> None:
+    lookup = make_lookup()
+    month = "2026-06"
+    stop = cap.cutoff_us_of(month=month)
+    start = cap.us_of(moment=common.WINDOW_START)
+    at = np.array([start, (start + stop) // 2, stop])
+    ratio = cap.ratio_values(lookup=lookup, series=28, month=month, origin_us=at)
+    capacity = lookup.at_us(series=28, at_us=at)[0]
+    assert ratio[2] == 1.0
+    assert ratio == pytest.approx(capacity / capacity[2])
+
+
+def test_tb_line_endpoints_and_hold() -> None:
+    lookup = make_lookup()
+    month = "2026-06"
+    start = cap.us_of(moment=common.WINDOW_START)
+    stop = cap.cutoff_us_of(month=month)
+    r0 = cap.ratio_values(lookup=lookup, series=28, month=month, origin_us=np.array([start]))[0]
+    assert r0 < 1.0, "the synthetic capacity rises, so r(W0) is below 1"
+    at = np.array(
+        [start - 10 * cap.DAY_US, start, (start + stop) // 2, stop, stop + 30 * cap.DAY_US]
+    )
+    line = cap.ratio_line_values(lookup=lookup, series=28, month=month, origin_us=at)
+    assert line[0] == line[1] == pytest.approx(r0)
+    assert line[2] == pytest.approx((r0 + 1.0) / 2)
+    assert line[3] == line[4] == 1.0
+    ca = cap.ratio_values(lookup=lookup, series=28, month=month, origin_us=at)
+    assert ca[1] == pytest.approx(line[1]) and ca[3] == pytest.approx(line[3])
+    assert np.all(np.diff(line) >= 0), "the placebo has no step"
+
+
+def test_ratio_rows_are_raw_float32_per_primary() -> None:
+    lookup = make_lookup()
+    month = "2026-06"
+    origin_idx = np.array([idx_of(moment=datetime(2026, 5, 1, 9, tzinfo=UTC))] * 2)
+    primary = np.array([0, 1])
+    for kind in ("capacity", "line"):
+        rows = cap.ratio_for_rows(
+            lookup=lookup, month=month, kind=kind, primary=primary, origin_idx=origin_idx
+        )
+        assert rows.dtype == np.float32 and rows.shape == (2,)
+        assert np.all(rows > 0.2) and np.all(rows < 2.0), "a raw ratio, not a standardised z"
+    with pytest.raises(ValueError, match="unknown kind"):
+        cap.ratio_for_rows(
+            lookup=lookup, month=month, kind="x", primary=primary, origin_idx=origin_idx
+        )
+
+
+# --- phase B -------------------------------------------------------------------------------------
+
+E760_BRANCH_WORKTREE: Final[Path] = Path(
+    "/home/jack/dev/nged-ml-research/.claude/worktrees/bridge-cse_01VHhfgx8nDq3nFgMahTA8pw"
+)
+
+
+def test_phase_b_has_25_folds_20_development_and_5_sealed() -> None:
+    assert len(common.MONTHS_B) == 25
+    assert common.MONTHS_B[0] == "2024-11" and common.MONTHS_B[-1] == "2026-11"
+    assert common.MONTHS_B[:20] == common.DEVELOPMENT_MONTHS_B
+    assert common.DEVELOPMENT_MONTHS_B[-1] == "2026-06"
+    assert common.SEALED_MONTHS_B == ("2026-07", "2026-08", "2026-09", "2026-10", "2026-11")
+    assert not set(common.DEVELOPMENT_MONTHS_B) & set(common.SEALED_MONTHS_B)
+    assert set(common.MONTHS) <= set(common.MONTHS_B), "phase A's folds are among phase B's"
+    assert set(common.TIMING_EARLY_B) | set(common.TIMING_LATE_B) <= set(
+        common.DEVELOPMENT_MONTHS_B
+    )
+    assert not set(common.TIMING_EARLY_B) & set(common.TIMING_LATE_B)
+
+
+def test_the_phase_selects_folds_arms_roots_and_the_control(
+    monkeypatch: pytest.MonkeyPatch, scratch: Path
+) -> None:
+    monkeypatch.setenv(common.ROOT_ENV, str(scratch))
+    assert common.phase() == "A" and common.phase_months() == common.MONTHS
+    assert common.phase_arms() == common.PHASE_A_ARMS
+    assert common.arm_dir(arm="Ca") == scratch / "Ca"
+    assert common.work_dir(arm="Ca") == scratch / "Ca" / "arm_R3L" / "work" / "gsp"
+    assert common.model_dir(model="RL") == common.CONTROL_SEED_PREDS13
+    monkeypatch.setenv(common.PHASE_ENV, "B")
+    assert common.phase() == "B" and common.phase_months() == common.MONTHS_B
+    assert common.development_months() == common.DEVELOPMENT_MONTHS_B
+    assert common.phase_arms() == common.PHASE_B_ARMS
+    assert common.arm_dir(arm="Cb") == scratch / "phase_b" / "Cb"
+    assert common.work_dir(arm="Cb") == scratch / "phase_b" / "Cb" / "arm_RL" / "work" / "gsp"
+    assert common.scores_dir() == scratch / "phase_b" / "scores"
+    assert common.model_dir(model="RL") == common.E760_RL_SEED_PREDS13
+    assert common.model_dir(model="Ca-cut") == common.seed_dir(arm="Ca", suffix="_cut")
+    assert common.hidden_month(smoke=False) == "2024-11"
+    assert common.hidden_month(smoke=True) == common.SMOKE_MONTH
+    assert common.row_set_id() == common.ROW_SET_ID_B
+    monkeypatch.setenv(common.PHASE_ENV, "A")
+    assert common.hidden_month(smoke=False) == "2025-11"
+
+
+def test_each_phase_refuses_the_arms_of_the_other(monkeypatch: pytest.MonkeyPatch) -> None:
+    for arm in ("Cb", "Tb", "Cb0"):
+        with pytest.raises(common.PhaseBError, match="phase B"):
+            common.check_arm(arm=arm)
+    with pytest.raises(common.PhaseBError, match="unknown"):
+        common.check_arm(arm="Cd")
+    for arm in common.PHASE_A_ARMS:
+        common.check_arm(arm=arm)
+    monkeypatch.setenv(common.PHASE_ENV, "B")
+    for arm in common.PHASE_B_ARMS:
+        common.check_arm(arm=arm)
+    assert common.GATE_ARM_OF == {"Ca": "Ca0", "Ta": "Ca0", "Cb": "Cb0", "Tb": "Cb0"}
+    assert set(common.CAP_MODE_OF_ARM) == set(common.ARMS) == set(common.Z_KIND_OF_ARM)
+    assert {"Cb0", "Cb", "Tb"} == common.RAW_RATIO_ARMS
+
+
+def test_the_copied_modules_name_the_760_commit_they_were_copied_from() -> None:
+    import re
+
+    assert re.fullmatch(r"[0-9a-f]{40}", common.E760_COMMIT)
+    for name in ("e00763_ext760.py", "e00763_sealed.py"):
+        header = (HERE / name).read_text().split('"""')[1]
+        assert common.E760_COMMIT in header, name
+        assert "origin/e11-gsp-extended-folds" in header, name
+        assert "changed" in header.lower() or "Changes" in header, f"{name} says what changed"
+    text = (HERE / "e00763_ext760.py").read_text()
+    assert "import e00760" not in text and "from e00760" not in text
+    for path in HERE.glob("e00763_*.py"):
+        body = path.read_text()
+        assert "import e00760" not in body and "from e00760" not in body, path.name
+    # The commit is an ancestor of experiment 760's branch, where the copy came from.
+    if not E760_BRANCH_WORKTREE.exists():
+        pytest.skip("experiment 760's worktree is not on this machine")
+    import subprocess
+
+    commit = f"{common.E760_COMMIT}^{{commit}}"
+    done = subprocess.run(
+        ["git", "-C", str(E760_BRANCH_WORKTREE), "cat-file", "-e", commit],
+        check=False,
+        capture_output=True,
+    )
+    assert done.returncode == 0
+
+
+def test_the_copied_leakage_guard_rejects_an_origin_that_is_not_09_utc() -> None:
+    import e00763_ext760 as ext
+
+    run = datetime(2026, 3, 1, tzinfo=UTC)
+    assert ext.summary_origin_problems(run_date=run, origins=[run.replace(hour=9)]) == []
+    assert ext.summary_origin_problems(run_date=run, origins=[run.replace(hour=12)])
+    assert ext.summary_origin_problems(run_date=run, origins=[run.replace(hour=0)])
+    assert ext.weather_leaks(run_init=run.replace(hour=12), origin=run.replace(hour=9))
+    assert not ext.weather_leaks(run_init=run, origin=run.replace(hour=9))
+    assert ext.N_ORIGINS == 760 and datetime(2024, 11, 1, tzinfo=UTC) == ext.FIRST_ORIGIN_DAY
+    assert datetime(2026, 12, 19, 23, 30, tzinfo=UTC) == ext.GRID_END
+
+
+def test_phase_b_needs_the_gate_of_its_own_gate_arm(
+    scratch: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import argparse
+
+    import e00763_fit as fit
+
+    monkeypatch.setattr(common, "DATA_DIR", scratch)
+    monkeypatch.setattr(sys, "argv", ["e00763_fit.py"])
+    monkeypatch.setenv(common.ROOT_ENV, str(scratch))
+    monkeypatch.setenv(common.PHASE_ENV, "B")
+    (scratch / "reviews").mkdir()
+    (scratch / "reviews" / "smoke_review.ok").write_text(hashes_body())
+
+    def args(arm: str) -> argparse.Namespace:
+        return argparse.Namespace(arm=arm, command="step2", smoke=False)
+
+    for arm, gate_arm, other in (("Ca", "Ca0", "Cb0"), ("Cb", "Cb0", "Ca0")):
+        with pytest.raises(common.GateError, match=gate_arm):
+            fit.gate(args=args(arm))
+        gate_file = scratch / "phase_b" / other / "checks" / fit.KNOWN_ANSWER_FILE
+        gate_file.parent.mkdir(parents=True, exist_ok=True)
+        gate_file.write_text(json.dumps({"passed": True}))
+        with pytest.raises(common.GateError, match=gate_arm):
+            fit.gate(args=args(arm))  # the other gate arm's pass does not count
+        gate_file.unlink()
+    for arm in ("Ca", "Ta", "Cb", "Tb", "Ca0", "Cb0"):
+        gate_file = scratch / "phase_b" / common.GATE_ARM_OF.get(arm, arm) / "checks"
+        gate_file.mkdir(parents=True, exist_ok=True)
+        (gate_file / fit.KNOWN_ANSWER_FILE).write_text(json.dumps({"passed": True}))
+        fit.gate(args=args(arm))
+    monkeypatch.delenv(common.PHASE_ENV)
+    with pytest.raises(common.PhaseBError):
+        fit.gate(args=args("Cb"))
+
+
+def test_the_phase_b_known_answer_gate_refuses_until_arm_rl_exists(
+    scratch: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import argparse
+
+    import e00751_common as k751  # ty: ignore[unresolved-import]
+    import e00763_ext760 as ext
+    import e00763_fit as fit
+
+    monkeypatch.setenv(common.ROOT_ENV, str(scratch))
+    monkeypatch.setenv(common.PHASE_ENV, "B")
+    monkeypatch.setattr(common, "E760_RL_SEED_PREDS13", scratch / "arm_RL_forecasts")
+    args = argparse.Namespace(arm="Ca0", months=["2026-05"], seeds=[0], smoke=False)
+    with pytest.raises(ext.ControlMissingError, match="control RL has no forecast"):
+        fit.known_answer(args=args)
+    assert issubclass(ext.ControlMissingError, k751.ControlMissingError)
+    assert common.CONTROL_MISSING_EXIT == k751.CONTROL_MISSING_EXIT == 6
+    with pytest.raises(common.PhaseBError):
+        fit.known_answer(args=argparse.Namespace(arm="Ca", months=["2026-05"], seeds=[0]))
+    assert not (scratch / "phase_b" / "Ca0" / "checks" / fit.KNOWN_ANSWER_FILE).exists()
+
+
+def test_the_phase_b_known_answer_gate_compares_each_gate_arm_with_arm_rl(
+    scratch: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import argparse
+
+    import e00740_common as k740  # ty: ignore[unresolved-import]
+    import e00763_fit as fit
+
+    monkeypatch.setenv(common.ROOT_ENV, str(scratch))
+    monkeypatch.setenv(common.PHASE_ENV, "B")
+    monkeypatch.setattr(common, "E760_RL_SEED_PREDS13", scratch / "arm_RL_forecasts")
+    columns = list(k740.DELIVERY_COLUMNS)
+    keys = pl.DataFrame(
+        {
+            "time_series_id": [28, 28, 27],
+            "power_fcst_init_time": [datetime(2026, 5, 1, 9, tzinfo=UTC)] * 3,
+            "valid_time": [
+                datetime(2026, 5, 1, 12, tzinfo=UTC) + timedelta(hours=i) for i in range(3)
+            ],
+        }
+    ).with_columns(pl.col("power_fcst_init_time", "valid_time").dt.cast_time_unit("us"))
+    base = keys.with_columns([pl.lit(0.1 * (i + 1)).alias(c) for i, c in enumerate(columns)])
+    (scratch / "arm_RL_forecasts").mkdir()
+    base.write_parquet(scratch / "arm_RL_forecasts" / "2026-05_s0.parquet")
+    for arm, shift, passed in (("Ca0", 1e-6, True), ("Cb0", 5e-3, False)):
+        folder = common.seed_dir(arm=arm)
+        folder.mkdir(parents=True)
+        base.with_columns([pl.col(c) + shift for c in columns]).write_parquet(
+            folder / "2026-05_s0.parquet"
+        )
+        args = argparse.Namespace(arm=arm, months=["2026-05"], seeds=[0], smoke=False)
+        if passed:
+            fit.known_answer(args=args)
+        else:
+            with pytest.raises(fit.k751.GateFailedError, match="failed"):
+                fit.known_answer(args=args)
+        record = json.loads(
+            (common.arm_dir(arm=arm) / "checks" / fit.KNOWN_ANSWER_FILE).read_text()
+        )
+        assert record["passed"] is passed and record["arm"] == arm and record["phase"] == "B"
+    assert fit.known_answer_passed(arm="Ca0") and not fit.known_answer_passed(arm="Cb0")
+
+
+def test_no_sealed_fold_is_scored_by_the_development_scorer(
+    scratch: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import e00740_common as k740  # ty: ignore[unresolved-import]
+    import e00763_score as score
+
+    monkeypatch.setenv(common.ROOT_ENV, str(scratch))
+    monkeypatch.setenv(common.PHASE_ENV, "B")
+    window = score.development_window()
+    assert window.folds == common.DEVELOPMENT_MONTHS_B and len(window.folds) == 20
+    assert window.valid_end == datetime(2026, 7, 1, tzinfo=UTC)
+    for month in common.SEALED_MONTHS_B:
+        with pytest.raises(k740.IsolationError, match=month):
+            score.assert_scored_fold(month=month)
+    score.assert_scored_fold(month="2024-11")
+    score.assert_scored_fold(month="2026-06")
+    sealed = score.sealed_window()
+    assert sealed.folds == common.SEALED_MONTHS_B and sealed.folder == "sealed"
+    score.assert_scored_fold(month="2026-11", window=sealed)
+    with pytest.raises(k740.IsolationError):
+        score.assert_scored_fold(month="2026-06", window=sealed)
+    late = pl.Series("valid_time", [datetime(2026, 7, 1, tzinfo=UTC)]).cast(
+        pl.Datetime("us", "UTC")
+    )
+    with pytest.raises(k740.IsolationError):
+        score.assert_development_only(valid_time=late)
+    score.assert_development_only(valid_time=late, window=sealed)
+    # `score` checks the folds before it reads anything, so the sealed months are refused outright.
+    monkeypatch.setenv("E00740_ROOT", str(common.arm_dir(arm="Ca0")))
+    with pytest.raises(k740.IsolationError, match="2026-07"):
+        score.score(months=("2026-06", "2026-07"), seeds=(0,))
+    with pytest.raises(k740.IsolationError, match="verdict"):
+        score.score(months=("2026-06",), seeds=(0,), window=sealed, verdict=True)
+    # The development scorer's command line has no way to name the sealed window.
+    text = (HERE / "e00763_score.py").read_text()
+    assert text.count("sealed_window") == 1, "defined and never called by the scorer itself"
+    assert "--sealed" not in text
+
+
+def test_the_sealed_marker_needs_a_committed_verdict_and_a_matching_hash(scratch: Path) -> None:
+    import hashlib
+
+    import e00763_sealed as sealed
+
+    marker, verdict = scratch / "sealed_marker.json", scratch / "verdict.json"
+    commit = "a" * 40
+    verdict.write_text('{"verdict": "small gain"}')
+    digest = hashlib.sha256(verdict.read_bytes()).hexdigest()
+    heading = "## Development verdict\n\nsmall gain\n"
+
+    def fake_git(*, exists: int = 0, ancestor: int = 0, text: str = heading, shown: int = 0) -> Any:
+        def git(arguments: list[str]) -> tuple[int, str]:
+            if arguments[0] == "cat-file":
+                return exists, ""
+            if arguments[0] == "merge-base":
+                return ancestor, ""
+            return shown, text
+
+        return git
+
+    def problems(*, git: Any) -> list[str]:
+        return sealed.sealed_marker_problems(marker_path=marker, verdict_path=verdict, git=git)
+
+    assert "is missing" in problems(git=fake_git())[0]
+    marker.write_text("not json")
+    assert "not a JSON object" in problems(git=fake_git())[0]
+    marker.write_text(json.dumps({"commit": commit}))
+    assert "not a JSON object" in problems(git=fake_git())[0]
+    marker.write_text(json.dumps({"commit": commit, "verdict_sha256": digest}))
+    assert problems(git=fake_git()) == []
+    assert "does not exist" in problems(git=fake_git(exists=1))[0]
+    assert "not an ancestor" in problems(git=fake_git(ancestor=1))[0]
+    assert "no development verdict" in problems(git=fake_git(text="# A page\n"))[0]
+    assert "no development verdict" in problems(git=fake_git(shown=128, text=""))[0]
+    assert problems(git=fake_git(text="development_verdict: refuted\n")) == []
+    verdict.write_text('{"verdict": "refuted"}')
+    assert "changed since" in problems(git=fake_git())[0]
+    marker.write_text(json.dumps({"commit": commit, "verdict_sha256": "0" * 64}))
+    verdict.unlink()
+    assert any("is missing" in p for p in problems(git=fake_git()))
+
+
+def test_the_sealed_scorer_refuses_without_phase_b_review_or_marker(
+    scratch: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import e00763_sealed as sealed
+
+    monkeypatch.setattr(common, "DATA_DIR", scratch)
+    monkeypatch.setenv(common.ROOT_ENV, str(scratch))
+    with pytest.raises(common.GateError, match="phase B"):
+        sealed.run()
+    monkeypatch.setenv(common.PHASE_ENV, "B")
+    with pytest.raises(common.GateError, match="missing"):  # no second_review marker
+        sealed.run()
+    (scratch / "reviews").mkdir()
+    (scratch / "reviews" / "second_review.ok").write_text(hashes_body())
+    with pytest.raises(sealed.SealedRefusedError, match="sealed marker"):
+        sealed.run()
+    root = common.scores_dir() / "sealed"
+    root.mkdir(parents=True)
+    (root / "meta.json").write_text("{}")
+    assert any("scored already" in p for p in sealed.refusals(root=common.scores_dir()))
+    assert sealed.SealedRefusedError.__mro__[1] is common.GateError, "exits 5 like a missing marker"
+    assert common.markers_needed(command="sealed", smoke=False) == ("second_review",)
+
+
+def test_the_sealed_block_can_veto_a_port_and_cannot_create_one() -> None:
+    import e00763_sealed as sealed
+
+    points = {"Q1": -0.08, "Q2": 0.02, "G_Ca": -0.09, "G_Cb": -0.01}
+    improving = {"improvement": {"Ca": True, "Cb": False}}
+    assert sealed.sealed_veto(verdict=improving, points=points)["vetoed"] == {"Ca": False}
+    bad = {**points, "G_Ca": 0.01}
+    assert sealed.sealed_veto(verdict=improving, points=bad)["vetoed"] == {"Ca": True}
+    assert "vetoed" in sealed.sealed_veto(verdict=improving, points=bad)["production_status"]
+    placebo = {**points, "Q1": 0.0}
+    assert sealed.sealed_veto(verdict=improving, points=placebo)["vetoed"] == {"Ca": True}
+    none = {"improvement": {"Ca": False, "Cb": False}}
+    result = sealed.sealed_veto(verdict=none, points={**points, "G_Cb": -0.5, "Q2": -0.5})
+    assert result["vetoed"] == {} and "creates none" in result["production_status"]
+
+
+def contrast(*, point: float, lower: float, upper: float, supported: bool) -> dict[str, Any]:
+    return {
+        "point": point, "lower": lower, "upper": upper,
+        "status": {"supported": supported, "refuted": lower >= 0, "pairs_below_zero": 8},
+        "models": ["a", "b"],
+    }  # fmt: skip
+
+
+def test_the_verdict_map_follows_the_decision_rule() -> None:
+    import e00763_score as score
+
+    def verdict(q1: Any, q2: Any, g_ca: Any, g_cb: Any, cd: Any = None) -> dict[str, Any]:
+        return score.development_verdict(q1=q1, q2=q2, g_ca=g_ca, g_cb=g_cb, cd=cd)
+
+    supported = contrast(point=-0.1, lower=-0.2, upper=-0.01, supported=True)
+    flat = contrast(point=0.0, lower=-0.04, upper=0.04, supported=False)
+    wide = contrast(point=-0.02, lower=-0.2, upper=0.1, supported=False)
+    deep = contrast(point=-0.08, lower=-0.2, upper=0.0, supported=False)
+    gap_ok = contrast(point=-0.06, lower=-0.2, upper=0.1, supported=False)
+    gap_small = contrast(point=-0.04, lower=-0.2, upper=0.1, supported=False)
+    # An improvement: Q1 supported and G_Ca at or below -0.05; Cd decides supported or partly.
+    result = verdict(supported, flat, gap_ok, gap_small)
+    assert result["verdict"] == "partly supported" and result["improvement"] == {
+        "Ca": True, "Cb": False,
+    }  # fmt: skip
+    assert result["cd_built_on"] == "Ca" and result["cd_run"] is False
+    cd_good = {"point": -0.03, "upper": -0.001}
+    assert verdict(supported, flat, gap_ok, gap_small, cd_good)["verdict"] == "supported"
+    cd_weak = {"point": -0.029, "upper": -0.001}  # not at or below half of -0.06
+    assert verdict(supported, flat, gap_ok, gap_small, cd_weak)["verdict"] == "partly supported"
+    cd_wide = {"point": -0.05, "upper": 0.01}
+    assert verdict(supported, flat, gap_ok, gap_small, cd_wide)["verdict"] == "partly supported"
+    # Cd is built on the improving arm with the lower G(A).
+    both = verdict(
+        supported, supported, gap_ok, contrast(point=-0.09, lower=-1, upper=0.1, supported=False)
+    )
+    assert both["cd_built_on"] == "Cb"
+    # The gap alone is not an improvement: the placebo contrast must be supported.
+    assert verdict(deep, flat, gap_ok, gap_small)["improvement"]["Ca"] is False
+    # A supported contrast with no improvement is a small gain.
+    assert verdict(supported, flat, gap_small, gap_small)["verdict"] == "small gain"
+    assert verdict(flat, supported, gap_small, gap_small)["verdict"] == "small gain"
+    # Neither supported, both lower bounds above -0.05: refuted.
+    assert verdict(flat, flat, gap_ok, gap_ok)["verdict"] == "refuted"
+    # Neither supported, one lower bound at or below -0.05: inconclusive.
+    assert verdict(wide, flat, gap_small, gap_small)["verdict"] == "inconclusive"
+    assert verdict(flat, wide, gap_small, gap_small)["verdict"] == "inconclusive"
+    assert contrast(point=0.0, lower=-0.05, upper=0.0, supported=False)["lower"] == -0.05
+    edge = contrast(point=0.0, lower=-0.05, upper=0.0, supported=False)
+    assert verdict(edge, flat, gap_small, gap_small)["verdict"] == "inconclusive", (
+        "-0.05 is not above"
+    )
+    assert set(score.VERDICTS) == {
+        "supported", "partly supported", "small gain", "refuted", "inconclusive",
+    }  # fmt: skip
+    assert result["verdict"] in score.VERDICTS
+
+
+def test_the_verdict_writer_reads_series_28_and_cd_when_it_exists(scratch: Path) -> None:
+    import e00763_score as score
+
+    supported = contrast(point=-0.1, lower=-0.2, upper=-0.01, supported=True)
+    flat = contrast(point=0.0, lower=-0.04, upper=0.04, supported=False)
+    gap = contrast(point=-0.07, lower=-0.2, upper=0.1, supported=False)
+    wrong_series = contrast(point=9.0, lower=8.0, upper=10.0, supported=False)
+    result = {
+        "Q1|28|all": supported, "Q2|28|all": flat, "G_Ca|28|all": gap, "G_Cb|28|all": flat,
+        "Q1|27|all": wrong_series, "G_Ca|27|all": wrong_series,
+    }  # fmt: skip
+    body = score.verdict_body(result=result, cd=None)
+    assert body["verdict"] == "partly supported" and body["cd_contrast"] is None
+    assert body["row_set_id"] == common.ROW_SET_ID_B and body["z"] == 2.2414
+    assert set(body["contrasts"]) == {"Q1", "Q2", "G_Ca", "G_Cb"}
+    assert body["contrasts"]["Q1"]["point"] == -0.1, "series 28, not series 27"
+    assert score.read_cd_contrast(folder=scratch) is None
+    (scratch / "cd_contrast.json").write_text(json.dumps({"point": -0.05, "upper": -0.01}))
+    cd = score.read_cd_contrast(folder=scratch)
+    assert score.verdict_body(result=result, cd=cd)["verdict"] == "supported"
+    json.dumps(body)
+
+
+def synthetic_parts(
+    *, months: tuple[str, ...], shifts: dict[str, float], seeds: int = 10
+) -> dict[tuple[str, int, str], dict[str, dict[str, Any]]]:
+    """Return per-fold block sums of models whose forecasts sit `shift` above the observed level."""
+    import e00763_score as score
+
+    rng = np.random.default_rng(11)
+    parts: dict[tuple[str, int, str], dict[str, dict[str, Any]]] = {}
+    for month in months:
+        y = rng.normal(0.3, 0.1, size=80)
+        levels = np.array(common_levels())
+        lead = np.tile(np.linspace(30, 7000, 40), 2)
+        for model, shift in shifts.items():
+            noise = np.random.default_rng(5).normal(0, 0.01, size=(seeds, 80, 1))
+            q = np.sort(y[None, :, None] + shift + noise + 0.1 * (levels - 0.5), axis=2)
+            for series in common.SERIES:
+                mask = score.with_lead_stratum(mask={"all": np.ones(80, dtype=bool)}, lead=lead)
+                for stratum, entry in score.block_sums(q=q, y=y, mask=mask).items():
+                    parts.setdefault((model, series, stratum), {})[month] = entry
+    return parts
+
+
+def test_phase_b_contrasts_hold_q2_gaps_the_lead_band_and_the_timing_slices() -> None:
+    import e00763_score as score
+
+    months = common.DEVELOPMENT_MONTHS_B
+    shifts = {"RL": 0.05, "Ca": 0.03, "Ta": 0.05, "Cb": 0.02, "Tb": 0.05, "Ca-cut": 0.03}
+    parts = synthetic_parts(months=months, shifts=shifts)
+    blocks = {k: score.blocks_of(parts=v, months=list(months)) for k, v in parts.items()}
+    assert all(len(b.months) == 20 for b in blocks.values())
+    strata = (*score.STRATA[:1], score.LEAD_STRATUM)
+    result = score.contrasts(blocks=blocks, pairs=score.CONTRAST_PAIRS_B, strata=strata)
+    for name in ("Q1", "Q2", "G_Ca", "G_Cb"):
+        for series in (28, 27):
+            for stratum in strata:
+                assert f"{name}|{series}|{stratum}" in result, (name, series, stratum)
+    assert result["Q1|28|all"]["models"] == ["Ca", "Ta"]
+    assert result["Q2|28|all"]["models"] == ["Cb", "Tb"]
+    assert result["G_Cb|28|all"]["models"] == ["Cb", "RL"]
+    assert result["Q2|28|all"]["t"] == common.Z_FAMILY == 2.2414
+    assert result["Q2|28|all"]["status"]["supported"], "Cb is far below Tb on every seed and fold"
+    assert result["Q1|28|all"]["point"] < 0 and result["G_Cb|28|all"]["point"] < -0.05 * 0 - 1e-9
+    short = result["Q1|28|lead_12_36"]
+    assert 0 < short["rows"] < result["Q1|28|all"]["rows"], "the lead band holds fewer rows"
+    timing = score.timing_contrasts(parts=parts, months=months)
+    for name in score.TIMING_PAIRS:
+        for series in (28, 27):
+            for slice_name, folds in (
+                ("early", common.TIMING_EARLY_B),
+                ("late", common.TIMING_LATE_B),
+            ):
+                entry = timing[f"{name}|{series}|{slice_name}"]
+                assert entry["folds"] == list(folds)
+    assert timing["Q1|28|early"]["rows"] < timing["Q1|28|late"]["rows"], "3 folds against 5"
+    assert score.timing_contrasts(parts=parts, months=("2025-02",)) == {}
+
+
+def test_the_lead_stratum_is_the_12_to_36_hour_band() -> None:
+    import e00763_score as score
+
+    lead = np.array([0, 719, 720, 1440, 2160, 2161, 7200])
+    mask = score.with_lead_stratum(mask={"all": np.ones(7, dtype=bool)}, lead=lead)
+    assert mask[score.LEAD_STRATUM].tolist() == [False, False, True, True, True, False, False]
+    assert score.LEAD_STRATUM not in score.STRATA, "phase A's strata are unchanged"
+
+
+def test_phase_b_scores_five_models_and_reads_experiment_760s_baselines(
+    scratch: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import e00740_common as k740  # ty: ignore[unresolved-import]
+    import e00763_score as score
+
+    monkeypatch.setattr(common, "model_dir", lambda *, model: scratch / model.replace("-", "_"))
+    assert score.require_models(require_cut=False) if False else True
+    for name in ("RL", "Ca", "Ta"):
+        (scratch / name).mkdir()
+    assert score.require_models(require_cut=False) == ["RL", "Ca", "Ta"]
+    monkeypatch.setenv(common.PHASE_ENV, "B")
+    with pytest.raises(k740.IsolationError, match="Cb"):
+        score.require_models(require_cut=False)
+    for name in ("Cb", "Tb"):
+        (scratch / name).mkdir()
+    assert score.require_models(require_cut=False) == ["RL", "Ca", "Ta", "Cb", "Tb"]
+    path = score.baseline_path(name="climatology", month="2025-03")
+    assert path == common.E760_DATA / "baselines" / "test" / "climatology" / "2025-03.parquet"
+    monkeypatch.delenv(common.PHASE_ENV)
+    assert "00740" in str(score.baseline_path(name="climatology", month="2025-11"))
+
+
+def test_the_raw_ratio_is_not_standardised_and_the_gate_arms_carry_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import e00763_fit as fit
+
+    lookup = make_lookup()
+    monkeypatch.setitem(fit.CTX763, "lookup", lookup)
+    month = "2026-06"
+    origin_idx = np.array([idx_of(moment=datetime(2026, 5, 1, 9, tzinfo=UTC))] * 2)
+    primary = np.array([0, 1])
+    for arm in ("Cb0", "Cb", "Tb"):
+        z = fit.z_of_rows(month=month, primary=primary, origin_idx=origin_idx, arm=arm)
+        kind = common.Z_KIND_OF_ARM[arm]
+        expected = cap.ratio_for_rows(
+            lookup=lookup, month=month, kind=kind, primary=primary, origin_idx=origin_idx
+        )
+        assert np.array_equal(z, expected), arm
+        assert np.all(z > 0.2) and np.all(z < 2.0), f"{arm}: a ratio near 1, not a z-score"
+    for arm in ("Ca0", "Ca", "Ta"):
+        z = fit.z_of_rows(month=month, primary=primary, origin_idx=origin_idx, arm=arm)
+        expected = cap.z_for_rows(
+            lookup=lookup, month=month, kind=common.Z_KIND_OF_ARM[arm], primary=primary,
+            origin_idx=origin_idx,
+        )  # fmt: skip
+        assert np.array_equal(z, expected), arm
+    cb = fit.z_of_rows(month=month, primary=primary, origin_idx=origin_idx, arm="Cb")
+    ca = fit.z_of_rows(month=month, primary=primary, origin_idx=origin_idx, arm="Ca")
+    assert not np.allclose(cb, ca), "Cb's slot is not Ca's standardised z"
+    # Cb's slot at the cut-off is exactly 1 (no per-series statistic is involved).
+    cut_idx = np.array([idx_of(moment=datetime(2026, 6, 1, tzinfo=UTC))] * 2)
+    at_cut = fit.z_of_rows(month=month, primary=primary, origin_idx=cut_idx, arm="Cb")
+    assert np.allclose(at_cut, 1.0)
+
+
+def test_the_independent_ratio_recomputation_equals_the_tables(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import e00763_fit as fit
+
+    lookup = make_lookup()
+    monkeypatch.setitem(fit.CTX763, "lookup", lookup)
+    month = "2026-06"
+    moments = [
+        datetime(2022, 3, 1, 9, tzinfo=UTC),
+        datetime(2025, 2, 1, 9, tzinfo=UTC),
+        datetime(2026, 5, 20, 9, tzinfo=UTC),
+    ]
+    origin_idx = np.array([idx_of(moment=m) for m in moments] * 2)
+    primary = np.array([0, 0, 0, 1, 1, 1])
+    for kind in ("capacity", "line"):
+        tables = cap.ratio_for_rows(
+            lookup=lookup, month=month, kind=kind, primary=primary, origin_idx=origin_idx
+        )
+        loops = fit.independent_ratio(
+            month=month, kind=kind, primary=primary, origin_idx=origin_idx
+        )
+        np.testing.assert_allclose(loops, tables, rtol=0, atol=1e-6)
+
+
+def test_a_raw_ratio_arm_is_not_given_a_standardiser_in_the_origin_test_report() -> None:
+    text = (HERE / "e00763_fit.py").read_text()
+    body = text[text.index("def finetune_b1_columns") : text.index("e.finetune_b1_columns =")]
+    assert "RAW_RATIO_ARMS" in body, "the patch skips the standardiser for the raw ratio arms"
+    assert "fold_standardiser" in body
+
+
+def test_the_bug_stop_of_arms_cb_and_tb_reads_the_output_layer_of_h() -> None:
+    import e00763_fit as fit
+
+    assert fit.norm_names(arm="Cb") == fit.norm_names(arm="Tb") == ("solar_h_out",)
+    assert fit.norm_names(arm="Ca") == common.CAP_NAMES
+    ok = {"solar_h_out": 0.2}
+    assert fit.bug_stops(arm="Cb", label="step2 2024-11 s0", norms=ok) == []
+    stuck = fit.bug_stops(arm="Tb", label="finetune 2025-01 s3", norms={"solar_h_out": 1e-7})
+    assert len(stuck) == 1 and "solar_h_out" in stuck[0] and "below 1e-6" in stuck[0]
+    # The cap vectors are not Cb's: a network that holds them (or no `h` norm) is a bug.
+    assert fit.bug_stops(arm="Cb", label="x", norms=dict.fromkeys(common.CAP_NAMES, 1.0))
+    assert fit.bug_stops(arm="Cb", label="x", norms={})
+    assert fit.bug_stops(arm="Ca", label="x", norms=ok), "Ca needs its three vectors"
+    # The gate arms must hold exact zeros.
+    assert fit.bug_stops(arm="Cb0", label="x", norms={"solar_h_out": 0.0}) == []
+    assert fit.bug_stops(arm="Cb0", label="x", norms={"solar_h_out": 1e-12})
+    assert fit.bug_stops(arm="Ca0", label="x", norms=dict.fromkeys(common.CAP_NAMES, 0.0)) == []
+    # Arms Ca and Ta keep the stop on any one vector.
+    small = {"cap_weather": 0.5, "cap_datetime": 1e-7, "cap_mixer": 0.5}
+    assert "cap_datetime" in fit.bug_stops(arm="Ta", label="x", norms=small)[0]
+    assert common.CAP_NORM_STOP == 1e-6
+
+
+def test_the_output_layer_of_h_is_found_in_a_state_dictionary() -> None:
+    import e00763_fit as fit
+
+    state = dict.fromkeys(
+        (
+            "solar_h.0.weight",
+            "solar_h.0.bias",
+            "solar_h.3.weight",
+            "solar_h.3.bias",
+            "mixer.0.weight",
+        ),
+        0,
+    )
+    assert fit.solar_output_layer(state=state) == "solar_h.3"
+    with pytest.raises(ValueError, match="no solar_h"):
+        fit.solar_output_layer(state={"cap_weather": 0})
+
+
+def test_state_norms_of_a_solar_network_are_the_output_layer(
+    scratch: Path, torch_modules: dict[str, Any]
+) -> None:
+    import e00763_fit as fit
+
+    torch, net = torch_modules["torch"], torch_modules["net"]
+    model = net.CapacityLagMdn(
+        n_primaries=N_PRIMARIES, stage="ft", n_knots=N_KNOTS, n_b1=N_B1, cap_mode="solar"
+    )
+    path = scratch / "state.pt"
+    torch.save(model.state_dict(), path)
+    norms = fit.state_norms(path=path)
+    assert set(norms) == {"solar_h_out"} and norms["solar_h_out"] == 0.0, "zero before training"
+    with torch.no_grad():
+        model.solar_h[-1].weight.fill_(0.25)
+    torch.save(model.state_dict(), path)
+    assert fit.state_norms(path=path)["solar_h_out"] > 0.25
+    zero = net.CapacityLagMdn(
+        n_primaries=N_PRIMARIES, stage="ft", n_knots=N_KNOTS, n_b1=N_B1, cap_mode="zero"
+    )
+    torch.save(zero.state_dict(), path)
+    assert set(fit.state_norms(path=path)) == set(common.CAP_NAMES)
+
+
+def test_the_optimiser_group_check_covers_the_solar_branch(
+    torch_modules: dict[str, Any],
+) -> None:
+    import e00740_common as k740  # ty: ignore[unresolved-import]
+    import e00763_fit as fit
+
+    net = torch_modules["net"]
+    model = net.CapacityLagMdn(
+        n_primaries=N_PRIMARIES, stage="ft", n_knots=N_KNOTS, n_b1=N_B1, cap_mode="solar"
+    )
+    names = fit.trained_names(model=model)
+    assert names and all(n.startswith("solar_h.") for n in names)
+    assert (
+        fit.trained_names(
+            model=net.CapacityLagMdn(
+                n_primaries=N_PRIMARIES, stage="ft", n_knots=N_KNOTS, n_b1=N_B1, cap_mode="input"
+            )
+        )
+        == common.CAP_NAMES
+    )
+    fit.GROUPS.clear()
+    fit.GROUPS.update(
+        groups=[{"names": [*names, "knot_new"], "lr": 0.01}], weight_decay=1e-3, frozen=[]
+    )
+    fit.check_groups(expected_lr=0.01, expected_decay=1e-3, names=names)
+    fit.GROUPS["groups"] = [{"names": ["knot_new"], "lr": 0.01}, {"names": list(names), "lr": 0.1}]
+    with pytest.raises(k740.IsolationError, match="not exactly the normal group"):
+        fit.check_groups(expected_lr=0.01, expected_decay=1e-3, names=names)
+    fit.GROUPS.clear()
+
+
+def run_fits_b(*args: str, **env: str) -> Any:
+    import os
+    import subprocess
+
+    full = {
+        **os.environ, "E763_ENV_SOURCED": "1",
+        "DATA_PATH_INTERNAL": os.environ.get("DATA_PATH_INTERNAL", "/nonexistent"), **env,
+    }  # fmt: skip
+    return subprocess.run(
+        ["bash", str(HERE / "run_fits.sh"), *args],
+        capture_output=True, text=True, env=full, check=False,
+    )  # fmt: skip
+
+
+def test_the_phase_b_dry_run_prints_every_phase_and_a_projection_under_the_stop_line() -> None:
+    result = run_fits_b("--dry-run", "--phase-b")
+    assert result.returncode == 0, result.stderr
+    out = result.stdout
+    for phase in (
+        "Ca0-known-answer", "Cb0-known-answer", "Ca-hidden-compare", "Cb-hidden-compare",
+        "Ca-readout-variants", "Cb-step2-first", "Tb-fit-rest", "Ca0-score",
+        "Ca-cap-origin-test", "Tb-cap-origin-test", "Cb-weights-log", "Ca-testrows-link",
+    ):  # fmt: skip
+        assert f"{phase} " in out, phase
+    assert "--hidden --months 2024-11 --seeds 0" in out
+    assert "e00763_score.py --verdict" in out
+    assert "e00763_fit.py known-answer --arm Cb0" in out
+    assert "sealed" not in out, "the chain never scores the sealed block"
+    projected = float(out.strip().splitlines()[-1].split("phase B): ")[1].split(";")[0])
+    assert 0.67 * 4 < projected < common.GPU_HOURS_STOP
+    assert "stop line 9.0" in out
+    # Phase A's dry run is unchanged: no phase B arm, phase A's projection.
+    plain = run_fits_b("--dry-run")
+    assert plain.returncode == 0 and "Cb0" not in plain.stdout and "phase A):" in plain.stdout
+
+
+def test_the_sealed_step_runs_only_with_phase_b_and_never_in_a_smoke_run() -> None:
+    assert run_fits_b("--dry-run", "--sealed").returncode == 2
+    assert run_fits_b("--dry-run", "--phase-b", "--sealed", "--smoke").returncode == 2
+    result = run_fits_b("--dry-run", "--phase-b", "--sealed")
+    assert result.returncode == 0, result.stderr
+    assert "e00763_sealed.py" in result.stdout and "e00763_fit.py" not in result.stdout
+
+
+def test_gpu_sh_takes_phase_b_arms_only_in_phase_b() -> None:
+    import subprocess
+
+    def launch(arm: str, phase: str) -> Any:
+        import os
+
+        env = {
+            **os.environ, "E763_ENV_SOURCED": "1", "E763_ARM": arm, "E763_PHASE": phase,
+            "DATA_PATH_INTERNAL": os.environ.get("DATA_PATH_INTERNAL", "/nonexistent"),
+            "E763_ROOT": str(REPO / ".claude" / "scratch" / "e763_gpu_sh_test"),
+        }  # fmt: skip
+        return subprocess.run(
+            ["bash", str(HERE / "gpu.sh"), "cpu", "x", "no_such_script.py"],
+            capture_output=True, text=True, env=env, check=False,
+        )  # fmt: skip
+
+    for arm in ("Cb", "Tb", "Cb0"):
+        refused = launch(arm, "A")
+        assert refused.returncode == 3 and "phase B" in refused.stderr, arm
+    assert launch("Ca", "C").returncode == 3
+    text = (HERE / "gpu.sh").read_text()
+    assert 'ROOT="$TOP/phase_b/$E763_ARM"' in text and 'E763_PHASE="$E763_PHASE"' in text
+    shutil.rmtree(REPO / ".claude" / "scratch" / "e763_gpu_sh_test", ignore_errors=True)
+
+
+def test_every_new_command_has_a_review_stage_and_the_phase_b_ones_are_phase_b_only(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import e00763_fit as fit
+
+    for command in ("testrows-link", "import-check", "verdict", "sealed"):
+        assert command in common.STAGE_MARKERS, command
+    for command in fit.COMMANDS:
+        assert command in common.STAGE_MARKERS, command
+    monkeypatch.setattr(sys, "argv", ["e00763_fit.py", "testrows-link", "--arm", "Ca"])
+    with pytest.raises(SystemExit):
+        fit.parse_args()  # phase A has no testrows-link
+    monkeypatch.setattr(
+        sys, "argv", ["e00763_fit.py", "testrows-link", "--arm", "Ca", "--phase", "B"]
+    )
+    assert fit.parse_args().months == list(common.MONTHS_B)
+    monkeypatch.setattr(sys, "argv", ["e00763_fit.py", "testrows", "--arm", "Ca", "--phase", "B"])
+    with pytest.raises(SystemExit):
+        fit.parse_args()  # phase B links experiment 760's test matrices instead
+    monkeypatch.setenv(common.PHASE_ENV, "B")
+    monkeypatch.setattr(sys, "argv", ["e00763_fit.py", "step2", "--arm", "Cb", "--hidden"])
+    args = fit.parse_args()
+    assert args.months == ["2024-11"] and args.seeds == [0], "phase B's hidden fold"
+    monkeypatch.setattr(sys, "argv", ["e00763_fit.py", "known-answer", "--arm", "Cb0"])
+    args = fit.parse_args()
+    assert args.months == list(common.KNOWN_ANSWER_MONTHS) and args.seeds == [0, 1]
+    monkeypatch.setattr(
+        sys, "argv", ["e00763_fit.py", "step2", "--arm", "Cb", "--months", "2026-11"]
+    )
+    assert fit.parse_args().months == ["2026-11"], "a sealed fold is fitted"
+
+
+def test_phase_b_prepare_hashes_the_760_stage_1_files_and_compares_with_750(
+    scratch: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import argparse
+
+    import e00751_common as k751  # ty: ignore[unresolved-import]
+    import e00763_ext760 as ext
+    import e00763_fit as fit
+
+    monkeypatch.setenv(common.ROOT_ENV, str(scratch))
+    monkeypatch.setenv(common.PHASE_ENV, "B")
+    monkeypatch.setattr(ext, "require_inputs", lambda: None)
+    new = scratch / "e760_work"
+    old_pre, old_stats = scratch / "e750_pre", scratch / "e750_stats"
+    for folder in (new / "stats" / "B1", new / f"pretrained_{common.TAG}", old_pre, old_stats):
+        folder.mkdir(parents=True)
+    monkeypatch.setattr(ext, "control_work", lambda *, hidden: new)
+    monkeypatch.setattr(k751, "E750_PRETRAINED", old_pre)
+    monkeypatch.setattr(k751, "E750_STATS", old_stats)
+    for month in common.MONTHS_B:
+        (new / "stats" / "B1" / f"{month}.npz").write_bytes(f"scale {month}".encode())
+        for seed in common.SEEDS:
+            (new / f"pretrained_{common.TAG}" / f"{month}_s{seed}.pt").write_bytes(
+                f"net {month} {seed}".encode()
+            )
+    for month in common.MONTHS:  # experiment 750 holds phase A's 12 folds
+        (old_stats / f"{month}.npz").write_bytes(f"scale {month}".encode())
+        for seed in common.SEEDS:
+            same = f"net {month} {seed}" if (month, seed) != ("2026-03", 4) else "other"
+            (old_pre / f"{month}_s{seed}.pt").write_bytes(same.encode())
+    fit.prepare(args=argparse.Namespace(arm="Ca"))
+    body = json.loads((common.arm_dir(arm="Ca") / "checks" / "prepare_manifest.json").read_text())
+    assert len(body["sha256"]) == 25 * 11 and body["shared_files_compared"] == 12 * 11
+    assert body["identical_to_experiment_750"]["pretrained/2026-03_s4.pt"] is False
+    assert body["identical_to_experiment_750"]["pretrained/2026-03_s3.pt"] is True
+    assert body["all_shared_files_identical"] is False
+    (old_pre / "2026-03_s4.pt").write_bytes(b"net 2026-03 4")
+    fit.prepare(args=argparse.Namespace(arm="Ca"))
+    body = json.loads((common.arm_dir(arm="Ca") / "checks" / "prepare_manifest.json").read_text())
+    assert body["all_shared_files_identical"] is True
+    (new / "stats" / "B1" / "2026-11.npz").unlink()
+    with pytest.raises(ext.ControlMissingError):
+        fit.prepare(args=argparse.Namespace(arm="Ca"))
+
+
+def test_attributes_the_copied_module_takes_from_experiment_574_exist() -> None:
+    folder = next(HERE.parent.glob("00574-*"))
+    tree = ast.parse((folder / "e00574_fit.py").read_text())
+    names: set[str] = set()
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef | ast.ClassDef):
+            names.add(node.name)
+        elif isinstance(node, ast.Assign | ast.AnnAssign):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            for t in targets:
+                names.update(sub.id for sub in ast.walk(t) if isinstance(sub, ast.Name))
+        elif isinstance(node, ast.Import | ast.ImportFrom):
+            names.update((a.asname or a.name).split(".")[0] for a in node.names)
+    used = {
+        node.attr
+        for node in ast.walk(ast.parse((HERE / "e00763_ext760.py").read_text()))
+        if isinstance(node, ast.Attribute)
+        and isinstance(node.value, ast.Name)
+        and node.value.id == "e"
+    }
+    missing = sorted(a for a in used if a not in names and a not in {"W", "W560"})
+    assert not missing, f"experiment 574's module lacks {missing}"
+    assert {
+        "step2",
+        "fit_arm",
+        "fine_tune",
+        "EX",
+        "cols569",
+        "stats_file",
+        "pretrained_dir",
+    } <= used

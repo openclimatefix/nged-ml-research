@@ -32,11 +32,22 @@ Modes (`cap_mode`):
 - `zero` (arm Ca0, the known-answer gate): the three vectors are buffers of exact zero, not
   parameters, because `e00574_fit.train` ends with `requires_grad_(True)` on every parameter and a
   parameter would be trained after all. Buffers are in the state dictionary, so a saved network
-  loads strictly, and an optimiser never sees them.
+  loads strictly, and an optimiser never sees them;
+- `solar` (arm Cb) and `solar_zero` (its known-answer gate): the three vectors are absent, and the
+  dedicated column holds arm Cb's raw capacity ratio `r(o) = c_s(o) / c_s(cut-off)` (not
+  standardised) instead of `z`. The network adds `Delta = r * max(cos_zenith, 0) * h(.)` to the
+  three component means, where the knot offset is added. `h` (`solar_h`) is a one-hidden-layer
+  GELU network of width 16 without dropout, reading the standardised `mean_shortwave`, the
+  standardised `std_shortwave`, `cos_zenith`, and the substation embedding. It is built last,
+  inside `torch.random.fork_rng`, so every other weight draws what arm R draws, and its output
+  layer starts at zero, so arm Cb starts equal to arm R. `h` is top level, so it trains in stages
+  2 and 3 and falls in the optimiser's `normal` group. In `solar_zero`, every weight of `h` is a
+  buffer, so `h` stays exactly zero (the output layer is zero), as arm Ca0's vectors do.
 """
 
 from typing import Final
 
+import e00397_models as base  # ty: ignore[unresolved-import]
 import e00559_model as m  # ty: ignore[unresolved-import]
 import e00560_model as m560  # ty: ignore[unresolved-import]
 import e00574_model as mod  # ty: ignore[unresolved-import]
@@ -45,11 +56,22 @@ import e00763_common as common
 import torch  # ty: ignore[unresolved-import]
 from torch import nn  # ty: ignore[unresolved-import]
 
-MODES: Final[tuple[str, ...]] = ("input", "zero")
+MODES: Final[tuple[str, ...]] = ("input", "zero", "solar", "solar_zero")
+SOLAR_MODES: Final[tuple[str, ...]] = ("solar", "solar_zero")
+SOLAR_H_HIDDEN: Final[int] = 16
+"""The hidden width of arm Cb's network `h`."""
+SOLAR_H_SEED: Final[int] = 763
+"""The seed of `h`'s hidden layer, drawn inside `fork_rng` so no other draw moves."""
+SW_COL: Final[int] = m.WEATHER_COLS.start
+"""The column of the standardised `mean_shortwave` (column 0 of arm R's row)."""
+SW_STD_COL: Final[int] = m.SPREAD_COLS.start
+"""The column of the standardised `std_shortwave` (column 7)."""
+COS_ZENITH_COL: Final[int] = m.DATETIME_COLS.start
+"""The column of `cos_zenith`, which is not standardised (column 14)."""
 CAP_NAMES: Final[tuple[str, ...]] = common.CAP_NAMES
 N_Z_COLUMNS: Final[int] = 1
 """Data columns this network adds to arm R's row: `z`."""
-ALLOWED_MISSING_PREFIXES: Final[tuple[str, ...]] = ("mixer_ft.", "cap_")
+ALLOWED_MISSING_PREFIXES: Final[tuple[str, ...]] = ("mixer_ft.", "cap_", "solar_h.")
 ALLOWED_MISSING_NAMES: Final[frozenset[str]] = frozenset({"knots_old", "knot_new"})
 
 
@@ -88,20 +110,64 @@ class CapacityLagMdn(aux.AuxLagMdn):
             "cap_datetime": self.datetime[0].out_features,  # ty: ignore[not-subscriptable,unresolved-attribute]
             "cap_mixer": self.mixer_ft[0].out_features,  # ty: ignore[not-subscriptable,unresolved-attribute]
         }
-        for name in CAP_NAMES:
-            zeros = torch.zeros(widths[name])
+        vector_names: tuple[str, ...] = () if cap_mode in SOLAR_MODES else CAP_NAMES
+        for name in vector_names:
+            zeros = torch.zeros(int(widths[name]))  # ty: ignore[invalid-argument-type]
             if cap_mode == "input":
                 self.register_parameter(name, nn.Parameter(zeros))
             else:
                 self.register_buffer(name, zeros)
+        if cap_mode in SOLAR_MODES:
+            self._build_solar_h(pin_zero=cap_mode == "solar_zero")
+
+    def _build_solar_h(self, *, pin_zero: bool) -> None:
+        """Build arm Cb's network `h` last, with a zero output layer.
+
+        Args:
+            pin_zero: Whether every weight of `h` becomes a buffer (arm Cb's known-answer gate).
+        """
+        with torch.random.fork_rng(devices=[]):
+            torch.manual_seed(SOLAR_H_SEED)
+            self.solar_h = base.mlp(
+                n_in=3 + m.EMBEDDING, hidden=SOLAR_H_HIDDEN, layers=1, n_out=1, dropout=0.0
+            )
+        last = self.solar_h[-1]
+        nn.init.zeros_(last.weight)  # ty: ignore[invalid-argument-type]
+        nn.init.zeros_(last.bias)  # ty: ignore[invalid-argument-type]
+        if pin_zero:
+            for layer in self.solar_h:
+                for name in [n for n, _ in layer.named_parameters(recurse=False)]:
+                    value = getattr(layer, name).data
+                    del layer._parameters[name]
+                    layer.register_buffer(name, value)
+
+    def solar_delta(self, *, x: torch.Tensor, emb: torch.Tensor) -> torch.Tensor:
+        """Return arm Cb's `Delta = r * max(cos_zenith, 0) * h(.)`, shape (rows,).
+
+        Args:
+            x: The rows, with the raw ratio `r` in the column `z_col`.
+            emb: The substation embedding of each row.
+        """
+        inputs = torch.cat([x[:, [SW_COL, SW_STD_COL, COS_ZENITH_COL]], emb], dim=-1)
+        cos = x[:, COS_ZENITH_COL].clamp(min=0.0)
+        return x[:, self.z_col] * cos * self.solar_h(inputs)[:, 0]
 
     @staticmethod
     def _with_capacity(
-        *, part: nn.Sequential, inputs: torch.Tensor, z: torch.Tensor, vector: torch.Tensor
+        *, part: nn.Sequential, inputs: torch.Tensor, z: torch.Tensor, vector: torch.Tensor | None
     ) -> torch.Tensor:
-        """Return `part(inputs)` with `z * vector` added to the output of its first layer."""
-        hidden = part[0](inputs) + z[:, None] * vector
+        """Return `part(inputs)` with `z * vector` added to the output of its first layer.
+
+        With no vector (arms Cb and Tb), `part(inputs)` is returned unchanged.
+        """
+        hidden = part[0](inputs)
+        if vector is not None:
+            hidden = hidden + z[:, None] * vector
         return part[1:](hidden)
+
+    def _vector(self, *, name: str) -> torch.Tensor | None:
+        """Return the named capacity vector, or None for the solar modes."""
+        return None if self.cap_mode in SOLAR_MODES else getattr(self, name)
 
     def _expected(
         self, *, x: torch.Tensor, primary: torch.Tensor, emb: torch.Tensor
@@ -125,7 +191,7 @@ class CapacityLagMdn(aux.AuxLagMdn):
                     part=self.weather,  # ty: ignore[invalid-argument-type]
                     inputs=torch.cat([row[:, :7], emb, pad], dim=-1),
                     z=z,
-                    vector=self.cap_weather,  # ty: ignore[invalid-argument-type]
+                    vector=self._vector(name="cap_weather"),
                 )
             )
             hd = nn.functional.gelu(
@@ -133,7 +199,7 @@ class CapacityLagMdn(aux.AuxLagMdn):
                     part=self.datetime,  # ty: ignore[invalid-argument-type]
                     inputs=torch.cat([row[:, 7:], emb], dim=-1),
                     z=z,
-                    vector=self.cap_datetime,  # ty: ignore[invalid-argument-type]
+                    vector=self._vector(name="cap_datetime"),
                 )
             )
             out.append((hw, hd))
@@ -168,7 +234,7 @@ class CapacityLagMdn(aux.AuxLagMdn):
                 part=self.weather,  # ty: ignore[invalid-argument-type]
                 inputs=torch.cat(weather_in, dim=-1),
                 z=z,
-                vector=self.cap_weather,  # ty: ignore[invalid-argument-type]
+                vector=self._vector(name="cap_weather"),
             )
         )
         hd = nn.functional.gelu(
@@ -176,7 +242,7 @@ class CapacityLagMdn(aux.AuxLagMdn):
                 part=self.datetime,  # ty: ignore[invalid-argument-type]
                 inputs=torch.cat([x[:, m.DATETIME_COLS], emb], dim=-1),
                 z=z,
-                vector=self.cap_datetime,  # ty: ignore[invalid-argument-type]
+                vector=self._vector(name="cap_datetime"),
             )
         )
         hl = nn.functional.gelu(self.lag_embedding(x=x, primary=primary, emb=emb))
@@ -193,11 +259,14 @@ class CapacityLagMdn(aux.AuxLagMdn):
             part=self.mixer_ft,  # ty: ignore[invalid-argument-type]
             inputs=parts,
             z=z,
-            vector=self.cap_mixer,  # ty: ignore[invalid-argument-type]
+            vector=self._vector(name="cap_mixer"),
         )
         off = self.offset(x[:, mod.TAU], primary)
         k = m.COMPONENTS
-        return torch.cat([out[:, :k], out[:, k : 2 * k] + off, out[:, 2 * k :]], dim=-1)
+        means = out[:, k : 2 * k] + off
+        if self.cap_mode in SOLAR_MODES:
+            means = means + self.solar_delta(x=x, emb=emb)[:, None]
+        return torch.cat([out[:, :k], means, out[:, 2 * k :]], dim=-1)
 
 
 # --- the vectors ---------------------------------------------------------------------------------
@@ -205,7 +274,7 @@ class CapacityLagMdn(aux.AuxLagMdn):
 
 def cap_tensors(*, model: nn.Module) -> dict[str, torch.Tensor]:
     """Return the three capacity vectors of a network, by name."""
-    return {name: getattr(model, name) for name in CAP_NAMES}
+    return {name: getattr(model, name) for name in CAP_NAMES if hasattr(model, name)}
 
 
 def cap_norms(*, model: nn.Module) -> dict[str, float]:
@@ -225,6 +294,22 @@ def assert_cap_zero(*, model: nn.Module) -> None:
     assert not parameters & set(CAP_NAMES), "a capacity vector of arm Ca0 is a parameter"
     for name, vector in cap_tensors(model=model).items():
         assert bool((vector == 0).all()), f"{name} of arm Ca0 is not exactly zero"
+
+
+def assert_solar_zero(*, model: nn.Module) -> None:
+    """Raise unless arm Cb's `h` is pinned: no parameter in `solar_h`, exact-zero output layer.
+
+    Raises:
+        AssertionError: If the network is not in `solar_zero` mode, a weight of `h` is a
+            parameter, or the output layer of `h` holds a non-zero element.
+    """
+    assert model.cap_mode == "solar_zero", "only arm Cb's known-answer network must stay at zero"  # ty: ignore[unresolved-attribute]
+    assert not [n for n, _ in model.named_parameters() if n.startswith("solar_h.")], (
+        "a weight of arm Cb's h is a parameter"
+    )
+    last = model.solar_h[-1]  # ty: ignore[not-subscriptable]
+    assert bool((last.weight == 0).all()), "the output weights of h are not zero"  # ty: ignore[unresolved-attribute]
+    assert bool((last.bias == 0).all()), "the output bias of h is not zero"  # ty: ignore[unresolved-attribute]
 
 
 def training_groups(

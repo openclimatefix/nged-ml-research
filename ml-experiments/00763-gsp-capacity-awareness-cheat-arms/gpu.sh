@@ -2,10 +2,12 @@
 # Experiment 763's launcher: one phase, one process, pinned to cores 12-15, under a memory-capped
 # systemd scope with swap off, and at most one GPU process of this experiment at a time.
 #
-# usage: E763_ARM=ARM gpu.sh {cpu|gpu} PHASE SCRIPT [args]
-#   E763_ARM  the arm whose root the phase works in: Ca0, Ca, or Ta
-#   PHASE     a short name for the time log
-#   SCRIPT    a script of this folder
+# usage: E763_ARM=ARM [E763_PHASE=B] gpu.sh {cpu|gpu} PHASE SCRIPT [args]
+#   E763_ARM    the arm whose root the phase works in: Ca0, Ca, or Ta in phase A; Ca0, Cb0, Ca, Ta,
+#               Cb, or Tb in phase B
+#   E763_PHASE  `B` runs phase B, whose arms live under $E763_ROOT/phase_b/ (default: phase A)
+#   PHASE       a short name for the time log
+#   SCRIPT      a script of this folder
 #
 # The script itself refuses to run a stage whose review marker is missing (`e00763_common.py
 # gate_command`), so the launcher does not name markers. E763_ROOT (default: the experiment's data
@@ -29,16 +31,24 @@ export DATA_PATH_INTERNAL MLFLOW_DISABLE_AGENT_HINT=1
 if [ -z "${E763_ENV_SOURCED:-}" ]; then source ml-experiments/00524*/env.sh; export E763_ENV_SOURCED=1; fi  # a second source would double PYTHONPATH past the 128 KB limit of one environment string
 DEVICE=$1 PHASE=$2 SCRIPT=$3
 shift 3
-case $E763_ARM in
-  Ca0|Ca|Ta) ;;
-  *) echo "E763_ARM must be Ca0, Ca, or Ta (Cb and Tb belong to phase B)" >&2; exit 3 ;;
+E763_PHASE="${E763_PHASE:-A}"
+case $E763_PHASE in
+  A) case $E763_ARM in
+       Ca0|Ca|Ta) ;;
+       *) echo "E763_ARM must be Ca0, Ca, or Ta in phase A (Cb0, Cb, and Tb belong to phase B)" >&2; exit 3 ;;
+     esac ;;
+  B) case $E763_ARM in
+       Ca0|Cb0|Ca|Ta|Cb|Tb) ;;
+       *) echo "E763_ARM must be Ca0, Cb0, Ca, Ta, Cb, or Tb in phase B" >&2; exit 3 ;;
+     esac ;;
+  *) echo "E763_PHASE must be A or B" >&2; exit 3 ;;
 esac
 case $DEVICE in
   cpu|gpu) ;;
   *) echo "device must be cpu or gpu" >&2; exit 3 ;;
 esac
 TOP="${E763_ROOT:-$DATA_PATH_INTERNAL/ml-experiments/00763-gsp-capacity-awareness-cheat-arms}"
-ROOT="$TOP/$E763_ARM"
+if [ "$E763_PHASE" = "B" ]; then ROOT="$TOP/phase_b/$E763_ARM"; else ROOT="$TOP/$E763_ARM"; fi
 PY="$R/.venv/bin/python"
 mkdir -p "$TOP/logs" "$ROOT"
 if [ "$DEVICE" = "gpu" ]; then
@@ -60,7 +70,8 @@ systemd-run --user --scope -q -p MemoryMax="${MEM_CAP:-16G}" -p MemorySwapMax=0 
   -p OOMPolicy=continue taskset -c 12-15 env OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 \
   OPENBLAS_NUM_THREADS=1 POLARS_MAX_THREADS="${POLARS_MAX_THREADS:-1}" \
   CUDA_VISIBLE_DEVICES="$VISIBLE" PYTHONPATH="$PYTHONPATH" E00740_ROOT="$ROOT" E751_ROOT="$ROOT" \
-  E763_ROOT="$TOP" E763_ARM="$E763_ARM" E763_SMOKE="${E763_SMOKE:-}" E00669_HIDE=0 \
+  E763_ROOT="$TOP" E763_ARM="$E763_ARM" E763_PHASE="$E763_PHASE" E763_SMOKE="${E763_SMOKE:-}" \
+  E00669_HIDE=0 \
   DATA_PATH_INTERNAL="$DATA_PATH_INTERNAL" MLFLOW_DISABLE_AGENT_HINT=1 \
   NGED_S3_BUCKET_URL=x NGED_S3_BUCKET_ACCESS_KEY=x NGED_S3_BUCKET_SECRET=x \
   "$PY" "$D/$SCRIPT" "$@"

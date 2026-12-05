@@ -246,6 +246,87 @@ def line_values(
     return c0 + (c1 - c0) * fraction
 
 
+def ratio_values(
+    *, lookup: CapacityLookup, series: int, month: str, origin_us: np.ndarray
+) -> np.ndarray:
+    """Return arm Cb's raw ratio `r(o) = c_s(o) / c_s(cut-off)` at origins (not standardised).
+
+    Args:
+        lookup: The capacity tables.
+        series: The series.
+        month: The fold, whose cut-off is the denominator's instant.
+        origin_us: The origins, microseconds.
+
+    Returns:
+        The ratio per origin, dimensionless; it is 1 at the cut-off and may exceed 1 for a test
+        origin after a capacity step that follows the cut-off.
+    """
+    at_cut = float(lookup.at_us(series=series, at_us=np.array([cutoff_us_of(month=month)]))[0][0])
+    return np.asarray(lookup.at_us(series=series, at_us=origin_us)[0], dtype=np.float64) / at_cut
+
+
+def ratio_line_values(
+    *, lookup: CapacityLookup, series: int, month: str, origin_us: np.ndarray
+) -> np.ndarray:
+    """Return arm Tb's placebo ratio: a straight line from `r(W0)` to 1 at the cut-off.
+
+    `W0` is the start of the stage 2 window. The line is held at `r(W0)` before `W0` and at 1 after
+    the cut-off, so it has the same two endpoints as arm Cb's ratio and no step in between.
+
+    Args:
+        lookup: The capacity tables.
+        series: The series.
+        month: The fold.
+        origin_us: The origins, microseconds.
+
+    Returns:
+        The placebo ratio per origin, dimensionless.
+    """
+    start = us_of(moment=common.WINDOW_START)
+    stop = cutoff_us_of(month=month)
+    r0 = float(
+        ratio_values(lookup=lookup, series=series, month=month, origin_us=np.array([start]))[0]
+    )
+    fraction = np.clip((np.asarray(origin_us, dtype=np.float64) - start) / (stop - start), 0.0, 1.0)
+    return r0 + (1.0 - r0) * fraction
+
+
+def ratio_for_rows(
+    *,
+    lookup: CapacityLookup,
+    month: str,
+    kind: str,
+    primary: np.ndarray,
+    origin_idx: np.ndarray,
+) -> np.ndarray:
+    """Return the raw ratio column of rows for the dedicated `z` slot of arms Cb and Tb.
+
+    Args:
+        lookup: The capacity tables.
+        month: The fold.
+        kind: `capacity` (arm Cb) or `line` (arm Tb).
+        primary: Each row's network primary.
+        origin_idx: Each row's origin as a grid index.
+
+    Returns:
+        The ratio per row as float32, not standardised.
+
+    Raises:
+        ValueError: If the kind is unknown.
+    """
+    if kind not in {"capacity", "line"}:
+        msg = f"unknown kind {kind!r}"
+        raise ValueError(msg)
+    primary = np.asarray(primary)
+    origin_us = origin_us_of(origin_idx=origin_idx)
+    function = ratio_values if kind == "capacity" else ratio_line_values
+    value = np.empty(len(origin_us), dtype=np.float64)
+    for index, series in enumerate(common.PRIMARY_SERIES):
+        rows = primary == index
+        value[rows] = function(lookup=lookup, series=series, month=month, origin_us=origin_us[rows])
+    return value.astype(np.float32)
+
+
 @dataclass(frozen=True)
 class FoldStandardiser:
     """One fold's mean and standard deviation of `z`'s source, per series, with a SHA-256.

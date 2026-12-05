@@ -1,4 +1,12 @@
-"""Experiment 763: the per-arm fit wrapper of the capacity arms Ca0, Ca, and Ta (GPU).
+"""Experiment 763: the per-arm fit wrapper of the capacity arms (GPU).
+
+Phase A fits Ca0, Ca, and Ta; phase B (`E763_PHASE=B` or `--phase B`) fits Ca0, Cb0, Ca, Ta, Cb,
+and Tb. The two phases share the capacity patch, the network, and every command. They differ in
+what they read: phase A patches experiment 751's arm R3L process onto experiment 750's stage 1
+networks (12 folds); phase B patches the copy of experiment 760's arm RL process
+(`e00763_ext760.py`) onto experiment 760's arm R stage 1 networks and extended inputs (25 folds).
+Phase B's `testrows-link` replaces `testrows` (it links experiment 760's test matrices), and
+`import-check` installs everything on the CPU and trains nothing.
 
 Run with `PYTHONPATH` holding every experiment folder (`source ml-experiments/00524*/env.sh`; the
 closure needs the folders of experiments 751, 750, 740, 669, 591, 574, 572, 560, and the ones they
@@ -44,8 +52,9 @@ Commands:
 - `weights-log` (CPU): every saved network's capacity vector norms; Ca0's must be exactly zero
   and no vector of Ca or Ta may have a norm below 1e-6 at any fold and seed.
 
-Usage: python e00763_fit.py COMMAND --arm {Ca0,Ca,Ta} [--months ...] [--seeds 0 1] [--smoke]
-    [--hidden] [--rows {test|validation}] [--variants cut plus20] [--device cuda]
+Usage: python e00763_fit.py COMMAND --arm {Ca0,Cb0,Ca,Ta,Cb,Tb} [--phase {A,B}] [--months ...]
+    [--seeds 0 1] [--smoke] [--hidden] [--rows {test|validation}] [--variants cut plus20]
+    [--device cuda]
 """
 
 import argparse
@@ -68,20 +77,21 @@ import e00751_common as k751  # ty: ignore[unresolved-import]
 import e00751_fit as f751  # ty: ignore[unresolved-import]
 import e00763_capacity as cap
 import e00763_common as common
+import e00763_ext760 as ext
 import numpy as np
 import polars as pl
 
 COMMANDS: Final[tuple[str, ...]] = (
-    "capacity-tables", "prepare", "testrows", "step2", "fit", "assemble", "readout",
-    "readout-variants", "origin-test", "cap-origin-test", "hidden-compare", "known-answer",
-    "weights-log",
+    "capacity-tables", "prepare", "testrows", "testrows-link", "import-check", "step2", "fit",
+    "assemble", "readout", "readout-variants", "origin-test", "cap-origin-test",
+    "hidden-compare", "known-answer", "weights-log",
 )  # fmt: skip
 GPU_COMMANDS: Final[frozenset[str]] = frozenset(
     {"step2", "fit", "readout", "readout-variants", "origin-test", "cap-origin-test",
      "hidden-compare"}
 )  # fmt: skip
 CPU_LIGHT_COMMANDS: Final[frozenset[str]] = frozenset(
-    {"capacity-tables", "known-answer", "weights-log", "prepare"}
+    {"capacity-tables", "known-answer", "weights-log", "prepare", "testrows-link"}
 )
 """Commands that import none of experiment 669's closure."""
 FIT_COMMANDS: Final[frozenset[str]] = frozenset({"step2", "fit", "assemble", "readout"})
@@ -104,10 +114,11 @@ GROUPS: dict[str, Any] = {}
 
 
 def parse_args() -> argparse.Namespace:  # noqa: PLR0912 - one branch per default
-    """Parse the command line."""
+    """Parse the command line; `--phase B` sets `E763_PHASE` before any path is read."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=COMMANDS)
     parser.add_argument("--arm", choices=common.ARMS, default=None)
+    parser.add_argument("--phase", choices=("A", "B"), default=None)
     parser.add_argument("--months", nargs="+", default=None)
     parser.add_argument("--seeds", nargs="+", type=int, default=None)
     parser.add_argument("--smoke", action="store_true")
@@ -116,13 +127,19 @@ def parse_args() -> argparse.Namespace:  # noqa: PLR0912 - one branch per defaul
     parser.add_argument("--variants", nargs="+", choices=common.READOUT_VARIANTS, default=None)
     parser.add_argument("--device", default="cuda")
     args = parser.parse_args()
+    if args.phase is not None:
+        os.environ[common.PHASE_ENV] = args.phase
     if args.arm is None:
         if args.command == "known-answer":
             args.arm = "Ca0"
         elif args.command != "capacity-tables":
             parser.error(f"{args.command} needs --arm")
+    if args.command == "testrows" and common.is_phase_b():
+        parser.error("phase B links experiment 760's test matrices: use testrows-link")
+    if args.command in {"testrows-link", "import-check"} and not common.is_phase_b():
+        parser.error(f"{args.command} is a phase B command")
     if args.months is None:
-        args.months = [common.SMOKE_MONTH] if args.smoke else list(common.MONTHS)
+        args.months = [common.SMOKE_MONTH] if args.smoke else list(common.phase_months())
         if args.hidden or args.command == "hidden-compare":
             args.months = [common.hidden_month(smoke=args.smoke)]
         if args.command == "known-answer" and not args.smoke:
@@ -133,7 +150,7 @@ def parse_args() -> argparse.Namespace:  # noqa: PLR0912 - one branch per defaul
             args.seeds = [common.HIDDEN_SEED]
         if args.command == "known-answer":
             args.seeds = [0] if args.smoke else list(common.KNOWN_ANSWER_SEEDS)
-    if not set(args.months) <= set(common.MONTHS):
+    if not set(args.months) <= set(common.phase_months()):
         parser.error(f"unknown months {args.months}")
     if args.hidden and (
         args.command not in {"step2", "fit"}
@@ -160,14 +177,14 @@ def parse_args() -> argparse.Namespace:  # noqa: PLR0912 - one branch per defaul
 # --- review gates --------------------------------------------------------------------------------
 
 
-def known_answer_passed() -> bool:
-    """Return whether Ca0's known-answer gate file exists and records a pass."""
-    path = common.arm_dir(arm="Ca0") / "checks" / KNOWN_ANSWER_FILE
+def known_answer_passed(*, arm: str = "Ca0") -> bool:
+    """Return whether a gate arm's (Ca0's or Cb0's) known-answer gate file exists and passes."""
+    path = common.arm_dir(arm=arm) / "checks" / KNOWN_ANSWER_FILE
     return path.exists() and bool(json.loads(path.read_text()).get("passed"))
 
 
 def gate(*, args: argparse.Namespace) -> None:
-    """Refuse a phase B arm, apply the stage's review gate, and check the smoke-run isolation.
+    """Refuse an arm of the other phase, apply the stage's review gate, and check smoke isolation.
 
     Args:
         args: The parsed command line.
@@ -175,11 +192,11 @@ def gate(*, args: argparse.Namespace) -> None:
     Raises:
         IsolationError: If a smoke run would write outside the scratch folder or into the
             experiment's data folder.
-        GateError: If a required marker is missing or stale, or Ca or Ta runs before Ca0's
-            known-answer gate has passed.
+        GateError: If a required marker is missing or stale, or an arm fits before its gate arm's
+            known-answer gate has passed (Ca and Ta need Ca0's; Cb and Tb need Cb0's).
     """
     if args.arm is not None:
-        common.refuse_phase_b(arm=args.arm)
+        common.check_arm(arm=args.arm)
     root = common.top_root()
     if args.smoke:
         scratch = common.CODE_DIR.parents[1] / ".claude" / "scratch"
@@ -187,9 +204,10 @@ def gate(*, args: argparse.Namespace) -> None:
             msg = "a smoke run writes under the repository's .claude/scratch; set E763_ROOT there"
             raise k740.IsolationError(msg)
     common.gate_command(command=args.command, smoke=args.smoke, script=Path(sys.argv[0]).name)
-    needs_gate = args.arm in {"Ca", "Ta"} and args.command in {*FIT_COMMANDS, "readout-variants"}
-    if needs_gate and not args.smoke and not known_answer_passed():
-        msg = "arm Ca0's known-answer gate has not passed; no Ca or Ta fit runs"
+    gate_arm = common.GATE_ARM_OF.get(args.arm or "")
+    needs_gate = gate_arm is not None and args.command in {*FIT_COMMANDS, "readout-variants"}
+    if needs_gate and not args.smoke and not known_answer_passed(arm=str(gate_arm)):
+        msg = f"arm {gate_arm}'s known-answer gate has not passed; no {args.arm} fit runs"
         raise common.GateError(msg)
 
 
@@ -242,6 +260,9 @@ def prepare(*, args: argparse.Namespace) -> None:
     Raises:
         ControlMissingError: If an input of experiment 751 or 750 is missing.
     """
+    if common.is_phase_b():
+        prepare_b(args=args)
+        return
     f751.require_inputs()
     shim = argparse.Namespace(**{**vars(args), "arm": "R3L", "command": "step2"})
     f751.require_control(args=shim)
@@ -277,35 +298,104 @@ def prepare(*, args: argparse.Namespace) -> None:
     )
 
 
+def prepare_b(*, args: argparse.Namespace) -> None:
+    """Hash experiment 760's arm R stage 1 files and compare them with experiment 750's.
+
+    Phase B reads experiment 760's 25 folds x 10 seeds of stage 1 networks and the B1 scale of
+    each fold in place. The manifest records their SHA-256, so the arm's fits name the stage 1
+    states they started from. For the 12 folds that experiment 750 also stored (2025-11 to
+    2026-10), the manifest also records whether each network and scale is byte-identical to
+    experiment 750's; phase A's fits may be reused in phase B only where all are. Each arm builds
+    its own expected-weather cache on its first step 2 (nothing is copied).
+
+    Args:
+        args: The parsed command line; `arm` names the arm whose folder is filled.
+
+    Raises:
+        ControlMissingError: If a stage 1 file of experiment 760's arm R is missing.
+    """
+    ext.require_inputs()
+    ext.require_control(
+        command="step2", months=list(common.MONTHS_B), seeds=list(common.SEEDS), hidden=False
+    )
+    work = ext.control_work(hidden=False)
+    manifest: dict[str, str] = {}
+    identical: dict[str, bool] = {}
+    for month in common.MONTHS_B:
+        scale = work / "stats" / "B1" / f"{month}.npz"
+        manifest[f"stats/B1/{month}.npz"] = common.sha256_of(path=scale)
+        old_scale = k751.E750_STATS / f"{month}.npz"
+        if old_scale.exists():
+            identical[f"stats/B1/{month}.npz"] = (
+                common.sha256_of(path=old_scale) == manifest[f"stats/B1/{month}.npz"]
+            )
+        for seed in common.SEEDS:
+            state = work / f"pretrained_{common.TAG}" / f"{month}_s{seed}.pt"
+            key = f"pretrained/{month}_s{seed}.pt"
+            manifest[key] = common.sha256_of(path=state)
+            old = k751.E750_PRETRAINED / f"{month}_s{seed}.pt"
+            if old.exists():
+                identical[key] = common.sha256_of(path=old) == manifest[key]
+    body = {
+        "arm": args.arm, "phase": "B", "written_utc": datetime.now(tz=UTC).isoformat(),
+        "sha256": manifest, "identical_to_experiment_750": identical,
+        "all_shared_files_identical": bool(identical) and all(identical.values()),
+        "shared_files_compared": len(identical),
+    }  # fmt: skip
+    path = common.arm_dir(arm=args.arm) / "checks" / "prepare_manifest.json"
+    common.write_text_atomic(target=path, text=json.dumps(body, indent=1))
+    print(
+        f"arm {args.arm}: hashed {len(manifest)} stage 1 files of experiment 760; "
+        f"{sum(identical.values())} of {len(identical)} shared files equal experiment 750's",
+        flush=True,
+    )
+
+
 def known_answer(*, args: argparse.Namespace) -> None:
     """Compare Ca0's forecasts with RL's on the gate folds and seeds, and write the gate file.
 
-    Ca0 is Ca's code with the capacity weights pinned to zero, so it must reproduce RL (experiment
-    751's arm R3L). The gate passes if the largest difference of any of the 13 quantiles, in
-    shares of effective capacity, is at most `GATE_TOLERANCE` (1e-3). A pass above
-    `GATE_EXPECTED` (1e-5) is reported as loose.
+    Ca0 is Ca's code with the capacity weights pinned to zero, and Cb0 (phase B) is Cb's code
+    with the solar branch pinned to zero, so each must reproduce RL (experiment 751's arm R3L in
+    phase A, experiment 760's arm RL in phase B). The gate passes if the largest difference of
+    any of the 13 quantiles, in shares of effective capacity, is at most `GATE_TOLERANCE` (1e-3).
+    A pass above `GATE_EXPECTED` (1e-5) is reported as loose.
 
     Args:
-        args: The parsed command line; months and seeds are the gate's.
+        args: The parsed command line; the arm is Ca0 or Cb0, months and seeds are the gate's.
 
     Raises:
+        ControlMissingError: In phase B, if experiment 760's arm RL has no forecast of a gate fold
+            and seed yet (exit 6).
         GateFailedError: If the gate fails (outside a smoke run).
     """
+    if args.arm not in {"Ca0", "Cb0"}:
+        msg = f"the known-answer gate is Ca0's or Cb0's, not {args.arm}'s"
+        raise common.PhaseBError(msg)
+    control_folder = common.control_seed_preds13()
+    missing = [
+        str(control_folder / f"{m}_s{s}.parquet")
+        for m in args.months
+        for s in args.seeds
+        if not (control_folder / f"{m}_s{s}.parquet").exists()
+    ]
+    if missing:
+        msg = f"the control RL has no forecast yet ({len(missing)} files), first {missing[:2]}"
+        raise ext.ControlMissingError(msg)
     keys = ["time_series_id", "power_fcst_init_time", "valid_time"]
     columns = list(k740.DELIVERY_COLUMNS)
     differences: dict[str, float] = {}
     for month in args.months:
         for seed in args.seeds:
             name = f"{month}_s{seed}.parquet"
-            ca0 = pl.read_parquet(common.seed_dir(arm="Ca0") / name).with_columns(
+            ca0 = pl.read_parquet(common.seed_dir(arm=args.arm) / name).with_columns(
                 pl.col("time_series_id").cast(pl.Int32)
             )
-            control = pl.read_parquet(common.CONTROL_SEED_PREDS13 / name).with_columns(
+            control = pl.read_parquet(control_folder / name).with_columns(
                 pl.col("time_series_id").cast(pl.Int32)
             )
             joined = ca0.join(control, on=keys, how="inner", suffix="_rl", validate="1:1")
             if joined.height != ca0.height or joined.height != control.height:
-                msg = f"{name}: Ca0 and RL hold different rows"
+                msg = f"{name}: {args.arm} and RL hold different rows"
                 raise k740.IsolationError(msg)
             worst = joined.select(
                 *[(pl.col(q) - pl.col(f"{q}_rl")).abs().max() for q in columns]
@@ -317,8 +407,9 @@ def known_answer(*, args: argparse.Namespace) -> None:
         "tolerance": common.GATE_TOLERANCE, "expected": common.GATE_EXPECTED,
         "passed": bool(largest <= common.GATE_TOLERANCE),
         "loose": bool(largest > common.GATE_EXPECTED), "smoke": args.smoke,
+        "arm": args.arm, "phase": common.phase(),
     }  # fmt: skip
-    target = common.arm_dir(arm="Ca0") / "checks" / KNOWN_ANSWER_FILE
+    target = common.arm_dir(arm=args.arm) / "checks" / KNOWN_ANSWER_FILE
     common.write_text_atomic(target=target, text=json.dumps(result, indent=1))
     print(
         "known-answer gate:",
@@ -333,27 +424,89 @@ def known_answer(*, args: argparse.Namespace) -> None:
         raise k751.GateFailedError(msg)
 
 
+SOLAR_NORM_NAME: Final[str] = "solar_h_out"
+"""The key of arm Cb's and Tb's bug-stop norm: the output layer (weight and bias) of `h`."""
+
+
+def norm_names(*, arm: str) -> tuple[str, ...]:
+    """Return the norms a saved network of an arm must hold: the three vectors, or `h`'s output."""
+    return (SOLAR_NORM_NAME,) if arm in common.RAW_RATIO_ARMS else common.CAP_NAMES
+
+
+def solar_output_layer(*, state: Any) -> str:
+    """Return the name prefix of the output layer of `h` in a state dictionary.
+
+    The layers of `h` are numbered inside the `Sequential`; the output layer is the one with the
+    largest number.
+
+    Raises:
+        ValueError: If the state holds no `solar_h.` weight.
+    """
+    numbers = {
+        int(name.split(".")[1])
+        for name in state
+        if name.startswith(common.SOLAR_H_PREFIX) and name.endswith(".weight")
+    }
+    if not numbers:
+        msg = "the state holds no solar_h weight"
+        raise ValueError(msg)
+    return f"{common.SOLAR_H_PREFIX}{max(numbers)}"
+
+
 def state_norms(*, path: Path) -> dict[str, float]:
-    """Return the norms of the capacity vectors in a saved state dictionary (CPU).
+    """Return the bug-stop norms of a saved network (CPU).
 
     Args:
         path: A saved network.
 
     Returns:
-        The Euclidean norm per capacity vector, or an empty mapping if the state has none.
+        For a network with capacity vectors (arms Ca0, Ca, Ta), the Euclidean norm per vector. For
+        a network with a solar branch (arms Cb0, Cb, Tb), `solar_h_out`: the norm of `h`'s output
+        layer, weight and bias together. An empty mapping if the state has neither.
     """
     import torch  # ty: ignore[unresolved-import]
 
     state = torch.load(path, map_location="cpu")
-    return {name: float(state[name].double().norm()) for name in common.CAP_NAMES if name in state}
+    norms = {name: float(state[name].double().norm()) for name in common.CAP_NAMES if name in state}
+    if any(name.startswith(common.SOLAR_H_PREFIX) for name in state):
+        layer = solar_output_layer(state=state)
+        parts = [state[f"{layer}.weight"].double().flatten(), state[f"{layer}.bias"].double()]
+        norms[SOLAR_NORM_NAME] = float(torch.cat(parts).norm())
+    return norms
+
+
+def bug_stops(*, arm: str, label: str, norms: dict[str, float]) -> list[str]:
+    """Return why a saved network breaks a bug stop (an empty list when none does).
+
+    The gates Ca0 and Cb0 must hold exact zeros. For Ca and Ta, a norm of any of the three vectors
+    below `CAP_NORM_STOP` means no gradient reached it. For Cb and Tb, a norm of `h`'s output
+    layer below `CAP_NORM_STOP` means the same (the output layer starts at zero, so it is the
+    weight that has to move first). The cap vectors are not Cb's and Tb's: they have none.
+
+    Args:
+        arm: The arm.
+        label: The stage, fold, and seed, for the message.
+        norms: The output of `state_norms`.
+
+    Returns:
+        One message per stop.
+    """
+    wanted = norm_names(arm=arm)
+    if set(norms) != set(wanted):
+        return [f"{label} holds the norms {sorted(norms)}, not {sorted(wanted)}"]
+    if arm in {"Ca0", "Cb0"}:
+        return [f"{arm} {label}: {n} is not exactly zero" for n, v in norms.items() if v != 0.0]
+    small = sorted(n for n, v in norms.items() if v < common.CAP_NORM_STOP)
+    return [f"{arm} {label}: {small} below 1e-6"] if small else []
 
 
 def weights_log(*, args: argparse.Namespace) -> None:
-    """Write every saved network's capacity vector norms, and apply the bug stops.
+    """Write every saved network's bug-stop norms, and apply the bug stops.
 
-    Ca0's vectors must be exactly zero after each stage. For Ca and Ta, the bug stop, pre-registered
-    as `CAP_NORM_STOP`, is a norm below 1e-6 for ANY of the three vectors at any fold and seed,
-    after stage 2 or after fine-tuning, which means no gradient reached that vector.
+    Ca0's vectors and Cb0's output layer must be exactly zero after each stage. For Ca and Ta, the
+    bug stop, pre-registered as `CAP_NORM_STOP`, is a norm below 1e-6 for ANY of the three vectors
+    at any fold and seed, after stage 2 or after fine-tuning, which means no gradient reached that
+    vector. For Cb and Tb, the same stop applies to the norm of `h`'s output layer.
 
     Args:
         args: The parsed command line.
@@ -372,22 +525,14 @@ def weights_log(*, args: argparse.Namespace) -> None:
                     continue
                 norms = state_norms(path=path)
                 rows.append({"stage": stage, "month": month, "seed": seed, **norms})
-                if len(norms) != len(common.CAP_NAMES):
-                    stops.append(f"{path} holds no capacity vectors")
-                elif args.arm == "Ca0" and any(v != 0.0 for v in norms.values()):
-                    stops.append(f"Ca0 {stage} {month} s{seed}: a vector is not exactly zero")
-                elif args.arm in {"Ca", "Ta"} and any(
-                    v < common.CAP_NORM_STOP for v in norms.values()
-                ):
-                    small = sorted(n for n, v in norms.items() if v < common.CAP_NORM_STOP)
-                    stops.append(f"{args.arm} {stage} {month} s{seed}: {small} below 1e-6")
+                stops.extend(bug_stops(arm=args.arm, label=f"{stage} {month} s{seed}", norms=norms))
     target = common.arm_dir(arm=args.arm) / "checks" / "weights_log.json"
     common.write_text_atomic(
         target=target, text=json.dumps({"rows": rows, "stops": stops}, indent=1)
     )
     print(f"weights log: {len(rows)} networks, {len(stops)} stops", flush=True)
     if stops and not args.smoke:
-        msg = f"the capacity vectors broke a bug stop: {stops[:5]}"
+        msg = f"the capacity vectors or the solar branch broke a bug stop: {stops[:5]}"
         raise k751.GateFailedError(msg)
 
 
@@ -461,12 +606,29 @@ def record_optimiser_groups(*, model: Any) -> Generator[None]:
         torch.optim.AdamW = original
 
 
-def check_groups(*, expected_lr: float, expected_decay: float) -> dict[str, Any]:
-    """Assert every capacity vector sits in exactly one group, the first, at the normal rate.
+def trained_names(*, model: Any) -> tuple[str, ...]:
+    """Return the names of the parameters that are new in an arm: its vectors, or its `h`.
+
+    Args:
+        model: The network.
+
+    Returns:
+        The three capacity vectors for `input` mode, every parameter of `solar_h` for `solar`.
+    """
+    if model.cap_mode == "solar":
+        return tuple(n for n, _ in model.named_parameters() if n.startswith(common.SOLAR_H_PREFIX))
+    return common.CAP_NAMES
+
+
+def check_groups(
+    *, expected_lr: float, expected_decay: float, names: tuple[str, ...] = common.CAP_NAMES
+) -> dict[str, Any]:
+    """Assert every new parameter sits in exactly one group, the first, at the normal rate.
 
     Args:
         expected_lr: `SPEC.lr`, the learning rate of the `normal` group.
         expected_decay: `e00510_common.WEIGHT_DECAY`.
+        names: The names of the arm's new parameters (`trained_names`).
 
     Returns:
         The record of the groups, to go into the checks file.
@@ -483,7 +645,7 @@ def check_groups(*, expected_lr: float, expected_decay: float) -> dict[str, Any]
         if homes:
             msg = f"the frozen parameter {name} is in optimiser groups {homes}"
             raise k740.IsolationError(msg)
-    for name in common.CAP_NAMES:
+    for name in names:
         homes = [i for i, g in enumerate(groups) if name in g["names"]]
         if homes != [0]:
             msg = f"{name} is in groups {homes}, not exactly the normal group 0"
@@ -495,7 +657,16 @@ def check_groups(*, expected_lr: float, expected_decay: float) -> dict[str, Any]
 
 
 def z_of_rows(*, month: str, primary: np.ndarray, origin_idx: np.ndarray, arm: str) -> np.ndarray:
-    """Return `z` of rows for an arm: its capacity (Ca0, Ca) or its line (Ta)."""
+    """Return the dedicated column of rows for an arm.
+
+    Arms Ca0, Ca, and Ta get `z`: the capacity or its line, standardised per series by the fold's
+    statistics. Arms Cb0, Cb, and Tb get the raw ratio `r`, which no standardiser touches.
+    """
+    if arm in common.RAW_RATIO_ARMS:
+        return cap.ratio_for_rows(
+            lookup=load_lookup(), month=month, kind=common.Z_KIND_OF_ARM[arm], primary=primary,
+            origin_idx=origin_idx,
+        )  # fmt: skip
     return cap.z_for_rows(
         lookup=load_lookup(), month=month, kind=common.Z_KIND_OF_ARM[arm], primary=primary,
         origin_idx=origin_idx,
@@ -536,9 +707,10 @@ def install_capacity_patch(  # noqa: PLR0915 - the patches are installed togethe
         left = inner(month=month, primary=primary, origin_idx=origin_idx, target_idx=target_idx)
         z = z_of_rows(month=month, primary=primary, origin_idx=origin_idx, arm=arm)
         kind = common.Z_KIND_OF_ARM[arm]
-        CTX763["standardisers"][month] = cap.fold_standardiser(
-            lookup=lookup, month=month, kind=kind
-        ).sha256
+        if arm not in common.RAW_RATIO_ARMS:
+            CTX763["standardisers"][month] = cap.fold_standardiser(
+                lookup=lookup, month=month, kind=kind
+            ).sha256
         held = lookup.for_rows(primary=primary, origin_idx=origin_idx)[1]
         CTX763["held"].setdefault(month, []).append(float(held.mean()) if len(held) else 0.0)
         if LOG_Z["on"]:
@@ -583,9 +755,14 @@ def install_capacity_patch(  # noqa: PLR0915 - the patches are installed togethe
         if not math.isfinite(best):
             msg = f"the best validation loss is {best}"
             raise common.NanLossError(msg)
-        if model.cap_mode == "input":
-            record = check_groups(expected_lr=e.SPEC.lr, expected_decay=e.c.WEIGHT_DECAY)
+        if model.cap_mode in {"input", "solar"}:
+            record = check_groups(
+                expected_lr=e.SPEC.lr, expected_decay=e.c.WEIGHT_DECAY,
+                names=trained_names(model=model),
+            )  # fmt: skip
             f740.CHECKS["optimiser_groups"] = record
+        elif model.cap_mode == "solar_zero":
+            net.assert_solar_zero(model=model)
         else:
             net.assert_cap_zero(model=model)
         return epochs, best
@@ -630,6 +807,32 @@ def independent_z(
     return out.astype(np.float32)
 
 
+def independent_ratio(
+    *, month: str, kind: str, primary: np.ndarray, origin_idx: np.ndarray
+) -> np.ndarray:
+    """Recompute the raw ratio `r` of arms Cb and Tb with loops, sharing no code with the tables.
+
+    Arm Cb's ratio is the capacity at the origin over the capacity at the fold's cut-off. Arm Tb's
+    is a straight line in time from that ratio at the start of the stage 2 window to 1 at the
+    cut-off, held at the ends.
+    """
+    lookup = load_lookup()
+    c0_us, c1_us = cap.us_of(moment=common.WINDOW_START), cap.cutoff_us_of(month=month)
+    out = np.empty(len(origin_idx), dtype=np.float64)
+    for index, series in enumerate(common.PRIMARY_SERIES):
+        table = lookup.tables[series]
+        at_cut = cap.lookup_loop(table=table, at_us=c1_us)
+        r_start = cap.lookup_loop(table=table, at_us=c0_us) / at_cut
+        for row in np.nonzero(primary == index)[0]:
+            at = common.GRID_START_US + int(origin_idx[row]) * common.STEP_US
+            if kind == "capacity":
+                out[row] = cap.lookup_loop(table=table, at_us=at) / at_cut
+            else:
+                fraction = min(max((at - c0_us) / (c1_us - c0_us), 0.0), 1.0)
+                out[row] = r_start + (1.0 - r_start) * fraction
+    return out.astype(np.float32)
+
+
 def sample_rows(*, primary: np.ndarray, origin_idx: np.ndarray, limit: int = 600) -> np.ndarray:
     """Return row positions covering the first row of up to `limit` origins per primary."""
     chosen: list[int] = []
@@ -642,7 +845,7 @@ def sample_rows(*, primary: np.ndarray, origin_idx: np.ndarray, limit: int = 600
     return np.array(sorted(chosen), dtype=np.int64)
 
 
-def cap_origin_test(  # noqa: PLR0915 - one block per assertion
+def cap_origin_test(  # noqa: PLR0912, PLR0915 - one block per assertion
     *, f669: ModuleType, args: argparse.Namespace
 ) -> None:
     """Run experiment 740's checks, then assert the origin-time rules of the capacity column.
@@ -666,6 +869,7 @@ def cap_origin_test(  # noqa: PLR0915 - one block per assertion
     """
     e = f669.e
     kind = common.Z_KIND_OF_ARM[args.arm]
+    raw = args.arm in common.RAW_RATIO_ARMS
     lookup = load_lookup()
     control = cap.negative_control(lookup=lookup)
     if control["rows_that_differ"] <= 0:
@@ -690,21 +894,27 @@ def cap_origin_test(  # noqa: PLR0915 - one block per assertion
         for label, calls in (("train", train_calls), ("test", test_calls)):
             for _month, primary, origin_idx, z in calls:
                 pick = sample_rows(primary=primary, origin_idx=origin_idx)
-                expected = independent_z(
+                recompute = independent_ratio if raw else independent_z
+                expected = recompute(
                     month=month, kind=kind, primary=primary[pick], origin_idx=origin_idx[pick]
                 )
                 if not np.allclose(z[pick], expected, rtol=0, atol=1e-5):
                     msg = f"{month}: {label} rows' z differs from the recomputation"
                     raise k740.IsolationError(msg)
                 rows[label] += len(z)
-        window = cap.window_origins_us(month=month)
-        latest = cap.cutoff_us_of(month=month) - int(common.CUTOFF_AGE.total_seconds() * 1e6)
-        if window.max() > latest:
-            msg = f"{month}: a standardiser origin is after the cut-off minus 3.5 hours"
-            raise k740.IsolationError(msg)
-        recomputed = cap.fold_standardiser(lookup=lookup, month=month, kind=kind).sha256
-        if recomputed != CTX763["standardisers"][month]:
-            msg = f"{month}: the standardiser's hash differs from its recomputation"
+        recomputed = None
+        if not raw:
+            window = cap.window_origins_us(month=month)
+            latest = cap.cutoff_us_of(month=month) - int(common.CUTOFF_AGE.total_seconds() * 1e6)
+            if window.max() > latest:
+                msg = f"{month}: a standardiser origin is after the cut-off minus 3.5 hours"
+                raise k740.IsolationError(msg)
+            recomputed = cap.fold_standardiser(lookup=lookup, month=month, kind=kind).sha256
+            if recomputed != CTX763["standardisers"][month]:
+                msg = f"{month}: the standardiser's hash differs from its recomputation"
+                raise k740.IsolationError(msg)
+        elif month in CTX763["standardisers"]:
+            msg = f"{month}: arm {args.arm} carries the raw ratio, but a standardiser was applied"
             raise k740.IsolationError(msg)
         origin_seen = np.concatenate([c[2] for c in test_calls])
         if not np.array_equal(origin_seen, e.origin_idx_of(us=test.origin)):
@@ -827,7 +1037,7 @@ def hidden_compare(*, f669: ModuleType, args: argparse.Namespace) -> None:
     args.months, args.seeds, args.rows, args.variants = [month], [seed], "test", ["base"]
     shim = argparse.Namespace(**{**vars(args), "arm": "R3L"})
     work = Path(f669.W)
-    hidden = k751.arm_root(arm="R3L") / "hidden_gate" / "work" / k740.GROUP
+    hidden = common.run_root(arm=args.arm) / "hidden_gate" / "work" / k740.GROUP
     differences = f740.readout(
         f669=f669, args=shim, model_dir=hidden / "models" / k740.TAG, out_suffix="_hidden"
     )
@@ -871,10 +1081,126 @@ def hidden_compare(*, f669: ModuleType, args: argparse.Namespace) -> None:
 
 def check_saved_states(*, args: argparse.Namespace, stage: str) -> None:
     """Check the saved networks of a stage that just ran: Ca0 exactly zero, Ca and Ta not stuck."""
-    if args.arm not in {"Ca0", "Ca", "Ta"}:
+    if args.arm not in common.ARMS:
         return
     weights_log(args=args)
     _ = stage
+
+
+STAGE_OF_B: Final[dict[str, str]] = {"step2": "step2", "fit": "finetune"}
+"""The stage name `recording_train` files each phase B command's loss history under."""
+
+
+def run_b(*, args: argparse.Namespace) -> None:  # noqa: PLR0912, PLR0915 - one branch per command
+    """Phase B: install the copy of experiment 760's arm RL process, the capacity patch, and run.
+
+    Experiment 760's patches (`e00763_ext760`) replace experiment 751's: the grid ends on
+    2026-12-19, the 25 folds replace experiment 669's months, and every input is experiment 760's.
+    Stage 1 is arm R's of experiment 760, linked per fold and seed. Experiment 760's input data
+    folder and arm R's folder are only read.
+
+    Args:
+        args: The parsed command line.
+
+    Raises:
+        IsolationError: If `E00740_ROOT` is not the arm's root, or a hidden run is not flagged.
+        ControlMissingError: If experiment 760's inputs or arm R's files are missing (exit 6).
+    """
+    arm_root = common.arm_dir(arm=args.arm)
+    if k740.experiment_root().resolve() != arm_root.resolve():
+        msg = f"E00740_ROOT ({k740.experiment_root()}) must be the arm's root {arm_root}"
+        raise k740.IsolationError(msg)
+    f740.STATE["smoke"] = args.smoke
+    if os.environ.get("E00669_HIDE", "0") == "1" and not args.hidden:
+        msg = "E00669_HIDE=1 is set outside the hidden run"
+        raise k740.IsolationError(msg)
+    os.environ["E00669_HIDE"] = "1" if args.hidden else "0"
+    base = common.run_root(arm=args.arm)
+    root = base / "hidden_gate" if args.hidden else base
+    ext.require_inputs()
+    if args.command == "testrows-link":
+        ext.link_test_rows(root=root)
+        print(f"linked {root / 'inputs' / 'raw_test'}", flush=True)
+        return
+    ext.require_control(
+        command=args.command, months=args.months, seeds=args.seeds, hidden=args.hidden
+    )
+    ext.link_test_rows(root=root)
+    import e00633_common as k633  # ty: ignore[unresolved-import]
+
+    k633.GRID_END = ext.GRID_END  # ty: ignore[invalid-assignment]  # before install_arm's redirect
+    k740.observed_path = lambda *, arm: common.E760_INPUTS / "observed.parquet"
+    k740.install_arm(arm="R", e00669_root=root)
+    before = k740.shared_listing()
+    started = time.monotonic()
+    ext.patch_e669_common()
+    f669 = f740.load_closure(args=args)
+    e = f669.e
+    ext.patch_inputs(e=e, root=root)
+    cache = Path(e.W560) / "expected" / "expected_ft_cols.npy"
+    if args.hidden and args.command == "fit" and not cache.exists():
+        msg = "the hidden run reads its expected-weather cache; run its step 2 first"
+        raise k740.IsolationError(msg)
+    e.train = f740.recording_train
+    if args.hidden:
+        f740.hide_from_cap(e=e, month=args.months[0])
+    f740.STATE["history"] = Path(f669.W) / "loss_history"
+    f740.STATE["stage"] = STAGE_OF_B.get(args.command, args.command)
+    f740.install_build_month_recorder(e=e, arm="R")
+    ext.install_scalers(e=e, control=ext.control_root(hidden=args.hidden), smoke=args.smoke)
+    ext.record_cams_finite(e=e)
+    ext.install_fine_tune_log(e=e)
+    ext.link_control(
+        e=e, command=args.command, months=args.months, seeds=args.seeds, hidden=args.hidden
+    )
+    install_capacity_patch(e=e, args=args)
+    ext.check_isolation(f669=f669, arm=args.arm, base=base, hidden=args.hidden, attributes={})
+    clean = e.c.clean_stack()
+    k740.assert_d1_sign(arm="R", d1_mean=float(np.nanmean(clean[0])), what="clean_stack() row")
+    del clean
+    command = args.command
+    if command == "import-check":
+        print(f"arm {args.arm}: phase B import check passed", flush=True)
+        k740.assert_shared_unchanged(before=before)
+        return
+    if command == "step2":
+        ext.step2_long(e=e, args=args)
+    elif command == "fit":
+        ext.fit_all(e=e, args=args)
+    elif command == "assemble":
+        f669.assemble()
+    elif command == "readout":
+        differences = f740.readout(
+            f669=f669, args=args, model_dir=Path(f669.W) / "models" / k740.TAG, out_suffix=""
+        )
+        f740.CHECKS["readout_largest_difference_from_stored_11_levels"] = differences
+        if differences and max(differences.values()) > f740.READOUT_MATCH:
+            msg = f"the 11-level readout differs from the stored forecasts: {differences}"
+            raise k740.IsolationError(msg)
+    elif command == "readout-variants":
+        readout_variants(f669=f669, args=args)
+    elif command == "cap-origin-test":
+        f740.origin_test(f669=f669)
+        cap_origin_test(f669=f669, args=args)
+    elif command == "hidden-compare":
+        hidden_compare(f669=f669, args=args)
+    else:
+        f740.origin_test(f669=f669)
+    f740.record_b1_scales(e=e, months=args.months)
+    f740.CHECKS["e760"] = {m: ext.scaler_digest_record(e=e, month=m) for m in args.months}
+    f740.CHECKS["e763"] = {
+        "arm": args.arm, "phase": "B", "standardiser_sha256": dict(CTX763["standardisers"]),
+        "held_share_of_rows": {m: float(np.mean(v)) for m, v in CTX763["held"].items()},
+        "cams_finite_values_by_stage_and_fold": {
+            stage: {m: {"finite": t[0], "values": t[1]} for m, t in by.items()}
+            for stage, by in ext.CAMS_FINITE.items()
+        },
+    }  # fmt: skip
+    f740.CHECKS["seconds"] = round(time.monotonic() - started, 1)
+    f740.write_checks(args=args)
+    k740.assert_shared_unchanged(before=before)
+    if command in {"step2", "fit"}:
+        check_saved_states(args=args, stage=command)
 
 
 def run(*, args: argparse.Namespace) -> None:  # noqa: PLR0912, PLR0915 - one branch per command
@@ -883,7 +1209,7 @@ def run(*, args: argparse.Namespace) -> None:  # noqa: PLR0912, PLR0915 - one br
     command = args.command
     if command == "capacity-tables":
         lookup = load_lookup()
-        folder = cap.write_tables(lookup=lookup)
+        folder = cap.write_tables(lookup=lookup, months=common.phase_months())
         print(f"wrote the capacity tables under {folder}", flush=True)
         print(json.dumps(cap.validation_report(lookup=lookup), indent=1, default=str))
         return
@@ -895,6 +1221,9 @@ def run(*, args: argparse.Namespace) -> None:  # noqa: PLR0912, PLR0915 - one br
         return
     if command == "weights-log":
         weights_log(args=args)
+        return
+    if common.is_phase_b():
+        run_b(args=args)
         return
     arm_root = common.arm_dir(arm=args.arm)
     os.environ["E751_ROOT"] = str(arm_root)

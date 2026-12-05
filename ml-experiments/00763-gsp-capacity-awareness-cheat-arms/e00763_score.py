@@ -1,4 +1,16 @@
-"""Experiment 763: the interim scoring of RL, Ca, Ta, and Ca-cut on the development folds (CPU).
+"""Experiment 763: the scoring of RL, Ca, Ta, Ca-cut (phase B: also Cb, Tb) on development folds.
+
+**Phase B** (`E763_PHASE=B`) scores 5 models (RL is experiment 760's arm RL, read in place) on the
+20 development folds 2024-11 to 2026-06, and the output is not interim. The counted contrasts are
+Q1 = Ca minus Ta and Q2 = Cb minus Tb at series 28 (z = 2.2414, 20 month blocks); the reported
+gaps are G_Ca = Ca minus RL and G_Cb = Cb minus RL. The scorer also reports series 27 (every
+contrast is computed per series), the 12 to 36 hour lead band (the stratum `lead_12_36`), the
+timing slices (folds 2024-11 to 2025-01 against 2025-02 to 2025-06), and, with `--verdict`,
+writes `scores/verdict.json` by the pre-registered verdict map (`development_verdict`). It never
+reads a fold after 2026-06: `assert_scored_fold` raises for a sealed fold, and
+`e00763_sealed.py` is the only scorer that may read one, after the verdict is committed.
+
+**Phase A** (the default):
 
 Run with `PYTHONPATH` holding every experiment folder (`source ml-experiments/00524*/env.sh`) and
 with `E00740_ROOT` set to `<763 data>/Ca0` (the scorer installs experiment 740's cleaned readings
@@ -57,6 +69,7 @@ import argparse
 import json
 import os
 import sys
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final
@@ -68,15 +81,42 @@ import e00751_stats as stats751  # ty: ignore[unresolved-import]
 import e00753_columns as columns753  # ty: ignore[unresolved-import]
 import e00753_score as s753  # ty: ignore[unresolved-import]
 import e00763_common as common
+import e00763_ext760 as ext
 import numpy as np
 import polars as pl
 
 REQUIRED_MODELS: Final[tuple[str, ...]] = (common.CONTROL, "Ca", "Ta")
-"""Models whose forecasts must exist; the scorer raises rather than drop one."""
+"""Phase A's models whose forecasts must exist; the scorer raises rather than drop one."""
+REQUIRED_MODELS_B: Final[tuple[str, ...]] = (*REQUIRED_MODELS, "Cb", "Tb")
+"""Phase B's models whose forecasts must exist."""
 MODELS: Final[tuple[str, ...]] = (*REQUIRED_MODELS, common.CUT_MODEL)
 BASELINES: Final[tuple[str, ...]] = tuple(s753.BASELINES)
 FORECAST_STRATA: Final[tuple[str, ...]] = ("sunny_sw", "sunny_csi")
 STRATA: Final[tuple[str, ...]] = ("all", "sunny_sw", "sunny_csi", "outcome")
+LEAD_STRATUM: Final[str] = "lead_12_36"
+"""Phase B's extra stratum: counted rows with a lead of 12 to 36 hours (the short-lead contrast)."""
+CONTRAST_PAIRS: Final[dict[str, tuple[str, str]]] = {
+    "Q1": ("Ca", "Ta"),
+    "G_Ca": ("Ca", common.CONTROL),
+    "Q1_cut": (common.CUT_MODEL, "Ta"),
+    "G_Ca_cut": (common.CUT_MODEL, common.CONTROL),
+    "Ta_minus_RL": ("Ta", common.CONTROL),
+    "Ca_minus_Ca_cut": ("Ca", common.CUT_MODEL),
+}
+"""Phase A's contrasts: name to (model a, model b), the contrast being a minus b."""
+CONTRAST_PAIRS_B: Final[dict[str, tuple[str, str]]] = {
+    **CONTRAST_PAIRS,
+    "Q2": ("Cb", "Tb"),
+    "G_Cb": ("Cb", common.CONTROL),
+    "Tb_minus_RL": ("Tb", common.CONTROL),
+}
+"""Phase B's contrasts: phase A's plus Q2 (Cb minus Tb, counted), G_Cb (Cb minus RL), and Tb minus
+RL."""
+TIMING_PAIRS: Final[tuple[str, ...]] = ("Q1", "Q2", "G_Ca", "G_Cb")
+"""The contrasts that the timing slices repeat (series 28 and 27, stratum all)."""
+VERDICTS: Final[tuple[str, ...]] = (
+    "supported", "partly supported", "small gain", "refuted", "inconclusive"
+)  # fmt: skip
 KEYS: Final[list[str]] = list(s753.KEYS)
 LEVELS_COLUMNS: Final[tuple[str, ...]] = tuple(k740.DELIVERY_COLUMNS)
 LEAD_12_36: Final[tuple[int, int]] = (12 * 60, 36 * 60)
@@ -88,32 +128,64 @@ SUM_COLUMNS: Final[tuple[str, ...]] = (
 E753_DATA_NAME: Final[str] = "00753-gsp-pvlive-auxiliary-target-and-clipped-solar-column"
 
 
-def assert_development_only(*, valid_time: pl.Series) -> None:
-    """Raise if any scored valid time is on or after 2026-07-01 (the sealed block).
+@dataclass(frozen=True)
+class Window:
+    """The folds and the valid-time limit a scoring run may read, and where it writes.
+
+    Attributes:
+        name: `development` or `sealed`.
+        folds: The folds the run may read.
+        valid_end: Rows with a valid time at or after this instant are never scored.
+        folder: The sub-folder of the scores folder that the outputs go in ("" for development).
+    """
+
+    name: str
+    folds: tuple[str, ...]
+    valid_end: datetime
+    folder: str
+
+
+def development_window() -> Window:
+    """Return the development window of the running phase (8 folds in A, 20 in B)."""
+    return Window("development", common.development_months(), common.SELECTION_END, "")
+
+
+def sealed_window() -> Window:
+    """Return phase B's sealed window; only `e00763_sealed.py` may pass it to `score`."""
+    return Window("sealed", common.SEALED_MONTHS_B, common.SEALED_VALID_END, "sealed")
+
+
+def assert_development_only(*, valid_time: pl.Series, window: Window | None = None) -> None:
+    """Raise if any scored valid time is on or after the window's end (default: 2026-07-01).
 
     Args:
         valid_time: The valid times of the rows about to be scored.
+        window: The window (default: the development window).
 
     Raises:
-        IsolationError: If a valid time is on or after `common.SELECTION_END`.
+        IsolationError: If a valid time is on or after the window's end.
     """
-    late = int((valid_time >= common.SELECTION_END).sum())
+    end = (window or development_window()).valid_end
+    late = int((valid_time >= end).sum())
     if late:
-        msg = f"{late} rows to score have a valid time on or after {common.SELECTION_END:%Y-%m-%d}"
+        msg = f"{late} rows to score have a valid time on or after {end:%Y-%m-%d}"
         raise k740.IsolationError(msg)
 
 
-def assert_scored_fold(*, month: str) -> None:
-    """Raise unless the fold is a development fold.
+def assert_scored_fold(*, month: str, window: Window | None = None) -> None:
+    """Raise unless the fold belongs to the window (default: the development folds).
 
     Args:
         month: The fold.
+        window: The window (default: the development window).
 
     Raises:
-        IsolationError: If the fold is after 2026-06, whose forecasts the sealed block would read.
+        IsolationError: If the fold is not one of the window's, which for the development window
+            means it is after 2026-06 (the sealed block's forecasts must not be read).
     """
-    if month > common.LAST_SCORED_FOLD:
-        msg = f"fold {month} is after {common.LAST_SCORED_FOLD}; phase A does not score it"
+    window = window or development_window()
+    if month not in window.folds:
+        msg = f"fold {month} is not a {window.name} fold of phase {common.phase()}; not scored"
         raise k740.IsolationError(msg)
 
 
@@ -192,6 +264,11 @@ def pvlive_load_factor(*, series: int) -> pl.DataFrame:
     return frame.with_columns(time_series_id=pl.lit(series, dtype=pl.Int32))
 
 
+def summary_dir() -> Path:
+    """Return the ENS summaries of the running phase: experiment 760's in phase B, 751's in A."""
+    return common.E760_INPUTS / "ens_summary_nodes" if common.is_phase_b() else k751.SUMMARY_DIR
+
+
 def ens_shortwave(*, keys: pl.DataFrame) -> np.ndarray:
     """Return the ENS-mean short-wave forecast of the run issued for each row's origin.
 
@@ -207,7 +284,7 @@ def ens_shortwave(*, keys: pl.DataFrame) -> np.ndarray:
     days = keys["power_fcst_init_time"].dt.date().unique().sort().to_list()
     parts = []
     for day in days:
-        path = k751.SUMMARY_DIR / f"init={day:%Y-%m-%d}.parquet"
+        path = summary_dir() / f"init={day:%Y-%m-%d}.parquet"
         parts.append(
             pl.read_parquet(
                 path, columns=["time_series_id", "valid_time", "mean_shortwave"]
@@ -242,7 +319,7 @@ def row_strata(*, keys: pl.DataFrame) -> dict[str, np.ndarray]:
 
 
 def fold_context(
-    *, month: str, seeds: tuple[int, ...], truth: pl.DataFrame
+    *, month: str, seeds: tuple[int, ...], truth: pl.DataFrame, window: Window | None = None
 ) -> tuple[pl.DataFrame, pl.DataFrame, np.ndarray, np.ndarray]:
     """Return a fold's reference rows, its keys, the observed share, and the counted-row flag.
 
@@ -250,13 +327,15 @@ def fold_context(
         month: The fold.
         seeds: The seeds (the first seed's RL file is the reference).
         truth: The cleaned observed share of capacity.
+        window: The window (default: the development window).
 
     Returns:
         The reference frame, the keys, the observed share per row (NaN without a reading), and a
         flag that is True on rows with a lead above 0 and up to 120 hours, a valid time before
-        2026-07-01, and a reading.
+        the window's end (2026-07-01 for development), and a reading.
     """
-    assert_scored_fold(month=month)
+    window = window or development_window()
+    assert_scored_fold(month=month, window=window)
     reference = s753.read_window(
         path=common.model_dir(model=common.CONTROL) / f"{month}_s{seeds[0]}.parquet"
     )
@@ -273,10 +352,10 @@ def fold_context(
     counted = (
         (lead > 0)
         & (lead <= common.PRIMARY_MAX_DAYS * 1440)
-        & (keys["valid_time"] < common.SELECTION_END).to_numpy()
+        & (keys["valid_time"] < window.valid_end).to_numpy()
         & np.isfinite(observed)
     )
-    assert_development_only(valid_time=keys.filter(pl.Series(counted))["valid_time"])
+    assert_development_only(valid_time=keys.filter(pl.Series(counted))["valid_time"], window=window)
     return reference, keys, observed, counted
 
 
@@ -483,32 +562,41 @@ def contrast_status(
 
 
 def improvement(*, q1: dict[str, Any], gap: dict[str, Any]) -> bool:
-    """Return whether a cheat arm shows an improvement: Q1 supported and G(A) at or below -0.05."""
+    """Return whether a cheat arm shows an improvement.
+
+    The rule: its placebo contrast is supported and its gap to RL has a point estimate at or
+    below -0.05.
+
+    Args:
+        q1: The placebo contrast's `status` (Q1 for Ca, Q2 for Cb).
+        gap: The arm's gap to RL, G(A), with its `point`.
+    """
     return bool(q1["supported"] and gap["point"] <= common.IMPROVEMENT_POINTS)
 
 
-def contrasts(*, blocks: dict[tuple[str, int, str], stats751.ArmBlocks]) -> dict[str, Any]:
+def contrasts(
+    *,
+    blocks: dict[tuple[str, int, str], stats751.ArmBlocks],
+    pairs: dict[str, tuple[str, str]] | None = None,
+    strata: tuple[str, ...] = STRATA,
+) -> dict[str, Any]:
     """Return every contrast of interest, per series and stratum.
 
     Args:
         blocks: The blocks of each (model, series, stratum).
+        pairs: The contrasts (default: phase A's `CONTRAST_PAIRS`; phase B passes
+            `CONTRAST_PAIRS_B`).
+        strata: The strata to contrast (phase B adds `lead_12_36`).
 
     Returns:
-        A mapping from `name|series|stratum` to the interval, the status (Q1 only), and the model
-        pair; contrasts whose models were not scored are left out.
+        A mapping from `name|series|stratum` to the interval, the status (supported or refuted
+        under the pre-registered rule), and the model pair; contrasts whose models were not scored
+        are left out.
     """
-    pairs = {
-        "Q1": ("Ca", "Ta"),
-        "G_Ca": ("Ca", common.CONTROL),
-        "Q1_cut": (common.CUT_MODEL, "Ta"),
-        "G_Ca_cut": (common.CUT_MODEL, common.CONTROL),
-        "Ta_minus_RL": ("Ta", common.CONTROL),
-        "Ca_minus_Ca_cut": ("Ca", common.CUT_MODEL),
-    }
     out: dict[str, Any] = {}
-    for name, (a, b) in pairs.items():
+    for name, (a, b) in (pairs or CONTRAST_PAIRS).items():
         for series in common.SERIES:
-            for stratum in STRATA:
+            for stratum in strata:
                 if (a, series, stratum) not in blocks or (b, series, stratum) not in blocks:
                     continue
                 x, y = blocks[(a, series, stratum)], blocks[(b, series, stratum)]
@@ -524,6 +612,162 @@ def contrasts(*, blocks: dict[tuple[str, int, str], stats751.ArmBlocks]) -> dict
     return out
 
 
+def timing_contrasts(
+    *, parts: dict[tuple[str, int, str], dict[str, dict[str, Any]]], months: tuple[str, ...]
+) -> dict[str, Any]:
+    """Return the timing slices of the `TIMING_PAIRS` contrasts (stratum `all`).
+
+    The slices are the folds before and after the capacity step of 2025-01-30. They are reported
+    and never counted.
+
+    The `early` slice is folds 2024-11 to 2025-01 and the `late` slice is folds 2025-02 to 2025-06.
+    A slice is skipped unless all its folds were scored. The interval is the same rule as the
+    counted contrasts, over 3 and 5 month blocks, so it is wide.
+
+    Args:
+        parts: The per-fold block sums, keyed by (model, series, stratum).
+        months: The folds scored.
+
+    Returns:
+        A mapping from `name|series|slice` to the interval.
+    """
+    out: dict[str, Any] = {}
+    slices = {"early": common.TIMING_EARLY_B, "late": common.TIMING_LATE_B}
+    for slice_name, slice_months in slices.items():
+        if not set(slice_months) <= set(months):
+            continue
+        sub = {
+            key: blocks_of(parts=value, months=list(slice_months))
+            for key, value in parts.items()
+            if key[2] == "all"
+        }
+        for name in TIMING_PAIRS:
+            a, b = CONTRAST_PAIRS_B[name]
+            for series in common.SERIES:
+                if (a, series, "all") not in sub or (b, series, "all") not in sub:
+                    continue
+                interval = stats751.contrast(
+                    a=sub[(a, series, "all")], b=sub[(b, series, "all")], seed_variance="paired",
+                    t=common.Z_FAMILY, resamples=common.RESAMPLES,
+                )  # fmt: skip
+                interval["models"] = [a, b]
+                interval["folds"] = list(slice_months)
+                out[f"{name}|{series}|{slice_name}"] = interval
+    return out
+
+
+def development_verdict(
+    *,
+    q1: dict[str, Any],
+    q2: dict[str, Any],
+    g_ca: dict[str, Any],
+    g_cb: dict[str, Any],
+    cd: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Return the development verdict by the pre-registered decision rule of the plan.
+
+    The arguments are intervals of `contrasts` at series 28 and stratum `all` (each with `point`,
+    `lower`, `upper`, and, for `q1` and `q2`, `status`). The rule:
+
+    - A cheat arm A in {Ca, Cb} shows an IMPROVEMENT if its placebo contrast (Q1 for Ca, Q2 for
+      Cb) is supported and G(A) has a point estimate at or below -0.05.
+    - **supported**: an improvement exists and Cd minus RL has an upper bound below 0 and a point
+      estimate at or below half of G(A). Cd is built on the improving arm, the one with the lower
+      G(A) if both improve.
+    - **partly supported**: an improvement exists and Cd was not run or fails that condition.
+    - **small gain**: Q1 or Q2 is supported and no improvement exists.
+    - **refuted**: neither Q1 nor Q2 is supported, and both lower bounds are above -0.05.
+    - **inconclusive**: otherwise.
+
+    Args:
+        q1: The contrast Ca minus Ta.
+        q2: The contrast Cb minus Tb.
+        g_ca: The gap Ca minus RL.
+        g_cb: The gap Cb minus RL.
+        cd: Cd minus RL (`point`, `upper`), or None if Cd was not run.
+
+    Returns:
+        The verdict, the improvements, the arm Cd is built on, and the numbers that decided it.
+    """
+    improves = {
+        "Ca": improvement(q1=q1["status"], gap=g_ca),
+        "Cb": improvement(q1=q2["status"], gap=g_cb),
+    }
+    gaps = {"Ca": g_ca["point"], "Cb": g_cb["point"]}
+    improving = [arm for arm, flag in improves.items() if flag]
+    cd_arm = min(improving, key=lambda arm: gaps[arm]) if improving else None
+    cd_condition = None
+    if cd_arm is not None and cd is not None:
+        cd_condition = bool(cd["upper"] < 0 and cd["point"] <= 0.5 * gaps[cd_arm])
+    if improving:
+        verdict = "supported" if cd_condition else "partly supported"
+    elif q1["status"]["supported"] or q2["status"]["supported"]:
+        verdict = "small gain"
+    elif q1["lower"] > common.IMPROVEMENT_POINTS and q2["lower"] > common.IMPROVEMENT_POINTS:
+        verdict = "refuted"
+    else:
+        verdict = "inconclusive"
+    return {
+        "verdict": verdict,
+        "improvement": improves,
+        "cd_built_on": cd_arm,
+        "cd_run": cd is not None,
+        "cd_condition_holds": cd_condition,
+        "q1_supported": bool(q1["status"]["supported"]),
+        "q2_supported": bool(q2["status"]["supported"]),
+        "q1_lower": q1["lower"], "q2_lower": q2["lower"],
+        "g_ca_point": g_ca["point"], "g_cb_point": g_cb["point"],
+        "threshold": common.IMPROVEMENT_POINTS,
+    }  # fmt: skip
+
+
+def verdict_body(*, result: dict[str, Any], cd: dict[str, Any] | None) -> dict[str, Any]:
+    """Return the body of `scores/verdict.json` from the contrasts of a phase B scoring.
+
+    Args:
+        result: The output of `contrasts` with phase B's pairs, at series 28 and stratum `all`.
+        cd: Cd minus RL if Cd was run, else None.
+
+    Returns:
+        `development_verdict`'s output with the four intervals and the row set.
+
+    Raises:
+        KeyError: If a contrast the verdict needs was not scored.
+    """
+    q1, q2 = result["Q1|28|all"], result["Q2|28|all"]
+    g_ca, g_cb = result["G_Ca|28|all"], result["G_Cb|28|all"]
+    return {
+        **development_verdict(q1=q1, q2=q2, g_ca=g_ca, g_cb=g_cb, cd=cd),
+        "row_set_id": common.ROW_SET_ID_B, "z": common.Z_FAMILY,
+        "contrasts": {
+            name: {k: v[k] for k in ("point", "lower", "upper", "models")}
+            for name, v in (("Q1", q1), ("Q2", q2), ("G_Ca", g_ca), ("G_Cb", g_cb))
+        },
+        "cd_contrast": cd,
+    }  # fmt: skip
+
+
+def read_cd_contrast(*, folder: Path) -> dict[str, Any] | None:
+    """Return Cd minus RL from `cd_contrast.json` in the scores folder, or None if Cd did not run.
+
+    Args:
+        folder: The scores folder.
+    """
+    path = folder / "cd_contrast.json"
+    return json.loads(path.read_text()) if path.exists() else None
+
+
+def baseline_path(*, name: str, month: str) -> Path:
+    """Return a stored baseline's file: experiment 740's (phase A) or experiment 760's (phase B).
+
+    Experiment 760's baselines (`e00760_baselines.py`, test rows) cover the 25 folds; experiment
+    740's cover phase A's 12 folds only.
+    """
+    if common.is_phase_b():
+        return common.E760_DATA / "baselines" / "test" / name / f"{month}.parquet"
+    return s753.mine.E740_BASELINES / name / f"{month}.parquet"
+
+
 def read_baseline(*, name: str, month: str, keys: pl.DataFrame) -> np.ndarray:
     """Return a stored baseline's 13 quantiles on a fold's rows, NaN where it has no row.
 
@@ -535,7 +779,11 @@ def read_baseline(*, name: str, month: str, keys: pl.DataFrame) -> np.ndarray:
     Returns:
         The quantiles, shape (rows, 13), share of capacity.
     """
-    base = s753.read_window(path=s753.mine.E740_BASELINES / name / f"{month}.parquet")
+    path = baseline_path(name=name, month=month)
+    if not path.exists():
+        msg = f"the stored baseline {path} is missing"
+        raise k740.IsolationError(msg)
+    base = s753.read_window(path=path)
     aligned = keys.with_row_index("row").join(base, on=KEYS, how="left", validate="1:1")
     return aligned.sort("row").select(LEVELS_COLUMNS).to_numpy().astype(np.float64)
 
@@ -547,19 +795,20 @@ def require_models(*, require_cut: bool) -> list[str]:
         require_cut: Whether Ca-cut is required (every run but a smoke run).
 
     Returns:
-        RL, Ca, Ta, and Ca-cut where its folder exists.
+        RL, Ca, Ta (phase B: also Cb and Tb), and Ca-cut where its folder exists.
 
     Raises:
         IsolationError: If the folder of RL, Ca, or Ta is missing, or Ca-cut's is missing when
             required.
     """
-    needed = (*REQUIRED_MODELS, *((common.CUT_MODEL,) if require_cut else ()))
+    required = REQUIRED_MODELS_B if common.is_phase_b() else REQUIRED_MODELS
+    needed = (*required, *((common.CUT_MODEL,) if require_cut else ()))
     missing = [m for m in needed if not common.model_dir(model=m).is_dir()]
     if missing:
         msg = f"required models have no forecast folder: {missing}"
         raise k740.IsolationError(msg)
     cut = common.model_dir(model=common.CUT_MODEL)
-    return [*REQUIRED_MODELS, *([common.CUT_MODEL] if cut.is_dir() else [])]
+    return [*required, *([common.CUT_MODEL] if cut.is_dir() else [])]
 
 
 def expected_control(*, path: Path) -> dict[str, Any]:
@@ -668,29 +917,71 @@ def series_rows(*, keys: pl.DataFrame, counted: np.ndarray, series: int) -> np.n
     return counted & (keys["time_series_id"] == series).to_numpy()
 
 
-def score(*, months: tuple[str, ...], seeds: tuple[int, ...]) -> None:  # noqa: PLR0912, PLR0915
-    """Score every development fold, model by model, and write the interim tables.
+def load_truth() -> tuple[pl.DataFrame, dict[int, float]]:
+    """Return the cleaned truth and capacities of the running phase.
+
+    Phase A reads experiment 751's power grid. Phase B reads experiment 760's: its grid end, its
+    observed power, and its flags, as experiment 760's arms were fitted and scored with them.
+    """
+    if common.is_phase_b():
+        import e00410_stale_predict as stale  # ty: ignore[unresolved-import]
+        import e00633_common as k633  # ty: ignore[unresolved-import]
+
+        os.environ["E00669_HIDE"] = "0"
+        k633.GRID_END = ext.GRID_END  # ty: ignore[invalid-assignment]
+        k740.observed_path = lambda *, arm: common.E760_INPUTS / "observed.parquet"
+        stale.FLAGGED_KEYS = common.E760_INPUTS / "flagged_keys.parquet"
+    else:
+        k740.observed_path = lambda *, arm: k751.E740_OBSERVED
+    return s753.truth_and_capacity()
+
+
+def with_lead_stratum(*, mask: dict[str, np.ndarray], lead: np.ndarray) -> dict[str, np.ndarray]:
+    """Return the strata masks of a phase B series with `lead_12_36` added (a copy).
 
     Args:
-        months: The development folds to score.
+        mask: The masks of `strata_masks`, over the series' counted rows.
+        lead: The lead in minutes of the same rows.
+    """
+    return {**mask, LEAD_STRATUM: (lead >= LEAD_12_36[0]) & (lead <= LEAD_12_36[1])}
+
+
+def score(  # noqa: PLR0912, PLR0915
+    *,
+    months: tuple[str, ...],
+    seeds: tuple[int, ...],
+    window: Window | None = None,
+    verdict: bool = False,
+) -> None:
+    """Score every fold of the window, model by model, and write the tables.
+
+    Args:
+        months: The folds to score; each must belong to the window.
         seeds: The seeds to read for every model.
+        window: The window (default: the development window of the running phase). Only
+            `e00763_sealed.py` passes the sealed window.
+        verdict: Whether to write `verdict.json` (phase B development scoring only).
 
     Raises:
-        IsolationError: If a required model is missing, RL differs from experiment 751's headline,
-            or a fold is not a development fold.
+        IsolationError: If a required model is missing, RL differs from experiment 751's headline
+            (phase A), or a fold is not one of the window's.
     """
     smoke = common.is_smoke()
+    window = window or development_window()
+    phase_b = common.is_phase_b()
+    if verdict and (not phase_b or window.name != "development"):
+        msg = "the verdict is written by phase B's development scoring only"
+        raise k740.IsolationError(msg)
     os.environ["E753_ROOT"] = str(common.DATA_DIR.parent / E753_DATA_NAME)
     check_roots()
-    k740.observed_path = lambda *, arm: k751.E740_OBSERVED
     for month in months:
-        assert_scored_fold(month=month)
-    truth, capacity = s753.truth_and_capacity()
+        assert_scored_fold(month=month, window=window)
+    truth, capacity = load_truth()
     tw_threshold = training_thresholds(truth=truth)  # {tail: {series: threshold}}
     models = require_models(require_cut=not smoke)
     baselines = () if smoke else BASELINES
-    check_control = tuple(seeds) == common.SEEDS and not smoke
-    contexts = {m: fold_context(month=m, seeds=seeds, truth=truth) for m in months}
+    check_control = tuple(seeds) == common.SEEDS and not smoke and not phase_b
+    contexts = {m: fold_context(month=m, seeds=seeds, truth=truth, window=window) for m in months}
     pooled: dict[int, dict[str, list[np.ndarray]]] = {
         s: {"sw": [], "csi": [], "lf": []} for s in common.SERIES
     }
@@ -711,7 +1002,7 @@ def score(*, months: tuple[str, ...], seeds: tuple[int, ...]) -> None:  # noqa: 
     median_col = LEVELS_COLUMNS.index("q50")
     for month, (reference, keys, observed, counted) in contexts.items():
         lead = (keys["valid_time"] - keys["power_fcst_init_time"]).dt.total_minutes().to_numpy()
-        selected = (keys["valid_time"] < common.SELECTION_END).to_numpy() & np.isfinite(observed)
+        selected = (keys["valid_time"] < window.valid_end).to_numpy() & np.isfinite(observed)
         base_q = {n: read_baseline(name=n, month=month, keys=keys) for n in baselines}
         clim_ok = (
             np.isfinite(base_q["climatology"]).all(axis=1)
@@ -726,6 +1017,8 @@ def score(*, months: tuple[str, ...], seeds: tuple[int, ...]) -> None:  # noqa: 
                 mask = strata_masks(
                     values={n: v[rows] for n, v in values[month].items()}, limit=limit[series]
                 )
+                if phase_b:
+                    mask = with_lead_stratum(mask=mask, lead=lead[rows])
                 q = stack[:, rows, :]
                 y = observed[rows]
                 for stratum, entry in block_sums(q=q, y=y, mask=mask).items():
@@ -766,6 +1059,8 @@ def score(*, months: tuple[str, ...], seeds: tuple[int, ...]) -> None:  # noqa: 
                 mask = strata_masks(
                     values={n: v[rows] for n, v in values[month].items()}, limit=limit[series]
                 )
+                if phase_b:
+                    mask = with_lead_stratum(mask=mask, lead=lead[rows])
                 y = observed[rows]
                 sorted_q = np.sort(quantiles[rows], axis=1)
                 for stratum, entry in metric_sums(
@@ -787,8 +1082,13 @@ def score(*, months: tuple[str, ...], seeds: tuple[int, ...]) -> None:  # noqa: 
         print(f"RL equals experiment 751's headline: {control_diff}", flush=True)
     offenders = climatology_offenders(accumulated=clim_acc)
     blocks = {k: blocks_of(parts=v, months=list(months)) for k, v in parts.items()}
-    result = contrasts(blocks=blocks)
-    out = common.top_root() / "scores"
+    result = contrasts(
+        blocks=blocks,
+        pairs=CONTRAST_PAIRS_B if phase_b else CONTRAST_PAIRS,
+        strata=(*STRATA, LEAD_STRATUM) if phase_b else STRATA,
+    )
+    timing = timing_contrasts(parts=parts, months=months) if phase_b else {}
+    out = common.scores_dir() / window.folder
     out.mkdir(parents=True, exist_ok=True)
     median_err = {
         key: float(np.median(np.concatenate(arrays))) if arrays else float("nan")
@@ -825,6 +1125,8 @@ def score(*, months: tuple[str, ...], seeds: tuple[int, ...]) -> None:  # noqa: 
     )  # fmt: skip
     per_fold.write_parquet(out / "per_fold.parquet")
     (out / "contrasts.json").write_text(json.dumps(result, indent=1, default=float))
+    if timing:
+        (out / "timing_slices.json").write_text(json.dumps(timing, indent=1, default=float))
     (out / "blocks.json").write_text(blocks_json(parts=parts))
     retire_outcome_stratum = {
         str(series): retirement_flags(
@@ -835,8 +1137,8 @@ def score(*, months: tuple[str, ...], seeds: tuple[int, ...]) -> None:  # noqa: 
         for series in common.SERIES
     }
     meta = {
-        "interim": True, "smoke": common.is_smoke(), "row_set_id": common.ROW_SET_ID_A,
-        "months": list(months),
+        "interim": not phase_b, "smoke": common.is_smoke(), "row_set_id": common.row_set_id(),
+        "phase": common.phase(), "window": window.name, "months": list(months),
         "seeds": list(seeds), "models": [*models, *baselines], "capacity_mw": capacity,
         "thresholds": {str(s): v for s, v in limit.items()},
         "twcrps_thresholds": {
@@ -850,7 +1152,7 @@ def score(*, months: tuple[str, ...], seeds: tuple[int, ...]) -> None:  # noqa: 
         "retire_outcome_stratum": retire_outcome_stratum,
         "retire_outcome_stratum_basis": "RL only; |median_err| forecast stratum < 0.5 x outcome",
         "median_minus_mean_points": centres, "z_family": common.Z_FAMILY,
-        "selection_end": str(common.SELECTION_END), "written_utc": datetime.now(tz=UTC).isoformat(),
+        "selection_end": str(window.valid_end), "written_utc": datetime.now(tz=UTC).isoformat(),
         "control_matches_headline": {"checked": check_control, "largest_differences": control_diff},
         "climatology_rule": {"checked": bool(clim_acc), "worse_than_climatology": offenders},
         "improvement_ca": bool(
@@ -858,8 +1160,17 @@ def score(*, months: tuple[str, ...], seeds: tuple[int, ...]) -> None:  # noqa: 
             and "G_Ca|28|all" in result
             and improvement(q1=result["Q1|28|all"]["status"], gap=result["G_Ca|28|all"])
         ),
+        "improvement_cb": bool(
+            "Q2|28|all" in result
+            and "G_Cb|28|all" in result
+            and improvement(q1=result["Q2|28|all"]["status"], gap=result["G_Cb|28|all"])
+        ),
     }  # fmt: skip
     (out / "meta.json").write_text(json.dumps(meta, indent=1, default=str))
+    if verdict:
+        body = verdict_body(result=result, cd=read_cd_contrast(folder=out))
+        (out / "verdict.json").write_text(json.dumps(body, indent=1, default=float, sort_keys=True))
+        print(f"development verdict: {body['verdict']}", flush=True)
     print(f"wrote {out}", flush=True)
     if offenders:
         print(f"CLIMATOLOGY STOP: worse than climatology: {offenders}", file=sys.stderr, flush=True)
@@ -873,9 +1184,14 @@ def main() -> None:
     rule exits 4.
     """
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--months", nargs="+", default=list(common.DEVELOPMENT_MONTHS))
+    parser.add_argument("--months", nargs="+", default=None)
     parser.add_argument("--seeds", nargs="+", type=int, default=list(common.SEEDS))
+    parser.add_argument(
+        "--verdict", action="store_true", help="phase B: also write scores/verdict.json"
+    )
     args = parser.parse_args()
+    if args.months is None:
+        args.months = list(common.development_months())
 
     def work() -> None:
         try:
@@ -885,7 +1201,7 @@ def main() -> None:
         except common.GateError as error:
             print(f"REFUSED: {error}", file=sys.stderr, flush=True)
             raise SystemExit(common.MISSING_MARKER_EXIT) from error
-        score(months=tuple(args.months), seeds=tuple(args.seeds))
+        score(months=tuple(args.months), seeds=tuple(args.seeds), verdict=args.verdict)
 
     raise SystemExit(k740.run_guarded(phase="score 763", arm="Ca0", main=work))
 
