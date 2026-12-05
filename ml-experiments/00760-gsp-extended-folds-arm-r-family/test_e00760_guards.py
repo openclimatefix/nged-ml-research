@@ -506,7 +506,15 @@ def test_every_test_origin_has_a_valid_summary_when_inputs_are_built() -> None:
     missing = [
         f"{month}-{day:02d}"
         for month in mine.ALL_FIT_MONTHS
-        for day in range(1, mine.fold_origin_count(month=month) + 1)
+        for day in range(
+            1,
+            (
+                mine.N_SHIP_ORIGINS
+                if month == mine.SHIP_FOLD
+                else mine.fold_origin_count(month=month)
+            )
+            + 1,
+        )
         if not (folder / f"init={month}-{day:02d}.parquet").exists()
     ]
     assert missing == []

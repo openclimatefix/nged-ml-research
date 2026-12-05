@@ -11,6 +11,7 @@ Usage: python e00760_report.py [--smoke]
 
 import argparse
 import json
+import math
 import sys
 from pathlib import Path
 from typing import Any, Final
@@ -172,6 +173,17 @@ def without_blocks(*, c: dict[str, Any]) -> dict[str, Any]:
     return {f: v for f, v in c.items() if f != "per_block"}
 
 
+def num(value: float | None, spec: str, *, width: int = 0) -> str:
+    """Return `value` formatted with `spec`, or `n/a` when it is absent (null or NaN).
+
+    The column `median_minus_mean` is null for the climatology and the manual heuristic, which
+    store no mean forecast; that absence is genuine.
+    """
+    if value is None or math.isnan(value):
+        return "n/a".rjust(width)
+    return format(value, spec).rjust(width)
+
+
 def fmt(c: dict[str, Any]) -> str:
     """Return a contrast as `point [lower, upper] (t: [lower, upper])` in points of capacity."""
     return (
@@ -195,11 +207,14 @@ def build(*, smoke: bool) -> tuple[dict[str, Any], list[str]]:  # noqa: PLR0915
     for s in SERIES:
         lines.append(f"  {NAMES[s]}")
         lines += [
-            f"    {r['model']:17s} rows {r['n']:7d}  CRPS {r['crps']:7.3f}  "
-            f"MAE {r['mae']:7.3f}  error {r['error']:+7.3f}  "
-            f"below q50 {r['below_q50']:5.1f}%  in 90% {r['in90']:5.1f}%  "
-            f"q01 {r['below_q01']:4.1f}%  q99 {r['above_q99']:4.1f}%  "
-            f"second diff {r['d2']:6.3f}  median-mean {r['median_minus_mean']:+7.3f}"
+            f"    {r['model']:17s} rows {r['n']:7d}  CRPS {num(r['crps'], '.3f', width=7)}  "
+            f"MAE {num(r['mae'], '.3f', width=7)}  error {num(r['error'], '+.3f', width=7)}  "
+            f"below q50 {num(r['below_q50'], '.1f', width=5)}%  "
+            f"in 90% {num(r['in90'], '.1f', width=5)}%  "
+            f"q01 {num(r['below_q01'], '.1f', width=4)}%  "
+            f"q99 {num(r['above_q99'], '.1f', width=4)}%  "
+            f"second diff {num(r['d2'], '.3f', width=6)}  "
+            f"median-mean {num(r['median_minus_mean'], '+.3f', width=7)}"
             for r in means.filter(pl.col("time_series_id") == s).iter_rows(named=True)
         ]
     counted = contrasts_of(sums=sums, months=months, seeds=seeds, table=CONTRASTS)
@@ -329,10 +344,12 @@ def build(*, smoke: bool) -> tuple[dict[str, Any], list[str]]:  # noqa: PLR0915
         "",
         "9. Arm R's mean error of the median at series 28 by valid month (PV_Live step in 2025-Q1)",
     ]
-    lines += [f"  {r['valid_month']}: {r['error']:+.3f}" for r in err.iter_rows(named=True)]
+    lines += [f"  {r['valid_month']}: {num(r['error'], '+.3f')}" for r in err.iter_rows(named=True)]
     lines += ["", "10. Arm R's CRPS per fold, series 28 and 27"]
     for s in SERIES:
-        lines.append(f"  {NAMES[s]}: " + ", ".join(f"{m} {v:.2f}" for m, v in r_fold[s].items()))
+        lines.append(
+            f"  {NAMES[s]}: " + ", ".join(f"{m} {num(v, '.2f')}" for m, v in r_fold[s].items())
+        )
     log = mine.experiment_root() / "logs" / "phase_times.tsv"
     hours = mine.gpu_hours(log=log)
     lines += ["", f"11. GPU-process-hours so far: {hours:.2f} (stop line {mine.GPU_STOP_H})"]
