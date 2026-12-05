@@ -949,10 +949,15 @@ def test_report_writes_row_2_without_the_contrasts(
 def test_an_arm_without_seeds_on_one_fold_gives_row_2(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A fold whose table lacks an arm's seeds sends the report to row 2, not to a ValueError."""
+    """With every fold and every averaged arm present, an arm short of seeds on one fold gives row 2 and no contrasts."""
     import e00770_report as report
 
     monkeypatch.setattr(mine, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(mine, "REVIEWS_DIR", tmp_path / "reviews")
+    (tmp_path / "checks").mkdir()
+    for group in mine.required_check_files().values():
+        for path in group:
+            path.write_text("{}")
     folder = tmp_path / "scores" / "losses"
     folder.mkdir(parents=True)
     for fold in mine.DEV_FOLDS:
@@ -961,6 +966,94 @@ def test_an_arm_without_seeds_on_one_fold_gives_row_2(
             models = [m for m in models if not m.startswith("M1P_")]
         pl.DataFrame({"model": models}).write_parquet(folder / f"{fold}.parquet")
     assert report.min_seeds_per_fold() == 0
+    averaged = [f"{m}_avg" for a, b, _ in report.COUNTED.values() for m in (a, b)]
+    monkeypatch.setattr(
+        report, "read_losses", lambda **_: pl.DataFrame({"model": sorted(set(averaged))})
+    )
+    monkeypatch.setattr(
+        report, "screen_readings", lambda **_: {"futility": False, "note": "stubbed"}
+    )
+    monkeypatch.setattr(mine, "gpu_process_hours", lambda: 0.0)
+    monkeypatch.setattr(report, "table", lambda **_: "table")
+    for name in ("seam_lines", "dropped_lines", "loss_gap_lines"):
+        monkeypatch.setattr(report, name, list)
+    assert report.run(n_boot=10) == mine.EXIT_DONE
+    body = json.loads((tmp_path / "scores" / "verdict.json").read_text())
+    assert body["verdict_row"] == 2
+    assert body["counted"] is None
+
+
+def test_fallback_shares_count_cells_per_series_and_pooled() -> None:
+    """The fallback counter reports the share per series and pooled, for the origins it is given."""
+    import e00770_checks as checks
+
+    found = np.ones((2, 48 * 40), dtype=bool)
+    found[0, :] = False  # series 28 has no stored ENS row at all
+    wanted = np.zeros((14, 48, 3), dtype=bool)
+    wanted[:, :, 0] = True
+    out = checks.fallback_shares(
+        found=found, c_all=np.array([48 * 30 + 24]), wanted=wanted, first_age=2
+    )
+    assert out["per_series"]["28"]["share"] == 1.0
+    assert out["per_series"]["27"]["share"] == 0.0
+    assert out["share"] == 0.5
+    assert out["origins"] == 1
+
+
+def test_fallback_lines_print_training_and_scored_origins(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The report prints the training share and the scored-origin share of each fold, per series."""
+    import e00770_report as report
+
+    monkeypatch.setattr(mine, "DATA_DIR", tmp_path)
+    (tmp_path / "checks").mkdir()
+    part = {
+        "per_series": {"28": {"share": 0.04}, "27": {"share": 0.0}},
+        "wanted_cells": 100, "fallback_cells": 2, "share": 0.02,
+    }  # fmt: skip
+    record = {"fold": "2026-09", "fresh": False, **part, "scored": {**part, "share": 0.03}}
+    (tmp_path / "checks" / "ens_fallback_2026-09.json").write_text(json.dumps(record))
+    text = "\n".join(report.fallback_lines())
+    assert "2026-09 training" in text
+    assert "2026-09 scored origins" in text
+    assert "28" in text
+    assert "each series alone" in text
+
+
+def test_weather_check_refuses_a_read_cell_but_not_one_never_read() -> None:
+    """A non-finite raw cell in a history token that is read fails the check; one after the origin passes."""
+    import e00713_layout as lay
+    import e00770_inputs as inputs
+
+    n = 48 * 60
+    raw = np.ones((2, n, 28), dtype=np.float32)
+    b1 = np.ones((2, n), dtype=np.float32)
+    cams = np.ones((2, 100, 2), dtype=np.float32)
+    day_code = np.arange(n) // 48
+    origin = np.array([48 * 40])
+    c = int(origin[0]) + lay.NATIVE_OFFSET_STEPS
+    raw[:, c + 5, 0] = np.nan  # after the origin: the ensemble table supplies the target rows
+    inputs.check_weather_finite_where_read(
+        raw=raw, test_origin_idx=origin, b1_grid=b1, cams=cams, day_code=day_code, read_dense=None
+    )
+    read = np.ones((14, 48, 7), dtype=bool)
+    raw[0, c - 48 * 3, 0] = np.nan  # a history cell of age 3
+    with pytest.raises(AssertionError, match="history cells that are read"):
+        inputs.check_weather_finite_where_read(
+            raw=raw, test_origin_idx=origin, b1_grid=b1, cams=cams, day_code=day_code,
+            read_dense=read,
+        )  # fmt: skip
+    read[:] = False  # the live rule reads the ensemble in every cell, so the dense cell is unread
+    inputs.check_weather_finite_where_read(
+        raw=raw, test_origin_idx=origin, b1_grid=b1, cams=cams, day_code=day_code, read_dense=read
+    )
+    b1[0, c - 60] = np.nan
+    with pytest.raises(AssertionError, match="B1"):
+        inputs.check_weather_finite_where_read(
+            raw=raw, test_origin_idx=origin, b1_grid=b1, cams=cams, day_code=day_code,
+            read_dense=read,
+        )  # fmt: skip
 
 
 def test_a_second_sealed_run_is_refused_and_meta_is_written_last(

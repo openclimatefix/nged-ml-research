@@ -330,18 +330,26 @@ def dropped_lines() -> list[str]:
 
 
 def fallback_lines() -> list[str]:
-    """Return the per-fold count of training history cells that fall back to analysis weather."""
-    lines = ["history cells that fall back to analysis weather, per fold (training windows):"]
+    """Return the per-fold count of history cells that fall back to analysis weather, in training and at scored origins."""
+    lines = [
+        (
+            "history cells that fall back to analysis weather, per fold"
+            f" (limit {mine.MAX_FALLBACK_SHARE:.0%} pooled and for each series alone):"
+        )
+    ]
     folder = mine.DATA_DIR / "checks"
     for path in sorted(folder.glob("ens_fallback_*.json")):
         d = json.loads(path.read_text())
         if "fold" not in d:
             continue
-        per_series = {k: f"{v['share']:.3%}" for k, v in d.get("per_series", {}).items()}
-        lines.append(
-            f"  {d['fold']}{' (fresh)' if d['fresh'] else ''}: {d['fallback_cells']:,} of {d['wanted_cells']:,}"
-            f" ({d['share']:.3%}; by series {per_series})"
-        )
+        for label, part in (("training", d), ("scored origins", d.get("scored"))):
+            if part is None or "per_series" not in part:
+                continue
+            per_series = {k: f"{v['share']:.3%}" for k, v in part["per_series"].items()}
+            lines.append(
+                f"  {d['fold']}{' (fresh)' if d['fresh'] else ''} {label}: {part['fallback_cells']:,} of"
+                f" {part['wanted_cells']:,} ({part['share']:.3%}; by series {per_series})"
+            )
     lines.append("live-source counters in each fit log (arm M0, seed 0):")
     for fold in mine.FOLDS_ALL:
         log = mine.fit_log_path(arm="M0", fold=fold, seed=0)

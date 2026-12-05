@@ -38,14 +38,8 @@ NATIVE_OFFSET: Final[int] = 6
 HOUR_US: Final[int] = 3_600_000_000
 DENSE_SAMPLE_KEYS: Final[int] = 50
 POISON_VALUE: Final[float] = 1e6
-MAX_FALLBACK_SHARE: Final[float] = 0.05
-"""A fold whose training history cells (both series together) fall back to analysis weather more often than this fails.
-
-The limit is disclosed, not derived from the plan. Series 28's stored ENS table has no rows for
-four runs of days (2025-01-18 to 2025-01-21, 2025-04-12 to 2025-04-14, 2025-07-01, and
-2025-08-18 to 2025-09-18), so a fold whose 730-day training window holds them reads analysis
-weather (past data) for those history cells: 4.9% of series 28's cells and 2.5% of both series in
-fold 2026-01. The check records the share per fold and per series, and the report prints both."""
+MAX_FALLBACK_SHARE: Final[float] = mine.MAX_FALLBACK_SHARE
+"""The fallback limit; `e00770_common.MAX_FALLBACK_SHARE` gives its reasoning."""
 
 
 def checks_dir() -> Path:
@@ -208,27 +202,20 @@ def with_fold(
     return pipe, data
 
 
-def ens_fallback(*, fold: str, device: str, fresh: bool) -> None:
-    """Count the training history cells that fall back from ENS to analysis weather, for one fold."""
-    import e00713_layout as lay  # ty: ignore[unresolved-import]
-    import e00770_inputs as inputs
+def fallback_shares(
+    *, found: np.ndarray, c_all: np.ndarray, wanted: np.ndarray, first_age: int
+) -> dict[str, Any]:  # fmt: skip
+    """Return the wanted and fallback history cells per series and pooled, for the given contract origins.
 
-    _pipe, data = with_fold(fold=fold, phase="train", device=device, fresh=fresh)
-    found = data.ens_found
-    first_age = mine.FRESH_FIRST_AGE if fresh else mine.DEFAULT_FIRST_AGE
-    table = inputs.cell_sources(rule_name="L", first_age=first_age)
-    wanted = table[..., : inputs.N_ENS_COLUMNS] == 2  # experiment 725's SRC_ENS
-    per_token = wanted.sum(axis=-1)  # ENS features wanted at each token slot
-    cut = data.cutoff_idx
-    lo = cut - mine.STAGE2_WINDOW_DAYS * lay.STEPS_PER_DAY
-    c_all = np.arange(lo // 48 * 48 + 24, cut + 1, 48)
-    c_all = c_all[c_all >= lo]
+    Args:
+        found: Shape (series, grid); whether each half-hour has its stored ENS row.
+        c_all: The contract-origin grid index of every origin counted.
+        wanted: Shape (14, 48, N_ENS_COLUMNS); True where the live rule reads the ENS.
+        first_age: The age in days of the newest history row.
+    """
     ages = np.arange(first_age, first_age + 14)
     idx = c_all[:, None, None] - 48 * ages[None, :, None] + np.arange(48)[None, None, :]
-    out: dict[str, Any] = {
-        "fold": fold, "fresh": fresh, "origins": len(c_all), "cells_per_origin": int(wanted.sum()),
-        "flagged_dropped": data.dropped_per_fold,
-    }  # fmt: skip
+    per_token = wanted.sum(axis=-1)  # ENS features wanted at each token slot
     wanted_total = fallback = 0
     per_series = {}
     for row, series in enumerate(mine.SERIES):
@@ -240,19 +227,61 @@ def ens_fallback(*, fold: str, device: str, fresh: bool) -> None:
         }  # fmt: skip
         wanted_total += w_series
         fallback += f_series
-    out.update(
-        per_series=per_series, wanted_cells=wanted_total, fallback_cells=fallback,
-        share=fallback / wanted_total,
-    )  # fmt: skip
-    print(
-        f"{fold}{' (fresh)' if fresh else ''}: {fallback:,} of {wanted_total:,} training history cells fall back ({fallback / wanted_total:.4%})",
-        flush=True,
+    return {
+        "origins": len(c_all), "per_series": per_series, "wanted_cells": wanted_total,
+        "fallback_cells": fallback, "share": fallback / wanted_total,
+    }  # fmt: skip
+
+
+def ens_fallback(*, fold: str, device: str, fresh: bool) -> None:
+    """Count the history cells that fall back from ENS to analysis weather, in training and at scored origins.
+
+    The limit `MAX_FALLBACK_SHARE` applies to the pooled share and to each series alone, in the
+    training windows and at the scored origins of the fold.
+    """
+    import e00713_layout as lay  # ty: ignore[unresolved-import]
+    import e00770_inputs as inputs
+
+    _pipe, data = with_fold(fold=fold, phase="train", device=device, fresh=fresh)
+    first_age = mine.FRESH_FIRST_AGE if fresh else mine.DEFAULT_FIRST_AGE
+    table = inputs.cell_sources(rule_name="L", first_age=first_age)
+    wanted = table[..., : inputs.N_ENS_COLUMNS] == 2  # experiment 725's SRC_ENS
+    cut = data.cutoff_idx
+    lo = cut - mine.STAGE2_WINDOW_DAYS * lay.STEPS_PER_DAY
+    c_all = np.arange(lo // 48 * 48 + 24, cut + 1, 48)
+    c_all = c_all[c_all >= lo]
+    out: dict[str, Any] = {
+        "fold": fold, "fresh": fresh, "cells_per_origin": int(wanted.sum()),
+        "flagged_dropped": data.dropped_per_fold,
+    }  # fmt: skip
+    train = fallback_shares(found=data.ens_found, c_all=c_all, wanted=wanted, first_age=first_age)
+    out.update(train)
+    del data
+    _pipe, test_data = with_fold(fold=fold, phase="predict", device=device, fresh=fresh)
+    scored_c = np.asarray(test_data.test_origin_idx) + lay.NATIVE_OFFSET_STEPS
+    scored = fallback_shares(
+        found=test_data.ens_found, c_all=scored_c, wanted=wanted, first_age=first_age
     )
-    write_check(name=f"ens_fallback_{fold}{'_fresh' if fresh else ''}", record=out)
-    if out["share"] > MAX_FALLBACK_SHARE:
-        fail(
-            message=f"{fold}: {out['share']:.2%} of the history cells fall back to analysis weather"
+    out["scored"] = scored
+    suffix = " (fresh)" if fresh else ""
+    for label, part in (("training", train), ("scored origins", scored)):
+        by_series = {k: f"{v['share']:.3%}" for k, v in part["per_series"].items()}
+        print(
+            f"{fold}{suffix}: {part['fallback_cells']:,} of {part['wanted_cells']:,} {label} history"
+            f" cells fall back ({part['share']:.4%}; by series {by_series})",
+            flush=True,
         )
+    write_check(name=f"ens_fallback_{fold}{'_fresh' if fresh else ''}", record=out)
+    for label, part in (("training", train), ("scored origins", scored)):
+        if part["share"] > MAX_FALLBACK_SHARE:
+            fail(
+                message=f"{fold}: {part['share']:.2%} of the {label} history cells fall back to analysis weather"
+            )
+        for series, v in part["per_series"].items():
+            if v["share"] > MAX_FALLBACK_SHARE:
+                fail(
+                    message=f"{fold}: series {series} has {v['share']:.2%} of its {label} history cells fall back to analysis weather"
+                )
 
 
 def adapter(*, fold: str, device: str, fresh: bool) -> None:

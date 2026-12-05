@@ -165,6 +165,17 @@ SELECTION_END_UTC: Final[datetime] = datetime(2026, 7, 1, tzinfo=UTC)
 SEALED_VALID_END: Final[datetime] = datetime(2026, 10, 15, tzinfo=UTC)
 LAST_SELECTION_FOLD: Final[str] = "2026-06"
 
+MAX_FALLBACK_SHARE: Final[float] = 0.05
+"""A fold fails if more than this share of its history cells fall back to analysis weather.
+
+The limit applies to both series pooled and to each series alone, in the training windows and at
+the scored origins. It is disclosed, not derived from the plan. Series 28's stored ENS table has no
+rows for four runs of days (2025-01-18 to 2025-01-21, 2025-04-12 to 2025-04-14, 2025-07-01, and
+2025-08-18 to 2025-09-18), so a fold whose 730-day training window holds them reads analysis
+weather (past data) for those history cells: 4.9% of series 28's cells and 2.5% of both series in
+fold 2026-01. The check records the share per fold, per series, and per phase, and the report
+prints all of them."""
+
 SERIES_28: Final[int] = 28
 SERIES_27: Final[int] = 27
 SERIES: Final[tuple[int, ...]] = (SERIES_28, SERIES_27)

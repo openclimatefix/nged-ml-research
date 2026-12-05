@@ -629,15 +629,77 @@ def build_fold_data(
         },
         ens_found=ens_found, stats_hash=stats_hash, cams_zero=cams_zero, fresh=fresh,
     )  # fmt: skip
-    inp713.check_weather_finite(
-        raw=raw, test_origin_idx=test_origin_idx, b1_grid=b1_grid, cams=cams, day_code=day_code
-    )
+    rule_ens = getattr(source, "rule_ens", None)
+    check_weather_finite_where_read(
+        raw=raw, test_origin_idx=test_origin_idx, b1_grid=b1_grid, cams=cams, day_code=day_code,
+        read_dense=None if rule_ens is None else ~np.asarray(rule_ens.cpu())[..., :N_RAW_WEATHER],
+    )  # fmt: skip
     if (test_origin_idx is not None) and bool((np.asarray(clean[0]) > 0).sum() == 0):
         msg = "series 28 has no positive reading"
         raise mine.CheckFailedError(msg)
     if keep_rows:
         data.rows = (mr, test)
     return data
+
+
+N_RAW_WEATHER: Final = 7
+"""Weather columns of the raw grid: shortwave first, then six ERA5 columns."""
+
+
+def check_weather_finite_where_read(
+    *, raw: np.ndarray, test_origin_idx: np.ndarray | None, b1_grid: np.ndarray, cams: np.ndarray,
+    day_code: np.ndarray, read_dense: np.ndarray | None,
+) -> None:  # fmt: skip
+    """Assert the raw weather, B1, and CAMS days are finite in every cell a scored origin reads.
+
+    Experiment 713's check also covers the 14 days after each origin. The ensemble source reads
+    the target rows' weather and B1 from the ensemble table, and their CAMS summary from a day
+    before the origin, so no grid cell after the origin is read. The history rows (ages 2 to 15
+    days) do read the grid: `raw` in the cells where the live rule does not read the ensemble, and
+    B1 and CAMS in every cell. A non-finite cell there is read as 0 after standardising, so the
+    check refuses it.
+
+    Args:
+        raw: The raw grid, shape (series, grid, 28).
+        test_origin_idx: The native-origin index of every scored origin, or None for training.
+        b1_grid: The valid-time B1 columns, shape (series, grid).
+        cams: The CAMS day columns, shape (series, days, 2).
+        day_code: The CAMS day of each grid step.
+        read_dense: Shape (14, 48, 7); True where a history token reads `raw`, or None when every
+            history cell does.
+
+    Raises:
+        AssertionError: If a cell that is read is non-finite, or B1 or CAMS is non-finite in the
+            history window.
+    """
+    if test_origin_idx is None:
+        return
+    ages = np.arange(lay.MIN_AGE, lay.MAX_AGE + 1)
+    mask = np.ones((len(ages), lay.STEPS_PER_DAY, N_RAW_WEATHER), dtype=bool)
+    if read_dense is not None:
+        mask = np.asarray(read_dense, dtype=bool)
+    steps = np.arange(lay.STEPS_PER_DAY)
+    for o in test_origin_idx:
+        c = int(o) + lay.NATIVE_OFFSET_STEPS
+        idx = c - lay.STEPS_PER_DAY * ages[:, None] + steps[None, :]
+        bad = ~np.isfinite(np.asarray(raw)[:, idx, :N_RAW_WEATHER]) & mask[None]
+        assert not bool(bad.any()), (
+            f"non-finite raw weather in {int(bad.sum())} history cells that are read, "
+            f"around index {c} (origin {_grid_time(c)})"
+        )
+        lo, hi = c - lay.STEPS_PER_DAY * lay.MAX_AGE, c
+        assert bool(np.isfinite(np.asarray(b1_grid[:, lo:hi])).all()), (
+            f"non-finite B1 valid-time column around index {c}"
+        )
+        assert bool(np.isfinite(np.asarray(cams)[:, day_code[lo:hi]]).all()), (
+            f"non-finite CAMS day column around index {c}"
+        )
+
+
+def _grid_time(index: int) -> str:
+    """Return the UTC time of a grid index as text, for error messages."""
+    stamp_us = lay.GRID_START_US + index * lay.STEP_US
+    return datetime.fromtimestamp(stamp_us / 1e6, tz=UTC).isoformat()
 
 
 def stage_one_source(*, source: bt.Source, fresh: bool = False) -> bt.Source:
