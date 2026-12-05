@@ -75,8 +75,8 @@ E759_FILES: Final[tuple[str, ...]] = (
 """The files of experiment 759 that this experiment runs or imports; the pin covers only these."""
 E760_FILES: Final[tuple[str, ...]] = ("e00760_fit.py", "e00760_common.py")
 """The files of experiment 760 that this experiment imports; the pin covers only these."""
-E760_WORKTREE: Final[Path] = REPO_DIR.parent / "frozen-760-2e44b764f"
-E759_WORKTREE: Final[Path] = REPO_DIR.parent / "frozen-759-26fceafe0"
+E760_WORKTREE: Final[Path] = REPO_DIR.parent / "e766-pin-760"
+E759_WORKTREE: Final[Path] = REPO_DIR.parent / "e766-pin-759"
 E760_FOLDER: Final[Path] = E760_WORKTREE / "ml-experiments" / E760_NAME
 E759_FOLDER: Final[Path] = E759_WORKTREE / "ml-experiments" / E759_NAME
 """The two folders are put on `PYTHONPATH` by `pythonpath_entries`; nothing here writes to them."""
