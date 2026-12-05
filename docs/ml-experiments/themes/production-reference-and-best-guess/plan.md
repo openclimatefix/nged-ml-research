@@ -1,7 +1,6 @@
 # Production reference and best guess: research plan
 
 | Experiment | Question | Priority | Waits for | State |
-| [762](../../00762-stored-forecast-corrections-and-blends-part-1/result.md) | Can four cheap changes to stored forecasts lower their CRPS: a recent-error correction that fades with lead, a blend of two neural networks, a cold-night band widening, and a blend with the previous day's forecast? | High (maintainer asked 2026-12-05) | Nothing | Planned |
 |---|---|---|---|---|
 | 252 | Does the best-guess stack score within 0.05 points of BG2 at the eight Primaries with no stack forecast? | High (cards) | Nothing | Finished (not supported): The best-guess demand forecast (the stack) does not transfer unchanged to the eight primary substations whose meters record apparent power. See [experiment 252](../../00252-gam-stack-at-eight-more-primaries/result.md). |
 | 353 | How well does Primary demand research default 3's stack forecast D8 when the MVA meter's fold is modelled? | High (maintainer asked) | Nothing | Finished (not supported): D8's meter reports apparent power with no sign, so a flow back into the electricity network is folded onto a positive reading. See [experiment 353](../../00353-d8-research-default-with-mva-fold/result.md). |
