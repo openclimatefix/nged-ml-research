@@ -497,6 +497,9 @@ def sealed_marker_problem(
         verdict: The data folder's development verdict; `DEV_VERDICT` by default.
         committed_verdict_relative: The verdict's path inside the commit, relative to the
             repository root; the code folder's `dev_verdict/verdict_dev.json` by default.
+
+    Returns:
+        The reason the marker is not acceptable, or None when it is acceptable.
     """
     marker = SEALED_MARKER if marker is None else marker
     verdict = DEV_VERDICT if verdict is None else verdict

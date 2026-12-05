@@ -313,6 +313,9 @@ def example_frame(
         served: Each arm's served quantiles at the headline rows, (rows, 11), points of capacity.
         primary: The Primary's index into `primary_labels()`.
         origin_idx: The origin's grid index.
+
+    Returns:
+        One row per arm and half-hour, in points of capacity.
     """
     use = (info.primary == primary) & (info.oidx == origin_idx)
     hours = info.lead_days[use] * 24.0
@@ -546,7 +549,10 @@ def loss_frame(*, arms: Sequence[str], refit: str, seed: int) -> pl.DataFrame:
 
 
 def loss_chart(*, frame: pl.DataFrame) -> alt.TopLevelMixin:
-    """Return stacked panels, one per stage: training (dashed) and validation (solid) loss; a dot marks the kept epoch."""
+    """Return stacked panels, one per stage, of training (dashed) and validation (solid) loss.
+
+    A dot marks the kept epoch.
+    """
     panels: list[Any] = []
     for stage in frame["stage"].unique(maintain_order=True).to_list():
         part = frame.filter(pl.col("stage") == stage).unpivot(
@@ -717,7 +723,10 @@ def draw_scores(*, out_dir: Path, verdict: dict[str, Any]) -> None:
 
 
 def draw_examples(*, out_dir: Path) -> None:
-    """Figure 4: day-ahead and 14-day forecasts of P0, P1, and P1P at two Primaries, for a winter and a summer origin."""
+    """Figure 4: day-ahead and 14-day forecasts of P0, P1, and P1P at two Primaries.
+
+    One winter origin and one summer origin are drawn.
+    """
     labels = score.primary_labels()
     for season, refit in EXAMPLE_ORIGINS:
         info = score.build_layout(refit=refit)

@@ -232,6 +232,20 @@ def row_shifts(
     moves by `share / lag_std[0]` when the lag is visible and at or after the run's onset, and the
     week lag likewise. Validation rows are never shifted.
 
+    Args:
+        table: The run table of the training rows.
+        draw: The epoch's draw of which runs are injected, with their onsets and shares.
+        day_idx: Each row's day-lag time index.
+        week_idx: Each row's week-lag time index.
+        day_visible: Whether each row's day lag is visible.
+        week_visible: Whether each row's week lag is visible.
+        is_val: Whether each row is a validation row.
+        lag_std: The standard deviations of the day lag and the week lag.
+        target_std: The standard deviation of the target.
+
+    Returns:
+        The day-lag, week-lag, and target shifts of every row.
+
     Raises:
         AssertionError: If an onset is not one of its run's visible lag times, or lies after the
             origin minus `CAP_STEPS` half-hours (the look-ahead guard).
@@ -368,6 +382,12 @@ def fit_map(
     4, 60 steps) so that `BAND_COVERAGE` of the rows satisfy `q50 + shift + s * (q05 - q50) <= y <=
     q50 + shift + s * (q95 - q50)`.
 
+    Args:
+        y: The readings of the earlier rows.
+        q05: The forecast's 5% quantile at those rows.
+        q50: The forecast's median at those rows.
+        q95: The forecast's 95% quantile at those rows.
+
     Returns:
         `(shift, spread)`; `(0.0, 1.0)` when no row is given.
     """
@@ -444,6 +464,9 @@ def delta_input_np(
         hist_power: (B, rows, 48) standardised power, newest row first.
         hist_visible: (B, rows, 48) bool.
         night: (B, rows, 48) bool.
+
+    Returns:
+        The input and the flag, each of shape (B,).
     """
     seen = (hist_visible & night).astype(hist_power.dtype)
     weighted = hist_power * seen

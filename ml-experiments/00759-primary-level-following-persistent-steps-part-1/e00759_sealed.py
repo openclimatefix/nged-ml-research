@@ -4,7 +4,8 @@
 The sealed block is the refits 2026-07, 2026-08, 2026-09, and 2026-10 at seeds 0 to 4 for P0, P1, and
 P1P, with valid times kept up to the end of the cleaned readings (2026-11-06). The script refuses
 (exit code 12) unless `e00759_common.require_sealed_marker` accepts the commit marker, and refuses
-when `scores/sealed/sealed_verdict.json` already exists. It stages its output in `scores/sealed.tmp/`, renames the folder at the end, and prints the
+when `scores/sealed/sealed_verdict.json` already exists. It stages its output in
+`scores/sealed.tmp/`, renames the folder at the end, and prints the
 points of L1, L2, and L3
 (P1 minus P0 at the six, P1 minus P0 at the eight, P1 minus P1P at all 14), pooled over the sealed
 rows, and D14's named case at 2026-08: P0's and P1's served CRPS and the share of D14's rows at or

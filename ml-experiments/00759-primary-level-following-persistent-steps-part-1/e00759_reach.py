@@ -7,8 +7,8 @@ the pooled eight. A forecast run is one Primary and one origin. M2's input is th
 reading over the visible night half-hours of the 2 newest history days minus the mean over the 14
 newest days (`e00759_level.delta_input_np`). The history holds the 14 days of cleaned readings that
 end `CAP_STEPS` half-hours before the origin, and each series is standardised by its own mean and
-standard deviation over the readings before the refit's cut-off. P0's median error is the served median minus the cleaned
-reading, in points of capacity, averaged over the run's scored rows.
+standard deviation over the readings before the refit's cut-off. P0's median error is the served
+median minus the cleaned reading, in points of capacity, averaged over the run's scored rows.
 
 The script writes `scores/reach.json` with the correlations, the run counts, and whether either
 exceeds `REACH_MIN`. Phase `reach` of `run_e00759.sh` runs it after the development scorer.

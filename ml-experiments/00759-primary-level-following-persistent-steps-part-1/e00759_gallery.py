@@ -101,7 +101,15 @@ def gallery_rows(
 
 
 def report(*, out: dict[str, Any], temporary: dict[str, float] | None) -> float:
-    """Print the shares, depths, and lag-pattern overlap of a gallery draw (`temporary`: the temporary shifts' patterns, or None); return the overlap."""
+    """Print the shares, depths, and lag-pattern overlap of a gallery draw.
+
+    Args:
+        out: The gallery draw's arrays, keyed by name.
+        temporary: The temporary shifts' lag patterns, or None.
+
+    Returns:
+        The lag-pattern overlap.
+    """
     inject = out["inject"]
     depth = out["depth"]
     assert isinstance(inject, np.ndarray)

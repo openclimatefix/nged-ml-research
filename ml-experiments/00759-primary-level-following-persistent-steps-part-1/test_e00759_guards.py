@@ -1,5 +1,5 @@
 # ruff: noqa: E501, E402, D103
-"""Experiment 759: guard tests for the imported names, the look-ahead guards, the sealed gate, and the copy of k1.
+"""Experiment 759: guard tests for the imported names, look-ahead guards, sealed gate, and k1 copy.
 
 The tests run on the CPU. A test that needs `torch` skips where it is absent (CI has none). The tests
 read no stored forecast and fit nothing.

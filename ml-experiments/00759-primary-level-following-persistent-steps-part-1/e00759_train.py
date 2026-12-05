@@ -270,6 +270,14 @@ def draw_for_epoch(
 ) -> tuple[dict[str, torch.Tensor], dict[str, float]]:
     """Draw one epoch's steps and return the row shifts on the device and the epoch's statistics.
 
+    Args:
+        plan: The run's step plan.
+        epoch: The epoch's number.
+        device: The torch device that receives the row shifts.
+
+    Returns:
+        The row shifts on the device, and the epoch's statistics.
+
     Raises:
         RuntimeError: In the predict phase, where no step may be drawn.
     """

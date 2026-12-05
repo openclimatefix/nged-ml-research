@@ -173,6 +173,10 @@ half-hour raises."""
 def assert_runs_complete(*, out: pl.DataFrame, refit: str) -> None:
     """Assert that every run holds `HALF_HOURS` rows, except for the half-hours in `KNOWN_GAPS`.
 
+    Args:
+        out: The contract rows of the refit.
+        refit: The refit's month, such as `2025-03`.
+
     Raises:
         AssertionError: If a run lacks a half-hour that `KNOWN_GAPS` does not list for its Primary
             and refit.
@@ -203,6 +207,13 @@ def contract_rows_scored(*, native: pl.DataFrame, refit: str) -> pl.DataFrame:
     A copy of `e00667_export.contract_rows` (which asserts 16 series, each with 672 half-hours per
     run) that first drops the report-only Primaries D15 and D18, and then asserts that exactly the 14
     scored Primaries remain, each with 672 half-hours in every run.
+
+    Args:
+        native: The refit's native forecast rows.
+        refit: The refit's month, which must be an early refit.
+
+    Returns:
+        The contract rows of the 14 scored Primaries.
 
     Raises:
         AssertionError: If `refit` is not an early refit, a scored Primary is missing, or a scored
