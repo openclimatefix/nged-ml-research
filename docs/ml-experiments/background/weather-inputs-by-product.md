@@ -168,12 +168,13 @@ page](https://openclimatefix.github.io/nged-substation-forecast/roadmap/data-sou
 - **Production's own interpolation of every solar input loses no skill and still steps more than
   experiment 742's arm IX.** Arm PM30 scored -0.0110 [-0.0254, +0.0025] points of capacity of
   daylight CRPS against experiment 666's inputs, and stepped 0.30 to 0.44 points more than arm IX
-  at the 3-hourly edges (exp 745; six solar farms, thirty seeds per arm, one-year backtest;
+  at the 3-hourly edges (exp 745; six solar farms, 30 seeds per arm, one-year backtest;
   provisional).
-- **PCHIP through the stamps removes the corners of the wind forecast at no cost in CRPS.** The
-  median forecast's corner excess at the 3-hourly stamps fell from 0.908 to 0.124 points of
-  capacity, and the CRPS contrast was -0.0007 [-0.0059, +0.0047] (exp 745; metered wind farms,
-  twenty seeds per arm, one-year backtest; provisional).
+- **A piecewise cubic Hermite interpolating polynomial (PCHIP) through the stamps removes the
+  corners of the wind forecast with no loss of CRPS.** The median forecast's corner excess at the
+  3-hourly stamps fell from 0.908 to 0.124 points of capacity, and the CRPS contrast was -0.0007
+  [-0.0059, +0.0047] points of capacity (exp 745; metered wind farms, 20 seeds per arm, one-year
+  backtest; provisional).
 - **Feed the run the service would have.** Experiment 53 assumed a 3-hour UKV delivery time that no
   experiment has measured (exp 53; UKV; provisional).
 

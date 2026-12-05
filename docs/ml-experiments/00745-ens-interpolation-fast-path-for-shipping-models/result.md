@@ -211,72 +211,71 @@ headline: >-
   Wind: replacing the linear interpolation of each ensemble member's wind components by a PCHIP
   curve through the stamps (arm WS20) left the overall CRPS unchanged, -0.0007 points of capacity
   with a one-sided 95% interval of [-0.0059, +0.0047] against arm WC20 and a margin M of 0.03, and
-  passed the pre-registered corner gate and step check in all six band-and-regime cells, so the
-  wind verdict is `supported`. The corner excess of q50 at the 3-hourly stamps fell from 0.908 to
-  0.124 points of capacity. Solar: rebuilding every input with production's interpolation (arm PM30)
+  passed the pre-registered corner gate and step check in all six band-and-regime cells, so the wind
+  verdict is `supported`. The corner excess of q50 at the 3-hourly stamps fell from 0.908 to 0.124
+  points of capacity. Solar: rebuilding every input with production's interpolation (arm PM30)
   changed the daylight CRPS by -0.0110 [-0.0254, +0.0025] points of capacity against arm C30, so a
-  loss of 0.03 or more is excluded, but PM30 still steps by 0.30 to 0.44 points of capacity more
-  than experiment 742's arm IX refitted with thirty seeds (IX30) in the three 3-hourly cells,
-  which fails the paired step gate, and the solar verdict is `refuted (a)`. A post hoc reading of
-  rules (c) to (e) alone gives `supported (e)` for solar. The twenty-seed forecast is the
-  recommended size for all four arms by the pre-registered seed-count rule.
+  loss of 0.03 or more is excluded. But PM30 still steps by 0.30 to 0.44 points of capacity more
+  than experiment 742's arm IX refitted with 30 seeds (IX30) in the three 3-hourly cells. The excess
+  fails the paired step gate, so the solar verdict is `refuted (a)`. A post hoc reading of rules (c)
+  to (e) alone gives `supported (e)` for solar. The 20-seed forecast is the recommended size for all
+  four arms by the pre-registered seed-count rule.
 lessons: >-
-  Production's own interpolation did not cost the solar forecast any measurable skill, and it
+  Production's own interpolation caused no measurable loss of skill in the solar forecast and
   removed most of the window-edge steps (PM30's own root-mean-square edge step is 0.54 to 1.08
-  points of capacity at the 3-hourly stamps, against 3.6 to 6.5 for C30), but it did not match arm
-  IX's smoothness: three 3-hourly cells fail by 0.3 to 0.44 points of capacity. No failing cell is
-  attributed to production's shortwave rescale, and the two ways PM30 and IX30 differ (the
-  interpolation rules of longwave, humidity, precipitation, and surface pressure, and the daylight
-  rule set per half-hour instead of per window) were not separated. Phase S2's check of the same
-  cells with the three stored arm IX networks gave different values for q05 and q95 (-0.276 against
-  +0.414, and +0.166 against +0.316), and no stored file explains the difference. A PCHIP curve
-  through the stamps removed nearly all of the wind forecast's corners, and the paired jump H counts
-  every removed corner as a step, so a gate on H would have failed the smooth wind forecast; the
-  pre-registered one-sided check on the step size avoided that. Thirty seeds were not needed to
-  measure the CRPS contrast (the standard error of the solar contrast was 0.0085 against 0.0112
-  projected), and the gain from 5 to 20 seeds is +0.0116 [+0.0057, +0.0184] for PM30 and +0.0043
-  [+0.0019, +0.0067] for WS20, so twenty seeds improve the served forecast by a small, measurable
-  amount.
+  points of capacity at the 3-hourly stamps, against 3.6 to 6.5 for C30). Production's interpolation
+  did not match arm IX's smoothness: three 3-hourly cells fail by 0.3 to 0.44 points of capacity. No
+  failing cell is attributed to production's shortwave rescale, and the two ways PM30 and IX30
+  differ (the interpolation rules of longwave, humidity, precipitation, and surface pressure, and
+  the daylight rule set per half-hour instead of per window) were not separated. Phase S2's check of
+  the same cells with the three stored arm IX networks gave different values for q05 and q95 (-0.276
+  against +0.414, and +0.166 against +0.316), and no stored file explains the difference. A PCHIP
+  curve through the stamps removed nearly all of the wind forecast's corners. The paired jump H
+  counts every removed corner as a step, so a gate on H would have failed the smooth wind forecast;
+  the pre-registered one-sided check on the step size avoided that. The experiment did not need 30
+  seeds to measure the CRPS contrast (the standard error of the solar contrast was 0.0085 against
+  0.0112 projected), and the gain from 5 to 20 seeds is +0.0116 [+0.0057, +0.0184] for PM30 and
+  +0.0043 [+0.0019, +0.0067] for WS20, so 20 seeds improve the served forecast by a small,
+  measurable amount.
 take_home_message: >-
   Smoothing the wind forecast's weather input removes almost all of the forecast's corners at the
   3-hour weather stamps, with no change in accuracy, so that change is ready for the next release.
-  Feeding the solar forecast production's own interpolated weather costs no accuracy either, but the
+  Feeding the solar forecast production's own interpolated weather loses no accuracy either, but the
   solar forecast still steps at the window edges by 0.3 to 0.4 points of capacity more than
   experiment 742's smoother file, so it did not pass its smoothness rule, and experiment 742's file
   stays the smooth copy until the maintainer decides. The solar and wind forecasts improve slightly
-  up to twenty networks per forecast.
+  up to 20 networks per forecast.
 advice:
   - >-
     Ship wind network S with each ensemble member's wind components interpolated by PCHIP through
-    the stamps, and a twenty-seed mean, for the corner removal and no loss of CRPS (wind verdict
+    the stamps, and a 20-seed mean, for the corner removal and no loss of CRPS (wind verdict
     and corner gate).
   - >-
     Gate a smoother wind input on the corner excess K and on the arm's own step R, not on the paired
     jump H, because H counts every corner a smoother input removes as a step (wind paired step
     check).
   - >-
-    Keep experiment 742's arm IX file as the smooth solar copy, and do not ship PM30's inputs as they
-    stand, because PM30 steps 0.30 to 0.44 points of capacity more than IX30 at the 3-hourly edges
-    (solar step gate).
+    Keep experiment 742's arm IX file as the smooth solar copy, and do not ship PM30's inputs as
+    they stand, because PM30 steps 0.30 to 0.44 points of capacity more than IX30 at the 3-hourly
+    edges (solar step gate).
   - >-
     Before refitting the solar forecast again, separate the two differences between PM30 and arm IX
     (the other inputs' interpolation rules, and the half-hour daylight rule) in one run, because
     this experiment did not (solar step gate; PMw10 contrasts).
   - >-
-    Compare a daylight rule set per half-hour with the window-mean rule at ten or more seeds per
-    arm, because PMw10 scored 0.0305 points of capacity better than C30 and 0.0195 better than
-    PM30, with 95% intervals of [-0.0592, -0.0049] and [-0.0041, +0.0452] (solar contrasts; post
-    hoc).
+    Compare a daylight rule set per half-hour with the window-mean rule at 10 or more seeds per arm,
+    because PMw10 scored 0.0305 points of capacity better than C30 and 0.0195 better than PM30, with
+    95% intervals of [-0.0592, -0.0049] and [-0.0041, +0.0452] (solar contrasts; post hoc).
   - >-
-    Fit and serve twenty seeds for solar network PLP and wind network S, not five, because the gain
-    from 5 to 20 seeds has an interval that excludes zero on the better side in every arm (seed-count
+    Fit and serve 20 seeds for solar network PLP and wind network S, not 5, because the gain from 5
+    to 20 seeds has an interval that excludes zero on the better side in every arm (seed-count
     curve).
   - >-
-    Size a solar contrast on thirty seeds per arm for a 0.03-point margin, because the standard error
+    Size a solar contrast on 30 seeds per arm for a 0.03-point margin, because the standard error
     of the deciding contrast was 0.0085 (the power table).
   - >-
     Do not read a prediction-only check of one arm's inputs through another arm's three stored
-    networks as the result of a refit, because phase S2 and the thirty-seed gate disagreed in sign
+    networks as the result of a refit, because phase S2 and the 30-seed gate disagreed in sign
     in two cells (attribution section).
 production_status: candidate
 adopted_in: none
@@ -291,54 +290,56 @@ solar forecast, and the experiment-wide field in the front matter is `partly sup
 We asked whether the forecasts that ship to production before mid-December read their weather
 forecast in a way that leaves no artificial jumps or bends. The weather forecast is the ensemble of
 the European Centre for Medium-Range Weather Forecasts (ECMWF ENS), which gives each weather
-variable once every 3 hours up to 144 hours ahead and once every 6 hours after. Each power forecast
-needs weather for every half-hour, so the 3-hourly figures have to be spread over the half-hours.
-Holding each figure flat over its 3-hour window makes the power forecast jump where two windows
-meet, which an expert reader sees at once and does not believe. Production has its own way of
-spreading the figures, which interpolates every variable in time. Before any fit, we checked which
-of the five forecasts already use production's way, measured the jumps and bends in all five stored
-backtests (four forecasts already use it), and then refitted the two forecasts that do not: the
-solar forecast on inputs rebuilt with production's interpolation, and the wind forecast on inputs
-whose wind components follow a smooth curve through the 3-hourly figures (a piecewise cubic Hermite
-interpolating polynomial, PCHIP).
+variable once every 3 hours up to 144 hours ahead and once every 6 hours beyond 144 hours. Each
+power forecast needs weather for every half-hour, so the 3-hourly figures have to be spread over the
+half-hours. Holding each figure flat over its 3-hour window makes the power forecast jump where two
+windows meet, which an expert reader sees at once and does not believe. Production has its own way
+of spreading the figures, which interpolates every variable in time. Before any fit, we checked
+which of the five forecasts already use production's way, measured the jumps and bends in all five
+stored backtests (four forecasts already use production's way), and then refitted the two forecasts
+that do not: the solar forecast on inputs rebuilt with production's interpolation, and the wind
+forecast on inputs whose wind components follow a smooth curve through the 3-hourly figures (a
+piecewise cubic Hermite interpolating polynomial, PCHIP).
 
 **The wind forecast lost no accuracy and lost nearly all of its corners.** The wind forecast with
 smooth inputs (arm WS20) scored an overall continuous ranked probability score (CRPS) 0.0007 points
 of capacity lower than the same forecast with linear inputs (arm WC20), with a one-sided 95%
 interval of [-0.0059, +0.0047] against a margin of 0.03 points. At the median, the corner excess at
-the 3-hourly stamps fell from 0.908 to 0.124 points of capacity, and the forecast passed the
-corner gate and the step check in all six cells.
+the 3-hourly stamps fell from 0.908 to 0.124 points of capacity, and the forecast passed the corner
+gate and the step check in all six cells (q05, q50, and q95, each in the 3-hourly and the 6-hourly
+lead regime).
 
 **The solar forecast lost no accuracy and kept some steps.** The solar forecast on production's
 inputs (arm PM30) scored a daylight CRPS 0.0110 points of capacity lower than the forecast on
 experiment 666's inputs (arm C30), with a one-sided 95% interval of [-0.0254, +0.0025], so a loss
 of 0.03 points or more is excluded. Its root-mean-square step at the window edges is 0.54 to 1.08
 points of capacity at the 3-hourly stamps, against 3.6 to 6.5 for arm C30. Against experiment 742's
-smooth arm IX refitted with thirty seeds (arm IX30), however, arm PM30 still steps by 0.30 to 0.44
+smooth arm IX refitted with 30 seeds (arm IX30), however, arm PM30 still steps by 0.30 to 0.44
 points of capacity more in the three 3-hourly cells, and the pre-registered paired step gate fails.
 
 **This page asks for an audit, and three checks were not run.** Four predictions missed (see
-"Predictions against outcomes"), which fires audit trigger 2. The disagreement between phase S2 and
-the scored fits (see "Attribution") has no explanation in the stored files. The leave-one-farm-out
-check, the median-minus-mean check, and the interval-width comparison with the sister experiment
-are not computed, and the audit brief should include them (see "Checks"). The pre-registered plan
-below is kept in full, and every number it quotes from before the final scoring is interim. Every
-number outside the plan comes from a printed report of a committed script.
+"Predictions against outcomes"), which fires audit trigger 2. The disagreement between phase S2, a
+check that feeds arm PM's inputs through arm IX's three stored networks, and the scored fits (see
+"Attribution") has no explanation in the stored files. The leave-one-farm-out check, the
+median-minus-mean check, and the interval-width comparison with the sister experiment are not
+computed, and the audit brief should include them (see "Checks"). The pre-registered plan below is
+kept in full, and every number it quotes from before the final scoring is interim. Every number
+outside the plan comes from a printed report of a committed script.
 
 ## Solar verdict: refuted (a), with no loss of skill
 
 **The solar verdict is `refuted (a)`: the pre-registered step gate fails in three cells.** The three
 cells are q05, q50, and q95 in the 3-hourly regime, each read as PM30 against IX30. PM30 is the
 solar network fitted on inputs rebuilt with production's interpolation, and IX30 is experiment
-742's arm IX refitted with thirty seeds. The three 6-hourly cells pass. The scorer prints the
+742's arm IX refitted with 30 seeds. The three 6-hourly cells pass. The scorer prints the
 verdict `refuted (a): the gate fails`, and the tables below give every number behind it.
 
 **Rebuilding the solar inputs with production's interpolation removes most of the window-edge steps
 and loses no skill, but PM30 still steps at the 3-hourly window edges by 0.3 to 0.44 points of
 capacity more than IX30.** In the 3-hourly regime, PM30's root-mean-square edge step R_edge is 0.54
 to 1.08 points of capacity at q05, q50, and q95, against 3.6 to 6.5 for C30. The steps that remain
-against IX30 are 0.3 to 0.44 points of capacity in the three failing cells. The result rules out two
-explanations. Production's interpolation does not lose skill, and none of the failing cells is
+against IX30 are 0.3 to 0.44 points of capacity in the three failing cells. The result settles two
+other questions. Production's interpolation does not lose skill, and none of the failing cells is
 attributed to production's shortwave rescale (the section on attribution below). PM30 and IX30
 differ in two ways: the longwave, humidity, precipitation, and surface pressure inputs follow other
 interpolation rules, and the daylight rule is set at each half-hour in PM30 and held over the window
@@ -347,17 +348,17 @@ in IX30. This experiment does not separate the two differences.
 **A post hoc reading of the same scores gives `supported (e)`.** The scorer also prints the outcome
 of rules (c) to (e) alone, without the step gate (rule a) and the placebo (rule b). On that reading,
 the upper end of the deciding interval is below M = 0.03, so a loss of skill of M or more is
-excluded. The
-reading decides nothing, and this page does not rely on it: the experiment does not pass its
-pre-registered gate. The placebo passes (see below), so the placebo is not what moves the verdict.
+excluded. The post hoc reading decides nothing, and this page does not rely on it: the experiment
+does not pass its pre-registered gate. The placebo passes (see below), so the placebo is not what
+moves the verdict.
 
 ### The step gate fails in three 3-hourly cells
 
-**A cell passes only when both R_delta and the largest edge mean stay under their floors, and the
-three 3-hourly cells each fail at least one test.** R_delta is the signed root-mean-square paired
-difference of the jumps, PM30 minus IX30, at the edge clock times, less the same at the control
-clock times. The largest edge mean is the largest absolute mean signed paired difference at one
-edge clock time. Both are in points of capacity of step height, and the table gives the scorer's
+**A cell passes only when both R_delta and the largest edge mean are at or below their floors, and
+the three 3-hourly cells each fail at least one test.** R_delta is the signed root-mean-square
+paired difference of the jumps, PM30 minus IX30, at the edge clock times, less the same at the
+control clock times. The largest edge mean is the largest absolute mean signed paired difference at
+one edge clock time. Both are in points of capacity of step height, and the table gives the scorer's
 numbers.
 
 | Cell | R_delta | R floor | Largest edge mean | Edge floor | Result | Failing test |
@@ -375,14 +376,14 @@ of that criterion over the 200 matched splits was not above zero. The fallback s
 of the absolute values, and it gives the floor 0.634. No other cell or criterion used a fallback.
 The joint threshold is T = 3.603 times each scale.
 
-**The seed term sets the R floor in all six cells.** The seed terms at thirty seeds per arm are
+**The seed term sets the R floor in all six cells.** The seed terms at 30 seeds per arm are
 0.108 to 0.634 for R_delta and 0.271 to 0.344 for the largest edge mean. In the q05 3-hourly cell,
 R_delta passes by 0.007 and the edge mean fails by 0.141. The q95 3-hourly R_delta fails by 0.002,
 a margin far smaller than the seed noise that the floor describes.
 
-**The failing 3-hourly cells name a different clock time in each band.** The largest edge mean sits
-at 15:00 UTC for q05, at 12:00 UTC for q50, and at 09:00 UTC for q95. Pre-registered prediction (2)
-named 12:00 UTC as the failing clock time, which holds for q50 only.
+**The failing 3-hourly cells name a different clock time at each quantile.** The largest edge mean
+sits at 15:00 UTC for q05, at 12:00 UTC for q50, and at 09:00 UTC for q95. Pre-registered prediction
+(2) named 12:00 UTC as the failing clock time, which holds for q50 only.
 
 ### Positive control and the size of the failures
 
@@ -410,10 +411,9 @@ clock times is below the mean at the control clock times, so q95 has no edge exc
 
 **PM30 against experiment 742's stored three-seed arm IX file, which carries no seed term, fails
 five of six cells.** Its R_delta values are +0.377, +0.405, +0.457, -0.554, +0.383, and +0.007, and
-only q05 3-hourly and q50 6-hourly pass. The reading is reported and gates nothing, because three
-seeds of arm IX carry more seed noise than thirty. PM30's ten disjoint three-seed subsets against
-the same file give median R_delta of +0.452, +0.436, +0.474, -0.672, +0.410, and -0.064 in the same
-order.
+only q05 3-hourly and q50 6-hourly pass. The reading is reported and gates nothing, because 3 seeds
+of arm IX carry more seed noise than 30. PM30's 10 disjoint 3-seed subsets against the same file
+give median R_delta of +0.452, +0.436, +0.474, -0.672, +0.410, and -0.064 in the same order.
 
 ### Attribution: none of the failing cells is attributed to the shortwave rescale
 
@@ -432,24 +432,24 @@ scored fits.
 **Phase S2 and the scored fits disagree in two cells, and no stored file explains the
 disagreement.** Phase S2 predicts with the three stored networks of experiment 742's arm IX, fed
 with arm PM's inputs, and compares the result with experiment 742's stored three-seed arm IX file.
-The scored gate compares the thirty fitted PM30 networks, which learned from arm PM's inputs, with
-the thirty IX30 networks. The q50 3-hourly value of arm PM in phase S2, +0.397, agrees with PM30's
-+0.396. The q05 and q95 3-hourly values differ: phase S2 gives -0.276 against PM30's +0.414 at q05,
-and +0.166 against +0.316 at q95. The two computations differ in the networks, the number of seeds,
-and the reference file, and we did not run a computation that separates them, so the cause is
-unexplained. In `predict_only/attribution.json`, all six cells are `false`. Arm PMS gave a larger
-R_delta than arm PM in all six cells, so replacing the shortwave by the spline did not remove the
-steps. Because the attribution rule needs a cell to fail with arm PM and pass with arm PMS, the
-disagreement does not change the verdict: the failing cells would stay unattributed whichever
-values phase S2 gave for q05 and q95.
+The scored gate compares the 30 fitted PM30 networks, which learned from arm PM's inputs, with the
+30 IX30 networks. The q50 3-hourly value of arm PM in phase S2, +0.397, agrees with PM30's +0.396.
+The q05 and q95 3-hourly values differ: phase S2 gives -0.276 against PM30's +0.414 at q05, and
++0.166 against +0.316 at q95. The two computations differ in the networks, the number of seeds, and
+the reference file. We did not run a computation that separates those three differences, so the
+cause is unexplained. In `predict_only/attribution.json`, all six cells are `false`. Arm PMS gave a
+larger R_delta than arm PM in all six cells, so replacing the shortwave by the spline did not remove
+the steps. Because the attribution rule needs a cell to fail with arm PM and pass with arm PMS, the
+disagreement does not change the verdict: the failing cells would stay unattributed whichever values
+phase S2 gave for q05 and q95.
 
 ### Skill: no loss of daylight CRPS of 0.03 points or more
 
 **PM30 minus C30 in overall daylight CRPS is -0.0110 points of capacity, with a one-sided 95%
 interval of [-0.0254, +0.0025].** The upper end, 0.0025, is below M = 0.03, so the experiment
 excludes a loss of skill of M or more. The point is negative, so PM30's served forecast scores
-slightly better than C30's, and the interval includes zero. The verdict reports this separately
-from the step gate, as the pre-registered rules require.
+slightly better than C30's, and the interval includes zero. This page reports the skill result
+separately from the step gate, as the pre-registered rules require.
 
 | Arm | Seeds | Daylight CRPS | MAE of the median | q05-q95 coverage | Above q99 | Below q01 | Skill vs climatology |
 |---|---|---|---|---|---|---|---|
@@ -474,7 +474,7 @@ scores are over 434,600 daylight rows with valid times from 2025-11-01 to before
 | PM30 - IX30 | CRPS | -0.0033 | [-0.0245, +0.0169] | two-sided 95% |
 
 The placebo interval includes zero, so rule (b) does not fire. The PMw10 - C30 interval excludes
-zero on the better side for PMw10, which has ten seeds. PM30 - PMw10 includes zero overall, and its
+zero on the better side for PMw10, which has 10 seeds. PM30 - PMw10 includes zero overall, and its
 days 4 to 7 band is +0.0297 with a 95% interval of [+0.0003, +0.0627].
 
 **The five secondary contrasts, PM30 minus C30, each stay clear of their scaled margins.** The
@@ -492,21 +492,21 @@ changes `supported` to `partly supported` on the post hoc reading.
 **The intervals for day 1 and days 2 to 3 exclude zero on the side of PM30.** The intervals for
 days 4 to 7 and days 8 to 14 include zero.
 
-**The power table held.** The standard deviation of single-seed CRPS over seeds is 0.0328 for PM30,
-0.0314 for C30, 0.0261 for PMw10 (ten seeds), and 0.0407 for IX30. The standard error of the
-deciding contrast's resamples is 0.0085 against 0.0112 projected, so the deciding interval is
-narrower than the plan expected.
+**The plan's power table, which projected the width of the deciding interval, held.** The standard
+deviation of single-seed CRPS over seeds is 0.0328 for PM30, 0.0314 for C30, 0.0261 for PMw10 (10
+seeds), and 0.0407 for IX30. The standard error of the deciding contrast's resamples is 0.0085
+against 0.0112 projected, so the deciding interval is narrower than the plan expected.
 
 ## Wind result
 
 **The wind verdict is `supported (e)`: smoothing the wind components removes the corners, and the
 experiment excludes a loss of CRPS of 0.03 points of capacity or more.** The corner gate and the
-one-sided step check pass in all six cells, so rule (a) does not fire. The placebo interval
-includes zero, so rule (b) does not fire. The upper end of the deciding interval, +0.0047, is below
-M = 0.03, so rule (e) gives `supported`, and no secondary contrast has a lower end at or above its
-scaled margin, so the verdict is not `partly supported`. The scorer prints the same outcome for
-rules (c) to (e) alone. All wind scores are over 464,982 half-hours with valid times from
-2025-11-01 to before 2026-07-01, on experiment 210's idle mask.
+one-sided step check pass in all six cells, so rule (a) does not fire. The placebo interval includes
+zero, so rule (b) does not fire. The upper end of the deciding interval, +0.0047, is below M = 0.03,
+so rule (e) gives `supported`. No secondary contrast has a lower end at or above its scaled margin,
+so the verdict is not `partly supported`. The scorer prints the same outcome for rules (c) to (e)
+alone. All wind scores are over 464,982 half-hours with valid times from 2025-11-01 to before
+2026-07-01, on experiment 210's idle mask.
 
 | Arm | Seeds | CRPS | MAE of the median | q05-q95 coverage | Above q99 | Below q01 | Skill vs climatology |
 |---|---|---|---|---|---|---|---|
@@ -537,10 +537,10 @@ for WC20.
 
 ### The corner gate passes in all six cells
 
-**WS20's corner excess at the stamps is 7% to 18% of WC20's in the 3-hourly regime, and every cell passes
-both parts of the corner gate.** K is the change of slope of the forecast across a knot, in points
-of capacity. Ef_K_edge is K at the edge clock times minus K at the control clock times. A cell
-passes when WS20's Ef_K_edge is at most 25% of WC20's plus a floor of 0.100, and WS20's largest
+**WS20's corner excess at the stamps is 7% to 18% of WC20's in the 3-hourly regime, and every cell
+passes both parts of the corner gate.** K is the change of slope of the forecast across a knot, in
+points of capacity. Ef_K_edge is K at the edge clock times minus K at the control clock times. A
+cell passes when WS20's Ef_K_edge is at most 25% of WC20's plus a floor of 0.100, and WS20's largest
 Ef_K at one stamp is at most 25% of WC20's largest plus the floor. The limits in the table are
 computed from the printed figures.
 
@@ -584,9 +584,9 @@ that the mean squared jump at the edge clock times is below the mean at the cont
 **The paired jump gives positive R_delta values of +0.049 to +0.938, which gate nothing, because H
 counts every corner that WS20 removes as a step.** The scorer prints the paired form beside the
 gate: R_delta of WS20 minus WC20 is +0.314, +0.049, +0.639, +0.419, +0.938, and +0.702 in the order
-of the table above, each with an interval that excludes zero. The smoke test showed this
-behaviour, and the plan gated on the one-sided check instead. A reader who applies the
-solar paired gate to the wind arms would call WS20 a failure.
+of the table above, each with an interval that excludes zero. The smoke test showed this behaviour,
+and the plan gated on the one-sided check instead. A reader who applies the solar paired gate to the
+wind arms would call WS20 a failure.
 
 **Prediction (11) is met in part.** In the 3-hourly regime at q50, WS20's 2K/L is 0.63, below 1, but
 its edge share is 12.3%, not below 10%. Prediction (6) is also met in part: WS20's Ef_K_edge at q50
@@ -594,7 +594,7 @@ in the 3-hourly regime is 0.124, not below 0.1, although the verdict and the CRP
 
 ## Seed-count curve
 
-**The pre-registered rule recommends twenty seeds for every arm, because the gain from 5 to 20
+**The pre-registered rule recommends 20 seeds for every arm, because the gain from 5 to 20
 seeds has an interval that excludes zero on the better side.** The point for each k is the mean
 CRPS of the served k-seed forecast over 20 random subsets of the arm's seeds, in points of
 capacity. The scorer prints the curve of PM30, C30, WS20, and WC20 (500 draws each).
@@ -621,13 +621,12 @@ two-sided 95% interval.
 | 20 to 30 | +0.0003 [-0.0016, +0.0021] | -0.0007 [-0.0028, +0.0012] | | |
 | 5 to 20 | +0.0116 [+0.0057, +0.0184] | +0.0106 [+0.0049, +0.0181] | +0.0043 [+0.0019, +0.0067] | +0.0033 [+0.0002, +0.0064] |
 
-**Prediction (7) is not matched.** The prediction was a gain from 5 to 20 seeds under 0.01 points
-of capacity, with an interval that includes zero, and a recommendation of 3 or 5 seeds. The wind
-gains are under 0.01 but their intervals exclude zero, and the solar gains are over 0.01 for
-both solar arms.
-The scorer prints the recommendation 20 for all four arms. The pre-registered plan also called for
-R_edge and Ef_K_edge at each k; the scorer does not print them, so this page does not report them.
-The curve is for CRPS only, and it says nothing about whether the corners and steps depend on
+**Prediction (7) is not matched.** The prediction was a gain from 5 to 20 seeds under 0.01 points of
+capacity, with an interval that includes zero, and a recommendation of 3 or 5 seeds. The wind gains
+are under 0.01 but their intervals exclude zero, and the solar gains are over 0.01 for both solar
+arms. The scorer prints the recommendation 20 for all four arms. The pre-registered plan also called
+for R_edge and Ef_K_edge at each k; the scorer does not print them, so this page does not report
+them. The curve is for CRPS only, and it says nothing about whether the corners and steps depend on
 the seed count.
 
 ## Figures
@@ -636,8 +635,8 @@ the seed count.
 generator.** Every chart follows the anonymisation rules of the plan's example-plot section: farm
 letters only, power as a fraction of capacity, hours of the day or days after the origin on the x
 axis, and no calendar date in a title, a caption, or a file name. The page shows seven charts in
-line and links the other 88. The charts are drawn by `e00745_charts.py`, `e00745_charts_more.py`, and
-`e00745_example_plots.py`.
+line and links the other 88. The charts are drawn by `e00745_charts.py`, `e00745_charts_more.py`,
+and `e00745_example_plots.py`.
 
 ### Training and validation losses
 
@@ -649,9 +648,9 @@ is the epoch with the lowest stopping-window loss. The wind training loss falls 
 while the stopping-window loss rises after the first epoch, in both arms alike. The levels of loss
 do not compare between arms in the solar chart: arm PM30 sets its daylight flag per half-hour and
 trains on 1,326,615 rows with a stopping window of 185,166 rows, while the other three arms set it
-per window and train on 1,758,589 rows with 251,346 stopping rows (the stored fit histories), and
-PM30's curves lie about 0.5 above theirs. Each chart shows one seed of one refit, and the fit
-histories of all the other seeds are stored beside the models.
+per window and train on 1,758,589 rows with 251,346 stopping rows (the stored fit histories). PM30's
+curves lie about 0.5 above theirs. Each chart shows one seed of one refit, and the fit histories of
+all the other seeds are stored beside the models.
 
 ![Solar losses](charts/solar/losses.svg)
 
@@ -742,8 +741,8 @@ Two origins give 12 charts: the five stored backtests and arm IX, each on the or
 | Slot | Origin | Forecast | Chart |
 |---|---|---|---|
 | E1 | A | Primary neural network v1 (experiment 677 step 5w, monthly, 3-seed mean) | [chart](charts/trajectories/e1_origin_A.svg) |
-| E2 | A | BSP lag network (experiment 669) | [chart](charts/trajectories/e2_origin_A.svg) |
-| E3 | A | GSP lag network (experiment 669) | [chart](charts/trajectories/e3_origin_A.svg) |
+| E2 | A | Bulk supply point (BSP) lag network (experiment 669) | [chart](charts/trajectories/e2_origin_A.svg) |
+| E3 | A | Grid supply point (GSP) lag network (experiment 669) | [chart](charts/trajectories/e3_origin_A.svg) |
 | E4 | A | Wind network S (experiment 666) | [chart](charts/trajectories/e4_origin_A.svg) |
 | E5 | A | Solar network PLP (experiment 666) | [chart](charts/trajectories/e5_origin_A.svg) |
 | E6 | A | Solar network PLP, arm IX (experiment 742) | [chart](charts/trajectories/e6_origin_A.svg) |
@@ -772,14 +771,14 @@ repeats each prediction in short form.
 | 6 | Wind: WS20 - WC20 about 0.00 (range -0.03 to +0.02), Ef_K at q50, 3-hourly, falls from about 0.56 to below 0.1, step excess below the visibility floor, `supported` | -0.0007; Ef_K_edge 0.124 against 0.908 for WC20; WS20's R_edge is negative in every cell; `supported` | Partly matched |
 | 7 | Seed count: gain from 5 to 20 seeds under 0.01, interval includes zero, recommend 3 or 5 | Solar +0.0116 (PM30) and +0.0106 (C30); wind +0.0043 (WS20) and +0.0033 (WC20); every interval excludes zero; recommendation 20 | Not matched |
 | 8 | PM30's q50 3-hourly edge R is about 0.9 to 1.2, against about 6.5 for C30, and fails the 10% form in at least one q50 cell | 1.082 against 6.465, and the 10% form fails in both q50 cells | Matched |
-| 9 | A truly unchanged solar forecast comes out `supported` with probability about 0.78 at twenty seeds and 0.85 at thirty | A probability, not settled by one run | Not testable |
+| 9 | A truly unchanged solar forecast comes out `supported` with probability about 0.78 at 20 seeds and 0.85 at 30 | A probability, not settled by one run | Not testable |
 | 10 | PM30 passes the paired gate in all six cells, with its edge R within 0.2 of arm IX's | Three of six cells fail | Not matched |
 | 11 | Wind: WS20's 2K/L at q50 3-hourly falls from about 2.5 to below 1, and the share of bending knots from about 34% to below 10% | 2K/L 0.63 against 2.47; edge share 12.3% against 81.2% | Partly matched |
 | 12 | PM30 fails the paired gate in at least one cell, with an R_delta of about 0.9 to 1.0 at q50 | Fails in three cells; the q50 3-hourly R_delta is 0.396 | Partly matched |
-| 13 | With the placebo rule folded in, a truly unchanged forecast comes out `supported` with probability about 0.81 (solar, thirty seeds) and 0.76 (wind, twenty) | A probability, not settled by one run | Not testable |
+| 13 | With the placebo rule folded in, a truly unchanged forecast comes out `supported` with probability about 0.81 (solar, 30 seeds) and 0.76 (wind, 20) | A probability, not settled by one run | Not testable |
 | 14 | PM30 fails the paired gate in at least one cell from seed noise alone, with the matched seed term | The seed term changed (decisions 10 to 12) before any fit; with the final term PM30 fails three cells | Superseded |
 | 15 | WS20 passes the one-sided step check in all six cells | Passes in all six cells | Matched |
-| 16 | PM30 passes in at least five of six cells, and the thirty-seed term is about 0.4 times the five-seed term, between about 0.25 and 0.9 | Three of six cells pass; the thirty-seed terms are 0.108 to 0.634 for R_delta and 0.271 to 0.344 for the edge mean | Not matched |
+| 16 | PM30 passes in at least five of six cells, and the 30-seed term is about 0.4 times the 5-seed term, between about 0.25 and 0.9 | Three of six cells pass; the 30-seed terms are 0.108 to 0.634 for R_delta and 0.271 to 0.344 for the edge mean | Not matched |
 
 **Prediction (12) is right about the direction and wrong about the size.** The prediction named an
 R_delta of about 0.9 to 1.0 at q50. The observed q50 3-hourly R_delta is 0.396 against a floor of
@@ -801,21 +800,21 @@ that gives a number comes from `score_solar_report.txt` or `score_wind_report.tx
   CRPS contrast of -0.0007, so both point to WS20 doing no worse.
 - **Which audit triggers fired.** An audit is requested, because trigger 2 fired. Trigger 1 (a
   control fails) did not fire: the solar positive control fails every cell as pre-registered, and
-  both placebo intervals include zero. Trigger 2 (a result contradicts its own prediction)
-  fires for predictions (2), (5), (10), and (16), which are about the solar step gate and verdict,
-  and the session has not tested an explanation of the three failing cells beyond the attribution,
-  which attributes none of them. Predictions (7), (6), and (11) also missed in whole or in part, in
-  the seed-count curve and the wind sizes, and the audit may take them with the rest. Trigger 3
-  (the CRPS and MAE contrasts point in different directions) did not fire, because the MAE and CRPS
+  both placebo intervals include zero. Trigger 2 (a result contradicts its own prediction) fires for
+  predictions (2), (5), (10), and (16), which are about the solar step gate and verdict, and the
+  session has not tested an explanation of the three failing cells beyond the attribution, which
+  attributes none of them. Predictions (7), (6), and (11) also missed in whole or in part, in the
+  seed-count curve and the wind sizes, and the audit may take them with the rest. Trigger 3 (the
+  CRPS and MAE contrasts point in different directions) did not fire, because the MAE and CRPS
   points have the same sign in every pair above. Trigger 5 (a nested arm beats the arm that contains
   it) does not apply: PMw10 differs from PM30 in its daylight rule and is not nested in it, and the
   PMw10 - C30 and PM30 - PMw10 contrasts are post hoc. Trigger 4 (leaving one farm out flips a
   contrast) was not checked: the leave-one-farm-out run of PM30 - C30 and of the gate is not
   computed. Trigger 6 (an interval more than twice as wide or less than half as wide as the sister
-  experiment's) was not checked either; the solar contrast's interval is narrower than experiment
-  742's by design, because it has thirty seeds per arm against three. Trigger 7 (a later design
-  depends on the headline) was not assessed. The audit brief should cover triggers 4, 6, and 7, and
-  the unexplained disagreement between phase S2 and the scored fits.
+  experiment's) was not checked either. The solar contrast's interval is narrower than experiment
+  742's by design, because each solar arm here has 30 seeds against experiment 742's 3. Trigger 7 (a
+  later design depends on the headline) was not assessed. The audit brief should cover triggers 4,
+  6, and 7, and the unexplained disagreement between phase S2 and the scored fits.
 - **Cube and export agree.** The scorer prints the cube's served CRPS beside the export's for each
   of the six arms, and the two agree to six decimals.
 - **Run log.** `run_all.log` and `time_log.csv` hold the run: 400 solar fits (C30 taking 4,473 s,
