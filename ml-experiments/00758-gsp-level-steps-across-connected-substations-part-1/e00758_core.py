@@ -290,14 +290,15 @@ def windowed_peak(
         radius: Days either side.
 
     Returns:
-        (value, day index); value is NaN if no valid `S` falls in the window.
+        (value, day index). The value is sign-adjusted, so a move in the step's direction is
+        positive, and NaN if no valid `S` falls in the window.
     """
     lo, hi = max(0, day - radius), min(len(s), day + radius + 1)
     seg = sign * s[lo:hi]
     if not np.isfinite(seg).any():
         return float("nan"), day
     k = int(np.nanargmax(seg))
-    return float(sign * seg[k]), lo + k
+    return float(seg[k]), lo + k
 
 
 def persistence(*, level: np.ndarray, day: int, window: int, s_value: float) -> float:
