@@ -40,6 +40,8 @@ SMOKE=()
 if [ "$PHASE_NAME" = "P1" ]; then
   export E766_ROOT="$R/.claude/scratch/e766_smoke"
   SMOKE=(--smoke)
+elif [ "$PHASE_NAME" = "P0" ]; then
+  export E766_ROOT="$R/.claude/scratch/e766_import"
 else
   unset E766_ROOT
 fi

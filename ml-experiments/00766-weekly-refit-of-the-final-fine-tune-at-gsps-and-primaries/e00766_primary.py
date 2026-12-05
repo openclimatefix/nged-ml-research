@@ -45,6 +45,7 @@ Exit codes: see `e00766_common`.
 """
 
 import argparse
+import importlib
 import itertools
 import json
 import os
@@ -529,7 +530,9 @@ def cmd_import_check(*, e: Any, env: dict[str, str], seeds: list[int], device: s
     """Check every attribute this experiment takes from the Primary chain's modules."""
     _ = (env, seeds, device)
     wanted = {**mine.FROM_CLOSURE, **mine.FROM_PRIMARY}
-    missing = mine.missing_attributes(modules=dict(sys.modules), wanted=wanted)
+    # The scorer and the training patch load some of these modules later, so import each one here.
+    modules = {name: importlib.import_module(name) for name in wanted}
+    missing = mine.missing_attributes(modules=modules, wanted=wanted)
     if missing:
         msg = f"imported attributes are missing: {missing}"
         raise mine.IsolationError(msg)
@@ -590,6 +593,8 @@ def run(*, args: argparse.Namespace) -> None:
         "--seeds",
         *seeds,
     ]
+    # The k1 script writes `checks_fit.json` here after the command, so the folder must exist.
+    (root / "arms" / ARM_NAME).mkdir(parents=True, exist_ok=True)
     runpy.run_path(str(script), run_name="__main__")
     mine.require_dependencies()  # a module that the k1 script imported must be pinned too
 
