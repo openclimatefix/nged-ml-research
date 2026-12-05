@@ -4,7 +4,6 @@ Run after `e00758_run`. Writes SVG files under the experiment's figure folder in
 """
 
 import sys
-from datetime import timedelta
 from pathlib import Path
 
 import altair as alt
@@ -18,8 +17,9 @@ from studies.sources import ML_EXPERIMENTS_DATA_DIR, REPO_DATA_DIR
 SLUG = "00758-gsp-level-steps-across-connected-substations-part-1"
 OUT = ML_EXPERIMENTS_DATA_DIR / SLUG
 FIG = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("figures")
-HALF_SPAN = 14
-MAX_STEPS = 12
+GSP_HALF_SPAN = 56
+BSP_HALF_SPAN = 14
+MAX_STEPS = 6
 WIDTH = 640
 ROW_HEIGHT = 70
 
@@ -40,6 +40,7 @@ def step_chart(
         The vertically stacked chart.
     """
     d = int(st["day_idx"])
+    half_span = GSP_HALF_SPAN if st["kind"] == "GSP" else BSP_HALF_SPAN
     node = next(n for n in nodes if n.label == st["label"])
     gsp = next(n for n in nodes if n.kind == "GSP" and n.series == (node.gsp,))
     bsp = next(n for n in nodes if n.kind == "BSP" and n.gsp == node.gsp)
@@ -63,7 +64,7 @@ def step_chart(
             v = lv(n, kind)
             rows.extend(
                 {"day": days[i], "level": float(v[i]), "series": name}
-                for i in range(d - HALF_SPAN, d + HALF_SPAN)
+                for i in range(max(0, d - half_span), min(len(days), d + half_span))
                 if np.isfinite(v[i])
             )
         unit = "MVA" if n.mva else "MW"
@@ -85,7 +86,7 @@ def step_chart(
         rule = (
             alt.Chart(pl.DataFrame({"day": [days[d]]}))
             .mark_rule(color="#555555", strokeDash=[4, 3])
-            .encode(x="day:T")
+            .encode(x="day:T")  # ty: ignore[unresolved-attribute]
         )
         title = f"{n.label} ({unit})"
         panels.append(
@@ -95,11 +96,12 @@ def step_chart(
                 title=alt.TitleParams(title, anchor="start", fontSize=11),
             )
         )
-    return alt.vconcat(*panels).properties(
+    return alt.vconcat(*panels).properties(  # ty: ignore[invalid-return-type]
         title=alt.TitleParams(
             [
                 f"{st['label']}: step of {st['size']:+.1f} MW on {st['day']} (dashed line)",
-                "Daily mean power over 28 days; positive is import. Whole-day and night means.",
+                f"Daily mean power over {2 * half_span} days; positive is import.",
+                "Blue: whole-day mean. Orange: mean of the 00:00 to 05:00 UTC half-hours.",
             ],
             anchor="start",
             fontSize=12,
@@ -126,60 +128,91 @@ def main() -> None:
     ta = pl.read_csv(OUT / "tier_a_steps.csv", try_parse_dates=True)
     tb = pl.read_csv(OUT / "tier_b_steps.csv", try_parse_dates=True)
     large = ta.filter(pl.col("large")).sort(pl.col("size").abs(), descending=True)
-    for k, st in enumerate(large.head(2 * MAX_STEPS).iter_rows(named=True)):
+    for k, st in enumerate(large.head(MAX_STEPS).iter_rows(named=True)):
         chart = step_chart(st=st, nodes=nodes, levels=levels, days=days, col=col)
         chart.save(str(FIG / f"gsp_step_{k + 1:02d}.svg"))
     big_b = tb.filter(pl.col("large")).sort(pl.col("size").abs(), descending=True)
     for k, st in enumerate(big_b.head(MAX_STEPS).iter_rows(named=True)):
         chart = step_chart(st=st, nodes=nodes, levels=levels, days=days, col=col)
         chart.save(str(FIG / f"bsp_step_{k + 1:02d}.svg"))
-    null = pl.read_csv(OUT / "null_tier_a.csv")
-    if null.height and ta.height:
-        counts = pl.read_csv(OUT / "real_tier_a_counts.csv").row(0, named=True)
-        real = {
-            "BSP steps the same way": counts["bsp"],
-            "At least one MW Primary steps the same way": counts["primary_any"],
-            "Mirror at the other GSP": counts["mirror"],
-        }
-        cols = {
-            "BSP steps the same way": "bsp",
-            "At least one MW Primary steps the same way": "primary_any",
-            "Mirror at the other GSP": "mirror",
-        }
-        panels = []
-        for name, c in cols.items():
-            hist = (
-                alt.Chart(null.select(pl.col(c).alias("matches")))
-                .mark_bar(color=DATA_BLUE)
-                .encode(
-                    x=alt.X(
-                        "matches:Q",
-                        bin=alt.Bin(step=1),
-                        title="Steps matched (of the large GSP steps with data)",
-                    ),
-                    y=alt.Y("count()", title="Circular shifts"),
-                )
-            )
-            mark = (
-                alt.Chart(pl.DataFrame({"m": [real[name]]}))
-                .mark_rule(color=BRAND_ORANGE, size=3)
-                .encode(x="m:Q")
-            )
-            panels.append(
-                (hist + mark).properties(
-                    width=WIDTH, height=90, title=alt.TitleParams(name, anchor="start", fontSize=11)
-                )
-            )
-        alt.vconcat(*panels).properties(
-            title=alt.TitleParams(
+    panels = []
+    specs = [
+        (
+            "null_tier_a.csv",
+            "real_tier_a_counts.csv",
+            "bsp",
+            "n_bsp",
+            "Tier A: large GSP steps that the BSP below also shows",
+        ),
+        (
+            "null_tier_a.csv",
+            "real_tier_a_counts.csv",
+            "primary_any",
+            "n_bsp",
+            "Tier A: large GSP steps that at least one MW Primary also shows",
+        ),
+        (
+            "null_tier_a.csv",
+            "real_tier_a_counts.csv",
+            "mirror",
+            "n_mirror",
+            "Tier A: large GSP steps mirrored at the other GSP (testable steps)",
+        ),
+        (
+            "null_tier_b.csv",
+            "real_tier_b_counts.csv",
+            "primary_any",
+            "n",
+            "Tier B: BSP steps that at least one MW Primary below the BSP also shows",
+        ),
+        (
+            "null_tier_b.csv",
+            "real_tier_b_counts.csv",
+            "gsp_z2",
+            "n",
+            "Tier B: BSP steps that the GSP follows by at least 2 spreads",
+        ),
+    ]
+    for null_file, real_file, col_name, den, title in specs:
+        null = pl.read_csv(OUT / null_file)
+        real = pl.read_csv(OUT / real_file).row(0, named=True)
+        counts = null.group_by(col_name).len().rename({col_name: "matches", "len": "shifts"})
+        counts = counts.with_columns((pl.col("matches") == real[col_name]).alias("real"))
+        if real[col_name] not in counts["matches"].to_list():
+            counts = pl.concat(
                 [
-                    "GSP steps matched: real count (orange line), 1,000 circular shifts (blue bars)",
-                ],
-                anchor="start",
-                fontSize=12,
+                    counts,
+                    pl.DataFrame(
+                        {"matches": [real[col_name]], "shifts": [0], "real": [True]},
+                        schema=counts.schema,
+                    ),
+                ]
             )
-        ).save(str(FIG / "null_histogram.svg"))
-    _ = timedelta
+        bars = (
+            alt.Chart(counts)
+            .mark_bar()
+            .encode(  # ty: ignore[unresolved-attribute]
+                x=alt.X("matches:O", title=f"Steps matched, of {real[den]}", sort="ascending"),
+                y=alt.Y("shifts:Q", title="Circular shifts (of 1,000)"),
+                color=alt.Color(
+                    "real:N",
+                    scale=alt.Scale(domain=[False, True], range=[DATA_BLUE, BRAND_ORANGE]),
+                    legend=None,
+                ),
+            )
+        )
+        panels.append(
+            bars.properties(
+                width=WIDTH, height=80, title=alt.TitleParams(title, anchor="start", fontSize=11)
+            )
+        )
+    alt.vconcat(*panels).properties(
+        title=alt.TitleParams(
+            "Blue: how often a circular shift gives each count. Orange: the real count.",
+            anchor="start",
+            fontSize=12,
+        )
+    ).save(str(FIG / "null_histogram.svg"))
 
 
 if __name__ == "__main__":

@@ -1,3 +1,4 @@
+# ruff: noqa: B023
 """Experiment 758: detect the GSP steps (tier A) and the substation steps (tier B), and match them.
 
 Run with `DATA_PATH_INTERNAL` set. Writes small tables under
@@ -239,6 +240,7 @@ def main() -> None:  # noqa: PLR0912, PLR0915
             np.isfinite(ov) and ov >= thr[onode.label] and 0.5 * abs(size) <= ov <= 1.5 * abs(size)
         )
         r["mirror_data"] = has_data(onode.label, d, GSP_WINDOW)
+        r["mirror_testable"] = bool(thr[onode.label] <= 1.5 * abs(size))
         return r
 
     # ---- Tier A ----
@@ -256,6 +258,10 @@ def main() -> None:  # noqa: PLR0912, PLR0915
     ta = pl.DataFrame(tier_a, infer_schema_length=None) if tier_a else pl.DataFrame()
     ta.write_csv(OUT / "tier_a_steps.csv")
     print("tier A", ta.height, ta.filter(pl.col("large")).height if ta.height else 0, flush=True)
+
+    def _v(p: core.Node, d: int, sign: float) -> float:
+        v, _ = peak_at(p.label, d, sign, SUB_WINDOW)
+        return v if np.isfinite(v) else -np.inf
 
     # ---- Tier B ----
     tier_b = []
@@ -275,6 +281,7 @@ def main() -> None:  # noqa: PLR0912, PLR0915
             st["gsp_z7"] = float(sign * sg / spread[(gnode.label, SUB_WINDOW)])
             st["gsp_s7"] = float(sg)
             other_bsp = next(b for b in nodes if b.kind == "BSP" and b.gsp != g)
+            ob_g = other_bsp.gsp
             ov, _ = core.windowed_peak(
                 s=stat[(other_bsp.label, "day", SUB_WINDOW)], day=d, sign=-sign
             )
@@ -289,6 +296,10 @@ def main() -> None:  # noqa: PLR0912, PLR0915
             mwv = sorted(
                 (v for p, v, _ in prim if np.isfinite(v) and not p.mva and v >= thr[p.label]),
                 reverse=True,
+            )
+            other_prims = [p for p in primaries[ob_g] if not p.mva]
+            st["other_bsp_primaries_same"] = sum(
+                1 for p in other_prims if _v(p, d, sign) >= thr[p.label]
             )
             st["n_primaries_same"] = len(mwv)
             st["primary_top1_pct"] = 100 * sum(mwv[:1]) / abs(st["size"])
@@ -314,7 +325,9 @@ def main() -> None:  # noqa: PLR0912, PLR0915
                 shifted[key] = np.roll(stat[key], int(off))
             counts = {"bsp": 0, "primary_any": 0, "mirror": 0, "n_bsp": 0, "n_mirror": 0}
             for st in ta.filter(
-                pl.col("large") & ~pl.col("reverted") & (pl.col("bsp_data") | pl.col("mirror_data"))
+                pl.col("large")
+                & ~pl.col("reverted")
+                & (pl.col("bsp_data") | (pl.col("mirror_data") & pl.col("mirror_testable")))
             ).iter_rows(named=True):
                 g = 27 if st["label"].startswith("Walpole") else 28
                 d, sign = st["day_idx"], float(np.sign(st["size"]))
@@ -337,7 +350,7 @@ def main() -> None:  # noqa: PLR0912, PLR0915
                         )
                     )
                     counts["n_bsp"] += 1
-                if st["mirror_data"]:
+                if st["mirror_data"] and st["mirror_testable"]:
                     other = gsp_node[next(x for x in core.GSP_IDS if x != g)]
                     ov, _ = core.windowed_peak(
                         s=shifted[(other.label, "day", GSP_WINDOW)], day=d, sign=-sign
@@ -359,9 +372,13 @@ def main() -> None:  # noqa: PLR0912, PLR0915
                     "primary_any": int(
                         (eligible.filter(pl.col("bsp_data"))["n_primaries_step"] > 0).sum()
                     ),
-                    "mirror": int(eligible.filter(pl.col("mirror_data"))["mirror"].sum()),
+                    "mirror": int(
+                        eligible.filter(pl.col("mirror_data") & pl.col("mirror_testable"))[
+                            "mirror"
+                        ].sum()
+                    ),
                     "n_bsp": int(eligible["bsp_data"].sum()),
-                    "n_mirror": int(eligible["mirror_data"].sum()),
+                    "n_mirror": int((eligible["mirror_data"] & eligible["mirror_testable"]).sum()),
                 }
             ]
         ).write_csv(OUT / "real_tier_a_counts.csv")
@@ -401,6 +418,7 @@ def main() -> None:  # noqa: PLR0912, PLR0915
         "gsp_z2": int((tb["gsp_z7"] >= 2).sum()),
         "primary_any": int((tb["n_primaries_same"] > 0).sum()),
         "mirror_bsp": int(tb["mirror_bsp"].sum()),
+        "other_bsp_primaries": int((tb["other_bsp_primaries_same"] > 0).sum()),
         "n": tb.height,
     }
     pl.DataFrame([tb_real]).write_csv(OUT / "real_tier_b_counts.csv")
@@ -463,31 +481,32 @@ def main() -> None:  # noqa: PLR0912, PLR0915
             (_p(p, d, sign) for p in primaries[g] if not p.mva and _p(p, d, sign) >= thr[p.label]),
             default=-np.inf,
         )
-        if st["reverted"]:
-            cls = "outage" if zero_near else "temporary"
-        elif near_repair or zero_near or no_data:
-            cls = "artefact"
-        elif (st["mirror"] or paired_primaries(g, d, sign) or hits > 0) and constant:
-            cls = "switching"
-        elif (
-            np.isfinite(best_primary)
-            and np.isfinite(st["bsp_peak"])
-            and best_primary >= 0.5 * st["bsp_peak"]
-            and (not np.isfinite(back) or back >= 0.5)
-        ):
-            cls = "genuine"
-        else:
-            cls = "unexplained"
-        genuine_ok = (
-            np.isfinite(best_primary)
-            and np.isfinite(st["bsp_peak"])
+        pair_ok = paired_primaries(g, d, sign)
+        bsp_stepped = bool(st["bsp_steps"])
+        genuine_ok = bool(
+            bsp_stepped
+            and np.isfinite(best_primary)
             and best_primary >= 0.5 * st["bsp_peak"]
             and (not np.isfinite(back) or back >= 0.5)
         )
-        if cls == "switching" and not (st["mirror"] or paired_primaries(g, d, sign)):
-            cls_posthoc = "genuine" if genuine_ok else "unexplained"
-        else:
-            cls_posthoc = cls
+
+        def classify(*, posthoc: bool) -> str:
+            """Apply the cues in the plan's order; the post hoc variant drops the log cue."""
+            if posthoc and st["reverted"]:
+                return "outage" if zero_near else "temporary"
+            if near_repair or zero_near or no_data:
+                return "artefact"
+            if st["reverted"] and zero_near:
+                return "outage"
+            use_log = hits > 0 and not posthoc
+            if (st["mirror"] or pair_ok or use_log) and constant:
+                return "switching"
+            if genuine_ok:
+                return "genuine"
+            return "unexplained"
+
+        cls = classify(posthoc=False)
+        cls_posthoc = classify(posthoc=True)
         classes.append(
             {
                 "label": st["label"],
