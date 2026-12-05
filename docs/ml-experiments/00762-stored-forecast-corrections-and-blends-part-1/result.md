@@ -40,8 +40,8 @@ prediction: >-
   series 28, all leads, is -0.04 (-0.12 to +0.03), and the weight on M1-st is at least 0.2 in most
   folds (no collapse), because arm R and the MSA differ in architecture and in lag input. Test 3
   (a pilot, not counted): the cold-night widening lowers pooled six-Primary cold-night CRPS by 0.05
-  to 0.15 points and leaves all-row CRPS within +0.02. Test 4 (D1): the previous-day blend lowers CRPS at lead days 7 to 13 by 0.02 to
-  0.06 at series 28, which may not clear the 0.05 threshold, and the median absolute change of the
+  to 0.15 points and leaves all-row CRPS within +0.02. Test 4 (D1): the previous-day blend lowers CRPS at lead days 7 to 13 by 0.02
+  to 0.06 at series 28, which may not clear the 0.05 threshold, and the median absolute change of the
   q50 between consecutive issues falls by at least 25%. Any claim can fail. The readings "small
   gain" or "no gain" are the likeliest for E1 and D1, because 10 seeds already remove 0.036 to
   0.046 points of noise (experiment 750). The likeliest failures are test 3 (only
