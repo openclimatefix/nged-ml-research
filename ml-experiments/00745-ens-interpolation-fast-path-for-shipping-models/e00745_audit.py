@@ -571,19 +571,19 @@ def item2(lines: list[str]) -> None:
     emit(lines, "")
     emit(lines, "Order by own R_edge (largest = steps most), per cell:")
     for key in own["C30"]:
-        order = sorted(("C30", "IX30", "PMw10", "PM30"), key=lambda a: -own[a][key]["R_delta_edge"])
+        order = sorted(("C30", "IX30", "PMw10", "PM30"), key=lambda a: -own[a][key]["R_delta_edge"])  # ty: ignore[unsupported-operator]
         emit(
             lines, f"{key}: " + " > ".join(f"{a} {own[a][key]['R_delta_edge']:+.3f}" for a in order)
         )
     ix30 = {k: v["R_delta_edge"] for k, v in own["IX30"].items()}
     pm30 = {k: v["R_delta_edge"] for k, v in own["PM30"].items()}
-    more = [k for k in ix30 if pm30[k] > ix30[k]]
+    more = [k for k in ix30 if pm30[k] > ix30[k]]  # ty: ignore[unsupported-operator]
     emit(
         lines,
         f"FINDING 2: IX30's own R_edge {', '.join(f'{k} {v:+.3f}' for k, v in ix30.items())}; PM30 steps more "
         f"than IX30 on its own R_edge in {len(more)} of 6 cells ({', '.join(more) or 'none'}). Page's PM30 values "
         "(+0.540, +0.505, +1.082, +1.007, -0.701, -1.224 in the 3h/6h order q05 q50 q95 as printed) "
-        f"{'unchanged' if abs(pm30['q05 3h'] - 0.540) < 5e-4 else 'CHANGED'}.",
+        f"{'unchanged' if abs(pm30['q05 3h'] - 0.540) < 5e-4 else 'CHANGED'}.",  # ty: ignore[unsupported-operator]
     )
 
 
@@ -738,7 +738,7 @@ def item3(lines: list[str]) -> None:
             emit(
                 lines,
                 f"   {key}: R_delta {c['R_delta_edge']:+.3f} [{c['R_delta_edge_lo']:+.3f}, {c['R_delta_edge_hi']:+.3f}], "
-                f"edge means {', '.join(f'{m // 60:02d}h {v:+.3f}' for m, v in zip(c['edge_minutes'], c['edge_mean_dH'], strict=True))}",
+                f"edge means {', '.join(f'{m // 60:02d}h {v:+.3f}' for m, v in zip(c['edge_minutes'], c['edge_mean_dH'], strict=True))}",  # ty: ignore[invalid-argument-type]
             )
     s2_q05 = table[("IX3_PM", "IX stored")]["q05 3h"]["R_delta_edge"]
     sc_q05 = table[("PM30", "IX30")]["q05 3h"]["R_delta_edge"]
@@ -889,8 +889,8 @@ def item4(lines: list[str]) -> None:
             seed_terms=terms,
         )
         for key, c in rep.items():
-            d_r = c["R_delta_edge"] - full[key]["R_delta_edge"]
-            d_e = c["largest_abs_edge_mean_dH"] - full[key]["largest_abs_edge_mean_dH"]
+            d_r = c["R_delta_edge"] - full[key]["R_delta_edge"]  # ty: ignore[unsupported-operator]
+            d_e = c["largest_abs_edge_mean_dH"] - full[key]["largest_abs_edge_mean_dH"]  # ty: ignore[unsupported-operator]
             flipped = c["passes"] != full[key]["passes"]
             changes.append((abs(d_r), labels[int(t)], key, d_r, d_e, flipped, c["passes"]))
             emit(
@@ -1128,7 +1128,7 @@ def item7(lines: list[str]) -> None:
     train: dict[str, pl.DataFrame] = {}
     for arm, (inputs, column) in arms.items():
         frame = sfit.load_rows(
-            inputs=paths.solar_inputs_dir(inputs=inputs),
+            inputs=paths.solar_inputs_dir(inputs=inputs),  # ty: ignore[invalid-argument-type]
             sites=names,
             daylight=column,
             init_from=None,
@@ -1169,7 +1169,8 @@ def item7(lines: list[str]) -> None:
     )
     for arm, (inputs, column) in arms.items():
         flags = export.daylight_flags(
-            folder=paths.solar_inputs_dir(inputs=inputs), column=column
+            folder=paths.solar_inputs_dir(inputs=inputs),  # ty: ignore[invalid-argument-type]
+            column=column,
         ).with_columns(pl.col("time_series_id").cast(pl.Int8))
         joined = rows.select("time_series_id", "nwp_init_time", "valid_time").join(
             flags.rename({"daylight": "flag"}),
@@ -1223,7 +1224,7 @@ def kink_numbers(
                 generator=gate.generator_for(f"audit {name} {band} {regime}"),
             )
             s = kinks.summarise(profile=profile)
-            out[f"{band} {regime}"] = (float(s["Ef_R_edge"]), float(s["Ef_K_edge"]))
+            out[f"{band} {regime}"] = (float(s["Ef_R_edge"]), float(s["Ef_K_edge"]))  # ty: ignore[invalid-argument-type]
     path.unlink()
     return out
 
