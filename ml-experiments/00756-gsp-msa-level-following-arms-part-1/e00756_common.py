@@ -537,8 +537,9 @@ def timing_projection(*, path: Path | None = None) -> dict[str, float]:
     """Project the total GPU-process-hours from the timing fold's seed 0 lines of the time log.
 
     A fit process builds the fold's data once (the fixed cost) and then fits or predicts every
-    seed of one arm and fold. The timing fold's seed-0 time therefore contains the fixed cost once, and phase A pays it once per arm and fold, not once per
-    seed. The fixed cost `F` of an arm is the duration of the smoke run's `smoke:<arm>-fit-<fold>`
+    seed of one arm and fold. The timing fold's seed-0 time therefore contains the fixed cost once,
+    and phase A pays it once per arm and fold, not once per seed. The fixed cost `F` of an arm is
+    the duration of the smoke run's `smoke:<arm>-fit-<fold>`
     and `smoke:<arm>-predict-<fold>` lines, which `import_smoke_hours` copies into the log. The
     smoke run's fixed cost understates the real one (the real fit also loads more rows), so the
     projection errs on the high side.
