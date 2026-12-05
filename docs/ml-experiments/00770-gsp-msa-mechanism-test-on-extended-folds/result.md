@@ -1,0 +1,165 @@
+---
+id: "00770"
+slug: gsp-msa-mechanism-test-on-extended-folds
+title: >-
+  On 20 monthly folds at the 2 grid supply points, does the axial-attention demand network gain from
+  training on injected persistent level steps because it learns to follow a level, and does it close
+  its gap to the production network when it reads power at the 3.5-hour delay?
+theme: production-reference-and-best-guess
+also_relevant_to:
+  - lagged-power-and-error-correction
+  - hierarchy-and-pooling
+status: planned
+kind: other
+size: >-
+  Anything else, not simple. (1) It stores about 1,000 fitted state files of the axial-attention
+  network, their forecasts at 13 levels, loss histories, and score tables, about 5 GB; (2) more than
+  one design defensibly tests the hypothesis (which placebo, how the history-only arm is built, how
+  the seam is stitched), so the plan fixes one of each and gives the reason; (3) it adapts experiment
+  756's code (about 9,000 lines) to a longer fold set and a longer ECMWF ensemble history, so its
+  callers cannot be named without searching; (4) it touches no serving path and no degradation rule;
+  (5) it changes no contract. Reviews, set by the manager's brief: an Opus review of the plan and the
+  code together, a second Opus review of the fixed code before the first long run, a smoke run, an
+  Opus results review, an Opus prose review, and an audit if a trigger fires.
+hypothesis: >-
+  Experiment 756's axial-attention demand network (the MSA), trained on persistent level steps that
+  shift the history and the target together (M1), scores better at series 28 (Bicker Fen 132kV) than
+  the same network trained on steps whose size and sign are drawn independently for the history and
+  the target (M1P, the placebo) and than the same network trained on steps in the history only (MH),
+  because M1 learns to carry a recent demand level forward, and not merely to tolerate steps. Separately,
+  the MSA with its newest power reading 3.5 hours old at the 09:00 UTC origin (M0f), as the production
+  network reads it, scores closer to arm R than experiment 756's MSA, whose newest reading is 24
+  hours old.
+prediction: >-
+  Written before any fit. At series 28, all leads, development valid times before 2026-07-01 (20
+  origin-month blocks, 2024-11 to 2026-06): N1 (M1 minus M1P) is below zero with an upper bound
+  below zero; N2 (M1 minus MH) is below zero with an upper bound below zero; N3 (M0f minus arm R)
+  has a point below +0.30 and may have an upper bound above zero. The prediction fails if either
+  of N1 and N2 has its point above zero. Experiment 756's D1 (M1 minus M0, -0.20 on 8 months) and
+  experiment 761's finding that a recalibration of M0 did not reproduce M1's gain suggest that M1's
+  gain is real, but 761's recalibration failed, so the likeliest verdict is `inconclusive`.
+decision_rule: >-
+  Three counted contrasts at series 28, all leads, valid times before 2026-07-01 (20 origin-month
+  blocks), each the 13-level CRPS (in points of effective capacity, negative is better) of the
+  first arm minus the second: N1 (M1 minus M1P, paired by seed), N2 (M1 minus MH, paired by seed),
+  N3 (M0f minus arm R, unpaired; arm R is experiment 760's 10-seed average, stitched forecasts of
+  MSA arms against unstitched arm R). Each interval is the point plus or minus z = 2.3940 (two-sided
+  98.33%, a Bonferroni correction over 3 contrasts) times the square root of the data variance (a
+  month-block bootstrap of the per-row contrast, 20,000 resamples) plus the seed variance (the
+  delete-one-seed jackknife variances of the two averages, summed), as in experiments 756 and 761.
+  The smallest gain worth porting is not set: no MSA arm is portable before the believability and
+  lower-tail problems are fixed, so every verdict is scientific. Porting would need N3's upper
+  bound below -0.17 (experiment 756's threshold) after stitching. Verdict, first row that matches:
+  (0) stopped, a stop rule fired, verdict as the stop rule states; (1) `invalid`, a leakage, poison,
+  or origin-time test failed on a scored run; (2) `failed`, an arm has fewer than 4 seeds on any
+  development fold; (3) `supported`, N1 and N2 both have their upper bounds below 0; (4) `partly
+  supported`, exactly one of N1 and N2 has its upper bound below 0, or N3's upper bound is below 0;
+  (5) `not supported`, the futility rule fired, or both N1's and N2's points are above 0; (6)
+  `inconclusive`, every other case. The sealed block (origins 2026-07 to 2026-09, valid times before
+  2026-10-15) is scored once, after the development verdict is committed and the manager has written
+  the sealed marker; it can veto a port or a `supported` reading (a point of N1 or N2 above zero
+  there) and cannot create one. Stop rules: timing gate at 12.0 GPU-process-hours projected; after
+  the four screen folds (2025-02, 2025-08, 2026-01, 2026-06) stop with row 5 if every arm's 5-seed
+  CRPS at series 28 is at least 0.40 points above arm R's on the same rows; stop at 12.0
+  GPU-process-hours spent, whatever the phase. If the timing gate projects over 12.0, arm M0g is
+  dropped first and the manager is told.
+benchmark: >-
+  Experiment 760's stored arm R (10 seeds, 13 levels, the 20 development folds 2024-11 to 2026-06),
+  month-by-half-hour climatology, and the production manual heuristic as experiment 760 stored them.
+  M0 is the reference for the reported contrasts.
+row_set_id: >-
+  extended_folds_2024_11_to_2026_09_daily_12utc (experiment 760's rows), restricted to valid times
+  before 2026-07-01 for every counted and secondary reading.
+metric: >-
+  CRPS in points of effective capacity (series 27 384.3 MW, series 28 170.9 MW), as 2 times the mean
+  pinball loss over NGED's 13 delivery quantile levels, after stitching each MSA arm. Also the
+  normalised MAE of the median, the mean error of the median, q01, q05, q95, and q99 coverage and
+  pinball loss, the lead-day seam excess at 12:00 UTC before and after stitching, and the mean
+  absolute half-hourly change of the median forecast as a smoothness measure.
+date: 2026-12-05
+production_status: not-for-production
+adopted_in: none
+---
+
+# Does the axial-attention demand network follow a level, and does fresh power close its gap?
+
+This page is the plan, committed before any fit. It is written to the brief
+`briefs/gsp_e15_msa_extended_folds.md` and the section "E15" of the GSP research plan of 2026-12-05.
+
+## Why the step arms run
+
+**Experiment 761 said to run the M1 arms, but only because a recalibration failed.** The
+pre-registered rule of the research plan runs the M1 arms if K1 (M1 minus a recalibrated M0) has a
+point below -0.05. K1 is -0.5833 (97.5% interval -1.4154 to +0.2488), so the rule says run. The
+interval contains zero, and the recalibration scored worse than M0 itself, so K1 does not show that
+M1 beats calibration. It shows that this recalibration cannot explain M1's gain. This experiment
+exists to test the mechanism directly, with a placebo and a history-only arm.
+
+**The one-network-per-GSP arm runs on a weak signal.** The plan runs M0g if experiment 760's RG
+beats R by a point at either GSP on development months. RG minus R is -0.065 at series 28 and -0.040
+at series 27. RG's sealed block read +0.165 at series 28, the opposite sign. Nothing ships on
+experiment 760 alone, and M0g is a research arm that the timing gate drops first.
+
+## Which weather interpolation each arm reads
+
+**Every MSA arm reads step-held ECMWF ensemble summaries, so N3 is not comparable with a smooth-ENS
+arm.** The history rows and target rows read the stored `ft` table of experiment 560 with experiment
+562's B1 columns, which hold the ensemble mean and spread flat over each 3-hour or 6-hour step.
+Experiment 760's arm R reads the same step-held summaries, so N3 compares like with like. The
+standing smooth-ENS rule (experiment 745) says a contrast against an older step-held arm needs a
+smooth control, or must say it is not comparable. N3 is against arm R, which is also step-held, and
+no arm here has a smooth control. The recipe is not changed without asking the manager.
+
+## Arms
+
+All arms have 5 seeds (0 to 4). Every arm is stitched with experiment 761's rule (a blend of the
+12:00 UTC seam jump over the first 6 hours of the next lead day) before scoring and plotting.
+
+- **M0:** experiment 756's M0, refitted on the extended folds, with the long ensemble cache (from
+  2020-10-15) for the history rows, so no training cell falls back to analysis weather because the
+  short cache started in 2024-04.
+- **M1:** M0's stage 1, then stages 2 and 3 on persistent steps (probability 0.3, depth 3% to 30% of
+  capacity, random sign, added to every history token at or after the onset and to every target
+  token). Paired with M0.
+- **M1P (placebo):** as M1, with an independent draw of depth and sign for the target.
+- **MH (history-only):** steps in the history only, target unchanged.
+- **M0f (fresh power):** M0 with `POWER_CAP_STEPS` set so the newest reading is 3.5 hours old at the
+  09:00 UTC origin. It changes stage 1, so it is unpaired with M0.
+- **M0g (conditional):** M0 fitted separately for each GSP.
+
+**Counted contrasts:** N1, N2, and N3, defined in the front matter. **Reported, not counted:** M1
+minus M0, each arm minus arm R, M0g minus M0, the follow share on the injected-step bank, the
+training-minus-validation loss gap, the seam excess after stitching, and the lower-tail coverage at
+q01.
+
+## Folds, data limits, and the sealed block
+
+- **Development:** 20 monthly folds, 2024-11 to 2026-06. Arm R's stage-1 states from experiment 760
+  are the shared stage 1 of M0 at each fold and seed.
+- **Sealed:** origins 2026-07 to 2026-09, scored once, after the development verdict is committed
+  and the manager has written the sealed marker.
+- **No fold 2026-10 or later, and no November 2026 ERA5 fetch.** The maintainer has not approved the
+  fetch.
+- **Anonymisation:** only series 27 and 28, which are grid supply points. No metered generator
+  series enters.
+
+## Compute
+
+Slot: cores 0 to 7 and one GPU process (12 GB cap), a `systemd-run` scope (MemoryMax 32G,
+MemorySwapMax 0, OOMPolicy continue), one BLAS thread, `taskset`. Estimate: M0 and M0f about 5.0
+GPU-process-hours, M1, M1P, and MH about 3.6, the sealed folds about 0.6, so about 9; M0g adds
+about 2.5. Timing gate at 12.0 projected, stop at 12.0. Peak memory of the scorer: one fold and one
+seed at a time, under 8 GB.
+
+## Standing practices followed
+
+Monthly refits, cleaned data (`substation_zero` half-hours dropped, counted per fold), and the
+saved fitted models, stored forecasts reused (arm R from experiment 760), tails and smoothness
+reported, example forecasts before and after stitching at both GSPs in winter and summer with the
+12:00 UTC seams marked, loss histories plotted, a synthetic world gallery of the injected steps, and
+a time log per phase. Every phase has its review marker, written by the manager after a fresh Opus
+review.
+
+## Method, Checks, and Files
+
+To be written with the results.
