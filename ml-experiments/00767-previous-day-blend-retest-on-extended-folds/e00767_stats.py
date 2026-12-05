@@ -1,0 +1,139 @@
+"""Experiment 767: the contrasts, intervals, and tables from the per-month sums (CPU).
+
+Reads `month_band_sums.parquet` (written by `e00767_run.py`) and prints and stores the counted
+contrast D1 and every reported measure. The interval of a contrast is the 95% percentile interval
+of a month-block bootstrap: months are resampled with replacement, and each resample's difference
+is the sum of the per-row differences over the sum of the row counts.
+
+Usage: python e00767_stats.py [--folder DIR]
+"""
+
+import argparse
+import json
+import os
+from pathlib import Path
+from typing import Any, Final
+
+import numpy as np
+import polars as pl
+from studies.sources import ML_EXPERIMENTS_DATA_DIR
+
+NAME: Final[str] = "00767-previous-day-blend-retest-on-extended-folds"
+FOLDER: Final[Path] = ML_EXPERIMENTS_DATA_DIR / NAME
+N_BOOT: Final[int] = 20_000
+BOOT_SEED: Final[int] = 20261205
+ALPHA: Final[float] = 0.05
+THRESHOLD: Final[float] = 0.05
+"""The port cost in points of capacity, fixed in the plan."""
+FIRST_SEEN: Final[tuple[str, ...]] = (
+    "2025-12", "2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06",
+)  # fmt: skip
+"""The seven origin months that experiment 762 already scored."""
+BANDS: Final[tuple[str, ...]] = ("d0_1", "d1_3", "d3_7", "d7_14", "D1", "all")
+SUMS: Final[tuple[str, ...]] = (
+    "crps13", "abs_err", "err", "in90", "below_q01", "below_q05", "above_q95", "above_q99",
+    "pinball_q01", "pinball_q05", "pinball_q95", "pinball_q99",
+)  # fmt: skip
+
+
+def bootstrap(*, diff: np.ndarray, n: np.ndarray) -> tuple[float, float, float]:
+    """Return the point estimate and the 95% month-block bootstrap interval of a mean difference.
+
+    Args:
+        diff: Each month's sum of the per-row differences.
+        n: Each month's row count.
+
+    Returns:
+        The estimate (sum of differences over rows), the 2.5th and the 97.5th percentile.
+    """
+    rng = np.random.default_rng(BOOT_SEED)
+    draws = rng.integers(0, len(diff), size=(N_BOOT, len(diff)))
+    values = diff[draws].sum(axis=1) / n[draws].sum(axis=1)
+    low, high = np.quantile(values, [ALPHA / 2, 1 - ALPHA / 2])
+    return float(diff.sum() / n.sum()), float(low), float(high)
+
+
+def reading(*, point: float, low: float, high: float) -> str:
+    """Return the pre-registered reading of a CRPS difference (blend minus arm R)."""
+    if high < 0:
+        return "gain" if point <= -THRESHOLD else "small gain"
+    if low > 0:
+        return "harm"
+    return "no gain"
+
+
+def contrast_row(
+    *, frame: pl.DataFrame, series: int, band: str, months: tuple[str, ...] | None = None
+) -> dict[str, Any]:
+    """Return arm R's and the blend's mean CRPS and their bootstrap difference for one cell."""
+    sub = frame.filter((pl.col("series") == series) & (pl.col("band") == band))
+    if months is not None:
+        sub = sub.filter(pl.col("month").is_in(months))
+    sub = sub.sort("month")
+    n = sub["n"].to_numpy().astype(np.float64)
+    diff = (sub["crps13_B"] - sub["crps13_R"]).to_numpy()
+    point, low, high = bootstrap(diff=diff, n=n)
+    per_month = diff / n
+    out: dict[str, Any] = {
+        "series": series, "band": band, "months": len(sub), "rows": int(n.sum()),
+        "crps_R": float(sub["crps13_R"].sum() / n.sum()),
+        "crps_B": float(sub["crps13_B"].sum() / n.sum()),
+        "diff": point, "low": low, "high": high,
+        "negative_months": int((per_month < 0).sum()),
+        "reading": reading(point=point, low=low, high=high),
+    }  # fmt: skip
+    for arm in ("R", "B"):
+        out[f"mae_{arm}"] = float(sub[f"abs_err_{arm}"].sum() / n.sum())
+        for name in ("below_q01", "below_q05", "above_q95", "above_q99"):
+            out[f"{name}_{arm}"] = float(sub[f"{name}_{arm}"].sum() / n.sum())
+        for name in ("pinball_q01", "pinball_q05", "pinball_q95", "pinball_q99"):
+            out[f"{name}_{arm}"] = float(sub[f"{name}_{arm}"].sum() / n.sum())
+        count = sub[f"change_n_{arm}"].sum()
+        out[f"change_{arm}"] = float(sub[f"change_{arm}"].sum() / count) if count else float("nan")
+    return out
+
+
+def main() -> None:
+    """Write `stats.json` with every table of the page."""
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--folder", type=Path, default=Path(os.environ.get("E767_OUT", FOLDER)))
+    args = parser.parse_args()
+    frame = pl.read_parquet(args.folder / "month_band_sums.parquet")
+    months = tuple(sorted(frame["month"].unique().to_list()))
+    seen = tuple(m for m in months if m in FIRST_SEEN)
+    new = tuple(m for m in months if m not in FIRST_SEEN)
+    result: dict[str, Any] = {"months": months, "bands": [], "split": [], "by_month": []}
+    for series in (28, 27):
+        for band in BANDS:
+            result["bands"].append(contrast_row(frame=frame, series=series, band=band))
+        for label, subset in (("seen_by_762", seen), ("not_seen_by_762", new)):
+            if subset:
+                row = contrast_row(frame=frame, series=series, band="D1", months=subset)
+                result["split"].append({"subset": label, **row})
+        sub = frame.filter((pl.col("series") == series) & (pl.col("band") == "D1")).sort("month")
+        result["by_month"].extend(
+            {
+                "series": series,
+                "month": r["month"],
+                "diff": (r["crps13_B"] - r["crps13_R"]) / r["n"],
+                "crps_R": r["crps13_R"] / r["n"],
+            }
+            for r in sub.iter_rows(named=True)
+        )
+    (args.folder / "stats.json").write_text(json.dumps(result, indent=1))
+    for row in result["bands"]:
+        print(
+            f"s{row['series']} {row['band']:>6}: R {row['crps_R']:.3f} blend {row['crps_B']:.3f}"
+            f" diff {row['diff']:+.4f} ({row['low']:+.4f} to {row['high']:+.4f})"
+            f" neg {row['negative_months']}/{row['months']} {row['reading']}"
+        )
+    for row in result["split"]:
+        print(
+            f"s{row['series']} D1 {row['subset']}: diff {row['diff']:+.4f}"
+            f" ({row['low']:+.4f} to {row['high']:+.4f})"
+            f" neg {row['negative_months']}/{row['months']}"
+        )
+
+
+if __name__ == "__main__":
+    main()
