@@ -201,27 +201,26 @@ def edge_statistic(*, keys: pl.DataFrame, ghi: np.ndarray, row: dict) -> None:
         for r in keys["init_time"].unique().sort().to_list()
         if r.year in (2025, 2026) and r.month in {m for _, m in SEASONS.values()}
     ][::3]
-    totals = {"p": [0.0, 0.0, 0, 0], "r": [0.0, 0.0, 0, 0]}
+    totals = {"p": [0.0, 0.0, 0, 0], "r": [0.0, 0.0, 0, 0], "c": [0.0, 0.0, 0, 0]}
     for run in runs:
         data = run_series(keys=keys, ghi=ghi, row=row, run=run)
         grid = data["grid"]
         ends = grid.ends
         lead_ok = (ends >= 12) & (ends <= 120)
-        for name in ("p", "r"):
+        data["c"] = np.repeat(data["frame"].clear_sky[:, None], common.MEMBERS, axis=1)
+        for name in ("p", "r", "c"):
             x = data[name]
             second = np.abs(x[2:] - 2 * x[1:-1] + x[:-2])  # at half-hours 1..H-2
             at = ends[1:-1]
             daylight = (data["frame"].clear_sky[1:-1] > 0) & lead_ok[1:-1]
-            phase = np.minimum(
-                np.abs((at + 1.5) % 3.0), np.abs(3.0 - ((at + 1.5) % 3.0))
-            )  # hours to the nearest 3-hour edge, with the half-hour before and after
+            phase = np.minimum(at % 3.0, 3.0 - at % 3.0)  # hours to the nearest 3-hour edge
             edge = daylight & (phase <= 0.5)
             control = daylight & (phase >= 1.0)
             totals[name][0] += float(second[edge].sum())
             totals[name][1] += float(second[control].sum())
             totals[name][2] += int(edge.sum()) * x.shape[1]
             totals[name][3] += int(control.sum()) * x.shape[1]
-    for name, label in (("p", "SW-P"), ("r", "SW-R")):
+    for name, label in (("p", "SW-P"), ("r", "SW-R"), ("c", "Clear sky (reference)")):
         e, c, ne, nc = totals[name]
         print(
             f"{label}: mean |second difference| at the half-hours next to a 3-hour window edge "
