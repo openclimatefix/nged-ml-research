@@ -78,6 +78,9 @@ def make_resamples(
         n_sets: The number of pre-drawn served-forecast seed sets at each refit.
         resamples: The number of resamples.
         seed: The generator's seed.
+
+    Returns:
+        The resamples: block counts, seed counts, and set indices for every resample.
     """
     generator = np.random.default_rng(seed)
     blocks, seeds, pairing = [], [], []
@@ -101,6 +104,9 @@ def seed_means(*, block: np.ndarray, blocks: np.ndarray, counts: np.ndarray) -> 
         block: Per-seed block sums, shape (blocks, seeds).
         blocks: How often each block is drawn, shape (resamples, blocks).
         counts: The headline rows per block.
+
+    Returns:
+        The mean single-seed CRPS of each seed in each resample.
     """
     return (blocks @ block) / (blocks @ counts)[:, None]
 
@@ -165,6 +171,9 @@ def served_change(
         pairing: Per refit, which pre-drawn seed set each resample uses; None uses the served
             forecast of every seed.
         jack: A (refit, seed) cell to leave out: that refit's served forecast omits the seed.
+
+    Returns:
+        D in each resample, in points of capacity (the arm's CRPS minus the control's).
     """
     total = rows_total = 0.0
     for r, cnt in enumerate(a.counts):

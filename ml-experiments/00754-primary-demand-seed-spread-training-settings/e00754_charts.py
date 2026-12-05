@@ -16,10 +16,10 @@ anonymisation rule for NGED's generators does not bite.
 5. `horizon`: the full 14-day served forecast of every arm, one example per arm.
 6. `served_vs_seeds`: served CRPS against the number of seeds averaged, per arm and group.
 7. `pf_spread`: arm PF's within-refit seed standard deviation beside arm C's.
-9. `slices`: change in CRPS against arm C on the winter and cold-night rows.
-10. `steps`: window-edge step excess of q50 against the observed power's.
 8. `losses`: training and validation loss per epoch of stage 1 (and stages 2 and 3 for arms C and
    CD), seeds 0 to 2 at the gate's refit (2026-04), with the kept epoch marked.
+9. `slices`: change in CRPS against arm C on the winter and cold-night rows.
+10. `steps`: window-edge step excess of q50 against the observed power's.
 
 The example Primary and days are chosen from arm C alone: the signed-MW Primary and origin whose
 day-ahead CRPS of the 20-seed served forecast is closest to the median of its group at the refit,
@@ -167,6 +167,9 @@ def strip_panel(*, scores: pl.DataFrame, group: str) -> charts.Panel:
 
 def pick_example(*, refit: str) -> tuple[score.RefitRows, int, np.datetime64, np.ndarray]:
     """Return arm C's median-CRPS signed-MW Primary and origin at a refit, from arm C alone.
+
+    Args:
+        refit: The refit month, such as "2026-04".
 
     Returns:
         The refit's rows, the row index of the chosen Primary in the layout's primary order, the
