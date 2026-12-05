@@ -335,8 +335,12 @@ def fallback_lines() -> list[str]:
     folder = mine.DATA_DIR / "checks"
     for path in sorted(folder.glob("ens_fallback_*.json")):
         d = json.loads(path.read_text())
+        if "fold" not in d:
+            continue
+        per_series = {k: f"{v['share']:.3%}" for k, v in d.get("per_series", {}).items()}
         lines.append(
             f"  {d['fold']}{' (fresh)' if d['fresh'] else ''}: {d['fallback_cells']:,} of {d['wanted_cells']:,}"
+            f" ({d['share']:.3%}; by series {per_series})"
         )
     lines.append("live-source counters in each fit log (arm M0, seed 0):")
     for fold in mine.FOLDS_ALL:
@@ -405,7 +409,13 @@ def run(*, n_boot: int) -> int:
     models = set(frame["model"].unique().to_list()) if folds else set()
     needed = {f"{m}_avg" for a, b, _ in COUNTED.values() for m in (a, b)}
     complete = len(folds) == len(mine.DEV_FOLDS) and needed <= models
-    compute = complete and stop is None and not screen_reading["futility"]
+    min_seeds = min_seeds_per_fold()
+    compute = (
+        complete
+        and min_seeds >= MIN_SEEDS_PER_FOLD
+        and stop is None
+        and not screen_reading["futility"]
+    )
     counted: dict[str, dict[str, Any]] | None = None
     reported: dict[tuple[str, int], dict[str, Any]] = {}
     if compute:
@@ -426,14 +436,14 @@ def run(*, n_boot: int) -> int:
             if {f"{a}_avg", f"{b}_avg"} <= models
         }  # fmt: skip
     row, word = verdict_row(
-        stop=stop, invalid=bool(invalid_reasons), min_seeds=min_seeds_per_fold(),
+        stop=stop, invalid=bool(invalid_reasons), min_seeds=min_seeds,
         futility=screen_reading["futility"], n=counted,
     )  # fmt: skip
     lines.append(f"VERDICT ROW {row}: {word}")
     if not compute:
         lines.append(
             f"counted contrasts not computed: folds scored {len(folds)} of {len(mine.DEV_FOLDS)}, "
-            f"stop {stop}, futility {screen_reading['futility']}, counted models present {needed <= models}"
+            f"fewest seeds {min_seeds}, stop {stop}, futility {screen_reading['futility']}, counted models present {needed <= models}"
         )
     lines.extend(f"INVALID: {reason}" for reason in invalid_reasons)
     for name, c in (counted or {}).items():

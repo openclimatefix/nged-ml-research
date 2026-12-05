@@ -927,16 +927,79 @@ def test_a_check_failure_is_cleared_by_rewriting_that_checks_records(
     assert not mine.failure_superseded(phase="checks origin", failed_at=failed_at, files=files)
 
 
-def test_report_writes_a_stop_row_without_the_contrasts(
+def test_report_writes_row_2_without_the_contrasts(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """With no loss tables the report writes row 2 (no folds scored) instead of crashing."""
+    """With every check record present and no loss tables, the report writes row 2 and no contrasts."""
     import e00770_report as report
 
     monkeypatch.setattr(mine, "DATA_DIR", tmp_path)
     monkeypatch.setattr(mine, "REVIEWS_DIR", tmp_path / "reviews")
     (tmp_path / "scores").mkdir()
+    (tmp_path / "checks").mkdir()
+    for group in mine.required_check_files().values():
+        for path in group:
+            path.write_text("{}")
     assert report.run(n_boot=10) == mine.EXIT_DONE
     body = json.loads((tmp_path / "scores" / "verdict.json").read_text())
-    assert body["verdict_row"] in {1, 2}
+    assert body["verdict_row"] == 2
     assert body["counted"] is None
+
+
+def test_an_arm_without_seeds_on_one_fold_gives_row_2(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A fold whose table lacks an arm's seeds sends the report to row 2, not to a ValueError."""
+    import e00770_report as report
+
+    monkeypatch.setattr(mine, "DATA_DIR", tmp_path)
+    folder = tmp_path / "scores" / "losses"
+    folder.mkdir(parents=True)
+    for fold in mine.DEV_FOLDS:
+        models = [f"{a}_seed_{s}" for a in report.COUNTED_ARMS for s in range(5)]
+        if fold == "2025-03":
+            models = [m for m in models if not m.startswith("M1P_")]
+        pl.DataFrame({"model": models}).write_parquet(folder / f"{fold}.parquet")
+    assert report.min_seeds_per_fold() == 0
+
+
+def test_a_second_sealed_run_is_refused_and_meta_is_written_last(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The sealed scorer writes `meta.json` after the points; with it present, `refusals` names the one-shot rule."""
+    pytest.importorskip("e00740_score")
+    import e00770_score as score
+    import e00770_sealed as sealed
+
+    monkeypatch.setattr(mine, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(mine, "require_marker", lambda **_: None)
+    monkeypatch.setattr(sealed, "refusals", lambda *, root: [])
+    order: list[str] = []
+    monkeypatch.setattr(score, "score", lambda **_: {"folds": {}})
+    monkeypatch.setattr(sealed, "sealed_points", lambda: order.append("points") or {"x": 1})
+    sealed.run()
+    folder = tmp_path / "scores" / "sealed"
+    assert (folder / "result.json").exists()
+    assert (folder / "meta.json").exists()
+    assert (folder / "meta.json").stat().st_mtime >= (folder / "result.json").stat().st_mtime
+    monkeypatch.undo()
+    monkeypatch.setattr(mine, "DATA_DIR", tmp_path)
+    problems = sealed.refusals(root=tmp_path)
+    assert any("scored already" in p for p in problems)
+
+
+def test_storage_failures_do_not_poison_the_check_gate(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A failure record of `checks storage` is not a leakage-check failure."""
+    monkeypatch.setattr(mine, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(mine, "REVIEWS_DIR", tmp_path / "reviews")
+    (tmp_path / "checks").mkdir()
+    for group in mine.required_check_files().values():
+        for path in group:
+            path.write_text("{}")
+    try:
+        raise RuntimeError("full")  # noqa: TRY301
+    except RuntimeError as error:
+        mine.write_failure_record(phase="checks storage", arm="-", error=error)
+    assert mine.check_problems(newer_than_marker=False) == []

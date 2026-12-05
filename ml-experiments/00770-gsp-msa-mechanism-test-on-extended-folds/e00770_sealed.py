@@ -71,12 +71,14 @@ def run() -> None:
     if problems:
         msg = "the sealed block may not be scored: " + "; ".join(problems)
         raise mine.SealedRefusedError(msg)
-    score.score(months=list(mine.SEALED_FOLDS), sealed=True)
+    meta = score.score(months=list(mine.SEALED_FOLDS), sealed=True)
     body = sealed_points()
-    target = mine.DATA_DIR / "scores" / "sealed" / "result.json"
+    folder = mine.DATA_DIR / "scores" / "sealed"
     mine.write_text_atomic(
-        path=target, text=json.dumps(body, indent=1, sort_keys=True, default=str)
+        path=folder / "result.json", text=json.dumps(body, indent=1, sort_keys=True, default=str)
     )
+    # meta.json is the "scored once" record, so it is written last, after the points succeed
+    mine.write_text_atomic(path=folder / "meta.json", text=json.dumps(meta, indent=1))
     print(json.dumps(body, indent=1, sort_keys=True), flush=True)
 
 

@@ -422,6 +422,10 @@ EXTERNAL_GLOBS: Final[tuple[str, ...]] = (
     "00632-*/e00632_data.py",
     "00581-*/e00581_bank.py",
     "00753-*/e00753_score.py",
+    "00753-*/e00753_common.py",
+    "00667-*/e00667_*.py",
+    "00578-*/e00578_common.py",
+    "00709-*/e00709_*.py",
 )
 """Earlier experiments' modules that the fit, the checks, or the scorer run and that the markers and
 the fit hash cover (experiment 740's own set covers the rest of the closure)."""
@@ -911,8 +915,10 @@ def check_problems(*, newer_than_marker: bool) -> list[str]:
     for record in sorted((DATA_DIR / "logs").glob("failure_*.json")):
         body = json.loads(record.read_text())
         phase = str(body.get("phase", ""))
-        if phase.startswith("checks ") and not failure_superseded(
-            phase=phase, failed_at=record.stat().st_mtime, files=every
+        if (
+            phase.startswith("checks ")
+            and not phase.startswith("checks storage")
+            and not failure_superseded(phase=phase, failed_at=record.stat().st_mtime, files=every)
         ):
             problems.append(f"{record.name}: a check phase failed ({phase})")
     return problems
