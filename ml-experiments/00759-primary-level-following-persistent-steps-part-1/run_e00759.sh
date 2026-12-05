@@ -163,6 +163,22 @@ check_sealed() {
     fi
 }
 
+check_interim() {
+    # check_interim [require]: refuse (exit 4) when the interim futility fired; with "require", also
+    # refuse (exit 4) when scores/interim.json does not exist yet.
+    local file="$DATA_DIR/scores/interim.json"
+    if [[ -f "$file" ]] && grep -q '"fired": true' "$file"; then
+        log "run_e00759.sh: the interim futility check fired ($file); phase $PHASE refuses to start"
+        echo "$PHASE,$PHASE_DEVICE,$PHASE_START,$(date -u +%Y-%m-%dT%H:%M:%SZ),,,futility" >>"$TIME_LOG"
+        exit 4
+    fi
+    if [[ "${1:-}" == require && ! -f "$file" ]]; then
+        log "run_e00759.sh: no $file; run the interim phase first"
+        echo "$PHASE,$PHASE_DEVICE,$PHASE_START,$(date -u +%Y-%m-%dT%H:%M:%SZ),,,no interim" >>"$TIME_LOG"
+        exit 4
+    fi
+}
+
 use_stored() {
     grep -q '"use_stored": true' "$DATA_DIR/gate.json" 2>/dev/null
 }
@@ -355,6 +371,7 @@ phase_interim() {
 
 phase_fit_p0_new() {
     start_phase fit_p0_new GPU-phase
+    check_interim
     check_gate
     run_chain "$DATA_DIR/logs/fit_p0_new.log" chain_run "$SEEDS_DEV" P0 "${DEV_NEW[@]}"
     finish_phase GPU-phase "$PHASE_START"
@@ -362,6 +379,7 @@ phase_fit_p0_new() {
 
 phase_fit_rest() {
     start_phase fit_rest GPU-phase
+    check_interim require
     check_gate
     local refit
     for refit in "${REST_REFITS[@]}"; do
@@ -381,6 +399,7 @@ phase_fit_rest() {
 
 phase_fit_p1l() {
     start_phase fit_p1l GPU-phase
+    check_interim
     check_gate
     if [[ -f "$DATA_DIR/review_markers/drop_p1l" ]]; then
         log "fit_p1l: skipped, the timing gate said to drop P1L"
@@ -392,6 +411,7 @@ phase_fit_p1l() {
 
 phase_banks() {
     start_phase banks GPU-phase
+    check_interim
     check_gate
     local arm refit
     for arm in P0 P1 P1P; do
@@ -404,6 +424,7 @@ phase_banks() {
 
 phase_score_dev() {
     start_phase score_dev CPU
+    check_interim require
     local status=0
     python_step "$CORES_CPU" "$CAP_SCORE" "$DATA_DIR/logs/score_dev.log" e00759_score.py || status=$?
     stop_on "$status"

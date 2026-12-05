@@ -459,3 +459,56 @@ def test_gate_shape_and_files_reject_incomplete_gates(tmp_path: Path) -> None:
     assert paths.gate_files_problem(gate=full | {"fit_files": {}}) is not None
     assert paths.gate_files_problem(gate=full | {"started_at": None}) is not None
     assert "e00759_gate.py" in paths.FINGERPRINT_FILES
+
+
+@pytest.mark.parametrize(
+    ("l1", "l2", "fired"),
+    [
+        (0.06, 0.06, True),
+        (0.06, 0.05, False),  # strictly above: 0.05 does not count
+        (0.05, 0.06, False),
+        (0.06, -0.2, False),
+        (-0.1, -0.1, False),
+    ],
+)
+def test_interim_futility_rule_and_json(
+    l1: float, l2: float, fired: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from types import SimpleNamespace
+
+    import e00759_score as score
+
+    monkeypatch.setattr(paths, "SCORE_DIR", tmp_path)
+    monkeypatch.setattr(score, "process_refit", lambda **_: None)
+    monkeypatch.setattr(score, "load_parts", lambda **_: [])
+    monkeypatch.setattr(score, "group_masks", lambda: {"six": "six", "eight": "eight"})
+    values = {"six": l1, "eight": l2}
+    monkeypatch.setattr(
+        score,
+        "contrast_input",
+        lambda *, mask, **_: SimpleNamespace(
+            totals=np.array([values[mask] * 10]), counts=np.array([10.0])
+        ),
+    )
+    code = score.interim(refits=["2025-11", "2026-02"])
+    assert code == (paths.EXIT_FUTILITY if fired else 0)
+    written = json.loads((tmp_path / "interim.json").read_text())
+    assert written["fired"] is fired
+    assert written["L1"] == pytest.approx(l1)
+    assert written["L2"] == pytest.approx(l2)
+    assert written["threshold"] == paths.FUTILITY
+    assert {"time_utc", "git_head"} <= set(written)
+
+
+def test_phases_check_the_interim_file() -> None:
+    text = (FOLDER / "run_e00759.sh").read_text()
+    for phase, required in (
+        ("fit_p0_new", False),
+        ("fit_rest", True),
+        ("fit_p1l", False),
+        ("banks", False),
+        ("score_dev", True),
+    ):
+        start = text.index(f"start_phase {phase} ")
+        line = text[start : text.index("\n", text.index("check_interim", start))]
+        assert line.endswith("check_interim require" if required else "check_interim"), phase

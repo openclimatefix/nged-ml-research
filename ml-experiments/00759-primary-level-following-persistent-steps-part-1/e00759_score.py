@@ -29,7 +29,9 @@ prints row counts, finiteness, and key checks only, never a score.
 import argparse
 import json
 import pickle
+import subprocess
 import sys
+import time
 import traceback
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -977,7 +979,29 @@ def interim(*, refits: Sequence[str]) -> int:
             f"interim {name} (P1 minus P0, {paths.GROUP_TITLES[group]}): {points[name]:+.4f} (no interval)",
             flush=True,
         )
-    if all(v > paths.FUTILITY for v in points.values()):
+    fired = all(v > paths.FUTILITY for v in points.values())
+    head = subprocess.run(
+        ["git", "-C", str(paths.HERE), "rev-parse", "HEAD"],
+        capture_output=True,
+        text=True,
+        check=False,
+    ).stdout.strip()
+    paths.SCORE_DIR.mkdir(parents=True, exist_ok=True)
+    (paths.SCORE_DIR / "interim.json").write_text(
+        json.dumps(
+            {
+                "refits": list(refits),
+                "L1": points["L1"],
+                "L2": points["L2"],
+                "threshold": paths.FUTILITY,
+                "fired": fired,
+                "time_utc": paths.stamp(time.time()),
+                "git_head": head,
+            },
+            indent=2,
+        )
+    )
+    if fired:
         print(
             f"futility: both interim points are above +{paths.FUTILITY}; the verdict is `not supported`",
             flush=True,
