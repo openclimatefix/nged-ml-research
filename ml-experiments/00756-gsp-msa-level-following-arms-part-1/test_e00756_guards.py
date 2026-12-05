@@ -565,33 +565,52 @@ def _log_line(*, arm: str, phase: str, seconds: float, start: float = 1000.0, co
 
 
 def test_timing_projection_from_the_time_log(tmp_path: Path) -> None:
-    """The projection adds the rest of phase A, the hidden gate, and the read-outs."""
+    """The projection pays each arm's fixed cost once per fold, and each seed's marginal time."""
+    arms = (
+        # arm, seed-0 fit, seed-0 predict, smoke fit, smoke predict
+        ("M0", 1800.0, 360.0, 50.0, 45.0),
+        ("M1", 600.0, 360.0, 50.0, 45.0),
+        ("M2", 600.0, 360.0, 50.0, 45.0),
+        ("M3", 100.0, 60.0, 90.0, 60.0),  # marginal time would be 10 s, so the floor applies
+    )
     lines = []
-    for arm, fit, predict in (
-        ("M0", 1800.0, 360.0),
-        ("M1", 600.0, 360.0),
-        ("M2", 600.0, 360.0),
-        ("M3", 600.0, 360.0),
-    ):
-        lines.append(_log_line(arm=arm, phase=f"{arm}-fit-{mine.TIMING_FOLD}", seconds=fit))
-        lines.append(_log_line(arm=arm, phase=f"{arm}-predict-{mine.TIMING_FOLD}", seconds=predict))
+    for arm, fit, predict, smoke_fit, smoke_predict in arms:
+        fold = mine.TIMING_FOLD
+        lines.append(_log_line(arm=arm, phase=f"smoke:{arm}-fit-{fold}", seconds=smoke_fit))
+        lines.append(_log_line(arm=arm, phase=f"smoke:{arm}-predict-{fold}", seconds=smoke_predict))
+        lines.append(_log_line(arm=arm, phase=f"{arm}-fit-{fold}", seconds=fit))
+        lines.append(_log_line(arm=arm, phase=f"{arm}-predict-{fold}", seconds=predict))
     log = tmp_path / "phase_times.tsv"
     log.write_text("\n".join(lines) + "\n")
     out = mine.timing_projection(path=log)
-    m0 = (1800 + 360) / 3600
-    warm = 3 * (600 + 360) / 3600
-    spent = m0 + warm
-    assert out["spent"] == pytest.approx(spent)
-    assert out["phase_a"] == pytest.approx(40 * (m0 + warm))
-    expected = spent + 39 * (m0 + warm) + (m0 + (960 / 3600)) + mine.TIMING_EXTRA_HOURS_READOUTS
+    seed_zero = {a: (f + p) / 3600 for a, f, p, _, _ in arms}
+    fixed = {a: (sf + sp) / 3600 for a, _, _, sf, sp in arms}
+    marginal = {a: max(seed_zero[a] - fixed[a], 0.2 * seed_zero[a]) for a in seed_zero}
+    assert out["hours_M3_marginal"] == pytest.approx(0.2 * 160 / 3600)
+    assert out["hours_M0_fixed"] == pytest.approx(95 / 3600)
+    phase_a = 8 * sum(fixed.values()) + 40 * sum(marginal.values())
+    assert out["phase_a"] == pytest.approx(phase_a)
+    assert out["remaining_phase_a"] == pytest.approx(phase_a - sum(seed_zero.values()))
+    expected = (
+        out["spent"]
+        + phase_a
+        - sum(seed_zero.values())
+        + seed_zero["M0"]
+        + seed_zero["M1"]
+        + mine.TIMING_EXTRA_HOURS_READOUTS
+    )
     assert out["projected_total"] == pytest.approx(expected)
-    # a failed line does not count, and a missing arm raises
+    # a failed line does not count, and a missing line raises
     log.write_text(
         "\n".join(
             [*lines[:-1], _log_line(arm="M3", phase="M3-predict-2026-03", seconds=360.0, code=3)]
         )
         + "\n"
     )
+    with pytest.raises(mine.CheckFailedError):
+        mine.timing_projection(path=log)
+    # the smoke lines are required
+    log.write_text("\n".join(line for line in lines if "smoke:M2" not in line) + "\n")
     with pytest.raises(mine.CheckFailedError):
         mine.timing_projection(path=log)
 

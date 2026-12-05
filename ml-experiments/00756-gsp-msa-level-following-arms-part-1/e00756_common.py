@@ -528,27 +528,37 @@ TIMING_EXTRA_HOURS_READOUTS: Final[float] = 0.3
 """The plan's allowance for the follow-share bank, CAMS-zero, and attention read-outs."""
 PHASE_A_FITS_PER_ARM: Final[int] = len(FOLDS) * len(SEEDS)
 """Fits per arm in phase A: 8 folds times 5 seeds."""
+MARGINAL_FLOOR_SHARE: Final[float] = 0.2
+"""The least share of an arm's seed-0 time that the projection treats as per-seed work."""
 
 
 def timing_projection(*, path: Path | None = None) -> dict[str, float]:
     """Project the total GPU-process-hours from the timing fold's seed 0 lines of the time log.
 
-    The log holds, for each arm, one `<arm>-fit-<fold>` line and one `<arm>-predict-<fold>` line of
-    the timing fold (`TIMING_FOLD`), and one fit and predict process per arm at one seed. The first
-    successful line of each is used. The projection is the hours spent so far, plus the rest of
-    phase A (`PHASE_A_FITS_PER_ARM` fits of M0 and of each warm-started arm, less the timing fold's
-    one fit of each), plus the two fits of the hidden-power gate (M0 and M1), plus the read-outs'
-    allowance.
+    A fit process builds the fold's data once (the fixed cost, about 50 s in fit and 45 s in
+    predict) and then fits or predicts every seed of one arm and fold. The timing fold's seed-0 time
+    therefore contains the fixed cost once, and phase A pays it once per arm and fold, not once per
+    seed. The fixed cost `F` of an arm is the duration of the smoke run's `smoke:<arm>-fit-<fold>`
+    and `smoke:<arm>-predict-<fold>` lines, which `import_smoke_hours` copies into the log. The
+    smoke passes run under 4 s of model work, so smoke time equals the fixed cost to within that.
+    The marginal time `M` of an arm per seed is the timing fold's seed-0 fit and predict time minus
+    `F`, and is never below `MARGINAL_FLOOR_SHARE` of the seed-0 time, which keeps the projection
+    conservative.
+
+    Phase A is `len(FOLDS)` times the sum of `F` over the four arms, plus `PHASE_A_FITS_PER_ARM`
+    times the sum of `M` over M0 and the three warm-started arms. The projection is the hours spent
+    so far, plus phase A less the seed-0 lines of the timing fold, plus the hidden-power gate (one
+    M0 fit and one M1 fit, each paying `F` once), plus the read-outs' allowance.
 
     Args:
         path: The log, or None for this experiment's log.
 
     Returns:
-        The seconds-based pieces in hours, and `projected_total`.
+        The pieces in hours (per arm the seed-0 time, `F`, and `M`) and `projected_total`.
 
     Raises:
-        CheckFailedError: If the log lacks a successful fit or predict line of an arm at the timing
-            fold.
+        CheckFailedError: If the log lacks a successful smoke or timing-fold fit or predict line of
+            an arm.
     """
     log = time_log_path() if path is None else path
     seconds: dict[str, float] = {}
@@ -558,21 +568,27 @@ def timing_projection(*, path: Path | None = None) -> dict[str, float]:
             if len(parts) < 8 or parts[2] != "gpu" or parts[5] != "0":
                 continue
             seconds.setdefault(parts[1], float(parts[7]) - float(parts[6]))
-    per_arm: dict[str, float] = {}
+    seed_zero: dict[str, float] = {}
+    fixed: dict[str, float] = {}
+    marginal: dict[str, float] = {}
     for arm in ARMS:
         names = (f"{arm}-fit-{TIMING_FOLD}", f"{arm}-predict-{TIMING_FOLD}")
-        missing = [n for n in names if n not in seconds]
+        smoke_names = tuple(f"smoke:{n}" for n in names)
+        missing = [n for n in (*names, *smoke_names) if n not in seconds]
         if missing:
             msg = f"the time log {log} lacks successful lines for {missing}"
             raise CheckFailedError(msg)
-        per_arm[arm] = sum(seconds[n] for n in names) / 3600.0
-    warm = sum(per_arm[a] for a in WARM_ARMS)
+        seed_zero[arm] = sum(seconds[n] for n in names) / 3600.0
+        fixed[arm] = sum(seconds[n] for n in smoke_names) / 3600.0
+        marginal[arm] = max(seed_zero[arm] - fixed[arm], MARGINAL_FLOOR_SHARE * seed_zero[arm])
     spent = gpu_process_hours(path=log)
-    phase_a = PHASE_A_FITS_PER_ARM * (per_arm["M0"] + warm)
-    remaining_a = phase_a - (per_arm["M0"] + warm)
-    hidden = per_arm["M0"] + per_arm["M1"]
+    phase_a = len(FOLDS) * sum(fixed.values()) + PHASE_A_FITS_PER_ARM * sum(marginal.values())
+    remaining_a = phase_a - sum(seed_zero.values())
+    hidden = seed_zero["M0"] + seed_zero["M1"]
     return {
-        **{f"hours_{a}_seed_0": h for a, h in per_arm.items()},
+        **{f"hours_{a}_seed_0": h for a, h in seed_zero.items()},
+        **{f"hours_{a}_fixed": h for a, h in fixed.items()},
+        **{f"hours_{a}_marginal": h for a, h in marginal.items()},
         "spent": spent,
         "phase_a": phase_a,
         "remaining_phase_a": remaining_a,
