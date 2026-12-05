@@ -16,8 +16,10 @@ anonymisation rule for NGED's generators does not bite.
 5. `horizon`: the full 14-day served forecast of every arm, one example per arm.
 6. `served_vs_seeds`: served CRPS against the number of seeds averaged, per arm and group.
 7. `pf_spread`: arm PF's within-refit seed standard deviation beside arm C's.
+9. `slices`: change in CRPS against arm C on the winter and cold-night rows.
+10. `steps`: window-edge step excess of q50 against the observed power's.
 8. `losses`: training and validation loss per epoch of stage 1 (and stages 2 and 3 for arms C and
-   CD), seeds 0 to 2 at the 2026-02 refit, with the kept epoch marked.
+   CD), seeds 0 to 2 at the gate's refit (2026-04), with the kept epoch marked.
 
 The example Primary and days are chosen from arm C alone: the signed-MW Primary and origin whose
 day-ahead CRPS of the 20-seed served forecast is closest to the median of its group at the refit,
@@ -67,6 +69,11 @@ SUMMER_REFIT: Final[str] = "2026-06"
 LOSS_REFIT: Final[str] = paths.GATE_REFIT
 """The gate's refit: arm C refits seeds 0 to 2 there even when the gate passes."""
 FAN_HEIGHT_PX: Final[int] = 90
+STAGE_NAMES: Final[dict[str, str]] = {
+    "pre": "stage 1 (pre-training)",
+    "step2": "stage 2 (mixer)",
+    "ft": "stage 3 (fine-tuning)",
+}
 
 
 def save(*, chart: alt.TopLevelMixin, name: str, out_dir: Path) -> None:
@@ -185,7 +192,7 @@ def pick_example(*, refit: str) -> tuple[score.RefitRows, int, np.datetime64, np
         .sort("gap")
         .row(0, named=True)
     )
-    return info, int(chosen["primary"]), chosen["origin"], q
+    return info, int(chosen["primary"]), np.datetime64(chosen["origin"], "us"), q
 
 
 def trajectory(*, arm: str, info: score.RefitRows, primary: int, origin: np.datetime64) -> dict:
@@ -204,7 +211,13 @@ def band_layers(
     *, frame: pl.DataFrame, colour: str, light: str, width: int, height: int
 ) -> charts.Panel:
     """Return a served forecast's 90% band, 50% band, and median over observed power."""
-    x = alt.X("hours:Q", title="Hours after the forecast origin", scale=alt.Scale(nice=False))
+    ticks = [0, 6, 12, 18, 24] if float(frame["hours"].max()) <= 24 else list(range(0, 337, 48))  # ty: ignore[invalid-argument-type]
+    x = alt.X(
+        "hours:Q",
+        title="Hours after the forecast origin",
+        scale=alt.Scale(nice=False),
+        axis=alt.Axis(values=ticks),
+    )
     wide = (
         alt.Chart(frame)
         .mark_area(aria=False, opacity=0.35, color=light)
@@ -272,7 +285,7 @@ def loss_panel(*, arm: str, stage: str, seeds: list[int], refit: str) -> charts.
                 marks.append(
                     {"epoch": r["epoch"], "loss": r["val_nll"], "kind": "Kept epoch", "seed": seed}
                 )
-    title = f"Arm {arm}, stage {stage}"
+    title = f"Arm {arm}, {STAGE_NAMES[stage]}"
     if not curves:
         msg = f"no loss history for arm {arm}, stage {stage}, seeds {seeds} at the {refit} refit"
         raise FileNotFoundError(msg)
@@ -301,38 +314,112 @@ def loss_panel(*, arm: str, stage: str, seeds: list[int], refit: str) -> charts.
     return alt.layer(lines, points).properties(width=WIDTH_PX, height=110, title=title)
 
 
-def spread_panel() -> charts.Panel:
-    """Return arm PF's within-refit seed SD beside arm C's, per group, at PF's refits."""
+def spread_panel(*, group: str) -> charts.Panel:
+    """Return arm PF's within-refit seed SD beside arm C's for one group, at PF's refits."""
+    g = paths.GROUPS.index(group)
     rows = []
-    for g, group in enumerate(paths.GROUPS):
-        for arm in ("C", "PF"):
-            parts = score.load_parts(arm=arm, refits=list(paths.PF_REFITS))
-            for p in parts:
-                n = len(paths.PF_SEEDS)
-                crps = p.crps_block[:n, :, g].sum(axis=1) / p.counts[:, g].sum()
-                rows.append(
-                    {
-                        "group": paths.GROUP_TITLES[group],
-                        "arm": arm,
-                        "refit": p.refit,
-                        "sd": float(crps.std(ddof=1)),
-                    }
-                )
+    for arm in ("C", "PF"):
+        for p in score.load_parts(arm=arm, refits=list(paths.PF_REFITS)):
+            n = len(paths.PF_SEEDS)
+            crps = p.crps_block[:n, :, g].sum(axis=1) / p.counts[:, g].sum()
+            rows.append({"arm": arm, "refit": p.refit, "sd": float(crps.std(ddof=1))})
     return (
-        alt.Chart(pl.DataFrame(rows))
+        alt.Chart(pl.DataFrame(rows), title=paths.GROUP_TITLES[group])
         .mark_bar(aria=False)
         .encode(  # ty: ignore[unresolved-attribute]
-            x=alt.X("arm:N", title=None, sort=["C", "PF"]),
-            y=alt.Y("sd:Q", title="Seed SD of single-seed CRPS (points)"),
+            x=alt.X("refit:N", title="Refit", axis=alt.Axis(labelAngle=0)),
+            xOffset=alt.XOffset("arm:N", sort=["C", "PF"]),
+            y=alt.Y("sd:Q", title="Seed SD of CRPS (points)"),
             color=alt.Color(
                 "arm:N",
+                sort=["C", "PF"],
                 scale=alt.Scale(domain=["C", "PF"], range=[ARM_COLOURS["C"], ARM_COLOURS["PF"]]),
-                legend=None,
+                legend=alt.Legend(title=None, orient="top"),
             ),
-            column=alt.Column("refit:N", title=None),
-            row=alt.Row("group:N", title=None),
         )
-        .properties(width=100, height=70)
+        .properties(width=WIDTH_PX - 40, height=110)
+    )
+
+
+def slice_panel(*, slices: pl.DataFrame, group: str, column: str, title: str) -> charts.Panel:
+    """Return the change in CRPS against arm C on the winter and cold-night rows, per candidate."""
+    names = {"winter": "Winter (Dec to Feb)", "cold_nights": "Cold nights"}
+    frame = slices.filter(
+        (pl.col("group") == group) & pl.col("slice").is_in(list(names)) & (pl.col("arm") != "C")
+    ).with_columns(
+        pl.col("slice").replace_strict(names).alias("row"),
+        pl.col(column).alias("d"),
+    )
+    zero = (
+        alt.Chart(pl.DataFrame({"x": [0.0]}))
+        .mark_rule(aria=False, color="#333333", strokeDash=[4, 3])
+        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    )
+    dots = (
+        alt.Chart(frame)
+        .mark_point(aria=False, filled=True, size=90, opacity=1)
+        .encode(  # ty: ignore[unresolved-attribute]
+            x=alt.X(
+                "d:Q", title="Change in CRPS against arm C (points of capacity; negative is better)"
+            ),
+            y=alt.Y("row:N", title=None, sort=list(names.values())),
+            yOffset=alt.YOffset("arm:N"),
+            color=alt.Color(
+                "arm:N",
+                scale=alt.Scale(domain=["CD", "LQ"], range=[ARM_COLOURS["CD"], ARM_COLOURS["LQ"]]),
+                legend=alt.Legend(title=None, orient="top"),
+            ),
+        )
+    )
+    return alt.layer(zero, dots).properties(
+        width=WIDTH_PX - 40, height=70, title=f"{paths.GROUP_TITLES[group]}: {title}"
+    )
+
+
+def step_panel(*, per_arm: pl.DataFrame, group: str, regime: str) -> charts.Panel:
+    """Return the window-edge step excess of q50 for every arm, beside the observed power's."""
+    rows = []
+    for arm in paths.SCORED_ARMS:
+        for kind, label in (("single", "Mean over single seeds"), ("served", "20-seed served")):
+            hit = per_arm.filter(
+                (pl.col("arm") == arm)
+                & (pl.col("scope") == "held_in")
+                & (pl.col("group") == group)
+                & (pl.col("metric") == f"step_excess_{kind}_{regime}")
+            )
+            rows.append({"arm": arm, "kind": label, "excess": float(hit["value"][0])})
+    observed = per_arm.filter(
+        (pl.col("arm") == "C")
+        & (pl.col("scope") == "held_in")
+        & (pl.col("group") == group)
+        & (pl.col("metric") == f"step_excess_observed_{regime}")
+    )
+    rule = (
+        alt.Chart(pl.DataFrame({"x": [float(observed["value"][0])]}))
+        .mark_rule(aria=False, color="#333333", strokeDash=[4, 3])
+        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    )
+    dots = (
+        alt.Chart(pl.DataFrame(rows))
+        .mark_point(aria=False, filled=True, size=90, opacity=1)
+        .encode(  # ty: ignore[unresolved-attribute]
+            x=alt.X("excess:Q", title="Step excess of q50 at window edges (points of capacity)"),
+            y=alt.Y("kind:N", title=None),
+            yOffset=alt.YOffset("arm:N"),
+            color=alt.Color(
+                "arm:N",
+                scale=alt.Scale(
+                    domain=list(paths.SCORED_ARMS),
+                    range=[ARM_COLOURS[a] for a in paths.SCORED_ARMS],
+                ),
+                legend=alt.Legend(title=None, orient="top"),
+            ),
+        )
+    )
+    return alt.layer(rule, dots).properties(
+        width=WIDTH_PX - 40,
+        height=70,
+        title=f"{paths.GROUP_TITLES[group]}: windows of {regime[:-1]} hours",
     )
 
 
@@ -354,7 +441,7 @@ def seeds_panel(*, per_arm: pl.DataFrame, group: str) -> charts.Panel:
             x=alt.X(
                 "seeds:Q",
                 title="Seeds averaged",
-                scale=alt.Scale(type="log"),
+                scale=alt.Scale(type="log", domain=[1, 20], nice=False),
                 axis=alt.Axis(values=[1, 3, 5, 10, 20], format="d"),
             ),
             y=alt.Y("crps:Q", title="CRPS (points of capacity)", scale=alt.Scale(zero=False)),
@@ -388,7 +475,11 @@ def example_figures(*, out_dir: Path, arms: list[str]) -> None:
                 alt.Chart(seeds_frame)
                 .mark_line(aria=False, strokeWidth=0.8, opacity=0.5, color=ARM_COLOURS[arm])
                 .encode(  # ty: ignore[unresolved-attribute]
-                    x=alt.X("hours:Q", title="Hours after the forecast origin"),
+                    x=alt.X(
+                        "hours:Q",
+                        title="Hours after the forecast origin",
+                        axis=alt.Axis(values=[0, 6, 12, 18, 24]),
+                    ),
                     y=alt.Y("q50:Q", title="q50 (% of capacity)", scale=alt.Scale(zero=False)),
                     detail="seed:N",
                 ),
@@ -470,9 +561,19 @@ def main() -> None:
                                      title="Averaging more seeds lowers the CRPS of each arm",
                                      subtitle=["Expected CRPS of an n-seed served forecast, pooled over the four held-in refits."],
                                      figure_planning=None), name="served_vs_seeds", out_dir=out_dir)  # fmt: skip
-            save(chart=charts.figure(panels=[spread_panel()], number=7, title="Arm PF's seed spread beside arm C's",
-                                     subtitle=["Seeds 0 to 9 of each arm at the two refits of arm PF."], figure_planning=None),
+            save(chart=charts.figure(panels=[spread_panel(group=g) for g in paths.GROUPS], number=7, title="Arm PF's seed spread beside arm C's",
+                                     subtitle=["Bar: standard deviation across seeds 0 to 9 of each arm's CRPS over the refit's headline rows. Lower means the seeds agree more."], figure_planning=None),
                  name="pf_spread", out_dir=out_dir)  # fmt: skip
+            slices = pl.read_csv(paths.SCORE_DIR / "slices.csv")
+            save(chart=charts.figure(panels=[slice_panel(slices=slices, group=g, column=c, title=t) for g in paths.GROUPS
+                                             for c, t in (("d_single_vs_c", "mean single seed"), ("d_served_vs_c", "20-seed served forecast"))],
+                                     number=9, title="Winter and cold-night rows: change in CRPS of each candidate arm against the control",
+                                     subtitle=["Dot: arm CD or LQ minus arm C, over the held-in winter rows (December to February) and cold-night rows. Dashed line: same as C; negative is better."], figure_planning=None),
+                 name="slices", out_dir=out_dir)  # fmt: skip
+            save(chart=charts.figure(panels=[step_panel(per_arm=per_arm, group=g, regime=r) for g in paths.GROUPS for r in ("3h", "6h")],
+                                     number=10, title="Window-edge step of the median forecast, by arm",
+                                     subtitle=["Dot: step excess of q50 at the window edges, held-in rows. Dashed line: the same statistic for observed power."], figure_planning=None),
+                 name="steps", out_dir=out_dir)  # fmt: skip
             example_figures(out_dir=out_dir, arms=list(paths.SCORED_ARMS))
         loss_panels = [
             loss_panel(arm=a, stage=s, seeds=[0, 1, 2], refit=args.loss_refit)
