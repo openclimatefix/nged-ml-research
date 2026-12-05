@@ -90,6 +90,8 @@ scored against the current recipe on 25 monthly refits, from November 2024 to No
 10 random starting points per refit. The verdict reads the 20 months to June 2026, and the last 5
 months are kept back to confirm the direction afterwards.
 
+**Every arm reads the ENS summaries of experiments 750 and 751, so the scores are not comparable with any arm that reads smoothly interpolated ENS inputs.** In the summary file of the 2026-12-04 run, 2-metre temperature changes at every half-hour, but shortwave radiation is unchanged between consecutive half-hours in 64% of the rows. Night-time zeros explain part of that share, so the check shows that radiation is probably held flat across the ensemble's 3-hour and 6-hour steps and does not prove it. The reproduction gate against experiment 750 needs identical inputs, so the plan keeps them.
+
 **This page is the plan.** No network has been fitted and no number on this page is a result. The
 plan follows section E11 of the GSP research plan of 2026-12-05, revision 4. The section "Departures
 from the research plan" lists every place where the plan differs from E11, with the reason.
