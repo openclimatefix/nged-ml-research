@@ -1,38 +1,35 @@
 # ruff: noqa: E402
-"""Fit solar network PLP quarterly for one of experiment 745's solar arms and forecast each origin.
+"""Fit solar network PLP quarterly for arm SR20 of experiment 765 and forecast each origin.
 
-The recipe is experiment 666's (`e00666_solar_fit.py`): the 18 inputs, the network, the 20 epochs,
-the 61-day stopping window, the capacity rule, and the refits 2025-11-01, 2026-02-01, 2026-05-01,
-and 2026-08-01. The training loop is experiment 742's `fit_network_with_history`, which repeats
-experiment 666's `fit_network` line for line and records each epoch's losses.
+The recipe is experiment 745's (`e00745_solar_fit.py`, copied here with the arms changed), which is
+experiment 666's: the 18 inputs, the network, the 20 epochs, the 61-day stopping window, the
+capacity rule, and the refits 2025-11-01, 2026-02-01, 2026-05-01, and 2026-08-01. The training loop
+is experiment 742's `fit_network_with_history`.
 
-- **C30** trains on arm C's inputs (`solar_inputs/C`), whose `daylight` is experiment 666's window
-  rule, seeds 100 to 129.
-- **PM30** trains on arm PM's inputs (`solar_inputs/PM`) on the half-hours whose `daylight` flag
-  (sun above the horizon at the midpoint) is True, seeds 100 to 129.
-- **PMw10** trains on arm PM's inputs on the half-hours whose `daylight_window` flag (experiment
-  666's rule) is True, seeds 100 to 109.
-- **IX30** trains on experiment 742's stored arm IX inputs (read only; `daylight` is experiment
-  666's window rule), seeds 100 to 129, so that the step gate compares PM30 with a thirty-seed
-  forecast of arm IX's recipe.
+- **SR20** trains on arm SR's inputs (`solar_inputs/SR`, SW-R shortwave) on the half-hours whose
+  `daylight` flag (sun above the horizon at the midpoint) is True, seeds 100 to 119.
+- **PM30, C30, IX30** are experiment 745's stored arms. They are refitted only as a smoke test,
+  with `E00765_DATA_DIR` pointing at a scratch folder, so that no file of experiment 745 is touched
+  (`fit_dir(write=True)` always writes to this experiment's folder).
 
 A refit trains on rows whose half-hour is before the refit minus one day and whose run is before
 the refit, which the script asserts, and forecasts the runs from the refit to three months later.
-Every output goes to experiment 745's data folder: the quantile table and loss history to
-`fits/<arm>/refit=<date>_seed=<seed>.parquet` and `.json`, and the network state to
-`models/<arm>/solar_PLP_<arm>_<date>_seed<seed>.pt`. Each table has a stamp holding the SHA-256 of
-this script, the shared modules, the arm's input files, and the options; a rerun skips a fit whose
-stamp matches and refuses to overwrite one whose stamp differs or is missing. The peak GPU memory
-of the process is written to each history, and the script stops above 12 GB. `--budget-seconds`
-stops before the next fit once the fits have taken that long, and exits with code 8; any failure
-writes a record to `failures/` and exits with code 3.
+The quantile table and loss history go to `fits/<arm>/refit=<date>_seed=<seed>.parquet` and `.json`,
+and the network state to `models/<arm>/solar_PLP_<arm>_<date>_seed<seed>.pt`, in experiment 765's
+data folder. Each table has a stamp holding the SHA-256 of this script, the shared modules, the
+arm's input files, and the options; a rerun skips a fit whose stamp matches and refuses to
+overwrite one whose stamp differs or is missing. The peak GPU memory of the process is written to
+each history, and the script stops above 12 GB. `--budget-seconds` stops before the next fit once
+the fits have taken that long, and exits with code 8; any failure writes a record to `failures/`
+and exits with code 3.
 
     export DATA_PATH_INTERNAL=<path to the internal data folder>
-    PYTHONPATH=ml-experiments/00666-<slug>:ml-experiments/00742-<slug>:ml-experiments/00743-<slug> \
+    PYTHONPATH=ml-experiments/00666-<slug>:ml-experiments/00742-<slug> \
         OMP_NUM_THREADS=1 systemd-run --user --scope -p MemoryMax=16G -p MemorySwapMax=0 \
-        taskset -c 0-7 uv run --no-sync python ml-experiments/00745-*/e00765_solar_fit.py \
-        --arm PM30 [--seeds 100] [--refits 2025-09-01] [--init-from 2025-05-01 \
-        --init-to 2025-09-30] [--epochs 1] [--sites A] [--budget-seconds 5400]
+        -p OOMPolicy=continue taskset -c 8-11 .venv/bin/python \
+        ml-experiments/00765-*/e00765_solar_fit.py --arm SR20 [--seeds 100] \
+        [--refits 2025-09-01] [--init-from 2025-05-01 --init-to 2025-09-30] [--epochs 1] \
+        [--sites A] [--budget-seconds 5400]
 """
 
 import argparse
@@ -243,7 +240,7 @@ def main() -> None:  # noqa: PLR0915 - one linear driver
             msg = f"refit {refit:%Y-%m-%d}: a training run is on or after the refit"
             raise AssertionError(msg)
         for seed in args.seeds:
-            path = paths.fit_dir(arm=args.arm) / f"refit={refit:%Y-%m-%d}_seed={seed}.parquet"
+            path = paths.fit_dir(arm=args.arm, write=True) / f"refit={refit:%Y-%m-%d}_seed={seed}.parquet"
             if not paths.claim(path=path, stamp=stamp):
                 continue
             if fit_seconds >= args.budget_seconds:
@@ -255,7 +252,7 @@ def main() -> None:  # noqa: PLR0915 - one linear driver
                 )
                 sys.exit(paths.BUDGET_EXIT_CODE)
             fit_started = time.time()
-            state_path = paths.model_dir(arm=args.arm) / (
+            state_path = paths.model_dir(arm=args.arm, write=True) / (
                 f"solar_PLP_{args.arm}_{refit:%Y-%m-%d}_seed{seed}.pt"
             )
             fraction, history, state_tmp = fit_and_predict(

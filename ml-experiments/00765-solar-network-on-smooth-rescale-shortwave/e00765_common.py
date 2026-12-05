@@ -106,17 +106,21 @@ def solar_inputs_dir(*, inputs: SolarInputType) -> Path:
     return E745_DIR / "solar_inputs" / inputs
 
 
-def fit_dir(*, arm: str) -> Path:
-    """Return the folder of an arm's per-refit, per-seed quantile tables and loss histories."""
-    return (E745_DIR if arm in STORED_ARMS else DATA_DIR) / "fits" / arm
+def fit_dir(*, arm: str, write: bool = False) -> Path:
+    """Return the folder of an arm's per-refit, per-seed quantile tables and loss histories.
+
+    A stored arm is read from experiment 745's folder; with `write=True` (a fit script), every arm
+    goes to this experiment's folder, so a smoke-test refit of a stored arm never touches 745's.
+    """
+    return (E745_DIR if arm in STORED_ARMS and not write else DATA_DIR) / "fits" / arm
 
 
 STORED_ARMS: Final[frozenset[str]] = frozenset(a for a, v in SOLAR_ARMS.items() if v.stored)
 
 
-def model_dir(*, arm: str) -> Path:
+def model_dir(*, arm: str, write: bool = False) -> Path:
     """Return the folder of an arm's network state files, named by network, arm, refit, seed."""
-    return (E745_DIR if arm in STORED_ARMS else DATA_DIR) / "models" / arm
+    return (E745_DIR if arm in STORED_ARMS and not write else DATA_DIR) / "models" / arm
 
 
 def export_path(*, arm: str) -> Path:
