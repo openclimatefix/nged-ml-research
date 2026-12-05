@@ -57,6 +57,8 @@ NO_BLEND_BELOW_H: Final[float] = 60.0
 """Below the centre of lead day 2 the interpolated weight is exactly 0."""
 MIN_SCORED_SHARE: Final[float] = 0.9
 """The least share of a series-month's window rows that must hold a cleaned reading."""
+CHECK_MONTHS: Final[tuple[str, ...]] = ("2025-06", "2026-06")
+"""The origin months at which the perturbation check runs."""
 POWER_DAYS: Final[int] = 10
 """How many days before the cutoff the power control of the perturbation check corrupts."""
 
@@ -150,7 +152,11 @@ class SeriesMonth:
         self.q = q[rows]
         self.lead_h = core.lead_hours(origin_us=self.origin_us, valid_us=self.valid_us)
         joined = sub.select("time_series_id", "valid_time").join(
-            truth, on=["time_series_id", "valid_time"], how="left", maintain_order="left"
+            truth,
+            on=["time_series_id", "valid_time"],
+            how="left",
+            maintain_order="left",
+            validate="m:1",
         )
         self.y = joined["observed"].fill_null(float("nan")).to_numpy()
         self.scored = (self.lead_h < 14 * 24) & np.isfinite(self.y)
@@ -218,13 +224,17 @@ class Walker:
         }  # fmt: skip
 
 
-def band_masks(*, lead_h: np.ndarray) -> dict[str, np.ndarray]:
-    """Return the row masks of the four reporting bands, the counted window D1, and all rows."""
+def band_masks(*, lead_h: np.ndarray, has: np.ndarray) -> dict[str, np.ndarray]:
+    """Return the row masks of the four reporting bands, D1, D1 without the partner filter, and all.
+
+    D1 is lead days 7 to 13 on the rows that have a previous-day partner (experiment 762's rows).
+    """
     out = {
         name: core.window_mask(lead_h=lead_h, window=window)
         for name, window in zip(core.BAND_NAMES, core.BANDS_H, strict=True)
     }
-    out["D1"] = core.window_mask(lead_h=lead_h, window=D1_WINDOW_H)
+    out["D1_all"] = core.window_mask(lead_h=lead_h, window=D1_WINDOW_H)
+    out["D1"] = out["D1_all"] & has
     out["all"] = np.ones(len(lead_h), dtype=bool)
     return out
 
@@ -242,7 +252,7 @@ def month_records(*, month: str, sm: SeriesMonth, out: dict[str, Any]) -> list[d
         "R": base.row_scores(q=sm.q[keep].astype(np.float64), y=sm.y[keep]),
         "B": base.row_scores(q=out["blend"][keep].astype(np.float64), y=sm.y[keep]),
     }
-    masks = band_masks(lead_h=sm.lead_h[keep])
+    masks = band_masks(lead_h=sm.lead_h[keep], has=out["has"][keep])
     change = {
         "R": median_change(q=sm.q[keep], partner=out["partner"][keep], has=out["has"][keep]),
         "B": median_change(
@@ -284,7 +294,9 @@ def row_frame(*, month: str, sm: SeriesMonth, out: dict[str, Any]) -> pl.DataFra
     )
 
 
-def perturbation_check(*, data: dict[str, dict[str, SeriesMonth]], series: int) -> dict[str, Any]:
+def perturbation_check(
+    *, data: dict[str, dict[str, SeriesMonth]], series: int, last: str
+) -> dict[str, Any]:
     """Corrupt all readings and forecasts after a month's cutoff and require identical weights.
 
     Runs the walk-forward fit again with every reading and forecast at or after the last month's
@@ -294,12 +306,12 @@ def perturbation_check(*, data: dict[str, dict[str, SeriesMonth]], series: int) 
     Args:
         data: The series-months, keyed by month then by series name.
         series: The series to check.
+        last: The origin month at which the check runs (months after it are not walked).
 
     Returns:
         The check's record.
     """
-    months = list(data)
-    last = months[-1]
+    months = list(data)[: list(data).index(last) + 1]
     cutoff = data[last][str(series)].cutoff_us
     rng = np.random.default_rng(BOOT_SEED)
 
@@ -371,7 +383,10 @@ def run(*, months: tuple[str, ...], out_dir: Path) -> dict[str, Any]:
                 records.extend(month_records(month=month, sm=sm, out=out))
                 frames.append(row_frame(month=month, sm=sm, out=out))
         print(f"{month} done", flush=True)
-    gates["perturbation"] = [perturbation_check(data=data, series=s) for s in SERIES]
+    checks = [m for m in CHECK_MONTHS if m in data] or [months[-1]]
+    gates["perturbation"] = [
+        perturbation_check(data=data, series=s, last=m) for s in SERIES for m in checks
+    ]
     pl.DataFrame(records).write_parquet(out_dir / "month_band_sums.parquet")
     pl.DataFrame(weight_rows).write_parquet(out_dir / "weights.parquet")
     pl.concat(frames).write_parquet(out_dir / "rows.parquet")

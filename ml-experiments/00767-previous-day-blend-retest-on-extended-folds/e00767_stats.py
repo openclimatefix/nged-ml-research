@@ -16,6 +16,7 @@ from typing import Any, Final
 
 import numpy as np
 import polars as pl
+from scipy.stats import t as student_t
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 NAME: Final[str] = "00767-previous-day-blend-retest-on-extended-folds"
@@ -29,28 +30,40 @@ FIRST_SEEN: Final[tuple[str, ...]] = (
     "2025-12", "2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06",
 )  # fmt: skip
 """The seven origin months that experiment 762 already scored."""
-BANDS: Final[tuple[str, ...]] = ("d0_1", "d1_3", "d3_7", "d7_14", "D1", "all")
+BANDS: Final[tuple[str, ...]] = ("d0_1", "d1_3", "d3_7", "d7_14", "D1", "D1_all", "all")
 SUMS: Final[tuple[str, ...]] = (
     "crps13", "abs_err", "err", "in90", "below_q01", "below_q05", "above_q95", "above_q99",
     "pinball_q01", "pinball_q05", "pinball_q95", "pinball_q99",
 )  # fmt: skip
 
 
-def bootstrap(*, diff: np.ndarray, n: np.ndarray) -> tuple[float, float, float]:
-    """Return the point estimate and the 95% month-block bootstrap interval of a mean difference.
+def bootstrap(*, diff: np.ndarray, n: np.ndarray) -> tuple[float, float, float, float, float]:
+    """Return the estimate of a mean difference with two 95% month-block bootstrap intervals.
+
+    The corrected interval is the estimate plus or minus t (blocks - 1 degrees of freedom) times
+    the bootstrap standard deviation times sqrt(blocks / (blocks - 1)); the percentile interval is
+    the plain one.
 
     Args:
         diff: Each month's sum of the per-row differences.
         n: Each month's row count.
 
     Returns:
-        The estimate (sum of differences over rows), the 2.5th and the 97.5th percentile.
+        The estimate (sum of differences over rows), the corrected interval's low and high, and the
+        percentile interval's low and high.
     """
     rng = np.random.default_rng(BOOT_SEED)
     draws = rng.integers(0, len(diff), size=(N_BOOT, len(diff)))
     values = diff[draws].sum(axis=1) / n[draws].sum(axis=1)
-    low, high = np.quantile(values, [ALPHA / 2, 1 - ALPHA / 2])
-    return float(diff.sum() / n.sum()), float(low), float(high)
+    p_low, p_high = np.quantile(values, [ALPHA / 2, 1 - ALPHA / 2])
+    point = float(diff.sum() / n.sum())
+    blocks = len(diff)
+    half = float(
+        student_t.ppf(1 - ALPHA / 2, blocks - 1)
+        * values.std(ddof=1)
+        * np.sqrt(blocks / (blocks - 1))
+    )
+    return point, point - half, point + half, float(p_low), float(p_high)
 
 
 def reading(*, point: float, low: float, high: float) -> str:
@@ -77,13 +90,13 @@ def contrast_row(
     sub = sub.sort("month")
     n = sub["n"].to_numpy().astype(np.float64)
     diff = (sub["crps13_B"] - sub["crps13_R"]).to_numpy()
-    point, low, high = bootstrap(diff=diff, n=n)
+    point, low, high, p_low, p_high = bootstrap(diff=diff, n=n)
     per_month = diff / n
     out: dict[str, Any] = {
         "series": series, "band": band, "months": len(sub), "rows": int(n.sum()),
         "crps_R": float(total(sub, "crps13_R") / n.sum()),
         "crps_B": float(total(sub, "crps13_B") / n.sum()),
-        "diff": point, "low": low, "high": high,
+        "diff": point, "low": low, "high": high, "pct_low": p_low, "pct_high": p_high,
         "negative_months": int((per_month < 0).sum()),
         "reading": reading(point=point, low=low, high=high),
     }  # fmt: skip
