@@ -80,7 +80,7 @@ def example_forecasts(*, season: str, series: int) -> pl.DataFrame:
                 shift=row["shift"], spread=row["spread"], rows=row["rows"]
             ).apply(q=q),
         }
-        valid = keys["valid_time"].to_numpy()[rows]
+        valid = keys["valid_time"].gather(rows)
         for suffix, values in by_suffix.items():
             frame = pl.DataFrame(
                 {
@@ -95,7 +95,9 @@ def example_forecasts(*, season: str, series: int) -> pl.DataFrame:
             )
             parts.append(frame)
     out = pl.concat(parts)
-    readings = truth.filter(pl.col("time_series_id") == series).select("valid_time", "observed")
+    readings = truth.filter(pl.col("time_series_id") == series).select(
+        "valid_time", observed=pl.col("observed") * 100
+    )
     return out.join(readings, on="valid_time", how="left")
 
 
@@ -147,10 +149,14 @@ def forecast_chart(*, season: str, series: int, days: int) -> alt.TopLevelMixin:
             .transform_filter(alt.datum.arm == arms[0])
         )
         panels.append(alt.layer(*layers).properties(width=WIDTH, height=140, title=title))
-    return alt.vconcat(*panels).properties(
-        title=alt.Title(
-            f"{LABEL[series]}, {season} example, origin {EXAMPLES[season]} 09:00 UTC",
-            subtitle="Black: readings. Dotted grey: 12:00 UTC seams between lead days.",
+    return (
+        alt.vconcat(*panels)
+        .resolve_scale(color="independent")
+        .properties(
+            title=alt.Title(
+                f"{LABEL[series]}, {season} example, origin {EXAMPLES[season]} 09:00 UTC",
+                subtitle="Black: readings. Dotted grey: 12:00 UTC seams between lead days.",
+            )
         )
     )
 
@@ -176,25 +182,29 @@ def headline_chart() -> alt.TopLevelMixin:
                 "lower": value["lower"], "upper": value["upper"],
             }
         )  # fmt: skip
-    data = pl.DataFrame(records).to_pandas()
-    base = alt.Chart(data).encode(
-        y=alt.Y("contrast:N", title=None, sort=list(names.values())), color=alt.value(COLOUR["M1"])
+    data = pl.DataFrame(records).with_columns(
+        group=pl.when(pl.col("contrast").str.contains("-st"))
+        .then(pl.lit("Seam stitching (margin +0.05)"))
+        .otherwise(pl.lit("Recalibration and injected steps"))
     )
-    zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas()).mark_rule(color="#666666").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
-    )
+    base = alt.Chart().encode(y=alt.Y("contrast:N", title=None), color=alt.value(COLOUR["M1"]))  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart().mark_rule(color="#666666").encode(x=alt.datum(0))  # ty: ignore[unresolved-attribute]
     rule = base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
-        x=alt.X("lower:Q", title="CRPS difference (points of capacity; below 0 favours the arm)"),
-        x2="upper:Q",
+        x=alt.X("lower:Q", title="CRPS difference (points of capacity)"), x2="upper:Q"
     )
     points = base.mark_point(filled=True, size=60).encode(x="point:Q")  # ty: ignore[unresolved-attribute]
     return (
         alt.layer(zero, rule, points)
-        .facet(row=alt.Row("series:N", title=None))
+        .facet(
+            row=alt.Row("series:N", title=None),
+            column=alt.Column("group:N", title=None),
+            data=data.to_pandas(),
+        )
+        .resolve_scale(x="independent", y="independent")
         .properties(
             title=alt.Title(
-                "Contrasts with 97.5% intervals",
-                subtitle="K2 margin +0.05; K1 reads as calibration when its interval holds 0.",
+                "Contrasts with 97.5% intervals (below 0 favours the first arm)",
+                subtitle="K1 reads as calibration if its interval holds 0 and its point > -0.05.",
             )
         )
     )
