@@ -50,6 +50,7 @@ import e00740_common as k740  # ty: ignore[unresolved-import]
 import e00740_fit as f740  # ty: ignore[unresolved-import]
 import e00753_columns as columns  # ty: ignore[unresolved-import]
 import e00753_fit as f753  # ty: ignore[unresolved-import]
+import e00755_common as common
 import e00755_scap_common as mine
 import numpy as np
 
@@ -229,8 +230,7 @@ def prepare(*, args: argparse.Namespace) -> None:
         "sha256": manifest,
     }
     target = mine.arm_dir(arm=args.arm) / "checks" / "prepare_manifest.json"
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(json.dumps(body, indent=1))
+    common.write_text_atomic(target=target, text=json.dumps(body, indent=1))
     print(f"arm {args.arm}: prepared {counts}; wrote {target}", flush=True)
 
 
@@ -462,6 +462,7 @@ def _assert_knot_windows_end_early(
     origin_us = mine.origin_us_of(origin_idx=origin_idx)
     month_us = mine.month_start_us(us=origin_us)
     primary = np.asarray(primary)
+    assert set(np.unique(primary).tolist()) <= {0, 1}, "a row's primary is not 0 or 1"
     for index, (knots, ends) in enumerate(window_ends):
         rows = primary == index
         used = mine.capacity_at(knots=knots, values=ends, us=month_us[rows])

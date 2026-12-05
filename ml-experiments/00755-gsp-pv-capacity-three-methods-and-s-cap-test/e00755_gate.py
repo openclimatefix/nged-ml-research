@@ -28,6 +28,7 @@ import sys
 from pathlib import Path
 from typing import Final
 
+import e00755_common as common
 import e00755_scap_common as mine
 import polars as pl
 
@@ -135,8 +136,7 @@ def main() -> None:
         },
     }
     target = mine.arm_dir(arm=GATE_ARM) / "checks" / "known_answer_gate.json"
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(json.dumps(body, indent=1))
+    common.write_text_atomic(target=target, text=json.dumps(body, indent=1))
     for cell, r in record.items():
         print(
             f"{GATE_ARM} {cell}: rows {r['refit_rows']:,} / {r['stored_rows']:,}, "

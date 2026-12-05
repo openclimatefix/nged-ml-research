@@ -344,8 +344,8 @@ def main() -> None:
         probe750=read_probe750(),
     )
     knees = knee_rows(probe=probe, convex_site_profiles=convex_profiles, pv_profiles=pv_profiles)
-    agreement.write_parquet(base / "agreement_table.parquet")
-    knees.write_parquet(base / "knee_table.parquet")
+    common.write_parquet_atomic(frame=agreement, target=base / "agreement_table.parquet")
+    common.write_parquet_atomic(frame=knees, target=base / "knee_table.parquet")
     print(agreement.shape, knees.shape)
 
 

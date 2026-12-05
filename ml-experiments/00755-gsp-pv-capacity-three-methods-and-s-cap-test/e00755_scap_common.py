@@ -33,7 +33,9 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Final, Literal
 
+import e00753_columns as columns753  # ty: ignore[unresolved-import]
 import e00753_common as k753  # ty: ignore[unresolved-import]
+import e00755_common as common755
 import numpy as np
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
@@ -403,8 +405,13 @@ def gpu_hours(*, log: Path | None = None) -> float:
 # --- the capacity ratio --------------------------------------------------------------------------
 
 
-SERIES_OF_PRIMARY: Final[tuple[int, ...]] = (28, 27)
-"""The series of network primaries 0 and 1 (sites D1 and D6), in primary order."""
+_SERIES_OF_SITE: Final[dict[str, int]] = {
+    site: series for series, site in common755.SITE_OF_SERIES.items()
+}
+SERIES_OF_PRIMARY: Final[tuple[int, ...]] = tuple(
+    _SERIES_OF_SITE[site] for site in columns753.GRID_SITES
+)
+"""The series of network primaries 0 and 1, in the order of experiment 753's `GRID_SITES`."""
 
 
 def load_path(
@@ -515,6 +522,7 @@ def ratio_column(
     """
     origin_month = month_start_us(us=origin_us_of(origin_idx=origin_idx))
     primary = np.asarray(primary)
+    assert set(np.unique(primary).tolist()) <= {0, 1}, "a row's primary is not 0 or 1"
     ratio = np.empty(len(origin_month), dtype=np.float32)
     for index, (knots, values) in enumerate(paths):
         rows = primary == index

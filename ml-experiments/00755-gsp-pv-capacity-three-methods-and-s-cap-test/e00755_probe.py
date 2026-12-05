@@ -635,8 +635,11 @@ def run_smoke() -> None:
     n_fits = len(common.SERIES) * len(common.knot_times()) * len(common.SURROGATE_SEEDS)
     quarterly = common.cadence_is_quarterly(seconds_per_fit=seconds, n_fits=n_fits)
     common.CAPACITY_DIR.mkdir(parents=True, exist_ok=True)
-    (common.CAPACITY_DIR / "probe_cadence.json").write_text(
-        json.dumps({"seconds_per_fit": seconds, "n_fits": n_fits, "quarterly": quarterly}, indent=1)
+    common.write_text_atomic(
+        target=common.CAPACITY_DIR / "probe_cadence.json",
+        text=json.dumps(
+            {"seconds_per_fit": seconds, "n_fits": n_fits, "quarterly": quarterly}, indent=1
+        ),
     )
     print(f"{seconds:.0f} s per fit; quarterly knots: {quarterly}")
 
@@ -669,9 +672,8 @@ def run_asof() -> None:
     A knot from `FLAT_AFTER_KNOT` on is not fitted; `e00755_paths.py` holds the last value flat.
     """
     cadence_file = common.CAPACITY_DIR / "probe_cadence.json"
-    quarterly = (
-        bool(json.loads(cadence_file.read_text())["quarterly"]) if cadence_file.exists() else False
-    )
+    assert cadence_file.exists(), f"{cadence_file} is missing; run `e00755_probe.py smoke` first"
+    quarterly = bool(json.loads(cadence_file.read_text())["quarterly"])
     tasks = []
     for series in common.SERIES:
         for knot in common.knot_times(quarterly=quarterly):
@@ -694,8 +696,25 @@ def run_asof() -> None:
     common.write_parquet_atomic(frame=out, target=common.CAPACITY_DIR / "probe_asof.parquet")
 
 
+def run_smoke_knot() -> None:
+    """Fit ONE knot of the first series; write `capacity/probe_smoke_knot.parquet`."""
+    knot = next(k for k in common.knot_times() if k < common.FLAT_AFTER_KNOT)
+    start, end = common.window_of_knot(knot=knot)
+    task = {
+        "series": common.SERIES[0],
+        "key": knot.isoformat(),
+        "start": start,
+        "end": end,
+        "resamples": 0,
+        "with_knee": False,
+    }
+    common.write_parquet_atomic(
+        frame=run_tasks(tasks=[task]), target=common.CAPACITY_DIR / "probe_smoke_knot.parquet"
+    )
+
+
 def main() -> None:
-    """Dispatch `smoke`, `seasonyear`, `asof`, or `inject`."""
+    """Dispatch `smoke`, `seasonyear`, `asof`, `inject`, `smoke-knot`, or `smoke-inject`."""
     mode = sys.argv[1] if len(sys.argv) > 1 else ""
     if mode == "smoke":
         run_smoke()
@@ -707,8 +726,17 @@ def main() -> None:
         import e00755_inject as inject  # ty: ignore[unresolved-import]
 
         inject.run_grid(method="probe")
+    elif mode == "smoke-knot":
+        run_smoke_knot()
+    elif mode == "smoke-inject":
+        import e00755_inject as inject  # ty: ignore[unresolved-import]
+
+        inject.run_smoke_jobs(method="probe")
     else:
-        print("usage: e00755_probe.py smoke | seasonyear | asof | inject", file=sys.stderr)
+        print(
+            "usage: e00755_probe.py smoke | seasonyear | asof | inject | smoke-knot | smoke-inject",
+            file=sys.stderr,
+        )
         sys.exit(2)
 
 

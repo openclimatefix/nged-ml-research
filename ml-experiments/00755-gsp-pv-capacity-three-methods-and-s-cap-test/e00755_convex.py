@@ -425,8 +425,19 @@ def run_asof() -> None:
     )
 
 
+def run_smoke_knot() -> None:
+    """Fit ONE knot of the first series and write `capacity/convex_smoke_knot.parquet`."""
+    frame = pl.read_parquet(common.FRAME_PATH)
+    site = inputs.site_data(frame=frame, series=common.SERIES[0])
+    knot = next(k for k in common.knot_times() if k < common.FLAT_AFTER_KNOT)
+    common.write_parquet_atomic(
+        frame=pl.DataFrame([asof_row(site=site, knot=knot)]),
+        target=common.CAPACITY_DIR / "convex_smoke_knot.parquet",
+    )
+
+
 def main() -> None:
-    """Dispatch `seasonyear`, `asof`, or `inject`."""
+    """Dispatch `seasonyear`, `asof`, `inject`, `smoke-knot`, or `smoke-inject`."""
     mode = sys.argv[1] if len(sys.argv) > 1 else ""
     if mode == "seasonyear":
         run_seasonyear()
@@ -436,8 +447,17 @@ def main() -> None:
         import e00755_inject as inject  # ty: ignore[unresolved-import]
 
         inject.run_grid(method="convex")
+    elif mode == "smoke-knot":
+        run_smoke_knot()
+    elif mode == "smoke-inject":
+        import e00755_inject as inject  # ty: ignore[unresolved-import]
+
+        inject.run_smoke_jobs(method="convex")
     else:
-        print("usage: e00755_convex.py seasonyear | asof | inject", file=sys.stderr)
+        print(
+            "usage: e00755_convex.py seasonyear | asof | inject | smoke-knot | smoke-inject",
+            file=sys.stderr,
+        )
         sys.exit(2)
 
 

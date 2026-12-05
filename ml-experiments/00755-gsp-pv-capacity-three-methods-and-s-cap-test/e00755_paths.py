@@ -25,7 +25,8 @@ decides only the `in_band` flag of the agreement table. PV_Live is not calibrate
 enters. The stale path is outside the count of contrasts. `paths_frozen.ok` holds the entering paths
 and the Bonferroni z of their number.
 
-Usage: `python e00755_paths.py build [--smoke]`. `--smoke` writes to
+Usage: `python e00755_paths.py smoke-flat` writes a flat smoke table for the GPU smoke (no
+marker, no estimates). `python e00755_paths.py build [--smoke]`. `--smoke` writes to
 `.claude/scratch/e755_smoke/inputs/` and writes no marker.
 """
 
@@ -356,11 +357,10 @@ def build(*, out_dir: Path, smoke: bool) -> None:
     div = divisors(pooled=pooled)
     frame = pl.read_parquet(common.FRAME_PATH)
     quarterly_file = base / "probe_cadence.json"
-    quarterly = (
-        bool(json.loads(quarterly_file.read_text())["quarterly"])
-        if quarterly_file.exists()
-        else False
+    assert quarterly_file.exists(), (
+        f"{quarterly_file} is missing; run `e00755_probe.py smoke` first"
     )
+    quarterly = bool(json.loads(quarterly_file.read_text())["quarterly"])
     knots = common.knot_times()
     per_path_by_series: dict[int, dict[str, pl.DataFrame]] = {}
     for series in common.SERIES:
@@ -385,10 +385,44 @@ def build(*, out_dir: Path, smoke: bool) -> None:
     )
 
 
+def build_smoke_flat(*, out_dir: Path) -> None:
+    """Write a flat smoke path table: PV_Live rows, stale rows, and probe and convex copies.
+
+    The probe and convex copies are PV_Live's values with `window_end` at the knot minus 7 days, so
+    the table passes `validate_paths` without any capacity estimate. It needs only the frame.
+
+    Args:
+        out_dir: The folder that receives `paths.parquet`.
+    """
+    frame = pl.read_parquet(common.FRAME_PATH)
+    knots = common.knot_times()
+    per_path_by_series: dict[int, dict[str, pl.DataFrame]] = {}
+    for series in common.SERIES:
+        pv = pvlive_rows(site=inputs.site_data(frame=frame, series=series), knots=knots)
+        calibrated = pv.with_columns(
+            window_end=pl.col("knot") - timedelta(days=7),
+            source_max_time=pl.min_horizontal(
+                "source_max_time", pl.col("knot") - timedelta(days=7)
+            ),
+        )
+        per_path_by_series[series] = {
+            "pvlive": pv,
+            "pvlive_stale": stale_rows(pv=pv, knots=knots),
+            "probe": calibrated,
+            "convex": calibrated,
+        }
+    paths = assemble_paths(per_path_by_series=per_path_by_series)
+    validate_paths(paths=paths)
+    common.write_parquet_atomic(frame=paths, target=out_dir / "paths.parquet")
+
+
 def main() -> None:
-    """Dispatch `build`, which needs the `smoke_review` marker unless `--smoke` is given."""
+    """Dispatch `build` or `smoke-flat`; `build` needs `smoke_review` unless `--smoke` is given."""
+    if len(sys.argv) == 2 and sys.argv[1] == "smoke-flat":
+        build_smoke_flat(out_dir=SMOKE_DIR / "inputs")
+        return
     if len(sys.argv) < 2 or sys.argv[1] != "build":
-        print("usage: e00755_paths.py build [--smoke]", file=sys.stderr)
+        print("usage: e00755_paths.py build [--smoke] | smoke-flat", file=sys.stderr)
         sys.exit(2)
     smoke = "--smoke" in sys.argv
     if not smoke:

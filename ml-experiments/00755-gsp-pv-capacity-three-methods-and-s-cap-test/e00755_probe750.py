@@ -62,7 +62,7 @@ E750_ARM_R: Final[Path] = E750_DIR / "arm_R"
 E750_WORK: Final[Path] = E750_ARM_R / "work" / "gsp"
 E750_TAG: Final[str] = "K_LG35_B1"
 E750_MODELS: Final[Path] = E750_WORK / "models" / E750_TAG
-PROBE_ROOT: Final[Path] = common.DATA_DIR / "probe750"
+PROBE_ROOT: Final[Path] = common.OUTPUT_DIR / "probe750"
 """The folder the closure sees as experiment 740's root (`E00740_ROOT`)."""
 HASHES_BEFORE: Final[Path] = common.CAPACITY_DIR / "probe750_hashes_before.json"
 HASHES_AFTER: Final[Path] = common.CAPACITY_DIR / "probe750_hashes_after.json"

@@ -345,6 +345,30 @@ def assert_scalar_columns(*, frame: pl.DataFrame) -> None:
         raise common.GateError(msg)
 
 
+def smoke_jobs(*, method: MethodType) -> list[Job]:
+    """Return the smoke jobs: convex gets a twin, a real job, and a placebo; probe one real job."""
+    series, season_year, farm = common.SERIES[0], common.INJECTION_WINDOWS[0], common.FARMS[0]
+    mw = common.INJECTION_MW[-1]
+    if method == "probe":
+        return [Job(method, series, season_year, farm, "real", mw, 0)]
+    return [
+        Job(method, series, season_year, farm, "twin", 0.0, 0),
+        Job(method, series, season_year, farm, "real", mw, 0),
+        Job(method, series, season_year, farm, "placebo", PLACEBO_MW, 0),
+    ]
+
+
+def run_smoke_jobs(*, method: MethodType) -> None:
+    """Run the smoke jobs in this process and write `capacity/inject_smoke_<method>.parquet`."""
+    results = [row for job in smoke_jobs(method=method) for row in run_job(job)]
+    assert results, f"the {method} smoke jobs gave no rows"
+    common.write_parquet_atomic(
+        frame=pl.DataFrame(results),
+        target=common.CAPACITY_DIR / f"inject_smoke_{method}.parquet",
+    )
+    print(f"{len(results)} smoke rows", flush=True)
+
+
 def run_grid(*, method: MethodType) -> None:
     """Run the method's injection grid and write the private table and the pooled scalars."""
     jobs = jobs_for(method=method)

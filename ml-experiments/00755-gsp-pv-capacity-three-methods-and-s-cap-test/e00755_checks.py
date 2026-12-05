@@ -38,6 +38,7 @@ import e00753_checks as c753  # ty: ignore[unresolved-import]
 import e00753_columns as columns  # ty: ignore[unresolved-import]
 import e00753_report as r753  # ty: ignore[unresolved-import]
 import e00753_score as s753  # ty: ignore[unresolved-import]
+import e00755_common as common
 import e00755_scap_common as mine
 import e00755_score as score
 import numpy as np
@@ -132,8 +133,10 @@ def run(*, n_resamples: int) -> None:
     (root / "scores").mkdir(parents=True, exist_ok=True)
     (root / "logs").mkdir(parents=True, exist_ok=True)
     results.update(runtime_s=seconds, peak_rss_mb=peak_mb, written=datetime.now(tz=UTC).isoformat())
-    (root / "scores" / "checks.json").write_text(json.dumps(results, indent=1, default=float))
-    (root / "logs" / "checks.txt").write_text("\n".join(c753.LINES) + "\n")
+    common.write_text_atomic(
+        target=root / "scores" / "checks.json", text=json.dumps(results, indent=1, default=float)
+    )
+    common.write_text_atomic(target=root / "logs" / "checks.txt", text="\n".join(c753.LINES) + "\n")
 
 
 def main() -> None:

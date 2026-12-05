@@ -8,6 +8,10 @@
 #
 # usage: run_capacity.sh [chain]   every phase below up to the paths, the table, and the checks
 #        run_capacity.sh figures   the capacity charts only (they need the results_review marker)
+#        run_capacity.sh smoke     the cadence timing, ONE convex knot, ONE probe knot, one injection
+#                                  job set per method, probe750 for one refit month, and the flat
+#                                  smoke path table, all under .claude/scratch/e755_smoke; needs only
+#                                  the code_review marker
 #        run_capacity.sh inputs    build and validate the inputs (needs the code_review marker)
 #
 # Phase order of `chain`: the probe's smoke timing (which fixes the cadence of the probe's knots
@@ -25,6 +29,11 @@ cd "$R" || exit 3
 export DATA_PATH_INTERNAL MLFLOW_DISABLE_AGENT_HINT=1
 source ml-experiments/00524*/env.sh
 TOP="${E755_ROOT:-$DATA_PATH_INTERNAL/ml-experiments/00755-gsp-pv-capacity-three-methods-and-s-cap-test}"
+if [ "${1:-}" = "smoke" ]; then
+  # Smoke outputs go only under the repository's scratch folder
+  TOP="$R/.claude/scratch/e755_smoke"
+  export E755_SMOKE=1
+fi
 PY="$R/.venv/bin/python"
 
 # phase MARKERS PHASE SCRIPT [args]: one phase; EXTRA_ENV holds extra NAME=value pairs for it
@@ -48,7 +57,7 @@ phase() {
   systemd-run --user --scope -q -p MemoryMax="${MEM_CAP:-16G}" -p MemorySwapMax=0 \
     -p OOMPolicy=continue taskset -c 8-15 env OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 \
     OPENBLAS_NUM_THREADS=1 POLARS_MAX_THREADS="${POLARS_MAX_THREADS:-1}" CUDA_VISIBLE_DEVICES= \
-    PYTHONPATH="$PYTHONPATH" E755_ROOT="$TOP" E00669_HIDE=0 \
+    PYTHONPATH="$PYTHONPATH" E755_ROOT="$TOP" E755_SMOKE="${E755_SMOKE:-}" E00669_HIDE=0 \
     DATA_PATH_INTERNAL="$DATA_PATH_INTERNAL" MLFLOW_DISABLE_AGENT_HINT=1 \
     NGED_S3_BUCKET_URL=x NGED_S3_BUCKET_ACCESS_KEY=x NGED_S3_BUCKET_SECRET=x \
     "${EXTRA_ENV[@]}" "$PY" "$D/$script" "$@"
@@ -85,11 +94,25 @@ case "${1:-chain}" in
     phase smoke_review paths e00755_paths.py build
     phase smoke_review table e00755_table.py
     ;;
+  smoke)
+    # One knot, one injection job, and one refit month per method, under the smoke root only
+    phase code_review smoke-probe-cadence e00755_probe.py smoke
+    phase code_review smoke-convex-knot e00755_convex.py smoke-knot
+    phase code_review smoke-probe-knot e00755_probe.py smoke-knot
+    phase code_review smoke-convex-inject e00755_convex.py smoke-inject
+    phase code_review smoke-probe-inject e00755_probe.py smoke-inject
+    EXTRA_ENV=(E00740_ROOT="$TOP/probe750")
+    phase code_review smoke-probe750-prepare e00755_probe750.py prepare
+    MONTH=$("$PY" "$D/e00755_probe750.py" months | cut -d' ' -f1)
+    phase code_review smoke-probe750-run e00755_probe750.py run --months "$MONTH"
+    EXTRA_ENV=()
+    phase code_review smoke-paths e00755_paths.py smoke-flat
+    ;;
   figures)
     phase results_review capacity-figures e00755_capacity_figures.py
     ;;
   *)
-    echo "usage: run_capacity.sh [chain|figures|inputs]" >&2
+    echo "usage: run_capacity.sh [chain|figures|inputs|smoke]" >&2
     exit 2
     ;;
 esac

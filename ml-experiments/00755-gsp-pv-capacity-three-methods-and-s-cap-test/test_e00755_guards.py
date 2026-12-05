@@ -1022,3 +1022,44 @@ def test_published_files_name_no_farm() -> None:
         text = path.read_text()
         for pattern in FARM_PATTERNS:
             assert not re.search(pattern, text), (path.name, pattern)
+
+
+def test_series_of_primary_follows_the_grid_sites() -> None:
+    """`SERIES_OF_PRIMARY` lists the series of 753's `GRID_SITES`, in order."""
+    import e00753_columns as columns753  # ty: ignore[unresolved-import]
+
+    assert [common.SITE_OF_SERIES[s] for s in mine.SERIES_OF_PRIMARY] == list(columns753.GRID_SITES)
+
+
+def test_ratio_column_refuses_a_primary_outside_zero_and_one() -> None:
+    """A row on primary 2 raises instead of leaving its ratio unset."""
+    knots = np.array([0, 10**12], dtype=np.int64)
+    values = np.array([1.0, 2.0])
+    with pytest.raises(AssertionError, match="primary"):
+        mine.ratio_column(
+            paths=[(knots, values), (knots, values)],
+            primary=np.array([0, 2]),
+            origin_idx=np.array([1, 1]),
+            refit_us=0,
+        )
+
+
+def test_smoke_chain_and_failure_exit_codes_are_wired() -> None:
+    """The smoke chain needs only code_review, and every fit script exits 2 on an unknown mode."""
+    capacity = (FOLDER / "run_capacity.sh").read_text()
+    smoke_block = capacity.split("  smoke)")[1].split("  figures)")[0]
+    assert "smoke_review" not in smoke_block
+    assert "e00755_paths.py smoke-flat" in smoke_block
+    fits = (FOLDER / "run_fits.sh").read_text()
+    assert "source ml-experiments/00524*/env.sh" in fits
+    assert "ARMS=(S1 SP SV SL SQ)" in fits
+    for script in ("e00755_convex.py", "e00755_probe.py"):
+        assert "sys.exit(2)" in (FOLDER / script).read_text()
+
+
+def test_the_cadence_file_is_required() -> None:
+    """`probe.py asof` and `paths.py build` do not fall back to monthly knots."""
+    for script in ("e00755_probe.py", "e00755_paths.py"):
+        source = (FOLDER / script).read_text()
+        assert "probe_cadence.json" in source
+        assert "is missing; run `e00755_probe.py smoke` first" in source

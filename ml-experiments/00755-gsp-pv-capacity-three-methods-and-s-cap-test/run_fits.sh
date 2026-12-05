@@ -17,9 +17,10 @@
 # Markers (files <755 data>/reviews/<name>.ok): the smoke run needs code_review; arm S1 and its gate
 # need smoke_review; every S-cap arm also needs paths_frozen and second_review.
 #
-# usage: run_fits.sh --smoke   fold 2026-03, seed 0, arms S1, SP, SV, and SL (flat paths allowed),
+# usage: run_fits.sh --smoke   fold 2026-03, seed 0, arms S1, SP, SV, SL, and SQ (flat paths),
 #                              1 epoch each, outputs under .claude/scratch/e755_smoke, readout on
-#                              validation rows; needs the smoke path table in that folder
+#                              validation rows; needs the smoke path table, which
+#                              `e00755_paths.py smoke-flat` writes (only code_review is needed)
 #        run_fits.sh gate      arm S1 on the gate months and seed 0, then the known-answer gate
 #        run_fits.sh [ARM ...] the full chain for the arms named (default: the arms of the
 #                              entering paths in paths_frozen.ok, then SQ)
@@ -27,12 +28,14 @@ set -u
 D="$(cd "$(dirname "$0")" && pwd)"
 R=$(cd "$D/../.." && pwd)
 PY="$R/.venv/bin/python"
+cd "$R" || exit 3
+source ml-experiments/00524*/env.sh
 GPU_HOURS_NOTE="${GPU_HOURS_NOTE:-3.5}"
 GPU_HOURS_STOP="${GPU_HOURS_STOP:-4.0}"
 noted=0
 if [ "${1:-}" = "--smoke" ]; then
   export E755_ROOT="$R/.claude/scratch/e755_smoke" E755_SMOKE=1
-  SMOKE=(--smoke) ARMS=(S1 SP SV SL) FIRST=(0) REST=() ROWS=validation
+  SMOKE=(--smoke) ARMS=(S1 SP SV SL SQ) FIRST=(0) REST=() ROWS=validation
   MONTHS_ARGS=(--months 2026-03)
   GATE_ARGS=(--seeds 0 --months 2026-03 --report-only)
   MODE=smoke
@@ -46,7 +49,9 @@ else
   unset E755_ROOT
   SMOKE=() FIRST=(0 1) REST=(2 3 4 5 6 7 8 9) ROWS=test MONTHS_ARGS=()
   if [ $# -eq 0 ]; then
-    ARMS_TEXT=$("$PY" "$D/e00755_scap_common.py" arms) || exit 5
+    ARMS_TEXT=$("$PY" "$D/e00755_scap_common.py" arms)
+    code=$?
+    if [ $code -eq 5 ]; then exit 5; elif [ $code -ne 0 ]; then exit 3; fi
     read -r -a ARMS <<<"$ARMS_TEXT"
   else
     ARMS=("$@")

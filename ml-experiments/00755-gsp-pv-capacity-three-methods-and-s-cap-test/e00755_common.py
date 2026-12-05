@@ -29,10 +29,14 @@ NAME: Final[str] = "00755-gsp-pv-capacity-three-methods-and-s-cap-test"
 DATA_DIR: Final[Path] = ML_EXPERIMENTS_DATA_DIR / NAME
 """The experiment's private data folder."""
 INPUTS_DIR: Final[Path] = DATA_DIR / "inputs"
-CAPACITY_DIR: Final[Path] = DATA_DIR / "capacity"
+OUTPUT_DIR: Final[Path] = Path(os.environ["E755_ROOT"]) if os.environ.get("E755_ROOT") else DATA_DIR
+"""The folder that holds `capacity/` and `logs/`: `E755_ROOT` when set (the smoke runs set it under
+`.claude/scratch/e755_smoke`), else the experiment's data folder. Inputs and review markers always
+live under `DATA_DIR`."""
+CAPACITY_DIR: Final[Path] = OUTPUT_DIR / "capacity"
 """Private per-farm recovery tables and per-fit results. Nothing here is published."""
 REVIEWS_DIR: Final[Path] = DATA_DIR / "reviews"
-LOGS_DIR: Final[Path] = DATA_DIR / "logs"
+LOGS_DIR: Final[Path] = OUTPUT_DIR / "logs"
 CODE_DIR: Final[Path] = Path(__file__).resolve().parent
 DOCS_DIR: Final[Path] = Path(__file__).resolve().parents[2] / "docs" / "ml-experiments" / NAME
 """The folder that holds the published page and its charts."""

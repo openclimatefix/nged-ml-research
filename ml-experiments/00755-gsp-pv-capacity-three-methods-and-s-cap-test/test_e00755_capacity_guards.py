@@ -873,7 +873,7 @@ def test_the_capacity_scripts_write_no_nested_or_injected_series() -> None:
     """The injection module writes through `assert_scalar_columns` only (no `write_parquet` of series)."""
     source = (HERE / "e00755_inject.py").read_text()
     assert "assert_scalar_columns(frame=table)" in source
-    assert source.count("write_parquet") == 1
+    assert source.count("write_parquet") == 2  # the grid table and the smoke rows (scalars)
 
 
 def test_probe750_names_exist_in_the_experiments_it_reuses() -> None:
