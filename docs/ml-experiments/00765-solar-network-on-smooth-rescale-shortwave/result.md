@@ -17,9 +17,9 @@ size: >-
   recipe with only the shortwave input replaced, which is the maintainer's question. (3) Spans code
   from experiments 666, 742, 743, 744, and 745 and production's `ml_core` at the pinned commit. (4)
   Touches no serving path and no degradation rule. (5) Changes no contract. Reviews: an Opus plan
-  review, a Sonnet code review and an Opus second review of the fixed code before the fit, a
-  real-environment smoke test, an Opus result review, an audit if a trigger fires, and a Sonnet
-  prose review.
+  review, an Opus code review and an Opus second review of the fixed code before the fit, a
+  real-environment smoke test, an Opus result review, an audit if a trigger fires, and an Opus
+  prose review (the maintainer reserves Sonnet for writing code and write-ups).
 hypothesis: >-
   Replacing production's shortwave rescale (SW-P: a linear clear-sky index between window midpoints,
   then each window's half-hours scaled to the window's mean) with experiment 744's smooth re-scale
@@ -31,14 +31,19 @@ prediction: >-
   Written before any input is built or any fit run. (1) SR20 minus PM20 in overall daylight CRPS is
   about 0.00 points of capacity (range -0.02 to +0.02), because experiment 745 found no change in
   skill between the held-flat and the production-interpolated shortwave. (2) The standard error of
-  the deciding contrast at 20 seeds is about 0.0137 (experiment 745's 0.0112 at 30 seeds, scaled by
-  the square root of 30/20), so a truly unchanged forecast comes out `supported` with probability
-  about 0.7. (3) SW-R reproduces each window's native mean to within 1e-3 relative on real ENS runs
+  the deciding contrast at 20 seeds is taken from experiment 745's own machinery on its stored
+  files (PM30 minus C30 restricted to seeds 100 to 119), computed and recorded in this plan before
+  any fit; experiment 745 projected 0.0124 at 20 seeds and measured 0.0085 at 30. (3) SW-R
+  reproduces each window's native mean to within 1e-3 relative on real ENS runs
   for at least 99% of daylight windows, and its half-hourly shortwave differs from SW-P's most at
-  sunrise, sunset, and broken-cloud windows. (4) SR20's own R_edge at q50 in the 3-hourly regime is
-  below PM30's +1.08 points of capacity, and the paired edge mean of SR20 minus PM20 at 12:00 UTC
-  is negative; against experiment 742's arm IX the screen passes in more of the six cells than
-  PM30's three. The step screen decides nothing.
+  sunrise, sunset, and broken-cloud windows. (4) SR20's own R_edge at q50 in the 3-hourly regime
+  is below PM20's own R_edge, and the paired edge mean of SR20 minus PM20 at 12:00 UTC is
+  negative; against IX20 the screen passes SR20 in more of the six cells than it passes PM20. PM20
+  against IX20 and C20 against IX20 (the positive control, which should fail the 3-hourly cells)
+  are screened the same way, so the three arms have equal seed counts. The step screen decides
+  nothing. (5) SW-R leaves a few daylight windows whose mean is not restored (the 20-iteration
+  cap, or a window whose current mean is zero); the count and the shortwave energy in them are
+  reported, and those windows stay as SW-R computed them.
 decision_rule: >-
   Headline rows are daylight half-hours (sun above the horizon at the half-hour's midpoint) with a
   valid time from 2025-11-01 to before 2026-07-01, the rows of experiment 745. The estimand is the
@@ -55,17 +60,26 @@ decision_rule: >-
   the median overall and daylight CRPS in each lead band (days 1, 2-3, 4-7, 8-14), each at
   two-sided 99%, against M scaled by PM20's ratio of that metric to its overall CRPS. SR20 - PM30
   (all thirty seeds against twenty, independent draws) is reported and decides nothing. Placebo:
-  PM30's seeds 100 to 114 against 115 to 129, two-sided 95%. Verdict, first match: (b) the placebo
+  SR20's seeds 100 to 109 against 110 to 119 (two ten-seed served forecasts, each half's seeds
+  drawn independently), two-sided 95%; PM20's halves are reported beside it. L is the lower end of
+  the two-sided 90% interval, whose upper end is U. Verdict, first match: (b) the placebo
   interval excludes zero: `inconclusive`; (c) L >= M: `refuted`; (d) U >= M: `inconclusive`; (e)
   U < M: `supported`, or `partly supported` when a secondary contrast's lower end reaches its
   scaled margin. The step screen is experiment 745's paired gate and R_edge, H, K, and 2K/L
   statistics, computed for SR20 against PM20 and against IX20 (experiment 745's arm IX30 restricted
-  to seeds 100 to 119), with seed terms from 200 random matched splits of the pooled twenty-and-twenty
-  seeds (ten of each arm per mix). It is a screen, not a rerun of experiment 745's verdict, and no
+  to seeds 100 to 119), with seed terms from 200 random matched splits of the pooled
+  twenty-and-twenty seeds (ten of each arm per mix, `default_rng(745)` as in experiment 745), and
+  explicit seed subsets 100 to 119 passed to every arm, because the stored arms hold thirty seeds.
+  It is a screen, not a rerun of experiment 745's verdict, and no
   verdict rule reads it. Input checks, reported with the scores: SW-R's window means against the
   native means, SW-P rebuilt in `e00744_interp` against production's upsampler on the same runs,
-  and an origin-time test. Months 2026-07 to 2026-10 are fitted and exported but descriptive only.
-  Every number before the final scoring is interim. GPU stop line: 0.9 GPU-process-hours.
+  and an origin-time test (perturbing the native shortwave of other runs leaves a run's SW-R
+  unchanged). Arm SR's inputs equal arm PM's file bit for bit in every column except the six that
+  depend on shortwave (`ghi_mean`, `ghi_sd`, `pl_mean`, `pl_sd`, `cell_mean`, `cell_sd`), asserted
+  in the build. Smoke test: one seed of PM at one refit is refitted with today's code and compared
+  with experiment 745's stored quantiles, to show the stored PM30 fits are a valid control. Months
+  2026-07 to 2026-10 are fitted and exported but descriptive only. Every number before the final
+  scoring is interim. GPU stop line: 1.0 GPU-process-hours.
 benchmark: >-
   Arm PM20 (experiment 745's PM30 on seeds 100 to 119), with IX20 (experiment 745's IX30 on seeds
   100 to 119) as the step screen's smooth reference, C30 as its unsmoothed reference, and the
@@ -110,9 +124,23 @@ shortwave), and a per-phase time log. Experiment 745's stored PM30, IX30, and C3
 The experiment simulates no data, so it has no synthetic world gallery, and it has no load-shift
 events.
 
+## Deliverables
+
+- Daylight CRPS and normalised MAE of the median, SR20 minus PM20, with intervals; the step screen
+  with H, R_edge, K, and 2K/L beside CRPS.
+- Many example forecast time series against observed power, anonymised by farm letters only (no
+  metered farm name or identifier), with zooms at 12:00 UTC.
+- Plots of the input shortwave itself, SW-P against SW-R, on real ENS runs at sunrise, sunset, and
+  broken-cloud windows, with the windows below the daylight floor marked (SW-R holds a constant
+  clear-sky index there, so sunrise and sunset may barely differ); plenty of plots of the inputs
+  and of the training and stopping losses.
+- Windows whose mean SW-R does not restore: their count and energy.
+- The 3-hour to 6-hour change at lead 144 h falls at night, so it is harmless; the 6-hourly
+  regime's 12:00 UTC edge is a window edge that the screen covers.
+
 ## Order of work
 
-1. Plan reviewed (Opus), then committed. 2. Code written; Sonnet code review; fixes; Opus second
+1. Plan reviewed (Opus), then committed. 2. Code written; Opus code review; fixes; Opus second
 review. 3. Smoke test on the real device and files, then fits (about 0.7 GPU-process-hours at
 experiment 745's 118 s per seed). 4. Score, charts, review, write-up, prose review, PR.
 
