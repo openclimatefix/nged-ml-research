@@ -82,6 +82,16 @@ reversal, but three cannot be tested by reference: series 12 (Wrangle T1) and tw
 customer meters. Evidence: [experiment 739](00739-sign-flip-audit-of-nged-metered-series/result.md),
 which searched every stored half-hour of every series up to 2026-12-03.
 
+**Do not read a grid supply point's step as load moved between circuits, because its wind-driven flow
+swamps the metered substations below it (experiment 758; provisional; moderate confidence).** At
+Walpole 132kV and Bicker Fen 132kV the robust spread of a 28-day step statistic is 51 MW and 25 MW,
+and the one metered bulk supply point below each has a 1st to 99th percentile range of flow of 57 to
+66 MW. None of the 9 large persistent grid supply point steps with data shows at the bulk supply
+point. A match in the switching log within 3 days is not a label for a step, because it fires within
+3 days of 80% to 88% of random dates. Applies to experiments. Evidence: [experiment
+758](00758-gsp-level-steps-across-connected-substations-part-1/result.md), which covers 2019-12 to
+2026-12-05.
+
 **Retraining the lag-enabled demand neural network at the 2 grid supply points on the right sign of
 series 28 gave no change in the continuous ranked probability score (CRPS) that a one-year backtest
 could detect (experiment 740; provisional).** The one-year backtest's scores for series 27 and 28
