@@ -275,6 +275,7 @@ def daytime_error() -> alt.TopLevelMixin:
             "model": r["model"],
         }
         for r in table.iter_rows(named=True)
+        if r["model"] in SYSTEM_LABEL
         for hours, column in (
             ("Solar hours (09:00 to 15:30 UTC)", "solar_hours_mw"),
             ("Other hours", "other_mw"),

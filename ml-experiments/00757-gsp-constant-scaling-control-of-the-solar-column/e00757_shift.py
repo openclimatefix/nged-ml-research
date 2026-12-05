@@ -182,7 +182,9 @@ def carried_section(*, rows: pl.DataFrame) -> pl.DataFrame:
         for a, b in CONTRASTS:
             diff = pl.col(f"crps_{a}") - pl.col(f"crps_{b}")
             total, in_solar, mean = sub.select(
-                diff.sum(), diff.filter(solar).sum(), diff.mean()
+                diff.sum().alias("total"),
+                diff.filter(solar).sum().alias("in_solar"),
+                diff.mean().alias("mean"),
             ).row(0)
             share = in_solar / total if total else math.nan
             out.append(
