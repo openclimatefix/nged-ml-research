@@ -33,6 +33,13 @@ class GateError(RuntimeError):
 def result_text_at(*, commit: str, code_dir: Path) -> str:
     """Return the plan page as it stands at a commit.
 
+    Args:
+        commit: The commit hash to read the page at.
+        code_dir: The folder git runs in (a folder inside the repository).
+
+    Returns:
+        The text of the plan page at that commit.
+
     Raises:
         GateError: If git cannot show the page at that commit.
     """

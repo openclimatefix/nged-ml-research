@@ -312,6 +312,9 @@ def interval_panel(
         title: The panel's title.
         show_legend: Whether the panel draws the series key.
         height: The panel height in pixels.
+
+    Returns:
+        The panel.
     """
     labels = [BAND_LABELS[b] for b in core.BAND_NAMES]
     domain = padded_domain(
@@ -673,6 +676,9 @@ def heat_panel(
         x_values: The x categories, in order.
         max_value: The value at the darkest cell.
         size: The font size of the cell text.
+
+    Returns:
+        The panel.
     """
     x = alt.X(
         "month:N",
@@ -979,6 +985,9 @@ def forecast_panel(
         height: The panel's height.
         y_domain: The y axis range, shared by the panels of a figure.
         x_title: The x axis title, or None to leave the axis untitled.
+
+    Returns:
+        The panel.
     """
     ref, new = reference * 100.0, arm * 100.0
     frame = pl.DataFrame(

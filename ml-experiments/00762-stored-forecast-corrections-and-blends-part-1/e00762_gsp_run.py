@@ -178,6 +178,12 @@ def read_arm_r_month(*, month: str) -> tuple[pl.DataFrame, np.ndarray]:
     A window runs from its stamp to the last stored valid time (00:00 UTC on day d + 15). The 672
     half-hours that experiment 750 scores are `scored_window`.
 
+    Args:
+        month: The month to read, as it appears in the stored file names.
+
+    Returns:
+        The month's keys and arm R's seeds stacked on those keys.
+
     Raises:
         ValueError: If the seeds disagree on their keys, a quantile is not finite, or a scored
             window does not hold 672 rows.
@@ -280,6 +286,9 @@ def build_series_month(
             `keys_full`).
         stack_full: Arm R's seeds on the uncut rows of all series.
         msa: M1's keys and seeds for the month, or None.
+
+    Returns:
+        The series' rows for the month, with the MSA rows that arm R shares attached.
 
     Raises:
         ValueError: If a valid time is off the half-hour grid, or arm R and M1 share fewer than
@@ -559,6 +568,9 @@ def contrast_records(
         lead_h: The leads in hours.
         extra: An extra row mask (the rows with a previous-origin partner), or None.
         label: Fields copied into every record (scenario, deleted seed, series, month).
+
+    Returns:
+        One record per pair and lead window.
     """
     scored = np.isfinite(y) if extra is None else np.isfinite(y) & extra
     crps = {
@@ -635,6 +647,13 @@ def permutation_null(
 ) -> pl.DataFrame:
     """Score A1 with its fitted weights fixed and the shift shuffled across the month's origins.
 
+    Args:
+        sm: The series and month to score.
+        q: Arm R's quantiles on the rows of `sm`.
+        step: The fitted step, holding the weights `w1`, the row-to-origin `inverse`, and the
+            per-origin shift `s1_origin`.
+        seed: The seed of the random generator that draws the permutations.
+
     Returns:
         One row per permutation: the sum over the E1 rows of CRPS(shifted) minus CRPS(arm R).
     """
@@ -655,6 +674,12 @@ def permutation_null(
 
 def require_dev_marker(*, marker: Path | None) -> str:
     """Refuse unless the marker names the development-verdict commit and the development run passed.
+
+    Args:
+        marker: A file whose first word is the hash of the commit that holds the verdict, or None.
+
+    Returns:
+        The commit hash.
 
     Raises:
         GateError: If `e00762_gate.require_marker_commit` refuses (the report file is

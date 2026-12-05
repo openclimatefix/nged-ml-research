@@ -155,6 +155,13 @@ def fit_hat_weights(
     functions times the row's shift `s`, with every knot value bounded to [0, 1]. Rows with a valid
     time at or after `cutoff_us` are never read.
 
+    Args:
+        lead_h: The lead of each earlier row, in hours.
+        s: The shift of each row.
+        e: The median error of each row (reading minus median).
+        valid_us: The valid time of each row, in microseconds since the epoch.
+        cutoff_us: The first valid time, in microseconds since the epoch, that is never read.
+
     Returns:
         The five knot values; zeros when fewer than `MIN_FIT_ROWS` rows can be used.
     """
