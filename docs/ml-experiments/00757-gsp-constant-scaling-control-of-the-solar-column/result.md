@@ -38,8 +38,9 @@ prediction: >-
   arm SP (CKP) lies between -0.05 and +0.05. The paired half-width should be about 0.05 points, as
   for experiment 755's contrast CP (0.0527), so CK detects a gain of about 0.07 points with 80%
   power, and CKP cannot tell arm K from arm SP when the two differ by less than about 0.07. At
-  series 27 (Walpole 132kV, D6), arm SP's ratio averages about 1 over the training window, so the
-  constants there are close to 1 and arm K is expected to move the CRPS by less than 0.05 points in
+  series 27 (Walpole 132kV, D6), arm SP's ratio is not close to 1 over the training window (the
+  smoke run gave constants of about 0.87 to 0.88 for the 2026-03 fold, read from the stored path
+  before any score), and arm K is expected to move the CRPS by less than 0.05 points in
   either direction.
 decision_rule: >-
   Two contrasts at series 28, each the 13-level CRPS of one arm's 10-seed quantile average minus
