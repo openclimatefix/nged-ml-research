@@ -157,11 +157,23 @@ def truth_frame() -> pl.DataFrame:
     return truth.rename({"observed": "power"}).with_columns(pl.col("power").cast(pl.Float32))
 
 
+FLIP_FLOOR: Final[float] = -0.20
+"""A fold's scored mean of series 28 below this share of capacity (-20 points) is a sign flip."""
+
+
 def truth_means(*, truth: pl.DataFrame, month: str, scored: pl.DataFrame) -> dict[str, float]:
-    """Return series 28's truth mean in the 730-day training window and in the scored rows.
+    """Return series 28's truth means in the 730-day training window and in the scored rows.
+
+    The truth is a share of capacity. A solar-heavy month has a legitimately negative mean
+    (2026-08 -6.0 and 2026-09 -12.7 points of capacity; winter months +10 to +33 points), so the
+    scored mean of one fold is reported and only bounded below by `FLIP_FLOOR` (-20 points).
+    The sign gate is the training-window mean (a long window) here and the pooled scored mean
+    over the counted folds in `pooled_truth_check`.
+    The scored sum and row count are returned for the pooled check. Series 27 has no sign gate.
 
     Raises:
-        GateFailedError: If either mean is not positive (series 28's sign is wrong).
+        GateFailedError: If the training-window mean is not positive, or the scored mean is
+            missing or below `FLIP_FLOOR`.
     """
     cut = datetime.fromisoformat(f"{month}-01").replace(tzinfo=mine.DEV_VALID_END.tzinfo)
     window: Any = truth.filter(
@@ -169,12 +181,38 @@ def truth_means(*, truth: pl.DataFrame, month: str, scored: pl.DataFrame) -> dic
         pl.col("valid_time") > cut - pl.duration(days=mine.FINE_TUNE_WINDOW_DAYS),
         pl.col("valid_time") <= cut,
     )["observed"].mean()
-    in_scored: Any = scored.filter(pl.col("time_series_id") == k740.SERIES_28)["observed"].mean()
-    out = {"series_28_train_window_mean": window, "series_28_scored_mean": in_scored}
-    if window is None or window <= 0 or in_scored is None or in_scored <= 0:
-        msg = f"{month}: series 28's truth means are not positive: {out}"
+    observed = scored.filter(pl.col("time_series_id") == k740.SERIES_28)["observed"]
+    in_scored: Any = observed.mean()
+    out = {
+        "series_28_train_window_mean": window,
+        "series_28_scored_mean": in_scored,
+        "series_28_scored_sum": float(observed.sum()),
+        "series_28_scored_rows": observed.len(),
+    }
+    if window is None or window <= 0:
+        msg = f"{month}: series 28's training-window truth mean is not positive: {out}"
+        raise mine.GateFailedError(msg)
+    if in_scored is None or in_scored < FLIP_FLOOR:
+        msg = f"{month}: series 28's scored truth mean is below {FLIP_FLOOR} of capacity: {out}"
         raise mine.GateFailedError(msg)
     return out  # ty: ignore[invalid-return-type]
+
+
+def pooled_truth_check(*, records: dict[str, dict[str, float]]) -> float:
+    """Return series 28's pooled scored truth mean over folds, raising unless it is positive.
+
+    Args:
+        records: Each fold's `truth_means` result.
+
+    Raises:
+        GateFailedError: If no row was scored or the pooled mean is not positive.
+    """
+    rows = sum(r["series_28_scored_rows"] for r in records.values())
+    total = sum(r["series_28_scored_sum"] for r in records.values())
+    if not rows or total / rows <= 0:
+        msg = f"series 28's pooled scored truth mean is not positive: {total}/{rows} rows"
+        raise mine.GateFailedError(msg)
+    return total / rows
 
 
 # --- reading a fold -----------------------------------------------------------------------------
@@ -410,6 +448,10 @@ def score(
             month=month, seeds=seeds, truth=truth, window=window, rows=rows
         )
         print(f"{month}: scored {len(seeds)} seeds of arms {', '.join(mine.ARMS)}", flush=True)
+    if rows == "test" and window.name == DEVELOPMENT.name:
+        meta["series_28_pooled_scored_truth_mean"] = pooled_truth_check(
+            records={m: f["truth_means"] for m, f in meta["folds"].items()}
+        )
     meta["peak_rss_mb"] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
     dropped = {m: f["dropped_readings"] for m, f in meta["folds"].items()}
     (out / "dropped.json").write_text(json.dumps(dropped, indent=1))

@@ -238,7 +238,11 @@ about 10% wider (2.759 against 2.498) and decides nothing.
 ## Checks the write-up will report
 
 - The scored rows per fold and series, and the `substation_zero` rows dropped from each.
-- Series 28's truth mean in every fold's training window and scored window, which must be positive.
+- Series 28's sign check on the truth, which catches a flipped sign. The truth mean of every fold's
+  730-day training window must be positive, the pooled mean of the scored windows over the counted
+  development folds must be positive, and no fold's scored mean may be below -20 points of
+  capacity. Each fold's scored mean is reported and is not gated, because a solar-heavy month is
+  legitimately negative.
 - Arm R's monthly mean error of the median at series 28 from 2024-10 to 2025-06, across the step of
   about 72 MW in Bicker Fen's PV_Live capacity in 2025-Q1.
 - RL's forecasts at folds 2026-05 to 2026-10 against experiment 751's stored R3L forecasts, as a
@@ -256,6 +260,14 @@ about 10% wider (2.759 against 2.498) and decides nothing.
 
 ## Departures from the research plan
 
+- **Series 28's sign gate is not a positive mean in every fold's scored window.** The plan said the
+  truth mean must be positive in every window. Before any score was read, fold 2025-05 failed it at
+  -0.07 points of capacity with a positive training-window mean. The sign-corrected series' monthly
+  means run from -12.7 points (2026-09) and -6.0 (2026-08) in solar-heavy months to +10 to +33
+  points in winter, so a per-fold gate fails on a correct sign. The gate is now the three conditions
+  under "Checks the write-up will report". The pooled mean of series 28's readings from 2024-11 to 2026-06
+  is +2.7 points, so a flipped sign gives a pooled mean near -2.7 and fails the pooled condition.
+  The per-fold floor of -20 points guards only against a gross error.
 - **The reproduction gate reads folds 2026-05 to 2026-10, not folds from 2026-04.** At fold 2026-04
   the 730-day window starts on 2024-04-01. The long cache adds rows from the runs of 2024-03-25 to
   2024-03-31 with valid times after that date, and the 84-day cycle (anchored at 2024-04-01) marks

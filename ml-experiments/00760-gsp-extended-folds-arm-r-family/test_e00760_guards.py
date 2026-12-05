@@ -706,3 +706,52 @@ def test_flag_gate_holds_all_flags_and_names_the_subsets() -> None:
         "from_2024_01_01": {k740.SERIES_28: 855, k740.SERIES_27: 1},
         "from_2022_11_01": {k740.SERIES_28: 856, k740.SERIES_27: 2},
     }
+
+
+def _truth_case(*, window_value: float, scored_value: float):  # noqa: ANN202
+    """Return a synthetic truth with one training-window row and a scored frame for fold 2025-05."""
+    import polars as pl
+
+    score = load(name="e00760_score")
+    series = score.k740.SERIES_28
+    truth = pl.DataFrame(
+        {
+            "time_series_id": [series],
+            "valid_time": [datetime(2025, 4, 1, tzinfo=UTC)],
+            "observed": [window_value],
+        }
+    ).with_columns(pl.col("time_series_id").cast(pl.Int32))
+    scored = pl.DataFrame({"time_series_id": [series] * 2, "observed": [scored_value] * 2})
+    return score, truth, scored.with_columns(pl.col("time_series_id").cast(pl.Int32))
+
+
+def test_series_28_sign_gate_allows_a_slightly_negative_fold() -> None:
+    """A scored mean of -0.07 points passes; a flipped sign fails on the pooled mean."""
+    mine = load(name="e00760_common")
+    score, truth, scored = _truth_case(window_value=0.068, scored_value=-0.0007)
+    record = score.truth_means(truth=truth, month="2025-05", scored=scored)
+    assert record["series_28_scored_mean"] == pytest.approx(-0.0007)
+    assert (
+        score.pooled_truth_check(
+            records={"a": record, "b": {**record, "series_28_scored_sum": 5.0}}
+        )
+        > 0
+    )
+    # A solar-heavy month at -12.7 points passes alone, but a pooled mean of -10 points fails.
+    _, _, summer = _truth_case(window_value=0.068, scored_value=-0.127)
+    low = score.truth_means(truth=truth, month="2025-05", scored=summer)
+    with pytest.raises(mine.GateFailedError, match="pooled"):
+        score.pooled_truth_check(
+            records={"a": {**low, "series_28_scored_sum": -10.0, "series_28_scored_rows": 100}}
+        )
+
+
+def test_series_28_sign_gate_fails_on_a_flip_or_a_negative_training_window() -> None:
+    """A fold mean below -20 points, or a non-positive training-window mean, fails."""
+    mine = load(name="e00760_common")
+    score, truth, scored = _truth_case(window_value=0.068, scored_value=-0.25)
+    with pytest.raises(mine.GateFailedError, match="below"):
+        score.truth_means(truth=truth, month="2025-05", scored=scored)
+    score, truth, scored = _truth_case(window_value=-0.05, scored_value=0.1)
+    with pytest.raises(mine.GateFailedError, match="training-window"):
+        score.truth_means(truth=truth, month="2025-05", scored=scored)
