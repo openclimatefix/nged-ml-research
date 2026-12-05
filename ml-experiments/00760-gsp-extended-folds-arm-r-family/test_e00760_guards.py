@@ -38,7 +38,13 @@ def load(*, name: str) -> ModuleType:
             assert spec.loader is not None
             module = importlib.util.module_from_spec(spec)
             sys.modules[name] = module
-            spec.loader.exec_module(module)
+            try:
+                spec.loader.exec_module(module)
+            except BaseException as error:
+                del sys.modules[name]  # a half-initialised module must not satisfy the next load
+                if isinstance(error, StopIteration):  # a glob of the private data folder was empty
+                    pytest.skip("needs the private data folder that DATA_PATH_INTERNAL names")
+                raise
             return module
     raise FileNotFoundError(name)
 
@@ -48,6 +54,7 @@ def load(*, name: str) -> ModuleType:
 
 def test_experiment_740_and_751_attributes_exist() -> None:
     """Every attribute of experiments 740 and 751 that this experiment's scripts use exists."""
+    pytest.importorskip("torch")
     mine = load(name="e00760_common")
     wanted = {**mine.FROM_740, **mine.FROM_751}
     modules = {name: load(name=name) for name in wanted}
@@ -197,7 +204,7 @@ def test_gpu_hours_sums_only_gpu_lines(tmp_path: Path) -> None:
 
 def test_scripts_name_no_absolute_home_path() -> None:
     """No script or shell file of this folder names a path under the maintainer's home folder."""
-    forbidden = "/home/" + "jack"
+    forbidden = "/ho" + "me/" + "jack"
     for path in [*HERE.glob("*.py"), *HERE.glob("*.sh")]:
         assert forbidden not in path.read_text(), path.name
 
@@ -459,7 +466,12 @@ def test_dry_run_lists_fold_steps_from_any_directory_and_shell(tmp_path: Path) -
     done = subprocess.run(
         [str(HERE / "run_fits.sh"), "--dry-run", "P2"], cwd=tmp_path, capture_output=True,
         text=True, check=False,
-        env={**os.environ, "PYTHONPATH": "", "MLFLOW_DISABLE_AGENT_HINT": "1"},
+        env={
+            **os.environ,
+            "PYTHONPATH": "",
+            "MLFLOW_DISABLE_AGENT_HINT": "1",
+            "DATA_PATH_INTERNAL": os.environ.get("DATA_PATH_INTERNAL", str(tmp_path)),
+        },
     )  # fmt: skip
     assert done.returncode == 0, done.stderr
     assert sum(line.startswith("DRY") for line in done.stdout.splitlines()) > 30
@@ -545,6 +557,7 @@ def test_ship_fold_fit_points_raw_test_at_the_ship_matrices(
 
 def test_cams_exempt_origins_are_the_ship_days_only() -> None:
     """Only origins of 2026-12-02 to 04 may hold NaN CAMS; any other NaN is counted (B4)."""
+    pytest.importorskip("torch")
     import polars as pl
 
     data = load(name="e00760_data")
@@ -649,13 +662,20 @@ def test_report_reads_validation_tables_in_smoke_mode(
         report.read_folder(name="blocks", months=["2025-03"])
 
 
-def test_smoke_chain_reads_the_ship_fold_on_test_rows_and_compares_hidden_on_test_rows() -> None:
+def test_smoke_chain_reads_the_ship_fold_on_test_rows_and_compares_hidden_on_test_rows(
+    tmp_path: Path,
+) -> None:
     """The smoke chain reads the ship fold on test rows and gives the hidden gate test rows (B5)."""
     import subprocess
 
     done = subprocess.run(
         [str(HERE / "run_fits.sh"), "--dry-run", "P1"], capture_output=True, text=True,
-        check=False, env={**os.environ, "PYTHONPATH": "", "MLFLOW_DISABLE_AGENT_HINT": "1"},
+        check=False, env={
+            **os.environ,
+            "PYTHONPATH": "",
+            "MLFLOW_DISABLE_AGENT_HINT": "1",
+            "DATA_PATH_INTERNAL": os.environ.get("DATA_PATH_INTERNAL", str(tmp_path)),
+        },
     )  # fmt: skip
     lines = [line for line in done.stdout.splitlines() if line.startswith("DRY")]
     ship = next(x for x in lines if "readout-R-ship-2026-12" in x)
@@ -699,6 +719,7 @@ def test_validation_rows_are_bounded_by_valid_time_and_origin() -> None:
 
 def test_flag_gate_holds_all_flags_and_names_the_subsets() -> None:
     """The flag gate is 882 and 10 in all, with 855 and 1 from 2024 and 856 and 2 from 2022-11."""
+    pytest.importorskip("torch")
     data = load(name="e00760_data")
     k740 = load(name="e00740_common")
     assert data.FLAG_COUNTS == {k740.SERIES_28: 882, k740.SERIES_27: 10}
