@@ -70,8 +70,8 @@ headline: >-
   the GSP's sunniest half-hours better than one pixel (area mean minus one pixel: +6.2% of RMSE,
   98.75% interval -13.4 to +13.9, at Bicker Fen; -7.3%, -13.0 to +4.9, at Walpole), and a learned
   weight per pixel did not beat the area mean (-0.1% and less than 0.05% below it). Over all
-  daylight half-hours the area mean beat one pixel at both GSPs (-4.0%, 95% interval -8.5 to -0.6, at Bicker Fen;
-  -2.0%, -5.8 to -0.2, at Walpole).
+  daylight half-hours the area mean beat one pixel at both GSPs (-4.0%, 95% interval -8.5 to -0.6,
+  at Bicker Fen; -2.0%, -5.8 to -0.2, at Walpole).
   A planted capacity map was recovered only weakly (rank correlation 0.33 and 0.25), so a map of
   where the panels are was not learned from 2.7 years of data, and the test cannot rule out such a
   map.
