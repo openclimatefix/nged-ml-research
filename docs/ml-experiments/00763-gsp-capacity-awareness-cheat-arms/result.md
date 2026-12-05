@@ -190,13 +190,16 @@ page:
   neural network at origins before PV_Live published the step. The weather inputs, the power lags,
   and the readings carry no look-ahead. Experiment 740's origin test checks every input for
   look-ahead.
-- **The weather inputs are probably held flat across consecutive half-hours, rather than
-  interpolated smoothly.** Every arm reads the ensemble-mean and ensemble-spread summaries that
-  experiments 750 (ten-seed averaging of the lag-enabled neural network), 751 (pre-training on ERA5
-  and CAMS against training on ensemble forecasts alone), and 760 (the extended-folds run of the arm
-  R family) built. Experiment 760 reports that the short-wave forecast is unchanged between
-  consecutive half-hours in 64% of rows. The contrasts between arms share these inputs. The absolute
-  scores are not comparable with scores of neural networks fitted on smoothly interpolated weather.
+- **The ensemble weather inputs are smooth, and only the stage 1 pre-training rows are held flat.**
+  Experiment 772 (an audit of whether the weather inputs of the grid supply point neural network are
+  held flat across forecast windows) found that the ECMWF ensemble summaries that every arm reads
+  are smooth: among half-hour pairs with a nonzero value, 5.9% of short-wave pairs and under 1% of
+  every other column's pairs are exactly equal. Experiment 760 (the extended-folds run of the arm R
+  family, with ensemble forecasts from 2021-10 on 25 monthly folds) reported 64% unchanged
+  short-wave rows, which are night-time zeros. The ERA5 and CAMS rows of stage 1 hold short-wave,
+  long-wave, and precipitation flat for 1 hour (48% to 56% of half-hour pairs are equal), and every
+  arm inherits the stage 1 neural networks trained on those rows. The contrasts between arms share
+  these inputs.
 - **The stage 1 networks come from experiment 760 and differ from experiment 750's.** The log of
   phase B records that 12 of the 132 stage 1 files shared by both experiments are byte-identical.
   Experiment 760's reproduction check found that fold 2026-04 differs from experiment 750 in 5 of 10
@@ -753,8 +756,8 @@ physical solar model). The experiment commits the project to none of them.
   climatology rule stops the chain if any arm scores worse than climatology on a series.
 - **Context not repeated here.** Experiment 755 (three estimates of the solar capacity behind the
   two grid supply points) has arms SL (the PV_Live capacity path) and SQ (the same path 12 months
-  late), and experiment 757 (a constant-scaling control) has arm K. All three arms were planned as
-  context.
+  late), and experiment 757 (multiplying the solar input by a constant, with no information about
+  when the capacity grew) has arm K. All three arms were planned as context.
 - **Leads.** Counted leads run to 5 days. This page makes no claim about leads beyond 5 days: the
   stored forecasts cover 14 days and the 14-day example figures show the whole horizon, but only
   leads up to 120 hours are scored.
