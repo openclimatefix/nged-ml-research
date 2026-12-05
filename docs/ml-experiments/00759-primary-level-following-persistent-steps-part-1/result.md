@@ -421,6 +421,16 @@ readings fall below its q01 forecast on 58% of half-hours in experiment 754.
       gain or harm at the eight only.
     - The banks pool all 16 Primaries.
     - `kind: change` names Primary NN v1 as the default, not a research default.
+    - The code fingerprint changed after the development verdict through docstring-only edits. The
+      verdict records the fingerprint `e6f04150...` (SHA-256
+      `e6f041502613a93920f1d5aa771d7ed5eed26173a0feb98035e4936d94fb878b`). The reproduction gate
+      was re-run on the edited code, and `gate.json` carries `6d4545a1...` (SHA-256
+      `6d4545a1ffc5dedb24703241dbe0a30b7b217de133b6361f50e28007c68024a8`). The syntax tree of each
+      edited file, with docstrings removed, is equal before and after the edit (the table is in the
+      commit message of the docstring-only commit).
+    - The committed copies of the verdict files carry a final newline that the data folder's
+      copies lacked. The same newline was appended to the data folder's copies, so both hold the
+      verdict with SHA-256 `2a75d923a7d994412daeed874a41e78d1f57eb0ae794515c7ed25631ad2be6c3`.
 
 ## Files
 
