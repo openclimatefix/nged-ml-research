@@ -433,7 +433,7 @@ def r_origin_test(*, f669: ModuleType, args: argparse.Namespace) -> None:
         if not np.array_equal(appended, grid_columns):
             msg = f"{month}: columns -3 and -2 of the test rows differ from the solar grid"
             raise k740.IsolationError(msg)
-        spread = float(np.ptp(train_calls[0][2])) if train_calls else 0.0
+        spread = float(np.ptp(train_calls[0][3])) if train_calls else 0.0
         report[month] = {**rows, "train_r_range": spread}
         print(f"r origin test {month}: {report[month]}", flush=True)
         del mr, test
