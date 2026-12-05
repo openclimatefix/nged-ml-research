@@ -42,7 +42,7 @@ Commands:
 - `hidden-compare` (GPU): the hidden-power gate on fold 2025-11, seed 0.
 - `known-answer` (CPU): Ca0's forecasts against RL's on the gate folds and seeds.
 - `weights-log` (CPU): every saved network's capacity vector norms; Ca0's must be exactly zero
-  and no vector of Ca or Ta may stay below 1e-6 after stage 2.
+  and no vector of Ca or Ta may have a norm below 1e-6 at any fold and seed.
 
 Usage: python e00763_fit.py COMMAND --arm {Ca0,Ca,Ta} [--months ...] [--seeds 0 1] [--smoke]
     [--hidden] [--rows {test|validation}] [--variants cut plus20] [--device cuda]
@@ -95,7 +95,10 @@ STAGE_FILES: Final[dict[str, str]] = {
 CTX763: dict[str, Any] = {"lookup": None, "base_n_b1": 0, "standardisers": {}, "held": {}}
 """The capacity tables, arm R's B1 width, each fold's standardiser hash, and the held share."""
 Z_LOG: list[tuple[str, np.ndarray, np.ndarray, np.ndarray]] = []
-"""Every call of the patched `finetune_b1_columns`: month, primaries, origin indices, and `z`."""
+"""Every call of the patched `finetune_b1_columns` while `LOG_Z["on"]` is set (only inside
+`cap_origin_test`): month, primaries, origin indices, and `z`."""
+LOG_Z: dict[str, bool] = {"on": False}
+"""Whether the patched `finetune_b1_columns` appends to `Z_LOG`."""
 GROUPS: dict[str, Any] = {}
 """The parameter groups of the optimiser built by the last fit."""
 
@@ -120,8 +123,8 @@ def parse_args() -> argparse.Namespace:  # noqa: PLR0912 - one branch per defaul
             parser.error(f"{args.command} needs --arm")
     if args.months is None:
         args.months = [common.SMOKE_MONTH] if args.smoke else list(common.MONTHS)
-        if args.hidden:
-            args.months = [common.HIDDEN_MONTH]
+        if args.hidden or args.command == "hidden-compare":
+            args.months = [common.hidden_month(smoke=args.smoke)]
         if args.command == "known-answer" and not args.smoke:
             args.months = list(common.KNOWN_ANSWER_MONTHS)
     if args.seeds is None:
@@ -134,10 +137,15 @@ def parse_args() -> argparse.Namespace:  # noqa: PLR0912 - one branch per defaul
         parser.error(f"unknown months {args.months}")
     if args.hidden and (
         args.command not in {"step2", "fit"}
-        or args.months != [common.HIDDEN_MONTH]
+        or args.months != [common.hidden_month(smoke=args.smoke)]
         or args.seeds != [common.HIDDEN_SEED]
     ):
-        parser.error("--hidden runs step2 or fit on fold 2025-11 with seed 0")
+        parser.error(
+            f"--hidden runs step2 or fit on fold {common.hidden_month(smoke=args.smoke)} "
+            "with seed 0"
+        )
+    if args.command == "hidden-compare" and len(args.months) != 1:
+        parser.error("hidden-compare takes exactly one fold")
     if args.variants is None:
         args.variants = list(common.READOUT_VARIANTS)
     if args.command == "readout-variants" and args.arm != "Ca":
@@ -312,6 +320,10 @@ def known_answer(*, args: argparse.Namespace) -> None:
         "known-answer gate:",
         {a: v for a, v in result.items() if a != "largest_quantile_difference"},
     )
+    if result["passed"] and result["loose"]:
+        print(
+            f"WARNING: the known-answer gate is loose: largest {largest} > {common.GATE_EXPECTED}"
+        )
     if not result["passed"] and not args.smoke:
         msg = f"the known-answer gate failed: largest difference {largest}"
         raise k751.GateFailedError(msg)
@@ -335,9 +347,9 @@ def state_norms(*, path: Path) -> dict[str, float]:
 def weights_log(*, args: argparse.Namespace) -> None:
     """Write every saved network's capacity vector norms, and apply the bug stops.
 
-    Ca0's vectors must be exactly zero after each stage. For Ca and Ta, the bug stop is a fold and
-    seed whose three vectors all have a norm below 1e-6 after stage 2, which means no gradient
-    reached them.
+    Ca0's vectors must be exactly zero after each stage. For Ca and Ta, the bug stop, pre-registered
+    as `CAP_NORM_STOP`, is a norm below 1e-6 for ANY of the three vectors at any fold and seed,
+    after stage 2 or after fine-tuning, which means no gradient reached that vector.
 
     Args:
         args: The parsed command line.
@@ -360,12 +372,11 @@ def weights_log(*, args: argparse.Namespace) -> None:
                     stops.append(f"{path} holds no capacity vectors")
                 elif args.arm == "Ca0" and any(v != 0.0 for v in norms.values()):
                     stops.append(f"Ca0 {stage} {month} s{seed}: a vector is not exactly zero")
-                elif (
-                    args.arm in {"Ca", "Ta"}
-                    and stage == "step2"
-                    and all(v < common.CAP_NORM_STOP for v in norms.values())
+                elif args.arm in {"Ca", "Ta"} and any(
+                    v < common.CAP_NORM_STOP for v in norms.values()
                 ):
-                    stops.append(f"{args.arm} step2 {month} s{seed}: every vector is below 1e-6")
+                    small = sorted(n for n, v in norms.items() if v < common.CAP_NORM_STOP)
+                    stops.append(f"{args.arm} {stage} {month} s{seed}: {small} below 1e-6")
     target = common.arm_dir(arm=args.arm) / "checks" / "weights_log.json"
     common.write_text_atomic(
         target=target, text=json.dumps({"rows": rows, "stops": stops}, indent=1)
@@ -385,12 +396,33 @@ def refuse_pretraining(*_args: object, **_kwargs: object) -> None:
     raise k740.IsolationError(msg)
 
 
+def never_improved(*, error: AssertionError) -> bool:
+    """Return whether an `AssertionError` is `train`'s `assert best_state is not None`.
+
+    The check reads the local `best_state` of the innermost frame, which must be a function called
+    `train`; any other assertion failure is not a non-finite loss.
+
+    Args:
+        error: The error `e00574_fit.train` raised.
+
+    Returns:
+        True if the innermost frame is `train` and its `best_state` is None.
+    """
+    tb = error.__traceback__
+    if tb is None:
+        return False
+    while tb.tb_next is not None:
+        tb = tb.tb_next
+    frame = tb.tb_frame
+    return frame.f_code.co_name == "train" and frame.f_locals.get("best_state", 0) is None
+
+
 @contextlib.contextmanager
 def record_optimiser_groups(*, model: Any) -> Generator[None]:
     """Record the parameter groups of every `torch.optim.AdamW` built inside the block.
 
     The record goes to `GROUPS`: per group, the names of its parameters, its learning rate, and
-    the weight decay.
+    the weight decay, and the names of the parameters that are frozen when the optimiser is built.
 
     Args:
         model: The network whose parameter names label the groups.
@@ -413,9 +445,12 @@ def record_optimiser_groups(*, model: Any) -> Generator[None]:
                 for g in groups
             ]
             GROUPS["weight_decay"] = kwargs.get("weight_decay")
+            GROUPS["frozen"] = sorted(
+                name for name, q in model.named_parameters() if not q.requires_grad
+            )
             super().__init__(groups, **kwargs)
 
-    torch.optim.AdamW = Recording
+    torch.optim.AdamW = Recording  # ty: ignore[invalid-assignment]
     try:
         yield
     finally:
@@ -434,9 +469,16 @@ def check_groups(*, expected_lr: float, expected_decay: float) -> dict[str, Any]
 
     Raises:
         IsolationError: If a capacity vector is in no group or two groups, is not in the `normal`
-            group, or the group's rate or the weight decay differs.
+            group, the group's rate or the weight decay differs, or a frozen parameter (a frozen
+            encoder's) sits in any group.
     """
     groups = GROUPS.get("groups", [])
+    frozen = GROUPS.get("frozen", [])
+    for name in frozen:
+        homes = [i for i, g in enumerate(groups) if name in g["names"]]
+        if homes:
+            msg = f"the frozen parameter {name} is in optimiser groups {homes}"
+            raise k740.IsolationError(msg)
     for name in common.CAP_NAMES:
         homes = [i for i, g in enumerate(groups) if name in g["names"]]
         if homes != [0]:
@@ -445,7 +487,7 @@ def check_groups(*, expected_lr: float, expected_decay: float) -> dict[str, Any]
     if not math.isclose(groups[0]["lr"], expected_lr) or GROUPS["weight_decay"] != expected_decay:
         msg = f"the normal group has lr {groups[0]['lr']} and decay {GROUPS['weight_decay']}"
         raise k740.IsolationError(msg)
-    return {"groups": groups, "weight_decay": GROUPS["weight_decay"]}
+    return {"groups": groups, "weight_decay": GROUPS["weight_decay"], "frozen": frozen}
 
 
 def z_of_rows(*, month: str, primary: np.ndarray, origin_idx: np.ndarray, arm: str) -> np.ndarray:
@@ -495,9 +537,10 @@ def install_capacity_patch(  # noqa: PLR0915 - the patches are installed togethe
         ).sha256
         held = lookup.for_rows(primary=primary, origin_idx=origin_idx)[1]
         CTX763["held"].setdefault(month, []).append(float(held.mean()) if len(held) else 0.0)
-        Z_LOG.append(
-            (month, np.array(primary, copy=True), np.array(origin_idx, copy=True), z.copy())
-        )
+        if LOG_Z["on"]:
+            Z_LOG.append(
+                (month, np.array(primary, copy=True), np.array(origin_idx, copy=True), z.copy())
+            )
         return np.concatenate([left, z[:, None]], axis=1)
 
     e.finetune_b1_columns = finetune_b1_columns  # ty: ignore[unresolved-attribute]
@@ -529,6 +572,8 @@ def install_capacity_patch(  # noqa: PLR0915 - the patches are installed togethe
             with record_optimiser_groups(model=model):
                 epochs, best = trainer(**kwargs)
         except AssertionError as error:
+            if not never_improved(error=error):
+                raise
             msg = "no epoch had a finite validation loss"
             raise common.NanLossError(msg) from error
         if not math.isfinite(best):
@@ -593,14 +638,19 @@ def sample_rows(*, primary: np.ndarray, origin_idx: np.ndarray, limit: int = 600
     return np.array(sorted(chosen), dtype=np.int64)
 
 
-def cap_origin_test(*, f669: ModuleType, args: argparse.Namespace) -> None:
+def cap_origin_test(  # noqa: PLR0915 - one block per assertion
+    *, f669: ModuleType, args: argparse.Namespace
+) -> None:
     """Run experiment 740's checks, then assert the origin-time rules of the capacity column.
 
     For every month, the rows the fold builder gives the fine-tuning and test sets are checked: the
     `z` column equals a recomputation by loops (the capacity read at the origin with the end of the
-    half-hour at or before the origin), the standardiser's hash equals its recomputation from
+    half-hour at or before the origin; the origin is the network's native 09:00 UTC origin, and `z`
+    is the same at 12:00 UTC of the same day), the standardiser's hash equals its recomputation from
     pre-cut-off origins, no window origin is at or after the cut-off minus 3.5 hours, and the last
-    column of every test row is `z`. A negative control on fold 2025-01 shows that a lookup at the
+    column of every test row is `z`. The `origin_idx` the patch received for the test rows equals
+    `origin_idx_of(us=test.origin)`. The rows that step 2 builds on the long window are not
+    covered. A negative control on fold 2025-01 shows that a lookup at the
     valid time would read other capacities than the lookup at the origin.
 
     Args:
@@ -621,6 +671,7 @@ def cap_origin_test(*, f669: ModuleType, args: argparse.Namespace) -> None:
         raise k740.IsolationError(msg)
     clean = e.c.clean_stack()
     report: dict[str, Any] = {"negative_control": control}
+    LOG_Z["on"] = True
     for month in args.months:
         Z_LOG.clear()
         mr = e.k.build_month(month=month, clean=clean)
@@ -651,6 +702,14 @@ def cap_origin_test(*, f669: ModuleType, args: argparse.Namespace) -> None:
         if recomputed != CTX763["standardisers"][month]:
             msg = f"{month}: the standardiser's hash differs from its recomputation"
             raise k740.IsolationError(msg)
+        origin_seen = np.concatenate([c[2] for c in test_calls])
+        if not np.array_equal(origin_seen, e.origin_idx_of(us=test.origin)):
+            msg = f"{month}: the test rows' origin_idx is not the grid index of their origin"
+            raise k740.IsolationError(msg)
+        primary_seen = np.concatenate([c[1] for c in test_calls])
+        if not np.array_equal(primary_seen, test.primary):
+            msg = f"{month}: the capacity patch saw other primaries than the test rows hold"
+            raise k740.IsolationError(msg)
         z_last = np.concatenate([c[3] for c in test_calls])
         if not np.array_equal(test.x[:, -1], z_last):
             msg = f"{month}: the last column of the test rows is not z"
@@ -661,6 +720,8 @@ def cap_origin_test(*, f669: ModuleType, args: argparse.Namespace) -> None:
         import torch  # ty: ignore[unresolved-import]
 
         torch.cuda.empty_cache()
+    LOG_Z["on"] = False
+    Z_LOG.clear()
     f740.CHECKS["cap_origin_test"] = report
 
 
@@ -732,24 +793,32 @@ def readout_variants(*, f669: ModuleType, args: argparse.Namespace) -> None:
 
 
 def hidden_compare(*, f669: ModuleType, args: argparse.Namespace) -> None:
-    """Run the hidden-power gate on fold 2025-11, seed 0: the hidden run must equal the real run.
+    """Run the hidden-power gate on one fold (2025-11; 2026-03 in a smoke run), seed 0.
+
+    The hidden run must equal the real run: the gate passes if the largest difference of any
+    quantile is at most `GATE_TOLERANCE` (1e-3), and a pass above `GATE_EXPECTED` (1e-5) is
+    reported as loose, as the known-answer gate does.
 
     The hidden run set every power reading from the cut-off minus 3 hours on to NaN. The capacity
     comes from PV_Live, not from the readings, so the gate tests that training read no reading at
     or after the cut-off. The 11-level forecasts of the hidden run's fine-tuned network are
     compared with the assembled real forecasts, and the two runs' step 2 and fine-tuned weights
-    with each other.
+    with each other. The two runs' B1 scales must be exactly equal.
 
     Args:
         f669: Experiment 669's fold module, installed for the arm.
         args: The parsed command line.
 
     Raises:
-        GateFailedError: If the largest quantile difference exceeds the tolerance.
+        GateFailedError: If the largest quantile difference exceeds the tolerance or the B1 scales
+            differ (outside a smoke run).
     """
     import torch  # ty: ignore[unresolved-import]
 
-    month, seed = common.HIDDEN_MONTH, common.HIDDEN_SEED
+    month, seed = args.months[0], common.HIDDEN_SEED
+    if month != common.hidden_month(smoke=args.smoke):
+        msg = f"the hidden-power gate runs on fold {common.hidden_month(smoke=args.smoke)}"
+        raise k740.IsolationError(msg)
     args.months, args.seeds, args.rows, args.variants = [month], [seed], "test", ["base"]
     shim = argparse.Namespace(**{**vars(args), "arm": "R3L"})
     work = Path(f669.W)
@@ -766,13 +835,26 @@ def hidden_compare(*, f669: ModuleType, args: argparse.Namespace) -> None:
         a = torch.load(work / name, map_location="cpu")
         b = torch.load(hidden / name, map_location="cpu")
         weights[label] = max(float((a[n].double() - b[n].double()).abs().max()) for n in a)
+    real_b1 = np.load(f669.e.stats_file(month=month))
+    hidden_b1 = np.load(hidden / "stats" / "B1" / f"{month}.npz")
+    b1_equal = bool(
+        np.array_equal(real_b1["mean"], hidden_b1["mean"])
+        and np.array_equal(real_b1["std"], hidden_b1["std"])
+    )
+    largest = max(differences.values())
     result = {
         "largest_quantile_difference": differences, "largest_weight_difference": weights,
-        "tolerance": common.GATE_TOLERANCE,
-        "passed": bool(max(differences.values()) <= common.GATE_TOLERANCE),
+        "b1_scales_equal": b1_equal, "largest": largest, "tolerance": common.GATE_TOLERANCE,
+        "expected": common.GATE_EXPECTED,
+        "passed": bool(largest <= common.GATE_TOLERANCE and b1_equal),
+        "loose": bool(largest > common.GATE_EXPECTED),
     }  # fmt: skip
     f740.CHECKS["hidden_gate"] = result
     print("hidden-power gate:", result, flush=True)
+    if result["passed"] and result["loose"]:
+        print(
+            f"WARNING: the hidden-power gate is loose: largest {largest} > {common.GATE_EXPECTED}"
+        )
     if not result["passed"] and not args.smoke:
         msg = f"arm {args.arm}: the hidden-power gate failed: {result}"
         raise k751.GateFailedError(msg)

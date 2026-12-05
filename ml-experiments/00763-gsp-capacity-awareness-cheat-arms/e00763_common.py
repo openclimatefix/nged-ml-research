@@ -15,8 +15,10 @@ Every script of this folder runs with `PYTHONPATH` holding the experiment folder
 (`source ml-experiments/00524*/env.sh`). `E763_ROOT` (default: this experiment's data folder) is
 the folder that holds the arm folders, `inputs/`, `scores/`, and `logs/`; a smoke run sets it to a
 scratch folder under the repository's `.claude/scratch`. Review markers are the files
-`<763 data>/reviews/<name>.ok`; a marker may hold JSON with a `scripts` mapping from this folder's
-file names to SHA-256 hashes, which is compared with the files as they are now.
+`<763 data>/reviews/<name>.ok`; a marker holds JSON with a `scripts` mapping to SHA-256 hashes
+(this folder's scripts by file name, and the scripts of the experiment folders it runs in place and
+of `src/studies` by relative path), which is compared with the files as they are now. A marker with
+no `scripts` mapping is refused.
 
 Usage: `python e00763_common.py hashes` prints a marker body; `python e00763_common.py require
 MARKER [SCRIPT]` exits 5 if the marker is missing or stale; `python e00763_common.py hours`
@@ -95,11 +97,15 @@ KNOWN_ANSWER_SEEDS: Final[tuple[int, ...]] = (0, 1)
 HIDDEN_MONTH: Final[str] = "2025-11"
 HIDDEN_SEED: Final[int] = 0
 SMOKE_MONTH: Final[str] = "2026-03"
+SCORER_SMOKE_SEEDS: Final[tuple[int, ...]] = (0,)
+"""The seeds a smoke run reads out on test rows and scores."""
 GATE_TOLERANCE: Final[float] = 1e-3
 GATE_EXPECTED: Final[float] = 1e-5
 CAP_NORM_STOP: Final[float] = 1e-6
-"""The bug stop: a capacity vector whose norm is below this after stage 2 means no gradient
-reached it."""
+"""The bug stop, pre-registered: the norm of ANY of the three capacity vectors (`CAP_NAMES`) of Ca
+or Ta is below this after stage 2 (or after fine-tuning) at ANY fold and seed. A norm that small
+means no gradient reached the vector. The stop applies to each vector separately; it does not wait
+for all three to be small."""
 
 ROW_SET_ID_A: Final[str] = "gsp_development_2025_11_to_2026_06_daily_12utc_interim"
 ROW_SET_ID_B: Final[str] = "gsp_development_2024_11_to_2026_06_daily_12utc"
@@ -115,6 +121,15 @@ IMPROVEMENT_POINTS: Final[float] = -0.05
 """A cheat arm shows an improvement if its gap to RL has a point estimate at or below this."""
 RESAMPLES: Final[int] = 20_000
 TOP_DECILE: Final[float] = 0.9
+TWCRPS_TRAIN_END: Final[datetime] = datetime(2025, 11, 1, tzinfo=UTC)
+"""Readings before this instant were in every fold's training data (the first fold's cut-off is in
+2025-11); the twCRPS threshold of a series is the 90th percentile of its readings before it."""
+RETIREMENT_RATIO: Final[float] = 0.5
+"""The stratum retirement rule: a forecast stratum is retired as a proxy for the outcome stratum if
+the absolute median error in it is under this share of the absolute median error in the outcome
+stratum."""
+HEADLINE_TOLERANCE: Final[float] = 1e-6
+"""RL's CRPS must equal experiment 751's headline value to this many points of capacity."""
 CSI_MIN_GHI: Final[float] = 200.0
 """The clear-sky index is formed only where the clear-sky short-wave is at least this (W/m2)."""
 
@@ -135,6 +150,8 @@ READINGS_END: Final[datetime] = datetime(2026, 11, 6, 14, 0, tzinfo=UTC)
 FAILED_EXIT: Final[int] = 3
 GATE_FAILED_EXIT: Final[int] = 4
 MISSING_MARKER_EXIT: Final[int] = 5
+CONTROL_MISSING_EXIT: Final[int] = 6
+"""Experiment 751's inputs or experiment 750's stored networks are missing."""
 GPU_BUSY_EXIT: Final[int] = 75
 GPU_MEMORY_EXIT: Final[int] = 76
 GPU_HOURS_STOP_EXIT: Final[int] = 77
@@ -182,6 +199,11 @@ class NanLossError(RuntimeError):
 
 class PhaseBError(RuntimeError):
     """An arm of phase B was asked for in phase A's code."""
+
+
+def hidden_month(*, smoke: bool) -> str:
+    """Return the hidden-power gate's fold: `SMOKE_MONTH` in a smoke run, else `HIDDEN_MONTH`."""
+    return SMOKE_MONTH if smoke else HIDDEN_MONTH
 
 
 def is_smoke() -> bool:
@@ -295,10 +317,55 @@ def refuse_phase_b(*, arm: str) -> None:
 # --- review markers ------------------------------------------------------------------------------
 
 
+CLOSURE_FOLDERS: Final[tuple[str, ...]] = (
+    "00559", "00560", "00572", "00574", "00591", "00669", "00740", "00751", "00753",
+)  # fmt: skip
+"""The experiment folders whose scripts this experiment runs in place; a marker hashes them too."""
+
+
+def closure_files() -> list[Path]:
+    """Return the scripts outside this folder that a run executes, in a fixed order.
+
+    The files are the non-test `*.py` and `*.sh` of the experiment folders in `CLOSURE_FOLDERS`, and
+    every `*.py` of `src/studies`.
+
+    Returns:
+        The files, sorted by path.
+
+    Raises:
+        GateError: If a folder of `CLOSURE_FOLDERS` is missing.
+    """
+    files: list[Path] = []
+    for prefix in CLOSURE_FOLDERS:
+        folders = sorted(CODE_DIR.parent.glob(f"{prefix}-*"))
+        if not folders:
+            msg = f"the closure folder {prefix}-* is missing next to {CODE_DIR.name}"
+            raise GateError(msg)
+        for folder in folders:
+            files.extend(
+                p
+                for p in [*folder.glob("*.py"), *folder.glob("*.sh")]
+                if not p.name.startswith("test_")
+            )
+    files.extend((CODE_DIR.parents[1] / "src" / "studies").rglob("*.py"))
+    return sorted(files)
+
+
 def script_hashes() -> dict[str, str]:
-    """Return the SHA-256 of this folder's scripts, keyed by file name."""
+    """Return the SHA-256 of this folder's scripts and of the closure scripts.
+
+    Returns:
+        The hashes. A script of this folder is keyed by its file name; a closure script by its path
+        relative to the parent of this folder (`src/studies/...` for a module of `src/studies`).
+    """
     files = sorted([*CODE_DIR.glob("*.py"), *CODE_DIR.glob("*.sh")])
-    return {p.name: sha256_of(path=p) for p in files}
+    hashes = {p.name: sha256_of(path=p) for p in files}
+    for path in closure_files():
+        if "__pycache__" in path.parts:
+            continue
+        base = CODE_DIR.parent if path.is_relative_to(CODE_DIR.parent) else CODE_DIR.parents[1]
+        hashes[str(path.relative_to(base))] = sha256_of(path=path)
+    return hashes
 
 
 def marker_body(*, marker: str) -> dict:
@@ -339,20 +406,25 @@ def require_marker(*, marker: str, script: str | None = None) -> dict:
         The marker's JSON body.
 
     Raises:
-        GateError: If the marker is missing, or a recorded hash differs from the hash now, or the
-            asking script is not recorded.
+        GateError: If the marker is missing, holds no `scripts` mapping, or a recorded hash differs
+            from the hash now, or the asking script is not recorded.
     """
     body = marker_body(marker=marker)
     recorded = body.get("scripts")
-    if isinstance(recorded, dict):
-        now = script_hashes()
-        changed = sorted(n for n in recorded if recorded[n] != now.get(n))
-        if changed:
-            msg = f"scripts changed since the {marker} review: {changed}; re-check the diff first"
-            raise GateError(msg)
-        if script is not None and script not in recorded:
-            msg = f"{script} is not among the scripts the {marker} review recorded"
-            raise GateError(msg)
+    if not isinstance(recorded, dict) or not recorded:
+        msg = (
+            f"review marker {marker} records no scripts; write it with "
+            "`e00763_common.py hashes` after the review"
+        )
+        raise GateError(msg)
+    now = script_hashes()
+    changed = sorted(n for n in recorded if recorded[n] != now.get(n))
+    if changed:
+        msg = f"scripts changed since the {marker} review: {changed}; re-check the diff first"
+        raise GateError(msg)
+    if script is not None and script not in recorded:
+        msg = f"{script} is not among the scripts the {marker} review recorded"
+        raise GateError(msg)
     return body
 
 
@@ -401,7 +473,7 @@ def append_phase_time(
     code: int,
     folder: Path | None = None,
 ) -> None:
-    """Append one line to `logs/phase_times.tsv`.
+    """Append one line to `logs/phase_times.tsv`, in the format `gpu.sh` writes (used by tests).
 
     The columns are the arm, the phase, the device (`cpu` or `gpu`), the start and end (UTC), the
     exit code, and the start and end in seconds since the epoch.

@@ -305,6 +305,31 @@ def test_real_tables_are_valid_and_stable(scratch: Path, monkeypatch: pytest.Mon
 # --- review markers, exit codes, and the accountant ----------------------------------------------
 
 
+def hashes_body() -> str:
+    return json.dumps({"scripts": common.script_hashes()})
+
+
+def test_a_marker_without_a_scripts_body_is_refused(
+    scratch: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(common, "DATA_DIR", scratch)
+    (scratch / "reviews").mkdir()
+    for text in ("", "not json", "{}", '{"scripts": {}}', "[1]"):
+        (scratch / "reviews" / "smoke_review.ok").write_text(text)
+        with pytest.raises(common.GateError, match="records no scripts"):
+            common.require_marker(marker="smoke_review", script="e00763_fit.py")
+
+
+def test_marker_hashes_cover_the_closure_scripts_and_src_studies() -> None:
+    hashes = common.script_hashes()
+    assert "e00763_fit.py" in hashes and "run_fits.sh" in hashes
+    for prefix in common.CLOSURE_FOLDERS:
+        assert any(k.startswith(f"{prefix}-") and "/e00" in k for k in hashes), prefix
+    assert any(k.startswith("00751-") and k.endswith("e00751_fit.py") for k in hashes)
+    assert "src/studies/sources.py" in hashes
+    assert not any("test_" in k.rsplit("/", 1)[-1] for k in hashes if "/" in k)
+
+
 def test_every_command_has_a_review_stage() -> None:
     import e00763_fit as fit
 
@@ -321,7 +346,7 @@ def test_a_stage_refuses_without_its_marker(scratch: Path, monkeypatch: pytest.M
     with pytest.raises(common.GateError, match="missing"):
         common.gate_command(command="fit", smoke=False, script="e00763_fit.py")
     (scratch / "reviews").mkdir()
-    (scratch / "reviews" / "smoke_review.ok").write_text("")
+    (scratch / "reviews" / "smoke_review.ok").write_text(hashes_body())
     common.gate_command(command="fit", smoke=False, script="e00763_fit.py")
     with pytest.raises(common.GateError, match="missing"):
         common.gate_command(command="prepare", smoke=False, script="e00763_fit.py")
@@ -353,9 +378,10 @@ def test_fit_refuses_phase_b_arms_and_waits_for_the_known_answer(
     import e00763_fit as fit
 
     monkeypatch.setattr(common, "DATA_DIR", scratch)
+    monkeypatch.setattr(sys, "argv", ["e00763_fit.py"])
     monkeypatch.setenv(common.ROOT_ENV, str(scratch))
     (scratch / "reviews").mkdir()
-    (scratch / "reviews" / "smoke_review.ok").write_text("")
+    (scratch / "reviews" / "smoke_review.ok").write_text(hashes_body())
     for arm in ("Cb", "Tb"):
         with pytest.raises(common.PhaseBError):
             fit.gate(args=argparse.Namespace(arm=arm, command="fit", smoke=False))
@@ -757,6 +783,29 @@ def test_a_nonzero_vector_changes_the_forecast(torch_modules: dict[str, Any]) ->
     assert not torch.equal(before, after)
 
 
+def test_the_optimiser_group_check_rejects_a_frozen_encoder_parameter(
+    torch_modules: dict[str, Any],
+) -> None:
+    import e00763_fit as fit
+    from e00740_common import IsolationError  # ty: ignore[unresolved-import]
+
+    torch = torch_modules["torch"]
+    _, child = build_pair(mods=torch_modules)
+    for part in (child.weather, child.datetime):
+        for q in part.parameters():
+            q.requires_grad_(False)
+    trainable = [q for q in child.parameters() if q.requires_grad]
+    with fit.record_optimiser_groups(model=child):
+        torch.optim.AdamW([{"params": trainable, "lr": 5e-4}], weight_decay=1e-3)
+    record = fit.check_groups(expected_lr=5e-4, expected_decay=1e-3)
+    assert any(n.startswith("weather.") for n in record["frozen"])
+    leaked = [*trainable, next(child.weather.parameters())]
+    with fit.record_optimiser_groups(model=child):
+        torch.optim.AdamW([{"params": leaked, "lr": 5e-4}], weight_decay=1e-3)
+    with pytest.raises(IsolationError, match="frozen"):
+        fit.check_groups(expected_lr=5e-4, expected_decay=1e-3)
+
+
 def test_the_optimiser_group_record_catches_a_misplaced_vector(
     torch_modules: dict[str, Any],
 ) -> None:
@@ -856,3 +905,214 @@ def test_attributes_taken_from_experiment_574s_module_exist() -> None:
     missing = sorted(a for a in used if a not in names and a not in {"W", "W560"})
     assert not missing, f"experiment 574's module lacks {missing}"
     assert {"finetune_b1_columns", "train", "new_model", "fresh_mixer"} <= used
+
+
+# --- findings of the code review -----------------------------------------------------------------
+
+
+def test_blocks_json_has_string_keys_and_the_writer_runs() -> None:
+    import e00763_score as score
+
+    parts = {("Ca", 28, "all"): {"2026-03": {"count": 3, "full": np.float64(1.5), "single": [1.0]}}}
+    text = score.blocks_json(parts=parts)
+    loaded = json.loads(text)
+    assert list(loaded) == ["Ca|28|all"]
+    assert loaded["Ca|28|all"]["2026-03"]["full"] == 1.5
+
+
+def test_twcrps_clips_below_the_threshold() -> None:
+    import e00763_score as score
+    from e00753_score import crps_of  # ty: ignore[unresolved-import]
+
+    rng = np.random.default_rng(3)
+    y = rng.uniform(0.2, 0.9, 50)
+    q = np.sort(rng.uniform(0.2, 0.9, (50, 13)), axis=1)
+    np.testing.assert_allclose(score.twcrps_of(q=q, y=y, threshold=0.0), crps_of(q=q, y=y))
+    np.testing.assert_allclose(
+        score.twcrps_of(q=q, y=y, threshold=1.0), 0.0, atol=1e-12
+    )  # every value clips to the threshold
+    mid = score.twcrps_of(q=q, y=y, threshold=0.6)
+    assert (mid >= 0).all() and mid.sum() < crps_of(q=q, y=y).sum()
+
+
+def test_training_threshold_reads_only_readings_before_the_first_fold() -> None:
+    import e00763_score as score
+
+    early, late = datetime(2025, 5, 1, tzinfo=UTC), datetime(2026, 1, 1, tzinfo=UTC)
+    rows = []
+    for series in common.SERIES:
+        rows += [(series, early, float(v)) for v in range(11)]  # 0..10, the 90th percentile is 9
+        rows.append((series, late, 1000.0))
+    truth = pl.DataFrame(
+        rows, schema=["time_series_id", "valid_time", "observed"], orient="row"
+    ).with_columns(pl.col("valid_time").cast(pl.Datetime("us", "UTC")))
+    assert score.training_thresholds(truth=truth) == {28: 9.0, 27: 9.0}
+
+
+def test_retirement_rule_compares_forecast_strata_with_the_outcome_stratum() -> None:
+    import e00763_score as score
+
+    flags = score.retirement_flags(
+        median_err={"all": 0.0, "sunny_sw": -0.4, "sunny_csi": 0.6, "outcome": 1.0}
+    )
+    assert flags == {"sunny_sw": True, "sunny_csi": False}
+    flags = score.retirement_flags(
+        median_err={"all": 0.0, "sunny_sw": 0.5, "sunny_csi": 0.0, "outcome": -1.0}
+    )
+    assert flags == {"sunny_sw": False, "sunny_csi": True}, "0.5 is not under 0.5"
+
+
+def test_climatology_rule_flags_a_model_worse_than_climatology() -> None:
+    import e00763_score as score
+
+    accumulated = {("Ca", 28): [10.0, 12.0, 5.0], ("Ta", 28): [13.0, 12.0, 5.0]}
+    assert score.climatology_offenders(accumulated=accumulated) == ["Ta|28"]
+    assert score.climatology_offenders(accumulated={}) == []
+
+
+def write_headline(*, path: Path, crps: float, rows: int, by_month: dict[str, float]) -> None:
+    overall = [
+        {"model": "R3L", "time_series_id": s, "crps13": crps, "rows": rows * len(by_month)}
+        for s in common.SERIES
+    ] + [{"model": "O", "time_series_id": 28, "crps13": 99.0, "rows": 1}]
+    monthly = [
+        {"model": "R3L", "time_series_id": s, "month": m, "crps13": v, "rows": rows}
+        for s in common.SERIES
+        for m, v in by_month.items()
+    ]
+    path.write_text(json.dumps({"scope": {"selection": {"overall": overall, "by_month": monthly}}}))
+
+
+def test_the_control_must_equal_experiment_751s_headline(scratch: Path) -> None:
+    import e00740_common as k740  # ty: ignore[unresolved-import]
+    import e00763_score as score
+
+    months = ("2026-03", "2026-04")
+    path = scratch / "headline.json"
+    write_headline(path=path, crps=11.0, rows=10, by_month={"2026-03": 10.0, "2026-04": 12.0})
+    expected = score.expected_control(path=path)
+    got = {
+        (s, m): (v * 10, 10)
+        for s in common.SERIES
+        for m, v in zip(months, (10.0, 12.0), strict=True)
+    }
+    diff = score.assert_control_matches(expected=expected, got=got, months=months)
+    assert set(diff) == {f"{s}|{m}" for s in common.SERIES for m in months}, "no overall: partial"
+    wrong = {**got, (28, "2026-04"): (12.0 * 10 + 1e-4, 10)}
+    with pytest.raises(k740.IsolationError, match="2026-04"):
+        score.assert_control_matches(expected=expected, got=wrong, months=months)
+    short = {**got, (28, "2026-04"): (12.0 * 9, 9)}
+    with pytest.raises(k740.IsolationError, match="rows"):
+        score.assert_control_matches(expected=expected, got=short, months=months)
+    full = common.DEVELOPMENT_MONTHS
+    write_headline(path=path, crps=11.0, rows=10, by_month=dict.fromkeys(full, 11.0))
+    expected = score.expected_control(path=path)
+    got = {(s, m): (110.0, 10) for s in common.SERIES for m in full}
+    assert "28|overall" in score.assert_control_matches(expected=expected, got=got, months=full)
+    write_headline(path=path, crps=11.5, rows=10, by_month=dict.fromkeys(full, 11.0))
+    with pytest.raises(k740.IsolationError, match="overall"):
+        score.assert_control_matches(
+            expected=score.expected_control(path=path), got=got, months=full
+        )
+
+
+def test_a_required_model_that_is_missing_raises(
+    scratch: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import e00740_common as k740  # ty: ignore[unresolved-import]
+    import e00763_score as score
+
+    monkeypatch.setattr(common, "model_dir", lambda *, model: scratch / model.replace("-", "_"))
+    with pytest.raises(k740.IsolationError, match="RL"):
+        score.require_models()
+    for name in ("RL", "Ca", "Ta"):
+        (scratch / name).mkdir()
+    assert score.require_models() == ["RL", "Ca", "Ta"]
+    (scratch / "Ca_cut").mkdir()
+    assert score.require_models() == ["RL", "Ca", "Ta", "Ca-cut"]
+    (scratch / "Ta").rmdir()
+    with pytest.raises(k740.IsolationError, match="Ta"):
+        score.require_models()
+
+
+def test_the_scorer_exits_5_inside_the_guard_when_the_marker_is_missing(
+    scratch: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import e00763_score as score
+
+    monkeypatch.setattr(common, "DATA_DIR", scratch)
+    monkeypatch.setenv("E00740_ROOT", str(scratch / "Ca0"))
+    monkeypatch.setattr(sys, "argv", ["e00763_score.py"])
+    with pytest.raises(SystemExit) as exit_info:
+        score.main()
+    assert exit_info.value.code == common.MISSING_MARKER_EXIT
+
+
+def test_the_hidden_gate_fold_is_a_parameter_of_the_run() -> None:
+    import e00763_fit as fit
+
+    assert common.hidden_month(smoke=False) == "2025-11"
+    assert common.hidden_month(smoke=True) == common.SMOKE_MONTH == "2026-03"
+    text = (HERE / "e00763_fit.py").read_text()
+    body = text[text.index("def hidden_compare") : text.index("# --- the command")]
+    assert "HIDDEN_MONTH" not in body, "the month comes from the arguments"
+    assert callable(fit.hidden_compare)
+
+
+def test_the_smoke_chain_reads_out_test_rows_and_scores_the_smoke_fold() -> None:
+    text = (HERE / "run_fits.sh").read_text()
+    assert "--hidden --months 2026-03 --seeds 0" in text, "smoke hidden fold is the smoke fold"
+    assert "readout-test-gate" in text and "readout-test-$label" in text
+    assert "SCORE_ARGS=(--months 2026-03 --seeds 0)" in text
+    assert 'e00763_score.py "${SCORE_ARGS[@]}"' in text
+    gpu = (HERE / "gpu.sh").read_text()
+    assert "-lt 13000" in gpu and "0|3|4|5|6|78)" in gpu
+
+
+def test_train_wrapper_converts_only_the_never_improved_assertion() -> None:
+    import e00763_fit as fit
+
+    def train() -> None:
+        best_state = None
+        assert best_state is not None
+
+    def other_train() -> None:
+        best_state = {"w": 1}
+        assert best_state is None, "some other assertion"
+
+    def elsewhere() -> None:
+        best_state = None
+        assert best_state is not None
+
+    with pytest.raises(AssertionError) as never:
+        train()
+    assert fit.never_improved(error=never.value)
+    with pytest.raises(AssertionError) as other:
+        other_train()
+    assert not fit.never_improved(error=other.value)
+    with pytest.raises(AssertionError) as named_otherwise:
+        elsewhere()
+    assert not fit.never_improved(error=named_otherwise.value)
+    assert not fit.never_improved(error=AssertionError("no traceback"))
+
+
+def test_weights_log_stops_when_any_one_vector_is_below_1e_6(
+    scratch: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import argparse
+
+    import e00763_fit as fit
+    from e00751_common import GateFailedError  # ty: ignore[unresolved-import]
+
+    monkeypatch.setenv(common.ROOT_ENV, str(scratch))
+    path = common.work_dir(arm="Ca") / "step2" / common.TAG / "2026-03_s0.pt"
+    path.parent.mkdir(parents=True)
+    path.write_bytes(b"")
+    args = argparse.Namespace(arm="Ca", months=["2026-03"], seeds=[0], smoke=False)
+    norms = {"cap_weather": 0.5, "cap_datetime": 0.5, "cap_mixer": 0.5}
+    monkeypatch.setattr(fit, "state_norms", lambda *, path: norms)
+    fit.weights_log(args=args)
+    norms = {"cap_weather": 0.5, "cap_datetime": 1e-7, "cap_mixer": 0.5}
+    with pytest.raises(GateFailedError, match="cap_datetime"):
+        fit.weights_log(args=args)
+    assert common.CAP_NORM_STOP == 1e-6

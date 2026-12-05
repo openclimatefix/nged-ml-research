@@ -8,17 +8,31 @@ development folds 2025-11 to 2026-06, and phase A changes no arm, threshold, or 
 **What is scored.** The scorer reuses experiment 753's window cut, row metrics, and truth loader.
 Models are RL (experiment 751's arm R3L, read in place, the control), Ca, Ta, and Ca-cut (Ca's
 networks read out with the test capacity held at the cut-off value), each with 10 seeds, plus
-`climatology` and `manual_heuristic` from experiment 740's stored baselines as context. A model's
-forecast is the sorted average of its seeds' 13 quantiles. The 13-level CRPS is 2 times the mean
-pinball loss over NGED's 13 delivery levels, in points of effective capacity (series 27 384.3 MW,
-series 28 170.9 MW). Counted rows have a lead above 0 and up to 120 hours from the 12:00 UTC origin
-and a valid time before 2026-07-01.
+`climatology` and `manual_heuristic` from experiment 740's stored baselines as context (read
+aligned on the keys, with no seeds; a smoke run skips them). RL, Ca, and Ta are required, as is
+Ca-cut once its readout folder exists; a missing model raises. A model's forecast is the sorted
+average of its seeds' 13 quantiles. The scorer asserts that RL's all-leads CRPS equals experiment
+751's `headline.json` (arm R3L, `scope.selection`, overall and per month) to 1e-6, which proves that
+the rows and the scoring match experiment 751's; a run that does not read all 10 seeds skips the
+assertion. The climatology rule stops the chain (exit 4) if any model's seed-average CRPS over all
+development rows of a series is worse than climatology's on the same rows. The 13-level CRPS is
+2 times the mean pinball loss over NGED's 13 delivery levels, in points of effective capacity
+(series 27 384.3 MW, series 28 170.9 MW). Counted rows have a lead above 0 and up to 120 hours from
+the 12:00 UTC origin and a valid time before 2026-07-01.
+
+**Threshold-weighted CRPS.** `twcrps` is the 13-level CRPS of the values clipped below at the
+series' threshold, the 90th percentile of the series' cleaned readings (share of capacity) before
+2025-11-01, which every fold trained on. It is the stand-in of experiments 319 and 620.
 
 **Strata.** Every stratum is a top decile, per series, over the counted rows of every development
 fold, with thresholds shared by all models. The two strata defined by the forecast are the ENS-mean
 short-wave of the run issued for the origin, and the clear-sky index (that short-wave over the
 clear-sky short-wave `GHI_cs`, where `GHI_cs` is at least 200 W/m2). The outcome stratum, the top
-decile of PV_Live's load factor at the valid time, is always reported beside them.
+decile of PV_Live's load factor at the valid time, is always reported beside them. For each model,
+series, and stratum, `metrics.parquet` holds `median_err`, the median over rows of the signed
+error of the median forecast (points of capacity). `retire_rule` is True on a forecast stratum
+where the absolute `median_err` is under 0.5 times the absolute `median_err` of the outcome
+stratum, the rule for retiring that stratum.
 
 **Contrasts.** A contrast's point estimate is the difference in mean CRPS of two models. Its
 interval is the point plus or minus `Z_FAMILY` (2.2414) times the square root of the month-block
@@ -27,14 +41,17 @@ variance, paired by seed (`e00751_stats.contrast`). Q1 is Ca minus Ta; G(Ca) is 
 are also computed with Ca-cut in place of Ca.
 
 Output under `<763 root>/scores/`: `metrics.parquet` (per model, series, and stratum),
-`contrasts.json`, `per_fold.parquet`, `blocks.json`, and `meta.json`.
+`contrasts.json`, `per_fold.parquet`, `blocks.json` (keyed `model|series|stratum`), and
+`meta.json`.
 
-Usage: python e00763_score.py [--months ...] [--seeds ...]
+Usage: python e00763_score.py [--months ...] [--seeds ...]  (a smoke run passes --months 2026-03
+--seeds 0)
 """
 
 import argparse
 import json
 import os
+import sys
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final
@@ -49,14 +66,18 @@ import e00763_common as common
 import numpy as np
 import polars as pl
 
-MODELS: Final[tuple[str, ...]] = (common.CONTROL, "Ca", "Ta", common.CUT_MODEL)
+REQUIRED_MODELS: Final[tuple[str, ...]] = (common.CONTROL, "Ca", "Ta")
+"""Models whose forecasts must exist; the scorer raises rather than drop one."""
+MODELS: Final[tuple[str, ...]] = (*REQUIRED_MODELS, common.CUT_MODEL)
+BASELINES: Final[tuple[str, ...]] = tuple(s753.BASELINES)
+FORECAST_STRATA: Final[tuple[str, ...]] = ("sunny_sw", "sunny_csi")
 STRATA: Final[tuple[str, ...]] = ("all", "sunny_sw", "sunny_csi", "outcome")
 KEYS: Final[list[str]] = list(s753.KEYS)
 LEVELS_COLUMNS: Final[tuple[str, ...]] = tuple(k740.DELIVERY_COLUMNS)
 LEAD_12_36: Final[tuple[int, int]] = (12 * 60, 36 * 60)
 """The lead band in minutes whose normalised MAE of the median is reported beside all leads."""
 SUM_COLUMNS: Final[tuple[str, ...]] = (
-    "crps13", "abs_err", "in90", "below_q01", "below_q05", "above_q95", "above_q99",
+    "crps13", "twcrps", "abs_err", "in90", "below_q01", "below_q05", "above_q95", "above_q99",
     "pinball_q01", "pinball_q05", "pinball_q95", "pinball_q99",
 )  # fmt: skip
 E753_DATA_NAME: Final[str] = "00753-gsp-pvlive-auxiliary-target-and-clipped-solar-column"
@@ -316,11 +337,72 @@ def block_sums(
     return out
 
 
+def twcrps_of(*, q: np.ndarray, y: np.ndarray, threshold: float) -> np.ndarray:
+    """Return each row's threshold-weighted 13-level CRPS in points of capacity.
+
+    The score is the CRPS of the quantiles and the reading, each clipped below at the threshold.
+
+    Args:
+        q: The 13 quantiles per row, shape (rows, 13), sorted, share of capacity.
+        y: The observed share of capacity per row.
+        threshold: The series' threshold, a share of capacity.
+
+    Returns:
+        The score per row.
+    """
+    diff = np.maximum(y, threshold)[:, None] - np.maximum(q, threshold)
+    loss = np.maximum(s753.LEVELS * diff, (s753.LEVELS - 1) * diff)
+    return 2 * loss.mean(axis=1) * 100
+
+
+def training_thresholds(*, truth: pl.DataFrame) -> dict[int, float]:
+    """Return each series' twCRPS threshold: the 90th percentile of its readings before 2025-11-01.
+
+    Args:
+        truth: The cleaned observed share of capacity, with `time_series_id` and `valid_time`.
+
+    Returns:
+        The threshold per series, a share of capacity.
+    """
+    out: dict[int, float] = {}
+    for series in common.SERIES:
+        readings = truth.filter(
+            (pl.col("time_series_id") == series) & (pl.col("valid_time") < common.TWCRPS_TRAIN_END)
+        )["observed"].to_numpy()
+        out[series] = float(np.nanquantile(readings, common.TOP_DECILE))
+    return out
+
+
+def retirement_flags(*, median_err: dict[str, float]) -> dict[str, bool]:
+    """Return, per forecast stratum, whether the stratum retirement rule holds.
+
+    The rule: the absolute median error in the forecast stratum is under `RETIREMENT_RATIO` times
+    the absolute median error in the outcome stratum.
+
+    Args:
+        median_err: The median signed error of the median forecast per stratum.
+
+    Returns:
+        A mapping from each forecast stratum to the flag.
+    """
+    reference = abs(median_err["outcome"])
+    return {
+        name: bool(abs(median_err[name]) < common.RETIREMENT_RATIO * reference)
+        for name in FORECAST_STRATA
+    }
+
+
 def metric_sums(
-    *, q: np.ndarray, y: np.ndarray, lead: np.ndarray, mask: dict[str, np.ndarray]
+    *,
+    q: np.ndarray,
+    y: np.ndarray,
+    lead: np.ndarray,
+    mask: dict[str, np.ndarray],
+    threshold: float,
 ) -> dict[str, dict[str, float]]:
     """Return, per stratum, the sums of the row metrics of one forecast (and the 12 to 36 h MAE)."""
     metrics = s753.row_metrics(q=np.sort(q, axis=1), y=y)
+    metrics["twcrps"] = twcrps_of(q=np.sort(q, axis=1), y=y, threshold=threshold)
     band = (lead >= LEAD_12_36[0]) & (lead <= LEAD_12_36[1])
     out: dict[str, dict[str, float]] = {}
     for name, rows in mask.items():
@@ -419,15 +501,167 @@ def contrasts(*, blocks: dict[tuple[str, int, str], stats751.ArmBlocks]) -> dict
     return out
 
 
-def score(*, months: tuple[str, ...], seeds: tuple[int, ...]) -> None:
-    """Score every development fold, model by model, and write the interim tables."""
+def read_baseline(*, name: str, month: str, keys: pl.DataFrame) -> np.ndarray:
+    """Return a stored baseline's 13 quantiles on a fold's rows, NaN where it has no row.
+
+    Args:
+        name: `climatology` or `manual_heuristic`.
+        month: The fold.
+        keys: The fold's rows, in the order of the reference forecast.
+
+    Returns:
+        The quantiles, shape (rows, 13), share of capacity.
+    """
+    base = s753.read_window(path=s753.mine.E740_BASELINES / name / f"{month}.parquet")
+    aligned = keys.with_row_index("row").join(base, on=KEYS, how="left", validate="1:1")
+    return aligned.sort("row").select(LEVELS_COLUMNS).to_numpy().astype(np.float64)
+
+
+def require_models() -> list[str]:
+    """Return the models to score, raising if a required one has no forecast folder.
+
+    Returns:
+        RL, Ca, Ta, and Ca-cut where its folder exists.
+
+    Raises:
+        IsolationError: If the folder of RL, Ca, or Ta is missing.
+    """
+    missing = [m for m in REQUIRED_MODELS if not common.model_dir(model=m).is_dir()]
+    if missing:
+        msg = f"required models have no forecast folder: {missing}"
+        raise k740.IsolationError(msg)
+    cut = common.model_dir(model=common.CUT_MODEL)
+    return [*REQUIRED_MODELS, *([common.CUT_MODEL] if cut.is_dir() else [])]
+
+
+def expected_control(*, path: Path) -> dict[str, Any]:
+    """Return experiment 751's headline CRPS and row counts of arm R3L, overall and per month.
+
+    Args:
+        path: Experiment 751's `scores/headline.json`.
+
+    Returns:
+        `overall` and `months`: per series (and month), a tuple of the CRPS and the row count, from
+        the `selection` scope.
+
+    Raises:
+        IsolationError: If the file lacks a row of arm R3L.
+    """
+    scope = json.loads(path.read_text())["scope"]["selection"]
+    overall = {
+        int(r["time_series_id"]): (float(r["crps13"]), int(r["rows"]))
+        for r in scope["overall"]
+        if r["model"] == "R3L"
+    }
+    months = {
+        (int(r["time_series_id"]), r["month"]): (float(r["crps13"]), int(r["rows"]))
+        for r in scope["by_month"]
+        if r["model"] == "R3L"
+    }
+    if set(overall) != set(common.SERIES):
+        msg = f"{path} has no overall row of arm R3L for every series"
+        raise k740.IsolationError(msg)
+    return {"overall": overall, "months": months}
+
+
+def assert_control_matches(
+    *,
+    expected: dict[str, Any],
+    got: dict[tuple[int, str], tuple[float, int]],
+    months: tuple[str, ...],
+    tolerance: float = common.HEADLINE_TOLERANCE,
+) -> dict[str, float]:
+    """Raise unless RL's all-leads CRPS equals experiment 751's headline, overall and per month.
+
+    Args:
+        expected: The output of `expected_control`.
+        got: Per (series, month), the sum of RL's CRPS over its all-leads rows and the row count.
+        months: The scored folds; the overall value is compared only if these are the 8
+            development months.
+        tolerance: The largest allowed difference, in points of capacity.
+
+    Returns:
+        The largest absolute difference per comparison, to go into `meta.json`.
+
+    Raises:
+        IsolationError: If a row count differs or a CRPS differs by more than the tolerance.
+    """
+    out: dict[str, float] = {}
+    for series in common.SERIES:
+        for month in months:
+            total, rows = got[(series, month)]
+            want_crps, want_rows = expected["months"][(series, month)]
+            if rows != want_rows or abs(total / rows - want_crps) > tolerance:
+                msg = (
+                    f"RL series {series} {month}: CRPS {total / rows} over {rows} rows, but "
+                    f"experiment 751's headline has {want_crps} over {want_rows} rows"
+                )
+                raise k740.IsolationError(msg)
+            out[f"{series}|{month}"] = abs(total / rows - want_crps)
+        if set(months) == set(common.DEVELOPMENT_MONTHS):
+            total = sum(got[(series, m)][0] for m in months)
+            rows = sum(got[(series, m)][1] for m in months)
+            want_crps, want_rows = expected["overall"][series]
+            if rows != want_rows or abs(total / rows - want_crps) > tolerance:
+                msg = (
+                    f"RL series {series} overall: CRPS {total / rows} over {rows} rows, but "
+                    f"experiment 751's headline has {want_crps} over {want_rows} rows"
+                )
+                raise k740.IsolationError(msg)
+            out[f"{series}|overall"] = abs(total / rows - want_crps)
+    return out
+
+
+def climatology_offenders(*, accumulated: dict[tuple[str, int], list[float]]) -> list[str]:
+    """Return the models whose CRPS over a series' development rows is worse than climatology's.
+
+    Args:
+        accumulated: Per (model, series), the model's CRPS sum, climatology's CRPS sum on the same
+            rows, and the row count.
+
+    Returns:
+        A label `model|series` for each model that is worse (a larger sum) than climatology.
+    """
+    return sorted(
+        f"{model}|{series}"
+        for (model, series), (own, clim, _rows) in accumulated.items()
+        if own > clim
+    )
+
+
+def blocks_json(*, parts: dict[tuple[str, int, str], dict[str, dict[str, Any]]]) -> str:
+    """Return the per-fold block sums as JSON, keyed `model|series|stratum`."""
+    keyed = {f"{m}|{s}|{st}": v for (m, s, st), v in parts.items()}
+    return json.dumps(keyed, indent=1, default=float)
+
+
+def series_rows(*, keys: pl.DataFrame, counted: np.ndarray, series: int) -> np.ndarray:
+    """Return the mask of a fold's counted rows of one series."""
+    return counted & (keys["time_series_id"] == series).to_numpy()
+
+
+def score(*, months: tuple[str, ...], seeds: tuple[int, ...]) -> None:  # noqa: PLR0912, PLR0915
+    """Score every development fold, model by model, and write the interim tables.
+
+    Args:
+        months: The development folds to score.
+        seeds: The seeds to read for every model.
+
+    Raises:
+        IsolationError: If a required model is missing, RL differs from experiment 751's headline,
+            or a fold is not a development fold.
+    """
+    smoke = common.is_smoke()
     os.environ["E753_ROOT"] = str(common.DATA_DIR.parent / E753_DATA_NAME)
     check_roots()
     k740.observed_path = lambda *, arm: k751.E740_OBSERVED
     for month in months:
         assert_scored_fold(month=month)
     truth, capacity = s753.truth_and_capacity()
-    models = [m for m in MODELS if (common.model_dir(model=m)).is_dir()]
+    tw_threshold = training_thresholds(truth=truth)
+    models = require_models()
+    baselines = () if smoke else BASELINES
+    check_control = tuple(seeds) == common.SEEDS and not smoke
     contexts = {m: fold_context(month=m, seeds=seeds, truth=truth) for m in months}
     pooled: dict[int, dict[str, list[np.ndarray]]] = {
         s: {"sw": [], "csi": [], "lf": []} for s in common.SERIES
@@ -436,19 +670,31 @@ def score(*, months: tuple[str, ...], seeds: tuple[int, ...]) -> None:
     for month, (_ref, keys, _obs, counted) in contexts.items():
         values[month] = row_strata(keys=keys)
         for series in common.SERIES:
-            rows = counted & (keys["time_series_id"] == series).to_numpy()
+            rows = series_rows(keys=keys, counted=counted, series=series)
             for name, array in values[month].items():
                 pooled[series][name].append(array[rows])
     limit = thresholds(pooled=pooled)
     parts: dict[tuple[str, int, str], dict[str, dict[str, Any]]] = {}
     sums: dict[tuple[str, int, str], dict[str, dict[str, float]]] = {}
+    errors: dict[tuple[str, int, str], list[np.ndarray]] = {}
     centres: dict[str, dict[str, float]] = {}
+    control_got: dict[tuple[int, str], tuple[float, int]] = {}
+    clim_acc: dict[tuple[str, int], list[float]] = {}
+    median_col = LEVELS_COLUMNS.index("q50")
     for month, (reference, keys, observed, counted) in contexts.items():
         lead = (keys["valid_time"] - keys["power_fcst_init_time"]).dt.total_minutes().to_numpy()
+        selected = (keys["valid_time"] < common.SELECTION_END).to_numpy() & np.isfinite(observed)
+        base_q = {n: read_baseline(name=n, month=month, keys=keys) for n in baselines}
+        clim_ok = (
+            np.isfinite(base_q["climatology"]).all(axis=1)
+            if "climatology" in base_q
+            else np.zeros(len(keys), dtype=bool)
+        )
         for model in models:
             stack, mixture = read_stack(model=model, month=month, seeds=seeds, reference=reference)
+            average = np.sort(stack.mean(axis=0), axis=1)
             for series in common.SERIES:
-                rows = counted & (keys["time_series_id"] == series).to_numpy()
+                rows = series_rows(keys=keys, counted=counted, series=series)
                 mask = strata_masks(
                     values={n: v[rows] for n, v in values[month].items()}, limit=limit[series]
                 )
@@ -457,26 +703,79 @@ def score(*, months: tuple[str, ...], seeds: tuple[int, ...]) -> None:
                 for stratum, entry in block_sums(q=q, y=y, mask=mask).items():
                     parts.setdefault((model, series, stratum), {})[month] = entry
                 for stratum, entry in metric_sums(
-                    q=q.mean(axis=0), y=y, lead=lead[rows], mask=mask
-                ).items():
+                    q=q.mean(axis=0), y=y, lead=lead[rows], mask=mask,
+                    threshold=tw_threshold[series],
+                ).items():  # fmt: skip
                     sums.setdefault((model, series, stratum), {})[month] = entry
+                error = (average[rows, median_col] - y) * 100
+                for stratum, flag in mask.items():
+                    errors.setdefault((model, series, stratum), []).append(error[flag])
                 if mixture is not None:
-                    median = np.sort(q.mean(axis=0), axis=1)[:, LEVELS_COLUMNS.index("q50")]
+                    median = average[rows, median_col]
                     gap = float(np.mean(median - mixture[rows]) * 100)
                     centres.setdefault(model, {})[f"{series}|{month}"] = gap
-            del stack
+                if model == common.CONTROL:
+                    every = series_rows(keys=keys, counted=selected, series=series)
+                    crps = s753.crps_of(q=average[every], y=observed[every])
+                    total, n = control_got.get((series, month), (0.0, 0))
+                    control_got[(series, month)] = (total + float(crps.sum()), n + int(every.sum()))
+                if "climatology" in base_q:
+                    shared = rows & clim_ok
+                    own = float(s753.crps_of(q=average[shared], y=observed[shared]).sum())
+                    clim = float(
+                        s753.crps_of(q=np.sort(base_q["climatology"][shared], axis=1),
+                                     y=observed[shared]).sum()
+                    )  # fmt: skip
+                    entry = clim_acc.setdefault((model, series), [0.0, 0.0, 0.0])
+                    entry[0] += own
+                    entry[1] += clim
+                    entry[2] += float(shared.sum())
+            del stack, average
+        for name, quantiles in base_q.items():
+            for series in common.SERIES:
+                rows = series_rows(keys=keys, counted=counted, series=series)
+                rows &= np.isfinite(quantiles).all(axis=1)
+                mask = strata_masks(
+                    values={n: v[rows] for n, v in values[month].items()}, limit=limit[series]
+                )
+                y = observed[rows]
+                sorted_q = np.sort(quantiles[rows], axis=1)
+                for stratum, entry in metric_sums(
+                    q=sorted_q, y=y, lead=lead[rows], mask=mask, threshold=tw_threshold[series]
+                ).items():
+                    sums.setdefault((name, series, stratum), {})[month] = entry
+                error = (sorted_q[:, median_col] - y) * 100
+                for stratum, flag in mask.items():
+                    errors.setdefault((name, series, stratum), []).append(error[flag])
         print(f"{month}: scored {len(models)} models of {len(seeds)} seeds", flush=True)
+    control_diff: dict[str, float] = {}
+    if check_control:
+        expected = expected_control(path=common.E751_DATA / "scores" / "headline.json")
+        control_diff = assert_control_matches(expected=expected, got=control_got, months=months)
+        print(f"RL equals experiment 751's headline: {control_diff}", flush=True)
+    offenders = climatology_offenders(accumulated=clim_acc)
     blocks = {k: blocks_of(parts=v, months=list(months)) for k, v in parts.items()}
     result = contrasts(blocks=blocks)
     out = common.top_root() / "scores"
     out.mkdir(parents=True, exist_ok=True)
+    median_err = {
+        key: float(np.median(np.concatenate(arrays))) if arrays else float("nan")
+        for key, arrays in errors.items()
+    }
     rows_out = []
     for (model, series, stratum), by_month in sums.items():
         total = {
-            c: sum(by_month[m][c] for m in months)
+            c: sum(by_month[m][c] for m in months if m in by_month)
             for c in (*SUM_COLUMNS, "n", "n_12_36", "abs_err_12_36")
         }
         n = total["n"]
+        retire = None
+        if stratum in FORECAST_STRATA:
+            retire = retirement_flags(
+                median_err={
+                    s: median_err[(model, series, s)] for s in (*FORECAST_STRATA, "outcome")
+                }
+            )[stratum]
         rows_out.append(
             {
                 "model": model, "series": series, "stratum": stratum, "rows": int(n),
@@ -484,6 +783,7 @@ def score(*, months: tuple[str, ...], seeds: tuple[int, ...]) -> None:
                 "mae_median_12_36": total["abs_err_12_36"] / total["n_12_36"]
                 if total["n_12_36"]
                 else None,
+                "median_err": median_err[(model, series, stratum)], "retire_rule": retire,
             }
         )  # fmt: skip
     metrics = pl.DataFrame(rows_out).rename({"crps13": "crps", "abs_err": "mae_median"})
@@ -495,17 +795,21 @@ def score(*, months: tuple[str, ...], seeds: tuple[int, ...]) -> None:
             for (m, s, st), by_month in sums.items()
             if st == "all"
             for month in months
+            if month in by_month and by_month[month]["n"]
         ]
     )  # fmt: skip
     per_fold.write_parquet(out / "per_fold.parquet")
     (out / "contrasts.json").write_text(json.dumps(result, indent=1, default=float))
-    (out / "blocks.json").write_text(json.dumps(parts, indent=1, default=float))
+    (out / "blocks.json").write_text(blocks_json(parts=parts))
     meta = {
         "interim": True, "row_set_id": common.ROW_SET_ID_A, "months": list(months),
-        "seeds": list(seeds), "models": models, "capacity_mw": capacity,
+        "seeds": list(seeds), "models": [*models, *baselines], "capacity_mw": capacity,
         "thresholds": {str(s): v for s, v in limit.items()},
+        "twcrps_thresholds": {str(s): v for s, v in tw_threshold.items()},
         "median_minus_mean_points": centres, "z_family": common.Z_FAMILY,
         "selection_end": str(common.SELECTION_END), "written_utc": datetime.now(tz=UTC).isoformat(),
+        "control_matches_headline": {"checked": check_control, "largest_differences": control_diff},
+        "climatology_rule": {"checked": bool(clim_acc), "worse_than_climatology": offenders},
         "improvement_ca": bool(
             "Q1|28|all" in result
             and "G_Ca|28|all" in result
@@ -514,22 +818,33 @@ def score(*, months: tuple[str, ...], seeds: tuple[int, ...]) -> None:
     }  # fmt: skip
     (out / "meta.json").write_text(json.dumps(meta, indent=1, default=str))
     print(f"wrote {out}", flush=True)
+    if offenders:
+        print(f"CLIMATOLOGY STOP: worse than climatology: {offenders}", file=sys.stderr, flush=True)
+        raise SystemExit(common.GATE_FAILED_EXIT)
 
 
 def main() -> None:
-    """Parse the arguments and run the scorer under experiment 740's failure guard."""
+    """Parse the arguments and run the scorer under experiment 740's failure guard.
+
+    A missing or stale review marker exits 5 (checked inside the guard), a stop of the climatology
+    rule exits 4.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--months", nargs="+", default=list(common.DEVELOPMENT_MONTHS))
     parser.add_argument("--seeds", nargs="+", type=int, default=list(common.SEEDS))
     args = parser.parse_args()
-    common.gate_command(command="score", smoke=common.is_smoke(), script=Path(__file__).name)
-    raise SystemExit(
-        k740.run_guarded(
-            phase="score 763",
-            arm="Ca0",
-            main=lambda: score(months=tuple(args.months), seeds=tuple(args.seeds)),
-        )
-    )
+
+    def work() -> None:
+        try:
+            common.gate_command(
+                command="score", smoke=common.is_smoke(), script=Path(__file__).name
+            )
+        except common.GateError as error:
+            print(f"REFUSED: {error}", file=sys.stderr, flush=True)
+            raise SystemExit(common.MISSING_MARKER_EXIT) from error
+        score(months=tuple(args.months), seeds=tuple(args.seeds))
+
+    raise SystemExit(k740.run_guarded(phase="score 763", arm="Ca0", main=work))
 
 
 if __name__ == "__main__":

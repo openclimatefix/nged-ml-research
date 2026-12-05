@@ -309,7 +309,7 @@ def load_pretrained_fresh(*, e: object, model: nn.Module, path: object) -> None:
         model: The network.
         path: The stage 1 state file.
     """
-    raw = torch.load(path, map_location="cpu")
+    raw = torch.load(path, map_location="cpu")  # ty: ignore[invalid-argument-type]
     load_stage1_into_ft(model=model, state=raw)  # ty: ignore[invalid-argument-type]
     e.fresh_mixer(model=model)  # ty: ignore[unresolved-attribute]
 

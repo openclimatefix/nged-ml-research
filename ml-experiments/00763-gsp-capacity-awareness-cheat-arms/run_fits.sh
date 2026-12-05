@@ -5,7 +5,8 @@
 # phase pre-trains. Cb and Tb (phase B) are refused by every script.
 #
 # The chain stops at the first phase that does not exit 0 and passes its exit code on: 3 a failed
-# phase, 4 a gate failed, 5 a review marker is missing or stale, 75 another GPU phase of this
+# phase, 4 a gate failed, 5 a review marker is missing or stale, 6 experiment 751's inputs or
+# experiment 750's stored networks are missing, 75 another GPU phase of this
 # experiment is running, 76 too little free GPU memory, 78 a fit's loss was not finite. Exit code 77
 # means the summed GPU-process-hours of `logs/phase_times.tsv` passed the stop line (9.0): ask the
 # manager. The chain prints a note at 3.9, the unconditional estimate. Do not merge or rebase the
@@ -17,7 +18,13 @@
 #
 # usage: run_fits.sh --dry-run   print every phase and the projected GPU-process-hours; run nothing
 #        run_fits.sh --smoke     fold 2026-03, seeds 0 and 9, every arm, 1 epoch each, outputs
-#                                under .claude/scratch/e763_smoke, readout on validation rows
+#                                under .claude/scratch/e763_smoke. Each arm is read out on validation
+#                                rows and, for seed 0, also on the test rows of fold 2026-03 (a
+#                                development fold), because the known-answer gate and the scorer
+#                                read `seed_preds13`, which holds test rows; RL's stored forecasts
+#                                and Ca-cut are test rows only. The scorer runs on fold 2026-03 and
+#                                seed 0, skipping the baselines and the check of RL against
+#                                experiment 751's headline, which need all 10 seeds and 8 folds
 #        run_fits.sh             the full phase A chain
 set -u
 D="$(cd "$(dirname "$0")" && pwd)"
@@ -32,6 +39,7 @@ ROWS=test
 MONTHS=()
 GATE_MONTHS=(--months 2026-05 2026-06)
 HIDDEN_ARGS=(--hidden --months 2025-11 --seeds 0)
+SCORE_ARGS=()
 FIRST=(0 1)
 REST=(2 3 4 5 6 7 8 9)
 if [ "${1:-}" = "--dry-run" ]; then
@@ -39,7 +47,8 @@ if [ "${1:-}" = "--dry-run" ]; then
 elif [ "${1:-}" = "--smoke" ]; then
   export E763_ROOT="$R/.claude/scratch/e763_smoke" E763_SMOKE=1
   SMOKE=(--smoke) ROWS=validation MONTHS=(--months 2026-03) GATE_MONTHS=(--months 2026-03)
-  HIDDEN_ARGS=(--hidden --months 2025-11 --seeds 0)
+  HIDDEN_ARGS=(--hidden --months 2026-03 --seeds 0)
+  SCORE_ARGS=(--months 2026-03 --seeds 0)
   FIRST=(0) REST=()
 else
   unset E763_ROOT
@@ -97,6 +106,9 @@ fit() {  # fit LABEL SEEDS...: step 2, fine-tune, assemble, readout for the curr
   step gpu "fit-$label" e00763_fit.py fit --arm "$ARM" "${MONTHS[@]}" --seeds "$@" "${SMOKE[@]}"
   step cpu "assemble-$label" e00763_fit.py assemble --arm "$ARM" "${MONTHS[@]}" --seeds "$@" "${SMOKE[@]}"
   step gpu "readout-$label" e00763_fit.py readout --arm "$ARM" "${MONTHS[@]}" --rows $ROWS --seeds "$@" "${SMOKE[@]}"
+  if [ ${#SMOKE[@]} -gt 0 ]; then
+    step gpu "readout-test-$label" e00763_fit.py readout --arm "$ARM" "${MONTHS[@]}" --rows test --seeds 0 "${SMOKE[@]}"
+  fi
 }
 
 # Phase A0: the shared CPU tables, and every arm's inputs.
@@ -114,6 +126,9 @@ step gpu step2-gate e00763_fit.py step2 --arm Ca0 "${GATE_MONTHS[@]}" --seeds 0 
 step gpu fit-gate e00763_fit.py fit --arm Ca0 "${GATE_MONTHS[@]}" --seeds 0 1 "${SMOKE[@]}"
 step cpu assemble-gate e00763_fit.py assemble --arm Ca0 "${GATE_MONTHS[@]}" --seeds 0 1 "${SMOKE[@]}"
 step gpu readout-gate e00763_fit.py readout --arm Ca0 "${GATE_MONTHS[@]}" --rows $ROWS --seeds 0 1 "${SMOKE[@]}"
+if [ ${#SMOKE[@]} -gt 0 ]; then
+  step gpu readout-test-gate e00763_fit.py readout --arm Ca0 "${GATE_MONTHS[@]}" --rows test --seeds 0 "${SMOKE[@]}"
+fi
 step cpu weights-log-gate e00763_fit.py weights-log --arm Ca0 "${GATE_MONTHS[@]}" --seeds 0 1 "${SMOKE[@]}"
 step cpu known-answer e00763_fit.py known-answer "${SMOKE[@]}"
 project $PROJECT_GATE
@@ -139,7 +154,7 @@ done
 
 # Phase A3: the interim scorer (CPU) of RL, Ca, Ta, and Ca-cut, under arm Ca0's root.
 ARM=Ca0
-step cpu score e00763_score.py
+step cpu score e00763_score.py "${SCORE_ARGS[@]}"
 if [ $DRY -eq 1 ]; then
   echo "[dry-run] projected GPU-process-hours (unconditional phase A): $projected; stop line 9.0"
 else

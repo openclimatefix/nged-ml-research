@@ -15,7 +15,8 @@
 # since the epoch, which `run_fits.sh` sums into GPU-process-hours.
 #
 # Exit codes: 0 done; 3 the phase failed; 4 a gate failed; 5 a review marker is missing or stale;
-# 75 another GPU phase of this experiment is running; 76 the GPU has under 12000 MiB free; 78 a
+# 6 experiment 751's inputs or experiment 750's stored networks are missing;
+# 75 another GPU phase of this experiment is running; 76 the GPU has under 13000 MiB free; 78 a
 # fit's loss was not finite. Codes 75 and 76 belong to this launcher alone, so a chain can tell a
 # busy GPU from a failed fit.
 set -u
@@ -45,8 +46,8 @@ if [ "$DEVICE" = "gpu" ]; then
   flock -n 9 || { echo "another GPU phase of experiment 763 is running; $PHASE not started" >&2; exit 75; }
   free=$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits | head -1)
   [ -n "$free" ] || { echo "nvidia-smi gave no free memory; $PHASE not started" >&2; exit 76; }
-  if [ "$free" -lt 12000 ]; then
-    echo "GPU has $free MiB free, under 12000; $PHASE not started" >&2
+  if [ "$free" -lt 13000 ]; then
+    echo "GPU has $free MiB free, under 13000; $PHASE not started" >&2
     exit 76
   fi
   VISIBLE="${CUDA_VISIBLE_DEVICES:-0}"
@@ -69,7 +70,7 @@ end_s=$(date -u +%s)
 printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$E763_ARM" "$PHASE" "$DEVICE" "$start" "$end" "$code" \
   "$start_s" "$end_s" >> "$TOP/logs/phase_times.tsv"
 case $code in
-  0|3|4|5|78) exit $code ;;
+  0|3|4|5|6|78) exit $code ;;
   *)
     env E00740_ROOT="$ROOT" "$PY" "$(ls -d "$R"/ml-experiments/00740-*/)e00740_common.py" \
       exit-record "$PHASE" "$E763_ARM" "$code"
