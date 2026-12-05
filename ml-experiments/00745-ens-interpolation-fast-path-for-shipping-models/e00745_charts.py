@@ -56,6 +56,11 @@ ARMS: Final[dict[str, tuple[str, ...]]] = {
     "solar": ("C30", "PM30", "PMw10", "IX30"),
     "wind": ("WC20", "WS20"),
 }
+CLOCK_LABEL_EXPR: Final[str] = (
+    "(floor(datum.value) < 10 ? '0' : '') + floor(datum.value) + ':'"
+    " + (datum.value % 1 == 0.5 ? '30' : '00')"
+)
+LEGEND_LABEL_EXPR: Final[str] = "datum.label == '666' ? 'Experiment 666' : datum.label"
 CHART_DIR: Final[Path] = paths.DATA_DIR / "charts"
 
 
@@ -107,7 +112,14 @@ def chart(
     of the capacity is visible.
     """
     hours = (10.5, 13.5) if edge else (6.0, 18.0) if zoom else (0.0, 24.0)
-    x = alt.X("hour:Q", title="Hour of the day (UTC)", scale=alt.Scale(domain=list(hours)))
+    tick_step = 0.5 if edge else 1.0 if zoom else 3.0
+    ticks = [hours[0] + tick_step * i for i in range(int((hours[1] - hours[0]) / tick_step) + 1)]
+    x = alt.X(
+        "hour:Q",
+        title="Time of day (UTC)",
+        scale=alt.Scale(domain=list(hours)),
+        axis=alt.Axis(values=ticks, labelExpr=CLOCK_LABEL_EXPR),
+    )
     in_window = forecast.filter(pl.col("hour").is_between(*hours))
     y_scale = alt.Scale(zero=True)
     if edge:
@@ -120,7 +132,7 @@ def chart(
     colour = alt.Color(
         "arm:N",
         scale=alt.Scale(domain=shown_arms, range=[COLOURS[a] for a in shown_arms]),
-        legend=alt.Legend(title=None),
+        legend=alt.Legend(title=None, labelExpr=LEGEND_LABEL_EXPR),
     )
     shown = forecast.filter(pl.col("hour").is_between(*hours))
     band = (
