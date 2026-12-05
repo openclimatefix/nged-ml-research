@@ -84,5 +84,13 @@ sources](https://openclimatefix.github.io/nged-substation-forecast/roadmap/data-
   provisional).
 - **The published estimates are on the [embedded solar capacity
   study](../../studies/embedded-pv-capacity.md)** (docs).
+- **At the two grid supply points the three solar capacity estimates (a donor-day probe, a convex
+  least-squares fit, and PV_Live's capacity) agree roughly at Bicker Fen and not at Walpole.** The
+  surrogate probe and PV_Live's AC capacity have overlapping 80% intervals in 6 of 7 season-years at
+  Bicker Fen and 1 of 7 at Walpole. The probe's Walpole level (288 to 385 MW from 2022/23) is not
+  credible. The convex fit failed its placebo gate (exp 755; 2 GSPs, 7 season-years; provisional).
+- **The AC:DC knee is identified mainly at Bicker Fen**, at a DC:AC ratio of 1.11 to 1.25 by the
+  probe and PV_Live, beside the clip level of 0.836 fitted by experiment 753's grid supply point
+  neural network (exp 755; 4 and 3 of 7 season-years; provisional).
 
-Last checked against experiment 218.
+Last checked against experiment 755.

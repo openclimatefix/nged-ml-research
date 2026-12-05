@@ -1144,6 +1144,20 @@ experiments that inject or compare a farm's output. Evidence: [experiment
 `e00698_audit.py`, one farm of four, two spans. Fill the gap with the farm's own average for that
 month and half-hour, and leave the filled half-hours out of every score.
 
+**Use PV_Live's `capacity_mwp` only as a look-ahead bound, and follow three rules when building a
+solar capacity path at a grid supply point (medium confidence, provisional).** *Applies to:
+experiments and production.* First, the download holds the latest revision of PV_Live's
+`capacity_mwp` (every row was updated on or after 2026-05-09), so a path built from it cannot be an
+as-of input and any gain from it is an optimistic bound. Second, the 15-minute CAMS irradiance is
+end-labelled and stored in Wh/m2 per 15 minutes, so multiply by 4 to get W/m2 (the maximum global
+irradiance is then 913.5 W/m2, and the summer hour-of-day profile is symmetric about 12:00 UTC). A
+correlation test cannot tell a start, midpoint, or end stamp apart (0.995 to 0.996), so the label
+follows the file's documentation. Third, series 28's readings need the sign repair of [experiment
+740](00740-gsp-retrain-after-series-28-sign-repair/result.md) (its readings were stored with the
+wrong sign) before any capacity fit, because the fit reads the sign of the solar term. The evidence
+is two grid supply points and 7 season-years ([experiment
+755](00755-gsp-pv-capacity-three-methods-and-s-cap-test/result.md)).
+
 ## Switching and the switching log
 
 **Mask switching with the 66 hand-filtered real transfers, and with nothing else.** The transfers
