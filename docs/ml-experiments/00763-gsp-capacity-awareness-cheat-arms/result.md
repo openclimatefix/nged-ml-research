@@ -10,7 +10,7 @@ also_relevant_to:
 status: planned
 kind: other
 size: >-
-  Anything else, not simple. (1) It stores about 8 GB of fitted networks and forecasts; (2) more
+  Anything else, not simple. (1) It stores about 6 GB of fitted networks and forecasts; (2) more
   than one design is defensible (an input channel, a capacity-scaled solar branch, a longer
   window); (3) it patches experiment 753's and 755's reviewed training code, whose callers cannot be
   named without searching; (4) it touches no serving path and no degradation rule; (5) it changes no

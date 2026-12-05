@@ -1236,7 +1236,7 @@ def run_b(*, args: argparse.Namespace) -> None:  # noqa: PLR0912, PLR0915 - one 
     )
     check_stage1_hashes(e=e, args=args, control_hidden=control_hidden)
     install_capacity_patch(e=e, args=args)
-    ext.check_isolation(f669=f669, arm=args.arm, base=base, hidden=control_hidden, attributes={})
+    ext.check_isolation(f669=f669, arm=args.arm, base=base, hidden=args.hidden, attributes={})
     clean = e.c.clean_stack()
     k740.assert_d1_sign(arm="R", d1_mean=float(np.nanmean(clean[0])), what="clean_stack() row")
     del clean
@@ -1289,6 +1289,11 @@ def run_b(*, args: argparse.Namespace) -> None:  # noqa: PLR0912, PLR0915 - one 
             checks=Path(os.environ["E00669_ROOT"]) / "checks",
             months=args.months,
             seeds=args.seeds,
+            keep=frozenset(
+                {(common.hidden_month(smoke=args.smoke), common.HIDDEN_SEED)}
+                if args.arm in {"Ca", "Cb"}
+                else set()
+            ),
         )
         print(f"pruned files no later step reads: {counts}", flush=True)
 

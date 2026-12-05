@@ -19,8 +19,11 @@
 # experiment 750's stored networks are missing, 75 another GPU phase of this
 # experiment is running, 76 too little free GPU memory, 78 a fit's loss was not finite. Exit code 77
 # means the summed GPU-process-hours of `logs/phase_times.tsv` passed the stop line (9.0): ask the
-# manager. The chain prints a note at 3.9 (phase A) or 4.6 (phase B), the unconditional estimate. Do not merge or rebase the
-# branch during a run: the markers hash this folder's scripts.
+# manager. The chain prints a note at 3.9 (phase A) or 5.8 (phase B; the log is cumulative, so phase B's
+# 4.6 projected hours sit on top of the 1.15 that phase A has already logged). Do not merge or
+# rebase the branch during a run: the markers hash this folder's scripts.
+# A manual `readout` re-run after a prune needs `assemble` first: the prune deletes the assembled
+# variants and the stored 11-level forecasts that the readout compares with.
 #
 # Every script checks the review marker of its own stage, so the chain needs no marker list:
 # `prepare`, `capacity-tables`, `testrows` need code_review; every other stage of a real run needs
@@ -150,7 +153,7 @@ if [ $PHASE_B -eq 1 ]; then
   # per known-answer gate, 0.05 per hidden-power gate, and 0.10 for Ca's readout variants.
   PROJECT_GATE_B=0.06 PROJECT_ARM_B=1.05 PROJECT_HIDDEN_B=0.05 PROJECT_VARIANTS_B=0.10
   PROJECT_CAPTEST_B=0.025
-  GPU_HOURS_NOTE="${GPU_HOURS_NOTE_SET:-4.6}"
+  GPU_HOURS_NOTE="${GPU_HOURS_NOTE_SET:-5.8}"
   if [ $SEALED -eq 1 ]; then
     ARM=Ca0
     step cpu sealed e00763_sealed.py

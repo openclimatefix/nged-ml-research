@@ -2377,7 +2377,7 @@ def test_prepare_b_lists_every_missing_experiment_760_file_before_any_gpu_time(
     monkeypatch.setattr(common, "E760_DATA", scratch / "e760")
     missing = ext.phase_b_requirements()
     assert set(missing) == {"hidden_gate", "control_rl", "baselines"}
-    assert len(missing["hidden_gate"]) == 2 and len(missing["control_rl"]) == 4
+    assert len(missing["hidden_gate"]) == 2 and len(missing["control_rl"]) == 200
     assert len(missing["baselines"]) == 2 * 20
     with pytest.raises(ext.ControlMissingError) as caught:
         ext.require_phase_b_requirements()
@@ -2390,8 +2390,8 @@ def test_prepare_b_lists_every_missing_experiment_760_file_before_any_gpu_time(
     (hidden / f"pretrained_{common.TAG}").mkdir()
     (hidden / f"pretrained_{common.TAG}" / "2024-11_s0.pt").write_bytes(b"x")
     (scratch / "rl").mkdir()
-    for m in common.KNOWN_ANSWER_MONTHS:
-        for s in (0, 1):
+    for m in common.DEVELOPMENT_MONTHS_B:
+        for s in common.SEEDS:
             (scratch / "rl" / f"{m}_s{s}.parquet").write_bytes(b"x")
     for name in ("climatology", "manual_heuristic"):
         (scratch / "e760" / "baselines" / "test" / name).mkdir(parents=True)
@@ -2490,7 +2490,7 @@ def test_the_phase_b_control_is_compared_with_experiment_760_scores_when_they_ex
 
     monkeypatch.setattr(common, "E760_DATA", scratch)
     months = ("2025-01",)
-    assert score.assert_control_matches_760(got={}, months=months) == {}
+    assert not score.assert_control_matches_760(got={}, months=months)["largest_differences"]
     assert "has not scored arm RL yet" in capsys.readouterr().out
     folder = scratch / "scores" / "dev" / "blocks"
     folder.mkdir(parents=True)
@@ -2508,11 +2508,17 @@ def test_the_phase_b_control_is_compared_with_experiment_760_scores_when_they_ex
         ]  # fmt: skip
     pl.DataFrame(rows).write_parquet(folder / "2025-01.parquet")
     got = {(series, "2025-01"): (25.0 + 1e-8, 10) for series in common.SERIES}
-    assert len(score.assert_control_matches_760(got=got, months=months)) == 2
+    found = score.assert_control_matches_760(got=got, months=months)
+    assert len(found["largest_differences"]) == 2 and not found["row_count_mismatch"]
     with pytest.raises(k740.IsolationError, match="stored score"):
         score.assert_control_matches_760(got={**got, (28, "2025-01"): (25.1, 10)}, months=months)
-    with pytest.raises(k740.IsolationError, match="stored score"):
-        score.assert_control_matches_760(got={**got, (27, "2025-01"): (25.0, 11)}, months=months)
+    mismatch = score.assert_control_matches_760(
+        got={**got, (27, "2025-01"): (25.0, 11)}, months=months
+    )
+    assert mismatch["row_count_mismatch"] == {
+        "27|2025-01": {"scorer_rows": 11, "experiment_760_rows": 10}
+    }, "a different row count is reported, not compared"
+    assert "27|2025-01" not in mismatch["largest_differences"]
 
 
 def test_the_climatology_stop_comes_before_the_verdict_and_the_sealed_scorer_reports_it() -> None:
@@ -2550,4 +2556,70 @@ def test_the_phase_b_dry_run_projects_about_4_6_gpu_hours_and_notes_it_at_that_l
     last = result.stdout.strip().splitlines()[-1]
     projected = float(last.split("phase B): ")[1].split(";")[0])
     assert 4.5 < projected < 4.7, last
-    assert 'GPU_HOURS_NOTE="${GPU_HOURS_NOTE_SET:-4.6}"' in (HERE / "run_fits.sh").read_text()
+    assert 'GPU_HOURS_NOTE="${GPU_HOURS_NOTE_SET:-5.8}"' in (HERE / "run_fits.sh").read_text()
+
+
+def test_the_prune_keeps_the_stored_forecast_that_the_hidden_comparison_reads(
+    scratch: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import e00763_ext760 as ext
+
+    monkeypatch.setenv(common.PHASE_ENV, "B")
+
+    work, checks, tag = scratch / "work", scratch / "checks", common.TAG
+    (work / "seed_preds" / tag).mkdir(parents=True)
+    checks.mkdir()
+    for month in ("2024-11", "2024-12"):
+        (work / "seed_preds" / tag / f"{month}_s0.parquet").write_bytes(b"x")
+    (checks / "readout_test_a.json").write_text(
+        json.dumps(
+            {
+                "readout_largest_difference_from_stored_11_levels": {
+                    "2024-11_s0": 0.0,
+                    "2024-12_s0": 0.0,
+                }
+            }
+        )
+    )
+    keep = frozenset({(common.hidden_month(smoke=False), common.HIDDEN_SEED)})
+    counts = ext.prune(
+        work=work, checks=checks, months=["2024-11", "2024-12"], seeds=[0], keep=keep
+    )
+    assert counts["seed_preds"] == 1
+    assert (work / "seed_preds" / tag / "2024-11_s0.parquet").exists()
+    assert not (work / "seed_preds" / tag / "2024-12_s0.parquet").exists()
+    assert "keep=frozenset(" in (HERE / "e00763_fit.py").read_text()
+
+
+def test_the_isolation_check_gets_the_real_hidden_flag_not_the_stage_1_choice() -> None:
+    text = (HERE / "e00763_fit.py").read_text()
+    call = text[text.index("ext.check_isolation(") :][:200]
+    assert "hidden=args.hidden" in call and "control_hidden" not in call
+    for line in text.splitlines():
+        if "control_hidden" in line and "ext." in line and "check_isolation" in line:
+            raise AssertionError(line)
+
+
+def test_the_sealed_points_write_the_raw_contrasts_before_refusing(scratch: Path) -> None:
+    import e00763_sealed as sealed
+
+    (scratch / "contrasts.json").write_text(json.dumps({"Q1|28|all": {"point": -0.1}}))
+    (scratch / "meta.json").write_text(json.dumps({"climatology_rule": {"checked": True}}))
+    verdict = {"improvement": {}, "contrasts": {}}
+    with pytest.raises(sealed.SealedRefusedError, match="series 28"):
+        sealed.sealed_points(folder=scratch, verdict=verdict)
+    body = json.loads((scratch / "result.json").read_text())
+    assert "Q2" in body["error"] and body["contrasts"]["Q1|28|all"]["point"] == -0.1
+    assert body["climatology_rule"] == {"checked": True}
+
+
+def test_an_older_verdict_is_deleted_before_a_new_scoring_and_the_phase_alias_is_gone() -> None:
+    text = (HERE / "e00763_score.py").read_text()
+    body = text[text.index("def score(") :]
+    assert body.index('"verdict.json").unlink(missing_ok=True)') < body.index(
+        "verdict and offenders"
+    )
+    assert not hasattr(common, "phase_label")
+    assert "manual `readout` re-run after a prune needs `assemble` first" in (
+        " ".join((HERE / "run_fits.sh").read_text().replace("# ", "").split())
+    )

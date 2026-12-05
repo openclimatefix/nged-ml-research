@@ -179,6 +179,19 @@ def sealed_points(*, folder: Path, verdict: dict[str, Any]) -> dict[str, Any]:
         for series in common.SERIES
         if f"{name}|{series}|all" in contrasts
     }
+    missing = [name for name in POINT_NAMES if f"{name}|28" not in points]
+    if missing:
+        (folder / "result.json").write_text(
+            json.dumps(
+                {
+                    "error": f"no series 28 'all' contrast for {missing}",
+                    "contrasts": contrasts, "climatology_rule": meta["climatology_rule"],
+                },
+                indent=1, sort_keys=True, default=str,
+            )
+        )  # fmt: skip
+        msg = f"the sealed contrasts lack series 28 for {missing}; raw contrasts are in result.json"
+        raise SealedRefusedError(msg)
     primary = {name: points[f"{name}|28"] for name in POINT_NAMES}
     return {
         "points": points,

@@ -620,11 +620,6 @@ def gate_command(*, command: str, smoke: bool, script: str) -> None:
 # --- the time log --------------------------------------------------------------------------------
 
 
-def phase_label() -> str:
-    """Return `A` or `B`, the experiment phase recorded in the time log's ninth column."""
-    return phase()
-
-
 def append_phase_time(
     *,
     arm: str,
@@ -657,7 +652,7 @@ def append_phase_time(
         [
             arm, phase, device, start.astimezone(UTC).strftime(fmt),
             end.astimezone(UTC).strftime(fmt), str(code),
-            str(int(start.timestamp())), str(int(end.timestamp())), phase_label(),
+            str(int(start.timestamp())), str(int(end.timestamp())), "B" if is_phase_b() else "A",
         ]
     )  # fmt: skip
     with target.open("a") as handle:

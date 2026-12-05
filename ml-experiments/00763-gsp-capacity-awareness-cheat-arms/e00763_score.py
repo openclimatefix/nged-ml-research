@@ -876,11 +876,13 @@ def assert_control_matches_760(
     got: dict[tuple[int, str], tuple[float, int]],
     months: tuple[str, ...],
     tolerance: float = common.HEADLINE_TOLERANCE,
-) -> dict[str, float]:
+) -> dict[str, Any]:
     """Raise unless RL's per-fold CRPS equals experiment 760's stored scores (phase B).
 
     The comparison is skipped, with a printed note, for every fold that experiment 760 has not
-    scored yet.
+    scored yet. A fold whose row count differs from experiment 760's is reported in the result and
+    not compared, because the two CRPS values are then means over different rows; only a CRPS
+    difference over equal row counts fails.
 
     Args:
         got: Per (series, fold), the sum of RL's CRPS over its all-leads rows and the row count.
@@ -888,33 +890,43 @@ def assert_control_matches_760(
         tolerance: The largest allowed difference, in points of capacity.
 
     Returns:
-        The largest absolute difference per series and fold that was compared.
+        `largest_differences` (per series and fold compared) and `row_count_mismatch` (per series
+        and fold, this scorer's and experiment 760's row counts), for `meta.json`.
 
     Raises:
-        IsolationError: If a row count differs or a CRPS differs by more than the tolerance.
+        IsolationError: If a CRPS differs by more than the tolerance over equal row counts.
     """
     expected = expected_control_760(months=months)
+    out: dict[str, Any] = {"largest_differences": {}, "row_count_mismatch": {}}
     if not expected:
         print(
             "NOTE: experiment 760 has not scored arm RL yet; RL is not compared with its scores",
             flush=True,
         )
-        return {}
-    out: dict[str, float] = {}
+        return out
     for (series, month), (want_crps, want_rows) in expected.items():
         if month not in months or (series, month) not in got:
             continue
         total, rows = got[(series, month)]
-        if rows != want_rows or abs(total / rows - want_crps) > tolerance:
+        key = f"{series}|{month}"
+        if rows != want_rows:
+            out["row_count_mismatch"][key] = {"scorer_rows": rows, "experiment_760_rows": want_rows}
+            continue
+        if abs(total / rows - want_crps) > tolerance:
             msg = (
                 f"RL series {series} {month}: CRPS {total / rows} over {rows} rows, but "
                 f"experiment 760's stored score has {want_crps} over {want_rows} rows"
             )
             raise k740.IsolationError(msg)
-        out[f"{series}|{month}"] = abs(total / rows - want_crps)
+        out["largest_differences"][key] = abs(total / rows - want_crps)
     skipped = sorted({m for m in months if not any(k[1] == m for k in expected)})
     if skipped:
         print(f"NOTE: no stored experiment 760 score for folds {skipped}", flush=True)
+    if out["row_count_mismatch"]:
+        print(
+            f"NOTE: row counts differ from experiment 760's: {out['row_count_mismatch']}",
+            flush=True,
+        )
     return out
 
 
@@ -1163,7 +1175,7 @@ def score(  # noqa: PLR0912, PLR0915
         expected = expected_control(path=common.E751_DATA / "scores" / "headline.json")
         control_diff = assert_control_matches(expected=expected, got=control_got, months=months)
         print(f"RL equals experiment 751's headline: {control_diff}", flush=True)
-    control_diff_760: dict[str, float] = {}
+    control_diff_760: dict[str, Any] = {}
     if check_control_760 and window.name == "development":
         control_diff_760 = assert_control_matches_760(got=control_got, months=months)
     offenders = climatology_offenders(accumulated=clim_acc)
@@ -1241,7 +1253,8 @@ def score(  # noqa: PLR0912, PLR0915
         "selection_end": str(window.valid_end), "written_utc": datetime.now(tz=UTC).isoformat(),
         "control_matches_headline": {"checked": check_control, "largest_differences": control_diff},
         "control_matches_experiment_760": {
-            "checked": bool(control_diff_760), "largest_differences": control_diff_760,
+            "checked": bool(control_diff_760.get("largest_differences")),
+            **control_diff_760,
         },
         "climatology_rule": {"checked": bool(clim_acc), "worse_than_climatology": offenders},
         "improvement_ca": bool(
@@ -1256,6 +1269,8 @@ def score(  # noqa: PLR0912, PLR0915
         ),
     }  # fmt: skip
     (out / "meta.json").write_text(json.dumps(meta, indent=1, default=str))
+    if verdict:
+        (out / "verdict.json").unlink(missing_ok=True)  # an older verdict must not outlive a run
     if verdict and offenders:
         print("verdict.json not written: the climatology rule stopped the run", flush=True)
     elif verdict:

@@ -183,7 +183,7 @@ def phase_b_requirements() -> dict[str, list[str]]:
     Returns:
         The missing files, by what they are for: `hidden_gate` (arm R's hidden-power networks and
         B1 scale of fold `HIDDEN_MONTH_B`), `control_rl` (arm RL's 13-level forecasts of the
-        known-answer folds and seeds 0 and 1), and `baselines` (the climatology and
+        development folds and all 10 seeds), and `baselines` (the climatology and
         manual-heuristic forecasts of the 20 development folds).
     """
     hidden = control_work(hidden=True)
@@ -195,8 +195,8 @@ def phase_b_requirements() -> dict[str, list[str]]:
         ],
         "control_rl": [
             common.E760_RL_SEED_PREDS13 / f"{m}_s{s}.parquet"
-            for m in common.KNOWN_ANSWER_MONTHS
-            for s in (0, 1)
+            for m in common.DEVELOPMENT_MONTHS_B
+            for s in common.SEEDS
         ],
         "baselines": [
             common.E760_DATA / "baselines" / "test" / name / f"{m}.parquet"
@@ -778,7 +778,14 @@ def passing_readouts(*, checks: Path) -> set[tuple[str, int]]:
     return passed
 
 
-def prune(*, work: Path, checks: Path, months: list[str], seeds: list[int]) -> dict[str, int]:
+def prune(
+    *,
+    work: Path,
+    checks: Path,
+    months: list[str],
+    seeds: list[int],
+    keep: frozenset[tuple[str, int]] = frozenset(),
+) -> dict[str, int]:
     """Delete forecast files that no later step reads, once a fold's readout has matched.
 
     This is `cmd_prune` of experiment 760 (`e00760_fit.py`), widened to the files phase B leaves.
@@ -793,6 +800,8 @@ def prune(*, work: Path, checks: Path, months: list[str], seeds: list[int]) -> d
         checks: The arm's `checks` folder.
         months: The folds to prune.
         seeds: The seeds to prune.
+        keep: Folds and seeds whose stored 11-level forecast stays, because a later step reads it
+            (the hidden-power comparison reads it once more).
 
     Returns:
         The number of files deleted, by folder kind.
@@ -806,7 +815,7 @@ def prune(*, work: Path, checks: Path, months: list[str], seeds: list[int]) -> d
                     path.unlink()
                     counts["fits"] += 1
                 stored = work / "seed_preds" / common.TAG / f"{month}_s{seed}.parquet"
-                if stored.exists():
+                if stored.exists() and (month, seed) not in keep:
                     stored.unlink()
                     counts["seed_preds"] += 1
             for variant in common.READOUT_VARIANTS:
