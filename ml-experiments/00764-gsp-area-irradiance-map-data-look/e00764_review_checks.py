@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Experiment 764 step 11: checks added after the results review (CPU, read only).
 
 Writes `<DATA_DIR>/review_checks.json` with, per series:
