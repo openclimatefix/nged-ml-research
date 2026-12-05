@@ -64,18 +64,39 @@ def main() -> None:
     observed = pl.read_parquet(k.E740_OBSERVED, columns=["time_series_id", "valid_time", "power"])
     pv = pl.read_parquet(k.PVLIVE)
     points = k.map_points()
+    polygons = k.region_polygons()
     out_dir = k.DATA_DIR / "tables"
     out_dir.mkdir(parents=True, exist_ok=True)
     for series in k.SERIES:
         cols = np.where(z[f"inside_{series}"])[0]
         sis = z["sis"][:, cols]
         lat0, lon0 = points[series]
-        nearest = int(np.argmin((z["lat"][cols] - lat0) ** 2 + (z["lon"][cols] - lon0) ** 2))
+        coslat = float(np.cos(np.radians(lat0)))
+        nearest = int(
+            np.argmin((z["lat"][cols] - lat0) ** 2 + ((z["lon"][cols] - lon0) * coslat) ** 2)
+        )
+        polygon = polygons[series]
+        centre = polygon.centroid  # ty: ignore[unresolved-attribute]
+        centroid = int(
+            np.argmin(
+                (z["lat"][cols] - centre.y) ** 2 + ((z["lon"][cols] - centre.x) * coslat) ** 2
+            )
+        )
+        near = polygon.buffer(k.RING_DEG)  # ty: ignore[unresolved-attribute]
+        ring_cols = np.array(
+            [
+                j
+                for j in range(len(z["lat"]))
+                if not z[f"inside_{series}"][j]
+                and k.contains(polygon=near, lat=float(z["lat"][j]), lon=float(z["lon"][j]))
+            ]
+        )
         area = np.nanmean(sis, axis=1)
+        spread = np.nanstd(sis, axis=1) / np.maximum(area, 1.0)
         own = (
             observed.filter(pl.col("time_series_id") == series)
             .select(pl.col("valid_time").alias("t"), "power")
-            .unique(subset="t")
+            .unique(subset="t", keep="first", maintain_order=True)
         )
         pvl = (
             pv.filter(pl.col("gsp_id") == k.PVLIVE_GSP_OF_SERIES[series])
@@ -84,7 +105,7 @@ def main() -> None:
                 pl.col("generation_mw").alias("pvlive_mw"),
                 pl.col("capacity_mwp").alias("pv_capacity"),
             )
-            .unique(subset="t")
+            .unique(subset="t", keep="first", maintain_order=True)
         )
         era = (
             pl.read_parquet(k.E749_DIR / "inputs" / "era5" / "area" / f"{ERA5_SITE[series]}.parquet")
@@ -94,7 +115,7 @@ def main() -> None:
                 pl.col("temperature_2m").alias("era5_temp"),
                 pl.col("wind_speed_10m").alias("era5_wind"),
             )
-            .unique(subset="t")
+            .unique(subset="t", keep="first", maintain_order=True)
         )
         joined = (
             grid.join(own, on="t", how="left")
@@ -112,6 +133,9 @@ def main() -> None:
         )["elevation"].to_numpy()
         envelope = envelope_index(sis_area=area, time_end=time_end)
         kclear = np.where(envelope > MIN_ENVELOPE_W_M2, area / envelope, np.nan)
+        era5_env = envelope_index(sis_area=joined["era5_sw"].to_numpy().astype(np.float64), time_end=time_end)
+        era5_sw = joined["era5_sw"].to_numpy().astype(np.float64)
+        era5_kclear = np.where(era5_env > MIN_ENVELOPE_W_M2, era5_sw / era5_env, np.nan)
         np.savez_compressed(
             out_dir / f"series_{series}.npz",
             time_end=time_end,
@@ -129,6 +153,12 @@ def main() -> None:
             sis_area=area,
             kclear=kclear,
             envelope=envelope,
+            centroid=centroid,
+            spread=spread,
+            sis_ring=z["sis"][:, ring_cols].astype(np.float32),
+            ring_lat=z["lat"][ring_cols],
+            ring_lon=z["lon"][ring_cols],
+            era5_kclear=era5_kclear,
         )
         day = elevation > 10
         print(

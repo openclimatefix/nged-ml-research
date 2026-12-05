@@ -109,9 +109,10 @@ any fit.
     - `area`: SARAH-3 averaged over the region's pixels;
     - `map`: a weight per pixel, each pulled toward the area model's uniform weight by a ridge
       penalty, so that `area` is the limit of a large penalty. The season-year factor is the area
-      model's slope for that year divided by its mean. The penalty is chosen by
-      leave-one-season-year-out validation inside the training months; its choice and the
-      effective degrees of freedom are reported;
+      model's slope for that year divided by its mean. The penalty is chosen from six values, a
+      factor of 10 apart, by six-fold validation inside the training months, each fold holding out
+      every sixth month (leave-one-season-year-out would leave a season-year's slope unfitted);
+      the chosen penalty is reported;
     - `map_year`: a weight per pixel per season-year, each pulled toward the all-years map by a
       second penalty;
     - `map_ring`: `map` with the ring pixels included;

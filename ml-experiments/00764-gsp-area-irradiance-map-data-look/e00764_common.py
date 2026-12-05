@@ -38,6 +38,8 @@ SARAH_FILL: Final[int] = -999
 GRID_STEP_DEG: Final[float] = 0.05
 BBOX_MARGIN_DEG: Final[float] = 0.1
 """Pixels within this margin of a region's bounding box are cut, so a ring outside is available."""
+RING_DEG: Final[float] = 0.1
+"""A pixel within this distance of a region polygon, outside it, is in the ring."""
 SLOT_TO_END: Final[np.timedelta64] = np.timedelta64(30, "m")
 """A SARAH-3 snapshot stamped t stands for the half-hour ending t + 30 minutes (experiment 744)."""
 
