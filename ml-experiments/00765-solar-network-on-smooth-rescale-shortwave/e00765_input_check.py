@@ -15,10 +15,12 @@ Three checks on one farm and a slice of 00 UTC runs, printed as numbers and neve
    among other runs whose native shortwave is multiplied by 1.7, so no input of a run reads
    another run.
 
+    ```bash
     export DATA_PATH_INTERNAL=<path to the internal data folder>
     PYTHONPATH=<the 00666, 00742, 00743, 00744, 00745, and 00765 folders, colon-separated> \
         .venv/bin/python ml-experiments/00765-*/e00765_input_check.py [--site F] \
         [--init-from 2025-07-01 --init-to 2025-07-14]
+    ```
 """
 
 import argparse
