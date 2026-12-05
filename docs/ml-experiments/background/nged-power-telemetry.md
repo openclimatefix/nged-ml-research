@@ -68,6 +68,14 @@ count
   that need those rows must treat the flagged rows as kept ([zero-reading
   entry](../data-processing.md#decide-which-rows-are-demand); exp 132; switching log, few events;
   provisional).
+- **At the two grid supply points, `substation_zero` flags 855 half-hours of series 28 and 1 of
+  series 27 from 2024-01-01 to 2025-09-18, and the cleaned table has no row at all for 21 whole
+  days of series 28 from 2025-08-20.** The flags fall in 2025-01 (121), 2025-04 (92), 2025-08 (246),
+  and 2025-09 (396), and the missing rows are 393 half-hours in 2025-08 and 441 in 2025-09, so the
+  scored rows of 2025-08 and 2025-09 are 7,208 and 13,120. A count of dropped readings taken
+  against the cleaned input prints 0 ([experiment
+  760](../00760-gsp-extended-folds-arm-r-family/result.md)) (exp 760; series 28 and 27, 2024-01 to
+  2025-09; provisional; series 27's missing rows not checked).
 - **For `time_series_id` 32 and 33, the cleaned and raw tables hold identical rows** (exp 182,
   `e00182_check.py`; 2 series; provisional).
 
@@ -153,4 +161,4 @@ page](https://openclimatefix.github.io/nged-substation-forecast/background/netwo
   over the series' whole observed history.** One point is 1% of that value. See the
   [glossary](../glossary.md#capacity-and-points-of-capacity) (code).
 
-Last checked against experiment 739.
+Last checked against experiment 760.

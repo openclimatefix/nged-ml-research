@@ -1,0 +1,95 @@
+Development report: experiment 759 (P0, P1, P1P on the eight development refits)
+refits ['2024-11', '2024-12', '2025-01', '2025-03', '2025-11', '2026-02', '2026-04', '2026-06']; valid times before 2026-07-01; seeds 0 to 9
+contract rows without cleaned truth, per refit: {'2024-11': 0, '2024-12': 0, '2025-01': 0, '2025-03': 0, '2025-11': 0, '2026-02': 29, '2026-04': 811, '2026-06': 196}
+dropped headline half-hours by reason, per refit: {'2024-11': {'substation_zero': 0, 'absent_from_file': 0, 'other_reason': 0}, '2024-12': {'substation_zero': 0, 'absent_from_file': 0, 'other_reason': 0}, '2025-01': {'substation_zero': 0, 'absent_from_file': 0, 'other_reason': 0}, '2025-03': {'substation_zero': 0, 'absent_from_file': 0, 'other_reason': 0}, '2025-11': {'substation_zero': 0, 'absent_from_file': 0, 'other_reason': 0}, '2026-02': {'substation_zero': 3, 'absent_from_file': 0, 'other_reason': 0}, '2026-04': {'substation_zero': 0, 'absent_from_file': 185, 'other_reason': 0}, '2026-06': {'substation_zero': 0, 'absent_from_file': 14, 'other_reason': 0}}
+Drop-reason counts at refits before 2025-11 put every missing half-hour under absent_from_file, because ground_truth_primaries.parquet starts in 2025-11.
+
+Counted contrasts (11-level CRPS, points of capacity; negative favours the first arm)
+L1 (P1 minus P0, six signed-MW Primaries): point -0.0605, 98.33% interval [-0.3431, +0.2220] (half 0.2826; se month 0.1172, seed variance 1.97e-04); 7-day blocks [-0.1967, +0.0756]; non-deciding, inflated [-0.3623, +0.2413]
+    days 1 to 10 only: point -0.1242 [-0.4593, +0.2109]
+L2 (P1 minus P0, eight MVA-only Primaries): point -0.1928, 98.33% interval [-0.5479, +0.1624] (half 0.3551; se month 0.1465, seed variance 5.32e-04); 7-day blocks [-0.3982, +0.0127]; non-deciding, inflated [-0.5718, +0.1863]
+    days 1 to 10 only: point -0.2404 [-0.6639, +0.1832]
+L3 (P1 minus P1P, all 14 scored Primaries): point -0.0925, 98.33% interval [-0.1952, +0.0102] (half 0.1027; se month 0.0419, seed variance 8.88e-05); 7-day blocks [-0.1652, -0.0198]; non-deciding, inflated [-0.2020, +0.0170]
+    days 1 to 10 only: point -0.1494 [-0.2837, -0.0151]
+
+Per-Primary P1 minus P0, Holm-adjusted 95% intervals
+  D10: -0.1193 [-0.7111, +0.4725], adjusted p 1.000
+  D11: -0.5353 [-1.9284, +0.8579], adjusted p 1.000
+  D12: -0.2976 [-0.9836, +0.3884], adjusted p 1.000
+  D14: +0.1148 [-0.0067, +0.2364], adjusted p 0.083  (above the protocol's +0.05)
+  D16: +0.0835 [-0.1247, +0.2918], adjusted p 1.000  (above the protocol's +0.05)
+  D19: -0.2432 [-1.0504, +0.5640], adjusted p 1.000
+  D2: +0.0267 [-0.0601, +0.1135], adjusted p 1.000
+  D21: -0.0711 [-0.3114, +0.1692], adjusted p 1.000
+  D22: -0.5435 [-1.9993, +0.9123], adjusted p 1.000
+  D3: -0.2054 [-0.6826, +0.2718], adjusted p 1.000
+  D4: -0.1896 [-1.0846, +0.7054], adjusted p 1.000
+  D5: +0.1263 [-0.0136, +0.2663], adjusted p 0.118  (above the protocol's +0.05)
+  D8: -0.0180 [-0.2541, +0.2181], adjusted p 1.000
+  D9: -0.0330 [-0.3163, +0.2503], adjusted p 1.000
+
+Noise check: mean q05-to-q95 width, P0 22.279, P1 26.951, P1P 32.888, P0rc 33.484, P1L 22.755; P1P minus P1 +5.937 (limit 0.5)
+L3 confounded by target noise
+
+Reported contrasts (no verdict role)
+P1 - P0rc six: point -0.4419, 98.33% interval [-1.0000, +0.1163] (half 0.5581; se month 0.2323, seed variance 4.01e-04); non-deciding, inflated [-1.0383, +0.1545]
+P1 - P0rc eight: point -0.7133, 98.33% interval [-1.5929, +0.1663] (half 0.8796; se month 0.3633, seed variance 3.01e-03); non-deciding, inflated [-1.6523, +0.2257]
+P1 - P0rc six without 2024-11: point -0.4504, 98.33% interval [-1.0887, +0.1879] (half 0.6383; se month 0.2654, seed variance 6.67e-04); non-deciding, inflated [-1.1324, +0.2315]
+P1 - P0rc eight without 2024-11: point -0.6400, 98.33% interval [-1.6228, +0.3427] (half 0.9827; se month 0.4079, seed variance 2.12e-03); non-deciding, inflated [-1.6898, +0.4097]
+P0rc - P0 six: point +0.3813, 98.33% interval [+0.0437, +0.7190] (half 0.3376; se month 0.1404, seed variance 1.70e-04); non-deciding, inflated [+0.0206, +0.7421]
+P0rc - P0 eight: point +0.5205, 98.33% interval [-0.2938, +1.3349] (half 0.8143; se month 0.3383, seed variance 1.25e-03); non-deciding, inflated [-0.3494, +1.3905]
+P0rc - P0 six without 2024-11: point +0.4374, 98.33% interval [+0.0796, +0.7952] (half 0.3578; se month 0.1487, seed variance 2.24e-04); non-deciding, inflated [+0.0552, +0.8197]
+P0rc - P0 eight without 2024-11: point +0.5971, 98.33% interval [-0.3130, +1.5072] (half 0.9101; se month 0.3780, seed variance 1.64e-03); non-deciding, inflated [-0.3751, +1.5694]
+P1P - P0 six: point -0.0416, 98.33% interval [-0.2769, +0.1936] (half 0.2353; se month 0.0972, seed variance 2.13e-04); non-deciding, inflated [-0.2928, +0.2095]
+P1P - P0 eight: point -0.0451, 98.33% interval [-0.2380, +0.1478] (half 0.1929; se month 0.0770, seed variance 5.65e-04); non-deciding, inflated [-0.2502, +0.1600]
+P1P - P0 six without 2024-11: point +0.0105, 98.33% interval [-0.2227, +0.2438] (half 0.2333; se month 0.0960, seed variance 2.84e-04); non-deciding, inflated [-0.2384, +0.2594]
+P1P - P0 eight without 2024-11: point +0.0275, 98.33% interval [-0.0753, +0.1303] (half 0.1028; se month 0.0415, seed variance 1.22e-04); non-deciding, inflated [-0.0819, +0.1370]
+P1L - P0 six (4 reused refits): point +0.0422, 98.33% interval [+0.0142, +0.0702] (half 0.0280; se month 0.0090, seed variance 5.62e-05); non-deciding, inflated [+0.0131, +0.0714]
+P1L - P0 eight (4 reused refits): point +0.0358, 98.33% interval [+0.0050, +0.0666] (half 0.0308; se month 0.0098, seed variance 6.89e-05); non-deciding, inflated [+0.0038, +0.0678]
+P1 - P1L six (4 reused refits): point +0.0166, 98.33% interval [-0.0975, +0.1308] (half 0.1142; se month 0.0468, seed variance 8.73e-05); non-deciding, inflated [-0.1051, +0.1384]
+P1 - P1L eight (4 reused refits): point +0.0257, 98.33% interval [-0.0850, +0.1363] (half 0.1107; se month 0.0433, seed variance 2.58e-04); non-deciding, inflated [-0.0917, +0.1431]
+
+Descriptive readings of the 10-seed served forecasts (pooled over refits)
+  P0 six: crps 3.3329, nmae 5.7419, bias_of_median 0.2527, band_coverage_90 80.1110, width 17.9682, median_minus_mean -0.1467, pin_q01 0.3279, cov_q01 0.0342, pin_q05 0.8702, cov_q05 0.0949, pin_q95 0.9068, cov_q95 0.8960, pin_q99 0.3221, cov_q99 0.9601, slice_winter 3.4573, slice_cold_nights 2.9970, slice_all rows 3.3329, slice_outside every logged event and 7 days after 2.6665, slice_inside a logged event 4.4871, slice_7 days after a logged event ends 3.6457
+  P0 eight: crps 4.3239, nmae 7.6894, bias_of_median 0.3945, band_coverage_90 80.2315, width 25.5120, median_minus_mean -0.1899, pin_q01 0.3089, cov_q01 0.0371, pin_q05 1.1089, cov_q05 0.1105, pin_q95 1.0359, cov_q95 0.9128, pin_q99 0.2847, cov_q99 0.9724, slice_winter 4.1056, slice_cold_nights 4.0423, slice_all rows 4.3239, slice_outside every logged event and 7 days after 3.7677, slice_inside a logged event 5.5777, slice_7 days after a logged event ends 4.2298
+  P1 six: crps 3.2724, nmae 5.8108, bias_of_median 0.7307, band_coverage_90 87.9469, width 22.4565, median_minus_mean -0.0490, pin_q01 0.2367, cov_q01 0.0094, pin_q05 0.7692, cov_q05 0.0619, pin_q95 0.8584, cov_q95 0.9414, pin_q99 0.2521, cov_q99 0.9879, slice_winter 3.2261, slice_cold_nights 2.9161, slice_all rows 3.2724, slice_outside every logged event and 7 days after 2.6561, slice_inside a logged event 4.2308, slice_7 days after a logged event ends 3.8410
+  P1 eight: crps 4.1312, nmae 7.5011, bias_of_median 0.0493, band_coverage_90 89.1109, width 30.3215, median_minus_mean -0.1328, pin_q01 0.2542, cov_q01 0.0057, pin_q05 0.9395, cov_q05 0.0547, pin_q95 1.0036, cov_q95 0.9458, pin_q99 0.2692, cov_q99 0.9940, slice_winter 4.0201, slice_cold_nights 3.9527, slice_all rows 4.1312, slice_outside every logged event and 7 days after 3.7067, slice_inside a logged event 4.9020, slice_7 days after a logged event ends 4.4952
+  P1P six: crps 3.2913, nmae 5.7212, bias_of_median 0.1177, band_coverage_90 92.9827, width 28.7051, median_minus_mean -0.1210, pin_q01 0.2750, cov_q01 0.0040, pin_q05 0.8450, cov_q05 0.0359, pin_q95 0.8819, cov_q95 0.9657, pin_q99 0.2792, cov_q99 0.9982, slice_winter 3.3832, slice_cold_nights 2.9662, slice_all rows 3.2913, slice_outside every logged event and 7 days after 2.7402, slice_inside a logged event 4.2425, slice_7 days after a logged event ends 3.5586
+  P1P eight: crps 4.2788, nmae 7.6782, bias_of_median 0.3850, band_coverage_90 93.1876, width 36.0249, median_minus_mean -0.1724, pin_q01 0.3037, cov_q01 0.0016, pin_q05 1.0104, cov_q05 0.0402, pin_q95 1.0562, cov_q95 0.9720, pin_q99 0.3267, cov_q99 0.9987, slice_winter 4.0853, slice_cold_nights 3.9628, slice_all rows 4.2788, slice_outside every logged event and 7 days after 3.8220, slice_inside a logged event 5.2628, slice_7 days after a logged event ends 4.3092
+  P0rc six: crps 3.7143, nmae 6.2645, bias_of_median 1.0739, band_coverage_90 88.3501, width 28.7536, median_minus_mean -0.2216, pin_q01 0.3264, cov_q01 0.0209, pin_q05 0.9646, cov_q05 0.0602, pin_q95 1.0706, cov_q95 0.9437, pin_q99 0.3644, cov_q99 0.9758, slice_winter 4.0845, slice_cold_nights 3.4313, slice_all rows 3.7143, slice_outside every logged event and 7 days after 2.9541, slice_inside a logged event 4.9724, slice_7 days after a logged event ends 4.2205
+  P0rc eight: crps 4.8445, nmae 8.5282, bias_of_median -0.3742, band_coverage_90 87.6696, width 37.0310, median_minus_mean -0.3422, pin_q01 0.3573, cov_q01 0.0248, pin_q05 1.2642, cov_q05 0.0650, pin_q95 1.2065, cov_q95 0.9417, pin_q99 0.3377, cov_q99 0.9814, slice_winter 5.2128, slice_cold_nights 4.8185, slice_all rows 4.8445, slice_outside every logged event and 7 days after 4.2370, slice_inside a logged event 6.1244, slice_7 days after a logged event ends 4.9516
+  P1L six: crps 2.8874, nmae 5.1835, bias_of_median 0.0942, band_coverage_90 85.0441, width 18.7960, median_minus_mean -0.3128, pin_q01 0.1701, cov_q01 0.0193, pin_q05 0.6382, cov_q05 0.0777, pin_q95 0.7562, cov_q95 0.9282, pin_q99 0.2017, cov_q99 0.9816, slice_winter 3.1229, slice_cold_nights 2.8371, slice_all rows 2.8874, slice_outside every logged event and 7 days after 2.4981, slice_inside a logged event 3.9438, slice_7 days after a logged event ends 3.0580
+  P1L eight: crps 3.7981, nmae 6.8542, bias_of_median -0.5256, band_coverage_90 84.6839, width 25.7245, median_minus_mean -0.5714, pin_q01 0.2178, cov_q01 0.0196, pin_q05 0.8243, cov_q05 0.0757, pin_q95 0.9919, cov_q95 0.9225, pin_q99 0.2745, cov_q99 0.9766, slice_winter 3.5096, slice_cold_nights 3.4293, slice_all rows 3.7981, slice_outside every logged event and 7 days after 3.6917, slice_inside a logged event 4.5454, slice_7 days after a logged event ends 2.9595
+  climatology six: CRPS 4.3154 over 943,040 rows
+  climatology eight: CRPS 5.6033 over 1,257,391 rows
+  heuristic six: CRPS 4.2504 over 943,040 rows
+  heuristic eight: CRPS 4.9718 over 1,257,391 rows
+
+Training minus validation loss at the kept epoch (mean over runs): {'P0': {'step2': -0.02115492661331975, 'ft': -0.049498158485390416}, 'P1': {'step2': 0.10204767808318138, 'ft': 0.1285177007317543}, 'P1P': {'step2': 0.32142428047955035, 'ft': 0.29918022602796557}, 'P1L': {'step2': -0.05788086056709289, 'ft': -0.07436218373477459}}
+Report-only short-history Primaries, served CRPS by arm (outside every contrast): {'D15': {'P0': 9.864325237695938, 'P1': 9.422881953366964, 'P1P': 9.871647574351831}, 'D18': {'P0': 2.295234901448787, 'P1': 2.5244037967486523, 'P1P': 2.523353320838949}}
+Avoidable curtailment cost at the six (served forecast):
+shape: (36, 8)
+┌─────┬───────────────┬───────┬───────────┬───────────────┬───────────────┬────────┬───────────────┐
+│ arm ┆ time_series_i ┆ label ┆ group     ┆ n_node_half_h ┆ avoidable_cos ┆ status ┆ limit_fractio │
+│ --- ┆ d             ┆ ---   ┆ ---       ┆ ours          ┆ t_gbp         ┆ ---    ┆ n             │
+│ str ┆ ---           ┆ str   ┆ str       ┆ ---           ┆ ---           ┆ str    ┆ ---           │
+│     ┆ i64           ┆       ┆           ┆ i64           ┆ f64           ┆        ┆ f64           │
+╞═════╪═══════════════╪═══════╪═══════════╪═══════════════╪═══════════════╪════════╪═══════════════╡
+│ P0  ┆ 7             ┆ D9    ┆ signed-MW ┆ 11511         ┆ 5.8025e6      ┆ ok     ┆ 0.5           │
+│ P0  ┆ 8             ┆ D11   ┆ signed-MW ┆ 11520         ┆ 1.9107e7      ┆ ok     ┆ 0.5           │
+│ P0  ┆ 10            ┆ D10   ┆ signed-MW ┆ 11520         ┆ 1.2771e7      ┆ ok     ┆ 0.5           │
+│ P0  ┆ 16            ┆ D14   ┆ signed-MW ┆ 11519         ┆ 1.0026e7      ┆ ok     ┆ 0.5           │
+│ P0  ┆ 17            ┆ D5    ┆ signed-MW ┆ 11520         ┆ 5.5029e6      ┆ ok     ┆ 0.5           │
+│ …   ┆ …             ┆ …     ┆ …         ┆ …             ┆ …             ┆ …      ┆ …             │
+│ P1P ┆ 8             ┆ D11   ┆ signed-MW ┆ 11520         ┆ 646903.298838 ┆ ok     ┆ 0.9           │
+│ P1P ┆ 10            ┆ D10   ┆ signed-MW ┆ 11520         ┆ 144725.685409 ┆ ok     ┆ 0.9           │
+│ P1P ┆ 16            ┆ D14   ┆ signed-MW ┆ 11519         ┆ 702145.58106  ┆ ok     ┆ 0.9           │
+│ P1P ┆ 17            ┆ D5    ┆ signed-MW ┆ 11520         ┆ 294796.446627 ┆ ok     ┆ 0.9           │
+│ P1P ┆ 18            ┆ D16   ┆ signed-MW ┆ 11520         ┆ 806019.756268 ┆ ok     ┆ 0.9           │
+└─────┴───────────────┴───────┴───────────┴───────────────┴───────────────┴────────┴───────────────┘
+
+Development verdict: rows 5 to 9 are pending the sealed block; the row that applies per sealed sign
+  sealed L1 below 0, sealed L2 below 0: row 11, inconclusive
+  sealed L1 below 0, sealed L2 at or above 0: row 11, inconclusive
+  sealed L1 at or above 0, sealed L2 below 0: row 11, inconclusive
+  sealed L1 at or above 0, sealed L2 at or above 0: row 11, inconclusive

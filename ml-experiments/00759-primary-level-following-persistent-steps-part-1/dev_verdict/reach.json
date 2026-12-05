@@ -1,0 +1,14 @@
+{
+  "threshold": 0.1,
+  "six": {
+    "correlation": -0.4016825267464465,
+    "runs": 1446,
+    "flagged_share": 0.0
+  },
+  "eight": {
+    "correlation": -0.11485198642648647,
+    "runs": 1928,
+    "flagged_share": 0.0
+  },
+  "passes": true
+}
