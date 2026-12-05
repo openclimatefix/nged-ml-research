@@ -116,7 +116,8 @@ def check_like_for_like(
     """
     path = paths.fit_dir(arm="PM30") / f"refit={refit:%Y-%m-%d}_seed=100.json"
     if not path.exists():
-        return
+        msg = f"experiment 745's PM30 history {path} is missing: use one of its refit dates"
+        raise FileNotFoundError(msg)
     stored = json.loads(path.read_text())
     ours = {"train_rows": train_rows, "target_rows": target_rows, "last_train_time": f"{last}"}
     differs = {k: (v, stored.get(k)) for k, v in ours.items() if stored.get(k) != v}
@@ -257,7 +258,12 @@ def main() -> None:  # noqa: PLR0915 - one linear driver
                 f"refit {refit:%Y-%m-%d}: a training half-hour {last_train} is not before {cutoff}"
             )
             raise AssertionError(msg)
-        if args.init_from is None and args.init_to is None and args.sites is None:
+        if (
+            args.arm in {"SR20", "PM30"}
+            and args.init_from is None
+            and args.init_to is None
+            and args.sites is None
+        ):
             check_like_for_like(
                 refit=refit, train_rows=train.height, target_rows=target.height, last=last_train
             )

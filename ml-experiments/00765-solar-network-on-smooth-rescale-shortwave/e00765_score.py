@@ -54,6 +54,7 @@ import e00745_kinks as kinks  # ty: ignore[unresolved-import]
 import e00745_score as s745  # ty: ignore[unresolved-import]
 import e00765_common as paths
 import e00765_export as export
+import e00765_fitting as fitting
 import numpy as np
 import polars as pl
 
@@ -67,6 +68,8 @@ ARMS: Final[dict[str, tuple[str, tuple[int, ...]]]] = {
 """Scored name to the fitted arm whose files it reads, and the seeds it uses."""
 CUBE_ARMS: Final[tuple[str, ...]] = ("SR20", "PM20", "IX20", "C20", "PM30")
 RANDOM_SEED: Final[int] = 765
+HEADLINE_ROWS: Final[int] = 434_600
+"""Experiment 745's headline row count, which this experiment reuses."""
 MARGIN: Final[float] = s745.MARGIN
 WORK_DIR: Final[Path] = paths.DATA_DIR / "score_work"
 SCRIPTS: Final[tuple[Path, ...]] = (
@@ -77,6 +80,8 @@ SCRIPTS: Final[tuple[Path, ...]] = (
     Path(s745.__file__),
     Path(gate.__file__),
     Path(kinks.__file__),
+    Path(e742.__file__),
+    Path(e743.__file__),
 )
 
 paths.require_attributes(
@@ -98,24 +103,37 @@ paths.require_attributes(
             "SEED_DRAWS",
             "RESAMPLES",
         ),
-        gate: ("paired_gate", "seed_knots", "permutation_terms", "PERMUTATION_SPLITS"),
+        kinks: ("BANDS",),
+        gate: ("paired_gate", "seed_knots", "permutation_terms", "PERMUTATION_SPLITS", "REGIMES"),
         e743: ("seed_forecasts",),
         e742: ("scored_rows",),
     }
 )
 
 
+def seeds_of(*, name: str) -> tuple[int, ...]:
+    """Return a scored arm's seeds: its own, or in a smoke test the seeds SR20 has fitted."""
+    if not SMOKE_SEEDS:
+        return ARMS[name][1]
+    return tuple(s for s in ARMS[name][1] if s in SMOKE_SEEDS)
+
+
+SMOKE_SEEDS: set[int] = set()
+"""Filled in a smoke test with the seeds that arm SR20's fit files hold."""
+
+
 def fit_files(*, name: str) -> list[Path]:
     """Return the fit files of a scored arm: its fitted arm's files, only its seeds."""
-    real, seeds = ARMS[name]
+    real, _ = ARMS[name]
+    seeds = seeds_of(name=name)
     files = sorted(paths.fit_dir(arm=real).glob("refit=*_seed=*.parquet"))
     return [p for p in files if int(p.stem.split("seed=")[1]) in seeds]
 
 
 def served(*, name: str, seeds: tuple[int, ...] | None = None, smoke: bool) -> pl.DataFrame:
     """Return the served forecast of a scored arm, optionally of a subset of its seeds."""
-    real, own = ARMS[name]
-    keep = own if seeds is None else seeds
+    real, _ = ARMS[name]
+    keep = seeds_of(name=name) if seeds is None else seeds
     files = [
         p
         for p in sorted(paths.fit_dir(arm=real).glob("refit=*_seed=*.parquet"))
@@ -187,7 +205,7 @@ def screen(*, frames: dict[str, pl.DataFrame], smoke: bool) -> dict[str, object]
     """Print and return the step screen: paired gates, own R_edge, K, and 2K/L."""
     started = time.time()
     order = ("SR20", "PM20", "IX20")
-    seeds = {n: ARMS[n][1] for n in order}
+    seeds = {n: seeds_of(name=n) for n in order}
     knots = gate.seed_knots(
         frames=(served(name=n, seeds=(s,), smoke=smoke) for n in order for s in seeds[n]),
         solar=True,
@@ -267,9 +285,17 @@ def main() -> None:  # noqa: PLR0915 - one linear report
     parser.add_argument("--smoke", action="store_true")
     parser.add_argument("--no-screen", action="store_true")
     args = parser.parse_args()
+    if args.smoke:
+        SMOKE_SEEDS.update(
+            int(p.stem.split("seed=")[1])
+            for p in paths.fit_dir(arm="SR20").glob("refit=*_seed=*.parquet")
+        )
     out = paths.DATA_DIR / "scores" / f"solar{'_smoke' if args.smoke else ''}.json"
+    files = [f for name in ARMS for f in fit_files(name=name)]
     stamp = paths.code_stamp(
-        scripts=SCRIPTS, options=f"smoke={args.smoke} screen={not args.no_screen}"
+        scripts=SCRIPTS,
+        options=f"smoke={args.smoke} screen={not args.no_screen}"
+        + fitting.files_digest(files=files),
     )
     if not paths.claim(path=out, stamp=stamp):
         print(f"{out} exists with a matching stamp", flush=True)
@@ -279,6 +305,12 @@ def main() -> None:  # noqa: PLR0915 - one linear report
     frames = {name: served(name=name, smoke=args.smoke) for name in ARMS}
     rows = headline_rows(frames=frames, smoke=args.smoke).sort(s745.KEYS)
     print(f"solar: {rows.height:,} headline rows, {time.time() - started:.0f} s")
+    if not args.smoke and rows.height != HEADLINE_ROWS:
+        msg = f"{rows.height} headline rows, not experiment 745's {HEADLINE_ROWS}"
+        raise AssertionError(msg)
+    if rows.height == 0:
+        msg = "no headline rows: the smoke refit must be one of the stored refits"
+        raise AssertionError(msg)
     print("\n## Served forecasts, headline rows, points of capacity")
     names = [*frames, "clim"]
     arm_table = pl.DataFrame(
@@ -298,7 +330,7 @@ def main() -> None:  # noqa: PLR0915 - one linear report
     cubes = {}
     for name in CUBE_ARMS:
         cube = s745.seed_cube(
-            frame=seed_frame(name=name, rows=rows), rows=rows, seeds=ARMS[name][1]
+            frame=seed_frame(name=name, rows=rows), rows=rows, seeds=seeds_of(name=name)
         )
         cubes[name] = cube
         served_crps = float(
@@ -318,22 +350,30 @@ def main() -> None:  # noqa: PLR0915 - one linear report
         "resamples": resamples,
     }
 
-    one = contrast(
-        new=cubes["SR20"], old=cubes["PM20"], paired=True, generator=generator,
-        low=5.0, high=95.0, **kwargs,
-    )  # fmt: skip
-    wide = contrast(
-        new=cubes["SR20"], old=cubes["PM20"], paired=True, generator=generator,
-        low=0.5, high=99.5, **kwargs,
-    )  # fmt: skip
-    ninety = contrast(
-        new=cubes["SR20"], old=cubes["PM20"], paired=True, generator=generator,
-        low=5.0, high=95.0, **kwargs,
-    )  # fmt: skip
+    full, sums = s745.draw_difference(
+        new=cubes["SR20"],
+        old=cubes["PM20"],
+        scoring=scoring,
+        draws=draws,
+        paired=True,
+        generator=generator,
+    )
+    values = s745.resample(
+        full=full,
+        sums=sums,
+        counts=counts,
+        n_seeds=cubes["SR20"].shape[1],
+        resamples=resamples,
+        generator=generator,
+    )
+    one = s745.contrast_table(full=full, values=values, counts=counts, low=5.0, high=95.0)
+    wide = s745.contrast_table(full=full, values=values, counts=counts, low=0.5, high=99.5)
     deciding = one.row(0, named=True)
-    deciding["lower"] = float(ninety["lower"][0])  # L: lower end of the two-sided 90% interval
+    # L is the lower end of the two-sided 90% interval, which is the lower end of (5, 95).
     print(
-        "\n## Deciding contrast SR20 - PM20, overall CRPS, one-sided 95% (L from the 90% interval)"
+        print(
+            "\n## Deciding contrast SR20 - PM20, overall CRPS, one-sided 95% (L and U: 90% interval)"
+        )
     )
     print(one.head(1))
     pm_crps = float(rows["score_PM20"].mean())  # ty: ignore[invalid-argument-type]
@@ -405,9 +445,11 @@ def main() -> None:  # noqa: PLR0915 - one linear report
         "extra": extra,
         "arms": arm_table.to_dicts(),
     }
+    out.parent.mkdir(parents=True, exist_ok=True)
+    deciding_out = out.with_name(out.stem + "_deciding.json")
+    deciding_out.write_text(json.dumps(report, indent=2, default=str))
     if not args.no_screen:
         report["screen"] = screen(frames=frames, smoke=args.smoke)
-    out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(report, indent=2, default=str))
     paths.write_stamp(path=out, stamp=stamp)
     print(f"\nwrote {out}; {time.time() - started:.0f} s in all")
