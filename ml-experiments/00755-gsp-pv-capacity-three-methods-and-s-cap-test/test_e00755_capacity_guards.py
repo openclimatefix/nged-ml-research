@@ -1,4 +1,4 @@
-# ruff: noqa: E402, E501, PERF401, SIM102, S110, RUF059
+# ruff: noqa: E402, E501, PERF401, SIM102, RUF059
 """Experiment 755: guard tests of the capacity scripts, on tiny synthetic inputs (CPU).
 
 The tests fit nothing on real data and read no stored estimate. A test that needs `torch` skips
@@ -16,6 +16,7 @@ where it is absent (CI). The tests cover:
 
 import ast
 import dataclasses
+import html
 import re
 import sys
 from datetime import UTC, datetime, timedelta
@@ -843,15 +844,18 @@ def farm_id_patterns(*, farm_id: int) -> list[re.Pattern[str]]:
     """Return the context-bound patterns that match one farm identifier next to a farm word.
 
     A bare identifier would flag dates, axis ticks, and table cells, so each pattern requires a farm
-    word within three non-alphanumeric characters, in either order.
+    word within three separator characters (non-alphanumerics and underscores), in either order. The
+    farm words may be plural, and the label may be "id", "no", "number", or "#".
     """
+    sep = r"[\W_]{0,3}"
     return [
         re.compile(
-            rf"(?:farm|site|pv|generator|metered|time_series_id|ts_id|series_id)"
-            rf"\W{{0,3}}(?:id\W{{0,3}})?{farm_id}(?![\d.])",
+            rf"\b(?:farm|site|pv|generator|metered)s?{sep}(?:(?:id|no|number|num){sep})?{farm_id}(?![\d.])"
+            rf"|(?:time_series_id|ts_id|series_id|time[ _-]series){sep}{farm_id}(?![\d.])"
+            rf"|\bids?{sep}{farm_id}(?![\d.])",
             re.IGNORECASE,
         ),
-        re.compile(rf"(?<![\d.]){farm_id}\W{{0,3}}(?:farm|site|pv|generator)\b", re.IGNORECASE),
+        re.compile(rf"(?<![\d.]){farm_id}{sep}(?:farm|site|pv|generator)", re.IGNORECASE),
     ]
 
 
@@ -871,19 +875,38 @@ def coordinate_pattern(*, value: float) -> re.Pattern[str]:
 def forbidden_patterns() -> list[re.Pattern[str]]:
     """Return the patterns that must not appear in the page or the report."""
     patterns = [
-        re.compile(r"\bfarms?[ _-]?[A-F]\b", re.IGNORECASE),
+        re.compile(r"\b(?:farm|site)s?[\W_]{0,3}[A-F]\b", re.IGNORECASE),
         re.compile(r"\bfarm[ _]?(?:id|label|size|name)\b", re.IGNORECASE),
     ]
-    try:
-        from studies.pv_dataset import pv_sites
+    from studies.pv_dataset import pv_sites
 
-        for row in pv_sites().to_dicts():
-            patterns += farm_id_patterns(farm_id=row["time_series_id"])
-            for key in ("latitude", "longitude"):
-                patterns.append(coordinate_pattern(value=row[key]))
-    except Exception:  # noqa: BLE001
-        pass
+    for row in pv_sites().to_dicts():
+        patterns += farm_id_patterns(farm_id=row["time_series_id"])
+        for key in ("latitude", "longitude"):
+            patterns.append(coordinate_pattern(value=row[key]))
     return patterns
+
+
+def latitudes() -> list[float]:
+    """Return the absolute latitudes of the farms."""
+    from studies.pv_dataset import pv_sites
+
+    return [abs(float(v)) for v in pv_sites()["latitude"].to_list()]
+
+
+def latitude_leaks(*, text: str, values: list[float]) -> list[float]:
+    """Return the farm latitudes that appear in `text` at 3 or more decimals, within 0.0005.
+
+    A string match on three decimals misses a latitude printed at full precision when rounding
+    differs from truncation, so this check compares numbers.
+    """
+    found = [float(m) for m in re.findall(r"(?<![\d.])\d+\.\d{3,}", text.replace(",", "."))]
+    return [v for v in values if any(abs(f - v) < 0.0005 for f in found)]
+
+
+def readable_text(*, raw: str) -> str:
+    """Return `raw` with HTML tags replaced by spaces and entities decoded, so split words join."""
+    return html.unescape(re.sub(r"<[^>]+>", " ", raw)).replace("\xa0", " ")
 
 
 def test_the_coordinate_guard_tolerates_longer_scores_but_flags_a_small_coordinate() -> None:
@@ -927,13 +950,44 @@ def test_the_farm_id_guard_ignores_dates_ticks_and_table_cells(text: str) -> Non
 def test_no_farm_label_identifier_or_coordinate_in_the_page_or_the_report() -> None:
     """The page's folder and `report.txt` name no farm, farm identifier, or farm coordinate."""
     docs = common.DOCS_DIR
-    files = [p for p in docs.rglob("*") if p.is_file() and p.suffix in {".md", ".svg", ".txt"}]
+    published = [p for p in docs.rglob("*") if p.is_file()]
+    other = [p.name for p in published if p.suffix not in {".md", ".svg", ".txt"}]
+    assert not other, f"unscanned file types in the page folder: {other}"
+    files = list(published)
     files += [p for p in common.DATA_DIR.glob("**/report.txt") if p.is_file()]
     patterns = forbidden_patterns()
+    farm_latitudes = latitudes()
     for path in files:
-        text = path.read_text(errors="ignore")
-        for pattern in patterns:
-            assert not pattern.search(text), f"{path} matches {pattern.pattern}"
+        raw = path.read_text(errors="ignore")
+        for text in (raw, readable_text(raw=raw), path.name):
+            for pattern in patterns:
+                assert not pattern.search(text), f"{path} matches {pattern.pattern}"
+        assert not latitude_leaks(text=raw, values=farm_latitudes), f"{path} holds a farm latitude"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "farm_21",
+        "21_farm",
+        "farms 21 and 34",
+        "Farm No. 21",
+        "farm number 21",
+        "ID21",
+        "time series 21",
+    ],
+)
+def test_the_farm_id_guard_flags_underscores_plurals_and_other_labels(text: str) -> None:
+    """The guard flags an identifier after an underscore, a plural farm word, or a label."""
+    assert any(p.search(text) for p in farm_id_patterns(farm_id=21)), text
+
+
+def test_the_guard_joins_markup_split_words_and_checks_latitudes_numerically() -> None:
+    """Tags and entities do not hide a farm word, and a full-precision latitude is found."""
+    joined = readable_text(raw="<tspan>farm</tspan><tspan>21</tspan> farm&#160;21")
+    assert any(p.search(joined) for p in farm_id_patterns(farm_id=21))
+    assert latitude_leaks(text='"lat": 52.12349', values=[52.123])
+    assert not latitude_leaks(text="score 0.0636 and 52.2", values=[52.123, 0.0625])
 
 
 def test_the_capacity_scripts_write_no_nested_or_injected_series() -> None:
