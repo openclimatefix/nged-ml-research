@@ -5,7 +5,9 @@
 0e35c90485122c8877c754edd752fcbc5b15868675cc6419d17f3ab87e0c96bf  e00752_run.sh
 d6d052ab4f21d6df3deeadc0a1e6031e368629137632dcd15cdb8b6ebf03098f  e00752_leakage.py
 0b7a837b48eec769a2661aebebb7f54f309601e84c1cc99ec1bac939626a41d3  e00752_build.py
-054986caab058a2348cec49cd3177d16dfaeae6aaf5f1b0db94a1eb9d126301f  e00752_figures.py
+5f48c76c009c8ce15e820a06725e6ee41bb21017ba8aa79461f32a8c2390d673  e00752_figures.py
 0edcf13a395c7f2b5437fb228de0c5f62f6d90f58c16bca74966c8c17b1b6df2  e00752_weighting.py
 code hash of the seven hashed files (k1, arms, features, longwindow, model, rows, stage1), as in e00752_k1.py:
 7c791395c4b37f8943c453102f8477681fe6fe223a3f3df57a58eea1bfc6ff60  -
+
+e00752_rows.py raw hash changed (ty-ignore comments only); docstring and ty-ignore only; AST equal, checked 2026-12-05. The recorded code hash above covers the old bytes of e00752_rows.py. The other six hashed files are byte-identical.

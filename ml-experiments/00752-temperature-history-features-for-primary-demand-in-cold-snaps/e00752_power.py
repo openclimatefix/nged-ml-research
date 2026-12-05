@@ -55,9 +55,9 @@ for gname in ("six signed-MW", "eight MVA-only"):
         )
         per[a] = g
     r1 = per["R1"]
-    print(gname, "R1 per-fit CRPS: mean", round(r1["crps"].mean(), 3))
+    print(gname, "R1 per-fit CRPS: mean", round(r1["crps"].mean(), 3))  # ty: ignore[no-matching-overload]
     sd_within = r1.group_by("month").agg(sd=pl.col("crps").std())["sd"].mean()
-    print("  R1 seed SD of single-fit CRPS within a month (mean over months):", round(sd_within, 4))
+    print("  R1 seed SD of single-fit CRPS within a month (mean over months):", round(sd_within, 4))  # ty: ignore[no-matching-overload]
     for a, b in (("SKE-CP", "SKE"), ("SKE", "R1"), ("SKE-CP", "R1"), ("SKE-S21", "R1")):
         d = (
             per[a]
@@ -66,7 +66,7 @@ for gname in ("six signed-MW", "eight MVA-only"):
         )
         sd_fit = d["d"].std()
         monthly = d.group_by("month").agg(dmean=pl.col("d").mean()).sort("month")
-        pooled = float(d["d"].mean())
+        pooled = float(d["d"].mean())  # ty: ignore[invalid-argument-type]
         se_months = monthly["dmean"].std() / np.sqrt(len(monthly))
         wd = d.filter(pl.col("month").is_in(list(WINTER)))
         print(

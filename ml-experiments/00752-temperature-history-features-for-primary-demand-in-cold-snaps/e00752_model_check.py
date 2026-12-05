@@ -28,11 +28,11 @@ def build(*, n_new: int, seed: int) -> torch.nn.Module:
         n_primaries=N_PRIMARIES, stage="ft", n_knots=N_KNOTS, n_b1=N_B1, n_new=n_new
     )
     net.table = TABLE  # ty: ignore[invalid-assignment]
-    last = net.mixer_ft[
+    last = net.mixer_ft[  # ty: ignore[not-subscriptable]
         -1
     ]  # the head starts at zero, so give it weights that make the output depend on the encoders
-    last.weight.data = (
-        torch.randn(last.weight.shape, generator=torch.Generator().manual_seed(9)) * 0.3
+    last.weight.data = (  # ty: ignore[unresolved-attribute]
+        torch.randn(last.weight.shape, generator=torch.Generator().manual_seed(9)) * 0.3  # ty: ignore[unresolved-attribute]
     )
     return net
 
@@ -41,10 +41,10 @@ def main() -> None:
     """Run the checks."""
     r1, th, th2 = build(n_new=0, seed=3), build(n_new=16, seed=3), build(n_new=16, seed=3)
     assert type(r1).__name__ == "AuxLagMdn", type(r1)
-    w_r1, w_th = r1.weather[0].weight, th.weather[0].weight
+    w_r1, w_th = r1.weather[0].weight, th.weather[0].weight  # ty: ignore[not-subscriptable, unresolved-attribute]
     assert w_th.shape[1] == w_r1.shape[1] + 16, (w_th.shape, w_r1.shape)
     assert torch.equal(w_th[:, : w_r1.shape[1]], w_r1), "original weights differ"
-    assert torch.equal(w_th[:, w_r1.shape[1] :], th2.weather[0].weight[:, w_r1.shape[1] :]), (
+    assert torch.equal(w_th[:, w_r1.shape[1] :], th2.weather[0].weight[:, w_r1.shape[1] :]), (  # ty: ignore[not-subscriptable, unresolved-attribute]
         "new weights differ between builds"
     )
     print(
@@ -75,7 +75,7 @@ def main() -> None:
         "n_b1",
         th.n_b1,
         "weather input width",
-        th.weather[0].in_features,
+        th.weather[0].in_features,  # ty: ignore[not-subscriptable, unresolved-attribute]
     )
     assert not torch.allclose(a, c, atol=1e-6), "non-zero TH columns changed nothing"
     print(

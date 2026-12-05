@@ -24,7 +24,7 @@ The figures show substation demand, never a generator. Usage: `python e00752_fig
 
 import json
 import os
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Final
 
@@ -81,14 +81,15 @@ def readings_figure(*, replicate: bool = False) -> None:
         if replicate
         else [
             "Dot: estimate. Line: interval from resampling refit months, seeds, and 7-day blocks.",
+            "Intervals: 99.17% for C1 to C3, 95% for the placebo and no-harm readings.",
             "Zero: same CRPS as the reference. Days 1 to 10, refits 2025-11 to 2026-06.",
         ]
     )
     base = alt.Chart(data).encode(y=alt.Y("label:N", sort=[w[1] for w in wanted], title=None, axis=alt.Axis(labelLimit=330)), color=alt.Color("group:N", title="Metering group", scale=alt.Scale(range=["#306BFF", "#FF4901"])), yOffset="group:N")  # fmt: skip
     chart = (
-        base.mark_rule().encode(x=alt.X("lower:Q", title="CRPS difference (points of capacity; more negative is better)"), x2="upper:Q")
-        + base.mark_point(filled=True, size=70).encode(x="estimate:Q")
-        + alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#555").encode(x="x:Q")
+        base.mark_rule().encode(x=alt.X("lower:Q", title="CRPS difference (points of capacity; more negative is better)"), x2="upper:Q")  # ty: ignore[unresolved-attribute]
+        + base.mark_point(filled=True, size=70).encode(x="estimate:Q")  # ty: ignore[unresolved-attribute]
+        + alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#555").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
     ).properties(width=WIDTH - 420, height=240, title=title)  # fmt: skip
     save(chart=chart, name="replicate.svg" if replicate else "readings.svg")
 
@@ -107,6 +108,11 @@ def actuals(*, ctx: score.Context, label: str) -> pl.DataFrame:
     row = ctx.row_of_tsid[tsid]
     times = score.times_of_grid(n=ctx.grid.shape[1])
     return pl.DataFrame({"valid_time": times, "actual": ctx.grid[row]}).drop_nulls()
+
+
+def unit(label: str) -> str:
+    """Return the unit of a Primary's metered power: MW for the signed-MW group, else MVA."""
+    return "MW" if label in f.SIX_SIGNED else "MVA"
 
 
 def cold_spell_figures(*, ctx: score.Context) -> None:
@@ -147,13 +153,15 @@ def cold_spell_figures(*, ctx: score.Context) -> None:
         for label in labels:
             d, t = data.filter(pl.col("label") == label), truth.filter(pl.col("label") == label)
             b90 = (
-                alt.Chart(d)
+                alt.Chart(d)  # ty: ignore[unresolved-attribute]
                 .mark_area(opacity=0.12)
-                .encode(x=x, y=alt.Y("q05:Q", title=f"{label} (MW)"), y2="q95:Q", color=col)
+                .encode(
+                    x=x, y=alt.Y("q05:Q", title=f"{label} ({unit(label)})"), y2="q95:Q", color=col
+                )
             )
-            b50 = alt.Chart(d).mark_area(opacity=0.25).encode(x=x, y="q25:Q", y2="q75:Q", color=col)
-            med = alt.Chart(d).mark_line(strokeWidth=1.2).encode(x=x, y="q50:Q", color=col)
-            obs = alt.Chart(t).mark_line(color="black", strokeWidth=0.8).encode(x=x, y="actual:Q")
+            b50 = alt.Chart(d).mark_area(opacity=0.25).encode(x=x, y="q25:Q", y2="q75:Q", color=col)  # ty: ignore[unresolved-attribute]
+            med = alt.Chart(d).mark_line(strokeWidth=1.2).encode(x=x, y="q50:Q", color=col)  # ty: ignore[unresolved-attribute]
+            obs = alt.Chart(t).mark_line(color="black", strokeWidth=0.8).encode(x=x, y="actual:Q")  # ty: ignore[unresolved-attribute]
             panels.append(alt.layer(b90, b50, med, obs).properties(width=WIDTH - 80, height=90))
         chart = alt.vconcat(*panels).resolve_scale(color="shared").properties(
             title=[f"Forecast from the {name.replace('_', ' ')} lead, refit {SPELL_MONTH}, seed 0, cold spell in January 2026.", "Line: median. Dark band: 50%. Light band: 90%. Black: cleaned actual power."]
@@ -178,19 +186,44 @@ def long_range_figure(*, ctx: score.Context) -> None:
                 fr.with_columns(arm=pl.lit(arm), season=pl.lit(season), hours=pl.col("lead_h"))
             )
     data = pl.concat(parts)
+    truth = []
+    for season, origin in (
+        ("winter", datetime(2026, 1, 12, 12, tzinfo=UTC)),
+        ("summer", datetime(2026, 6, 10, 12, tzinfo=UTC)),
+    ):
+        a = actuals(ctx=ctx, label=label).filter(
+            (pl.col("valid_time") >= origin) & (pl.col("valid_time") <= origin + timedelta(days=14))
+        )
+        truth.append(
+            a.with_columns(
+                season=pl.lit(season),
+                hours=(pl.col("valid_time") - origin).dt.total_minutes() / 60.0,
+                actual=pl.col("actual").round(2),
+            )
+        )
+    truth_all = pl.concat(truth)
     x = alt.X(
         "hours:Q",
         title="Hours after the 12:00 origin",
         axis=alt.Axis(values=[0, 48, 96, 144, 192, 240, 288, 336]),
     )
     col = alt.Color("arm:N", scale=COLOUR_SCALE, title="Arm")
-    layers = [
-        alt.Chart(data)
-        .mark_area(opacity=0.12)
-        .encode(x=x, y=alt.Y("q05:Q", title="Power (MW)"), y2="q95:Q", color=col),
-        alt.Chart(data).mark_line(strokeWidth=1.1).encode(x=x, y="q50:Q", color=col),
-    ]
-    chart = alt.layer(*layers).properties(width=WIDTH - 80, height=130).facet(row=alt.Row("season:N", title=None)).resolve_scale(y="independent").properties(title=["14-day forecast of one signed-MW Primary from one 12:00 origin, seed 0.", "Line: median. Band: 90%. Winter origin in January 2026, summer origin in June 2026."])  # fmt: skip
+    panels = []
+    for season in ("winter", "summer"):
+        d, t = data.filter(pl.col("season") == season), truth_all.filter(pl.col("season") == season)
+        layers = [
+            alt.Chart(d)  # ty: ignore[unresolved-attribute]
+            .mark_area(opacity=0.12)
+            .encode(x=x, y=alt.Y("q05:Q", title="Power (MW)"), y2="q95:Q", color=col),
+            alt.Chart(d).mark_line(strokeWidth=1.1).encode(x=x, y="q50:Q", color=col),  # ty: ignore[unresolved-attribute]
+            alt.Chart(t).mark_line(color="black", strokeWidth=0.8).encode(x=x, y="actual:Q"),  # ty: ignore[unresolved-attribute]
+        ]
+        panels.append(
+            alt.layer(*layers).properties(
+                width=WIDTH - 80, height=130, title=f"{season.capitalize()} origin"
+            )
+        )
+    chart = alt.vconcat(*panels).resolve_scale(color="shared").properties(title=["14-day forecast of one signed-MW Primary from one 12:00 origin, seed 0.", "Line: median. Band: 90%. Black: cleaned actual power. Winter origin in January 2026, summer origin in June 2026."])  # fmt: skip
     save(chart=chart, name="winter_summer_14_day.svg")
 
 
@@ -215,8 +248,8 @@ def loss_figure() -> None:
                 {"arm": arm, "epoch": payload["stored_epoch"], "val_nll": payload["val_nll_in_log"]}
             )
     long = pl.DataFrame(rows)
-    line = alt.Chart(long).mark_line().encode(x=alt.X("epoch:Q", title="Epoch of stage 3", axis=alt.Axis(values=list(range(1, 10)))), y=alt.Y("val_nll:Q", title="Loss (negative log-likelihood; smaller is better)", scale=alt.Scale(zero=False)), color=alt.Color("arm:N", scale=COLOUR_SCALE, title="Arm"), strokeDash=alt.StrokeDash("kind:N", title="Loss", scale=alt.Scale(domain=["validation", "training"], range=[[1, 0], [4, 3]])))  # fmt: skip
-    marks = alt.Chart(pl.DataFrame(stored)).mark_point(shape="diamond", size=160, filled=True, stroke="black", strokeWidth=1).encode(x="epoch:Q", y="val_nll:Q", color=alt.Color("arm:N", scale=COLOUR_SCALE, legend=None))  # fmt: skip
+    line = alt.Chart(long).mark_line().encode(x=alt.X("epoch:Q", title="Epoch of stage 3", axis=alt.Axis(values=list(range(1, 10)))), y=alt.Y("val_nll:Q", title="Loss (negative log-likelihood; smaller is better)", scale=alt.Scale(zero=False)), color=alt.Color("arm:N", scale=COLOUR_SCALE, title="Arm"), strokeDash=alt.StrokeDash("kind:N", title="Loss", scale=alt.Scale(domain=["validation", "training"], range=[[1, 0], [4, 3]])))  # ty: ignore[unresolved-attribute]  # fmt: skip
+    marks = alt.Chart(pl.DataFrame(stored)).mark_point(shape="diamond", size=160, filled=True, stroke="black", strokeWidth=1).encode(x="epoch:Q", y="val_nll:Q", color=alt.Color("arm:N", scale=COLOUR_SCALE, title="Arm"))  # ty: ignore[unresolved-attribute]  # fmt: skip
     curve = (line + marks).properties(width=WIDTH - 80, height=200, title=["Stage 3, refit 2026-01, seed 0. Solid: validation loss. Dashed: training loss.", "Diamond: the epoch whose weights were stored."])  # fmt: skip
     pre = []
     for arm in score.ARMS:
@@ -226,7 +259,7 @@ def loss_figure() -> None:
             payload = json.loads(path.read_text())
             pre.append({"arm": arm, "fit": path.stem, "val_nll": payload["val_nll"]})
     dots = (
-        alt.Chart(pl.DataFrame(pre)).mark_point(filled=True, opacity=0.7).encode(x=alt.X("fit:N", title="Refit month and seed"), y=alt.Y("val_nll:Q", title="Stage-1 validation loss (smaller is better)", scale=alt.Scale(zero=False)), color=alt.Color("arm:N", scale=COLOUR_SCALE))
+        alt.Chart(pl.DataFrame(pre)).mark_point(filled=True, opacity=0.7).encode(x=alt.X("fit:N", title="Refit month and seed"), y=alt.Y("val_nll:Q", title="Stage-1 validation loss (smaller is better)", scale=alt.Scale(zero=False)), color=alt.Color("arm:N", scale=COLOUR_SCALE))  # ty: ignore[unresolved-attribute]
         .properties(width=WIDTH - 80, height=200, title="Stage 1, every fit")
     )  # fmt: skip
     save(chart=alt.vconcat(curve, dots), name="loss_curves.svg")
@@ -238,8 +271,13 @@ def month_figure() -> None:
     arms = {a: score.load_arm(arm=a, months=score.MONTHS) for a in ("R1", "TH")}
     assert all(v is not None for v in arms.values()), "missing cell files"
     pair = score.make_pair(
-        a=arms["TH"], b=arms["R1"], name="TH", reference="R1", ctx=ctx, months=score.MONTHS
-    )  # type: ignore[arg-type]
+        a=arms["TH"],  # ty: ignore[invalid-argument-type]
+        b=arms["R1"],  # ty: ignore[invalid-argument-type]
+        name="TH",
+        reference="R1",
+        ctx=ctx,
+        months=score.MONTHS,  # ty: ignore[invalid-argument-type]
+    )
     masks = score.slice_masks(pair=pair, ctx=ctx)
     masks.pop("_primary")
     rows = []
@@ -281,12 +319,12 @@ def month_figure() -> None:
         "diff:Q", title="CRPS difference TH minus R1 (points of capacity; more negative is better)"
     )
     y = alt.Y("month:N", title=None, sort=list(score.MONTHS))
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#555").encode(x="x:Q")
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#555").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
     panels = []
     for panel in ("Cold nights", "All rows"):
         sub = data.filter(pl.col("panel") == panel)
-        fits = alt.Chart(sub.filter(pl.col("kind") == "fit")).mark_point(filled=True, size=14, opacity=0.4).encode(x=x, y=y, color=col, yOffset="group:N")  # fmt: skip
-        means = alt.Chart(sub.filter(pl.col("kind") == "month")).mark_point(filled=True, size=90, stroke="black", strokeWidth=0.6).encode(x=x, y=y, color=col, yOffset="group:N")  # fmt: skip
+        fits = alt.Chart(sub.filter(pl.col("kind") == "fit")).mark_point(filled=True, size=14, opacity=0.4).encode(x=x, y=y, color=col, yOffset="group:N")  # ty: ignore[unresolved-attribute]  # fmt: skip
+        means = alt.Chart(sub.filter(pl.col("kind") == "month")).mark_point(filled=True, size=90, stroke="black", strokeWidth=0.6).encode(x=x, y=y, color=col, yOffset="group:N")  # ty: ignore[unresolved-attribute]  # fmt: skip
         panels.append((fits + means + zero).properties(width=WIDTH - 120, height=230, title=panel))
     chart = alt.vconcat(*panels).resolve_scale(x="shared").properties(title=["Paired CRPS difference by refit month, days 1 to 10. Large dot: mean over the month's seeds.", "Small dot: one fit. Zero: same CRPS as R1. Refits from 2026-04 have 3 seeds, earlier refits 9."])  # fmt: skip
     save(chart=chart, name="months.svg")
@@ -300,7 +338,7 @@ def correlation_figure() -> None:
     )  # fmt: skip
     order = table.sort("correlation_ens", descending=True)["column"].to_list()
     chart = (
-        alt.Chart(long)
+        alt.Chart(long)  # ty: ignore[unresolved-attribute]
         .mark_point(filled=True, size=70)
         .encode(x=alt.X("correlation:Q", title="Correlation of the TH column with the same THP column", scale=alt.Scale(domain=[-0.2, 1.0])), y=alt.Y("column:N", sort=order, title=None), color=alt.Color("source:N", title="Rows", scale=alt.Scale(range=["#306BFF", "#FF4901"])), yOffset="source:N")
         .properties(width=WIDTH - 220, height=330, title=["Each column of the temperature-history inputs (TH) against its placebo (THP),", "whose values come from another day. 1 means the placebo carries the same values."])

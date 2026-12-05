@@ -36,8 +36,13 @@ def main() -> None:
     arms = {a: sc.load_arm(arm=a, months=sc.MONTHS) for a in ("R1", "TH")}
     assert all(v is not None for v in arms.values()), "missing cell files"
     pair = sc.make_pair(
-        a=arms["TH"], b=arms["R1"], name="TH", reference="R1", ctx=ctx, months=sc.MONTHS
-    )  # type: ignore[arg-type]
+        a=arms["TH"],  # ty: ignore[invalid-argument-type]
+        b=arms["R1"],  # ty: ignore[invalid-argument-type]
+        name="TH",
+        reference="R1",
+        ctx=ctx,
+        months=sc.MONTHS,  # ty: ignore[invalid-argument-type]
+    )
     masks = sc.slice_masks(pair=pair, ctx=ctx)
     masks.pop("_primary")
     rows = []

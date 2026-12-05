@@ -222,6 +222,9 @@ def make_context(*, before: datetime = FIRST_REFIT) -> Context:
 
     Args:
         before: The twCRPS thresholds use only power before this time (the first refit month).
+
+    Returns:
+        The context that the scoring functions share.
     """
     import e00668_score_lib as lib  # ty: ignore[unresolved-import]
     from studies.eval_protocol.slices import COLD_NIGHT_MAX_TEMPERATURE_C, NIGHT_ELEVATION_DEG
@@ -896,14 +899,29 @@ def stage_contrasts(*, months: tuple[str, ...], replicate: bool) -> dict[str, An
     out_dir = ROOT / "scores" / ("replicate" if replicate else "")
     out_dir.mkdir(parents=True, exist_ok=True)
     pair_th = make_pair(
-        a=arms["TH"], b=arms["R1"], name="TH", reference="R1", ctx=ctx, months=months
-    )  # type: ignore[arg-type]
+        a=arms["TH"],  # ty: ignore[invalid-argument-type]
+        b=arms["R1"],  # ty: ignore[invalid-argument-type]
+        name="TH",
+        reference="R1",
+        ctx=ctx,
+        months=months,  # ty: ignore[invalid-argument-type]
+    )
     pair_pl = make_pair(
-        a=arms["THP"], b=arms["R1"], name="THP", reference="R1", ctx=ctx, months=months
-    )  # type: ignore[arg-type]
+        a=arms["THP"],  # ty: ignore[invalid-argument-type]
+        b=arms["R1"],  # ty: ignore[invalid-argument-type]
+        name="THP",
+        reference="R1",
+        ctx=ctx,
+        months=months,  # ty: ignore[invalid-argument-type]
+    )
     pair_tp = make_pair(
-        a=arms["TH"], b=arms["THP"], name="TH", reference="THP", ctx=ctx, months=months
-    )  # type: ignore[arg-type]
+        a=arms["TH"],  # ty: ignore[invalid-argument-type]
+        b=arms["THP"],  # ty: ignore[invalid-argument-type]
+        name="TH",
+        reference="THP",
+        ctx=ctx,
+        months=months,  # ty: ignore[invalid-argument-type]
+    )
     masks = slice_masks(pair=pair_th, ctx=ctx)
     masks.pop("_primary")
     results: dict[str, dict] = {}
@@ -1052,7 +1070,7 @@ def stage_contrasts(*, months: tuple[str, ...], replicate: bool) -> dict[str, An
             path=out_dir / "verdict.json", text=json.dumps(verdict_out, indent=1, default=str)
         )
         print("VERDICT", verdict_out["verdict"], "by rule", verdict_out["rule"], flush=True)
-    metric_tables(arms=arms, ctx=ctx, out_dir=out_dir)  # type: ignore[arg-type]
+    metric_tables(arms=arms, ctx=ctx, out_dir=out_dir)  # ty: ignore[invalid-argument-type]
     scenario_tables(months=months, ctx=ctx, out_dir=out_dir)
     return verdict_out
 
@@ -1158,8 +1176,14 @@ def scenario_tables(*, months: tuple[str, ...], ctx: Context, out_dir: Path) -> 
     keys = ("m", "seed", "primary", "vday", "lead_day", "scn")
     for name in ("TH", "THP"):
         pair = make_pair(
-            a=arms[name], b=arms["R1"], name=name, reference="R1", ctx=ctx, months=months, keys=keys
-        )  # type: ignore[arg-type]
+            a=arms[name],  # ty: ignore[invalid-argument-type]
+            b=arms["R1"],  # ty: ignore[invalid-argument-type]
+            name=name,
+            reference="R1",
+            ctx=ctx,
+            months=months,
+            keys=keys,  # ty: ignore[invalid-argument-type]
+        )
         fr = pair.frame
         for scn in sorted(fr["scn"].unique().to_list()):
             for g, wanted in GROUPS_OF_LABELS.items():

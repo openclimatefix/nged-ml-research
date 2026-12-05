@@ -122,7 +122,7 @@ class ThSource:
         run = np.minimum(run, len(self.origins) - 1)
         step = valid_idx - origin_idx - 1
         ok = (self.origins[run] == origin_idx) & (step >= 0) & (step < f.RUN_STEPS)
-        return run, np.where(ok, step, 0), ok
+        return run, np.where(ok, step, 0), ok  # ty: ignore[invalid-return-type]
 
     def _gather(
         self, *, primary: np.ndarray, run: np.ndarray, step: np.ndarray, sel: np.ndarray
@@ -162,7 +162,7 @@ class ThSource:
             np.asarray(valid_idx, dtype=np.int64),
         )
         if self.arm == "TH" or real:
-            run, step, ok = self._ens_lookup(
+            run, step, ok = self._ens_lookup(  # ty: ignore[invalid-assignment]
                 primary=primary, origin_idx=origin_idx, valid_idx=valid_idx
             )
             if not ok.all():
@@ -179,7 +179,7 @@ class ThSource:
                 valid_idx=valid_idx[idx], allowed=self.allowed_ens, attempt=attempt
             )
             s = np.nan_to_num(shift, nan=0).astype(np.int64)
-            run, step, ok = self._ens_lookup(
+            run, step, ok = self._ens_lookup(  # ty: ignore[invalid-assignment]
                 primary=primary[idx], origin_idx=origin_idx[idx] + s, valid_idx=valid_idx[idx] + s
             )
             ok &= np.isfinite(shift) & (origin_idx[idx] + s < self.refit_idx - DAY_STEPS)

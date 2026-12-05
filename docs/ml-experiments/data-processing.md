@@ -258,9 +258,10 @@ transfers at one Primary substation.
 **The list of `substation_zero` half-hours in the backtest's ground-truth file starts on 2025-11-01,
 so an earlier winter cannot drop them (provisional; low confidence).** The file
 `ground_truth_primaries.parquet` of the backtest folder holds 23 distinct flagged half-hours, between
-2025-11-10 and 2026-03-05, and no row before 2025-11-01. A score of winter 2024-25 on the same
-cleaned power therefore counts 0 dropped half-hours, and whether that winter holds any
-`substation_zero` reading was not checked. Applies to experiments that score a replicate winter.
+2025-11-10 and 2026-03-05, and no row before 2025-11-01. A score of an earlier winter therefore
+cannot drop the half-hours that the rule flags. A score of winter 2024-25 on the same cleaned power
+counts 0 dropped half-hours. Whether that winter holds any `substation_zero` reading was not
+checked. Applies to experiments that score a replicate winter.
 Evidence: [experiment
 752](00752-temperature-history-features-for-primary-demand-in-cold-snaps/result.md), the replicate
 refits 2024-12 to 2025-03.
