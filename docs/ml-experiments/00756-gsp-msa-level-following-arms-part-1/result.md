@@ -299,7 +299,9 @@ the input work. The manager's brief for this experiment defines the four arms wi
 - **PV_Live coverage.** The check asserts that PV_Live covers each stage 2 window (the cutoff minus
   730 days, from about 2023-11) at `gsp_id` 24 and 298, and prints the missing share per fold.
 - **Weather fallbacks.** The check counts the training history cells that fall back from ENS to
-  analysis weather, per fold, and prints the share.
+  analysis weather, per fold, and prints the share. In fold 2025-11, 24% of the training history
+  cells fall back, against 2.5% in fold 2026-06, so the training weather differs from the weather
+  at prediction time by more in the earlier folds.
 
 ## Origin-time evidence
 
@@ -330,7 +332,7 @@ origin, and a test proves each rule on the stored inputs.**
 - **Training.** A poison test sets every reading from the fold's cutoff on to 1e6 and asserts that
   every training and validation batch of every stage is unchanged; a hidden-power gate fits M0 and
   M1 once (fold 2026-03, seed 0) from a power file with every reading from the cutoff set to NaN
-  and requires the forecasts to match the normal fits within 1e-3 of capacity.
+  and requires the forecasts to match the normal fits within 1e-3 of capacity. The gate runs after the timing gate, because it compares with the normal forecasts, and every fit sets PyTorch's deterministic-algorithms mode so that two fits of the same inputs agree.
 - **No tuned choice reads a scored valid time on or after 2026-07-01.** Every constant above is
   fixed in this plan; early stopping reads held-out origin days before the cutoff; the scorer raises
   if a row on or after 2026-07-01 enters a counted reading, or the screen rule; and
