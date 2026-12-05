@@ -1103,3 +1103,118 @@ def test_storage_failures_do_not_poison_the_check_gate(
     except RuntimeError as error:
         mine.write_failure_record(phase="checks storage", arm="-", error=error)
     assert mine.check_problems(newer_than_marker=False) == []
+
+
+def _grid_for_weather_check(*, n: int = 48 * 60) -> tuple[Any, ...]:
+    """Return a finite synthetic grid, B1, CAMS days, day codes, and one origin with its contract index."""
+    import e00713_layout as lay
+
+    raw = np.ones((2, n, 28), dtype=np.float32)
+    b1 = np.ones((2, n), dtype=np.float32)
+    cams = np.ones((2, 100, 2), dtype=np.float32)
+    day_code = np.arange(n) // 48
+    origin = np.array([48 * 40])
+    return raw, b1, cams, day_code, origin, int(origin[0]) + lay.NATIVE_OFFSET_STEPS
+
+
+def test_weather_check_reads_the_ages_of_the_arm() -> None:
+    """M0f reads ages 1 to 14 and the other arms 2 to 15; the check follows the ages and the arm's own mask."""
+    import e00725_rule as rule
+    import e00770_inputs as inputs
+
+    raw, b1, cams, day_code, origin, c = _grid_for_weather_check()
+
+    def run(*, first_age: int) -> None:
+        table = inputs.cell_sources(rule_name="L", first_age=first_age)
+        read = ~(table[..., :7] == rule.SRC_ENS)
+        inputs.check_weather_finite_where_read(
+            raw=raw, test_origin_idx=origin, b1_grid=b1, cams=cams, day_code=day_code,
+            read_dense=read, first_age=first_age,
+        )  # fmt: skip
+
+    table_fresh = inputs.cell_sources(rule_name="L", first_age=1)
+    slot, step, channel = 6, 10, 1  # age 7 of M0f, an ERA5 column
+    assert table_fresh[slot, step, channel] != rule.SRC_ENS, "the cell must be read from the grid"
+    raw[0, c - 48 * 7 + step, channel] = np.nan
+    with pytest.raises(AssertionError, match="history cells that are read"):
+        run(first_age=1)
+    raw[0, c - 48 * 7 + step, channel] = 1.0
+    # age 15 is read by the default arms only (the ages of M0f end at 14)
+    table_default = inputs.cell_sources(rule_name="L", first_age=2)
+    assert table_default[13, step, channel] != rule.SRC_ENS
+    raw[0, c - 48 * 15 + step, channel] = np.nan
+    run(first_age=1)  # M0f does not read age 15
+    with pytest.raises(AssertionError, match="history cells that are read"):
+        run(first_age=2)
+    raw[0, c - 48 * 15 + step, channel] = 1.0
+
+
+def test_only_the_training_fallback_share_gates_the_check() -> None:
+    """A high scored-origin share fails nothing; a high training share fails, pooled and per series."""
+    import e00770_checks as checks
+
+    def part(*, s28: float, s27: float) -> dict[str, Any]:
+        return {
+            "per_series": {"28": {"share": s28}, "27": {"share": s27}},
+            "share": (s28 + s27) / 2,
+        }
+
+    assert checks.fallback_failures(fold="2025-09", training=part(s28=0.01, s27=0.0)) == []
+    assert checks.fallback_failures(fold="2025-09", training=part(s28=0.06, s27=0.0))
+    pooled = checks.fallback_failures(fold="2025-09", training=part(s28=0.12, s27=0.0))
+    assert any("series 28" in p for p in pooled)
+    # the scored-origin share (71% in fold 2025-09) is not an argument of the gate
+    import inspect
+
+    assert list(inspect.signature(checks.fallback_failures).parameters) == ["fold", "training"]
+
+
+def test_sensitivity_reading_drops_origins_that_touch_an_ens_gap_day(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The 15-day history window decides; every model loses the same origins; the primary rows stay."""
+    import e00770_report as report
+
+    origins = [
+        datetime(2025, 1, 10, 9, tzinfo=UTC),  # window 2024-12-26 to 2025-01-10: clear
+        datetime(2025, 1, 19, 9, tzinfo=UTC),  # inside the gap
+        datetime(2025, 2, 2, 9, tzinfo=UTC),  # the gap ended 2025-01-21, 12 days earlier: touches
+        datetime(2025, 2, 10, 9, tzinfo=UTC),  # window starts 2025-01-26: clear
+        datetime(2025, 7, 10, 9, tzinfo=UTC),  # 2025-07-01 is 9 days earlier: touches
+        datetime(2025, 9, 20, 9, tzinfo=UTC),  # window starts 2025-09-05: touches
+        datetime(2025, 10, 15, 9, tzinfo=UTC),  # clear
+    ]
+    frame = pl.DataFrame(
+        {
+            "power_fcst_init_time": origins * 2,
+            "model": ["M1_avg"] * len(origins) + ["R_avg"] * len(origins),
+            "month": ["2025-01"] * 14,
+        }
+    )
+    kept = report.drop_gap_origins(frame=frame)
+    assert sorted(kept["power_fcst_init_time"].unique().to_list()) == [
+        origins[0], origins[3], origins[6],
+    ]  # fmt: skip
+    assert (
+        kept.filter(pl.col("model") == "M1_avg").height
+        == kept.filter(pl.col("model") == "R_avg").height
+    )
+    seen: list[int] = []
+
+    def fake_contrast(*, frame: pl.DataFrame, first: str, second: str, **_: Any) -> dict[str, Any]:
+        seen.append(frame.height)
+        return {
+            "first": first,
+            "second": second,
+            "point": 0.0,
+            "lower": 0.0,
+            "upper": 0.0,
+            "rows": 1,
+        }
+
+    monkeypatch.setattr(report, "contrast", fake_contrast)
+    monkeypatch.setattr(report, "screen_readings", lambda **_: {"gap_to_R": {}})
+    reading = report.sensitivity_reading(frame=frame, n_boot=2)
+    assert seen == [6, 6, 6]
+    assert reading["origins_dropped_rows"] == 8
+    assert "SENSITIVITY READING" in "\n".join(report.sensitivity_lines(reading=reading))

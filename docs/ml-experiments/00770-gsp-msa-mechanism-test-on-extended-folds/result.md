@@ -55,7 +55,7 @@ decision_rule: >-
   development fold; (3) `supported`, N1 and N2 both have their upper bounds below 0; (4) `partly
   supported`, exactly one of N1 and N2 has its upper bound below 0, or N3's upper bound is below 0;
   (5) `not supported`, the futility rule fired, or both N1's and N2's points are above 0; (6)
-  `inconclusive`, every other case. The sealed block (origins 2026-07 to 2026-08, valid times before
+  `inconclusive`, every other case. The sealed block (origins of 2026-07 and 2026-08, valid times before
   2026-09-15) is scored once, after the development verdict is committed and the manager has written
   the sealed marker; it can veto a port or a `supported` reading (a point of N1 or N2 above zero
   there) and cannot create one. Stop rules: timing gate at 12.0 GPU-process-hours projected; after
@@ -125,14 +125,18 @@ arm R shares the gap. The other gap dates have not been matched to missing readi
 
 **The first smoke run stopped on a 1% limit that this plan had not stated.** The code's limit on the
 share of fallback cells per fold was 1%. The check failed at fold 2026-01 (2.47%), before any fit or
-score existed, and the limit was then set to 5% per fold, as an input-coverage gate. The fold-level
-and series-level shares are printed for every fold in the report, and the shares at the scored origins
-are printed beside them.
+score existed, and the limit was then set to 5% per fold, as an input-coverage gate. The gate applies to the
+share of the training window only, pooled and for each series alone, and the report prints both for
+every fold. The shares at the scored origins are printed beside them and are not gated, because the
+gap makes them large at series 28 in the months around it (a simulation gave 34% at 2025-08, 71% at
+2025-09, 13% at 2025-01, and 10% at 2025-04). Every arm, arm R included, reads the same cells there.
 
 **One sensitivity reading is pre-registered before any fit.** Drop every scored origin whose series 28
 history window touches a gap day listed above, for all arms including arm R, and recompute N1 to N3
 and the screen. This reading is reported beside the primary reading and does not replace it. The gap
-rows are not masked, because that would give the arms different row sets.
+rows are not masked, because that would give the arms different row sets. The seed term of the
+sensitivity intervals reuses the primary reading's delete-one-seed jackknife variance, because the
+scorer keeps jackknife sums per fold and not per origin; the report states this approximation.
 
 ## Arms
 

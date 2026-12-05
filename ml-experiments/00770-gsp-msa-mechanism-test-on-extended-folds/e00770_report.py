@@ -20,6 +20,7 @@ reads rows through `selection_rows`, which raises when a row has a valid time on
 import argparse
 import json
 import math
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Final
 
@@ -198,6 +199,74 @@ def contrast(
     }  # fmt: skip
 
 
+def touches_gap(*, init_times: pl.Series) -> pl.Series:
+    """Return, per origin, whether its history window holds a day for which series 28's ENS rows are missing.
+
+    The window runs from 15 days before the contract origin (3 hours after `power_fcst_init_time`)
+    up to the contract origin, which is the union of the ages 1 to 15 that the arms read, so every
+    arm drops the same origins.
+    """
+    window = pl.DataFrame({"contract": init_times.dt.offset_by("3h")}).with_columns(
+        start=pl.col("contract").dt.offset_by(f"-{mine.SENSITIVITY_HISTORY_DAYS}d")
+    )
+    touched = pl.lit(False)
+    for first, last in mine.ENS_GAP_DAYS:
+        gap_start = datetime.fromisoformat(first).replace(tzinfo=UTC)
+        gap_end = datetime.fromisoformat(last).replace(tzinfo=UTC) + timedelta(days=1)
+        touched = touched | ((pl.col("contract") > gap_start) & (pl.col("start") < gap_end))
+    return window.select(touched.alias("touched"))["touched"]
+
+
+def drop_gap_origins(*, frame: pl.DataFrame) -> pl.DataFrame:
+    """Return the rows of the origins whose history window touches no ENS gap day (every arm, arm R included)."""
+    if frame.is_empty():
+        return frame
+    gap = touches_gap(init_times=frame["power_fcst_init_time"])
+    return frame.filter(~gap)
+
+
+def sensitivity_reading(*, frame: pl.DataFrame, n_boot: int) -> dict[str, Any]:
+    """Return N1 to N3 and the screen again on the origins that touch no ENS gap day.
+
+    No row is masked: the origins that touch a gap day are dropped from every model. The seed term
+    of each interval is the primary reading's jackknife variance, because the delete-one-seed sums
+    are kept per fold and not per origin.
+    """
+    kept = drop_gap_origins(frame=frame)
+    out: dict[str, Any] = {
+        "origins_dropped_rows": frame.height - kept.height, "rows_kept": kept.height,
+        "seed_term": "the primary reading's jackknife variance (not recomputed on the kept origins)",
+    }  # fmt: skip
+    out["counted"] = {
+        name: contrast(
+            frame=kept, first=a, second=b, series=mine.SERIES[0], z=mine.Z_COUNTED, n_boot=n_boot,
+            paired=paired,
+        )
+        for name, (a, b, paired) in COUNTED.items()
+    }  # fmt: skip
+    screen_frame = kept.filter(pl.col("month").is_in(list(mine.SCREEN_FOLDS)))
+    out["screen"] = screen_readings(frame=screen_frame)
+    return out
+
+
+def sensitivity_lines(*, reading: dict[str, Any]) -> list[str]:
+    """Return the report lines of the sensitivity reading, printed beside the primary reading."""
+    lines = [
+        (
+            "SENSITIVITY READING (not counted): origins whose 15-day history window touches an ENS"
+            f" gap day are dropped for every model; {reading['origins_dropped_rows']:,} rows"
+            f" dropped, {reading['rows_kept']:,} kept; seed term: {reading['seed_term']}"
+        )
+    ]
+    for name, c in reading["counted"].items():
+        lines.append(
+            f"  {name} ({c['first']} minus {c['second']}, series 28): {c['point']:+.4f}"
+            f" [{c['lower']:+.4f}, {c['upper']:+.4f}] on {c['rows']:,} rows"
+        )
+    lines.append(f"  screen gap to R: {reading['screen'].get('gap_to_R')}")
+    return lines
+
+
 def verdict_row(  # noqa: PLR0911
     *, stop: str | None, invalid: bool, min_seeds: int, futility: bool,
     n: dict[str, dict[str, float]] | None,
@@ -334,7 +403,8 @@ def fallback_lines() -> list[str]:
     lines = [
         (
             "history cells that fall back to analysis weather, per fold"
-            f" (limit {mine.MAX_FALLBACK_SHARE:.0%} pooled and for each series alone):"
+            f" (the limit of {mine.MAX_FALLBACK_SHARE:.0%}, pooled and for each series alone, gates the"
+            " training rows only; the scored-origin rows are reported without a gate):"
         )
     ]
     folder = mine.DATA_DIR / "checks"
@@ -426,6 +496,7 @@ def run(*, n_boot: int) -> int:
     )
     counted: dict[str, dict[str, Any]] | None = None
     reported: dict[tuple[str, int], dict[str, Any]] = {}
+    sensitivity: dict[str, Any] | None = None
     if compute:
         counted = {
             name: contrast(
@@ -434,6 +505,7 @@ def run(*, n_boot: int) -> int:
             )
             for name, (a, b, paired) in COUNTED.items()
         }  # fmt: skip
+        sensitivity = sensitivity_reading(frame=frame, n_boot=n_boot)
         reported = {
             (label, s): contrast(
                 frame=frame, first=a, second=b, series=s, z=mine.Z_COUNTED, n_boot=n_boot,
@@ -466,6 +538,8 @@ def run(*, n_boot: int) -> int:
                 else f"; paired-seed jackknife se {c['se_seed_paired']:.4f}, half-width {c['half_width_paired']:.4f} (not the counted interval)"
             )
         )
+    if sensitivity is not None:
+        lines.extend(sensitivity_lines(reading=sensitivity))
     for (label, s), c in reported.items():
         lines.append(
             f"{label}, series {s}: {c['point']:+.4f} [{c['lower']:+.4f}, {c['upper']:+.4f}]"
@@ -490,7 +564,7 @@ def run(*, n_boot: int) -> int:
     record = {
         "verdict_row": row, "verdict": word, "invalid_reasons": invalid_reasons, "counted": counted,
         "reported": {f"{label}_{s}": v for (label, s), v in reported.items()},
-        "screen": screen_reading,
+        "screen": screen_reading, "sensitivity_drop_ens_gap_origins": sensitivity,
     }  # fmt: skip
     mine.write_text_atomic(
         path=scores_dir() / "verdict.json", text=json.dumps(record, indent=1, default=str)
