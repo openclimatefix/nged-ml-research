@@ -1473,3 +1473,12 @@ scored valid time from that date. Experiment 500 drops them from every arm and i
 from experiment 483's in the third decimal place
 ([experiment 500](00500-rolling-conformal-recalibration-of-the-demand-tails/result.md)). The entry is
 provisional until the experiment has had its reviews.
+
+**Label a SARAH-3 snapshot stamped t as the half-hour ending t plus 30 minutes (provisional; medium
+confidence).** *Applies to: experiments.* SARAH-3's half-hourly values are instantaneous snapshots.
+With this label the region-mean snapshot correlated 0.920 (Bicker Fen) and 0.902 (Walpole) with
+PV_Live's generation, higher than for shifts of plus or minus 1 or 2 half-hours, and the hourly mean
+of two labels correlated 0.97 to 0.98 with hourly CAMS at two grid points, with a mean difference of
+about 6 W per square metre
+([experiment 764](00764-gsp-area-irradiance-map-data-look/result.md)). The entry is provisional
+until the experiment has had its reviews.

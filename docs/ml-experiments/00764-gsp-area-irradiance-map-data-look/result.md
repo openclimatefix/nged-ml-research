@@ -8,7 +8,7 @@ title: >-
 theme: production-reference-and-best-guess
 also_relevant_to:
   - solar-disaggregation
-status: planned
+status: finished
 kind: other
 size: >-
   Anything else, not simple. (1) It stores a pixel table of about 100 satellite pixels per region and
@@ -59,107 +59,221 @@ metric: >-
   half-hours, by GSP and model.
 protocol: none
 date: 2026-12-05
+verdict: not supported
+best_arm: >-
+  None separates from the others. In the primary sunny stratum (top decile of the satellite's
+  clear-sky index) the area-mean model's RMSE is 6.2% above the one-pixel model's at Bicker Fen
+  and 7.3% below it at Walpole, and the interval includes zero at both.
+headline: >-
+  With hindsight allowed, satellite sunshine averaged over each GSP's whole region did not explain
+  the GSP's sunniest half-hours better than one pixel (area mean minus one pixel: +6.2% of RMSE,
+  98.75% interval -13.4 to +13.9, at Bicker Fen; -7.3%, -13.0 to +4.9, at Walpole), and a learned
+  weight per pixel did not beat the area mean (-0.1% and -0.0%). Over all daylight half-hours the
+  area mean beat one pixel at Bicker Fen (-4.0%, 95% interval -8.5 to -0.6). A planted
+  capacity map was recovered only weakly (rank correlation 0.33 and 0.25), so a map of where the
+  panels are is not learnable from these two years of data.
+lessons: >-
+  The sunny half-hours are only 7 and 6 months of one summer, and at Bicker Fen a straight-line
+  sunshine term misfits them: the model's residual moves by about 40 MW across the top sunshine
+  levels. The known-answer test shows the pipeline would gain only 0.3% from a planted farm map,
+  so the null result for the learned map does not rule out a concentrated map.
+take_home_message: >-
+  Averaging satellite sunshine over a grid supply point's whole region did not predict the
+  sunniest half-hours better than one pixel at two grid supply points, and a learned map of where
+  the solar panels are did nothing beyond the plain area average. The test cannot rule out such a
+  map, because a farm map planted in the data was recovered only weakly, so more years of data, or
+  a model of how solar farms clip at high sunshine, come before any map.
+advice:
+  - >-
+    Do not add a learned per-pixel sunshine map to the GSP forecast on this evidence: it matched
+    the area mean to within 0.4% of RMSE in the primary and all-daylight strata at both GSPs, and
+    gained 1.1% only in the broken-cloud stratum at Bicker Fen (contrasts figure).
+  - >-
+    Plant a known map and recover it before reading a null result for a learned map: a map
+    concentrated on the register's farms was recovered with rank correlation 0.33 and 0.25 (Is the
+    map learnable).
+  - >-
+    Model clipping of solar output at high sunshine before comparing sunshine inputs in the sunny
+    stratum: the mean residual moves by about 40 MW across sunshine quintiles at Bicker Fen
+    (clipping figure).
+  - >-
+    Use SARAH-3 (half-hourly, 0.05 degrees, on disk) with the snapshot stamped t standing for the
+    half-hour ending t plus 30 minutes: that rule had the highest correlation with PV_Live and with
+    hourly CAMS (Method).
+production_status: not-for-production
+adopted_in: none
 ---
 
-**Take-home.** Not yet known; this page is the plan.
+**Take-home.** Averaging satellite sunshine over the whole region of a grid supply point (GSP) did
+not explain the GSP's sunniest half-hours better than the sunshine at one pixel, at either of two
+GSPs. A learned weight per pixel, meant to find where the solar farms are, did no better than the
+plain area average. The test is weak, though: a farm map planted in the data was recovered only
+partly, so the experiment cannot say that no useful map exists. The verdict is "not supported".
 
-## Question
+**We asked whether a map of the sunshine over a GSP's whole area explains the GSP's power better
+than one point does.** A GSP is a substation where the transmission grid feeds NGED's distribution
+network. We took two, Bicker Fen 132kV (series 28) and Walpole 132kV (series 27), and fitted the
+power each one carries, in MW, from the calendar, the ERA5 temperature and wind, and the satellite
+sunshine at the 98 and 104 pixels of 0.05 degrees (about 3.5 by 5.5 km) inside the GSP's region.
+No forecast was made: the sunshine at the time of the reading is used, and each month was held out
+of the fit that scores it. The brief asked for CAMS pixels. No gridded CAMS is on disk, so the
+pixels come from SARAH-3, the EUMETSAT CM SAF satellite record on disk, which correlates 0.97 to
+0.98 with hourly CAMS at the two GB grid points nearest the regions (mean difference 5.6 and 6.0 W
+per square metre, inside the pass rule written before the check).
 
-**We ask whether the sunshine over a GSP's whole area explains the GSP's power better than the
-sunshine at one point.** Large solar farms sit at a few places inside each region, and one pixel can
-miss a cloud over a farm elsewhere in the region. The maintainer's wording asked for CAMS pixels.
+## Verdict
 
-## Deviation: SARAH-3 stands in for CAMS pixels
+**Not supported: the area mean was not reliably better than one pixel in the sunniest half-hours.**
+The primary stratum is the top decile of the region-mean clear-sky index (the satellite sunshine
+over its seasonal ceiling), 674 half-hours at Bicker Fen and 675 at Walpole, all from April to
+September 2026. The error is the root-mean-square error (RMSE) of the fitted mean on held-out
+months, in MW; below zero favours the first model.
 
-**No gridded CAMS is on disk, so the pixel source is SARAH-3.** The CAMS radiation service on disk
-is a point service: six solar farms, 29 public points (18 on a coarse GB grid, none inside the two
-regions), and the 28 points of experiment 744. Fetching about 100 pixels per region for 5 years
-would be a new download. SARAH-3 is on disk (`data/studies/downloads/observations/SARAH-3/SIS`):
-the CM SAF satellite retrieval of surface shortwave irradiance on a 0.05-degree grid (about 3.5 by
-5.5 km), every half-hour from 2021-01-01 to 2026-09-21, a relative of the Heliosat approach behind
-CAMS, with a correlation of 0.98 with CAMS at the six solar farms (README validation). Its values
-are instantaneous at the slot, and the GSP's `valid_time` marks the end of the half-hour, so
-the timing rule is checked before any fit (Method). The data end on 2026-09-21, so the scored window
-ends there. The plan checks SARAH-3 against CAMS at the GB grid points nearest to the regions before
-any fit.
+| Contrast, primary stratum | Bicker Fen | Walpole |
+|---|---|---|
+| Area mean minus one pixel (C1) | +6.2% (-13.4 to +13.9) | -7.3% (-13.0 to +4.9) |
+| Learned map minus area mean (C2) | -0.1% (-0.2 to +0.2) | -0.0% (-0.1 to -0.0) |
+| Map per season-year minus learned map (C3, no verdict) | -0.1% (-0.7 to +0.3) | +1.9% (-9.9 to +5.6) |
+| PV_Live (known after the event) minus learned map | -0.5% (-7.4 to +33.4) | +15.9% (-0.1 to +24.9) |
+| RMSE of the one-pixel model, MW | 54.1 | 86.8 |
+| Mean absolute error of the one-pixel model, % of capacity | 24.2 | 16.7 |
+
+Intervals are 98.75% for C1 and C2 and 95% for the others, from resampling whole months (7 months
+at Bicker Fen and 6 at Walpole hold sunny half-hours; empty months are not resampled).
+
+**The area mean helps over all daylight half-hours at Bicker Fen only.** Over all daylight
+half-hours (8,585 and 8,586), area mean minus one pixel is -4.0% (95% interval -8.5 to -0.6) at
+Bicker Fen and -2.0% (-5.8 to -0.2) at Walpole. The learned map matches the area mean within 0.2%
+at both GSPs. The same strata from the sunniest half-hours by ERA5, by PV_Live's load factor, and
+the broken-cloud stratum (top decile of the spread of sunshine across pixels) are in the figure.
+In the broken-cloud stratum the area mean beats one pixel by 10.7% (-20.0 to -3.2) at Bicker Fen,
+and the learned map beats the area mean by 1.1% (-2.0 to -0.3), the only stratum in which the map
+gains with an interval that excludes zero. A sensitivity fitting from
+2021-01-01 gives the same signs and sizes (area minus pixel in the primary stratum +6.5% and
+-3.8%).
+
+![RMSE differences by stratum](contrasts.svg)
+
+![RMSE of every model](rmse_by_model.svg)
+
+![Example days at Bicker Fen](example_days_series_28.svg)
+
+![Example days at Walpole](example_days_series_27.svg)
+
+## Is the map learnable?
+
+**Not from these data: a planted map was recovered only weakly.** We removed the fitted sunshine term
+from the real power, planted a sunshine term whose weight per pixel is proportional to the public
+planning register's operational solar capacity (7 pixels with capacity at Bicker Fen, 11 at
+Walpole), and ran the whole pipeline again. The rank correlation of the recovered weights with the
+planted ones was 0.33 at Bicker Fen and 0.25 at Walpole, and the learned map lowered RMSE by
+0.3% and 0.5% against the area mean. The planted-uniform version of the test keeps the real
+residual, so it returns the real map (coefficient of variation of the weights 0.40 at Bicker Fen and
+0.06 at Walpole, as for the real map) and is no null for spurious structure. The null for the
+map's stability is the odd-and-even-month split below.
+
+**The real maps agree with the register's farms more than chance, and agree weakly across years at
+Bicker Fen.** After one-pixel smoothing the rank correlation of the real map with register capacity
+is 0.44 at Bicker Fen (95th percentile of the permutation null 0.17, 7 sites) and 0.31 at Walpole
+(null 0.16, 11 sites). The maps for different season-years correlate 0.07 to 0.47 at Bicker Fen and
+0.99 at Walpole, where the map is nearly uniform and `map_year` pulls each year toward the
+all-years map. Maps fitted on odd and on even months correlate 0.26 at Bicker Fen and 0.78 at
+Walpole. The ring of pixels outside each region takes 8.7% and 8.0% of the weight.
+
+![Learned maps at Bicker Fen](maps_series_28.svg)
+
+![Learned maps at Walpole](maps_series_27.svg)
+
+![Residual by sunshine level](clipping.svg)
+
+## Checks
+
+- **Median minus mean forecast, per site:** not applicable; the fits are least squares, so the
+  fitted mean is scored and no median or quantile exists. The normalised MAE of the fitted mean is
+  in every table of `fits/main/score.json`.
+- **Error of the mean beside the quantile-score contrast:** no quantile score exists.
+- **Triggers:** trigger 2 (a result against its own prediction) fired, because the prediction was
+  a 10% gain from the area mean. The explanation was tested here: the clipping figure and the
+  known-answer test above. No audit was run, because the headline is a null at an interval that
+  includes zero, and no later experiment depends on it.
+- **Clipping:** at Bicker Fen the mean residual of the map model is -17.6, +4.0, +1.2, -15.5, and
+  -34.8 MW across the five sunshine quintiles of the primary stratum, so the straight-line sunshine
+  term misfits the sunniest rows.
+- **Series 28's sign:** in June and July from 2025, mean power at 11:00 to 13:00 UTC is -86 MW at
+  Bicker Fen and +69 MW at Walpole, against +24 MW and +209 MW at night, so midday export lowers the
+  reading at both GSPs, as the sign rule requires.
+- **Data checks:** the pixel table has 100,320 regular half-hours, 0.13% void slots, no night-time
+  value, a maximum of 948 W per square metre; SARAH-3 against CAMS and the timing rule are in
+  `validation.json` and `timing.json`.
 
 ## Method
 
-- **Regions:** NESO's GSP region polygons `BICF_1` (series 28, 98 pixel centres inside) and `WALP_B`
-  (series 27, 104), the polygons of experiment 749. A 0.1-degree ring of pixels around each
-  polygon is stored for a sensitivity model.
-- **Target:** the cleaned GSP power in MW from experiment 740's `observed.parquet`, negative for
-  net export. A check before any fit confirms series 28's sign: mean midday power in summer must be
-  below its night value at both GSPs.
-- **Daylight:** half-hours whose midpoint solar elevation, from pvlib at the GSP's map point, is
-  above 0 degrees for fitting and above 10 degrees for the sunny strata.
-- **Satellite timing, checked before any fit on months before 2025-10:** the snapshot-to-half-hour
-  rule of experiment 744 (the snapshot stamped t stands for the half-hour ending t plus 30
-  minutes) is compared with two shifts by correlation with hourly CAMS at the two nearest grid
-  points and with PV_Live. The best rule is adopted and the choice is written down.
-- **Models.** Every model is `power = calendar and weather terms - sum of weight x sunshine`, with
-  non-negative weights, so net demand falls as sunshine rises. The calendar and weather terms are
-  intercepts by month-of-year and half-hour, a weekend flag, a level per season-year (1 November to
-  31 October), the ERA5 region-mean temperature (hinges at 5, 12, and 18 degrees Celsius) and wind
-  speed. Every sunshine model has its own slope per season-year, so capacity growth is in every
-  model and not only in the last:
-    - `era5`: ERA5 region-mean shortwave;
-    - `pixel`: SARAH-3 at the pixel nearest the GSP's map point; `centroid`: the pixel nearest the
-      region's centroid (the map point lies 16 km and 26 km from the centres);
-    - `area`: SARAH-3 averaged over the region's pixels;
-    - `map`: a weight per pixel, each pulled toward the area model's uniform weight by a ridge
-      penalty, so that `area` is the limit of a large penalty. The season-year factor is the area
-      model's slope for that year divided by its mean. The penalty is chosen from six values, a
-      factor of 10 apart, by six-fold validation inside the training months, each fold holding out
-      every sixth month (leave-one-season-year-out would leave a season-year's slope unfitted);
-      the chosen penalty is reported;
-    - `map_year`: a weight per pixel per season-year, each pulled toward the all-years map by a
-      second penalty;
-    - `map_ring`: `map` with the ring pixels included;
-    - `oracle`: PV_Live's GSP generation estimate with a slope per season-year.
-- **Rows:** every model is fitted and scored on the same rows, from 2024-01-01, where PV_Live
-  starts, to 2026-09-21: half-hours with a power reading, ERA5, every pixel, and PV_Live all
-  present. The counts per model and month are printed. A sensitivity fits the models that do not
-  need PV_Live from 2021-01-01.
-- **Hold-out:** each of the 12 scored months (2025-10 to 2026-09, the last ending on 2026-09-21) is
-  scored by a model fitted on every other month of the window, 3 days dropped each side. Future
-  months train past ones because no forecast is made, so the scores are interpolation. The fit
-  uses the cross-product matrices of each month, so a month is held out by subtraction.
-- **Strata, each a top decile over the scored daylight rows, set per GSP:** the primary
-  stratum is the top decile of the region-mean clear-sky index (region-mean SARAH-3 divided by
-  its envelope, the 98th percentile of the region mean at the same half-hour of the day within 15
-  days of the same day of the year, over all years, about 180 values; undefined below 20 W per
-  square metre). Two further strata test where a map could help: high spread of the clear-sky index
-  across pixels (broken cloud), and the top decile of ERA5's own region-mean clear-sky index, which
-  no SARAH-3 model reads. The old stratum is the top decile of PV_Live's load factor. The sunny
-  rows per month and stratum are printed.
-- **Metrics:** RMSE and MAE of the fitted mean in MW, MAE as a percentage of effective capacity (D6
-  384.3 MW, D1 170.9 MW), in each stratum and over all daylight half-hours. The fits are least
-  squares, so the MAE is of the fitted mean, not of a median. A clipping diagnostic compares
-  residuals against sunshine in the primary stratum, where the linear model is weakest.
-- **Is the map learnable?** Three checks. (a) A known-answer test: a synthetic target made of the
-  real residual of the `area` fit minus sunshine weighted by Renewable Energy Planning Database
-  solar capacity per pixel (public register on disk, installed capacity of operational solar sites
-  inside each region), refitted through the whole pipeline; the rank correlation of the
-  recovered weights with the planted map is reported, and the same test with a uniform planted
-  map shows how much structure the fit invents. (b) Stability: rank correlation of `map_year`'s
-  per-season-year maps, against a null of maps fitted on odd against even months of one
-  season-year. (c) Match to known farms: rank correlation of the real map, after one-pixel
-  smoothing, with register capacity per pixel, against a permutation null, plus the share of weight
-  in the ring. No NGED metered generator is marked or named.
-- **Intervals:** month-block bootstrap of paired differences, 12 blocks, pooled squared errors per
-  draw.
-- **Standing practices:** cleaned readings only. No forecast is made, so refit cadence,
-  origin-time weather, and the leaderboard do not apply. The data-validation checklist is run on the
-  SARAH-3 crop and the CAMS read, with a pass rule written before the check: correlation with CAMS
-  hourly at least 0.95 and mean difference within 15 W per square metre, else stop.
-- **Plain-terms summary** for the maintainer at the end of the write-up. The brief's "slow time
-  trend" is replaced by a slope per season-year in every model.
+- **Architecture:** each model is power = calendar and weather terms minus a sum of non-negative
+  weights times sunshine, fitted by penalised least squares on half-hours with the sun above the
+  horizon.
+- **Calendar and weather terms:** intercepts by month-of-year and half-hour, a weekend flag, a
+  level per season-year (1 November to 31 October), ERA5 region-mean temperature with hinges at
+  5, 12, and 18 degrees Celsius, and ERA5 region-mean wind speed (experiment 749's tables).
+- **Sunshine terms, each with a slope per season-year:** `none` (no sunshine); `era5` (ERA5
+  region-mean shortwave); `pixel` (SARAH-3 at the pixel nearest the GSP's map point); `centroid`
+  (the pixel nearest the region's centre); `area` (SARAH-3 averaged over the region's pixels);
+  `oracle` (PV_Live's GSP generation, known only after the event).
+- **Map models:** `map` has a weight per pixel scaled by the season-year factor of the `area` fit and
+  pulled toward the uniform weight by a ridge penalty, so `area` is its large-penalty limit;
+  `map_ring` adds the 0.1-degree ring of pixels outside the region; `map_year` has a weight per pixel
+  per season-year, pulled toward the all-years weights. The penalty is one of six values a factor of
+  10 apart, chosen by six-fold validation inside the training months, each fold holding out every
+  sixth month.
+- **Training regime:** all models are fitted on the same half-hours from 2024-01-01 (where PV_Live
+  starts) to 2026-09-21 with every input present: 23,693 rows at Bicker Fen and 24,601 at Walpole.
+  Each of the 12 months from 2025-10 to 2026-09 is held out in turn with 3 days dropped either side,
+  and the other months train the fit, past and future alike, so the scores are interpolation. A
+  sensitivity fits all models except `oracle` from 2021-01-01. The fits use CPU only.
+- **Satellite timing:** a SARAH-3 snapshot stamped t stands for the half-hour ending t plus 30
+  minutes (experiment 744's rule). On months before 2025-10 it had the highest correlation with
+  PV_Live (0.920 and 0.902) among shifts of plus or minus 2 half-hours, and with hourly CAMS.
+- **Measurement:** scored rows are the held-out half-hours. The strata are top deciles set per GSP
+  over the scored rows with the sun above 10 degrees: the clear-sky index of the region-mean
+  sunshine (its seasonal ceiling is the 98th percentile of the same half-hour within 15 days of the
+  day of year, over all years); the across-pixel spread of sunshine; ERA5's own clear-sky index; and
+  PV_Live's load factor, the old definition. The metrics are the RMSE and mean absolute error of the
+  fitted mean in MW, and the mean absolute error as a percentage of effective capacity (384.3 MW
+  at Walpole, 170.9 MW at Bicker Fen).
+- **Intervals:** the paired difference of pooled RMSE in 20,000 resamples of whole months, drawn
+  among the months that hold the stratum's rows. The verdict rule is in the front matter.
+- **Plan changes:** the satellite pixels replace CAMS pixels; the inner validation uses interleaved
+  months instead of season-years; empty months are not resampled.
+- **Reviews:** an Opus plan review, a Sonnet code review (one bug fixed in the `map_year`
+  penalty), an Opus results review, and a Sonnet prose review.
 
-## Limits
+## Plain-terms summary
 
-**Descriptive data look.** The fit is linear in sunshine, so inverter clipping and panel temperature
-are not modelled. The region polygons are approximate Thiessen polygons. The held-out month is
-fitted from neighbouring months, so the scores are interpolation, not forecast skill. Satellite
-parallax shifts a cloud's shadow by several kilometres from where the satellite places it, so the
-map is blurred by about a pixel.
+**Does the sunshine over the whole region explain the sunny half-hours better than one pixel?** Not
+reliably. In the sunniest tenth of half-hours the area average was 6% worse than one pixel at
+Bicker Fen and 7% better at Walpole, and both ranges include zero. Over all daylight half-hours the
+area average was 2% to 4% better.
+
+**Is a map of where the panels are learnable?** Not from two years of data. A map of known farm
+locations planted into the data was recovered only weakly, and the learned map gave no gain over the
+area average. The next step is a model of how solar output flattens at high sunshine, because that
+error, not the choice of pixels, dominates the sunny half-hours.
+
+## Files
+
+- `ml-experiments/00764-gsp-area-irradiance-map-data-look/e00764_common.py`: paths and the region
+  polygons.
+- `e00764_pixels.py`: cuts each region's SARAH-3 pixels out of the daily files (step 1).
+- `e00764_validate.py`: validates the pixel table and compares it with CAMS (step 2).
+- `e00764_tables.py`: builds each series' half-hourly table (step 3).
+- `e00764_timing.py`: chooses the half-hour timing rule (step 4).
+- `e00764_fit.py`: fits every model with each month held out (step 5).
+- `e00764_score.py`: scores by stratum with bootstrap intervals (step 6).
+- `e00764_repd.py`: the register's operational solar capacity per pixel (step 7).
+- `e00764_known.py`: the known-answer test (step 8); `e00764_checks.py`: map stability and the match
+  to the register (step 9); `e00764_figures.py`: the figures (step 10).
+- `data/ml-experiments/00764-gsp-area-irradiance-map-data-look/`: `pixels/sis.npz` (SARAH-3 pixels,
+  written), `tables/`, `fits/main/` and `fits/from2021/` (held-out fitted values, weights, and
+  `score.json`), `known_*.json`, `checks.json`, `validation.json`, and `timing.json`, all written
+  here. It reads the SARAH-3 files under `data/studies/downloads/observations/SARAH-3/SIS`, the
+  CAMS public points, experiment 740's cleaned GSP power, and experiment 749's ERA5 tables, NESO
+  region polygons, and PV_Live fetch.

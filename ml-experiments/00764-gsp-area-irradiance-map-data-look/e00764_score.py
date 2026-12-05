@@ -12,6 +12,9 @@ Strata, each over the scored rows with the sun above 10 degrees, set per GSP:
 - `sunny_era5`: the top decile of ERA5's region-mean clear-sky index;
 - `sunny_pvlive`: the top decile of PV_Live's load factor (generation over capacity).
 
+A stratum's bootstrap resamples only the months that hold at least one of its rows (the count is
+stored as `blocks_resampled`), because a draw of empty months has no error to pool.
+
 Contrasts are differences of RMSE (MW) between two models, with the pooled squared errors of the
 drawn months in each draw of a bootstrap over the 12 scored months, and also as a percentage of the
 second model's RMSE.
@@ -85,13 +88,15 @@ def score_series(*, series: int, tag: str) -> dict:
     models = [n[5:] for n in d.files if n.startswith("pred_")]
     cap = k.CAPACITY_MW[series]
     rng = np.random.default_rng(SEED)
-    draws = rng.integers(0, len(blocks), size=(N_RESAMPLES, len(blocks)))
     out: dict = {"capacity_mw": cap, "strata": {}}
     for name in STRATA:
         mask = masks[name]
         per: dict = {"rows": int(mask.sum()), "rows_per_month": {}, "models": {}, "contrasts": {}}
         for b in blocks:
             per["rows_per_month"][str(int(b))] = int(np.sum((group == b) & mask))
+        used = np.array([int(np.sum((group == b) & mask)) > 0 for b in blocks])
+        per["blocks_resampled"] = int(used.sum())
+        draws = rng.choice(np.where(used)[0], size=(N_RESAMPLES, int(used.sum())))
         sums: dict[str, tuple[np.ndarray, np.ndarray]] = {}
         for m in models:
             err = d[f"pred_{m}"] - d["y"]

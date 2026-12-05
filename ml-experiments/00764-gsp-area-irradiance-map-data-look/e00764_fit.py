@@ -118,13 +118,15 @@ def load_rows(
         [np.full(inside.shape[1] + ring.shape[1] + 3, 1e-3), [1e-3], [1e-2]]
     )
     w_all = w_all * scale
+    if not need_pvlive:
+        w_all[:, -1] = 0.0
     ok = (
         (time_end >= np.datetime64(start))
         & (z["elevation"] > 0)
         & np.isfinite(power)
         & np.isfinite(z["era5_temp"])
         & np.isfinite(z["era5_wind"])
-        & np.isfinite(w_all[:, : -1 if not need_pvlive else None]).all(axis=1)
+        & np.isfinite(w_all).all(axis=1)
     )
     idx = np.where(ok)[0]
     t = time_end[idx]
