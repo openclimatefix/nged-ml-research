@@ -358,12 +358,13 @@ origin, and a test proves each rule on the stored inputs.**
   read-outs first.
   The projection formula was corrected after the timing fold and before any main-run fit. The first
   formula multiplied each arm's seed-0 fit and predict time by 40, which counted the per-fit fixed
-  cost of building the fold's data (about 50 s in fit and 45 s in predict) once per seed, although
+  cost of building the fold's data once per seed, although
   one process fits and predicts all 5 seeds of an arm and fold and pays that cost once. The measured
   seed-0 times were 251 s (M0), 183 s (M1), 171 s (M2), and 160 s (M3), fit plus predict, and the
   first formula projected 9.7 hours. The corrected formula takes each arm's fixed cost from the smoke
   run's fit and predict lines, and counts it 8 times (once per fold) plus the marginal per-seed time
-  40 times.
+  40 times. Phase P3 also scored fold 2026-03 at seed 0, and nobody read those scores before the
+  correction.
 - **Slot.** Cores 16 to 23, one GPU process, `systemd-run --user --scope -p MemoryMax=16G -p
   MemorySwapMax=0 -p OOMPolicy=continue`, `taskset -c 16-23`, one BLAS thread, `.venv/bin/python`.
   The cap is set from the smoke run's measured peak.

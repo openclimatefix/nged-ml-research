@@ -495,8 +495,9 @@ def import_smoke_hours(*, smoke_log: Path, main_log: Path) -> int:
     """Copy the smoke run's `gpu` lines into the main time log, so the total counts them.
 
     Each copied line's phase gets the prefix `smoke:`, so that the timing projection, which looks
-    up the phases `<arm>-fit-<fold>` by name, never reads a one-pass smoke time. A line already in
-    the main log is not copied again.
+    up the phases `<arm>-fit-<fold>` by name, does not read these lines as timing-fold times. The
+    projection reads them only as the fixed cost of an arm. A line already in the main log is not
+    copied again.
 
     Args:
         smoke_log: The smoke root's `logs/phase_times.tsv`.
@@ -535,12 +536,12 @@ MARGINAL_FLOOR_SHARE: Final[float] = 0.2
 def timing_projection(*, path: Path | None = None) -> dict[str, float]:
     """Project the total GPU-process-hours from the timing fold's seed 0 lines of the time log.
 
-    A fit process builds the fold's data once (the fixed cost, about 50 s in fit and 45 s in
-    predict) and then fits or predicts every seed of one arm and fold. The timing fold's seed-0 time
-    therefore contains the fixed cost once, and phase A pays it once per arm and fold, not once per
+    A fit process builds the fold's data once (the fixed cost) and then fits or predicts every
+    seed of one arm and fold. The timing fold's seed-0 time therefore contains the fixed cost once, and phase A pays it once per arm and fold, not once per
     seed. The fixed cost `F` of an arm is the duration of the smoke run's `smoke:<arm>-fit-<fold>`
     and `smoke:<arm>-predict-<fold>` lines, which `import_smoke_hours` copies into the log. The
-    smoke passes run under 4 s of model work, so smoke time equals the fixed cost to within that.
+    smoke run's fixed cost understates the real one (the real fit also loads more rows), so the
+    projection errs on the high side.
     The marginal time `M` of an arm per seed is the timing fold's seed-0 fit and predict time minus
     `F`, and is never below `MARGINAL_FLOOR_SHARE` of the seed-0 time, which keeps the projection
     conservative.
