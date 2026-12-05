@@ -208,20 +208,26 @@ best_arm: >-
   +0.0047] against arm WC20, at the three metered wind farms. Solar: arm PM30 fails the pre-registered
   step gate; it scores 3.1032 points of daylight CRPS, -0.0110 [-0.0254, +0.0025] against arm C30.
 headline: >-
-  Wind: replacing the linear interpolation of each ensemble member's wind components by a PCHIP
-  curve through the stamps (arm WS20) left the overall CRPS unchanged, -0.0007 points of capacity
-  with a one-sided 95% interval of [-0.0059, +0.0047] against arm WC20 and a margin M of 0.03, and
-  passed the pre-registered corner gate and step check in all six band-and-regime cells, so the wind
-  verdict is `supported`. The corner excess of q50 at the 3-hourly stamps fell from 0.908 to 0.124
-  points of capacity. The wind result covers the three metered wind farms. Solar: rebuilding every
-  input with production's interpolation (arm PM30) changed the daylight CRPS by -0.0110 [-0.0254,
-  +0.0025] points of capacity against arm C30, so a loss of 0.03 or more is excluded. But the jumps
-  of PM30 at the window edges differ from those of experiment 742's arm IX refitted with 30 seeds
-  (IX30) by 0.32 to 0.44 points of capacity in the three 3-hourly cells (R_delta in the failing cells
-  is 0.316 to 0.414, and the largest edge mean 0.376 to 0.440), and PM30's own steps exceed IX30's in
-  those three cells. The difference fails the paired step gate, so the pre-registered solar verdict
-  is `refuted (a)`. The printed outcome of rules (c) to (e) alone, which is not the pre-registered
-  verdict, is `supported (e)`. The 20-seed forecast is the recommended size for all four arms by the
+  Solar: training the shipping solar network on production's smooth interpolation of the ECMWF ENS
+  weather, instead of holding the inputs flat inside each weather window (arm PM30 against arm C30),
+  cut the steps at the 3-hour window edges from 3.6 to 6.5 points of capacity down to 0.5 to 1.1 at
+  q05 and q50 (q95 shows no edge excess) and lost no skill: the daylight CRPS changed by -0.0110
+  [-0.0254, +0.0025] points of capacity, so a loss of 0.03 (the margin M) or more is excluded. The
+  pre-registered solar verdict stays `refuted (a)`, because the stricter step gate against
+  experiment 742's own smooth arm refitted with 30 seeds (IX30) failed in the three 3-hourly cells:
+  the jumps of PM30 differ from those of IX30 by 0.32 to 0.44 points of capacity (R_delta in the
+  failing cells is 0.316 to 0.414, and the largest edge mean 0.376 to 0.440), and PM30's own steps
+  exceed IX30's in those cells. Production's interpolation is therefore not quite as smooth as
+  experiment 742's, and part of the leftover comes from the training-row rule (the q05 3-hourly
+  edge gap of -0.440 splits into -0.335 for the interpolation rules and -0.105 for the daylight rule
+  that sets the training rows). The printed outcome of rules (c) to (e) alone, which is not the
+  pre-registered verdict, is `supported (e)`. Wind: replacing the linear interpolation of each
+  ensemble member's wind components by a PCHIP curve through the stamps (arm WS20) left the overall
+  CRPS unchanged, -0.0007 points of capacity with a one-sided 95% interval of [-0.0059, +0.0047]
+  against arm WC20 and a margin M of 0.03, and passed the pre-registered corner gate and step check
+  in all six band-and-regime cells, so the wind verdict is `supported`. The corner excess of q50 at
+  the 3-hourly stamps fell from 0.908 to 0.124 points of capacity. The wind result covers the three
+  metered wind farms. The 20-seed forecast is the recommended size for all four arms by the
   pre-registered seed-count rule, which rests on CRPS only.
 lessons: >-
   Production's own interpolation caused no measurable loss of skill in the solar forecast and
@@ -246,14 +252,17 @@ lessons: >-
   +0.0043 [+0.0019, +0.0067] for WS20, so 20 seeds improve the served forecast by a small,
   measurable amount.
 take_home_message: >-
-  Smoothing the wind forecast's weather input removes almost all of the forecast's corners at the
-  3-hour weather stamps, with no change in accuracy at the three metered wind farms, so that change
-  is a candidate for the next release (the audit found no change to a headline number). Feeding the
-  solar forecast production's own interpolated weather loses no accuracy either, but its jumps at the
-  window edges differ from those of experiment 742's smoother file by 0.32 to 0.44 points of
-  capacity in three 3-hourly cells, and it steps more than that file in those cells. It therefore
-  did not pass its smoothness rule, and experiment 742's file stays the smooth copy until the
-  maintainer decides. The solar and wind forecasts improve slightly up to 20 networks per forecast.
+  Training the shipping solar forecast on production's smooth weather interpolation, instead of
+  holding the weather flat inside each 3-hour window, cut the steps at the window edges from 3.6 to
+  6.5 down to 0.5 to 1.1 points of capacity and lost no accuracy. It still missed the stricter
+  smoothness rule set against experiment 742's own smooth file, by 0.32 to 0.44 points of capacity
+  in three 3-hourly cells, so production's interpolation is not quite as smooth as experiment 742's,
+  and part of the gap comes from which rows the network trains on. Smoothing the wind forecast's
+  weather input removes almost all of the corners at the 3-hour weather stamps, with no change in
+  accuracy at the three metered wind farms, so that change is a candidate for the next release (the
+  audit found no change to a headline number). Experiment 742's file stays the smooth copy of the
+  solar forecast until the maintainer decides. The solar and wind forecasts improve slightly up to 20
+  networks per forecast.
 advice:
   - >-
     Treat wind network S with each ensemble member's wind components interpolated by PCHIP through
@@ -292,14 +301,26 @@ production_status: candidate
 adopted_in: none
 ---
 
-**Status: finished.** **Smoothing the wind forecast's weather input removed almost all of the
-forecast's corners without changing its accuracy, but the solar forecast, rebuilt on production's
-own interpolated weather, still steps at the 3-hour window edges and did not pass its smoothness
-rule.** The pre-registered verdict is `supported` for the wind forecast and `refuted (a)` for the
-solar forecast. The experiment-wide `verdict: partly supported` in the front matter is a summary
-label outside the pre-registered per-technology mapping (solar `refuted (a)`, wind `supported
-(e)`). The front matter's `production_status: candidate` refers to the wind PCHIP change (arm
-WS20 with 20 seeds) only; the solar arm PM30 is not a candidate.
+**Status: finished.** **Training the shipping solar forecast on production's smooth interpolation of
+the weather, instead of holding the weather flat inside each 3-hour window, cut the steps at the
+window edges from 3.6 to 6.5 down to 0.5 to 1.1 points of capacity and lost no skill.** The
+daylight CRPS (continuous ranked probability score) of the production-interpolation arm PM30 minus
+that of the flat-hold arm C30 is -0.0110 [-0.0254, +0.0025] points of capacity, against a margin of
+0.03.
+
+**The pre-registered solar verdict stays `refuted (a)`, because production's interpolation is not
+quite as smooth as experiment 742's.** The stricter step gate compares PM30 with experiment 742's
+own smooth arm (IX30), and the gate failed in three 3-hourly cells by 0.32 to 0.44 points of
+capacity. Part of the leftover comes from the training-row rule: the audit splits the q05 3-hourly
+gap of -0.440 into -0.335 for the interpolation rules and -0.105 for the daylight rule, which sets
+which rows the network trains on.
+
+**For wind, smoothing the weather input passes every gate at the three metered wind farms.** The
+pre-registered verdict is `supported` for the wind forecast and `refuted (a)` for the solar
+forecast. The experiment-wide `verdict: partly supported` in the front matter is a summary label
+outside the pre-registered per-technology mapping (solar `refuted (a)`, wind `supported (e)`). The
+front matter's `production_status: candidate` refers to the wind PCHIP change (arm WS20 with 20
+seeds) only; the solar arm PM30 is not a candidate.
 
 We asked whether the forecasts that ship to production before mid-December read their weather
 forecast in a way that leaves no artificial jumps or bends. The weather forecast is the ensemble of
