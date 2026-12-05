@@ -181,6 +181,19 @@ forecast](https://openclimatefix.github.io/nged-substation-forecast/roadmap/stag
   751](../00751-gsp-ens-only-against-era5-cams-pretraining/result.md)) (exp 751; 2 supply points, 8
   selection months; provisional).
 
+- **At the two grid supply points, four versions of the axial-attention demand network (the MSA)
+  scored 0.0965 to 0.1036 points of CRPS worse than arm R at Bicker Fen, except M1 (trained on
+  injected level steps), which scored 0.1007 better; every 98.75% interval contains zero.** The
+  intervals are about 0.43 points on each side, above the 0.17-point porting threshold, so the year
+  could not show a gain worth porting ([experiment
+  756](../00756-gsp-msa-level-following-arms-part-1/result.md)) (exp 756; 2 supply points, 8
+  selection months, 5 seeds against arm R's 10; provisional).
+- **The MSA's median forecast jumps at each 12:00 UTC seam between lead days by 1.7 to 1.8 points of
+  capacity at Bicker Fen and 3.8 at Walpole, and arm R does not.** An MSA given a night-level input
+  (M2) or PV_Live history (M3) forecast within 0.22 and 0.015 points of the unchanged MSA at the
+  median ([experiment 756](../00756-gsp-msa-level-following-arms-part-1/result.md)) (exp 756; 2
+  supply points, 8 selection months; provisional).
+
 ## Superseded positions
 
 - **A 14-day error correction on a frozen model is no longer the default for Primary demand.** The
@@ -233,4 +246,4 @@ releases](https://openclimatefix.github.io/nged-substation-forecast/live_service
   Primary scores near 5 and the 5-Primary scores near 2.7 come from different rows ([row sets and
   scoring](row-sets-and-scoring.md)) (docs).
 
-Last checked against experiment 710.
+Last checked against experiment 756.

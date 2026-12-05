@@ -12,7 +12,7 @@ their difference, which must be exactly zero before the onset. It writes SVG fil
   target row of lead day 1), both series, both signs, onsets at mid-day and in the newest history
   row, small (at most 10% of capacity) and large (at least 20%) depths;
 - `gallery_draws.svg`: the drawn depths, the onset ages, and the injected share per pass;
-- `gallery_night_levels.svg`: each series' real night level from 2024 to 2026 with the detected
+- `gallery_night_levels.svg`: each series' real night level from 2024 to June 2026 with the detected
   onsets marked.
 
 The gallery reads the real data through experiment 756's adapter and writes nothing but figures.
@@ -22,7 +22,7 @@ by eye.
 
 import argparse
 import dataclasses
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any, Final
 
@@ -46,6 +46,8 @@ NEWEST_ROW_START: Final[int] = (level.N_ROWS - 1) * level.N_COLS
 PANEL_HEIGHT_PX: Final[int] = 110
 DIFFERENCE_HEIGHT_PX: Final[int] = 50
 NIGHT_LEVEL_START: Final[str] = "2024-01-01"
+END_DATE: Final[date] = date(2026, 7, 1)
+"""The night-level chart stops here, the end of the selection months."""
 
 
 @dataclasses.dataclass(frozen=True)
@@ -346,6 +348,7 @@ def draws_chart(
                 "age:Q",
                 bin=alt.Bin(step=1),
                 title="Onset age (days before the origin day's 12:00 UTC)",
+                axis=alt.Axis(format="d", tickMinStep=1),
             ),
             y=alt.Y("count():Q", title="Injected samples"),
         )
@@ -398,10 +401,10 @@ def night_levels_chart(
     """
     panels = []
     for series in mine.SERIES:
-        frame = levels[series].drop_nulls("level")
+        frame = levels[series].drop_nulls("level").filter(pl.col("date") < END_DATE)
         line = (
             alt.Chart(frame)  # ty: ignore[unresolved-attribute]
-            .mark_line(strokeWidth=0.9, color=plots.ocf_theme.DATA_BLUE, aria=False)
+            .mark_line(strokeWidth=0.9, color=plots.READINGS_COLOUR, aria=False)
             .encode(
                 x=alt.X(
                     "date:T", title=None, axis=alt.Axis(format="%b %Y", labelAngle=0, tickCount=7)
@@ -411,7 +414,9 @@ def night_levels_chart(
                 ),
             )
         )
-        marks = onsets.filter(pl.col("time_series_id") == series).with_columns(
+        marks = onsets.filter(
+            pl.col("time_series_id") == series, pl.col("onset_date") < END_DATE
+        ).with_columns(
             sign_text=pl.when(pl.col("sign") > 0).then(pl.lit("Rise")).otherwise(pl.lit("Fall"))
         )
         layers = [line]
@@ -425,7 +430,7 @@ def night_levels_chart(
                         "sign_text:N",
                         scale=alt.Scale(
                             domain=["Rise", "Fall"],
-                            range=[plots.ocf_theme.BRAND_ORANGE, plots.ocf_theme.DATA_PURPLE],
+                            range=[plots.ocf_theme.BRAND_ORANGE, plots.ocf_theme.DATA_SKY],
                         ),
                         title="Detected onset",
                         legend=alt.Legend(orient="top"),
@@ -443,7 +448,7 @@ def night_levels_chart(
             sub=(
                 "Night level: the mean cleaned reading over the 10 half-hours ending 22:30 to 03:00 UTC, as a "
                 "% of effective capacity. A rule (a change of at least 8% of capacity between the 7 days "
-                "before and the 7 days after a day) marks onsets. It runs only 2025-10 to 2026-07 and 2026-09 to 2026-11."
+                "before and the 7 days after a day) marks onsets. Dates before 2026-07-01 only."
             ),
         )
     )

@@ -33,6 +33,7 @@ carry calendar dates.
 
 import argparse
 import json
+import re
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Final
@@ -480,7 +481,7 @@ def onset_dates(*, series: int) -> list[date]:
     if not frame.height:
         return []
     keep = frame.filter(
-        pl.col("onset_date") >= date(2025, 11, 1), pl.col("onset_date") < date(2026, 6, 10)
+        pl.col("onset_date") >= date(2025, 11, 1), pl.col("onset_date") < date(2026, 7, 1)
     )
     return sorted(set(keep["onset_date"].to_list()))
 
@@ -519,7 +520,8 @@ def level_shift_figures(*, truth: pl.DataFrame, best: str, out: Path) -> None:
                         sub=(
                             "Black: cleaned readings. Coloured: the medians of lead day 1 (solid) and lead day 7 "
                             "(dashed) of consecutive origins, joined end to end; M-arm medians average 5 seeds, "
-                            "arm R's 10. Dashed grey rule: the onset day, from a hindsight rule applied to the readings."
+                            "arm R's 10. Dashed grey rule: the onset day, from a hindsight rule applied to the readings. "
+                            "Every onset from 2025-11-01 to 2026-06-30 is shown."
                         ),
                     )
                 ),
@@ -533,6 +535,28 @@ def level_shift_figures(*, truth: pl.DataFrame, best: str, out: Path) -> None:
 
 
 # --- attention --------------------------------------------------------------------------------------
+
+
+def case_label(*, case: str) -> str:
+    """Return a readable label for a stored case key such as `onset20458_plus3`, with the onset's date."""
+    match = re.fullmatch(r"onset(\d+)_plus(\d+)", case)
+    if match is None:
+        msg = f"unexpected attention case {case!r}"
+        raise ValueError(msg)
+    onset = date(1970, 1, 1) + timedelta(days=int(match[1]))
+    return f"Onset {onset:%d %b %Y}, origin +{match[2]} d"
+
+
+def case_order(*, frame: pl.DataFrame) -> list[str]:
+    """Return the case labels of a frame in time order: by onset date, then by days after the onset."""
+    labels = frame["case"].unique().to_list()
+    return sorted(
+        labels,
+        key=lambda label: (
+            datetime.strptime(label.split(",")[0].removeprefix("Onset "), "%d %b %Y"),  # noqa: DTZ007
+            int(label.rsplit("+", maxsplit=1)[1].split()[0]),
+        ),
+    )
 
 
 def attention_frames(*, series: int) -> tuple[pl.DataFrame, pl.DataFrame]:
@@ -561,7 +585,7 @@ def attention_frames(*, series: int) -> tuple[pl.DataFrame, pl.DataFrame]:
                 key = f"{series}__{case}"
                 a = arrays[f"{key}__across"].mean(axis=0)  # (heads, 15)
                 alpha = arrays[f"{key}__alpha"].sum(axis=1)  # (14,)
-                name = f"{fold}: {case.replace('_plus', ' + ').replace('onset', 'onset day ')}"
+                name = case_label(case=case)
                 across.extend(
                     {"arm": arm, "case": name, "head": f"head {h + 1}", "age": 0 if s == 0 else s + 1, "weight": float(a[h, s])}
                     for h in range(a.shape[0]) for s in range(a.shape[1])
@@ -580,67 +604,70 @@ def heat_scale() -> alt.Scale:
 
 def attention_across_chart(*, across: pl.DataFrame, series: int) -> alt.TopLevelMixin:
     """Return the across-day attention heat maps, a row per case and a column per arm."""
+    mean = across.group_by("arm", "case", "age").agg(pl.col("weight").mean())
+    order = case_order(frame=mean)
     chart = (
-        alt.Chart(across)  # ty: ignore[unresolved-attribute]
+        alt.Chart(mean)  # ty: ignore[unresolved-attribute]
         .mark_rect(aria=False)
         .encode(
             x=alt.X(
                 "age:O",
-                title="Slot: 0 is the target day's own row, 2 to 15 are history days (age in days)",
-                axis=alt.Axis(labelAngle=0),
+                title="Slot",
+                axis=alt.Axis(labelAngle=0, values=[0, 2, 4, 6, 8, 10, 12, 14]),
             ),
-            y=alt.Y("head:N", title=None),
+            y=alt.Y("case:N", title=None, sort=order, axis=alt.Axis(labelLimit=0)),
             color=alt.Color(
                 "weight:Q",
                 scale=heat_scale(),
                 title="Attention weight",
-                legend=alt.Legend(orient="top"),
+                legend=alt.Legend(orient="top", titleLimit=0, gradientLength=200),
             ),
         )
-        .properties(width=(plots.PLOT_WIDTH - 170) // 3, height=60)
-        .facet(
-            column=alt.Column("arm:N", title=None, sort=list(mine.ATTENTION_ARMS)),
-            row=alt.Row(
-                "case:N",
-                title=None,
-                header=alt.Header(labelAngle=0, labelAlign="left", labelLimit=0),
-            ),
-        )
+        .properties(width=(plots.PLOT_WIDTH - 190) // 3, height=14 * len(order))
+        .facet(column=alt.Column("arm:N", title=None, sort=list(mine.ATTENTION_ARMS)))
     )
     return chart.properties(
         title=plots.title(
             main=f"{plots.SERIES_LABEL[series]}: where the last attention block looks across days",
-            sub="Mean over the 48 target half-hours of lead day 1, seed 0. Cases: a quiet origin and origins 1, 3, and 7 days after each detected onset.",
+            sub=(
+                "Rows: origins 1, 3, and 7 days after each detected level-shift onset (no quiet origin is stored). "
+                "Slot 0 is the target day's own row; slots 2 to 15 are history days, newest first, so the slot "
+                "is the age in days. Mean over the 4 heads and the 48 target half-hours of lead day 1, seed 0."
+            ),
         )
     )
 
 
 def attention_readout_chart(*, readout: pl.DataFrame, series: int) -> alt.TopLevelMixin:
     """Return the read-out weights over the 14 history ages, a row per case and a column per arm."""
+    order = case_order(frame=readout)
     chart = (
         alt.Chart(readout)  # ty: ignore[unresolved-attribute]
         .mark_rect(aria=False)
         .encode(
             x=alt.X(
                 "age:O",
-                title="History age (days before the origin day)",
-                axis=alt.Axis(labelAngle=0),
+                title="History age (days)",
+                axis=alt.Axis(labelAngle=0, values=[2, 4, 6, 8, 10, 12, 14]),
             ),
-            y=alt.Y("case:N", title=None, axis=alt.Axis(labelLimit=0)),
+            y=alt.Y("case:N", title=None, sort=order, axis=alt.Axis(labelLimit=0)),
             color=alt.Color(
                 "weight:Q",
                 scale=heat_scale(),
-                title="Read-out weight (sum over the day's half-hours)",
-                legend=alt.Legend(orient="top"),
+                title="Read-out weight",
+                legend=alt.Legend(orient="top", titleLimit=0, gradientLength=200),
             ),
         )
-        .properties(width=(plots.PLOT_WIDTH - 200) // 3, height=120)
+        .properties(width=(plots.PLOT_WIDTH - 190) // 3, height=14 * len(order))
         .facet(column=alt.Column("arm:N", title=None, sort=list(mine.ATTENTION_ARMS)))
     )
     return chart.properties(
         title=plots.title(
             main=f"{plots.SERIES_LABEL[series]}: how the read-out weights the 14 history days",
-            sub="Weights of the same-half-hour read-out for lead day 1, seed 0; each column of the history sums over the 48 half-hours.",
+            sub=(
+                "Rows: origins 1, 3, and 7 days after each detected level-shift onset. Weight of the "
+                "same-half-hour read-out for lead day 1, seed 0, summed over the 48 half-hours."
+            ),
         )
     )
 
@@ -804,7 +831,7 @@ def seam_zoom_chart(*, series: int, origin: datetime) -> alt.TopLevelMixin:
     domain = [plots.SYSTEM_LABEL[s] for s in SYSTEMS]
     chart = (
         alt.Chart(pl.concat(rows))  # ty: ignore[unresolved-attribute]
-        .mark_line(point=True, strokeWidth=1.2, aria=False)
+        .mark_line(point=alt.OverlayMarkDef(size=45, filled=True), strokeWidth=1.2, aria=False)
         .encode(
             x=alt.X(
                 "valid_time:T",
@@ -812,7 +839,7 @@ def seam_zoom_chart(*, series: int, origin: datetime) -> alt.TopLevelMixin:
                 axis=alt.Axis(format="%d %b %H:%M", tickCount=7, labelAngle=0),
             ),
             y=alt.Y("q50:Q", title="Median (% of capacity)", scale=alt.Scale(zero=False)),
-            color=plots.system_colour(domain=domain),
+            **plots.system_marks(domain=domain),
         )
     )
     rule = (
@@ -825,7 +852,7 @@ def seam_zoom_chart(*, series: int, origin: datetime) -> alt.TopLevelMixin:
         height=190,
         title=plots.title(
             main=f"{plots.SERIES_LABEL[series]}: medians within {SEAM_HOURS} hours of the first 12:00 UTC seam, origin {origin:%d %B %Y}",
-            sub="Dashed grey rule: the seam between lead day 1 and lead day 2.",
+            sub="Dashed grey rule: the seam between lead day 1 and lead day 2. M3 is drawn dashed on top, so that it shows where it coincides with M0.",
         ),
     )
 
@@ -946,24 +973,30 @@ def follow_chart(*, follow: pl.DataFrame) -> alt.TopLevelMixin:
         )
     )
     domain = [plots.SYSTEM_LABEL[s] for s in mine.ARMS]
+    persistent = sorted(
+        data.filter(pl.col("kind") != "temporary")["condition"].unique().to_list(),
+        key=lambda text: int(text.split("from ")[1].split(" days")[0]),
+    )
+    conditions = [*persistent, "Temporary move (ideal 0)"]
     panels = []
     for series in sorted(data["series"].unique().to_list()):
         panels.append(  # noqa: PERF401
             alt.Chart(data.filter(pl.col("series") == series))  # ty: ignore[unresolved-attribute]
-            .mark_line(point=True, strokeWidth=1.2, aria=False)
+            .mark_line(point=alt.OverlayMarkDef(size=45, filled=True), strokeWidth=1.2, aria=False)
             .encode(
                 x=alt.X("lead_day:Q", title="Lead day", axis=alt.Axis(tickMinStep=1, format="d")),
                 y=alt.Y("follow_share:Q", title="Share followed"),
-                color=plots.system_colour(domain=domain),
+                **plots.system_marks(domain=domain),
             )
-            .properties(width=(plots.PLOT_WIDTH - 40) // 2, height=100, title=series)
-            .facet(facet=alt.Facet("condition:N", title=None), columns=2)
+            .properties(width=(plots.PLOT_WIDTH - 40) // 2, height=100)
+            .facet(facet=alt.Facet("condition:N", title=None, sort=conditions), columns=2)
+            .properties(title=series)
         )
     chart = alt.vconcat(*panels, spacing=24)  # ty: ignore[invalid-argument-type]
     return chart.properties(
         title=plots.title(
             main="Follow share on injected level steps of 10% of capacity",
-            sub="Folds 2026-01 and 2026-06, seeds 0 and 1, plus and minus signs averaged. Arm R is not run on the bank.",
+            sub="Folds 2026-01 and 2026-06, seeds 0 and 1, plus and minus signs averaged. Arm R is not run on the bank. M3 is drawn dashed on top, so that it shows where it coincides with M0.",
         )
     )
 

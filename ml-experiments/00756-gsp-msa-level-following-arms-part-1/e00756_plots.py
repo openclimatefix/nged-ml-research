@@ -2,8 +2,8 @@
 
 The grid supply points (series 28, Bicker Fen 132kV, and series 27, Walpole 132kV) are substations,
 not metered generators, and PV_Live is public, so the charts name the series and may carry calendar
-dates. Colours come from `plotting.ocf_theme`: the main data colours only, one per arm, arm R in
-neutral grey, and the readings in near-black.
+dates. Colours come from `plotting.ocf_theme`: the main data colours only, one per system, arm R in
+Data Sky, and the readings in near-black.
 """
 
 import subprocess
@@ -26,7 +26,7 @@ SERIES_LABEL: Final[dict[int, str]] = {
     27: "Series 27 (Walpole 132kV)",
 }
 SYSTEM_COLOUR: Final[dict[str, str]] = {
-    "Arm R (production)": "#666666",
+    "Arm R (production)": ocf_theme.DATA_SKY,
     "M0 (axial attention)": ocf_theme.DATA_BLUE,
     "M1 (injected steps)": ocf_theme.BRAND_ORANGE,
     "M2 (night-level input)": ocf_theme.DATA_PURPLE,
@@ -68,6 +68,46 @@ def system_colour(*, domain: list[str]) -> alt.Color:
         title=None,
         legend=alt.Legend(orient="top", columns=3, labelLimit=0),
     )
+
+
+SYSTEM_SHAPE: Final[dict[str, str]] = {
+    "Arm R (production)": "square",
+    "M0 (axial attention)": "circle",
+    "M1 (injected steps)": "diamond",
+    "M2 (night-level input)": "triangle-up",
+    "M3 (PV_Live channel)": "cross",
+}
+"""Point shape per system, a backup to the colour."""
+SYSTEM_DASH: Final[dict[str, list[int]]] = {
+    "Arm R (production)": [1, 0],
+    "M0 (axial attention)": [1, 0],
+    "M1 (injected steps)": [1, 0],
+    "M2 (night-level input)": [1, 0],
+    "M3 (PV_Live channel)": [6, 3],
+}
+"""Line dash per system: M3 is dashed so that it stays visible where it overlies M0."""
+
+
+def system_marks(*, domain: list[str]) -> dict[str, alt.Color | alt.Shape | alt.StrokeDash]:
+    """Return the colour, shape, and dash encodings of systems, in one legend above the plot."""
+    legend = alt.Legend(orient="top", columns=3, labelLimit=0, title=None)
+    return {
+        "color": alt.Color(
+            "system:N",
+            scale=alt.Scale(domain=domain, range=[SYSTEM_COLOUR[d] for d in domain]),
+            legend=legend,
+        ),
+        "shape": alt.Shape(
+            "system:N",
+            scale=alt.Scale(domain=domain, range=[SYSTEM_SHAPE[d] for d in domain]),
+            legend=legend,
+        ),
+        "strokeDash": alt.StrokeDash(
+            "system:N",
+            scale=alt.Scale(domain=domain, range=[SYSTEM_DASH[d] for d in domain]),
+            legend=legend,
+        ),
+    }
 
 
 def docs_dir() -> Path:
