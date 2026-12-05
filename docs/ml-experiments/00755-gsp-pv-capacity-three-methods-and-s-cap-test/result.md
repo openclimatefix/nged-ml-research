@@ -38,15 +38,17 @@ decision_rule: >-
   at series 28, leads above 0 and up to 120 hours, valid times before 2026-07-01 (8 origin-month
   blocks): CP (surrogate probe), CV (convex fit), CL (PV_Live). The interval is the point plus or
   minus 2.394 times the square root of the data variance (a month-block bootstrap, 20,000
-  resamples) plus the seed variance (delete-one-seed jackknife of each arm), a 98.33% interval
-  (Bonferroni over 3). A path that fails the recovery gate leaves the set, and z is reset before
+  resamples) plus the seed variance (delete-one-seed jackknife of the contrast itself, leaving seed i
+  out of both arms, because the arms share seeds and pre-trained weights), a 98.33% interval
+  (Bonferroni over 3), reported beside a t interval with 7 degrees of freedom over the 8 blocks. A path that fails the recovery gate leaves the set, and z is reset before
   any fit. Per contrast, supported if the upper bound is below 0 and at least 7 of 10 seed pairs
   are below 0, refuted if the lower bound is at or above 0, inconclusive otherwise. The size
   prediction is met if any path's upper bound is at or below -0.05 and failed if every path's lower
-  bound is above -0.05. The experiment is supported if CP or CV is supported and meets the size,
-  small gain if CP or CV is supported without it, partly supported if only CL is supported (PV_Live
+  bound is above -0.05. The experiment is supported if CP or CV is supported and the same path meets
+  the size, small gain if CP or CV is supported without it, partly supported if only CL is supported (PV_Live
   looks ahead, because the download holds its latest revision), refuted if every entering contrast
-  is refuted, and inconclusive otherwise. No seeds are added after the scores are read. A path that
+  is refuted or, with no contrast supported, every lower bound is above -0.05, and inconclusive
+  otherwise. No seeds are added after the scores are read. A path that
   would add a model and a data feed to production needs a gain of 0.05 points, which is the
   threshold, because the paths add a pipeline step.
 benchmark: >-
@@ -85,16 +87,23 @@ adopted_in: none
 - The S-cap column is arm S's two solar columns multiplied by r = C(origin) / C(refit), so r is 1 on
   every test row, and the pre-trained arm S networks are reused unchanged. S-cap acts in step 2 and
   fine-tuning only.
-- Recovery is measured by injecting farms A, B, C, and F at 20 and 40 MW into series 27 and 28
-  (season-years 2023/24 and 2024/25), with a profile placebo. A path enters S-cap only if its median
-  recovery is 0.40 to 1.60, its farm spread is under 2.0, and its placebo 95th percentile is under
-  0.40.
+- Recovery is measured by injecting four metered farms at 20 and 40 MW into series 27 and 28
+  (season-years 2023/24 and 2024/25), with a profile placebo. The recovery divisor cancels in the
+  ratio r, so a path enters S-cap on its farm spread (under 2.0) and its placebo 95th percentile
+  (under 0.40) only; the median recovery band of 0.40 to 1.60 applies to the agreement table. The
+  page publishes scalar recoveries only: any series from an injected run would expose the farm.
+
+## Required cross-check
+
+A CPU probe of experiment 750's stored fine-tuned arm R networks with the power lags marked
+missing, at the 12 refits, gives a lag-free capacity level per refit beside the surrogate. It is
+the only check on the probe method the brief named, so it is required.
 
 ## Compute and stop rules
 
 - About 2.1 GPU-process-hours (smoke, a gate that reproduces arm S seed 0, three arms at about 0.6
-  each); an optional placebo arm (PV_Live path shifted 12 months) runs only if the total is at or
-  under 2.4 after the third arm. Stop at 4.0 and ask the manager. Cores 8 to 15, one GPU process,
+  each); a mandatory stale-path arm (PV_Live path lagged 12 months, which is information known at the
+  origin) adds about 0.6, for about 2.7 in total. Stop at 4.0 and ask the manager. Cores 8 to 15, one GPU process,
   under 6 GB on disk.
 - Stop if the gate fails 1e-3 of capacity against experiment 753's arm S seed 0, if any guard test
   fails, or if any fit's loss is NaN.
