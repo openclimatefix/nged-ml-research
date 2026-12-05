@@ -170,6 +170,10 @@ ENS_GAP_DAYS: Final[tuple[tuple[str, str], ...]] = (
     ("2025-08-18", "2025-09-18"),
 )  # fmt: skip
 """The inclusive UTC day ranges for which series 28's stored ENS table has no rows (see `MAX_FALLBACK_SHARE`)."""
+ENS_GAP_DAYS_BY_SERIES: Final[dict[int, tuple[tuple[str, str], ...]]] = {
+    28: ENS_GAP_DAYS, 27: (("2025-07-01", "2025-07-02"),),
+}  # fmt: skip
+"""The inclusive UTC day ranges with a missing ENS half-hour, per series, for the days wholly inside the stage 2 window."""
 SENSITIVITY_HISTORY_DAYS: Final[int] = 15
 """The sensitivity reading's history window: the union of ages 1 to 15, so every arm drops the same origins."""
 

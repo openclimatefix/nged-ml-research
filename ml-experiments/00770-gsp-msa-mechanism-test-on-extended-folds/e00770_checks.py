@@ -20,7 +20,7 @@ import argparse
 import json
 import os
 import sys
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Final
 
@@ -233,11 +233,95 @@ def fallback_shares(
     }  # fmt: skip
 
 
+def scored_pass(*, fold: str, device: str, fresh: bool, out: Path) -> None:
+    """Count the fallback cells at the scored origins of one fold and write them to `out` (own process).
+
+    The training pass and this pass need different closures (the train phase hides power), and
+    `k740.install_arm` may run once per process, so `ens_fallback` runs this pass in a child
+    process through the hidden subcommand `ens-scored`.
+    """
+    import e00713_layout as lay  # ty: ignore[unresolved-import]
+    import e00770_inputs as inputs
+
+    _pipe, data = with_fold(fold=fold, phase="predict", device=device, fresh=fresh)
+    first_age = mine.FRESH_FIRST_AGE if fresh else mine.DEFAULT_FIRST_AGE
+    table = inputs.cell_sources(rule_name="L", first_age=first_age)
+    wanted = table[..., : inputs.N_ENS_COLUMNS] == 2  # experiment 725's SRC_ENS
+    scored_c = np.asarray(data.test_origin_idx) + lay.NATIVE_OFFSET_STEPS
+    shares = fallback_shares(
+        found=data.ens_found, c_all=scored_c, wanted=wanted, first_age=first_age
+    )
+    out.write_text(json.dumps(shares))
+
+
+def run_scored_pass(*, fold: str, device: str, fresh: bool) -> dict[str, Any]:
+    """Run `scored_pass` in a child process and return its shares."""
+    import subprocess
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as folder:
+        out = Path(folder) / "scored.json"
+        command = [
+            sys.executable, str(Path(__file__).resolve()), "ens-scored", "--fold", fold,
+            "--device", device, "--out", str(out),
+        ]  # fmt: skip
+        if fresh:
+            command.append("--fresh")
+        subprocess.run(command, check=True)
+        return json.loads(out.read_text())
+
+
+def day_set(*, ranges: tuple[tuple[str, str], ...]) -> set[str]:
+    """Return the ISO dates of inclusive date ranges."""
+    days: set[str] = set()
+    for first, last in ranges:
+        day = datetime.fromisoformat(first).date()
+        end = datetime.fromisoformat(last).date()
+        while day <= end:
+            days.add(day.isoformat())
+            day += timedelta(days=1)
+    return days
+
+
+def ens_gap_day_findings(*, found: np.ndarray, lo: int, cut: int) -> dict[str, Any]:
+    """Compare the days with a missing ENS row in the stage 2 window with the disclosed gap days.
+
+    Args:
+        found: Shape (series, grid); whether each half-hour has its stored ENS row.
+        lo: The first grid index of the window.
+        cut: The first grid index after the window.
+
+    Returns:
+        Per series, the observed days (those wholly inside the window with a half-hour missing),
+        the expected days (the disclosed ranges inside the window), and whether they are equal.
+    """
+    first_day = -(-lo // DAY_STEPS)
+    last_day = cut // DAY_STEPS  # exclusive
+    start = datetime.fromtimestamp(GRID_START_US / 1e6, tz=UTC).date()
+    window_days = {(start + timedelta(days=d)).isoformat(): d for d in range(first_day, last_day)}
+    out: dict[str, Any] = {}
+    for row, series in enumerate(mine.SERIES):
+        observed = {
+            iso
+            for iso, d in window_days.items()
+            if not bool(found[row, d * DAY_STEPS : (d + 1) * DAY_STEPS].all())
+        }
+        ranges = mine.ENS_GAP_DAYS_BY_SERIES.get(series, ())
+        expected = day_set(ranges=ranges) & set(window_days)
+        out[str(series)] = {
+            "observed": sorted(observed), "expected": sorted(expected),
+            "match": observed == expected,
+        }  # fmt: skip
+    return out
+
+
 def ens_fallback(*, fold: str, device: str, fresh: bool) -> None:
     """Count the history cells that fall back from ENS to analysis weather, in training and at scored origins.
 
     The limit `MAX_FALLBACK_SHARE` gates the training-window share, pooled and for each series
-    alone. The scored-origin share is recorded and printed without a gate.
+    alone. The scored-origin share is recorded and printed without a gate; it is counted in a
+    child process, because one process can install arm R once. The days with a missing ENS row
+    in the training window must equal the disclosed gap days, per series.
     """
     import e00713_layout as lay  # ty: ignore[unresolved-import]
     import e00770_inputs as inputs
@@ -256,12 +340,10 @@ def ens_fallback(*, fold: str, device: str, fresh: bool) -> None:
     }  # fmt: skip
     train = fallback_shares(found=data.ens_found, c_all=c_all, wanted=wanted, first_age=first_age)
     out.update(train)
+    gaps = ens_gap_day_findings(found=data.ens_found, lo=lo, cut=cut)
+    out["ens_gap_days"] = gaps
     del data
-    _pipe, test_data = with_fold(fold=fold, phase="predict", device=device, fresh=fresh)
-    scored_c = np.asarray(test_data.test_origin_idx) + lay.NATIVE_OFFSET_STEPS
-    scored = fallback_shares(
-        found=test_data.ens_found, c_all=scored_c, wanted=wanted, first_age=first_age
-    )
+    scored = run_scored_pass(fold=fold, device=device, fresh=fresh)
     out["scored"] = scored
     suffix = " (fresh)" if fresh else ""
     for label, part in (("training", train), ("scored origins", scored)):
@@ -274,6 +356,12 @@ def ens_fallback(*, fold: str, device: str, fresh: bool) -> None:
     write_check(name=f"ens_fallback_{fold}{'_fresh' if fresh else ''}", record=out)
     for message in fallback_failures(fold=fold, training=train):
         fail(message=message)
+    for series, found_gaps in gaps.items():
+        if not found_gaps["match"]:
+            fail(
+                message=f"{fold}: series {series} has ENS rows missing on days {found_gaps['observed']},"
+                f" not the disclosed gap days {found_gaps['expected']}"
+            )
 
 
 def fallback_failures(*, fold: str, training: dict[str, Any]) -> list[str]:
@@ -841,13 +929,17 @@ def main() -> None:
         "command",
         choices=(
             "inputs", "adapter", "origin", "poison", "poison-train", "hidden-power",
-            "hidden-compare", "synthetic", "ens-fallback", "storage",
+            "hidden-compare", "synthetic", "ens-fallback", "ens-scored", "storage",
         ),
     )  # fmt: skip
     parser.add_argument("--fold", default=mine.TIMING_FOLD)
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--fresh", action="store_true")
+    parser.add_argument("--out", type=Path, default=None)
     args = parser.parse_args()
+    if args.command == "ens-scored":
+        scored_pass(fold=args.fold, device=args.device, fresh=args.fresh, out=args.out)
+        return
     table = {
         "inputs": inputs_check,
         "storage": storage,

@@ -13,7 +13,7 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, Final
+from typing import Any, ClassVar, Final
 
 HERE = Path(__file__).resolve().parent
 # pytest leaves the experiment folders off `sys.path`: add this folder and every earlier one.
@@ -1218,3 +1218,119 @@ def test_sensitivity_reading_drops_origins_that_touch_an_ens_gap_day(
     assert seen == [6, 6, 6]
     assert reading["origins_dropped_rows"] == 8
     assert "SENSITIVITY READING" in "\n".join(report.sensitivity_lines(reading=reading))
+
+
+def test_ens_fallback_installs_arm_r_once_per_process(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`ens_fallback` builds one closure in its own process and counts the scored origins in a child."""
+    import e00770_checks as checks
+
+    calls: list[str] = []
+
+    class Data:
+        cutoff_idx = 48 * 1000
+        dropped_per_fold: ClassVar[dict[str, int]] = {}
+        ens_found = np.ones((2, 48 * 1100), dtype=bool)
+
+    monkeypatch.setattr(mine, "DATA_DIR", tmp_path)
+    (tmp_path / "checks").mkdir()
+    monkeypatch.setattr(
+        checks, "with_fold", lambda **kwargs: (calls.append(kwargs["phase"]), (None, Data()))[1]
+    )
+    children: list[list[str]] = []
+    share = {
+        "origins": 1, "wanted_cells": 1, "fallback_cells": 0, "share": 0.0,
+        "per_series": {"28": {"share": 0.0}, "27": {"share": 0.0}},
+    }  # fmt: skip
+    monkeypatch.setattr(
+        checks, "run_scored_pass", lambda **kwargs: children.append(list(kwargs)) or share
+    )
+    monkeypatch.setattr(
+        checks, "ens_gap_day_findings", lambda **_: {"28": {"match": True}, "27": {"match": True}}
+    )
+    checks.ens_fallback(fold="2024-11", device="cpu", fresh=False)
+    assert calls == ["train"]
+    assert len(children) == 1
+
+
+def test_no_check_builds_two_closures_in_one_process() -> None:
+    """Each function of `e00770_checks.py` calls `with_fold` at most once (arm R installs once per process)."""
+    import ast
+
+    path = Path(__file__).parent / "e00770_checks.py"
+    tree = ast.parse(path.read_text())
+    for node in ast.walk(tree):
+        if isinstance(node, ast.FunctionDef):
+            calls = [
+                n
+                for n in ast.walk(node)
+                if isinstance(n, ast.Call)
+                and isinstance(n.func, ast.Name)
+                and n.func.id == "with_fold"
+            ]
+            assert len(calls) <= 1, f"{node.name} calls with_fold {len(calls)} times"
+
+
+def test_ens_gap_days_are_compared_with_the_stored_table() -> None:
+    """The days with a missing half-hour must equal the disclosed gap days, per series."""
+    import e00770_checks as checks
+
+    start = datetime.fromtimestamp(checks.GRID_START_US / 1e6, tz=UTC).date()
+    gap_day = (datetime(2025, 7, 1, tzinfo=UTC).date() - start).days
+    found = np.ones((2, 48 * (gap_day + 300)), dtype=bool)
+    found[0, gap_day * 48 + 5 : gap_day * 48 + 20] = False  # series 28, part of 2025-07-01
+    found[1, gap_day * 48 + 5 : gap_day * 48 + 6] = False
+    found[1, (gap_day + 1) * 48 + 5] = False  # series 27, 2025-07-02
+    lo, cut = 48 * (gap_day - 30) + 7, 48 * (gap_day + 30)
+    found_gaps = checks.ens_gap_day_findings(found=found, lo=lo, cut=cut)
+    assert found_gaps["28"]["observed"] == ["2025-07-01"]
+    assert found_gaps["28"]["expected"] == ["2025-07-01"]
+    assert found_gaps["28"]["match"]
+    assert found_gaps["27"]["match"]
+    found[1, 48 * (gap_day - 20) + 3] = False  # an undisclosed missing half-hour
+    assert not checks.ens_gap_day_findings(found=found, lo=lo, cut=cut)["27"]["match"]
+
+
+def test_a_failing_sensitivity_reading_does_not_stop_the_verdict(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An exception inside the sensitivity reading becomes an error entry and a report line."""
+    import e00770_report as report
+
+    def boom(**_: Any) -> dict[str, Any]:
+        msg = "no rows"
+        raise ValueError(msg)
+
+    monkeypatch.setattr(report, "sensitivity_reading", boom)
+    reading = report.safe_sensitivity(frame=pl.DataFrame(), n_boot=2)
+    assert reading == {"error": "ValueError: no rows"}
+    assert "failed and is omitted" in report.sensitivity_lines(reading=reading)[0]
+
+
+def test_oldest_history_cams_summary_is_inside_the_finiteness_check() -> None:
+    """The live source's oldest CAMS day slot equals `day_code` at the first history token the check scans."""
+    pytest.importorskip("torch")
+    import types
+
+    import e00713_layout as lay
+    import e00725_batch as b725
+    import e00725_rule as rule
+    import torch
+
+    day_us = 86_400_000_000
+    day0 = 18_000
+    grid_day0 = lay.GRID_START_US // day_us
+    n = 48 * 60
+    stamp_us = lay.GRID_START_US + np.arange(n, dtype=np.int64) * lay.STEP_US
+    day_code = np.clip(stamp_us // day_us - 1 - day0, 0, 10_000)
+    ns = types.SimpleNamespace(grid_day0=grid_day0, day0=day0, cams_days=torch.zeros(2, 10_000, 2))
+    for first_age in (2, 1):
+        c = 48 * 40 + 24
+        ages = np.arange(first_age, first_age + lay.N_HISTORY_ROWS)
+        hist = torch.from_numpy(c - 48 * ages[:, None] + np.arange(48)[None, :])[None]
+        slots = b725.LiveSource.summary_slots(ns, c_idx=torch.tensor([c]), hist_idx=hist, live=True)  # ty: ignore[invalid-argument-type]
+        oldest = int(hist.min())
+        assert int(slots.min()) == int(day_code[oldest])
+        assert int(slots.max()) <= int(day_code[c - 1])
+    assert rule.CAMS_LAST_DAY_BEFORE == 3

@@ -249,8 +249,18 @@ def sensitivity_reading(*, frame: pl.DataFrame, n_boot: int) -> dict[str, Any]:
     return out
 
 
+def safe_sensitivity(*, frame: pl.DataFrame, n_boot: int) -> dict[str, Any]:
+    """Return `sensitivity_reading`, or its error text, so that the sensitivity reading cannot stop the verdict."""
+    try:
+        return sensitivity_reading(frame=frame, n_boot=n_boot)
+    except Exception as err:  # noqa: BLE001
+        return {"error": f"{type(err).__name__}: {err}"}
+
+
 def sensitivity_lines(*, reading: dict[str, Any]) -> list[str]:
     """Return the report lines of the sensitivity reading, printed beside the primary reading."""
+    if "error" in reading:
+        return [f"SENSITIVITY READING failed and is omitted: {reading['error']}"]
     lines = [
         (
             "SENSITIVITY READING (not counted): origins whose 15-day history window touches an ENS"
@@ -505,7 +515,7 @@ def run(*, n_boot: int) -> int:
             )
             for name, (a, b, paired) in COUNTED.items()
         }  # fmt: skip
-        sensitivity = sensitivity_reading(frame=frame, n_boot=n_boot)
+        sensitivity = safe_sensitivity(frame=frame, n_boot=n_boot)
         reported = {
             (label, s): contrast(
                 frame=frame, first=a, second=b, series=s, z=mine.Z_COUNTED, n_boot=n_boot,
