@@ -230,6 +230,9 @@ def loss_gap_table() -> pl.DataFrame:
 
 def report() -> int:
     """Print every reading and write `verdict.json`; return the exit code."""
+    pl.Config.set_tbl_rows(100)
+    pl.Config.set_tbl_cols(-1)
+    pl.Config.set_tbl_width_chars(250)
     rows, jack = read_rows(), read_jack()
     gates = json.loads((scores_dir() / "gates.json").read_text())
     seam = seam_table()

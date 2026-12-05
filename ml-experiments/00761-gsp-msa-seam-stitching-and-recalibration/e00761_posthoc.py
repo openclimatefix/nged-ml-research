@@ -50,7 +50,6 @@ def main() -> None:
                     "unchanged": q,
                     "shift only": core.Calibrator(shift=full.shift, spread=1.0, rows=0).apply(q=q),
                     "both": full.apply(q=q),
-                    "own mean error removed": q - float(np.mean(q[:, core.Q50] - y)),
                 }
                 if len(past_y):
                     wide = spread_only(q=past_q, y=past_y)
@@ -58,10 +57,13 @@ def main() -> None:
                         q=q
                     )
                 chosen = ctx["selection"][mask]
+                bias = float(np.mean(q[chosen, core.Q50] - y[chosen]))
+                variants["own mean error removed"] = q - bias
                 records.extend(
                     {
                         "arm": arm, "series": series, "fold": fold, "variant": name,
                         "crps": float(core.crps13(q=v, y=y)[chosen].mean()),
+                        "rows": int(chosen.sum()),
                         "mean_error": float(np.mean(v[chosen, core.Q50] - y[chosen]) * 100),
                     }
                     for name, v in variants.items()
@@ -70,10 +72,16 @@ def main() -> None:
     table = pl.DataFrame(records)
     table.write_parquet(run.DATA_DIR / "scores" / "posthoc.parquet")
     pooled = (
-        table.group_by(["arm", "series", "variant"])
-        .agg(crps=pl.col("crps").mean(), mean_error=pl.col("mean_error").mean())
+        table.filter(pl.col("fold") != run.FOLDS[0])
+        .group_by(["arm", "series", "variant"])
+        .agg(
+            crps=(pl.col("crps") * pl.col("rows")).sum() / pl.col("rows").sum(),
+            mean_error=(pl.col("mean_error") * pl.col("rows")).sum() / pl.col("rows").sum(),
+        )
         .sort(["series", "arm", "variant"])
     )
+    print("row-weighted over folds 2025-12 to 2026-06 (2025-11 has no calibrator)")
+    pl.Config.set_tbl_rows(40)
     print(pooled)
     for arm in run.BASE_ARMS:
         wide = (
