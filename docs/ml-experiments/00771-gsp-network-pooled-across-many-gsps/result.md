@@ -67,7 +67,7 @@ metric: >-
   CRPS over NGED's 13 delivery levels in points of capacity (1 point is 1% of the series'
   capacity); normalised mean absolute error of the median forecast; q05 and q95 coverage.
 ---
- **This page is the plan, committed before any fit.** We ask whether a single neural network trained
+**This page is the plan, committed before any fit.** We ask whether a single neural network trained
 on the settled power of many grid supply points (GSPs) forecasts the two GSPs that NGED meters,
 Walpole (series 27) and Bicker Fen (series 28), better than a network trained on those two alone. We
 will fit the same network on three sets of GSPs, with ensemble weather forecasts as the only weather
@@ -141,8 +141,8 @@ are about 3.5% of the rows of PA; this is a deliberate choice, and arm PAF below
   or PAF. Because PA alone is projected at 5 to 8, PP is expected to fail the gate. In that case
   nothing is fetched, and the page states PP as a follow-up with its projected cost. Contrasts, if
   fitted, are reported and not counted (the Bonferroni count stays 4): PP minus PA, and PP minus arm
-  R, which is labelled not comparable like every contrast with arm R (smooth against step-held
-  ensemble inputs, CAMS columns zeroed in stages 2 and 3, and pooling all differ).
+  R, which is labelled not comparable (the CAMS columns are zeroed in stages 2 and 3 and pooling
+  differs).
 - **R (reference, no fit):** experiment 760's stored arm R forecasts (10 seeds, 25 folds).
 
 **Every arm has a learned embedding per GSP, which is how the one network tells GSPs apart.** The
@@ -168,16 +168,19 @@ capacity.
 **Inputs and the smooth-ENS rule.** The per-GSP ENS summaries are built from the Delta table at the
 H3 cell holding each region's representative point (the point inside the polygon nearest its
 centroid), with production's half-hourly interpolation (`_upsample_nwp_to_half_hourly` and
-`_resample_radiation`) applied per ensemble member before the mean and spread. **Arm R, and
-experiment 751's long cache, read ENS summaries that are held flat over the 3-hour and 6-hour step
-windows, so the contrast of any pooled arm with arm R changes three things at once: the weather
-steps, the missing pre-training, and the pooling. The contrast with arm R is therefore labelled not
-comparable and reported for reference only.** The clean pooling contrasts are PA minus O2 and PN
-minus O2, which share the smooth inputs and the missing pre-training. Experiment 745 found that
-smoothing leaves the skill of the solar forecast unchanged at the Primaries. For series 27 and 28
-the cell of arm R's home point is used, so that O2's weather location is arm R's, while the public
-GSPs use the region's representative point. The ENS table has one missing run, about 2024-01-01 to
-2024-01-03; rows that need it fall back to the latest earlier run.
+`_resample_radiation`) applied per ensemble member before the mean and spread. **Arm R's ENS
+summaries, including experiment 751's long cache, are already smooth.** Their builders (experiments
+48, 633, and 707) call production's `_upsample_nwp_to_half_hourly` per ensemble member before the
+mean and spread, and a read of the stored summaries of series 28 on 2026-12-05 shows temperature
+linear and shortwave PCHIP-interpolated inside each 3-hour and 6-hour window. The new per-GSP
+summaries use the same function, so the inputs of O2, PN, PA, and arm R match in form. The contrast
+with arm R still differs in pre-training, the zeroed CAMS columns, and pooling, so it is labelled
+not comparable. The clean pooling contrasts are PA minus O2 and PN minus O2, which share the smooth
+inputs and the missing pre-training. Experiment 745 found that smoothing leaves the skill of the
+solar forecast unchanged at the Primaries. For series 27 and 28 the cell of arm R's home point is
+used, so that O2's weather location is arm R's, while the public GSPs use the region's
+representative point. The ENS table has one missing run, about 2024-01-01 to 2024-01-03; rows that
+need it fall back to the latest earlier run.
 
 **No look-ahead.** Each origin reads the 00Z ENS run at or before 09:00 UTC of the origin day, as
 arm R does, and the lag-time weather at each lag time comes from the earliest-lead row of an ENS run
@@ -282,7 +285,7 @@ afterwards.
   smooth-ENS rule. The Primary short-history cut does not apply. Experiment 760's advice is
   followed: paired seeds, 20 development months, and a sealed block that can only veto.
 - **Departures:** no ERA5 or CAMS pre-training in O2, PN, and PA (to keep every GSP's inputs
-  identical), and the weather is smooth where arm R's is step-held.
+  identical), and CAMS columns zeroed in every arm.
 
 ## Method
 
