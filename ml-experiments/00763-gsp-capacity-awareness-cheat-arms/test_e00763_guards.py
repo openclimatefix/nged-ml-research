@@ -1206,3 +1206,20 @@ def test_the_marker_closure_covers_every_experiment_folder_the_entry_modules_loa
     assert re.fullmatch(r"[0-9 ]+", " ".join(sorted(loaded)))
     uncovered = loaded - {*common.CLOSURE_FOLDERS, "00763"}
     assert not uncovered, f"folders loaded but not hashed by the markers: {sorted(uncovered)}"
+
+
+def test_readout_defaults_to_the_base_variant_and_readout_variants_to_the_capacity_ones(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The smoke run found that `readout` defaulted to the capacity variants, which experiment 740's
+    # readout does not know.
+    import e00763_fit as fit
+
+    for command, expected in (
+        ("readout", ["base"]),
+        ("readout-variants", list(common.READOUT_VARIANTS)),
+    ):
+        monkeypatch.setattr(
+            sys, "argv", ["e00763_fit.py", command, "--arm", "Ca", "--months", "2026-03"]
+        )
+        assert fit.parse_args().variants == expected

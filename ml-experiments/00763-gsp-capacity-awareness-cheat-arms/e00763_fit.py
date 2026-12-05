@@ -147,7 +147,11 @@ def parse_args() -> argparse.Namespace:  # noqa: PLR0912 - one branch per defaul
     if args.command == "hidden-compare" and len(args.months) != 1:
         parser.error("hidden-compare takes exactly one fold")
     if args.variants is None:
-        args.variants = list(common.READOUT_VARIANTS)
+        # Experiment 740's readout reads only "base"; the capacity variants belong to
+        # readout-variants.
+        args.variants = (
+            list(common.READOUT_VARIANTS) if args.command == "readout-variants" else ["base"]
+        )
     if args.command == "readout-variants" and args.arm != "Ca":
         parser.error("the readout variants read Ca's networks out")
     return args
