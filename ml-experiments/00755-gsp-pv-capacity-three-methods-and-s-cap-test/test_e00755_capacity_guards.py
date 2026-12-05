@@ -839,6 +839,35 @@ def test_calibrated_interval_widens_with_the_farm_spread() -> None:
     assert not table.intervals_overlap(a=(1.0, 2.0), b=(3.0, 4.0))
 
 
+def farm_id_patterns(*, farm_id: int) -> list[re.Pattern[str]]:
+    """Return the context-bound patterns that match one farm identifier next to a farm word.
+
+    A bare identifier would flag dates, axis ticks, and table cells, so each pattern requires a farm
+    word within three non-alphanumeric characters, in either order.
+    """
+    return [
+        re.compile(
+            rf"(?:farm|site|pv|generator|metered|time_series_id|ts_id|series_id)"
+            rf"\W{{0,3}}(?:id\W{{0,3}})?{farm_id}(?![\d.])",
+            re.IGNORECASE,
+        ),
+        re.compile(rf"(?<![\d.]){farm_id}\W{{0,3}}(?:farm|site|pv|generator)\b", re.IGNORECASE),
+    ]
+
+
+def coordinate_pattern(*, value: float) -> re.Pattern[str]:
+    """Return the pattern for one farm coordinate, written to three decimal places.
+
+    A coordinate below 1 in magnitude (a longitude near the Greenwich meridian) is also a plausible
+    score such as 0.0636, so that pattern requires a non-digit on both sides. A larger coordinate
+    keeps the looser pattern, which also catches a longer decimal expansion of the same value.
+    """
+    text = re.escape(f"{abs(value):.3f}")
+    if abs(value) < 1.0:
+        return re.compile(rf"(?<!\d){text}(?!\d)")
+    return re.compile(text)
+
+
 def forbidden_patterns() -> list[re.Pattern[str]]:
     """Return the patterns that must not appear in the page or the report."""
     patterns = [
@@ -849,12 +878,50 @@ def forbidden_patterns() -> list[re.Pattern[str]]:
         from studies.pv_dataset import pv_sites
 
         for row in pv_sites().to_dicts():
-            patterns.append(re.compile(rf"(?<![\d.]){row['time_series_id']}(?![\d.])"))
+            patterns += farm_id_patterns(farm_id=row["time_series_id"])
             for key in ("latitude", "longitude"):
-                patterns.append(re.compile(re.escape(f"{abs(row[key]):.3f}")))
+                patterns.append(coordinate_pattern(value=row[key]))
     except Exception:  # noqa: BLE001
         pass
     return patterns
+
+
+def test_the_coordinate_guard_tolerates_longer_scores_but_flags_a_small_coordinate() -> None:
+    """A longitude of -0.103 is flagged as such, but the score -0.1039 is not."""
+    small = coordinate_pattern(value=-0.103)
+    assert small.search("lon -0.103")
+    assert small.search("0.103,")
+    assert not small.search("-0.1039")
+    assert not small.search("10.103")
+    large = coordinate_pattern(value=52.123)
+    assert large.search("52.1234")
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["farm 21", "time_series_id=21", "site 21 output", "21 (farm", "Farm ID: 21", "PV-21"],
+)
+def test_the_farm_id_guard_flags_an_identifier_next_to_a_farm_word(text: str) -> None:
+    """The guard flags an identifier written beside a farm word, in either order."""
+    patterns = farm_id_patterns(farm_id=21)
+    assert any(p.search(text) for p in patterns), text
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Wed 21 Jan",
+        '<text class="tick">22</text>',
+        "| 21 | 0.5 |",
+        "site 210 output",
+        "farm 21.5",
+        "series 21",
+    ],
+)
+def test_the_farm_id_guard_ignores_dates_ticks_and_table_cells(text: str) -> None:
+    """The guard does not flag a date, an SVG tick label, a table cell, or a longer number."""
+    patterns = farm_id_patterns(farm_id=21)
+    assert not any(p.search(text) for p in patterns), text
 
 
 def test_no_farm_label_identifier_or_coordinate_in_the_page_or_the_report() -> None:

@@ -545,7 +545,7 @@ level.
   changes.
 - **No month, origin, or seed carries the gain (audit).** SP improves 86% of the 242 origins, and
   the top 10 origins give 17% of the gain, so dropping them leaves -0.078. All 8 month blocks are
-  negative (April is the largest, at -0.20). Leaving one month out gives -0.103 to -0.078 for SP (SL
+  negative (April is the largest, at -0.20). Leaving one month out gives -0.10 to -0.078 for SP (SL
   -0.057 to -0.036; SQ -0.168 to -0.086), and leaving one seed out gives -0.099 to -0.085. No sign
   flips.
 - **The control is comparable (audit).** All arms and seeds hold 57,470 identical keys, and a
