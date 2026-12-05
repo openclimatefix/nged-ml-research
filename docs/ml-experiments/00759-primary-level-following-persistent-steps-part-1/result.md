@@ -336,6 +336,16 @@ could learn.
 - **The noise check on the placebo is added.** A failed check labels L3 "confounded by target
   noise" and removes L3 from the verdict rows that name it.
 
+## ECMWF ensemble interpolation
+
+**Primary NN v1 reads ECMWF ENS weather that production's half-hourly interpolation has already
+smoothed, and experiment 759 changes none of its inputs.** The network's ensemble inputs come from
+`ml_core.features._nwp._upsample_nwp_to_half_hourly`, applied per ensemble member, so nothing is held
+flat over a 3-hour or 6-hour window. [Experiment 745](../00745-ens-interpolation-fast-path-for-shipping-models/result.md)
+records that Primary NN v1 reads interpolated inputs, and experiment 754 found no window-edge step
+above 0.024 points of capacity in any arm. The standing rule on smooth ENS inputs is therefore met,
+and no smooth control rerun is needed.
+
 ## Compute, memory, and disk
 
 **The planned total is about 7.7 GPU-process-hours, 8.9 if P2 runs, and 8.3 or 9.5 if the gate falls
