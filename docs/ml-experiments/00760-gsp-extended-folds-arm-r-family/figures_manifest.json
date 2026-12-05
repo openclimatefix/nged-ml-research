@@ -1,7 +1,7 @@
 [
  {
   "name": "contrasts.svg",
-  "caption": "0 of 4 counted contrasts have a development interval that excludes zero, and 3 of 4 change sign in the sealed folds. Each contrast is an arm's CRPS minus arm R's (points of capacity, 10-seed quantile average); the development interval is the 98.75% interval that resamples whole origin months.",
+  "caption": "None of the 4 counted contrasts has a development interval that excludes zero, and 3 of the 4 change sign in the sealed folds. Each contrast is an arm's CRPS minus arm R's (points of capacity, 10-seed quantile average); the development interval is the 98.75% interval that resamples whole origin months.",
   "x": "Arm CRPS minus arm R's CRPS, points of capacity (negative is better than arm R)",
   "y": "The four counted contrasts C1 to C4, development and sealed folds"
  },
@@ -13,7 +13,7 @@
  },
  {
   "name": "forecast_examples_series_28.svg",
-  "caption": "Series 28 (Bicker Fen 132kV, D1; primary): forecasts from a typical winter and summer origin. Origins are the development origin days with the median 14-day CRPS of arm R in each season: Winter 2026-02-08, Summer 2025-06-06. No plotted median is rougher than the readings. Roughness ratios of the median to the readings: Winter R 0.18; Winter RL 0.19; Summer R 0.24; Summer RL 0.39.",
+  "caption": "Series 28 (Bicker Fen 132kV, D1; the series that decides the verdict): forecasts from a typical winter and summer origin. Origins are the development origin days with the median 14-day CRPS of arm R in each season: Winter 2026-02-08, Summer 2025-06-06. No plotted median is rougher than the readings. Roughness ratios of the median to the readings: Winter R 0.18; Winter RL 0.19; Summer R 0.24; Summer RL 0.39.",
   "x": "Valid time (UTC); first 48 hours or 14 days from 12:00 UTC on the origin day",
   "y": "Power in points of capacity: median, 60% and 90% bands, cleaned readings",
   "origins": {
@@ -23,7 +23,7 @@
  },
  {
   "name": "forecast_examples_series_27.svg",
-  "caption": "Series 27 (Walpole 132kV, D6; secondary): forecasts from a typical winter and summer origin. Origins are the development origin days with the median 14-day CRPS of arm R in each season: Winter 2025-01-25, Summer 2025-05-09. No plotted median is rougher than the readings. Roughness ratios of the median to the readings: Winter R 0.20; Winter RL 0.25; Summer R 0.34; Summer RL 0.33.",
+  "caption": "Series 27 (Walpole 132kV, D6; the second series): forecasts from a typical winter and summer origin. Origins are the development origin days with the median 14-day CRPS of arm R in each season: Winter 2025-01-25, Summer 2025-05-09. No plotted median is rougher than the readings. Roughness ratios of the median to the readings: Winter R 0.20; Winter RL 0.25; Summer R 0.34; Summer RL 0.33.",
   "x": "Valid time (UTC); first 48 hours or 14 days from 12:00 UTC on the origin day",
   "y": "Power in points of capacity: median, 60% and 90% bands, cleaned readings",
   "origins": {

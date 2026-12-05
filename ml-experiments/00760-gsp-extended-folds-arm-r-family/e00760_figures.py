@@ -56,8 +56,8 @@ PLOT_WIDTH: Final[int] = WIDTH - 90
 DOCS: Final[Path] = mine.CODE_DIR.parents[1] / "docs" / "ml-experiments" / mine.NAME
 SERIES: Final[tuple[int, int]] = (k740.SERIES_28, k740.SERIES_27)
 SERIES_LABEL: Final[dict[int, str]] = {
-    k740.SERIES_28: "Series 28 (Bicker Fen 132kV, D1; primary)",
-    k740.SERIES_27: "Series 27 (Walpole 132kV, D6; secondary)",
+    k740.SERIES_28: "Series 28 (Bicker Fen 132kV, D1; the series that decides the verdict)",
+    k740.SERIES_27: "Series 27 (Walpole 132kV, D6; the second series)",
 }
 SHORT_LABEL: Final[dict[int, str]] = {k740.SERIES_28: "Series 28", k740.SERIES_27: "Series 27"}
 GREY: Final[str] = "#6E6E6E"
@@ -195,9 +195,10 @@ def contrasts(*, verdict: dict[str, Any], sealed: dict[str, Any]) -> tuple[alt.T
         for name in excluded
         if np.sign(excluded[name]["point"]) != np.sign(sealed["points"][name])
     )
+    lead = "None of the" if n_excl == 0 else f"{n_excl} of the"
     title = (
-        f"{n_excl} of 4 counted contrasts have a development interval that excludes zero, and "
-        f"{flipped} of 4 change sign in the sealed folds"
+        f"{lead} 4 counted contrasts has a development interval that excludes zero, and "
+        f"{flipped} of the 4 change sign in the sealed folds"
     )
     subtitle = (
         "Difference in CRPS between an arm and arm R (points of capacity; more negative is better "
@@ -538,7 +539,12 @@ def tail_calibration(*, rows: pl.DataFrame) -> tuple[alt.TopLevelMixin, str]:
         alt.Chart(long)  # ty: ignore[unresolved-attribute]
         .mark_point(filled=True, size=60, aria=False)
         .encode(
-            x=alt.X("loss:Q", title=None, scale=alt.Scale(zero=False), axis=alt.Axis(tickCount=3)),
+            x=alt.X(
+                "loss:Q",
+                title=None,
+                scale=alt.Scale(zero=False, nice=False, padding=12),
+                axis=alt.Axis(tickCount=3),
+            ),
             y=alt.Y("arm:N", sort=labels, axis=None),
             color=colour,
             shape=shape,
@@ -552,20 +558,29 @@ def tail_calibration(*, rows: pl.DataFrame) -> tuple[alt.TopLevelMixin, str]:
         )
         .resolve_scale(x="independent")
     )
-    cover = (
-        alt.Chart(means)  # ty: ignore[unresolved-attribute]
+    cover_points = (
+        alt.Chart()  # ty: ignore[unresolved-attribute]
         .mark_point(filled=True, size=60, aria=False)
         .encode(
             x=alt.X(
                 "in90:Q",
-                title="Share of readings between q05 and q95 (%; 90 is calibrated)",
-                scale=alt.Scale(zero=False),
+                title="Share of readings between q05 and q95 (%; dashed line = 90, calibrated)",
+                scale=alt.Scale(domain=[83, 91]),
             ),
             y=alt.Y("arm:N", sort=labels, axis=None),
             color=colour,
             shape=shape,
         )
         .properties(width=PLOT_WIDTH // 2 - 30, height=70)
+    )
+    cover_rule = (
+        alt.Chart()  # ty: ignore[unresolved-attribute]
+        .mark_rule(strokeDash=[4, 3], color=GREY, aria=False)
+        .transform_calculate(calibrated="90")
+        .encode(x=alt.X("calibrated:Q", scale=alt.Scale(domain=[83, 91])))
+    )
+    cover = (
+        alt.layer(cover_points, cover_rule, data=means)
         .facet(
             column=alt.Column(
                 "series:N",

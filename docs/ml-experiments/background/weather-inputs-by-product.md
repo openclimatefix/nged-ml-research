@@ -54,11 +54,10 @@ issues](https://openclimatefix.github.io/nged-substation-forecast/architecture/e
 ## ECMWF ENS
 
 - **The step grid and the publication delay are owned by the architecture pages.** See the [step
-grid](https://openclimatefix.github.io/nged-substation-forecast/architecture/nwp-variable-conventions/#the-forecast-step-grid)
-and the [ECMWF ENS
-  known
-issues](https://openclimatefix.github.io/nged-substation-forecast/architecture/ecmwf-ens-known-issues/)
-(code).
+  grid](https://openclimatefix.github.io/nged-substation-forecast/architecture/nwp-variable-conventions/#the-forecast-step-grid)
+  and the [ECMWF ENS known
+  issues](https://openclimatefix.github.io/nged-substation-forecast/architecture/ecmwf-ens-known-issues/)
+  (code).
 - **The ENS archive on disk starts at 2024-04-01.** Source Cooperative stages about 3 further years
   as raw GRIB1 (complete dates 2021-03-21 to 2024-03-31), and a pilot decoded them bit-exact. See
   the [training-history
@@ -68,13 +67,14 @@ whether the full fetch has
 - **Two ENS caches exist for the grid supply points: experiment 633's starts with the 2024-04-01
   run, and experiment 751's long cache holds the 00:00 UTC runs from 2020-10-15.** Folds 2025-11 to
   2026-03 of experiment 750 trained stage 2 on only 14 to 23 months of ENS from the short cache, and
-  experiment 760's control reads the full 730 days from the long cache, so a gain that experiment 751
-  measured against a short-cache control shrank from 0.342 to 0.160 points on the same 8 months
-  ([experiment 760](../00760-gsp-extended-folds-arm-r-family/result.md)) (exp 760; 2 GSPs, 8
-  months; provisional).
+  experiment 760's control reads the full 730 days from the long cache. Against that control, a gain
+  that experiment 751 measured was 0.160 points instead of 0.342 on the same 8 months, possibly
+  because of the short cache (untested by refit) ([experiment
+  760](../00760-gsp-extended-folds-arm-r-family/result.md)) (exp 760; 2 GSPs, 8 months;
+  provisional).
 - **Instantaneous and period-ending variables differ.** See the [NWP variable
-conventions](https://openclimatefix.github.io/nged-substation-forecast/architecture/nwp-variable-conventions/)
-(code).
+  conventions](https://openclimatefix.github.io/nged-substation-forecast/architecture/nwp-variable-conventions/)
+  (code).
 - **Drop an ensemble member that has a missing weather value, and refuse a run whose control member
   is incomplete.** `studies.dp_ens_weather` does both (code; exp 111 dropped one member of one run).
 - **Repeated ENS runs repeat each valid time about 15 times.** An ENS-trained model with calendar
@@ -84,28 +84,26 @@ conventions](https://openclimatefix.github.io/nged-substation-forecast/architect
 ## ERA5
 
 - **ERA5 arrives about 5 days late through the Climate Data Store.** A faster public Zarr copy
-  (ARCO-ERA5) carries ERA5T at about a week's lag
-  ([data-sources
-page](https://openclimatefix.github.io/nged-substation-forecast/roadmap/data-sources/#era5-which-access-route))
-(docs).
+  (ARCO-ERA5) carries ERA5T at about a week's lag ([data-sources
+  page](https://openclimatefix.github.io/nged-substation-forecast/roadmap/data-sources/#era5-which-access-route))
+  (docs).
 - **The half-hourly file's :30 values are interpolated.** Each is the mean of the two neighbouring
   hourly values and contains the next hour's reading (exp 104; ERA5 half-hourly file; provisional).
 - **ERA5T hours from the last few months are preliminary.** See the [five
-traps](https://openclimatefix.github.io/nged-substation-forecast/roadmap/data-sources/#five-traps-when-era5-hourly-fields-are-forecasting-model-inputs)
+  traps](https://openclimatefix.github.io/nged-substation-forecast/roadmap/data-sources/#five-traps-when-era5-hourly-fields-are-forecasting-model-inputs)
   (docs).
 - **ERA5 is one of several estimates of past weather, and it describes past sunshine and wind worse
   than several current products.** CAMS beat ERA5 by 3.7 to 4.1 points of capacity on past sunshine
   at the solar study's five headline row sets, an exploratory comparison ([training-history
-page](https://openclimatefix.github.io/nged-substation-forecast/roadmap/training-history/#which-estimate-of-past-weather-to-train-on);
-solar study,
-  5 row sets; provisional).
+  page](https://openclimatefix.github.io/nged-substation-forecast/roadmap/training-history/#which-estimate-of-past-weather-to-train-on);
+  solar study, 5 row sets; provisional).
 
 ## CAMS
 
 - **Use the point time-series API, not the gridded product.** The gridded product lags years behind
   ([data-sources
-page](https://openclimatefix.github.io/nged-substation-forecast/roadmap/data-sources/#cams-use-the-point-api-not-the-gridded-product))
-(docs).
+  page](https://openclimatefix.github.io/nged-substation-forecast/roadmap/data-sources/#cams-use-the-point-api-not-the-gridded-product))
+  (docs).
 - **The latency is 1 day.** A forecast job at 09:00 UTC gets nothing about the day it forecasts, so
   no intraday correction rests on CAMS (docs).
 - **Values are accumulated irradiation in Wh/m²** and each is stamped at the end of its step. Set
@@ -198,6 +196,7 @@ page](https://openclimatefix.github.io/nged-substation-forecast/roadmap/data-sou
   stored table; provisional).
 - **The share of training history cells that fall back from the ECMWF ensemble to analysis weather
   is 23.7% in fold 2025-11, falling month by month to 2.5% in folds 2026-05 and 2026-06.** In
-  2026-06 the share is 4.9% at Bicker Fen and 0.06% at Walpole (exp 756; 2 supply points, 8 folds; provisional).
+  2026-06 the share is 4.9% at Bicker Fen and 0.06% at Walpole (exp 756; 2 supply points, 8 folds;
+  provisional).
 
 Last checked against experiment 760.
