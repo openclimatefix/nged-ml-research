@@ -12,11 +12,16 @@ for _folder in [HERE, *sorted(HERE.parent.glob("0*/"))]:
     if str(_folder) not in sys.path:
         sys.path.append(str(_folder))
 
-import e00759_charts as ch
-import e00759_stats as st
 import numpy as np
 import polars as pl
 import pytest
+
+pytest.importorskip(
+    "torch"
+)  # e00759_charts imports the 397 modules, which import torch; CI has none
+
+import e00759_charts as ch
+import e00759_stats as st
 
 
 def test_banks_and_pattern_charts() -> None:

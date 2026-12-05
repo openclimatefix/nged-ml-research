@@ -32,7 +32,21 @@ MODULES: Final[tuple[str, ...]] = (
     "common", "level", "stats", "score", "gate", "sealed", "banks", "reach", "gallery", "charts",
     "train", "k1", "bankp", "run",
 )  # fmt: skip
-TORCH_MODULES: Final[frozenset[str]] = frozenset({"train", "k1", "bankp", "run"})
+TORCH_MODULES: Final[frozenset[str]] = frozenset(
+    {
+        "train",
+        "k1",
+        "bankp",
+        "run",
+        "score",
+        "gate",
+        "charts",
+        "reach",
+        "banks",
+        "sealed",
+        "gallery",
+    }
+)
 EXPERIMENT_MODULE: Final[re.Pattern[str]] = re.compile(r"^e00\d{3}_")
 
 
@@ -88,6 +102,7 @@ def test_imported_attributes_exist(name: str, monkeypatch: pytest.MonkeyPatch) -
 
 def test_attribute_list_exists() -> None:
     """The common module's list of attributes taken from earlier experiments all exist (CPU modules)."""
+    need_torch()
     paths.check_imports(attributes=paths.ATTRIBUTES_FROM_EARLIER_EXPERIMENTS)
 
 
@@ -367,6 +382,7 @@ def test_arm_p2_is_not_wired() -> None:
 def test_sealed_scorer_refuses_when_a_verdict_exists(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    need_torch()
     import e00759_score as score
     import e00759_sealed as sealed
 
@@ -429,6 +445,7 @@ def test_gate_files_problem(tmp_path: Path) -> None:
 
 
 def test_fallback_fit_count() -> None:
+    need_torch()
     import e00759_gate as gate
 
     assert gate.FALLBACK_P0_FITS == 37
@@ -474,6 +491,7 @@ def test_gate_shape_and_files_reject_incomplete_gates(tmp_path: Path) -> None:
 def test_interim_futility_rule_and_json(
     l1: float, l2: float, fired: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    need_torch()
     from types import SimpleNamespace
 
     import e00759_score as score
@@ -517,6 +535,7 @@ def test_phases_check_the_interim_file() -> None:
 def test_dev_scorer_refuses_to_overwrite(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    need_torch()
     import e00759_score as score
 
     monkeypatch.setattr(paths, "DEV_VERDICT", tmp_path / "verdict_dev.json")
@@ -535,6 +554,7 @@ def test_dev_scorer_refuses_to_overwrite(
 
 
 def test_read_blockers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    need_torch()
     import e00759_stats as stats
 
     monkeypatch.setattr(paths, "GATE_PATH", tmp_path / "gate.json")
@@ -593,6 +613,7 @@ def synthetic_native(*, rows_of: dict[int, int], drop_valid: dict[int, int] | No
 
 @pytest.fixture
 def small_site(monkeypatch: pytest.MonkeyPatch) -> None:
+    need_torch()
     import e00759_score as score
     import polars as pl
 
@@ -635,6 +656,7 @@ def test_early_refit_raises_for_a_ragged_scored_primary_or_a_late_refit(small_si
 def test_known_gap_is_allowed_only_where_listed(
     small_site: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    need_torch()
     from datetime import UTC, datetime, timedelta
 
     import e00759_score as score
@@ -649,6 +671,7 @@ def test_known_gap_is_allowed_only_where_listed(
 
 
 def test_real_gap_entry_is_d14_at_2025_03() -> None:
+    need_torch()
     import e00759_score as score
 
     assert set(score.KNOWN_GAPS) == {("2025-03", 16)}
