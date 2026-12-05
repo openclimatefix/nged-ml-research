@@ -200,13 +200,13 @@ def seam_table() -> pl.DataFrame:
 
 
 def loss_gap_table() -> pl.DataFrame:
-    """Return experiment 756's validation minus training loss at the best pass per arm and stage."""
+    """Return experiment 756's training minus validation loss at the best pass per arm and stage."""
     records = []
     for arm in run.BASE_ARMS:
         for path in sorted((run.SOURCE_DIR / "loss_history" / arm).glob("*.json")):
             data = json.loads(path.read_text())
-            best = data["best_pass"]
-            if not data["val_history"] or best >= len(data["train_history"]):
+            best = data["best_pass"] - 1
+            if not data["val_history"] or not 0 <= best < len(data["train_history"]):
                 continue
             records.append(
                 {
@@ -216,7 +216,7 @@ def loss_gap_table() -> pl.DataFrame:
             )  # fmt: skip
     return (
         pl.DataFrame(records)
-        .with_columns(gap=pl.col("val") - pl.col("train"))
+        .with_columns(gap=pl.col("train") - pl.col("val"))
         .group_by(["arm", "stage"])
         .agg(
             fits=pl.len(),

@@ -307,8 +307,11 @@ def run(*, months: tuple[str, ...]) -> None:
     pl.DataFrame(seam).write_parquet(out / "seam.parquet")
 
 
-def reproduction_gate() -> dict[str, Any]:
+def reproduction_gate(*, months: tuple[str, ...]) -> dict[str, Any]:
     """Compare the reproduced M0 and M1 against experiment 756's stored scores.
+
+    Args:
+        months: The folds that were scored.
 
     Returns:
         The gaps in mean CRPS (points) and seam excess per arm and series, and whether both are
@@ -317,12 +320,18 @@ def reproduction_gate() -> dict[str, Any]:
     ours = pl.read_parquet(DATA_DIR / "scores" / "rows" / "*.parquet").filter(pl.col("selection"))
     theirs = (
         pl.read_parquet(SOURCE_DIR / "scores" / "losses" / "*.parquet")
-        .filter(pl.col("model").is_in(["M0_avg", "M1_avg"]), pl.col("selection"))
+        .filter(
+            pl.col("model").is_in(["M0_avg", "M1_avg"]),
+            pl.col("selection"),
+            pl.col("month").is_in(list(months)),
+        )
         .group_by(["model", "time_series_id"])
         .agg(crps=pl.col("crps13").mean(), rows=pl.len())
     )
     seam_theirs = (
-        pl.read_parquet(SOURCE_DIR / "scores" / "seam" / "*.parquet")
+        pl.concat(
+            [pl.read_parquet(SOURCE_DIR / "scores" / "seam" / f"{m}.parquet") for m in months]
+        )
         .filter(pl.col("model").is_in(["M0_avg", "M1_avg"]))
         .group_by(["model", "time_series_id"])
         .agg(seam=pl.col("seam_excess").mean())
@@ -368,7 +377,7 @@ def main() -> None:
     parser.add_argument("--months", nargs="*", default=list(FOLDS))
     args = parser.parse_args()
     run(months=tuple(args.months))
-    gate = reproduction_gate()
+    gate = reproduction_gate(months=tuple(args.months))
     (DATA_DIR / "scores" / "gates.json").write_text(json.dumps(gate, indent=1))
     print(json.dumps(gate, indent=1))
     if not gate["passed"]:

@@ -12,7 +12,7 @@ also_relevant_to:
 status: planned
 kind: other
 size: >-
-  Simple to medium. (1) It stores under 0.05 GB (per-row score tables and calibrator parameters;
+  Simple to medium. (1) It stores under 0.1 GB (per-row score tables and calibrator parameters;
   forecasts are recomputed, never stored); (2) more than one design defensibly tests the hypothesis
   (how the seam jump is measured, how long the blend window is, which rows fit the recalibration
   map), so the plan fixes one of each and gives the reason; (3) it adds one new CPU script folder and
@@ -51,7 +51,7 @@ decision_rule: >-
   non-inferior if the upper bound is below +0.05. Claim (a) holds if K2 is non-inferior and the
   stitched seam excess of M0-st and M1-st is below 0.2 points at both series. Claim (b) holds if K1
   reads "M1's gain is calibration". Verdict, first row that matches: (1) `invalid`, a reproduction
-  gate or leakage test failed (below); (2) `supported`, claims (a) and (b) both hold; (3) `partly
+  gate or a unit test of the guards failed (below); (2) `supported`, claims (a) and (b) both hold; (3) `partly
   supported`, exactly one holds; (4) `not supported`, neither holds and K1 reads "M1 keeps a gain"
   or K2 is not non-inferior with its lower bound above 0; (5) `inconclusive`, every other case. The
   pre-registered rule for experiment E15 (experiment 756's follow-up on the extended folds): its M1
@@ -118,6 +118,16 @@ two separate samples of the MSA, one per target day).
   fold k uses only rows with valid time before the first origin of fold k.
 - **The jackknife transforms each delete-one-seed average and refits the calibrator on it.** That
   gives the seed variance of the calibrated arms.
+- **K1's seed variance sums the two arms' jackknife variances.** The brief says "paired by seed" for
+  every contrast, but M1 and M0-rc come from different fits, so only K2 is paired. Summing matches
+  experiment 756's D1 and is conservative.
+- **The stitching blend ends at a weight of 0.017, not 0.** The weight 0.5 (1 + cos(pi j / 12)) for
+  j = 0 to 11 reaches 0 at j = 12, so a step of 1.7% of the seam's jump remains at the last blended
+  half-hour.
+- **The seam target is read on the absolute value.** The stitched seam excess counts as below 0.2
+  when its absolute value at both series is below 0.2, so an over-correction also fails.
+- **Experiment 756's training loss of M1 is measured on batches with injected steps,** so the
+  training-minus-validation gap of M1 is not like for like with M0's.
 - **Origins are at 09:00 UTC.** The plan's "12:00 UTC origins" is the 12:00 UTC start of lead day 1.
 - **No avoidable-curtailment cost and no load-shift slices are scored.** Experiment 756 stored
   neither the GSP's generators nor event labels for the GSPs, so the standing curtailment bullet
@@ -136,7 +146,7 @@ two separate samples of the MSA, one per target day).
   the stitching of one seam changes no half-hour before the seam; and a test with a synthetic
   forecast with a known jump that stitching removes to 0 and leaves a continuous forecast unchanged.
 - **Memory and compute:** CPU only, 1 BLAS thread, about 22 MB per fold-series-arm, expected peak
-  under 2 GB, wall time under 10 minutes. No GPU. Disk: under 0.05 GB (per-row score tables as
+  under 2 GB, wall time under 10 minutes. No GPU. Disk: under 0.1 GB (per-row score tables as
   float32, calibrator parameters).
 - **Standing practices:** no refit, so monthly refit, short-history cut, model saving, and
   training-loss plots do not apply (the stored loss histories are read for the overfitting
