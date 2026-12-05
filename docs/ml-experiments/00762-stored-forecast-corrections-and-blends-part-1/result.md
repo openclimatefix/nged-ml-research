@@ -113,10 +113,11 @@ window, as experiment 750 scores them.
   origin day, and every forecast issued after that origin, must leave the corrected forecast of that
   origin unchanged. (b) Corrupting all readings and forecasts with a valid time on or after origin
   month k's first origin must leave every parameter fitted for month k unchanged (the weights, the
-  blend weights, u, f, m). (c) The cleaned readings come from experiment 750's cleaning; the code
-  review checks that the cleaning flags use no reading after the half-hour they flag, and the page
-  reports the corrections both with the cleaned readings and with the readings as served (causal
-  filters only).
+  blend weights, u, f, m). (c) The readings are experiment 750's cleaned readings. The cleaning
+  sets to missing the half-hours that the upstream `substation_zero` rule flags as exact zeros,
+  one half-hour at a time. That rule lives in the production repository and was not audited for
+  causality, and the corrections are not repeated with the readings as served; the page lists both
+  as caveats.
 - **Development and sealed months.** Development origins are 2025-12 to 2026-06 (7 months at the
   GSPs). The sealed block is origins 2026-07 to 2026-10, stored for arm R only (the MSA stops at
   2026-06; origin month 2026-11 is not stored). The recipe of each test is frozen by this plan. In
