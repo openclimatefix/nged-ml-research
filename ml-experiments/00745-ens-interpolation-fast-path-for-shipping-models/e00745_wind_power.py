@@ -5,7 +5,7 @@ wind contrast exists to bootstrap as `e00745_power.py` does for solar. The scrip
 recipe, the seed variance of the overall CRPS of a three-seed export: it enumerates all 27 ordered
 draws of three seeds with replacement, averages each draw's quantiles into an export, scores it, and
 scales the variance of the 27 scores by n / (n - 1). The contrast of two independent n-seed exports
-then has a seed standard error of sqrt(2 * V3 * 3 / n).
+then has a seed standard error of `sqrt(2 * V3 * 3 / n)`.
 
 The solar recipe calibrates that estimate. `e00745_power.py` measured the standard error of
 experiment 743's paired ten-seed solar contrast from its joint resamples (blocks and seeds, 0.0155
