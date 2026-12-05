@@ -129,6 +129,9 @@ def refusals(*, root: Path) -> list[str]:
 
     Args:
         root: The folder of phase B's scores (`common.scores_dir()`).
+
+    Returns:
+        One sentence per reason the sealed block may not be scored; empty if it may.
     """
     problems = sealed_marker_problems(
         marker_path=sealed_marker_path(), verdict_path=root / "verdict.json", git=git
@@ -170,6 +173,9 @@ def sealed_points(*, folder: Path, verdict: dict[str, Any]) -> dict[str, Any]:
     Args:
         folder: The sealed scores folder.
         verdict: The development `verdict.json`.
+
+    Returns:
+        The sealed point estimates and the veto.
     """
     contrasts = json.loads((folder / "contrasts.json").read_text())
     meta = json.loads((folder / "meta.json").read_text())

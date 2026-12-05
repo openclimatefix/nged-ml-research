@@ -239,6 +239,12 @@ def require_control(*, command: str, months: list[str], seeds: list[int], hidden
     Step 2 reads arm R's stage 1 network and B1 scale of each fold and seed. Stage 3 reads the
     B1 scale that step 2 linked and compares the scalers with arm R's checks file.
 
+    Args:
+        command: The command that is about to run; only `step2` and `fit` read arm R's files.
+        months: The folds whose files are needed.
+        seeds: The seeds whose stage 1 networks are needed (read by `step2` only).
+        hidden: Whether the run uses the hidden-test control folder.
+
     Raises:
         ControlMissingError: If a file is missing.
     """
@@ -334,6 +340,14 @@ def summary_demand_frame(*, run: datetime, summary_dir: Path, folder: Path) -> P
     is made on the summary file: its origins must be that day at 09:00 UTC
     (`summary_origin_problems`), and the frame this function writes carries those origins with
     `nwp_init_time` 9 hours earlier.
+
+    Args:
+        run: The weather run whose demand frame is needed.
+        summary_dir: The folder of the ENS summary files, one per run.
+        folder: The folder that holds the demand-frame files.
+
+    Returns:
+        The path of the demand-frame file of the run.
 
     Raises:
         IsolationError: If the summary file is missing or holds an origin that is not 09:00 UTC
@@ -552,6 +566,9 @@ def r_scalers(*, e: Any, month: str, control: Path, smoke: bool) -> k751.Scalers
         control: Arm R's root (`control_root`), whose `checks/` folder holds the record.
         smoke: Whether the run is a smoke run, which accepts a fold arm R recorded nothing for.
 
+    Returns:
+        The scalers of the fold.
+
     Raises:
         GateFailedError: If a recorded value differs.
         ControlMissingError: If arm R recorded nothing for the fold in a real run.
@@ -682,6 +699,9 @@ def record_cams_finite(*, e: Any) -> None:
     CAMS day would change the network's input silently. Every stage after pre-training must read
     finite values in a real run.
 
+    Args:
+        e: Experiment 574's fit module, whose `EX.scale` this function wraps.
+
     Raises:
         GateFailedError: Later, from the wrapped `scale`, if a raw CAMS value is not finite.
     """
@@ -766,6 +786,9 @@ def passing_readouts(*, checks: Path) -> set[tuple[str, int]]:
 
     Args:
         checks: The arm's `checks` folder, which holds the `readout_test_*.json` files.
+
+    Returns:
+        The set of (fold, seed) pairs whose readout check passed.
     """
     passed: set[tuple[str, int]] = set()
     for path in sorted(checks.glob("readout_test_*.json")):

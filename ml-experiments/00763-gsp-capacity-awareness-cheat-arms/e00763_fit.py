@@ -186,6 +186,10 @@ def known_answer_passed(*, arm: str = "Ca0") -> bool:
 def require_control_forecasts(*, months: list[str], seeds: list[int]) -> None:
     """Raise `ControlMissingError` unless the control RL has a forecast of each fold and seed.
 
+    Args:
+        months: The folds to check.
+        seeds: The seeds to check.
+
     Raises:
         ControlMissingError: If a forecast file of the control RL (experiment 751's R3L in phase
             A, experiment 760's RL in phase B) is missing (exit 6).
@@ -479,6 +483,12 @@ def solar_output_layer(*, state: Any) -> str:
 
     The layers of `h` are numbered inside the `Sequential`; the output layer is the one with the
     largest number.
+
+    Args:
+        state: A state dictionary, mapping parameter names to tensors.
+
+    Returns:
+        The name prefix of the output layer, `solar_h.` followed by the number of the output layer.
 
     Raises:
         ValueError: If the state holds no `solar_h.` weight.

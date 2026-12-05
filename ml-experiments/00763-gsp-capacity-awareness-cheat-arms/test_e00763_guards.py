@@ -49,6 +49,21 @@ N_GRID: Final[int] = 50
 # --- helpers -------------------------------------------------------------------------------------
 
 
+def import_module_or_skip(*, name: str) -> Any:
+    """Import `name`, or skip the test where the private data folder is absent.
+
+    Experiment 633's `e00633_common.py` takes the first match of a glob of the private data folder
+    at import, so `StopIteration` is raised where the folder is empty (CI). Python leaves the
+    half-initialised module in `sys.modules`, and the next import would return it as if complete,
+    so the module is removed first.
+    """
+    try:
+        return importlib.import_module(name)
+    except StopIteration:
+        sys.modules.pop(name, None)
+        pytest.skip("needs the private data folder that DATA_PATH_INTERNAL names")
+
+
 @pytest.fixture(autouse=True)
 def no_smoke_variables(monkeypatch: pytest.MonkeyPatch) -> None:
     """Run every test without the smoke variables, which `run_fits.sh --smoke` exports."""
@@ -608,10 +623,10 @@ def torch_modules() -> dict[str, Any]:
     """Return the torch-dependent modules, or skip the test where torch is absent."""
     torch = pytest.importorskip("torch")
     try:
-        net = importlib.import_module("e00763_model")
-        aux = importlib.import_module("e00591_model")
-        mod = importlib.import_module("e00574_model")
-        m = importlib.import_module("e00559_model")
+        net = import_module_or_skip(name="e00763_model")
+        aux = import_module_or_skip(name="e00591_model")
+        mod = import_module_or_skip(name="e00574_model")
+        m = import_module_or_skip(name="e00559_model")
     except ImportError as error:  # experiment 397's network code is not on this machine
         pytest.skip(f"the network modules are not importable: {error}")
     return {"torch": torch, "net": net, "aux": aux, "mod": mod, "m": m}
@@ -875,16 +890,23 @@ def imported_attributes(*, path: Path) -> dict[str, set[str]]:
 def test_every_attribute_taken_from_another_module_exists() -> None:
     checked = 0
     skipped: list[str] = []
+    no_data: list[str] = []
     for path in sorted(HERE.glob("e00763_*.py")):
         for module_name, attributes in imported_attributes(path=path).items():
             try:
                 module = importlib.import_module(module_name)
+            except StopIteration:  # a glob of the private data folder was empty (CI)
+                sys.modules.pop(module_name, None)
+                no_data.append(f"{path.name}: {module_name}")
+                continue
             except ImportError:
                 skipped.append(f"{path.name}: {module_name}")
                 continue
             missing = sorted(a for a in attributes if not hasattr(module, a))
             assert not missing, f"{path.name}: {module_name} lacks {missing}"
             checked += len(attributes)
+    if no_data:
+        pytest.skip(f"needs the private data folder that DATA_PATH_INTERNAL names: {no_data[:3]}")
     assert checked > 50, f"only {checked} attributes were checked; skipped {skipped}"
 
 
@@ -1206,6 +1228,8 @@ def test_the_marker_closure_covers_every_experiment_folder_the_entry_modules_loa
     result = subprocess.run(
         [sys.executable, "-c", code], capture_output=True, text=True, env=env, check=False
     )
+    if "StopIteration" in result.stderr:  # a glob of the private data folder was empty (CI)
+        pytest.skip("needs the private data folder that DATA_PATH_INTERNAL names")
     assert result.returncode == 0, result.stderr[-2000:]
     loaded = set(result.stdout.strip().splitlines()[-1].split())
     assert re.fullmatch(r"[0-9 ]+", " ".join(sorted(loaded)))

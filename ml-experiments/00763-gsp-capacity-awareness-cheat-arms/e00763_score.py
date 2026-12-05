@@ -570,6 +570,9 @@ def improvement(*, q1: dict[str, Any], gap: dict[str, Any]) -> bool:
     Args:
         q1: The placebo contrast's `status` (Q1 for Ca, Q2 for Cb).
         gap: The arm's gap to RL, G(A), with its `point`.
+
+    Returns:
+        True if the arm shows an improvement.
     """
     return bool(q1["supported"] and gap["point"] <= common.IMPROVEMENT_POINTS)
 
@@ -752,6 +755,9 @@ def read_cd_contrast(*, folder: Path) -> dict[str, Any] | None:
 
     Args:
         folder: The scores folder.
+
+    Returns:
+        The parsed contrast, or None if the file does not exist.
     """
     path = folder / "cd_contrast.json"
     return json.loads(path.read_text()) if path.exists() else None
@@ -1031,6 +1037,9 @@ def with_lead_stratum(*, mask: dict[str, np.ndarray], lead: np.ndarray) -> dict[
     Args:
         mask: The masks of `strata_masks`, over the series' counted rows.
         lead: The lead in minutes of the same rows.
+
+    Returns:
+        A copy of `mask` with the `lead_12_36` mask added.
     """
     return {**mask, LEAD_STRATUM: (lead >= LEAD_12_36[0]) & (lead <= LEAD_12_36[1])}
 

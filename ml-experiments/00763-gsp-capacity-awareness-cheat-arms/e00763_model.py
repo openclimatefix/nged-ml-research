@@ -155,6 +155,9 @@ class CapacityLagMdn(aux.AuxLagMdn):
         Args:
             x: The rows, with the raw ratio `r` in the column `z_col`.
             emb: The substation embedding of each row.
+
+        Returns:
+            The solar correction of each row.
         """
         inputs = torch.cat([x[:, [SW_COL, SW_STD_COL, COS_ZENITH_COL]], emb], dim=-1)
         cos = x[:, COS_ZENITH_COL].clamp(min=0.0)
@@ -293,6 +296,9 @@ def cap_norms(*, model: nn.Module) -> dict[str, float]:
 def assert_cap_zero(*, model: nn.Module) -> None:
     """Raise unless every capacity vector is exactly zero (arm Ca0 after each stage).
 
+    Args:
+        model: The network to check.
+
     Raises:
         AssertionError: If a vector holds a non-zero element, or the network is not in `zero`
             mode, whose vectors are buffers and not parameters.
@@ -306,6 +312,9 @@ def assert_cap_zero(*, model: nn.Module) -> None:
 
 def assert_solar_zero(*, model: nn.Module) -> None:
     """Raise unless arm Cb's `h` is pinned: no parameter in `solar_h`, exact-zero output layer.
+
+    Args:
+        model: The network to check.
 
     Raises:
         AssertionError: If the network is not in `solar_zero` mode, a weight of `h` is a
