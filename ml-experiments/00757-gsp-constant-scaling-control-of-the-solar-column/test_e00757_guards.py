@@ -520,7 +520,7 @@ def constants_of_rows(
 
 
 def test_constants_ignore_every_row_the_fit_does_not_train_on() -> None:
-    """Changing r and u on late, post-origin, embargoed, early-stopping, and test-month rows leaves every c unchanged."""
+    """Changing r and u on rows outside the training window leaves every c unchanged."""
     fit = import_or_skip("fit")
     _mr, groups, r, u = synthetic_rows()
     base = constants_of_rows(fit=fit, r=r, u=u)
@@ -578,7 +578,7 @@ def test_the_ratio_and_so_the_constant_ignore_path_knots_after_the_refit() -> No
 
 
 def test_the_per_month_function_never_builds_test_rows(monkeypatch: pytest.MonkeyPatch) -> None:
-    """`month_constants` and `build_constants` never name `build_test`, and a fake module that refuses test rows is not touched."""
+    """`month_constants` and `build_constants` never name `build_test`."""
     fit = import_or_skip("fit")
     tree = ast.parse((FOLDER / "e00757_fit.py").read_text())
     for node in ast.walk(tree):
@@ -679,7 +679,7 @@ def table_for(*, months: tuple[str, ...]) -> dict[tuple[str, str], np.ndarray]:
 def test_constant_patch_writes_the_constant_on_training_rows_only(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Training rows get the (fold, stage, primary) constant, rows of the refit month get exactly 1, other columns stay."""
+    """Training rows get the (fold, stage, primary) constant; refit-month rows get exactly 1."""
     fit = import_or_skip("fit")
     monkeypatch.setenv("E755_SMOKE", "1")
     stub_753_patches(monkeypatch, fit)
@@ -746,7 +746,7 @@ def test_arm_k1_writes_one_on_every_row(monkeypatch: pytest.MonkeyPatch) -> None
 
 
 def test_logged_rows_check_catches_a_wrong_constant() -> None:
-    """`check_logged_rows` passes the patch's own output and refuses a perturbed training row or a non-1 test row."""
+    """`check_logged_rows` passes the patch's output and refuses a perturbed or non-1 row."""
     fit = import_or_skip("fit")
     table = table_for(months=("2026-03",))
     refit_us = us(t=CUT)
@@ -1188,7 +1188,7 @@ def test_scorer_never_holds_two_models_at_once() -> None:
 
 
 def test_the_family_wise_z_is_2_2414_and_the_minimum_detectable_effect() -> None:
-    """Z is the 97.5% normal quantile (Bonferroni over two contrasts), and the minimum detectable effect follows from it."""
+    """Z is the 97.5% normal quantile (Bonferroni over two contrasts)."""
     pytest.importorskip("scipy")
     report = import_or_skip("report")
     assert pytest.approx(2.2414, abs=1e-4) == mine.Z
@@ -1213,7 +1213,7 @@ def test_the_family_wise_z_is_2_2414_and_the_minimum_detectable_effect() -> None
     ],
 )
 def test_ck_verdict_map(lower: float, upper: float, pairs: int, expected: str) -> None:
-    """CK is supported if its upper bound is below 0 and 7 of 10 seed pairs are, refuted if its lower bound is at or above 0."""
+    """CK is supported if its upper bound and 7 of 10 seed pairs are below 0."""
     pytest.importorskip("scipy")
     report = import_or_skip("report")
     assert report.contrast_verdict(lower=lower, upper=upper, pairs_below=pairs) == expected
@@ -1410,7 +1410,7 @@ def test_scorer_gate_compares_experiment_755s_cp(monkeypatch: pytest.MonkeyPatch
 
 
 def test_selection_scope_ends_before_july_2026_and_primary_leads_are_up_to_five_days() -> None:
-    """No selection block reaches 2026-07-01 or later; the primary rows have a lead above 0 and at most 120 hours."""
+    """No selection block reaches 2026-07-01; primary rows have a lead above 0 up to 120 hours."""
     assert mine.SELECTION_END == "2026-07-01"
     assert mine.SELECTION_MONTHS[0] == "2025-11"
     assert mine.SELECTION_MONTHS[-1] == "2026-06"
