@@ -28,6 +28,8 @@ appears with a calendar date.
 """
 
 import argparse
+import calendar
+import hashlib
 import json
 import sys
 import traceback
@@ -58,7 +60,8 @@ ARM_LIGHT: Final[dict[str, str]] = {
     "P1P": ocf.DATA_GREEN_LIGHT,
 }
 ARMS: Final[tuple[str, ...]] = ("P0", "P1", "P1P")
-EXAMPLE_REFIT: Final[str] = "2026-02"
+EXAMPLE_ORIGINS: Final[tuple[tuple[str, str], ...]] = (("winter", "2026-02"), ("summer", "2026-06"))
+"""Season and the development refit whose month holds the example origin (day 10)."""
 """A winter refit (valid times in February 2026)."""
 EXAMPLE_ORIGIN_DAY: Final[int] = 10
 LOSS_REFIT: Final[str] = paths.GATE_REFIT
@@ -398,6 +401,11 @@ def pick_origin(*, info: Any, primary: int, day_of_month: int) -> int:
     return int(origins[np.argmin(np.abs(origins - target))])
 
 
+def holdout_idx() -> int:
+    """Return the grid index of the sealed holdout's first half-hour (2026-07-01 UTC)."""
+    return int((paths.HOLDOUT.timestamp() * 1e6 - paths_grid_start_us()) / HALF_HOUR_US)
+
+
 def paths_grid_start_us() -> float:
     """Return the grid's first instant in microseconds."""
     return float(score.TRANSFER_GRID_START.timestamp() * 1e6)
@@ -407,17 +415,29 @@ def paths_grid_start_us() -> float:
 
 
 def largest_level_change(
-    *, series: np.ndarray, lo: int, hi: int, window_days: int = LEVEL_WINDOW_DAYS
+    *,
+    series: np.ndarray,
+    lo: int,
+    hi: int,
+    end: int | None = None,
+    window_days: int = LEVEL_WINDOW_DAYS,
 ) -> tuple[int, float]:
     """Return the day start (grid index) in `lo..hi` with the largest absolute level change, and its size.
 
     The level change at a day start is the mean of the next `window_days` days minus the mean of the
     previous `window_days` days, over the readings that exist (NaN skipped). Returns `(-1, nan)` where
     no day start has readings on both sides.
+
+    Readings at or after grid index `end` are never read (they are set to NaN on a copy), and the
+    window after a day start stops at `end`; the caller passes the sealed holdout's first index.
     """
     width = window_days * DAY_SLOTS
+    if end is not None:
+        series = series.copy()
+        series[end:] = np.nan
+    stop = len(series) if end is None else min(end, len(series))
     best, size = -1, 0.0
-    for k in range(max(lo, width), min(hi, len(series) - width), DAY_SLOTS):
+    for k in range(max(lo, width), min(hi, stop - width), DAY_SLOTS):
         before, after = series[k - width : k], series[k : k + width]
         if np.isfinite(before).sum() < width // 2 or np.isfinite(after).sum() < width // 2:
             continue
@@ -428,7 +448,12 @@ def largest_level_change(
 
 
 def level_change_frame(
-    *, info: Any, served: dict[str, np.ndarray], primary: int, change_idx: int
+    *,
+    info: Any,
+    served: dict[str, np.ndarray],
+    primary: int,
+    change_idx: int,
+    end_idx: int | None = None,
 ) -> pl.DataFrame:
     """Return P0 and P1 medians and readings around a level change, for the origin just before it.
 
@@ -436,8 +461,12 @@ def level_change_frame(
     """
     origins = np.unique(info.oidx[info.primary == primary])
     before = origins[origins <= change_idx - DAY_SLOTS]
-    origin = int(before[-1]) if len(before) else int(origins[0])
+    if not len(before):
+        return pl.DataFrame(schema={"series": pl.String, "hours": pl.Float64, "value": pl.Float64})
+    origin = int(before[-1])
     use = (info.primary == primary) & (info.oidx == origin)
+    if end_idx is not None:
+        use &= info.vidx < end_idx
     hours = (info.vidx[use] - change_idx) / 2.0
     order = np.argsort(hours)
     frames = [
@@ -459,7 +488,9 @@ def level_change_frame(
             }
         )
     )
-    return pl.concat(frames).filter(pl.col("hours").abs() <= LEVEL_PANEL_DAYS * 24)
+    frame = pl.concat(frames).filter(pl.col("hours").abs() <= LEVEL_PANEL_DAYS * 24)
+    after = frame.filter((pl.col("series") == "reading") & (pl.col("hours") >= 0))
+    return frame if after["value"].is_finite().sum() > 0 else frame.clear()
 
 
 def level_change_chart(*, frames: dict[str, pl.DataFrame]) -> alt.TopLevelMixin:
@@ -687,47 +718,39 @@ def draw_scores(*, out_dir: Path, verdict: dict[str, Any]) -> None:
 
 
 def draw_examples(*, out_dir: Path) -> None:
-    """Figure 4: day-ahead and 14-day forecasts of P0, P1, and P1P at two Primaries of a winter origin."""
-    info = score.build_layout(refit=EXAMPLE_REFIT)
-    served = load_served(info=info, arms=ARMS)
+    """Figure 4: day-ahead and 14-day forecasts of P0, P1, and P1P at two Primaries, for a winter and a summer origin."""
     labels = score.primary_labels()
-    chosen = pick_primaries(info=info, p0=served["P0"])
-    for name, primary in chosen.items():
-        origin = pick_origin(info=info, primary=primary, day_of_month=EXAMPLE_ORIGIN_DAY)
-        frame = example_frame(info=info, served=served, primary=primary, origin_idx=origin)
-        label = labels[primary]
-        save(
-            chart=forecast_chart(
-                frame=frame,
-                label=f"{label} (median-CRPS Primary of the {name})",
-                max_hours=24,
-                horizon="day ahead",
-            ),
-            name=f"forecast_day_ahead_{label}",
-            out_dir=out_dir,
-        )
-        save(
-            chart=forecast_chart(
-                frame=frame,
-                label=f"{label} (median-CRPS Primary of the {name})",
-                max_hours=336,
-                horizon="14 days",
-            ),
-            name=f"forecast_14day_{label}",
-            out_dir=out_dir,
-        )
-        day = (
-            frame.filter(pl.col("hours") <= 24)
-            .group_by("arm")
-            .agg(mean_abs_error=(pl.col("q50") - pl.col("actual")).abs().mean())
-        )
-        note(
-            f"Figure forecast_*_{label}: refit {EXAMPLE_REFIT}, origin day {EXAMPLE_ORIGIN_DAY}, mean absolute error of q50 in the first 24 h (points of capacity)",
-            *[
-                f"  {r['arm']}: {r['mean_abs_error']:.3f}"
-                for r in day.sort("arm").iter_rows(named=True)
-            ],
-        )
+    for season, refit in EXAMPLE_ORIGINS:
+        info = score.build_layout(refit=refit)
+        served = load_served(info=info, arms=ARMS)
+        chosen = pick_primaries(info=info, p0=served["P0"])
+        for name, primary in chosen.items():
+            origin = pick_origin(info=info, primary=primary, day_of_month=EXAMPLE_ORIGIN_DAY)
+            frame = example_frame(info=info, served=served, primary=primary, origin_idx=origin)
+            label = labels[primary]
+            for hours, horizon, tag in ((24, "day ahead", "day_ahead"), (336, "14 days", "14day")):
+                save(
+                    chart=forecast_chart(
+                        frame=frame,
+                        label=f"{label} ({season}; median-CRPS Primary of the {name})",
+                        max_hours=hours,
+                        horizon=horizon,
+                    ),
+                    name=f"forecast_{tag}_{season}_{label}",
+                    out_dir=out_dir,
+                )
+            day = (
+                frame.filter(pl.col("hours") <= 24)
+                .group_by("arm")
+                .agg(mean_abs_error=(pl.col("q50") - pl.col("actual")).abs().mean())
+            )
+            note(
+                f"Figure forecast_*_{season}_{label}: refit {refit}, origin day {EXAMPLE_ORIGIN_DAY}, mean absolute error of q50 in the first 24 h (points of capacity)",
+                *[
+                    f"  {r['arm']}: {r['mean_abs_error']:.3f}"
+                    for r in day.sort("arm").iter_rows(named=True)
+                ],
+            )
 
 
 def draw_level_changes(*, out_dir: Path) -> None:
@@ -748,14 +771,25 @@ def draw_level_changes(*, out_dir: Path) -> None:
             if not len(rows):
                 continue
             series = info.grid[info.grid_row[rows[0]]] * info.scale[rows[0]]
-            idx, size = largest_level_change(series=series, lo=start, hi=start + 31 * DAY_SLOTS)
+            month_days = calendar.monthrange(int(refit[:4]), int(refit[5:7]))[1]
+            idx, size = largest_level_change(
+                series=series, lo=start, hi=start + month_days * DAY_SLOTS, end=holdout_idx()
+            )
             if idx >= 0 and (int(p) not in best or abs(size) > abs(best[int(p)][2])):
                 best[int(p)] = (refit, idx, size)
     frames = {}
     for p, (refit, idx, size) in sorted(best.items()):
         info = infos[refit]
         served = load_served(info=info, arms=("P0", "P1"))
-        frames[labels[p]] = level_change_frame(info=info, served=served, primary=p, change_idx=idx)
+        frame = level_change_frame(
+            info=info, served=served, primary=p, change_idx=idx, end_idx=holdout_idx()
+        )
+        if frame.is_empty():
+            note(
+                f"Figure level_change: {labels[p]} skipped: no forecast origin before the level change has readings after it"
+            )
+            continue
+        frames[labels[p]] = frame
         note(
             f"Figure level_change: {labels[p]} largest level change in the development refits: {size:+.2f} points of capacity (mean of 3 days after minus 3 days before), refit {refit}"
         )
@@ -787,14 +821,44 @@ def draw_losses(*, out_dir: Path) -> None:
     )
 
 
+SVG_LIMIT_BYTES: Final[int] = 500_000
+"""The `check-added-large-files` hook rejects files over 500 KB."""
+
+
+def oversize_svgs(*, out_dir: Path, limit: int = SVG_LIMIT_BYTES) -> list[str]:
+    """Return a description of every SVG in `out_dir` over `limit` bytes."""
+    return [
+        f"{p.name}: {p.stat().st_size} bytes"
+        for p in sorted(out_dir.glob("*.svg"))
+        if p.stat().st_size > limit
+    ]
+
+
+def check_verdict_is_committed() -> None:
+    """Raise unless the data folder's development verdict is byte-identical to the committed copy."""
+    committed = paths.COMMITTED_VERDICT_DIR / "verdict_dev.json"
+    ours = hashlib.sha256(paths.DEV_VERDICT.read_bytes()).hexdigest()
+    theirs = hashlib.sha256(committed.read_bytes()).hexdigest()
+    if ours != theirs:
+        message = f"{paths.DEV_VERDICT} (sha256 {ours[:12]}) differs from the committed {committed} ({theirs[:12]})"
+        raise RuntimeError(message)
+
+
 def main() -> None:
     """Draw every figure and write `figure_numbers.txt`."""
     parser = argparse.ArgumentParser(
         description="draw experiment 759's figures (reads the data folder)"
     )
     parser.add_argument("--out-dir", type=Path, default=paths.CHART_DIR)
+    parser.add_argument("--check-sizes", action="store_true", help="only fail on SVGs over 500 KB")
     args = parser.parse_args()
+    if args.check_sizes:
+        big = oversize_svgs(out_dir=args.out_dir)
+        if big:
+            raise RuntimeError("SVGs over 500 KB after svgo: " + "; ".join(big))
+        return
     paths.check_imports(attributes=paths.ATTRIBUTES_FROM_EARLIER_EXPERIMENTS)
+    check_verdict_is_committed()
     verdict = json.loads(paths.DEV_VERDICT.read_text())
     draw_banks(out_dir=args.out_dir)
     draw_scores(out_dir=args.out_dir, verdict=verdict)

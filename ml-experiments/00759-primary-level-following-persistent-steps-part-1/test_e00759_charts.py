@@ -139,3 +139,47 @@ def test_save_writes_svg_without_svgo(tmp_path: Path) -> None:
     except Exception as error:  # noqa: BLE001 - no SVG renderer on this machine
         pytest.skip(f"no renderer: {error}")
     assert (tmp_path / "t.svg").exists()
+
+
+def test_level_change_never_reads_the_holdout() -> None:
+    # A step at index 400 is real; a much larger step at index 700 is after `end` and must not be chosen.
+    series = np.concatenate([np.zeros(400), np.full(300, 1.0), np.full(300, 50.0)])
+    idx, size = ch.largest_level_change(series=series, lo=0, hi=1000, end=700)
+    assert abs(idx - 400) <= 48
+    assert size < 2.0
+    # Only the holdout side has a step: the best change found is zero.
+    flat = np.concatenate([np.zeros(700), np.full(300, 50.0)])
+    assert ch.largest_level_change(series=flat, lo=0, hi=1000, end=700)[1] == 0.0
+    # The grid index of 2026-07-01 is the holdout boundary.
+    assert ch.holdout_idx() == int(
+        (ch.paths.HOLDOUT.timestamp() - ch.score.TRANSFER_GRID_START.timestamp()) / 1800
+    )
+
+
+def test_level_change_frame_skips_or_clips() -> None:
+    info = make_info()
+    served = {"P0": np.zeros((info.y.size, 11)), "P1": np.zeros((info.y.size, 11))}
+    # The change is before any origin has a day of lead: empty frame, not a half-empty panel.
+    assert ch.level_change_frame(info=info, served=served, primary=0, change_idx=120).is_empty()
+    # Valid times from index 300 are cut by the holdout.
+    frame = ch.level_change_frame(info=info, served=served, primary=0, change_idx=250, end_idx=300)
+    assert float(frame["hours"].to_numpy().max()) < (300 - 250) / 2.0
+
+
+def test_output_folders_and_svg_sizes(tmp_path: Path) -> None:
+    assert ch.paths.CHART_DIR.name == "charts"
+    assert ch.paths.CHART_DIR.parent == ch.paths.DATA_DIR
+    (tmp_path / "small.svg").write_text("<svg/>\n")
+    (tmp_path / "big.svg").write_text("x" * 600_000)
+    assert [m.split(":")[0] for m in ch.oversize_svgs(out_dir=tmp_path)] == ["big.svg"]
+
+
+def test_verdict_hash_check(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    mine = tmp_path / "v.json"
+    mine.write_text("{}")
+    monkeypatch.setattr(ch.paths, "DEV_VERDICT", mine)
+    with pytest.raises(RuntimeError, match="differs"):
+        ch.check_verdict_is_committed()
+    monkeypatch.setattr(ch.paths, "COMMITTED_VERDICT_DIR", tmp_path)
+    (tmp_path / "verdict_dev.json").write_text("{}")
+    ch.check_verdict_is_committed()

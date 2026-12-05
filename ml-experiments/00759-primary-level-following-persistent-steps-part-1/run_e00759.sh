@@ -470,6 +470,14 @@ phase_charts() {
     local status=0
     python_step "$CORES_CPU" "$CAP_CHARTS" "$DATA_DIR/logs/charts.log" e00759_charts.py || status=$?
     stop_on "$status"
+    # Optimise every SVG with svgo, then fail on any file over 500 KB (the repository's size hook).
+    local svg
+    for svg in "$DATA_DIR"/charts/*.svg; do
+        npx --yes svgo@4 --multipass --precision=1 --final-newline "$svg" 2>&1 | tee -a "$DATA_DIR/logs/charts.log" || status=$?
+    done
+    stop_on "$status"
+    python_step "$CORES_CPU" "$CAP_CHARTS" "$DATA_DIR/logs/charts.log" e00759_charts.py --check-sizes || status=$?
+    stop_on "$status"
     finish_phase CPU "$PHASE_START"
 }
 
