@@ -111,6 +111,8 @@ def contrast_row(
     return out
 
 
+GAP_MONTHS: Final[tuple[str, ...]] = ("2025-08", "2025-09")
+"""Months in which series 28 has under 65% of its half-hours (a gap in the readings; post hoc)."""
 EXPECTED_MONTHS: Final[tuple[str, ...]] = (
     "2024-12", "2025-01", "2025-02", "2025-03", "2025-04", "2025-05", "2025-06", "2025-07",
     "2025-08", "2025-09", "2025-10", "2025-11", "2025-12", "2026-01", "2026-02", "2026-03",
@@ -163,7 +165,10 @@ def main() -> None:
     for series in (28, 27):
         for band in BANDS:
             result["bands"].append(contrast_row(frame=frame, series=series, band=band))
-        for label, subset in (("seen_by_762", seen), ("not_seen_by_762", new)):
+        gap = tuple(m for m in months if m not in GAP_MONTHS)
+        for label, subset in (
+            ("seen_by_762", seen), ("not_seen_by_762", new), ("without_gap_months_post_hoc", gap),
+        ):  # fmt: skip
             if subset:
                 row = contrast_row(frame=frame, series=series, band="D1", months=subset)
                 result["split"].append({"subset": label, **row})
