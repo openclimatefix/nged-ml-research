@@ -93,9 +93,10 @@ that exists only for 2 GSPs. Every finding about series 27 and 28 rests on 2 GSP
   (11 by 11 cells of 0.25 degrees, 2019-09 to 2026-10). CAMS at 15 minutes exists for the two sites
   D1 and D6 only. **Neither exists for the other GSPs.** A fetch would need 7 ERA5 single-level
   variables and CAMS irradiance at about 55 region points over 2019-09 to 2026-11, from the
-  Copernicus Climate and Atmosphere Data Stores (free). The ERA5 half is roughly 2 to 4 GB; the CAMS
-  half has not been sized. The arms O2, PN, and PA need neither. **The conditional arm PP below needs both, so the plan
-  includes a free fetch of under 5 GB (section "Fetch for arm PP").**
+  Copernicus Climate and Atmosphere Data Stores (free). A fetch over the whole of Great Britain
+  would be about 2 to 4 GB for ERA5, and a box over the admitted GSPs would be under 1 GB; the CAMS
+  half has not been sized. The arms O2, PN, and PA need neither. **The conditional arm PP below
+  needs both, so the plan includes a free fetch of under 5 GB (section "Fetch for arm PP").**
 - **Capacity.** NGED's effective capacity exists for the two series only (384.3 and 170.9 MW,
   experiment 760's `capacity.json`). The other GSPs get a capacity defined below.
 
