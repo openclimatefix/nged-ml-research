@@ -796,8 +796,8 @@ def hidden_compare(*, f669: ModuleType, args: argparse.Namespace) -> None:
     """Run the hidden-power gate on one fold (2025-11; 2026-03 in a smoke run), seed 0.
 
     The hidden run must equal the real run: the gate passes if the largest difference of any
-    quantile is at most `GATE_TOLERANCE` (1e-3), and a pass above `GATE_EXPECTED` (1e-5) is
-    reported as loose, as the known-answer gate does.
+    quantile is at most `GATE_EXPECTED` (1e-5) and the B1 scales are exactly equal. Unlike the
+    known-answer gate, this gate has no loose band: a difference above 1e-5 fails.
 
     The hidden run set every power reading from the cut-off minus 3 hours on to NaN. The capacity
     comes from PV_Live, not from the readings, so the gate tests that training read no reading at
@@ -810,7 +810,7 @@ def hidden_compare(*, f669: ModuleType, args: argparse.Namespace) -> None:
         args: The parsed command line.
 
     Raises:
-        GateFailedError: If the largest quantile difference exceeds the tolerance or the B1 scales
+        GateFailedError: If the largest quantile difference exceeds 1e-5 or the B1 scales
             differ (outside a smoke run).
     """
     import torch  # ty: ignore[unresolved-import]
@@ -844,17 +844,11 @@ def hidden_compare(*, f669: ModuleType, args: argparse.Namespace) -> None:
     largest = max(differences.values())
     result = {
         "largest_quantile_difference": differences, "largest_weight_difference": weights,
-        "b1_scales_equal": b1_equal, "largest": largest, "tolerance": common.GATE_TOLERANCE,
-        "expected": common.GATE_EXPECTED,
-        "passed": bool(largest <= common.GATE_TOLERANCE and b1_equal),
-        "loose": bool(largest > common.GATE_EXPECTED),
+        "b1_scales_equal": b1_equal, "largest": largest, "tolerance": common.GATE_EXPECTED,
+        "passed": bool(largest <= common.GATE_EXPECTED and b1_equal),
     }  # fmt: skip
     f740.CHECKS["hidden_gate"] = result
     print("hidden-power gate:", result, flush=True)
-    if result["passed"] and result["loose"]:
-        print(
-            f"WARNING: the hidden-power gate is loose: largest {largest} > {common.GATE_EXPECTED}"
-        )
     if not result["passed"] and not args.smoke:
         msg = f"arm {args.arm}: the hidden-power gate failed: {result}"
         raise k751.GateFailedError(msg)

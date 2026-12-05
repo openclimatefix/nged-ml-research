@@ -20,9 +20,13 @@ development rows of a series is worse than climatology's on the same rows. The 1
 (series 27 384.3 MW, series 28 170.9 MW). Counted rows have a lead above 0 and up to 120 hours from
 the 12:00 UTC origin and a valid time before 2026-07-01.
 
-**Threshold-weighted CRPS.** `twcrps` is the 13-level CRPS of the values clipped below at the
-series' threshold, the 90th percentile of the series' cleaned readings (share of capacity) before
-2025-11-01, which every fold trained on. It is the stand-in of experiments 319 and 620.
+**Threshold-weighted CRPS.** `twcrps` is the pre-registered score and covers the UPPER (demand)
+tail: the 13-level CRPS of the forecast quantiles and the reading, each clipped below at the
+series' 90th percentile of cleaned readings (share of capacity) in the 12 months before
+2025-11-01, which every fold trained on (the stand-in of experiments 319 and 620). `twcrps_lower`
+covers the LOWER tail: the same score with each value clipped above (`np.minimum`) at the series'
+10th percentile over the same readings. The lower-tail score is reported, not counted. Both
+thresholds are in `meta.json`.
 
 **Strata.** Every stratum is a top decile, per series, over the counted rows of every development
 fold, with thresholds shared by all models. The two strata defined by the forecast are the ENS-mean
@@ -30,9 +34,10 @@ short-wave of the run issued for the origin, and the clear-sky index (that short
 clear-sky short-wave `GHI_cs`, where `GHI_cs` is at least 200 W/m2). The outcome stratum, the top
 decile of PV_Live's load factor at the valid time, is always reported beside them. For each model,
 series, and stratum, `metrics.parquet` holds `median_err`, the median over rows of the signed
-error of the median forecast (points of capacity). `retire_rule` is True on a forecast stratum
-where the absolute `median_err` is under 0.5 times the absolute `median_err` of the outcome
-stratum, the rule for retiring that stratum.
+error of the median forecast (points of capacity), as context. The retirement rule is applied to
+RL alone, once per series and forecast stratum, and written to `meta.json` as
+`retire_outcome_stratum`: the OUTCOME stratum is the one retired if the absolute `median_err` in
+the forecast stratum is under 0.5 times the absolute `median_err` in the outcome stratum.
 
 **Contrasts.** A contrast's point estimate is the difference in mean CRPS of two models. Its
 interval is the point plus or minus `Z_FAMILY` (2.2414) times the square root of the month-block
@@ -77,8 +82,8 @@ LEVELS_COLUMNS: Final[tuple[str, ...]] = tuple(k740.DELIVERY_COLUMNS)
 LEAD_12_36: Final[tuple[int, int]] = (12 * 60, 36 * 60)
 """The lead band in minutes whose normalised MAE of the median is reported beside all leads."""
 SUM_COLUMNS: Final[tuple[str, ...]] = (
-    "crps13", "twcrps", "abs_err", "in90", "below_q01", "below_q05", "above_q95", "above_q99",
-    "pinball_q01", "pinball_q05", "pinball_q95", "pinball_q99",
+    "crps13", "twcrps", "twcrps_lower", "abs_err", "in90", "below_q01", "below_q05", "above_q95",
+    "above_q99", "pinball_q01", "pinball_q05", "pinball_q95", "pinball_q99",
 )  # fmt: skip
 E753_DATA_NAME: Final[str] = "00753-gsp-pvlive-auxiliary-target-and-clipped-solar-column"
 
@@ -337,53 +342,69 @@ def block_sums(
     return out
 
 
-def twcrps_of(*, q: np.ndarray, y: np.ndarray, threshold: float) -> np.ndarray:
+def twcrps_of(*, q: np.ndarray, y: np.ndarray, threshold: float, tail: str = "upper") -> np.ndarray:
     """Return each row's threshold-weighted 13-level CRPS in points of capacity.
 
-    The score is the CRPS of the quantiles and the reading, each clipped below at the threshold.
+    The score is the CRPS of the quantiles and the reading, each clipped at the threshold: below it
+    (`np.maximum`) for the upper tail, above it (`np.minimum`) for the lower tail.
 
     Args:
         q: The 13 quantiles per row, shape (rows, 13), sorted, share of capacity.
         y: The observed share of capacity per row.
         threshold: The series' threshold, a share of capacity.
+        tail: `upper` (clip below, the pre-registered score) or `lower` (clip above).
 
     Returns:
         The score per row.
+
+    Raises:
+        ValueError: If the tail is neither `upper` nor `lower`.
     """
-    diff = np.maximum(y, threshold)[:, None] - np.maximum(q, threshold)
+    if tail not in {"upper", "lower"}:
+        msg = f"tail must be upper or lower, not {tail!r}"
+        raise ValueError(msg)
+    clip = np.maximum if tail == "upper" else np.minimum
+    diff = clip(y, threshold)[:, None] - clip(q, threshold)
     loss = np.maximum(s753.LEVELS * diff, (s753.LEVELS - 1) * diff)
     return 2 * loss.mean(axis=1) * 100
 
 
-def training_thresholds(*, truth: pl.DataFrame) -> dict[int, float]:
-    """Return each series' twCRPS threshold: the 90th percentile of its readings before 2025-11-01.
+def training_thresholds(*, truth: pl.DataFrame) -> dict[str, dict[int, float]]:
+    """Return each series' twCRPS thresholds: the 90th and 10th percentiles of its readings.
+
+    The readings are those from 2024-11-01 up to 2025-11-01.
 
     Args:
         truth: The cleaned observed share of capacity, with `time_series_id` and `valid_time`.
 
     Returns:
-        The threshold per series, a share of capacity.
+        `upper` (90th percentile, the counted upper tail) and `lower` (10th percentile, the
+        reported lower tail), each per series, a share of capacity.
     """
-    out: dict[int, float] = {}
+    out: dict[str, dict[int, float]] = {"upper": {}, "lower": {}}
     for series in common.SERIES:
         readings = truth.filter(
-            (pl.col("time_series_id") == series) & (pl.col("valid_time") < common.TWCRPS_TRAIN_END)
+            (pl.col("time_series_id") == series)
+            & (pl.col("valid_time") >= common.TWCRPS_TRAIN_START)
+            & (pl.col("valid_time") < common.TWCRPS_TRAIN_END)
         )["observed"].to_numpy()
-        out[series] = float(np.nanquantile(readings, common.TOP_DECILE))
+        out["upper"][series] = float(np.nanquantile(readings, common.TOP_DECILE))
+        out["lower"][series] = float(np.nanquantile(readings, common.LOWER_DECILE))
     return out
 
 
 def retirement_flags(*, median_err: dict[str, float]) -> dict[str, bool]:
-    """Return, per forecast stratum, whether the stratum retirement rule holds.
+    """Return, per forecast stratum, whether the rule retires the OUTCOME stratum.
 
     The rule: the absolute median error in the forecast stratum is under `RETIREMENT_RATIO` times
-    the absolute median error in the outcome stratum.
+    the absolute median error in the outcome stratum. The error is the median over rows of the
+    signed error of the median forecast.
 
     Args:
         median_err: The median signed error of the median forecast per stratum.
 
     Returns:
-        A mapping from each forecast stratum to the flag.
+        A mapping from each forecast stratum to the flag `retire_outcome_stratum`.
     """
     reference = abs(median_err["outcome"])
     return {
@@ -398,11 +419,13 @@ def metric_sums(
     y: np.ndarray,
     lead: np.ndarray,
     mask: dict[str, np.ndarray],
-    threshold: float,
+    threshold: dict[str, float],
 ) -> dict[str, dict[str, float]]:
     """Return, per stratum, the sums of the row metrics of one forecast (and the 12 to 36 h MAE)."""
     metrics = s753.row_metrics(q=np.sort(q, axis=1), y=y)
-    metrics["twcrps"] = twcrps_of(q=np.sort(q, axis=1), y=y, threshold=threshold)
+    sorted_q = np.sort(q, axis=1)
+    metrics["twcrps"] = twcrps_of(q=sorted_q, y=y, threshold=threshold["upper"], tail="upper")
+    metrics["twcrps_lower"] = twcrps_of(q=sorted_q, y=y, threshold=threshold["lower"], tail="lower")
     band = (lead >= LEAD_12_36[0]) & (lead <= LEAD_12_36[1])
     out: dict[str, dict[str, float]] = {}
     for name, rows in mask.items():
@@ -517,16 +540,21 @@ def read_baseline(*, name: str, month: str, keys: pl.DataFrame) -> np.ndarray:
     return aligned.sort("row").select(LEVELS_COLUMNS).to_numpy().astype(np.float64)
 
 
-def require_models() -> list[str]:
+def require_models(*, require_cut: bool) -> list[str]:
     """Return the models to score, raising if a required one has no forecast folder.
+
+    Args:
+        require_cut: Whether Ca-cut is required (every run but a smoke run).
 
     Returns:
         RL, Ca, Ta, and Ca-cut where its folder exists.
 
     Raises:
-        IsolationError: If the folder of RL, Ca, or Ta is missing.
+        IsolationError: If the folder of RL, Ca, or Ta is missing, or Ca-cut's is missing when
+            required.
     """
-    missing = [m for m in REQUIRED_MODELS if not common.model_dir(model=m).is_dir()]
+    needed = (*REQUIRED_MODELS, *((common.CUT_MODEL,) if require_cut else ()))
+    missing = [m for m in needed if not common.model_dir(model=m).is_dir()]
     if missing:
         msg = f"required models have no forecast folder: {missing}"
         raise k740.IsolationError(msg)
@@ -658,8 +686,8 @@ def score(*, months: tuple[str, ...], seeds: tuple[int, ...]) -> None:  # noqa: 
     for month in months:
         assert_scored_fold(month=month)
     truth, capacity = s753.truth_and_capacity()
-    tw_threshold = training_thresholds(truth=truth)
-    models = require_models()
+    tw_threshold = training_thresholds(truth=truth)  # {tail: {series: threshold}}
+    models = require_models(require_cut=not smoke)
     baselines = () if smoke else BASELINES
     check_control = tuple(seeds) == common.SEEDS and not smoke
     contexts = {m: fold_context(month=m, seeds=seeds, truth=truth) for m in months}
@@ -704,7 +732,7 @@ def score(*, months: tuple[str, ...], seeds: tuple[int, ...]) -> None:  # noqa: 
                     parts.setdefault((model, series, stratum), {})[month] = entry
                 for stratum, entry in metric_sums(
                     q=q.mean(axis=0), y=y, lead=lead[rows], mask=mask,
-                    threshold=tw_threshold[series],
+                    threshold={t: v[series] for t, v in tw_threshold.items()},
                 ).items():  # fmt: skip
                     sums.setdefault((model, series, stratum), {})[month] = entry
                 error = (average[rows, median_col] - y) * 100
@@ -741,7 +769,11 @@ def score(*, months: tuple[str, ...], seeds: tuple[int, ...]) -> None:  # noqa: 
                 y = observed[rows]
                 sorted_q = np.sort(quantiles[rows], axis=1)
                 for stratum, entry in metric_sums(
-                    q=sorted_q, y=y, lead=lead[rows], mask=mask, threshold=tw_threshold[series]
+                    q=sorted_q,
+                    y=y,
+                    lead=lead[rows],
+                    mask=mask,
+                    threshold={t: v[series] for t, v in tw_threshold.items()},
                 ).items():
                     sums.setdefault((name, series, stratum), {})[month] = entry
                 error = (sorted_q[:, median_col] - y) * 100
@@ -769,13 +801,6 @@ def score(*, months: tuple[str, ...], seeds: tuple[int, ...]) -> None:  # noqa: 
             for c in (*SUM_COLUMNS, "n", "n_12_36", "abs_err_12_36")
         }
         n = total["n"]
-        retire = None
-        if stratum in FORECAST_STRATA:
-            retire = retirement_flags(
-                median_err={
-                    s: median_err[(model, series, s)] for s in (*FORECAST_STRATA, "outcome")
-                }
-            )[stratum]
         rows_out.append(
             {
                 "model": model, "series": series, "stratum": stratum, "rows": int(n),
@@ -783,7 +808,7 @@ def score(*, months: tuple[str, ...], seeds: tuple[int, ...]) -> None:  # noqa: 
                 "mae_median_12_36": total["abs_err_12_36"] / total["n_12_36"]
                 if total["n_12_36"]
                 else None,
-                "median_err": median_err[(model, series, stratum)], "retire_rule": retire,
+                "median_err": median_err[(model, series, stratum)],
             }
         )  # fmt: skip
     metrics = pl.DataFrame(rows_out).rename({"crps13": "crps", "abs_err": "mae_median"})
@@ -801,11 +826,29 @@ def score(*, months: tuple[str, ...], seeds: tuple[int, ...]) -> None:  # noqa: 
     per_fold.write_parquet(out / "per_fold.parquet")
     (out / "contrasts.json").write_text(json.dumps(result, indent=1, default=float))
     (out / "blocks.json").write_text(blocks_json(parts=parts))
+    retire_outcome_stratum = {
+        str(series): retirement_flags(
+            median_err={
+                st: median_err[(common.CONTROL, series, st)] for st in (*FORECAST_STRATA, "outcome")
+            }
+        )
+        for series in common.SERIES
+    }
     meta = {
-        "interim": True, "row_set_id": common.ROW_SET_ID_A, "months": list(months),
+        "interim": True, "smoke": common.is_smoke(), "row_set_id": common.ROW_SET_ID_A,
+        "months": list(months),
         "seeds": list(seeds), "models": [*models, *baselines], "capacity_mw": capacity,
         "thresholds": {str(s): v for s, v in limit.items()},
-        "twcrps_thresholds": {str(s): v for s, v in tw_threshold.items()},
+        "twcrps_thresholds": {
+            tail: {str(s): v for s, v in by_series.items()}
+            for tail, by_series in tw_threshold.items()
+        },
+        "twcrps_tails": {
+            "twcrps": "upper (demand) tail: values clipped below at the 90th percentile; counted",
+            "twcrps_lower": "lower tail: values clipped above at the 10th percentile; not counted",
+        },
+        "retire_outcome_stratum": retire_outcome_stratum,
+        "retire_outcome_stratum_basis": "RL only; |median_err| forecast stratum < 0.5 x outcome",
         "median_minus_mean_points": centres, "z_family": common.Z_FAMILY,
         "selection_end": str(common.SELECTION_END), "written_utc": datetime.now(tz=UTC).isoformat(),
         "control_matches_headline": {"checked": check_control, "largest_differences": control_diff},

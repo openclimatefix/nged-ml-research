@@ -121,13 +121,18 @@ IMPROVEMENT_POINTS: Final[float] = -0.05
 """A cheat arm shows an improvement if its gap to RL has a point estimate at or below this."""
 RESAMPLES: Final[int] = 20_000
 TOP_DECILE: Final[float] = 0.9
+TWCRPS_TRAIN_START: Final[datetime] = datetime(2024, 11, 1, tzinfo=UTC)
 TWCRPS_TRAIN_END: Final[datetime] = datetime(2025, 11, 1, tzinfo=UTC)
-"""Readings before this instant were in every fold's training data (the first fold's cut-off is in
-2025-11); the twCRPS threshold of a series is the 90th percentile of its readings before it."""
+"""The twCRPS thresholds of a series are quantiles of its readings in the 12 months from
+`TWCRPS_TRAIN_START` up to this instant; every fold trained on those readings (the first fold's
+cut-off is in 2025-11)."""
+LOWER_DECILE: Final[float] = 0.1
+"""The quantile of the lower-tail twCRPS threshold (reported, not counted)."""
 RETIREMENT_RATIO: Final[float] = 0.5
-"""The stratum retirement rule: a forecast stratum is retired as a proxy for the outcome stratum if
-the absolute median error in it is under this share of the absolute median error in the outcome
-stratum."""
+"""The stratum retirement rule: the OUTCOME stratum is retired if, for a forecast stratum, the
+absolute median error in the forecast stratum is under this share of the absolute median error in
+the outcome stratum. The error is the median over rows of the signed error of the median forecast
+(points of capacity); the rule is applied to RL once per series and forecast stratum."""
 HEADLINE_TOLERANCE: Final[float] = 1e-6
 """RL's CRPS must equal experiment 751's headline value to this many points of capacity."""
 CSI_MIN_GHI: Final[float] = 200.0
@@ -318,16 +323,20 @@ def refuse_phase_b(*, arm: str) -> None:
 
 
 CLOSURE_FOLDERS: Final[tuple[str, ...]] = (
-    "00559", "00560", "00572", "00574", "00591", "00669", "00740", "00751", "00753",
+    "00011", "00087", "00377", "00381", "00391", "00397", "00400", "00402", "00410", "00418",
+    "00422", "00428", "00437", "00448", "00510", "00511", "00513", "00515", "00545", "00558",
+    "00559", "00560", "00562", "00565", "00568", "00569", "00572", "00574", "00591", "00611",
+    "00633", "00669", "00740", "00751", "00753",
 )  # fmt: skip
-"""The experiment folders whose scripts this experiment runs in place; a marker hashes them too."""
+"""The experiment folders whose scripts this experiment runs in place, as the guard test finds them
+by importing the entry modules; a marker hashes them, and `00524*/env.sh`, too."""
 
 
 def closure_files() -> list[Path]:
     """Return the scripts outside this folder that a run executes, in a fixed order.
 
     The files are the non-test `*.py` and `*.sh` of the experiment folders in `CLOSURE_FOLDERS`, and
-    every `*.py` of `src/studies`.
+    the `env.sh` of experiment 524, and every `*.py` of `src/studies`.
 
     Returns:
         The files, sorted by path.
@@ -347,6 +356,7 @@ def closure_files() -> list[Path]:
                 for p in [*folder.glob("*.py"), *folder.glob("*.sh")]
                 if not p.name.startswith("test_")
             )
+    files.extend(sorted(CODE_DIR.parent.glob("00524-*/env.sh")))
     files.extend((CODE_DIR.parents[1] / "src" / "studies").rglob("*.py"))
     return sorted(files)
 

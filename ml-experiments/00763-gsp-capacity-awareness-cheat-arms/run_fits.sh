@@ -17,7 +17,8 @@
 # smoke_review; Ca and Ta also need Ca0's known-answer gate. A smoke run needs only code_review.
 #
 # usage: run_fits.sh --dry-run   print every phase and the projected GPU-process-hours; run nothing
-#        run_fits.sh --smoke     fold 2026-03, seeds 0 and 9, every arm, 1 epoch each, outputs
+#        run_fits.sh --smoke     fold 2026-03, seed 0 for each arm and seeds 0 and 1 for the gate,
+#                                every arm, 1 epoch each, outputs
 #                                under .claude/scratch/e763_smoke. Each arm is read out on validation
 #                                rows and, for seed 0, also on the test rows of fold 2026-03 (a
 #                                development fold), because the known-answer gate and the scorer
@@ -26,6 +27,8 @@
 #                                seed 0, skipping the baselines and the check of RL against
 #                                experiment 751's headline, which need all 10 seeds and 8 folds
 #        run_fits.sh             the full phase A chain
+# The flags --smoke and --dry-run may be given together, in either order; any other argument is
+# refused (exit 2).
 set -u
 D="$(cd "$(dirname "$0")" && pwd)"
 R=$(cd "$D/../.." && pwd)
@@ -42,16 +45,22 @@ HIDDEN_ARGS=(--hidden --months 2025-11 --seeds 0)
 SCORE_ARGS=()
 FIRST=(0 1)
 REST=(2 3 4 5 6 7 8 9)
-if [ "${1:-}" = "--dry-run" ]; then
-  DRY=1
-elif [ "${1:-}" = "--smoke" ]; then
+SMOKE_RUN=0
+for arg in "$@"; do
+  case "$arg" in
+    --dry-run) DRY=1 ;;
+    --smoke) SMOKE_RUN=1 ;;
+    *) echo "unknown argument: $arg (use --dry-run and/or --smoke)" >&2; exit 2 ;;
+  esac
+done
+if [ $SMOKE_RUN -eq 1 ]; then
   export E763_ROOT="$R/.claude/scratch/e763_smoke" E763_SMOKE=1
   SMOKE=(--smoke) ROWS=validation MONTHS=(--months 2026-03) GATE_MONTHS=(--months 2026-03)
   HIDDEN_ARGS=(--hidden --months 2026-03 --seeds 0)
   SCORE_ARGS=(--months 2026-03 --seeds 0)
   FIRST=(0) REST=()
 else
-  unset E763_ROOT
+  unset E763_ROOT E763_SMOKE
 fi
 # Projected GPU-process-hours per phase, from experiment 751's timings (step 2 11.3 min, fine-tune
 # 5.2 min, readout 2.0 min for 120 chains): about 0.32 per arm over 12 folds.
@@ -64,7 +73,8 @@ export NGED_S3_BUCKET_SECRET="${NGED_S3_BUCKET_SECRET:-dummy}"
 noted=0
 if [ $DRY -eq 0 ]; then
   # Stop rule: the guard tests are the first phase of every chain.
-  if ! (cd "$R" && taskset -c 12-15 "$PY" -m pytest "$D" -q -x -p no:xdist); then
+  # The tests run without the smoke variables, which a smoke run has exported above.
+  if ! (cd "$R" && env -u E763_SMOKE -u E763_ROOT taskset -c 12-15 "$PY" -m pytest "$D" -q -x -p no:xdist); then
     echo "stop rule: the guard tests of experiment 763 failed; no phase runs" >&2
     exit 3
   fi

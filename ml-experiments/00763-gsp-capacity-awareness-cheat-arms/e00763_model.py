@@ -227,15 +227,6 @@ def assert_cap_zero(*, model: nn.Module) -> None:
         assert bool((vector == 0).all()), f"{name} of arm Ca0 is not exactly zero"
 
 
-def bug_stop(*, norms: dict[str, float]) -> bool:
-    """Return True if every capacity vector's norm is below the bug-stop level.
-
-    All three vectors at norm below 1e-6 after stage 2 means no gradient reached them: the column
-    is not wired, or the vectors are frozen.
-    """
-    return all(value < 1e-6 for value in norms.values())
-
-
 def training_groups(
     *, model: nn.Module, frozen: bool, fresh: bool
 ) -> list[list[torch.nn.Parameter]]:

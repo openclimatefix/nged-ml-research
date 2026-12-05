@@ -45,6 +45,13 @@ N_GRID: Final[int] = 50
 # --- helpers -------------------------------------------------------------------------------------
 
 
+@pytest.fixture(autouse=True)
+def no_smoke_variables(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Run every test without the smoke variables, which `run_fits.sh --smoke` exports."""
+    monkeypatch.delenv(common.SMOKE_ENV, raising=False)
+    monkeypatch.delenv(common.ROOT_ENV, raising=False)
+
+
 @pytest.fixture
 def scratch() -> Generator[Path]:
     """A folder under the repository's `.claude/scratch`, removed afterwards."""
@@ -907,6 +914,14 @@ def test_attributes_taken_from_experiment_574s_module_exist() -> None:
     assert {"finetune_b1_columns", "train", "new_model", "fresh_mixer"} <= used
 
 
+ENTRY_MODULES: Final[tuple[str, ...]] = (
+    "e00763_capacity", "e00763_common", "e00763_score", "e00763_fit", "e00763_model",
+    "e00751_fit", "e00753_score", "e00753_columns", "e00740_fit", "e00418_prep", "e00611_pool",
+    "e00633_common", "e00669_common", "e00669_fold", "e00669_testrows", "e00669_fit",
+)  # fmt: skip
+"""Every module the chain imports from another folder, directly or through experiment 669."""
+
+
 # --- findings of the code review -----------------------------------------------------------------
 
 
@@ -920,7 +935,7 @@ def test_blocks_json_has_string_keys_and_the_writer_runs() -> None:
     assert loaded["Ca|28|all"]["2026-03"]["full"] == 1.5
 
 
-def test_twcrps_clips_below_the_threshold() -> None:
+def test_twcrps_clips_below_the_threshold_for_the_upper_tail_and_above_for_the_lower() -> None:
     import e00763_score as score
     from e00753_score import crps_of  # ty: ignore[unresolved-import]
 
@@ -928,28 +943,40 @@ def test_twcrps_clips_below_the_threshold() -> None:
     y = rng.uniform(0.2, 0.9, 50)
     q = np.sort(rng.uniform(0.2, 0.9, (50, 13)), axis=1)
     np.testing.assert_allclose(score.twcrps_of(q=q, y=y, threshold=0.0), crps_of(q=q, y=y))
-    np.testing.assert_allclose(
-        score.twcrps_of(q=q, y=y, threshold=1.0), 0.0, atol=1e-12
-    )  # every value clips to the threshold
+    np.testing.assert_allclose(score.twcrps_of(q=q, y=y, threshold=1.0), 0.0, atol=1e-12)
     mid = score.twcrps_of(q=q, y=y, threshold=0.6)
     assert (mid >= 0).all() and mid.sum() < crps_of(q=q, y=y).sum()
+    np.testing.assert_allclose(
+        score.twcrps_of(q=q, y=y, threshold=1.0, tail="lower"), crps_of(q=q, y=y)
+    )
+    np.testing.assert_allclose(
+        score.twcrps_of(q=q, y=y, threshold=0.0, tail="lower"), 0.0, atol=1e-12
+    )
+    low = score.twcrps_of(q=q, y=y, threshold=0.5, tail="lower")
+    assert low.sum() < crps_of(q=q, y=y).sum()
+    with pytest.raises(ValueError, match="tail"):
+        score.twcrps_of(q=q, y=y, threshold=0.5, tail="middle")
 
 
-def test_training_threshold_reads_only_readings_before_the_first_fold() -> None:
+def test_training_thresholds_read_the_12_months_before_the_first_fold() -> None:
     import e00763_score as score
 
-    early, late = datetime(2025, 5, 1, tzinfo=UTC), datetime(2026, 1, 1, tzinfo=UTC)
+    inside = datetime(2025, 5, 1, tzinfo=UTC)
+    before, late = datetime(2024, 5, 1, tzinfo=UTC), datetime(2026, 1, 1, tzinfo=UTC)
     rows = []
     for series in common.SERIES:
-        rows += [(series, early, float(v)) for v in range(11)]  # 0..10, the 90th percentile is 9
-        rows.append((series, late, 1000.0))
+        rows += [(series, inside, float(v)) for v in range(11)]  # 0..10: p90 is 9, p10 is 1
+        rows += [(series, before, 1e6), (series, late, 1000.0)]
     truth = pl.DataFrame(
         rows, schema=["time_series_id", "valid_time", "observed"], orient="row"
     ).with_columns(pl.col("valid_time").cast(pl.Datetime("us", "UTC")))
-    assert score.training_thresholds(truth=truth) == {28: 9.0, 27: 9.0}
+    assert score.training_thresholds(truth=truth) == {
+        "upper": {28: 9.0, 27: 9.0},
+        "lower": {28: 1.0, 27: 1.0},
+    }
 
 
-def test_retirement_rule_compares_forecast_strata_with_the_outcome_stratum() -> None:
+def test_retirement_rule_retires_the_outcome_stratum() -> None:
     import e00763_score as score
 
     flags = score.retirement_flags(
@@ -1024,15 +1051,17 @@ def test_a_required_model_that_is_missing_raises(
 
     monkeypatch.setattr(common, "model_dir", lambda *, model: scratch / model.replace("-", "_"))
     with pytest.raises(k740.IsolationError, match="RL"):
-        score.require_models()
+        score.require_models(require_cut=False)
     for name in ("RL", "Ca", "Ta"):
         (scratch / name).mkdir()
-    assert score.require_models() == ["RL", "Ca", "Ta"]
+    assert score.require_models(require_cut=False) == ["RL", "Ca", "Ta"]
+    with pytest.raises(k740.IsolationError, match="Ca-cut"):
+        score.require_models(require_cut=True)
     (scratch / "Ca_cut").mkdir()
-    assert score.require_models() == ["RL", "Ca", "Ta", "Ca-cut"]
+    assert score.require_models(require_cut=True) == ["RL", "Ca", "Ta", "Ca-cut"]
     (scratch / "Ta").rmdir()
     with pytest.raises(k740.IsolationError, match="Ta"):
-        score.require_models()
+        score.require_models(require_cut=False)
 
 
 def test_the_scorer_exits_5_inside_the_guard_when_the_marker_is_missing(
@@ -1116,3 +1145,64 @@ def test_weights_log_stops_when_any_one_vector_is_below_1e_6(
     with pytest.raises(GateFailedError, match="cap_datetime"):
         fit.weights_log(args=args)
     assert common.CAP_NORM_STOP == 1e-6
+
+
+def run_fits(*args: str) -> Any:
+    import os
+    import subprocess
+
+    env = {
+        **os.environ,
+        "E763_ENV_SOURCED": "1",
+        "DATA_PATH_INTERNAL": os.environ.get("DATA_PATH_INTERNAL", "/nonexistent"),
+    }
+    return subprocess.run(
+        ["bash", str(HERE / "run_fits.sh"), *args],
+        capture_output=True, text=True, env=env, check=False,
+    )  # fmt: skip
+
+
+def test_run_fits_parses_its_flags_in_any_order_and_refuses_others() -> None:
+    for flags in (("--dry-run", "--smoke"), ("--smoke", "--dry-run")):
+        result = run_fits(*flags)
+        assert result.returncode == 0, result.stderr
+        assert "--smoke" in result.stdout and "[dry-run]" in result.stdout
+    result = run_fits("--dry-run", "--typo")
+    assert result.returncode == 2 and "unknown argument" in result.stderr
+    text = (HERE / "run_fits.sh").read_text()
+    assert "env -u E763_SMOKE -u E763_ROOT" in text, "guard tests run without smoke variables"
+
+
+def test_the_marker_closure_covers_every_experiment_folder_the_entry_modules_load() -> None:
+    import os
+    import re
+    import subprocess
+
+    pytest.importorskip("torch")
+    code = (
+        "import sys, importlib, glob, re\n"
+        f"sys.path += sorted(glob.glob({str(HERE.parent)!r} + '/0*/'))\n"
+        "sys.argv = ['e00669_fit.py', 'fit', '--group', 'gsp', '--months', '2026-03',\n"
+        "            '--seeds', '0']\n"
+        "for m in %r:\n"
+        "    importlib.import_module(m)\n"
+        "folders = set()\n"
+        "for mod in list(sys.modules.values()):\n"
+        "    f = getattr(mod, '__file__', None) or ''\n"
+        "    r = re.search(r'/ml-experiments/(\\d{5})-', f)\n"
+        "    if r: folders.add(r.group(1))\n"
+        "print(' '.join(sorted(folders)))\n"
+    ) % (list(ENTRY_MODULES),)
+    env = {
+        **os.environ,
+        "DATA_PATH_INTERNAL": os.environ.get("DATA_PATH_INTERNAL", "/nonexistent"),
+        "NGED_S3_BUCKET_URL": "x", "NGED_S3_BUCKET_ACCESS_KEY": "x", "NGED_S3_BUCKET_SECRET": "x",
+    }  # fmt: skip
+    result = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, env=env, check=False
+    )
+    assert result.returncode == 0, result.stderr[-2000:]
+    loaded = set(result.stdout.strip().splitlines()[-1].split())
+    assert re.fullmatch(r"[0-9 ]+", " ".join(sorted(loaded)))
+    uncovered = loaded - {*common.CLOSURE_FOLDERS, "00763"}
+    assert not uncovered, f"folders loaded but not hashed by the markers: {sorted(uncovered)}"
