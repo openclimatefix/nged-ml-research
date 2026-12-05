@@ -118,6 +118,14 @@ otherwise.
   2026-10-14, so fold 2026-11 scores about 6 days and its capacity is a held value; the sealed
   block carries that limit.
 
+## Weather input
+
+Every arm reads the ensemble-mean and ensemble-spread weather summaries that experiments 750, 751,
+and 760 built. Experiment 760 reports that these summaries are probably step-held (shortwave
+unchanged between half-hours in 64% of rows), so every arm inherits step-held weather. The paired
+contrasts share the same inputs, so the contrasts between arms are comparable. Absolute scores
+against arms fitted on smooth inputs are not.
+
 ## Strata
 
 **Sunny half-hours are defined by the forecast:** the top decile, per series, of the forecast
