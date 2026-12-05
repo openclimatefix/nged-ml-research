@@ -14,7 +14,8 @@ The sealed block can veto a port but cannot create one. The script scores arms M
 sealed block, computes W1 and W2 on it, and writes `scores/sealed/sealed.json` with the sign of each
 contrast and the port decision of each network (the development reading, the sealed sign, and the
 seam flag from the development verdict). The fits and read-outs of the sealed block run through
-`e00766_gsp.py` and `e00766_primary.py` with the sealed months, after the same gates.
+`e00766_gsp.py` and `e00766_primary.py` with the sealed months, after the same gates, in phase
+`PSF` of `run_phases.sh`; this script refuses while any of their forecast files is missing.
 
 Usage: python e00766_sealed.py
 """
@@ -49,6 +50,22 @@ def committed_record() -> Path:
     return mine.reviews_dir() / "dev_verdict_committed.json"
 
 
+def missing_sealed_forecasts() -> list[Path]:
+    """Return the sealed-block forecast files that phase PSF should have written and did not."""
+    wanted = [
+        score.gsp_folder(arm="W", rows="test") / f"{month}_s{seed}.parquet"
+        for month in mine.GSP_SEALED_FOLDS
+        for seed in mine.GSP_SEEDS
+    ]
+    for refit in mine.PRIMARY_SEALED_REFITS:
+        wanted += [
+            score.primary_folder(arm=arm) / f"{refit}_s{seed}.parquet"
+            for arm in ("W", "M")
+            for seed in mine.PRIMARY_SEEDS
+        ]
+    return [path for path in wanted if not path.exists()]
+
+
 def check_may_score() -> None:
     """Raise `SealedRefusedError` unless the development verdict is committed and 760 scored first."""
     if not verdict_path().exists():
@@ -78,6 +95,10 @@ def check_may_score() -> None:
     )
     if ancestor.returncode != 0:
         msg = f"commit {body['commit']} is not an ancestor of HEAD"
+        raise SealedRefusedError(msg)
+    missing = missing_sealed_forecasts()
+    if missing:
+        msg = f"{len(missing)} sealed forecast files are missing, such as {missing[0]}; run phase PSF first"
         raise SealedRefusedError(msg)
     if not mine.E760_SEALED_MARKER.exists():
         msg = f"{mine.E760_SEALED_MARKER} is missing: experiment 760 scores its sealed block first"

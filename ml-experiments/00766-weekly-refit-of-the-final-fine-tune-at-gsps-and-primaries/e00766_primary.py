@@ -27,7 +27,7 @@ The commands are:
 - `import-check` (CPU): import the chain, install the patches, and check the imported attributes;
 - `fit` (GPU): the weekly stage-3 fits of a refit, under `<run>/arms/k1_5w_sp1/work/{models,logs}`;
 - `readout` (GPU): every window of the refit at 13 levels, window 0 from the stored day-0 network,
-  into `<run>/readout13/<refit>_s<seed>.parquet`;
+  into `primary/arm_<X>/readout13/<refit>_s<seed>.parquet`;
 - `control13` (GPU): the stored day-0 network read out at 13 levels over the whole month, into
   `primary/control13/`, checked against the stored 11-level forecasts at the 7 levels the two sets share;
 - `origin-test` (CPU): every origin of a read-out file is at 09:00 UTC (look-ahead rule L3 for the
@@ -73,6 +73,8 @@ GATE_FILES: Final[tuple[str, ...]] = ("gate_l5_primary.json", "gate_l4_primary.j
 TAG: Final[str] = mine.PRIMARY_TAG
 ARM_NAME: Final[str] = mine.PRIMARY_ARM_NAME
 K1_SCRIPT: Final[str] = "e00759_k1.py"
+SMOKE_DAY: Final[int] = 7
+"""The smoke run fits the Primary cut-off at day 7 only (the plan's smoke run)."""
 SHARED_LEVELS: Final[tuple[str, ...]] = ("q01", "q05", "q10", "q50", "q90", "q95", "q99")
 """The levels that the 13 delivery levels and the 11 research levels have in common."""
 CONTROL_TOLERANCE: Final[float] = 5e-4
@@ -288,6 +290,7 @@ def install_fold_wrapper() -> None:
     def install(e: Any, **kwargs: Any) -> None:
         SAVED["extension"] = e.c._extension
         SAVED["clean_stack"] = e.c.clean_stack
+        SAVED["window_of"] = e.k.window_of
         original(e, **kwargs)
         e.fit_arm = fit_arm_replacement(e=e)
 
@@ -300,13 +303,14 @@ def apply_weekly(*, e: Any, args_env: dict[str, str]) -> None:
 
     month = args_env["refit"]
     e.c._extension = SAVED["extension"]
+    e.k.window_of = SAVED["window_of"]  # experiment 677's patched version asserts index 0
     weekly.install_weekly_cutoffs(e=e)
     weekly.install_embargo_recorder(e=e, embargo_days=mine.PRIMARY_EMBARGO_DAYS)
     weekly.install_step2_seed_map(e=e)
     install_synthetic_range()
     if args_env["command"] in {"fit", "gate-fit", "import-check"}:
         hide_from_last_cut(e=e, month=month)
-        if args_env["gate"] == "l4_hidden" or args_env["gate"] == "l4_repeat":
+        if args_env["gate"] == "l4_hidden":
             from e00766_gsp import hide_from_cut
 
             hide_from_cut(e=e, month=month, day=mine.L4_DAY)
@@ -371,6 +375,8 @@ def cmd_fit(*, e: Any, env: dict[str, str], seeds: list[int], device: str) -> No
     month = env["refit"]
     gate_name = env["gate"]
     only = [mine.L4_DAY] if gate_name.startswith("l4") else None
+    if env["smoke"] and not gate_name:
+        only = [SMOKE_DAY]  # the plan's smoke run fits one Primary cut-off, day 7
     started = datetime.now(tz=UTC)
     record = weekly.fit_month(
         e=e, month=month, seeds=seeds, arm=env["arm"], device=device,  # ty: ignore[invalid-argument-type]
@@ -389,7 +395,7 @@ def model_file_of(*, e: Any, env: dict[str, str]) -> Any:
     month = env["refit"]
     use_stored_day0 = env["gate"] != "l5"
 
-    def path(day: int, seed: int) -> Path:
+    def path(*, day: int, seed: int) -> Path:
         if day == 0 and use_stored_day0:
             return stored_model(refit=month, seed=seed)
         import e00766_weekly as weekly
@@ -397,6 +403,15 @@ def model_file_of(*, e: Any, env: dict[str, str]) -> Any:
         return weekly.model_path(e=e, month=month, day=day, seed=seed)
 
     return path
+
+
+def readout_dir(*, env: dict[str, str]) -> Path:
+    """Return the folder that this run's 13-level read-outs go in (the folder the scorer reads)."""
+    return mine.primary_readout_dir(
+        arm=env["arm"],  # ty: ignore[invalid-argument-type]
+        refit=env["refit"],
+        gate=env["gate"] or None,
+    )
 
 
 def cmd_readout(*, e: Any, env: dict[str, str], seeds: list[int], device: str) -> None:
@@ -408,10 +423,13 @@ def cmd_readout(*, e: Any, env: dict[str, str], seeds: list[int], device: str) -
     n = len(mine.weekly_cutoffs(month=month))
     gate_name = env["gate"]
     windows = [0] if gate_name == "l5" else [mine.L4_DAY // 7] if gate_name else list(range(n))
-    out = Path(os.environ["E00677_ROOT"]) / "readout13"
+    if env["smoke"] and not gate_name:
+        windows = [0, SMOKE_DAY // 7]  # the stored day-0 network and the smoke fit, validation rows
+    out = readout_dir(env=env)
     record = weekly.readout_windows(
         e=e, f740=f740, month=month, seeds=seeds, windows=windows,
         model_file_of=model_file_of(e=e, env=env), out_dir=out, device=device,
+        rows="validation" if env["smoke"] and not gate_name else "test",
     )  # fmt: skip
     mine.atomic_json(
         obj=record,
@@ -429,9 +447,13 @@ def cmd_control13(*, e: Any, env: dict[str, str], seeds: list[int], device: str)
 
     month = env["refit"]
     out = mine.experiment_root() / "primary" / "control13"
+    record_path = mine.experiment_root() / "checks" / f"control13_{month}.json"
+    if record_path.exists() and all((out / f"{month}_s{s}.parquet").exists() for s in seeds):
+        print(f"control13 {month}: the record and the files exist; skipped", flush=True)
+        return
     record = weekly.readout_windows(
         e=e, f740=f740, month=month, seeds=seeds, windows=[], whole_month_day=0,
-        model_file_of=lambda day, seed: stored_model(refit=month, seed=seed), out_dir=out, device=device,
+        model_file_of=lambda *, day, seed: stored_model(refit=month, seed=seed), out_dir=out, device=device,
     )  # fmt: skip
     keys = ["time_series_id", "power_fcst_init_time", "valid_time"]
     checks = {}
@@ -462,7 +484,7 @@ def cmd_control13(*, e: Any, env: dict[str, str], seeds: list[int], device: str)
             "checks": checks,
             "record": record,
         },
-        path=mine.experiment_root() / "checks" / f"control13_{month}.json",
+        path=record_path,
     )
 
 
@@ -472,7 +494,7 @@ def cmd_origin_test(*, e: Any, env: dict[str, str], seeds: list[int], device: st
     import polars as pl
 
     month = env["refit"]
-    folder = Path(os.environ["E00677_ROOT"]) / "readout13"
+    folder = readout_dir(env=env)
     problems = []
     for seed in seeds:
         frame = pl.read_parquet(

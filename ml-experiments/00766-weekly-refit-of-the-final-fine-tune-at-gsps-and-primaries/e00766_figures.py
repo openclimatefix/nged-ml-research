@@ -244,7 +244,7 @@ def gsp_examples(*, out_dir: Path) -> None:
             forecasts = {
                 "M": read_seed_average(folder=mine.E760_CONTROL_WORK / "seed_preds13" / mine.GSP_TAG, month=month, seeds=mine.GSP_SEEDS),
                 "W": read_seed_average(
-                    folder=mine.gsp_root(arm="W") / "arm_R" / "work" / mine.GSP_GROUP / "seed_preds13_weekly" / mine.GSP_TAG,
+                    folder=mine.gsp_work_dir(arm="W") / "seed_preds13_weekly" / mine.GSP_TAG,
                     month=month, seeds=mine.GSP_SEEDS,
                 ),
             }  # fmt: skip
@@ -268,7 +268,7 @@ def primary_examples(*, out_dir: Path) -> None:
     for season, (month, origin) in (("winter", PRIMARY_WINTER), ("summer", PRIMARY_SUMMER)):
         forecasts = {
             "M": read_seed_average(folder=mine.experiment_root() / "primary" / "control13", month=month, seeds=mine.PRIMARY_SEEDS),
-            "W": read_seed_average(folder=mine.experiment_root() / "primary" / "arm_W" / month / "readout13", month=month, seeds=mine.PRIMARY_SEEDS),
+            "W": read_seed_average(folder=mine.primary_readout_dir(arm="W"), month=month, seeds=mine.PRIMARY_SEEDS),
         }  # fmt: skip
         rows, _grid = sc.build_rows(
             frame=forecasts["M"].select(["time_series_id", "power_fcst_init_time", "valid_time"]),
@@ -301,14 +301,7 @@ def primary_examples(*, out_dir: Path) -> None:
 def seam_example(*, out_dir: Path) -> None:
     """Draw the medians of two consecutive daily forecasts of series 28 across a weekly seam."""
     month, origin = SEAM_FOLD
-    folder = (
-        mine.gsp_root(arm="W")
-        / "arm_R"
-        / "work"
-        / mine.GSP_GROUP
-        / "seed_preds13_weekly"
-        / mine.GSP_TAG
-    )
+    folder = mine.gsp_work_dir(arm="W") / "seed_preds13_weekly" / mine.GSP_TAG
     frame = read_seed_average(folder=folder, month=month, seeds=mine.GSP_SEEDS).filter(
         pl.col("time_series_id") == 28
     )

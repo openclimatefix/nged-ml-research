@@ -52,7 +52,9 @@ folder, so the manager adds the folder there when the experiment merges.
   rows, which would move every event and change the day-0 fit. `install_synthetic_range` passes
   `synthetic_clean` the range of the first `n_base` rows (the rows of the monthly build), read from
   the caller's `mr`. Day 0 is then reproduced, and extension rows whose lags fall outside that range
-  carry no synthetic shift. This is a design limit to state in the write-up.
+  carry no synthetic shift. This is a design limit to state in the write-up. The synthetic seed is
+  the month (`e00591_arm.py:128`), so the placebo's new training seed changes the dropout but not the
+  synthetic shifts.
 
 ## How the design maps to files
 

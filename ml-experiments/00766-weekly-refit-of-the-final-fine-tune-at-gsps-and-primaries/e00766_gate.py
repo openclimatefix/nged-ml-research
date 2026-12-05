@@ -17,6 +17,9 @@ their files and decides:
 Each command writes `checks/<name>.json` with `passed`, and exits 4 if the gate failed. The fit
 phases read those files before they start.
 
+The reproduction and hidden-power commands need the `smoke_review` marker, and the scans need the
+`fixed_code_review` marker, because the scans run after the fixed-code review.
+
 Usage: python e00766_gate.py COMMAND [--arm {W|P}] [--smoke]
 """
 
@@ -101,8 +104,7 @@ def write_check(*, name: str, body: dict[str, Any]) -> None:
 
 def gsp_work(*, gate: str | None = None, arm: mine.ArmType = "W") -> Path:
     """Return the closure work folder of a grid supply point gate run or arm."""
-    root = mine.gsp_root(arm="W", gate=True) / gate if gate else mine.gsp_root(arm=arm)
-    return root / "arm_R" / "work" / mine.GSP_GROUP
+    return mine.gsp_work_dir(arm=arm, gate=gate)
 
 
 def l5_gsp() -> None:
@@ -194,11 +196,15 @@ def scan_fit_logs(*, logs: list[tuple[Path, dict[str, Any]]], embargo_days: int,
     return problems
 
 
-def scan_forecast_files(*, folder: Path) -> tuple[list[str], int]:
-    """Return the L2 problems and the number of rows of every assembled forecast file in `folder`."""
+def scan_forecast_files(*, folder: Path, refit: str | None = None) -> tuple[list[str], int]:
+    """Return the L2 problems and the number of rows of every assembled forecast file in `folder`.
+
+    With `refit`, only that refit's files (`<refit>_s<seed>.parquet`) are scanned.
+    """
     problems = []
     n_rows = 0
-    for path in sorted(folder.glob("*.parquet")):
+    pattern = f"{refit}_s*.parquet" if refit else "*.parquet"
+    for path in sorted(folder.glob(pattern)):
         month = path.name.split("_s")[0]
         frame = pl.read_parquet(path, columns=["power_fcst_init_time", "fit_day"])
         n_rows += frame.height
@@ -310,7 +316,8 @@ def l5_primary() -> None:
         )
         file = f"{refit}_s{seed}.parquet"
         diff = largest_difference(
-            a=run / "readout13" / file, b=mine.experiment_root() / "primary" / "control13" / file
+            a=mine.primary_readout_dir(arm="W", refit=refit, gate="l5") / file,
+            b=mine.experiment_root() / "primary" / "control13" / file,
         )
         details[f"{refit}_s{seed}"] = {"row_report_differences": report, "largest_difference": diff}
         if report or diff > REPRO_TOL:
@@ -332,7 +339,7 @@ def l4_primary() -> None:
     file = f"{refit}_s{seed}.parquet"
 
     def path(name: str) -> Path:
-        return primary_run(arm="W", refit=refit, gate=name) / "readout13" / file
+        return mine.primary_readout_dir(arm="W", refit=refit, gate=name) / file
 
     difference = largest_difference(a=path("l4_hidden"), b=path("l4_real"))
     repeat = path("l4_repeat")
@@ -361,7 +368,9 @@ def scan_primary(*, arm: mine.ArmType) -> None:
         problems += scan_fit_logs(
             logs=logs, embargo_days=mine.PRIMARY_EMBARGO_DAYS, arm=arm, control_logs=control
         )
-        l2, rows = scan_forecast_files(folder=run / "readout13")
+        l2, rows = scan_forecast_files(
+            folder=mine.primary_readout_dir(arm=arm, refit=refit), refit=refit
+        )
         problems += l2
         n_rows += rows
     write_check(
@@ -393,7 +402,8 @@ def main() -> None:
     parser.add_argument("command", choices=COMMANDS)
     parser.add_argument("--arm", choices=("W", "P"), default="W")
     args = parser.parse_args()
-    mine.require_marker(marker="smoke_review", script="e766/e00766_gate.py")
+    marker = "fixed_code_review" if args.command.startswith("scan") else "smoke_review"
+    mine.require_marker(marker=marker, script="e766/e00766_gate.py")
     actions = {
         "l5-gsp": l5_gsp, "l4-gsp": l4_gsp, "l5-primary": l5_primary, "l4-primary": l4_primary,
         "scan-gsp": lambda: scan_gsp(arm=args.arm), "scan-primary": lambda: scan_primary(arm=args.arm),

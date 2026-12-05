@@ -105,7 +105,7 @@ def gsp_folder(*, arm: mine.ArmType | Literal["M"], rows: str) -> Path:
     suffix = "_val" if rows == "validation" else ""
     if arm == "M":
         return mine.E760_CONTROL_WORK / f"seed_preds13{suffix}" / mine.GSP_TAG
-    work = mine.gsp_root(arm=arm) / "arm_R" / "work" / mine.GSP_GROUP
+    work = mine.gsp_work_dir(arm=arm)
     return work / f"seed_preds13_weekly{suffix}" / mine.GSP_TAG
 
 
@@ -113,7 +113,7 @@ def primary_folder(*, arm: str) -> Path:
     """Return the folder of an arm's 13-level Primary forecasts (`<refit>_s<seed>.parquet`)."""
     if arm == "M":
         return mine.experiment_root() / "primary" / "control13"
-    return mine.experiment_root() / "primary" / f"arm_{arm}" / "readout13"
+    return mine.primary_readout_dir(arm=arm)  # ty: ignore[invalid-argument-type]
 
 
 def arm_seeds(

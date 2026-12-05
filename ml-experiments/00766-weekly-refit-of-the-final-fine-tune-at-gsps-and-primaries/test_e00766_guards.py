@@ -12,6 +12,7 @@ import re
 import subprocess
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 import e00766_common as mine
 import e00766_stats as stats
@@ -484,3 +485,234 @@ def test_score_unit_on_synthetic_forecasts() -> None:
     marked = score.mark_changes(seam=seam, month="2025-03")
     assert marked.filter(pl.col("arm") == "M")["change"].sum() == 0
     assert marked.filter(pl.col("arm") == "W")["change"].sum() >= 1
+
+
+# --- folder agreement between writers and readers -----------------------------------------------
+
+
+def test_gsp_writer_gate_scorer_and_figures_share_one_work_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The GSP driver's work folder, the gates', and the scorer's are the closure's `arm_R` folder."""
+    import argparse
+
+    import e00766_gate as gate
+    import e00766_gsp as gsp
+    import e00766_score as score
+
+    monkeypatch.setenv("E766_ROOT", str(tmp_path))
+    for arm in ("W", "P"):
+        args = argparse.Namespace(arm=arm, gate=None)
+        work = gsp.work_dir(args=args)
+        assert work == tmp_path / "gsp" / f"arm_{arm}" / "arm_R" / "work" / "gsp"
+        assert gate.gsp_work(arm=arm) == work
+        assert score.gsp_folder(arm=arm, rows="test") == work / "seed_preds13_weekly" / "K_LG35_B1"
+    gate_args = argparse.Namespace(arm="W", gate="l5")
+    assert gsp.work_dir(args=gate_args) == gate.gsp_work(gate="l5")
+    assert (
+        gsp.work_dir(args=gate_args) == tmp_path / "gsp" / "gate" / "l5" / "arm_R" / "work" / "gsp"
+    )
+
+
+def test_gsp_closure_root_is_not_nested_in_the_arm_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Experiment 760's `run_root` under the copied arguments is `<E760_ROOT>/arm_R`, not `arm_W/arm_W`."""
+    import argparse
+
+    import e00766_gsp as gsp
+
+    args = gsp.parse_args(argv=["fit", "--arm", "W", "--months", "2025-03"])
+    copy = gsp.f760_args(args=args)
+    assert copy.arm == "R"
+    assert args.arm == "W"
+    try:
+        f760 = importlib.import_module("e00760_fit")
+    except ImportError:
+        pytest.skip("experiment 760 is not on the path")
+    run = gsp.run_root(args=args)
+    monkeypatch.setenv("E760_ROOT", str(run))
+    monkeypatch.setenv("E766_ROOT", str(tmp_path))
+    assert f760.run_root(args=copy).parts[-2:] == ("arm_W", "arm_R")  # not ("arm_W", "arm_W")
+    assert isinstance(copy, argparse.Namespace)
+
+
+def test_primary_readout_writer_gate_and_scorer_agree(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The Primary read-out folder the driver writes is the folder the scorer and the gates read."""
+    import e00766_primary as primary
+    import e00766_score as score
+
+    monkeypatch.setenv("E766_ROOT", str(tmp_path))
+    env = {"arm": "W", "refit": "2025-11", "gate": ""}
+    assert primary.readout_dir(env=env) == score.primary_folder(arm="W")
+    assert primary.readout_dir(env=env) == tmp_path / "primary" / "arm_W" / "readout13"
+    gate_env = {**env, "gate": "l4_real"}
+    assert primary.readout_dir(env=gate_env) == mine.primary_readout_dir(
+        arm="W", refit="2025-11", gate="l4_real"
+    )
+    assert primary.readout_dir(env=gate_env) != primary.readout_dir(env=env)
+    assert score.primary_folder(arm="M") == tmp_path / "primary" / "control13"
+
+
+# --- the Primary weekly patch ---------------------------------------------------------------------
+
+
+def fake_chain(*, tmp_path: Path) -> tuple[Any, Any, Any]:
+    """Return a stand-in for experiment 574's module with experiment 677's one-window `window_of`."""
+    from types import SimpleNamespace
+
+    def us(*, t: datetime) -> int:
+        return int(t.timestamp() * 1e6)
+
+    def window_677(*, month: str, cadence: str, index: int) -> tuple[int, int]:
+        assert index == 0
+        return us(t=mine.month_start(month=month)), us(t=mine.month_stop(month=month))
+
+    def window_511(*, month: str, cadence: str, index: int) -> tuple[int, int]:
+        cuts = k.cutoffs(month=month, cadence=cadence)
+        stop = cuts[index + 1] if index + 1 < len(cuts) else mine.month_stop(month=month)
+        return us(t=cuts[index]), us(t=stop)
+
+    c = SimpleNamespace(_extension=lambda **kw: kw, us=us, month_stop=mine.month_stop)
+    k = SimpleNamespace(
+        cutoffs=lambda *, month, cadence: [mine.month_start(month=month)], window_of=window_511
+    )
+    e = SimpleNamespace(
+        c=c,
+        k=k,
+        CADENCE="w",
+        W=str(tmp_path / "work"),
+        embargoed=lambda **kw: None,
+        step2_file=lambda **kw: kw,
+        cutoffs=k.cutoffs,
+    )
+    return e, window_511, window_677
+
+
+def test_apply_weekly_restores_the_original_window_of(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """After `apply_weekly` every weekly window can be asked for, and the windows tile the month."""
+    import sys
+    from types import ModuleType
+
+    import e00766_primary as primary
+
+    monkeypatch.setenv("E766_ROOT", str(tmp_path))
+    monkeypatch.setitem(sys.modules, "e00581_bank", ModuleType("e00581_bank"))
+    monkeypatch.setattr(
+        sys.modules["e00581_bank"], "synthetic_clean", lambda **kw: kw, raising=False
+    )
+    e, window_511, window_677 = fake_chain(tmp_path=tmp_path)
+    primary.SAVED["extension"] = e.c._extension
+    primary.SAVED["window_of"] = window_511
+    e.k.window_of = window_677  # what experiment 677's install leaves behind
+    env = {"refit": "2025-11", "command": "readout", "gate": ""}
+    primary.apply_weekly(e=e, args_env=env)
+    assert e.k.window_of is window_511
+    assert len(e.k.cutoffs(month="2025-11", cadence="w")) == 5
+    assert (
+        e.k.window_of(month="2025-11", cadence="w", index=3)[0]
+        < e.k.window_of(month="2025-11", cadence="w", index=4)[0]
+    )
+
+
+@pytest.mark.parametrize(
+    ("gate", "hidden_from_cut"), [("l4_hidden", True), ("l4_repeat", False), ("l4_real", False)]
+)
+def test_only_the_hidden_primary_run_hides_power_at_day_14(
+    gate: str, hidden_from_cut: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The determinism repeat reads the real readings, so only `l4_hidden` hides power from day 14."""
+    import sys
+    from types import ModuleType
+
+    import e00766_gsp as gsp
+    import e00766_primary as primary
+
+    monkeypatch.setenv("E766_ROOT", str(tmp_path))
+    monkeypatch.setitem(sys.modules, "e00581_bank", ModuleType("e00581_bank"))
+    monkeypatch.setattr(
+        sys.modules["e00581_bank"], "synthetic_clean", lambda **kw: kw, raising=False
+    )
+    e, window_511, _window_677 = fake_chain(tmp_path=tmp_path)
+    primary.SAVED["extension"] = e.c._extension
+    primary.SAVED["window_of"] = window_511
+    calls = []
+    monkeypatch.setattr(gsp, "hide_from_cut", lambda **kw: calls.append(kw["day"]))
+    monkeypatch.setattr(primary, "hide_from_last_cut", lambda **kw: None)
+    primary.apply_weekly(e=e, args_env={"refit": "2025-11", "command": "gate-fit", "gate": gate})
+    assert bool(calls) is hidden_from_cut
+
+
+# --- the report -----------------------------------------------------------------------------------
+
+
+def test_report_refuses_a_missing_gate_record(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A gate or scan record that does not exist stops the verdict; a failed record sets `invalid`."""
+    import e00766_report as report
+
+    monkeypatch.setenv("E766_ROOT", str(tmp_path))
+    gates = report.gate_state()
+    assert not gates["all_present"]
+    with pytest.raises(mine.ControlMissingError):
+        report.require_gates_present(gates=gates)
+    folder = tmp_path / "checks"
+    folder.mkdir()
+    for name in (*report.CHECKS_INVALID, *report.CHECKS_FAILED):
+        (folder / f"{name}.json").write_text(json.dumps({"passed": True}))
+    complete = report.gate_state()
+    report.require_gates_present(gates=complete)
+    assert not complete["invalid"]
+    (folder / "scan_gsp_W.json").write_text(json.dumps({"passed": False}))
+    broken = report.gate_state()
+    report.require_gates_present(gates=broken)
+    assert broken["invalid"]
+
+
+def test_seam_summary_pools_only_the_named_units() -> None:
+    """The seam excess of one series does not include another series' pairs."""
+    import e00766_report as report
+    import polars as pl
+
+    seam = pl.DataFrame(
+        {
+            "arm": ["W"] * 4,
+            "unit": ["S28", "S28", "S27", "S27"],
+            "jump": [1.0, 0.0, 9.0, 0.0],
+            "change": [True, False, True, False],
+        }
+    )
+    assert report.seam_summary(seam=seam, arm="W", units=["S28"])["excess"] == pytest.approx(1.0)
+    assert report.seam_summary(seam=seam, arm="W", units=["S27"])["excess"] == pytest.approx(9.0)
+
+
+def test_unchanged_shares_counts_equal_consecutive_half_hours() -> None:
+    """Two of the three consecutive pairs hold the same value, and a gap is not a pair."""
+    import e00766_unchanged as unchanged
+    import polars as pl
+
+    origin = datetime(2025, 3, 5, 9, tzinfo=UTC)
+    valid = [origin + timedelta(minutes=m) for m in (30, 60, 90, 120, 240)]
+    frame = pl.DataFrame(
+        {
+            "time_series_id": [1] * 5,
+            "power_fcst_init_time": [origin] * 5,
+            "valid_time": valid,
+            "mean_shortwave": [1.0, 1.0, 1.0, 2.0, 2.0],
+        }
+    )
+    out = unchanged.unchanged_shares(frame=frame)["mean_shortwave"]
+    assert out["pairs"] == 3
+    assert out["share"] == pytest.approx(2 / 3)
+
+
+def test_pin_of_experiment_759_is_its_current_head_when_the_worktree_exists() -> None:
+    """A moved experiment 759 worktree is found by the dependency check."""
+    if not mine.E759_WORKTREE.is_dir():
+        pytest.skip("experiment 759's worktree is not here")
+    assert [p for p in mine.dependency_problems() if "759" in p and "pinned" in p] == []

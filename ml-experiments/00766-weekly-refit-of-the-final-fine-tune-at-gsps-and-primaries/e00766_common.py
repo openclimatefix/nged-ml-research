@@ -62,7 +62,7 @@ E759_NAME: Final[str] = "00759-primary-level-following-persistent-steps-part-1"
 E754_NAME: Final[str] = "00754-primary-demand-seed-spread-training-settings"
 E760_SHA: Final[str] = "2e44b764fbe0df7b6a4e79404de462c10b64de59"
 """Experiment 760's code commit (branch `e11-gsp-extended-folds`)."""
-E759_SHA: Final[str] = "440949f5421d3fa804703045ee27f9b9afd199e0"
+E759_SHA: Final[str] = "26fceafe0670260f26aefdf312116ecb3b2f9e88"
 """Experiment 759's code commit (branch `experiment-759-primary-level-following`)."""
 E760_WORKTREE: Final[Path] = REPO_DIR.parent / "bridge-cse_01VHhfgx8nDq3nFgMahTA8pw"
 E759_WORKTREE: Final[Path] = REPO_DIR.parent / "bridge-cse_01VHhfh1Hfr4zNakZHZbQjb5"
@@ -76,6 +76,14 @@ READ_ONLY_DATA: Final[tuple[Path, ...]] = (E760_DATA, E759_DATA, E754_DATA)
 """Data folders of earlier experiments: the code reads them and must never write below them."""
 E760_CONTROL_WORK: Final[Path] = E760_DATA / "arm_R" / "work" / "gsp"
 """Experiment 760's arm R work folder: stored stage-1, stage-2, and stage-3 states and forecasts."""
+ENS_SUMMARY_FOLDERS: Final[dict[str, Path]] = {
+    "gsp": E760_DATA / "inputs" / "ens_summary_nodes",
+    "primary": ML_EXPERIMENTS_DATA_DIR
+    / "00607-bakeoff-extend-cached-inputs-to-2026-10-31"
+    / "work"
+    / "ens_summary",
+}
+"""The ENS summary files stage 3 reads at the grid supply points and at the Primaries."""
 E760_SEALED_MARKER: Final[Path] = E760_DATA / "reviews" / "sealed_marker.json"
 """Present once experiment 760 has scored its own sealed block."""
 
@@ -237,6 +245,32 @@ def reviews_dir() -> Path:
 def gsp_root(*, arm: ArmType, gate: bool = False) -> Path:
     """Return the GSP closure's `E760_ROOT` for an arm (or the gate runs' own root)."""
     return experiment_root() / "gsp" / ("gate" if gate else f"arm_{arm}")
+
+
+def gsp_work_dir(*, arm: ArmType = "W", gate: str | None = None) -> Path:
+    """Return experiment 669's work folder of a GSP arm run or of one gate run.
+
+    Experiment 760 always runs the closure as its arm `R`, so the closure's root is
+    `<E760_ROOT>/arm_R` whatever this experiment's arm is; this function is the one place that
+    layout is written down, and the writer, the gates, the scorer, and the figures all call it.
+    """
+    root = gsp_root(arm="W", gate=True) / gate if gate else gsp_root(arm=arm)
+    return root / "arm_R" / "work" / GSP_GROUP
+
+
+def primary_readout_dir(*, arm: ArmType, refit: str | None = None, gate: str | None = None) -> Path:
+    """Return the folder of a Primary run's 13-level read-out files (`<refit>_s<seed>.parquet`).
+
+    The arms' read-outs of every refit share one folder, which the scorer reads; each gate run has
+    its own folder per refit, so a gate run needs `refit`.
+    """
+    base = experiment_root() / "primary"
+    if gate:
+        if refit is None:
+            msg = "a gate run's read-out folder is per refit"
+            raise ValueError(msg)
+        return base / "gate" / gate / refit / "readout13"
+    return base / f"arm_{arm}" / "readout13"
 
 
 def primary_root(*, arm: ArmType, refit: str, gate: bool = False) -> Path:

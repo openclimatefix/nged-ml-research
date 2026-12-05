@@ -1,6 +1,6 @@
 #!/bin/bash
 # Experiment 766's launcher: one phase, one process, pinned to the cores that TASKSET_CORES names
-# (default 0-7), under a memory-capped systemd scope with swap off, one BLAS and one Polars thread.
+# (default 24-31), under a memory-capped systemd scope with swap off, one BLAS and one Polars thread.
 #
 # usage: gpu.sh MARKER {cpu|gpu} PHASE SCRIPT [args]
 #   MARKER  the review marker the phase needs (code_review, smoke_review, gate_review,
@@ -67,7 +67,7 @@ fi
 mkdir -p "$ROOT/logs"
 start=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 systemd-run --user --scope -q -p MemoryMax="${MEM_CAP:-16G}" -p MemorySwapMax=0 \
-  -p OOMPolicy=continue taskset -c "${TASKSET_CORES:-0-7}" env OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 \
+  -p OOMPolicy=continue taskset -c "${TASKSET_CORES:-24-31}" env OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 \
   OPENBLAS_NUM_THREADS=1 POLARS_MAX_THREADS=1 CUDA_VISIBLE_DEVICES="$VISIBLE" \
   PYTHONPATH="$PYTHONPATH" E766_ROOT="$ROOT" E760_ROOT="$ROOT" E00740_ROOT="$ROOT" E00669_HIDE=0 \
   DATA_PATH_INTERNAL="$DATA_PATH_INTERNAL" MLFLOW_DISABLE_AGENT_HINT=1 \

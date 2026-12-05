@@ -10,21 +10,28 @@ the control share stages 1 and 2 and the seed at every fit). The arithmetic equa
 `e00760_stats.contrast` with `seed_variance="paired"`; a test compares the two when experiment 760's
 folder is on the path.
 
-The module imports only NumPy and SciPy, so the tests import it on its own.
+The module imports only NumPy and `e00766_common`, so the tests import it on its own.
 """
 
 import math
 from dataclasses import dataclass
-from typing import Any, Final, Literal
+from typing import Any, Literal
 
 import numpy as np
+from e00766_common import (
+    BOOTSTRAP_SEED,
+    REPLICATION_POINT,
+    RESAMPLES,
+    SEAM_FLAG_FACTOR,
+    T_GSP,
+    T_PRIMARY,
+    Z_COUNTED,
+)
 
-Z_COUNTED: Final[float] = 2.2414
-RESAMPLES: Final[int] = 20_000
-BOOTSTRAP_SEED: Final[int] = 20261205
-T_GSP: Final[float] = 0.05
-T_PRIMARY: Final[float] = 0.03
-REPLICATION_POINT: Final[float] = -0.13
+__all__ = [
+    "BOOTSTRAP_SEED", "REPLICATION_POINT", "RESAMPLES", "SEAM_FLAG_FACTOR", "T_GSP", "T_PRIMARY",
+    "Z_COUNTED",
+]  # fmt: skip
 
 Reading = Literal["gain", "small gain", "harm", "ruled out", "unresolved"]
 Verdict = Literal[
@@ -257,6 +264,8 @@ def seam_excess(*, jumps: np.ndarray, change: np.ndarray) -> dict[str, float]:
     }  # fmt: skip
 
 
-def seam_flag(*, weekly_excess: float, monthly_excess: float, factor: float = 1.5) -> bool:
+def seam_flag(
+    *, weekly_excess: float, monthly_excess: float, factor: float = SEAM_FLAG_FACTOR
+) -> bool:
     """Return True if arm W's weekly seam excess exceeds arm M's month-boundary excess by more than half."""
     return bool(weekly_excess > factor * monthly_excess)

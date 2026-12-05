@@ -126,9 +126,20 @@ def run_root(*, args: argparse.Namespace) -> Path:
     return mine.gsp_root(arm=args.arm)
 
 
+def f760_args(*, args: argparse.Namespace) -> argparse.Namespace:
+    """Return a copy of `args` for experiment 760's functions, which always run its arm `R`.
+
+    `f760.run_root` puts the closure under `<E760_ROOT>/arm_<args.arm>`. This experiment's arms
+    are `W` and `P`, so without the copy the closure would sit in `arm_W/arm_W`.
+    """
+    copy = argparse.Namespace(**vars(args))
+    copy.arm = "R"
+    return copy
+
+
 def work_dir(*, args: argparse.Namespace) -> Path:
     """Return the closure's work folder of a run (experiment 669's layout under `arm_R`)."""
-    return run_root(args=args) / "arm_R" / "work" / GROUP
+    return mine.gsp_work_dir(arm=args.arm, gate=args.gate)
 
 
 def gate(*, args: argparse.Namespace) -> None:
@@ -225,24 +236,25 @@ def setup(*, args: argparse.Namespace, hide_day: int | None = None) -> Setup:
     import e00760_fit as f760  # ty: ignore[unresolved-import]
 
     mine.require_dependencies()
-    f760.require_inputs(args=args)
+    args760 = f760_args(args=args)
+    f760.require_inputs(args=args760)
     f760.cap_gpu_memory(device=args.device)
     f740.STATE["smoke"] = args.smoke
-    root = f760.run_root(args=args)
+    root = f760.run_root(args=args760)
     k633.GRID_END = m760.GRID_END  # ty: ignore[invalid-assignment]  # before install_arm's redirect
     k740.observed_path = lambda *, arm: m760.INPUTS / "observed.parquet"
     k740.install_arm(arm="R", e00669_root=root)
     before = k740.shared_listing()
-    f760.patch_e669_common(args=args)
+    f760.patch_e669_common(args=args760)
     link_states(f760=f760, args=args)
     f760.link_test_rows(root=root)
-    f669 = f760.load_closure(args=args)
+    f669 = f760.load_closure(args=args760)
     e = f669.e
-    f760.patch_inputs(e=e, args=args)
+    f760.patch_inputs(e=e, args=args760)
     e.train = f740.recording_train
     f740.STATE["history"] = Path(f669.W) / "loss_history"
     f740.STATE["stage"] = "finetune"
-    f760.install_recorder(e=e, args=args)
+    f760.install_recorder(e=e, args=args760)
     f760.record_cams_finite(e=e)
     f760.install_fine_tune_log(e=e)
     weekly.install_weekly_cutoffs(e=e)
@@ -250,7 +262,7 @@ def setup(*, args: argparse.Namespace, hide_day: int | None = None) -> Setup:
     weekly.install_step2_seed_map(e=e)
     if hide_day is not None:
         hide_from_cut(e=e, month=args.months[0], day=hide_day)
-    f760.check_isolation(f669=f669, args=args)
+    f760.check_isolation(f669=f669, args=args760)
     check_weekly(e=e, args=args)
     clean = e.c.clean_stack()
     k740.assert_d1_sign(arm="R", d1_mean=float(np.nanmean(clean[0])), what="clean_stack() row")
@@ -315,7 +327,7 @@ def cmd_readout(*, s: Setup, args: argparse.Namespace) -> None:
         else:
             windows = list(range(1, n))
 
-        def model_file_of(day: int, seed: int, month: str = month) -> Path:
+        def model_file_of(*, day: int, seed: int, month: str = month) -> Path:
             return weekly.model_path(e=s.e, month=month, day=day, seed=seed)
 
         record = weekly.readout_windows(

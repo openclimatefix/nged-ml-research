@@ -22,19 +22,25 @@ Usage: python e00766_report.py [--window dev]
 import argparse
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 import e00766_common as mine
 import e00766_stats as stats
 import numpy as np
 import polars as pl
 
-PRIMARY_UNITS_SIGNED = mine.SIGNED_MW
-CHECKS_INVALID = (
+PRIMARY_UNITS_SIGNED: Final[tuple[str, ...]] = mine.SIGNED_MW
+CHECKS_INVALID: Final[tuple[str, ...]] = (
     "gate_l4_gsp", "gate_l4_primary", "scan_gsp_W", "scan_gsp_P", "scan_primary_W", "scan_primary_P",
 )  # fmt: skip
-CHECKS_FAILED = ("gate_l5_gsp", "gate_l5_primary")
-BAND_DAYS = {"0-1": (0, 1), "1-3": (1, 3), "3-7": (3, 7), "7-14": (7, 14), "0-5": (0, 6)}
+CHECKS_FAILED: Final[tuple[str, ...]] = ("gate_l5_gsp", "gate_l5_primary")
+BAND_DAYS: Final[dict[str, tuple[int, int]]] = {
+    "0-1": (0, 1),
+    "1-3": (1, 3),
+    "3-7": (3, 7),
+    "7-14": (7, 14),
+    "0-5": (0, 6),
+}
 
 
 def read_folder(*, folder: Path, network: str) -> pl.DataFrame:
@@ -97,9 +103,9 @@ def control_name(*, seeds: tuple[int, ...], placebo: tuple[int, ...]) -> str:
     return "M" if set(seeds) == set(placebo) else "M@P"
 
 
-def seam_summary(*, seam: pl.DataFrame, arm: str) -> dict[str, float]:
-    """Return the seam excess of one arm over every unit and fold of a network."""
-    sub = seam.filter(pl.col("arm") == arm, pl.col("jump").is_finite())
+def seam_summary(*, seam: pl.DataFrame, arm: str, units: list[str]) -> dict[str, float]:
+    """Return the seam excess of one arm over `units` and every fold."""
+    sub = seam.filter(pl.col("arm") == arm, pl.col("unit").is_in(units), pl.col("jump").is_finite())
     return stats.seam_excess(
         jumps=sub["jump"].to_numpy(), change=sub["change"].to_numpy().astype(bool)
     )
@@ -163,6 +169,18 @@ def gate_state() -> dict[str, Any]:
     }
 
 
+def require_gates_present(*, gates: dict[str, Any]) -> None:
+    """Raise `ControlMissingError` unless every gate and scan record exists.
+
+    A missing record is not a pass. A record that exists and failed is not refused here: it sets
+    `invalid` or `failed`, which the verdict mapping turns into the verdict `invalid` or `failed`.
+    """
+    missing = sorted(name for name, passed in gates["records"].items() if passed is None)
+    if missing:
+        msg = f"the verdict needs every gate and scan record; missing: {missing}"
+        raise mine.ControlMissingError(msg)
+
+
 def compute_report() -> dict[str, Any]:
     """Return the GPU-process hours and the phase times of the run's time log."""
     log = mine.time_log_path()
@@ -175,6 +193,36 @@ def compute_report() -> dict[str, Any]:
                     dict(zip(("phase", "device", "start", "end", "exit"), parts, strict=True))
                 )
     return {"gpu_hours": mine.gpu_hours(log=log), "stop_hours": mine.GPU_STOP_H, "phases": phases}
+
+
+def seam_flags(
+    *, gsp_seam: pl.DataFrame, primary_seam: pl.DataFrame, six: list[str]
+) -> tuple[dict[str, Any], dict[str, bool | None]]:
+    """Return the seam excess of each arm and the seam flags: series 28, series 27, and the pooled six."""
+    seams: dict[str, Any] = {}
+    flags: dict[str, bool | None] = {}
+    seam_cases = {
+        "gsp_S28": (gsp_seam, ["S28"]),
+        "gsp_S27": (gsp_seam, ["S27"]),
+        "primary_six": (primary_seam, six),
+    }
+    for name, (table, units) in seam_cases.items():
+        seams[name] = {
+            arm: seam_summary(seam=table, arm=arm, units=units)
+            for arm in sorted(table["arm"].unique().to_list())
+        }
+        w_excess = seams[name]["W"]["excess"]
+        m_excess = seams[name]["M"]["excess"]
+        flags[name] = (
+            None if np.isnan(w_excess) or np.isnan(m_excess)
+            else stats.seam_flag(weekly_excess=w_excess, monthly_excess=m_excess)
+        )  # fmt: skip
+    gsp_flags = [flags["gsp_S28"], flags["gsp_S27"]]
+    flags["gsp"] = (  # a flag at either grid supply point series flags the network
+        True if True in gsp_flags else (None if None in gsp_flags else False)
+    )
+    flags["primary"] = flags["primary_six"]
+    return seams, flags
 
 
 def build(*, window: str) -> None:
@@ -202,6 +250,7 @@ def build(*, window: str) -> None:
     r1 = stats.read_contrast(c=w1, threshold=stats.T_GSP)
     r2 = stats.read_contrast(c=w2, threshold=stats.T_PRIMARY)
     gates = gate_state()
+    require_gates_present(gates=gates)
     final = stats.verdict(w1=r1, w2=r2, invalid=gates["invalid"], failed=gates["failed"])
     counted = {
         "W1": {**w1, "reading": r1, "threshold": stats.T_GSP,
@@ -272,19 +321,7 @@ def build(*, window: str) -> None:
         "gsp": edge_summary(edge=gsp["edge"], units=["S28", "S27"]),
         "primary": edge_summary(edge=pri["edge"], units=all_primaries),
     }
-    seams: dict[str, Any] = {}
-    flags: dict[str, bool | None] = {}
-    for network, table in (("gsp", gsp["seam"]), ("primary", pri["seam"])):
-        seams[network] = {
-            arm: seam_summary(seam=table, arm=arm)
-            for arm in sorted(table["arm"].unique().to_list())
-        }
-        w_excess = seams[network]["W"]["excess"]
-        m_excess = seams[network]["M"]["excess"]
-        flags[network] = (
-            None if np.isnan(w_excess) or np.isnan(m_excess)
-            else stats.seam_flag(weekly_excess=w_excess, monthly_excess=m_excess)
-        )  # fmt: skip
+    seams, flags = seam_flags(gsp_seam=gsp["seam"], primary_seam=pri["seam"], six=six)
     readouts["seam"] = seams
     (folder / "readouts.json").write_text(json.dumps(readouts, indent=1, default=float))
 

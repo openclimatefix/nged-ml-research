@@ -226,7 +226,7 @@ def selected_rows(*, test: Any, lo: int, hi: int) -> np.ndarray:
 
 def readout_windows(
     *, e: Any, f740: Any, month: str, seeds: list[int], windows: list[int],
-    model_file_of: Callable[[int, int], Path], out_dir: Path, device: str,
+    model_file_of: Callable[..., Path], out_dir: Path, device: str,
     whole_month_day: int | None = None, clean: np.ndarray | None = None, rows: str = "test",
 ) -> dict[str, Any]:  # fmt: skip
     """Read saved networks out at the 13 delivery levels on the rows of weekly windows.
@@ -240,7 +240,7 @@ def readout_windows(
         month: The fold.
         seeds: The seeds.
         windows: Window indices to read out (0 is the first week).
-        model_file_of: Maps a day index and a seed to a saved network's path.
+        model_file_of: Maps a keyword `day` index and `seed` to a saved network's path.
         out_dir: The folder of the output files, named `<month>_s<seed>.parquet`.
         device: The torch device.
         whole_month_day: If set, read the network of this day out on every origin of the month (the
@@ -298,7 +298,9 @@ def readout_windows(
         for day, _lo, _hi in spans:
             x, primary, keys = inputs[day]
             model = e.new_model(n_primaries=len(mr.base.target_mean)).to(device)
-            model.load_state_dict(torch.load(model_file_of(day, seed), map_location=device))
+            model.load_state_dict(
+                torch.load(model_file_of(day=day, seed=seed), map_location=device)
+            )
             model.eval()
             model.table = e.CTX["table_ft"]
             q13, _q11, mixture_mean = f740.read_out(
