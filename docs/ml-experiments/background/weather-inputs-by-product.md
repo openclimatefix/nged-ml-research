@@ -186,5 +186,11 @@ page](https://openclimatefix.github.io/nged-substation-forecast/roadmap/data-sou
   real ENS runs (exp 744; 31 points, 121 runs; provisional).
 - **Feed the run the service would have.** Experiment 53 assumed a 3-hour UKV delivery time that no
   experiment has measured (exp 53; UKV; provisional).
+- **The ERA5 table ends on 2026-10-31, so a fold whose forecast windows run past that date cannot be
+  scored on ERA5 weather.** Experiment 756 dropped its 2026-10 fold for this reason (exp 756; the
+  stored table; provisional).
+- **The share of training history cells that fall back from the ECMWF ensemble to analysis weather
+  is 23.7% in fold 2025-11, falling month by month to 2.5% in folds 2026-05 and 2026-06.** In
+  2026-06 the share is 4.9% at Bicker Fen and 0.06% at Walpole (exp 756; 2 supply points, 8 folds; provisional).
 
-Last checked against experiment 745.
+Last checked against experiment 756.

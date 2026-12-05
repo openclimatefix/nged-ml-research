@@ -82,6 +82,16 @@ reversal, but three cannot be tested by reference: series 12 (Wrangle T1) and tw
 customer meters. Evidence: [experiment 739](00739-sign-flip-audit-of-nged-metered-series/result.md),
 which searched every stored half-hour of every series up to 2026-12-03.
 
+**Do not read a grid supply point's step as load moved between circuits, because its wind-driven flow
+swamps the metered substations below it (experiment 758; provisional; moderate confidence).** At
+Walpole 132kV and Bicker Fen 132kV the robust spread of a 28-day step statistic is 51 MW and 25 MW,
+and the one metered bulk supply point below each has a 1st to 99th percentile range of flow of 57 to
+66 MW. None of the 9 large persistent grid supply point steps with data shows at the bulk supply
+point. A match in the switching log within 3 days is not a label for a step, because it fires within
+3 days of 80% to 88% of random dates. Applies to experiments. Evidence: [experiment
+758](00758-gsp-level-steps-across-connected-substations-part-1/result.md), which covers 2019-12 to
+2026-12-05.
+
 **Retraining the lag-enabled demand neural network at the 2 grid supply points on the right sign of
 series 28 gave no change in the continuous ranked probability score (CRPS) that a one-year backtest
 could detect (experiment 740; provisional).** The one-year backtest's scores for series 27 and 28
@@ -503,6 +513,13 @@ Applies to experiments. Evidence: [experiment 37](00037-switching-first-look/res
 [experiment 38](00038-switching-mask-value/result.md) both state the delay and call their numbers
 retrospective.
 
+**Do not score a fold whose forecast windows run past 2026-10-31 on ERA5 weather (provisional).**
+*Applies to: experiments.* The stored ERA5 table ends on 2026-10-31, so history rows and target
+weather at later dates are missing. [Experiment 756](00756-gsp-msa-level-following-arms-part-1/result.md)
+dropped its 2026-10 fold for this reason. The evidence is the stored table at the time of the
+experiment. The confidence is high, and the entry is provisional until the experiment has had its
+reviews.
+
 **Treat an ECMWF ensemble run as usable 9 hours after its `init_time`, and derive
 `power_fcst_init_time` from the run.** The constant `NWP_PUBLICATION_DELAY_HOURS` in
 `packages/ml_core/src/ml_core/features/_nwp.py` is 9. A 00Z run reaches our disk at about 10:30 UTC,
@@ -554,6 +571,17 @@ interval): readings 0 hours old lowered the score by 0.016 points, readings 24 h
 0.088, and readings 33 hours old raised it by 0.120. Applies to experiments and production.
 Provisional: the delay was not measured on live telemetry. Confidence: low for the delay, medium for
 the size of its effect.
+
+**Read a grid supply point's power at the 3.5-hour delay when the neural network can use it, and
+know that the axial-attention network (the MSA) keeps a 24-hour delay (provisional).** *Applies to:
+experiments and production.* Experiment 669 treats the two GSPs' readings as available 3.5 hours
+after the half-hour they cover, which is arm R's delay. The MSA of experiment 713 hides the newest
+48 half-hours (`POWER_CAP_STEPS`), so its newest reading is 24 hours old at the 09:00 UTC origin.
+[Experiment 756](00756-gsp-msa-level-following-arms-part-1/result.md) kept the 24-hour delay, so its
+comparison with arm R is a comparison of the MSA as it stands. The Opus audit found that the MSA
+loses to arm R at lead days 7 to 14 by 0.31 and 0.39 points (an audit figure that no committed
+script prints). The evidence is the two GSPs, 2025-11 to 2026-06. The confidence is low for any
+effect of the delay, because no experiment has run the MSA at 3.5 hours.
 
 **When power readings are missing, let the Kalman filter coast and widen the quantile bands; do not
 fall back to the convex demand model with no correction (provisional, low to medium confidence).**
@@ -609,6 +637,15 @@ later revisions: the download holds PV_Live's latest revisions, dated from 2026-
 (`updated_at`), so a fold refitted before that date was trained on revisions made after its refit.
 The evidence is two grid supply points, 2025-11 to 2026-10. The confidence is medium.
 
+**Expect a few missing half-hours in the PV_Live download, and check coverage per stage 2 window
+before feeding it to a network (provisional).** *Applies to: experiments.* In the download for
+`gsp_id` 24 and 298, each window of 730 days before a refit is complete for the refits from
+2025-11 to 2026-04, misses 4 half-hours before 2026-05, and misses 7 before 2026-06. The check
+tolerates a missing share of 0.001 and lists counts, not times, so a user who needs the times must
+list them. The data run to 2026-10-14 23:30 UTC. Evidence: [experiment
+756](00756-gsp-msa-level-following-arms-part-1/result.md), the two GSPs. The confidence is
+medium, and the entry is provisional until the experiment has had its reviews.
+
 ## Weather products
 
 **Find a grid supply point's (GSP's) region in NESO's boundary map or Sheffield Solar's PV_Live by
@@ -635,6 +672,14 @@ serve the live UKV.** UKV is the Met Office's UK Variable-resolution forecast, o
 CEDA archive and the live product are statistically different, and the archive is licensed for
 non-commercial use ([experiment 53](00053-ukv-vs-ens-solar-anomaly/result.md)). Applies to
 experiments and production.
+
+**Report the share of training history cells that fall back from the ECMWF ensemble to analysis
+weather, per fold (provisional).** *Applies to: experiments.* In experiment 756's 8 folds the share
+at the two GSPs was 23.7% (2025-11), 19.6%, 15.3%, 11.1%, 7.2%, 3.0%, 2.5%, and 2.5% (2026-06).
+The cause is not tested. In 2026-06 the share was 4.9% at Bicker Fen and 0.06% at Walpole. Fold
+2025-11's contrast did not stand out from the other months. Evidence: [experiment
+756](00756-gsp-msa-level-following-arms-part-1/result.md). The confidence is medium, and the entry
+is provisional until the experiment has had its reviews.
 
 **Calibrate the ECMWF ensemble's temperature and irradiance before it drives a model trained on ERA5
 and CAMS, and expect shifts of up to about 2 K in temperature and 20% in irradiance (medium
