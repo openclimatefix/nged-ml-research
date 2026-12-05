@@ -356,7 +356,7 @@ origin, and a test proves each rule on the stored inputs.**
   four arms and counts towards Phase A, projects the total before the other fits; if the projection
   exceeds 8.0, the session stops and asks the manager, offering to drop the fold 2026-10 and the
   read-outs first.
-- **Slot.** Cores 16 to 23, one GPU process, `systemd-run --user --scope -p MemoryMax=12G -p
+- **Slot.** Cores 16 to 23, one GPU process, `systemd-run --user --scope -p MemoryMax=16G -p
   MemorySwapMax=0 -p OOMPolicy=continue`, `taskset -c 16-23`, one BLAS thread, `.venv/bin/python`.
   The cap is set from the smoke run's measured peak.
 - **Peak memory.** A fit process is expected to peak under 8 GB resident and under 2 GB of GPU

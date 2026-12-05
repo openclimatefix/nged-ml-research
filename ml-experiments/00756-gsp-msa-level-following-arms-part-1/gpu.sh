@@ -38,19 +38,20 @@ mkdir -p "$TOP/logs"
 if [ "$DEVICE" = "gpu" ]; then
   exec 9>"$TOP/logs/gpu.lock"
   flock -n 9 || { echo "another GPU phase of experiment 756 is running; $PHASE not started" >&2; exit 75; }
-  free=$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits | head -1)
+  VISIBLE="${CUDA_VISIBLE_DEVICES:-0}"
+  # Query the first GPU that the process will see, not whichever GPU nvidia-smi lists first.
+  free=$(nvidia-smi -i "${VISIBLE%%,*}" --query-gpu=memory.free --format=csv,noheader,nounits | head -1)
   [ -n "$free" ] || { echo "nvidia-smi gave no free memory; $PHASE not started" >&2; exit 76; }
   if [ "$free" -lt 4000 ]; then
     echo "GPU has $free MiB free, under 4000; $PHASE not started" >&2
     exit 76
   fi
-  VISIBLE="${CUDA_VISIBLE_DEVICES:-0}"
 else
   VISIBLE=""
 fi
 start=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 start_s=$(date -u +%s)
-systemd-run --user --scope -q -p MemoryMax="${E756_MEM:-12G}" -p MemorySwapMax=0 \
+systemd-run --user --scope -q -p MemoryMax="${E756_MEM:-16G}" -p MemorySwapMax=0 \
   -p OOMPolicy=continue taskset -c 16-23 env OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 \
   OPENBLAS_NUM_THREADS=1 POLARS_MAX_THREADS="${POLARS_MAX_THREADS:-1}" \
   CUDA_VISIBLE_DEVICES="$VISIBLE" PYTHONPATH="$PYTHONPATH" E756_ROOT="$TOP" \

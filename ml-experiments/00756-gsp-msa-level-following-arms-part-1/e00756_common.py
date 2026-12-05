@@ -24,6 +24,7 @@ at `GPU_HOURS_STOP`; `python e00756_common.py projection` projects the total fro
 lines of the time log and exits 4 above `GPU_HOURS_STOP`.
 """
 
+import ast
 import hashlib
 import json
 import os
@@ -331,8 +332,47 @@ def script_hashes() -> dict[str, str]:
     return dict(sorted(out.items()))
 
 
+def script_closure(*, script: str) -> set[str]:
+    """Return the keys of the files whose bytes a marker check must match for `script`.
+
+    The set holds the script itself, every `e00756_*.py` module that it imports (directly or
+    through another module of this folder, nested imports included), and every shell file. A
+    change to a module that the script never imports (for example a figures-only fix, when the
+    script is the fit) leaves the marker valid for that script.
+
+    Args:
+        script: The asking script, keyed as in `script_hashes` (`e756/<name>`).
+
+    Returns:
+        The keys in `e756/<name>` form.
+    """
+    prefix = "e756/"
+    pending = [script.removeprefix(prefix)]
+    seen: set[str] = set()
+    while pending:
+        name = pending.pop()
+        path = CODE_DIR / name
+        if name in seen or not path.exists():
+            continue
+        seen.add(name)
+        for node in ast.walk(ast.parse(path.read_text())):
+            modules = (
+                [alias.name for alias in node.names]
+                if isinstance(node, ast.Import)
+                else [node.module or ""]
+                if isinstance(node, ast.ImportFrom)
+                else []
+            )
+            pending.extend(f"{m}.py" for m in modules if (CODE_DIR / f"{m}.py").exists())
+    return {f"{prefix}{n}" for n in seen} | {f"{prefix}{p.name}" for p in CODE_DIR.glob("*.sh")}
+
+
 def require_marker(*, marker: MarkerType, script: str) -> None:
-    """Refuse to continue unless the marker exists and records every script as it is now.
+    """Refuse to continue unless the marker exists and records the asking script's code as now.
+
+    The check compares the hash of every file the asking script runs (`script_closure`) and of
+    every file of experiment 740, so a change to a script that this script never imports does not
+    invalidate the marker.
 
     Args:
         marker: The review whose marker is required.
@@ -351,14 +391,15 @@ def require_marker(*, marker: MarkerType, script: str) -> None:
         return
     recorded: dict[str, str] = json.loads(path.read_text())["scripts"]
     now = script_hashes()
-    changed = sorted(n for n in recorded if recorded[n] != now.get(n))
+    relevant = script_closure(script=script) | {n for n in recorded if not n.startswith("e756/")}
+    changed = sorted(n for n in recorded if n in relevant and recorded[n] != now.get(n))
     if changed:
         msg = f"scripts changed since the review in {path}: {changed}; re-check the diff first"
         raise GateError(msg)
     if script not in recorded:
         msg = f"{script} is not among the scripts the review in {path} recorded"
         raise GateError(msg)
-    print(f"review marker {marker} found; {len(recorded)} script hashes match", flush=True)
+    print(f"review marker {marker} found; {len(relevant)} script hashes match", flush=True)
 
 
 def link_chain(*, root: Path) -> None:
@@ -433,6 +474,39 @@ def gpu_process_hours(*, path: Path | None = None) -> float:
         if len(parts) >= 8 and parts[2] == "gpu":
             total += float(parts[7]) - float(parts[6])
     return total / 3600.0
+
+
+def import_smoke_hours(*, smoke_log: Path, main_log: Path) -> int:
+    """Copy the smoke run's `gpu` lines into the main time log, so the total counts them.
+
+    Each copied line's phase gets the prefix `smoke:`, so that the timing projection, which looks
+    up the phases `<arm>-fit-<fold>` by name, never reads a one-pass smoke time. A line already in
+    the main log is not copied again.
+
+    Args:
+        smoke_log: The smoke root's `logs/phase_times.tsv`.
+        main_log: The main root's `logs/phase_times.tsv`.
+
+    Returns:
+        The number of lines added.
+    """
+    if not smoke_log.exists():
+        return 0
+    have = set(main_log.read_text().splitlines()) if main_log.exists() else set()
+    added = []
+    for line in smoke_log.read_text().splitlines():
+        parts = line.split("\t")
+        if len(parts) < 8 or parts[2] != "gpu":
+            continue
+        parts[1] = f"smoke:{parts[1]}"
+        copied = "\t".join(parts)
+        if copied not in have:
+            added.append(copied)
+    if added:
+        main_log.parent.mkdir(parents=True, exist_ok=True)
+        with main_log.open("a") as handle:
+            handle.write("\n".join(added) + "\n")
+    return len(added)
 
 
 TIMING_EXTRA_HOURS_READOUTS: Final[float] = 0.3
@@ -603,13 +677,19 @@ def main() -> None:
         if projection["projected_total"] > GPU_HOURS_STOP:
             print(f"projection over {GPU_HOURS_STOP} GPU-process-hours", file=sys.stderr)
             sys.exit(EXIT_CHECK_FAILED)
+    elif command == "import-smoke-hours":
+        added = import_smoke_hours(
+            smoke_log=SMOKE_DATA_DIR / "logs" / "phase_times.tsv",
+            main_log=DEFAULT_DATA_DIR / "logs" / "phase_times.tsv",
+        )
+        print(f"{added} smoke GPU lines added to the main time log")
     elif command == "exit-record" and len(sys.argv) == 5:
         error = RuntimeError(f"the process exited with code {sys.argv[4]} outside Python")
         write_failure_record(phase=sys.argv[2], arm=sys.argv[3], error=error)
     else:
         print(
             "usage: e00756_common.py hashes | require MARKER SCRIPT | gpu-hours | projection "
-            "| exit-record PHASE ARM CODE",
+            "| import-smoke-hours | exit-record PHASE ARM CODE",
             file=sys.stderr,
         )
         sys.exit(2)

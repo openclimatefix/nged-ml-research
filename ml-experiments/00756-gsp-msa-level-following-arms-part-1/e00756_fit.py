@@ -8,7 +8,8 @@ One process per (arm, fold) builds the fold's data once and loops over the seeds
 2, and 3: its encoders are arm R's pre-trained encoders for the fold and seed, frozen (date-time
 encoders included), so M0 memorises no calendar pattern beyond arm R's. M1 to M3 need
 `models/M0/<fold>_s<seed>_stage1.pt` (exit 4 if it is missing) and run stages 2 and 3. A finished
-(arm, fold, seed) whose log and states exist, and whose code hash matches, is skipped.
+(arm, fold, seed) whose log and states exist, and whose code hash matches, is skipped; when
+every seed is finished, the process exits before it builds the fold's data.
 
 `--smoke` runs one pass per stage under the scratch root. `--hidden` reads the power copy of
 `e00756_checks.py hidden-power`, with every reading from the cutoff set to NaN, and writes under
@@ -188,6 +189,14 @@ def run(*, args: argparse.Namespace) -> None:
     # kernels. `warn_only` lets an operation without a deterministic kernel run and warn.
     os.environ["CUBLAS_WORKSPACE_CONFIG"] = CUBLAS_WORKSPACE_CONFIG
     torch.use_deterministic_algorithms(True, warn_only=True)
+    pending = [
+        seed
+        for seed in args.seeds
+        if not finished(arm=args.arm, fold=args.fold, seed=seed, hidden=args.hidden)
+    ]
+    if not pending:
+        print(f"{args.arm} {args.fold}: every seed is done, skipped", flush=True)
+        return
     pipe = inputs.load_closure(month=args.fold, phase="train", hidden=args.hidden)
     data = inputs.build_fold_data(
         pipe=pipe, device=device, with_pv=(args.arm == "M3"), hidden=args.hidden

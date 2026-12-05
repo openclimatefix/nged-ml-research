@@ -201,6 +201,16 @@ def check_keys_against_control(
     return report
 
 
+def forecast_current(*, args: argparse.Namespace, seed: int) -> bool:
+    """Return whether the seed's forecast file exists and is newer than its stage 3 state."""
+    state = mine.state_path(arm=args.arm, fold=args.fold, seed=seed, stage=3, hidden=args.hidden)
+    out = mine.forecast_path(
+        arm=args.arm, fold=args.fold, seed=seed, rows="test" if args.rows == "test" else "val",
+        variant=args.variant, hidden=args.hidden,
+    )  # fmt: skip
+    return out.exists() and state.exists() and out.stat().st_mtime > state.stat().st_mtime
+
+
 def run(*, args: argparse.Namespace) -> None:
     """Gate, build the predict-phase data, and forecast every seed."""
     mine.require_marker(
@@ -211,6 +221,10 @@ def run(*, args: argparse.Namespace) -> None:
     # `--hidden` only selects the states and the output folder: the hidden-power gate asks whether
     # states fitted without the power after the cutoff forecast as the normal states do, so the
     # forecasts read the normal power file and the normal chain.
+    pending = [seed for seed in args.seeds if not forecast_current(args=args, seed=seed)]
+    if not pending:
+        print(f"{args.arm} {args.fold}: every forecast is current, skipped", flush=True)
+        return
     pipe = inputs.load_closure(month=args.fold, phase=phase)
     data = inputs.build_fold_data(pipe=pipe, device=device, with_pv=(args.arm == "M3"))
     if args.variant == "camszero":
@@ -223,7 +237,7 @@ def run(*, args: argparse.Namespace) -> None:
         )  # fmt: skip
         samples = tr.make_samples(world=world, stage=2, placebo=False)
     origins = origins_for(data=data, rows=args.rows, samples=samples)
-    for seed in args.seeds:
+    for seed in pending:
         model = GspMsaNet(arm=args.arm, seed=seed).to(device)
         state = mine.state_path(
             arm=args.arm, fold=args.fold, seed=seed, stage=3, hidden=args.hidden

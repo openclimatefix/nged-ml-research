@@ -1,8 +1,8 @@
 #!/bin/bash
-# Experiment 756's phases P0 to P9 and P3H (the hidden-power gate), each through gpu.sh. Run one phase
-# per call:
+# Experiment 756's phases P0 to P7, P8A, P8R, P8B, P9, and P3H (the hidden-power gate), each through
+# gpu.sh. Run one phase per call:
 #
-#   run_phases.sh [--dry-run] PHASE     (P0 ... P9, P3H)
+#   run_phases.sh [--dry-run] PHASE     (P0 ... P7, P8A, P8R, P8B, P9, P3H)
 #   run_phases.sh [--dry-run] --smoke   the smoke run (phase P1)
 #
 # P1 always runs under the smoke root, `.claude/scratch/e756_smoke`, with E756_SMOKE=1: its first step
@@ -11,6 +11,16 @@
 # `--seeds 0`, and stops with exit 4 when the projection from its time-log lines exceeds 8.0
 # GPU-process-hours. P3H fits M0 and M1 from the hidden power file and compares their forecasts
 # with P3's, so it needs P3's forecasts.
+#
+# Every step that builds a fold's data (the adapter, origin, ens-fallback, synthetic, poison, and
+# poison-train checks, the hidden-power check, and the gallery) is a `gpu` step with `--device cuda`,
+# because experiment 574's `attach_tables` uploads a table to the GPU while it builds the data. Those
+# steps take the GPU lock, the free-memory check, and the GPU-hours count.
+#
+# P8A scores the eight folds and the report-only fold 2026-10 (seeds 0 and 1) and writes the report
+# and `verdict.json`; P8R runs the CAMS-zero read-out, which needs `verdict.json`; P8B scores the
+# stored-forecast checks, which need the CAMS-zero forecasts, and writes the report again. P1 copies
+# its GPU lines into the main time log (phase names prefixed `smoke:`) so the total counts them.
 #
 # `--dry-run` prints every step with its marker, device, and script, checks that each script exists,
 # and runs nothing: no marker check, no GPU step, and no CPU step.
@@ -33,7 +43,7 @@ for arg in "$@"; do
     *) PHASE=$arg ;;
   esac
 done
-[ -n "$PHASE" ] || { echo "usage: run_phases.sh [--dry-run] P0..P9|P3H|--smoke" >&2; exit 3; }
+[ -n "$PHASE" ] || { echo "usage: run_phases.sh [--dry-run] P0..P7|P8A|P8R|P8B|P9|P3H|--smoke" >&2; exit 3; }
 if [ "$PHASE" = "P1" ]; then
   export E756_ROOT="${E756_ROOT:-$R/.claude/scratch/e756_smoke}" E756_SMOKE=1
 fi
@@ -48,10 +58,11 @@ SCREEN=(2025-11 2026-01 2026-03 2026-06)
 OTHER=(2025-12 2026-02 2026-04 2026-05)
 SEEDS="0 1 2 3 4"
 HIDDEN_FOLD=2026-03
+REPORT_FOLD=2026-10
 # The marker that gates the phase's own storage check.
 case $PHASE in
   P0|P1) PHASE_MARKER=code_review ;;
-  P2|P8) PHASE_MARKER=fixed_code_review ;;
+  P2|P8A|P8B) PHASE_MARKER=fixed_code_review ;;
   P9) PHASE_MARKER=results_review ;;
   *) PHASE_MARKER=smoke_review ;;
 esac
@@ -105,23 +116,24 @@ case $PHASE in
     for c in inputs detector delta-reach pvlive-coverage; do
       step code_review cpu "check-$c" - e00756_checks.py "$c"
     done
-    for fold in "${FOLDS[@]}"; do
+    for fold in "${FOLDS[@]}" "$REPORT_FOLD"; do
       for c in adapter origin ens-fallback; do
-        step code_review cpu "check-$c-$fold" - e00756_checks.py "$c" --fold "$fold"
+        step code_review gpu "check-$c-$fold" - e00756_checks.py "$c" --fold "$fold" --device cuda
       done
     done
-    step code_review cpu "check-synthetic" - e00756_checks.py synthetic --fold "$HIDDEN_FOLD"
-    step code_review cpu gallery - e00756_gallery.py
+    step code_review gpu "check-synthetic" - e00756_checks.py synthetic --fold "$HIDDEN_FOLD" --device cuda
+    step code_review gpu gallery - e00756_gallery.py --device cuda
     ;;
   P1)
     step code_review cpu check-inputs - e00756_checks.py inputs
     fit_predict code_review 2026-03 "0" validation --smoke
     step code_review cpu score - e00756_score.py
     step code_review cpu report - e00756_report.py report
+    [ $DRY -eq 1 ] || E756_ROOT="$TOP" "$PY" "$D/e00756_common.py" import-smoke-hours
     ;;
   P2)
     for c in hidden-power poison poison-train; do
-      step fixed_code_review cpu "check-$c" - e00756_checks.py "$c" --fold "$HIDDEN_FOLD"
+      step fixed_code_review gpu "check-$c" - e00756_checks.py "$c" --fold "$HIDDEN_FOLD" --device cuda
     done
     ;;
   P3)
@@ -156,12 +168,20 @@ case $PHASE in
     fit_predict smoke_review 2026-10 "0 1" test
     ;;
   P7)
-    for c in follow attention camszero; do
+    for c in follow attention; do
       step smoke_review gpu "readouts-$c" - e00756_readouts.py "$c"
     done
     ;;
-  P8)
+  P8A)
     step fixed_code_review cpu score - e00756_score.py
+    step fixed_code_review cpu score-report-fold - e00756_score.py --months "$REPORT_FOLD" --seeds 0 1
+    step fixed_code_review cpu report - e00756_report.py report
+    ;;
+  P8R)
+    # needs scores/verdict.json, which P8A's report writes
+    step smoke_review gpu readouts-camszero - e00756_readouts.py camszero
+    ;;
+  P8B)
     step fixed_code_review cpu stored - e00756_stored.py
     step fixed_code_review cpu report - e00756_report.py report
     ;;

@@ -341,7 +341,9 @@ def detector() -> None:
     )
     path = checks_dir() / "onsets.parquet"
     path.parent.mkdir(parents=True, exist_ok=True)
-    frame.write_parquet(path)
+    temporary = path.with_name(path.name + ".tmp")
+    frame.write_parquet(temporary)
+    temporary.replace(path)
     selection = (
         frame.filter(
             pl.col("onset_date") >= datetime(2025, 11, 1, tzinfo=UTC).date(),
@@ -1016,10 +1018,15 @@ def synthetic(*, fold: str, device: str) -> None:
     write_check(name=f"synthetic_{fold}", record=record)
 
 
-def hidden_power() -> None:
+def hidden_power(*, device: str) -> None:
     """Build the hidden chain: arm R's power file with every reading from the cutoff set to null.
 
     Only the fit reads this chain (`e00756_fit.py --hidden`); the forecasts read the normal chain.
+    The check then builds the timing fold's training data from the hidden chain, so that a broken
+    hidden closure fails here, in minutes, and not in the P3H fit.
+
+    Args:
+        device: The torch device that the fold data is built on.
     """
     root = mine.DATA_DIR / "chain" / "arm_R" / "inputs" / "observed.parquet"
     fold = mine.TIMING_FOLD
@@ -1039,6 +1046,7 @@ def hidden_power() -> None:
     hidden.write_parquet(temporary)
     temporary.replace(target)
     mine.link_chain(root=hidden_root)
+    with_fold(fold=fold, phase="train", device=device, with_pv=False, hidden=True)
     write_check(
         name="hidden_power",
         record={
@@ -1085,7 +1093,7 @@ def main() -> None:
     args = parser.parse_args()
     table = {
         "inputs": inputs_check, "detector": detector, "delta-reach": delta_reach,
-        "pvlive-coverage": pvlive_coverage, "storage": storage, "hidden-power": hidden_power,
+        "pvlive-coverage": pvlive_coverage, "storage": storage, "hidden-power": lambda: hidden_power(device=args.device),
         "hidden-compare": hidden_compare,
         "adapter": lambda: adapter(fold=args.fold, device=args.device),
         "origin": lambda: origin(fold=args.fold, device=args.device),

@@ -118,7 +118,12 @@ def average_forecast(
         Columns `power_fcst_init_time` (12:00 UTC), `valid_time`, and `LEVEL_COLUMNS`.
     """
     frames = []
-    for seed in score.MODEL_SEEDS[model]:
+    seeds = (
+        mine.REPORT_SEEDS
+        if month == mine.REPORT_FOLD and model != "R"
+        else score.MODEL_SEEDS[model]
+    )
+    for seed in seeds:
         frame = s753.read_window(path=score.model_path(model=model, month=month, seed=seed))
         frames.append(
             frame.filter(

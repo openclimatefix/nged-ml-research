@@ -297,9 +297,14 @@ def seed_sd(*, frame: pl.DataFrame, series: int) -> dict[str, float]:
 
 
 def min_seeds_per_fold() -> int:
-    """Return the fewest seeds that any arm holds on any fold, from the loss tables."""
+    """Return the fewest seeds that any arm holds on any counted fold, from the loss tables.
+
+    The report-only fold (`REPORT_FOLD`) holds `REPORT_SEEDS` seeds by design, so it is excluded.
+    """
     fewest = len(mine.SEEDS)
     for path in sorted((scores_dir() / "losses").glob("*.parquet")):
+        if path.stem == mine.REPORT_FOLD:
+            continue
         models = pl.read_parquet(path, columns=["model"])["model"].unique().to_list()
         for arm in mine.ARMS:
             fewest = min(fewest, sum(m.startswith(f"{arm}_seed_") for m in models))
@@ -391,7 +396,7 @@ def stored_lines() -> list[str]:
         + (
             str(stored.camszero_by_model(camszero=zero))
             if zero is not None
-            else "no CAMS-zero forecast stored; run the read-outs of phase P7"
+            else "no CAMS-zero forecast stored; run phase P8R"
         )
     )
     return lines
@@ -498,13 +503,15 @@ def run(*, n_boot: int) -> int:
     text = "\n".join(lines)
     print(text)
     (mine.DATA_DIR / "logs").mkdir(parents=True, exist_ok=True)
-    (mine.DATA_DIR / "logs" / "report.txt").write_text(text)
+    mine.write_text_atomic(path=mine.DATA_DIR / "logs" / "report.txt", text=text)
     record = {
         "verdict_row": row, "verdict": word, "counted": counted,
         "nested": {f"{s}_{k}_{scope}": v for (s, k, scope), v in nested.items()},
         "series_27": series27, "screen": screen_reading,
     }  # fmt: skip
-    (scores_dir() / "verdict.json").write_text(json.dumps(record, indent=1, default=str))
+    mine.write_text_atomic(
+        path=scores_dir() / "verdict.json", text=json.dumps(record, indent=1, default=str)
+    )
     return mine.EXIT_DONE
 
 

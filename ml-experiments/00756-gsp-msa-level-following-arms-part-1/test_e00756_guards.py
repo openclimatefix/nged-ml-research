@@ -5,9 +5,11 @@ The tests run on the CPU. A test that needs `torch` or experiment 397's network 
 either is absent (CI has neither). The tests read no stored forecast and fit nothing.
 """
 
+import argparse
 import ast
 import importlib
 import json
+import os
 import re
 import sys
 from datetime import UTC, datetime, timedelta
@@ -630,6 +632,127 @@ def test_scorer_arm_seeds_option() -> None:
             score.set_arm_seeds(seeds=(7,))
     finally:
         score.MODEL_SEEDS.update(saved)
+
+
+def test_min_seeds_ignores_the_report_only_fold(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A two-seed file for fold 2026-10 cannot lower the counted folds' seed minimum."""
+    report = importlib.import_module("e00756_report")
+    losses = tmp_path / "losses"
+    losses.mkdir()
+    five = [f"{arm}_seed_{s}" for arm in mine.ARMS for s in range(5)]
+    two = [f"{arm}_seed_{s}" for arm in mine.ARMS for s in range(2)]
+    pl.DataFrame({"model": five}).write_parquet(losses / "2026-03.parquet")
+    pl.DataFrame({"model": two}).write_parquet(losses / f"{mine.REPORT_FOLD}.parquet")
+    monkeypatch.setattr(report, "scores_dir", lambda: tmp_path)
+    assert report.min_seeds_per_fold() == 5
+    pl.DataFrame({"model": two}).write_parquet(losses / "2026-04.parquet")
+    assert report.min_seeds_per_fold() == 2
+
+
+def test_average_forecast_reads_the_report_seeds_for_the_report_fold(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Fold 2026-10 reads seeds 0 and 1 of an arm; any other fold reads all five."""
+    figures = importlib.import_module("e00756_figures")
+    asked: list[int] = []
+    empty = pl.DataFrame(
+        schema={
+            "time_series_id": pl.Int32,
+            "power_fcst_init_time": pl.Datetime("us", "UTC"),
+            "valid_time": pl.Datetime("us", "UTC"),
+            **dict.fromkeys(figures.LEVEL_COLUMNS, pl.Float64),
+        }
+    )
+    monkeypatch.setattr(
+        figures.score, "model_path", lambda *, model, month, seed: asked.append(seed) or Path("x")
+    )
+    monkeypatch.setattr(figures.s753, "read_window", lambda *, path: empty)
+    lo = datetime(2026, 1, 1, tzinfo=UTC)
+    kwargs = {"model": "M0", "series": 28, "valid_lo": lo, "valid_hi": lo + timedelta(days=1)}
+    figures.average_forecast(month=mine.REPORT_FOLD, **kwargs)
+    assert asked == list(mine.REPORT_SEEDS)
+    asked.clear()
+    figures.average_forecast(month="2026-03", **kwargs)
+    assert asked == list(mine.SEEDS)
+
+
+def test_fit_and_predict_skip_before_building_fold_data() -> None:
+    """The fit checks every seed, and the predict checks every forecast, before `load_closure`."""
+    for name, check in (("fit", "finished("), ("predict", "forecast_current(")):
+        source = (FOLDER / f"e00756_{name}.py").read_text()
+        body = source[source.index("\ndef run(") :]
+        assert body.index(check) < body.index("load_closure(")
+
+
+def test_predict_skips_a_forecast_newer_than_its_state(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A forecast file counts as current only when it is newer than the stage 3 state."""
+    need_torch()
+    predict = importlib.import_module("e00756_predict")
+    monkeypatch.setattr(mine, "DATA_DIR", tmp_path)
+    args = argparse.Namespace(arm="M0", fold="2026-03", rows="test", variant="base", hidden=False)
+    state = mine.state_path(arm="M0", fold="2026-03", seed=0, stage=3, hidden=False)
+    out = mine.forecast_path(arm="M0", fold="2026-03", seed=0, rows="test")
+    assert not predict.forecast_current(args=args, seed=0)
+    for path in (state, out):
+        path.parent.mkdir(parents=True, exist_ok=True)
+    state.write_text("s")
+    out.write_text("f")
+    os.utime(state, (1000, 1000))
+    os.utime(out, (2000, 2000))
+    assert predict.forecast_current(args=args, seed=0)
+    os.utime(out, (500, 500))
+    assert not predict.forecast_current(args=args, seed=0)
+
+
+def test_marker_hashes_only_the_code_the_script_runs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A figures-only change leaves the fit's marker valid; a change to the fit's own closure does not."""
+    fit = mine.script_closure(script="e756/e00756_fit.py")
+    assert {"e756/e00756_inputs.py", "e756/e00756_train.py", "e756/gpu.sh"} <= fit
+    assert not fit & {
+        "e756/e00756_figures.py",
+        "e756/e00756_plots.py",
+        "e756/e00756_stored.py",
+        "e756/e00756_gallery.py",
+        "e756/e00756_readouts.py",
+        "e756/e00756_report.py",
+    }
+    assert "e756/e00756_stored.py" in mine.script_closure(script="e756/e00756_figures.py")
+    reviews = tmp_path / "reviews"
+    reviews.mkdir()
+    recorded = mine.script_hashes()
+    (reviews / "smoke_review.json").write_text(json.dumps({"scripts": recorded}))
+    monkeypatch.setattr(mine, "REVIEWS_DIR", reviews)
+    mine.require_marker(marker="smoke_review", script="e756/e00756_fit.py")
+    changed = {**recorded, "e756/e00756_figures.py": "stale"}
+    (reviews / "smoke_review.json").write_text(json.dumps({"scripts": changed}))
+    mine.require_marker(marker="smoke_review", script="e756/e00756_fit.py")
+    with pytest.raises(mine.GateError):
+        mine.require_marker(marker="smoke_review", script="e756/e00756_figures.py")
+    changed = {**recorded, "e756/e00756_train.py": "stale"}
+    (reviews / "smoke_review.json").write_text(json.dumps({"scripts": changed}))
+    with pytest.raises(mine.GateError):
+        mine.require_marker(marker="smoke_review", script="e756/e00756_fit.py")
+
+
+def test_smoke_gpu_hours_join_the_main_log_once(tmp_path: Path) -> None:
+    """The smoke run's gpu lines are copied under a `smoke:` phase name, once, and count in the total."""
+    smoke, main = tmp_path / "smoke.tsv", tmp_path / "main" / "phase_times.tsv"
+    smoke.write_text(
+        _log_line(arm="M0", phase="M0-fit-2026-03", seconds=3600)
+        + "\n"
+        + "-\tscore\tcpu\ts\te\t0\t1000\t9000"
+        + "\n"
+    )
+    assert mine.import_smoke_hours(smoke_log=smoke, main_log=main) == 1
+    assert mine.import_smoke_hours(smoke_log=smoke, main_log=main) == 0
+    assert "smoke:M0-fit-2026-03" in main.read_text()
+    assert mine.gpu_process_hours(path=main) == pytest.approx(1.0)
 
 
 def test_atomic_text_write(tmp_path: Path) -> None:
