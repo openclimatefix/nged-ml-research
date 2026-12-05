@@ -1,9 +1,12 @@
 # ruff: noqa: D103
 """Experiment 761: tests of the stitching, the calibrator, and the calibrator's leakage guard."""
 
+from datetime import UTC, datetime
+
 import e00761_core as core
 import e00761_run as run
 import numpy as np
+import polars as pl
 
 
 def _smooth_windows(*, n: int = 3) -> np.ndarray:
@@ -99,3 +102,18 @@ def test_the_calibrator_of_a_fold_ignores_readings_at_or_after_the_cutoff() -> N
     cal_a = core.fit_calibrator(q=a[0], y=a[1])
     cal_b = core.fit_calibrator(q=b[0], y=b[1])
     assert (cal_a.shift, cal_a.spread) == (cal_b.shift, cal_b.spread)
+
+
+def test_valid_minutes_do_not_overflow_and_start_at_noon() -> None:
+    times = pl.datetime_range(
+        datetime(2026, 3, 1, 12, tzinfo=UTC),
+        datetime(2026, 3, 15, 11, 30, tzinfo=UTC),
+        "30m",
+        eager=True,
+    )
+    minutes = run.valid_minutes(keys=pl.DataFrame({"valid_time": times}))
+    assert len(minutes) == core.WINDOW
+    assert minutes[0] == 720
+    assert minutes[47] == 690
+    assert minutes[48] == 720
+    assert minutes.min() == 0

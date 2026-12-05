@@ -128,7 +128,9 @@ two separate samples of the MSA, one per target day).
   when its absolute value at both series is below 0.2, so an over-correction also fails.
 - **Experiment 756's training loss of M1 is measured on batches with injected steps,** so the
   training-minus-validation gap of M1 is not like for like with M0's.
-- **Origins are at 09:00 UTC.** The plan's "12:00 UTC origins" is the 12:00 UTC start of lead day 1.
+- **The stored files stamp 09:00 UTC origins; experiment 756's tables stamp 12:00 UTC.** The scorer
+  adds 3 hours to the origin, as experiment 756 does, so that the keys join. The plan's "12:00 UTC
+  origins" is that stamp, the first valid time of lead day 1.
 - **No avoidable-curtailment cost and no load-shift slices are scored.** Experiment 756 stored
   neither the GSP's generators nor event labels for the GSPs, so the standing curtailment bullet
   cannot be met here; tails are scored at q01, q05, q95, and q99.

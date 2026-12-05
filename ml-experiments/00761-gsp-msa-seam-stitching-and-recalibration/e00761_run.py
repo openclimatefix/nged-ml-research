@@ -22,6 +22,7 @@ Usage: `python e00761_run.py [--months 2025-11 ...]`.
 import argparse
 import json
 import os
+from datetime import timedelta
 from pathlib import Path
 from typing import Any, Final
 
@@ -46,6 +47,8 @@ KEYS: Final[list[str]] = ["time_series_id", "power_fcst_init_time", "valid_time"
 REPRODUCTION_TOLERANCE: Final[float] = 1e-4
 """The largest gap, in points of capacity, between a reproduced mean CRPS and experiment 756's."""
 SEAM_TOLERANCE: Final[float] = 1e-3
+ORIGIN_RELABEL: Final[timedelta] = timedelta(hours=3)
+"""The shift from the stored 09:00 UTC origin to experiment 756's 12:00 UTC stamp."""
 NO_DELETION: Final[int] = -1
 """The `del_seed` of the full 5-seed average."""
 
@@ -67,7 +70,9 @@ def read_seed_stack(*, arm: str, fold: str) -> tuple[pl.DataFrame, np.ndarray]:
     stack = []
     for seed in SEEDS:
         frame = pl.read_parquet(SOURCE_DIR / "seed_preds13" / arm / f"{fold}_s{seed}.parquet")
-        frame = frame.sort(KEYS)
+        frame = frame.with_columns(
+            pl.col("power_fcst_init_time") + ORIGIN_RELABEL, pl.col("time_series_id").cast(pl.Int32)
+        ).sort(KEYS)
         if keys is None:
             keys = frame.select(KEYS)
         elif not keys.equals(frame.select(KEYS)):
@@ -98,7 +103,9 @@ def windows_of(*, q: np.ndarray) -> np.ndarray:
 def valid_minutes(*, keys: pl.DataFrame) -> np.ndarray:
     """Return the minute of the UTC day of each column of the first window."""
     first = keys.head(core.WINDOW)["valid_time"]
-    return (first.dt.hour().to_numpy() * 60 + first.dt.minute().to_numpy()).astype(np.int64)
+    return (
+        first.dt.hour().cast(pl.Int64).to_numpy() * 60 + first.dt.minute().cast(pl.Int64).to_numpy()
+    )
 
 
 def fold_context(*, fold: str, keys: pl.DataFrame, truth: pl.DataFrame) -> dict[str, Any]:
@@ -120,7 +127,7 @@ def fold_context(*, fold: str, keys: pl.DataFrame, truth: pl.DataFrame) -> dict[
     )
     scored = joined["selection"].is_not_null().to_numpy()
     observed = joined["observed"].fill_null(float("nan")).to_numpy()
-    if not np.isfinite(observed[scored]).all():
+    if not scored.any() or not np.isfinite(observed[scored]).all():
         msg = f"{fold}: a scored row has no finite reading"
         raise ValueError(msg)
     return {
