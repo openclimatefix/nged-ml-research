@@ -394,6 +394,14 @@ def summary_demand_frame(*, run: datetime, summary_dir: Path, folder: Path) -> P
     (`summary_origin_problems`), and the frame this function writes carries those origins with
     `nwp_init_time` 9 hours earlier.
 
+    Args:
+        run: The ENS run's issue time (00:00 UTC of the origin's day).
+        summary_dir: The folder of this experiment's ENS summaries.
+        folder: The folder that receives the frame.
+
+    Returns:
+        The path of the demand-frame file.
+
     Raises:
         k740.IsolationError: If the summary file is missing or holds an origin that is not 09:00
             UTC of the run's day.
@@ -800,6 +808,12 @@ def check_rz_scale(*, args: argparse.Namespace) -> dict[str, bool]:
     The plan fits RZ's scale on the real CAMS values, so the zeroing must not reach `EX.fit`. A
     scale fitted on zeros would give RZ a different standardised zero from the one the plan defines.
 
+    Args:
+        args: The parsed command line (arm RZ, with the months to check).
+
+    Returns:
+        For each month, True when the two scales are equal.
+
     Raises:
         mine.ControlMissingError: If a scale file of either arm is missing.
         mine.GateFailedError: If a scale differs.
@@ -922,6 +936,12 @@ def readout(
 
     A copy of `f740.readout` that reads the ship fold's rows from `raw_ship` and skips the
     comparison with stored 11-level forecasts for the ship fold (it has no `assemble`).
+
+    Args:
+        f669: Experiment 669's imported fit script.
+        args: The parsed command line.
+        model_dir: The folder of the saved networks.
+        out_suffix: A suffix for the forecast folders (`_hidden` for the hidden run).
 
     Returns:
         Per fold and seed, the largest difference of the 11 levels from the stored forecast (test

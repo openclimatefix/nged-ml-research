@@ -72,6 +72,9 @@ def arm_blocks(
         seeds: The seeds, in the order of the leave-one-out and single-seed rows.
         bands: The first and last lead day to include (inclusive), or None for every lead.
         value: `crps_sum` or `mae_sum`.
+
+    Returns:
+        The arm's block sums, with the leave-one-out and single-seed sums, as `ArmBlocks`.
     """
     part = sums.filter(pl.col("time_series_id") == series, pl.col("arm") == arm)
     if bands is not None:

@@ -111,6 +111,9 @@ def install_truth() -> None:
 def build_truth(*, target: Path) -> tuple[pl.DataFrame, dict[int, float]]:
     """Return the cleaned truth and capacities, caching the truth as Parquet at `target`.
 
+    Args:
+        target: The Parquet file that caches the truth.
+
     Returns:
         The cleaned truth with columns `time_series_id`, `valid_time`, and `observed` (NaN
         readings dropped, share of capacity), and each series' effective capacity in MW.
@@ -171,6 +174,15 @@ def truth_means(*, truth: pl.DataFrame, month: str, scored: pl.DataFrame) -> dic
     over the counted folds in `pooled_truth_check`.
     The scored sum and row count are returned for the pooled check. Series 27 has no sign gate.
 
+    Args:
+        truth: The cleaned truth as a share of capacity.
+        month: The fold, such as `2025-05`.
+        scored: The scored rows of the fold, with their `observed` truth.
+
+    Returns:
+        The training-window mean, the scored mean, the scored sum, and the scored row count of
+        series 28.
+
     Raises:
         GateFailedError: If the training-window mean is not positive, or the scored mean is
             missing or below `FLIP_FLOOR`.
@@ -203,6 +215,9 @@ def pooled_truth_check(*, records: dict[str, dict[str, float]]) -> float:
 
     Args:
         records: Each fold's `truth_means` result.
+
+    Returns:
+        The pooled mean of the scored truth of series 28, as a share of capacity.
 
     Raises:
         GateFailedError: If no row was scored or the pooled mean is not positive.
@@ -396,6 +411,13 @@ def score_fold(
     rows: str = "test",
 ) -> dict[str, Any]:
     """Score one fold of every arm and write its tables under `scores/<window.folder>/`.
+
+    Args:
+        month: The fold.
+        seeds: The seeds to score.
+        truth: The cleaned truth as a share of capacity.
+        window: The folds and the valid-time limit the scorer may read.
+        rows: `test`, or `validation` (the smoke run).
 
     Returns:
         The fold's record: row counts, dropped readings, truth means, and the unsorted-row counts.

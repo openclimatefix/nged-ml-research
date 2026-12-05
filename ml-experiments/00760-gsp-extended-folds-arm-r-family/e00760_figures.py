@@ -127,6 +127,11 @@ def titled(*, title: str, subtitle: str) -> alt.Title:
 def save(*, chart: alt.TopLevelMixin, out: Path, name: str) -> None:
     """Write the chart as SVG, optimise it with svgo, and check its size.
 
+    Args:
+        chart: The chart to write.
+        out: The folder that receives the SVG file.
+        name: The file name without its extension.
+
     Raises:
         ValueError: If the optimised file is over the 500 KB limit of the repository's hook.
     """
