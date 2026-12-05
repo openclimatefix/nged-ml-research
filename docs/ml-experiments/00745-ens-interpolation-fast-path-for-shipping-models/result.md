@@ -10,7 +10,7 @@ title: >-
 theme: production-reference-and-best-guess
 also_relevant_to:
   - generator-forecasting
-status: planned
+status: finished
 kind: other
 date: 2026-12-04
 size: >-
@@ -202,26 +202,128 @@ metric: >-
   experiment 742's step excess J, and the corner excess K of q05, q50, and q95 by knot clock time
   and lead regime, each as an excess over the control clock times, beside observed power's. Wind:
   overall CRPS over all half-hours, by lead band, with the same tails, coverage, and statistics.
+verdict: partly supported
+best_arm: >-
+  Wind: arm WS20 (PCHIP wind components), overall CRPS 4.3616 points of capacity, -0.0007 [-0.0059,
+  +0.0047] against arm WC20. Solar: no arm passes the step gate; arm PM30 scores 3.1032 points of
+  daylight CRPS, -0.0110 [-0.0254, +0.0025] against arm C30.
+headline: >-
+  Wind: replacing the linear interpolation of each ensemble member's wind components by a PCHIP
+  curve through the stamps (arm WS20) left the overall CRPS unchanged, -0.0007 points of capacity
+  with a one-sided 95% interval of [-0.0059, +0.0047] against arm WC20 and a margin M of 0.03, and
+  passed the pre-registered corner gate and step check in all six band-and-regime cells, so the
+  wind verdict is `supported`. The corner excess of q50 at the 3-hourly stamps fell from 0.908 to
+  0.124 points of capacity. Solar: rebuilding every input with production's interpolation (arm PM30)
+  changed the daylight CRPS by -0.0110 [-0.0254, +0.0025] points of capacity against arm C30, so a
+  loss of 0.03 or more is excluded, but PM30 still steps by 0.30 to 0.44 points of capacity more
+  than experiment 742's arm IX refitted with thirty seeds (IX30) in the three 3-hourly cells,
+  which fails the paired step gate, and the solar verdict is `refuted (a)`. A post hoc reading of
+  rules (c) to (e) alone gives `supported (e)` for solar. The twenty-seed forecast is the
+  recommended size for all four arms by the pre-registered seed-count rule.
+lessons: >-
+  Production's own interpolation did not cost the solar forecast any measurable skill, and it
+  removed most of the window-edge steps (PM30's own root-mean-square edge step is 0.54 to 1.08
+  points of capacity at the 3-hourly stamps, against 3.6 to 6.5 for C30), but it did not match arm
+  IX's smoothness: three 3-hourly cells fail by 0.3 to 0.44 points of capacity. No failing cell is
+  attributed to production's shortwave rescale, and the two ways PM30 and IX30 differ (the
+  interpolation rules of longwave, humidity, precipitation, and surface pressure, and the daylight
+  rule set per half-hour instead of per window) were not separated. Phase S2's check of the same
+  cells with the three stored arm IX networks gave different values for q05 and q95 (-0.276 against
+  +0.414, and +0.166 against +0.316), and no stored file explains the difference. A PCHIP curve
+  through the stamps removed nearly all of the wind forecast's corners, and the paired jump H counts
+  every removed corner as a step, so a gate on H would have failed the smooth wind forecast; the
+  pre-registered one-sided check on the step size avoided that. Thirty seeds were not needed to
+  measure the CRPS contrast (the standard error of the solar contrast was 0.0085 against 0.0112
+  projected), and the gain from 5 to 20 seeds is +0.0116 [+0.0057, +0.0184] for PM30 and +0.0043
+  [+0.0019, +0.0067] for WS20, so twenty seeds improve the served forecast by a small, measurable
+  amount.
+take_home_message: >-
+  Smoothing the wind forecast's weather input removes almost all of the forecast's corners at the
+  3-hour weather stamps, with no change in accuracy, so that change is ready for the next release.
+  Feeding the solar forecast production's own interpolated weather costs no accuracy either, but the
+  solar forecast still steps at the window edges by 0.3 to 0.4 points of capacity more than
+  experiment 742's smoother file, so it did not pass its smoothness rule, and experiment 742's file
+  stays the smooth copy until the maintainer decides. The solar and wind forecasts improve slightly
+  up to twenty networks per forecast.
+advice:
+  - >-
+    Ship wind network S with each ensemble member's wind components interpolated by PCHIP through
+    the stamps, and a twenty-seed mean, for the corner removal and no loss of CRPS (wind verdict
+    and corner gate).
+  - >-
+    Gate a smoother wind input on the corner excess K and on the arm's own step R, not on the paired
+    jump H, because H counts every corner a smoother input removes as a step (wind paired step
+    check).
+  - >-
+    Keep experiment 742's arm IX file as the smooth solar copy, and do not ship PM30's inputs as they
+    stand, because PM30 steps 0.30 to 0.44 points of capacity more than IX30 at the 3-hourly edges
+    (solar step gate).
+  - >-
+    Before refitting the solar forecast again, separate the two differences between PM30 and arm IX
+    (the other inputs' interpolation rules, and the half-hour daylight rule) in one run, because
+    this experiment did not (solar step gate; PMw10 contrasts).
+  - >-
+    Compare a daylight rule set per half-hour with the window-mean rule at ten or more seeds per
+    arm, because PMw10 scored 0.0305 points of capacity better than C30 and 0.0195 better than
+    PM30, with 95% intervals of [-0.0592, -0.0049] and [-0.0041, +0.0452] (solar contrasts; post
+    hoc).
+  - >-
+    Fit and serve twenty seeds for solar network PLP and wind network S, not five, because the gain
+    from 5 to 20 seeds has an interval that excludes zero on the better side in every arm (seed-count
+    curve).
+  - >-
+    Size a solar contrast on thirty seeds per arm for a 0.03-point margin, because the standard error
+    of the deciding contrast was 0.0085 (the power table).
+  - >-
+    Do not read a prediction-only check of one arm's inputs through another arm's three stored
+    networks as the result of a refit, because phase S2 and the thirty-seed gate disagreed in sign
+    in two cells (attribution section).
+production_status: candidate
+adopted_in: none
 ---
 
-**Status: running; the solar fits have finished, the solar scoring is done apart from the seed-count
-curve, and the wind fits are running.** We
-are asking whether the five forecasts that ship to production before mid-December read their weather
-forecast in a way that has no artificial jumps. The weather forecast is the ensemble of the European
-Centre for Medium-Range Weather Forecasts (ECMWF ENS), which gives each weather variable once every
-3 hours up to 144 hours ahead and once every 6 hours after. Each forecast needs weather for every
-half-hour, so the 3-hourly figures have to be spread over the half-hours. Holding each figure flat
-over its 3-hour window makes the power forecast jump where two windows meet, which an expert reader
-sees at once and does not believe. Production has its own way of spreading the figures, which
-interpolates every variable in time. This plan checks which of the five forecasts already use
-production's way, measures the jumps and bends in all five stored backtests, and plans a refit of
-the one forecast that does not, the solar forecast. A second refit smooths the wind forecast, whose
-bends at the ENS stamps the maintainer judged not acceptable for the first release. Three checks
-that fit nothing have run already. Four of the five forecasts read weather identical, to the last
-bit, to a rebuild with production's code. Only the solar forecast steps at every window edge, by
-about 6.5 points of capacity in root mean square; the other four forecasts' edge values, 0.2 to 0.8
-points, mix the corners of production's interpolation with features of demand. And the band
-calibration of the calibrated backtest copies adds steps of its own where its lead bands change.
+**Status: finished.** **Smoothing the wind forecast's weather input removed almost all of the
+forecast's corners without changing its accuracy, but the solar forecast, rebuilt on production's
+own interpolated weather, still steps at the 3-hour window edges and did not pass its smoothness
+rule.** The pre-registered verdict is `supported` for the wind forecast and `refuted (a)` for the
+solar forecast, and the experiment-wide field in the front matter is `partly supported`.
+
+We asked whether the forecasts that ship to production before mid-December read their weather
+forecast in a way that leaves no artificial jumps or bends. The weather forecast is the ensemble of
+the European Centre for Medium-Range Weather Forecasts (ECMWF ENS), which gives each weather
+variable once every 3 hours up to 144 hours ahead and once every 6 hours after. Each power forecast
+needs weather for every half-hour, so the 3-hourly figures have to be spread over the half-hours.
+Holding each figure flat over its 3-hour window makes the power forecast jump where two windows
+meet, which an expert reader sees at once and does not believe. Production has its own way of
+spreading the figures, which interpolates every variable in time. Before any fit, we checked which
+of the five forecasts already use production's way, measured the jumps and bends in all five stored
+backtests (four forecasts already use it), and then refitted the two forecasts that do not: the
+solar forecast on inputs rebuilt with production's interpolation, and the wind forecast on inputs
+whose wind components follow a smooth curve through the 3-hourly figures (a piecewise cubic Hermite
+interpolating polynomial, PCHIP).
+
+**The wind forecast lost no accuracy and lost nearly all of its corners.** The wind forecast with
+smooth inputs (arm WS20) scored an overall continuous ranked probability score (CRPS) 0.0007 points
+of capacity lower than the same forecast with linear inputs (arm WC20), with a one-sided 95%
+interval of [-0.0059, +0.0047] against a margin of 0.03 points. At the median, the corner excess at
+the 3-hourly stamps fell from 0.908 to 0.124 points of capacity, and the forecast passed the
+corner gate and the step check in all six cells.
+
+**The solar forecast lost no accuracy and kept some steps.** The solar forecast on production's
+inputs (arm PM30) scored a daylight CRPS 0.0110 points of capacity lower than the forecast on
+experiment 666's inputs (arm C30), with a one-sided 95% interval of [-0.0254, +0.0025], so a loss
+of 0.03 points or more is excluded. Its root-mean-square step at the window edges is 0.54 to 1.08
+points of capacity at the 3-hourly stamps, against 3.6 to 6.5 for arm C30. Against experiment 742's
+smooth arm IX refitted with thirty seeds (arm IX30), however, arm PM30 still steps by 0.30 to 0.44
+points of capacity more in the three 3-hourly cells, and the pre-registered paired step gate fails.
+
+**This page asks for an audit, and three checks were not run.** Four predictions missed (see
+"Predictions against outcomes"), which fires audit trigger 2. The disagreement between phase S2 and
+the scored fits (see "Attribution") has no explanation in the stored files. The leave-one-farm-out
+check, the median-minus-mean check, and the interval-width comparison with the sister experiment
+are not computed, and the audit brief should include them (see "Checks"). The pre-registered plan
+below is kept in full, and every number it quotes from before the final scoring is interim. Every
+number outside the plan comes from a printed report of a committed script.
 
 ## Solar verdict: refuted (a), with no loss of skill
 
@@ -327,11 +429,19 @@ scored fits.
 | q50, 3-hourly | +0.397 | no | +0.676 | no | no |
 | q95, 3-hourly | +0.166 | no | +0.736 | no | no |
 
-**Phase S2's R_delta values are not PM30's, because phase S2 predicts with arm IX's three stored
-networks.** The q50 3-hourly value of arm PM, +0.397, agrees with PM30's +0.396. The q05 and q95
-3-hourly values differ from PM30's: -0.276 against +0.414, and +0.166 against +0.316. In
-`predict_only/attribution.json`, all six cells are `false`. Arm PMS gave a larger R_delta than arm
-PM in all six cells, so replacing the shortwave by the spline did not remove the steps.
+**Phase S2 and the scored fits disagree in two cells, and no stored file explains the
+disagreement.** Phase S2 predicts with the three stored networks of experiment 742's arm IX, fed
+with arm PM's inputs, and compares the result with experiment 742's stored three-seed arm IX file.
+The scored gate compares the thirty fitted PM30 networks, which learned from arm PM's inputs, with
+the thirty IX30 networks. The q50 3-hourly value of arm PM in phase S2, +0.397, agrees with PM30's
++0.396. The q05 and q95 3-hourly values differ: phase S2 gives -0.276 against PM30's +0.414 at q05,
+and +0.166 against +0.316 at q95. The two computations differ in the networks, the number of seeds,
+and the reference file, and we did not run a computation that separates them, so the cause is
+unexplained. In `predict_only/attribution.json`, all six cells are `false`. Arm PMS gave a larger
+R_delta than arm PM in all six cells, so replacing the shortwave by the spline did not remove the
+steps. Because the attribution rule needs a cell to fail with arm PM and pass with arm PMS, the
+disagreement does not change the verdict: the failing cells would stay unattributed whichever
+values phase S2 gave for q05 and q95.
 
 ### Skill: no loss of daylight CRPS of 0.03 points or more
 
@@ -389,161 +499,268 @@ narrower than the plan expected.
 
 ## Wind result
 
-<!-- TODO wind -->
+**The wind verdict is `supported (e)`: smoothing the wind components removes the corners, and the
+experiment excludes a loss of CRPS of 0.03 points of capacity or more.** The corner gate and the
+one-sided step check pass in all six cells, so rule (a) does not fire. The placebo interval
+includes zero, so rule (b) does not fire. The upper end of the deciding interval, +0.0047, is below
+M = 0.03, so rule (e) gives `supported`, and no secondary contrast has a lower end at or above its
+scaled margin, so the verdict is not `partly supported`. The scorer prints the same outcome for
+rules (c) to (e) alone. All wind scores are over 464,982 half-hours with valid times from
+2025-11-01 to before 2026-07-01, on experiment 210's idle mask.
 
-**Pending: the wind fits are running.** The page will report arms WC20 and WS20 here, in the same
-layout as the solar result: the verdict, the CRPS contrast WS20 - WC20 against M = 0.03 points of
-capacity, the corner gate on the excess corner K and the one-sided step check, 2K/L and the share of
-edge knots beyond the controls' 95th percentile, the placebo, the secondary contrasts, and the
-outcome of rules (c) to (e) alone.
+| Arm | Seeds | CRPS | MAE of the median | q05-q95 coverage | Above q99 | Below q01 | Skill vs climatology |
+|---|---|---|---|---|---|---|---|
+| WS20 | 20 | 4.3616 | 16.132 | 0.9009 | 0.0209 | 0.0067 | 0.1648 |
+| WC20 | 20 | 4.3623 | 16.140 | 0.8965 | 0.0206 | 0.0067 | 0.1647 |
+| Experiment 666 (stored) | 3 | 4.3645 | 16.146 | 0.9086 | 0.0210 | 0.0062 | 0.1642 |
+| Climatology | | 5.2222 | 19.572 | 0.9392 | 0.0130 | 0.0025 | 0.0000 |
 
-<!-- TODO wind: table of absolute scores for WC20, WS20, experiment 666's stored wind file, and
-climatology -->
-<!-- TODO wind: corner-gate table, one row per cell: Ef_K_edge for WS20 and WC20, the 25% limit plus
-floor, largest Ef_K at one stamp, step check R_edge -->
-<!-- TODO wind: verdict sentence and take-home message -->
+CRPS and the mean absolute error of the median forecast are in points of capacity. The cube's
+served CRPS agrees with the export's to six decimals for both arms.
+
+**The deciding contrast WS20 minus WC20 is -0.0007 points of capacity, with a one-sided 95% interval
+of [-0.0059, +0.0047].** The placebo, WC20's seeds 100 to 109 against 110 to 119, is -0.0002 with a
+two-sided 95% interval of [-0.0177, +0.0184]. The five secondary contrasts each have a two-sided
+99% interval that includes zero.
+
+| Metric | Point | Interval | Scaled margin |
+|---|---|---|---|
+| MAE of the median, overall | -0.0075 | [-0.0498, +0.0259] | 0.1110 |
+| CRPS, day 1 | -0.0044 | [-0.0186, +0.0086] | 0.0169 |
+| CRPS, days 2 to 3 | -0.0051 | [-0.0193, +0.0073] | 0.0201 |
+| CRPS, days 4 to 7 | +0.0021 | [-0.0096, +0.0134] | 0.0285 |
+| CRPS, days 8 to 14 | -0.0006 | [-0.0125, +0.0126] | 0.0358 |
+
+**The power table held: the standard error of the deciding contrast was 0.0033 against 0.0120
+projected.** The standard deviation of single-seed CRPS over seeds is 0.0116 for WS20 and 0.0138
+for WC20.
+
+### The corner gate passes in all six cells
+
+**WS20's corner excess at the stamps is 7% to 18% of WC20's in the 3-hourly regime, and every cell passes
+both parts of the corner gate.** K is the change of slope of the forecast across a knot, in points
+of capacity. Ef_K_edge is K at the edge clock times minus K at the control clock times. A cell
+passes when WS20's Ef_K_edge is at most 25% of WC20's plus a floor of 0.100, and WS20's largest
+Ef_K at one stamp is at most 25% of WC20's largest plus the floor. The limits in the table are
+computed from the printed figures.
+
+| Cell | Ef_K_edge WS20 | Ef_K_edge WC20 | Limit | Largest WS20 | Largest WC20 | Limit | Result |
+|---|---|---|---|---|---|---|---|
+| q05, 3-hourly | 0.024 | 0.337 | 0.184 | 0.055 | 0.407 | 0.202 | pass |
+| q05, 6-hourly | 0.002 | 0.016 | 0.104 | 0.005 | 0.021 | 0.105 | pass |
+| q50, 3-hourly | 0.124 | 0.908 | 0.327 | 0.264 | 1.165 | 0.391 | pass |
+| q50, 6-hourly | 0.063 | 0.421 | 0.205 | 0.079 | 0.520 | 0.230 | pass |
+| q95, 3-hourly | 0.272 | 1.504 | 0.476 | 0.467 | 1.849 | 0.562 | pass |
+| q95, 6-hourly | 0.095 | 0.694 | 0.274 | 0.110 | 0.991 | 0.348 | pass |
+
+**The two headline smoothness measures also fall.** 2K/L is twice the corner K divided by the
+forecast's level, and the edge share is the share of edge knots whose K exceeds the 95th percentile
+of the control knots.
+
+| Cell | 2K/L WS20 | 2K/L WC20 | Edge share WS20 | Edge share WC20 |
+|---|---|---|---|---|
+| q05, 3-hourly | 0.31 | 2.07 | 0.075 | 0.527 |
+| q05, 6-hourly | 0.55 | 1.85 | 0.093 | 0.247 |
+| q50, 3-hourly | 0.63 | 2.47 | 0.123 | 0.812 |
+| q50, 6-hourly | 0.54 | 2.38 | 0.207 | 0.870 |
+| q95, 3-hourly | 0.81 | 2.73 | 0.192 | 0.824 |
+| q95, 6-hourly | 0.32 | 2.21 | 0.151 | 0.803 |
+
+### The one-sided step check passes, and the paired jump counts removed corners as steps
+
+**WS20 has no step excess at the edges: its own R_edge is below WC20's in every cell.** The check
+passes when WS20's own R_edge is at most WC20's plus the floor of 0.100. A negative R_edge means
+that the mean squared jump at the edge clock times is below the mean at the control clock times.
+
+| Cell | WS20 R_edge | WC20 R_edge | Result |
+|---|---|---|---|
+| q05, 3-hourly | -0.141 | +0.250 | pass |
+| q05, 6-hourly | -0.014 | +0.058 | pass |
+| q50, 3-hourly | -0.365 | +0.483 | pass |
+| q50, 6-hourly | -0.073 | +0.468 | pass |
+| q95, 3-hourly | -0.687 | +0.813 | pass |
+| q95, 6-hourly | -0.130 | +0.786 | pass |
+
+**The paired jump gives positive R_delta values of +0.049 to +0.938, which gate nothing, because H
+counts every corner that WS20 removes as a step.** The scorer prints the paired form beside the
+gate: R_delta of WS20 minus WC20 is +0.314, +0.049, +0.639, +0.419, +0.938, and +0.702 in the order
+of the table above, each with an interval that excludes zero. The smoke test showed this
+behaviour, and the plan gated on the one-sided check instead. A reader who applies the
+solar paired gate to the wind arms would call WS20 a failure.
+
+**Prediction (11) is met in part.** In the 3-hourly regime at q50, WS20's 2K/L is 0.63, below 1, but
+its edge share is 12.3%, not below 10%. Prediction (6) is also met in part: WS20's Ef_K_edge at q50
+in the 3-hourly regime is 0.124, not below 0.1, although the verdict and the CRPS contrast match.
 
 ## Seed-count curve
 
-<!-- TODO seed-count curve -->
+**The pre-registered rule recommends twenty seeds for every arm, because the gain from 5 to 20
+seeds has an interval that excludes zero on the better side.** The point for each k is the mean
+CRPS of the served k-seed forecast over 20 random subsets of the arm's seeds, in points of
+capacity. The scorer prints the curve of PM30, C30, WS20, and WC20 (500 draws each).
 
-**Pending: the curve of CRPS against seed count is still to be computed.** The solar score report
-holds everything else. The curve is for C30, PM30, WC20, and WS20 at k = 1, 3, 5, 10, 20, and for
-solar 30, with the two-sided 95% interval on each gain, R_edge and Ef_K_edge per k, and the
-recommended seed count by the rule in the front matter (`e00745_score.py`).
+| Seeds k | PM30 | C30 | WS20 | WC20 |
+|---|---|---|---|---|
+| 1 | 3.1445 | 3.1539 | 4.3804 | 4.3799 |
+| 3 | 3.1156 | 3.1315 | 4.3701 | 4.3709 |
+| 5 | 3.1151 | 3.1240 | 4.3658 | 4.3656 |
+| 10 | 3.1076 | 3.1164 | 4.3633 | 4.3642 |
+| 20 | 3.1035 | 3.1135 | 4.3616 | 4.3623 |
+| 30 | 3.1032 | 3.1141 | | |
 
-<!-- TODO seed-count curve: table of mean CRPS per k per arm, gains with intervals, R_edge and
-Ef_K_edge per k, recommendation per technology -->
+**The gains shrink as k grows, and no step from 10 seeds upward gains more than +0.0041 points of
+capacity.** Each cell gives the gain in CRPS from the smaller to the larger seed count, with its
+two-sided 95% interval.
+
+| Step | PM30 | C30 | WS20 | WC20 |
+|---|---|---|---|---|
+| 1 to 3 | +0.0289 [+0.0110, +0.0510] | +0.0224 [+0.0060, +0.0441] | +0.0103 [+0.0029, +0.0173] | +0.0090 [+0.0005, +0.0182] |
+| 3 to 5 | +0.0005 [-0.0101, +0.0122] | +0.0075 [-0.0019, +0.0187] | +0.0042 [+0.0002, +0.0082] | +0.0054 [+0.0003, +0.0101] |
+| 5 to 10 | +0.0075 [+0.0002, +0.0151] | +0.0076 [+0.0010, +0.0154] | +0.0025 [-0.0003, +0.0057] | +0.0014 [-0.0018, +0.0048] |
+| 10 to 20 | +0.0041 [-0.0002, +0.0086] | +0.0030 [-0.0011, +0.0071] | +0.0017 [+0.0003, +0.0031] | +0.0019 [+0.0002, +0.0036] |
+| 20 to 30 | +0.0003 [-0.0016, +0.0021] | -0.0007 [-0.0028, +0.0012] | | |
+| 5 to 20 | +0.0116 [+0.0057, +0.0184] | +0.0106 [+0.0049, +0.0181] | +0.0043 [+0.0019, +0.0067] | +0.0033 [+0.0002, +0.0064] |
+
+**Prediction (7) is not matched.** The prediction was a gain from 5 to 20 seeds under 0.01 points
+of capacity, with an interval that includes zero, and a recommendation of 3 or 5 seeds. The wind
+gains are under 0.01 but their intervals exclude zero, and the solar gains are over 0.01 for
+both solar arms.
+The scorer prints the recommendation 20 for all four arms. The pre-registered plan also called for
+R_edge and Ef_K_edge at each k; the scorer does not print them, so this page does not report them.
+The curve is for CRPS only, and it says nothing about whether the corners and steps depend on
+the seed count.
 
 ## Figures
 
-**The figures are drawn from the stored forecasts and wait for the wind fits and the chart run.**
-Every chart follows the anonymisation rules of the plan's example-plot section: farm letters only,
-power as a fraction of capacity, hours of the day or days after the origin on the x axis, and no
-calendar date in a title, a caption, or a file name.
+**The figures are drawn from the stored forecasts and the printed reports, and they identify no
+generator.** Every chart follows the anonymisation rules of the plan's example-plot section: farm
+letters only, power as a fraction of capacity, hours of the day or days after the origin on the x
+axis, and no calendar date in a title, a caption, or a file name. The page shows seven charts in
+line and links the other 88. The charts are drawn by `e00745_charts.py`, `e00745_charts_more.py`, and
+`e00745_example_plots.py`.
 
 ### Training and validation losses
 
-**Each technology gets one loss chart that shows the training loss and the stopping-window loss per
-epoch for every arm.** The chart shows seed 100 of the second refit, solar 2026-02-01 and wind
-2025-12-01, with the stored epoch marked (`e00745_charts.py`, `losses.svg`).
+**The wind networks reach their lowest stopping-window loss at epoch 1 or 2 and overfit afterwards,
+and the solar networks of this fit stop at epochs 3 to 14.** Each chart shows the training loss
+(dashed) and the stopping-window loss (solid) per epoch, for seed 100 of the second refit of each
+arm: solar 2026-02-01 and wind 2025-12-01. The diamond marks the epoch of the stored network, which
+is the epoch with the lowest stopping-window loss. The wind training loss falls for all 40 epochs
+while the stopping-window loss rises after the first epoch, in both arms alike. The levels of loss
+do not compare between arms in the solar chart: arm PM30 sets its daylight flag per half-hour and
+trains on 1,326,615 rows with a stopping window of 185,166 rows, while the other three arms set it
+per window and train on 1,758,589 rows with 251,346 stopping rows (the stored fit histories), and
+PM30's curves lie about 0.5 above theirs. Each chart shows one seed of one refit, and the fit
+histories of all the other seeds are stored beside the models.
 
-<!-- TODO charts: charts/solar/losses.svg -->
-<!-- TODO charts: charts/wind/losses.svg -->
+![Solar losses](charts/solar/losses.svg)
 
-### Step charts: example days and zoomed panels
-
-**Each example day has a full-day chart and a zoomed chart that shows the steps at the window
-edges.** The full-day chart shows q50 as a line, the q10 to q90 band as a shade, and observed power
-as a black dashed line, for the day-ahead forecast from the 12:00 UTC origin of the day before. The
-zoomed chart covers 06:00 to 18:00 UTC with the stamps marked and every half-hour as a point.
-Solar shows arms C30, PM30, PMw10, IX30, and experiment 666's stored file, and wind shows WC20 and
-WS20. The 20 farm-days are the ones the plan's rule chose. The file numbers follow the order of the
-plan's table of example days.
-
-<!-- TODO charts: the file numbers below assume that example_00 to example_11 are the plan's solar
-rows in table order and example_00 to example_07 the wind rows; check against example_days.parquet
-before embedding -->
-
-**Solar, 12 days.**
-
-| Slot | Criterion | Season | Farm | Full day | Zoomed |
-|---|---|---|---|---|---|
-| S1 | Clear | Winter | D | TODO `charts/solar/example_00.svg` | TODO `charts/solar/example_00_zoom.svg` |
-| S2 | Cloudy | Winter | E | TODO `charts/solar/example_01.svg` | TODO `charts/solar/example_01_zoom.svg` |
-| S3 | Broken cloud | Winter | C | TODO `charts/solar/example_02.svg` | TODO `charts/solar/example_02_zoom.svg` |
-| S4 | Clear | Spring | F | TODO `charts/solar/example_03.svg` | TODO `charts/solar/example_03_zoom.svg` |
-| S5 | Cloudy | Spring | C | TODO `charts/solar/example_04.svg` | TODO `charts/solar/example_04_zoom.svg` |
-| S6 | Broken cloud | Spring | B | TODO `charts/solar/example_05.svg` | TODO `charts/solar/example_05_zoom.svg` |
-| S7 | Clear | Summer | B | TODO `charts/solar/example_06.svg` | TODO `charts/solar/example_06_zoom.svg` |
-| S8 | Cloudy | Summer | B | TODO `charts/solar/example_07.svg` | TODO `charts/solar/example_07_zoom.svg` |
-| S9 | Broken cloud | Summer | D | TODO `charts/solar/example_08.svg` | TODO `charts/solar/example_08_zoom.svg` |
-| S10 | Clear | Autumn | C | TODO `charts/solar/example_09.svg` | TODO `charts/solar/example_09_zoom.svg` |
-| S11 | Cloudy | Autumn | E | TODO `charts/solar/example_10.svg` | TODO `charts/solar/example_10_zoom.svg` |
-| S12 | Broken cloud | Autumn | F | TODO `charts/solar/example_11.svg` | TODO `charts/solar/example_11_zoom.svg` |
-
-<!-- TODO charts: solar example days S1 to S12, full-day and zoomed, from e00745_charts.py
---technology solar -->
-
-**Wind, 8 days, each with a second zoomed chart in the 6-hourly regime.** The second zoomed chart
-shows the forecast from 8 days before, which lies beyond 144 hours.
-
-| Slot | Criterion | Season | Farm | Full day | Zoomed | Zoomed, 6-hourly regime |
-|---|---|---|---|---|---|---|
-| W1 | Ramp up | Spring | B | TODO `charts/wind/example_00.svg` | TODO `charts/wind/example_00_zoom.svg` | TODO `charts/wind/example_00_zoom_6h.svg` |
-| W2 | Ramp down | Spring | A | TODO `charts/wind/example_01.svg` | TODO `charts/wind/example_01_zoom.svg` | TODO `charts/wind/example_01_zoom_6h.svg` |
-| W3 | Frontal passage | Spring | A | TODO `charts/wind/example_02.svg` | TODO `charts/wind/example_02_zoom.svg` | TODO `charts/wind/example_02_zoom_6h.svg` |
-| W4 | Calm | Spring | A | TODO `charts/wind/example_03.svg` | TODO `charts/wind/example_03_zoom.svg` | TODO `charts/wind/example_03_zoom_6h.svg` |
-| W5 | Typical | Winter | B | TODO `charts/wind/example_04.svg` | TODO `charts/wind/example_04_zoom.svg` | TODO `charts/wind/example_04_zoom_6h.svg` |
-| W6 | Typical | Spring | B | TODO `charts/wind/example_05.svg` | TODO `charts/wind/example_05_zoom.svg` | TODO `charts/wind/example_05_zoom_6h.svg` |
-| W7 | Typical | Summer | B | TODO `charts/wind/example_06.svg` | TODO `charts/wind/example_06_zoom.svg` | TODO `charts/wind/example_06_zoom_6h.svg` |
-| W8 | Typical | Autumn | B | TODO `charts/wind/example_07.svg` | TODO `charts/wind/example_07_zoom.svg` | TODO `charts/wind/example_07_zoom_6h.svg` |
-
-<!-- TODO wind: wind example days W1 to W8 wait for the wind fits, then e00745_charts.py
---technology wind -->
+![Wind losses](charts/wind/losses.svg)
 
 ### Full horizon and weather inputs
 
-**One 14-day forecast per technology shows whether the bands widen with lead.** The forecast starts
-at the origin of the first solar clear day (S1) and of the wind frontal passage (W3), with the
-144-hour switch marked. No script draws these four charts yet.
+**One 14-day forecast per technology shows the bands widening with the lead.** The solar chart
+starts at the origin before the first solar clear day (S1) and the wind chart at the origin before
+the wind frontal-passage day (W3). Each arm has its own panel, and the grey rule marks 144 hours
+after the 00Z run, which is 5.5 days after the origin, where the ENS step widens from 3 to 6 hours.
 
-<!-- TODO charts: full-horizon solar from the origin of S1, with the 144-hour switch marked -->
-<!-- TODO wind: full-horizon wind from the origin of W3, with the 144-hour switch marked -->
+![Solar full horizon](charts/solar/horizon.svg)
 
-**The weather-input charts show what each recipe does to the ensemble-mean input.** Solar shows the
-ensemble-mean shortwave of arm C (clear-sky index held flat) beside arm PM's (production's
-upsampler) on the clear and broken-cloud days of one season. Wind shows the ensemble-mean 100 m
-speed of arm WC (linear components) beside arm WS (PCHIP) on the frontal-passage day. No script
-draws these charts yet.
+![Wind full horizon](charts/wind/horizon.svg)
 
-<!-- TODO charts: solar weather input, arm C against arm PM, on one clear day and one broken-cloud
-day of one season -->
-<!-- TODO wind: wind weather input, arm WC against arm WS, on the frontal-passage day W3 -->
+**The weather-input charts show what each recipe does to the ensemble-mean input.** The solar
+charts (`charts/solar/input_clear.svg` and `charts/solar/input_broken.svg`) show the ensemble-mean
+shortwave of arm C beside arm PM on the clear day S1 and the broken-cloud day S3, and the wind
+chart shows the ensemble-mean 100 m wind speed of arm WC beside arm WS on the frontal-passage day
+W3.
 
-### Step profile by clock time
+![Wind input](charts/wind/input_frontal.svg)
 
-**A chart of the mean signed paired jump at each edge clock time shows where the three failing
-cells step.** The table of the gate above gives the largest edge mean per cell, and the scorer's
-report holds the mean at every edge clock time with its interval. No script draws the chart yet.
+### Step charts: example days and zoomed panels
 
-<!-- TODO charts: mean signed delta H by edge clock time, PM30 - IX30 and C30 - IX30, one panel per
-cell, from the printed gate lines -->
+**Each example day has a full-day chart, a zoomed chart, and an edge chart that shows the step at
+the 12:00 UTC window edge.** The full-day chart shows q50 as a line, the q10 to q90 band as a shade,
+and observed power as a black dashed line, for the day-ahead forecast from the 12:00 UTC origin of
+the day before. The zoomed chart covers 06:00 to 18:00 UTC with every half-hour drawn as a point and
+the stamps marked. The edge chart covers 10:30 to 13:30 UTC, draws q50 only, and fits the y axis to
+the q50 lines, so that a step of a few hundredths of the capacity is visible. Solar shows arms C30,
+PM30, PMw10, IX30, and experiment 666's stored file, and wind shows WC20 and WS20. The 20 farm-days
+are the ones the plan's rule chose.
+
+![Solar edge chart of S1](charts/solar/example_00_edge.svg)
+
+**On the clear winter day S1, arm C30 and experiment 666's file are flat across the 12:00 UTC stamp
+and kink there, and PM30, PMw10, and IX30 are smooth.** The edge chart of the broken-cloud winter
+day, S3 (`charts/solar/example_02_edge.svg`), shows the same pattern in smaller steps, because
+observed power varies more than the forecast's own steps.
+
+**Solar, 12 days.**
+
+| Slot | Criterion | Season | Farm | Full day | Zoomed, 06:00 to 18:00 | Edge, 10:30 to 13:30 |
+|---|---|---|---|---|---|---|
+| S1 | Clear | Winter | D | [chart](charts/solar/example_00.svg) | [chart](charts/solar/example_00_zoom.svg) | [chart](charts/solar/example_00_edge.svg) |
+| S2 | Cloudy | Winter | E | [chart](charts/solar/example_01.svg) | [chart](charts/solar/example_01_zoom.svg) | [chart](charts/solar/example_01_edge.svg) |
+| S3 | Broken cloud | Winter | C | [chart](charts/solar/example_02.svg) | [chart](charts/solar/example_02_zoom.svg) | [chart](charts/solar/example_02_edge.svg) |
+| S4 | Clear | Spring | F | [chart](charts/solar/example_03.svg) | [chart](charts/solar/example_03_zoom.svg) | [chart](charts/solar/example_03_edge.svg) |
+| S5 | Cloudy | Spring | C | [chart](charts/solar/example_04.svg) | [chart](charts/solar/example_04_zoom.svg) | [chart](charts/solar/example_04_edge.svg) |
+| S6 | Broken cloud | Spring | B | [chart](charts/solar/example_05.svg) | [chart](charts/solar/example_05_zoom.svg) | [chart](charts/solar/example_05_edge.svg) |
+| S7 | Clear | Summer | B | [chart](charts/solar/example_06.svg) | [chart](charts/solar/example_06_zoom.svg) | [chart](charts/solar/example_06_edge.svg) |
+| S8 | Cloudy | Summer | B | [chart](charts/solar/example_07.svg) | [chart](charts/solar/example_07_zoom.svg) | [chart](charts/solar/example_07_edge.svg) |
+| S9 | Broken cloud | Summer | D | [chart](charts/solar/example_08.svg) | [chart](charts/solar/example_08_zoom.svg) | [chart](charts/solar/example_08_edge.svg) |
+| S10 | Clear | Autumn | C | [chart](charts/solar/example_09.svg) | [chart](charts/solar/example_09_zoom.svg) | [chart](charts/solar/example_09_edge.svg) |
+| S11 | Cloudy | Autumn | E | [chart](charts/solar/example_10.svg) | [chart](charts/solar/example_10_zoom.svg) | [chart](charts/solar/example_10_edge.svg) |
+| S12 | Broken cloud | Autumn | F | [chart](charts/solar/example_11.svg) | [chart](charts/solar/example_11_zoom.svg) | [chart](charts/solar/example_11_edge.svg) |
+
+**Wind, 8 days, each with two further charts in the 6-hourly regime.** The 6-hourly charts show the
+forecast from 8 days before, whose valid times lie beyond 144 hours after the 00Z run.
+
+![Wind edge chart of W3](charts/wind/example_02_edge.svg)
+
+**On the frontal-passage day W3, arm WC20 peaks at a point at the 12:00 UTC stamp, and arm WS20
+rounds the peak.** The 6-hourly edge chart (`charts/wind/example_02_edge_6h.svg`) shows the same
+pattern in the 6-hourly regime.
+
+| Slot | Criterion | Season | Farm | Full day | Zoomed | Edge | Zoomed, 6-hourly regime | Edge, 6-hourly regime |
+|---|---|---|---|---|---|---|---|---|
+| W1 | Ramp up | Spring | B | [chart](charts/wind/example_00.svg) | [chart](charts/wind/example_00_zoom.svg) | [chart](charts/wind/example_00_edge.svg) | [chart](charts/wind/example_00_zoom_6h.svg) | [chart](charts/wind/example_00_edge_6h.svg) |
+| W2 | Ramp down | Spring | A | [chart](charts/wind/example_01.svg) | [chart](charts/wind/example_01_zoom.svg) | [chart](charts/wind/example_01_edge.svg) | [chart](charts/wind/example_01_zoom_6h.svg) | [chart](charts/wind/example_01_edge_6h.svg) |
+| W3 | Frontal passage | Spring | A | [chart](charts/wind/example_02.svg) | [chart](charts/wind/example_02_zoom.svg) | [chart](charts/wind/example_02_edge.svg) | [chart](charts/wind/example_02_zoom_6h.svg) | [chart](charts/wind/example_02_edge_6h.svg) |
+| W4 | Calm | Spring | A | [chart](charts/wind/example_03.svg) | [chart](charts/wind/example_03_zoom.svg) | [chart](charts/wind/example_03_edge.svg) | [chart](charts/wind/example_03_zoom_6h.svg) | [chart](charts/wind/example_03_edge_6h.svg) |
+| W5 | Typical | Winter | B | [chart](charts/wind/example_04.svg) | [chart](charts/wind/example_04_zoom.svg) | [chart](charts/wind/example_04_edge.svg) | [chart](charts/wind/example_04_zoom_6h.svg) | [chart](charts/wind/example_04_edge_6h.svg) |
+| W6 | Typical | Spring | B | [chart](charts/wind/example_05.svg) | [chart](charts/wind/example_05_zoom.svg) | [chart](charts/wind/example_05_edge.svg) | [chart](charts/wind/example_05_zoom_6h.svg) | [chart](charts/wind/example_05_edge_6h.svg) |
+| W7 | Typical | Summer | B | [chart](charts/wind/example_06.svg) | [chart](charts/wind/example_06_zoom.svg) | [chart](charts/wind/example_06_edge.svg) | [chart](charts/wind/example_06_zoom_6h.svg) | [chart](charts/wind/example_06_edge_6h.svg) |
+| W8 | Typical | Autumn | B | [chart](charts/wind/example_07.svg) | [chart](charts/wind/example_07_zoom.svg) | [chart](charts/wind/example_07_edge.svg) | [chart](charts/wind/example_07_zoom_6h.svg) | [chart](charts/wind/example_07_edge_6h.svg) |
 
 ### Example forecast trajectories from the descriptive script
 
 **`e00745_example_plots.py` draws six stored forecasts on two origins, and the plan's own rule does
 not choose its origins.** Each chart shows q05, q50, q95, and observed power over the first 72
-hours for the first series of one stored forecast file, with the 3-hourly stamps marked, as a
-private PNG per origin. Two origins give 12 panels: the five stored backtests and arm IX, each on
-the origins A and B. The script writes the origin's date into the file name and draws the first
-series of each file without a farm letter, so the output is private until it is re-drawn with farm
-letters and neutral file names.
+hours for the first series of one stored forecast file, with the 3-hourly stamps marked. The
+origins are called A and B in the file names, and the charts carry neither a date nor a farm letter.
+Two origins give 12 charts: the five stored backtests and arm IX, each on the origins A and B.
 
 | Slot | Origin | Forecast | Chart |
 |---|---|---|---|
-| E1 | A | Primary neural network v1 (experiment 677 step 5w, monthly, 3-seed mean) | TODO |
-| E2 | A | BSP lag network (experiment 669) | TODO |
-| E3 | A | GSP lag network (experiment 669) | TODO |
-| E4 | A | Wind network S (experiment 666) | TODO |
-| E5 | A | Solar network PLP (experiment 666) | TODO |
-| E6 | A | Solar network PLP, arm IX (experiment 742) | TODO |
-| E7 | B | Primary neural network v1 (experiment 677 step 5w, monthly, 3-seed mean) | TODO |
-| E8 | B | BSP lag network (experiment 669) | TODO |
-| E9 | B | GSP lag network (experiment 669) | TODO |
-| E10 | B | Wind network S (experiment 666) | TODO |
-| E11 | B | Solar network PLP (experiment 666) | TODO |
-| E12 | B | Solar network PLP, arm IX (experiment 742) | TODO |
-
-<!-- TODO example plots: e00745_example_plots.py output, 12 panels (two origins, six forecasts), to
-be re-drawn anonymised and then embedded -->
+| E1 | A | Primary neural network v1 (experiment 677 step 5w, monthly, 3-seed mean) | [chart](charts/trajectories/e1_origin_A.svg) |
+| E2 | A | BSP lag network (experiment 669) | [chart](charts/trajectories/e2_origin_A.svg) |
+| E3 | A | GSP lag network (experiment 669) | [chart](charts/trajectories/e3_origin_A.svg) |
+| E4 | A | Wind network S (experiment 666) | [chart](charts/trajectories/e4_origin_A.svg) |
+| E5 | A | Solar network PLP (experiment 666) | [chart](charts/trajectories/e5_origin_A.svg) |
+| E6 | A | Solar network PLP, arm IX (experiment 742) | [chart](charts/trajectories/e6_origin_A.svg) |
+| E7 | B | Primary neural network v1 (experiment 677 step 5w, monthly, 3-seed mean) | [chart](charts/trajectories/e7_origin_B.svg) |
+| E8 | B | BSP lag network (experiment 669) | [chart](charts/trajectories/e8_origin_B.svg) |
+| E9 | B | GSP lag network (experiment 669) | [chart](charts/trajectories/e9_origin_B.svg) |
+| E10 | B | Wind network S (experiment 666) | [chart](charts/trajectories/e10_origin_B.svg) |
+| E11 | B | Solar network PLP (experiment 666) | [chart](charts/trajectories/e11_origin_B.svg) |
+| E12 | B | Solar network PLP, arm IX (experiment 742) | [chart](charts/trajectories/e12_origin_B.svg) |
 
 ## Predictions against outcomes
 
-**The solar scores settle nine of the 16 pre-registered predictions, wholly or in part.** Four
-predictions are pending: (6), (11), and (15) are about wind, and (7) is about the seed count. Two
-predictions, (9) and (13), are probabilities that one run cannot settle, and the solar scores do not
-touch prediction (1). The table repeats each prediction in short form.
+**The scores settle 13 of the 16 pre-registered predictions, wholly or in part.** Four predictions
+match (3, 4, 8, and 15), three match in part (6, 11, and 12), and five do not match (2, 5, 7, 10,
+and 16). Prediction (14) was superseded by decisions made before any fit, predictions (9) and (13)
+are probabilities that one run cannot settle, and the scores do not touch prediction (1). The table
+repeats each prediction in short form.
 
 | # | Prediction in short | Outcome | Status |
 |---|---|---|---|
@@ -552,20 +769,17 @@ touch prediction (1). The table repeats each prediction in short form.
 | 3 | PM30 - C30 in overall daylight CRPS is about -0.01 (range -0.04 to +0.02), one-sided half-width near 0.018 | -0.0110, one-sided half-width 0.0135 | Matched |
 | 4 | The placebo lies within its own interval of zero | -0.0068 with [-0.0336, +0.0183] | Matched |
 | 5 | Verdict `supported` for M = 0.03 | `refuted (a)`; `supported (e)` on the post hoc reading | Not matched |
-| 6 | Wind: WS20 - WC20 about 0.00, Ef_K falls from 0.56 to below 0.1, `supported` | Pending | Pending |
-| 7 | Seed count: gain from 5 to 20 seeds under 0.01, interval includes zero, recommend 3 or 5 | Pending | Pending |
+| 6 | Wind: WS20 - WC20 about 0.00 (range -0.03 to +0.02), Ef_K at q50, 3-hourly, falls from about 0.56 to below 0.1, step excess below the visibility floor, `supported` | -0.0007; Ef_K_edge 0.124 against 0.908 for WC20; WS20's R_edge is negative in every cell; `supported` | Partly matched |
+| 7 | Seed count: gain from 5 to 20 seeds under 0.01, interval includes zero, recommend 3 or 5 | Solar +0.0116 (PM30) and +0.0106 (C30); wind +0.0043 (WS20) and +0.0033 (WC20); every interval excludes zero; recommendation 20 | Not matched |
 | 8 | PM30's q50 3-hourly edge R is about 0.9 to 1.2, against about 6.5 for C30, and fails the 10% form in at least one q50 cell | 1.082 against 6.465, and the 10% form fails in both q50 cells | Matched |
 | 9 | A truly unchanged solar forecast comes out `supported` with probability about 0.78 at twenty seeds and 0.85 at thirty | A probability, not settled by one run | Not testable |
 | 10 | PM30 passes the paired gate in all six cells, with its edge R within 0.2 of arm IX's | Three of six cells fail | Not matched |
-| 11 | Wind: WS20's 2K/L at q50 3-hourly falls from about 2.5 to below 1, and the share of bending knots from about 34% to below 10% | Pending | Pending |
+| 11 | Wind: WS20's 2K/L at q50 3-hourly falls from about 2.5 to below 1, and the share of bending knots from about 34% to below 10% | 2K/L 0.63 against 2.47; edge share 12.3% against 81.2% | Partly matched |
 | 12 | PM30 fails the paired gate in at least one cell, with an R_delta of about 0.9 to 1.0 at q50 | Fails in three cells; the q50 3-hourly R_delta is 0.396 | Partly matched |
 | 13 | With the placebo rule folded in, a truly unchanged forecast comes out `supported` with probability about 0.81 (solar, thirty seeds) and 0.76 (wind, twenty) | A probability, not settled by one run | Not testable |
 | 14 | PM30 fails the paired gate in at least one cell from seed noise alone, with the matched seed term | The seed term changed (decisions 10 to 12) before any fit; with the final term PM30 fails three cells | Superseded |
-| 15 | WS20 passes the one-sided step check in all six cells | Pending | Pending |
+| 15 | WS20 passes the one-sided step check in all six cells | Passes in all six cells | Matched |
 | 16 | PM30 passes in at least five of six cells, and the thirty-seed term is about 0.4 times the five-seed term, between about 0.25 and 0.9 | Three of six cells pass; the thirty-seed terms are 0.108 to 0.634 for R_delta and 0.271 to 0.344 for the edge mean | Not matched |
-
-<!-- TODO predictions: settle (6), (7), (11), and (15) when the wind scores and the seed-count curve
-exist -->
 
 **Prediction (12) is right about the direction and wrong about the size.** The prediction named an
 R_delta of about 0.9 to 1.0 at q50. The observed q50 3-hourly R_delta is 0.396 against a floor of
@@ -573,32 +787,43 @@ R_delta of about 0.9 to 1.0 at q50. The observed q50 3-hourly R_delta is 0.396 a
 
 ## Checks
 
-**The checks list shows what the printed reports settle, and marks the checks that wait.** Each
-unmarked item is settled by the solar report.
+**The checks list shows what the printed reports settle and what is not computed.** Every item
+that gives a number comes from `score_solar_report.txt` or `score_wind_report.txt`.
 
-- **Median minus mean forecast, per site.** <!-- TODO checks: not in the solar report; compute
-  the mean forecast and median forecast gap per farm for PM30, C30, and IX30 -->
-- **The error of the median beside every quantile-score contrast.** The MAE of the median for
-  PM30 - C30 is -0.0546 with a 99% interval of [-0.1771, +0.0569], and the overall CRPS contrast is
-  -0.0110, so both contrasts point to PM30 doing no worse. The MAE of the median for PM30 - IX30 is
-  -0.0163 with [-0.1272, +0.0935], and for PM30 - PMw10 it is +0.0936 with [-0.0357, +0.2326].
-- **Which audit triggers fired.** Trigger 1 (a control fails) did not fire: the positive control
-  fails every cell as pre-registered, and the placebo's interval includes zero. Trigger 2 (a result
-  contradicts its own prediction) fires for predictions (2), (5), (10), and (16), and the session
-  has not tested an explanation of the three failing cells beyond the attribution. Trigger 3 (the
-  CRPS and MAE contrasts point in different directions) did not fire, because the MAE and CRPS
-  points have the same sign in every pair above. Trigger 5 (a nested
-  arm beats the arm that contains it) needs a reading: PMw10, which has ten seeds, scores 0.0195
-  points better than PM30 in overall CRPS, with an interval that includes zero.
-  <!-- TODO checks: trigger 4 (leave one farm out of PM30 - C30 and of the gate), trigger 6
-    (interval widths against experiment 742's sister contrast), trigger 7 (later design depends on
-    the headline), and the audit brief and findings if an audit is run -->
+- **Median minus mean forecast, per site.** Not computed. The scorer serves the quantiles of each
+  forecast and no mean, so the check needs a script that this experiment does not have. The audit
+  brief should include it.
+- **The error of the median beside every quantile-score contrast.** Solar: the MAE of the median
+  for PM30 - C30 is -0.0546 with a 99% interval of [-0.1771, +0.0569], and the overall CRPS
+  contrast is -0.0110, so both contrasts point to PM30 doing no worse. The MAE of the median for
+  PM30 - IX30 is -0.0163 with [-0.1272, +0.0935], and for PM30 - PMw10 it is +0.0936 with [-0.0357,
+  +0.2326]. Wind: the MAE of the median for WS20 - WC20 is -0.0075 with [-0.0498, +0.0259] against a
+  CRPS contrast of -0.0007, so both point to WS20 doing no worse.
+- **Which audit triggers fired.** An audit is requested, because trigger 2 fired. Trigger 1 (a
+  control fails) did not fire: the solar positive control fails every cell as pre-registered, and
+  both placebo intervals include zero. Trigger 2 (a result contradicts its own prediction)
+  fires for predictions (2), (5), (10), and (16), which are about the solar step gate and verdict,
+  and the session has not tested an explanation of the three failing cells beyond the attribution,
+  which attributes none of them. Predictions (7), (6), and (11) also missed in whole or in part, in
+  the seed-count curve and the wind sizes, and the audit may take them with the rest. Trigger 3
+  (the CRPS and MAE contrasts point in different directions) did not fire, because the MAE and CRPS
+  points have the same sign in every pair above. Trigger 5 (a nested arm beats the arm that contains
+  it) does not apply: PMw10 differs from PM30 in its daylight rule and is not nested in it, and the
+  PMw10 - C30 and PM30 - PMw10 contrasts are post hoc. Trigger 4 (leaving one farm out flips a
+  contrast) was not checked: the leave-one-farm-out run of PM30 - C30 and of the gate is not
+  computed. Trigger 6 (an interval more than twice as wide or less than half as wide as the sister
+  experiment's) was not checked either; the solar contrast's interval is narrower than experiment
+  742's by design, because it has thirty seeds per arm against three. Trigger 7 (a later design
+  depends on the headline) was not assessed. The audit brief should cover triggers 4, 6, and 7, and
+  the unexplained disagreement between phase S2 and the scored fits.
 - **Cube and export agree.** The scorer prints the cube's served CRPS beside the export's for each
-  of the four arms, and the two agree to six decimals.
-- **Run log.** `run_all.log` holds the solar run: 400 solar fits, with C30 taking 4,473 s, PM30
-  3,537 s, IX30 4,396 s, and PMw10 1,507 s, and every step exiting with 0. The wind fits of arm
-  WC20 started at 2026-12-04T20:43:49Z. <!-- TODO checks: the GPU-process-hours total after the wind
-    fits finish -->
+  of the six arms, and the two agree to six decimals.
+- **Run log.** `run_all.log` and `time_log.csv` hold the run: 400 solar fits (C30 taking 4,473 s,
+  PM30 3,537 s, IX30 4,396 s, and PMw10 1,507 s), 480 wind fits (WC20 12,368 s and WS20 10,211 s),
+  and phase S2's 1,468 s, every step exiting with 0. The GPU steps add up to 37,960 s, or 10.5
+  GPU-process-hours, of the 12 GPU-process-hours that the plan set. The scorer ran for 9,474 s on
+  solar and 4,551 s on wind, with the seed-count curves taking most of it.
+- **Unlogged-event caveat.** Not applicable: the experiment scores no load-shift event.
 
 ## The pre-registered plan
 
@@ -1623,7 +1848,7 @@ the eight seed-curve workers each hold one arm's quantiles.
   each refit train the network, and the last 61 days serve for early stopping. AdamW, learning rate
   0.002, batch 2,048, weight decay 0.0001, 20 epochs, and the epoch with the lowest stopping-window
   negative log-likelihood kept. Thirty seeds for arms C, PM, and IX30 and ten for arm PMw; 400 fits;
-  about 4.2 GPU-process-hours. No pre-training and no synthetic data.
+  3.9 GPU-process-hours (13,913 s). No pre-training and no synthetic data.
 - **Measurement.** Daylight half-hours with valid times from 2025-11-01 to before 2026-07-01,
   against cleaned observed power divided by the production effective capacity. Daylight CRPS over
   the 11 quantiles and the normalised MAE of the median, in points of capacity, by lead band; the
@@ -1637,8 +1862,8 @@ the eight seed-curve workers each hold one arm's quantiles.
   the physics-lite power (a cubic power curve of the 100 m speed between cut-in at 3 m/s and rated
   at 12 m/s, zero from 25 m/s), with the lead; 12 monthly refits from 2025-11-01, 40 epochs, a
   62-day stopping window, and experiment 210's idle mask. Arm WC: production's linear components.
-  Arm WS: PCHIP components through the stamps. Twenty seeds per arm; 480 fits; about 5.9
-  GPU-process-hours. Measurement on every half-hour with a valid time from 2025-11-01 to before
+  Arm WS: PCHIP components through the stamps. Twenty seeds per arm; 480 fits; 6.3
+  GPU-process-hours (22,579 s). Measurement on every half-hour with a valid time from 2025-11-01 to before
   2026-07-01, the margin M = 0.03, the corner gate on K, and 2K/L and the corner share as the
   headline smoothness measures.
 
@@ -1657,7 +1882,8 @@ the eight seed-curve workers each hold one arm's quantiles.
   `kinks/paired_boundaries.csv`, `kinks/calibration.csv`, and `kinks/day_boundary.csv`.
 - `ml-experiments/00745-ens-interpolation-fast-path-for-shipping-models/e00745_example_plots.py`:
   draws q05, q50, q95, and observed power for the first series of six forecasts on two origins, with
-  the stamps marked, as private PNG files in `kinks/example_plots/`.
+  the stamps marked, as optimised SVG files named `e1_origin_A.svg` to `e12_origin_B.svg` in
+  `kinks/example_plots/`; the page copies them to `charts/trajectories/`.
 - `ml-experiments/00745-ens-interpolation-fast-path-for-shipping-models/e00745_power.py`: the power
   analysis of the deciding contrast on experiment 743's stored ten-seed arms. Imports experiments
   666, 742, and 743.
@@ -1715,14 +1941,27 @@ the eight seed-curve workers each hold one arm's quantiles.
   chooses the example days; writes `example_days.parquet`, `wind_labels.json`, and
   `example_days_report.txt`.
 - `ml-experiments/00745-ens-interpolation-fast-path-for-shipping-models/e00745_charts.py`: the
-  example-day, zoomed, and loss charts, under `charts/`.
+  example-day, zoomed, edge, and loss charts of one technology, under `charts/<technology>/` of
+  experiment 745's data folder; the page copies them to `charts/` beside `result.md`.
+- `ml-experiments/00745-ens-interpolation-fast-path-for-shipping-models/e00745_charts_more.py`: the
+  full-horizon chart of S1 and W3 and the weather-input charts (`input_clear.svg`,
+  `input_broken.svg`, and `input_frontal.svg`), reading arm C and PM inputs from `solar_inputs/` and
+  arm WC and WS inputs from `wind_features/`.
 - `data/ml-experiments/00745-ens-interpolation-fast-path-for-shipping-models/`: `kinks_report.txt`,
   `power_report.txt`, `wind_power_report.txt`, `input_identity_report.txt`,
   `wind_identity_report.txt`, `gate_calibration_report.txt`, `gate_calibration_matched_report.txt`,
   and `example_days_report.txt`, the
   printed reports that this page quotes.
+- `data/ml-experiments/00745-ens-interpolation-fast-path-for-shipping-models/`, wind results:
+  `score_wind_report.txt` (the scorer's printed output, which the wind result and the seed-count
+  tables quote), `scores/wind.json`, `charts_wind_report.txt`, and the 240 fits per wind arm (a
+  loss history, a forecast table, and a stamp each) under `fits/WC20/` and `fits/WS20/`, with
+  `export/WC20/` and `export/WS20/` holding the served forecasts. Written by `e00745_score.py`,
+  `e00745_wind_fit.py`, and `e00745_export.py`.
 - `data/ml-experiments/00745-ens-interpolation-fast-path-for-shipping-models/`, solar results:
-  `score_solar_report.txt` (the scorer's printed output, which the solar result quotes),
+  `score_solar_report.txt` (the scorer's printed output, which the solar result and the seed-count
+  tables quote), `scores/solar.json`, `score_chain.log` (the start and end of each scorer and chart
+  run),
   `predict_only/attribution.json` (per cell, whether phase S2 attributes a failing cell to the
   shortwave rescale), `run_all.log` and `time_log.csv` (the start and end of every step of the run),
   and `gate_calibration_permutation_joint_report.txt` (the calibration of the joint seed threshold).

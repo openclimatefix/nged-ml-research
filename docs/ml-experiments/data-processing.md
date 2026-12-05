@@ -657,7 +657,30 @@ not rule out a loss of up to 0.082 points of capacity in daylight CRPS ([experim
 743](00743-solar-backtest-with-mean-preserving-spline-cloudiness/result.md); verdict `not
 supported`). In these two
 experiments, interpolating the other inputs removed more of the excess than changing the shortwave
-upsampler did.
+upsampler did. Rebuilding every input with production's own methods, with the daylight rule set at
+each half-hour (arm PM30 of [experiment
+745](00745-ens-interpolation-fast-path-for-shipping-models/result.md)), left the daylight CRPS
+unchanged, -0.0110 [-0.0254, +0.0025] points of capacity against experiment 666's inputs, and cut
+the root-mean-square edge step at the 3-hourly stamps from 3.6 to 6.5 down to 0.54 to 1.08 points
+of capacity. It still stepped by 0.30 to 0.44 points more than experiment 742's arm IX in three
+3-hourly cells, which fails the pre-registered paired gate (verdict `refuted (a)`; thirty seeds per
+arm, one-year backtest, six solar farms; confidence medium). The two differences from arm IX, the
+interpolation rules of the four other inputs and the per-half-hour daylight rule, were not
+separated.
+
+**Interpolate each ECMWF ENS member's 10 m and 100 m wind components by PCHIP through the stamps,
+and derive wind speed and direction after.** *Applies to: experiments, and to production once it
+adopts the rule; production interpolates the components linearly today.* Linear interpolation of
+the components leaves a corner in the wind forecast at every stamp. In the one-year wind backtest
+at the metered wind farms ([experiment
+745](00745-ens-interpolation-fast-path-for-shipping-models/result.md)), a piecewise cubic Hermite
+interpolating polynomial (PCHIP) of each member's components, fitted with twenty seeds, cut the
+median forecast's corner excess at the 3-hourly stamps from 0.908 to 0.124 points of capacity and
+left the overall CRPS unchanged, -0.0007 [-0.0059, +0.0047] points of capacity against a margin of
+0.03 (verdict `supported`). Gate a smoother input on the corner excess and on the forecast's own
+step size, not on the paired jump, because the paired jump counts each removed corner as a step.
+Twenty seeds beat five by +0.0043 [+0.0019, +0.0067] points of CRPS. The confidence is medium, and
+the entry is provisional until the experiment has had its reviews.
 
 **Drop observations that were not known at run time when building the `manual_heuristic` and
 climatology references.** *Applies to: experiments and production.* `manual_heuristic` takes the
