@@ -146,7 +146,7 @@ PRETRAIN_MATRICES_END: Final[datetime] = datetime(2026, 7, 31, 23, 30, tzinfo=UT
 REPRO_TOL: Final[float] = 1e-3
 HIDDEN_TOL: Final[float] = 1e-5
 HIDDEN_LOOSE_TOL: Final[float] = 1e-3
-GPU_STOP_H: Final[float] = 9.0
+GPU_STOP_H: Final[float] = 10.6
 Z_COUNTED: Final[float] = 2.4977054744
 """The two-sided 98.75% normal quantile (a Bonferroni level over 4 contrasts)."""
 RESAMPLES: Final[int] = 20_000

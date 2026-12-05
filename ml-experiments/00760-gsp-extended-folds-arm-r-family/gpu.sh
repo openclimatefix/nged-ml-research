@@ -16,7 +16,7 @@
 # Exit codes: 0 done; 3 the phase failed (a failure record is under $ROOT/logs, also written here
 # for an exit code Python did not set, such as 137 after an OOM kill); 4 a gate failed (the
 # reproduction gate, the hidden-power gate, a data gate, the climatology rule, or the GPU total
-# above 9.0 hours); 5 the review marker is missing or stale; 6 the inputs or the control files
+# above 10.6 hours); 5 the review marker is missing or stale; 6 the inputs or the control files
 # are missing; 75 nvidia-smi gave no reading; 76 the GPU has under 4000 MiB free. The GPU is
 # shared with other sessions, so another session's process does not stop a phase, and the phases
 # run in series. The time log ($ROOT/logs/phase_times.tsv) gets one line per phase: phase, device,
@@ -38,7 +38,7 @@ shift 3
 SCRIPT=$1
 ROOT="${E760_ROOT:-$DATA_PATH_INTERNAL/ml-experiments/00760-gsp-extended-folds-arm-r-family}"
 PY="$R/.venv/bin/python"
-GPU_STOP_H=9.0
+GPU_STOP_H=10.6
 env E760_ROOT="$ROOT" E00740_ROOT="$ROOT" "$PY" "$D/e00760_common.py" require "$MARKER" "e760/$SCRIPT"
 gate=$?
 # Only the marker check's own refusal is a 5; an import error or a hashing error is a failure.

@@ -59,7 +59,8 @@ decision_rule: >-
   sealed block (for RG, at both series). The sealed block (folds 2026-07 to 2026-11, valid times to
   2026-11-30) is scored once, after the development verdict is committed, and can veto a port but
   cannot create one. Stop with no verdict if the reproduction gate fails, if a hidden-power gate
-  fails, or if the climatology rule below fires; stop and ask the manager at 9.0
+  fails, or if the climatology rule below fires; stop and ask the manager at 9.0 (raised once to
+  10.6, see the departures)
   GPU-process-hours.
 benchmark: >-
   Arm R refitted here with seeds 0 to 9 at every fold: experiment 740's lag-enabled mixture-density
@@ -230,7 +231,8 @@ about 10% wider (2.759 against 2.498) and decides nothing.
 - **Climatology rule:** stop with no verdict if any arm's 10-seed average scores a higher CRPS than
   the climatology over all development rows of either series. An arm that scores more than 2 points
   worse than arm R on any single development fold triggers an audit, not a stop.
-- **GPU budget:** stop and ask the manager at 9.0 GPU-process-hours, summed from the phase time log
+- **GPU budget:** stop and ask the manager at 9.0 (raised once to 10.6, see the departures) GPU-
+  process-hours, summed from the phase time log
   after every GPU phase.
 
 ## Checks the write-up will report
@@ -291,6 +293,12 @@ about 10% wider (2.759 against 2.498) and decides nothing.
   ship fold is not scored, so the choice changes no counted number.
 - **The weather demand frames of the folds without a stored frame are built from this experiment's
   own ENS summaries,** and the stored frames of experiment 669 are used where they exist.
+- **The GPU stop line is 10.6 GPU-process-hours, not 9.0.** Arm R cost 0.09 GPU-process-hours per fold
+  (2.3 for 26 fits), against the plan's 1.6, and the projection for the four arms reached about 10.5.
+  The manager raised the line once, before any score was read, so that the series 27 group of arm
+  RG runs on all 25 folds and contrast C3 stays a fair contrast. The line is not raised again. The
+  two lines `GPU_STOP_H` in `gpu.sh` and `e00760_common.py` are the only edits to a reviewed script
+  after the smoke run besides the report fix, and the review markers were rewritten after that edit.
 - **A verdict is defined for the experiment,** read on C1 alone, because the plan names four
   contrasts and three rules but no experiment-level verdict.
 
