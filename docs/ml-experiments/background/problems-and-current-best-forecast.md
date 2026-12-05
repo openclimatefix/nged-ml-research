@@ -167,6 +167,19 @@ forecast](https://openclimatefix.github.io/nged-substation-forecast/roadmap/stag
   add (ratio 0.99) ([experiment
   220](../00220-dp-bg-stage4-assembly-with-drop-one/result.md)) (exp 220; 5 Primaries, one year;
   provisional).
+- **At the two grid supply points, training the lag-enabled neural network on ECMWF ENS forecasts
+  alone from 2021-10-01 scored 0.134 points of CRPS better than the 3-step recipe at lead days 0 to
+  5 at Bicker Fen (99% interval -0.688 to +0.420), so 8 selection months could not rank the two
+  recipes.** At equal ENS history, pre-training lowered the CRPS by 0.328 points (interval +0.020
+  to +0.635), and giving the 3-step recipe the long ENS history scored 0.342 points better over
+  all leads (interval -0.777 to +0.093) ([experiment
+  751](../00751-gsp-ens-only-against-era5-cams-pretraining/result.md)) (exp 751; 2 supply points, 8
+  selection months, 10 seeds; provisional).
+- **At Bicker Fen on the 8 selection months, replacing the ENS weather at lead days 6
+  to 13 with month-by-half-hour climatology raised the CRPS of all three recipes by 0.78 to 0.85
+  points, but the readout did not hold on the 4 later folds or on all 12 folds** ([experiment
+  751](../00751-gsp-ens-only-against-era5-cams-pretraining/result.md)) (exp 751; 2 supply points, 8
+  selection months; provisional).
 
 ## Superseded positions
 

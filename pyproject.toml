@@ -372,6 +372,8 @@ extra-paths = [
 # scripts that go with those.
 include = [
     "ml-experiments/00750-gsp-lag-network-ten-seeds/e00750_gate.py",
+    "ml-experiments/00751-gsp-ens-only-against-era5-cams-pretraining/e00751_common.py",
+    "ml-experiments/00751-gsp-ens-only-against-era5-cams-pretraining/e00751_fit.py",
     "ml-experiments/00746-solar-seed-spread-training-settings/e00746_charts.py",
     "ml-experiments/00746-solar-seed-spread-training-settings/e00746_checks.py",
     "ml-experiments/00746-solar-seed-spread-training-settings/e00746_fit.py",
