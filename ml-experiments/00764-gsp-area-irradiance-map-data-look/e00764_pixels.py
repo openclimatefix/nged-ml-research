@@ -73,7 +73,8 @@ def read_day(args: tuple[Path, np.ndarray, np.ndarray]) -> tuple[np.ndarray, np.
     sis[sis == k.SARAH_FILL] = np.nan
     sis[status != 0, :] = np.nan
     stamps = np.array(
-        [np.datetime64(EPOCH + timedelta(hours=float(h)), "us") for h in hours], dtype="datetime64[us]"
+        [np.datetime64(EPOCH + timedelta(hours=float(h)), "us") for h in hours],
+        dtype="datetime64[us]",
     )
     return stamps + k.SLOT_TO_END, sis
 
@@ -91,7 +92,9 @@ def main() -> None:
         lat = handle["lat"][:].astype(np.float64)
         lon = handle["lon"][:].astype(np.float64)
     rows, cols, inside = pixel_grid(lat=lat, lon=lon)
-    print(f"{len(rows)} pixels; inside: { {n: int(v.sum()) for n, v in inside.items()} }", flush=True)
+    print(
+        f"{len(rows)} pixels; inside: { {n: int(v.sum()) for n, v in inside.items()} }", flush=True
+    )
     jobs = [(f, rows, cols) for f in files]
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
         days = list(pool.map(read_day, jobs, chunksize=8))

@@ -45,7 +45,9 @@ def main() -> None:
                 pl.col("time").dt.replace_time_zone("UTC")
             )
             hourly = (
-                frame.group_by_dynamic("time", every="1h", closed="right", label="right", period="1h")
+                frame.group_by_dynamic(
+                    "time", every="1h", closed="right", label="right", period="1h"
+                )
                 .agg(pl.col("s").mean(), pl.col("s").len().alias("n"))
                 .filter(pl.col("n") == 2, pl.col("s").is_not_nan())
             )
@@ -60,7 +62,9 @@ def main() -> None:
             rs.append(float(np.corrcoef(both["s"], both["ghi_w_m2"])[0, 1]))
         out["cams_hourly_correlation"][str(shift)] = rs
     best_pv = {s: max(v, key=v.get) for s, v in out["pvlive_correlation"].items()}
-    best_cams = max(out["cams_hourly_correlation"], key=lambda s: np.mean(out["cams_hourly_correlation"][s]))
+    best_cams = max(
+        out["cams_hourly_correlation"], key=lambda s: np.mean(out["cams_hourly_correlation"][s])
+    )
     out["best_pvlive_shift"] = best_pv
     out["best_cams_shift"] = best_cams
     (k.DATA_DIR / "timing.json").write_text(json.dumps(out, indent=2))

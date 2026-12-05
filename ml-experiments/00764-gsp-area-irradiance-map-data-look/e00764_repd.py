@@ -1,3 +1,4 @@
+# ruff: noqa: E501
 """Experiment 764 step 7: the Renewable Energy Planning Database's operational solar capacity per pixel.
 
 Reads the public register fetched by `studies/solar_bmu_census` (`repd_register.json`), keeps the
@@ -45,7 +46,10 @@ def main() -> None:
         pix_lon = np.concatenate([z["pixel_lon"], z["ring_lon"]])
         # Both coordinate lists hold the pixel centres in the order of the sunshine columns.
         inside = np.array(
-            [k.contains(polygon=polygons[series], lat=float(a), lon=float(b)) for a, b in zip(lat, lon, strict=True)]
+            [
+                k.contains(polygon=polygons[series], lat=float(a), lon=float(b))
+                for a, b in zip(lat, lon, strict=True)
+            ]
         )
         near = np.array(
             [

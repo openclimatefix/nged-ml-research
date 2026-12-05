@@ -1,3 +1,4 @@
+# ruff: noqa: E501
 """Experiment 764 step 3: build each series' half-hourly analysis table (CPU).
 
 Writes `<DATA_DIR>/tables/series_<s>.npz` holding, on the half-hour end labels `time_end` of the
@@ -108,7 +109,9 @@ def main() -> None:
             .unique(subset="t", keep="first", maintain_order=True)
         )
         era = (
-            pl.read_parquet(k.E749_DIR / "inputs" / "era5" / "area" / f"{ERA5_SITE[series]}.parquet")
+            pl.read_parquet(
+                k.E749_DIR / "inputs" / "era5" / "area" / f"{ERA5_SITE[series]}.parquet"
+            )
             .select(
                 pl.from_epoch("valid_us", time_unit="us").dt.replace_time_zone("UTC").alias("t"),
                 pl.col("shortwave").alias("era5_sw"),
@@ -126,14 +129,16 @@ def main() -> None:
             msg = "a join changed the number of half-hours"
             raise ValueError(msg)
         mid = (time_end - np.timedelta64(15, "m")).astype("datetime64[ns]")
-        import pandas as pd
+        import pandas as pd  # noqa: TID251 (pvlib takes a pandas index)
 
-        elevation = solarposition.get_solarposition(
-            pd.DatetimeIndex(mid, tz="UTC"), lat0, lon0
-        )["elevation"].to_numpy()
+        elevation = solarposition.get_solarposition(pd.DatetimeIndex(mid, tz="UTC"), lat0, lon0)[
+            "elevation"
+        ].to_numpy()
         envelope = envelope_index(sis_area=area, time_end=time_end)
         kclear = np.where(envelope > MIN_ENVELOPE_W_M2, area / envelope, np.nan)
-        era5_env = envelope_index(sis_area=joined["era5_sw"].to_numpy().astype(np.float64), time_end=time_end)
+        era5_env = envelope_index(
+            sis_area=joined["era5_sw"].to_numpy().astype(np.float64), time_end=time_end
+        )
         era5_sw = joined["era5_sw"].to_numpy().astype(np.float64)
         era5_kclear = np.where(era5_env > MIN_ENVELOPE_W_M2, era5_sw / era5_env, np.nan)
         np.savez_compressed(

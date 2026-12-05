@@ -1,3 +1,4 @@
+# ruff: noqa: E501
 """Experiment 764 step 6: score the stored fits by stratum, with month-block bootstrap intervals.
 
 Reads `<DATA_DIR>/fits/<tag>/series_<s>.npz` (the held-out predictions of every model) and the
@@ -72,7 +73,9 @@ def strata_masks(*, series: int, time_end: np.ndarray) -> dict[str, np.ndarray]:
     return masks
 
 
-def block_sums(*, err: np.ndarray, group: np.ndarray, blocks: np.ndarray, mask: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+def block_sums(
+    *, err: np.ndarray, group: np.ndarray, blocks: np.ndarray, mask: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
     """Return the sum of squared errors and the row count per block, over the masked rows."""
     ss = np.array([float(np.sum(err[(group == b) & mask] ** 2)) for b in blocks])
     n = np.array([float(np.sum((group == b) & mask)) for b in blocks])
@@ -159,7 +162,9 @@ def main() -> None:
         for name, per in body["strata"].items():
             print(f"\n== series {s}, stratum {name}: {per['rows']} rows")
             for m, v in per["models"].items():
-                print(f"  {m:10s} RMSE {v['rmse_mw']:7.3f}  MAE {v['mae_mw']:7.3f}  nMAE {v['nmae_pct_capacity']:6.3f}%")
+                print(
+                    f"  {m:10s} RMSE {v['rmse_mw']:7.3f}  MAE {v['mae_mw']:7.3f}  nMAE {v['nmae_pct_capacity']:6.3f}%"
+                )
             for c, v in per["contrasts"].items():
                 print(
                     f"  {c:22s} {v['rmse_diff_pct']:+6.2f}% [{v['rmse_diff_pct_lo']:+6.2f}, {v['rmse_diff_pct_hi']:+6.2f}] "

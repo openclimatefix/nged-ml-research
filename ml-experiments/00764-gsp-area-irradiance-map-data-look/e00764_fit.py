@@ -1,3 +1,4 @@
+# ruff: noqa: E501
 """Experiment 764 step 5: fit the sunshine models with each month held out (CPU).
 
 Every model is `power = calendar and weather terms - sum of weight x sunshine`, with non-negative
@@ -96,9 +97,9 @@ def load_rows(
     Args:
         series: The GSP series.
         start: First half-hour end label date, such as `2024-01-01`.
-        need_pvlive: Whether rows must have PV_Live's estimate (the `oracle` model reads it).
         y_override: A target to use instead of the real power (the known-answer test), indexed by
             the full time grid.
+        need_pvlive: Whether rows must have PV_Live's estimate (the `oracle` model reads it).
 
     Returns:
         The rows and their design matrices.
@@ -114,9 +115,7 @@ def load_rows(
     area = z["sis_area"][:, None]
     pvl = z["pvlive_mw"][:, None]
     w_all = np.hstack([*cols, area, pvl])
-    scale = np.concatenate(
-        [np.full(inside.shape[1] + ring.shape[1] + 3, 1e-3), [1e-3], [1e-2]]
-    )
+    scale = np.concatenate([np.full(inside.shape[1] + ring.shape[1] + 3, 1e-3), [1e-3], [1e-2]])
     w_all = w_all * scale
     if not need_pvlive:
         w_all[:, -1] = 0.0
@@ -192,7 +191,9 @@ def gram(*, rows: Rows, idx: np.ndarray) -> Gram:
 
 def subtract(*, a: Gram, b: Gram) -> Gram:
     """Return `a` minus `b`."""
-    return Gram(a.bb - b.bb, a.bw - b.bw, a.ww - b.ww, a.by - b.by, a.wy - b.wy, a.yy - b.yy, a.n - b.n)
+    return Gram(
+        a.bb - b.bb, a.bw - b.bw, a.ww - b.ww, a.by - b.by, a.wy - b.wy, a.yy - b.yy, a.n - b.n
+    )
 
 
 def tmatrix(*, model: str, rows: Rows, epoch: int, factor: dict[int, float]) -> np.ndarray:
@@ -244,6 +245,13 @@ def assemble(
 ) -> tuple[np.ndarray, ...]:
     """Sum the grams of the groups into the blocks of one model.
 
+    Args:
+        grams: The cross-product matrices per month.
+        group_epoch: The season-year of each month.
+        rows: The rows (for the column layout).
+        model: The model name.
+        factor: The season-year factors of the `map` models.
+
     Returns:
         `gbb`, `gbs`, `gss`, `bb`, `bs`, `yy`, `n`: the base block, the base-by-sunshine block, the
         sunshine block, the base and sunshine right-hand sides (sunshine columns are `-w @ T`), the
@@ -271,7 +279,7 @@ def assemble(
             gbs -= gm.bw @ t
             gss += t.T @ gm.ww @ t
             bs -= t.T @ gm.wy
-    return gbb, gbs, gss, by, bs, yy, n
+    return gbb, gbs, gss, by, bs, yy, n  # ty: ignore[invalid-return-type]
 
 
 def solve(
@@ -360,7 +368,7 @@ def fit_model(
     penalty = prior = extra_rhs = None
     if model in ("map", "map_ring"):
         q = blocks[2].shape[0]
-        penalty = lam * np.eye(q)
+        penalty = lam * np.eye(q)  # ty: ignore[unsupported-operator]
         prior = np.zeros(q)
         prior[:n_in] = mean_slope / n_in
     elif model == "map_year":
@@ -370,14 +378,14 @@ def fit_model(
         eye = np.eye(n_in)
         for e in range(n_e):
             sl = slice(e * n_in, (e + 1) * n_in)
-            penalty[sl, sl] += lam2 * eye
-            penalty[sl, n_e * n_in :] -= lam2 * eye
-            penalty[n_e * n_in :, sl] -= lam2 * eye
-            penalty[n_e * n_in :, n_e * n_in :] += lam2 * eye
-        penalty[n_e * n_in :, n_e * n_in :] += lam * eye
+            penalty[sl, sl] += lam2 * eye  # ty: ignore[unsupported-operator]
+            penalty[sl, n_e * n_in :] -= lam2 * eye  # ty: ignore[unsupported-operator]
+            penalty[n_e * n_in :, sl] -= lam2 * eye  # ty: ignore[unsupported-operator]
+            penalty[n_e * n_in :, n_e * n_in :] += lam2 * eye  # ty: ignore[unsupported-operator]
+        penalty[n_e * n_in :, n_e * n_in :] += lam * eye  # ty: ignore[unsupported-operator]
         prior = None
         extra_rhs = np.zeros(q)
-        extra_rhs[n_e * n_in :] = lam * mean_slope / n_in
+        extra_rhs[n_e * n_in :] = lam * mean_slope / n_in  # ty: ignore[unsupported-operator]
     beta, theta = solve(blocks=blocks, penalty=penalty, prior=prior, extra_rhs=extra_rhs)
     return beta, theta, {"blocks": blocks}
 
@@ -414,9 +422,11 @@ def choose_lambda(
     folds = [order[r::INNER_FOLDS] for r in range(INNER_FOLDS)]
     full_factor, _ = area_factor(grams=grams, group_epoch=group_epoch, rows=rows)
     unit = scale_of(
-        blocks=assemble(grams=grams, group_epoch=group_epoch, rows=rows, model=model, factor=full_factor)
+        blocks=assemble(
+            grams=grams, group_epoch=group_epoch, rows=rows, model=model, factor=full_factor
+        )
     )
-    total = {lam_rel: 0.0 for lam_rel in LAMBDAS}
+    total = dict.fromkeys(LAMBDAS, 0.0)
     for fold in folds:
         train = {g: grams[g] for g in order if g not in fold}
         held = {g: grams[g] for g in fold}
@@ -424,22 +434,42 @@ def choose_lambda(
         for lam_rel in LAMBDAS:
             if model == "map_year":
                 beta, theta, _ = fit_model(
-                    grams=train, group_epoch=group_epoch, rows=rows, model=model, factor=factor,
-                    mean_slope=mean_slope, lam=lam, lam2=lam_rel * unit,
+                    grams=train,
+                    group_epoch=group_epoch,
+                    rows=rows,
+                    model=model,
+                    factor=factor,
+                    mean_slope=mean_slope,
+                    lam=lam,
+                    lam2=lam_rel * unit,
                 )
             else:
                 beta, theta, _ = fit_model(
-                    grams=train, group_epoch=group_epoch, rows=rows, model=model, factor=factor,
-                    mean_slope=mean_slope, lam=lam_rel * unit,
+                    grams=train,
+                    group_epoch=group_epoch,
+                    rows=rows,
+                    model=model,
+                    factor=factor,
+                    mean_slope=mean_slope,
+                    lam=lam_rel * unit,
                 )
-            test = assemble(grams=held, group_epoch=group_epoch, rows=rows, model=model, factor=factor)
+            test = assemble(
+                grams=held, group_epoch=group_epoch, rows=rows, model=model, factor=factor
+            )
             total[lam_rel] += sse(blocks=test, beta=beta, theta=theta)
-    best = min(total, key=total.get)
+    best = min(total, key=total.get)  # ty: ignore[no-matching-overload]
     return float(best), float(unit)
 
 
-def predict(*, rows: Rows, idx: np.ndarray, model: str, beta: np.ndarray, theta: np.ndarray,
-            factor: dict[int, float]) -> np.ndarray:
+def predict(
+    *,
+    rows: Rows,
+    idx: np.ndarray,
+    model: str,
+    beta: np.ndarray,
+    theta: np.ndarray,
+    factor: dict[int, float],
+) -> np.ndarray:
     """Return the fitted mean for the rows at `idx`."""
     out = rows.base[idx] @ beta
     if len(theta) == 0:
@@ -472,23 +502,26 @@ def fold(args: tuple[int, int]) -> dict:
         adjusted[g] = subtract(a=GRAMS[g], b=gram(rows=rows, idx=part)) if len(part) else GRAMS[g]
     factor, mean_slope = area_factor(grams=adjusted, group_epoch=group_epoch, rows=rows)
     out: dict = {"held": held, "pred": {}, "weights": {}, "lambda": {}, "factor": factor}
-    lam_map = lam_ring = None
+    lam_map = None
     for model in MODELS:
         if model == "oracle" and NO_ORACLE:
             continue
-        extra: dict = {}
         if model in ("map", "map_ring"):
             lam_rel, unit = choose_lambda(
                 grams=adjusted, group_epoch=group_epoch, rows=rows, model=model, lam=None
             )
             lam = lam_rel * unit
-            extra = {"lam": lam}
             out["lambda"][model] = lam_rel
             if model == "map":
-                lam_map, unit_map = lam, unit
+                lam_map = lam
             beta, theta, _ = fit_model(
-                grams=adjusted, group_epoch=group_epoch, rows=rows, model=model, factor=factor,
-                mean_slope=mean_slope, lam=lam,
+                grams=adjusted,
+                group_epoch=group_epoch,
+                rows=rows,
+                model=model,
+                factor=factor,
+                mean_slope=mean_slope,
+                lam=lam,
             )
         elif model == "map_year":
             lam2_rel, unit = choose_lambda(
@@ -496,12 +529,22 @@ def fold(args: tuple[int, int]) -> dict:
             )
             out["lambda"][model] = lam2_rel
             beta, theta, _ = fit_model(
-                grams=adjusted, group_epoch=group_epoch, rows=rows, model=model, factor=factor,
-                mean_slope=mean_slope, lam=lam_map, lam2=lam2_rel * unit,
+                grams=adjusted,
+                group_epoch=group_epoch,
+                rows=rows,
+                model=model,
+                factor=factor,
+                mean_slope=mean_slope,
+                lam=lam_map,
+                lam2=lam2_rel * unit,
             )
         else:
             beta, theta, _ = fit_model(
-                grams=adjusted, group_epoch=group_epoch, rows=rows, model=model, factor=factor,
+                grams=adjusted,
+                group_epoch=group_epoch,
+                rows=rows,
+                model=model,
+                factor=factor,
                 mean_slope=mean_slope,
             )
         out["pred"][model] = predict(
@@ -543,9 +586,7 @@ def run(
     """
     global ROWS, GRAMS, GROUP_EPOCH, NO_ORACLE  # noqa: PLW0603
     NO_ORACLE = no_oracle
-    ROWS = load_rows(
-        series=series, start=start, y_override=y_override, need_pvlive=not no_oracle
-    )
+    ROWS = load_rows(series=series, start=start, y_override=y_override, need_pvlive=not no_oracle)
     groups = sorted(set(ROWS.group.tolist()))
     GRAMS = {g: gram(rows=ROWS, idx=np.where(ROWS.group == g)[0]) for g in groups}
     GROUP_EPOCH = {g: int(ROWS.epoch[np.where(ROWS.group == g)[0][0]]) for g in groups}
@@ -562,7 +603,9 @@ def run(
         f"{len(groups)} months, scored {len(scored)}",
         flush=True,
     )
-    with ProcessPoolExecutor(max_workers=workers, mp_context=multiprocessing.get_context("fork")) as pool:
+    with ProcessPoolExecutor(
+        max_workers=workers, mp_context=multiprocessing.get_context("fork")
+    ) as pool:
         results = list(pool.map(fold, [(g, 0) for g in scored]))
     idx = np.concatenate([r["idx"] for r in results])
     arrays = {
@@ -581,12 +624,12 @@ def run(
         "epochs": ROWS.epochs,
         "n_inside": ROWS.n_inside,
         "n_ring": ROWS.n_ring,
-        "rows": int(len(ROWS.y)),
+        "rows": len(ROWS.y),
     }
     out = k.DATA_DIR / "fits" / tag
     out.mkdir(parents=True, exist_ok=True)
     target = out / f"series_{series}.npz"
-    np.savez_compressed(out / f"series_{series}.tmp.npz", **arrays)
+    np.savez_compressed(out / f"series_{series}.tmp.npz", **arrays)  # ty: ignore[invalid-argument-type]
     (out / f"series_{series}.tmp.npz").rename(target)
     (out / f"series_{series}.json").write_text(json.dumps(meta, indent=2))
     return target
@@ -615,13 +658,16 @@ def selftest() -> None:
     shared = wy[n_e * n_in :]
     print(
         f"selftest: map_year shared weights sum {shared.sum():.1f}, "
-        f"per-year sums {[round(float(wy[e * n_in:(e + 1) * n_in].sum()), 1) for e in range(n_e)]}",
+        f"per-year sums {[round(float(wy[e * n_in : (e + 1) * n_in].sum()), 1) for e in range(n_e)]}",
         flush=True,
     )
     key = f"w_map_{int(d['group'][0])}"
     w = d[key]
     corr = float(np.corrcoef(w, true)[0, 1])
-    print(f"selftest: map weights correlation with the planted map {corr:.3f}; sum {w.sum():.1f}", flush=True)
+    print(
+        f"selftest: map weights correlation with the planted map {corr:.3f}; sum {w.sum():.1f}",
+        flush=True,
+    )
 
 
 def main() -> None:

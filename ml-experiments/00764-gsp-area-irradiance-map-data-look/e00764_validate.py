@@ -47,15 +47,20 @@ def main() -> None:
             .filter(pl.col("n") == 2)
         )
         c = cams.filter(pl.col("point_id") == name).select("time", "ghi_w_m2", "clear_sky_ghi_w_m2")
-        both = hourly.join(c, on="time").filter(pl.col("s").is_not_nan()).drop_nulls().filter(pl.col("clear_sky_ghi_w_m2") > 50)
+        both = (
+            hourly.join(c, on="time")
+            .filter(pl.col("s").is_not_nan())
+            .drop_nulls()
+            .filter(pl.col("clear_sky_ghi_w_m2") > 50)
+        )
         r = float(np.corrcoef(both["s"], both["ghi_w_m2"])[0, 1])
         result[name] = {
             "pixel_lat": float(z["lat"][j]),
             "pixel_lon": float(z["lon"][j]),
             "hours": both.height,
             "correlation": r,
-            "mean_sarah_minus_cams_w_m2": float((both["s"] - both["ghi_w_m2"]).mean()),
-            "rmse_w_m2": float(((both["s"] - both["ghi_w_m2"]) ** 2).mean() ** 0.5),
+            "mean_sarah_minus_cams_w_m2": float((both["s"] - both["ghi_w_m2"]).mean()),  # ty: ignore[invalid-argument-type]
+            "rmse_w_m2": float(((both["s"] - both["ghi_w_m2"]) ** 2).mean() ** 0.5),  # ty: ignore[unsupported-operator]
         }
     out["cams_check"] = result
     (k.DATA_DIR / "validation.json").write_text(json.dumps(out, indent=2))

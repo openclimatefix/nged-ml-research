@@ -47,8 +47,13 @@ def split_half(*, series: int) -> float:
             grams=part, group_epoch=group_epoch, rows=rows, model="map", lam=None
         )
         _, theta, _ = f.fit_model(
-            grams=part, group_epoch=group_epoch, rows=rows, model="map", factor=factor,
-            mean_slope=mean_slope, lam=lam_rel * unit,
+            grams=part,
+            group_epoch=group_epoch,
+            rows=rows,
+            model="map",
+            factor=factor,
+            mean_slope=mean_slope,
+            lam=lam_rel * unit,
         )
         maps.append(theta)
     return float(spearmanr(maps[0], maps[1]).statistic)
@@ -65,7 +70,9 @@ def main() -> None:
         n_in, n_e = meta["n_inside"], len(meta["epochs"])
         repd = np.load(k.DATA_DIR / "repd" / f"series_{series}.npz")["capacity_mw"][:n_in]
         folds = sorted({int(n.rsplit("_", 1)[1]) for n in d.files if n.startswith("w_map_year_")})
-        by_year = np.mean([d[f"w_map_year_{g}"][: n_e * n_in].reshape(n_e, n_in) for g in folds], axis=0)
+        by_year = np.mean(
+            [d[f"w_map_year_{g}"][: n_e * n_in].reshape(n_e, n_in) for g in folds], axis=0
+        )
         pairs = {}
         for a in range(n_e):
             for b in range(a + 1, n_e):
@@ -77,7 +84,9 @@ def main() -> None:
         sm_map = smooth(values=mean_map, lat=lat, lon=lon)
         sm_cap = smooth(values=repd, lat=lat, lon=lon)
         r_real = float(spearmanr(sm_map, sm_cap).statistic)
-        null = np.array([spearmanr(sm_map, rng.permutation(sm_cap)).statistic for _ in range(N_PERM)])
+        null = np.array(
+            [spearmanr(sm_map, rng.permutation(sm_cap)).statistic for _ in range(N_PERM)]
+        )
         ring_weights = [d[f"w_map_ring_{g}"] for g in folds]
         ring_share = float(np.mean([w[n_in:].sum() / w.sum() for w in ring_weights]))
         out[str(series)] = {

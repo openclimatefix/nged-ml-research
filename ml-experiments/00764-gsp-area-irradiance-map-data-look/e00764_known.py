@@ -58,7 +58,13 @@ def main() -> None:
         tag = f"known_{kind}"
         path = f.run(series=series, start="2024-01-01", tag=tag, workers=4, y_override=full)
         d = np.load(path)
-        ws = np.array([d[n] for n in d.files if n.startswith("w_map_") and "year" not in n and "ring" not in n])
+        ws = np.array(
+            [
+                d[n]
+                for n in d.files
+                if n.startswith("w_map_") and "year" not in n and "ring" not in n
+            ]
+        )
         mean_w = ws.mean(axis=0)
         n_in = len(true)
         body = {
