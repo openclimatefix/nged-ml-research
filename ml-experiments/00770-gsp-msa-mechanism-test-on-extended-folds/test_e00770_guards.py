@@ -1,0 +1,770 @@
+# ruff: noqa: E501, E402
+"""Experiment 770: guard tests for the imported names, the step arms, the fresh-power rules, the scorer, and the verdict.
+
+The tests run on the CPU. A test that needs `torch` or experiment 397's network module skips where
+either is absent (CI has neither). The tests read no stored forecast and fit nothing.
+"""
+
+import ast
+import importlib
+import json
+import re
+import sys
+from datetime import UTC, datetime
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any, Final
+
+HERE = Path(__file__).resolve().parent
+# pytest leaves the experiment folders off `sys.path`: add this folder and every earlier one.
+for _folder in [HERE, *sorted(HERE.parent.glob("0*/"))]:
+    if str(_folder) not in sys.path:
+        sys.path.append(str(_folder))
+
+import e00770_common as mine
+import e00770_level as level
+import numpy as np
+import polars as pl
+import pytest
+
+FOLDER: Final[Path] = HERE
+MODULES: Final[tuple[str, ...]] = (
+    "common",
+    "level",
+    "patch",
+    "model",
+    "inputs",
+    "train",
+    "fit",
+    "predict",
+    "checks",
+    "score",
+    "report",
+    "sealed",
+    "readouts",
+    "figures",
+)
+TORCH_MODULES: Final[frozenset[str]] = frozenset(
+    {"model", "inputs", "train", "fit", "predict", "checks", "readouts"}
+)
+"""The modules whose imports reach `torch` and experiment 397's network code."""
+EXPERIMENT_MODULE: Final[re.Pattern[str]] = re.compile(r"^e00\d{3}_")
+
+
+def need_torch() -> None:
+    """Skip the test where `torch` or experiment 397's network module is absent."""
+    pytest.importorskip("torch")
+    pytest.importorskip("e00397_models")
+
+
+# --- imports -----------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("name", MODULES)
+def test_imported_attributes_exist(name: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every `module.attr` or `from module import attr` that a script takes from an `e00*` module exists."""
+    # experiment 669's fit module parses the command line at import
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["e00669_fit.py", "fit", "--group", mine.GROUP, "--months", "2026-03", "--seeds", "0"],
+    )
+    if name in TORCH_MODULES:
+        need_torch()
+    tree = ast.parse((FOLDER / f"e00770_{name}.py").read_text())
+    aliases: dict[str, str] = {}
+    missing: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if EXPERIMENT_MODULE.match(alias.name):
+                    aliases[alias.asname or alias.name] = alias.name
+        elif (
+            isinstance(node, ast.ImportFrom)
+            and node.module
+            and EXPERIMENT_MODULE.match(node.module)
+        ):
+            module = importlib.import_module(node.module)
+            missing.extend(
+                f"{node.module}.{a.name}" for a in node.names if not hasattr(module, a.name)
+            )
+    for node in ast.walk(tree):
+        if (
+            isinstance(node, ast.Attribute)
+            and isinstance(node.value, ast.Name)
+            and node.value.id in aliases
+        ):
+            module = importlib.import_module(aliases[node.value.id])
+            if not hasattr(module, node.attr):
+                missing.append(f"{aliases[node.value.id]}.{node.attr}")
+    assert not missing, missing
+
+
+def test_every_common_attribute_that_a_script_uses_exists() -> None:
+    """Every `mine.<name>` in this folder's scripts and tests names an attribute of `e00770_common`."""
+    missing = []
+    for path in sorted(FOLDER.glob("*.py")):
+        for node in ast.walk(ast.parse(path.read_text())):
+            if (
+                isinstance(node, ast.Attribute)
+                and isinstance(node.value, ast.Name)
+                and node.value.id == "mine"
+                and not hasattr(mine, node.attr)
+            ):
+                missing.append(f"{path.name}: mine.{node.attr}")  # noqa: PERF401
+    assert not missing, missing
+
+
+def test_no_workstation_home_paths() -> None:
+    """No script or shell file of the folder names a path under the maintainer home folder."""
+    home = "/hom" + "e/" + "jack"
+    for path in FOLDER.iterdir():
+        if path.suffix in {".py", ".sh"}:
+            assert home not in path.read_text(), path.name
+
+
+def test_shell_scripts_are_valid_and_name_existing_scripts() -> None:
+    """Both shell files parse, and every script that `run_phases.sh` names exists."""
+    import subprocess
+
+    for name in ("run_phases.sh", "gpu.sh"):
+        done = subprocess.run(["bash", "-n", str(FOLDER / name)], capture_output=True, check=False)
+        assert done.returncode == 0, done.stderr
+    text = (FOLDER / "run_phases.sh").read_text()
+    for script in set(re.findall(r"\be00770_[a-z]+\.py\b", text)):
+        assert (FOLDER / script).exists(), script
+    assert "taskset -c 0-7" in (FOLDER / "gpu.sh").read_text()
+    assert "MemoryMax" in (FOLDER / "gpu.sh").read_text()
+    assert "exit 75" in (FOLDER / "gpu.sh").read_text()
+
+
+# --- the design constants --------------------------------------------------------------------------
+
+
+def test_fold_sets_and_arms() -> None:
+    """20 development folds, 3 sealed folds, 5 seeds for the arms, 10 for arm R, and the six arms."""
+    assert len(mine.DEV_FOLDS) == 20
+    assert mine.DEV_FOLDS[0] == "2024-11"
+    assert mine.DEV_FOLDS[-1] == "2026-06"
+    assert mine.SEALED_FOLDS == ("2026-07", "2026-08", "2026-09")
+    assert len(mine.FOLDS_ALL) == 23
+    assert not set(mine.DEV_FOLDS) & set(mine.SEALED_FOLDS)
+    assert mine.SEEDS == (0, 1, 2, 3, 4)
+    assert tuple(range(10)) == mine.CONTROL_SEEDS
+    assert set(mine.ARMS) == {"M0", "M1", "M1P", "MH", "M0f", "M0g"}
+    assert set(mine.WARM_ARMS) == {"M1", "M1P", "MH"}
+    assert pytest.approx(2.3940) == mine.Z_COUNTED
+    assert pytest.approx(12.0) == mine.GPU_HOURS_STOP
+    assert mine.FRESH_CAP_STEPS == 7
+    assert mine.valid_end_of(fold="2026-06") == datetime(2026, 7, 1, tzinfo=UTC)
+    assert mine.valid_end_of(fold="2026-08") == datetime(2026, 10, 15, tzinfo=UTC)
+    assert [u for u, _ in mine.units_of(arm="M0g")] == ["M0g_28", "M0g_27"]
+    assert mine.units_of(arm="M0")[0][1] is None
+
+
+def test_months_cli_matches_the_sets() -> None:
+    """The month sets that `run_phases.sh` reads add up."""
+    assert set(mine.MONTH_SETS["screen"]) == {"2025-02", "2025-08", "2026-01", "2026-06"}
+    assert set(mine.MONTH_SETS["other"]) | set(mine.MONTH_SETS["screen"]) == set(mine.DEV_FOLDS)
+    assert len(mine.MONTH_SETS["other"]) == 16
+
+
+# --- the step arms ---------------------------------------------------------------------------------
+
+
+def toy_visible(*, n: int) -> np.ndarray:
+    """Return an all-visible history, with the newest row hidden as the power delay hides it."""
+    visible = np.ones((n, 14, 48), dtype=bool)
+    visible[:, 0, :] = False
+    return visible
+
+
+def test_step_draw_rates_range_and_visibility() -> None:
+    """Steps are drawn at the plan's rate, depth, and both signs, and never start at a hidden token."""
+    rng = np.random.default_rng(0)
+    n = 100_000
+    visible = toy_visible(n=n)
+    draw = level.draw_steps(rng=rng, hist_visible=visible, target_std=np.full(n, 0.2))
+    assert abs(draw.inject.mean() - mine.STEP_PROB) < 0.01
+    shares = np.abs(draw.share[draw.inject])
+    assert shares.min() >= mine.STEP_DEPTH_RANGE[0] - 1e-6
+    assert shares.max() <= mine.STEP_DEPTH_RANGE[1] + 1e-6
+    assert (draw.share[draw.inject] > 0).any()
+    assert (draw.share[draw.inject] < 0).any()
+    position = level.time_position()
+    assert not np.isin(draw.onset[draw.inject], position[~visible[0]]).any()
+
+
+def test_step_modes_joint_independent_and_history_only() -> None:
+    """M1 shifts the target by the history's step, M1P by an independent draw, MH not at all.
+
+    The history's draws are the same in the three modes.
+    """
+    n = 20_000
+    visible = toy_visible(n=n)
+    std = np.full(n, 0.2)
+    joint = level.draw_steps(
+        rng=np.random.default_rng(1), hist_visible=visible, target_std=std, mode="joint"
+    )
+    only = level.draw_steps(
+        rng=np.random.default_rng(1), hist_visible=visible, target_std=std, mode="history_only"
+    )
+    placebo = level.draw_steps(
+        rng=np.random.default_rng(1), hist_visible=visible, target_std=std, mode="independent",
+        target_rng=np.random.default_rng(2),
+    )  # fmt: skip
+    for other in (only, placebo):
+        assert np.array_equal(joint.inject, other.inject)
+        assert np.array_equal(joint.onset, other.onset)
+        assert np.array_equal(joint.depth, other.depth)
+    assert np.array_equal(joint.target_depth, joint.depth)
+    assert not only.target_depth.any()
+    inj = placebo.inject
+    assert np.all(placebo.target_depth[~inj] == 0)
+    assert (np.abs(placebo.target_share[inj]) >= mine.STEP_DEPTH_RANGE[0] - 1e-6).all()
+    assert (np.abs(placebo.target_share[inj]) <= mine.STEP_DEPTH_RANGE[1] + 1e-6).all()
+    assert (placebo.target_depth[inj] != placebo.depth[inj]).mean() > 0.99
+    assert (
+        np.sign(placebo.target_share[inj]) == np.sign(placebo.share[inj])
+    ).mean() == pytest.approx(0.5, abs=0.02)
+    with pytest.raises(ValueError, match="generator of its own"):
+        level.draw_steps(
+            rng=np.random.default_rng(1), hist_visible=visible, target_std=std, mode="independent"
+        )
+    assert level.STEP_MODE_OF_ARM == {"M1": "joint", "M1P": "independent", "MH": "history_only"}
+
+
+def test_apply_steps_history_and_target() -> None:
+    """The step is zero before its onset and the depth after it; the target carries the target's shift only."""
+    need_torch()
+    import torch
+
+    n = 8
+    visible = toy_visible(n=n)
+    draw = level.draw_steps(
+        rng=np.random.default_rng(3), hist_visible=np.repeat(visible, 1, axis=0),
+        target_std=np.full(n, 0.2), mode="independent", target_rng=np.random.default_rng(4),
+    )  # fmt: skip
+    power = torch.zeros(n, 14, 48)
+    target = torch.zeros(n, 48)
+    target[:, 3] = float("nan")
+    new_power, new_target = level.apply_steps(
+        hist_power=power, hist_visible=torch.from_numpy(visible), target=target, draw=draw
+    )
+    position = torch.from_numpy(level.time_position())
+    for i in range(n):
+        if not draw.inject[i]:
+            assert float(new_power[i].abs().max()) == 0.0
+            assert float(new_target[i, 0]) == 0.0
+            continue
+        shifted = (position >= int(draw.onset[i])) & torch.from_numpy(visible[i])
+        expected = float(np.clip(draw.depth[i], -level.POWER_CLIP, level.POWER_CLIP))
+        assert torch.allclose(
+            new_power[i][shifted], torch.full_like(new_power[i][shifted], expected)
+        )
+        assert float(new_power[i][~shifted].abs().max()) == 0.0
+        assert float(new_target[i, 0]) == pytest.approx(float(draw.target_depth[i]))
+    assert bool(torch.isnan(new_target[:, 3]).all())
+    history_only = level.draw_steps(
+        rng=np.random.default_rng(3), hist_visible=visible, target_std=np.full(n, 0.2),
+        mode="history_only",
+    )  # fmt: skip
+    _, only_target = level.apply_steps(
+        hist_power=power, hist_visible=torch.from_numpy(visible), target=target, draw=history_only
+    )
+    assert float(only_target[~torch.isnan(only_target)].abs().max()) == 0.0
+
+
+def test_follow_share_and_seam_excess() -> None:
+    """The follow share and the seam excess equal their hand values."""
+    clean = np.zeros((4, 3))
+    stepped = np.full((4, 3), 0.05)
+    assert level.follow_share(median_step=stepped, median_clean=clean, depth=0.1) == pytest.approx(
+        [0.5] * 3
+    )
+    assert level.ideal_follow(kind="persistent") == 1.0
+    assert level.ideal_follow(kind="temporary") == 0.0
+    minute = (np.arange(672) * 30 + 12 * 60) % 1440
+    smooth = np.tile(np.arange(672, dtype=np.float64) * 0.01, (2, 1))
+    assert level.seam_excess(median=smooth, valid_minute=minute) == pytest.approx(0.0, abs=1e-12)
+    jumpy = smooth.copy()
+    jumpy += np.arange(672) // 48
+    assert level.seam_excess(median=jumpy, valid_minute=minute) > 0.5
+    assert level.smoothness(median=smooth) == pytest.approx(0.01)
+
+
+# --- the weather rule and origin-time rules of the fresh-power arm ----------------------------------
+
+
+def test_fresh_table_equals_experiment_725_at_age_two() -> None:
+    """At `first_age` 2 the copied weather-source table equals experiment 725's; at 1 it differs."""
+    need_torch()
+    import e00725_rule as rule
+    import e00770_inputs as inputs
+
+    assert np.array_equal(
+        inputs.cell_sources(rule_name="L", first_age=2), rule.cell_sources(rule="L")
+    )
+    assert not np.array_equal(
+        inputs.cell_sources(rule_name="L", first_age=1), rule.cell_sources(rule="L")
+    )
+    assert inputs.fresh_ages().tolist() == list(range(1, 15))
+
+
+def test_fresh_batch_check_rejects_power_newer_than_the_cap() -> None:
+    """`check_fresh_batch` passes a batch whose newest reading is old enough and fails one that is too new."""
+    need_torch()
+    import e00713_layout as lay
+    import e00770_inputs as inputs
+    import torch
+
+    def batch(*, newest_age: int) -> Any:
+        c = torch.tensor([10_000])
+        native = c - lay.NATIVE_OFFSET_STEPS
+        hist_idx = (native - newest_age).reshape(1, 1, 1).expand(1, 14, 48).clone()
+        visible = torch.zeros(1, 14, 48, dtype=torch.bool)
+        visible[0, 0, 0] = True
+        inp = SimpleNamespace(
+            hist_visible=visible,
+            hist_power=torch.zeros(1, 14, 48),
+            row_exists=torch.ones(1, 14, dtype=torch.bool)[:, :, None].expand(1, 14, 48),
+        )
+        target_idx = (native[:, None] + 1 + torch.arange(48)[None]).clone()
+        return SimpleNamespace(c_idx=c, hist_idx=hist_idx, inputs=inp, target_idx=target_idx)
+
+    inputs.check_fresh_batch(batch=batch(newest_age=mine.FRESH_CAP_STEPS))
+    with pytest.raises(AssertionError):
+        inputs.check_fresh_batch(batch=batch(newest_age=mine.FRESH_CAP_STEPS - 1))
+
+
+# --- stitching and the scorer ------------------------------------------------------------------------
+
+
+def toy_quantiles(*, n: int = 2, jump: float = 0.3) -> np.ndarray:
+    """Return (n, 672, 13) sorted quantiles with a level jump of `jump` at every 12:00 UTC seam."""
+    base = np.linspace(-0.05, 0.05, 13)[None, None, :]
+    level_ = (np.arange(672) // 48 * jump)[None, :, None]
+    return np.broadcast_to(0.5 + level_ + base, (n, 672, 13)).copy()
+
+
+def test_stitch_removes_seam_jumps_and_keeps_day_one() -> None:
+    """Experiment 761's stitch removes the level jump at every seam, leaves lead day 1, and keeps quantiles sorted."""
+    import e00761_core as core
+
+    q = toy_quantiles()
+    out = core.stitch(q=q)
+    assert np.array_equal(out[:, :48], q[:, :48])
+    assert (np.diff(out, axis=2) >= 0).all()
+    median = out[..., 6]
+    minute = (np.arange(672) * 30 + 12 * 60) % 1440
+    before = level.seam_excess(median=q[..., 6], valid_minute=minute)
+    after = level.seam_excess(median=median, valid_minute=minute)
+    assert before > 0.2
+    assert abs(after) < 0.02
+
+
+def test_scorer_stitches_complete_windows_only_and_intersects_keys() -> None:
+    """`stitch_rows` stitches the complete windows and leaves the rest; `common_keys` drops and reports a missing key."""
+    pytest.importorskip("e00740_score")
+    pytest.importorskip("e00753_score")
+    import e00770_score as score
+
+    origin = datetime(2026, 3, 1, 12, tzinfo=UTC)
+    keys = pl.DataFrame(
+        {
+            "time_series_id": [28] * 672 + [28] * 10,
+            "power_fcst_init_time": [origin] * 672 + [datetime(2026, 3, 2, 12, tzinfo=UTC)] * 10,
+            "valid_time": [
+                datetime.fromtimestamp(origin.timestamp() + 1800 * i, tz=UTC) for i in range(672)
+            ]
+            + [
+                datetime.fromtimestamp(origin.timestamp() + 86_400 + 1800 * i, tz=UTC)
+                for i in range(10)
+            ],
+        }
+    )
+    windows = score.window_index(keys=keys)
+    assert list(windows) == [(28, int(origin.timestamp() * 1e6))]
+    q = np.concatenate([toy_quantiles(n=1)[0], np.full((10, 13), 0.7)])
+    out = score.stitch_rows(q=q, windows=windows)
+    assert np.array_equal(out[672:], q[672:])
+    assert not np.array_equal(out[:672], q[:672])
+    keep, dropped = score.common_keys(frames={"a": keys, "b": keys.head(100)})
+    assert keep.height == 100
+    assert dropped.height == keys.height - 100
+
+
+def test_dev_scorer_refuses_sealed_folds_and_sealed_scorer_refuses_dev_folds() -> None:
+    """Only `sealed=True` may name a sealed fold, and then only sealed folds."""
+    pytest.importorskip("e00740_score")
+    import e00770_score as score
+
+    with pytest.raises(mine.SealedRefusedError):
+        score.score(months=["2026-07"])
+    with pytest.raises(mine.SealedRefusedError):
+        score.score(months=["2026-06"], sealed=True)
+    text = (FOLDER / "e00770_score.py").read_text()
+    callers = [
+        p.name
+        for p in FOLDER.glob("*.py")
+        if "sealed=True" in p.read_text()
+        and p.name != "e00770_score.py"
+        and not p.name.startswith("test_")
+    ]
+    assert callers == ["e00770_sealed.py"], (callers, "sealed=True" in text)
+
+
+def test_crps_of_a_toy_forecast() -> None:
+    """The scorer's CRPS equals the hand value."""
+    pytest.importorskip("e00753_score")
+    import e00753_score as s753
+
+    q = np.tile(np.linspace(0.1, 0.9, 13), (1, 1))
+    y = np.array([0.5])
+    hand = (
+        2
+        * np.mean(
+            [
+                max(level_ * (0.5 - qi), (level_ - 1) * (0.5 - qi))
+                for level_, qi in zip(s753.LEVELS, q[0], strict=True)
+            ]
+        )
+        * 100
+    )
+    assert s753.crps_of(q=q, y=y)[0] == pytest.approx(hand)
+
+
+# --- the report ----------------------------------------------------------------------------------------
+
+
+def counted(*, n1: float, n2: float, n3: float, w: float = 0.3) -> dict[str, dict[str, float]]:
+    """Return the three counted contrasts with points `n1` to `n3` and half-width `w`."""
+    return {
+        name: {"point": p, "upper": p + w, "lower": p - w}
+        for name, p in (("N1", n1), ("N2", n2), ("N3", n3))
+    }
+
+
+def test_verdict_rows_zero_to_six() -> None:
+    """The verdict row follows the plan's table, first match."""
+    import e00770_report as report
+
+    def row(**kw: Any) -> int:
+        args: dict[str, Any] = {
+            "stop": None,
+            "invalid": False,
+            "min_seeds": 5,
+            "futility": False,
+            "n": counted(n1=0.0, n2=0.0, n3=0.5),
+        }
+        args.update(kw)
+        return report.verdict_row(**args)[0]
+
+    assert row(stop="timing_gate") == 0
+    assert row(stop="gpu_hours", invalid=True) == 0
+    assert row(invalid=True) == 1
+    assert row(min_seeds=3) == 2
+    assert row(n=counted(n1=-0.5, n2=-0.5, n3=0.5)) == 3
+    assert row(n=counted(n1=-0.5, n2=-0.1, n3=0.5)) == 4  # N2's upper bound is above zero
+    assert row(n=counted(n1=-0.5, n2=0.1, n3=0.5)) == 4  # exactly one upper bound below zero
+    assert row(n=counted(n1=0.05, n2=-0.05, n3=-0.6)) == 4  # N3's upper bound is below zero
+    assert row(futility=True) == 5
+    assert row(n=counted(n1=0.1, n2=0.1, n3=0.5)) == 5
+    assert row(n=counted(n1=-0.1, n2=0.1, n3=0.5)) == 6
+    assert row(n=None) == 6
+
+
+def test_report_raises_on_rows_after_selection_end() -> None:
+    """A selected row with a valid time on or after 2026-07-01 raises."""
+    import e00770_report as report
+
+    late = pl.DataFrame({"selection": [True], "valid_time": [datetime(2026, 7, 1, tzinfo=UTC)]})
+    with pytest.raises(report.SelectionError):
+        report.selection_rows(frame=late)
+    ok = pl.DataFrame(
+        {
+            "selection": [True, False],
+            "valid_time": [datetime(2026, 6, 30, tzinfo=UTC), datetime(2026, 8, 1, tzinfo=UTC)],
+        }
+    )
+    assert report.selection_rows(frame=ok).height == 1
+
+
+def test_contrast_point_and_block_bootstrap_on_toy_losses(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A constant per-row difference gives that point, and the paired and unpaired flags set the seed pairs."""
+    import e00770_report as report
+
+    rows = []
+    for month in ("2025-01", "2025-02", "2025-03"):
+        for i in range(6):
+            for model, loss in (
+                ("M1_avg", 1.0),
+                ("M1P_avg", 1.4),
+                ("M1_seed_0", 1.0),
+                ("M1P_seed_0", 1.4),
+            ):
+                rows.append(
+                    {
+                        "time_series_id": 28,
+                        "power_fcst_init_time": datetime(2025, 1, 1, tzinfo=UTC),
+                        "valid_time": datetime(2025, 1, 2, i, tzinfo=UTC),
+                        "month": month,
+                        "model": model,
+                        "crps13": loss,
+                    }
+                )
+    frame = pl.DataFrame(rows)
+    monkeypatch.setattr(report, "jackknife_variance", lambda **_: 0.01)
+    c = report.contrast(
+        frame=frame, first="M1", second="M1P", series=28, z=2.394, n_boot=200, paired=True
+    )
+    assert c["point"] == pytest.approx(-0.4)
+    assert c["se_data"] == pytest.approx(0.0, abs=1e-9)
+    assert c["half_width"] == pytest.approx(2.394 * np.sqrt(0.02))
+    assert c["pairs_below_zero"] == 1
+    assert (
+        report.contrast(
+            frame=frame, first="M1", second="M1P", series=28, z=2.394, n_boot=200, paired=False
+        )["seed_pairs"]
+        == []
+    )
+
+
+# --- the markers, the time log, and the failure record --------------------------------------------------------
+
+
+def test_failure_record_and_exit_codes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A failure record holds the message and the traceback, and the exit codes differ."""
+    monkeypatch.setattr(mine, "DATA_DIR", tmp_path)
+    try:
+        msg = "boom"
+        raise RuntimeError(msg)  # noqa: TRY301
+    except RuntimeError as error:
+        mine.write_failure_record(phase="unit", arm="M0", error=error)
+    records = list(tmp_path.rglob("*.json"))
+    assert records
+    body = json.dumps(json.loads(records[0].read_text()))
+    assert "boom" in body
+    assert "Traceback" in body
+    codes = [
+        mine.EXIT_DONE,
+        mine.EXIT_FAILED,
+        mine.EXIT_CHECK_FAILED,
+        mine.EXIT_MARKER,
+        mine.EXIT_BUSY,
+        mine.EXIT_NO_MEMORY,
+    ]
+    assert codes == [0, 3, 4, 5, 75, 76]
+    assert (
+        mine.run_guarded(
+            phase="unit", arm="M0", main=lambda: (_ for _ in ()).throw(RuntimeError("x"))
+        )
+        == mine.EXIT_FAILED
+    )
+    assert mine.run_guarded(phase="unit", arm="M0", main=lambda: None) == mine.EXIT_DONE
+
+
+def _log_line(*, arm: str, phase: str, seconds: float, start: float = 1000.0, code: int = 0) -> str:
+    return "\t".join(
+        [arm, phase, "gpu", "s", "e", str(code), f"{start:.0f}", f"{start + seconds:.0f}"]
+    )
+
+
+def test_timing_projection_from_the_time_log(tmp_path: Path) -> None:
+    """The projection pays each arm's fixed cost once per fold and each seed's marginal time; M0g drops out of one total."""
+    lines = []
+    seed_zero, fixed = {}, {}
+    for arm in mine.ARMS:
+        fit, predict, smoke_fit, smoke_predict = (
+            (1800.0, 360.0, 50.0, 45.0) if arm != "M0g" else (100.0, 60.0, 90.0, 60.0)
+        )
+        lines += [
+            _log_line(arm=arm, phase=f"smoke:{arm}-fit-{mine.SMOKE_FOLD}", seconds=smoke_fit),
+            _log_line(
+                arm=arm, phase=f"smoke:{arm}-predict-{mine.SMOKE_FOLD}", seconds=smoke_predict
+            ),
+            _log_line(arm=arm, phase=f"{arm}-fit-{mine.TIMING_FOLD}", seconds=fit),
+            _log_line(arm=arm, phase=f"{arm}-predict-{mine.TIMING_FOLD}", seconds=predict),
+        ]
+        seed_zero[arm] = (fit + predict) / 3600
+        fixed[arm] = (smoke_fit + smoke_predict) / 3600
+    log = tmp_path / "phase_times.tsv"
+    log.write_text("\n".join(lines) + "\n")
+    out = mine.timing_projection(path=log)
+    assert out["hours_M0g_marginal"] == pytest.approx(0.2 * seed_zero["M0g"])  # the floor applies
+    assert out["hours_M0_fixed"] == pytest.approx(95 / 3600)
+    assert out["projected_total"] > out["projected_total_without_m0g"]
+    marginal = {a: max(seed_zero[a] - fixed[a], 0.2 * seed_zero[a]) for a in mine.ARMS}
+    full = len(mine.FOLDS_ALL) * sum(fixed[a] for a in mine.CORE_ARMS) + len(
+        mine.FOLDS_ALL
+    ) * 5 * sum(marginal[a] for a in mine.CORE_ARMS)
+    hidden = sum(seed_zero[a] for a in mine.HIDDEN_GATE_ARMS)
+    expected = (
+        out["spent"]
+        + full
+        - sum(seed_zero[a] for a in mine.CORE_ARMS)
+        + hidden
+        + mine.TIMING_EXTRA_HOURS_READOUTS
+    )
+    assert out["projected_total_without_m0g"] == pytest.approx(expected)
+    # a missing line raises
+    log.write_text("\n".join(line for line in lines if "smoke:M1P" not in line) + "\n")
+    with pytest.raises(mine.CheckFailedError):
+        mine.timing_projection(path=log)
+
+
+def test_closure_hash_and_markers_follow_the_scripts_closure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A figures-only change leaves the fit's marker valid; a change to the fit's own closure does not."""
+    fit = mine.script_closure(script="e770/e00770_fit.py")
+    assert {
+        "e770/e00770_inputs.py",
+        "e770/e00770_train.py",
+        "e770/e00770_level.py",
+        "e770/gpu.sh",
+        "e761/e00761_core.py",
+    } <= fit
+    assert not fit & {
+        "e770/e00770_figures.py",
+        "e770/e00770_report.py",
+        "e770/e00770_sealed.py",
+        "e770/e00770_score.py",
+    }
+    reviews = tmp_path / "reviews"
+    reviews.mkdir()
+    recorded = mine.script_hashes()
+    (reviews / "smoke_review.json").write_text(json.dumps({"scripts": recorded}))
+    monkeypatch.setattr(mine, "REVIEWS_DIR", reviews)
+    mine.require_marker(marker="smoke_review", script="e770/e00770_fit.py")
+    (reviews / "smoke_review.json").write_text(
+        json.dumps({"scripts": {**recorded, "e770/e00770_figures.py": "stale"}})
+    )
+    mine.require_marker(marker="smoke_review", script="e770/e00770_fit.py")
+    with pytest.raises(mine.GateError):
+        mine.require_marker(marker="smoke_review", script="e770/e00770_figures.py")
+    (reviews / "smoke_review.json").write_text(
+        json.dumps({"scripts": {**recorded, "e770/e00770_train.py": "stale"}})
+    )
+    with pytest.raises(mine.GateError):
+        mine.require_marker(marker="smoke_review", script="e770/e00770_fit.py")
+
+
+def test_sealed_marker_problems(tmp_path: Path) -> None:
+    """The sealed marker needs a real commit that is an ancestor, a development verdict, and a matching verdict hash."""
+    import hashlib
+
+    verdict = tmp_path / "verdict.json"
+    verdict.write_text("{}")
+    marker = tmp_path / "sealed_marker.json"
+
+    def git_ok(args: list[str]) -> tuple[int, str]:
+        if args[0] == "show":
+            return 0, "## Development verdict\n"
+        return 0, ""
+
+    def problems(*, git: Any = git_ok) -> list[str]:
+        return mine.sealed_marker_problems(marker_path=marker, verdict_path=verdict, git=git)
+
+    assert problems()  # marker missing
+    marker.write_text(
+        json.dumps({"commit": "abc", "verdict_sha256": hashlib.sha256(b"{}").hexdigest()})
+    )
+    assert problems() == []
+    marker.write_text(json.dumps({"commit": "abc", "verdict_sha256": "0" * 64}))
+    assert any("verdict.json changed" in p for p in problems())
+    marker.write_text(
+        json.dumps({"commit": "abc", "verdict_sha256": hashlib.sha256(b"{}").hexdigest()})
+    )
+    assert any("no development verdict" in p for p in problems(git=lambda _a: (0, "")))
+    assert any("does not exist" in p for p in problems(git=lambda a: (1, "")))
+
+
+def test_smoke_gpu_hours_join_the_main_log_once(tmp_path: Path) -> None:
+    """The smoke run's gpu lines are copied under a `smoke:` phase name, once, and count in the total."""
+    smoke, main = tmp_path / "smoke.tsv", tmp_path / "main" / "phase_times.tsv"
+    smoke.write_text(
+        _log_line(arm="M0", phase="M0-fit-2025-03", seconds=3600)
+        + "\n"
+        + "-\tscore\tcpu\ts\te\t0\t1000\t9000\n"
+    )
+    assert mine.import_smoke_hours(smoke_log=smoke, main_log=main) == 1
+    assert mine.import_smoke_hours(smoke_log=smoke, main_log=main) == 0
+    assert "smoke:M0-fit-2025-03" in main.read_text()
+    assert mine.gpu_process_hours(path=main) == pytest.approx(1.0)
+
+
+def test_gpu_stop_line(tmp_path: Path) -> None:
+    """`assert_under_gpu_stop` passes below 12.0 hours and raises at it."""
+    log = tmp_path / "phase_times.tsv"
+    log.write_text(_log_line(arm="M0", phase="a", seconds=11.9 * 3600) + "\n")
+    assert mine.assert_under_gpu_stop(log=log) == pytest.approx(11.9)
+    log.write_text(_log_line(arm="M0", phase="a", seconds=12.0 * 3600) + "\n")
+    with pytest.raises(mine.CheckFailedError):
+        mine.assert_under_gpu_stop(log=log)
+
+
+# --- the network and the leakage poison tests (torch) ---------------------------------------------------------
+
+
+def test_load_encoders_from_arm_r_is_strict(tmp_path: Path) -> None:
+    """Arm R's encoder file loads into the network's encoders; a missing key or a wrong shape raises."""
+    need_torch()
+    import e00713_model as mdl
+    import e00770_model as model_module
+    import torch
+
+    net = model_module.GspMsaNet(arm="M0")
+    encoders = {
+        k: torch.randn_like(v)
+        for k, v in net.state_dict().items()
+        if k.startswith(mdl.ENCODER_PREFIXES)
+    }
+    good = tmp_path / "good.pt"
+    torch.save({**encoders, "other.weight": torch.zeros(1)}, good)
+    net.load_encoders_from_arm_r(path=good)
+    for key, value in encoders.items():
+        assert torch.equal(net.state_dict()[key], value)
+    first = next(iter(encoders))
+    bad = tmp_path / "bad.pt"
+    torch.save({k: v for k, v in encoders.items() if k != first}, bad)
+    with pytest.raises(KeyError):
+        net.load_encoders_from_arm_r(path=bad)
+    wrong = tmp_path / "wrong.pt"
+    torch.save({**encoders, first: torch.zeros(1, 1)}, wrong)
+    with pytest.raises(ValueError, match="file"):
+        net.load_encoders_from_arm_r(path=wrong)
+    with pytest.raises(ValueError, match="unknown arm"):
+        model_module.GspMsaNet(arm="M9")
+
+
+def test_patch_sets_two_series() -> None:
+    """The patch sets the number of series to 2, so a network has 2 embedding rows."""
+    need_torch()
+    import e00770_model as model_module
+
+    net = model_module.GspMsaNet(arm="M0")
+    assert net.embedding.weight.shape[0] == 2
+
+
+def test_poison_changes_no_input_in_a_toy_source() -> None:
+    """A poisoned source's batch equals the clean batch for power younger than the cap, and differs one half-hour earlier.
+
+    The toy source mirrors `Source.assemble`'s rule: a history token is visible only if its index is
+    at most the native origin minus the cap.
+    """
+    cap = mine.FRESH_CAP_STEPS
+    power = np.arange(1000, dtype=np.float64)
+    native = 900
+
+    def visible_values(*, poisoned_from: int) -> np.ndarray:
+        p = power.copy()
+        p[poisoned_from:] = 1e6
+        idx = np.arange(native - cap - 100, native + 1)
+        return np.where(idx <= native - cap, p[idx], 0.0)
+
+    clean = visible_values(poisoned_from=10_000)
+    assert np.array_equal(clean, visible_values(poisoned_from=native - cap + 1))
+    assert not np.array_equal(clean, visible_values(poisoned_from=native - cap))
