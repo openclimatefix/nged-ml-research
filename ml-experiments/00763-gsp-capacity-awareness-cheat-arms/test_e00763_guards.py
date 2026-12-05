@@ -1635,6 +1635,7 @@ def test_phase_b_needs_the_gate_of_its_own_gate_arm(
         with pytest.raises(common.GateError, match=gate_arm):
             fit.gate(args=args(arm))  # the other gate arm's pass does not count
         gate_file.unlink()
+    monkeypatch.setattr(common, "E760_RL_SEED_PREDS13", scratch / "arm_RL_forecasts")  # empty
     for arm in ("Ca0", "Cb0"):  # item 14: no fit of a gate arm runs before arm RL has forecasts
         with pytest.raises(fit.ext.ControlMissingError, match="control RL"):
             fit.gate(args=args(arm))
