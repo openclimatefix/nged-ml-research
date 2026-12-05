@@ -248,9 +248,9 @@ kinds of shift: both move the day lag, the week lag, or both, and the share of r
 persistent step and a temporary shift give the same pattern (the overlap) is 1.0, or about 0.70
 when weighted by how often each pattern occurs.
 
-![Figure 4: day-ahead forecast of P0, P1, and P1P at one signed-MW Primary, winter origin.](forecast_day_ahead_winter_SIX.svg)
+![Figure 4: day-ahead forecast of P0, P1, and P1P at one signed-MW Primary, winter origin.](forecast_day_ahead_winter_D10.svg)
 
-![Figure 5: 14-day forecast at the same Primary and origin.](forecast_14day_winter_SIX.svg)
+![Figure 5: 14-day forecast at the same Primary and origin.](forecast_14day_winter_D10.svg)
 
 **Figures 4 and 5 show the three arms' forecasts against the reading, with bands that widen with
 lead.** The Primary is the median-CRPS Primary of the six under P0, so the choice cannot favour an
