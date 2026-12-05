@@ -29,33 +29,34 @@ def main() -> None:
         .collect()
         .sort("time_series_id", "time")
     )
-    rows = []
-    for sid, label in names.items():
-        f = power.filter(pl.col("time_series_id") == sid)
-        if f.height < 2:
-            rows.append({"series": label, "readings": f.height})
-            continue
-        t0, t1 = f["time"].min(), f["time"].max()
-        expected = int((t1 - t0).total_seconds() // 1800) + 1
-        gaps = f["time"].diff().dt.total_minutes().drop_nulls()
-        runs = (f["power"] != f["power"].shift(1)).cum_sum()
-        longest_flat = int(f.with_columns(runs.alias("r")).group_by("r").len()["len"].max())
-        rows.append(
-            {
-                "series": label,
-                "first": str(t0.date()),
-                "last": str(t1.date()),
-                "readings": f.height,
-                "present_share": round(f.height / expected, 3),
-                "longest_gap_days": round(float(gaps.max()) / 1440, 1),
-                "duplicate_keys": f.height - f["time"].n_unique(),
-                "longest_flat_run_half_hours": longest_flat,
-                "p01": round(float(f["power"].quantile(0.01)), 2),
-                "p99": round(float(f["power"].quantile(0.99)), 2),
-            }
+    stats = (
+        power.group_by("time_series_id")
+        .agg(
+            pl.col("time").min().dt.date().cast(pl.String).alias("first"),
+            pl.col("time").max().dt.date().cast(pl.String).alias("last"),
+            pl.len().alias("readings"),
+            (
+                pl.len()
+                / ((pl.col("time").max() - pl.col("time").min()).dt.total_minutes() // 30 + 1)
+            )
+            .round(3)
+            .alias("present_share"),
+            (pl.col("time").diff().dt.total_minutes().max() / 1440)
+            .round(1)
+            .alias("longest_gap_days"),
+            (pl.len() - pl.col("time").n_unique()).alias("duplicate_keys"),
+            pl.col("power").rle().struct.field("len").max().alias("longest_flat_run_half_hours"),
+            pl.col("power").quantile(0.01).round(2).alias("p01"),
+            pl.col("power").quantile(0.99).round(2).alias("p99"),
         )
+        .with_columns(pl.col("time_series_id").replace_strict(names).alias("series"))
+        .drop("time_series_id")
+        .select("series", pl.all().exclude("series"))
+        .sort("series")
+    )
+    rows = stats
     with pl.Config(tbl_rows=60, tbl_cols=12, tbl_width_chars=220):
-        print(pl.DataFrame(rows, infer_schema_length=None))
+        print(rows)
 
 
 if __name__ == "__main__":

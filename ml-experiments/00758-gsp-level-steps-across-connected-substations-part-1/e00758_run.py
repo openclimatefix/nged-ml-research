@@ -152,6 +152,7 @@ def main() -> None:  # noqa: PLR0912, PLR0915
                 "units": "MVA" if n.mva else "MW",
                 "capacity": capn[n.label],
                 "spread": spread[(n.label, window_for(n))],
+                "spread_7day": spread[(n.label, SUB_WINDOW)],
                 "threshold": thr[n.label],
             }
             for n in nodes
@@ -214,6 +215,12 @@ def main() -> None:  # noqa: PLR0912, PLR0915
         r["bsp_peak"] = pk
         r["bsp_steps"] = bool(r["bsp_data"] and np.isfinite(pk) and pk >= thr[bsp.label])
         r["bsp_share_pct"] = 100 * pk / size if np.isfinite(pk) else np.nan
+        pk14, _ = core.windowed_peak(
+            s=stat[(bsp.label, "day", SUB_WINDOW)], day=d, sign=sign, radius=14
+        )
+        r["bsp_steps_radius14"] = bool(
+            r["bsp_data"] and np.isfinite(pk14) and pk14 >= thr[bsp.label]
+        )
         prim = []
         for p in primaries[src_gsp]:
             v, _ = peak_at(p.label, d, sign, SUB_WINDOW)

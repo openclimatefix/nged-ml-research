@@ -78,6 +78,23 @@ def main() -> None:
             "mirror",
         ),
     )
+    elig = ta.filter(pl.col("large") & ~pl.col("reverted") & pl.col("bsp_data"))
+    print(
+        "\nTier A: large, not-reverted steps with BSP data:",
+        elig.height,
+        "; BSP steps within 3 days:",
+        int(elig["bsp_steps"].sum()),
+        "; BSP steps within 14 days:",
+        int(elig["bsp_steps_radius14"].sum()),
+        "; of which unverified persistence:",
+        int(elig["unverified"].sum()),
+    )
+    print(
+        "Tier A: candidates with BSP data (reverted included):",
+        ta.filter(pl.col("bsp_data")).height,
+        "; without BSP data:",
+        ta.filter(~pl.col("bsp_data")).height,
+    )
     show("Tier A: classes (class = the plan's rules as written; the other column is post hoc)", cl)
     show(
         "Tier A: class counts, the plan's rules as written",
