@@ -15,8 +15,8 @@ appears with a calendar date.
    reused refits marked.
 3. `contrasts`: the counted contrasts with their 98.33% intervals, the inflated interval, and the
    gain `G_PORT` of the plan's decision rule. `per_primary`: P1 minus P0 at each scored Primary.
-4. `forecast_day_ahead_*` and `forecast_14day_*`: one winter origin at two Primaries (the Primary of
-   median P0 CRPS in the six and in the eight) for P0, P1, and P1P against the cleaned readings.
+4. `forecast_day_ahead_*` and `forecast_14day_*`: a winter and a summer origin at two Primaries (the
+   Primary of median P0 CRPS in the six and in the eight) for P0, P1, and P1P against the cleaned readings.
 5. `level_change`: P0 and P1 around the largest level change of each of the six signed-MW Primaries
    in the development refits (the data decide the change; the printed output names D14's).
 6. `loss`: training and validation loss per epoch of P0, P1, and P1P at one refit and seed, with the
@@ -24,7 +24,7 @@ appears with a calendar date.
 7. `lag_patterns`: the share of shifted rows with each lag pattern, persistent steps beside
    temporary shifts, from the record in P1's stage-3 history.
 
-    python e00759_charts.py [--out-dir DIR]
+    python e00759_charts.py [--out-dir DIR] [--check-sizes]
 """
 
 import argparse
@@ -62,7 +62,6 @@ ARM_LIGHT: Final[dict[str, str]] = {
 ARMS: Final[tuple[str, ...]] = ("P0", "P1", "P1P")
 EXAMPLE_ORIGINS: Final[tuple[tuple[str, str], ...]] = (("winter", "2026-02"), ("summer", "2026-06"))
 """Season and the development refit whose month holds the example origin (day 10)."""
-"""A winter refit (valid times in February 2026)."""
 EXAMPLE_ORIGIN_DAY: Final[int] = 10
 LOSS_REFIT: Final[str] = paths.GATE_REFIT
 LOSS_SEED: Final[int] = 0
@@ -437,7 +436,7 @@ def largest_level_change(
         series[end:] = np.nan
     stop = len(series) if end is None else min(end, len(series))
     best, size = -1, 0.0
-    for k in range(max(lo, width), min(hi, stop - width), DAY_SLOTS):
+    for k in range(max(lo, width), min(hi, stop - width + 1), DAY_SLOTS):
         before, after = series[k - width : k], series[k : k + width]
         if np.isfinite(before).sum() < width // 2 or np.isfinite(after).sum() < width // 2:
             continue
