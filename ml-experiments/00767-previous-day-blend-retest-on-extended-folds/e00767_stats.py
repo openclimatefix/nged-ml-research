@@ -1,9 +1,10 @@
 """Experiment 767: the contrasts, intervals, and tables from the per-month sums (CPU).
 
 Reads `month_band_sums.parquet` (written by `e00767_run.py`) and prints and stores the counted
-contrast D1 and every reported measure. The interval of a contrast is the 95% percentile interval
-of a month-block bootstrap: months are resampled with replacement, and each resample's difference
-is the sum of the per-row differences over the sum of the row counts.
+contrast D1 and every reported measure. The interval of a contrast is the estimate plus or minus t
+(blocks - 1 degrees of freedom) times the standard deviation of a month-block bootstrap times
+sqrt(blocks / (blocks - 1)); the plain percentile interval is stored beside it. Each resample's
+difference is the sum of the per-row differences over the sum of the row counts.
 
 Usage: python e00767_stats.py [--folder DIR]
 """
@@ -112,7 +113,7 @@ def contrast_row(
 
 
 GAP_MONTHS: Final[tuple[str, ...]] = ("2025-08", "2025-09")
-"""Months in which series 28 has under 65% of its half-hours (a gap in the readings; post hoc)."""
+"""Months with a gap in series 28's readings (under 66% of window rows; post hoc)."""
 EXPECTED_MONTHS: Final[tuple[str, ...]] = (
     "2024-12", "2025-01", "2025-02", "2025-03", "2025-04", "2025-05", "2025-06", "2025-07",
     "2025-08", "2025-09", "2025-10", "2025-11", "2025-12", "2026-01", "2026-02", "2026-03",

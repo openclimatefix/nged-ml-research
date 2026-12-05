@@ -3,7 +3,7 @@ id: "00767"
 slug: previous-day-blend-retest-on-extended-folds
 title: >-
   Does averaging each grid supply point forecast with the previous day's forecast lower the CRPS at
-  lead days 7 to 13 on 19 months that the first test did not use?
+  lead days 7 to 13 on 19 monthly forecast sets of a later refit?
 theme: production-reference-and-best-guess
 also_relevant_to:
   - lagged-power-and-error-correction
@@ -90,13 +90,14 @@ lessons: >-
   -0.049 (-0.131 to +0.033), which is why experiment 762 could not see it. The blend lowers the
   median absolute change of the q50 between consecutive issues by 39% at series 28 and 31% at series
   27 at lead days 7 to 13. The fitted weight reaches the grid limit of 0.5 at lead days 8 to 13 in
-  many months, so the grid may be too short. The median forecast does not improve in step with CRPS:
-  its mean absolute error falls by only 0.5% at series 28.
+  many months, so the grid may be too short. The median's mean absolute error falls in step with the
+  CRPS (0.5% at series 28).
 take_home_message: >-
   Averaging each grid supply point forecast with the previous day's forecast lowers the score by
   0.03 to 0.06 points of capacity at lead days 7 to 13 (about 0.5% at series 28, the larger of the
   two) and makes the forecast change less from one issue to the next. The gain showed in 16 of 19
-  months at both series, so experiment 762's "no gain" came from too few months. The formal verdict
+  months at both series, so experiment 762's 7 months were too few to show it, or were a weaker
+  stretch. The formal verdict
   is invalid because a pre-registered row-count gate failed on a gap in series 28's readings; that
   gate, not the blend, needs revising before a port is decided.
 production_status: not-for-production
@@ -138,17 +139,20 @@ keeps back.
 delivery quantiles, in points of effective capacity (a score of 13 means an error of about 13% of
 capacity; lower is better). At series 28 the blend scores 12.967 against 13.030 for arm R, a change
 of -0.063 (95% interval -0.097 to -0.030). That reading is "gain" under the plan's rule (interval
-below 0 and the point at most -0.05). At series 27 the change is -0.029 (-0.047 to -0.010), "small
+below 0 and the point at most -0.05), but the gain is not firmly above the 0.05 threshold: 80% of
+the bootstrap resamples lie below -0.05, and the gain is between about 0.03 and 0.10 points. At
+series 27 the change is -0.029 (-0.047 to -0.010), "small
 gain" and not counted.
 
 **The pre-registered verdict is `invalid`, and the later reading is a post hoc one.** The plan said
-that a run fails if at least 90% of a series-month's window rows do not hold a cleaned reading.
+that a run fails unless at least 90% of each series-month's window rows hold a cleaned reading.
 Series 28 holds only 35% of its rows in 2025-08 and 65% in 2025-09, because the cleaned readings
 have a gap (849 and 603 half-hours present in the two months, against about 1,450). The gate
 therefore fails, and the plan maps a failed gate to `invalid`. The blend and the gate are
 unrelated: the gap is in the readings of experiment 760's truth table, and the blend is the same in
 every month. Leaving out the two months, which is a post hoc choice, gives -0.061 (-0.097 to -0.026)
-at series 28 over 17 months. This experiment does not pass its own gate.
+at series 28 over 17 months. Series 27 has no gap, so the same split is not like for like there.
+This experiment does not pass its own gate.
 
 ## Results
 
@@ -162,7 +166,8 @@ of 19 months at series 28 and in 16 of 19 at series 27. The largest gain is in 2
 
 **Figure 2: the gain shows from about lead day 8, and a single lead day has a wide interval.** The
 blend equals arm R before lead day 3 by construction, and changes the score by less than its
-interval at lead days 3 to 7.
+interval at lead days 3 to 7. At series 28 the blend is worse at lead day 7 itself (+0.024) and
+better at lead days 8 to 13 (-0.081, -0.120, -0.015, -0.064, -0.126, and -0.060).
 
 | Series | Lead band | Arm R CRPS | Blend CRPS | Blend minus arm R (95% interval) |
 |---|---|---|---|---|
@@ -185,7 +190,7 @@ days 7 to 13 on rows that have a previous-day partner.
 |---|---|---|---|---|
 | All 19 | -0.063 (-0.097 to -0.030) | 16 of 19 | -0.029 (-0.047 to -0.010) | 16 of 19 |
 | The 7 that experiment 762 scored (2025-12 to 2026-06) | -0.049 (-0.131 to +0.033) | 5 of 7 | -0.030 (-0.068 to +0.008) | 6 of 7 |
-| The 12 it did not score (2024-12 to 2025-11) | -0.072 (-0.108 to -0.035) | 11 of 12 | -0.028 (-0.052 to -0.004) | 10 of 12 |
+| The 12 it did not score (2024-12 to 2025-11; 2025-11 was its warm-up month) | -0.072 (-0.108 to -0.035) | 11 of 12 | -0.028 (-0.052 to -0.004) | 10 of 12 |
 | 17, without 2025-08 and 2025-09 (post hoc) | -0.061 (-0.097 to -0.026) | 15 of 17 | -0.025 (-0.040 to -0.009) | 15 of 17 |
 
 **Table 2: the same contrast over subsets of months.** The 7-month rows use a different arm R
@@ -195,7 +200,9 @@ numbers (-0.025 on its 7 development months).
 ![Fitted weight on the previous day's forecast](blend_weights.svg)
 
 **Figure 3: the fitted weight is small before lead day 7 and often reaches the grid limit of 0.5
-later.** The weight is fitted on earlier months only, so the first month has `u = 0`.
+later.** Of the weights fitted for lead days 3 to 13, 29% sit at 0.5; at series 28 that is 79% of
+months at lead day 8, 100% at day 9, 84% at day 11, and 74% at day 12. The weight is fitted on
+earlier months only, so the first month has `u = 0`.
 
 ![Median change between consecutive issues](issue_to_issue_change.svg)
 
@@ -251,6 +258,12 @@ avoidable-curtailment cost is computed, because the series are demand at grid su
   138 in 2025-03, 1,150 in 2025-04, 13,624 in 2025-08, 7,040 in 2025-09, and 14 in 2026-03; series
   27 loses 12 in 2025-06, 2 in 2025-07, and 14 in 2026-03. Each count is an origin and valid-time
   pair, so one missing half-hour appears in up to 14 windows.
+- **Fold 2026-06 is truncated:** the cut at 2026-07-01 leaves 6,184 D1 rows in that fold, with lead
+  day 13 at 424 rows against 1,080 at lead day 7. Leaving the fold out gives -0.066 at series 28.
+- **Cleaning:** 15 isolated readings of 0.0002 to 0.008 of capacity survive inside series 28's
+  outage (2025-08-18 to 2025-09-18). They affect 93 D1 rows and move the series 28 contrast by under
+  0.0001. They suggest that the `substation_zero` rule misses near-zero readings, which experiment
+  760's truth build could check.
 - **Unproven:** the post hoc reading rests on a gate that failed. Nothing here shows that the gain
   holds on the origin months 2026-07 to 2026-11, which experiment 760 scores once.
 
@@ -315,7 +328,8 @@ avoidable-curtailment cost is computed, because the series are demand at grid su
   (contrasts, intervals, subsets, the median change, and the verdict).
 - `e00767_figures.py`: draws the SVG figures of this page. `e00767_checks.py`: the median-minus-mean
   check.
-- `data/ml-experiments/00760-gsp-extended-folds-arm-r-family/arm_R/work/gsp/seed_preds13/K_LG35_B1/`:
+-
+  `data/ml-experiments/00760-gsp-extended-folds-arm-r-family/arm_R/work/gsp/seed_preds13/K_LG35_B1/`:
   read only (`{month}_s{seed}.parquet`, origin months 2024-11 to 2026-06; `time_series_id`,
   `power_fcst_init_time`, `valid_time`, 13 quantile columns, and `mean`). The files of experiment
   760's sealed months were not opened.
