@@ -160,6 +160,23 @@ rule, and a time-trend placebo.
 A timing slice reads folds 2025-02 to 2025-06 against
 2024-11 to 2025-01 around the 2025-01-30 step.
 
+## Development verdict
+
+**The development verdict is inconclusive: neither capacity-aware arm beat its placebo.** The
+verdict covers the 20 development folds, 2024-11 to 2026-06, and was committed before the sealed
+block (folds 2026-07 to 2026-11) was scored. CRPS is in points of effective capacity, and a
+negative contrast means the capacity-aware arm is better.
+
+| Contrast | Series 28 (Bicker Fen) | Series 27 (Walpole) |
+|---|---|---|
+| Q1: Ca minus Ta (capacity input against time-trend placebo) | -0.043 (-0.251 to +0.165) | +0.269 (-0.099 to +0.636) |
+| Q2: Cb minus Tb (ratio correction against its placebo) | -0.002 (-0.030 to +0.026) | -0.001 (-0.008 to +0.006) |
+| G_Ca: Ca minus RL (gap to the control) | +0.050 (-0.180 to +0.280) | +0.476 (-0.177 to +1.129) |
+| G_Cb: Cb minus RL (gap to the control) | -0.047 (-0.116 to +0.022) | +0.017 (-0.036 to +0.069) |
+
+Every interval spans zero, so no arm met the improvement rule (the placebo contrast supported and
+G at or below -0.05). The as-of capacity arm Cd and its fetch therefore stay unrun.
+
 ## Method and Files
 
 To be written with the results.
