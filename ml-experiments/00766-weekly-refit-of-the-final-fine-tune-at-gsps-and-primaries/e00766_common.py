@@ -43,6 +43,11 @@ MarkerType = Literal[
     "code_review", "smoke_review", "gate_review", "primary_review", "fixed_code_review",
     "results_review",
 ]  # fmt: skip
+MARKER_CHAIN: Final[tuple[str, ...]] = (
+    "code_review", "smoke_review", "gate_review", "primary_review", "fixed_code_review",
+    "results_review",
+)  # fmt: skip
+"""The review markers in the order they are written; a phase accepts its marker or any later one."""
 ArmType = Literal["W", "P"]
 
 NAME: Final[str] = "00766-weekly-refit-of-the-final-fine-tune-at-gsps-and-primaries"
@@ -64,6 +69,12 @@ E760_SHA: Final[str] = "2e44b764fbe0df7b6a4e79404de462c10b64de59"
 """Experiment 760's code commit (branch `e11-gsp-extended-folds`)."""
 E759_SHA: Final[str] = "26fceafe0670260f26aefdf312116ecb3b2f9e88"
 """Experiment 759's code commit (branch `experiment-759-primary-level-following`)."""
+E759_FILES: Final[tuple[str, ...]] = (
+    "e00759_k1.py", "e00759_train.py", "e00759_common.py", "e00759_level.py", "e00759_bankp.py",
+)  # fmt: skip
+"""The files of experiment 759 that this experiment runs or imports; the pin covers only these."""
+E760_FILES: Final[tuple[str, ...]] = ("e00760_fit.py", "e00760_common.py")
+"""The files of experiment 760 that this experiment imports; the pin covers only these."""
 E760_WORKTREE: Final[Path] = REPO_DIR.parent / "bridge-cse_01VHhfgx8nDq3nFgMahTA8pw"
 E759_WORKTREE: Final[Path] = REPO_DIR.parent / "bridge-cse_01VHhfh1Hfr4zNakZHZbQjb5"
 E760_FOLDER: Final[Path] = E760_WORKTREE / "ml-experiments" / E760_NAME
@@ -108,6 +119,8 @@ GSP_SEEDS: Final[tuple[int, ...]] = tuple(range(10))
 GSP_PLACEBO_SEEDS: Final[tuple[int, ...]] = tuple(range(5))
 """The seeds of the GSP placebo if the plan's cut order drops it to 5 seeds."""
 GSP_SMOKE_FOLD: Final[str] = "2025-03"
+GSP_SMOKE_P_DAY: Final[int] = 7
+"""The smoke run fits arm P at this one cut-off day only."""
 GSP_SMOKE_SEEDS: Final[tuple[int, ...]] = (0, 9)
 GSP_L5_FOLDS: Final[tuple[str, ...]] = ("2024-11", "2026-04")
 GSP_L5_SEEDS: Final[tuple[int, ...]] = (0, 9)
@@ -415,40 +428,78 @@ def run_guarded(*, phase: str, arm: str, main: Callable[[], None]) -> int:
 # --- dependency pins ----------------------------------------------------------------------------
 
 
-def _git(*, folder: Path, args: list[str]) -> tuple[int, str]:
-    """Run git in `folder` and return the exit code and the standard output."""
-    done = subprocess.run(
-        ["git", "-C", str(folder), *args], capture_output=True, text=True, check=False
-    )
-    return done.returncode, done.stdout.strip()
+def _git_bytes(*, folder: Path, args: list[str]) -> tuple[int, bytes]:
+    """Run git in `folder` and return the exit code and the raw standard output."""
+    done = subprocess.run(["git", "-C", str(folder), *args], capture_output=True, check=False)
+    return done.returncode, done.stdout
+
+
+def _dependency_files() -> list[tuple[str, Path, str, Path, str]]:
+    """Return (key, worktree, SHA, folder, file name) of every pinned file of 759 and 760."""
+    return [
+        (f"e{label}/{name}", worktree, sha, folder, name)
+        for label, worktree, folder, sha, names in (
+            ("760", E760_WORKTREE, E760_FOLDER, E760_SHA, E760_FILES),
+            ("759", E759_WORKTREE, E759_FOLDER, E759_SHA, E759_FILES),
+        )
+        for name in names
+    ]
+
+
+def dependency_hashes() -> dict[str, str]:
+    """Return the SHA-256 of each pinned file of 759 and 760 as the working file is now.
+
+    A file that does not exist is left out, so a marker body then differs from every real one.
+    """
+    out = {}
+    for key, _worktree, _sha, folder, name in _dependency_files():
+        if (folder / name).is_file():
+            out[key] = hashlib.sha256((folder / name).read_bytes()).hexdigest()
+    return dict(sorted(out.items()))
 
 
 def dependency_problems() -> list[str]:
-    """Return why experiment 759's or 760's code is not the pinned commit (empty when it is).
+    """Return why a pinned file of experiment 759 or 760 differs from the pinned commit's content.
 
-    A pin holds when the worktree's HEAD equals the recorded SHA and its experiment folder has no
-    uncommitted change. The scripts refuse to run otherwise (exit 7).
+    The pin holds a file when the SHA-256 of the working file equals the SHA-256 of
+    `git show <pinned commit>:<path>`. The worktree's HEAD and every other file are ignored.
     """
     problems = []
-    for label, worktree, folder, sha in (
-        ("760", E760_WORKTREE, E760_FOLDER, E760_SHA),
-        ("759", E759_WORKTREE, E759_FOLDER, E759_SHA),
-    ):
-        if not folder.is_dir():
-            problems.append(f"experiment {label}'s folder {folder} does not exist")
+    for key, worktree, sha, folder, name in _dependency_files():
+        if not (folder / name).is_file():
+            problems.append(f"{key}: the file {folder / name} does not exist")
             continue
-        code, head = _git(folder=worktree, args=["rev-parse", "HEAD"])
-        if code != 0 or head != sha:
-            problems.append(f"experiment {label} is at {head or 'no commit'}, not the pinned {sha}")
-        code, dirty = _git(folder=worktree, args=["status", "--porcelain", "--", str(folder)])
-        if code != 0 or dirty:
-            problems.append(f"experiment {label}'s folder has uncommitted changes: {dirty[:200]}")
+        relative = (folder / name).relative_to(worktree).as_posix()
+        code, blob = _git_bytes(folder=worktree, args=["show", f"{sha}:{relative}"])
+        if code != 0:
+            problems.append(f"{key}: git cannot show {sha}:{relative}")
+        elif (
+            hashlib.sha256(blob).hexdigest()
+            != hashlib.sha256((folder / name).read_bytes()).hexdigest()
+        ):
+            problems.append(f"{key}: the working file differs from the pinned commit {sha[:9]}")
+    return problems
+
+
+def unlisted_module_problems() -> list[str]:
+    """Return the loaded modules under 759's or 760's folder that the pin does not list."""
+    listed = {Path(n).stem for n in (*E759_FILES, *E760_FILES)}
+    problems = []
+    for name, module in sorted(sys.modules.items()):
+        file = getattr(module, "__file__", None)
+        if not file:
+            continue
+        path = Path(file).resolve()
+        if any(path.is_relative_to(folder.resolve()) for folder in (E759_FOLDER, E760_FOLDER)) and (
+            path.stem not in listed
+        ):
+            problems.append(f"module {name} ({path}) is loaded from a pinned folder but not pinned")
     return problems
 
 
 def require_dependencies() -> None:
-    """Raise `DependencyError` unless 759 and 760 are the pinned commits and unchanged."""
-    problems = dependency_problems()
+    """Raise `DependencyError` unless every pinned file is as pinned and no unpinned module loaded."""
+    problems = [*dependency_problems(), *unlisted_module_problems()]
     if problems:
         msg = "; ".join(problems)
         raise DependencyError(msg)
@@ -466,29 +517,15 @@ def script_hashes() -> dict[str, str]:
 
 
 def marker_body() -> dict[str, Any]:
-    """Return the review-marker body: this folder's hashes and the two dependency pins."""
+    """Return the review-marker body: this folder's hashes and the hashes of the pinned files."""
     return {
         "scripts": script_hashes(),
-        "dependencies": {E760_NUMBER: E760_SHA, E759_NUMBER: E759_SHA},
+        "dependencies": dependency_hashes(),
     }
 
 
-def require_marker(*, marker: MarkerType, script: str, reviews: Path | None = None) -> None:
-    """Refuse to continue unless the marker exists and records every script as it is now.
-
-    Args:
-        marker: The marker's name, one marker per phase group.
-        script: The script's key, such as `e766/e00766_gsp.py`.
-        reviews: The folder of the markers; defaults to the real data folder's `reviews/`.
-
-    Raises:
-        MarkerError: If the marker is missing, a recorded hash differs, or `script` is not recorded.
-        DependencyError: If a dependency differs from its pin.
-    """
-    path = (reviews or reviews_dir()) / f"{marker}.json"
-    if not path.exists():
-        msg = f"review marker {path} is missing; this phase waits for its review"
-        raise MarkerError(msg)
+def _check_marker(*, path: Path, script: str) -> int:
+    """Raise unless the marker file at `path` records every script as it is now; return the count."""
     body = json.loads(path.read_text())
     recorded: dict[str, str] = body["scripts"]
     now = script_hashes()
@@ -499,11 +536,42 @@ def require_marker(*, marker: MarkerType, script: str, reviews: Path | None = No
     if script not in recorded:
         msg = f"{script} is not among the scripts the review in {path} recorded"
         raise MarkerError(msg)
-    if body.get("dependencies") != marker_body()["dependencies"]:
-        msg = f"the dependency pins in {path} differ from this code's pins"
+    if body.get("dependencies") != dependency_hashes():
+        msg = f"the pinned-file hashes in {path} differ from the pinned files now"
         raise DependencyError(msg)
-    require_dependencies()
-    print(f"review marker {marker} found; {len(recorded)} script hashes match", flush=True)
+    return len(recorded)
+
+
+def require_marker(*, marker: MarkerType, script: str, reviews: Path | None = None) -> None:
+    """Refuse to continue unless the marker, or a later marker of the chain, records every script.
+
+    Args:
+        marker: The marker's name; a marker later in `MARKER_CHAIN` also satisfies the phase.
+        script: The script's key, such as `e766/e00766_gsp.py`.
+        reviews: The folder of the markers; defaults to the real data folder's `reviews/`.
+
+    Raises:
+        MarkerError: If no marker from `marker` on exists, or each one that exists is stale.
+        DependencyError: If the pinned files differ from the pin or from a marker's record.
+    """
+    folder = reviews or reviews_dir()
+    candidates = [folder / f"{name}.json" for name in MARKER_CHAIN[MARKER_CHAIN.index(marker) :]]
+    errors: list[Exception] = []
+    for path in candidates:
+        if not path.exists():
+            continue
+        try:
+            count = _check_marker(path=path, script=script)
+        except (MarkerError, DependencyError) as error:
+            errors.append(error)
+            continue
+        require_dependencies()
+        print(f"review marker {path.stem} found; {count} script hashes match", flush=True)
+        return
+    if errors:
+        raise errors[0]
+    msg = f"review marker {candidates[0]} (or a later one) is missing; this phase waits for its review"
+    raise MarkerError(msg)
 
 
 # --- time log -----------------------------------------------------------------------------------

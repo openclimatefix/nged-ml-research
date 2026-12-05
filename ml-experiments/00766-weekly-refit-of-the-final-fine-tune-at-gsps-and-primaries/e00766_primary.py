@@ -406,12 +406,18 @@ def model_file_of(*, e: Any, env: dict[str, str]) -> Any:
 
 
 def readout_dir(*, env: dict[str, str]) -> Path:
-    """Return the folder that this run's 13-level read-outs go in (the folder the scorer reads)."""
-    return mine.primary_readout_dir(
+    """Return the folder that this run's 13-level read-outs go in (the folder the scorer reads).
+
+    A smoke run reads validation rows, so its folder gets the suffix `_val`.
+    """
+    folder = mine.primary_readout_dir(
         arm=env["arm"],  # ty: ignore[invalid-argument-type]
         refit=env["refit"],
         gate=env["gate"] or None,
     )
+    if env.get("smoke") and not env["gate"]:
+        return folder.with_name(f"{folder.name}_val")
+    return folder
 
 
 def cmd_readout(*, e: Any, env: dict[str, str], seeds: list[int], device: str) -> None:
@@ -585,6 +591,7 @@ def run(*, args: argparse.Namespace) -> None:
         *seeds,
     ]
     runpy.run_path(str(script), run_name="__main__")
+    mine.require_dependencies()  # a module that the k1 script imported must be pinned too
 
 
 def main() -> None:

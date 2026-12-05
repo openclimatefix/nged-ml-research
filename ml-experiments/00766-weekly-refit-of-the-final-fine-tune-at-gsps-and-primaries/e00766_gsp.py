@@ -301,6 +301,8 @@ def cmd_fit(*, s: Setup, args: argparse.Namespace) -> None:
         f740.STATE["month"] = f"{month}_d{day}"
 
     only = [mine.L4_DAY] if args.gate and args.gate.startswith("l4") else None
+    if args.smoke and args.arm == "P" and not args.gate:
+        only = [mine.GSP_SMOKE_P_DAY]
     for month in args.months:
         started = datetime.now(tz=UTC)
         record = weekly.fit_month(
@@ -345,8 +347,19 @@ def cmd_readout(*, s: Setup, args: argparse.Namespace) -> None:
 def cmd_origin_test(*, s: Setup, args: argparse.Namespace) -> None:
     """Run experiment 740's origin-time weather test on the fold's test rows (look-ahead rule L3)."""
     month = args.months[0] if len(args.months) == 1 else ""
-    with s.f760.test_matrices(root=Path(os.environ["E00669_ROOT"]), month=month):
-        s.f740.origin_test(f669=s.f669)
+    try:
+        with s.f760.test_matrices(root=Path(os.environ["E00669_ROOT"]), month=month):
+            s.f740.origin_test(f669=s.f669)
+    except Exception as error:
+        record = {"passed": False, "month": month, "error": repr(error)[:500]}
+        mine.atomic_json(obj=record, path=origin_record(month=month))
+        raise
+    mine.atomic_json(obj={"passed": True, "month": month}, path=origin_record(month=month))
+
+
+def origin_record(*, month: str) -> Path:
+    """Return the record that says whether the origin-time weather test passed for a fold."""
+    return mine.experiment_root() / "checks" / f"origin_test_gsp_{month}.json"
 
 
 def cmd_assemble(*, args: argparse.Namespace) -> None:

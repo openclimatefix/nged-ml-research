@@ -53,7 +53,8 @@ def committed_record() -> Path:
 def missing_sealed_forecasts() -> list[Path]:
     """Return the sealed-block forecast files that phase PSF should have written and did not."""
     wanted = [
-        score.gsp_folder(arm="W", rows="test") / f"{month}_s{seed}.parquet"
+        score.gsp_folder(arm=arm, rows="test") / f"{month}_s{seed}.parquet"
+        for arm in ("W", "M")
         for month in mine.GSP_SEALED_FOLDS
         for seed in mine.GSP_SEEDS
     ]
@@ -66,8 +67,36 @@ def missing_sealed_forecasts() -> list[Path]:
     return [path for path in wanted if not path.exists()]
 
 
+def sealed_checks() -> list[str]:
+    """Return the check records of the sealed block that PSF writes: scans and origin tests."""
+    return [
+        "scan_gsp_W_sealed",
+        "scan_primary_W_sealed",
+        *(f"origin_test_gsp_{month}" for month in mine.GSP_SEALED_FOLDS),
+        *(f"origin_test_primary_{refit}" for refit in mine.PRIMARY_SEALED_REFITS),
+    ]
+
+
+def unpassed_sealed_checks() -> list[str]:
+    """Return the sealed-block check records that are missing or did not pass."""
+    folder = mine.experiment_root() / "checks"
+    bad = []
+    for name in sealed_checks():
+        path = folder / f"{name}.json"
+        if not path.exists() or not json.loads(path.read_text()).get("passed"):
+            bad.append(name)
+    return bad
+
+
 def check_may_score() -> None:
-    """Raise `SealedRefusedError` unless the development verdict is committed and 760 scored first."""
+    """Raise `SealedRefusedError` unless the development verdict is committed and 760 scored first.
+
+    It also refuses once `scores/sealed/sealed.json` exists, because the sealed block is scored once.
+    """
+    done = mine.experiment_root() / "scores" / "sealed" / "sealed.json"
+    if done.exists():
+        msg = f"{done} exists: the sealed block is scored once and is never rescored"
+        raise SealedRefusedError(msg)
     if not verdict_path().exists():
         msg = f"{verdict_path()} is missing: the development verdict comes first"
         raise SealedRefusedError(msg)
@@ -99,6 +128,12 @@ def check_may_score() -> None:
     missing = missing_sealed_forecasts()
     if missing:
         msg = f"{len(missing)} sealed forecast files are missing, such as {missing[0]}; run phase PSF first"
+        raise SealedRefusedError(msg)
+    unpassed = unpassed_sealed_checks()
+    if unpassed:
+        msg = (
+            f"the sealed block's origin tests and scans are missing or failed: {unpassed}; run PSF"
+        )
         raise SealedRefusedError(msg)
     if not mine.E760_SEALED_MARKER.exists():
         msg = f"{mine.E760_SEALED_MARKER} is missing: experiment 760 scores its sealed block first"

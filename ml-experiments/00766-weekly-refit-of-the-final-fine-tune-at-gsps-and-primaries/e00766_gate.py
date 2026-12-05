@@ -196,16 +196,21 @@ def scan_fit_logs(*, logs: list[tuple[Path, dict[str, Any]]], embargo_days: int,
     return problems
 
 
-def scan_forecast_files(*, folder: Path, refit: str | None = None) -> tuple[list[str], int]:
+def scan_forecast_files(
+    *, folder: Path, refit: str | None = None, months: tuple[str, ...] | None = None
+) -> tuple[list[str], int]:
     """Return the L2 problems and the number of rows of every assembled forecast file in `folder`.
 
-    With `refit`, only that refit's files (`<refit>_s<seed>.parquet`) are scanned.
+    With `refit`, only that refit's files (`<refit>_s<seed>.parquet`) are scanned. With `months`,
+    only the files of those months are scanned.
     """
     problems = []
     n_rows = 0
     pattern = f"{refit}_s*.parquet" if refit else "*.parquet"
     for path in sorted(folder.glob(pattern)):
         month = path.name.split("_s")[0]
+        if months is not None and month not in months:
+            continue
         frame = pl.read_parquet(path, columns=["power_fcst_init_time", "fit_day"])
         n_rows += frame.height
         bad = mine.forecasting_fit_problems(
@@ -239,28 +244,36 @@ def scan_summaries(*, months: tuple[str, ...], summary_dir: Path) -> list[str]:
     return problems
 
 
-def scan_gsp(*, arm: mine.ArmType) -> None:
-    """Scan one GSP arm's fit logs (L1), assembled forecasts (L2), and ENS summaries (L3)."""
+def scan_gsp(*, arm: mine.ArmType, sealed: bool = False) -> None:
+    """Scan one GSP arm's fit logs (L1), assembled forecasts (L2), and ENS summaries (L3).
+
+    With `sealed`, the scan covers the sealed folds and writes `scan_gsp_<arm>_sealed`.
+    """
     import e00760_common as m760  # ty: ignore[unresolved-import]
 
+    folds = mine.GSP_SEALED_FOLDS if sealed else mine.GSP_DEV_FOLDS
     work = gsp_work(arm=arm)
     control_logs = {
         f"{m}_s{s}": json.loads(
             (mine.E760_CONTROL_WORK / "logs" / TAG / f"{m}_d0_s{s}.json").read_text()
         )
-        for m in mine.GSP_DEV_FOLDS
+        for m in folds
         for s in range(10)
         if (mine.E760_CONTROL_WORK / "logs" / TAG / f"{m}_d0_s{s}.json").exists()
     }
-    logs = read_json_logs(folder=work / "logs" / TAG)
+    logs = [
+        entry
+        for month in folds
+        for entry in read_json_logs(folder=work / "logs" / TAG, month=month)
+    ]
     problems = scan_fit_logs(
         logs=logs, embargo_days=mine.GSP_EMBARGO_DAYS, arm=arm, control_logs=control_logs
     )
-    l2, n_rows = scan_forecast_files(folder=work / "seed_preds13_weekly" / TAG)
-    l3 = scan_summaries(months=mine.GSP_DEV_FOLDS, summary_dir=m760.INPUTS / "ens_summary_nodes")
+    l2, n_rows = scan_forecast_files(folder=work / "seed_preds13_weekly" / TAG, months=folds)
+    l3 = scan_summaries(months=folds, summary_dir=m760.INPUTS / "ens_summary_nodes")
     problems += l2 + l3
     write_check(
-        name=f"scan_gsp_{arm}",
+        name=f"scan_gsp_{arm}{'_sealed' if sealed else ''}",
         body={
             "passed": not problems, "fit_logs": len(logs), "forecast_rows": n_rows,
             "problems": problems[:50], "n_problems": len(problems),
@@ -355,14 +368,19 @@ def l4_primary() -> None:
     )  # fmt: skip
 
 
-def scan_primary(*, arm: mine.ArmType) -> None:
-    """Scan one Primary arm's fit logs (L1) and forecast files (L2) over the development refits."""
+def scan_primary(*, arm: mine.ArmType, sealed: bool = False) -> None:
+    """Scan one Primary arm's fit logs (L1) and forecast files (L2) over the development refits.
+
+    With `sealed`, the scan covers the sealed refit and writes `scan_primary_<arm>_sealed`.
+    """
     problems, n_logs, n_rows = [], 0, 0
-    for refit in mine.PRIMARY_DEV_REFITS:
+    for refit in mine.PRIMARY_SEALED_REFITS if sealed else mine.PRIMARY_DEV_REFITS:
         run = primary_run(arm=arm, refit=refit)
-        control = {
-            f"{refit}_s{s}": primary_control_log(refit=refit, seed=s) for s in mine.PRIMARY_SEEDS
-        }
+        control = (
+            {f"{refit}_s{s}": primary_control_log(refit=refit, seed=s) for s in mine.PRIMARY_SEEDS}
+            if arm == "P"
+            else {}
+        )
         logs = read_json_logs(folder=primary_work(run=run) / "logs" / mine.PRIMARY_TAG, month=refit)
         n_logs += len(logs)
         problems += scan_fit_logs(
@@ -374,7 +392,7 @@ def scan_primary(*, arm: mine.ArmType) -> None:
         problems += l2
         n_rows += rows
     write_check(
-        name=f"scan_primary_{arm}",
+        name=f"scan_primary_{arm}{'_sealed' if sealed else ''}",
         body={
             "passed": not problems, "fit_logs": n_logs, "forecast_rows": n_rows,
             "problems": problems[:50], "n_problems": len(problems),
@@ -386,7 +404,8 @@ def status() -> None:
     """Print which gate records exist and whether they passed."""
     folder = mine.experiment_root() / "checks"
     for name in ("gate_l5_gsp", "gate_l4_gsp", "gate_l5_primary", "gate_l4_primary",
-                 "scan_gsp_W", "scan_gsp_P", "scan_primary_W", "scan_primary_P"):  # fmt: skip
+                 "scan_gsp_W", "scan_gsp_P", "scan_primary_W", "scan_primary_P",
+                 "scan_gsp_W_sealed", "scan_primary_W_sealed"):  # fmt: skip
         path = folder / f"{name}.json"
         state = (
             "missing"
@@ -401,12 +420,16 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=COMMANDS)
     parser.add_argument("--arm", choices=("W", "P"), default="W")
+    parser.add_argument("--sealed", action="store_true", help="scan the sealed block (arm W only)")
     args = parser.parse_args()
+    if args.sealed and (not args.command.startswith("scan") or args.arm != "W"):
+        parser.error("--sealed is for scan-gsp and scan-primary with arm W")
     marker = "fixed_code_review" if args.command.startswith("scan") else "smoke_review"
     mine.require_marker(marker=marker, script="e766/e00766_gate.py")
     actions = {
         "l5-gsp": l5_gsp, "l4-gsp": l4_gsp, "l5-primary": l5_primary, "l4-primary": l4_primary,
-        "scan-gsp": lambda: scan_gsp(arm=args.arm), "scan-primary": lambda: scan_primary(arm=args.arm),
+        "scan-gsp": lambda: scan_gsp(arm=args.arm, sealed=args.sealed),
+        "scan-primary": lambda: scan_primary(arm=args.arm, sealed=args.sealed),
         "status": status,
     }  # fmt: skip
     raise SystemExit(

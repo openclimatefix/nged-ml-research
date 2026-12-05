@@ -5,7 +5,8 @@
 # marker, 6 missing control files, 7 a dependency not at its pin, 75 or 76 no GPU reading or too
 # little free GPU memory). A step whose output files exist is skipped by the script it runs, so a
 # rerun resumes. Do not merge or rebase the branch between phases: the markers hash every script, so
-# a change stops the chain with 5.
+# a change stops the chain with 5. A phase also accepts any marker later in the chain than the one
+# it names (code, smoke, gate, primary, fixed_code, results).
 #
 # usage: run_phases.sh [--dry-run] PHASE
 #   P0  import checks (CPU)                                       code_review
@@ -19,8 +20,8 @@
 #   P7  Primaries: arm P                                           primary_review
 #   P8  scans (L1 to L3) and development scores, report            fixed_code_review
 #   P9  figures                                                    results_review
-#   PSF the sealed block's fits, read-outs, and assembly            gate_review, primary_review
-#   PS  the sealed block's scores, once, after the development verdict is committed
+#   PSF the sealed block's fits, read-outs, assembly, origin tests, and scans   fixed_code_review
+#   PS  the sealed block's scores, once, after the development verdict is committed  fixed_code_review
 # --dry-run prints each step and runs none.
 set -u
 D="$(cd "$(dirname "$0")" && pwd)"
@@ -85,7 +86,7 @@ case $PHASE_NAME in
     gsp code_review gpu smoke_gsp_read_W readout --arm W --months $GSP_SMOKE --rows validation
     gsp code_review cpu smoke_gsp_assemble assemble --arm W --months $GSP_SMOKE --rows validation
     gsp code_review cpu smoke_gsp_origin origin-test --arm W --months $GSP_SMOKE
-    gsp code_review gpu smoke_gsp_fit_P fit --arm P --months $GSP_SMOKE --rows validation
+    gsp code_review gpu smoke_gsp_fit_P fit --arm P --months $GSP_SMOKE --rows validation  # one cut-off, day 7
     pri code_review gpu smoke_primary_control13 control13 --refit $PRI_SMOKE
     pri code_review gpu smoke_primary_fit_W fit --arm W --refit $PRI_SMOKE --seeds 0
     pri code_review gpu smoke_primary_read_W readout --arm W --refit $PRI_SMOKE --seeds 0
@@ -148,15 +149,19 @@ case $PHASE_NAME in
       exit 6
     fi
     for m in $(load months sealed); do
-      gsp gate_review gpu "gsp_fit_W_$m" fit --arm W --months "$m"
-      gsp gate_review gpu "gsp_read_W_$m" readout --arm W --months "$m"
-      gsp gate_review cpu "gsp_assemble_W_$m" assemble --arm W --months "$m"
+      gsp fixed_code_review gpu "gsp_fit_W_$m" fit --arm W --months "$m"
+      gsp fixed_code_review gpu "gsp_read_W_$m" readout --arm W --months "$m"
+      gsp fixed_code_review cpu "gsp_assemble_W_$m" assemble --arm W --months "$m"
+      gsp fixed_code_review cpu "gsp_origin_$m" origin-test --arm W --months "$m"
     done
     for m in $(load refits sealed); do
-      pri smoke_review gpu "primary_control13_$m" control13 --refit "$m"
-      pri primary_review gpu "primary_fit_W_$m" fit --arm W --refit "$m"
-      pri primary_review gpu "primary_read_W_$m" readout --arm W --refit "$m"
-    done ;;
+      pri fixed_code_review gpu "primary_control13_$m" control13 --refit "$m"
+      pri fixed_code_review gpu "primary_fit_W_$m" fit --arm W --refit "$m"
+      pri fixed_code_review gpu "primary_read_W_$m" readout --arm W --refit "$m"
+      pri fixed_code_review cpu "primary_origin_W_$m" origin-test --arm W --refit "$m"
+    done
+    run fixed_code_review cpu scan_gsp_sealed e00766_gate.py scan-gsp --arm W --sealed
+    run fixed_code_review cpu scan_primary_sealed e00766_gate.py scan-primary --arm W --sealed ;;
   PS)
     run fixed_code_review cpu sealed e00766_sealed.py ;;
   *)

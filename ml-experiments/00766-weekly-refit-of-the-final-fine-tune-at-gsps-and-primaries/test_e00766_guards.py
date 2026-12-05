@@ -219,12 +219,81 @@ def test_marker_refuses_other_dependency_pins(
         mine.require_marker(marker="code_review", script="e766/e00766_gsp.py", reviews=tmp_path)
 
 
-def test_dependency_problems_name_a_moved_head(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A dependency whose HEAD differs from its pin is reported."""
-    monkeypatch.setattr(
-        mine, "_git", lambda *, folder, args: (0, "a" * 40 if "rev-parse" in args else "")
-    )
-    assert mine.dependency_problems()
+def test_dependency_problems_name_a_changed_file(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A pinned file whose content differs from the pinned commit's is reported."""
+    if not mine.E759_FOLDER.is_dir():
+        pytest.skip("experiment 759's worktree is not here")
+    monkeypatch.setattr(mine, "_git_bytes", lambda *, folder, args: (0, b"other content"))
+    assert any("differs" in p for p in mine.dependency_problems())
+    monkeypatch.setattr(mine, "_git_bytes", lambda *, folder, args: (128, b""))
+    assert any("cannot show" in p for p in mine.dependency_problems())
+
+
+def test_unlisted_module_under_a_pinned_folder_is_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A loaded module of 759's folder that the pin does not list fails; a listed one does not."""
+    import types
+
+    unlisted = types.ModuleType("e00759_charts")
+    unlisted.__file__ = str(mine.E759_FOLDER / "e00759_charts.py")
+    monkeypatch.setitem(__import__("sys").modules, "e00759_charts", unlisted)
+    assert any("e00759_charts" in p for p in mine.unlisted_module_problems())
+    listed = types.ModuleType("e00759_train")
+    listed.__file__ = str(mine.E759_FOLDER / "e00759_train.py")
+    monkeypatch.setitem(__import__("sys").modules, "e00759_charts", listed)
+    assert mine.unlisted_module_problems() == []
+
+
+def test_marker_accepts_a_later_marker_of_the_chain(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A phase accepts its own marker or a later one, never an earlier one."""
+    monkeypatch.setattr(mine, "require_dependencies", lambda: None)
+    (tmp_path / "fixed_code_review.json").write_text(json.dumps(mine.marker_body()))
+    for name in ("gate_review", "primary_review", "smoke_review", "fixed_code_review"):
+        mine.require_marker(marker=name, script="e766/e00766_gsp.py", reviews=tmp_path)
+    with pytest.raises(mine.MarkerError):
+        mine.require_marker(marker="results_review", script="e766/e00766_gsp.py", reviews=tmp_path)
+
+
+def test_marker_writer_writes_what_the_gate_reads(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The marker the writer produces passes `require_marker`."""
+    import e00766_marker as marker
+
+    monkeypatch.setattr(mine, "require_dependencies", lambda: None)
+    path = marker.write_marker(name="code_review", reviewer="a test", reviews=tmp_path)
+    assert json.loads(path.read_text())["reviewer"] == "a test"
+    mine.require_marker(marker="code_review", script="e766/e00766_gsp.py", reviews=tmp_path)
+    with pytest.raises(ValueError, match="unknown marker"):
+        marker.write_marker(name="nope", reviewer="x", reviews=tmp_path)  # ty: ignore[invalid-argument-type]
+
+
+def test_sealed_block_is_scored_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A second scoring of the sealed block is refused once `sealed.json` exists."""
+    import e00766_sealed as sealed
+
+    monkeypatch.setenv("E766_ROOT", str(tmp_path))
+    (tmp_path / "scores" / "sealed").mkdir(parents=True)
+    (tmp_path / "scores" / "sealed" / "sealed.json").write_text("{}")
+    with pytest.raises(sealed.SealedRefusedError, match="scored once"):
+        sealed.check_may_score()
+
+
+def test_sealed_scoring_needs_origin_tests_and_scans(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every sealed origin test and both sealed scans must have passed."""
+    import e00766_sealed as sealed
+
+    monkeypatch.setenv("E766_ROOT", str(tmp_path))
+    assert set(sealed.unpassed_sealed_checks()) == set(sealed.sealed_checks())
+    (tmp_path / "checks").mkdir()
+    for name in sealed.sealed_checks():
+        (tmp_path / "checks" / f"{name}.json").write_text(json.dumps({"passed": True}))
+    assert sealed.unpassed_sealed_checks() == []
 
 
 def test_pins_are_full_commit_ids() -> None:
@@ -711,8 +780,8 @@ def test_unchanged_shares_counts_equal_consecutive_half_hours() -> None:
     assert out["share"] == pytest.approx(2 / 3)
 
 
-def test_pin_of_experiment_759_is_its_current_head_when_the_worktree_exists() -> None:
-    """A moved experiment 759 worktree is found by the dependency check."""
-    if not mine.E759_WORKTREE.is_dir():
-        pytest.skip("experiment 759's worktree is not here")
-    assert [p for p in mine.dependency_problems() if "759" in p and "pinned" in p] == []
+def test_pinned_files_of_759_and_760_are_the_pinned_content_when_the_worktrees_exist() -> None:
+    """Each pinned file equals the pinned commit's content; other files and the HEAD are ignored."""
+    if not (mine.E759_FOLDER.is_dir() and mine.E760_FOLDER.is_dir()):
+        pytest.skip("the worktrees of experiments 759 and 760 are not here")
+    assert mine.dependency_problems() == []
