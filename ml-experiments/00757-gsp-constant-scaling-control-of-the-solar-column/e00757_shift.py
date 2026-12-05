@@ -99,7 +99,7 @@ def fold_rows(
     load_factor = np.full(len(keys), np.nan)
     daylight = np.zeros(len(keys), dtype=bool)
     for series, primary in PRIMARY_OF_SERIES.items():
-        rows = series_of == series
+        rows = (series_of == series) & (index >= 0) & (index < labels.shape[1])
         load_factor[rows] = (
             labels[primary, index[rows]] * k753.LOAD_FACTOR_SCALE[1] + k753.LOAD_FACTOR_SCALE[0]
         )
