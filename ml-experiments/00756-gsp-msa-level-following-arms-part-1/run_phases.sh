@@ -17,8 +17,7 @@
 # because experiment 574's `attach_tables` uploads a table to the GPU while it builds the data. Those
 # steps take the GPU lock, the free-memory check, and the GPU-hours count.
 #
-# P8A scores the eight folds and the report-only fold 2026-10 (seeds 0 and 1) and writes the report
-# and `verdict.json`; P8R runs the CAMS-zero read-out, which needs `verdict.json`; P8B scores the
+# P8A scores the eight folds and writes the report and `verdict.json`; P8R runs the CAMS-zero read-out, which needs `verdict.json`; P8B scores the
 # stored-forecast checks, which need the CAMS-zero forecasts, and writes the report again. P1 copies
 # its GPU lines into the main time log (phase names prefixed `smoke:`) so the total counts them.
 #
@@ -49,7 +48,7 @@ if [ "$PHASE" = "P1" ]; then
 fi
 : "${DATA_PATH_INTERNAL:?set DATA_PATH_INTERNAL}"
 cd "$R" || exit 3
-source ml-experiments/00524*/env.sh
+[ -n "${E756_ENV_DONE:-}" ] || { source ml-experiments/00524*/env.sh; export E756_ENV_DONE=1; }  # once: PYTHONPATH doubled exceeds the 128 KiB limit on one environment string
 TOP="${E756_ROOT:-$DATA_PATH_INTERNAL/ml-experiments/00756-gsp-msa-level-following-arms-part-1}"
 PY="$R/.venv/bin/python"
 ARMS=(M0 M1 M2 M3)
@@ -58,7 +57,6 @@ SCREEN=(2025-11 2026-01 2026-03 2026-06)
 OTHER=(2025-12 2026-02 2026-04 2026-05)
 SEEDS="0 1 2 3 4"
 HIDDEN_FOLD=2026-03
-REPORT_FOLD=2026-10
 # The marker that gates the phase's own storage check.
 case $PHASE in
   P0|P1) PHASE_MARKER=code_review ;;
@@ -116,7 +114,7 @@ case $PHASE in
     for c in inputs detector delta-reach pvlive-coverage; do
       step code_review cpu "check-$c" - e00756_checks.py "$c"
     done
-    for fold in "${FOLDS[@]}" "$REPORT_FOLD"; do
+    for fold in "${FOLDS[@]}"; do
       for c in adapter origin ens-fallback; do
         step code_review gpu "check-$c-$fold" - e00756_checks.py "$c" --fold "$fold" --device cuda
       done
@@ -165,9 +163,6 @@ case $PHASE in
     [ $DRY -eq 1 ] || [ -f "$TOP/scores/screen_passed.json" ] || { echo "screen_passed record is missing" >&2; exit 5; }
     for fold in "${OTHER[@]}"; do fit_predict smoke_review "$fold" "$SEEDS" test; done
     ;;
-  P6)
-    fit_predict smoke_review 2026-10 "0 1" test
-    ;;
   P7)
     for c in follow attention; do
       step smoke_review gpu "readouts-$c" - e00756_readouts.py "$c"
@@ -175,7 +170,6 @@ case $PHASE in
     ;;
   P8A)
     step fixed_code_review cpu score - e00756_score.py
-    step fixed_code_review cpu score-report-fold - e00756_score.py --months "$REPORT_FOLD" --seeds 0 1
     step fixed_code_review cpu report - e00756_report.py report
     ;;
   P8R)

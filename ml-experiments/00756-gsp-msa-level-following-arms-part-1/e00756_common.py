@@ -71,8 +71,6 @@ FOLDS: Final[tuple[str, ...]] = (
     "2026-06",
 )
 SCREEN_FOLDS: Final[tuple[str, ...]] = ("2025-11", "2026-01", "2026-03", "2026-06")
-REPORT_FOLD: Final[str] = "2026-10"
-REPORT_SEEDS: Final[tuple[int, ...]] = (0, 1)
 TIMING_FOLD: Final[str] = "2026-03"
 SMOKE_FOLD: Final[str] = "2026-03"
 SERIES_28: Final[int] = 28
@@ -530,7 +528,6 @@ TIMING_EXTRA_HOURS_READOUTS: Final[float] = 0.3
 """The plan's allowance for the follow-share bank, CAMS-zero, and attention read-outs."""
 PHASE_A_FITS_PER_ARM: Final[int] = len(FOLDS) * len(SEEDS)
 """Fits per arm in phase A: 8 folds times 5 seeds."""
-REPORT_FOLD_FITS_PER_ARM: Final[int] = len(REPORT_SEEDS)
 
 
 def timing_projection(*, path: Path | None = None) -> dict[str, float]:
@@ -540,8 +537,8 @@ def timing_projection(*, path: Path | None = None) -> dict[str, float]:
     the timing fold (`TIMING_FOLD`), and one fit and predict process per arm at one seed. The first
     successful line of each is used. The projection is the hours spent so far, plus the rest of
     phase A (`PHASE_A_FITS_PER_ARM` fits of M0 and of each warm-started arm, less the timing fold's
-    one fit of each), plus the two fits of the hidden-power gate (M0 and M1), plus the report-only
-    fold (`REPORT_FOLD_FITS_PER_ARM` seeds of every arm), plus the read-outs' allowance.
+    one fit of each), plus the two fits of the hidden-power gate (M0 and M1), plus the read-outs'
+    allowance.
 
     Args:
         path: The log, or None for this experiment's log.
@@ -574,16 +571,14 @@ def timing_projection(*, path: Path | None = None) -> dict[str, float]:
     phase_a = PHASE_A_FITS_PER_ARM * (per_arm["M0"] + warm)
     remaining_a = phase_a - (per_arm["M0"] + warm)
     hidden = per_arm["M0"] + per_arm["M1"]
-    report_fold = REPORT_FOLD_FITS_PER_ARM * (per_arm["M0"] + warm)
     return {
         **{f"hours_{a}_seed_0": h for a, h in per_arm.items()},
         "spent": spent,
         "phase_a": phase_a,
         "remaining_phase_a": remaining_a,
         "hidden_gate": hidden,
-        "report_fold": report_fold,
         "readouts": TIMING_EXTRA_HOURS_READOUTS,
-        "projected_total": spent + remaining_a + hidden + report_fold + TIMING_EXTRA_HOURS_READOUTS,
+        "projected_total": spent + remaining_a + hidden + TIMING_EXTRA_HOURS_READOUTS,
     }
 
 

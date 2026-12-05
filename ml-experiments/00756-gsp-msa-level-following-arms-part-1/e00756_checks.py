@@ -207,7 +207,7 @@ def pvlive_coverage() -> None:
     frame = pl.read_parquet(mine.PVLIVE_MARKET, columns=["time", "gsp_id", "generation_mw"])
     out: dict[str, Any] = {"folds": {}}
     failed = []
-    for fold in (*mine.FOLDS, mine.REPORT_FOLD):
+    for fold in mine.FOLDS:
         cut = datetime.fromisoformat(f"{fold}-01").replace(tzinfo=UTC)
         lo = cut - timedelta(days=mine.STAGE2_WINDOW_DAYS)
         expected = int((cut - lo).total_seconds() // 1800)
@@ -234,11 +234,6 @@ def pvlive_coverage() -> None:
         )
     latest = datetime.fromisoformat(str(frame["time"].max())).replace(tzinfo=UTC)
     out["latest_time"] = str(latest)
-    out["report_fold_note"] = (
-        f"PV_Live ends {latest:%Y-%m-%d %H:%M} UTC, so origins of fold {mine.REPORT_FOLD} from "
-        f"{latest + timedelta(hours=mine.PV_MIN_AGE_HOURS):%Y-%m-%d} read no recent PV_Live"
-    )
-    print(out["report_fold_note"], flush=True)
     out["strictly_gap_free"] = all(
         v["missing_share"] == 0 for fold in out["folds"].values() for v in fold.values()
     )

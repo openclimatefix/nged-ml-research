@@ -23,7 +23,7 @@ R=$(cd "$D/../.." && pwd)
 cd "$R" || exit 3
 : "${DATA_PATH_INTERNAL:?set DATA_PATH_INTERNAL to the private data folder}"
 export DATA_PATH_INTERNAL MLFLOW_DISABLE_AGENT_HINT=1
-source ml-experiments/00524*/env.sh
+[ -n "${E756_ENV_DONE:-}" ] || { source ml-experiments/00524*/env.sh; export E756_ENV_DONE=1; }  # once: PYTHONPATH doubled exceeds the 128 KiB limit on one environment string
 MARKER=$1 DEVICE=$2 PHASE=$3 ARM=$4 SCRIPT=$5
 shift 5
 TOP="${E756_ROOT:-$DATA_PATH_INTERNAL/ml-experiments/00756-gsp-msa-level-following-arms-part-1}"

@@ -565,7 +565,7 @@ def _log_line(*, arm: str, phase: str, seconds: float, start: float = 1000.0, co
 
 
 def test_timing_projection_from_the_time_log(tmp_path: Path) -> None:
-    """The projection adds the rest of phase A, the hidden gate, the report fold, and the read-outs."""
+    """The projection adds the rest of phase A, the hidden gate, and the read-outs."""
     lines = []
     for arm, fit, predict in (
         ("M0", 1800.0, 360.0),
@@ -583,13 +583,7 @@ def test_timing_projection_from_the_time_log(tmp_path: Path) -> None:
     spent = m0 + warm
     assert out["spent"] == pytest.approx(spent)
     assert out["phase_a"] == pytest.approx(40 * (m0 + warm))
-    expected = (
-        spent
-        + 39 * (m0 + warm)
-        + (m0 + (960 / 3600))
-        + 2 * (m0 + warm)
-        + mine.TIMING_EXTRA_HOURS_READOUTS
-    )
+    expected = spent + 39 * (m0 + warm) + (m0 + (960 / 3600)) + mine.TIMING_EXTRA_HOURS_READOUTS
     assert out["projected_total"] == pytest.approx(expected)
     # a failed line does not count, and a missing arm raises
     log.write_text(
@@ -634,48 +628,20 @@ def test_scorer_arm_seeds_option() -> None:
         score.MODEL_SEEDS.update(saved)
 
 
-def test_min_seeds_ignores_the_report_only_fold(
+def test_min_seeds_is_the_fewest_on_any_fold(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A two-seed file for fold 2026-10 cannot lower the counted folds' seed minimum."""
+    """The seed minimum is the fewest seeds of any arm on any fold."""
     report = importlib.import_module("e00756_report")
     losses = tmp_path / "losses"
     losses.mkdir()
     five = [f"{arm}_seed_{s}" for arm in mine.ARMS for s in range(5)]
     two = [f"{arm}_seed_{s}" for arm in mine.ARMS for s in range(2)]
     pl.DataFrame({"model": five}).write_parquet(losses / "2026-03.parquet")
-    pl.DataFrame({"model": two}).write_parquet(losses / f"{mine.REPORT_FOLD}.parquet")
     monkeypatch.setattr(report, "scores_dir", lambda: tmp_path)
     assert report.min_seeds_per_fold() == 5
     pl.DataFrame({"model": two}).write_parquet(losses / "2026-04.parquet")
     assert report.min_seeds_per_fold() == 2
-
-
-def test_average_forecast_reads_the_report_seeds_for_the_report_fold(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Fold 2026-10 reads seeds 0 and 1 of an arm; any other fold reads all five."""
-    figures = importlib.import_module("e00756_figures")
-    asked: list[int] = []
-    empty = pl.DataFrame(
-        schema={
-            "time_series_id": pl.Int32,
-            "power_fcst_init_time": pl.Datetime("us", "UTC"),
-            "valid_time": pl.Datetime("us", "UTC"),
-            **dict.fromkeys(figures.LEVEL_COLUMNS, pl.Float64),
-        }
-    )
-    monkeypatch.setattr(
-        figures.score, "model_path", lambda *, model, month, seed: asked.append(seed) or Path("x")
-    )
-    monkeypatch.setattr(figures.s753, "read_window", lambda *, path: empty)
-    lo = datetime(2026, 1, 1, tzinfo=UTC)
-    kwargs = {"model": "M0", "series": 28, "valid_lo": lo, "valid_hi": lo + timedelta(days=1)}
-    figures.average_forecast(month=mine.REPORT_FOLD, **kwargs)
-    assert asked == list(mine.REPORT_SEEDS)
-    asked.clear()
-    figures.average_forecast(month="2026-03", **kwargs)
-    assert asked == list(mine.SEEDS)
 
 
 def test_fit_and_predict_skip_before_building_fold_data() -> None:
@@ -725,25 +691,6 @@ def test_closure_hash_follows_the_scripts_closure(monkeypatch: pytest.MonkeyPatc
     assert mine.closure_hash(script=script) == first
     monkeypatch.setattr(mine, "script_hashes", lambda: {**base, inside: "x"})
     assert mine.closure_hash(script=script) != first
-
-
-def test_smoothness_frames_skip_the_report_fold(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The seam excess of the report-only fold stays out of the smoothness means."""
-    figures = importlib.import_module("e00756_figures")
-    monkeypatch.setattr(figures, "root", lambda: tmp_path)
-    for kind in ("seam", "edge"):
-        (tmp_path / "scores" / kind).mkdir(parents=True)
-    for fold, value in (("2026-03", 1.0), (mine.REPORT_FOLD, 100.0)):
-        pl.DataFrame(
-            {"model": ["R"], "time_series_id": [28], "seam_excess": [value]}
-        ).write_parquet(tmp_path / "scores" / "seam" / f"{fold}.parquet")
-    pl.DataFrame(
-        {"model": ["R"], "time_series_id": [28], "selection": [True], "excess": [2.0]}
-    ).write_parquet(tmp_path / "scores" / "edge" / "2026-03.parquet")
-    seam, _ = figures.smoothness_frames()
-    assert seam["value"].to_list() == [1.0]
 
 
 def test_marker_hashes_only_the_code_the_script_runs(

@@ -11,8 +11,7 @@ minus arm R's 10-seed average, at series 28, on valid times before 2026-07-01, w
 experiment 753: the point plus or minus `Z_COUNTED` times the square root of the month-block data
 variance plus the delete-one-seed jackknife variances of the two averages. The nested readings D1
 to D3 are Mk minus M0 with the 97.5% quantile. Every counted reading and the screen read rows
-through `selection_rows`, which raises when a row has a valid time on or after 2026-07-01. The fold
-2026-10 appears only in the "report-only" section.
+through `selection_rows`, which raises when a row has a valid time on or after 2026-07-01.
 
 The verdict row comes from the pure function `verdict_row`.
 """
@@ -297,14 +296,9 @@ def seed_sd(*, frame: pl.DataFrame, series: int) -> dict[str, float]:
 
 
 def min_seeds_per_fold() -> int:
-    """Return the fewest seeds that any arm holds on any counted fold, from the loss tables.
-
-    The report-only fold (`REPORT_FOLD`) holds `REPORT_SEEDS` seeds by design, so it is excluded.
-    """
+    """Return the fewest seeds that any arm holds on any counted fold, from the loss tables."""
     fewest = len(mine.SEEDS)
     for path in sorted((scores_dir() / "losses").glob("*.parquet")):
-        if path.stem == mine.REPORT_FOLD:
-            continue
         models = pl.read_parquet(path, columns=["model"])["model"].unique().to_list()
         for arm in mine.ARMS:
             fewest = min(fewest, sum(m.startswith(f"{arm}_seed_") for m in models))
@@ -402,28 +396,13 @@ def stored_lines() -> list[str]:
     return lines
 
 
-def report_only_section() -> list[str]:
-    """Return the lines of the report-only section for fold 2026-10 (no counted reading)."""
-    path = scores_dir() / "losses" / f"{mine.REPORT_FOLD}.parquet"
-    if not path.exists():
-        return ["fold 2026-10: not scored"]
-    frame = pl.read_parquet(path)
-    return [
-        str(
-            frame.group_by(["time_series_id", "model"])
-            .agg(rows=pl.len(), crps=pl.col("crps13").mean())
-            .sort(["time_series_id", "model"])
-        )
-    ]
-
-
 def run(*, n_boot: int) -> int:
     """Compute every counted and nested reading, print the report, and write `verdict.json`."""
     if mine.is_smoke():
         smoke = read_losses()
         print(table(frame=smoke.filter(pl.col("model").str.ends_with("_avg")), by=[]))
         return mine.EXIT_DONE
-    frame = read_losses(months=[m for m in mine.FOLDS if m != mine.REPORT_FOLD])
+    frame = read_losses(months=list(mine.FOLDS))
     lines: list[str] = []
     counted = {
         k: contrast(
@@ -498,8 +477,6 @@ def run(*, n_boot: int) -> int:
         lines.extend(median_error_lines(frame=frame, series=series))
     lines.extend(stored_lines())
     lines.append(f"GPU-process-hours: {mine.gpu_process_hours():.3f}")
-    lines.append("report-only (decides nothing), fold 2026-10:")
-    lines.extend(report_only_section())
     text = "\n".join(lines)
     print(text)
     (mine.DATA_DIR / "logs").mkdir(parents=True, exist_ok=True)

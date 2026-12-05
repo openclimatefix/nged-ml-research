@@ -11,9 +11,9 @@ also_relevant_to:
 status: planned
 kind: other
 size: >-
-  Anything else, not simple. (1) It stores about 390 fitted state files of the axial-attention
+  Anything else, not simple. (1) It stores about 370 fitted state files of the axial-attention
   network (40 three-stage fits of arm M0 and 120 two-stage fits of arms M1 to M3 over 8 monthly
-  folds and 5 seeds, plus 10 report-only and gate fits), their forecasts at 13 levels, loss
+  folds and 5 seeds, plus 2 gate fits), their forecasts at 13 levels, loss
   histories, and score tables, about 1.5 GB in all; (2) more than one design defensibly tests the
   hypothesis (which level-following mechanism, where an added input enters the network, how many
   seeds, whether the GSP's children enter as rows), so the plan fixes one and gives each choice its
@@ -84,13 +84,12 @@ decision_rule: >-
   run stops at 8.0 GPU-process-hours spent, whatever the phase. Extra seeds are left to a
   follow-up experiment, and the verdict is read at 5 seeds.
 benchmark: >-
-  Experiment 750's stored arm R, seeds 0 to 9, 13 levels, the folds 2025-11 to 2026-06 and 2026-10
+  Experiment 750's stored arm R, seeds 0 to 9, 13 levels, the folds 2025-11 to 2026-06
   (not refitted). Also month-by-half-hour climatology and the production manual heuristic, as
   experiment 740 stored them for arm R. M0 is the reference for the nested readings D1 to D3.
 row_set_id: >-
   backtest_year_2025_11_to_2026_10_daily_12utc, restricted to valid times before 2026-07-01 for
-  every counted and secondary reading; the fold 2026-10 is fitted at 2 seeds for report-only plots
-  of Walpole's 2026-10-19 step and decides nothing.
+  every counted and secondary reading.
 metric: >-
   CRPS in points of effective capacity (series 27 384.3 MW, series 28 170.9 MW), as 2 times the
   mean pinball loss over NGED's 13 delivery quantile levels. Also the normalised MAE of the median,
@@ -199,9 +198,10 @@ the input work. The manager's brief for this experiment defines the four arms wi
   the rebuilt cleaned table. The earlier MSA experiments never trained on series 28.
 - **Folds.** Arm R's backtest folds from 2025-11 to 2026-06, each refitted on the first of its
   month with daily 12:00 UTC origins and a 14-day horizon, which are the 8 folds whose valid times
-  decide every reading. The fold 2026-10 is fitted at seeds 0 and 1 for report-only plots of
-  Walpole's 2026-10-19 step. The folds 2026-07 to 2026-09 are not fitted: they decide nothing and
-  would cost about 1.9 GPU-process-hours.
+  decide every reading. The folds 2026-07 to 2026-09 are not fitted: they decide nothing and would
+  cost about 1.9 GPU-process-hours. The fold 2026-10 is not fitted either, because the ERA5 weather
+  table ends on 2026-10-31 and does not cover that fold's forecast windows (a departure from the
+  first plan, which fitted it at 2 seeds for report-only plots).
 - **Seeds.** Seeds 0 to 4 for every arm. Arm Mk's seed s starts stages 2 and 3 from M0's stage 1
   state of seed s, so every Dk is paired by seed. The control is arm R's 10-seed average. Ten
   seeds per M arm would double the cost to about 11 GPU-process-hours. Five seeds carry three
@@ -337,26 +337,24 @@ origin, and a test proves each rule on the stored inputs.**
   deterministic-algorithms mode so that two fits of the same inputs agree.
 - **No tuned choice reads a scored valid time on or after 2026-07-01.** Every constant above is
   fixed in this plan; early stopping reads held-out origin days before the cutoff; the scorer raises
-  if a row on or after 2026-07-01 enters a counted reading, or the screen rule; and
-  the fold 2026-10 enters only report-only plots and tables labelled as such.
+  if a row on or after 2026-07-01 enters a counted reading, or the screen rule.
 
 ## Compute
 
-- **Fits: 170.** Phase A has 160: 40 three-stage fits of M0 and 120 two-stage fits of M1, M2, and
-  M3 (8 folds, 5 seeds). The hidden-power gate has 2, and the report-only fold 2026-10 has 8 (M0 at
-  2 seeds, and M1 to M3 at 2 seeds each). The smoke run (one pass of each arm on the real device and
-  files, written to `.claude/scratch/`) is not counted as a fit.
-- **GPU-process-hours: about 5.8, range 4.3 to 7.8, stop line 8.0.** Experiment 713's 40 fits of
+- **Fits: 162.** Phase A has 160: 40 three-stage fits of M0 and 120 two-stage fits of M1, M2, and
+  M3 (8 folds, 5 seeds). The hidden-power gate has 2. The smoke run (one pass of each arm on the real
+  device and files, written to `.claude/scratch/`) is not counted as a fit.
+- **GPU-process-hours: about 5.6, range 4.1 to 7.6, stop line 8.0.** Experiment 713's 40 fits of
   its `M1` arm logged a mean of 582 seconds over 3 stages at 16 Primaries: stage 1 took 33 passes of
   22,628 samples (13.8 seconds a pass), and stages 2 and 3 took 13 to 16 passes of 7,246 samples.
   At 2 GSPs a stage 1 pass holds about 4,600 samples (about 2.7 seconds) and a stage 2 or 3 pass
   about 1,460 (about 1 second). Allowing 50 stage 1 passes, 30 passes of each later stage, 5 seconds
   of prediction, and 15 seconds of input building per fit, an M0 fit takes about 210 seconds and a
   warm-started fit about 80 seconds. Phase A is then 40 × 0.058 + 120 × 0.022 = 5.0 hours. The
-  other phases add 0.15 (smoke), 0.08 (hidden gate), 0.25 (fold 2026-10), and 0.3 (follow-share
+  other phases add 0.15 (smoke), 0.08 (hidden gate), and 0.3 (follow-share
   bank, CAMS-zero, and attention read-outs). A timing gate, which is fold 2026-03, seed 0, of all
   four arms and counts towards Phase A, projects the total before the other fits; if the projection
-  exceeds 8.0, the session stops and asks the manager, offering to drop the fold 2026-10 and the
+  exceeds 8.0, the session stops and asks the manager, offering to drop the
   read-outs first.
 - **Slot.** Cores 16 to 23, one GPU process, `systemd-run --user --scope -p MemoryMax=16G -p
   MemorySwapMax=0 -p OOMPolicy=continue`, `taskset -c 16-23`, one BLAS thread, `.venv/bin/python`.
@@ -366,7 +364,7 @@ origin, and a test proves each rule on the stored inputs.**
   dense arrays are one eighth of that size. The scorer streams one fold at a time: 5 models (arm R
   at 10 seeds, 4 arms at 5 seeds) × 2 series × about 21,000 rows × 13 levels in float32 is about 0.1
   GB a fold, so its peak is expected under 3 GB (experiment 753's scorer peaked at 1.4 GB).
-- **Storage: about 1.5 GB, at most 3 GB.** About 390 state files of 0.55 MB (0.2 GB), 170 forecast
+- **Storage: about 1.5 GB, at most 3 GB.** About 370 state files of 0.55 MB (0.2 GB), 162 forecast
   files of about 3 MB (0.5 GB), the per-fold loss tables (about 0.4 GB compressed), and the dense
   input cache of the 2 series (about 0.2 GB). `/mnt/data` is 93% full, so the session stops and asks
   if the folder passes 5 GB.
@@ -392,7 +390,7 @@ origin, and a test proves each rule on the stored inputs.**
   in summer for every arm and arm R against the readings (median, 50% and 90% bands where the
   stored levels allow, otherwise 60% and 90%); at least 6 detected level shifts across both GSPs,
   from 14 days before to 21 days after each onset, with the stitched lead-day-1 and lead-day-7
-  medians of M0, the best M arm, and arm R; and a report-only panel of Walpole's 2026-10-19 step.
+  medians of M0, the best M arm, and arm R.
 - **Attention maps:** the across-day attention and the read-out weights over the 14 history ages for
   M0, M1, and M2, on a quiet origin and on origins 1, 3, and 7 days after a detected onset.
 - **Loss curves:** training and validation loss per pass for every stage of fold 2026-03, seed 0,
@@ -450,8 +448,8 @@ origin, and a test proves each rule on the stored inputs.**
 
 ## Open questions for the manager
 
-- **The 8-hour line is close.** The central estimate is 5.8 GPU-process-hours, with an upper end of
-  7.8. The timing gate decides.
+- **The 8-hour line is close.** The central estimate is 5.6 GPU-process-hours, with an upper end of
+  7.6. The timing gate decides.
 - **The input adapter is the main risk.** The MSA's code reads experiment 667's Primary pipeline;
   this experiment points it at experiment 669's GSP closure. The design depends on three checks that
   run before any fit: that experiment 632's dense ERA5 and CAMS arrays build for the GSP cells, that

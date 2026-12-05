@@ -17,7 +17,7 @@ optimised with `npx svgo@4 --multipass --precision=1 --final-newline`:
   stored levels hold q20 to q80 and q05 to q95, not a 50% band) against the readings;
 - `level_shifts.svg` (one per series): from 14 days before to 21 days after each detected onset, the
   stitched lead-day-1 and lead-day-7 medians of arm R, M0, and the arm with the lowest counted
-  contrast, and `level_shift_2026_10.svg`, a report-only panel of Walpole's 2026-10-19 step;
+  contrast;
 - `attention_across_series_<s>.svg` and `attention_readout_series_<s>.svg`: the across-day attention
   per head and the read-out weights over the 14 history ages, for M0, M1, and M2;
 - `loss_curves.svg`: training and validation loss per pass, per arm and stage, stored pass marked;
@@ -57,7 +57,6 @@ SHIFT_DAYS_AFTER: Final[int] = 21
 STITCH_LEADS: Final[tuple[int, ...]] = (1, 7)
 MAX_SHIFT_PANELS: Final[int] = 12
 MIN_SHIFT_PANELS: Final[int] = 6
-REPORT_ONLY_STEP: Final[str] = "2026-10-19"
 SEAM_HOURS: Final[int] = 6
 SLICE_ORDER: Final[tuple[str, ...]] = ("all", "outside", "inside", "after")
 SLICE_LABEL: Final[dict[str, str]] = {
@@ -118,12 +117,7 @@ def average_forecast(
         Columns `power_fcst_init_time` (12:00 UTC), `valid_time`, and `LEVEL_COLUMNS`.
     """
     frames = []
-    seeds = (
-        mine.REPORT_SEEDS
-        if month == mine.REPORT_FOLD and model != "R"
-        else score.MODEL_SEEDS[model]
-    )
-    for seed in seeds:
+    for seed in score.MODEL_SEEDS[model]:
         frame = s753.read_window(path=score.model_path(model=model, month=month, seed=seed))
         frames.append(
             frame.filter(
@@ -170,7 +164,7 @@ def months_between(*, lo: datetime, hi: datetime) -> list[str]:
     cursor = (lo - timedelta(days=14)).replace(day=1, hour=0, minute=0)
     while cursor <= hi:
         name = cursor.strftime("%Y-%m")
-        if name in (*mine.FOLDS, mine.REPORT_FOLD):
+        if name in mine.FOLDS:
             out.append(name)
         cursor = (cursor.replace(day=28) + timedelta(days=5)).replace(day=1)
     return out
@@ -490,7 +484,7 @@ def onset_dates(*, series: int) -> list[date]:
 
 
 def level_shift_figures(*, truth: pl.DataFrame, best: str, out: Path) -> None:
-    """Save one level-shift figure per series, and the report-only panel of Walpole's 2026-10-19 step."""
+    """Save one level-shift figure per series."""
     systems = ("R", "M0", best)
     total = 0
     for series in mine.SERIES:
@@ -526,14 +520,6 @@ def level_shift_figures(*, truth: pl.DataFrame, best: str, out: Path) -> None:
             f"warning: only {total} detected onsets in the selection months; the plan asks for at least {MIN_SHIFT_PANELS}",
             flush=True,
         )
-    step = datetime.fromisoformat(REPORT_ONLY_STEP).date()
-    plots.save(
-        chart=shift_panel(
-            onset=step, series=27, systems=systems, truth=truth,
-            label=f"Report-only: Walpole's step of {step:%d %B %Y} (fold 2026-10, 2 seeds; decides nothing)",
-        ),
-        out=out, name="level_shift_2026_10",
-    )  # fmt: skip
 
 
 # --- attention --------------------------------------------------------------------------------------
@@ -730,7 +716,7 @@ def loss_chart(*, frame: pl.DataFrame, fold: str) -> alt.TopLevelMixin:
 def smoothness_frames() -> tuple[pl.DataFrame, pl.DataFrame]:
     """Return the mean seam excess and the mean window-edge excess per system and series."""
     seam_paths = sorted((root() / "scores" / "seam").glob("*.parquet"))
-    seam = pl.concat([pl.read_parquet(p) for p in seam_paths if p.stem != mine.REPORT_FOLD])
+    seam = pl.concat([pl.read_parquet(p) for p in seam_paths])
     edge = pl.read_parquet(root() / "scores" / "edge" / "*.parquet").filter(pl.col("selection"))
     seam_mean = seam.group_by("model", "time_series_id").agg(value=pl.col("seam_excess").mean())
     edge_mean = edge.group_by("model", "time_series_id").agg(value=pl.col("excess").mean())
@@ -1035,7 +1021,6 @@ def score_losses() -> pl.DataFrame:
         .select("time_series_id", "model", "slice", "crps13")
         .collect()
         for p in paths
-        if p.stem != mine.REPORT_FOLD
     ]
     return pl.concat(frames)
 

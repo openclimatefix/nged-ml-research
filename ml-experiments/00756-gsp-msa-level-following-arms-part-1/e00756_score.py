@@ -23,9 +23,8 @@ Output under `<data root>/scores/`:
 - `jack/{month}.parquet`: the delete-one-seed sums of each model's CRPS over the selection rows.
 - `edge/{month}.parquet`: experiment 742's window-edge changes of the median.
 - `seam/{month}.parquet`: the lead-day seam excess per model, series, and origin.
-- `dropped.parquet` and `meta.json` (capacities, row counts, checks, peak resident memory). A run
-  with `--months 2026-10` alone (the report-only fold, two seeds per arm) writes `dropped_report.parquet`
-  and `meta_report.json` instead, so that it never overwrites the counted folds' record.
+- `dropped.parquet` and `meta.json` (capacities, row counts, checks, peak resident memory).
+
 
 Smoke mode (`E756_SMOKE=1`) reads the validation forecasts (`seed_preds13_val`) of fold 2026-03 for
 the four arms only (no arm R, no baselines) and scores every row. Its numbers mean nothing.
@@ -334,7 +333,6 @@ def score(*, months: list[str]) -> None:
         "models": list(active_models()), "selection_end": mine.SELECTION_END,
         "onsets_per_series": {str(k): len(v) for k, v in onsets.items()}, "folds": {},
     }  # fmt: skip
-    report_only = months == [mine.REPORT_FOLD]
     dropped_all = []
     for month in months:
         losses, jack, edge, seam, dropped, counts = score_fold(
@@ -350,15 +348,11 @@ def score(*, months: list[str]) -> None:
             f"{month}: scored {counts['rows']:,} forecast rows, dropped {dropped.height:,} keys",
             flush=True,
         )
-    # A run that scores only the report-only fold must not overwrite the counted folds' record.
-    suffix = "_report" if report_only else ""
-    write_atomic(
-        frame=pl.concat(dropped_all, how="diagonal"), target=out / f"dropped{suffix}.parquet"
-    )
+    write_atomic(frame=pl.concat(dropped_all, how="diagonal"), target=out / "dropped.parquet")
     meta["identical_keys_across_models_and_seeds_after_intersection"] = True
     meta["peak_resident_mb"] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
     meta["arm_seeds"] = list(MODEL_SEEDS["M0"])
-    mine.write_text_atomic(path=out / f"meta{suffix}.json", text=json.dumps(meta, indent=1))
+    mine.write_text_atomic(path=out / "meta.json", text=json.dumps(meta, indent=1))
 
 
 def main() -> None:
