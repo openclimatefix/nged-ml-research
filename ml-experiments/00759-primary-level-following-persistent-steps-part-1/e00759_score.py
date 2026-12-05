@@ -156,19 +156,127 @@ def crps_rows(*, y: np.ndarray, q: np.ndarray) -> np.ndarray:
     return 2.0 * np.maximum(TAUS32 * d, (TAUS32 - 1.0) * d).mean(axis=1)
 
 
-def contract_frame(*, native: pl.DataFrame, sealed: bool) -> pl.DataFrame:
+EARLY_REFITS: Final[tuple[str, ...]] = ("2024-11", "2024-12", "2025-01", "2025-03")
+"""Refits at which the report-only Primaries D15 and D18 have no (or too few) training rows, so their
+forecasts are absent or ragged. The scorer drops their rows there and nowhere else."""
+
+
+KNOWN_GAPS: Final[dict[tuple[str, int], frozenset[datetime]]] = {
+    ("2025-03", 16): frozenset({datetime(2025, 3, 5, 12, 30, tzinfo=UTC)}),
+}
+"""Valid times that P0's forecast file lacks for one scored Primary at one early refit, by `(refit,
+time_series_id)`. Series 16 is D14. The forecast files of 2025-03 lack its half-hour at 2025-03-05
+12:30 UTC, so the five runs from origins 2025-03-01 to 2025-03-05 hold 671 rows. Any other missing
+half-hour raises."""
+
+
+def assert_runs_complete(*, out: pl.DataFrame, refit: str) -> None:
+    """Assert that every run holds `HALF_HOURS` rows, except for the half-hours in `KNOWN_GAPS`.
+
+    Raises:
+        AssertionError: If a run lacks a half-hour that `KNOWN_GAPS` does not list for its Primary
+            and refit.
+    """
+    per = out.group_by("time_series_id", "power_fcst_init_time").len()
+    short = per.filter(pl.col("len") != x667.HALF_HOURS)
+    for tid, origin in short.select("time_series_id", "power_fcst_init_time").iter_rows():
+        have = set(
+            out.filter(
+                (pl.col("time_series_id") == tid) & (pl.col("power_fcst_init_time") == origin)
+            )["valid_time"].to_list()
+        )
+        expected = {origin + timedelta(minutes=30 * k) for k in range(x667.HALF_HOURS)}
+        missing = expected - have
+        extra = have - expected
+        allowed = KNOWN_GAPS.get((refit, int(tid)), frozenset())
+        message = (
+            f"a scored Primary's run is ragged: series {tid}, origin {origin}, missing "
+            f"{sorted(missing)[:3]}, {len(missing)} in all"
+        )
+        assert not extra, message
+        assert missing <= allowed, message
+
+
+def contract_rows_scored(*, native: pl.DataFrame, refit: str) -> pl.DataFrame:
+    """Return the contract rows of the 14 scored Primaries at an early refit.
+
+    A copy of `e00667_export.contract_rows` (which asserts 16 series, each with 672 half-hours per
+    run) that first drops the report-only Primaries D15 and D18, and then asserts that exactly the 14
+    scored Primaries remain, each with 672 half-hours in every run.
+
+    Raises:
+        AssertionError: If `refit` is not an early refit, a scored Primary is missing, or a scored
+            Primary's run does not hold 672 half-hours.
+    """
+    assert refit in EARLY_REFITS, f"D15 and D18 are dropped only at {EARLY_REFITS}, not at {refit}"
+    site = sc.site_map()
+    short_ids = site.filter(pl.col("label").is_in(paths.SHORT_HISTORY))["time_series_id"].to_list()
+    assert len(short_ids) == len(paths.SHORT_HISTORY), short_ids
+    scored_ids = sorted(set(site["time_series_id"].to_list()) - set(short_ids))
+    kept = native.filter(~pl.col("time_series_id").cast(pl.Int64).is_in(short_ids))
+    present = sorted(kept["time_series_id"].cast(pl.Int64).unique().to_list())
+    assert present == scored_ids, f"scored Primaries present {present}, expected {scored_ids}"
+    mean = kept
+    assert (mean["power_fcst_init_time"].dt.hour() == x667.NETWORK_ORIGIN_HOUR).all()
+    assert (mean["power_fcst_init_time"].dt.minute() == 0).all()
+    origin = pl.col("power_fcst_init_time") + timedelta(
+        hours=x667.CONTRACT_HOUR - x667.NETWORK_ORIGIN_HOUR
+    )
+    cap = x667.capacity_mw().select(pl.col("time_series_id").cast(pl.Int64), "capacity_mw")
+    out = (
+        mean.with_columns(
+            contract_origin=origin, time_series_id=pl.col("time_series_id").cast(pl.Int64)
+        )
+        .filter(
+            (pl.col("valid_time") >= pl.col("contract_origin"))
+            & (pl.col("valid_time") < pl.col("contract_origin") + timedelta(days=14))
+        )
+        .join(cap, on="time_series_id", how="left")
+        .with_columns(
+            *[
+                (pl.col(q).cast(pl.Float64) * pl.col("capacity_mw")).cast(pl.Float32)
+                for q in x667.QCOLS
+            ]
+        )
+        .select(
+            pl.col("time_series_id").cast(pl.Int8),
+            pl.col("valid_time"),
+            pl.col("contract_origin").dt.truncate("1d").alias("nwp_init_time"),
+            pl.col("contract_origin").alias("power_fcst_init_time"),
+            *x667.QCOLS,
+        )
+        .sort("time_series_id", "power_fcst_init_time", "valid_time")
+    )
+    assert out.schema == pl.Schema(x667.CONTRACT_SCHEMA), out.schema
+    q = out.select(x667.QCOLS).to_numpy()
+    assert np.isfinite(q).all(), "non-finite quantiles"
+    assert (np.diff(q, axis=1) >= 0).all(), "quantiles cross"
+    assert_runs_complete(out=out, refit=refit)
+    keys = ["time_series_id", "power_fcst_init_time", "valid_time"]
+    assert out.height == out.unique(keys).height
+    assert out["time_series_id"].n_unique() == len(scored_ids)
+    return out
+
+
+def contract_frame(*, native: pl.DataFrame, sealed: bool, refit: str | None = None) -> pl.DataFrame:
     """Return a seed's native forecast as contract rows in MW.
 
-    Valid times from 2026-07-01 are dropped for a development refit.
+    Valid times from 2026-07-01 are dropped for a development refit. At an early refit (`refit` in
+    `EARLY_REFITS`) the report-only Primaries D15 and D18 are dropped first, because their
+    forecasts are absent or ragged there; every other call reads all 16 Primaries, as
+    `e00667_export.contract_rows` requires.
     """
-    frame = x667.contract_rows(mean=native)
+    if refit in EARLY_REFITS:
+        frame = contract_rows_scored(native=native, refit=refit)
+    else:
+        frame = x667.contract_rows(mean=native)
     return frame if sealed else frame.filter(pl.col("valid_time") < paths.HOLDOUT)
 
 
 def read_contract(*, arm: str, refit: str, seed: int) -> pl.DataFrame:
     """Read one arm's seed at a refit as contract rows in MW."""
     native = sc.read_native(path=paths.forecast_path(arm=arm, refit=refit, seed=seed))
-    return contract_frame(native=native, sealed=refit in paths.SEALED_REFITS)
+    return contract_frame(native=native, sealed=refit in paths.SEALED_REFITS, refit=refit)
 
 
 def refit_start(*, refit: str) -> datetime:
@@ -245,7 +353,7 @@ def short_history_readout(*, refits: Sequence[str]) -> dict[str, dict[str, float
     totals: dict[tuple[str, str], list[float]] = {}
     for refit in refits:
         frame = read_contract(arm="P0", refit=refit, seed=0)
-        rows, _ = sc.build_rows(frame=frame, cut_short_history=True)
+        rows, _ = sc.build_rows(frame=frame, cut_short_history=refit not in EARLY_REFITS)
         short = np.isin(rows.label, paths.SHORT_HISTORY) & np.isfinite(rows.y)
         if not short.any():
             continue
@@ -275,7 +383,7 @@ def build_layout(*, refit: str) -> RefitRows:
     """Return the headline rows of one refit, from P0's seed-0 forecast and the truth."""
     sealed = refit in paths.SEALED_REFITS
     frame = read_contract(arm="P0", refit=refit, seed=0)
-    rows, grid = sc.build_rows(frame=frame, cut_short_history=True)
+    rows, grid = sc.build_rows(frame=frame, cut_short_history=refit not in EARLY_REFITS)
     heuristic = sc.baseline_q(rows=rows, grid=grid)
     site = sc.site_map()
     index_of = {label: i for i, label in enumerate(primary_labels())}

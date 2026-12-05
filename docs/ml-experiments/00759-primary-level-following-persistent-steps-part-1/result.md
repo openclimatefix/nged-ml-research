@@ -282,6 +282,12 @@ could learn.
 
 ## Departures from the plan's specification, disclosed before the first fit
 
+- **The report-only Primaries D15 and D18 are absent from the forecasts at 2024-11 to 2025-03.**
+  The report-only Primaries D15 and D18 are absent from the forecasts at 2024-11 to 2025-03
+  because they have no training rows then. The scorer drops their rows at those four refits and
+  asserts that each of the 14 scored Primaries keeps 672 half-hours in every run. The one exception
+  is D14 at 2025-03, whose forecast files lack the half-hour at 2025-03-05 12:30 UTC, so its five
+  runs from origins 2025-03-01 to 2025-03-05 hold 671 half-hours.
 - **CRPS is read at 11 quantile levels, not NGED's 13.** Primary NN v1 exports q01, q05, q10, q25,
   q40, q50, q60, q75, q90, q95, and q99, and experiment 754's stored forecasts hold only those.
 - **P0-rc is defined inside this experiment.** The plan says P0-rc uses E12's map. E12 is

@@ -546,3 +546,109 @@ def test_read_blockers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     (tmp_path / "gate.json").write_text('{"passed": true}')
     (tmp_path / "interim.json").write_text('{"fired": false}')
     assert stats.read_blockers() == (False, False)
+
+
+# --- the scorer's contract rows at the early refits --------------------------------------------
+
+
+def synthetic_native(*, rows_of: dict[int, int], drop_valid: dict[int, int] | None = None) -> Any:
+    """Return a native frame: series -> rows per run (678 = a full run), two origins at 09:00 UTC."""
+    from datetime import UTC, datetime, timedelta
+
+    import polars as pl
+
+    frames = []
+    for series, n in rows_of.items():
+        for day in (1, 2):
+            origin = datetime(2025, 3, day, 9, tzinfo=UTC)
+            valid = [origin + timedelta(minutes=30 * k) for k in range(n)]
+            if drop_valid and series in drop_valid and day == 1:
+                del valid[drop_valid[series]]
+            frame = pl.DataFrame({"valid_time": valid}).with_columns(
+                time_series_id=pl.lit(series, dtype=pl.Int64),
+                power_fcst_init_time=pl.lit(origin).cast(pl.Datetime("us", "UTC")),
+                valid_time=pl.col("valid_time").cast(pl.Datetime("us", "UTC")),
+                **{
+                    q: pl.lit(0.1 * i + series * 0.01, dtype=pl.Float64)
+                    for i, q in enumerate(
+                        [
+                            "q01",
+                            "q05",
+                            "q10",
+                            "q25",
+                            "q40",
+                            "q50",
+                            "q60",
+                            "q75",
+                            "q90",
+                            "q95",
+                            "q99",
+                        ]
+                    )
+                },
+            )
+            frames.append(frame)
+    return pl.concat(frames)
+
+
+@pytest.fixture
+def small_site(monkeypatch: pytest.MonkeyPatch) -> None:
+    import e00759_score as score
+    import polars as pl
+
+    site = pl.DataFrame(
+        {
+            "label": ["D2", "D3", "D15", "D18"],
+            "time_series_id": [1, 2, 12, 13],
+            "capacity_mw": [10.0, 5.0, 3.0, 4.0],
+        }
+    )
+    monkeypatch.setattr(score.sc, "site_map", lambda: site)
+    monkeypatch.setattr(
+        score.x667, "capacity_mw", lambda: site.select("time_series_id", "capacity_mw")
+    )
+
+
+def test_early_refit_drops_ragged_report_only_primaries(small_site: None) -> None:
+    import e00759_score as score
+
+    native = synthetic_native(rows_of={1: 678, 2: 678, 12: 2, 13: 400})
+    out = score.contract_rows_scored(native=native, refit="2025-03")
+    assert sorted(out["time_series_id"].unique().to_list()) == [1, 2]
+    assert set(out.group_by("time_series_id", "power_fcst_init_time").len()["len"]) == {672}
+
+
+def test_early_refit_raises_for_a_ragged_scored_primary_or_a_late_refit(small_site: None) -> None:
+    import e00759_score as score
+
+    ragged = synthetic_native(rows_of={1: 678, 2: 650, 12: 2, 13: 400})
+    with pytest.raises(AssertionError, match="ragged"):
+        score.contract_rows_scored(native=ragged, refit="2025-03")
+    missing = synthetic_native(rows_of={1: 678, 12: 678, 13: 678})
+    with pytest.raises(AssertionError, match="scored Primaries present"):
+        score.contract_rows_scored(native=missing, refit="2025-03")
+    complete = synthetic_native(rows_of={1: 678, 2: 678, 12: 678, 13: 678})
+    with pytest.raises(AssertionError, match="dropped only at"):
+        score.contract_rows_scored(native=complete, refit="2025-11")
+
+
+def test_known_gap_is_allowed_only_where_listed(
+    small_site: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    import e00759_score as score
+
+    native = synthetic_native(rows_of={1: 678, 2: 678}, drop_valid={2: 100})
+    with pytest.raises(AssertionError, match="ragged"):
+        score.contract_rows_scored(native=native, refit="2025-03")
+    gap = datetime(2025, 3, 1, 9, tzinfo=UTC) + timedelta(minutes=30 * 100)
+    monkeypatch.setitem(score.KNOWN_GAPS, ("2025-03", 2), frozenset({gap}))
+    out = score.contract_rows_scored(native=native, refit="2025-03")
+    assert out.height == 2 * 2 * 672 - 1
+
+
+def test_real_gap_entry_is_d14_at_2025_03() -> None:
+    import e00759_score as score
+
+    assert set(score.KNOWN_GAPS) == {("2025-03", 16)}
