@@ -92,6 +92,17 @@ point. A match in the switching log within 3 days is not a label for a step, bec
 758](00758-gsp-level-steps-across-connected-substations-part-1/result.md), which covers 2019-12 to
 2026-12-05.
 
+**Read Walpole's public flow as the sum of two Elexon ids, `WALP_1` and `WALP_B`, and do not read
+a step in series 27 or 28 as load moved to a neighbouring grid supply point (experiment 768;
+provisional; moderate confidence).** Elexon's GSP period data (flow CDCA-I030) split Walpole
+into `WALP_1` in the Eastern group and `WALP_B` in the East Midlands group. The sum correlates
+0.96 with NGED's series 27 (median absolute difference 4.1 MW), and `WALP_B` alone correlates
+0.28. `BICF_1` matches series 28 at 0.9994. Of the 11 persistent large steps at the two grid supply
+points, 2 have a mirror at another grid supply point of the Eastern and East Midlands groups,
+and none at an adjacent one. The step of 2026-10-24 in series 27 is absent from Elexon's interim
+data. Applies to experiments. Evidence: [experiment
+768](00768-gsp-level-shift-drivers-part-1/result.md), which covers 2020 to 2026-12-01.
+
 **Retraining the lag-enabled demand neural network at the 2 grid supply points on the right sign of
 series 28 gave no change in the continuous ranked probability score (CRPS) that a one-year backtest
 could detect (experiment 740; provisional).** The one-year backtest's scores for series 27 and 28

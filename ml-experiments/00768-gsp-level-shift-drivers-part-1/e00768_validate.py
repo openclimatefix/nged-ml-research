@@ -64,6 +64,26 @@ def main() -> None:
     )
     say("longest run of identical half-hours (top 8):")
     say(str(longest_flat.head(8)))
+    for gsp in ("WALP_1", "WALP_B", "BICF_1"):
+        runs = (
+            pub.filter(pl.col("gsp") == gsp)
+            .sort("time")
+            .with_columns(run=(pl.col("mw") != pl.col("mw").shift()).cum_sum())
+            .group_by("run")
+            .agg(
+                n=pl.len(),
+                start=pl.col("time").min(),
+                end=pl.col("time").max(),
+                mw=pl.col("mw").first(),
+            )
+            .sort("n", descending=True)
+            .head(1)
+        )
+        r = runs.row(0, named=True)
+        say(
+            f"{gsp} longest flat run: {r['n']} half-hours of {r['mw']} MW, "
+            f"{r['start']} to {r['end']}"
+        )
     say("share of rows by run rank (7 DF, 6 RF, ..., 1 II):")
     say(str(pub.group_by("rank").len().sort("rank")))
 
@@ -107,6 +127,16 @@ def main() -> None:
                 .drop_nulls()
             )
             say(f"  lag {lag:+d}: corr {corr(jl['public'].to_numpy(), jl['nged'].to_numpy()):.4f}")
+    n27 = nged.filter(pl.col("time_series_id") == PAIRS["Walpole"][1]).select("time", nged="power")
+    for gsp in PAIRS["Walpole"][0]:
+        one = (
+            pub.filter(pl.col("gsp") == gsp)
+            .select(pl.col("time") + timedelta(minutes=30), public="mw")
+            .join(n27, on="time", how="inner")
+            .drop_nulls()
+        )
+        c = corr(one["public"].to_numpy(), one["nged"].to_numpy())
+        say(f"{gsp} alone vs series 27: {one.height} half-hours, corr {c:.4f}")
     (OUT / "validation.txt").write_text("\n".join(lines) + "\n")
 
 

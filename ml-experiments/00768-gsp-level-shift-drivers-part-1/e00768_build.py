@@ -34,7 +34,7 @@ def read_member(*, z: zipfile.ZipFile, name: str) -> pl.DataFrame:
     df = pl.read_csv(
         io.BytesIO(z.read(name)), columns=list(COLS), schema_overrides={"Settlement Date": pl.Int64}
     ).rename(COLS)
-    return df.filter(pl.col("grp").is_in(KEEP_GROUPS)).select(
+    kept = df.filter(pl.col("grp").is_in(KEEP_GROUPS)).select(
         "gsp",
         "grp",
         sd=pl.col("sd").cast(pl.String).str.to_date("%Y%m%d"),
@@ -43,6 +43,8 @@ def read_member(*, z: zipfile.ZipFile, name: str) -> pl.DataFrame:
         run_no=pl.col("run_no").cast(pl.Int32),
         mw=pl.col("vol") * 2.0 * pl.when(pl.col("ie") == "I").then(1.0).otherwise(-1.0),
     )
+    # A GSP can have several metered rows in one run (for example several transformers).
+    return kept.group_by("gsp", "grp", "sd", "sp", "rank", "run_no").agg(pl.col("mw").sum())
 
 
 def best_runs(df: pl.DataFrame) -> pl.DataFrame:

@@ -8,7 +8,7 @@ functions come from `e00758_core`). Reads `gsp_power.parquet` and experiment 758
 from datetime import date, timedelta
 from typing import Final
 
-import e00758_core as core
+import e00768_core as core
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
@@ -137,6 +137,8 @@ def main() -> None:  # noqa: PLR0915
         thr[n] = core.threshold(spread=spread[n], capacity=p995[n])
     primary = [n for n in names if group[n] in PRIMARY_GROUPS and thr[n] < float("inf")]
     allc = [n for n in names if thr[n] < float("inf")]
+    primary = [n for n in primary if n not in WALPOLE]
+    allc = [n for n in allc if n not in WALPOLE]
     print("candidates", len(primary), len(allc), flush=True)
 
     steps = pl.read_csv(STEPS_758).filter(pl.col("kind") == "GSP")
@@ -147,7 +149,7 @@ def main() -> None:  # noqa: PLR0915
         i758 = (d758 - days[0]).days
         sign = 1.0 if r["size"] > 0 else -1.0
         v, k = core.windowed_peak(s=s_all[name], day=i758, sign=sign, radius=RADIUS)
-        size = abs(v) if np.isfinite(v) else float("nan")
+        size = abs(v) if np.isfinite(v) and v > 0 else float("nan")
         lvl = mat["day"][:, col[name]]
         pers = (
             core.persistence(level=lvl, day=k, window=WINDOW, s_value=sign * size)
