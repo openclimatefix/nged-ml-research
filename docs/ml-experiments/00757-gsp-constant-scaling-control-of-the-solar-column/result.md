@@ -316,6 +316,8 @@ the readout (1.7 and 1.7), and the origin test on all folds (4.9). The constant 
 about 5 GPU-minutes, the gate arm K1 about 4, and the smoke run about 5. The CPU phases (assembly,
 scoring, the report, the checks, and the figures) add about 10 minutes of wall time. The two stored
 arms save 240 step-2 fits and 240 fine-tunes, about 0.85 GPU-process-hours.
+The smoke run's GPU time is logged in the scratch log, and the 2.0 GPU-process-hour stop does not
+count it.
 
 **Every phase runs in a memory-capped scope on cores 8 to 15.** Each phase is one process under
 `systemd-run --user --scope -p MemoryMax=16G -p MemorySwapMax=0 -p OOMPolicy=continue`, pinned with
@@ -373,7 +375,7 @@ of 10 seeds against 10, because that margin is for unpaired arms.
 **No metered generator's data enters this experiment.** Arm K reads the grid supply points'
 readings, the ensemble weather, and experiment 755's capacity path table, which holds one capacity
 per series and month and no farm data. The guard test of experiment 755 that searches published
-files for farm labels, farm-place columns, and farm names runs on this page and on the report.
+files for farm labels and farm-place columns runs on this page and on the report.
 
 ## Order of work and review gates
 
