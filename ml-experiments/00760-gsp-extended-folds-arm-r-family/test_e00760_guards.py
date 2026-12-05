@@ -728,9 +728,9 @@ def _truth_case(*, window_value: float, scored_value: float):  # noqa: ANN202
 def test_series_28_sign_gate_allows_a_slightly_negative_fold() -> None:
     """A scored mean of -0.07 points passes; a flipped sign fails on the pooled mean."""
     mine = load(name="e00760_common")
-    score, truth, scored = _truth_case(window_value=0.068, scored_value=-0.0007)
+    score, truth, scored = _truth_case(window_value=0.068, scored_value=-0.0744)
     record = score.truth_means(truth=truth, month="2025-05", scored=scored)
-    assert record["series_28_scored_mean"] == pytest.approx(-0.0007)
+    assert record["series_28_scored_mean"] == pytest.approx(-0.0744)
     assert (
         score.pooled_truth_check(
             records={"a": record, "b": {**record, "series_28_scored_sum": 5.0}}

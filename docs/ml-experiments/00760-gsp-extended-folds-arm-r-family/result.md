@@ -262,12 +262,14 @@ about 10% wider (2.759 against 2.498) and decides nothing.
 
 - **Series 28's sign gate is not a positive mean in every fold's scored window.** The plan said the
   truth mean must be positive in every window. Before any score was read, fold 2025-05 failed it at
-  -0.07 points of capacity with a positive training-window mean. The sign-corrected series' monthly
-  means run from -12.7 points (2026-09) and -6.0 (2026-08) in solar-heavy months to +10 to +33
-  points in winter, so a per-fold gate fails on a correct sign. The gate is now the three conditions
-  under "Checks the write-up will report". The pooled mean of series 28's readings from 2024-11 to 2026-06
-  is +2.7 points, so a flipped sign gives a pooled mean near -2.7 and fails the pooled condition.
-  The per-fold floor of -20 points guards only against a gross error.
+  -7.4 points of capacity, with a positive training-window mean. The sign-corrected series' monthly
+  means over the development window run from -20.6 points (2026-04) to +25.8, and 2025-11 and
+  2025-12 are negative, so a per-fold gate fails on a correct sign. The gate is now the three
+  conditions under "Checks the write-up will report". The pooled mean of series 28's readings from
+  2024-11 to 2026-06 is +2.7 points, and the pooled mean of the scored forecast rows is about +2.1,
+  so a flipped sign gives a pooled mean near -2 and fails the pooled condition. All 25 training-
+  window means are positive (+1.9 to +7.1 points). The per-fold floor of -20 points guards only
+  against a gross error, and the lowest development fold (2026-05) sits at -17.0 points.
 - **The reproduction gate reads folds 2026-05 to 2026-10, not folds from 2026-04.** At fold 2026-04
   the 730-day window starts on 2024-04-01. The long cache adds rows from the runs of 2024-03-25 to
   2024-03-31 with valid times after that date, and the 84-day cycle (anchored at 2024-04-01) marks
