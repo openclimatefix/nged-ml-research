@@ -183,3 +183,21 @@ def test_verdict_hash_check(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> 
     monkeypatch.setattr(ch.paths, "COMMITTED_VERDICT_DIR", tmp_path)
     (tmp_path / "verdict_dev.json").write_text("{}")
     ch.check_verdict_is_committed()
+
+
+def test_level_change_end_bound_is_inclusive() -> None:
+    width = ch.LEVEL_WINDOW_DAYS * ch.DAY_SLOTS
+    end = 624
+    last = end - width  # 480: the last day start whose window after it fits before `end`
+    assert last % ch.DAY_SLOTS == 0
+    assert (last - width) % ch.DAY_SLOTS == 0
+    # A step exactly at `last` is scanned and chosen.
+    step_at_last = np.concatenate([np.zeros(last), np.full(1000 - last, 10.0)])
+    idx, size = ch.largest_level_change(series=step_at_last, lo=0, hi=1000, end=end)
+    assert (idx, size) == (last, 10.0)
+    # A step one day later has no scanned day start of its own: its window would pass `end`.
+    step_after = np.concatenate(
+        [np.zeros(last + ch.DAY_SLOTS), np.full(1000 - last - ch.DAY_SLOTS, 10.0)]
+    )
+    idx_after, _ = ch.largest_level_change(series=step_after, lo=0, hi=1000, end=end)
+    assert idx_after <= last

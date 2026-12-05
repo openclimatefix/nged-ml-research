@@ -124,87 +124,98 @@ metric: >-
   gap of each stage.
 verdict: inconclusive
 best_arm: >-
-  No arm is shown better than Primary NN v1 as trained today (P0). P1 (training with persistent
+  No arm is shown better than Primary NN v1 as trained today (P0). P1 (trained with persistent
   steps) differs from P0 by -0.061 [-0.343, +0.222] points of capacity at the six signed-MW
   Primaries (L1) and by -0.193 [-0.548, +0.162] at the eight MVA-only Primaries (L2); neither
-  interval excludes zero (98.33%, 11-level CRPS, 8 development refits, 10 seeds).
+  interval excludes zero (98.33%, 11-level continuous ranked probability score, CRPS, 8 development
+  refits, 10 seeds).
 headline: >-
   The verdict is `inconclusive` (verdict row 11). L1 (P1 minus P0, six signed-MW Primaries) is
   -0.061 [-0.343, +0.222], L2 (eight MVA-only Primaries) is -0.193 [-0.548, +0.162], and L3 (P1
   minus P1P, all 14 Primaries) is -0.092 [-0.195, +0.010], in points of capacity, 98.33% intervals,
   where a negative number favours the first arm. L3 is confounded by target noise: P1P's mean
   q05-to-q95 band is 5.94 points wider than P1's, against a limit of 0.5. The intervals are about
-  10 times wider than experiment 754's, because the whole development gain comes from the refits
-  2024-11 and 2024-12, where P0 has trained on only 7 to 8 months of ECMWF ENS and its median is
-  biased. At the four refits that reuse experiment 754's forecasts, P1 is slightly worse than P0
-  (L1 +0.059, L2 +0.062, each with half-width about 0.10). P1 copies 0.62 of a persistent step but
-  also 0.47 of a temporary lag-only move (ideal 1 and 0), so the lag inputs do not separate the two.
+  10 times wider than experiment 754's, because the gain at the six comes from the refits 2024-11
+  and 2024-12, where P0 has trained on only 7 to 8 months of ECMWF (European Centre for
+  Medium-Range Weather Forecasts) ensemble forecasts and its median is biased. At the four refits
+  that reuse experiment 754's forecasts, P1's point estimates are worse than P0's (L1 +0.059, L2
+  +0.062, each with half-width about 0.10), and each interval includes zero. P1 copies 0.62 of a
+  persistent step but also 0.47 of a temporary lag-only move (ideal 1 and 0), so the lag inputs do
+  not separate the two.
 lessons: >-
-  Training on persistent steps does not show a gain where it matters, the production-like refits,
-  and the development gain rests on two early refits where the unchanged network fails for lack of
-  ENS history. The CRPS gain at the six comes from wider bands (90% coverage 80% to 88%), not a
-  better centre: the median absolute error favours P0 (+0.069 for P1 minus P0). The network cannot
-  tell a persistent step from a temporary lag-only move with a day lag and a week lag alone, because
-  both patterns occur under both kinds of shift (frequency-weighted overlap about 0.70), so P1
-  learns to copy lag moves in general (0.47 of temporary moves against 0.065 for P0). The placebo
-  P1P widens the bands so much that L3 cannot be read. P1 is better inside logged load-shift events
-  (4.23 against 4.49 at the six) and worse in the 7 days after one ends (3.84 against 3.65). D14 is
-  worse under P1 at all 8 refits (+0.11) and D5 at 7 of 8 (+0.13).
+  Training on persistent steps does not show a gain at the four refits that resemble production,
+  and the gain at the six signed-MW Primaries rests on two early refits where the unchanged
+  network fails for lack of ECMWF ensemble history. The CRPS gain at the six comes from wider
+  bands (90% coverage 80% to 88%), not a better centre: the median absolute error favours P0
+  (+0.069 for P1 minus P0). The network cannot tell a persistent step from a temporary lag-only
+  move with a day lag and a week lag alone, because both kinds of shift produce the same lag
+  patterns (frequency-weighted overlap about 0.70), so P1 learns to copy lag moves in general
+  (0.47 of temporary moves against 0.065 for P0). The placebo P1P widens the bands so much that
+  L3 cannot be read. In CRPS (points of capacity), P1 is better inside logged load-shift events
+  (4.23 against 4.49 at the six) and worse in the 7 days after an event ends (3.84 against 3.65).
+  D14 is worse under P1 at all 8 refits (+0.11) and D5 at 7 of 8 (+0.13).
 take_home_message: >-
   Training the Primary demand neural network on examples in which demand moves to a new level and
   stays there did not make its forecasts measurably better or worse: the change in error is
   smaller than the noise between months. The apparent gain comes from two early retraining months
   in which the unchanged network had seen only 7 to 8 months of weather forecasts, and at the four
-  later months the new training is slightly worse. The network also copies temporary moves of its
-  recent power almost as readily as lasting ones, so the next try should give it inputs that tell
-  the two apart.
+  later months that resemble production the point estimates are slightly worse, within the noise.
+  The network also copies temporary moves of its recent power almost as readily as lasting ones,
+  so the next try should give it inputs that tell the two apart.
 advice:
   - >-
     Do not retrain Primary substation neural net v1 with persistent level steps in its lagged power
-    and target: at the four production-like refits P1 is worse than P0 by +0.059 at the six and
-    +0.062 at the eight, and the development gain rests on 2024-11 and 2024-12 (Checks, per-refit
-    contrasts).
+    and target on this evidence: at the four refits that resemble production, P1's point estimates
+    are worse than P0's (+0.059 at the six signed-MW Primaries and +0.062 at the eight MVA-only
+    Primaries), each interval includes zero, and the gain rests on 2024-11 and 2024-12 (Checks).
   - >-
-    Do not read a development gain from refits with under 12 months of ENS history as evidence
-    for production, where history is 19 months or more: at 2024-11 and 2024-12 the unchanged
-    network has a median bias of 9 to 14 points of capacity at five Primaries (Checks, early
-    refits).
+    Do not read a gain from refits with under 12 months of ECMWF ensemble history as evidence for
+    production, where history is 19 months or more: at 2024-11 and 2024-12 the unchanged network
+    has a median bias of 9 to 14 points of capacity at five Primaries (Checks, early refits).
   - >-
     Give the network an input that separates a persistent step from a temporary lag-only move
     before training on both: with a day lag and a week lag only, P1 copies 0.62 of persistent
-    steps and 0.47 of temporary moves, and the pattern overlap is about 0.70 (Figure 4, Figure 5).
+    steps and 0.47 of temporary moves, and the lag-pattern overlap is about 0.70 (Figure 3).
   - >-
     Check the band width of a placebo before reading a contrast against it: the placebo P1P widened
     the mean q05-to-q95 band by 5.94 points over P1 against a limit of 0.5, so L3 could not be read
     (Checks, noise check).
   - >-
     Read the median absolute error beside every quantile-score contrast for a training change that
-    widens bands: P1 lowers CRPS at the six by 0.061 while its median error is 0.069 higher
-    (Checks, trigger 3).
+    widens bands: P1 lowers CRPS at the six signed-MW Primaries by 0.061 while its median error is
+    0.069 higher (Checks, trigger 3).
   - >-
-    Compare arms on the same refits: the descriptive block pools P1L over 4 refits and P0 over 8,
-    so compare P1L with P0 only at the reused refits (six: 2.887 against 2.845) (Checks).
+    Compare an arm fitted at 4 refits with the other arms only at those same 4 refits: the
+    development report's pooled readings put P1L over 4 refits beside P0 over 8, so compare them
+    at the reused refits (six signed-MW Primaries: 2.887 against 2.845) (Checks, absolute scores).
 production_status: not-for-production
 adopted_in: none
 ---
 
 **We asked whether the demand neural network that production serves for Primary substations
-forecasts better when its training also shows it demand that moves to a new level and stays there.**
-Primary substation neural net v1 (Primary NN v1 below) already trains on short moves of its
-recent power that the demand to be forecast does not share, which teach it not to copy a move that
-ends. We added the opposite kind of example, a step that moves the recent power and the demand to be
-forecast together, and compared three versions of the network on 14 Primaries over 8 retraining
-months. The idea comes from [experiment 756](../00756-gsp-msa-level-following-arms-part-1/result.md)
-(a grid supply point study with the same training rule). **The result is inconclusive: the
-change in forecast error is smaller than the noise between months, the apparent gain comes from two
-early months, and at the four later months the new training is slightly worse.**
+forecasts better when its training also includes artificial level shifts that stay in place.**
+Primary substation neural net v1 (Primary NN v1 below) reads two recent power readings for each
+forecast, the reading at the same time of day and the reading at the same time of week, each at
+least 24 hours old. In training we added a step of random size and sign to those readings from a
+random time onward. We compared three versions: P0, Primary NN v1 as production trains it; P1,
+trained with steps that also move the target (the demand to be forecast), so that the step is a
+level the network should follow; and P1P, a placebo trained with steps in the readings and an
+independent step in the target. A refit is one monthly retraining of the network, and we scored 8
+refits on 14 Primaries. The first two refits (2024-11 and 2024-12) are months where the unchanged
+network had seen only 7 to 8 months of weather forecasts. Of the other six refits, four reuse
+[experiment 754's](../00754-primary-demand-seed-spread-training-settings/result.md) stored forecasts
+and resemble production. **The result is inconclusive: the gain comes from the first two refits, and
+at the four refits that resemble production P1's point estimates are slightly worse than P0's,
+within the noise.** The idea comes from [experiment 756](../00756-gsp-msa-level-following-arms-part-1/result.md),
+which tried the same training rule on an axial-attention network at one grid supply point.
 
-**Verdict: `inconclusive` (row 11 of the pre-registered decision rule), and no counted contrast
-resolves.** The numbers are changes in the 11-level continuous ranked probability score (CRPS) in
-points of capacity, a point being 1% of a Primary's effective capacity, with 98.33% intervals over 8
-development refits and 10 seeds; a negative change favours the first-named arm. P0 is Primary NN v1
-as production trains it, P1 adds the persistent steps, and P1P (the placebo) adds steps in the
-recent power with unrelated steps in the target.
+**Verdict: `inconclusive` (row 11 of the pre-registered decision rule).** A counted contrast is one
+of the three comparisons named in the plan before any fit. A contrast resolves when its whole
+98.33% interval lies below zero, and none does. The numbers are changes in the 11-level continuous
+ranked probability score (CRPS), in points of capacity, a point being 1% of a Primary's effective
+capacity, over 8 refits and 10 seeds; a negative change favours the first-named arm. The six
+signed-MW Primaries report signed power in megawatts, and the eight MVA-only Primaries report
+unsigned apparent power in megavolt-amperes.
 
 | Contrast | Primaries | Change in CRPS | Reading |
 |---|---|---|---|
@@ -212,143 +223,156 @@ recent power with unrelated steps in the target.
 | L2, P1 minus P0 | eight MVA-only | -0.193 [-0.548, +0.162] | does not resolve |
 | L3, P1 minus P1P | all 14 | -0.092 [-0.195, +0.010] | confounded by target noise |
 
-**The intervals are about 10 times wider than experiment 754's, because the whole gain comes from the
-refits 2024-11 and 2024-12.** At those refits P0 has trained on only 7 to 8 months of ECMWF ensemble
-(ENS) forecasts, and its median is biased by 9 to 14 points of capacity at five Primaries. At the
-four refits that reuse [experiment 754's](../00754-primary-demand-seed-spread-training-settings/result.md)
-forecasts, P1 is worse than P0 (L1 +0.059 ± 0.098, L2 +0.062 ± 0.105, L3 -0.047 ± 0.046). The two
-early refits alone give L1 -0.168 ± 0.495.
+**The intervals are about 10 times wider than experiment 754's, because the gain comes from the
+first two refits.** At those refits P0's median is biased by 9 to 14 points of capacity at five
+Primaries. At the four reused refits, P1's point estimates are worse than P0's (L1 +0.059 ± 0.098,
+L2 +0.062 ± 0.105), and each interval includes zero. The first two refits alone give L1 -0.168 ±
+0.495. Figure 2 gives each refit.
 
 ![Figure 1: change in CRPS of the three counted contrasts.](contrasts.svg)
 
+**Figure 1 shows every interval reaching across zero, so no contrast resolves.**
+
 ![Figure 2: P1 minus P0 at each of the 8 refits.](per_refit.svg)
 
-**Figure 2 shows the gain sitting at 2024-11 and 2024-12 and a small harm at the other six refits.**
+**Figure 2 shows P1's gain at the six signed-MW Primaries at 2024-11 (-0.38) and 2024-12 (-0.73),
+and positive changes at five of the other six refits.** At the eight MVA-only Primaries the gain is
+mostly at 2024-11 (-1.21), and the other refits range from -0.21 to +0.17.
 
-![Figure 3: P1 minus P0 at each of the 14 Primaries.](per_primary.svg)
+![Figure 3: share of an injected shift that each arm's median copies.](banks.svg)
 
-**Figure 3 shows harm at D14 (+0.115, worse at all 8 refits) and D5 (+0.126, worse at 7 of 8), and
-no Primary with a resolved gain.**
+**Figure 3 shows that P1 copies 0.62 of a persistent step but also 0.47 of a temporary lag-only
+move, where the ideal is 1 and 0.** P0 copies about 0.04 to 0.11 of persistent steps and 0.065 of
+temporary moves, and P1P copies about 0.02 to 0.05 of both. The lag inputs cannot separate the two
+kinds of shift: both move the day lag, the week lag, or both, and the share of rows on which a
+persistent step and a temporary shift give the same pattern (the overlap) is 1.0, or about 0.70
+when weighted by how often each pattern occurs.
 
-![Figure 4: share of an injected shift that each arm's median copies.](banks.svg)
+![Figure 4: day-ahead forecast of P0, P1, and P1P at one signed-MW Primary, winter origin.](forecast_day_ahead_winter_SIX.svg)
 
-**Figure 4 shows that P1 copies 0.62 of a persistent step but also 0.47 of a temporary lag-only
-move, where the ideal is 1 and 0.** P0 copies about 0.05 to 0.10 of persistent steps and 0.065 of
-temporary moves. P1P copies about 0.02 to 0.05 of both.
+![Figure 5: 14-day forecast at the same Primary and origin.](forecast_14day_winter_SIX.svg)
 
-![Figure 5: lag patterns of persistent steps and temporary shifts.](lag_patterns.svg)
+**Figures 4 and 5 show the three arms' forecasts against the reading, with bands that widen with
+lead.** The Primary is the median-CRPS Primary of the six under P0, so the choice cannot favour an
+arm. The summer pair and the eight MVA-only Primaries' pairs stay in the data folder.
 
-**Figure 5 shows why: both kinds of shift move the day lag, the week lag, or both, so the lag inputs
-cannot separate them.** The pre-registered overlap is 1.0, and the frequency-weighted overlap is
-about 0.70.
+![Figure 6: P0 and P1 around the largest level change at each signed-MW Primary.](level_change.svg)
 
-![Figure 6: day-ahead forecast of P0, P1, and P1P at one Primary.](forecast_day_ahead_SIX.svg)
-
-![Figure 6b: 14-day forecast at the same Primary.](forecast_14day_SIX.svg)
-
-![Figure 6c: day-ahead forecast at one MVA-only Primary.](forecast_day_ahead_EIGHT.svg)
-
-![Figure 6d: 14-day forecast at the same MVA-only Primary.](forecast_14day_EIGHT.svg)
-
-**Figures 6 to 6d show a day-ahead and a 14-day forecast of each arm against the reading.** The
-Primaries are the median-CRPS Primary of each group under P0, so the choice cannot favour an arm.
-
-![Figure 7: P0 and P1 around the largest level change at each signed-MW Primary.](level_change.svg)
-
-![Figure 8: training and validation loss of P0, P1, and P1P.](loss.svg)
-
-**Figure 8 shows that the training-minus-validation loss gaps of P1 (+0.10 and +0.13 at stages 2 and
-3) and P1P (+0.32 and +0.30) come from steps in the training rows only, not from overfitting.**
-Validation rows get no step. P0's gaps are -0.02 and -0.05.
+**Figure 6 shows how P0 and P1 respond to the largest real level change at each signed-MW Primary
+in the development refits.** The per-Primary changes, the lag-pattern chart, and the loss curves
+stay in the data folder. At D14, P1 minus P0 is +0.115 (worse at all 8 refits), and at D5 +0.126
+(worse at 7 of 8). The training-minus-validation loss gaps of P1 (+0.10 and +0.13 at stages 2 and 3)
+and P1P (+0.32 and +0.30) come from steps in the training rows only, since validation rows get no
+step.
 
 ## Checks
 
-- **Median minus mean, pooled over the six and over the eight (points of capacity):** P0 -0.147 and
-  -0.190, P1 -0.049 and -0.133, P1P -0.121 and -0.172. The report prints no per-Primary figure, so
-  the check is pooled.
-- **Error of the median beside the CRPS contrasts:** at the six, P1 minus P0 is -0.061 in CRPS but
-  +0.069 in the normalised median absolute error (+0.106 for the mean), so the two point in
-  different directions. P1's median bias at the six is +0.73 against P0's +0.25, and its 90% band
-  covers 87.9% of readings against 80.1%. The CRPS gain at the six comes from wider bands, not from
-  a better centre. At the eight and for L3 the two measures agree in sign.
-- **Trigger 3 fired:** the CRPS and median-error contrasts disagree at L1 (above). Triaged by
-  reporting both and not calling the gain a better forecast.
-- **Trigger 4 fired:** leaving out D11 turns L1 from -0.061 to +0.034. L2 and L3 keep their sign
-  under every leave-one-out. Triaged by the verdict `inconclusive`.
-- **Trigger 6 fired:** L1's half-width of 0.28 is more than 10 times experiment 754's. Triaged by the
-  early-refit explanation above and the reused-refit and early-refit readings.
-- **Trigger 1 (the noise check) failed:** P1P's mean q05-to-q95 band is 5.94 points wider than P1's
-  (month-block 98.33% interval +4.99 to +6.88) against a limit of 0.5, so L3 is labelled
-  "confounded by target noise" and has no verdict role. The 7-day-block and days-1-to-10 intervals
-  of L3 exclude zero, and the page does not read them as support for level following.
-- **Trigger 2 (a result against its prediction) is explained:** the predicted band widening was 0.1
-  to 0.3 and the observed 5.94, because unrelated target steps teach P1P wide bands; the predicted
-  copied share of a temporary move for P1 was 0.10 to 0.20 and the observed 0.47, because the lag
-  patterns overlap; P0 copies 0.04 to 0.10 of persistent steps against the predicted 0.3 to 0.5.
-- **Trigger 5 did not fire.** P1L (lag steps only, reported) is worse than P0 at the reused refits
-  (+0.042 at the six, +0.036 at the eight, intervals above zero), and P1 minus P1L is +0.017 and
-  +0.026, so P1 does not beat P1L.
-- **P0-rc, a P0 recalibrated on earlier refits' errors, is worse than P0 (+0.38 at the six),** because
-  it learns the biased early refits, so it is not a fair comparator.
-- **Logged events:** P1 is better inside logged load-shift events (4.23 against 4.49 at the six, 4.90
-  against 5.58 at the eight) and worse in the 7 days after an event ends (3.84 against 3.65 at the
-  six). NGED's logs may miss events, so the harm figures are optimistic and the real-event slices
-  undercount.
-- **Absolute scores, pooled over 8 refits (six, eight):** P0 3.333 and 4.324, P1 3.272 and 4.131,
-  P1P 3.291 and 4.279, climatology 4.315 and 5.603, manual heuristic 4.250 and 4.972. P1L is
+- **Median minus mean of each forecast distribution, pooled over the six and over the eight (points
+  of capacity):** P0 -0.147 and -0.190, P1 -0.049 and -0.133, P1P -0.121 and -0.172. The report
+  prints no per-Primary figure, so the check is pooled.
+- **Error of the median beside the CRPS contrasts:** at the six signed-MW Primaries, P1 minus P0 is
+  -0.061 in CRPS but +0.069 in the normalised mean absolute error (MAE) of the median (+0.106 for
+  the mean forecast), so the two point in different directions. P1's median bias is +0.73 against
+  P0's +0.25, and its 90% band covers 87.9% of readings against 80.1%. The CRPS gain comes from
+  wider bands, not from a better centre. At the eight and for L3 the two measures agree in sign.
+- **Trigger 3 (CRPS and median error disagree) fired** at L1. Triaged by reporting both and not
+  calling the gain a better forecast.
+- **Trigger 4 (leaving out one Primary flips a sign) fired:** leaving out D11 turns L1 from -0.061 to
+  +0.034. L2 and L3 keep their sign under every leave-one-out. Triaged by the verdict
+  `inconclusive`.
+- **Trigger 6 (an interval more than twice as wide as a sister experiment's) fired:** L1's half-width
+  of 0.28 is more than 10 times experiment 754's. Triaged by the two early refits above.
+- **Trigger 1 (a control fails) fired through the noise check:** P1P's mean q05-to-q95 band is 5.94
+  points wider than P1's (month-block 98.33% interval +4.99 to +6.88) against a limit of 0.5, so L3
+  is labelled "confounded by target noise" and has no verdict role. L3's 7-day-block and
+  days-1-to-10 intervals exclude zero, and the page does not read them as support for level
+  following.
+- **Trigger 2 (a result contradicts its prediction) fired, and two predictions were wrong.** The
+  band widening was predicted at 0.1 to 0.3 and is 5.94, and P1's copied share of temporary moves
+  was predicted at 0.10 to 0.20 and is 0.47. P0's copied share of persistent steps was predicted at
+  0.3 to 0.5 and is about 0.04 to 0.11. The likely reason for the last is that P0 never trained on
+  persistent steps, but we have not tested that explanation.
+- **Trigger 5 did not fire.** P1L (steps in the readings only, reported) is worse than P0 at the
+  reused refits (+0.042 at the six, +0.036 at the eight, intervals above zero), and P1 minus P1L is
+  +0.017 and +0.026, so P1 does not beat P1L.
+- **P0-rc, P0 recalibrated on earlier refits' errors, is worse than P0 (+0.38 at the six),** because
+  the map learns the biased early refits, so P0-rc is not a fair comparator.
+- **Logged events, CRPS in points of capacity:** P1 is better inside logged load-shift events (4.23
+  against 4.49 at the six, 4.90 against 5.58 at the eight) and worse in the 7 days after an event
+  ends (3.84 against 3.65 at the six). NGED's logs may miss events, so these slices undercount.
+- **Absolute scores, CRPS pooled over 8 refits (six, eight):** P0 3.333 and 4.324, P1 3.272 and
+  4.131, P1P 3.291 and 4.279, climatology 4.315 and 5.603, manual heuristic 4.250 and 4.972. P1L is
   compared with P0 at the reused refits only (six: 2.887 against 2.845; eight: 3.798 against 3.762).
 - **Data caveats:** the report-only Primaries D15 and D18 are absent or ragged at 2024-11 to
   2025-03, and D14 lacks the half-hour at 2025-03-05 12:30 UTC. The 66 logged transfers of
-  experiment 738 give no scored rows.
-- **The audit** is `data/ml-experiments/briefs/e759_audit_2026-12-05.md`. It re-derived L1 to L3 to
-  four decimal places and agreed with row 11.
+  [experiment 738](../00738-msa-survival-mixture-prevailing-forecast/result.md) (a survival-mixture
+  forecast of the prevailing level) give no scored rows.
+- **The audit** is `data/ml-experiments/briefs/e759_audit_2026-12-05.md`. The audit re-derived L1 to
+  L3 to four decimal places and agreed with row 11.
 
 ## Lessons
 
-- **Do not read a gain from refits with under 12 months of ENS history as evidence for production,**
-  where 19 months or more are available.
+- **Do not read a gain from refits with under 12 months of ECMWF ensemble history as evidence for
+  production,** where 19 months or more are available.
 - **A step in a lagged input that the target shares teaches the network to copy lag moves, not to
-  tell which ones last.** The day lag and week lag cannot tell the two kinds apart.
+  tell which ones last.** The day lag and the week lag cannot tell the two kinds apart.
 - **A placebo needs its band width checked first.** P1P's bands are too wide to read L3.
 
 ## What the next experiment should answer
 
 **The next experiment should ask whether a network can tell a persistent step from a temporary move
-when it sees more than a day lag and a week lag, with refits that all have 19 months or more of ENS
-history.** Two options remain open for the maintainer. Arm P2 (experiment 756's night-level input)
-passes its reach check (correlation -0.40 at the six and -0.11 at the eight, against a threshold of
-0.1) but was not run: the input has no network wiring yet, and P2 would cost about 1 GPU-process-hour
-plus code and review. The sealed block (refits 2026-07 to 2026-10, not scored) cannot change the
-verdict, because every sealed sign gives row 11, and would cost about 1.4 GPU-process-hours; it would
-add only the 2026-08 case at D14.
+when it sees more than a day lag and a week lag, using only refits with 19 months or more of ECMWF
+ensemble history.** Two options remain open for the maintainer. The first is arm P2, which adds
+experiment 756's night-level input: the mean night reading of the 2 newest visible days minus that
+of the 14 newest. P2 passes its reach check, the correlation between that input and P0's mean median
+error over the next 14 days, which must exceed 0.1 in absolute value (-0.40 at the six and -0.11 at
+the eight). P2 was not run, because the night-level input is not yet wired into Primary NN v1, and
+it would cost about 1 GPU-process-hour plus code and review. The second is the sealed block, the
+refits 2026-07 to 2026-10, not scored. Every sealed sign gives row 11, so the block cannot change the
+verdict, and it would cost about 1.4 GPU-process-hours. It would add the 2026-08 refit, where D14's
+readings fall below its q01 forecast on 58% of half-hours in experiment 754.
 
 ## Method
 
 ### Architecture
 
-- **Network:** Primary NN v1 is experiment 677's step-5 network with the two CAMS columns set to
-  zero ([experiment 704](../00704-cams-free-inference-for-the-primaries-step-5-network/result.md)'s
-  arm B), trained as [experiment 754](../00754-primary-demand-seed-spread-training-settings/result.md)'s
-  arm C, in three stages: stage 1 pre-trains every layer on ERA5 and CAMS rows, stage 2 trains on
-  ECMWF ENS rows from the 730 days before the refit with no recency weight, and stage 3 fine-tunes on
-  the same rows with a 90-day recency half-life and experiment 731's lag-only injected shifts.
-- **History:** two lagged power values per row, the newest reading at the same time of day at least
-  24 hours before the origin and the newest reading at the same time of week at least 24 hours
-  before the origin.
-- **Outputs:** 11 quantiles (q01, q05, q10, q25, q40, q50, q60, q75, q90, q95, q99).
-- **Weather:** ECMWF ENS, read through production's half-hourly interpolation per ensemble member, so
-  nothing is held flat over a step ([experiment 745](../00745-ens-interpolation-fast-path-for-shipping-models/result.md)).
-- **No look-ahead:** each row's ENS run is the one issued 9 hours before the origin, every lag is at
-  least 24 hours old, a test asserts that each step's onset is a visible lag time, and the cleaned
-  readings from each refit's cut-off on are hidden in training.
+- **Network:** Primary NN v1 is the step-5 network of [experiment
+  677](../00677-building-up-the-candidate-demand-network-one-component-at-a-time/result.md)
+  (building up the candidate demand network one component at a time) with the two CAMS (Copernicus
+  Atmosphere Monitoring Service) columns set to zero, as in [experiment
+  704](../00704-cams-free-inference-for-the-primaries-step-5-network/result.md)'s arm B. It has a
+  date-time encoder (21 columns), a weather encoder (7 weather means, 7 spread columns, and 14
+  thermal-lag and solar-gain columns), a lag encoder, an 8-wide Primary embedding, encoders of 64 to
+  32 units, and a mixer of 64 units, with dropout 0.1.
+- **Outputs:** a three-component Gaussian mixture, read as 11 sorted quantiles (q01, q05, q10, q25,
+  q40, q50, q60, q75, q90, q95, q99).
+- **History:** two lagged power values per row, the newest reading at the same time of day and the
+  newest reading at the same time of week, each at least 24 hours before the origin.
+- **Weather:** ECMWF ensemble forecasts, read through production's half-hourly interpolation per
+  ensemble member, so nothing is held flat over a step ([experiment
+  745](../00745-ens-interpolation-fast-path-for-shipping-models/result.md)).
+- **No look-ahead:** each row's ensemble run is the one issued 9 hours before the origin, every lag
+  is at least 24 hours old, a test asserts that each step's onset is a visible lag time, and the
+  cleaned readings from each refit's cut-off on are hidden in training.
 
 ### Training regime
 
+- **Stages:** stage 1 pre-trains every layer on ERA5 and CAMS rows at a constant learning rate of
+  5e-4, keeping the best epoch of at most 60. Stage 2 trains on ensemble rows from the 730 days
+  before the refit with no recency weight. Stage 3 fine-tunes on the same rows with a 90-day recency
+  half-life and the lag-only injected shifts of [experiment
+  731](../00731-step-5-recency-and-injection-ablations-monthly-refits/result.md) (recency weights
+  and injected switching events in the step-5 network). The loss is the negative log-likelihood of
+  the mixture, with AdamW (weight decay 1e-3), batches of 8192 rows, and early stopping with
+  patience 8. The training loop
+  is that of [experiment
+  574](../00574-part-d-primaries-only-modular-recipe-lag-encoder-offset-and-add-one-arms/result.md)
+  (the Primaries-only modular recipe), patched for steps.
 - **P1:** with probability 0.3 per forecast run (one Primary and one origin), a step of 3% to 30% of
   effective capacity with a random sign starts at a random visible lag time and is added to every
   visible lag value from then on and to every target of the run, in stages 2 and 3, redrawn each
-  epoch. Validation rows get no step. This is experiment 756's rule translated to a network whose
-  history is two lags.
+  epoch. Validation rows get no step. P1's rule is experiment 756's rule, translated to a network
+  whose history is two lags.
 - **P1P:** the same runs, onsets, and lag steps as P1, with an independent depth and sign for each
   target.
 - **P1L (reported):** the same lag steps as P1, no target step, at the 4 reused refits.
@@ -356,37 +380,47 @@ add only the 2026-08 case at D14.
   refits' forecasts.
 - **Refits and seeds:** 8 monthly development refits (2024-11, 2024-12, 2025-01, 2025-03, 2025-11,
   2026-02, 2026-04, 2026-06) at seeds 0 to 9. At 2025-11, 2026-02, 2026-04, and 2026-06, P0 is
-  experiment 754's stored arm C forecasts and all arms start from its stage-1 states; at the four
+  experiment 754's stored arm C forecasts and every arm starts from its stage-1 states; at the four
   early refits P0 is fitted in full. The early refits train on 7 months (2024-11) to 11 months
-  (2025-03) of ENS rows.
+  (2025-03) of ensemble rows.
 - **Compute:** the time log sums to 4.16 GPU-process-hours over 103 fit and bank jobs (plus about
-  0.1 CPU-hours), inside the 9.0 stop line.
+  0.1 CPU-hours), inside the stop line of 9.0 GPU-process-hours.
 
 ### Measurement
 
-- **Rows:** the 12:00 UTC contract rows of each refit's month, daily origins over 14 days, valid
-  times before 2026-07-01, cleaned readings, D15 and D18 rows before 2025-03-01 removed, at the 14
-  scored Primaries (the six signed-MW D5, D9, D10, D11, D14, D16 and the eight MVA-only D2, D3, D4,
-  D8, D12, D19, D21, D22) plus the report-only D15 and D18.
-- **Metrics:** 11-level CRPS in points of effective capacity, the normalised median absolute error,
-  q01, q05, q95, and q99 coverage and pinball loss, band width, the four load-shift scenarios, and
-  the copied share of an injected shift on two prediction-only banks (experiment 677's held-out
-  bank of lag-only shifts and a persistent-step bank at depths of 5%, 15%, and 30% of capacity) at
-  seeds 0 to 2.
-- **Intervals:** each point plus or minus z = 2.3940 (98.33%, a Bonferroni correction over 3)
-  times the square root of the month-block bootstrap variance (8 refit months, 20,000 resamples)
-  plus the delete-one-seed jackknife variance.
-- **Decision rule:** the 11 rows in the front matter; the smallest gain worth porting is 0.03 points
-  at the six; the noise check requires P1P's mean q05-to-q95 width minus P1's to be at most 0.5
-  points.
-- **Departures from the plan's specification:** CRPS is read at 11 quantile levels, not NGED's 13;
-  P0-rc is defined here because experiment 761's map has no result; the short-history cut applies to
-  scoring only, not training; the reproduction gate ran at one refit with 3 seeds and a fallback; the
-  steps are drawn per forecast run and redrawn each epoch; the sealed block has 4 refits (not 5) and
-  was not scored, because it cannot change the verdict; P2 was not run (no network wiring); P1L and
-  the noise check were added; the `supported` and `small gain` rows also need the sealed L1 sign; two
-  extra rows cover gain or harm at the eight only; the banks pool all 16 Primaries; and `kind:
-  change` names Primary NN v1 as the default, not a research default.
+- **Rows:** one origin per day of each refit's month, each forecasting 14 days ahead at half-hourly
+  steps (the 12:00 UTC contract rows), valid times before 2026-07-01, cleaned readings, D15 and D18
+  rows before 2025-03-01 removed. The 14 scored Primaries are the six signed-MW (D5, D9, D10, D11,
+  D14, D16) and the eight MVA-only (D2, D3, D4, D8, D12, D19, D21, D22); D15 and D18 are
+  report-only.
+- **Metrics and leads:** 11-level CRPS (twice the mean pinball loss over the 11 quantiles) in points
+  of effective capacity at leads of 0.5 hours to 14 days, with days 1 to 10 as a secondary reading;
+  the normalised MAE of the median; q01, q05, q95, and q99 coverage and pinball loss; band width;
+  the four load-shift scenarios; and the copied share of an injected shift on two prediction-only
+  banks (the held-out bank of lag-only shifts of experiment 677, and a persistent-step bank at depths
+  of 5%, 15%, and 30% of capacity) at seeds 0 to 2.
+- **Baselines:** climatology and the manual heuristic of experiment 704's scorer, repeated once per
+  seed.
+- **Intervals:** each point plus or minus z = 2.3940 (98.33%, a Bonferroni correction over 3) times
+  the square root of the month-block bootstrap variance (8 refit months, 20,000 resamples) plus the
+  delete-one-seed jackknife variance.
+- **Decision rule:** the 11 rows in the front matter. The smallest gain worth porting is 0.03
+  points at the six, and the noise check requires P1P's mean q05-to-q95 width minus P1's to be at
+  most 0.5 points.
+- **Departures from the plan's specification:**
+    - CRPS is read at 11 quantile levels, not NGED's 13.
+    - P0-rc is defined here, because experiment 761 (a recalibration map and seam stitching for the
+      attention network) is unfinished and has no page.
+    - The short-history cut applies to scoring only, not to training.
+    - The reproduction gate ran at one refit with 3 seeds, with a fallback.
+    - The steps are drawn per forecast run and redrawn each epoch.
+    - The sealed block has 4 refits, not 5, and was not scored, because it cannot change the verdict.
+    - P2 was not run, because the night-level input is not yet wired into Primary NN v1.
+    - P1L and the noise check were added.
+    - The `supported` and `small gain` rows also need the sealed sign of L1, and two extra rows cover
+      gain or harm at the eight only.
+    - The banks pool all 16 Primaries.
+    - `kind: change` names Primary NN v1 as the default, not a research default.
 
 ## Files
 
@@ -406,8 +440,13 @@ add only the 2026-08 case at D14.
   rule, and the development scorer.
 - `.../e00759_reach.py`: the reach check for P2.
 - `.../e00759_sealed.py`: the sealed-block scorer, not run.
-- `.../e00759_k1.py`: experiment 620's K1 fit, imported by the chain.
-- `.../e00759_charts.py`: the figures.
+- `.../e00759_k1.py`: the fit of K1, the lag-and-gate network of [experiment
+  620](../00620-bakeoff-final-test-demand-networks-at-primaries/result.md) (a bake-off of three
+  frozen candidate demand networks), which the chain calls.
+- `.../e00759_charts.py`: the figures. The embedded figures are `contrasts`, `per_refit`, `banks`,
+  `forecast_day_ahead_winter_<label>`, `forecast_14day_winter_<label>`, and `level_change`. The
+  charts folder also holds `per_primary`, `lag_patterns`, `loss`, and the summer and MVA-only
+  forecast figures.
 - `.../test_e00759_charts.py`, `test_e00759_guards.py`, and `test_e00759_level.py`: the tests of the
   charts, the guards, and the step rule.
 - `.../pythonpath_folders.txt`: the earlier experiments' folders that the scripts import.
@@ -415,7 +454,7 @@ add only the 2026-08 case at D14.
   development verdict, its printed report, the copied shares, and the reach check.
 - `data/ml-experiments/00759-primary-level-following-persistent-steps-part-1/`: the stored states,
   forecasts (11 quantiles per row), loss histories, banks, scores, `time_log.csv`, and `charts/`
-  (the figure SVGs); written by this experiment, never committed. It reads
+  (the figure SVGs); written by this experiment, never committed. The experiment reads
   `data/ml-experiments/00754-primary-demand-seed-spread-training-settings/arms/C`, which
   [experiment 754](../00754-primary-demand-seed-spread-training-settings/result.md) wrote.
 - `data/ml-experiments/briefs/e759_audit_2026-12-05.md`: the audit report.
