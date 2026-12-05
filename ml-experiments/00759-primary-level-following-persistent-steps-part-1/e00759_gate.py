@@ -33,6 +33,7 @@ import statistics
 import sys
 import time
 import traceback
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
@@ -208,8 +209,13 @@ def run_timing() -> None:
     if not first:
         msg = "the time log has no stage-2-and-3 lines of P1 and P1P at 2025-11"
         raise RuntimeError(msg)
+    run_start = min(
+        datetime.strptime(r["start_utc"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC).timestamp()
+        for r in first
+    )
     fits = sum(
-        paths.history_path(arm=arm, stage="ft", refit="2025-11", seed=seed).exists()
+        (path := paths.history_path(arm=arm, stage="ft", refit="2025-11", seed=seed)).exists()
+        and path.stat().st_mtime >= run_start
         for arm in ("P1", "P1P")
         for seed in paths.DEV_SEEDS
     )

@@ -185,6 +185,7 @@ FINGERPRINT_FILES: Final[tuple[str, ...]] = (
     "e00759_chain.sh",
     "e00759_common.py",
     "e00759_level.py",
+    "e00759_gate.py",
 )
 """The files whose source enters the gate's fingerprint; a change to any voids the gate."""
 
@@ -421,11 +422,26 @@ def require_gate() -> dict:
             f"{GATE_PATH} is missing, failed, or made with other code", file=sys.stderr, flush=True
         )
         sys.exit(EXIT_NO_GATE)
-    problem = gate_files_problem(gate=gate)
+    problem = gate_shape_problem(gate=gate) or gate_files_problem(gate=gate)
     if problem is not None:
         print(f"{GATE_PATH} is stale: {problem}", file=sys.stderr, flush=True)
         sys.exit(EXIT_NO_GATE)
     return gate
+
+
+def gate_shape_problem(*, gate: dict) -> str | None:
+    """Return why a `gate.json` is not the full reproduction gate (a smoke file, other refit or seeds)."""
+    if gate.get("smoke") is not False:
+        return "it is a smoke gate"
+    if gate.get("refit") != GATE_REFIT:
+        return f"its refit is {gate.get('refit')}, not {GATE_REFIT}"
+    if [r.get("seed") for r in gate.get("seeds", [])] != list(GATE_SEEDS):
+        return "its seeds are not the gate's seeds"
+    if gate.get("started_at") is None:
+        return "it records no start time"
+    if len(gate.get("fit_files", {})) != len(GATE_SEEDS):
+        return "it records the wrong number of fit files"
+    return None
 
 
 def gate_files_problem(*, gate: dict) -> str | None:
@@ -436,13 +452,17 @@ def gate_files_problem(*, gate: dict) -> str | None:
     hash, and must be newer than the gate's start.
     """
     started = gate.get("started_at")
-    for name, recorded in gate.get("fit_files", {}).items():
+    if started is None:
+        return "it records no start time"
+    if not gate.get("fit_files"):
+        return "it records no fit files"
+    for name, recorded in gate["fit_files"].items():
         path = Path(name)
         if not path.exists():
             return f"{path} no longer exists"
         if path.stat().st_mtime != recorded["mtime"]:
             return f"{path} changed after the gate was made"
-        if started is not None and recorded["mtime"] <= started:
+        if recorded["mtime"] <= started:
             return f"{path} is older than the gate's start"
         if hashlib.sha256(path.read_bytes()).hexdigest() != recorded["sha256"]:
             return f"{path} has another hash than the gate recorded"

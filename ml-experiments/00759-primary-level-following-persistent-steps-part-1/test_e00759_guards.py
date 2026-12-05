@@ -432,3 +432,30 @@ def test_fallback_fit_count() -> None:
     import e00759_gate as gate
 
     assert gate.FALLBACK_P0_FITS == 37
+
+
+def test_gate_shape_and_files_reject_incomplete_gates(tmp_path: Path) -> None:
+    fit = tmp_path / "fit.parquet"
+    fit.write_text("abc")
+    import hashlib
+
+    recorded = {"mtime": fit.stat().st_mtime, "sha256": hashlib.sha256(b"abc").hexdigest()}
+    full = {
+        "smoke": False,
+        "refit": paths.GATE_REFIT,
+        "seeds": [{"seed": s} for s in paths.GATE_SEEDS],
+        "started_at": recorded["mtime"] - 1,
+        "fit_files": {str(tmp_path / f"f{s}"): recorded for s in paths.GATE_SEEDS},
+    }
+    assert paths.gate_shape_problem(gate=full) is None
+    for change in (
+        {"smoke": True},
+        {"refit": "2026-02"},
+        {"seeds": [{"seed": 0}]},
+        {"started_at": None},
+        {"fit_files": {}},
+    ):
+        assert paths.gate_shape_problem(gate=full | change) is not None, change
+    assert paths.gate_files_problem(gate=full | {"fit_files": {}}) is not None
+    assert paths.gate_files_problem(gate=full | {"started_at": None}) is not None
+    assert "e00759_gate.py" in paths.FINGERPRINT_FILES
