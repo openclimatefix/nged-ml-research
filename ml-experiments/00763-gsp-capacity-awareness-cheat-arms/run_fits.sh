@@ -1,0 +1,147 @@
+#!/bin/bash
+# Experiment 763's phase A chain: arm Ca0 (the known-answer gate), arm Ca, the hidden-power gate,
+# arm Ta, the readout variants of Ca, and the interim scorer, phase by phase through gpu.sh.
+# Every arm refits experiment 751's arm R3L from experiment 750's stored stage 1 networks, so no
+# phase pre-trains. Cb and Tb (phase B) are refused by every script.
+#
+# The chain stops at the first phase that does not exit 0 and passes its exit code on: 3 a failed
+# phase, 4 a gate failed, 5 a review marker is missing or stale, 75 another GPU phase of this
+# experiment is running, 76 too little free GPU memory, 78 a fit's loss was not finite. Exit code 77
+# means the summed GPU-process-hours of `logs/phase_times.tsv` passed the stop line (9.0): ask the
+# manager. The chain prints a note at 3.9, the unconditional estimate. Do not merge or rebase the
+# branch during a run: the markers hash this folder's scripts.
+#
+# Every script checks the review marker of its own stage, so the chain needs no marker list:
+# `prepare`, `capacity-tables`, `testrows` need code_review; every other stage of a real run needs
+# smoke_review; Ca and Ta also need Ca0's known-answer gate. A smoke run needs only code_review.
+#
+# usage: run_fits.sh --dry-run   print every phase and the projected GPU-process-hours; run nothing
+#        run_fits.sh --smoke     fold 2026-03, seeds 0 and 9, every arm, 1 epoch each, outputs
+#                                under .claude/scratch/e763_smoke, readout on validation rows
+#        run_fits.sh             the full phase A chain
+set -u
+D="$(cd "$(dirname "$0")" && pwd)"
+R=$(cd "$D/../.." && pwd)
+PY="$R/.venv/bin/python"
+cd "$R" || exit 3
+if [ -z "${E763_ENV_SOURCED:-}" ]; then source ml-experiments/00524*/env.sh; export E763_ENV_SOURCED=1; fi  # a second source would double PYTHONPATH past the 128 KB limit of one environment string
+GPU_HOURS_NOTE="${GPU_HOURS_NOTE:-3.9}"
+DRY=0
+SMOKE=()
+ROWS=test
+MONTHS=()
+GATE_MONTHS=(--months 2026-05 2026-06)
+HIDDEN_ARGS=(--hidden --months 2025-11 --seeds 0)
+FIRST=(0 1)
+REST=(2 3 4 5 6 7 8 9)
+if [ "${1:-}" = "--dry-run" ]; then
+  DRY=1
+elif [ "${1:-}" = "--smoke" ]; then
+  export E763_ROOT="$R/.claude/scratch/e763_smoke" E763_SMOKE=1
+  SMOKE=(--smoke) ROWS=validation MONTHS=(--months 2026-03) GATE_MONTHS=(--months 2026-03)
+  HIDDEN_ARGS=(--hidden --months 2025-11 --seeds 0)
+  FIRST=(0) REST=()
+else
+  unset E763_ROOT
+fi
+# Projected GPU-process-hours per phase, from experiment 751's timings (step 2 11.3 min, fine-tune
+# 5.2 min, readout 2.0 min for 120 chains): about 0.32 per arm over 12 folds.
+PROJECT_GATE=0.06 PROJECT_ARM=0.35 PROJECT_HIDDEN=0.05 PROJECT_TESTS=0.10 PROJECT_VARIANTS=0.05
+projected=0
+TOP="${E763_ROOT:-${DATA_PATH_INTERNAL:?set DATA_PATH_INTERNAL}/ml-experiments/00763-gsp-capacity-awareness-cheat-arms}"
+export NGED_S3_BUCKET_URL="${NGED_S3_BUCKET_URL:-https://example.com}"
+export NGED_S3_BUCKET_ACCESS_KEY="${NGED_S3_BUCKET_ACCESS_KEY:-dummy}"
+export NGED_S3_BUCKET_SECRET="${NGED_S3_BUCKET_SECRET:-dummy}"
+noted=0
+if [ $DRY -eq 0 ]; then
+  # Stop rule: the guard tests are the first phase of every chain.
+  if ! (cd "$R" && taskset -c 12-15 "$PY" -m pytest "$D" -q -x -p no:xdist); then
+    echo "stop rule: the guard tests of experiment 763 failed; no phase runs" >&2
+    exit 3
+  fi
+fi
+
+# step DEVICE PHASE SCRIPT [args]: one gpu.sh phase of the current $ARM, then the GPU-hours line
+step() {
+  local device=$1 phase=$2
+  if [ $DRY -eq 1 ]; then
+    echo "[dry-run] $device $ARM-$phase ${*:3}"
+    return 0
+  fi
+  E763_ARM=$ARM "$D/gpu.sh" "$@"
+  local code=$?
+  if [ $code -ne 0 ]; then
+    echo "chain stopped at phase $phase of arm $ARM with exit code $code" >&2
+    exit $code
+  fi
+  if [ "$device" = "gpu" ]; then
+    hours=$(E763_ROOT="$TOP" "$PY" "$D/e00763_common.py" hours)
+    echo "GPU-process-hours so far: $hours (note at $GPU_HOURS_NOTE, stop at 9.0)"
+    if ! E763_ROOT="$TOP" "$PY" "$D/e00763_common.py" stop; then
+      echo "GPU-hours stop line passed at phase $phase; ask the manager before continuing" >&2
+      exit 77
+    fi
+    if [ $noted -eq 0 ] && awk -v h="$hours" -v l="$GPU_HOURS_NOTE" 'BEGIN {exit !(h > l)}'; then
+      echo "NOTE: past $GPU_HOURS_NOTE GPU-process-hours, the unconditional estimate" >&2
+      noted=1
+    fi
+  fi
+}
+
+project() { projected=$(awk -v a="$projected" -v b="$1" 'BEGIN {print a + b}'); }
+
+fit() {  # fit LABEL SEEDS...: step 2, fine-tune, assemble, readout for the current arm
+  local label=$1
+  shift
+  step gpu "step2-$label" e00763_fit.py step2 --arm "$ARM" "${MONTHS[@]}" --seeds "$@" "${SMOKE[@]}"
+  step gpu "fit-$label" e00763_fit.py fit --arm "$ARM" "${MONTHS[@]}" --seeds "$@" "${SMOKE[@]}"
+  step cpu "assemble-$label" e00763_fit.py assemble --arm "$ARM" "${MONTHS[@]}" --seeds "$@" "${SMOKE[@]}"
+  step gpu "readout-$label" e00763_fit.py readout --arm "$ARM" "${MONTHS[@]}" --rows $ROWS --seeds "$@" "${SMOKE[@]}"
+}
+
+# Phase A0: the shared CPU tables, and every arm's inputs.
+ARM=Ca0
+step cpu capacity-tables e00763_fit.py capacity-tables "${SMOKE[@]}"
+for ARM in Ca0 Ca Ta; do
+  step cpu prepare e00763_fit.py prepare --arm "$ARM" "${SMOKE[@]}"
+  step cpu testrows e00763_fit.py testrows --arm "$ARM" "${SMOKE[@]}"
+done
+
+# Phase A1: the known-answer gate. Ca0 is Ca's code with the capacity weights pinned to zero.
+ARM=Ca0
+step gpu cap-origin-test-gate e00763_fit.py cap-origin-test --arm Ca0 "${GATE_MONTHS[@]}" "${SMOKE[@]}"
+step gpu step2-gate e00763_fit.py step2 --arm Ca0 "${GATE_MONTHS[@]}" --seeds 0 1 "${SMOKE[@]}"
+step gpu fit-gate e00763_fit.py fit --arm Ca0 "${GATE_MONTHS[@]}" --seeds 0 1 "${SMOKE[@]}"
+step cpu assemble-gate e00763_fit.py assemble --arm Ca0 "${GATE_MONTHS[@]}" --seeds 0 1 "${SMOKE[@]}"
+step gpu readout-gate e00763_fit.py readout --arm Ca0 "${GATE_MONTHS[@]}" --rows $ROWS --seeds 0 1 "${SMOKE[@]}"
+step cpu weights-log-gate e00763_fit.py weights-log --arm Ca0 "${GATE_MONTHS[@]}" --seeds 0 1 "${SMOKE[@]}"
+step cpu known-answer e00763_fit.py known-answer "${SMOKE[@]}"
+project $PROJECT_GATE
+
+# Phase A2: Ca on 12 folds, its readout variants, the hidden-power gate, and the origin tests.
+for ARM in Ca Ta; do
+  step gpu cap-origin-test e00763_fit.py cap-origin-test --arm "$ARM" "${MONTHS[@]}" "${SMOKE[@]}"
+  fit first "${FIRST[@]}"
+  if [ ${#REST[@]} -gt 0 ]; then fit rest "${REST[@]}"; fi
+  step cpu weights-log e00763_fit.py weights-log --arm "$ARM" "${MONTHS[@]}" --seeds "${FIRST[@]}" "${REST[@]}" "${SMOKE[@]}"
+  project $PROJECT_ARM
+  project $PROJECT_TESTS
+  if [ "$ARM" = Ca ]; then
+    step gpu readout-variants e00763_fit.py readout-variants --arm Ca "${MONTHS[@]}" --seeds "${FIRST[@]}" "${REST[@]}" "${SMOKE[@]}"
+    step gpu hidden-step2 e00763_fit.py step2 --arm Ca "${HIDDEN_ARGS[@]}" "${SMOKE[@]}"
+    step gpu hidden-fit e00763_fit.py fit --arm Ca "${HIDDEN_ARGS[@]}" "${SMOKE[@]}"
+    step gpu hidden-compare e00763_fit.py hidden-compare --arm Ca "${SMOKE[@]}"
+    step gpu origin-test e00763_fit.py origin-test --arm Ca "${MONTHS[@]}" "${SMOKE[@]}"
+    project $PROJECT_VARIANTS
+    project $PROJECT_HIDDEN
+  fi
+done
+
+# Phase A3: the interim scorer (CPU) of RL, Ca, Ta, and Ca-cut, under arm Ca0's root.
+ARM=Ca0
+step cpu score e00763_score.py
+if [ $DRY -eq 1 ]; then
+  echo "[dry-run] projected GPU-process-hours (unconditional phase A): $projected; stop line 9.0"
+else
+  echo "chain finished"
+fi

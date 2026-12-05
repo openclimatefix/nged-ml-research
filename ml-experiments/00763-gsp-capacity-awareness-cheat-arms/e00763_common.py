@@ -1,0 +1,486 @@
+"""Experiment 763: constants, paths, review markers, and the phase time log (CPU only).
+
+Experiment 763 tells experiment 751's arm R3L network (the lag-enabled mixture-density network of
+experiment 740 with stage 2 on the long ENS window, called RL here) the solar capacity behind each
+of the two grid supply points. Arm Ca reads PV_Live's latest-revision `capacity_mwp`, so every
+number for Ca is an optimistic bound. Arm Ta replaces the capacity with a straight line in time
+that has Ca's start and end capacity. Arm Ca0 is Ca's code with the capacity weights pinned to
+zero, which must reproduce RL.
+
+Phase A (this code) runs Ca0, Ca, and Ta on experiment 750's stored stage 1 networks, 12 folds,
+and scores the 8 development months 2025-11 to 2026-06. Arms Cb and Tb (the capacity-scaled solar
+branch and its placebo) belong to phase B and are refused here.
+
+Every script of this folder runs with `PYTHONPATH` holding the experiment folders
+(`source ml-experiments/00524*/env.sh`). `E763_ROOT` (default: this experiment's data folder) is
+the folder that holds the arm folders, `inputs/`, `scores/`, and `logs/`; a smoke run sets it to a
+scratch folder under the repository's `.claude/scratch`. Review markers are the files
+`<763 data>/reviews/<name>.ok`; a marker may hold JSON with a `scripts` mapping from this folder's
+file names to SHA-256 hashes, which is compared with the files as they are now.
+
+Usage: `python e00763_common.py hashes` prints a marker body; `python e00763_common.py require
+MARKER [SCRIPT]` exits 5 if the marker is missing or stale; `python e00763_common.py hours`
+prints the summed GPU-process-hours of the time log; `python e00763_common.py stop` exits 77 if
+that sum passes the stop line.
+"""
+
+import hashlib
+import json
+import os
+import sys
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Final, Literal
+
+from studies.sources import ML_EXPERIMENTS_DATA_DIR, STUDIES_DATA_DIR
+
+ArmType = Literal["Ca0", "Ca", "Ta", "Cb", "Tb"]
+MarkerType = Literal[
+    "plan_review", "code_review", "smoke_review", "second_review", "results_review"
+]
+
+NAME: Final[str] = "00763-gsp-capacity-awareness-cheat-arms"
+DATA_DIR: Final[Path] = ML_EXPERIMENTS_DATA_DIR / NAME
+CODE_DIR: Final[Path] = Path(__file__).resolve().parent
+ROOT_ENV: Final[str] = "E763_ROOT"
+SMOKE_ENV: Final[str] = "E763_SMOKE"
+
+PHASE_A_ARMS: Final[tuple[ArmType, ...]] = ("Ca0", "Ca", "Ta")
+"""The arms phase A fits. Ca0 is the known-answer gate; Ca and Ta are the counted pair of Q1."""
+PHASE_B_ARMS: Final[tuple[ArmType, ...]] = ("Cb", "Tb")
+"""Phase B arms (the capacity-scaled solar branch and its placebo), refused by phase A's code."""
+ARMS: Final[tuple[ArmType, ...]] = (*PHASE_A_ARMS, *PHASE_B_ARMS)
+CAP_MODE_OF_ARM: Final[dict[str, str]] = {"Ca0": "zero", "Ca": "input", "Ta": "input"}
+"""The mode of `CapacityLagMdn` for each phase A arm."""
+Z_KIND_OF_ARM: Final[dict[str, str]] = {"Ca0": "capacity", "Ca": "capacity", "Ta": "line"}
+"""Which column an arm's `z` is: the standardised PV_Live capacity, or its time-line placebo."""
+CONTROL: Final[str] = "RL"
+"""The control's model name in the score tables: experiment 751's stored arm R3L."""
+CAP_NAMES: Final[tuple[str, ...]] = ("cap_weather", "cap_datetime", "cap_mixer")
+"""The names of the three top-level capacity vectors of `CapacityLagMdn`."""
+READOUT_VARIANTS: Final[tuple[str, ...]] = ("cut", "plus20")
+"""Free readouts on Ca's networks: the capacity held at the cut-off, and the capacity times 1.2."""
+CUT_MODEL: Final[str] = "Ca-cut"
+PLUS20_FACTOR: Final[float] = 1.2
+
+TAG: Final[str] = "K_LG35_B1"
+"""Experiment 740's network tag, asserted equal to `e00740_common.TAG` when the closure loads."""
+GROUP: Final[str] = "gsp"
+SERIES: Final[tuple[int, ...]] = (28, 27)
+"""The two series, in the order of the network primaries 0 and 1 (D1 then D6)."""
+PRIMARY_SERIES: Final[tuple[int, int]] = (28, 27)
+PVLIVE_GSP_OF_SERIES: Final[dict[int, int]] = {28: 24, 27: 298}
+"""PV_Live's grid supply point of each series (24 is BICF_1, 298 is WALP_B)."""
+EFFECTIVE_CAPACITY_MW: Final[dict[int, float]] = {28: 170.949, 27: 384.262}
+PVLIVE_CAPACITY_COLUMN: Final[str] = "capacity_mwp"
+PVLIVE_PATH: Final[Path] = (
+    STUDIES_DATA_DIR / "downloads" / "market" / "pv_live_gsp" / "pv_live_gsp.parquet"
+)
+"""PV_Live's half-hourly estimate per grid supply point; `time` labels the start of the half-hour,
+and only the latest revision of each half-hour is stored."""
+
+MONTHS: Final[tuple[str, ...]] = (
+    "2025-11", "2025-12", "2026-01", "2026-02", "2026-03", "2026-04",
+    "2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10",
+)  # fmt: skip
+"""The 12 folds of phase A (experiment 740's months). Folds 2026-07 to 2026-10 are fitted but
+never scored."""
+DEVELOPMENT_MONTHS: Final[tuple[str, ...]] = MONTHS[:8]
+"""The 8 origin-month blocks of the interim scoring, 2025-11 to 2026-06."""
+SEEDS: Final[tuple[int, ...]] = tuple(range(10))
+FIRST_SEEDS: Final[tuple[int, ...]] = (0, 1)
+REST_SEEDS: Final[tuple[int, ...]] = tuple(range(2, 10))
+KNOWN_ANSWER_MONTHS: Final[tuple[str, ...]] = ("2026-05", "2026-06")
+KNOWN_ANSWER_SEEDS: Final[tuple[int, ...]] = (0, 1)
+HIDDEN_MONTH: Final[str] = "2025-11"
+HIDDEN_SEED: Final[int] = 0
+SMOKE_MONTH: Final[str] = "2026-03"
+GATE_TOLERANCE: Final[float] = 1e-3
+GATE_EXPECTED: Final[float] = 1e-5
+CAP_NORM_STOP: Final[float] = 1e-6
+"""The bug stop: a capacity vector whose norm is below this after stage 2 means no gradient
+reached it."""
+
+ROW_SET_ID_A: Final[str] = "gsp_development_2025_11_to_2026_06_daily_12utc_interim"
+ROW_SET_ID_B: Final[str] = "gsp_development_2024_11_to_2026_06_daily_12utc"
+SELECTION_END: Final[datetime] = datetime(2026, 7, 1, tzinfo=UTC)
+"""No scored valid time is on or after this instant; the sealed block is scored once, in phase B."""
+LAST_SCORED_FOLD: Final[str] = "2026-06"
+PRIMARY_MAX_DAYS: Final[float] = 5.0
+"""Counted leads: above 0 and up to 120 hours from the 12:00 UTC origin."""
+Z_FAMILY: Final[float] = 2.2414
+"""The two-sided 97.5% normal quantile (Bonferroni over 2 counted contrasts)."""
+PAIRS_NEEDED: Final[int] = 7
+IMPROVEMENT_POINTS: Final[float] = -0.05
+"""A cheat arm shows an improvement if its gap to RL has a point estimate at or below this."""
+RESAMPLES: Final[int] = 20_000
+TOP_DECILE: Final[float] = 0.9
+CSI_MIN_GHI: Final[float] = 200.0
+"""The clear-sky index is formed only where the clear-sky short-wave is at least this (W/m2)."""
+
+WINDOW_START: Final[datetime] = datetime(2021, 10, 1, tzinfo=UTC)
+"""The first valid time of RL's stage 2 window, the start `W0` of Ta's line."""
+CUTOFF_AGE: Final[timedelta] = timedelta(hours=3.5)
+ORIGIN_HOUR_UTC: Final[int] = 9
+"""The network's native origin on each day, 09:00 UTC."""
+GRID_START_US: Final[int] = int(datetime(2019, 9, 1, tzinfo=UTC).timestamp() * 1_000_000)
+"""The first valid time of experiment 607's half-hour grid, which `origin_idx` counts from."""
+STEP_US: Final[int] = 1_800_000_000
+HALF_HOUR: Final[timedelta] = timedelta(minutes=30)
+PVLIVE_LAST_TIME: Final[datetime] = datetime(2026, 10, 14, 23, 30, tzinfo=UTC)
+"""The start of PV_Live's last stored half-hour; later origins hold its value and are flagged."""
+READINGS_END: Final[datetime] = datetime(2026, 11, 6, 14, 0, tzinfo=UTC)
+
+# Exit codes shared with the launcher and experiments 740, 751, and 755.
+FAILED_EXIT: Final[int] = 3
+GATE_FAILED_EXIT: Final[int] = 4
+MISSING_MARKER_EXIT: Final[int] = 5
+GPU_BUSY_EXIT: Final[int] = 75
+GPU_MEMORY_EXIT: Final[int] = 76
+GPU_HOURS_STOP_EXIT: Final[int] = 77
+NAN_LOSS_EXIT: Final[int] = 78
+GPU_HOURS_NOTE: Final[float] = 3.9
+"""The chain prints a warning at this many GPU-process-hours (the unconditional estimate)."""
+GPU_HOURS_STOP: Final[float] = 9.0
+"""The chain stops at this many GPU-process-hours and asks the manager."""
+
+MARKERS: Final[tuple[MarkerType, ...]] = (
+    "plan_review", "code_review", "smoke_review", "second_review", "results_review",
+)  # fmt: skip
+STAGE_MARKERS: Final[dict[str, tuple[MarkerType, ...]]] = {
+    "capacity-tables": ("code_review",),
+    "prepare": ("code_review",),
+    "testrows": ("code_review",),
+    "cap-origin-test": ("smoke_review",),
+    "known-answer": ("smoke_review",),
+    "step2": ("smoke_review",),
+    "fit": ("smoke_review",),
+    "assemble": ("smoke_review",),
+    "readout": ("smoke_review",),
+    "readout-variants": ("smoke_review",),
+    "origin-test": ("smoke_review",),
+    "hidden-compare": ("smoke_review",),
+    "weights-log": ("smoke_review",),
+    "score": ("smoke_review",),
+}
+"""The review marker each command of a real run needs. A smoke run needs only `code_review`."""
+
+E750_NAME: Final[str] = "00750-gsp-lag-network-ten-seeds"
+E751_NAME: Final[str] = "00751-gsp-ens-only-against-era5-cams-pretraining"
+E751_DATA: Final[Path] = ML_EXPERIMENTS_DATA_DIR / E751_NAME
+CONTROL_SEED_PREDS13: Final[Path] = E751_DATA / "arm_R3L" / "work" / GROUP / "seed_preds13" / TAG
+"""Experiment 751's stored arm R3L forecasts at 13 levels, seeds 0 to 9: the control RL."""
+
+
+class GateError(RuntimeError):
+    """A review marker is missing, or records scripts that have changed since the review."""
+
+
+class NanLossError(RuntimeError):
+    """A fit's loss was not finite; the chain stops with `NAN_LOSS_EXIT`."""
+
+
+class PhaseBError(RuntimeError):
+    """An arm of phase B was asked for in phase A's code."""
+
+
+def is_smoke() -> bool:
+    """Return whether the phase runs in smoke mode (`E763_SMOKE=1`)."""
+    return os.environ.get(SMOKE_ENV) == "1"
+
+
+def top_root() -> Path:
+    """Return the folder that holds the arms: `E763_ROOT`, or the experiment's data folder.
+
+    Returns:
+        The folder that holds the arms.
+
+    Raises:
+        GateError: In smoke mode, if `E763_ROOT` is unset or is the experiment's data folder.
+    """
+    override = os.environ.get(ROOT_ENV)
+    root = Path(override).resolve() if override else DATA_DIR
+    if is_smoke() and (override is None or root == DATA_DIR.resolve()):
+        msg = "smoke mode needs E763_ROOT set to a scratch folder, not the experiment's data folder"
+        raise GateError(msg)
+    return root
+
+
+def arm_dir(*, arm: str) -> Path:
+    """Return an arm's root, which is also the arm's `E00740_ROOT` and `E751_ROOT`."""
+    return top_root() / arm
+
+
+def work_dir(*, arm: str) -> Path:
+    """Return an arm's `work/gsp` folder (experiment 751's arm R3L layout)."""
+    return arm_dir(arm=arm) / "arm_R3L" / "work" / GROUP
+
+
+def seed_dir(*, arm: str, suffix: str = "") -> Path:
+    """Return the folder of an arm's forecasts at 13 levels (one Parquet file per month and seed).
+
+    Args:
+        arm: The arm.
+        suffix: The readout variant's suffix, such as `_cut`, or `_val` for validation rows.
+
+    Returns:
+        The folder.
+    """
+    return work_dir(arm=arm) / f"seed_preds13{suffix}" / TAG
+
+
+def model_dir(*, model: str) -> Path:
+    """Return the folder of a score-table model: the control RL, Ca-cut, or an arm's forecasts."""
+    if model == CONTROL:
+        return CONTROL_SEED_PREDS13
+    if model == CUT_MODEL:
+        return seed_dir(arm="Ca", suffix="_cut")
+    return seed_dir(arm=model)
+
+
+def inputs_dir() -> Path:
+    """Return the folder of the shared inputs (the capacity tables)."""
+    return top_root() / "inputs"
+
+
+def capacity_dir() -> Path:
+    """Return the folder of the capacity tables written by `e00763_capacity.py`."""
+    return inputs_dir() / "capacity"
+
+
+def reviews_dir() -> Path:
+    """Return the review-marker folder (always the experiment's own, even in a smoke run)."""
+    return DATA_DIR / "reviews"
+
+
+def logs_dir() -> Path:
+    """Return the folder of the time log and the failure records."""
+    return top_root() / "logs"
+
+
+def sha256_of(*, path: Path) -> str:
+    """Return the SHA-256 of a file."""
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def write_text_atomic(*, target: Path, text: str) -> None:
+    """Write a text file through a temporary file, so a crash leaves no half-written target."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temporary = target.with_suffix(target.suffix + ".tmp")
+    temporary.write_text(text)
+    temporary.replace(target)
+
+
+def refuse_phase_b(*, arm: str) -> None:
+    """Raise unless the arm is one of phase A's.
+
+    Args:
+        arm: The arm named on the command line.
+
+    Raises:
+        PhaseBError: If the arm is Cb or Tb, which phase B implements after its own review.
+    """
+    if arm in PHASE_B_ARMS:
+        msg = f"arm {arm} belongs to phase B, which waits for experiment 760's stage 1 states"
+        raise PhaseBError(msg)
+    if arm not in PHASE_A_ARMS:
+        msg = f"unknown arm {arm!r}"
+        raise PhaseBError(msg)
+
+
+# --- review markers ------------------------------------------------------------------------------
+
+
+def script_hashes() -> dict[str, str]:
+    """Return the SHA-256 of this folder's scripts, keyed by file name."""
+    files = sorted([*CODE_DIR.glob("*.py"), *CODE_DIR.glob("*.sh")])
+    return {p.name: sha256_of(path=p) for p in files}
+
+
+def marker_body(*, marker: str) -> dict:
+    """Return a marker's JSON body, or an empty mapping if the file holds none.
+
+    Args:
+        marker: The review marker whose file is read.
+
+    Returns:
+        The marker's JSON body, or an empty mapping.
+
+    Raises:
+        GateError: If the marker file is missing.
+    """
+    path = reviews_dir() / f"{marker}.ok"
+    if not path.exists():
+        msg = f"review marker {path} is missing; this phase waits for its review"
+        raise GateError(msg)
+    text = path.read_text().strip()
+    if not text:
+        return {}
+    try:
+        body = json.loads(text)
+    except json.JSONDecodeError:
+        return {}
+    return body if isinstance(body, dict) else {}
+
+
+def require_marker(*, marker: str, script: str | None = None) -> dict:
+    """Refuse to continue unless the marker exists and records this folder's scripts as they are.
+
+    Args:
+        marker: The review whose marker is required.
+        script: The asking script's file name; when the marker records hashes, the script must be
+            among them.
+
+    Returns:
+        The marker's JSON body.
+
+    Raises:
+        GateError: If the marker is missing, or a recorded hash differs from the hash now, or the
+            asking script is not recorded.
+    """
+    body = marker_body(marker=marker)
+    recorded = body.get("scripts")
+    if isinstance(recorded, dict):
+        now = script_hashes()
+        changed = sorted(n for n in recorded if recorded[n] != now.get(n))
+        if changed:
+            msg = f"scripts changed since the {marker} review: {changed}; re-check the diff first"
+            raise GateError(msg)
+        if script is not None and script not in recorded:
+            msg = f"{script} is not among the scripts the {marker} review recorded"
+            raise GateError(msg)
+    return body
+
+
+def markers_needed(*, command: str, smoke: bool) -> tuple[MarkerType, ...]:
+    """Return the markers a command needs: `code_review` for a smoke run, else its stage's.
+
+    Args:
+        command: The command, a key of `STAGE_MARKERS`.
+        smoke: Whether the run is a smoke run.
+
+    Returns:
+        The markers that must exist before the command runs.
+
+    Raises:
+        KeyError: If the command has no stage in `STAGE_MARKERS`.
+    """
+    if command not in STAGE_MARKERS:
+        msg = f"command {command!r} has no review stage"
+        raise KeyError(msg)
+    return ("code_review",) if smoke else STAGE_MARKERS[command]
+
+
+def gate_command(*, command: str, smoke: bool, script: str) -> None:
+    """Refuse to run a command unless the review marker of its stage exists.
+
+    Args:
+        command: The command about to run.
+        smoke: Whether the run is a smoke run.
+        script: The running script's file name, for the marker's hash list.
+    """
+    for marker in markers_needed(command=command, smoke=smoke):
+        require_marker(marker=marker, script=script)
+        print(f"review marker {marker} found", flush=True)
+
+
+# --- the time log --------------------------------------------------------------------------------
+
+
+def append_phase_time(
+    *,
+    arm: str,
+    phase: str,
+    device: str,
+    start: datetime,
+    end: datetime,
+    code: int,
+    folder: Path | None = None,
+) -> None:
+    """Append one line to `logs/phase_times.tsv`.
+
+    The columns are the arm, the phase, the device (`cpu` or `gpu`), the start and end (UTC), the
+    exit code, and the start and end in seconds since the epoch.
+
+    Args:
+        arm: The arm of the phase.
+        phase: A short name for the phase.
+        device: `cpu` or `gpu`.
+        start: When the phase started.
+        end: When the phase ended.
+        code: The phase's exit code.
+        folder: The log folder (default `logs_dir()`).
+    """
+    target = (folder or logs_dir()) / "phase_times.tsv"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    fmt = "%Y-%m-%dT%H:%M:%SZ"
+    line = "\t".join(
+        [
+            arm, phase, device, start.astimezone(UTC).strftime(fmt),
+            end.astimezone(UTC).strftime(fmt), str(code),
+            str(int(start.timestamp())), str(int(end.timestamp())),
+        ]
+    )  # fmt: skip
+    with target.open("a") as handle:
+        handle.write(line + "\n")
+
+
+def phase_seconds(*, log: Path | None = None) -> dict[str, int]:
+    """Return the summed seconds of the time log per device (`cpu` and `gpu`).
+
+    Args:
+        log: The time log (default `logs_dir() / "phase_times.tsv"`).
+
+    Returns:
+        The seconds per device; both are zero if the log does not exist.
+    """
+    path = log or (logs_dir() / "phase_times.tsv")
+    totals = {"cpu": 0, "gpu": 0}
+    if not path.exists():
+        return totals
+    for line in path.read_text().splitlines():
+        fields = line.split("\t")
+        if len(fields) >= 8 and fields[2] in totals:
+            totals[fields[2]] += int(fields[7]) - int(fields[6])
+    return totals
+
+
+def gpu_hours(*, log: Path | None = None) -> float:
+    """Return the summed GPU-process-hours of the time log (zero if the log does not exist)."""
+    return phase_seconds(log=log)["gpu"] / 3600
+
+
+def stop_line_passed(*, hours: float, stop: float = GPU_HOURS_STOP) -> bool:
+    """Return whether the summed GPU-process-hours are past the stop line."""
+    return hours > stop
+
+
+def main() -> None:
+    """Print a marker body, check a marker, print the GPU-process-hours, or test the stop line."""
+    command = sys.argv[1] if len(sys.argv) > 1 else ""
+    if command == "hashes":
+        print(json.dumps({"scripts": script_hashes()}, indent=1))
+    elif command == "require" and len(sys.argv) in {3, 4}:
+        try:
+            require_marker(marker=sys.argv[2], script=sys.argv[3] if len(sys.argv) == 4 else None)
+        except GateError as error:
+            print(f"REFUSED: {error}", file=sys.stderr)
+            sys.exit(MISSING_MARKER_EXIT)
+    elif command == "hours":
+        print(f"{gpu_hours():.3f}")
+    elif command == "stop":
+        sys.exit(GPU_HOURS_STOP_EXIT if stop_line_passed(hours=gpu_hours()) else 0)
+    else:
+        print(
+            "usage: e00763_common.py hashes | require MARKER [SCRIPT] | hours | stop",
+            file=sys.stderr,
+        )
+        sys.exit(2)
+
+
+if __name__ == "__main__":
+    main()
