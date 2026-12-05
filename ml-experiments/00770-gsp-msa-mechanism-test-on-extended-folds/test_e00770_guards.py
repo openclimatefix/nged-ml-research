@@ -1266,8 +1266,10 @@ def test_no_check_builds_two_closures_in_one_process() -> None:
                 n
                 for n in ast.walk(node)
                 if isinstance(n, ast.Call)
-                and isinstance(n.func, ast.Name)
-                and n.func.id == "with_fold"
+                and (
+                    (isinstance(n.func, ast.Name) and n.func.id == "with_fold")
+                    or (isinstance(n.func, ast.Attribute) and n.func.attr == "with_fold")
+                )
             ]
             assert len(calls) <= 1, f"{node.name} calls with_fold {len(calls)} times"
 

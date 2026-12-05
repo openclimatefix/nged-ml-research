@@ -113,15 +113,19 @@ no arm here has a smooth control. The recipe is not changed without asking the m
 ## Deviation from the plan: a gap in the stored ensemble table at series 28
 
 **The first plan assumed that the long ensemble cache leaves no history cell on analysis weather. That
-assumption is false at series 28.** Experiment 760's stored ensemble table (`expected_ft_*`) has no
-rows for series 28 on 2025-01-18 to 2025-01-21, 2025-04-12 to 2025-04-14, 2025-07-01, and 2025-08-18
-to 2025-09-18, so a history cell on those days falls back to the analysis weather of the past
-(analysis weather is past data, so there is no look-ahead). In the 730-day window of fold 2026-01,
-4.87% of the half-hours of series 28 and 0.06% of series 27 are affected, which is 2.47% of both
-series' history cells. Experiment 760's page documents 21 whole days from 2025-08-20 with no cleaned
-power reading at series 28, and the August to September gap lies inside that stretch, so the gap
-probably comes from the same missing readings. Experiment 760's arm R reads the same stored table, so
-arm R shares the gap. The other gap dates have not been matched to missing readings yet.
+assumption is false.** Experiment 760's stored ensemble table (`expected_ft_*`) has no rows on a few
+days, so a history cell on those days falls back to the analysis weather of the past (analysis
+weather is past data, so there is no look-ahead). The days are, for series 28: 2023-05-05,
+2025-01-18 to 2025-01-21, 2025-04-12 to 2025-04-14, 2025-07-01, 2025-08-18 to 2025-09-18,
+2026-03-26, and 2026-08-16; and for series 27: 2023-05-05, 2025-07-01 to 2025-07-02, 2026-03-26,
+and 2026-08-16. The table was read from the stored file, and the check compares these days with the
+days that the code finds missing in each fold's stage 2 window, fold by fold. In the 730-day window
+of fold 2026-01, 4.87% of the half-hours of series 28 and 0.06% of series 27 are affected, which is
+2.47% of both series' history cells. Experiment 760's page documents 21 whole days from 2025-08-20
+with no cleaned power reading at series 28, and the August to September gap lies inside that
+stretch, so that gap probably comes from the same missing readings. Experiment 760's arm R reads
+the same stored table, so arm R shares every gap. The other gap days have not been matched to
+missing readings.
 
 **The first smoke run stopped on a 1% limit that this plan had not stated.** The code's limit on the
 share of fallback cells per fold was 1%. The check failed at fold 2026-01 (2.47%), before any fit or
@@ -132,7 +136,7 @@ gap makes them large at series 28 in the months around it (a simulation gave 34%
 2025-09, 13% at 2025-01, and 10% at 2025-04). Every arm, arm R included, reads the same cells there.
 
 **One sensitivity reading is pre-registered before any fit.** Drop every scored origin whose series 28
-history window touches a gap day listed above, for all arms including arm R, and recompute N1 to N3
+history window touches a series 28 gap day listed above, for all arms including arm R, and recompute N1 to N3
 and the screen. This reading is reported beside the primary reading and does not replace it. The gap
 rows are not masked, because that would give the arms different row sets. The seed term of the
 sensitivity intervals reuses the primary reading's delete-one-seed jackknife variance, because the

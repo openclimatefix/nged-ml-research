@@ -166,12 +166,23 @@ SEALED_VALID_END: Final[datetime] = datetime(2026, 9, 15, tzinfo=UTC)
 LAST_SELECTION_FOLD: Final[str] = "2026-06"
 
 ENS_GAP_DAYS: Final[tuple[tuple[str, str], ...]] = (
-    ("2025-01-18", "2025-01-21"), ("2025-04-12", "2025-04-14"), ("2025-07-01", "2025-07-01"),
-    ("2025-08-18", "2025-09-18"),
+    ("2023-05-05", "2023-05-05"), ("2025-01-18", "2025-01-21"), ("2025-04-12", "2025-04-14"),
+    ("2025-07-01", "2025-07-01"), ("2025-08-18", "2025-09-18"), ("2026-03-26", "2026-03-26"),
+    ("2026-08-16", "2026-08-16"),
 )  # fmt: skip
-"""The inclusive UTC day ranges for which series 28's stored ENS table has no rows (see `MAX_FALLBACK_SHARE`)."""
+"""The inclusive UTC day ranges for which series 28's stored ENS table has a missing half-hour (see `MAX_FALLBACK_SHARE`).
+
+The sensitivity reading drops the scored origins whose history window touches one of these days.
+The days 2026-03-26 and 2026-08-16 matter for the scored origins of folds 2026-04 and 2026-08 (the
+second lies after every stage 2 window, so only the sensitivity reading uses it). The stored table
+has more missing days after 2026-08-31 (2026-11-04 and 2026-12-05 to 2026-12-19), which no window
+or scored origin of the 22 folds reaches."""
 ENS_GAP_DAYS_BY_SERIES: Final[dict[int, tuple[tuple[str, str], ...]]] = {
-    28: ENS_GAP_DAYS, 27: (("2025-07-01", "2025-07-02"),),
+    28: ENS_GAP_DAYS,
+    27: (
+        ("2023-05-05", "2023-05-05"), ("2025-07-01", "2025-07-02"), ("2026-03-26", "2026-03-26"),
+        ("2026-08-16", "2026-08-16"),
+    ),
 }  # fmt: skip
 """The inclusive UTC day ranges with a missing ENS half-hour, per series, for the days wholly inside the stage 2 window."""
 SENSITIVITY_HISTORY_DAYS: Final[int] = 15
@@ -184,8 +195,9 @@ The limit applies to both series pooled and to each series alone, in the trainin
 share at the scored origins is recorded and reported without a gate, because the ENS gaps of series
 28 fall on scored origins too (series 28's scored-origin share reaches 71% in fold 2025-09). The
 limit is disclosed, not derived from the plan. Series 28's stored ENS table has no
-rows for four runs of days (2025-01-18 to 2025-01-21, 2025-04-12 to 2025-04-14, 2025-07-01, and
-2025-08-18 to 2025-09-18), so a fold whose 730-day training window holds them reads analysis
+rows for 7 runs of days (`ENS_GAP_DAYS`: 2023-05-05, 2025-01-18 to 2025-01-21, 2025-04-12 to
+2025-04-14, 2025-07-01, 2025-08-18 to 2025-09-18, 2026-03-26, and 2026-08-16), and series 27's for
+4 (`ENS_GAP_DAYS_BY_SERIES`). A fold whose 730-day training window holds them reads analysis
 weather (past data) for those history cells: 4.9% of series 28's cells and 2.5% of both series in
 fold 2026-01. The check records the share per fold, per series, and per phase, and the report
 prints all of them."""
