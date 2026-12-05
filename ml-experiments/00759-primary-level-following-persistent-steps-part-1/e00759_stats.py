@@ -22,6 +22,7 @@ forecast (`jack`, shape refits by seeds), and the sums per 7-day block (`block_t
 `verdict_conditions` and `verdict_row` apply the eleven rows of the plan's decision rule in order.
 """
 
+import json
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Final
@@ -233,6 +234,18 @@ class Interval:
     def resolves(self) -> bool:
         """Return whether the upper bound is below 0."""
         return self.upper < 0.0
+
+
+def read_blockers() -> tuple[bool, bool]:
+    """Return `(gate_failed, futility)` from the data folder's `gate.json` and `scores/interim.json`.
+
+    The gate failed when `gate.json` exists and did not pass. Futility fired when `interim.json`
+    exists with `fired` true. A missing file counts as neither.
+    """
+    gate = paths.read_gate()
+    interim = paths.SCORE_DIR / "interim.json"
+    futility = interim.exists() and bool(json.loads(interim.read_text()).get("fired"))
+    return gate is not None and not gate.get("passed", False), futility
 
 
 def verdict_conditions(

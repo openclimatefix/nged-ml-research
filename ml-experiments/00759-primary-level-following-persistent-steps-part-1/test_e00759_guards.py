@@ -512,3 +512,37 @@ def test_phases_check_the_interim_file() -> None:
         start = text.index(f"start_phase {phase} ")
         line = text[start : text.index("\n", text.index("check_interim", start))]
         assert line.endswith("check_interim require" if required else "check_interim"), phase
+
+
+def test_dev_scorer_refuses_to_overwrite(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import e00759_score as score
+
+    monkeypatch.setattr(paths, "DEV_VERDICT", tmp_path / "verdict_dev.json")
+    monkeypatch.setattr(paths, "SEALED_MARKER", tmp_path / "sealed_commit.txt")
+    score.refuse_overwrite()  # neither exists: no exit
+    (tmp_path / "verdict_dev.json").write_text("{}")
+    with pytest.raises(SystemExit) as raised:
+        score.refuse_overwrite()
+    assert raised.value.code == paths.EXIT_FAILED
+    assert "exists" in capsys.readouterr().err
+    (tmp_path / "verdict_dev.json").unlink()
+    (tmp_path / "sealed_commit.txt").write_text("abc")
+    with pytest.raises(SystemExit) as raised:
+        score.refuse_overwrite()
+    assert raised.value.code == paths.EXIT_SEALED
+
+
+def test_read_blockers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import e00759_stats as stats
+
+    monkeypatch.setattr(paths, "GATE_PATH", tmp_path / "gate.json")
+    monkeypatch.setattr(paths, "SCORE_DIR", tmp_path)
+    assert stats.read_blockers() == (False, False)
+    (tmp_path / "gate.json").write_text('{"passed": false}')
+    (tmp_path / "interim.json").write_text('{"fired": true}')
+    assert stats.read_blockers() == (True, True)
+    (tmp_path / "gate.json").write_text('{"passed": true}')
+    (tmp_path / "interim.json").write_text('{"fired": false}')
+    assert stats.read_blockers() == (False, False)

@@ -74,6 +74,7 @@ def run(*, e: Any, arm: Any, passes: list[int] | None, device: str) -> None:
     ts_of = dict(zip(sites["primary"].to_list(), sites["time_series_id"].to_list(), strict=True))
     for month in e.ARGS.months:
         cuts = e.k.cutoffs(month=month, cadence=e.CADENCE)
+        assert len(cuts) == 1, f"the bank expects one cut-off day per month, found {len(cuts)}"
         mr = e.k.build_month(month=month, clean=clean)
         test = e.build_test(month=month, standardiser=mr.base.standardiser)
         e.CTX["on"] = False

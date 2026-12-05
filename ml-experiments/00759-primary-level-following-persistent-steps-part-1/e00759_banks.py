@@ -36,6 +36,8 @@ def read_temporary(*, arm: str) -> pl.DataFrame:
     for refit in paths.BANK_REFITS:
         for seed in paths.BANK_SEEDS:
             folder = paths.temporary_bank_dir(arm=arm, refit=refit)
+            found = sorted(folder.glob(f"{refit}_d*_s{seed}.parquet"))
+            assert found, f"no temporary bank file for {arm} {refit} seed {seed} in {folder}"
             frames.extend(
                 pl.read_parquet(path, columns=["median_base", "median_bank", "lag_shift"])
                 .filter(pl.col("lag_shift") != 0)
@@ -53,6 +55,7 @@ def read_persistent(*, arm: str) -> pl.DataFrame:
         for seed in paths.BANK_SEEDS:
             for r in range(paths.BANK_PASSES):
                 path = paths.persistent_bank_path(arm=arm, refit=refit, pass_index=r, seed=seed)
+                assert path.exists(), f"missing persistent bank file {path}"
                 if path.exists():
                     frames.append(
                         pl.read_parquet(path).with_columns(
@@ -90,6 +93,11 @@ def main() -> None:
     argparse.ArgumentParser(
         description="copied shares and lag-pattern overlap of the two banks (reads the data folder)"
     ).parse_args()
+    print(
+        "note: both banks pool all 16 Primaries, including the report-only D15 and D18, "
+        "which the counted contrasts leave out",
+        flush=True,
+    )
     record: dict[str, object] = {}
     patterns: dict[str, dict[str, dict[str, float]]] = {}
     for arm in paths.BANK_ARMS:
@@ -145,6 +153,7 @@ def main() -> None:
                 flush=True,
             )
             record[f"{arm} overlap"] = overlap
+    record["pools_all_16_primaries"] = True
     paths.SCORE_DIR.mkdir(parents=True, exist_ok=True)
     (paths.SCORE_DIR / "banks.json").write_text(json.dumps(record, indent=2))
 

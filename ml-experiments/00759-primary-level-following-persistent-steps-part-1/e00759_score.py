@@ -27,6 +27,7 @@ prints row counts, finiteness, and key checks only, never a score.
 """
 
 import argparse
+import hashlib
 import json
 import pickle
 import subprocess
@@ -922,11 +923,13 @@ def development_report(
         for k in ("L1", "L2", "L3")
     )
     verdicts = {}
+    gate_failed, futility = st.read_blockers()
     for s1 in (-1.0, 1.0):
         for s2 in (-1.0, 1.0):
             row, label = st.verdict_row(
                 l1=l1, l2=l2, l3=l3, confounded=bool(noise["confounded"]), sealed_l1=s1,
                 sealed_l2=s2, max_primary_point=max_point,
+                gate_failed=gate_failed, futility=futility,
             )  # fmt: skip
             verdicts[
                 f"sealed L1 {'below' if s1 < 0 else 'at or above'} 0, "
@@ -951,11 +954,41 @@ def development_report(
         "short_history": short_history,
         "verdict_by_sealed_sign": verdicts,
         "code_sha256": paths.code_sha256(),
+        "scorer_sha256": {
+            name: hashlib.sha256((paths.HERE / name).read_bytes()).hexdigest()
+            for name in ("e00759_score.py", "e00759_stats.py")
+        },
+        "gate_failed": gate_failed,
+        "futility": futility,
     }
+    refuse_overwrite()
     paths.SCORE_DIR.mkdir(parents=True, exist_ok=True)
-    paths.DEV_VERDICT.write_text(json.dumps(record, indent=2, sort_keys=True))
-    paths.DEV_REPORT.write_text("\n".join(report.lines) + "\n")
+    for target, text in (
+        (paths.DEV_VERDICT, json.dumps(record, indent=2, sort_keys=True)),
+        (paths.DEV_REPORT, "\n".join(report.lines) + "\n"),
+    ):
+        tmp = target.with_suffix(target.suffix + ".tmp")
+        tmp.write_text(text)
+        tmp.rename(target)
     return record
+
+
+def refuse_overwrite() -> None:
+    """Exit with a message when the development verdict exists or the sealed marker has been written.
+
+    The development verdict is committed before the sealed block is scored, so the scorer never
+    rewrites it.
+    """
+    if paths.SEALED_MARKER.exists():
+        print(
+            f"development scorer refused: {paths.SEALED_MARKER} exists", file=sys.stderr, flush=True
+        )
+        sys.exit(paths.EXIT_SEALED)
+    if paths.DEV_VERDICT.exists():
+        print(
+            f"development scorer refused: {paths.DEV_VERDICT} exists", file=sys.stderr, flush=True
+        )
+        sys.exit(paths.EXIT_FAILED)
 
 
 def interim(*, refits: Sequence[str]) -> int:
@@ -1054,6 +1087,7 @@ def main() -> None:
             return
         if args.interim:
             sys.exit(interim(refits=args.refits))
+        refuse_overwrite()
         history: list[RcTable] = []
         infos = [process_refit(refit=r, history=history) for r in paths.DEV_REFITS]
         development_report(refits=paths.DEV_REFITS, infos=infos, resamples=args.resamples)

@@ -80,8 +80,8 @@ def pearson(*, a: np.ndarray, b: np.ndarray) -> float:
     return float(np.corrcoef(a, b)[0, 1])
 
 
-def runs_of_refit(*, refit: str) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Return M2's input, P0's mean median error, and the Primary index of each run at a refit."""
+def runs_of_refit(*, refit: str) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Return M2's input, its flag, P0's mean median error, and the Primary index of each run at a refit."""
     info = score.build_layout(refit=refit)
     q, _ = score.load_seeds(arm="P0", info=info, seeds=list(paths.seeds_of(refit=refit)))
     error = score.served_of(q=q)[:, 5].astype(np.float64) - info.y.astype(np.float64)
@@ -94,8 +94,8 @@ def runs_of_refit(*, refit: str) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         origin=info.oidx[first].astype(np.int64),
         cutoff_idx=(info.cutoff_us - GRID_START_US) // HALF_HOUR_US,
     )
-    delta, _ = level.delta_input_np(hist_power=power, hist_visible=visible, night=night)
-    return delta, run_error, info.primary[first]
+    delta, flag = level.delta_input_np(hist_power=power, hist_visible=visible, night=night)
+    return delta, flag, run_error, info.primary[first]
 
 
 def main() -> None:
@@ -105,23 +105,32 @@ def main() -> None:
     ).parse_args()
     paths.check_imports(attributes=paths.ATTRIBUTES_FROM_EARLIER_EXPERIMENTS)
     groups = score.group_masks()
-    delta, error, primary = [], [], []
+    delta, flags, error, primary = [], [], [], []
     for refit in paths.DEV_REFITS:
-        d, e, p = runs_of_refit(refit=refit)
+        d, f, e, p = runs_of_refit(refit=refit)
         delta.append(d)
+        flags.append(f)
         error.append(e)
         primary.append(p)
         print(f"reach: {refit}: {len(d):,} forecast runs", flush=True)
-    delta_all, error_all, primary_all = (np.concatenate(v) for v in (delta, error, primary))
+    delta_all, flag_all, error_all, primary_all = (
+        np.concatenate(v) for v in (delta, flags, error, primary)
+    )
     result: dict[str, object] = {"threshold": REACH_MIN}
     for name in ("six", "eight"):
         use = groups[name][primary_all]
         value = pearson(a=delta_all[use], b=error_all[use])
+        flagged = float(flag_all[use].mean())
+        print(
+            f"reach: pooled {name}: {flagged:.1%} of runs are flagged with too few visible nights "
+            "(input set to 0)",
+            flush=True,
+        )
         print(
             f"reach: pooled {name}: correlation {value:+.4f} over {int(use.sum()):,} runs",
             flush=True,
         )
-        result[name] = {"correlation": value, "runs": int(use.sum())}
+        result[name] = {"correlation": value, "runs": int(use.sum()), "flagged_share": flagged}
     passes = any(abs(result[n]["correlation"]) > REACH_MIN for n in ("six", "eight"))  # ty: ignore[invalid-argument-type, not-subscriptable]
     result["passes"] = bool(passes)
     print(
