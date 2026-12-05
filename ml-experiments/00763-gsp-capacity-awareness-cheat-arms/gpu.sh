@@ -78,8 +78,8 @@ systemd-run --user --scope -q -p MemoryMax="${MEM_CAP:-16G}" -p MemorySwapMax=0 
 code=$?
 end=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 end_s=$(date -u +%s)
-printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$E763_ARM" "$PHASE" "$DEVICE" "$start" "$end" "$code" \
-  "$start_s" "$end_s" >> "$TOP/logs/phase_times.tsv"
+printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$E763_ARM" "$PHASE" "$DEVICE" "$start" "$end" "$code" \
+  "$start_s" "$end_s" "$E763_PHASE" >> "$TOP/logs/phase_times.tsv"
 case $code in
   0|3|4|5|6|78) exit $code ;;
   *)

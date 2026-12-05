@@ -841,6 +841,83 @@ def expected_control(*, path: Path) -> dict[str, Any]:
     return {"overall": overall, "months": months}
 
 
+def expected_control_760(*, months: tuple[str, ...]) -> dict[tuple[int, str], tuple[float, int]]:
+    """Return experiment 760's stored CRPS and row count of arm RL per series and fold.
+
+    Experiment 760's scorer writes `scores/dev/blocks/<fold>.parquet`, whose rows are block sums
+    per arm, series, variant, selection flag, lead day, and band. The seed average (`avg`) of arm
+    RL on the selection rows gives the fold's CRPS (`crps_sum` over `n`).
+
+    Args:
+        months: The folds to read.
+
+    Returns:
+        Per (series, fold), the mean CRPS and the row count, for the folds whose file exists
+        (an empty dictionary until experiment 760 has scored).
+    """
+    out: dict[tuple[int, str], tuple[float, int]] = {}
+    for month in months:
+        path = common.E760_DATA / "scores" / "dev" / "blocks" / f"{month}.parquet"
+        if not path.exists():
+            continue
+        frame = pl.read_parquet(path).filter(
+            (pl.col("arm") == "RL") & (pl.col("variant") == "avg") & pl.col("selection")
+        )
+        for series in common.SERIES:
+            part = frame.filter(pl.col("time_series_id") == series)
+            if part.height:
+                rows = int(part["n"].sum())
+                out[(series, month)] = (float(part["crps_sum"].sum()) / rows, rows)
+    return out
+
+
+def assert_control_matches_760(
+    *,
+    got: dict[tuple[int, str], tuple[float, int]],
+    months: tuple[str, ...],
+    tolerance: float = common.HEADLINE_TOLERANCE,
+) -> dict[str, float]:
+    """Raise unless RL's per-fold CRPS equals experiment 760's stored scores (phase B).
+
+    The comparison is skipped, with a printed note, for every fold that experiment 760 has not
+    scored yet.
+
+    Args:
+        got: Per (series, fold), the sum of RL's CRPS over its all-leads rows and the row count.
+        months: The scored folds.
+        tolerance: The largest allowed difference, in points of capacity.
+
+    Returns:
+        The largest absolute difference per series and fold that was compared.
+
+    Raises:
+        IsolationError: If a row count differs or a CRPS differs by more than the tolerance.
+    """
+    expected = expected_control_760(months=months)
+    if not expected:
+        print(
+            "NOTE: experiment 760 has not scored arm RL yet; RL is not compared with its scores",
+            flush=True,
+        )
+        return {}
+    out: dict[str, float] = {}
+    for (series, month), (want_crps, want_rows) in expected.items():
+        if month not in months or (series, month) not in got:
+            continue
+        total, rows = got[(series, month)]
+        if rows != want_rows or abs(total / rows - want_crps) > tolerance:
+            msg = (
+                f"RL series {series} {month}: CRPS {total / rows} over {rows} rows, but "
+                f"experiment 760's stored score has {want_crps} over {want_rows} rows"
+            )
+            raise k740.IsolationError(msg)
+        out[f"{series}|{month}"] = abs(total / rows - want_crps)
+    skipped = sorted({m for m in months if not any(k[1] == m for k in expected)})
+    if skipped:
+        print(f"NOTE: no stored experiment 760 score for folds {skipped}", flush=True)
+    return out
+
+
 def assert_control_matches(
     *,
     expected: dict[str, Any],
@@ -952,6 +1029,7 @@ def score(  # noqa: PLR0912, PLR0915
     seeds: tuple[int, ...],
     window: Window | None = None,
     verdict: bool = False,
+    stop_on_climatology: bool = True,
 ) -> None:
     """Score every fold of the window, model by model, and write the tables.
 
@@ -960,7 +1038,11 @@ def score(  # noqa: PLR0912, PLR0915
         seeds: The seeds to read for every model.
         window: The window (default: the development window of the running phase). Only
             `e00763_sealed.py` passes the sealed window.
-        verdict: Whether to write `verdict.json` (phase B development scoring only).
+        verdict: Whether to write `verdict.json` (phase B development scoring only). It is written
+            after the climatology rule is checked, and not written if the rule stops the run.
+        stop_on_climatology: Whether a model worse than climatology exits 4 after the tables are
+            written. The sealed scorer passes False and reports the rule in `meta.json`, so the
+            once-only marker (`meta.json`) cannot be spent without a result.
 
     Raises:
         IsolationError: If a required model is missing, RL differs from experiment 751's headline
@@ -981,6 +1063,7 @@ def score(  # noqa: PLR0912, PLR0915
     models = require_models(require_cut=not smoke)
     baselines = () if smoke else BASELINES
     check_control = tuple(seeds) == common.SEEDS and not smoke and not phase_b
+    check_control_760 = tuple(seeds) == common.SEEDS and not smoke and phase_b
     contexts = {m: fold_context(month=m, seeds=seeds, truth=truth, window=window) for m in months}
     pooled: dict[int, dict[str, list[np.ndarray]]] = {
         s: {"sw": [], "csi": [], "lf": []} for s in common.SERIES
@@ -1080,6 +1163,9 @@ def score(  # noqa: PLR0912, PLR0915
         expected = expected_control(path=common.E751_DATA / "scores" / "headline.json")
         control_diff = assert_control_matches(expected=expected, got=control_got, months=months)
         print(f"RL equals experiment 751's headline: {control_diff}", flush=True)
+    control_diff_760: dict[str, float] = {}
+    if check_control_760 and window.name == "development":
+        control_diff_760 = assert_control_matches_760(got=control_got, months=months)
     offenders = climatology_offenders(accumulated=clim_acc)
     blocks = {k: blocks_of(parts=v, months=list(months)) for k, v in parts.items()}
     result = contrasts(
@@ -1154,6 +1240,9 @@ def score(  # noqa: PLR0912, PLR0915
         "median_minus_mean_points": centres, "z_family": common.Z_FAMILY,
         "selection_end": str(window.valid_end), "written_utc": datetime.now(tz=UTC).isoformat(),
         "control_matches_headline": {"checked": check_control, "largest_differences": control_diff},
+        "control_matches_experiment_760": {
+            "checked": bool(control_diff_760), "largest_differences": control_diff_760,
+        },
         "climatology_rule": {"checked": bool(clim_acc), "worse_than_climatology": offenders},
         "improvement_ca": bool(
             "Q1|28|all" in result
@@ -1167,12 +1256,14 @@ def score(  # noqa: PLR0912, PLR0915
         ),
     }  # fmt: skip
     (out / "meta.json").write_text(json.dumps(meta, indent=1, default=str))
-    if verdict:
+    if verdict and offenders:
+        print("verdict.json not written: the climatology rule stopped the run", flush=True)
+    elif verdict:
         body = verdict_body(result=result, cd=read_cd_contrast(folder=out))
         (out / "verdict.json").write_text(json.dumps(body, indent=1, default=float, sort_keys=True))
         print(f"development verdict: {body['verdict']}", flush=True)
     print(f"wrote {out}", flush=True)
-    if offenders:
+    if offenders and stop_on_climatology:
         print(f"CLIMATOLOGY STOP: worse than climatology: {offenders}", file=sys.stderr, flush=True)
         raise SystemExit(common.GATE_FAILED_EXIT)
 

@@ -182,8 +182,11 @@ TOP_DECILE: Final[float] = 0.9
 TWCRPS_TRAIN_START: Final[datetime] = datetime(2024, 11, 1, tzinfo=UTC)
 TWCRPS_TRAIN_END: Final[datetime] = datetime(2025, 11, 1, tzinfo=UTC)
 """The twCRPS thresholds of a series are quantiles of its readings in the 12 months from
-`TWCRPS_TRAIN_START` up to this instant; every fold trained on those readings (the first fold's
-cut-off is in 2025-11)."""
+`TWCRPS_TRAIN_START` up to this instant. The thresholds only define the twCRPS weighting at
+scoring time; no fit reads them. In phase A every fold's cut-off is at or after this instant. In
+phase B the folds 2024-11 to 2025-10 have cut-offs inside the window, so their thresholds use
+readings after the cut-off; the same fixed thresholds apply to every model, so contrasts stay
+paired, and the page says so."""
 LOWER_DECILE: Final[float] = 0.1
 """The quantile of the lower-tail twCRPS threshold (reported, not counted)."""
 RETIREMENT_RATIO: Final[float] = 0.5
@@ -617,6 +620,11 @@ def gate_command(*, command: str, smoke: bool, script: str) -> None:
 # --- the time log --------------------------------------------------------------------------------
 
 
+def phase_label() -> str:
+    """Return `A` or `B`, the experiment phase recorded in the time log's ninth column."""
+    return phase()
+
+
 def append_phase_time(
     *,
     arm: str,
@@ -630,7 +638,8 @@ def append_phase_time(
     """Append one line to `logs/phase_times.tsv`, in the format `gpu.sh` writes (used by tests).
 
     The columns are the arm, the phase, the device (`cpu` or `gpu`), the start and end (UTC), the
-    exit code, and the start and end in seconds since the epoch.
+    exit code, the start and end in seconds since the epoch, and the experiment phase (`A` or
+    `B`, read from `E763_PHASE`).
 
     Args:
         arm: The arm of the phase.
@@ -648,7 +657,7 @@ def append_phase_time(
         [
             arm, phase, device, start.astimezone(UTC).strftime(fmt),
             end.astimezone(UTC).strftime(fmt), str(code),
-            str(int(start.timestamp())), str(int(end.timestamp())),
+            str(int(start.timestamp())), str(int(end.timestamp())), phase_label(),
         ]
     )  # fmt: skip
     with target.open("a") as handle:

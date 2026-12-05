@@ -183,6 +183,25 @@ def known_answer_passed(*, arm: str = "Ca0") -> bool:
     return path.exists() and bool(json.loads(path.read_text()).get("passed"))
 
 
+def require_control_forecasts(*, months: list[str], seeds: list[int]) -> None:
+    """Raise `ControlMissingError` unless the control RL has a forecast of each fold and seed.
+
+    Raises:
+        ControlMissingError: If a forecast file of the control RL (experiment 751's R3L in phase
+            A, experiment 760's RL in phase B) is missing (exit 6).
+    """
+    folder = common.control_seed_preds13()
+    missing = [
+        str(folder / f"{m}_s{s}.parquet")
+        for m in months
+        for s in seeds
+        if not (folder / f"{m}_s{s}.parquet").exists()
+    ]
+    if missing:
+        msg = f"the control RL has no forecast yet ({len(missing)} files), first {missing[:2]}"
+        raise ext.ControlMissingError(msg)
+
+
 def gate(*, args: argparse.Namespace) -> None:
     """Refuse an arm of the other phase, apply the stage's review gate, and check smoke isolation.
 
@@ -204,6 +223,13 @@ def gate(*, args: argparse.Namespace) -> None:
             msg = "a smoke run writes under the repository's .claude/scratch; set E763_ROOT there"
             raise k740.IsolationError(msg)
     common.gate_command(command=args.command, smoke=args.smoke, script=Path(sys.argv[0]).name)
+    if (
+        args.arm in {"Ca0", "Cb0"}
+        and common.is_phase_b()
+        and not args.smoke
+        and args.command in {*FIT_COMMANDS, "cap-origin-test"}
+    ):
+        require_control_forecasts(months=list(common.KNOWN_ANSWER_MONTHS), seeds=[0, 1])
     gate_arm = common.GATE_ARM_OF.get(args.arm or "")
     needs_gate = gate_arm is not None and args.command in {*FIT_COMMANDS, "readout-variants"}
     if needs_gate and not args.smoke and not known_answer_passed(arm=str(gate_arm)):
@@ -308,19 +334,36 @@ def prepare_b(*, args: argparse.Namespace) -> None:
     experiment 750's; phase A's fits may be reused in phase B only where all are. Each arm builds
     its own expected-weather cache on its first step 2 (nothing is copied).
 
+    A real run first checks that experiment 760 has stored everything that the later steps read
+    (`ext.require_phase_b_requirements`: arm R's hidden-power networks of fold 2024-11, arm RL's
+    forecasts of the known-answer folds, and the baselines), so a missing file stops the chain
+    before any GPU time. The manifest also records the hidden-power networks' hashes.
+
     Args:
         args: The parsed command line; `arm` names the arm whose folder is filled.
 
     Raises:
-        ControlMissingError: If a stage 1 file of experiment 760's arm R is missing.
+        ControlMissingError: If a stage 1 file of experiment 760's arm R, or any other file that a
+            real phase B run needs from experiment 760, is missing.
     """
     ext.require_inputs()
+    if not args.smoke:
+        ext.require_phase_b_requirements()
     ext.require_control(
         command="step2", months=list(common.MONTHS_B), seeds=list(common.SEEDS), hidden=False
     )
     work = ext.control_work(hidden=False)
     manifest: dict[str, str] = {}
     identical: dict[str, bool] = {}
+    if not args.smoke:
+        hidden_work = ext.control_work(hidden=True)
+        month = common.HIDDEN_MONTH_B
+        manifest[f"hidden/stats/B1/{month}.npz"] = common.sha256_of(
+            path=hidden_work / "stats" / "B1" / f"{month}.npz"
+        )
+        manifest[f"hidden/pretrained/{month}_s0.pt"] = common.sha256_of(
+            path=hidden_work / f"pretrained_{common.TAG}" / f"{month}_s0.pt"
+        )
     for month in common.MONTHS_B:
         scale = work / "stats" / "B1" / f"{month}.npz"
         manifest[f"stats/B1/{month}.npz"] = common.sha256_of(path=scale)
@@ -372,15 +415,7 @@ def known_answer(*, args: argparse.Namespace) -> None:
         msg = f"the known-answer gate is Ca0's or Cb0's, not {args.arm}'s"
         raise common.PhaseBError(msg)
     control_folder = common.control_seed_preds13()
-    missing = [
-        str(control_folder / f"{m}_s{s}.parquet")
-        for m in args.months
-        for s in args.seeds
-        if not (control_folder / f"{m}_s{s}.parquet").exists()
-    ]
-    if missing:
-        msg = f"the control RL has no forecast yet ({len(missing)} files), first {missing[:2]}"
-        raise ext.ControlMissingError(msg)
+    require_control_forecasts(months=args.months, seeds=args.seeds)
     keys = ["time_series_id", "power_fcst_init_time", "valid_time"]
     columns = list(k740.DELIVERY_COLUMNS)
     differences: dict[str, float] = {}
@@ -1091,6 +1126,51 @@ STAGE_OF_B: Final[dict[str, str]] = {"step2": "step2", "fit": "finetune"}
 """The stage name `recording_train` files each phase B command's loss history under."""
 
 
+def check_stage1_hashes(*, e: Any, args: argparse.Namespace, control_hidden: bool) -> None:
+    """Check each linked stage 1 file against the hash that `prepare` recorded (phase B).
+
+    Step 2 and the fine-tune read arm R's B1 scale of each fold through a link, and step 2 reads
+    arm R's stage 1 network of each fold and seed. This hashes each file that the link points at
+    and compares it with `prepare_manifest.json`, so a stage 1 file that changed after `prepare`
+    stops the run.
+
+    Args:
+        e: Experiment 574's module (its `stats_file` and `pretrained_dir` give the link paths).
+        args: The parsed command line.
+        control_hidden: Whether the run reads arm R's hidden-power networks.
+
+    Raises:
+        ControlMissingError: If `prepare` has not written the manifest for this arm.
+        IsolationError: If a linked file is missing from the manifest or its hash differs.
+    """
+    if args.command not in {"step2", "fit"}:
+        return
+    path = common.arm_dir(arm=args.arm) / "checks" / "prepare_manifest.json"
+    if not path.exists():
+        msg = f"{path} is missing; run `prepare --arm {args.arm}` first"
+        raise ext.ControlMissingError(msg)
+    recorded = json.loads(path.read_text())["sha256"]
+    prefix = "hidden/" if control_hidden else ""
+    wrong: list[str] = []
+    for month in args.months:
+        pairs = [(f"{prefix}stats/B1/{month}.npz", Path(e.stats_file(month=month)))]
+        if args.command == "step2":
+            pairs += [
+                (
+                    f"{prefix}pretrained/{month}_s{seed}.pt",
+                    Path(e.pretrained_dir()) / f"{month}_s{seed}.pt",
+                )
+                for seed in args.seeds
+            ]
+        for key, linked in pairs:
+            if recorded.get(key) != common.sha256_of(path=linked):
+                wrong.append(key)
+    if wrong:
+        msg = f"stage 1 files differ from prepare_manifest.json (or are not in it): {wrong[:5]}"
+        raise k740.IsolationError(msg)
+    print(f"checked {len(args.months)} fold(s) of stage 1 hashes against the manifest", flush=True)
+
+
 def run_b(*, args: argparse.Namespace) -> None:  # noqa: PLR0912, PLR0915 - one branch per command
     """Phase B: install the copy of experiment 760's arm RL process, the capacity patch, and run.
 
@@ -1118,12 +1198,13 @@ def run_b(*, args: argparse.Namespace) -> None:  # noqa: PLR0912, PLR0915 - one 
     base = common.run_root(arm=args.arm)
     root = base / "hidden_gate" if args.hidden else base
     ext.require_inputs()
+    control_hidden = ext.control_hidden(hidden=args.hidden, smoke=args.smoke)
     if args.command == "testrows-link":
         ext.link_test_rows(root=root)
         print(f"linked {root / 'inputs' / 'raw_test'}", flush=True)
         return
     ext.require_control(
-        command=args.command, months=args.months, seeds=args.seeds, hidden=args.hidden
+        command=args.command, months=args.months, seeds=args.seeds, hidden=control_hidden
     )
     ext.link_test_rows(root=root)
     import e00633_common as k633  # ty: ignore[unresolved-import]
@@ -1147,14 +1228,15 @@ def run_b(*, args: argparse.Namespace) -> None:  # noqa: PLR0912, PLR0915 - one 
     f740.STATE["history"] = Path(f669.W) / "loss_history"
     f740.STATE["stage"] = STAGE_OF_B.get(args.command, args.command)
     f740.install_build_month_recorder(e=e, arm="R")
-    ext.install_scalers(e=e, control=ext.control_root(hidden=args.hidden), smoke=args.smoke)
+    ext.install_scalers(e=e, control=ext.control_root(hidden=control_hidden), smoke=args.smoke)
     ext.record_cams_finite(e=e)
     ext.install_fine_tune_log(e=e)
     ext.link_control(
-        e=e, command=args.command, months=args.months, seeds=args.seeds, hidden=args.hidden
+        e=e, command=args.command, months=args.months, seeds=args.seeds, hidden=control_hidden
     )
+    check_stage1_hashes(e=e, args=args, control_hidden=control_hidden)
     install_capacity_patch(e=e, args=args)
-    ext.check_isolation(f669=f669, arm=args.arm, base=base, hidden=args.hidden, attributes={})
+    ext.check_isolation(f669=f669, arm=args.arm, base=base, hidden=control_hidden, attributes={})
     clean = e.c.clean_stack()
     k740.assert_d1_sign(arm="R", d1_mean=float(np.nanmean(clean[0])), what="clean_stack() row")
     del clean
@@ -1201,6 +1283,14 @@ def run_b(*, args: argparse.Namespace) -> None:  # noqa: PLR0912, PLR0915 - one 
     k740.assert_shared_unchanged(before=before)
     if command in {"step2", "fit"}:
         check_saved_states(args=args, stage=command)
+    if command in {"readout", "readout-variants"} and args.rows == "test" and not args.hidden:
+        counts = ext.prune(
+            work=Path(f669.W),
+            checks=Path(os.environ["E00669_ROOT"]) / "checks",
+            months=args.months,
+            seeds=args.seeds,
+        )
+        print(f"pruned files no later step reads: {counts}", flush=True)
 
 
 def run(*, args: argparse.Namespace) -> None:  # noqa: PLR0912, PLR0915 - one branch per command

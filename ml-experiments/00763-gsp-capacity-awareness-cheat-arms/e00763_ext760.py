@@ -28,6 +28,16 @@ When experiment 760 merges, read its code against this copy before trusting eith
   as arguments instead of reading the command line. `record_cams_finite` has no ship-fold
   exception. `check_isolation` takes the roots as arguments, drops the group rules, and checks
   attributes against `k740.IMPORTED_ATTRIBUTES` and `ATTRIBUTES_USED` only.
+- Three further changes, found by comparing each function with its original. `input_files` expects
+  the last ENS summary to be `init=2026-11-30` (phase B's last origin day), not `init=2026-12-04`
+  (the ship fold's), and drops `raw_ship`. `fit_all` calls `fit_arm` directly: the
+  `test_matrices` wrapper that points a fold at `raw_ship` is the ship fold's and is left out.
+  `link` anchors on experiment 763's root (`common.top_root()`), not on experiment 760's
+  `experiment_root()`. `recorded_by_r` takes the control's folder, `patch_inputs` takes the arm's
+  root for the expected-weather cache, and the error messages of `step2_long` name the arm, as
+  three smaller signature or message changes.
+- Added after copying: `prune` and `prune_arm` below, copied from experiment 760's `cmd_prune`
+  (see their docstrings).
 - Not copied: the data builder `e00760_data.py` (its output is read in place from
   `e00763_common.E760_INPUTS`), arm RG's closure loader, the hidden-power gate and its
   determinism control (phase B keeps experiment 763's gate), the readout (experiment 740's is
@@ -147,6 +157,69 @@ def require_inputs() -> None:
     missing = [str(p) for p in input_files() if not (p.exists() or p.is_symlink())]
     if missing:
         msg = f"experiment 760's inputs are missing (its data builder has not run): {missing}"
+        raise ControlMissingError(msg)
+
+
+def control_hidden(*, hidden: bool, smoke: bool) -> bool:
+    """Return whether the hidden run reads arm R's hidden-power networks (False in a smoke run).
+
+    Experiment 760 stores arm R's hidden-power networks for fold 2024-11 only. A smoke run hides
+    another fold, so it reads arm R's real stage 1 networks for that fold. That is sound: stage 1
+    reads no power at or after its fold's cut-off, so hiding the readings from the cut-off on
+    cannot change it. The run prints a note.
+    """
+    if hidden and smoke:
+        print(
+            "NOTE: smoke hidden run: using arm R's real stage 1 (it reads nothing at or after "
+            "the cut-off), because arm R's hidden-power networks exist for fold 2024-11 only",
+            flush=True,
+        )
+    return hidden and not smoke
+
+
+def phase_b_requirements() -> dict[str, list[str]]:
+    """Return the files a real phase B run needs from experiment 760 that do not exist yet.
+
+    Returns:
+        The missing files, by what they are for: `hidden_gate` (arm R's hidden-power networks and
+        B1 scale of fold `HIDDEN_MONTH_B`), `control_rl` (arm RL's 13-level forecasts of the
+        known-answer folds and seeds 0 and 1), and `baselines` (the climatology and
+        manual-heuristic forecasts of the 20 development folds).
+    """
+    hidden = control_work(hidden=True)
+    month = common.HIDDEN_MONTH_B
+    needed = {
+        "hidden_gate": [
+            hidden / "stats" / "B1" / f"{month}.npz",
+            hidden / f"pretrained_{k740.TAG}" / f"{month}_s0.pt",
+        ],
+        "control_rl": [
+            common.E760_RL_SEED_PREDS13 / f"{m}_s{s}.parquet"
+            for m in common.KNOWN_ANSWER_MONTHS
+            for s in (0, 1)
+        ],
+        "baselines": [
+            common.E760_DATA / "baselines" / "test" / name / f"{m}.parquet"
+            for name in ("climatology", "manual_heuristic")
+            for m in common.DEVELOPMENT_MONTHS_B
+        ],
+    }
+    return {kind: [str(p) for p in paths if not p.exists()] for kind, paths in needed.items()}
+
+
+def require_phase_b_requirements() -> None:
+    """Raise `ControlMissingError` listing what a real phase B run still lacks from experiment 760.
+
+    Raises:
+        ControlMissingError: If arm R's hidden-power files, arm RL's known-answer forecasts, or
+            the baselines are missing (exit 6), so the chain stops before any GPU time.
+    """
+    missing = {kind: files for kind, files in phase_b_requirements().items() if files}
+    if missing:
+        lines = [
+            f"{kind}: {len(files)} missing, first {files[0]}" for kind, files in missing.items()
+        ]
+        msg = "experiment 760 has not yet stored files that phase B needs: " + "; ".join(lines)
         raise ControlMissingError(msg)
 
 
@@ -682,3 +755,63 @@ def fit_all(*, e: Any, args: argparse.Namespace) -> None:
     for month in args.months:
         f740.STATE["month"] = month
         e.fit_arm(months=[month], seeds=args.seeds, stress=False, limit=None, device=args.device)
+
+
+READOUT_MATCH: Final[float] = 1e-5
+"""A fold and seed's 11-level readout matches its stored forecast to this share of capacity."""
+
+
+def passing_readouts(*, checks: Path) -> set[tuple[str, int]]:
+    """Return the (fold, seed) pairs whose 11-level readout check passed, from the checks files.
+
+    Args:
+        checks: The arm's `checks` folder, which holds the `readout_test_*.json` files.
+    """
+    passed: set[tuple[str, int]] = set()
+    for path in sorted(checks.glob("readout_test_*.json")):
+        body = json.loads(path.read_text())
+        differences = body.get("readout_largest_difference_from_stored_11_levels", {})
+        for key, value in differences.items():
+            month, _, seed = key.rpartition("_s")
+            if float(value) <= READOUT_MATCH:
+                passed.add((month, int(seed)))
+    return passed
+
+
+def prune(*, work: Path, checks: Path, months: list[str], seeds: list[int]) -> dict[str, int]:
+    """Delete forecast files that no later step reads, once a fold's readout has matched.
+
+    This is `cmd_prune` of experiment 760 (`e00760_fit.py`), widened to the files phase B leaves.
+    For each fold and seed whose 11-level readout matched the stored forecast, it deletes the
+    assembled variants (`fits/<tag>*/`, including the aged and removed variants) and the stored
+    11-level forecast (`seed_preds/<tag>/`). The 13-level forecasts (`seed_preds13*`) and the saved
+    networks stay. For every fold and seed read out as a variant (`cut`, `plus20`), the 11-level
+    variant forecasts are deleted, because only the 13-level files are scored.
+
+    Args:
+        work: The arm's `work/<group>` folder.
+        checks: The arm's `checks` folder.
+        months: The folds to prune.
+        seeds: The seeds to prune.
+
+    Returns:
+        The number of files deleted, by folder kind.
+    """
+    passed = passing_readouts(checks=checks)
+    counts = {"fits": 0, "seed_preds": 0, "seed_preds_variants": 0}
+    for month in months:
+        for seed in seeds:
+            if (month, seed) in passed:
+                for path in (work / "fits").glob(f"{common.TAG}*/{month}_*s{seed}.parquet"):
+                    path.unlink()
+                    counts["fits"] += 1
+                stored = work / "seed_preds" / common.TAG / f"{month}_s{seed}.parquet"
+                if stored.exists():
+                    stored.unlink()
+                    counts["seed_preds"] += 1
+            for variant in common.READOUT_VARIANTS:
+                eleven = work / f"seed_preds_{variant}" / common.TAG / f"{month}_s{seed}.parquet"
+                if eleven.exists() and (work / f"seed_preds13_{variant}" / common.TAG).exists():
+                    eleven.unlink()
+                    counts["seed_preds_variants"] += 1
+    return counts

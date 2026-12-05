@@ -10,7 +10,7 @@ also_relevant_to:
 status: planned
 kind: other
 size: >-
-  Anything else, not simple. (1) It stores about 5.5 GB of fitted networks and forecasts; (2) more
+  Anything else, not simple. (1) It stores about 8 GB of fitted networks and forecasts; (2) more
   than one design is defensible (an input channel, a capacity-scaled solar branch, a longer
   window); (3) it patches experiment 753's and 755's reviewed training code, whose callers cannot be
   named without searching; (4) it touches no serving path and no degradation rule; (5) it changes no
@@ -136,8 +136,10 @@ error of the median in the forecast stratum is under half of the error in the ou
 
 ## Compute and storage
 
-- about 3.9 GPU-process-hours unconditional, up to 5.2 with conditional arms, stop line 9.0.
-- About 5.5 GB stored (cap 6 GB); `/mnt/data` has 176 GB free.
+- Phase A used 1.15 GPU-process-hours. Phase B (Ca, Ta, Cb, Tb on 25 folds) is projected at about
+  4.6, so about 5.8 in total, up to 7 with conditional arms; stop line 9.0.
+- Phase A stored 3.8 GB. Phase B prunes the assembled variants and the 11-level forecasts after each
+  readout, which leaves about 0.6 GB per arm; `/mnt/data` has about 165 GB free.
 - One GPU process at 12 GB, cores 12 to 15, monthly refits, seeds 0 to 9, cleaned data.
 
 ## Reported measures

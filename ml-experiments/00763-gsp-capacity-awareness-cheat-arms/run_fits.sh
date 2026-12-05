@@ -12,14 +12,14 @@
 # are fitted and read out but never scored by this chain; `--phase-b --sealed` runs only the
 # sealed scorer, which refuses (exit 5) unless `scores/verdict.json` is committed and
 # `reviews/sealed_marker.json` names that commit. Phase B's outputs are under
-# <root>/phase_b/. Phase B costs about 0.67 GPU-process-hours per arm over 25 folds.
+# <root>/phase_b/. Phase B costs about 1.05 GPU-process-hours per arm over 25 folds.
 #
 # The chain stops at the first phase that does not exit 0 and passes its exit code on: 3 a failed
 # phase, 4 a gate failed, 5 a review marker is missing or stale, 6 experiment 751's inputs or
 # experiment 750's stored networks are missing, 75 another GPU phase of this
 # experiment is running, 76 too little free GPU memory, 78 a fit's loss was not finite. Exit code 77
 # means the summed GPU-process-hours of `logs/phase_times.tsv` passed the stop line (9.0): ask the
-# manager. The chain prints a note at 3.9, the unconditional estimate. Do not merge or rebase the
+# manager. The chain prints a note at 3.9 (phase A) or 4.6 (phase B), the unconditional estimate. Do not merge or rebase the
 # branch during a run: the markers hash this folder's scripts.
 #
 # Every script checks the review marker of its own stage, so the chain needs no marker list:
@@ -47,7 +47,7 @@ R=$(cd "$D/../.." && pwd)
 PY="$R/.venv/bin/python"
 cd "$R" || exit 3
 if [ -z "${E763_ENV_SOURCED:-}" ]; then source ml-experiments/00524*/env.sh; export E763_ENV_SOURCED=1; fi  # a second source would double PYTHONPATH past the 128 KB limit of one environment string
-GPU_HOURS_NOTE="${GPU_HOURS_NOTE:-3.9}"
+GPU_HOURS_NOTE_SET="${GPU_HOURS_NOTE:-}"
 DRY=0
 SMOKE=()
 ROWS=test
@@ -145,10 +145,12 @@ fit() {  # fit LABEL SEEDS...: step 2, fine-tune, assemble, readout for the curr
 
 # --- phase B ---------------------------------------------------------------------------------
 if [ $PHASE_B -eq 1 ]; then
-  # Projected GPU-process-hours, from experiment 751's timings scaled to 25 folds: about 0.67 per
-  # arm (step 2, fine-tune, readout), 0.06 per known-answer gate, 0.05 per hidden-power gate, and
-  # 0.10 for Ca's readout variants.
-  PROJECT_GATE_B=0.06 PROJECT_ARM_B=0.67 PROJECT_HIDDEN_B=0.05 PROJECT_VARIANTS_B=0.10
+  # Projected GPU-process-hours, from experiment 751's timings scaled to 25 folds: about 1.05 per
+  # arm (step 2, fine-tune, readout, pruning), 0.025 per arm for the capacity origin test, 0.06
+  # per known-answer gate, 0.05 per hidden-power gate, and 0.10 for Ca's readout variants.
+  PROJECT_GATE_B=0.06 PROJECT_ARM_B=1.05 PROJECT_HIDDEN_B=0.05 PROJECT_VARIANTS_B=0.10
+  PROJECT_CAPTEST_B=0.025
+  GPU_HOURS_NOTE="${GPU_HOURS_NOTE_SET:-4.6}"
   if [ $SEALED -eq 1 ]; then
     ARM=Ca0
     step cpu sealed e00763_sealed.py
@@ -181,6 +183,7 @@ if [ $PHASE_B -eq 1 ]; then
   # Phase B2: the four arms on 25 folds, the hidden-power gates of Ca and Cb, the origin tests.
   for ARM in Ca Ta Cb Tb; do
     step gpu cap-origin-test e00763_fit.py cap-origin-test --arm "$ARM" "${MONTHS[@]}" "${SMOKE[@]}"
+    project $PROJECT_CAPTEST_B
     fit first "${FIRST[@]}"
     if [ ${#REST[@]} -gt 0 ]; then fit rest "${REST[@]}"; fi
     step cpu weights-log e00763_fit.py weights-log --arm "$ARM" "${MONTHS[@]}" --seeds "${FIRST[@]}" "${REST[@]}" "${SMOKE[@]}"
@@ -209,6 +212,7 @@ if [ $PHASE_B -eq 1 ]; then
   exit 0
 fi
 
+GPU_HOURS_NOTE="${GPU_HOURS_NOTE_SET:-3.9}"
 # Phase A0: the shared CPU tables, and every arm's inputs.
 ARM=Ca0
 step cpu capacity-tables e00763_fit.py capacity-tables "${SMOKE[@]}"

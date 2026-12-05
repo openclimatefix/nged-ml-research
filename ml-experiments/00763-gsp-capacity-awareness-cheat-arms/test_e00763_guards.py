@@ -16,6 +16,7 @@ launcher's phase B dry run.
 import ast
 import importlib
 import json
+import os
 import shutil
 import sys
 import uuid
@@ -1296,7 +1297,7 @@ def test_h_has_width_16_no_dropout_and_a_zero_output_layer_and_is_built_last(
     assert bool((layers[2].weight == 0).all()) and bool((layers[2].bias == 0).all())
     assert float(layers[0].weight.detach().abs().sum()) > 0
 
-    # Building h inside fork_rng leaves the global random stream and every other weight as arm Ca's.
+    # Building h from its own generator leaves the global random stream and Ca's weights alone.
     def build(mode: str) -> tuple[Any, Any]:
         torch.manual_seed(5)
         model = net.CapacityLagMdn(
@@ -1307,6 +1308,9 @@ def test_h_has_width_16_no_dropout_and_a_zero_output_layer_and_is_built_last(
     solar, after_solar = build("solar")
     other, after_other = build("input")
     assert torch.equal(after_solar, after_other)
+    again, _ = build("solar")
+    assert torch.equal(again.solar_h[0].weight, solar.solar_h[0].weight), "h is reproducible"
+    assert float(solar.solar_h[0].weight.detach().abs().max()) <= 1 / 11**0.5 + 1e-6
     for name, value in other.state_dict().items():
         if not name.startswith("cap_"):
             assert torch.equal(solar.state_dict()[name], value), name
@@ -1504,9 +1508,8 @@ def test_ratio_rows_are_raw_float32_per_primary() -> None:
 
 # --- phase B -------------------------------------------------------------------------------------
 
-E760_BRANCH_WORKTREE: Final[Path] = Path(
-    "/home/jack/dev/nged-ml-research/.claude/worktrees/bridge-cse_01VHhfgx8nDq3nFgMahTA8pw"
-)
+E760_WORKTREE_ENV: Final[str] = "E760_WORKTREE"
+"""The folder of a checkout that holds experiment 760's commit; the commit test skips if unset."""
 
 
 def test_phase_b_has_25_folds_20_development_and_5_sealed() -> None:
@@ -1579,13 +1582,14 @@ def test_the_copied_modules_name_the_760_commit_they_were_copied_from() -> None:
         body = path.read_text()
         assert "import e00760" not in body and "from e00760" not in body, path.name
     # The commit is an ancestor of experiment 760's branch, where the copy came from.
-    if not E760_BRANCH_WORKTREE.exists():
-        pytest.skip("experiment 760's worktree is not on this machine")
+    worktree = os.environ.get(E760_WORKTREE_ENV)
+    if not worktree or not Path(worktree).exists():
+        pytest.skip(f"set {E760_WORKTREE_ENV} to a checkout that holds experiment 760's commit")
     import subprocess
 
     commit = f"{common.E760_COMMIT}^{{commit}}"
     done = subprocess.run(
-        ["git", "-C", str(E760_BRANCH_WORKTREE), "cat-file", "-e", commit],
+        ["git", "-C", worktree, "cat-file", "-e", commit],
         check=False,
         capture_output=True,
     )
@@ -1631,6 +1635,14 @@ def test_phase_b_needs_the_gate_of_its_own_gate_arm(
         with pytest.raises(common.GateError, match=gate_arm):
             fit.gate(args=args(arm))  # the other gate arm's pass does not count
         gate_file.unlink()
+    for arm in ("Ca0", "Cb0"):  # item 14: no fit of a gate arm runs before arm RL has forecasts
+        with pytest.raises(fit.ext.ControlMissingError, match="control RL"):
+            fit.gate(args=args(arm))
+    monkeypatch.setattr(common, "E760_RL_SEED_PREDS13", scratch / "arm_RL_forecasts")
+    (scratch / "arm_RL_forecasts").mkdir()
+    for month in common.KNOWN_ANSWER_MONTHS:
+        for seed in (0, 1):
+            (scratch / "arm_RL_forecasts" / f"{month}_s{seed}.parquet").write_bytes(b"x")
     for arm in ("Ca", "Ta", "Cb", "Tb", "Ca0", "Cb0"):
         gate_file = scratch / "phase_b" / common.GATE_ARM_OF.get(arm, arm) / "checks"
         gate_file.mkdir(parents=True, exist_ok=True)
@@ -2291,19 +2303,19 @@ def test_phase_b_prepare_hashes_the_760_stage_1_files_and_compares_with_750(
         for seed in common.SEEDS:
             same = f"net {month} {seed}" if (month, seed) != ("2026-03", 4) else "other"
             (old_pre / f"{month}_s{seed}.pt").write_bytes(same.encode())
-    fit.prepare(args=argparse.Namespace(arm="Ca"))
+    fit.prepare(args=argparse.Namespace(arm="Ca", smoke=True))
     body = json.loads((common.arm_dir(arm="Ca") / "checks" / "prepare_manifest.json").read_text())
     assert len(body["sha256"]) == 25 * 11 and body["shared_files_compared"] == 12 * 11
     assert body["identical_to_experiment_750"]["pretrained/2026-03_s4.pt"] is False
     assert body["identical_to_experiment_750"]["pretrained/2026-03_s3.pt"] is True
     assert body["all_shared_files_identical"] is False
     (old_pre / "2026-03_s4.pt").write_bytes(b"net 2026-03 4")
-    fit.prepare(args=argparse.Namespace(arm="Ca"))
+    fit.prepare(args=argparse.Namespace(arm="Ca", smoke=True))
     body = json.loads((common.arm_dir(arm="Ca") / "checks" / "prepare_manifest.json").read_text())
     assert body["all_shared_files_identical"] is True
     (new / "stats" / "B1" / "2026-11.npz").unlink()
     with pytest.raises(ext.ControlMissingError):
-        fit.prepare(args=argparse.Namespace(arm="Ca"))
+        fit.prepare(args=argparse.Namespace(arm="Ca", smoke=True))
 
 
 def test_attributes_the_copied_module_takes_from_experiment_574_exist() -> None:
@@ -2337,3 +2349,205 @@ def test_attributes_the_copied_module_takes_from_experiment_574_exist() -> None:
         "stats_file",
         "pretrained_dir",
     } <= used
+
+
+# --- phase B review fixes ------------------------------------------------------------------------
+
+
+def test_a_smoke_hidden_run_reads_arm_rs_real_stage_1_with_a_note(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    import e00763_ext760 as ext
+
+    assert ext.control_hidden(hidden=True, smoke=False) is True
+    assert "NOTE" not in capsys.readouterr().out
+    assert ext.control_hidden(hidden=True, smoke=True) is False
+    assert "arm R's real stage 1" in capsys.readouterr().out
+    assert ext.control_hidden(hidden=False, smoke=True) is False
+    assert ext.control_root(hidden=True) == common.E760_ARM_R / "hidden_gate"
+
+
+def test_prepare_b_lists_every_missing_experiment_760_file_before_any_gpu_time(
+    scratch: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import e00763_ext760 as ext
+
+    monkeypatch.setattr(common, "E760_ARM_R", scratch / "arm_R")
+    monkeypatch.setattr(common, "E760_RL_SEED_PREDS13", scratch / "rl")
+    monkeypatch.setattr(common, "E760_DATA", scratch / "e760")
+    missing = ext.phase_b_requirements()
+    assert set(missing) == {"hidden_gate", "control_rl", "baselines"}
+    assert len(missing["hidden_gate"]) == 2 and len(missing["control_rl"]) == 4
+    assert len(missing["baselines"]) == 2 * 20
+    with pytest.raises(ext.ControlMissingError) as caught:
+        ext.require_phase_b_requirements()
+    for kind in missing:
+        assert kind in str(caught.value)
+    assert common.CONTROL_MISSING_EXIT == 6 and issubclass(ext.ControlMissingError, Exception)
+    hidden = scratch / "arm_R" / "hidden_gate" / "work" / "gsp"
+    (hidden / "stats" / "B1").mkdir(parents=True)
+    (hidden / "stats" / "B1" / "2024-11.npz").write_bytes(b"x")
+    (hidden / f"pretrained_{common.TAG}").mkdir()
+    (hidden / f"pretrained_{common.TAG}" / "2024-11_s0.pt").write_bytes(b"x")
+    (scratch / "rl").mkdir()
+    for m in common.KNOWN_ANSWER_MONTHS:
+        for s in (0, 1):
+            (scratch / "rl" / f"{m}_s{s}.parquet").write_bytes(b"x")
+    for name in ("climatology", "manual_heuristic"):
+        (scratch / "e760" / "baselines" / "test" / name).mkdir(parents=True)
+        for m in common.DEVELOPMENT_MONTHS_B:
+            (scratch / "e760" / "baselines" / "test" / name / f"{m}.parquet").write_bytes(b"x")
+    ext.require_phase_b_requirements()
+
+
+def test_the_linked_stage_1_files_are_checked_against_the_prepare_manifest(
+    scratch: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import argparse
+
+    import e00740_common as k740  # ty: ignore[unresolved-import]
+    import e00763_fit as fit
+
+    monkeypatch.setenv(common.ROOT_ENV, str(scratch))
+    monkeypatch.setenv(common.PHASE_ENV, "B")
+    stats, nets = scratch / "stats.npz", scratch / "nets"
+    nets.mkdir()
+    stats.write_bytes(b"scale")
+    (nets / "2026-05_s0.pt").write_bytes(b"net")
+
+    class Fake:
+        @staticmethod
+        def stats_file(*, month: str) -> Path:
+            return stats
+
+        @staticmethod
+        def pretrained_dir() -> Path:
+            return nets
+
+    args = argparse.Namespace(arm="Cb", command="step2", months=["2026-05"], seeds=[0])
+    with pytest.raises(fit.ext.ControlMissingError, match="prepare"):
+        fit.check_stage1_hashes(e=Fake, args=args, control_hidden=False)
+    manifest = common.arm_dir(arm="Cb") / "checks" / "prepare_manifest.json"
+    manifest.parent.mkdir(parents=True)
+    good = {
+        "stats/B1/2026-05.npz": common.sha256_of(path=stats),
+        "pretrained/2026-05_s0.pt": common.sha256_of(path=nets / "2026-05_s0.pt"),
+    }
+    manifest.write_text(json.dumps({"sha256": good}))
+    fit.check_stage1_hashes(e=Fake, args=args, control_hidden=False)
+    (nets / "2026-05_s0.pt").write_bytes(b"changed")
+    with pytest.raises(k740.IsolationError, match=r"pretrained/2026-05_s0\.pt"):
+        fit.check_stage1_hashes(e=Fake, args=args, control_hidden=False)
+    hidden_args = argparse.Namespace(arm="Cb", command="fit", months=["2026-05"], seeds=[0])
+    with pytest.raises(k740.IsolationError, match="hidden/stats"):
+        fit.check_stage1_hashes(e=Fake, args=hidden_args, control_hidden=True)
+
+
+def test_the_prune_deletes_only_what_no_later_step_reads(scratch: Path) -> None:
+    import e00763_ext760 as ext
+
+    work, checks, tag = scratch / "work", scratch / "checks", common.TAG
+    folders = [
+        f"fits/{tag}", f"fits/{tag}-aged1", f"fits/{tag}-removed", f"seed_preds/{tag}",
+        f"seed_preds13/{tag}", f"seed_preds_cut/{tag}", f"seed_preds13_cut/{tag}",
+    ]  # fmt: skip
+    for folder in folders:
+        (work / folder).mkdir(parents=True)
+    for seed in (0, 1):
+        for folder in (f"fits/{tag}", f"fits/{tag}-aged1", f"fits/{tag}-removed"):
+            (work / folder / f"2026-05_s{seed}.parquet").write_bytes(b"x")
+            (work / folder / f"2026-05_d0_s{seed}.parquet").write_bytes(b"x")
+        for folder in (f"seed_preds/{tag}", f"seed_preds13/{tag}", f"seed_preds_cut/{tag}",
+                       f"seed_preds13_cut/{tag}"):  # fmt: skip
+            (work / folder / f"2026-05_s{seed}.parquet").write_bytes(b"x")
+    checks.mkdir()
+    (checks / "readout_test_2026-05_s0-1.json").write_text(
+        json.dumps(
+            {
+                "readout_largest_difference_from_stored_11_levels": {
+                    "2026-05_s0": 1e-7,
+                    "2026-05_s1": 1e-3,
+                }
+            }
+        )
+    )
+    counts = ext.prune(work=work, checks=checks, months=["2026-05"], seeds=[0, 1])
+    assert counts == {"fits": 6, "seed_preds": 1, "seed_preds_variants": 2}
+    assert not list((work / "fits").glob(f"{tag}*/2026-05_*s0.parquet"))
+    assert len(list((work / "fits").glob(f"{tag}*/2026-05_*s1.parquet"))) == 6, "seed 1 failed"
+    assert (work / "seed_preds" / tag / "2026-05_s1.parquet").exists()
+    for seed in (0, 1):  # the 13-level forecasts stay
+        assert (work / "seed_preds13" / tag / f"2026-05_s{seed}.parquet").exists()
+        assert (work / "seed_preds13_cut" / tag / f"2026-05_s{seed}.parquet").exists()
+    assert "prune" in (HERE / "e00763_fit.py").read_text()
+
+
+def test_the_phase_b_control_is_compared_with_experiment_760_scores_when_they_exist(
+    scratch: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import e00740_common as k740  # ty: ignore[unresolved-import]
+    import e00763_score as score
+
+    monkeypatch.setattr(common, "E760_DATA", scratch)
+    months = ("2025-01",)
+    assert score.assert_control_matches_760(got={}, months=months) == {}
+    assert "has not scored arm RL yet" in capsys.readouterr().out
+    folder = scratch / "scores" / "dev" / "blocks"
+    folder.mkdir(parents=True)
+    rows = []
+    for series in common.SERIES:
+        rows += [
+            {"arm": "RL", "variant": "avg", "selection": True, "time_series_id": series,
+             "n": 10, "crps_sum": 25.0},
+            {"arm": "RL", "variant": "seed_0", "selection": True, "time_series_id": series,
+             "n": 10, "crps_sum": 99.0},
+            {"arm": "Ca", "variant": "avg", "selection": True, "time_series_id": series,
+             "n": 10, "crps_sum": 1.0},
+            {"arm": "RL", "variant": "avg", "selection": False, "time_series_id": series,
+             "n": 10, "crps_sum": 77.0},
+        ]  # fmt: skip
+    pl.DataFrame(rows).write_parquet(folder / "2025-01.parquet")
+    got = {(series, "2025-01"): (25.0 + 1e-8, 10) for series in common.SERIES}
+    assert len(score.assert_control_matches_760(got=got, months=months)) == 2
+    with pytest.raises(k740.IsolationError, match="stored score"):
+        score.assert_control_matches_760(got={**got, (28, "2025-01"): (25.1, 10)}, months=months)
+    with pytest.raises(k740.IsolationError, match="stored score"):
+        score.assert_control_matches_760(got={**got, (27, "2025-01"): (25.0, 11)}, months=months)
+
+
+def test_the_climatology_stop_comes_before_the_verdict_and_the_sealed_scorer_reports_it() -> None:
+    text = (HERE / "e00763_score.py").read_text()
+    body = text[text.index("def score(") :]
+    assert body.index("verdict and offenders") < body.index("verdict_body(result=result")
+    assert "stop_on_climatology" in body and "not written" in body
+    sealed = (HERE / "e00763_sealed.py").read_text()
+    assert "stop_on_climatology=False" in sealed and '"climatology_rule"' in sealed
+    assert "sealed rows" in " ".join(sealed.split()) and "2026-10-14" in sealed
+
+
+def test_the_phase_time_log_records_the_phase_in_a_ninth_column(
+    scratch: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv(common.PHASE_ENV, raising=False)
+    start = datetime(2026, 12, 1, 10, tzinfo=UTC)
+    common.append_phase_time(
+        arm="Ca", phase="fit", device="gpu", start=start, end=start + timedelta(hours=1), code=0,
+        folder=scratch,
+    )  # fmt: skip
+    monkeypatch.setenv(common.PHASE_ENV, "B")
+    common.append_phase_time(
+        arm="Cb", phase="fit", device="gpu", start=start, end=start + timedelta(hours=2), code=0,
+        folder=scratch,
+    )  # fmt: skip
+    lines = [x.split("\t") for x in (scratch / "phase_times.tsv").read_text().splitlines()]
+    assert [x[8] for x in lines] == ["A", "B"] and all(len(x) == 9 for x in lines)
+    assert common.phase_seconds(log=scratch / "phase_times.tsv")["gpu"] == 3 * 3600
+    assert '"$E763_PHASE" >> "$TOP/logs/phase_times.tsv"' in (HERE / "gpu.sh").read_text()
+
+
+def test_the_phase_b_dry_run_projects_about_4_6_gpu_hours_and_notes_it_at_that_line() -> None:
+    result = run_fits_b("--dry-run", "--phase-b")
+    last = result.stdout.strip().splitlines()[-1]
+    projected = float(last.split("phase B): ")[1].split(";")[0])
+    assert 4.5 < projected < 4.7, last
+    assert 'GPU_HOURS_NOTE="${GPU_HOURS_NOTE_SET:-4.6}"' in (HERE / "run_fits.sh").read_text()

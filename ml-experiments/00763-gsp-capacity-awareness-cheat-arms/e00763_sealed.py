@@ -31,7 +31,15 @@ It then scores the sealed folds with the development scorer's functions and the 
 `scores/sealed/`, and prints the sealed point estimates of Q1, Q2, G_Ca, and G_Cb and the veto.
 **The sealed block can veto a port and cannot create one**: a development improvement is vetoed if
 its sealed gap to RL or its sealed placebo contrast has a point estimate at or above 0. The
-numbers are reported and never tuned on.
+numbers are reported and never tuned on. The sealed scorer does not stop on the climatology
+rule: `score` writes the tables and `meta.json` (the once-only mark), and the rule's finding goes
+into `result.json`, so a stop cannot spend the sealed block without a result.
+
+**Two limits of the sealed block.** Its strata thresholds (the top decile of forecast shortwave and
+of the forecast clear-sky index, and of the observed load factor) come from the sealed rows
+themselves, not from the development rows. PV_Live ends on 2026-10-14, so the outcome stratum
+(the top decile of PV_Live's observed load factor) is empty or nearly empty for the folds after
+that date, and the forecast strata carry the sealed comparison.
 
 Usage: python e00763_sealed.py   (with `E763_PHASE=B`; `run_fits.sh --phase-b --sealed`)
 
@@ -164,6 +172,7 @@ def sealed_points(*, folder: Path, verdict: dict[str, Any]) -> dict[str, Any]:
         verdict: The development `verdict.json`.
     """
     contrasts = json.loads((folder / "contrasts.json").read_text())
+    meta = json.loads((folder / "meta.json").read_text())
     points = {
         f"{name}|{series}": float(contrasts[f"{name}|{series}|all"]["point"])
         for name in POINT_NAMES
@@ -176,6 +185,7 @@ def sealed_points(*, folder: Path, verdict: dict[str, Any]) -> dict[str, Any]:
         "veto": sealed_veto(verdict=verdict, points=primary),
         "development_points": {k: v["point"] for k, v in verdict["contrasts"].items()},
         "note": "reported without intervals and never tuned on",
+        "climatology_rule": meta["climatology_rule"],
     }
 
 
@@ -196,7 +206,7 @@ def run() -> None:
         msg = "the sealed block may not be scored: " + "; ".join(problems)
         raise SealedRefusedError(msg)
     window = score.sealed_window()
-    score.score(months=window.folds, seeds=common.SEEDS, window=window)
+    score.score(months=window.folds, seeds=common.SEEDS, window=window, stop_on_climatology=False)
     verdict = json.loads((root / "verdict.json").read_text())
     body = sealed_points(folder=root / window.folder, verdict=verdict)
     target = root / window.folder / "result.json"

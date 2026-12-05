@@ -39,7 +39,8 @@ Modes (`cap_mode`):
   three component means, where the knot offset is added. `h` (`solar_h`) is a one-hidden-layer
   GELU network of width 16 without dropout, reading the standardised `mean_shortwave`, the
   standardised `std_shortwave`, `cos_zenith`, and the substation embedding. It is built last,
-  inside `torch.random.fork_rng`, so every other weight draws what arm R draws, and its output
+  from an explicit `torch.Generator` seeded with `SOLAR_H_SEED`, so no draw from the global random
+  stream moves and every other weight draws what arm R draws, and its output
   layer starts at zero, so arm Cb starts equal to arm R. `h` is top level, so it trains in stages
   2 and 3 and falls in the optimiser's `normal` group. In `solar_zero`, every weight of `h` is a
   buffer, so `h` stays exactly zero (the output layer is zero), as arm Ca0's vectors do.
@@ -61,7 +62,7 @@ SOLAR_MODES: Final[tuple[str, ...]] = ("solar", "solar_zero")
 SOLAR_H_HIDDEN: Final[int] = 16
 """The hidden width of arm Cb's network `h`."""
 SOLAR_H_SEED: Final[int] = 763
-"""The seed of `h`'s hidden layer, drawn inside `fork_rng` so no other draw moves."""
+"""The seed of the explicit generator that initialises `h`; the global random stream is not used."""
 SW_COL: Final[int] = m.WEATHER_COLS.start
 """The column of the standardised `mean_shortwave` (column 0 of arm R's row)."""
 SW_STD_COL: Final[int] = m.SPREAD_COLS.start
@@ -126,11 +127,18 @@ class CapacityLagMdn(aux.AuxLagMdn):
         Args:
             pin_zero: Whether every weight of `h` becomes a buffer (arm Cb's known-answer gate).
         """
-        with torch.random.fork_rng(devices=[]):
-            torch.manual_seed(SOLAR_H_SEED)
-            self.solar_h = base.mlp(
+        with torch.device("meta"):
+            solar_h = base.mlp(
                 n_in=3 + m.EMBEDDING, hidden=SOLAR_H_HIDDEN, layers=1, n_out=1, dropout=0.0
             )
+        solar_h.to_empty(device="cpu")
+        generator = torch.Generator().manual_seed(SOLAR_H_SEED)
+        for layer in solar_h:
+            if isinstance(layer, nn.Linear):
+                bound = 1.0 / layer.in_features**0.5  # PyTorch's default Linear initialisation
+                layer.weight.data.uniform_(-bound, bound, generator=generator)
+                layer.bias.data.uniform_(-bound, bound, generator=generator)
+        self.solar_h = solar_h
         last = self.solar_h[-1]
         nn.init.zeros_(last.weight)  # ty: ignore[invalid-argument-type]
         nn.init.zeros_(last.bias)  # ty: ignore[invalid-argument-type]
