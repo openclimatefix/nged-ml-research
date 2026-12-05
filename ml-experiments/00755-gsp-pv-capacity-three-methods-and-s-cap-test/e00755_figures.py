@@ -40,6 +40,7 @@ from typing import Any, Final, cast
 import altair as alt
 import e00753_figures as f753  # ty: ignore[unresolved-import]
 import e00753_score as s753  # ty: ignore[unresolved-import]
+import e00755_common as common755
 import e00755_scap_common as mine
 import e00755_score as score
 import polars as pl
@@ -103,10 +104,23 @@ def parse_args() -> argparse.Namespace:
     return args
 
 
-def colour_scale(*, models: list[str]) -> alt.Scale:
+ROW_HEADER: Final[alt.Header] = alt.Header(
+    labelAngle=0, labelOrient="top", labelAnchor="start", labelLimit=0, title=None
+)
+"""Row headers sit above their panel, horizontal, so they cannot collide with the y-axis title."""
+EXAMPLE_CONTROL_COLOUR: Final[str] = "#9A9A9A"
+"""The control's line in the forecast examples: mid-grey, so the black readings stand out."""
+NARROW_PLOT_WIDTH: Final[int] = PLOT_WIDTH - 150
+"""The plot width of charts whose row labels name a whole system."""
+
+
+def colour_scale(*, models: list[str], control_colour: str | None = None) -> alt.Scale:
     """Return the fixed colour scale of the named models."""
     names = [SYSTEM_LABEL[m] for m in models]
-    return alt.Scale(domain=names, range=[SYSTEM_COLOUR[m] for m in models])
+    colours = [
+        control_colour if m == mine.CONTROL and control_colour else SYSTEM_COLOUR[m] for m in models
+    ]
+    return alt.Scale(domain=names, range=colours)
 
 
 def headline_contrast(*, headline: dict[str, Any]) -> alt.TopLevelMixin:
@@ -234,7 +248,8 @@ def by_group_chart(
         .properties(width=PLOT_WIDTH, height=190)
     )
     return chart.facet(
-        spacing=25, row=alt.Row("series:N", title=None, sort=list(SERIES_LABEL.values()))
+        spacing=25,
+        row=alt.Row("series:N", title=None, sort=list(SERIES_LABEL.values()), header=ROW_HEADER),
     ).properties(title=alt.Title(title))
 
 
@@ -285,7 +300,11 @@ def example_panel(
         capacity=capacity,
     )
     axis = (
-        alt.Axis(format="%a %d %b %H:%M", tickCount=5, labelAngle=0)
+        alt.Axis(
+            format="%a %d %b %H:%M",
+            values=[int((origin + timedelta(hours=h)).timestamp() * 1000) for h in (0, 12, 24)],
+            labelAngle=0,
+        )
         if days <= 2
         else alt.Axis(format="%a %d %b", tickCount={"interval": "day", "step": 2}, labelAngle=0)
     )
@@ -303,7 +322,7 @@ def example_panel(
             y="q50:Q",
             color=alt.Color(
                 "system:N",
-                scale=colour_scale(models=models),
+                scale=colour_scale(models=models, control_colour=EXAMPLE_CONTROL_COLOUR),
                 title=None,
                 legend=alt.Legend(orient="top", columns=2, labelLimit=0),
             ),
@@ -311,7 +330,7 @@ def example_panel(
     )
     obs = (
         alt.Chart(readings)  # ty: ignore[unresolved-attribute]
-        .mark_line(color="#222222", strokeWidth=1, aria=False)
+        .mark_line(color="#111111", strokeWidth=1.6, aria=False)
         .encode(x=x, y="power:Q")
     )
     layered = alt.layer(band90, lines, obs).properties(width=PLOT_WIDTH, height=130, title=title)
@@ -346,7 +365,7 @@ def forecast_examples(
         title=alt.Title(
             f"{SERIES_LABEL[series]}: 10-seed medians against the cleaned readings",
             subtitle=[
-                "Black: cleaned readings. Coloured lines: medians of the 10-seed quantile average.",
+                "Black: cleaned readings. Grey and coloured lines: medians of the 10-seed quantile average.",
                 "Grey shade: 5% to 95% quantiles of the control.",
             ],
         )
@@ -406,7 +425,7 @@ def loss_histories(*, fold: str, arms: list[str]) -> alt.TopLevelMixin:
         )
         .properties(width=PLOT_WIDTH, height=160)
     )
-    return chart.facet(row=alt.Row("arm:N", title=None)).properties(
+    return chart.facet(row=alt.Row("arm:N", title=None, header=ROW_HEADER)).properties(
         title=alt.Title(f"Fine-tuning loss of the {fold} fold, one line per seed (10 seeds)")
     )
 
@@ -429,14 +448,20 @@ def top_decile_error(*, checks: dict[str, Any]) -> alt.TopLevelMixin:
         alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
         .mark_bar(aria=False)
         .encode(
-            y=alt.Y("system:N", title=None, sort=[SYSTEM_LABEL[m] for m in models]),
+            y=alt.Y(
+                "system:N",
+                title=None,
+                sort=[SYSTEM_LABEL[m] for m in models],
+                axis=alt.Axis(labelLimit=0),
+            ),
             x=alt.X("error:Q", title="Mean reading minus median (points of capacity)"),
             color=alt.Color("system:N", scale=colour_scale(models=models), legend=None),
         )
-        .properties(width=PLOT_WIDTH, height=120)
+        .properties(width=NARROW_PLOT_WIDTH, height=120)
     )
     return chart.facet(
-        spacing=20, row=alt.Row("series:N", title=None, sort=list(SERIES_LABEL.values()))
+        spacing=20,
+        row=alt.Row("series:N", title=None, sort=list(SERIES_LABEL.values()), header=ROW_HEADER),
     ).properties(
         title=alt.Title(
             "Top decile of PV_Live's load factor: the error of the median",
@@ -447,6 +472,7 @@ def top_decile_error(*, checks: dict[str, Any]) -> alt.TopLevelMixin:
 
 def kg_by_arm(*, checks: dict[str, Any]) -> alt.TopLevelMixin:
     """Return the median fitted clip level of each arm's fine-tuned networks, per site."""
+    site_label = {site: SERIES_LABEL[series] for series, site in common755.SITE_OF_SERIES.items()}
     rows = []
     for arm, body in checks["kg"].items():
         stage = body["by_stage"].get("finetune", {})
@@ -454,24 +480,33 @@ def kg_by_arm(*, checks: dict[str, Any]) -> alt.TopLevelMixin:
             rows.append(
                 {
                     "arm": SYSTEM_LABEL[arm],
-                    "site": site,
+                    "site": site_label[site],
                     "median": values["median"],
                     "low": values["min"],
                     "high": values["max"],
                 }
             )
     base = alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
-    y = alt.Y("arm:N", title=None)
+    y = alt.Y("arm:N", title=None, axis=alt.Axis(labelLimit=0))
     spread = base.mark_rule(strokeWidth=3, color=ocf_theme.BRAND_ORANGE, aria=False).encode(  # ty: ignore[unresolved-attribute]
-        y=y, x=alt.X("low:Q", title="Fitted clip level k_g (load-factor units)"), x2="high:Q"
+        y=y,
+        x=alt.X(
+            "low:Q",
+            title="Fitted clip level k_g (load-factor units)",
+            scale=alt.Scale(domain=[0.75, 0.95], nice=False),
+            axis=alt.Axis(values=[0.75, 0.8, 0.85, 0.9, 0.95]),
+        ),
+        x2="high:Q",
     )
     dots = base.mark_point(filled=True, size=70, color="#222222", aria=False).encode(  # ty: ignore[unresolved-attribute]
         y=y, x="median:Q"
     )
     return (
         alt.layer(spread, dots)
-        .properties(width=PLOT_WIDTH, height=130)
-        .facet(row=alt.Row("site:N", title=None))
+        .properties(width=NARROW_PLOT_WIDTH, height=110)
+        .facet(
+            row=alt.Row("site:N", title=None, sort=list(SERIES_LABEL.values()), header=ROW_HEADER)
+        )
         .properties(
             title=alt.Title(
                 "Fitted clip level k_g of each arm's fine-tuned networks",

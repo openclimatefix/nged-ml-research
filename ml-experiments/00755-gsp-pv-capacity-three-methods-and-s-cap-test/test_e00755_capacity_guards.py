@@ -850,9 +850,9 @@ def farm_id_patterns(*, farm_id: int) -> list[re.Pattern[str]]:
     sep = r"[\W_]{0,3}"
     return [
         re.compile(
-            rf"\b(?:farm|site|pv|generator|metered)s?{sep}(?:(?:id|no|number|num){sep})?{farm_id}(?![\d.])"
-            rf"|(?:time_series_id|ts_id|series_id|time[ _-]series){sep}{farm_id}(?![\d.])"
-            rf"|\bids?{sep}{farm_id}(?![\d.])",
+            rf"\b(?:farm|site|pv|generator|metered)s?{sep}(?:(?:id|no|number|num){sep})?{farm_id}(?!\d|\.\d)"
+            rf"|(?:time_series_id|ts_id|series_id|time[ _-]series){sep}{farm_id}(?!\d|\.\d)"
+            rf"|\bids?{sep}{farm_id}(?!\d|\.\d)",
             re.IGNORECASE,
         ),
         re.compile(rf"(?<![\d.]){farm_id}{sep}(?:farm|site|pv|generator)", re.IGNORECASE),
@@ -878,6 +878,8 @@ def forbidden_patterns() -> list[re.Pattern[str]]:
         re.compile(r"\b(?:farm|site)s?[\W_]{0,3}[A-F]\b", re.IGNORECASE),
         re.compile(r"\bfarm[ _]?(?:id|label|size|name)\b", re.IGNORECASE),
     ]
+    if not private_metadata_exists():  # CI has no private data: only the label patterns run there
+        return patterns
     from studies.pv_dataset import pv_sites
 
     for row in pv_sites().to_dicts():
@@ -887,8 +889,17 @@ def forbidden_patterns() -> list[re.Pattern[str]]:
     return patterns
 
 
+def private_metadata_exists() -> bool:
+    """Return whether the private table of farm sites is readable (it is absent in CI)."""
+    from studies.pv_dataset import METADATA_PATH
+
+    return METADATA_PATH.exists()
+
+
 def latitudes() -> list[float]:
-    """Return the absolute latitudes of the farms."""
+    """Return the absolute latitudes of the farms (none where the private data are absent)."""
+    if not private_metadata_exists():
+        return []
     from studies.pv_dataset import pv_sites
 
     return [abs(float(v)) for v in pv_sites()["latitude"].to_list()]
@@ -955,6 +966,7 @@ def test_no_farm_label_identifier_or_coordinate_in_the_page_or_the_report() -> N
     assert not other, f"unscanned file types in the page folder: {other}"
     files = list(published)
     files += [p for p in common.DATA_DIR.glob("**/report.txt") if p.is_file()]
+    assert not (docs / "recovery_by_injected_size.svg").exists(), "that chart stays private"
     patterns = forbidden_patterns()
     farm_latitudes = latitudes()
     for path in files:

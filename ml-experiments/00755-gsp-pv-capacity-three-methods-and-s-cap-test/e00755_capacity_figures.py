@@ -51,7 +51,7 @@ SERIES_LABEL: Final[dict[int, str]] = {
     28: "Series 28 (Bicker Fen 132kV, D1)",
     27: "Series 27 (Walpole 132kV, D6)",
 }
-PROBE750_LABEL: Final[str] = "lag-masked probe of experiment 750 (outside the verdict)"
+PROBE750_LABEL: Final[str] = "Probe of exp. 750 (lag-masked)"
 PATH_LABEL: Final[dict[str, str]] = {
     "probe": "Surrogate probe",
     "convex": "Convex fit",
@@ -70,6 +70,12 @@ METHOD_LABEL: Final[dict[str, str]] = {
     "convex": "Convex fit",
     "pvlive": "PV_Live",
 }
+PANEL_ORDER: Final[list[str]] = [SERIES_LABEL[28], SERIES_LABEL[27]]
+"""Facet rows and panels put series 28 first, then series 27."""
+ROW_HEADER: Final[alt.Header] = alt.Header(
+    labelAngle=0, labelOrient="top", labelAnchor="start", labelLimit=0, title=None
+)
+"""Row headers sit above their panel, horizontal, so they cannot collide with the y-axis title."""
 FOLDS: Final[tuple[str, ...]] = ("2025-12", "2026-03", "2026-06")
 STEP2_DAYS: Final[int] = 730
 SCRATCH_DIR: Final[Path] = common.CODE_DIR.parents[1] / ".claude" / "scratch" / "e755_figures"
@@ -169,16 +175,26 @@ def chart_capacity_paths(
             )
         )
     season = published_frame(frame=pl.concat(bars), what="season-year bars")
+    present = [label for label in PATH_COLOUR if label in set(p["label"].to_list())]
     colour = alt.Color(
         "label:N",
-        scale=alt.Scale(domain=list(PATH_COLOUR), range=list(PATH_COLOUR.values())),
-        legend=alt.Legend(title=None, orient="top"),
+        scale=alt.Scale(domain=present, range=[PATH_COLOUR[label] for label in present]),
+        legend=alt.Legend(title=None, orient="top", columns=3, labelLimit=0),
     )
+    knot_years = {moment.year for moment in p["knot"].to_list()}
+    first_year, last_year = min(knot_years), max(knot_years)
+    september = [
+        alt.DateTime(year=y, month="sep", date=1) for y in range(first_year, last_year + 1)
+    ]
     line = (
         alt.Chart(p)  # ty: ignore[unresolved-attribute]
         .mark_line(strokeWidth=2)
         .encode(
-            x=alt.X("knot:T", title="Knot (month start)"),
+            x=alt.X(
+                "knot:T",
+                title="Knot (month start)",
+                axis=alt.Axis(format="%b %Y", values=september, labelAngle=0),
+            ),
             y=alt.Y("ac_mw:Q", title="AC capacity (MW)"),
             color=colour,
         )
@@ -242,7 +258,7 @@ def chart_agreement(*, agreement: pl.DataFrame) -> alt.VConcatChart:
         legend=alt.Legend(title=None, orient="top"),
     )
     panels = []
-    for series in common.SERIES:
+    for series in (28, 27):
         d = data.filter(pl.col("series") == series)
         base = alt.Chart(d).encode(
             x=alt.X("season:N", title="Season-year (September to August)"),
@@ -309,7 +325,7 @@ def chart_ratios(*, agreement: pl.DataFrame) -> alt.Chart:
     return (
         (rule + line)
         .properties(width=PLOT_WIDTH, height=170)
-        .facet(row=alt.Row("panel:N", title=None), data=data)
+        .facet(row=alt.Row("panel:N", title=None, header=ROW_HEADER, sort=PANEL_ORDER), data=data)
         .properties(
             title=alt.TitleParams(
                 text="Ratios of the capacity estimates",
@@ -364,7 +380,7 @@ def chart_recovery(*, table: pl.DataFrame) -> alt.Chart:
     return (
         (diag + layer)
         .properties(width=PLOT_WIDTH, height=190)
-        .facet(row=alt.Row("panel:N", title=None), data=data)
+        .facet(row=alt.Row("panel:N", title=None, header=ROW_HEADER, sort=PANEL_ORDER), data=data)
         .properties(
             title=alt.TitleParams(
                 text="Recovery of an injected metered farm",
@@ -424,7 +440,7 @@ def chart_placebo(*, table: pl.DataFrame) -> alt.Chart:
     return (
         (hist + marks)
         .properties(width=PLOT_WIDTH, height=150)
-        .facet(row=alt.Row("panel:N", title=None), data=data)
+        .facet(row=alt.Row("panel:N", title=None, header=ROW_HEADER, sort=PANEL_ORDER), data=data)
         .properties(
             title=alt.TitleParams(
                 text="Placebo recovery: a farm profile with the weather link broken",
@@ -470,7 +486,7 @@ def chart_knee_profiles(*, knee_rss: pl.DataFrame) -> alt.Chart:
                 title="Knee (plane-of-array load factor; 1.08 = no clip)",
                 scale=alt.Scale(domain=[0.48, 1.1]),
             ),
-            y=alt.Y("relative_rss:Q", title="Residual sum of squares above the best knee (share)"),
+            y=alt.Y("relative_rss:Q", title="Excess residual sum of squares"),
             detail="season_year:N",
             color=alt.Color(
                 "method:N",
@@ -484,12 +500,14 @@ def chart_knee_profiles(*, knee_rss: pl.DataFrame) -> alt.Chart:
     )
     return (
         line.properties(width=PLOT_WIDTH, height=170)
-        .facet(row=alt.Row("panel:N", title=None))
+        .facet(row=alt.Row("panel:N", title=None, header=ROW_HEADER, sort=PANEL_ORDER))
         .properties(
             title=alt.TitleParams(
                 text="Where does the fit pick the AC:DC knee?",
                 subtitle=lines(
-                    "One line per season-year. A flat line means the knee is not identified. "
+                    "One line per season-year. Vertical axis: the residual sum of squares above "
+                    "its value at the best knee, as a share of that value. A flat line means the "
+                    "knee is not identified. "
                     "The implied DC:AC ratio is 1 over the knee, before system losses."
                 ),
             )
@@ -542,7 +560,7 @@ def chart_binned_response(*, data: pl.DataFrame) -> alt.Chart:
     return (
         (points + line)
         .properties(width=PLOT_WIDTH, height=190)
-        .facet(row=alt.Row("method:N", title=None))
+        .facet(row=alt.Row("method:N", title=None, header=ROW_HEADER, sort=BINNED_ORDER))
         .properties(
             title=alt.TitleParams(
                 text="Binned response against the plant's irradiance",
@@ -566,7 +584,7 @@ def chart_probe_response(*, data: pl.DataFrame) -> alt.Chart:
             y=alt.Y("response:Q", title="Probed response (MW), minus the cell's mean"),
         )
         .properties(width=PLOT_WIDTH, height=190)
-        .facet(row=alt.Row("panel:N", title=None))
+        .facet(row=alt.Row("panel:N", title=None, header=ROW_HEADER, sort=PANEL_ORDER))
         .properties(
             title=alt.TitleParams(
                 text="Surrogate probe: response against the plant's output",
@@ -607,24 +625,37 @@ def ratio_window_frame(*, paths: pl.DataFrame, series: int) -> pl.DataFrame:
 def chart_ratio_window(*, data: pl.DataFrame, series: int) -> alt.Chart:
     """Chart 9: `r(origin)` over the step-2 and fine-tuning window of three folds."""
     d = published_frame(frame=data, what="ratio over fold window")
+    present = [label for label in PATH_COLOUR if label in set(d["path"].to_list())]
     return (
         alt.Chart(d)  # ty: ignore[unresolved-attribute]
         .mark_line(strokeWidth=2)
         .encode(
             x=alt.X("origin_month:T", title="Origin month"),
-            y=alt.Y("r:Q", title="Ratio of capacity to the fold's refit capacity"),
+            y=alt.Y("r:Q", title=None),
             color=alt.Color(
                 "path:N",
-                scale=alt.Scale(domain=list(PATH_COLOUR), range=list(PATH_COLOUR.values())),
-                legend=alt.Legend(title=None, orient="top"),
+                scale=alt.Scale(domain=present, range=[PATH_COLOUR[label] for label in present]),
+                legend=alt.Legend(title=None, orient="top", columns=2, labelLimit=0),
             ),
         )
         .properties(width=PLOT_WIDTH, height=130)
-        .facet(row=alt.Row("fold:N", title="Fold (month of the refit)"))
+        .facet(
+            row=alt.Row(
+                "fold:N",
+                title=None,
+                header=alt.Header(
+                    labelAngle=0,
+                    labelOrient="top",
+                    labelAnchor="start",
+                    labelExpr="'Fold with the refit in ' + datum.value",
+                ),
+            )
+        )
         .properties(
             title=alt.TitleParams(
                 text=f"The S-cap ratio r over each fold's window ({SERIES_LABEL[series]})",
                 subtitle=lines(
+                    "Vertical axis: r, the ratio of capacity to the fold's refit capacity. "
                     "r multiplies the two solar columns of arm S. It is 1 on every test row, "
                     "because the refit month is the test month."
                 ),
@@ -633,6 +664,7 @@ def chart_ratio_window(*, data: pl.DataFrame, series: int) -> alt.Chart:
     )
 
 
+BINNED_ORDER: Final[list[str]] = [f"Convex fit, {SERIES_LABEL[s]}" for s in (28, 27)]
 PROBE_DISPLAY_SEASON_YEAR: Final[int] = 2024
 """The season-year of charts 7 and 8 (2024/25), which ends before `SELECTION_END`."""
 
@@ -749,7 +781,10 @@ def main() -> None:
         )
     save(chart=chart_agreement(agreement=agreement), out=out, name="season_year_agreement")
     save(chart=chart_ratios(agreement=agreement), out=out, name="ratio_panels")
-    save(chart=chart_recovery(table=recoveries), out=out, name="recovery_by_injected_size")
+    if out.resolve() == common.DOCS_DIR.resolve():
+        print("skipped recovery_by_injected_size.svg: that chart must stay private", flush=True)
+    else:
+        save(chart=chart_recovery(table=recoveries), out=out, name="recovery_by_injected_size")
     save(
         chart=chart_placebo(table=recoveries.drop("farm", "distance_band")),
         out=out,

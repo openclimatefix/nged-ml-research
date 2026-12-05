@@ -382,7 +382,8 @@ minimum is.*
 
 ![The probe's response](probe_response.svg)
 
-*The surrogate probe's response against the AC irradiance proxy for one summer at each series.*
+*The surrogate probe's response against the fleet's AC output per MW (minus the cell's mean)
+for one summer, season-year 2024/25, at each series.*
 
 ![CRPS by lead band](crps_by_lead.svg)
 
@@ -390,7 +391,7 @@ minimum is.*
 
 ![CRPS by origin month](crps_by_month.svg)
 
-*The 13-level CRPS by origin-month block for the control and every arm.*
+*The 13-level CRPS by origin-month block for the control and every arm. Months after June 2026 are included.*
 
 ![Forecast examples at series 28](forecast_examples_series_28.svg)
 
@@ -862,7 +863,8 @@ to 1.18 from PV_Live, against arm S's fitted 1.20).
   paths, and per-farm recoveries that stay private), `inputs/` (the shared inputs, the gate record,
   and the validation record), `scores/`, `logs/` (`report.txt`, `checks_stdout.txt`,
   `phase_times.tsv`), `posthoc/`, `probe750/`, `reviews/` (the review markers), and
-  `figures_held_back/`. The metered-generator data enter only as pooled scalars: no label, size, date,
+`figures_held_back/` (the unpublished recovery-by-injected-size chart, and draft copies of the
+  published charts). The metered-generator data enter only as pooled scalars: no label, size, date,
   or series of an individual generator is in any published file.
 - **`data/ml-experiments/00753-gsp-pvlive-auxiliary-target-and-clipped-solar-column/`**: read, arm
   S's 120 pre-trained states and its stored forecasts (the control), from [experiment
