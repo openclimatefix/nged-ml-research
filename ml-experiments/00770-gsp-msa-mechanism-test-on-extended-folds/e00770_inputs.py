@@ -21,7 +21,7 @@ import json
 import os
 import sys
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, time, timedelta
 from pathlib import Path
 from types import ModuleType
 from typing import Any, Final
@@ -88,6 +88,53 @@ def cell_sources(*, rule_name: str, first_age: int) -> np.ndarray:
         out[..., : rule.N_ENS_COLUMNS] = rule.SRC_ENS
     later = (g // rule.STEPS_PER_DAY - 1) > (day - rule.CAMS_LAST_DAY_BEFORE)
     out[..., list(rule.DAY_COLUMNS)] = np.where(later, rule.SRC_DAY_D3, rule.SRC_DAY)[..., None]
+    return out
+
+
+def reference_table(*, contract: datetime, rule_name: str, first_age: int) -> np.ndarray:
+    """Return experiment 725's `reference_table` for history rows from `first_age`, by datetime arithmetic alone.
+
+    A copy of `e00725_rule.reference_table` with the age of the newest row as an argument (no grid
+    index appears, so it is independent of `cell_sources`). At `first_age` 2 it equals experiment
+    725's, which a test asserts.
+
+    Args:
+        contract: The 12:00 UTC contract origin as an aware UTC datetime.
+        rule_name: `L`, `Z`, or `E`.
+        first_age: The age in days of the newest history row.
+
+    Returns:
+        The int8 table with experiment 725's codes.
+    """
+    native = contract - timedelta(hours=3)
+    day_d = contract.date()
+    cams_limit = datetime.combine(day_d - timedelta(days=2), time(0), tzinfo=UTC)
+    era5_limit = native - timedelta(hours=rule.ERA5_LAG_HOURS)
+    out = np.empty((rule.N_ROWS, rule.STEPS_PER_DAY, rule.N_WEATHER_COLUMNS), dtype=np.int8)
+    for slot, age in enumerate(range(first_age, first_age + rule.N_ROWS)):
+        stamps = [
+            contract - timedelta(days=age) + timedelta(minutes=30 * j)
+            for j in range(rule.STEPS_PER_DAY)
+        ]
+        row_era5 = all(max(s, rule._local_day_end(stamp=s)) <= era5_limit for s in stamps)
+        for j, stamp in enumerate(stamps):
+            cams_stamp = stamp if stamp.minute == 0 else stamp + timedelta(minutes=30)
+            cams_in_hand = cams_stamp <= cams_limit
+            for col in rule.CAMS_COLUMNS:
+                out[slot, j, col] = (
+                    rule.SRC_CAMS if cams_in_hand and rule_name != "E" else rule.SRC_ENS
+                )
+                if rule_name == "Z":
+                    out[slot, j, col] = rule.SRC_CAMS
+            for col in rule.ERA5_COLUMNS:
+                out[slot, j, col] = rule.SRC_ERA5 if row_era5 and rule_name != "E" else rule.SRC_ENS
+                if rule_name == "Z":
+                    out[slot, j, col] = rule.SRC_ERA5
+            later = (stamp.date() - timedelta(days=1)) > day_d - timedelta(
+                days=rule.CAMS_LAST_DAY_BEFORE
+            )
+            for col in rule.DAY_COLUMNS:
+                out[slot, j, col] = rule.SRC_DAY_D3 if later and rule_name != "Z" else rule.SRC_DAY
     return out
 
 

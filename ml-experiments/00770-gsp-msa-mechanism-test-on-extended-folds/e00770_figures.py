@@ -206,7 +206,7 @@ def forecast_figure(
         schema={"valid_time": pl.Datetime("us", "UTC")},
     )
     panels = []
-    for system in SYSTEM_LABEL:
+    for system in ("R", *mine.active_arms()):
         after = seed_average(
             model=system, fold=fold_of(origin=origin), series=series, origin=origin, stitch=True
         )
@@ -284,7 +284,7 @@ def headline_chart(*, verdict: dict[str, Any]) -> alt.TopLevelMixin:
 def loss_frame(*, fold: str, seed: int = 0) -> pl.DataFrame:
     """Return the stored training and validation loss of every arm and stage of one fold and seed."""
     rows: list[dict[str, Any]] = []
-    for arm in mine.ARMS:
+    for arm in mine.active_arms():
         for unit, _ in mine.units_of(arm=arm)[:1]:
             for stage in (1, 2, 3):
                 path = mine.loss_history_path(arm=unit, fold=fold, seed=seed, stage=stage)

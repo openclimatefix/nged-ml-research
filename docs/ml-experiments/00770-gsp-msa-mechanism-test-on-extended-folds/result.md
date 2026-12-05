@@ -134,8 +134,8 @@ q01.
 
 ## Folds, data limits, and the sealed block
 
-- **Development:** 20 monthly folds, 2024-11 to 2026-06. Arm R's stage-1 states from experiment 760
-  are the shared stage 1 of M0 at each fold and seed.
+- **Development:** 20 monthly folds, 2024-11 to 2026-06. M0 fits stage 1 on arm R's frozen pre-trained
+  encoders (experiment 760, same fold and seed). M1, M1P, and MH start from M0's stage 1.
 - **Sealed:** origins 2026-07 to 2026-09, scored once, after the development verdict is committed
   and the manager has written the sealed marker.
 - **No fold 2026-10 or later, and no November 2026 ERA5 fetch.** The maintainer has not approved the

@@ -151,31 +151,45 @@ def jack_frame(*, jacks: list[pl.DataFrame]) -> pl.DataFrame:
 
 def load_fold(
     *, month: str, arms: tuple[str, ...], arm_seeds: tuple[int, ...], truth: pl.DataFrame
-) -> tuple[pl.DataFrame, dict[str, np.ndarray], dict[str, np.ndarray], np.ndarray, pl.DataFrame, pl.DataFrame]:  # fmt: skip
+) -> tuple[pl.DataFrame, dict[str, np.ndarray], dict[str, np.ndarray], np.ndarray, pl.DataFrame, dict[str, tuple[int, ...]], dict[str, list[int]]]:  # fmt: skip
     """Read one fold's models and baselines and align them on the intersection of their keys.
 
+    The windows are not cut at the fold's valid-time limit here: stitching needs the whole
+    672-half-hour window, so `score_fold` stitches first and cuts afterwards.
+
     Returns:
-        The aligned keys (truth-missing rows removed), each model's scored quantiles (seeds, rows,
-        13; the MSA arms stitched), the MSA arms' unstitched quantiles, each baseline's quantiles
-        (rows, 13), the observed share per row, the keys some model lacks, and the rows dropped for
-        a missing truth, per series.
+        The aligned keys, each model's quantiles (seeds present, rows, 13), each baseline's
+        quantiles (rows, 13), the observed share per row (NaN where missing), the keys some model
+        lacks, the seeds present per model, and the MSA seeds whose forecast file is missing.
 
     Raises:
-        ScoringError: If a file is missing, a quantile is not finite, or a valid time lies beyond
-            the fold's valid-time limit.
+        ScoringError: If a file of arm R or a baseline is missing, or a quantile is not finite.
+            A missing file of an MSA arm is recorded instead, and `min_seeds_per_fold` decides the
+            verdict from the seeds that are present.
     """
     windows: dict[str, pl.DataFrame] = {}
+    present: dict[str, tuple[int, ...]] = {}
+    absent: dict[str, list[int]] = {}
     for model in ("R", *arms):
+        have = []
         for seed in model_seeds(model=model, arm_seeds=arm_seeds):
             path = model_path(model=model, month=month, seed=seed)
             if not path.exists():
-                msg = f"{path} is missing"
-                raise ScoringError(msg)
+                if model == "R":
+                    msg = f"{path} is missing"
+                    raise ScoringError(msg)
+                absent.setdefault(model, []).append(seed)
+                continue
             windows[f"{model}_s{seed}"] = read_window(path=path)
+            have.append(seed)
+        if have:
+            present[model] = tuple(have)
     for name in BASELINES:
-        windows[name] = read_window(path=mine.E760_BASELINES / name / f"{month}.parquet")
-    end = mine.valid_end_of(fold=month)
-    windows = {k: v.filter(pl.col("valid_time") < end) for k, v in windows.items()}
+        path = mine.E760_BASELINES / name / f"{month}.parquet"
+        if not path.exists():
+            msg = f"{path} is missing"
+            raise ScoringError(msg)
+        windows[name] = read_window(path=path)
     keys, dropped = common_keys(frames=windows)
     dropped = dropped.with_columns(month=pl.lit(month))
     indexed = keys.with_row_index("row")
@@ -191,20 +205,11 @@ def load_fold(
             baselines[label] = values
         else:
             model, seed = label.rsplit("_s", 1)
-            seeds = model_seeds(model=model, arm_seeds=arm_seeds)
-            stack = raw.setdefault(model, np.zeros((len(seeds), len(keys), 13)))
-            stack[seeds.index(int(seed))] = values
+            stack = raw.setdefault(model, np.zeros((len(present[model]), len(keys), 13)))
+            stack[present[model].index(int(seed))] = values
     joined = indexed.join(truth, on=["time_series_id", "valid_time"], how="left", validate="m:1")
     observed = joined.sort("row")["observed"].fill_null(float("nan")).to_numpy()
-    missing = ~np.isfinite(observed)
-    dropped_truth = (
-        keys.filter(pl.Series(missing))
-        .group_by("time_series_id")
-        .len()
-        .rename({"len": "rows_without_truth"})
-        .with_columns(month=pl.lit(month))
-    )
-    return keys, raw, baselines, observed, dropped, dropped_truth
+    return keys, raw, baselines, observed, dropped, present, absent
 
 
 def score_fold(
@@ -213,10 +218,11 @@ def score_fold(
     """Score one fold; return losses, jackknife sums, seam rows, dropped keys, dropped truth, counts."""
     import e00753_score as s753  # ty: ignore[unresolved-import]
 
-    keys_all, raw, baselines, observed_all, dropped, dropped_truth = load_fold(
+    keys_all, raw, baselines, observed_all, dropped, present, absent = load_fold(
         month=month, arms=arms, arm_seeds=arm_seeds, truth=truth
     )
-    # Truth-missing rows leave every model alike; stitching needs the whole window, so it runs first.
+    # Stitching needs the whole 672-half-hour window, so it runs on the unfiltered frames; the cut
+    # at the fold's valid-time limit and the truth-missing rows come after it.
     windows = window_index(keys=keys_all)
     stitched = {
         model: (
@@ -225,11 +231,30 @@ def score_fold(
         for model, stack in raw.items()
     }
     selection_end = mine.valid_end_of(fold=month)
+    col50 = mine.DELIVERY_COLUMNS.index("q50")
+    medians: dict[str, np.ndarray] = {}
+    for name, stack in raw.items():
+        medians[f"{name}_avg"] = np.sort(stack.mean(axis=0), axis=1)[:, col50]
+        if name != "R":
+            medians[f"{name}_avg_unstitched"] = medians[f"{name}_avg"]
+            medians[f"{name}_avg"] = np.sort(stitched[name].mean(axis=0), axis=1)[:, col50]
+    seam_frame = seam_rows(keys=keys_all, medians=medians, windows=windows)
+    cut = (keys_all["valid_time"] < selection_end).to_numpy()
+    keys_all = keys_all.filter(pl.Series(cut))
+    stitched = {k: v[:, cut, :] for k, v in stitched.items()}
+    baselines = {k: v[cut] for k, v in baselines.items()}
+    observed_all = observed_all[cut]
+    dropped_truth = (
+        keys_all.filter(pl.Series(~np.isfinite(observed_all)))
+        .group_by("time_series_id")
+        .len()
+        .rename({"len": "rows_without_truth"})
+        .with_columns(month=pl.lit(month))
+    )
     counts: dict[str, Any] = {
         "rows": keys_all.height, "dropped_keys": dropped.height, "complete_windows": len(windows),
-        "windows_not_stitched": int(
-            len(keys_all) / WINDOW - len(windows) if len(keys_all) % WINDOW == 0 else -1
-        ),
+        "seeds_present": {m: list(v) for m, v in present.items()},
+        "seed_files_missing": absent,
     }  # fmt: skip
     tables: list[pl.DataFrame] = []
     jacks: list[pl.DataFrame] = []
@@ -243,7 +268,7 @@ def score_fold(
         models: dict[str, np.ndarray] = {}
         for name, stack in stitched.items():
             q = stack[:, scored, :]
-            seeds = model_seeds(model=name, arm_seeds=arm_seeds)
+            seeds = present[name]
             for i, seed in enumerate(seeds):
                 models[f"{name}_seed_{seed}"] = np.sort(q[i], axis=1)
             models[f"{name}_avg"] = np.sort(q.mean(axis=0), axis=1)
@@ -272,14 +297,7 @@ def score_fold(
             "scored_rows": int(scored.sum()),
             "selection_rows": int(selection.sum()),
         }
-    col = mine.DELIVERY_COLUMNS.index("q50")
-    medians: dict[str, np.ndarray] = {}
-    for name, stack in raw.items():
-        medians[f"{name}_avg"] = np.sort(stack.mean(axis=0), axis=1)[:, col]
-        if name != "R":
-            medians[f"{name}_avg_unstitched"] = medians[f"{name}_avg"]
-            medians[f"{name}_avg"] = np.sort(stitched[name].mean(axis=0), axis=1)[:, col]
-    seams.append(seam_rows(keys=keys_all, medians=medians, windows=windows))
+    seams.append(seam_frame)
     return (
         pl.concat(tables, how="diagonal"), jack_frame(jacks=jacks), pl.concat(seams), dropped,
         dropped_truth, counts,
@@ -297,7 +315,7 @@ def write_atomic(*, frame: pl.DataFrame, target: Path) -> None:
 def score(
     *,
     months: list[str],
-    arms: tuple[str, ...] = mine.ARMS,
+    arms: tuple[str, ...] | None = None,
     arm_seeds: tuple[int, ...] = mine.SEEDS,
     sealed: bool = False,
 ) -> None:
@@ -305,7 +323,8 @@ def score(
 
     Args:
         months: The folds to score.
-        arms: The MSA arms to score (arm R and the baselines are always scored).
+        arms: The MSA arms to score (arm R and the baselines are always scored); None for
+            `active_arms()`, which leaves out a dropped M0g.
         arm_seeds: The seeds of the MSA arms.
         sealed: True only from `e00770_sealed.py`, which checks the sealed marker first.
 
@@ -313,6 +332,7 @@ def score(
         SealedRefusedError: If a sealed fold is named and `sealed` is False, or a development fold
             is named and `sealed` is True.
     """
+    arms = mine.active_arms() if arms is None else arms
     is_sealed = [m in mine.SEALED_FOLDS for m in months]
     if any(is_sealed) and not sealed:
         msg = f"the development scorer refuses the sealed folds {[m for m in months if m in mine.SEALED_FOLDS]}"
@@ -358,7 +378,7 @@ def main() -> None:
     parser.add_argument("--seeds", nargs="+", type=int, default=None)
     args = parser.parse_args()
     months = args.months or list(mine.DEV_FOLDS)
-    arms = tuple(args.arms) if args.arms else mine.ARMS
+    arms = tuple(args.arms) if args.arms else mine.active_arms()
     seeds = tuple(args.seeds) if args.seeds else mine.SEEDS
     raise SystemExit(
         mine.run_guarded(

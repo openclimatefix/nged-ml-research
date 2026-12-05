@@ -361,10 +361,11 @@ def origin(*, fold: str, device: str, fresh: bool) -> None:
 
     The newest visible history reading must be at most the native origin minus the arm's cap (48
     half-hours by default, 7 for M0f), the target-row weather run must be the native origin minus
-    9 hours, and the history weather table must equal the datetime reference (default sources).
+    9 hours, and the history weather table must equal the datetime reference of its first age (2 or 1).
     """
     import e00713_layout as lay  # ty: ignore[unresolved-import]
     import e00725_rule as rule  # ty: ignore[unresolved-import]
+    import e00770_inputs as inputs
     import torch  # ty: ignore[unresolved-import]
 
     _pipe, data = with_fold(fold=fold, phase="predict", device=device, fresh=fresh)
@@ -381,14 +382,20 @@ def origin(*, fold: str, device: str, fresh: bool) -> None:
     for p in range(2):
         if not np.array_equal(run[p, day], native_us - 9 * HOUR_US):
             fail(message=f"series row {p}: an ensemble run is not the native origin minus 9 hours")
-    if not fresh:
-        table = rule.cell_sources(rule="L")
-        for c in contract_idx:
-            contract = datetime.fromtimestamp((GRID_START_US + int(c) * STEP_US) / 1e6, tz=UTC)
-            if not np.array_equal(rule.reference_table(contract=contract, rule="L"), table):
-                fail(
-                    message=f"the history weather table differs from the datetime reference at {contract}"
-                )
+    first_age = mine.FRESH_FIRST_AGE if fresh else mine.DEFAULT_FIRST_AGE
+    table = inputs.cell_sources(rule_name="L", first_age=first_age)
+    for c in contract_idx:
+        contract = datetime.fromtimestamp((GRID_START_US + int(c) * STEP_US) / 1e6, tz=UTC)
+        if not np.array_equal(
+            inputs.reference_table(contract=contract, rule_name="L", first_age=first_age), table
+        ):
+            fail(
+                message=f"the history weather table differs from the datetime reference at {contract}"
+            )
+        if not fresh and not np.array_equal(
+            rule.reference_table(contract=contract, rule="L"), table
+        ):
+            fail(message=f"the history weather table differs from experiment 725's at {contract}")
     newest_gap = []
     for p in range(2):
         for start in range(0, len(contract_idx), 64):

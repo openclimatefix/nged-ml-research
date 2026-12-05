@@ -383,6 +383,7 @@ include = [
     "ml-experiments/00756-gsp-msa-level-following-arms-part-1/test_e00756_guards.py",
     "ml-experiments/00770-gsp-msa-mechanism-test-on-extended-folds/e00770_checks.py",
     "ml-experiments/00770-gsp-msa-mechanism-test-on-extended-folds/e00770_fit.py",
+    "ml-experiments/00770-gsp-msa-mechanism-test-on-extended-folds/e00770_gallery.py",
     "ml-experiments/00770-gsp-msa-mechanism-test-on-extended-folds/e00770_inputs.py",
     "ml-experiments/00770-gsp-msa-mechanism-test-on-extended-folds/e00770_level.py",
     "ml-experiments/00770-gsp-msa-mechanism-test-on-extended-folds/e00770_model.py",

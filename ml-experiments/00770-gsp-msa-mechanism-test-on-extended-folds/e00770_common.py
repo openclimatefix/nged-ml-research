@@ -1,4 +1,4 @@
-# ruff: noqa: E501
+# ruff: noqa: E501, PLC0414
 """Experiment 770: constants, paths, review gates, the time log, and failure records.
 
 The arms are the axial-attention demand network of experiment 713 at the two grid supply points,
@@ -54,6 +54,36 @@ from pathlib import Path
 from typing import Final, Literal
 
 import e00740_common as k740  # ty: ignore[unresolved-import]
+from e00770_recipe import (
+    DEFAULT_FIRST_AGE as DEFAULT_FIRST_AGE,
+)
+from e00770_recipe import (
+    FRESH_CAP_STEPS as FRESH_CAP_STEPS,
+)
+from e00770_recipe import (
+    FRESH_FIRST_AGE as FRESH_FIRST_AGE,
+)
+from e00770_recipe import (
+    MAX_PASSES as MAX_PASSES,
+)
+from e00770_recipe import (
+    PATIENCE as PATIENCE,
+)
+from e00770_recipe import (
+    POWER_CAP_STEPS as POWER_CAP_STEPS,
+)
+from e00770_recipe import (
+    STAGE2_WINDOW_DAYS as STAGE2_WINDOW_DAYS,
+)
+from e00770_recipe import (
+    STEP_DEPTH_RANGE as STEP_DEPTH_RANGE,
+)
+from e00770_recipe import (  # re-exported: every script reads these as `mine.<name>`
+    STEP_PROB as STEP_PROB,
+)
+from e00770_recipe import (
+    WARMUP_PASSES as WARMUP_PASSES,
+)
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 MarkerType = Literal[
@@ -124,6 +154,7 @@ MONTH_SETS: Final[dict[str, tuple[str, ...]]] = {
     "all": FOLDS_ALL,
     "screen": SCREEN_FOLDS,
     "other": tuple(m for m in DEV_FOLDS if m not in SCREEN_FOLDS),
+    "spot": ("2024-11", "2025-08", "2026-01", "2026-09"),
 }
 """Named month sets that `run_phases.sh` reads through `e00770_common.py months NAME`."""
 SELECTION_END: Final[str] = "2026-07-01"
@@ -167,21 +198,6 @@ SMOOTHNESS_WARN_RATIO: Final[float] = 1.5
 
 # --- the arms' recipes --------------------------------------------------------------------------
 
-STEP_PROB: Final[float] = 0.3
-STEP_DEPTH_RANGE: Final[tuple[float, float]] = (0.03, 0.30)
-"""Step depth as a share of effective capacity, before the random sign."""
-POWER_CAP_STEPS: Final[int] = 48
-"""Experiment 713's cap: a reading is visible only this many half-hours before the native origin."""
-FRESH_CAP_STEPS: Final[int] = 7
-"""M0f's cap: the newest visible reading is 3.5 hours old at the 09:00 UTC native origin."""
-DEFAULT_FIRST_AGE: Final[int] = 2
-"""The age (days) of the newest history row of every arm but M0f."""
-FRESH_FIRST_AGE: Final[int] = 1
-"""M0f's newest history row has age 1: with a 3.5-hour cap its first 35 half-hours are visible."""
-WARMUP_PASSES: Final[int] = 3
-MAX_PASSES: Final[int] = 120
-PATIENCE: Final[int] = 8
-STAGE2_WINDOW_DAYS: Final[int] = 730
 MAX_MISSING_ORIGIN_SHARE: Final[float] = 0.01
 """The predict script fails when more than this share of the control's selection rows is missing."""
 
@@ -261,6 +277,16 @@ class SealedRefusedError(GateError):
 def is_smoke() -> bool:
     """Return whether this process runs the smoke run (`E770_SMOKE=1`)."""
     return os.environ.get("E770_SMOKE") == "1"
+
+
+def m0g_dropped() -> bool:
+    """Return whether the timing gate dropped arm M0g (`logs/m0g_dropped` exists under the data root)."""
+    return (DATA_DIR / "logs" / "m0g_dropped").exists()
+
+
+def active_arms() -> tuple[str, ...]:
+    """Return the arms that the scorer, the report, and the figures read: every arm but a dropped M0g."""
+    return tuple(a for a in ARMS if not (a == "M0g" and m0g_dropped()))
 
 
 def months_of(*, name: str) -> tuple[str, ...]:
@@ -355,7 +381,7 @@ def chain_root(*, hidden: bool = False) -> Path:
 
 
 CODE_HASH_MODULES: Final[tuple[str, ...]] = (
-    "e00770_common.py",
+    "e00770_recipe.py",
     "e00770_inputs.py",
     "e00770_level.py",
     "e00770_model.py",
@@ -676,8 +702,8 @@ MARGINAL_FLOOR_SHARE: Final[float] = 0.2
 
 
 def n_fits_of(*, arm: str, folds: int) -> int:
-    """Return the fits of an arm over `folds` folds: every seed at every fold (M0g fits 2 groups)."""
-    return folds * len(SEEDS) * (2 if arm == "M0g" else 1)
+    """Return the fits of an arm over `folds` folds: every seed at every fold."""
+    return folds * len(SEEDS)
 
 
 def timing_projection(*, path: Path | None = None, folds: int = len(FOLDS_ALL)) -> dict[str, float]:
@@ -693,7 +719,7 @@ def timing_projection(*, path: Path | None = None, folds: int = len(FOLDS_ALL)) 
     of the seed-0 time.
 
     The full run is `folds` times the sum of `F` over the arms, plus `folds * len(SEEDS)` times
-    the sum of `M` (arm M0g has 2 groups, so its marginal time counts twice). The projection is
+    the sum of `M` (the seed-0 time of arm M0g already covers both of its groups). The projection is
     the hours spent so far, plus the full run less the seed-0 lines of the timing fold, plus the
     hidden-power gate, plus the read-outs' allowance. The result holds the projection with and
     without arm M0g, because M0g is dropped first.
@@ -730,7 +756,7 @@ def timing_projection(*, path: Path | None = None, folds: int = len(FOLDS_ALL)) 
 
     def total(arms: tuple[str, ...]) -> float:
         full = folds * sum(fixed[a] for a in arms) + folds * len(SEEDS) * sum(
-            marginal[a] * (2 if a == "M0g" else 1) for a in arms
+            marginal[a] for a in arms
         )
         return spent + full - sum(seed_zero[a] for a in arms) + hidden + TIMING_EXTRA_HOURS_READOUTS
 
@@ -767,6 +793,61 @@ def assert_under_gpu_stop(*, log: Path | None = None) -> float:
         msg = f"{hours:.3f} GPU-process-hours spent; the stop line is {GPU_HOURS_STOP}"
         raise CheckFailedError(msg)
     return hours
+
+
+def required_check_files() -> dict[str, list[Path]]:
+    """Return the check records that must exist before the long fits, grouped by gate.
+
+    `leakage` holds the poison, origin-time, and hidden-power records (default and fresh sources);
+    `other` holds the input, adapter, ens-fallback, and synthetic records.
+    """
+    folder = DATA_DIR / "checks"
+    spot = MONTH_SETS["spot"]
+    leakage = [
+        f"{kind}_{SMOKE_FOLD}{fresh}.json"
+        for kind in ("poison_predict", "poison_train")
+        for fresh in ("", "_fresh")
+    ]
+    leakage += [f"origin_{fold}{fresh}.json" for fold in spot for fresh in ("", "_fresh")]
+    leakage += ["hidden_power.json", "hidden_compare.json"]
+    other = ["inputs.json", f"synthetic_{TIMING_FOLD}.json"]
+    other += [
+        f"{kind}_{fold}{fresh}.json"
+        for kind in ("adapter", "ens_fallback")
+        for fold in spot
+        for fresh in ("", "_fresh")
+    ]
+    return {"leakage": [folder / n for n in leakage], "other": [folder / n for n in other]}
+
+
+def check_problems(*, newer_than_marker: bool) -> list[str]:
+    """Return why the check records do not clear the leakage gates (an empty list when they do).
+
+    A problem is a required record that is missing, a record older than the `fixed_code_review`
+    marker (when `newer_than_marker`), or a failure record of a check phase that no later
+    regeneration of the whole set has superseded.
+    """
+    required = required_check_files()
+    problems = [
+        f"{p.name} is missing" for files in required.values() for p in files if not p.exists()
+    ]
+    present = [p for files in required.values() for p in files if p.exists()]
+    if newer_than_marker:
+        marker = REVIEWS_DIR / "fixed_code_review.json"
+        if not marker.exists():
+            problems.append("the fixed_code_review marker is missing")
+        else:
+            problems += [
+                f"{p.name} is older than the fixed_code_review marker"
+                for p in required["leakage"]
+                if p.exists() and p.stat().st_mtime < marker.stat().st_mtime
+            ]
+    oldest = min((p.stat().st_mtime for p in present), default=0.0)
+    for record in sorted((DATA_DIR / "logs").glob("failure_*.json")):
+        body = json.loads(record.read_text())
+        if str(body.get("phase", "")).startswith("checks ") and record.stat().st_mtime > oldest:
+            problems.append(f"{record.name}: a check phase failed ({body.get('phase')})")
+    return problems
 
 
 def write_failure_record(*, phase: str, arm: str, error: BaseException) -> Path:
@@ -839,6 +920,12 @@ def main() -> None:  # noqa: PLR0912
         except GateError as error:
             print(f"REFUSED: {error}", file=sys.stderr)
             sys.exit(EXIT_MARKER)
+    elif command == "checks-gate":
+        problems = check_problems(newer_than_marker=True)
+        for problem in problems:
+            print(f"REFUSED: {problem}", file=sys.stderr)
+        if problems:
+            sys.exit(EXIT_CHECK_FAILED)
     elif command == "gpu-hours":
         hours = gpu_process_hours()
         print(f"{hours:.3f}")
@@ -879,9 +966,9 @@ def main() -> None:  # noqa: PLR0912
         print(" ".join(MONTH_SETS[sys.argv[2]]))
     else:
         print(
-            "usage: e00770_common.py hashes | require MARKER SCRIPT | gpu-hours | projection "
+            "usage: e00770_common.py hashes | require MARKER SCRIPT | checks-gate | gpu-hours | projection "
             "| import-smoke-hours | exit-record PHASE ARM CODE "
-            "| months {dev|sealed|all|screen|other}",
+            "| months {dev|sealed|all|screen|other|spot}",
             file=sys.stderr,
         )
         sys.exit(2)

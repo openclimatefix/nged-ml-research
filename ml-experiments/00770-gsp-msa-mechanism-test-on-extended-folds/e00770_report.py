@@ -177,7 +177,19 @@ def contrast(
             )
             if len(pair["counts"]):
                 pairs.append(float(pair["totals"].sum() / pair["counts"].sum()))
+    paired_jackknife = None
+    if len(pairs) >= 2:
+        n_pairs = len(pairs)
+        values = np.array(pairs)
+        leave_out = (values.sum() - values) / (n_pairs - 1)
+        paired_jackknife = float(
+            (n_pairs - 1) / n_pairs * ((leave_out - leave_out.mean()) ** 2).sum()
+        )
     return {
+        "se_seed_paired": None if paired_jackknife is None else math.sqrt(paired_jackknife),
+        "half_width_paired": None
+        if paired_jackknife is None
+        else z * math.sqrt(se_data**2 + paired_jackknife),
         "first": first, "second": second, "series": series, "paired": paired, "rows": int(total),
         "n_blocks": len(blocks["months"]), "point": point, "se_data": se_data,
         "se_seed": None if seed_variance is None else math.sqrt(seed_variance), "z": z,
@@ -340,7 +352,7 @@ def follow_lines() -> list[str]:
 def loss_gap_lines() -> list[str]:
     """Return the mean training-minus-validation loss gap at the best pass, per arm and stage."""
     rows: list[dict[str, Any]] = []
-    for arm in mine.ARMS:
+    for arm in mine.active_arms():
         for unit, _ in mine.units_of(arm=arm):
             folder = mine.DATA_DIR / "loss_history" / unit
             for path in sorted(folder.glob("*_stage*.json")):
@@ -374,24 +386,31 @@ def run(*, n_boot: int) -> int:
     reported = {
         (label, s): contrast(
             frame=frame, first=a, second=b, series=s, z=mine.Z_COUNTED, n_boot=n_boot,
-            paired=b != "R" and a != "M0f",
+            paired=a in mine.WARM_ARMS and b == "M0",
         )
         for label, (a, b) in REPORTED.items()
         for s in mine.SERIES
         if not frame.filter(pl.col("model") == f"{a}_avg").is_empty()
     }  # fmt: skip
+    invalid_reasons = mine.check_problems(newer_than_marker=False)
     screen_reading = screen_readings(frame=read_losses(months=list(mine.SCREEN_FOLDS)))
     row, word = verdict_row(
         stop=("gpu_hours" if mine.gpu_process_hours() >= mine.GPU_HOURS_STOP else None),
-        invalid=False, min_seeds=min_seeds_per_fold(), futility=screen_reading["futility"], n=counted,
+        invalid=bool(invalid_reasons), min_seeds=min_seeds_per_fold(), futility=screen_reading["futility"], n=counted,
     )  # fmt: skip
     lines.append(f"VERDICT ROW {row}: {word}")
+    lines.extend(f"INVALID: {reason}" for reason in invalid_reasons)
     for name, c in counted.items():
         lines.append(
             f"{name} ({c['first']} minus {c['second']}, series 28): {c['point']:+.4f}"
             f" [{c['lower']:+.4f}, {c['upper']:+.4f}] data se {c['se_data']:.4f}, seed se"
             f" {'n/a' if c['se_seed'] is None else format(c['se_seed'], '.4f')}, pairs below zero"
             f" {c['pairs_below_zero']} of {len(c['seed_pairs'])}"
+            + (
+                ""
+                if c["se_seed_paired"] is None
+                else f"; paired-seed jackknife se {c['se_seed_paired']:.4f}, half-width {c['half_width_paired']:.4f} (not the counted interval)"
+            )
         )
     for (label, s), c in reported.items():
         lines.append(
@@ -414,7 +433,7 @@ def run(*, n_boot: int) -> int:
     (mine.DATA_DIR / "logs").mkdir(parents=True, exist_ok=True)
     mine.write_text_atomic(path=mine.DATA_DIR / "logs" / "report.txt", text=text)
     record = {
-        "verdict_row": row, "verdict": word, "counted": counted,
+        "verdict_row": row, "verdict": word, "invalid_reasons": invalid_reasons, "counted": counted,
         "reported": {f"{label}_{s}": v for (label, s), v in reported.items()},
         "screen": screen_reading,
     }  # fmt: skip

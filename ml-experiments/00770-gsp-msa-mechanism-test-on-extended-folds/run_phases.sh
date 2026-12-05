@@ -10,19 +10,24 @@
 #      on fold 2025-03: every arm fits seed 0 for one pass per stage and forecasts the scored
 #      origins, and the scorer scores seed 0. The smoke run builds the states that P2's poison
 #      check forecasts from. Its GPU lines are copied into the main time log as `smoke:...`.
-# P2   the hidden-power build, and the poison and poison-train checks on fold 2025-03.
+# P2   the hidden-power build, and the poison and poison-train checks on fold 2025-03. It needs the
+#      smoke states of P1 and runs before any long fit; gated on code_review. After the
+#      fixed_code_review marker is written, run P2 (and P0's origin checks) again: P4 refuses
+#      unless every leakage record is newer than that marker (`e00770_common.py checks-gate`).
 # P3   the timing fold 2026-01: every arm fits and forecasts seed 0, the scorer scores it, and the
 #      timing projection runs. A projection over 12.0 GPU-process-hours with M0g writes
 #      `logs/m0g_dropped` (later phases skip M0g; tell the manager). A projection over 12.0 without
 #      M0g stops with exit 4.
 # P3H  the hidden-power gate: M0, M1, and M0f fit and forecast from the hidden power file, and the
 #      forecasts are compared with P3's.
-# P4   the four screen folds (all seeds), the scorer, and the futility screen.
+# P4   the four screen folds (all seeds), the scorer, and the futility screen. It refuses (exit 4)
+#      unless the poison, origin, hidden-power, and hidden-compare records exist and are newer than
+#      the fixed_code_review marker.
 # P5   the other 16 development folds. It needs `scores/screen_passed.json`.
 # P6   the three sealed folds, fitted and forecast only (nothing scores them here).
 # P7   the follow-share bank on `FOLLOW_FOLDS`.
 # P8A  the development scorer and the report (writes `scores/verdict.json`).
-# P9   the figures.
+# P9   the injected-step gallery (GPU data build) and the figures.
 # P10  the sealed scorer (it refuses without the sealed marker, exit 5).
 #
 # `--dry-run` prints every step with its marker, device, and script, checks that each script exists,
@@ -56,7 +61,8 @@ SEEDS="0 1 2 3 4"
 SMOKE_FOLD=2025-03
 TIMING_FOLD=2026-01
 HIDDEN_FOLD=2026-01
-SPOT=(2024-11 2025-08 2026-01 2026-09)
+# shellcheck disable=SC2207
+SPOT=($("$PY" "$D/e00770_common.py" months spot))
 # shellcheck disable=SC2207
 SCREEN=($("$PY" "$D/e00770_common.py" months screen))
 # shellcheck disable=SC2207
@@ -71,9 +77,10 @@ ARMS=(M0 M1 M1P MH M0f M0g)
 # The marker that gates the phase's own storage check.
 case $PHASE in
   P0|P1) PHASE_MARKER=code_review ;;
-  P2|P8A|P10) PHASE_MARKER=fixed_code_review ;;
+  P2) PHASE_MARKER=code_review ;;
+  P8A|P10) PHASE_MARKER=fixed_code_review ;;
   P9) PHASE_MARKER=results_review ;;
-  *) PHASE_MARKER=smoke_review ;;
+  *) PHASE_MARKER=smoke_review,fixed_code_review ;;
 esac
 
 hours_check() {
@@ -134,20 +141,22 @@ case $PHASE in
   P1)
     # The trap counts the smoke GPU time even when a smoke step fails and `step` exits.
     [ $DRY -eq 1 ] || trap 'E770_ROOT="$TOP" "$PY" "$D/e00770_common.py" import-smoke-hours' EXIT
+    # the smoke log records the script hashes the smoke run used
+    [ $DRY -eq 1 ] || { mkdir -p "$TOP/logs"; "$PY" "$D/e00770_common.py" hashes > "$TOP/logs/smoke_script_hashes.json"; }
     step code_review cpu check-inputs - e00770_checks.py inputs
     fit_predict code_review "$SMOKE_FOLD" "0" --smoke
     step code_review cpu score - e00770_score.py --months "$SMOKE_FOLD" --seeds 0
     ;;
   P2)
-    step fixed_code_review gpu check-hidden-power - e00770_checks.py hidden-power --device cuda
+    step code_review gpu check-hidden-power - e00770_checks.py hidden-power --device cuda
     for c in poison poison-train; do
-      step fixed_code_review gpu "check-$c" - e00770_checks.py "$c" --fold "$SMOKE_FOLD" --device cuda
-      step fixed_code_review gpu "check-$c-fresh" - e00770_checks.py "$c" --fold "$SMOKE_FOLD" --device cuda --fresh
+      step code_review gpu "check-$c" - e00770_checks.py "$c" --fold "$SMOKE_FOLD" --device cuda
+      step code_review gpu "check-$c-fresh" - e00770_checks.py "$c" --fold "$SMOKE_FOLD" --device cuda --fresh
     done
     ;;
   P3)
-    fit_predict smoke_review "$TIMING_FOLD" "0"
-    step smoke_review cpu timing - e00770_score.py --months "$TIMING_FOLD" --seeds 0
+    fit_predict smoke_review,fixed_code_review "$TIMING_FOLD" "0"
+    step smoke_review,fixed_code_review cpu timing - e00770_score.py --months "$TIMING_FOLD" --seeds 0
     if [ $DRY -eq 0 ]; then
       E770_ROOT="$TOP" "$PY" "$D/e00770_common.py" projection || {
         echo "timing gate: the projection exceeds the stop line even without M0g; ask the manager" >&2
@@ -158,36 +167,38 @@ case $PHASE in
   P3H)
     # the normal forecasts of M0, M1, and M0f (P3) must exist before the hidden fits are compared with them
     for arm in M0 M1 M0f; do
-      step smoke_review gpu "$arm-fit-hidden" "$arm" e00770_fit.py --arm "$arm" --fold "$HIDDEN_FOLD" --seeds 0 --hidden
-      step smoke_review gpu "$arm-predict-hidden" "$arm" e00770_predict.py --arm "$arm" --fold "$HIDDEN_FOLD" --seeds 0 --rows test --hidden
+      step smoke_review,fixed_code_review gpu "$arm-fit-hidden" "$arm" e00770_fit.py --arm "$arm" --fold "$HIDDEN_FOLD" --seeds 0 --hidden
+      step smoke_review,fixed_code_review gpu "$arm-predict-hidden" "$arm" e00770_predict.py --arm "$arm" --fold "$HIDDEN_FOLD" --seeds 0 --rows test --hidden
     done
-    step smoke_review cpu check-hidden-compare - e00770_checks.py hidden-compare
+    step smoke_review,fixed_code_review cpu check-hidden-compare - e00770_checks.py hidden-compare
     ;;
   P4)
-    for fold in "${SCREEN[@]}"; do fit_predict smoke_review "$fold" "$SEEDS"; done
-    step smoke_review cpu score - e00770_score.py --months "${SCREEN[@]}"
-    step smoke_review cpu screen - e00770_report.py screen
+    [ $DRY -eq 1 ] || "$PY" "$D/e00770_common.py" checks-gate || { echo "the leakage checks do not clear P4" >&2; exit 4; }
+    for fold in "${SCREEN[@]}"; do fit_predict smoke_review,fixed_code_review "$fold" "$SEEDS"; done
+    step smoke_review,fixed_code_review cpu score - e00770_score.py --months "${SCREEN[@]}"
+    step smoke_review,fixed_code_review cpu screen - e00770_report.py screen
     [ $DRY -eq 1 ] || printf '{"screen_passed": true}\n' > "$TOP/scores/screen_passed.json"
     ;;
   P5)
     [ $DRY -eq 1 ] || [ -f "$TOP/scores/screen_passed.json" ] || { echo "screen_passed record is missing" >&2; exit 5; }
-    for fold in "${OTHER[@]}"; do fit_predict smoke_review "$fold" "$SEEDS"; done
+    for fold in "${OTHER[@]}"; do fit_predict smoke_review,fixed_code_review "$fold" "$SEEDS"; done
     ;;
   P6)
     [ $DRY -eq 1 ] || [ -f "$TOP/scores/screen_passed.json" ] || { echo "screen_passed record is missing" >&2; exit 5; }
-    for fold in "${SEALED[@]}"; do fit_predict smoke_review "$fold" "$SEEDS"; done
+    for fold in "${SEALED[@]}"; do fit_predict smoke_review,fixed_code_review "$fold" "$SEEDS"; done
     ;;
   P7)
     for fold in 2025-08 2026-01; do
-      step smoke_review gpu "readouts-follow-$fold" - e00770_readouts.py follow --fold "$fold"
+      step smoke_review,fixed_code_review gpu "readouts-follow-$fold" - e00770_readouts.py follow --fold "$fold"
     done
-    step smoke_review cpu readouts-merge - e00770_readouts.py follow
+    step smoke_review,fixed_code_review cpu readouts-merge - e00770_readouts.py follow
     ;;
   P8A)
     step fixed_code_review cpu score - e00770_score.py --months "${DEV[@]}"
     step fixed_code_review cpu report - e00770_report.py report
     ;;
   P9)
+    step results_review gpu gallery - e00770_gallery.py --device cuda
     step results_review cpu figures - e00770_figures.py
     ;;
   P10)

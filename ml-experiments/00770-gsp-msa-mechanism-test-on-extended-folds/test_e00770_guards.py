@@ -43,9 +43,10 @@ MODULES: Final[tuple[str, ...]] = (
     "sealed",
     "readouts",
     "figures",
+    "gallery",
 )
 TORCH_MODULES: Final[frozenset[str]] = frozenset(
-    {"model", "inputs", "train", "fit", "predict", "checks", "readouts"}
+    {"model", "inputs", "train", "fit", "predict", "checks", "readouts", "gallery"}
 )
 """The modules whose imports reach `torch` and experiment 397's network code."""
 EXPERIMENT_MODULE: Final[re.Pattern[str]] = re.compile(r"^e00\d{3}_")
@@ -768,3 +769,107 @@ def test_poison_changes_no_input_in_a_toy_source() -> None:
     clean = visible_values(poisoned_from=10_000)
     assert np.array_equal(clean, visible_values(poisoned_from=native - cap + 1))
     assert not np.array_equal(clean, visible_values(poisoned_from=native - cap))
+
+
+# --- review fixes ----------------------------------------------------------------------------------------
+
+
+def test_dropped_m0g_leaves_the_active_arms(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`logs/m0g_dropped` removes M0g from the arms that the scorer, the report, and the figures read."""
+    monkeypatch.setattr(mine, "DATA_DIR", tmp_path)
+    assert "M0g" in mine.active_arms()
+    (tmp_path / "logs").mkdir()
+    (tmp_path / "logs" / "m0g_dropped").write_text("{}")
+    assert "M0g" not in mine.active_arms()
+    assert set(mine.active_arms()) == set(mine.ARMS) - {"M0g"}
+
+
+def test_recipe_constants_are_hashed_and_common_is_not() -> None:
+    """The recipe module decides whether a fit is current; a path or gate change in the common module does not."""
+    assert "e00770_recipe.py" in mine.CODE_HASH_MODULES
+    assert "e00770_common.py" not in mine.CODE_HASH_MODULES
+    import e00770_recipe as recipe
+
+    assert mine.STEP_PROB == recipe.STEP_PROB
+    assert mine.FRESH_CAP_STEPS == recipe.FRESH_CAP_STEPS
+
+
+def test_check_problems_need_every_record_and_flag_check_failures(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A missing required record, a record older than the fixed-code marker, and a check failure are problems."""
+    import os
+
+    monkeypatch.setattr(mine, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(mine, "REVIEWS_DIR", tmp_path / "reviews")
+    assert mine.check_problems(newer_than_marker=False)  # nothing exists
+    (tmp_path / "reviews").mkdir()
+    marker = tmp_path / "reviews" / "fixed_code_review.json"
+    marker.write_text("{}")
+    (tmp_path / "checks").mkdir()
+    for files in mine.required_check_files().values():
+        for path in files:
+            path.write_text("{}")
+    assert mine.check_problems(newer_than_marker=True) == []
+    old = marker.stat().st_mtime - 100
+    for path in mine.required_check_files()["leakage"]:
+        os.utime(path, (old, old))
+    assert any("older than" in p for p in mine.check_problems(newer_than_marker=True))
+    assert mine.check_problems(newer_than_marker=False) == []
+    (tmp_path / "logs").mkdir()
+    try:
+        raise RuntimeError("boom")  # noqa: TRY301
+    except RuntimeError as error:
+        mine.write_failure_record(phase="checks poison", arm="-", error=error)
+    assert any("check phase failed" in p for p in mine.check_problems(newer_than_marker=False))
+
+
+def test_projection_does_not_double_count_m0g() -> None:
+    """The seed-0 time of M0g already covers both groups, so the fits per arm do not double for M0g."""
+    assert mine.n_fits_of(arm="M0g", folds=23) == mine.n_fits_of(arm="M0", folds=23)
+
+
+def test_reference_table_of_the_fresh_arm() -> None:
+    """The copied datetime reference equals experiment 725's at age 2, and equals the grid table at age 1 and 2."""
+    need_torch()
+    import e00725_rule as rule
+    import e00770_inputs as inputs
+
+    contract = datetime(2026, 1, 15, 12, tzinfo=UTC)
+    assert np.array_equal(
+        inputs.reference_table(contract=contract, rule_name="L", first_age=2),
+        rule.reference_table(contract=contract, rule="L"),
+    )
+    for first_age in (1, 2):
+        assert np.array_equal(
+            inputs.reference_table(contract=contract, rule_name="L", first_age=first_age),
+            inputs.cell_sources(rule_name="L", first_age=first_age),
+        )
+
+
+def test_run_phases_gates_p4_and_gates_the_long_fits_on_the_second_review() -> None:
+    """P4 runs the checks gate, P2 needs code_review only, and the long fits need fixed_code_review too."""
+    text = (FOLDER / "run_phases.sh").read_text()
+    assert "checks-gate" in text
+    assert "P2) PHASE_MARKER=code_review" in text
+    assert "smoke_review,fixed_code_review" in text
+    assert "e00770_gallery.py" in text
+    assert "smoke_script_hashes" in text
+
+
+def test_scorer_skips_a_missing_arm_seed_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A missing MSA seed file is recorded, not fatal; a missing arm R file raises."""
+    pytest.importorskip("e00740_score")
+    import e00770_score as score
+
+    monkeypatch.setattr(
+        score,
+        "model_path",
+        lambda *, model, month, seed: tmp_path / f"{model}_{month}_{seed}.parquet",
+    )
+    with pytest.raises(score.ScoringError):
+        score.load_fold(month="2025-03", arms=("M0",), arm_seeds=(0, 1), truth=pl.DataFrame())

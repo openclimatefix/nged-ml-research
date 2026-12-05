@@ -245,6 +245,29 @@ def forecast_arm(
     return pl.concat(frames).sort(keys), sorted(missing)
 
 
+def check_against_fit_log(
+    *, arm: str, fold: str, seed: int, data: inputs.FoldData, hidden: bool
+) -> None:
+    """Raise unless the fold data of this process equals the data that the fit used.
+
+    The fit log records the fold fingerprint and the hash of the B1 statistics; a forecast from
+    states fitted on other data would be silently wrong.
+
+    Raises:
+        CheckFailedError: If the fit log is missing or either value differs.
+    """
+    log_path = mine.fit_log_path(arm=arm, fold=fold, seed=seed, hidden=hidden)
+    if not log_path.exists():
+        msg = f"{log_path} is missing: fit {arm} {fold} seed {seed} first"
+        raise mine.CheckFailedError(msg)
+    log = json.loads(log_path.read_text())
+    if (log["fingerprint"], log["stats_hash"]) != (data.fingerprint, data.stats_hash):
+        msg = (
+            f"{arm} {fold} s{seed}: the fold fingerprint or the B1 statistics differ from the fit's"
+        )
+        raise mine.CheckFailedError(msg)
+
+
 def run(*, args: argparse.Namespace) -> None:
     """Gate, build the predict-phase data, and forecast every seed."""
     mine.require_marker(
@@ -271,6 +294,10 @@ def run(*, args: argparse.Namespace) -> None:
         samples = tr.make_samples(world=world, stage=2, placebo=False)
     origins = origins_for(data=data, rows=args.rows, samples=samples)
     for seed in pending:
+        if args.rows == "test":
+            check_against_fit_log(
+                arm=args.arm, fold=args.fold, seed=seed, data=data, hidden=args.hidden
+            )
         frame, missing = forecast_arm(
             arm=args.arm, fold=args.fold, seed=seed, data=data, origins=origins, device=device,
             hidden=args.hidden,

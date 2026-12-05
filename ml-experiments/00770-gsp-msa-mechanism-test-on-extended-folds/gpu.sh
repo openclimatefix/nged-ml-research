@@ -4,7 +4,7 @@
 #
 # usage: gpu.sh MARKER {cpu|gpu} PHASE ARM SCRIPT [args]
 #   MARKER  the review marker the phase needs (code_review, smoke_review, fixed_code_review,
-#           results_review); a missing or stale marker gives exit 5
+#           results_review), or several separated by commas; a missing or stale marker gives exit 5
 #   PHASE   a short name for the time log
 #   ARM     the arm's name for the time log, or - for a phase that belongs to no arm
 #   SCRIPT  an e00770_*.py file of this folder
@@ -29,11 +29,14 @@ shift 5
 TOP="${E770_ROOT:-$DATA_PATH_INTERNAL/ml-experiments/00770-gsp-msa-mechanism-test-on-extended-folds}"
 PY="$R/.venv/bin/python"
 export E770_ROOT="$TOP"
-"$PY" "$D/e00770_common.py" require "$MARKER" "e770/$SCRIPT"
-gate=$?
-# Only the marker check's own refusal is a 5; an import error or a hashing error is a failure.
-[ $gate -eq 5 ] && exit 5
-[ $gate -ne 0 ] && exit 3
+# MARKER may name several markers, separated by commas; every one must hold.
+for m in ${MARKER//,/ }; do
+  "$PY" "$D/e00770_common.py" require "$m" "e770/$SCRIPT"
+  gate=$?
+  # Only the marker check's own refusal is a 5; an import error or a hashing error is a failure.
+  [ $gate -eq 5 ] && exit 5
+  [ $gate -ne 0 ] && exit 3
+done
 mkdir -p "$TOP/logs"
 if [ "$DEVICE" = "gpu" ]; then
   exec 9>"$TOP/logs/gpu.lock"
