@@ -44,6 +44,10 @@ and terms are in the [glossary](../glossary.md).
   2024-07-01 (exp 103; 5 Primaries; established).
 - **Choose a row set that covers every weekday**, and give each experiment a climatology row
   (exp 3; fold A; provisional).
+- **The `ground_truth_primaries.parquet` of the 2025-11 to 2026-10 backtest lists dropped
+  half-hours only from 2025-11-01 on.** A score of an earlier winter cannot drop the half-hours that
+  `substation_zero` flags, and a count of dropped half-hours reads 0 there by construction (exp 752;
+  16 Primaries, winter 2024-25 replicate; provisional).
 
 ## The score and its intervals
 
@@ -115,6 +119,10 @@ metrics](https://openclimatefix.github.io/nged-substation-forecast/roadmap/cost-
 
 ## How to score and gate an experiment
 
+- **Plan a cold-night contrast from the interval a similar experiment realised, not from the
+  planned minimum detectable effect.** Experiment 752 planned 0.11 to 0.13 points of capacity and
+  realised about 0.25 at the six signed-MW and 0.22 at the eight MVA-only Primaries, with 7 refit
+  months holding one winter (exp 752; 14 Primaries, 7 months of cold nights; provisional).
 - **Run a known-answer gate before reading any contrast.** Inject a known step or shift into real
   residuals, or use a fake-ensemble gate, so that a null cannot be a wiring fault. Experiments
   128, 142, and 172 narrowly missed or failed their gates, so their contrasts are inconclusive,

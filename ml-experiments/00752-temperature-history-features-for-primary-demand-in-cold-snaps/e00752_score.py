@@ -309,7 +309,43 @@ def contract_from_fit(*, path: Path) -> pl.DataFrame:
 
     raw = pl.read_parquet(path, columns=[*x667.KEYS, *x667.QCOLS])
     assert raw.height == raw.unique(list(x667.KEYS)).height, ("duplicate keys", path)
-    return x667.contract_rows(mean=raw.sort(list(x667.KEYS)))
+    try:
+        return x667.contract_rows(mean=raw.sort(list(x667.KEYS)))
+    except AssertionError:
+        return _contract_rows_complete_only(x667=x667, raw=raw)
+
+
+def _contract_rows_complete_only(*, x667: Any, raw: pl.DataFrame) -> pl.DataFrame:
+    """Return the contract rows, dropping the origins that lack a full 14-day horizon.
+
+    The winter 2024-25 replicate rows come from experiment 707's back-fill, whose runs end before the
+    14 days are complete for some origins (the days around a missing run). Experiment 667's
+    `contract_rows` asserts every origin has all half-hours; this copy of its source replaces that
+    assertion with a filter that keeps the complete origins, and prints how many origins it dropped.
+    The primary months never reach this function, because their forecasts all pass the assertion.
+    """
+    import inspect
+
+    source = inspect.getsource(x667.contract_rows)
+    marker = "    assert per == [HALF_HOURS], per\n"
+    assert marker in source
+    keep = (
+        "    keys = ['time_series_id', 'power_fcst_init_time']\n"
+        "    full = out.group_by(keys).len().filter(pl.col('len') == HALF_HOURS).select(keys)\n"
+        "    n_drop = out.select(keys).unique().height - full.height\n"
+        "    print('replicate: origins dropped for an incomplete 14-day horizon:', n_drop)\n"
+        "    out = out.join(full, on=keys, how='semi')\n"
+    )
+    source = source.replace(marker, keep)
+    source16 = 'assert out["time_series_id"].n_unique() == 16\n'
+    assert source16 in source
+    source = source.replace(
+        source16,
+        'assert out["time_series_id"].n_unique() >= 14  # D15 and D18 are cut before 2025-03-01\n',
+    )
+    namespace = dict(vars(x667))
+    exec(compile(source, "contract_rows_complete_only", "exec"), namespace)  # noqa: S102
+    return namespace["contract_rows"](mean=raw.sort(list(x667.KEYS)))
 
 
 def fit_path(*, root: Path, arm: str, month: str, seed: int) -> Path:
@@ -1220,7 +1256,7 @@ def stage_curtail(*, months: tuple[str, ...]) -> None:
 
 
 def stage_corr(*, out: Path | None = None) -> pl.DataFrame:
-    """Print and write the correlation between TH and THP for each of the 16 columns, on stage-1 and ENS rows of 2026-01.
+    """Print and write the TH-THP correlation of each of the 16 columns on 2026-01 rows.
 
     Args:
         out: The folder of `th_thp_correlation.csv`; defaults to `<root>/scores`.
@@ -1277,7 +1313,7 @@ def stage_corr(*, out: Path | None = None) -> pl.DataFrame:
 
 
 def stage_gate() -> int:
-    """Compare R1 in the gate month with experiment 704's stored forecast, quantile by quantile, in fractions of capacity."""
+    """Compare R1 in the gate month with experiment 704's stored forecast, by quantile."""
     import e00667_export as x667  # ty: ignore[unresolved-import]
 
     gate_root = ROOT / "gate" if (ROOT / "gate").exists() else ROOT
@@ -1321,7 +1357,7 @@ def stage_gate() -> int:
 
 
 def smoke_feature_checks(*, folder: Path) -> list[str]:
-    """Check the stored temperature-history columns on the smoke month, print one example row per stage, and return the failures.
+    """Check the stored temperature-history columns on the smoke month and return the failures.
 
     Checks that `t_anom` falls below -3 K at some Primary in January 2026, that `season_cold_days`
     is 0 on the first cold day (ERA5 daily mean at or below 3 degrees C) of the 2025-26 heating
@@ -1392,7 +1428,7 @@ def smoke_feature_checks(*, folder: Path) -> list[str]:
 
 
 def stage_smoke() -> int:
-    """Score each smoke arm's stage-3 validation rows, check the quantiles and the columns, and print the time of each arm.
+    """Score each smoke arm's stage-3 validation rows and check its quantiles and columns.
 
     Returns:
         0, or 1 when an arm has no forecast file, when its quantiles are not finite and sorted, or

@@ -1,4 +1,4 @@
-# ruff: noqa: E501
+# ruff: noqa: E501, PERF401
 """Experiment 752: the figures of the write-up (CPU).
 
 README. Writes SVG files under `<root>/figures/` (run each through `npx svgo@4 --multipass --precision=1
@@ -7,12 +7,16 @@ README. Writes SVG files under `<root>/figures/` (run each through `npx svgo@4 -
 - `readings.svg`: the family readings C1, C2, and C3, the placebo, and the no-harm reading at both
   metering groups (dot: estimate; line: interval; zero: same CRPS as the reference).
 - `cold_spell_day_ahead.svg` and `cold_spell_day_5.svg`: the median and the 50% and 90% bands of R1,
-  TH, and THP at 8 Primaries (4 signed-MW, 4 MVA-only) over the January 2026 cold spell, seed 0 of
+  TH, and THP at 6 Primaries (3 signed-MW, 3 MVA-only) over the January 2026 cold spell, seed 0 of
   refit 2026-01, from the lead day named in the file.
-- `winter_summer_14_day.svg`: one Primary's 14-day forecasts from one 12:00 origin in winter and one in
-  summer.
-- `loss_curves.svg`: the per-epoch validation loss of stage 3 (refit 2026-01, seed 0) and the stage-1
-  validation loss of every arm, refit and seed.
+- `winter_summer_14_day.svg`: one Primary's 14-day forecasts from one 12:00 origin in winter and
+  one in summer.
+- `loss_curves.svg`: the per-epoch training and validation loss of stage 3 (refit 2026-01, seed 0) with
+  the stored epoch marked, and the stage-1 validation loss of every arm, refit and seed.
+- `months.svg`: the paired CRPS difference TH minus R1 in each refit month, for cold nights and for all
+  rows, at both metering groups (large dot: mean over the month's seeds; small dot: one fit).
+- `placebo_correlation.svg`: the correlation between each TH column and its THP placebo column.
+- `replicate.svg`: the family readings again for the winter 2024-25 replicate (descriptive).
 
 Colours are brand colours from `plotting.ocf_theme`: R1 Data Blue, TH Brand Orange, THP Data Purple.
 The figures show substation demand, never a generator. Usage: `python e00752_figures.py`.
@@ -48,9 +52,9 @@ def save(*, chart: alt.TopLevelMixin, name: str) -> None:
     print("wrote", OUT / name, flush=True)
 
 
-def readings_figure() -> None:
-    """Draw the family readings as dots with intervals."""
-    table = pl.read_csv(ROOT / "scores" / "readings.csv")
+def readings_figure(*, replicate: bool = False) -> None:
+    """Draw the family readings as dots with intervals (the replicate's readings when `replicate`)."""
+    table = pl.read_csv(ROOT / "scores" / ("replicate" if replicate else "") / "readings.csv")
     wanted = [
         ("C1", "C1: TH minus R1, cold nights"), ("C2", "C2: TH minus THP, cold nights"),
         ("C3", "C3: TH minus R1, December to February"), ("placebo", "Placebo: THP minus R1, cold nights"),
@@ -68,13 +72,25 @@ def readings_figure() -> None:
                 }
             )
     data = pl.DataFrame(rows)
-    base = alt.Chart(data).encode(y=alt.Y("label:N", sort=[w[1] for w in wanted], title=None), color=alt.Color("group:N", title="Metering group", scale=alt.Scale(range=["#306BFF", "#FF4901"])), yOffset="group:N")  # fmt: skip
+    title = (
+        [
+            "Winter 2024-25 replicate (descriptive, 95% intervals). Dot: estimate. Line: interval from",
+            "resampling refit months, seeds, and 7-day blocks. Zero: same CRPS as the reference. Days 1 to 10,",
+            "refits 2024-12 to 2025-03.",
+        ]
+        if replicate
+        else [
+            "Dot: estimate. Line: interval from resampling refit months, seeds, and 7-day blocks.",
+            "Zero: same CRPS as the reference. Days 1 to 10, refits 2025-11 to 2026-06.",
+        ]
+    )
+    base = alt.Chart(data).encode(y=alt.Y("label:N", sort=[w[1] for w in wanted], title=None, axis=alt.Axis(labelLimit=330)), color=alt.Color("group:N", title="Metering group", scale=alt.Scale(range=["#306BFF", "#FF4901"])), yOffset="group:N")  # fmt: skip
     chart = (
         base.mark_rule().encode(x=alt.X("lower:Q", title="CRPS difference (points of capacity; more negative is better)"), x2="upper:Q")
         + base.mark_point(filled=True, size=70).encode(x="estimate:Q")
         + alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#555").encode(x="x:Q")
-    ).properties(width=WIDTH - 260, height=240, title=["Dot: estimate. Line: interval from resampling refit months, seeds, and 7-day blocks.", "Zero: same CRPS as the reference. Days 1 to 10, refits 2025-11 to 2026-06."])  # fmt: skip
-    save(chart=chart, name="readings.svg")
+    ).properties(width=WIDTH - 420, height=240, title=title)  # fmt: skip
+    save(chart=chart, name="replicate.svg" if replicate else "readings.svg")
 
 
 def forecast_rows(*, arm: str, month: str, seed: int) -> pl.DataFrame:
@@ -94,8 +110,15 @@ def actuals(*, ctx: score.Context, label: str) -> pl.DataFrame:
 
 
 def cold_spell_figures(*, ctx: score.Context) -> None:
-    """Draw the day-ahead and day-5 forecasts of 8 Primaries over the January 2026 cold spell."""
-    labels = [*f.SIX_SIGNED[:4], *f.EIGHT_MVA[:4]]
+    """Draw the day-ahead and day-5 forecasts of 6 Primaries over the January 2026 cold spell."""
+    labels = [
+        f.SIX_SIGNED[0],
+        f.SIX_SIGNED[2],
+        f.SIX_SIGNED[3],
+        f.EIGHT_MVA[0],
+        f.EIGHT_MVA[2],
+        f.EIGHT_MVA[3],
+    ]  # 6 panels keep each SVG under 500 KB
     frames = {a: forecast_rows(arm=a, month=SPELL_MONTH, seed=0) for a in score.ARMS}
     for name, lo, hi in (("day_ahead", 0.0, 24.0), ("day_5", 96.0, 120.0)):
         parts, act = [], []
@@ -114,7 +137,10 @@ def cold_spell_figures(*, ctx: score.Context) -> None:
                 .filter(pl.col("valid_time").is_between(*SPELL))
                 .with_columns(label=pl.lit(label))
             )
-        data, truth = pl.concat(parts), pl.concat(act)
+        data, truth = (
+            pl.concat(parts).with_columns(pl.col(list(TAUS)).round(2)),
+            pl.concat(act).with_columns(pl.col("actual").round(2)),
+        )
         x = alt.X("valid_time:T", title="Valid time (UTC)")
         col = alt.Color("arm:N", scale=COLOUR_SCALE, title="Arm")
         panels = []
@@ -170,16 +196,28 @@ def long_range_figure(*, ctx: score.Context) -> None:
 
 def loss_figure() -> None:
     """Draw the stage-3 validation loss per epoch and the stage-1 validation loss of every fit."""
-    rows = []
+    rows, stored = [], []
     for arm in score.ARMS:
         path = ROOT / "arms" / f"k1_{arm}_sp1" / "work" / "history" / "2026-01_d0_s0.json"
         if path.exists():
-            for i, r in enumerate(json.loads(path.read_text())["history"], start=1):
-                rows.append({"arm": arm, "epoch": i, **r})
-    curve = (
-        alt.Chart(pl.DataFrame(rows)).mark_line().encode(x=alt.X("epoch:Q", title="Epoch of stage 3"), y=alt.Y("val_nll:Q", title="Validation loss (negative log-likelihood; smaller is better)", scale=alt.Scale(zero=False)), color=alt.Color("arm:N", scale=COLOUR_SCALE))
-        .properties(width=WIDTH - 80, height=200, title="Stage 3, refit 2026-01, seed 0")
-    )  # fmt: skip
+            payload = json.loads(path.read_text())
+            for i, r in enumerate(payload["history"], start=1):
+                rows.append({"arm": arm, "epoch": i, "val_nll": r["val_nll"], "kind": "validation"})
+                rows.append(
+                    {
+                        "arm": arm,
+                        "epoch": i,
+                        "val_nll": r["train_nll_unweighted"],
+                        "kind": "training",
+                    }
+                )
+            stored.append(
+                {"arm": arm, "epoch": payload["stored_epoch"], "val_nll": payload["val_nll_in_log"]}
+            )
+    long = pl.DataFrame(rows)
+    line = alt.Chart(long).mark_line().encode(x=alt.X("epoch:Q", title="Epoch of stage 3", axis=alt.Axis(values=list(range(1, 10)))), y=alt.Y("val_nll:Q", title="Loss (negative log-likelihood; smaller is better)", scale=alt.Scale(zero=False)), color=alt.Color("arm:N", scale=COLOUR_SCALE, title="Arm"), strokeDash=alt.StrokeDash("kind:N", title="Loss", scale=alt.Scale(domain=["validation", "training"], range=[[1, 0], [4, 3]])))  # fmt: skip
+    marks = alt.Chart(pl.DataFrame(stored)).mark_point(shape="diamond", size=160, filled=True, stroke="black", strokeWidth=1).encode(x="epoch:Q", y="val_nll:Q", color=alt.Color("arm:N", scale=COLOUR_SCALE, legend=None))  # fmt: skip
+    curve = (line + marks).properties(width=WIDTH - 80, height=200, title=["Stage 3, refit 2026-01, seed 0. Solid: validation loss. Dashed: training loss.", "Diamond: the epoch whose weights were stored."])  # fmt: skip
     pre = []
     for arm in score.ARMS:
         for path in sorted(
@@ -194,20 +232,102 @@ def loss_figure() -> None:
     save(chart=alt.vconcat(curve, dots), name="loss_curves.svg")
 
 
+def month_figure() -> None:
+    """Draw the paired CRPS difference TH minus R1 per refit month, for cold nights and for all rows."""
+    ctx = score.make_context()
+    arms = {a: score.load_arm(arm=a, months=score.MONTHS) for a in ("R1", "TH")}
+    assert all(v is not None for v in arms.values()), "missing cell files"
+    pair = score.make_pair(
+        a=arms["TH"], b=arms["R1"], name="TH", reference="R1", ctx=ctx, months=score.MONTHS
+    )  # type: ignore[arg-type]
+    masks = score.slice_masks(pair=pair, ctx=ctx)
+    masks.pop("_primary")
+    rows = []
+    for group, wanted in score.GROUPS_OF_LABELS.items():
+        gm = score.group_mask(pair=pair, labels=ctx.labels, wanted=wanted)
+        for slice_name, panel in (("cold nights", "Cold nights"), ("all rows", "All rows")):
+            d, n, _ = score.gather(pair=pair, mask=masks[slice_name] & gm, column="d_crps")
+            for mi, month in enumerate(score.MONTHS):
+                if n[mi].sum() == 0:
+                    continue
+                n_seed = int(pair.seeds[mi])
+                rows.append(
+                    {
+                        "panel": panel,
+                        "group": group,
+                        "month": month,
+                        "kind": "month",
+                        "diff": float(d[mi].sum() / n[mi].sum()),
+                        "seeds": n_seed,
+                    }
+                )
+                for s in range(n_seed):
+                    if n[mi, s].sum() > 0:
+                        rows.append(
+                            {
+                                "panel": panel,
+                                "group": group,
+                                "month": month,
+                                "kind": "fit",
+                                "diff": float(d[mi, s].sum() / n[mi, s].sum()),
+                                "seeds": n_seed,
+                            }
+                        )
+    data = pl.DataFrame(rows)
+    col = alt.Color(
+        "group:N", title="Metering group", scale=alt.Scale(range=["#306BFF", "#FF4901"])
+    )
+    x = alt.X(
+        "diff:Q", title="CRPS difference TH minus R1 (points of capacity; more negative is better)"
+    )
+    y = alt.Y("month:N", title=None, sort=list(score.MONTHS))
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#555").encode(x="x:Q")
+    panels = []
+    for panel in ("Cold nights", "All rows"):
+        sub = data.filter(pl.col("panel") == panel)
+        fits = alt.Chart(sub.filter(pl.col("kind") == "fit")).mark_point(filled=True, size=14, opacity=0.4).encode(x=x, y=y, color=col, yOffset="group:N")  # fmt: skip
+        means = alt.Chart(sub.filter(pl.col("kind") == "month")).mark_point(filled=True, size=90, stroke="black", strokeWidth=0.6).encode(x=x, y=y, color=col, yOffset="group:N")  # fmt: skip
+        panels.append((fits + means + zero).properties(width=WIDTH - 120, height=230, title=panel))
+    chart = alt.vconcat(*panels).resolve_scale(x="shared").properties(title=["Paired CRPS difference by refit month, days 1 to 10. Large dot: mean over the month's seeds.", "Small dot: one fit. Zero: same CRPS as R1. Refits from 2026-04 have 3 seeds, earlier refits 9."])  # fmt: skip
+    save(chart=chart, name="months.svg")
+
+
+def correlation_figure() -> None:
+    """Draw the correlation between each TH column and its THP placebo column."""
+    table = pl.read_csv(ROOT / "scores" / "th_thp_correlation.csv")
+    long = table.unpivot(index="column", variable_name="source", value_name="correlation").with_columns(
+        source=pl.col("source").replace({"correlation_stage1": "Stage 1 rows", "correlation_ens": "Ensemble rows"})
+    )  # fmt: skip
+    order = table.sort("correlation_ens", descending=True)["column"].to_list()
+    chart = (
+        alt.Chart(long)
+        .mark_point(filled=True, size=70)
+        .encode(x=alt.X("correlation:Q", title="Correlation of the TH column with the same THP column", scale=alt.Scale(domain=[-0.2, 1.0])), y=alt.Y("column:N", sort=order, title=None), color=alt.Color("source:N", title="Rows", scale=alt.Scale(range=["#306BFF", "#FF4901"])), yOffset="source:N")
+        .properties(width=WIDTH - 220, height=330, title=["Each column of the temperature-history inputs (TH) against its placebo (THP),", "whose values come from another day. 1 means the placebo carries the same values."])
+    )  # fmt: skip
+    save(chart=chart, name="placebo_correlation.svg")
+
+
 def main() -> None:
     """Draw every figure whose inputs exist."""
     assert os.environ.get("DATA_PATH_INTERNAL"), "set DATA_PATH_INTERNAL"
     ctx = score.make_context()
-    for step in (readings_figure, loss_figure):
+    for step in (
+        readings_figure,
+        lambda: readings_figure(replicate=True),
+        loss_figure,
+        month_figure,
+        correlation_figure,
+    ):
         try:
             step()
         except (FileNotFoundError, ValueError, IndexError) as error:
-            print(step.__name__, "skipped:", error)
+            print(getattr(step, "__name__", "step"), "skipped:", error)
     for step in (cold_spell_figures, long_range_figure):
         try:
             step(ctx=ctx)
         except FileNotFoundError as error:
-            print(step.__name__, "skipped:", error)
+            print(getattr(step, "__name__", "step"), "skipped:", error)
     _ = (np, arms_table)
 
 

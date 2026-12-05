@@ -7,7 +7,7 @@ title: >-
 theme: demand-inputs
 also_relevant_to:
   - production-reference-and-best-guess
-status: planned
+status: done
 kind: change
 protocol: demand-v2
 size: >-
@@ -20,7 +20,7 @@ size: >-
   the plan fixes one and names the others. (3) It patches code of experiments 735 part 2, 677, 574,
   569, and 437, whose callers cannot be named without searching. (4) It touches no serving path or
   degradation rule here; a win would need a production serving change, which stops at the
-  maintainer. Reviews are listed under "Review gates".
+  maintainer. Reviews are listed in the Method section.
 hypothesis: >-
   The Primary substation demand neural network v1 (the step-5 neural network of experiment 677 with
   the two previous-day CAMS columns set to zero, experiment 704's arm B) reads the temperature
@@ -100,35 +100,485 @@ metric: >-
   median minus the mean forecast, and a smoothness measure, by demand-v2 lead band (days 1 to 10
   headline), group, Primary, cold nights, winter, cold-snap onset, long cold snaps, unusually cold
   days, and the load-shift scenarios; avoidable-curtailment cost at the six signed-MW Primaries.
+verdict: inconclusive
+best_arm: >-
+  None. No reading met the gain conditions. The closest is C1 at the six signed-MW Primaries, TH
+  minus R1 on cold nights, -0.098 points of capacity (99.17% interval -0.279 to +0.097; 7 refit
+  months, 51 fits), a hint that did not replicate in winter 2024-25 (+0.007).
+headline: >-
+  Sixteen new inputs describing the last days of temperature did not lower the continuous ranked
+  probability score (CRPS) of the Primary substation demand neural network on cold nights in a way
+  these data can show. On cold nights at the six signed-MW Primaries the change is -0.098 points of
+  capacity (99.17% interval -0.279 to +0.097), and at the eight MVA-only Primaries it is -0.013
+  (-0.165 to +0.170), where a negative number is better. The same inputs taken from another day
+  (the placebo) moved the score by -0.010 and +0.045. Over all rows TH scored worse than the control
+  R1 by +0.023 at the six (-0.073 to +0.112) and +0.054 at the eight (-0.014 to +0.140), and the
+  winter 2024-25 replicate gave +0.007 and +0.056 on cold nights. No planned interval excludes
+  zero, so the verdict is `inconclusive` by rule 6. The realised minimum detectable effect on cold
+  nights was about 0.25 points at the six and 0.22 at the eight, against 0.11 to 0.13 planned, so a
+  true gain of 0.05 to 0.10 is not ruled out.
+lessons: >-
+  The experiment cannot say whether temperature-history inputs help on cold nights, because the 8
+  refit months hold one cold spell and the 99.17% intervals are 0.33 to 0.38 points wide against a
+  predicted effect of 0.02 to 0.10. Two further findings narrow the search. First, the hint at the
+  six signed-MW Primaries (-0.098) did not replicate in winter 2024-25 (+0.007), and the placebo
+  (the same 16 columns from another day) kept a correlation of 0.63 to 0.91 with the real columns on
+  11 of the 16 columns, so the comparison of TH with THP tests only the part of the signal that is
+  specific to the day. Second, TH scored worse than R1 on all rows at both groups (+0.023 and
+  +0.054, +0.039 and +0.063 when each refit month is weighted by its rows alone), with the deficit
+  concentrated in the refits 2025-11 and 2026-04. Stage 1 validation loss was lower with the real
+  columns in all 54 fits (0.2011 against 0.2160 for R1 and 0.2088 for the placebo), so the encoder
+  learns from the columns on reanalysis temperatures and does not keep the gain once it is
+  fine-tuned on forecast temperatures. The candidate explanations, a shift between the analysis
+  proxy and ERA5 in `t_anom` and the season columns, and season columns that are unusual early in a
+  season, are untested. The cold nights of the six signed-MW Primaries are badly calibrated in all
+  three arms (8.6% of actuals below the forecast q01, q05-to-q95 coverage 0.68 against 0.90
+  nominal, median 1.3 points low), a larger problem than any input tested here.
+take_home_message: >-
+  Giving the Primary substation demand forecast 16 extra inputs about the last days of temperature
+  did not make it more accurate in a way the data can show. On cold nights at the six substations
+  metered in signed megawatts the error fell by 0.10 points of capacity (a point is 1% of a
+  substation's capacity) with an interval from -0.28 to +0.10, the hint did not repeat in winter
+  2024-25, and over all rows the error rose by 0.02 to 0.05. Seeing a gain of 0.05 to 0.10 would
+  take about 4 times as many winters or seeds, so the next test should use a cheaper design, such
+  as giving the inputs to the fine-tuning stage only, or fix the badly calibrated cold nights first.
+advice:
+  - >-
+    Plan a cold-night test of an input for at least 4 times as many winters or seeds as 8 refit
+    months with 3 to 9 seeds, because the realised minimum detectable effect was about 0.25 points
+    at the six signed-MW Primaries and 0.22 at the eight MVA-only Primaries against the planned 0.11
+    to 0.13 (Verdict, "What the data could and could not show").
+  - >-
+    Read the all-rows reading before the cold-night reading for a bundle of temperature inputs,
+    because TH scored worse than the control R1 on all rows at both groups (+0.023 and +0.054
+    points, and +0.039 and +0.063 with each refit month weighted by its rows alone) with the deficit
+    in the refits 2025-11 and 2026-04 (Verdict, no-harm reading; months figure).
+  - >-
+    Replicate a cold-night hint on a second winter before building on it, because the C1 estimate of
+    -0.098 at the six signed-MW Primaries was +0.007 in winter 2024-25 (Verdict, replicate).
+  - >-
+    Use a placebo that breaks the correlation with the real columns, or state that the contrast of
+    the real arm with its placebo tests only the day-specific part of the signal, because the
+    shuffled-day placebo kept a correlation of 0.63 to 0.91 with TH on 11 of the 16 columns (C2;
+    placebo correlation figure).
+  - >-
+    Test a fix of the cold-night calibration at the six signed-MW Primaries before testing another
+    cold-night input, because all three arms put 8.6% of cold-night actuals below q01 and cover only
+    0.68 between q05 and q95 (Checks, calibration item).
+  - >-
+    Treat cold-snap onset and long-cold-snap readings as anecdotes unless the scored months hold
+    more than one spell, because the cold days of these 8 months lie in the single January 2026
+    spell (Checks, descriptive slices).
+  - >-
+    Do not port temperature-history inputs to production on this evidence, because the port needs a
+    serving change (store the proxy temperature for about 10 months and ship the climatology) and no
+    reading here shows a gain (Method, "What production would have to compute").
+production_status: not-for-production
+adopted_in: none
 ---
 
-**We ask whether the demand forecast for the 16 Primary substations gets better on cold nights and
-in winter when its neural network is told more about the recent temperature history.** The neural
-network in production (Primary substation demand neural network v1) reads the forecast temperature
-at each half-hour, the average temperature over the 3, 6, and 24 hours before it, the changes over 3
-and 6 hours, the minimum and maximum of the local day, and the number of days since the 24-hour mean
-last exceeded 5 degrees C (up to 10 days back). Its input columns carry no measure of whether the
-coming night is cold for the time of year, no average over more than 24 hours, and no measure of how
-cold the season has been so far. We hypothesise that buildings take hours to days to cool, and that
-people switch their heating on late in the first cold spell, so that a forecast given the longer
-history could follow demand better. We add 16 columns that describe the history, train the neural
-network with them from the first training stage on 6 winters of past weather, and compare it with
-the same neural network without them and with a copy whose new columns come from a randomly chosen
-other day.
+**The 16 new inputs about the last days of temperature did not make the Primary substation demand
+forecast more accurate in a way these data can show, and they may have made it slightly worse over
+all rows.** On cold nights at the six substations metered in signed megawatts, the error fell by 0.10
+points of capacity (a point is 1% of a substation's capacity), but the interval runs from -0.28 to
++0.10, and the same comparison in winter 2024-25 gave +0.01. Over all rows the error rose by 0.02
+points at the six and 0.05 points at the eight substations metered in megavolt-amperes. The
+experiment could have seen a gain only if it was at least 0.22 to 0.25 points, so a true gain of
+0.05 to 0.10 is not ruled out. A test that could see such a gain would need about 4 times as many
+winters or seeds, if the interval narrows with the square root of the data. The next test should be
+cheaper, for example giving the inputs to the fine-tuning stage only, or should first repair the cold
+nights of the six signed-MW substations, whose forecast bands are too narrow in every arm. The
+verdict is `inconclusive`.
 
-## Earlier work on the idea
+**We asked whether the forecast of the power drawn at 16 Primary substations in Lincolnshire, up to
+14 days ahead, becomes more accurate on cold nights and in winter when the neural network that makes
+it is also told how cold the last days and weeks have been.** The neural network in production
+(Primary substation demand neural network v1) already reads the forecast temperature, its averages
+over the last 3, 6, and 24 hours, and the days since the last mild day. We added 16 inputs that
+describe the temperature over the previous 3 to 28 days, how cold the night is for the time of year,
+and how cold the season has been so far. We retrained the neural network 162 times (8 monthly
+refits, 3 variants, 3 to 9 random seeds), and scored 14-day forecasts from 12:00 each day, from
+November 2025 to June 2026, against the measured power. A variant with the inputs (TH) was compared
+with the same neural network without them (R1) and with a copy whose new inputs came from another,
+randomly chosen day (THP, the placebo). The error measure is the continuous ranked probability score
+(CRPS) of the 11-quantile forecast, in points of capacity, where a lower score is better. We repeated
+the comparison on winter 2024-25 (36 more fits) as a descriptive check.
+
+## Verdict
+
+**The verdict is `inconclusive`, by the sixth rule of the pre-registered decision rule (front matter,
+`decision_rule`): no planned reading has an interval wholly below zero, and none has one wholly
+above zero.** No post hoc reading changes that verdict. The rows are days 1 to 10 of the forecasts
+from 12:00 each day, with valid times before 2026-07-01, pooled over the seeds of each refit month.
+C1, C2, and C3 are the three readings of the family, each read at 99.17% (95% with a Bonferroni
+correction for 6 readings) with a two-level bootstrap over refit months, seeds, and 7-day blocks of
+valid dates (20,000 draws). The placebo and no-harm readings are read at 95%. A negative number
+favours the first arm named. The cold-night claim fails at both groups, because no interval lies
+wholly below zero.
+
+| Reading (arm minus reference, rows) | Six signed-MW Primaries | Eight MVA-only Primaries |
+|---|---|---|
+| C1: TH minus R1, cold nights | -0.098 [-0.279, +0.097] | -0.013 [-0.165, +0.170] |
+| C2: TH minus THP, cold nights | -0.089 [-0.349, +0.134] | -0.058 [-0.176, +0.125] |
+| C3: TH minus R1, December to February | -0.056 [-0.210, +0.111] | +0.014 [-0.080, +0.176] |
+| Placebo: THP minus R1, cold nights (95%) | -0.010 [-0.108, +0.105] | +0.045 [-0.045, +0.134] |
+| No harm: TH minus R1, all rows (95%) | +0.023 [-0.073, +0.112] | +0.054 [-0.014, +0.140] |
+| Rows, C1 (cold nights) | 390,840 in 60 dates | 420,330 in 53 dates |
+| Refit months and fits negative, C1 | 4 of 7 months, 30 of 51 fits | 2 of 7 months, 25 of 51 fits |
+
+**C1 at the six signed-MW Primaries is negative at every lead day from 1 to 10 and in all six
+leave-one-out readings, and it is the only reading that points the predicted way.** The estimate
+runs from -0.05 to -0.14 across the lead days. Leaving out one of the six Primaries gives -0.038 to
+-0.134, and the mean absolute error of the median forecast moves the same way (-0.111; Checks). The
+estimate is still within the sampling noise of the bootstrap, because 3 of the 7 refit months and 21
+of the 51 fits are positive. At the eight MVA-only Primaries C1 has no consistent direction: it is
+positive at lead days 1 to 4 and negative from day 5 on.
+
+**The inputs scored worse than the control on all rows, and the weighting of the refit months does
+not explain that.** The scorer pools every fit's sums, so a refit month with 9 seeds counts three
+times as heavily as a month with 3 seeds. `e00752_weighting.py` reads the stored cells again with each
+refit month weighted by its rows alone. Printed output of that script:
+
+| Reading (TH minus R1) | Group | Seed-count pooling (the scorer) | Each month weighted by its rows |
+|---|---|---|---|
+| C1, cold nights | six signed-MW | -0.0983 | -0.0926 |
+| C1, cold nights | eight MVA-only | -0.0129 | -0.0117 |
+| C3, December to February | six signed-MW | -0.0559 | -0.0559 |
+| C3, December to February | eight MVA-only | +0.0143 | +0.0143 |
+| No harm, all rows | six signed-MW | +0.0226 | +0.0394 |
+| No harm, all rows | eight MVA-only | +0.0541 | +0.0627 |
+
+C3 has the same value under both weightings, because all four of its refit months have 9 seeds.
+The no-harm deficit is larger when each month counts by its rows alone, +0.039 and +0.063.
+The deficit sits in the refits 2025-11 (+0.127 at the six and +0.195 at the eight) and 2026-04
+(+0.171 and +0.150), and January 2026 is the one month in which TH is better at both groups
+(-0.175 and -0.011), as the months figure shows. The all-rows interval includes zero at both groups,
+so the experiment shows neither harm nor its absence.
+
+**The predictions fared as follows.** The prediction was written before any fit. P1 to P6 are in the
+front matter.
+
+| Prediction | Predicted | Observed | Met |
+|---|---|---|---|
+| P1: C1 at the six; at the eight | -0.02 to -0.10; -0.03 to -0.10 | -0.098; -0.013 | Six yes; eight no (smaller) |
+| P2: C2 at both groups | -0.02 to -0.08 | -0.089; -0.058 | Eight yes; six no (larger) |
+| P3: C3 at both groups | 0.00 to -0.04 | -0.056; +0.014 | No at both |
+| P4: no harm, all rows | -0.02 to +0.02 | +0.023; +0.054 | No at both |
+| P5: placebo on cold nights | -0.04 to +0.04 | -0.010; +0.045 | Six yes; eight just outside |
+| P6: replay gate reproduces experiment 704 | within 1e-5 of capacity | worst 7.9e-06, passed | Yes |
+
+**What the data could and could not show.** The plan put the minimum detectable effect (80% power)
+on cold nights at 0.11 to 0.13 points. For the realised data, the 99.17% interval half-widths on C1
+are 0.188 at the six and 0.167 at the eight. Their minimum detectable effects are 0.25 and 0.22
+points (1.32 times the half-width, which is 2.64 + 0.84 standard errors where one standard error is
+the half-width divided by 2.64). The realised values are about twice the planned values, so a gain
+of 0.05 to 0.10 points is not ruled out. The interval of the no-harm reading at the eight
+(-0.014 to +0.140) shows that the experiment also could not rule out a loss of 0.14 points over all
+rows. Each of the 8 refit months and 7 months with cold nights counts as one cluster in the
+bootstrap, so the intervals rest on few clusters, and the January 2026 spell supplies most of the
+cold-snap rows.
+
+**The replicate on winter 2024-25 does not repeat the cold-night hint at the six signed-MW
+Primaries.** The replicate refits the three variants at the refits 2024-12 to 2025-03 (3 seeds each,
+36 fits) and reads the contrasts at 95% as descriptive numbers, outside the verdict. C1 is +0.007
+[-0.166, +0.200] at the six (4 months, 12 fits) and +0.056 [-0.313, +0.286] at the eight. The no-harm
+reading is +0.060 [-0.067, +0.180] at the six and +0.072 [-0.099, +0.219] at the eight, which again
+is worse than the control, with intervals that include zero. C2 is +0.030 and -0.018, C3 is +0.013
+and +0.012, and the placebo is -0.023 and +0.074. The replicate used a patched scoring function
+(Method, measurement), and its rows hold no `substation_zero` drops (Checks).
+
+**What to try next.** The result narrows the search in three ways. The all-rows deficit makes a
+second 16-column bundle through every training stage a poor bet. The failed replication makes the
+hint at the six a weak lead. The calibration of the six signed-MW Primaries on cold nights is the
+larger fault. Three designs are open. The first gives the inputs to the fine-tuning stage only,
+which costs one stage rather than three, but experiment 735 part 1 found that a mixer-only input
+learned from the ENS rows alone could not show its effect, so the design needs more winters of ENS
+rows first. The second keeps the full design and adds winters or seeds, about 4 times as many to
+bring the minimum detectable effect from about 0.25 to about 0.12 points. The third repairs the
+calibration of the cold-night forecast before any new input is tested. Adding more seeds alone is
+worth it only if a cheaper design makes the fits cheaper, because the month-level noise does not
+fall with seeds.
+
+## Figures
+
+![The family readings with their intervals](readings.svg)
+
+![TH minus R1 in each refit month, on cold nights and on all rows](months.svg)
+
+![Day-ahead forecasts of R1, TH, and THP at 6 Primaries over the January 2026 cold spell](cold_spell_day_ahead.svg)
+
+![Day-5 forecasts of R1, TH, and THP at the same 6 Primaries](cold_spell_day_5.svg)
+
+![The 14-day forecast of one signed-MW Primary from a winter and a summer origin](winter_summer_14_day.svg)
+
+![Training and validation loss against epoch for the three arms, and the stage 1 loss of every fit](loss_curves.svg)
+
+![Correlation between each TH column and its placebo column](placebo_correlation.svg)
+
+![The family readings in the winter 2024-25 replicate](replicate.svg)
+
+The cold-spell figures show Primaries D5, D10, D11 (signed-MW) and D2, D4, D8 (MVA-only), chosen to
+show both metering groups and the one Primary, D8, whose actual power jumps between levels in the figure.
+The forecasts are from refit 2026-01, seed 0, from the lead day named in each title. The 14-day
+figure shows D5 from the 12:00 origins of 12 January 2026 and 10 June 2026. The loss figure shows
+refit 2026-01 and seed 0 for stage 3, and every fit for stage 1. In stage 3, the validation loss is
+lowest at epoch 1 for all three arms, the stored epoch is 1 in 45 of 54 TH fits (36 of 54 for R1 and
+37 of 54 for THP), and the validation loss rises while the training loss also rises slowly. The
+months figure shows the large dot as the mean over a month's seeds and each small dot as one fit.
+The bands widen with the lead time in the 14-day figure.
+
+## Checks
+
+- **Median forecast minus mean forecast, per Primary.** The mean forecast is the midpoint-rule mean
+  of the 11 quantiles. The median is below the mean for 15 of the 16 Primaries in R1, in points of
+  capacity, and TH moves the median toward the mean at 14 of 16 Primaries (equal at D11, farther
+  at D16). The gap at the six signed-MW Primaries on cold nights is the same sign as the signed error
+  of the median (-1.36 for R1, -1.26 for TH, -1.27 for THP).
+
+| Primary | R1 | TH | THP | Primary | R1 | TH | THP |
+|---|---|---|---|---|---|---|---|
+| D2 | -0.165 | -0.129 | -0.169 | D12 | -1.657 | -1.601 | -1.655 |
+| D3 | -0.077 | -0.065 | -0.083 | D14 | -0.084 | -0.058 | -0.078 |
+| D4 | -0.157 | -0.123 | -0.140 | D15 | -5.648 | -5.277 | -5.645 |
+| D5 | -0.248 | -0.205 | -0.231 | D16 | -0.172 | -0.190 | -0.186 |
+| D8 | -1.028 | -0.657 | -1.087 | D18 | -0.026 | +0.022 | +0.003 |
+| D9 | -0.163 | -0.146 | -0.160 | D19 | -0.246 | -0.197 | -0.236 |
+| D10 | -0.526 | -0.443 | -0.544 | D21 | -0.074 | -0.058 | -0.084 |
+| D11 | -0.085 | -0.085 | -0.099 | D22 | -0.086 | -0.048 | -0.094 |
+
+- **Error of the median beside every CRPS contrast.** The mean absolute error of the median forecast
+  (the normalised error of the family protocol, in points of capacity) moves in the same direction
+  as the CRPS in all six readings, so trigger 3 did not fire. TH minus R1: C1 -0.112 at the six
+  (interval -0.277 to +0.082 at 95%) and -0.039 at the eight; C3 -0.106 and +0.052; no harm +0.027
+  and +0.119. The slices hold 4,649,910 rows (six) and 6,206,076 rows (eight) over all rows. The
+  research default's absolute score against BG2, `manual_heuristic`, and `climatology` was not
+  scored here, so the page gives no such comparison. Days 1 to 10 are the headline, and the stored
+  scores at every lead day to 14 are in `scores/metrics_by_group_slice.csv`. The table below gives
+  CRPS then mean absolute error of the median, in points of capacity.
+
+| Arm | Group | All rows | Cold nights | December to February |
+|---|---|---|---|---|
+| R1 | six signed-MW | 3.386 / 5.781 | 4.883 / 7.159 | 3.903 / 6.429 |
+| TH | six signed-MW | 3.409 / 5.808 | 4.785 / 7.048 | 3.847 / 6.322 |
+| THP | six signed-MW | 3.377 / 5.770 | 4.874 / 7.156 | 3.879 / 6.396 |
+| R1 | eight MVA-only | 3.647 / 6.590 | 3.329 / 5.777 | 3.569 / 6.452 |
+| TH | eight MVA-only | 3.701 / 6.710 | 3.316 / 5.738 | 3.584 / 6.504 |
+| THP | eight MVA-only | 3.647 / 6.578 | 3.373 / 5.824 | 3.575 / 6.445 |
+
+- **Which audit triggers fired.** The Opus results audit re-derived the readings from the stored
+  forecasts (its report is private, in the briefs folder of the data folder), and it found that
+  trigger 2, trigger 4, and trigger 5 fired. Trigger 1 (a control fails) did not fire, because the
+  placebo interval includes zero at both groups. Trigger 3 did not fire (previous item). Triggers 6
+  and 7 did not fire in the audit.
+
+    - **Trigger 2: a result contradicts its own prediction.** P4 missed at both groups (+0.023 and
+      +0.054 against -0.02 to +0.02). Two candidate explanations are untested: the shift between the
+      ERA5 temperature that stage 1 trains on and the analysis proxy of the later stages (in
+      `t_anom` and the season columns), and season columns that take unusual values early in a
+      heating season. The pre-fit diagnostic measured a mean proxy-minus-ERA5 bias of -0.11 to
+      -0.18 K in December to March with a standard deviation of 0.67 to 0.74 K, and it did not test
+      whether that shift explains the deficit. The triage is to record P4 as missed and leave the
+      cause open.
+
+    - **Trigger 4: leaving one Primary out flips a sign.** At the eight, C1 changes sign without D3
+      (+0.023) and without D12 (+0.006). The flip is immaterial, because the full C1 is -0.013 and
+      every interval includes zero. At the six, all six leave-one-out readings are negative (-0.038
+      to -0.134). The largest single contribution is D10, alone -0.351.
+
+    - **Trigger 5: a nested arm beats the arm that contains it.** R1 holds a subset of TH's inputs and
+      beats TH on all rows at both groups (+0.023 and +0.054). The triage is the same as for trigger
+      2: the cause is untested, and the all-rows interval includes zero.
+
+- **Calibration of the cold nights.** The six signed-MW Primaries are badly calibrated on cold
+  nights in all three arms. For R1, TH, and THP, the share of actuals below the forecast q01 is
+  0.086, 0.085, and 0.089 (nominal 0.01), the share below q99 is 0.876, 0.869, and 0.879 (nominal
+  0.99), and the share between q05 and q95 is 0.676, 0.662, and 0.672 (nominal 0.90). The median
+  is low by 1.36, 1.26, and 1.27 points. At the eight the shares below q01 are 0.011, 0.010, and
+  0.012, below q99 0.972, 0.967, and 0.968, and between q05 and q95 0.828, 0.827, and 0.820. The
+  pinball loss at q01 and q99 on cold nights at the six is 0.930 and 1.133 (R1), 0.890 and 1.101
+  (TH), and 0.979 and 1.062 (THP).
+- **The placebo shares most of the real columns.** The shuffled-day columns of THP keep a
+  correlation of 0.63 to 0.91 with the real TH columns on 11 of the 16 columns (the means, the
+  heating-degree sums, the weighted means, the 72-hour minimum, `season_cold_days`, and
+  `days_since_cold`), and near zero on the other 5 (`t_anom`, `t_anom_mean_24h`, `t_change_24h`,
+  `t_mean_24h_change`, `season_anom`). C2 therefore tests only the part of the signal that is
+  specific to the day.
+- **Descriptive slices rest on one cold spell.** The cold-snap onset, long cold snap, and cold-day
+  slices come from the single January 2026 spell (6 and 10 dates at the six, thin by the rule of
+  fewer than 20 dates), so they are anecdotes. TH minus R1 at the six is -0.116 [-0.640, +0.174] at
+  cold-snap onset and -0.039 [-0.209, +0.104] in long cold snaps, and at the eight +0.018
+  [-0.131, +0.271] and -0.001 [-0.102, +0.139]. The unusually cold days (a daily mean at least 3 K
+  below the climatology, 36 and 34 dates) give +0.006 and +0.050.
+- **The two weightings** of the refit months are in the Verdict. Both give a C1 hint at the six and a
+  larger all-rows deficit under row weighting.
+- **Few clusters.** The intervals rest on 7 or 8 refit months and one winter of cold nights. At the
+  six, the four refit months with a negative C1 are all 9-seed months, and both 3-seed months that
+  hold cold nights (2026-04 and 2026-05) are positive (months figure).
+- **Dropped half-hours.** The `substation_zero` rule drops 23 distinct half-hours, between 2025-11-10
+  and 2026-03-05, from the cleaned actuals of the primary months. The per-refit counts are 6, 11, 0,
+  11, 3, 0, 0, and 0 for the refits 2025-11 to 2026-06, which sum to 31, probably because the
+  forecasts of two refits reach a half-hour near a month boundary (inferred, not checked). The
+  replicate months show 0 because the ground-truth file that lists the drops starts on 2025-11-01,
+  so the replicate rows could not drop the flagged half-hours. Whether the replicate months hold
+  any `substation_zero` reading was not checked. `scores/row_counts.csv` lists the dropped and the
+  unscored half-hours of every fit.
+- **Curtailment cost.** The avoidable-curtailment cost at the six signed-MW Primaries, summed over
+  the Primaries and the 8 refit months and averaged over each month's seeds, is £67.9 million for
+  R1, £68.0 million for TH, and £66.6 million for THP. The three totals differ by 0.1% to 2%. The audit
+  noted that the scale of these totals looks large, and it was not checked here, so the numbers carry
+  no weight beyond the comparison between arms.
+- **Smoothness.** The mean absolute half-hour change of the median forecast is 2.027 (R1), 2.015
+  (TH), and 2.015 (THP) points of capacity, against 3.156 in the readings themselves. The excess
+  jump at the edges of ENS windows is 0.072 (R1), 0.057 (TH), and 0.057 (THP). The new inputs do
+  not make the forecast jumpier.
+- **Load-shift scenarios.** The experiment was not designed around load shifts. The four scenario
+  sets (all rows, outside events, inside events, 7 days after) are in `scores/scenarios.csv`. For TH
+  minus R1, every 95% interval includes zero except the rows outside events at the six signed-MW
+  Primaries (+0.108, 0.017 to 0.224), which matches the all-rows deficit. The verified-transfer set
+  has no rows at the eight MVA-only Primaries. Logs of load shifts may miss events, so the
+  slices undercount.
+- **Leakage and replay gate.** The leakage test passed on 10,000 rows of the ENS stages and 10,000
+  rows of stage 1, with no non-finite values. The replay gate passed: R1 on network v1's own window
+  reproduced experiment 704's stored forecast to a worst difference of 7.9e-06 of capacity, against
+  the tolerance of 1e-5. The inputs read at a valid time carry only what was known at the forecast
+  origin: the analysis proxy before the origin and the run's own forecast after it.
+- **Synthetic data.** The experiment simulates no data, so it shows no synthetic world gallery.
+  Every figure shows Primary substations, never a generator.
+
+## Method
+
+### Architecture
+
+- **The network is Primary substation demand neural network v1, the step-5 neural network of
+  [experiment 677](../00677-building-up-the-candidate-demand-network-one-component-at-a-time/result.md)
+  with the two previous-day CAMS columns set to zero** (the `drop` arm of [experiment
+  704](../00704-cams-free-inference-for-the-primaries-step-5-network/result.md)). It has a weather
+  encoder, a date-time encoder, a lag encoder, an 8-number embedding per Primary, and a mixer that
+  outputs 11 quantiles (0.01, 0.05, 0.10, 0.25, 0.40, 0.50, 0.60, 0.75, 0.90, 0.95, and 0.99) for each
+  half-hour of a 14-day horizon.
+- **The weather encoder of R1 reads 7 ensemble-mean columns, 7 spread columns, and 14 B1 columns.**
+  Eight B1 columns describe temperature (the means over the last 3, 6, and 24 hours, the changes
+  over 3 and 6 hours, the minimum and maximum of the local day, and `t_cold_snap_days`, the days
+  since the 24-hour mean last exceeded 5 degrees C, capped at 10). The other 6 describe sunshine,
+  and 2 of those are the CAMS columns at zero.
+- **TH adds 16 columns to the weather encoder, all built from one half-hourly temperature series
+  `h`.** `t_anom` is `h` minus the climatology, `t_anom_mean_24h` its 24-hour mean, `t_mean_3d` and
+  `t_mean_7d` the 72-hour and 168-hour means, `hdd_3d` and `hdd_7d` the heating-degree sums
+  `max(15.5 - h, 0)` over 72 and 168 hours, `ewma_6h`, `ewma_1d`, `ewma_3d`, and `ewma_7d` the
+  exponentially weighted means with half-lives of 6, 24, 72, and 168 hours over 28 days,
+  `t_min_72h` the minimum over 72 hours, `t_change_24h` and `t_mean_24h_change` the day-on-day
+  changes, `season_anom` the mean anomaly since 1 September, `season_cold_days` the count of
+  completed local days since 1 September with a daily mean at or below 3 degrees C (capped at 30),
+  and `days_since_cold` the days since the last such day (capped at 60). Each fold standardises the
+  16 columns with the mean and standard deviation of its stage 1 rows.
+- **The climatology is the mean ERA5 2 m temperature by Primary, calendar month, and half-hour over
+  2019-09-01 to 2024-03-31.** It is built once, frozen, and read by every fold, stage, and arm. It
+  ends before every row of stages 2 and 3 and before every scored month.
+- **THP has the same 16 columns taken from a donor day, as a shuffled-day placebo.** Each local day
+  takes a donor day from the same calendar month in a different season-year (or, where none exists,
+  at least 14 days away), by a rule seeded 752, in all three stages.
+- **The source of `h` differs by stage, and the look-ahead rule keeps every forecast to what was
+  known at the origin.** Stage 1 reads ERA5 at every half-hour. Stages 2 and 3 and the scoring read
+  the analysis proxy before the origin (the ensemble mean of the freshest run published by the
+  origin that covers the half-hour) and the run's own forecast after it. ERA5 reaches the forecast
+  about 5 days late, so no ENS-stage or scored row reads it. A trailing window of W hours at lead L
+  hours holds max(W - L, 0) hours of proxy and min(W, L) hours of forecast. A leakage test passed
+  before any fit.
+- **The encoders are frozen in stages 2 and 3.** The three arms of one seed share the initial
+  weights of every original input, and the first-layer weights of the 16 new columns come from one
+  generator seeded 752, shared by TH and THP. Every arm trains its own stage 1.
+
+### Training regime
+
+- **Stage 1 pre-trains the encoders on ERA5 and CAMS pseudo-runs from 2019-09-17 to the refit.**
+  Stage 2 trains the mixer on ECMWF ensemble (ENS) runs with the encoders frozen. Stage 3 fine-tunes
+  with 90-day recency weights and injected load shifts, as in [experiment
+  731](../00731-step-5-recency-and-injection-ablations-monthly-refits/result.md). The optimiser is
+  AdamW with the constants of `e00510_common.py` ([experiment
+  510](../00510-lagless-demand-network-weekly-finetune-and-recency-weights/result.md): learning rate
+  5e-4 and weight decay 1e-3 in pre-training, at most 60 epochs, patience 8). The stored model of a
+  stage is the epoch with the lowest validation loss.
+- **The ENS window is longer than network v1's 730 days for the refits 2025-11 to 2026-02.** It starts
+  on 2023-09-01 for those four refits and is filled from [experiment
+  707](../00707-ens-backfill-pretraining-gain-against-ens-history-length/result.md)'s back-fill of
+  the ENS archive, which adds winter 2023-24. The refits 2026-03 to 2026-06 keep the 730-day window,
+  and the replicate refits use the 730 days before the refit. Every arm shares the window, so R1 is
+  not a replay of network v1. The replay gate trains R1 once on network v1's own window and inputs at
+  2026-02, seed 0, and compares it with experiment 704's stored forecast.
+- **There are 8 monthly refits (2025-11 to 2026-06), 3 arms, and 9 seeds at 2025-11 to 2026-03 and 3
+  seeds at 2026-04 to 2026-06, which makes 162 fits.** The replicate adds 4 refits (2024-12 to
+  2025-03), 3 arms, and 3 seeds, which makes 36 fits. Each fit stores its weights and its loss
+  history. Training and scoring drop the half-hours that the `substation_zero` rule flags, and cut
+  D15 and D18 before 2025-03-01.
+- **The experiment used 11.46 GPU-process-hours.** The time log
+  (`logs/phase_times.csv`) sums to 11.06 hours on the GPU (pre-training 6.55, stage 2 2.18, stage 3
+  1.50, and the prediction pass 0.84), the replay gate to 0.09, and the smoke test to 0.31. The plan's
+  estimate was 12.0 hours. The GPU jobs ran from 2026-12-04 18:55 UTC to 2026-12-05 01:20 UTC (6.4
+  hours of wall time), two at a time. The scoring phase took 0.08 CPU hours and the figures phase
+  0.03.
+- **Two limits changed during the run, and neither changes a score.** On 2026-12-04 the manager
+  raised the launcher's guard on other agents' GPU processes from 2 to 5, because the GPU held 4
+  processes using 7 GB of 49 GB. The manager and the maintainer raised the GPU-hours stop line from
+  13.0 to 16.0 on the same day, because the primary fits and the replicate projected to about 12.5
+  hours on a shared GPU. The run never reached 13.0.
+
+### Measurement
+
+- **The rows are the daily 12:00 UTC origins of `backtest_year_2025_11_to_2026_10_daily_12utc` at the
+  Primaries, days 1 to 10 ahead (days 11 to 14 are stored), valid times before 2026-07-01.** Each
+  forecast is scored against the cleaned actual power, in points of capacity (1% of a Primary's
+  capacity). The six signed-MW Primaries are D5, D9, D10, D11, D14, and D16, which are metered in
+  megawatts and can export power. The eight MVA-only Primaries are D2, D3, D4, D8, D12, D19, D21,
+  and D22, which are metered in megavolt-amperes. D15 and D18 are scored but belong to neither group.
+- **Cold nights are the demand-v2 slice: the sun more than 5 degrees below the horizon and the ERA5
+  temperature at or below 3 degrees C.** Winter is a local valid date in December to February. A cold
+  snap is a run of at least 3 days with a daily ERA5 mean at or below 3 degrees C (a long snap: at
+  least 5 days), and an unusually cold day is at least 3 K below the climatology.
+- **The change acts inside three fitted stages (tier 2), and the control R1 is network v1 re-run
+  through this code, not a version of a research default.** The scored lead range is days 1 to 10,
+  the range NGED cares about, and days 11 to 14 are stored but not read.
+- **The metrics are the CRPS of the 11 quantiles (twice the mean pinball loss), the mean absolute
+  error of the median, the signed error of the median, pinball loss and coverage at q01, q05, q95,
+  and q99, the median minus the forecast mean, a smoothness measure, a window-edge step statistic,
+  and the avoidable-curtailment cost at the six signed-MW Primaries.** The baselines are R1 (the
+  control) and THP (the placebo). No climatology, BG2, or `manual_heuristic` row was scored.
+- **The intervals come from a two-level bootstrap with 20,000 draws.** Each draw samples refit
+  months with replacement, then the seeds of each drawn month, then 7-day blocks of valid dates
+  (the same blocks for every seed). The reading is the pooled ratio of sums. The family is C1, C2,
+  and C3 at two groups (6 readings, 99.17%). The no-harm and placebo readings are read at 95%.
+- **A reading is a gain when its interval lies wholly below zero, its estimate is at most -0.02, and
+  the difference is negative in at least two thirds of the refit months that hold the slice and of
+  the fits.** The verdict follows six rules in order, written in the front matter before any fit.
+  The cold-night claim at a group needs C1 and C2 to be gains, the no-harm condition to hold, and the
+  placebo not to fail.
+- **The replicate scoring uses a patched function.** `contract_from_fit` in `e00752_score.py` first
+  calls experiment 667's `contract_rows`. When that function's assertion fails, as it did for the
+  replicate months, the scorer runs a copy of the function that drops the origins lacking a full
+  14-day horizon and accepts 14 or more Primaries instead of 16. The replicate months come from
+  experiment 707's back-fill, whose runs are incomplete around a missing run. The primary months
+  pass the assertion and never reach the copy. The number of dropped origins was printed by the
+  scoring run and is not recorded here.
+- **Reviews.** A code review and a second review of the fixes ran before the first fit (two commits
+  of fixes), and the Opus results audit ran after the scores. The review of this write-up and its
+  prose review were not complete when it was written. The figures script was edited after its review
+  (a training-loss line and stored-epoch marker, a wider label area, and three new figures), and
+  `e00752_weighting.py` is new, so neither has had a review. `ruff format` reformatted
+  `e00752_phases.py` (one comment wrapped onto its own lines, no change of behaviour) so that the
+  CI format check passes, and `e00752_hashes.txt` records the hashes of the edited scripts.
+
+### Earlier work on the idea
 
 **Trailing temperature windows have helped other demand neural networks on cold nights by about
-0.1 points of capacity, but none of the experiments in the table has shown them to help the neural
-network that neural network v1 grew from.** The table lists the experiments that tested temperature
-history in a demand model, in id order.
+0.1 points of capacity, but none of the experiments in the table showed them to help the neural
+network that network v1 grew from.** The table lists the experiments that tested temperature
+history in a demand model, in id order. Experiments 192 and 419 tested other ideas and are not listed.
 
 | Experiment | What it tested | Verdict |
 |---|---|---|
 | [94](../00094-explicit-heating-offset-primary-demand/result.md) | An explicit heating term in XGBoost | small gain (-0.143 in cold hours) |
 | [279](../00279-dp-heating-curve-monotone-lagged-temperature-and-wind/result.md) | Lagged temperatures in the convex demand model | not supported |
 | [437](../00437-neural-demand-thermal-lag-solar-gain-and-tariff-feature-bundles/result.md) | The thermal-lag bundle (now in network v1's 14 B1 columns) | not supported |
-| [441](../00441-difficult-row-rescore-of-the-neural-demand-input-bundles/result.md) | 437's bundles on cold nights | inconclusive (MDE 0.12 to 0.26) |
+| [441](../00441-difficult-row-rescore-of-the-neural-demand-input-bundles/result.md) | Experiment 437's bundles on cold nights | inconclusive (MDE 0.12 to 0.26) |
 | [442](../00442-thermal-lag-cold-night-test-on-six-winter-folds/result.md) | Thermal lag on six winter folds | not supported (-0.086, -0.014) |
 | [515](../00515-lagless-demand-network-trailing-weather-window-features/result.md) | 6, 24, and 72-hour means (W-T), lag-free network | inconclusive |
 | [516](../00516-lagless-demand-network-learned-weather-window-cnn/result.md) | A learned convolution over the weather window, lag-free neural network | not supported |
@@ -138,368 +588,54 @@ history in a demand model, in id order.
 | [553](../00553-lag-light-release-candidate-lag-dropout-with-trailing-temperature-windows/result.md) | Lag-light release candidate with lag dropout and W-T | partly supported |
 | [562](../00562-modular-lag-free-network-null-input-retry-with-placebos/result.md) | B1 against a shuffled-day placebo | not supported (-0.231 on cold nights at the six) |
 | [569](../00569-modular-network-inputs-through-matching-encoders-in-pretraining-and-fine-tuning-run-1/result.md) | B1 through the weather encoder in pre-training | not supported (one seed) |
-| [574](../00574-part-d-primaries-only-modular-recipe-lag-encoder-offset-and-add-one-arms/result.md) | W-T added to B1 (arm P6) | partly supported; P6 added nothing, and on cold winter nights at the eight MVA-only Primaries P6 was 0.106 worse than P5 |
+| [574](../00574-part-d-primaries-only-modular-recipe-lag-encoder-offset-and-add-one-arms/result.md) | W-T added to B1 (arm P6) | partly supported; P6 added nothing |
 | [622](../00622-bsp-gsp-lagged-against-lag-free-matched-d5-thermal-lag-rematch/result.md) | Thermal lag at the bulk and grid supply points | partly supported |
 
-**The stop rule for blind alleys counts two experiments on this idea now, not three.** Experiments
-279, 437, and 442 were three `not supported` results, so the rule fired after 442. Experiment 550's
-`supported` reset the count to zero, and 562 and 569 bring it to two. Experiments 516 (`not
-supported`), 548 (`partly supported`), and 553 (`partly supported`) leave the count unchanged.
-Experiments 419 (a row-weight half-life) and 192 (ensemble members through a heating term) test
-other ideas and are not counted. The maintainer asked for this experiment by name, so the rule's
-approval holds either way, and every Primary is scored with no screening arm, as the rule requires.
+### What production would have to compute
 
-## What network v1 already reads, and what is new
+**A win would ship as weights plus a feature definition, and it needs a serving change.** Production
+would have to keep each Primary's analysis-proxy temperature (the first day of each run) for up to
+about 10 months, back to the start of the heating season, where B1 needs 12 days. It would also ship
+the 16-by-12-by-48 climatology table and compute the 16 columns. No new data source is needed. No
+reading here shows a gain, so the experiment does not recommend the change.
 
-**Network v1's weather encoder reads 7 ensemble-mean weather columns, 7 spread columns, and 14 B1
-columns, of which 8 describe temperature.** The 8 temperature columns are the means over the last 3,
-6, and 24 hours (`t_mean_3h`, `t_mean_6h`, `t_mean_24h`), the changes over 3 and 6 hours, the
-minimum and maximum of the local day, and `t_cold_snap_days`, the days since the 24-hour mean last
-exceeded 5 degrees C, capped at 10. The other 6 B1 columns describe sunshine, and network v1 sets
-the 2 CAMS columns among them to zero. The production bundle of experiment 705 lists the same 14
-columns. Network v1 reads no W-T column.
+## Files
 
-**The new bundle, TH, adds 16 columns, all built from one half-hourly temperature series `h`.**
-Climatology `C` is the mean ERA5 2 m temperature by Primary, calendar month, and half-hour over
-2019-09-01 to 2024-03-31. It is built once, as a frozen table that every fold, stage, arm, and test
-reads. The table ends before every ENS-stage row and every scored month. Stage 1 rows from
-2019-09-17 to 2024-03-31 lie inside the table's window, so `C` is in-sample for stage 1. That is
-harmless, because `C` is a function of the date alone and ends before every row of stages 2 and 3
-and before every scored month.
-
-- `t_anom`: `h` at the valid time minus `C`, the signal for a night that is cold for the season.
-- `t_anom_mean_24h`: the mean of that anomaly over the last 24 hours.
-- `t_mean_3d` and `t_mean_7d`: the means over the last 72 and 168 hours.
-- `hdd_3d` and `hdd_7d`: heating-degree sums, `max(15.5 - h, 0)` summed over 72 and 168 hours,
-  in degree-days (15.5 degrees C is the heating base of experiment 437).
-- `ewma_6h`, `ewma_1d`, `ewma_3d`, and `ewma_7d`: exponentially weighted means with half-lives of
-  6, 24, 72, and 168 hours over the last 28 days, a simple model of a building's thermal mass.
-- `t_min_72h`: the minimum over the last 72 hours.
-- `t_change_24h` and `t_mean_24h_change`: `h` minus its value 24 hours earlier, and the 24-hour
-  mean minus the 24-hour mean a day earlier.
-- `season_anom`: the mean anomaly since 1 September of the current heating season.
-- `season_cold_days`: the count of completed local days since 1 September with a daily mean at or
-  below 3 degrees C, capped at 30, so that the first cold spell of a season reads 0.
-- `days_since_cold`: days since the last such day, capped at 60.
-
-**The length of the current cold run is already in network v1 as `t_cold_snap_days`, so TH does not
-add a second copy.** TH is one bundle, not one arm per feature family, because one well-powered
-contrast costs the whole GPU budget. A win is followed by a separate experiment that drops one
-family at a time.
-
-## Where each feature's values come from
-
-**Every stage computes the 16 columns with the same code and the same definitions, and only the
-source of `h` differs.** The new columns enter the weather encoder beside the B1 columns, through
-the route that experiment 574's P6 arm used for its 3 extra columns, in every call of the encoder.
-At a lag's own time the new slots read 0, the standardised mean, as the B1 slots do.
-
-| Stage | Rows | Source of `h` |
-|---|---|---|
-| 1, pre-training (encoders learn) | ERA5 and CAMS pseudo-runs from 2019-09-17 to the refit | ERA5 at every half-hour |
-| 2, mixer on ENS (encoders frozen) | ENS runs within the ENS window of the refit (next section but one) | Analysis proxy before the origin, the run's own forecast after |
-| 3, fine-tune (encoders frozen) | As stage 2, with recency weights and injected load shifts | As stage 2 |
-| Scoring and production | Each 00Z ENS run, origin 09:00 UTC | As stage 2 |
-
-**The analysis proxy fills each half-hour before the origin with the ensemble mean of the freshest
-run that was published by the origin and covers it,** which is the previous run's first day (leads
-of about 9 to 33 hours), the rule experiment 437 uses for B1. The proxy is chained back to
-2020-10-15 through experiment 707's back-fill of the ENS archive (1,263 of 1,264 runs to
-2024-03-31) and experiment 397's run summaries from 2024-04-01. Every fine-tuning row therefore has
-a full 28-day window and the history back to its season start. When a run is missing, the
-day it would have supplied is filled from day 2 of the previous run, so no day is skipped.
-
-**At lead L hours, a trailing window of W hours holds max(W - L, 0) hours of proxy and min(W, L)
-hours of the run's own forecast.** At day 1 a 7-day mean is six-sevenths proxy. From day 7 every
-72-hour and 7-day window is forecast only. `t_anom` is forecast at every lead. The season columns
-hold months of proxy plus the forecast days between the origin and the valid time.
-
-**Stage 1 builds `h` from ERA5 at every half-hour, before and after the pseudo-origin, as B1 does in
-pre-training.** ERA5 reaches the forecast about 5 days late, so no ENS-stage or production row
-reads it. The encoder thus learns the 16 columns on reanalysis and is then fed forecasts, the same
-mismatch B1 carries. Experiment 111 measured an ENS-minus-ERA5 temperature shift of -1.15 to +2.05
-K, which moves `t_anom` by an amount comparable to the anomaly itself.
-
-**A pre-fit diagnostic measures that shift and reports it before any fit.** For each calendar month
-it reports the bias of the analysis-proxy temperature against ERA5 (2020-10 to 2024-03, every
-Primary), and the mean anomaly of both sources. It also fits a second climatology from the
-proxy's run summaries, `C_proxy`, and reports the difference between `C_proxy` and `C` by month.
-The report goes to the manager before the fits start. The plan keeps `C` for every stage, and the
-diagnostic decides nothing except whether the manager asks for a change before the fits.
-
-**Two sources on disk cover the history back to 2019 and 2020, and the plan uses no other.** ERA5
-covers 2019-09-01 to 2026-07-31 at every Primary, so the first stage 1 rows, from 2019-09-17, have
-16 days of history and read their 28-day windows from what exists. The ENS archive covers
-2020-10-15 onwards, through the back-fill to 2024-03-31 and the main store from 2024-04-01. The
-other forecast products on disk (the Integrated Forecasting System single runs, AIFS, GEFS, and
-Open-Meteo's archives) are not used, because the network v1 serving path reads ENS alone.
-
-**Each fold standardises the 16 columns with the mean and standard deviation of its stage 1 rows,**
-as experiment 569's `Extras.fit` does for B1, and a missing value reads 0 after standardising.
-
-**A leakage test runs before any fit and must pass bit for bit.** Both parts read the same frozen
-climatology table `C`, which neither part rebuilds. For 10,000 random rows of the ENS stages, from
-runs between 2022-11-01 and 2026-06-30 and spread over every fold, the first part rebuilds the 16
-columns after deleting every run initialised after the row's run and all ERA5, and requires
-identical values. For 10,000 stage 1 rows, the second
-part sets ERA5 after the valid time to missing and requires identical values. The test also asserts
-that the climatology window ends on 2024-03-31 and that the feature module reads no power.
-
-## Winters and cold snaps that each stage sees
-
-**Stage 1 sees 6 complete winters and 17 cold snaps before the first refit, while the ENS stages
-see 2 winters.** A cold snap here is a run of at least 3 days whose ERA5 daily mean,
-averaged over the 16 Primaries, is at or below 3 degrees C, and a long snap lasts at least 5 days.
-The cold-night census counts half-hours from 19:00 to 06:00 local time at or below 3 degrees C.
-
-| Season (September to August) | Cold snaps | Long snaps | Cold-night half-hours per Primary |
-|---|---|---|---|
-| 2019-20 (from 2019-09) | 0 | 0 | 462 |
-| 2020-21 | 6 | 2 | 1,071 |
-| 2021-22 | 1 | 0 | 639 |
-| 2022-23 | 4 | 3 | 802 |
-| 2023-24 | 2 | 2 | 424 |
-| 2024-25 | 4 | 2 | 836 |
-| 2025-26 (to 2026-06) | 2 | 1 | 544 |
-
-| Refit | Stage 1 winters, snaps | ENS-stage winters, snaps | Scored month's snaps |
-|---|---|---|---|
-| 2025-11 | 6, 17 | 2 (2023-24 and 2024-25), 6 | 0 |
-| 2025-12 | 6 plus November 2025, 17 | 2 plus November 2025, 6 | 0 |
-| 2026-01 | 6 plus November to December, 17 | 2 plus November to December, 6 | 2 (from 2026-01-02, 5 days; from 2026-01-08, 3 days) |
-| 2026-02 | 6 plus November to January, 19 | 2 plus November to January, 8 | 0 |
-| 2026-03 to 2026-06 | 7, 19 | 2, 6 | 0 |
-
-**The scored months hold one cold spell, in early January 2026, so the cold-snap slices are
-descriptive.** At the Primary level, 210 Primary-days had a daily mean at or below 3 degrees C and
-25 runs of at least 3 such days, all in January 2026. The verdict therefore rests on cold nights
-and on winter rows, which occur in every month from November to March.
-
-**Every arm trains its ENS stages on a longer window than network v1's 730 days for the refits
-2025-11 to 2026-02.** The window starts on 2023-09-01 for those four refits (792, 822, 853, and 884
-days before the refit) and is filled from experiment 707's back-fill of the ENS archive, which adds
-winter 2023-24 (2 long cold snaps) to the ENS stages. The refits 2026-03 to 2026-06 keep network
-v1's 730-day window and its own rows. The replicate refits 2024-12 to 2025-03 use the 730 days
-before the refit, which reach back into the back-fill as well. The back-fill rows have the 46
-columns of the main rows, and the 14 B1 columns of those rows come from experiment 437's tables,
-which this experiment rebuilds for the longer window with the two CAMS columns at zero. The refits
-that keep the 730-day window and the replay gate read experiment 704's `drop` tables (also CAMS at
-zero), and the pre-training rows of every arm carry 0.0 in both columns, as experiment 704's `drop`
-arm does. Stage 1 asserts that its B1 statistics equal the ones experiment 704 stored for the
-months it stored them (2025-11, 2026-02, 2026-04, and 2026-06).
-
-**R1 on the longer window is not a replay of network v1, so the control is R1 and the replay gate is
-a separate small fit.** Experiment 707 found window-length effects of 0.03 to 0.08 points, the size
-of the effect sought, so every arm shares the window and only the contrasts between arms are read.
-The stored forecasts of experiment 704 cannot be compared with R1 on the longer window. The replay
-gate therefore trains R1 once on network v1's own 730-day window and inputs at 2026-02, seed 0, and
-compares it with experiment 704's stored forecast.
-
-## Arms
-
-| Arm | Weather encoder extras | Role |
-|---|---|---|
-| R1 | The 14 B1 columns, CAMS columns at zero in every stage | Control: network v1 re-pre-trained through this code, on the longer ENS window |
-| TH | B1 plus the 16 TH columns | Network v1 plus temperature history |
-| THP | B1 plus the 16 TH columns taken from a donor day | Shuffled-day placebo of the same width |
-
-**THP draws each donor day by this plan's own rule, seeded 752, which differs from experiment
-515's.** Each local day takes a donor day from the same calendar month in a different season-year,
-or, where no such day exists, from the same calendar month at least 14 days away. Every row moves
-its origin and valid time by the whole-day shift, in all three stages. THP keeps the columns'
-season and spread and breaks their link to the day's own weather. Experiments 515 and 526 found
-that a placebo gains part of a real window's effect, which is why C2 compares TH with THP. The smoke
-test reports the correlation between TH and THP for each of the 16 columns.
-
-**The three arms of one seed share the initial weights of every original input, as in experiment
-735 part 2,** and the first-layer weights of the 16 new columns come from a generator seeded 752,
-shared by TH and THP. Every arm trains its own stage 1.
-
-**The mixer-only design is not tested.** Columns added to the mixer in stages 2 and 3 alone would
-learn from ENS rows only, which hold 1 to 2 winters and 4 to 6 cold snaps. Experiment 735 part 1
-found that a mixer-only input learned from the ENS rows could not show its effect, and the
-maintainer asked for the features in every stage.
-
-## Scoring, seeds, and power
-
-**Seeds are 9 per refit at refits 2025-11 to 2026-03 and 3 per refit at refits 2026-04 to 2026-06.**
-The 9-seed refits score November to March, so they hold every December to February row and the
-cold nights of those months. The 3-seed refits score April to June, which count only in the
-all-rows no-harm reading.
-
-**The rows are experiment 735's: daily 12:00 UTC origins of
-`backtest_year_2025_11_to_2026_10_daily_12utc` for refits 2025-11 to 2026-06, all 16 Primaries,
-leads 0.5 hours to 14 days, valid times before 2026-07-01, against cleaned actuals.** The rows
-depart from demand-v2's scored year (2025-07 to 2026-06), because the step-5 reference forecasts
-start in 2025-11.
-
-**The design is planned on the larger of two noise sources, which gives a minimum detectable effect
-of 0.11 to 0.19 points on the winter and cold-night slices.** Both sources come from experiment 735
-part 2's stored cells, two arms that each re-pre-train and differ in nothing that moves the score.
-The first (SKE-CP minus SKE) is its permuted-coast arm minus its real-coast arm. The second (SKE
-minus R1) is its real-coast arm minus its reference arm. The table gives the effect that 6
-readings at 99.17% detect with 80% power, at 6 seeds per refit, under a two-level variance (months,
-and seeds inside a month). The month standard deviation clips to 0.000 in 7 of the 10 cells of the
-first source, which makes that source optimistic. The plan therefore uses the second source's MDE,
-and the winter and cold-night slices lie almost wholly in the 9-seed refits, which detect smaller
-effects than the table shows.
-
-| Slice (days 1 to 10) | MDE, 6 seeds, SKE-CP minus SKE (six / eight) | MDE, 6 seeds, SKE minus R1 (six / eight) |
-|---|---|---|
-| All rows | 0.056 / 0.043 | not computed |
-| December to February (C3) | 0.112 / 0.064 | 0.186 / 0.132 |
-| Days with ERA5 minimum at or below 3 degrees C | 0.083 / 0.080 | 0.127 / 0.111 |
-| Days at least 3 K below climatology | 0.070 / 0.060 | not computed |
-
-The '3 K below climatology' slice in the table uses a daily-mean-by-month climatology to 2025-06,
-not the half-hourly `C` of the features.
-
-**The cold-night MDE is nearer 0.11 to 0.13 than 0.08.** The stored cells hold days, not
-half-hours, so the cold-minimum days stand in for cold nights and include daytime rows. Experiment
-526 measured 0.14 on cold nights at 5 seeds. At a true effect of 0.10, the cold-night power is about
-55 to 65%. Most of the range that P1 predicts (-0.02 to -0.10) therefore lies below the MDE, and the
-design can resolve a gain only as large as the 0.09 to 0.10 that trailing windows gave other demand
-neural networks. It cannot resolve a marginal gain of 0.02 to 0.05 beyond what B1 already gives. The
-`not supported` margin of 0.09 is the smaller of those two gains rounded down, and an interval that
-narrow is unlikely under the second noise source, so `inconclusive` is the likelier verdict than
-`not supported`. Eleven seeds at every refit would cost about 14 GPU-process-hours.
-
-**The winter 2024-25 replicate is a pre-registered secondary readout, outside the verdict.** The
-three arms are refitted at the refits 2024-12 to 2025-03 with 3 seeds each (36 fits), and the same
-contrasts are read at 95% as descriptive numbers. The replicate adds one winter of scored rows (4
-cold snaps in the ERA5 census) to the single winter of the primary readings. With 3 seeds at 4
-refits its minimum detectable effect is larger than the primary readings', roughly by the factor
-that the MDE table gives between 6 and 3 seeds (about 1.2), so a replicate that agrees in sign with
-the primary readings is evidence of direction only. The replicate cannot change the verdict.
-
-**Pre-registered descriptive readings decide nothing:** cold-snap onset (the first 3 days of a run
-of at least 3 days with a Primary's ERA5 daily mean at or below 3 degrees C), long cold snaps (all
-days of such runs of at least 5 days), unusually cold days (a daily mean at least 3 K below `C`),
-every lead band, each Primary with its 95% interval, two leave-one-out contrasts per group, D8 with
-and without, and D15 and D18. Each slice shows its half-hour count and is labelled thin under 20
-dates. Every metric table adds q01, q05, q95, and q99 coverage and pinball loss, q05-to-q95
-coverage, twCRPS, the avoidable-curtailment cost at the six signed-MW Primaries, and the four
-load-shift scenarios that demand-v2 requires.
-
-**Three of those metrics need a definition.** The twCRPS is the quantile score after raising the
-actual value and every forecast quantile to a threshold from below, as `studies.eval_protocol`
-defines it. The threshold is each Primary's 95th percentile of its own cleaned power before the
-first refit month, and it is missing for D15 and D18, which have under 12 months of cleaned power.
-The window-edge step is the excess jump of the median forecast across an edge of an ECMWF ensemble
-(ENS) window over the mean jump across the two neighbouring half-hours. An edge is the step from a
-half-hour stamped on a multiple of 3 hours UTC to the next half-hour, counted at leads up to 135
-hours, where the windows are 3 hours wide. A second statistic, the second difference, is the absolute
-difference between the jump across an edge and the jump into the previous half-hour; the write-up
-compares its mean at edges with its mean at steps away from edges. The avoidable-curtailment cost
-is summed over the Primaries within each fit, averaged over a month's seeds, and then summed over
-the months, so that a 9-seed month and a 3-seed month weigh alike. Primaries with a null cost
-are counted and reported, not dropped silently.
-
-**The write-up shows many cold-weather forecasts against the readings.** It plots the January 2026
-cold spell at 8 Primaries (both groups) for R1, TH, and THP, day-ahead and at day 5, with medians
-and 50% and 90% bands, plus a winter and a summer 14-day forecast, the loss curves of one fold and
-seed per arm, and the stage 1 validation loss of every arm. A smoothness measure (the mean absolute
-half-hour change of the median, against the readings' own) and a window-edge step statistic are
-reported per arm, together with the median minus the mean forecast per Primary.
-
-## What production would have to compute
-
-**A win ships as weights plus a feature definition, and it needs a serving change.** Production
-would have to keep each Primary's analysis-proxy temperature (each run's first day) for up to about
-10 months, back to the start of the heating season, where B1 needs 12 days. It would also ship the
-16-by-12-by-48 climatology table in the bundle and compute the 16 columns. No new data source is
-needed. The change stops at the maintainer.
-
-## Compute, disk, and memory
-
-**The plan needs about 12.0 GPU-process-hours including the replicate, the replay fit, and the smoke
-test, and the stop line is 13.0.** Experiment 735 part 2 ran 96 full three-stage fits in 4.78
-GPU-process-hours, 3.0 minutes per fit. The wider encoder input and the column build add about 6%,
-and the longer ENS window adds about 0.2 minutes to each fit of the four refits that use it, which
-gives 3.5 minutes per fit on average. The 162 primary fits take 9.5 hours, the 36 replicate fits
-2.1 hours, the replay fit 0.06 hours, and the smoke test about 0.3 hours (the manager's estimate
-for the replicate alone was 2.6 hours). The estimate is 12.0 hours, and the phase runner stops at
-13.0 hours (the estimate plus 8%) and asks. No stored fit is reused, because every arm
-re-pre-trains.
-
-- **GPU slot request:** two GPU processes at once, each capped at 12 GB of GPU memory, on cores 24
-  to 29, for about 6 hours of wall time. Each process runs under `systemd-run --user --scope -p
-  MemoryMax=16G -p MemorySwapMax=0 -p OOMPolicy=continue`, with one BLAS thread and `taskset`.
-- **Disk:** about 7 GB in the experiment's data folder, of the 155 GB free on a disk that is 92%
-  full. The 198 fits and the replay fit take 2.7 GB (13.5 MB per fit, measured on experiment 735
-  part 2), the feature tables 1.7 GB (the run tables are 1.6 GB, not the 0.2 GB that an earlier
-  draft stated), experiment 437's trailing tables for the longer window 1.1 GB, the expected-input
-  cache of the longer window about 1 GB (not yet measured), and the score cells 0.3 GB. Stored
-  files stay lean: one parquet of forecasts and one set of weights per fit, loss histories as small
-  JSON files, and no copy of the merged raw rows (a reader merges the two sources on the fly).
-- **Peak memory:** 7 GB per fit process (experiment 731 measured 6.8 GB) and about 3 GB for the
-  scorer, which streams one fit at a time. The column build runs on the CPU first, under a 16 GB
-  cap.
-
-## Standing practices
-
-refits monthly, drops and counts the `substation_zero` half-hours per fold (the count is 0 for the
-replicate months by construction, because the ground-truth file covers only 2025-11 to 2026-10 and
-holds 23 such half-hours), cuts D15 and D18 before 2025-03-01, and saves every fitted network with
-its loss history. It reports the tails, cold nights,
-2025-03-01, and saves every fitted network with its loss history. It reports the tails, cold nights,
-and curtailment cost, and plots example forecasts and loss curves. It runs the leakage test above,
-streams the scoring, sends the manager the "fits starting" line, and keeps a per-phase time log, the
-GPU-hours stop line, review markers, and script hashes. The full 8 months replace a few-fold screen,
-as the stop rule requires. No data is simulated, and no generator is shown.
-
-**Stored predictions reused:** experiment 704's arm-B forecasts (`arms/drop`, refits 2025-11,
-2026-02, 2026-04, and 2026-06, seeds 0 to 2) for the replay gate (2026-02, seed 0) and the `stored` row;
-experiment
-677's `k1_5w_sp1` forecasts; the manual heuristic, climatology, and BG2 rows of experiment 677's
-joint pass; experiment 735 part 2's score cells for the power calculation only.
-
-## Advice from earlier experiments
-
-**Followed:** a shuffled-day placebo of exactly the same columns (526, 562); judging temperature
-windows on cold nights, not on all rows (550); each slice's MDE beside its claim, and no test on
-fewer than 20 dates (441); several seeds and leave-one-out readings for a step-5 input change, and a
-replay tolerance of 1e-5, tighter than 704's 5e-4 because experiment 735 part 2 reached 2e-6; the
-stage 1 validation loss beside the CRPS (735 part 2); frozen
-encoders in fine-tuning and no spread columns in the mixer (574); the 90-day recency weights and
-injected load shifts (731); monthly refits (677); every lead band reported, to find cold-hour error
-at long leads (94).
-
-**Departed from:** 526 asks for 11 seeds on cold nights at the eight, and 9 seeds at the winter
-refits and 3 elsewhere fit the budget;
-442 and 279 ask for at least 10 winter months, or two winters, of cold nights in the scored rows,
-and the 8 refit months hold one winter. The page states the larger MDE that follows from both.
-
-## Review gates and the smoke test
-
-**The phase runner refuses each phase until the marker of its review exists.** The order is: Opus
-plan review; Sonnet writes the code; Opus code review, then a second Opus review of the fixed code;
-the leakage test; the smoke test; the fits; an Opus results review that re-derives the six readings
-from the stored forecasts and runs the seven audit triggers; the Sonnet write-up; the Opus write-up
-review; and the Opus prose review. The pull request stays a draft for the manager.
-
-**The smoke test runs one epoch of each stage for each arm in refit 2026-01, seed 0, on the GPU and
-the real files, writing to `.claude/scratch/e752_smoke/`.** It checks each of the 16 columns for
-finite values in every stage, `t_anom` below -3 K on the January 2026 rows, `season_cold_days` at 0
-on the first cold day of 2025-26, and THP's columns differing from TH's. It prints one example row
-per stage, scores the validation week only, and times a fit for the GPU-hours check.
-
-**The replay gate compares a fit of R1 on network v1's own window with experiment 704's stored
-arm-B forecast in 2026-02 at a tolerance of 1e-5 of capacity.** The gate fit uses seed 0, the
-730-day window, and experiment 677's own inputs, and writes under the experiment's `gate` folder.
-The arms of the long run skip the gate, because they cannot reproduce a stored forecast by design.
-If the gate fit misses the tolerance, the runner stops, a session diagnoses the difference between
-the two code paths, and no fit of the long run starts until the gate fit reproduces the stored
-forecast or the manager approves a looser tolerance with the reason written down.
-
-## Open questions for the manager
-
-1. **GPU slot:** 12.0 GPU-process-hours, two processes, stop line 13.0.
-   **Changed during the run (2026-12-04, manager):** the launcher's guard on other agents' GPU
-   processes was raised from 2 to 5, because the GPU held 4 processes using 7 GB of 49 GB.
-   Experiment 752 keeps its own limit of 2 processes at 12 GB each on cores 24 to 27. The stop line
-   was raised from 13.0 to 16.0 GPU-process-hours on 2026-12-04 (manager and maintainer), because the
-   primary fits and the replicate together project to about 12.5 hours on a shared GPU. Fits that share
-   the GPU may run slower, which does not change any score.
-2. **Decided and applied:** the longer ENS window for every arm, the replay fit on network v1's own
-   window, and the winter 2024-25 replicate as a secondary readout.
+- `ml-experiments/00752-temperature-history-features-for-primary-demand-in-cold-snaps/e00752_arms.py`:
+  the arms, the refit months, the seeds, and the ENS-window rule (written by this experiment).
+- `e00752_features.py`: the 16 columns and the climatology. `e00752_rows.py`: the columns of any row
+  for TH and THP from the stored tables. `e00752_build.py`: builds and checks the stored feature
+  tables. `e00752_longwindow.py`: the longer ENS window, filled from experiment 707's back-fill.
+- `e00752_model.py`: the step-5 neural network with 16 extra weather-encoder inputs.
+  `e00752_stage1.py`: stage 1 pre-training and shared helpers. `e00752_k1.py`: the runner for
+  stages 1, 2, and 3 and the prediction pass, a patched copy of experiment 735 part 2's runner.
+- `e00752_run.sh` and `e00752_phases.py`: the GPU driver, and the phase runner with review markers
+  and the GPU-hours stop line. `e00752_hashes.txt`: the hashes of the reviewed scripts.
+- `e00752_synthetic.py`, `e00752_leakage.py`, and `e00752_model_check.py`: known-answer checks of
+  the feature code and the donor rule, the leakage test, and CPU checks of the network.
+  `e00752_proxy_diag.py`: the pre-fit diagnostic of the analysis proxy against ERA5.
+  `e00752_winters.py` and `e00752_cold.py`: the cold-snap census and the cold-day definitions.
+  `e00752_power.py`: the seed noise from experiment 735 part 2's stored cells, used to plan the power.
+- `e00752_score.py`: the scorer, which writes the cells, the readings, the verdict, and the metric
+  tables. `e00752_weighting.py`: the two month weightings and three checks, whose printed output is
+  quoted in the Verdict. `e00752_figures.py`: draws the figures.
+- Experiment code reused: experiments 677 (`e00677_fold` and the runner), 574, 581, 591, 510, 437,
+  560, 667 (`e00667_export`), 668 (`e00668_score_lib`, `e00668_slices_primaries`), 704, 707, and 735
+  part 2, plus `studies.pv_physics` and `studies.eval_protocol.slices`.
+- `data/ml-experiments/00752-temperature-history-features-for-primary-demand-in-cold-snaps/arms/k1_<ARM>_sp1/work/`
+  (written): per arm, the stage 1 to 3 weights, loss histories (`history_pre`, `history_step2`,
+  `history`), and the forecasts (`fits/P5/<month>_d0_s<seed>.parquet`, 11 quantiles in megawatts).
+- `data/ml-experiments/00752-temperature-history-features-for-primary-demand-in-cold-snaps/scores/`
+  (written): `readings.csv` and `verdict.json`, `metrics_by_group_slice.csv`, `scenarios.csv`,
+  `smoothness.csv`, `median_minus_mean_<ARM>.csv`, `curtailment_cost.csv`, `th_thp_correlation.csv`,
+  `row_counts.csv`, `gate.json`, `cells/` (sums per Primary, local date, and lead day), and
+  `replicate/` (the same tables for the replicate), and `weighting.txt` (the printed output of
+  `e00752_weighting.py`). `logs/phase_times.csv` holds the time log,
+  `work/checks/` the leakage test and the proxy diagnostic, and `figures/` the figures before
+  optimisation.
+- Read: experiment 704's stored forecasts and B1 statistics, experiment 677's stored inputs, the
+  cleaned power table, the `ground_truth_primaries.parquet` of the backtest folder, ERA5 at the
+  Primaries, and experiment 707's back-filled ENS runs.
+- The figures in this folder are `readings.svg`, `months.svg`, `cold_spell_day_ahead.svg`,
+  `cold_spell_day_5.svg`, `winter_summer_14_day.svg`, `loss_curves.svg`, `placebo_correlation.svg`,
+  and `replicate.svg`, each optimised with `svgo`.
