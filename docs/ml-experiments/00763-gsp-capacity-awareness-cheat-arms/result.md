@@ -92,9 +92,9 @@ otherwise.
   window to the capacity at the cut-off, with no capacity information.
 - **Cb and Tb:** a small solar branch (the capacity ratio times a function of forecast shortwave and
   cosine zenith, output layer starting at zero), and its endpoint-matched time-line placebo.
-- **RX, CaX, TaX:** stage 2 on ENS rows back to 2020-10-15, the first run in the ECMWF archive;
-  readings reach back to 2019-09. PV_Live shows both points flat until 2022-08, so the window
-  separates capacity from trend by adding a flat stretch.
+- **RX, CaX, TaX:** stage 2 on ENS rows from 2022-01-01, so that the window holds the capacity
+  growth (both points are flat in PV_Live until 2022-08). The question of a longer history, back to
+  2020-10-15, belongs to experiment 760's RL arm and is not tested here.
 - **Cd:** the as-of arm, conditional as above. **Context only:** experiment 755's SL and SQ and
   experiment 757's constant scaling K are reported, not refitted.
 
