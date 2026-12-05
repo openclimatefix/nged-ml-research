@@ -241,8 +241,8 @@ def pattern_record(*, plan: StepPlan, aux: np.ndarray | None) -> dict[str, objec
         record["pattern_overlap"] = float("nan")
         return record
     temporary = level.lag_patterns(
-        day_shifted=(np.nan_to_num(aux[:, 0]) != 0)[train],
-        week_shifted=(np.nan_to_num(aux[:, 1]) != 0)[train],
+        day_shifted=((np.nan_to_num(aux[:, 0]) != 0) & plan.context.day_visible)[train],
+        week_shifted=((np.nan_to_num(aux[:, 1]) != 0) & plan.context.week_visible)[train],
     )
     record["lag_patterns_temporary"] = temporary
     record["pattern_overlap"] = level.pattern_overlap(persistent=persistent, temporary=temporary)

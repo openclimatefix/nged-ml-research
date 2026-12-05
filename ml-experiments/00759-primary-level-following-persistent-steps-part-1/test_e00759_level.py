@@ -138,7 +138,7 @@ def test_copied_share_oracle_mid_day_onset() -> None:
     assert level.copied_share(change=change, shift=shift, mask=rows_in) == pytest.approx(
         0.4, abs=1e-9
     )
-    # a mask that also reads the unshifted rows adds their noise to the numerator only
+    # without a mask the slope is the same: an unshifted row has shift 0, so it adds nothing to either sum
     assert level.copied_share(change=change, shift=shift) == pytest.approx(0.4, abs=1e-9)
     # reading the change over every row against the mean depth dilutes the share: it is not the slope
     assert abs(float(change.mean() / np.abs(shift[rows_in]).mean()) - 0.4) > 0.05

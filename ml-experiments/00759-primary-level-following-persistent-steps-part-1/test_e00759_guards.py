@@ -243,11 +243,11 @@ def test_record_failure_writes_the_exception(
     assert any("deliberate" in line for line in record["traceback"])
 
 
-def test_run_script_rejects_a_bad_arm() -> None:
+def test_run_script_rejects_a_bad_arm(tmp_path: Path) -> None:
     need_torch()
-    env = os.environ | {"E00759_ARM": "nonsense"}
+    env = os.environ | {"E00759_ARM": "nonsense", "E00759_DATA_DIR": str(tmp_path / "00759-data")}
     done = subprocess.run(
-        [sys.executable, str(FOLDER / "e00759_run.py"), "e00759_k1.py", "--help"],
+        [sys.executable, str(FOLDER / "e00759_run.py"), "e00759_k1.py"],
         capture_output=True, text=True, env=env, check=False, cwd=FOLDER,
     )  # fmt: skip
     assert done.returncode == paths.EXIT_FAILED, done.stderr[-500:]
@@ -364,18 +364,21 @@ def test_arm_p2_is_not_wired() -> None:
         train.make_train(e=object(), arm="P2")
 
 
-def test_sealed_scorer_refuses_when_a_verdict_exists(tmp_path: Path) -> None:
-    folders = [
-        str(FOLDER.parent / n) for n in (FOLDER / "pythonpath_folders.txt").read_text().split()
-    ]
-    env = os.environ | {
-        "E00759_DATA_DIR": str(tmp_path / "00759-data"),
-        "PYTHONPATH": os.pathsep.join(folders),
-    }
-    sealed = tmp_path / "00759-data" / "scores" / "sealed"
-    sealed.mkdir(parents=True)
-    (sealed / "sealed_verdict.json").write_text("{}")
-    done = subprocess.run(
-        [sys.executable, str(FOLDER / "e00759_sealed.py")], capture_output=True, text=True, env=env, check=False, cwd=FOLDER
-    )  # fmt: skip
-    assert done.returncode == paths.EXIT_SEALED, done.stderr[-400:]
+def test_sealed_scorer_refuses_when_a_verdict_exists(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import e00759_score as score
+    import e00759_sealed as sealed
+
+    sealed_dir = tmp_path / "sealed"
+    sealed_dir.mkdir()
+    (sealed_dir / "sealed_verdict.json").write_text("{}")
+    monkeypatch.setattr(paths, "sealed_marker_problem", lambda: None)
+    monkeypatch.setattr(paths, "SEALED_DIR", sealed_dir)
+    monkeypatch.setattr(
+        score, "process_refit", lambda **_: pytest.fail("the sealed block was scored")
+    )
+    with pytest.raises(SystemExit) as raised:
+        sealed.main()
+    assert raised.value.code == paths.EXIT_SEALED
+    assert "exists" in capsys.readouterr().err

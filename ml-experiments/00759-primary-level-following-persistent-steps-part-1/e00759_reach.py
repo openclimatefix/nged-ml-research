@@ -14,6 +14,7 @@ The script writes `scores/reach.json` with the correlations, the run counts, and
 exceeds `REACH_MIN`. Phase `reach` of `run_e00759.sh` runs it after the development scorer.
 """
 
+import argparse
 import json
 import sys
 import traceback
@@ -99,6 +100,9 @@ def runs_of_refit(*, refit: str) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
 
 def main() -> None:
     """Pool the runs of every development refit, print the correlations, and write `reach.json`."""
+    argparse.ArgumentParser(
+        description="Pearson correlation of experiment 756's M2 input with P0's median error (reads the data folder)"
+    ).parse_args()
     paths.check_imports(attributes=paths.ATTRIBUTES_FROM_EARLIER_EXPERIMENTS)
     groups = score.group_masks()
     delta, error, primary = [], [], []

@@ -19,6 +19,7 @@ overlap. The temporary shifts' lag patterns come from the record that P1's stage
 writes to its history file (`e00759_train.pattern_record`), from experiment 591's synthetic events.
 """
 
+import argparse
 import json
 import sys
 import traceback
@@ -86,6 +87,9 @@ def summarise(*, shares: list[float]) -> str:
 
 def main() -> None:
     """Print the copied shares and the lag-pattern overlap of the two banks."""
+    argparse.ArgumentParser(
+        description="copied shares and lag-pattern overlap of the two banks (reads the data folder)"
+    ).parse_args()
     record: dict[str, object] = {}
     patterns: dict[str, dict[str, dict[str, float]]] = {}
     for arm in paths.BANK_ARMS:

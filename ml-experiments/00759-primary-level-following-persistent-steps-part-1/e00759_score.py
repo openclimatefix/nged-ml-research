@@ -247,16 +247,15 @@ def short_history_readout(*, refits: Sequence[str]) -> dict[str, dict[str, float
         if not short.any():
             continue
         for arm in arms_at(refit=refit, with_p1l=False):
-            q = np.stack(
-                [
-                    read_contract(arm=arm, refit=refit, seed=seed)
-                    .select(x667.QCOLS)
-                    .to_numpy()[short]
-                    .astype(np.float32)
+            seeds_q = []
+            for seed in paths.seeds_of(refit=refit):
+                other = read_contract(arm=arm, refit=refit, seed=seed)
+                assert other.select(*x667.KEYS).equals(frame.select(*x667.KEYS)), (arm, refit, seed)
+                seeds_q.append(
+                    other.select(x667.QCOLS).to_numpy()[short].astype(np.float32)
                     * rows.scale[short][:, None]
-                    for seed in paths.seeds_of(refit=refit)
-                ]
-            )
+                )
+            q = np.stack(seeds_q)
             crps = crps_rows(y=rows.y[short].astype(np.float32), q=served_of(q=q))
             for label in sorted(set(rows.label[short].tolist())):
                 use = rows.label[short] == label
@@ -762,6 +761,10 @@ def development_report(
     report.line(
         "dropped headline half-hours by reason, per refit: "
         f"{ {i.refit: i.dropped_half_hours for i in infos} }"
+    )
+    report.line(
+        "Drop-reason counts at refits before 2025-11 put every missing half-hour under "
+        "absent_from_file, because ground_truth_primaries.parquet starts in 2025-11."
     )
     report.line()
     # counted contrasts

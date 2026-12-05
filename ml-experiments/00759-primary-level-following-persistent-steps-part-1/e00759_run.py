@@ -13,6 +13,7 @@ training loop when `e00759_k1.py` calls `e00677_fold.install`. Any exception is 
 traceback, to `failures/` and the script exits with code 9.
 """
 
+import argparse
 import os
 import runpy
 import sys
@@ -37,6 +38,10 @@ IMPORTED_ATTRIBUTES: tuple[tuple[str, str], ...] = (
 
 def main() -> None:
     """Install the arm's patch, then run the script through `runpy`."""
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("script", help="path relative to ml-experiments/, glob allowed")
+    parser.add_argument("arguments", nargs=argparse.REMAINDER, help="arguments of the script")
+    args = parser.parse_args()
     if ARM not in paths.ARMS:
         msg = f"set E00759_ARM to one of {sorted(paths.ARMS)}, not {ARM!r}"
         raise ValueError(msg)
@@ -46,8 +51,8 @@ def main() -> None:
     import e00759_train
 
     e00759_train.install(arm=ARM)  # ty: ignore[invalid-argument-type]
-    script = next(Path(__file__).resolve().parents[1].glob(sys.argv[1]))
-    sys.argv = [str(script), *sys.argv[2:]]
+    script = next(Path(__file__).resolve().parents[1].glob(args.script))
+    sys.argv = [str(script), *args.arguments]
     runpy.run_path(sys.argv[0], run_name="__main__")
 
 
