@@ -76,8 +76,9 @@ in steps, for example +70 MWp at Bicker Fen on 2025-01-30. The experiment feeds 
 
 ## Cheat first
 
-**Every number for arm Ca or Cb is an optimistic bound, because each capacity value is PV_Live's latest revision, last updated between 2026-05-07 and
-2026-10-15, so it looks ahead of every forecast origin.** The page will say so wherever it quotes a
+**Every number for arm Ca or Cb is an optimistic bound, because each capacity value is PV_Live's
+latest revision, last updated between 2026-05-07 and 2026-10-15, so it looks ahead of every
+forecast origin.** The page will say so wherever it quotes a
 number. The look-ahead has four parts: the revision date, PV_Live's back-dated attribution of
 steps, a step after the cut-off inside a test month (fold 2025-01), and no look-ahead in readings,
 weather, or lags (experiment 740's origin test). The capacity is read at the origin, not the valid
