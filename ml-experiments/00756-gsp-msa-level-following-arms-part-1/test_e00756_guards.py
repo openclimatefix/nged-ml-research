@@ -50,7 +50,7 @@ MODULES: Final[tuple[str, ...]] = (
     "figures",
 )
 TORCH_MODULES: Final[frozenset[str]] = frozenset(
-    {"model", "inputs", "train", "fit", "predict", "checks", "readouts"}
+    {"model", "inputs", "train", "fit", "predict", "checks", "readouts", "gallery"}
 )
 """The modules whose imports reach `torch` and experiment 397's network code."""
 EXPERIMENT_MODULE: Final[re.Pattern[str]] = re.compile(r"^e00\d{3}_")
