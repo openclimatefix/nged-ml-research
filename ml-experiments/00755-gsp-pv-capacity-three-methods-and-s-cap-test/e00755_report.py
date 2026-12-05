@@ -20,9 +20,11 @@ The decision rule (front matter of the experiment's `result.md`):
   leaving seed i out of the arm and the control together, because the arms share the seeds and
   the pre-trained weights of the control. The unpaired figure (the arm's and the control's
   jackknife variances added) is printed beside it.
-- The interval is the point plus or minus `z` (from `paths_frozen.ok`, 2.394 for 3 contrasts)
-  times the square root of the two variances' sum. An interval of Student's t with 7 degrees of
-  freedom over the 8 block means, at the same two-sided level, is printed beside it.
+- The interval is the point plus or minus `z` (from `paths_frozen.ok`; the plan set 2.394 for 3
+  contrasts, and the convex path failed its placebo gate, so z was reset to 2.2414 for 2
+  contrasts before any S-cap fit) times the square root of the two variances' sum. An interval
+  of Student's t with 7 degrees of freedom over the 8 block means, at the same two-sided level,
+  is printed beside it.
 - Verdict per contrast: supported if the upper bound is below 0 and at least 7 of the 10 seed
   pairs (arm seed i minus control seed i) are below 0; refuted if the lower bound is at or above
   0; inconclusive otherwise. The size prediction (a gain of at least 0.05 points) is met by a path

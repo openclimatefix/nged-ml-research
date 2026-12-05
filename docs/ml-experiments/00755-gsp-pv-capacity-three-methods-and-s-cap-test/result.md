@@ -37,22 +37,21 @@ decision_rule: >-
   Three contrasts, each the 13-level CRPS of an S-cap arm's 10-seed quantile average minus arm S's,
   at series 28, leads above 0 and up to 120 hours, valid times before 2026-07-01 (8 origin-month
   blocks): CP (surrogate probe), CV (convex fit), CL (PV_Live). The interval is the point plus or
-  minus 2.394 times the square root of the data variance (a month-block bootstrap, 20,000
-  resamples) plus the seed variance (delete-one-seed jackknife of the contrast itself, leaving
-  seed i
-  out of both arms, because the arms share seeds and pre-trained weights), a 98.33% interval
-  (Bonferroni over 3), reported beside a t interval with 7 degrees of freedom over the 8 blocks.
-  A path that fails the recovery gate leaves the set, and z is reset before
-  any fit. Per contrast, supported if the upper bound is below 0 and at least 7 of 10 seed pairs
-  are below 0, refuted if the lower bound is at or above 0, inconclusive otherwise. The size
-  prediction is met if any path's upper bound is at or below -0.05 and failed if every path's lower
-  bound is above -0.05. The experiment is supported if CP or CV is supported and the same path meets
-  the size, small gain if CP or CV is supported without it, partly supported if only CL is
-  supported (PV_Live
-  looks ahead, because the download holds its latest revision), refuted if every entering contrast
-  is refuted or, with no contrast supported, every lower bound is above -0.05, and inconclusive
-  otherwise. No seeds are added after the scores are read. A path that
-  would add a model and a data feed to production needs a gain of 0.05 points, which is the
+  minus z times the square root of the data variance (a month-block bootstrap, 20,000 resamples)
+  plus the seed variance (delete-one-seed jackknife of the contrast itself, leaving seed i out of
+  both arms, because the arms share seeds and pre-trained weights), a Bonferroni-corrected
+  interval (z = 2.394 was planned for 3 contrasts and was reset to 2.2414 for 2 contrasts before
+  any fit, because the convex path failed its placebo gate), reported beside a t interval with 7
+  degrees of freedom over the 8 blocks. A path that fails the recovery gate leaves the set, and z
+  is reset before any fit. Per contrast, supported if the upper bound is below 0 and at least 7 of
+  10 seed pairs are below 0, refuted if the lower bound is at or above 0, inconclusive otherwise.
+  The size prediction is met if any path's upper bound is at or below -0.05 and failed if every
+  path's lower bound is above -0.05. The experiment is supported if CP or CV is supported and the
+  same path meets the size, small gain if CP or CV is supported without it, partly supported if
+  only CL is supported (PV_Live looks ahead, because the download holds its latest revision),
+  refuted if every entering contrast is refuted or, with no contrast supported, every lower bound
+  is above -0.05, and inconclusive otherwise. No seeds are added after the scores are read. A path
+  that would add a model and a data feed to production needs a gain of 0.05 points, which is the
   threshold, because the paths add a pipeline step.
 benchmark: >-
   Experiment 753's stored arm S, seeds 0 to 9, 12 folds, 13 levels (not refitted). Climatology and

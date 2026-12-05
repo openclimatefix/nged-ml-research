@@ -291,7 +291,7 @@ def chart_ratios(*, agreement: pl.DataFrame) -> alt.Chart:
     data = published_frame(frame=long, what="ratios")
     rule = alt.Chart(pl.DataFrame({"y": [1.0]})).mark_rule(strokeDash=[4, 4]).encode(y="y:Q")  # ty: ignore[unresolved-attribute]
     line = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart()  # ty: ignore[unresolved-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X("season:O", title="Season-year (starts in September)"),
@@ -309,9 +309,7 @@ def chart_ratios(*, agreement: pl.DataFrame) -> alt.Chart:
     return (
         (rule + line)
         .properties(width=PLOT_WIDTH, height=170)
-        .facet(
-            row=alt.Row("panel:N", title=None),
-        )
+        .facet(row=alt.Row("panel:N", title=None), data=data)
         .properties(
             title=alt.TitleParams(
                 text="Ratios of the capacity estimates",
@@ -349,7 +347,7 @@ def chart_recovery(*, table: pl.DataFrame) -> alt.Chart:
     limit = float(max(common.INJECTION_MW)) * 1.2
     one = pl.DataFrame({"x": [0.0, limit], "y": [0.0, limit]})
     diag = alt.Chart(one).mark_line(strokeDash=[4, 4], color="#666666").encode(x="x:Q", y="y:Q")  # ty: ignore[unresolved-attribute]
-    base = alt.Chart(data).encode(
+    base = alt.Chart().encode(
         x=alt.X("mw:Q", title="Injected capacity (MW of farm output)"),
         color=alt.Color(
             "method_label:N",
@@ -366,7 +364,7 @@ def chart_recovery(*, table: pl.DataFrame) -> alt.Chart:
     return (
         (diag + layer)
         .properties(width=PLOT_WIDTH, height=190)
-        .facet(row=alt.Row("panel:N", title=None))
+        .facet(row=alt.Row("panel:N", title=None), data=data)
         .properties(
             title=alt.TitleParams(
                 text="Recovery of an injected metered farm",
@@ -399,7 +397,7 @@ def chart_placebo(*, table: pl.DataFrame) -> alt.Chart:
         }
     )
     hist = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart()  # ty: ignore[unresolved-attribute]
         .mark_bar(opacity=0.8)
         .encode(
             x=alt.X(
@@ -426,7 +424,7 @@ def chart_placebo(*, table: pl.DataFrame) -> alt.Chart:
     return (
         (hist + marks)
         .properties(width=PLOT_WIDTH, height=150)
-        .facet(row=alt.Row("panel:N", title=None))
+        .facet(row=alt.Row("panel:N", title=None), data=data)
         .properties(
             title=alt.TitleParams(
                 text="Placebo recovery: a farm profile with the weather link broken",
@@ -710,7 +708,7 @@ def probe_response_frame(*, frame: pl.DataFrame) -> pl.DataFrame:
         parts.append(
             pl.DataFrame(
                 {"solar": solar, "response": response, "panel": SERIES_LABEL[series]}
-            ).sample(n=min(4000, len(solar)), seed=common.BOOTSTRAP_SEED)
+            ).sample(n=min(800, len(solar)), seed=common.BOOTSTRAP_SEED)
         )
     return pl.concat(parts)
 
