@@ -45,6 +45,7 @@ MODULES: Final[tuple[str, ...]] = (
     "report",
     "checks",
     "shift",
+    "perfold",
     "figures",
 )
 LIGHT_MODULES: Final[frozenset[str]] = frozenset({"common"})

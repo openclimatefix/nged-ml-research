@@ -13,7 +13,8 @@ through `npx svgo@4 --multipass --precision=1 --final-newline`:
 - `seed_pairs.svg`: the 10 seed pairs of K minus S1, K minus SP, and SP minus S1, series 28;
 - `crps_contrast_by_month.svg` and `crps_contrast_by_lead.svg`: the three contrasts by origin
   month and by lead band;
-- `daytime_error.svg`: the mean error of the median in solar hours and in other hours, per model;
+- `daytime_error.svg`: each arm's mean shift of the median from the control's in solar hours and in
+  other hours, per series (rows from lead 0 to 5 days, lead 0 included);
 - `constants.svg`: the fitted constant `c` of every fold, by series and stage, beside the two
   closed-form variants `c_u2` and `c_mean_r`;
 - `forecast_examples_series_28.svg` and `forecast_examples_series_27.svg`: a day-ahead and a
@@ -85,7 +86,6 @@ ROW_HEADER: Final[alt.Header] = alt.Header(
 """Row headers sit above their panel, horizontal, so they cannot collide with the y-axis title."""
 EXAMPLE_CONTROL_COLOUR: Final[str] = "#9A9A9A"
 """The control's line in the forecast examples: mid-grey, so the black readings stand out."""
-NARROW_PLOT_WIDTH: Final[int] = PLOT_WIDTH - 150
 
 
 def parse_args() -> argparse.Namespace:
@@ -151,14 +151,17 @@ def headline_contrast(*, headline: dict[str, Any]) -> alt.TopLevelMixin:
             .mark_rule(color="#666666", aria=False)
             .encode(x="x:Q")
         )
+        size_row = pl.DataFrame(
+            {"x": [headline["size_points"]], "contrast": [CONTRAST_LABEL["CK"]]}
+        )
         size = (
-            alt.Chart(pl.DataFrame({"x": [headline["size_points"]]}))  # ty: ignore[unresolved-attribute]
-            .mark_rule(color="#666666", strokeDash=[4, 3], aria=False)
-            .encode(x="x:Q")
+            alt.Chart(size_row)  # ty: ignore[unresolved-attribute]
+            .mark_tick(color="#666666", orient="vertical", size=34, thickness=2, aria=False)
+            .encode(y=y, x="x:Q")
         )
         panels.append(
             alt.layer(interval, point, zero, size).properties(
-                width=PLOT_WIDTH, height=90, title=label
+                width=PLOT_WIDTH - 40, height=90, title=label
             )
         )
     return (
@@ -169,7 +172,7 @@ def headline_contrast(*, headline: dict[str, Any]) -> alt.TopLevelMixin:
                 "CRPS of arm K's 10-seed average minus the comparison's",
                 subtitle=[
                     "Dot: point estimate. Orange: interval with data and paired seed variance",
-                    f"(family-wise, z = {headline['z']:.3f}). Solid rule: zero. Dashed rule: -0.05.",
+                    f"(family-wise, z = {headline['z']:.3f}). Solid rule: zero. Grey tick on the CK row: -0.05.",
                     "Primary rows: series 28 decides; series 27 is descriptive.",
                 ],
             )
@@ -264,24 +267,27 @@ def contrast_by_group(
 
 
 def daytime_error() -> alt.TopLevelMixin:
-    """Return the mean error of the median in solar hours and in other hours, per model."""
+    """Return each arm's mean shift of the median from the control's, by series and hour set."""
     table = pl.read_csv(mine.shift_dir() / "median_error.csv")
+    hour_sets = (
+        ("solar hours (09:00 to 15:30 UTC)", "solar_hours_mw"),
+        ("other hours", "other_mw"),
+    )
+    arms = [m for m in score.MODELS if m != score.CONTROL]
     rows = [
         {
-            "series": SERIES_LABEL[r["series"]],
-            "system": SYSTEM_LABEL[r["model"]],
-            "hours": hours,
-            "error": r[column],
-            "model": r["model"],
+            "panel": f"{SERIES_LABEL[series]}, {hours}",
+            "system": SYSTEM_LABEL[arm],
+            "shift": r[column],
         }
-        for r in table.iter_rows(named=True)
-        if r["model"] in SYSTEM_LABEL
-        for hours, column in (
-            ("Solar hours (09:00 to 15:30 UTC)", "solar_hours_mw"),
-            ("Other hours", "other_mw"),
-        )
+        for series in (28, 27)
+        for hours, column in hour_sets
+        for arm in arms
+        for r in table.filter(
+            pl.col("series") == series, pl.col("model") == f"{arm} minus {score.CONTROL}"
+        ).iter_rows(named=True)
     ]
-    models = [m for m in SYSTEM_LABEL if m in {r["model"] for r in rows}]
+    panels = [f"{SERIES_LABEL[series]}, {hours}" for series in (28, 27) for hours, _ in hour_sets]
     chart = (
         alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
         .mark_bar(aria=False)
@@ -289,24 +295,23 @@ def daytime_error() -> alt.TopLevelMixin:
             y=alt.Y(
                 "system:N",
                 title=None,
-                sort=[SYSTEM_LABEL[m] for m in models],
+                sort=[SYSTEM_LABEL[m] for m in arms],
                 axis=alt.Axis(labelLimit=0),
             ),
-            x=alt.X("error:Q", title="Mean forecast median minus reading (MW)"),
-            color=alt.Color("system:N", scale=colour_scale(models=models), legend=None),
+            x=alt.X("shift:Q", title="Mean median forecast of the arm minus the control's (MW)"),
+            color=alt.Color("system:N", scale=colour_scale(models=arms), legend=None),
         )
-        .properties(width=NARROW_PLOT_WIDTH, height=90)
+        .properties(width=PLOT_WIDTH - 270, height=50)
     )
     return chart.facet(
-        spacing=20,
-        row=alt.Row("series:N", title=None, sort=list(SERIES_LABEL.values()), header=ROW_HEADER),
-        column=alt.Column(
-            "hours:N", title=None, sort=["Solar hours (09:00 to 15:30 UTC)", "Other hours"]
-        ),
+        spacing=20, row=alt.Row("panel:N", title=None, sort=panels, header=ROW_HEADER)
     ).properties(
         title=alt.Title(
-            "Mean error of the median, primary rows, selection months",
-            subtitle=["A positive value means the median is above the reading."],
+            "Shift of each arm's median forecast from the control's",
+            subtitle=[
+                "Rows at leads from 0 to 5 days (lead 0 included), selection months.",
+                "A negative value means the arm's median is below the control's.",
+            ],
         )
     )
 
@@ -323,8 +328,8 @@ def constants_chart() -> alt.TopLevelMixin:
         ):
             rows.append(
                 {
-                    "series": SERIES_LABEL[r["series"]],
-                    "stage": "Step 2" if r["stage"] == "step2" else "Fine-tune",
+                    "panel": f"{SERIES_LABEL[r['series']]}, "
+                    + ("step 2" if r["stage"] == "step2" else "fine-tune"),
                     "fold": r["month"],
                     "kind": kind,
                     "value": r[column],
@@ -353,12 +358,15 @@ def constants_chart() -> alt.TopLevelMixin:
                 alt.datum.kind == "c (fitted by the plan's rule)", alt.value(1.0), alt.value(0.6)
             ),
         )
-        .properties(width=PLOT_WIDTH - 100, height=130)
+        .properties(width=PLOT_WIDTH - 40, height=100)
     )
+    panels = [
+        f"{SERIES_LABEL[series]}, {stage}"
+        for series in (28, 27)
+        for stage in ("step 2", "fine-tune")
+    ]
     return chart.facet(
-        spacing=20,
-        row=alt.Row("series:N", title=None, sort=list(SERIES_LABEL.values()), header=ROW_HEADER),
-        column=alt.Column("stage:N", title=None, sort=["Step 2", "Fine-tune"]),
+        spacing=20, row=alt.Row("panel:N", title=None, sort=panels, header=ROW_HEADER)
     ).properties(title=alt.Title("Constant that scales the solar columns of arm K's training rows"))
 
 

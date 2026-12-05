@@ -88,6 +88,13 @@ docs).
   as much.** The surrogate-probe path gave -0.0934 points (97.5% interval -0.1461 to -0.0408), the
   stale path -0.1317, and Walpole showed no gain, so the gain is not evidence for capacity timing
   (exp 755; 2 GSPs, 1 year; small gain; provisional).
+- **Multiplying arm S's two solar columns by one constant per training stage, instead of by the
+  growing path, did not reproduce that gain at Bicker Fen.** The constant gave -0.0029 points
+  against experiment 753's arm S (97.5% interval -0.0851 to +0.0794, inconclusive) and +0.0905
+  against the surrogate-probe path. In a planned interpretive check, the constant lowered the median
+  between 09:00 and 15:30 UTC by only 43% as much as the surrogate-probe path did, so the result
+  does not show that the timing of capacity growth is needed (exp 757; 2 GSPs, 1 year; refuted by
+  the pre-registered rule; provisional).
 - **Add a placebo twin to every price input**, a copy with the right level and the wrong timing
   (exp 10, 15; Primaries; provisional).
 
@@ -99,4 +106,4 @@ docs).
 - **Weekday evenings, high half-hourly prices, and D8's own demand peak coincide, so the engine's
   running cannot be tied to the price alone** (exp 697; D8 and 3 host Primaries; provisional).
 
-Last checked against experiment 755.
+Last checked against experiment 757.
