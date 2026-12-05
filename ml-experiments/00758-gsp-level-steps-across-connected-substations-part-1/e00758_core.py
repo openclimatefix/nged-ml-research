@@ -10,7 +10,6 @@ from typing import Final
 
 import numpy as np
 import polars as pl
-from studies.power import scan_power
 from studies.sources import REPO_DATA_DIR
 
 NGED_DIR: Final[str] = str(REPO_DATA_DIR / "NGED")
@@ -139,37 +138,43 @@ def generator_series(*, metadata: pl.DataFrame, hierarchy: pl.DataFrame) -> dict
     return out
 
 
-def daily_levels(*, power: pl.DataFrame) -> tuple[pl.DataFrame, pl.DataFrame]:
-    """Compute each series' day level and night level from half-hourly readings.
+LEVEL_HOURS: Final[dict[str, tuple[int, int]]] = {
+    "day": (0, 24),
+    "night": (0, 5),
+    "midday": (10, 15),
+}
+"""Start-hour range (inclusive start, exclusive end, UTC) of each level's half-hours."""
+
+
+def daily_levels(*, power: pl.DataFrame) -> dict[str, pl.DataFrame]:
+    """Compute each series' day, night, and midday levels from half-hourly readings.
 
     Readings are period-ending, so a reading stamped `T` covers `T - 30 min` to `T` and belongs to
-    the day of `T - 30 min`. The night is the 10 half-hours that start from 00:00 to 04:30 UTC.
+    the day and hour of `T - 30 min`. A level needs 40 of 48 half-hours (day) or 8 of 10 (night
+    and midday).
 
     Args:
         power: Columns `time_series_id`, `time`, `power`.
 
     Returns:
-        Two frames (day, night) with `time_series_id`, `day`, `level`, and `n`, where the level is
-        null if the day has too few half-hours.
+        Level name mapped to a frame with `time_series_id`, `day`, `level`, and `n`, where the
+        level is null if the day has too few half-hours.
     """
     shifted = power.with_columns(
         (pl.col("time") - pl.duration(minutes=30)).alias("start")
     ).with_columns(pl.col("start").dt.date().alias("day"), pl.col("start").dt.hour().alias("hour"))
-    day = shifted.group_by("time_series_id", "day").agg(
-        pl.col("power").mean().alias("level"), pl.len().alias("n")
-    )
-    night = (
-        shifted.filter(pl.col("hour") < 5)
-        .group_by("time_series_id", "day")
-        .agg(pl.col("power").mean().alias("level"), pl.len().alias("n"))
-    )
-    day = day.with_columns(
-        pl.when(pl.col("n") >= MIN_DAY_HALF_HOURS).then(pl.col("level")).alias("level")
-    )
-    night = night.with_columns(
-        pl.when(pl.col("n") >= MIN_NIGHT_HALF_HOURS).then(pl.col("level")).alias("level")
-    )
-    return day, night
+    out: dict[str, pl.DataFrame] = {}
+    for name, (h0, h1) in LEVEL_HOURS.items():
+        need = MIN_DAY_HALF_HOURS if name == "day" else MIN_NIGHT_HALF_HOURS
+        frame = (
+            shifted.filter((pl.col("hour") >= h0) & (pl.col("hour") < h1))
+            .group_by("time_series_id", "day")
+            .agg(pl.col("power").mean().alias("level"), pl.len().alias("n"))
+        )
+        out[name] = frame.with_columns(
+            pl.when(pl.col("n") >= need).then(pl.col("level")).alias("level")
+        )
+    return out
 
 
 def to_matrix(*, levels: pl.DataFrame, series: list[int], days: list) -> np.ndarray:
@@ -230,7 +235,10 @@ def robust_spread(*, s: np.ndarray) -> float:
 
 
 def threshold(
-    *, spread: float, capacity: float, multiple: float = SPREAD_MULTIPLE,
+    *,
+    spread: float,
+    capacity: float,
+    multiple: float = SPREAD_MULTIPLE,
     fraction: float = MIN_STEP_FRACTION,
 ) -> float:
     """Return the detection threshold in MW: the larger of the spread rule and the capacity rule.
@@ -270,7 +278,9 @@ def detect_steps(*, s: np.ndarray, thr: float, radius: int = PEAK_RADIUS_DAYS) -
     return out
 
 
-def windowed_peak(*, s: np.ndarray, day: int, sign: float, radius: int = MATCH_RADIUS_DAYS) -> tuple[float, int]:
+def windowed_peak(
+    *, s: np.ndarray, day: int, sign: float, radius: int = MATCH_RADIUS_DAYS
+) -> tuple[float, int]:
     """Return the largest same-sign `S` within `radius` days of `day`, and its day index.
 
     Args:
@@ -288,3 +298,49 @@ def windowed_peak(*, s: np.ndarray, day: int, sign: float, radius: int = MATCH_R
         return float("nan"), day
     k = int(np.nanargmax(seg))
     return float(sign * seg[k]), lo + k
+
+
+def persistence(*, level: np.ndarray, day: int, window: int, s_value: float) -> float:
+    """Return the second-window change after a step, relative to the step.
+
+    The value is the median of days `day+window` to `day+2*window-1` minus the median of days
+    `day-window` to `day-1`, times the sign of the step, divided by `|s_value|`.
+
+    Args:
+        level: One series' daily levels.
+        day: The step day index.
+        window: Window length in days.
+        s_value: The step statistic at `day`.
+
+    Returns:
+        The ratio (1 means the new level held, 0 means it came back), or NaN if too few valid days.
+    """
+    lo, hi = day + window, day + 2 * window
+    if hi > len(level):
+        return float("nan")
+    after = level[lo:hi]
+    before = level[day - window : day]
+    if np.isfinite(after).sum() < window * 5 // 7 or np.isfinite(before).sum() < window * 5 // 7:
+        return float("nan")
+    return float(np.sign(s_value) * (np.nanmedian(after) - np.nanmedian(before)) / abs(s_value))
+
+
+def merge_close(*, days: list[int], s: np.ndarray, gap: int = 14) -> list[int]:
+    """Merge steps closer than `gap` days, keeping the one with the larger `|S|`.
+
+    Args:
+        days: Sorted step day indices.
+        s: The step statistic.
+        gap: Minimum days between kept steps.
+
+    Returns:
+        The kept day indices.
+    """
+    kept: list[int] = []
+    for d in days:
+        if kept and d - kept[-1] < gap:
+            if abs(s[d]) > abs(s[kept[-1]]):
+                kept[-1] = d
+        else:
+            kept.append(d)
+    return kept
