@@ -7,7 +7,7 @@ title: >-
 theme: production-reference-and-best-guess
 also_relevant_to:
   - lagged-power-and-error-correction
-status: planned
+status: finished
 kind: other
 size: >-
   Simple. (1) It stores under 0.3 GB (per-row quantiles of two forecasts, and score tables). (2) One
@@ -72,106 +72,262 @@ metric: >-
   and q99 coverage and pinball loss; the median absolute change of the q50 between consecutive
   issues.
 date: 2026-12-05
+verdict: invalid
+best_arm: >-
+  The blend of arm R with the previous day's forecast (u fitted per lead day, 0 below lead day 3):
+  at series 28, lead days 7 to 13, CRPS -0.063 points (-0.097 to -0.030) against arm R, a post hoc
+  reading because the pre-registered row gate failed.
+headline: >-
+  At the grid supply point series 28 (Bicker Fen 132kV), averaging each forecast of arm R with the
+  forecast issued 24 hours earlier lowers the 13-level CRPS at lead days 7 to 13 by 0.063 points of
+  effective capacity (95% interval -0.097 to -0.030; negative in 16 of 19 months; arm R scores
+  13.030). At series 27 (Walpole 132kV) the change is -0.029 (-0.047 to -0.010). The pre-registered
+  verdict is invalid, because 2 of 40 series-months fail the gate that at least 90% of window rows
+  hold a cleaned reading (series 28 in 2025-08 and 2025-09, where the readings have a gap).
+lessons: >-
+  The gain is small but consistent: 0.5% of arm R's CRPS at series 28. On the 12 months that
+  experiment 762 did not score it is -0.072 (-0.108 to -0.035); on the 7 months it did score it is
+  -0.049 (-0.131 to +0.033), which is why experiment 762 could not see it. The blend lowers the
+  median absolute change of the q50 between consecutive issues by 39% at series 28 and 31% at series
+  27 at lead days 7 to 13. The fitted weight reaches the grid limit of 0.5 at lead days 8 to 13 in
+  many months, so the grid may be too short. The median forecast does not improve in step with CRPS:
+  its mean absolute error falls by only 0.5% at series 28.
+take_home_message: >-
+  Averaging each grid supply point forecast with the previous day's forecast lowers the score by
+  0.03 to 0.06 points of capacity at lead days 7 to 13 (about 0.5% at series 28, the larger of the
+  two) and makes the forecast change less from one issue to the next. The gain showed in 16 of 19
+  months at both series, so experiment 762's "no gain" came from too few months. The formal verdict
+  is invalid because a pre-registered row-count gate failed on a gap in series 28's readings; that
+  gate, not the blend, needs revising before a port is decided.
+production_status: not-for-production
+adopted_in: none
+advice:
+  - >-
+    Test a previous-day blend of stored forecasts on at least 19 monthly folds, not 7, because its
+    gain at lead days 7 to 13 is 0.03 to 0.06 points and the 7-month interval is wider than
+    the gain (D1, series 28 and 27).
+  - >-
+    Widen the weight grid beyond 0.5 for lead days 8 to 13 before deciding the blend's size,
+    because the fitted weight sits at the 0.5 limit in many months (weights figure).
+  - >-
+    Gate a scorer on the share of window rows with a cleaned reading per series, at a level set
+    after looking at the data coverage, because only 35% and 65% of series 28's window rows hold a
+    cleaned reading in 2025-08 and 2025-09 (Checks).
 ---
 
-**This page is the plan.** No score has been read and no number on this page is a result.
+**Averaging each grid supply point forecast with the previous day's forecast lowers the score by
+about 0.03 to 0.06 points of capacity at lead days 7 to 13, and the gain shows in 16 of 19 months.**
+The formal verdict is `invalid`, because a row-count gate fixed in the plan failed on a gap in the
+readings of series 28. The reading after the gate is post hoc and is labelled so below.
 
-**This experiment asks whether a forecast that is averaged with the one issued a day earlier is more
-accurate
-from day 7 to day 13.** The averaged forecast should be smoother from one day to the next, because
-the two forecasts that go into it come from different runs of the weather model. Experiment 762
-([stored-forecast corrections and blends, part
-1](../00762-stored-forecast-corrections-and-blends-part-1/result.md))
-found a gain on 4 months that it kept back and no gain on the 7 months that it developed on, so it
-recommended a re-test. This experiment scores the same recipe, unchanged, on 19 monthly folds of
-experiment 760 (the extended folds of the grid supply point network, on branch
-`e11-gsp-extended-folds` until it merges) and reads no month that experiment 760 keeps back.
+## What was asked, and what was found
 
-## Standing practices
+**We asked whether a forecast of electricity demand at two grid supply points is more accurate at
+lead days 7 to 13 if it is averaged with the forecast issued 24 hours earlier.** A grid supply point
+is a substation where the national transmission network meets a distribution network; series 28 is
+Bicker Fen 132kV and series 27 is Walpole 132kV. Experiment 762 tried this on 7 months of forecasts
+and saw no gain, and saw a gain on 4 months it had kept back. We scored the same blend, with the
+same weight rule, on 19 monthly forecast sets (origin months 2024-12 to 2026-06) that a later
+refit of the same neural network produced (experiment 760's arm R, averaged over 10 random
+starting points). The blend takes each forecast quantile as `(1 - u)` times today's value plus `u`
+times yesterday's, with `u` fitted on earlier months only. We read no month that experiment 760
+keeps back.
 
-- **Reused forecasts, one fitted weight:** every forecast is experiment 760's arm R (10 seeds, 20
-  monthly
-  folds). Nothing is fitted except one blend weight per lead day and month.
-- **Interpolation:** arm R reads ECMWF ensemble summaries that are probably held flat over the
-  ensemble's 3-hour and 6-hour steps. In experiment 760's summary file of 2026-12-04, shortwave
-  radiation is unchanged between consecutive half-hours in 64% of the rows, which suggests, without
-  proving, that the radiation is held flat. The standing rule on smooth ensemble inputs forbids new
-  networks on such inputs. This experiment fits no network, so it stays within the rule, and its
-  result applies to a network that reads step-held inputs. A network on smoothly interpolated
-  inputs might already change less from one day to the next, and the blend might then help less.
-- **Cleaned data:** the readings are experiment 760's cleaned truth, which drops the flagged
-  `substation_zero` half-hours. The scorer prints how many rows of arm R have no cleaned reading,
-  per fold and series.
-- **Cadence:** monthly refits (experiment 760's cadence).
-- **Look-ahead:** the forecast of origin d and its partner of origin d - 1 are both stored forecasts
-  issued before the 12:00 UTC stamp of day d. The weight of month m is fitted on rows whose valid
-  time is before 05:30 UTC on the first origin day of month m, the latest time a reading could reach
-  the forecast at the 12:00 UTC stamp. A perturbation check corrupts every reading and forecast from
-  that moment on
-  and requires the fitted weights to stay bit-identical.
-- **Not computed:** the avoidable-curtailment cost (the series are demand at grid supply points,
-  not generators) and the load-shift scenarios (no load-shift events are scored).
+**The 13-level continuous ranked probability score (CRPS) is lower with the blend at lead days 7 to
+13 at both series, and the gain is small.** CRPS here is twice the mean pinball loss over NGED's 13
+delivery quantiles, in points of effective capacity (a score of 13 means an error of about 13% of
+capacity; lower is better). At series 28 the blend scores 12.967 against 13.030 for arm R, a change
+of -0.063 (95% interval -0.097 to -0.030). That reading is "gain" under the plan's rule (interval
+below 0 and the point at most -0.05). At series 27 the change is -0.029 (-0.047 to -0.010), "small
+gain" and not counted.
 
-## The recipe (experiment 762's test 4, unchanged)
+**The pre-registered verdict is `invalid`, and the later reading is a post hoc one.** The plan said
+that a run fails if at least 90% of a series-month's window rows do not hold a cleaned reading.
+Series 28 holds only 35% of its rows in 2025-08 and 65% in 2025-09, because the cleaned readings
+have a gap (849 and 603 half-hours present in the two months, against about 1,450). The gate
+therefore fails, and the plan maps a failed gate to `invalid`. The blend and the gate are
+unrelated: the gap is in the readings of experiment 760's truth table, and the blend is the same in
+every month. Leaving out the two months, which is a post hoc choice, gives -0.061 (-0.097 to -0.026)
+at series 28 over 17 months. This experiment does not pass its own gate.
 
-- **Windows:** experiment 760 stores each window with an origin of 09:00 UTC. As in experiment 762,
-  the origin is relabelled to 12:00 UTC (3 hours later), rows before that stamp are dropped, and the
-  672 half-hours from the stamp are scored. Partners come from the uncut stored window, which runs
-  to 00:00 UTC on day d + 15, so lead day 13 has partners up to a lead of 324 hours.
-- **Partner:** for each row, the forecast of the previous origin (24 hours earlier) for the same
-  valid time. The first origin of a month is partnered with the last window of the month before,
-  which comes from a different monthly refit. A row has no partner when the previous origin is
-  missing or its window ends before the valid
-  time, and keeps its own forecast.
-- **Blend:** the quantiles of the row are `(1 - u) q + u q_partner`, per level, with `u`
-  interpolated
-  linearly in lead hours between the 14 lead-day centres (12, 36, ... hours plus 24 each).
-- **Weight rule:** `u` is 0 for lead days 0 to 2, so the blend equals arm R below 60 hours (the
-  centre of lead day 2) and the weight rises linearly to lead day 3's value at 84 hours. For each
-  lead day 3 to 13, `u` is the value in
-  {0, 0.1, ..., 0.5} that minimises the mean 13-level CRPS over the earlier rows of that lead day
-  that have a partner and a cleaned reading (an expanding window of all earlier folds). Lead day 13
-  repeats lead day 12's value if it has fewer than 100 such rows. Fold 2024-11 has no earlier rows
-  and uses `u = 0`.
-- **Arm R's forecast:** the 10-seed per-quantile mean, sorted. The partner is the same average of
-  the previous origin.
+## Results
+
+![The change in CRPS at lead days 7 to 13 for each origin month](crps_change_by_month.svg)
+
+**Figure 1: the blend lowers the score in most months at both series.** The change is negative in 16
+of 19 months at series 28 and in 16 of 19 at series 27. The largest gain is in 2026-01 at series
+28 (about -0.20) and the largest loss is in 2025-12 at series 28 (about +0.07).
+
+![The change in CRPS by lead day](crps_change_by_lead_day.svg)
+
+**Figure 2: the gain shows from about lead day 8, and a single lead day has a wide interval.** The
+blend equals arm R before lead day 3 by construction, and changes the score by less than its
+interval at lead days 3 to 7.
+
+| Series | Lead band | Arm R CRPS | Blend CRPS | Blend minus arm R (95% interval) |
+|---|---|---|---|---|
+| 28 | 0 to 1 days | 8.757 | 8.757 | 0.000 |
+| 28 | 1 to 3 days | 9.585 | 9.585 | +0.000 (-0.003 to +0.003) |
+| 28 | 3 to 7 days | 11.284 | 11.295 | +0.011 (-0.021 to +0.042) |
+| 28 | 7 to 14 days | 13.018 | 12.959 | -0.059 (-0.090 to -0.028) |
+| 28 | D1: days 7 to 13, partner rows (counted) | 13.030 | 12.967 | -0.063 (-0.097 to -0.030) |
+| 28 | all leads | 11.718 | 11.692 | -0.026 (-0.045 to -0.007) |
+| 27 | 3 to 7 days | 11.777 | 11.774 | -0.003 (-0.023 to +0.017) |
+| 27 | 7 to 14 days | 12.210 | 12.183 | -0.027 (-0.044 to -0.010) |
+| 27 | D1: days 7 to 13, partner rows | 12.266 | 12.237 | -0.029 (-0.047 to -0.010) |
+| 27 | all leads | 11.769 | 11.755 | -0.014 (-0.026 to -0.003) |
+
+**Table 1: CRPS by lead band, in points of effective capacity.** Intervals resample whole origin
+months (19 blocks), with the correction in the Method section. "D1" is the counted contrast: lead
+days 7 to 13 on rows that have a previous-day partner.
+
+| Months | Series 28: D1 (95% interval) | Months negative | Series 27: D1 (95% interval) | Months negative |
+|---|---|---|---|---|
+| All 19 | -0.063 (-0.097 to -0.030) | 16 of 19 | -0.029 (-0.047 to -0.010) | 16 of 19 |
+| The 7 that experiment 762 scored (2025-12 to 2026-06) | -0.049 (-0.131 to +0.033) | 5 of 7 | -0.030 (-0.068 to +0.008) | 6 of 7 |
+| The 12 it did not score (2024-12 to 2025-11) | -0.072 (-0.108 to -0.035) | 11 of 12 | -0.028 (-0.052 to -0.004) | 10 of 12 |
+| 17, without 2025-08 and 2025-09 (post hoc) | -0.061 (-0.097 to -0.026) | 15 of 17 | -0.025 (-0.040 to -0.009) | 15 of 17 |
+
+**Table 2: the same contrast over subsets of months.** The 7-month rows use a different arm R
+(experiment 760's refit) and rows cut at 2026-07-01, so they do not reproduce experiment 762's
+numbers (-0.025 on its 7 development months).
+
+![Fitted weight on the previous day's forecast](blend_weights.svg)
+
+**Figure 3: the fitted weight is small before lead day 7 and often reaches the grid limit of 0.5
+later.** The weight is fitted on earlier months only, so the first month has `u = 0`.
+
+![Median change between consecutive issues](issue_to_issue_change.svg)
+
+**Figure 4: the blend lowers the median absolute change of the q50 between consecutive issues.** At
+lead days 7 to 13 the change falls from 4.69 to 2.86 points at series 28 (39%) and from 2.91 to
+2.00 at series 27 (31%). At lead days 3 to 6 it falls from 5.25 to 4.57 (13%) and from 3.75 to 3.34
+(11%).
+
+![Example 14-day forecasts at series 28](example_forecasts_series_28.svg)
+
+![Example 14-day forecasts at series 27](example_forecasts_series_27.svg)
+
+![Example day-ahead forecasts](example_forecasts_day_ahead.svg)
+
+**Figures 5 to 7: example forecasts show that the two forecasts differ little, and only late in the
+horizon.** Each panel is one origin, on the 15th of a month at 12:00 UTC, in winter, spring,
+summer, and autumn. The origins are chosen by date before any plot was drawn, not by score. The
+day-ahead panels coincide, because the blend starts at lead day 3. The readings often leave the
+5% to 95% band at lead days 7 to 13, which the blend does not change.
+
+## Tails and the median
+
+| Series, rows | Measure | Arm R | Blend |
+|---|---|---|---|
+| 28, lead days 7 to 13 | Median absolute error (points of capacity) | 29.22 | 29.07 |
+| 28, lead days 7 to 13 | Share of readings below q05 (nominal 0.05) | 0.074 | 0.073 |
+| 28, lead days 7 to 13 | Share of readings above q95 (nominal 0.05) | 0.049 | 0.048 |
+| 28, lead days 7 to 13 | Share below q01 / above q99 (nominal 0.01) | 0.019 / 0.006 | 0.018 / 0.006 |
+| 28, lead days 7 to 13 | Pinball loss at q05 / q95 | 3.988 / 2.735 | 3.959 / 2.731 |
+| 27, lead days 7 to 13 | Median absolute error (points of capacity) | 27.05 | 27.00 |
+| 27, lead days 7 to 13 | Share of readings below q05 / above q95 | 0.073 / 0.069 | 0.072 / 0.068 |
+
+**Table 3: the blend leaves the tails and the median almost unchanged.** Arm R's lower tail is
+under-covered (7.4% of readings fall below q05 where 5% is nominal), and the blend moves that share
+by 0.2 points. The 7-to-13-day median error falls by 0.5% at series 28 and 0.2% at series 27. No
+avoidable-curtailment cost is computed, because the series are demand at grid supply points.
+
+## Checks
+
+- **Median minus mean:** arm R's 10-seed median forecast sits above its mean forecast by 3.70
+  points of capacity at series 28 and 3.18 at series 27, averaged over the scored rows. The blend
+  mixes quantiles, so no blended mean exists. The median's mean absolute error falls in step with
+  the CRPS (Table 3), so no trigger-3 disagreement arises.
+- **Triggers fired:** trigger 6 fires. The interval over 19 months (width 0.067) is under half the
+  width of experiment 762's interval over 7 months (0.194), as expected from the block count, and
+  the 7-month subset of this experiment has width 0.164, close to experiment 762's. The row-count
+  gate also failed (above). The narrow power control of the perturbation check (corrupting the day
+  before the cutoff) did not change a fitted weight at 2026-06, which means no row of that day
+  moves the fitted lead-day weights, and the broad control (10 days) did. An Opus results review
+  re-derived the headline contrast from the stored forecasts; its findings are triaged in the
+  pull request.
+- **Rows dropped for lack of a cleaned reading:** series 28 loses 1,694 row-windows in 2025-01,
+  138 in 2025-03, 1,150 in 2025-04, 13,624 in 2025-08, 7,040 in 2025-09, and 14 in 2026-03; series
+  27 loses 12 in 2025-06, 2 in 2025-07, and 14 in 2026-03. Each count is an origin and valid-time
+  pair, so one missing half-hour appears in up to 14 windows.
+- **Unproven:** the post hoc reading rests on a gate that failed. Nothing here shows that the gain
+  holds on the origin months 2026-07 to 2026-11, which experiment 760 scores once.
 
 ## Method
 
 - **Architecture:** no neural network is fitted. Arm R is [experiment
   740](../00740-gsp-retrain-after-series-28-sign-repair/result.md)'s lag-enabled mixture-density
-  neural network as refitted by experiment 760 with seeds 0 to 9 at every fold.
-- **Training regime:** none. The weight is the only fitted number, per lead day and month.
-- **Measurement:** folds 2024-12 to 2026-06 (19 scored origin months, valid times before
-  2026-07-01), series 28 and 27; each row's 13-level CRPS and the other metrics above; a
-  month-block bootstrap of the per-month mean differences; the rows of each lead band are those
-  with a lead in the band; the 672-half-hour window of experiment 750 is the scored window.
-- **Gates:** (1) the perturbation check above, run at the origin months 2025-06 and 2026-06, with
-  a power control that corrupts the 10 days before the cutoff and must change a weight; (2) every
-  fold holds 10 seeds with identical keys and finite quantiles; (3) the blend equals arm R at
-  leads below 60 hours to 1e-6; (4) at least 90% of each series-month's window rows hold a cleaned
-  reading. The scorer also prints the rows dropped for lack of a cleaned reading, and the rows
-  without a partner, per fold and series. The truth file is filtered to valid times before
-  2026-07-01 before it is loaded, the joins check for duplicate keys, and the month list excludes
-  the sealed block.
-- **Overlap with experiment 762:** the 7 months that experiment 762 scored use a different arm R
-  (experiment 760's refit, not experiment 750's) and rows cut at 2026-07-01, so their contrast is
-  not a reproduction of experiment 762's.
-- **Order:** experiment 760's development verdict is not yet committed. This experiment reads only
-  arm R's forecasts and the readings, not experiment 760's scores, and unseals nothing. It merges
-  after experiment 760.
-- **Figures (plenty):** the per-month D1 difference, the difference by lead day, the fitted weights
-  by lead day and month, example forecasts (the 14-day horizon of arm R and of the blend for
-  twelve origins, six per series, across winter, spring, summer, and autumn, with the actual
-  readings, the median, and the 50% and 90% bands), the day-ahead forecasts of the same origins
-  (equal by construction at leads below 60 hours), and the q50 change between consecutive issues.
+  neural network, as refitted by experiment 760 with seeds 0 to 9 at every monthly fold. Its
+  forecast is the sorted per-quantile mean over the 10 seeds, at the 13 quantiles 0.01, 0.02, 0.05,
+  0.10, 0.20, 0.35, 0.50, 0.65, 0.80, 0.90, 0.95, 0.98, and 0.99.
+- **Blend:** each quantile is `(1 - u)` times today's value plus `u` times the value of the forecast
+  issued 24 hours earlier for the same valid time. The weight `u` is 0 for lead days 0 to 2 and is
+  searched in {0, 0.1, ..., 0.5} for lead days 3 to 13, then interpolated linearly in lead hours
+  between lead-day centres, so the blend equals arm R below 60 hours.
+- **Windows:** experiment 760 stores each window with an origin of 09:00 UTC. The origin is
+  relabelled to 12:00 UTC, rows before that stamp are dropped, and the 672 half-hours from the
+  stamp are scored. Partners come from the uncut stored window, which runs to 00:00 UTC on day
+  d + 15, so lead day 13 has partners up to a lead of 324 hours. The first origin of a month is
+  partnered with the last window of the month before, which comes from a different refit.
+- **Training regime:** the weight of an origin month is the value of `u` that minimises the mean
+  CRPS over all earlier rows of that lead day that have a partner and a cleaned reading, with a
+  valid time before 05:30 UTC on the month's first origin day. No other quantity is fitted. Lead
+  day 13 repeats lead day 12 if fewer than 100 rows exist. No GPU is used. The run takes about
+  3 minutes on 4 CPU cores at 1 thread each.
+- **Measurement:** origin months 2024-12 to 2026-06 are scored and 2024-11 is the warm-up, because
+  it has no earlier month to fit on. The rows are those with a cleaned reading in experiment 760's
+  truth table (the `substation_zero` rule's flagged half-hours dropped), valid times before
+  2026-07-01. CRPS and pinball losses are in points of effective capacity. The counted contrast is
+  D1: the 13-level CRPS of the blend minus that of arm R, series 28, lead days 7 to 13, rows with
+  a partner. The estimate is the sum of differences over the number of rows. The interval is the
+  estimate plus or minus t (95%, 18 degrees of freedom) times the standard deviation of a
+  month-block bootstrap (20,000 resamples of 19 origin months, seed 20261205) times sqrt(19/18).
+  The percentile interval of the same bootstrap is in `stats.json` (series 28, D1: -0.095 to
+  -0.033). A gain needs an interval below 0 and a point at most -0.05, the smallest gain that
+  justifies one more post-processing step in production.
+- **Gates:** the perturbation check (corrupting every reading and forecast from the cutoff on, at
+  the origin months 2025-06 and 2026-06, leaves every fitted weight bit-identical, and its
+  10-day power control changes a weight) passed. The blend equals arm R below 60 hours, to bit
+  identity (passed). All 10 seeds share their keys, and every quantile is finite (passed). Every
+  closed window holds 672 rows (passed). At least 90% of a series-month's window rows hold a
+  cleaned reading: **failed** at series 28 in 2025-08 (35%) and 2025-09 (65%).
+- **Cleaning and cut:** readings are experiment 760's cleaned truth. No D15 or D18 cut applies,
+  because the series are grid supply points. The truth file is filtered to valid times before
+  2026-07-01 before it is loaded.
+- **Interpolation:** arm R reads ECMWF ensemble summaries that are probably held flat over the
+  ensemble's 3-hour and 6-hour steps. This experiment fits no network, so the standing rule on
+  smooth ensemble inputs does not bar it, and the result applies to a network on step-held inputs.
+  A network on smoothly interpolated inputs might already change less from one day to the next.
+- **Look-ahead:** the forecast and its partner are both stored forecasts issued before the 12:00
+  UTC stamp of the origin day. The fitted weights read no row with a valid time after the cutoff.
+- **Reviews:** an Opus review of the plan (it found the 60-hour error, the partner-row definition,
+  the bootstrap's understated variance, and the need for a power control; all applied), an Opus
+  review of the code (it found the partner-row mask, the mean-versus-median change, and the missing
+  verdict wiring; all applied), and an Opus review of the results.
 
 ## Files
 
-- `ml-experiments/00767-previous-day-blend-retest-on-extended-folds/`: scripts, named after this
-  experiment's id; written with the code.
--
-  `data/ml-experiments/00760-gsp-extended-folds-arm-r-family/arm_R/work/gsp/seed_preds13/K_LG35_B1/`:
-  read only (arm R's forecasts, `{month}_s{seed}.parquet`, folds 2024-11 to 2026-06 only).
-- `data/ml-experiments/00760-gsp-extended-folds-arm-r-family/scores/truth.parquet`: read only, valid
-  times before 2026-07-01 only.
+- `ml-experiments/00767-previous-day-blend-retest-on-extended-folds/e00767_run.py`: reads arm R's
+  10 seeds for each month, runs the walk-forward fit and blend (the functions of experiment 762's
+  `e00762_core.py`), runs the gates and the perturbation check, and writes the tables below.
+- `e00767_stats.py`: reads `month_band_sums.parquet` and `rows.parquet`, and writes `stats.json`
+  (contrasts, intervals, subsets, the median change, and the verdict).
+- `e00767_figures.py`: draws the SVG figures of this page. `e00767_checks.py`: the median-minus-mean
+  check.
+- `data/ml-experiments/00760-gsp-extended-folds-arm-r-family/arm_R/work/gsp/seed_preds13/K_LG35_B1/`:
+  read only (`{month}_s{seed}.parquet`, origin months 2024-11 to 2026-06; `time_series_id`,
+  `power_fcst_init_time`, `valid_time`, 13 quantile columns, and `mean`). The files of experiment
+  760's sealed months were not opened.
+- `data/ml-experiments/00760-gsp-extended-folds-arm-r-family/scores/truth.parquet`: read only,
+  cleaned readings (`time_series_id`, `valid_time`, `observed` as a share of capacity), filtered to
+  valid times before 2026-07-01.
+- `data/ml-experiments/00767-previous-day-blend-retest-on-extended-folds/`: written here.
+  `rows.parquet` (one row per scored half-hour and series, with the readings, arm R's 13
+  quantiles `R_q01`..`R_q99`, the blend's `B_q01`..`B_q99`, and the change of the median from the
+  previous issue), `month_band_sums.parquet` (per month, series, and band sums of every score),
+  `weights.parquet` (fitted `u` per month, series, and lead day), `gates.json`, `stats.json`,
+  `median_minus_mean.json`, and `logs/`.
+- [Experiment 762](../00762-stored-forecast-corrections-and-blends-part-1/result.md): the recipe
+  (`ml-experiments/00762-stored-forecast-corrections-and-blends-part-1/e00762_core.py`) and the
+  numpy scoring helpers of experiment 761 are imported, not copied.
