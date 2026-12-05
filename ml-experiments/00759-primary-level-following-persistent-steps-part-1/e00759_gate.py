@@ -27,10 +27,13 @@ first P1L, then P2, then stop) or when the median seconds per epoch of the step 
 """
 
 import argparse
+import hashlib
 import json
 import statistics
 import sys
+import time
 import traceback
+from pathlib import Path
 from typing import Final
 
 import e00759_common as paths
@@ -41,7 +44,10 @@ from e00667_export import KEYS, QCOLS  # ty: ignore[unresolved-import]
 REMAINING_P1_FITS: Final[int] = (len(paths.DEV_REFITS) - 1) * len(paths.DEV_SEEDS) * 2
 """P1 and P1P stage-2-and-3 fits left after 2025-11."""
 P1L_FITS: Final[int] = len(paths.REUSED_REFITS) * len(paths.DEV_SEEDS)
-FALLBACK_P0_FITS: Final[int] = len(paths.REUSED_REFITS) * len(paths.DEV_SEEDS)
+FALLBACK_P0_FITS: Final[int] = len(paths.REUSED_REFITS) * len(paths.DEV_SEEDS) - len(
+    paths.GATE_SEEDS
+)
+"""P0 stage-2-and-3 fits on the gate fallback: 10 seeds at 4 reused refits, less the gate's 3."""
 NEW_P0_FULL_FITS: Final[int] = len(paths.NEW_REFITS) * len(paths.DEV_SEEDS)
 BANK_HOURS: Final[float] = 0.7
 SEALED_HOURS: Final[float] = 1.4
@@ -111,6 +117,18 @@ def run_gate(*, refit: str, seeds: tuple[int, ...], smoke: bool) -> None:
         results.append(result)
         print(json.dumps(result), flush=True)
     passed, use_stored = decide(results=results)
+    started = float(paths.GATE_START_PATH.read_text()) if paths.GATE_START_PATH.exists() else None
+    fit_files = {}
+    for result in results:
+        path = Path(str(result["ours"]))
+        stat = path.stat()
+        if started is not None and stat.st_mtime <= started:
+            msg = f"{path} is older than the gate's start: run `e00759_gate.py --clean` and refit"
+            raise RuntimeError(msg)
+        fit_files[str(path)] = {
+            "mtime": stat.st_mtime,
+            "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+        }
     report = {
         "refit": refit,
         "quantile_tolerance": paths.GATE_QUANTILE_TOL,
@@ -120,6 +138,8 @@ def run_gate(*, refit: str, seeds: tuple[int, ...], smoke: bool) -> None:
         "passed": passed,
         "use_stored": use_stored,
         "smoke": smoke,
+        "started_at": started,
+        "fit_files": fit_files,
         "seeds": results,
     }
     paths.GATE_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -188,7 +208,14 @@ def run_timing() -> None:
     if not first:
         msg = "the time log has no stage-2-and-3 lines of P1 and P1P at 2025-11"
         raise RuntimeError(msg)
-    fits = 2 * len(paths.DEV_SEEDS)
+    fits = sum(
+        paths.history_path(arm=arm, stage="ft", refit="2025-11", seed=seed).exists()
+        for arm in ("P1", "P1P")
+        for seed in paths.DEV_SEEDS
+    )
+    if fits == 0:
+        msg = "no stage-3 history files of P1 and P1P at 2025-11 to count the fits from"
+        raise RuntimeError(msg)
     seconds_per_fit = sum(float(r["seconds"]) for r in first) / fits
     gate = paths.read_gate() or {}
     fallback = not gate.get("use_stored", False)
@@ -219,7 +246,13 @@ def run_timing() -> None:
         flush=True,
     )
     failed = False
-    if not median_draw <= paths.DRAW_SECONDS_LIMIT:
+    if np.isnan(median_draw):
+        print(
+            "timing gate: no timing measured, the P1 histories hold no step_draw_seconds",
+            flush=True,
+        )
+        failed = True
+    elif median_draw > paths.DRAW_SECONDS_LIMIT:
         print(
             "timing gate: the step draws are too slow; vectorise or move them to torch", flush=True
         )
@@ -245,10 +278,23 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--verify", action="store_true")
     parser.add_argument("--timing", action="store_true")
+    parser.add_argument(
+        "--clean",
+        action="store_true",
+        help="delete the gate refit's P0 stage-2 weights, models, and forecasts, and record the start",
+    )
     parser.add_argument("--smoke", action="store_true")
     parser.add_argument("--refit", default=paths.GATE_REFIT)
     parser.add_argument("--seeds", nargs="+", type=int, default=list(paths.GATE_SEEDS))
     args = parser.parse_args()
+    if args.clean:
+        stale = paths.stale_gate_files()
+        for path in stale:
+            path.unlink()
+        paths.GATE_START_PATH.parent.mkdir(parents=True, exist_ok=True)
+        paths.GATE_START_PATH.write_text(str(time.time()))
+        print(f"deleted {len(stale)} stale gate files; gate start recorded", flush=True)
+        return
     if args.verify:
         paths.require_gate()
         print("gate.json passed with the current code", flush=True)

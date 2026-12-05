@@ -382,3 +382,53 @@ def test_sealed_scorer_refuses_when_a_verdict_exists(
         sealed.main()
     assert raised.value.code == paths.EXIT_SEALED
     assert "exists" in capsys.readouterr().err
+
+
+def test_stale_gate_files_are_only_the_gate_seeds_under_the_data_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(paths, "DATA_DIR", tmp_path)
+    work = paths.chain_work(arm="P0", refit="2026-04")
+    fits = paths.fit_path(arm="P0", refit="2026-04", seed=0).parent
+    models = fits.parent.parent / "models" / "P5"
+    keep = [
+        work / "pretrained_x" / "2026-04_s0.pt",
+        fits / "2026-04_d0_s3.parquet",
+        models / "2026-04_d3_s7.pt",
+        fits / "2026-02_d0_s0.parquet",
+    ]
+    drop = [
+        work / "step2" / "P5" / "2026-04_s1.pt",
+        fits / "2026-04_d0_s0.parquet",
+        fits / "2026-04_d0_s2.empty",
+        models / "2026-04_d9_s2.pt",
+    ]
+    for path in [*keep, *drop]:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("x")
+    found = set(paths.stale_gate_files())
+    assert set(drop) == found
+    assert not found & set(keep)
+
+
+def test_gate_files_problem(tmp_path: Path) -> None:
+    fit = tmp_path / "fit.parquet"
+    fit.write_text("abc")
+    import hashlib
+
+    recorded = {"mtime": fit.stat().st_mtime, "sha256": hashlib.sha256(b"abc").hexdigest()}
+    gate = {"started_at": recorded["mtime"] - 10, "fit_files": {str(fit): recorded}}
+    assert paths.gate_files_problem(gate=gate) is None
+    assert "older" in str(
+        paths.gate_files_problem(gate=gate | {"started_at": recorded["mtime"] + 10})
+    )
+    fit.write_text("abd")
+    assert "changed" in str(paths.gate_files_problem(gate=gate))
+    fit.unlink()
+    assert "no longer exists" in str(paths.gate_files_problem(gate=gate))
+
+
+def test_fallback_fit_count() -> None:
+    import e00759_gate as gate
+
+    assert gate.FALLBACK_P0_FITS == 37

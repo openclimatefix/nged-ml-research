@@ -366,7 +366,7 @@ the per-epoch step draws. The timing gate also measures the per-epoch cost of dr
 | P1L, reused refits (reported) | 40 stage-2-and-3 fits | 0.70 |
 | Banks | 216 prediction passes (3 arms, 4 refits, 3 seeds, 6 passes) | 0.70 |
 | Sealed block | 15 full P0 fits, 40 stage-2-and-3 fits | 1.40 |
-| P0 gate fallback, conditional | 80 stage-2-and-3 fits (the gate's 3 are reused) | 0.60 |
+| P0 gate fallback, conditional | 37 stage-2-and-3 fits (10 seeds at 4 refits, less the gate's 3) | 0.67 |
 | P2, conditional | 80 stage-2-and-3 fits | 1.20 |
 
 - **Timing gate:** after P1 and P1P at 2025-11, the time log projects the total, including P1L and
@@ -396,7 +396,7 @@ the per-epoch step draws. The timing gate also measures the per-epoch cost of dr
   stored histories; a draft pull request; the fits-starting line to the manager; a per-phase time
   log; review markers before every phase; the hash of every edited reviewed script; a test at a
   mid-day onset with an oracle for the copied share; a synthetic world gallery of injected steps
-  (lag inputs and targets on real days, P1 beside P1P) run on real refit rows right after the smoke
+  (targets on real days, P1 beside P1P) run on real refit rows right after the smoke
   run, embedded in this page before the first fit and again in the write-up, with a smoke check that
   the injected share and depths are nonzero where they should be; and an
   anonymisation check (Primaries only, no generator series).

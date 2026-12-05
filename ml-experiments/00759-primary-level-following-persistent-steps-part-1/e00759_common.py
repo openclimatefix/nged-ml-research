@@ -169,6 +169,8 @@ SEALED_MARKER: Final[Path] = MARKER_DIR / "sealed_commit.txt"
 TIME_LOG: Final[Path] = DATA_DIR / "time_log.csv"
 TIME_LOG_HEADER: Final[str] = "phase,device,start_utc,end_utc,seconds,peak_rss_kb,status"
 FAILURE_DIR: Final[Path] = DATA_DIR / "failures"
+GATE_START_PATH: Final[Path] = DATA_DIR / "gate_started_at"
+"""The Unix time at which the gate phase started its fits; every fit file the gate compares is newer."""
 GATE_PATH: Final[Path] = DATA_DIR / "gate.json"
 DEV_VERDICT: Final[Path] = SCORE_DIR / "verdict_dev.json"
 DEV_REPORT: Final[Path] = SCORE_DIR / "report_dev.txt"
@@ -279,6 +281,25 @@ def fit_path(*, arm: str, refit: str, seed: int) -> Path:
         / "P5"
         / f"{refit}_d0_s{seed}.parquet"
     )
+
+
+def stale_gate_files(*, refit: str = "2026-04", seeds: tuple[int, ...] = (0, 1, 2)) -> list[Path]:
+    """Return the gate refit's stage-2 weights, saved models, and forecasts of P0 at the gate's seeds.
+
+    Experiment 574's `step2` and `fit_arm` skip a seed whose files exist, so a gate re-run must delete
+    these first. Every path lies under this experiment's own data folder; the stage-1 states stay.
+    """
+    work = chain_work(arm="P0", refit=refit)
+    fits = fit_path(arm="P0", refit=refit, seed=0).parent
+    models = fits.parent.parent / "models"
+    found: list[Path] = []
+    for seed in seeds:
+        found += list(work.glob(f"step2/*/{refit}_s{seed}.*"))
+        found += list(fits.glob(f"{refit}_d*_s{seed}.*"))
+        found += list(models.glob(f"*/{refit}_d*_s{seed}.*"))
+    for path in found:
+        path.resolve().relative_to(DATA_DIR.resolve())  # raises if a path leaves the data folder
+    return found
 
 
 def stored_754_fit_path(*, refit: str, seed: int) -> Path:
@@ -400,7 +421,32 @@ def require_gate() -> dict:
             f"{GATE_PATH} is missing, failed, or made with other code", file=sys.stderr, flush=True
         )
         sys.exit(EXIT_NO_GATE)
+    problem = gate_files_problem(gate=gate)
+    if problem is not None:
+        print(f"{GATE_PATH} is stale: {problem}", file=sys.stderr, flush=True)
+        sys.exit(EXIT_NO_GATE)
     return gate
+
+
+def gate_files_problem(*, gate: dict) -> str | None:
+    """Return why the fit files that `gate.json` recorded are not the ones it was made from, or None.
+
+    `gate.json` holds each compared fit file's modification time and SHA-256 (`fit_files`) and the
+    time the gate phase started (`started_at`). Each file must still have the recorded time and
+    hash, and must be newer than the gate's start.
+    """
+    started = gate.get("started_at")
+    for name, recorded in gate.get("fit_files", {}).items():
+        path = Path(name)
+        if not path.exists():
+            return f"{path} no longer exists"
+        if path.stat().st_mtime != recorded["mtime"]:
+            return f"{path} changed after the gate was made"
+        if started is not None and recorded["mtime"] <= started:
+            return f"{path} is older than the gate's start"
+        if hashlib.sha256(path.read_bytes()).hexdigest() != recorded["sha256"]:
+            return f"{path} has another hash than the gate recorded"
+    return None
 
 
 def _git(*, repo: Path, args: list[str]) -> subprocess.CompletedProcess[str]:

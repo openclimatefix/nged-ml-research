@@ -316,6 +316,9 @@ phase_gate() {
     local status=0
     python_step "$CORES_GPU" "$CAP_GPU" "$DATA_DIR/logs/gate.log" e00759_train.py --selftest || status=$?
     stop_on "$status"
+    # delete the gate refit's old P0 files (574's step2 and fit_arm skip seeds that have them) and record the start
+    python_step "$CORES_CPU" "$CAP_SCORE" "$DATA_DIR/logs/gate.log" e00759_gate.py --clean || status=$?
+    stop_on "$status"
     E00759_REQUIRE_GATE=0 run_chain "$DATA_DIR/logs/gate.log" chain_steps "0 1 2" P0 2026-04 "step2 fit pfit"
     python_step "$CORES_CPU" "$CAP_SCORE" "$DATA_DIR/logs/gate.log" e00759_gate.py || status=$?
     stop_on "$status"
