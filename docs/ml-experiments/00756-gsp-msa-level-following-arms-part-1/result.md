@@ -117,7 +117,8 @@ headline: >-
   are +0.1622, +0.1739, +0.1295, and +0.1620, with intervals about 0.7 points on each side. The
   half-widths of the counted intervals (0.405 to 0.437) are larger than the 0.315-point headroom
   that experiment 748 measured and than the 0.17-point porting threshold, so the design could not
-  have shown a gain worth porting.
+  have shown a gain worth porting. On this page's oracle, arm R's headroom is 0.088 (experiment
+  748's 0.315 used a different oracle), which makes detection even less possible.
 lessons: >-
   M2 and M3 left the forecasts almost as M0 made them: the median absolute change of the median
   forecast against M0 is 0.2166 points of capacity for M2 and 0.0149 for M3 at series 28, and M2's
@@ -132,16 +133,13 @@ lessons: >-
   oracle-gain table (0.2309 to 0.2529 points) contradicts the label "shrinks the level swing" that
   the plan's rule gives M1, because arm R's oracle gain in the same table is 0.0881.
 take_home_message: >-
-  Teaching the axial-attention demand network to follow a recent change in the demand level did
-  not measurably cut the forecast error at the two grid supply points, and the experiment could not
-  have shown it if it had. The error that the experiment measured swings by 0.4 points of capacity
-  from month to month, more than the 0.17 points a change would have to gain to be worth adding to
-  production. The one arm that moved the forecast, which trained on injected level steps, scored
-  about 0.2 points better than the same network without the steps, but it did so mainly by widening
-  its bands and removing part of a bias, and every arm of this network leaves a jump at 12:00 UTC
-  each day that production's network does not. The next experiment should fix the 12:00 UTC jump and
-  test the injected-step training against a plain recalibration of the same network, before any
-  further level-following mechanism is added.
+  Teaching the axial-attention network to follow level changes did not measurably cut forecast
+  error at the two grid supply points, and the comparison with production's network varies too much
+  from month to month (intervals of about +-0.4 points of capacity) to show a gain worth porting.
+  The injected-step version beat the plain network by 0.2 points at Bicker Fen, but not at Walpole,
+  with wider bands and a smaller bias that suggest recalibration. Every version of this network
+  jumps at 12:00 UTC each day, so a later experiment should fix that jump and test against a plain
+  recalibration.
 advice:
   - >-
     Do not read a gap of 0.4 points of capacity or less between a 5-seed axial-attention arm and arm
@@ -200,7 +198,7 @@ that would justify porting an arm to production.
 
 ## Take-home message
 
-**The level-following arms did not measurably shrink the level-swing error at the GSPs, and the
+**The level-following arms did not measurably cut the CRPS at the GSPs, and the
 design's noise is larger than the gain it was built to find.** The error of every arm swings from
 month to month: the pre-registered contrast of M0 against arm R at series 28 runs from -0.50 points
 in 2026-05 to +0.65 in 2026-03. A year of data has 8 such months, so the counted intervals are
@@ -218,7 +216,8 @@ general.
 0.2043 points better than M0 at series 28 (D1, 97.5% interval -0.4079 to -0.0007), and 0.0117 worse
 at series 27. At series 28, M1's 90% band covers 0.8891 of readings against 0.8649 for M0, and its
 mean error of the median is +5.945 against +6.691 points. M1 also follows a temporary level move
-more than M0 does, which is the wrong behaviour.
+more than M0 does, which is the wrong behaviour. M1 also follows persistent steps more than M0
+(0.612 against 0.479 for a step 13 days old, lead day 1, series 28).
 
 **Every MSA arm leaves a jump in the median at 12:00 UTC.** The jump is 1.7454 to 1.8212 points
 of capacity at series 28 and 3.7804 to 3.8412 at series 27, against -0.0696 and -0.0018 for arm R.
@@ -260,7 +259,9 @@ the next experiment should answer").
 
 **The experiment could not have detected a gain worth porting.** The counted half-widths are 0.426,
 0.405, 0.437, and 0.427 points, against experiment 748's oracle headroom of 0.315 and the
-porting threshold of 0.17 points. The plan expected 0.2 to 0.3 points, taken from experiment 753's
+porting threshold of 0.17 points. On this page's oracle, arm R's headroom is 0.088 (experiment
+748's 0.315 used a different oracle), which makes detection even less possible. The plan expected
+0.2 to 0.3 points, taken from experiment 753's
 variants of arm R, which track each other from month to month and so give a narrow paired interval.
 The MSA arms do not track arm R: the month-by-month difference of C0 at series 28 is -0.3703
 (2025-11), -0.3621, +0.2284, +0.6361, +0.6489 (2026-03), +0.2457, -0.5035 (2026-05), and +0.4313.
@@ -435,7 +436,7 @@ quiet origin and on origins 1, 3, and 7 days after a detected onset.*
 
 ## Checks
 
-- **Median minus mean forecast.** The mean forecast minus the median forecast, in points of capacity
+- **Mean minus median forecast.** The mean forecast minus the median forecast, in points of capacity
   over the 157,906 scored rows, is -1.4479 (M0), -1.3650 (M1), -1.3895 (M2), -1.4463 (M3), and
   -3.6493 (arm R) at series 28, and -1.7985, -1.6265, -1.8321, -1.8022, and -3.0398 at series 27.
   The spread shifts the forecast of arm R by about twice as much as that of an MSA arm.
@@ -470,7 +471,11 @@ quiet origin and on origins 1, 3, and 7 days after a detected onset.*
   series 28 has a standard deviation over the 8 months of 11.865 (arm R), 11.470 (M0), 9.819 (M1),
   11.472 (M2), and 11.473 (M3). The oracle gain (the CRPS removed by subtracting each month's own
   mean error) is 0.0881 for arm R and 0.2519 (M0), 0.2309 (M1), 0.2473 (M2), and 0.2529 (M3) for
-  the MSA arms, so each MSA arm leaves more level error to remove than arm R does. The plan's rule
+  the MSA arms, so at series 28 each MSA arm leaves more level error to remove than arm R does. At
+  series 27 the
+  order reverses: arm R's oracle gain is 0.4363 against 0.2059 to 0.2569 for the MSA arms. The
+  standard deviations of the monthly mean error are 9.819 to 11.473 for the MSA arms against 11.865
+  for arm R at series 28, and 8.069 to 8.815 against 10.094 at series 27. The plan's rule
   labels an arm as shrinking the swing if its oracle gain is below 0.25 and its CRPS is not above
   arm R's. The printed report applies that label to M1 only. The label rests on a threshold taken
   from experiment 748, whose oracle gain for arm R was 0.315, and the Opus results review found
@@ -479,7 +484,9 @@ quiet origin and on origins 1, 3, and 7 days after a detected onset.*
 - **Seam and window-edge excess.** The seam excess at 12:00 UTC (the absolute change of the median
   across the boundary minus the mean absolute change across neighbouring half-hours) is 1.7454
   (M0), 1.8212 (M1), 1.7477 (M2), and 1.7491 (M3) at series 28 against -0.0696 for arm R, and
-  3.7958, 3.7804, 3.8412, and 3.7973 at series 27 against -0.0018. Arm R's window-edge excess at
+  3.7958, 3.7804, 3.8412, and 3.7973 at series 27 against -0.0018. The seam table includes the July
+  forecast medians of late-June origins (forecast
+  medians only; no readings after 2026-06-30 are used). Arm R's window-edge excess at
   the 570-, 750-, and 930-minute edges is -0.1152, -0.1997, and +0.7331 at series 28, against
   -0.7011,
   -1.4190, and -2.4734 for M0.
@@ -515,8 +522,8 @@ quiet origin and on origins 1, 3, and 7 days after a detected onset.*
 - **Screen and stop rules.** The four-fold screen passed and the futility rule did not fire. No
   arm scored worse than climatology there, and no stop rule fired.
 - **Sizes of the run.** The run used 160 main fits and 2 hidden-gate fits, and 3.992
-  GPU-process-hours against the 8.0-hour limit. The CAMS-zero and follow-share read-outs ran after
-  that figure was printed and add about 13 minutes of GPU time. The folder holds 2.337 GB, against
+  GPU-process-hours against the 8.0-hour limit, read-outs included (the CAMS-zero read-out added
+  0.218 h). The folder holds 2.337 GB, against
   the plan's 1.5 GB estimate and 3 GB ceiling.
 
 ## Audit
@@ -559,10 +566,11 @@ from experiment 753's variants of arm R; that the interval exceeds the 0.315 hea
 could not detect full removal of the swing; that M2 and M3 are effectively M0; that M1's gain is
 largely widening and debiasing; that the oracle-gain table contradicts the label "shrinks the level
 swing"; and that the seam excess is a believability concern. The session recorded no rejected
-finding. Two numbers in the review's summary do not appear in the printed report, and the page
-leaves them out: a median absolute change of 5.3 points for M1 (the report prints 2.0093 at
-series 28 and 1.3805 at series 27), and a temporary-move follow share of 0.32 against 0.24 (the
-report prints 0.2977 and 0.3744 at series 28, lead day 1).
+finding. One number in the review's summary does not appear in the printed report, and the page
+leaves it out: a median absolute change of 5.3 points for M1 (the report prints 2.0093 at
+series 28 and 1.3805 at series 27). The review also gave a temporary-move follow share of 0.32
+against 0.24 (this matches series 27 at lead day 1,
+0.3142 for M1 against 0.2445 for M0).
 
 ## What the next experiment should answer
 
@@ -656,7 +664,7 @@ written.
   seeds (0 to 4) per arm.** The folds 2026-07 to 2026-09 are not fitted, because their valid times
   decide nothing. The fold 2026-10 is not fitted either, because the ERA5 weather table ends on
   2026-10-31 and does not cover the fold's forecast windows. The first plan fitted it at 2 seeds for
-  report-only plots, and that departure is disclosed here and in the plan's Design section.
+  report-only plots, and that departure is disclosed here.
 - **The fits are 160 main fits (40 three-stage fits of M0 and 120 two-stage fits of M1, M2, and M3)
   and 2 hidden-gate fits, for 3.992 GPU-process-hours.** The fitted state files, forecasts at 13
   levels, loss histories, and score tables fill 2.337 GB.
@@ -667,9 +675,9 @@ written.
   arm's seed-0 fit and predict time (251 s for M0, 183 s for M1, 171 s for M2, and 160 s for M3) by
   40, which counted the per-fit fixed cost of building the fold's data once per seed. One process
   fits and predicts all 5 seeds of an arm and fold and pays that cost once. The first formula
-  projected
-  9.7 GPU-process-hours, above the 8.0-hour stop line. The corrected formula takes each arm's fixed
-  cost from the smoke run, counts it 8 times, and adds the marginal per-seed time 40 times. Phase P3
+  projected 9.73 GPU-process-hours (`p3.log`), above the 8.0-hour stop line. The corrected formula
+  takes each arm's fixed cost from the smoke run, counts it 8 times, and adds the marginal per-seed
+  time 40 times, and projects 6.53 GPU-process-hours (`p3h.log`). Phase P3
   also scored fold 2026-03 at seed 0 before the correction, and nobody read those scores before the
   correction.
 - **The last code fixes had different levels of review.** The commit history shows the fixes after
@@ -678,9 +686,14 @@ written.
   one-seed jackknife, and docstring edits. Each of these fixes was checked by one Opus diff
   re-check or by the tests alone, as the commit subjects show (`e8c2abdd8`, `7615ee738`,
   `1605f64c2`, `d684123c8`, `f8bff8983`, `8c4daa146`, `8e6171513`, and `50a38923a`), and the commit
-  messages carry no record of which commit had which check. The smoke review marker was re-recorded
-  after these small edits. The marker lines in the logs print 196 matching script hashes at the
-  start of one run and 195 at the end of another, and this page does not explain the difference.
+  messages carry no record of which commit had which check. Three later commits changed the figure
+  code after the results review: `50a38923a` (figures), `36d80fc3f` (the finished write-up draft and
+  figure fixes), and `e0a24dd7e` (clipping every figure window at the selection end), and
+  `c314d409b` regenerated the night-level gallery from source. No stored figure was patched by
+  hand; every SVG is regenerated by the committed scripts. The smoke review marker was re-recorded
+  after these small edits. The marker lines in the logs print 196, 195, 194, and 193 matching script
+  hashes in different
+  runs (the logs also print 192 in four lines), and this page does not explain the difference.
 
 ### Measurement
 
@@ -782,7 +795,8 @@ written.
   the verdict, and the printed readings.
 - The scripts import experiments 713, 716, 725, 740, and 753 (see [experiment
   713](../00713-msa-axial-attention-demand-network-part-1/result.md) and the others linked in
-  "Method"), and are not hashed, so they were not changed during the run.
+  "Method"), and are outside the review-marker hashes. Git shows no change to them since the plan commit
+  (`git diff 902558888 HEAD --stat` over those experiments' folders is empty).
 
 **Data, under `data/ml-experiments/00756-gsp-msa-level-following-arms-part-1/` (private, never
 committed).**
