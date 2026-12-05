@@ -82,6 +82,27 @@ reversal, but three cannot be tested by reference: series 12 (Wrangle T1) and tw
 customer meters. Evidence: [experiment 739](00739-sign-flip-audit-of-nged-metered-series/result.md),
 which searched every stored half-hour of every series up to 2026-12-03.
 
+**Do not read a grid supply point's step as load moved between circuits, because its wind-driven flow
+swamps the metered substations below it (experiment 758; provisional; moderate confidence).** At
+Walpole 132kV and Bicker Fen 132kV the robust spread of a 28-day step statistic is 51 MW and 25 MW,
+and the one metered bulk supply point below each has a 1st to 99th percentile range of flow of 57 to
+66 MW. None of the 9 large persistent grid supply point steps with data shows at the bulk supply
+point. A match in the switching log within 3 days is not a label for a step, because it fires within
+3 days of 80% to 88% of random dates. Applies to experiments. Evidence: [experiment
+758](00758-gsp-level-steps-across-connected-substations-part-1/result.md), which covers 2019-12 to
+2026-12-05.
+
+**Read Walpole's public flow as the sum of two Elexon ids, `WALP_1` and `WALP_B`, and do not read
+a step in series 27 or 28 as load moved to a neighbouring grid supply point (experiment 768;
+provisional; moderate confidence).** Elexon's GSP period data (flow CDCA-I030) split Walpole
+into `WALP_1` in the Eastern group and `WALP_B` in the East Midlands group. The sum correlates
+0.96 with NGED's series 27 (median absolute difference 4.1 MW), and `WALP_B` alone correlates
+0.28. `BICF_1` matches series 28 at 0.9994. Of the 11 persistent large steps at the two grid supply
+points, 2 have a mirror at another grid supply point of the Eastern and East Midlands groups,
+and none at an adjacent one. The step of 2026-10-24 in series 27 is absent from Elexon's interim
+data. Applies to experiments. Evidence: [experiment
+768](00768-gsp-level-shift-drivers-part-1/result.md), which covers 2020 to 2026-12-01.
+
 **Retraining the lag-enabled demand neural network at the 2 grid supply points on the right sign of
 series 28 gave no change in the continuous ranked probability score (CRPS) that a one-year backtest
 could detect (experiment 740; provisional).** The one-year backtest's scores for series 27 and 28
@@ -1463,3 +1484,12 @@ scored valid time from that date. Experiment 500 drops them from every arm and i
 from experiment 483's in the third decimal place
 ([experiment 500](00500-rolling-conformal-recalibration-of-the-demand-tails/result.md)). The entry is
 provisional until the experiment has had its reviews.
+
+**Label a SARAH-3 snapshot stamped t as the half-hour ending t plus 30 minutes (provisional; medium
+confidence).** *Applies to: experiments.* SARAH-3's half-hourly values are instantaneous snapshots.
+With this label the region-mean snapshot correlated 0.920 (Bicker Fen) and 0.902 (Walpole) with
+PV_Live's generation, higher than for shifts of plus or minus 1 or 2 half-hours, and the hourly mean
+of two labels correlated 0.97 to 0.98 with hourly CAMS at two grid points, with a mean difference of
+about 6 W per square metre
+([experiment 764](00764-gsp-area-irradiance-map-data-look/result.md)). The entry is provisional
+until the experiment has had its reviews.
