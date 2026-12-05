@@ -417,10 +417,22 @@ the per-epoch step draws. The timing gate also measures the per-epoch cost of dr
 
 ## Synthetic world gallery
 
-**The gallery plots are embedded here by the gallery phase, before the first fit.** The gallery
-phase draws steps on real refit rows (CPU only, no fit) for P1 beside P1P and prints the lag-pattern
-overlap. The plots and the overlap are embedded in this section when the phase has run, and no plot
-is embedded yet.
+**The gallery draws persistent steps on real rows of the 2025-11 refit, before any fit.** The
+gallery script ran on CPU against experiment 754's stored arm C rows. It drew steps for 60 forecast
+runs of the eight MVA-only Primaries (substations only, so no metered generator is shown). Of those
+runs, 18 (0.300) received a step, and the mean absolute depth was 0.127 of capacity. Each plot shows
+one injected run: the observed demand, the target after P1's step, and the target after P1P's
+independent step, in shares of capacity, against hours after the origin.
+
+![One injected run: observed demand, P1 target, and P1P target](gallery_run1.svg)
+
+![A second injected run](gallery_run66.svg)
+
+**A persistent step reaches the day lag in every drawn run and the week lag in 58% of them.** The
+share of drawn steps whose shifted lags were the day lag only was 0.42, the week lag only 0.00, and
+both 0.58. The temporary-shift patterns come from the first stage-3 epoch of P1 at 2025-11, so they
+are read in the first fit phase, and the plan's rule applies: the copied shares and counted contrast
+L3 are read against that overlap.
 
 ## Files
 

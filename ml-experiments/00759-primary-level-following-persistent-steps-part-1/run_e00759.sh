@@ -305,7 +305,7 @@ phase_smoke() {
 phase_gallery() {
     start_phase gallery CPU
     local status=0
-    python_step "$CORES_CPU" "$CAP_SCORE" "$DATA_DIR/logs/gallery.log" e00759_gallery.py \
+    E00759_P0_STORED=1 python_step "$CORES_CPU" "$CAP_SCORE" "$DATA_DIR/logs/gallery.log" e00759_gallery.py \
         --refit 2025-11 --out-dir "$REPO/.claude/scratch/759-gallery" || status=$?
     stop_on "$status"
     finish_phase CPU "$PHASE_START"

@@ -353,6 +353,8 @@ def read_gate() -> dict | None:
 
 def use_stored_p0() -> bool:
     """Return whether the gate passed with `use_stored`, so that P0 reads experiment 754's files."""
+    if os.environ.get("E00759_P0_STORED") == "1":
+        return True  # the gallery runs before the gate and reads experiment 754's arm C
     gate = read_gate()
     return bool(gate and gate.get("passed") and gate.get("use_stored"))
 

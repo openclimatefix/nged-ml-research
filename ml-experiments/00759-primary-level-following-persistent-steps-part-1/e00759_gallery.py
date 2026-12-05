@@ -183,11 +183,17 @@ def draw_plots(*, refit: str, out_dir: Path) -> None:
         rows = np.flatnonzero(run_of_row == run)
         frame = pl.concat(
             [
-                pl.DataFrame({"hours": hours[rows], "share": y[rows] + shift[rows], "series": name})
+                pl.DataFrame(
+                    {
+                        "hours": hours[rows],
+                        "share": (y[rows] + shift[rows]).astype(np.float64),
+                        "series": name,
+                    }
+                )
                 for name, shift in (
-                    ("observed", np.zeros(len(rows))),
-                    ("P1 target", np.asarray(out["add_z"])[rows]),
-                    ("P1P target", np.asarray(out["add_z_placebo"])[rows]),
+                    ("observed", np.zeros(len(y))),
+                    ("P1 target", np.asarray(out["add_z"])),
+                    ("P1P target", np.asarray(out["add_z_placebo"])),
                 )
             ]
         )
