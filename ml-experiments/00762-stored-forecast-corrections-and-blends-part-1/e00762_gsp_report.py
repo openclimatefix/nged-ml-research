@@ -311,7 +311,7 @@ def d1_m1_readouts(*, jack: pl.DataFrame) -> list[dict[str, Any]]:
     return [
         contrast(jack=jack, pair="M1st_D1-M1st", window=window, series=series)
         for series in run.SERIES
-        for window in ("all", "d7_14", *core.BAND_NAMES)
+        for window in ("all", *core.BAND_NAMES)
     ]
 
 

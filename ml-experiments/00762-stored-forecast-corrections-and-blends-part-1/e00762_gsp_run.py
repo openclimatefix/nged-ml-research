@@ -664,8 +664,14 @@ def require_dev_marker(*, marker: Path | None) -> str:
         marker=marker, code_dir=CODE_DIR, report_file=DATA_DIR / "scores_dev" / "verdict.json"
     )
     gates = DATA_DIR / "scores_dev" / "gates.json"
-    if not gates.exists() or not json.loads(gates.read_text())["passed"]:
-        msg = f"{gates} is missing or records a failed development run"
+    record = json.loads(gates.read_text()) if gates.exists() else None
+    if (
+        record is None
+        or not record["passed"]
+        or list(record["months"]) != list(DEV_MONTHS)
+        or record["perturbation_real"].get("skipped", False)
+    ):
+        msg = f"{gates} is missing, failed, partial, or skipped the real-data perturbation check"
         raise GateError(msg)
     return commit
 
@@ -993,7 +999,7 @@ class Shadow:
     def masks(self, *, variant: str, valid_us: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """Return which readings and which quantile rows a variant corrupts, by valid time."""
         if variant == "after":
-            return valid_us >= self.first_origin_us, valid_us >= self.cutoff_us
+            return valid_us >= self.cutoff_us, valid_us >= self.cutoff_us
         low = self.cutoff_us - SHADOW_POWER_DAYS * core.DAY_US
         both = (valid_us >= low) & (valid_us < self.cutoff_us)
         return both, both
@@ -1047,12 +1053,8 @@ class Shadow:
         is_target = month == self.target
         fitted: dict[str, dict[int, dict[str, np.ndarray]]] = {}
         for variant, per_series in self.states.items():
-            sms = (
-                clean
-                if is_target
-                else self.corrupted_sms(
-                    variant=variant, keys_full=keys_full, y=y, stack_full=stack_full, msa=msa
-                )
+            sms = self.corrupted_sms(
+                variant=variant, keys_full=keys_full, y=y, stack_full=stack_full, msa=msa
             )
             fitted[variant] = {}
             for series, (r_state, b_state) in per_series.items():
