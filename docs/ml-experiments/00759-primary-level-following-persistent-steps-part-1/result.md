@@ -428,11 +428,7 @@ independent step, in shares of capacity, against hours after the origin.
 
 ![A second injected run](gallery_run66.svg)
 
-**A persistent step reaches the day lag in every drawn run and the week lag in 58% of them.** The
-share of drawn steps whose shifted lags were the day lag only was 0.42, the week lag only 0.00, and
-both 0.58. The temporary-shift patterns come from the first stage-3 epoch of P1 at 2025-11, so they
-are read in the first fit phase, and the plan's rule applies: the copied shares and counted contrast
-L3 are read against that overlap.
+**Persistent steps and temporary shifts shift the same lags on most rows, so the lag inputs alone cannot tell them apart.** In the smoke run's first stage-3 epoch of P1 at 2025-11, persistent steps shifted the day lag only on 0.46 of the shifted rows, the week lag only on 0.05, and both on 0.49. Experiment 731's temporary shifts gave 0.16, 0.29, and 0.55. The pre-registered overlap (the share of temporary patterns that persistent steps also produce on at least 1% of rows) is 1.000, which is automatic when both produce all three patterns. A frequency-weighted overlap, the sum of the smaller share of each pattern, is about 0.70. Only the moved target distinguishes the two kinds of shift, so a small or null L3 (P1 minus P1P) does not refute level-following. The first fit phase records the figures on the full stage-3 epoch, and the write-up reports the weighted overlap beside the pre-registered one.
 
 ## Files
 
