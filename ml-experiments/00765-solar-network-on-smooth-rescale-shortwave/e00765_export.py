@@ -1,26 +1,23 @@
-"""Write one of experiment 745's arms as a served forecast, laid out as experiment 666's file.
+"""Write experiment 765's arm SR20 as a served forecast, laid out as experiment 666's file.
 
 A served forecast is the mean of the arm's seeds' quantiles, level by level, sorted within the row.
 The layout is that of `e00666_export.py`: per series, the 365 daily origins from 2025-11-01 to
 2026-10-31 and the 672 half-hours from 12:00 UTC on the origin day, with `time_series_id` (Int8),
 `valid_time`, `nwp_init_time`, `power_fcst_init_time`, and the 11 quantiles as Float32 MW, sorted by
-series, run, and valid time.
+series, run, and valid time. The script is experiment 745's export with the wind branch removed.
 
-- **Solar arms** follow experiment 742's export (`e00742_export.py`): every quantile is zero where
-  the sun is not above the horizon at the half-hour's midpoint (experiment 742's `night_mask`), and
-  zero where the arm's own daylight column is False, because the network makes no forecast there.
-  Arm C30's daylight column is experiment 666's window rule; arm PM30's is the sun at the
-  half-hour's midpoint, so its rows equal the night rule's; arm PMw10's is the window rule.
-- **Wind arms** follow experiment 666's wind file, with no clamp.
+Every quantile is zero where the sun is not above the horizon at the half-hour's midpoint
+(experiment 742's `night_mask`), and zero where the arm's own daylight column is False, because the
+network makes no forecast there. Arm SR20's daylight column is the sun at the half-hour's midpoint.
 
-`served_solar` and `served_wind` take any list of fit files, so the scorer and the gate build
-served forecasts of seed subsets with the same code. The export goes to
-`export/<arm>/solar.parquet` or `wind.parquet` in experiment 745's folder, with a code-hash stamp of
-this script and the fit files; a rerun refuses to overwrite an export whose stamp differs.
+`served_solar` takes any list of fit files, so the scorer and the gate build served forecasts of
+seed subsets with the same code. The export goes to `export/SR20/solar.parquet` in experiment 765's
+folder, with a code-hash stamp of this script and the fit files; a rerun refuses to overwrite an
+export whose stamp differs. Experiment 745's stored arms are never exported here.
 
     export DATA_PATH_INTERNAL=<path to the internal data folder>
     PYTHONPATH=ml-experiments/00666-<slug>:ml-experiments/00742-<slug> OMP_NUM_THREADS=1 \
-        uv run --no-sync python ml-experiments/00745-*/e00765_export.py --arm PM30 [--partial]
+        .venv/bin/python ml-experiments/00765-*/e00765_export.py --arm SR20 [--partial]
 
 `--partial` is for a smoke test: it keeps the series and runs that the fit files cover, and skips
 the checks that need the full year.
@@ -28,7 +25,6 @@ the checks that need the full year.
 
 import argparse
 import os
-from datetime import timedelta
 from pathlib import Path
 from typing import Final
 
@@ -40,18 +36,18 @@ import e00742_export as e742  # ty: ignore[unresolved-import]
 import e00765_common as paths
 import e00765_fitting as fitting
 import polars as pl
-from studies.pv_dataset import pv_sites, wind_sites
+from studies.pv_dataset import pv_sites
 
 paths.require_attributes(
     required={
-        common: ("QUANTILES", "N_ORIGINS", "RUN_TO_PUBLICATION_HOURS"),
+        paths: ("SOLAR_ARMS", "STORED_ARMS", "solar_inputs_dir", "fit_dir", "export_path"),
+        common: ("QUANTILES", "N_ORIGINS"),
         old: ("grid", "finish", "KEY_COLUMNS"),
         e742: ("average_seeds", "night_mask", "partial_grid", "check", "ROW_GROUP_SIZE"),
     }
 )
 
 SOLAR_KEYS: Final[list[str]] = ["time_series_id", "init_time", "time"]
-WIND_KEYS: Final[list[str]] = ["time_series_id", "power_fcst_init_time", "valid_time"]
 SCRIPTS: Final[tuple[Path, ...]] = (
     Path(__file__),
     paths.CODE_DIR / "e00765_common.py",
@@ -126,43 +122,12 @@ def served_solar(
     return old.finish(frame=zeroed)
 
 
-def served_wind(*, files: list[Path], full_year: bool) -> pl.DataFrame:
-    """Return the served wind forecast of the fit files, laid out as 666's `wind.parquet`."""
-    n_seeds, found = seed_count(files)
-    mean = e742.average_seeds(
-        files=files, keys=WIND_KEYS, n_refits=12 if full_year else found, n_seeds=n_seeds
-    )
-    wide = mean.with_columns(
-        pl.col("time_series_id").cast(pl.Int32),
-        nwp_init_time=pl.col("power_fcst_init_time")
-        - timedelta(hours=common.RUN_TO_PUBLICATION_HOURS),
-    ).drop("power_fcst_init_time")
-    if full_year:
-        grid = old.grid(ids=wind_sites()["time_series_id"].to_list())
-    else:
-        grid = e742.partial_grid(
-            ids=wide["time_series_id"].unique().sort().to_list(),
-            runs=wide["nwp_init_time"].unique().sort().to_list(),
-        )
-    joined = grid.join(wide, on=["time_series_id", "nwp_init_time", "valid_time"], how="left")
-    lost = joined["q50"].null_count()
-    if lost:
-        msg = f"{lost} wind half-hours have no forecast"
-        raise ValueError(msg)
-    return old.finish(frame=joined)
-
-
 def arm_frame(*, arm: str, partial: bool) -> pl.DataFrame:
     """Return the served forecast of one arm from its fit files."""
     files = sorted(paths.fit_dir(arm=arm).glob("refit=*_seed=*.parquet"))
     if not files:
         msg = f"arm {arm} has no fit files in {paths.fit_dir(arm=arm)}"
         raise ValueError(msg)
-    if arm in paths.WIND_ARMS:
-        if not partial and seed_count(files)[0] != len(paths.WIND_SEEDS):
-            msg = f"arm {arm} lacks some of its {len(paths.WIND_SEEDS)} seeds"
-            raise ValueError(msg)
-        return served_wind(files=files, full_year=not partial)
     spec = paths.SOLAR_ARMS[arm]  # ty: ignore[invalid-argument-type]
     if not partial and seed_count(files)[0] != len(spec.seeds):
         msg = f"arm {arm} lacks some of its {len(spec.seeds)} seeds"
@@ -174,7 +139,7 @@ def arm_frame(*, arm: str, partial: bool) -> pl.DataFrame:
 def main() -> None:
     """Build, check, and write one arm's served forecast."""
     parser = argparse.ArgumentParser()
-    parser.add_argument("--arm", choices=(*paths.SOLAR_ARMS, *paths.WIND_ARMS), required=True)
+    parser.add_argument("--arm", choices=("SR20",), required=True)
     parser.add_argument("--partial", action="store_true")
     args = parser.parse_args()
     path = paths.export_path(arm=args.arm)
@@ -189,10 +154,7 @@ def main() -> None:
     frame = arm_frame(arm=args.arm, partial=args.partial)
     n_series = frame["time_series_id"].n_unique()
     n_origins = frame["nwp_init_time"].n_unique() if args.partial else common.N_ORIGINS
-    if args.arm in paths.SOLAR_ARMS:
-        e742.check(frame=frame, n_series=n_series if args.partial else 6, n_origins=n_origins)
-    elif not args.partial:
-        old.check(frame=frame, n_series=3, name=args.arm)
+    e742.check(frame=frame, n_series=n_series if args.partial else 6, n_origins=n_origins)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
     frame.write_parquet(tmp, compression="zstd", row_group_size=e742.ROW_GROUP_SIZE)

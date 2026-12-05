@@ -18,7 +18,7 @@ Each farm's file has a code-hash stamp; a rerun skips a file whose stamp matches
 overwrite one whose stamp differs.
 
     export DATA_PATH_INTERNAL=<path to the internal data folder>
-    PYTHONPATH=ml-experiments/00666-<slug>:ml-experiments/00742-<slug>:ml-experiments/00743-<slug>:ml-experiments/00744-<slug>:ml-experiments/00745-<slug> \
+    PYTHONPATH=<the 00666, 00742, 00743, 00744, 00745, and 00765 folders, colon-separated> \
         OMP_NUM_THREADS=1 systemd-run --user --scope -p MemoryMax=16G -p MemorySwapMax=0 \
         -p OOMPolicy=continue taskset -c 8-11 .venv/bin/python \
         ml-experiments/00765-*/e00765_solar_inputs.py [--sites A] \
@@ -206,9 +206,12 @@ def check_against_pm(*, site: str, table: pl.DataFrame, in_slice: pl.Expr) -> No
         .collect()
         .sort("init_time", "time")
     )
-    keep = ["init_time", "time", "daylight", "daylight_window", "actual"]
+    keep = ["init_time", "time", "day", "daylight", "daylight_window", "actual"]
     if not table.select(keep).equals(pm.select(keep), null_equal=True):
         msg = f"{site}: arm SR's row keys, daylight flags, or actual differ from arm PM's"
+        raise AssertionError(msg)
+    if table["ghi_mean"].equals(pm["ghi_mean"], null_equal=True):
+        msg = f"{site}: arm SR's ghi_mean equals arm PM's, so SW-R was not applied"
         raise AssertionError(msg)
     for name in old.INPUTS:
         if name in shortwave:

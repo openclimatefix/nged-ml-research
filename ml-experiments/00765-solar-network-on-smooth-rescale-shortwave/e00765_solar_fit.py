@@ -33,6 +33,7 @@ and exits with code 3.
 """
 
 import argparse
+import json
 import os
 import sys
 import time
@@ -102,6 +103,26 @@ def load_rows(
         msg = f"{daylight} rows with missing inputs: {missing}"
         raise ValueError(msg)
     return frame.sort("series", "init_time", "time")
+
+
+def check_like_for_like(
+    *, refit: datetime, train_rows: int, target_rows: int, last: object
+) -> None:
+    """Raise unless the rows match experiment 745's stored PM30 fit at the same refit.
+
+    Arm SR20's training and target rows must be the rows of experiment 745's arm PM30, because the
+    two arms differ only in six shortwave-derived input columns. The check reads PM30's seed-100
+    history, when it exists.
+    """
+    path = paths.fit_dir(arm="PM30") / f"refit={refit:%Y-%m-%d}_seed=100.json"
+    if not path.exists():
+        return
+    stored = json.loads(path.read_text())
+    ours = {"train_rows": train_rows, "target_rows": target_rows, "last_train_time": f"{last}"}
+    differs = {k: (v, stored.get(k)) for k, v in ours.items() if stored.get(k) != v}
+    if differs:
+        msg = f"refit {refit:%Y-%m-%d}: rows differ from experiment 745's PM30 history: {differs}"
+        raise AssertionError(msg)
 
 
 def fit_and_predict(
@@ -236,11 +257,16 @@ def main() -> None:  # noqa: PLR0915 - one linear driver
                 f"refit {refit:%Y-%m-%d}: a training half-hour {last_train} is not before {cutoff}"
             )
             raise AssertionError(msg)
+        if args.init_from is None and args.init_to is None and args.sites is None:
+            check_like_for_like(
+                refit=refit, train_rows=train.height, target_rows=target.height, last=last_train
+            )
         if train.select(pl.col("init_time").max()).item() >= refit:
             msg = f"refit {refit:%Y-%m-%d}: a training run is on or after the refit"
             raise AssertionError(msg)
         for seed in args.seeds:
-            path = paths.fit_dir(arm=args.arm, write=True) / f"refit={refit:%Y-%m-%d}_seed={seed}.parquet"
+            folder = paths.fit_dir(arm=args.arm, write=True)
+            path = folder / f"refit={refit:%Y-%m-%d}_seed={seed}.parquet"
             if not paths.claim(path=path, stamp=stamp):
                 continue
             if fit_seconds >= args.budget_seconds:

@@ -16,7 +16,7 @@ Three checks on one farm and a slice of 00 UTC runs, printed as numbers and neve
    another run.
 
     export DATA_PATH_INTERNAL=<path to the internal data folder>
-    PYTHONPATH=ml-experiments/00666-<slug>:ml-experiments/00742-<slug>:ml-experiments/00743-<slug>:ml-experiments/00744-<slug>:ml-experiments/00745-<slug>:ml-experiments/00765-<slug> \
+    PYTHONPATH=<the 00666, 00742, 00743, 00744, 00745, and 00765 folders, colon-separated> \
         .venv/bin/python ml-experiments/00765-*/e00765_input_check.py [--site F] \
         [--init-from 2025-07-01 --init-to 2025-07-14]
 """
@@ -24,7 +24,7 @@ Three checks on one farm and a slice of 00 UTC runs, printed as numbers and neve
 import argparse
 import os
 from datetime import UTC, datetime
-from typing import Final
+from typing import Any, Final
 
 os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 
@@ -74,7 +74,15 @@ def ghi_of(native: pl.DataFrame) -> tuple[pl.DataFrame, np.ndarray]:
     return stamps.with_row_index("idx"), ghi
 
 
-def check_sw_p(*, site: str, keys: pl.DataFrame, ghi: np.ndarray, row: dict, init_from, init_to):
+def check_sw_p(
+    *,
+    site: str,
+    keys: pl.DataFrame,
+    ghi: np.ndarray,
+    row: dict,
+    init_from: datetime,
+    init_to: datetime,
+) -> None:
     """Compare SW-P rebuilt with arm PM's stored shortwave mean and spread."""
     out_keys, values = sw.resample_ghi(
         method="SW-P",
@@ -100,12 +108,13 @@ def check_sw_p(*, site: str, keys: pl.DataFrame, ghi: np.ndarray, row: dict, ini
         .join(rebuilt, on=["init_time", "time"], how="left", validate="1:1")
     )
     missing = stored["ghi_mean_p"].null_count()
-    d_mean = (stored["ghi_mean"] - stored["ghi_mean_p"]).abs().max()
-    d_sd = (stored["ghi_sd"] - stored["ghi_sd_p"]).abs().max()
+    d_mean = float((stored["ghi_mean"] - stored["ghi_mean_p"]).abs().max())  # ty: ignore[invalid-argument-type]
+    d_sd = float((stored["ghi_sd"] - stored["ghi_sd_p"]).abs().max())  # ty: ignore[invalid-argument-type]
+    verdict = "PASS" if missing == 0 and d_mean <= TOLERANCE and d_sd <= TOLERANCE else "FAIL"
     print(
         f"check 1 (SW-P identity): {stored.height:,} daylight rows, {missing} without a rebuilt "
         f"value, largest difference {d_mean:.2e} W/m2 in ghi_mean and {d_sd:.2e} in ghi_sd "
-        f"(tolerance {TOLERANCE:g}): {'PASS' if missing == 0 and d_mean <= TOLERANCE and d_sd <= TOLERANCE else 'FAIL'}",
+        f"(tolerance {TOLERANCE:g}): {verdict}",
         flush=True,
     )
 
@@ -147,13 +156,16 @@ def check_sw_r(*, keys: pl.DataFrame, ghi: np.ndarray, row: dict) -> None:
         daylight += int(positive.sum())
         bad += int(not_restored.sum())
         zero_current += int((not_restored & (mean <= 0)).sum())
-        capped += int((not_restored & (mean > 0)).sum()) if iterations >= interp.RESCALE_ITERATIONS else 0
+        capped += (
+            int((not_restored & (mean > 0)).sum()) if iterations >= interp.RESCALE_ITERATIONS else 0
+        )
         width = (grid.window_end - grid.window_start)[:, None]
         energy_lost += float((np.abs(mean - native) * width)[not_restored].sum())
         energy_total += float((native * width)[positive].sum())
     print(
         f"check 2 (SW-R keeps window means): {daylight:,} daylight (window, member) pairs with a "
-        f"positive native mean; {bad:,} not within {RESTORED:g} ({100 * bad / max(daylight, 1):.3f}%): "
+        f"positive native mean; {bad:,} not within {RESTORED:g} "
+        f"({100 * bad / max(daylight, 1):.3f}%): "
         f"{zero_current:,} with a zero current mean, {capped:,} left by the iteration cap in a run "
         f"that hit it; shortwave energy out by {energy_lost:.3e} W h/m2 against {energy_total:.3e} "
         f"in all those windows ({100 * energy_lost / max(energy_total, 1):.4f}%)",
@@ -165,7 +177,7 @@ def check_origin(*, keys: pl.DataFrame, ghi: np.ndarray, row: dict) -> None:
     """Show that perturbing the other runs' native shortwave leaves one run's SW-R unchanged."""
     runs = keys["init_time"].unique().sort().to_list()
     target = runs[len(runs) // 2]
-    args = {
+    args: dict[str, Any] = {
         "method": "SW-R",
         "time_series_id": row["time_series_id"],
         "latitude": row["latitude"],

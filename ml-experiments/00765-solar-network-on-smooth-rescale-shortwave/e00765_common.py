@@ -57,11 +57,8 @@ SOLAR_SEEDS: Final[tuple[int, ...]] = tuple(range(100, 130))
 """Seeds of the stored arms C30, PM30, and IX30."""
 SR_SEEDS: Final[tuple[int, ...]] = tuple(range(100, 120))
 """Seeds of arm SR20, which are the first twenty seeds of arms PM30 and IX30."""
-PLACEBO_HALVES: Final[tuple[tuple[int, ...], tuple[int, ...]]] = (
-    SOLAR_SEEDS[:15],
-    SOLAR_SEEDS[15:],
-)
-"""PM30's two seed halves, whose contrast is the placebo."""
+PLACEBO_HALVES: Final[tuple[tuple[int, ...], tuple[int, ...]]] = (SR_SEEDS[:10], SR_SEEDS[10:])
+"""Arm SR20's two ten-seed halves, whose contrast is the placebo."""
 
 
 @dataclass(frozen=True)

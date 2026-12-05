@@ -1,4 +1,4 @@
-"""Helpers that experiment 745's solar and wind fit scripts share: stamps, GPU memory, and writes.
+"""Helpers that experiment 765's solar fit script shares: stamps, GPU memory, and writes.
 
 A fit file's stamp hashes the fit script, this module, the shared network code, and every input
 file the fit reads, together with the fit's options; `e00765_common.claim` skips a fit only when
