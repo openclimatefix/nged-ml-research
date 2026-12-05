@@ -111,16 +111,55 @@ def contrast_row(
     return out
 
 
+EXPECTED_MONTHS: Final[tuple[str, ...]] = (
+    "2024-12", "2025-01", "2025-02", "2025-03", "2025-04", "2025-05", "2025-06", "2025-07",
+    "2025-08", "2025-09", "2025-10", "2025-11", "2025-12", "2026-01", "2026-02", "2026-03",
+    "2026-04", "2026-05", "2026-06",
+)  # fmt: skip
+"""The 19 scored origin months."""
+
+
+def smoothness(*, folder: Path) -> list[dict[str, Any]]:
+    """Return the median absolute change of the q50 between consecutive issues, by series and band.
+
+    The change is in points of capacity, over the rows that have a previous-day partner.
+    """
+    rows = pl.read_parquet(folder / "rows.parquet", columns=[
+        "time_series_id", "lead_h", "change_R", "change_B", "has_partner",
+    ])  # fmt: skip
+    out = []
+    for series in (28, 27):
+        for name, low, high in (("d3_7", 72.0, 168.0), ("D1", 168.0, 336.0)):
+            sub = rows.filter(
+                (pl.col("time_series_id") == series)
+                & (pl.col("lead_h") >= low) & (pl.col("lead_h") < high)
+                & pl.col("has_partner")
+            )  # fmt: skip
+            median_r = float(sub["change_R"].median())  # ty: ignore[invalid-argument-type]
+            median_b = float(sub["change_B"].median())  # ty: ignore[invalid-argument-type]
+            out.append(
+                {"series": series, "band": name, "median_R": median_r, "median_B": median_b,
+                 "ratio": median_b / median_r, "rows": sub.height}
+            )  # fmt: skip
+    return out
+
+
 def main() -> None:
     """Write `stats.json` with every table of the page."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--folder", type=Path, default=Path(os.environ.get("E767_OUT", FOLDER)))
     args = parser.parse_args()
+    gates = json.loads((args.folder / "gates.json").read_text())
     frame = pl.read_parquet(args.folder / "month_band_sums.parquet")
     months = tuple(sorted(frame["month"].unique().to_list()))
+    full = months == EXPECTED_MONTHS
     seen = tuple(m for m in months if m in FIRST_SEEN)
     new = tuple(m for m in months if m not in FIRST_SEEN)
-    result: dict[str, Any] = {"months": months, "bands": [], "split": [], "by_month": []}
+    result: dict[str, Any] = {
+        "months": months, "bands": [], "split": [], "by_month": [], "gates_passed": gates["passed"],
+        "full_run": full, "dropped": gates["dropped"],
+    }  # fmt: skip
+    result["smoothness"] = smoothness(folder=args.folder)
     for series in (28, 27):
         for band in BANDS:
             result["bands"].append(contrast_row(frame=frame, series=series, band=band))
@@ -138,6 +177,13 @@ def main() -> None:
             }
             for r in sub.iter_rows(named=True)
         )
+    d1 = next(r for r in result["bands"] if r["series"] == 28 and r["band"] == "D1")
+    if not (gates["passed"] and full):
+        result["verdict"] = "invalid"
+    else:
+        result["verdict"] = {
+            "gain": "supported", "small gain": "partly supported",
+        }.get(d1["reading"], "not supported")  # fmt: skip
     (args.folder / "stats.json").write_text(json.dumps(result, indent=1))
     for row in result["bands"]:
         print(
@@ -145,6 +191,9 @@ def main() -> None:
             f" diff {row['diff']:+.4f} ({row['low']:+.4f} to {row['high']:+.4f})"
             f" neg {row['negative_months']}/{row['months']} {row['reading']}"
         )
+    print(f"verdict {result['verdict']}; gates passed {gates['passed']}; full run {full}")
+    for row in result["smoothness"]:
+        print(f"median change s{row['series']} {row['band']}: {row}")
     for row in result["split"]:
         print(
             f"s{row['series']} D1 {row['subset']}: diff {row['diff']:+.4f}"

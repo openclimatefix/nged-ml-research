@@ -19,7 +19,7 @@ Exit codes: 0 success, 3 a gate failed.
 import argparse
 import json
 import os
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Final
 
@@ -42,7 +42,6 @@ DEV_MONTHS: Final[tuple[str, ...]] = (
     "2025-07", "2025-08", "2025-09", "2025-10", "2025-11", "2025-12", "2026-01", "2026-02",
     "2026-03", "2026-04", "2026-05", "2026-06",
 )  # fmt: skip
-WARM_UP: Final[str] = DEV_MONTHS[0]
 VALID_END: Final[datetime] = datetime(2026, 7, 1, tzinfo=UTC)
 VALID_END_US: Final[int] = int(VALID_END.timestamp()) * 1_000_000
 STAMP_SHIFT_HOURS: Final[int] = 3
@@ -52,7 +51,6 @@ D1_WINDOW_H: Final[tuple[float, float]] = (168.0, 336.0)
 N_BOOT: Final[int] = 20_000
 BOOT_SEED: Final[int] = 20261205
 GATE_EXIT: Final[int] = 3
-TOLERANCE: Final[float] = 1e-6
 NO_BLEND_BELOW_H: Final[float] = 60.0
 """Below the centre of lead day 2 the interpolated weight is exactly 0."""
 MIN_SCORED_SHARE: Final[float] = 0.9
@@ -127,7 +125,7 @@ def load_truth() -> pl.DataFrame:
 
 def average(*, stack: np.ndarray) -> np.ndarray:
     """Return the sorted per-quantile mean over the seeds, in float32."""
-    return np.sort(stack.mean(axis=0), axis=1).astype(np.float32)
+    return np.sort(stack.mean(axis=0, dtype=np.float64), axis=1).astype(np.float32)
 
 
 class SeriesMonth:
@@ -161,6 +159,17 @@ class SeriesMonth:
         self.y = joined["observed"].fill_null(float("nan")).to_numpy()
         self.scored = (self.lead_h < 14 * 24) & np.isfinite(self.y)
         self.cutoff_us = int(self.origin_us.min()) - core.ORIGIN_TO_CUT_US
+        first = datetime.fromtimestamp(int(self.origin_us.min()) // 1_000_000, tz=UTC)
+        expected = first.replace(day=1, hour=12, minute=0) - timedelta(hours=6.5)
+        if self.cutoff_us != int(expected.timestamp()) * 1_000_000 or first.day != 1:
+            msg = f"series {series}: the cutoff is not 05:30 UTC on the first origin day"
+            raise GateError(msg)
+        windows = np.unique(self.origin_us)
+        closed = windows[windows + 14 * core.DAY_US <= VALID_END_US]
+        counts = {
+            int(o): int(((self.origin_us == o) & (self.lead_h < 14 * 24)).sum()) for o in closed
+        }
+        self.short_windows = [o for o, c in counts.items() if c != base.WINDOW]
         self.dropped = int(((self.lead_h < 14 * 24) & ~np.isfinite(self.y)).sum())
 
 
@@ -284,6 +293,10 @@ def row_frame(*, month: str, sm: SeriesMonth, out: dict[str, Any]) -> pl.DataFra
         "lead_h": sm.lead_h[k].astype(np.float32),
         "y": sm.y[k].astype(np.float32),
         "has_partner": out["has"][k],
+        "change_R": median_change(q=sm.q[k], partner=out["partner"][k], has=out["has"][k]),
+        "change_B": median_change(
+            q=out["blend"][k], partner=out["partner_b"][k], has=out["has_b"][k]
+        ),
     }
     for i, name in enumerate(base.COLUMNS):
         columns[f"R_{name}"] = sm.q[k, i]
@@ -336,17 +349,31 @@ def perturbation_check(
     reference = weights(lo_us=None, hi_us=None)
     after = weights(lo_us=cutoff, hi_us=None)
     power = weights(lo_us=cutoff - POWER_DAYS * core.DAY_US, hi_us=cutoff)
+    narrow = weights(lo_us=cutoff - core.DAY_US, hi_us=cutoff)
     return {
         "series": series,
         "month": last,
         "identical_after_cutoff": bool(np.array_equal(reference, after)),
         "power_control_changes": bool(not np.array_equal(reference, power)),
+        "narrow_power_control_changes": bool(not np.array_equal(reference, narrow)),
     }
+
+
+def check_months(*, months: tuple[str, ...]) -> None:
+    """Raise `GateError` unless the months are a contiguous slice of the development months."""
+    start = DEV_MONTHS.index(months[0]) if months[0] in DEV_MONTHS else -1
+    if start < 0 or DEV_MONTHS[start : start + len(months)] != months:
+        msg = f"months must be contiguous development months, got {months}"
+        raise GateError(msg)
 
 
 def run(*, months: tuple[str, ...], out_dir: Path) -> dict[str, Any]:
     """Walk forward over the months, writing tables and rows, and return the gate record."""
+    check_months(months=months)
     truth = load_truth()
+    if truth.filter(pl.col("valid_time") >= VALID_END).height:
+        msg = "a reading at or after the end of the development rows was loaded"
+        raise GateError(msg)
     walkers = {s: Walker() for s in SERIES}
     data: dict[str, dict[str, SeriesMonth]] = {}
     records: list[dict[str, Any]] = []
@@ -357,6 +384,7 @@ def run(*, months: tuple[str, ...], out_dir: Path) -> dict[str, Any]:
         "truth_mean": {},
         "scored_share": {},
         "blend_equals_below_60h": True,
+        "short_windows": [],
     }
     out_dir.mkdir(parents=True, exist_ok=True)
     for month in months:
@@ -369,7 +397,7 @@ def run(*, months: tuple[str, ...], out_dir: Path) -> dict[str, Any]:
             data[month][str(series)] = sm
             out = walkers[series].step(sm=sm)
             below = sm.scored & (sm.lead_h < NO_BLEND_BELOW_H)
-            if not np.allclose(out["blend"][below], sm.q[below], atol=TOLERANCE):
+            if not np.array_equal(out["blend"][below], sm.q[below]):
                 gates["blend_equals_below_60h"] = False
             gates["dropped"][f"{month}_{series}"] = sm.dropped
             gates["truth_mean"][f"{month}_{series}"] = float(np.nanmean(sm.y[sm.scored]))
@@ -379,7 +407,8 @@ def run(*, months: tuple[str, ...], out_dir: Path) -> dict[str, Any]:
                 {"month": month, "series": series, "lead_day": k, "u": float(v)}
                 for k, v in enumerate(out["u"])
             )
-            if month != WARM_UP:
+            gates["short_windows"].extend(f"{month}_{series}_{o}" for o in sm.short_windows)
+            if month != months[0]:
                 records.extend(month_records(month=month, sm=sm, out=out))
                 frames.append(row_frame(month=month, sm=sm, out=out))
         print(f"{month} done", flush=True)
@@ -392,6 +421,7 @@ def run(*, months: tuple[str, ...], out_dir: Path) -> dict[str, Any]:
     pl.concat(frames).write_parquet(out_dir / "rows.parquet")
     ok = (
         gates["blend_equals_below_60h"]
+        and not gates["short_windows"]
         and all(
             p["identical_after_cutoff"] and p["power_control_changes"]
             for p in gates["perturbation"]
