@@ -24,7 +24,7 @@
 #      unless the poison, origin, hidden-power, and hidden-compare records exist and are newer than
 #      the fixed_code_review marker.
 # P5   the other 16 development folds. It needs `scores/screen_passed.json`.
-# P6   the three sealed folds, fitted and forecast only (nothing scores them here).
+# P6   the two sealed folds, fitted and forecast only (nothing scores them here).
 # P7   the follow-share bank on `FOLLOW_FOLDS`.
 # P8A  the development scorer and the report (writes `scores/verdict.json`).
 # P9   the injected-step gallery (GPU data build) and the figures.

@@ -135,11 +135,11 @@ CORE_ARMS: Final[tuple[ArmType, ...]] = ("M0", "M1", "M1P", "MH", "M0f")
 """The arms of the counted contrasts; M0g is dropped first when the timing gate projects over."""
 SEEDS: Final[tuple[int, ...]] = (0, 1, 2, 3, 4)
 CONTROL_SEEDS: Final[tuple[int, ...]] = tuple(range(10))
-FOLDS_ALL: Final[tuple[str, ...]] = _months(first="2024-11", count=23)
+FOLDS_ALL: Final[tuple[str, ...]] = _months(first="2024-11", count=22)
 DEV_FOLDS: Final[tuple[str, ...]] = FOLDS_ALL[:20]
 """The 20 development folds, 2024-11 to 2026-06; only these decide anything."""
 SEALED_FOLDS: Final[tuple[str, ...]] = FOLDS_ALL[20:]
-"""The 3 sealed folds, 2026-07 to 2026-09, scored once by `e00770_sealed.py`."""
+"""The 2 sealed folds, 2026-07 and 2026-08, scored once by `e00770_sealed.py`."""
 FOLDS: Final[tuple[str, ...]] = DEV_FOLDS
 """The folds the development scorer may read."""
 SCREEN_FOLDS: Final[tuple[str, ...]] = ("2025-02", "2025-08", "2026-01", "2026-06")
@@ -154,15 +154,15 @@ MONTH_SETS: Final[dict[str, tuple[str, ...]]] = {
     "all": FOLDS_ALL,
     "screen": SCREEN_FOLDS,
     "other": tuple(m for m in DEV_FOLDS if m not in SCREEN_FOLDS),
-    "spot": ("2024-11", "2025-08", "2026-01", "2026-09"),
+    "spot": ("2024-11", "2025-08", "2026-01", "2026-08"),
 }
 """Named month sets that `run_phases.sh` reads through `e00770_common.py months NAME`."""
 SELECTION_END: Final[str] = "2026-07-01"
 """Development rows have a valid time before this date."""
-SEALED_VALID_END_TEXT: Final[str] = "2026-10-15"
+SEALED_VALID_END_TEXT: Final[str] = "2026-09-15"
 """Sealed rows have a valid time before this date (exclusive)."""
 SELECTION_END_UTC: Final[datetime] = datetime(2026, 7, 1, tzinfo=UTC)
-SEALED_VALID_END: Final[datetime] = datetime(2026, 10, 15, tzinfo=UTC)
+SEALED_VALID_END: Final[datetime] = datetime(2026, 9, 15, tzinfo=UTC)
 LAST_SELECTION_FOLD: Final[str] = "2026-06"
 
 MAX_FALLBACK_SHARE: Final[float] = 0.05
@@ -318,7 +318,7 @@ def arm_seeds_of(*, arm: str) -> tuple[int, ...]:
 
 
 def valid_end_of(*, fold: str) -> datetime:
-    """Return the valid-time limit of a fold's scored rows: end of June 2026, or 2026-10-15 if sealed."""
+    """Return the valid-time limit of a fold's scored rows: end of June 2026, or 2026-09-15 if sealed."""
     return SEALED_VALID_END if fold in SEALED_FOLDS else SELECTION_END_UTC
 
 

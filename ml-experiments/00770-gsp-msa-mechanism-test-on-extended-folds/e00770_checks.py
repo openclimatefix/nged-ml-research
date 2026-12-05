@@ -94,8 +94,8 @@ def truth_arrays() -> tuple[dict[str, np.ndarray], dict[int, float]]:
 def missing_stored_files() -> dict[str, list[str]]:
     """Return the stored files of experiments 760 that the arms read, grouped by kind, that are missing.
 
-    The fits read arm R's pre-trained encoders (23 folds, seeds 0 to 4) and B1 statistics, the
-    scorer reads arm R's forecasts (23 folds, seeds 0 to 9), the baselines, and the truth.
+    The fits read arm R's pre-trained encoders (22 folds, seeds 0 to 4) and B1 statistics, the
+    scorer reads arm R's forecasts (22 folds, seeds 0 to 9), the baselines, and the truth.
     """
     wanted: dict[str, list[Path]] = {
         "pretrained encoders": [

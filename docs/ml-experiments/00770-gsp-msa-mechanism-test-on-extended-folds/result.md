@@ -55,8 +55,8 @@ decision_rule: >-
   development fold; (3) `supported`, N1 and N2 both have their upper bounds below 0; (4) `partly
   supported`, exactly one of N1 and N2 has its upper bound below 0, or N3's upper bound is below 0;
   (5) `not supported`, the futility rule fired, or both N1's and N2's points are above 0; (6)
-  `inconclusive`, every other case. The sealed block (origins 2026-07 to 2026-09, valid times before
-  2026-10-15) is scored once, after the development verdict is committed and the manager has written
+  `inconclusive`, every other case. The sealed block (origins 2026-07 to 2026-08, valid times before
+  2026-09-15) is scored once, after the development verdict is committed and the manager has written
   the sealed marker; it can veto a port or a `supported` reading (a point of N1 or N2 above zero
   there) and cannot create one. Stop rules: timing gate at 12.0 GPU-process-hours projected; after
   the four screen folds (2025-02, 2025-08, 2026-01, 2026-06) stop with row 5 if every arm's 5-seed
@@ -160,8 +160,14 @@ q01.
 
 - **Development:** 20 monthly folds, 2024-11 to 2026-06. M0 fits stage 1 on arm R's frozen pre-trained
   encoders (experiment 760, same fold and seed). M1, M1P, and MH start from M0's stage 1.
-- **Sealed:** origins 2026-07 to 2026-09, scored once, after the development verdict is committed
+- **Sealed:** origins 2026-07 to 2026-08 (two origin-months), scored once, after the development verdict is committed
   and the manager has written the sealed marker.
+- **Post hoc narrowing, made before any score:** the brief's sealed block was 2026-07 to 2026-09. The
+  CAMS shortwave grid of the input closure ends on 2026-09-11, so 17 of the 30 origins of fold 2026-09
+  read CAMS data that does not exist, and the fold is dropped. With two origin-months instead of 20,
+  a sealed interval would be about three times as wide as a development interval (the square root of
+  20 over 2), so the sealed block gives a sign and no usable interval. It can veto a port and cannot
+  create one.
 - **No fold 2026-10 or later, and no November 2026 ERA5 fetch.** The maintainer has not approved the
   fetch.
 - **Anonymisation:** only series 27 and 28, which are grid supply points. No metered generator

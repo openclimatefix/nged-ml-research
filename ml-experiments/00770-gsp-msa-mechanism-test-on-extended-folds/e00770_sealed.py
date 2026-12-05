@@ -1,7 +1,7 @@
 # ruff: noqa: E501
 """Experiment 770: the sealed-block scorer (CPU), run once after the development verdict.
 
-The sealed block is the origins of 2026-07 to 2026-09, scored on valid times before 2026-10-15.
+The sealed block is the origins of 2026-07 and 2026-08, scored on valid times before 2026-09-15.
 **The scorer refuses (exit 5) unless `reviews/sealed_marker.json` holds** `{"commit": <sha>,
 "verdict_sha256": <sha256 of scores/verdict.json>}` and all of these are true:
 

@@ -143,12 +143,12 @@ def test_shell_scripts_are_valid_and_name_existing_scripts() -> None:
 
 
 def test_fold_sets_and_arms() -> None:
-    """20 development folds, 3 sealed folds, 5 seeds for the arms, 10 for arm R, and the six arms."""
+    """20 development folds, 2 sealed folds, 5 seeds for the arms, 10 for arm R, and the six arms."""
     assert len(mine.DEV_FOLDS) == 20
     assert mine.DEV_FOLDS[0] == "2024-11"
     assert mine.DEV_FOLDS[-1] == "2026-06"
-    assert mine.SEALED_FOLDS == ("2026-07", "2026-08", "2026-09")
-    assert len(mine.FOLDS_ALL) == 23
+    assert mine.SEALED_FOLDS == ("2026-07", "2026-08")
+    assert len(mine.FOLDS_ALL) == 22
     assert not set(mine.DEV_FOLDS) & set(mine.SEALED_FOLDS)
     assert mine.SEEDS == (0, 1, 2, 3, 4)
     assert tuple(range(10)) == mine.CONTROL_SEEDS
@@ -158,7 +158,7 @@ def test_fold_sets_and_arms() -> None:
     assert pytest.approx(12.0) == mine.GPU_HOURS_STOP
     assert mine.FRESH_CAP_STEPS == 7
     assert mine.valid_end_of(fold="2026-06") == datetime(2026, 7, 1, tzinfo=UTC)
-    assert mine.valid_end_of(fold="2026-08") == datetime(2026, 10, 15, tzinfo=UTC)
+    assert mine.valid_end_of(fold="2026-08") == datetime(2026, 9, 15, tzinfo=UTC)
     assert [u for u, _ in mine.units_of(arm="M0g")] == ["M0g_28", "M0g_27"]
     assert mine.units_of(arm="M0")[0][1] is None
 
@@ -828,7 +828,7 @@ def test_check_problems_need_every_record_and_flag_check_failures(
 
 def test_projection_does_not_double_count_m0g() -> None:
     """The seed-0 time of M0g already covers both groups, so the fits per arm do not double for M0g."""
-    assert mine.n_fits_of(arm="M0g", folds=23) == mine.n_fits_of(arm="M0", folds=23)
+    assert mine.n_fits_of(arm="M0g", folds=22) == mine.n_fits_of(arm="M0", folds=22)
 
 
 def test_reference_table_of_the_fresh_arm() -> None:
@@ -1012,11 +1012,11 @@ def test_fallback_lines_print_training_and_scored_origins(
         "per_series": {"28": {"share": 0.04}, "27": {"share": 0.0}},
         "wanted_cells": 100, "fallback_cells": 2, "share": 0.02,
     }  # fmt: skip
-    record = {"fold": "2026-09", "fresh": False, **part, "scored": {**part, "share": 0.03}}
-    (tmp_path / "checks" / "ens_fallback_2026-09.json").write_text(json.dumps(record))
+    record = {"fold": "2026-08", "fresh": False, **part, "scored": {**part, "share": 0.03}}
+    (tmp_path / "checks" / "ens_fallback_2026-08.json").write_text(json.dumps(record))
     text = "\n".join(report.fallback_lines())
-    assert "2026-09 training" in text
-    assert "2026-09 scored origins" in text
+    assert "2026-08 training" in text
+    assert "2026-08 scored origins" in text
     assert "28" in text
     assert "each series alone" in text
 
@@ -1050,6 +1050,13 @@ def test_weather_check_refuses_a_read_cell_but_not_one_never_read() -> None:
     )
     b1[0, c - 60] = np.nan
     with pytest.raises(AssertionError, match="B1"):
+        inputs.check_weather_finite_where_read(
+            raw=raw, test_origin_idx=origin, b1_grid=b1, cams=cams, day_code=day_code,
+            read_dense=read,
+        )  # fmt: skip
+    b1[0, c - 60] = 1.0
+    cams[:, day_code[c - 60]] = np.nan  # CAMS ends before the origin, as it does after 2026-09-11
+    with pytest.raises(AssertionError, match="CAMS"):
         inputs.check_weather_finite_where_read(
             raw=raw, test_origin_idx=origin, b1_grid=b1, cams=cams, day_code=day_code,
             read_dense=read,
