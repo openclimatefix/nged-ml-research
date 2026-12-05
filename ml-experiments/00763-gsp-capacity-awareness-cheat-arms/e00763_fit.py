@@ -415,7 +415,13 @@ def known_answer(*, args: argparse.Namespace) -> None:
         msg = f"the known-answer gate is Ca0's or Cb0's, not {args.arm}'s"
         raise common.PhaseBError(msg)
     control_folder = common.control_seed_preds13()
-    require_control_forecasts(months=args.months, seeds=args.seeds)
+    try:
+        require_control_forecasts(months=args.months, seeds=args.seeds)
+    except ext.ControlMissingError as error:
+        if not args.smoke:
+            raise
+        print(f"smoke run: the known-answer gate is skipped, {error}", flush=True)
+        return
     keys = ["time_series_id", "power_fcst_init_time", "valid_time"]
     columns = list(k740.DELIVERY_COLUMNS)
     differences: dict[str, float] = {}
