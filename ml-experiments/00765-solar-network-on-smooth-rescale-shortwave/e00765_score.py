@@ -370,11 +370,7 @@ def main() -> None:  # noqa: PLR0915 - one linear report
     wide = s745.contrast_table(full=full, values=values, counts=counts, low=0.5, high=99.5)
     deciding = one.row(0, named=True)
     # L is the lower end of the two-sided 90% interval, which is the lower end of (5, 95).
-    print(
-        print(
-            "\n## Deciding contrast SR20 - PM20, overall CRPS, one-sided 95% (L and U: 90% interval)"
-        )
-    )
+    print("\n## Deciding contrast SR20 - PM20, overall CRPS, one-sided 95%; L and U from 90%")
     print(one.head(1))
     pm_crps = float(rows["score_PM20"].mean())  # ty: ignore[invalid-argument-type]
     scaled = {}
