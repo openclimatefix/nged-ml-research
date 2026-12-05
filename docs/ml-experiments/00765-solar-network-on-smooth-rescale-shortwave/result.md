@@ -77,8 +77,6 @@ metric: >-
   the corner excess K, and 2K/L of q05, q50, and q95 by knot clock time and lead regime.
 ---
 
-# Does the smooth re-scale shortwave (SW-R) train as good a solar forecast as production's (SW-P)?
-
 **This page is the plan.** Nothing has been built or fitted. The write-up replaces it after the
 fits.
 
