@@ -42,8 +42,9 @@ prediction: >-
   (a pilot, not counted): the cold-night widening lowers pooled six-Primary cold-night CRPS by 0.05
   to 0.15 points and leaves all-row CRPS within +0.02. Test 4 (D1): the previous-day blend lowers CRPS at lead days 7 to 13 by 0.02 to
   0.06 at series 28, which may not clear the 0.05 threshold, and the median absolute change of the
-  q50 between consecutive issues falls by at least 25%. Any claim can fail. The readings "small gain" or "no gain" are the likeliest for E1 and D1, because 10 seeds already
-  remove 0.036 to 0.046 points of noise (experiment 750). The likeliest failures are test 3 (only
+  q50 between consecutive issues falls by at least 25%. Any claim can fail. The readings "small
+  gain" or "no gain" are the likeliest for E1 and D1, because 10 seeds already remove 0.036 to
+  0.046 points of noise (experiment 750). The likeliest failures are test 3 (only
   one refit month carries many cold nights) and test 2 (the weight collapses to arm R).
 decision_rule: >-
   Four counted contrasts (E1, E2, B1, D1), each a 13-level CRPS difference (arm minus control) in
@@ -90,8 +91,6 @@ metric: >-
   the q50 between consecutive issues.
 date: 2026-12-05
 ---
-
-# Four cheap tests on stored forecasts
 
 **We ask whether four small changes to forecasts that are already stored make them score better.**
 No neural network is fitted. Each change reads stored forecasts and the readings of earlier days,
