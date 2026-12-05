@@ -165,6 +165,12 @@ metrics](https://openclimatefix.github.io/nged-substation-forecast/roadmap/cost-
   half-width's own 90% range is about 0.73 to 1.65 times the stated value, because all 126 splits
   share the same 10 seeds, and the half-width belongs to arm R (exp 750; 2 GSPs, 10 seeds;
   provisional).
+- **A paired contrast of two 10-seed arms at Bicker Fen on 20 monthly folds has a 98.75% half-width
+  of about 0.19 points, and one fold can decide its verdict.** Dropping fold 2025-07 moved the
+  upper bound of RL minus R from +0.047 to -0.005, and dropping fold 2025-01 flipped the sign of
+  the one-network-per-GSP contrast at Walpole. Run a leave-one-fold-out check beside every counted
+  month-block contrast ([experiment 760](../00760-gsp-extended-folds-arm-r-family/result.md))
+  (exp 760; 2 GSPs, 20 folds, 10 seeds; provisional).
 - **A same-seed refit can differ from stored forecasts by up to 2e-4 of capacity in one fold-seed,
   so do not gate a reproduction at 1e-5.** The worst gap over 24 refits (2 seeds in each of 12
   folds, at all 13 quantile levels) against experiment 740's stored forecasts was 0.000225 of
@@ -194,4 +200,4 @@ metrics](https://openclimatefix.github.io/nged-substation-forecast/roadmap/cost-
   whether or not the families are coupled, so it cannot test cross-family dependence (exp 436; 44
   Tuesday runs, 10 months; provisional).
 
-Last checked against experiment 754.
+Last checked against experiment 760.

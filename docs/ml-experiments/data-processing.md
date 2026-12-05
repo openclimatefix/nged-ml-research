@@ -88,6 +88,17 @@ could detect (experiment 740; provisional).** The one-year backtest's scores for
 (experiment 669) are therefore not shown to be wrong. Evidence: [experiment
 740](00740-gsp-retrain-after-series-28-sign-repair/result.md), which retrained on both signs.
 
+**Do not require series 28's scored mean to be positive in every fold; gate on the training windows,
+the pooled mean, and a floor (provisional).** *Applies to: experiments.* The mean of the corrected
+series 28's scored rows runs from -17.0 to +24.1 points of capacity across the 20 development folds
+of 2024-11 to 2026-06, and the monthly means of the readings reach -20.6 points (2026-04), because
+solar-heavy months legitimately run negative. A per-fold positive-mean gate failed fold 2025-05 at
+-7.4 points on a correct sign. Check instead that every 730-day training-window mean is positive
+(+1.9 to +7.1 points in all 25 folds), that the pooled mean of the scored rows is positive (about
++2.1 points; a flipped sign gives about -2), and that no fold's scored mean is below -20 points.
+Evidence: [experiment 760](00760-gsp-extended-folds-arm-r-family/result.md), series 28, 25 folds.
+Confidence: medium.
+
 **Read power through the cleaned table, and read the raw table only when the question is about
 availability.** The cleaned table holds only unflagged rows
 (`nged_data.storage.scan_cleaned_power`). Applies to experiments and production. Evidence: the
@@ -278,6 +289,23 @@ cleaned power table's Delta version and a hash of its dropped rows in `inputs.sh
 it did not explain this drop. Evidence: [experiment
 699](00699-injection-in-every-training-stage-of-the-candidate-demand-network/result.md).
 Confidence: low, from one run.
+
+**Count the readings that cleaning drops against the file of flagged half-hours, and not against
+the cleaned input (provisional).** *Applies to: experiments.* A scorer that counts the half-hours
+with a raw reading in the cleaned input and no cleaned truth prints 0, because the flagged
+half-hours are already absent from the cleaned input. In experiment 760 the printed count was 0 at
+every fold, while `substation_zero` flags 855 half-hours of series 28 (121 in 2025-01, 92 in
+2025-04, 246 in 2025-08, and 396 in 2025-09) and 1 of series 27 from 2024-01-01. The score was
+unaffected. Evidence: [experiment 760](00760-gsp-extended-folds-arm-r-family/result.md). Confidence:
+high for the counts, from one audit.
+
+**Expect missing days in series 28's cleaned power in 2025-08 and 2025-09 (provisional).**
+*Applies to: experiments.* The cleaned table has no row at all for 393 half-hours in 2025-08 and
+441 in 2025-09, 21 whole days from 2025-08-20, beyond the flagged half-hours. The scored rows at
+series 28 fall to 7,208 in 2025-08 and 13,120 in 2025-09, against about 20,000 in a full month.
+Series 27 was not checked. Evidence: [experiment
+760](00760-gsp-extended-folds-arm-r-family/result.md), the audit of the scored row counts.
+Confidence: high for series 28.
 
 **Treat an isolated zero reading between readings of 43 to 59% of effective capacity as missing
 (provisional; low confidence).** The cached power readings hold 6 half-hours of exactly 0.0 MW at
@@ -655,6 +683,23 @@ correlated 0.995 to 0.999 with that cell 16 to 26 km away, on every lead day ([e
 749](00749-gsp-weather-over-the-served-area/result.md)). The evidence is the two GSPs, 2025-11 to
 2026-06. The confidence is medium, and the entry is provisional
 until the experiment has had its reviews.
+
+**Keep experiment 633's gap at 2025-07-01 in the grid supply point training matrices, or fill it
+for every arm (provisional).** *Applies to: experiments.* Experiment 633's stored training rows
+hold no row with an origin before 2025-07-01 and a valid time after it (5,055 rows at D1 and 5,042
+at D6 are missing). Arm R in experiments 750 and 751 trained without them, so experiment 760 kept
+the gap to reproduce experiment 750 to 4.3e-5 of capacity. A comparison against those arms must
+keep the gap too. Evidence: [experiment 760](00760-gsp-extended-folds-arm-r-family/result.md).
+Confidence: high for the counts.
+
+**Check how many months of ENS a grid supply point fold's stage 2 saw before comparing a longer ENS
+history (provisional).** *Applies to: experiments.* Experiment 633's short ENS cache starts with the
+2024-04-01 run, so folds 2025-11 to 2026-03 of experiment 750 trained stages 2 and 3 on 14 to 23
+months of ENS, whereas experiment 751's long cache starts on 2020-10-15. A control with fewer months
+exaggerates the gain of a longer history: on experiment 751's 8 months the gain fell from 0.342 to
+0.160 points of CRPS when the control read the full 730 days. Evidence: [experiment
+760](00760-gsp-extended-folds-arm-r-family/result.md). Confidence: medium; the explanation was not
+tested by refitting experiment 751's control.
 
 **Train each model on the history of the weather product that will serve it, and do not train on the
 Centre for Environmental Data Analysis (CEDA) archive of the Met Office's UKV forecast and then

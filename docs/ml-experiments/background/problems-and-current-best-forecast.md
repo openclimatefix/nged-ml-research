@@ -180,6 +180,14 @@ forecast](https://openclimatefix.github.io/nged-substation-forecast/roadmap/stag
   points, but the readout did not hold on the 4 later folds or on all 12 folds** ([experiment
   751](../00751-gsp-ens-only-against-era5-cams-pretraining/result.md)) (exp 751; 2 supply points, 8
   selection months; provisional).
+- **On 20 development months at the two grid supply points, giving the lag-enabled neural network's
+  second stage every ENS row from 2021-10 scored 0.148 points of CRPS better than the 730-day
+  window at Bicker Fen (98.75% interval -0.342 to +0.047), so the experiment could not confirm the
+  gain, and on 5 later months the same arm was 0.344 worse at Walpole.** On experiment 751's own 8
+  months the gain was 0.160, not 0.342, because experiment 751's control had trained stage 2 on 14
+  to 23 months of ENS in some folds. Dropping the single fold 2025-07 would have made the gain
+  significant ([experiment 760](../00760-gsp-extended-folds-arm-r-family/result.md)) (exp 760; 2
+  supply points, 20 development and 5 sealed months, 10 seeds; provisional).
 
 - **At the two grid supply points, three of the four versions of the axial-attention demand
   network (the MSA) scored 0.0965 to 0.1036 points of CRPS worse than arm R at Bicker Fen, while M1
@@ -265,4 +273,4 @@ releases](https://openclimatefix.github.io/nged-substation-forecast/live_service
   754](../00754-primary-demand-seed-spread-training-settings/result.md)) (exp 754; D14, 1 refit, 10
   seeds, from the audit; provisional).
 
-Last checked against experiment 756.
+Last checked against experiment 760.

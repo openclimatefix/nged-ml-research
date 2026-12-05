@@ -50,6 +50,13 @@ covered by [reverse flow at the signed-MW Primaries](reverse-flow-at-signed-mw-p
   therefore not shown to be wrong ([experiment
   740](../00740-gsp-retrain-after-series-28-sign-repair/result.md)) (exp 740; 2 grid supply points,
   12 monthly refits, 2 seeds; provisional).
+- **Do not gate series 28's sign on every fold's scored mean being positive.** The mean of the
+  corrected series' scored rows runs from -17.0 to +24.1 points of capacity across the 20
+  development folds of 2024-11 to 2026-06, and solar-heavy months are negative on a correct sign.
+  Gate on the mean of each 730-day training window (positive in all 25 folds), the pooled mean of the
+  scored rows (about +2.1 points; a flipped sign gives about -2), and a per-fold floor of -20 points
+  ([experiment 760](../00760-gsp-extended-folds-arm-r-family/result.md)) (exp 760; series 28, 25
+  folds; provisional).
 - **Re-read any earlier result that used series 28's sign.** These results were computed on the
   flipped history. The list comes from a search of every write-up for Bicker Fen, D1, series 28,
   "grid supply point", and "GSP", with each match read in context, so a write-up that refers to
@@ -175,4 +182,4 @@ covered by [reverse flow at the signed-MW Primaries](reverse-flow-at-signed-mw-p
   joins its new feed, so check the half-hours either side of any such join (exp 739; series 28;
   provisional).
 
-Last checked against experiment 740.
+Last checked against experiment 760.

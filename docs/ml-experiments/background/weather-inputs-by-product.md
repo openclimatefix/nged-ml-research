@@ -65,6 +65,13 @@ issues](https://openclimatefix.github.io/nged-substation-forecast/architecture/e
 page](https://openclimatefix.github.io/nged-substation-forecast/roadmap/training-history/) for
 whether the full fetch has
   run (disk; docs).
+- **Two ENS caches exist for the grid supply points: experiment 633's starts with the 2024-04-01
+  run, and experiment 751's long cache holds the 00:00 UTC runs from 2020-10-15.** Folds 2025-11 to
+  2026-03 of experiment 750 trained stage 2 on only 14 to 23 months of ENS from the short cache, and
+  experiment 760's control reads the full 730 days from the long cache, so a gain that experiment 751
+  measured against a short-cache control shrank from 0.342 to 0.160 points on the same 8 months
+  ([experiment 760](../00760-gsp-extended-folds-arm-r-family/result.md)) (exp 760; 2 GSPs, 8
+  months; provisional).
 - **Instantaneous and period-ending variables differ.** See the [NWP variable
 conventions](https://openclimatefix.github.io/nged-substation-forecast/architecture/nwp-variable-conventions/)
 (code).
@@ -193,4 +200,4 @@ page](https://openclimatefix.github.io/nged-substation-forecast/roadmap/data-sou
   is 23.7% in fold 2025-11, falling month by month to 2.5% in folds 2026-05 and 2026-06.** In
   2026-06 the share is 4.9% at Bicker Fen and 0.06% at Walpole (exp 756; 2 supply points, 8 folds; provisional).
 
-Last checked against experiment 756.
+Last checked against experiment 760.
