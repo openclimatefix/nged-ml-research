@@ -947,7 +947,8 @@ def readout(
             x, primary = test.x[sel], test.primary[sel]
             origin, valid = test.origin[sel], test.valid[sel]
         else:
-            sel = np.nonzero(mr.is_val)[0]
+            # Base rows only: the extension rows (origins in the fold month) are no held-out rows.
+            sel = np.nonzero(mr.is_val[: mr.n_base])[0]
             x, primary = mr.x[sel], mr.primary[sel]
             origin, valid = mr.origin_us[sel], mr.valid_us[sel]
         keys = f740.keys_frame(e=e, primary=primary, origin=origin, valid=valid)

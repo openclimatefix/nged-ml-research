@@ -231,15 +231,16 @@ def origin_window_violations(*, keys: pl.DataFrame, month: str, rows: str) -> in
     """Return how many rows of `keys` have an origin outside the window their row set allows.
 
     Test rows have origins in the fold's month. Validation rows are the held-out weeks of the
-    730-day training window, so their origins lie in [cut-off minus 730 days, cut-off), with the
-    cut-off at the start of the fold's month.
+    730-day training window, which experiment 428 cuts on valid time. A row therefore has
+    `valid_time` after the cut-off minus 730 days and an origin before the cut-off (the start of
+    the fold's month), and its origin may precede the lower bound by up to one lead.
     """
     origin = pl.col("power_fcst_init_time")
     if rows == "test":
         return keys.filter(origin.dt.strftime("%Y-%m") != month).height
     cut = datetime.fromisoformat(f"{month}-01").replace(tzinfo=UTC)
     low = cut - timedelta(days=mine.FINE_TUNE_WINDOW_DAYS)
-    return keys.filter(~((origin >= low) & (origin < cut))).height
+    return keys.filter(~((pl.col("valid_time") > low) & (origin < cut))).height
 
 
 def load_fold(

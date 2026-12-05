@@ -6,7 +6,7 @@ import os
 import re
 import subprocess
 import sys
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import ModuleType
 
@@ -658,17 +658,35 @@ def test_smoke_chain_reads_the_ship_fold_on_test_rows_and_compares_hidden_on_tes
     assert "repeat-pretrain-R-for-RL" in (HERE / "run_fits.sh").read_text()
 
 
-def test_validation_rows_pass_the_origin_window_before_the_cutoff() -> None:
-    """Validation origins lie in the 730 days before the fold; test origins in the month (N-B2)."""
+def test_validation_rows_are_bounded_by_valid_time_and_origin() -> None:
+    """Validation rows need valid time after cut-off minus 730 days and origin before cut-off."""
     import polars as pl
 
     score = load(name="e00760_score")
-    origin = [datetime(2025, 2, 20, 9, tzinfo=UTC), datetime(2025, 3, 5, 9, tzinfo=UTC)]
-    keys = pl.DataFrame({"power_fcst_init_time": origin})
-    assert score.origin_window_violations(keys=keys, month="2025-03", rows="validation") == 1
-    assert score.origin_window_violations(keys=keys, month="2025-03", rows="test") == 1
-    early = pl.DataFrame({"power_fcst_init_time": [datetime(2023, 1, 1, tzinfo=UTC)]})
-    assert score.origin_window_violations(keys=early, month="2025-03", rows="validation") == 1
+    cut = datetime(2025, 3, 1, tzinfo=UTC)
+    low = cut - timedelta(days=730)
+    keys = pl.DataFrame(
+        {
+            "power_fcst_init_time": [
+                cut - timedelta(days=5),  # inside
+                low - timedelta(days=3),  # origin before the lower bound, valid after it: inside
+                cut,  # origin at the cut-off: outside
+                cut + timedelta(days=1),  # an extension row: outside
+            ],
+            "valid_time": [
+                cut - timedelta(days=4),
+                low + timedelta(hours=10),
+                cut + timedelta(days=1),
+                cut + timedelta(days=2),
+            ],
+        }
+    )
+    assert score.origin_window_violations(keys=keys, month="2025-03", rows="validation") == 2
+    old = keys.with_columns(
+        valid_time=pl.lit(low - timedelta(days=1)).cast(keys["valid_time"].dtype)
+    )
+    assert score.origin_window_violations(keys=old, month="2025-03", rows="validation") == 4
+    assert score.origin_window_violations(keys=keys, month="2025-03", rows="test") == 2
 
 
 def test_flag_gate_holds_all_flags_and_names_the_subsets() -> None:
