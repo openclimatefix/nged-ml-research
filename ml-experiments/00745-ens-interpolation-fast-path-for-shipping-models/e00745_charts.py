@@ -44,7 +44,7 @@ import polars as pl
 paths.require_attributes(required={e742_charts: ("save",), e743: ("farm_labels",)})
 
 COLOURS: Final[dict[str, str]] = {
-    "666": ocf.GREY_2,
+    "666": ocf.ENSEMBLE_LINE,
     "C30": ocf.DATA_SKY,
     "PM30": ocf.BRAND_ORANGE,
     "PMw10": ocf.DATA_BLUE,
@@ -92,12 +92,30 @@ def day_frame(
 
 
 def chart(
-    *, forecast: pl.DataFrame, observed: pl.DataFrame, title: str, zoom: bool, stamp_hours: int
+    *,
+    forecast: pl.DataFrame,
+    observed: pl.DataFrame,
+    title: str,
+    zoom: bool,
+    stamp_hours: int,
+    edge: bool = False,
 ) -> alt.LayerChart:
-    """Return the band, median, and observed layers of one farm-day, stamps every `stamp_hours`."""
-    hours = (6.0, 18.0) if zoom else (0.0, 24.0)
+    """Return the band, median, and observed layers of one farm-day, stamps every `stamp_hours`.
+
+    With `edge`, the chart covers the 3 hours around the 12:00 UTC stamp, draws only the q50 lines
+    and the observed line, and fits the y axis to the q50 lines, so that a step of a few hundredths
+    of the capacity is visible.
+    """
+    hours = (10.5, 13.5) if edge else (6.0, 18.0) if zoom else (0.0, 24.0)
     x = alt.X("hour:Q", title="Hour of the day (UTC)", scale=alt.Scale(domain=list(hours)))
-    y = alt.Y("q50:Q", title="Power per unit of capacity")
+    in_window = forecast.filter(pl.col("hour").is_between(*hours))
+    y_scale = alt.Scale(zero=True)
+    if edge:
+        low = float(in_window["q50"].min())  # ty: ignore[invalid-argument-type]
+        high = float(in_window["q50"].max())  # ty: ignore[invalid-argument-type]
+        pad = 0.1 * (high - low)
+        y_scale = alt.Scale(domain=[low - pad, high + pad], zero=False)
+    y = alt.Y("q50:Q", title="Power per unit of capacity", scale=y_scale)
     shown_arms = [a for a in COLOURS if a in forecast["arm"].unique().to_list()]
     colour = alt.Color(
         "arm:N",
@@ -114,7 +132,7 @@ def chart(
     )
     line = (
         alt.Chart(shown)
-        .mark_line(point=zoom, clip=True, aria=False)
+        .mark_line(point=zoom or edge, clip=True, aria=False)
         .encode(  # ty: ignore[unresolved-attribute]
             x=x, y=y, color=colour
         )
@@ -122,7 +140,7 @@ def chart(
     truth = (
         alt.Chart(observed.filter(pl.col("hour").is_between(*hours)))
         .mark_line(color=ocf.BLACK_1, strokeDash=[3, 2], clip=True, aria=False)
-        .encode(x=x, y="observed:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y=alt.Y("observed:Q", scale=y_scale))  # ty: ignore[unresolved-attribute]
     )
     stamps = (
         alt.Chart(
@@ -131,40 +149,58 @@ def chart(
             )
         )
         .mark_rule(color=ocf.BLACK_1, opacity=0.2, aria=False)
-        .encode(x="hour:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x=x)  # ty: ignore[unresolved-attribute]
     )
-    return alt.layer(stamps, band, line, truth).properties(  # ty: ignore[invalid-return-type]
+    layers = (stamps, line, truth) if edge else (stamps, band, line, truth)
+    return alt.layer(*layers).properties(  # ty: ignore[invalid-return-type]
         width=560, height=220, title=title
     )
 
 
-def loss_chart(*, technology: str, smoke: bool) -> alt.Chart:
-    """Return the per-epoch losses of each arm's second refit, seed 100."""
+def loss_chart(*, technology: str, smoke: bool) -> alt.LayerChart:
+    """Return the per-epoch losses of each arm's second refit, seed 100, with the stored epoch."""
     refit = "2026-02-01" if technology == "solar" else "2025-12-01"
     rows = []
+    stored = []
     for arm in ARMS[technology]:
         path = paths.fit_dir(arm=arm) / f"refit={refit}_seed=100.json"
         if smoke:
             path = min(paths.fit_dir(arm=arm).glob("refit=*_seed=100.json"))
         history = json.loads(path.read_text())
+        best = int(history["best_epoch"])
+        stored.append({"arm": arm, "epoch": best, "value": history["stop"][best - 1]})
         for kind in ("train", "stop"):
             rows.extend(
                 {"arm": arm, "loss": kind, "epoch": i + 1, "value": v}
                 for i, v in enumerate(history[kind])
             )
-    return (
+    colour = alt.Color(
+        "arm:N",
+        scale=alt.Scale(
+            domain=list(ARMS[technology]), range=[COLOURS[a] for a in ARMS[technology]]
+        ),
+    )
+    lines = (
         alt.Chart(pl.DataFrame(rows))
         .mark_line(point=True, aria=False)
         .encode(  # ty: ignore[unresolved-attribute]
             x=alt.X("epoch:Q", title="Epoch"),
             y=alt.Y("value:Q", title="Loss", scale=alt.Scale(zero=False)),
-            color=alt.Color(
-                "arm:N", scale=alt.Scale(domain=list(COLOURS), range=list(COLOURS.values()))
+            color=colour,
+            strokeDash=alt.StrokeDash(
+                "loss:N",
+                legend=alt.Legend(
+                    title=["Dashed: training", "Solid: stopping window", "Diamond: stored epoch"]
+                ),
             ),
-            strokeDash="loss:N",
         )
-        .properties(width=560, height=220)
     )
+    diamonds = (
+        alt.Chart(pl.DataFrame(stored))
+        .mark_point(shape="diamond", size=160, filled=True, stroke=ocf.BLACK_1, aria=False)
+        .encode(x="epoch:Q", y="value:Q", color=colour)  # ty: ignore[unresolved-attribute]
+    )
+    return alt.layer(lines, diamonds).properties(width=560, height=220)  # ty: ignore[invalid-return-type]
 
 
 def main() -> None:
@@ -210,10 +246,14 @@ def main() -> None:
         label = labels.get(series, "?")
         season = "" if row["season"] is None else f", {row['season']}"
         title = f"{args.technology.capitalize()} farm {label}: {row['criterion']}{season}"
-        panels = [("", 1, False, 3), ("_zoom", 1, True, 3)]
+        panels = [
+            ("", 1, False, 3, False),
+            ("_zoom", 1, True, 3, False),
+            ("_edge", 1, True, 3, True),
+        ]
         if args.technology == "wind":
-            panels.append(("_zoom_6h", 8, True, 6))
-        for suffix, days_before, zoom, stamp_hours in panels:
+            panels += [("_zoom_6h", 8, True, 6, False), ("_edge_6h", 8, True, 6, True)]
+        for suffix, days_before, zoom, stamp_hours, edge in panels:
             forecast = day_frame(
                 frames=frames, series=series, day=day, capacity=scale, days_before=days_before
             )
@@ -228,6 +268,7 @@ def main() -> None:
                     title=title + lead,
                     zoom=zoom,
                     stamp_hours=stamp_hours,
+                    edge=edge,
                 ),
                 name=f"example_{i:02d}{suffix}",
                 folder=folder,
