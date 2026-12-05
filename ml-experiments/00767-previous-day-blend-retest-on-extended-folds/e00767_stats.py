@@ -62,6 +62,11 @@ def reading(*, point: float, low: float, high: float) -> str:
     return "no gain"
 
 
+def total(frame: pl.DataFrame, column: str) -> float:
+    """Return the sum of a column as a float."""
+    return float(frame[column].sum())
+
+
 def contrast_row(
     *, frame: pl.DataFrame, series: int, band: str, months: tuple[str, ...] | None = None
 ) -> dict[str, Any]:
@@ -76,20 +81,20 @@ def contrast_row(
     per_month = diff / n
     out: dict[str, Any] = {
         "series": series, "band": band, "months": len(sub), "rows": int(n.sum()),
-        "crps_R": float(sub["crps13_R"].sum() / n.sum()),
-        "crps_B": float(sub["crps13_B"].sum() / n.sum()),
+        "crps_R": float(total(sub, "crps13_R") / n.sum()),
+        "crps_B": float(total(sub, "crps13_B") / n.sum()),
         "diff": point, "low": low, "high": high,
         "negative_months": int((per_month < 0).sum()),
         "reading": reading(point=point, low=low, high=high),
     }  # fmt: skip
     for arm in ("R", "B"):
-        out[f"mae_{arm}"] = float(sub[f"abs_err_{arm}"].sum() / n.sum())
+        out[f"mae_{arm}"] = float(total(sub, f"abs_err_{arm}") / n.sum())
         for name in ("below_q01", "below_q05", "above_q95", "above_q99"):
-            out[f"{name}_{arm}"] = float(sub[f"{name}_{arm}"].sum() / n.sum())
+            out[f"{name}_{arm}"] = float(total(sub, f"{name}_{arm}") / n.sum())
         for name in ("pinball_q01", "pinball_q05", "pinball_q95", "pinball_q99"):
-            out[f"{name}_{arm}"] = float(sub[f"{name}_{arm}"].sum() / n.sum())
-        count = sub[f"change_n_{arm}"].sum()
-        out[f"change_{arm}"] = float(sub[f"change_{arm}"].sum() / count) if count else float("nan")
+            out[f"{name}_{arm}"] = float(total(sub, f"{name}_{arm}") / n.sum())
+        count = total(sub, f"change_n_{arm}")
+        out[f"change_{arm}"] = float(total(sub, f"change_{arm}") / count) if count else float("nan")
     return out
 
 
