@@ -1,4 +1,4 @@
-# ruff: noqa: E402, E501, ANN001, ANN201, ANN202, RUF059, PLR0915, PLR0912
+# ruff: noqa: E402, E501, ANN001, ANN201, ANN202, RUF059, PLR0915
 """Pre-merge audit computations for experiment 745. Everything here is labelled audit and decides nothing.
 
 Eight items, each a function that prints its own labelled section. The scorer's modules are
