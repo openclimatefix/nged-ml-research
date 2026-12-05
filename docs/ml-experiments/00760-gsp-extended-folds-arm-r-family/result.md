@@ -258,6 +258,23 @@ about 10% wider (2.759 against 2.498) and decides nothing.
 - Arm R's CRPS on the 25 folds beside experiment 750's on its 12 folds, as a description of how the
   error changes with more folds.
 
+## Development verdict
+
+Development verdict (committed before the sealed block is scored): **inconclusive**. No counted
+contrast has a 98.75% interval that excludes zero, and arm RL is therefore not recommended for the
+ship candidate. The numbers below are CRPS differences (arm minus arm R) in points of capacity over
+the 20 development folds, from `scores/verdict.json`.
+
+- **C1, RL minus R at series 28:** -0.148, interval -0.342 to +0.047.
+- **C2, RG minus R at series 28:** -0.065, interval -0.189 to +0.060.
+- **C3, RG minus R at series 27:** -0.040, interval -0.262 to +0.182.
+- **C4, RZ minus R at series 28:** -0.020, interval -0.081 to +0.041. The upper bound is below
+  +0.12, so arm RZ is non-inferior.
+- **Absolute CRPS of arm R:** 11.681 at series 28 and 11.949 at series 27. Month-by-half-hour
+  climatology scores 13.571 and 12.617, so no arm is worse than the climatology.
+- **Gates:** the reproduction gate against experiment 750 passed (worst difference 4.3e-5 of
+  capacity), and every hidden-power gate passed.
+
 ## Departures from the research plan
 
 - **Series 28's sign gate is not a positive mean in every fold's scored window.** The plan said the
