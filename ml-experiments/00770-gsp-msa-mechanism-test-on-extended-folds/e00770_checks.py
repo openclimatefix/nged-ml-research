@@ -756,6 +756,20 @@ def poison_train(*, fold: str, device: str, fresh: bool) -> None:
     )  # fmt: skip
 
 
+SHARE_TOLERANCE_SIGMAS: Final[float] = 4.0
+"""The tolerance of a binomial share, in standard errors: a correct stream fails about once in 16,000 runs."""
+
+
+def injected_share_is_off(*, share: float, n: int) -> bool:
+    """Return whether the share of injected samples differs from `STEP_PROB` by more than 4 standard errors.
+
+    The standard error of a share at probability p over n samples is `sqrt(p * (1 - p) / n)`, so the
+    tolerance falls as the sample count rises.
+    """
+    p = mine.STEP_PROB
+    return abs(share - p) > SHARE_TOLERANCE_SIGMAS * (p * (1 - p) / n) ** 0.5
+
+
 def synthetic(*, fold: str, device: str) -> None:
     """Check the injected steps of the three step arms in the real stream of one fold.
 
@@ -832,7 +846,7 @@ def synthetic(*, fold: str, device: str) -> None:
             "depth_min": min(s["depths"]), "depth_max": max(s["depths"]),
         }  # fmt: skip
         if (
-            abs(share - mine.STEP_PROB) > 0.03
+            injected_share_is_off(share=share, n=s["total"])
             or s["signs"] != {-1, 1}
             or min(s["depths"]) < lo - 1e-6
             or max(s["depths"]) > hi + 1e-6

@@ -1336,3 +1336,16 @@ def test_oldest_history_cams_summary_is_inside_the_finiteness_check() -> None:
         assert int(slots.min()) == int(day_code[oldest])
         assert int(slots.max()) <= int(day_code[c - 1])
     assert rule.CAMS_LAST_DAY_BEFORE == 3
+
+
+def test_injected_share_tolerance_scales_with_the_sample_count() -> None:
+    """A share of 0.2695 at 256 samples passes; a share of 0.15 at 4,000 samples fails."""
+    import e00770_checks as checks
+
+    assert not checks.injected_share_is_off(share=0.2695, n=256)
+    assert checks.injected_share_is_off(share=0.15, n=4000)
+    assert not checks.injected_share_is_off(share=mine.STEP_PROB, n=256)
+    rng = np.random.default_rng(5)
+    draws = rng.binomial(256, mine.STEP_PROB, size=2000) / 256
+    assert not any(checks.injected_share_is_off(share=float(d), n=256) for d in draws)
+    assert checks.injected_share_is_off(share=0.3 + 0.04 * 4 + 0.01, n=4000)
