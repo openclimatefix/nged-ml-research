@@ -362,6 +362,54 @@ and SQ.*
 *The training and validation negative log-likelihood of the 2026-03 fold's fine-tuning stage, one
 line per seed (10 seeds), for SP, SL, and SQ.*
 
+![The three capacity paths at series 28](capacity_paths_28.svg)
+
+*The monthly as-of capacity estimate of the surrogate probe, the convex fit, and PV_Live, at series
+28, with the season-year bars and intervals.*
+
+![The three capacity paths at series 27](capacity_paths_27.svg)
+
+*The same three paths at series 27.*
+
+![Agreement by season-year](season_year_agreement.svg)
+
+*A dot and interval per method for each season-year, one panel per series.*
+
+![Knee profiles](knee_profiles.svg)
+
+*The residual sum of squares against the AC:DC knee, per method, so a reader can see how sharp each
+minimum is.*
+
+![The probe's response](probe_response.svg)
+
+*The surrogate probe's response against the AC irradiance proxy for one summer at each series.*
+
+![CRPS by lead band](crps_by_lead.svg)
+
+*The 13-level CRPS by lead band for the control and every arm.*
+
+![CRPS by origin month](crps_by_month.svg)
+
+*The 13-level CRPS by origin-month block for the control and every arm.*
+
+![Forecast examples at series 28](forecast_examples_series_28.svg)
+
+*A day-ahead and a 14-day forecast from a winter origin and a summer origin at series 28, with the
+medians of the control and every arm.*
+
+![Forecast examples at series 27](forecast_examples_series_27.svg)
+
+*The same examples at series 27.*
+
+![Error in the top decile of load factor](top_decile_error.svg)
+
+*The mean reading minus the median forecast in the top decile of PV_Live's load factor, for the
+control and every arm.*
+
+![Clip level by arm](kg_by_arm.svg)
+
+*The median fitted clip level of each arm's fine-tuned neural networks.*
+
 **CRPS contrast by origin month, series 28 (Bicker Fen 132kV, D1).** Each cell is an arm's
 13-level CRPS minus the control's, in points of capacity, on the primary rows of one origin-month
 block (leads above 0 and up to 120 hours, valid times before 2026-07-01). A negative cell is a gain.
@@ -391,15 +439,8 @@ variance only, on the selection months at all leads in the band. A negative cell
 | Days 10 to 14 | 44,156 | -0.1192 (-0.2099 to -0.0323) | -0.0845 (-0.1431 to -0.0281) | -0.1670 (-0.2856 to -0.0568) |
 | All leads | 157,906 | -0.1024 (-0.1532 to -0.0492) | -0.0648 (-0.0979 to -0.0316) | -0.1453 (-0.2662 to -0.0323) |
 
-**The capacity charts and the S-cap results charts for CRPS by lead, CRPS by month, forecast
-examples, top-decile error, and the clip level are held back from this page.** The capacity charts
-are the paths over time, the season-year agreement, the knee profiles, recovery by injected size,
-and the probe's response. They are held back pending the maintainer's decision, because the
-repository's anonymisation guard test matches bare integers in chart labels and fails on them. The
-charts are in the private data folder under `figures_held_back/`. The tables on this page carry the
-season-year agreement, the knees, the pooled recoveries, every score and contrast, and every check
-value. The monthly capacity knots, the probe's response, and recovery by injected size are not
-tabulated. Recovery by injected size stays private because it would reveal the injected sizes.
+**The chart of recovery by injected size is not published.** It would reveal the sizes of the
+injected metered farms. The tables on this page carry the pooled recoveries.
 
 ## The three capacity estimates
 
