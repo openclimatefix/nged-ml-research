@@ -284,12 +284,28 @@ def require_marker(*, marker: MarkerType) -> None:
         raise GateError(msg)
 
 
+def write_text_atomic(*, target: Path, text: str) -> None:
+    """Write `text` to a temporary file beside `target`, then replace `target` with it."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temporary = target.with_name(target.name + ".tmp")
+    temporary.write_text(text)
+    temporary.replace(target)
+
+
+def write_parquet_atomic(*, frame: pl.DataFrame, target: Path) -> None:
+    """Write `frame` to a temporary file beside `target`, then replace `target` with it."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temporary = target.with_name(target.name + ".tmp")
+    frame.write_parquet(temporary)
+    temporary.replace(target)
+
+
 def write_paths_frozen(*, entering: Sequence[str], z: float, paths_hash: str) -> Path:
     """Write `paths_frozen.ok` with the entering paths, the z, and the hash of `paths.parquet`."""
-    REVIEWS_DIR.mkdir(parents=True, exist_ok=True)
     target = marker_path(marker="paths_frozen")
-    target.write_text(
-        json.dumps({"entering": list(entering), "z": z, "paths_sha256": paths_hash}, indent=1)
+    write_text_atomic(
+        target=target,
+        text=json.dumps({"entering": list(entering), "z": z, "paths_sha256": paths_hash}, indent=1),
     )
     return target
 

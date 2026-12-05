@@ -21,7 +21,8 @@
 #                              1 epoch each, outputs under .claude/scratch/e755_smoke, readout on
 #                              validation rows; needs the smoke path table in that folder
 #        run_fits.sh gate      arm S1 on the gate months and seed 0, then the known-answer gate
-#        run_fits.sh [ARM ...] the full chain for the arms named (default SP SV SL SQ)
+#        run_fits.sh [ARM ...] the full chain for the arms named (default: the arms of the
+#                              entering paths in paths_frozen.ok, then SQ)
 set -u
 D="$(cd "$(dirname "$0")" && pwd)"
 R=$(cd "$D/../.." && pwd)
@@ -44,8 +45,21 @@ elif [ "${1:-}" = "gate" ]; then
 else
   unset E755_ROOT
   SMOKE=() FIRST=(0 1) REST=(2 3 4 5 6 7 8 9) ROWS=test MONTHS_ARGS=()
-  if [ $# -eq 0 ]; then ARMS=(SP SV SL SQ); else ARMS=("$@"); fi
+  if [ $# -eq 0 ]; then
+    ARMS_TEXT=$("$PY" "$D/e00755_scap_common.py" arms) || exit 5
+    read -r -a ARMS <<<"$ARMS_TEXT"
+  else
+    ARMS=("$@")
+  fi
   MODE=full
+fi
+# Stop rule 2: the guard tests are the first phase of every chain.
+export NGED_S3_BUCKET_URL="${NGED_S3_BUCKET_URL:-https://example.com}"
+export NGED_S3_BUCKET_ACCESS_KEY="${NGED_S3_BUCKET_ACCESS_KEY:-dummy}"
+export NGED_S3_BUCKET_SECRET="${NGED_S3_BUCKET_SECRET:-dummy}"
+if ! (cd "$R" && "$PY" -m pytest "$D" -q -x); then
+  echo "stop rule 2: the guard tests of experiment 755 failed; no GPU phase runs" >&2
+  exit 3
 fi
 TOP="${E755_ROOT:-${DATA_PATH_INTERNAL:?set DATA_PATH_INTERNAL}/ml-experiments/00755-gsp-pv-capacity-three-methods-and-s-cap-test}"
 

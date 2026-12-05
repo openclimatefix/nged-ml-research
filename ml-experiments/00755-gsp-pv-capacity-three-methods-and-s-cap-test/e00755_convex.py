@@ -376,6 +376,7 @@ def asof_row(*, site: inputs.SiteData, knot: datetime) -> dict[str, object]:
     fit read, which the guard tests assert is at or before `window_end`.
     """
     start, end = common.window_of_knot(knot=knot)
+    assert end <= common.ERA5_END, f"the window of knot {knot} ends after the ERA5 record"
     rows = inputs.window_rows(site=site, start=start, end=end)
     fit = fit_capacity(site=site, rows=rows)
     return {
@@ -399,7 +400,9 @@ def run_seasonyear() -> None:
         rows += [seasonyear_row(site=site, season_year=sy) for sy in common.SEASON_YEARS]
         print(f"series {series}: season-years done", flush=True)
     common.CAPACITY_DIR.mkdir(parents=True, exist_ok=True)
-    pl.DataFrame(rows).write_parquet(common.CAPACITY_DIR / "convex_seasonyear.parquet")
+    common.write_parquet_atomic(
+        frame=pl.DataFrame(rows), target=common.CAPACITY_DIR / "convex_seasonyear.parquet"
+    )
 
 
 def run_asof() -> None:
@@ -417,7 +420,9 @@ def run_asof() -> None:
         ]
         print(f"series {series}: knots done", flush=True)
     common.CAPACITY_DIR.mkdir(parents=True, exist_ok=True)
-    pl.DataFrame(rows).write_parquet(common.CAPACITY_DIR / "convex_asof.parquet")
+    common.write_parquet_atomic(
+        frame=pl.DataFrame(rows), target=common.CAPACITY_DIR / "convex_asof.parquet"
+    )
 
 
 def main() -> None:

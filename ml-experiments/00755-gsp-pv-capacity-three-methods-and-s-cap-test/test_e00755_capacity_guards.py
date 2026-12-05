@@ -15,6 +15,7 @@ where it is absent (CI). The tests cover:
 """
 
 import ast
+import dataclasses
 import re
 import sys
 from datetime import UTC, datetime, timedelta
@@ -31,6 +32,7 @@ import e00755_convex as convex
 import e00755_inject as inject
 import e00755_inputs as inputs
 import e00755_paths as paths_module
+import e00755_probe750 as probe750
 import e00755_table as table
 import numpy as np
 import polars as pl
@@ -114,6 +116,10 @@ def perturb_after(*, frame: pl.DataFrame, moment: datetime, seed: int = 1) -> pl
         "u_dc_mix",
         "s_ac_mix",
         "era5_ghi",
+        "bhi",
+        "dhi",
+        "pv_capacity_mwp",
+        "pv_generation_mw",
     ):
         values = frame[name].to_numpy().copy()
         values[after] = rng.uniform(0.0, 1000.0, size=int(after.sum()))
@@ -246,26 +252,45 @@ def tiny_config():  # noqa: ANN201
     return probe.SurrogateConfig(hidden=(8, 8), epochs=3, patience=2, batch=512)
 
 
-def test_probe_knot_ignores_everything_after_its_window_end() -> None:
-    """Replacing every input after `knot - 7 days` leaves the probe's value unchanged."""
+def test_probe_knot_ignores_everything_after_its_window_end(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Replacing every input after `knot - 7 days` leaves the as-of probe's value unchanged.
+
+    The probe runs through `_task`, the code path of `run_asof`.
+    """
     pytest.importorskip("torch")
     import e00755_probe as probe
 
+    original = probe.train_surrogate
+
+    def tiny_train(**kwargs: object) -> probe.Surrogate:
+        kwargs["config"] = tiny_config()
+        return original(**kwargs)  # ty: ignore[invalid-argument-type]
+
+    monkeypatch.setattr(probe, "train_surrogate", tiny_train)
     frame = synthetic_frame()
-    _, end = common.window_of_knot(knot=TEST_KNOT)
+    start, end = common.window_of_knot(knot=TEST_KNOT)
+    task = {
+        "series": 28,
+        "key": TEST_KNOT.isoformat(),
+        "start": start,
+        "end": end,
+        "resamples": 0,
+        "with_knee": False,
+    }
 
-    def value(f: pl.DataFrame) -> tuple[float, np.datetime64]:
-        site = inputs.site_data(frame=f, series=28)
-        start, window_end = common.window_of_knot(knot=TEST_KNOT)
-        rows = inputs.window_rows(site=site, start=start, end=window_end)
-        result = probe.probe_window(site=site, rows=rows, seeds=(0,), config=tiny_config())
-        assert result is not None
-        return float(result.capacity_mw[0]), result.source_max_time
+    def value(f: pl.DataFrame) -> dict[str, object]:
+        monkeypatch.setattr(probe, "_WORKER", {"28": inputs.site_data(frame=f, series=28)})
+        return probe._task(task)
 
-    clean, latest = value(frame)
-    perturbed, _ = value(perturb_after(frame=frame, moment=end))
-    assert clean == pytest.approx(perturbed, rel=1e-6, abs=1e-6)
-    assert latest <= common.np_us(moment=end)
+    clean = value(frame)
+    perturbed = value(perturb_after(frame=frame, moment=end))
+    assert clean["n_cells"] != 0
+    assert cast(float, clean["c_median_mw"]) == pytest.approx(
+        cast(float, perturbed["c_median_mw"]), rel=1e-6, abs=1e-6
+    )
+    assert cast(datetime, clean["source_max_time"]) <= end
 
 
 def test_probe_dates_are_tuesdays_inside_the_window() -> None:
@@ -389,7 +414,7 @@ def test_stale_path_is_the_pvlive_path_twelve_months_late() -> None:
             [
                 both,
                 stale.with_columns(
-                    path=pl.lit("stale"), series=pl.lit(28), raw_mw=pl.col("value_mw")
+                    path=pl.lit("pvlive_stale"), series=pl.lit(28), raw_mw=pl.col("value_mw")
                 ),
             ]
         )
@@ -611,6 +636,105 @@ def test_placebo_keeps_gaps_and_the_calendar_month() -> None:
     )
 
 
+def test_day_of_year_profile_ignores_rows_after_the_selection_end() -> None:
+    """Replacing the series after `SELECTION_END` leaves the placebo's profile unchanged."""
+    site = inputs.site_data(frame=synthetic_frame(), series=28)
+    shift = common.np_us(moment=common.SELECTION_END) - common.np_us(
+        moment=datetime(2020, 3, 1, tzinfo=UTC)
+    )
+    site = dataclasses.replace(site, time=site.time + shift)
+    cutoff = common.np_us(moment=common.SELECTION_END)
+    after = site.time > cutoff
+    assert after.any()
+    assert (~after).any()
+    rng = np.random.default_rng(3)
+    series = rng.uniform(0.0, 1.0, size=len(site.time))
+    changed = np.where(after, rng.uniform(5.0, 9.0, size=len(site.time)), series)
+    clean = inject.day_of_year_profile(site=site, series=series)
+    perturbed = inject.day_of_year_profile(site=site, series=changed)
+    assert np.array_equal(clean, perturbed)
+    assert perturbed.max() <= 1.0
+
+
+def test_the_probe_of_750_recovers_a_known_capacity_with_the_lags_masked() -> None:
+    """The donor rows hold the probe's calendar, rescale the sun, mask the lags, and recover C."""
+    import e00755_probe as probe
+    import e00755_probe750 as probe750
+
+    rng = np.random.default_rng(5)
+    days = np.arange(np.datetime64("2025-03-01"), np.datetime64("2025-10-31"))
+    slots = np.arange(10, 39)
+    n_cols = probe750.B1_START + 2
+    rows, valid, lead = [], [], []
+    for lead_value in (4, 9):
+        for day in days:
+            kt = rng.uniform(0.2, 1.0)
+            doy = int((day - day.astype("datetime64[Y]").astype("datetime64[D]")).astype(int))
+            for slot in slots:
+                elevation = 60.0 * np.sin(np.pi * (slot - 10) / 28.0) + 5.0
+                cz = np.sin(np.radians(elevation))
+                row = np.zeros(n_cols)
+                row[probe750.COS_ZENITH_COL] = cz
+                row[probe750.COS_AZIMUTH_COL] = -1.0
+                row[20] = doy / 366.0
+                row[36] = lead_value
+                row[37] = rng.uniform(1.0, 9.0)
+                row[probe750.TEMPERATURE_COL] = rng.normal()
+                row[probe750.SHORTWAVE_COL] = kt * probe750.clear_sky_w_m2(cos_zenith=cz) / 1000.0
+                row[probe750.B1_START] = rng.normal()
+                rows.append(row)
+                day_us = int(day.astype("datetime64[us]").astype(np.int64))
+                valid.append(day_us + (int(slot) + 1) * probe750.HALF_HOUR_US)
+                lead.append(lead_value)
+    x = np.array(rows)
+    valid_us = np.array(valid, dtype=np.int64)
+    mean, std = np.zeros(n_cols), np.ones(n_cols)
+    std[probe750.SHORTWAVE_COL] = 1000.0
+
+    def mask_lags(array: np.ndarray) -> None:
+        array[:, 37] = 0.0
+
+    built = probe750.build_probe_rows(
+        x=x, valid_us=valid_us, lead=np.array(lead), mean=mean, std=std, mask_lags=mask_lags
+    )
+    assert built is not None
+    assert np.all(built.x[:, 37] == 0.0)
+    assert set(np.unique(built.x[:, 36])) <= {4.0, 9.0}
+    for cell in np.unique(built.cell)[:5]:
+        part = built.x[built.cell == cell]
+        assert np.ptp(part[:, probe750.HELD_COLS], axis=0).max() == 0.0
+        assert np.ptp(part[:, 36]) == 0.0
+
+    def network(a: np.ndarray) -> np.ndarray:
+        zenith = np.degrees(np.arccos(a[:, probe750.COS_ZENITH_COL]))
+        s_ac, _ = probe.regressors_at_probe_sun(
+            ghi=1000.0 * a[:, probe750.SHORTWAVE_COL],
+            zenith=zenith,
+            azimuth=np.full(len(a), 180.0),
+            day_of_year=np.rint(a[:, 20] * 366.0).astype(int),
+        )
+        return 100.0 - 40.0 * s_ac - 0.5 * a[:, probe750.TEMPERATURE_COL] + 7.0 * a[:, 37]
+
+    capacity = probe750.capacity_of(rows=built, response_mw=network(built.x))
+    assert capacity == pytest.approx(40.0, rel=0.02)
+
+
+def test_the_snapshot_check_refuses_a_changed_file_or_listing() -> None:
+    """A changed hash or a changed listing of experiment 750's folder raises."""
+    import e00755_probe750 as probe750
+
+    before = {"sha256": {"a": "1"}, "listing": {"a": [1, 2]}}
+    probe750.assert_same_snapshot(before=before, after=before)
+    with pytest.raises(probe750.IsolationError):
+        probe750.assert_same_snapshot(
+            before=before, after={"sha256": {"a": "2"}, "listing": {"a": [1, 2]}}
+        )
+    with pytest.raises(probe750.IsolationError):
+        probe750.assert_same_snapshot(
+            before=before, after={"sha256": {"a": "1"}, "listing": {"a": [1, 3]}}
+        )
+
+
 def test_convex_recovery_of_an_injected_series_is_near_one() -> None:
     """Injecting a clear-sky-shaped series recovers most of its capacity with the convex fit."""
     site = inputs.site_data(frame=synthetic_frame(), series=28)
@@ -750,3 +874,21 @@ def test_the_capacity_scripts_write_no_nested_or_injected_series() -> None:
     source = (HERE / "e00755_inject.py").read_text()
     assert "assert_scalar_columns(frame=table)" in source
     assert source.count("write_parquet") == 1
+
+
+def test_probe750_names_exist_in_the_experiments_it_reuses() -> None:
+    """The closure names that experiment 750's probe assumes are defined in experiments 87 to 574."""
+    root = common.CODE_DIR.parent
+    expected = {
+        "00572*/e00572_lags.py": "def absent(*, x: np.ndarray, cap_steps: int",
+        "00397*/e00397_prep.py": "class Standardiser:",
+        "00510*/e00510_common.py": "    lead: np.ndarray",
+        "00087*/e00087_common.py": "effective_capacity_mw",
+        "00397*/e00397_models.py": "def mixture_parts(",
+    }
+    for pattern, needle in expected.items():
+        (path,) = root.glob(pattern)
+        assert needle in path.read_text(), f"{needle!r} is not in {path}"
+    standardiser = (next(root.glob("00397*/e00397_prep.py"))).read_text()
+    assert "    mean: np.ndarray\n    std: np.ndarray" in standardiser
+    assert probe750.E750_MODELS.name == "K_LG35_B1"

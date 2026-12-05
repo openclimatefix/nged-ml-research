@@ -658,7 +658,9 @@ def run_seasonyear() -> None:
                 }
             )
     common.CAPACITY_DIR.mkdir(parents=True, exist_ok=True)
-    run_tasks(tasks=tasks).write_parquet(common.CAPACITY_DIR / "probe_seasonyear.parquet")
+    common.write_parquet_atomic(
+        frame=run_tasks(tasks=tasks), target=common.CAPACITY_DIR / "probe_seasonyear.parquet"
+    )
 
 
 def run_asof() -> None:
@@ -676,6 +678,7 @@ def run_asof() -> None:
             if knot >= common.FLAT_AFTER_KNOT:
                 continue
             start, end = common.window_of_knot(knot=knot)
+            assert end <= common.ERA5_END, f"the window of knot {knot} ends after the ERA5 record"
             tasks.append(
                 {
                     "series": series,
@@ -688,7 +691,7 @@ def run_asof() -> None:
             )
     common.CAPACITY_DIR.mkdir(parents=True, exist_ok=True)
     out = run_tasks(tasks=tasks).with_columns(quarterly=pl.lit(quarterly))
-    out.write_parquet(common.CAPACITY_DIR / "probe_asof.parquet")
+    common.write_parquet_atomic(frame=out, target=common.CAPACITY_DIR / "probe_asof.parquet")
 
 
 def main() -> None:

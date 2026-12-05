@@ -11,8 +11,8 @@ Four paths are built:
 - `probe`: the surrogate probe's median-seed capacity, divided by the recovery divisor;
 - `convex`: the convex fit's capacity, divided by the recovery divisor;
 - `pvlive`: PV_Live's `capacity_mwp` at the latest half-hour at or before `knot - 48 hours`;
-- `stale`: PV_Live's path moved 12 months later, so that the step arrives a year late. It is real,
-  origin-legal information and the control of the S-cap test.
+- `pvlive_stale`: PV_Live's path moved 12 months later, so that the step arrives a year late. It
+  is real, origin-legal information and the control of the S-cap test.
 
 A knot from `FLAT_AFTER_KNOT` on has no ERA5 data for its window, so the probe and convex values
 hold flat and the rows say so (`held_flat`). With the quarterly cadence of the probe, the months
@@ -25,13 +25,14 @@ decides only the `in_band` flag of the agreement table. PV_Live is not calibrate
 enters. The stale path is outside the count of contrasts. `paths_frozen.ok` holds the entering paths
 and the Bonferroni z of their number.
 
-Usage: `python e00755_paths.py build [--smoke]`. `--smoke` writes to `.claude/scratch/e755_smoke/`
-and writes no marker.
+Usage: `python e00755_paths.py build [--smoke]`. `--smoke` writes to
+`.claude/scratch/e755_smoke/inputs/` and writes no marker.
 """
 
 import hashlib
 import json
 import sys
+from collections.abc import Mapping
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Final
@@ -41,13 +42,14 @@ import e00755_inputs as inputs
 import numpy as np
 import polars as pl
 
-PATH_NAMES: Final[tuple[str, ...]] = ("probe", "convex", "pvlive", "stale")
+PATH_NAMES: Final[tuple[str, ...]] = ("probe", "convex", "pvlive", "pvlive_stale")
 CALIBRATED: Final[tuple[str, ...]] = ("probe", "convex")
 GATE_SERIES: Final[int] = 28
 STALE_SHIFT_MONTHS: Final[int] = 12
 STALE_MIN_AGE_DAYS: Final[int] = 360
 """A stale-path row reads a PV_Live knot at least this many days older than its own knot."""
 SMOKE_DIR: Final[Path] = common.CODE_DIR.parents[1] / ".claude" / "scratch" / "e755_smoke"
+"""The smoke root; the fits of the smoke run read `SMOKE_DIR / "inputs" / "paths.parquet"`."""
 
 
 def pvlive_rows(*, site: inputs.SiteData, knots: list[datetime]) -> pl.DataFrame:
@@ -196,6 +198,19 @@ def divisors(*, pooled: dict[str, dict[str, dict[str, float]]]) -> dict[str, dic
     }
 
 
+def positivity_failures(*, paths: pl.DataFrame) -> dict[str, str]:
+    """Return, per path name, why the path cannot enter S-cap: a knot with no positive capacity.
+
+    The ratio `r` divides by a capacity, and `load_path` refuses a non-positive one, so a path
+    with a value of zero or below (or a non-finite value) at any knot must not reach a fit.
+    """
+    bad = paths.filter(~(pl.col("value_mw") > 0) | ~pl.col("value_mw").is_finite())
+    return {
+        str(name): f"{n} knot rows have a non-positive or non-finite capacity"
+        for name, n in bad.group_by("path").len().iter_rows()
+    }
+
+
 def validate_paths(*, paths: pl.DataFrame) -> None:
     """Assert the origin-time rules of every knot row.
 
@@ -207,7 +222,7 @@ def validate_paths(*, paths: pl.DataFrame) -> None:
         AssertionError: If any row breaks a rule.
     """
     lag = (
-        pl.when(pl.col("path").is_in(["pvlive", "stale"]))
+        pl.when(pl.col("path").is_in(["pvlive", "pvlive_stale"]))
         .then(pl.lit(common.PVLIVE_LAG))
         .otherwise(pl.lit(timedelta(days=common.KNOT_LAG_DAYS)))
     )
@@ -216,7 +231,7 @@ def validate_paths(*, paths: pl.DataFrame) -> None:
         | (pl.col("source_max_time") > pl.col("window_end"))
     )
     assert bad.is_empty(), f"{bad.height} knot rows read data newer than their lag allows"
-    stale = paths.filter(pl.col("path") == "stale")
+    stale = paths.filter(pl.col("path") == "pvlive_stale")
     too_new = stale.filter(
         pl.col("window_end") > pl.col("knot") - timedelta(days=STALE_MIN_AGE_DAYS)
     )
@@ -246,39 +261,15 @@ def file_hash(*, path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def build(*, out_dir: Path, smoke: bool) -> None:
-    """Build the four paths and the gate, and write `paths.parquet` (and the marker unless smoke).
+def assemble_paths(*, per_path_by_series: Mapping[int, Mapping[str, pl.DataFrame]]) -> pl.DataFrame:
+    """Return the path table: one row per path, series, and knot, with the table's column order.
 
     Args:
-        out_dir: The folder that holds `paths.parquet` and `gate.json`.
-        smoke: If true, write to `out_dir` only and write no marker.
+        per_path_by_series: For each series, each path's knot rows (`value_mw`, `window_start`,
+            `window_end`, `source_max_time`, `held_flat`, and optionally `raw_mw`).
     """
-    base = common.CAPACITY_DIR
-    pooled = json.loads((base / "recovery_pooled.json").read_text())
-    gate_result = gate(pooled=pooled)
-    entering, z, capped = entering_paths(gate_result=gate_result)
-    div = divisors(pooled=pooled)
-    frame = pl.read_parquet(common.FRAME_PATH)
-    quarterly_file = base / "probe_cadence.json"
-    quarterly = (
-        bool(json.loads(quarterly_file.read_text())["quarterly"])
-        if quarterly_file.exists()
-        else False
-    )
-    knots = common.knot_times()
     parts = []
-    for series in common.SERIES:
-        site = inputs.site_data(frame=frame, series=series)
-        pv = pvlive_rows(site=site, knots=knots)
-        stale = stale_rows(pv=pv, knots=knots)
-        per_path = {"pvlive": pv, "stale": stale}
-        for method in CALIBRATED:
-            fitted = load_method_rows(method=method, series=series, base=base)
-            monthly = expand_to_monthly(rows=fitted, knots=knots)
-            divisor = div.get(method, {}).get(series, 1.0)
-            per_path[method] = monthly.with_columns(
-                raw_mw=pl.col("value_mw"), value_mw=pl.col("value_mw") / divisor
-            )
+    for series, per_path in per_path_by_series.items():
         for name, path_rows in per_path.items():
             with_raw = (
                 path_rows
@@ -288,7 +279,7 @@ def build(*, out_dir: Path, smoke: bool) -> None:
             parts.append(
                 with_raw.with_columns(path=pl.lit(name), series=pl.lit(series, dtype=pl.Int32))
             )
-    paths = pl.concat(parts, how="vertical_relaxed").select(
+    return pl.concat(parts, how="vertical_relaxed").select(
         "path",
         "series",
         "knot",
@@ -299,12 +290,43 @@ def build(*, out_dir: Path, smoke: bool) -> None:
         "source_max_time",
         "held_flat",
     )
+
+
+def write_outputs(
+    *,
+    paths: pl.DataFrame,
+    gate_result: dict[str, dict[str, object]],
+    div: dict[str, dict[int, float]],
+    quarterly: bool,
+    out_dir: Path,
+    smoke: bool,
+) -> None:
+    """Validate the paths, settle which enter S-cap, and write the outputs.
+
+    A calibrated path with a non-positive capacity at any knot leaves `entering`, with the reason
+    in `gate.json`. Every file is written to a temporary file and then replaced.
+
+    Args:
+        paths: The output of `assemble_paths`.
+        gate_result: The output of `gate`.
+        div: The recovery divisors of each method and series.
+        quarterly: Whether the probe ran at the quarterly cadence.
+        out_dir: The folder that holds `paths.parquet` and `gate.json`.
+        smoke: If true, write no marker.
+    """
     validate_paths(paths=paths)
-    out_dir.mkdir(parents=True, exist_ok=True)
+    failures = positivity_failures(paths=paths)
+    assert "pvlive" not in failures, f"PV_Live's path is not positive: {failures['pvlive']}"
+    for method in CALIBRATED:
+        if method in failures:
+            gate_result[method]["passes"] = False
+            gate_result[method]["positivity_failure"] = failures[method]
+    entering, z, capped = entering_paths(gate_result=gate_result)
     target = out_dir / "paths.parquet"
-    paths.sort("path", "series", "knot").write_parquet(target)
-    (out_dir / "gate.json").write_text(
-        json.dumps(
+    common.write_parquet_atomic(frame=paths.sort("path", "series", "knot"), target=target)
+    common.write_text_atomic(
+        target=out_dir / "gate.json",
+        text=json.dumps(
             {
                 "gate": gate_result,
                 "entering": entering,
@@ -314,11 +336,53 @@ def build(*, out_dir: Path, smoke: bool) -> None:
                 "divisors": {m: {str(s): v for s, v in d.items()} for m, d in div.items()},
             },
             indent=1,
-        )
+        ),
     )
     print(json.dumps({"entering": entering, "z": z, "capped": capped}, indent=1))
     if not smoke:
         common.write_paths_frozen(entering=entering, z=z, paths_hash=file_hash(path=target))
+
+
+def build(*, out_dir: Path, smoke: bool) -> None:
+    """Build the four paths and the gate, and write `paths.parquet` (and the marker unless smoke).
+
+    Args:
+        out_dir: The folder that holds `paths.parquet` and `gate.json`.
+        smoke: If true, write to `out_dir` only and write no marker.
+    """
+    base = common.CAPACITY_DIR
+    pooled = json.loads((base / "recovery_pooled.json").read_text())
+    gate_result = gate(pooled=pooled)
+    div = divisors(pooled=pooled)
+    frame = pl.read_parquet(common.FRAME_PATH)
+    quarterly_file = base / "probe_cadence.json"
+    quarterly = (
+        bool(json.loads(quarterly_file.read_text())["quarterly"])
+        if quarterly_file.exists()
+        else False
+    )
+    knots = common.knot_times()
+    per_path_by_series: dict[int, dict[str, pl.DataFrame]] = {}
+    for series in common.SERIES:
+        site = inputs.site_data(frame=frame, series=series)
+        pv = pvlive_rows(site=site, knots=knots)
+        per_path = {"pvlive": pv, "pvlive_stale": stale_rows(pv=pv, knots=knots)}
+        for method in CALIBRATED:
+            fitted = load_method_rows(method=method, series=series, base=base)
+            monthly = expand_to_monthly(rows=fitted, knots=knots)
+            divisor = div.get(method, {}).get(series, 1.0)
+            per_path[method] = monthly.with_columns(
+                raw_mw=pl.col("value_mw"), value_mw=pl.col("value_mw") / divisor
+            )
+        per_path_by_series[series] = per_path
+    write_outputs(
+        paths=assemble_paths(per_path_by_series=per_path_by_series),
+        gate_result=gate_result,
+        div=div,
+        quarterly=quarterly,
+        out_dir=out_dir,
+        smoke=smoke,
+    )
 
 
 def main() -> None:
@@ -329,7 +393,7 @@ def main() -> None:
     smoke = "--smoke" in sys.argv
     if not smoke:
         common.require_marker(marker="smoke_review")
-    build(out_dir=SMOKE_DIR if smoke else common.INPUTS_DIR, smoke=smoke)
+    build(out_dir=SMOKE_DIR / "inputs" if smoke else common.INPUTS_DIR, smoke=smoke)
 
 
 if __name__ == "__main__":

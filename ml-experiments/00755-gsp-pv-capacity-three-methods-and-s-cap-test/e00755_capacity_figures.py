@@ -51,17 +51,19 @@ SERIES_LABEL: Final[dict[int, str]] = {
     28: "Series 28 (Bicker Fen 132kV, D1)",
     27: "Series 27 (Walpole 132kV, D6)",
 }
+PROBE750_LABEL: Final[str] = "lag-masked probe of experiment 750 (outside the verdict)"
 PATH_LABEL: Final[dict[str, str]] = {
     "probe": "Surrogate probe",
     "convex": "Convex fit",
     "pvlive": "PV_Live (AC at DC:AC 1.25)",
-    "stale": "PV_Live 12 months late",
+    "pvlive_stale": "PV_Live 12 months late",
 }
 PATH_COLOUR: Final[dict[str, str]] = {
     "Surrogate probe": ocf_theme.BRAND_ORANGE,
     "Convex fit": ocf_theme.DATA_BLUE,
     "PV_Live (AC at DC:AC 1.25)": ocf_theme.DATA_PURPLE,
     "PV_Live 12 months late": "#9A9A9A",
+    PROBE750_LABEL: ocf_theme.DATA_GREEN,
 }
 METHOD_LABEL: Final[dict[str, str]] = {
     "probe": "Surrogate probe",
@@ -107,18 +109,47 @@ def save(*, chart: alt.TopLevelMixin, out: Path, name: str) -> None:
 def path_scale(*, paths: pl.DataFrame) -> pl.DataFrame:
     """Return the paths in MW of AC: PV_Live and its stale copy divided by the DC:AC ratio."""
     return paths.with_columns(
-        ac_mw=pl.when(pl.col("path").is_in(["pvlive", "stale"]))
+        ac_mw=pl.when(pl.col("path").is_in(["pvlive", "pvlive_stale"]))
         .then(pl.col("value_mw") / common.DC_AC_CENTRE)
         .otherwise(pl.col("value_mw")),
         label=pl.col("path").replace(PATH_LABEL),
     )
 
 
-def chart_capacity_paths(*, paths: pl.DataFrame, agreement: pl.DataFrame, series: int) -> alt.Chart:
-    """Chart 1: the three as-of paths and the stale path of a series, with season-year intervals."""
+def probe750_path(*, probe750: pl.DataFrame, series: int) -> pl.DataFrame:
+    """Return the median over seeds of the experiment 750 probe at each refit month, as a path."""
+    return (
+        probe750.filter(pl.col("series") == series)
+        .group_by("window_end")
+        .agg(ac_mw=pl.col("capacity_mw").median())
+        .select(knot="window_end", ac_mw="ac_mw", label=pl.lit(PROBE750_LABEL))
+        .sort("knot")
+    )
+
+
+def read_probe750() -> pl.DataFrame | None:
+    """Return `capacity/probe750.parquet`, or None if the file is absent."""
+    path = common.CAPACITY_DIR / "probe750.parquet"
+    return pl.read_parquet(path) if path.exists() else None
+
+
+def chart_capacity_paths(
+    *,
+    paths: pl.DataFrame,
+    agreement: pl.DataFrame,
+    series: int,
+    probe750: pl.DataFrame | None = None,
+) -> alt.Chart:
+    """Chart 1: the three as-of paths and the stale path of a series, with season-year intervals.
+
+    The lag-masked probe of experiment 750, when given, is a dashed path outside the verdict.
+    """
     p = published_frame(
         frame=path_scale(paths=paths.filter(pl.col("series") == series)), what="paths"
     )
+    if probe750 is not None:
+        extra = probe750_path(probe750=probe750, series=series)
+        p = pl.concat([p, extra], how="diagonal_relaxed")
     a = agreement.filter(pl.col("series") == series)
     bars = []
     for label, lo, mid, hi in (
@@ -695,13 +726,16 @@ def main() -> None:
     agreement = pl.read_parquet(base / "agreement_table.parquet")
     knee_table = pl.read_parquet(base / "knee_table.parquet")
     frame = pl.read_parquet(common.FRAME_PATH)
+    probe750 = read_probe750()
     recoveries = pl.concat(
         [pl.read_parquet(base / f"recoveries_{m}.parquet") for m in ("convex", "probe")],
         how="diagonal_relaxed",
     )
     for series in common.SERIES:
         save(
-            chart=chart_capacity_paths(paths=paths, agreement=agreement, series=series),
+            chart=chart_capacity_paths(
+                paths=paths, agreement=agreement, series=series, probe750=probe750
+            ),
             out=out,
             name=f"capacity_paths_{series}",
         )

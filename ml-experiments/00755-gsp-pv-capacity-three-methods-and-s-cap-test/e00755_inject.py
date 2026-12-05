@@ -76,6 +76,11 @@ def farm_on_grid(*, site: inputs.SiteData, farm: str) -> np.ndarray:
     """
     import e00405_prep as prep  # ty: ignore[unresolved-import]
 
+    # Timestamp convention (checked): experiment 39's `frame.parquet` stamps the farm power with
+    # `half_hour_end_time`, the END of the half-hour, the same as this frame. Experiment 39's own
+    # timestamp scan peaked at a shift of zero, and the correlation of each of the four farms'
+    # normalised output with this frame's series 28 `s_ac` is highest at a shift of zero
+    # (0.80 to 0.88, against at most 0.84 at plus or minus one half-hour). So no shift is applied.
     times_us, values = prep.farm_norm_series(farm=farm)
     query = site.time.astype("datetime64[us]").astype(np.int64)
     position = np.clip(np.searchsorted(times_us, query), 0, len(times_us) - 1)
@@ -103,11 +108,16 @@ def day_slot_arrays(*, site: inputs.SiteData) -> tuple[np.ndarray, np.ndarray, n
 
 
 def day_of_year_profile(*, site: inputs.SiteData, series: np.ndarray) -> np.ndarray:
-    """Return the series' mean by day of year and slot, smoothed over 7 days either side."""
+    """Return the series' mean by day of year and slot, smoothed over 7 days either side.
+
+    The profile reads only rows up to `SELECTION_END` (end-labelled stamps), because the placebo
+    feeds the gate that sets the entering paths, and a later row would let data after the
+    selection months choose the profile.
+    """
     _, doy, slot = day_slot_arrays(site=site)
     total = np.zeros((366, 48))
     count = np.zeros((366, 48))
-    ok = np.isfinite(series)
+    ok = np.isfinite(series) & (site.time <= common.np_us(moment=common.SELECTION_END))
     np.add.at(total, (doy[ok], slot[ok]), series[ok])
     np.add.at(count, (doy[ok], slot[ok]), 1.0)
     kernel_total = np.zeros_like(total)
@@ -351,10 +361,11 @@ def run_grid(*, method: MethodType) -> None:
         )
     )
     assert_scalar_columns(frame=table)
-    common.CAPACITY_DIR.mkdir(parents=True, exist_ok=True)
-    table.write_parquet(common.CAPACITY_DIR / f"recoveries_{method}.parquet")
+    common.write_parquet_atomic(
+        frame=table, target=common.CAPACITY_DIR / f"recoveries_{method}.parquet"
+    )
     path = common.CAPACITY_DIR / "recovery_pooled.json"
     previous = json.loads(path.read_text()) if path.exists() else {}
     previous.update(pooled_summary(table=table))
-    path.write_text(json.dumps(previous, indent=1))
+    common.write_text_atomic(target=path, text=json.dumps(previous, indent=1))
     print(json.dumps(previous, indent=1))

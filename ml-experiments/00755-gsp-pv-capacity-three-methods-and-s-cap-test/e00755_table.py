@@ -10,6 +10,8 @@ cut at 2026-06-30). Its columns are:
   capacity at a DC:AC ratio of 1.25, with the range for 1.1 to 1.5 (experiment 474's assumption);
 - the ratios probe over convex and probe over PV_Live AC;
 - an agreement flag for each pair: the 80% intervals overlap;
+- the percentiles of the lag-masked probe of experiment 750 (outside the verdict), in the
+  `probe750_*` columns, when `capacity/probe750.parquet` exists;
 - the three methods' knees, in `knee_table`.
 
 **The interval of a calibrated estimate** is `raw / f` with a standard deviation of
@@ -44,6 +46,9 @@ Z_80: Final[float] = 1.2816
 """The standard normal quantile of an 80% two-sided interval."""
 ARM_S_KNEE: Final[dict[int, float]] = {28: 0.836, 27: 0.870}
 """Experiment 753's arm S fitted `k_g` medians at D1 and D6, shown beside the three knees."""
+PROBE750_LABEL: Final[str] = "lag-masked probe of experiment 750 (outside the verdict)"
+"""The label of the `probe750_*` columns of the agreement table."""
+PROBE750_PREFIX: Final[str] = "probe750"
 METHODS: Final[tuple[str, ...]] = ("probe", "convex")
 
 
@@ -153,12 +158,44 @@ def knee_row(*, method: str, series: int, season_year: int, profile: convex.Knee
     }
 
 
+def probe750_season_year(
+    *, probe750: pl.DataFrame | None, series: int, season_year: int
+) -> dict[str, float]:
+    """Return the 10th, 50th, and 90th percentile of the lag-masked probe of experiment 750.
+
+    The percentiles are over every seed and refit month whose `window_end` falls in the
+    season-year, in MW, without a recovery divisor. The probe is outside the verdict.
+    """
+    if probe750 is None:
+        return {}
+    start, end = common.season_year_window(season_year=season_year)
+    values = probe750.filter(
+        (pl.col("series") == series)
+        & (pl.col("window_end") >= start)
+        & (pl.col("window_end") < end)
+    )["capacity_mw"].drop_nulls()
+    if values.is_empty():
+        return {}
+    return {
+        f"{PROBE750_PREFIX}_p10_mw": float(np.quantile(values.to_numpy(), 0.1)),
+        f"{PROBE750_PREFIX}_p50_mw": float(np.quantile(values.to_numpy(), 0.5)),
+        f"{PROBE750_PREFIX}_p90_mw": float(np.quantile(values.to_numpy(), 0.9)),
+    }
+
+
+def read_probe750() -> pl.DataFrame | None:
+    """Return `capacity/probe750.parquet`, or None if the file is absent."""
+    path = common.CAPACITY_DIR / "probe750.parquet"
+    return pl.read_parquet(path) if path.exists() else None
+
+
 def agreement_rows(
     *,
     probe: pl.DataFrame,
     convex_table: pl.DataFrame,
     pooled: dict[str, dict[str, dict[str, float]]],
     pv_rows: dict[tuple[int, int], dict[str, float]],
+    probe750: pl.DataFrame | None = None,
 ) -> pl.DataFrame:
     """Build the agreement table from the seasonyear tables, the pooled recoveries, and PV_Live.
 
@@ -168,6 +205,8 @@ def agreement_rows(
         convex_table: The convex fit's seasonyear table.
         pooled: `recovery_pooled.json`.
         pv_rows: PV_Live's season-year values keyed by `(series, season_year)`.
+        probe750: The lag-masked probe of experiment 750 (`PROBE750_LABEL`), shown beside the
+            paths and outside the verdict, or None if its file is absent.
 
     Returns:
         One row per series and season-year.
@@ -209,6 +248,9 @@ def agreement_rows(
                     "convex_p50_mw": convex_ci[1],
                     "convex_p90_mw": convex_ci[2],
                     **pv,
+                    **probe750_season_year(
+                        probe750=probe750, series=series, season_year=season_year
+                    ),
                     "ratio_probe_over_convex": probe_ci[1] / convex_ci[1],
                     "ratio_probe_over_pvlive_ac": probe_ci[1] / pv["pv_ac_mw"],
                     "agree_probe_convex": intervals_overlap(
@@ -295,7 +337,11 @@ def main() -> None:
             pv_rows[(series, season_year)] = pvlive_season_year(site=site, season_year=season_year)
             pv_profiles[(series, season_year)] = pvlive_knee_profile(site=site, rows=rows)
     agreement = agreement_rows(
-        probe=probe, convex_table=convex_table, pooled=pooled, pv_rows=pv_rows
+        probe=probe,
+        convex_table=convex_table,
+        pooled=pooled,
+        pv_rows=pv_rows,
+        probe750=read_probe750(),
     )
     knees = knee_rows(probe=probe, convex_site_profiles=convex_profiles, pv_profiles=pv_profiles)
     agreement.write_parquet(base / "agreement_table.parquet")

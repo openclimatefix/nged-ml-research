@@ -6,8 +6,9 @@ or experiment 397's network module skips where either is absent (CI has neither)
 capacity-ratio column and its origin-time rule, the model's equality with experiment 753's arm S
 when `r` is 1, the loader of the pre-trained state, the review markers and exit codes, the paired
 jackknife, the verdict map, the scorer's per-model scores, the anonymisation scan, and the
-imported names. The perturbation tests of the convex and probe knots belong to the capacity code
-(`e00755_convex.py`, `e00755_probe.py`); they skip until that code exists.
+imported names. The perturbation tests of the convex and probe knots are in
+`test_e00755_capacity_guards.py`. The hand-off from `e00755_paths.py` to the fit and the scorer is
+tested end to end from the writer's own output.
 """
 
 import argparse
@@ -28,6 +29,8 @@ for _folder in [HERE, *sorted(HERE.parent.glob("0*/"))]:
     if str(_folder) not in sys.path:
         sys.path.append(str(_folder))
 
+import e00755_common as common
+import e00755_paths as paths_module
 import e00755_scap_common as mine
 import numpy as np
 import polars as pl
@@ -57,20 +60,55 @@ def knot(*, year: int, month: int) -> datetime:
 
 
 def write_path_table(
-    *, target: Path, name: str, months: list[tuple[int, int]], values: list[float], lead_days: float
+    *,
+    target: Path,
+    name: str,
+    months: list[tuple[int, int]],
+    values: list[float],
+    lead_days: float,
+    values_27: list[float] | None = None,
 ) -> None:
-    """Write a path table whose windows end `lead_days` days before each knot."""
+    """Write a path table with `e00755_paths.assemble_paths`, windows ending `lead_days` before each knot.
+
+    Series 28 gets `values` and series 27 gets `values_27` (twice `values` if not given).
+    """
     knots = [knot(year=y, month=m) for y, m in months]
     window_end = [k - timedelta(days=lead_days) for k in knots]
-    pl.DataFrame(
-        {
-            "knot": pl.Series(knots).cast(pl.Datetime("us", "UTC")),
-            "path": [name] * len(knots),
-            "value": values,
-            "window_end": pl.Series(window_end).cast(pl.Datetime("us", "UTC")),
-            "source_max_time": pl.Series(window_end).cast(pl.Datetime("us", "UTC")),
+
+    def rows(*, series_values: list[float]) -> pl.DataFrame:
+        return pl.DataFrame(
+            {
+                "knot": pl.Series(knots).cast(pl.Datetime("us", "UTC")),
+                "value_mw": series_values,
+                "window_start": pl.Series([w - timedelta(days=365) for w in window_end]).cast(
+                    pl.Datetime("us", "UTC")
+                ),
+                "window_end": pl.Series(window_end).cast(pl.Datetime("us", "UTC")),
+                "source_max_time": pl.Series(window_end).cast(pl.Datetime("us", "UTC")),
+                "held_flat": [False] * len(knots),
+            }
+        )
+
+    other = values_27 if values_27 is not None else [2 * v for v in values]
+    table = paths_module.assemble_paths(
+        per_path_by_series={
+            28: {name: rows(series_values=values)},
+            27: {name: rows(series_values=other)},
         }
-    ).write_parquet(target)
+    )
+    common.write_parquet_atomic(frame=table, target=target)
+
+
+def ratio_of(
+    *, knots: np.ndarray, values: np.ndarray, origin_idx: np.ndarray, refit_us: int
+) -> np.ndarray:
+    """Return `ratio_column` of one path used for both primaries, with every row on primary 0."""
+    return mine.ratio_column(
+        paths=[(knots, values), (knots, values)],
+        primary=np.zeros(len(origin_idx), dtype=np.int64),
+        origin_idx=origin_idx,
+        refit_us=refit_us,
+    )
 
 
 # --- imports, paths, and shell scripts -----------------------------------------------------------
@@ -161,12 +199,12 @@ def test_path_knot_windows_end_before_the_knot(
     monkeypatch.setattr(mine, "paths_file", lambda: table)
     months = [(2026, 1), (2026, 2)]
     write_path_table(target=table, name="convex", months=months, values=[100.0, 110.0], lead_days=7)
-    assert mine.assert_path_origin_legal(name="convex")["knots"] == 2
+    assert mine.assert_path_origin_legal(name="convex")["knots"] == 4
     write_path_table(target=table, name="convex", months=months, values=[100.0, 110.0], lead_days=6)
     with pytest.raises(mine.k753.k740.IsolationError):
         mine.assert_path_origin_legal(name="convex")
     write_path_table(target=table, name="pvlive", months=months, values=[100.0, 110.0], lead_days=2)
-    assert mine.assert_path_origin_legal(name="pvlive")["knots"] == 2
+    assert mine.assert_path_origin_legal(name="pvlive")["knots"] == 4
     write_path_table(target=table, name="pvlive", months=months, values=[100.0, 110.0], lead_days=1)
     with pytest.raises(mine.k753.k740.IsolationError):
         mine.assert_path_origin_legal(name="pvlive")
@@ -184,20 +222,20 @@ def test_load_path_rejects_bad_values(tmp_path: Path) -> None:
     write_path_table(
         target=table, name="probe", months=[(2026, 1), (2026, 2)], values=[10.0, 11.0], lead_days=7
     )
-    knots, values = mine.load_path(name="probe", table=table)
+    knots, values = mine.load_path(name="probe", series=28, table=table)
     assert len(knots) == len(values) == 2
     with pytest.raises(ValueError, match="no rows"):
-        mine.load_path(name="convex", table=table)
+        mine.load_path(name="convex", series=28, table=table)
     write_path_table(
         target=table, name="probe", months=[(2026, 1), (2026, 2)], values=[10.0, 0.0], lead_days=7
     )
     with pytest.raises(ValueError, match="non-positive"):
-        mine.load_path(name="probe", table=table)
+        mine.load_path(name="probe", series=28, table=table)
     write_path_table(
         target=table, name="probe", months=[(2026, 1), (2026, 1)], values=[10.0, 11.0], lead_days=7
     )
     with pytest.raises(ValueError, match="repeats a knot"):
-        mine.load_path(name="probe", table=table)
+        mine.load_path(name="probe", series=28, table=table)
 
 
 def origin_index(*, when: datetime) -> int:
@@ -219,7 +257,7 @@ def test_ratio_uses_the_origin_month_knot_and_is_one_on_test_rows() -> None:
         datetime(2025, 12, 1, 9, 0, tzinfo=UTC),
     ]
     idx = np.array([origin_index(when=w) for w in origins])
-    ratio = mine.ratio_column(knots=knots, values=values, origin_idx=idx, refit_us=refit)
+    ratio = ratio_of(knots=knots, values=values, origin_idx=idx, refit_us=refit)
     assert ratio.dtype == np.float32
     expected = np.array([100, 150, 200, 300, 300, 100]) / 300.0
     assert ratio == pytest.approx(expected.astype(np.float32))
@@ -228,10 +266,8 @@ def test_ratio_uses_the_origin_month_knot_and_is_one_on_test_rows() -> None:
     # A later knot never reaches an earlier origin: moving a later knot's value changes nothing.
     changed = values.copy()
     changed[3] = 999.0
-    again = mine.ratio_column(
-        knots=knots, values=changed, origin_idx=idx[:3], refit_us=int(knots[2])
-    )
-    base = mine.ratio_column(knots=knots, values=values, origin_idx=idx[:3], refit_us=int(knots[2]))
+    again = ratio_of(knots=knots, values=changed, origin_idx=idx[:3], refit_us=int(knots[2]))
+    base = ratio_of(knots=knots, values=values, origin_idx=idx[:3], refit_us=int(knots[2]))
     assert np.array_equal(again, base)
 
 
@@ -240,7 +276,7 @@ def test_flat_path_gives_ratio_one() -> None:
     knots = np.array([int(knot(year=2026, month=m).timestamp() * 1e6) for m in (1, 2)])
     values = np.array([200.0, 200.0])
     idx = np.array([origin_index(when=datetime(2026, 1, 15, tzinfo=UTC))])
-    ratio = mine.ratio_column(knots=knots, values=values, origin_idx=idx, refit_us=int(knots[1]))
+    ratio = ratio_of(knots=knots, values=values, origin_idx=idx, refit_us=int(knots[1]))
     assert ratio.tolist() == [1.0]
 
 
@@ -249,7 +285,7 @@ def test_rows_before_the_first_knot_hold_its_value() -> None:
     knots = np.array([int(knot(year=2026, month=m).timestamp() * 1e6) for m in (3, 4)])
     values = np.array([100.0, 200.0])
     idx = np.array([origin_index(when=datetime(2024, 1, 15, tzinfo=UTC))])
-    ratio = mine.ratio_column(knots=knots, values=values, origin_idx=idx, refit_us=int(knots[1]))
+    ratio = ratio_of(knots=knots, values=values, origin_idx=idx, refit_us=int(knots[1]))
     assert ratio[0] == pytest.approx(0.5)
 
 
@@ -274,8 +310,13 @@ def test_independent_recomputation_equals_the_ratio_column() -> None:
         200,
     )
     refit = int(knot(year=2026, month=6).timestamp() * 1e6)
-    fast = mine.ratio_column(knots=knots, values=values, origin_idx=idx, refit_us=refit)
-    slow = fit._independent_ratio(knots=knots, values=values, origin_idx=idx, refit_us=refit)
+    fast = ratio_of(knots=knots, values=values, origin_idx=idx, refit_us=refit)
+    slow = fit._independent_ratio(
+        paths=[(knots, values), (knots, values)],
+        primary=np.zeros(len(idx), dtype=np.int64),
+        origin_idx=idx,
+        refit_us=refit,
+    )
     assert np.array_equal(fast, slow)
 
 
@@ -363,8 +404,10 @@ def test_ratio_patch_appends_r_as_the_last_b1_column(
         months=[(2026, 1), (2026, 2), (2026, 3)],
         values=[100.0, 150.0, 300.0],
         lead_days=7,
+        values_27=[200.0, 200.0, 200.0],
     )
     monkeypatch.setattr(mine, "paths_file", lambda: table)
+    monkeypatch.setenv(mine.SMOKE_ENV, "1")  # no paths_frozen.ok marker exists in this test
     stub_753_patches(monkeypatch, fit)
     monkeypatch.setattr(fit, "R_LOG", [])
     experiment = fake_experiment_574()
@@ -382,8 +425,13 @@ def test_ratio_patch_appends_r_as_the_last_b1_column(
     )
     assert out.shape == (3, N_BASE_B1 + 3)
     assert out[:, -1].tolist() == pytest.approx([1 / 3, 0.5, 1.0])
+    # Primary 1 (series 27) reads its own flat path, so r is 1 on its rows.
+    both = experiment.finetune_b1_columns(
+        month="2026-03", primary=np.array([0, 1, 1]), origin_idx=origins, target_idx=origins
+    )
+    assert both[:, -1].tolist() == pytest.approx([1 / 3, 1.0, 1.0])
     assert out[2, -1] == 1.0
-    assert len(fit.R_LOG) == 1
+    assert len(fit.R_LOG) == 2
     with pytest.raises(mine.k753.k740.IsolationError):
         experiment.pretrain_b1_columns(month="2026-03", pre=None)
     with pytest.raises(mine.k753.k740.IsolationError):
@@ -555,21 +603,170 @@ def test_marker_gates(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         mine.require_marker(marker="second_review", script="e00755_fit.py")
 
 
-def test_paths_frozen_holds_the_entering_paths_and_z(
+def pooled_stats(
+    *, spread: float = 1.2, placebo: float = 0.1
+) -> dict[str, dict[str, dict[str, float]]]:
+    """Return a pooled recovery table in which both calibrated methods pass the gate at both series."""
+    stats = {"farm_spread": spread, "placebo_p95": placebo, "median_recovery": 1.0}
+    return {m: {"28": dict(stats), "27": dict(stats)} for m in paths_module.CALIBRATED}
+
+
+def write_handoff(*, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, convex_zero: bool) -> Path:
+    """Run `e00755_paths.write_outputs` (the real writer) into a temporary folder and point `mine` at it."""
+    reviews = tmp_path / "reviews"
+    out_dir = tmp_path / "inputs"
+    monkeypatch.setattr(common, "REVIEWS_DIR", reviews)
+    monkeypatch.setattr(mine, "reviews_dir", lambda: reviews)
+    monkeypatch.setattr(mine, "paths_file", lambda: out_dir / "paths.parquet")
+    monkeypatch.delenv(mine.SMOKE_ENV, raising=False)
+    knots = common.knot_times()
+    n = len(knots)
+    ends = [k - timedelta(days=7) for k in knots]
+    pv_ends = [k - timedelta(hours=48) for k in knots]
+
+    def rows(*, values: list[float], window_end: list[datetime]) -> pl.DataFrame:
+        return pl.DataFrame(
+            {
+                "knot": knots,
+                "value_mw": values,
+                "window_start": [w - timedelta(days=365) for w in window_end],
+                "window_end": window_end,
+                "source_max_time": window_end,
+                "held_flat": [False] * n,
+            }
+        )
+
+    convex_28 = [0.0 if convex_zero and i == 5 else 100.0 + i for i in range(n)]
+    per_series = {}
+    for series, scale in ((28, 1.0), (27, 10.0)):
+        pv = rows(values=[scale * (50.0 + i) for i in range(n)], window_end=pv_ends)
+        per_series[series] = {
+            "probe": rows(values=[scale * (100.0 + i) for i in range(n)], window_end=ends),
+            "convex": rows(
+                values=convex_28 if series == 28 else [scale * (100.0 + i) for i in range(n)],
+                window_end=ends,
+            ),
+            "pvlive": pv,
+            "pvlive_stale": paths_module.stale_rows(pv=pv, knots=knots),
+        }
+    pooled = pooled_stats()
+    paths_module.write_outputs(
+        paths=paths_module.assemble_paths(per_path_by_series=per_series),
+        gate_result=paths_module.gate(pooled=pooled),
+        div=paths_module.divisors(pooled=pooled),
+        quarterly=False,
+        out_dir=out_dir,
+        smoke=False,
+    )
+    return out_dir / "paths.parquet"
+
+
+def test_paths_handoff_from_writer_to_loader_ratio_and_scorer(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """`paths_frozen.ok` gives the entering paths and the family-wise z, and refuses a malformed body."""
-    monkeypatch.setattr(mine, "reviews_dir", lambda: tmp_path)
-    (tmp_path / "paths_frozen.ok").write_text(
-        json.dumps({"paths": ["convex", "pvlive"], "z": 2.2414})
+    """paths.py's own output loads per series, gives each primary its own ratio, and the marker reads back."""
+    table = write_handoff(tmp_path=tmp_path, monkeypatch=monkeypatch, convex_zero=False)
+    assert pl.read_parquet(table).columns == list(mine.PATH_COLUMNS)
+    entering, z = mine.entering_paths_and_z()
+    assert entering == ("probe", "convex", "pvlive")
+    assert z == pytest.approx(common.z_for(n_contrasts=3))
+    assert mine.arms_to_run() == ["SP", "SV", "SL", "SQ"]
+    for name in mine.PATH_OF_ARM.values():
+        if name is not None:
+            assert mine.assert_path_origin_legal(name=name)["knots"] > 0
+    # Each primary reads its own series: the two series' paths differ.
+    paths = mine.load_paths_by_primary(name="probe")
+    assert paths[0][1][0] == pytest.approx(100.0)
+    assert paths[1][1][0] == pytest.approx(1000.0)
+    k0 = paths[0][0]
+    values_28 = np.arange(len(k0), dtype=np.float64) + 100.0
+    values_27 = 1000.0 * np.exp(np.linspace(0.0, 1.0, len(k0)))  # a different shape
+    # Two rows with the same origin and refit but different primaries get different ratios.
+    origin = origin_index(when=datetime(2024, 5, 20, 12, tzinfo=UTC))
+    refit = int(knot(year=2026, month=3).timestamp() * 1e6)
+    ratio = mine.ratio_column(
+        paths=[(k0, values_28), (k0, values_27)],
+        primary=np.array([0, 1]),
+        origin_idx=np.array([origin, origin]),
+        refit_us=refit,
     )
-    assert mine.entering_paths_and_z() == (("convex", "pvlive"), 2.2414)
-    (tmp_path / "paths_frozen.ok").write_text(json.dumps({"paths": ["bogus"], "z": 2.0}))
-    with pytest.raises(mine.GateError, match="unknown paths"):
-        mine.entering_paths_and_z()
-    (tmp_path / "paths_frozen.ok").write_text("{}")
-    with pytest.raises(mine.GateError, match="must hold"):
-        mine.entering_paths_and_z()
+    on_28 = ratio_of(knots=k0, values=values_28, origin_idx=np.array([origin]), refit_us=refit)[0]
+    on_27 = ratio_of(knots=k0, values=values_27, origin_idx=np.array([origin]), refit_us=refit)[0]
+    assert ratio[0] == on_28
+    assert ratio[1] == on_27
+    assert ratio[0] != ratio[1]
+    # The arms read the table the marker hashed, and only entering paths run.
+    mine.assert_paths_frozen_match(arm="SP")
+    mine.assert_paths_frozen_match(arm="S1")
+    pl.read_parquet(table).with_columns(value_mw=pl.col("value_mw") * 2).write_parquet(table)
+    with pytest.raises(mine.GateError, match="differs from the table"):
+        mine.assert_paths_frozen_match(arm="SP")
+
+
+def test_a_path_with_no_positive_capacity_leaves_the_entering_paths(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A calibrated path with a zero knot does not enter, its reason is in gate.json, and SV refuses to run."""
+    table = write_handoff(tmp_path=tmp_path, monkeypatch=monkeypatch, convex_zero=True)
+    entering, _ = mine.entering_paths_and_z()
+    assert entering == ("probe", "pvlive")
+    assert mine.arms_to_run() == ["SP", "SL", "SQ"]
+    gate_json = json.loads((table.parent / "gate.json").read_text())
+    assert "positivity_failure" in gate_json["gate"]["convex"]
+    with pytest.raises(mine.GateError, match="did not enter"):
+        mine.assert_paths_frozen_match(arm="SV")
+    mine.assert_paths_frozen_match(arm="SQ")
+
+
+def test_smoke_paths_are_written_where_the_fit_reads_them() -> None:
+    """The smoke table goes to `<smoke root>/inputs`, which is `inputs_dir()` when `E755_ROOT` is the smoke root."""
+    source = (FOLDER / "e00755_paths.py").read_text()
+    assert 'SMOKE_DIR / "inputs"' in source
+
+
+def test_every_asof_window_ends_by_the_era5_record() -> None:
+    """The knots that are fitted (before `FLAT_AFTER_KNOT`) have windows that end at or before the ERA5 end."""
+    for knot_time in common.knot_times():
+        if knot_time < common.FLAT_AFTER_KNOT:
+            assert common.window_of_knot(knot=knot_time)[1] <= common.ERA5_END
+
+
+def test_temperature_forward_fill_stops_after_a_few_hours() -> None:
+    """A gap of up to `max_steps` takes the last value; a longer gap stays NaN."""
+    from e00755_inputs import forward_fill
+
+    values = np.array([5.0, np.nan, np.nan, np.nan, np.nan, 7.0])
+    filled = forward_fill(values=values, max_steps=2)
+    assert filled.tolist()[:3] == [5.0, 5.0, 5.0]
+    assert np.isnan(filled[3])
+    assert np.isnan(filled[4])
+    assert filled[5] == 7.0
+
+
+def test_r_origin_row_check_compares_each_rows_knot_window_with_its_origin() -> None:
+    """The per-row check passes for a window ending a week before the origin month and fails for one ending later."""
+    fit = import_fit_or_skip()
+    knots = np.array([int(knot(year=2026, month=m).timestamp() * 1e6) for m in (1, 2)])
+    early = np.array([k - 7 * 86_400 * 10**6 for k in knots])
+    origin = np.array([origin_index(when=datetime(2026, 2, 10, tzinfo=UTC))] * 2)
+    margin = 7 * 24 * 3_600_000_000
+    primary = np.array([0, 1])
+    fit._assert_knot_windows_end_early(
+        window_ends=[(knots, early), (knots, early)],
+        margin_us=margin,
+        primary=primary,
+        origin_idx=origin,
+        label="ok",
+    )
+    late = np.array([k + 10 * 86_400 * 10**6 for k in knots])  # ends after the origin - margin
+    with pytest.raises(mine.k753.k740.IsolationError):
+        fit._assert_knot_windows_end_early(
+            window_ends=[(knots, early), (knots, late)],
+            margin_us=margin,
+            primary=primary,
+            origin_idx=origin,
+            label="bad",
+        )
 
 
 def test_time_log_sums_gpu_hours(tmp_path: Path) -> None:
@@ -825,19 +1022,3 @@ def test_published_files_name_no_farm() -> None:
         text = path.read_text()
         for pattern in FARM_PATTERNS:
             assert not re.search(pattern, text), (path.name, pattern)
-
-
-# --- the capacity code's perturbation tests ------------------------------------------------------
-
-
-@pytest.mark.parametrize("module", ["e00755_convex", "e00755_probe"])
-def test_capacity_knot_ignores_data_after_the_window(module: str) -> None:
-    """A knot recomputed with every reading after the window end replaced must not change.
-
-    The test needs `knot_value` and `perturb` hooks that the capacity modules would expose. Until
-    they do, it skips and the capacity phases rely on `assert_path_origin_legal`.
-    """
-    loaded = pytest.importorskip(module)
-    if not hasattr(loaded, "perturbation_test"):
-        pytest.skip(f"{module} exposes no perturbation_test hook yet")
-    loaded.perturbation_test()

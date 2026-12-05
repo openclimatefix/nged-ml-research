@@ -56,6 +56,8 @@ import polars as pl
 from scipy import stats
 
 CONTROL_AVG = f"{mine.CONTROL}_avg"
+VERDICT_SERIES = 28
+CONTROL_CRPS_TOLERANCE = 1e-6
 PRIMARY_KEEP = r753.SLICES["primary rows, selection months"]
 
 
@@ -345,6 +347,33 @@ def validation_losses(*, arm: str) -> dict[str, Any]:
     return out
 
 
+def crps_of_model(*, rows: list[dict[str, Any]], model: str, series: int) -> float:
+    """Return the `crps13` of `model` at `series` from a list of `headline["overall"]` rows."""
+    (match,) = (r for r in rows if r["model"] == model and r["time_series_id"] == series)
+    return float(match["crps13"])
+
+
+def assert_control_matches_753(*, overall: dict[str, list[dict[str, Any]]]) -> None:
+    """Refuse a control whose series 28 primary-row CRPS differs from experiment 753's arm S.
+
+    The control is experiment 753's stored arm S, so its 10-seed average must score the same.
+
+    Args:
+        overall: This report's `headline["overall"]`.
+
+    Raises:
+        ValueError: If the two CRPS values differ by more than `CONTROL_CRPS_TOLERANCE`.
+    """
+    name = "primary rows, selection months"
+    path = mine.E753_DATA / "scores" / "headline.json"
+    stored = json.loads(path.read_text())["overall"][name]
+    theirs = crps_of_model(rows=stored, model=f"{mine.SOLAR_ARM_753}_avg", series=VERDICT_SERIES)
+    ours = crps_of_model(rows=overall[name], model=CONTROL_AVG, series=VERDICT_SERIES)
+    if abs(ours - theirs) > CONTROL_CRPS_TOLERANCE:
+        msg = f"control CRPS {ours} differs from experiment 753's arm S {theirs} at series 28"
+        raise ValueError(msg)
+
+
 def run(*, n_resamples: int) -> None:
     """Print every number and write `headline.json`."""
     mine.bind_753_root()
@@ -425,6 +454,8 @@ def run(*, n_resamples: int) -> None:
             )
         )
         headline["overall"][name] = table.filter(pl.col("model").is_in(absolute)).to_dicts()
+    if not mine.is_smoke():
+        assert_control_matches_753(overall=headline["overall"])
     for by, label in (("lead_band", "lead band"), ("month", "month")):
         r753.heading(f"Scores by {label}")
         keep = pl.lit(True) if by == "month" else r753.SLICES["all leads, selection months"]

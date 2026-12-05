@@ -69,8 +69,9 @@ FIT_COMMANDS: Final[frozenset[str]] = frozenset(
 """Commands that read the prepared arm and need the review markers of a fit phase."""
 REFUSED_COMMANDS: Final[frozenset[str]] = frozenset({"pretrain-wt", "pretrain"})
 N_RATIO_B1: Final[int] = 1
-R_LOG: list[tuple[str, np.ndarray, np.ndarray]] = []
-"""Every call of the patched `finetune_b1_columns`: the month, the rows' origin indices, and `r`."""
+R_LOG: list[tuple[str, np.ndarray, np.ndarray, np.ndarray]] = []
+"""Every call of the patched `finetune_b1_columns`: the month, the rows' primaries, their origin
+indices, and `r`."""
 
 
 def parse_args() -> argparse.Namespace:
@@ -299,24 +300,30 @@ def install_ratio_patch(*, e: ModuleType, args: argparse.Namespace) -> None:
     f753.install_patches(e=e, args=solar_args)
     base = int(f753.BASE["n_b1"])
     path = mine.PATH_OF_ARM[args.arm]
-    knots, values = mine.load_path(name=path) if path is not None else (None, None)
+    mine.assert_paths_frozen_match(arm=args.arm)
+    paths = mine.load_paths_by_primary(name=path) if path is not None else None
     solar_columns = e.finetune_b1_columns
 
     def finetune_b1_columns(
         *, month: str, primary: np.ndarray, origin_idx: np.ndarray, target_idx: np.ndarray
     ) -> np.ndarray:
-        """Return arm S's B1 columns plus `r`, the capacity ratio at the row's origin month."""
+        """Return arm S's B1 columns plus `r`, the capacity ratio at the row's origin month.
+
+        `r` uses the path of each row's own network primary.
+        """
         left = solar_columns(
             month=month, primary=primary, origin_idx=origin_idx, target_idx=target_idx
         )
-        if knots is None or values is None:
+        if paths is None:
             ratio = np.ones(len(origin_idx), dtype=np.float32)
         else:
             refit_us = int(e.c.us(t=e.c.month_start(month=month)))
             ratio = mine.ratio_column(
-                knots=knots, values=values, origin_idx=origin_idx, refit_us=refit_us
+                paths=paths, primary=primary, origin_idx=origin_idx, refit_us=refit_us
             )
-        R_LOG.append((month, np.array(origin_idx, copy=True), ratio.copy()))
+        R_LOG.append(
+            (month, np.array(primary, copy=True), np.array(origin_idx, copy=True), ratio.copy())
+        )
         return np.concatenate([left, ratio[:, None]], axis=1)
 
     e.finetune_b1_columns = finetune_b1_columns  # ty: ignore[unresolved-attribute]
@@ -378,7 +385,10 @@ def r_origin_test(*, f669: ModuleType, args: argparse.Namespace) -> None:
     f740.origin_test(f669=f669)
     e = f669.e
     path = mine.PATH_OF_ARM[args.arm]
-    knots, values = mine.load_path(name=path) if path is not None else (None, None)
+    mine.assert_paths_frozen_match(arm=args.arm)
+    paths = mine.load_paths_by_primary(name=path) if path is not None else None
+    window_ends = mine.load_window_ends_by_primary(name=path) if path is not None else None
+    margin_us = int(mine.LEAKAGE_MARGIN_HOURS[path] * 3_600_000_000) if path is not None else 0
     legality = mine.assert_path_origin_legal(name=path) if path is not None else {"knots": 0}
     clean = e.c.clean_stack()
     report: dict[str, Any] = {"path": path, "legality": legality}
@@ -392,17 +402,21 @@ def r_origin_test(*, f669: ModuleType, args: argparse.Namespace) -> None:
         test_calls = list(R_LOG)
         rows = {"train": 0, "test": 0}
         for kind, calls in (("train", train_calls), ("test", test_calls)):
-            for _month, origin_idx, ratio in calls:
+            for _month, primary, origin_idx, ratio in calls:
                 expected = _independent_ratio(
-                    knots=knots, values=values, origin_idx=origin_idx, refit_us=refit_us
+                    paths=paths, primary=primary, origin_idx=origin_idx, refit_us=refit_us
                 )
                 if not np.array_equal(ratio, expected):
                     msg = f"{month}: {kind} rows' r differs from the recomputation"
                     raise k740.IsolationError(msg)
-                origin_month = mine.month_start_us(us=mine.origin_us_of(origin_idx=origin_idx))
-                if (origin_month > mine.origin_us_of(origin_idx=origin_idx)).any():
-                    msg = f"{month}: a knot is after its row's origin"
-                    raise k740.IsolationError(msg)
+                if window_ends is not None:
+                    _assert_knot_windows_end_early(
+                        window_ends=window_ends,
+                        margin_us=margin_us,
+                        primary=primary,
+                        origin_idx=origin_idx,
+                        label=f"{month} {kind}",
+                    )
                 if kind == "test" and not (ratio == 1.0).all():
                     msg = f"{month}: a test row's r is not exactly 1"
                     raise k740.IsolationError(msg)
@@ -429,26 +443,60 @@ def r_origin_test(*, f669: ModuleType, args: argparse.Namespace) -> None:
     f740.CHECKS["r_origin_test"] = report
 
 
+def _assert_knot_windows_end_early(
+    *,
+    window_ends: list[tuple[np.ndarray, np.ndarray]],
+    margin_us: int,
+    primary: np.ndarray,
+    origin_idx: np.ndarray,
+    label: str,
+) -> None:
+    """Assert, per row, that the knot of the row's origin month read data from before the origin.
+
+    The knot used is the latest one at or before the start of the origin's month, and its
+    `window_end` must be at or before `origin - margin`, on the row's own primary.
+
+    Raises:
+        IsolationError: If any row's knot window ends too late.
+    """
+    origin_us = mine.origin_us_of(origin_idx=origin_idx)
+    month_us = mine.month_start_us(us=origin_us)
+    primary = np.asarray(primary)
+    for index, (knots, ends) in enumerate(window_ends):
+        rows = primary == index
+        used = mine.capacity_at(knots=knots, values=ends, us=month_us[rows])
+        if (used > origin_us[rows] - margin_us).any():
+            msg = f"{label}: a row's knot window ends within the margin of its origin"
+            raise k740.IsolationError(msg)
+
+
 def _independent_ratio(
-    *, knots: np.ndarray | None, values: np.ndarray | None, origin_idx: np.ndarray, refit_us: int
+    *,
+    paths: list[tuple[np.ndarray, np.ndarray]] | None,
+    primary: np.ndarray,
+    origin_idx: np.ndarray,
+    refit_us: int,
 ) -> np.ndarray:
     """Recompute `r` with a loop over rows, sharing no code with `ratio_column`."""
-    if knots is None or values is None:
+    if paths is None:
         return np.ones(len(origin_idx), dtype=np.float32)
     out = np.empty(len(origin_idx), dtype=np.float32)
-    knot_times = [int(k) for k in knots]
 
-    def held(*, us: int) -> float:
+    def held(*, which: int, us: int) -> float:
+        knots, values = paths[which]
         chosen = values[0]
-        for knot, value in zip(knot_times, values, strict=True):
-            if knot <= us:
+        for knot, value in zip(knots, values, strict=True):
+            if int(knot) <= us:
                 chosen = value
         return float(chosen)
 
     for i, idx in enumerate(origin_idx):
         origin = datetime.fromtimestamp((mine.GRID_START_US + int(idx) * mine.STEP_US) / 1e6, UTC)
         month_start = origin.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-        out[i] = held(us=int(month_start.timestamp() * 1_000_000)) / held(us=refit_us)
+        which = int(primary[i])
+        out[i] = held(which=which, us=int(month_start.timestamp() * 1_000_000)) / held(
+            which=which, us=refit_us
+        )
     return out
 
 

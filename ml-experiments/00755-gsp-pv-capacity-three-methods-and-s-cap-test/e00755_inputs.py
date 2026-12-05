@@ -756,11 +756,20 @@ def trailing_mean(*, values: np.ndarray, steps: int) -> np.ndarray:
     return np.where(count > 0, total / np.maximum(count, 1), np.nan)
 
 
-def forward_fill(*, values: np.ndarray) -> np.ndarray:
-    """Return `values` with each NaN replaced by the latest earlier finite value (NaN if none)."""
-    index = np.where(np.isfinite(values), np.arange(len(values)), -1)
+FORWARD_FILL_MAX_STEPS: Final[int] = 6
+"""A temperature gap longer than this stays NaN: 6 half-hours is 3 hours."""
+
+
+def forward_fill(*, values: np.ndarray, max_steps: int = FORWARD_FILL_MAX_STEPS) -> np.ndarray:
+    """Return `values` with each NaN replaced by the latest earlier finite value (NaN if none).
+
+    A NaN more than `max_steps` positions after that finite value stays NaN.
+    """
+    positions = np.arange(len(values))
+    index = np.where(np.isfinite(values), positions, -1)
     np.maximum.accumulate(index, out=index)
-    return np.where(index >= 0, values[np.maximum(index, 0)], np.nan)
+    fresh = (index >= 0) & (positions - index <= max_steps)
+    return np.where(fresh, values[np.maximum(index, 0)], np.nan)
 
 
 def calendar_arrays(*, time: np.ndarray) -> dict[str, np.ndarray]:

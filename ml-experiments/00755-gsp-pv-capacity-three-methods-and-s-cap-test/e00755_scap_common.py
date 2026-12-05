@@ -28,6 +28,7 @@ import hashlib
 import json
 import os
 import sys
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Final, Literal
@@ -105,7 +106,18 @@ CONTROL_SEED_PREDS13: Final[Path] = E753_S_WORK / "seed_preds13" / TAG
 """Experiment 753's stored arm S forecasts at 13 levels, seeds 0 to 9: the control."""
 E740_BASELINES: Final[Path] = k753.E740_BASELINES
 
-PATH_COLUMNS: Final[tuple[str, ...]] = ("knot", "path", "value", "window_end", "source_max_time")
+PATH_COLUMNS: Final[tuple[str, ...]] = (
+    "path",
+    "series",
+    "knot",
+    "value_mw",
+    "raw_mw",
+    "window_start",
+    "window_end",
+    "source_max_time",
+    "held_flat",
+)
+"""The columns `e00755_paths.build` writes to the path table."""
 LEAKAGE_MARGIN_HOURS: Final[dict[str, int]] = {
     "probe": 7 * 24,
     "convex": 7 * 24,
@@ -294,19 +306,48 @@ def entering_paths_and_z() -> tuple[tuple[str, ...], float]:
     """Return the paths that entered S-cap and the family-wise `z`, read from `paths_frozen.ok`.
 
     Raises:
-        GateError: If the marker is missing or lacks a `paths` list or a positive `z`.
+        GateError: If the marker is missing or lacks an `entering` list or a positive `z`.
     """
     body = marker_body(marker="paths_frozen")
-    paths = body.get("paths")
+    paths = body.get("entering")
     z = body.get("z")
     if not isinstance(paths, list) or not paths or not isinstance(z, int | float) or z <= 0:
-        msg = "paths_frozen.ok must hold {'paths': [...], 'z': positive number}"
+        msg = "paths_frozen.ok must hold {'entering': [...], 'z': positive number}"
         raise GateError(msg)
     unknown = sorted(set(paths) - set(ARM_OF_PATH))
     if unknown:
         msg = f"paths_frozen.ok names unknown paths {unknown}"
         raise GateError(msg)
     return tuple(paths), float(z)
+
+
+def assert_paths_frozen_match(*, arm: str) -> None:
+    """Refuse an arm whose path table changed after `paths_frozen.ok`, or whose path did not enter.
+
+    S1 reads no path and SQ (the stale-path control) enters every run, so neither needs to be in
+    `entering`; a smoke run writes no marker and is exempt.
+
+    Raises:
+        GateError: If the SHA-256 of the path table differs from the one in the marker, or arm SP or
+            SV reads a path that is not in the marker's `entering` list.
+    """
+    if is_smoke() or PATH_OF_ARM[arm] is None:
+        return
+    body = marker_body(marker="paths_frozen")
+    recorded = body.get("paths_sha256")
+    if recorded != sha256_of(path=paths_file()):
+        msg = f"{paths_file()} differs from the table that paths_frozen.ok recorded"
+        raise GateError(msg)
+    entering, _ = entering_paths_and_z()
+    if arm in {"SP", "SV"} and PATH_OF_ARM[arm] not in entering:
+        msg = f"arm {arm} reads the path {PATH_OF_ARM[arm]!r}, which did not enter S-cap"
+        raise GateError(msg)
+
+
+def arms_to_run() -> list[str]:
+    """Return the S-cap arms of the full chain: the arms of the entering paths, then SQ."""
+    entering, _ = entering_paths_and_z()
+    return [*(ARM_OF_PATH[p] for p in entering), "SQ"]
 
 
 # --- the time log --------------------------------------------------------------------------------
@@ -362,11 +403,18 @@ def gpu_hours(*, log: Path | None = None) -> float:
 # --- the capacity ratio --------------------------------------------------------------------------
 
 
-def load_path(*, name: str, table: Path | None = None) -> tuple[np.ndarray, np.ndarray]:
+SERIES_OF_PRIMARY: Final[tuple[int, ...]] = (28, 27)
+"""The series of network primaries 0 and 1 (sites D1 and D6), in primary order."""
+
+
+def load_path(
+    *, name: str, series: int, table: Path | None = None
+) -> tuple[np.ndarray, np.ndarray]:
     """Return a path's knots (microseconds since the epoch) and values (MW), sorted by knot.
 
     Args:
         name: The path, one of `PathNameType`.
+        series: The series whose capacity the path gives.
         table: The path table (default `paths_file()`).
 
     Returns:
@@ -380,15 +428,15 @@ def load_path(*, name: str, table: Path | None = None) -> tuple[np.ndarray, np.n
 
     frame = (
         pl.read_parquet(table or paths_file())
-        .filter(pl.col("path") == name)
+        .filter((pl.col("path") == name) & (pl.col("series") == series))
         .sort("knot")
-        .select("knot", "value")
+        .select("knot", "value_mw")
     )
     if frame.is_empty():
-        msg = f"the path table has no rows for the path {name!r}"
+        msg = f"the path table has no rows for the path {name!r} at series {series}"
         raise ValueError(msg)
     knots = frame["knot"].dt.epoch("us").to_numpy().astype(np.int64)
-    values = frame["value"].to_numpy().astype(np.float64)
+    values = frame["value_mw"].to_numpy().astype(np.float64)
     if len(np.unique(knots)) != len(knots):
         msg = f"the path {name!r} repeats a knot"
         raise ValueError(msg)
@@ -422,18 +470,43 @@ def origin_us_of(*, origin_idx: np.ndarray) -> np.ndarray:
     return GRID_START_US + np.asarray(origin_idx, dtype=np.int64) * STEP_US
 
 
+def load_window_ends_by_primary(*, name: str) -> list[tuple[np.ndarray, np.ndarray]]:
+    """Return a path's `(knots, window_end)` in microseconds for each network primary."""
+    import polars as pl
+
+    out = []
+    for series in SERIES_OF_PRIMARY:
+        frame = (
+            pl.read_parquet(paths_file())
+            .filter((pl.col("path") == name) & (pl.col("series") == series))
+            .sort("knot")
+        )
+        out.append(
+            (
+                frame["knot"].dt.epoch("us").to_numpy().astype(np.int64),
+                frame["window_end"].dt.epoch("us").to_numpy().astype(np.int64),
+            )
+        )
+    return out
+
+
+def load_paths_by_primary(*, name: str) -> list[tuple[np.ndarray, np.ndarray]]:
+    """Return a path's `(knots, values)` for each network primary, in primary order."""
+    return [load_path(name=name, series=series) for series in SERIES_OF_PRIMARY]
+
+
 def ratio_column(
     *,
-    knots: np.ndarray,
-    values: np.ndarray,
+    paths: Sequence[tuple[np.ndarray, np.ndarray]],
+    primary: np.ndarray,
     origin_idx: np.ndarray,
     refit_us: int,
 ) -> np.ndarray:
-    """Return `r(o) = C(month_start(o)) / C(refit)` per row, as float32.
+    """Return `r(o) = C(month_start(o)) / C(refit)` per row, as float32, on the row's own primary.
 
     Args:
-        knots: The path's knots in microseconds.
-        values: The path's capacity at each knot.
+        paths: The path's `(knots, values)` of each network primary, in primary order.
+        primary: Each row's network primary (0 or 1).
         origin_idx: Each row's origin as a grid index.
         refit_us: The fold's refit time (the start of its month) in microseconds.
 
@@ -441,9 +514,14 @@ def ratio_column(
         The ratio per row; exactly 1 on a row whose origin is in the refit month.
     """
     origin_month = month_start_us(us=origin_us_of(origin_idx=origin_idx))
-    numerator = capacity_at(knots=knots, values=values, us=origin_month)
-    denominator = capacity_at(knots=knots, values=values, us=np.array([refit_us]))[0]
-    return (numerator / denominator).astype(np.float32)
+    primary = np.asarray(primary)
+    ratio = np.empty(len(origin_month), dtype=np.float32)
+    for index, (knots, values) in enumerate(paths):
+        rows = primary == index
+        numerator = capacity_at(knots=knots, values=values, us=origin_month[rows])
+        denominator = capacity_at(knots=knots, values=values, us=np.array([refit_us]))[0]
+        ratio[rows] = (numerator / denominator).astype(np.float32)
+    return ratio
 
 
 def assert_path_origin_legal(*, name: str) -> dict[str, Any]:
@@ -491,9 +569,15 @@ def main() -> None:
             sys.exit(MISSING_MARKER_EXIT)
     elif command == "hours":
         print(f"{gpu_hours():.3f}")
+    elif command == "arms":
+        try:
+            print(" ".join(arms_to_run()))
+        except GateError as error:
+            print(f"REFUSED: {error}", file=sys.stderr)
+            sys.exit(MISSING_MARKER_EXIT)
     else:
         print(
-            "usage: e00755_scap_common.py hashes | require MARKER [SCRIPT] | hours",
+            "usage: e00755_scap_common.py hashes | require MARKER [SCRIPT] | hours | arms",
             file=sys.stderr,
         )
         sys.exit(2)
