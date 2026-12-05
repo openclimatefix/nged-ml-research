@@ -125,8 +125,12 @@ def block_se(*, totals: np.ndarray, counts: np.ndarray, n_resamples: int) -> flo
     return float(resampled.std(ddof=1))
 
 
-def jackknife_variance(*, model: str, series: int) -> float:
-    """Return the delete-one-seed jackknife variance of a model's average CRPS (selection rows)."""
+def jackknife_variance(*, model: str, series: int) -> float | None:
+    """Return the delete-one-seed jackknife variance of a model's average CRPS (selection rows).
+
+    Returns:
+        The variance, or None where fewer than 2 seeds were scored (no jackknife rows exist).
+    """
     frame = (
         pl.read_parquet(scores_dir() / "jack" / "*.parquet")
         .filter(pl.col("model") == model, pl.col("time_series_id") == series)
@@ -136,7 +140,14 @@ def jackknife_variance(*, model: str, series: int) -> float:
     )
     thetas = (frame["selection_sum"] / frame["selection_rows"]).to_numpy()
     n = len(thetas)
+    if n < 2:
+        return None
     return float((n - 1) / n * ((thetas - thetas.mean()) ** 2).sum())
+
+
+def seed_se_text(value: float | None) -> str:
+    """Return the seed standard error as text, or `n/a` where the jackknife was skipped."""
+    return "n/a" if value is None else f"{value:.4f}"
 
 
 def contrast(
@@ -160,10 +171,12 @@ def contrast(
     total = float(blocks["counts"].sum())
     point = float(blocks["totals"].sum() / total)
     se_data = block_se(totals=blocks["totals"], counts=blocks["counts"], n_resamples=n_boot)
-    seed_variance = jackknife_variance(model=arm, series=series) + jackknife_variance(
-        model=control, series=series
-    )
-    half = z * math.sqrt(se_data**2 + seed_variance)
+    variances = [
+        jackknife_variance(model=arm, series=series),
+        jackknife_variance(model=control, series=series),
+    ]
+    seed_variance = None if None in variances else sum(v for v in variances if v is not None)
+    half = z * math.sqrt(se_data**2 + (seed_variance or 0.0))
     pairs = []
     for seed in mine.SEEDS:
         pair = paired_blocks(
@@ -178,7 +191,7 @@ def contrast(
         "n_blocks": len(blocks["months"]),
         "point": point,
         "se_data": se_data,
-        "se_seed": math.sqrt(seed_variance),
+        "se_seed": None if seed_variance is None else math.sqrt(seed_variance),
         "z": z,
         "half_width": half,
         "lower": point - half,
@@ -442,7 +455,7 @@ def run(*, n_boot: int) -> int:
         lines.append(
             f"C{k} (M{k} minus R, series 28): {c['point']:+.4f}"
             f" [{c['lower']:+.4f}, {c['upper']:+.4f}]"
-            f" data se {c['se_data']:.4f}, seed se {c['se_seed']:.4f}, pairs below zero"
+            f" data se {c['se_data']:.4f}, seed se {seed_se_text(c['se_seed'])}, pairs below zero"
             f" {c['pairs_below_zero']} of {len(c['seed_pairs'])}"
         )
     for (s, k, scope), d in nested.items():

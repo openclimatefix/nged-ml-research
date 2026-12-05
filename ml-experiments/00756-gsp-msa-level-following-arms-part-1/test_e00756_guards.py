@@ -1104,3 +1104,36 @@ def test_every_figure_stays_in_the_text_column_and_uses_main_colours() -> None:
     }
     assert {c.upper() for c in plots.SYSTEM_COLOUR.values()} <= allowed
     assert all(len(line) <= plots.TEXT_CHARACTERS for line in plots.lines(text="word " * 80))
+
+
+def test_missing_onsets_raise_outside_smoke(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A missing `onsets.parquet` raises in a full run and warns in a smoke run."""
+    pytest.importorskip("e00740_common")
+    pytest.importorskip("e00753_common")
+    import e00756_score as score
+
+    monkeypatch.setattr(mine, "DATA_DIR", tmp_path)
+    monkeypatch.delenv("E756_SMOKE", raising=False)
+    with pytest.raises(score.ScoringError):
+        score.onsets_by_series()
+    monkeypatch.setenv("E756_SMOKE", "1")
+    assert all(v == [] for v in score.onsets_by_series().values())
+    assert "WARNING" in capsys.readouterr().out
+
+
+def test_single_seed_jackknife_is_skipped(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """With one seed the scorer writes no jackknife row and the report gives a null seed variance."""
+    pytest.importorskip("e00740_common")
+    pytest.importorskip("e00753_common")
+    import e00756_report as report
+    import e00756_score as score
+
+    empty = score.jack_frame(jacks=[])
+    assert empty.height == 0
+    (tmp_path / "jack").mkdir()
+    empty.write_parquet(tmp_path / "jack" / "2026-03.parquet")
+    monkeypatch.setattr(report, "scores_dir", lambda: tmp_path)
+    assert report.jackknife_variance(model="M0", series=28) is None
+    assert report.seed_se_text(None) == "n/a"

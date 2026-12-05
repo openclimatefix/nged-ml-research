@@ -99,10 +99,22 @@ def model_path(*, model: str, month: str, seed: int) -> Path:
 
 
 def onsets_by_series() -> dict[int, list[level.Onset]]:
-    """Return the detected onsets of each series from `checks/onsets.parquet` (none if absent)."""
+    """Return the detected onsets of each series from `checks/onsets.parquet`.
+
+    Raises:
+        ScoringError: The file is missing and the run is not a smoke run. A smoke run goes on with
+            no onsets and prints a warning, because the inside and after slices are then empty.
+    """
     path = mine.DATA_DIR / "checks" / "onsets.parquet"
     out: dict[int, list[level.Onset]] = {s: [] for s in mine.SERIES}
     if not path.exists():
+        if not mine.is_smoke():
+            msg = f"{path} is missing: the inside and after slices cannot be cut without onsets"
+            raise ScoringError(msg)
+        print(
+            f"WARNING: {path} is missing; the inside and after slicing is skipped (smoke run)",
+            flush=True,
+        )
         return out
     seen: set[tuple[int, int]] = set()
     for row in pl.read_parquet(path).iter_rows(named=True):
@@ -239,6 +251,18 @@ def seam_rows(*, keys: pl.DataFrame, medians: dict[str, np.ndarray]) -> pl.DataF
     return pl.DataFrame(out, schema_overrides={"time_series_id": pl.Int32})
 
 
+def jack_frame(*, jacks: list[pl.DataFrame]) -> pl.DataFrame:
+    """Return the jackknife rows, or an empty frame of the same columns when no row was made."""
+    if jacks:
+        return pl.concat(jacks)
+    return pl.DataFrame(
+        schema={
+            "time_series_id": pl.Int32, "month": pl.String, "model": pl.String,
+            "del_seed": pl.Int64, "selection_sum": pl.Float64, "selection_rows": pl.Int64,
+        }
+    )  # fmt: skip
+
+
 def score_fold(
     *, month: str, truth: pl.DataFrame, onsets: dict[int, list[level.Onset]]
 ) -> tuple[pl.DataFrame, pl.DataFrame, pl.DataFrame, pl.DataFrame, pl.DataFrame, dict[str, Any]]:
@@ -269,7 +293,8 @@ def score_fold(
             for i, seed in enumerate(seeds):
                 models[f"{name}_seed_{seed}"] = np.sort(q[i], axis=1)
             models[f"{name}_avg"] = np.sort(q.mean(axis=0), axis=1)
-            for i, seed in enumerate(seeds):
+            # The delete-one-seed jackknife needs at least 2 seeds; with 1 seed no row is written.
+            for i, seed in enumerate(seeds if len(seeds) >= 2 else ()):
                 rest = np.sort(np.delete(q, i, axis=0).mean(axis=0), axis=1)
                 crps = s753.crps_of(q=rest, y=y)
                 jacks.append(
@@ -306,7 +331,7 @@ def score_fold(
             "selection_rows": int(selection.sum()),
         }
     return (
-        pl.concat(tables, how="diagonal"), pl.concat(jacks), pl.concat(edges), pl.concat(seams),
+        pl.concat(tables, how="diagonal"), jack_frame(jacks=jacks), pl.concat(edges), pl.concat(seams),
         dropped, counts,
     )  # fmt: skip
 
