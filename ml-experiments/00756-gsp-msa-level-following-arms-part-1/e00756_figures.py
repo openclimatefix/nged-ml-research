@@ -61,6 +61,11 @@ SHIFT_PANELS_PER_FIGURE: Final[int] = 4
 """Panels per level-shift figure; 12 panels in one SVG are over 600 KB."""
 MIN_SHIFT_PANELS: Final[int] = 6
 SEAM_HOURS: Final[int] = 6
+START_DATE: Final[date] = date.fromisoformat(f"{mine.FOLDS[0]}-01")
+"""The first day of the first fold, the earliest onset a level-shift figure shows."""
+END_TIME: Final[datetime] = datetime.fromisoformat(mine.SELECTION_END).replace(tzinfo=UTC)
+"""Every plotted window is cut here: valid times at or after the end of the selection months are not drawn."""
+CUT_NOTE: Final[str] = f"Windows are cut at {END_TIME.day} {END_TIME:%B %Y}."
 SLICE_ORDER: Final[tuple[str, ...]] = ("all", "outside", "inside", "after")
 SLICE_LABEL: Final[dict[str, str]] = {
     "all": "All rows",
@@ -177,6 +182,7 @@ def forecast_window(
     *, model: str, series: int, valid_lo: datetime, valid_hi: datetime
 ) -> pl.DataFrame:
     """Return a model's averaged forecasts for a valid window, over every fold whose origins reach it."""
+    valid_hi = min(valid_hi, END_TIME)
     parts = [
         average_forecast(model=model, month=m, series=series, valid_lo=valid_lo, valid_hi=valid_hi)
         for m in months_between(lo=valid_lo, hi=valid_hi)
@@ -198,7 +204,9 @@ def readings_between(
 ) -> pl.DataFrame:
     """Return the cleaned readings (% of capacity) of one series in a window."""
     return truth.filter(
-        pl.col("time_series_id") == series, pl.col("valid_time") >= lo, pl.col("valid_time") < hi
+        pl.col("time_series_id") == series,
+        pl.col("valid_time") >= lo,
+        pl.col("valid_time") < min(hi, END_TIME),
     ).select("valid_time", "reading")
 
 
@@ -276,7 +284,7 @@ def headline_chart(*, verdict: dict[str, Any]) -> alt.TopLevelMixin:
             sub=(
                 "Dot: estimate. Orange line: interval from resampling whole months plus seed variance "
                 "(98.75% for C, 97.5% for D). Solid rule: no difference. "
-                f"{G_LINE_NOTE} Valid times before 2026-07-01, all leads, 5 seeds against arm R's 10."
+                f"{G_LINE_NOTE} Valid times before {END_TIME.date():%d %B %Y}, all leads, 5 seeds against arm R's 10."
             ),
         )
     )
@@ -398,7 +406,8 @@ def forecast_figure(
             main=f"{plots.SERIES_LABEL[series]}: {season} forecast, {horizon}, from 12:00 UTC on {origin:%d %B %Y}",
             sub=(
                 "Black: cleaned readings. Coloured line: median of the seed-averaged quantiles. Darker shade: "
-                "60% band (q20 to q80). Lighter shade: 90% band (q05 to q95). Readings in % of effective capacity."
+                "60% band (q20 to q80). Lighter shade: 90% band (q05 to q95). Readings in % of effective capacity. "
+                f"{CUT_NOTE}"
             ),
         )
     )
@@ -424,7 +433,7 @@ def shift_panel(
     """Return one level-shift panel: readings and the stitched lead-day-1 and lead-day-7 medians."""
     centre = datetime(onset.year, onset.month, onset.day, tzinfo=UTC)
     lo = centre - timedelta(days=SHIFT_DAYS_BEFORE)
-    hi = centre + timedelta(days=SHIFT_DAYS_AFTER)
+    hi = min(centre + timedelta(days=SHIFT_DAYS_AFTER), END_TIME)
     rows = []
     for system in systems:
         window = forecast_window(model=system, series=series, valid_lo=lo, valid_hi=hi)
@@ -441,7 +450,12 @@ def shift_panel(
         "valid_time:T",
         title=None,
         axis=alt.Axis(format="%d %b", tickCount=8, labelAngle=0),
-        scale=alt.Scale(domain=[lo.isoformat(), hi.isoformat()]),
+        scale=alt.Scale(
+            domain=[
+                lo.isoformat(),
+                (hi - timedelta(minutes=30) if hi == END_TIME else hi).isoformat(),
+            ]
+        ),
     )
     domain = [plots.SYSTEM_LABEL[s] for s in systems]
     lines = (
@@ -480,9 +494,7 @@ def onset_dates(*, series: int) -> list[date]:
     frame = pl.read_parquet(path).filter(pl.col("time_series_id") == series)
     if not frame.height:
         return []
-    keep = frame.filter(
-        pl.col("onset_date") >= date(2025, 11, 1), pl.col("onset_date") < date(2026, 7, 1)
-    )
+    keep = frame.filter(pl.col("onset_date") >= START_DATE, pl.col("onset_date") < END_TIME.date())
     return sorted(set(keep["onset_date"].to_list()))
 
 
@@ -521,7 +533,7 @@ def level_shift_figures(*, truth: pl.DataFrame, best: str, out: Path) -> None:
                             "Black: cleaned readings. Coloured: the medians of lead day 1 (solid) and lead day 7 "
                             "(dashed) of consecutive origins, joined end to end; M-arm medians average 5 seeds, "
                             "arm R's 10. Dashed grey rule: the onset day, from a hindsight rule applied to the readings. "
-                            "Every onset from 2025-11-01 to 2026-06-30 is shown."
+                            f"Every onset from {START_DATE:%d %B %Y} to {END_TIME.date() - timedelta(days=1):%d %B %Y} is shown. {CUT_NOTE}"
                         ),
                     )
                 ),
@@ -604,6 +616,7 @@ def heat_scale() -> alt.Scale:
 
 def attention_across_chart(*, across: pl.DataFrame, series: int) -> alt.TopLevelMixin:
     """Return the across-day attention heat maps, a row per case and a column per arm."""
+    heads = across["head"].n_unique()
     mean = across.group_by("arm", "case", "age").agg(pl.col("weight").mean())
     order = case_order(frame=mean)
     chart = (
@@ -632,7 +645,7 @@ def attention_across_chart(*, across: pl.DataFrame, series: int) -> alt.TopLevel
             sub=(
                 "Rows: origins 1, 3, and 7 days after each detected level-shift onset (no quiet origin is stored). "
                 "Slot 0 is the target day's own row; slots 2 to 15 are history days, newest first, so the slot "
-                "is the age in days. Mean over the 4 heads and the 48 target half-hours of lead day 1, seed 0."
+                f"is the age in days. Mean over the {heads} heads and the 48 target half-hours of lead day 1, seed 0."
             ),
         )
     )
@@ -851,8 +864,8 @@ def seam_zoom_chart(*, series: int, origin: datetime) -> alt.TopLevelMixin:
         width=plots.PLOT_WIDTH,
         height=190,
         title=plots.title(
-            main=f"{plots.SERIES_LABEL[series]}: medians within {SEAM_HOURS} hours of the first 12:00 UTC seam, origin {origin:%d %B %Y}",
-            sub="Dashed grey rule: the seam between lead day 1 and lead day 2. M3 is drawn dashed on top, so that it shows where it coincides with M0.",
+            main=f"{plots.SERIES_LABEL[series]}: medians near the first seam, origin {origin:%d %b %Y}",
+            sub=f"Medians within {SEAM_HOURS} hours of the first 12:00 UTC seam. Dashed grey rule: the seam between lead day 1 and lead day 2. M3 is drawn dashed on top, so that it shows where it coincides with M0.",
         ),
     )
 
@@ -906,7 +919,7 @@ def slice_chart(*, losses: pl.DataFrame) -> alt.TopLevelMixin:
     return chart.properties(
         title=plots.title(
             main="CRPS in the four level-shift scenarios",
-            sub="Onsets come from a hindsight rule on the readings, since NGED's event log holds no grid supply point event. Valid times before 2026-07-01.",
+            sub=f"Onsets come from a hindsight rule on the readings, since NGED's event log holds no grid supply point event. Valid times before {END_TIME.day} {END_TIME:%B %Y}.",
         )
     )
 
@@ -948,7 +961,7 @@ def tails_chart(*, tails: pl.DataFrame) -> alt.TopLevelMixin:
     return alt.vconcat(*charts, spacing=26).properties(
         title=plots.title(
             main="Forecasts in the tails of the readings and on cold winter nights",
-            sub="Groups: the lowest 5% and highest 5% of each series' readings, and December to February night half-hours whose ERA5 temperature is in the coldest tenth. Valid times before 2026-07-01.",
+            sub=f"Groups: the lowest 5% and highest 5% of each series' readings, and December to February night half-hours whose ERA5 temperature is in the coldest tenth. Valid times before {END_TIME.day} {END_TIME:%B %Y}.",
         )
     )
 

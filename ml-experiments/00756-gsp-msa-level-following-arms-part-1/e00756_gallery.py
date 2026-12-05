@@ -46,7 +46,7 @@ NEWEST_ROW_START: Final[int] = (level.N_ROWS - 1) * level.N_COLS
 PANEL_HEIGHT_PX: Final[int] = 110
 DIFFERENCE_HEIGHT_PX: Final[int] = 50
 NIGHT_LEVEL_START: Final[str] = "2024-01-01"
-END_DATE: Final[date] = date(2026, 7, 1)
+END_DATE: Final[date] = date.fromisoformat(mine.SELECTION_END)
 """The night-level chart stops here, the end of the selection months."""
 
 
@@ -448,7 +448,7 @@ def night_levels_chart(
             sub=(
                 "Night level: the mean cleaned reading over the 10 half-hours ending 22:30 to 03:00 UTC, as a "
                 "% of effective capacity. A rule (a change of at least 8% of capacity between the 7 days "
-                "before and the 7 days after a day) marks onsets. Dates before 2026-07-01 only."
+                f"before and the 7 days after a day) marks onsets. Dates before {END_DATE.day} {END_DATE:%B %Y} only."
             ),
         )
     )
