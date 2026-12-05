@@ -1,0 +1,14 @@
+407ca94e65f2e9210cabe24cde74e686e503410f4f5ab4e088df78a6c74255d5  e00752_k1.py
+9c8738ce95c1914343d32c425218b907ef2b8f8b9c5cc0d2b36dbd2f12d6d2b4  e00752_longwindow.py
+9cfa2750cdaf2833be89315b652f78869cefbbf13db4d9f7b2a6b7b9d9524dae  e00752_score.py
+8d2fbcb6aba7f52929bc95f3633d96442068dc6f5a48338f8900649852e646da  e00752_phases.py
+0e35c90485122c8877c754edd752fcbc5b15868675cc6419d17f3ab87e0c96bf  e00752_run.sh
+d6d052ab4f21d6df3deeadc0a1e6031e368629137632dcd15cdb8b6ebf03098f  e00752_leakage.py
+0b7a837b48eec769a2661aebebb7f54f309601e84c1cc99ec1bac939626a41d3  e00752_build.py
+5f48c76c009c8ce15e820a06725e6ee41bb21017ba8aa79461f32a8c2390d673  e00752_figures.py
+0edcf13a395c7f2b5437fb228de0c5f62f6d90f58c16bca74966c8c17b1b6df2  e00752_weighting.py
+code hash of the seven hashed files (k1, arms, features, longwindow, model, rows, stage1), as in e00752_k1.py:
+7c791395c4b37f8943c453102f8477681fe6fe223a3f3df57a58eea1bfc6ff60  -
+
+e00752_rows.py raw hash changed (ty-ignore comments only); docstring and ty-ignore only; AST equal, checked 2026-12-05. The recorded code hash above covers the old bytes of e00752_rows.py. The other six hashed files are byte-identical.
+e00752_k1.py, e00752_features.py: docstring markdown rewrap only; AST equal, checked 2026-12-05 (e00752_score.py, e00752_phases.py, e00752_winters.py also rewrapped; not hashed).
