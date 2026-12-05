@@ -94,8 +94,8 @@ that exists only for 2 GSPs. Every finding about series 27 and 28 rests on 2 GSP
   D1 and D6 only. **Neither exists for the other GSPs.** A fetch would need 7 ERA5 single-level
   variables and CAMS irradiance at about 55 region points over 2019-09 to 2026-11, from the
   Copernicus Climate and Atmosphere Data Stores (free). The ERA5 half is roughly 2 to 4 GB; the CAMS
-  half has not been sized. This plan needs neither: **it uses no ERA5 and no CAMS, so nothing is
-  fetched.**
+  half has not been sized. The arms O2, PN, and PA need neither. **The conditional arm PP below needs both, so the plan
+  includes a free fetch of under 5 GB (section "Fetch for arm PP").**
 - **Capacity.** NGED's effective capacity exists for the two series only (384.3 and 170.9 MW,
   experiment 760's `capacity.json`). The other GSPs get a capacity defined below.
 
@@ -129,6 +129,12 @@ the rows of PA; this is a deliberate choice, and arm PAF below is the check on i
 - **PAF (conditional):** PA's stage 2 network, then a stage 3 fine-tune on series 27 and 28 only. It
   tests pooling as transfer. Fitted only if the smoke test projects the total under 9.0
   GPU-process-hours, since it shares PA's stage 2; reported and not counted.
+- **PP (conditional, pre-trained pooled):** PA with stage 1, the production recipe's pre-training
+  on ERA5 and CAMS pseudo-runs of every pooled series, before stages 2 and 3. It is fitted only if,
+  after the smoke test, the projected total of O2, PN, PA, and PP stays under the 9.0 stop line;
+  otherwise the page states PP as a follow-up with its measured cost per chain. Its contrast is PP
+  minus arm R at series 27 and 28 (the production-recipe question), reported and not counted, and
+  PP minus PA (the value of pre-training in a pooled network).
 - **R (reference, no fit):** experiment 760's stored arm R forecasts (10 seeds, 25 folds).
 
 **Every arm has a learned embedding per GSP, which is how the one network tells GSPs apart.** The
@@ -200,9 +206,33 @@ have in operation, so their scores are labelled "lags not available in operation
   names are fine); the GSP map coloured by CRPS; the learned embeddings projected to 2 dimensions;
   training and validation loss against the epoch for one fold and one seed per arm.
 
+## Fetch for arm PP
+
+**The fetch is free, resumable, and capped at 5 GB; the plan stops and asks the manager if the
+measured size exceeds it.** It follows the `data-download` skill (measure one chunk first, check
+the provider's real parameter names, write each chunk to disk as it arrives, skip cached chunks)
+and the `data-validation` checklist afterwards.
+
+- **ERA5:** the 8 single-level variables that the weather columns need (surface solar and thermal
+  radiation downwards, 2 m temperature and dew point, surface pressure, total precipitation, and
+  the 10 m wind components), hourly, 2019-09-01 to 2026-11-30, from the Copernicus Climate Data
+  Store, over the 0.25-degree box that covers the admitted GSPs' region points (about 3 by 5
+  degrees for the 4 NESO groups, roughly 270 cells; the code computes the box from the admission
+  table before the request). The projected size is under 1 GB.
+- **CAMS:** the 15-minute solar radiation time series at each admitted GSP's region point, 2019-09
+  to 2026-11, from the Atmosphere Data Store, with experiment 751's `e00751_fetch_cams15.py` as the
+  pattern and the same Wh/m² to W/m² factor of 4. The projected size is under 0.5 GB. The number of
+  requests, about 55 points in monthly chunks, is measured on one chunk before the rest runs.
+- **Validation:** gaps, duplicates, the hour-of-day profile, the valid-time convention, and an
+  overlap check of the 11 by 11 box against experiment 607's stored cells and of the two NGED
+  points against experiment 751's CAMS file.
+- **Use:** ERA5 and CAMS enter only arm PP's stage 1, at lag times and valid times as experiment 740
+  did; the past-weather caveat applies, because ERA5 arrives about 5 days late and so is used for
+  pre-training only, never at forecast time.
+
 ## Cost, stop rules, and the standing practices
 
-- **Fit counts:** O2, PN, and PA, each 25 folds x 5 seeds, plus PAF's stage 3 only. Experiment 760's
+- **Fit counts:** O2, PN, and PA, each 25 folds x 5 seeds, plus PP (conditional) and PAF's stage 3 only. Experiment 760's
   log gives about 0.0055 GPU-process-hours per chain without stage 1, so O2 costs about 0.7. Phase
   time is mostly fixed overhead for 2 series, and training time grows roughly with the number of
   batches, so PN (about 6 times O2's rows) is projected at about 2.5 and PA (about 28 times) at 5 to
@@ -233,7 +263,8 @@ have in operation, so their scores are labelled "lags not available in operation
   examples and loss plots; draft pull request; per-phase time log; review markers before each
   phase; the new smooth-ENS rule. The Primary short-history cut does not apply. Experiment 760's
   advice is followed: paired seeds, 20 development months, and a sealed block that can only veto.
-- **Departures:** no ERA5 or CAMS pre-training (to keep every GSP's inputs identical), and the
+- **Departures:** no ERA5 or CAMS pre-training in O2, PN, and PA (to keep every GSP's inputs
+  identical), and the
   weather is smooth where arm R's is step-held.
 
 ## Method
