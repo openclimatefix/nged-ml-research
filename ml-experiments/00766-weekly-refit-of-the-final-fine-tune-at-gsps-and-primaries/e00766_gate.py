@@ -4,8 +4,8 @@
 The fits and read-outs of the gates run in `e00766_gsp.py` and `e00766_primary.py`. This script reads
 their files and decides:
 
-- `l5-gsp`, `l5-primary` (look-ahead rule L5, reproduction): the day-0 fit refitted under the weekly row
-  build has the stored fit's row report exactly (rows, held-out rows, latest valid time, latest
+- `l5-gsp`, `l5-primary` (look-ahead rule L5, reproduction): the day-0 fit refitted under the
+  weekly row build has the stored fit's row report exactly (rows, held-out rows, latest valid time, latest
   origin) and forecasts within 1e-3 of the stored forecast;
 - `l4-gsp`, `l4-primary` (rule L4, hidden power): the fit at cut-off day 14 repeated with every cleaned
   reading from the cut-off minus 3 hours on missing forecasts the origins of days 14 to 20 within

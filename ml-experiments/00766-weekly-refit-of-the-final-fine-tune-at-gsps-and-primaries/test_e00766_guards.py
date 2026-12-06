@@ -193,8 +193,6 @@ def test_marker_goes_stale_when_a_script_changes(
     """A marker holding this folder's hashes passes; a changed hash or a missing script refuses."""
     monkeypatch.setattr(mine, "require_dependencies", lambda: None)
     body = mine.marker_body()
-    if not body["dependencies"]:
-        pytest.skip("the pinned worktrees of experiments 759 and 760 are not here")
     (tmp_path / "code_review.json").write_text(json.dumps(body))
     mine.require_marker(marker="code_review", script="e766/e00766_gsp.py", reviews=tmp_path)
     stale = {**body, "scripts": {**body["scripts"], "e766/e00766_gsp.py": "0" * 64}}
@@ -215,6 +213,8 @@ def test_marker_refuses_other_dependency_pins(
     """A marker written for other commits of experiments 759 and 760 is refused."""
     monkeypatch.setattr(mine, "require_dependencies", lambda: None)
     body = mine.marker_body()
+    if not body["dependencies"]:
+        pytest.skip("the pinned worktrees of experiments 759 and 760 are not here")
     other = {**body, "dependencies": dict.fromkeys(body["dependencies"], "f" * 40)}
     (tmp_path / "code_review.json").write_text(json.dumps(other))
     with pytest.raises(mine.DependencyError):
