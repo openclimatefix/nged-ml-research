@@ -273,7 +273,7 @@ def install_synthetic_range() -> None:
             first, last = int(base.min()), int(base.max())
         return original(clean=clean, first=first, last=last, seed=seed)
 
-    bank.synthetic_clean = synthetic_clean
+    bank.synthetic_clean = synthetic_clean  # ty: ignore[invalid-assignment]
 
 
 def install_fold_wrapper() -> None:

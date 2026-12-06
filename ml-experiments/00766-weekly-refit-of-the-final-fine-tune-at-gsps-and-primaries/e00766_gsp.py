@@ -242,7 +242,7 @@ def setup(*, args: argparse.Namespace, hide_day: int | None = None) -> Setup:
     f740.STATE["smoke"] = args.smoke
     root = f760.run_root(args=args760)
     k633.GRID_END = m760.GRID_END  # ty: ignore[invalid-assignment]  # before install_arm's redirect
-    k740.observed_path = lambda *, arm: m760.INPUTS / "observed.parquet"
+    k740.observed_path = lambda *, arm: m760.INPUTS / "observed.parquet"  # ty: ignore[invalid-assignment]
     k740.install_arm(arm="R", e00669_root=root)
     before = k740.shared_listing()
     f760.patch_e669_common(args=args760)
