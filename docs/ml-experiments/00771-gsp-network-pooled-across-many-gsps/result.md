@@ -303,14 +303,47 @@ afterwards.
 
 ## Method
 
-- **Architecture:** to be filled in with the finished write-up.
+**Every arm trains one neural network from random weights, with no pre-training stage.** The network
+is experiment 740's arm R network: a lag-enabled mixture-density neural network with one learned
+embedding per series, reading the ECMWF ensemble summaries of its series' weather cell, the two
+previous-day CAMS columns (zeroed in every stage), and the trailing-power lag features. Each series
+has its own summary files, which apply the standing smooth-ENS rule (half-hourly interpolation per
+member before the mean and spread).
+
+- **Stage A:** random weights, every part trainable, the 730 days before the fold's cut-off with flat
+  weights, learning rate 5e-4, at most 60 epochs of 20% of the rows, early stopping with patience 8.
+  The held-out weeks are the early-stopping rows. For arm PA, early stopping reads the held-out rows of
+  series 27 and 28 only; for O2 and PN it reads all held-out rows of the arm's series.
+- **Stage 3:** experiment 740's fine-tune with a 90-day half-life, run through `fit_arm`.
+- **B1 scale:** the scale of the B1 columns is fitted on the fold's training rows with a valid time at
+  or before the cut-off minus 3.5 hours, in the first call of the fold.
+- **Series:** O2 trains on series 28 and 27 (labels D1 and D6). PN adds the 10 admitted public GSPs
+  nearest to them (the 5 nearest to each, measured between NESO region centroids). PA adds all 50
+  admitted public GSPs. A public GSP's label is `G{summary_rank:02d}`, and its target is its Elexon
+  settled power shifted by 30 minutes (Elexon labels a settlement period by its start, the grid labels
+  each half-hour by its end) and divided by its fixed scoring capacity.
+- **Process:** `chain` runs stage A and stage 3 for each fold in one process with one build of the
+  fold; `readout` writes the 13-level and 11-level forecasts. Phases run under `gpu.sh`, which checks
+  the review markers, the 9.0 GPU-process-hour line, and the GPU memory, and takes a lock so that one
+  GPU process runs at a time.
+- **Scoring:** `e00771_score.py` streams one fold at a time, and `e00771_stats.py` computes the
+  contrasts and the verdict. The truth of series 28 and 27 is NGED's telemetry with the flagged
+  half-hours dropped.
 
 ## Files
 
-- `ml-experiments/00771-gsp-network-pooled-across-many-gsps/` holds the code, to be listed with the
-  finished write-up.
-- `data/ml-experiments/00771-gsp-network-pooled-across-many-gsps/` holds the private inputs, fits,
-  and forecasts.
+- `ml-experiments/00771-gsp-network-pooled-across-many-gsps/`: `e00771_common.py` (paths, constants,
+  code-hash stamps), `e00771_control.py` (arms, folds, review markers, failure guard),
+  `e00771_admit.py` (the admission rule), `e00771_summaries.py`, `e00771_sites.py`,
+  `e00771_rows.py`, `e00771_testrows.py`, and `e00771_trailing.py` (inputs), `e00771_fit.py` (the
+  fits and read-outs), `e00771_score.py`, `e00771_baselines.py`, `e00771_report.py`,
+  `e00771_stats.py`, and `e00771_sealed.py` (scoring), `gpu.sh` and `run_fits.sh` (launchers), and
+  `tests/` (guards).
+- Reused: experiments 87, 397, 418, 422, 437, 560, 574, 611, 622, 633, 669, 707, 740, 751, and 760
+  (the legacy closure), where experiment 669's fit script is run from an edited source copy.
+- `data/ml-experiments/00771-gsp-network-pooled-across-many-gsps/` holds the private inputs (the
+  admission table, the ENS summaries of the public GSPs, the rows), `arm_{O2,PN,PA}/` (networks and
+  forecasts), `scores/`, `logs/`, and `reviews/` (markers).
 
 ## Cost and the fallback ladder
 
