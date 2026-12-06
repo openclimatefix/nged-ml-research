@@ -58,10 +58,10 @@ decision_rule: >-
   `inconclusive`, every other case. The sealed block (origins of 2026-07 and 2026-08, valid times before
   2026-09-15) is scored once, after the development verdict is committed and the manager has written
   the sealed marker; it can veto a port or a `supported` reading (a point of N1 or N2 above zero
-  there) and cannot create one. Stop rules: timing gate at 12.0 GPU-process-hours projected; after
+  there) and cannot create one. Stop rules: timing gate at 14.0 GPU-process-hours projected; after
   the four screen folds (2025-02, 2025-08, 2026-01, 2026-06) stop with row 5 if every arm's 5-seed
-  CRPS at series 28 is at least 0.40 points above arm R's on the same rows; stop at 12.0
-  GPU-process-hours spent, whatever the phase. If the timing gate projects over 12.0, arm M0g is
+  CRPS at series 28 is at least 0.40 points above arm R's on the same rows; stop at 14.0
+  GPU-process-hours spent, whatever the phase. If the timing gate projects over 14.0, arm M0g is
   dropped first and the manager is told.
 benchmark: >-
   Experiment 760's stored arm R (10 seeds, 13 levels, the 20 development folds 2024-11 to 2026-06),
@@ -181,6 +181,14 @@ q01.
 - **Anonymisation:** only series 27 and 28, which are grid supply points. No metered generator
   series enters.
 
+## Budget note: the stop line was raised once, before any score
+
+**The stop line is 14.0 GPU-process-hours, raised once from 12.0 by the manager before any fit or
+score.** The brief's 12.0 hours left out the 1.564 hours that the smoke run and the checks had already
+spent. The rule that arm M0g is dropped first stays. If the projection without M0g still exceeds 14.0,
+the timing gate stops the run and the manager decides the cut (the manager's candidate is 4 seeds
+instead of 5) before any fit.
+
 ## Injected share and fallback margin
 
 **The share of injected samples is below 0.3 of all samples.** A sample with no visible history token
@@ -199,7 +207,7 @@ maximum pooled share of 2.47% and a maximum series 28 share of 4.88%.
 Slot: cores 0 to 7 and one GPU process (12 GB cap), a `systemd-run` scope (MemoryMax 32G,
 MemorySwapMax 0, OOMPolicy continue), one BLAS thread, `taskset`. Estimate: M0 and M0f about 5.0
 GPU-process-hours, M1, M1P, and MH about 3.6, the sealed folds about 0.6, so about 9; M0g adds
-about 2.5. Timing gate at 12.0 projected, stop at 12.0. Peak memory of the scorer: one fold and one
+about 2.5. Timing gate at 14.0 projected, stop at 14.0 (see the budget note below). Peak memory of the scorer: one fold and one
 seed at a time, under 8 GB.
 
 **The timing gate's projection.** For each arm, S is the seed-0 time (fit plus predict) of the timing
@@ -207,7 +215,7 @@ fold 2026-01, F is the fixed cost measured on the smoke fold 2025-03, and the ma
 M = max(S - F, 0.2 S). The full run costs 22 folds times the sum of F, plus 22 folds times 5 seeds times
 the sum of M. The projected total is the hours already spent, plus 1.1 times the full run less the
 seed-0 lines already run, plus the hidden-power gate's fits, plus 0.3 hours for the follow-share bank
-and 0.1 hours for the gallery. The gate prints the total with and without M0g. A total over 12.0 hours
+and 0.1 hours for the gallery. The gate prints the total with and without M0g. A total over 14.0 hours
 without M0g stops the run and goes to the manager. The manager's pre-run estimate is about 13
 GPU-process-hours without M0g and about 16 with it, so the cut (candidates: fewer seeds on MH and M0f,
 fewer folds) is the manager's to decide before any fit.

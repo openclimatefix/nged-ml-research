@@ -16,8 +16,8 @@
 #      fixed_code_review marker is written, run P2 (and P0's origin checks) again: P4 refuses
 #      unless every leakage record is newer than that marker (`e00770_common.py checks-gate`).
 # P3   the timing fold 2026-01: every arm fits and forecasts seed 0, the scorer scores it, and the
-#      timing projection runs. A projection over 12.0 GPU-process-hours with M0g writes
-#      `logs/m0g_dropped` (later phases skip M0g; tell the manager). A projection over 12.0 without
+#      timing projection runs. A projection over 14.0 GPU-process-hours with M0g writes
+#      `logs/m0g_dropped` (later phases skip M0g; tell the manager). A projection over 14.0 without
 #      M0g stops with exit 4.
 # P3H  the hidden-power gate: M0, M1, and M0f fit and forecast from the hidden power file, and the
 #      forecasts are compared with P3's.
@@ -33,7 +33,7 @@
 #
 # `--dry-run` prints every step with its marker, device, and script, checks that each script exists,
 # and runs nothing. After every GPU step, and again after every phase, the chain sums the
-# GPU-process-hours and stops with exit 4 at 12.0. A phase that does not exit 0 stops the chain and
+# GPU-process-hours and stops with exit 4 at 14.0. A phase that does not exit 0 stops the chain and
 # passes its exit code on (3 failed, 4 a check or gate failed, 5 marker missing, 75 another GPU
 # phase is running, 76 too little free GPU memory). Do not merge or rebase the branch during a run:
 # a marker hashes this folder's modules that the script imports and both shell files, experiment

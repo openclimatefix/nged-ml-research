@@ -15,7 +15,7 @@
 # and end as seconds since the epoch (`e00770_common.py gpu-hours` sums the gpu lines).
 #
 # Exit codes: 0 done; 3 the phase failed; 4 a check or a gate failed, or the GPU-process-hours
-# reached 12.0; 5 the review marker is missing or stale; 75 another GPU phase of this experiment is
+# reached 14.0; 5 the review marker is missing or stale; 75 another GPU phase of this experiment is
 # running; 76 the GPU has under 4000 MiB free.
 set -u
 D="$(cd "$(dirname "$0")" && pwd)"

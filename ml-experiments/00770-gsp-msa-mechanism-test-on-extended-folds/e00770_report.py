@@ -124,12 +124,23 @@ def block_se(*, totals: np.ndarray, counts: np.ndarray, n_resamples: int) -> flo
 def jackknife_variance(*, model: str, series: int, root: Path | None = None) -> float | None:
     """Return the delete-one-seed jackknife variance of a model's average CRPS (selection rows).
 
+    A fold with 4 seeds has no row for the deletion of its missing seed. Only the deleted seeds
+    that have a row on every fold enter the variance, so that every delete-one value averages the
+    same folds. The fold with 4 seeds then loses one seed in the other deletions, so its term is a
+    mean of 3 seeds where the other folds' terms are means of 4.
+
     Returns:
         The variance, or None where fewer than 2 seeds were scored.
     """
+    sums = pl.read_parquet((root or scores_dir()) / "jack" / "*.parquet").filter(
+        pl.col("model") == model, pl.col("time_series_id") == series
+    )
+    folds_of = sums.group_by("del_seed").agg(folds=pl.col("month").n_unique())
+    if folds_of.is_empty():
+        return None
+    complete = folds_of.filter(pl.col("folds") == folds_of["folds"].max())["del_seed"].to_list()
     frame = (
-        pl.read_parquet((root or scores_dir()) / "jack" / "*.parquet")
-        .filter(pl.col("model") == model, pl.col("time_series_id") == series)
+        sums.filter(pl.col("del_seed").is_in(complete))
         .group_by("del_seed")
         .agg(pl.col("selection_sum").sum(), pl.col("selection_rows").sum())
         .sort("del_seed")
@@ -297,6 +308,8 @@ def verdict_row(  # noqa: PLR0911
         return 0, "stopped (no verdict; the manager decides)"
     if invalid:
         return 1, "invalid"
+    if futility:
+        return 5, "not supported"
     if min_seeds < MIN_SEEDS_PER_FOLD:
         return 2, "failed"
     if n is not None:
@@ -306,7 +319,7 @@ def verdict_row(  # noqa: PLR0911
         one = (n["N1"]["upper"] < 0) != (n["N2"]["upper"] < 0)
         if one or n["N3"]["upper"] < 0:
             return 4, "partly supported"
-    if futility or (n is not None and n["N1"]["point"] > 0 and n["N2"]["point"] > 0):
+    if n is not None and n["N1"]["point"] > 0 and n["N2"]["point"] > 0:
         return 5, "not supported"
     return 6, "inconclusive"
 
@@ -479,8 +492,9 @@ def loss_gap_lines() -> list[str]:
 def run(*, n_boot: int) -> int:
     """Compute every counted and reported reading, print the report, and write `verdict.json`.
 
-    The stop rules, the invalid check, and the futility rule are decided first. A stop, a futility
-    stop, or a missing fold or arm writes the verdict row without computing the contrasts (the
+    The stop rules (the timing gate's stop record and the GPU-process-hours line), the invalid check,
+    and the futility rule are decided first. A fired futility rule is a stop (row 5) whatever folds
+    were fitted. A stop, a futility stop, or a missing fold or arm writes the verdict row without computing the contrasts (the
     counted contrasts need every development fold and every counted arm).
     """
     folds = scored_folds()
@@ -493,7 +507,13 @@ def run(*, n_boot: int) -> int:
         if screen_done
         else {"futility": False, "note": "the screen folds are not all scored"}
     )
-    stop = "gpu_hours" if mine.gpu_process_hours() >= mine.GPU_HOURS_STOP else None
+    stop = (
+        "timing_gate"
+        if mine.timing_gate_stopped()
+        else "gpu_hours"
+        if mine.gpu_process_hours() >= mine.GPU_HOURS_STOP
+        else None
+    )
     models = set(frame["model"].unique().to_list()) if folds else set()
     needed = {f"{m}_avg" for a, b, _ in COUNTED.values() for m in (a, b)}
     complete = len(folds) == len(mine.DEV_FOLDS) and needed <= models
@@ -547,6 +567,12 @@ def run(*, n_boot: int) -> int:
                 if c["se_seed_paired"] is None
                 else f"; paired-seed jackknife se {c['se_seed_paired']:.4f}, half-width {c['half_width_paired']:.4f} (not the counted interval)"
             )
+        )
+    if counted is not None:
+        n3 = counted["N3"]["upper"]
+        lines.append(
+            f"port reading (the plan's smallest gain worth porting is {mine.G}): N3 upper bound"
+            f" {n3:+.4f}, {'below' if n3 < -mine.G else 'not below'} {-mine.G:+.2f}"
         )
     if sensitivity is not None:
         lines.extend(sensitivity_lines(reading=sensitivity))

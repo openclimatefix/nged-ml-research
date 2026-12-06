@@ -155,7 +155,7 @@ def test_fold_sets_and_arms() -> None:
     assert set(mine.ARMS) == {"M0", "M1", "M1P", "MH", "M0f", "M0g"}
     assert set(mine.WARM_ARMS) == {"M1", "M1P", "MH"}
     assert pytest.approx(2.3940) == mine.Z_COUNTED
-    assert pytest.approx(12.0) == mine.GPU_HOURS_STOP
+    assert pytest.approx(14.0) == mine.GPU_HOURS_STOP
     assert mine.FRESH_CAP_STEPS == 7
     assert mine.valid_end_of(fold="2026-06") == datetime(2026, 7, 1, tzinfo=UTC)
     assert mine.valid_end_of(fold="2026-08") == datetime(2026, 9, 15, tzinfo=UTC)
@@ -698,11 +698,11 @@ def test_smoke_gpu_hours_join_the_main_log_once(tmp_path: Path) -> None:
 
 
 def test_gpu_stop_line(tmp_path: Path) -> None:
-    """`assert_under_gpu_stop` passes below 12.0 hours and raises at it."""
+    """`assert_under_gpu_stop` passes below 14.0 hours and raises at it."""
     log = tmp_path / "phase_times.tsv"
-    log.write_text(_log_line(arm="M0", phase="a", seconds=11.9 * 3600) + "\n")
-    assert mine.assert_under_gpu_stop(log=log) == pytest.approx(11.9)
-    log.write_text(_log_line(arm="M0", phase="a", seconds=12.0 * 3600) + "\n")
+    log.write_text(_log_line(arm="M0", phase="a", seconds=13.9 * 3600) + "\n")
+    assert mine.assert_under_gpu_stop(log=log) == pytest.approx(13.9)
+    log.write_text(_log_line(arm="M0", phase="a", seconds=14.0 * 3600) + "\n")
     with pytest.raises(mine.CheckFailedError):
         mine.assert_under_gpu_stop(log=log)
 
@@ -1410,3 +1410,90 @@ def test_all_folds_fallback_is_wired_consistently() -> None:
     assert checks.fallback_failures(
         fold="x", training={"share": 0.01, "per_series": {"28": {"share": 0.2}}}
     )
+
+
+def _stub_report_parts(report: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Stub the report's table-heavy helpers, which these end-to-end tests do not need."""
+    monkeypatch.setattr(report, "table", lambda **_: "table")
+    for name in ("seam_lines", "dropped_lines", "loss_gap_lines"):
+        monkeypatch.setattr(report, name, list)
+    monkeypatch.setattr(mine, "gpu_process_hours", lambda: 0.0)
+
+
+def _write_all_check_records(tmp_path: Path) -> None:
+    for group in mine.required_check_files().values():
+        for path in group:
+            path.write_text("{}")
+
+
+def test_a_fired_futility_gives_row_5_even_with_only_the_screen_folds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The screen stops the chain, so 16 folds never fit; the verdict is row 5, not row 2."""
+    import e00770_report as report
+
+    monkeypatch.setattr(mine, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(mine, "REVIEWS_DIR", tmp_path / "reviews")
+    (tmp_path / "checks").mkdir()
+    _write_all_check_records(tmp_path)
+    folder = tmp_path / "scores" / "losses"
+    folder.mkdir(parents=True)
+    for fold in mine.SCREEN_FOLDS:
+        models = [f"{a}_seed_{s}" for a in report.COUNTED_ARMS for s in range(5)]
+        pl.DataFrame({"model": models}).write_parquet(folder / f"{fold}.parquet")
+    rows = [
+        {"time_series_id": mine.SERIES[0], "model": f"{m}_avg", "crps13": c, "month": "2025-02"}
+        for m, c in [("R", 1.0), *[(a, 1.6) for a in mine.ARMS]]
+    ]
+    monkeypatch.setattr(report, "read_losses", lambda **_: pl.DataFrame(rows))
+    _stub_report_parts(report, monkeypatch)
+    assert report.run(n_boot=10) == mine.EXIT_DONE
+    body = json.loads((tmp_path / "scores" / "verdict.json").read_text())
+    assert body["screen"]["futility"] is True
+    assert body["verdict_row"] == 5
+    assert body["counted"] is None
+
+
+def test_the_timing_gate_stop_gives_row_0(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The gate's stop record gives row 0, and the projection command writes and clears it."""
+    import e00770_report as report
+
+    monkeypatch.setattr(mine, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(mine, "REVIEWS_DIR", tmp_path / "reviews")
+    (tmp_path / "checks").mkdir()
+    (tmp_path / "scores").mkdir()
+    _write_all_check_records(tmp_path)
+    _stub_report_parts(report, monkeypatch)
+    projection = {"projected_total": 15.0, "projected_total_without_m0g": 14.5}
+    monkeypatch.setattr(mine, "timing_projection", lambda **_: projection)
+    monkeypatch.setattr(sys, "argv", ["e00770_common.py", "projection"])
+    with pytest.raises(SystemExit) as stopped:
+        mine.main()
+    assert stopped.value.code == mine.EXIT_CHECK_FAILED
+    assert mine.timing_gate_stopped()
+    assert report.run(n_boot=10) == mine.EXIT_DONE
+    body = json.loads((tmp_path / "scores" / "verdict.json").read_text())
+    assert body["verdict_row"] == 0
+    projection.update(projected_total=10.0, projected_total_without_m0g=9.0)
+    mine.main()  # a passing gate clears the older stop
+    assert not mine.timing_gate_stopped()
+
+
+def test_jackknife_uses_only_the_deletions_that_every_fold_has(tmp_path: Path) -> None:
+    """A fold with 4 seeds has no deletion of its missing seed; that seed's deletion is left out."""
+    import e00770_report as report
+
+    folder = tmp_path / "jack"
+    folder.mkdir()
+    for month, seeds in (("2025-01", range(5)), ("2025-02", range(4))):
+        pl.DataFrame(
+            {
+                "time_series_id": [mine.SERIES[0]] * len(seeds), "month": [month] * len(seeds),
+                "model": ["M0"] * len(seeds), "del_seed": list(seeds),
+                "selection_sum": [10.0 + s for s in seeds], "selection_rows": [10] * len(seeds),
+            }
+        ).write_parquet(folder / f"{month}.parquet")  # fmt: skip
+    got = report.jackknife_variance(model="M0", series=mine.SERIES[0], root=tmp_path)
+    thetas = np.array([(10.0 + s + 10.0 + s) / 20 for s in range(4)])  # seeds 0 to 3, both folds
+    n = 4
+    assert got == pytest.approx((n - 1) / n * ((thetas - thetas.mean()) ** 2).sum())

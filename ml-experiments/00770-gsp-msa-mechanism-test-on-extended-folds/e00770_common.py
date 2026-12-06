@@ -227,7 +227,7 @@ N_BOOT: Final[int] = 20_000
 BOOTSTRAP_SEED: Final[int] = 20261205
 FUTILITY_MARGIN: Final[float] = 0.40
 MIN_SEEDS_PER_FOLD: Final[int] = 4
-GPU_HOURS_STOP: Final[float] = 12.0
+GPU_HOURS_STOP: Final[float] = 14.0
 STORAGE_WARN_GB: Final[float] = 4.0
 STORAGE_STOP_GB: Final[float] = 8.0
 SMOOTHNESS_WARN_RATIO: Final[float] = 1.5
@@ -314,6 +314,16 @@ class SealedRefusedError(GateError):
 def is_smoke() -> bool:
     """Return whether this process runs the smoke run (`E770_SMOKE=1`)."""
     return os.environ.get("E770_SMOKE") == "1"
+
+
+def timing_gate_stop_path() -> Path:
+    """Return the record that the timing gate writes when the projection is over the stop line without M0g."""
+    return DATA_DIR / "logs" / "timing_gate_stop"
+
+
+def timing_gate_stopped() -> bool:
+    """Return whether the timing gate stopped the run (the report then gives verdict row 0)."""
+    return timing_gate_stop_path().exists()
 
 
 def m0g_dropped() -> bool:
@@ -1054,11 +1064,14 @@ def main() -> None:  # noqa: PLR0912
             sys.exit(EXIT_CHECK_FAILED)
         print(json.dumps(projection, indent=1))
         if projection["projected_total_without_m0g"] > GPU_HOURS_STOP:
+            timing_gate_stop_path().parent.mkdir(parents=True, exist_ok=True)
+            timing_gate_stop_path().write_text(json.dumps(projection, indent=1))
             print(
                 f"projection over {GPU_HOURS_STOP} GPU-process-hours even without M0g",
                 file=sys.stderr,
             )
             sys.exit(EXIT_CHECK_FAILED)
+        timing_gate_stop_path().unlink(missing_ok=True)  # a gate that passes clears an older stop
         if projection["projected_total"] > GPU_HOURS_STOP:
             marker = DATA_DIR / "logs" / "m0g_dropped"
             marker.parent.mkdir(parents=True, exist_ok=True)
