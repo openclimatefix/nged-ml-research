@@ -642,6 +642,7 @@ include = [
     "ml-experiments/00733-msa-forecaster-with-untangled-d8-history/tests/*.py",
     "ml-experiments/00732-msa-d8-untangling-network-synthetic-injections/*.py",
     "ml-experiments/00732-msa-d8-untangling-network-synthetic-injections/tests/*.py",
+    "ml-experiments/00771-gsp-network-pooled-across-many-gsps/e00771_figures.py",
 ]
 
 [tool.ty.overrides.rules]

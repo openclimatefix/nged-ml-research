@@ -401,8 +401,7 @@ afterwards.
 
 ## Cost, stop rules, and the standing practices
 
-- **Fit counts:** O2, PN, and PA, each 25 folds x 3 seeds, plus PP (conditional, gated in "Arms")
-   Experiment 760's log gives about 0.0055 GPU-process-hours per chain
+- **Fit counts:** O2, PN, and PA, each 25 folds x 3 seeds, plus PP (conditional, gated in "Arms"). Experiment 760's log gives about 0.0055 GPU-process-hours per chain
   without stage 1, so O2 costs about 0.7. Phase time is mostly fixed overhead for 2 series, and
   training time grows roughly with the number of batches, so PN (about 6 times O2's rows) is
   projected at about 2.5 and PA (about 28 times) at 5 to 8, with the sum fixed only after the smoke
