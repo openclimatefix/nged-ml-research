@@ -48,6 +48,8 @@ SERIES_NAMES: Final[dict[int, str]] = {28: "Bicker Fen", 27: "Walpole"}
 MONTHS: Final[dict[str, str]] = {"winter": "2025-12", "summer": "2025-06"}
 LEVELS: Final[tuple[str, ...]] = ("q05", "q50", "q95")
 ORIGIN_DAY: Final[int] = 9
+N_ADMITTED: Final[int] = 50
+LAGS_NOTE: Final[str] = "Lags use 3.5 h latency, not available in operation."
 
 
 def save(*, chart: alt.TopLevelMixin, name: str) -> None:
@@ -57,9 +59,26 @@ def save(*, chart: alt.TopLevelMixin, name: str) -> None:
     print(f"wrote {DOCS / name}", flush=True)
 
 
+def admitted_gsps() -> pl.DataFrame:
+    """Return the 50 admitted public GSPs, in the order of their embedding rows (summary rank).
+
+    Raises:
+        FileNotFoundError: If the admission table is missing.
+        ValueError: If the table does not hold 50 admitted GSPs.
+    """
+    if not k.ADMISSION_TABLE.exists():
+        msg = f"the admission table {k.ADMISSION_TABLE} is missing"
+        raise FileNotFoundError(msg)
+    table = pl.read_parquet(k.ADMISSION_TABLE).filter(pl.col("admitted")).sort("summary_rank")
+    if table.height != N_ADMITTED:
+        msg = f"{table.height} admitted GSPs, not {N_ADMITTED}"
+        raise ValueError(msg)
+    return table
+
+
 def names() -> pl.DataFrame:
     """Return `time_series_id` and name of every plotted series (public GSPs and the two NGED)."""
-    table = pl.read_parquet(k.ADMISSION_TABLE).filter(pl.col("summary_rank").is_not_null())
+    table = admitted_gsps()
     public = table.select(
         time_series_id=(pl.col("summary_rank") + k.GSP_ID_BASE).cast(pl.Int32), gsp="gsp"
     )
@@ -182,8 +201,9 @@ def forecast_chart(*, rows: list[tuple[str, str, int]], hours: int, name: str, t
         (band + medians + truth_line)
         .properties(width=WIDTH - 80, height=130)
         .facet(row=alt.Row("panel:N", title=None), title=alt.TitleParams(title, subtitle=[
-            "Black: NGED telemetry. Lines: median forecast of O2 (control) and PA (pooled over all",
-            "admitted GSPs). Band: PA's 5% to 95% quantiles. One forecast origin at 09:00 UTC.",
+            "Black: NGED telemetry. Lines: median of O2 (control, 2 GSPs) and PA (pooled over",
+            "2 NGED + 50 public GSPs), each a 3-seed average. Band: PA's 5% to 95% quantiles.",
+            "One forecast origin at 09:00 UTC.",
         ]))
     )  # fmt: skip
     save(chart=chart, name=name)
@@ -192,7 +212,7 @@ def forecast_chart(*, rows: list[tuple[str, str, int]], hours: int, name: str, t
 def public_gsps(*, season: str) -> None:
     """Draw arm PA's 14-day forecast at 8 public GSPs of different size and region."""
     month = MONTHS[season]
-    admission = pl.read_parquet(k.ADMISSION_TABLE).filter(pl.col("summary_rank").is_not_null())
+    admission = admitted_gsps()
     ordered = admission.sort("scoring_capacity_mw")
     picks = ordered[np.linspace(0, ordered.height - 1, 8).round().astype(int).tolist()]
     forecasts, observed = [], []
@@ -226,8 +246,9 @@ def public_gsps(*, season: str) -> None:
             title=alt.TitleParams(
                 f"Arm PA forecasts eight public GSPs of different size, {season} {month}",
                 subtitle=[
-                    "Black: Elexon settled power (settlement data). Purple line: PA's median.",
-                    "Band: 5% to 95% quantiles. One 14-day forecast origin at 09:00 UTC.",
+                    "Black: Elexon settlement data. Purple line: PA's median (3-seed",
+                    "average). Band: 5% to 95% quantiles. One 14-day origin at 09:00 UTC. "
+                    + LAGS_NOTE,
                 ],
             ),
         )
@@ -237,20 +258,25 @@ def public_gsps(*, season: str) -> None:
 
 def gsp_map(*, blocks: pl.DataFrame) -> None:
     """Draw the admitted public GSPs by position, coloured by arm PA's CRPS."""
-    admission = pl.read_parquet(k.ADMISSION_TABLE).filter(pl.col("summary_rank").is_not_null())
+    admission = admitted_gsps()
     pooled = report.pooled(blocks=blocks).filter(pl.col("arm") == "PA")
     frame = admission.with_columns(
-        time_series_id=(pl.col("summary_rank") + k.GSP_ID_BASE).cast(pl.Int32)
+        time_series_id=(pl.col("summary_rank") + k.GSP_ID_BASE).cast(pl.Int32),
+        east=pl.col("lon") * float(np.cos(np.radians(54.0))),
     ).join(pooled, on="time_series_id", validate="1:1")
     chart = (
         alt.Chart(frame)
         .mark_circle(opacity=0.85)
         .encode(
-            x=alt.X("lon:Q", title="Longitude (degrees east)", scale=alt.Scale(zero=False)),
+            x=alt.X(
+                "east:Q",
+                title="Distance east (degrees of longitude x cosine of 54 degrees north)",
+                scale=alt.Scale(zero=False),
+            ),
             y=alt.Y("lat:Q", title="Latitude (degrees north)", scale=alt.Scale(zero=False)),
             size=alt.Size("scoring_capacity_mw:Q", title="Scoring capacity (MW)"),
             color=alt.Color(
-                "crps:Q", title="CRPS (points of capacity)", scale=alt.Scale(scheme="viridis")
+                "crps:Q", title="CRPS (points of scoring capacity)", scale=alt.Scale(range="ramp")
             ),
             tooltip=["gsp", "crps"],
         )
@@ -261,7 +287,8 @@ def gsp_map(*, blocks: pl.DataFrame) -> None:
                 "Arm PA's CRPS varies by GSP",
                 subtitle=[
                     "Each circle is one admitted public GSP, at the centroid of its NESO region.",
-                    "Colour: PA's CRPS against Elexon settlement data, 20 development months.",
+                    "Colour: PA's CRPS (points of scoring capacity), Elexon settlement data,",
+                    "20 development months. Size: scoring capacity. " + LAGS_NOTE,
                 ],
             ),
         )
@@ -276,9 +303,9 @@ def embeddings() -> None:
     centred = weight - weight.mean(axis=0)
     _, singular, vt = np.linalg.svd(centred, full_matrices=False)
     xy = centred @ vt[:2].T
-    admission = pl.read_parquet(k.ADMISSION_TABLE).filter(pl.col("summary_rank").is_not_null())
+    admission = admitted_gsps()
     public = admission.sort("summary_rank")["gsp"].to_list()
-    labels = [SERIES_NAMES[28], SERIES_NAMES[27], *public]
+    labels = [SERIES_NAMES[28], SERIES_NAMES[27], *public]  # row 0 is D1 (28), row 1 is D6 (27)
     if len(labels) != len(weight):
         msg = f"{len(labels)} series labels for {len(weight)} embeddings"
         raise ValueError(msg)
@@ -310,8 +337,8 @@ def embeddings() -> None:
         title=alt.TitleParams(
             "Arm PA's learned GSP embeddings, projected to 2 dimensions",
             subtitle=[
-                "One point per series (fold 2026-06, seed 0). The projection is the first two",
-                "principal components of the 8-dimensional embedding.",
+                "One point per series (50 public GSPs and 2 NGED GSPs; fold 2026-06, seed 0). The",
+                "projection is the first two principal components of the 8-dimensional embedding.",
             ],
         ),
     )
@@ -365,8 +392,23 @@ def loss_curves() -> None:
     save(chart=chart, name="loss_curves.svg")
 
 
+def require_inputs() -> None:
+    """Stop with a clear message if a stored input of the figures is missing."""
+    wanted = [
+        score.scores_dir() / "verdict.json",
+        score.scores_dir() / "truth.parquet",
+        mine.arm_root(arm="PA") / "work" / "pa" / "models" / "K_LG35_B1" / "2026-06_d0_s0.pt",
+        k.ADMISSION_TABLE,
+    ]
+    missing = [str(p) for p in wanted if not p.exists()]
+    if missing:
+        msg = f"cannot draw the figures, these inputs are missing: {missing}"
+        raise FileNotFoundError(msg)
+
+
 def main() -> None:
     """Draw every figure."""
+    require_inputs()
     blocks = stats.read_blocks(folder=score.scores_dir() / "dev")
     contrasts()
     for hours, name, title in (
