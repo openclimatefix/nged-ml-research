@@ -264,8 +264,8 @@ def loss_chart(*, rows: list[dict[str, str | int | float]]) -> alt.FacetChart:
             title=alt.TitleParams(
                 "Stage A's training and validation loss, epoch by epoch",
                 subtitle=[
-                    "Loss: negative log-likelihood per row (lower is better). Fold 2025-03, seed 0.",
-                    "Each epoch uses 20% of the training rows. Arm PA stops on the two NGED series.",
+                    "Loss: negative log-likelihood per row (lower is better). Fold 2025-03, seed 0",
+                    "Each epoch uses 20% of the rows. Arm PA stops on the two NGED series.",
                 ],
             ),
         )
