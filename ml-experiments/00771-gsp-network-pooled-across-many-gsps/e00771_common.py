@@ -41,3 +41,10 @@ MIN_MEAN_OVER_P99: Final[float] = 0.10
 N_NEIGHBOURS_EACH: Final[int] = 5
 """Arm PN adds this many nearest admitted GSPs to each NGED GSP."""
 SCORING_CAPACITY_QUANTILE: Final[float] = 0.995
+
+GSP_ID_BASE: Final[int] = 1000
+"""A public GSP's `time_series_id` is this plus its 1-based rank in the sorted admitted list."""
+SUMMARIES: Final[Path] = INPUTS / "ens_summary_gsps"
+"""One file per 00:00 UTC run: mean and standard deviation over members, per admitted GSP."""
+FIRST_RUN: Final[datetime] = datetime(2020, 10, 15, tzinfo=UTC)
+LAST_RUN: Final[datetime] = datetime(2026, 11, 30, tzinfo=UTC)
