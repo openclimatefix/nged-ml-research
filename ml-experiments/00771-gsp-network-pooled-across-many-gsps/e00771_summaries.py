@@ -92,6 +92,9 @@ def main() -> None:
     ) as pool:
         for line in pool.map(build_run, [(r, str(k.SUMMARIES)) for r in todo]):
             print(line, flush=True)
+    import e00771_control as control
+
+    control.write_upstream_stamp(name="summaries")
 
 
 if __name__ == "__main__":

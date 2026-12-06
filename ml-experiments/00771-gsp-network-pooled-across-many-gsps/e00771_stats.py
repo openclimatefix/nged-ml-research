@@ -147,7 +147,11 @@ def verdict(*, c1: dict[str, Any], c2: dict[str, Any], stops: dict[str, bool]) -
             hidden-power gate, the origin-time test, or the climatology stop (an arm worse than
             climatology) leaves the experiment without a verdict.
     """
-    failed = [rule for rule in STOP_RULES if stops.get(rule) is not True]
+    failed = [
+        rule
+        for rule in STOP_RULES
+        if not isinstance(stops.get(rule), bool | np.bool_) or not stops[rule]
+    ]
     if failed:
         msg = f"no verdict: stop rules not met or not reported: {failed}"
         raise StopRuleError(msg)

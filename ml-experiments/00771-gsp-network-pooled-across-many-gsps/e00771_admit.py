@@ -183,6 +183,9 @@ def main() -> None:
     table = build()
     k.INPUTS.mkdir(parents=True, exist_ok=True)
     table.write_parquet(k.ADMISSION_TABLE)
+    import e00771_control as control
+
+    control.write_upstream_stamp(name="admission")
     admitted = table.filter(pl.col("admitted"))
     print(
         f"admitted {admitted.height} of {table.height}; "

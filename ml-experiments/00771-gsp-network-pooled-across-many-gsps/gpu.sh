@@ -41,14 +41,22 @@ gate=$?
 [ $gate -ne 0 ] && exit 3
 if [ "$DEVICE" = "gpu" ]; then
   used=$(env E771_ROOT="$ROOT" E00740_ROOT="$ROOT" "$PY" "$D/e00771_control.py" gpu-hours "$ROOT/logs/phase_times.tsv")
+  case "$used" in
+    ''|*[!0-9.]*|*.*.*) echo "gpu-hours gave no number ('$used'); $PHASE not started" >&2; exit 4 ;;
+  esac
   if awk -v u="$used" -v s="$GPU_STOP_H" 'BEGIN { exit !(u >= s) }'; then
     echo "GPU total $used h has reached $GPU_STOP_H h; $PHASE not started" >&2
     exit 4
   fi
   # The phase may run only for the hours that are left; `timeout` kills it at the line, and the
   # time log below counts the killed phase's hours.
-  LIMIT=$(awk -v u="$used" -v s="$GPU_STOP_H" 'BEGIN { printf "%d", (s - u) * 3600 }')
-  LIMIT_CMD=(timeout --signal=TERM "$LIMIT")
+  # Rounded up, so that a limit under one second is one second, never 0 (`timeout 0` has no limit).
+  LIMIT=$(awk -v u="$used" -v s="$GPU_STOP_H" 'BEGIN { x = (s - u) * 3600; n = int(x); if (n < x) n++; print n }')
+  if [ "$LIMIT" -lt 1 ]; then
+    echo "no GPU time left ($used of $GPU_STOP_H h); $PHASE not started" >&2
+    exit 4
+  fi
+  LIMIT_CMD=(timeout -k 60 --signal=TERM "$LIMIT")
   free=$(nvidia-smi -i "${CUDA_VISIBLE_DEVICES:-0}" --query-gpu=memory.free --format=csv,noheader,nounits | head -1)
   case "$free" in
     ''|*[!0-9]*) echo "nvidia-smi gave no numeric free memory; $PHASE not started" >&2; exit 75 ;;

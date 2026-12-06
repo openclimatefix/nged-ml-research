@@ -164,6 +164,8 @@ PN are the 5 GSPs nearest to each NGED GSP among those that pass every check exc
 test, measured between NESO region centroids.** The code writes the admission table with the
 reason for each rejection, and the page prints it.
 
+**Upstream stamps were written by hand.** The admission table and the ENS summaries carry a stamp of the code that built them. The scripts now write their own stamp when they build. The stamps on disk were written by hand at 05:53 on 2026-12-06, after the summary build at 02:04 and after the polygon-rule edit, which changed no summary identifier, so the stored summaries are the ones the current code would build.
+
 **Elexon time labels.** Elexon labels a settlement period by its start, and the grid of NGED's
 telemetry labels each half-hour by its end. The public GSPs' power moves on by 30 minutes before it
 is placed on the grid. On 2024, the Elexon sum of WALP_1 and WALP_B correlates 0.9725 with series
