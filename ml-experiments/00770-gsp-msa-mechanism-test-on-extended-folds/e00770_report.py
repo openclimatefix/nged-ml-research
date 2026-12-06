@@ -216,6 +216,8 @@ def touches_gap(*, init_times: pl.Series) -> pl.Series:
     The window runs from 15 days before the contract origin (3 hours after `power_fcst_init_time`)
     up to the contract origin, which is the union of the ages 1 to 15 that the arms read, so every
     arm drops the same origins.
+
+    The 3-hour offset may look wrong, but the gap days are whole days, so it changes no dropped origin.
     """
     window = pl.DataFrame({"contract": init_times.dt.offset_by("3h")}).with_columns(
         start=pl.col("contract").dt.offset_by(f"-{mine.SENSITIVITY_HISTORY_DAYS}d")

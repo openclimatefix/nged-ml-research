@@ -4,7 +4,7 @@
 Usage: python e00770_gallery.py [--fold 2026-01] [--out DIR] [--device cuda]
 
 The gallery draws the steps of the three step arms on the real stage 2 stream of one fold, seed 0,
-pass 0, with the draws that `e00770_train.py` uses (the same generators and seeds). It picks the
+pass 0, with the same generators and seeds that `e00770_train.py` uses (training also applies block-dropout masks, which the gallery omits). It picks the
 first two positive and the first two negative injected samples of the stream (a rule, not a choice
 by eye) and shows, for each, the clean history, the history with the step (the same in all three
 arms, by construction), and the target row under each arm: M1 shifts it by the history's step, M1P
@@ -163,7 +163,7 @@ def run(*, fold: str, out: Path, device: str) -> None:
     chart = alt.vconcat(*panels, spacing=16).properties(  # ty: ignore[invalid-argument-type]
         title=figs.title(
             main=f"Injected level steps on real history, fold {fold}, seed 0, pass 0",
-            sub="Each panel is one training sample. The history with the step is the same for M1, M1P, and MH; the arms differ in the target row.",
+            sub="Each panel is one training sample drawn with the same generators as training (without its block-dropout masks). The history with the step is the same for M1, M1P, and MH; the arms differ in the target row.",
         )
     )
     figs.save(chart=chart, out=out, name="gallery_steps")

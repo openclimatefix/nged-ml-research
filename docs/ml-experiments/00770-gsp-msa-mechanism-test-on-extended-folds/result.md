@@ -274,17 +274,21 @@ review.
 ## Development verdict
 
 **Development verdict: inconclusive (verdict row 6).** All three counted intervals at series 28
-contain zero, and no arm's seed means beat arm R. The development scorer printed these, in points of
+contain zero. The development scorer printed these, in points of
 effective capacity, for all leads on valid times before 2026-07-01, with z = 2.3940:
 
 - N1, M1 minus M1P (paired by seed): -0.024, interval -0.243 to +0.194.
 - N2, M1 minus MH (paired by seed): -0.021, interval -0.241 to +0.198.
 - N3, M0f minus arm R (unpaired): -0.003, interval -0.369 to +0.363.
 
-Mean CRPS at series 28 over the development folds: arm R 10.93, M0 10.98, M0f 10.94, M1 11.03, MH
-11.07, M1P 11.08, climatology 12.47. The pre-registered sensitivity reading, which drops every scored
-origin whose history window touches a series-28 gap day, gives the same row. The sealed block is not
-yet scored. Its sign alone may veto a row-3 verdict, so with row 6 it changes nothing.
+Mean CRPS at series 28 over the 20 development folds: M0f 11.678, arm R 11.681, M1 11.734, M0
+11.753, MH 11.755, M1P 11.758, climatology 13.571. M0f (power at 3.5-hour delay) is 0.003 points
+better than arm R, which the N3 interval shows is no difference. The four screen folds alone gave a
+different ranking (arm R 10.93, M0 10.98, M0f 10.94, M1 11.03, MH 11.07, M1P 11.08), so the screen
+means are interim and are not the development means. At series 27, a reported reading and not a
+counted one, M1 minus M0 is +0.176 (interval -0.085 to +0.436), and all 4 seed pairs are worse for
+M1. The pre-registered sensitivity reading, which drops every scored origin whose history window
+touches a series-28 gap day, gives the same row. The sealed block can only veto a row-3 verdict, so with row 6 it changes nothing.
 
 ## Sealed block
 

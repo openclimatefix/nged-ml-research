@@ -103,6 +103,10 @@ def fold_of(*, origin: datetime) -> str:
     return origin.strftime("%Y-%m")
 
 
+SEEDS_AVERAGED: dict[str, int] = {}
+"""The smallest number of seeds averaged per system in the current 14-day figure (for its subtitle)."""
+
+
 def seed_average(
     *, model: str, fold: str, series: int, origin: datetime, stitch: bool
 ) -> pl.DataFrame:
@@ -131,12 +135,18 @@ def seed_average(
             .sort("valid_time")
         )
         if frame.height != score.WINDOW:
+            print(
+                f"WARNING: {model} seed {seed} fold {fold} series {series} origin {origin:%Y-%m-%d}: "
+                f"{frame.height} of {score.WINDOW} rows, so the seed is left out of the average",
+                flush=True,
+            )
             continue
         q = frame.select(mine.DELIVERY_COLUMNS).to_numpy().astype(np.float64)
         if stitch and model != "R":
             q = core.stitch(q=q[None])[0]
         stack.append(q)
         keys = frame["valid_time"]
+    SEEDS_AVERAGED[model] = min(SEEDS_AVERAGED.get(model, len(stack)), len(stack))
     if not stack or keys is None:
         return pl.DataFrame(
             schema={
@@ -206,6 +216,7 @@ def forecast_figure(
         schema={"valid_time": pl.Datetime("us", "UTC")},
     )
     panels = []
+    SEEDS_AVERAGED.clear()
     for system in ("R", *mine.active_arms()):
         after = seed_average(
             model=system, fold=fold_of(origin=origin), series=series, origin=origin, stitch=True
@@ -232,7 +243,8 @@ def forecast_figure(
             sub=(
                 "Black: cleaned readings. Coloured line: median of the seed-averaged forecast after stitching. "
                 "Dashed grey line: median before stitching (MSA arms). Shade: 90% band (q05 to q95). "
-                "Dotted vertical lines: the 12:00 UTC seams between lead days. Readings in % of effective capacity."
+                "Dotted vertical lines: the 12:00 UTC seams between lead days. Readings in % of effective capacity. "
+                "Seeds averaged: " + ", ".join(f"{k} {v}" for k, v in SEEDS_AVERAGED.items()) + "."
             ),
         )
     )
