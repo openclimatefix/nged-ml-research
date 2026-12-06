@@ -404,7 +404,21 @@ better. The dose-response check (PN between O2 and PA at both series) does not h
 | C3 | PN minus O2 | Bicker Fen (series 28) | -0.02 | -0.30 to +0.26 |
 | C4 | PN minus O2 | Walpole (series 27) | -0.10 | -0.46 to +0.26 |
 
-The sealed block (2026-07 to 2026-11) has not been scored when this section is committed.
+### Sealed block (2026-07 to 2026-11), scored once after the verdict commit
+
+**The sealed block's point estimates split by series, so the block neither vetoes nor confirms a port.**
+The block was scored once, after commit `919ca0a86`. The scorer reports signs only, with no interval, and
+nothing was tuned on it. The development verdict is inconclusive, so the sealed block cannot change it.
+
+| Contrast | Arms | Series | Sign of the point |
+|---|---|---|---|
+| C1 | PA minus O2 | Bicker Fen (series 28) | negative (PA better) |
+| C2 | PA minus O2 | Walpole (series 27) | positive (PA worse) |
+| C3 | PN minus O2 | Bicker Fen (series 28) | negative (PN better) |
+| C4 | PN minus O2 | Walpole (series 27) | positive (PN worse) |
+
+The signs at Bicker Fen reverse the development signs of C1 (positive there), which is what an effect
+indistinguishable from zero looks like. They support no port.
 
 ## Scoring notes
 
