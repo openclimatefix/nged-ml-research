@@ -63,7 +63,7 @@ cd "$R" || exit 3
 [ -n "${E770_ENV_DONE:-}" ] || { source ml-experiments/00524*/env.sh; export E770_ENV_DONE=1; }  # once: PYTHONPATH doubled exceeds the 128 KiB limit on one environment string
 TOP="${E770_ROOT:-$DATA_PATH_INTERNAL/ml-experiments/00770-gsp-msa-mechanism-test-on-extended-folds}"
 PY="$R/.venv/bin/python"
-SEEDS="0 1 2 3 4"
+SEEDS="0 1 2 3"
 SMOKE_FOLD=2025-03
 TIMING_FOLD=2026-01
 HIDDEN_FOLD=2026-01

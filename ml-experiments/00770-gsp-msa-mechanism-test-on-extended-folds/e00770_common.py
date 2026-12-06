@@ -133,7 +133,7 @@ FRESH_ARMS: Final[tuple[ArmType, ...]] = ("M0f",)
 GROUP_ARMS: Final[tuple[ArmType, ...]] = ("M0g",)
 CORE_ARMS: Final[tuple[ArmType, ...]] = ("M0", "M1", "M1P", "MH", "M0f")
 """The arms of the counted contrasts; M0g is dropped first when the timing gate projects over."""
-SEEDS: Final[tuple[int, ...]] = (0, 1, 2, 3, 4)
+SEEDS: Final[tuple[int, ...]] = (0, 1, 2, 3)
 CONTROL_SEEDS: Final[tuple[int, ...]] = tuple(range(10))
 FOLDS_ALL: Final[tuple[str, ...]] = _months(first="2024-11", count=22)
 DEV_FOLDS: Final[tuple[str, ...]] = FOLDS_ALL[:20]

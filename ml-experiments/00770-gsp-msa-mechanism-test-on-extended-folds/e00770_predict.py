@@ -1,7 +1,7 @@
 # ruff: noqa: E501
 """Experiment 770: forecast the scored origins of one arm and fold (GPU, a process of its own).
 
-Usage: python e00770_predict.py --arm M0 --fold 2026-01 --seeds 0 1 2 3 4
+Usage: python e00770_predict.py --arm M0 --fold 2026-01 --seeds 0 1 2 3
        [--rows test|validation] [--hidden]
 
 The process builds the predict-phase fold data, forecasts every scored origin at lead days 1 to 14,

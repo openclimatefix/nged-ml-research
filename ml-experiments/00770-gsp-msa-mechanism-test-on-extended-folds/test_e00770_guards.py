@@ -143,14 +143,14 @@ def test_shell_scripts_are_valid_and_name_existing_scripts() -> None:
 
 
 def test_fold_sets_and_arms() -> None:
-    """20 development folds, 2 sealed folds, 5 seeds for the arms, 10 for arm R, and the six arms."""
+    """20 development folds, 2 sealed folds, 4 seeds for the arms, 10 for arm R, and the six arms."""
     assert len(mine.DEV_FOLDS) == 20
     assert mine.DEV_FOLDS[0] == "2024-11"
     assert mine.DEV_FOLDS[-1] == "2026-06"
     assert mine.SEALED_FOLDS == ("2026-07", "2026-08")
     assert len(mine.FOLDS_ALL) == 22
     assert not set(mine.DEV_FOLDS) & set(mine.SEALED_FOLDS)
-    assert mine.SEEDS == (0, 1, 2, 3, 4)
+    assert mine.SEEDS == (0, 1, 2, 3)
     assert tuple(range(10)) == mine.CONTROL_SEEDS
     assert set(mine.ARMS) == {"M0", "M1", "M1P", "MH", "M0f", "M0g"}
     assert set(mine.WARM_ARMS) == {"M1", "M1P", "MH"}
@@ -454,7 +454,7 @@ def test_verdict_rows_zero_to_six() -> None:
         args: dict[str, Any] = {
             "stop": None,
             "invalid": False,
-            "min_seeds": 5,
+            "min_seeds": 4,
             "futility": False,
             "n": counted(n1=0.0, n2=0.0, n3=0.5),
         }
@@ -598,9 +598,9 @@ def test_timing_projection_from_the_time_log(tmp_path: Path) -> None:
     assert out["hours_M0_fixed"] == pytest.approx(95 / 3600)
     assert out["projected_total"] > out["projected_total_without_m0g"]
     marginal = {a: max(seed_zero[a] - fixed[a], 0.2 * seed_zero[a]) for a in mine.ARMS}
-    full = len(mine.FOLDS_ALL) * sum(fixed[a] for a in mine.CORE_ARMS) + len(
-        mine.FOLDS_ALL
-    ) * 5 * sum(marginal[a] for a in mine.CORE_ARMS)
+    full = len(mine.FOLDS_ALL) * sum(fixed[a] for a in mine.CORE_ARMS) + len(mine.FOLDS_ALL) * len(
+        mine.SEEDS
+    ) * sum(marginal[a] for a in mine.CORE_ARMS)
     hidden = sum(seed_zero[a] for a in mine.HIDDEN_GATE_ARMS)
     expected = (
         out["spent"]
@@ -961,7 +961,7 @@ def test_an_arm_without_seeds_on_one_fold_gives_row_2(
     folder = tmp_path / "scores" / "losses"
     folder.mkdir(parents=True)
     for fold in mine.DEV_FOLDS:
-        models = [f"{a}_seed_{s}" for a in report.COUNTED_ARMS for s in range(5)]
+        models = [f"{a}_seed_{s}" for a in report.COUNTED_ARMS for s in range(4)]
         if fold == "2025-03":
             models = [m for m in models if not m.startswith("M1P_")]
         pl.DataFrame({"model": models}).write_parquet(folder / f"{fold}.parquet")
@@ -1439,7 +1439,7 @@ def test_a_fired_futility_gives_row_5_even_with_only_the_screen_folds(
     folder = tmp_path / "scores" / "losses"
     folder.mkdir(parents=True)
     for fold in mine.SCREEN_FOLDS:
-        models = [f"{a}_seed_{s}" for a in report.COUNTED_ARMS for s in range(5)]
+        models = [f"{a}_seed_{s}" for a in report.COUNTED_ARMS for s in range(4)]
         pl.DataFrame({"model": models}).write_parquet(folder / f"{fold}.parquet")
     rows = [
         {"time_series_id": mine.SERIES[0], "model": f"{m}_avg", "crps13": c, "month": "2025-02"}
@@ -1497,3 +1497,23 @@ def test_jackknife_uses_only_the_deletions_that_every_fold_has(tmp_path: Path) -
     thetas = np.array([(10.0 + s + 10.0 + s) / 20 for s in range(4)])  # seeds 0 to 3, both folds
     n = 4
     assert got == pytest.approx((n - 1) / n * ((thetas - thetas.mean()) ** 2).sum())
+
+
+def test_four_seeds_on_every_fold_meet_the_seed_minimum(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With the 4 seeds of `SEEDS` on every fold, the fewest seeds is 4, which passes; 3 would not."""
+    import e00770_report as report
+
+    monkeypatch.setattr(mine, "DATA_DIR", tmp_path)
+    folder = tmp_path / "scores" / "losses"
+    folder.mkdir(parents=True)
+    assert len(mine.SEEDS) == report.MIN_SEEDS_PER_FOLD == 4
+    for fold in mine.DEV_FOLDS:
+        models = [f"{a}_seed_{s}" for a in report.COUNTED_ARMS for s in mine.SEEDS]
+        pl.DataFrame({"model": models}).write_parquet(folder / f"{fold}.parquet")
+    assert report.min_seeds_per_fold() == 4
+    assert report.verdict_row(stop=None, invalid=False, min_seeds=4, futility=False, n=None)[0] == 6
+    models = [f"{a}_seed_{s}" for a in report.COUNTED_ARMS for s in range(3)]
+    pl.DataFrame({"model": models}).write_parquet(folder / "2025-03.parquet")
+    assert report.min_seeds_per_fold() == 3

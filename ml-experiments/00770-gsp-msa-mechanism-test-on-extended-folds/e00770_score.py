@@ -2,7 +2,7 @@
 """Experiment 770: per-row losses and seed-jackknife sums of arm R, the MSA arms, and the baselines (CPU).
 
 The scorer streams one fold at a time. For each fold it reads the forecasts of every seed of arm R
-(experiment 760's stored forecasts, seeds 0 to 9, read in place) and of the MSA arms (seeds 0 to 4),
+(experiment 760's stored forecasts, seeds 0 to 9, read in place) and of the MSA arms (seeds 0 to 3),
 cuts each to the scored window, and relabels the origin to 12:00 UTC (experiment 740's scorer).
 **Every MSA arm is stitched with experiment 761's rule, per seed, before anything is scored**; arm R
 and the two baselines are scored as stored. All models are scored on the **intersection of their

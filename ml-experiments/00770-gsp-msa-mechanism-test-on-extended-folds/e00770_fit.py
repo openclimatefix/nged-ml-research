@@ -1,7 +1,7 @@
 # ruff: noqa: E501
 """Experiment 770: fit one arm at one fold for several seeds (GPU).
 
-Usage: python e00770_fit.py --arm M0 --fold 2026-01 --seeds 0 1 2 3 4 [--smoke] [--hidden]
+Usage: python e00770_fit.py --arm M0 --fold 2026-01 --seeds 0 1 2 3 [--smoke] [--hidden]
        [--max-passes N]
 
 One process per (arm, fold) builds the fold's data once and loops over the seeds. The cold arms

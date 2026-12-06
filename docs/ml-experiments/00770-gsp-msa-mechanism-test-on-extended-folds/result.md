@@ -49,7 +49,8 @@ decision_rule: >-
   delete-one-seed jackknife variances of the two averages, summed), as in experiments 756 and 761.
   The smallest gain worth porting is not set: no MSA arm is portable before the believability and
   lower-tail problems are fixed, so every verdict is scientific. Porting would need N3's upper
-  bound below -0.17 (experiment 756's threshold) after stitching. Verdict, first row that matches:
+  bound below -0.17 (experiment 756's threshold) after stitching. Verdict, first row that matches, tested in the
+  order 0, 1, 5 (futility case only), 2, 3, 4, 5 (points case), 6 (a fired futility ends the run):
   (0) stopped, a stop rule fired, verdict as the stop rule states; (1) `invalid`, a leakage, poison,
   or origin-time test failed on a scored run; (2) `failed`, an arm has fewer than 4 seeds on any
   development fold; (3) `supported`, N1 and N2 both have their upper bounds below 0; (4) `partly
@@ -59,7 +60,7 @@ decision_rule: >-
   2026-09-15) is scored once, after the development verdict is committed and the manager has written
   the sealed marker; it can veto a port or a `supported` reading (a point of N1 or N2 above zero
   there) and cannot create one. Stop rules: timing gate at 14.0 GPU-process-hours projected; after
-  the four screen folds (2025-02, 2025-08, 2026-01, 2026-06) stop with row 5 if every arm's 5-seed
+  the four screen folds (2025-02, 2025-08, 2026-01, 2026-06) stop with row 5 if every arm's 4-seed
   CRPS at series 28 is at least 0.40 points above arm R's on the same rows; stop at 14.0
   GPU-process-hours spent, whatever the phase. If the timing gate projects over 14.0, arm M0g is
   dropped first and the manager is told.
@@ -144,7 +145,7 @@ scorer keeps jackknife sums per fold and not per origin; the report states this 
 
 ## Arms
 
-All arms have 5 seeds (0 to 4). Every arm is stitched with experiment 761's rule (a blend of the
+All arms have 4 seeds (0 to 3), as the seed note below explains. Every arm is stitched with experiment 761's rule (a blend of the
 12:00 UTC seam jump over the first 6 hours of the next lead day) before scoring and plotting.
 
 - **M0:** experiment 756's M0, refitted on the extended folds, with the long ensemble cache (from
@@ -189,6 +190,16 @@ spent. The rule that arm M0g is dropped first stays. If the projection without M
 the timing gate stops the run and the manager decides the cut (the manager's candidate is 4 seeds
 instead of 5) before any fit.
 
+## Seed count: 4 seeds per arm, decided after the timing gate
+
+**Every MSA arm has 4 seeds (0 to 3), not 5.** The timing gate (phase P3, fold 2026-01, seed 0) projected
+13.90 GPU-process-hours at 5 seeds without M0g, only 0.10 hours under the 14.0 stop line, and 16.96
+with M0g. The manager chose 4 seeds for every arm after that gate and before any development score.
+The same formula projects 12.27 hours at 4 seeds without M0g. Arm M0g is dropped. The decision rule
+already requires at least 4 seeds on every fold, so rows 2 and 5 are unchanged. The seed term of
+the intervals comes from 4 seeds, which widens it slightly. The paired contrasts N1 and N2 use
+seeds 0 to 3, and N3 compares the 4-seed M0f average with arm R's 10-seed average.
+
 ## Injected share and fallback margin
 
 **The share of injected samples is below 0.3 of all samples.** A sample with no visible history token
@@ -202,17 +213,34 @@ points. The counts are fixed by the stored table and are not sampled, and the sa
 every later fold's window. A check over all 22 folds (default and fresh history ages) gives a
 maximum pooled share of 2.47% and a maximum series 28 share of 4.88%.
 
+## Known minor limits of the code
+
+- **Futility ignores the seed count on the screen folds.** An arm with fewer than 4 seeds on a screen
+  fold would give row 5 instead of row 2. A failed fit stops the chain before scoring, so this is
+  unlikely.
+- **`logs/m0g_dropped` is not cleared by a later passing projection.** A run that dropped M0g keeps
+  dropping it until the file is deleted by hand.
+
+## Departures from the phase script
+
+- **The step `check-ens-fallback-all` was labelled `cpu` and needs the GPU.** `gpu.sh` hides the GPU
+  on a `cpu` step, and experiment 574's closure code moves a table to CUDA, so the step failed with
+  "No CUDA GPUs are available" (exit 3). The three remaining steps of phase P0 were run by hand
+  through `gpu.sh` with the same `code_review` gate: `ens-fallback-all` as a GPU step (exit 0),
+  `synthetic` on fold 2026-01 (exit 0), and `storage` (exit 0). The label fix in `run_phases.sh` is left
+  for a later pull request or a re-review that refreshes the markers.
+
 ## Compute
 
 Slot: cores 0 to 7 and one GPU process (12 GB cap), a `systemd-run` scope (MemoryMax 32G,
 MemorySwapMax 0, OOMPolicy continue), one BLAS thread, `taskset`. Estimate: M0 and M0f about 5.0
 GPU-process-hours, M1, M1P, and MH about 3.6, the sealed folds about 0.6, so about 9; M0g adds
-about 2.5. Timing gate at 14.0 projected, stop at 14.0 (see the budget note below). Peak memory of the scorer: one fold and one
-seed at a time, under 8 GB.
+about 2.5. Timing gate at 14.0 projected, stop at 14.0 (see the budget note above). Peak memory of the
+scorer: one fold and one seed at a time, under 8 GB.
 
 **The timing gate's projection.** For each arm, S is the seed-0 time (fit plus predict) of the timing
 fold 2026-01, F is the fixed cost measured on the smoke fold 2025-03, and the marginal cost per fit is
-M = max(S - F, 0.2 S). The full run costs 22 folds times the sum of F, plus 22 folds times 5 seeds times
+M = max(S - F, 0.2 S). The full run costs 22 folds times the sum of F, plus 22 folds times 4 seeds times
 the sum of M. The projected total is the hours already spent, plus 1.1 times the full run less the
 seed-0 lines already run, plus the hidden-power gate's fits, plus 0.3 hours for the follow-share bank
 and 0.1 hours for the gallery. The gate prints the total with and without M0g. A total over 14.0 hours
