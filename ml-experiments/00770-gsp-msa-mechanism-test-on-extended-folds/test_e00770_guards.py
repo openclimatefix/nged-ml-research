@@ -1367,3 +1367,46 @@ def test_injected_share_counts_only_injectable_samples() -> None:
     injectable = checks.injectable_count(hist_visible=visible)
     assert not checks.injected_share_is_off(share=draw.inject.sum() / injectable, n=injectable)
     assert checks.injected_share_is_off(share=draw.inject.sum() / len(visible), n=len(visible))
+
+
+def test_phase_seconds_keeps_the_latest_successful_line(tmp_path: Path) -> None:
+    """Two successful lines of one phase give the later one; a failed line is ignored."""
+    log = tmp_path / "phase_times.tsv"
+    rows = [
+        ["t", "M0-fit-2026-01", "gpu", "-", "-", "0", "0", "100"],
+        ["t", "M0-fit-2026-01", "gpu", "-", "-", "0", "200", "500"],
+        ["t", "M0-fit-2026-01", "gpu", "-", "-", "1", "600", "9000"],
+    ]
+    log.write_text("\n".join("\t".join(r) for r in rows) + "\n")
+    assert mine.phase_seconds(path=log) == {"M0-fit-2026-01": 300.0}
+
+
+def test_storage_counts_real_files_once_and_ignores_symlinks(tmp_path: Path) -> None:
+    """A symlink to a file or to a folder adds nothing, and a hard link counts once."""
+    import e00770_checks as checks
+
+    real = tmp_path / "real"
+    real.mkdir()
+    (real / "a.bin").write_bytes(b"x" * 1000)
+    (real / "b.bin").hardlink_to(real / "a.bin")
+    chain = tmp_path / "chain"
+    chain.mkdir()
+    (chain / "link.bin").symlink_to(real / "a.bin")
+    (chain / "linked_folder").symlink_to(real, target_is_directory=True)
+    assert checks.real_bytes(root=tmp_path) == 1000
+    assert checks.real_bytes(root=tmp_path / "missing") == 0
+
+
+def test_all_folds_fallback_is_wired_consistently() -> None:
+    """The all-folds check has a subcommand, a required record, a record prefix, and a P0 step."""
+    import e00770_checks as checks
+
+    assert checks.fold_cutoff_idx(fold="2026-01") == 111072
+    assert mine.CHECK_PREFIX["ens-fallback-all"] == "all_folds_fallback"
+    names = [p.name for group in mine.required_check_files().values() for p in group]
+    assert "all_folds_fallback.json" in names
+    script = (Path(__file__).parent / "run_phases.sh").read_text()
+    assert "e00770_checks.py ens-fallback-all" in script
+    assert checks.fallback_failures(
+        fold="x", training={"share": 0.01, "per_series": {"28": {"share": 0.2}}}
+    )

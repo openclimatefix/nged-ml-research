@@ -5,7 +5,8 @@
 #   run_phases.sh [--dry-run] --smoke   the smoke run (phase P1)
 #
 # P0   inputs, storage, and the adapter, origin, ens-fallback, and synthetic checks on spot folds
-#      (the default sources and, with --fresh, M0f's sources).
+#      (the default sources and, with --fresh, M0f's sources), and the training-window fallback
+#      share of every fold from the stored table (a CPU step).
 # P1   the smoke run. It runs under the smoke root, `.claude/scratch/e770_smoke`, with E770_SMOKE=1,
 #      on fold 2025-03: every arm fits seed 0 for one pass per stage and forecasts the scored
 #      origins, and the scorer scores seed 0. The smoke run builds the states that P2's poison
@@ -141,6 +142,7 @@ case $PHASE in
         step code_review gpu "check-$c-fresh-$fold" - e00770_checks.py "$c" --fold "$fold" --device cuda --fresh
       done
     done
+    step code_review cpu check-ens-fallback-all - e00770_checks.py ens-fallback-all --device cpu
     step code_review gpu check-synthetic - e00770_checks.py synthetic --fold "$TIMING_FOLD" --device cuda
     ;;
   P1)

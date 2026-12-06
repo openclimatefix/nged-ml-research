@@ -181,6 +181,19 @@ q01.
 - **Anonymisation:** only series 27 and 28, which are grid supply points. No metered generator
   series enters.
 
+## Injected share and fallback margin
+
+**The share of injected samples is below 0.3 of all samples.** A sample with no visible history token
+is never injected, so the realised share of all samples is about 0.19 to 0.24, as in experiment 756.
+The `synthetic` check therefore divides by the injectable samples (those with at least one visible
+history token) and fails a share more than 4 standard errors from 0.3.
+
+**The fallback gate has little margin at series 28.** The share of series 28's training history cells
+on analysis weather is 4.88% from fold 2025-10 on, against the 5% limit, a margin of 0.12 percentage
+points. The counts are fixed by the stored table and are not sampled, and the same gap days stay in
+every later fold's window. A check over all 22 folds (default and fresh history ages) gives a
+maximum pooled share of 2.47% and a maximum series 28 share of 4.88%.
+
 ## Compute
 
 Slot: cores 0 to 7 and one GPU process (12 GB cap), a `systemd-run` scope (MemoryMax 32G,
@@ -188,6 +201,16 @@ MemorySwapMax 0, OOMPolicy continue), one BLAS thread, `taskset`. Estimate: M0 a
 GPU-process-hours, M1, M1P, and MH about 3.6, the sealed folds about 0.6, so about 9; M0g adds
 about 2.5. Timing gate at 12.0 projected, stop at 12.0. Peak memory of the scorer: one fold and one
 seed at a time, under 8 GB.
+
+**The timing gate's projection.** For each arm, S is the seed-0 time (fit plus predict) of the timing
+fold 2026-01, F is the fixed cost measured on the smoke fold 2025-03, and the marginal cost per fit is
+M = max(S - F, 0.2 S). The full run costs 22 folds times the sum of F, plus 22 folds times 5 seeds times
+the sum of M. The projected total is the hours already spent, plus 1.1 times the full run less the
+seed-0 lines already run, plus the hidden-power gate's fits, plus 0.3 hours for the follow-share bank
+and 0.1 hours for the gallery. The gate prints the total with and without M0g. A total over 12.0 hours
+without M0g stops the run and goes to the manager. The manager's pre-run estimate is about 13
+GPU-process-hours without M0g and about 16 with it, so the cut (candidates: fewer seeds on MH and M0f,
+fewer folds) is the manager's to decide before any fit.
 
 ## Standing practices followed
 

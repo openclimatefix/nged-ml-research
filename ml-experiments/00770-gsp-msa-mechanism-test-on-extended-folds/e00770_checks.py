@@ -364,6 +364,60 @@ def ens_fallback(*, fold: str, device: str, fresh: bool) -> None:
             )
 
 
+def fold_cutoff_idx(*, fold: str) -> int:
+    """Return the grid index of the first half-hour of the fold's month (the fold's training cutoff)."""
+    year, month = (int(x) for x in fold.split("-"))
+    start = datetime.fromtimestamp(GRID_START_US / 1e6, tz=UTC).date()
+    return (datetime(year, month, 1, tzinfo=UTC).date() - start).days * DAY_STEPS
+
+
+def all_folds_fallback(*, device: str) -> None:
+    """Check the training-window fallback share of every fold, from one build of the stored ENS table.
+
+    The `found` mask does not depend on the fold, so one closure serves all folds. Each fold's
+    window and shares are those of `ens_fallback` (the same `fallback_shares`), for the default
+    first age (2) and the fresh first age (1). The check fails where a fold breaks the limit, and
+    the record holds each fold's shares and the maxima.
+    """
+    import e00713_layout as lay  # ty: ignore[unresolved-import]
+    import e00770_inputs as inputs
+
+    _pipe, data = with_fold(fold=mine.TIMING_FOLD, phase="train", device=device)
+    if data.cutoff_idx != fold_cutoff_idx(fold=mine.TIMING_FOLD):
+        fail(message="the cutoff of the timing fold differs from its month start")
+    found = data.ens_found
+    record: dict[str, Any] = {}
+    problems: list[str] = []
+    for label, first_age in (("default", mine.DEFAULT_FIRST_AGE), ("fresh", mine.FRESH_FIRST_AGE)):
+        table = inputs.cell_sources(rule_name="L", first_age=first_age)
+        wanted = table[..., : inputs.N_ENS_COLUMNS] == 2  # experiment 725's SRC_ENS
+        per_fold: dict[str, Any] = {}
+        for fold in mine.FOLDS_ALL:
+            cut = fold_cutoff_idx(fold=fold)
+            lo = cut - mine.STAGE2_WINDOW_DAYS * lay.STEPS_PER_DAY
+            c_all = np.arange(lo // 48 * 48 + 24, cut + 1, 48)
+            c_all = c_all[c_all >= lo]
+            part = fallback_shares(found=found, c_all=c_all, wanted=wanted, first_age=first_age)
+            per_fold[fold] = part
+            problems += [
+                f"{label} first age: {m}" for m in fallback_failures(fold=fold, training=part)
+            ]
+        record[label] = {
+            "per_fold": per_fold,
+            "max_pooled": max(p["share"] for p in per_fold.values()),
+            "max_series_28": max(p["per_series"]["28"]["share"] for p in per_fold.values()),
+            "max_series_27": max(p["per_series"]["27"]["share"] for p in per_fold.values()),
+        }  # fmt: skip
+        print(
+            f"{label} first age: max pooled {record[label]['max_pooled']:.3%}, max series 28"
+            f" {record[label]['max_series_28']:.3%}, max series 27 {record[label]['max_series_27']:.3%}",
+            flush=True,
+        )
+    write_check(name="all_folds_fallback", record=record)
+    for message in problems:
+        fail(message=message)
+
+
 def fallback_failures(*, fold: str, training: dict[str, Any]) -> list[str]:
     """Return why a fold's training-window fallback share breaks the limit (empty when it does not).
 
@@ -929,14 +983,28 @@ def hidden_compare() -> None:
     write_check(name="hidden_compare", record={"max_absolute_difference_share_of_capacity": out})
 
 
+def real_bytes(*, root: Path) -> int:
+    """Return the bytes of the real files under `root`: symlinks are not followed, and a file counts once."""
+    if not root.exists():
+        return 0
+    seen: set[tuple[int, int]] = set()
+    total = 0
+    for folder, _dirs, names in os.walk(root, followlinks=False):
+        for name in names:
+            path = Path(folder) / name
+            if path.is_symlink():
+                continue
+            info = path.lstat()
+            if (info.st_dev, info.st_ino) in seen:
+                continue
+            seen.add((info.st_dev, info.st_ino))
+            total += info.st_size
+    return total
+
+
 def storage() -> None:
     """Print the size of the data root; warn above `STORAGE_WARN_GB` and fail above `STORAGE_STOP_GB`."""
-    total = (
-        sum(p.stat().st_size for p in mine.DATA_DIR.rglob("*") if p.is_file())
-        if mine.DATA_DIR.exists()
-        else 0
-    )
-    gb = total / 1e9
+    gb = real_bytes(root=mine.DATA_DIR) / 1e9
     write_check(
         name="storage",
         record={"gb": gb, "warn_gb": mine.STORAGE_WARN_GB, "stop_gb": mine.STORAGE_STOP_GB},
@@ -954,7 +1022,7 @@ def main() -> None:
         "command",
         choices=(
             "inputs", "adapter", "origin", "poison", "poison-train", "hidden-power",
-            "hidden-compare", "synthetic", "ens-fallback", "ens-scored", "storage",
+            "hidden-compare", "synthetic", "ens-fallback", "ens-fallback-all", "ens-scored", "storage",
         ),
     )  # fmt: skip
     parser.add_argument("--fold", default=mine.TIMING_FOLD)
@@ -975,6 +1043,7 @@ def main() -> None:
         "poison": lambda: poison(fold=args.fold, device=args.device, fresh=args.fresh),
         "poison-train": lambda: poison_train(fold=args.fold, device=args.device, fresh=args.fresh),
         "synthetic": lambda: synthetic(fold=args.fold, device=args.device),
+        "ens-fallback-all": lambda: all_folds_fallback(device=args.device),
         "ens-fallback": lambda: ens_fallback(fold=args.fold, device=args.device, fresh=args.fresh),
     }  # fmt: skip
     suffix = " fresh" if args.fresh else ""

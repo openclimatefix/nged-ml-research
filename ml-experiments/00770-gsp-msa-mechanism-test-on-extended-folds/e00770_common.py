@@ -709,14 +709,17 @@ def gpu_process_hours(*, path: Path | None = None) -> float:
 
 
 def phase_seconds(*, path: Path | None = None) -> dict[str, float]:
-    """Return the seconds of every successful `gpu` phase (exit code 0), keyed by phase name."""
+    """Return the seconds of every successful `gpu` phase (exit code 0), keyed by phase name.
+
+    A phase that succeeded more than once keeps its latest line.
+    """
     log = time_log_path() if path is None else path
     out: dict[str, float] = {}
     if log.exists():
         for line in log.read_text().splitlines():
             parts = line.split("\t")
             if len(parts) >= 8 and parts[2] == "gpu" and parts[5] == "0":
-                out.setdefault(parts[1], float(parts[7]) - float(parts[6]))
+                out[parts[1]] = float(parts[7]) - float(parts[6])
     return out
 
 
@@ -877,7 +880,7 @@ def required_check_files() -> dict[str, list[Path]]:
     ]
     leakage += [f"origin_{fold}{fresh}.json" for fold in spot for fresh in ("", "_fresh")]
     leakage += ["hidden_power.json", "hidden_compare.json"]
-    other = ["inputs.json", f"synthetic_{TIMING_FOLD}.json"]
+    other = ["inputs.json", f"synthetic_{TIMING_FOLD}.json", "all_folds_fallback.json"]
     other += [
         f"{kind}_{fold}{fresh}.json"
         for kind in ("adapter", "ens_fallback")
@@ -891,6 +894,7 @@ CHECK_PREFIX: Final[dict[str, str]] = {
     "adapter": "adapter_",
     "origin": "origin_",
     "ens-fallback": "ens_fallback_",
+    "ens-fallback-all": "all_folds_fallback",
     "poison": "poison_predict_",
     "poison-train": "poison_train_",
     "hidden-power": "hidden_power",
