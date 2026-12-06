@@ -62,6 +62,9 @@ def save(*, chart: alt.TopLevelMixin, name: str) -> None:
 def admitted_gsps() -> pl.DataFrame:
     """Return the 50 admitted public GSPs, in the order of their embedding rows (summary rank).
 
+    Returns:
+        The admission table's admitted rows, sorted by `summary_rank`.
+
     Raises:
         FileNotFoundError: If the admission table is missing.
         ValueError: If the table does not hold 50 admitted GSPs.
@@ -74,18 +77,6 @@ def admitted_gsps() -> pl.DataFrame:
         msg = f"{table.height} admitted GSPs, not {N_ADMITTED}"
         raise ValueError(msg)
     return table
-
-
-def names() -> pl.DataFrame:
-    """Return `time_series_id` and name of every plotted series (public GSPs and the two NGED)."""
-    table = admitted_gsps()
-    public = table.select(
-        time_series_id=(pl.col("summary_rank") + k.GSP_ID_BASE).cast(pl.Int32), gsp="gsp"
-    )
-    nged = pl.DataFrame(
-        {"time_series_id": [28, 27], "gsp": [SERIES_NAMES[28], SERIES_NAMES[27]]}
-    ).cast({"time_series_id": pl.Int32})
-    return pl.concat([nged, public])
 
 
 def contrasts() -> None:
@@ -230,7 +221,7 @@ def public_gsps(*, season: str) -> None:
     band = (
         alt.Chart(pl.concat(forecasts))
         .mark_area(opacity=0.25, color=ARM_COLOURS["PA"])
-        .encode(x=x, y=alt.Y("q05:Q", title="% of capacity"), y2="q95:Q")
+        .encode(x=x, y=alt.Y("q05:Q", title="% of scoring capacity"), y2="q95:Q")
     )
     median = (
         alt.Chart(pl.concat(forecasts)).mark_line(color=ARM_COLOURS["PA"]).encode(x=x, y="q50:Q")

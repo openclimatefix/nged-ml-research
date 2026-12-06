@@ -85,18 +85,19 @@ take_home_message: >-
   Training one neural network on many grid supply points did not make the forecasts for the two NGED
   grid supply points measurably better or worse, and the experiment could not detect a gain
   smaller than 0.1 points at Bicker Fen or 0.45 points at Walpole. The same neural network forecasts
-  50 public grid supply points with errors of 1.2 to 7.2% of each one's scoring capacity, but those
-  scores use recent power readings that would arrive with a delay in operation, so they do not yet
-  show that one neural network could forecast every GB grid supply point.
+  50 public grid supply points with errors of 1.2 to 7.2% of each GSP's scoring capacity, but those
+  scores use recent power readings that Elexon publishes later than 3.5 hours, so the lags are not
+  available in operation, so they do not yet show that one neural network could forecast every GB
+  grid supply point.
 advice:
   - >-
-    Pooling all 50 public GSPs did not improve the CRPS at Walpole or Bicker Fen; the intervals
-    exclude a gain larger than 0.10 points at Bicker Fen and 0.45 points at Walpole, and cannot
-    exclude a smaller gain (C1, C2).
+    Pooling all 50 public GSPs did not measurably improve the CRPS at Walpole or Bicker Fen; the
+    intervals exclude a gain larger than 0.10 points at Bicker Fen and 0.45 points at Walpole, and
+    cannot exclude a smaller gain (C1, C2).
   - >-
     Treat the public-GSP scores (1.2 to 7.2 points of scoring capacity) as an upper bound on skill,
-    because their lag inputs assume a 3.5 h latency that Elexon data would not have (public GSPs
-    section).
+    because their lag inputs use readings 3.5 h old, and Elexon's data arrives later than that, so
+    the lags are not available in operation (public GSPs section).
   - >-
     Score a pooled neural network on more than two telemetered GSPs before porting it; two series
     leave interval half-widths of 0.35 to 0.5 points (C1 to C4).
@@ -115,14 +116,14 @@ anything that exists only for two GSPs. Every finding about series 27 and 28 res
 
 ## Result
 
-**Pooling did not measurably help either NGED GSP, so the verdict is inconclusive.** We trained the
-same mixture-density neural network three ways: on Walpole and Bicker Fen only (arm O2, the
-control), on those two plus the 10 nearest public GSPs (arm PN), and on those two plus all 50
+**Pooling did not measurably help either NGED GSP, so the verdict is inconclusive.** The experiment
+trains the same mixture-density neural network three ways: on Walpole and Bicker Fen only (arm O2,
+the control), on those two plus the 10 nearest public GSPs (arm PN), and on those two plus all 50
 admitted public GSPs (arm PA). All arms read ensemble weather summaries only. Each arm has three
-seeds and 20 development months (2024-11 to 2026-06), and is scored on NGED's own telemetry. The
-score is the CRPS (continuous ranked probability score, smaller is better) in points of capacity,
-where 1 point is 1% of the series' capacity: a CRPS of 12 means the forecast distribution misses the
-reading by about 12% of capacity on average.
+seeds and 20 development months (2024-11 to 2026-06), and each is scored on NGED's own telemetry.
+The score is the CRPS (continuous ranked probability score, smaller is better) in points of
+capacity, where 1 point is 1% of the series' capacity: a CRPS of 12 means the forecast distribution
+misses the reading by about 12% of capacity on average.
 
 **Every counted contrast has an interval that contains zero.** Each contrast is the pooled arm's
 CRPS minus the control's, so a negative number means pooling helped. The intervals are 98.75%
@@ -135,32 +136,38 @@ intervals from resampling whole months, widened by the spread across seeds.
 | C3 | PN minus O2 | Bicker Fen (28) | -0.02 | -0.30 to +0.26 |
 | C4 | PN minus O2 | Walpole (27) | -0.10 | -0.46 to +0.26 |
 
-**Arm PN did not lie between arms O2 and PA, so the dose-response check fails.** At Bicker Fen, PN
-scored 11.885, O2 11.905, and PA 12.152. At Walpole, PN scored 11.953, O2 12.053, and PA 12.087. At
-both series PN scored lower than both other arms, by amounts inside the noise.
+**Arm PN does not lie between arms O2 and PA, so the dose-response check fails.** At Bicker Fen, PN
+scores 11.885, O2 11.905, and PA 12.152. At Walpole, PN scores 11.953, O2 12.053, and PA 12.087. At
+both series PN scores lower than both other arms, by amounts inside the noise.
 
 **The stored forecasts of experiment 760 (extended folds for the lag-enabled network) are a
 reference, not a contrast.** That arm R, trained on the two NGED GSPs and scored on its seeds 0 to
-2, scored 11.659 at Bicker Fen and 11.960 at Walpole. Arm R differs from arm O2 in its weather
-summaries and in the fit recipe, so the gap between them is not a pooling result. Climatology scored
+2, scores 11.659 at Bicker Fen and 11.960 at Walpole. Arm R differs from arm O2 in its weather
+summaries and in the fit recipe, so the gap between them is not a pooling result. Climatology scores
 13.571 and 12.617, and a manual heuristic 14.4 and 13.4, so every network arm beats both.
 
-**Four caveats limit every finding.** First, all four contrasts rest on two GSPs, so
-nothing here says how pooling behaves at a GSP that NGED does not meter. Second, each interval has a
-half-width of 0.3 to 0.5 points, so a true gain of 0.1 to 0.2 points would not be detected. The
-arms share no fitted stage, so their seeds are not paired, which adds to the width. Third, the
-lag inputs of every public GSP assume a 3.5 h latency, which Elexon's published data would not
-have in operation, so the public-GSP scores are an upper bound on operational skill. Fourth,
+**Four caveats limit the findings.** The first two limit every finding, and the third and fourth
+limit the public-GSP scores only. First, all four contrasts rest on two GSPs, so nothing here says
+how pooling behaves at a GSP that NGED does not meter. Second, each interval has a half-width of 0.3
+to 0.5 points, so a true gain of 0.1 to 0.2 points would not be detected. The arms share no fitted
+stage, so their seeds are not paired, which adds to the width. Third, the lag inputs of every public
+GSP use readings 3.5 h old, and Elexon's published data arrives later than that, so the lags are not
+available in operation and the public-GSP scores are an upper bound on operational skill. Fourth,
 NGED's series 27 telemetry disagrees with Elexon's settled flows at Walpole in places (see
 [experiment 769 (Walpole series 27 step versus
 Elexon)](../00769-walpole-series-27-step-versus-elexon/result.md)), so the public series is not the
 same quantity as the telemetry the NGED contrasts use.
 
-**The five sealed months split by series.** The sealed block (2026-07 to 2026-11) was scored once,
-after the verdict was committed. The point estimates were negative (pooling better) at Bicker Fen
+**The five sealed months split by series.** The sealed block (2026-07 to 2026-11) is scored once,
+after the verdict is committed. Its point estimates are negative (pooling better) at Bicker Fen
 for PA and PN, and positive (pooling worse) at Walpole for both. A port needs the sealed point of PA
-minus O2 to be negative at both series, and it is positive at Walpole, so the block would have
-vetoed a port. The block cannot change an inconclusive verdict.
+minus O2 to be negative at both series, and it is positive at Walpole, so the block vetoes a port.
+The block cannot change an inconclusive verdict.
+
+**Arms PP and PAF were not run.** Arm PP (PA with the pre-training stage on past weather estimates
+and satellite irradiance) was not run and nothing was fetched: the plan expected PP to fail its cost
+gate, and no measurement of PP's cost was made. Arm PAF (PA's stage 2 network fine-tuned on series
+27 and 28 only) was not implemented, because the fallback ladder dropped it before any fit.
 
 ### Lead time
 
@@ -173,24 +180,24 @@ vetoed a port. The block cannot change an inconclusive verdict.
 | Day 7 to 13 | 28 | 13.131 | 13.287 | 13.494 | 13.005 |
 | Day 7 to 13 | 27 | 12.475 | 12.453 | 12.617 | 12.477 |
 
-**Arm PN scored lowest of the three arms trained here on days 0 to 6 at both series, and arm PA
-scored highest at day 7 to 13.** These bands are descriptive, not counted contrasts.
+**Arm PN scores lowest of the three arms trained here on days 0 to 6 at both series, and arm PA
+scores highest at day 7 to 13.** These bands are descriptive, not counted contrasts.
 
 ### Tails
 
 **Every row's central 90% interval holds 84.5% to 88.6% of readings, a little narrow.** The rows are
-the three arms trained here, arm R, and climatology. The share of readings below the 1% quantile was
-1.4% to 2.4%, and the share above the 99% quantile was 0.5% to 3.5%.
+the three arms trained here, arm R, and climatology. The share of readings below the 1% quantile is
+1.4% to 2.4%, and the share above the 99% quantile is 0.5% to 3.5%.
 
 ### The public GSPs
 
 **The pooled neural network forecasts the other GSPs with CRPS between 1.2 and 7.2 points of
 scoring capacity.** These scores are against the public settlement data, not NGED telemetry, and
-they use lag inputs that assume a 3.5 h latency not available in operation. Arm PA's lowest scores
-were at SHEC_3 (1.23), NORL_3 (1.26), and NEEP_3 (1.28), and its highest at SALT_1 (7.22), TILBB_1
-(6.57), and CREB_1 (5.55). Arm PN trained on 10 of these GSPs, and scored within 0.3 points of arm
-PA on all 10 (GRIW_1 was 0.30 worse). The per-GSP table is in `scores/dev/tables.md` in the private
-data folder.
+the lag inputs they use are not available in operation (the readings are 3.5 h old, and Elexon's
+data arrives later). Arm PA's lowest scores are at SHEC_3 (1.23), NORL_3 (1.26), and NEEP_3 (1.28),
+and its highest at SALT_1 (7.22), TILBB_1 (6.57), and CREB_1 (5.55). Arm PN trains on 10 of these
+GSPs, and scores within 0.3 points of arm PA on all 10 (GRIW_1 was 0.30 worse). The per-GSP table is
+in `scores/dev/tables.md` in the private data folder.
 
 **Figures (to be added after the results review):** the four contrasts with intervals (arms PN and
 PA train on 10 and 50 public GSPs, and every forecast line is a 3-seed average); day-ahead and
@@ -260,7 +267,7 @@ are about 3.5% of the rows of PA; this is a deliberate choice, and arm PAF below
   0.031 GPU-process-hours per fold of 10 seeds at 2 series) by PA's row count. PP is fetched for and
   fitted only if the projected total of O2, PN, PA, and PP is under 9.0; PP never displaces PN, PA,
   or PAF. Because PA alone is projected at 5 to 8, PP is expected to fail the gate. In that case
-  nothing is fetched, and the page states PP as a follow-up with its projected cost. Contrasts, if
+  nothing is fetched and PP is not run. Contrasts, if
   fitted, are reported and not counted (the Bonferroni count stays 4): PP minus PA, and PP minus arm
   R, which is labelled not comparable (the CAMS columns are zeroed in stages 2 and 3 and pooling
   differs).
@@ -332,8 +339,9 @@ missing) is rerun at fold 2024-11 for O2 and PA.
 experiment 398's `substation_zero` flags dropped, and series 28's corrected sign). The public GSPs
 train and score on the Elexon settled series, labelled as settlement data and not telemetry. The
 settled power of recent months is a first reconciliation and may differ from final settlement. Lags
-of the public GSPs use the latest settlement run with a 3.5-hour latency that Elexon data would not
-have in operation, so their scores are labelled "lags not available in operation".
+of the public GSPs use the latest settlement run, read 3.5 hours after the settlement period, and
+Elexon's data arrives later than that, so their scores are labelled "lags not available in
+operation".
 
 ## Folds, seeds, and scoring
 
@@ -341,7 +349,8 @@ have in operation, so their scores are labelled "lags not available in operation
   2026-07 to 2026-11 (5 folds), scored once after `scores/verdict.json` is committed and a marker
   file holds that commit's hash.
 - **Seeds:** 3 seeds (0 to 2) for O2, PN, and PA, the same for every arm and not paired in the
-  interval (the plan began with 5; see "Cost and the fallback ladder"). Arm R reports its 10 seeds.
+  interval (the plan began with 5; see "Cost and the fallback ladder"). Arm R is a 3-seed reference
+  row (seeds 0 to 2 of its 10).
 - **Refit:** monthly, as the standing practice requires.
 - **Metrics:** CRPS over the 13 delivery levels in points of capacity; the normalised mean absolute
   error of the median; q01, q05, q95, q99 coverage and pinball loss; every metric by lead band.
@@ -525,10 +534,10 @@ and the `fixed_code_review` markers.
 development_verdict: inconclusive
 
 **The development verdict is inconclusive: the 98.75% interval of every counted contrast contains
-zero.** The verdict is read from `scores/verdict.json` (20 development months, three seeds, the three
-stop rules clear). The numbers are CRPS differences in points of capacity, where a negative number
-means the pooled arm is better. The dose-response check (PN between O2 and PA at both series) does
-not hold.
+zero.** The verdict is read from `scores/verdict.json` (20 development months, three seeds, the
+three stop rules clear). The numbers are CRPS differences in points of capacity, where a negative
+number means the pooled arm is better. The dose-response check (PN between O2 and PA at both series)
+does not hold.
 
 | Contrast | Arms | Series | Point | 98.75% interval |
 |---|---|---|---|---|
@@ -539,7 +548,7 @@ not hold.
 
 ### Sealed block (2026-07 to 2026-11), scored once after the verdict commit
 
-**The sealed block's point estimates split by series, so the block neither vetoes nor confirms a
+**The sealed block's point estimates split by series, and the positive point at Walpole vetoes a
 port.** The block was scored once, after commit `919ca0a86`. The scorer reports signs only, with no
 interval, and nothing was tuned on it. The development verdict is inconclusive, so the sealed block
 cannot change it.
