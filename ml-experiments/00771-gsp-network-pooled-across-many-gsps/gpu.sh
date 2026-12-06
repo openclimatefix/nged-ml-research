@@ -33,6 +33,13 @@ MARKER=$1 DEVICE=$2 PHASE=$3
 shift 3
 SCRIPT=$1
 ROOT="${E771_ROOT:-$DATA_PATH_INTERNAL/ml-experiments/00771-gsp-network-pooled-across-many-gsps}"
+mkdir -p "$ROOT/logs"
+# One GPU process at a time: a second launcher waits here, before it reads the GPU total, so two
+# phases cannot both pass the 9.0 line.
+if [ "$DEVICE" = "gpu" ]; then
+  exec 9>"$ROOT/logs/gpu.lock"
+  flock 9
+fi
 PY="$R/.venv/bin/python"
 GPU_STOP_H=9.0
 env E771_ROOT="$ROOT" E00740_ROOT="$ROOT" "$PY" "$D/e00771_control.py" require "$MARKER" "e771/$SCRIPT"
@@ -71,11 +78,6 @@ else
   LIMIT_CMD=()
 fi
 mkdir -p "$ROOT/logs"
-# One GPU process at a time: a second launcher waits here, so the 9.0 line cannot be passed by two phases.
-if [ "$DEVICE" = "gpu" ]; then
-  exec 9>"$ROOT/logs/gpu.lock"
-  flock 9
-fi
 start=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 systemd-run --user --scope -q -p MemoryMax="${MEM_CAP:-32G}" -p MemorySwapMax=0 \
   -p OOMPolicy=continue "${LIMIT_CMD[@]}" taskset -c "${TASKSET_CORES:-16-23}" env OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 \

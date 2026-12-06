@@ -1,12 +1,12 @@
 """Experiment 771: block sums of the CRPS and of the median's error per arm and series (CPU).
 
-The scorer streams one fold at a time. For each fold it reads every arm's 13-level forecasts (5
+The scorer streams one fold at a time. For each fold it reads every arm's 13-level forecasts (3
 seeds), takes the sorted seed average of the quantiles, and writes under `scores/dev/`:
 
-- `blocks/{month}.parquet`: per arm, series, variant (the 5-seed average, each leave-one-seed-out
+- `blocks/{month}.parquet`: per arm, series, variant (the 3-seed average, each leave-one-seed-out
   average, and each single seed), lead day, and sun band, the row count and the sums of the CRPS
   and of the median's absolute error (the inputs of the counted contrasts, as in experiment 751);
-- `tails/{month}.parquet`: per arm and series, the 5-seed average's row count, CRPS sum, and
+- `tails/{month}.parquet`: per arm and series, the 3-seed average's row count, CRPS sum, and
   the counts of readings inside the central 90% band and beyond the q01, q05, q95, and q99 levels;
 - `meta.json`: the series' capacities, the arms, the seeds, the folds, and the rows dropped
   because the truth has no cleaned reading.
