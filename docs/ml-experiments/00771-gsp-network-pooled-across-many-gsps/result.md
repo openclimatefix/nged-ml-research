@@ -86,9 +86,9 @@ take_home_message: >-
   grid supply points measurably better or worse, and the experiment could not detect a gain
   smaller than 0.1 points at Bicker Fen or 0.45 points at Walpole. The same neural network forecasts
   50 public grid supply points with errors of 1.2 to 7.2% of each GSP's scoring capacity, but those
-  scores use recent power readings that Elexon publishes later than 3.5 hours, so the lags are not
-  available in operation, so they do not yet show that one neural network could forecast every GB
-  grid supply point.
+  scores use lags of readings 3.5 h old, and Elexon's data arrives later than that, so the lags are
+  not available in operation. The scores therefore do not yet show that one neural network could
+  forecast every GB grid supply point.
 advice:
   - >-
     Pooling all 50 public GSPs did not measurably improve the CRPS at Walpole or Bicker Fen; the
@@ -164,10 +164,10 @@ for PA and PN, and positive (pooling worse) at Walpole for both. A port needs th
 minus O2 to be negative at both series, and it is positive at Walpole, so the block vetoes a port.
 The block cannot change an inconclusive verdict.
 
-**Arms PP and PAF were not run.** Arm PP (PA with the pre-training stage on past weather estimates
+**Arms PP and PAF have no results.** Arm PP (PA with the pre-training stage on past weather estimates
 and satellite irradiance) was not run and nothing was fetched: the plan expected PP to fail its cost
 gate, and no measurement of PP's cost was made. Arm PAF (PA's stage 2 network fine-tuned on series
-27 and 28 only) was not implemented, because the fallback ladder dropped it before any fit.
+27 and 28 only) was not implemented.
 
 ### Lead time
 
@@ -196,7 +196,7 @@ scoring capacity.** These scores are against the public settlement data, not NGE
 the lag inputs they use are not available in operation (the readings are 3.5 h old, and Elexon's
 data arrives later). Arm PA's lowest scores are at SHEC_3 (1.23), NORL_3 (1.26), and NEEP_3 (1.28),
 and its highest at SALT_1 (7.22), TILBB_1 (6.57), and CREB_1 (5.55). Arm PN trains on 10 of these
-GSPs, and scores within 0.3 points of arm PA on all 10 (GRIW_1 was 0.30 worse). The per-GSP table is
+GSPs, and scores within 0.3 points of arm PA on all 10 (GRIW_1 is 0.30 worse). The per-GSP table is
 in `scores/dev/tables.md` in the private data folder.
 
 **Figures (to be added after the results review):** the four contrasts with intervals (arms PN and
@@ -235,17 +235,17 @@ the other GSPs have on disk.** Experiment 751 found that pre-training on ERA5 an
 the ENS history was held equal (its contrast C3, arm O minus R3L, was +0.33 points, with an interval
 from +0.02 to +0.64), so the network without pre-training (O2) is probably weaker than arm R.
 **Pooling may therefore only replace the missing pre-training, and a supported verdict says nothing
-about the production recipe, which has stage 1.** Porting pooling into production needs the pre-
-trained pooled arm PP, which is conditional on its cost gate. The paired control for this experiment
-is O2, not arm R.
+about the production recipe, which has stage 1.** Arm PP, the pre-trained pooled arm, was not run.
+The paired control for this experiment is O2, not arm R.
 
-**Recipe common to arms O2, PN, PA, and PAF.** There is no stage 1. Stage 2 starts from random
+**Recipe common to arms O2, PN, and PA.** There is no stage 1. Stage 2 starts from random
 weights with every part trainable (experiment 751's arm O), trains on the ENS rows of the 730 days
 before the cut-off (arm R's window, from experiment 751's long cache for series 27 and 28 and from
 the new per-GSP summaries for the others), and stage 3 is the 90-day-half-life fine-tune. The two
 previous-day CAMS columns are set to zero in every arm, in training and in scoring, as experiment
 760's arm RZ does, because the other GSPs have no CAMS. Rows carry equal weight, so series 27 and 28
-are about 3.5% of the rows of PA; this is a deliberate choice, and arm PAF below is the check on it.
+are about 3.5% of the rows of PA; this is a deliberate choice, and no arm checks it (arm PAF, which
+would have, was not implemented).
 
 - **O2 (control):** stages 2 and 3 on series 27 and 28 only.
 - **PN (neighbours):** stages 2 and 3 on series 27 and 28 plus the 10 admitted GSPs whose region
@@ -254,9 +254,9 @@ are about 3.5% of the rows of PA; this is a deliberate choice, and arm PAF below
 - **PA (all admitted):** stages 2 and 3 on series 27 and 28 plus every admitted GSP (50).
   Early stopping uses the validation rows of series 27 and 28 only, so the stored epoch follows the
   two scored series.
-- **PAF (conditional):** PA's stage 2 network, then a stage 3 fine-tune on series 27 and 28 only. It
-  tests pooling as transfer. Fitted only if the smoke test projects the total under 9.0 GPU-process-
-  hours, since it shares PA's stage 2; reported and not counted.
+- **PAF (not implemented):** the plan described PA's stage 2 network followed by a stage 3 fine-tune
+  on series 27 and 28 only, as a test of pooling as transfer. Arm PAF was not implemented, and no
+  result depends on it.
 - **PP (conditional, pre-trained pooled):** PA with stage 1, the production recipe's pre-training on
   ERA5 and CAMS pseudo-runs of every pooled series, before stages 2 and 3, with stage 1 rows cut at
   each fold's cut-off as arm R's are. The CAMS columns are real in stage 1 and zero in stages 2 and
@@ -265,12 +265,11 @@ are about 3.5% of the rows of PA; this is a deliberate choice, and arm PAF below
   after the smoke test of O2, PN, and PA and the application of the fallback ladder, PP's cost is
   projected as PA's measured chain plus stage 1 scaled from experiment 760's measured stage 1 (about
   0.031 GPU-process-hours per fold of 10 seeds at 2 series) by PA's row count. PP is fetched for and
-  fitted only if the projected total of O2, PN, PA, and PP is under 9.0; PP never displaces PN, PA,
-  or PAF. Because PA alone is projected at 5 to 8, PP is expected to fail the gate. In that case
-  nothing is fetched and PP is not run. Contrasts, if
-  fitted, are reported and not counted (the Bonferroni count stays 4): PP minus PA, and PP minus arm
-  R, which is labelled not comparable (the CAMS columns are zeroed in stages 2 and 3 and pooling
-  differs).
+  fitted only if the projected total of O2, PN, PA, and PP is under 9.0; PP never displaces PN or
+  PA. Because PA alone is projected at 5 to 8, PP is expected to fail the gate. In that case nothing
+  is fetched and PP is not run. Contrasts, if fitted, are reported and not counted (the Bonferroni
+  count stays 4): PP minus PA, and PP minus arm R, which is labelled not comparable (the CAMS
+  columns are zeroed in stages 2 and 3 and pooling differs).
 - **R (reference, no fit):** experiment 760's stored arm R forecasts (a 3-seed reference row: its
   seeds 0 to 2 of 10, 25 folds).
 
@@ -403,16 +402,16 @@ afterwards.
 ## Cost, stop rules, and the standing practices
 
 - **Fit counts:** O2, PN, and PA, each 25 folds x 3 seeds, plus PP (conditional, gated in "Arms")
-  and PAF's stage 3 only. Experiment 760's log gives about 0.0055 GPU-process-hours per chain
+   Experiment 760's log gives about 0.0055 GPU-process-hours per chain
   without stage 1, so O2 costs about 0.7. Phase time is mostly fixed overhead for 2 series, and
   training time grows roughly with the number of batches, so PN (about 6 times O2's rows) is
   projected at about 2.5 and PA (about 28 times) at 5 to 8, with the sum fixed only after the smoke
   test measures one chain of each arm. **Fallback ladder, applied before any score is read if the
   projection exceeds 9.0:** (1) subsample each public GSP's training rows to every second day; (2)
-  drop PAF; (3) PA to 3 seeds (0 to 2); (4) drop PN. The stop line is 9.0 GPU-process-hours. The GPU
-  holds the training matrix whole, so the PA matrix (about 28 million rows by about 60 columns in
-  float32, 7 GB) must fit the 12 GB cap with its activations; the smoke test measures the peak, and
-  step (1) applies if it does not fit.
+  drop PAF (arm PAF was not implemented); (3) PA to 3 seeds (0 to 2); (4) drop PN. The stop line is
+  9.0 GPU-process-hours. The GPU holds the training matrix whole, so the PA matrix (about 28 million
+  rows by about 60 columns in float32, 7 GB) must fit the 12 GB cap with its activations; the smoke
+  test measures the peak, and step (1) applies if it does not fit.
 - **CPU build of the inputs:** summarising about 57 cells over 2,242 runs reads the Delta table's
   383 GB once, projected at 2 to 4 hours on 8 cores. The site-keyed hooks in the legacy closure must
   be generalised from the two sites D1 and D6: `e00611_pool.group_table` (asserts the sites), the
@@ -493,7 +492,7 @@ process: about 215 s in step 2, 215 s in the fit, and 160 s in the readout per f
 85 s per chain (57 s stage A, 22 s fine-tune, 6 s readout). With 5 seeds PA would need about 7.0
 GPU-process-hours (25 folds x 590 s of build plus 125 chains x 85 s), O2 about 0.7, and PN about
 2.2, which with the 0.79 hours already used exceeds the 9.0 stop line. Step 1 (every second day of
-public-GSP rows) cuts only the 3 s epochs, so it is skipped. Step 2 does not apply (arm PAF is not
+public-GSP rows) cuts only the 3 s epochs, so it is skipped. Step 2 does not apply (arm PAF was not
 implemented). Step 3 cuts PA to 3 seeds, and the seeds of the other arms follow, so that every arm
 has the same seed list; the counted contrasts treat the seeds as unpaired. With 3 seeds the
 projection is O2 about 0.4, PN about 1.4, and PA about 5.9, so about 7.7 hours plus the 0.79 used,

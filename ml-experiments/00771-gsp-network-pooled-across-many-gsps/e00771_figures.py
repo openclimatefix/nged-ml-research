@@ -179,24 +179,33 @@ def forecast_chart(*, rows: list[tuple[str, str, int]], hours: int, name: str, t
         title="Median forecast of arm",
     )
     x = alt.X("valid_time:T", title=None)
-    band = (
-        alt.Chart(forecasts.filter(pl.col("arm") == "PA"))
-        .mark_area(opacity=0.25, color=ARM_COLOURS["PA"])
-        .encode(x=x, y=alt.Y("q05:Q", title="Power (% of capacity)"), y2="q95:Q")
+
+    def panel_chart(label: str) -> alt.LayerChart:
+        mine_ = forecasts.filter(pl.col("panel") == label)
+        band = (
+            alt.Chart(mine_.filter(pl.col("arm") == "PA"))
+            .mark_area(opacity=0.25, color=ARM_COLOURS["PA"])
+            .encode(x=x, y=alt.Y("q05:Q", title="Power (% of capacity)"), y2="q95:Q")
+        )
+        medians = alt.Chart(mine_).mark_line(strokeWidth=1.5).encode(x=x, y="q50:Q", color=colour)
+        truth_line = (
+            alt.Chart(observed.filter(pl.col("panel") == label))
+            .mark_line(color=OBSERVED, strokeWidth=1.5)
+            .encode(x=x, y="observed:Q")
+        )
+        return (band + medians + truth_line).properties(width=WIDTH - 80, height=130, title=label)
+
+    panels = [panel_chart(label) for label in forecasts["panel"].unique(maintain_order=True)]
+    chart = alt.vconcat(*panels).properties(
+        title=alt.TitleParams(
+            title,
+            subtitle=[
+                "Black: NGED telemetry. Lines: median of O2 (control, 2 GSPs) and PA (pooled over",
+                "2 NGED + 50 public GSPs), each a 3-seed average. Band: PA's 5% to 95% quantiles.",
+                "One forecast origin at 09:00 UTC.",
+            ],
+        )
     )
-    medians = alt.Chart(forecasts).mark_line(strokeWidth=1.5).encode(x=x, y="q50:Q", color=colour)
-    truth_line = (
-        alt.Chart(observed).mark_line(color=OBSERVED, strokeWidth=1.5).encode(x=x, y="observed:Q")
-    )
-    chart = (
-        (band + medians + truth_line)
-        .properties(width=WIDTH - 80, height=130)
-        .facet(row=alt.Row("panel:N", title=None), title=alt.TitleParams(title, subtitle=[
-            "Black: NGED telemetry. Lines: median of O2 (control, 2 GSPs) and PA (pooled over",
-            "2 NGED + 50 public GSPs), each a 3-seed average. Band: PA's 5% to 95% quantiles.",
-            "One forecast origin at 09:00 UTC.",
-        ]))
-    )  # fmt: skip
     save(chart=chart, name=name)
 
 
@@ -218,30 +227,31 @@ def public_gsps(*, season: str) -> None:
             ).with_columns(panel=pl.lit(label))
         )
     x = alt.X("valid_time:T", title=None)
-    band = (
-        alt.Chart(pl.concat(forecasts))
-        .mark_area(opacity=0.25, color=ARM_COLOURS["PA"])
-        .encode(x=x, y=alt.Y("q05:Q", title="% of scoring capacity"), y2="q95:Q")
-    )
-    median = (
-        alt.Chart(pl.concat(forecasts)).mark_line(color=ARM_COLOURS["PA"]).encode(x=x, y="q50:Q")
-    )
-    truth_line = (
-        alt.Chart(pl.concat(observed)).mark_line(color=OBSERVED).encode(x=x, y="observed:Q")
-    )
-    chart = (
-        (band + median + truth_line)
-        .properties(width=WIDTH - 80, height=90)
-        .facet(
-            row=alt.Row("panel:N", title=None),
-            title=alt.TitleParams(
-                f"Arm PA forecasts eight public GSPs of different size, {season} {month}",
-                subtitle=[
-                    "Black: Elexon settlement data. Purple line: PA's median (3-seed",
-                    "average). Band: 5% to 95% quantiles. One 14-day origin at 09:00 UTC. "
-                    + LAGS_NOTE,
-                ],
-            ),
+    all_forecasts, all_observed = pl.concat(forecasts), pl.concat(observed)
+
+    def panel_chart(label: str) -> alt.LayerChart:
+        mine_ = all_forecasts.filter(pl.col("panel") == label)
+        band = (
+            alt.Chart(mine_)
+            .mark_area(opacity=0.25, color=ARM_COLOURS["PA"])
+            .encode(x=x, y=alt.Y("q05:Q", title="% of scoring capacity"), y2="q95:Q")
+        )
+        median = alt.Chart(mine_).mark_line(color=ARM_COLOURS["PA"]).encode(x=x, y="q50:Q")
+        truth_line = (
+            alt.Chart(all_observed.filter(pl.col("panel") == label))
+            .mark_line(color=OBSERVED)
+            .encode(x=x, y="observed:Q")
+        )
+        return (band + median + truth_line).properties(width=WIDTH - 80, height=90, title=label)
+
+    panels = [panel_chart(label) for label in all_forecasts["panel"].unique(maintain_order=True)]
+    chart = alt.vconcat(*panels).properties(
+        title=alt.TitleParams(
+            f"Arm PA forecasts eight public GSPs of different size, {season} {month}",
+            subtitle=[
+                "Black: Elexon settlement data. Purple line: PA's median (3-seed",
+                "average). Band: 5% to 95% quantiles. One 14-day origin at 09:00 UTC. " + LAGS_NOTE,
+            ],
         )
     )
     save(chart=chart, name=f"public_gsps_{season}.svg")
