@@ -44,12 +44,35 @@ BAND_DAYS: Final[dict[str, tuple[int, int]]] = {
 
 
 def read_folder(*, folder: Path, network: str) -> pl.DataFrame:
-    """Return every `<network>_<month>.parquet` table of a folder, stacked."""
-    files = sorted(folder.glob(f"{network}_*.parquet"))
+    """Return every `<network>_<month>.parquet` table of a folder, stacked.
+
+    The pattern excludes the `<network>_<month>_val.parquet` tables of a validation run, whose
+    `month` label equals a test fold's.
+    """
+    files = sorted(folder.glob(f"{network}_????-??.parquet"))
     if not files:
         msg = f"no {network} tables under {folder}"
         raise FileNotFoundError(msg)
     return pl.concat([pl.read_parquet(f) for f in files], how="diagonal")
+
+
+def assert_blocks_complete(
+    *, blocks: pl.DataFrame, expected_months: tuple[str, ...], seeds: tuple[int, ...],
+    expected_seeds: tuple[int, ...], what: str,
+) -> None:  # fmt: skip
+    """Raise if a table lacks a block of the window, or the meta file lists other seeds.
+
+    Raises:
+        ValueError: If the months of `blocks` differ from `expected_months`, or `seeds` differs from
+            `expected_seeds`.
+    """
+    found = tuple(sorted(blocks["month"].unique().to_list()))
+    if found != tuple(sorted(expected_months)):
+        msg = f"{what}: blocks {found} differ from the window's {tuple(sorted(expected_months))}"
+        raise ValueError(msg)
+    if tuple(sorted(seeds)) != tuple(sorted(expected_seeds)):
+        msg = f"{what}: seeds {tuple(sorted(seeds))} differ from {tuple(sorted(expected_seeds))}"
+        raise ValueError(msg)
 
 
 def arm_blocks(
@@ -131,7 +154,7 @@ def extras_table(
 
 
 def monthly_mean_error(*, extras: pl.DataFrame, unit: str) -> dict[str, dict[str, float]]:
-    """Return, per arm, each fold's mean error of the median in points of capacity, and its range."""
+    """Return, per arm, each fold's mean error of the median in points of capacity (not MW), and its range."""
     sub = extras.filter(pl.col("unit") == unit, pl.col("band") == "0-5", pl.col("subset") == "all")
     out: dict[str, dict[str, float]] = {}
     for arm in sorted(sub["arm"].unique().to_list()):
@@ -242,6 +265,14 @@ def build(*, window: str) -> None:
     pri_seeds = tuple(meta_pri["arms"]["W"])
     gsp_placebo = tuple(meta_gsp["arms"].get("P", gsp_seeds))
     pri_placebo = tuple(meta_pri["arms"].get("P", pri_seeds))
+    assert_blocks_complete(
+        blocks=gsp["blocks"], expected_months=mine.GSP_DEV_FOLDS, seeds=gsp_seeds,
+        expected_seeds=mine.GSP_SEEDS, what="W1 (grid supply points)",
+    )  # fmt: skip
+    assert_blocks_complete(
+        blocks=pri["blocks"], expected_months=mine.PRIMARY_DEV_REFITS, seeds=pri_seeds,
+        expected_seeds=mine.PRIMARY_SEEDS, what="W2 (Primaries)",
+    )  # fmt: skip
     six = list(PRIMARY_UNITS_SIGNED)
     all_primaries = sorted(pri["blocks"]["unit"].unique().to_list())
     others = [u for u in all_primaries if u not in six]

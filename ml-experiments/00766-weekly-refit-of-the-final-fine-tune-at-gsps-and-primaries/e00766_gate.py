@@ -196,6 +196,20 @@ def scan_fit_logs(*, logs: list[tuple[Path, dict[str, Any]]], embargo_days: int,
     return problems
 
 
+def log_count_problems(
+    *, logs: list[tuple[Path, dict[str, Any]]], months: tuple[str, ...], seeds: tuple[int, ...]
+) -> list[str]:
+    """Return a problem if the weekly fit logs are not one per seed per later cut-off of each month.
+
+    The day-0 fit of each month is not a weekly refit, and the scan skips it, so it is not counted.
+    """
+    found = sum(1 for _, log in logs if log.get("day", 0) != 0)
+    expected = sum(len(mine.weekly_cutoffs(month=m)) - 1 for m in months) * len(seeds)
+    if found != expected:
+        return [f"expected {expected} weekly fit logs (days 7 and later), found {found}"]
+    return []
+
+
 def scan_forecast_files(
     *, folder: Path, refit: str | None = None, months: tuple[str, ...] | None = None
 ) -> tuple[list[str], int]:
@@ -272,6 +286,7 @@ def scan_gsp(*, arm: mine.ArmType, sealed: bool = False) -> None:
     l2, n_rows = scan_forecast_files(folder=work / "seed_preds13_weekly" / TAG, months=folds)
     l3 = scan_summaries(months=folds, summary_dir=m760.INPUTS / "ens_summary_nodes")
     problems += l2 + l3
+    problems += log_count_problems(logs=logs, months=folds, seeds=mine.GSP_SEEDS)
     write_check(
         name=f"scan_gsp_{arm}{'_sealed' if sealed else ''}",
         body={
@@ -374,7 +389,8 @@ def scan_primary(*, arm: mine.ArmType, sealed: bool = False) -> None:
     With `sealed`, the scan covers the sealed refit and writes `scan_primary_<arm>_sealed`.
     """
     problems, n_logs, n_rows = [], 0, 0
-    for refit in mine.PRIMARY_SEALED_REFITS if sealed else mine.PRIMARY_DEV_REFITS:
+    refits = mine.PRIMARY_SEALED_REFITS if sealed else mine.PRIMARY_DEV_REFITS
+    for refit in refits:
         run = primary_run(arm=arm, refit=refit)
         control = (
             {f"{refit}_s{s}": primary_control_log(refit=refit, seed=s) for s in mine.PRIMARY_SEEDS}
@@ -383,6 +399,7 @@ def scan_primary(*, arm: mine.ArmType, sealed: bool = False) -> None:
         )
         logs = read_json_logs(folder=primary_work(run=run) / "logs" / mine.PRIMARY_TAG, month=refit)
         n_logs += len(logs)
+        problems += log_count_problems(logs=logs, months=(refit,), seeds=mine.PRIMARY_SEEDS)
         problems += scan_fit_logs(
             logs=logs, embargo_days=mine.PRIMARY_EMBARGO_DAYS, arm=arm, control_logs=control
         )

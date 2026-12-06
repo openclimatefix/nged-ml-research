@@ -785,3 +785,90 @@ def test_pinned_files_of_759_and_760_are_the_pinned_content_when_the_worktrees_e
     if not (mine.E759_FOLDER.is_dir() and mine.E760_FOLDER.is_dir()):
         pytest.skip("the worktrees of experiments 759 and 760 are not here")
     assert mine.dependency_problems() == []
+
+
+# --- scoring review fixes (B1, B2, F1, F2, F3) --------------------------------------------------
+
+
+def _primary_keys() -> Any:
+    """Return keys for series 12, 13, and 14 with valid times either side of 2026-07-01."""
+    import polars as pl
+
+    valid = [datetime(2026, 6, 30, 12, tzinfo=UTC), datetime(2026, 7, 1, tzinfo=UTC)]
+    rows = [(tid, v) for tid in (12, 13, 14) for v in valid]
+    return pl.DataFrame(
+        {
+            "time_series_id": [r[0] for r in rows],
+            "valid_time": [r[1] for r in rows],
+            "power_fcst_init_time": [datetime(2026, 6, 30, 12, tzinfo=UTC)] * len(rows),
+        }
+    )
+
+
+def test_primary_cut_drops_valid_times_from_july_and_short_history_at_early_refits() -> None:
+    """B1 and B2: the Primary scorer cuts valid times from 2026-07-01, and ids 12 and 13 at early refits."""
+    try:
+        import e00766_score as score
+    except ImportError:
+        pytest.skip("experiment 751's scorer is not on the path")
+    keys = _primary_keys()
+    q = {"W": np.zeros((2, 6, 13))}
+    m = {"W": np.zeros((2, 6))}
+    late, ql, ml = score.cut_primary_rows(
+        keys=keys, quantiles=q, means=m, refit="2026-06", valid_end=score.DEV_VALID_END,
+        short_ids=(12, 13),
+    )  # fmt: skip
+    assert late.height == 3
+    assert (late["valid_time"] < score.DEV_VALID_END).all()
+    assert sorted(late["time_series_id"].to_list()) == [12, 13, 14]
+    assert ql["W"].shape == (2, 3, 13)
+    assert ml["W"].shape == (2, 3)
+    early, qe, me = score.cut_primary_rows(
+        keys=keys, quantiles=q, means=m, refit=mine.PRIMARY_NEW_REFITS[0],
+        valid_end=score.DEV_VALID_END, short_ids=(12, 13),
+    )  # fmt: skip
+    assert early["time_series_id"].to_list() == [14]
+    assert qe["W"].shape == (2, 1, 13)
+    assert me["W"].shape == (2, 1)
+
+
+def test_report_reads_only_month_tables_and_checks_blocks(tmp_path: Path) -> None:
+    """F1 and F2: the reader skips `_val` tables, and a partial window or other seeds raise."""
+    import e00766_report as report
+    import polars as pl
+
+    for name in ("gsp_2025-03.parquet", "gsp_2025-03_val.parquet"):
+        pl.DataFrame({"month": ["2025-03"]}).write_parquet(tmp_path / name)
+    assert report.read_folder(folder=tmp_path, network="gsp").height == 1
+    blocks = pl.DataFrame({"month": list(mine.GSP_DEV_FOLDS)})
+    report.assert_blocks_complete(
+        blocks=blocks, expected_months=mine.GSP_DEV_FOLDS, seeds=mine.GSP_SEEDS,
+        expected_seeds=mine.GSP_SEEDS, what="test",
+    )  # fmt: skip
+    with pytest.raises(ValueError, match="differ"):
+        report.assert_blocks_complete(
+            blocks=blocks.head(19), expected_months=mine.GSP_DEV_FOLDS, seeds=mine.GSP_SEEDS,
+            expected_seeds=mine.GSP_SEEDS, what="test",
+        )  # fmt: skip
+    with pytest.raises(ValueError, match="differ"):
+        report.assert_blocks_complete(
+            blocks=blocks, expected_months=mine.GSP_DEV_FOLDS, seeds=(0, 1),
+            expected_seeds=mine.GSP_SEEDS, what="test",
+        )  # fmt: skip
+
+
+def test_scan_counts_the_weekly_fit_logs() -> None:
+    """F3: the L1 scan reports a problem unless there is one log per seed per later cut-off."""
+    import e00766_gate as gate
+
+    months = ("2025-02", "2025-03")
+    seeds = (0, 1)
+    full = [
+        (Path(f"{m}_d{d}_s{s}.json"), {"day": d})
+        for m in months
+        for d in (0, 7, 14, 21, 28)[: 4 if m == "2025-02" else 5]
+        for s in seeds
+    ]
+    assert gate.log_count_problems(logs=full, months=months, seeds=seeds) == []
+    assert gate.log_count_problems(logs=full[2:], months=months, seeds=seeds) == []
+    assert gate.log_count_problems(logs=full[:-1], months=months, seeds=seeds)

@@ -543,6 +543,27 @@ def finish(*, out: Path, meta: dict[str, Any]) -> None:
 # --- Primaries ----------------------------------------------------------------------------------
 
 
+def cut_primary_rows(
+    *, keys: pl.DataFrame, quantiles: dict[str, np.ndarray], means: dict[str, np.ndarray],
+    refit: str, valid_end: datetime | None, short_ids: tuple[int, ...],
+) -> tuple[pl.DataFrame, dict[str, np.ndarray], dict[str, np.ndarray]]:  # fmt: skip
+    """Drop the Primary rows the window must not score.
+
+    Rows with a valid time at or after `valid_end` are dropped, as `load_gsp_fold` does. At the
+    refits in `mine.PRIMARY_NEW_REFITS`, the rows of the report-only Primaries `short_ids` (D15 and
+    D18) are dropped as well, because their forecasts are absent or ragged there.
+    """
+    keep = np.ones(len(keys), dtype=bool)
+    if valid_end is not None:
+        keep &= (keys["valid_time"] < valid_end).to_numpy()
+    if refit in mine.PRIMARY_NEW_REFITS:
+        keep &= ~keys["time_series_id"].cast(pl.Int64).is_in(list(short_ids)).to_numpy()
+    return (
+        keys.filter(pl.Series(keep)), {a: q[:, keep, :] for a, q in quantiles.items()},
+        {a: m[:, keep] for a, m in means.items()},
+    )  # fmt: skip
+
+
 def score_primary(
     *, refits: list[str], seeds: tuple[int, ...], placebo: tuple[int, ...], window: Window,
     arms: tuple[str, ...],
@@ -576,7 +597,18 @@ def score_primary(
             )
             keys = arm_keys if keys is None else keys
         assert keys is not None
-        rows_, _ = sc.build_rows(frame=keys, cut_short_history=True)
+        site = sc.site_map()
+        short_ids = tuple(
+            int(i)
+            for i in site.filter(pl.col("label").is_in(sc.SHORT_HISTORY))[
+                "time_series_id"
+            ].to_list()
+        )
+        keys, quantiles, means = cut_primary_rows(
+            keys=keys, quantiles=quantiles, means=means, refit=refit,
+            valid_end=window.valid_end, short_ids=short_ids,
+        )  # fmt: skip
+        rows_, _ = sc.build_rows(frame=keys, cut_short_history=refit not in mine.PRIMARY_NEW_REFITS)
         y_share = rows_.y / 100.0
         labels = np.asarray(rows_.label)
         threshold_by_label = {
