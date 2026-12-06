@@ -388,6 +388,24 @@ deterministic algorithms, and the 13-level forecasts of the same recipe differed
 3.6e-6 (arm W), and 7.3e-6 (experiment 760, arm R) between two runs. A leak moves the quantiles by far more.
 The real fits need the `smoke_review` and the `fixed_code_review` markers.
 
+## Development verdict
+
+development_verdict: inconclusive
+
+**The development verdict is inconclusive: the 98.75% interval of every counted contrast contains zero.**
+The verdict is read from `scores/verdict.json` (20 development months, 3 seeds, the three stop rules clear).
+The numbers are CRPS differences in points of capacity, where a negative number means the pooled arm is
+better. The dose-response check (PN between O2 and PA at both series) does not hold.
+
+| Contrast | Arms | Series | Point | 98.75% interval |
+|---|---|---|---|---|
+| C1 | PA minus O2 | Bicker Fen (series 28) | +0.25 | -0.10 to +0.59 |
+| C2 | PA minus O2 | Walpole (series 27) | +0.03 | -0.45 to +0.52 |
+| C3 | PN minus O2 | Bicker Fen (series 28) | -0.02 | -0.30 to +0.26 |
+| C4 | PN minus O2 | Walpole (series 27) | -0.10 | -0.46 to +0.26 |
+
+The sealed block (2026-07 to 2026-11) has not been scored when this section is committed.
+
 ## Scoring notes
 
 **Arm R is a 3-seed reference row.** Experiment 760 stored 10 seeds of arm R per fold. The scorer reads
