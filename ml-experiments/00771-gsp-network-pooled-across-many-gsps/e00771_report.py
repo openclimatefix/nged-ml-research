@@ -179,5 +179,5 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    mine.require_marker(marker="results_review", script="e771/e00771_report.py")
+    mine.require_marker(marker="fixed_code_review", script="e771/e00771_report.py")
     main()
