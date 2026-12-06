@@ -682,6 +682,9 @@ def stage_a(*, e: Any, args: argparse.Namespace) -> None:  # noqa: PLR0915 - one
             raise k740.IsolationError(msg)
         rows = {
             "rows": len(refit.index), "val_rows": int(refit.is_val.sum()),
+            "val_rows_nged": int(
+                (refit.is_val & (mr.primary[refit.index] < len(mine.SITES_NGED))).sum()
+            ),
             "first_valid": str(datetime.fromtimestamp(int(valid.min()) / 1e6, UTC)),
             "latest_valid": str(datetime.fromtimestamp(int(valid.max()) / 1e6, UTC)),
             "series": len(np.unique(mr.primary[refit.index])),

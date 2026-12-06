@@ -71,6 +71,11 @@ else
   LIMIT_CMD=()
 fi
 mkdir -p "$ROOT/logs"
+# One GPU process at a time: a second launcher waits here, so the 9.0 line cannot be passed by two phases.
+if [ "$DEVICE" = "gpu" ]; then
+  exec 9>"$ROOT/logs/gpu.lock"
+  flock 9
+fi
 start=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 systemd-run --user --scope -q -p MemoryMax="${MEM_CAP:-32G}" -p MemorySwapMax=0 \
   -p OOMPolicy=continue "${LIMIT_CMD[@]}" taskset -c "${TASKSET_CORES:-16-23}" env OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 \

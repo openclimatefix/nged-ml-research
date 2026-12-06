@@ -42,7 +42,7 @@ decision_rule: >-
   source (the public Elexon GSP series) and a series-admission step. Counted contrasts, each at
   98.75% (Bonferroni over 4): C1 = PA minus O2 at series 28, C2 = PA minus O2 at series 27, C3 =
   PN minus O2 at series 28, C4 = PN minus O2 at series 27; CRPS over NGED's 13 delivery levels,
-  all leads, the 20 development folds 2024-11 to 2026-06, 5 seeds per arm, month-block bootstrap
+  all leads, the 20 development folds 2024-11 to 2026-06, 3 seeds per arm, month-block bootstrap
   over 20 blocks with an independent seed jackknife per arm (the arms share no fitted stage, so
   seeds are not paired and the two arms' seed variances add). Verdict, read in this order.
   Supported: C1 and C2 both have upper bounds below 0 and point estimates at or below -0.10.
@@ -214,7 +214,7 @@ have in operation, so their scores are labelled "lags not available in operation
 - **Folds:** experiment 760's 25 monthly folds. Development: 2024-11 to 2026-06 (20 folds). Sealed:
   2026-07 to 2026-11 (5 folds), scored once after `scores/verdict.json` is committed and a marker
   file holds that commit's hash.
-- **Seeds:** 5 seeds (0 to 4) for O2, PN, and PA, paired by seed index. Arm R reports its 10 seeds.
+- **Seeds:** 3 seeds (0 to 2) for O2, PN, and PA, paired by seed index (the plan began with 5; see "Cost and the fallback ladder"). Arm R reports its 10 seeds.
 - **Refit:** monthly, as the standing practice requires.
 - **Metrics:** CRPS over the 13 delivery levels in points of capacity; the normalised mean absolute
   error of the median; q01, q05, q95, q99 coverage and pinball loss; every metric by lead band.
@@ -266,7 +266,7 @@ afterwards.
 
 ## Cost, stop rules, and the standing practices
 
-- **Fit counts:** O2, PN, and PA, each 25 folds x 5 seeds, plus PP (conditional, gated in "Arms")
+- **Fit counts:** O2, PN, and PA, each 25 folds x 3 seeds, plus PP (conditional, gated in "Arms")
   and PAF's stage 3 only. Experiment 760's log gives about 0.0055 GPU-process-hours per chain
   without stage 1, so O2 costs about 0.7. Phase time is mostly fixed overhead for 2 series, and
   training time grows roughly with the number of batches, so PN (about 6 times O2's rows) is
@@ -311,3 +311,24 @@ afterwards.
   finished write-up.
 - `data/ml-experiments/00771-gsp-network-pooled-across-many-gsps/` holds the private inputs, fits,
   and forecasts.
+
+## Cost and the fallback ladder
+
+**The ladder is applied before any score is read: all three arms run 3 seeds, and step 1 is skipped.**
+A timing chain on folds 2025-03 and 2025-04 with seeds 0 and 1 (4 chains per arm, real root) took
+76 s for O2, 249 s for PN, and 1,552 s for PA of GPU-process time. Stage A stopped after 14 to 23
+epochs of about 3 s each. PA's cost is dominated by building the training matrix in each process:
+about 215 s in step 2, 215 s in the fit, and 160 s in the readout per fold, against about 85 s per
+chain (57 s stage A, 22 s fine-tune, 6 s readout). With 5 seeds PA would need about 7.0 GPU-process-hours
+(25 folds x 590 s of build plus 125 chains x 85 s), O2 about 0.7, and PN about 2.2, which with the
+0.75 hours already used exceeds the 9.0 stop line. Step 1 (every second day of public-GSP rows) cuts
+only the 3 s epochs, so it is skipped. Step 2 does not apply (arm PAF is not implemented). Step 3 cuts
+PA to 3 seeds, and the seeds of the other arms follow, because the counted contrasts pair arms by
+seed index. With 3 seeds the projection is O2 about 0.4, PN about 1.4, and PA about 5.9, so about
+7.7 hours plus the 0.75 used, which leaves about 0.5 hours for the hidden-power gate and reruns. Step 4
+(drop PN) is not applied.
+
+**Disk.** One chain writes about 12 MB for O2, 70 MB for PN, and 290 MB for PA (200 MB of fit
+tables, 90 MB of seed forecasts). The window matrix is one shared cache of 0.8 GB for PA, not one
+file per fold. After a fold's readout the launcher script deletes that fold's `fits/` tables once
+the readout is confirmed not to read them.

@@ -50,7 +50,8 @@ SEALED_FOLDS: Final[tuple[str, ...]] = tuple(
     f"{2024 + (10 + i) // 12}-{(10 + i) % 12 + 1:02d}" for i in range(20, 25)
 )
 FOLDS: Final[tuple[str, ...]] = (*DEV_FOLDS, *SEALED_FOLDS)
-SEEDS: Final[tuple[int, ...]] = (0, 1, 2, 3, 4)
+SEEDS: Final[tuple[int, ...]] = (0, 1, 2)
+"""Seeds of every arm: the fallback ladder cut five seeds to three, for all arms."""
 SMOKE_MONTH: Final[str] = "2025-03"
 HIDDEN_FOLD: Final[str] = "2024-11"
 SMOKE_SEEDS: Final[tuple[int, ...]] = (0,)
