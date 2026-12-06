@@ -7,7 +7,7 @@ every SVG through `npx svgo@4 --multipass --precision=1 --final-newline`.
 """
 
 import textwrap
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Final
 
@@ -24,15 +24,19 @@ DOCS: Final = (
 )
 OUT: Final = ML_EXPERIMENTS_DATA_DIR / "00769-walpole-series-27-step-versus-elexon"
 STEP_DAY: Final = date(2026, 10, 24)
+SPLIT_DAY: Final = date(2026, 8, 16)
 BEFORE: Final = (date(2026, 10, 10), date(2026, 10, 23))
 AFTER: Final = (date(2026, 10, 24), date(2026, 11, 9))
 CONTEXT: Final = (date(2026, 7, 1), date(2026, 11, 30))
 SERIES: Final = {
     "nged": ("NGED series 27", ocf.BRAND_ORANGE),
-    "elexon_sum": ("Elexon WALP_1 + WALP_B", ocf.DATA_PURPLE),
-    "walp_1": ("Elexon WALP_1", ocf.DATA_BLUE),
-    "walp_b": ("Elexon WALP_B", ocf.DATA_SKY),
+    "elexon_sum": ("Elexon WALP_1 + WALP_B", ocf.DATA_BLUE),
+    "walp_1": ("Elexon WALP_1", ocf.DATA_SKY),
+    "walp_b": ("Elexon WALP_B", ocf.DATA_GREEN),
 }
+"""Each plotted column's legend label and colour; the two compared series are orange and blue."""
+STROKE_WIDTHS: Final = {"nged": 2.2, "elexon_sum": 1.8, "walp_1": 0.9, "walp_b": 0.9}
+"""Line widths: the two compared series thick, the two Elexon components thin."""
 LABELS: Final = [label for label, _ in SERIES.values()]
 COLOURS: Final = [colour for _, colour in SERIES.values()]
 RUN_CHANGES: Final = (
@@ -42,6 +46,30 @@ RUN_CHANGES: Final = (
 )
 RULE_GREY: Final = "#555555"
 FIG_HEIGHT_PX: Final = 200
+TITLE_CHARACTERS: Final = 112
+"""Characters per title line that fit the 680-pixel plot area at 11-point type."""
+
+
+def utc(day: date) -> datetime:
+    """Return UTC midnight at the start of `day`, so Vega reads every stamp on one UTC clock."""
+    return datetime(day.year, day.month, day.day, tzinfo=UTC)
+
+
+def time_x(*, field: str, title: str | None, domain: tuple[date, date] | None = None) -> alt.X:
+    """Return a UTC time axis labelled day and month, optionally pinned to `domain`."""
+    scale = (
+        alt.Scale(type="utc")
+        if domain is None
+        else alt.Scale(type="utc", domain=[utc(domain[0]).isoformat(), utc(domain[1]).isoformat()])
+    )
+    return alt.X(field, title=title, scale=scale, axis=alt.Axis(format="%-d %b", labelOverlap=True))
+
+
+def title(text: str) -> alt.Title:
+    """Return a left-aligned title wrapped to the plot area's width."""
+    return alt.Title(
+        textwrap.wrap(text, TITLE_CHARACTERS), anchor="start", fontSize=11, fontWeight="normal"
+    )
 
 
 def long_form(*, frame: pl.DataFrame, time_column: str) -> pl.DataFrame:
@@ -65,29 +93,30 @@ def daily(*, half_hours: pl.DataFrame) -> pl.DataFrame:
 
 
 def lines(
-    *, frame: pl.DataFrame, x: str, x_title: str, y_title: str, height: int, width: int
+    *, frame: pl.DataFrame, x: alt.X, y_title: str, height: int, width: int
 ) -> alt.LayerChart:
-    """Draw the four series as lines against `x`, with NGED's series on top and thicker."""
-    encoding = {
-        "x": alt.X(x, title=x_title, axis=alt.Axis(format="%-d %b", labelOverlap=True)),
-        "y": alt.Y("mw:Q", title=y_title),
-        "color": alt.Color(
-            "series:N",
-            scale=alt.Scale(domain=LABELS, range=COLOURS),
-            legend=alt.Legend(title=None, orient="top", columns=2, symbolStrokeWidth=3),
-        ),
-    }
-    elexon = (
-        alt.Chart(frame.filter(pl.col("key") != "nged"))
-        .mark_line(strokeWidth=1.3, aria=False)
-        .encode(**encoding)  # ty: ignore[unresolved-attribute]
+    """Draw the four series as lines, the Elexon components thin and NGED's series on top."""
+    color = alt.Color(
+        "series:N",
+        scale=alt.Scale(domain=LABELS, range=COLOURS),
+        legend=alt.Legend(title=None, orient="top", columns=4, symbolStrokeWidth=3),
     )
-    nged = (
-        alt.Chart(frame.filter(pl.col("key") == "nged"))
-        .mark_line(strokeWidth=2.2, aria=False)
-        .encode(**encoding)  # ty: ignore[unresolved-attribute]
+    layers = [
+        alt.Chart(frame.filter(pl.col("key") == key))
+        .mark_line(strokeWidth=STROKE_WIDTHS[key], aria=False)
+        .encode(x=x, y=alt.Y("mw:Q", title=y_title), color=color)  # ty: ignore[unresolved-attribute]
+        for key in ("walp_1", "walp_b", "elexon_sum", "nged")
+    ]
+    return alt.LayerChart(layer=layers, width=width, height=height)
+
+
+def rules(*, days: list[date], dash: list[int]) -> alt.Chart:
+    """Return grey vertical rules at UTC midnight starting each of `days`."""
+    return (
+        alt.Chart(pl.DataFrame({"x": [utc(d) for d in days]}))
+        .mark_rule(color=RULE_GREY, strokeDash=dash)
+        .encode(x=alt.X("x:T", scale=alt.Scale(type="utc")))  # ty: ignore[unresolved-attribute]
     )
-    return (elexon + nged).properties(width=width, height=height)
 
 
 def write_report(*, half: pl.DataFrame, day: pl.DataFrame) -> None:
@@ -224,57 +253,45 @@ def main() -> None:
     width = CONTENT_WIDTH_PX - 70
     write_report(half=half, day=day)
 
-    # Figure 1: the 30-day window.
-    t0 = pl.datetime(BEFORE[0].year, BEFORE[0].month, BEFORE[0].day, time_zone="UTC")
-    t1 = pl.datetime(AFTER[1].year, AFTER[1].month, AFTER[1].day, time_zone="UTC") + pl.duration(
-        days=1
-    )
-    hh = (
-        half.filter(pl.col("time").is_between(t0, t1))
-        .select("time", *SERIES)
-        .with_columns(pl.col("time").dt.replace_time_zone(None))
-    )
+    # Figure 1: the 30-day window. Both panels share one UTC axis; a daily mean sits at noon.
+    domain = (BEFORE[0], AFTER[1] + timedelta(days=1))
+    hh = half.filter(
+        pl.col("time").is_between(utc(domain[0]), utc(domain[1]), closed="right")
+    ).select("time", *SERIES)
     top = lines(
         frame=long_form(frame=hh, time_column="time"),
-        x="time:T",
-        x_title="Date (UTC, period end)",
+        x=time_x(
+            field="time:T", title="Date (UTC; a half-hour is drawn at its end)", domain=domain
+        ),
         y_title="Half-hourly power (MW)",
         height=FIG_HEIGHT_PX,
         width=width,
     )
-    dd = day.filter(pl.col("day").is_between(BEFORE[0], AFTER[1])).select("day", *SERIES)
+    dd = (
+        day.filter(pl.col("day").is_between(BEFORE[0], AFTER[1]))
+        .select("day", *SERIES)
+        .with_columns(
+            pl.col("day").cast(pl.Datetime("us")).dt.replace_time_zone("UTC")
+            + pl.duration(hours=12)
+        )
+    )
     bottom = lines(
-        frame=long_form(frame=dd.with_columns(pl.col("day").cast(pl.Datetime)), time_column="day"),
-        x="day:T",
-        x_title="Date (UTC)",
+        frame=long_form(frame=dd, time_column="day"),
+        x=time_x(field="day:T", title="Date (UTC; a daily mean is drawn at noon)", domain=domain),
         y_title="Daily mean power (MW)",
         height=FIG_HEIGHT_PX,
         width=width,
     )
-    step_rules = (
-        alt.Chart(pl.DataFrame({"x": [STEP_DAY], "label": ["24 Oct"]}))
-        .mark_rule(color=RULE_GREY, strokeDash=[4, 3])
-        .encode(x="x:T")  # ty: ignore[unresolved-attribute]
-    )
-    run_rules = (
-        alt.Chart(pl.DataFrame({"x": [date(2026, 10, 21)]}))
-        .mark_rule(color=RULE_GREY, strokeDash=[1, 3])
-        .encode(x="x:T")  # ty: ignore[unresolved-attribute]
-    )
+    marks = rules(days=[STEP_DAY], dash=[4, 3]) + rules(days=[date(2026, 10, 21)], dash=[1, 3])
     fig1 = (
-        alt.vconcat(top + step_rules + run_rules, bottom + step_rules + run_rules)
+        alt.vconcat(top + marks, bottom + marks)
         .resolve_scale(color="shared")
         .properties(
-            title=alt.Title(
-                textwrap.wrap(
-                    "Walpole grid supply point, 10 Oct to 9 Nov 2026: NGED series 27 against "
-                    "Elexon's settled flows. Dashed rule: 24 Oct. Dotted rule: Elexon run type "
-                    "changes from R1 to initial settlement. Import is positive.",
-                    100,
-                ),
-                anchor="start",
-                fontSize=11,
-                fontWeight="normal",
+            title=title(
+                "Walpole, 10 Oct to 9 Nov 2026: NGED series 27 falls below Elexon's WALP_1 + "
+                "WALP_B from 24 Oct, while the Elexon sum keeps its level. Import is positive. "
+                "Dashed rule: 24 Oct. Dotted rule: Elexon's run type changes from R1 to initial "
+                "settlement on 21 Oct."
             )
         )
     )
@@ -284,47 +301,37 @@ def main() -> None:
     wide = (
         day.filter(pl.col("day").is_between(*CONTEXT))
         .select("day", *SERIES)
-        .with_columns(pl.col("day").cast(pl.Datetime))
+        .with_columns(
+            pl.col("day").cast(pl.Datetime("us")).dt.replace_time_zone("UTC")
+            + pl.duration(hours=12)
+        )
     )
     base = lines(
         frame=long_form(frame=wide, time_column="day"),
-        x="day:T",
-        x_title="Date (UTC)",
+        x=time_x(field="day:T", title="Date (UTC)"),
         y_title="Daily mean power (MW)",
         height=FIG_HEIGHT_PX + 40,
         width=width,
     )
     run_frame = pl.DataFrame(
-        {"x": [d for d, _ in RUN_CHANGES], "label": [t for _, t in RUN_CHANGES]}
+        {"x": [utc(d) for d, _ in RUN_CHANGES], "label": [t for _, t in RUN_CHANGES]}
     )
     run_text = (
         alt.Chart(run_frame)
         .mark_text(align="left", dx=3, baseline="top", color=RULE_GREY, fontSize=10)
-        .encode(x="x:T", y=alt.value(2), text="label:N")  # ty: ignore[unresolved-attribute]
+        .encode(x=alt.X("x:T", scale=alt.Scale(type="utc")), y=alt.value(2), text="label:N")  # ty: ignore[unresolved-attribute]
     )
-    run_rules2 = alt.Chart(run_frame).mark_rule(color=RULE_GREY, strokeDash=[1, 3]).encode(x="x:T")  # ty: ignore[unresolved-attribute]
-    split = (
-        alt.Chart(pl.DataFrame({"x": [date(2026, 8, 16)]}))
-        .mark_rule(color=RULE_GREY, strokeDash=[4, 3])
-        .encode(x="x:T")  # ty: ignore[unresolved-attribute]
-    )
-    step2 = (
-        alt.Chart(pl.DataFrame({"x": [STEP_DAY]}))
-        .mark_rule(color=RULE_GREY, strokeDash=[4, 3])
-        .encode(x="x:T")  # ty: ignore[unresolved-attribute]
-    )
-    fig2 = (base + run_rules2 + run_text + split + step2).properties(
-        title=alt.Title(
-            textwrap.wrap(
-                "Walpole daily mean power, 1 Jul to 30 Nov 2026. Dashed rules: 16 Aug and "
-                "24 Oct. Dotted "
-                "rules: Elexon run type changes (R2 before 18 Aug; then R1, initial "
-                "settlement, interim information). Missing days are bridged.",
-                100,
-            ),
-            anchor="start",
-            fontSize=11,
-            fontWeight="normal",
+    fig2 = (
+        base
+        + rules(days=[d for d, _ in RUN_CHANGES], dash=[1, 3])
+        + run_text
+        + rules(days=[SPLIT_DAY, STEP_DAY], dash=[4, 3])
+    ).properties(
+        title=title(
+            "Walpole daily mean power, 1 Jul to 30 Nov 2026: NGED series 27 lies on Elexon's "
+            "WALP_1 + WALP_B until 15 Aug, runs above it from 16 Aug, and falls below it from "
+            "24 Oct (dashed rules). Dotted rules: Elexon run type changes (R2 before 18 Aug). "
+            "Missing days are bridged."
         )
     )
     fig2.save(str(DOCS / "figures/context.svg"))
