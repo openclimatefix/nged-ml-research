@@ -312,3 +312,15 @@ generator's series is shown.
   (Primaries).
 - Data: `data/ml-experiments/00766-weekly-refit-of-the-final-fine-tune-at-gsps-and-primaries/`
   (`gsp/arm_W`, `gsp/arm_P`, `primary/arm_W`, `primary/arm_P`, `scores/`, `logs/`, `reviews/`).
+
+## Development verdict (committed before any sealed score was read)
+
+- **Verdict: inconclusive.** The weekly refit at series 28 improved the days 0 to 5 CRPS by 0.058
+  points (97.5% interval -0.165 to +0.049, 20 development folds, 10 seeds). The interval holds zero
+  and holds the 0.05-point porting threshold, so the reading is "unresolved".
+- **At the six signed-MW Primaries the weekly refit scored 0.017 points worse** (97.5% interval
+  -0.014 to +0.048, 8 refits, 5 seeds), so a gain of 0.03 points or more is ruled out.
+- **No seam flag fired**, and all four gates and the look-ahead scans passed.
+- **The gains of experiments 87, 510, and 511 do not replicate** at either network.
+- `scores/dev/verdict.json` has SHA-256 `560b30ab47727583fbd6fc57340f5966002266598c1a4b96dd9d35f107b9af25`.
+
