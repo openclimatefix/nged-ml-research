@@ -553,17 +553,19 @@ features. Each series has its own summary files, which apply the standing smooth
 ## Cost and the fallback ladder
 
 **The ladder is applied before any score is read: all three arms run 3 seeds, and step 1 is
-skipped.** A timing chain on folds 2025-03 and 2025-04 with seeds 0 and 1 (4 chains per arm, run in the experiment's own data folder) took 76 s for O2, 249 s for PN, and 1,552 s for PA of GPU-process time. Stage A stopped after
-14 to 23 epochs of about 3 s each. PA's cost is dominated by building the training matrix in each
-process: about 215 s in step 2, 215 s in the fit, and 160 s in the readout per fold, against about
-85 s per chain (57 s stage A, 22 s fine-tune, 6 s readout). With 5 seeds PA would need about 7.0
-GPU-process-hours (25 folds x 590 s of build plus 125 chains x 85 s), O2 about 0.7, and PN about
-2.2, which with the 0.79 hours already used exceeds the 9.0 stop line. Step 1 (every second day of
-public-GSP rows) cuts only the 3 s epochs, so it is skipped. Step 2 does not apply (arm PAF was not
-implemented). Step 3 cuts PA to 3 seeds, and the seeds of the other arms follow, so that every arm
-has the same seed list; the counted contrasts treat the seeds as unpaired. With 3 seeds the
-projection is O2 about 0.4, PN about 1.4, and PA about 5.9, so about 7.7 hours plus the 0.79 used,
-which leaves about 0.5 hours for the hidden-power gate and reruns. Step 4 (drop PN) is not applied.
+skipped.** A timing chain on folds 2025-03 and 2025-04 with seeds 0 and 1 (4 chains per arm, run in
+the experiment's own data folder) took 76 s for O2, 249 s for PN, and 1,552 s for PA of GPU-process
+time. Stage A stopped after 14 to 23 epochs of about 3 s each. PA's cost is dominated by building
+the training matrix in each process: about 215 s in step 2, 215 s in the fit, and 160 s in the
+readout per fold, against about 85 s per chain (57 s stage A, 22 s fine-tune, 6 s readout). With 5
+seeds PA would need about 7.0 GPU-process-hours (25 folds x 590 s of build plus 125 chains x 85 s),
+O2 about 0.7, and PN about 2.2, which with the 0.79 hours already used exceeds the 9.0 stop line.
+Step 1 (every second day of public-GSP rows) cuts only the 3 s epochs, so it is skipped. Step 2 does
+not apply (arm PAF was not implemented). Step 3 cuts PA to 3 seeds, and the seeds of the other arms
+follow, so that every arm has the same seed list; the counted contrasts treat the seeds as unpaired.
+With 3 seeds the projection is O2 about 0.4, PN about 1.4, and PA about 5.9, so about 7.7 hours plus
+the 0.79 used, which leaves about 0.5 hours for the hidden-power gate and reruns. Step 4 (drop PN)
+is not applied.
 
 **One build per fold.** The command `chain` runs stage A and the fine-tune of each fold in one
 process, so the fold's training matrix is built once, not twice. The measured build is about 215 s
