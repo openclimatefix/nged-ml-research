@@ -253,6 +253,13 @@ def check_against_fit_log(
     The fit log records the fold fingerprint and the hash of the B1 statistics; a forecast from
     states fitted on other data would be silently wrong.
 
+    Args:
+        arm: The arm.
+        fold: The fold.
+        seed: The seed.
+        data: The fold data of this process.
+        hidden: Whether the fit read the hidden power file.
+
     Raises:
         CheckFailedError: If the fit log is missing or either value differs.
     """

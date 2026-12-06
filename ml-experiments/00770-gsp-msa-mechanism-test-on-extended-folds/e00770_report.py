@@ -66,6 +66,12 @@ def scores_dir() -> Path:
 def selection_rows(*, frame: pl.DataFrame) -> pl.DataFrame:
     """Return the rows of a loss table that may reach a counted reading.
 
+    Args:
+        frame: The loss table.
+
+    Returns:
+        The rows whose `selection` flag is set.
+
     Raises:
         SelectionError: If a selected row has a valid time on or after 2026-07-01.
     """
@@ -86,6 +92,15 @@ def read_losses(*, months: list[str] | None = None, root: Path | None = None) ->
 
 def paired_blocks(*, frame: pl.DataFrame, a: str, b: str, series: int) -> dict[str, Any]:
     """Return the per-month sums of `crps13(a) - crps13(b)` and the rows per month.
+
+    Args:
+        frame: The loss table.
+        a: The first model.
+        b: The second model.
+        series: The series.
+
+    Returns:
+        The months, the per-month sums of the difference, and the rows per month.
 
     Raises:
         ValueError: If the two models do not hold the same rows.
@@ -128,6 +143,11 @@ def jackknife_variance(*, model: str, series: int, root: Path | None = None) -> 
     that have a row on every fold enter the variance, so that every delete-one value averages the
     same folds. The fold with 4 seeds then loses one seed in the other deletions, so its term is a
     mean of 3 seeds where the other folds' terms are means of 4.
+
+    Args:
+        model: The model.
+        series: The series.
+        root: The scores folder, or None for the experiment's own.
 
     Returns:
         The variance, or None where fewer than 2 seeds were scored.

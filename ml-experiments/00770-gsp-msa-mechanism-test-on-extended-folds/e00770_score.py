@@ -157,6 +157,12 @@ def load_fold(
     The windows are not cut at the fold's valid-time limit here: stitching needs the whole
     672-half-hour window, so `score_fold` stitches first and cuts afterwards.
 
+    Args:
+        month: The fold.
+        arms: The arms to read.
+        arm_seeds: The seeds of the MSA arms.
+        truth: The observed values.
+
     Returns:
         The aligned keys, each model's quantiles (seeds present, rows, 13), each baseline's
         quantiles (rows, 13), the observed share per row (NaN where missing), the keys some model

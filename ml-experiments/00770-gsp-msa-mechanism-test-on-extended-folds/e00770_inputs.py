@@ -246,6 +246,14 @@ def summary_demand_frame(*, run: datetime, summary_dir: Path, folder: Path) -> P
     file: its origins must be that day at 09:00 UTC, and the frame this function writes carries
     those origins with `nwp_init_time` 9 hours earlier.
 
+    Args:
+        run: The weather run.
+        summary_dir: The folder of experiment 760's ENS summaries.
+        folder: The folder the frame is written to.
+
+    Returns:
+        The path of the demand-frame file.
+
     Raises:
         k740.IsolationError: If the summary file is missing or holds an origin that is not 09:00
             UTC of the run's day.

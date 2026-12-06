@@ -212,6 +212,9 @@ def fallback_shares(
         c_all: The contract-origin grid index of every origin counted.
         wanted: Shape (14, 48, N_ENS_COLUMNS); True where the live rule reads the ENS.
         first_age: The age in days of the newest history row.
+
+    Returns:
+        The wanted and fallback cell counts per series and pooled, with their shares.
     """
     ages = np.arange(first_age, first_age + 14)
     idx = c_all[:, None, None] - 48 * ages[None, :, None] + np.arange(48)[None, None, :]

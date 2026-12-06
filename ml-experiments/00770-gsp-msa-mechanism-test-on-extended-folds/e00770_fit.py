@@ -106,6 +106,18 @@ def fit_unit(
 ) -> tuple[list[dict], dict | None]:  # fmt: skip
     """Fit the stages of one network (one arm, or one group of M0g).
 
+    Args:
+        arm: The arm.
+        unit: The fit unit (the arm's name, or the group of M0g).
+        rows: The series rows the network reads, or None for every series.
+        fold: The fold.
+        seed: The seed.
+        device: `cuda` or `cpu`.
+        data: The fold's data.
+        hidden: Whether the fit reads the hidden power file.
+        max_passes: The cap on passes per stage.
+        warmup: The number of warm-up passes.
+
     Returns:
         The stage logs, and for a warm arm the M0 stage 1 state it started from (path, SHA-256,
         and the M0 fit log's code hash), else None.

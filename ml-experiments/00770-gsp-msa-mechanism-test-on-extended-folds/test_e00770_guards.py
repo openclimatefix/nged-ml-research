@@ -1023,6 +1023,7 @@ def test_fallback_lines_print_training_and_scored_origins(
 
 def test_weather_check_refuses_a_read_cell_but_not_one_never_read() -> None:
     """A non-finite raw cell in a history token that is read fails the check; one after the origin passes."""
+    need_torch()
     import e00713_layout as lay
     import e00770_inputs as inputs
 
@@ -1119,6 +1120,7 @@ def _grid_for_weather_check(*, n: int = 48 * 60) -> tuple[Any, ...]:
 
 def test_weather_check_reads_the_ages_of_the_arm() -> None:
     """M0f reads ages 1 to 14 and the other arms 2 to 15; the check follows the ages and the arm's own mask."""
+    need_torch()
     import e00725_rule as rule
     import e00770_inputs as inputs
 
@@ -1224,6 +1226,7 @@ def test_ens_fallback_installs_arm_r_once_per_process(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """`ens_fallback` builds one closure in its own process and counts the scored origins in a child."""
+    need_torch()
     import e00770_checks as checks
 
     calls: list[str] = []
