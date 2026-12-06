@@ -8,7 +8,7 @@ theme: hierarchy-and-pooling
 also_relevant_to:
   - production-reference-and-best-guess
   - weather-products-and-blending
-status: planned
+status: finished
 kind: other
 size: >-
   Anything else, not simple. (1) It stores per-GSP ensemble weather summaries built from the
@@ -66,6 +66,38 @@ row_set_id: gsp_extended_folds_2024_11_to_2026_11_daily_12utc
 metric: >-
   CRPS over NGED's 13 delivery levels in points of capacity (1 point is 1% of the series'
   capacity); normalised mean absolute error of the median forecast; q05 and q95 coverage.
+verdict: inconclusive
+best_arm: >-
+  None. At Bicker Fen (series 28) the 10-nearest-GSP arm PN scored 11.885 points of CRPS against
+  11.905 for the two-GSP control O2; at Walpole (series 27) PN scored 11.953 against 12.053.
+headline: >-
+  Training one network on 50 public GSPs as well as the 2 NGED GSPs changed the CRPS at Bicker Fen by
+  +0.25 points (worse) and at Walpole by +0.03, and the 98.75% intervals (about plus or minus 0.35
+  and 0.49) contain zero, so the experiment cannot say whether pooling helps.
+lessons: >-
+  Pooling over all 50 admitted public GSPs did not beat the two-GSP control at either NGED GSP, and
+  the 10-nearest-GSP arm was level with the control. The experiment resolves effects of about 0.35
+  to 0.5 points only, so a gain of 0.1 to 0.2 points would not have been seen. The sealed months
+  split by series (pooling better at Bicker Fen, worse at Walpole). The pooled network forecasts the
+  other 50 public GSPs with CRPS between 1.2 and 7.2 points of scoring capacity, against settlement
+  data.
+take_home_message: >-
+  Training one forecasting network on many grid supply points did not make the forecasts for the two
+  NGED grid supply points measurably better or worse. The same network forecasts the other public
+  grid supply points with errors of 1 to 7% of capacity, so one network for all GB grid supply
+  points looks feasible, but this experiment cannot show that pooling improves the NGED forecasts.
+advice:
+  - >-
+    Do not expect pooling over public GSPs to lower the CRPS at Walpole or Bicker Fen by 0.2 points
+    or less; this design cannot resolve it (C1 to C4).
+  - >-
+    Pool for coverage, not for accuracy: one network over many GSPs forecasts the public GSPs at 1.2
+    to 7.2 points of CRPS (public GSPs section).
+  - >-
+    Score a pooled network on more than two telemetered GSPs before porting; two series leave
+    interval half-widths of 0.35 to 0.5 points (C1 to C4).
+production_status: not-for-production
+adopted_in: none
 ---
 **This page is the plan, committed before any fit.** We ask whether a single neural network trained
 on the settled power of many grid supply points (GSPs) forecasts the two GSPs that NGED meters,
@@ -76,6 +108,82 @@ telemetry at the two NGED GSPs, and report how well the pooled network forecasts
 against the public series. The maintainer asked for this experiment because NESO may later want
 forecasts for every GB GSP, so the design avoids anything that exists only for 2 GSPs. Every finding
 about series 27 and 28 rests on 2 GSPs.
+
+## Result
+
+**Pooling did not measurably help either NGED GSP, so the verdict is inconclusive.** We trained the
+same mixture-density neural network three ways: on Walpole and Bicker Fen only (arm O2, the
+control), on those two plus the 10 nearest public GSPs (arm PN), and on those two plus all 50
+admitted public GSPs (arm PA). All arms read ensemble weather summaries only. Each arm has 3 seeds
+and 20 development months (2024-11 to 2026-06), and is scored on NGED's own telemetry. The score is
+the CRPS (continuous ranked probability score, smaller is better) in points of capacity, where 1
+point is 1% of the series' capacity: a CRPS of 12 means the forecast distribution misses the reading
+by about 12% of capacity on average.
+
+**Every counted contrast has an interval that contains zero.** Each contrast is the pooled arm's
+CRPS minus the control's, so a negative number means pooling helped. The intervals are 98.75%
+intervals from resampling whole months, widened by the spread across seeds.
+
+| Contrast | Arms | Series | Point | 98.75% interval |
+|---|---|---|---|---|
+| C1 | PA minus O2 | Bicker Fen (28) | +0.25 | -0.10 to +0.59 |
+| C2 | PA minus O2 | Walpole (27) | +0.03 | -0.45 to +0.52 |
+| C3 | PN minus O2 | Bicker Fen (28) | -0.02 | -0.30 to +0.26 |
+| C4 | PN minus O2 | Walpole (27) | -0.10 | -0.46 to +0.26 |
+
+**Arm PN did not lie between arms O2 and PA, so the dose-response check fails.** At Bicker Fen, PN
+scored 11.885, O2 11.905, and PA 12.152. At Walpole, PN scored 11.953, O2 12.053, and PA 12.087. At
+both series PN scored lower than both other arms, by amounts inside the noise.
+
+**The stored forecasts of experiment 760 (extended folds for the lag-enabled network) are a
+reference, not a contrast.** That arm R, trained on the two NGED GSPs and scored on its seeds 0 to
+2, scored 11.659 at Bicker Fen and 11.960 at Walpole. Arm R differs from arm O2 in its weather
+summaries and in the fit recipe, so the gap between them is not a pooling result. Climatology scored
+13.571 and 12.617, and a manual heuristic 14.4 and 13.4, so every network arm beats both.
+
+**Two caveats limit every finding about NGED's GSPs.** First, all four contrasts rest on 2 GSPs, so
+nothing here says how pooling behaves at a GSP that NGED does not meter. Second, each interval has a
+half-width of 0.3 to 0.5 points, so a true gain of 0.1 to 0.2 points would not be detected. The
+arms share no fitted stage, so their seeds are not paired, which adds to the width.
+
+**The 5 sealed months split by series.** The sealed block (2026-07 to 2026-11) was scored once,
+after the verdict was committed. The point estimates were negative (pooling better) at Bicker Fen
+for PA and PN, and positive (pooling worse) at Walpole for both. The block cannot change an
+inconclusive verdict.
+
+### Lead time
+
+| CRPS, points of capacity | Series | O2 | PN | PA | R |
+|---|---|---|---|---|---|
+| Day 0 to 1 | 28 | 9.396 | 9.068 | 9.513 | 8.851 |
+| Day 0 to 1 | 27 | 11.059 | 10.778 | 10.839 | 10.698 |
+| Day 2 to 6 | 28 | 11.218 | 11.077 | 11.354 | 10.926 |
+| Day 2 to 6 | 27 | 11.867 | 11.732 | 11.855 | 11.753 |
+| Day 7 to 13 | 28 | 13.131 | 13.287 | 13.494 | 13.005 |
+| Day 7 to 13 | 27 | 12.475 | 12.453 | 12.617 | 12.477 |
+
+**Arm PN scored lowest of the three arms trained here on days 0 to 6 at both series, and arm PA
+scored highest at day 7 to 13.** These bands are descriptive, not counted contrasts.
+
+### Tails
+
+**Every arm's central 90% interval holds 85% to 88% of readings, a little narrow.** The share below
+the 1% quantile was 1.4% to 2.0% for the three arms trained here (up to 2.4% for climatology), and
+the share above the 99% quantile was 0.5% to 2.2%.
+
+### The public GSPs
+
+**The pooled network forecasts the other GSPs with CRPS between 1.2 and 7.2 points of scoring
+capacity.** These scores are against the public settlement data, not NGED telemetry. Arm PA's lowest
+scores were at SHEC_3 (1.23), NORL_3 (1.26), and NEEP_3 (1.28), and its highest at SALT_1 (7.22),
+TILBB_1 (6.57), and CREB_1 (5.55). Arm PN trained on 10 of these GSPs, and scored within 0.3 points
+of arm PA on all 10 (GRIW_1 was 0.30 worse). The per-GSP table is in `scores/dev/tables.md` in the
+private data folder.
+
+**Figures (to be added after the results review):** the four contrasts with intervals; day-ahead and
+14-day forecasts of arms O2 and PA against telemetry at both NGED GSPs, in winter and in summer;
+14-day forecasts at 8 public GSPs in each season; a map of the public GSPs coloured by CRPS; arm
+PA's GSP embeddings; and the training and validation loss curves.
 
 ## Inventory of the inputs on disk (2026-12-05)
 
@@ -164,7 +272,11 @@ PN are the 5 GSPs nearest to each NGED GSP among those that pass every check exc
 test, measured between NESO region centroids.** The code writes the admission table with the
 reason for each rejection, and the page prints it.
 
-**Upstream stamps were written by hand.** The admission table and the ENS summaries carry a stamp of the code that built them. The scripts now write their own stamp when they build. The stamps on disk were written by hand at 05:53 on 2026-12-06, after the summary build at 02:04 and after the polygon-rule edit, which changed no summary identifier, so the stored summaries are the ones the current code would build.
+**Upstream stamps were written by hand.** The admission table and the ENS summaries carry a stamp of
+the code that built them. The scripts now write their own stamp when they build. The stamps on disk
+were written by hand at 05:53 on 2026-12-06, after the summary build at 02:04 and after the
+polygon-rule edit, which changed no summary identifier, so the stored summaries are the ones the
+current code would build.
 
 **Elexon time labels.** Elexon labels a settlement period by its start, and the grid of NGED's
 telemetry labels each half-hour by its end. The public GSPs' power moves on by 30 minutes before it
@@ -347,55 +459,59 @@ member before the mean and spread).
 
 ## Cost and the fallback ladder
 
-**The ladder is applied before any score is read: all three arms run 3 seeds, and step 1 is skipped.**
-A timing chain on folds 2025-03 and 2025-04 with seeds 0 and 1 (4 chains per arm, real root) took
-76 s for O2, 249 s for PN, and 1,552 s for PA of GPU-process time. Stage A stopped after 14 to 23
-epochs of about 3 s each. PA's cost is dominated by building the training matrix in each process:
-about 215 s in step 2, 215 s in the fit, and 160 s in the readout per fold, against about 85 s per
-chain (57 s stage A, 22 s fine-tune, 6 s readout). With 5 seeds PA would need about 7.0 GPU-process-hours
-(25 folds x 590 s of build plus 125 chains x 85 s), O2 about 0.7, and PN about 2.2, which with the
-0.79 hours already used exceeds the 9.0 stop line. Step 1 (every second day of public-GSP rows) cuts
-only the 3 s epochs, so it is skipped. Step 2 does not apply (arm PAF is not implemented). Step 3 cuts
-PA to 3 seeds, and the seeds of the other arms follow, so that every arm has the same seed list; the
-counted contrasts treat the seeds as unpaired. With 3 seeds the projection is O2 about 0.4, PN about 1.4, and PA about 5.9, so about
-7.7 hours plus the 0.79 used, which leaves about 0.5 hours for the hidden-power gate and reruns. Step 4
-(drop PN) is not applied.
+**The ladder is applied before any score is read: all three arms run 3 seeds, and step 1 is
+skipped.** A timing chain on folds 2025-03 and 2025-04 with seeds 0 and 1 (4 chains per arm, real
+root) took 76 s for O2, 249 s for PN, and 1,552 s for PA of GPU-process time. Stage A stopped after
+14 to 23 epochs of about 3 s each. PA's cost is dominated by building the training matrix in each
+process: about 215 s in step 2, 215 s in the fit, and 160 s in the readout per fold, against about
+85 s per chain (57 s stage A, 22 s fine-tune, 6 s readout). With 5 seeds PA would need about 7.0
+GPU-process-hours (25 folds x 590 s of build plus 125 chains x 85 s), O2 about 0.7, and PN about
+2.2, which with the 0.79 hours already used exceeds the 9.0 stop line. Step 1 (every second day of
+public-GSP rows) cuts only the 3 s epochs, so it is skipped. Step 2 does not apply (arm PAF is not
+implemented). Step 3 cuts PA to 3 seeds, and the seeds of the other arms follow, so that every arm
+has the same seed list; the counted contrasts treat the seeds as unpaired. With 3 seeds the
+projection is O2 about 0.4, PN about 1.4, and PA about 5.9, so about 7.7 hours plus the 0.79 used,
+which leaves about 0.5 hours for the hidden-power gate and reruns. Step 4 (drop PN) is not applied.
 
 **One build per fold.** The command `chain` runs stage A and the fine-tune of each fold in one
 process, so the fold's training matrix is built once, not twice. The measured build is about 215 s
 per process and fold, so the saving is about 215 s x 25 folds = 1.5 hours for PA, 0.3 hours for PN,
-and little for O2. The projection becomes O2 about 0.4, PN about 1.1, and PA about 4.4 hours, so about
-5.9 hours plus the 0.79 used, which leaves about 2.3 hours of margin. The test `tests/test_e00771_chain.py`
-compares the weights and forecasts of `chain` with those of `step2`, `fit`, and `readout` as three
-processes (arm O2, fold 2025-03, seed 0, smoke settings). The build keeps its origin-time and B1
-cut asserts, because `chain` calls the same `build_month` and the same B1 scale function.
+and little for O2. The projection becomes O2 about 0.4, PN about 1.1, and PA about 4.4 hours, so
+about 5.9 hours plus the 0.79 used, which leaves about 2.3 hours of margin. The test
+`tests/test_e00771_chain.py` compares the weights and forecasts of `chain` with those of `step2`,
+`fit`, and `readout` as three processes (arm O2, fold 2025-03, seed 0, smoke settings). The build
+keeps its origin-time and B1 cut asserts, because `chain` calls the same `build_month` and the same
+B1 scale function.
 
 **Disk.** One chain writes about 12 MB for O2, 70 MB for PN, and 290 MB for PA (200 MB of fit
 tables, 90 MB of seed forecasts). The window matrix is one shared cache of 0.8 GB for PA, not one
-file per fold. After a fold's readout the run script deletes that fold's `fits/` tables. The readout reads
-the saved networks under `models/`, not `fits/`, and the scorer reads `seed_preds13`. A rerun of `fit`
-after the deletion would refit the deleted chains, so the run script never reruns a read-out fold.
+file per fold. After a fold's readout the run script deletes that fold's `fits/` tables. The readout
+reads the saved networks under `models/`, not `fits/`, and the scorer reads `seed_preds13`. A rerun
+of `fit` after the deletion would refit the deleted chains, so the run script never reruns a
+read-out fold.
 
-**GPU hours already used.** The real phase log holds 0.79 GPU-process-hours before the fits: the timing
-chain (0.52), the smoke test (0.23), and the chain equality check (an estimate of 0.03, because its scratch log
-was deleted). The launcher's 9.0 line counts all of them. The timing chain's outputs are deleted before the
-fits, because their stamps predate the `chain` command.
+**GPU hours already used.** The real phase log holds 0.79 GPU-process-hours before the fits: the
+timing chain (0.52), the smoke test (0.23), and the chain equality check (an estimate of 0.03,
+because its scratch log was deleted). The launcher's 9.0 line counts all of them. The timing chain's
+outputs are deleted before the fits, because their stamps predate the `chain` command.
 
-**Resuming.** `run_fits.sh` passes only unfinished folds, in blocks of 5, because `fit_arm` rebuilds every
-month it is given. The hidden-power gate tolerance is 1e-3 of capacity (`HIDDEN_TOLERANCE`), as in experiment
-740's gate. The plan first said 1e-5; that was loosened to 1e-3 before any score was read, because the fits use no
-deterministic algorithms, and the 13-level forecasts of the same recipe differed by 9.0e-5 (experiment 740, arm R),
-3.6e-6 (arm W), and 7.3e-6 (experiment 760, arm R) between two runs. A leak moves the quantiles by far more.
-The real fits need the `smoke_review` and the `fixed_code_review` markers.
+**Resuming.** `run_fits.sh` passes only unfinished folds, in blocks of 5, because `fit_arm` rebuilds
+every month it is given. The hidden-power gate tolerance is 1e-3 of capacity (`HIDDEN_TOLERANCE`),
+as in experiment 740's gate. The plan first said 1e-5; that was loosened to 1e-3 before any score
+was read, because the fits use no deterministic algorithms, and the 13-level forecasts of the same
+recipe differed by 9.0e-5 (experiment 740, arm R), 3.6e-6 (arm W), and 7.3e-6 (experiment 760, arm
+R) between two runs. A leak moves the quantiles by far more. The real fits need the `smoke_review`
+and the `fixed_code_review` markers.
 
 ## Development verdict
 
 development_verdict: inconclusive
 
-**The development verdict is inconclusive: the 98.75% interval of every counted contrast contains zero.**
-The verdict is read from `scores/verdict.json` (20 development months, 3 seeds, the three stop rules clear).
-The numbers are CRPS differences in points of capacity, where a negative number means the pooled arm is
-better. The dose-response check (PN between O2 and PA at both series) does not hold.
+**The development verdict is inconclusive: the 98.75% interval of every counted contrast contains
+zero.** The verdict is read from `scores/verdict.json` (20 development months, 3 seeds, the three
+stop rules clear). The numbers are CRPS differences in points of capacity, where a negative number
+means the pooled arm is better. The dose-response check (PN between O2 and PA at both series) does
+not hold.
 
 | Contrast | Arms | Series | Point | 98.75% interval |
 |---|---|---|---|---|
@@ -406,9 +522,10 @@ better. The dose-response check (PN between O2 and PA at both series) does not h
 
 ### Sealed block (2026-07 to 2026-11), scored once after the verdict commit
 
-**The sealed block's point estimates split by series, so the block neither vetoes nor confirms a port.**
-The block was scored once, after commit `919ca0a86`. The scorer reports signs only, with no interval, and
-nothing was tuned on it. The development verdict is inconclusive, so the sealed block cannot change it.
+**The sealed block's point estimates split by series, so the block neither vetoes nor confirms a
+port.** The block was scored once, after commit `919ca0a86`. The scorer reports signs only, with no
+interval, and nothing was tuned on it. The development verdict is inconclusive, so the sealed block
+cannot change it.
 
 | Contrast | Arms | Series | Sign of the point |
 |---|---|---|---|
@@ -417,23 +534,23 @@ nothing was tuned on it. The development verdict is inconclusive, so the sealed 
 | C3 | PN minus O2 | Bicker Fen (series 28) | negative (PN better) |
 | C4 | PN minus O2 | Walpole (series 27) | positive (PN worse) |
 
-The signs at Bicker Fen reverse the development signs of C1 (positive there), which is what an effect
-indistinguishable from zero looks like. They support no port.
+The signs at Bicker Fen reverse the development signs of C1 (positive there), which is what an
+effect indistinguishable from zero looks like. They support no port.
 
 ## Scoring notes
 
-**Arm R is a 3-seed reference row.** Experiment 760 stored 10 seeds of arm R per fold. The scorer reads
-its seeds 0 to 2, so that the reference row averages as many seeds as the counted arms. Arm R is a
-reference row and is in no counted contrast. Its rows differ slightly from the counted arms' rows
-(experiment 760's D1 file lacks about 0.33% of rows with valid times 2025-07-01 to 2025-07-15).
+**Arm R is a 3-seed reference row.** Experiment 760 stored 10 seeds of arm R per fold. The scorer
+reads its seeds 0 to 2, so that the reference row averages as many seeds as the counted arms. Arm R
+is a reference row and is in no counted contrast. Its rows differ slightly from the counted arms'
+rows (experiment 760's D1 file lacks about 0.33% of rows with valid times 2025-07-01 to 2025-07-15).
 
-**The 9.0 GPU-process-hour stop line is enforced by `gpu.sh`, not by the stop rules of the verdict.** The
-launcher refuses to start a phase once the log shows 9.0 hours and kills a running phase at the line.
-The verdict's stop rules (`STOP_RULES`) are the hidden-power gate, the origin-time test, and the
-climatology stop. The climatology (`CLIM`) is scored as a pseudo-arm by the same scorer.
+**The 9.0 GPU-process-hour stop line is enforced by `gpu.sh`, not by the stop rules of the
+verdict.** The launcher refuses to start a phase once the log shows 9.0 hours and kills a running
+phase at the line. The verdict's stop rules (`STOP_RULES`) are the hidden-power gate, the
+origin-time test, and the climatology stop. The climatology (`CLIM`) is scored as a pseudo-arm by
+the same scorer.
 
 **The sealed block needs a line `development_verdict: <value>` in this page.** The sealed scorer
-accepts a marker only if this page at the marked commit holds that line with a value equal to the verdict
-in `scores/verdict.json`. The page therefore gets that line in the commit that records the development
-verdict, and the sealed scorer runs after it.
-
+accepts a marker only if this page at the marked commit holds that line with a value equal to the
+verdict in `scores/verdict.json`. The page therefore gets that line in the commit that records the
+development verdict, and the sealed scorer runs after it.
