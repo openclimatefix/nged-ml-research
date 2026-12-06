@@ -21,6 +21,11 @@ releases](https://openclimatefix.github.io/nged-substation-forecast/live_service
   at 16 Primaries on two sets of runs, but 3 series carry much of the gain. Owner:
   [retraining and training history](../themes/retraining-and-training-history/index.md) (exp 34, 48,
   81; 16 Primaries; provisional).
+- **Weekly refitting of only the last training stage of the two production neural networks is not
+  adopted.** At series 28 the gain is -0.058 [-0.165, +0.049] points of CRPS (unresolved), and at
+  six signed-MW Primaries it is +0.017 [-0.014, +0.048], which rules out a gain of 0.03 points. Owner:
+  [retraining and training history](../themes/retraining-and-training-history/index.md) (exp 766;
+  series 28, 20 folds, 10 seeds, and 6 Primaries, 8 refits, 5 seeds; provisional).
 - **Solar and wind farms:** the pooled mixture over ensemble members, the solar spread factor, and
   the wind power-curve base margin (experiments 2, 16, 20). Owner: [calibration and
   uncertainty](../themes/calibration-and-uncertainty/index.md) (docs).
