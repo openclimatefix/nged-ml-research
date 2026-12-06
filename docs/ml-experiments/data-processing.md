@@ -103,6 +103,15 @@ and none at an adjacent one. The step of 2026-10-24 in series 27 is absent from 
 data. Applies to experiments. Evidence: [experiment
 768](00768-gsp-level-shift-drivers-part-1/result.md), which covers 2020 to 2026-12-01.
 
+**Admit a public Elexon GSP series to a pooled neural network only if it passes the gap, flat-run,
+negative-share, and region-polygon checks, which left 50 of 77 ids (experiment 771).** The checks
+are applied before any score is read. The public series is settlement data, read with the label
+moved on by 30 minutes because Elexon labels a settlement period by its start and the experiment
+grid labels it by its end. Lag inputs built from the public series use readings 3.5 h old, and
+Elexon's data arrives later than that, so a score from those lags is not available in operation.
+Applies to experiments. Evidence: [experiment
+771](00771-gsp-network-pooled-across-many-gsps/result.md), which covers 2024-11 to 2026-11.
+
 **Retraining the lag-enabled demand neural network at the 2 grid supply points on the right sign of
 series 28 gave no change in the continuous ranked probability score (CRPS) that a one-year backtest
 could detect (experiment 740; provisional).** The one-year backtest's scores for series 27 and 28

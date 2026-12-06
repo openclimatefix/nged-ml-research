@@ -36,6 +36,11 @@ and the folders' READMEs (docs, disk). Nothing we hold says when the frequency s
   ([data
 sources](https://openclimatefix.github.io/nged-substation-forecast/roadmap/data-sources/#what-the-data-looks-like);
 docs).
+- **Elexon's public GSP flows (77 ids, 2020 onwards) support a neural network trained on 50 admitted
+  GSPs, and pooling them did not measurably change the CRPS at Walpole or Bicker Fen.** The 50
+  admitted public GSPs forecast at 1.2 to 7.2 points of scoring capacity, with lags that are not
+  available in operation ([experiment
+  771](../00771-gsp-network-pooled-across-many-gsps/result.md); disk, experiment).
 - **PV_Live labels each half-hour by its end.** The stored `time` column is PV_Live's `datetime_gmt`
   minus 30 minutes (disk).
 - **Most market folders cover one year, 2025-09-01 to 2026-09-30.** The two exceptions are
