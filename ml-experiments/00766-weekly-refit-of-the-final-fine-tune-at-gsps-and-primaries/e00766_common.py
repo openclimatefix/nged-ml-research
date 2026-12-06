@@ -116,8 +116,8 @@ GSP_FOLDS: Final[tuple[str, ...]] = _months(first="2024-11", count=25)
 GSP_DEV_FOLDS: Final[tuple[str, ...]] = GSP_FOLDS[:20]
 GSP_SEALED_FOLDS: Final[tuple[str, ...]] = GSP_FOLDS[20:]
 GSP_SEEDS: Final[tuple[int, ...]] = tuple(range(10))
-GSP_PLACEBO_SEEDS: Final[tuple[int, ...]] = tuple(range(5))
-"""The seeds of the GSP placebo if the plan's cut order drops it to 5 seeds."""
+GSP_PLACEBO_SEEDS: Final[tuple[int, ...]] = tuple(range(10))
+"""The seeds of the GSP placebo, as scored: seeds 0 to 9, the same as arms M and W."""
 GSP_SMOKE_FOLD: Final[str] = "2025-03"
 GSP_SMOKE_P_DAY: Final[int] = 7
 """The smoke run fits arm P at this one cut-off day only."""

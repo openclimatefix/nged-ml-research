@@ -8,11 +8,15 @@ PNG for checking the render.
 1. `contrasts_by_band`: arm W minus arm M at series 28 and at the six signed-MW Primaries, for each
    lead band, with the counted interval of the lead days 0 to 5 contrast marked as the headline.
 2. `per_fold_series_28`: arm W minus arm M at series 28, one point per development fold.
-3. `monthly_mean_error_series_28`: the mean error of the median of arms W and M, per fold.
+3. `monthly_mean_error_series_28`: the mean error of the median of arms W, M, and P, per fold.
 4. `seam_excess`: the weekly seam excess of each arm at both networks.
 5. `examples_*`: a day-ahead and a 14-day forecast of arms W and M against the readings, at series 28,
-   series 27, and two Primaries, in a winter and a summer month.
+   series 27, and two Primaries, in a winter and a summer month, with one panel per arm. The stored
+   origin is 09:00 UTC; the contract origin that the page names is 12:00 UTC.
 6. `seam_example`: the medians of two consecutive daily forecasts of series 28 across a weekly seam.
+7. `by_fit_day_series_28`: arm W minus arm M and arm P minus arm M at series 28, per fit day.
+8. `share_of_newer_rows`: arm W minus arm M at series 28 against the share of training rows that a
+   weekly cut-off adds, one point per cut-off.
 
 The figures show grid supply points, Primary substations, and pooled scores only. A grid supply
 point is a substation, so naming it is allowed; no figure shows the time series of one of NGED's
@@ -38,6 +42,17 @@ from studies import charts
 DOCS_DIR: Final[Path] = mine.REPO_DIR / "docs" / "ml-experiments" / mine.NAME
 WIDTH_PX: Final[int] = charts.CONTENT_WIDTH_PX - 90
 SVG_LIMIT_BYTES: Final[int] = 500_000
+ARM_LABELS: Final[dict[str, str]] = {
+    "M": "M: monthly refit (control)",
+    "W": "W: weekly refit",
+    "P": "P: placebo, weekly refit on month-start rows",
+}
+NETWORK_LABELS: Final[dict[str, str]] = {
+    "gsp_S28": "Series 28",
+    "gsp_S27": "Series 27",
+    "primary_six": "Six signed-MW Primaries",
+}
+ORIGIN_NOTE: Final[str] = "stored origin 09:00 UTC, contract origin 12:00 UTC"
 ARM_COLOURS: Final[dict[str, str]] = {
     "W": ocf.BRAND_ORANGE,
     "M": ocf.DATA_BLUE,
@@ -48,7 +63,7 @@ GSP_SUMMER: Final[tuple[str, datetime]] = ("2025-07", datetime(2025, 7, 17, 9, t
 PRIMARY_WINTER: Final[tuple[str, datetime]] = ("2025-01", datetime(2025, 1, 17, 9, tzinfo=UTC))
 PRIMARY_SUMMER: Final[tuple[str, datetime]] = ("2026-06", datetime(2026, 6, 17, 9, tzinfo=UTC))
 EXAMPLE_PRIMARIES: Final[tuple[str, ...]] = ("D5", "D9")
-SEAM_FOLD: Final[tuple[str, datetime]] = ("2025-01", datetime(2025, 1, 13, 9, tzinfo=UTC))
+SEAM_FOLD: Final[tuple[str, datetime]] = ("2025-01", datetime(2025, 1, 14, 9, tzinfo=UTC))
 
 
 def charts_dir() -> Path:
@@ -83,7 +98,10 @@ def contrasts_by_band(*, readouts: dict, counted: dict) -> alt.TopLevelMixin:
     """Return W minus M per lead band at series 28 and at the six Primaries."""
     rows = []
     for key, c in readouts["contrasts"].items():
-        name, pair, band, subset = key.split("|")
+        parts = key.split("|")
+        if len(parts) != 4:
+            continue  # the placebo contrasts have three parts: name, pair, band
+        name, pair, band, subset = parts
         if pair != "W-M" or subset != "all" or name not in {"gsp_S28", "primary_six"}:
             continue
         rows.append(
@@ -133,11 +151,11 @@ def per_fold_chart(*, counted: dict) -> alt.TopLevelMixin:
 
 
 def mean_error_chart(*, readouts: dict) -> alt.TopLevelMixin:
-    """Return each fold's mean error of the median at series 28 for arms W and M."""
+    """Return each fold's mean error of the median at series 28 for arms W, M, and P."""
     rows = [
         {"fold": month, "arm": arm, "error": value}
         for arm, record in readouts["monthly_mean_error_S28"].items()
-        if arm in {"W", "M"}
+        if arm in {"W", "M", "P"}
         for month, value in record.items()
         if month != "range"
     ]
@@ -159,21 +177,22 @@ def mean_error_chart(*, readouts: dict) -> alt.TopLevelMixin:
 def seam_chart(*, readouts: dict) -> alt.TopLevelMixin:
     """Return the weekly seam excess of each arm at both networks."""
     rows = [
-        {"network": network, "arm": arm, "excess": values["excess"]}
+        {
+            "network": NETWORK_LABELS.get(network, network),
+            "arm": ARM_LABELS[arm],
+            "excess": values["excess"],
+        }
         for network, arms in readouts["seam"].items()
         for arm, values in arms.items()
     ]
+    scale = alt.Scale(domain=[ARM_LABELS[a] for a in ARM_COLOURS], range=list(ARM_COLOURS.values()))
     return (
         alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
         .mark_bar()
         .encode(
-            x=alt.X("arm:N", title=None),
+            x=alt.X("arm:N", title=None, axis=alt.Axis(labels=False, ticks=False)),
             y=alt.Y("excess:Q", title="seam excess (points of capacity)"),
-            color=alt.Color(
-                "arm:N",
-                scale=alt.Scale(domain=list(ARM_COLOURS), range=list(ARM_COLOURS.values())),
-                legend=None,
-            ),
+            color=alt.Color("arm:N", scale=scale, title="arm"),
             column=alt.Column("network:N", title=None),
         )
         .properties(width=WIDTH_PX // 2 - 60, height=200)
@@ -202,7 +221,8 @@ def example_frame(
     pieces = []
     for arm, frame in forecasts.items():
         sub = frame.filter(
-            pl.col("time_series_id") == series, pl.col("power_fcst_init_time") == origin
+            pl.col("time_series_id") == series,
+            pl.col("power_fcst_init_time").dt.date() == origin.date(),
         )
         pieces.append(
             sub.select(
@@ -215,22 +235,71 @@ def example_frame(
     return out.join(reading.rename({"observed": "reading"}), on="valid_time", how="left")
 
 
+def tint(*, colour: str, share: float) -> str:
+    """Return a colour mixed with white; `share` is the weight of the colour."""
+    r, g, b = (int(colour[k : k + 2], 16) for k in (1, 3, 5))
+    mixed = (round(255 - share * (255 - c)) for c in (r, g, b))
+    return "#" + "".join(f"{c:02x}" for c in mixed)
+
+
+def example_panel(
+    *, frame: pl.DataFrame, arm: str, horizon_hours: int, origin: datetime, title: str
+) -> alt.LayerChart:
+    """Return one arm's panel: its 90% band, 50% band, median, and the dotted readings line."""
+    sub = frame.filter(
+        pl.col("valid_time") <= origin + timedelta(hours=horizon_hours), pl.col("arm") == arm
+    )
+    names = ["90% band", "50% band", "median forecast", "reading"]
+    colour = ARM_COLOURS[arm]
+    scale = alt.Scale(
+        domain=names,
+        range=[tint(colour=colour, share=0.2), tint(colour=colour, share=0.45), colour, "black"],
+    )
+
+    def encoded() -> alt.Color:
+        return alt.Color("kind:N", scale=scale, title=f"arm {arm}", sort=names)
+
+    base = alt.Chart(sub).encode(x=alt.X("valid_time:T", title="valid time (UTC)"))
+    band90 = (
+        base.mark_area()  # ty: ignore[unresolved-attribute]
+        .transform_calculate(kind="'90% band'")
+        .encode(y="low90:Q", y2="high90:Q", color=encoded())
+    )
+    band50 = (
+        base.mark_area()  # ty: ignore[unresolved-attribute]
+        .transform_calculate(kind="'50% band'")
+        .encode(y="low50:Q", y2="high50:Q", color=encoded())
+    )
+    median = (
+        base.mark_line()  # ty: ignore[unresolved-attribute]
+        .transform_calculate(kind="'median forecast'")
+        .encode(y=alt.Y("median:Q", title="power (points of capacity)"), color=encoded())
+    )
+    reading = (
+        base.mark_line(strokeDash=[3, 2])  # ty: ignore[unresolved-attribute]
+        .transform_calculate(kind="'reading'")
+        .encode(y="reading:Q", color=encoded())
+    )
+    return (band90 + band50 + median + reading).properties(
+        width=WIDTH_PX - 120, height=150, title=title
+    )
+
+
 def example_chart(
     *, frame: pl.DataFrame, horizon_hours: int, origin: datetime, title: str
 ) -> alt.TopLevelMixin:
-    """Return a forecast chart: 90% and 50% bands, medians of arms W and M, and the reading."""
-    sub = frame.filter(pl.col("valid_time") <= origin + timedelta(hours=horizon_hours))
-    colour = alt.Color(
-        "arm:N", scale=alt.Scale(domain=["W", "M"], range=[ARM_COLOURS["W"], ARM_COLOURS["M"]])
-    )
-    base = alt.Chart(sub).encode(x=alt.X("valid_time:T", title="valid time (UTC)"))
-    band90 = base.mark_area(opacity=0.12).encode(y="low90:Q", y2="high90:Q", color=colour)  # ty: ignore[unresolved-attribute]
-    band50 = base.mark_area(opacity=0.25).encode(y="low50:Q", y2="high50:Q", color=colour)  # ty: ignore[unresolved-attribute]
-    median = base.mark_line().encode(  # ty: ignore[unresolved-attribute]
-        y=alt.Y("median:Q", title="power (points of capacity)"), color=colour
-    )
-    reading = base.mark_line(color="black", strokeDash=[3, 2]).encode(y="reading:Q")  # ty: ignore[unresolved-attribute]
-    return (band90 + band50 + median + reading).properties(width=WIDTH_PX, height=200, title=title)
+    """Return a forecast chart with one panel for arm W and one for arm M, sharing the y axis."""
+    panels = [
+        example_panel(
+            frame=frame,
+            arm=arm,
+            horizon_hours=horizon_hours,
+            origin=origin,
+            title=f"{title}, arm {arm}" if arm == "W" else f"arm {arm}",
+        )
+        for arm in ("W", "M")
+    ]
+    return alt.vconcat(*panels).resolve_scale(y="shared")
 
 
 def gsp_examples(*, out_dir: Path) -> None:
@@ -256,7 +325,7 @@ def gsp_examples(*, out_dir: Path) -> None:
                     frame=frame,
                     horizon_hours=horizon,
                     origin=origin,
-                    title=f"{label.replace('_', ' ')}, {season} {month}, origin {origin:%Y-%m-%d}",
+                    title=f"{label.replace('_', ' ').capitalize()}, {season} {month}, origin {origin:%Y-%m-%d} ({ORIGIN_NOTE})",
                 )
                 save(chart=chart, name=f"examples_{label}_{season}_{name}", out_dir=out_dir)
 
@@ -282,7 +351,7 @@ def primary_examples(*, out_dir: Path) -> None:
             if sub.is_empty():
                 continue
             series = int(sub["time_series_id"][0])
-            reading = sub.filter(pl.col("power_fcst_init_time") == origin).select(
+            reading = sub.filter(pl.col("power_fcst_init_time").dt.date() == origin.date()).select(
                 "valid_time", observed="reading"
             )
             frame = example_frame(
@@ -293,7 +362,7 @@ def primary_examples(*, out_dir: Path) -> None:
                     frame=frame,
                     horizon_hours=horizon,
                     origin=origin,
-                    title=f"Primary {label}, {season} {month}, origin {origin:%Y-%m-%d}",
+                    title=f"Primary {label}, {season} {month}, origin {origin:%Y-%m-%d} ({ORIGIN_NOTE})",
                 )
                 save(chart=chart, name=f"examples_primary_{label}_{season}_{name}", out_dir=out_dir)
 
@@ -309,13 +378,15 @@ def seam_example(*, out_dir: Path) -> None:
     for k in range(2):
         o = origin + timedelta(days=k)
         sub = frame.filter(
-            pl.col("power_fcst_init_time") == o,
+            pl.col("power_fcst_init_time").dt.date() == o.date(),
             pl.col("valid_time") >= o + timedelta(hours=24),
             pl.col("valid_time") <= o + timedelta(hours=96),
         )
         rows.append(
             sub.select(
-                "valid_time", origin=pl.lit(f"{o:%Y-%m-%d} 09:00"), median=pl.col("q50") * 100
+                "valid_time",
+                origin=pl.lit(f"{o:%Y-%m-%d} 09:00 (contract 12:00)"),
+                median=pl.col("q50") * 100,
             )
         )
     chart = (
@@ -324,7 +395,7 @@ def seam_example(*, out_dir: Path) -> None:
         .encode(
             x=alt.X("valid_time:T", title="valid time (UTC)"),
             y=alt.Y("median:Q", title="median (points of capacity)"),
-            color=alt.Color("origin:N", title="origin (UTC)"),
+            color=alt.Color("origin:N", title="stored origin (UTC)"),
         )
         .properties(
             width=WIDTH_PX,
@@ -333,6 +404,122 @@ def seam_example(*, out_dir: Path) -> None:
         )
     )
     save(chart=chart, name="seam_example", out_dir=out_dir)
+
+
+# --- fit day and share of newer rows -------------------------------------------------------------
+
+
+def cutoff_table() -> pl.DataFrame:
+    """Return, per development fold and weekly cut-off at series 28, W minus M and P minus M.
+
+    The CRPS is the 13-level pinball CRPS of the seed-averaged forecast, averaged over the scored
+    rows of lead days 0 to 5 whose forecasting fit is the cut-off. The share is the mean over the
+    arm W seeds of the share of training rows that are newer than the day-0 fit could read.
+    """
+    import e00751_score as s751  # ty: ignore[unresolved-import]
+    import e00766_score as sc
+    import numpy as np
+
+    cache = charts_dir() / "cutoff_table.parquet"
+    if cache.exists():
+        return pl.read_parquet(cache)
+    truth = sc.load_gsp_truth()
+    arm_set = sc.arm_seeds(
+        arms=("M", "W", "P"), seeds=mine.GSP_SEEDS, placebo=mine.GSP_PLACEBO_SEEDS
+    )
+    if arm_set.get("P") != mine.GSP_SEEDS or "M@P" in arm_set:
+        msg = "the placebo seeds differ from the seeds of arms M and W; the contrast would mix seed counts"
+        raise ValueError(msg)
+    log_dir = mine.gsp_work_dir(arm="W") / "logs" / mine.GSP_TAG
+    rows = []
+    for month in mine.GSP_DEV_FOLDS:
+        keys, quantiles, _means, observed = sc.load_gsp_fold(
+            month=month, seeds=arm_set, truth=truth, rows="test", valid_end=sc.DEVELOPMENT.valid_end
+        )
+        mask = ((keys["time_series_id"] == 28).to_numpy()) & np.isfinite(observed)
+        sub = keys.filter(pl.Series(mask))
+        y = observed[mask]
+        lead = (
+            sub["valid_time"] - sub["power_fcst_init_time"]
+        ).dt.total_seconds().to_numpy() // 86400
+        crps = {
+            arm: s751.row_metrics(q=s751.sorted_mean(q=q[:, mask, :].astype(np.float64)), y=y)[
+                "crps13"
+            ]
+            for arm, q in quantiles.items()
+            if arm in {"M", "W", "P"}
+        }
+        fit_day = np.array(
+            [
+                mine.fit_day_of_origin(month=month, origin=o)
+                for o in sub["power_fcst_init_time"].to_list()
+            ]
+        )
+        for day in sorted({int(d) for d in fit_day if d > 0}):
+            pick = (fit_day == day) & (lead >= 0) & (lead < 6)
+            shares = [
+                json.loads(f.read_text()).get("share_train_rows_newer")
+                for f in log_dir.glob(f"{month}_d{day}_s*.json")
+            ]
+            shares = [x for x in shares if x is not None]
+            rows.append(
+                {
+                    "month": month, "fit_day": day, "n": int(pick.sum()),
+                    "w_minus_m": float((crps["W"][pick] - crps["M"][pick]).mean()),
+                    "p_minus_m": float((crps["P"][pick] - crps["M"][pick]).mean()),
+                    "share": float(np.mean(shares)) if shares else float("nan"),
+                }
+            )  # fmt: skip
+    frame = pl.DataFrame(rows)
+    charts_dir().mkdir(parents=True, exist_ok=True)
+    frame.write_parquet(cache)
+    return frame
+
+
+def by_fit_day_chart(*, table: pl.DataFrame) -> alt.TopLevelMixin:
+    """Return W minus M and P minus M at series 28 per fit day, weighted by scored rows."""
+    summary = (
+        table.group_by("fit_day")
+        .agg(
+            W=(pl.col("w_minus_m") * pl.col("n")).sum() / pl.col("n").sum(),
+            P=(pl.col("p_minus_m") * pl.col("n")).sum() / pl.col("n").sum(),
+        )
+        .unpivot(index="fit_day", variable_name="arm", value_name="difference")
+        .sort("fit_day")
+    )
+    print(summary, flush=True)
+    return (
+        alt.Chart(summary)  # ty: ignore[unresolved-attribute]
+        .mark_bar()
+        .encode(
+            x=alt.X(
+                "fit_day:O", title="day of the month of the fit (refit at the start of the day)"
+            ),
+            xOffset="arm:N",
+            y=alt.Y("difference:Q", title="arm minus M, CRPS (points of capacity)"),
+            color=alt.Color(
+                "arm:N",
+                scale=alt.Scale(domain=["W", "P"], range=[ARM_COLOURS["W"], ARM_COLOURS["P"]]),
+                title="arm (W weekly refit, P placebo)",
+            ),
+        )
+        .properties(width=WIDTH_PX, height=220)
+    )
+
+
+def share_chart(*, table: pl.DataFrame) -> alt.TopLevelMixin:
+    """Return W minus M at series 28 against the share of newer training rows, per cut-off."""
+    frame = table.drop_nulls("share").with_columns(share_percent=pl.col("share") * 100)
+    points = (
+        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        .mark_point(filled=True, color=ARM_COLOURS["W"], size=50, opacity=0.8)
+        .encode(
+            x=alt.X("share_percent:Q", title="share of training rows newer than the day-0 fit (%)"),
+            y=alt.Y("w_minus_m:Q", title="W minus M, CRPS (points of capacity)"),
+        )
+    )
+    zero = alt.Chart().mark_rule(color="#888", strokeDash=[4, 3]).encode(y=alt.datum(0))  # ty: ignore[unresolved-attribute]
+    return alt.layer(points, zero).properties(width=WIDTH_PX, height=240)
 
 
 def main() -> None:
@@ -360,6 +547,9 @@ def main() -> None:
         gsp_examples(out_dir=args.out_dir)
         primary_examples(out_dir=args.out_dir)
         seam_example(out_dir=args.out_dir)
+        table = cutoff_table()
+        save(chart=by_fit_day_chart(table=table), name="by_fit_day_series_28", out_dir=args.out_dir)
+        save(chart=share_chart(table=table), name="share_of_newer_rows", out_dir=args.out_dir)
 
     raise SystemExit(mine.run_guarded(phase="figures", arm="-", main=draw))
 

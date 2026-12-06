@@ -872,3 +872,13 @@ def test_scan_counts_the_weekly_fit_logs() -> None:
     assert gate.log_count_problems(logs=full, months=months, seeds=seeds) == []
     assert gate.log_count_problems(logs=full[2:], months=months, seeds=seeds) == []
     assert gate.log_count_problems(logs=full[:-1], months=months, seeds=seeds)
+
+
+def test_placebo_seeds_equal_the_scored_placebo_seeds() -> None:
+    """The figures' placebo seeds must be the seeds that the development scorer used."""
+    path = mine.experiment_root() / "scores" / "dev" / "meta_gsp.json"
+    if not path.exists():
+        pytest.skip("scores/dev/meta_gsp.json is not in this data folder")
+    arms = json.loads(path.read_text())["arms"]
+    assert tuple(arms["P"]) == mine.GSP_PLACEBO_SEEDS
+    assert tuple(arms["M"]) == mine.GSP_SEEDS

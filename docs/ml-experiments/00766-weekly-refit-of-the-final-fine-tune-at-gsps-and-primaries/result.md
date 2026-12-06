@@ -8,7 +8,8 @@ theme: retraining-and-training-history
 also_relevant_to:
   - production-reference-and-best-guess
   - lagged-power-and-error-correction
-status: planned
+status: finished
+verdict: inconclusive
 kind: change
 protocol: demand-v2
 size: >-
@@ -102,225 +103,391 @@ metric: >-
   window-edge excess of the median at 09:30, 12:30, and 15:30 UTC, and the mean absolute second
   difference of the median.
 date: 2026-12-05
+best_arm: >-
+  M, the monthly stage-3 refit, which is the control. Weekly arm W is not distinguishable from M at
+  series 28 and is no better at the six signed-MW Primaries.
+headline: >-
+  Weekly stage-3 refit minus monthly (CRPS, points of capacity, lead days 0 to 5, 97.5% interval):
+  series 28 -0.058 [-0.165, +0.049], 20 folds, 10 seeds, reading "unresolved" (the interval holds
+  both 0 and -0.13); six signed-MW Primaries +0.017 [-0.014, +0.048], 8 refits, 5 seeds, reading
+  "ruled out". The weekly-refit placebo scores -0.007 at series 28 and +0.010 at the six. Sealed
+  block: -0.022 at series 28 over 5 folds and -0.478 at one Primary refit, neither of which can
+  establish an effect.
+lessons: >-
+  The gain from a weekly refit in experiments 87, 510, and 511 is ruled out at the six Primaries,
+  and at series 28 the data cannot tell that gain from no gain. The series-28 average rests on one
+  fold (2025-10), where the weekly refits chased a falling level and lost 0.616 points; dropping
+  that fold alone turns the reading into "gain" (-0.097 [-0.165, -0.029]), a post hoc result. The
+  gain does not grow with the share of newer training rows, and at the day-14 fits the weekly
+  refit's gain equals the placebo's.
+take_home_message: >-
+  Refitting only the last training stage every week, instead of once a month, did not give a
+  reliable improvement, so this experiment gives no reason to add a weekly job to production. At
+  the six Primary substations the weekly refit was no better, and a gain of 0.03 points or more is
+  ruled out. At the grid supply point that the experiment counts, the weekly refit scored 0.058
+  points better on average, but the data cannot tell that gain from none, and one month decides how
+  large it looks. The gain also does not grow with the amount of newer data, so it probably is not
+  the newer data that helps; the networks already read recent power as inputs, which is an untested
+  explanation. A later experiment could test a refit that starts only when the recent errors show a
+  level offset, and could count more grid supply points.
+advice:
+  - >-
+    Do not add a weekly stage-3 refit to production for the grid supply point network or Primary
+    NN v1 on this evidence: the Primary gain of 0.03 points or more is ruled out and the series-28
+    gain is unresolved (Checks, first bullet; Figures, "W minus M by lead band").
+  - >-
+    Before trusting a refit-cadence gain, run a placebo that swaps the network every week without
+    newer rows, and compare the gain at each fit day with it: here the day-14 gain equals the
+    placebo's (Checks, mechanism bullet).
+  - >-
+    Report the leave-one-fold-out reading beside any contrast built from 20 monthly folds, because
+    dropping fold 2025-10 alone changes the series-28 reading from "unresolved" to "gain" (Checks,
+    leave-one-out bullet).
+  - >-
+    Report a sealed block with its number of folds and its interval type: one Primary refit has no
+    month-to-month variance, so its interval of -0.478 [-0.599, -0.356] reflects seeds only
+    (Caveats).
+production_status: not-for-production
+adopted_in: none
 ---
 
-**Experiment 766 asks whether the forecast improves when the last training stage of the two
-production demand neural networks is refitted every week instead of every month.** The two networks
-are arm R, the grid supply point (GSP) neural network at Bicker Fen 132kV (series 28) and Walpole
-132kV (series 27), and Primary NN v1, the Primary substation demand neural network. Both train in
-three stages, and production refits all three stages once a month. The error of arm R's median at
-series 28 keeps its sign for a few weeks and loses it from one month to the next ([experiment
-748](../00748-gsp-series-28-median-bias-diagnosis-and-recentring/result.md), series-28 median
-bias), so a network refreshed every week may follow those level offsets better. This experiment
-refits only stage 3, from the stored stage-2 networks, so the weekly arm and the monthly control
-share every earlier weight and the contrast isolates the refit cadence.
+**Refitting only the last training stage every week, instead of once a month, did not give a
+reliable improvement, so this experiment gives no reason to add a weekly job to production.** Scores
+are in points, where a point is 1% of a substation's effective capacity in the continuous ranked
+probability score (CRPS), and a lower score is better. At the six Primary substations that the
+experiment counts, the weekly refit was no better than the monthly refit, and a gain of 0.03 points
+or more is ruled out. At the one grid supply point that the experiment counts, Bicker Fen 132kV
+(series 28), the weekly refit scored 0.058 points better on average. The data cannot tell that gain
+from no gain, and one month of the 20 decides how large the gain looks. The gain also does not grow
+with the amount of newer training data, which suggests that the newer data is not what helps. One
+untested explanation is that both networks already read recent power as inputs. A later experiment
+could test a refit that starts only when recent errors show a level offset, and could count more
+grid supply points.
 
-**This page is the plan.** No network has been fitted and no number on this page is a result. The
-plan follows idea 1 of the missing-tricks review of 2026-12-05 and the manager's brief for this
-test.
+**We asked whether the forecast improves when the last of three training stages is refitted every 7
+days instead of once a month.** The two networks are the grid supply point neural network (arm R of
+experiment 760, at series 28 and series 27) and Primary substation neural network v1 (Primary NN
+v1). Production refits all three stages once a month. The error of the median forecast at series 28
+keeps its sign for a few weeks and loses it from one month to the next ([experiment
+748](../00748-gsp-series-28-median-bias-diagnosis-and-recentring/result.md)), so a network refreshed
+every week might follow those offsets better. Earlier experiments on other forecast models found a
+gain of 0.13 to 0.19 points from weekly refitting ([experiment
+87](../00087-bg2-best-guess-assembled-with-drop-one-ablations/result.md), [experiment
+510](../00510-lagless-demand-network-weekly-finetune-and-recency-weights/result.md), and [experiment
+511](../00511-lagless-network-refit-cadence-half-life-and-mixed-pretraining/result.md)). We refitted
+only stage 3, starting from the stored stage-2 weights, so the weekly arm and the monthly control
+share every earlier weight. A placebo arm swapped the network every week without giving it any newer
+row. A negative contrast means the weekly arm scored better.
 
-## The arms
+**The verdict is `inconclusive`, the pre-registered mapping of "unresolved" at series 28 and "ruled
+out" at the six Primaries.** The sealed block was scored once, after the development verdict was
+committed in commit 477b494df, and could not change the verdict. The sealed block is the five
+newest grid supply point folds and the newest Primary refit, held back until the verdict was fixed.
 
-**Every arm keeps the architecture, the inputs, the recency half-life, the held-out weeks, and the
-stored stage-1 and stage-2 networks of the monthly control, and changes only when stage 3 is
-fitted.**
+- **Arms:** M is the monthly stage-3 control, read from stored forecasts. W is the weekly refit. P
+  is the placebo, with weekly refits on month-start rows and a new training seed each week.
+- **Rows:** 163,812 scored rows at series 28 (20 development folds, 2024-11 to 2026-06) and 411,205
+  at the six signed-MW Primaries (8 development refits). Arm W used 10 seeds at the grid supply
+  points and 5 at the Primaries; arm P used 10 and 5.
+- **W1, series 28, W minus M:** -0.058 [-0.165, +0.049], reading "unresolved". The interval holds 0
+  and also holds -0.13, so the data cannot tell a gain of 0.13 points from no gain.
+- **W2, six Primaries, W minus M:** +0.017 [-0.014, +0.048], reading "ruled out". The interval
+  excludes -0.13 and excludes the porting threshold of -0.03.
+- **Absolute CRPS, lead days 0 to 5:** series 28, M 10.052, P 10.045, W 9.994. Six Primaries, M
+  2.547, P 2.556, W 2.563.
+- **Placebo P minus M:** -0.007 [-0.030, +0.015] at series 28 and +0.010 [-0.011, +0.031] at the
+  six. Swapping the network each week without newer rows changes nothing detectable.
+- **Replication:** the gain of experiments 87, 510, and 511 does not replicate under the
+  pre-registered rule, because both intervals contain 0. At series 28 the interval also contains
+  -0.13, so that half of the statement is "cannot tell". At the Primaries, -0.13 lies outside the
+  interval, so there the earlier gain is ruled out.
+- **Sealed block, scored once:** series 28 (5 folds, 2026-07 to 2026-11) scored -0.022
+  [-0.130, +0.086]. Primary refit 2026-08 scored -0.478 [-0.599, -0.356].
+- **Seam:** arm W's weekly seam excess is 0.16 points at series 28 against 1.88 for arm M's month
+  boundaries, so the seam check did not flag (Figures, "seam excess").
 
-- **M (monthly control, stored):** stage 3 fitted once, at 00:00 UTC on the first day of the
-  fold's month (day 0), forecasting every origin of the month. The forecasts are read from the
-  stored files of experiments 760, 754, and 759; nothing is refitted.
-- **W (weekly):** stage 3 fitted at days 0, 7, 14, 21, and 28 of the month (days 0, 7, 14, and 21
-  in a 28-day February). Each fit starts from the fold's stored stage-2 network of the same seed,
-  not from the previous week's fit, and forecasts the origins from its own cut-off up to the next
-  cut-off (the last fit forecasts to the month's end). The day-0 fit is the control's own stored
-  network, so W and M are identical on the first 7 origins of each month by construction.
-- **P (placebo):** as W, but every weekly fit reads exactly the rows that the day-0 fit reads (the
-  month-start cut-off) and uses a different training seed for each week (seed plus 1,000 times the
-  week index). P therefore swaps to a different network every week, as W does, without any newer
-  row. P minus M measures what a weekly change of network does on its own; W minus P measures the
-  value of the newer rows.
+## Figures
 
-**At the GSPs, a weekly cut-off c applies arm R's stage-3 rules unchanged.** The training rows are
-the ECMWF ensemble (ENS) rows with valid times in the 730 days before c, origins at or before c,
-and valid times at least 3.5 hours before c. Experiment 574's three-day embargo then drops every
-target in the newest 3 days. The recency weight has a 90-day half-life measured from c. The early
-stopping rows are the fixed held-out weeks of experiment 422's 84-day cycle (the last 7 origin days
-of each cycle, with 15 purged days before and 9 after), at most 200,000 rows, unweighted. The
-held-out weeks are fixed calendar weeks, so a weekly cut-off adds a newer held-out week only when
-one falls inside its new days, and some newer rows fall inside a purge band and are not used. The
-plan reports, per cut-off, how many training rows are newer than the month start.
+**The headline chart shows weekly minus monthly at both networks in each lead band.** The band of
+lead days 0 to 5, which the verdict counts, is last. All figures show grid supply points and Primary
+substations only; no figure shows a metered generator.
 
-**At the Primaries, a weekly cut-off applies Primary NN v1's stage-3 rules unchanged.** The rules
-are the same row selection and the 90-day half-life, with experiment 599's embargo of 7 days and
-half weight on the next 7 days. A weekly fit at day 7 therefore trains on targets up to day 0, and
-each later cut-off adds 7 more days of targets.
+![Arm W minus arm M at series 28 and at the six Primaries, per lead band, with 97.5% intervals](contrasts_by_band.svg)
 
-## Folds and seeds
+**The weekly arm beats the monthly arm in 15 of the 20 folds at series 28, and one fold, 2025-10,
+scores 0.616 points worse.**
 
-**The counted contrasts read the development folds; a sealed block is scored once afterwards.**
+![Arm W minus arm M at series 28 for each development fold](per_fold_series_28.svg)
 
-- **GSPs:** experiment 760's 25 folds, 2024-11 to 2026-11, seeds 0 to 9 for arm W. The 20 folds
-  2024-11 to 2026-06 are the development folds; the 5 folds 2026-07 to 2026-11 are sealed. Arm P
-  runs on the development folds only, seeds 0 to 9.
-- **Primaries:** the 8 development refits for which stored stage-2 networks exist (2024-11,
-  2024-12, 2025-01, and 2025-03 from experiment 759; 2025-11, 2026-02, 2026-04, and 2026-06 from
-  experiment 754), seeds 0 to 4 for arm W. The sealed refit is 2026-08 (experiment 754, seeds 0 to
-  4). Arm P runs at the 8 development refits with seeds 0 to 4 only if the measured compute allows
-  (below).
+**At series 28 the gain of arm W over arm M does not grow with the fit day, and at the day-14 fits
+it equals the placebo's gain.** Each bar pools the scored rows of one fit day over the 20 folds.
+Weekly minus monthly is -0.078, -0.025, -0.114, and -0.104 at fit days 7, 14, 21, and 28. Placebo
+minus monthly is -0.010, -0.025, +0.001, and +0.007. Weekly minus placebo is -0.068, +0.000, -0.115,
+and -0.111.
 
-**Seeds are cut before months, because month-to-month noise limits these contrasts and seed noise
-does not.** Experiment 750 found that 10 seeds remove about 0.3% of arm R's score, while the
-month-block variance dominates every GSP interval. The Primary arm W uses 5 seeds rather than 10 so
-that all 8 refits fit in the compute budget; the jackknife takes the paired difference, so the seed
-term shrinks with pairing.
+![Arm W minus arm M and arm P minus arm M at series 28, per fit day](by_fit_day_series_28.svg)
+
+**The gain does not grow with the share of training rows that a weekly cut-off adds.** Each point is
+one weekly cut-off of one fold at series 28.
+
+![Arm W minus arm M against the share of newer training rows, per weekly cut-off](share_of_newer_rows.svg)
+
+**Arm W narrows the range of the monthly mean error of the median at series 28 over the 20 folds
+by 0.65 points (1.1 MW), far less than the 3 to 12 points (5 to 20 MW) predicted.**
+
+![Mean error of the median at series 28 per fold, arms W and M](monthly_mean_error_series_28.svg)
+
+**A weekly refit adds a seam, a jump in the median between consecutive daily forecasts where the
+network changes, and the seam excess of arm W is smaller than the seam excess of arm M's month
+boundaries.** The first chart compares the excess of each arm. The second chart shows the
+medians of two consecutive daily forecasts of series 28 across the day-14 refit of January 2025.
+
+![Weekly seam excess of each arm at both networks](seam_excess.svg)
+
+![Medians of consecutive daily forecasts of series 28 across a weekly refit](seam_example.svg)
+
+**Example forecasts: the median and the 50% and 90% bands of arms W and M against the readings, one
+day ahead and 14 days ahead, in a winter month and a summer month.** Series 28 comes first.
+
+![Series 28, winter, day ahead](examples_series_28_winter_day_ahead.svg)
+
+![Series 28, winter, 14 days](examples_series_28_winter_14_day.svg)
+
+![Series 28, summer, day ahead](examples_series_28_summer_day_ahead.svg)
+
+![Series 28, summer, 14 days](examples_series_28_summer_14_day.svg)
+
+![Series 27, winter, day ahead](examples_series_27_winter_day_ahead.svg)
+
+![Series 27, winter, 14 days](examples_series_27_winter_14_day.svg)
+
+![Series 27, summer, day ahead](examples_series_27_summer_day_ahead.svg)
+
+![Series 27, summer, 14 days](examples_series_27_summer_14_day.svg)
+
+**Two Primaries, D5 and D9, in the same two seasons.** The Primary summer example is June 2026, a
+development refit.
+
+![Primary D5, winter, day ahead](examples_primary_D5_winter_day_ahead.svg)
+
+![Primary D5, winter, 14 days](examples_primary_D5_winter_14_day.svg)
+
+![Primary D5, summer, day ahead](examples_primary_D5_summer_day_ahead.svg)
+
+![Primary D5, summer, 14 days](examples_primary_D5_summer_14_day.svg)
+
+![Primary D9, winter, day ahead](examples_primary_D9_winter_day_ahead.svg)
+
+![Primary D9, winter, 14 days](examples_primary_D9_winter_14_day.svg)
+
+![Primary D9, summer, day ahead](examples_primary_D9_summer_day_ahead.svg)
+
+![Primary D9, summer, 14 days](examples_primary_D9_summer_14_day.svg)
+
+## Checks
+
+- **Median minus mean, and error of the median beside each CRPS contrast.** The median forecast
+  minus the mixture mean, averaged over lead days 0 to 5, is +1.79 points (M) and +1.83 (W) at
+  series 28, +2.79 and +2.72 at series 27, and -0.126 and -0.113 at the six Primaries pooled. The
+  per-Primary values for M and W agree within 0.05 points, except D15 (-6.80 and -6.35) and D10
+  (-0.38 and -0.40). The two arms differ by at most 0.07 points at the grid supply points and 0.45
+  points at D15, so no arm's spread shifts the forecast differently from the control's. The mean
+  error of the median is +3.98 points (M) and +3.85 (W) at series 28 and -0.340 and -0.324 at the
+  six. The MAE of the median contrast is -0.149 [-0.41, +0.11] at series 28 and +0.023 [-0.019,
+  +0.065] at the six, so every quantile-score contrast and its error contrast point the same way
+  (trigger 3, which tests whether the error of the median contradicts a CRPS contrast, did not
+  fire).
+- **Triggers 2 and 4 fired.** Trigger 2 tests whether the result contradicts its prediction or
+  earlier experiments, and trigger 4 tests whether dropping one fold or Primary flips a reading. The
+  Opus results review of this experiment is in the private briefs folder
+  (`data/ml-experiments/briefs/e766_results_review.md`). It re-derived W1, W2, and the sealed
+  numbers from the stored forecasts with independent code and matched every one to three decimals.
+  Triggers 1, 3, 5, 6, and 7 did not fire. Trigger 1 tests whether a control fails, which here
+  means a gate or the placebo. Trigger 5 tests whether a nested arm beats the arm that contains it,
+  or whether a control that should change nothing moves the score by more than its interval's
+  half-width. Trigger 6 tests whether the interval is more than twice or less than half as wide as
+  the same contrast's interval in experiment 760, on the same rows. Trigger 7 tests whether a later
+  experiment's design depends on this result's headline number or sign before anyone has replicated
+  it.
+- **Trigger 2, a result that contradicts its prediction and earlier experiments.** W2 (+0.017) lies
+  outside the predicted range of 0.00 to -0.08, the monthly mean-error range at series 28 shrank by
+  0.65 points (39.35 to 38.70, about 1.1 MW) against a predicted 3 to 12 points (5 to 20 MW), and the
+  gain of 0.13 to 0.19 points in experiments 87, 510, and 511 did not appear. Triage: the mechanism
+  bullet below tests one explanation, that newer training rows help, and finds no support for it.
+  The explanation that the lag inputs already carry the level is untested and stays a candidate.
+- **Trigger 4, leave-one-out flips a reading.** Dropping the 2025-10 fold alone gives W1 = -0.097
+  [-0.165, -0.029], which reads "gain". Dropping 2024-11
+  gives -0.070 [-0.177, +0.038], still "unresolved". No dropped refit or Primary changes W2 from
+  "ruled out" (the worst cases are +0.007 without 2024-11 and +0.002 without D10). Triage: the
+  leave-one-out result is post hoc, so the pre-registered verdict stays `inconclusive`, and the
+  series-28 gain is treated as dependent on one fold.
+- **Why fold 2025-10 is the outlier.** At series 28 the weekly mean reading fell from 66 to 1 to -34
+  to -52 MW through the month. The weekly refits followed the readings the wrong way: arm W's mean
+  error of the median at days 14 to 28 was +17 to +29 MW against +3 to +17 MW for arm M, and arm W
+  scored worse in every week. Fold 2024-11 shows the same pattern from day 14, with readings falling
+  from 85 to -7 MW.
+- **Mechanism: no dose-response, and the day-14 gain equals the placebo's.** The weekly
+  cut-offs add 0 to 6.3% newer training rows, and 4 cut-offs add none. The correlation of that share
+  with W minus M is +0.14, which has the wrong sign for the mechanism. Cut-offs with a share under
+  2% (37 of them) show the largest gain (-0.133), and cut-offs with 4% or more (17) show +0.027. At
+  the day-14 fits, W minus M is -0.025 and P minus M is -0.025, so the weekly gain equals the
+  placebo's. At fit days 7, 21, and 28 the placebo's P minus M is -0.010, +0.001, and +0.007, so the
+  placebo shows little of the weekly gain there.
+- **Placebo.** The placebo moves each contrast by less than its interval half-width (trigger 5 did
+  not fire). W minus P is -0.050 [-0.158, +0.057] at series 28 and +0.007 [-0.026,
+  +0.040] at the six, so the value of the newer rows is not resolved at series 28, and the Primaries
+  show no sign of a gain.
+- **Tails.** At series 28, the share of readings below q01 is 0.98% (M) and 0.93% (W), and above q99
+  is 0.94% and 0.99%; at the six, 2.6% and 2.5% below q01, and 4.6% and 4.5% above q99. The 90%
+  interval covers 89.4% (M) and 89.8% (W) at series 28, and 81.6% and 82.0% at the six. The
+  threshold-weighted CRPS is 0.298 (M) and 0.299 (W) at series 28. On cold winter nights W minus M
+  is -0.136 at series 28 and -0.008 at the six.
+- **Gates.** The hidden-power gate and the reproduction gate passed at both networks, and the
+  look-ahead scans of arms W and P passed, before any score was read.
+
+## Caveats and what to try next
+
+- **The weekly arm's day-0 fit is the control's own network, so arms W and M are identical on the
+  first 7 origins of each month.** All figures count every origin; the origins of days 7 to 31 alone
+  give -0.075 [-0.215, +0.064] at series 28 and +0.022 [-0.018, +0.062] at the six.
+- **The sealed Primary block is one refit.** Its interval, -0.478 [-0.599, -0.356], reflects seeds
+  only, because one block has no month-to-month variance. Primary D14's contrast is -1.77, which is
+  62% of the sum over the six Primaries, because the monthly forecast sat about 1.0 MW above D14's
+  readings of about 4.7 MW all month and arm W cut that offset to 0.77 MW. Dropping D14 leaves
+  -0.218, and five of the six Primaries gain. The sealed result conflicts with the development
+  result and cannot establish an effect.
+- **The sealed grid supply point block is five folds.** It scored -0.022 [-0.130, +0.086]. Series 27
+  is not a counted contrast; it scored -0.184 [-0.378, +0.011] on development folds and -0.467
+  sealed, which 2026-11 dominates at -1.94.
+- **The Primary extension rows carry no synthetic load shift.** The weekly build adds rows whose
+  lags fall outside the range that the monthly build covered, and only the monthly build's rows get
+  synthetic shifts. The day-0 fit is reproduced exactly (the reproduction gate).
+- **Next, if the question stays open:** a refit that starts when recent errors show a level offset,
+  tested at the 16 Primaries and at more grid supply points than series 28, because the one counted
+  series and one outlier fold limit what the 20 folds can show.
 
 ## Compute
 
-**The plan's estimate is about 3.5 GPU-process-hours for the counted arms and the GSP placebo, and
-about 4.6 with the Primary placebo; the stop line is 6.0.** The per-fit times are measured from
-stored logs.
+**The experiment used 3.39 GPU-process-hours, against the plan's estimate of about 4.6 and a stop
+line of 6.0.** The sum is over every GPU phase in `logs/phase_times.tsv` (152 of the 256 phases; the
+other 104 phases took 0.56 hours on the CPU), including the gates and the sealed block.
 
-- A GSP stage-3 fit takes a median of 1.45 seconds and a mean of 1.8 seconds, forecast included
-  (260 logs of experiment 760), and a fold's fit process spends about 47 seconds building the
-  month's rows. Arm W adds 98 weekly cut-offs times 10 seeds, about 980 fits, plus a 13-level
-  read-out per fold: about 1.1 hours. Arm P adds about 780 fits: about 0.9 hours.
-- A Primary stage-3 fit takes a median of 13.7 seconds (90 logs of experiment 754). Arm W adds 35
-  cut-offs times 5 seeds, about 175 fits, plus about 3 minutes per refit to build the rows and
-  forecast: about 1.2 hours. Arm P adds about 155 fits: about 1.0 hour.
-- Gates and the smoke test: about 0.3 hours.
+- **Measured seconds per fit (stage 3, forecast included):** arm W at the grid supply points,
+  median 1.19 s and mean 1.42 s over 1,003 fits in the development, sealed, and gate logs; arm P,
+  median 1.15 s over 780 fits. Arm W at the Primaries, median 8.8 s and mean 8.5 s over 180 fits,
+  gate fits included; arm P, median 7.8 s over 155 fits.
+- **Measured seconds to build a month's rows:** mean 4.2 s at the grid supply points and 45.3 s at
+  the Primaries, from the `timing_*.json` logs.
+- **Production cost of one weekly job, from those means:** at the grid supply points 4.2 s + 10
+  seeds x 1.42 s = 18.4 s; at the Primaries 45.3 s + 5 seeds x 8.51 s = 87.9 s. Both networks
+  together take 106.3 s, or 0.030 GPU-hours, per weekly job.
+- **What a weekly refit adds:** a monthly refit runs the same job once per 4.35 weeks (30.44 days /
+  7), which is 106.3 s / 4.35 = 24.4 s per week. The weekly refit therefore adds 106.3 s - 24.4 s =
+  81.9 s, or 0.023 GPU-hours, per week, and uses 4.35 times the stage-3 compute of the monthly
+  refit. The compute of stages 1 and 2 was not measured here, so the ratio to a refit of all three
+  stages is not reported.
 
-**One GSP fold and one Primary refit are timed first, and the estimate is re-derived from those
-times before the long run.** If the re-derived total exceeds 4.5 hours, the pre-registered order of
-cuts is: drop the Primary placebo; then run the GSP placebo on seeds 0 to 4 only. The months of arm
-W are never cut. Every job runs as one GPU process under `systemd-run --user --scope -p
-MemoryMax=16G -p MemorySwapMax=0 -p OOMPolicy=continue`, `taskset -c 24-31`, one BLAS thread, and
-`.venv/bin/python`, inside a 12 GB GPU memory cap.
+## Method
 
-**The production compute a weekly refit adds is reported from the measured times.** One weekly
-stage-3 job at the GSPs is one month build plus one fit per served seed; at the Primaries it is the
-same with the Primary times. The write-up states GPU-hours per week for each network and the ratio
-to the monthly refit of stage 3 alone and of all three stages.
+**Arm W carries the headline, so its method comes first, and the other arms follow as differences.**
 
-## Noise floor and stop rule
+Architecture:
 
-**The noise floor is experiment 750's 10-seed against 10-seed half-width of 0.12 points at series
-28,
-and the paired design should sit below it.** That half-width is for two independent sets of 10
-seeds; W and M share stages 1 and 2 and the seed at every fit, so the seed term of W1 is smaller. A
-W1 interval half-width above 0.12 points is a warning that the pairing did not work, and the
-write-up says so. Arm P gives a second, empirical noise readout: the interval of P minus M shows
-how far a weekly change of network moves the score with no newer rows.
+- **Grid supply point network:** arm R of experiment 760, built on [experiment
+  750](../00750-gsp-lag-network-ten-seeds/result.md) and [experiment
+  751](../00751-gsp-ens-only-against-era5-cams-pretraining/result.md) (a lag-enabled mixture-density
+  neural network reading ECMWF ensemble summaries and two power lags at least 3.5 hours old), at
+  series 28 and 27, with the stored stage-1 and stage-2 weights of experiment 760.
+- **Primary network:** Primary NN v1 ([experiment
+  677](../00677-building-up-the-candidate-demand-network-one-component-at-a-time/result.md)'s step-5
+  network with the two CAMS columns at zero, as in [experiment
+  754](../00754-primary-demand-seed-spread-training-settings/result.md) and experiment 759), reading
+  power lags at least 24 hours old, with the stored stage-1 and stage-2 weights.
+- **Weather inputs:** stage 3 reads the same ECMWF ensemble (ENS) summaries as the stored stages.
+  The ENS rows are interpolated to half-hours per ensemble member before the mean and spread are
+  taken. Experiment 772 (pull request 486, a read-only audit of the step-holding of the grid supply
+  point network's inputs) found those ENS summaries smooth (5.9% of nonzero shortwave pairs equal,
+  under 1% of other columns' pairs), and the smoke test of this experiment agrees (14.1% unchanged
+  shortwave pairs excluding night-time zeros). The stage-1 ERA5 and CAMS rows hold each hourly value
+  across the following half-hour, and stage 3 of this experiment does not refit those weights.
+- **Look-ahead:** each fit reads only rows with origin at or before its cut-off and valid time at
+  least 3.5 hours before it, after the three-day embargo of [experiment
+  574](../00574-part-d-primaries-only-modular-recipe-lag-encoder-offset-and-add-one-arms/result.md)
+  (grid supply points) or the seven-day embargo of [experiment
+  599](../00599-nra-refit-embargo-and-down-weighting-of-the-newest-rows-against-load-shift-absorption/result.md)
+  (Primaries). Each scored origin is forecast by the latest fit at or before it. Each row reads the
+  ENS run issued at 00:00 UTC on its origin day.
 
-**The run stops without a verdict if a gate fails, and stops to ask the manager at 6.0
-GPU-process-hours.** No score of a test month is read before every fit of the counted arms has
-finished, so there is no interim futility look.
+Training regime:
 
-## Look-ahead assertions
+- **Arm W:** stage 3 is fitted at days 0, 7, 14, 21, and 28 of each month (days 0 to 21 in a 28-day
+  February). Each fit starts from the fold's stored stage-2 network of the same seed and forecasts
+  the origins up to the next cut-off. The recency weight has a 90-day half-life measured from the
+  cut-off, and the early-stopping rows are the fixed held-out weeks of [experiment
+  422](../00422-mdn-train-with-varied-origin-hour-and-age-inputs-stale-input-step-2/result.md), at
+  most 200,000 rows.
+- **Arm M (control):** stage 3 fitted once at 00:00 UTC on the first day of the month, read from the
+  stored forecasts of experiments 754, 759, and 760. No control was refitted.
+- **Arm P (placebo):** as arm W, but each weekly fit reads exactly the month-start rows and uses
+  training seed plus 1,000 times the week index.
+- **Folds and seeds:** 20 development folds at the grid supply points (2024-11 to 2026-06) with 10
+  seeds, and 8 development Primary refits (2024-11, 2024-12, 2025-01, 2025-03, 2025-11, 2026-02,
+  2026-04, 2026-06) with 5 seeds. The sealed block is the grid supply point folds 2026-07 to 2026-11
+  and the Primary refit 2026-08.
+- **Compute:** one GPU process per job under `systemd-run`, with a 16 GB memory cap, one BLAS
+  thread, and a 12 GB GPU memory cap; 3.39 GPU-process-hours in total (Compute section).
 
-**Every weekly fit and every forecast uses only weather, readings, and targets known at its own
-cut-off or origin.** Each assertion below is a test in the code, and a failure voids the scores
-(verdict `invalid`).
+Measurement:
 
-- **L1, training rows.** Every training and early-stopping row of a fit at cut-off c has its
-  origin at or before c and its valid time at least 3.5 hours before c; after the embargo, every
-  target is at least 3 days (GSPs) or 7 days (Primaries) before c. The fit log's `latest_valid`,
-  `latest_origin`, `rows_past_valid_cut`, and `rows_past_origin_cut` are checked for every fit.
-- **L2, which network forecasts which origin.** Every scored origin o is forecast by the fit whose
-  cut-off is the latest at or before o, and never by a later fit. A test checks the file of every
-  scored row against its origin.
-- **L3, weather.** Every row reads the ENS run issued at 00:00 UTC on its origin day, 9 hours
-  before the network's 09:00 UTC origin, exactly as the monthly control does
-  (`e00760_common.summary_origin_problems` and `weather_leaks` on every summary file read). No row
-  reads a later ENS run, ERA5, or CAMS beyond what the control reads.
-- **L4, hidden power.** Fold 2024-11, seed 0, cut-off day 14: the fit is repeated with every
-  cleaned reading from the cut-off on set to missing, and its forecast of the origins 14 to 20 must
-  equal the real fit's within 1e-5 (1e-3 with a determinism control), as experiment 760's
-  hidden-power gate does at the month start. The same gate runs at one Primary refit.
-- **L5, reproduction.** At 2 GSP folds and 2 seeds, the day-0 fit is repeated under the weekly
-  row build, and its row report (row count, held-out row count, latest valid time, latest origin)
-  must equal the stored fit log exactly and its forecast must match the stored forecast within
-  1e-3. The same check runs at one Primary refit. A failure stops the run.
-
-## Weather inputs: which interpolation this experiment uses
-
-**At the GSPs, stage 3 reads the same ENS summaries as the stored stages 1 and 2, and the smoke test
-found those summaries interpolated to half-hours.** In the smoke month (2025-03) 44.6% of
-consecutive half-hours had an unchanged mean shortwave radiation, almost all of them pairs of
-night-time zeros. Excluding pairs in which both values are zero, the unchanged share was 14.1% for
-shortwave radiation, all of it at night at values under 0.2 W/m², 0.2% for precipitation, and 0% for
-temperature. No ENS column is held flat across the ensemble's 3-hour or 6-hour steps, so the
-standing smooth-ENS rule is met. Experiment 760's figure of 64% unchanged shortwave rows counts
-night-time zeros too, and is not evidence of step-holding. The plan first assumed step-held inputs;
-the smoke review corrected it.
-
-**At the Primaries, Primary NN v1 reads ENS summaries built through production's half-hourly
-interpolation (`_upsample_nwp_to_half_hourly`), and stage 3 reads the same summaries.** In the smoke
-refit (2026-04) the unchanged share of shortwave radiation was 36.6% with night-time zero pairs and
-2.9% without them. The implementer has not yet confirmed that the interpolation is applied per
-ensemble member before the mean and the spread are taken, and the write-up states the answer.
-
-## Readouts reported but not counted
-
-- W minus M at series 27, at the eight MVA-only Primaries, and at D15 and D18.
-- Every lead band (days 0 to 1, 1 to 3, 3 to 7, and 7 to 14) and the origins of days 7 to 31 only.
-- P minus M and W minus P at series 28 and at the six.
-- The monthly mean error of the median at series 28, per fold, for W and M, and the range across
-  the 20 development folds.
-- The tails: q01, q05, q95, and q99 coverage and pinball loss, and the threshold-weighted CRPS
-  above each series' 90th percentile; cold winter nights (December to February, 18:00 to 06:00
-  London time).
-- The normalised MAE of the median and the median minus the mixture mean, per series.
-- The training and validation losses against epoch for one fold and one seed per arm, and the
-  epoch of each stored network.
-
-**Strata are defined by the forecast or by an input, never by the outcome.** The strata are the
-lead band, the week of the month the origin falls in, the season of the origin, the decile of arm
-R's own forecast solar share, and the share of a fit's training rows that are newer than the month
-start.
-
-## Forecast believability and the weekly seam
-
-**A weekly refit adds a seam: two consecutive daily forecasts of the same valid time can come from
-different networks.** The seam excess is the mean absolute difference of the median between the
-forecasts from origins o and o plus 1 day, over the valid times both forecasts cover at leads of
-24 hours or more, on origin pairs where the network changes, minus the same mean on origin pairs
-where it does not, in points of capacity. Arm M changes network only at month boundaries; arms W
-and P change it every week. The write-up reports the seam excess of each arm, and the seam check
-flags arm W if its weekly seam excess exceeds arm M's month-boundary seam excess by more than half.
-A flag blocks the port recommendation, not the verdict.
-
-**The write-up shows many example forecasts.** At series 28 and series 27, and at two named
-Primaries, it plots a day-ahead forecast and a full 14-day forecast in a winter month and a summer
-month, with the median and the 50% and 90% bands of arms W and M against the readings, and one
-plot of consecutive daily forecasts across a weekly seam. Substations can be named; no metered
-generator's series is shown.
-
-## Standing practices this plan follows
-
-- Weekly refits, because the question is the cadence itself.
-- Cleaned data everywhere, as the stored controls used; the D15 and D18 cut at 2025-03-01.
-- Every fitted network and its loss history saved in the data folder.
-- Stored predictions reused for every control: no control is refitted.
-- Example forecasts, loss plots, tails, a per-phase time log, and review markers before each
-  phase.
-- Writes go only to this experiment's data folder; the stored states of experiments 754, 759, and
-  760 are read only.
+- **Metric:** the 13-level CRPS of each arm's seed-averaged quantiles (the mean of the seeds'
+  quantiles, level by level, sorted within the row), in points of effective capacity (series 27
+  384.3 MW, series 28 170.9 MW, each Primary's own capacity), minus the control's, on the same rows
+  and seeds, at lead days 0 to 5 (lead hours 0 to 144 from the 12:00 UTC contract origin).
+- **Rows:** valid times before 2026-07-01 for the development folds, all origins of each month.
+- **Intervals:** the point plus or minus 2.2414 times the square root of the sum of the month-block
+  bootstrap variance (20,000 resamples) and the delete-one-seed jackknife variance of the paired
+  difference. The multiplier is the two-sided 97.5% normal quantile, a Bonferroni correction over
+  the two counted contrasts.
+- **Reading and verdict:** "gain" if the upper bound is below 0 and the point is at or below the
+  threshold T (0.05 at series 28, 0.03 at the six); "small gain" if the upper bound is below 0 and
+  the point is above -T; "harm" if the lower bound is above 0; "ruled out" if the lower bound is
+  above -T and the upper bound is at or above 0; "unresolved" otherwise. The verdict is `supported`
+  if both contrasts read "gain", `partly supported` if exactly one does, `small gain` if neither
+  does and one reads "small gain", `refuted` if both read "ruled out" or "harm", and `inconclusive`
+  otherwise. A port needs a "gain" reading, a negative sealed contrast, and no seam flag.
+- **Replication:** "replicates" if the contrast reads "gain" and its interval contains -0.13;
+  "smaller" if its upper bound is above -0.13 and below 0; "does not replicate" if its interval
+  contains 0.
+- **Seam check:** the seam excess is the mean absolute difference of the median between forecasts
+  from origins o and o plus 1 day, over valid times at least 24 hours ahead, on origin pairs where
+  the network changes, minus the same mean where it does not. The check flags arm W if its weekly
+  excess exceeds arm M's month-boundary excess by more than half.
+- **Gates:** a hidden-power gate (fold 2024-11, seed 0, day 14, forecast equal within 1e-5), a
+  reproduction gate (day 0 refitted under the weekly row build, equal to the stored fit's row report
+  and within 1e-3 in forecast), and look-ahead scans of every fit log. A failure voids the scores.
+- **Other read-outs:** every lead band, the origins of days 7 to 31, the placebo contrasts, the mean
+  error of the median per fold, the tail coverage and pinball losses at q01, q05, q95, and q99, the
+  threshold-weighted CRPS above each series' 90th percentile, and cold winter nights (December to
+  February, 18:00 to 06:00 London time).
 
 ## Files
 
-- Code: `ml-experiments/00766-weekly-refit-of-the-final-fine-tune-at-gsps-and-primaries/`
-  (`e00766_*.py`). It imports experiment 760's folder (GSPs) and experiments 754 and 759's folders
-  (Primaries).
-- Data: `data/ml-experiments/00766-weekly-refit-of-the-final-fine-tune-at-gsps-and-primaries/`
-  (`gsp/arm_W`, `gsp/arm_P`, `primary/arm_W`, `primary/arm_P`, `scores/`, `logs/`, `reviews/`).
-
-## Development verdict (committed before any sealed score was read)
-
-- **Verdict: inconclusive.** The weekly refit at series 28 improved the days 0 to 5 CRPS by 0.058
-  points (97.5% interval -0.165 to +0.049, 20 development folds, 10 seeds). The interval holds zero
-  and holds the 0.05-point porting threshold, so the reading is "unresolved".
-- **At the six signed-MW Primaries the weekly refit scored 0.017 points worse** (97.5% interval
-  -0.014 to +0.048, 8 refits, 5 seeds), so a gain of 0.03 points or more is ruled out.
-- **No seam flag fired**, and all four gates and the look-ahead scans passed.
-- **The gains of experiments 87, 510, and 511 do not replicate** at either network.
-- `scores/dev/verdict.json` has SHA-256 `560b30ab47727583fbd6fc57340f5966002266598c1a4b96dd9d35f107b9af25`.
-
+- Code: `ml-experiments/00766-weekly-refit-of-the-final-fine-tune-at-gsps-and-primaries/`.
+  `e00766_common.py` holds the constants, the cut-off schedule, and the review-marker check.
+  `e00766_weekly.py` fits arm W and arm P at stage 3, `e00766_gsp.py` and `e00766_primary.py` drive
+  the two networks, `e00766_gate.py` runs the hidden-power and reproduction gates,
+  `e00766_unchanged.py` counts unchanged half-hour pairs, `e00766_score.py` writes the per-fold
+  score tables, `e00766_stats.py` computes the intervals, `e00766_report.py` prints the numbers on
+  this page, `e00766_sealed.py` scores the sealed block, `e00766_figures.py` draws the figures, and
+  `run_phases.sh` and `gpu.sh` run the phases. `test_e00766_guards.py` tests the schedule and the
+  guards.
+- Data, written:
+  `data/ml-experiments/00766-weekly-refit-of-the-final-fine-tune-at-gsps-and-primaries/` holds
+  `gsp/arm_W`, `gsp/arm_P`, `primary/arm_W`, and `primary/arm_P` (fitted stage-3 states, 13-level
+  forecasts, loss histories), `scores/dev/` and `scores/sealed/` (per-fold sums of CRPS and error,
+  `contrasts.json`, `readouts.json`, `verdict.json`, `sealed.json`), `logs/` (per-fit and per-phase
+  timing, `phase_times.tsv`), `checks/` (gates and scans), and `reviews/` (review markers).
+- Data, read only: the stored forecasts and stage-2 networks of experiments 754, 759, and 760, and
+  experiment 760's cleaned truth `scores/truth.parquet`.
+- Review: `data/ml-experiments/briefs/e766_results_review.md`, the Opus re-derivation of the
+  headline numbers.
