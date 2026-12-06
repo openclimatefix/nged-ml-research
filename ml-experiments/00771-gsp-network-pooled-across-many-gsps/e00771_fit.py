@@ -42,11 +42,11 @@ import e00771_control as mine
 import numpy as np
 
 COMMANDS: Final[tuple[str, ...]] = (
-    "import-check", "testrows-link", "step2", "fit", "assemble", "readout", "origin-test",
-    "hidden-compare",
+    "import-check", "testrows-link", "step2", "fit", "chain", "assemble", "readout",
+    "origin-test", "hidden-compare",
 )  # fmt: skip
-TRAIN_COMMANDS: Final[frozenset[str]] = frozenset({"step2", "fit"})
-STAGE_OF: Final[dict[str, str]] = {"step2": "stageA", "fit": "finetune"}
+TRAIN_COMMANDS: Final[frozenset[str]] = frozenset({"step2", "fit", "chain"})
+STAGE_OF: Final[dict[str, str]] = {"step2": "stageA", "fit": "finetune", "chain": "stageA"}
 RAW_STAGE_A: Final[str] = "stageA"
 STAGE_A_ATTRIBUTES: Final[dict[str, tuple[str, ...]]] = {
     "e00511_common": ("build_month", "GpuMonth", "window_of"),
@@ -742,6 +742,36 @@ def fit_all(*, e: Any, args: argparse.Namespace) -> None:
         e.fit_arm(months=[month], seeds=args.seeds, stress=False, limit=None, device=args.device)
 
 
+def chain(*, e: Any, args: argparse.Namespace) -> None:
+    """Run stage A and the fine-tune of each fold in one process, with one build of the fold.
+
+    `step2` followed by `fit` builds each fold twice. Here `build_month` keeps the fold it built
+    last, so the fine-tune of a fold reuses stage A's build; nothing else differs from the two
+    commands, and `tests/test_e00771_chain.py` compares their outputs.
+    """
+    original = e.k.build_month
+    held: dict[str, Any] = {}
+
+    def build_month(*, month: str, clean: Any) -> Any:
+        """Return the fold's rows, building them once."""
+        if month not in held:
+            held.clear()
+            held[month] = original(month=month, clean=clean)
+        return held[month]
+
+    e.k.build_month = build_month
+    try:
+        for month in args.months:
+            one = argparse.Namespace(**{**vars(args), "months": [month]})
+            f740.STATE["stage"] = RAW_STAGE_A
+            stage_a(e=e, args=one)
+            f740.STATE["stage"] = STAGE_OF["fit"]
+            fit_all(e=e, args=one)
+            held.clear()
+    finally:
+        e.k.build_month = original
+
+
 # --- readouts -----------------------------------------------------------------------------------
 
 
@@ -891,7 +921,7 @@ def cap_gpu_memory(*, device: str) -> None:
 # --- driver -------------------------------------------------------------------------------------
 
 
-def run(*, args: argparse.Namespace) -> None:  # noqa: PLR0915 - one branch per command
+def run(*, args: argparse.Namespace) -> None:  # noqa: PLR0912, PLR0915 - one branch per command
     """Install the arm, import the closure, patch it, and run the command."""
     gate(args=args)
     f740.STATE["smoke"] = args.smoke
@@ -953,6 +983,9 @@ def run(*, args: argparse.Namespace) -> None:  # noqa: PLR0915 - one branch per 
     elif command == "fit":
         fit_all(e=e, args=args)
         check_w560(e=e, stage="after fit")
+    elif command == "chain":
+        chain(e=e, args=args)
+        check_w560(e=e, stage="after chain")
     elif command == "assemble":
         f669.assemble()
     elif command == "readout":

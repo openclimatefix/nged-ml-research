@@ -328,7 +328,17 @@ seed index. With 3 seeds the projection is O2 about 0.4, PN about 1.4, and PA ab
 7.7 hours plus the 0.75 used, which leaves about 0.5 hours for the hidden-power gate and reruns. Step 4
 (drop PN) is not applied.
 
+**One build per fold.** The command `chain` runs stage A and the fine-tune of each fold in one
+process, so the fold's training matrix is built once, not twice. The measured build is about 215 s
+per process and fold, so the saving is about 215 s x 25 folds = 1.5 hours for PA, 0.3 hours for PN,
+and little for O2. The projection becomes O2 about 0.4, PN about 1.1, and PA about 4.4 hours, so about
+5.9 hours plus the 0.75 used, which leaves about 3 hours of margin. The test `tests/test_e00771_chain.py`
+compares the weights and forecasts of `chain` with those of `step2`, `fit`, and `readout` as three
+processes (arm O2, fold 2025-03, seed 0, smoke settings). The build keeps its origin-time and B1
+cut asserts, because `chain` calls the same `build_month` and the same B1 scale function.
+
 **Disk.** One chain writes about 12 MB for O2, 70 MB for PN, and 290 MB for PA (200 MB of fit
 tables, 90 MB of seed forecasts). The window matrix is one shared cache of 0.8 GB for PA, not one
-file per fold. After a fold's readout the launcher script deletes that fold's `fits/` tables once
-the readout is confirmed not to read them.
+file per fold. After a fold's readout the run script deletes that fold's `fits/` tables. The readout reads
+the saved networks under `models/`, not `fits/`, and the scorer reads `seed_preds13`. A rerun of `fit`
+after the deletion would refit the deleted chains, so the run script never reruns a read-out fold.
