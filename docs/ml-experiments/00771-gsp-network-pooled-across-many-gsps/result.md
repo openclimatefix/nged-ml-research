@@ -22,11 +22,12 @@ size: >-
   Opus prose review.
 hypothesis: >-
   Experiment 740's arm R trains one lag-enabled mixture-density neural network on Walpole (series
-  27) and Bicker Fen (series 28), the 2 GSPs that NGED meters, and reaches 11.95 and 11.68 points
-  of CRPS on experiment 760's development months. Training the same kind of network on the settled
-  power of many GSPs at once (pooling), with one learned embedding per GSP, lowers the CRPS at
-  series 27 and series 28, because the extra GSPs add 20 to 30 times more training rows of weather
-  and demand pairs and let the network learn the shared weather response from more regions. The
+  27) and Bicker Fen (series 28), the two GSPs that NGED meters, and reaches 11.95 and 11.68 points
+  of CRPS on experiment 760's development months. Training the same kind of neural network on the
+  settled power of many GSPs at once (pooling), with one learned embedding per GSP, lowers the CRPS
+  at series 27 and series 28, because the extra GSPs add 20 to 30 times more training rows of
+  weather and demand pairs and let the neural network learn the shared weather response from more
+  regions. The
   experiment does not test why: a gain could come from more rows, more weather regimes, or more
   regions with similar demand.
 prediction: >-
@@ -36,7 +37,8 @@ prediction: >-
   Pooling over the neighbours only (arm PN) lands between O2 and PA. The prediction can fail: the
   two NGED series are large 132 kV supply points with solar and wind embedded behind them, and the
   Elexon GSPs are mostly demand-only points, so the extra rows may teach a demand response that
-  does not transfer, and one network may fit the other GSPs and neglect the two it is scored on.
+  does not transfer, and one neural network may fit the other GSPs and neglect the two GSPs it is
+  scored on.
 decision_rule: >-
   Threshold zero for the sign and 0.10 points of CRPS for porting, because pooling adds a data
   source (the public Elexon GSP series) and a series-admission step. Counted contrasts, each at
@@ -61,7 +63,7 @@ benchmark: >-
   Arm O2 (the same network trained on series 27 and 28 only, ENS inputs only, smooth
   interpolation) is the paired control. Arm R (experiment 760's stored forecasts, a 3-seed reference
   row of its seeds 0 to 2) is the production reference and is reported beside every contrast,
-  labelled not comparable (see "Inputs").
+  labelled not comparable (see "Inputs and the smooth-ENS rule" under "Design").
 row_set_id: gsp_extended_folds_2024_11_to_2026_11_daily_12utc
 metric: >-
   CRPS over NGED's 13 delivery levels in points of capacity (1 point is 1% of the series'
@@ -76,19 +78,19 @@ headline: >-
   or minus 0.35 and 0.49) contain zero, so the experiment cannot say whether pooling helps.
 lessons: >-
   Pooling over all 50 admitted public GSPs did not beat the two-GSP control at either NGED GSP, and
-  the 10-nearest-GSP arm was level with the control. The experiment resolves effects of about 0.35
-  to 0.5 points only, so a gain of 0.1 to 0.2 points would not have been seen. The sealed months
-  split by series (pooling better at Bicker Fen, worse at Walpole). The pooled neural network
-  forecasts the other 50 public GSPs with CRPS between 1.2 and 7.2 points of scoring capacity,
-  against settlement data.
+  the 10-nearest-GSP arm was level with the control. The contrasts resolve effects of about 0.3 to
+  0.5 points only, so a gain of 0.1 to 0.2 points would not have been seen. The sealed months split
+  by series (pooling better at Bicker Fen, worse at Walpole). The pooled neural network forecasts
+  the other 50 public GSPs with CRPS between 1.2 and 7.2 points of scoring capacity, against
+  settlement data and with lag inputs that are not available in operation.
 take_home_message: >-
   Training one neural network on many grid supply points did not make the forecasts for the two NGED
-  grid supply points measurably better or worse, and the experiment could not detect a gain
-  smaller than 0.1 points at Bicker Fen or 0.45 points at Walpole. The same neural network forecasts
-  50 public grid supply points with errors of 1.2 to 7.2% of each GSP's scoring capacity, but those
-  scores use lags of readings 3.5 h old, and Elexon's data arrives later than that, so the lags are
-  not available in operation. The scores therefore do not yet show that one neural network could
-  forecast every GB grid supply point.
+  grid supply points measurably better or worse. The intervals rule out a gain larger than 0.1
+  points at Bicker Fen or 0.45 points at Walpole, but not a smaller gain. The same neural network
+  forecasts 50 public grid supply points with errors of 1.2 to 7.2% of each GSP's scoring capacity.
+  Those public scores use lag inputs built from readings 3.5 h old, and Elexon publishes its data
+  later than that, so those lag inputs are not available in operation. The public scores therefore
+  do not yet show that one neural network could forecast every GB grid supply point.
 advice:
   - >-
     Pooling all 50 public GSPs did not measurably improve the CRPS at Walpole or Bicker Fen; the
@@ -100,7 +102,7 @@ advice:
     the lags are not available in operation (public GSPs section).
   - >-
     Score a pooled neural network on more than two telemetered GSPs before porting it; two series
-    leave interval half-widths of 0.35 to 0.5 points (C1 to C4).
+    leave interval half-widths of 0.3 to 0.5 points (C1 to C4).
 production_status: not-for-production
 adopted_in: none
 ---
@@ -111,7 +113,8 @@ same neural network on three sets of GSPs, with ensemble weather forecasts as th
 input, scores all three on NGED's own telemetry at the two NGED GSPs, and reports how well the
 pooled neural network forecasts the other GSPs against the public series. The Result section comes
 first and the plan sections follow it, as they were committed before any fit. The maintainer asked
-for this experiment because NESO may later want forecasts for every GB GSP, so the design avoids
+for this experiment because the National Energy System Operator (NESO) may later want forecasts
+for every GB GSP, so the design avoids
 anything that exists only for two GSPs. Every finding about series 27 and 28 rests on two GSPs.
 
 ## Result
@@ -140,19 +143,21 @@ intervals from resampling whole months, widened by the spread across seeds.
 scores 11.885, O2 11.905, and PA 12.152. At Walpole, PN scores 11.953, O2 12.053, and PA 12.087. At
 both series PN scores lower than both other arms, by amounts inside the noise.
 
-**The stored forecasts of experiment 760 (extended folds for the lag-enabled network) are a
-reference, not a contrast.** That arm R, trained on the two NGED GSPs and scored on its seeds 0 to
-2, scores 11.659 at Bicker Fen and 11.960 at Walpole. Arm R differs from arm O2 in its weather
-summaries and in the fit recipe, so the gap between them is not a pooling result. Climatology scores
-13.571 and 12.617, and a manual heuristic 14.4 and 13.4, so every network arm beats both.
+**The stored forecasts of experiment 760 (extended folds for the lag-enabled neural network) are a
+reference, not a contrast.** Experiment 760's arm R, trained on the two NGED GSPs and scored on its
+seeds 0 to 2, scores 11.659 at Bicker Fen and 11.960 at Walpole. Arm R differs from arm O2 in its
+weather summaries and in the fit recipe, so the gap between arm R and arm O2 is not a pooling
+result. At Bicker Fen and Walpole, climatology scores 13.571 and 12.617, and a manual heuristic
+14.4 and 13.4, so every neural-network arm beats both baselines.
 
 **Four caveats limit the findings.** The first two limit every finding, and the third and fourth
 limit the public-GSP scores only. First, all four contrasts rest on two GSPs, so nothing here says
 how pooling behaves at a GSP that NGED does not meter. Second, each interval has a half-width of 0.3
 to 0.5 points, so a true gain of 0.1 to 0.2 points would not be detected. The arms share no fitted
-stage, so their seeds are not paired, which adds to the width. Third, the lag inputs of every public
-GSP use readings 3.5 h old, and Elexon's published data arrives later than that, so the lags are not
-available in operation and the public-GSP scores are an upper bound on operational skill. Fourth,
+stage, so their seeds are not paired, and unpaired seeds widen the intervals. Third, the lag inputs
+of every public GSP use readings 3.5 h old, and Elexon's published data arrives later than that.
+Those lag inputs are therefore not available in operation, and the public-GSP scores are an upper
+bound on operational skill. Fourth,
 NGED's series 27 telemetry disagrees with Elexon's settled flows at Walpole in places (see
 [experiment 769 (Walpole series 27 step versus
 Elexon)](../00769-walpole-series-27-step-versus-elexon/result.md)), so the public series is not the
@@ -161,7 +166,8 @@ same quantity as the telemetry the NGED contrasts use.
 **The five sealed months split by series.** The sealed block (2026-07 to 2026-11) is scored once,
 after the verdict is committed. Its point estimates are negative (pooling better) at Bicker Fen
 for PA and PN, and positive (pooling worse) at Walpole for both. A port needs the sealed point of PA
-minus O2 to be negative at both series, and it is positive at Walpole, so the block vetoes a port.
+minus O2 to be negative at both series, and the sealed point is positive at Walpole, so the block
+vetoes a port.
 The block cannot change an inconclusive verdict.
 
 **Arms PP and PAF have no results.** Arm PP (PA with the pre-training stage on past weather
@@ -185,7 +191,8 @@ scores highest at day 7 to 13.** These bands are descriptive, not counted contra
 
 ### Tails
 
-**Every row's central 90% interval holds 84.5% to 88.6% of readings, a little narrow.** The rows are
+**Every row's central 90% interval holds 84.5% to 88.6% of readings, so every row's interval is a
+little too narrow.** The rows are
 the three arms trained here, arm R, and climatology. The share of readings below the 1% quantile is
 1.4% to 2.4%, and the share above the 99% quantile is 0.5% to 3.5%.
 
@@ -223,11 +230,11 @@ negative dips of the telemetry lie outside PA's 5% to 95% band.
 
 ![Arm PA at eight public GSPs in winter](public_gsps_winter.svg)
 
-**Figure 4: arm PA at eight public GSPs in December 2025.** The GSPs are spread over the range of
-scoring capacity (11 to 534 MW), in per cent of scoring capacity. Black is Elexon's settlement
-data. The lags are not available in operation (readings 3.5 h old, with Elexon's data arriving
-later). The forecast follows the daily cycle at every GSP, and the band is widest at SALT_1, whose
-CRPS is the highest of the 50.
+**Figure 4: arm PA at eight public GSPs in December 2025.** The GSPs span the range of scoring
+capacity (11 to 534 MW), and power is in per cent of scoring capacity. Black is Elexon's settlement
+data. The forecast's lag inputs are not available in operation (readings 3.5 h old, with Elexon's
+data arriving later). The forecast follows the daily cycle at every GSP, and the band is widest at
+SALT_1, whose CRPS is the highest of the 50.
 
 ![Arm PA at eight public GSPs in summer](public_gsps_summer.svg)
 
@@ -256,13 +263,15 @@ comparable across arms.
 
 ## Inventory of the inputs on disk (2026-12-05)
 
-- **Power for other GSPs.** `data/ml-experiments/00768-gsp-level-shift-drivers-
-  part-1/gsp_power.parquet` holds 77 Elexon GSP identifiers, half-hourly from 2018-05 to 2026-12-01,
-  11.4 million rows, with the settlement run rank. No fetch is needed.
-- **ECMWF ensemble (ENS) forecasts for every GSP.** The production Delta table
-  `<DATA_PATH_INTERNAL>/NWP` holds 1,671 H3 resolution-5 cells covering 49.65 to 61.06 degrees north
-  and 8.89 degrees west to 1.98 degrees east, every 00Z run from 2020-10-15 (about 383 GB), with 11
-  weather columns per member. This covers every GSP. The 77 identifiers match polygons in NESO's GSP
+- **Power for other GSPs.**
+  `data/ml-experiments/00768-gsp-level-shift-drivers-part-1/gsp_power.parquet`
+  holds 77 Elexon GSP identifiers, half-hourly from 2018-05 to 2026-12-01, 11.4 million rows, with
+  the settlement run rank. No fetch is needed.
+- **European Centre for Medium-Range Weather Forecasts (ECMWF) ensemble (ENS) forecasts for every
+  GSP.** The production Delta table `<DATA_PATH_INTERNAL>/NWP` holds 1,671 H3 resolution-5 cells
+  covering 49.65 to 61.06 degrees north and 8.89 degrees west to 1.98 degrees east, every 00Z run
+  from 2020-10-15 (about 383 GB), with 11 weather columns per member. The ENS table therefore covers
+  every GSP. The 77 identifiers match polygons in NESO's GSP
   region map (`00749-.../neso/unzipped`, 362 regions) for all but 5 (FERRB1, CLT03, SALL1, BRFO_1,
   NORM_1), and each of those 5 is excluded below for another reason.
 - **Past weather estimates (ERA5) and satellite irradiance (CAMS).** The ERA5 stage-1 box of
@@ -279,10 +288,11 @@ comparable across arms.
 
 ## Design
 
-**Arms O2, PN, and PA use ensemble forecasts as the only weather input, because that is the weather
-the other GSPs have on disk.** Experiment 751 found that pre-training on ERA5 and CAMS helped when
-the ENS history was held equal (its contrast C3, arm O minus R3L, was +0.33 points, with an interval
-from +0.02 to +0.64), so the network without pre-training (O2) is probably weaker than arm R.
+**Arms O2, PN, and PA use ensemble forecasts as the only weather input, because ensemble forecasts
+are the only weather the other GSPs have on disk.** Experiment 751 found that pre-training on ERA5
+and CAMS helped when the ENS history was held equal (its contrast C3, arm O minus R3L, was +0.33
+points, with an interval from +0.02 to +0.64), so the neural network without pre-training (O2) is
+probably weaker than arm R.
 **Pooling may therefore only replace the missing pre-training, and a supported verdict says nothing
 about the production recipe, which has stage 1.** Arm PP, the pre-trained pooled arm, was not run.
 The paired control for this experiment is O2, not arm R.
@@ -293,8 +303,8 @@ before the cut-off (arm R's window, from experiment 751's long cache for series 
 the new per-GSP summaries for the others), and stage 3 is the 90-day-half-life fine-tune. The two
 previous-day CAMS columns are set to zero in every arm, in training and in scoring, as experiment
 760's arm RZ does, because the other GSPs have no CAMS. Rows carry equal weight, so series 27 and 28
-are about 3.5% of the rows of PA; this is a deliberate choice, and no arm checks it (arm PAF, which
-would have, was not implemented).
+are about 3.5% of the rows of PA. Equal row weights are a deliberate choice, and no arm tests that
+choice (arm PAF, which would have tested it, was not implemented).
 
 - **O2 (control):** stages 2 and 3 on series 27 and 28 only.
 - **PN (neighbours):** stages 2 and 3 on series 27 and 28 plus the 10 admitted GSPs whose region
@@ -322,60 +332,65 @@ would have, was not implemented).
 - **R (reference, no fit):** experiment 760's stored arm R forecasts (a 3-seed reference row: its
   seeds 0 to 2 of 10, 25 folds).
 
-**Every arm has a learned embedding per GSP, which is how the one network tells GSPs apart.** The
-network already carries a series embedding, so the pooled arms reuse it with more entries.
+**Every arm has a learned embedding per GSP, which is how the one neural network tells GSPs
+apart.** Experiment 740's neural network already carries a series embedding, so the pooled arms
+reuse that embedding with more entries.
 
 **Admission rule, fixed before any score is read.** A public Elexon GSP enters the pooled arms if,
 over 2022-11-01 to 2026-06-30 (the development window, so the rule reads no sealed month), it has at
-least 99% of its half-hours, no run of more than 48 identical half-hours, no more than 2% of half-
-hours below zero, a mean above 10% of its 99th percentile, a single NESO region polygon, and no
+least 99% of its half-hours, no run of more than 48 identical half-hours, no more than 2% of
+half-hours below zero, a mean above 10% of its 99th percentile, a single NESO region polygon, and no
 identifier that sums several GSPs. The first count on 2026-12-05 omitted the polygon test and gave
 55 of 77 admitted. Enforcing the polygon test before any score was read removes 5 GSPs (BISW_1,
 BRIM_1, CELL_1, ECLA_1, and HAMHC1, each with 2 polygons) and leaves 50 of 77 admitted. GREN_1 also
-has 2 polygons but is one of arm PN's neighbours, so it stays admitted and the table flags it. The
-27 rejected include the Elexon identifiers of Walpole and Bicker Fen themselves (WALP_1, WALP_B,
-BICF_1), whose signed flows are dominated by embedded generation; the NGED telemetry replaces them.
-The rule picks demand-dominated GSPs on purpose (the NESO aim is the demand-dominated majority); the
-admitted GSPs lie in a few NESO distribution-network groups, not all of GB. **The neighbours of arm
-PN are the 5 GSPs nearest to each NGED GSP among those that pass every check except the polygon
-test, measured between NESO region centroids.** The code writes the admission table with the
-reason for each rejection, and the page prints it.
+has 2 polygons but is one of arm PN's neighbours, so GREN_1 stays admitted and the admission table
+flags it. The 27 rejected GSPs include the Elexon identifiers of Walpole and Bicker Fen themselves
+(WALP_1, WALP_B, BICF_1), whose signed flows are dominated by embedded generation. The NGED
+telemetry replaces those three identifiers. The rule picks demand-dominated GSPs on purpose,
+because the demand-dominated GSPs are the majority of the GSPs NESO may want forecast. The admitted
+GSPs lie in a few NESO distribution-network groups, not all of GB. The code writes the admission
+table, with the reason for each rejection, to the private data folder.
+
+**The neighbours of arm PN are the 5 GSPs nearest to each NGED GSP among the GSPs that pass every
+check except the polygon test, measured between NESO region centroids.**
 
 **Upstream stamps were written by hand.** The admission table and the ENS summaries carry a stamp of
-the code that built them. The scripts now write their own stamp when they build. The stamps on disk
-were written by hand at 05:53 on 2026-12-06, after the summary build at 02:04 and after the
+the code that built them. The scripts write their own stamp when they build, but the stamps on
+disk were written by hand at 05:53 on 2026-12-06, after the summary build at 02:04 and after the
 polygon-rule edit, which changed no summary identifier, so the stored summaries are the ones the
 current code would build.
 
 **Elexon time labels.** Elexon labels a settlement period by its start, and the grid of NGED's
-telemetry labels each half-hour by its end. The public GSPs' power moves on by 30 minutes before it
-is placed on the grid. On 2024, the Elexon sum of WALP_1 and WALP_B correlates 0.9725 with series
-27 unshifted and 0.99995 shifted.
+telemetry labels each half-hour by its end. The public GSPs' power is shifted 30 minutes later
+before it is placed on the grid. Over 2024, the Elexon sum of WALP_1 and WALP_B correlates 0.9725
+with series 27 unshifted and 0.99995 shifted.
 
 **Capacity of a public GSP.** Capacity is one fixed number per GSP: the 99.5th percentile of the
 absolute settled power over 2022-11-01 to 2026-06-30. The fits and the scores both divide the
 public GSP's power by this number, so points of capacity are comparable across folds and the
 training target needs no per-fold rescaling. A fixed number computed from data up to 2026-06 gives
 the early folds a scale that is slightly informed by later months. The scale shifts a GSP's
-standardised target by a constant, so the effect is a rescaling and not a forecast signal, and the
-page states it as a caveat. Series 27 and 28 keep NGED's effective capacity.
+standardised target by a constant, so the effect is a rescaling and not a forecast signal. Series
+27 and 28 keep NGED's effective capacity.
 
 **Inputs and the smooth-ENS rule.** The per-GSP ENS summaries are built from the Delta table at the
 H3 cell holding each region's representative point (the point inside the polygon nearest its
 centroid), with production's half-hourly interpolation (`_upsample_nwp_to_half_hourly` and
-`_resample_radiation`) applied per ensemble member before the mean and spread. **Arm R's ENS
-summaries, including experiment 751's long cache, are already smooth.** Their builders (experiments
-48, 633, and 707) call production's `_upsample_nwp_to_half_hourly` per ensemble member before the
-mean and spread, and a read of the stored summaries of series 28 on 2026-12-05 shows temperature
-linear and shortwave PCHIP-interpolated inside each 3-hour and 6-hour window. The new per-GSP
-summaries use the same function, so the inputs of O2, PN, PA, and arm R match in form. The contrast
-with arm R still differs in pre-training, the zeroed CAMS columns, and pooling, so it is labelled
-not comparable. The clean pooling contrasts are PA minus O2 and PN minus O2, which share the smooth
-inputs and the missing pre-training. Experiment 745 found that smoothing leaves the skill of the
-solar forecast unchanged at the Primaries. For series 27 and 28 the cell of arm R's home point is
-used, so that O2's weather location is arm R's, while the public GSPs use the region's
-representative point. The ENS table has one missing run, about 2024-01-01 to 2024-01-03; rows that
-need it fall back to the latest earlier run.
+`_resample_radiation`) applied per ensemble member before the mean and spread. For series 27 and
+28 the cell of arm R's home point is used, so that O2's weather location is arm R's, while the
+public GSPs use the region's representative point. The ENS table has one missing run, about
+2024-01-01 to 2024-01-03. Rows that need the missing run fall back to the latest earlier run.
+
+**Arm R's ENS summaries, including experiment 751's long cache, are already smooth.** Their
+builders (experiments 48, 633, and 707) call production's `_upsample_nwp_to_half_hourly` per
+ensemble member before the mean and spread. A read of the stored summaries of series 28 on
+2026-12-05 shows temperature linearly interpolated and shortwave radiation interpolated by
+piecewise cubic Hermite interpolation (PCHIP) inside each 3-hour and 6-hour window. The new
+per-GSP summaries use the same function, so the inputs of O2, PN, PA, and arm R match in form.
+Experiment 745 found that smoothing leaves the skill of the solar forecast unchanged at the primary
+substations. The contrast with arm R still differs in pre-training, the zeroed CAMS columns, and
+pooling, so the contrast with arm R is labelled not comparable. The clean pooling contrasts are PA
+minus O2 and PN minus O2, which share the smooth inputs and the missing pre-training.
 
 **No look-ahead.** Each origin reads the 00Z ENS run at or before 09:00 UTC of the origin day, as
 arm R does, and the lag-time weather at each lag time comes from the earliest-lead row of an ENS run
@@ -387,9 +402,9 @@ missing) is rerun at fold 2024-11 for O2 and PA.
 experiment 398's `substation_zero` flags dropped, and series 28's corrected sign). The public GSPs
 train and score on the Elexon settled series, labelled as settlement data and not telemetry. The
 settled power of recent months is a first reconciliation and may differ from final settlement. Lags
-of the public GSPs use the latest settlement run, read 3.5 hours after the settlement period, and
-Elexon's data arrives later than that, so their scores are labelled "lags not available in
-operation".
+of the public GSPs use the latest settlement run, read 3.5 hours after the settlement period.
+Elexon's data arrives later than that, so the public GSPs' scores are labelled "lags not available
+in operation".
 
 ## Folds, seeds, and scoring
 
@@ -417,19 +432,20 @@ operation".
 ## Fetch for arm PP
 
 **The fetch runs only if arm PP passes its gate above, is free, resumable, and capped at 5 GB; the
-plan stops and asks the manager if the measured size exceeds it.** The fetch script gets a fresh
-adversarial review before its first real run, as the `data-download` skill requires. It follows the
-`data-download` skill (measure one chunk first, check the provider's real parameter names, write
-each chunk to disk as it arrives, skip cached chunks) and the `data-validation` checklist
-afterwards.
+plan stops and asks the manager if the measured size exceeds the 5 GB cap.** The fetch script gets
+a fresh adversarial review before its first real run, as the `data-download` skill requires. The
+fetch script follows the `data-download` skill (measure one chunk first, check the provider's real
+parameter names, write each chunk to disk as it arrives, skip cached chunks) and the
+`data-validation` checklist afterwards.
 
 - **ERA5:** the 12 single-level variables that `stage1_pilot.demand_inputs.era5_features` reads (the
   8 behind the 7 weather columns: surface solar and thermal radiation downwards, 2 m temperature and
-  dew point, surface pressure, total precipitation, and the 10 m wind components; plus mean sea-
-  level pressure, the 100 m wind components, and no precipitation-type field, which CDS lacks, as
-  experiment 607 found), hourly, 2019-09-01 to 2026-11-30, in monthly chunks (about 87 requests)
-  over the 0.25-degree box that covers the admitted GSPs' region points (about 3 by 5 degrees,
-  roughly 270 cells), with the ERA5T provisional months flagged. The projected size is about 0.5 GB.
+  dew point, surface pressure, total precipitation, and the 10 m wind components; plus mean
+  sea-level pressure, the 100 m wind components, and no precipitation-type field, which the Climate
+  Data Store lacks, as experiment 607 found), hourly, 2019-09-01 to 2026-11-30, in monthly chunks
+  (about 87 requests) over the 0.25-degree box that covers the admitted GSPs' region points (about
+  3 by 5 degrees, roughly 270 cells), with the ERA5T provisional months flagged. The projected size
+  is about 0.5 GB.
 - **CAMS:** the 15-minute time series at each admitted GSP's region point, 2019-09 to 2026-11, in
   yearly chunks as experiment 744's script chunked them (about 500 requests for about 57 points).
   Raw CSVs are about 1.8 GB and the Parquet output under 0.5 GB. Production's stage 1 reads hourly
@@ -450,7 +466,7 @@ afterwards.
 
 ## Cost, stop rules, and the standing practices
 
-- **Fit counts:** O2, PN, and PA, each 25 folds x 3 seeds, plus PP (conditional, gated in "Arms").
+- **Fit counts:** O2, PN, and PA, each 25 folds x 3 seeds, plus PP (conditional, gated in "Design").
   Experiment 760's log gives about 0.0055 GPU-process-hours per chain without stage 1, so O2 costs
   about 0.7. Phase time is mostly fixed overhead for 2 series, and training time grows roughly with
   the number of batches, so PN (about 6 times O2's rows) is projected at about 2.5 and PA (about 28
@@ -490,18 +506,18 @@ afterwards.
 
 ## Method
 
-**Every arm trains one neural network from random weights, with no pre-training stage.** The network
-is experiment 740's arm R network: a lag-enabled mixture-density neural network with one learned
-embedding per series, reading the ECMWF ensemble summaries of its series' weather cell, the two
-previous-day CAMS columns (zeroed in every stage), and the trailing-power lag features. Each series
-has its own summary files, which apply the standing smooth-ENS rule (half-hourly interpolation per
-member before the mean and spread).
+**Every arm trains one neural network from random weights, with no pre-training stage.** The neural
+network is experiment 740's arm R neural network: a lag-enabled mixture-density neural network
+with one learned embedding per series, reading the ECMWF ensemble summaries of its series' weather
+cell, the two previous-day CAMS columns (zeroed in every stage), and the trailing-power lag
+features. Each series has its own summary files, which apply the standing smooth-ENS rule
+(half-hourly interpolation per member before the mean and spread).
 
-- **Stage A:** random weights, every part trainable, the 730 days before the fold's cut-off with
-  flat weights, learning rate 5e-4, at most 60 epochs of 20% of the rows, early stopping with
-  patience 8. The held-out weeks are the early-stopping rows. For arm PA, early stopping reads the
-  held-out rows of series 27 and 28 only; for O2 and PN it reads all held-out rows of the arm's
-  series.
+- **Stage A (the plan's stage 2):** random weights, every part trainable, the 730 days before the
+  fold's cut-off with flat weights, learning rate 5e-4, at most 60 epochs of 20% of the rows, early
+  stopping with patience 8. The held-out weeks are the early-stopping rows. For arm PA, early
+  stopping reads the held-out rows of series 27 and 28 only; for O2 and PN it reads all held-out
+  rows of the arm's series.
 - **Stage 3:** experiment 740's fine-tune with a 90-day half-life, run through `fit_arm`.
 - **B1 scale:** the scale of the B1 columns is fitted on the fold's training rows with a valid time
   at or before the cut-off minus 3.5 hours, in the first call of the fold.
@@ -572,12 +588,13 @@ because its scratch log was deleted). The launcher's 9.0 line counts all of them
 outputs are deleted before the fits, because their stamps predate the `chain` command.
 
 **Resuming.** `run_fits.sh` passes only unfinished folds, in blocks of 5, because `fit_arm` rebuilds
-every month it is given. The hidden-power gate tolerance is 1e-3 of capacity (`HIDDEN_TOLERANCE`),
-as in experiment 740's gate. The plan first said 1e-5; that was loosened to 1e-3 before any score
-was read, because the fits use no deterministic algorithms, and the 13-level forecasts of the same
-recipe differed by 9.0e-5 (experiment 740, arm R), 3.6e-6 (arm W), and 7.3e-6 (experiment 760, arm
-R) between two runs. A leak moves the quantiles by far more. The real fits need the `smoke_review`
-and the `fixed_code_review` markers.
+every month it is given. The real fits need the `smoke_review` and the `fixed_code_review` markers.
+
+**The hidden-power gate tolerance is 1e-3 of capacity (`HIDDEN_TOLERANCE`), as in experiment 740's
+gate.** The plan first said 1e-5. The tolerance was loosened to 1e-3 before any score was read,
+because the fits use no deterministic algorithms, and the 13-level forecasts of the same recipe
+differed by 9.0e-5 (experiment 740, arm R), 3.6e-6 (arm W), and 7.3e-6 (experiment 760, arm R)
+between two runs. A leak moves the quantiles by far more.
 
 ## Development verdict
 
@@ -611,7 +628,8 @@ cannot change it.
 | C4 | PN minus O2 | Walpole (series 27) | positive (PN worse) |
 
 At Bicker Fen the sealed sign of C1 (negative) is the opposite of its development sign
-(positive).
+(positive). At Walpole the sealed sign of C4 (positive) is the opposite of its development sign
+(negative).
 
 ## Scoring notes
 
