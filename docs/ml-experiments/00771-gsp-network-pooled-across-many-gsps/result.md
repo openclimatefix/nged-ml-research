@@ -159,11 +159,13 @@ The rule picks demand-dominated GSPs on purpose (the NESO aim is the demand-domi
 55 lie in 4 NESO distribution-network groups (_A, _B, _E, _M), not all of GB. The code writes the
 admission table with the reason for each rejection, and the page prints it.
 
-**Capacity of a public GSP.** Capacity is the 99.5th percentile of the settled power over the 730
-days before each fold's cut-off (the training-time scale, with no look-ahead). Scores of the public
-GSPs use a single fixed scoring capacity, the 99.5th percentile over 2022-11-01 to 2026-06-30, so
-that points of capacity are comparable across folds. Series 27 and 28 keep NGED's effective
-capacity.
+**Capacity of a public GSP.** Capacity is one fixed number per GSP: the 99.5th percentile of the
+absolute settled power over 2022-11-01 to 2026-06-30. The fits and the scores both divide the
+public GSP's power by this number, so points of capacity are comparable across folds and the
+training target needs no per-fold rescaling. A fixed number computed from data up to 2026-06 gives
+the early folds a scale that is slightly informed by later months. The scale shifts a GSP's
+standardised target by a constant, so the effect is a rescaling and not a forecast signal, and the
+page states it as a caveat. Series 27 and 28 keep NGED's effective capacity.
 
 **Inputs and the smooth-ENS rule.** The per-GSP ENS summaries are built from the Delta table at the
 H3 cell holding each region's representative point (the point inside the polygon nearest its
