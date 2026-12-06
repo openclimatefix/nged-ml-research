@@ -85,22 +85,24 @@ best_arm: >-
 headline: >-
   Training the axial-attention demand network on persistent level steps (M1) did not beat the
   placebo (-0.024, interval -0.243 to +0.194) or the history-only steps (-0.021, interval -0.241 to
-  +0.198) at series 28. Reading power at 3.5-hour delay (M0f) matched arm R (-0.003, interval
-  -0.369 to +0.363).
+  +0.198) at series 28. Reading power at 3.5-hour delay (M0f) gave no detectable difference from arm
+  R (-0.003, interval -0.369 to +0.363).
 take_home_message: >-
   Teaching the demand network to follow a level step did not give a gain that we can tell from noise
   at Bicker Fen, and its score at Walpole was no better (the point was worse, with an interval
-  spanning zero). Giving the network the newest power reading, 3.5 hours old, brought it level with
-  the production-style network, but the interval is wide enough to hide a difference of 0.37 points
-  of capacity either way.
+  spanning zero). With the newest power reading 3.5 hours old, the network's score could not be told
+  apart from arm R's. The interval is wide enough to hide a difference of 0.37 points of capacity
+  either way, and the plain network at the 24-hour delay could not be told apart from arm R either.
 lessons:
   - >-
-    The step arms moved the follow share (M1 0.27 of an ideal 1 on persistent steps, against 0.16
-    for the placebo and the history-only arm), but M1 also followed temporary moves (0.29 against an
-    ideal 0), so it learned to carry history forward and not to separate a level change from a blip.
+    Of the step arms, only M1 followed a persistent step more than the plain MSA (0.27 against 0.21,
+    ideal 1), and M1 followed a temporary move just as much (0.29, ideal 0). On 2 folds and 2 seeds
+    the readout does not show step training teaching any arm to tell a level change from a blip.
   - >-
-    Four seeds per arm gave seed noise (about 0.05 to 0.07 points) as large as the contrasts, so the
-    20 folds could not resolve a gain below about 0.2 points at series 28.
+    With 4 seeds per arm, the seed term (0.05 to 0.07 points) and the month-to-month data term (0.06
+    to 0.07 points for N1 and N2) were each larger than the contrasts' points (about 0.02), so the
+    20 folds could not resolve a gain below about 0.2 points at series 28. More seeds alone would
+    narrow N1's interval only to about 0.14 either side.
   - >-
     Experiment 760's stored ensemble table lacks series-28 rows on several day ranges, so history
     cells on those days fell back to analysis weather, and a pre-registered reading without the
@@ -108,11 +110,11 @@ lessons:
 advice:
   - >-
     Do not run more step-injection arms of the axial-attention demand network at series 28 with 4
-    seeds per arm, because the seed noise (0.05 to 0.07 points) hides any gain below 0.2 points (N1,
-    N2).
+    seeds per arm, because the seed and data noise hide any gain below 0.2 points (N1, N2).
   - >-
-    Read power at 3.5-hour delay when comparing the axial-attention demand network with arm R, since
-    the 24-hour delay no longer separates them at series 28 (N3).
+    Read power at 3.5-hour delay when comparing the axial-attention demand network with arm R,
+    because arm R reads power at that delay in production; at series 28 neither delay gave a
+    detectable difference from arm R (N3).
   - >-
     Check experiment 760's stored ensemble table for missing series-28 days before using it as
     input, and report the share of history cells that fall back to analysis weather (ENS gap
@@ -123,29 +125,54 @@ adopted_in: none
 ---
 
 **Question.** This experiment asks whether a neural network that forecasts demand at two grid
-supply points gains from being trained on artificial persistent steps in its history, and whether
-giving it a 3.5-hour-old power reading closes its gap to the production-style network. The two sites
-are series 28 (Bicker Fen 132kV, 170.9 MW) and series 27 (Walpole 132kV, 384.3 MW). A grid supply
-point is where the transmission network feeds a distribution network.
+supply points gains from being trained on artificial persistent level steps added to both its input
+history and its target, and whether giving it a 3.5-hour-old power reading changes how it scores
+against arm R, the lag-enabled mixture-density neural network from experiment 740. The two sites are
+series 28 (Bicker Fen 132kV, effective capacity 170.9 MW) and series 27 (Walpole 132kV, effective
+capacity 384.3 MW). A grid supply point is where the electricity transmission network feeds a
+distribution network.
 
-**Result.** The experiment is inconclusive (verdict row 6). The score is CRPS (continuous ranked
-probability score) in points of effective capacity, and lower is better. At series 28 over 20
-monthly folds from 2024-11 to 2026-06, all three counted intervals contain zero. The sealed block,
-scored once afterwards, vetoes nothing.
+**Result.** The experiment is inconclusive (verdict row 6: none of the three counted intervals
+excludes zero). The score is CRPS (continuous ranked probability score) in percentage points of the
+site's effective capacity, and lower is better. At series 28 over 20 monthly folds from 2024-11 to
+2026-06, N1, N2, and N3 (the three contrasts the decision rule reads) all contain zero. The sealed
+block (forecasts from origins in July and August 2026, held back until the verdict was committed)
+was scored once afterwards and vetoes nothing.
 
-## Take-home message
+## Arms in brief
 
 - **M1** is the axial-attention network (the MSA) trained on persistent steps that shift the history
   and the target together. **M1P** is the placebo, with independent steps for target and history.
   **MH** has steps in the history only. **M0** is the plain MSA. **M0f** is M0 reading power at
-  3.5-hour delay. **Arm R** is experiment 740's lag-enabled mixture-density network, as experiment
-  760 stored it (10 seeds).
+  3.5-hour delay. **Arm R** is experiment 740's network, as experiment 760 stored it (10 seeds).
+
+## Take-home message
+
+**The step arms gained nothing we can tell from noise, and power at 3.5-hour delay could not be told
+apart from arm R.**
+
 - M1 minus M1P is -0.024 and M1 minus MH is -0.021, so the step arms are no better than their
   controls within the noise.
-- M0f minus arm R is -0.003, which is no detectable difference, with an interval of 0.37 points
-  either way.
-- At series 27, M1 is worse than M0 (+0.176, interval -0.085 to +0.436, all four seed pairs worse),
-  a reported reading and not a counted one.
+- M0f minus arm R is -0.003 (interval -0.369 to +0.363). The interval shows no detectable difference
+  and cannot rule out a true difference of up to 0.37 points either way.
+- At series 27, M1 scores worse than M0 (+0.176, interval -0.085 to +0.436), and all four seed pairs
+  are worse. This reading is secondary and outside the decision rule.
+
+## Readouts beyond the score
+
+**Stitching cuts the jump at the 12:00 UTC seams by a factor of about ten and leaves the forecast's
+roughness almost unchanged.** The seam excess of the stitched MSA arms is 0.10 to 0.18 points of
+capacity, against 1.4 to 3.0 before stitching and about 0 for arm R. The mean absolute half-hourly
+change of the median forecast (smoothness) is 3.0 to 3.5 points for the stitched MSA arms. Arm R's
+is 3.0 at series 28 and 2.6 at series 27. Stitching changes the smoothness of every MSA arm by less
+than 0.05 points.
+
+**Of the three step arms, only M1 moved its median further after a persistent step than the plain
+MSA did, and every arm moved about as far after a temporary move as after a persistent one.** On
+the injected-step bank (both series, 2 folds, 2 seeds, mean over onset ages and lead days), M1 moved
+its median by 0.27 of a persistent step, M0f by 0.26, M0 by 0.21, and M1P and MH by 0.16, where the
+ideal is 1. After a temporary move, where the ideal is 0, the arms moved by 0.29 (M1), 0.23 (M0f),
+0.21 (M0), and 0.16 (M1P and MH). The readout has no interval, and M1's two seeds differ by 0.03.
 
 ## Figures
 
@@ -176,10 +203,11 @@ temporary move, where the ideal is 0.
 ## Checks
 
 - The leakage checks passed on the final code: the poison checks on prediction and training inputs
-  at fold 2025-03, the origin-time checks on 4 spot folds with the default and fresh builds, and the
-  hidden-power gate (maximum absolute difference 0.0 for M0, M1, and M0f).
-- The synthetic check on fold 2026-01 found the injected share at 0.27 of 256 samples for M1, M1P,
-  and MH, with both signs, and the placebo target differed from the history step on every sample.
+  at fold 2025-03, the origin-time checks on 4 folds chosen for spot checks with the default and
+  fresh builds, and the hidden-power gate (maximum absolute difference 0.0 for M0, M1, and M0f).
+- The synthetic check on fold 2026-01 found an injected step in 0.27 of the 256 training samples
+  checked for M1, M1P, and MH, with both signs, and the placebo target differed from the history
+  step on every sample.
 - No arm had fewer than 4 seeds on any development fold, and the sensitivity reading without the
   series-28 gap-day origins gave row 6 again.
 - The sealed block was scored once, after the verdict commit and the sealed marker. It was scored
@@ -187,12 +215,13 @@ temporary move, where the ideal is 0.
 
 ## Method
 
-Every MSA arm refits monthly on the extended folds with the long ECMWF ensemble cache, in experiment
-756's three training stages, reuses experiment 760's pre-trained stage 1 encoders, and reads
-step-held ensemble summaries. N3 is therefore not comparable with a smooth-ensemble arm. Each arm
-has 4 seeds. Every MSA arm is stitched with experiment 761's rule before scoring. Intervals combine
-a month-block bootstrap with a delete-one-seed jackknife, as the decision rule states. The sections
-below are the plan as committed, with the notes added during the run.
+Every MSA arm refits monthly on the 20 extended folds in experiment 756's three training stages, and
+reuses experiment 760's pre-trained stage 1 encoders. Each MSA arm reads ensemble summaries from the
+European Centre for Medium-Range Weather Forecasts (ECMWF) that are held flat across each forecast
+step. N3 therefore cannot be compared with an arm that reads smoothly interpolated ensemble weather.
+Each arm has 4 seeds. Every MSA arm is stitched with experiment 761's rule before scoring. Intervals
+combine a month-block bootstrap with a delete-one-seed jackknife, as the decision rule states. The
+sections below are the plan as committed, with the notes added during the run.
 
 ## Files
 
@@ -200,7 +229,7 @@ below are the plan as committed, with the notes added during the run.
   run the phases, `e00770_fit.py` and `e00770_predict.py` fit and forecast, `e00770_score.py` and
   `e00770_report.py` score and write `scores/verdict.json`, `e00770_sealed.py` scores the sealed
   block, and `e00770_figures.py`, `e00770_gallery.py`, and `e00770_readouts.py` draw the figures.
-- Experiments 581, 632, 667, 578, 709, 713, 725, 753, 740, and 761 supply imported modules.
+- Experiments 578, 581, 632, 667, 709, 713, 725, 740, 753, and 761 supply imported modules.
 - Private data are under `data/ml-experiments/00770-gsp-msa-mechanism-test-on-extended-folds/`.
 
 ## Why the step arms run
@@ -394,7 +423,7 @@ review.
 ## Development verdict
 
 **Development verdict: inconclusive (verdict row 6).** All three counted intervals at series 28
-contain zero. The development scorer printed these, in points of
+contain zero. The development scorer printed the three counted contrasts, in percentage points of
 effective capacity, for all leads on valid times before 2026-07-01, with z = 2.3940:
 
 - N1, M1 minus M1P (paired by seed): -0.024, interval -0.243 to +0.194.
@@ -402,14 +431,14 @@ effective capacity, for all leads on valid times before 2026-07-01, with z = 2.3
 - N3, M0f minus arm R (unpaired): -0.003, interval -0.369 to +0.363.
 
 Mean CRPS at series 28 over the 20 development folds: M0f 11.678, arm R 11.681, M1 11.734, M0
-11.753, MH 11.755, M1P 11.758, climatology 13.571. M0f (power at 3.5-hour delay) is 0.003 points
-better than arm R, and the N3 interval shows no detectable difference. The four screen folds alone
-gave a different ranking (arm R 10.93, M0f 10.94, M0 10.98, M1 11.03, MH 11.07, M1P 11.08), so the
-screen means are interim and are not the development means. At series 27, a reported reading and not
-a counted one, M1 minus M0 is +0.176 (interval -0.085 to +0.436), and all four seed pairs are worse
-for M1. The pre-registered sensitivity reading, which drops every scored origin whose history window
-touches a series-28 gap day, gives the same row. The sealed block can only veto a row-3 verdict, so
-with row 6 it changes nothing.
+11.753, MH 11.755, M1P 11.758, climatology 13.571. The four screen folds alone ranked the arms
+differently (arm R 10.93, M0f 10.94, M0 10.98, M1 11.03, MH 11.07, M1P 11.08); the screen means
+served only the futility check. At series 27, a secondary reading outside the decision rule, M1
+minus M0 is +0.176 (interval -0.085 to +0.436), and all four seed pairs are worse for M1. The
+pre-registered sensitivity reading drops every scored origin whose history window includes a day
+missing from experiment 760's stored ensemble table at series 28, and it leaves 19 of the 20 month
+blocks. It gives the same row. The sealed block can only veto a row-3 verdict, so with row 6 it
+changes nothing.
 
 ## Sealed block
 
@@ -421,6 +450,7 @@ capacity:
 - N2, M1 minus MH: -0.029 at series 28, +0.087 at series 27.
 - N3, M0f minus arm R: +0.075 at series 28, -0.516 at series 27.
 
-The development verdict is row 6, so a veto of a supported reading does not apply, and the verdict
-stays inconclusive. The sealed N1 sign at series 28 (+0.014) would have vetoed a supported N1,
-but the verdict is row 6, so the veto did not apply.
+The development verdict is row 6, so the veto rule does not apply and the verdict stays
+inconclusive. Had the development verdict been supported, the sealed N1 point at series 28 (+0.014)
+would have vetoed it. The sealed N3 point at series 27 (-0.516) is unpaired, rests on 2 months, and
+has no interval.
