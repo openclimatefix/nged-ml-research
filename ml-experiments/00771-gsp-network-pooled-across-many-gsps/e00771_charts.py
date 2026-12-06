@@ -249,7 +249,7 @@ def loss_chart(*, rows: list[dict[str, str | int | float]]) -> alt.FacetChart:
         .mark_line(point=True)
         .encode(  # ty: ignore[unresolved-attribute]
             x=alt.X("epoch:Q", title="Epoch"),
-            y=alt.Y("loss:Q", title="Negative log-likelihood (lower is better)"),
+            y=alt.Y("loss:Q", title="Loss"),
             color=alt.Color(
                 "set:N",
                 scale=alt.Scale(
@@ -264,8 +264,8 @@ def loss_chart(*, rows: list[dict[str, str | int | float]]) -> alt.FacetChart:
             title=alt.TitleParams(
                 "Stage A's training and validation loss, epoch by epoch",
                 subtitle=[
-                    "Fold 2025-03, seed 0. Each epoch uses 20% of the training rows. Arm PA",
-                    "stops on the held-out rows of the two NGED series only.",
+                    "Loss: negative log-likelihood per row (lower is better). Fold 2025-03, seed 0.",
+                    "Each epoch uses 20% of the training rows. Arm PA stops on the two NGED series.",
                 ],
             ),
         )

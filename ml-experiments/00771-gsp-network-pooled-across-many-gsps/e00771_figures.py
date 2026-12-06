@@ -258,6 +258,22 @@ def require_inputs() -> None:
         mine.arm_root(arm="PA") / "work" / "pa" / "models" / "K_LG35_B1" / "2026-06_d0_s0.pt",
         k.ADMISSION_TABLE,
     ]
+    wanted += [score.scores_dir() / "dev" / "blocks", score.scores_dir() / "dev" / "meta.json"]
+    for arm in ("O2", "PA"):
+        wanted += [
+            score.seed_dir(arm=arm) / f"{month}_s{seed}.parquet"
+            for month in MONTHS.values()
+            for seed in mine.SEEDS
+        ]
+    wanted += [
+        mine.arm_root(arm=arm)
+        / "work"
+        / arm.lower()
+        / "loss_history"
+        / "stageA"
+        / "2025-03_s0.json"
+        for arm in ("O2", "PN", "PA")
+    ]
     missing = [str(p) for p in wanted if not p.exists()]
     if missing:
         msg = f"cannot draw the figures, these inputs are missing: {missing}"

@@ -99,7 +99,10 @@ def test_forecast_panels_chart() -> None:
         title="test",
     )
     check(chart)
-    assert chart.to_dict()["resolve"]["scale"]["y"] == "shared"
+    spec = chart.to_dict()
+    assert spec["resolve"]["scale"]["y"] == "shared"
+    assert "x" not in spec["resolve"]["scale"]
+    assert "3-seed average" in " ".join(spec["title"]["subtitle"])
 
 
 def test_public_panels_chart() -> None:
@@ -154,4 +157,6 @@ def test_loss_chart() -> None:
         for e in range(5)
         for s in ("training", "validation")
     ]
-    check(charts.loss_chart(rows=rows))
+    chart = charts.loss_chart(rows=rows)
+    check(chart)
+    assert chart.to_dict()["spec"]["encoding"]["y"]["title"] == "Loss"
