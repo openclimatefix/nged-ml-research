@@ -37,7 +37,7 @@ UPSTREAM_BUILDERS: Final[tuple[str, ...]] = (
 """Experiments' modules that the input builders import and the fits do not; hashed in the marker."""
 
 ARM_SITES: Final[dict[str, str]] = {"O2": "none", "PN": "near", "PA": "all", "PAF": "all"}
-"""The public GSPs each arm trains on: none, the 10 nearest admitted GSPs, or all 55."""
+"""The public GSPs each arm trains on: none, the 10 nearest admitted GSPs, or all 50 admitted."""
 NGED_VAL_ONLY: Final[frozenset[str]] = frozenset({"PA", "PAF"})
 """Arms whose early stopping reads the validation rows of series 27 and 28 only."""
 SITES_NGED: Final[tuple[str, str]] = ("D1", "D6")
@@ -63,6 +63,8 @@ FINE_TUNE_WINDOW_DAYS: Final[int] = 730
 CAMS_COLUMNS: Final[tuple[str, str]] = ("cams_prev_day_mean", "cams_prev_day_csi")
 GPU_MEMORY_CAP_GIB: Final[float] = 12.0
 STOP_GPU_PROCESS_HOURS: Final[float] = 9.0
+HIDDEN_TOLERANCE: Final[float] = 1e-5
+"""The hidden-power gate's largest allowed quantile difference, in shares of capacity."""
 
 GATE_FAILED_EXIT: Final[int] = 4
 CONTROL_MISSING_EXIT: Final[int] = 6

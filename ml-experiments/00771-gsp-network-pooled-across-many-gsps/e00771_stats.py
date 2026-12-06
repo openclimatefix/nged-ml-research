@@ -205,6 +205,6 @@ def port_after_sealed(*, development: Verdict, sealed_points: dict[int, float]) 
 
 
 def read_blocks(*, folder: Path) -> pl.DataFrame:
-    """Return every `blocks/*.parquet` table of a scores folder, stacked."""
-    files = sorted((folder / "blocks").glob("*.parquet"))
+    """Return every `blocks/YYYY-MM.parquet` table of a scores folder, stacked (not `_val` ones)."""
+    files = sorted((folder / "blocks").glob("????-??.parquet"))
     return pl.concat([pl.read_parquet(f) for f in files])

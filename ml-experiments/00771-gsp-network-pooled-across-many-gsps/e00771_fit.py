@@ -4,7 +4,7 @@ The process runs experiment 740's reviewed code (`e00740_common`, `e00740_fit`) 
 669's import closure, as experiment 760's fit script does, with these changes:
 
 - the group of series is the arm's: series 28 (`D1`) and series 27 (`D6`), plus none (O2), the 10
-  nearest admitted public GSPs (PN), or all 55 admitted public GSPs (PA);
+  nearest admitted public GSPs (PN), or all 50 admitted public GSPs (PA);
 - `e00611_pool.group_table` and `e00611_pool.install` serve that group, and experiment 669's fit
   script is run from an edited copy of its source (`load_pooled_closure`);
 - there is no stage 1. `step2` trains the network from random weights on the 730 days before the
@@ -147,9 +147,9 @@ def gate(*, args: argparse.Namespace) -> None:
             raise k740.GateError(msg)
         print("import-check writes only links under the scratch root: no review gate", flush=True)
     else:
-        mine.require_marker(
-            marker="code_review" if args.smoke else "smoke_review", script="e771/e00771_fit.py"
-        )
+        markers = ("code_review",) if args.smoke else ("smoke_review", "fixed_code_review")
+        for marker in markers:
+            mine.require_marker(marker=marker, script="e771/e00771_fit.py")
 
 
 # --- inputs and links ---------------------------------------------------------------------------
@@ -869,7 +869,7 @@ def hidden_compare(*, f669: Any, args: argparse.Namespace) -> None:
         weights[label] = max(float((a[n].double() - b[n].double()).abs().max()) for n in a)
     result = {
         "largest_quantile_difference": quantile, "largest_weight_difference": weights,
-        "tolerance": k740.GATE_TOLERANCE, "passed": bool(quantile <= k740.GATE_TOLERANCE),
+        "tolerance": mine.HIDDEN_TOLERANCE, "passed": bool(quantile <= mine.HIDDEN_TOLERANCE),
     }  # fmt: skip
     f740.CHECKS["hidden_gate"] = result
     print("hidden-power gate:", result, flush=True)

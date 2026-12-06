@@ -52,7 +52,7 @@ decision_rule: >-
   are read as the dose-response check "PN lies between O2 and PA", which holds if both PN points
   lie between the O2 and PA points. The sealed block (2026-07 to 2026-11) is scored once, after
   the development verdict is committed; a supported or small-gain verdict is ported only if PA
-  minus O2 has a negative point estimate at both series on the sealed block. Power: with 5
+  minus O2 has a negative point estimate at both series on the sealed block. Power: with 3
   unpaired seeds and 20 month blocks the 98.75% half-width is expected to be 0.2 or more
   (experiment 760's recipe contrasts: 0.19 at series 28 and 0.22 at series 27), so a true effect
   of -0.20 reaches "supported" about half the time and an effect of -0.10 is not detectable; the
@@ -132,7 +132,7 @@ are about 3.5% of the rows of PA; this is a deliberate choice, and arm PAF below
 - **PP (conditional, pre-trained pooled):** PA with stage 1, the production recipe's pre-training on
   ERA5 and CAMS pseudo-runs of every pooled series, before stages 2 and 3, with stage 1 rows cut at
   each fold's cut-off as arm R's are. The CAMS columns are real in stage 1 and zero in stages 2 and
-  3 (as in arm RZ), a train-time mismatch the page states. Seeds 0 to 4, 25 folds, unpaired
+  3 (as in arm RZ), a train-time mismatch the page states. Seeds 0 to 2, 25 folds, unpaired
   jackknife as for the other arms. **Gate, decided before any fetch and before any score is read:**
   after the smoke test of O2, PN, and PA and the application of the fallback ladder, PP's cost is
   projected as PA's measured chain plus stage 1 scaled from experiment 760's measured stage 1 (about
@@ -214,7 +214,7 @@ have in operation, so their scores are labelled "lags not available in operation
 - **Folds:** experiment 760's 25 monthly folds. Development: 2024-11 to 2026-06 (20 folds). Sealed:
   2026-07 to 2026-11 (5 folds), scored once after `scores/verdict.json` is committed and a marker
   file holds that commit's hash.
-- **Seeds:** 3 seeds (0 to 2) for O2, PN, and PA, paired by seed index (the plan began with 5; see "Cost and the fallback ladder"). Arm R reports its 10 seeds.
+- **Seeds:** 3 seeds (0 to 2) for O2, PN, and PA, the same for every arm and not paired in the interval (the plan began with 5; see "Cost and the fallback ladder"). Arm R reports its 10 seeds.
 - **Refit:** monthly, as the standing practice requires.
 - **Metrics:** CRPS over the 13 delivery levels in points of capacity; the normalised mean absolute
   error of the median; q01, q05, q95, q99 coverage and pinball loss; every metric by lead band.
@@ -297,7 +297,7 @@ afterwards.
   predictions reused (arm R); a month-block interval; tails and coverage reported; forecast examples
   and loss plots; draft pull request; per-phase time log; review markers before each phase; the new
   smooth-ENS rule. The Primary short-history cut does not apply. Experiment 760's advice is
-  followed: paired seeds, 20 development months, and a sealed block that can only veto.
+  followed: the same seed list for every arm, 20 development months, and a sealed block that can only veto.
 - **Departures:** no ERA5 or CAMS pre-training in O2, PN, and PA (to keep every GSP's inputs
   identical), and CAMS columns zeroed in every arm.
 
@@ -323,8 +323,8 @@ chain (57 s stage A, 22 s fine-tune, 6 s readout). With 5 seeds PA would need ab
 (25 folds x 590 s of build plus 125 chains x 85 s), O2 about 0.7, and PN about 2.2, which with the
 0.75 hours already used exceeds the 9.0 stop line. Step 1 (every second day of public-GSP rows) cuts
 only the 3 s epochs, so it is skipped. Step 2 does not apply (arm PAF is not implemented). Step 3 cuts
-PA to 3 seeds, and the seeds of the other arms follow, because the counted contrasts pair arms by
-seed index. With 3 seeds the projection is O2 about 0.4, PN about 1.4, and PA about 5.9, so about
+PA to 3 seeds, and the seeds of the other arms follow, so that every arm has the same seed list; the
+counted contrasts treat the seeds as unpaired. With 3 seeds the projection is O2 about 0.4, PN about 1.4, and PA about 5.9, so about
 7.7 hours plus the 0.75 used, which leaves about 0.5 hours for the hidden-power gate and reruns. Step 4
 (drop PN) is not applied.
 
@@ -342,3 +342,12 @@ tables, 90 MB of seed forecasts). The window matrix is one shared cache of 0.8 G
 file per fold. After a fold's readout the run script deletes that fold's `fits/` tables. The readout reads
 the saved networks under `models/`, not `fits/`, and the scorer reads `seed_preds13`. A rerun of `fit`
 after the deletion would refit the deleted chains, so the run script never reruns a read-out fold.
+
+**GPU hours already used.** The real phase log holds 0.79 GPU-process-hours before the fits: the timing
+chain (0.52), the smoke test (0.23), and the chain equality check (an estimate of 0.03, because its scratch log
+was deleted). The launcher's 9.0 line counts all of them. The timing chain's outputs are deleted before the
+fits, because their stamps predate the `chain` command.
+
+**Resuming.** `run_fits.sh` passes only unfinished folds, in blocks of 5, because `fit_arm` rebuilds every
+month it is given. The hidden-power gate tolerance is 1e-5 of capacity (`HIDDEN_TOLERANCE`), as in the stop
+rules. The real fits need the `smoke_review` and the `fixed_code_review` markers.
