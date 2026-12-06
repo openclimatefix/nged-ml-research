@@ -757,7 +757,15 @@ def poison_train(*, fold: str, device: str, fresh: bool) -> None:
 
 
 SHARE_TOLERANCE_SIGMAS: Final[float] = 4.0
-"""The tolerance of a binomial share, in standard errors: a correct stream fails about once in 16,000 runs."""
+"""The tolerance of a binomial share, in standard errors: a correct stream fails about once in 16,000 runs.
+
+The two-sided normal tail beyond 4 standard errors is 6.3e-5 (1 in 15,800); at 256 samples the exact binomial tail is smaller still."""
+
+
+def injectable_count(*, hist_visible: np.ndarray) -> int:
+    """Return the number of samples with at least one visible history token (the only ones a step can enter)."""
+    flat = np.asarray(hist_visible, dtype=bool).reshape(len(hist_visible), -1)
+    return int(flat.any(axis=1).sum())
 
 
 def injected_share_is_off(*, share: float, n: int) -> bool:
@@ -792,7 +800,7 @@ def synthetic(*, fold: str, device: str) -> None:
     order = rng.permutation(np.nonzero(~samples.is_val)[0])
     lead_all = rng.integers(0, lay.N_LEAD_DAYS, size=len(order))
     stats: dict[str, dict[str, Any]] = {
-        arm: {"injected": 0, "total": 0, "signs": set(), "depths": []}
+        arm: {"injected": 0, "total": 0, "injectable": 0, "signs": set(), "depths": []}
         for arm in level.STEP_MODE_OF_ARM
     }
     independent_differs = independent_total = 0
@@ -837,16 +845,19 @@ def synthetic(*, fold: str, device: str) -> None:
                 stats[arm]["depths"].append(abs(float(draw.share[i])))
             stats[arm]["injected"] += int(draw.inject.sum())
             stats[arm]["total"] += len(sel)
+            stats[arm]["injectable"] += injectable_count(hist_visible=vis)
     lo, hi = mine.STEP_DEPTH_RANGE
     record: dict[str, Any] = {"fold": fold}
     for arm, s in stats.items():
-        share = s["injected"] / s["total"]
+        if s["injectable"] == 0:
+            fail(message=f"{arm}: no sample has a visible history token, so none can be injected")
+        share = s["injected"] / s["injectable"]
         record[arm] = {
-            "samples": s["total"], "injected_share": share, "signs": sorted(s["signs"]),
+            "samples": s["total"], "injectable_samples": s["injectable"], "injected_share": share, "signs": sorted(s["signs"]),
             "depth_min": min(s["depths"]), "depth_max": max(s["depths"]),
         }  # fmt: skip
         if (
-            injected_share_is_off(share=share, n=s["total"])
+            injected_share_is_off(share=share, n=s["injectable"])
             or s["signs"] != {-1, 1}
             or min(s["depths"]) < lo - 1e-6
             or max(s["depths"]) > hi + 1e-6

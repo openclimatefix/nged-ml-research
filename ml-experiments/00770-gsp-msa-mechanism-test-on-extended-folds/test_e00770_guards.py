@@ -1349,3 +1349,21 @@ def test_injected_share_tolerance_scales_with_the_sample_count() -> None:
     draws = rng.binomial(256, mine.STEP_PROB, size=2000) / 256
     assert not any(checks.injected_share_is_off(share=float(d), n=256) for d in draws)
     assert checks.injected_share_is_off(share=0.3 + 0.04 * 4 + 0.01, n=4000)
+
+
+def test_injected_share_counts_only_injectable_samples() -> None:
+    """Samples without a visible history token are not in the denominator of the injected share."""
+    import e00770_checks as checks
+    import e00770_level as lvl
+
+    visible = np.zeros((1000, 14, 48), dtype=bool)
+    visible[:500] = True  # half the samples have a history, half have none
+    assert checks.injectable_count(hist_visible=visible) == 500
+    draw = lvl.draw_steps(
+        rng=np.random.default_rng(3), hist_visible=visible, target_std=np.ones(1000), mode="joint",
+        target_rng=None,
+    )  # fmt: skip
+    assert not draw.inject[500:].any()
+    injectable = checks.injectable_count(hist_visible=visible)
+    assert not checks.injected_share_is_off(share=draw.inject.sum() / injectable, n=injectable)
+    assert checks.injected_share_is_off(share=draw.inject.sum() / len(visible), n=len(visible))
