@@ -445,7 +445,10 @@ def dropped_lines() -> list[str]:
 
 
 def fallback_lines() -> list[str]:
-    """Return the per-fold count of history cells that fall back to analysis weather, in training and at scored origins."""
+    """Return the per-fold count of history cells that fall back to analysis weather.
+
+    The counts cover the training windows and the scored origins.
+    """
     lines = [
         (
             "history cells that fall back to analysis weather, per fold"
@@ -517,8 +520,9 @@ def run(*, n_boot: int) -> int:
 
     The stop rules (the timing gate's stop record and the GPU-process-hours line), the invalid check,
     and the futility rule are decided first. A fired futility rule is a stop (row 5) whatever folds
-    were fitted. A stop, a futility stop, or a missing fold or arm writes the verdict row without computing the contrasts (the
-    counted contrasts need every development fold and every counted arm).
+    were fitted. A stop, a futility stop, or a missing fold or arm writes the verdict row without
+    computing the contrasts (the counted contrasts need every development fold and every counted
+    arm).
     """
     folds = scored_folds()
     frame = read_losses(months=folds) if folds else pl.DataFrame()

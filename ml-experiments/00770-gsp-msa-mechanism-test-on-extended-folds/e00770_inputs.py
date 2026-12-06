@@ -664,9 +664,9 @@ def check_weather_finite_where_read(
     Experiment 713's check also covers the 14 days after each origin. The ensemble source reads
     the target rows' weather and B1 from the ensemble table, and their CAMS summary from a day
     before the origin, so no grid cell after the origin is read. The history rows (14 rows from
-    `first_age`: ages 2 to 15 days, or 1 to 14 for M0f) do read the grid: `raw` in the cells where the live rule does not read the ensemble, and
-    B1 and CAMS in every cell. A non-finite cell there is read as 0 after standardising, so the
-    check refuses it.
+    `first_age`: ages 2 to 15 days, or 1 to 14 for M0f) do read the grid: `raw` in the cells where
+    the live rule does not read the ensemble, and B1 and CAMS in every cell. A non-finite cell there
+    is read as 0 after standardising, so the check refuses it.
 
     Args:
         raw: The raw grid, shape (series, grid, 28).

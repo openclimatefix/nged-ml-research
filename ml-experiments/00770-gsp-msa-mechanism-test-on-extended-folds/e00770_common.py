@@ -488,8 +488,8 @@ def script_hashes() -> dict[str, str]:
     """Return the SHA-256 of this folder's scripts, experiment 761's stitching, and 740's files.
 
     This folder's files are keyed as `e770/<name>`, experiment 761's stitching module as
-    `e761/e00761_core.py`, the modules of `EXTERNAL_GLOBS` as `ext/<name>`; experiment 740's keys (its scripts, the closure's modules, and
-    `src/studies`) stay as they are.
+    `e761/e00761_core.py`, the modules of `EXTERNAL_GLOBS` as `ext/<name>`; experiment 740's keys
+    (its scripts, the closure's modules, and `src/studies`) stay as they are.
     """
     files = {f"e770/{p.name}": p for p in [*CODE_DIR.glob("*.py"), *CODE_DIR.glob("*.sh")]}
     for stitch in (REPO_DIR / "ml-experiments").glob("00761-*/e00761_core.py"):
@@ -919,7 +919,7 @@ def failure_superseded(*, phase: str, failed_at: float, files: list[Path]) -> bo
     """Return whether every required record of a failed check's subcommand was rewritten after the failure.
 
     Args:
-        phase: The failed phase, `checks <subcommand>` with ` fresh` appended for M0f's sources.
+        phase: The failed phase, `checks <subcommand>` with the word `fresh` appended for M0f's sources.
         failed_at: The failure record's modification time.
         files: Every required check record.
 

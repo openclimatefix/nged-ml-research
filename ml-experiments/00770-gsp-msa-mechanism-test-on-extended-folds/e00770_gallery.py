@@ -1,5 +1,7 @@
 # ruff: noqa: E501
-"""Experiment 770: the gallery of the injected steps of M1, M1P, and MH on real history (GPU data build, no fit).
+"""Experiment 770: the gallery of the injected steps of M1, M1P, and MH on real history.
+
+The gallery builds data on the GPU and fits nothing.
 
 Usage: python e00770_gallery.py [--fold 2026-01] [--out DIR] [--device cuda]
 

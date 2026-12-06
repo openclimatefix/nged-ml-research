@@ -163,7 +163,7 @@ def system_panel(
     *, system: str, after: pl.DataFrame, before: pl.DataFrame, readings: pl.DataFrame,
     seams: pl.DataFrame,
 ) -> alt.TopLevelMixin:  # fmt: skip
-    """Return one system's panel: the 90% band and median after stitching, the unstitched median, readings, seams."""
+    """Return one system's panel: the stitched 90% band and median, the unstitched median, and seams."""
     colour = SYSTEM_COLOUR[system]
     x = alt.X(
         "valid_time:T",

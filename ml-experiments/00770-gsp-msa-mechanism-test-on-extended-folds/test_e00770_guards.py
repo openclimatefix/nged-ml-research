@@ -1,5 +1,7 @@
 # ruff: noqa: E501, E402
-"""Experiment 770: guard tests for the imported names, the step arms, the fresh-power rules, the scorer, and the verdict.
+"""Experiment 770: guard tests for the imports, the step arms, the fresh-power rules, and the scorer.
+
+The tests also cover the verdict rows.
 
 The tests run on the CPU. A test that needs `torch` or experiment 397's network module skips where
 either is absent (CI has neither). The tests read no stored forecast and fit nothing.
@@ -349,7 +351,7 @@ def toy_quantiles(*, n: int = 2, jump: float = 0.3) -> np.ndarray:
 
 
 def test_stitch_removes_seam_jumps_and_keeps_day_one() -> None:
-    """Experiment 761's stitch removes the level jump at every seam, leaves lead day 1, and keeps quantiles sorted."""
+    """Experiment 761's stitch removes the jump at every seam, keeps lead day 1, and sorts quantiles."""
     import e00761_core as core
 
     q = toy_quantiles()
@@ -365,7 +367,7 @@ def test_stitch_removes_seam_jumps_and_keeps_day_one() -> None:
 
 
 def test_scorer_stitches_complete_windows_only_and_intersects_keys() -> None:
-    """`stitch_rows` stitches the complete windows and leaves the rest; `common_keys` drops and reports a missing key."""
+    """`stitch_rows` stitches complete windows; `common_keys` drops and reports a missing key."""
     pytest.importorskip("e00740_score")
     pytest.importorskip("e00753_score")
     import e00770_score as score
@@ -574,7 +576,7 @@ def _log_line(*, arm: str, phase: str, seconds: float, start: float = 1000.0, co
 
 
 def test_timing_projection_from_the_time_log(tmp_path: Path) -> None:
-    """The projection pays each arm's fixed cost once per fold and each seed's marginal time; M0g drops out of one total."""
+    """The projection counts each arm's fixed cost once per fold and each seed's marginal time."""
     lines = []
     seed_zero, fixed = {}, {}
     for arm in mine.ARMS:
@@ -654,7 +656,7 @@ def test_closure_hash_and_markers_follow_the_scripts_closure(
 
 
 def test_sealed_marker_problems(tmp_path: Path) -> None:
-    """The sealed marker needs a real commit that is an ancestor, a development verdict, and a matching verdict hash."""
+    """The sealed marker needs an ancestor commit, a development verdict, and a matching hash."""
     import hashlib
 
     verdict = tmp_path / "verdict.json"
@@ -751,7 +753,7 @@ def test_patch_sets_two_series() -> None:
 
 
 def test_poison_changes_no_input_in_a_toy_source() -> None:
-    """A poisoned source's batch equals the clean batch for power younger than the cap, and differs one half-hour earlier.
+    """A poisoned source's batch equals the clean batch below the cap, and differs one step earlier.
 
     The toy source mirrors `Source.assemble`'s rule: a history token is visible only if its index is
     at most the native origin minus the cap.
@@ -832,7 +834,7 @@ def test_projection_does_not_double_count_m0g() -> None:
 
 
 def test_reference_table_of_the_fresh_arm() -> None:
-    """The copied datetime reference equals experiment 725's at age 2, and equals the grid table at age 1 and 2."""
+    """The copied datetime reference equals experiment 725's at age 2 and the grid table at ages 1 and 2."""
     need_torch()
     import e00725_rule as rule
     import e00770_inputs as inputs
@@ -949,7 +951,7 @@ def test_report_writes_row_2_without_the_contrasts(
 def test_an_arm_without_seeds_on_one_fold_gives_row_2(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """With every fold and every averaged arm present, an arm short of seeds on one fold gives row 2 and no contrasts."""
+    """With every fold present, an arm short of seeds on one fold gives row 2 and no contrasts."""
     import e00770_report as report
 
     monkeypatch.setattr(mine, "DATA_DIR", tmp_path)
@@ -1067,7 +1069,7 @@ def test_weather_check_refuses_a_read_cell_but_not_one_never_read() -> None:
 def test_a_second_sealed_run_is_refused_and_meta_is_written_last(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The sealed scorer writes `meta.json` after the points; with it present, `refusals` names the one-shot rule."""
+    """The sealed scorer writes `meta.json` after the points; once present, `refusals` names the rule."""
     pytest.importorskip("e00740_score")
     import e00770_score as score
     import e00770_sealed as sealed
