@@ -387,3 +387,21 @@ month it is given. The hidden-power gate tolerance is 1e-3 of capacity (`HIDDEN_
 deterministic algorithms, and the 13-level forecasts of the same recipe differed by 9.0e-5 (experiment 740, arm R),
 3.6e-6 (arm W), and 7.3e-6 (experiment 760, arm R) between two runs. A leak moves the quantiles by far more.
 The real fits need the `smoke_review` and the `fixed_code_review` markers.
+
+## Scoring notes
+
+**Arm R is a 3-seed reference row.** Experiment 760 stored 10 seeds of arm R per fold. The scorer reads
+its seeds 0 to 2, so that the reference row averages as many seeds as the counted arms. Arm R is a
+reference row and is in no counted contrast. Its rows differ slightly from the counted arms' rows
+(experiment 760's D1 file lacks about 0.33% of rows with valid times 2025-07-01 to 2025-07-15).
+
+**The 9.0 GPU-process-hour stop line is enforced by `gpu.sh`, not by the stop rules of the verdict.** The
+launcher refuses to start a phase once the log shows 9.0 hours and kills a running phase at the line.
+The verdict's stop rules (`STOP_RULES`) are the hidden-power gate, the origin-time test, and the
+climatology stop. The climatology (`CLIM`) is scored as a pseudo-arm by the same scorer.
+
+**The sealed block needs a line `development_verdict: <value>` in this page.** The sealed scorer
+accepts a marker only if this page at the marked commit holds that line with a value equal to the verdict
+in `scores/verdict.json`. The page therefore gets that line in the commit that records the development
+verdict, and the sealed scorer runs after it.
+

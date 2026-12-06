@@ -143,10 +143,15 @@ def verdict(*, c1: dict[str, Any], c2: dict[str, Any], stops: dict[str, bool]) -
     upper bounds below 0 and a point above `PORT_THRESHOLD`. Otherwise inconclusive.
 
     Raises:
+        ValueError: If the point or a bound of C1 or C2 is not finite.
         StopRuleError: If a rule of `STOP_RULES` is missing from `stops` or is not true: the
             hidden-power gate, the origin-time test, or the climatology stop (an arm worse than
             climatology) leaves the experiment without a verdict.
     """
+    for contrast_ in (c1, c2):
+        if not all(np.isfinite(contrast_[key]) for key in ("point", "lower", "upper")):
+            msg = f"no verdict: a counted contrast has a non-finite point or bound: {contrast_}"
+            raise ValueError(msg)
     failed = [
         rule
         for rule in STOP_RULES
@@ -205,6 +210,6 @@ def port_after_sealed(*, development: Verdict, sealed_points: dict[int, float]) 
 
 
 def read_blocks(*, folder: Path) -> pl.DataFrame:
-    """Return every `blocks/YYYY-MM.parquet` table of a scores folder, stacked (not `_val` ones)."""
-    files = sorted((folder / "blocks").glob("????-??.parquet"))
+    """Return every `blocks/<arm>/YYYY-MM.parquet` table of a scores folder, stacked (no `_val`)."""
+    files = sorted((folder / "blocks").glob("*/????-??.parquet"))
     return pl.concat([pl.read_parquet(f) for f in files])

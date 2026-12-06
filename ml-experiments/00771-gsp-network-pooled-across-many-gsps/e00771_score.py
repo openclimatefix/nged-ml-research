@@ -3,10 +3,11 @@
 The scorer streams one fold at a time. For each fold it reads every arm's 13-level forecasts (3
 seeds), takes the sorted seed average of the quantiles, and writes under `scores/dev/`:
 
-- `blocks/{month}.parquet`: per arm, series, variant (the 3-seed average, each leave-one-seed-out
+- `blocks/{arm}/{month}.parquet`: per series, variant (the 3-seed average, each leave-one-seed-out
   average, and each single seed), lead day, and sun band, the row count and the sums of the CRPS
   and of the median's absolute error (the inputs of the counted contrasts, as in experiment 751);
-- `tails/{month}.parquet`: per arm and series, the 3-seed average's row count, CRPS sum, and
+  one file per arm, so a run of some arms never replaces the files of the others;
+- `tails/{arm}/{month}.parquet`: per series, the 3-seed average's row count, CRPS sum, and
   the counts of readings inside the central 90% band and beyond the q01, q05, q95, and q99 levels;
 - `meta.json`: the series' capacities, the arms, the seeds, the folds, and the rows dropped
   because the truth has no cleaned reading.
@@ -141,6 +142,22 @@ def load_truth() -> tuple[pl.DataFrame, dict[int, float]]:
     return build_truth(target=target)
 
 
+def link_reference() -> None:
+    """Make experiment 760's arm R forecasts readable as the pseudo-arm `R` (a symlink).
+
+    Experiment 760 stored 10 seeds per fold; arm R is scored on its seeds 0 to 2, a 3-seed
+    reference row beside the counted arms.
+    """
+    source = next(k.E760_INPUTS.parent.glob("arm_R/work/*/seed_preds13"), None)
+    if source is None:
+        msg = f"experiment 760's arm R forecasts are not under {k.E760_INPUTS.parent}"
+        raise FileNotFoundError(msg)
+    target = seed_dir(arm="R").parent
+    if not target.exists():
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.symlink_to(source)
+
+
 def check_fold(*, month: str, rows: str, window: str = "dev") -> None:
     """Raise `ScoringError` unless the fold is in the window (validation: the smoke fold)."""
     allowed = (mine.SMOKE_MONTH,) if rows == "validation" else WINDOWS[window][0]
@@ -212,32 +229,28 @@ def score(
     valid_end = WINDOWS[window][1]
     out.mkdir(parents=True, exist_ok=True)
     before = k740.shared_listing()
+    if "R" in arms:
+        link_reference()
     truth, capacity = load_truth()
-    meta: dict[str, Any] = {
-        "seeds": list(seeds),
-        "months": months,
-        "arms": arms,
-        "capacity_mw": capacity,
-        "valid_end": str(valid_end),
-        "folds": {},
-        "rows": rows,
-    }
+    meta_file = out / "meta.json"
+    meta: dict[str, Any] = json.loads(meta_file.read_text()) if meta_file.exists() else {}
+    meta.update(seeds=list(seeds), capacity_mw=capacity, valid_end=str(valid_end), rows=rows)
+    meta["arms"] = sorted(set(meta.get("arms", [])) | set(arms))
+    meta["months"] = sorted(set(meta.get("months", [])) | set(months))
+    folds = meta.setdefault("folds", {})
     suffix = "_val" if rows == "validation" else ""
     for month in months:
         check_fold(month=month, rows=rows, window=window)
-        blocks, tails, record = [], [], {}
         for arm in arms:
-            b, t, record[arm] = score_arm(
+            b, t, record = score_arm(
                 arm=arm, month=month, seeds=seeds, truth=truth, rows=rows, valid_end=valid_end
             )
-            blocks.append(b)
-            tails.append(t)
-        write_atomic(frame=pl.concat(blocks), target=out / "blocks" / f"{month}{suffix}.parquet")
-        write_atomic(frame=pl.concat(tails), target=out / "tails" / f"{month}{suffix}.parquet")
-        meta["folds"][month] = record
+            write_atomic(frame=b, target=out / "blocks" / arm / f"{month}{suffix}.parquet")
+            write_atomic(frame=t, target=out / "tails" / arm / f"{month}{suffix}.parquet")
+            folds.setdefault(month, {})[arm] = record
         print(f"{month}: scored {len(seeds)} seeds of arms {', '.join(arms)}", flush=True)
     meta["peak_rss_mb"] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
-    (out / "meta.json").write_text(json.dumps(meta, indent=1, default=str))
+    meta_file.write_text(json.dumps(meta, indent=1, default=str))
     k740.assert_shared_unchanged(before=before)
 
 

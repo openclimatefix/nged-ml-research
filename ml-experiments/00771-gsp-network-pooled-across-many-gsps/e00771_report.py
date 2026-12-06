@@ -30,18 +30,6 @@ NGED_SERIES: Final[tuple[int, int]] = (28, 27)
 LEAD_BANDS: Final[dict[str, tuple[int, int]]] = {
     "day 0 to 1": (0, 1), "day 2 to 6": (2, 6), "day 7 to 13": (7, 13),
 }  # fmt: skip
-E760_ARM_R: Final[Path] = next(k.E760_INPUTS.parent.glob("arm_R/work/*/seed_preds13"), Path())
-
-
-def link_reference() -> None:
-    """Make experiment 760's arm R forecasts readable as the pseudo-arm `R` (a symlink)."""
-    target = score.seed_dir(arm="R").parent
-    if not E760_ARM_R.exists():
-        msg = f"experiment 760's arm R forecasts are not at {E760_ARM_R}"
-        raise FileNotFoundError(msg)
-    if not target.exists():
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.symlink_to(E760_ARM_R)
 
 
 def markdown(*, frame: pl.DataFrame, digits: int = 3) -> str:
@@ -70,7 +58,11 @@ def pooled(*, blocks: pl.DataFrame, by: list[str] | None = None) -> pl.DataFrame
 
 
 def stop_rules(*, blocks: pl.DataFrame, folder: Path) -> dict[str, bool]:
-    """Return whether the hidden-power gate, the origin-time test, and the climatology stop hold."""
+    """Return whether the hidden-power gate, the origin-time test, and the climatology stop hold.
+
+    The origin-time test raises when it fails, so a stored `origin-test` record means it passed; the
+    gate's record holds its own `passed` flag.
+    """
     hidden, origin = [], []
     for arm in COUNTED_ARMS:
         checks = mine.arm_root(arm=arm) / "checks"
@@ -152,14 +144,21 @@ def main() -> None:
     folder = score.scores_dir()
     blocks = stats.read_blocks(folder=folder / "dev")
     tails = pl.concat(
-        [pl.read_parquet(f) for f in sorted((folder / "dev" / "tails").glob("????-??.parquet"))]
+        [pl.read_parquet(f) for f in sorted((folder / "dev" / "tails").glob("*/????-??.parquet"))]
     )
     seeds = list(mine.SEEDS)
     counted = stats.counted_contrasts(
         blocks=blocks.filter(pl.col("arm").is_in(COUNTED_ARMS)), seeds=seeds, folds=mine.DEV_FOLDS
     )
     stops = stop_rules(blocks=blocks, folder=folder)
-    verdict = stats.verdict(c1=counted["C1"], c2=counted["C2"], stops=stops)
+    text = tables(blocks=blocks, tails=tails)
+    try:
+        verdict = stats.verdict(c1=counted["C1"], c2=counted["C2"], stops=stops)
+    except stats.StopRuleError:
+        banner = f"**NO VERDICT: a stop rule failed or was not reported: {stops}**\n\n"
+        (folder / "dev" / "tables.md").write_text(banner + text)
+        raise
+    (folder / "dev" / "tables.md").write_text(text)
     points = {
         "28": {"PA": counted["C1"]["point"], "PN": counted["C3"]["point"]},
         "27": {"PA": counted["C2"]["point"], "PN": counted["C4"]["point"]},
@@ -174,7 +173,6 @@ def main() -> None:
         "seeds": seeds, "folds": list(mine.DEV_FOLDS),
     }  # fmt: skip
     (folder / "verdict.json").write_text(json.dumps(result, indent=1, default=float))
-    (folder / "dev" / "tables.md").write_text(tables(blocks=blocks, tails=tails))
     print(f"verdict {verdict}; stops {stops}", flush=True)
 
 
