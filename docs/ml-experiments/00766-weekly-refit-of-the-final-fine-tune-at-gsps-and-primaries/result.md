@@ -166,7 +166,8 @@ grid supply points.
 
 **We asked whether the forecast improves when the last of three training stages is refitted every 7
 days instead of once a month.** The two networks are the grid supply point neural network (arm R of
-experiment 760, at series 28 and series 27) and Primary substation neural network v1 (Primary NN
+[experiment 760](../00760-gsp-extended-folds-arm-r-family/result.md), at series 28 and series 27)
+and Primary substation neural network v1 (Primary NN
 v1). Production refits all three stages once a month. The error of the median forecast at series 28
 keeps its sign for a few weeks and loses it from one month to the next ([experiment
 748](../00748-gsp-series-28-median-bias-diagnosis-and-recentring/result.md)), so a network refreshed
@@ -311,7 +312,8 @@ development refit.
   it.
 - **Trigger 2, a result that contradicts its prediction and earlier experiments.** W2 (+0.017) lies
   outside the predicted range of 0.00 to -0.08, the monthly mean-error range at series 28 shrank by
-  0.65 points (39.35 to 38.70, about 1.1 MW) against a predicted 3 to 12 points (5 to 20 MW), and the
+  0.65 points (39.35 to 38.70, about 1.1 MW) against a predicted 3 to 12 points (5 to 20 MW), and
+  the
   gain of 0.13 to 0.19 points in experiments 87, 510, and 511 did not appear. Triage: the mechanism
   bullet below tests one explanation, that newer training rows help, and finds no support for it.
   The explanation that the lag inputs already carry the level is untested and stays a candidate.
@@ -401,11 +403,13 @@ Architecture:
 - **Primary network:** Primary NN v1 ([experiment
   677](../00677-building-up-the-candidate-demand-network-one-component-at-a-time/result.md)'s step-5
   network with the two CAMS columns at zero, as in [experiment
-  754](../00754-primary-demand-seed-spread-training-settings/result.md) and experiment 759), reading
+  754](../00754-primary-demand-seed-spread-training-settings/result.md) and [experiment
+  759](../00759-primary-level-following-persistent-steps-part-1/result.md)), reading
   power lags at least 24 hours old, with the stored stage-1 and stage-2 weights.
 - **Weather inputs:** stage 3 reads the same ECMWF ensemble (ENS) summaries as the stored stages.
   The ENS rows are interpolated to half-hours per ensemble member before the mean and spread are
-  taken. Experiment 772 (pull request 486, a read-only audit of the step-holding of the grid supply
+  taken. [Experiment 772](../00772-gsp-network-inputs-step-holding-audit/result.md) (pull request
+  486, a read-only audit of the step-holding of the grid supply
   point network's inputs) found those ENS summaries smooth (5.9% of nonzero shortwave pairs equal,
   under 1% of other columns' pairs), and the smoke test of this experiment agrees (14.1% unchanged
   shortwave pairs excluding night-time zeros). The stage-1 ERA5 and CAMS rows hold each hourly value
@@ -414,7 +418,7 @@ Architecture:
   least 3.5 hours before it, after the three-day embargo of [experiment
   574](../00574-part-d-primaries-only-modular-recipe-lag-encoder-offset-and-add-one-arms/result.md)
   (grid supply points) or the seven-day embargo of [experiment
-  599](../00599-nra-refit-embargo-and-down-weighting-of-the-newest-rows-against-load-shift-absorption/result.md)
+599](../00599-nra-refit-embargo-and-down-weighting-of-the-newest-rows-against-load-shift-absorption/result.md)
   (Primaries). Each scored origin is forecast by the latest fit at or before it. Each row reads the
   ENS run issued at 00:00 UTC on its origin day.
 
