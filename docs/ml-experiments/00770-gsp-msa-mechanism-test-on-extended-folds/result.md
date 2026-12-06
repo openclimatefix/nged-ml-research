@@ -194,7 +194,9 @@ instead of 5) before any fit.
 
 **Every MSA arm has 4 seeds (0 to 3), not 5.** The timing gate (phase P3, fold 2026-01, seed 0) projected
 13.90 GPU-process-hours at 5 seeds without M0g, only 0.10 hours under the 14.0 stop line, and 16.96
-with M0g. The manager chose 4 seeds for every arm after that gate and before any development score.
+with M0g. The manager chose 4 seeds for every arm after the planned seed-0 timing score of fold 2026-01,
+whose CRPS was not read by anyone (the log line printed only the row count). The cut follows from
+the projection alone and applies to every arm.
 The same formula projects 12.27 hours at 4 seeds without M0g. Arm M0g is dropped. The decision rule
 already requires at least 4 seeds on every fold, so rows 2 and 5 are unchanged. The seed term of
 the intervals comes from 4 seeds, which widens it slightly. The paired contrasts N1 and N2 use
@@ -213,11 +215,23 @@ points. The counts are fixed by the stored table and are not sampled, and the sa
 every later fold's window. A check over all 22 folds (default and fresh history ages) gives a
 maximum pooled share of 2.47% and a maximum series 28 share of 4.88%.
 
+## Run note: partial score files from the timing step
+
+The planned timing step (phase P3) scored seed 0 of fold 2026-01 and wrote
+`scores/losses/2026-01.parquet`, `scores/jack/2026-01.parquet`, and `scores/meta.json`. The scorer
+writes each fold's tables atomically and rewrites `meta.json` on every run, so the screen scoring
+(phase P4) and the full development scoring (phase P8A) overwrite those partial files with the
+4-seed tables before the report reads them. The report counts the seeds of each arm per fold from the
+model names in `scores/losses/<fold>.parquet`, so a partial file left in place would read as one seed
+and give verdict row 2; the overwrite prevents that.
+
 ## Known minor limits of the code
 
 - **Futility ignores the seed count on the screen folds.** An arm with fewer than 4 seeds on a screen
   fold would give row 5 instead of row 2. A failed fit stops the chain before scoring, so this is
   unlikely.
+- **The jackknife docstring says "3 and 4 seeds" although every fold has 4 seeds.** No code change.
+- **The label of `check-ens-fallback-all` in `run_phases.sh` is `cpu`.** See the departures section.
 - **`logs/m0g_dropped` is not cleared by a later passing projection.** A run that dropped M0g keeps
   dropping it until the file is deleted by hand.
 
@@ -256,6 +270,21 @@ reported, example forecasts before and after stitching at both GSPs in winter an
 12:00 UTC seams marked, loss histories plotted, a synthetic world gallery of the injected steps, and
 a time log per phase. Every phase has its review marker, written by the manager after a fresh Opus
 review.
+
+## Development verdict
+
+**Development verdict: inconclusive (verdict row 6).** All three counted intervals at series 28
+contain zero, and no arm's seed means beat arm R. The development scorer printed these, in points of
+effective capacity, for all leads on valid times before 2026-07-01, with z = 2.3940:
+
+- N1, M1 minus M1P (paired by seed): -0.024, interval -0.243 to +0.194.
+- N2, M1 minus MH (paired by seed): -0.021, interval -0.241 to +0.198.
+- N3, M0f minus arm R (unpaired): -0.003, interval -0.369 to +0.363.
+
+Mean CRPS at series 28 over the development folds: arm R 10.93, M0 10.98, M0f 10.94, M1 11.03, MH
+11.07, M1P 11.08, climatology 12.47. The pre-registered sensitivity reading, which drops every scored
+origin whose history window touches a series-28 gap day, gives the same row. The sealed block is not
+yet scored. Its sign alone may veto a row-3 verdict, so with row 6 it changes nothing.
 
 ## Method, Checks, and Files
 
