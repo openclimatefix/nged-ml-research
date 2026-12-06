@@ -7,9 +7,9 @@
 # A fold is finished when the 13-level forecasts of every seed exist. `fit_arm` rebuilds every month
 # it is given before its per-seed skip check, so only unfinished folds are passed. The `fits/` tables
 # of a fold are deleted after its read-out: the read-out reads `models/`, and the scorer reads
-# `seed_preds13/`. The first block of an arm is followed by the hidden-power gate; the origin-time
-# test runs before the first block. A hidden run that stopped midway leaves
-# `hidden_gate/work`, which makes a rerun skip the gate: delete `hidden_gate/` first.
+# `seed_preds13/`. The origin-time test and then the hidden-power gate (fold 2024-11, seed 0: a real
+# chain and read-out, a hidden chain, and the comparison) run before the first block. The gate is
+# skipped only when its passing record `checks/hidden-compare_test_2024-11_s0.json` exists.
 set -u
 ARM=${1:?usage: run_fits.sh ARM}
 D="$(cd "$(dirname "$0")" && pwd)"
@@ -31,15 +31,23 @@ unfinished() {
 }
 
 phase() { # phase NAME DEVICE ARGS...
-  local name=$1 device=$2
+  local name=$1 device=$2 code
   shift 2
-  bash "$D/gpu.sh" fixed_code_review "$device" "${name}_$ARM" e00771_fit.py "$@" --arm "$ARM" || {
-    echo "phase ${name}_$ARM failed with exit $?; run_fits.sh stops" >&2
-    exit 1
-  }
+  bash "$D/gpu.sh" fixed_code_review "$device" "${name}_$ARM" e00771_fit.py "$@" --arm "$ARM"
+  code=$?
+  if [ $code -ne 0 ]; then
+    echo "phase ${name}_$ARM failed with exit $code; run_fits.sh stops" >&2
+    exit $code
+  fi
 }
 
 phase origin cpu origin-test --device cpu
+if [ ! -f "$ROOT/arm_$ARM/checks/hidden-compare_test_2024-11_s0.json" ]; then
+  phase gatechain gpu chain --months 2024-11 --seeds 0
+  phase gatereadout gpu readout --months 2024-11 --seeds 0
+  phase hiddenchain gpu chain --hidden --months 2024-11 --seeds 0
+  phase hiddencompare gpu hidden-compare --months 2024-11 --seeds 0
+fi
 while true; do
   mapfile -t todo < <(unfinished)
   [ ${#todo[@]} -eq 0 ] && break
@@ -47,9 +55,5 @@ while true; do
   phase chain gpu chain --months "${block[@]}" --seeds "${SEEDS[@]}"
   phase readout gpu readout --months "${block[@]}" --seeds "${SEEDS[@]}"
   for m in "${block[@]}"; do rm -rf "$WORK"/fits/*/"${m}"_*; done
-  if [ ! -d "$ROOT/arm_$ARM/hidden_gate/work" ]; then
-    phase hiddenchain gpu chain --hidden --months 2024-11 --seeds 0
-    phase hiddenreadout gpu hidden-compare --months 2024-11 --seeds 0
-  fi
 done
 echo "arm $ARM: all ${#FOLDS[@]} folds finished"

@@ -284,7 +284,7 @@ afterwards.
   CAMS per site), the test-row matrices and `NODE_SITES`, the per-site origin test, experiment 740's
   D1-then-D6 and sign asserts, experiment 751's scaler byte-equality check against arm R3, and
   experiment 398's flags. The code review checks each hook.
-- **Stop rules:** stop and report, with no verdict, if the hidden-power gate fails above 1e-5 of
+- **Stop rules:** stop and report, with no verdict, if the hidden-power gate fails above 1e-3 of
   capacity, if the origin-time test fails, if any arm scores worse than month-by-half-hour
   climatology over all development rows at series 27 or 28 (one fold doing so is reported and
   triggers an audit only, because arm R did so in 9 of 40 development series-folds in experiment
@@ -321,18 +321,18 @@ epochs of about 3 s each. PA's cost is dominated by building the training matrix
 about 215 s in step 2, 215 s in the fit, and 160 s in the readout per fold, against about 85 s per
 chain (57 s stage A, 22 s fine-tune, 6 s readout). With 5 seeds PA would need about 7.0 GPU-process-hours
 (25 folds x 590 s of build plus 125 chains x 85 s), O2 about 0.7, and PN about 2.2, which with the
-0.75 hours already used exceeds the 9.0 stop line. Step 1 (every second day of public-GSP rows) cuts
+0.79 hours already used exceeds the 9.0 stop line. Step 1 (every second day of public-GSP rows) cuts
 only the 3 s epochs, so it is skipped. Step 2 does not apply (arm PAF is not implemented). Step 3 cuts
 PA to 3 seeds, and the seeds of the other arms follow, so that every arm has the same seed list; the
 counted contrasts treat the seeds as unpaired. With 3 seeds the projection is O2 about 0.4, PN about 1.4, and PA about 5.9, so about
-7.7 hours plus the 0.75 used, which leaves about 0.5 hours for the hidden-power gate and reruns. Step 4
+7.7 hours plus the 0.79 used, which leaves about 0.5 hours for the hidden-power gate and reruns. Step 4
 (drop PN) is not applied.
 
 **One build per fold.** The command `chain` runs stage A and the fine-tune of each fold in one
 process, so the fold's training matrix is built once, not twice. The measured build is about 215 s
 per process and fold, so the saving is about 215 s x 25 folds = 1.5 hours for PA, 0.3 hours for PN,
 and little for O2. The projection becomes O2 about 0.4, PN about 1.1, and PA about 4.4 hours, so about
-5.9 hours plus the 0.75 used, which leaves about 3 hours of margin. The test `tests/test_e00771_chain.py`
+5.9 hours plus the 0.79 used, which leaves about 3 hours of margin. The test `tests/test_e00771_chain.py`
 compares the weights and forecasts of `chain` with those of `step2`, `fit`, and `readout` as three
 processes (arm O2, fold 2025-03, seed 0, smoke settings). The build keeps its origin-time and B1
 cut asserts, because `chain` calls the same `build_month` and the same B1 scale function.
@@ -349,5 +349,8 @@ was deleted). The launcher's 9.0 line counts all of them. The timing chain's out
 fits, because their stamps predate the `chain` command.
 
 **Resuming.** `run_fits.sh` passes only unfinished folds, in blocks of 5, because `fit_arm` rebuilds every
-month it is given. The hidden-power gate tolerance is 1e-5 of capacity (`HIDDEN_TOLERANCE`), as in the stop
-rules. The real fits need the `smoke_review` and the `fixed_code_review` markers.
+month it is given. The hidden-power gate tolerance is 1e-3 of capacity (`HIDDEN_TOLERANCE`), as in experiment
+740's gate. The plan first said 1e-5; that was loosened to 1e-3 before any score was read, because the fits use no
+deterministic algorithms, and the 13-level forecasts of the same recipe differed by 9.0e-5 (experiment 740, arm R),
+3.6e-6 (arm W), and 7.3e-6 (experiment 760, arm R) between two runs. A leak moves the quantiles by far more.
+The real fits need the `smoke_review` and the `fixed_code_review` markers.

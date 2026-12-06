@@ -63,7 +63,7 @@ FINE_TUNE_WINDOW_DAYS: Final[int] = 730
 CAMS_COLUMNS: Final[tuple[str, str]] = ("cams_prev_day_mean", "cams_prev_day_csi")
 GPU_MEMORY_CAP_GIB: Final[float] = 12.0
 STOP_GPU_PROCESS_HOURS: Final[float] = 9.0
-HIDDEN_TOLERANCE: Final[float] = 1e-5
+HIDDEN_TOLERANCE: Final[float] = 1e-3
 """The hidden-power gate's largest allowed quantile difference, in shares of capacity."""
 
 GATE_FAILED_EXIT: Final[int] = 4
