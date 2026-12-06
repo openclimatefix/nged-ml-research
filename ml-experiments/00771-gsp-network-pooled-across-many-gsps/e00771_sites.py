@@ -11,15 +11,24 @@ capacity, so the target is a share of capacity like the NGED series. Its half-ho
 reading stay NaN. Its ERA5 stage-1 features are NaN: stage 1 is not run for arms O2, PN, and PA.
 """
 
+from pathlib import Path
 from typing import Any, Final
 
 import e00771_common as k
 import numpy as np
 import polars as pl
+from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 SITE_FORMAT: Final[str] = "G{rank:02d}"
 NGED_SITES: Final[tuple[str, ...]] = ("D1", "D6")
 """Site labels of series 28 (Bicker Fen) and series 27 (Walpole)."""
+E760_OBSERVED: Final[Path] = (
+    ML_EXPERIMENTS_DATA_DIR
+    / "00760-gsp-extended-folds-arm-r-family"
+    / "inputs"
+    / "observed.parquet"
+)
+"""Experiment 760's power grid of the NGED series: series 28 with its corrected sign, to 2026-12."""
 
 
 def gsp_rows() -> pl.DataFrame:
@@ -77,6 +86,7 @@ def install(*, subset: str = "all") -> pl.DataFrame:
     import e00087_common as common  # ty: ignore[unresolved-import]
     import e00087_fit_demand as fd  # ty: ignore[unresolved-import]
 
+    common.OBSERVED_PATH = E760_OBSERVED
     original = common.series_table()
     table = extended_series_table(original=original, subset=subset)
     arrays = common.load_series_arrays(series=original.filter(pl.col("site").is_in(NGED_SITES)))
