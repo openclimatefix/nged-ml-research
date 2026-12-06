@@ -48,3 +48,10 @@ SUMMARIES: Final[Path] = INPUTS / "ens_summary_gsps"
 """One file per 00:00 UTC run: mean and standard deviation over members, per admitted GSP."""
 FIRST_RUN: Final[datetime] = datetime(2020, 10, 15, tzinfo=UTC)
 LAST_RUN: Final[datetime] = datetime(2026, 11, 30, tzinfo=UTC)
+
+E760_INPUTS: Final[Path] = (
+    ML_EXPERIMENTS_DATA_DIR / "00760-gsp-extended-folds-arm-r-family" / "inputs"
+)
+"""Experiment 760's inputs, which this experiment reads for series 27 and 28."""
+FLAGGED_KEYS: Final[Path] = E760_INPUTS / "flagged_keys.parquet"
+"""NGED's flagged half-hours of the two NGED GSPs; a public GSP has none."""
