@@ -31,6 +31,11 @@ E751_DIR: Final[Path] = next((REPO_DIR / "ml-experiments").glob("00751-*"), REPO
 E751_HASHED: Final[tuple[str, ...]] = ("e00751_common.py", "e00751_score.py", "e00751_stats.py")
 """Experiment 751's files that this folder imports; they are hashed beside this folder's own."""
 
+UPSTREAM_BUILDERS: Final[tuple[str, ...]] = (
+    "e00622_b1.py", "e00707_*.py", "e00048_*.py", "e00415_prep.py",
+)  # fmt: skip
+"""Experiments' modules that the input builders import and the fits do not; hashed in the marker."""
+
 ARM_SITES: Final[dict[str, str]] = {"O2": "none", "PN": "near", "PA": "all", "PAF": "all"}
 """The public GSPs each arm trains on: none, the 10 nearest admitted GSPs, or all 55."""
 NGED_VAL_ONLY: Final[frozenset[str]] = frozenset({"PA", "PAF"})
@@ -117,7 +122,14 @@ def missing_attributes(*, modules: dict[str, Any], wanted: dict[str, tuple[str, 
 def script_hashes() -> dict[str, str]:
     """Return the SHA-256 of this folder's scripts (`e771/<name>`) and experiment 740's keys."""
     files = {f"e771/{p.name}": p for p in [*CODE_DIR.glob("*.py"), *CODE_DIR.glob("*.sh")]}
-    files.update({f"e751/{n}": E751_DIR / n for n in E751_HASHED if (E751_DIR / n).exists()})
+    missing = [n for n in E751_HASHED if not (E751_DIR / n).exists()]
+    if missing:
+        msg = f"experiment 751's files {missing} are not in {E751_DIR}"
+        raise FileNotFoundError(msg)
+    files.update({f"e751/{n}": E751_DIR / n for n in E751_HASHED})
+    for pattern in UPSTREAM_BUILDERS:
+        for path in sorted((REPO_DIR / "ml-experiments").glob(f"*/{pattern}")):
+            files[f"upstream/{path.name}"] = path
     out = {key: hashlib.sha256(path.read_bytes()).hexdigest() for key, path in files.items()}
     out.update(k740.script_hashes())
     return dict(sorted(out.items()))
@@ -164,6 +176,40 @@ def run_guarded(*, phase: str, arm: str, main: Any) -> int:
 
     code = k740.run_guarded(phase=phase, arm=arm, main=wrapped)
     return code if outcome["code"] is None else int(outcome["code"])
+
+
+def upstream_hash(*, names: tuple[str, ...]) -> str:
+    """Return the SHA-256 of named scripts of this folder, for the stamps of the upstream inputs."""
+    digest = hashlib.sha256()
+    for name in names:
+        digest.update(name.encode())
+        digest.update((CODE_DIR / name).read_bytes())
+    return digest.hexdigest()
+
+
+UPSTREAM_STAMPS: Final[dict[str, tuple[Path, tuple[str, ...]]]] = {
+    "admission": (k.ADMISSION_TABLE, ("e00771_common.py", "e00771_admit.py")),
+    "summaries": (
+        k.SUMMARIES / "STAMP", ("e00771_common.py", "e00771_admit.py", "e00771_summaries.py"),
+    ),
+}  # fmt: skip
+"""The inputs that no per-file stamp covers: the admission table and the ENS summaries."""
+
+
+def write_upstream_stamp(*, name: str) -> None:
+    """Record the current code hash beside an upstream input."""
+    path, names = UPSTREAM_STAMPS[name]
+    k.stamp_path(path=path).write_text(upstream_hash(names=names))
+
+
+def upstream_problems() -> list[str]:
+    """Return the upstream inputs whose stamp is missing or differs from the code now."""
+    problems = []
+    for name, (path, names) in UPSTREAM_STAMPS.items():
+        stamp = k.stamp_path(path=path)
+        if not stamp.exists() or stamp.read_text() != upstream_hash(names=names):
+            problems.append(name)
+    return problems
 
 
 def gpu_hours(*, log: Path) -> float:

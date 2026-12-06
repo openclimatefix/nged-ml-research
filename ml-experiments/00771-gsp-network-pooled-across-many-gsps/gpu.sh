@@ -41,10 +41,14 @@ gate=$?
 [ $gate -ne 0 ] && exit 3
 if [ "$DEVICE" = "gpu" ]; then
   used=$(env E771_ROOT="$ROOT" E00740_ROOT="$ROOT" "$PY" "$D/e00771_control.py" gpu-hours "$ROOT/logs/phase_times.tsv")
-  if awk -v u="$used" -v s="$GPU_STOP_H" 'BEGIN { exit !(u > s) }'; then
-    echo "GPU total $used h is over $GPU_STOP_H h; $PHASE not started" >&2
+  if awk -v u="$used" -v s="$GPU_STOP_H" 'BEGIN { exit !(u >= s) }'; then
+    echo "GPU total $used h has reached $GPU_STOP_H h; $PHASE not started" >&2
     exit 4
   fi
+  # The phase may run only for the hours that are left; `timeout` kills it at the line, and the
+  # time log below counts the killed phase's hours.
+  LIMIT=$(awk -v u="$used" -v s="$GPU_STOP_H" 'BEGIN { printf "%d", (s - u) * 3600 }')
+  LIMIT_CMD=(timeout --signal=TERM "$LIMIT")
   free=$(nvidia-smi -i "${CUDA_VISIBLE_DEVICES:-0}" --query-gpu=memory.free --format=csv,noheader,nounits | head -1)
   case "$free" in
     ''|*[!0-9]*) echo "nvidia-smi gave no numeric free memory; $PHASE not started" >&2; exit 75 ;;
@@ -56,11 +60,12 @@ if [ "$DEVICE" = "gpu" ]; then
   VISIBLE="${CUDA_VISIBLE_DEVICES:-0}"
 else
   VISIBLE=""
+  LIMIT_CMD=()
 fi
 mkdir -p "$ROOT/logs"
 start=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 systemd-run --user --scope -q -p MemoryMax="${MEM_CAP:-32G}" -p MemorySwapMax=0 \
-  -p OOMPolicy=continue taskset -c "${TASKSET_CORES:-16-23}" env OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 \
+  -p OOMPolicy=continue "${LIMIT_CMD[@]}" taskset -c "${TASKSET_CORES:-16-23}" env OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 \
   OPENBLAS_NUM_THREADS=1 POLARS_MAX_THREADS=1 CUDA_VISIBLE_DEVICES="$VISIBLE" \
   PYTHONPATH="$PYTHONPATH" E771_ROOT="$ROOT" E00740_ROOT="$ROOT" E00669_HIDE=0 \
   DATA_PATH_INTERNAL="$DATA_PATH_INTERNAL" MLFLOW_DISABLE_AGENT_HINT=1 \
@@ -72,6 +77,9 @@ printf '%s\t%s\t%s\t%s\t%s\n' "$PHASE" "$DEVICE" "$start" "$end" "$code" >> "$RO
 case $code in
   0) exit 0 ;;
   3|4|5|6) exit $code ;;
+  124)
+    echo "$PHASE reached the GPU stop line of $GPU_STOP_H h and was stopped" >&2
+    exit 4 ;;
   *)
     ARM=$(printf '%s\n' "$@" | grep -A1 -x -- --arm | tail -1)
     env E771_ROOT="$ROOT" E00740_ROOT="$ROOT" "$PY" "$D/e00771_control.py" \

@@ -191,6 +191,11 @@ def require_inputs(*, sites: tuple[str, ...]) -> None:
     if missing:
         msg = f"{len(missing)} inputs missing, first {missing[:3]}"
         raise mine.ControlMissingError(msg)
+    built = [p for p in wanted if p.parent.name in {"summary", "trailing437_nodes"}]
+    stale = [str(p) for p in built if not k.stamp_matches(path=p, group="inputs")]
+    if stale or mine.upstream_problems():
+        msg = f"inputs written under other code: {stale[:3]} {mine.upstream_problems()}"
+        raise mine.GateFailedError(msg)
 
 
 def link_test_rows(*, root: Path) -> None:
@@ -307,7 +312,7 @@ def patch_demand_frames(*, e: Any, root: Path) -> None:
             origins = pl.read_parquet(summary, columns=["power_fcst_init_time"])[
                 "power_fcst_init_time"
             ].unique()
-            wrong = [o for o in origins.to_list() if o != run.replace(hour=9, tzinfo=None)]
+            wrong = [o for o in origins.to_list() if o != run.replace(hour=9, tzinfo=UTC)]
             if wrong:
                 msg = f"{summary}: origins {wrong} are not 09:00 UTC of the run's day"
                 raise k740.IsolationError(msg)

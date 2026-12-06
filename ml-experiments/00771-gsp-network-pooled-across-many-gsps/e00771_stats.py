@@ -7,7 +7,9 @@ forecasts, and the delete-one-seed jackknife variance. The arms share no fitted 
 are not paired and each arm's jackknife variance is added (`independent`). A Student t interval on
 `blocks - 1` degrees of freedom is returned beside it as a sensitivity reading and decides nothing.
 
-The module imports nothing from experiment 740's closure.
+The module imports nothing from experiment 740's closure. The bootstrap is experiment 751's
+(whole month blocks of per-row sums, 20,000 resamples), because `studies.bootstrap` resamples rows
+of one loss frame and cannot add the independent seed jackknife of two arms that share no stage.
 """
 
 import math
@@ -34,7 +36,9 @@ SERIES_27: Final[int] = 27
 Verdict = Literal["supported", "refuted", "partly supported", "small gain", "inconclusive"]
 
 
-def arm_blocks(*, blocks: pl.DataFrame, arm: str, series: int, seeds: list[int]) -> ArmBlocks:
+def arm_blocks(
+    *, blocks: pl.DataFrame, arm: str, series: int, seeds: list[int], folds: tuple[str, ...]
+) -> ArmBlocks:
     """Return one arm's per-month sums of the CRPS for one series, from the scorer's block table.
 
     Args:
@@ -42,18 +46,22 @@ def arm_blocks(*, blocks: pl.DataFrame, arm: str, series: int, seeds: list[int])
         arm: The arm.
         series: The series (`time_series_id`).
         seeds: The seeds, in the order of the rows of `leave_out` and `single`.
+        folds: The folds the blocks must be, exactly (the 20 development folds).
 
     Returns:
         The arm's `ArmBlocks`, with one block per fold month.
 
     Raises:
-        ValueError: If a month lacks a variant of the arm.
+        ValueError: If the blocks are not exactly `folds`, or a month lacks a variant.
     """
     base = blocks.filter(pl.col("arm") == arm, pl.col("time_series_id") == series)
     per = base.group_by("month", "variant").agg(
         pl.col("n").sum().alias("n"), pl.col("crps_sum").sum().alias("crps")
     )
     months = sorted(per["month"].unique().to_list())
+    if months != sorted(folds):
+        msg = f"arm {arm} series {series}: blocks {months} are not the folds {sorted(folds)}"
+        raise ValueError(msg)
 
     def column(variant: str) -> np.ndarray:
         frame = per.filter(pl.col("variant") == variant).sort("month")
@@ -100,7 +108,9 @@ def contrast(
     }  # fmt: skip
 
 
-def counted_contrasts(*, blocks: pl.DataFrame, seeds: list[int]) -> dict[str, dict[str, Any]]:
+def counted_contrasts(
+    *, blocks: pl.DataFrame, seeds: list[int], folds: tuple[str, ...]
+) -> dict[str, dict[str, Any]]:
     """Return C1 to C4: PA minus O2 and PN minus O2, at series 28 and at series 27."""
     plan = {
         "C1": ("PA", SERIES_28), "C2": ("PA", SERIES_27),
@@ -108,20 +118,39 @@ def counted_contrasts(*, blocks: pl.DataFrame, seeds: list[int]) -> dict[str, di
     }  # fmt: skip
     out = {}
     for name, (arm, series) in plan.items():
-        a = arm_blocks(blocks=blocks, arm=arm, series=series, seeds=seeds)
-        b = arm_blocks(blocks=blocks, arm="O2", series=series, seeds=seeds)
+        a = arm_blocks(blocks=blocks, arm=arm, series=series, seeds=seeds, folds=folds)
+        b = arm_blocks(blocks=blocks, arm="O2", series=series, seeds=seeds, folds=folds)
         out[name] = contrast(a=a, b=b)
     return out
 
 
-def verdict(*, c1: dict[str, Any], c2: dict[str, Any]) -> Verdict:
+STOP_RULES: Final[tuple[str, ...]] = (
+    "hidden_power_gate_passed", "origin_test_passed", "climatology_stop_clear",
+)  # fmt: skip
+"""The checks that must all hold before a verdict is issued."""
+
+
+class StopRuleError(RuntimeError):
+    """A stop rule did not hold or was not reported, so no verdict may be issued."""
+
+
+def verdict(*, c1: dict[str, Any], c2: dict[str, Any], stops: dict[str, bool]) -> Verdict:
     """Return the verdict, read in the order of the plan's decision rule.
 
     Supported: C1 and C2 both have upper bounds below 0 and points at or below `PORT_THRESHOLD`.
     Refuted: C1 or C2 has a lower bound above 0. Partly supported: one of C1 and C2 meets the
     supported condition and the other has an interval containing 0. Small gain: C1 and C2 have
     upper bounds below 0 and a point above `PORT_THRESHOLD`. Otherwise inconclusive.
+
+    Raises:
+        StopRuleError: If a rule of `STOP_RULES` is missing from `stops` or is not true: the
+            hidden-power gate, the origin-time test, or the climatology stop (an arm worse than
+            climatology) leaves the experiment without a verdict.
     """
+    failed = [rule for rule in STOP_RULES if stops.get(rule) is not True]
+    if failed:
+        msg = f"no verdict: stop rules not met or not reported: {failed}"
+        raise StopRuleError(msg)
 
     def meets(c: dict[str, Any]) -> bool:
         return bool(c["upper"] < 0 and c["point"] <= PORT_THRESHOLD)
@@ -151,6 +180,14 @@ def dose_response(*, points: dict[str, dict[str, float]]) -> dict[str, bool]:
         series: bool(min(0.0, p["PA"]) <= p["PN"] <= max(0.0, p["PA"]))
         for series, p in points.items()
     }
+
+
+def dose_response_holds(*, points: dict[str, dict[str, float]]) -> bool:
+    """Return True when "PN lies between O2 and PA" holds at both series (28 and 27)."""
+    if set(points) != {"28", "27"}:
+        msg = f"the dose-response check needs series 28 and 27, not {sorted(points)}"
+        raise ValueError(msg)
+    return all(dose_response(points=points).values())
 
 
 def port_after_sealed(*, development: Verdict, sealed_points: dict[int, float]) -> bool | None:
