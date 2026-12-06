@@ -286,6 +286,18 @@ Mean CRPS at series 28 over the development folds: arm R 10.93, M0 10.98, M0f 10
 origin whose history window touches a series-28 gap day, gives the same row. The sealed block is not
 yet scored. Its sign alone may veto a row-3 verdict, so with row 6 it changes nothing.
 
+## Sealed block
+
+**The sealed block (origins 2026-07 and 2026-08) was scored once, after the development verdict, and
+it vetoes nothing.** Its point estimates are signs only, in points of effective capacity:
+
+- N1, M1 minus M1P: +0.014 at series 28, -0.078 at series 27.
+- N2, M1 minus MH: -0.029 at series 28, +0.087 at series 27.
+- N3, M0f minus arm R: +0.075 at series 28, -0.516 at series 27.
+
+The development verdict is row 6, so a veto of a supported reading does not apply, and the verdict
+stays inconclusive.
+
 ## Method, Checks, and Files
 
 To be written with the results.
