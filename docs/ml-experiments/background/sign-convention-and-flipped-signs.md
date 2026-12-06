@@ -44,12 +44,20 @@ covered by [reverse flow at the signed-MW Primaries](reverse-flow-at-signed-mw-p
 - **Retraining the lag-enabled neural network on the right sign of series 28 gave no change in
   forecast skill that a one-year backtest could detect.** Over the 12 monthly refits, the continuous
   ranked probability score (CRPS) of the neural network trained on the right sign minus that of the
-  neural network trained on the wrong sign was -0.064 points of capacity at series 28 (97.5% interval
-  -0.450 to +0.320) and +0.026 at series 27 (-0.365 to +0.347), and the two seeds disagreed in sign
-  at series 28. The one-year backtest's scores for the two grid supply points (experiment 669) are
-  therefore not shown to be wrong ([experiment
+  neural network trained on the wrong sign was -0.064 points of capacity at series 28 (97.5%
+  interval -0.450 to +0.320) and +0.026 at series 27 (-0.365 to +0.347), and the two seeds disagreed
+  in sign at series 28. The one-year backtest's scores for the two grid supply points (experiment
+  669) are therefore not shown to be wrong ([experiment
   740](../00740-gsp-retrain-after-series-28-sign-repair/result.md)) (exp 740; 2 grid supply points,
   12 monthly refits, 2 seeds; provisional).
+- **Do not gate series 28's sign on every fold's scored mean being positive.** The mean of the
+  corrected series' scored rows runs from -17.0 to +24.1 points of capacity across the 20
+  development folds of 2024-11 to 2026-06, and some months, 2025-11 and 2025-12 among them, are
+  negative on a correct sign. Gate on the mean of each 730-day training window (positive in all 25
+  folds), the pooled mean of the scored rows (about +2.1 points; a flipped sign gives about -2), and
+  a per-fold floor of -20 points ([experiment
+  760](../00760-gsp-extended-folds-arm-r-family/result.md)) (exp 760; series 28, 25 folds;
+  provisional).
 - **Re-read any earlier result that used series 28's sign.** These results were computed on the
   flipped history. The list comes from a search of every write-up for Bicker Fen, D1, series 28,
   "grid supply point", and "GSP", with each match read in context, so a write-up that refers to
@@ -175,4 +183,4 @@ covered by [reverse flow at the signed-MW Primaries](reverse-flow-at-signed-mw-p
   joins its new feed, so check the half-hours either side of any such join (exp 739; series 28;
   provisional).
 
-Last checked against experiment 740.
+Last checked against experiment 760.

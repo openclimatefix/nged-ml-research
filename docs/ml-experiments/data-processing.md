@@ -60,13 +60,13 @@ Primaries from April to September, and [experiment
 skill at the 8 MVA-only Primaries from its skill at the 8 MW Primaries (inconclusive). [Experiment
 110](00110-differentiable-physics-5-embedded-generation-and-capacity/result.md) fitted a power
 factor to only 2 of the 8 MVA-only Primaries (and recovered one of them, D12), because the other 6
-have almost no reverse flow in
-their training rows. It held the power factor at 0.97 at those 6, and modelling the meter as
-apparent power scored 0.13 points of capacity better than reading it as real power. [Experiment
-204](00204-dp-bsp-full-bottom-up-with-signed-mva-children/result.md) summed the apparent-power children
-of two bulk supply points into the bulk supply point's reading: reading the magnitude as signed power
-or converting it with a fitted sign scored within 0.03 points at one bulk supply point and 0.02 to
-0.03 points better with the sign at the other, where Stickney (D12) has reverse flow. Provisional.
+have almost no reverse flow in their training rows. It held the power factor at 0.97 at those 6, and
+modelling the meter as apparent power scored 0.13 points of capacity better than reading it as real
+power. [Experiment 204](00204-dp-bsp-full-bottom-up-with-signed-mva-children/result.md) summed the
+apparent-power children of two bulk supply points into the bulk supply point's reading: reading the
+magnitude as signed power or converting it with a fitted sign scored within 0.03 points at one bulk
+supply point and 0.02 to 0.03 points better with the sign at the other, where Stickney (D12) has
+reverse flow. Provisional.
 
 **Read series 28 (Bicker Fen 132kV, a grid supply point) as stored, because the stored tables carry
 its sign repair (experiments; high confidence).** NGED's history of series 28 before the half-hour
@@ -109,6 +109,17 @@ could detect (experiment 740; provisional).** The one-year backtest's scores for
 (experiment 669) are therefore not shown to be wrong. Evidence: [experiment
 740](00740-gsp-retrain-after-series-28-sign-repair/result.md), which retrained on both signs.
 
+**Do not require series 28's scored mean to be positive in every fold; gate on the training windows,
+the pooled mean, and a floor (provisional).** *Applies to: experiments.* The mean of the scored rows
+of series 28, after the sign correction, runs from -17.0 to +24.1 points of capacity across the 20
+development folds of 2024-11 to 2026-06, and the monthly means of the readings reach -20.6 points
+(2026-04), because some months, 2025-11 and 2025-12 among them, legitimately run negative. A
+per-fold positive-mean gate failed fold 2025-05 at -7.4 points on a correct sign. Check instead that
+every 730-day training-window mean is positive (+1.9 to +7.1 points in all 25 folds), that the
+pooled mean of the scored rows is positive (about +2.1 points; a flipped sign gives about -2), and
+that no fold's scored mean is below -20 points. Evidence: [experiment
+760](00760-gsp-extended-folds-arm-r-family/result.md), series 28, 25 folds. Confidence: medium.
+
 **Read power through the cleaned table, and read the raw table only when the question is about
 availability.** The cleaned table holds only unflagged rows
 (`nged_data.storage.scan_cleaned_power`). Applies to experiments and production. Evidence: the
@@ -121,11 +132,11 @@ page](https://openclimatefix.github.io/nged-substation-forecast/roadmap/data-cle
 rewritten (experiments; provisional).** Between 2026-11-10 and 2026-11-25 the cleaned table gained
 the flag `initial_analogue_noise` on D15 and D18 before 2025-05-07 and 2025-03-30. A score of the
 same forecast then covers 24,060 fewer half-hours of the backtest year (D15 and D18, 2025-12 to
-2026-03) and reads 7.3646 instead of 7.3946 for arm 9a. Evidence:
-[experiment 731](00731-step-5-recency-and-injection-ablations-monthly-refits/result.md), which scored
-arm 9a, its replay, and every variant with one scorer. The old table version no longer exists, so
-the cause is inferred from the first unflagged dates. The evidence covers the 16 Primaries of the
-2025-11 to 2026-10 backtest.
+2026-03) and reads 7.3646 instead of 7.3946 for arm 9a. Evidence: [experiment
+731](00731-step-5-recency-and-injection-ablations-monthly-refits/result.md), which scored arm 9a,
+its replay, and every variant with one scorer. The old table version no longer exists, so the cause
+is inferred from the first unflagged dates. The evidence covers the 16 Primaries of the 2025-11 to
+2026-10 backtest.
 
 **Count a series' history from its first unflagged row, which is later than its first row of any
 kind (high confidence).** D9 starts in 2023-04 and its first unflagged row is in 2023-08. Only five
@@ -156,9 +167,9 @@ with 0.
 provisional).** In the stored solar forecasts of experiment 430, 11.3% of the daylight rows (those
 whose stored median is above zero) have a stored q95 above 100% of capacity, and 2.3% of the
 readings exceed 100%. Clipping the quantiles at 100 raised the q95 exceedance from 6.1% to 7.4%
-across the 6 solar farms. Applies to experiments and to any client that rebuilds scenarios. Evidence:
-[experiment 628](00628-quantile-form-client-side-scenario-rehydration/result.md), 44 forecast runs
-of 2025-09 to 2026-06, from `e00628_clip_check.py`. Clip solar at 0 only.
+across the 6 solar farms. Applies to experiments and to any client that rebuilds scenarios.
+Evidence: [experiment 628](00628-quantile-form-client-side-scenario-rehydration/result.md), 44
+forecast runs of 2025-09 to 2026-06, from `e00628_clip_check.py`. Clip solar at 0 only.
 
 **Extend each cached input to the end of the window before scoring on it (high confidence for the
 dates).** A cached input is a file built from the stored tables, which a candidate trains and scores
@@ -205,14 +216,15 @@ early months are often flagged. The blue kept months are read from the cleaned t
 the dropped months look less different from the kept months, which fits their medium confidence.
 
 **An uncut start hurts a model without recent power far more than a model with it (high confidence
-for D18).** In [experiment 102](00102-simp1-simplifying-the-bg2-best-guess-before-production/result.md),
-D18's training rows began with a late start at zero output. A weekly-refitted XGBoost model without the
-three recent-power inputs forecast 20% of capacity in December 2025 against an actual of 75%, and its
+for D18).** In [experiment
+102](00102-simp1-simplifying-the-bg2-best-guess-before-production/result.md), D18's training rows
+began with a late start at zero output. A weekly-refitted XGBoost model without the three
+recent-power inputs forecast 20% of capacity in December 2025 against an actual of 75%, and its
 score at D18 was 5.7 points of capacity worse than the same model with the inputs. With the start
-cut (training from a later date), the difference at D18 fell to -0.03 points. The cost of
-removing the inputs across the 16 Primaries fell from 0.710 to 0.361 points. Applies to experiments,
-and to any comparison of a model with and without recent power. A comparison that cuts the start for
-one arm must cut it for every arm.
+cut (training from a later date), the difference at D18 fell to -0.03 points. The cost of removing
+the inputs across the 16 Primaries fell from 0.710 to 0.361 points. Applies to experiments, and to
+any comparison of a model with and without recent power. A comparison that cuts the start for one
+arm must cut it for every arm.
 
 **Train D15 and D18 only on rows from 2025-03-01 on (medium confidence, provisional).** On the
 monthly XGBoost demand model, this cut lowered the days 1 to 10 CRPS by 1.3% at D15 and 1.2% at D18
@@ -278,12 +290,11 @@ transfers at one Primary substation.
 
 **The list of `substation_zero` half-hours in the backtest's ground-truth file starts on 2025-11-01,
 so an earlier winter cannot drop them (provisional; low confidence).** The file
-`ground_truth_primaries.parquet` of the backtest folder holds 23 distinct flagged half-hours, between
-2025-11-10 and 2026-03-05, and no row before 2025-11-01. A score of an earlier winter therefore
-cannot drop the half-hours that the rule flags. A score of winter 2024-25 on the same cleaned power
-counts 0 dropped half-hours. Whether that winter holds any `substation_zero` reading was not
-checked. Applies to experiments that score a replicate winter.
-Evidence: [experiment
+`ground_truth_primaries.parquet` of the backtest folder holds 23 distinct flagged half-hours,
+between 2025-11-10 and 2026-03-05, and no row before 2025-11-01. A score of an earlier winter
+therefore cannot drop the half-hours that the rule flags. A score of winter 2024-25 on the same
+cleaned power counts 0 dropped half-hours. Whether that winter holds any `substation_zero` reading
+was not checked. Applies to experiments that score a replicate winter. Evidence: [experiment
 752](00752-temperature-history-features-for-primary-demand-in-cold-snaps/result.md), the replicate
 refits 2024-12 to 2025-03.
 
@@ -299,6 +310,23 @@ cleaned power table's Delta version and a hash of its dropped rows in `inputs.sh
 it did not explain this drop. Evidence: [experiment
 699](00699-injection-in-every-training-stage-of-the-candidate-demand-network/result.md).
 Confidence: low, from one run.
+
+**Count the readings that cleaning drops against the file of flagged half-hours, and not against
+the cleaned input (provisional).** *Applies to: experiments.* A scorer that counts the half-hours
+with a raw reading in the cleaned input and no cleaned truth prints 0, because the flagged
+half-hours are already absent from the cleaned input. In experiment 760 the printed count was 0 at
+every fold, while `substation_zero` flags 855 half-hours of series 28 (121 in 2025-01, 92 in
+2025-04, 246 in 2025-08, and 396 in 2025-09) and 1 of series 27 from 2024-01-01. The score was
+unaffected. Evidence: [experiment 760](00760-gsp-extended-folds-arm-r-family/result.md). Confidence:
+high for the counts, from one audit.
+
+**Expect missing days in series 28's cleaned power in 2025-08 and 2025-09 (provisional).**
+*Applies to: experiments.* The cleaned table has no row at all for 393 half-hours in 2025-08 and
+441 in 2025-09, 21 whole days from 2025-08-20, beyond the flagged half-hours. The scored rows at
+series 28 fall to 7,208 in 2025-08 and 13,120 in 2025-09, against about 20,000 in a full month.
+Series 27 was not checked. Evidence: [experiment
+760](00760-gsp-extended-folds-arm-r-family/result.md), the audit of the scored row counts.
+Confidence: high for series 28.
 
 **Treat an isolated zero reading between readings of 43 to 59% of effective capacity as missing
 (provisional; low confidence).** The cached power readings hold 6 half-hours of exactly 0.0 MW at
@@ -331,22 +359,22 @@ experiments; provisional.
 adding a calendar average of the engine back at forecast time (low confidence, provisional).** In
 experiment 695, the CRPS (continuous ranked probability score, smaller is better) of the cleaned arm
 minus the raw arm's was +0.117 points of capacity, with a 98.3% interval from -0.070 to +0.412 that
-includes zero. A post hoc interval that averages the seeds first is +0.036 to +0.245. That
-reading is over all rows, and is suggestive because it bootstraps only 8 months. The pair is not
-worth porting for D8. A point of capacity is one percentage point of D8's effective capacity of
-10.379 MVA. Applies to experiments on D8's forecast. Evidence:
-[experiment 695](00695-gas-engine-state-tracker-part-2-cleaned-target-and-climatology-add-back/result.md),
-D8 only, 8 monthly refits from 2025-11 to 2026-06.
+includes zero. A post hoc interval that averages the seeds first is +0.036 to +0.245. That reading
+is over all rows, and is suggestive because it bootstraps only 8 months. The pair is not worth
+porting for D8. A point of capacity is one percentage point of D8's effective capacity of 10.379
+MVA. Applies to experiments on D8's forecast. Evidence: [experiment
+695](00695-gas-engine-state-tracker-part-2-cleaned-target-and-climatology-add-back/result.md), D8
+only, 8 monthly refits from 2025-11 to 2026-06.
 
 **Score every arm of a comparison against one read of the cleaned-power table, and check a stored
 forecast on the rows that its own experiment scored (medium confidence, provisional).** The
 production pipeline rewrites the cleaned-power table every 6 hours. The table now drops D15's
 readings before 2025-05-07 and D18's before 2025-03-30, with the drop reason
-`initial_analogue_noise`, and experiment 677's scoring still held those readings.
-The climatology of D15 and D18 then has no history for some calendar months: 4,704 rows of D18 in
-the origin month 2025-11 and 5,244 rows of D15 and D18 in 2026-01 that experiment 677 scored have
-no climatology on the current table. Applies to experiments. Evidence:
-[experiment 702](00702-per-substation-versus-global-training-of-the-modular-demand-network/result.md).
+`initial_analogue_noise`, and experiment 677's scoring still held those readings. The climatology of
+D15 and D18 then has no history for some calendar months: 4,704 rows of D18 in the origin month
+2025-11 and 5,244 rows of D15 and D18 in 2026-01 that experiment 677 scored have no climatology on
+the current table. Applies to experiments. Evidence: [experiment
+702](00702-per-substation-versus-global-training-of-the-modular-demand-network/result.md).
 
 ## Fixed windows
 
@@ -508,12 +536,13 @@ the loss.
 
 **Give a capacity increment only to a season-year with enough training rows (provisional).** A fit
 whose cut is 2024-07-01 includes the half-hour that ends exactly at the cut, which belongs to
-season-year 2024, so that season-year has only 2 rows at D5. A free capacity increment for those 2 rows
-reached -56 points in an unconstrained fit. The N5 scripts drop any season-year with fewer than 1,000
-training rows from the capacity columns, so the rows count towards the previous season-year's
-capacity ([experiment 113](00113-differentiable-physics-n5-convex-identification-at-realistic-noise/result.md)).
-Applies to experiments that fit the convex model's capacity. Evidence: D5 at the 2024-07-01 cut.
-Confidence: high.
+season-year 2024, so that season-year has only 2 rows at D5. A free capacity increment for those 2
+rows reached -56 points in an unconstrained fit. The N5 scripts drop any season-year with fewer than
+1,000 training rows from the capacity columns, so the rows count towards the previous season-year's
+capacity ([experiment
+113](00113-differentiable-physics-n5-convex-identification-at-realistic-noise/result.md)). Applies
+to experiments that fit the convex model's capacity. Evidence: D5 at the 2024-07-01 cut. Confidence:
+high.
 
 ## Timestamps and availability
 
@@ -526,10 +555,10 @@ retrospective.
 
 **Do not score a fold whose forecast windows run past 2026-10-31 on ERA5 weather (provisional).**
 *Applies to: experiments.* The stored ERA5 table ends on 2026-10-31, so history rows and target
-weather at later dates are missing. [Experiment 756](00756-gsp-msa-level-following-arms-part-1/result.md)
-dropped its 2026-10 fold for this reason. The evidence is the stored table at the time of the
-experiment. The confidence is high, and the entry is provisional until the experiment has had its
-reviews.
+weather at later dates are missing. [Experiment
+756](00756-gsp-msa-level-following-arms-part-1/result.md) dropped its 2026-10 fold for this reason.
+The evidence is the stored table at the time of the experiment. The confidence is high, and the
+entry is provisional until the experiment has had its reviews.
 
 **Treat an ECMWF ensemble run as usable 9 hours after its `init_time`, and derive
 `power_fcst_init_time` from the run.** The constant `NWP_PUBLICATION_DELAY_HOURS` in
@@ -567,19 +596,19 @@ Applies to experiments and production. Scope: all power series, 2019 to 2026. Th
 the metered solar farms lie within one 25 km area, the side after the fix has under 50 clear days,
 and the only known-answer check is the 30-minute sign test.
 
-**Assume a power reading reaches the forecast 3.5 hours after the half-hour it covers, and treat
-the number as an assumption.** The recent-level filter of [experiment
+**Assume a power reading reaches the forecast 3.5 hours after the half-hour it covers, and treat the
+number as an assumption.** The recent-level filter of [experiment
 106](00106-differentiable-physics-4-all-years-drift-and-recent-level/result.md) sees only the
 residuals whose half-hour ended at least 3.5 hours before the 09:00 UTC initialisation, the delay
 that experiments 87 and 104 use for lagged power (3 hours plus the half-hour a reading covers). No
-experiment has measured the delay of the live telemetry. Readings 0 hours old instead of 3.5
-lowered the score by 0.035 points (95% interval -0.060 to -0.016). Readings 9 hours old raised it by
-0.026 (0.000 to 0.046), and readings 24 hours old raised it by 0.099 (0.059 to 0.142), on five
-Primaries in the scored year. [Experiment
+experiment has measured the delay of the live telemetry. Readings 0 hours old instead of 3.5 lowered
+the score by 0.035 points (95% interval -0.060 to -0.016). Readings 9 hours old raised it by 0.026
+(0.000 to 0.046), and readings 24 hours old raised it by 0.099 (0.059 to 0.142), on five Primaries
+in the scored year. [Experiment
 115](00115-differentiable-physics-w1-diurnal-shape-state-on-ens/result.md) repeated the sweep on
 ensemble weather at day D+1 (scored year, five Primaries, difference of mean scores without an
-interval): readings 0 hours old lowered the score by 0.016 points, readings 24 hours old raised it by
-0.088, and readings 33 hours old raised it by 0.120. Applies to experiments and production.
+interval): readings 0 hours old lowered the score by 0.016 points, readings 24 hours old raised it
+by 0.088, and readings 33 hours old raised it by 0.120. Applies to experiments and production.
 Provisional: the delay was not measured on live telemetry. Confidence: low for the delay, medium for
 the size of its effect.
 
@@ -609,23 +638,24 @@ to production. Evidence: [experiment
 205](00205-dp-gamk-gap-robustness-coast-or-frozen-gam/result.md), at five Primary substations (up
 to 56 injected gaps each, made by hiding readings in clean data).
 
-**Move every power-derived stamp to the start of its half-hour before joining a price or converting to
-local time (provisional, high confidence).** A power stamp marks the end of the half-hour, and the
-Elexon system price stamp marks the start. A join on equal stamps pairs each power reading with the
-following half-hour's price. Applies to experiments that join power to a price, and to production.
-Evidence: [experiment 697](00697-gas-engine-state-tracker-part-4-running-patterns/result.md). Its
-audit reproduces the shares of half-hours in each fifth of the system price that [experiment
+**Move every power-derived stamp to the start of its half-hour before joining a price or converting
+to local time (provisional, high confidence).** A power stamp marks the end of the half-hour, and
+the Elexon system price stamp marks the start. A join on equal stamps pairs each power reading with
+the following half-hour's price. Applies to experiments that join power to a price, and to
+production. Evidence: [experiment
+697](00697-gas-engine-state-tracker-part-4-running-patterns/result.md). Its audit reproduces the
+shares of half-hours in each fifth of the system price that [experiment
 194](00194-ps1-ps5-generator-visibility-d8-analogue-break-and-price-following-census/result.md)
-reports (0.089 to 0.259) only with the end-stamp join. With the start-stamp join the shares are 0.057
-to 0.281. The check used one engine record of 44 days.
+reports (0.089 to 0.259) only with the end-stamp join. With the start-stamp join the shares are
+0.057 to 0.281. The check used one engine record of 44 days.
 
 **Use the Elexon Market Index Data from the APX provider (`APXMIDP`) as the within-day price, and
 never call it the day-ahead price (provisional, medium confidence).** The N2EX provider returns 0.00
 in 2023. Treat the 20 half-hours of the APX index that carry price 0 with volume 0 as missing.
 NESO's stored day-ahead price is the N2EX hourly price, and the two series differ by a median
 absolute difference of 7.42 pounds per MWh over 14,540 overlapping half-hours. Applies to
-experiments. Evidence: [experiment 697](00697-gas-engine-state-tracker-part-4-running-patterns/result.md)
-(2023-06 to 2026-06).
+experiments. Evidence: [experiment
+697](00697-gas-engine-state-tracker-part-4-running-patterns/result.md) (2023-06 to 2026-06).
 
 **Leave a gap in an open signal as a gap, and never fill it (provisional).** Experiment 697
 downloaded Elexon's indicated imbalance forecast (one vintage a day, 41,028 rows, from 2023-06),
@@ -676,6 +706,23 @@ correlated 0.995 to 0.999 with that cell 16 to 26 km away, on every lead day ([e
 749](00749-gsp-weather-over-the-served-area/result.md)). The evidence is the two GSPs, 2025-11 to
 2026-06. The confidence is medium, and the entry is provisional
 until the experiment has had its reviews.
+
+**Keep experiment 633's gap at 2025-07-01 in the grid supply point training matrices, or fill it
+for every arm (provisional).** *Applies to: experiments.* Experiment 633's stored training rows
+hold no row with an origin before 2025-07-01 and a valid time after it (5,055 rows at D1 and 5,042
+at D6 are missing). Arm R in experiments 750 and 751 trained without them, so experiment 760 kept
+the gap to reproduce experiment 750 to 4.3e-5 of capacity. A comparison against those arms must
+keep the gap too. Evidence: [experiment 760](00760-gsp-extended-folds-arm-r-family/result.md).
+Confidence: high for the counts.
+
+**Check how many months of ENS a grid supply point fold's stage 2 saw before comparing a longer ENS
+history (provisional).** *Applies to: experiments.* Experiment 633's short ENS cache starts with the
+2024-04-01 run, so folds 2025-11 to 2026-03 of experiment 750 trained stages 2 and 3 on 14 to 23
+months of ENS, whereas experiment 751's long cache starts on 2020-10-15. A control with fewer months
+may exaggerate the gain of a longer history: on experiment 751's 8 months the gain was 0.160 points
+of CRPS instead of 0.342 when the control read the full 730 days. Evidence: [experiment
+760](00760-gsp-extended-folds-arm-r-family/result.md). Confidence: medium; the explanation was not
+tested by refitting experiment 751's control.
 
 **Train each model on the history of the weather product that will serve it, and do not train on the
 Centre for Environmental Data Analysis (CEDA) archive of the Met Office's UKV forecast and then
@@ -731,33 +778,31 @@ confidence is medium, and the entry is provisional until the experiment has had 
 **Upsample ECMWF ENS shortwave with production's `_resample_radiation`; never spread a window's mean
 by the sun's angle with a constant clear-sky index.** *Applies to: experiments, and to production,
 which already follows the shortwave half of the rule; the precipitation anchoring below is untested
-in production.*
-Holding the clear-sky index constant inside each 3-hour window, which is what the native value
-times the half-hour's cosine of the zenith over the window's mean cosine does, makes the half-hourly
-shortwave jump at every window edge, and a solar forecast trained on that input jumps with it.
-Interpolate the window-held inputs other than shortwave in time as well: relative humidity and
-surface pressure are instantaneous, so anchor each value at its stamp, and longwave and
+in production.* Holding the clear-sky index constant inside each 3-hour window, which is what the
+native value times the half-hour's cosine of the zenith over the window's mean cosine does, makes
+the half-hourly shortwave jump at every window edge, and a solar forecast trained on that input
+jumps with it. Interpolate the window-held inputs other than shortwave in time as well: relative
+humidity and surface pressure are instantaneous, so anchor each value at its stamp, and longwave and
 precipitation are means over the window ending at the stamp, so anchor each value at the window's
-midpoint. Production interpolates its other continuous inputs in time already, longwave by
-piecewise cubic Hermite interpolation (PCHIP) through window midpoints. Production anchors
-precipitation at the stamp, contrary to this rule. Production has dew point rather than relative
-humidity. The evidence comes from the one-year solar backtest at the six metered solar farms, at
-leads up to 144 hours ([experiment 742](00742-solar-backtest-with-interpolated-cloudiness/result.md)).
-There, the excess jump of the median forecast at the window edges (the jump across the edge minus
-the mean jump across the neighbouring half-hours) fell by 67.0%, from 3.49 to 1.15 points of
-capacity, with the upsampled shortwave alone, and by 93.5%, to 0.23 points, with the four other
-inputs interpolated too. Daylight CRPS showed no measurable change: retraining on unchanged inputs
-moved the score by +0.027 points of capacity, and retraining noise is about ±0.05 points at 95%
-confidence. The confidence is medium for the steps and low for any change in skill, and the entry
-is provisional until the experiment has had its reviews. A mean-preserving spline of the clear-sky
-index in place of `_resample_radiation`, with the four other inputs still held flat, removed 42.1%
-of the remaining excess, from 1.175 to 0.681 points of capacity, while its uncertainty range did
-not rule out a loss of up to 0.082 points of capacity in daylight CRPS ([experiment
+midpoint. Production interpolates its other continuous inputs in time already, longwave by piecewise
+cubic Hermite interpolation (PCHIP) through window midpoints. Production anchors precipitation at
+the stamp, contrary to this rule. Production has dew point rather than relative humidity. The
+evidence comes from the one-year solar backtest at the six metered solar farms, at leads up to 144
+hours ([experiment 742](00742-solar-backtest-with-interpolated-cloudiness/result.md)). There, the
+excess jump of the median forecast at the window edges (the jump across the edge minus the mean jump
+across the neighbouring half-hours) fell by 67.0%, from 3.49 to 1.15 points of capacity, with the
+upsampled shortwave alone, and by 93.5%, to 0.23 points, with the four other inputs interpolated
+too. Daylight CRPS showed no measurable change: retraining on unchanged inputs moved the score by
++0.027 points of capacity, and retraining noise is about ±0.05 points at 95% confidence. The
+confidence is medium for the steps and low for any change in skill, and the entry is provisional
+until the experiment has had its reviews. A mean-preserving spline of the clear-sky index in place
+of `_resample_radiation`, with the four other inputs still held flat, removed 42.1% of the remaining
+excess, from 1.175 to 0.681 points of capacity, while its uncertainty range did not rule out a loss
+of up to 0.082 points of capacity in daylight CRPS ([experiment
 743](00743-solar-backtest-with-mean-preserving-spline-cloudiness/result.md); verdict `not
-supported`). In these two
-experiments, interpolating the other inputs removed more of the excess than changing the shortwave
-upsampler did. Rebuilding every input with production's own methods, with the daylight rule set at
-each half-hour (arm PM30 of [experiment
+supported`). In these two experiments, interpolating the other inputs removed more of the excess
+than changing the shortwave upsampler did. Rebuilding every input with production's own methods,
+with the daylight rule set at each half-hour (arm PM30 of [experiment
 745](00745-ens-interpolation-fast-path-for-shipping-models/result.md)), left the daylight CRPS
 unchanged, -0.0110 [-0.0254, +0.0025] points of capacity against experiment 666's inputs, and cut
 the root-mean-square edge step at the 3-hourly stamps from 3.6 to 6.5 down to +0.54 at q05 and +1.08
@@ -859,38 +904,38 @@ alone (95% interval 0.015 to 0.091). Evidence: [experiment
 **Drop the rows in `mask.parquet` of experiment 210 before training or scoring on the three metered
 wind farms, and do not expect ERA5 wind speed alone to find idle rows (provisional, medium
 confidence).** *Applies to: experiments.* The idle floor is a set of near-zero readings with
-repeated values (W1 and W3 in MVA) or small negative readings (W2 in MW, down to -0.071 MW). At
-ERA5 100 m wind of 5 to 8 m/s, 11% to 50% of half-hours are in the idle band, and a wind-speed
-threshold that keeps false drops under 5% misses 51% to 69% of idle-band half-hours out of sample.
-The mask adds runs of at least 12 hours in the idle band at high ERA5 wind (suspected outages),
-which total 160 hours at W1, 428 at W2, and 2,742 at W3. W3's idle share at wind above 10 m/s is
-6.2% over all years and 1.5% from 2021, so its first 2 years differ from the later ones. Evidence:
-[experiment 210](00210-wind-idle-noise-mva-artefact/result.md), three farms, 2019-09 to 2026-09.
-The mask is built on ERA5, which arrives about 5 days late, so it is for training and evaluation
-rows and not for live use. Removing the mask's rows from training lowered the quantile score of
-both the physics core and the XGBoost model when the weather was the 51 ensemble members (by 0.075
-and 0.062 points on the kept rows, intervals excluding zero), and worsened it by under 0.015 points
-when the weather was ERA5 ([experiment 276](00276-wind-xgboost-vs-physics-gap-diagnostics/result.md),
-three farms, July 2025 to June 2026).
+repeated values (W1 and W3 in MVA) or small negative readings (W2 in MW, down to -0.071 MW). At ERA5
+100 m wind of 5 to 8 m/s, 11% to 50% of half-hours are in the idle band, and a wind-speed threshold
+that keeps false drops under 5% misses 51% to 69% of idle-band half-hours out of sample. The mask
+adds runs of at least 12 hours in the idle band at high ERA5 wind (suspected outages), which total
+160 hours at W1, 428 at W2, and 2,742 at W3. W3's idle share at wind above 10 m/s is 6.2% over all
+years and 1.5% from 2021, so its first 2 years differ from the later ones. Evidence: [experiment
+210](00210-wind-idle-noise-mva-artefact/result.md), three farms, 2019-09 to 2026-09. The mask is
+built on ERA5, which arrives about 5 days late, so it is for training and evaluation rows and not
+for live use. Removing the mask's rows from training lowered the quantile score of both the physics
+core and the XGBoost model when the weather was the 51 ensemble members (by 0.075 and 0.062 points
+on the kept rows, intervals excluding zero), and worsened it by under 0.015 points when the weather
+was ERA5 ([experiment 276](00276-wind-xgboost-vs-physics-gap-diagnostics/result.md), three farms,
+July 2025 to June 2026).
 
-**Treat the `low_wind_idle` flag of experiment 210's mask as an ERA5 wind rule, not as a finding that
-the farm was idle (provisional, medium confidence).** *Applies to: experiments.* The flag marks every
-half-hour with ERA5 100 m wind below the fitted threshold that lies outside an outage run, and it does
-not look at power. Of the 9,787 flagged half-hours in the scored year, 914 (9.3%) had power above the
-farm's idle band. To score idle half-hours as zero output, set the target to 0 only where the
-reading is also in the idle band, and drop the `outage_suspected` half-hours. Dropping the mask's rows
-raises the default's score by 0.515 points because the dropped half-hours are easy; random drops that
-match the wind-speed bin give the same rise, and random drops that match only farm, month, and hour
-give 0.12. Evidence: [experiment 432](00432-wind-cleaned-zero-rescore/result.md), three farms,
-July 2025 to June 2026.
+**Treat the `low_wind_idle` flag of experiment 210's mask as an ERA5 wind rule, not as a finding
+that the farm was idle (provisional, medium confidence).** *Applies to: experiments.* The flag marks
+every half-hour with ERA5 100 m wind below the fitted threshold that lies outside an outage run, and
+it does not look at power. Of the 9,787 flagged half-hours in the scored year, 914 (9.3%) had power
+above the farm's idle band. To score idle half-hours as zero output, set the target to 0 only where
+the reading is also in the idle band, and drop the `outage_suspected` half-hours. Dropping the
+mask's rows raises the default's score by 0.515 points because the dropped half-hours are easy;
+random drops that match the wind-speed bin give the same rise, and random drops that match only
+farm, month, and hour give 0.12. Evidence: [experiment
+432](00432-wind-cleaned-zero-rescore/result.md), three farms, July 2025 to June 2026.
 
 **Do not check a wind farm's capacity from half-hours at strong ERA5 wind alone (provisional, medium
 confidence).** *Applies to: experiments.* The half-hours with ERA5 100 m speed at least 2 m/s above
 the speed where the fitted power curve saturates hold 0.31% (W1), 1.12% (W2), and 0.18% (W3) of
 half-hours, so 28-day blocks rarely hold the 20 half-hours that a stable high quantile needs. The
-ratio of observed to expected power over every half-hour at 20% of scale or more found a loss of half
-the capacity within 60 days at 91% to 93% of start dates at all three farms, and a loss of a quarter
-at 26% to 77%. Evidence: [experiment
+ratio of observed to expected power over every half-hour at 20% of scale or more found a loss of
+half the capacity within 60 days at 91% to 93% of start dates at all three farms, and a loss of a
+quarter at 26% to 77%. Evidence: [experiment
 341](00341-wind-capacity-steps-from-strong-wind/result.md), three farms, 2019-09 to 2026-06. The
 real records show repaired episodes of 2 weeks to 3 months and no permanent step.
 
@@ -1150,18 +1195,18 @@ usable data begin in February 2025, so an origin on or before the cut does not e
 Applies to experiments. Confidence: high.
 
 **Rebuild a new substation's effective capacity from its own rows before a model pools it in points,
-and fit its solar capacity from the same rows.** A power series is divided by its effective capacity,
-the 99th percentile of its absolute power over its history, and a substation with 4 weeks of history
-has only that window to take the percentile from. In experiment 109 the whole-history capacity was
-1.29 to 2.04 times the capacity rebuilt from June 4-week windows, 1.09 to 1.66 times the one rebuilt
-from April-to-June 3-month windows, and 0.91 to 0.98 times the one rebuilt from January 4-week
-windows, so a model that pools coefficients in points sees a June substation as larger than it is.
-A vintage capacity that is fitted after the cut holds the future, so a model that reads it for a
-short window leaks it. The same applies to a pooled substation that holds only part of its window
-(D18 in experiment 109): its scale is rebuilt from the rows it holds. Applies to experiments that
-pool a substation with a short history, and to onboarding in production. Evidence: [experiment
-109](00109-differentiable-physics-n0-partially-pooled-convex-model/result.md) (scored year, six
-held-out Primaries; provisional: one experiment, gate not passed under its pre-registered
+and fit its solar capacity from the same rows.** A power series is divided by its effective
+capacity, the 99th percentile of its absolute power over its history, and a substation with 4 weeks
+of history has only that window to take the percentile from. In experiment 109 the whole-history
+capacity was 1.29 to 2.04 times the capacity rebuilt from June 4-week windows, 1.09 to 1.66 times
+the one rebuilt from April-to-June 3-month windows, and 0.91 to 0.98 times the one rebuilt from
+January 4-week windows, so a model that pools coefficients in points sees a June substation as
+larger than it is. A vintage capacity that is fitted after the cut holds the future, so a model that
+reads it for a short window leaks it. The same applies to a pooled substation that holds only part
+of its window (D18 in experiment 109): its scale is rebuilt from the rows it holds. Applies to
+experiments that pool a substation with a short history, and to onboarding in production. Evidence:
+[experiment 109](00109-differentiable-physics-n0-partially-pooled-convex-model/result.md) (scored
+year, six held-out Primaries; provisional: one experiment, gate not passed under its pre-registered
 definition). The rule is motivated by leakage. Pooling D18 on its whole-history scale instead moves
 three contrasts by 0.03 to 0.05 points.
 
@@ -1306,10 +1351,10 @@ threshold-weighted error rose 57% on half-hours outside logged switching ([exper
 of that experiment is an early version.
 
 **Count overlapping detected intervals once when summing the megawatts, and end each interval when
-the transfer ends.** Of the cases where the detector marked a transfer, 21% held two or more overlapping
-intervals, whose megawatts were added together, and the detector kept reporting megawatts for a
-median of 48 hours (90th percentile 96 hours) after a transfer ended, because it alarmed the return
-step as a new transfer of opposite sign ([experiment
+the transfer ends.** Of the cases where the detector marked a transfer, 21% held two or more
+overlapping intervals, whose megawatts were added together, and the detector kept reporting
+megawatts for a median of 48 hours (90th percentile 96 hours) after a transfer ended, because it
+alarmed the return step as a new transfer of opposite sign ([experiment
 88](00088-sw2-21-nra-forecast-recovers-normal-arrangement-during-and-after-injected-switches/result.md)).
 Applies to experiments and production.
 
@@ -1399,9 +1444,9 @@ to: experiments, and production if a stored quantile set is ever read column by 
 stored solar-farm forecasts that [experiment
 255](00255-metered-farm-node-curtailment-value/result.md) read from experiments 224 and 243, 26,344
 of 77,897 rows (34%) had quantile columns that were not in increasing order, in every forecast arm,
-so `q50` is not always the middle value of the forecast's own quantiles. Scoring the curtailment cost
-with the quantiles sorted per row moved the avoidable cost of the forecast arms by up to 3.7% and
-left every contrast's sign and 95% interval verdict unchanged ([experiment
+so `q50` is not always the middle value of the forecast's own quantiles. Scoring the curtailment
+cost with the quantiles sorted per row moved the avoidable cost of the forecast arms by up to 3.7%
+and left every contrast's sign and 95% interval verdict unchanged ([experiment
 268](00268-lsc-curtailment-metric-v2-member-wise-ens/result.md)). `studies.node_curtailment` sorts
 each row by default and counts the rows that crossed. The scope is the six trial solar farms
 (labelled A to F) in experiments 224 and 243; the confidence is high for the count and moderate for
@@ -1456,30 +1501,32 @@ until the experiment has had its reviews.
 **Average several network seed sets before scoring a small contrast.** *Applies to: experiments.*
 Experiment 201's median-correction network, retrained with 6 different seed sets, moves the pooled
 score at 0.5 to 168 hours between 2.5787 and 2.6038, so one seed set carries 0.01 to 0.02 points of
-noise ([experiment 325](00325-primary-demand-default-3-sunshine-response-refit-and-restriction/result.md)).
-Confidence: provisional, one family, one scored year.
+noise ([experiment
+325](00325-primary-demand-default-3-sunshine-response-refit-and-restriction/result.md)). Confidence:
+provisional, one family, one scored year.
 
 **Score the pooled mixture density network only on valid times from 2025-07-01.** *Applies to:
-experiments.* The stored ensemble demand frames and summaries that experiments 397 to 409 read
-begin with the scored period, so test months before 2025-07 have no inputs and a fit for them stops
-before writing a forecast ([experiment 416](00416-mdn-explicit-solar-term-better-powered-follow-up/result.md);
-the months 2025-05 and 2025-06 failed). The 12 months from 2025-07 to 2026-06 are the full set.
-Confidence: provisional, one family.
+experiments.* The stored ensemble demand frames and summaries that experiments 397 to 409 read begin
+with the scored period, so test months before 2025-07 have no inputs and a fit for them stops before
+writing a forecast ([experiment
+416](00416-mdn-explicit-solar-term-better-powered-follow-up/result.md); the months 2025-05 and
+2025-06 failed). The 12 months from 2025-07 to 2026-06 are the full set. Confidence: provisional,
+one family.
 
 **Compute a gate or threshold that needs one weather value per valid time from the shortest-lead
 forecast row, not the first row (high confidence).** *Applies to: experiments and production.* With
 recorded weather every forecast row of one valid time carries the same value, so "keep the first row
 per valid time" is harmless. With ensemble forecasts each row carries its own run's value, and the
-first row of the sorted frame is the longest-lead one (mean lead 333 hours at D5), whose irradiance is
-a blurred 6-hour mean. Experiment 417's Primary-level gate did this and shut at D8 and D12; on the
-shortest-lead row it opens at both, as with recorded weather
-([experiment 424](00424-neural-mva-export-gated-signed-ens-serving-test/result.md)). The entry is
-provisional until the experiment has had its reviews.
+first row of the sorted frame is the longest-lead one (mean lead 333 hours at D5), whose irradiance
+is a blurred 6-hour mean. Experiment 417's Primary-level gate did this and shut at D8 and D12; on
+the shortest-lead row it opens at both, as with recorded weather ([experiment
+424](00424-neural-mva-export-gated-signed-ens-serving-test/result.md)). The entry is provisional
+until the experiment has had its reviews.
 
 **Drop valid times on or after 2026-07-01 from the scored rows of experiments 470 and 483
-(provisional; high confidence).** *Applies to: experiments.* Experiment 483's cache for the
-2026-06 fold holds 2,736 rows (1.4% of the fold) with valid times on 2026-07-01 from 00:00 to 09:00,
-at leads of 39 hours or more, although the rule that keeps July 2026 for a finalist excludes every
+(provisional; high confidence).** *Applies to: experiments.* Experiment 483's cache for the 2026-06
+fold holds 2,736 rows (1.4% of the fold) with valid times on 2026-07-01 from 00:00 to 09:00, at
+leads of 39 hours or more, although the rule that keeps July 2026 for a finalist excludes every
 scored valid time from that date. Experiment 500 drops them from every arm and its raw scores differ
 from experiment 483's in the third decimal place
 ([experiment 500](00500-rolling-conformal-recalibration-of-the-demand-tails/result.md)). The entry is
