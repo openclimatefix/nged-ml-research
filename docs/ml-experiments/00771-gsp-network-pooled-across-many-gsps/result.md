@@ -164,10 +164,10 @@ for PA and PN, and positive (pooling worse) at Walpole for both. A port needs th
 minus O2 to be negative at both series, and it is positive at Walpole, so the block vetoes a port.
 The block cannot change an inconclusive verdict.
 
-**Arms PP and PAF have no results.** Arm PP (PA with the pre-training stage on past weather estimates
-and satellite irradiance) was not run and nothing was fetched: the plan expected PP to fail its cost
-gate, and no measurement of PP's cost was made. Arm PAF (PA's stage 2 network fine-tuned on series
-27 and 28 only) was not implemented.
+**Arms PP and PAF have no results.** Arm PP (PA with the pre-training stage on past weather
+estimates and satellite irradiance) was not run and nothing was fetched: the plan expected PP to
+fail its cost gate, and no measurement of PP's cost was made. Arm PAF (PA's stage 2 network
+fine-tuned on series 27 and 28 only) was not implemented.
 
 ### Lead time
 
@@ -199,11 +199,60 @@ and its highest at SALT_1 (7.22), TILBB_1 (6.57), and CREB_1 (5.55). Arm PN trai
 GSPs, and scores within 0.3 points of arm PA on all 10 (GRIW_1 is 0.30 worse). The per-GSP table is
 in `scores/dev/tables.md` in the private data folder.
 
-**Figures (to be added after the results review):** the four contrasts with intervals (arms PN and
-PA train on 10 and 50 public GSPs, and every forecast line is a 3-seed average); day-ahead and
-14-day forecasts of arms O2 and PA against telemetry at both NGED GSPs, in winter and in summer;
-14-day forecasts at 8 public GSPs in each season; a map of the public GSPs coloured by CRPS; arm
-PA's GSP embeddings; and the training and validation loss curves.
+### Figures
+
+![Four contrasts with their 98.75% intervals](contrasts.svg)
+
+**Figure 1: the four counted contrasts.** Each dot is the pooled arm's CRPS minus the control's, in
+points of capacity (negative means pooling helped), and each line is the 98.75% interval. Every
+line crosses zero. Arms PN and PA train on 10 and 50 public GSPs plus the two NGED GSPs.
+
+![Day-ahead forecasts at the two NGED GSPs](forecasts_day_ahead.svg)
+
+**Figure 2: day-ahead forecasts at Bicker Fen and Walpole.** One forecast origin (09:00 UTC on the
+9th of December 2025 and of June 2025) per panel, in per cent of capacity. Black is NGED's
+telemetry, the blue line is the median of arm O2, the purple line is the median of arm PA, and the
+band is PA's 5% to 95% quantiles. Both medians are 3-seed averages.
+Bicker Fen's power goes negative (reverse flow) at times.
+
+![14-day forecasts at the two NGED GSPs](forecasts_14_day.svg)
+
+**Figure 3: the same origins over the full 14-day horizon.** The bands widen with lead time at both
+GSPs, and the medians of O2 and PA stay close to each other. At Bicker Fen in June, the deepest
+negative dips of the telemetry lie outside PA's 5% to 95% band.
+
+![Arm PA at eight public GSPs in winter](public_gsps_winter.svg)
+
+**Figure 4: arm PA at eight public GSPs in December 2025.** The GSPs are spread over the range of
+scoring capacity (11 to 534 MW), in per cent of scoring capacity. Black is Elexon's settlement
+data. The lags are not available in operation (readings 3.5 h old, with Elexon's data arriving
+later). The forecast follows the daily cycle at every GSP, and the band is widest at SALT_1, whose
+CRPS is the highest of the 50.
+
+![Arm PA at eight public GSPs in summer](public_gsps_summer.svg)
+
+**Figure 5: the same eight GSPs in June 2025.** The units, colours, and caveat are those of Figure 4.
+
+![Arm PA's CRPS by GSP position](gsp_map.svg)
+
+**Figure 6: arm PA's CRPS at each of the 50 public GSPs, by position.** Colour is the CRPS in points
+of scoring capacity, and circle size is scoring capacity. Longitude is scaled by the cosine of 54
+degrees north so that distances look right. The 50 GSPs lie in a few NESO regions, not all of GB.
+
+![Arm PA's GSP embeddings](embeddings.svg)
+
+**Figure 7: arm PA's learned embedding of each series, projected to two dimensions.** Each point is
+one series (fold 2026-06, seed 0), and the axes are the first two principal components, with their
+shares of the variance. Walpole and Bicker Fen (orange) sit at the lower left, apart from most
+public GSPs. The embedding is an 8-dimensional learned vector per series, which is how the one
+neural network tells the series apart.
+
+![Stage A's training and validation loss](loss_curves.svg)
+
+**Figure 8: stage A's training and validation loss for one fold (2025-03) and one seed.** The loss
+is the negative log-likelihood per row (lower is better). The validation rows differ between arms
+(O2 and PA stop on the two NGED series, PN on its 12 series), so the validation curves are not
+comparable across arms.
 
 ## Inventory of the inputs on disk (2026-12-05)
 
@@ -411,27 +460,32 @@ afterwards.
   (3) PA to 3 seeds (0 to 2); (4) drop PN. The stop line is 9.0 GPU-process-hours. The GPU holds the
   training matrix whole, so the PA matrix (about 28 million rows by about 60 columns in float32, 7
   GB) must fit the 12 GB cap with its activations; the smoke test measures the peak, and step (1)
-  applies if it does not fit. - **CPU build of the inputs:** summarising about 57 cells over 2,242
+  applies if it does not fit.
+- **CPU build of the inputs:** summarising about 57 cells over 2,242
   runs reads the Delta table's 383 GB once, projected at 2 to 4 hours on 8 cores. The site-keyed
   hooks in the legacy closure must be generalised from the two sites D1 and D6:
   `e00611_pool.group_table` (asserts the sites), the cleaned-power arrays, `e00633_nodes.build_site`
   and the `e00437` trailing features (which need CAMS per site), the test-row matrices and
   `NODE_SITES`, the per-site origin test, experiment 740's D1-then-D6 and sign asserts, experiment
   751's scaler byte-equality check against arm R3, and experiment 398's flags. The code review
-  checks each hook. - **Stop rules:** stop and report, with no verdict, if the hidden-power gate
+  checks each hook.
+- **Stop rules:** stop and report, with no verdict, if the hidden-power gate
   fails above 1e-3 of capacity, if the origin-time test fails, if any arm scores worse than
   month-by-half-hour climatology over all development rows at series 27 or 28 (one fold doing so is
   reported and triggers an audit only, because arm R did so in 9 of 40 development series-folds in
-  experiment 760), or if the GPU-process-hours reach 9.0. - **Memory and compute:** cores 16-23, one
+  experiment 760), or if the GPU-process-hours reach 9.0.
+- **Memory and compute:** cores 16-23, one
   GPU process of at most 12 GB, `systemd-run` scope with `MemoryMax=32G`, `MemorySwapMax=0`, one
   BLAS thread. The scorer streams one fold and one seed at a time; the peak is estimated at 6 GB and
-  recorded after the run. - **Standing practices followed:** monthly refits; cleaned data (the
+  recorded after the run.
+- **Standing practices followed:** monthly refits; cleaned data (the
   `substation_zero` flags drop out, counted per fold); fitted networks saved under the experiment's
   data folder; stored predictions reused (arm R); a month-block interval; tails and coverage
   reported; forecast examples and loss plots; draft pull request; per-phase time log; review markers
   before each phase; the new smooth-ENS rule. The Primary short-history cut does not apply.
   Experiment 760's advice is followed: the same seed list for every arm, 20 development months, and
-  a sealed block that can only veto. - **Departures:** no ERA5 or CAMS pre-training in O2, PN, and
+  a sealed block that can only veto.
+- **Departures:** no ERA5 or CAMS pre-training in O2, PN, and
   PA (to keep every GSP's inputs identical), and CAMS columns zeroed in every arm.
 
 ## Method
