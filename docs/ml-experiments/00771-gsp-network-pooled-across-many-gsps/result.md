@@ -238,7 +238,8 @@ SALT_1, whose CRPS is the highest of the 50.
 
 ![Arm PA at eight public GSPs in summer](public_gsps_summer.svg)
 
-**Figure 5: the same eight GSPs in June 2025.** The units, colours, and caveat are those of Figure 4.
+**Figure 5: the same eight GSPs in June 2025.** The units, colours, and caveat are those of Figure
+4.
 
 ![Arm PA's CRPS by GSP position](gsp_map.svg)
 
@@ -277,12 +278,12 @@ comparable across arms.
 - **Past weather estimates (ERA5) and satellite irradiance (CAMS).** The ERA5 stage-1 box of
   experiment 607 covers only 51.75 to 54.25 degrees north and 1.25 degrees west to 1.25 degrees east
   (11 by 11 cells of 0.25 degrees, 2019-09 to 2026-10). CAMS at 15 minutes exists for the two sites
-  D1 and D6 only. **Neither exists for the other GSPs.** A fetch would need 7 ERA5 single-level
-  variables and CAMS irradiance at about 55 region points over 2019-09 to 2026-11, from the
-  Copernicus Climate and Atmosphere Data Stores (free). A fetch over the whole of Great Britain
-  would be about 2 to 4 GB for ERA5, and a box over the admitted GSPs would be under 1 GB; the CAMS
-  half has not been sized. The arms O2, PN, and PA need neither. **The conditional arm PP below
-  needs both, so the plan includes a free fetch of under 5 GB (section "Fetch for arm PP").**
+  D1 and D6 only. **Neither exists for the other GSPs.** A fetch would need the ERA5 single-level
+  variables and CAMS irradiance at the region points of the admitted GSPs over 2019-09 to 2026-11,
+  from the Copernicus Climate and Atmosphere Data Stores (free). A fetch over the whole of Great
+  Britain would be about 2 to 4 GB for ERA5, and a box over the admitted GSPs would be under 1 GB;
+  the CAMS half has not been sized. The arms O2, PN, and PA need neither. **The conditional arm PP
+  below needs both, so the plan includes a free fetch of under 5 GB (section "Fetch for arm PP").**
 - **Capacity.** NGED's effective capacity exists for the two series only (384.3 and 170.9 MW,
   experiment 760's `capacity.json`). The other GSPs get a capacity defined below.
 
@@ -438,16 +439,15 @@ fetch script follows the `data-download` skill (measure one chunk first, check t
 parameter names, write each chunk to disk as it arrives, skip cached chunks) and the
 `data-validation` checklist afterwards.
 
-- **ERA5:** the 12 single-level variables that `stage1_pilot.demand_inputs.era5_features` reads (the
-  8 behind the 7 weather columns: surface solar and thermal radiation downwards, 2 m temperature and
-  dew point, surface pressure, total precipitation, and the 10 m wind components; plus mean
-  sea-level pressure, the 100 m wind components, and no precipitation-type field, which the Climate
-  Data Store lacks, as experiment 607 found), hourly, 2019-09-01 to 2026-11-30, in monthly chunks
-  (about 87 requests) over the 0.25-degree box that covers the admitted GSPs' region points (about
-  3 by 5 degrees, roughly 270 cells), with the ERA5T provisional months flagged. The projected size
-  is about 0.5 GB.
+- **ERA5:** the single-level variables that `stage1_pilot.demand_inputs.era5_features` reads
+  (surface solar and thermal radiation downwards, 2 m temperature and dew point, surface pressure,
+  total precipitation, and the 10 m wind components; plus mean sea-level pressure, the 100 m wind
+  components, and no precipitation-type field, which the Climate Data Store lacks, as experiment 607
+  found), hourly, 2019-09-01 to 2026-11-30, in monthly chunks (about 87 requests) over the
+  0.25-degree box that covers the admitted GSPs' region points (about 3 by 5 degrees, roughly 270
+  cells), with the ERA5T provisional months flagged. The projected size is about 0.5 GB.
 - **CAMS:** the 15-minute time series at each admitted GSP's region point, 2019-09 to 2026-11, in
-  yearly chunks as experiment 744's script chunked them (about 500 requests for about 57 points).
+  yearly chunks as experiment 744's script chunked them (one request per point and year).
   Raw CSVs are about 1.8 GB and the Parquet output under 0.5 GB. Production's stage 1 reads hourly
   CAMS irradiance, with both half-hours taking the hour-ending value; PP averages the 15-minute
   values to that hourly value first, so its stage 1 matches production's. Series 27 and 28 reuse arm
@@ -477,9 +477,9 @@ parameter names, write each chunk to disk as it arrives, skip cached chunks) and
   training matrix whole, so the PA matrix (about 28 million rows by about 60 columns in float32, 7
   GB) must fit the 12 GB cap with its activations; the smoke test measures the peak, and step (1)
   applies if it does not fit.
-- **CPU build of the inputs:** summarising about 57 cells over 2,242
-  runs reads the Delta table's 383 GB once, projected at 2 to 4 hours on 8 cores. The site-keyed
-  hooks in the legacy closure must be generalised from the two sites D1 and D6:
+- **CPU build of the inputs:** summarising the ensemble cells of the 55 GSPs that have a summary
+  rank over 2,242 runs reads the Delta table's 383 GB once, projected at 2 to 4 hours on 8 cores.
+  The site-keyed hooks in the legacy closure must be generalised from the two sites D1 and D6:
   `e00611_pool.group_table` (asserts the sites), the cleaned-power arrays, `e00633_nodes.build_site`
   and the `e00437` trailing features (which need CAMS per site), the test-row matrices and
   `NODE_SITES`, the per-site origin test, experiment 740's D1-then-D6 and sign asserts, experiment
@@ -519,8 +519,9 @@ features. Each series has its own summary files, which apply the standing smooth
   stopping reads the held-out rows of series 27 and 28 only; for O2 and PN it reads all held-out
   rows of the arm's series.
 - **Stage 3:** experiment 740's fine-tune with a 90-day half-life, run through `fit_arm`.
-- **B1 scale:** the scale of the B1 columns is fitted on the fold's training rows with a valid time
-  at or before the cut-off minus 3.5 hours, in the first call of the fold.
+- **B1 scale:** the scale of the B1 columns (the thermal-lag and solar-gain columns of experiment
+  622) is fitted on the fold's training rows with a valid time at or before the cut-off minus 3.5
+  hours, in the first call of the fold.
 - **Series:** O2 trains on series 28 and 27 (labels D1 and D6). PN adds the 10 admitted public GSPs
   nearest to them (the 5 nearest to each, measured between NESO region centroids). PA adds all 50
   admitted public GSPs. A public GSP's label is `G{summary_rank:02d}`, and its target is its Elexon
@@ -552,8 +553,7 @@ features. Each series has its own summary files, which apply the standing smooth
 ## Cost and the fallback ladder
 
 **The ladder is applied before any score is read: all three arms run 3 seeds, and step 1 is
-skipped.** A timing chain on folds 2025-03 and 2025-04 with seeds 0 and 1 (4 chains per arm, real
-root) took 76 s for O2, 249 s for PN, and 1,552 s for PA of GPU-process time. Stage A stopped after
+skipped.** A timing chain on folds 2025-03 and 2025-04 with seeds 0 and 1 (4 chains per arm, run in the experiment's own data folder) took 76 s for O2, 249 s for PN, and 1,552 s for PA of GPU-process time. Stage A stopped after
 14 to 23 epochs of about 3 s each. PA's cost is dominated by building the training matrix in each
 process: about 215 s in step 2, 215 s in the fit, and 160 s in the readout per fold, against about
 85 s per chain (57 s stage A, 22 s fine-tune, 6 s readout). With 5 seeds PA would need about 7.0
