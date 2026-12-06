@@ -39,6 +39,12 @@ import polars as pl
 
 KEYS: Final[list[str]] = ["time_series_id", "power_fcst_init_time", "valid_time"]
 DEV_VALID_END: Final[datetime] = datetime(2026, 7, 1, tzinfo=UTC)
+SEALED_VALID_END: Final[datetime] = datetime(2026, 12, 1, tzinfo=UTC)
+WINDOWS: Final[dict[str, tuple[tuple[str, ...], datetime]]] = {
+    "dev": (mine.DEV_FOLDS, DEV_VALID_END),
+    "sealed": (mine.SEALED_FOLDS, SEALED_VALID_END),
+}
+"""Each scoring window's folds and the valid time its rows must precede."""
 TAIL_SUMS: Final[tuple[str, ...]] = (
     "crps13",
     "abs_err",
@@ -135,17 +141,18 @@ def load_truth() -> tuple[pl.DataFrame, dict[int, float]]:
     return build_truth(target=target)
 
 
-def check_fold(*, month: str, rows: str) -> None:
-    """Raise `ScoringError` unless the fold is a development fold (validation: the smoke fold)."""
-    allowed = (mine.SMOKE_MONTH,) if rows == "validation" else mine.DEV_FOLDS
+def check_fold(*, month: str, rows: str, window: str = "dev") -> None:
+    """Raise `ScoringError` unless the fold is in the window (validation: the smoke fold)."""
+    allowed = (mine.SMOKE_MONTH,) if rows == "validation" else WINDOWS[window][0]
     if month not in allowed:
-        msg = f"development scorer: fold {month} is outside {allowed[0]}..{allowed[-1]}"
+        msg = f"{window} scorer: fold {month} is outside {allowed[0]}..{allowed[-1]}"
         raise ScoringError(msg)
 
 
 def score_arm(
-    *, arm: str, month: str, seeds: tuple[int, ...], truth: pl.DataFrame, rows: str
-) -> tuple[pl.DataFrame, pl.DataFrame, dict[str, Any]]:
+    *, arm: str, month: str, seeds: tuple[int, ...], truth: pl.DataFrame, rows: str,
+    valid_end: datetime = DEV_VALID_END,
+) -> tuple[pl.DataFrame, pl.DataFrame, dict[str, Any]]:  # fmt: skip
     """Return one arm's block sums, tail sums, and a record of the rows dropped, for one fold."""
     suffix = "_val" if rows == "validation" else ""
     keys, quantiles, _ = s751.read_arm(
@@ -154,7 +161,7 @@ def score_arm(
     keys = keys.with_row_index("row")
     joined = keys.join(truth, on=["time_series_id", "valid_time"], how="left", validate="m:1")
     observed = joined.sort("row")["observed"].fill_null(float("nan")).to_numpy()
-    keep = np.isfinite(observed) & (keys["valid_time"] < DEV_VALID_END).to_numpy()
+    keep = np.isfinite(observed) & (keys["valid_time"] < valid_end).to_numpy()
     record = {
         "rows": keys.height,
         "rows_without_truth": int((~np.isfinite(observed)).sum()),
@@ -197,10 +204,12 @@ def score_arm(
 
 
 def score(
-    *, months: list[str], seeds: tuple[int, ...], arms: list[str], rows: str = "test"
-) -> None:
-    """Score every fold and write the tables and `meta.json` under `scores/dev/`."""
-    out = scores_dir() / "dev"
+    *, months: list[str], seeds: tuple[int, ...], arms: list[str], rows: str = "test",
+    window: str = "dev",
+) -> None:  # fmt: skip
+    """Score every fold and write the tables and `meta.json` under `scores/<window>/`."""
+    out = scores_dir() / window
+    valid_end = WINDOWS[window][1]
     out.mkdir(parents=True, exist_ok=True)
     before = k740.shared_listing()
     truth, capacity = load_truth()
@@ -209,16 +218,18 @@ def score(
         "months": months,
         "arms": arms,
         "capacity_mw": capacity,
-        "valid_end": str(DEV_VALID_END),
+        "valid_end": str(valid_end),
         "folds": {},
         "rows": rows,
     }
     suffix = "_val" if rows == "validation" else ""
     for month in months:
-        check_fold(month=month, rows=rows)
+        check_fold(month=month, rows=rows, window=window)
         blocks, tails, record = [], [], {}
         for arm in arms:
-            b, t, record[arm] = score_arm(arm=arm, month=month, seeds=seeds, truth=truth, rows=rows)
+            b, t, record[arm] = score_arm(
+                arm=arm, month=month, seeds=seeds, truth=truth, rows=rows, valid_end=valid_end
+            )
             blocks.append(b)
             tails.append(t)
         write_atomic(frame=pl.concat(blocks), target=out / "blocks" / f"{month}{suffix}.parquet")
