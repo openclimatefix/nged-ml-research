@@ -401,40 +401,38 @@ afterwards.
 
 ## Cost, stop rules, and the standing practices
 
-- **Fit counts:** O2, PN, and PA, each 25 folds x 3 seeds, plus PP (conditional, gated in "Arms"). Experiment 760's log gives about 0.0055 GPU-process-hours per chain
-  without stage 1, so O2 costs about 0.7. Phase time is mostly fixed overhead for 2 series, and
-  training time grows roughly with the number of batches, so PN (about 6 times O2's rows) is
-  projected at about 2.5 and PA (about 28 times) at 5 to 8, with the sum fixed only after the smoke
-  test measures one chain of each arm. **Fallback ladder, applied before any score is read if the
-  projection exceeds 9.0:** (1) subsample each public GSP's training rows to every second day; (2)
-  drop PAF (arm PAF was not implemented); (3) PA to 3 seeds (0 to 2); (4) drop PN. The stop line is
-  9.0 GPU-process-hours. The GPU holds the training matrix whole, so the PA matrix (about 28 million
-  rows by about 60 columns in float32, 7 GB) must fit the 12 GB cap with its activations; the smoke
-  test measures the peak, and step (1) applies if it does not fit.
-- **CPU build of the inputs:** summarising about 57 cells over 2,242 runs reads the Delta table's
-  383 GB once, projected at 2 to 4 hours on 8 cores. The site-keyed hooks in the legacy closure must
-  be generalised from the two sites D1 and D6: `e00611_pool.group_table` (asserts the sites), the
-  cleaned-power arrays, `e00633_nodes.build_site` and the `e00437` trailing features (which need
-  CAMS per site), the test-row matrices and `NODE_SITES`, the per-site origin test, experiment 740's
-  D1-then-D6 and sign asserts, experiment 751's scaler byte-equality check against arm R3, and
-  experiment 398's flags. The code review checks each hook.
-- **Stop rules:** stop and report, with no verdict, if the hidden-power gate fails above 1e-3 of
-  capacity, if the origin-time test fails, if any arm scores worse than month-by-half-hour
-  climatology over all development rows at series 27 or 28 (one fold doing so is reported and
-  triggers an audit only, because arm R did so in 9 of 40 development series-folds in experiment
-  760), or if the GPU-process-hours reach 9.0.
-- **Memory and compute:** cores 16-23, one GPU process of at most 12 GB, `systemd-run` scope with
-  `MemoryMax=32G`, `MemorySwapMax=0`, one BLAS thread. The scorer streams one fold and one seed at a
-  time; the peak is estimated at 6 GB and recorded after the run.
-- **Standing practices followed:** monthly refits; cleaned data (the `substation_zero` flags drop
-  out, counted per fold); fitted networks saved under the experiment's data folder; stored
-  predictions reused (arm R); a month-block interval; tails and coverage reported; forecast examples
-  and loss plots; draft pull request; per-phase time log; review markers before each phase; the new
-  smooth-ENS rule. The Primary short-history cut does not apply. Experiment 760's advice is
-  followed: the same seed list for every arm, 20 development months, and a sealed block that can
-  only veto.
-- **Departures:** no ERA5 or CAMS pre-training in O2, PN, and PA (to keep every GSP's inputs
-  identical), and CAMS columns zeroed in every arm.
+- **Fit counts:** O2, PN, and PA, each 25 folds x 3 seeds, plus PP (conditional, gated in "Arms").
+  Experiment 760's log gives about 0.0055 GPU-process-hours per chain without stage 1, so O2 costs
+  about 0.7. Phase time is mostly fixed overhead for 2 series, and training time grows roughly with
+  the number of batches, so PN (about 6 times O2's rows) is projected at about 2.5 and PA (about 28
+  times) at 5 to 8, with the sum fixed only after the smoke test measures one chain of each arm.
+  **Fallback ladder, applied before any score is read if the projection exceeds 9.0:** (1) subsample
+  each public GSP's training rows to every second day; (2) drop PAF (arm PAF was not implemented);
+  (3) PA to 3 seeds (0 to 2); (4) drop PN. The stop line is 9.0 GPU-process-hours. The GPU holds the
+  training matrix whole, so the PA matrix (about 28 million rows by about 60 columns in float32, 7
+  GB) must fit the 12 GB cap with its activations; the smoke test measures the peak, and step (1)
+  applies if it does not fit. - **CPU build of the inputs:** summarising about 57 cells over 2,242
+  runs reads the Delta table's 383 GB once, projected at 2 to 4 hours on 8 cores. The site-keyed
+  hooks in the legacy closure must be generalised from the two sites D1 and D6:
+  `e00611_pool.group_table` (asserts the sites), the cleaned-power arrays, `e00633_nodes.build_site`
+  and the `e00437` trailing features (which need CAMS per site), the test-row matrices and
+  `NODE_SITES`, the per-site origin test, experiment 740's D1-then-D6 and sign asserts, experiment
+  751's scaler byte-equality check against arm R3, and experiment 398's flags. The code review
+  checks each hook. - **Stop rules:** stop and report, with no verdict, if the hidden-power gate
+  fails above 1e-3 of capacity, if the origin-time test fails, if any arm scores worse than
+  month-by-half-hour climatology over all development rows at series 27 or 28 (one fold doing so is
+  reported and triggers an audit only, because arm R did so in 9 of 40 development series-folds in
+  experiment 760), or if the GPU-process-hours reach 9.0. - **Memory and compute:** cores 16-23, one
+  GPU process of at most 12 GB, `systemd-run` scope with `MemoryMax=32G`, `MemorySwapMax=0`, one
+  BLAS thread. The scorer streams one fold and one seed at a time; the peak is estimated at 6 GB and
+  recorded after the run. - **Standing practices followed:** monthly refits; cleaned data (the
+  `substation_zero` flags drop out, counted per fold); fitted networks saved under the experiment's
+  data folder; stored predictions reused (arm R); a month-block interval; tails and coverage
+  reported; forecast examples and loss plots; draft pull request; per-phase time log; review markers
+  before each phase; the new smooth-ENS rule. The Primary short-history cut does not apply.
+  Experiment 760's advice is followed: the same seed list for every arm, 20 development months, and
+  a sealed block that can only veto. - **Departures:** no ERA5 or CAMS pre-training in O2, PN, and
+  PA (to keep every GSP's inputs identical), and CAMS columns zeroed in every arm.
 
 ## Method
 

@@ -109,7 +109,12 @@ def nged_centres(*, regions: pl.DataFrame) -> list[tuple[float, float]]:
     out = []
     for ids in (("WALP_1", "WALP_B"), ("BICF_1",)):
         rows = regions.filter(pl.col("gsp").is_in(ids))
-        out.append((float(rows["centroid_lat"].mean()), float(rows["centroid_lon"].mean())))
+        out.append(
+            (
+                float(rows.select(pl.col("centroid_lat").mean()).item()),
+                float(rows.select(pl.col("centroid_lon").mean()).item()),
+            )
+        )
     return out
 
 

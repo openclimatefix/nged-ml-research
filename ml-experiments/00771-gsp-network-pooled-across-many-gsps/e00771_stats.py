@@ -13,6 +13,7 @@ of one loss frame and cannot add the independent seed jackknife of two arms that
 """
 
 import math
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, Final, Literal
 
@@ -84,6 +85,15 @@ def contrast(
 ) -> dict[str, Any]:
     """Return the CRPS of arm `a` minus the CRPS of arm `b`, with the counted and the t interval.
 
+    Args:
+        a: The first arm's blocks.
+        b: The second arm's blocks.
+        resamples: The number of month-block bootstrap resamples.
+        z: The normal quantile of the counted interval.
+
+    Returns:
+        The point estimate, the variances, both intervals, and the per-block differences.
+
     Raises:
         ValueError: If the arms hold different blocks, rows, or seeds.
     """
@@ -134,13 +144,23 @@ class StopRuleError(RuntimeError):
     """A stop rule did not hold or was not reported, so no verdict may be issued."""
 
 
-def verdict(*, c1: dict[str, Any], c2: dict[str, Any], stops: dict[str, bool]) -> Verdict:
+def verdict(
+    *, c1: dict[str, Any], c2: dict[str, Any], stops: Mapping[str, bool | np.bool_]
+) -> Verdict:
     """Return the verdict, read in the order of the plan's decision rule.
 
     Supported: C1 and C2 both have upper bounds below 0 and points at or below `PORT_THRESHOLD`.
     Refuted: C1 or C2 has a lower bound above 0. Partly supported: one of C1 and C2 meets the
     supported condition and the other has an interval containing 0. Small gain: C1 and C2 have
     upper bounds below 0 and a point above `PORT_THRESHOLD`. Otherwise inconclusive.
+
+    Args:
+        c1: The contrast C1 (PA minus O2 at series 28), as `contrast` returns it.
+        c2: The contrast C2 (PA minus O2 at series 27).
+        stops: Whether each rule of `STOP_RULES` holds.
+
+    Returns:
+        The verdict.
 
     Raises:
         ValueError: If the point or a bound of C1 or C2 is not finite.
@@ -184,6 +204,9 @@ def dose_response(*, points: dict[str, dict[str, float]]) -> dict[str, bool]:
     Args:
         points: Per series (`"28"`, `"27"`), the point CRPS differences `{"PA": ..., "PN": ...}`
             from arm O2 (that is, C1 and C3 for series 28, C2 and C4 for series 27).
+
+    Returns:
+        Per series, whether the PN point lies between zero and the PA point.
     """
     return {
         series: bool(min(0.0, p["PA"]) <= p["PN"] <= max(0.0, p["PA"]))

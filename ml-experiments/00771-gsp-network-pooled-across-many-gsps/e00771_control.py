@@ -141,6 +141,11 @@ def script_hashes() -> dict[str, str]:
 def require_marker(*, marker: MarkerType, script: str, reviews: Path | None = None) -> None:
     """Refuse to continue unless the marker exists and records every script as it is now.
 
+    Args:
+        marker: The review marker to check.
+        script: The script that asks, as `e771/<name>`.
+        reviews: The folder of the markers (the experiment's `reviews` folder when None).
+
     Raises:
         k740.GateError: If the marker is missing, a recorded hash differs from the hash now, or
             `script` is not among the recorded scripts.
