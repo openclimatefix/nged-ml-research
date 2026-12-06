@@ -38,21 +38,25 @@ def markdown(*, frame: pl.DataFrame, digits: int = 3) -> str:
     rule = "|" + "|".join("---" for _ in frame.columns) + "|"
     rows = []
     for row in frame.iter_rows():
-        cells = [f"{v:.{digits}f}" if isinstance(v, float) else str(v) for v in row]
+        cells = [
+            "-" if v is None else f"{v:.{digits}f}" if isinstance(v, float) else str(v) for v in row
+        ]
         rows.append("| " + " | ".join(cells) + " |")
     return "\n".join([header, rule, *rows])
 
 
 def pooled(*, blocks: pl.DataFrame, by: list[str] | None = None) -> pl.DataFrame:
-    """Return the 3-seed average forecasts' pooled CRPS and median error, in points of capacity."""
+    """Return the 3-seed average forecasts' pooled CRPS and median error, in points of capacity.
+
+    The scorer's row sums are already in points of capacity (percent of capacity), so a pooled mean
+    divides by the row count only.
+    """
     keys = ["arm", "time_series_id", *(by or [])]
     return (
         blocks.filter(pl.col("variant") == "avg")
         .group_by(keys)
         .agg(n=pl.col("n").sum(), crps=pl.col("crps_sum").sum(), mae=pl.col("mae_sum").sum())
-        .with_columns(
-            crps=pl.col("crps") / pl.col("n") * 100, mae=pl.col("mae") / pl.col("n") * 100
-        )
+        .with_columns(crps=pl.col("crps") / pl.col("n"), mae=pl.col("mae") / pl.col("n"))
         .sort(keys)
     )
 
@@ -63,6 +67,11 @@ def stop_rules(*, blocks: pl.DataFrame, folder: Path) -> dict[str, bool]:
     The origin-time test raises when it fails, so a stored `origin-test` record means it passed; the
     gate's record holds its own `passed` flag.
     """
+    for arm in (*COUNTED_ARMS, *REFERENCE_ARMS):
+        months = sorted(blocks.filter(pl.col("arm") == arm)["month"].unique().to_list())
+        if months != sorted(mine.DEV_FOLDS):
+            msg = f"arm {arm} holds the months {months}, not exactly the development folds"
+            raise ValueError(msg)
     hidden, origin = [], []
     for arm in COUNTED_ARMS:
         checks = mine.arm_root(arm=arm) / "checks"
