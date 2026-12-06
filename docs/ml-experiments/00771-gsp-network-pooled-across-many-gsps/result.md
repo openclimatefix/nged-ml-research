@@ -332,7 +332,7 @@ counted contrasts treat the seeds as unpaired. With 3 seeds the projection is O2
 process, so the fold's training matrix is built once, not twice. The measured build is about 215 s
 per process and fold, so the saving is about 215 s x 25 folds = 1.5 hours for PA, 0.3 hours for PN,
 and little for O2. The projection becomes O2 about 0.4, PN about 1.1, and PA about 4.4 hours, so about
-5.9 hours plus the 0.79 used, which leaves about 3 hours of margin. The test `tests/test_e00771_chain.py`
+5.9 hours plus the 0.79 used, which leaves about 2.3 hours of margin. The test `tests/test_e00771_chain.py`
 compares the weights and forecasts of `chain` with those of `step2`, `fit`, and `readout` as three
 processes (arm O2, fold 2025-03, seed 0, smoke settings). The build keeps its origin-time and B1
 cut asserts, because `chain` calls the same `build_month` and the same B1 scale function.

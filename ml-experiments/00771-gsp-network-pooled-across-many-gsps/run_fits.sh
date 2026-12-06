@@ -7,8 +7,8 @@
 # A fold is finished when the 13-level forecasts of every seed exist. `fit_arm` rebuilds every month
 # it is given before its per-seed skip check, so only unfinished folds are passed. The `fits/` tables
 # of a fold are deleted after its read-out: the read-out reads `models/`, and the scorer reads
-# `seed_preds13/`. The origin-time test and then the hidden-power gate (fold 2024-11, seed 0: a real
-# chain and read-out, a hidden chain, and the comparison) run before the first block. The gate is
+# `seed_preds13/`. The hidden-power gate (fold 2024-11, seed 0: a real chain and read-out, a hidden
+# chain, and the comparison) and then the origin-time test run before the first block. The gate is
 # skipped only when its passing record `checks/hidden-compare_test_2024-11_s0.json` exists.
 set -u
 ARM=${1:?usage: run_fits.sh ARM}
@@ -41,13 +41,15 @@ phase() { # phase NAME DEVICE ARGS...
   fi
 }
 
-phase origin cpu origin-test --device cpu
 if [ ! -f "$ROOT/arm_$ARM/checks/hidden-compare_test_2024-11_s0.json" ]; then
   phase gatechain gpu chain --months 2024-11 --seeds 0
   phase gatereadout gpu readout --months 2024-11 --seeds 0
   phase hiddenchain gpu chain --hidden --months 2024-11 --seeds 0
   phase hiddencompare gpu hidden-compare --months 2024-11 --seeds 0
 fi
+# The origin-time test builds the weather cache if it is missing, and only a fit phase stamps the
+# cache, so the test runs after the gate's first chain.
+phase origin cpu origin-test --device cpu
 while true; do
   mapfile -t todo < <(unfinished)
   [ ${#todo[@]} -eq 0 ] && break
