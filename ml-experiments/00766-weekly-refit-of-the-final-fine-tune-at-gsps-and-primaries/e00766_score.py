@@ -376,6 +376,13 @@ def load_gsp_fold(
 ) -> tuple[pl.DataFrame, dict[str, np.ndarray], dict[str, np.ndarray], np.ndarray]:  # fmt: skip
     """Read one fold of every arm, align the rows, and add the truth.
 
+    Args:
+        month: The fold's month.
+        seeds: The seeds of each arm.
+        truth: The cleaned readings.
+        rows: Which rows to read, `test` or `validation`.
+        valid_end: The first valid time that is not scored, or None for no cut.
+
     Returns:
         The keys, each arm's quantiles (seeds, rows, 13), each arm's means, and the observed share
         of capacity per row (NaN where there is none).

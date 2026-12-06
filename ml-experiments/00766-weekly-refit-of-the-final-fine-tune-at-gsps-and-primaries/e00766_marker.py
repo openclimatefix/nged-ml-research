@@ -21,6 +21,14 @@ import e00766_common as mine
 def write_marker(*, name: str, reviewer: str, reviews: Path | None = None) -> Path:
     """Write `<reviews>/<name>.json` from the current scripts and pinned files; return its path.
 
+    Args:
+        name: The marker name, one of the review chain.
+        reviewer: Who reviewed the code, written into the marker.
+        reviews: The folder to write to; the experiment's own review folder when None.
+
+    Returns:
+        The path of the marker file.
+
     Raises:
         DependencyError: If a pinned file of experiment 759 or 760 differs from its pinned commit.
     """

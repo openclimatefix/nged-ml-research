@@ -62,6 +62,13 @@ def assert_blocks_complete(
 ) -> None:  # fmt: skip
     """Raise if a table lacks a block of the window, or the meta file lists other seeds.
 
+    Args:
+        blocks: The table of blocks, one row per month and seed.
+        expected_months: The months the window must hold.
+        seeds: The seeds the meta file lists.
+        expected_seeds: The seeds the experiment ran.
+        what: A label for the error message.
+
     Raises:
         ValueError: If the months of `blocks` differ from `expected_months`, or `seeds` differs from
             `expected_seeds`.

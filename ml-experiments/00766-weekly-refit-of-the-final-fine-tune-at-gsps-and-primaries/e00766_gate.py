@@ -52,6 +52,13 @@ TAG: Final[str] = mine.GSP_TAG
 def largest_difference(*, a: Path, b: Path) -> float:
     """Return the largest absolute 13-level difference between two forecast files on the keys of `a`.
 
+    Args:
+        a: The forecast file whose keys are compared.
+        b: The forecast file that must hold every key of `a`.
+
+    Returns:
+        The largest absolute difference over the 13 delivery levels.
+
     Raises:
         GateFailedError: If a row of `a` has no twin in `b`.
     """
