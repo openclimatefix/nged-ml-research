@@ -110,7 +110,7 @@ def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     for site in args.sites or table["site"].to_list():
         target = OUT / f"{site}.npz"
-        if target.exists():
+        if k.stamp_matches(path=target, group="inputs"):
             print(f"{site}: exists", flush=True)
             continue
         built = build_test_site(site=site)
@@ -124,6 +124,7 @@ def main() -> None:
         partial = target.with_name(target.name + ".partial.npz")
         np.savez(partial, **built)  # ty: ignore[invalid-argument-type]
         partial.replace(target)
+        k.write_stamp(path=target, group="inputs")
         print(f"{site}: {len(built['y']):,} rows", flush=True)
 
 

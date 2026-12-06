@@ -79,7 +79,7 @@ def main() -> None:
     RAW_DIR.mkdir(parents=True, exist_ok=True)
     for site in wanted:
         target = RAW_DIR / f"{site}.npz"
-        if target.exists():
+        if k.stamp_matches(path=target, group="inputs"):
             print(f"{site}: exists", flush=True)
             continue
         data = build_site(site=site)
@@ -87,6 +87,7 @@ def main() -> None:
         with partial.open("wb") as handle:
             np.savez(handle, **data)  # ty: ignore[invalid-argument-type]
         partial.replace(target)
+        k.write_stamp(path=target, group="inputs")
         print(
             f"{site}: {len(data['y']):,} rows, finite x {np.isfinite(data['x']).mean():.4f}",
             flush=True,

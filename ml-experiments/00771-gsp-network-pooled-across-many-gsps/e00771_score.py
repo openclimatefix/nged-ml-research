@@ -118,6 +118,7 @@ def build_truth(*, target: Path) -> tuple[pl.DataFrame, dict[int, float]]:
         )
     )
     write_atomic(frame=truth, target=target)
+    k.write_stamp(path=target, group="score")
     (target.parent / "capacity.json").write_text(
         json.dumps({str(a): b for a, b in capacity.items()})
     )
@@ -128,7 +129,7 @@ def load_truth() -> tuple[pl.DataFrame, dict[int, float]]:
     """Return the cleaned truth and capacities, building and caching them on the first call."""
     target = scores_dir() / "truth.parquet"
     capacity_file = scores_dir() / "capacity.json"
-    if target.exists() and capacity_file.exists():
+    if k.stamp_matches(path=target, group="score") and capacity_file.exists():
         capacity = {int(a): float(b) for a, b in json.loads(capacity_file.read_text()).items()}
         return pl.read_parquet(target), capacity
     return build_truth(target=target)

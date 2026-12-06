@@ -123,7 +123,7 @@ are about 3.5% of the rows of PA; this is a deliberate choice, and arm PAF below
 - **PN (neighbours):** stages 2 and 3 on series 27 and 28 plus the 10 admitted GSPs whose region
   centroids lie nearest to the centroids of series 27 and series 28 (5 nearest to each, without
   repeats). Early stopping uses the validation rows of all its series.
-- **PA (all admitted):** stages 2 and 3 on series 27 and 28 plus every admitted GSP (about 55).
+- **PA (all admitted):** stages 2 and 3 on series 27 and 28 plus every admitted GSP (50).
   Early stopping uses the validation rows of series 27 and 28 only, so the stored epoch follows the
   two scored series.
 - **PAF (conditional):** PA's stage 2 network, then a stage 3 fine-tune on series 27 and 28 only. It
@@ -152,12 +152,22 @@ network already carries a series embedding, so the pooled arms reuse it with mor
 over 2022-11-01 to 2026-06-30 (the development window, so the rule reads no sealed month), it has at
 least 99% of its half-hours, no run of more than 48 identical half-hours, no more than 2% of half-
 hours below zero, a mean above 10% of its 99th percentile, a single NESO region polygon, and no
-identifier that sums several GSPs. A preliminary count on 2026-12-05 gave 55 of 77 admitted. The 22
-rejected include the Elexon identifiers of Walpole and Bicker Fen themselves (WALP_1, WALP_B,
+identifier that sums several GSPs. The first count on 2026-12-05 omitted the polygon test and gave
+55 of 77 admitted. Enforcing the polygon test before any score was read removes 5 GSPs (BISW_1,
+BRIM_1, CELL_1, ECLA_1, and HAMHC1, each with 2 polygons) and leaves 50 of 77 admitted. GREN_1 also
+has 2 polygons but is one of arm PN's neighbours, so it stays admitted and the table flags it. The
+27 rejected include the Elexon identifiers of Walpole and Bicker Fen themselves (WALP_1, WALP_B,
 BICF_1), whose signed flows are dominated by embedded generation; the NGED telemetry replaces them.
 The rule picks demand-dominated GSPs on purpose (the NESO aim is the demand-dominated majority); the
-55 lie in 4 NESO distribution-network groups (_A, _B, _E, _M), not all of GB. The code writes the
-admission table with the reason for each rejection, and the page prints it.
+admitted GSPs lie in a few NESO distribution-network groups, not all of GB. **The neighbours of arm
+PN are the 5 GSPs nearest to each NGED GSP among those that pass every check except the polygon
+test, measured between NESO region centroids.** The code writes the admission table with the
+reason for each rejection, and the page prints it.
+
+**Elexon time labels.** Elexon labels a settlement period by its start, and the grid of NGED's
+telemetry labels each half-hour by its end. The public GSPs' power moves on by 30 minutes before it
+is placed on the grid. On 2024, the Elexon sum of WALP_1 and WALP_B correlates 0.9725 with series
+27 unshifted and 0.99995 shifted.
 
 **Capacity of a public GSP.** Capacity is one fixed number per GSP: the 99.5th percentile of the
 absolute settled power over 2022-11-01 to 2026-06-30. The fits and the scores both divide the

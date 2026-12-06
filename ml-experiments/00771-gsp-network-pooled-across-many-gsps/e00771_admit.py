@@ -104,17 +104,25 @@ def haversine_km(*, lat1: float, lon1: float, lat2: float, lon2: float) -> float
     return 2 * 6371.0 * math.asin(math.sqrt(a))
 
 
-def nged_centres() -> list[tuple[float, float]]:
-    """Return the region centroids of series 27 and 28 (never printed)."""
-    import e00087_common as common  # ty: ignore[unresolved-import]
-
-    series = common.series_table().filter(pl.col("time_series_id").is_in(list(k.NGED_SERIES)))
-    return [(r["latitude"], r["longitude"]) for r in series.iter_rows(named=True)]
+def nged_centres(*, regions: pl.DataFrame) -> list[tuple[float, float]]:
+    """Return the region centroids of series 27 and 28 (never printed), from NESO's polygons."""
+    out = []
+    for ids in (("WALP_1", "WALP_B"), ("BICF_1",)):
+        rows = regions.filter(pl.col("gsp").is_in(ids))
+        out.append((float(rows["centroid_lat"].mean()), float(rows["centroid_lon"].mean())))
+    return out
 
 
 def build() -> pl.DataFrame:
-    """Return the admission table."""
-    table = power_statistics().join(region_points(), on="gsp", how="left", validate="1:1")
+    """Return the admission table.
+
+    A GSP whose region has several NESO polygons is not admitted, unless it is one of arm PN's
+    neighbours, which stay admitted and are flagged `multi_polygon_neighbour`. The identifier of a
+    GSP's ENS summaries (`summary_rank`) is its rank among the GSPs that passed every other check,
+    so the summary files built before the polygon rule stay valid.
+    """
+    regions = region_points()
+    table = power_statistics().join(regions, on="gsp", how="left", validate="1:1")
     reasons = (
         pl.when(pl.col("gsp").is_in(list(k.REPLACED_BY_TELEMETRY)))
         .then(pl.lit("replaced by NGED telemetry"))
@@ -132,7 +140,7 @@ def build() -> pl.DataFrame:
         .then(pl.lit("mean at or under 10% of the 99th percentile"))
         .otherwise(pl.lit(""))
     )
-    table = table.with_columns(reason=reasons).with_columns(admitted=pl.col("reason") == "")
+    table = table.with_columns(reason=reasons)
     table = table.with_columns(
         h3_res_5=pl.struct("lat", "lon").map_elements(
             lambda r: (
@@ -143,19 +151,31 @@ def build() -> pl.DataFrame:
             return_dtype=pl.Int64,
         )
     )
-    admitted = table.filter(pl.col("admitted"))
+    passed = table.filter(pl.col("reason") == "").sort("gsp")
     near: set[str] = set()
-    for lat, lon in nged_centres():
+    for lat, lon in nged_centres(regions=regions):
         ranked = sorted(
             (
                 haversine_km(lat1=lat, lon1=lon, lat2=r["centroid_lat"], lon2=r["centroid_lon"]),
                 r["gsp"],
             )
-            for r in admitted.iter_rows(named=True)
+            for r in passed.iter_rows(named=True)
             if r["gsp"] not in near
         )
         near.update(g for _, g in ranked[: k.N_NEIGHBOURS_EACH])
-    return table.with_columns(near_nged=pl.col("gsp").is_in(sorted(near))).sort("gsp")
+    ranks = {g: i for i, g in enumerate(passed["gsp"].to_list(), start=1)}
+    table = table.with_columns(
+        near_nged=pl.col("gsp").is_in(sorted(near)),
+        summary_rank=pl.col("gsp").replace_strict(ranks, default=None, return_dtype=pl.Int64),
+    )
+    several = (pl.col("reason") == "") & (pl.col("n_polygons") > 1)
+    table = table.with_columns(
+        multi_polygon_neighbour=several & pl.col("near_nged"),
+        reason=pl.when(several & ~pl.col("near_nged"))
+        .then(pl.lit("several NESO region polygons"))
+        .otherwise(pl.col("reason")),
+    ).with_columns(admitted=pl.col("reason") == "")
+    return table.sort("gsp")
 
 
 def main() -> None:

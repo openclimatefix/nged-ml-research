@@ -31,9 +31,9 @@ def gsp_targets() -> pl.DataFrame:
     """Return the admitted GSPs with the columns `run_summary` needs."""
     admitted = (
         pl.read_parquet(k.ADMISSION_TABLE)
-        .filter(pl.col("admitted"))
-        .sort("gsp")
-        .with_row_index("rank", offset=1)
+        .filter(pl.col("summary_rank").is_not_null())
+        .sort("summary_rank")
+        .with_columns(rank=pl.col("summary_rank"))
     )
     return admitted.select(
         time_series_id=(pl.col("rank") + k.GSP_ID_BASE).cast(pl.Int32),

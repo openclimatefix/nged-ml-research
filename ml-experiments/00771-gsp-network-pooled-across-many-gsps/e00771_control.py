@@ -27,6 +27,10 @@ CODE_DIR: Final[Path] = Path(__file__).resolve().parent
 REPO_DIR: Final[Path] = CODE_DIR.parents[1]
 REVIEWS_DIR: Final[Path] = k.ROOT / "reviews"
 
+E751_DIR: Final[Path] = next((REPO_DIR / "ml-experiments").glob("00751-*"), REPO_DIR)
+E751_HASHED: Final[tuple[str, ...]] = ("e00751_common.py", "e00751_score.py", "e00751_stats.py")
+"""Experiment 751's files that this folder imports; they are hashed beside this folder's own."""
+
 ARM_SITES: Final[dict[str, str]] = {"O2": "none", "PN": "near", "PA": "all", "PAF": "all"}
 """The public GSPs each arm trains on: none, the 10 nearest admitted GSPs, or all 55."""
 NGED_VAL_ONLY: Final[frozenset[str]] = frozenset({"PA", "PAF"})
@@ -43,6 +47,7 @@ SEALED_FOLDS: Final[tuple[str, ...]] = tuple(
 FOLDS: Final[tuple[str, ...]] = (*DEV_FOLDS, *SEALED_FOLDS)
 SEEDS: Final[tuple[int, ...]] = (0, 1, 2, 3, 4)
 SMOKE_MONTH: Final[str] = "2025-03"
+HIDDEN_FOLD: Final[str] = "2024-11"
 SMOKE_SEEDS: Final[tuple[int, ...]] = (0,)
 HIDDEN_SEED: Final[int] = 0
 GRID_END: Final[datetime] = datetime(2026, 12, 19, 23, 30, tzinfo=UTC)
@@ -112,6 +117,7 @@ def missing_attributes(*, modules: dict[str, Any], wanted: dict[str, tuple[str, 
 def script_hashes() -> dict[str, str]:
     """Return the SHA-256 of this folder's scripts (`e771/<name>`) and experiment 740's keys."""
     files = {f"e771/{p.name}": p for p in [*CODE_DIR.glob("*.py"), *CODE_DIR.glob("*.sh")]}
+    files.update({f"e751/{n}": E751_DIR / n for n in E751_HASHED if (E751_DIR / n).exists()})
     out = {key: hashlib.sha256(path.read_bytes()).hexdigest() for key, path in files.items()}
     out.update(k740.script_hashes())
     return dict(sorted(out.items()))
@@ -160,9 +166,51 @@ def run_guarded(*, phase: str, arm: str, main: Any) -> int:
     return code if outcome["code"] is None else int(outcome["code"])
 
 
-if __name__ == "__main__":
-    if sys.argv[1:] == ["hashes"]:
+def gpu_hours(*, log: Path) -> float:
+    """Return the GPU-process hours in a phase log (lines of phase, device, start, end, code)."""
+    total = 0.0
+    if not log.exists():
+        return total
+    for line in log.read_text().splitlines():
+        parts = line.split("\t")
+        if len(parts) == 5 and parts[1] == "gpu":
+            total += (
+                datetime.fromisoformat(parts[3]) - datetime.fromisoformat(parts[2])
+            ).total_seconds() / 3600
+    return total
+
+
+def main() -> None:
+    """Print the review-marker body, check a marker, sum the GPU hours, or record an exit."""
+    command = sys.argv[1] if len(sys.argv) > 1 else ""
+    if command == "hashes":
         print(json.dumps({"scripts": script_hashes()}, indent=1))
+    elif command == "require" and len(sys.argv) == 4:
+        try:
+            require_marker(marker=sys.argv[2], script=sys.argv[3])  # ty: ignore[invalid-argument-type]
+        except k740.GateError as error:
+            print(f"REFUSED: {error}", file=sys.stderr)
+            sys.exit(k740.MISSING_MARKER_EXIT)
+    elif command == "gpu-hours" and len(sys.argv) == 3:
+        print(f"{gpu_hours(log=Path(sys.argv[2])):.4f}")
+    elif command == "exit-record" and len(sys.argv) == 5:
+        code = int(sys.argv[4])
+        cause = (
+            f"killed by signal {code - 128}" if code >= k740.SIGNAL_EXIT else "ended outside Python"
+        )
+        error = k740.ProcessExitError(f"the process exited with code {code} ({cause})")
+        path = k740.write_failure_record(
+            folder=experiment_root() / "logs", phase=sys.argv[2], arm=sys.argv[3], error=error
+        )
+        print(f"FAILED: {sys.argv[2]} exited with code {code}; record {path}", file=sys.stderr)
     else:
-        print("usage: e00771_control.py hashes", file=sys.stderr)
+        print(
+            "usage: e00771_control.py hashes | require MARKER SCRIPT | gpu-hours LOG"
+            " | exit-record PHASE ARM CODE",
+            file=sys.stderr,
+        )
         sys.exit(2)
+
+
+if __name__ == "__main__":
+    main()

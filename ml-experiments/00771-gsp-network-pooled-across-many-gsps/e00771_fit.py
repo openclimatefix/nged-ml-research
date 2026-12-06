@@ -93,9 +93,19 @@ def parse_args(*, argv: list[str] | None = None) -> argparse.Namespace:
     args = parser.parse_args(argv)
     args.variants = ["base"]
     if args.months is None:
-        args.months = [mine.SMOKE_MONTH] if args.smoke or args.hidden else list(mine.FOLDS)
+        if args.smoke:
+            args.months = [mine.SMOKE_MONTH]
+        elif args.hidden:
+            args.months = [mine.HIDDEN_FOLD]
+        else:
+            args.months = list(mine.FOLDS)
     if args.seeds is None:
-        args.seeds = list(mine.SMOKE_SEEDS if args.smoke else mine.SEEDS)
+        if args.smoke:
+            args.seeds = list(mine.SMOKE_SEEDS)
+        elif args.hidden:
+            args.seeds = [mine.HIDDEN_SEED]
+        else:
+            args.seeds = list(mine.SEEDS)
     if not set(args.months) <= set(mine.FOLDS):
         parser.error(f"unknown months {args.months}")
     if args.arm == "PAF":
@@ -330,28 +340,49 @@ def patch_inputs(*, e: Any, args: argparse.Namespace) -> None:
 
 
 def install_b1_scale(*, e: Any) -> None:
-    """Fit a fold's B1 scale on the rows of its first `build_month` call, then reuse it.
+    """Fit a fold's B1 scale on its training rows' columns, then reuse it.
 
-    No stage 1 exists to fit the scale on pre-training rows. The first call of a fold builds the
-    training rows, all before the cut-off. Later calls (test rows, the fine-tune) load the file.
+    No stage 1 exists to fit the scale on pre-training rows. The first call of a fold builds its
+    training rows, and `build_month` appends the rows of the fold's daily cut-offs (the extension),
+    whose valid times reach into the scored month. The scale is therefore fitted only on the rows
+    whose valid time is at or before the fold's cut-off minus 3.5 hours, and the call raises if no
+    row qualifies (a call on test rows) or if the file was written under other code.
     """
     inner = e.finetune_b1_columns
 
     def finetune_b1_columns(*, month: str, primary: Any, origin_idx: Any, target_idx: Any) -> Any:
         """Fit the fold's B1 scale from this call's rows when the scale file does not exist."""
         path = Path(e.stats_file(month=month))
+        if path.exists() and not k.stamp_matches(path=path, group="fit"):
+            msg = f"{path} was written under other code; delete it and its fits"
+            raise mine.GateFailedError(msg)
         if not path.exists():
             if month not in e.FOLDS:
                 e.FOLDS.clear()
                 e.FOLDS[month] = e.c562.FoldColumns(fit_until_idx=e.fit_until(month=month))
+            limit = e.c.us(t=e.c.month_start(month=month)) - e.c.CUTOFF_AGE_US
+            valid_us = e.c.prep422.GRID_START_US + np.asarray(target_idx) * e.c.prep422.STEP_US
+            use = valid_us <= limit
+            if not use.any():
+                msg = f"{month}: the first B1 call holds no row before the cut-off minus 3.5 hours"
+                raise mine.GateFailedError(msg)
             raw = e.FOLDS[month]._raw_real(
-                arm="B1", primary=primary, origin_idx=origin_idx, valid_idx=target_idx
-            )
+                arm="B1", primary=np.asarray(primary)[use],
+                origin_idx=np.asarray(origin_idx)[use], valid_idx=np.asarray(target_idx)[use],
+            )  # fmt: skip
+            if int(valid_us[use].max()) > limit:
+                msg = f"{month}: the B1 scale read a valid time after the cut-off minus 3.5 hours"
+                raise mine.GateFailedError(msg)
             e.EX.fit(raw=raw)
             path.parent.mkdir(parents=True, exist_ok=True)
             np.savez(path, mean=e.EX.mean, std=e.EX.std)
+            k.write_stamp(path=path, group="fit")
             B1_FITTED[month] = str(f740.STATE["stage"])
-            print(f"{month}: B1 scale fitted on {len(raw):,} training rows -> {path}", flush=True)
+            print(
+                f"{month}: B1 scale fitted on {len(raw):,} of {len(valid_us):,} rows with valid "
+                f"time up to {datetime.fromtimestamp(int(valid_us[use].max()) / 1e6, UTC)}",
+                flush=True,
+            )
         return inner(month=month, primary=primary, origin_idx=origin_idx, target_idx=target_idx)
 
     e.finetune_b1_columns = finetune_b1_columns
@@ -586,7 +617,30 @@ def pooled_train(  # noqa: PLR0912, PLR0915 - a copy of `f740.recording_train`
     return epochs, best
 
 
-def stage_a(*, e: Any, args: argparse.Namespace) -> None:
+def _months_before(*, month: str, months: int) -> str:
+    """Return the month `months` calendar months before `month` (both as `YYYY-MM`)."""
+    year, mon = (int(part) for part in month.split("-"))
+    index = year * 12 + mon - 1 - months
+    return f"{index // 12}-{index % 12 + 1:02d}"
+
+
+def check_w560(*, e: Any, stage: str) -> None:
+    """Raise unless the expected-weather cache was written under the current fit code.
+
+    The cache is built by the first `build_month` of a fresh root and then reused. After the first
+    build the cache gets the code stamp; a cache without a matching stamp is stale.
+    """
+    cache = Path(e.W560) / "expected" / "expected_ft_cols.npy"
+    if not cache.exists():
+        return
+    if not k.stamp_path(path=cache).exists():
+        k.write_stamp(path=cache, group="fit")
+    elif not k.stamp_matches(path=cache, group="fit"):
+        msg = f"{cache} ({stage}) was written under other code; delete the cache folder"
+        raise mine.GateFailedError(msg)
+
+
+def stage_a(*, e: Any, args: argparse.Namespace) -> None:  # noqa: PLR0915 - one loop over folds and seeds
     """Train stage A: a network from random weights on the 730 days before the cut-off.
 
     Every parameter is trainable and so is every offset knot, the weights are flat, the learning
@@ -598,11 +652,19 @@ def stage_a(*, e: Any, args: argparse.Namespace) -> None:
 
     clean = e.c.clean_stack()
     for month in args.months:
-        todo = [s for s in args.seeds if not e.step2_file(month=month, seed=s).exists()]
+        todo = []
+        for s in args.seeds:
+            done = Path(e.step2_file(month=month, seed=s))
+            if done.exists() and not k.stamp_matches(path=done, group="fit"):
+                msg = f"{done} was written under other code; delete it and the fits after it"
+                raise mine.GateFailedError(msg)
+            if not done.exists():
+                todo.append(s)
         if not todo:
             continue
         cut = e.c.month_start(month=month)
         mr = e.k.build_month(month=month, clean=clean)
+        check_w560(e=e, stage="after build")
         g = e.k.GpuMonth(mr=mr, device=args.device)
         refit = e.c.select_rows(rows=mr, cutoff=cut, half_life_days=e.UNIFORM_HALF_LIFE)
         refit = e.embargoed(mr=mr, refit=refit, cut=cut)
@@ -636,9 +698,15 @@ def stage_a(*, e: Any, args: argparse.Namespace) -> None:
             )  # fmt: skip
             state = {a: v.detach().cpu() for a, v in model.state_dict().items()}
             save_atomic(obj=state, target=Path(e.W) / RAW_STAGE_A / f"{month}_s{seed}.pt")
-            save_atomic(
-                obj=k751.stage_b_state(state=state), target=e.step2_file(month=month, seed=seed)
-            )
+            knots = state["knots"].numpy()
+            first_knot = k751.knot_index(month=_months_before(month=month, months=24))
+            used = knots[:, first_knot : k751.knot_index(month=month) + 1]
+            if not np.any(used):
+                msg = f"arm {args.arm} {month} s{seed}: every knot of the 730-day window is zero"
+                raise k740.IsolationError(msg)
+            step2 = Path(e.step2_file(month=month, seed=seed))
+            save_atomic(obj=k751.stage_b_state(state=state), target=step2)
+            k.write_stamp(path=step2, group="fit")
             seconds = round(time.monotonic() - started, 1)
             write_fit_log(
                 e=e, stage=RAW_STAGE_A, month=month, seed=seed,
@@ -772,6 +840,36 @@ def hidden_compare(*, f669: Any, args: argparse.Namespace) -> None:
         raise mine.GateFailedError(msg)
 
 
+def origin_test(*, e: Any, f669: Any) -> None:
+    """Run experiment 740's origin-time test once per summary folder.
+
+    The NGED series read experiment 760's summaries (ids 27 and 28), the public GSPs read this
+    experiment's. The test compares each series' weather with its own summary, so each series
+    must be tested against the folder that holds it.
+    """
+    import e00771_rows as rows
+
+    original = e.prep.primaries
+    full = original()
+    saved_dir = e.prep.SUMMARY_DIR
+    report: dict[str, Any] = {}
+    try:
+        for folder, selected in (
+            (rows.NGED_SUMMARIES, full.filter(full["site"].is_in(list(mine.SITES_NGED)))),
+            (k.SUMMARIES, full.filter(~full["site"].is_in(list(mine.SITES_NGED)))),
+        ):
+            if selected.height == 0:
+                continue
+            e.prep.SUMMARY_DIR = folder
+            e.prep.primaries = lambda selected=selected: selected
+            f740.origin_test(f669=f669)
+            report.update(f740.CHECKS["origin_test"])
+    finally:
+        e.prep.primaries = original
+        e.prep.SUMMARY_DIR = saved_dir
+    f740.CHECKS["origin_test"] = report
+
+
 def cap_gpu_memory(*, device: str) -> None:
     """Cap this process's GPU memory at `GPU_MEMORY_CAP_GIB` (a no-op without a GPU)."""
     import torch  # ty: ignore[unresolved-import]
@@ -821,6 +919,10 @@ def run(*, args: argparse.Namespace) -> None:  # noqa: PLR0915 - one branch per 
     f669 = load_pooled_closure(args=args)
     e = f669.e
     patch_inputs(e=e, args=args)
+    cache = Path(e.W560) / "expected" / "expected_ft_cols.npy"
+    if cache.exists() and not k.stamp_matches(path=cache, group="fit"):
+        msg = f"{cache} was written under other code (or has no stamp); delete the cache folder"
+        raise mine.GateFailedError(msg)
     e.train = pooled_train
     if args.hidden:
         f740.hide_from_cap(e=e, month=args.months[0])
@@ -842,6 +944,7 @@ def run(*, args: argparse.Namespace) -> None:  # noqa: PLR0915 - one branch per 
         stage_a(e=e, args=args)
     elif command == "fit":
         fit_all(e=e, args=args)
+        check_w560(e=e, stage="after fit")
     elif command == "assemble":
         f669.assemble()
     elif command == "readout":
@@ -849,7 +952,7 @@ def run(*, args: argparse.Namespace) -> None:  # noqa: PLR0915 - one branch per 
     elif command == "hidden-compare":
         hidden_compare(f669=f669, args=args)
     else:
-        f740.origin_test(f669=f669)
+        origin_test(e=e, f669=f669)
     f740.record_b1_scales(e=e, months=args.months)
     f740.CHECKS["e771"] = {"b1_fitted_in_stage": dict(B1_FITTED), "sites": list(sites)}
     f740.CHECKS["cams_zero_calls_by_stage"] = dict(CAMS_CALLS)

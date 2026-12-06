@@ -61,7 +61,7 @@ def main() -> None:
         if args.sites and row["site"] not in args.sites:
             continue
         target = f437.table_path(site=row["site"])
-        if target.exists():
+        if k.stamp_matches(path=target, group="inputs"):
             print(f"{row['site']}: exists", flush=True)
             continue
         f437.prep.SUMMARY_DIR = (
@@ -76,6 +76,7 @@ def main() -> None:
         partial = target.with_name(target.name + ".partial")
         table.write_parquet(partial)
         partial.replace(target)
+        k.write_stamp(path=target, group="inputs")
         print(row["site"], table.height, "rows", flush=True)
 
 

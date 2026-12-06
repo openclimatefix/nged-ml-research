@@ -3,8 +3,10 @@
 Experiment 87's `series_table()` and experiment 87's `_series_and_arrays()` hold 20 NGED series and
 their arrays, and experiment 633's `build_site` and the later stages read them. `install()` makes
 both return the two NGED GSPs (series 27 and 28, sites D6 and D1) plus one row per admitted public
-GSP, with a site label `G01`, `G02`, ... in sorted-identifier order, so `build_site(site="G01")`
-builds that GSP's rows from its summaries and its settled power.
+GSP, with a site label `G01`, `G02`, ... that is the GSP's `summary_rank` (a gap marks a GSP that
+the polygon rule excluded), so `build_site(site="G01")` builds that GSP's rows from its summaries
+and its settled power. Elexon labels a settlement period by its start and the grid labels each
+half-hour by its end, so the power moves on by 30 minutes.
 
 A public GSP's power on the dense grid is its Elexon settled power (MW) divided by its scoring
 capacity, so the target is a share of capacity like the NGED series. Its half-hours with no
@@ -36,8 +38,8 @@ def gsp_rows() -> pl.DataFrame:
     admitted = (
         pl.read_parquet(k.ADMISSION_TABLE)
         .filter(pl.col("admitted"))
-        .sort("gsp")
-        .with_row_index("rank", offset=1)
+        .sort("summary_rank")
+        .with_columns(rank=pl.col("summary_rank"))
     )
     return admitted.select(
         time_series_id=(pl.col("rank") + k.GSP_ID_BASE).cast(pl.Int32),
@@ -60,7 +62,11 @@ def extended_series_table(*, original: pl.DataFrame, subset: str = "all") -> pl.
     nged = original.filter(pl.col("site").is_in(list(NGED_SITES)))
     gsps = gsp_rows()
     if subset == "near":
-        near = set(pl.read_parquet(k.ADMISSION_TABLE).filter(pl.col("near_nged"))["gsp"].to_list())
+        near = set(
+            pl.read_parquet(k.ADMISSION_TABLE)
+            .filter(pl.col("near_nged") & pl.col("admitted"))["gsp"]
+            .to_list()
+        )
         gsps = gsps.filter(pl.col("gsp").is_in(sorted(near)))
     elif subset == "none":
         gsps = gsps.head(0)
@@ -73,8 +79,11 @@ def extended_series_table(*, original: pl.DataFrame, subset: str = "all") -> pl.
 def gsp_power_on_grid(*, gsp: str, capacity_mw: float, common: Any) -> np.ndarray:
     """Return a GSP's settled power over capacity on experiment 87's dense half-hourly grid."""
     power = pl.read_parquet(k.GSP_POWER, columns=["gsp", "time", "mw"]).filter(pl.col("gsp") == gsp)
-    # Elexon's `time` is the start of the settlement period, in UTC, on the half-hour grid.
-    index = np.asarray(common.grid_index(times=power["time"]))
+    # Elexon's `time` is the start of the settlement period, but experiment 87's grid labels each
+    # half-hour by its end (as NGED's telemetry does), so the label moves on by 30 minutes.
+    index = np.asarray(
+        common.grid_index(times=power.select(pl.col("time") + pl.duration(minutes=30))["time"])
+    )
     values = np.full(len(common.grid_times()), np.nan, dtype=np.float32)
     keep = (index >= 0) & (index < len(values))
     values[index[keep]] = (power["mw"].to_numpy()[keep] / capacity_mw).astype(np.float32)

@@ -1,5 +1,6 @@
 """Experiment 771: constants and paths of the pooled GSP network experiment."""
 
+import hashlib
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
@@ -55,3 +56,39 @@ E760_INPUTS: Final[Path] = (
 """Experiment 760's inputs, which this experiment reads for series 27 and 28."""
 FLAGGED_KEYS: Final[Path] = E760_INPUTS / "flagged_keys.parquet"
 """NGED's flagged half-hours of the two NGED GSPs; a public GSP has none."""
+
+CODE_DIR: Final[Path] = Path(__file__).resolve().parent
+CODE_GROUPS: Final[dict[str, tuple[str, ...]]] = {
+    "inputs": (
+        "e00771_common.py", "e00771_sites.py", "e00771_rows.py", "e00771_testrows.py",
+        "e00771_trailing.py",
+    ),
+    "fit": ("e00771_common.py", "e00771_sites.py", "e00771_control.py", "e00771_fit.py"),
+    "score": ("e00771_common.py", "e00771_sites.py", "e00771_control.py", "e00771_score.py"),
+}  # fmt: skip
+"""The scripts whose bytes decide whether a stored output is still current, by kind of output."""
+
+
+def code_hash(*, group: str) -> str:
+    """Return the SHA-256 of the scripts of a code group (see `CODE_GROUPS`)."""
+    digest = hashlib.sha256()
+    for name in CODE_GROUPS[group]:
+        digest.update(name.encode())
+        digest.update((CODE_DIR / name).read_bytes())
+    return digest.hexdigest()
+
+
+def stamp_path(*, path: Path) -> Path:
+    """Return the sidecar file that holds the code hash an output was written under."""
+    return path.with_name(path.name + ".code")
+
+
+def write_stamp(*, path: Path, group: str) -> None:
+    """Record the current code hash of `group` beside the output `path`."""
+    stamp_path(path=path).write_text(code_hash(group=group))
+
+
+def stamp_matches(*, path: Path, group: str) -> bool:
+    """Return True when `path` exists and was written under the current code of `group`."""
+    stamp = stamp_path(path=path)
+    return path.exists() and stamp.exists() and stamp.read_text() == code_hash(group=group)
