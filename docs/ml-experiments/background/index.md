@@ -22,14 +22,16 @@ the planner did not open.
 9. **[Metered generators and anonymisation](metered-generators-and-anonymisation.md)**: farms, caps,
    labels.
 10. **[Market and other data](market-and-other-data.md)**: prices, PV_Live, DFS, null results.
-11. **[Problems and the best forecast](problems-and-current-best-forecast.md)**: baselines, best
+11. **[Elexon's grid supply point data](elexon-gsp-data.md)**: what the public GSP flows are, and
+    how much of them Elexon flags as estimated.
+12. **[Problems and the best forecast](problems-and-current-best-forecast.md)**: baselines, best
     guess, scores.
-12. **[Adopted and open questions](adopted-and-open-questions.md)**: what is settled, who owns the
+13. **[Adopted and open questions](adopted-and-open-questions.md)**: what is settled, who owns the
     rest.
-13. **[Switching events](switching-events.md)**: load transfers between substations, and what a
+14. **[Switching events](switching-events.md)**: load transfers between substations, and what a
     detector must output.
-14. **[Data processing](../data-processing.md)**: steps every experiment applies to the data.
-15. **[Glossary](../glossary.md)**: terms the experiment pages use without defining.
+15. **[Data processing](../data-processing.md)**: steps every experiment applies to the data.
+16. **[Glossary](../glossary.md)**: terms the experiment pages use without defining.
 
 The reference page [What is on disk](what-is-on-disk.md) says where each data set sits under
 `data/` and how to read it.
