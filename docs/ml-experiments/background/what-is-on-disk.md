@@ -25,7 +25,7 @@ These are written by the Dagster application, not by experiments.
 | `data/NGED/cleaned_power_time_series.delta` | The raw rows plus a `drop_reason` column | `studies.power.scan_power` |
 | `data/NGED/metadata.parquet` | The `TimeSeriesMetadata` table | `pl.read_parquet` |
 | `data/NGED/list_of_downloaded_files.parquet` | Which NGED files the ingest has downloaded | Ingest bookkeeping |
-| `data/NWP/` | The ECMWF ENS Delta table, from 2024-04-01 | `delta_store.nwp`; see [weather inputs](weather-inputs-by-product.md#ecmwf-ens) |
+| `data/NWP/` | The ECMWF ENS Delta table: one 00:00 UTC run per day from 2020-10-15 to 2026-12-07 (16.3 billion rows, 411 GB) | `delta_store.nwp`; see [weather inputs](weather-inputs-by-product.md#ecmwf-ens) |
 | `data/h3_grid_weights.parquet` | Fractional H3 cell overlap with the Great Britain boundary | Spatial NWP aggregation |
 | `data/effective_capacity/` | The effective capacity per series (99th percentile of absolute power) | `EffectiveCapacity` contract |
 | `data/eligible_time_series/` | Which series are eligible per cross-validation fold | Delta, partitioned by `fold_id` |

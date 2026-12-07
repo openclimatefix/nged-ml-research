@@ -16,7 +16,7 @@ issues](https://openclimatefix.github.io/nged-substation-forecast/architecture/e
 
 | Product | What it is | Delay before use | Exists at forecast time? | Training rule |
 |---|---|---|---|---|
-| ECMWF ENS (51 members) | Ensemble forecast, stored by `delta_store.nwp` | A run is usable 9 hours after its `init_time` (`NWP_PUBLICATION_DELAY_HOURS`) | Yes: the production input | Train on ENS history, which starts 2024-04-01 on disk |
+| ECMWF ENS (51 members) | Ensemble forecast, stored by `delta_store.nwp` | A run is usable 9 hours after its `init_time` (`NWP_PUBLICATION_DELAY_HOURS`) | Yes: the production input | Train on ENS history, which starts 2020-10-15 on disk |
 | ERA5 | ECMWF reanalysis, an estimate of past weather | About 5 days through the Climate Data Store | No: a ceiling at lag times | Version-1 plan: the training product for every variable except irradiance |
 | CAMS solar radiation | Satellite-derived irradiance, point time-series API | 1 day: a request that names today is rejected | No: nothing about the day being forecast | The planned training product for irradiance |
 | UKV (Met Office) | 2 km deterministic UK weather model | Three variants exist; see below | Only the live feed | Train on the product that will serve; never train on the Centre for Environmental Data Analysis (CEDA) archive and serve the live feed |
@@ -58,12 +58,10 @@ issues](https://openclimatefix.github.io/nged-substation-forecast/architecture/e
   and the [ECMWF ENS known
   issues](https://openclimatefix.github.io/nged-substation-forecast/architecture/ecmwf-ens-known-issues/)
   (code).
-- **The ENS archive on disk starts at 2024-04-01.** Source Cooperative stages about 3 further years
-  as raw GRIB1 (complete dates 2021-03-21 to 2024-03-31), and a pilot decoded them bit-exact. See
-  the [training-history
-page](https://openclimatefix.github.io/nged-substation-forecast/roadmap/training-history/) for
-whether the full fetch has
-  run (disk; docs).
+- **The ENS archive on disk starts at 2020-10-15.** The Delta table holds one 00:00 UTC run per
+  day, with all 51 members, from 2020-10-15 to 2026-12-07 (as measured on 2026-12-07), and every
+  calendar year from 2021 to 2025 has all 365 runs. The table has 16.3 billion rows in 2,244 data
+  files that total 411 GB.
 - **Two ENS caches exist for the grid supply points: experiment 633's starts with the 2024-04-01
   run, and experiment 751's long cache holds the 00:00 UTC runs from 2020-10-15.** Folds 2025-11 to
   2026-03 of experiment 750 trained stage 2 on only 14 to 23 months of ENS from the short cache, and
