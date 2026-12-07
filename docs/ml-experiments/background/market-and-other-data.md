@@ -36,6 +36,9 @@ and the folders' READMEs (docs, disk). Nothing we hold says when the frequency s
   ([data
 sources](https://openclimatefix.github.io/nged-substation-forecast/roadmap/data-sources/#what-the-data-looks-like);
 docs).
+- **Elexon flags 1.7% of its public GSP half-hours as estimated, mostly in a few long spells at a few
+  ids.** The [GSP data page](elexon-gsp-data.md) has the survey (exp 773; 371 ids, 5 years;
+  provisional).
 - **Elexon's public GSP flows (77 ids, 2020 onwards) support a neural network trained on 50 admitted
   GSPs, and pooling them did not measurably change the CRPS at Walpole or Bicker Fen.** The 50
   admitted public GSPs forecast at 1.2 to 7.2 points of scoring capacity, with lags that are not

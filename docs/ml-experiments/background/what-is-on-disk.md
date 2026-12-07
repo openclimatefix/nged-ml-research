@@ -51,6 +51,9 @@ These are written by the Dagster application, not by experiments.
 
 - **Check `data/studies/downloads/` before fetching a product again.** A re-fetch or an egress that
   costs over £30 needs the maintainer's approval first (disk).
+- **Experiment 773 holds the estimate flags of Elexon's GP9 flows for all 371 GSP ids under
+  `data/ml-experiments/00773-gsp-elexon-estimate-survey/`**, in `half_hours.parquet`,
+  `collapsed.parquet`, and `tables/` ([Elexon's grid supply point data](elexon-gsp-data.md); disk).
 - **Studies write their built frames under `data/studies/<study>/`**, and private tables under
   `data/studies/_private/`. Neither goes to git (disk).
 
