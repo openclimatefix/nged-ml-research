@@ -895,8 +895,8 @@ rule. Evidence: [experiment
 **Read the ECMWF ensemble archive through `Nwp.scan_delta`, not through a folder-name pattern.** The
 archive's partition folder names are `init_time=...T00%3A00%3A00.000000Z`, and an earlier store
 named them `init_time=...%2000%3A00...`. Every script that builds a folder name takes it from
-`studies.nwp_partitions`, so a later change of the name is made in one place. Applies to experiments that
-rebuild ENS summaries. Evidence: [experiment
+`studies.nwp_partitions`, so a later change of the name is made in one place. Applies to
+experiments that rebuild ENS summaries. Evidence: [experiment
 751](00751-gsp-ens-only-against-era5-cams-pretraining/result.md), whose rebuilt D1 and D6 summaries
 equal experiment 633's stored summaries on the overlap.
 
