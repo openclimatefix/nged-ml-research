@@ -29,22 +29,30 @@ BEFORE: Final = (date(2026, 10, 10), date(2026, 10, 23))
 AFTER: Final = (date(2026, 10, 24), date(2026, 11, 9))
 CONTEXT: Final = (date(2026, 7, 1), date(2026, 11, 30))
 SERIES: Final = {
-    "nged": ("NGED series 27", ocf.BRAND_ORANGE),
+    "nged": ("NGED series 27 (Walpole)", ocf.BRAND_ORANGE),
     "elexon_sum": ("Elexon WALP_1 + WALP_B", ocf.DATA_BLUE),
-    "walp_1": ("Elexon WALP_1", ocf.DATA_SKY),
-    "walp_b": ("Elexon WALP_B", ocf.DATA_GREEN),
+    "walp_1": ("Elexon WALP_1 alone", ocf.DATA_SKY),
+    "walp_b": ("Elexon WALP_B alone", ocf.DATA_GREEN),
 }
 """Each plotted column's legend label and colour; the two compared series are orange and blue."""
-STROKE_WIDTHS: Final = {"nged": 2.2, "elexon_sum": 1.8, "walp_1": 0.9, "walp_b": 0.9}
-"""Line widths: the two compared series thick, the two Elexon components thin."""
+STROKE_WIDTHS: Final = {"nged": 3.0, "elexon_sum": 1.3, "walp_1": 0.9, "walp_b": 0.9}
+"""Line widths: NGED's series thick and drawn first, so the thinner Elexon sum shows on it."""
+STROKE_DASHES: Final = {"nged": [1, 0], "elexon_sum": [1, 0], "walp_1": [1, 0], "walp_b": [4, 2]}
+"""Dash patterns: `WALP_B` is dashed, because Data Sky and Data Green differ little in lightness."""
+DRAW_ORDER: Final = ("walp_1", "walp_b", "nged", "elexon_sum")
 LABELS: Final = [label for label, _ in SERIES.values()]
 COLOURS: Final = [colour for _, colour in SERIES.values()]
 RUN_CHANGES: Final = (
-    (date(2026, 8, 18), "R1 from here"),
-    (date(2026, 10, 21), "initial from here"),
-    (date(2026, 11, 17), "interim"),
+    (date(2026, 8, 18), "R1"),
+    (date(2026, 10, 21), "SF"),
+    (date(2026, 11, 17), "II"),
 )
+"""The first UTC day of each Elexon run type, labelled with the run type's code."""
 RULE_GREY: Final = "#555555"
+ONE_ESTIMATED: Final = ocf.GREY_2
+"""Background shade where Elexon estimated `WALP_1` only."""
+BOTH_ESTIMATED: Final = ocf.GREY_3
+"""Background shade where Elexon estimated both `WALP_1` and `WALP_B`."""
 FIG_HEIGHT_PX: Final = 200
 TITLE_CHARACTERS: Final = 112
 """Characters per title line that fit the 680-pixel plot area at 11-point type."""
@@ -95,19 +103,45 @@ def daily(*, half_hours: pl.DataFrame) -> pl.DataFrame:
 def lines(
     *, frame: pl.DataFrame, x: alt.X, y_title: str, height: int, width: int
 ) -> alt.LayerChart:
-    """Draw the four series as lines, the Elexon components thin and NGED's series on top."""
-    color = alt.Color(
-        "series:N",
-        scale=alt.Scale(domain=LABELS, range=COLOURS),
-        legend=alt.Legend(title=None, orient="top", columns=4, symbolStrokeWidth=3),
-    )
+    """Draw the four series as lines: the components thin, NGED's thick, the Elexon sum on top."""
+    legend = alt.Legend(title=None, orient="top", columns=4, symbolType="stroke", symbolSize=300)
+    color = alt.Color("series:N", scale=alt.Scale(domain=LABELS, range=COLOURS), legend=legend)
+    width_scale = alt.Scale(domain=LABELS, range=[STROKE_WIDTHS[k] for k in SERIES])
+    dash_scale = alt.Scale(domain=LABELS, range=[STROKE_DASHES[k] for k in SERIES])
     layers = [
         alt.Chart(frame.filter(pl.col("key") == key))
-        .mark_line(strokeWidth=STROKE_WIDTHS[key], aria=False)
-        .encode(x=x, y=alt.Y("mw:Q", title=y_title), color=color)  # ty: ignore[unresolved-attribute]
-        for key in ("walp_1", "walp_b", "elexon_sum", "nged")
+        .mark_line(aria=False)
+        .encode(  # ty: ignore[unresolved-attribute]
+            x=x,
+            y=alt.Y("mw:Q", title=y_title),
+            color=color,
+            strokeWidth=alt.StrokeWidth("series:N", scale=width_scale, legend=legend),
+            strokeDash=alt.StrokeDash("series:N", scale=dash_scale, legend=legend),
+        )
+        for key in DRAW_ORDER
     ]
     return alt.LayerChart(layer=layers, width=width, height=height)
+
+
+def estimate_shading(*, start: datetime, end: datetime) -> alt.LayerChart:
+    """Shade the spans between `start` and `end` where Elexon estimated `WALP_1` or both ids.
+
+    In both windows `main` draws, every `WALP_B` span lies inside a `WALP_1` span, so the darker
+    shade drawn over a `WALP_B` span marks the half-hours where both ids are estimated.
+    """
+    layers = []
+    for gsp, fill in (("WALP_1", ONE_ESTIMATED), ("WALP_B", BOTH_ESTIMATED)):
+        spans = data.estimated_spells(gsp=gsp, min_hours=12)
+        frame = pl.DataFrame(
+            {"a": [max(a, start) for a, _ in spans], "b": [min(b, end) for _, b in spans]},
+            schema={"a": pl.Datetime("us", "UTC"), "b": pl.Datetime("us", "UTC")},
+        ).filter(pl.col("a") < pl.col("b"))
+        layers.append(
+            alt.Chart(frame)
+            .mark_rect(color=fill, aria=False)
+            .encode(x=alt.X("a:T", scale=alt.Scale(type="utc")), x2="b:T")  # ty: ignore[unresolved-attribute]
+        )
+    return alt.LayerChart(layer=layers)
 
 
 def rules(*, days: list[date], dash: list[int]) -> alt.Chart:
@@ -240,6 +274,23 @@ def write_report(*, half: pl.DataFrame, day: pl.DataFrame) -> None:
                 f"mean of daily means {start} to {end} ({w.height} days): "
                 + ", ".join(f"{SERIES[k][0]} {m[k][0]:.1f}" for k in SERIES)
             )
+    report.append("half-hours Elexon estimated (latest run), runs of consecutive half-hours (UTC):")
+    for gsp in ("WALP_1", "WALP_B", "BICF_1"):
+        report.extend(
+            f"  {gsp}: {a} to {b} ({(b - a) / timedelta(minutes=30):.0f} half-hours)"
+            for a, b in data.estimated_spells(gsp=gsp)
+        )
+    for label, start, end in (
+        ("1 Jul to 15 Aug 2026", date(2026, 7, 1), date(2026, 8, 15)),
+        ("16 Aug to 9 Oct 2026", date(2026, 8, 16), date(2026, 10, 9)),
+        ("10 to 23 Oct 2026", BEFORE[0], BEFORE[1]),
+        ("24 Oct to 9 Nov 2026", AFTER[0], AFTER[1]),
+    ):
+        w = both.filter(pl.col("day").is_between(start, end))
+        report.append(
+            f"  share estimated, {label}: WALP_1 {w['walp_1_estimated'].mean():.3f}, "
+            f"WALP_B {w['walp_b_estimated'].mean():.3f}"
+        )
     (OUT / "report.txt").write_text("\n".join(report) + "\n")
     print("\n".join(report))
 
@@ -283,15 +334,17 @@ def main() -> None:
         width=width,
     )
     marks = rules(days=[STEP_DAY], dash=[4, 3]) + rules(days=[date(2026, 10, 21)], dash=[1, 3])
+    shade = estimate_shading(start=utc(domain[0]), end=utc(domain[1]))
     fig1 = (
-        alt.vconcat(top + marks, bottom + marks)
+        alt.vconcat(shade + top + marks, shade + bottom + marks)
         .resolve_scale(color="shared")
         .properties(
             title=title(
-                "Walpole, 10 Oct to 9 Nov 2026: NGED series 27 falls below Elexon's WALP_1 + "
-                "WALP_B from 24 Oct, while the Elexon sum keeps its level. Import is positive. "
-                "Dashed rule: 24 Oct. Dotted rule: Elexon's run type changes from R1 to initial "
-                "settlement on 21 Oct."
+                "Walpole, 10 Oct to 9 Nov 2026, in MW with import positive: NGED series 27 falls "
+                "below Elexon's WALP_1 + WALP_B from 24 Oct (dashed rule), while the Elexon sum "
+                "keeps its level. Elexon flags every WALP_1 value drawn here as estimated, not "
+                "metered, and every WALP_B value from 15 Oct too (darker shading). Dotted rule: "
+                "Elexon's run type changes from R1 to SF (initial settlement) on 21 Oct."
             )
         )
     )
@@ -322,15 +375,18 @@ def main() -> None:
         .encode(x=alt.X("x:T", scale=alt.Scale(type="utc")), y=alt.value(2), text="label:N")  # ty: ignore[unresolved-attribute]
     )
     fig2 = (
-        base
+        estimate_shading(start=utc(CONTEXT[0]), end=utc(CONTEXT[1] + timedelta(days=1)))
+        + base
         + rules(days=[d for d, _ in RUN_CHANGES], dash=[1, 3])
         + run_text
         + rules(days=[SPLIT_DAY, STEP_DAY], dash=[4, 3])
     ).properties(
         title=title(
-            "Walpole daily mean power, 1 Jul to 30 Nov 2026: NGED series 27 lies on Elexon's "
-            "WALP_1 + WALP_B until 15 Aug, runs above it from 16 Aug, and falls below it from "
-            "24 Oct (dashed rules). Dotted rules: Elexon run type changes (R2 before 18 Aug). "
+            "Walpole daily mean power, 1 Jul to 30 Nov 2026, in MW with import positive: NGED "
+            "series 27 lies on Elexon's WALP_1 + WALP_B until 15 Aug, runs above it from 16 Aug, "
+            "and falls below it from 24 Oct (dashed rules). Shading: Elexon flags WALP_1 as "
+            "estimated, not metered, from 16 Aug, and WALP_B too from 15 Oct (darker). Dotted "
+            "rules: Elexon's run type changes, labelled with the new run (R2 before 18 Aug). "
             "Missing days are bridged."
         )
     )

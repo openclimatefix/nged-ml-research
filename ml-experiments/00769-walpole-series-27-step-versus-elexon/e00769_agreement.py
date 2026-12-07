@@ -27,9 +27,10 @@ AGREEMENT_STARTS: Final = date(2021, 12, 1)
 WALPOLE_AGREES: Final = (AGREEMENT_STARTS, SPLIT_DAY - timedelta(days=1))
 WALPOLE_EPISODES: Final = (
     (date(2022, 10, 4), date(2022, 11, 1)),
-    (date(2025, 12, 2), date(2026, 1, 25)),
+    (date(2025, 12, 2), date(2025, 12, 3)),
+    (date(2025, 12, 22), date(2026, 1, 25)),
 )
-"""Spells inside `WALPOLE_AGREES` when the daily largest absolute difference exceeds 15 MW."""
+"""Runs of days inside `WALPOLE_AGREES` whose largest absolute difference exceeds 15 MW."""
 OUTLIER_MW: Final = 15.0
 WEEKS: Final = (
     ("winter week", date(2025, 2, 3)),
@@ -38,7 +39,12 @@ WEEKS: Final = (
 """The Monday of each chosen week; `main` adds the week holding Walpole's largest flow."""
 DIFF_TICKS: Final = [-300, -30, -3, 3, 30, 300]
 WIDTH_PX: Final = CONTENT_WIDTH_PX - 70
-LEGEND: Final = alt.Legend(title=None, orient="top", symbolStrokeWidth=3)
+LEGEND: Final = alt.Legend(title=None, orient="top", symbolStrokeWidth=3, labelLimit=0)
+NGED_LABEL: Final = "NGED series 27 (Walpole) or 28 (Bicker Fen)"
+ELEXON_LABEL: Final = "Elexon WALP_1 + WALP_B, or BICF_1"
+HISTORY_HEIGHT_PX: Final = 230
+STRIP_PX: Final = 7
+"""Height of the strip along the foot of a history panel that marks Elexon's estimated spells."""
 
 
 def day_of(column: str) -> pl.Expr:
@@ -73,6 +79,39 @@ def summary(*, frame: pl.DataFrame, label: str) -> str:
     )
 
 
+def revisions(*, nged: pl.DataFrame, start: date, end: date) -> str:
+    """Return how far each Elexon run of the Walpole sum lies from series 27, from `start` to `end`.
+
+    Args:
+        nged: `data.paired(series_id=WALPOLE)`.
+        start: The first UTC day compared.
+        end: The last UTC day compared.
+
+    Returns:
+        One report line: the mean and mean absolute difference of series 27 from each run's sum.
+    """
+    runs = (
+        data.all_runs()
+        .filter(pl.col("gsp").is_in(data.ELEXON_IDS[WALPOLE]))
+        .group_by("time", "run", "run_no")
+        .agg(elexon=pl.col("mw").sum(), n=pl.len())
+        .filter(pl.col("n") == len(data.ELEXON_IDS[WALPOLE]))
+        .join(nged.select("time", "nged"), on="time")
+        .filter(day_of("time").is_between(start, end))
+        .group_by("run")
+        .agg(
+            n=pl.len(),
+            mean=(pl.col("nged") - pl.col("elexon")).mean(),
+            mad=(pl.col("nged") - pl.col("elexon")).abs().mean(),
+        )
+        .sort("run")
+    )
+    return f"series 27 minus each Elexon run's sum, {start} to {end}: " + "; ".join(
+        f"{r} ({n} half-hours) mean {m:.1f}, mean absolute {a:.1f} MW"
+        for r, n, m, a in runs.iter_rows()
+    )
+
+
 def weeks_figure(
     *, pairs: dict[int, pl.DataFrame], weeks: list[tuple[str, date]]
 ) -> alt.VConcatChart:
@@ -87,13 +126,13 @@ def weeks_figure(
             )
             long = w.unpivot(on=["nged", "elexon"], index="time", value_name="mw").with_columns(
                 source=pl.col("variable").replace_strict(
-                    {"nged": "NGED series", "elexon": "Elexon settled flow"}
+                    {"nged": NGED_LABEL, "elexon": ELEXON_LABEL}
                 )
             )
             color = alt.Color(
                 "source:N",
                 scale=alt.Scale(
-                    domain=["NGED series", "Elexon settled flow"],
+                    domain=[NGED_LABEL, ELEXON_LABEL],
                     range=[ocf.BRAND_ORANGE, ocf.DATA_BLUE],
                 ),
                 legend=LEGEND,
@@ -103,7 +142,7 @@ def weeks_figure(
             sunday = monday + timedelta(days=6)
             head = (
                 f"{data.GSP_NAMES[sid]}, {label}, {monday:%-d %b} to {sunday:%-d %b %Y}: "
-                f"mean difference {w['diff'].mean():.1f} MW"
+                f"mean difference {w.select(pl.col('diff').mean().round(1) + 0.0).item():.1f} MW"
             )
             chart = alt.layer(
                 alt.Chart(long.filter(pl.col("variable") == "nged"))
@@ -236,7 +275,7 @@ def scatter_figure(*, agree: dict[int, pl.DataFrame]) -> alt.HConcatChart:
             title=title(
                 "Over the agreeing half-hours, NGED's series and Elexon's settled flow sit on the "
                 "1:1 line (orange, dashed) at both GSPs. Walpole: 1 Dec 2021 to 15 Aug 2026 less "
-                "two spells of disagreement; Bicker Fen: the whole history from Dec 2019. Import "
+                "three spells of disagreement; Bicker Fen: the whole history from Dec 2019. Import "
                 "is positive."
             )
         )
@@ -315,6 +354,24 @@ def history_figure(*, pairs: dict[int, pl.DataFrame]) -> alt.VConcatChart:
                 .mark_text(align="right", dx=-3, baseline="top", color=RULE_GREY, fontSize=10)
                 .encode(x=alt.X("x:T", scale=t_scale), y=alt.value(3), text="label:N"),  # ty: ignore[unresolved-attribute]
             ]
+        estimated = [
+            (a, b) for gsp in data.ELEXON_IDS[sid] for a, b in data.estimated_spells(gsp=gsp)
+        ]
+        layers.append(
+            alt.Chart(
+                pl.DataFrame(
+                    {"a": [a for a, _ in estimated], "b": [b for _, b in estimated]},
+                    schema={"a": pl.Datetime("us", "UTC"), "b": pl.Datetime("us", "UTC")},
+                )
+            )
+            .mark_rect(color=ocf.BLACK_1, aria=False)
+            .encode(  # ty: ignore[unresolved-attribute]
+                x=alt.X("a:T", scale=t_scale),
+                x2="b:T",
+                y=alt.value(HISTORY_HEIGHT_PX - STRIP_PX),
+                y2=alt.value(HISTORY_HEIGHT_PX),
+            )
+        )
         ids = " + ".join(data.ELEXON_IDS[sid])
         head = f"{data.GSP_NAMES[sid]}: NGED series {sid} minus Elexon {ids}" + (
             " (grey: the spells left out of the agreeing period)" if sid == WALPOLE else ""
@@ -322,18 +379,19 @@ def history_figure(*, pairs: dict[int, pl.DataFrame]) -> alt.VConcatChart:
         panels.append(
             alt.layer(*layers).properties(
                 width=WIDTH_PX,
-                height=230,
+                height=HISTORY_HEIGHT_PX,
                 title=alt.Title(head, anchor="start", fontSize=11, fontWeight="normal"),
             )
         )
     return alt.vconcat(*panels, spacing=16).properties(
         title=title(
             "NGED minus Elexon, Dec 2019 to Dec 2026: Bicker Fen stays within a few MW throughout; "
-            "Walpole stays within a few MW from 1 Dec 2021 to 15 Aug 2026 except two spells, and "
+            "Walpole stays within a few MW from 1 Dec 2021 to 15 Aug 2026 except three spells, and "
             "splits on 16 Aug 2026. Line: each UTC day's mean; band: the day's 5% to 95% range of "
-            "half-hours; black rule: zero; dashed rules: 1 Dec 2021, 16 Aug 2026, and 24 Oct 2026. "
-            "The y-axis is symmetric-logarithmic (linear within ±1 MW), so a few MW and a few "
-            "hundred MW both show."
+            "half-hours; solid grey rule: zero; dashed rules: 1 Dec 2021, 16 Aug 2026, and 24 Oct "
+            "2026. Black strip along the foot of each panel: half-hours Elexon flags as estimated, "
+            "not metered. The y-axis is symmetric-logarithmic (linear within ±1 MW), so a few MW "
+            "and a few hundred MW both show."
         )
     )
 
@@ -365,6 +423,22 @@ def main() -> None:
                 label=f"series 27 spell {start} to {end}",
             )
         )
+    for sid, frame in pairs.items():
+        first = AGREEMENT_STARTS if sid == WALPOLE else frame.select(day_of("time").min()).item()
+        since = frame.filter(day_of("time") >= first)
+        for flag, part in since.group_by("estimated", maintain_order=True):
+            report.append(
+                f"series {sid} from {first}, Elexon estimated={flag[0]}: {part.height} "
+                f"half-hours, mean absolute difference {part['diff'].abs().mean():.1f} MW, share "
+                f"beyond {OUTLIER_MW:.0f} MW {(part['diff'].abs() > OUTLIER_MW).mean():.3f}"
+            )
+    for start, end in WALPOLE_EPISODES:
+        w = walpole.filter(pl.col("day").is_between(start, end))
+        report.append(
+            f"series 27 spell {start} to {end}: share of half-hours Elexon estimated "
+            f"{w['estimated'].mean():.3f}"
+        )
+    report.append(revisions(nged=pairs[WALPOLE], start=date(2025, 12, 22), end=date(2026, 1, 25)))
     days = (
         pairs[BICKER_FEN]
         .group_by(day=day_of("time"))
