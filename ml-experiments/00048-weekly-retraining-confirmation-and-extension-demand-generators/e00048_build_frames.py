@@ -37,6 +37,7 @@ import e00048_gen_common as gen
 import numpy as np
 import polars as pl
 from ml_core.features._nwp import _upsample_nwp_to_half_hourly
+from studies.nwp_partitions import init_time_stamp
 from studies.solar import azimuth, zenith
 
 HORIZON_HOURS: Final[float] = 351.0
@@ -93,7 +94,7 @@ RUN_KEY_COLUMNS: Final[tuple[str, ...]] = (
 
 def partition_path(*, run: datetime) -> Path:
     """Return the archive folder of a run, whose name percent-encodes the init time."""
-    stamp = f"{run:%Y-%m-%d} 00:00:00.000000".replace(" ", "%20").replace(":", "%3A")
+    stamp = init_time_stamp(run=run)
     return common.ARCHIVE_DIR / f"init_time={stamp}"
 
 

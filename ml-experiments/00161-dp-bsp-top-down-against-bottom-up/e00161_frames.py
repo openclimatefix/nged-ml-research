@@ -26,6 +26,7 @@ import numpy as np
 import polars as pl
 from ml_core.features._nwp import _upsample_nwp_to_half_hourly
 from studies.dp_features import default_input_paths
+from studies.nwp_partitions import init_time_stamp
 from studies.sources import ML_EXPERIMENTS_DATA_DIR, REPO_DATA_DIR
 
 N_MEMBERS: Final[int] = 51
@@ -87,7 +88,7 @@ def stored_frame(*, run: datetime) -> Path | None:
 
 def archive_frame(*, run: datetime, sites: pl.DataFrame) -> pl.DataFrame:
     """Return a run's weather at the BSPs from the archive, on the half-hourly grid."""
-    stamp = f"{run:%Y-%m-%d} 00:00:00.000000".replace(" ", "%20").replace(":", "%3A")
+    stamp = init_time_stamp(run=run)
     cells = sites["h3_res_5"].to_list()
     native = (
         pl.scan_parquet(ARCHIVE_DIR / f"init_time={stamp}" / "*.parquet")

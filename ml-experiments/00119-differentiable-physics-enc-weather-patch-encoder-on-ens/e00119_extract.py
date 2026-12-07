@@ -20,6 +20,7 @@ import e00119_common as common
 import h3
 import numpy as np
 import polars as pl
+from studies.nwp_partitions import init_time_folder_name
 
 FIELD_COLUMNS: Final[list[str]] = list(common.FIELDS)
 _CELLS: list[int] = []
@@ -71,7 +72,7 @@ def read_run(run: datetime) -> tuple[np.ndarray, np.ndarray, np.ndarray, int]:
         and the number of members found (the minimum over cells).
     """
     cells, index = _CELLS, _INDEX
-    folder = common.NWP_DIR / f"init_time={run:%Y-%m-%d}%2000%3A00%3A00.000000"
+    folder = common.NWP_DIR / init_time_folder_name(run=run)
     frame = (
         pl.scan_parquet(list(folder.glob("*.parquet")))
         .filter(pl.col("h3_index").is_in(cells))

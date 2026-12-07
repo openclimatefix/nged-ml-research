@@ -23,6 +23,7 @@ import e00036_gen_common as gen
 import numpy as np
 import polars as pl
 from ml_core.features._nwp import _upsample_nwp_to_half_hourly
+from studies.nwp_partitions import init_time_stamp
 from studies.solar import azimuth, zenith
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
@@ -95,7 +96,7 @@ def _wind_columns(*, height: str) -> list[pl.Expr]:
 
 def run_rows(*, run: datetime, series: pl.DataFrame) -> pl.DataFrame:
     """Return one run's half-hourly generator weather for all 51 members."""
-    stamp = f"{run:%Y-%m-%d} 00:00:00.000000".replace(" ", "%20").replace(":", "%3A")
+    stamp = init_time_stamp(run=run)
     cells = series["h3_res_5"].unique().to_list()
     native = (
         pl.scan_parquet(ARCHIVE_DIR / f"init_time={stamp}" / "*.parquet")

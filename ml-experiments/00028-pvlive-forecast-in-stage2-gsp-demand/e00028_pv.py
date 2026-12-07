@@ -23,6 +23,7 @@ import numpy as np
 import polars as pl
 import xgboost as xgb
 from ml_core.features._nwp import _upsample_nwp_to_half_hourly
+from studies.nwp_partitions import init_time_stamp
 from studies.solar import azimuth, zenith
 from studies.sources import PER_STUDY_DIR
 
@@ -130,7 +131,7 @@ def archive_run(*, run: datetime, series: pl.DataFrame) -> pl.DataFrame:
         Rows keyed by `KEY_COLUMNS` with the weather columns, from the run's
         `power_fcst_init_time` to 351 hours later.
     """
-    stamp = f"{run:%Y-%m-%d} 00:00:00.000000".replace(" ", "%20").replace(":", "%3A")
+    stamp = init_time_stamp(run=run)
     cells = series["h3_res_5"].unique().to_list()
     native = (
         pl.scan_parquet(ARCHIVE_DIR / f"init_time={stamp}" / "*.parquet")

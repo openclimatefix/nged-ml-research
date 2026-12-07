@@ -21,6 +21,7 @@ from typing import Final
 import e00018_common as common
 import polars as pl
 from ml_core.features._nwp import _upsample_nwp_to_half_hourly
+from studies.nwp_partitions import init_time_stamp
 from weather_utils.analysis_proxy import select_analysis_proxy
 
 FIRST_RUN: Final[datetime] = datetime(2024, 4, 1, tzinfo=UTC)
@@ -40,7 +41,7 @@ WEATHER: Final[tuple[str, ...]] = (*ENS_COLUMNS, "wind_speed_10m")
 
 def run_rows(*, run: datetime, series: pl.DataFrame) -> pl.DataFrame:
     """Return one run's control-member half-hours for every series, with the run's start time."""
-    stamp = f"{run:%Y-%m-%d} 00:00:00.000000".replace(" ", "%20").replace(":", "%3A")
+    stamp = init_time_stamp(run=run)
     cells = series["h3_res_5"].unique().to_list()
     native = (
         pl.scan_parquet(common.ARCHIVE_DIR / f"init_time={stamp}" / "*.parquet")
