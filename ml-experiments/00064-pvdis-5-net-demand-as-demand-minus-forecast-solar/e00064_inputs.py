@@ -46,6 +46,7 @@ import numpy as np
 import polars as pl
 import pvlib
 from ml_core.features._nwp import _upsample_nwp_to_half_hourly
+from studies.nwp_partitions import init_time_stamp
 from studies.pv_physics import SunAndSky, plant_power_mw, solar_position
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
@@ -268,7 +269,7 @@ def read_early_shortwave(*, run: datetime, series: pl.DataFrame) -> pl.DataFrame
         mean ending at `valid_time`), for valid times after the run's initialisation time and at
         most `LAG_RUN_HOURS` hours later.
     """
-    stamp = f"{run:%Y-%m-%d} 00:00:00.000000".replace(" ", "%20").replace(":", "%3A")
+    stamp = init_time_stamp(run=run)
     native = (
         pl.scan_parquet(ARCHIVE_DIR / f"init_time={stamp}" / "*.parquet")
         .select("h3_index", "ensemble_member", "valid_time", SHORTWAVE_SOURCE)
@@ -363,7 +364,7 @@ def build_lag_runs(*, series: pl.DataFrame, runs: list[datetime], limit: int | N
     LAG_RUNS_DIR.mkdir(parents=True, exist_ok=True)
     for run in runs[:limit]:
         target = LAG_RUNS_DIR / f"run={run:%Y-%m-%d}.parquet"
-        stamp = f"{run:%Y-%m-%d} 00:00:00.000000".replace(" ", "%20").replace(":", "%3A")
+        stamp = init_time_stamp(run=run)
         if target.exists():
             continue
         if not (ARCHIVE_DIR / f"init_time={stamp}").exists():

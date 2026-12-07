@@ -62,6 +62,7 @@ import polars as pl
 from contracts.weather_schemas import Nwp
 from e00707_models import GROUPS, Layout  # ty: ignore[unresolved-import]
 from ml_core.features._nwp import _upsample_nwp_to_half_hourly
+from studies.nwp_partitions import INIT_TIME_FOLDER_PATTERN
 from studies.power import CLEANED_POWER_DELTA_URI
 from studies.sources import ML_EXPERIMENTS_DATA_DIR, REPO_DATA_DIR, STUDIES_DATA_DIR
 
@@ -142,7 +143,7 @@ SOURCE_COLUMNS: Final[tuple[str, ...]] = (
     *WIND_COLUMNS,
 )
 """The columns read from the table: the network does not read precipitation type."""
-PARTITION_PATTERN: Final[re.Pattern[str]] = re.compile(r"init_time=(\d{4}-\d{2}-\d{2})%20")
+PARTITION_PATTERN: Final[re.Pattern[str]] = INIT_TIME_FOLDER_PATTERN
 STEP_DATES: Final[tuple[datetime, ...]] = arms.FLAG_DATES
 STEP_SD_LIMIT: Final[float] = 3.0
 STEP_LEADS_HOURS: Final[tuple[float, float]] = (12.0, 36.0)

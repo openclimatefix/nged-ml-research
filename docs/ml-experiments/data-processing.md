@@ -893,9 +893,9 @@ rule. Evidence: [experiment
 504](00504-neural-demand-leak-free-recent-cams-irradiance-inputs/result.md).
 
 **Read the ECMWF ensemble archive through `Nwp.scan_delta`, not through a folder-name pattern.** The
-archive's partition folder names changed (`init_time=...T00%3A00...`), so the `partition_path` of
-experiment 48 and the `PARTITION_PATTERN` of experiment 707 no longer find any folder. Experiment
-707's `run_summary` reads through `Nwp.scan_delta` and still works. Applies to experiments that
+archive's partition folder names are `init_time=...T00%3A00%3A00.000000Z`, and an earlier store
+named them `init_time=...%2000%3A00...`. Every script that builds a folder name takes it from
+`studies.nwp_partitions`, so a later change of the name is made in one place. Applies to experiments that
 rebuild ENS summaries. Evidence: [experiment
 751](00751-gsp-ens-only-against-era5-cams-pretraining/result.md), whose rebuilt D1 and D6 summaries
 equal experiment 633's stored summaries on the overlap.

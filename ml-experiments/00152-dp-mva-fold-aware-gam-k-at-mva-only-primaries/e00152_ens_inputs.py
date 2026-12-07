@@ -32,6 +32,7 @@ from studies.dp_ens_weather import (
     season_of_months,
 )
 from studies.dp_features import FeatureCache, default_input_paths
+from studies.nwp_partitions import init_time_stamp
 from studies.sources import REPO_DATA_DIR
 
 N_MEMBERS: Final[int] = 51
@@ -59,7 +60,7 @@ SOURCE_COLUMNS: Final[tuple[str, ...]] = (
 
 def partition_path(*, run: datetime) -> Path:
     """Return the archive folder of a run, whose name percent-encodes the init time."""
-    stamp = f"{run:%Y-%m-%d} 00:00:00.000000".replace(" ", "%20").replace(":", "%3A")
+    stamp = init_time_stamp(run=run)
     return ARCHIVE_DIR / f"init_time={stamp}"
 
 
