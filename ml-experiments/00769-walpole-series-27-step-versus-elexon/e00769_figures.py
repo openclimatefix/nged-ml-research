@@ -343,7 +343,8 @@ def main() -> None:
                 "Walpole, 10 Oct to 9 Nov 2026, in MW with import positive: NGED series 27 falls "
                 "below Elexon's WALP_1 + WALP_B from 24 Oct (dashed rule), while the Elexon sum "
                 "keeps its level. Elexon flags every WALP_1 value drawn here as estimated, not "
-                "metered, and every WALP_B value from 15 Oct too (darker shading). Dotted rule: "
+                "metered (light shading), and every WALP_B value from 15 Oct too (darker shading). "
+                "Dotted rule: "
                 "Elexon's run type changes from R1 to SF (initial settlement) on 21 Oct."
             )
         )

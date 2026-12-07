@@ -132,13 +132,17 @@ Walpole and 0.9994 at Bicker Fen.
 2025, 2 to 8 June 2025, and 20 to 26 October 2025, the week of Walpole's largest flow (507 MW). In
 every panel NGED's series (thick orange line) lies under Elexon's settled flow (thin blue line).
 The mean difference per week is -3.7, -2.9, and -4.3 MW at Walpole and -0.6, 0.3, and 0.0 MW at
-Bicker Fen.](figures/agree_weeks.svg)
+Bicker Fen. Light grey shading marks the 10 half-hours that Elexon flags as estimated, all at
+Walpole in the week of 20 October 2025; the other five panels have none.](figures/agree_weeks.svg)
 
 **In three ordinary weeks of 2025 the two lines lie on top of each other at both GSPs.** At Walpole,
 NGED's series sits 3 to 4 MW below the Elexon sum in every week, and every half-hour's difference
 falls between -6.5 and 3.6 MW. At Bicker Fen every half-hour's difference falls between -2.7 and 1.3
 MW. The weeks are a winter week, a summer week, and the week holding Walpole's largest flow in the
-agreeing period (507 MW at 18:00 UTC on 20 October 2025).
+agreeing period (507 MW at 18:00 UTC on 20 October 2025). Light grey shading in a panel marks
+half-hours that Elexon flags as estimated, not metered. The six panels hold 10 such half-hours, all
+in the Walpole panel of the week of 20 October 2025, and the two lines still lie on top of each
+other there.
 
 ![Two columns, Walpole and Bicker Fen. Top: a binned scatter of NGED's half-hourly power against
 Elexon's, with the 1:1 line; nearly every half-hour sits on the line. Bottom: histograms of NGED
@@ -154,11 +158,15 @@ November 2022, 2 to 3 December 2025, and 22 December 2025 to 25 January 2026: th
 hold a half-hour differing by more than 15 MW. Walpole's difference has a mean of -3.2 MW and a 95%
 range of -6.3 to -0.4 MW, so NGED reads a steady 3 MW below Elexon. Bicker Fen's difference has a
 mean of 0.6 MW and a 95% range of -1.2 to 3.9 MW. Under 0.1% of the agreeing half-hours differ by
-more than 15 MW at either GSP.
+more than 15 MW at either GSP. The agreeing half-hours include 1,210 at Walpole and 113 at Bicker
+Fen that Elexon flags as estimated, because the agreeing period removes spells of disagreement, not
+flagged half-hours.
 
 ![Two panels, December 2019 to December 2026, of NGED minus Elexon on a symmetric-logarithmic axis:
 each UTC day's mean as a line and the day's 5% to 95% range of half-hours as a band. A black strip
-along the foot of each panel marks the half-hours Elexon flags as estimated. Walpole: the
+along the foot of each panel marks the half-hours Elexon flags as estimated, and a spell shorter
+than 4 days is drawn 4 days wide so that it shows. Bicker Fen's brief excursions in early 2020 and
+July 2025 sit on half-hours that Elexon flags as estimated. Walpole: the
 difference swings by up to about 100 MW either way until 30 November 2021, sits near -3 MW from 1
 December 2021, leaves that level in October 2022 and in December 2025 to January 2026, and splits
 again from 16 August 2026; the last two departures sit over the black strip. Bicker Fen: the
