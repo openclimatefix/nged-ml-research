@@ -287,7 +287,7 @@ def volatility_before(*, frame: pl.DataFrame, spell_table: pl.DataFrame) -> dict
 
     For each spell of at least 6 hours, the mean absolute half-hour change over the 48
     half-hours before the spell (metered half-hours only) is ranked within the same id's
-    distribution of that statistic over all metered stretches. A rank near 0.5 means no sign of
+    distribution of that statistic over all of the id's rows. A rank near 0.5 means no sign of
     volatility before spells.
     """
     wide = frame.sort("gsp", "time").select(
@@ -450,7 +450,7 @@ def roughness_long_spells(*, frame: pl.DataFrame, spell_table: pl.DataFrame) -> 
 
     Returns:
         The number of ids with a long spell, and the median and quartiles of the ratio over ids
-        whose median daily range (metered) is at least `MIN_DAILY_RANGE_MW`.
+        whose metered power spans at least `MIN_DAILY_RANGE_MW` over the window.
     """
     long_spells = spell_table.filter(pl.col("hours") >= 24 * 7).select("gsp", "start", "end")
     ordered = (
