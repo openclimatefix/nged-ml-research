@@ -42,10 +42,12 @@ WIDTH_PX: Final = CONTENT_WIDTH_PX - 70
 LEGEND: Final = alt.Legend(title=None, orient="top", symbolStrokeWidth=3, labelLimit=0)
 NGED_LABEL: Final = "NGED series 27 (Walpole) or 28 (Bicker Fen)"
 ELEXON_LABEL: Final = "Elexon WALP_1 + WALP_B, or BICF_1"
-ESTIMATED_LABEL: Final = "Elexon estimated"
+ESTIMATED_LABEL: Final = "Elexon estimated, not metered"
 ESTIMATED_SHADE: Final = ocf.GREY_3
 """Background shade of the half-hours that Elexon flags as estimated in a week panel."""
 HISTORY_HEIGHT_PX: Final = 230
+MIN_STRIP_SPAN: Final = timedelta(days=4)
+"""A shorter estimated spell is drawn this wide in the history strip, so that it shows."""
 STRIP_PX: Final = 7
 """Height of the strip along the foot of a history panel that marks Elexon's estimated spells."""
 
@@ -135,8 +137,8 @@ def weeks_figure(
             color = alt.Color(
                 "source:N",
                 scale=alt.Scale(
-                    domain=[NGED_LABEL, ELEXON_LABEL, ESTIMATED_LABEL],
-                    range=[ocf.BRAND_ORANGE, ocf.DATA_BLUE, ESTIMATED_SHADE],
+                    domain=[NGED_LABEL, ELEXON_LABEL],
+                    range=[ocf.BRAND_ORANGE, ocf.DATA_BLUE],
                 ),
                 legend=LEGEND,
             )
@@ -170,7 +172,9 @@ def weeks_figure(
             )
             chart = alt.layer(
                 shade.encode(  # ty: ignore[unresolved-attribute]
-                    x=alt.X("a:T", scale=alt.Scale(type="utc")), x2="b:T", color=color
+                    x=alt.X("a:T", scale=alt.Scale(type="utc")),
+                    x2="b:T",
+                    color=alt.value(ESTIMATED_SHADE),
                 ),
                 alt.Chart(long.filter(pl.col("variable") == "nged"))
                 .mark_line(strokeWidth=4, aria=False)
@@ -383,7 +387,9 @@ def history_figure(*, pairs: dict[int, pl.DataFrame]) -> alt.VConcatChart:
                 .encode(x=alt.X("x:T", scale=t_scale), y=alt.value(3), text="label:N"),  # ty: ignore[unresolved-attribute]
             ]
         estimated = [
-            (a, b) for gsp in data.ELEXON_IDS[sid] for a, b in data.estimated_spells(gsp=gsp)
+            (a, max(b, a + MIN_STRIP_SPAN))
+            for gsp in data.ELEXON_IDS[sid]
+            for a, b in data.estimated_spells(gsp=gsp)
         ]
         layers.append(
             alt.Chart(
