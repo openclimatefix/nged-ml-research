@@ -132,13 +132,17 @@ Walpole and 0.9994 at Bicker Fen.
 2025, 2 to 8 June 2025, and 20 to 26 October 2025, the week of Walpole's largest flow (507 MW). In
 every panel NGED's series (thick orange line) lies under Elexon's settled flow (thin blue line).
 The mean difference per week is -3.7, -2.9, and -4.3 MW at Walpole and -0.6, 0.3, and 0.0 MW at
-Bicker Fen.](figures/agree_weeks.svg)
+Bicker Fen. Light grey shading marks the 10 half-hours that Elexon flags as estimated, all at
+Walpole in the week of 20 October 2025; the other five panels have none.](figures/agree_weeks.svg)
 
 **In three ordinary weeks of 2025 the two lines lie on top of each other at both GSPs.** At Walpole,
 NGED's series sits 3 to 4 MW below the Elexon sum in every week, and every half-hour's difference
 falls between -6.5 and 3.6 MW. At Bicker Fen every half-hour's difference falls between -2.7 and 1.3
 MW. The weeks are a winter week, a summer week, and the week holding Walpole's largest flow in the
-agreeing period (507 MW at 18:00 UTC on 20 October 2025).
+agreeing period (507 MW at 18:00 UTC on 20 October 2025). Light grey shading in a panel marks
+half-hours that Elexon flags as estimated, not metered. The six panels hold 10 such half-hours, all
+in the Walpole panel of the week of 20 October 2025, and the two lines still lie on top of each
+other there.
 
 ![Two columns, Walpole and Bicker Fen. Top: a binned scatter of NGED's half-hourly power against
 Elexon's, with the 1:1 line; nearly every half-hour sits on the line. Bottom: histograms of NGED

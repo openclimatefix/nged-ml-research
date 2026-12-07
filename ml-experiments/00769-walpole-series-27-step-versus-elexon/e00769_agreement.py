@@ -42,6 +42,9 @@ WIDTH_PX: Final = CONTENT_WIDTH_PX - 70
 LEGEND: Final = alt.Legend(title=None, orient="top", symbolStrokeWidth=3, labelLimit=0)
 NGED_LABEL: Final = "NGED series 27 (Walpole) or 28 (Bicker Fen)"
 ELEXON_LABEL: Final = "Elexon WALP_1 + WALP_B, or BICF_1"
+ESTIMATED_LABEL: Final = "Elexon estimated"
+ESTIMATED_SHADE: Final = ocf.GREY_3
+"""Background shade of the half-hours that Elexon flags as estimated in a week panel."""
 HISTORY_HEIGHT_PX: Final = 230
 STRIP_PX: Final = 7
 """Height of the strip along the foot of a history panel that marks Elexon's estimated spells."""
@@ -132,11 +135,32 @@ def weeks_figure(
             color = alt.Color(
                 "source:N",
                 scale=alt.Scale(
-                    domain=[NGED_LABEL, ELEXON_LABEL],
-                    range=[ocf.BRAND_ORANGE, ocf.DATA_BLUE],
+                    domain=[NGED_LABEL, ELEXON_LABEL, ESTIMATED_LABEL],
+                    range=[ocf.BRAND_ORANGE, ocf.DATA_BLUE, ESTIMATED_SHADE],
                 ),
                 legend=LEGEND,
             )
+            start, end = utc(monday), utc(monday + timedelta(days=7))
+            spans = [
+                (max(a, start), min(b, end))
+                for gsp in data.ELEXON_IDS[sid]
+                for a, b in data.estimated_spells(gsp=gsp)
+                if a < end and b > start
+            ]
+            shade = alt.Chart(
+                pl.DataFrame(
+                    {
+                        "a": [a for a, _ in spans],
+                        "b": [b for _, b in spans],
+                        "source": [ESTIMATED_LABEL] * len(spans),
+                    },
+                    schema={
+                        "a": pl.Datetime("us", "UTC"),
+                        "b": pl.Datetime("us", "UTC"),
+                        "source": pl.String,
+                    },
+                )
+            ).mark_rect(opacity=0.9, aria=False)
             x = time_x(field="time:T", title=None, domain=(monday, monday + timedelta(days=7)))
             y = alt.Y("mw:Q", title="MW")
             sunday = monday + timedelta(days=6)
@@ -145,6 +169,9 @@ def weeks_figure(
                 f"mean difference {w.select(pl.col('diff').mean().round(1) + 0.0).item():.1f} MW"
             )
             chart = alt.layer(
+                shade.encode(  # ty: ignore[unresolved-attribute]
+                    x=alt.X("a:T", scale=alt.Scale(type="utc")), x2="b:T", color=color
+                ),
                 alt.Chart(long.filter(pl.col("variable") == "nged"))
                 .mark_line(strokeWidth=4, aria=False)
                 .encode(x=x, y=y, color=color),  # ty: ignore[unresolved-attribute]
@@ -162,7 +189,8 @@ def weeks_figure(
             "When the two sources agree, NGED's half-hourly series (thick orange) lies under "
             "Elexon's settled flow (thin blue), a few MW apart. Walpole: NGED series 27 against "
             "Elexon WALP_1 + WALP_B. Bicker Fen: NGED series 28 against Elexon BICF_1. Half-hours "
-            "are drawn at their end, in UTC. Import is positive."
+            "are drawn at their end, in UTC. Import is positive. Grey shading: half-hours Elexon "
+            "flags as estimated, not metered."
         )
     )
 
