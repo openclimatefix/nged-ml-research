@@ -1,7 +1,10 @@
 # ruff: noqa: ANN001, ANN003, ANN201, ANN202, D103, E402, E501, I001, PT018
-"""Experiment 774: copy of experiment 677's `e00677_k1.py` that also accepts the month 2026-12 (the refit of 2026-12-08).
+"""Experiment 774: copy of experiment 677's `e00677_k1.py`.
 
-Original docstring: Experiment 620: pre-train, step-2, and fit K1 (class 1) on the final-test fold 2026-07 (GPU).
+It also accepts the month 2026-12 (the refit of 2026-12-08).
+
+Original docstring: Experiment 620: pre-train, step-2, and fit K1 (class 1) on the final-test fold
+2026-07 (GPU).
 
 A copy of experiment 613's `e00613_arm.py` (K1 with D5 and E3 only), with `e00677_fold` patched
 onto it so that the fold `2026-07` has one cutoff (2026-07-01) and the held-out power is hidden

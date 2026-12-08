@@ -1,5 +1,7 @@
 # ruff: noqa: E501
-"""Experiment 774: copy of experiment 607's build, extending the ENS summaries, cloud cover, and observed power from 2026-11-01 to 2026-12-07.
+"""Experiment 774: copy of experiment 607's build.
+
+It extends the ENS summaries, cloud cover, and observed power from 2026-11-01 to 2026-12-07.
 
 Original docstring:
 
