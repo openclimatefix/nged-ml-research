@@ -180,6 +180,18 @@ across the 6 solar farms. Applies to experiments and to any client that rebuilds
 Evidence: [experiment 628](00628-quantile-form-client-side-scenario-rehydration/result.md), 44
 forecast runs of 2025-09 to 2026-06, from `e00628_clip_check.py`. Clip solar at 0 only.
 
+**Recompute a stored capacity from the cleaned power record, and rescale the stored table by the
+ratio, before comparing a rebuilt forecast with a stored one (provisional, medium confidence).** The
+cleaned record of the six solar farms was rewritten after experiment 666's stored forecasts were
+built, so for one farm the capacity that the current record gives is 0.04% to 0.11% above the
+capacity of the stored tables at refits 1 to 3 (ratios 1.0011, 1.0004, and 1.0008), and the other
+five farms agree to better than 1e-9. A gate that compares a rebuilt table with a stored one at 1e-4
+of capacity failed at a largest gap of 1.05e-3 until each stored table was rescaled by its farm's
+ratio, after which the largest gap was 5.1e-5. Applies to experiments that rebuild a stored
+forecast. Evidence: [experiment 775](00775-solar-effective-capacity-part-1/result.md), 198 per-seed
+tables of 6 farms in 4 stored files. Confidence: medium, because the experiment has not yet had an
+audit.
+
 **Extend each cached input to the end of the window before scoring on it (high confidence for the
 dates).** A cached input is a file built from the stored tables, which a candidate trains and scores
 on. The cached inputs stop at different dates, for example the ensemble summaries at the run of
