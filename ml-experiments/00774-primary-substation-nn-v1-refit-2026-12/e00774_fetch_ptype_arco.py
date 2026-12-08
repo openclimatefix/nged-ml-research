@@ -1,6 +1,6 @@
 # Experiment 774: copy of experiment 607's `e00607_fetch_ptype_arco.py`, dates moved to the 2026-12 refit. Original docstring follows.
 # ruff: noqa: D103, E501
-"""Read ERA5 precipitation type from Google's ARCO-ERA5 store for 2026-07-28 to 2026-10-31.
+"""Read ERA5 precipitation type from Google's ARCO-ERA5 store for 2026-10-28 to 2026-12-02.
 
 The Climate Data Store returns no `precipitation_type`, so this reads the one variable from ARCO,
 as the stage-1 box did. One process, 4 threads, one checkpoint per month. Writes the 11 x 11 cell

@@ -1,6 +1,6 @@
 # Experiment 774: copy of experiment 607's `e00607_fetch_era5_box_cds.py`, dates moved to the 2026-12 refit. Original docstring follows.
 # ruff: noqa: E501
-"""Fetch 13 of the 14 stage-1 ERA5 variables for 2026-07-28 to 2026-10-31 from the Climate Data Store.
+"""Fetch 13 of the 14 stage-1 ERA5 variables for 2026-10-28 to 2026-12-03 from the Climate Data Store.
 
 The stage-1 ERA5 box was read from Google's ARCO-ERA5 store, which holds one global field per hour;
 extending it to 2026-10-31 that way would download roughly 120 GB, so this script asks the Climate

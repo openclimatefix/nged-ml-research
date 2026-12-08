@@ -9,10 +9,12 @@ also_relevant_to: []
 status: finished
 kind: other
 size: >-
-  Complex data build, simple model. (1) It stores a refitted set of three networks and a bundle;
-  (2) one design is defensible, because the task fixes the recipe of the 2026-10 bundle; (3) it
+  Complex data build, simple model. (1) It stores a refitted set of three neural networks (seeds 0
+  to 2) and a bundle;
+  (2) the task fixes the recipe of the 2026-10 bundle, so one design is defensible; (3) it
   patches the input paths and the cut-off of a pipeline that spans experiments 397, 437, 510, 574,
-  591, 667, 677, 704, 705, 727, and 741. It touches no serving path and no degradation rule.
+  591, 667, 677, 704, 705, 727, and 741. The experiment touches no serving path and no degradation
+  rule.
   Reviews: one Sonnet code review before the first fit, one Sonnet review of the write-up and PR.
 hypothesis: >-
   Refitting Primary substation neural net v1 (arm B of experiment 704: the step-5 network of
@@ -44,15 +46,18 @@ headline: >-
   fixtures and passes production's golden tests, but its day-ahead median differs from the
   2026-10 bundle's by 3.5 points of capacity on average, more than the 2 points predicted.
 lessons: >-
-  The recipe reran unchanged in about 10 minutes of GPU time once the inputs existed. Experiments
+  The recipe reran unchanged in about 9 minutes of wall-clock time on one GPU once the inputs
+  existed. Experiments
   507 to 705 hard-code the first of the month in `refit_of`, so a mid-month refit needs that
   function patched, not only the fold's start time. Pre-training rows are a stored table that ends
   in July 2026 and are not refreshed by any monthly refit.
 take_home_message: >-
-  The live Primary substation forecast now has a bundle refitted on readings up to 7 December 2026
-  instead of 30 September 2026, so it no longer reports a stale model. Its forecasts for the first
-  week of December sit closer to the metered readings than the October bundle's (4.3 against 4.6
-  points of capacity), though the new bundle had already seen part of that week.
+  The live Primary substation forecast now has a bundle of neural-network weights refitted on
+  readings up to 7 December 2026 instead of 30 September 2026, so the service no longer holds
+  weights older than its accepted age. On the first week of December, which the new weights
+  trained on, their median is 4.3 points of capacity (percentage points of each Primary's
+  effective capacity) from the readings, against 4.6 for the October weights. That is a
+  comparison on training data, not a test of forecasting skill.
 advice:
   - >-
     Patch `e00397_prep.refit_of` together with the fold's `FINAL_START` when refitting at any time
@@ -62,8 +67,9 @@ advice:
     Drop the `pfit` step for a refit whose scored window has no readings, and capture the golden
     fixtures from origins before the refit time instead (Method).
   - >-
-    Expect about 3.5 points of capacity between two consecutive monthly refits' day-ahead medians,
-    and do not read a smaller target into a refit check (Checks).
+    Between the October and December bundles, 10 weeks of readings apart, the day-ahead medians
+    differed by 3.5 points of capacity at in-sample origins, so set no smaller target for a refit
+    comparison before measuring an earlier gap (Checks).
 production_status: candidate
 adopted_in: none
 ---
@@ -71,7 +77,8 @@ adopted_in: none
 December 2026 and exported the result for the live service.** The live service reads a bundle:
 trained weights, input scalings, and example forecasts ("golden fixtures") that a separate
 re-implementation must reproduce. The bundle in use was fitted on readings up to 30 September 2026,
-so the service flagged it as stale. We reran the same recipe (Primary substation neural net v1, the
+so the service flagged it as stale (it warns from the 8th of the month after the bundle's refit
+month). We reran the same recipe (Primary substation neural net v1, the
 step-5 network of [experiment
 677](../00677-building-up-the-candidate-demand-network-one-component-at-a-time/result.md) with the
 two previous-day CAMS irradiance columns set to zero, as chosen in [experiment
@@ -93,6 +100,9 @@ above the predicted 2.
 
 ## Sanity comparison against the 2026-10 bundle
 
+**The 2026-12 bundle's median is 4.27 points of capacity from the readings against 4.58 for the
+2026-10 bundle, but the new bundle trained on most of these half-hours.**
+
 Both bundles forecast the five December fixture origins from the same inputs. The 2026-10 bundle's
 three networks read the new bundle's raw columns, scaled with the 2026-10 bundle's own
 standardisers, and the new bundle's expected-weather rows (the October bundle holds none for these
@@ -106,9 +116,11 @@ dates).
 - **What the table counts.** The 13,470 half-hours in the first week of December that have a cleaned
   reading, for the 16 Primaries; the error is `|median - reading|` over effective capacity times
   100.
-- **The new bundle is partly in-sample.** The 2026-12 networks trained on readings up to 2026-12-07
-  20:30 UTC, so most of these half-hours were training targets, and the 0.31-point lead says nothing
-  about how the new bundle will forecast next week.
+- **The new bundle is in-sample.** All five fixture origins lie inside the fine-tune window, and the
+  2026-12 neural networks trained on readings up to 2026-12-07
+  20:30 UTC, so most of these half-hours were training targets, so the 0.31-point lead says nothing
+about how the new bundle will forecast next week, and the 3.5-point difference between the bundles
+is if anything understated.
 - **Where the two bundles differ.** The mean difference of the median is 3.2 to 3.4 points of
   capacity in the first 24 hours of each forecast, 3.2 to 3.4 in hours 24 to 72, and 3.5 to 3.7
   after that. The largest difference at one Primary and half-hour is 28.9 points.
@@ -122,10 +134,10 @@ dates).
 - **Median minus mean forecast, per site, and mean-forecast error beside each contrast:** not
   applicable, because the experiment scores no contrast.
 - **Triggers fired:** none of the seven audit triggers applies to a refit export with no control,
-  contrast, or earlier result to contradict, except that a prediction (P2) failed. The explanation
-  tested is above: month-to-month refit differences of this size are what two independent refits
-  produce, and the readings comparison shows the new bundle is not worse. The experiment does not
-  claim more.
+  contrast, or earlier result to contradict. One prediction (P2) failed. We did not test an
+  explanation: the comparison on readings was made on training data, so it does not show that the
+  new bundle is better or worse, and no earlier gap between two refits is available to say what size
+  to expect.
 - **Offset knots and a mid-month refit.** The offset knot of December 2026 sits at 2026-12-01 and
   now has a week of December targets behind it. Experiment 677's backtest validated refits at the
   first of the month only, so the configuration of a mid-month refit has not been backtested.
@@ -150,8 +162,10 @@ dates).
   and 2, at a refit time of 2026-12-08 00:00 UTC. The fine-tune rows have a valid time up to
   2026-12-07 20:30 UTC (refit minus 3.5 hours) and an origin up to the refit time; the logged
   cut-off and latest valid time confirm both. The cleaned power excludes the half-hours that the
-  `substation_zero` rule flags. The run took about 5 minutes for pre-training, 2 minutes for step 2,
-  and 1.5 minutes for the fine-tune of the three seeds on one GPU, a total of about 0.15 GPU-hours.
+  `substation_zero` rule flags. The chain log's finish times give about 5 minutes of wall-clock time
+for pre-training (started about 09:46 UTC, finished 09:51), 2 minutes for step 2, and 1.4 minutes
+for the fine-tune of the three seeds, which trained for 8 to 9 seconds each; the total is about 9
+minutes, or 0.15 GPU-hours. The data build before it was not GPU work.
 - **Inputs extended.** The ensemble summaries, wind-component summaries, cloud-cover summaries, and
   observed-power cache (from [experiment
   607](../00607-bakeoff-extend-cached-inputs-to-2026-10-31/result.md)) reach 2026-12-07 (981 and 382
@@ -161,6 +175,13 @@ dates).
   607's tables on the four overlapping days exactly, the derived ERA5 tables match on every shared
   row, and the rebuilt raw matrices match the stored rows exactly (largest difference 0 in `x`, `y`,
   and `lead`).
+- **Reruns.** The first run of `e00774_fetch_ptype_arco.py` stopped on 2,904 missing values, because
+  ARCO-ERA5 had not yet written 2026-12-03, so the request was shortened to end on 2026-12-02. The
+  first run of the observed-power build failed on a missing import path (`studies/stage1_pilot`) and
+  was rerun with the path set. The logs of the failed runs remain in `logs/`.
+- **Why ERA5 and CAMS were extended.** Pre-training reads a stored table whose last valid time is
+  2026-07-31 (the pre-training log line `latest valid 2026-07-31`). The new ERA5 and CAMS rows feed
+  the weather-column tables that the fine-tune and the fixtures read.
 - **CAMS for late origins.** CAMS reaches 2026-12-03, so the previous-day CAMS columns are missing
   for origins after about 2026-12-03. Arm B sets both columns to 0.0, so no origin is affected.
 - **Refit time.** `E00774_REFIT_TIME` patches `e00677_fold.FINAL_START` and `e00397_prep.refit_of`,
@@ -195,5 +216,5 @@ dates).
   `data/ml-experiments/00741-primary-substation-nn-v1-bundle-rename/bundles/drop/2026-12`: the
   intermediate format 2 and renamed bundles.
 -
-  `data/ml-experiments/00741-primary-substation-nn-v1-bundle-rename/bundles_column_renames/drop/2026-12`:
+`data/ml-experiments/00741-primary-substation-nn-v1-bundle-rename/bundles_column_renames/drop/2026-12`:
   **the production bundle** (100 MB, never committed).
