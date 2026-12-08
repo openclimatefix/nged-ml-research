@@ -64,6 +64,11 @@ and terms are in the [glossary](../glossary.md).
   Primaries, 9 generators, one year; provisional).
 - **Half-hours within a day, and members within a run, are strongly correlated**, so a row
   bootstrap understates the interval (code: `studies.bootstrap` resamples whole months).
+- **A forecast-clear farm-day is a farm and a valid day at a lead of 12 to 36 hours on which the
+  ensemble-mean clear-sky index is at least 0.75.** The year backtest of the six solar farms has 529
+  such farm-days among 1,437, and 477 of them have at least 90% of their daylight half-hours
+  observed. The believability share is the share of those farm-days on which the observed daily
+  peak beats the forecast's largest q99 of the day (exp 775; 6 solar farms, one year; established).
 
 ## Tails and curtailment
 
@@ -200,4 +205,4 @@ metrics](https://openclimatefix.github.io/nged-substation-forecast/roadmap/cost-
   whether or not the families are coupled, so it cannot test cross-family dependence (exp 436; 44
   Tuesday runs, 10 months; provisional).
 
-Last checked against experiment 760.
+Last checked against experiment 775.

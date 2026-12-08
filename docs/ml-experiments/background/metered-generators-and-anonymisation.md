@@ -27,6 +27,20 @@ treated differently, and the last section says how.
 - **A flat top in a farm's output is not proof of clipping.** The cause is not settled (exp 179,
   183, 218; 6 farms; provisional). See the [metered solar farms
   theme](../themes/metered-solar-farms/index.md).
+- **On forecast-clear days, a solar farm's observed daily peak stays at or below 1.048 times the
+  99.9th percentile of its power over the 730 days before the refit, and exceeds that percentile on
+  0% to 9.5% of the farm-days.** The percentile is `capacity_before`, the capacity figure of
+  experiment 666's solar network (exp 775; 6 farms, 477 forecast-clear day-ahead farm-days;
+  provisional).
+- **The stored solar forecast's largest q99 of a forecast-clear day sits below the farm's observed
+  peak on 6.7% of the farm-days (95% interval 2.5% to 13.2%), and on 27 of the 32 such days the
+  shortfall is under 2 points of capacity.** The share is 5.5% to 7.3% in the other stored solar
+  files, as [experiment 775](../00775-solar-effective-capacity-part-1/result.md) reports (exp 775; 6
+  farms, 477 farm-days, 6 files; provisional).
+- **Adding headroom to a stored solar forecast after the fact did not lower the upper-tail pinball
+  loss on forecast-clear days.** A 2.5% margin, a raised clip, and a log-normal spread of the
+  capacity gave intervals of -0.0204 to +0.0221, -0.0077 to +0.0017, and -0.0026 to +0.0135 points
+  of capacity (exp 775; 6 farms, 18 blocks of 14 days; not supported; provisional).
 - **A near-zero reading at a wind farm is not always low wind.** Of the half-hours above 1.5 times
   cut-in wind speed, 1.6%, 13%, and 30% sit in the idle band at W1, W2, and W3, and ERA5 wind speed
   finds only part of them (exp 210; 3 wind farms; provisional).
@@ -84,4 +98,4 @@ page](https://openclimatefix.github.io/nged-substation-forecast/background/netwo
 - **The public-data studies are the [solar BMU census](../../studies/solar-bmu-census.md) and the
   [solar BMU disaggregation](../../studies/solar-bmu-disaggregation.md).** (docs)
 
-Last checked against experiment 218.
+Last checked against experiment 775.
