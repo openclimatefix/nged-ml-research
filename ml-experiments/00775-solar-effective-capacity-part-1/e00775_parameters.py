@@ -161,7 +161,12 @@ def clip_ratio(
     third = (
         rows.with_columns(day=pl.col("time").dt.date())
         .group_by("day")
-        .agg(n=pl.len(), third=pl.col("power").sort(descending=True).get(MIN_DAY_HALF_HOURS - 1))
+        .agg(
+            n=pl.len(),
+            third=pl.col("power")
+            .sort(descending=True)
+            .get(MIN_DAY_HALF_HOURS - 1, null_on_oob=True),
+        )
         .filter(pl.col("n") >= MIN_DAY_HALF_HOURS)
     )
     if third.height == 0:
