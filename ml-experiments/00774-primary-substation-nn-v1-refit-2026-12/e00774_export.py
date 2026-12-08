@@ -31,6 +31,7 @@ import e00560_data as d560  # ty: ignore[unresolved-import]
 import e00572_lags as lg  # ty: ignore[unresolved-import]
 import e00578_common as k578  # ty: ignore[unresolved-import]
 import e00677_extend as ext  # ty: ignore[unresolved-import]
+import e00774_redirect  # noqa: F401  # ty: ignore[unresolved-import]
 import numpy as np
 import polars as pl
 import torch  # ty: ignore[unresolved-import]

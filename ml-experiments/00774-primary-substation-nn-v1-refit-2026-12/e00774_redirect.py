@@ -65,6 +65,26 @@ if os.environ.get("E00774_REFIT_TIME"):
                 prep.refit_of = refit_of  # ty: ignore[invalid-assignment]
 
         data.build_test = build_test
+
+        TEST_FROM: Final[datetime] = datetime.fromisoformat(os.environ["E00774_TEST_FROM"]).replace(
+            tzinfo=UTC
+        )
+        _install = fold.install
+
+        def install(e, *, months, reference_month=None):
+            """Install the fold, then open the scored window at TEST_FROM instead of the refit time."""
+            _install(e, months=months, reference_month=reference_month)
+            if fold.is_final(months=months):
+                inner = e.k.window_of
+
+                def window_of(*, month, cadence, index):
+                    if month == fold.FINAL_MONTH:
+                        return e.c.us(t=TEST_FROM), e.c.us(t=fold.FINAL_STOP)
+                    return inner(month=month, cadence=cadence, index=index)
+
+                e.k.window_of = window_of
+
+        fold.install = install
     print("E00774 refit time", REFIT_TIME, flush=True)
 
 if os.environ.get("E00704_ARM"):
