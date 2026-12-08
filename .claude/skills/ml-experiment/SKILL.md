@@ -242,6 +242,12 @@ interim.
 **These practices come from the maintainer and apply unless the experiment's question is about the
 practice itself.** State in the plan which of them the experiment follows.
 
+- **New experiment code passes `ty check` without a `# ty: ignore`.** The existing suppressions
+  belong to old experiments, which `ty check --add-ignore` marked when `ty` 1.3.0 reported new
+  errors on them. Where a suppression is unavoidable, such as the Altair chain-type bug in the
+  `ty-workarounds` skill, name the one rule that `ty` printed and add a comment saying why. Old code
+  copied into a new experiment does not carry its old suppressions over: fix the copied code
+  instead.
 - **Refit monthly in research and development.** Weekly refits belong to the cadence question and to
   a gate that reproduces a stored weekly result.
 - **Use cleaned data everywhere.** Training rows, lag inputs, inference inputs, and scoring actuals
