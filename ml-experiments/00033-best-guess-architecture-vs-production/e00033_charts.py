@@ -181,7 +181,7 @@ def figure_headline() -> alt.TopLevelMixin:
                 ],
             )
         )
-        .resolve_scale(color="shared")
+        .resolve_scale(color="shared")  # ty: ignore[invalid-explicit-return]
     )
 
 
@@ -252,7 +252,7 @@ def figure_tail() -> alt.TopLevelMixin:
                 ],
             )
         )
-        .resolve_scale(color="shared")
+        .resolve_scale(color="shared")  # ty: ignore[invalid-explicit-return]
     )
 
 
@@ -316,7 +316,7 @@ def figure_bands(*, groups: tuple[str, ...] = ("Primary", "solar", "wind")) -> a
                 ],
             )
         )
-        .resolve_scale(color="shared")
+        .resolve_scale(color="shared")  # ty: ignore[invalid-explicit-return]
     )
 
 

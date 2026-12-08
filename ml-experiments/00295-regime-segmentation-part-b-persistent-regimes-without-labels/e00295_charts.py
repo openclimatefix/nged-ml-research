@@ -30,7 +30,7 @@ WIDTH: Final[int] = CONTENT_WIDTH_PX - 120
 
 def save(chart: alt.TopLevelMixin, name: str) -> None:
     """Write a chart as SVG."""
-    chart.configure_view(stroke=None).save(OUT / f"{name}.svg")
+    chart.configure_view(stroke=None).save(OUT / f"{name}.svg")  # ty: ignore[missing-attribute]
 
 
 def fig_d8() -> None:

@@ -551,4 +551,4 @@ def test_assert_net_checks_moves_its_outputs_to_the_cpu_before_numpy(monkeypatch
         def forward(self, x: Any) -> Any:
             return self.backbone(x).as_subclass(Gpu)
 
-    fit.assert_net_checks(net=Net(), spec=core.ARMS["U*"], x=torch.zeros(2, 3, 3))
+    fit.assert_net_checks(net=Net(), spec=core.ARMS["U*"], x=torch.zeros(2, 3, 3))  # ty: ignore[invalid-argument-type]

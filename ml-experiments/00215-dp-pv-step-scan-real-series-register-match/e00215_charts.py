@@ -70,7 +70,7 @@ def paths_chart(*, paths: pl.DataFrame, steps: pl.DataFrame) -> alt.Chart:
         "datum.is_step"
     )
     return (
-        alt.layer(lines, points)  # ty: ignore[invalid-argument-type]
+        alt.layer(lines, points)  # ty: ignore[invalid-argument-type, missing-union-attribute]
         .properties(width=250, height=110)
         .facet(facet=alt.Facet("site:N", title=None, sort=SITE_ORDER), columns=2)
         .resolve_scale(y="independent")

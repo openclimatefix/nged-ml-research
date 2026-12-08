@@ -714,10 +714,10 @@ def train_curriculum(
     if len(val_idx) > e.c.VALIDATION_ROWS:
         pick = torch.randperm(len(val_idx), generator=generator)[: e.c.VALIDATION_ROWS]
         val_idx = val_idx[pick.to(device)]
-    encoder_ids = {id(q) for part in (model.weather, model.datetime) for q in part.parameters()}  # ty: ignore[missing-attribute]
+    encoder_ids = {id(q) for part in (model.weather, model.datetime) for q in part.parameters()}  # ty: ignore[missing-attribute, missing-union-attribute]
     if frozen:
         for part in (model.weather, model.datetime):
-            for q in part.parameters():  # ty: ignore[missing-attribute]
+            for q in part.parameters():  # ty: ignore[missing-attribute, missing-union-attribute]
                 q.requires_grad_(False)
     normal = [q for q in model.parameters() if not (frozen and id(q) in encoder_ids)]
     optimiser = torch.optim.AdamW([{"params": normal, "lr": lr}], weight_decay=e.c.WEIGHT_DECAY)
@@ -728,8 +728,8 @@ def train_curriculum(
     for epoch in range(max_epochs):
         model.train()
         if frozen:
-            model.weather.eval()  # ty: ignore[missing-attribute]
-            model.datetime.eval()  # ty: ignore[missing-attribute]
+            model.weather.eval()  # ty: ignore[missing-attribute, missing-union-attribute]
+            model.datetime.eval()  # ty: ignore[missing-attribute, missing-union-attribute]
         use_alt = bool(ALT) and (B2 or epoch % 2 == 1)
         coin = None
         if B2:

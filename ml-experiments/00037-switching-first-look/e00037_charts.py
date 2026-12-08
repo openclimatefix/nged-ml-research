@@ -141,7 +141,7 @@ def raw_figures(*, real: pl.DataFrame, panel: pl.DataFrame) -> None:
         event_panel(event=r, panel=panel, label=_label(row=r)) for r in best.iter_rows(named=True)
     ]
     _save(
-        alt.vconcat(*panels)  # ty: ignore[invalid-argument-type]
+        alt.vconcat(*panels)  # ty: ignore[invalid-argument-type, missing-attribute]
         .resolve_scale(color="independent")
         .properties(
             title=_title(
@@ -184,7 +184,7 @@ def raw_figures(*, real: pl.DataFrame, panel: pl.DataFrame) -> None:
         for r, prefix in cases
     ]
     _save(
-        alt.vconcat(*panels)  # ty: ignore[invalid-argument-type]
+        alt.vconcat(*panels)  # ty: ignore[invalid-argument-type, missing-attribute]
         .resolve_scale(color="independent")
         .properties(
             title=_title(
@@ -230,7 +230,7 @@ def quiet_figure(*, intervals: pl.DataFrame, panel: pl.DataFrame) -> None:
         ]
         panels.append(event_panel(event=event, panel=panel, label=label))
     _save(
-        alt.vconcat(*panels)  # ty: ignore[invalid-argument-type]
+        alt.vconcat(*panels)  # ty: ignore[invalid-argument-type, missing-attribute]
         .resolve_scale(color="independent")
         .properties(
             title=_title(

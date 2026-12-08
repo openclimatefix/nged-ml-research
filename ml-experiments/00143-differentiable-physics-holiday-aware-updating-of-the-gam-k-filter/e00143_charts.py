@@ -169,7 +169,7 @@ def christmas(*, daily: pl.DataFrame) -> alt.Chart:
                 ],
             )
         )
-        .configure_view(stroke=None)
+        .configure_view(stroke=None)  # ty: ignore[invalid-explicit-return]
     )
 
 
@@ -235,7 +235,7 @@ def clusters(*, results: dict) -> alt.LayerChart:
         .mark_rule(color="grey", strokeDash=[4, 3])
         .encode(x="x:Q")
     )
-    return alt.layer(zero, chart).configure_view(stroke=None)
+    return alt.layer(zero, chart).configure_view(stroke=None)  # ty: ignore[invalid-explicit-return]
 
 
 def main() -> None:

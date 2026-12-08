@@ -60,7 +60,7 @@ def main() -> None:
             row=alt.Row("slice:N", sort=["Event-lag rows", "Rows outside events"], title=None),
         )
         .resolve_scale(x="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-union-attribute]
             title=alt.TitleParams(
                 [
                     "Surprise inputs did not help on event-lag rows",

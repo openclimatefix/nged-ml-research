@@ -103,7 +103,7 @@ def contrast_chart(*, table: pl.DataFrame, title: str) -> alt.TopLevelMixin:
         alt.layer(bars, dots, zero)
         .properties(width=WIDTH // 2, height=90, title=title)
         .facet(column=alt.Column("group:N", title=None))
-        .resolve_scale(x="independent")
+        .resolve_scale(x="independent")  # ty: ignore[invalid-explicit-return]
     )
 
 

@@ -209,7 +209,7 @@ def gpu_hours(*, root: Path) -> None:
     totals: dict[str, float] = {}
     for line in sorted(path.read_text().splitlines()):
         phase, device, start, end, code = line.split("\t")
-        hours = (datetime.fromisoformat(end) - datetime.fromisoformat(start)).total_seconds() / 3600
+        hours = (datetime.fromisoformat(end) - datetime.fromisoformat(start)).total_seconds() / 3600  # ty: ignore[unsupported-operator]
         totals[device] = totals.get(device, 0.0) + hours
         print(f"{phase:28s} {device:4s} {start} {end} exit {code} {hours:7.3f} h")
     for device, hours in sorted(totals.items()):

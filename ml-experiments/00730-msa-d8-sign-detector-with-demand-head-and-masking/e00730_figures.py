@@ -118,7 +118,7 @@ def window_chart(
 
 def two_row_chart(*, top: alt.Chart, bottom: alt.Chart) -> alt.VConcatChart:
     """Stack a window's signed-power row above its probability row."""
-    return alt.vconcat(top, bottom).resolve_scale(color="independent")
+    return alt.vconcat(top, bottom).resolve_scale(color="independent")  # ty: ignore[invalid-explicit-return]
 
 
 # --------------------------------------------------------------------------- gallery
@@ -416,7 +416,7 @@ def solar_index_chart(*, solar: np.ndarray, index: np.ndarray, title: str) -> al
     return (
         alt.layer(left, right)
         .resolve_scale(y="independent")
-        .properties(width=WIDTH_PX, height=130, title=alt.TitleParams(title, anchor="start"))
+        .properties(width=WIDTH_PX, height=130, title=alt.TitleParams(title, anchor="start"))  # ty: ignore[missing-attribute]
     )
 
 

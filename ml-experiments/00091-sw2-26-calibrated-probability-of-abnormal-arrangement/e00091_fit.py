@@ -177,8 +177,8 @@ def predict(*, fitted: Fitted, frame: pl.DataFrame) -> np.ndarray:
         return np.where(flag, fitted.flag_rates[1], fitted.flag_rates[0])  # ty: ignore[not-subscriptable]
     have, matrix = arm_columns(frame=frame, arm=fitted.arm)
     out = np.full(frame.height, fitted.base_rate)
-    raw = fitted.logistic.predict_proba(matrix[have])[:, 1]  # ty: ignore[missing-attribute]
-    out[have] = fitted.isotonic.predict(raw)  # ty: ignore[missing-attribute]
+    raw = fitted.logistic.predict_proba(matrix[have])[:, 1]  # ty: ignore[missing-attribute, missing-union-attribute]
+    out[have] = fitted.isotonic.predict(raw)  # ty: ignore[missing-attribute, missing-union-attribute]
     return out
 
 
@@ -263,7 +263,7 @@ def report_variant(*, injected: pl.DataFrame, name: str) -> dict[str, np.ndarray
     fitted = {arm: fit_arm(frame=fit, arm=arm) for arm in ARMS}
     (OUT_DIR / f"fitted_{name}.pkl").write_bytes(pickle.dumps(fitted))
     for arm in ("latest", "latest_x1", "best"):
-        coef = dict(zip(FEATURES[arm], fitted[arm].logistic.coef_[0].round(3), strict=True))  # ty: ignore[missing-attribute]
+        coef = dict(zip(FEATURES[arm], fitted[arm].logistic.coef_[0].round(3), strict=True))  # ty: ignore[missing-attribute, missing-union-attribute]
         print(arm, "logistic coefficients", coef)
     print("flag hit rates (no flag, flag):", fitted["flag"].flag_rates)
     predictions = {arm: predict(fitted=fitted[arm], frame=test) for arm in ARMS}

@@ -551,7 +551,7 @@ def losses(*, path: Path) -> None:
     final = (
         alt.vconcat(*panels)
         .resolve_scale(color="shared", strokeDash="shared")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=alt.TitleParams(
                 f"Training and validation loss by epoch: fold {LOSS_MONTH}, seed {LOSS_SEED}",
                 subtitle=wrap(

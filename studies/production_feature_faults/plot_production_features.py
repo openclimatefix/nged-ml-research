@@ -382,7 +382,7 @@ def main() -> None:
                 subtitleFontSize=11,
             )
         ).configure_legend(orient="top", labelLimit=400)
-        spec = chart.to_dict()
+        spec = chart.to_dict()  # ty: ignore[missing-attribute]
         (args.output / f"production_feature_faults_{key}.svg").write_text(vlc.vegalite_to_svg(spec))
         (args.png_dir / f"{key}.png").write_bytes(vlc.vegalite_to_png(spec, scale=2))
         print(f"rendered {key}", flush=True)

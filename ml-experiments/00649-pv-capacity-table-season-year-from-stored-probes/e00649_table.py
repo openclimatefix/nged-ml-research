@@ -368,7 +368,7 @@ def figure(*, comp_tbl: pl.DataFrame) -> None:
             )
         charts.append(alt.layer(*layers, data=df).properties(width=150, height=60, title=site))  # ty: ignore[invalid-argument-type]
     rows = [alt.hconcat(*charts[i : i + 3]).resolve_scale(x="shared") for i in (0, 3)]
-    chart = alt.vconcat(*rows).properties(
+    chart = alt.vconcat(*rows).properties(  # ty: ignore[invalid-argument-type]
         title=alt.TitleParams(
             [
                 "Capacity of unmetered solar at the six MW Primaries, April to September 2025 (AC megawatts; one panel per Primary)",

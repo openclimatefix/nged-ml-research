@@ -113,7 +113,7 @@ def panel(
 
 
 def save(chart: alt.TopLevelMixin, name: str) -> None:
-    chart.configure(font="sans-serif").save(OUT_DIR / name)
+    chart.configure(font="sans-serif").save(OUT_DIR / name)  # ty: ignore[missing-attribute]
 
 
 def main() -> None:
@@ -145,7 +145,7 @@ def main() -> None:
             height=190,
         ),
     ).resolve_scale(color="shared")
-    save(fig1, "figure_1_gain_against_true_normal_arrangement.svg")
+    save(fig1, "figure_1_gain_against_true_normal_arrangement.svg")  # ty: ignore[invalid-argument-type]
     fig2 = panel(
         rows=pick("obs", "cost0.5"),
         title="Setting readings aside does not lower curtailment cost; adding the shift back does",

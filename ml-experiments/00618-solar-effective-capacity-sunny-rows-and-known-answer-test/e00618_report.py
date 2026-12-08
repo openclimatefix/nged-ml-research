@@ -272,7 +272,7 @@ def fig_real(*, pair: tuple[str, str], n: int) -> None:
     levels = pl.read_csv(c.DATA_DIR / "real_levels.csv")
     steps = pl.read_csv(c.DATA_DIR / "real_steps.csv")
     panels = [real_panel(farm=f, levels=levels, steps=steps) for f in pair]
-    alt.vconcat(*panels).resolve_scale(color="shared").save(
+    alt.vconcat(*panels).resolve_scale(color="shared").save(  # ty: ignore[missing-attribute]
         DOCS / f"figure_{n}_real_{pair[0].lower()}_{pair[1].lower()}.svg"
     )
 
@@ -329,7 +329,7 @@ def fig_example() -> None:
         panels.append(
             (pts + tr + ft).properties(width=WIDTH - 90, height=HEIGHT, title=f"Solar {farm}")
         )
-    alt.vconcat(*panels).resolve_scale(color="shared").save(
+    alt.vconcat(*panels).resolve_scale(color="shared").save(  # ty: ignore[missing-attribute]
         DOCS / "figure_4_known_answer_example.svg"
     )
 

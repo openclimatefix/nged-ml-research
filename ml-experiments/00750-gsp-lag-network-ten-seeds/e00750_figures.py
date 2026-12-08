@@ -137,7 +137,7 @@ def seed_count_curve(*, headline: dict[str, Any], scope: str) -> alt.TopLevelMix
     return (
         layered.facet(row=alt.Row("series:N", title=None, sort=list(SERIES_LABEL.values())))
         .resolve_scale(y="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-union-attribute]
             title=alt.Title(
                 "CRPS of the average of 1, 2, 3, 5, and 10 seeds",
                 subtitle=[
@@ -170,7 +170,7 @@ def seed_count_gain(*, headline: dict[str, Any], scope: str) -> alt.TopLevelMixi
     return (
         layered.facet(row=alt.Row("series:N", title=None, sort=list(SERIES_LABEL.values())))
         .resolve_scale(y="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-union-attribute]
             title=alt.Title(
                 "How much CRPS each seed count loses against 10 seeds",
                 subtitle=[

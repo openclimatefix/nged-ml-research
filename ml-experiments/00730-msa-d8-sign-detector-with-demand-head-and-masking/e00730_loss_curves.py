@@ -93,7 +93,7 @@ def loss_chart(*, curves: pl.DataFrame) -> alt.TopLevelMixin:
             data=curves,
         )
         .resolve_scale(x="independent", y="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-union-attribute]
             title=alt.TitleParams(
                 [
                     "Validation score of each arm's seed-0 fit at every epoch",

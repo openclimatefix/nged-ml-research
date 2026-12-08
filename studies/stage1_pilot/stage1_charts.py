@@ -254,7 +254,7 @@ def figure_1() -> alt.TopLevelMixin:
             )
         )
     return (
-        alt.vconcat(*panels).properties(title=_titles(key="1")).resolve_scale(color="independent")
+        alt.vconcat(*panels).properties(title=_titles(key="1")).resolve_scale(color="independent")  # ty: ignore[invalid-explicit-return]
     )
 
 
@@ -300,7 +300,7 @@ def figure_2() -> alt.TopLevelMixin:
         )
         panels[index] = alt.layer(panel, material)
     return (
-        alt.vconcat(*panels).properties(title=_titles(key="2")).resolve_scale(color="independent")
+        alt.vconcat(*panels).properties(title=_titles(key="2")).resolve_scale(color="independent")  # ty: ignore[invalid-explicit-return]
     )
 
 
@@ -341,7 +341,7 @@ def figure_3() -> alt.TopLevelMixin:
             )
         )
     return (
-        alt.vconcat(*panels).properties(title=_titles(key="3")).resolve_scale(color="independent")
+        alt.vconcat(*panels).properties(title=_titles(key="3")).resolve_scale(color="independent")  # ty: ignore[invalid-explicit-return]
     )
 
 
@@ -368,7 +368,7 @@ def figure_4() -> alt.TopLevelMixin:
         colours=[ocf.DATA_BLUE, ocf.BRAND_ORANGE, ocf.DATA_PURPLE],
     )
     return (
-        alt.vconcat(*panels).properties(title=_titles(key="4")).resolve_scale(color="independent")
+        alt.vconcat(*panels).properties(title=_titles(key="4")).resolve_scale(color="independent")  # ty: ignore[invalid-explicit-return]
     )
 
 
@@ -397,7 +397,7 @@ def figure_6() -> alt.TopLevelMixin:
         data=data, labels={name: name for name in labels}, colours=list(labels.values())
     )
     return (
-        alt.vconcat(*panels).properties(title=_titles(key="6")).resolve_scale(color="independent")
+        alt.vconcat(*panels).properties(title=_titles(key="6")).resolve_scale(color="independent")  # ty: ignore[invalid-explicit-return]
     )
 
 
@@ -483,7 +483,7 @@ def figure_5() -> alt.TopLevelMixin:
                 )
             )
             panels.append(chart)
-    return alt.vconcat(*panels).properties(title=_titles(key="5")).resolve_scale(color="shared")
+    return alt.vconcat(*panels).properties(title=_titles(key="5")).resolve_scale(color="shared")  # ty: ignore[invalid-explicit-return]
 
 
 def main() -> None:

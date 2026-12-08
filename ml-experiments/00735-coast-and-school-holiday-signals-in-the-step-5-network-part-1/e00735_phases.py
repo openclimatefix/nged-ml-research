@@ -96,7 +96,7 @@ def gpu_hours(*, csv_paths: list[Path]) -> float:
                     continue
                 start = datetime.fromisoformat(row["start_utc"])
                 end = datetime.fromisoformat(row["end_utc"])
-                total += (end - start).total_seconds() / 3600.0
+                total += (end - start).total_seconds() / 3600.0  # ty: ignore[unsupported-operator]
     return total
 
 
@@ -110,7 +110,7 @@ def job_minutes(*, path: Path, arm: str, month: str) -> float:
             if row["arm"] == arm and row["month"] == month and row["phase"] in JOB_STAGES:
                 start = datetime.fromisoformat(row["start_utc"])
                 end = datetime.fromisoformat(row["end_utc"])
-                total += (end - start).total_seconds() / 60.0
+                total += (end - start).total_seconds() / 60.0  # ty: ignore[unsupported-operator]
     return total
 
 

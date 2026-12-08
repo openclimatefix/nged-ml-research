@@ -317,7 +317,7 @@ def figure_examples() -> list[str]:
             used.append(f"{series}:{month}-15")
             panels.append(example_panel(sub=sub, title=f"Origin {month}-15 12:00 UTC", days=None))
         chart = titled(
-            chart=alt.vconcat(*panels, spacing=8).resolve_scale(y="independent"),
+            chart=alt.vconcat(*panels, spacing=8).resolve_scale(y="independent"),  # ty: ignore[invalid-argument-type]
             title=f"{LABEL[series]}: the two forecasts differ only from day 3 and mostly late",
             subtitle=(
                 "One 14-day forecast per panel, in share of effective capacity. Black: reading. "
@@ -337,7 +337,7 @@ def figure_examples() -> list[str]:
             )
     save(
         chart=titled(
-            chart=alt.vconcat(*day_panels, spacing=8).resolve_scale(y="independent"),
+            chart=alt.vconcat(*day_panels, spacing=8).resolve_scale(y="independent"),  # ty: ignore[invalid-argument-type]
             title="The first two days are identical, because the blend starts at lead day 3",
             subtitle=(
                 "Day-ahead and day-after forecast of arm R and of the blend, in share of "

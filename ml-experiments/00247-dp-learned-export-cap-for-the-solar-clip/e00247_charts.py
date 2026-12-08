@@ -138,7 +138,7 @@ def main() -> None:
         chart=alt.vconcat(
             contrast_figure(scores=scores, site="D5", arms=arms, height=170),
             contrast_figure(scores=scores, site="D9", arms=arms, height=170),
-        ).resolve_scale(x="shared"),
+        ).resolve_scale(x="shared"),  # ty: ignore[invalid-argument-type]
         name="sunny_error_change",
     )
     save(chart=shares_figure(caps=caps), name="learned_shares")

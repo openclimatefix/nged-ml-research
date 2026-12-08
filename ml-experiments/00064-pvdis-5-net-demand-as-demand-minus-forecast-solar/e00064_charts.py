@@ -189,7 +189,7 @@ def figure_headline() -> alt.TopLevelMixin:
     return (
         alt.vconcat(_absolute_panel(), _contrast_panel())
         .resolve_scale(color="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text="Starting the XGBoost fit from the forecast solar output beats the best guess",
                 lines=[

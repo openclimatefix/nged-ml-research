@@ -299,7 +299,7 @@ def example_chart(
         )
         for arm in ("W", "M")
     ]
-    return alt.vconcat(*panels).resolve_scale(y="shared")
+    return alt.vconcat(*panels).resolve_scale(y="shared")  # ty: ignore[invalid-explicit-return]
 
 
 def gsp_examples(*, out_dir: Path) -> None:

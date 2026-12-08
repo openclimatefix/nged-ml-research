@@ -107,13 +107,13 @@ class Form2(torch.nn.Module):
             torch.nn.ReLU(),
             torch.nn.Linear(32, NW),
         )
-        torch.nn.init.zeros_(self.net[-1].weight)
-        torch.nn.init.zeros_(self.net[-1].bias)
+        torch.nn.init.zeros_(self.net[-1].weight)  # ty: ignore[invalid-argument-type]
+        torch.nn.init.zeros_(self.net[-1].bias)  # ty: ignore[invalid-argument-type]
 
     def forward(self, x, side):
         return x + self.net(torch.cat([x, side], dim=1))
 
-    def apply(self, x, side):
+    def apply(self, x, side):  # ty: ignore[incompatible-method-override]
         out = []
         with torch.no_grad():
             for a in range(0, len(x), 262_144):
@@ -186,7 +186,7 @@ def train_form2(
             stale += 1
             if stale >= patience:
                 break
-    model.load_state_dict(state)
+    model.load_state_dict(state)  # ty: ignore[invalid-argument-type]
     model.eval()
     return model.cpu()
 

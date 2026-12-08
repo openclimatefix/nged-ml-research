@@ -34,7 +34,7 @@ def gpu_hours(*, root: Path) -> float:
     for line in path.read_text().splitlines():
         _phase, device, start, end, _code = line.split("\t")
         if device == "gpu":
-            total += (datetime.fromisoformat(end) - datetime.fromisoformat(start)).total_seconds()
+            total += (datetime.fromisoformat(end) - datetime.fromisoformat(start)).total_seconds()  # ty: ignore[unsupported-operator]
     return total / 3600
 
 

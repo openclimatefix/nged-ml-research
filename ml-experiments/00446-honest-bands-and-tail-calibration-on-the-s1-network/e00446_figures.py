@@ -379,7 +379,7 @@ def figure_contrasts() -> None:
     chart = (
         alt.vconcat(*[panel(r) for r in ROW_ORDER])
         .resolve_scale(x="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=alt.TitleParams(
                 [
                     "Each Brief B arm minus S1, CRPS at the signed-MW six (interim)",

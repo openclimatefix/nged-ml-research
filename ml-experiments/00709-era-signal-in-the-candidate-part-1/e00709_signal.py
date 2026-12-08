@@ -586,7 +586,7 @@ def placebo_events(
                     )
                 )  # ty: ignore[missing-attribute]
             else:
-                length = e.end_day - e.onset_day  # ty: ignore[missing-attribute]
+                length = e.end_day - e.onset_day  # ty: ignore[missing-attribute, missing-union-attribute]
                 new_switches.append(
                     OracleSwitch(
                         site=site,

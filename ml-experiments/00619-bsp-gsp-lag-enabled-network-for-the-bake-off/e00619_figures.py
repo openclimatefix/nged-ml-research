@@ -71,8 +71,8 @@ def day_figure(
                 .mark_rule(strokeDash=[4, 4], color="#000000")
                 .encode(y="y:Q")  # ty: ignore[missing-attribute]
             )
-        panels.append(alt.layer(*layers).properties(width=WIDTH, height=280, title=label))
-    alt.vconcat(*panels).resolve_scale(color="shared").properties(
+        panels.append(alt.layer(*layers).properties(width=WIDTH, height=280, title=label))  # ty: ignore[invalid-argument-type]
+    alt.vconcat(*panels).resolve_scale(color="shared").properties(  # ty: ignore[missing-attribute]
         title=alt.TitleParams(
             title,
             subtitle=[

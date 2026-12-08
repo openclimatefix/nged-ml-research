@@ -249,7 +249,7 @@ def event_figure(
         series=series, start=mid, stop=mid + timedelta(days=15), event=event, lead_day=None,
         title=f"{name}: one full 14-day median forecast, issued at 12:00 UTC in the middle of the event. {note}",
     )  # fmt: skip
-    alt.vconcat(top, bottom).resolve_scale(color="shared").save(path)
+    alt.vconcat(top, bottom).resolve_scale(color="shared").save(path)  # ty: ignore[missing-attribute]
 
 
 def pick_events(*, site: pl.DataFrame) -> list[tuple[str, int, tuple[datetime, datetime]]]:

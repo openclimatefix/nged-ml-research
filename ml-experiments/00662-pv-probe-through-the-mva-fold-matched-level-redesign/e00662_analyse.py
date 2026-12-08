@@ -206,7 +206,7 @@ def bars(*, rec: pl.DataFrame, res: pl.DataFrame, cutoffs: tuple[str, ...]) -> d
                     .abs()
                     .quantile(0.95)
                 )
-                good += abs(p95) < 0.25 * abs(real)  # ty: ignore[invalid-argument-type]
+                good += abs(p95) < 0.25 * abs(real)  # ty: ignore[invalid-argument-type, unsupported-operator]
             a3[f"{kind}_{grp}"] = (good, need)
     out["A3"] = {"pass": all(g >= n for g, n in a3.values()), "detail": a3}
     # A4
@@ -268,7 +268,7 @@ def bars(*, rec: pl.DataFrame, res: pl.DataFrame, cutoffs: tuple[str, ...]) -> d
     for s in six:
         a = sun.filter(pl.col("site") == s)["diff_mw"].median()
         b = real6.filter(pl.col("site") == s)["diff_mw"].median()
-        n_b4 += abs(a) < 0.25 * abs(b)  # ty: ignore[invalid-argument-type]
+        n_b4 += abs(a) < 0.25 * abs(b)  # ty: ignore[invalid-argument-type, unsupported-operator]
     sun_res = res.filter((pl.col("condition") == "pf_sunload") & pl.col("site").is_in(six))
     flags = [f for r in sun_res.iter_rows(named=True) for f in r["FA_cross"]]
     cross_share = float(np.mean(flags)) if flags else float("nan")

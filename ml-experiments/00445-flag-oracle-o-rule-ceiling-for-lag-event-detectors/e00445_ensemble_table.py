@@ -170,8 +170,8 @@ def part_two() -> None:
             for a, b in pairs:
                 for dropped in (False, True) if cls.endswith("_real") else (False,):
                     point, low, high = report.contrast(
-                        a=frames[a].filter(pl.Series(mask)),  # ty: ignore[missing-attribute]
-                        b=frames[b].filter(pl.Series(mask)),  # ty: ignore[missing-attribute]
+                        a=frames[a].filter(pl.Series(mask)),  # ty: ignore[missing-attribute, missing-union-attribute]
+                        b=frames[b].filter(pl.Series(mask)),  # ty: ignore[missing-attribute, missing-union-attribute]
                         cluster=clusters[mask],
                         drop_largest=dropped,
                     )

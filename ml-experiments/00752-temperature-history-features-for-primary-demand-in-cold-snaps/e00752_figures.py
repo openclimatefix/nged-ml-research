@@ -163,7 +163,7 @@ def cold_spell_figures(*, ctx: score.Context) -> None:
             med = alt.Chart(d).mark_line(strokeWidth=1.2).encode(x=x, y="q50:Q", color=col)  # ty: ignore[missing-attribute]
             obs = alt.Chart(t).mark_line(color="black", strokeWidth=0.8).encode(x=x, y="actual:Q")  # ty: ignore[missing-attribute]
             panels.append(alt.layer(b90, b50, med, obs).properties(width=WIDTH - 80, height=90))
-        chart = alt.vconcat(*panels).resolve_scale(color="shared").properties(
+        chart = alt.vconcat(*panels).resolve_scale(color="shared").properties(  # ty: ignore[missing-attribute]
             title=[f"Forecast from the {name.replace('_', ' ')} lead, refit {SPELL_MONTH}, seed 0, cold spell in January 2026.", "Line: median. Dark band: 50%. Light band: 90%. Black: cleaned actual power."]
         )  # fmt: skip
         save(chart=chart, name=f"cold_spell_{name}.svg")
@@ -223,7 +223,7 @@ def long_range_figure(*, ctx: score.Context) -> None:
                 width=WIDTH - 80, height=130, title=f"{season.capitalize()} origin"
             )
         )
-    chart = alt.vconcat(*panels).resolve_scale(color="shared").properties(title=["14-day forecast of one signed-MW Primary from one 12:00 origin, seed 0.", "Line: median. Band: 90%. Black: cleaned actual power. Winter origin in January 2026, summer origin in June 2026."])  # fmt: skip
+    chart = alt.vconcat(*panels).resolve_scale(color="shared").properties(title=["14-day forecast of one signed-MW Primary from one 12:00 origin, seed 0.", "Line: median. Band: 90%. Black: cleaned actual power. Winter origin in January 2026, summer origin in June 2026."])  # fmt: skip  # ty: ignore[missing-attribute]
     save(chart=chart, name="winter_summer_14_day.svg")
 
 
@@ -326,7 +326,7 @@ def month_figure() -> None:
         fits = alt.Chart(sub.filter(pl.col("kind") == "fit")).mark_point(filled=True, size=14, opacity=0.4).encode(x=x, y=y, color=col, yOffset="group:N")  # ty: ignore[missing-attribute]  # fmt: skip
         means = alt.Chart(sub.filter(pl.col("kind") == "month")).mark_point(filled=True, size=90, stroke="black", strokeWidth=0.6).encode(x=x, y=y, color=col, yOffset="group:N")  # ty: ignore[missing-attribute]  # fmt: skip
         panels.append((fits + means + zero).properties(width=WIDTH - 120, height=230, title=panel))
-    chart = alt.vconcat(*panels).resolve_scale(x="shared").properties(title=["Paired CRPS difference by refit month, days 1 to 10. Large dot: mean over the month's seeds.", "Small dot: one fit. Zero: same CRPS as R1. Refits from 2026-04 have 3 seeds, earlier refits 9."])  # fmt: skip
+    chart = alt.vconcat(*panels).resolve_scale(x="shared").properties(title=["Paired CRPS difference by refit month, days 1 to 10. Large dot: mean over the month's seeds.", "Small dot: one fit. Zero: same CRPS as R1. Refits from 2026-04 have 3 seeds, earlier refits 9."])  # fmt: skip  # ty: ignore[missing-attribute]
     save(chart=chart, name="months.svg")
 
 

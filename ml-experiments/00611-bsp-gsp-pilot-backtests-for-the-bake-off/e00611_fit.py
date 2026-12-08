@@ -312,7 +312,7 @@ def build_test(*, month, standardiser):
         f"weather run {datetime.fromtimestamp(test.origin[0] / 1e6, UTC) - pub}"
     )
     print(month, "test checks passed |", CHECK["months"][month]["weather_example"], flush=True)
-    extra_cols = WT.rows(  # ty: ignore[missing-attribute]
+    extra_cols = WT.rows(  # ty: ignore[missing-attribute, missing-union-attribute]
         kind="ens",
         primary=test.primary,
         origin_idx=test.origin_idx,
@@ -349,7 +349,7 @@ def pretrain(*, device: str) -> None:
             (pre.target_idx.max() * c.prep422.STEP_US + c.prep422.GRID_START_US) / 1e6, UTC
         )
         assert latest <= refit_t - c.regimes.REFIT_CUTOFF_AGE, (latest, refit_t)
-        extra_cols = WT.rows(  # ty: ignore[missing-attribute]
+        extra_cols = WT.rows(  # ty: ignore[missing-attribute, missing-union-attribute]
             kind="era5",
             primary=pre.primary,
             origin_idx=pre.origin_idx,

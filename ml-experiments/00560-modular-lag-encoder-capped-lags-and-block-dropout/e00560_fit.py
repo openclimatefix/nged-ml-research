@@ -86,11 +86,11 @@ def load_pretrained(*, model: torch.nn.Module, path: Path) -> None:
     with torch.random.fork_rng(devices=[]):
         torch.manual_seed(12345)
         fresh = base.mlp(
-            n_in=model.mixer_ft[0].in_features,  # ty: ignore[not-subscriptable,missing-attribute]
+            n_in=model.mixer_ft[0].in_features,  # ty: ignore[not-subscriptable,missing-attribute, missing-union-attribute]
             hidden=m545.MIXER_HIDDEN, layers=2, n_out=3 * m545.COMPONENTS, dropout=m545.DROPOUT,
         )  # fmt: skip
         base.init_head(head=fresh, components=m545.COMPONENTS)
-    model.mixer_ft.load_state_dict(fresh.state_dict())  # ty: ignore[missing-attribute]
+    model.mixer_ft.load_state_dict(fresh.state_dict())  # ty: ignore[missing-attribute, missing-union-attribute]
 
 
 def row_nll(*, model, x, p, z) -> torch.Tensor:
@@ -111,7 +111,7 @@ def train(
     if len(val_idx) > c.VALIDATION_ROWS:
         pick = torch.randperm(len(val_idx), generator=generator)[: c.VALIDATION_ROWS]
         val_idx = val_idx[pick.to(device)]
-    mixer = list(model.mixer_ft.parameters()) if model.stage == "ft" else []  # ty: ignore[missing-attribute]
+    mixer = list(model.mixer_ft.parameters()) if model.stage == "ft" else []  # ty: ignore[missing-attribute, missing-union-attribute]
     mixer_ids = {id(q) for q in mixer}
     groups = [{"params": [q for q in model.parameters() if id(q) not in mixer_ids], "lr": lr}]
     if mixer:

@@ -35,7 +35,7 @@ def features_of(text: str) -> dict[str, float]:
         "side_b_unmetered": float("side B: not metered" in text),
         "close_hour": int(m[2]),
         "night": float(int(m[2]) < 6 or int(m[2]) >= 22),
-        "duration_hours": (end - start).total_seconds() / 3600,
+        "duration_hours": (end - start).total_seconds() / 3600,  # ty: ignore[unsupported-operator]
         "duration_is_whole_hours": float(int(m[6]) == int(m[3])),
         "neighbour_rows": sum(
             1 for line in text.splitlines() if re.match(r"\| \d+ \| \d+ \| M", line)

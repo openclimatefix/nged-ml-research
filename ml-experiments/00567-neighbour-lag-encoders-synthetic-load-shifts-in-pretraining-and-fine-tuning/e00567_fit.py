@@ -459,8 +459,8 @@ class Cell:
         model.table = b.CTX["table_ft"]
         b.load_pretrained(model=model, path=pretrained_path(arm=arm, month=self.month, seed=seed))
         if arm.aux:  # the pretrained head read mixer_pre's hidden layer; mixer_ft is fresh
-            torch.nn.init.zeros_(model.aux_head.weight)  # ty: ignore[invalid-argument-type, missing-attribute]
-            torch.nn.init.zeros_(model.aux_head.bias)  # ty: ignore[invalid-argument-type, missing-attribute]
+            torch.nn.init.zeros_(model.aux_head.weight)  # ty: ignore[invalid-argument-type, missing-attribute, missing-union-attribute]
+            torch.nn.init.zeros_(model.aux_head.bias)  # ty: ignore[invalid-argument-type, missing-attribute, missing-union-attribute]
         model.to(self.device)
         aux = (t["aux_flag"], t["aux_frac"]) if arm.aux else None
         train(model=model, x=t["x"], z=t["z"], w=t["w"], p=t["p"], is_val=t["v"], seed=seed,

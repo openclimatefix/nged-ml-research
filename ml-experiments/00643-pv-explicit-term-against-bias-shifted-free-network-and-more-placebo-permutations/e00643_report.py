@@ -70,7 +70,7 @@ def contrasts_figure(results: list[dict]) -> None:
         )
         panels.append(alt.layer(zero, bars, pts).properties(width=W, height=120, title=world))
     chart = alt.vconcat(*panels).resolve_scale(x="independent")
-    save(chart, "free_arms_minus_explicit.png".replace(".png", ""))
+    save(chart, "free_arms_minus_explicit.png".replace(".png", ""))  # ty: ignore[invalid-argument-type]
 
 
 def placebo_figure(results: list[dict]) -> None:

@@ -128,7 +128,7 @@ def panels(*, table: pl.DataFrame, title: str) -> alt.Chart:
                 anchor="start",
             )
         )
-        .resolve_scale(y="independent")
+        .resolve_scale(y="independent")  # ty: ignore[invalid-explicit-return]
     )
 
 

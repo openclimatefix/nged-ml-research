@@ -215,7 +215,7 @@ def dot_chart(
         sections.append(
             alt.hconcat(*panels)
             .resolve_scale(x="independent")
-            .properties(title=alt.TitleParams(title, anchor="start", fontSize=14))
+            .properties(title=alt.TitleParams(title, anchor="start", fontSize=14))  # ty: ignore[missing-attribute]
         )
     return alt.vconcat(*sections).properties(
         title=alt.TitleParams(

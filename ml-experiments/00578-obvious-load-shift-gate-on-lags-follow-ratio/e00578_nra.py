@@ -56,7 +56,7 @@ def table() -> pl.DataFrame:
         fr = f2.load(root=f2._Root(), tag=tag, months=ms).rename({"q50": n})
         j = fr if j is None else j.join(fr, on=f2.KEYS)
     e = f2.load(root=k.d6.W, tag="D5", months=k.MONTHS).rename({"q50": "e"})
-    j = j.join(e, on=f2.KEYS, how="left").with_columns(  # ty: ignore[missing-attribute]
+    j = j.join(e, on=f2.KEYS, how="left").with_columns(  # ty: ignore[missing-attribute, missing-union-attribute]
         lead=(pl.col("valid_time") - pl.col("power_fcst_init_time")).dt.total_hours(),
         prim=pl.col("time_series_id").replace_strict(prim_of),
         idx=((pl.col("valid_time").dt.epoch("us") - k.prep.GRID_START_US) // k.prep.STEP_US).cast(

@@ -188,7 +188,7 @@ def event_figure(*, t: a.Table, arms: dict[str, np.ndarray], gates: dict, e: dic
         .properties(title=alt.TitleParams(title, fontSize=11, anchor="start", subtitleFontSize=10))
         .resolve_scale(x="shared")
     )
-    chart.save(str(DOCS / f"event_{lab.replace(' ', '_')}.svg"))
+    chart.save(str(DOCS / f"event_{lab.replace(' ', '_')}.svg"))  # ty: ignore[missing-attribute]
 
 
 def summary_figures() -> None:

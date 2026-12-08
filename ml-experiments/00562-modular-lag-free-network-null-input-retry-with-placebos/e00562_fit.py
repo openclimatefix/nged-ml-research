@@ -114,7 +114,7 @@ def train(
     if len(val_idx) > c.VALIDATION_ROWS:
         pick = torch.randperm(len(val_idx), generator=generator)[: c.VALIDATION_ROWS]
         val_idx = val_idx[pick.to(device)]
-    fresh = list(model.mixer_ft.parameters())  # ty: ignore[missing-attribute]
+    fresh = list(model.mixer_ft.parameters())  # ty: ignore[missing-attribute, missing-union-attribute]
     fresh_ids = {id(q) for q in fresh}
     groups = [
         {"params": [q for q in model.parameters() if id(q) not in fresh_ids], "lr": lr},
@@ -355,7 +355,7 @@ def checks(*, month: str) -> None:
         outlier=False, n_inputs=m.N_INPUTS + WIDTH, n_primaries=len(mr.base.target_mean)
     )
     load_pretrained(model=wide, path=path)
-    plain.mixer_ft.load_state_dict(wide.mixer_ft.state_dict())  # ty: ignore[missing-attribute]
+    plain.mixer_ft.load_state_dict(wide.mixer_ft.state_dict())  # ty: ignore[missing-attribute, missing-union-attribute]
     plain.eval()
     wide.eval()
     x, p = torch.from_numpy(test.x[:5000]), torch.from_numpy(test.primary[:5000])

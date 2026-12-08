@@ -313,7 +313,7 @@ def figure_examples() -> None:
             .properties(width=320 if hours == 36 else 560, height=170)
             .facet(column=alt.Column("origin_label:N", title="Forecast origin (UTC)"))
         )
-        layered.resolve_scale(x="independent").save(DOCS / name)
+        layered.resolve_scale(x="independent").save(DOCS / name)  # ty: ignore[missing-union-attribute]
 
 
 if __name__ == "__main__":

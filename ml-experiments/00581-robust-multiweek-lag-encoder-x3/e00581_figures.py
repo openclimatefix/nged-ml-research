@@ -138,7 +138,7 @@ def figure(
     DOCS.mkdir(parents=True, exist_ok=True)
     slug = "".join(ch if ch.isalnum() else "_" for ch in name.lower().replace("%", "pct"))
     out = DOCS / f"{slug}.svg"
-    chart.save(out)
+    chart.save(out)  # ty: ignore[missing-attribute]
     subprocess.run(
         ["npx", "svgo@4", "--multipass", "--precision=1", "--final-newline", str(out)],
         check=False,
@@ -293,7 +293,7 @@ def summary() -> None:
                     .encode(y="y:Q")
                 )  # ty: ignore[missing-attribute]
             row.append(
-                alt.layer(*layers).properties(
+                alt.layer(*layers).properties(  # ty: ignore[invalid-argument-type]
                     width=290,
                     height=150,
                     title=f"{title}: {'eight MVA Primaries' if grp.startswith('MVA') else 'six MW Primaries'}",

@@ -145,9 +145,9 @@ def one(*, sid: int, name: str) -> None:
         panel(d=g4, label=f"{name}: C1 + G4, median and q05-q95 band", ymax=ymax, show_x=False),
         strip,
     ).resolve_scale(x="shared")
-    chart.save(str(DOCS / f"fig_example_{name}.svg"))
+    chart.save(str(DOCS / f"fig_example_{name}.svg"))  # ty: ignore[missing-attribute]
     if PNG_DIR:
-        chart.save(str(Path(PNG_DIR) / f"fig_example_{name}.png"), scale_factor=1.0)
+        chart.save(str(Path(PNG_DIR) / f"fig_example_{name}.png"), scale_factor=1.0)  # ty: ignore[missing-attribute]
     print(name, "gate days", gate.height, flush=True)
 
 

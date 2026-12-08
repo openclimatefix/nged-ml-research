@@ -373,7 +373,7 @@ def response_figure():
     cp_key = cp.legend(key)
     (
         alt.vconcat(alt.hconcat(*panels), cp_key.properties(width=900)).configure_view(stroke=None)
-    ).save(str(DOCS / "summary_response_share_by_design.svg"))
+    ).save(str(DOCS / "summary_response_share_by_design.svg"))  # ty: ignore[missing-attribute]
     return out
 
 

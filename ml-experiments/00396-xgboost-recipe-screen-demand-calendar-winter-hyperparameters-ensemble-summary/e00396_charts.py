@@ -126,7 +126,7 @@ def headline_chart(*, results: pl.DataFrame) -> None:
         )
         .resolve_scale(color="shared")
     )
-    chart.save(DOCS_DIR / "headline.svg")
+    chart.save(DOCS_DIR / "headline.svg")  # ty: ignore[missing-attribute]
 
 
 def holiday_chart(*, results: pl.DataFrame) -> None:

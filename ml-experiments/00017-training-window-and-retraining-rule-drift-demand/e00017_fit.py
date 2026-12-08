@@ -153,8 +153,8 @@ def fit_series(*, time_series_id: int, nthread: int = 1) -> str:
                     frozen = booster
                 if yearly is None or month_number % YEARLY_EVERY_MONTHS == 0:
                     yearly = booster
-        predictions["F"] = frozen.predict(matrix)  # ty: ignore[missing-attribute]
-        predictions["Y"] = yearly.predict(matrix)  # ty: ignore[missing-attribute]
+        predictions["F"] = frozen.predict(matrix)  # ty: ignore[missing-attribute, missing-union-attribute]
+        predictions["Y"] = yearly.predict(matrix)  # ty: ignore[missing-attribute, missing-union-attribute]
         pieces.append(
             valid.select("time_series_id", "valid_time", "target").with_columns(
                 pl.Series(arm, values.astype(np.float32)) for arm, values in predictions.items()

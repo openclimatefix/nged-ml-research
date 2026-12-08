@@ -391,7 +391,7 @@ def worked_example_figure() -> alt.VConcatChart:
             ),
         ],
         figure_planning=None,
-    ).resolve_scale(color="independent")
+    ).resolve_scale(color="independent")  # ty: ignore[invalid-explicit-return]
 
 
 def _note_real_example(*, row: dict, true_power: float) -> None:
@@ -564,7 +564,7 @@ def dispatch_figure() -> alt.VConcatChart:
             ),
         ],
         figure_planning=None,
-    ).resolve_scale(color="independent", strokeWidth="independent")
+    ).resolve_scale(color="independent", strokeWidth="independent")  # ty: ignore[invalid-explicit-return]
 
 
 def coverage_figure() -> alt.VConcatChart:
@@ -705,7 +705,7 @@ def coverage_figure() -> alt.VConcatChart:
             ),
         ],
         figure_planning=None,
-    ).resolve_scale(color="independent")
+    ).resolve_scale(color="independent")  # ty: ignore[invalid-explicit-return]
 
 
 def main() -> None:

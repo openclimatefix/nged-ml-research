@@ -263,7 +263,7 @@ def figure_2_distribution() -> alt.VConcatChart:
                 ],
             )
         )
-        .resolve_scale(color="shared")
+        .resolve_scale(color="shared")  # ty: ignore[invalid-explicit-return]
     )
 
 

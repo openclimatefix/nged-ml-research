@@ -87,7 +87,7 @@ def crps_figure() -> None:
     fig = (
         alt.vconcat(*panels)
         .resolve_scale(color="shared")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=alt.TitleParams(
                 [
                     "Sunny-middays forecast error by arm. Dot: mean of 5 seeds. Line: range over seeds.",
@@ -148,7 +148,7 @@ def contrast_figure() -> None:
     fig = (
         alt.vconcat(*panels)
         .resolve_scale(color="shared")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=alt.TitleParams(
                 [
                     "Dot: difference. Line: 99% day-block interval (Bonferroni over 4 contrasts).",

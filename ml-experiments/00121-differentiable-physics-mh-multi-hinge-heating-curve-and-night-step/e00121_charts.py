@@ -215,7 +215,7 @@ def figure_2_cold_nights() -> alt.TopLevelMixin:
                 ),
             )
         )
-        .resolve_scale(y="independent")
+        .resolve_scale(y="independent")  # ty: ignore[invalid-explicit-return]
     )
 
 

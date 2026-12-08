@@ -223,7 +223,7 @@ def figure(*, units: list, title: list[str] | str, key: list[dict]):
         alt.vconcat(*units, legend(key), spacing=14)
         .properties(title=alt.TitleParams(title, fontSize=12, anchor="start"))
         .resolve_scale(x="independent", y="independent")
-        .configure_view(stroke=None)
+        .configure_view(stroke=None)  # ty: ignore[missing-attribute]
     )
 
 

@@ -148,7 +148,7 @@ def figure_1() -> alt.TopLevelMixin:
             )
         )
     return (
-        alt.vconcat(*panels).properties(title=_titles(key="1")).resolve_scale(color="independent")
+        alt.vconcat(*panels).properties(title=_titles(key="1")).resolve_scale(color="independent")  # ty: ignore[invalid-explicit-return]
     )
 
 

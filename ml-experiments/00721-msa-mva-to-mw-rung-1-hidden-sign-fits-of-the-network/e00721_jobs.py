@@ -156,8 +156,8 @@ class WorldInputs:
             c_idx=aw.score_c_idx,
             cutoff_idx=aw.world.cutoff_idx,
         )
-        old = model.export_gate.clone()
-        model.set_gate(gate=np.ones(16), force_open=True)
+        old = model.export_gate.clone()  # ty: ignore[not-callable]
+        model.set_gate(gate=np.ones(16), force_open=True)  # ty: ignore[not-callable]
         non = trn.sign_tokens_of(
             model=model,
             aw=aw,
@@ -165,7 +165,7 @@ class WorldInputs:
             c_idx=aw.score_c_idx,
             cutoff_idx=aw.world.cutoff_idx,
         )
-        model.export_gate.copy_(old)
+        model.export_gate.copy_(old)  # ty: ignore[not-callable]
         return {f"exporters_{k}": v for k, v in exp.items()} | {
             f"open_{k}": v for k, v in non.items()
         }

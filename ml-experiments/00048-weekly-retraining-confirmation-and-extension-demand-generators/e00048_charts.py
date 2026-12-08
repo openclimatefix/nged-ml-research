@@ -202,7 +202,7 @@ def figure_2(*, folder: Path) -> alt.TopLevelMixin:
     return (
         alt.vconcat(*panels)
         .resolve_scale(x="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text="Absolute quantile score of every arm",
                 lines=[
@@ -254,7 +254,7 @@ def figure_3(*, folder: Path) -> alt.TopLevelMixin:
     return (
         alt.vconcat(*panels)
         .resolve_scale(y="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text="Quantile score by lead time",
                 lines=["Mean quantile score by lead band. " + SCOPE],
@@ -302,7 +302,7 @@ def figure_4(*, folder: Path) -> alt.TopLevelMixin:
     return (
         alt.vconcat(*panels)
         .resolve_scale(x="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text="Each series on its own",
                 lines=[

@@ -106,7 +106,7 @@ def _interval_chart(
         _one_panel(frame=frame.filter(pl.col(row_field) == name), height=height, title=name)
         for name in frame[row_field].unique(maintain_order=True)
     ]
-    return alt.vconcat(*panels).properties(title=title).resolve_scale(color="shared")  # ty: ignore[invalid-argument-type]
+    return alt.vconcat(*panels).properties(title=title).resolve_scale(color="shared")  # ty: ignore[invalid-argument-type, invalid-explicit-return]
 
 
 def main() -> None:

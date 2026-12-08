@@ -70,7 +70,7 @@ def all_rows() -> pl.DataFrame:
                 r.drop("lead_h"), on=["time_series_id", "valid_idx", "origin_idx"], how="inner"
             )
         )
-    return out.join(site.select("time_series_id", "label"), on="time_series_id")  # ty: ignore[missing-attribute]
+    return out.join(site.select("time_series_id", "label"), on="time_series_id")  # ty: ignore[missing-attribute, missing-union-attribute]
 
 
 def events() -> tuple[pl.DataFrame, pl.DataFrame]:

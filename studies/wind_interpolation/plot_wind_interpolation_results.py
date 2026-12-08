@@ -98,7 +98,7 @@ def _styled(*, chart: alt.TopLevelMixin, name: str) -> alt.TopLevelMixin:
             title=alt.TitleParams(text=title, subtitle=subtitle, anchor="start", fontSize=17)
         )
         .configure_axis(labelFontSize=12, titleFontSize=12)
-        .configure_legend(labelFontSize=12, titleFontSize=12, orient="top")
+        .configure_legend(labelFontSize=12, titleFontSize=12, orient="top")  # ty: ignore[missing-attribute]
         .configure_view(stroke=None)
     )
 

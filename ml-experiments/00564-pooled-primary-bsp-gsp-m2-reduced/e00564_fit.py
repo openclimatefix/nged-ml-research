@@ -153,14 +153,14 @@ def load_pretrained(*, model: torch.nn.Module, path: Path) -> None:
     with torch.random.fork_rng(devices=[]):
         torch.manual_seed(FRESH_SEED)
         fresh = base.mlp(
-            n_in=model.mixer_ft[0].in_features,  # ty: ignore[not-subscriptable,missing-attribute]
+            n_in=model.mixer_ft[0].in_features,  # ty: ignore[not-subscriptable,missing-attribute, missing-union-attribute]
             hidden=m0.MIXER_HIDDEN,
             layers=2,
             n_out=3 * m0.COMPONENTS,
             dropout=m0.DROPOUT,
         )
         base.init_head(head=fresh, components=m0.COMPONENTS)
-    model.mixer_ft.load_state_dict(fresh.state_dict())  # ty: ignore[missing-attribute]
+    model.mixer_ft.load_state_dict(fresh.state_dict())  # ty: ignore[missing-attribute, missing-union-attribute]
 
 
 def train(
@@ -176,7 +176,7 @@ def train(
     if len(val_idx) > c.VALIDATION_ROWS:
         pick = torch.randperm(len(val_idx), generator=generator)[: c.VALIDATION_ROWS]
         val_idx = val_idx[pick.to(device)]
-    fresh = list(model.mixer_ft.parameters()) if lr == c.FINE_TUNE_LR else []  # ty: ignore[missing-attribute]
+    fresh = list(model.mixer_ft.parameters()) if lr == c.FINE_TUNE_LR else []  # ty: ignore[missing-attribute, missing-union-attribute]
     fresh_ids = {id(q) for q in fresh}
     groups = [{"params": [q for q in model.parameters() if id(q) not in fresh_ids], "lr": lr}]
     if fresh:

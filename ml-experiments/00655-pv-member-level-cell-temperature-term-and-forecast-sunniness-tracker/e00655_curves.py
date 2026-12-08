@@ -221,7 +221,7 @@ def fit_scale(*, cutoff: str) -> dict:
     sse = sum(e for e, _ in per_farm)
     # Half-hours of one farm-day are strongly correlated, so the likelihood counts one observation
     # per farm-day (the mean number of sunny-midday half-hours per farm-day is `inflate`).
-    sigma2 = float(sse.min() / n_rows)  # ty: ignore[missing-attribute]
+    sigma2 = float(sse.min() / n_rows)  # ty: ignore[missing-attribute, missing-union-attribute]
     log_post = -sse / (2 * sigma2 * (n_rows / n_days)) - (np.log(grid) ** 2) / (
         2 * S_PRIOR_SD_LOG**2
     )

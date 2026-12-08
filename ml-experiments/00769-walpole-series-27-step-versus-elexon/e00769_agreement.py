@@ -303,7 +303,7 @@ def scatter_figure(*, agree: dict[int, pl.DataFrame]) -> alt.HConcatChart:
     return (
         alt.hconcat(*columns, spacing=30)
         .resolve_scale(color="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=title(
                 "Over the agreeing half-hours, NGED's series and Elexon's settled flow sit on the "
                 "1:1 line (orange, dashed) at both GSPs. Walpole: 1 Dec 2021 to 15 Aug 2026 less "

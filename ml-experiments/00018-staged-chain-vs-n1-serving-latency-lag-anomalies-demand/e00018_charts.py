@@ -186,7 +186,7 @@ def main() -> None:
     """Write the figures as SVG."""
     CHART_DIR.mkdir(parents=True, exist_ok=True)
     for number, chart in enumerate((figure_1(), figure_2()), start=1):
-        chart.configure_axis(labelFontSize=11, titleFontSize=11).save(
+        chart.configure_axis(labelFontSize=11, titleFontSize=11).save(  # ty: ignore[missing-attribute]
             CHART_DIR / f"figure_{number}.svg"
         )
 

@@ -164,7 +164,7 @@ def figure_headline() -> alt.TopLevelMixin:
     return (
         alt.vconcat(_absolute_panel(), contrasts)
         .resolve_scale(color="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text="Both the offset and the analogues lower the error; the data cannot rank them",
                 lines=[

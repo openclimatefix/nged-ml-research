@@ -154,7 +154,7 @@ def contrast_figure(*, frame: pl.DataFrame) -> None:
             )
         )
         .resolve_scale(x="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-union-attribute]
             title=alt.TitleParams(
                 [
                     "Gap-trained forecasts (G; G-A, which equals G on real rows; G-B) minus the stored forecasts,",

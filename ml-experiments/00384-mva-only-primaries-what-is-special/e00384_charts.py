@@ -60,7 +60,7 @@ def strip_figure(table: pl.DataFrame) -> alt.Chart:
     dots = base.mark_circle(size=60)  # ty: ignore[invalid-argument-type]
     text = base.mark_text(dx=0, dy=-9, fontSize=8).encode(text="label:N")  # ty: ignore[missing-attribute]
     return (
-        alt.layer(dots, text).properties(width=250, height=90)  # ty: ignore[invalid-argument-type]
+        alt.layer(dots, text).properties(width=250, height=90)  # ty: ignore[invalid-argument-type, missing-union-attribute]
         .facet(facet=alt.Facet("panel:N", sort=list(SHOWN.values()), title=None), columns=2)
         .resolve_scale(x="independent")
         .properties(title=alt.TitleParams(

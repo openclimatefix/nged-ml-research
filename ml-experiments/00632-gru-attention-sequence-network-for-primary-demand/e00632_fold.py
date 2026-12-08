@@ -125,7 +125,7 @@ def test_rows(
     primary = np.repeat(np.arange(n_p), len(origins) * N_FUT)
     origin_idx = np.tile(np.repeat(origins, N_FUT), n_p)
     step = np.tile(np.arange(1, N_FUT + 1), n_p * len(origins))
-    target_idx = origin_idx + step
+    target_idx = origin_idx + step  # ty: ignore[unsupported-operator]
     lead = (step * 0.5).astype(np.float32)
     keep37 = list(range(7)) + list(range(14, 35))
     x37 = np.zeros((len(primary), 37), dtype=np.float32)

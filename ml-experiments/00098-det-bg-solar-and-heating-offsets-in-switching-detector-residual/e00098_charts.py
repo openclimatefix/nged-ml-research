@@ -117,7 +117,7 @@ def figure_recall(*, results: dict) -> alt.TopLevelMixin:
                 ],
             )
         )
-        .resolve_scale(y="independent")
+        .resolve_scale(y="independent")  # ty: ignore[invalid-explicit-return]
     )
 
 
@@ -243,7 +243,7 @@ def figure_donors(*, results: dict) -> alt.TopLevelMixin:
                 ],
             )
         )
-        .resolve_scale(y="independent")
+        .resolve_scale(y="independent")  # ty: ignore[invalid-explicit-return]
     )
 
 

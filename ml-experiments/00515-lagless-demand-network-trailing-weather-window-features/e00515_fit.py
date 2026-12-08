@@ -374,13 +374,13 @@ def checks(*, month: str) -> None:
         month=month, clean=clean, need_pre=True, arms=["W-T", "W-S", "W-X", "W-null"], seam=True
     )
     print(
-        f"{month}: {len(fold.rows.y):,} fine-tuning rows, {len(fold.test.x):,} test rows, {len(fold.pre.x):,} pretraining rows"  # ty: ignore[missing-attribute]
+        f"{month}: {len(fold.rows.y):,} fine-tuning rows, {len(fold.test.x):,} test rows, {len(fold.pre.x):,} pretraining rows"  # ty: ignore[missing-attribute, missing-union-attribute]
     )  # ty: ignore[missing-attribute]
     print(
         f"placebo: days without a donor per draw {fold.windows.days['ens'].unmatched} (ensemble), widened {fold.windows.days['ens'].widened}; rows without any donor {fold.windows.unfilled}"
     )
     for arm in ("W-T", "W-S", "W-X", "W-null"):
-        for stage, base in (("pre", fold.pre.x), ("ft", fold.rows.x), ("test", fold.test.x)):  # ty: ignore[missing-attribute]
+        for stage, base in (("pre", fold.pre.x), ("ft", fold.rows.x), ("test", fold.test.x)):  # ty: ignore[missing-attribute, missing-union-attribute]
             m = fold.matrix(arm=arm, stage=stage, x=base)
             extra = m[:, base.shape[1] :]
             print(

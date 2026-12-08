@@ -298,11 +298,11 @@ def card(*, site: str, tables: dict) -> alt.TopLevelMixin:
         )
     )
     grid = alt.vconcat(
-        alt.hconcat(cap_chart, profile).resolve_scale(color="independent"),
-        alt.hconcat(heating, christmas).resolve_scale(color="independent"),
-        alt.hconcat(drift, filter_chart).resolve_scale(color="independent"),
+        alt.hconcat(cap_chart, profile).resolve_scale(color="independent"),  # ty: ignore[invalid-argument-type]
+        alt.hconcat(heating, christmas).resolve_scale(color="independent"),  # ty: ignore[invalid-argument-type]
+        alt.hconcat(drift, filter_chart).resolve_scale(color="independent"),  # ty: ignore[invalid-argument-type]
     ).resolve_scale(color="independent")
-    return grid.properties(
+    return grid.properties(  # ty: ignore[missing-attribute]
         title=_title(
             text=f"Substation card: {site}",
             subtitle=(

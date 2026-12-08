@@ -147,7 +147,7 @@ def loss_curves_chart(*, records: Sequence[Mapping[str, object]]) -> alt.VConcat
         ],
         anchor="start",
     )
-    return alt.vconcat(*panels, title=title).resolve_scale(color="independent")
+    return alt.vconcat(*panels, title=title).resolve_scale(color="independent")  # ty: ignore[invalid-explicit-return]
 
 
 def loss_curve_checks(*, records: Sequence[Mapping[str, object]]) -> dict[str, bool]:

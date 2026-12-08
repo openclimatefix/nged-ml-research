@@ -80,11 +80,11 @@ def _load_for_finetune(*, model: torch.nn.Module, path: Path) -> None:
     with torch.random.fork_rng(devices=[]):
         torch.manual_seed(FRESH_SEED)
         fresh = base.mlp(
-            n_in=model.mixer_ft[0].in_features, hidden=m.MIXER_HIDDEN, layers=2,  # ty: ignore[not-subscriptable,missing-attribute]
+            n_in=model.mixer_ft[0].in_features, hidden=m.MIXER_HIDDEN, layers=2,  # ty: ignore[not-subscriptable,missing-attribute, missing-union-attribute]
             n_out=3 * m.COMPONENTS, dropout=m.DROPOUT,
         )  # fmt: skip
         base.init_head(head=fresh, components=m.COMPONENTS)
-    model.mixer_ft.load_state_dict(fresh.state_dict())  # ty: ignore[missing-attribute]
+    model.mixer_ft.load_state_dict(fresh.state_dict())  # ty: ignore[missing-attribute, missing-union-attribute]
 
 
 def _train(

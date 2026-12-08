@@ -160,7 +160,7 @@ def fit_one(job: tuple[str, str, int]) -> str:
             p = p_haz * (1.0 - qe)
             return h647.mixture_quantiles(q=q, d=d, sigma=sigma, p=p), p, d, sigma, p_haz, qe
 
-    head = Head(n_in=x_tr.shape[1] + 3, n_det=0 if variant is None else dx_tr.shape[1])
+    head = Head(n_in=x_tr.shape[1] + 3, n_det=0 if variant is None else dx_tr.shape[1])  # ty: ignore[missing-union-attribute]
     opt = torch.optim.Adam(head.parameters(), lr=f647.LR, weight_decay=f647.WD)
 
     def loss_of(*, pool, x_org, age_org, dx, ix, w, lab, inf, el, em):

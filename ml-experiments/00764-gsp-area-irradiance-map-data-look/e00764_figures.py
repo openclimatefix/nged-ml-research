@@ -136,7 +136,7 @@ def contrasts(*, score: dict) -> alt.TopLevelMixin:
                 ),
             )
         )
-    return alt.vconcat(*panels).resolve_scale(color="shared")
+    return alt.vconcat(*panels).resolve_scale(color="shared")  # ty: ignore[invalid-explicit-return]
 
 
 def rmse_by_model(*, score: dict) -> alt.TopLevelMixin:
@@ -303,7 +303,7 @@ def maps(*, series: int) -> alt.TopLevelMixin:
                 ],
             )
         )
-    return alt.vconcat(*panels).resolve_scale(color="independent", size="independent")  # ty: ignore[invalid-argument-type]
+    return alt.vconcat(*panels).resolve_scale(color="independent", size="independent")  # ty: ignore[invalid-argument-type, invalid-explicit-return]
 
 
 def example_days(*, series: int) -> alt.TopLevelMixin:
@@ -398,7 +398,7 @@ def example_days(*, series: int) -> alt.TopLevelMixin:
                 ),
             )
         )
-    return alt.vconcat(*panels).resolve_scale(color="shared")
+    return alt.vconcat(*panels).resolve_scale(color="shared")  # ty: ignore[invalid-explicit-return]
 
 
 def clipping(*, score: dict) -> alt.TopLevelMixin:

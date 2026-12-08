@@ -79,7 +79,7 @@ class Grid:
             .select("time_series_id", "time", "power")
             .collect()
         )
-        self.t0 = power["time"].min().replace(minute=0, second=0, microsecond=0)  # ty: ignore[missing-attribute]  # ty: ignore[missing-argument, no-matching-overload, unknown-argument]
+        self.t0 = power["time"].min().replace(minute=0, second=0, microsecond=0)  # ty: ignore[missing-attribute]  # ty: ignore[missing-argument, no-matching-overload, unknown-argument, missing-union-attribute]
         t_max = power["time"].max()
         self.n = int((t_max - self.t0).total_seconds() // 1800) + 1  # ty: ignore[unsupported-operator]
         self.x = np.full((self.n, len(self.labels)), np.nan)

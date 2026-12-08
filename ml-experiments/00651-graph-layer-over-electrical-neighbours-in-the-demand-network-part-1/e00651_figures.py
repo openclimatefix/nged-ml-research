@@ -154,7 +154,7 @@ def headline() -> None:
     chart = (
         alt.vconcat(panel_a, panel_b, spacing=24)
         .resolve_scale(x="independent", color="independent")
-        .configure_view(stroke=None)
+        .configure_view(stroke=None)  # ty: ignore[missing-attribute]
     )  # fmt: skip
     save(chart, "headline.svg")
 

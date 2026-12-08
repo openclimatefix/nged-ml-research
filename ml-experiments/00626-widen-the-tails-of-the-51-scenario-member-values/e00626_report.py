@@ -277,7 +277,7 @@ def figure_rates(*, rates: pl.DataFrame) -> None:
         .configure_legend(orient="right")
     )
     DOCS_DIR.mkdir(parents=True, exist_ok=True)
-    chart.save(DOCS_DIR / "figure_1_exceedance_by_arm.svg")
+    chart.save(DOCS_DIR / "figure_1_exceedance_by_arm.svg")  # ty: ignore[missing-union-attribute]
 
 
 def main() -> None:

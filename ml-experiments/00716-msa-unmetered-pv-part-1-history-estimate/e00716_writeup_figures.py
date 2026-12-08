@@ -612,7 +612,7 @@ def cmd_contrasts(*, out_dir: Path) -> None:
         .properties(width=230, height=110)
         .facet(column=alt.Column("group:N", title=None, sort=list(GROUP_NAME.values())))
         .resolve_scale(x="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-union-attribute]
             title=title_of(
                 title="Counted contrasts A1 and A2 and the placebo control, 98.75% intervals",
                 subtitle="Dot: mean difference in CRPS over 8 folds and 5 seeds. Line: 98.75% interval from resampling whole months. Vertical line: no difference. The no-detectable-difference limits of the decision rule are plus or minus 0.06 points (six signed-MW Primaries) and 0.16 (eight MVA-only Primaries).",

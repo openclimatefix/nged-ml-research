@@ -159,7 +159,7 @@ def figure_headline() -> alt.TopLevelMixin:
     return (
         alt.vconcat(_absolute_panel(), _contrast_panel())
         .resolve_scale(color="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text="The fitted solar shape against the all-south shape in arm am",
                 lines=[

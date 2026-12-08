@@ -74,7 +74,7 @@ def figure_score_by_arm() -> None:
     chart = (
         alt.vconcat(*panels)
         .resolve_scale(x="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 "Score of each arm, 1.15 widening, mean of three seeds (smaller is better).",
                 "Pool2, Pool3, and Pool5 average 2, 3, and 5 networks; the other arms serve one.",

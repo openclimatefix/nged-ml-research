@@ -84,7 +84,7 @@ def mix(*, heads: list[Head], weights: list[torch.Tensor] | None = None, device:
     logs = [
         torch.full((len(h[0]), 1), -float(np.log(k)), dtype=torch.float64)
         if weights is None
-        else torch.log(w.double().clamp(1e-9, 1.0))[:, None]  # ty: ignore[missing-attribute]
+        else torch.log(w.double().clamp(1e-9, 1.0))[:, None]  # ty: ignore[missing-attribute, missing-union-attribute]
         for h, w in zip(heads, weights or [None] * k, strict=True)  # ty: ignore[invalid-argument-type]
     ]
     log_w = torch.cat([h[0] + extra for h, extra in zip(heads, logs, strict=True)], dim=1)

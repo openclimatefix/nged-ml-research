@@ -101,7 +101,7 @@ def main() -> None:
                 )
                 for s in ("D5", "D9")
             ]
-        ).resolve_scale(x="shared"),
+        ).resolve_scale(x="shared"),  # ty: ignore[invalid-argument-type]
         name="sunny_error_change",
     )
     placebo = ("n", "nc")

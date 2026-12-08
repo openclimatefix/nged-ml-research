@@ -522,7 +522,7 @@ def figure_08(*, half_hourly: pl.DataFrame) -> alt.TopLevelMixin:
     return (
         alt.vconcat(top, bottom)
         .resolve_scale(color="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text=(
                     "The recovered PV follows the injected shape; "

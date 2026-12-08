@@ -110,7 +110,7 @@ def figure_1(*, score: dict) -> alt.TopLevelMixin:
                 ),
             )
         )
-    return alt.vconcat(*panels).resolve_scale(x="independent")
+    return alt.vconcat(*panels).resolve_scale(x="independent")  # ty: ignore[invalid-explicit-return]
 
 
 def figure_2(*, score: dict) -> alt.TopLevelMixin:

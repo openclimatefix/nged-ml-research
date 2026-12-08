@@ -119,7 +119,7 @@ def load_smoke_729() -> object:
     path = next(Path(__file__).resolve().parents[2].glob("00729-*/tests/smoke_real_files.py"))
     spec = importlib.util.spec_from_file_location("smoke729", path)
     module = importlib.util.module_from_spec(spec)  # ty: ignore[invalid-argument-type]
-    spec.loader.exec_module(module)  # ty: ignore[missing-attribute]
+    spec.loader.exec_module(module)  # ty: ignore[missing-attribute, missing-union-attribute]
     module.MIN_S2_OUTPUT_SHARE = core.MIN_OUTPUT_SHARE  # ty: ignore[missing-attribute]
     return module
 

@@ -193,7 +193,7 @@ def figure_1(*, data: pl.DataFrame) -> alt.VConcatChart:
     return (
         alt.vconcat(*panels, spacing=20)
         .resolve_scale(x="independent", color="shared")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=caption(
                 title="Pooled CRPS by arm, outside, inside, and after load-shift events",
                 subtitle=subtitle,
@@ -319,7 +319,7 @@ def figure_2(*, frame: pl.DataFrame) -> alt.VConcatChart:
             title="How far the forecast median follows a step in the lags",
             subtitle=subtitle,
         )
-    ).configure_view(stroke=None)
+    ).configure_view(stroke=None)  # ty: ignore[invalid-explicit-return]
 
 
 def figure_3(*, frame: pl.DataFrame) -> alt.VConcatChart:
@@ -359,7 +359,7 @@ def figure_3(*, frame: pl.DataFrame) -> alt.VConcatChart:
                 subtitle=subtitle,
             )
         )
-        .configure_view(stroke=None)
+        .configure_view(stroke=None)  # ty: ignore[invalid-explicit-return]
     )
 
 
@@ -469,7 +469,7 @@ def figure_4(*, data: pl.DataFrame) -> alt.VConcatChart:
                 subtitle=subtitle,
             )
         )
-        .configure_view(stroke=None)
+        .configure_view(stroke=None)  # ty: ignore[invalid-explicit-return]
     )
 
 

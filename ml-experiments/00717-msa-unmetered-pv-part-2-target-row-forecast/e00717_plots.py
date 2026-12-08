@@ -259,7 +259,7 @@ def cmd_contrasts(*, out_dir: Path) -> int:
         .properties(width=WIDTH - 140, height=80)
         .facet(row=alt.Row("group:N", title=None, sort=list(GROUP_LABEL.values())))
         .resolve_scale(x="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-union-attribute]
             title=alt.TitleParams(
                 text="Part 2: the two counted contrasts, 8 folds and 5 seeds",
                 subtitle=[

@@ -171,7 +171,7 @@ def fresh_mixer(*, model: nn.Module) -> None:
     if n_new:
         w = state["0.weight"]
         state["0.weight"] = torch.cat([w, w.new_zeros(w.shape[0], n_new)], dim=1)
-    model.mixer_ft.load_state_dict(state)  # ty: ignore[missing-attribute]
+    model.mixer_ft.load_state_dict(state)  # ty: ignore[missing-attribute, missing-union-attribute]
 
 
 def load_pretrained_fresh(*, model: nn.Module, path) -> None:  # noqa: ANN001

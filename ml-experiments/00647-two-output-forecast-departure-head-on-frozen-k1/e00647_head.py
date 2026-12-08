@@ -97,7 +97,7 @@ def mixture_quantiles(
     )
     tau = torch.from_numpy(TAUS).to(q.device)[None, :].expand(len(q), -1).contiguous()
     j = torch.clamp(
-        torch.searchsorted(fm.detach().contiguous(), tau, right=False),  # ty: ignore[missing-attribute]
+        torch.searchsorted(fm.detach().contiguous(), tau, right=False),  # ty: ignore[missing-attribute, missing-union-attribute]
         1,
         xs.shape[1] - 1,
     )

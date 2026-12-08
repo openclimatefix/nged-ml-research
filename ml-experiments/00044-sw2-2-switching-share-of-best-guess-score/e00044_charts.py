@@ -173,7 +173,7 @@ def _interval_chart(
             header=alt.Header(labelAngle=0, labelAlign="left", labelLimit=200),
         ),
         data=frame,
-    ).resolve_scale(x="independent")
+    ).resolve_scale(x="independent")  # ty: ignore[invalid-explicit-return]
 
 
 def figure_2_shares() -> alt.TopLevelMixin:

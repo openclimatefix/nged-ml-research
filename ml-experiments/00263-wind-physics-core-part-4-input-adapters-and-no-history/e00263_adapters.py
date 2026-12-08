@@ -172,7 +172,7 @@ def make_design(
 def concat_designs(*, designs: list[Design]) -> Design:
     """Return the designs stacked row-wise."""
     return Design(
-        weather=tuple(torch.cat([d.weather[i] for d in designs]) for i in range(3)),
+        weather=tuple(torch.cat([d.weather[i] for d in designs]) for i in range(3)),  # ty: ignore[invalid-argument-type]
         inputs=torch.cat([d.inputs for d in designs]),
         raw=torch.cat([d.raw for d in designs]),
         farm=torch.cat([d.farm for d in designs]),

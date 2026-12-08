@@ -373,7 +373,7 @@ def main() -> None:
     )
     FIGURES_DIR.mkdir(parents=True, exist_ok=True)
     path = FIGURES_DIR / "site_e_commissioning.svg"
-    chart.save(path)
+    chart.save(path)  # ty: ignore[missing-attribute]
     _LOG.info("wrote %s", path)
 
 

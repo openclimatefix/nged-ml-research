@@ -712,7 +712,7 @@ def figure_events() -> Path:
         )
         .resolve_scale(color="shared")
     )
-    return finish(chart=chart, name="fig2_events")
+    return finish(chart=chart, name="fig2_events")  # ty: ignore[invalid-argument-type]
 
 
 # --------------------------------------------------------------------------- figure 3
@@ -936,7 +936,7 @@ def figure_examples(
         )
         .resolve_scale(color="shared")
     )
-    return finish(chart=chart, name="fig3_examples")
+    return finish(chart=chart, name="fig3_examples")  # ty: ignore[invalid-argument-type]
 
 
 # --------------------------------------------------------------------------- figure 4

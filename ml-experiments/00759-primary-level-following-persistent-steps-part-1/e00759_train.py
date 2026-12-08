@@ -369,12 +369,12 @@ def train_loop(  # noqa: PLR0912, PLR0915
     if len(val_idx) > c.VALIDATION_ROWS:
         pick = torch.randperm(len(val_idx), generator=generator)[: c.VALIDATION_ROWS]
         val_idx = val_idx[pick.to(device)]
-    encoder_ids = {id(q) for part in (model.weather, model.datetime) for q in part.parameters()}  # ty: ignore[missing-attribute]
+    encoder_ids = {id(q) for part in (model.weather, model.datetime) for q in part.parameters()}  # ty: ignore[missing-attribute, missing-union-attribute]
     if frozen:
         for part in (model.weather, model.datetime):
-            for q in part.parameters():  # ty: ignore[missing-attribute]
+            for q in part.parameters():  # ty: ignore[missing-attribute, missing-union-attribute]
                 q.requires_grad_(False)
-    fresh = list(model.mixer_ft.parameters()) if fresh_lr is not None else []  # ty: ignore[missing-attribute]
+    fresh = list(model.mixer_ft.parameters()) if fresh_lr is not None else []  # ty: ignore[missing-attribute, missing-union-attribute]
     fresh_ids = {id(q) for q in fresh}
     normal = [
         q
@@ -394,8 +394,8 @@ def train_loop(  # noqa: PLR0912, PLR0915
     for epoch in range(max_epochs):
         model.train()
         if frozen:
-            model.weather.eval()  # ty: ignore[missing-attribute]
-            model.datetime.eval()  # ty: ignore[missing-attribute]
+            model.weather.eval()  # ty: ignore[missing-attribute, missing-union-attribute]
+            model.datetime.eval()  # ty: ignore[missing-attribute, missing-union-attribute]
         shifts: dict[str, torch.Tensor] | None = None
         statistics: dict[str, float] = {}
         if steps is not None:

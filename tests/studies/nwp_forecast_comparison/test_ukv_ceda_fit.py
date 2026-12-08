@@ -2017,7 +2017,7 @@ def test_an_older_run_fit_scores_the_older_rows_stamps_the_older_inputs_and_neve
     )
     with pytest.raises(ValueError, match="names another build or device"):
         fit.verified_losses(planned=changed, output_dir=tmp_path)
-    narrower = older_stage._replace(older_frame=older_stage.older_frame.head(3))  # ty: ignore[missing-attribute]
+    narrower = older_stage._replace(older_frame=older_stage.older_frame.head(3))  # ty: ignore[missing-attribute, missing-union-attribute]
     with pytest.raises(ValueError, match="other rows or folds than its rows"):
         fit.verified_losses(planned=narrower, output_dir=tmp_path)
     no_older = older_stage._replace(older_frame=None)

@@ -311,7 +311,7 @@ def main() -> None:
     unpooled, _ = fleet_fit(cut_name="scored", strength=PoolingStrength.uniform(value=0.0))
     pulls = pull_table(joint=joint, unpooled=unpooled)
     vintage_points = {
-        site: float(built.sites[[s.site for s in built.sites].index(site)].pinned.held_points)  # ty: ignore[missing-attribute]
+        site: float(built.sites[[s.site for s in built.sites].index(site)].pinned.held_points)  # ty: ignore[missing-attribute, missing-union-attribute]
         for site in SITES
     }
     held = short_capacity(strength=strength, ridge=tuned["g_short_ridge"])

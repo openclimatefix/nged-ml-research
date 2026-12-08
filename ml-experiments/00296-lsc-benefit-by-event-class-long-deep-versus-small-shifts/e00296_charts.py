@@ -192,7 +192,7 @@ def ladder(*, numbers: dict[str, Any]) -> None:
             line="Share of the benefit of knowing every shift that an oracle knowing only shifts above the minimum captures, central scenario, rows within 7 days of a shift. Line: estimate. Band: 95% interval from resampling whole shifts.",
         )
     )
-    save(chart=chart.resolve_scale(color="shared"), name="figure_2_ladder")
+    save(chart=chart.resolve_scale(color="shared"), name="figure_2_ladder")  # ty: ignore[invalid-argument-type]
 
 
 def heat(*, cells: pl.DataFrame) -> None:

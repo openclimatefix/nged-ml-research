@@ -418,16 +418,16 @@ def fit_arm(
     lags, lag_grid = lag_features(pool=train, power=power, lag_stats=lag_stats, device=device)  # ty: ignore[invalid-argument-type]
     metered = torch.tensor(metered_indicator(), device=device)
     torch.manual_seed(seed)
-    net = build_network(arm=arm, n_base=train.base.shape[1], n_trust=rows_mod.N_TRUST).to(device)  # ty: ignore[missing-attribute]
+    net = build_network(arm=arm, n_base=train.base.shape[1], n_trust=rows_mod.N_TRUST).to(device)  # ty: ignore[missing-attribute, missing-union-attribute]
     if trust_arm(arm=arm) is not None:
         sample = torch.randperm(len(train), device=device)[:TRUST_SAMPLE]  # ty: ignore[invalid-argument-type]
         stats = torch.stack(
             [
                 rows_mod.trust_inputs(
                     stack=stack,
-                    primary=train.primary[sample],  # ty: ignore[missing-attribute]
+                    primary=train.primary[sample],  # ty: ignore[missing-attribute, missing-union-attribute]
                     lag_grid=lag_grid[sample],
-                    origin=train.origin[sample],  # ty: ignore[missing-attribute]
+                    origin=train.origin[sample],  # ty: ignore[missing-attribute, missing-union-attribute]
                     step=0,
                 )
             ]
@@ -450,9 +450,9 @@ def fit_arm(
                 scalers=scalers, metered=metered, masked=(0,) if arm == "B5" else (),
             )  # fmt: skip
             log_w, mean, std = out[0] if isinstance(out[0], tuple) else out
-            z = (train.y[idx] - tm[train.primary[idx]]) / ts[train.primary[idx]]  # ty: ignore[missing-attribute]
+            z = (train.y[idx] - tm[train.primary[idx]]) / ts[train.primary[idx]]  # ty: ignore[missing-attribute, missing-union-attribute]
             nll = models.mixture_nll_parts(log_w=log_w, mean=mean, std=std, z=z)
-            w = train.weight[idx]  # ty: ignore[missing-attribute]
+            w = train.weight[idx]  # ty: ignore[missing-attribute, missing-union-attribute]
             loss = (nll * w).sum() / w.sum()
             optimiser.zero_grad()
             loss.backward()
@@ -468,7 +468,7 @@ def fit_arm(
             "arm": arm,
             "month": month,
             "seed": seed,
-            "n_base": train.base.shape[1],  # ty: ignore[missing-attribute]
+            "n_base": train.base.shape[1],  # ty: ignore[missing-attribute, missing-union-attribute]
             "target_mean": scalers.target_mean,
             "target_std": scalers.target_std,
             "standardiser_mean": scalers.standardiser.mean,

@@ -125,7 +125,7 @@ class StateHooks:
 
     def check_liveness(self, *, model: torch.nn.Module) -> dict:
         """Return the largest first-layer `mixer_pre` weight on each state column; assert it is live."""
-        weight = model.mixer_pre[0].weight.detach()[:, -N_STATE:]  # ty: ignore[not-subscriptable, missing-attribute]
+        weight = model.mixer_pre[0].weight.detach()[:, -N_STATE:]  # ty: ignore[not-subscriptable, missing-attribute, missing-union-attribute]
         largest = weight.abs().amax(dim=0).cpu().tolist()
         live = all(v > 0.0 for v in largest[: N_STATE - 1])
         if self.spec.kind == "zero":

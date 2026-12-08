@@ -133,7 +133,7 @@ def figure_1(*, score: dict) -> alt.TopLevelMixin:
                 ),
             )
         )
-    return alt.vconcat(*panels).resolve_scale(x="shared")  # ty: ignore[invalid-argument-type]
+    return alt.vconcat(*panels).resolve_scale(x="shared")  # ty: ignore[invalid-argument-type, invalid-explicit-return]
 
 
 def figure_2(*, score: dict) -> alt.TopLevelMixin:
@@ -219,7 +219,7 @@ def figure_3(*, score: dict) -> alt.TopLevelMixin:
             ),
         )
     )
-    return alt.vconcat(share, score_chart).resolve_scale(y="independent")
+    return alt.vconcat(share, score_chart).resolve_scale(y="independent")  # ty: ignore[invalid-explicit-return]
 
 
 def main() -> None:

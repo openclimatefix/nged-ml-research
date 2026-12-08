@@ -229,7 +229,7 @@ def gpu_hours(*, log: Path) -> float:
         parts = line.split("\t")
         if len(parts) == 5 and parts[1] == "gpu":
             total += (
-                datetime.fromisoformat(parts[3]) - datetime.fromisoformat(parts[2])
+                datetime.fromisoformat(parts[3]) - datetime.fromisoformat(parts[2])  # ty: ignore[unsupported-operator]
             ).total_seconds() / 3600
     return total
 

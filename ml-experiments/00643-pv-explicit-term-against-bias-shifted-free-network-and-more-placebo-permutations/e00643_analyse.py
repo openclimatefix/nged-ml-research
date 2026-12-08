@@ -173,7 +173,7 @@ def main() -> None:
             print(
                 r["world"],
                 "absolute sunny CRPS:",
-                {a: round(v, 3) for a, v in r["absolute"].items()},  # ty: ignore[missing-attribute]
+                {a: round(v, 3) for a, v in r["absolute"].items()},  # ty: ignore[missing-attribute, missing-union-attribute]
             )
             continue
         bar = k.MDE[r["world"]]  # ty: ignore[invalid-argument-type]

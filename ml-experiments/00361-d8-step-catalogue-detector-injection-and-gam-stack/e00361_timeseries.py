@@ -135,7 +135,7 @@ def figure_5(*, catalogue: pl.DataFrame) -> None:
                 )
             )
     _save(
-        alt.vconcat(*panels).resolve_scale(color="shared"),
+        alt.vconcat(*panels).resolve_scale(color="shared"),  # ty: ignore[invalid-argument-type]
         name="figure_5_injected_spells_with_detector",
     )
 

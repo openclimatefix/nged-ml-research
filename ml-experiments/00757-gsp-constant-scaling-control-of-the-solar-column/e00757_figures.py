@@ -167,7 +167,7 @@ def headline_contrast(*, headline: dict[str, Any]) -> alt.TopLevelMixin:
     return (
         alt.vconcat(*panels, spacing=25)
         .resolve_scale(x="shared")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=alt.Title(
                 "CRPS of arm K's 10-seed average minus the comparison's",
                 subtitle=[

@@ -110,7 +110,7 @@ def figure_1(*, joined: pl.DataFrame, bins: pl.DataFrame, report: dict) -> None:
     chart = (
         alt.vconcat(*panels)
         .resolve_scale(color="shared")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text="Power against ERA5 wind speed: low-power rows persist well above the turbines' cut-in speed",
                 line="Shade: half-hours per 0.5 m/s by power bin (log scale), 2019-09 to 2026-09. Solid line: median per 0.5 m/s wind bin. Dashed lines: 5% and 95%. Vertical dotted line: cut-in speed used for 1.5 times cut-in (see page).",

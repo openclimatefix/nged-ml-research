@@ -199,7 +199,7 @@ def figure_contrasts(*, data: dict) -> alt.TopLevelMixin:
             data=pl.DataFrame(rows),
         )
         .resolve_scale(x="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-union-attribute]
             title=_title(
                 text="Fix O is no worse over all rows and better on cold nights",
                 subtitle=(

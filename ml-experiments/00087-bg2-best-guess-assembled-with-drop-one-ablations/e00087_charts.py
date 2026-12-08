@@ -614,7 +614,7 @@ def figure_3_staircase(*, tables: Tables) -> Any:
     return (
         alt.vconcat(*charts)
         .resolve_scale(x="independent", color="shared")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text="How we got to the best guess: the score after each added idea",
                 subtitle=(
@@ -709,7 +709,7 @@ def figure_4_ablations(*, tables: Tables) -> Any:
     return (
         alt.vconcat(*panels)
         .resolve_scale(x="independent", color="shared")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text="Taking out one idea at a time: which ideas the best guess needs",
                 subtitle=(
@@ -950,7 +950,7 @@ def figure_6_by_series(*, tables: Tables) -> Any:
     return (
         alt.vconcat(*panels)
         .resolve_scale(x="shared")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text="Error by substation and by farm: best guess against NGED's heuristic",
                 subtitle=(
@@ -1029,7 +1029,7 @@ def figure_7a_reliability(*, tables: Tables) -> Any:
         if len(panels) > 2
         else alt.hconcat(*panels)
     )
-    return grid.resolve_legend(color="shared").properties(
+    return grid.resolve_legend(color="shared").properties(  # ty: ignore[missing-attribute]
         title=_title(
             text="Do the forecast ranges contain the outcomes as often as they promise?",
             subtitle=(
@@ -1097,7 +1097,7 @@ def figure_7b_tail_gaps(*, tables: Tables) -> Any:
     return (
         alt.vconcat(*panels)
         .resolve_legend(color="shared")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text="Extreme quantiles: how far the forecast ranges miss their promise",
                 subtitle=(
@@ -1225,7 +1225,7 @@ def figure_7d_tail_scores(*, tables: Tables) -> Any:
             )
         )
         .resolve_scale(x="independent", y="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-union-attribute]
             title=_title(
                 text="Extreme-value accuracy: errors counted only beyond a series' usual range",
                 subtitle=(
@@ -1414,7 +1414,7 @@ def figure_8_curtailment(*, tables: Tables) -> Any:
     return (
         alt.vconcat(*panels)
         .resolve_scale(color="shared")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text=f"Curtailment cost compared with NGED's current method ({CURTAILMENT_LABEL})",
                 subtitle=(
@@ -1547,7 +1547,7 @@ def figure_9_side_panels(*, use_81: bool, use_54: bool) -> Any:
     return (
         alt.vconcat(*panels)
         .resolve_scale(x="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text="Side results from earlier experiments, on their own rows",
                 subtitle=(
@@ -1893,7 +1893,7 @@ def write_all(*, tables: Tables, svg_dir: Path, png_dir: Path, optimise: bool) -
     png_dir.mkdir(parents=True, exist_ok=True)
     for name, draw in figures(tables=tables).items():
         chart = draw().configure_view(stroke=None)
-        chart = chart.properties(padding=8)
+        chart = chart.properties(padding=8)  # ty: ignore[missing-attribute]
         chart.save(svg_dir / f"{name}.svg")
         chart.save(png_dir / f"{name}.png", scale_factor=2)
         if optimise:

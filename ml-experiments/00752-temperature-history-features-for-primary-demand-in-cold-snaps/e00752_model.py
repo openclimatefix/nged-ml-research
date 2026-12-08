@@ -117,7 +117,7 @@ def weather_sha(*, model: torch.nn.Module) -> str:
     import numpy as np
 
     digest = hashlib.sha256()
-    for name, value in sorted(model.weather.state_dict().items()):  # ty: ignore[missing-attribute]
+    for name, value in sorted(model.weather.state_dict().items()):  # ty: ignore[missing-attribute, missing-union-attribute]
         digest.update(name.encode())
         digest.update(np.ascontiguousarray(value.detach().cpu().numpy()).tobytes())
     return digest.hexdigest()

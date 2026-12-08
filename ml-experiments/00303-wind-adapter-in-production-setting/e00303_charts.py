@@ -250,7 +250,7 @@ def main() -> None:
         ("figure_2", figure_2(rows=rows)),
         ("figure_3", figure_3(score=score)),
     ):
-        chart.configure_view(strokeWidth=0).save(DOCS_DIR / f"{name}.svg")
+        chart.configure_view(strokeWidth=0).save(DOCS_DIR / f"{name}.svg")  # ty: ignore[missing-attribute]
     print("figures written")
 
 

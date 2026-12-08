@@ -416,7 +416,7 @@ def figure_14(*, seeds: list[int]) -> Figure:
             data=data,
         )
         .resolve_scale(y="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-union-attribute]
             title=alt.TitleParams(
                 charts.wrapped(text=PANEL_TITLE_14, width=85),
                 anchor="start",

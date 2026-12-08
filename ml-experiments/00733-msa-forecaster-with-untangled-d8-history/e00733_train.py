@@ -285,9 +285,9 @@ def _print_example(
     i = int(np.flatnonzero(filled.any(axis=1))[0])
     target = to_numpy(tensor=batch.target_idx)[i][filled[i]][0]
     row = leak.example_row(
-        c_idx=int(c[i]), target_idx=int(target), run_init_us=int(to_numpy(tensor=batch.run_init_us)[i]),
-        other_latest_valid_us=int(to_numpy(tensor=batch.other_valid_us)[i]),
-        run_available_us=int(to_numpy(tensor=batch.run_avail_us)[i]),
+        c_idx=int(c[i]), target_idx=int(target), run_init_us=int(to_numpy(tensor=batch.run_init_us)[i]),  # ty: ignore[invalid-argument-type]
+        other_latest_valid_us=int(to_numpy(tensor=batch.other_valid_us)[i]),  # ty: ignore[invalid-argument-type]
+        run_available_us=int(to_numpy(tensor=batch.run_avail_us)[i]),  # ty: ignore[invalid-argument-type]
     )  # fmt: skip
     _EXAMPLE_PRINTED.append(row)
     print(row, flush=True)
@@ -318,8 +318,8 @@ def check_batch(*, batch: UntAssembled, root: Path | None = None) -> None:
         checked = leak.assert_origin_time_weather(
             c_idx=c, run_init_us=to_numpy(tensor=batch.run_init_us),
             target_idx=to_numpy(tensor=batch.target_idx), filled=filled,
-            other_latest_valid_us=to_numpy(tensor=batch.other_valid_us),
-            run_available_us=to_numpy(tensor=batch.run_avail_us),
+            other_latest_valid_us=to_numpy(tensor=batch.other_valid_us),  # ty: ignore[invalid-argument-type]
+            run_available_us=to_numpy(tensor=batch.run_avail_us),  # ty: ignore[invalid-argument-type]
         )  # fmt: skip
         if checked and not _EXAMPLE_PRINTED:
             _print_example(batch=batch, c=c, filled=filled, root=root)

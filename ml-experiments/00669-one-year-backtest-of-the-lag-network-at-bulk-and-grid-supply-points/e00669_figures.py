@@ -165,7 +165,7 @@ def examples(*, out: Path) -> None:
             ),
         ]
         save(
-            alt.vconcat(*panels).resolve_scale(y="independent"),
+            alt.vconcat(*panels).resolve_scale(y="independent"),  # ty: ignore[invalid-argument-type]
             out / f"figure_day_ahead_{site}.svg",
         )
         panels = [
@@ -184,7 +184,7 @@ def examples(*, out: Path) -> None:
                 220,
             ),
         ]
-        save(alt.vconcat(*panels).resolve_scale(y="independent"), out / f"figure_14_day_{site}.svg")
+        save(alt.vconcat(*panels).resolve_scale(y="independent"), out / f"figure_14_day_{site}.svg")  # ty: ignore[invalid-argument-type]
     # (3) the largest observed demand of the year at each series: forecast issued 2 days before the day
     panels = []
     for site in files:
@@ -202,7 +202,7 @@ def examples(*, out: Path) -> None:
             )
         )
         print(site, "peak", peak, flush=True)
-    save(alt.vconcat(*panels).resolve_scale(y="independent"), out / "figure_largest_demand.svg")
+    save(alt.vconcat(*panels).resolve_scale(y="independent"), out / "figure_largest_demand.svg")  # ty: ignore[invalid-argument-type]
 
 
 def main(score: Path, out: Path) -> None:

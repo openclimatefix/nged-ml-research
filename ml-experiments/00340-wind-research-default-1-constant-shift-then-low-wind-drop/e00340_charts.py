@@ -127,7 +127,7 @@ def figure_1(*, score: dict) -> alt.TopLevelMixin:
                 ),
             )
         )
-    return alt.vconcat(*panels).resolve_scale(x="independent")
+    return alt.vconcat(*panels).resolve_scale(x="independent")  # ty: ignore[invalid-explicit-return]
 
 
 def _binned(
@@ -303,7 +303,7 @@ def _curve_panels(
         )
     del rows
     grid = alt.vconcat(alt.hconcat(charts[0], charts[1]), alt.hconcat(charts[2], charts[3]))
-    return grid.properties(title=title).resolve_scale(color="shared")
+    return grid.properties(title=title).resolve_scale(color="shared")  # ty: ignore[invalid-explicit-return]
 
 
 def figure_curves(

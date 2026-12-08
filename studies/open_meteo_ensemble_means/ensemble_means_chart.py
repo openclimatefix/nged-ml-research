@@ -167,7 +167,7 @@ def figure(*, absolute: pl.DataFrame) -> alt.VConcatChart:
         )
         .properties(title=caption)
         .resolve_scale(color="shared")
-        .configure_view(stroke=None)
+        .configure_view(stroke=None)  # ty: ignore[missing-attribute]
         .configure_legend(orient="bottom", direction="horizontal")
     )
 

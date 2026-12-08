@@ -135,7 +135,7 @@ def figure_1(*, folder: Path) -> alt.TopLevelMixin:
     return (
         alt.vconcat(*panels)
         .resolve_scale(x="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text="Planned contrasts of weekly and monthly retraining, control-member forecasts",
                 lines=[
@@ -268,7 +268,7 @@ def figure_4(*, folder: Path) -> alt.TopLevelMixin:
     return (
         alt.vconcat(*panels)
         .resolve_scale(x="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text="Each substation on its own, control-only fold",
                 lines=[

@@ -349,7 +349,7 @@ def save(*, chart: alt.TopLevelMixin, name: str) -> None:
 
 def independent_colours(*, chart: alt.VConcatChart) -> alt.VConcatChart:
     """Give each panel of a figure its own colour scale, so different series work."""
-    return chart.resolve_scale(color="independent")
+    return chart.resolve_scale(color="independent")  # ty: ignore[invalid-explicit-return]
 
 
 def pick(
@@ -1905,7 +1905,7 @@ def main() -> int:
     blend = pl.read_parquet(blend_path) if blend_path.exists() else pl.DataFrame()
     if have_frames:
         first, last = near["time"].min(), near["time"].max()
-        span = f"{first.strftime('%B %Y')} to {last.strftime('%B %Y')}"  # ty: ignore[missing-attribute]
+        span = f"{first.strftime('%B %Y')} to {last.strftime('%B %Y')}"  # ty: ignore[missing-attribute, missing-union-attribute]
         weather_days, farm_days = chosen_days(near=near, far=far)
         for line in month_lines(weather_days=weather_days, farm_days=farm_days):
             _LOG.info("%s", line)

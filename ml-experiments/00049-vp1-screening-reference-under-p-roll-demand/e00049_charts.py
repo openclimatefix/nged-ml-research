@@ -92,7 +92,7 @@ def figure_1() -> alt.TopLevelMixin:
                 ],
             ),
         )
-        .configure_view(stroke=None)
+        .configure_view(stroke=None)  # ty: ignore[invalid-explicit-return]
     )
 
 
@@ -140,7 +140,7 @@ def figure_2() -> alt.TopLevelMixin:
                 lines=["Dashed rule: the fixed factor 1.15. No 14-day correction. " + SCOPE],
             ),
         )
-        .configure_view(stroke=None)
+        .configure_view(stroke=None)  # ty: ignore[invalid-explicit-return]
     )
 
 

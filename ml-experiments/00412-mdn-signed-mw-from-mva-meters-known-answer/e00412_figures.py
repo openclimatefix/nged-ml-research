@@ -138,7 +138,7 @@ def main() -> None:
             )
         )
     chart = alt.vconcat(*panels).resolve_scale(color="shared")
-    chart.save(OUT / "figure_1_first_test_and_variants.svg")
+    chart.save(OUT / "figure_1_first_test_and_variants.svg")  # ty: ignore[missing-attribute]
 
 
 if __name__ == "__main__":

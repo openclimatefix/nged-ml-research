@@ -135,7 +135,7 @@ def by_month() -> None:
         panels.append(alt.layer(nominal, line).properties(width=W, height=230))
     chart = alt.vconcat(*panels).resolve_scale(color="shared")  # ty: ignore[invalid-explicit-return]
     save(
-        chart,
+        chart,  # ty: ignore[invalid-argument-type]
         "figure_2_exceedance_by_month.svg",
         "Without D15 and D18, arm M keeps every month within 9% to 12.5% above q90",
         "Share of event-free half-hours above q90 in each held-out month, 14 Primaries (D15 and D18 left out; at those two, March is 45% to 46% above q90 uncorrected). Dashed line: nominal 10%. Month is the month of the forecast origin.",

@@ -193,7 +193,7 @@ def contrasts_by_band(*, contrasts: pl.DataFrame, spec: sc.Spec, out: Path) -> N
     chart = (
         alt.vconcat(*panels)
         .resolve_scale(color="shared")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=alt.TitleParams(
                 wrap(
                     text=f"Change in score between arms by lead time, experiment {spec.key}. Dot: pooled mean difference over rows and seeds. "

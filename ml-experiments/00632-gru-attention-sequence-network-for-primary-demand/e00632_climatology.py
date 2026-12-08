@@ -53,7 +53,7 @@ def main() -> None:
         print(month, "cells using all-months fallback:", fallbacks)
         prim = np.repeat(np.arange(n_p), len(origins) * N_FUT)
         o = np.tile(np.repeat(origins, N_FUT), n_p)
-        t = o + np.tile(np.arange(1, N_FUT + 1), n_p * len(origins))
+        t = o + np.tile(np.arange(1, N_FUT + 1), n_p * len(origins))  # ty: ignore[unsupported-operator]
         q = table[prim, month_of[t], slot[t]] * cap[prim, None]
         assert np.isfinite(q).all(), "a Primary lacks history for a month and half-hour"
         q = np.sort(q, axis=1)

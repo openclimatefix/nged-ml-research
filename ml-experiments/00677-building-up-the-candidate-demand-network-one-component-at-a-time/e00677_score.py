@@ -75,7 +75,7 @@ def main(name: str, kind: str | None, seeds: tuple[int, ...] = (0, 1, 2)) -> Non
         )
     lead_h = (vidx - oidx) / 2.0
     y = grid[row, vidx].copy()
-    span = int(re.search(r"_sp(\d+)$", name).group(1))  # ty: ignore[missing-attribute]
+    span = int(re.search(r"_sp(\d+)$", name).group(1))  # ty: ignore[missing-attribute, missing-union-attribute]
     month_index = (
         forecast["power_fcst_init_time"].dt.year().to_numpy().astype(int) * 12
         + forecast["power_fcst_init_time"].dt.month().to_numpy().astype(int)

@@ -338,7 +338,7 @@ def main() -> None:
     fig1 = (
         alt.vconcat(shade + top + marks, shade + bottom + marks)
         .resolve_scale(color="shared")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=title(
                 "Walpole, 10 Oct to 9 Nov 2026, in MW with import positive: NGED series 27 falls "
                 "below Elexon's WALP_1 + WALP_B from 24 Oct (dashed rule), while the Elexon sum "

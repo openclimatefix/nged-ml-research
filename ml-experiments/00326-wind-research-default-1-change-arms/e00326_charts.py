@@ -119,7 +119,7 @@ def figure_1(*, score: dict) -> alt.TopLevelMixin:
             ],
         ),
     )
-    return alt.vconcat(top, bottom).resolve_scale(x="shared")  # ty: ignore[invalid-argument-type]
+    return alt.vconcat(top, bottom).resolve_scale(x="shared")  # ty: ignore[invalid-argument-type, invalid-explicit-return]
 
 
 def figure_2(*, score: dict) -> alt.TopLevelMixin:

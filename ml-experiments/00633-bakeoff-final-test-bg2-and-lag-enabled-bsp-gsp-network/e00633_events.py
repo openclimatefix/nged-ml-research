@@ -625,7 +625,7 @@ def figures(events: Path, docs: Path) -> None:
     fig = (
         alt.vconcat(*panels)
         .resolve_scale(color="independent", strokeDash="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=alt.TitleParams(
                 [
                     "Primary D18, forecasts 24 to 48 hours ahead (daily mean of the median). Observed power ran",

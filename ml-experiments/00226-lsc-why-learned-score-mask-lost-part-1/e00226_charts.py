@@ -268,7 +268,7 @@ def _mask_figure() -> None:
             text="The learned score marks late or not at all where the pair alarm marks at once",
             line="Grey: the logged interval. Bars: hours the mask covers (from the alarm's step stamp to its estimated end), from 72 hours before the logged onset to 144 hours after the logged end. Black tick: when the alarm is known.",
         )
-    ).resolve_scale(color="shared").save(OUT_DIR / "figure_4_masks_against_logged_interval.svg")
+    ).resolve_scale(color="shared").save(OUT_DIR / "figure_4_masks_against_logged_interval.svg")  # ty: ignore[missing-attribute]
 
 
 if __name__ == "__main__":

@@ -616,7 +616,7 @@ def figure_08() -> alt.VConcatChart:
     return (
         alt.vconcat(top, bottom)
         .resolve_scale(color="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text=(
                     "Only the free weekly fit comes near detecting 80% of steps, and the "
@@ -983,7 +983,7 @@ def figure_12() -> alt.VConcatChart:
     return (
         alt.vconcat(injection, real)
         .resolve_scale(color="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text=(
                     "On the real series the first estimate of the newest week is typically "
@@ -1208,7 +1208,7 @@ def figure_14() -> alt.VConcatChart:
     return (
         alt.vconcat(*panels, spacing=4)
         .resolve_scale(color="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text=(
                     "The season-year constant and the post hoc path agree on level and "
@@ -1328,7 +1328,7 @@ def figure_15() -> alt.VConcatChart:
     return (
         alt.vconcat(*panels, spacing=4)
         .resolve_scale(color="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text=(
                     "Where the symmetric path falls for 8 weeks or more, the post hoc path often "
@@ -1457,7 +1457,7 @@ def figure_16() -> alt.VConcatChart:
     return (
         alt.vconcat(top, bottom)
         .resolve_scale(color="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text=(
                     "The series agrees with DESNZ's domestic estimate at some Primaries "
@@ -1564,7 +1564,7 @@ def main() -> None:
     for number in args.figures:
         path = common.DOCS_DIR / f"figure_{number:02d}.svg"
         chart = FIGURES[number]().configure_mark(aria=False)
-        chart.save(path)
+        chart.save(path)  # ty: ignore[missing-attribute]
         if args.optimise:
             subprocess.run(
                 ["npx", "svgo@4", "--multipass", "--precision=1", "--final-newline", str(path)],

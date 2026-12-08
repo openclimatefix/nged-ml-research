@@ -202,9 +202,9 @@ def train(
     has_price = isinstance(model, xm.PriceMdn)
     fresh: list = []
     if lr == c.FINE_TUNE_LR:
-        fresh = list(model.mixer_ft.parameters())  # ty: ignore[missing-attribute]
+        fresh = list(model.mixer_ft.parameters())  # ty: ignore[missing-attribute, missing-union-attribute]
         if FAMILY == "A3":
-            fresh += list(model.price.parameters())  # ty: ignore[missing-attribute]
+            fresh += list(model.price.parameters())  # ty: ignore[missing-attribute, missing-union-attribute]
     fresh_ids = {id(q) for q in fresh}
     groups = [{"params": [q for q in model.parameters() if id(q) not in fresh_ids], "lr": lr}]
     if fresh:

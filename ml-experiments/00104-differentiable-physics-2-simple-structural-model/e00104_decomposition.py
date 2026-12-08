@@ -448,7 +448,7 @@ def figure_calendar(*, tables: dict[str, pl.DataFrame]) -> alt.TopLevelMixin:
     return (
         alt.vconcat(profile, holiday, tent, harmonics)
         .resolve_scale(color="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=charts._title(
                 text="What the model learns: the calendar pieces",
                 subtitle=(
@@ -502,7 +502,7 @@ def figure_weather(*, tables: dict[str, pl.DataFrame]) -> alt.TopLevelMixin:
     return (
         alt.vconcat(curve, series, lighting)
         .resolve_scale(color="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=charts._title(
                 text="What the model learns: the weather pieces",
                 subtitle=(
@@ -566,7 +566,7 @@ def figure_solar_and_drift(*, tables: dict[str, pl.DataFrame]) -> alt.TopLevelMi
     return (
         alt.vconcat(capacity, week, drift, steps)
         .resolve_scale(color="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=charts._title(
                 text="What the model learns: the solar, drift, and step pieces",
                 subtitle=(
@@ -643,7 +643,7 @@ def figure_stacked_weeks(*, tables: dict[str, pl.DataFrame]) -> alt.TopLevelMixi
     return (
         alt.vconcat(pieces_chart, comparison_chart)
         .resolve_scale(color="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=charts._title(
                 text="What the model learns: the pieces add up to the forecast",
                 subtitle=(

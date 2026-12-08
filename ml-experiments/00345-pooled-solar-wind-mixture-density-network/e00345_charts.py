@@ -132,7 +132,7 @@ def panels(
         )
     alt.vconcat(*charts).properties(
         title=alt.TitleParams(wrap(title), anchor="start", fontSize=12, fontWeight="normal")
-    ).resolve_scale(color="shared").save(DOCS_DIR / name)
+    ).resolve_scale(color="shared").save(DOCS_DIR / name)  # ty: ignore[missing-attribute]
 
 
 def main() -> None:

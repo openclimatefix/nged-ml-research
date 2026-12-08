@@ -122,7 +122,7 @@ def draw(*, event: dict) -> alt.VConcatChart:
                 ],
             )
         )
-        .resolve_scale(y="independent")
+        .resolve_scale(y="independent")  # ty: ignore[invalid-explicit-return]
     )
 
 

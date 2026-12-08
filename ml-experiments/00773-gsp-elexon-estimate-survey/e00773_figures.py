@@ -227,7 +227,7 @@ def estimate_share() -> alt.VConcatChart:
     return (
         alt.vconcat(line, bars, spacing=30)
         .resolve_scale(color="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=title(
                 text=(
                     "About 2% of half-hours are estimated; "

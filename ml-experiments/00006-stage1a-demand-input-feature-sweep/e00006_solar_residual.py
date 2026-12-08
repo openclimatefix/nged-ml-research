@@ -343,7 +343,7 @@ def figure_11() -> alt.TopLevelMixin:
     return (
         alt.vconcat(upper, lower)
         .resolve_scale(color="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=charts._title(
                 text="The forecast is too high on the sunniest days of the week",
                 lines=[

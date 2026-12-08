@@ -126,7 +126,7 @@ def figure_1(*, score: dict) -> alt.TopLevelMixin:
                 ),
             )
         )
-    return alt.vconcat(*panels).resolve_scale(x="independent")
+    return alt.vconcat(*panels).resolve_scale(x="independent")  # ty: ignore[invalid-explicit-return]
 
 
 def figure_shares(*, score: dict) -> alt.TopLevelMixin:
@@ -400,7 +400,7 @@ def figure_curves(
                 )
             ],
         )
-    ).resolve_scale(color="shared")
+    ).resolve_scale(color="shared")  # ty: ignore[invalid-explicit-return]
 
 
 def figure_difference(*, diff: pl.DataFrame, marks: dict) -> alt.TopLevelMixin:

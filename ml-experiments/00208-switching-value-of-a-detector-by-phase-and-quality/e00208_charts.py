@@ -252,7 +252,7 @@ def main() -> None:
         .resolve_scale(color="shared")
     )
     d3.write_parquet(REPORT / "value_curves.parquet")
-    _save(f3, "figure_3_value_curves")
+    _save(f3, "figure_3_value_curves")  # ty: ignore[invalid-argument-type]
 
     # ---- figure 4: strata ----
     s4 = strata.filter(pl.col("arm") == "PERFECT|MASK").with_columns(

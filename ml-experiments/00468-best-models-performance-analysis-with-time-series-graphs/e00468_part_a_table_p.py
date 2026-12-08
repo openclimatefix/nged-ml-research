@@ -94,7 +94,7 @@ def main() -> None:
                     .mark_rule(strokeDash=[4, 3])
                     .encode(y="y:Q")
                 )
-            panels.append(layer.properties(width=WIDTH - 110, height=140))  # ty: ignore[missing-attribute]
+            panels.append(layer.properties(width=WIDTH - 110, height=140))  # ty: ignore[missing-attribute, missing-union-attribute]
         chart = alt.vconcat(*panels).properties(
             title=alt.TitleParams(
                 [

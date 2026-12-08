@@ -189,7 +189,7 @@ def main() -> None:
     chart = (
         alt.vconcat(*panels)
         .resolve_scale(x="independent", y="independent", color="shared")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=alt.TitleParams(
                 text=textwrap.wrap(
                     "Day-ahead forecasts and their lagged inputs through four load-shift events", 85

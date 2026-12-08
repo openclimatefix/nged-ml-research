@@ -120,7 +120,7 @@ def figure_headline() -> alt.TopLevelMixin:
                 title=alt.TitleParams(panel, anchor="start", fontSize=12),
             )
         )
-    return alt.vconcat(*charts).resolve_scale(x="independent", color="independent")
+    return alt.vconcat(*charts).resolve_scale(x="independent", color="independent")  # ty: ignore[invalid-explicit-return]
 
 
 def figure_per_series() -> alt.TopLevelMixin:

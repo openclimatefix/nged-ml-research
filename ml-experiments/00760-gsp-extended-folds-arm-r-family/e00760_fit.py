@@ -888,14 +888,14 @@ def step2_long(*, e: Any, args: argparse.Namespace) -> None:
         built = BUILD[month]
         start = datetime.fromisoformat(mine.LONG_WINDOW_START).replace(tzinfo=UTC)
         first_built = datetime.fromisoformat(built["first_valid_built"])
-        if not built["long_window"] or not start <= first_built <= start + timedelta(days=3):
+        if not built["long_window"] or not start <= first_built <= start + timedelta(days=3):  # ty: ignore[unsupported-operator]
             msg = f"RL {month}: step 2's rows start on {first_built}, not on {start}"
             raise k740.IsolationError(msg)
         for seed in todo:
             log = json.loads(
                 (Path(e.W) / "logs" / "step2" / k740.TAG / f"{month}_s{seed}.json").read_text()
             )
-            if datetime.fromisoformat(log["latest_valid"]) <= start:
+            if datetime.fromisoformat(log["latest_valid"]) <= start:  # ty: ignore[unsupported-operator]
                 msg = f"RL {month} s{seed}: step 2 read no row after {start}"
                 raise k740.IsolationError(msg)
             state = torch.load(e.step2_file(month=month, seed=seed), map_location="cpu")

@@ -167,7 +167,7 @@ def absolute_figure() -> None:
             row=alt.Row("family:N", title=None),
         )
         .resolve_scale(y="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-union-attribute]
             title=alt.TitleParams(
                 [
                     "Share of actuals at or below each tail quantile, by rule (dashed: nominal).",

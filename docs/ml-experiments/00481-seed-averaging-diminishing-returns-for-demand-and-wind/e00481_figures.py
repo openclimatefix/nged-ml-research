@@ -99,7 +99,7 @@ def figure_score_by_k() -> None:
     chart = (
         alt.vconcat(*panels)
         .resolve_scale(y="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 "Score against the number of seeds averaged. Line: mean over random subsets of K seeds;",
                 "band: 5th to 95th percentile across subsets (all subsets when fewer than 100 exist).",

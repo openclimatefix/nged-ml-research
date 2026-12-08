@@ -84,10 +84,10 @@ def train(
     if len(val_idx) > settings.validation_rows:
         pick = torch.randperm(len(val_idx), generator=generator)[: settings.validation_rows]
         val_idx = val_idx[pick.to(device)]
-    encoder_ids = {id(q) for part in (model.weather, model.datetime) for q in part.parameters()}  # ty: ignore[missing-attribute]
+    encoder_ids = {id(q) for part in (model.weather, model.datetime) for q in part.parameters()}  # ty: ignore[missing-attribute, missing-union-attribute]
     if frozen:
         for part in (model.weather, model.datetime):
-            for q in part.parameters():  # ty: ignore[missing-attribute]
+            for q in part.parameters():  # ty: ignore[missing-attribute, missing-union-attribute]
                 q.requires_grad_(False)
     fresh_names = ("mixer_ft", *getattr(model, "fresh_modules", ()))
     fresh = (
@@ -110,8 +110,8 @@ def train(
     for epoch in range(max_epochs if fixed_epochs is None else fixed_epochs):
         model.train()
         if frozen:
-            model.weather.eval()  # ty: ignore[missing-attribute]
-            model.datetime.eval()  # ty: ignore[missing-attribute]
+            model.weather.eval()  # ty: ignore[missing-attribute, missing-union-attribute]
+            model.datetime.eval()  # ty: ignore[missing-attribute, missing-union-attribute]
         order = train_idx[torch.randperm(len(train_idx), device=device)]
         order = order[: int(settings.row_fraction * len(order))]
         for start in range(0, len(order), batch):

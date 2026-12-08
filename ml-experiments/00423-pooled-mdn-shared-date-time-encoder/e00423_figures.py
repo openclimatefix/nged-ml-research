@@ -216,7 +216,7 @@ def figure_headline(*, rows: dict[str, pl.DataFrame]) -> None:
         )
         .configure_view(stroke=None)
     )
-    save(chart=chart, name="figure_1_crps_days_1_to_10.svg")
+    save(chart=chart, name="figure_1_crps_days_1_to_10.svg")  # ty: ignore[invalid-argument-type]
 
 
 def fold_values(*, rows: dict[str, pl.DataFrame], where: pl.Expr | None) -> pl.DataFrame:
@@ -296,7 +296,7 @@ def figure_by_fold(*, rows: dict[str, pl.DataFrame]) -> None:
     chart = (
         alt.vconcat(*panels, spacing=20)
         .resolve_scale(color="shared")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=title(
                 text="E1 and E2 trail R in every month; E0 and E1n sit close to R",
                 subtitle=[
@@ -386,7 +386,7 @@ def figure_by_lead_day(*, rows: dict[str, pl.DataFrame]) -> None:
     chart = (
         alt.vconcat(*panels, spacing=20)
         .resolve_scale(color="shared")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=title(
                 text="At the signed-MW six, the encoder arms fall behind R as the lead grows",
                 subtitle=[
@@ -485,7 +485,7 @@ def figure_bank_holiday(
     chart = (
         alt.vconcat(*panels, spacing=20)
         .resolve_scale(color="shared")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=title(
                 text="On bank-holiday weeks the noise band is wide and no arm clearly beats R",
                 subtitle=[
@@ -612,7 +612,7 @@ def figure_examples(
             )
             .configure_view(stroke=None)
         )
-        save(chart=chart, name=name)
+        save(chart=chart, name=name)  # ty: ignore[invalid-argument-type]
 
 
 def main() -> None:

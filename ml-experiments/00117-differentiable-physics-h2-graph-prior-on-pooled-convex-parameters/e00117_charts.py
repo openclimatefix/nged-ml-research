@@ -120,7 +120,7 @@ def figure_coverage(*, gate: dict, cells: tuple[str, ...]) -> alt.TopLevelMixin:
             column=alt.Column("cell:N", title=None),
         )
         .resolve_scale(x="shared")
-        .properties(
+        .properties(  # ty: ignore[missing-union-attribute]
             title=_title(
                 text="The graph prior leaves scale and capacity intervals overconfident",
                 subtitle=(

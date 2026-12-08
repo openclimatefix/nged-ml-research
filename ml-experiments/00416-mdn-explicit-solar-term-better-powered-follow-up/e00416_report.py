@@ -316,7 +316,7 @@ def figure_examples() -> None:
             .properties(width=300 if hours == 36 else 520, height=150)
             .facet(facet=alt.Facet("panel:N", title=None), columns=2)
         )
-        layered.resolve_scale(x="independent").save(DOCS / name)
+        layered.resolve_scale(x="independent").save(DOCS / name)  # ty: ignore[missing-union-attribute]
 
 
 def figure_per_primary() -> None:

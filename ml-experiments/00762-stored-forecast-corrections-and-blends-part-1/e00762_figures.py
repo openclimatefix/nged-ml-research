@@ -418,7 +418,7 @@ def figure_crps_by_lead_band() -> None:
         panels.append(interval_panel(frame=frame, title=title, show_legend=i == 0))
     stacked = alt.vconcat(*panels, spacing=26).resolve_scale(x="independent")
     chart = titled(
-        chart=stacked,
+        chart=stacked,  # ty: ignore[invalid-argument-type]
         title=(
             f"The interval excludes zero in only {excluding_zero} of {cells} cells, "
             f"all at series {', '.join(str(x) for x in sorted(hit_series))}"
@@ -538,7 +538,7 @@ def figure_a1_weights_and_shift(*, examples: dict[str, np.ndarray]) -> None:
     shift_panel = alt.layer(shift_chart, zero)
     top = float(shifts["shift"].abs().max())  # ty: ignore[invalid-argument-type]
     chart = titled(
-        chart=alt.vconcat(*panels, shift_panel, spacing=24).resolve_scale(color="independent"),
+        chart=alt.vconcat(*panels, shift_panel, spacing=24).resolve_scale(color="independent"),  # ty: ignore[invalid-argument-type]
         title=(
             "The weight on the last 3 days' error stays at 0.6 to 0.9 for 4.5 days at series 28 "
             "but fades within 2 days at series 27"
@@ -1257,7 +1257,7 @@ def figure_smoothness() -> None:
             )
         )
     chart = titled(
-        chart=alt.vconcat(*panels, spacing=24).resolve_scale(color="independent"),
+        chart=alt.vconcat(*panels, spacing=24).resolve_scale(color="independent"),  # ty: ignore[invalid-argument-type]
         title=(
             "The previous-day blend lowers the issue-to-issue change at lead days 7 to 14; the "
             "stitched MSA still has a seam excess"
@@ -1383,7 +1383,7 @@ def figure_primary_crps() -> None:
     six = float(pooled.filter(pl.col("group") == "six")["crps_change"][0])
     eight = float(pooled.filter(pl.col("group") == "eight")["crps_change"][0])
     chart = titled(
-        chart=alt.vconcat(*panels, spacing=24).resolve_scale(x="independent", color="shared"),
+        chart=alt.vconcat(*panels, spacing=24).resolve_scale(x="independent", color="shared"),  # ty: ignore[invalid-argument-type]
         title=(
             f"The cold-night adjustment T1 lowers CRPS by {abs(six):.3f} points at the 6 signed-MW "
             f"Primaries and raises it by {eight:.2f} at the 8 MVA-only Primaries"

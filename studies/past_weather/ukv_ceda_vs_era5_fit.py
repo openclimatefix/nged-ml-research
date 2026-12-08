@@ -1404,7 +1404,7 @@ def veto_lines(*, records: Sequence[IntervalRecord], n_farms: int) -> list[str]:
     """
 
     def pick(**where: object) -> IntervalRecord:
-        found = [r for r in records if all(r[k] == v for k, v in where.items())]  # ty: ignore[invalid-typed-dict-key]
+        found = [r for r in records if all(r[k] == v for k, v in where.items())]  # ty: ignore[invalid-typed-dict-key, non-literal-typed-dict-key]
         if len(found) != 1:
             msg = f"{len(found)} records match {where}"
             raise ValueError(msg)

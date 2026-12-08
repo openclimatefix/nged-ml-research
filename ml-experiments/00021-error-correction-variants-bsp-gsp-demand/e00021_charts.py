@@ -125,7 +125,7 @@ def figure_2() -> alt.TopLevelMixin:
             )
         )
         .resolve_scale(x="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-union-attribute]
             title=_title(
                 text="BSP and GSP score level with N1 whether corrected or not",
                 lines=[

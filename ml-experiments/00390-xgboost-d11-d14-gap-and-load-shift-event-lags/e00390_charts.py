@@ -314,7 +314,7 @@ def figure_fans(table: pl.DataFrame) -> None:
     chart = (
         alt.vconcat(*panels)
         .resolve_scale(x="independent", y="independent", color="shared")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=title_params(
                 "Day-ahead forecasts through four hand-labelled load-shift events",
                 "Black line: meter reading. Shaded band: q05 to q95 of the forecast made 24 to 48 "

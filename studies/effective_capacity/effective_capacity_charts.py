@@ -372,9 +372,9 @@ def make_rows(
     return pl.DataFrame(
         {
             "label": list(labels),
-            "point": [e.point for e in estimates],  # ty: ignore[missing-attribute]
-            "low": [e.low for e in estimates],  # ty: ignore[missing-attribute]
-            "high": [e.high for e in estimates],  # ty: ignore[missing-attribute]
+            "point": [e.point for e in estimates],  # ty: ignore[missing-attribute, missing-union-attribute]
+            "low": [e.low for e in estimates],  # ty: ignore[missing-attribute, missing-union-attribute]
+            "high": [e.high for e in estimates],  # ty: ignore[missing-attribute, missing-union-attribute]
             "colour_key": list(colour_keys),
             "hollow": flags,
             "shape": ["triangle-up" if flag else "circle" for flag in flags],
@@ -489,7 +489,7 @@ def headline_figure(*, report: ReportText, text: FigureText) -> alt.VConcatChart
         re.search(
             r"threshold ([\d.]+) points",
             report.line(heading=p1_heading, prefix="- primary:"),
-        ).group(1)  # ty: ignore[missing-attribute]
+        ).group(1)  # ty: ignore[missing-attribute, missing-union-attribute]
     )
     b0_error = float(
         report.table(heading=STAGE_B_HEADING).filter(
@@ -550,7 +550,7 @@ def headline_figure(*, report: ReportText, text: FigureText) -> alt.VConcatChart
         re.search(
             r"lasts (\d+) days",
             report.line(heading="Constants the page quotes", prefix="- HYST"),
-        ).group(1)  # ty: ignore[missing-attribute]
+        ).group(1)  # ty: ignore[missing-attribute, missing-union-attribute]
     )
     title = (
         "No capacity estimate lowered day-ahead solar error detectably at 6 plants, and the "
@@ -1023,8 +1023,8 @@ def low_months_figure(*, report: ReportText, text: FigureText) -> alt.VConcatCha
     hyst_line = report.line(
         heading="POST HOC: HYST, designed after the main results", prefix="- primary, row weighted"
     )
-    kf_low, kf_rest = (float(g) for g in re.search(pattern, kf_line).groups())  # ty: ignore[missing-attribute]
-    hyst_low, hyst_rest = (float(g) for g in re.search(pattern, hyst_line).groups())  # ty: ignore[missing-attribute]
+    kf_low, kf_rest = (float(g) for g in re.search(pattern, kf_line).groups())  # ty: ignore[missing-attribute, missing-union-attribute]
+    hyst_low, hyst_rest = (float(g) for g in re.search(pattern, hyst_line).groups())  # ty: ignore[missing-attribute, missing-union-attribute]
     labels = [
         "KF, the 3 low plant-months",
         "KF, every other row",
@@ -1108,7 +1108,7 @@ def control_figure(*, report: ReportText, text: FigureText) -> alt.VConcatChart:
         re.search(
             r": ([\d.]+)$",
             report.line(heading=heading, prefix="- recovery share"),
-        ).group(1)  # ty: ignore[missing-attribute]
+        ).group(1)  # ty: ignore[missing-attribute, missing-union-attribute]
     )
     steps = report.line(heading=heading, prefix="- control steps per plant")
     plant_months = sum(int(count) for count in re.findall(r"\d+", steps.split(":", 1)[1]))
@@ -1204,7 +1204,7 @@ def hyst_activity_figure(*, report: ReportText, text: FigureText) -> alt.VConcat
         heading="POST HOC: HYST, designed after the main results",
         prefix="- over all scored days",
     )
-    share_all = float(re.search(r"on ([\d.]+)% of plant-days", overall).group(1))  # ty: ignore[missing-attribute]
+    share_all = float(re.search(r"on ([\d.]+)% of plant-days", overall).group(1))  # ty: ignore[missing-attribute, missing-union-attribute]
     kept = table.select("label", "share", "month")
     gap = pl.DataFrame(
         {"label": ["Jan 2026 (no data)"], "share": [None], "month": ["2026-01"]},

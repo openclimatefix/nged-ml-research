@@ -162,7 +162,7 @@ def figure_1() -> alt.TopLevelMixin:
             ),
         )
         .resolve_scale(color="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text="Moved load shows as two opposite steps; a placebo has no such pair",
                 lines=[

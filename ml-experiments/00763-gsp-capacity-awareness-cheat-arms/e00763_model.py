@@ -325,8 +325,8 @@ def assert_solar_zero(*, model: nn.Module) -> None:
         "a weight of arm Cb's h is a parameter"
     )
     last = model.solar_h[-1]  # ty: ignore[not-subscriptable]
-    assert bool((last.weight == 0).all()), "the output weights of h are not zero"  # ty: ignore[missing-attribute]
-    assert bool((last.bias == 0).all()), "the output bias of h is not zero"  # ty: ignore[missing-attribute]
+    assert bool((last.weight == 0).all()), "the output weights of h are not zero"  # ty: ignore[missing-attribute, missing-union-attribute]
+    assert bool((last.bias == 0).all()), "the output bias of h is not zero"  # ty: ignore[missing-attribute, missing-union-attribute]
 
 
 def training_groups(
@@ -347,8 +347,8 @@ def training_groups(
     Returns:
         The groups, as lists of parameters.
     """
-    encoder_ids = {id(q) for part in (model.weather, model.datetime) for q in part.parameters()}  # ty: ignore[missing-attribute]
-    fresh_params = list(model.mixer_ft.parameters()) if fresh else []  # ty: ignore[missing-attribute]
+    encoder_ids = {id(q) for part in (model.weather, model.datetime) for q in part.parameters()}  # ty: ignore[missing-attribute, missing-union-attribute]
+    fresh_params = list(model.mixer_ft.parameters()) if fresh else []  # ty: ignore[missing-attribute, missing-union-attribute]
     fresh_ids = {id(q) for q in fresh_params}
     normal = [
         q

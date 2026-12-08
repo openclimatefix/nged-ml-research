@@ -143,7 +143,7 @@ def run_arm(
         )
     net.table = torch.zeros(N_PRIMARIES, N_GRID, 28)  # ty: ignore[invalid-assignment]
     seen: list[torch.Tensor] = []
-    net.datetime.register_forward_pre_hook(lambda _m, args: seen.append(args[0].detach().clone()))  # ty: ignore[missing-attribute]
+    net.datetime.register_forward_pre_hook(lambda _m, args: seen.append(args[0].detach().clone()))  # ty: ignore[missing-attribute, missing-union-attribute]
     x_in = torch.from_numpy(x)
     if stage == 3:
         x_in = torch.cat([x_in, torch.from_numpy(batch["labels"])], dim=1)

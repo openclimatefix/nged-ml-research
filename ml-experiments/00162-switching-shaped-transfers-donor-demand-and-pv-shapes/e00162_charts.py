@@ -309,7 +309,7 @@ def figure_contrasts() -> None:
         height=110,
         title=alt.TitleParams(text=""),
     )
-    _save(chart=alt.vconcat(top, bottom).resolve_scale(color="shared"), name="figure_4_contrasts")
+    _save(chart=alt.vconcat(top, bottom).resolve_scale(color="shared"), name="figure_4_contrasts")  # ty: ignore[invalid-argument-type]
 
 
 def figure_scores() -> None:

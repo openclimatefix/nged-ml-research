@@ -382,7 +382,7 @@ def independent_colours(*, chart: alt.VConcatChart) -> alt.VConcatChart:
     `studies.charts.figure` shares one colour scale across its panels, which merges the domains of
     panels that colour different things.
     """
-    return chart.resolve_scale(color="independent")
+    return chart.resolve_scale(color="independent")  # ty: ignore[invalid-explicit-return]
 
 
 def figure_headline(*, contrasts: pl.DataFrame, scope: str) -> alt.TopLevelMixin:
@@ -2075,7 +2075,7 @@ def main() -> int:
     last = dataset["time"].max()
     scope = (
         "Six NGED solar farms, daylight hours, "
-        f"{first.strftime('%B %Y')} to {last.strftime('%B %Y')}. "  # ty: ignore[missing-attribute]
+        f"{first.strftime('%B %Y')} to {last.strftime('%B %Y')}. "  # ty: ignore[missing-attribute, missing-union-attribute]
         "ERA5: ECMWF's reanalysis of past weather. CAMS: satellite irradiance service."
     )
 
@@ -2184,9 +2184,9 @@ def main() -> int:
         _LOG.info("no %s yet, so figure 12 is skipped", importance_file.name)
     aerosol_rows = dataset.filter(pl.col(AEROSOL_COLUMNS[0]).is_not_null())
     aerosol_scope = scope.replace(
-        f"{first.strftime('%B %Y')} to {last.strftime('%B %Y')}",  # ty: ignore[missing-attribute]
-        f"{aerosol_rows['time'].min().strftime('%B %Y')} "  # ty: ignore[missing-attribute]
-        f"to {aerosol_rows['time'].max().strftime('%B %Y')}",  # ty: ignore[missing-attribute]
+        f"{first.strftime('%B %Y')} to {last.strftime('%B %Y')}",  # ty: ignore[missing-attribute, missing-union-attribute]
+        f"{aerosol_rows['time'].min().strftime('%B %Y')} "  # ty: ignore[missing-attribute, missing-union-attribute]
+        f"to {aerosol_rows['time'].max().strftime('%B %Y')}",  # ty: ignore[missing-attribute, missing-union-attribute]
     )
     draw_uncertainty_and_aerosol_figures(paths=paths, scope=scope, aerosol_scope=aerosol_scope)
     hour_chart = figure_hour_of_day(splits=splits, scope=scope)

@@ -144,7 +144,7 @@ def event_panels(
         )
     alt.vconcat(*panels).properties(
         title=alt.TitleParams(title, fontSize=11, anchor="start")
-    ).resolve_scale(x="shared").save(str(DOCS / out))
+    ).resolve_scale(x="shared").save(str(DOCS / out))  # ty: ignore[missing-attribute]
 
 
 def _wrap(*lines: str) -> list[str]:

@@ -135,16 +135,16 @@ class LagPath(nn.Module):
         self.lag_id = copy.deepcopy(k1.lag_id)
         self.n_b1 = k1.n_b1
         for mm in (self.embedding, self.weather, self.datetime):
-            for p in mm.parameters():  # ty: ignore[missing-attribute]
+            for p in mm.parameters():  # ty: ignore[missing-attribute, missing-union-attribute]
                 p.requires_grad_(False)
         for mm in (self.lag, self.lag_id):
-            for p in mm.parameters():  # ty: ignore[missing-attribute]
+            for p in mm.parameters():  # ty: ignore[missing-attribute, missing-union-attribute]
                 p.requires_grad_(True)
 
     def train(self, mode: bool = True):
         super().train(mode)
         for mm in (self.embedding, self.weather, self.datetime):
-            mm.eval()  # ty: ignore[missing-attribute]
+            mm.eval()  # ty: ignore[missing-attribute, missing-union-attribute]
         return self
 
     def forward(self, x, prim, tab):
@@ -174,13 +174,13 @@ class NraBranch(nn.Module):
         self.k1 = copy.deepcopy(k1)
         for p in self.k1.parameters():
             p.requires_grad_(False)
-        for p in (*self.k1.mixer_ft.parameters(), self.k1.knot_new):  # ty: ignore[missing-attribute]
+        for p in (*self.k1.mixer_ft.parameters(), self.k1.knot_new):  # ty: ignore[missing-attribute, missing-union-attribute]
             p.requires_grad_(True)
 
     def train(self, mode: bool = True):
         super().train(mode)
         for mm in (self.k1.embedding, self.k1.weather, self.k1.datetime):
-            mm.eval()  # ty: ignore[missing-attribute]
+            mm.eval()  # ty: ignore[missing-attribute, missing-union-attribute]
         return self
 
     def forward(self, x, prim, hl):

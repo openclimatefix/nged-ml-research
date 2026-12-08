@@ -103,7 +103,7 @@ def figure_3() -> alt.TopLevelMixin:
     return (
         alt.vconcat(*charts)
         .resolve_scale(color="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text="Real logged operations that the labellers call conserved transfers",
                 lines=[

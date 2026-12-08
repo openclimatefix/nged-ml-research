@@ -203,7 +203,7 @@ def plot8() -> Path:
     chart = alt.hconcat(
         heat(label=N1_LABEL, show_y=True), heat(label=N2_LABEL, show_y=False), bars
     ).resolve_scale(color="shared")
-    chart = chart.properties(
+    chart = chart.properties(  # ty: ignore[missing-attribute]
         title=alt.TitleParams(
             "F4 minus M* and F4 minus F4-R, by Primary and fold",
             subtitle=[

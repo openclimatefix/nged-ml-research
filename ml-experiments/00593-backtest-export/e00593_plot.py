@@ -82,7 +82,7 @@ def main() -> None:
             ),
         )
         .configure_view(stroke=None)
-        .configure_legend(orient="top")
+        .configure_legend(orient="top")  # ty: ignore[missing-attribute]
     )
     chart.save(OUT / "example_forecast_D5_2025-12.svg")
     chart.save(OUT / "example_forecast_D5_2025-12.png", scale_factor=2)

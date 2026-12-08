@@ -112,7 +112,7 @@ def headline() -> None:
         )
         .resolve_scale(y="independent")
     )
-    chart.save(str(DOCS / "headline_crps_by_day.svg"))
+    chart.save(str(DOCS / "headline_crps_by_day.svg"))  # ty: ignore[missing-attribute]
 
 
 def ride() -> None:

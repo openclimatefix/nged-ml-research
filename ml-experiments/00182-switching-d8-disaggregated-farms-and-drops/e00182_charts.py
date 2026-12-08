@@ -62,7 +62,7 @@ def main() -> None:  # noqa: D103
     guard.save_chart(
         chart=alt.layer(depth, sky)
         .resolve_scale(y="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             width=WIDTH,
             height=160,
             title="D8's extra shortfall inside drops (orange) and clear-sky irradiance (blue dashed) by hour",

@@ -259,7 +259,7 @@ def figure_headline(*, log: str) -> None:
     chart = (
         alt.vconcat(*panels)
         .resolve_scale(color="shared")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 "CRPS at days 1 to 10, each arm minus its control (R; A for a pretrained arm), 4 folds.",
                 "Dot: estimate. Line: 99.69% interval from resampling whole months (a description).",

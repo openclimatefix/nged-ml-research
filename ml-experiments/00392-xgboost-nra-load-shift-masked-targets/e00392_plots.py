@@ -328,7 +328,7 @@ def event_figure(
     return (
         alt.vconcat(*panels, spacing=24)
         .properties(title=caption(title=title, subtitle=subtitle))
-        .configure_view(stroke=None)
+        .configure_view(stroke=None)  # ty: ignore[invalid-explicit-return]
     )
 
 
@@ -418,7 +418,7 @@ def fan_figure(
     return (
         alt.vconcat(*panels, spacing=24)
         .properties(title=caption(title=title, subtitle=subtitle))
-        .configure_view(stroke=None)
+        .configure_view(stroke=None)  # ty: ignore[invalid-explicit-return]
     )
 
 

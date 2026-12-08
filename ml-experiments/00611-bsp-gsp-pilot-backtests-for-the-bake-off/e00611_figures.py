@@ -114,7 +114,7 @@ def metric_figure(
         panels.append(alt.layer(*layers).properties(width=WIDTH, height=280, title=label))
     alt.vconcat(*panels).resolve_scale(
         color="shared", x="shared" if domain else "independent"
-    ).properties(
+    ).properties(  # ty: ignore[missing-attribute]
         title=alt.TitleParams(
             title,
             subtitle=[

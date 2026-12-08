@@ -99,7 +99,7 @@ def save(*, chart: alt.TopLevelMixin, name: str) -> None:
     years = YEAR_PATTERN.findall(" ".join(TEXT_NODE.findall(path.read_text())))
     if years:
         raise SystemExit(f"{path.name} holds a four-digit year, so a date may have leaked")
-    width = int(re.search(r'width="(\d+)', path.read_text()).group(1))  # ty: ignore[missing-attribute]
+    width = int(re.search(r'width="(\d+)', path.read_text()).group(1))  # ty: ignore[missing-attribute, missing-union-attribute]
     print(f"wrote {path.name} ({width} px wide)", flush=True)
 
 
@@ -195,7 +195,7 @@ def figure_1(*, frames: dict[str, pl.DataFrame]) -> None:
         alt.hconcat(*controls),
         lines,
     ).resolve_scale(color="shared")
-    save(chart=chart, name="f1_calendar_heat_map")
+    save(chart=chart, name="f1_calendar_heat_map")  # ty: ignore[invalid-argument-type]
 
 
 def profile_of(*, view: pl.DataFrame, name: str) -> pl.DataFrame:
@@ -282,7 +282,7 @@ def figure_2(*, frames: dict[str, pl.DataFrame]) -> None:
             .properties(width=150, height=150)
             .facet(row=alt.Row("kind:N", title=None))
         )
-    save(chart=alt.hconcat(*panels).resolve_scale(color="shared"), name="f2_dwell")
+    save(chart=alt.hconcat(*panels).resolve_scale(color="shared"), name="f2_dwell")  # ty: ignore[invalid-argument-type]
 
 
 def price_rows(*, view: pl.DataFrame, name: str) -> list[dict]:
@@ -783,7 +783,7 @@ def gallery_8(*, frames: dict[str, pl.DataFrame]) -> None:
             )
             .properties(width=150, height=150)
         )
-    save(chart=alt.hconcat(*charts).resolve_scale(color="shared"), name="g8_season")
+    save(chart=alt.hconcat(*charts).resolve_scale(color="shared"), name="g8_season")  # ty: ignore[invalid-argument-type]
 
 
 def host_null_frame() -> pl.DataFrame:

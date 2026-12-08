@@ -92,7 +92,7 @@ def headline(*, results: dict) -> alt.VConcatChart:
         x_title="Quantile score, J2 minus TS (points of capacity; more negative is better)",
         colour=BLUE,
     )
-    return alt.vconcat(c1, c2).resolve_scale(x="independent")
+    return alt.vconcat(c1, c2).resolve_scale(x="independent")  # ty: ignore[invalid-explicit-return]
 
 
 def site_labels() -> dict[str, str]:

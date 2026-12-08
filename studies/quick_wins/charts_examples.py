@@ -336,7 +336,7 @@ def _stack(*, panels: Sequence[alt.Chart], text: FigureText) -> alt.VConcatChart
         alt.vconcat(*panels, spacing=26)
         .properties(title=caption)
         .resolve_scale(color="shared", strokeWidth="shared")
-        .configure_view(stroke=None)
+        .configure_view(stroke=None)  # ty: ignore[missing-attribute]
         .configure_legend(orient="top", direction="horizontal", labelLimit=400)
     )
 

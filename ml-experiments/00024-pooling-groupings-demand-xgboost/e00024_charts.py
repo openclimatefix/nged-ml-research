@@ -144,7 +144,7 @@ def figure_2() -> alt.TopLevelMixin:
             )
         )
         .resolve_scale(x="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-union-attribute]
             title=_title(
                 text="One model per substation type scores close to one model per series",
                 lines=[

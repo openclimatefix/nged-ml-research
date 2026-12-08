@@ -829,7 +829,7 @@ def absolute_figure(*, errors: pl.DataFrame) -> alt.VConcatChart:
             )
         )
         .configure_view(stroke=None)
-        .configure_legend(orient="bottom", direction="horizontal")
+        .configure_legend(orient="bottom", direction="horizontal")  # ty: ignore[missing-attribute]
     )
 
 
@@ -897,7 +897,7 @@ def steps_figure(*, steps: pl.DataFrame) -> alt.VConcatChart:
             )
         )
         .configure_view(stroke=None)
-        .configure_legend(orient="bottom", direction="horizontal")
+        .configure_legend(orient="bottom", direction="horizontal")  # ty: ignore[missing-attribute]
     )
 
 

@@ -202,7 +202,7 @@ class _KernelRecurrence(torch.autograd.Function):
         n_time, n_lanes = charge.shape
         output = torch.empty_like(charge)
         state = torch.empty_like(charge)
-        grid = (triton.cdiv(n_lanes, LANES_PER_PROGRAM),)
+        grid = (triton.cdiv(n_lanes, LANES_PER_PROGRAM),)  # ty: ignore[missing-union-attribute]
         _forward_kernel[grid](
             charge,
             discharge,
@@ -229,7 +229,7 @@ class _KernelRecurrence(torch.autograd.Function):
         grad_discharge = torch.empty_like(charge)
         grad_duration = torch.empty_like(duration)
         grad_eta = torch.empty_like(eta_one_way)
-        grid = (triton.cdiv(n_lanes, LANES_PER_PROGRAM),)
+        grid = (triton.cdiv(n_lanes, LANES_PER_PROGRAM),)  # ty: ignore[missing-union-attribute]
         _backward_kernel[grid](
             charge,
             discharge,

@@ -398,8 +398,8 @@ def summary_figures(*, outdir: Path) -> None:
             )
             .configure_view(stroke=None)
         )
-        chart.save(str(outdir / f"{tech}_coverage.svg"))
-        chart.save(str(outdir / f"{tech}_coverage.png"), scale_factor=2)
+        chart.save(str(outdir / f"{tech}_coverage.svg"))  # ty: ignore[missing-attribute]
+        chart.save(str(outdir / f"{tech}_coverage.png"), scale_factor=2)  # ty: ignore[missing-attribute]
         long = pl.concat(
             [
                 o.select(
@@ -449,8 +449,8 @@ def summary_figures(*, outdir: Path) -> None:
             )
             .configure_view(stroke=None)
         )
-        chart.save(str(outdir / f"{tech}_tails.svg"))
-        chart.save(str(outdir / f"{tech}_tails.png"), scale_factor=2)
+        chart.save(str(outdir / f"{tech}_tails.svg"))  # ty: ignore[missing-attribute]
+        chart.save(str(outdir / f"{tech}_tails.png"), scale_factor=2)  # ty: ignore[missing-attribute]
 
 
 def main(outdir: Path) -> None:

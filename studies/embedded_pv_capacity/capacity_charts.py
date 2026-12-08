@@ -288,7 +288,7 @@ def gap_figure(*, gaps: pl.DataFrame, number: int) -> alt.VConcatChart:
         columns=3,
     ).resolve_scale(y="independent")
     return figure(
-        panels=[chart],
+        panels=[chart],  # ty: ignore[invalid-argument-type]
         number=number,
         title=(
             "At midday in summer 2025/26, power drawn is 1.9 to 3.0 MW lower on clear days than"

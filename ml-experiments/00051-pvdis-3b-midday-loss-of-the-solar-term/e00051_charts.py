@@ -141,7 +141,7 @@ def figure_by_hour(*, cases: pl.DataFrame) -> alt.TopLevelMixin:
                 ],
             ),
         )
-        .configure_axis(grid=True)
+        .configure_axis(grid=True)  # ty: ignore[invalid-explicit-return]
     )
 
 

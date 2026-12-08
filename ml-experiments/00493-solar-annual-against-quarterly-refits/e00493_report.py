@@ -65,7 +65,7 @@ def figures(*, table: pl.DataFrame) -> None:
     )
     interval_chart(data=head, row="row", row_title=None, height=200).properties(
         title="Annual against quarterly refits, 98.33% month-block intervals; dashed lines mark 0 and the 1% limit"
-    ).configure_title(fontSize=12, anchor="start").save(str(DOCS / "headline.svg"))
+    ).configure_title(fontSize=12, anchor="start").save(str(DOCS / "headline.svg"))  # ty: ignore[missing-attribute]
 
     farms = labelled.filter(pl.col("cut").str.starts_with("farm_")).with_columns(
         farm=pl.lit("Solar ") + pl.col("cut").str.slice(5)
@@ -76,7 +76,7 @@ def figures(*, table: pl.DataFrame) -> None:
         ).properties(title=LABELS[cid])
         for cid in LABELS
     ]
-    alt.vconcat(*charts).configure_title(fontSize=12, anchor="start").save(
+    alt.vconcat(*charts).configure_title(fontSize=12, anchor="start").save(  # ty: ignore[missing-attribute]
         str(DOCS / "per_farm.svg")
     )  # ty: ignore[missing-attribute]
 
@@ -93,7 +93,7 @@ def figures(*, table: pl.DataFrame) -> None:
         ).properties(title=LABELS[cid])
         for cid in LABELS
     ]
-    alt.vconcat(*charts).configure_title(fontSize=12, anchor="start").save(
+    alt.vconcat(*charts).configure_title(fontSize=12, anchor="start").save(  # ty: ignore[missing-attribute]
         str(DOCS / "per_quarter.svg")
     )  # ty: ignore[missing-attribute]
 

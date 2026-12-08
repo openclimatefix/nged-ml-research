@@ -847,7 +847,7 @@ def figure_9_generator_screen() -> alt.TopLevelMixin:
     return (
         alt.vconcat(scatter, nights, spacing=18)
         .resolve_scale(color="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text="Generator screen for all 22 series, and the nights at D15 and D18",
                 lines=[
@@ -935,7 +935,7 @@ def figure_10_timestamp() -> alt.TopLevelMixin:
     return (
         alt.vconcat(top, bottom, spacing=14)
         .resolve_scale(color="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text="Timestamp convention: the correlation is most negative between -30 and +30",
                 lines=[
@@ -1036,7 +1036,7 @@ def figure_11_mva_dark() -> alt.TopLevelMixin:
     return (
         alt.vconcat(bars, lines, spacing=16)
         .resolve_scale(color="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text="Dark rows at the 8 MVA Primaries",
                 lines=[

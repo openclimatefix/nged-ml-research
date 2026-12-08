@@ -789,7 +789,7 @@ def _splits(*, contrasts: pl.DataFrame) -> alt.VConcatChart:
             f"{SCOPES['solar']} {SCOPES['wind']}",
         ],
         figure_planning="exploratory",
-    ).resolve_scale(color="independent", shape="independent")
+    ).resolve_scale(color="independent", shape="independent")  # ty: ignore[invalid-explicit-return]
 
 
 def _methods(*, contrasts: pl.DataFrame) -> alt.VConcatChart:

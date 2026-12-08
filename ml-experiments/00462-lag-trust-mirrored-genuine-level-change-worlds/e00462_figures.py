@@ -117,7 +117,7 @@ def figure_contrasts() -> None:
     chart = (
         alt.vconcat(panel(SIGNED), panel(MVA))
         .resolve_scale(x="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=alt.TitleParams(
                 [
                     "Does seeing the neighbours help? S3-amb minus S3-rw-amb, CRPS (interim)",

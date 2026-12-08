@@ -163,7 +163,7 @@ def figure_1() -> alt.TopLevelMixin:
     return (
         alt.vconcat(*panels)
         .resolve_scale(x="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text=(
                     "Hour, weekday, the COVID indicator, and days to Christmas lower the error "
@@ -217,7 +217,7 @@ def figure_2() -> alt.TopLevelMixin:
     return (
         alt.vconcat(*panels)
         .resolve_scale(x="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text=(
                     "Hour and weekday, recent-year weighting, and a 2023 start lower the error for "

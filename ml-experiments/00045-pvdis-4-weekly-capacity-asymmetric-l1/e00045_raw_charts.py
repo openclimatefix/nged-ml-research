@@ -280,7 +280,7 @@ def figure_02() -> tuple[alt.VConcatChart, dict[str, int]]:
         panels.append(
             alt.layer(power, sun)
             .resolve_scale(y="independent")
-            .properties(
+            .properties(  # ty: ignore[missing-attribute]
                 width=WIDTH, height=105, title=alt.TitleParams(title, fontSize=11, anchor="start")
             )
         )
@@ -535,7 +535,7 @@ def _heat_rect(
     return (
         alt.layer(observed, unobserved)
         .resolve_scale(color="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             width=WIDTH - 110, height=130, title=alt.TitleParams(title, fontSize=11, anchor="start")
         )
     )
@@ -570,7 +570,7 @@ def figure_03(*, weeks: pl.DataFrame) -> alt.LayerChart:
     return (
         alt.vconcat(a, b, c)
         .resolve_scale(color="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text="Winter weeks and heavily switched Primaries have little usable evidence",
                 lines=[

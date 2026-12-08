@@ -38,7 +38,7 @@ FAMILY_NAME: Final[dict[str, str]] = {
 
 def save(chart: alt.TopLevelMixin, name: str) -> None:
     """Write a chart as SVG."""
-    chart.configure_view(stroke=None).save(OUT / f"{name}.svg")
+    chart.configure_view(stroke=None).save(OUT / f"{name}.svg")  # ty: ignore[missing-attribute]
 
 
 def fig_precision_recall() -> None:
@@ -175,7 +175,7 @@ def interval_chart(
                 .encode(x="z:Q"),
             )
         panels.append(
-            alt.layer(*layers).properties(
+            alt.layer(*layers).properties(  # ty: ignore[invalid-argument-type]
                 width=W, height=130, title=alt.TitleParams(source, anchor="start", fontSize=12)
             )
         )

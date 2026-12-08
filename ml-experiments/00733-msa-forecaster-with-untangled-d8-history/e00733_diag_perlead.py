@@ -183,7 +183,7 @@ def per_lead_chart(*, rows: pl.DataFrame) -> alt.VConcatChart:
             anchor="start", fontSize=12, subtitleFontSize=11,
         ),
     )  # fmt: skip
-    return alt.vconcat(top, bottom).resolve_scale(color="independent")
+    return alt.vconcat(top, bottom).resolve_scale(color="independent")  # ty: ignore[invalid-explicit-return]
 
 
 def main(argv: list[str] | None = None) -> int:

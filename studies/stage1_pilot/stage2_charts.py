@@ -140,7 +140,7 @@ def figure_1() -> alt.TopLevelMixin:
         for technology, name in TECHNOLOGY_LABELS.items()
     ]
     return (
-        alt.vconcat(*panels).properties(title=_titles(key="1")).resolve_scale(color="independent")
+        alt.vconcat(*panels).properties(title=_titles(key="1")).resolve_scale(color="independent")  # ty: ignore[invalid-explicit-return]
     )
 
 
@@ -173,7 +173,7 @@ def figure_2() -> alt.TopLevelMixin:
         for technology, name in TECHNOLOGY_LABELS.items()
     ]
     return (
-        alt.vconcat(*panels).properties(title=_titles(key="2")).resolve_scale(color="independent")
+        alt.vconcat(*panels).properties(title=_titles(key="2")).resolve_scale(color="independent")  # ty: ignore[invalid-explicit-return]
     )
 
 

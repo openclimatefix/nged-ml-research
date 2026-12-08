@@ -424,9 +424,9 @@ def card(*, site: str) -> alt.TopLevelMixin:
     mid = alt.hconcat(heating_profile, slope_chart)
     mid2 = alt.hconcat(block_chart, inertia_chart)
     low = alt.hconcat(light_chart, solar_chart).resolve_scale(color="independent")
-    stack = alt.vconcat(top, mid, mid2, low, filter_chart).resolve_scale(color="independent")
+    stack = alt.vconcat(top, mid, mid2, low, filter_chart).resolve_scale(color="independent")  # ty: ignore[invalid-argument-type]
     suffix = " (short history: 9 months at the replicate cut)" if site == "D9" else ""
-    return stack.properties(
+    return stack.properties(  # ty: ignore[missing-attribute]
         title=alt.TitleParams(
             text=f"Substation {site}{suffix}",
             subtitle=["Provisional: fitted to past weather on a screening run."],

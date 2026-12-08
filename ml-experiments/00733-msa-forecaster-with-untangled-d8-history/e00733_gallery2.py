@@ -471,7 +471,7 @@ def stack(*, panels: Sequence[alt.Chart], title: str, subtitle: Sequence[str]) -
     return (
         alt.vconcat(*panels, spacing=6)
         .properties(title=alt.TitleParams(title, subtitle=list(subtitle), anchor="start"))
-        .resolve_scale(x="shared", color="independent", strokeDash="independent")
+        .resolve_scale(x="shared", color="independent", strokeDash="independent")  # ty: ignore[invalid-explicit-return]
     )
 
 

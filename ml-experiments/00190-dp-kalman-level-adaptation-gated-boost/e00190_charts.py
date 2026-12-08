@@ -167,7 +167,7 @@ def figure_recovery(*, data: dict) -> alt.TopLevelMixin:
     return (
         alt.vconcat(*panels)
         .resolve_scale(color="shared")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text="No boost reaches the 50% pass mark, and most make the excess loss worse",
                 subtitle=(

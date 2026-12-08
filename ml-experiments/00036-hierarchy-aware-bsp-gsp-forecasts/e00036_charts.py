@@ -149,7 +149,7 @@ def figure_2() -> alt.TopLevelMixin:
             )
         )
         .resolve_scale(x="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-union-attribute]
             title=_title(
                 text="Only the oracle, which sees the observed children, scores clearly lower",
                 lines=[

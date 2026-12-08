@@ -123,7 +123,7 @@ def monthly_chart() -> None:
             )
         )
         panels.append(alt.layer(zero, lines).properties(width=WIDTH - 90, height=120))
-    alt.vconcat(*panels).resolve_scale(color="shared").properties(
+    alt.vconcat(*panels).resolve_scale(color="shared").properties(  # ty: ignore[missing-attribute]
         title=titled(
             title="At D18 the gain from cutting comes mainly from January 2026; at D15 it is largest in March",
             subtitle="CRPS at days 1 to 10 of three cuts minus the same recipe trained on every row "

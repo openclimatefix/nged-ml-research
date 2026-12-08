@@ -119,7 +119,7 @@ def figure_per_origin(*, wide: pl.DataFrame) -> alt.TopLevelMixin:
                 ),
             )
         )
-        .configure_view(stroke=None)
+        .configure_view(stroke=None)  # ty: ignore[invalid-explicit-return]
     )
 
 

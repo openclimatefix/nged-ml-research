@@ -400,7 +400,7 @@ def small_multiples(
         ),
         data=data,
         spacing={"row": 4, "column": 6},
-    ).resolve_scale(y="independent")
+    ).resolve_scale(y="independent")  # ty: ignore[invalid-explicit-return]
 
 
 def _stack(*, chart: charts.Panel, text: examples.FigureText) -> alt.TopLevelMixin:

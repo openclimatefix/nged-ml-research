@@ -332,7 +332,7 @@ def two_leads(
                 + f"{label}: median forecast {d} to {d + 1} days ahead",
             )
         )
-    return alt.vconcat(*panels).resolve_scale(color="shared")
+    return alt.vconcat(*panels).resolve_scale(color="shared")  # ty: ignore[invalid-explicit-return]
 
 
 def pick_weeks(*, series: int) -> dict[str, tuple[datetime, datetime]]:

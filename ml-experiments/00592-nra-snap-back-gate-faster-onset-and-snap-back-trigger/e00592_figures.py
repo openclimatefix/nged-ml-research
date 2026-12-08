@@ -487,7 +487,7 @@ def event_plot(
     save(
         alt.vconcat(*panels)
         .properties(title=alt.TitleParams(title, fontSize=11, anchor="start"))
-        .resolve_scale(x="shared"),
+        .resolve_scale(x="shared"),  # ty: ignore[invalid-argument-type]
         out,
     )
 

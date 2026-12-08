@@ -227,7 +227,7 @@ def per_refit_chart(*, frame: pl.DataFrame, refits: Sequence[str]) -> alt.TopLev
     return (
         alt.layer(stripes, lines, zero)
         .resolve_scale(color="independent")
-        .properties(width=WIDTH_PX - 40, height=200)
+        .properties(width=WIDTH_PX - 40, height=200)  # ty: ignore[missing-attribute]
     )
 
 

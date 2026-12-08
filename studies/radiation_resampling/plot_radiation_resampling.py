@@ -290,7 +290,7 @@ def main() -> None:
     chart = (
         alt.vconcat(*panels, spacing=25)
         .resolve_scale(y="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=alt.TitleParams(
                 text="Radiation resampling uses interval timing and changing cloud attenuation",
                 subtitle=[

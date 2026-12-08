@@ -359,7 +359,7 @@ def patch_fields(*, site: str = "D10") -> alt.TopLevelMixin:
     return (
         alt.vconcat(*panels)
         .resolve_scale(color="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=charts.title(
                 text=(
                     "Neighbouring ENS boxes differ on cold and showery days: "

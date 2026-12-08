@@ -114,7 +114,7 @@ def share_by_month(*, diagnosis: dict) -> alt.TopLevelMixin:
                 ),
             ),
         )
-        .configure_view(stroke=None)
+        .configure_view(stroke=None)  # ty: ignore[invalid-explicit-return]
     )
 
 
@@ -179,7 +179,7 @@ def level_history(*, diagnosis: dict) -> alt.TopLevelMixin:
                 ),
             ),
         )
-        .configure_view(stroke=None)
+        .configure_view(stroke=None)  # ty: ignore[invalid-explicit-return]
     )
 
 

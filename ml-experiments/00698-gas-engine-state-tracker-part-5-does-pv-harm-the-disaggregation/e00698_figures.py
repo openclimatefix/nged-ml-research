@@ -179,7 +179,7 @@ def figure_1(*, gate: dict, directory: Path = DOCS_DIR) -> Path:
                 .properties(width=WIDTH - 90, height=130)
             )
     chart = alt.vconcat(*panels).resolve_scale(color="shared")
-    chart = chart.properties(
+    chart = chart.properties(  # ty: ignore[missing-attribute]
         title=alt.TitleParams(
             "Median reading by fifth of solar output, May to September, 10:00 to 15:00 local time",
             subtitle=[
@@ -249,7 +249,7 @@ def figure_2(*, scores: dict, directory: Path = DOCS_DIR) -> Path:
     chart = (
         alt.vconcat(*panels)
         .resolve_scale(color="shared")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=alt.TitleParams(
                 "Harm to the tracker's labels from the level and from solar weather",
                 subtitle=[
@@ -320,7 +320,7 @@ def figure_3(*, scores: dict, directory: Path = DOCS_DIR) -> Path | None:
     chart = (
         alt.vconcat(*panels)
         .resolve_scale(color="shared")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=alt.TitleParams(
                 "Tracker scores by local hour at D8 before the engine",
                 subtitle=[
@@ -379,7 +379,7 @@ def figure_4(*, audit: dict, directory: Path = DOCS_DIR) -> Path:
     chart = (
         alt.vconcat(*panels)
         .resolve_scale(color="shared", x="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=alt.TitleParams(
                 "D8's labels in the net era and in the solar era",
                 subtitle=[

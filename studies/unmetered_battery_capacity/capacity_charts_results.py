@@ -852,7 +852,7 @@ def grid_figure() -> alt.VConcatChart:
 
 def independent(chart: alt.VConcatChart) -> alt.VConcatChart:
     """Give each panel of a figure its own colour and shape scales and legend."""
-    return chart.resolve_scale(color="independent", shape="independent")
+    return chart.resolve_scale(color="independent", shape="independent")  # ty: ignore[invalid-explicit-return]
 
 
 def main() -> None:

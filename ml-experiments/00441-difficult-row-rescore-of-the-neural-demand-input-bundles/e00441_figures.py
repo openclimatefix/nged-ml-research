@@ -139,7 +139,7 @@ def interval_panels(*, table: pl.DataFrame, groups: tuple[str, ...]) -> alt.VCon
                 width=WIDTH - 110, height=190, title=alt.TitleParams(group, anchor="start")
             )
         )
-    return alt.vconcat(*panels).resolve_scale(color="shared")
+    return alt.vconcat(*panels).resolve_scale(color="shared")  # ty: ignore[invalid-explicit-return]
 
 
 def figure_slices() -> None:

@@ -189,7 +189,7 @@ def headline_contrast(*, headline: dict[str, Any]) -> alt.TopLevelMixin:
     return (
         alt.vconcat(*panels, spacing=25)
         .resolve_scale(x="shared")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=alt.Title(
                 "CRPS of each arm's 10-seed average minus the control's",
                 subtitle=[
@@ -475,7 +475,7 @@ def clip_day(*, day: str, label: str, truth: pl.DataFrame, capacity: float) -> a
     return (
         alt.vconcat(top, bottom, spacing=20)
         .resolve_scale(color="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=alt.Title(
                 f"{label}: {day}, series 28, forecast from 12:00 UTC the day before",
                 subtitle=["Black: cleaned readings."],

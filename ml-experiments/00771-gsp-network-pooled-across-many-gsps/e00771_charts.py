@@ -65,7 +65,7 @@ def panelled(*, panels: list[alt.LayerChart], title: str, subtitle: list[str]) -
     return (
         alt.vconcat(*panels)
         .resolve_scale(y="shared")
-        .properties(title=alt.TitleParams(title, subtitle=subtitle))
+        .properties(title=alt.TitleParams(title, subtitle=subtitle))  # ty: ignore[missing-attribute]
     )
 
 

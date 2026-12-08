@@ -211,7 +211,7 @@ def pv_calibration(
         batches.append(
             batch_for(source=source, samples=samples, index=sel, lead=lead, cut=cut).inputs
         )
-    return model.calibrate_scale(batches=batches)  # ty: ignore[invalid-argument-type]
+    return model.calibrate_scale(batches=batches)  # ty: ignore[invalid-argument-type, not-callable]
 
 
 class StageTrainable:
@@ -233,7 +233,7 @@ class StageTrainable:
         if head is not None:
             head.requires_grad_(self.train_head)
         if hasattr(model, "detach_rho"):
-            model.detach_rho = not self.train_head  # a frozen head sends no gradient into the trunk
+            model.detach_rho = not self.train_head  # a frozen head sends no gradient into the trunk  # ty: ignore[invalid-assignment]
         torch.manual_seed(aw.seed * 7 + stage)
         self.optimiser = torch.optim.AdamW(
             pvt.param_groups(model=model, stage=stage, encoders="random")
@@ -264,7 +264,7 @@ class StageTrainable:
             fold_rng = np.random.default_rng([721, aw.seed, self.stage, self.epoch, batch_index])
             fold_hist = fold_rng.random(len(sel)) < self.fold_probability
             masks = None
-            if self.ensemble and getattr(model, "pv", None) is not None and model.pv.any_path:
+            if self.ensemble and getattr(model, "pv", None) is not None and model.pv.any_path:  # ty: ignore[missing-union-attribute]
                 import e00716_batch as pvb  # ty: ignore[import-not-found]
 
                 masks = pvb.pv_dropout_masks(

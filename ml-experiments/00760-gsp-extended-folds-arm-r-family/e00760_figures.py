@@ -611,7 +611,7 @@ def tail_calibration(*, rows: pl.DataFrame) -> tuple[alt.TopLevelMixin, str]:
         "per arm, development rows. Bottom: share of readings between the 5% and 95% quantiles "
         "(a calibrated forecast scores 90)."
     )
-    chart = alt.vconcat(pinball, cover, spacing=16).properties(
+    chart = alt.vconcat(pinball, cover, spacing=16).properties(  # ty: ignore[invalid-argument-type]
         title=titled(title=title, subtitle=subtitle)
     )
     caption = (

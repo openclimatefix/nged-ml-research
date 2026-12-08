@@ -148,15 +148,15 @@ def check_identity_at_init() -> bool:
 def train_steps(*, model: nn.Module, x, p, z, steps: int, seed: int) -> None:
     """Train with the candidate's recipe in miniature: encoders frozen, AdamW, the model's penalty."""
     torch.manual_seed(seed)
-    frozen = {id(q) for part in (model.weather, model.datetime) for q in part.parameters()}  # ty: ignore[missing-attribute]
+    frozen = {id(q) for part in (model.weather, model.datetime) for q in part.parameters()}  # ty: ignore[missing-attribute, missing-union-attribute]
     for part in (model.weather, model.datetime):  # ty: ignore[missing-attribute]
-        for q in part.parameters():  # ty: ignore[missing-attribute]
+        for q in part.parameters():  # ty: ignore[missing-attribute, missing-union-attribute]
             q.requires_grad_(False)
     params = [q for q in model.parameters() if id(q) not in frozen]
     opt = torch.optim.AdamW(params, lr=1e-3, weight_decay=1e-4)
     model.train()
-    model.weather.eval()  # ty: ignore[missing-attribute]
-    model.datetime.eval()  # ty: ignore[missing-attribute]
+    model.weather.eval()  # ty: ignore[missing-attribute, missing-union-attribute]
+    model.datetime.eval()  # ty: ignore[missing-attribute, missing-union-attribute]
     for _ in range(steps):
         out = model(x, p)  # ty: ignore[not-callable]
         nll = nb.aux.base.mixture_nll(out=out, z=z, components=3)

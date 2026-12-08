@@ -80,7 +80,7 @@ def interval_chart(
     return (
         (alt.vconcat(*panels) if stack else alt.hconcat(*panels))
         .resolve_scale(x="independent")
-        .properties(title=title)
+        .properties(title=title)  # ty: ignore[missing-attribute]
     )
 
 

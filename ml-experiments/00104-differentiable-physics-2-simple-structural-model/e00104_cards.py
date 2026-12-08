@@ -162,12 +162,12 @@ def card(*, site: str, tables: dict[str, pl.DataFrame]) -> alt.TopLevelMixin:
     )
     return (
         alt.vconcat(
-            alt.hconcat(capacity, profile, drift).resolve_scale(color="independent"),
-            alt.hconcat(heating, windows, steps).resolve_scale(color="independent"),
-            alt.hconcat(holiday, tent, lighting).resolve_scale(color="independent"),
+            alt.hconcat(capacity, profile, drift).resolve_scale(color="independent"),  # ty: ignore[invalid-argument-type]
+            alt.hconcat(heating, windows, steps).resolve_scale(color="independent"),  # ty: ignore[invalid-argument-type]
+            alt.hconcat(holiday, tent, lighting).resolve_scale(color="independent"),  # ty: ignore[invalid-argument-type]
         )
         .resolve_scale(color="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=charts._title(
                 text=f"Substation card: {site}",
                 subtitle=(

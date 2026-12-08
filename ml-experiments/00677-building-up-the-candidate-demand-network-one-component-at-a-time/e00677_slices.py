@@ -65,7 +65,7 @@ def load(*, span: int, names: list[str]) -> tuple[pl.DataFrame, list[str]]:
         r = r.select(*keep, *cols)
         out = r if out is None else out.join(r, on=keep, how="inner")
         labels.append(name)
-    rows = out.join(site.select("time_series_id", "label", "primary"), on="time_series_id")  # ty: ignore[missing-attribute]
+    rows = out.join(site.select("time_series_id", "label", "primary"), on="time_series_id")  # ty: ignore[missing-attribute, missing-union-attribute]
     return rows, site  # ty: ignore[invalid-explicit-return]
 
 

@@ -102,7 +102,7 @@ def headline() -> alt.LayerChart | alt.FacetChart:
                 ),
             ),
         )
-        .configure_view(stroke=None)
+        .configure_view(stroke=None)  # ty: ignore[invalid-explicit-return]
     )
 
 

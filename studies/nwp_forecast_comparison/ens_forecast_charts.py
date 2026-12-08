@@ -1553,7 +1553,7 @@ def _chosen(*, report: str) -> dict[DomainType, str]:
         domain: METHOD_NAMES[
             re.search(
                 rf"{domain.capitalize()}: the upsampling technique chosen: (\w+)", report
-            ).group(1)  # ty: ignore[missing-attribute]
+            ).group(1)  # ty: ignore[missing-attribute, missing-union-attribute]
         ].lower()
         for domain in DOMAINS
     }

@@ -172,7 +172,7 @@ def figure_contrasts(*, data: dict) -> alt.TopLevelMixin:
             data=pl.DataFrame(rows),
         )
         .resolve_scale(x="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-union-attribute]
             title=_title(
                 text=TITLE_2,
                 subtitle="Paired month-resampled 95% intervals.",

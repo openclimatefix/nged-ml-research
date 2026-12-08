@@ -20,7 +20,7 @@ W: Final = 600
 
 
 def save(chart: alt.TopLevelMixin, name: str) -> None:
-    chart.configure_view(strokeWidth=0).save(DOCS / name)
+    chart.configure_view(strokeWidth=0).save(DOCS / name)  # ty: ignore[missing-attribute]
 
 
 def fig_hour() -> None:

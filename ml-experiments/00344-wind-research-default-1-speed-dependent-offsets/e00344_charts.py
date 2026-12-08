@@ -120,7 +120,7 @@ def figure_1(*, score: dict) -> alt.TopLevelMixin:
                 ),
             )
         )
-    return alt.vconcat(*panels).resolve_scale(x="independent")
+    return alt.vconcat(*panels).resolve_scale(x="independent")  # ty: ignore[invalid-explicit-return]
 
 
 def figure_2() -> alt.TopLevelMixin:
@@ -320,7 +320,7 @@ def figure_4(*, score: dict) -> alt.TopLevelMixin:
     return (
         alt.hconcat(*panels)
         .resolve_scale(x="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text="Score change by forecast wind speed",
                 lines=[

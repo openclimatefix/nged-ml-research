@@ -325,7 +325,7 @@ def contrasts_figure() -> None:
     chart = alt.vconcat(*panels).resolve_scale(color="shared")
     save(
         chart=titled(
-            chart=chart,
+            chart=chart,  # ty: ignore[invalid-argument-type]
             title=(
                 "Neither capacity-aware arm beat its placebo, and every development interval "
                 "spans zero"
@@ -521,7 +521,7 @@ def capacity_figure() -> None:
         )
     save(
         chart=titled(
-            chart=alt.vconcat(*panels).resolve_scale(color="shared"),
+            chart=alt.vconcat(*panels).resolve_scale(color="shared"),  # ty: ignore[invalid-argument-type]
             title=(
                 "The capacity grows in steps, and the placebo gives the same start and end by a "
                 "straight line"
@@ -580,7 +580,7 @@ def timing_figure() -> None:
         )
     save(
         chart=titled(
-            chart=alt.vconcat(*panels).resolve_scale(color="shared"),
+            chart=alt.vconcat(*panels).resolve_scale(color="shared"),  # ty: ignore[invalid-argument-type]
             title=(
                 "Around the +70 MW step at Bicker Fen, the capacity input is not clearly better "
                 "than its placebo"
@@ -637,7 +637,9 @@ def strata_figure(*, column: str, name: str, title: str, subtitle: str, x_title:
         )
     save(
         chart=titled(
-            chart=alt.vconcat(*panels).resolve_scale(color="shared"), title=title, subtitle=subtitle
+            chart=alt.vconcat(*panels).resolve_scale(color="shared"),  # ty: ignore[invalid-argument-type]
+            title=title,
+            subtitle=subtitle,  # ty: ignore[invalid-argument-type]
         ),
         name=name,
     )
@@ -917,7 +919,7 @@ def loss_figure() -> None:
         panels.append(alt.layer(lines, best).properties(width=WIDTH, height=190, title=label))
     save(
         chart=titled(
-            chart=alt.vconcat(*panels).resolve_scale(color="shared"),
+            chart=alt.vconcat(*panels).resolve_scale(color="shared"),  # ty: ignore[invalid-argument-type]
             title=(
                 "In this fold and seed, Ca and Ta reach a lower loss than RL, Cb, and Tb, and Ca "
                 "and Ta behave alike"
@@ -1060,7 +1062,7 @@ def weights_figure() -> None:
         chart=titled(
             chart=alt.vconcat(cap_chart, solar_chart).resolve_scale(
                 color="independent", strokeDash="independent"
-            ),
+            ),  # ty: ignore[invalid-argument-type]
             title=(
                 "The capacity weights moved away from zero in every network, so the arms did use "
                 "the capacity"

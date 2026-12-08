@@ -236,7 +236,7 @@ def tails(*, report: dict) -> None:
                 width=WIDTH // 2 - 60, height=240
             )
         )
-    chart = alt.hconcat(*panels).resolve_scale(color="shared").properties(
+    chart = alt.hconcat(*panels).resolve_scale(color="shared").properties(  # ty: ignore[missing-attribute]
         title=_title(
             title="Tail coverage by hour band: the stack and BG2 are near nominal, the manual heuristic is not",
             subtitle="Coverage of the 95% and 99% quantiles by UTC hour band, six substations, scored year. Dashed line: nominal level; the closer a line is to it, the better.",

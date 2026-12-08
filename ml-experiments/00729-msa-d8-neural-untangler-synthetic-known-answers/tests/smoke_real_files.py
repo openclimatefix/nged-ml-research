@@ -48,7 +48,7 @@ def check_era5_weather() -> str:
     )
     first = dt.datetime(2019, 9, 1, tzinfo=dt.UTC)
     last = dt.datetime.fromisoformat(core.REAL_UP_TO + "T23:00:00+00:00")
-    wanted = int((last - first).total_seconds() // 3600) + 1
+    wanted = int((last - first).total_seconds() // 3600) + 1  # ty: ignore[unsupported-operator]
     span = frame.filter((pl.col("valid_time") >= first) & (pl.col("valid_time") <= last))
     return (
         f"has rows: {frame.height > 0}, every whole hour of the base years present: {span.height == wanted}, "

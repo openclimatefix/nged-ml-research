@@ -1525,7 +1525,7 @@ def figure(
         alt.vconcat(*panels, spacing=24)
         .properties(title=caption)
         .resolve_scale(color="shared", shape="shared")
-        .configure_view(stroke=None)
+        .configure_view(stroke=None)  # ty: ignore[missing-attribute]
         .configure_legend(orient="bottom", direction="horizontal")
     )
 

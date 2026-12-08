@@ -217,7 +217,7 @@ def figures() -> None:
         .facet(row=alt.Row("label:N", title=None), column=alt.Column("metric:N", title=None))
         .resolve_scale(x="independent")
     )
-    chart.save(FIGURE_DIR / "figure_1_coverage_by_variant.svg")
+    chart.save(FIGURE_DIR / "figure_1_coverage_by_variant.svg")  # ty: ignore[missing-union-attribute]
     beyond = pl.read_parquet(tails.WORK / "beyond.parquet").filter(
         (pl.col("widening").is_in([1.0, 1.15])) & (pl.col("group") != "report_only")
     )

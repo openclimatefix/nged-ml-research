@@ -117,8 +117,8 @@ def fresh_parameters(*, model: torch.nn.Module) -> list[torch.nn.Parameter]:
     if FRESH_LR is None:
         return []
     if FAMILY == "modular":
-        return list(model.mixer_ft.parameters())  # ty: ignore[missing-attribute]
-    return [*model.net[3].parameters(), *model.net[6].parameters()]  # ty: ignore[not-subscriptable,missing-attribute]
+        return list(model.mixer_ft.parameters())  # ty: ignore[missing-attribute, missing-union-attribute]
+    return [*model.net[3].parameters(), *model.net[6].parameters()]  # ty: ignore[not-subscriptable,missing-attribute, missing-union-attribute]
 
 
 def new_model(
@@ -142,14 +142,14 @@ def load_pretrained(*, model: torch.nn.Module, path: Path) -> None:
         with torch.random.fork_rng(devices=[]):
             torch.manual_seed(FRESH_SEED)
             fresh = base.mlp(
-                n_in=model.net[3].in_features,  # ty: ignore[not-subscriptable,missing-attribute]
-                hidden=model.net[3].out_features,  # ty: ignore[not-subscriptable,missing-attribute]
+                n_in=model.net[3].in_features,  # ty: ignore[not-subscriptable,missing-attribute, missing-union-attribute]
+                hidden=model.net[3].out_features,  # ty: ignore[not-subscriptable,missing-attribute, missing-union-attribute]
                 layers=1,
-                n_out=model.net[6].out_features,  # ty: ignore[not-subscriptable,missing-attribute]
+                n_out=model.net[6].out_features,  # ty: ignore[not-subscriptable,missing-attribute, missing-union-attribute]
             )
             base.init_head(head=fresh, components=c.COMPONENTS)
-        model.net[3].load_state_dict(fresh[0].state_dict())  # ty: ignore[not-subscriptable,missing-attribute]
-        model.net[6].load_state_dict(fresh[2].state_dict())  # ty: ignore[not-subscriptable,missing-attribute]
+        model.net[3].load_state_dict(fresh[0].state_dict())  # ty: ignore[not-subscriptable,missing-attribute, missing-union-attribute]
+        model.net[6].load_state_dict(fresh[2].state_dict())  # ty: ignore[not-subscriptable,missing-attribute, missing-union-attribute]
         return
     raw = torch.load(path, map_location="cpu")
     if STAGE == "pre":
@@ -162,14 +162,14 @@ def load_pretrained(*, model: torch.nn.Module, path: Path) -> None:
     with torch.random.fork_rng(devices=[]):
         torch.manual_seed(FRESH_SEED)
         fresh = base.mlp(
-            n_in=model.mixer_ft[0].in_features,  # ty: ignore[not-subscriptable,missing-attribute]
+            n_in=model.mixer_ft[0].in_features,  # ty: ignore[not-subscriptable,missing-attribute, missing-union-attribute]
             hidden=m.MIXER_HIDDEN,
             layers=2,
             n_out=3 * m.COMPONENTS,
             dropout=m.DROPOUT,
         )
         base.init_head(head=fresh, components=m.COMPONENTS)
-    model.mixer_ft.load_state_dict(fresh.state_dict())  # ty: ignore[missing-attribute]
+    model.mixer_ft.load_state_dict(fresh.state_dict())  # ty: ignore[missing-attribute, missing-union-attribute]
 
 
 def train(

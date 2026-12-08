@@ -155,7 +155,7 @@ def fresh_mixer(*, model: torch.nn.Module) -> None:
     with torch.random.fork_rng(devices=[]):
         torch.manual_seed(FRESH_SEED)
         fresh = model.make_mixer_ft()  # ty: ignore[not-callable]
-    model.mixer_ft.load_state_dict(fresh.state_dict())  # ty: ignore[missing-attribute]
+    model.mixer_ft.load_state_dict(fresh.state_dict())  # ty: ignore[missing-attribute, missing-union-attribute]
 
 
 def load_pretrained_fresh(*, model: torch.nn.Module, path: Path) -> None:
@@ -502,11 +502,11 @@ def attention(*, device: str) -> None:
                         p = torch.from_numpy(test.primary[i]).to(device)
                         with torch.no_grad():
                             model(x, p)
-                        acc.append(model.mixer_ft.last_weights.mean(0).cpu().numpy() * len(i))  # ty: ignore[missing-attribute]  # ty: ignore[not-callable]
+                        acc.append(model.mixer_ft.last_weights.mean(0).cpu().numpy() * len(i))  # ty: ignore[missing-attribute]  # ty: ignore[not-callable, missing-union-attribute]
                     res[name] = (np.sum(acc, axis=0) / max(1, len(sel))).tolist() if acc else None
                 out.parent.mkdir(parents=True, exist_ok=True)
                 out.write_text(
-                    json.dumps({"tokens": list(model.mixer_ft.kinds), "by_band": res}, indent=1)  # ty: ignore[invalid-argument-type,missing-attribute]
+                    json.dumps({"tokens": list(model.mixer_ft.kinds), "by_band": res}, indent=1)  # ty: ignore[invalid-argument-type,missing-attribute, missing-union-attribute]
                 )  # ty: ignore[missing-attribute]
                 print("attention", tag, month, seed, flush=True)
         del cell

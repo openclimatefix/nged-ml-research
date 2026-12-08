@@ -179,7 +179,7 @@ def crps_by_lead_day(*, headline: dict[str, Any], scope: str) -> alt.TopLevelMix
             row=alt.Row("series:N", title=None, sort=list(SERIES_LABEL.values()), header=ROW_HEADER)
         )
         .resolve_scale(y="independent")
-        .properties(title="CRPS of each arm, with 95% intervals that resample whole origin months")
+        .properties(title="CRPS of each arm, with 95% intervals that resample whole origin months")  # ty: ignore[missing-union-attribute]
     )
     gap_data = data.filter(pl.col("minus_r3").is_not_null())
     gap_band = (
@@ -213,7 +213,7 @@ def crps_by_lead_day(*, headline: dict[str, Any], scope: str) -> alt.TopLevelMix
             row=alt.Row("series:N", title=None, sort=list(SERIES_LABEL.values()), header=ROW_HEADER)
         )
         .resolve_scale(y="independent")
-        .properties(title="The same CRPS minus arm R3's, with paired 95% intervals")
+        .properties(title="The same CRPS minus arm R3's, with paired 95% intervals")  # ty: ignore[missing-union-attribute]
     )
     return alt.vconcat(absolute, gap, spacing=30).properties(
         title=alt.Title(
@@ -275,7 +275,7 @@ def contrasts(*, headline: dict[str, Any], scope: str) -> alt.TopLevelMixin:
             row=alt.Row("series:N", title=None, sort=list(SERIES_LABEL.values()), header=ROW_HEADER)
         )
         .resolve_scale(x="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-union-attribute]
             title=alt.Title(
                 "The five planned contrasts of the 13-level CRPS",
                 subtitle=[
@@ -325,7 +325,7 @@ def contrasts_by_month(*, headline: dict[str, Any]) -> alt.TopLevelMixin:
             .encode(y=alt.datum(0))
         )
         panel = (
-            alt.layer(dots, zero, data=data)  # ty: ignore[invalid-argument-type]
+            alt.layer(dots, zero, data=data)  # ty: ignore[invalid-argument-type, missing-union-attribute]
             .properties(width=PLOT_WIDTH, height=75)
             .facet(row=alt.Row("contrast:N", title=None, sort=order, header=ROW_HEADER))
             .resolve_scale(y="independent")
@@ -432,7 +432,7 @@ def climatology_readout(*, headline: dict[str, Any], scope: str) -> alt.TopLevel
         )
         .resolve_scale(x="independent")
     )
-    return alt.vconcat(level_chart, difference, spacing=30).properties(
+    return alt.vconcat(level_chart, difference, spacing=30).properties(  # ty: ignore[invalid-argument-type]
         title=alt.Title(
             "What the arms do with the long-lead weather: days 6 to 13",
             subtitle=[

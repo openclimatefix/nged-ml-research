@@ -103,7 +103,7 @@ def by_subset(*, numbers: dict) -> alt.TopLevelMixin:
                 height=120,
             ).properties(title=f"{title}, scored year, 99% interval")
         )
-    return alt.vconcat(*panels).resolve_scale(x="shared")
+    return alt.vconcat(*panels).resolve_scale(x="shared")  # ty: ignore[invalid-explicit-return]
 
 
 def curves(*, numbers: dict) -> alt.TopLevelMixin:

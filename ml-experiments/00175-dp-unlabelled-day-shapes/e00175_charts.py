@@ -248,7 +248,7 @@ def day_panels(
         for row in table.filter(pl.col("site").is_in(list(sites))).iter_rows(named=True)
     ]
     return (
-        alt.concat(*panels, columns=2)  # ty: ignore[invalid-argument-type]
+        alt.concat(*panels, columns=2)  # ty: ignore[invalid-argument-type, missing-attribute]
         .resolve_scale(y="independent", color="shared")
         .properties(
             title=alt.TitleParams(

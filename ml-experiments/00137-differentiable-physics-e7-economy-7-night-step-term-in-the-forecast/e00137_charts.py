@@ -121,7 +121,7 @@ def figure_contrasts(*, report: dict) -> alt.TopLevelMixin:
                 " (every lead). Six Primary substations. Zero (grey rule): same as the base.",
             )
         )
-        .resolve_scale(x="shared")
+        .resolve_scale(x="shared")  # ty: ignore[invalid-explicit-return]
     )
 
 

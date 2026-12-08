@@ -197,7 +197,7 @@ def stack(
 ) -> alt.VConcatChart:
     """Stack panels vertically under one title, and an optional subtitle of one or more lines."""
     head = alt.TitleParams(title, anchor="start", subtitle=subtitle or alt.Undefined)
-    return alt.vconcat(*charts, title=head).resolve_scale(  # ty: ignore[invalid-argument-type]
+    return alt.vconcat(*charts, title=head).resolve_scale(  # ty: ignore[invalid-argument-type, invalid-explicit-return]
         color="independent", size="independent"
     )
 
@@ -1413,7 +1413,7 @@ def check_g19(*, shapes: Mapping[str, Win] | None) -> bool:
     """
     if not shapes or set(shapes) != set(core.SHAPES):
         return False
-    t0 = shapes["constant"].transfer.size  # ty: ignore[missing-attribute]
+    t0 = shapes["constant"].transfer.size  # ty: ignore[missing-attribute, missing-union-attribute]
     spread = {}
     for name, w in shapes.items():
         tr = w.transfer
@@ -1445,7 +1445,7 @@ def panel_g19(
         return {}, False, "no segment holds all three shapes"
     charts = []
     for name, w in shapes.items():
-        t0 = w.transfer.size  # ty: ignore[missing-attribute]
+        t0 = w.transfer.size  # ty: ignore[missing-attribute, missing-union-attribute]
         charts.append(
             lines_chart(
                 series={

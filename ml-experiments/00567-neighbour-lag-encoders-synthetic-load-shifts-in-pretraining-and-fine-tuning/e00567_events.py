@@ -57,8 +57,8 @@ def fit_at(
     model.table = b.CTX["table_ft"]
     b.load_pretrained(model=model, path=F.pretrained_path(arm=arm, month=cell.month, seed=seed))
     if arm.aux:
-        torch.nn.init.zeros_(model.aux_head.weight)  # ty: ignore[invalid-argument-type, missing-attribute]
-        torch.nn.init.zeros_(model.aux_head.bias)  # ty: ignore[invalid-argument-type, missing-attribute]
+        torch.nn.init.zeros_(model.aux_head.weight)  # ty: ignore[invalid-argument-type, missing-attribute, missing-union-attribute]
+        torch.nn.init.zeros_(model.aux_head.bias)  # ty: ignore[invalid-argument-type, missing-attribute, missing-union-attribute]
     model.to(cell.device)
     aux = (t["aux_flag"], t["aux_frac"]) if arm.aux else None
     F.train(model=model, x=t["x"], z=t["z"], w=t["w"], p=t["p"], is_val=t["v"], seed=seed, lr=c.FINE_TUNE_LR,

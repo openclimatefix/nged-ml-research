@@ -271,20 +271,22 @@ def train_joint(*, model: Joint, t: dict, seed: int, device: str, max_epochs: in
             torch.randperm(len(val_idx), generator=gen_)[: c.VALIDATION_ROWS].to(device)
         ]
     net = model.net
-    enc = {id(q) for part in (net.weather, net.datetime) for q in part.parameters()}
+    enc = {id(q) for part in (net.weather, net.datetime) for q in part.parameters()}  # ty: ignore[missing-union-attribute]
     for part in (net.weather, net.datetime):
-        for q in part.parameters():
+        for q in part.parameters():  # ty: ignore[missing-union-attribute]
             q.requires_grad_(False)
     params = [q for q in model.parameters() if id(q) not in enc]
     assert all(
-        not q.requires_grad for part in (net.weather, net.datetime) for q in part.parameters()
+        not q.requires_grad
+        for part in (net.weather, net.datetime)
+        for q in part.parameters()  # ty: ignore[missing-union-attribute]
     )
     opt = torch.optim.AdamW(params, lr=e.SPEC.lr, weight_decay=c.WEIGHT_DECAY)
     best, best_state, stale, epochs = float("inf"), None, 0, 0
     for epoch in range(max_epochs):
         model.train()
-        net.weather.eval()
-        net.datetime.eval()
+        net.weather.eval()  # ty: ignore[missing-union-attribute]
+        net.datetime.eval()  # ty: ignore[missing-union-attribute]
         order = train_idx[torch.randperm(len(train_idx), device=device)]
         order = order[: int(c.ROW_FRACTION * len(order))]
         for s in range(0, len(order), c.BATCH):

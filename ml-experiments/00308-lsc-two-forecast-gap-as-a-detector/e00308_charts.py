@@ -32,7 +32,7 @@ LR_K: Final[float] = 3.2
 
 def save(chart: alt.TopLevelMixin, name: str) -> None:
     """Write a chart as SVG."""
-    chart.configure_view(stroke=None).save(OUT / f"{name}.svg")
+    chart.configure_view(stroke=None).save(OUT / f"{name}.svg")  # ty: ignore[missing-attribute]
 
 
 def fig_matches() -> None:
@@ -228,7 +228,7 @@ def fig_examples() -> None:
     chart = (
         alt.vconcat(*layers)
         .resolve_scale(color="shared")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=alt.TitleParams(
                 [
                     "The gap between the two forecasts steps at a real shift and trails the residual,",

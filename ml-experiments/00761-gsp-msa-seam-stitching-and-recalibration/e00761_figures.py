@@ -152,7 +152,7 @@ def forecast_chart(*, season: str, series: int, days: int) -> alt.TopLevelMixin:
     return (
         alt.vconcat(*panels)
         .resolve_scale(color="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=alt.Title(
                 f"{LABEL[series]}, {season} example, origin {EXAMPLES[season]} 09:00 UTC",
                 subtitle="Black: readings. Dotted grey: 12:00 UTC seams between lead days.",
@@ -201,7 +201,7 @@ def headline_chart() -> alt.TopLevelMixin:
             data=data.to_pandas(),
         )
         .resolve_scale(x="independent", y="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-union-attribute]
             title=alt.Title(
                 "Contrasts with 97.5% intervals (below 0 favours the first arm)",
                 subtitle="K1 reads as calibration if its interval holds 0 and its point > -0.05.",

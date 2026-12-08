@@ -133,7 +133,7 @@ def figure_coverage(*, cls: str, name: str) -> alt.Chart:
                 ],
             )
         )
-        .resolve_scale(x="shared")
+        .resolve_scale(x="shared")  # ty: ignore[invalid-explicit-return]
     )
 
 
@@ -172,7 +172,7 @@ def figure_score() -> alt.Chart:
             data=scores,
         )
         .resolve_scale(x="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-union-attribute]
             title=_title(
                 text="Quantile score change against the stored forecast",
                 lines=[

@@ -699,7 +699,7 @@ def write_all(*, drawers: dict[str, Callable[[], alt.TopLevelMixin]], optimise: 
     DOCS_DIR.mkdir(parents=True, exist_ok=True)
     CHARTS_DIR.mkdir(parents=True, exist_ok=True)
     for name, draw in drawers.items():
-        chart = draw().configure_view(stroke=None).properties(padding=8)
+        chart = draw().configure_view(stroke=None).properties(padding=8)  # ty: ignore[missing-attribute]
         chart.save(DOCS_DIR / f"{name}.svg")
         chart.save(CHARTS_DIR / f"{name}.png", scale_factor=2)
         if optimise:

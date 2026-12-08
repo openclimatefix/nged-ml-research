@@ -125,7 +125,7 @@ def draw_coverage() -> None:
             data=frame,
         )
         .resolve_scale(x="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-union-attribute]
             title=alt.TitleParams(
                 text=textwrap.wrap("Tails are close to nominal except at Marsh Lane (D8)", 80),
                 subtitle=textwrap.wrap(

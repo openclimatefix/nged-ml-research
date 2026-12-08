@@ -659,7 +659,7 @@ def save(*, chart: alt.VConcatChart, name: str, folder: Path) -> None:
     share colours.
     """
     folder.mkdir(parents=True, exist_ok=True)
-    chart = chart.resolve_scale(color="independent", strokeDash="independent", shape="independent")
+    chart = chart.resolve_scale(color="independent", strokeDash="independent", shape="independent")  # ty: ignore[invalid-assignment]
     svg = folder / f"{name}.svg"
     chart.save(svg)
     chart.save(folder / f"{name}.png", scale_factor=1.0)

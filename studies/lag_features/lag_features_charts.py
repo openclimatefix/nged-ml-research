@@ -348,10 +348,10 @@ def figure(
         .resolve_scale(color="independent" if independent_colour else "shared", shape="shared")
     )
     return (
-        alt.vconcat(inner)
+        alt.vconcat(inner)  # ty: ignore[invalid-argument-type]
         .properties(title=note)
         .configure_view(stroke=None)
-        .configure_legend(orient="bottom", direction="horizontal")
+        .configure_legend(orient="bottom", direction="horizontal")  # ty: ignore[missing-attribute]
     )
 
 
