@@ -333,8 +333,48 @@ def check_parameters() -> None:
     )
 
 
+def check_grid_jobs() -> None:
+    """Check 5: the sigma grid runs on the 10 lowest PM30 seeds only; arm C runs 288 times."""
+    import argparse
+
+    args = argparse.Namespace(
+        stage="arms",
+        files=list(paths.FILE_NAMES),
+        refits=list(paths.REFITS),
+        seeds=None,
+        sites=("F",),
+        origin_from=None,
+        origin_to=None,
+    )
+    jobs = predict.jobs_for(args=args)
+    runs = {"C": 0, "grid": 0}
+    grid_files: set[str] = set()
+    grid_seeds: set[int] = set()
+    for job in jobs:
+        for variant in job.variants:
+            if variant in predict.GRID_ONLY:
+                runs["grid"] += 1
+                grid_files.add(job.file)
+                grid_seeds.add(job.seed)
+            elif variant == "C":
+                runs["C"] += 1
+    lowest = sorted(paths.e745_paths.SOLAR_SEEDS)[: paths.SIGMA_GRID_SEED_COUNT]
+    report(
+        name="the sigma grid runs on PM30's 10 lowest seeds only",
+        ok=grid_files == {"PM30"} and grid_seeds == set(lowest) == set(paths.SIGMA_GRID_SEEDS),
+        detail=f"files {sorted(grid_files)}, {len(grid_seeds)} seeds",
+    )
+    total = runs["C"] + runs["grid"]
+    hours = predict.projected_core_hours(jobs=jobs)
+    report(
+        name="arm C runs 288 times: 198 at the pre-registered sigma and 90 on the grid",
+        ok=(runs["C"], runs["grid"], total) == (198, 90, 288) and hours < paths.CORE_HOURS_STOP,
+        detail=f"{runs['C']} + {runs['grid']} = {total} runs, {hours:.1f} CPU-core-hours",
+    )
+
+
 def check_imports() -> None:
-    """Check 5: import every script, which runs each one's `require_attributes` call."""
+    """Check 6: import every script, which runs each one's `require_attributes` call."""
     import e00775_charts  # noqa: F401
     import e00775_file_identity  # noqa: F401
     import e00775_score  # noqa: F401
@@ -347,6 +387,7 @@ def main() -> None:
     check_null_settings()
     check_quadrature()
     check_parameters()
+    check_grid_jobs()
     check_imports()
     if FAILURES:
         msg = "known-answer checks failed: " + "; ".join(FAILURES)

@@ -369,11 +369,25 @@ def response_chart(*, files: tuple[str, ...] = paths.GRID_FILES) -> alt.VConcatC
         days = pl.read_parquet(score.SCORE_DIR / f"days_{file}.parquet")
         joined = base.join(losses, on=rows_lib.KEYS)
         clear = joined.filter(pl.col("clear"))
-        for family, grid, null_arm, pre in (
-            ("A", [(f"A{m:.2f}", m) for m in paths.MARGIN_GRID], 1.0, float(params["m"].mean())),  # ty: ignore[invalid-argument-type]
-            ("C", [(f"C{s:.2f}", s) for s in paths.SIGMA_GRID], 0.0, float(params["sigma"].mean())),  # ty: ignore[invalid-argument-type]
+        for family, grid, null_arm, null_x, pre in (
+            (
+                "A",
+                [(f"A{m:.2f}", m) for m in paths.MARGIN_GRID],
+                "R0",
+                1.0,
+                float(params["m"].mean()),  # ty: ignore[invalid-argument-type]
+            ),
+            (
+                "C",
+                [(f"C{s:.2f}", s) for s in paths.SIGMA_GRID],
+                paths.SIGMA_GRID_REFERENCE,
+                0.0,
+                float(params["sigma"].mean()),  # ty: ignore[invalid-argument-type]
+            ),
         ):
-            settings = [("R0", null_arm), *grid, (family, pre)]
+            if family == "C" and file not in paths.SIGMA_GRID_FILES:
+                continue
+            settings = [(null_arm, null_x), *grid, (family, pre)]
             for arm, x in settings:
                 if f"crps__{arm}" not in joined.columns:
                     continue
@@ -393,7 +407,7 @@ def response_chart(*, files: tuple[str, ...] = paths.GRID_FILES) -> alt.VConcatC
     panels = []
     for family, x_title in (
         ("A", "Margin m (arm A)"),
-        ("C", "Spread sigma of log capacity (arm C)"),
+        ("C", f"Spread sigma of log capacity (arm C; grid {paths.SIGMA_GRID_NOTE}, PM30 only)"),
     ):
         for metric in ("T", "CRPS", "Believability share"):
             part = data.filter(pl.col("family") == family)
@@ -430,7 +444,10 @@ def response_chart(*, files: tuple[str, ...] = paths.GRID_FILES) -> alt.VConcatC
                             "Circles: the descriptive grid. Diamond: the pre-"
                             "registered setting, placed at its mean over refits (and "
                             "farms for the spread). The first circle is R0, the "
-                            "unchanged control. T and the believability share on "
+                            "unchanged control. The sigma grid is drawn for PM30 only, "
+                            f"{paths.SIGMA_GRID_NOTE}, against R0 on the same 10 seeds; "
+                            "the sigma diamond is the 30-seed arm C. T and the believability "
+                            "share on "
                             "forecast-clear day-ahead rows, CRPS on all headline "
                             "rows; smaller is better."
                         )

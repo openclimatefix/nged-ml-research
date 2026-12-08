@@ -86,7 +86,7 @@ STAGE_VARIANTS: Final[dict[str, tuple[str, ...]]] = {
     "arms": ("B", "C", "Cg0.02", "Cg0.05", "Cg0.10"),
 }
 GRID_ONLY: Final[tuple[str, ...]] = ("Cg0.02", "Cg0.05", "Cg0.10")
-"""Variants run on the grid files PM30 and C30 only."""
+"""Variants of the descriptive sigma grid: PM30 only, and only on `paths.SIGMA_GRID_SEEDS`."""
 VARIANT_ARMS: Final[dict[str, str]] = {
     "Rpo": "R0",
     "B": "B",
@@ -101,6 +101,15 @@ SCRIPTS: Final[tuple[Path, ...]] = (
     paths.CODE_DIR / "e00775_parameters.py",
     Path(network.__file__),
 )
+
+
+def seeds_of_variant(*, file: str, variant: str, seeds: list[int]) -> list[int]:
+    """Return the seeds on which a file runs a variant: all of them, or the sigma grid's 10."""
+    if variant not in GRID_ONLY:
+        return seeds
+    if file not in paths.SIGMA_GRID_FILES:
+        return []
+    return [s for s in seeds if s in paths.SIGMA_GRID_SEEDS]
 
 
 def quadrature_quantiles(
@@ -481,34 +490,36 @@ def jobs_for(*, args: argparse.Namespace) -> list[Job]:
     jobs = []
     for file in args.files:
         spec = paths.FILES[file]
-        variants = tuple(
-            v for v in STAGE_VARIANTS[args.stage] if file in paths.GRID_FILES or v not in GRID_ONLY
-        )
         seeds = [s for s in spec.seeds if args.seeds is None or s in args.seeds]
         for refit in args.refits:
-            jobs.extend(
-                Job(
-                    file=file,
-                    refit=refit,
-                    seed=seed,
-                    variants=variants,
-                    sites=names,
-                    origin_from=args.origin_from,
-                    origin_to=args.origin_to,
+            for seed in seeds:
+                variants = tuple(
+                    v
+                    for v in STAGE_VARIANTS[args.stage]
+                    if seed in seeds_of_variant(file=file, variant=v, seeds=[seed])
                 )
-                for seed in seeds
-            )
+                jobs.append(
+                    Job(
+                        file=file,
+                        refit=refit,
+                        seed=seed,
+                        variants=variants,
+                        sites=names,
+                        origin_from=args.origin_from,
+                        origin_to=args.origin_to,
+                    )
+                )
     return jobs
 
 
 def projected_core_hours(*, jobs: list[Job]) -> float:
-    """Return the plan's estimate: 3 s per R-po or B variant and 150 s per arm C variant per job.
+    """Return the plan's estimate: 3 s per R-po or B variant and 228 s per arm C variant per job.
 
-    Arm C's 150 s is the measured 19 s per 20,000 synthetic rows scaled to about 155,000 rows.
+    Arm C's 228 s is the smoke test's measured 21 s per 14,700 rows scaled to about 155,000 rows.
     """
     seconds = sum(
         3.0 * sum(v in ("Rpo", "B") for v in j.variants)
-        + 150.0 * sum(v.startswith("C") for v in j.variants)
+        + 228.0 * sum(v.startswith("C") for v in j.variants)
         for j in jobs
     )
     return seconds / 3600.0
@@ -588,13 +599,14 @@ def serve(*, args: argparse.Namespace) -> None:
         spec = paths.FILES[file]
         seeds = [s for s in spec.seeds if args.seeds is None or s in args.seeds]
         for variant in STAGE_VARIANTS[args.stage]:
-            if file not in paths.GRID_FILES and variant in GRID_ONLY:
+            variant_seeds = seeds_of_variant(file=file, variant=variant, seeds=seeds)
+            if not variant_seeds:
                 continue
             arm = VARIANT_ARMS[variant]
             table_digest = hashlib.sha256(
                 "".join(
                     f"{p.name}{e745_paths.stamp_path(p).read_text()}"
-                    for s in seeds
+                    for s in variant_seeds
                     for r in refits
                     for p in [paths.table_path(file=file, variant=variant, refit=r, seed=s)]
                 ).encode()
@@ -603,8 +615,16 @@ def serve(*, args: argparse.Namespace) -> None:
                 scripts=SCRIPTS,
                 options=f"{file} {arm} {table_digest} {args.sites} {args.origin_from}",
             )
-            served = served_frames(file=file, variant=variant, refits=refits, seeds=seeds)
+            served = served_frames(file=file, variant=variant, refits=refits, seeds=variant_seeds)
             write_served(frame=served, file=file, arm=arm, stamp=stamp)
+            if variant == "Rpo" and file in paths.SIGMA_GRID_FILES:
+                few = [s for s in seeds if s in paths.SIGMA_GRID_SEEDS]
+                write_served(
+                    frame=served_frames(file=file, variant=variant, refits=refits, seeds=few),
+                    file=file,
+                    arm=paths.SIGMA_GRID_REFERENCE,
+                    stamp=stamp + paths.SIGMA_GRID_REFERENCE,
+                )
             if variant == "Rpo":
                 for name, margin in [("A", None), *[(f"A{m:.2f}", m) for m in paths.MARGIN_GRID]]:
                     scale = margins if margin is None else dict.fromkeys(margins, margin)
@@ -657,7 +677,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--refits", nargs="+", default=[f"{r:%Y-%m-%d}" for r in paths.REFITS])
     parser.add_argument("--seeds", nargs="+", type=int, default=None)
     parser.add_argument("--sites", nargs="+", default=None, help="Farms (a smoke test passes one).")
-    parser.add_argument("--workers", type=int, default=8)
+    parser.add_argument("--workers", type=int, default=paths.WORKERS_DEFAULT)
     parser.add_argument("--origin-from", default=None)
     parser.add_argument("--origin-to", default=None)
     args = parser.parse_args()
@@ -678,7 +698,8 @@ def main() -> None:
         f"JOBS STARTING: {len(jobs)} jobs of stage {args.stage}, projected "
         f"{projected_core_hours(jobs=jobs):.1f} CPU-core-hours, stop line "
         f"{paths.CORE_HOURS_STOP:.0f} (message at {paths.CORE_HOURS_WARN:.0f}), {args.workers} "
-        f"single-thread workers in one memory-capped scope (12 GB for all workers), device CPU",
+        f"single-thread workers in one memory-capped scope ({paths.CAP_PREDICT_GB} GB for all "
+        f"workers), device CPU",
         flush=True,
     )
     started = time.time()

@@ -175,18 +175,14 @@ physics-lite power neural network (arm PLP) of experiment 666.
 | 666 | Experiment 666's `solar.parquet` | Held constant | 3 | Descriptive; a candidate for the file the user read |
 | 666cal | The shared backtest folder's `solar_calibrated.parquet` | Held constant | 3 | Descriptive, R and arm A only; the other candidate |
 
-**The smoke test establishes which stored file the user read, and the headline checks run on that
-file as well as on PM30.** The calibrated copy scales each quantile's distance from q50 by a factor
-per farm, origin month, and lead band, fitted on the 90 days before the origin month, so its q50 is
-the same as experiment 666's and its q99 differs. The identity check therefore reads q50 and q99
-together: the user's screenshot shows two q50 values at two half-hours of one farm, and the plot
-shows that farm's daily peak of q99 on a few clear days. The values match a file when both q50
-values agree to 1e-5 MW and the plotted q99 peaks agree to the plot's reading precision. The farm,
-the valid times, and the values stay in the private brief and the private report and never reach
-this page. The file that matches (666 or 666cal) gets the believability share, the clip-binding
-share, and T printed beside PM30's, outside the family. If neither matches, every candidate file
-in the shared backtest folder and in the `export/` folders of experiments 742 and 745 is checked,
-and a match outside the table joins the descriptive rows.
+**Experiment 666's file and its calibrated copy are two candidates for the file the user read, and
+the headline stays on the experiment 745 files.** The calibrated copy scales each quantile's
+distance from q50 by a factor per farm, origin month, and lead band, fitted on the 90 days before
+the origin month, so its q50 is the same as experiment 666's and its q99 differs. The believability
+share, the clip-binding share, and T of both files print beside PM30's, outside the family. The
+identity of the file the user read was settled outside this experiment, by comparing plotted q50
+values with the stored files (see "Controls, smoke test, and compute"). The code
+`e00775_file_identity.py` stays in the folder for a run in which the private query file exists.
 
 **PM30 carries the headline because production already interpolates the weather this way, and
 because 30 seeds average away most of the retraining noise.**
@@ -274,9 +270,14 @@ day.
   with at least 80% of their daylight half-hours present. A farm with fewer than 3 such blocks takes
   the median sigma of the other farms at that refit. The spread measures how far the farm's
   top-percentile output moved from year to year, which is what an uncertain capacity means here.
-- **Descriptive grids, outside every decision.** Arm A at m in {1.02, 1.05, 1.10} and arm C at sigma
-  in {0.02, 0.05, 0.10}, on PM30 and C30, to draw how T, CRPS, and the believability share respond
-  to the size of the change.
+- **Descriptive grids, outside every decision.** Arm A at m in {1.02, 1.05, 1.10} on PM30 and C30
+  costs no neural-network run, so it covers every seed. Arm C at sigma in {0.02, 0.05, 0.10} runs
+  on PM30 only, and on only 10 of its 30 seeds: the 10 lowest seed ids, 100 to 109. Each sigma-grid
+  row is scored against R0 served from the same 10 seeds (`R0s10`), never against the 30-seed R0,
+  and every table and chart labels the row "on 10 of 30 seeds". The grid rows never enter the
+  nine-interval family; the code asserts that the family holds exactly the nine deciding
+  intervals. The grid draws how T, CRPS, and the believability share respond to the size of the
+  change.
 
 **Arm C widens the lower tail as well as the upper tail**, because a capacity below
 `capacity_before` is as likely as one above it in log units. The harm guard's q01 term catches a
@@ -461,7 +462,8 @@ mark that draws a farm's series.
    the believability share, and T, with rows for each file and lanes for the four arms, intervals
    as lines, and the nominal 1% and the pooled 5% of the believability bar as labelled rules.
 4. **Response curves:** T, daylight CRPS, and the believability share against the descriptive grids
-   of m (arm A) and sigma (arm C), on PM30 and C30, with the pre-registered values marked.
+   of m (arm A, PM30 and C30) and sigma (arm C, PM30 only, labelled "on 10 of 30 seeds" and drawn
+   against R0 on the same 10 seeds), with the pre-registered values marked.
 5. **Clip binding:** the distribution of R's q99 over the cap at the peak half-hour of each
    forecast-clear day-ahead farm-day, on PM30 and C30, coloured by whether the farm-day failed the
    believability test.
@@ -484,40 +486,63 @@ fails, the node count rises to 41 and the compute estimate is redone before the 
 run.** It uses two PM30 seeds of refit 1 and one farm, writes to `.claude/scratch/`, and reads no
 observed power from a test month: the R-po identity check compares predicted quantiles only, and
 the scorer is exercised on origins before 2025-11-01 that the refit-1 neural networks trained on,
-which checks the code path and decides nothing. The smoke test also runs the file identity check
-of "The stored forecasts and the rows", which reads forecast quantiles only: it prints, for every
-candidate file, whether the two private q50 values and the plotted q99 peaks match, and the full
-run starts only once one file matches or the report names none. The three guards of the skill are
+which checks the code path and decides nothing. The smoke test could not run the file identity check
+of "The stored forecasts and the rows", because the private query file is absent. The identity
+question was settled outside the run: the maintainer's plotted q50 values match experiment 666's
+stored solar file and its calibrated copy, and do not match experiment 745's files. The values,
+the series, and the dates stay private. The phases script skips the `file_identity` phase in the
+full run with a logged line whenever the query file is absent, and the headline stays on the
+experiment 745 files. The three guards of the skill are
 in the code: a test that every imported attribute exists, a failure record holding the message and
 the traceback, and an exit code that differs from the launcher's GPU-busy refusal.
 
 **The run needs no GPU.** Predict-only covers 90 neural networks each of PM30 and C30 and 9 each of
 IX and 666 (refits 1 to 3), on about 125,000 to 185,000 rows per network and refit. The estimate is
-about 3 seconds of bisection per neural network for R-po and B. Arm C measured 19 seconds per
-20,000 synthetic rows on one core of the workstation, so about 2 to 3 minutes per run of arm C.
-Arm C runs at the pre-registered sigma and at the 3 grid values on PM30 and C30, and at the
-pre-registered sigma on IX and 666: 738 runs, about 25 to 35 CPU-core-hours, run as at most 8
-single-thread workers on cores 8 to 15. **That estimate is above the stop line of 20
-CPU-core-hours**, so the predict-only stage of the arms starts only after the smoke test has
-measured the time per run and the manager has agreed a stop line that covers it, or after the
-descriptive sigma grid is cut. The worker sends the manager a "jobs starting" line with the job
-count, the projected CPU-core-hours, the memory cap, and the cores, and a message at 15
-CPU-core-hours. At 20 the code stops before the next job and the worker asks the manager; a higher
-line that the manager agrees is a one-line change to `CORE_HOURS_STOP`, re-checked like any other
-edit to reviewed code. The per-phase time log records each job's device, start, and end.
+about 3 seconds of bisection per neural network for R-po and B. The smoke test measured 21 seconds
+per 14,700 rows for one run of arm C on one core, so about 228 seconds per run at 155,000 rows.
+Arm C runs at the pre-registered sigma on all 30 seeds of PM30 and of C30 (90 networks each) and on
+all seeds of IX and 666 (9 each): 198 runs. The three descriptive sigma values run on PM30 only,
+on the 10 lowest seed ids, 100 to 109, at 3 refits: 90 runs. The total is 288 runs of arm C, about
+18 CPU-core-hours, run as at most 5 single-thread workers on cores 8 to 15.
 
-**Every phase runs in its own systemd scope capped at 12 GB with no swap, and the expected peak is
-about 10 GB for the predict-only phases and under 4 GB for the others.** Each phase starts only
-when `free -g` shows at least 25 GB available. A predict-only worker scans one farm's inputs at a
-time with only the 22 columns the network reads, so it never holds a whole input file, and holds
-about 185,000 rows by 18 inputs (about 30 MB), the mixture's 9 parameters per row (about 13 MB), and
-arm C's quadrature in chunks of 20,000 rows by 21 nodes by 3 components (about 10 MB per array);
-with PyTorch loaded, one worker peaked at 0.9 GB on synthetic rows, so 8 workers take about 8 to
-10 GB of the 12 GB scope. If the smoke test measures more than 1.4 GB per worker, the run uses 6
-workers. Serving runs after the workers exit, and holds 30 seeds' per-seed tables of one refit,
-about 185,000 rows by 18 columns each, about 1 GB together. A served file's headline rows hold about
+**The descriptive sigma grid was cut to 10 PM30 seeds before any real-data number was seen.** The
+full grid (the 3 values on all 30 seeds of PM30 and of C30, and on IX and 666) would have been 738
+runs, about 47 CPU-core-hours (range 38 to 57) at the measured time per run, more than twice the
+stop line. The cut leaves the nine deciding intervals unchanged, because the headline contrasts use
+only the pre-registered sigma.
+
+**The stop line stays at 20 CPU-core-hours, and the manager approved the cut and kept that line.**
+The worker sends the manager a "jobs starting" line with the job count, the projected
+CPU-core-hours, the memory cap, and the cores, and a message at 15 CPU-core-hours. At 20 the code
+stops before the next job and the worker asks the manager; a higher line that the manager agrees
+is a one-line change to `CORE_HOURS_STOP`, re-checked like any other edit to reviewed code. The
+per-phase time log records each job's device, start, and end.
+
+**Every predict phase runs in its own systemd scope capped at 14 GB with no swap, every other
+phase at 12 GB, and the cap never rises above 14 GB without asking the manager.** The smoke test's
+largest process peaked at 2.06 GB. The full run uses 5 workers (`E775_WORKERS`, default 5, ceiling
+8), so the 5 workers take about 10 GB of the 14 GB scope, and the other phases stay under 4 GB. A
+phase starts only when `free -g` shows at least 25 GB available and the 1-minute load average in
+`/proc/loadavg` is at most 24: the script re-checks every 5 minutes for up to 2 hours, prints one
+line per check, and then refuses to start. A predict-only worker scans one farm's inputs at a time
+with only the 22 columns the network reads, so it never holds a whole input file, and holds about
+185,000 rows by 18 inputs (about 30 MB), the mixture's 9 parameters per row (about 13 MB), and arm
+C's quadrature in chunks of 20,000 rows by 21 nodes by 3 components (about 10 MB per array).
+Serving runs after the workers exit, and holds 30 seeds' per-seed tables of one refit, about
+185,000 rows by 18 columns each, about 1 GB together. A served file's headline rows hold about
 435,000 rows by 11 quantiles in float64, about 40 MB, and the bootstrap's loss frame about 435,000
 rows per arm. Scoring streams one file at a time, and the measured peak goes on the page.
+
+## Limitations and open questions
+
+**The sigma grid uses 10 of the 30 PM30 seeds, so its rows carry more retraining noise than the
+headline.** Each grid row is compared only with R0 served from the same 10 seeds, and the page
+shows the grid as a description of the response shape, never as a test.
+
+**Whether to move the headline to the 666 file is the maintainer's decision.** The maintainer's
+plotted q50 values match experiment 666's stored solar file and its calibrated copy, and the
+headline stays on the 745 files until that decision is made. The plan prints the 666 and 666cal
+rows beside PM30's so that the decision has the numbers.
 
 ## Order of work and reviews
 

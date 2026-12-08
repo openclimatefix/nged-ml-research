@@ -87,6 +87,11 @@ if len({FAILURE_EXIT_CODE, GPU_BUSY_EXIT_CODE, MARKER_EXIT_CODE, BUDGET_EXIT_COD
     msg = "the exit codes must differ"
     raise AssertionError(msg)
 
+WORKERS_DEFAULT: Final[int] = 5
+"""Workers of the full run (`E775_WORKERS` in `e00775_phases.sh`); the ceiling is 8."""
+CAP_PREDICT_GB: Final[int] = 14
+"""The systemd scope cap of the predict phases; 12 GB for the other phases. Never above 14."""
+
 CORE_HOURS_STOP: Final[float] = 20.0
 """The plan's stop line: after this many CPU-core-hours the worker asks the manager."""
 CORE_HOURS_WARN: Final[float] = 15.0
@@ -130,7 +135,29 @@ FILE_NAMES: Final[tuple[str, ...]] = ("PM30", "C30", "IX", "666")
 STORED_ONLY: Final[tuple[str, ...]] = ("666cal", "PMw10")
 """Files with no state files here: `666cal` (R and arm A) and `PMw10` (R only, descriptive)."""
 GRID_FILES: Final[tuple[str, ...]] = ("PM30", "C30")
+"""The files that carry arm A's descriptive margin grid, which costs no neural-network run."""
+SIGMA_GRID_FILES: Final[tuple[str, ...]] = ("PM30",)
+"""The only file that carries arm C's descriptive sigma grid, run on `SIGMA_GRID_SEEDS` only."""
+SIGMA_GRID_SEED_COUNT: Final[int] = 10
+SIGMA_GRID_SEEDS: Final[tuple[int, ...]] = tuple(sorted(e745_paths.SOLAR_SEEDS))[
+    :SIGMA_GRID_SEED_COUNT
+]
+"""The 10 lowest seed ids of PM30, 100 to 109, on which the descriptive sigma grid runs."""
+SIGMA_GRID_NOTE: Final[str] = f"on {SIGMA_GRID_SEED_COUNT} of {len(e745_paths.SOLAR_SEEDS)} seeds"
+"""The label printed or plotted beside every sigma-grid row and its reference."""
+SIGMA_GRID_REFERENCE: Final[str] = "R0s10"
+"""R-po served from `SIGMA_GRID_SEEDS` only: the reference of every sigma-grid row."""
+SIGMA_GRID_ARMS: Final[tuple[str, ...]] = tuple(f"C{s:.2f}" for s in SIGMA_GRID)
 ARMS: Final[tuple[str, ...]] = ("A", "B", "C")
+
+
+def arm_label(arm: str) -> str:
+    """Return the arm's printed name; a sigma-grid arm and its reference carry the seed note."""
+    if arm in SIGMA_GRID_ARMS or arm == SIGMA_GRID_REFERENCE:
+        return f"{arm} ({SIGMA_GRID_NOTE})"
+    return arm
+
+
 ARM_TITLES: Final[dict[str, str]] = {
     "R": "R (stored forecast)",
     "R0": "R0 (predict-only control)",

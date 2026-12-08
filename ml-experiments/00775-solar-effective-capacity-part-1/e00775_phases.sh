@@ -14,9 +14,14 @@
 # above. Each phase appends one line (phase, device, start and end in UTC, seconds, peak resident
 # memory in KB, status) to <data folder>/time_log.csv, a failed phase included, and the predict
 # phases print the CPU-core-hours that `job_log.csv` records. Every Python step runs in its own
-# systemd scope capped at 12 GB with no swap, pinned to the slot's cores 8-15 with one BLAS thread,
-# through `.venv/bin/python` (never `uv run`, which moves its child out of the scope). Before each
-# phase the script waits until `free -g` shows at least 25 GB available. After each phase it prints
+# systemd scope capped at 14 GB (predict phases) or 12 GB (the others) with no swap, never above
+# 14 GB without asking the manager, pinned to the slot's cores 8-15 with one BLAS thread,
+# through `.venv/bin/python` (never `uv run`, which moves its child out of the scope). The full run
+# uses 5 workers (E775_WORKERS, at most 8). Before each phase the script waits until `free -g`
+# shows at least 25 GB available, and refuses to start while the 1-minute load average in
+# /proc/loadavg is above 24: it re-checks every 5 minutes for up to 2 hours, printing one line per
+# check, then exits with code 9. The file_identity phase is skipped, with a logged line, whenever
+# the private identity query file is absent. After each phase it prints
 # the run's CPU-core-hours (the predict jobs' own seconds, plus every other phase's wall seconds
 # times its worker count); at 15 it prints a line to message the manager, and at 20 it stops
 # before the next phase with exit code 8.
@@ -59,7 +64,7 @@ export MLFLOW_DISABLE_AGENT_HINT=1
 export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 export PYTHONPATH="$E666_DIR:$E668_DIR:$E742_DIR:$E745_DIR:$EXP_DIR"
 CORES="8-15"
-WORKERS="${E775_WORKERS:-8}"
+WORKERS="${E775_WORKERS:-5}"
 
 SMOKE=0
 SELECTED=()
@@ -96,11 +101,12 @@ else
     CHARTS=()
 fi
 
-# The manager's slot rule: at most 12 GB per scope and at most 8 workers on cores 8-15.
+# The manager's slot rule: at most 14 GB per predict scope (12 GB for the other phases) and at most
+# 8 workers on cores 8-15. Never raise a cap above 14G without asking the manager.
 CAP_PARAMETERS=12G
 CAP_KNOWN=12G
 CAP_IDENTITY=12G
-CAP_PREDICT=12G
+CAP_PREDICT=14G
 CAP_LOOK=12G
 CAP_SCORE=12G
 CAP_CHARTS=12G
@@ -109,6 +115,9 @@ if ((WORKERS > 8)); then
     exit 3
 fi
 MIN_FREE_GB=25
+MAX_LOAD=24
+LOAD_WAIT_SECONDS=300
+LOAD_WAIT_CHECKS=24
 CORE_HOURS_WARN=15
 CORE_HOURS_STOP=20
 
@@ -150,6 +159,23 @@ wait_for_memory() {
     done
 }
 
+wait_for_load() {
+    # Refuse to start while the 1-minute load average is above MAX_LOAD; re-check every 5 minutes
+    # for up to 2 hours (LOAD_WAIT_CHECKS checks), one printed line per check.
+    local load check
+    for ((check = 1; check <= LOAD_WAIT_CHECKS; check++)); do
+        load="$(awk '{print $1}' /proc/loadavg)"
+        if awk -v l="$load" -v m="$MAX_LOAD" 'BEGIN{exit !(l <= m)}'; then
+            log "e00775_phases.sh: load check $check of $LOAD_WAIT_CHECKS: 1-minute load $load, at most $MAX_LOAD; starting"
+            return 0
+        fi
+        log "e00775_phases.sh: load check $check of $LOAD_WAIT_CHECKS: 1-minute load $load, above $MAX_LOAD; waiting $LOAD_WAIT_SECONDS s"
+        sleep "$LOAD_WAIT_SECONDS"
+    done
+    log "e00775_phases.sh: the 1-minute load stayed above $MAX_LOAD for 2 hours; not starting"
+    exit 9
+}
+
 core_hours() {
     # Predict jobs' own seconds from job_log.csv, plus every other ok phase's wall seconds times
     # the workers it ran (the score phase runs WORKERS, the others one).
@@ -189,6 +215,7 @@ run_phase() {
         exit 5
     fi
     check_core_hours
+    wait_for_load
     wait_for_memory
     local start end peak_file status
     start="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -223,8 +250,9 @@ run_phase() {
 
 run_phase parameters "$CAP_PARAMETERS" e00775_parameters.py "${PARAMETERS[@]}"
 run_phase known_answer "$CAP_KNOWN" e00775_known_answer.py
-if ((SMOKE)) && [[ -z "${E00775_IDENTITY_QUERY:-}" ]]; then
-    log "smoke: no private identity query found; the file_identity phase is skipped"
+IDENTITY_QUERY="${E00775_IDENTITY_QUERY:-$REAL_DATA_DIR/private/identity_query.json}"
+if [[ ! -f "$IDENTITY_QUERY" ]]; then
+    log "file_identity skipped (smoke=$SMOKE): the private identity query file is absent; the question of which stored file the user read was settled outside this run, and the headline stays on the experiment 745 files"
 else
     run_phase file_identity "$CAP_IDENTITY" e00775_file_identity.py
 fi

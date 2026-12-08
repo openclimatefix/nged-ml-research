@@ -69,8 +69,10 @@ REPORT_PATH: Final[Path] = SCORE_DIR / "score_report.txt"
 VERDICT_PATH: Final[Path] = SCORE_DIR / "verdict.json"
 GRID_ARMS: Final[tuple[str, ...]] = (
     *(f"A{m:.2f}" for m in paths.MARGIN_GRID),
-    *(f"C{s:.2f}" for s in paths.SIGMA_GRID),
+    *paths.SIGMA_GRID_ARMS,
+    paths.SIGMA_GRID_REFERENCE,
 )
+"""The descriptive rows. The sigma-grid arms and their reference exist on PM30 only, on 10 seeds."""
 ALL_ARMS: Final[tuple[str, ...]] = ("R", "R0", "A", "B", "C", *GRID_ARMS)
 CLIP_BIND_SHARE: Final[float] = 0.995
 BAR_POOLED: Final[float] = 0.05
@@ -323,13 +325,57 @@ def run_task(task: Task) -> dict[str, object]:
     return result
 
 
+def family_checked(*, tasks: list[Task]) -> list[Task]:
+    """Return the tasks after checking that exactly the nine deciding intervals form the family."""
+    size = sum(t.family for t in tasks)
+    if size != paths.FAMILY_SIZE:
+        msg = f"the family has {size} intervals, not {paths.FAMILY_SIZE}"
+        raise AssertionError(msg)
+    return tasks
+
+
+def sigma_grid_tasks(
+    *, level: float, resamples: int, smoke: bool, arms_by_file: dict[str, list[str]]
+) -> list[Task]:
+    """Return the descriptive sigma-grid intervals: each grid arm minus R0 on the same 10 seeds.
+
+    These tasks are outside the nine-interval family, and they exist on PM30 only.
+    """
+    available = arms_by_file.get("PM30", [])
+    if paths.SIGMA_GRID_REFERENCE not in available:
+        return []
+    return [
+        Task(
+            label=f"{paths.arm_label(arm)} minus {paths.SIGMA_GRID_REFERENCE} {name} PM30",
+            kind="diff",
+            metric=metric,
+            scope=scope,
+            file_a="PM30",
+            arm_a=arm,
+            file_b="PM30",
+            arm_b=paths.SIGMA_GRID_REFERENCE,
+            level=level,
+            resamples=resamples,
+            family=False,
+            smoke=smoke,
+        )
+        for arm in paths.SIGMA_GRID_ARMS
+        if arm in available
+        for name, metric, scope in (
+            ("T", "tail", "clear"),
+            ("CRPS", "crps", "all"),
+            ("q01", "pin01", "all"),
+        )
+    ]
+
+
 def make_tasks(*, resamples: int, smoke: bool, arms_by_file: dict[str, list[str]]) -> list[Task]:
     """Return every interval the report prints, the nine deciding ones first."""
     level = paths.LEVEL
     metrics = (("T", "tail", "clear"), ("CRPS", "crps", "all"), ("q01", "pin01", "all"))
     tasks: list[Task] = []
 
-    def contrast(*, label: str, file: str, arm: str, family: bool) -> None:
+    def contrast(*, label: str, file: str, arm: str, family: bool, reference: str = "R0") -> None:
         tasks.extend(
             Task(
                 label=f"{label} {name} {file}",
@@ -339,7 +385,7 @@ def make_tasks(*, resamples: int, smoke: bool, arms_by_file: dict[str, list[str]
                 file_a=file,
                 arm_a=arm,
                 file_b=file,
-                arm_b="R0",
+                arm_b=reference,
                 level=level,
                 resamples=resamples,
                 family=family,
@@ -387,6 +433,9 @@ def make_tasks(*, resamples: int, smoke: bool, arms_by_file: dict[str, list[str]
         for arm in paths.ARMS:
             if arm in arms_by_file.get(file, []):
                 contrast(label=f"arm {arm}", file=file, arm=arm, family=False)
+    tasks.extend(
+        sigma_grid_tasks(level=level, resamples=resamples, smoke=smoke, arms_by_file=arms_by_file)
+    )
     if "A" in arms_by_file.get("666cal", []):
         tasks.extend(
             Task(
@@ -450,7 +499,7 @@ def make_tasks(*, resamples: int, smoke: bool, arms_by_file: dict[str, list[str]
                             smoke=smoke,
                         )
                     )
-    return tasks
+    return family_checked(tasks=tasks)
 
 
 def verdict_of(*, facts: dict[str, object]) -> dict[str, object]:
@@ -526,7 +575,7 @@ def summary_tables(*, base: pl.DataFrame, frame: pl.DataFrame, labels: dict[int,
     rows = [
         {
             "slice": slice_name,
-            "arm": arm,
+            "arm": paths.arm_label(arm),
             "rows": int(mask.sum()),
             **{c: pooled(frame=frame, mask=mask, arm=arm, column=c) for c in rows_lib.LOSS_COLUMNS},
         }
@@ -534,8 +583,16 @@ def summary_tables(*, base: pl.DataFrame, frame: pl.DataFrame, labels: dict[int,
         if mask.any()
         for arm in arms
     ]
+    note = (
+        f"the sigma-grid arms and {paths.SIGMA_GRID_REFERENCE} are served from "
+        f"{paths.SIGMA_GRID_NOTE} (seeds {paths.SIGMA_GRID_SEEDS[0]} to "
+        f"{paths.SIGMA_GRID_SEEDS[-1]}) and are descriptive; compare each only with "
+        f"{paths.SIGMA_GRID_REFERENCE}, never with the 30-seed rows\n"
+        if paths.SIGMA_GRID_REFERENCE in arms
+        else ""
+    )
     with pl.Config(tbl_rows=2000, tbl_cols=30, float_precision=4):
-        return str(pl.DataFrame(rows))
+        return note + str(pl.DataFrame(rows))
 
 
 def tasks_in_pool(*, tasks: list[Task], workers: int) -> list[dict[str, object]]:
@@ -671,8 +728,9 @@ def full(*, smoke: bool, workers: int, resamples: int) -> None:
                 for k, v in sorted(farms.items(), key=lambda kv: labels[kv[0]])  # ty: ignore[unresolved-attribute]
             )  # ty: ignore[invalid-argument-type, unresolved-attribute]
             out.append(
-                f"{arm}: n {belief.get('n')}, share {belief.get('share')}, gap above 2 points "
-                f"{belief.get('gap2_share')}, clip-binding {belief.get('binding_share')} "
+                f"{paths.arm_label(arm)}: n {belief.get('n')}, share {belief.get('share')}, "
+                f"gap above 2 points {belief.get('gap2_share')}, "
+                f"clip-binding {belief.get('binding_share')} "
                 f"(on failing {belief.get('binding_share_failing')}); by farm: {by_farm}"
             )
         del frame, file_days
