@@ -243,11 +243,11 @@ def build_base(*, reference: pl.DataFrame, smoke: bool) -> tuple[pl.DataFrame, p
         pl.col("time_series_id").cast(pl.Int8), capacity_mw="effective_capacity_mw"
     )
     base = (
-        forecast.select(KEYS, "power_fcst_init_time")
+        forecast.select(*KEYS, "power_fcst_init_time")
         .join(observed, on=["time_series_id", "valid_time"], how="inner")
         .join(capacity, on="time_series_id")
         .join(
-            clim.select(KEYS, **{f"{q}_clim": pl.col(q) for q in paths.QUANTILES}),
+            clim.select(*KEYS, **{f"{q}_clim": pl.col(q) for q in paths.QUANTILES}),
             on=KEYS,
             how="inner",
             validate="1:1",
