@@ -15,7 +15,7 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Final
 
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
 import polars as pl
 from studies.power import scan_power
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

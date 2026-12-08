@@ -20,9 +20,9 @@ PYTHONPATH=<as e00445_fit.py shows> \
 import argparse
 from typing import Final
 
-import e00445_fit as fit  # ty: ignore[unresolved-import]
-import e00445_rows as rows_mod  # ty: ignore[unresolved-import]
-import e00445_score as score  # ty: ignore[unresolved-import]
+import e00445_fit as fit  # ty: ignore[import-not-found]
+import e00445_rows as rows_mod  # ty: ignore[import-not-found]
+import e00445_score as score  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

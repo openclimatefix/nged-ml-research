@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00487_fit as fit  # ty: ignore[unresolved-import]
+import e00487_fit as fit  # ty: ignore[import-not-found]
 import polars as pl
 from plotting import ocf_theme as theme
 
@@ -46,11 +46,11 @@ def main() -> None:
     base = alt.Chart(counted).encode(
         y=alt.Y("label:N", sort=list(SLICES.values()), title=None), yOffset="arm:N", color=colour
     )
-    points = base.mark_point(filled=True, size=45).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=45).encode(  # ty: ignore[missing-attribute]
         x=alt.X("difference:Q", title="CRPS change against R0 (points; below 0 is better)")
     )
-    bars = base.mark_rule().encode(x="low_bonferroni:Q", x2="high_bonferroni:Q")  # ty: ignore[unresolved-attribute]
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=theme.GREY_2).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(x="low_bonferroni:Q", x2="high_bonferroni:Q")  # ty: ignore[missing-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=theme.GREY_2).encode(x="x:Q")  # ty: ignore[missing-attribute]
     alt.layer(zero, bars, points).properties(width=WIDTH, height=260).save(
         FIGURE_DIR / "figure_1_crps_contrasts_against_r0.svg"
     )
@@ -62,7 +62,7 @@ def main() -> None:
         for month, value in json.loads(r["by_month"]).items()
     ]  # fmt: skip
     (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             x=alt.X("month:N", title=None, sort=list(fit.MONTHS)),

@@ -27,10 +27,10 @@ import os
 from dataclasses import dataclass, field
 from typing import Final
 
-import e00397_models as base  # ty: ignore[unresolved-import]
-import e00428_data as data  # ty: ignore[unresolved-import]
+import e00397_models as base  # ty: ignore[import-not-found]
+import e00428_data as data  # ty: ignore[import-not-found]
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 FAMILY: Final = os.environ.get("E00684_FAMILY", "gauss")
 assert FAMILY in {"gauss", "tgauss", "gamma"}, FAMILY
@@ -63,7 +63,7 @@ _orig_parts, _orig_nll, _orig_quantiles = (
 
 def positive_primaries() -> np.ndarray:
     """Return the Primary indices of `POSITIVE_IDS`."""
-    import e00578_common as k578  # ty: ignore[unresolved-import]
+    import e00578_common as k578  # ty: ignore[import-not-found]
 
     sm = k578.sites()
     sel = sm.filter(sm["time_series_id"].is_in(list(POSITIVE_IDS)))
@@ -219,10 +219,10 @@ def install() -> None:
         mixture_parts,
         mixture_quantiles,
     )
-    import e00545_model as m545  # ty: ignore[unresolved-import]
-    import e00560_model as m560  # ty: ignore[unresolved-import]
-    import e00591_model as m591  # ty: ignore[unresolved-import]
-    import e00613_nbmodel as m613  # ty: ignore[unresolved-import]
+    import e00545_model as m545  # ty: ignore[import-not-found]
+    import e00560_model as m560  # ty: ignore[import-not-found]
+    import e00591_model as m591  # ty: ignore[import-not-found]
+    import e00613_nbmodel as m613  # ty: ignore[import-not-found]
 
     for cls in (m545.ModularMdn, m560.LagModularMdn, m591.AuxLagMdn, m613.PermLagMdn):
         if "forward" in cls.__dict__:

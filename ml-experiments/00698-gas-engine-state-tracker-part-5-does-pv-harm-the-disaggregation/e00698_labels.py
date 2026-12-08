@@ -22,7 +22,7 @@ from typing import Final
 
 import numpy as np
 import polars as pl
-from e00697_common import (  # ty: ignore[unresolved-import]
+from e00697_common import (  # ty: ignore[import-not-found]
     Estimate,
     difference_estimate,
     group_within,
@@ -31,7 +31,7 @@ from e00697_common import (  # ty: ignore[unresolved-import]
     share_difference_statistic,
     week_estimate,
 )
-from e00698_common import (  # ty: ignore[unresolved-import]
+from e00698_common import (  # ty: ignore[import-not-found]
     BOOTSTRAP_SEED,
     GHI_MIN,
     LABEL_ONLY_RESAMPLES,

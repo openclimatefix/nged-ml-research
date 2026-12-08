@@ -10,10 +10,10 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00087_regimes as regimes  # ty: ignore[unresolved-import]
-import e00397_prep as base  # ty: ignore[unresolved-import]
-import e00413_models as models  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00087_regimes as regimes  # ty: ignore[import-not-found]
+import e00397_prep as base  # ty: ignore[import-not-found]
+import e00413_models as models  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

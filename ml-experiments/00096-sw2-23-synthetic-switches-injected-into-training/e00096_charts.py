@@ -53,15 +53,15 @@ def _title(*, text: str, lines: list[str]) -> alt.TitleParams:
 def figure_1() -> alt.TopLevelMixin:
     """The planned contrasts."""
     data = pl.read_parquet(RESULTS / "headline.parquet")
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#888").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#888").encode(x="x:Q")  # ty: ignore[missing-attribute]
     base = alt.Chart(data).encode(
         y=alt.Y("contrast:N", sort=None, title=None, axis=alt.Axis(labelLimit=260))
     )
-    bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         x=alt.X("low:Q", title="Change in error (points of capacity; below zero is better)"),
         x2="high:Q",
     )
-    points = base.mark_point(filled=True, size=90, color=ocf.BRAND_ORANGE).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=90, color=ocf.BRAND_ORANGE).encode(  # ty: ignore[missing-attribute]
         x="point:Q"
     )
     return alt.layer(zero, bars, points).properties(
@@ -108,14 +108,14 @@ def figure_2() -> alt.TopLevelMixin:
             "label:N", scale=colours, legend=alt.Legend(orient="top", title="Forecast-time MW")
         ),
     )
-    points = base.mark_point(filled=True, size=80).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=80).encode(  # ty: ignore[missing-attribute]
         y=alt.Y(
             "value:Q",
             scale=alt.Scale(zero=False),
             title="Mean absolute error (points of capacity)",
         )
     )
-    bars = base.mark_rule().encode(y="low:Q", y2="high:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(y="low:Q", y2="high:Q")  # ty: ignore[missing-attribute]
     return alt.layer(bars, points).properties(
         width=PLOT_WIDTH,
         height=260,
@@ -140,7 +140,7 @@ def figure_3() -> alt.TopLevelMixin:
     )
     data = data.with_columns(label=pl.col("mw").replace(MW_LABELS))
     scale = alt.Scale(domain=list(MW_LABELS.values()), range=list(MW_COLOURS.values()))
-    zero = alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(color="#888").encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(color="#888").encode(y="y:Q")  # ty: ignore[missing-attribute]
     base = alt.Chart(data).encode(
         x=alt.X(
             "bin:N",
@@ -153,10 +153,10 @@ def figure_3() -> alt.TopLevelMixin:
             "label:N", scale=scale, legend=alt.Legend(orient="top", title="Forecast-time MW")
         ),
     )
-    points = base.mark_point(filled=True, size=80).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=80).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("point:Q", title="Synthetic-trained minus real-trained error (points of capacity)")
     )
-    bars = base.mark_rule().encode(y="low:Q", y2="high:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(y="low:Q", y2="high:Q")  # ty: ignore[missing-attribute]
     return alt.layer(zero, bars, points).properties(
         width=PLOT_WIDTH,
         height=260,

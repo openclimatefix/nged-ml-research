@@ -271,7 +271,7 @@ def fit_and_diff(
         diffs.append((new - base)[rows])
         blocks.append(data.origin_day[rows] // BLOCK_DAYS)
         masks.append((data, rows, coef, shift, base, new))
-    return {"diff": np.concatenate(diffs), "block": np.concatenate(blocks), "detail": masks}  # ty: ignore[invalid-return-type]
+    return {"diff": np.concatenate(diffs), "block": np.concatenate(blocks), "detail": masks}  # ty: ignore[invalid-explicit-return]
 
 
 def block_interval(

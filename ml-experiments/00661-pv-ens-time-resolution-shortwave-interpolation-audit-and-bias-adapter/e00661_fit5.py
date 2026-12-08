@@ -19,17 +19,17 @@ import time
 from pathlib import Path
 from typing import Final
 
-import e00418_prep as p418  # ty: ignore[unresolved-import]
-import e00554_model as m  # ty: ignore[unresolved-import]
-import e00634_fit as f634  # ty: ignore[unresolved-import]
-import e00639_common as k  # ty: ignore[unresolved-import]
-import e00639_data as d  # ty: ignore[unresolved-import]
-import e00639_fit as f639  # ty: ignore[unresolved-import]
-import e00639_net as net  # ty: ignore[unresolved-import]
+import e00418_prep as p418  # ty: ignore[import-not-found]
+import e00554_model as m  # ty: ignore[import-not-found]
+import e00634_fit as f634  # ty: ignore[import-not-found]
+import e00639_common as k  # ty: ignore[import-not-found]
+import e00639_data as d  # ty: ignore[import-not-found]
+import e00639_fit as f639  # ty: ignore[import-not-found]
+import e00639_net as net  # ty: ignore[import-not-found]
 import e00661_degrade as g
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
-from e00510_common import PRETRAIN_LR  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
+from e00510_common import PRETRAIN_LR  # ty: ignore[import-not-found]
 
 WORK5: Final[Path] = g.WORK / "step5"
 

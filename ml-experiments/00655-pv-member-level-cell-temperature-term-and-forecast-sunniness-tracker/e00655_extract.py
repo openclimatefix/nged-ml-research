@@ -40,8 +40,8 @@ def run_path(*, run: datetime) -> Path:
 
 
 def _targets() -> pl.DataFrame:
-    import e00397_prep as prep  # ty: ignore[unresolved-import]
-    import e00634_common as k634  # ty: ignore[unresolved-import]
+    import e00397_prep as prep  # ty: ignore[import-not-found]
+    import e00634_common as k634  # ty: ignore[import-not-found]
 
     six = list(k634.six_indices().values())
     return (
@@ -53,7 +53,7 @@ def _targets() -> pl.DataFrame:
 
 def extract_one(run: datetime) -> str:
     """Write one run's file if absent."""
-    import e00048_build_frames as build  # ty: ignore[unresolved-import]
+    import e00048_build_frames as build  # ty: ignore[import-not-found]
 
     target = run_path(run=run)
     if target.exists():
@@ -95,7 +95,7 @@ def runs(*, first: datetime, last: datetime) -> list[datetime]:
 
 def check() -> None:
     """Compare three extracted runs' member means with the cached summaries (exact to float32)."""
-    import e00397_prep as prep  # ty: ignore[unresolved-import]
+    import e00397_prep as prep  # ty: ignore[import-not-found]
 
     targets = _targets()
     for day in ("2024-06-15", "2025-03-10", "2026-02-01"):

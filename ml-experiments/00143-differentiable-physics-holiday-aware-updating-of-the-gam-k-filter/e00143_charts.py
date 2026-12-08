@@ -80,16 +80,16 @@ def forest(*, results: dict) -> alt.Chart:
             legend=alt.Legend(orient="top", title=None, labelLimit=300),
         ),
     )
-    bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "lower:Q",
             title="Quantile score difference (points; more negative favours the first arm)",
         ),
         x2="upper:Q",
     )
-    dots = base.mark_point(filled=True, size=60, aria=False).encode(x="estimate:Q")  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=60, aria=False).encode(x="estimate:Q")  # ty: ignore[missing-attribute]
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="grey", strokeDash=[4, 3])
         .encode(x="x:Q")
     )
@@ -136,7 +136,7 @@ def christmas(*, daily: pl.DataFrame) -> alt.Chart:
             )
     frame = pl.concat(pieces)
     lines = (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_line(point=True, aria=False)
         .encode(
             x=alt.X(
@@ -169,7 +169,7 @@ def christmas(*, daily: pl.DataFrame) -> alt.Chart:
                 ],
             )
         )
-        .configure_view(stroke=None)
+        .configure_view(stroke=None)  # ty: ignore[invalid-explicit-return]
     )
 
 
@@ -199,7 +199,7 @@ def clusters(*, results: dict) -> alt.LayerChart:
     frame = pl.DataFrame(rows)
     order = frame.sort("order")["cluster"].unique(maintain_order=True).to_list()
     chart = (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=70, aria=False)
         .encode(
             y=alt.Y("cluster:N", sort=order, title=None),
@@ -231,11 +231,11 @@ def clusters(*, results: dict) -> alt.LayerChart:
         )
     )
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="grey", strokeDash=[4, 3])
         .encode(x="x:Q")
     )
-    return alt.layer(zero, chart).configure_view(stroke=None)
+    return alt.layer(zero, chart).configure_view(stroke=None)  # ty: ignore[invalid-explicit-return]
 
 
 def main() -> None:

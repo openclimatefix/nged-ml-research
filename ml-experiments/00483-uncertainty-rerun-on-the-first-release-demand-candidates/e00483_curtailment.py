@@ -14,13 +14,13 @@ systemd-run --user --scope -p MemoryMax=16G -p OOMPolicy=continue \
 
 from typing import Final
 
-import e00448_refs as base  # ty: ignore[unresolved-import]
-import e00449_curtailment as c449  # ty: ignore[unresolved-import]
-import e00470_build as build470  # ty: ignore[unresolved-import]
-import e00470_curtailment as c470  # ty: ignore[unresolved-import]
-import e00483_tails as tails  # ty: ignore[unresolved-import]
+import e00448_refs as base  # ty: ignore[import-not-found]
+import e00449_curtailment as c449  # ty: ignore[import-not-found]
+import e00470_build as build470  # ty: ignore[import-not-found]
+import e00470_curtailment as c470  # ty: ignore[import-not-found]
+import e00483_tails as tails  # ty: ignore[import-not-found]
 import polars as pl
-from e00435_tailcore import widen  # ty: ignore[unresolved-import]
+from e00435_tailcore import widen  # ty: ignore[import-not-found]
 
 VARIANTS: Final[tuple[str, ...]] = ("raw", "w1.15", "P")
 ARMS: Final[tuple[str, ...]] = tuple(

@@ -16,7 +16,7 @@ Usage: python e00693_headreport.py
 from datetime import UTC, datetime
 from typing import Final
 
-import e00578_common as k578  # ty: ignore[unresolved-import]
+import e00578_common as k578  # ty: ignore[import-not-found]
 import e00693_headdata as hd
 import e00693_real as real693
 import numpy as np

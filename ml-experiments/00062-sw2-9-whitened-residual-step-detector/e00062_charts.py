@@ -64,13 +64,13 @@ def figure_difference(*, data: pl.DataFrame) -> alt.TopLevelMixin:
     orange = alt.Chart(pl.DataFrame({"x": [SUPPORT_AT_LEAST]})).mark_rule(
         color=ocf.BRAND_ORANGE, strokeDash=[4, 3]
     )
-    rules = grey.encode(x="x:Q") + orange.encode(x="x:Q")  # ty: ignore[unresolved-attribute]
-    bars = base.mark_rule(color=ocf.DATA_BLUE, strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    rules = grey.encode(x="x:Q") + orange.encode(x="x:Q")  # ty: ignore[missing-attribute]
+    bars = base.mark_rule(color=ocf.DATA_BLUE, strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         x=alt.X("low:Q", title="Change in MW-weighted recall (W0 minus D0M; larger is better)"),
         x2="high:Q",
         y=y,
     )
-    dots = base.mark_point(color=ocf.DATA_BLUE, filled=True, size=70).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(color=ocf.DATA_BLUE, filled=True, size=70).encode(  # ty: ignore[missing-attribute]
         x="point:Q", y=y
     )
     return (rules + bars + dots).properties(
@@ -109,7 +109,7 @@ def figure_absolute(*, data: pl.DataFrame) -> alt.TopLevelMixin:
         yOffset="detector:N",
     )
     bars = base.mark_bar()
-    text = base.mark_text(align="left", dx=4, fontSize=10).encode(  # ty: ignore[unresolved-attribute]
+    text = base.mark_text(align="left", dx=4, fontSize=10).encode(  # ty: ignore[missing-attribute]
         text=alt.Text("recall:Q", format=".2f")
     )
     return (bars + text).properties(
@@ -158,7 +158,7 @@ def figure_by_step(*, data: pl.DataFrame) -> alt.TopLevelMixin:
         ),
         xOffset="detector:N",
     )
-    return base.mark_bar().properties(  # ty: ignore[unresolved-attribute]
+    return base.mark_bar().properties(  # ty: ignore[missing-attribute]
         width=WIDTH,
         height=220,
         title=_title(

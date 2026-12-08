@@ -12,8 +12,8 @@ Usage: python e00651_score.py --bank M|S|X [--arms ...] [--months ...] [--seeds 
 import argparse
 from pathlib import Path
 
-import e00597_common as k597  # ty: ignore[unresolved-import]
-import e00613_nbscore as nbs  # ty: ignore[unresolved-import]
+import e00597_common as k597  # ty: ignore[import-not-found]
+import e00613_nbscore as nbs  # ty: ignore[import-not-found]
 import numpy as np
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 

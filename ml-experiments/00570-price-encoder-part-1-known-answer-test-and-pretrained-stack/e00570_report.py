@@ -137,22 +137,22 @@ def main():
         base = alt.Chart(p).encode(
             y=alt.Y("arm:N", sort=list(LABEL.values()), title=None, axis=alt.Axis(labelLimit=420))
         )
-        bar = base.mark_rule(color=theme.DATA_BLUE, strokeWidth=3).encode(  # ty: ignore[unresolved-attribute]
+        bar = base.mark_rule(color=theme.DATA_BLUE, strokeWidth=3).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "low_month:Q",
                 title="Arm minus comparison (CRPS points of capacity; negative = better than comparison)",
                 scale=alt.Scale(domain=[-0.5, 1.0]),
             ),
             x2="high_month:Q",
-        )  # ty: ignore[unresolved-attribute]
-        dot = base.mark_point(color=theme.BRAND_ORANGE, filled=True, size=60, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
+        dot = base.mark_point(color=theme.BRAND_ORANGE, filled=True, size=60, aria=False).encode(  # ty: ignore[missing-attribute]
             x="difference:Q"
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         zero = (
-            alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas())  # ty: ignore[missing-attribute]
             .mark_rule(color="black")
             .encode(x="x:Q")
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         panels.append(
             alt.layer(zero, bar, dot).properties(
                 width=380, height=170, title=alt.TitleParams(g, anchor="start")
@@ -194,7 +194,7 @@ def main():
         .to_pandas()
     )
     ch2 = (
-        alt.Chart(kk)  # ty: ignore[unresolved-attribute]
+        alt.Chart(kk)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=70, aria=False)
         .encode(
             x=alt.X(

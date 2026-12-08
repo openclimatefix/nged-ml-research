@@ -49,14 +49,14 @@ def _dots(
 ) -> alt.Chart:
     base = alt.Chart(table)
     y = alt.Y("label:N", sort=order, title=None, axis=alt.Axis(labelLimit=330))
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#888888").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
-    layers = base.mark_rule(size=2).encode(  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#888888").encode(x="x:Q")  # ty: ignore[missing-attribute]
+    layers = base.mark_rule(size=2).encode(  # ty: ignore[missing-attribute]
         x=alt.X(f"{lo}:Q", title=title),
         x2=f"{hi}:Q",
         y=y,
         color=_colour(),
         yOffset="fold_label:N",
-    ) + base.mark_point(filled=True, size=55).encode(  # ty: ignore[unresolved-attribute]
+    ) + base.mark_point(filled=True, size=55).encode(  # ty: ignore[missing-attribute]
         x=f"{x}:Q", y=y, color=_colour(), yOffset="fold_label:N"
     )
     return (layers + zero if x == "percent_change" else layers).properties(
@@ -150,11 +150,11 @@ def per_farm() -> None:
             )
         )
     table = pl.concat(rows)
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#888888").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#888888").encode(x="x:Q")  # ty: ignore[missing-attribute]
     chart = (
         alt.Chart(table)
         .mark_point(filled=True, size=70)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "percent_change:Q",
                 title="Change in quantile score from adding UKV columns (%; negative is better)",

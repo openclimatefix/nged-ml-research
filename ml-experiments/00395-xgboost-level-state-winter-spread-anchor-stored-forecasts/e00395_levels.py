@@ -14,8 +14,8 @@ on the dense half-hourly grid of `e00087_common`. Nothing here fits an XGBoost m
 
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00377_filters as filters  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00377_filters as filters  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from scipy.signal import lfilter

@@ -15,8 +15,8 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
-from e00695_common import READING_DELAY  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
+from e00695_common import READING_DELAY  # ty: ignore[import-not-found]
 from e00696_common import N_STATE, Arm
 from e00696_probe import probe_model
 from e00696_state import hide_half_of_origin_days, rows_state
@@ -125,7 +125,7 @@ class StateHooks:
 
     def check_liveness(self, *, model: torch.nn.Module) -> dict:
         """Return the largest first-layer `mixer_pre` weight on each state column; assert it is live."""
-        weight = model.mixer_pre[0].weight.detach()[:, -N_STATE:]  # ty: ignore[not-subscriptable, unresolved-attribute]
+        weight = model.mixer_pre[0].weight.detach()[:, -N_STATE:]  # ty: ignore[not-subscriptable, missing-attribute, missing-union-attribute]
         largest = weight.abs().amax(dim=0).cpu().tolist()
         live = all(v > 0.0 for v in largest[: N_STATE - 1])
         if self.spec.kind == "zero":

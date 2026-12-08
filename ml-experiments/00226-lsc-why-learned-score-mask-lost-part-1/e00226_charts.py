@@ -68,7 +68,7 @@ def _intervals(
     height: int,
 ) -> alt.TopLevelMixin:
     return alt.layer(
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_rule(strokeWidth=2)
         .encode(
             x=alt.X("low:Q", title=x_title, scale=alt.Scale(domain=domain)),
@@ -93,15 +93,15 @@ def _intervals(
                 ),
             ),
         ),
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=70)
         .encode(x="mean:Q", y=alt.Y("row:N", sort=None), color=alt.Color("arm:N", legend=None)),
         alt.Chart(pl.DataFrame({"v": [0.0]}))
         .mark_rule(strokeDash=[4, 3], color="#888")
-        .encode(x="v:Q"),  # ty: ignore[unresolved-attribute]
+        .encode(x="v:Q"),  # ty: ignore[missing-attribute]
         alt.Chart(pl.DataFrame({"v": limits}))
         .mark_rule(strokeDash=[2, 2], color="#444")
-        .encode(x="v:Q"),  # ty: ignore[unresolved-attribute]
+        .encode(x="v:Q"),  # ty: ignore[missing-attribute]
     ).properties(width=WIDTH, height=height, title=title)
 
 
@@ -165,7 +165,7 @@ def main() -> None:
     dec = pl.DataFrame(extra["decomposition"]).with_columns(
         label=pl.col("site") + " " + pl.col("card").str.slice(0, 4)
     )
-    alt.Chart(dec).mark_bar(color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+    alt.Chart(dec).mark_bar(color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "gap_R_minus_pair:Q",
             title="Contribution to the gap, learned-score mask minus pair-alarm mask (points)",
@@ -238,7 +238,7 @@ def _mask_figure() -> None:
             alt.layer(
                 alt.Chart(td.filter(pl.col("label") == label))
                 .mark_rect(color="#d9d9d9", clip=True)
-                .encode(  # ty: ignore[unresolved-attribute]
+                .encode(  # ty: ignore[missing-attribute]
                     x=alt.X(
                         "start:Q",
                         title="Hours since the logged onset",
@@ -248,7 +248,7 @@ def _mask_figure() -> None:
                 ),
                 alt.Chart(bd.filter(pl.col("label") == label))
                 .mark_bar(height=7, clip=True)
-                .encode(  # ty: ignore[unresolved-attribute]
+                .encode(  # ty: ignore[missing-attribute]
                     x="start:Q",
                     x2="end:Q",
                     y=alt.Y("source:N", title=None, sort=list(names.values())),
@@ -256,7 +256,7 @@ def _mask_figure() -> None:
                 ),
                 alt.Chart(md.filter(pl.col("label") == label))
                 .mark_tick(color="#000", thickness=2, size=9, clip=True)
-                .encode(  # ty: ignore[unresolved-attribute]
+                .encode(  # ty: ignore[missing-attribute]
                     x="known:Q", y=alt.Y("source:N", sort=list(names.values()))
                 ),
             ).properties(
@@ -268,7 +268,7 @@ def _mask_figure() -> None:
             text="The learned score marks late or not at all where the pair alarm marks at once",
             line="Grey: the logged interval. Bars: hours the mask covers (from the alarm's step stamp to its estimated end), from 72 hours before the logged onset to 144 hours after the logged end. Black tick: when the alarm is known.",
         )
-    ).resolve_scale(color="shared").save(OUT_DIR / "figure_4_masks_against_logged_interval.svg")
+    ).resolve_scale(color="shared").save(OUT_DIR / "figure_4_masks_against_logged_interval.svg")  # ty: ignore[missing-attribute]
 
 
 if __name__ == "__main__":

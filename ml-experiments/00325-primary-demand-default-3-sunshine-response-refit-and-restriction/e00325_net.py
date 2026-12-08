@@ -17,17 +17,17 @@ import os
 import time
 from pathlib import Path
 
-import e00201_base as base201  # ty: ignore[unresolved-import]
-import e00201_common as c201  # ty: ignore[unresolved-import]
-import e00201_data as data201  # ty: ignore[unresolved-import]
-import e00201_features as features201  # ty: ignore[unresolved-import]
-import e00201_join as join201  # ty: ignore[unresolved-import]
-import e00201_nn as nn201  # ty: ignore[unresolved-import]
+import e00201_base as base201  # ty: ignore[import-not-found]
+import e00201_common as c201  # ty: ignore[import-not-found]
+import e00201_data as data201  # ty: ignore[import-not-found]
+import e00201_features as features201  # ty: ignore[import-not-found]
+import e00201_join as join201  # ty: ignore[import-not-found]
+import e00201_nn as nn201  # ty: ignore[import-not-found]
 import e00325_common as common
 import e00325_variant as variant_module
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 SEEDS = (0, 1, 2)
 ARM = 2

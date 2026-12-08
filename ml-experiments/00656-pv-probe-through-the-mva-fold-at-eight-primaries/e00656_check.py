@@ -3,9 +3,9 @@
 
 import sys
 
-import e00428_data as data  # ty: ignore[unresolved-import]
-import e00448_run as r448  # ty: ignore[unresolved-import]
-import e00510_common as c  # ty: ignore[unresolved-import]
+import e00428_data as data  # ty: ignore[import-not-found]
+import e00448_run as r448  # ty: ignore[import-not-found]
+import e00510_common as c  # ty: ignore[import-not-found]
 import e00656_common as k
 import numpy as np
 

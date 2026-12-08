@@ -55,20 +55,20 @@ def figure_1(*, scores: dict) -> None:
         color=alt.Color("rows:N", title=None, scale=alt.Scale(range=[ocf.BRAND_ORANGE, ocf.DATA_BLUE])),
     )  # fmt: skip
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 3], color="#333333")
         .encode(x="x:Q")
     )
     chart = (
         zero
-        + base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+        + base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "low:Q",
                 title="Quantile score minus the control's (points of capacity; negative is better)",
             ),
             x2="high:Q",
         )
-        + base.mark_point(filled=True, size=45, aria=False).encode(x="point:Q")  # ty: ignore[unresolved-attribute]
+        + base.mark_point(filled=True, size=45, aria=False).encode(x="point:Q")  # ty: ignore[missing-attribute]
     ).properties(
         width=WIDTH,
         height=230,
@@ -97,7 +97,7 @@ def figure_2(*, scores: dict) -> None:
         for arm in arms
     ]
     chart = (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_bar(aria=False)
         .encode(
             y=alt.Y("slice:N", title=None, sort=[label for _, label in slices]),
@@ -125,19 +125,19 @@ def figure_3(*, placebo: dict) -> None:
     ]  # fmt: skip
     base = alt.Chart(pl.DataFrame(rows)).encode(y=alt.Y("site:N", title=None))
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 3], color="#333333")
         .encode(x="x:Q")
     )
     limit = (
-        alt.Chart(pl.DataFrame({"x": [3.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [3.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[2, 2], color=ocf.BRAND_ORANGE)
         .encode(x="x:Q")
     )
     chart = (
         zero + limit
-        + base.mark_rule(strokeWidth=2, color=ocf.DATA_BLUE).encode(x=alt.X("low:Q", title="Change in quantile score (% of the control's; negative is better)"), x2="high:Q")  # ty: ignore[unresolved-attribute]
-        + base.mark_point(filled=True, size=45, color=ocf.DATA_BLUE, aria=False).encode(x="point:Q")  # ty: ignore[unresolved-attribute]
+        + base.mark_rule(strokeWidth=2, color=ocf.DATA_BLUE).encode(x=alt.X("low:Q", title="Change in quantile score (% of the control's; negative is better)"), x2="high:Q")  # ty: ignore[missing-attribute]
+        + base.mark_point(filled=True, size=45, color=ocf.DATA_BLUE, aria=False).encode(x="point:Q")  # ty: ignore[missing-attribute]
     ).properties(
         width=WIDTH,
         height=110,
@@ -157,7 +157,7 @@ def figure_4(*, weather: dict) -> None:
         for term, value in terms.items()
     ]
     chart = (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_bar(aria=False)
         .encode(
             y=alt.Y("term:N", title=None, sort=list(next(iter(weather.values())))),
@@ -194,7 +194,7 @@ def figure_5() -> None:
         index="day", on=["actual", "ctl__q50", "seg_mid__q50"], variable_name="series", value_name="points",
     ).with_columns(pl.col("series").replace({"actual": "Reading", "ctl__q50": "Control median", "seg_mid__q50": "Segment term median"}))  # fmt: skip
     chart = (
-        alt.Chart(long)  # ty: ignore[unresolved-attribute]
+        alt.Chart(long)  # ty: ignore[missing-attribute]
         .mark_line(clip=True, aria=False)
         .encode(
             x=alt.X("day:Q", title="Day of the 14-day window", axis=alt.Axis(values=[1, 4, 7, 10, 14])),

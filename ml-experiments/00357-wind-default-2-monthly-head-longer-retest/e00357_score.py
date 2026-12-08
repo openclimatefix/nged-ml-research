@@ -26,8 +26,8 @@ from typing import Any, Final
 for _name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
     os.environ.setdefault(_name, "1")
 
-import e00356_heads as h356  # noqa: E402  # isort: skip  # ty: ignore[unresolved-import]
-import e00356_score as s356  # noqa: E402  # isort: skip  # ty: ignore[unresolved-import]
+import e00356_heads as h356  # noqa: E402  # isort: skip  # ty: ignore[import-not-found]
+import e00356_score as s356  # noqa: E402  # isort: skip  # ty: ignore[import-not-found]
 import e00357_common as common  # noqa: E402
 import e00357_heads as heads  # noqa: E402
 import numpy as np  # noqa: E402

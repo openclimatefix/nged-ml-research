@@ -6,7 +6,7 @@ Run `npx svgo@4 --multipass --precision=1 --final-newline` on them after.
 
 from pathlib import Path
 
-import e00687_report as r687  # ty: ignore[unresolved-import]
+import e00687_report as r687  # ty: ignore[import-not-found]
 import e00691_score as s
 import matplotlib as mpl
 import numpy as np

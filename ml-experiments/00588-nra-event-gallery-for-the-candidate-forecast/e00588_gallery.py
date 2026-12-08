@@ -15,13 +15,13 @@ from pathlib import Path
 from typing import Any
 
 import altair as alt
-import e00582_score as sc  # ty: ignore[unresolved-import]
-import e00583_common as c  # ty: ignore[unresolved-import]
-import e00583_figures as f3  # ty: ignore[unresolved-import]
-import e00583_score as s3  # ty: ignore[unresolved-import]
-import e00584_figures as fig4  # ty: ignore[unresolved-import]
-import e00584_score as sc4  # ty: ignore[unresolved-import]
-import e00588_clean_panels as cp  # ty: ignore[unresolved-import]
+import e00582_score as sc  # ty: ignore[import-not-found]
+import e00583_common as c  # ty: ignore[import-not-found]
+import e00583_figures as f3  # ty: ignore[import-not-found]
+import e00583_score as s3  # ty: ignore[import-not-found]
+import e00584_figures as fig4  # ty: ignore[import-not-found]
+import e00584_score as sc4  # ty: ignore[import-not-found]
+import e00588_clean_panels as cp  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from plotting import ocf_theme as theme
@@ -353,7 +353,7 @@ def summaries(*, tables):
     cols = {"C0": GREY, "C1": theme.DATA_PURPLE, "C2": ORANGE}
     for metric, ttl, fn in (("cover90", "Share of the NRA inside q05-q95 (nominal 0.90)", "summary_coverage_by_phase.svg"),
                             ("width90", "Mean q05-q95 band width (fraction of capacity)", "summary_width_by_phase.svg")):  # fmt: skip
-        alt.Chart(b).mark_bar(aria=False).encode(  # ty: ignore[unresolved-attribute]
+        alt.Chart(b).mark_bar(aria=False).encode(  # ty: ignore[missing-attribute]
             x=alt.X("phase:N", sort=phases, title=None, axis=alt.Axis(labelAngle=0)),
             xOffset=alt.XOffset("arm:N"),
             y=alt.Y(f"{metric}:Q", title=ttl),
@@ -361,14 +361,14 @@ def summaries(*, tables):
         ).properties(width=W, height=180, title=alt.TitleParams([f"Injected events of 15 and 30 days, both groups, 24-120 h: {ttl}", "Phases are by valid time relative to the event; 'after0-7' is the 7 days after the end."], fontSize=11, anchor="start")).save(str(DOCS / fn))  # fmt: skip
     pd = pl.DataFrame(tables["gate_timeline"])
     if pd.height:
-        alt.Chart(pd).mark_rect(aria=False).encode(  # ty: ignore[unresolved-attribute]
+        alt.Chart(pd).mark_rect(aria=False).encode(  # ty: ignore[missing-attribute]
             x=alt.X("day:Q", title="Days since the event began"), x2="day2:Q",
             y=alt.Y("event:N", title=None, sort=None),
             color=alt.Color("state:N", scale=alt.Scale(domain=["gate on", "held 7 days"], range=[ORANGE, SKY]), legend=alt.Legend(title="Origin day", orient="top")),
         ).properties(width=W, height=20 * pd["event"].n_unique() + 30, title=alt.TitleParams(["Gate state on each origin day around every plotted real event", "Blank: the gate is off. Orange: gate on. Sky blue: held for 7 days after the gate released. C2's band is the wider union band on orange and blue days."], fontSize=11, anchor="start")).save(str(DOCS / "summary_gate_timeline.svg"))  # fmt: skip
     wd = pl.DataFrame(tables["width_over_time"])
     if wd.height:
-        alt.Chart(wd).mark_line(aria=False).encode(  # ty: ignore[unresolved-attribute]
+        alt.Chart(wd).mark_line(aria=False).encode(  # ty: ignore[missing-attribute]
             x=alt.X("day:Q", title="Days since the load-shift began"),
             y=alt.Y("width:Q", title="Width (% of capacity)"),
             color=alt.Color(

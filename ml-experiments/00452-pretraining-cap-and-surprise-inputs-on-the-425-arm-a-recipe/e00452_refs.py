@@ -14,11 +14,11 @@ uv run --no-sync python ml-experiments/00452-*/e00452_refs.py --months 2025-12 -
 ```
 """
 
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00397_score as s397  # ty: ignore[unresolved-import]
-import e00425_score as s425  # ty: ignore[unresolved-import]
-import e00448_refs as base  # ty: ignore[unresolved-import]
-import e00452_run as run  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00397_score as s397  # ty: ignore[import-not-found]
+import e00425_score as s425  # ty: ignore[import-not-found]
+import e00448_refs as base  # ty: ignore[import-not-found]
+import e00452_run as run  # ty: ignore[import-not-found]
 import polars as pl
 
 ARMS = ("S1", "PT1", "PT1-avg5", "AS1L", "AS1L-avg5", "AL", "AL-avg5")

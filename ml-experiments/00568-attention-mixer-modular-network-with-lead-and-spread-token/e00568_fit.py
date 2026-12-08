@@ -41,17 +41,17 @@ parser.add_argument("--seeds", nargs="+", type=int, default=[0, 1])
 ARGS = parser.parse_args(_argv[1:])
 sys.argv = [_argv[0], "fit", "--arm", "A1"]  # experiment 559 parses its own arguments at import
 
-import e00428_data as data  # ty: ignore[unresolved-import]
-import e00448_run as r448  # ty: ignore[unresolved-import]
-import e00510_common as c  # ty: ignore[unresolved-import]
-import e00511_common as k  # ty: ignore[unresolved-import]
-import e00511_fit as f511  # ty: ignore[unresolved-import]
-import e00559_fit as f559  # ty: ignore[unresolved-import]
+import e00428_data as data  # ty: ignore[import-not-found]
+import e00448_run as r448  # ty: ignore[import-not-found]
+import e00510_common as c  # ty: ignore[import-not-found]
+import e00511_common as k  # ty: ignore[import-not-found]
+import e00511_fit as f511  # ty: ignore[import-not-found]
+import e00559_fit as f559  # ty: ignore[import-not-found]
 import e00568_model as model_lib
 import e00568_spread as spread_lib
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 sys.argv = _argv
@@ -154,8 +154,8 @@ def fresh_mixer(*, model: torch.nn.Module) -> None:
     """Give the model's fine-tuning mixer a seed-12345 initialisation (experiment 554's recipe)."""
     with torch.random.fork_rng(devices=[]):
         torch.manual_seed(FRESH_SEED)
-        fresh = model.make_mixer_ft()  # ty: ignore[call-non-callable]
-    model.mixer_ft.load_state_dict(fresh.state_dict())  # ty: ignore[unresolved-attribute]
+        fresh = model.make_mixer_ft()  # ty: ignore[not-callable]
+    model.mixer_ft.load_state_dict(fresh.state_dict())  # ty: ignore[missing-attribute, missing-union-attribute]
 
 
 def load_pretrained_fresh(*, model: torch.nn.Module, path: Path) -> None:
@@ -490,7 +490,7 @@ def attention(*, device: str) -> None:
                 model = new_net(arm=arm, n_primaries=cell.n_primaries).to(device)
                 model.load_state_dict(torch.load(path, map_location=device))
                 model.eval()
-                model.mixer_ft.record = True  # ty: ignore[unresolved-attribute]  # ty: ignore[invalid-assignment]
+                model.mixer_ft.record = True  # ty: ignore[missing-attribute]  # ty: ignore[invalid-assignment]
                 res = {}
                 for name, a, b in LEAD_BANDS:
                     sel = np.nonzero((lead_h >= a) & (lead_h < b))[0][::20]
@@ -502,12 +502,12 @@ def attention(*, device: str) -> None:
                         p = torch.from_numpy(test.primary[i]).to(device)
                         with torch.no_grad():
                             model(x, p)
-                        acc.append(model.mixer_ft.last_weights.mean(0).cpu().numpy() * len(i))  # ty: ignore[unresolved-attribute]  # ty: ignore[call-non-callable]
+                        acc.append(model.mixer_ft.last_weights.mean(0).cpu().numpy() * len(i))  # ty: ignore[missing-attribute]  # ty: ignore[not-callable, missing-union-attribute]
                     res[name] = (np.sum(acc, axis=0) / max(1, len(sel))).tolist() if acc else None
                 out.parent.mkdir(parents=True, exist_ok=True)
                 out.write_text(
-                    json.dumps({"tokens": list(model.mixer_ft.kinds), "by_band": res}, indent=1)  # ty: ignore[invalid-argument-type,unresolved-attribute]
-                )  # ty: ignore[unresolved-attribute]
+                    json.dumps({"tokens": list(model.mixer_ft.kinds), "by_band": res}, indent=1)  # ty: ignore[invalid-argument-type,missing-attribute, missing-union-attribute]
+                )  # ty: ignore[missing-attribute]
                 print("attention", tag, month, seed, flush=True)
         del cell
         torch.cuda.empty_cache()

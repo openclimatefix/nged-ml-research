@@ -42,17 +42,17 @@ def main() -> None:  # noqa: D103
         y=alt.Y("label:N", sort=order, title=None, axis=alt.Axis(labelLimit=260))
     )
     fig1 = (
-        base.mark_rule(color=ocf.DATA_BLUE, strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule(color=ocf.DATA_BLUE, strokeWidth=2).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "lo:Q",
                 title="Drop days minus matched ordinary days (percentage points; 0 = no difference)",
             ),
             x2="hi:Q",
         )
-        + base.mark_point(color=ocf.DATA_BLUE, filled=True, size=90).encode(x="diff_points:Q")  # ty: ignore[unresolved-attribute]
+        + base.mark_point(color=ocf.DATA_BLUE, filled=True, size=90).encode(x="diff_points:Q")  # ty: ignore[missing-attribute]
         + alt.Chart(pl.DataFrame({"x": [0.0]}))
         .mark_rule(color=ocf.BRAND_ORANGE, strokeDash=[4, 3])
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     ).properties(
         width=WIDTH - 200,
         height=200,
@@ -74,7 +74,7 @@ def main() -> None:  # noqa: D103
         kind=pl.col("kind").replace({"control": "Injected 2.8 MW blocks", "drop": "D8's 28 drops"})
     )
     fig2 = (
-        alt.Chart(flat)  # ty: ignore[unresolved-attribute]
+        alt.Chart(flat)  # ty: ignore[missing-attribute]
         .mark_bar(opacity=0.75)
         .encode(
             x=alt.X(
@@ -129,7 +129,7 @@ def main() -> None:  # noqa: D103
     bars = (
         alt.Chart(fifths)
         .mark_bar(color=ocf.DATA_BLUE, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "fifth:O",
                 title="Fifth of the 7-day mean spark spread (1 = lowest)",
@@ -161,7 +161,7 @@ def main() -> None:  # noqa: D103
         )
     )
     fig4 = (
-        alt.Chart(prof)  # ty: ignore[unresolved-attribute]
+        alt.Chart(prof)  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X(

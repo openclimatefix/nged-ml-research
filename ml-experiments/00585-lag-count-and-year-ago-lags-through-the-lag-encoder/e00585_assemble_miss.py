@@ -5,7 +5,7 @@ extra lag set to missing (pass 201). This script concatenates each month's windo
 `arms/<kind>miss/work/seed_preds/V3D5/<month>_s<seed>.parquet`, the layout `e00585_score.py` reads.
 """
 
-import e00565_design6 as d6  # ty: ignore[unresolved-import]
+import e00565_design6 as d6  # ty: ignore[import-not-found]
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 

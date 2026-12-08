@@ -11,7 +11,7 @@ negative reading at D10, from 2025-10-01). A half-hour has its q05 below zero wh
 from datetime import date
 from typing import Final
 
-import e00525_fit as fit  # ty: ignore[unresolved-import]
+import e00525_fit as fit  # ty: ignore[import-not-found]
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 

@@ -9,7 +9,7 @@ change one training-side setting of the daily fine-tune each (see `VARIANTS`).
 from pathlib import Path
 from typing import Final
 
-import e00595_common as c595  # ty: ignore[unresolved-import]
+import e00595_common as c595  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 NAME: Final[str] = (

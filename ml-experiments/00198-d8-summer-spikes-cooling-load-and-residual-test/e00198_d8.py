@@ -161,7 +161,7 @@ def look(*, frame: pl.DataFrame) -> dict:
         .drop_nulls()
     )
     chart1 = (
-        alt.Chart(  # ty: ignore[unresolved-attribute]
+        alt.Chart(  # ty: ignore[missing-attribute]
             alt.Data(values=daily.select("day_max_temp", "day_max_power", "period").to_dicts())
         )
         .mark_circle(size=28, opacity=0.6)
@@ -199,7 +199,7 @@ def look(*, frame: pl.DataFrame) -> dict:
         .filter(pl.col("n") >= 40)
     )
     chart2 = (
-        alt.Chart(alt.Data(values=binned.to_dicts()))  # ty: ignore[unresolved-attribute]
+        alt.Chart(alt.Data(values=binned.to_dicts()))  # ty: ignore[missing-attribute]
         .mark_line(point=True, strokeWidth=2)
         .encode(
             x=alt.X("temp_bin:Q", title="ERA5 temperature (degrees Celsius, 2-degree bins)"),
@@ -226,7 +226,7 @@ def look(*, frame: pl.DataFrame) -> dict:
     guard.save_chart(
         chart=(
             chart2
-            + alt.Chart(alt.InlineData(values=[{"y": 0}]))  # ty: ignore[unresolved-attribute]
+            + alt.Chart(alt.InlineData(values=[{"y": 0}]))  # ty: ignore[missing-attribute]
             .mark_rule(color="#888", strokeDash=[4, 3])
             .encode(y="y:Q")
         ),
@@ -244,7 +244,7 @@ def look(*, frame: pl.DataFrame) -> dict:
         .agg(pl.len().alias("n"))
     )
     chart3 = (
-        alt.Chart(alt.Data(values=hist.to_dicts()))  # ty: ignore[unresolved-attribute]
+        alt.Chart(alt.Data(values=hist.to_dicts()))  # ty: ignore[missing-attribute]
         .mark_bar(aria=False)
         .encode(
             x=alt.X("hour_bin:O", title="Hour of day (UTC)", axis=alt.Axis(values=[0, 6, 12, 18])),

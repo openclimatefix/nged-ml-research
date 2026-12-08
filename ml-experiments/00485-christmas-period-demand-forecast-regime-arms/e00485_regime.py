@@ -17,9 +17,9 @@ holidays outside the window are not remapped.
 from datetime import UTC, datetime
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00397_prep as base  # ty: ignore[unresolved-import]
-import e00422_prep as prep422  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00397_prep as base  # ty: ignore[import-not-found]
+import e00422_prep as prep422  # ty: ignore[import-not-found]
 import numpy as np
 
 US_PER_DAY: Final[int] = 86_400 * 1_000_000

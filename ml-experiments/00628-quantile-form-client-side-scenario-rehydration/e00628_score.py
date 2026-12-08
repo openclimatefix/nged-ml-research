@@ -31,12 +31,12 @@ from typing import Final
 for _name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
     os.environ.setdefault(_name, "1")
 
-import client_rehydrate as client  # noqa: E402  # ty: ignore[unresolved-import]
-import e00434_score as s434  # noqa: E402  # ty: ignore[unresolved-import]
-import e00436_build as build  # noqa: E402  # ty: ignore[unresolved-import]
-import e00436_scenarios as scen  # noqa: E402  # ty: ignore[unresolved-import]
-import e00436_score as score  # noqa: E402  # ty: ignore[unresolved-import]
-import e00625_score as s625  # noqa: E402  # ty: ignore[unresolved-import]
+import client_rehydrate as client  # noqa: E402  # ty: ignore[import-not-found]
+import e00434_score as s434  # noqa: E402  # ty: ignore[import-not-found]
+import e00436_build as build  # noqa: E402  # ty: ignore[import-not-found]
+import e00436_scenarios as scen  # noqa: E402  # ty: ignore[import-not-found]
+import e00436_score as score  # noqa: E402  # ty: ignore[import-not-found]
+import e00625_score as s625  # noqa: E402  # ty: ignore[import-not-found]
 import numpy as np  # noqa: E402
 import polars as pl  # noqa: E402
 from studies.sources import ML_EXPERIMENTS_DATA_DIR  # noqa: E402

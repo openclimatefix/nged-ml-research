@@ -80,7 +80,7 @@ def _total_panel(*, fits: pl.DataFrame, bmus: tuple[str, ...] | None, title: str
     lines = (
         alt.Chart(totals)
         .mark_line(point=True, strokeWidth=1.6, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=_x_axis(),
             y=alt.Y("fitted_ac_mw:Q", title="Total fitted solar capacity (MW)"),
             color=alt.Color(
@@ -106,10 +106,10 @@ def _total_panel(*, fits: pl.DataFrame, bmus: tuple[str, ...] | None, title: str
         layers += [
             alt.Chart(label)
             .mark_rule(color=ocf.DATA_BLUE, strokeDash=dash, strokeWidth=1.0, aria=False)
-            .encode(y="y:Q"),  # ty: ignore[unresolved-attribute]
+            .encode(y="y:Q"),  # ty: ignore[missing-attribute]
             alt.Chart(label)
             .mark_text(align="left", dx=4, fontSize=10, color=ocf.DATA_BLUE, aria=False)
-            .encode(x=alt.value(4), y="label_y:Q", text="label:N"),  # ty: ignore[unresolved-attribute]
+            .encode(x=alt.value(4), y="label_y:Q", text="label:N"),  # ty: ignore[missing-attribute]
         ]
     return cast(Layer, alt.layer(*layers, lines)).properties(
         width=PLOT_WIDTH_PX - 60,
@@ -201,12 +201,12 @@ def per_bmu_figure(*, number: int) -> alt.VConcatChart:
     grey = (
         alt.Chart(replica)
         .mark_line(color=ocf.BLACK_1, opacity=0.35, strokeWidth=1.0, aria=False)
-        .encode(x=_x_axis(), y=y, detail="bmu:N")  # ty: ignore[unresolved-attribute]
+        .encode(x=_x_axis(), y=y, detail="bmu:N")  # ty: ignore[missing-attribute]
     )
     coloured = (
         alt.Chart(real)
         .mark_line(point=True, strokeWidth=1.5, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=_x_axis(),
             y=y,
             color=alt.Color(

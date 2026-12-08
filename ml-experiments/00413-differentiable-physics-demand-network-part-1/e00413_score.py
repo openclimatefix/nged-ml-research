@@ -21,11 +21,11 @@ PYTHONPATH=<the folders `e00413_fit.py` lists, plus experiments 377 and 381> \
 import argparse
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00381_score as s381  # ty: ignore[unresolved-import]
-import e00397_score as score397  # ty: ignore[unresolved-import]
-import e00413_fit as fit  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00381_score as s381  # ty: ignore[import-not-found]
+import e00397_score as score397  # ty: ignore[import-not-found]
+import e00413_fit as fit  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

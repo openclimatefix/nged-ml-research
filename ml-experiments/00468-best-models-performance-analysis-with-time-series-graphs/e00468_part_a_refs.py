@@ -110,7 +110,7 @@ def main() -> None:
     )
     long.write_csv(OUT / "solar_error_by_lead_with_references.csv")
     chart = (
-        alt.Chart(long)  # ty: ignore[unresolved-attribute]
+        alt.Chart(long)  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X(

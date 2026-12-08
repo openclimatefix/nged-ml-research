@@ -4,7 +4,7 @@
 from dataclasses import dataclass
 from typing import Final
 
-from e00579_model import Cfg, Part  # ty: ignore[unresolved-import]
+from e00579_model import Cfg, Part  # ty: ignore[import-not-found]
 
 LARGE: Final[Part] = Part(layers=2, hidden=256, out=64)
 XLARGE: Final[Part] = Part(layers=3, hidden=512, out=128)

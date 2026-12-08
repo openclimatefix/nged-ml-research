@@ -25,10 +25,10 @@ import math
 from pathlib import Path
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00521_refs as refs  # ty: ignore[unresolved-import]
-import e00521_stats as st  # ty: ignore[unresolved-import]
-import e00523_panel as panel  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00521_refs as refs  # ty: ignore[import-not-found]
+import e00521_stats as st  # ty: ignore[import-not-found]
+import e00523_panel as panel  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 
@@ -260,7 +260,7 @@ def coverage_gate(*, table: pl.DataFrame) -> pl.DataFrame:
         for band in st.BANDS:
             sub = part.filter(pl.col("band") == band)
             for q in ("q95", "q99"):
-                cov[(band, q)] = float(sub[f"L-1d__cov_{q}"].mean() - sub[f"K2-S1__cov_{q}"].mean())  # ty: ignore[unresolved-attribute, unsupported-operator]
+                cov[(band, q)] = float(sub[f"L-1d__cov_{q}"].mean() - sub[f"K2-S1__cov_{q}"].mean())  # ty: ignore[missing-attribute, unsupported-operator]
         for q in ("q95", "q99"):
             gate = cov[("120-240h", q)] - cov[("12-24h", q)]
             records.append(

@@ -34,7 +34,7 @@ import zipfile
 from pathlib import Path
 from typing import Final
 
-import cdsapi  # ty: ignore[unresolved-import]
+import cdsapi  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 import xarray as xr

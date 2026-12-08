@@ -31,7 +31,7 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00392_score as score  # ty: ignore[unresolved-import]
+import e00392_score as score  # ty: ignore[import-not-found]
 import plotting.ocf_theme as ocf
 import polars as pl
 from studies.charts import CONTENT_WIDTH_PX, wrapped
@@ -159,7 +159,7 @@ def figure_1(*, data: pl.DataFrame) -> alt.VConcatChart:
     for set_name, title in ROW_SET_TITLES.items():
         part = data.filter(pl.col("row_set") == set_name)
         base = alt.Chart(part)
-        bars = base.mark_bar(aria=False).encode(  # ty: ignore[unresolved-attribute]
+        bars = base.mark_bar(aria=False).encode(  # ty: ignore[missing-attribute]
             y=alt.Y(
                 "label:N",
                 sort=order,
@@ -173,7 +173,7 @@ def figure_1(*, data: pl.DataFrame) -> alt.VConcatChart:
                 legend=alt.Legend(title="Arm", orient="top", direction="horizontal"),
             ),
         )
-        labels = base.mark_text(align="left", dx=3, fontSize=BODY_FONT, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        labels = base.mark_text(align="left", dx=3, fontSize=BODY_FONT, aria=False).encode(  # ty: ignore[missing-attribute]
             y=alt.Y("label:N", sort=order),
             x="crps:Q",
             text=alt.Text("crps:Q", format=".3f"),
@@ -193,7 +193,7 @@ def figure_1(*, data: pl.DataFrame) -> alt.VConcatChart:
     return (
         alt.vconcat(*panels, spacing=20)
         .resolve_scale(x="independent", color="shared")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=caption(
                 title="Pooled CRPS by arm, outside, inside, and after load-shift events",
                 subtitle=subtitle,
@@ -256,7 +256,7 @@ def line_grid(
     for row_title, expr in row_filter:
         part = data.filter(expr)
         base = alt.Chart(part)
-        lines = base.mark_line(point=True, strokeWidth=1.8, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        lines = base.mark_line(point=True, strokeWidth=1.8, aria=False).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "k:Q",
                 title="Lags shifted (k)",
@@ -319,7 +319,7 @@ def figure_2(*, frame: pl.DataFrame) -> alt.VConcatChart:
             title="How far the forecast median follows a step in the lags",
             subtitle=subtitle,
         )
-    ).configure_view(stroke=None)
+    ).configure_view(stroke=None)  # ty: ignore[invalid-explicit-return]
 
 
 def figure_3(*, frame: pl.DataFrame) -> alt.VConcatChart:
@@ -359,7 +359,7 @@ def figure_3(*, frame: pl.DataFrame) -> alt.VConcatChart:
                 subtitle=subtitle,
             )
         )
-        .configure_view(stroke=None)
+        .configure_view(stroke=None)  # ty: ignore[invalid-explicit-return]
     )
 
 
@@ -406,7 +406,7 @@ def figure_4(*, data: pl.DataFrame) -> alt.VConcatChart:
     for form in ("lagged", "lagless"):
         part = data.filter(pl.col("form") == form)
         base = alt.Chart(part)
-        points = base.mark_point(filled=True, size=70, opacity=1, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        points = base.mark_point(filled=True, size=70, opacity=1, aria=False).encode(  # ty: ignore[missing-attribute]
             y=alt.Y("fold_name:N", sort=list(score.FOLD_NAMES), title="Fold (refit month)"),
             x=alt.X(
                 "diff:Q",
@@ -423,7 +423,7 @@ def figure_4(*, data: pl.DataFrame) -> alt.VConcatChart:
                 legend=alt.Legend(title="Arm", orient="top", direction="horizontal"),
             ),
         )
-        labels = base.mark_text(align="left", dx=6, fontSize=BODY_FONT, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        labels = base.mark_text(align="left", dx=6, fontSize=BODY_FONT, aria=False).encode(  # ty: ignore[missing-attribute]
             y=alt.Y("fold_name:N", sort=list(score.FOLD_NAMES)),
             x="diff:Q",
             yOffset="arm_name:N",
@@ -432,17 +432,17 @@ def figure_4(*, data: pl.DataFrame) -> alt.VConcatChart:
         zero = (
             alt.Chart(pl.DataFrame({"x": [0.0]}))
             .mark_rule(color=ocf.BLACK_1, aria=False)
-            .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x="x:Q")  # ty: ignore[missing-attribute]
         )
         rule = (
             alt.Chart(rule_frame)
             .mark_rule(color=ocf.BLACK_1, strokeDash=[4, 3], aria=False)
-            .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x="x:Q")  # ty: ignore[missing-attribute]
         )
         rule_text = (
             alt.Chart(rule_frame)
             .mark_text(align="left", dx=3, dy=-4, baseline="bottom", fontSize=BODY_FONT, aria=False)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x="x:Q", y=alt.value(0), text="label:N"
             )
         )
@@ -469,7 +469,7 @@ def figure_4(*, data: pl.DataFrame) -> alt.VConcatChart:
                 subtitle=subtitle,
             )
         )
-        .configure_view(stroke=None)
+        .configure_view(stroke=None)  # ty: ignore[invalid-explicit-return]
     )
 
 

@@ -19,10 +19,10 @@ import argparse
 from pathlib import Path
 from typing import Final
 
-import e00454_build as build  # ty: ignore[unresolved-import]
-import e00454_report as report454  # ty: ignore[unresolved-import]
-import e00454_score as scoring  # ty: ignore[unresolved-import]
-import e00490_distill as distill  # ty: ignore[unresolved-import]
+import e00454_build as build  # ty: ignore[import-not-found]
+import e00454_report as report454  # ty: ignore[import-not-found]
+import e00454_score as scoring  # ty: ignore[import-not-found]
+import e00490_distill as distill  # ty: ignore[import-not-found]
 import polars as pl
 
 SCORE_DIR: Final[Path] = distill.WORK_DIR / "scores"

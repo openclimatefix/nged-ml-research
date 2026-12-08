@@ -27,13 +27,13 @@ import argparse
 from pathlib import Path
 from typing import Final
 
-import e00449_curtailment as c449  # ty: ignore[unresolved-import]
-import e00470_build as build470  # ty: ignore[unresolved-import]
-import e00470_curtailment as c470  # ty: ignore[unresolved-import]
-import e00470_score as s470  # ty: ignore[unresolved-import]
-import e00485_fit as fit485  # ty: ignore[unresolved-import]
-import e00485_score as score485  # ty: ignore[unresolved-import]
-import e00497_fit as fit497  # ty: ignore[unresolved-import]
+import e00449_curtailment as c449  # ty: ignore[import-not-found]
+import e00470_build as build470  # ty: ignore[import-not-found]
+import e00470_curtailment as c470  # ty: ignore[import-not-found]
+import e00470_score as s470  # ty: ignore[import-not-found]
+import e00485_fit as fit485  # ty: ignore[import-not-found]
+import e00485_score as score485  # ty: ignore[import-not-found]
+import e00497_fit as fit497  # ty: ignore[import-not-found]
 import polars as pl
 
 ARMS: Final[tuple[str, ...]] = tuple(fit497.ARMS)

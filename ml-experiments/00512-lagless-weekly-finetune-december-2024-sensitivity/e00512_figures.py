@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00512_score as score  # ty: ignore[unresolved-import]
+import e00512_score as score  # ty: ignore[import-not-found]
 import polars as pl
 from plotting import ocf_theme as theme
 
@@ -44,16 +44,16 @@ def main() -> None:
             y=alt.Y("label:N", sort=labels, title=None), yOffset=alt.YOffset("kind:N"),
             color=alt.Color("kind:N", scale=alt.Scale(domain=["L-W - L-M", "L-Ww - L-W"], range=[theme.DATA_BLUE, theme.DATA_GREEN]), title=None),
         )  # fmt: skip
-        bar = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[unresolved-attribute]
+        bar = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[missing-attribute]
             x=alt.X("low:Q", title="CRPS difference (points of capacity; lower is better)"),
             x2="high:Q",
-        )  # ty: ignore[unresolved-attribute]
-        dot = base.mark_point(filled=True, size=60).encode(x="value:Q")  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
+        dot = base.mark_point(filled=True, size=60).encode(x="value:Q")  # ty: ignore[missing-attribute]
         zero = (
-            alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas())  # ty: ignore[missing-attribute]
             .mark_rule(color="black")
             .encode(x="x:Q")
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         panels.append(
             alt.layer(zero, bar, dot).properties(
                 width=560, height=190, title=alt.TitleParams(g, anchor="start")

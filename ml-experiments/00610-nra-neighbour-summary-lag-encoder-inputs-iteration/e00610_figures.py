@@ -67,10 +67,10 @@ def chart(*, group: str, label: str) -> alt.LayerChart | alt.FacetChart:
     base = alt.Chart(d)
     zone = pl.DataFrame({"x": [0.05], "y": [0.0]})
     layers = [
-        alt.Chart(zone).mark_rule(strokeDash=[4, 3], color=theme.BLACK_2).encode(x="x:Q"),  # ty: ignore[unresolved-attribute]
-        alt.Chart(zone).mark_rule(strokeDash=[4, 3], color=theme.BLACK_2).encode(y="y:Q"),  # ty: ignore[unresolved-attribute]
-        base.mark_rule().encode(x="follow:Q", y="lo:Q", y2="hi:Q", color=colour),  # ty: ignore[unresolved-attribute]
-        base.mark_circle(size=70).encode(  # ty: ignore[unresolved-attribute]
+        alt.Chart(zone).mark_rule(strokeDash=[4, 3], color=theme.BLACK_2).encode(x="x:Q"),  # ty: ignore[missing-attribute]
+        alt.Chart(zone).mark_rule(strokeDash=[4, 3], color=theme.BLACK_2).encode(y="y:Q"),  # ty: ignore[missing-attribute]
+        base.mark_rule().encode(x="follow:Q", y="lo:Q", y2="hi:Q", color=colour),  # ty: ignore[missing-attribute]
+        base.mark_circle(size=70).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "follow:Q",
                 title="Follow of the median, day 4 to the end (A1 = 0.119)",
@@ -86,7 +86,7 @@ def chart(*, group: str, label: str) -> alt.LayerChart | alt.FacetChart:
         ),
         base.transform_filter(alt.FieldOneOfPredicate(field="arm", oneOf=LABELLED))
         .mark_text(dx=8, dy=-8, fontSize=11, align="left")
-        .encode(x="follow:Q", y="cost:Q", text="arm:N", color=colour),  # ty: ignore[unresolved-attribute]
+        .encode(x="follow:Q", y="cost:Q", text="arm:N", color=colour),  # ty: ignore[missing-attribute]
     ]
     return alt.layer(*layers).properties(
         width=620,

@@ -19,15 +19,15 @@ import time
 from pathlib import Path
 from typing import Final
 
-import e00404_fit as fit  # ty: ignore[unresolved-import]
-import e00404_lagless as lagless  # ty: ignore[unresolved-import]
-import e00404_models as models  # ty: ignore[unresolved-import]
-import e00404_score as score  # ty: ignore[unresolved-import]
+import e00404_fit as fit  # ty: ignore[import-not-found]
+import e00404_lagless as lagless  # ty: ignore[import-not-found]
+import e00404_models as models  # ty: ignore[import-not-found]
+import e00404_score as score  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
-from torch import nn  # ty: ignore[unresolved-import]
+from torch import nn  # ty: ignore[import-not-found]
 
 WORK_DIR: Final[Path] = (
     ML_EXPERIMENTS_DATA_DIR
@@ -103,10 +103,10 @@ def fit_one(
         total = 0.0
         for start in range(0, n, fit.BATCH):
             idx = order[start : start + fit.BATCH]
-            (log_w, mean, std), out = net(lags[idx], train.lead[idx], train.ll[idx])  # ty: ignore[unresolved-attribute]
-            z = (train.y[idx] - tm[train.primary[idx]]) / ts[train.primary[idx]]  # ty: ignore[unresolved-attribute]
+            (log_w, mean, std), out = net(lags[idx], train.lead[idx], train.ll[idx])  # ty: ignore[missing-attribute]
+            z = (train.y[idx] - tm[train.primary[idx]]) / ts[train.primary[idx]]  # ty: ignore[missing-attribute]
             nll = models.mixture_nll_parts(log_w=log_w, mean=mean, std=std, z=z)
-            w = train.weight[idx]  # ty: ignore[unresolved-attribute]
+            w = train.weight[idx]  # ty: ignore[missing-attribute]
             loss = (nll * w).sum() / w.sum() + lam * (out**2).mean()
             optimiser.zero_grad()
             loss.backward()
@@ -123,7 +123,7 @@ def fit_one(
             "penalty": penalty,
             "month": month,
             "seed": seed,
-            "n_base": train.base.shape[1],  # ty: ignore[unresolved-attribute]
+            "n_base": train.base.shape[1],  # ty: ignore[missing-attribute]
             "target_mean": scalers.target_mean,
             "target_std": scalers.target_std,
             "standardiser_mean": scalers.standardiser.mean,

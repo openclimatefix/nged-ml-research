@@ -9,7 +9,7 @@ Bonferroni count is `TESTS`. Every scoring variant (`-removed`, `-aged1` to `-ag
 
 import math
 
-import e00521_stats as s  # ty: ignore[unresolved-import]
+import e00521_stats as s  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

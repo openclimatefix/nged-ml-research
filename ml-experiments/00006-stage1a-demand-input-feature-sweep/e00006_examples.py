@@ -104,14 +104,14 @@ def panel(*, data: pl.DataFrame, title: str, show_legend: bool) -> alt.LayerChar
     band = (
         alt.Chart(band_data)
         .mark_area(opacity=0.25, color=ocf.BRAND_ORANGE)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=x, y=alt.Y("lower:Q", title="Power (% of capacity)"), y2="upper:Q"
         )
     )
     lines = (
         alt.Chart(long)
         .mark_line(strokeWidth=1.5)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=x,
             y=alt.Y("power:Q", title="Power (% of capacity)"),
             color=alt.Color(

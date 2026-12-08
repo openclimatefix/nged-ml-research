@@ -58,7 +58,7 @@ c653.E327 = E327_EXTENDED
 from e00653_core import decode_world, freeze  # noqa: E402  # isort: skip
 from e00653_segment import Event, Params  # noqa: E402  # isort: skip
 from e00653_slow import to_half_hours  # noqa: E402  # isort: skip
-from e00680_search import search_both_ends  # noqa: E402  # isort: skip  # ty: ignore[unresolved-import]
+from e00680_search import search_both_ends  # noqa: E402  # isort: skip  # ty: ignore[import-not-found]
 
 
 class ExtendedPanel(c653.Panel):

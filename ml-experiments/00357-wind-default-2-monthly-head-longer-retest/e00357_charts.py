@@ -56,14 +56,14 @@ def main() -> None:
             title=None,
         ),
     )
-    bars = base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "lo:Q", title="Quantile score minus default 2 (points of capacity; negative is better)"
         ),
         x2="hi:Q",
     )
-    dots = base.mark_point(filled=True, size=60).encode(x="mean:Q")  # ty: ignore[unresolved-attribute]
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="black").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=60).encode(x="mean:Q")  # ty: ignore[missing-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="black").encode(x="x:Q")  # ty: ignore[missing-attribute]
     fig1 = alt.layer(bars, dots, zero).properties(
         width=WIDTH,
         title=title(
@@ -80,7 +80,7 @@ def main() -> None:
         }
     )
     fig2 = (
-        alt.Chart(monthly)  # ty: ignore[unresolved-attribute]
+        alt.Chart(monthly)  # ty: ignore[missing-attribute]
         .mark_bar(color=ocf.DATA_PURPLE)
         .encode(
             x=alt.X(
@@ -108,7 +108,7 @@ def main() -> None:
         for a in order
     ]
     fig3 = (
-        alt.Chart(pl.DataFrame(tails))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(tails))  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             x=alt.X("arm:N", sort=order, title=None, axis=alt.Axis(labelAngle=0)),

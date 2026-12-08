@@ -595,7 +595,7 @@ def arm_dot_panel(
     marks = (
         alt.Chart(placed)
         .mark_point(filled=True, size=70, opacity=0.9, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "value:Q",
                 scale=alt.Scale(domain=list(x_domain), nice=False),
@@ -623,7 +623,7 @@ def arm_dot_panel(
             ),
         )
     )
-    return alt.layer(marks).properties(  # ty: ignore[invalid-return-type]
+    return alt.layer(marks).properties(  # ty: ignore[invalid-explicit-return]
         width=CONTENT_WIDTH_PX - 76,
         height=row_height * len(row_order),
         title=alt.TitleParams(panel_title, anchor="start", frame="group"),
@@ -973,17 +973,17 @@ def permutation_figure(*, intervals: pl.DataFrame) -> alt.VConcatChart:
         ticks = (
             alt.Chart(controls)
             .mark_tick(thickness=2.5, size=34, aria=False)
-            .encode(x=x, color=colour)  # ty: ignore[unresolved-attribute]
+            .encode(x=x, color=colour)  # ty: ignore[missing-attribute]
         )
         marker = (
             alt.Chart(planned)
             .mark_point(shape="diamond", size=220, filled=True, aria=False)
-            .encode(x=x, color=colour)  # ty: ignore[unresolved-attribute]
+            .encode(x=x, color=colour)  # ty: ignore[missing-attribute]
         )
         zero = (
             alt.Chart(pl.DataFrame({"x": [0.0]}))
             .mark_rule(color=ocf.BLACK_1, strokeDash=[4, 3])
-            .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x="x:Q")  # ty: ignore[missing-attribute]
         )
         panel = (ticks + marker + zero).properties(
             width=CONTENT_WIDTH_PX - 12,
@@ -1225,7 +1225,7 @@ def week_figure(
         panels.append(
             alt.Chart(drawn)
             .mark_line(strokeWidth=1.3, aria=False)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X(
                     "elapsed:Q",
                     scale=alt.Scale(domain=[0, DAYS_ON_AXIS], nice=False),

@@ -26,14 +26,14 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
-import e00397_prep as prep397  # ty: ignore[unresolved-import]
-import e00454_build as build454  # ty: ignore[unresolved-import]
-import e00470_build as build470  # ty: ignore[unresolved-import]
-import e00470_curtailment as curtailment470  # ty: ignore[unresolved-import]
-import e00470_heads as heads470  # ty: ignore[unresolved-import]
-import e00470_score as score470  # ty: ignore[unresolved-import]
-import e00470_tails as tails470  # ty: ignore[unresolved-import]
-import e00504_cams as cams_mod  # ty: ignore[unresolved-import]
+import e00397_prep as prep397  # ty: ignore[import-not-found]
+import e00454_build as build454  # ty: ignore[import-not-found]
+import e00470_build as build470  # ty: ignore[import-not-found]
+import e00470_curtailment as curtailment470  # ty: ignore[import-not-found]
+import e00470_heads as heads470  # ty: ignore[import-not-found]
+import e00470_score as score470  # ty: ignore[import-not-found]
+import e00470_tails as tails470  # ty: ignore[import-not-found]
+import e00504_cams as cams_mod  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

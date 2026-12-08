@@ -55,16 +55,16 @@ _argv += ["--months", *MINE.months]
 _argv += ["--seeds", *map(str, MINE.seeds)]
 sys.argv = _argv
 
-import e00574_fit as e  # ty: ignore[unresolved-import]
-import e00578_common as k578  # ty: ignore[unresolved-import]
-import e00581_bank as bank  # ty: ignore[unresolved-import]
-import e00591_model as aux  # ty: ignore[unresolved-import]
-import e00598_signals as s598  # ty: ignore[unresolved-import]
-import e00651_nbmodel as mymodel  # ty: ignore[unresolved-import]
-import e00651_nbsignals as sig  # ty: ignore[unresolved-import]
+import e00574_fit as e  # ty: ignore[import-not-found]
+import e00578_common as k578  # ty: ignore[import-not-found]
+import e00581_bank as bank  # ty: ignore[import-not-found]
+import e00591_model as aux  # ty: ignore[import-not-found]
+import e00598_signals as s598  # ty: ignore[import-not-found]
+import e00651_nbmodel as mymodel  # ty: ignore[import-not-found]
+import e00651_nbsignals as sig  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 NAME = "00651-graph-layer-over-electrical-neighbours-in-the-demand-network-part-1"
@@ -213,7 +213,7 @@ e.new_model = new_model
 
 def world() -> s598.Neighbours:
     """Return the Primaries' electrical neighbours and capacities (experiment 582's table)."""
-    import e00400_blend as b400  # ty: ignore[unresolved-import]
+    import e00400_blend as b400  # ty: ignore[import-not-found]
 
     sm = k578.sites()
     labels = sm["label"].to_list()
@@ -368,7 +368,7 @@ def set_bank(
 ) -> None:
     """Install the neighbour bank the graph network reads on its next forward pass."""
     assert len(x) < (1 << 24), "row numbers are carried in a float32 column"
-    mymodel.BANK.x = (x if torch.is_tensor(x) else torch.from_numpy(x)).to(device)  # ty: ignore[unresolved-attribute]
+    mymodel.BANK.x = (x if torch.is_tensor(x) else torch.from_numpy(x)).to(device)  # ty: ignore[missing-attribute, missing-union-attribute]
     mymodel.BANK.p = torch.from_numpy(prim.astype(np.int64)).to(device)
     mymodel.BANK.nbr = torch.from_numpy(nbr).to(device)
 

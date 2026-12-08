@@ -9,8 +9,8 @@ import os
 from pathlib import Path
 
 import altair as alt
-import e00639_analyse as a639  # ty: ignore[unresolved-import]
-import e00639_common as k639  # ty: ignore[unresolved-import]
+import e00639_analyse as a639  # ty: ignore[import-not-found]
+import e00639_common as k639  # ty: ignore[import-not-found]
 import e00644_analyse as an
 import e00644_fit as fit
 import numpy as np
@@ -71,10 +71,10 @@ def headline(*, world: str, title: str, name: str) -> None:
             axis=alt.Axis(labelAngle=0),
         )
     )
-    band = base.mark_errorband(opacity=0.15).encode(  # ty: ignore[unresolved-attribute]
+    band = base.mark_errorband(opacity=0.15).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("lo:Q", title=None), y2="hi:Q", color=colour
     )
-    line = base.mark_line(point=True).encode(  # ty: ignore[unresolved-attribute]
+    line = base.mark_line(point=True).encode(  # ty: ignore[missing-attribute]
         y=alt.Y(
             "crps:Q",
             title="CRPS on sunny middays (points of capacity)",
@@ -121,7 +121,7 @@ def example(*, world: str = "real") -> None:
             )
     df = pl.concat(frames).sort("hour")
     base = alt.Chart(df).encode(x=alt.X("hour:Q", title="Hour of day (UTC)"))
-    band = base.mark_area(opacity=0.2).encode(  # ty: ignore[unresolved-attribute]
+    band = base.mark_area(opacity=0.2).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("q05:Q", title="Net demand (points of capacity)"),
         y2="q95:Q",
         color=alt.Color(
@@ -130,8 +130,8 @@ def example(*, world: str = "real") -> None:
             legend=alt.Legend(title=None, orient="bottom"),
         ),
     )
-    med = base.mark_line().encode(y="q50:Q", color="arm:N")  # ty: ignore[unresolved-attribute]
-    act = base.mark_line(color="black", strokeDash=[4, 3]).encode(y="actual:Q")  # ty: ignore[unresolved-attribute]
+    med = base.mark_line().encode(y="q50:Q", color="arm:N")  # ty: ignore[missing-attribute]
+    act = base.mark_line(color="black", strokeDash=[4, 3]).encode(y="actual:Q")  # ty: ignore[missing-attribute]
     save(
         alt.layer(band, med, act)
         .properties(width=W // 2 - 20, height=240)

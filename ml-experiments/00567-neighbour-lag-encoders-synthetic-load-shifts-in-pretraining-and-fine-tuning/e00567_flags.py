@@ -28,14 +28,14 @@ parser.add_argument("--seeds", nargs="+", type=int, default=[0, 1])
 ARGS = parser.parse_args(_argv[1:])
 sys.argv = [_argv[0], "coarse"]
 
-import e00510_common as c  # ty: ignore[unresolved-import]
-import e00567_fit as F  # ty: ignore[unresolved-import]
-import e00567_model as m  # ty: ignore[unresolved-import]
-import e00567_score as sc  # ty: ignore[unresolved-import]
-import e00567_world as w  # ty: ignore[unresolved-import]
+import e00510_common as c  # ty: ignore[import-not-found]
+import e00567_fit as F  # ty: ignore[import-not-found]
+import e00567_model as m  # ty: ignore[import-not-found]
+import e00567_score as sc  # ty: ignore[import-not-found]
+import e00567_world as w  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 sys.argv = _argv
 SLOT_KINDS = {
@@ -122,7 +122,7 @@ def main() -> None:
                     for a in range(0, len(x), 65_536):
                         xb = torch.from_numpy(x[a : a + 65_536]).to("cuda")
                         pb = torch.from_numpy(test.primary[a : a + 65_536]).to("cuda")
-                        logits[a : a + 65_536] = model.forward_aux(xb, pb)[1].float().cpu().numpy()  # ty: ignore[call-non-callable]
+                        logits[a : a + 65_536] = model.forward_aux(xb, pb)[1].float().cpu().numpy()  # ty: ignore[not-callable]
                 day = x[:, 43].astype(np.int64)
                 week = x[:, 44].astype(np.int64)
                 sp, si = F.slots_of(primary=test.primary, day_idx=day, week_idx=week, nbr=nbr)

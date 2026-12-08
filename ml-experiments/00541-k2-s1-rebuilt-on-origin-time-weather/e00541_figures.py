@@ -55,7 +55,7 @@ def figure_crps() -> None:
     for key, label in SETS.items():
         part = t.filter(pl.col("set") == key).to_pandas()
         panels.append(
-            alt.Chart(part)  # ty: ignore[unresolved-attribute]
+            alt.Chart(part)  # ty: ignore[missing-attribute]
             .mark_line(point=True)
             .encode(
                 x=alt.X("band:N", sort=BANDS, title="Lead time of the forecast"),
@@ -69,7 +69,7 @@ def figure_crps() -> None:
                 ),
             )
             .properties(width=520, height=200, title=alt.TitleParams(label, anchor="start"))
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
     chart = alt.vconcat(*panels).properties(
         title=alt.TitleParams(
             "Without the look-ahead, K2-S1 scores worse than before beyond 24 h, with either training weather.",
@@ -98,17 +98,17 @@ def figure_difference() -> None:
             scale=alt.Scale(domain=list(CONTRASTS), range=list(CONTRASTS.values())),
             legend=None,
         )
-        bar = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[unresolved-attribute]
+        bar = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[missing-attribute]
             y=alt.Y("low_bonferroni_month:Q", title="Rebuilt minus old CRPS (points)"),
             y2="high_bonferroni_month:Q",
             color=colour,
         )
-        dot = base.mark_point(filled=True, size=70).encode(y="difference:Q", color=colour)  # ty: ignore[unresolved-attribute]
+        dot = base.mark_point(filled=True, size=70).encode(y="difference:Q", color=colour)  # ty: ignore[missing-attribute]
         zero = (
-            alt.Chart(pl.DataFrame({"y": [0.0]}).to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"y": [0.0]}).to_pandas())  # ty: ignore[missing-attribute]
             .mark_rule(color=theme.BLACK_2)
             .encode(y="y:Q")
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         panels.append(
             alt.layer(zero, bar, dot).properties(
                 width=520, height=190, title=alt.TitleParams(label, anchor="start")

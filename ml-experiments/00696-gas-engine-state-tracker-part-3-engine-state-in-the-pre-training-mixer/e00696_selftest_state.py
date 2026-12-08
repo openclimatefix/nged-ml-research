@@ -4,7 +4,7 @@
 from datetime import timedelta
 
 import numpy as np
-from e00695_common import PIPELINE_GRID_START  # ty: ignore[unresolved-import]
+from e00695_common import PIPELINE_GRID_START  # ty: ignore[import-not-found]
 from e00696_state import (
     DAY,
     hide_half_of_origin_days,

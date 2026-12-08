@@ -28,11 +28,11 @@ import e00310_common as common
 import e00310_features as feats
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 import xgboost as xgb
 from scipy.special import ndtr
 from studies.tail_calibration import level_column
-from torch import nn  # ty: ignore[unresolved-import]
+from torch import nn  # ty: ignore[import-not-found]
 
 N_PROCESSES: Final[int] = 4
 SEEDS: Final[tuple[int, ...]] = (0, 1, 2)

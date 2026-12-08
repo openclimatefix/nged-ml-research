@@ -16,8 +16,8 @@ Usage: python e00661_step6.py
 import json
 from typing import Final
 
-import e00639_analyse as a639  # ty: ignore[unresolved-import]
-import e00644_analyse as a644  # ty: ignore[unresolved-import]
+import e00639_analyse as a639  # ty: ignore[import-not-found]
+import e00644_analyse as a644  # ty: ignore[import-not-found]
 import e00661_audit as audit
 import numpy as np
 

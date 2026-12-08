@@ -10,10 +10,10 @@ the nearest estimable bin, to D12's shoulders, and is labelled an extrapolation.
 
 import json
 
-import e00506_data as data  # ty: ignore[unresolved-import]
-import e00508_common as common  # ty: ignore[unresolved-import]
-import e00508_geometry as geo  # ty: ignore[unresolved-import]
-import e00508_part_a as part_a  # ty: ignore[unresolved-import]
+import e00506_data as data  # ty: ignore[import-not-found]
+import e00508_common as common  # ty: ignore[import-not-found]
+import e00508_geometry as geo  # ty: ignore[import-not-found]
+import e00508_part_a as part_a  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

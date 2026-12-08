@@ -30,11 +30,11 @@ sys.argv = ["e00591_arm.py", "A1", "fit", "--seeds", *map(str, MINE.seeds)]
 import json
 import time
 
-import e00587_common as c587  # ty: ignore[unresolved-import]
-import e00591_arm as arm  # ty: ignore[unresolved-import]
-import e00599_common as common  # ty: ignore[unresolved-import]
+import e00587_common as c587  # ty: ignore[import-not-found]
+import e00591_arm as arm  # ty: ignore[import-not-found]
+import e00599_common as common  # ty: ignore[import-not-found]
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 e = arm.e
 # the wiring that e00591_arm.py applies under `__main__` for the `fit` command (as experiment 595)

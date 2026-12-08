@@ -84,16 +84,16 @@ def figure_contrasts() -> None:
             legend=alt.Legend(title=None, orient="top"),
         ),
     )
-    bars = base.mark_rule(size=2).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(size=2).encode(  # ty: ignore[missing-attribute]
         x=alt.X("lower:Q", title="Arm minus the stored monthly member (points of capacity)"),
         x2="upper:Q",
     )
-    dots = base.mark_point(filled=True, size=50).encode(x="difference:Q")  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=50).encode(x="difference:Q")  # ty: ignore[missing-attribute]
     zero = (
         alt.Chart(pl.DataFrame({"x": [0.0]}))
         .mark_rule(color="#808080", strokeDash=[4, 3])
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
-    )  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
+    )  # ty: ignore[missing-attribute]
     chart = (zero + bars + dots).properties(
         width=300,
         height=170,
@@ -128,16 +128,16 @@ def figure_bins() -> None:
                 legend=alt.Legend(title=None, orient="top"),
             ),
         )
-        bars = base.mark_rule(size=2).encode(  # ty: ignore[unresolved-attribute]
+        bars = base.mark_rule(size=2).encode(  # ty: ignore[missing-attribute]
             y=alt.Y("lower:Q", title="Arm minus the stored monthly member (points)"),
             y2="upper:Q",
         )
-        dots = base.mark_point(filled=True, size=50).encode(y="difference:Q")  # ty: ignore[unresolved-attribute]
+        dots = base.mark_point(filled=True, size=50).encode(y="difference:Q")  # ty: ignore[missing-attribute]
         zero = (
             alt.Chart(pl.DataFrame({"y": [0.0]}))
             .mark_rule(color="#808080", strokeDash=[4, 3])
-            .encode(y="y:Q")  # ty: ignore[unresolved-attribute]
-        )  # ty: ignore[unresolved-attribute]
+            .encode(y="y:Q")  # ty: ignore[missing-attribute]
+        )  # ty: ignore[missing-attribute]
         panels.append((zero + bars + dots).properties(width=240, height=200, title=group))
     chart = alt.hconcat(*panels).properties(
         title=titled(
@@ -153,7 +153,7 @@ def figure_bins() -> None:
 
 def figure_example() -> None:
     """Write figure 3: one 14-day forecast of D5 from two arms, against what happened."""
-    import e00389_calibrate as cal  # ty: ignore[unresolved-import]
+    import e00389_calibrate as cal  # ty: ignore[import-not-found]
 
     work = (
         ML_EXPERIMENTS_DATA_DIR
@@ -196,7 +196,7 @@ def figure_example() -> None:
         band = (
             alt.Chart(f)
             .mark_area(opacity=0.25)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("valid_time:T", title=None),
                 y=alt.Y("q05:Q", title="Share of effective capacity"),
                 y2="q95:Q",
@@ -211,7 +211,7 @@ def figure_example() -> None:
             )
         )
         line = (
-            alt.Chart(a).mark_line(color="#000000").encode(x="valid_time:T", y="actual:Q")  # ty: ignore[unresolved-attribute]
+            alt.Chart(a).mark_line(color="#000000").encode(x="valid_time:T", y="actual:Q")  # ty: ignore[missing-attribute]
         )
         panels.append((band + line).properties(width=330, height=200, title=title))
     chart = alt.hconcat(*panels).properties(

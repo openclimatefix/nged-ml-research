@@ -132,12 +132,12 @@ def _fit_colour(
 
 def _zero_rule(*, x: float = 0.0, dash: tuple[int, int] = (4, 3)) -> alt.Chart:
     """Return a vertical reference rule that draws in every facet panel."""
-    return alt.Chart().mark_rule(color=GREY, strokeDash=list(dash)).encode(x=alt.datum(x))  # ty: ignore[unresolved-attribute]
+    return alt.Chart().mark_rule(color=GREY, strokeDash=list(dash)).encode(x=alt.datum(x))  # ty: ignore[missing-attribute]
 
 
 def _horizontal_rule(*, y: float) -> alt.Chart:
     """Return a horizontal reference rule that draws in every facet panel."""
-    return alt.Chart().mark_rule(color=GREY, strokeDash=[4, 3]).encode(y=alt.datum(y))  # ty: ignore[unresolved-attribute]
+    return alt.Chart().mark_rule(color=GREY, strokeDash=[4, 3]).encode(y=alt.datum(y))  # ty: ignore[missing-attribute]
 
 
 def _variant_encodings() -> dict[str, alt.Color | alt.Shape]:
@@ -165,7 +165,7 @@ def _key(*, colours: dict[str, str]) -> alt.Chart:
     """Return a one-pixel chart whose only job is to draw a legend of line colours."""
     domain = list(colours)
     return (
-        alt.Chart(pl.DataFrame({"fit": domain, "x": [0.0] * len(domain)}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"fit": domain, "x": [0.0] * len(domain)}))  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=1, opacity=1)
         .encode(
             x=alt.X("x:Q", axis=None),
@@ -288,7 +288,7 @@ def figure_05() -> alt.VConcatChart:
     for case, label in FIG5_CASES.items():
         d = data.filter(pl.col("case") == case)
         lines = (
-            alt.Chart(d)  # ty: ignore[unresolved-attribute]
+            alt.Chart(d)  # ty: ignore[missing-attribute]
             .mark_line(clip=True, interpolate="step-after")
             .encode(
                 x=alt.X(
@@ -406,7 +406,7 @@ def figure_06() -> alt.VConcatChart:
             x=alt.X("a:N", sort=a_order, title=None, axis=alt.Axis(labelAngle=0)),
             y=alt.Y("r:N", sort=r_order, title=None),
         )
-        rect = base.mark_rect(stroke="white").encode(  # ty: ignore[unresolved-attribute]
+        rect = base.mark_rect(stroke="white").encode(  # ty: ignore[missing-attribute]
             color=alt.Color(
                 "limit:N",
                 title="Against the tuning limit",
@@ -419,7 +419,7 @@ def figure_06() -> alt.VConcatChart:
                 else None,
             )
         )
-        text = base.mark_text(fontSize=12).encode(text="text:N")  # ty: ignore[unresolved-attribute]
+        text = base.mark_text(fontSize=12).encode(text="text:N")  # ty: ignore[missing-attribute]
         panels.append(
             alt.layer(rect, text)
             .properties(width=210, height=60)
@@ -465,16 +465,16 @@ def figure_07() -> alt.Chart:
         yOffset=alt.YOffset("variant:N", sort=list(VARIANT_COLOURS)),
         color=encodings["color"],  # ty: ignore[invalid-argument-type]
     )
-    rule = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    rule = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         x=alt.X("low:Q", title="Path error (share of mean capacity; smaller is better)"),
         x2="high:Q",
     )
-    dot = base.mark_point(filled=True, size=45, opacity=1).encode(  # ty: ignore[unresolved-attribute]
+    dot = base.mark_point(filled=True, size=45, opacity=1).encode(  # ty: ignore[missing-attribute]
         x="path_error:Q", shape=encodings["shape"]
     )
     ref = _zero_rule(x=score.LIMIT_I)
     panel = alt.layer(ref, rule, dot).properties(width=WIDTH, height=108)
-    return panel.facet(  # ty: ignore[invalid-return-type]
+    return panel.facet(  # ty: ignore[invalid-explicit-return]
         row=alt.Row(
             "family:N",
             sort=families,
@@ -549,7 +549,7 @@ def figure_08() -> alt.VConcatChart:
     )
     eighty = _horizontal_rule(y=0.8)
     lines = (
-        alt.Chart()  # ty: ignore[unresolved-attribute]
+        alt.Chart()  # ty: ignore[missing-attribute]
         .mark_line(point=True, strokeWidth=2)
         .encode(x=x, y=y, color=_fit_colour(title=None))
     )
@@ -572,7 +572,7 @@ def figure_08() -> alt.VConcatChart:
         name=pl.col("primary").replace(PRIMARY_LABEL),
     )
     thin = (
-        alt.Chart()  # ty: ignore[unresolved-attribute]
+        alt.Chart()  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=1.2, opacity=0.9)
         .encode(
             x=x,
@@ -616,7 +616,7 @@ def figure_08() -> alt.VConcatChart:
     return (
         alt.vconcat(top, bottom)
         .resolve_scale(color="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text=(
                     "Only the free weekly fit comes near detecting 80% of steps, and the "
@@ -661,7 +661,7 @@ def figure_09() -> alt.Chart:
         yOffset=alt.YOffset("variant:N", sort=list(VARIANT_COLOURS)),
         color=encodings["color"],  # ty: ignore[invalid-argument-type]
     )
-    rule = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    rule = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "worst_primary:Q",
             title="Share of the fall's depth shown (median over Primaries; line to worst Primary)",
@@ -669,12 +669,12 @@ def figure_09() -> alt.Chart:
         ),
         x2="fall_recovered:Q",
     )
-    dot = base.mark_point(filled=True, size=50, opacity=1).encode(  # ty: ignore[unresolved-attribute]
+    dot = base.mark_point(filled=True, size=50, opacity=1).encode(  # ty: ignore[missing-attribute]
         x="fall_recovered:Q", shape=encodings["shape"]
     )
     half = _zero_rule(x=0.5)
     panel = alt.layer(half, rule, dot).properties(width=WIDTH, height=110)
-    return panel.facet(  # ty: ignore[invalid-return-type]
+    return panel.facet(  # ty: ignore[invalid-explicit-return]
         row=alt.Row(
             "case:N",
             sort=list(FALL_LABELS.values()),
@@ -733,7 +733,7 @@ def figure_10() -> alt.Chart:
     )
     order = list(LOAD_LABELS.values())
     chart = (
-        alt.Chart()  # ty: ignore[unresolved-attribute]
+        alt.Chart()  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=70, opacity=1)
         .encode(
             x=alt.X(
@@ -796,16 +796,16 @@ def _distribution_panel(
         yOffset=alt.YOffset("fit:N", sort=FALSE_FITS),
         color=_fit_colour(legend=legend, fits=FALSE_FITS),
     )
-    dot = base.mark_point(filled=True, size=40, opacity=1).encode(  # ty: ignore[unresolved-attribute]
+    dot = base.mark_point(filled=True, size=40, opacity=1).encode(  # ty: ignore[missing-attribute]
         x=alt.X(f"{value}:Q", title=x_title)
     )
     layers = [dot]
     if low and high:
         layers.insert(
             0,
-            base.mark_rule(strokeWidth=1.5, opacity=0.8).encode(x=f"{low}:Q", x2=f"{high}:Q"),  # ty: ignore[unresolved-attribute]
+            base.mark_rule(strokeWidth=1.5, opacity=0.8).encode(x=f"{low}:Q", x2=f"{high}:Q"),  # ty: ignore[missing-attribute]
         )
-    return alt.layer(*layers).properties(width=WIDTH, height=190, title=title)  # ty: ignore[invalid-return-type]
+    return alt.layer(*layers).properties(width=WIDTH, height=190, title=title)  # ty: ignore[invalid-explicit-return]
 
 
 def figure_11() -> alt.VConcatChart:
@@ -821,12 +821,12 @@ def figure_11() -> alt.VConcatChart:
     constant = data.filter(pl.col("sky") == "constant path")
     sky = data.filter(pl.col("sky") == "placebo sky")
     limit = (
-        alt.Chart(pl.DataFrame({"x": [score.LIMIT_FALSE_WORST]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [score.LIMIT_FALSE_WORST]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=GREY, strokeDash=[4, 3])
         .encode(x="x:Q")
     )
     half = (
-        alt.Chart(pl.DataFrame({"x": [score.LIMIT_FALSE_MEDIAN]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [score.LIMIT_FALSE_MEDIAN]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=GREY, strokeDash=[1, 2])
         .encode(x="x:Q")
     )
@@ -859,7 +859,7 @@ def figure_11() -> alt.VConcatChart:
         ),
     )
     drift_limit = (
-        alt.Chart(pl.DataFrame({"x": [score.LIMIT_DRIFT]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [score.LIMIT_DRIFT]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=GREY, strokeDash=[4, 3])
         .encode(x="x:Q")
     )
@@ -915,7 +915,7 @@ def figure_12() -> alt.VConcatChart:
         "Estimate from the final fit on all data",
     ]
     injection = (
-        alt.Chart(long)  # ty: ignore[unresolved-attribute]
+        alt.Chart(long)  # ty: ignore[missing-attribute]
         .mark_line(point=True, strokeWidth=2)
         .encode(
             x=alt.X(
@@ -961,7 +961,7 @@ def figure_12() -> alt.VConcatChart:
     )
     real = alt.layer(
         _zero_rule(x=1.0),
-        base.mark_rule(strokeWidth=1.5).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule(strokeWidth=1.5).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "p10:Q",
                 title=(
@@ -972,7 +972,7 @@ def figure_12() -> alt.VConcatChart:
             ),
             x2="p90:Q",
         ),
-        base.mark_point(filled=True, size=45, opacity=1).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_point(filled=True, size=45, opacity=1).encode(  # ty: ignore[missing-attribute]
             x=alt.X("median_ratio:Q", scale=alt.Scale(domain=[0.9, 1.3]))
         ),
     ).properties(
@@ -983,7 +983,7 @@ def figure_12() -> alt.VConcatChart:
     return (
         alt.vconcat(injection, real)
         .resolve_scale(color="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text=(
                     "On the real series the first estimate of the newest week is typically "
@@ -1030,12 +1030,12 @@ def figure_13() -> alt.VConcatChart:
         )
     )
     diagonal = (
-        alt.Chart(pl.DataFrame({"x": [0.4, 0.95], "y": [0.4, 0.95]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.4, 0.95], "y": [0.4, 0.95]}))  # ty: ignore[missing-attribute]
         .mark_line(color=GREY, strokeDash=[4, 3])
         .encode(x="x:Q", y="y:Q")
     )
     lines = (
-        alt.Chart()  # ty: ignore[unresolved-attribute]
+        alt.Chart()  # ty: ignore[missing-attribute]
         .mark_line(point=True, strokeWidth=2)
         .encode(
             x=alt.X(
@@ -1076,14 +1076,14 @@ def figure_13() -> alt.VConcatChart:
         color=_fit_colour(legend=False, fits=[POST_HOC, FROZEN]),
     )
     target = (
-        alt.Chart(pl.DataFrame({"x": [0.9]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.9]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=GREY, strokeDash=[4, 3])
         .encode(x="x:Q")
     )
     bottom = (
         alt.layer(
             target,
-            base.mark_point(filled=True, size=40, opacity=1).encode(  # ty: ignore[unresolved-attribute]
+            base.mark_point(filled=True, size=40, opacity=1).encode(  # ty: ignore[missing-attribute]
                 x=alt.X(
                     "coverage_90:Q",
                     title="Coverage of the 90% interval",
@@ -1178,25 +1178,25 @@ def figure_14() -> alt.VConcatChart:
             part = mine.filter(pl.col("fit") == fit)
             drawn = GREY if site == "D5" else colour
             layers.append(
-                alt.Chart(part.filter(pl.col("low_mw").is_not_null()))  # ty: ignore[unresolved-attribute]
+                alt.Chart(part.filter(pl.col("low_mw").is_not_null()))  # ty: ignore[missing-attribute]
                 .mark_area(opacity=0.22, interpolate="step-after", color=drawn)
                 .encode(x=x, y=alt.Y("low_mw:Q", title=None), y2="high_mw:Q")
             )
             layers.append(
-                alt.Chart(part)  # ty: ignore[unresolved-attribute]
+                alt.Chart(part)  # ty: ignore[missing-attribute]
                 .mark_line(strokeWidth=1.6, interpolate="step-after", color=drawn)
                 .encode(x=x, y=alt.Y("capacity_mw:Q", title=None, scale=alt.Scale(zero=True)))
             )
         band, line = layers[0], layers[1]
         del band, line
         scenario = (
-            alt.Chart(mine.filter(pl.col("fit") == SEASON_YEAR))  # ty: ignore[unresolved-attribute]
+            alt.Chart(mine.filter(pl.col("fit") == SEASON_YEAR))  # ty: ignore[missing-attribute]
             .transform_fold(["scenario_dayL_mw", "scenario_sunload_mw"], as_=["scenario", "mw"])
             .mark_line(strokeWidth=1, strokeDash=[4, 3], color="#222222", interpolate="step-after")
             .encode(x=x, y="mw:Q", detail="scenario:N")
         )
         dots = (
-            alt.Chart(anchors.filter(pl.col("name") == label))  # ty: ignore[unresolved-attribute]
+            alt.Chart(anchors.filter(pl.col("name") == label))  # ty: ignore[missing-attribute]
             .mark_point(shape="diamond", filled=True, size=70, color="#222222", opacity=1)
             .encode(x="week_start:T", y="value:Q")
         )
@@ -1208,7 +1208,7 @@ def figure_14() -> alt.VConcatChart:
     return (
         alt.vconcat(*panels, spacing=4)
         .resolve_scale(color="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text=(
                     "The season-year constant and the post hoc path agree on level and "
@@ -1310,12 +1310,12 @@ def figure_15() -> alt.VConcatChart:
         label = PRIMARY_LABEL[site]
         mine = paths.filter(pl.col("name") == label)
         shade = (
-            alt.Chart(falls.filter(pl.col("name") == label))  # ty: ignore[unresolved-attribute]
+            alt.Chart(falls.filter(pl.col("name") == label))  # ty: ignore[missing-attribute]
             .mark_rect(color=ocf.BRAND_ORANGE, opacity=0.18)
             .encode(x="start:T", x2="end:T")
         )
         lines = [
-            alt.Chart(mine)  # ty: ignore[unresolved-attribute]
+            alt.Chart(mine)  # ty: ignore[missing-attribute]
             .mark_line(strokeWidth=1.4, interpolate="step-after", color=colour)
             .encode(x=x, y=alt.Y(f"{column}:Q", title=None, scale=alt.Scale(zero=True)))
             for column, colour in colours.items()
@@ -1328,7 +1328,7 @@ def figure_15() -> alt.VConcatChart:
     return (
         alt.vconcat(*panels, spacing=4)
         .resolve_scale(color="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text=(
                     "Where the symmetric path falls for 8 weeks or more, the post hoc path often "
@@ -1376,7 +1376,7 @@ def figure_16() -> alt.VConcatChart:
         source=pl.col("source").replace(LEVEL_SOURCES),
     )
     band = (
-        alt.Chart(  # ty: ignore[unresolved-attribute]
+        alt.Chart(  # ty: ignore[missing-attribute]
             pl.DataFrame({"low": [level["tolerance_low"][0]], "high": [level["tolerance_high"][0]]})
         )
         .mark_rect(color="#E3EBFF", opacity=0.8)
@@ -1395,7 +1395,7 @@ def figure_16() -> alt.VConcatChart:
             legend=alt.Legend(orient="top", columns=1, labelLimit=420),
         ),
     )
-    dots = base.mark_point(filled=True, size=60, opacity=1).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=60, opacity=1).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "ratio:Q",
             title="Series over the outside figure (1 means they agree; log scale)",
@@ -1405,7 +1405,7 @@ def figure_16() -> alt.VConcatChart:
         shape=alt.Shape("result:N", title="Result", legend=alt.Legend(orient="top")),
     )
     one = (
-        alt.Chart(pl.DataFrame({"x": [1.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [1.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=GREY, strokeDash=[4, 3])
         .encode(x="x:Q")
     )
@@ -1435,7 +1435,7 @@ def figure_16() -> alt.VConcatChart:
         "Embedded generators of 1 MW or more in the register",
     ]
     bottom = (
-        alt.Chart(register)  # ty: ignore[unresolved-attribute]
+        alt.Chart(register)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=60, opacity=1)
         .encode(
             x=alt.X("mw:Q", title="Capacity (MW)", scale=alt.Scale(zero=True)),
@@ -1457,7 +1457,7 @@ def figure_16() -> alt.VConcatChart:
     return (
         alt.vconcat(top, bottom)
         .resolve_scale(color="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text=(
                     "The series agrees with DESNZ's domestic estimate at some Primaries "
@@ -1494,12 +1494,12 @@ def figure_17() -> alt.Chart:
     )
     data = data.filter(pl.col("fit").is_in([SEASON_YEAR, POST_HOC, FROZEN, SYMMETRIC, FREE]))
     diagonal = (
-        alt.Chart(pl.DataFrame({"x": [0.0, 0.5], "y": [0.0, 0.5]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0, 0.5], "y": [0.0, 0.5]}))  # ty: ignore[missing-attribute]
         .mark_line(color=GREY, strokeDash=[4, 3])
         .encode(x="x:Q", y="y:Q")
     )
     points = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=14, opacity=0.5, clip=True)
         .encode(
             x=alt.X(
@@ -1516,7 +1516,7 @@ def figure_17() -> alt.Chart:
         )
         .properties(width=WIDTH, height=300)
     )
-    return alt.layer(diagonal, points).properties(  # ty: ignore[invalid-return-type]
+    return alt.layer(diagonal, points).properties(  # ty: ignore[invalid-explicit-return]
         title=_title(
             text=(
                 "Scored on the real series plus the injection, most paths have a smaller error "
@@ -1564,7 +1564,7 @@ def main() -> None:
     for number in args.figures:
         path = common.DOCS_DIR / f"figure_{number:02d}.svg"
         chart = FIGURES[number]().configure_mark(aria=False)
-        chart.save(path)
+        chart.save(path)  # ty: ignore[missing-attribute]
         if args.optimise:
             subprocess.run(
                 ["npx", "svgo@4", "--multipass", "--precision=1", "--final-newline", str(path)],

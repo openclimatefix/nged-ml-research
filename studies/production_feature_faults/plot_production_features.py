@@ -95,7 +95,7 @@ def lines(
     return (
         alt.Chart(data)
         .mark_line(point=True, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(f"{x}:Q", title=x_title),
             y=alt.Y(f"{y}:Q", title=y_title),
             color=colour(group, domain=domain),
@@ -192,7 +192,7 @@ def plot_rates(data: pl.DataFrame, *, ylabel: str, last_band_label: str = BANDS[
     return (
         alt.Chart(data)
         .mark_point(size=80, filled=True, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "band:N",
                 title="Forecast lead from power issuance",
@@ -224,7 +224,7 @@ def plot_windchill(rates: pl.DataFrame, profile: pl.DataFrame) -> alt.VConcatCha
     zero = (
         alt.Chart(pl.DataFrame({"zero": [0]}))
         .mark_rule(color=ocf.BLACK_1)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y="zero:Q"
         )
     )
@@ -236,7 +236,7 @@ def plot_precipitation(data: pl.DataFrame) -> alt.Chart:
     return (
         alt.Chart(data)
         .mark_point(size=75, filled=True, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "month:O", title="Weather-run start month (UTC)", axis=alt.Axis(labelAngle=-45)
             ),
@@ -258,7 +258,7 @@ def plot_weekday(data: pl.DataFrame) -> alt.VConcatChart:
     top = (
         alt.Chart(data)
         .mark_line(point=True, color=ocf.BRAND_ORANGE, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("weekday:N", sort=order, title=None),
             y=alt.Y("ordinal:Q", title="Ordinal code (0–6)"),
         )
@@ -273,7 +273,7 @@ def plot_weekday(data: pl.DataFrame) -> alt.VConcatChart:
     bottom = (
         alt.Chart(cyclic)
         .mark_line(point=True, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("weekday:N", sort=order, title="Local weekday (Monday to Sunday)"),
             y=alt.Y("value:Q", title="Circular feature value"),
             color=colour("column", domain=["sine", "cosine"]),
@@ -297,7 +297,7 @@ def plot_temperature(data: pl.DataFrame) -> alt.Chart:
     return (
         alt.Chart(subset)
         .mark_bar(aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("range:Q", title="Mean daily temperature range (°C)"),
             y=alt.Y("sampling:N", title=None, sort=["3-hour samples", "6-hour subset"]),
             color=colour("sampling", domain=["3-hour samples", "6-hour subset"]),
@@ -315,7 +315,7 @@ def plot_completeness(data: pl.DataFrame) -> alt.Chart:
     return (
         alt.Chart(subset)
         .mark_point(filled=True, size=55, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("percent:Q", title="Null or NaN rows (%; all forecast leads)"),
             y=alt.Y("feature:N", title=None, axis=alt.Axis(labelLimit=330)),
             color=colour("split", domain=["Training", "Validation"]),
@@ -382,7 +382,7 @@ def main() -> None:
                 subtitleFontSize=11,
             )
         ).configure_legend(orient="top", labelLimit=400)
-        spec = chart.to_dict()
+        spec = chart.to_dict()  # ty: ignore[missing-attribute]
         (args.output / f"production_feature_faults_{key}.svg").write_text(vlc.vegalite_to_svg(spec))
         (args.png_dir / f"{key}.png").write_bytes(vlc.vegalite_to_png(spec, scale=2))
         print(f"rendered {key}", flush=True)

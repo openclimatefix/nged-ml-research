@@ -10,7 +10,7 @@ from typing import Final
 
 import altair as alt
 import polars as pl
-from e00521_refs import DATA as DATA_521  # ty: ignore[unresolved-import]
+from e00521_refs import DATA as DATA_521  # ty: ignore[import-not-found]
 from plotting import ocf_theme as theme
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
@@ -169,7 +169,7 @@ def figure_gain() -> None:
             scale=alt.Scale(domain=list(COLOURS), range=list(COLOURS.values())),
             legend=alt.Legend(orient="top", title=None),
         )
-        bar = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+        bar = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "low_bonferroni_month:Q",
                 title="CRPS minus L-1d (points of capacity; more negative is better)",
@@ -177,12 +177,12 @@ def figure_gain() -> None:
             x2="high_bonferroni_month:Q",
             color=colour,
         )
-        dot = base.mark_point(filled=True, size=45).encode(x="difference:Q", color=colour)  # ty: ignore[unresolved-attribute]
+        dot = base.mark_point(filled=True, size=45).encode(x="difference:Q", color=colour)  # ty: ignore[missing-attribute]
         zero = (
-            alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas())  # ty: ignore[missing-attribute]
             .mark_rule(color="black")
             .encode(x="x:Q")
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         panels.append(
             alt.layer(zero, bar, dot).properties(
                 width=WIDTH, height=200, title=alt.TitleParams(label, anchor="start")
@@ -209,7 +209,7 @@ def figure_primary(g: pl.DataFrame) -> None:
     )
     long = long.with_columns(arm=pl.col("arm").str.replace(" - L-1d5", "")).to_pandas()
     chart = (
-        alt.Chart(long)  # ty: ignore[unresolved-attribute]
+        alt.Chart(long)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             y=alt.Y("label:N", sort=eight.sort("M0 - L-1d5")["label"].to_list(), title="Primary"),

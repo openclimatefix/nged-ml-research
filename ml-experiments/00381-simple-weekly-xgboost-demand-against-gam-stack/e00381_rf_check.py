@@ -14,8 +14,8 @@ PYTHONPATH=ml-experiments/00087-bg2-best-guess-assembled-with-drop-one-ablations
 
 from datetime import UTC, datetime
 
-import e00087_fit_demand as fd  # ty: ignore[unresolved-import]
-import e00381_fit as fit  # ty: ignore[unresolved-import]
+import e00087_fit_demand as fd  # ty: ignore[import-not-found]
+import e00381_fit as fit  # ty: ignore[import-not-found]
 import numpy as np
 
 SITES = ("D12", "D2", "D8")

@@ -26,14 +26,14 @@ import math
 from pathlib import Path
 from typing import Final
 
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00425_prep as prep425  # ty: ignore[unresolved-import]
-import e00470_build as build470  # ty: ignore[unresolved-import]
-import e00470_score as score470  # ty: ignore[unresolved-import]
-import e00491_fit as fit491  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00425_prep as prep425  # ty: ignore[import-not-found]
+import e00470_build as build470  # ty: ignore[import-not-found]
+import e00470_score as score470  # ty: ignore[import-not-found]
+import e00491_fit as fit491  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-from e00435_tailcore import TAIL_LEVELS  # ty: ignore[unresolved-import]
+from e00435_tailcore import TAIL_LEVELS  # ty: ignore[import-not-found]
 
 MONTHS: Final[tuple[str, ...]] = fit491.FOLDS
 KEYS: Final[list[str]] = build470.KEYS

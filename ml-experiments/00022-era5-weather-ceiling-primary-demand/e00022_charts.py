@@ -44,7 +44,7 @@ def _title(*, text: str, lines: list[str]) -> alt.TitleParams:
 
 
 def _zero_rule() -> alt.Chart:
-    return alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#999999").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    return alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#999999").encode(x="x:Q")  # ty: ignore[missing-attribute]
 
 
 def figure_1() -> alt.TopLevelMixin:
@@ -55,10 +55,10 @@ def figure_1() -> alt.TopLevelMixin:
         .with_columns(label=pl.col("treatment").replace_strict(ARM_LABELS))
     )
     base = alt.Chart(data).encode(y=alt.Y("label:N", sort=list(ARM_LABELS.values()), title=None))
-    points = base.mark_point(filled=True, size=70, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=70, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
         x=alt.X("difference:Q", title="Difference in quantile score (points of capacity)")
     )
-    bars = base.mark_rule(color=ocf.DATA_BLUE).encode(x="lower:Q", x2="upper:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(color=ocf.DATA_BLUE).encode(x="lower:Q", x2="upper:Q")  # ty: ignore[missing-attribute]
     return alt.layer(_zero_rule(), bars, points).properties(
         width=PLOT_WIDTH,
         height=260,
@@ -85,10 +85,10 @@ def figure_2() -> alt.TopLevelMixin:
         (pl.col("treatment") == "era5_all") & pl.col("scope").is_in(bands)
     )
     base = alt.Chart(data).encode(y=alt.Y("scope:N", sort=bands, title="Lead"))
-    points = base.mark_point(filled=True, size=70, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=70, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
         x=alt.X("difference:Q", title="Difference in quantile score (points of capacity)")
     )
-    bars = base.mark_rule(color=ocf.DATA_BLUE).encode(x="lower:Q", x2="upper:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(color=ocf.DATA_BLUE).encode(x="lower:Q", x2="upper:Q")  # ty: ignore[missing-attribute]
     return alt.layer(_zero_rule(), bars, points).properties(
         width=PLOT_WIDTH,
         height=200,

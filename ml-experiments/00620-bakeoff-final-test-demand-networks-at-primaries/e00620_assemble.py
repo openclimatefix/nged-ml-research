@@ -20,11 +20,11 @@ import os
 import sys
 from pathlib import Path
 
-import e00582_arms as a  # ty: ignore[unresolved-import]
-import e00593_export as x593  # ty: ignore[unresolved-import]
-import e00597_common as k597  # ty: ignore[unresolved-import]
-import e00620_extend as ext  # ty: ignore[unresolved-import]
-import e00620_gate as gate  # ty: ignore[unresolved-import]
+import e00582_arms as a  # ty: ignore[import-not-found]
+import e00593_export as x593  # ty: ignore[import-not-found]
+import e00597_common as k597  # ty: ignore[import-not-found]
+import e00620_extend as ext  # ty: ignore[import-not-found]
+import e00620_gate as gate  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

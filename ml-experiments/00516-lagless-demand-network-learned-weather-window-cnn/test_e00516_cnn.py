@@ -15,9 +15,9 @@ sys.path[:0] = [
     ),
 ]
 
-import e00397_models as base  # ty: ignore[unresolved-import]
-import e00516_cnn as cnn  # ty: ignore[unresolved-import]
-import torch  # ty: ignore[unresolved-import]
+import e00397_models as base  # ty: ignore[import-not-found]
+import e00516_cnn as cnn  # ty: ignore[import-not-found]
+import torch  # ty: ignore[import-not-found]
 
 
 def test_encoder_returns_a_small_vector() -> None:

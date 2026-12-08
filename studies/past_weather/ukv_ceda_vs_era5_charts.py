@@ -200,7 +200,7 @@ def margin_band(*, margin: float, x_domain: tuple[float, float]) -> alt.Chart:
     return (
         alt.Chart(pl.DataFrame({"low": [-margin], "high": [margin]}))
         .mark_rect(color=ocf.GREY_3, opacity=0.5)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("low:Q", scale=alt.Scale(domain=list(x_domain)), axis=None),
             x2="high:Q",
         )
@@ -791,7 +791,7 @@ def absolute_figure(*, errors: pl.DataFrame) -> alt.VConcatChart:
                 ),
             ),
         )
-        rule = base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+        rule = base.mark_rule().encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "lower:Q",
                 scale=alt.Scale(zero=False),
@@ -800,7 +800,7 @@ def absolute_figure(*, errors: pl.DataFrame) -> alt.VConcatChart:
             ),
             x2="upper:Q",
         )
-        dot = base.mark_point(filled=True, size=60).encode(x="value:Q")  # ty: ignore[unresolved-attribute]
+        dot = base.mark_point(filled=True, size=60).encode(x="value:Q")  # ty: ignore[missing-attribute]
         panels.append(
             alt.layer(
                 rule.transform_filter(alt.datum.setting == "pooled"),
@@ -829,7 +829,7 @@ def absolute_figure(*, errors: pl.DataFrame) -> alt.VConcatChart:
             )
         )
         .configure_view(stroke=None)
-        .configure_legend(orient="bottom", direction="horizontal")
+        .configure_legend(orient="bottom", direction="horizontal")  # ty: ignore[missing-attribute]
     )
 
 
@@ -854,7 +854,7 @@ def steps_figure(*, steps: pl.DataFrame) -> alt.VConcatChart:
     panels = [
         alt.Chart(long.filter(pl.col("variable") == variable))
         .mark_line(strokeWidth=1)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("date:T", title="Month", axis=alt.Axis(format="%Y", tickCount="year")),
             y=alt.Y("mean:Q", title=f"Monthly mean difference ({unit})"),
             color=alt.Color(
@@ -897,7 +897,7 @@ def steps_figure(*, steps: pl.DataFrame) -> alt.VConcatChart:
             )
         )
         .configure_view(stroke=None)
-        .configure_legend(orient="bottom", direction="horizontal")
+        .configure_legend(orient="bottom", direction="horizontal")  # ty: ignore[missing-attribute]
     )
 
 
@@ -993,7 +993,7 @@ def predictions_chart(
         (
             alt.Chart(data)
             .mark_line(strokeWidth=1, aria=False)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("hours:Q", title="Hours from the start of the week"),
                 y=alt.Y("value:Q", title=None),
                 color=alt.Color(

@@ -106,7 +106,7 @@ def figure_1() -> None:
             legend=alt.Legend(title=None, orient="top", direction="vertical", labelLimit=400),
         ),
     )
-    rules = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[unresolved-attribute]
+    rules = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "lower:Q",
             title="Difference in quantile score (points of capacity; negative = first arm better)",
@@ -114,13 +114,13 @@ def figure_1() -> None:
         ),
         x2="upper:Q",
     )
-    dots = base.mark_point(filled=True, size=90, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=90, aria=False).encode(  # ty: ignore[missing-attribute]
         x="difference:Q"
     )
     zero = (
         alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas())
         .mark_rule(color="black", strokeDash=[4, 3])
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     chart = (rules + dots + zero).properties(
         width=PLOT_WIDTH,
@@ -159,7 +159,7 @@ def figure_2() -> None:
     chart = (
         alt.Chart(long.to_pandas())
         .mark_line(point=True, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("month:T", title="Month of forecast run", axis=alt.Axis(format="%b %y")),
             y=alt.Y("mw:Q", title="Embedded-solar capacity (MW)", scale=alt.Scale(zero=False)),
             color=alt.Color(
@@ -204,7 +204,7 @@ def figure_3() -> None:
         base = alt.Chart(table.to_pandas()).encode(
             y=alt.Y("label:N", sort=order, title=None),
         )
-        rules = base.mark_rule(strokeWidth=3, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+        rules = base.mark_rule(strokeWidth=3, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "lower:Q",
                 title="Season-year vintage minus held capacity (points of capacity)",
@@ -213,13 +213,13 @@ def figure_3() -> None:
             ),
             x2="upper:Q",
         )
-        dots = base.mark_point(filled=True, size=90, color=ocf.DATA_BLUE, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        dots = base.mark_point(filled=True, size=90, color=ocf.DATA_BLUE, aria=False).encode(  # ty: ignore[missing-attribute]
             x="difference:Q"
         )
         zero = (
             alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas())
             .mark_rule(color="black", strokeDash=[4, 3])
-            .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x="x:Q")  # ty: ignore[missing-attribute]
         )
         panels.append((rules + dots + zero).properties(width=PLOT_WIDTH, height=120, title=name))
     chart = alt.vconcat(*panels).properties(

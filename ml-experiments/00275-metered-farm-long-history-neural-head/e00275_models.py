@@ -5,8 +5,8 @@ Its last layer is zero-initialised, so before training its forecast equals the p
 the tuning-row offsets. Powers are over capacity.
 """
 
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
 
 def mlp(*, n_in: int, n_out: int, hidden: int = 64, zero_last: bool = False) -> nn.Sequential:

@@ -21,9 +21,9 @@ import time
 from pathlib import Path
 from typing import Final
 
-import e00514_data as d514  # ty: ignore[unresolved-import]
-import e00514_detect as det  # ty: ignore[unresolved-import]
-import e00514_train as train  # ty: ignore[unresolved-import]
+import e00514_data as d514  # ty: ignore[import-not-found]
+import e00514_detect as det  # ty: ignore[import-not-found]
+import e00514_train as train  # ty: ignore[import-not-found]
 import numpy as np
 
 RECOMPUTE_STEPS: Final[int] = 45 * 48

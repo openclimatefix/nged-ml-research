@@ -74,11 +74,11 @@ def _interval_chart(
         }
     else:
         encode = {"color": alt.value(ocf.DATA_BLUE)}
-    points = base.mark_point(filled=True, size=55).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=55).encode(  # ty: ignore[missing-attribute]
         x=alt.X("difference:Q", title=xtitle), **encode
     )
-    bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q", **encode)  # ty: ignore[unresolved-attribute]
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=GREY).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q", **encode)  # ty: ignore[missing-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=GREY).encode(x="x:Q")  # ty: ignore[missing-attribute]
     return alt.layer(zero, bars, points).properties(width=WIDTH, height=height, title=title)
 
 
@@ -201,7 +201,7 @@ def figure_2(*, tables: dict[str, pl.DataFrame]) -> alt.TopLevelMixin:
         )
     )
     cells = (
-        alt.Chart(heat)  # ty: ignore[unresolved-attribute]
+        alt.Chart(heat)  # ty: ignore[missing-attribute]
         .mark_rect()
         .encode(
             x=alt.X("speed_bin:O", title="ERA5 100 m wind speed (m/s, 1 m/s bins)"),
@@ -218,7 +218,7 @@ def figure_2(*, tables: dict[str, pl.DataFrame]) -> alt.TopLevelMixin:
     )
     speed = tables["speed_bin"]
     line = (
-        alt.Chart(speed)  # ty: ignore[unresolved-attribute]
+        alt.Chart(speed)  # ty: ignore[missing-attribute]
         .mark_line(point=True, color=ocf.DATA_BLUE)
         .encode(
             x=alt.X("cell:O", title="ERA5 100 m wind speed (m/s, 1 m/s bins)"),
@@ -259,7 +259,7 @@ def figure_3(*, tables: dict[str, pl.DataFrame]) -> alt.TopLevelMixin:
     for name, label, order in spec:
         frame = tables[name]
         panels.append(
-            alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+            alt.Chart(frame)  # ty: ignore[missing-attribute]
             .mark_bar(color=ocf.DATA_BLUE)
             .encode(
                 x=alt.X("cell:O", title=label, sort=order),
@@ -343,7 +343,7 @@ def figure_5(*, d5: dict) -> alt.TopLevelMixin:
         ]
     )
     bars = (
-        alt.Chart(importance)  # ty: ignore[unresolved-attribute]
+        alt.Chart(importance)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             y=alt.Y("input:N", sort="-x", title=None),
@@ -378,7 +378,7 @@ def figure_5(*, d5: dict) -> alt.TopLevelMixin:
         ]
     )
     lines = (
-        alt.Chart(pdp)  # ty: ignore[unresolved-attribute]
+        alt.Chart(pdp)  # ty: ignore[missing-attribute]
         .mark_line()
         .encode(
             x=alt.X("value:Q", title=None),
@@ -479,7 +479,7 @@ def figure_7(*, score: dict) -> alt.TopLevelMixin:
     ]
     data = pl.DataFrame(rows)
     scores = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X(
@@ -514,11 +514,11 @@ def figure_7(*, score: dict) -> alt.TopLevelMixin:
             axis=alt.Axis(values=[3, 6, 12, 24, 48, 69]),
         )
     )
-    band = base.mark_area(opacity=0.25, color=ocf.DATA_BLUE).encode(y="lower:Q", y2="upper:Q")  # ty: ignore[unresolved-attribute]
-    line = base.mark_line(point=True, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+    band = base.mark_area(opacity=0.25, color=ocf.DATA_BLUE).encode(y="lower:Q", y2="upper:Q")  # ty: ignore[missing-attribute]
+    line = base.mark_line(point=True, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("difference:Q", title="Core minus XGBoost (points)")
     )
-    zero = alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(color=GREY).encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(color=GREY).encode(y="y:Q")  # ty: ignore[missing-attribute]
     return alt.vconcat(
         scores, alt.layer(zero, band, line).properties(width=WIDTH, height=130)
     ).properties(

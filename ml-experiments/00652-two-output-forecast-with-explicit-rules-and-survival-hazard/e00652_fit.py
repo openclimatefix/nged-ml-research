@@ -19,9 +19,9 @@ import argparse
 import multiprocessing as mp
 import time
 
-import e00650_common as c650  # ty: ignore[unresolved-import]
-import e00650_fit as f650  # ty: ignore[unresolved-import]
-import e00652_common as c652  # ty: ignore[unresolved-import]
+import e00650_common as c650  # ty: ignore[import-not-found]
+import e00650_fit as f650  # ty: ignore[import-not-found]
+import e00652_common as c652  # ty: ignore[import-not-found]
 import numpy as np
 
 LAMBDA = 0.05
@@ -65,11 +65,11 @@ def extras(*, z: dict, idx: np.ndarray, kind: str, mixture: str) -> tuple[np.nda
 
 
 def fit_one(job: tuple[str, str, int]) -> str:
-    import e00647_fit as f647  # ty: ignore[unresolved-import]
-    import e00647_head as h  # ty: ignore[unresolved-import]
-    import e00647_head as h647  # ty: ignore[unresolved-import]
-    import e00652_head as h652  # ty: ignore[unresolved-import]
-    import torch  # ty: ignore[unresolved-import]
+    import e00647_fit as f647  # ty: ignore[import-not-found]
+    import e00647_head as h  # ty: ignore[import-not-found]
+    import e00647_head as h647  # ty: ignore[import-not-found]
+    import e00652_head as h652  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[import-not-found]
 
     torch.set_num_threads(1)
     arm_name, month, seed = job
@@ -155,7 +155,7 @@ def fit_one(job: tuple[str, str, int]) -> str:
         bce = (bce * m * wt).sum() / torch.clamp((m * wt).sum(), min=1e-6)
         return pin + LAMBDA * bce
 
-    from torch import nn  # ty: ignore[unresolved-import]
+    from torch import nn  # ty: ignore[import-not-found]
 
     best, best_state, bad, log = np.inf, None, 0, []
     n = len(train.y)

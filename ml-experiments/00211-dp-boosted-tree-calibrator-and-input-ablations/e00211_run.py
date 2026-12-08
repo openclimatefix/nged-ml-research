@@ -16,7 +16,7 @@ import e00211_data as data_module
 import e00211_model as model_module
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 TRAIN_END: Final[np.datetime64] = np.datetime64("2025-06-28", "us")
 VALID: Final[tuple[np.datetime64, np.datetime64]] = (

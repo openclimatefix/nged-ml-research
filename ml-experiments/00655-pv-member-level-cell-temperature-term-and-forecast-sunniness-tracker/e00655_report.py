@@ -9,9 +9,9 @@ import os
 from pathlib import Path
 
 import altair as alt
-import e00639_analyse as a639  # ty: ignore[unresolved-import]
-import e00639_common as k639  # ty: ignore[unresolved-import]
-import e00644_analyse as a644  # ty: ignore[unresolved-import]
+import e00639_analyse as a639  # ty: ignore[import-not-found]
+import e00639_common as k639  # ty: ignore[import-not-found]
+import e00644_analyse as a644  # ty: ignore[import-not-found]
 import e00655_analyse as an
 import e00655_fit as fit
 import numpy as np
@@ -64,17 +64,17 @@ def headline(*, arms: tuple[str, ...], title: str, name: str) -> None:
             axis=alt.Axis(labelAngle=0),
         )
     )
-    band = base.mark_errorband(opacity=0.15).encode(  # ty: ignore[unresolved-attribute]
+    band = base.mark_errorband(opacity=0.15).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("lo:Q", title=None), y2="hi:Q", color=colour
-    )  # ty: ignore[unresolved-attribute]
-    line = base.mark_line(point=True).encode(  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
+    line = base.mark_line(point=True).encode(  # ty: ignore[missing-attribute]
         y=alt.Y(
             "crps:Q",
             title="CRPS on sunny middays (points of capacity)",
             scale=alt.Scale(zero=False),
         ),
         color=colour,
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     save((band + line).properties(width=W, height=300, title=title), name)
     print(
         name,
@@ -110,12 +110,12 @@ def gain_chart() -> None:
     colour = alt.Color("arm:N", sort=dom, scale=alt.Scale(domain=dom, range=[COLOURS[a] for a in arms]), legend=None)  # fmt: skip
     y = alt.Y("arm:N", sort=dom, title=None, axis=alt.Axis(labelLimit=260))
     rule = (
-        alt.Chart(df)  # ty: ignore[unresolved-attribute]
+        alt.Chart(df)  # ty: ignore[missing-attribute]
         .mark_rule(strokeWidth=2)
         .encode(y=y, x=alt.X("lo:Q", title="CRPS gain (points)"), x2="hi:Q", color=colour)
-    )  # ty: ignore[unresolved-attribute]
-    point = alt.Chart(df).mark_point(filled=True, size=70).encode(y=y, x="gain:Q", color=colour)  # ty: ignore[unresolved-attribute]
-    zero = alt.Chart(df).mark_rule(color="black", strokeDash=[4, 3]).encode(x=alt.datum(0))  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
+    point = alt.Chart(df).mark_point(filled=True, size=70).encode(y=y, x="gain:Q", color=colour)  # ty: ignore[missing-attribute]
+    zero = alt.Chart(df).mark_rule(color="black", strokeDash=[4, 3]).encode(x=alt.datum(0))  # ty: ignore[missing-attribute]
     save(
         alt.layer(rule, point, zero)
         .properties(width=150, height=260)
@@ -163,14 +163,14 @@ def forecast_examples() -> None:
     ):
         d = df.filter(pl.col("hour") <= hi)
         base = alt.Chart(d).encode(x=alt.X("hour:Q", title="Hours after the forecast origin"))
-        b90 = base.mark_area(opacity=0.2).encode(  # ty: ignore[unresolved-attribute]
+        b90 = base.mark_area(opacity=0.2).encode(  # ty: ignore[missing-attribute]
             y=alt.Y("q05:Q", title="Net demand (points of capacity)"),
             y2="q95:Q",
             color=alt.Color("arm:N", legend=alt.Legend(title=None, orient="bottom")),
-        )  # ty: ignore[unresolved-attribute]
-        b50 = base.mark_area(opacity=0.3).encode(y="q25:Q", y2="q75:Q", color="arm:N")  # ty: ignore[unresolved-attribute]
-        med = base.mark_line().encode(y="q50:Q", color="arm:N")  # ty: ignore[unresolved-attribute]
-        act = base.mark_line(color="black", strokeDash=[4, 3]).encode(y="actual:Q")  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
+        b50 = base.mark_area(opacity=0.3).encode(y="q25:Q", y2="q75:Q", color="arm:N")  # ty: ignore[missing-attribute]
+        med = base.mark_line().encode(y="q50:Q", color="arm:N")  # ty: ignore[missing-attribute]
+        act = base.mark_line(color="black", strokeDash=[4, 3]).encode(y="actual:Q")  # ty: ignore[missing-attribute]
         save(
             alt.layer(b90, b50, med, act)
             .properties(width=W - 100, height=200)
@@ -214,7 +214,7 @@ def curve_example() -> None:
             )
         ]
     )
-    chart = alt.Chart(df).mark_line().encode(  # ty: ignore[unresolved-attribute]
+    chart = alt.Chart(df).mark_line().encode(  # ty: ignore[missing-attribute]
         x=alt.X("hour:Q", title="Hour of day (UTC)"), y=alt.Y("u:Q", title="Solar curve (share of the 99th percentile)"),
         color=alt.Color("curve:N", legend=alt.Legend(title=None, orient="bottom")),
     ).properties(width=W, height=240, title="One Primary, one day: the three curves")  # fmt: skip

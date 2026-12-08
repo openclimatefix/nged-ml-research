@@ -9,7 +9,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import altair as alt
-import e00087_common as common  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
 import e00669_common as k
 import e00669_score as sc
 import numpy as np
@@ -38,7 +38,7 @@ def lead_chart(*, score: Path) -> alt.Chart:
             a.select("series", "lead_day", "crps", "crps_lo", "crps_hi"),
         ]
     ).with_columns(day=pl.col("lead_day") + 1)
-    base = alt.Chart(long.to_pandas()).encode(  # ty: ignore[unresolved-attribute]
+    base = alt.Chart(long.to_pandas()).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "day:Q",
             title="Forecast day (days after the 12:00 UTC origin)",
@@ -51,7 +51,7 @@ def lead_chart(*, score: Path) -> alt.Chart:
             legend=alt.Legend(orient="top", columns=3),
         ),
     )
-    band = base.mark_area(opacity=0.2).encode(  # ty: ignore[unresolved-attribute]
+    band = base.mark_area(opacity=0.2).encode(  # ty: ignore[missing-attribute]
         y=alt.Y(
             "crps_lo:Q",
             title="CRPS (points of capacity; smaller is better)",
@@ -59,7 +59,7 @@ def lead_chart(*, score: Path) -> alt.Chart:
         ),
         y2="crps_hi:Q",
     )
-    line = base.mark_line(point=True, strokeWidth=2).encode(y="crps:Q")  # ty: ignore[unresolved-attribute]
+    line = base.mark_line(point=True, strokeWidth=2).encode(y="crps:Q")  # ty: ignore[missing-attribute]
     return (band + line).properties(
         width=620,
         height=300,
@@ -75,9 +75,9 @@ def lead_chart(*, score: Path) -> alt.Chart:
 
 
 def month_chart(*, scored: pl.DataFrame) -> alt.Chart:
-    m = scored.group_by("group", "month").agg(crps=pl.col("crps").mean()).to_pandas()  # ty: ignore[unresolved-attribute]
+    m = scored.group_by("group", "month").agg(crps=pl.col("crps").mean()).to_pandas()  # ty: ignore[missing-attribute]
     return (
-        alt.Chart(m)  # ty: ignore[unresolved-attribute]
+        alt.Chart(m)  # ty: ignore[missing-attribute]
         .mark_line(point=True, strokeWidth=2)
         .encode(
             x=alt.X("month:N", title="Month of the forecast origin", axis=alt.Axis(labelAngle=-45)),
@@ -104,20 +104,20 @@ def month_chart(*, scored: pl.DataFrame) -> alt.Chart:
 def forecast_panel(
     *, f: pl.DataFrame, y: pl.DataFrame, title: str, height: int = 200, hours: int = 24
 ) -> alt.Chart:
-    pdf = f.to_pandas()  # ty: ignore[unresolved-attribute]
+    pdf = f.to_pandas()  # ty: ignore[missing-attribute]
     x = alt.X("valid_time:T", title=None)
     b90 = (
-        alt.Chart(pdf)  # ty: ignore[unresolved-attribute]
+        alt.Chart(pdf)  # ty: ignore[missing-attribute]
         .mark_area(opacity=0.2, color="#306BFF")
         .encode(x=x, y=alt.Y("q05:Q", title="MW"), y2="q95:Q")
     )
-    b50 = alt.Chart(pdf).mark_area(opacity=0.35, color="#306BFF").encode(x=x, y="q25:Q", y2="q75:Q")  # ty: ignore[unresolved-attribute]
-    med = alt.Chart(pdf).mark_line(color="#306BFF", strokeWidth=1.5).encode(x=x, y="q50:Q")  # ty: ignore[unresolved-attribute]
+    b50 = alt.Chart(pdf).mark_area(opacity=0.35, color="#306BFF").encode(x=x, y="q25:Q", y2="q75:Q")  # ty: ignore[missing-attribute]
+    med = alt.Chart(pdf).mark_line(color="#306BFF", strokeWidth=1.5).encode(x=x, y="q50:Q")  # ty: ignore[missing-attribute]
     act = (
-        alt.Chart(y.to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(y.to_pandas())  # ty: ignore[missing-attribute]
         .mark_line(color="#FF4901", strokeWidth=1.5)
         .encode(x=x, y="power:Q")
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     _ = hours
     return (b90 + b50 + med + act).properties(
         width=620, height=height, title=alt.TitleParams(title, anchor="start", fontSize=12)
@@ -165,7 +165,7 @@ def examples(*, out: Path) -> None:
             ),
         ]
         save(
-            alt.vconcat(*panels).resolve_scale(y="independent"),
+            alt.vconcat(*panels).resolve_scale(y="independent"),  # ty: ignore[invalid-argument-type]
             out / f"figure_day_ahead_{site}.svg",
         )
         panels = [
@@ -184,7 +184,7 @@ def examples(*, out: Path) -> None:
                 220,
             ),
         ]
-        save(alt.vconcat(*panels).resolve_scale(y="independent"), out / f"figure_14_day_{site}.svg")
+        save(alt.vconcat(*panels).resolve_scale(y="independent"), out / f"figure_14_day_{site}.svg")  # ty: ignore[invalid-argument-type]
     # (3) the largest observed demand of the year at each series: forecast issued 2 days before the day
     panels = []
     for site in files:
@@ -202,7 +202,7 @@ def examples(*, out: Path) -> None:
             )
         )
         print(site, "peak", peak, flush=True)
-    save(alt.vconcat(*panels).resolve_scale(y="independent"), out / "figure_largest_demand.svg")
+    save(alt.vconcat(*panels).resolve_scale(y="independent"), out / "figure_largest_demand.svg")  # ty: ignore[invalid-argument-type]
 
 
 def main(score: Path, out: Path) -> None:

@@ -18,9 +18,9 @@ scripts with `PYTHONPATH` set to the folders of experiments 269, 129, and 474.
 from dataclasses import dataclass
 from typing import Final
 
-import e00269_common as c269  # ty: ignore[unresolved-import]
-import e00269_fit as f269  # ty: ignore[unresolved-import]
-import e00474_common as c474  # ty: ignore[unresolved-import]
+import e00269_common as c269  # ty: ignore[import-not-found]
+import e00269_fit as f269  # ty: ignore[import-not-found]
+import e00474_common as c474  # ty: ignore[import-not-found]
 import numpy as np
 from studies.dp_features import FeatureCache
 from studies.dp_gam import derated_unit_shape

@@ -62,7 +62,7 @@ def density_panel(
         "x:Q", title="ERA5 100 m wind speed (m/s)", axis=WIND_AXIS, scale=alt.Scale(domain=[0, 25])
     )
     heat = (
-        alt.Chart(density)  # ty: ignore[unresolved-attribute]
+        alt.Chart(density)  # ty: ignore[missing-attribute]
         .mark_rect(aria=False)
         .encode(
             x=base_x,
@@ -77,26 +77,26 @@ def density_panel(
         )
     )
     line = (
-        alt.Chart(site_bins)  # ty: ignore[unresolved-attribute]
+        alt.Chart(site_bins)  # ty: ignore[missing-attribute]
         .mark_line(color=ocf.BRAND_ORANGE, strokeWidth=2, aria=False)
         .encode(x="centre:Q", y="median:Q")
     )
     band_lo = (
-        alt.Chart(site_bins)  # ty: ignore[unresolved-attribute]
+        alt.Chart(site_bins)  # ty: ignore[missing-attribute]
         .mark_line(color=ocf.BRAND_ORANGE, strokeWidth=1, strokeDash=[4, 3], aria=False)
         .encode(x="centre:Q", y="p05:Q")
     )
     band_hi = (
-        alt.Chart(site_bins)  # ty: ignore[unresolved-attribute]
+        alt.Chart(site_bins)  # ty: ignore[missing-attribute]
         .mark_line(color=ocf.BRAND_ORANGE, strokeWidth=1, strokeDash=[4, 3], aria=False)
         .encode(x="centre:Q", y="p95:Q")
     )
     rule = (
-        alt.Chart(pl.DataFrame({"x": [cut_in]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [cut_in]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="#444444", strokeDash=[2, 2], aria=False)
         .encode(x="x:Q")
     )
-    return alt.layer(heat, band_lo, band_hi, line, rule).properties(  # ty: ignore[invalid-return-type]
+    return alt.layer(heat, band_lo, band_hi, line, rule).properties(  # ty: ignore[invalid-explicit-return]
         width=WIDTH, height=190, title=f"{site} ({unit}, capacity {capacity:.1f})"
     )
 
@@ -110,7 +110,7 @@ def figure_1(*, joined: pl.DataFrame, bins: pl.DataFrame, report: dict) -> None:
     chart = (
         alt.vconcat(*panels)
         .resolve_scale(color="shared")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text="Power against ERA5 wind speed: low-power rows persist well above the turbines' cut-in speed",
                 line="Shade: half-hours per 0.5 m/s by power bin (log scale), 2019-09 to 2026-09. Solid line: median per 0.5 m/s wind bin. Dashed lines: 5% and 95%. Vertical dotted line: cut-in speed used for 1.5 times cut-in (see page).",
@@ -128,7 +128,7 @@ def figure_2(*, by_year: pl.DataFrame) -> None:
             centre=pl.col("bin_lo") + 0.25
         )
         base = alt.Chart(data)
-        band = base.mark_area(color=ocf.DATA_BLUE_LIGHT, opacity=0.7, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        band = base.mark_area(color=ocf.DATA_BLUE_LIGHT, opacity=0.7, aria=False).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "centre:Q",
                 title="Wind (m/s)",
@@ -138,7 +138,7 @@ def figure_2(*, by_year: pl.DataFrame) -> None:
             y=alt.Y("p05:Q", title=f"{site} power ({UNITS[site]})"),
             y2="p95:Q",
         )
-        med = base.mark_line(color=ocf.BRAND_ORANGE, aria=False).encode(x="centre:Q", y="median:Q")  # ty: ignore[unresolved-attribute]
+        med = base.mark_line(color=ocf.BRAND_ORANGE, aria=False).encode(x="centre:Q", y="median:Q")  # ty: ignore[missing-attribute]
         rows.append(
             alt.layer(band, med)
             .properties(width=54, height=90)
@@ -160,7 +160,7 @@ def figure_3(*, report: dict) -> None:
             rows.append({"site": site, "wind": b["bin_lo"] + 0.25, "idle_share": b["idle_share"]})
     data = pl.DataFrame(rows).filter(pl.col("wind") < 20)
     line = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_line(point=True, aria=False)
         .encode(
             x=alt.X(
@@ -183,7 +183,7 @@ def figure_3(*, report: dict) -> None:
         .properties(width=WIDTH, height=230)
     )
     rule = (
-        alt.Chart(pl.DataFrame({"y": [0.01]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [0.01]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="#444444", strokeDash=[4, 3], aria=False)
         .encode(y="y:Q")
     )
@@ -218,7 +218,7 @@ def figure_4(*, runs: pl.DataFrame, joined: pl.DataFrame) -> None:
     panels = []
     for site in ("W1", "W2", "W3"):
         panels.append(
-            alt.Chart(data.filter(pl.col("site") == site))  # ty: ignore[unresolved-attribute]
+            alt.Chart(data.filter(pl.col("site") == site))  # ty: ignore[missing-attribute]
             .mark_bar(color=SITE_COLOURS[site], aria=False)
             .encode(
                 x=alt.X(
@@ -239,7 +239,7 @@ def figure_4(*, runs: pl.DataFrame, joined: pl.DataFrame) -> None:
 def figure_5(*, monthly: pl.DataFrame) -> None:
     """Draw one figure (see the module docstring)."""
     (
-        alt.Chart(monthly)  # ty: ignore[unresolved-attribute]
+        alt.Chart(monthly)  # ty: ignore[missing-attribute]
         .mark_line(point=True, aria=False)
         .encode(
             x=alt.X(

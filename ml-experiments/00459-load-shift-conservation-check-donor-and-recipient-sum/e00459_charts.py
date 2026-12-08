@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00459_conservation as cons  # ty: ignore[unresolved-import]
+import e00459_conservation as cons  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from plotting import ocf_theme as ocf
@@ -74,9 +74,9 @@ def event_figure(*, grid: cons.Grid, events: list[dict], rows: pl.DataFrame) -> 
             ]
         ).drop_nans("deviation_mw")
         span = pl.DataFrame({"a": [0.0], "b": [(e["end"] - e["onset"]) / 48.0]})
-        shade = alt.Chart(span).mark_rect(color=ocf.GREY_3, opacity=0.5).encode(x="a:Q", x2="b:Q")  # ty: ignore[unresolved-attribute]
+        shade = alt.Chart(span).mark_rect(color=ocf.GREY_3, opacity=0.5).encode(x="a:Q", x2="b:Q")  # ty: ignore[missing-attribute]
         lines = (
-            alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+            alt.Chart(frame)  # ty: ignore[missing-attribute]
             .mark_line(clip=True)
             .encode(
                 x=alt.X("day:Q", title="Days since the labelled onset"),
@@ -148,7 +148,7 @@ def histogram_figure(*, rows: pl.DataFrame) -> None:
             )
     data = pl.concat(parts)
     chart = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_bar(opacity=0.7)
         .encode(
             x=alt.X(
@@ -221,7 +221,7 @@ def share_figure(*, grid: cons.Grid, events: list[dict]) -> None:
             )
         data = pl.concat(frames).drop_nans("share")
         panels.append(
-            alt.Chart(data)  # ty: ignore[unresolved-attribute]
+            alt.Chart(data)  # ty: ignore[missing-attribute]
             .mark_line(clip=True)
             .encode(
                 x=alt.X("day:T", title=None),

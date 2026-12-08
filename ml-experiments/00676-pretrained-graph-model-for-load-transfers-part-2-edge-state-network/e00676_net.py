@@ -12,9 +12,9 @@ from __future__ import annotations
 
 from typing import Final
 
-import torch  # ty: ignore[unresolved-import]
-from e00675_net import Encoder  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
+from e00675_net import Encoder  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
 N_LAGS: Final[int] = 19
 STEP_CHANNEL: Final[int] = 20

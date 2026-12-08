@@ -65,7 +65,7 @@ def _tod_panel(
     chart = (
         alt.Chart(table, title=alt.TitleParams(title, anchor="start", fontSize=11, offset=2))
         .mark_line(interpolate="step-after", strokeWidth=1.6, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "hour:Q",
                 scale=alt.Scale(domain=[0, 24], nice=False),
@@ -88,7 +88,7 @@ def _tod_panel(
     zero = (
         alt.Chart(pl.DataFrame({"y": [0.0]}))
         .mark_rule(color=ocf.BLACK_1, strokeWidth=0.7, strokeDash=[4, 3], aria=False)
-        .encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+        .encode(y="y:Q")  # ty: ignore[missing-attribute]
     )
     return cast(Layer, alt.layer(chart, zero) if value == "output_mw" else alt.layer(chart))
 
@@ -281,12 +281,12 @@ def frequency_figure() -> alt.VConcatChart:
         points = (
             alt.Chart(pl.concat(dots))
             .mark_circle(size=7, opacity=0.18, aria=False)
-            .encode(x=x_axis, y=y_axis, color=colour)  # ty: ignore[unresolved-attribute]
+            .encode(x=x_axis, y=y_axis, color=colour)  # ty: ignore[missing-attribute]
         )
         lines = (
             alt.Chart(pl.concat(means))
             .mark_line(point=True, strokeWidth=2, aria=False)
-            .encode(x=x_axis, y=y_axis, color=colour)  # ty: ignore[unresolved-attribute]
+            .encode(x=x_axis, y=y_axis, color=colour)  # ty: ignore[missing-attribute]
         )
         row = summary.filter(pl.col("bmu_id") == bmu_id).row(0, named=True)
         title = (
@@ -366,7 +366,7 @@ def behaviour_figure() -> alt.VConcatChart:
         chart = (
             alt.Chart(long, title=alt.TitleParams(title, anchor="start", fontSize=11, offset=2))
             .mark_bar(aria=False)
-            .encode(**encodings)  # ty: ignore[unresolved-attribute]
+            .encode(**encodings)  # ty: ignore[missing-attribute]
         )
         text = chart.mark_text(align="left", dx=3, fontSize=9, aria=False).encode(
             text=alt.Text("value:Q", format=".1f"), color=alt.value(ocf.BLACK_1)
@@ -441,7 +441,7 @@ def price_rank_figure() -> alt.VConcatChart:
     bars = (
         alt.Chart(table)
         .mark_bar(color=ocf.DATA_BLUE, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "half_hour:N",
                 sort=order,

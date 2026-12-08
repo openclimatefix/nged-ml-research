@@ -10,11 +10,11 @@ import json
 from datetime import UTC, date, datetime
 from typing import Final
 
-import e00506_data as data  # ty: ignore[unresolved-import]
-import e00508_common as common  # ty: ignore[unresolved-import]
+import e00506_data as data  # ty: ignore[import-not-found]
+import e00508_common as common  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-from e00508_geometry import Mats  # ty: ignore[unresolved-import]
+from e00508_geometry import Mats  # ty: ignore[import-not-found]
 
 DIP_POINTS: Final[float] = 6.9
 """Experiment 506's dip threshold (points of capacity)."""

@@ -60,10 +60,10 @@ def _interval_chart(
         ),
     )
     return (
-        base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule().encode(  # ty: ignore[missing-attribute]
             x=alt.X("low:Q", title=axis_title, scale=alt.Scale(domain=domain)), x2="high:Q"
         )
-        + base.mark_point(filled=True, size=70).encode(x="point:Q")  # ty: ignore[unresolved-attribute]
+        + base.mark_point(filled=True, size=70).encode(x="point:Q")  # ty: ignore[missing-attribute]
     ).properties(width=WIDTH, height=110)
 
 
@@ -118,12 +118,12 @@ def figure_contrasts(*, data: pl.DataFrame) -> alt.TopLevelMixin:
     zero = (
         alt.Chart(pl.DataFrame({"x": [0.0]}))
         .mark_rule(color="grey", strokeDash=[4, 3])
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     gain = (
         alt.Chart(pl.DataFrame({"x": [0.03]}))
         .mark_rule(color=ocf.BRAND_ORANGE, strokeDash=[2, 2])
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     return (chart + zero + gain).properties(
         title=_title(
@@ -163,7 +163,7 @@ def figure_by_step(*, data: pl.DataFrame) -> alt.TopLevelMixin:
     return (
         alt.Chart(pl.DataFrame(rows))
         .mark_bar()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("band:N", title=None, axis=alt.Axis(labelAngle=0, labelLimit=160)),
             xOffset="arm:N",
             y=alt.Y("share:Q", title="Share of transfers found"),
@@ -201,7 +201,7 @@ def figure_real() -> alt.TopLevelMixin:
     return (
         alt.Chart(pl.DataFrame(rows))
         .mark_bar()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y(
                 "label:N", sort=list(ARM_LABELS.values()), title=None, axis=alt.Axis(labelLimit=320)
             ),

@@ -85,7 +85,7 @@ def figure_d5(*, report: dict) -> alt.TopLevelMixin:
     for label, heading in (("kept", "Rows outside the switching events"), ("all", "All rows")):
         data = width_frame(report=report, site="D5", label=label)
         panels.append(
-            alt.Chart(data, title=heading, width=WIDTH - 90, height=170)  # ty: ignore[unresolved-attribute]
+            alt.Chart(data, title=heading, width=WIDTH - 90, height=170)  # ty: ignore[missing-attribute]
             .mark_line(point=True, clip=True)
             .encode(
                 x=alt.X(
@@ -118,7 +118,7 @@ def figure_all_sites(*, report: dict) -> alt.TopLevelMixin:
     ]
     data = pl.concat(frames)
     return (
-        alt.Chart(data, width=(WIDTH - 120) // 2, height=120)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data, width=(WIDTH - 120) // 2, height=120)  # ty: ignore[missing-attribute]
         .mark_line(point=False, clip=True)
         .encode(
             x=alt.X("day:O", title="Lead day", axis=alt.Axis(labelAngle=0)),
@@ -147,21 +147,21 @@ def figure_contrasts(*, report: dict) -> alt.TopLevelMixin:
                 rows.append({"period": period, "arm": ARM_NAMES[arm], "site": site, **c})
     data = pl.DataFrame(rows)
     base = alt.Chart(data, width=WIDTH - 150, height=150)
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="black").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="black").encode(x="x:Q")  # ty: ignore[missing-attribute]
     limit = (
-        alt.Chart(pl.DataFrame({"x": [0.005]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.005]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=GREY, strokeDash=[4, 3])
         .encode(x="x:Q")
     )
     layers = (
-        base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule().encode(  # ty: ignore[missing-attribute]
             x=alt.X("lower:Q", title="Quantile score minus arm A's (points; negative is better)"),
             x2="upper:Q",
             y=alt.Y("site:N", title=None, sort=["pooled", "D5", "D10", "D11", "D14", "D16", "D9"]),
             color=_colour(),
             yOffset="arm:N",
         )
-        + base.mark_point(filled=True, size=40).encode(  # ty: ignore[unresolved-attribute]
+        + base.mark_point(filled=True, size=40).encode(  # ty: ignore[missing-attribute]
             x="estimate:Q", y="site:N", color=_colour(), yOffset="arm:N"
         )
         + zero
@@ -187,7 +187,7 @@ def figure_coverage(*, report: dict) -> alt.TopLevelMixin:
     ]
     data = pl.DataFrame(rows)
     line = (
-        alt.Chart(data, width=WIDTH - 90, height=200)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data, width=WIDTH - 90, height=200)  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X("day:O", title="Lead day", axis=alt.Axis(labelAngle=0)),
@@ -198,7 +198,7 @@ def figure_coverage(*, report: dict) -> alt.TopLevelMixin:
         )
     )
     rule = (
-        alt.Chart(pl.DataFrame({"y": [0.95]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [0.95]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="black", strokeDash=[4, 3])
         .encode(y="y:Q")
     )

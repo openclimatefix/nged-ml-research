@@ -23,9 +23,9 @@ from pathlib import Path
 from statistics import NormalDist
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00386_adapter as adapter  # ty: ignore[unresolved-import]
-import e00386_score_a as stage_a  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00386_adapter as adapter  # ty: ignore[import-not-found]
+import e00386_score_a as stage_a  # ty: ignore[import-not-found]
 import e00611_pool as pool
 import numpy as np
 import polars as pl

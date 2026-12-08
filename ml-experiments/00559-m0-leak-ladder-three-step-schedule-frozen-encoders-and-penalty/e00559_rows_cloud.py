@@ -1,11 +1,11 @@
 # ruff: noqa: ANN001, ANN201, ANN202, D103, E501
 """Write per-row CRPS of the cloud arms A11c and A11c-null (2 seeds) on the 4 folds from 2025-12, into `work/scores_cloud`."""
 
-import e00454_build as build454  # ty: ignore[unresolved-import]
-import e00470_build as build470  # ty: ignore[unresolved-import]
-import e00470_heads as heads470  # ty: ignore[unresolved-import]
-import e00470_score as score470  # ty: ignore[unresolved-import]
-import e00511_score as k511  # ty: ignore[unresolved-import]
+import e00454_build as build454  # ty: ignore[import-not-found]
+import e00470_build as build470  # ty: ignore[import-not-found]
+import e00470_heads as heads470  # ty: ignore[import-not-found]
+import e00470_score as score470  # ty: ignore[import-not-found]
+import e00511_score as k511  # ty: ignore[import-not-found]
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 

@@ -29,18 +29,18 @@ def main():
         title="CRPS difference (points of capacity; negative favours the school-term columns)",
         scale=alt.Scale(domain=[-1.0, 1.0]),
     )
-    bar = base.mark_rule(color=theme.DATA_BLUE, strokeWidth=3).encode(  # ty: ignore[unresolved-attribute]
+    bar = base.mark_rule(color=theme.DATA_BLUE, strokeWidth=3).encode(  # ty: ignore[missing-attribute]
         x=x, x2="real_minus_placebo_high:Q"
-    )  # ty: ignore[unresolved-attribute]
-    dot = base.mark_point(color=theme.BRAND_ORANGE, filled=True, size=70, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
+    dot = base.mark_point(color=theme.BRAND_ORANGE, filled=True, size=70, aria=False).encode(  # ty: ignore[missing-attribute]
         x="real_minus_placebo:Q"
-    )  # ty: ignore[unresolved-attribute]
-    noise = base.mark_point(color="grey", shape="cross", size=70, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
+    noise = base.mark_point(color="grey", shape="cross", size=70, aria=False).encode(  # ty: ignore[missing-attribute]
         x="seed_noise:Q"
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas()).mark_rule(color="black").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
-    )  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas()).mark_rule(color="black").encode(x="x:Q")  # ty: ignore[missing-attribute]
+    )  # ty: ignore[missing-attribute]
     chart = alt.layer(zero, bar, dot, noise).properties(
         width=470,
         height=380,
@@ -85,18 +85,18 @@ def figure_2():
     )
     d = c.to_pandas()
     base = alt.Chart().encode(y=alt.Y("arm:N", sort=list(LABEL.values()), title=None))
-    bar = base.mark_rule(color=theme.DATA_BLUE, strokeWidth=3).encode(  # ty: ignore[unresolved-attribute]
+    bar = base.mark_rule(color=theme.DATA_BLUE, strokeWidth=3).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "low_bonferroni_month:Q",
             title="Real minus placebo, CRPS points (negative favours real)",
             scale=alt.Scale(domain=[-2, 2]),
         ),
         x2="high_bonferroni_month:Q",
-    )  # ty: ignore[unresolved-attribute]
-    dot = base.mark_point(color=theme.BRAND_ORANGE, filled=True, size=50, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
+    dot = base.mark_point(color=theme.BRAND_ORANGE, filled=True, size=50, aria=False).encode(  # ty: ignore[missing-attribute]
         x="difference:Q"
-    )  # ty: ignore[unresolved-attribute]
-    zero = alt.Chart().mark_rule(color="black").encode(x=alt.datum(0))  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
+    zero = alt.Chart().mark_rule(color="black").encode(x=alt.datum(0))  # ty: ignore[missing-attribute]
     chart = (
         alt.layer(zero, bar, dot)
         .properties(width=200, height=130)

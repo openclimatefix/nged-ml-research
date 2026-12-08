@@ -18,9 +18,9 @@ the weather of every row is the run issued at or before the forecast origin by c
 
 from typing import Final
 
-import e00400_blend as b400  # ty: ignore[unresolved-import]
-import e00578_common as k578  # ty: ignore[unresolved-import]
-import e00582_common as k  # ty: ignore[unresolved-import]
+import e00400_blend as b400  # ty: ignore[import-not-found]
+import e00578_common as k578  # ty: ignore[import-not-found]
+import e00582_common as k  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

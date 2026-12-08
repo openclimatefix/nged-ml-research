@@ -20,7 +20,7 @@ W: Final = 600
 
 
 def save(chart: alt.TopLevelMixin, name: str) -> None:
-    chart.configure_view(strokeWidth=0).save(DOCS / name)
+    chart.configure_view(strokeWidth=0).save(DOCS / name)  # ty: ignore[missing-attribute]
 
 
 def fig_hour() -> None:
@@ -31,7 +31,7 @@ def fig_hour() -> None:
         ]
     )
     save(
-        alt.Chart(d.to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(d.to_pandas())  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X(
@@ -60,7 +60,7 @@ def fig_d15_days() -> None:
     )
     long = d.unpivot(index="day", variable_name="series", value_name="mw")
     save(
-        alt.Chart(long.to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(long.to_pandas())  # ty: ignore[missing-attribute]
         .mark_point(size=14, filled=True)
         .encode(
             x=alt.X("day:T", title="Day (five test months)"),
@@ -111,12 +111,12 @@ def fig_fixes() -> None:
             legend=alt.Legend(orient="top"),
         ),
     )
-    pts = base.mark_point(filled=True, size=50).encode(  # ty: ignore[unresolved-attribute]
+    pts = base.mark_point(filled=True, size=50).encode(  # ty: ignore[missing-attribute]
         x=alt.X("pct:Q", title="Change in CRPS against K1 (%, negative is better)")
     )
-    bars = base.mark_rule().encode(x="lo:Q", x2="hi:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(x="lo:Q", x2="hi:Q")  # ty: ignore[missing-attribute]
     zero = (
-        alt.Chart(pl.DataFrame({"z": [0.0]}).to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"z": [0.0]}).to_pandas())  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 4], color="grey")
         .encode(x="z:Q")
     )
@@ -142,7 +142,7 @@ def fig_examples() -> None:
             .to_pandas()
         )
         band = (
-            alt.Chart(d)  # ty: ignore[unresolved-attribute]
+            alt.Chart(d)  # ty: ignore[missing-attribute]
             .mark_area(opacity=0.2, color=theme.DATA_BLUE)
             .encode(
                 x=alt.X("valid_time:T", title=None),
@@ -151,12 +151,12 @@ def fig_examples() -> None:
             )
         )
         band50 = (
-            alt.Chart(d)  # ty: ignore[unresolved-attribute]
+            alt.Chart(d)  # ty: ignore[missing-attribute]
             .mark_area(opacity=0.3, color=theme.DATA_BLUE)
             .encode(x="valid_time:T", y="q25:Q", y2="q75:Q")
         )
-        med = alt.Chart(d).mark_line(color=theme.DATA_BLUE).encode(x="valid_time:T", y="q50:Q")  # ty: ignore[unresolved-attribute]
-        obs = alt.Chart(d).mark_line(color="black").encode(x="valid_time:T", y="observed_power:Q")  # ty: ignore[unresolved-attribute]
+        med = alt.Chart(d).mark_line(color=theme.DATA_BLUE).encode(x="valid_time:T", y="q50:Q")  # ty: ignore[missing-attribute]
+        obs = alt.Chart(d).mark_line(color="black").encode(x="valid_time:T", y="observed_power:Q")  # ty: ignore[missing-attribute]
         parts.append((band + band50 + med + obs).properties(width=W, height=180, title=title))
     save(alt.vconcat(*parts), "fig_examples.svg")
 

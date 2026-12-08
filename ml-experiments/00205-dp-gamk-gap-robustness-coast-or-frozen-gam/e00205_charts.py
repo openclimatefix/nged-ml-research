@@ -47,7 +47,7 @@ def _save(chart: alt.TopLevelMixin, *, name: str) -> None:
 
 def _zero() -> alt.Chart:
     return (
-        alt.Chart(pl.DataFrame({"y": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=GREY, strokeDash=[4, 3])
         .encode(y="y:Q")
     )
@@ -89,10 +89,10 @@ def figure_headline(*, report: dict) -> alt.TopLevelMixin:
             legend=alt.Legend(title=None, orient="top", columns=2, labelLimit=320),
         ),
     )
-    line = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    line = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("low:Q", title="Quantile score minus the no-gap score (points)"), y2="high:Q"
     )
-    dot = base.mark_point(filled=True, size=60).encode(y="estimate:Q")  # ty: ignore[unresolved-attribute]
+    dot = base.mark_point(filled=True, size=60).encode(y="estimate:Q")  # ty: ignore[missing-attribute]
     return (_zero() + line + dot).properties(
         width=WIDTH,
         height=300,
@@ -139,13 +139,13 @@ def figure_contrast(*, report: dict) -> alt.TopLevelMixin:
             legend=alt.Legend(title=None, orient="top", columns=1),
         ),
     )
-    line = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    line = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         y=alt.Y(
             "low:Q", title="Difference in quantile score (points; below zero favours coasting)"
         ),
         y2="high:Q",
     )
-    dot = base.mark_point(filled=True, size=60).encode(y="estimate:Q")  # ty: ignore[unresolved-attribute]
+    dot = base.mark_point(filled=True, size=60).encode(y="estimate:Q")  # ty: ignore[missing-attribute]
     return (_zero() + line + dot).properties(
         width=WIDTH,
         height=300,
@@ -175,7 +175,7 @@ def figure_recovery(*, report: dict) -> alt.TopLevelMixin:
     colours = [ocf.DATA_GREEN, ocf.DATA_SKY, ocf.BRAND_ORANGE, ocf.DATA_PURPLE]
     domain = [f"{g}-hour gap" for g in GAPS]
     chart = (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X("k:Q", title="Hours between the end of the gap and the cutoff"),
@@ -188,7 +188,7 @@ def figure_recovery(*, report: dict) -> alt.TopLevelMixin:
         )
     )
     margin = (
-        alt.Chart(pl.DataFrame({"y": [0.02]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [0.02]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=GREY, strokeDash=[4, 3])
         .encode(y="y:Q")
     )
@@ -223,7 +223,7 @@ def figure_coverage(*, report: dict) -> alt.TopLevelMixin:
     panels = []
     for q, level in (("q05", 0.05), ("q95", 0.95)):
         points = (
-            alt.Chart(pl.DataFrame(rows).filter(pl.col("quantile") == q))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame(rows).filter(pl.col("quantile") == q))  # ty: ignore[missing-attribute]
             .mark_line(point=True)
             .encode(
                 x=alt.X("gap:N", sort=[f"{g} h" for g in GAPS], title="Gap length", axis=GAP_AXIS),
@@ -240,7 +240,7 @@ def figure_coverage(*, report: dict) -> alt.TopLevelMixin:
             )
         )
         line = (
-            alt.Chart(pl.DataFrame({"y": [level]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"y": [level]}))  # ty: ignore[missing-attribute]
             .mark_rule(color=GREY, strokeDash=[4, 3])
             .encode(y=alt.Y("y:Q", scale=alt.Scale(domain=[level - 0.04, level + 0.04])))
         )

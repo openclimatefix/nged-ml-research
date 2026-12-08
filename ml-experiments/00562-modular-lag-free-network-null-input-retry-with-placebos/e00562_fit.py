@@ -21,19 +21,19 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00397_models as base  # ty: ignore[unresolved-import]
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00428_data as data  # ty: ignore[unresolved-import]
-import e00510_common as c  # ty: ignore[unresolved-import]
-import e00511_common as k  # ty: ignore[unresolved-import]
-import e00511_fit as f  # ty: ignore[unresolved-import]
-import e00554_model as m  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00397_models as base  # ty: ignore[import-not-found]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00428_data as data  # ty: ignore[import-not-found]
+import e00510_common as c  # ty: ignore[import-not-found]
+import e00511_common as k  # ty: ignore[import-not-found]
+import e00511_fit as f  # ty: ignore[import-not-found]
+import e00554_model as m  # ty: ignore[import-not-found]
 import e00562_columns as cols
 import e00562_model as xm
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 NAME = "00562-modular-lag-free-network-null-input-retry-with-placebos"
@@ -114,7 +114,7 @@ def train(
     if len(val_idx) > c.VALIDATION_ROWS:
         pick = torch.randperm(len(val_idx), generator=generator)[: c.VALIDATION_ROWS]
         val_idx = val_idx[pick.to(device)]
-    fresh = list(model.mixer_ft.parameters())  # ty: ignore[unresolved-attribute]
+    fresh = list(model.mixer_ft.parameters())  # ty: ignore[missing-attribute, missing-union-attribute]
     fresh_ids = {id(q) for q in fresh}
     groups = [
         {"params": [q for q in model.parameters() if id(q) not in fresh_ids], "lr": lr},
@@ -350,12 +350,12 @@ def checks(*, month: str) -> None:
         xm.ExtraMdn(
             n_primaries=len(mr.base.target_mean), encoder=cols.ENCODER[BASE], n_extra=WIDTH
         ).mixer_ft.state_dict()
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     wide = new_model(
         outlier=False, n_inputs=m.N_INPUTS + WIDTH, n_primaries=len(mr.base.target_mean)
     )
     load_pretrained(model=wide, path=path)
-    plain.mixer_ft.load_state_dict(wide.mixer_ft.state_dict())  # ty: ignore[unresolved-attribute]
+    plain.mixer_ft.load_state_dict(wide.mixer_ft.state_dict())  # ty: ignore[missing-attribute, missing-union-attribute]
     plain.eval()
     wide.eval()
     x, p = torch.from_numpy(test.x[:5000]), torch.from_numpy(test.primary[:5000])

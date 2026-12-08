@@ -12,9 +12,9 @@ cases). Public farms are labelled P00 and up; their names stay out of every file
         uv run --no-sync python ml-experiments/00345-*/e00345_prep.py
 """
 
-import e00285_common as c285  # ty: ignore[unresolved-import]
-import e00285_run as run285  # ty: ignore[unresolved-import]
-import e00285_score as s285  # ty: ignore[unresolved-import]
+import e00285_common as c285  # ty: ignore[import-not-found]
+import e00285_run as run285  # ty: ignore[import-not-found]
+import e00285_score as s285  # ty: ignore[import-not-found]
 import e00345_common as common
 import numpy as np
 import polars as pl

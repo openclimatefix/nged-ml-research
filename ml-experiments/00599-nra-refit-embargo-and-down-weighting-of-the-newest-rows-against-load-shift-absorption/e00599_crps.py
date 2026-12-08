@@ -19,9 +19,9 @@ effect.
 
 from typing import Final
 
-import e00510_common as c510  # ty: ignore[unresolved-import]
-import e00587_common as c587  # ty: ignore[unresolved-import]
-import e00599_common as common  # ty: ignore[unresolved-import]
+import e00510_common as c510  # ty: ignore[import-not-found]
+import e00587_common as c587  # ty: ignore[import-not-found]
+import e00599_common as common  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

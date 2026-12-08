@@ -121,8 +121,8 @@ def main() -> None:  # noqa: D103, PLR0915
                 "site": site,
                 "capacity_mw": cap,
                 "rows": p.height,
-                "first": p["time"].min().date(),  # ty: ignore[unresolved-attribute]
-                "last": p["time"].max().date(),  # ty: ignore[unresolved-attribute]
+                "first": p["time"].min().date(),  # ty: ignore[missing-attribute]
+                "last": p["time"].max().date(),  # ty: ignore[missing-attribute]
                 "missing_half_hours": n_missing,
                 "missing_pct": round(100 * n_missing / full.len(), 2),
                 "duplicate_timestamps": n_dup,
@@ -233,7 +233,7 @@ def main() -> None:  # noqa: D103, PLR0915
         )
         for _, run in daily.filter(pl.col("low")).group_by("g"):
             if run.height >= 3:
-                steps.append({"site": site, "start": run["day"].min().date(), "days": run.height})  # ty: ignore[unresolved-attribute]
+                steps.append({"site": site, "start": run["day"].min().date(), "days": run.height})  # ty: ignore[missing-attribute]
         # Cleaned series (private): flagged rows keep their value and the reason.
         cleaned_parts.append(
             p.select(

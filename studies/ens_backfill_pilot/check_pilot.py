@@ -44,7 +44,7 @@ from studies.sources import ENS_BACKFILL_PILOT_DIR, REPO_DATA_DIR
 
 try:
     # Not a workspace dependency: run with `uv run --with eccodes`.
-    import eccodes  # ty: ignore[unresolved-import]
+    import eccodes  # ty: ignore[import-not-found]
 except ImportError:
     eccodes = None
 

@@ -10,8 +10,8 @@ and the truth rows. It does not use experiment 507's window-level generator.
 from dataclasses import dataclass, field
 from typing import Final
 
-import e00514_data as d514  # ty: ignore[unresolved-import]
-import e00514_detect as det  # ty: ignore[unresolved-import]
+import e00514_data as d514  # ty: ignore[import-not-found]
+import e00514_detect as det  # ty: ignore[import-not-found]
 import numpy as np
 
 WORLD_LENGTH: Final[int] = 90 * 48

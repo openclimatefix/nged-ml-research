@@ -19,7 +19,7 @@ os.environ.setdefault("E00252_ARM", "a1")
 
 from typing import Final
 
-import e00354_lib as lib  # ty: ignore[unresolved-import]
+import e00354_lib as lib  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

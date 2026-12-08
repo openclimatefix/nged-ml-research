@@ -18,11 +18,11 @@ uv run --no-sync python ml-experiments/00453-*/e00453_capacity.py
 
 from typing import Final
 
-import e00230_common as c230  # ty: ignore[unresolved-import]
-import e00347_s4_data as data347  # ty: ignore[unresolved-import]
-import e00450_score as score450  # ty: ignore[unresolved-import]
-import e00450_step1 as step1  # ty: ignore[unresolved-import]
-import e00453_data as data  # ty: ignore[unresolved-import]
+import e00230_common as c230  # ty: ignore[import-not-found]
+import e00347_s4_data as data347  # ty: ignore[import-not-found]
+import e00450_score as score450  # ty: ignore[import-not-found]
+import e00450_step1 as step1  # ty: ignore[import-not-found]
+import e00453_data as data  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

@@ -14,7 +14,7 @@ pre-registered arms set (1 - 0.01 / 2).
 
 import json
 
-import e00317_score as s317  # ty: ignore[unresolved-import]
+import e00317_score as s317  # ty: ignore[import-not-found]
 import e00319_common as common
 import numpy as np
 import polars as pl

@@ -63,7 +63,7 @@ def main() -> None:
     chart = alt.layer(
         alt.Chart(data)
         .mark_rule(strokeWidth=2)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "low:Q", title="Score difference (points)", scale=alt.Scale(domain=[-0.05, 0.07])
             ),
@@ -77,15 +77,15 @@ def main() -> None:
         ),
         alt.Chart(data)
         .mark_point(filled=True, size=70)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x="mean:Q", y=alt.Y("row:N", sort=None), color=alt.Color("group:N", legend=None)
         ),
         alt.Chart(pl.DataFrame({"v": [0.0]}))
         .mark_rule(strokeDash=[4, 3], color="#888")
-        .encode(x="v:Q"),  # ty: ignore[unresolved-attribute]
+        .encode(x="v:Q"),  # ty: ignore[missing-attribute]
         alt.Chart(pl.DataFrame({"v": [0.05]}))
         .mark_rule(strokeDash=[2, 2], color="#444")
-        .encode(x="v:Q"),  # ty: ignore[unresolved-attribute]
+        .encode(x="v:Q"),  # ty: ignore[missing-attribute]
     ).properties(width=WIDTH, height=260, title=title)
     chart.save(OUT_DIR / "figure_1_contrasts.svg")
 

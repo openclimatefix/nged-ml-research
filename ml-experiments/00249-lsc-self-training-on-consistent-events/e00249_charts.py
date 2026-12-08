@@ -79,7 +79,7 @@ def main() -> None:
         .agg(n=pl.len())
     )
     mix_chart: Any = (
-        alt.Chart(mix)  # ty: ignore[unresolved-attribute]
+        alt.Chart(mix)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             y=alt.Y("size:N", sort=["under 1 MW", "1 to 3 MW"], title=None),

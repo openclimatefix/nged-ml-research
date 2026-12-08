@@ -1735,7 +1735,7 @@ def test_sparse_exceedances_allocate_only_the_rows_that_plan_curtailment(
     original = node_curtailment_module.allocate_pro_rata_by_capacity
 
     def recording(**kwargs: object) -> pl.DataFrame:
-        heights.append(kwargs["frame"].height)  # ty: ignore[unresolved-attribute]
+        heights.append(kwargs["frame"].height)  # ty: ignore[missing-attribute]
         return original(**kwargs)  # ty: ignore[invalid-argument-type]
 
     monkeypatch.setattr(node_curtailment_module, "allocate_pro_rata_by_capacity", recording)

@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any, Final
 
 import altair as alt
-import e00087_common as common  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
 import e00387_data as data
 import e00387_fit as fit
 import plotting.ocf_theme as ocf

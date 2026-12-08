@@ -16,8 +16,8 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00404_fit as fit  # ty: ignore[unresolved-import]
-import e00404_score as score  # ty: ignore[unresolved-import]
+import e00404_fit as fit  # ty: ignore[import-not-found]
+import e00404_score as score  # ty: ignore[import-not-found]
 import polars as pl
 from plotting import ocf_theme as theme
 
@@ -91,17 +91,17 @@ def figure(*, site: str, month: str, onset: int, end: int, number: int) -> None:
         scale=alt.Scale(domain=day_range),
     )
     shade = (
-        alt.Chart(pl.DataFrame({"a": [0.0], "b": [(end - onset) / 48.0]}).to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"a": [0.0], "b": [(end - onset) / 48.0]}).to_pandas())  # ty: ignore[missing-attribute]
         .mark_rect(color=theme.GREY_3, opacity=0.35)
         .encode(x="a:Q", x2="b:Q")
     )
     area = (
-        alt.Chart(band.to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(band.to_pandas())  # ty: ignore[missing-attribute]
         .mark_area(color=theme.BRAND_ORANGE, opacity=0.18)
         .encode(x=x, y=alt.Y("low:Q", title="Power (% of capacity)"), y2="high:Q")
     )
     line = (
-        alt.Chart(lines.to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(lines.to_pandas())  # ty: ignore[missing-attribute]
         .mark_line(aria=False)
         .encode(
             x=x,

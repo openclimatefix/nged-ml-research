@@ -14,7 +14,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
-from e00665_score import CELLS  # ty: ignore[unresolved-import]
+from e00665_score import CELLS  # ty: ignore[import-not-found]
 from e00682_report import OUT
 
 SLUG: Final[str] = "00682-event-table-reconstruction-from-edge-flows-part-2-change-cost-model"

@@ -11,10 +11,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from e00658_data import CLASS_NONE, CLASS_SHIFT, N_CHANNELS
-from torch import nn  # ty: ignore[unresolved-import]
-from torch.nn import functional  # ty: ignore[unresolved-import]
+from torch import nn  # ty: ignore[import-not-found]
+from torch.nn import functional  # ty: ignore[import-not-found]
 
 DONOR_POS_WEIGHT: float = 5.0
 """Weight of a donor block in the donor loss (about 2% of blocks are donor blocks)."""

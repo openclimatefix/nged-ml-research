@@ -6,10 +6,10 @@ the 11 stored quantiles, because the networks store quantiles and not a mean.
 
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00381_score as s381  # ty: ignore[unresolved-import]
-import e00421_score as sc  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00381_score as s381  # ty: ignore[import-not-found]
+import e00421_score as sc  # ty: ignore[import-not-found]
 import polars as pl
 from studies.eval_protocol import metrics
 
@@ -128,7 +128,7 @@ def draw_headline() -> None:
     bars = (
         alt.Chart(frame)
         .mark_rule(strokeWidth=2)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=y,
             yOffset=off,
             x=alt.X(
@@ -142,15 +142,15 @@ def draw_headline() -> None:
     dots = (
         alt.Chart(frame)
         .mark_point(filled=True, size=70)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=y, yOffset=off, x="difference:Q", color=colour
         )
     )
     zero = (
         alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas())
         .mark_rule(strokeDash=[4, 4], color="grey")
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
-    )  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
+    )  # ty: ignore[missing-attribute]
     chart = (bars + dots + zero).properties(
         width=480,
         height=300,

@@ -34,9 +34,9 @@ def save(*, chart: alt.TopLevelMixin, name: str) -> None:
 def zero_rule(*, label: str) -> alt.LayerChart:
     """Return a dashed vertical rule at zero with a text label."""
     data = pl.DataFrame({"x": [0.0], "t": [label]})
-    rule = alt.Chart(data).mark_rule(strokeDash=[4, 3], color=GREY).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    rule = alt.Chart(data).mark_rule(strokeDash=[4, 3], color=GREY).encode(x="x:Q")  # ty: ignore[missing-attribute]
     text = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_text(align="left", dx=4, dy=-6, baseline="bottom", fontSize=10, color=GREY)
         .encode(x="x:Q", y=alt.value(0), text="t:N")
     )
@@ -62,13 +62,13 @@ def headline(*, asof: dict) -> alt.LayerChart:
         y=alt.Y("row:N", sort=None, title=None),
         color=alt.Color("colour:N", scale=None, legend=None),
     )
-    rules = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    rules = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "low:Q", title="Mean absolute error minus the control's (MW; more negative is better)"
         ),
         x2="high:Q",
     )
-    dots = base.mark_point(filled=True, size=70, opacity=1.0).encode(x="mean:Q")  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=70, opacity=1.0).encode(x="mean:Q")  # ty: ignore[missing-attribute]
     return (rules + dots + zero_rule(label="same as the control")).properties(
         width=WIDTH,
         height=250,
@@ -103,15 +103,15 @@ def sweep(*, asof: dict) -> alt.LayerChart:
         ),
         color=alt.Color("colour:N", scale=None, legend=None),
     )
-    rules = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    rules = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         y=alt.Y(
             "low:Q", title="Mean absolute error minus the control's (MW; more negative is better)"
         ),
         y2="high:Q",
     )
-    dots = base.mark_point(filled=True, size=70, opacity=1.0).encode(y="mean:Q")  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=70, opacity=1.0).encode(y="mean:Q")  # ty: ignore[missing-attribute]
     labels = (
-        alt.Chart(  # ty: ignore[unresolved-attribute]
+        alt.Chart(  # ty: ignore[missing-attribute]
             pl.DataFrame(
                 {"x": [91.0, 91.0], "y": [-0.12, -0.03], "t": ["D5 (orange)", "D9 (purple)"]}
             )
@@ -152,7 +152,7 @@ def screen(*, stage1: dict) -> alt.Chart:
                     }
                 )
     return (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_line(point=True, strokeWidth=2)
         .encode(
             x=alt.X(

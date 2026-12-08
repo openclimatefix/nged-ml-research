@@ -9,13 +9,13 @@ embedding, and compares each quantile with `predictions/L0PT/2026-01_s0_w0.parqu
 
 import json
 
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00428_data as data428  # ty: ignore[unresolved-import]
-import e00510_common as c510  # ty: ignore[unresolved-import]
-import e00522_common as common  # ty: ignore[unresolved-import]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00428_data as data428  # ty: ignore[import-not-found]
+import e00510_common as c510  # ty: ignore[import-not-found]
+import e00522_common as common  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 LEVELS = ("q01", "q05", "q10", "q25", "q40", "q50", "q60", "q75", "q90", "q95", "q99")
 

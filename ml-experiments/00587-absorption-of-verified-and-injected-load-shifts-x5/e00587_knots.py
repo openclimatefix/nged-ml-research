@@ -13,10 +13,10 @@ that fold month (capacity share), times the event's sign. Written to
 import sys
 
 sys.argv = ["e00565_fit.py", "fit", "--arm", "D5"]
-import e00565_fit as e  # ty: ignore[unresolved-import]
-import e00587_common as common  # ty: ignore[unresolved-import]
+import e00565_fit as e  # ty: ignore[import-not-found]
+import e00587_common as common  # ty: ignore[import-not-found]
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 KEYS = ("knot_new", "off_new")
 

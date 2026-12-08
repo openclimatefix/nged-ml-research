@@ -40,9 +40,9 @@ else:
 import json
 import time
 
-import e00587_common as c587  # ty: ignore[unresolved-import]
+import e00587_common as c587  # ty: ignore[import-not-found]
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 NAME = "00612-nra-combined-networks-three-class-roster-completion"
@@ -57,7 +57,7 @@ def world_dir(*, world: str, on: str | None = None):
 
 
 if KIND == "c2":
-    import e00612_nbarm as arm  # ty: ignore[unresolved-import]
+    import e00612_nbarm as arm  # ty: ignore[import-not-found]
 
     e = arm.e
     assert e.SPEC.tag == TAG
@@ -68,7 +68,7 @@ if KIND == "c2":
         e.WORK.mkdir(parents=True, exist_ok=True)
         arm.run_fit()
 else:
-    import e00565_fit as e  # ty: ignore[unresolved-import]
+    import e00565_fit as e  # ty: ignore[import-not-found]
     import numpy as np
 
     W565 = e.W

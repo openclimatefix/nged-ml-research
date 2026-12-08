@@ -12,8 +12,8 @@ Usage: python e00611_lag.py --group {bsp|gsp} [--months ...] [--seeds ...]
 
 import argparse
 
-import e00415_fit as f415  # ty: ignore[unresolved-import]
-import e00415_prep as prep  # ty: ignore[unresolved-import]
+import e00415_fit as f415  # ty: ignore[import-not-found]
+import e00415_prep as prep  # ty: ignore[import-not-found]
 import e00611_pool as pool
 import polars as pl
 

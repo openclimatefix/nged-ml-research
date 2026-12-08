@@ -18,7 +18,7 @@ import os
 import runpy
 import sys
 
-import e00510_common as c  # ty: ignore[unresolved-import]
+import e00510_common as c  # ty: ignore[import-not-found]
 import numpy as np
 from e00695_common import DATA_DIR
 

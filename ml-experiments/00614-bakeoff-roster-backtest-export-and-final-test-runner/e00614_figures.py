@@ -16,7 +16,7 @@ import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-import e00588_clean_panels as cp  # ty: ignore[unresolved-import]
+import e00588_clean_panels as cp  # ty: ignore[import-not-found]
 import e00614_export as ex
 import numpy as np
 import polars as pl

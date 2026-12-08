@@ -19,23 +19,23 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00397_models as base  # ty: ignore[unresolved-import]
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00428_data as data  # ty: ignore[unresolved-import]
-import e00448_run as r448  # ty: ignore[unresolved-import]
-import e00510_common as c  # ty: ignore[unresolved-import]
-import e00511_common as k  # ty: ignore[unresolved-import]
-import e00511_fit as f  # ty: ignore[unresolved-import]
-import e00559_extra as extra  # ty: ignore[unresolved-import]
-import e00559_model as m  # ty: ignore[unresolved-import]
-import e00559_model_drift as mdr  # ty: ignore[unresolved-import]
-import e00565_model_variants as var  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00397_models as base  # ty: ignore[import-not-found]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00428_data as data  # ty: ignore[import-not-found]
+import e00448_run as r448  # ty: ignore[import-not-found]
+import e00510_common as c  # ty: ignore[import-not-found]
+import e00511_common as k  # ty: ignore[import-not-found]
+import e00511_fit as f  # ty: ignore[import-not-found]
+import e00559_extra as extra  # ty: ignore[import-not-found]
+import e00559_model as m  # ty: ignore[import-not-found]
+import e00559_model_drift as mdr  # ty: ignore[import-not-found]
+import e00565_model_variants as var  # ty: ignore[import-not-found]
 import e00571_models as mine
 import e00571_world as world
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 WORLD = world.world_from_env()
 WORK = world.WORK
@@ -187,14 +187,14 @@ def fresh_mixer(*, model: m.ModularMdn) -> None:
     with torch.random.fork_rng(devices=[]):
         torch.manual_seed(FRESH_SEED)
         fresh = base.mlp(
-            n_in=model.mixer_ft[0].in_features,  # ty: ignore[not-subscriptable,unresolved-attribute]
+            n_in=model.mixer_ft[0].in_features,  # ty: ignore[not-subscriptable,missing-attribute]
             hidden=m.MIXER_HIDDEN,
             layers=2,
             n_out=3 * m.COMPONENTS,
             dropout=m.DROPOUT,
         )
         base.init_head(head=fresh, components=m.COMPONENTS)
-    model.mixer_ft.load_state_dict(fresh.state_dict())  # ty: ignore[unresolved-attribute]
+    model.mixer_ft.load_state_dict(fresh.state_dict())  # ty: ignore[missing-attribute]
 
 
 def load_pretrained_fresh(*, model: m.ModularMdn, path: Path) -> None:
@@ -297,7 +297,7 @@ def train(  # noqa: PLR0912, PLR0915
             nll = row_nll(out=model(x[b], p[b]), z=z[b], p=p[b])
             loss = (w[b] * nll).sum() / w[b].sum()
             if hasattr(model, "penalty"):
-                loss = loss + model.penalty()  # ty: ignore[call-non-callable]
+                loss = loss + model.penalty()  # ty: ignore[not-callable]
             optimiser.zero_grad()
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), c.GRAD_CLIP)
@@ -386,7 +386,7 @@ def build_test(*, month, standardiser):
         f"weather run {datetime.fromtimestamp(test.origin[0] / 1e6, UTC) - pub} (nwp_init_time <= power_fcst_init_time asserted for all rows of every test origin)"
     )
     print(month, "test checks passed |", CHECK["months"][month]["weather_example"], flush=True)
-    extra_cols = WT.rows(  # ty: ignore[unresolved-attribute]
+    extra_cols = WT.rows(  # ty: ignore[missing-attribute, missing-union-attribute]
         kind="ens", primary=test.primary, origin_idx=test.origin_idx, valid_idx=test.target_idx,
         null=False,
     )  # fmt: skip
@@ -417,7 +417,7 @@ def pretrain(*, device: str) -> None:
             (pre.target_idx.max() * c.prep422.STEP_US + c.prep422.GRID_START_US) / 1e6, UTC
         )
         assert latest <= refit_t - c.regimes.REFIT_CUTOFF_AGE, (latest, refit_t)
-        extra_cols = WT.rows(  # ty: ignore[unresolved-attribute]
+        extra_cols = WT.rows(  # ty: ignore[missing-attribute, missing-union-attribute]
             kind="era5", primary=pre.primary, origin_idx=pre.origin_idx, valid_idx=pre.target_idx,
             null=False,
         )  # fmt: skip
@@ -468,7 +468,7 @@ def freeze_staged_offset(
         model_file(tag="D5", month=month, day=day, seed=seed, sfx=sfx), map_location="cpu"
     )
     with torch.no_grad():
-        model.off_new.copy_(d5["knot_new"][:, 0])  # ty: ignore[call-non-callable]
+        model.off_new.copy_(d5["knot_new"][:, 0])  # ty: ignore[not-callable]
     model.off_new.requires_grad_(False)
 
 

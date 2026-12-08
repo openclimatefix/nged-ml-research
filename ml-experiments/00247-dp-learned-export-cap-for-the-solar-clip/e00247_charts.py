@@ -48,15 +48,15 @@ def interval_chart(
         y=alt.Y("row:N", sort=None, title=None),
         color=alt.Color("colour:N", scale=None, legend=None),
     )
-    rules = base.mark_rule(strokeWidth=2).encode(x=alt.X("low:Q", title=x_title), x2="high:Q")  # ty: ignore[unresolved-attribute]
-    dots = base.mark_point(filled=True, size=70, opacity=1.0).encode(x="mean:Q")  # ty: ignore[unresolved-attribute]
+    rules = base.mark_rule(strokeWidth=2).encode(x=alt.X("low:Q", title=x_title), x2="high:Q")  # ty: ignore[missing-attribute]
+    dots = base.mark_point(filled=True, size=70, opacity=1.0).encode(x="mean:Q")  # ty: ignore[missing-attribute]
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 3], color="#444444")
         .encode(x="x:Q")
     )
     label = (
-        alt.Chart(pl.DataFrame({"x": [0.0], "t": [zero_label]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0], "t": [zero_label]}))  # ty: ignore[missing-attribute]
         .mark_text(align="left", dx=4, dy=-6, baseline="bottom", fontSize=10, color="#444444")
         .encode(x="x:Q", y=alt.value(0), text="t:N")
     )
@@ -101,7 +101,7 @@ def shares_figure(*, caps: dict) -> alt.HConcatChart:
         lines = (
             alt.Chart(frame)
             .mark_line(point=True)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("cut:T", title="Monthly cut"),
                 y=alt.Y(
                     "share:Q",
@@ -119,7 +119,7 @@ def shares_figure(*, caps: dict) -> alt.HConcatChart:
             )
         )
         rule = (
-            alt.Chart(pl.DataFrame({"y": [0.6]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"y": [0.6]}))  # ty: ignore[missing-attribute]
             .mark_rule(strokeDash=[4, 3], color=ocf.BRAND_ORANGE)
             .encode(y="y:Q")
         )
@@ -138,7 +138,7 @@ def main() -> None:
         chart=alt.vconcat(
             contrast_figure(scores=scores, site="D5", arms=arms, height=170),
             contrast_figure(scores=scores, site="D9", arms=arms, height=170),
-        ).resolve_scale(x="shared"),
+        ).resolve_scale(x="shared"),  # ty: ignore[invalid-argument-type]
         name="sunny_error_change",
     )
     save(chart=shares_figure(caps=caps), name="learned_shares")

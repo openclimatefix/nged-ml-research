@@ -23,20 +23,20 @@ import sys
 import time
 from concurrent.futures import ProcessPoolExecutor
 
-import e00377_common as c377  # ty: ignore[unresolved-import]
-import e00377_ens  # ty: ignore[unresolved-import]
-import e00377_run as run377  # ty: ignore[unresolved-import]
-import e00377_tall as tall377  # ty: ignore[unresolved-import]
+import e00377_common as c377  # ty: ignore[import-not-found]
+import e00377_ens  # ty: ignore[import-not-found]
+import e00377_run as run377  # ty: ignore[import-not-found]
+import e00377_tall as tall377  # ty: ignore[import-not-found]
 
 sys.modules["e00184_common"] = c377
 sys.modules["e00184_ens"] = e00377_ens
 sys.modules["e00184_tall"] = tall377
 
-import e00184_members as m184  # noqa: E402  # ty: ignore[unresolved-import]
+import e00184_members as m184  # noqa: E402  # ty: ignore[import-not-found]
 import e00378_common as common  # noqa: E402
 import numpy as np  # noqa: E402
 import polars as pl  # noqa: E402
-import torch  # noqa: E402  # ty: ignore[unresolved-import]
+import torch  # noqa: E402  # ty: ignore[import-not-found]
 
 PERIODS = ("tuning", "scored")
 

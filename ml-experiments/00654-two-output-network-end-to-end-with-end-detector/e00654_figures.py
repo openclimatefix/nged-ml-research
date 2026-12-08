@@ -2,9 +2,9 @@
 """Experiment 654: by-lead-day injected-shift table and the headline figure (CPU)."""
 
 import altair as alt
-import e00654_common as c654  # ty: ignore[unresolved-import]
+import e00654_common as c654  # ty: ignore[import-not-found]
 import numpy as np
-import plotting.ocf_theme as ocf  # ty: ignore[unresolved-import]
+import plotting.ocf_theme as ocf  # ty: ignore[import-not-found]
 import polars as pl
 
 SC = c654.WORK / "score"

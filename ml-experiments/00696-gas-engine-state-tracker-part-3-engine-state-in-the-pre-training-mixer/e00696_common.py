@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final, Literal
 
-from e00695_common import DATA_DIR as E695_DIR  # ty: ignore[unresolved-import]
+from e00695_common import DATA_DIR as E695_DIR  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 EXPERIMENT_ID: Final[int] = 696

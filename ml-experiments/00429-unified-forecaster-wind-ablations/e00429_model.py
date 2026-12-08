@@ -28,14 +28,14 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Final
 
-import e00347_common as common  # ty: ignore[unresolved-import]
-import e00347_plant as plant_module  # ty: ignore[unresolved-import]
-import e00347_s4_inputs as inputs  # ty: ignore[unresolved-import]
+import e00347_common as common  # ty: ignore[import-not-found]
+import e00347_plant as plant_module  # ty: ignore[import-not-found]
+import e00347_s4_inputs as inputs  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from scipy.special import ndtr
-from torch import nn  # ty: ignore[unresolved-import]
+from torch import nn  # ty: ignore[import-not-found]
 
 DEVICE: Final = torch.device(
     "cpu" if os.environ.get("E00429_CPU") else ("cuda" if torch.cuda.is_available() else "cpu")

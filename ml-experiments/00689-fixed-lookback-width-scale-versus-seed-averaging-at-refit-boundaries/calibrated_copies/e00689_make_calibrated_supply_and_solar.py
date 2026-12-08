@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 from typing import Final
 
-import e00668_score_lib as lib  # ty: ignore[unresolved-import]
+import e00668_score_lib as lib  # ty: ignore[import-not-found]
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 

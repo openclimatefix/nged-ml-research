@@ -16,8 +16,8 @@ import argparse
 import itertools
 from typing import Final
 
-import e00507_arms as arms  # ty: ignore[unresolved-import]
-import e00507_common as c  # ty: ignore[unresolved-import]
+import e00507_arms as arms  # ty: ignore[import-not-found]
+import e00507_common as c  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

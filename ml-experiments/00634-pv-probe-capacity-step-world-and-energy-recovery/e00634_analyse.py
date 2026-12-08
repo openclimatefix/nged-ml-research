@@ -12,7 +12,7 @@ import argparse
 import itertools
 import json
 
-import e00623_probe as p623  # ty: ignore[unresolved-import]
+import e00623_probe as p623  # ty: ignore[import-not-found]
 import e00634_common as k
 import numpy as np
 import polars as pl

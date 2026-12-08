@@ -30,7 +30,7 @@ def main() -> None:  # noqa: D103
     panels = []
     for site in sorted(sites["site"].to_list()):
         pts = (
-            alt.Chart(sample.filter(pl.col("site") == site).sample(n=150, seed=1))  # ty: ignore[unresolved-attribute]
+            alt.Chart(sample.filter(pl.col("site") == site).sample(n=150, seed=1))  # ty: ignore[missing-attribute]
             .mark_circle(size=3, opacity=0.25, color=ocf.DATA_BLUE_LIGHT)
             .encode(
                 x=alt.X(
@@ -42,7 +42,7 @@ def main() -> None:  # noqa: D103
             )
         )
         env = (
-            alt.Chart(  # ty: ignore[unresolved-attribute]
+            alt.Chart(  # ty: ignore[missing-attribute]
                 bins.filter(pl.col("site") == site).unpivot(
                     ["p50", "p95", "p99"], index=["site", "ghi_cs"]
                 )
@@ -67,7 +67,7 @@ def main() -> None:  # noqa: D103
     fig1 = (
         alt.vconcat(*panels)
         .resolve_scale(color="shared")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=[
                 "Power against clear-sky irradiance: a flat top at high irradiance may be AC clipping or an export cap.",
                 "Lines are the median, 95th, and 99th percentiles per irradiance bin.",
@@ -77,7 +77,7 @@ def main() -> None:  # noqa: D103
     fig1.save(DOCS_DIR / "figure_1.svg")
     monthly = pl.read_csv(DOCS_DIR / "monthly_yield.csv", try_parse_dates=True)
     fig2 = (
-        alt.Chart(monthly)  # ty: ignore[unresolved-attribute]
+        alt.Chart(monthly)  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=1.5)
         .encode(
             x=alt.X("month:T", title=None),
@@ -115,7 +115,7 @@ def main() -> None:  # noqa: D103
         .agg((pl.col("power").max() / pl.col("effective_capacity_mw").first()).alias("peak"))
     )
     fig3 = (
-        alt.Chart(daily)  # ty: ignore[unresolved-attribute]
+        alt.Chart(daily)  # ty: ignore[missing-attribute]
         .mark_rect()
         .encode(
             x=alt.X("yearmonth(day):T", title=None),

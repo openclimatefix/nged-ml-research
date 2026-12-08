@@ -8,13 +8,13 @@ weather feed. Inference only.
 import argparse
 import time
 
-import e00428_data as data  # ty: ignore[unresolved-import]
-import e00510_common as c  # ty: ignore[unresolved-import]
-import e00511_common as k  # ty: ignore[unresolved-import]
-import e00511_fit as f511  # ty: ignore[unresolved-import]
-import e00531_common as m  # ty: ignore[unresolved-import]
+import e00428_data as data  # ty: ignore[import-not-found]
+import e00510_common as c  # ty: ignore[import-not-found]
+import e00511_common as k  # ty: ignore[import-not-found]
+import e00511_fit as f511  # ty: ignore[import-not-found]
+import e00531_common as m  # ty: ignore[import-not-found]
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 
 def run(*, mode: str, months: list[str], device: str) -> None:

@@ -65,7 +65,7 @@ def figure_crps() -> None:
     for key, label in SETS.items():
         part = t.filter(pl.col("set") == key).to_pandas()
         panels.append(
-            alt.Chart(part)  # ty: ignore[unresolved-attribute]
+            alt.Chart(part)  # ty: ignore[missing-attribute]
             .mark_line(point=True)
             .encode(
                 x=alt.X("band:N", sort=BANDS, title="Lead time of the forecast"),
@@ -80,7 +80,7 @@ def figure_crps() -> None:
                 ),
             )
             .properties(width=WIDTH, height=190, title=alt.TitleParams(label, anchor="start"))
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
     chart = alt.vconcat(*panels).properties(
         title=alt.TitleParams(
             [
@@ -115,17 +115,17 @@ def figure_difference() -> None:
             legend=alt.Legend(orient="top", labelLimit=600),
             scale=alt.Scale(domain=list(CONTRASTS), range=list(CONTRASTS.values())),
         )
-        bar = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[unresolved-attribute]
+        bar = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[missing-attribute]
             y=alt.Y("low_bonferroni_month:Q", title="E minus comparator (points)"),
             y2="high_bonferroni_month:Q",
             color=colour,
         )
-        dot = base.mark_point(filled=True, size=60).encode(y="difference:Q", color=colour)  # ty: ignore[unresolved-attribute]
+        dot = base.mark_point(filled=True, size=60).encode(y="difference:Q", color=colour)  # ty: ignore[missing-attribute]
         zero = (
-            alt.Chart(pl.DataFrame({"y": [0.0]}).to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"y": [0.0]}).to_pandas())  # ty: ignore[missing-attribute]
             .mark_rule(color=theme.BLACK_2)
             .encode(y="y:Q")
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         panels.append(
             alt.layer(zero, bar, dot).properties(
                 width=WIDTH, height=190, title=alt.TitleParams(label, anchor="start")
@@ -152,7 +152,7 @@ def figure_leak() -> None:
     names = {"day1": "Day 1", "days2_3": "Days 2 to 3", "days4_10": "Days 4 to 10"}
     t = t.with_columns(group=pl.col("band").replace(names))
     chart = (
-        alt.Chart(t.to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(t.to_pandas())  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             x=alt.X("group:N", sort=[names[o] for o in order], title="Lead time of the forecast"),

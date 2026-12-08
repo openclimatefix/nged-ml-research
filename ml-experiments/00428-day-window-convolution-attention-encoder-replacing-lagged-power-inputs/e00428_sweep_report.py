@@ -15,9 +15,9 @@ PYTHONPATH=ml-experiments/00428-* DATA_PATH_INTERNAL=... uv run --no-sync python
 import argparse
 from typing import Final
 
-import e00428_data as data  # ty: ignore[unresolved-import]
-import e00428_score as score  # ty: ignore[unresolved-import]
-import e00428_sweep as sweep  # ty: ignore[unresolved-import]
+import e00428_data as data  # ty: ignore[import-not-found]
+import e00428_score as score  # ty: ignore[import-not-found]
+import e00428_sweep as sweep  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

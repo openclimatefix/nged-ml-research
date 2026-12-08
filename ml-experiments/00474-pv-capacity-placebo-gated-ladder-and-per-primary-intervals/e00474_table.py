@@ -16,13 +16,13 @@ census fits.
 import argparse
 from typing import Final
 
-import e00269_common as c269  # ty: ignore[unresolved-import]
-import e00269_fit as f269  # ty: ignore[unresolved-import]
+import e00269_common as c269  # ty: ignore[import-not-found]
+import e00269_fit as f269  # ty: ignore[import-not-found]
 import e00474_common as common
 import e00474_fit as fit
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.dp_features import FeatureCache
 from studies.dp_gam import GamSpec, prepare_fit
 from studies.dp_pinned_capacity import pinned_capacity, read_vintages

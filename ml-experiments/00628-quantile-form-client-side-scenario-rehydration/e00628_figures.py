@@ -14,9 +14,9 @@ from pathlib import Path
 from typing import Any, Final
 
 import altair as alt
-import e00628_neural as neural  # ty: ignore[unresolved-import]
-import e00628_report as rep  # ty: ignore[unresolved-import]
-import e00628_score as s628  # ty: ignore[unresolved-import]
+import e00628_neural as neural  # ty: ignore[import-not-found]
+import e00628_report as rep  # ty: ignore[import-not-found]
+import e00628_score as s628  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from plotting import ocf_theme as theme

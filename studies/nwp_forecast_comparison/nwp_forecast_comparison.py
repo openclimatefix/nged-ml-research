@@ -1721,7 +1721,7 @@ def _effective_capacity_lines(*, path: Path, input_dir: Path) -> list[str]:
     if not path.exists():
         return [f"`{path}` is absent."]
     table = DeltaTable(path)
-    commit = table.history(limit=1)[0]
+    commit = next(iter(table.history(limit=1)))
     committed = datetime.fromtimestamp(commit["timestamp"] / 1000, tz=UTC)
     written = {
         name: datetime.fromtimestamp((input_dir / name).stat().st_mtime, tz=UTC)

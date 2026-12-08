@@ -5,8 +5,8 @@ Its last layer is zero-initialised, so before training its tail quantiles equal 
 plant's. Powers are over capacity.
 """
 
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
 N_TAIL: int = 6
 

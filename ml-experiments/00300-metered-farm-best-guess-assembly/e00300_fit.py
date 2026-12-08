@@ -26,11 +26,11 @@ import e00300_common as common
 import e00300_features as feats
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 import xgboost as xgb
 from scipy.special import ndtr
 from studies.tail_calibration import level_column
-from torch import nn  # ty: ignore[unresolved-import]
+from torch import nn  # ty: ignore[import-not-found]
 
 N_PROCESSES = 4
 SEEDS = common.SEEDS

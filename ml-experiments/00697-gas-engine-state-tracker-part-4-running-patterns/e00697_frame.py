@@ -21,14 +21,14 @@ from typing import Final
 
 import numpy as np
 import polars as pl
-from e00694_common import load_panel  # ty: ignore[unresolved-import]
-from e00695_common import (  # ty: ignore[unresolved-import]
+from e00694_common import load_panel  # ty: ignore[import-not-found]
+from e00695_common import (  # ty: ignore[import-not-found]
     ENGINE_MONTHS,
     FADE_MONTHS,
     fold_refit,
     grid_index,
 )
-from e00697_common import (  # ty: ignore[unresolved-import]
+from e00697_common import (  # ty: ignore[import-not-found]
     DAY,
     E695_DIR,
     FRAMES_DIR,
@@ -41,8 +41,8 @@ from e00697_common import (  # ty: ignore[unresolved-import]
     load_d8_eras,
     panel_array,
 )
-from e00697_controls import Job, jobs, load_control  # ty: ignore[unresolved-import]
-from e00697_drivers import (  # ty: ignore[unresolved-import]
+from e00697_controls import Job, jobs, load_control  # ty: ignore[import-not-found]
+from e00697_drivers import (  # ty: ignore[import-not-found]
     bank_holiday_dates,
     christmas_week_expression,
     day_ahead_prices,
@@ -52,7 +52,7 @@ from e00697_drivers import (  # ty: ignore[unresolved-import]
     spark_spread_expression,
     system_prices,
 )
-from e00697_engine import record_frame, units_of  # ty: ignore[unresolved-import]
+from e00697_engine import record_frame, units_of  # ty: ignore[import-not-found]
 
 WEATHER_KEYS: Final[tuple[str, ...]] = ("temp", "wind100", "ghi", "expected")
 """D8's panel columns, by grid index: 2 m temperature, 100 m wind, irradiance, expected power."""

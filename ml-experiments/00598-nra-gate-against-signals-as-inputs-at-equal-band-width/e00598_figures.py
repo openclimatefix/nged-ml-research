@@ -21,12 +21,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import altair as alt
-import e00581_bank as bank  # noqa: F401  # ty: ignore[unresolved-import]
-import e00582_score as sc  # ty: ignore[unresolved-import]
-import e00583_common as c  # ty: ignore[unresolved-import]
-import e00583_figures as f3  # ty: ignore[unresolved-import]
-import e00597_common as k597  # ty: ignore[unresolved-import]
-import e00598_score as score  # ty: ignore[unresolved-import]
+import e00581_bank as bank  # noqa: F401  # ty: ignore[import-not-found]
+import e00582_score as sc  # ty: ignore[import-not-found]
+import e00583_common as c  # ty: ignore[import-not-found]
+import e00583_figures as f3  # ty: ignore[import-not-found]
+import e00597_common as k597  # ty: ignore[import-not-found]
+import e00598_score as score  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from plotting import ocf_theme as theme
@@ -128,21 +128,21 @@ def phase_chart(
         range=[*(COLOUR[s] for s in systems), *([SHADE_LINE] if target_label else [])],
     )
     ys = alt.Scale(domain=domain)
-    base = alt.Chart(b).encode(  # ty: ignore[unresolved-attribute]
+    base = alt.Chart(b).encode(  # ty: ignore[missing-attribute]
         x=alt.X("phase_label:N", sort=PHASE_ORDER, title=None, axis=alt.Axis(labelAngle=0, labelLimit=140)),
         xOffset=alt.XOffset("name:N", sort=order),
         color=alt.Color("name:N", scale=scale, sort=order, legend=alt.Legend(title=None, orient="top", columns=3)),
     )  # fmt: skip
     layers = [
-        base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule().encode(  # ty: ignore[missing-attribute]
             y=alt.Y(f"{metric}_lo:Q", scale=ys, title=title[0]), y2=f"{metric}_hi:Q"
         ),
-        base.mark_point(filled=True, size=55).encode(y=alt.Y(f"{metric}:Q", scale=ys)),  # ty: ignore[unresolved-attribute]
+        base.mark_point(filled=True, size=55).encode(y=alt.Y(f"{metric}:Q", scale=ys)),  # ty: ignore[missing-attribute]
     ]
     if target is not None:
         layers.insert(
             0,
-            alt.Chart(pl.DataFrame({"y": [target], "name": [target_label]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"y": [target], "name": [target_label]}))  # ty: ignore[missing-attribute]
             .mark_rule(strokeDash=[4, 3])
             .encode(
                 y=alt.Y("y:Q", scale=ys),
@@ -153,7 +153,7 @@ def phase_chart(
                     legend=alt.Legend(title=None, orient="top", columns=3),
                 ),
             ),
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
     save(
         alt.layer(*layers).properties(
             width=W, height=PANEL_H, title=alt.TitleParams(title[1:], fontSize=11, anchor="start")
@@ -176,7 +176,7 @@ def width_chart(*, suffix: str) -> None:
     ).with_columns(phase_label=pl.col("phase").replace(PHASE_LABEL), name=pl.col("system").replace(LABEL))  # fmt: skip
     order = [LABEL[s] for s in systems]
     ch = (
-        alt.Chart(t).mark_bar()  # ty: ignore[unresolved-attribute]
+        alt.Chart(t).mark_bar()  # ty: ignore[missing-attribute]
         .encode(
             x=alt.X("phase_label:N", sort=PHASE_ORDER, title=None, axis=alt.Axis(labelAngle=0)),
             xOffset=alt.XOffset("name:N", sort=order),
@@ -217,11 +217,11 @@ def follow_hist(*, suffix: str) -> None:
     order = list(series)
     colours = [COLOUR["R" if k == "A1" and merged else k] for k, _ in series.values()]
     first = order[0]
-    base = alt.Chart(d)  # ty: ignore[unresolved-attribute]
+    base = alt.Chart(d)  # ty: ignore[missing-attribute]
     wide = (
         base.transform_filter(alt.datum.name == first)
         .mark_line(interpolate="step-after", strokeWidth=7, opacity=0.45)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x="x0:Q",
             y="count:Q",
             color=alt.Color(
@@ -233,7 +233,7 @@ def follow_hist(*, suffix: str) -> None:
         )
     )
     ch = (
-        base.transform_filter(alt.datum.name != first).mark_line(interpolate="step-after", strokeWidth=2)  # ty: ignore[unresolved-attribute]
+        base.transform_filter(alt.datum.name != first).mark_line(interpolate="step-after", strokeWidth=2)  # ty: ignore[missing-attribute]
         .encode(
             x=alt.X("x0:Q", title="Median forecast moved towards the shift (share of the shift depth; 0 is no following)"),
             y=alt.Y("count:Q", title="Primary-events in the 0.1-wide bin"),
@@ -276,8 +276,8 @@ def placebo_scatter(*, suffix: str) -> None:
     )  # ty: ignore[invalid-argument-type]
     ch = (
         alt.layer(
-            alt.Chart(diag).mark_line(strokeDash=[4, 3]).encode(x=alt.X("v:Q", title="Coverage of S (share of rows with the NRA in q05-q95)", scale=ax), y=alt.Y("v:Q", title="Coverage of S-p", scale=ax), color=colour),  # ty: ignore[unresolved-attribute]
-            alt.Chart(j).mark_circle(opacity=0.35, size=40).encode(x=alt.X("S:Q", scale=ax), y=alt.Y("S-p:Q", scale=ax), color=colour),  # ty: ignore[unresolved-attribute]
+            alt.Chart(diag).mark_line(strokeDash=[4, 3]).encode(x=alt.X("v:Q", title="Coverage of S (share of rows with the NRA in q05-q95)", scale=ax), y=alt.Y("v:Q", title="Coverage of S-p", scale=ax), color=colour),  # ty: ignore[missing-attribute]
+            alt.Chart(j).mark_circle(opacity=0.35, size=40).encode(x=alt.X("S:Q", scale=ax), y=alt.Y("S-p:Q", scale=ax), color=colour),  # ty: ignore[missing-attribute]
         )
         .properties(width=W, height=PANEL_H, title=alt.TitleParams(["S against S-p on injected 15 and 30 day load-shifts, day 4 to the end, 24-120 h ahead", "Dots below the dashed line: the signals helped S."], fontSize=11, anchor="start"))
     )  # fmt: skip
@@ -418,7 +418,7 @@ def arm_figure(
             axis=alt.Axis(format="%d %b") if i == 1 else alt.Axis(labels=False),
         )
         shade = (
-            alt.Chart(  # ty: ignore[unresolved-attribute]
+            alt.Chart(  # ty: ignore[missing-attribute]
                 pl.DataFrame(
                     {"a": [on_x[0]], "b": [on_x[1]], "what": [cols["shade"]]},
                     schema={"a": pl.Datetime, "b": pl.Datetime, "what": pl.String},
@@ -426,14 +426,14 @@ def arm_figure(
             )
             .mark_rect(opacity=0.9, clip=True)
             .encode(x=alt.X("a:T", scale=xs), x2="b:T", color=colour)
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         lines = (
-            alt.Chart(pl.DataFrame({"x": on_x, "what": [cols["dash"]] * 2}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"x": on_x, "what": [cols["dash"]] * 2}))  # ty: ignore[missing-attribute]
             .mark_rule(strokeDash=[5, 4], strokeWidth=1.2)
             .encode(x=alt.X("x:T", scale=xs), color=colour)
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         band = (
-            alt.Chart(d.with_columns(what=pl.lit(cols["band"])))  # ty: ignore[unresolved-attribute]
+            alt.Chart(d.with_columns(what=pl.lit(cols["band"])))  # ty: ignore[missing-attribute]
             .mark_area(opacity=0.3, aria=False, clip=True)
             .encode(
                 x=xax,
@@ -441,17 +441,17 @@ def arm_figure(
                 y2="hi:Q",
                 color=colour,
             )
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         med = (
-            alt.Chart(d.with_columns(what=pl.lit(cols["median"])))  # ty: ignore[unresolved-attribute]
+            alt.Chart(d.with_columns(what=pl.lit(cols["median"])))  # ty: ignore[missing-attribute]
             .mark_line(strokeWidth=1.2, aria=False, clip=True)
             .encode(x=xax, y=alt.Y("med:Q", scale=ys), color=colour)
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         obs = (
-            alt.Chart(d.with_columns(what=pl.lit(cols["obs"])))  # ty: ignore[unresolved-attribute]
+            alt.Chart(d.with_columns(what=pl.lit(cols["obs"])))  # ty: ignore[missing-attribute]
             .mark_line(strokeWidth=1.0, aria=False, clip=True)
             .encode(x=xax, y=alt.Y("obs:Q", scale=ys), color=colour)
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         panel = alt.layer(shade, band, med, obs, lines).properties(
             width=W,
             height=PANEL_H,
@@ -466,7 +466,7 @@ def arm_figure(
             rects = strip_rects(x=x, on=state)
             rects = rects.with_columns(what=pl.lit(cols["gate"]))
             strip = (
-                alt.Chart(rects)  # ty: ignore[unresolved-attribute]
+                alt.Chart(rects)  # ty: ignore[missing-attribute]
                 .mark_rect(opacity=0.9)
                 .encode(
                     x=alt.X("x0:T", scale=xs, axis=alt.Axis(labels=False, ticks=False, title=None)),
@@ -474,7 +474,7 @@ def arm_figure(
                     color=colour,
                 )
                 .properties(width=W, height=STRIP_H)
-            )  # ty: ignore[unresolved-attribute]
+            )  # ty: ignore[missing-attribute]
             parts.append(strip)
     save(
         alt.vconcat(*parts, spacing=4).resolve_scale(color="shared"),

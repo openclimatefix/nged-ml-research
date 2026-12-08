@@ -109,7 +109,7 @@ def draw_figure_5(*, g: np.ndarray) -> None:
     fraction = np.round(g / g.max() / 0.05) * 0.05
     h = pl.DataFrame({"fraction": fraction}).group_by("fraction").len().sort("fraction")
     fig5 = (
-        alt.Chart(h)  # ty: ignore[unresolved-attribute]
+        alt.Chart(h)  # ty: ignore[missing-attribute]
         .mark_bar(color=ocf.DATA_BLUE, size=8, aria=False)
         .encode(
             x=alt.X(
@@ -203,7 +203,7 @@ def main() -> None:
         seg = ed["y"][start : start + 14 * 48]
         frame = pl.DataFrame({"day": np.arange(len(seg)) / 48.0, "mva": seg})
         panels.append(
-            alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+            alt.Chart(frame)  # ty: ignore[missing-attribute]
             .mark_line(color=COLOURS[i], strokeWidth=1, clip=True)
             .encode(
                 x=alt.X(
@@ -238,7 +238,7 @@ def main() -> None:
                     )
     frame = pl.DataFrame(rows)
     fig2 = (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_line(interpolate="step-after", strokeWidth=1.5)
         .encode(
             x=alt.X(
@@ -284,7 +284,7 @@ def main() -> None:
                     }
                 )
     sign = (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             x=alt.X("era:N", title=None, sort=list(ERAS), axis=alt.Axis(labelAngle=0)),
@@ -318,7 +318,7 @@ def main() -> None:
                 f"{name}: dwell from a fall to the next rise (half-hours): n {len(sub)}, median {sub.median():.0f}, share at 1 {float(np.mean(sub.to_numpy() <= 1)):.2f}"
             )
     dwell = (
-        alt.Chart(dw.filter(pl.col("dwell") <= 48))  # ty: ignore[unresolved-attribute]
+        alt.Chart(dw.filter(pl.col("dwell") <= 48))  # ty: ignore[missing-attribute]
         .mark_bar(opacity=0.7)
         .encode(
             x=alt.X(
@@ -345,7 +345,7 @@ def main() -> None:
         ]
     )
     hourly = (
-        alt.Chart(hod)  # ty: ignore[unresolved-attribute]
+        alt.Chart(hod)  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X(

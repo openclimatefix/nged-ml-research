@@ -28,10 +28,10 @@ _p.add_argument("--seeds", nargs="+", type=int, default=[0, 1])
 MINE = _p.parse_args()
 sys.argv = ["e00610_arm.py", MINE.arm, "fit", "--seeds", *map(str, MINE.seeds)]
 
-import e00587_common as c587  # ty: ignore[unresolved-import]
-import e00610_arm as arm  # ty: ignore[unresolved-import]
+import e00587_common as c587  # ty: ignore[import-not-found]
+import e00610_arm as arm  # ty: ignore[import-not-found]
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 e = arm.e
 OUT = arm.ROOT / "bank" / arm.DIR

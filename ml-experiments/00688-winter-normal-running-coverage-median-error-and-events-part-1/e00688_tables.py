@@ -7,9 +7,9 @@ Prints every number the write-up quotes and writes CSV tables to `<data>/00688-*
 per-day counts to `<data>/00688-*/daily.parquet` (private).
 """
 
-import e00668_score_lib as lib  # ty: ignore[unresolved-import]
-import e00683_calibrate as cal  # ty: ignore[unresolved-import]
-import e00688_diagnose as dg  # ty: ignore[unresolved-import]
+import e00668_score_lib as lib  # ty: ignore[import-not-found]
+import e00683_calibrate as cal  # ty: ignore[import-not-found]
+import e00688_diagnose as dg  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

@@ -340,13 +340,13 @@ def dot_interval_panel(
         layers.append(
             alt.Chart(pl.DataFrame({"x": list(reference_rules)}))
             .mark_rule(color=ocf.TEXT, strokeDash=[4, 3], aria=False)
-            .encode(x=alt.X("x:Q", scale=scale))  # ty: ignore[unresolved-attribute]
+            .encode(x=alt.X("x:Q", scale=scale))  # ty: ignore[missing-attribute]
         )
     if thick:
         layers.append(
             alt.Chart(rows)
             .mark_rule(strokeWidth=6, opacity=0.35, color=colour, aria=False)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 y=y,
                 x=alt.X("thick_lower:Q", scale=scale, title=x_title, axis=x_axis),
                 x2="thick_upper:Q",
@@ -355,14 +355,14 @@ def dot_interval_panel(
     layers.append(
         alt.Chart(rows)
         .mark_rule(strokeWidth=1.5, color=colour, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=y, x=alt.X("lower:Q", scale=scale, title=x_title, axis=x_axis), x2="upper:Q"
         )
     )
     layers.append(
         alt.Chart(rows)
         .mark_point(filled=True, size=70, opacity=1, color=colour, aria=False)
-        .encode(y=y, x=alt.X("value:Q", scale=scale, title=x_title, axis=x_axis))  # ty: ignore[unresolved-attribute]
+        .encode(y=y, x=alt.X("value:Q", scale=scale, title=x_title, axis=x_axis))  # ty: ignore[missing-attribute]
     )
     return alt.layer(*layers).properties(
         width=PLOT_WIDTH_PX, height=ROW_HEIGHT_PX * len(labels), title=_title(panel_title)
@@ -382,7 +382,7 @@ def independent_colours(*, chart: alt.VConcatChart) -> alt.VConcatChart:
     `studies.charts.figure` shares one colour scale across its panels, which merges the domains of
     panels that colour different things.
     """
-    return chart.resolve_scale(color="independent")
+    return chart.resolve_scale(color="independent")  # ty: ignore[invalid-explicit-return]
 
 
 def figure_headline(*, contrasts: pl.DataFrame, scope: str) -> alt.TopLevelMixin:
@@ -654,7 +654,7 @@ def figure_stepwise(
     layers = [
         alt.Chart(connectors)
         .mark_line(color=ocf.TEXT, strokeDash=[2, 3], strokeWidth=1, opacity=0.6, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("x:Q", scale=scale_x, title=axis_title),
             y=y,
             detail="group:N",
@@ -662,17 +662,17 @@ def figure_stepwise(
         ),
         alt.Chart(rows.filter(pl.col("reference").is_null()))
         .mark_rule(strokeWidth=1.5, color=colour, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=y, x=alt.X("lower:Q", scale=scale_x, title=axis_title), x2="upper:Q"
         ),
         alt.Chart(rows.filter(pl.col("reference").is_not_null()))
         .mark_rule(strokeWidth=3.5, color=ocf.BRAND_ORANGE, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=y, x=alt.X("lower:Q", scale=scale_x, title=axis_title), x2="upper:Q"
         ),
         alt.Chart(rows)
         .mark_point(filled=True, size=70, opacity=1, color=colour, aria=False)
-        .encode(y=y, x=alt.X("value:Q", scale=scale_x, title=axis_title)),  # ty: ignore[unresolved-attribute]
+        .encode(y=y, x=alt.X("value:Q", scale=scale_x, title=axis_title)),  # ty: ignore[missing-attribute]
         alt.Chart(rows.filter(pl.col("reference").is_not_null()))
         .mark_point(
             shape="diamond",
@@ -683,7 +683,7 @@ def figure_stepwise(
             yOffset=7,
             aria=False,
         )
-        .encode(y=y, x=alt.X("reference:Q", scale=scale_x, title=axis_title)),  # ty: ignore[unresolved-attribute]
+        .encode(y=y, x=alt.X("reference:Q", scale=scale_x, title=axis_title)),  # ty: ignore[missing-attribute]
         alt.Chart(
             pl.DataFrame(
                 {"label": labels, "text": rows["text"].to_list(), "x": [domain[1]] * len(labels)}
@@ -698,7 +698,7 @@ def figure_stepwise(
             clip=False,
             aria=False,
         )
-        .encode(y=y, x=alt.X("x:Q", scale=scale_x), text="text:N"),  # ty: ignore[unresolved-attribute]
+        .encode(y=y, x=alt.X("x:Q", scale=scale_x), text="text:N"),  # ty: ignore[missing-attribute]
     ]
     panel = alt.layer(*layers).properties(
         width=PLOT_WIDTH_PX - STEP_VALUE_COLUMN_PX,
@@ -783,10 +783,10 @@ def _split_panel(
     return alt.layer(
         alt.Chart(pl.DataFrame({"x": [0.0]}))
         .mark_rule(color=ocf.TEXT, strokeDash=[4, 3], aria=False)
-        .encode(x=alt.X("x:Q", scale=axis_scale)),  # ty: ignore[unresolved-attribute]
+        .encode(x=alt.X("x:Q", scale=axis_scale)),  # ty: ignore[missing-attribute]
         alt.Chart(selected)
         .mark_rule(strokeWidth=1.5, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=y,
             yOffset=offset,
             x=alt.X("lower:Q", scale=axis_scale, title=title),
@@ -795,7 +795,7 @@ def _split_panel(
         ),
         alt.Chart(selected)
         .mark_point(filled=True, size=60, opacity=1, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=y, yOffset=offset, x=alt.X("value:Q", scale=axis_scale, title=title), color=colour
         ),
     ).properties(
@@ -1181,7 +1181,7 @@ def figure_days(
         chart = (
             alt.Chart(long)
             .mark_line(strokeWidth=1.5, aria=False)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X(
                     "hour_of_day:Q",
                     title="Hour of day (UTC)",
@@ -1266,10 +1266,10 @@ def figure_cloud_against_clearness(
     chart = alt.layer(
         alt.Chart(summary)
         .mark_area(opacity=0.25, color=ocf.DATA_GREEN, aria=False)
-        .encode(x=x, y=alt.Y("lower:Q", title="CAMS clearness index"), y2="upper:Q"),  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y=alt.Y("lower:Q", title="CAMS clearness index"), y2="upper:Q"),  # ty: ignore[missing-attribute]
         alt.Chart(summary)
         .mark_line(color=ocf.DATA_GREEN, strokeWidth=2, aria=False)
-        .encode(x=x, y="mean:Q"),  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y="mean:Q"),  # ty: ignore[missing-attribute]
     ).properties(width=PLOT_WIDTH_PX // 2 - 40, height=130)
     faceted = chart.facet(
         facet=alt.Facet(
@@ -1319,7 +1319,7 @@ def figure_where_ssrd_misses(
     timeline = _day_facets(
         chart=alt.Chart(on_days)
         .mark_line(color=ocf.BRAND_ORANGE, strokeWidth=1.5, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "hour_of_day:Q",
                 title="Hour of day (UTC)",
@@ -1355,7 +1355,7 @@ def figure_where_ssrd_misses(
                 strokeWidth=1.5,
                 aria=False,
             )
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("x:Q", title=None, scale=alt.Scale(zero=False)),
                 y=alt.Y("mean_gap:Q", title=None),
             )
@@ -1429,7 +1429,7 @@ def figure_cloud_water(*, dataset: pl.DataFrame, scope: str) -> alt.TopLevelMixi
     chart = (
         alt.Chart(summary)
         .mark_line(point=True, strokeWidth=1.5, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "water:Q",
                 title="ERA5 cloud liquid plus ice water (kg m⁻²)",
@@ -1541,7 +1541,7 @@ def figure_models_work(
     timeline = (
         alt.Chart(series)
         .mark_line(strokeWidth=1.25, aria=False, clip=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "hour_of_day:Q",
                 title="Hour of day (UTC)",
@@ -1572,7 +1572,7 @@ def figure_models_work(
     error = (
         alt.Chart(per_farm)
         .mark_point(filled=True, size=70, opacity=1, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("value:Q", title="Mean absolute error (% of capacity; smaller is better)"),
             y=alt.Y("group:N", title="Farm"),
             color=alt.Color(
@@ -1670,24 +1670,24 @@ def figure_hour_of_day(*, splits: pl.DataFrame, scope: str) -> alt.TopLevelMixin
                 ),
             ),
         )
-        band = base.mark_area(opacity=0.18, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        band = base.mark_area(opacity=0.18, aria=False).encode(  # ty: ignore[missing-attribute]
             y=alt.Y(
                 "relative_lower:Q", title="Change in mean absolute error (% of the second set's)"
             ),
             y2="relative_upper:Q",
         )
-        line = base.mark_line(point=True, strokeWidth=1.5, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        line = base.mark_line(point=True, strokeWidth=1.5, aria=False).encode(  # ty: ignore[missing-attribute]
             y="relative:Q"
         )
         zero = (
             alt.Chart(pl.DataFrame({"y": [0.0]}))
             .mark_rule(color=ocf.TEXT, strokeDash=[4, 3], aria=False)
-            .encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+            .encode(y="y:Q")  # ty: ignore[missing-attribute]
         )
         step = (
             alt.Chart(pl.DataFrame({"x": [HOUR_STEP_AFTER + 0.5]}))
             .mark_rule(color=ocf.TEXT, strokeDash=[1, 3], aria=False)
-            .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x="x:Q")  # ty: ignore[missing-attribute]
         )
         panels.append(
             (band + line + zero + step).properties(
@@ -1836,14 +1836,14 @@ def figure_reliability(*, rows: pl.DataFrame, scope: str) -> alt.TopLevelMixin |
         diagonal = (
             alt.Chart(pl.DataFrame({"level": [0.0, 1.0], "value": [0.0, 1.0]}))
             .mark_line(color=ocf.TEXT, strokeDash=[4, 3], aria=False)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("level:Q", scale=alt.Scale(domain=[0, 1])), y="value:Q"
             )
         )
         lines = (
             alt.Chart(selected)
             .mark_line(point=True, aria=False)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("level:Q", title="Quantile level aimed at"),
                 y=alt.Y("value:Q", title="Share of outcomes below that quantile"),
                 color=alt.Color("arm:N", title=None, legend=alt.Legend(labelLimit=320)),
@@ -1912,7 +1912,7 @@ def figure_coverage_and_width(*, rows: pl.DataFrame, scope: str) -> alt.TopLevel
         base = alt.Chart(points)
         panels.append(
             alt.layer(
-                base.mark_point(shape="diamond", size=60, color=ocf.TEXT, aria=False).encode(  # ty: ignore[unresolved-attribute]
+                base.mark_point(shape="diamond", size=60, color=ocf.TEXT, aria=False).encode(  # ty: ignore[missing-attribute]
                     x=alt.X(
                         "reference_width:Q",
                         title=f"Width ({_error_unit(target=target)})",
@@ -1924,7 +1924,7 @@ def figure_coverage_and_width(*, rows: pl.DataFrame, scope: str) -> alt.TopLevel
                         scale=alt.Scale(zero=False),
                     ),
                 ),
-                base.mark_point(filled=True, size=80, aria=False).encode(  # ty: ignore[unresolved-attribute]
+                base.mark_point(filled=True, size=80, aria=False).encode(  # ty: ignore[missing-attribute]
                     x=alt.X("width:Q"),
                     y=alt.Y("coverage:Q"),
                     color=alt.Color(
@@ -2075,7 +2075,7 @@ def main() -> int:
     last = dataset["time"].max()
     scope = (
         "Six NGED solar farms, daylight hours, "
-        f"{first.strftime('%B %Y')} to {last.strftime('%B %Y')}. "  # ty: ignore[unresolved-attribute]
+        f"{first.strftime('%B %Y')} to {last.strftime('%B %Y')}. "  # ty: ignore[missing-attribute, missing-union-attribute]
         "ERA5: ECMWF's reanalysis of past weather. CAMS: satellite irradiance service."
     )
 
@@ -2184,9 +2184,9 @@ def main() -> int:
         _LOG.info("no %s yet, so figure 12 is skipped", importance_file.name)
     aerosol_rows = dataset.filter(pl.col(AEROSOL_COLUMNS[0]).is_not_null())
     aerosol_scope = scope.replace(
-        f"{first.strftime('%B %Y')} to {last.strftime('%B %Y')}",  # ty: ignore[unresolved-attribute]
-        f"{aerosol_rows['time'].min().strftime('%B %Y')} "  # ty: ignore[unresolved-attribute]
-        f"to {aerosol_rows['time'].max().strftime('%B %Y')}",  # ty: ignore[unresolved-attribute]
+        f"{first.strftime('%B %Y')} to {last.strftime('%B %Y')}",  # ty: ignore[missing-attribute, missing-union-attribute]
+        f"{aerosol_rows['time'].min().strftime('%B %Y')} "  # ty: ignore[missing-attribute, missing-union-attribute]
+        f"to {aerosol_rows['time'].max().strftime('%B %Y')}",  # ty: ignore[missing-attribute, missing-union-attribute]
     )
     draw_uncertainty_and_aerosol_figures(paths=paths, scope=scope, aerosol_scope=aerosol_scope)
     hour_chart = figure_hour_of_day(splits=splits, scope=scope)

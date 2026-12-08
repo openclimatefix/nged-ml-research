@@ -70,7 +70,7 @@ def figure_profiles() -> None:
                 )
     data = pl.DataFrame(rows)
     chart = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=2.5, clip=True)
         .encode(
             x=alt.X(
@@ -149,7 +149,7 @@ def figure_reductions() -> None:
         scale=alt.Scale(domain=["control", "real"], range=[ocf.DATA_BLUE, ocf.BRAND_ORANGE]),
     )
     chart = (
-        base.mark_rule(strokeWidth=3).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule(strokeWidth=3).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "low:Q",
                 title="Held-out reduction in squared error against a constant (larger is better)",
@@ -158,8 +158,8 @@ def figure_reductions() -> None:
             y=y,
             color=colour,
         )
-        + base.mark_point(filled=True, size=80, opacity=1).encode(x="median:Q", y=y, color=colour)  # ty: ignore[unresolved-attribute]
-        + alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        + base.mark_point(filled=True, size=80, opacity=1).encode(x="median:Q", y=y, color=colour)  # ty: ignore[missing-attribute]
+        + alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="#444444", strokeDash=[4, 3])
         .encode(x="x:Q")
     ).properties(
@@ -192,7 +192,7 @@ def figure_identification() -> None:
     data = pl.DataFrame(rows)
     order = [b[0] for b in r1.DURATION_BANDS]
     chart = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_line(point=alt.OverlayMarkDef(filled=True, size=70), strokeWidth=2.5)
         .encode(
             x=alt.X(
@@ -254,15 +254,15 @@ def _forest(
         scale=alt.Scale(domain=labels, range=ARM_COLOURS),
     )
     return (
-        base.mark_rule(strokeWidth=3).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule(strokeWidth=3).encode(  # ty: ignore[missing-attribute]
             x=alt.X("low:Q", title=x_title), x2="high:Q", y=y, yOffset=offset, color=colour
         )
-        + base.mark_point(filled=True, size=70, opacity=1).encode(  # ty: ignore[unresolved-attribute]
+        + base.mark_point(filled=True, size=70, opacity=1).encode(  # ty: ignore[missing-attribute]
             x="point:Q", y=y, yOffset=offset, color=colour
         )
         + alt.Chart(pl.DataFrame({"x": [0.0]}))
         .mark_rule(color="#444444", strokeDash=[4, 3])
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     ).properties(width=WIDTH, height=height, title=title)
 
 
@@ -309,7 +309,7 @@ def figure_contrasts() -> None:
         height=110,
         title=alt.TitleParams(text=""),
     )
-    _save(chart=alt.vconcat(top, bottom).resolve_scale(color="shared"), name="figure_4_contrasts")
+    _save(chart=alt.vconcat(top, bottom).resolve_scale(color="shared"), name="figure_4_contrasts")  # ty: ignore[invalid-argument-type]
 
 
 def figure_scores() -> None:
@@ -337,7 +337,7 @@ def figure_scores() -> None:
     chart = (
         alt.Chart(data)
         .mark_point(filled=True, size=90, opacity=1)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "score:Q",
                 title="Mean quantile score (points of capacity; smaller is better)",

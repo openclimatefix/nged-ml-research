@@ -10,12 +10,12 @@ uv run --no-sync python ml-experiments/00422-*/e00422_seed_spread.py
 ```
 """
 
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00381_score as s381  # ty: ignore[unresolved-import]
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00410_stale_predict as stale  # ty: ignore[unresolved-import]
-import e00410_stale_score as score410  # ty: ignore[unresolved-import]
-import e00422_score as score422  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00381_score as s381  # ty: ignore[import-not-found]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00410_stale_predict as stale  # ty: ignore[import-not-found]
+import e00410_stale_score as score410  # ty: ignore[import-not-found]
+import e00422_score as score422  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

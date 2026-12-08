@@ -42,7 +42,7 @@ def lead_chart(
         d = d.filter(pl.col("system") != "Climatology")
     d = d.with_columns(hours=pl.col("lead_band") * 24 + 12)
     lines = (
-        alt.Chart(d)  # ty: ignore[unresolved-attribute]
+        alt.Chart(d)  # ty: ignore[missing-attribute]
         .mark_line(point=True, strokeWidth=2)
         .encode(
             x=alt.X(
@@ -69,11 +69,11 @@ def lead_chart(
     layers = [lines]
     if rule is not None:
         layers.append(
-            alt.Chart(pl.DataFrame({"y": [rule]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"y": [rule]}))  # ty: ignore[missing-attribute]
             .mark_rule(strokeDash=[4, 3], color=theme.BLACK_2)
             .encode(y="y:Q")
         )
-    return alt.layer(*layers).properties(width=W, height=320, title=title)  # ty: ignore[invalid-return-type]
+    return alt.layer(*layers).properties(width=W, height=320, title=title)  # ty: ignore[invalid-explicit-return]
 
 
 def contrast_chart(*, d: pl.DataFrame, measure: str) -> alt.Chart:
@@ -85,19 +85,19 @@ def contrast_chart(*, d: pl.DataFrame, measure: str) -> alt.Chart:
         y=alt.Y("row:N", sort=order, title=None, axis=alt.Axis(labelLimit=300))
     )
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 3], color=theme.BRAND_ORANGE)
         .encode(x="x:Q")
     )
-    bars = base.mark_rule(color=theme.DATA_BLUE, strokeWidth=2.5).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(color=theme.DATA_BLUE, strokeWidth=2.5).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "lo_bonferroni:Q",
             title=f"Difference in {measure.upper()} (percentage points of capacity; negative favours the first system)",
         ),
         x2="hi_bonferroni:Q",
     )
-    pts = base.mark_point(filled=True, size=70, color=theme.DATA_BLUE).encode(x="diff_a_minus_b:Q")  # ty: ignore[unresolved-attribute]
-    return alt.layer(zero, bars, pts).properties(width=W - 200, height=24 * len(order) + 40)  # ty: ignore[invalid-return-type]
+    pts = base.mark_point(filled=True, size=70, color=theme.DATA_BLUE).encode(x="diff_a_minus_b:Q")  # ty: ignore[missing-attribute]
+    return alt.layer(zero, bars, pts).properties(width=W - 200, height=24 * len(order) + 40)  # ty: ignore[invalid-explicit-return]
 
 
 def main(score: Path, export: Path, month: str, out: Path) -> None:
@@ -171,7 +171,7 @@ def main(score: Path, export: Path, month: str, out: Path) -> None:
         ("mae", "mae_by_primary.svg", "MAE of the median (% of capacity; lower is better)"),
     ):
         save(
-            alt.Chart(prim)  # ty: ignore[unresolved-attribute]
+            alt.Chart(prim)  # ty: ignore[missing-attribute]
             .mark_point(filled=True, size=70)
             .encode(
                 y=alt.Y("label:N", sort=order, title=None),
@@ -189,7 +189,7 @@ def main(score: Path, export: Path, month: str, out: Path) -> None:
     cost = pl.read_csv(score / "curtailment_cost.csv").rename({"cost_gbp_per_day_0.9": "cost90"})
     if cost.height:
         save(
-            alt.Chart(cost)  # ty: ignore[unresolved-attribute]
+            alt.Chart(cost)  # ty: ignore[missing-attribute]
             .mark_bar()
             .encode(
                 y=alt.Y("label:N", title=None),
@@ -233,7 +233,7 @@ def main(score: Path, export: Path, month: str, out: Path) -> None:
         t = t.with_columns(vt=pl.col("valid_time").dt.replace_time_zone(None))
         unit = t["unit"][0]
         band = (
-            alt.Chart(t)  # ty: ignore[unresolved-attribute]
+            alt.Chart(t)  # ty: ignore[missing-attribute]
             .transform_calculate(series="'q05-q95 band'")
             .mark_area(opacity=0.6)
             .encode(
@@ -246,13 +246,13 @@ def main(score: Path, export: Path, month: str, out: Path) -> None:
             )
         )
         med = (
-            alt.Chart(t)  # ty: ignore[unresolved-attribute]
+            alt.Chart(t)  # ty: ignore[missing-attribute]
             .transform_calculate(series="'Median'")
             .mark_line(strokeWidth=1.5)
             .encode(x="vt:T", y="q50:Q", color=alt.Color("series:N", scale=scale, legend=None))
         )
         obs = (
-            alt.Chart(t)  # ty: ignore[unresolved-attribute]
+            alt.Chart(t)  # ty: ignore[missing-attribute]
             .transform_calculate(series="'Observed power'")
             .mark_line(strokeWidth=1)
             .encode(

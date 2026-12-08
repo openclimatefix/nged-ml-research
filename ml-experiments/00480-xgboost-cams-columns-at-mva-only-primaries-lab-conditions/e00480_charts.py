@@ -17,8 +17,8 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00480_score as score  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00480_score as score  # ty: ignore[import-not-found]
 import plotting.ocf_theme as ocf
 import polars as pl
 
@@ -107,12 +107,12 @@ def draw(*, rows: list[tuple[str, str, float, float, float]], title: str, subtit
     zero = (
         alt.Chart(pl.DataFrame({"x": [0.0]}))
         .mark_rule(color="#808080", strokeDash=[4, 3])
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
-    bars = base.mark_rule(size=2).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(size=2).encode(  # ty: ignore[missing-attribute]
         x=alt.X("lower:Q", title=x_title), x2="upper:Q"
     )
-    dots = base.mark_point(filled=True, size=50).encode(x="difference:Q")  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=50).encode(x="difference:Q")  # ty: ignore[missing-attribute]
     chart = (zero + bars + dots).properties(
         width=WIDTH - 230,
         height=20 * len(rows),
@@ -172,13 +172,13 @@ def draw_examples(*, horizon_hours: float, name: str, title: str, subtitle: str)
         band = (
             alt.Chart(one)
             .mark_area(opacity=0.2)
-            .encode(x=x, y=alt.Y("q05:Q", title="Power (MW)"), y2="q95:Q", color=colour)  # ty: ignore[unresolved-attribute]
+            .encode(x=x, y=alt.Y("q05:Q", title="Power (MW)"), y2="q95:Q", color=colour)  # ty: ignore[missing-attribute]
         )
-        median = alt.Chart(one).mark_line(strokeWidth=1.2).encode(x=x, y="q50:Q", color=colour)  # ty: ignore[unresolved-attribute]
+        median = alt.Chart(one).mark_line(strokeWidth=1.2).encode(x=x, y="q50:Q", color=colour)  # ty: ignore[missing-attribute]
         actual = (
             alt.Chart(one.unique("valid_time"))
             .mark_line(color="black", strokeWidth=1.2)
-            .encode(x=x, y="actual:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x=x, y="actual:Q")  # ty: ignore[missing-attribute]
         )
         panels.append(
             (band + median + actual).properties(width=WIDTH - 90, height=150, title=label)

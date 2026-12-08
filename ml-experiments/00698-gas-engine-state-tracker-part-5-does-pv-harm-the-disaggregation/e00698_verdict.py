@@ -38,7 +38,7 @@ is below the threshold (`inside_threshold`).
 
 from typing import Final
 
-from e00698_common import (  # ty: ignore[unresolved-import]
+from e00698_common import (  # ty: ignore[import-not-found]
     CAPACITIES_MW,
     COVERAGE_MIN,
     CRITERIA,

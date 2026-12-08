@@ -17,12 +17,12 @@ inputs, at every stage, so that the pre-training weights load into the stage 2 a
 
 from typing import Final
 
-import e00545_model as m545  # ty: ignore[unresolved-import]
-import e00559_model as m  # ty: ignore[unresolved-import]
-import e00591_model as base_module  # ty: ignore[unresolved-import]
-import torch  # ty: ignore[unresolved-import]
+import e00545_model as m545  # ty: ignore[import-not-found]
+import e00559_model as m  # ty: ignore[import-not-found]
+import e00591_model as base_module  # ty: ignore[import-not-found]
+import torch  # ty: ignore[import-not-found]
 from e00696_common import N_STATE
-from torch import nn  # ty: ignore[unresolved-import]
+from torch import nn  # ty: ignore[import-not-found]
 
 ORIGINAL_CLASS: Final = base_module.AuxLagMdn
 """Experiment 591's network class, captured before any patch replaces it on its module."""
@@ -51,7 +51,7 @@ class StateAuxLagMdn(ORIGINAL_CLASS):
         )  # fmt: skip
         widen_first_layer(layer=self.mixer_pre[0], extra=N_STATE)  # ty: ignore[invalid-argument-type, not-subscriptable]
         self._state: torch.Tensor | None = None
-        self.mixer_pre.register_forward_pre_hook(self._append_state)  # ty: ignore[unresolved-attribute]
+        self.mixer_pre.register_forward_pre_hook(self._append_state)  # ty: ignore[missing-attribute]
 
     def _append_state(self, module: nn.Module, args: tuple[torch.Tensor]) -> tuple[torch.Tensor]:
         """Append the pass's state columns (zeros when it has none) to the mixer's input."""
@@ -82,13 +82,13 @@ def encoder_features(*, model: nn.Module, x: torch.Tensor, primary: torch.Tensor
     The output is (rows, 2 * encoder width + embedding width). The probe M1 reads these frozen
     features. No lag input and no state column enters.
     """
-    assert x.shape[1] == model.label_col  # ty: ignore[unresolved-attribute]
-    emb = model.embedding(primary)  # ty: ignore[call-non-callable]
+    assert x.shape[1] == model.label_col  # ty: ignore[missing-attribute]
+    emb = model.embedding(primary)  # ty: ignore[not-callable]
     weather_in = [x[:, m.WEATHER_COLS], emb]
-    if model.n_b1:  # ty: ignore[unresolved-attribute]
-        weather_in.append(x[:, base_module.mod.b1_cols(n_b1=model.n_b1)])  # ty: ignore[unresolved-attribute]
-    hw = nn.functional.gelu(model.weather(torch.cat(weather_in, dim=-1)))  # ty: ignore[call-non-callable]
-    hd = nn.functional.gelu(model.datetime(torch.cat([x[:, m.DATETIME_COLS], emb], dim=-1)))  # ty: ignore[call-non-callable]
+    if model.n_b1:  # ty: ignore[missing-attribute]
+        weather_in.append(x[:, base_module.mod.b1_cols(n_b1=model.n_b1)])  # ty: ignore[missing-attribute]
+    hw = nn.functional.gelu(model.weather(torch.cat(weather_in, dim=-1)))  # ty: ignore[not-callable]
+    hd = nn.functional.gelu(model.datetime(torch.cat([x[:, m.DATETIME_COLS], emb], dim=-1)))  # ty: ignore[not-callable]
     return torch.cat([hw, hd, emb], dim=-1)
 
 

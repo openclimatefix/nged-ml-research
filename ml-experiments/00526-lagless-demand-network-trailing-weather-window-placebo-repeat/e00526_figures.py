@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00397_prep as prep  # ty: ignore[unresolved-import]
+import e00397_prep as prep  # ty: ignore[import-not-found]
 import e00526_fit as fit
 import e00526_score as score
 import numpy as np
@@ -46,10 +46,10 @@ EXAMPLES: Final[list[tuple[str, str, str]]] = [
 
 def _zero(*, axis: str) -> alt.Chart:
     return (
-        alt.Chart(pl.DataFrame({"z": [0.0]}).to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"z": [0.0]}).to_pandas())  # ty: ignore[missing-attribute]
         .mark_rule(color="black")
         .encode(**{axis: "z:Q"})
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
 
 
 def _forest(
@@ -75,16 +75,16 @@ def _forest(
         part = table.filter(pl.col("group_label") == label).to_pandas()
         base = alt.Chart(part).encode(
             y=alt.Y("pair:N", sort=order, title=None), yOffset="slice_label:N"
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         colour = alt.Color("slice_label:N", scale=alt.Scale(domain=list(slices.values()), range=[theme.BRAND_ORANGE, theme.DATA_BLUE][: len(slices)]), legend=alt.Legend(title=None, orient="top"))  # fmt: skip
-        bar = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[unresolved-attribute]
+        bar = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "lo:Q", title="CRPS difference (points of capacity; negative favours the first arm)"
             ),
             x2="hi:Q",
             color=colour,
-        )  # ty: ignore[unresolved-attribute]
-        dot = base.mark_point(filled=True, size=60).encode(x="contrast:Q", color=colour)  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
+        dot = base.mark_point(filled=True, size=60).encode(x="contrast:Q", color=colour)  # ty: ignore[missing-attribute]
         panels.append(alt.layer(_zero(axis="x"), bar, dot).properties(width=WIDTH, height=170, title=alt.TitleParams(label, anchor="start")))  # fmt: skip
     alt.vconcat(*panels).properties(title=alt.TitleParams(title, anchor="start")).save(
         DOCS_DIR / file
@@ -107,13 +107,13 @@ def _per_fold(*, frame: pl.DataFrame) -> None:
     for label in GROUPS.values():
         part = table.filter(pl.col("group") == label).to_pandas()
         dots = (
-            alt.Chart(part)  # ty: ignore[unresolved-attribute]
+            alt.Chart(part)  # ty: ignore[missing-attribute]
             .mark_point(filled=True, size=70, color=theme.BRAND_ORANGE)
             .encode(
                 x=alt.X("fold:N", title=None, axis=alt.Axis(labelAngle=-45)),
                 y=alt.Y("contrast:Q", title="W-T minus W-Tnull, cold nights (points)"),
             )
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         panels.append(alt.layer(_zero(axis="y"), dots).properties(width=WIDTH, height=190, title=alt.TitleParams(label, anchor="start")))  # fmt: skip
     alt.vconcat(*panels).properties(title=alt.TitleParams(["W-T minus W-Tnull on cold nights in each winter fold, 11 seeds.", "Negative favours W-T."], anchor="start")).save(DOCS_DIR / "figure_2_per_fold.svg")  # fmt: skip
 
@@ -180,22 +180,22 @@ def _example_figure() -> None:
     order = [e[2] for e in EXAMPLES]
     for label in order:
         part = table.filter(pl.col("panel") == label).to_pandas()
-        base = alt.Chart(part).encode(x=alt.X("valid_time:T", title="Valid time (UTC)"))  # ty: ignore[unresolved-attribute]
+        base = alt.Chart(part).encode(x=alt.X("valid_time:T", title="Valid time (UTC)"))  # ty: ignore[missing-attribute]
         colour = alt.Color("arm:N", scale=alt.Scale(domain=list(LINE_COLOURS), range=list(LINE_COLOURS.values())), legend=alt.Legend(title=None, orient="top"))  # fmt: skip
         band = (
-            base.transform_filter(alt.datum.arm == "W-T")  # ty: ignore[unresolved-attribute]
+            base.transform_filter(alt.datum.arm == "W-T")  # ty: ignore[missing-attribute]
             .mark_area(opacity=0.18, color=theme.BRAND_ORANGE)
             .encode(y="q05:Q", y2="q95:Q")
-        )  # ty: ignore[unresolved-attribute]
-        lines = base.mark_line(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
+        lines = base.mark_line(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
             y=alt.Y("q50:Q", title="Demand (% of capacity)", scale=alt.Scale(zero=False)),
             color=colour,
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         actual = (
-            base.transform_filter(alt.datum.arm == "W0")  # ty: ignore[unresolved-attribute]
+            base.transform_filter(alt.datum.arm == "W0")  # ty: ignore[missing-attribute]
             .mark_line(color="black", strokeDash=[4, 3])
             .encode(y="actual:Q")
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         panels.append(alt.layer(band, lines, actual).properties(width=WIDTH, height=150, title=alt.TitleParams(f"{label}, {part['site'].iloc[0]}, first complete day {part['day'].iloc[0]}", anchor="start")))  # fmt: skip
     alt.vconcat(*panels).properties(title=alt.TitleParams(["Median of three arms (5-seed mean), W-T 90% band shaded, actual dashed.", "One forecast run, its first 80 steps; the first complete day of each slice, chosen before any error was read."], anchor="start")).save(DOCS_DIR / "figure_4_examples.svg")  # fmt: skip
 

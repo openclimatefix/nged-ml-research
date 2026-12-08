@@ -13,7 +13,7 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
 import numpy as np
 
 TRAIN_END: Final[datetime] = datetime(2025, 7, 1, tzinfo=UTC)

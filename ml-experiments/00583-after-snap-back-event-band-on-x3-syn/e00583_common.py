@@ -15,9 +15,9 @@ capacity. Phases are by the valid time of the row, as in experiment 582.
 
 from typing import Final
 
-import e00578_common as k578  # ty: ignore[unresolved-import]
-import e00582_arms as a  # ty: ignore[unresolved-import]
-import e00582_common as k582  # ty: ignore[unresolved-import]
+import e00578_common as k578  # ty: ignore[import-not-found]
+import e00582_arms as a  # ty: ignore[import-not-found]
+import e00582_common as k582  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

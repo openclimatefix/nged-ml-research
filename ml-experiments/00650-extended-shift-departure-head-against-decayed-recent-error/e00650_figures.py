@@ -16,7 +16,7 @@ import altair as alt
 import e00650_common as c650
 import e00650_fit as f650
 import numpy as np
-import plotting.ocf_theme as ocf  # ty: ignore[unresolved-import]
+import plotting.ocf_theme as ocf  # ty: ignore[import-not-found]
 import polars as pl
 
 SCOPE = sys.argv[1] if len(sys.argv) > 1 else "score5"
@@ -80,16 +80,16 @@ def bars(
                 legend=None,
             ),
         )
-        mark = base.mark_bar(size=14, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        mark = base.mark_bar(size=14, aria=False).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "point:Q",
                 title="Scaled CRPS, points of capacity (smaller is better)",
                 scale=alt.Scale(zero=True),
             )
-        )  # ty: ignore[unresolved-attribute]
-        err = base.mark_rule(color=ocf.BLACK_1, strokeWidth=2, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
+        err = base.mark_rule(color=ocf.BLACK_1, strokeWidth=2, aria=False).encode(  # ty: ignore[missing-attribute]
             x="lo:Q", x2="hi:Q"
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         charts.append(
             (mark + err).properties(
                 width=W - 150,
@@ -159,7 +159,7 @@ def main() -> None:
     ch = (
         alt.Chart(d)
         .mark_line(point=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("depth:O", title="Shift depth, share of capacity"),
             y=alt.Y("crps_scaled:Q", title="Scaled CRPS, points of capacity"),
             color=alt.Color(
@@ -248,11 +248,11 @@ def examples() -> None:
                 ]
             )
             band = (
-                alt.Chart(df)  # ty: ignore[unresolved-attribute]
+                alt.Chart(df)  # ty: ignore[missing-attribute]
                 .mark_area(opacity=0.25, color=ocf.BRAND_ORANGE)
                 .encode(x="day:Q", y="rn_lo:Q", y2="rn_hi:Q")
-            )  # ty: ignore[unresolved-attribute]
-            lines = alt.Chart(long).mark_line().encode(x=alt.X("day:Q", title="Day of the month (UTC)"), y=alt.Y("v:Q", title="Power, share of capacity", scale=alt.Scale(zero=False)), color=alt.Color("series:N", scale=alt.Scale(domain=["Observed plus shift (target)", "K1 median", "R0 (168 h) median", "R-new median"], range=[ocf.BLACK_1, ocf.DATA_BLUE, ocf.DATA_SKY, ocf.BRAND_ORANGE]), legend=alt.Legend(orient="top", title=None, columns=2)))  # fmt: skip  # ty: ignore[unresolved-attribute]
+            )  # ty: ignore[missing-attribute]
+            lines = alt.Chart(long).mark_line().encode(x=alt.X("day:Q", title="Day of the month (UTC)"), y=alt.Y("v:Q", title="Power, share of capacity", scale=alt.Scale(zero=False)), color=alt.Color("series:N", scale=alt.Scale(domain=["Observed plus shift (target)", "K1 median", "R0 (168 h) median", "R-new median"], range=[ocf.BLACK_1, ocf.DATA_BLUE, ocf.DATA_SKY, ocf.BRAND_ORANGE]), legend=alt.Legend(orient="top", title=None, columns=2)))  # fmt: skip  # ty: ignore[missing-attribute]
             panels.append(
                 (band + lines).properties(
                     width=W - 100,
@@ -336,11 +336,11 @@ def real_examples() -> None:
             ]
         )
         band = (
-            alt.Chart(d)  # ty: ignore[unresolved-attribute]
+            alt.Chart(d)  # ty: ignore[missing-attribute]
             .mark_area(opacity=0.25, color=ocf.BRAND_ORANGE)
             .encode(x=f"{x}:Q", y="lo:Q", y2="hi:Q")
-        )  # ty: ignore[unresolved-attribute]
-        lines = alt.Chart(long).mark_line().encode(x=alt.X(f"{x}:Q", title=xt), y=alt.Y("v:Q", title="Power, share of capacity", scale=alt.Scale(zero=False)), color=alt.Color("series:N", scale=alt.Scale(domain=["Observed", "K1 median", "R-new median"], range=[ocf.BLACK_1, ocf.DATA_BLUE, ocf.BRAND_ORANGE]), legend=alt.Legend(orient="top", title=None)))  # fmt: skip  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
+        lines = alt.Chart(long).mark_line().encode(x=alt.X(f"{x}:Q", title=xt), y=alt.Y("v:Q", title="Power, share of capacity", scale=alt.Scale(zero=False)), color=alt.Color("series:N", scale=alt.Scale(domain=["Observed", "K1 median", "R-new median"], range=[ocf.BLACK_1, ocf.DATA_BLUE, ocf.BRAND_ORANGE]), legend=alt.Legend(orient="top", title=None)))  # fmt: skip  # ty: ignore[missing-attribute]
         panels.append(
             (band + lines).properties(
                 width=W - 100, height=200, title=alt.TitleParams(title, anchor="start", fontSize=12)

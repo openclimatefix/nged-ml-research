@@ -6,8 +6,8 @@ Run with `PYTHONPATH` set to the folders of experiments 87, 506, 508, and 674.
 
 from pathlib import Path
 
-import e00506_data as data  # ty: ignore[unresolved-import]
-import e00674_features as feat  # ty: ignore[unresolved-import]
+import e00506_data as data  # ty: ignore[import-not-found]
+import e00674_features as feat  # ty: ignore[import-not-found]
 import polars as pl
 
 HINT = {

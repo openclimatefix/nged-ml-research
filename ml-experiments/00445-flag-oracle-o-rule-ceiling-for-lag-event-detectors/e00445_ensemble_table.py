@@ -18,11 +18,11 @@ Part 2 (all five months, seed 0): lagless-head mixtures against the single lagle
 
 from typing import Final
 
-import e00445_ceiling as ceiling  # ty: ignore[unresolved-import]
-import e00445_ensemble as ens  # ty: ignore[unresolved-import]
-import e00445_orule as orule  # ty: ignore[unresolved-import]
-import e00445_report as report  # ty: ignore[unresolved-import]
-import e00445_score as score  # ty: ignore[unresolved-import]
+import e00445_ceiling as ceiling  # ty: ignore[import-not-found]
+import e00445_ensemble as ens  # ty: ignore[import-not-found]
+import e00445_orule as orule  # ty: ignore[import-not-found]
+import e00445_report as report  # ty: ignore[import-not-found]
+import e00445_score as score  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 
@@ -170,8 +170,8 @@ def part_two() -> None:
             for a, b in pairs:
                 for dropped in (False, True) if cls.endswith("_real") else (False,):
                     point, low, high = report.contrast(
-                        a=frames[a].filter(pl.Series(mask)),  # ty: ignore[unresolved-attribute]
-                        b=frames[b].filter(pl.Series(mask)),  # ty: ignore[unresolved-attribute]
+                        a=frames[a].filter(pl.Series(mask)),  # ty: ignore[missing-attribute, missing-union-attribute]
+                        b=frames[b].filter(pl.Series(mask)),  # ty: ignore[missing-attribute, missing-union-attribute]
                         cluster=clusters[mask],
                         drop_largest=dropped,
                     )

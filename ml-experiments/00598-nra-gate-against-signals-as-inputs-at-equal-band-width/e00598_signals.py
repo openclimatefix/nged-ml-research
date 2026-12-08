@@ -403,8 +403,8 @@ def g4_wide(
     """Return (16, days) True where the G4 band is wide: the gate is on, or within `hold_days` days
     after it turned off. Experiment 592's `gate_fresh` and experiment 583's `hold_from`.
     """
-    import e00583_common as c  # ty: ignore[unresolved-import]
-    import e00592_common as g  # ty: ignore[unresolved-import]
+    import e00583_common as c  # ty: ignore[import-not-found]
+    import e00592_common as g  # ty: ignore[import-not-found]
 
     on, snap = g.gate_fresh(gap=gap, thr=thr, origin_days=origin_days, neighbours=neighbours)
     return c.hold_from(snap=snap, days=hold_days) | on
@@ -422,9 +422,9 @@ def masked_quantiles(
     The masked copy of each batch sets the day and week lag columns to the absent encoding
     (experiment 572's `absent`). `x` is not changed.
     """
-    import e00510_common as c  # ty: ignore[unresolved-import]
-    import e00572_lags as lg  # ty: ignore[unresolved-import]
-    import torch  # ty: ignore[unresolved-import]
+    import e00510_common as c  # ty: ignore[import-not-found]
+    import e00572_lags as lg  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[import-not-found]
 
     amax = lg.age_max(cap_steps=lg.CAP_24H)
     mu = torch.from_numpy(target_mean).to(device)

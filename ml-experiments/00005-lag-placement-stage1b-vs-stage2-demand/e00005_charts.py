@@ -106,10 +106,10 @@ def figure_1() -> alt.TopLevelMixin:
             legend=alt.Legend(title=None, orient="top", columns=1, labelLimit=500),
         ),
     )
-    points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
         x=alt.X("value:Q", title="Quantile score (points of capacity; smaller is better)")
     )
-    bars = base.mark_rule().encode(x="lower_95:Q", x2="upper_95:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(x="lower_95:Q", x2="upper_95:Q")  # ty: ignore[missing-attribute]
     return alt.layer(bars, points).properties(
         width=PLOT_WIDTH,
         height=300,
@@ -163,14 +163,14 @@ def figure_2() -> alt.TopLevelMixin:
             legend=alt.Legend(title=None, orient="top", columns=1, labelLimit=500),
         ),
     )
-    points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "difference:Q",
             title="Change in quantile score (points of capacity; more negative is better)",
         )
     )
-    bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[unresolved-attribute]
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#333333").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[missing-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#333333").encode(x="x:Q")  # ty: ignore[missing-attribute]
     return alt.layer(zero, bars, points).properties(
         width=PLOT_WIDTH,
         height=320,
@@ -261,7 +261,7 @@ def _example_figure(*, worst: bool) -> alt.TopLevelMixin:
                 axis=alt.Axis(values=[0, 24, 48, 72]),
             )
             outer = (
-                alt.Chart(part)  # ty: ignore[unresolved-attribute]
+                alt.Chart(part)  # ty: ignore[missing-attribute]
                 .mark_area(opacity=0.2, color=colour)
                 .encode(
                     x=x,
@@ -274,13 +274,13 @@ def _example_figure(*, worst: bool) -> alt.TopLevelMixin:
                 )
             )
             inner = (
-                alt.Chart(part)  # ty: ignore[unresolved-attribute]
+                alt.Chart(part)  # ty: ignore[missing-attribute]
                 .mark_area(opacity=0.35, color=colour)
                 .encode(x=x, y="q25:Q", y2="q75:Q")
             )
-            median = alt.Chart(part).mark_line(color=colour, strokeWidth=2).encode(x=x, y="q50:Q")  # ty: ignore[unresolved-attribute]
+            median = alt.Chart(part).mark_line(color=colour, strokeWidth=2).encode(x=x, y="q50:Q")  # ty: ignore[missing-attribute]
             observed = (
-                alt.Chart(part)  # ty: ignore[unresolved-attribute]
+                alt.Chart(part)  # ty: ignore[missing-attribute]
                 .mark_line(color="#222222", strokeWidth=1.5, strokeDash=[4, 2])
                 .encode(x=x, y="actual:Q")
             )

@@ -32,7 +32,7 @@ import e00252_filters as filters
 import e00252_tall as tall
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.dp_assimilation import DEFAULT_DELAY_HOURS
 from studies.dp_ens_weather import Calibration, proxy_cache
 from studies.dp_features import FeatureCache, naive_utc

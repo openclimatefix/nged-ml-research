@@ -15,7 +15,7 @@ import json
 import e00329_common as common
 import numpy as np
 import polars as pl
-from e00317_score import read_reference  # ty: ignore[unresolved-import]
+from e00317_score import read_reference  # ty: ignore[import-not-found]
 
 LOW_BOUND = 8.0
 """Pre-registered: below-q05 rate above this percentage on realised-sunny half-hours."""
@@ -122,7 +122,7 @@ def main() -> None:
         }
         for k, v in stages.items()
     }
-    from e00319_score import contrast  # ty: ignore[unresolved-import]
+    from e00319_score import contrast  # ty: ignore[import-not-found]
 
     for k in ("chain (experiment 317)", "default 2 (experiment 319 x1)", "default 3"):
         out["sunny_by_stage"][k]["vs_heuristic"] = contrast(

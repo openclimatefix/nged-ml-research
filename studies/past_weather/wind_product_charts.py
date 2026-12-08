@@ -460,17 +460,17 @@ def _ratio_panel(
         scale=alt.Scale(domain=groups, range=[ocf.DATA_BLUE, ocf.ENSEMBLE_LINE]),
         legend=None,
     )
-    line = alt.Chart(data).mark_line(strokeWidth=2).encode(x=x, y=y, stroke=colour)  # ty: ignore[unresolved-attribute]
+    line = alt.Chart(data).mark_line(strokeWidth=2).encode(x=x, y=y, stroke=colour)  # ty: ignore[missing-attribute]
     steps = (
         alt.Chart(pl.DataFrame({"date": list(STEP_DATES)}))
         .mark_rule(color=ocf.BLACK_1)
-        .encode(x="date:T")  # ty: ignore[unresolved-attribute]
+        .encode(x="date:T")  # ty: ignore[missing-attribute]
     )
     # The second step falls near the right edge, so its label sits to the left of its rule.
     step_labels = [
         alt.Chart(pl.DataFrame({"date": [date], "text": [text]}))
         .mark_text(align=align, baseline="top", dx=dx, dy=2, color=ocf.BLACK_1)
-        .encode(x="date:T", y=alt.value(0), text="text:N")  # ty: ignore[unresolved-attribute]
+        .encode(x="date:T", y=alt.value(0), text="text:N")  # ty: ignore[missing-attribute]
         for date, text, align, dx in zip(
             STEP_DATES, ("2 June 2025", "2 June 2026"), ("left", "right"), (4, -4), strict=True
         )
@@ -486,7 +486,7 @@ def _ratio_panel(
     period_means = (
         alt.Chart(periods)
         .mark_rule(color=ocf.DATA_BLUE, strokeWidth=3, opacity=0.5)
-        .encode(x="start:T", x2="end:T", y="ratio:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="start:T", x2="end:T", y="ratio:Q")  # ty: ignore[missing-attribute]
     )
     return alt.LayerChart(
         layer=[steps, *step_labels, period_means, line],

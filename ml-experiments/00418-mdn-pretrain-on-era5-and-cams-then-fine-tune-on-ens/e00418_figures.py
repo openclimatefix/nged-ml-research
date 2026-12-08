@@ -10,12 +10,12 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00381_score as s381  # ty: ignore[unresolved-import]
-import e00397_score as s397  # ty: ignore[unresolved-import]
-import e00418_contrasts as con  # ty: ignore[unresolved-import]
-import e00418_fit as fit  # ty: ignore[unresolved-import]
-import e00418_score as score  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00381_score as s381  # ty: ignore[import-not-found]
+import e00397_score as s397  # ty: ignore[import-not-found]
+import e00418_contrasts as con  # ty: ignore[import-not-found]
+import e00418_fit as fit  # ty: ignore[import-not-found]
+import e00418_score as score  # ty: ignore[import-not-found]
 import polars as pl
 from plotting import ocf_theme as theme
 from studies.eval_protocol import metrics
@@ -181,7 +181,7 @@ def draw() -> None:
     f1 = (
         alt.Chart(bands)
         .mark_point(filled=True, size=70)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("band_name:N", sort=list(BANDS.values()), title=None),
             x=alt.X(
                 "crps:Q",
@@ -212,20 +212,20 @@ def draw() -> None:
         color=alt.value(theme.DATA_BLUE),
     )
     rule = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas())  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 3], color="#888888")
         .encode(x="x:Q")
     )
     f2 = (
         (
-            base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+            base.mark_rule().encode(  # ty: ignore[missing-attribute]
                 x=alt.X(
                     "lo:Q",
                     title="Difference in CRPS (points of capacity; more negative favours the first arm)",
                 ),
                 x2="hi:Q",
             )
-            + base.mark_point(filled=True, size=70).encode(x="diff:Q")  # ty: ignore[unresolved-attribute]
+            + base.mark_point(filled=True, size=70).encode(x="diff:Q")  # ty: ignore[missing-attribute]
             + rule
         )
         .properties(width=560, height=130)
@@ -251,7 +251,7 @@ def draw() -> None:
     f3 = (
         alt.Chart(gain)
         .mark_line(point=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("fold:O", title="Test month (refit on the first day)"),
             y=alt.Y("gain:Q", title="CRPS minus ENS only (points; negative is better)"),
             color=alt.Color(
@@ -271,7 +271,7 @@ def draw() -> None:
         )
     )
     zero = (
-        alt.Chart(pl.DataFrame({"y": [0.0]}).to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [0.0]}).to_pandas())  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 3], color="#888888")
         .encode(y="y:Q")
     )
@@ -285,14 +285,14 @@ def draw() -> None:
     )
     f4 = (
         (
-            lb.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+            lb.mark_rule().encode(  # ty: ignore[missing-attribute]
                 x=alt.X(
                     "lo:Q",
                     title="Pretrain-and-tune-all minus ENS only (CRPS points; negative is better)",
                 ),
                 x2="hi:Q",
             )
-            + lb.mark_point(filled=True, size=70).encode(x="diff:Q")  # ty: ignore[unresolved-attribute]
+            + lb.mark_point(filled=True, size=70).encode(x="diff:Q")  # ty: ignore[missing-attribute]
             + rule
         )
         .properties(width=560, height=90)

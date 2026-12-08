@@ -15,10 +15,10 @@ Usage: python e00624_audit.py --cutoff 2026-06
 import argparse
 import json
 
-import e00405_prep as p5  # ty: ignore[unresolved-import]
-import e00409_prep as p9  # ty: ignore[unresolved-import]
-import e00623_common as k  # ty: ignore[unresolved-import]
-import e00623_probe as p623  # ty: ignore[unresolved-import]
+import e00405_prep as p5  # ty: ignore[import-not-found]
+import e00409_prep as p9  # ty: ignore[import-not-found]
+import e00623_common as k  # ty: ignore[import-not-found]
+import e00623_probe as p623  # ty: ignore[import-not-found]
 import numpy as np
 
 

@@ -69,7 +69,7 @@ def _rule(value: float, axis: str = "x") -> alt.Chart:
     return (
         alt.Chart(pl.DataFrame({"v": [value]}))
         .mark_rule(strokeDash=[4, 3], color="#444")
-        .encode(**{axis: "v:Q"})  # ty: ignore[unresolved-attribute]
+        .encode(**{axis: "v:Q"})  # ty: ignore[missing-attribute]
     )
 
 
@@ -90,7 +90,7 @@ def main() -> None:
     f1 = alt.layer(
         alt.Chart(d1)
         .mark_rule(strokeWidth=2)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "lo:Q",
                 title="Share of the perfect-knowledge gain recovered (larger is better)",
@@ -106,7 +106,7 @@ def main() -> None:
         ),
         alt.Chart(d1)
         .mark_point(filled=True, size=80)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x="share:Q",
             y=alt.Y("source:N", sort=order),
             color=alt.Color("source:N", legend=None),
@@ -133,7 +133,7 @@ def main() -> None:
     f2 = alt.layer(
         alt.Chart(d2)
         .mark_rule(strokeWidth=2)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "gain_lo:Q",
                 title="Quantile score gain over no mask (points of effective capacity; larger is better)",
@@ -150,7 +150,7 @@ def main() -> None:
         ),
         alt.Chart(d2)
         .mark_point(filled=True, size=60)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x="gain:Q",
             y=alt.Y("phase_name:N", sort=list(PHASE_NAMES.values())),
             yOffset=alt.YOffset("source:N", sort=names2),
@@ -229,14 +229,14 @@ def main() -> None:
             ),
         )
         return alt.layer(
-            base.mark_area(opacity=0.15).encode(  # ty: ignore[unresolved-attribute]
+            base.mark_area(opacity=0.15).encode(  # ty: ignore[missing-attribute]
                 y=alt.Y("lo:Q", title="Share of perfect gain", scale=alt.Scale(domain=[-0.5, 1.5])),
                 y2="hi:Q",
             ),
-            base.mark_line(point=True).encode(y="share:Q"),  # ty: ignore[unresolved-attribute]
+            base.mark_line(point=True).encode(y="share:Q"),  # ty: ignore[missing-attribute]
             alt.Chart(pl.DataFrame({"v": [0.5]}))
             .mark_rule(strokeDash=[4, 3], color="#444")
-            .encode(y="v:Q"),  # ty: ignore[unresolved-attribute]
+            .encode(y="v:Q"),  # ty: ignore[missing-attribute]
         ).properties(
             width=WIDTH, height=120, title=alt.TitleParams(axis, anchor="start", fontSize=11)
         )
@@ -252,7 +252,7 @@ def main() -> None:
         .resolve_scale(color="shared")
     )
     d3.write_parquet(REPORT / "value_curves.parquet")
-    _save(f3, "figure_3_value_curves")
+    _save(f3, "figure_3_value_curves")  # ty: ignore[invalid-argument-type]
 
     # ---- figure 4: strata ----
     s4 = strata.filter(pl.col("arm") == "PERFECT|MASK").with_columns(
@@ -290,7 +290,7 @@ def main() -> None:
     f4 = alt.layer(
         alt.Chart(s4)
         .mark_rule(strokeWidth=2)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "gain_lo:Q",
                 title="Gain over no mask from perfect knowledge (points; larger is better)",
@@ -307,7 +307,7 @@ def main() -> None:
         ),
         alt.Chart(s4)
         .mark_point(filled=True, size=40)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x="gain:Q",
             y=alt.Y("stratum:N", sort=order4),
             yOffset=alt.YOffset("phase_name:N", sort=list(PHASE_NAMES.values())),
@@ -355,7 +355,7 @@ def main() -> None:
     f5 = alt.layer(
         alt.Chart(d5)
         .mark_rule(strokeWidth=2, color=ocf.DATA_BLUE)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "lo:Q", title="Mean score minus no mask, ordinary days (points; smaller is better)"
             ),
@@ -364,11 +364,11 @@ def main() -> None:
         ),
         alt.Chart(d5)
         .mark_point(filled=True, size=70, color=ocf.DATA_BLUE)
-        .encode(x="harm:Q", y=alt.Y("source:N", sort=order5)),  # ty: ignore[unresolved-attribute]
+        .encode(x="harm:Q", y=alt.Y("source:N", sort=order5)),  # ty: ignore[missing-attribute]
         _rule(0.0),
         alt.Chart(pl.DataFrame({"v": [-0.05, 0.05]}))
         .mark_rule(strokeDash=[2, 2], color="#444")
-        .encode(x="v:Q"),  # ty: ignore[unresolved-attribute]
+        .encode(x="v:Q"),  # ty: ignore[missing-attribute]
     ).properties(
         width=WIDTH,
         height=220,
@@ -397,7 +397,7 @@ def main() -> None:
     f6 = alt.layer(
         alt.Chart(d6)
         .mark_rule(strokeWidth=2, color=ocf.DATA_BLUE)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "gain_lo:Q",
                 title="Gain over no mask, 48 hours after a logged transfer (points; larger is better)",
@@ -407,7 +407,7 @@ def main() -> None:
         ),
         alt.Chart(d6)
         .mark_point(filled=True, size=70, color=ocf.DATA_BLUE)
-        .encode(x="gain:Q", y=alt.Y("source:N", sort=order6)),  # ty: ignore[unresolved-attribute]
+        .encode(x="gain:Q", y=alt.Y("source:N", sort=order6)),  # ty: ignore[missing-attribute]
         _rule(0.0),
     ).properties(
         width=WIDTH,

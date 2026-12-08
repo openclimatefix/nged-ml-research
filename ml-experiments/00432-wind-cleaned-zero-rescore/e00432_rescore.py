@@ -30,7 +30,7 @@ for _name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
 from pathlib import Path  # noqa: E402
 from typing import Final  # noqa: E402
 
-import e00303_common as c303  # noqa: E402  # isort: skip  # ty: ignore[unresolved-import]
+import e00303_common as c303  # noqa: E402  # isort: skip  # ty: ignore[import-not-found]
 import numpy as np  # noqa: E402
 import polars as pl  # noqa: E402
 from studies.sources import ML_EXPERIMENTS_DATA_DIR  # noqa: E402

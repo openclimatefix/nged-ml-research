@@ -79,14 +79,14 @@ def figure_share_found(*, data: pl.DataFrame) -> alt.TopLevelMixin:
     base = alt.Chart(pl.DataFrame(table)).encode(
         y=alt.Y("detector:N", sort=ORDER, title="Window of the detector")
     )
-    bars = base.mark_bar(color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_bar(color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "share:Q",
             title="Share of the moved MW found (larger is better)",
             scale=alt.Scale(domain=[0, 0.6]),
         )
     )
-    bars_error = base.mark_rule(color="black").encode(x="low:Q", x2="high:Q")  # ty: ignore[unresolved-attribute]
+    bars_error = base.mark_rule(color="black").encode(x="low:Q", x2="high:Q")  # ty: ignore[missing-attribute]
     return (bars + bars_error).properties(
         width=WIDTH,
         height=190,
@@ -122,7 +122,7 @@ def figure_reasons(*, data: pl.DataFrame) -> alt.TopLevelMixin:
     return (
         alt.Chart(table)
         .mark_bar()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("detector:N", sort=ORDER, title="Window of the detector"),
             x=alt.X("share:Q", title="Share of transfers", scale=alt.Scale(domain=[0, 1])),
             color=alt.Color(
@@ -185,7 +185,7 @@ def figure_by_step(*, data: pl.DataFrame) -> alt.TopLevelMixin:
     return (
         alt.Chart(pl.DataFrame(table))
         .mark_bar()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "step:N", sort=labels, title="Donor step (noise units)", axis=alt.Axis(labelAngle=0)
             ),

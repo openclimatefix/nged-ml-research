@@ -23,10 +23,10 @@ sys.argv = [
     ARM,
 ]  # the argument parser of e00565_fit reads this at import
 
-import e00510_common as c  # ty: ignore[unresolved-import]
-import e00556_fit as f556  # ty: ignore[unresolved-import]
-import e00565_fit as f565  # ty: ignore[unresolved-import]
-import torch  # ty: ignore[unresolved-import]
+import e00510_common as c  # ty: ignore[import-not-found]
+import e00556_fit as f556  # ty: ignore[import-not-found]
+import e00565_fit as f565  # ty: ignore[import-not-found]
+import torch  # ty: ignore[import-not-found]
 
 SEED = 0
 f556.SEED = SEED

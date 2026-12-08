@@ -7,9 +7,9 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Final
 
-import e00578_common as k  # ty: ignore[unresolved-import]
-import e00578_follow2 as f2  # ty: ignore[unresolved-import]
-import e00580_verify as v  # ty: ignore[unresolved-import]
+import e00578_common as k  # ty: ignore[import-not-found]
+import e00578_follow2 as f2  # ty: ignore[import-not-found]
+import e00580_verify as v  # ty: ignore[import-not-found]
 import matplotlib as mpl
 import matplotlib.dates
 import matplotlib.ticker

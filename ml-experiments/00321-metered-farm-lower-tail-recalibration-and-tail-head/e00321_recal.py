@@ -12,7 +12,7 @@ k / (k + SHRINK_MONTHS) for k earlier months, `stale7` fits on rows at least 7 d
 from datetime import timedelta
 from typing import Final
 
-import e00310_common as c310  # ty: ignore[unresolved-import]
+import e00310_common as c310  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.tail_calibration import level_column

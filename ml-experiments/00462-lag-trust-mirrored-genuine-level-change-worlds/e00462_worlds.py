@@ -35,7 +35,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
-import e00446_worlds as worlds446  # ty: ignore[unresolved-import]
+import e00446_worlds as worlds446  # ty: ignore[import-not-found]
 import numpy as np
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
@@ -191,8 +191,8 @@ def build_one(
 
 def context() -> tuple[list[str], np.ndarray, list[list[int]], worlds446.LabelRanges, np.ndarray]:
     """Return `(sites, capacity, neighbours, ranges, observed)` of the real clean series."""
-    import e00402_worlds as worlds402  # ty: ignore[unresolved-import]
-    import e00428_data as data  # ty: ignore[unresolved-import]
+    import e00402_worlds as worlds402  # ty: ignore[import-not-found]
+    import e00428_data as data  # ty: ignore[import-not-found]
 
     ctx = worlds402.load_context()
     sites = data.sites()
@@ -233,7 +233,7 @@ def base_rates() -> list[str]:
     two groups, is the share of the step an optimal forecast follows. It is read per half-hour,
     a proxy for the per-row share.
     """
-    import e00428_data as data  # ty: ignore[unresolved-import]
+    import e00428_data as data  # ty: ignore[import-not-found]
 
     _, _, neighbours, _, _ = context()
     stack, _ = data.load_stack(include_eval=False)

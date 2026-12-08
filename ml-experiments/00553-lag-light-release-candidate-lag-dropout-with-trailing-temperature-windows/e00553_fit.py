@@ -26,18 +26,18 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00428_data as data  # ty: ignore[unresolved-import]
-import e00510_common as c  # ty: ignore[unresolved-import]
-import e00511_common as k  # ty: ignore[unresolved-import]
-import e00511_fit as f  # ty: ignore[unresolved-import]
-import e00515_features as feat  # ty: ignore[unresolved-import]
-import e00515_fit as f515  # ty: ignore[unresolved-import]
-import e00515_placebo as placebo  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00428_data as data  # ty: ignore[import-not-found]
+import e00510_common as c  # ty: ignore[import-not-found]
+import e00511_common as k  # ty: ignore[import-not-found]
+import e00511_fit as f  # ty: ignore[import-not-found]
+import e00515_features as feat  # ty: ignore[import-not-found]
+import e00515_fit as f515  # ty: ignore[import-not-found]
+import e00515_placebo as placebo  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 ROOT: Final[Path] = (
@@ -379,7 +379,7 @@ class LagGpuMonth(k.GpuMonth):
         """Return the refit tensors, with the stress shift applied to the lag inputs inside the block."""
         t = super().refit_tensors(refit=refit, shift_z=shift_z)
         if CTX["on"]:
-            idx = refit.index  # ty: ignore[unresolved-attribute]
+            idx = refit.index  # ty: ignore[missing-attribute]
             names = [n for n in POS if n.endswith(("_age", "_missing"))]
             cols = {n: self.mr.x[idx, POS[n]] for n in names}
             d = lag_delta(
@@ -394,7 +394,7 @@ class LagGpuMonth(k.GpuMonth):
                 t["x"][:, POS[nm]] = v.clamp(-prep.INPUT_CLIP_SD, prep.INPUT_CLIP_SD)
             CTX["n_shifted"] = int((d != 0).any(axis=1).sum())
         rng = np.random.default_rng([CTX["seed"], int(CTX["cut"].timestamp())])
-        n_rows = len(refit.index)  # ty: ignore[unresolved-attribute]
+        n_rows = len(refit.index)  # ty: ignore[missing-attribute]
         drop = torch.from_numpy(rng.random(n_rows) < DROP_FRACTION[ARM_TAG]).to(t["x"].device)
         for n in NEW_NAMES:
             t["x"][drop, POS[n]] = absent_value(name=n)

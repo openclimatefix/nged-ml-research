@@ -47,12 +47,12 @@ sys.argv = [
     "e00591_arm.py", "A1", MINE.command, "--months", *MINE.months, "--seeds", *map(str, MINE.seeds),
 ]  # fmt: skip
 
-import e00591_arm as arm  # ty: ignore[unresolved-import]
-import e00581_bank as bank  # ty: ignore[unresolved-import]
+import e00591_arm as arm  # ty: ignore[import-not-found]
+import e00581_bank as bank  # ty: ignore[import-not-found]
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
-import e00677_fold as fold  # ty: ignore[unresolved-import]
+import e00677_fold as fold  # ty: ignore[import-not-found]
 
 MONTH = MINE.months[0]
 assert list(MINE.months) == [fold.FINAL_MONTH], "one process per fold month: set E00677_MONTH"

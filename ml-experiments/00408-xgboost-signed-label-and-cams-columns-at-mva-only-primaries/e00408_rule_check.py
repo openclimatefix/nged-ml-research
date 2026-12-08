@@ -16,8 +16,8 @@ import argparse
 import os
 from datetime import UTC, datetime
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00087_fit_demand as fd  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00087_fit_demand as fd  # ty: ignore[import-not-found]
 import e00408_common as c
 import numpy as np
 import polars as pl

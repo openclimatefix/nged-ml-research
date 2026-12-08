@@ -76,15 +76,15 @@ def _intervals(
     rule = (
         alt.Chart(pl.DataFrame({"x": [0.0]}))
         .mark_rule(color=GREY, strokeDash=[4, 3])
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
-    bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         x=alt.X("lo:Q", title=x_title),
         x2="hi:Q",
         color=enc_colour,
         yOffset="series:N" if colour is None else alt.value(0),
     )
-    dots = base.mark_point(filled=True, size=70).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=70).encode(  # ty: ignore[missing-attribute]
         x="mean:Q",
         color=enc_colour,
         yOffset="series:N" if colour is None else alt.value(0),
@@ -183,7 +183,7 @@ def d8() -> None:
         )
     order = list(dict.fromkeys(row["arm"] for row in rows))
     chart = (
-        alt.Chart(pl.DataFrame(rows)).mark_bar().encode(  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows)).mark_bar().encode(  # ty: ignore[missing-attribute]
             y=alt.Y("arm:N", sort=order, title=None),  # ty: ignore[invalid-argument-type] x=alt.X("score:Q", title="Quantile score (points of capacity; smaller is better)"),
             yOffset="period:N", color=alt.Color("period:N", scale=alt.Scale(domain=["all 58 months", "3 months after the break"], range=[BLUE, ORANGE]), legend=alt.Legend(title=None, orient="top")),
         ).properties(width=WIDTH, height=260, title=_title(title="At D8, short half-lives scored best, and every arm was far off after the break", subtitle="D8 on its own, whose demand shifted on 2023-08-15. Bars: mean quantile score of the arm chosen by cross-fitting. Past weather, with Kalman filter."))

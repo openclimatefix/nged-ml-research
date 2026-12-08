@@ -22,9 +22,9 @@ import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 import numpy as np
 import polars as pl
-from e00653_common import DAY, GRID_LENGTH, GRID_START, SCORED_FROM, SERIES_IDS, Panel  # ty: ignore[unresolved-import]
-from e00653_inject import OFFSET_2019  # ty: ignore[unresolved-import]
-from e00653_slow import to_half_hours  # ty: ignore[unresolved-import]
+from e00653_common import DAY, GRID_LENGTH, GRID_START, SCORED_FROM, SERIES_IDS, Panel  # ty: ignore[import-not-found]
+from e00653_inject import OFFSET_2019  # ty: ignore[import-not-found]
+from e00653_slow import to_half_hours  # ty: ignore[import-not-found]
 from e00657_solar import (
     ARM_NAMES,
     N_DAYS,

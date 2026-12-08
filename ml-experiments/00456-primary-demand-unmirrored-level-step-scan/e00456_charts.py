@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00456_run as run  # ty: ignore[unresolved-import]
+import e00456_run as run  # ty: ignore[import-not-found]
 import numpy as np
 import plotting.ocf_theme as ocf  # noqa: F401  (registers the theme)
 import polars as pl
@@ -35,11 +35,11 @@ def forecast_impact() -> alt.TopLevelMixin:
             ["step-free", "scan step only (unlabelled)", "labelled only", "labelled and scan step"]
         )
     )
-    base = alt.Chart(data).encode(y=alt.Y("row_set:N", sort=None, title=None))  # ty: ignore[unresolved-attribute]
-    points = base.mark_point(filled=True, size=70).encode(  # ty: ignore[unresolved-attribute]
+    base = alt.Chart(data).encode(y=alt.Y("row_set:N", sort=None, title=None))  # ty: ignore[missing-attribute]
+    points = base.mark_point(filled=True, size=70).encode(  # ty: ignore[missing-attribute]
         x=alt.X("bmix_lead:Q", title="B-mix lead over the lagged head (points of capacity)")
     )
-    bars = base.mark_rule().encode(x="lead_lo:Q", x2="lead_hi:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(x="lead_lo:Q", x2="lead_hi:Q")  # ty: ignore[missing-attribute]
     return (points + bars).properties(
         width=WIDTH, height=130, title="B-mix keeps most of its lead on rows inside a scan step"
     )
@@ -50,7 +50,7 @@ def injection_recall() -> alt.TopLevelMixin:
     rows = pl.read_csv(WORK_DIR / "injection_quiet.csv")
     data = rows.group_by("size", "duration").agg(recall=pl.col("detected").mean(), n=pl.len())
     return (
-        alt.Chart(data.with_columns(size=pl.col("size").cast(pl.String) + " x threshold"))  # ty: ignore[unresolved-attribute]
+        alt.Chart(data.with_columns(size=pl.col("size").cast(pl.String) + " x threshold"))  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X("duration:O", title="Injected step duration (days)"),
@@ -73,7 +73,7 @@ def chance_mirror() -> alt.TopLevelMixin:
         .otherwise(pl.lit("start shifted by 30 to 90 days (chance)"))
     )
     return (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=60)
         .encode(
             x=alt.X(
@@ -106,7 +106,7 @@ def false_alarms() -> alt.TopLevelMixin:
         pl.col("false_alarms_per_year").alias("Steps found in surrogates with no steps"),
     ).unpivot(index="site")
     return (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             x=alt.X("site:N", sort=alt.EncodingSortField(field="site"), title=None),
@@ -153,14 +153,14 @@ def example(
     line = (
         alt.Chart(pl.DataFrame(rows))
         .mark_line()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("date:T", title=None),
             y=alt.Y("level:Q", title="Daily residual (points of capacity)"),
             color=alt.Color("series:N", title=None),
             opacity=alt.condition(alt.datum.focus, alt.value(1.0), alt.value(0.45)),
         )
     )
-    rule = alt.Chart(marks).mark_rule(strokeDash=[4, 3]).encode(x="date:T")  # ty: ignore[unresolved-attribute]
+    rule = alt.Chart(marks).mark_rule(strokeDash=[4, 3]).encode(x="date:T")  # ty: ignore[missing-attribute]
     return (line + rule).properties(width=WIDTH, height=170, title=name)
 
 
@@ -207,7 +207,7 @@ def main() -> None:
         table=steps,
     )
     for name, chart in figures.items():
-        chart.save(DOCS_DIR / name)  # ty: ignore[unresolved-attribute]
+        chart.save(DOCS_DIR / name)  # ty: ignore[missing-attribute]
 
 
 if __name__ == "__main__":

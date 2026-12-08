@@ -11,8 +11,8 @@ half-hours with a finite observation and counterfactual count.
 
 import datetime as dt
 
-import e00578_common as k  # ty: ignore[unresolved-import]
-import e00578_follow2 as f2  # ty: ignore[unresolved-import]
+import e00578_common as k  # ty: ignore[import-not-found]
+import e00578_follow2 as f2  # ty: ignore[import-not-found]
 import polars as pl
 
 

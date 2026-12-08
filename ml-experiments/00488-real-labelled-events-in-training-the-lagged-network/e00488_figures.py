@@ -14,9 +14,9 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00404_score as score  # ty: ignore[unresolved-import]
-import e00488_fit as fit488  # ty: ignore[unresolved-import]
-import e00488_score as score488  # ty: ignore[unresolved-import]
+import e00404_score as score  # ty: ignore[import-not-found]
+import e00488_fit as fit488  # ty: ignore[import-not-found]
+import e00488_score as score488  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from plotting import ocf_theme as theme
@@ -98,18 +98,18 @@ def event_figure(*, site: str, month: str, onset: int, end: int, number: int) ->
     band = parts[1].with_columns(day=(pl.col("target") - onset) / 48.0)
     x = alt.X("day:Q", title="Days since the event began (shaded: the event)")
     shade = (
-        alt.Chart(pl.DataFrame({"a": [0.0], "b": [(end - onset) / 48.0]}).to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"a": [0.0], "b": [(end - onset) / 48.0]}).to_pandas())  # ty: ignore[missing-attribute]
         .mark_rect(color=theme.GREY_3, opacity=0.35)
         .encode(x="a:Q", x2="b:Q")
     )
     area = (
-        alt.Chart(band.to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(band.to_pandas())  # ty: ignore[missing-attribute]
         .mark_area(color=theme.BRAND_ORANGE, opacity=0.18)
         .encode(x=x, y=alt.Y("low:Q", title="Power (% of capacity)"), y2="high:Q")
     )
     domain = ["Actual", *ARMS]
     line = (
-        alt.Chart(lines.to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(lines.to_pandas())  # ty: ignore[missing-attribute]
         .mark_line(aria=False)
         .encode(
             x=x,
@@ -144,12 +144,12 @@ def example_figure(*, number: int, month: str, site: str, days: int) -> None:
     )  # fmt: skip
     base = alt.Chart(run.to_pandas()).encode(
         x=alt.X("hours:Q", title="Hours ahead of the forecast")
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     chart = (
-        base.mark_area(color=theme.BRAND_ORANGE, opacity=0.15).encode(y=alt.Y("q05:Q", title="Power (% of capacity)"), y2="q95:Q")  # ty: ignore[unresolved-attribute]
-        + base.mark_area(color=theme.BRAND_ORANGE, opacity=0.3).encode(y="q25:Q", y2="q75:Q")  # ty: ignore[unresolved-attribute]
-        + base.mark_line(color=theme.BRAND_ORANGE, aria=False).encode(y="q50:Q")  # ty: ignore[unresolved-attribute]
-        + base.mark_line(color=theme.BLACK_1, aria=False).encode(y="actual:Q")  # ty: ignore[unresolved-attribute]
+        base.mark_area(color=theme.BRAND_ORANGE, opacity=0.15).encode(y=alt.Y("q05:Q", title="Power (% of capacity)"), y2="q95:Q")  # ty: ignore[missing-attribute]
+        + base.mark_area(color=theme.BRAND_ORANGE, opacity=0.3).encode(y="q25:Q", y2="q75:Q")  # ty: ignore[missing-attribute]
+        + base.mark_line(color=theme.BRAND_ORANGE, aria=False).encode(y="q50:Q")  # ty: ignore[missing-attribute]
+        + base.mark_line(color=theme.BLACK_1, aria=False).encode(y="actual:Q")  # ty: ignore[missing-attribute]
     ).properties(
         width=570, height=190,
         title=alt.TitleParams(
@@ -179,21 +179,21 @@ def headline_figure() -> None:
         "Injected harm rows", "Inside real events (NRA-corrected)",
         "Rows with no labelled event", "Injected worlds, no event",
     ):  # fmt: skip
-        frame = t.filter(pl.col("rowclass") == name).to_pandas()  # ty: ignore[unresolved-attribute]
+        frame = t.filter(pl.col("rowclass") == name).to_pandas()  # ty: ignore[missing-attribute]
         colour = alt.Color("arm:N", legend=None, scale=palette)
         y = alt.Y("arm:N", title=None, sort=order)
         bars = (
-            alt.Chart(frame).mark_rule().encode(x="low_bonf:Q", x2="high_bonf:Q", y=y, color=colour)  # ty: ignore[unresolved-attribute]
+            alt.Chart(frame).mark_rule().encode(x="low_bonf:Q", x2="high_bonf:Q", y=y, color=colour)  # ty: ignore[missing-attribute]
         )
-        points = alt.Chart(frame).mark_point(filled=True, size=70).encode(  # ty: ignore[unresolved-attribute]
+        points = alt.Chart(frame).mark_point(filled=True, size=70).encode(  # ty: ignore[missing-attribute]
             x=alt.X("mean_of_months:Q", title="Arm minus A0-inj (points of capacity; below 0 is better)"),
             y=y, color=colour,
         )  # fmt: skip
         zero = (
-            alt.Chart(pl.DataFrame({"z": [0.0]}).to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"z": [0.0]}).to_pandas())  # ty: ignore[missing-attribute]
             .mark_rule(color=theme.BLACK_1)
             .encode(x="z:Q")
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         panels.append((zero + bars + points).properties(width=330, height=70, title=name))
     chart = alt.vconcat(*panels).properties(
         title="Five-month mean difference against A0-inj, signed-MW six; bars: month-block interval (Bonferroni, k = 12)"
@@ -209,8 +209,8 @@ def sweep_figure() -> None:
         .filter(pl.col("kind") == "step")
         .with_columns(share=pl.col("shift") / pl.col("step"))
     )
-    t = f.group_by("arm", "k").agg(pl.col("share").mean()).to_pandas()  # ty: ignore[unresolved-attribute]
-    chart = alt.Chart(t).mark_bar().encode(  # ty: ignore[unresolved-attribute]
+    t = f.group_by("arm", "k").agg(pl.col("share").mean()).to_pandas()  # ty: ignore[missing-attribute]
+    chart = alt.Chart(t).mark_bar().encode(  # ty: ignore[missing-attribute]
         x=alt.X("arm:N", title=None, sort=None), y=alt.Y("share:Q", title="Median shift as a share of the step"),
         color=alt.Color("arm:N", legend=None, scale=alt.Scale(scheme="tableau10")), column=alt.Column("k:O", title="Lags covered by the step"),
     ).properties(width=150, height=150, title="Encroachment sweep: a 5% step in the newest k lags")  # fmt: skip

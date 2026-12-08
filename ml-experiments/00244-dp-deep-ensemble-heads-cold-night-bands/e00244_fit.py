@@ -20,7 +20,7 @@ from typing import Final
 import e00244_data as data_module
 import e00244_model as model_module
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 N_SEEDS: Final[int] = 20
 HEAD_SETS: Final[tuple[str, ...]] = ("full", "cfx", "cfy")

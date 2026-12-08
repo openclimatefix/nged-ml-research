@@ -24,9 +24,9 @@ from typing import Final
 
 import numpy as np
 import polars as pl
-from e00694_common import EXPECTED_UNIT_COUNTS, N_GRID, load_panel  # ty: ignore[unresolved-import]
-from e00695_common import ERA1_START  # ty: ignore[unresolved-import]
-from e00697_common import (  # ty: ignore[unresolved-import]
+from e00694_common import EXPECTED_UNIT_COUNTS, N_GRID, load_panel  # ty: ignore[import-not-found]
+from e00695_common import ERA1_START  # ty: ignore[import-not-found]
+from e00697_common import (  # ty: ignore[import-not-found]
     BLOCK_NAMES,
     DATA_DIR,
     EVENING_FIRST,
@@ -43,7 +43,7 @@ from e00697_common import (  # ty: ignore[unresolved-import]
     panel_array,
     quantile_bins,
 )
-from e00697_drivers import (  # ty: ignore[unresolved-import]
+from e00697_drivers import (  # ty: ignore[import-not-found]
     EXPECTED_DROPS,
     EXPECTED_SYSTEM_PRICE_ROWS,
     GAS_BAD_VALUES,
@@ -54,8 +54,8 @@ from e00697_drivers import (  # ty: ignore[unresolved-import]
     national_wind,
     system_prices,
 )
-from e00697_engine import record_days, record_frame  # ty: ignore[unresolved-import]
-from e00697_frame import DriverTables, add_drivers, load_drivers  # ty: ignore[unresolved-import]
+from e00697_engine import record_days, record_frame  # ty: ignore[import-not-found]
+from e00697_frame import DriverTables, add_drivers, load_drivers  # ty: ignore[import-not-found]
 from studies.power import scan_power
 
 D8_SERIES_ID: Final[int] = 26

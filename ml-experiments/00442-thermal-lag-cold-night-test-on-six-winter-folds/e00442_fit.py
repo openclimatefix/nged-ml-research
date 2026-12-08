@@ -21,7 +21,7 @@ import argparse
 from pathlib import Path
 from typing import Final
 
-import e00437_fit as fit437  # ty: ignore[unresolved-import]
+import e00437_fit as fit437  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 EXPERIMENT_DIR_NAME: Final[str] = "00442-thermal-lag-cold-night-test-on-six-winter-folds"

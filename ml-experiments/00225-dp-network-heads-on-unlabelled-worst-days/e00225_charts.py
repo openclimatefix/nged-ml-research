@@ -34,7 +34,7 @@ def figure_temperature(days: pl.DataFrame, results: dict) -> None:
         pl.col("percentile") * 100
     )
     dots = (
-        alt.Chart(unlabelled)  # ty: ignore[unresolved-attribute]
+        alt.Chart(unlabelled)  # ty: ignore[missing-attribute]
         .mark_tick(thickness=3, size=40, color=ocf.BRAND_ORANGE)
         .encode(
             x=alt.X(
@@ -50,7 +50,7 @@ def figure_temperature(days: pl.DataFrame, results: dict) -> None:
         {"x": [results["temperature"]["unlabelled_worst"]["share_outer_10pct"] * 100]}
     )
     hist = (
-        alt.Chart(shares)  # ty: ignore[unresolved-attribute]
+        alt.Chart(shares)  # ty: ignore[missing-attribute]
         .mark_bar(color=ocf.DATA_BLUE_LIGHT)
         .encode(
             x=alt.X(
@@ -61,7 +61,7 @@ def figure_temperature(days: pl.DataFrame, results: dict) -> None:
             y=alt.Y("count()", title="Draws out of 1,000"),
         )
     )
-    rule = alt.Chart(real).mark_rule(color=ocf.BRAND_ORANGE, strokeWidth=3).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    rule = alt.Chart(real).mark_rule(color=ocf.BRAND_ORANGE, strokeWidth=3).encode(x="x:Q")  # ty: ignore[missing-attribute]
     controls = (hist + rule).properties(
         width=WIDTH,
         height=150,
@@ -118,7 +118,7 @@ def figure_removed(results: dict) -> None:
         x=alt.X("lo:Q", title="Share of arm D's excess loss removed (%); line: range over 3 seeds"),
         x2="hi:Q",
     )
-    dots = base.mark_point(filled=True, size=70).encode(x="share:Q")  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=70).encode(x="share:Q")  # ty: ignore[missing-attribute]
     chart = (bars + dots).properties(
         width=WIDTH,
         height=200,
@@ -158,7 +158,7 @@ def figure_examples() -> None:
     panels = []
     for label in long["label"].unique(maintain_order=True):
         panels.append(
-            alt.Chart(long.filter(pl.col("label") == label))  # ty: ignore[unresolved-attribute]
+            alt.Chart(long.filter(pl.col("label") == label))  # ty: ignore[missing-attribute]
             .mark_line()
             .encode(
                 x=alt.X(

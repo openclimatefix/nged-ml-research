@@ -92,11 +92,11 @@ def figure_1() -> alt.TopLevelMixin:
             legend=alt.Legend(orient="top"),
         ),
     )
-    points = base.mark_point(filled=True, size=70).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=70).encode(  # ty: ignore[missing-attribute]
         x=alt.X("difference:Q", title="Difference in quantile score (points of capacity)")
     )
-    bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[unresolved-attribute]
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#999999").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[missing-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#999999").encode(x="x:Q")  # ty: ignore[missing-attribute]
     return alt.layer(zero, bars, points).properties(
         width=PLOT_WIDTH,
         height=230,
@@ -133,10 +133,10 @@ def figure_2() -> alt.TopLevelMixin:
             scale=alt.Scale(domain=list(ARM_LABELS.values()), range=list(ARM_COLOURS.values())),
         ),
     )
-    points = base.mark_point(filled=True, size=70).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=70).encode(  # ty: ignore[missing-attribute]
         x=alt.X("value:Q", title="Quantile score (points of capacity)", scale=alt.Scale(zero=False))
     )
-    bars = base.mark_rule().encode(x="lower_95:Q", x2="upper_95:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(x="lower_95:Q", x2="upper_95:Q")  # ty: ignore[missing-attribute]
     return (
         alt.layer(bars, points)
         .properties(width=PLOT_WIDTH, height=130)
@@ -149,7 +149,7 @@ def figure_2() -> alt.TopLevelMixin:
             )
         )
         .resolve_scale(x="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-union-attribute]
             title=_title(
                 text="Only the oracle, which sees the observed children, scores clearly lower",
                 lines=[
@@ -188,11 +188,11 @@ def figure_3() -> alt.TopLevelMixin:
             ),
         ),
     )
-    points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
         x=alt.X("difference:Q", title="B3 minus B0, quantile score (points of capacity)")
     )
-    bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[unresolved-attribute]
-    zero = base.mark_rule(strokeWidth=1).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[missing-attribute]
+    zero = base.mark_rule(strokeWidth=1).encode(  # ty: ignore[missing-attribute]
         x=alt.datum(0), y=alt.value(0), y2=alt.value(110), color=alt.value("#999999")
     )
     return (

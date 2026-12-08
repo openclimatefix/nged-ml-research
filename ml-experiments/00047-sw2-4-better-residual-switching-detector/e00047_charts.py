@@ -101,7 +101,7 @@ def figure_raw_holidays(*, fits: Path, fallback: bool = False) -> alt.TopLevelMi
         top = (
             alt.Chart(raw)
             .mark_line(strokeWidth=1.2, color=ocf.DATA_BLUE, clip=True)
-            .encode(x=x, y=alt.Y("mw:Q", title="Power (MW)"))  # ty: ignore[unresolved-attribute]
+            .encode(x=x, y=alt.Y("mw:Q", title="Power (MW)"))  # ty: ignore[missing-attribute]
             .properties(width=PLOT_WIDTH, height=90)
         )
         residual = pl.concat(
@@ -124,7 +124,7 @@ def figure_raw_holidays(*, fits: Path, fallback: bool = False) -> alt.TopLevelMi
         bottom = alt.layer(
             alt.Chart(residual)
             .mark_line(strokeWidth=1.2, clip=True)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=x,
                 y=alt.Y("residual:Q", title="Residual (MW)"),
                 color=_colour(arms=("H0.5", "HOL")),
@@ -159,7 +159,7 @@ def figure_spread(*, out: Path) -> alt.TopLevelMixin:
     return (
         alt.Chart(data)
         .mark_point(filled=True, size=60, opacity=1)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("series_label:N", title=None, sort=None),
             x=alt.X("mad_points_of_capacity:Q", title="Residual spread (points of capacity)"),
             color=_colour(),
@@ -207,7 +207,7 @@ def figure_autocorrelation(*, out: Path) -> alt.TopLevelMixin:
     return (
         alt.Chart(long)
         .mark_bar()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("metric:N", title=None, sort=None),
             yOffset=alt.YOffset("arm:N", scale=alt.Scale(domain=list(ARMS.values()))),
             x=alt.X(
@@ -278,7 +278,7 @@ def figure_operating_points(*, out: Path) -> alt.TopLevelMixin:
         line = (
             alt.Chart(part)
             .mark_line(point=True, strokeWidth=1.5)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("threshold:Q", title="Threshold (units of the odd-month noise scale)"),
                 y=alt.Y("odd_unexplained:Q", title="Odd-month unexplained alarms"),
                 color=_colour(),
@@ -287,7 +287,7 @@ def figure_operating_points(*, out: Path) -> alt.TopLevelMixin:
         rule = (
             alt.Chart(pl.DataFrame({"y": [target]}))
             .mark_rule(strokeDash=[4, 3], color="#444444")
-            .encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+            .encode(y="y:Q")  # ty: ignore[missing-attribute]
         )
         panels.append(
             alt.layer(line, rule).properties(
@@ -326,7 +326,7 @@ def figure_alarms_by_holiday_distance(*, out: Path) -> alt.TopLevelMixin:
     return (
         alt.Chart(data)
         .mark_bar()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "days:O",
                 title="Days from the nearest bank holiday outside Christmas (7 means 7 or more)",
@@ -374,7 +374,7 @@ def figure_recall_by_band(*, out: Path) -> alt.TopLevelMixin:
     return (
         alt.Chart(pl.DataFrame(rows))
         .mark_point(filled=True, size=60, opacity=1)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("band:N", sort=order, title=None, axis=alt.Axis(labelLimit=300)),
             yOffset=alt.YOffset("arm:N", scale=alt.Scale(domain=list(ARMS.values()))),
             x=alt.X(
@@ -439,11 +439,11 @@ def figure_contrasts(*, out: Path) -> alt.TopLevelMixin:
     )
     offset = alt.YOffset("comparison:N", scale=alt.Scale(domain=domain))
     y = alt.Y("contrast:N", title=None, axis=alt.Axis(labelLimit=200))
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#444444").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#444444").encode(x="x:Q")  # ty: ignore[missing-attribute]
     bar = (
         alt.Chart(data)
         .mark_rule(strokeWidth=2)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=y,
             yOffset=offset,
             x=alt.X("low:Q", title="Change in share of transfers found (larger is better)"),
@@ -454,7 +454,7 @@ def figure_contrasts(*, out: Path) -> alt.TopLevelMixin:
     dot = (
         alt.Chart(data)
         .mark_point(filled=True, size=60, opacity=1)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=y, yOffset=offset, x="mean:Q", color=colour
         )
     )
@@ -485,7 +485,7 @@ def figure_median_error(*, out: Path) -> alt.TopLevelMixin:
     return (
         alt.Chart(data)
         .mark_bar()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y(
                 "scope:N",
                 title=None,

@@ -17,8 +17,8 @@ import json
 import pickle
 from typing import Final
 
-import e00136_common as c136  # ty: ignore[unresolved-import]
-import e00317_score as s317  # ty: ignore[unresolved-import]
+import e00136_common as c136  # ty: ignore[import-not-found]
+import e00317_score as s317  # ty: ignore[import-not-found]
 import e00350_common as common
 import e00350_curve as curve
 import e00350_rows as rows_module
@@ -630,8 +630,8 @@ def main() -> None:
 
 def default3_quantiles(*, joined: pl.DataFrame) -> dict:
     """Return the stored default 3 quantiles on the joined rows, and which rows have one."""
-    import e00320_common as c320  # ty: ignore[unresolved-import]
-    import e00322_common as c322  # ty: ignore[unresolved-import]
+    import e00320_common as c320  # ty: ignore[import-not-found]
+    import e00322_common as c322  # ty: ignore[import-not-found]
 
     keys = rows_module.ROW_KEYS
     stored251 = (

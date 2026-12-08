@@ -46,14 +46,14 @@ parser.add_argument(
 ARGS = parser.parse_args(_argv[1:])
 sys.argv = [_argv[0], "fit", "--arm", "v3"]  # experiment 560 parses its own arguments at import
 
-import e00510_common as c  # ty: ignore[unresolved-import]
-import e00511_common as k  # ty: ignore[unresolved-import]
-import e00559_model as m559  # ty: ignore[unresolved-import]
-import e00560_fit as b  # ty: ignore[unresolved-import]
-import e00560_model as m560  # ty: ignore[unresolved-import]
+import e00510_common as c  # ty: ignore[import-not-found]
+import e00511_common as k  # ty: ignore[import-not-found]
+import e00559_model as m559  # ty: ignore[import-not-found]
+import e00560_fit as b  # ty: ignore[import-not-found]
+import e00560_model as m560  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 sys.argv = _argv

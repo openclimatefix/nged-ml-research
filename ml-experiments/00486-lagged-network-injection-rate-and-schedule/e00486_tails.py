@@ -14,10 +14,10 @@ PYTHONPATH=<as e00486_fit.py shows> \
 
 from typing import Final
 
-import e00404_report as report  # ty: ignore[unresolved-import]
-import e00404_score as score  # ty: ignore[unresolved-import]
-import e00486_pool_cells as cells  # ty: ignore[unresolved-import]
-import e00486_score as score486  # ty: ignore[unresolved-import]
+import e00404_report as report  # ty: ignore[import-not-found]
+import e00404_score as score  # ty: ignore[import-not-found]
+import e00486_pool_cells as cells  # ty: ignore[import-not-found]
+import e00486_score as score486  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

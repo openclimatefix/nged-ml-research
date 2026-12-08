@@ -19,7 +19,7 @@ uv run --no-sync python ml-experiments/00453-*/e00453_tail.py
 
 from typing import Final
 
-import e00453_data as data  # ty: ignore[unresolved-import]
+import e00453_data as data  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

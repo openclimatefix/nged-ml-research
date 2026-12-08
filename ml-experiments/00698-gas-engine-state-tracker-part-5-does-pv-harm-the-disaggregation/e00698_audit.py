@@ -45,14 +45,14 @@ from typing import Final
 
 import numpy as np
 import polars as pl
-from e00694_common import load_panel  # ty: ignore[unresolved-import]
-from e00697_common import (  # ty: ignore[unresolved-import]
+from e00694_common import load_panel  # ty: ignore[import-not-found]
+from e00697_common import (  # ty: ignore[import-not-found]
     ERA_NAMES,
     era_bounds,
     half_hour_starts,
 )
-from e00697_engine import record_days  # ty: ignore[unresolved-import]
-from e00698_common import (  # ty: ignore[unresolved-import]
+from e00697_engine import record_days  # ty: ignore[import-not-found]
+from e00698_common import (  # ty: ignore[import-not-found]
     AUDIT_PATH,
     CAPACITIES_MW,
     COVERAGE_MIN,
@@ -96,7 +96,7 @@ from e00698_common import (  # ty: ignore[unresolved-import]
     whole_day_rows,
     write_json,
 )
-from e00698_labels import label_only_checks  # ty: ignore[unresolved-import]
+from e00698_labels import label_only_checks  # ty: ignore[import-not-found]
 
 LINES: list[str] = []
 FAILED: list[str] = []
@@ -650,7 +650,7 @@ def step_9_era5(*, panel: dict[int, dict]) -> None:
         cams = (
             pl.DataFrame({"time": end, "cams": ghi})
             .filter(pl.col("time").dt.minute() == 0)
-            .with_columns(pl.col("time").dt.cast_time_unit(hourly["time"].dtype.time_unit))  # ty: ignore[unresolved-attribute]
+            .with_columns(pl.col("time").dt.cast_time_unit(hourly["time"].dtype.time_unit))  # ty: ignore[missing-attribute]
         )
         both = cams.join(hourly, on="time").drop_nulls()
         corr = float(np.corrcoef(both["cams"].to_numpy(), both["era5"].to_numpy())[0, 1])

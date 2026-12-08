@@ -56,16 +56,16 @@ def main() -> None:
             scale=alt.Scale(domain=["table", "network"], range=[ocf.DATA_BLUE, ocf.BRAND_ORANGE]),
         ),
     )
-    bars = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "lower:Q",
             title="Quantile score minus arm D's, points (negative is better); 99% interval",
         ),
         x2="upper:Q",
     )
-    points = base.mark_point(filled=True, size=90).encode(x="difference:Q")  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=90).encode(x="difference:Q")  # ty: ignore[missing-attribute]
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="#808080", strokeDash=[4, 3])
         .encode(x="x:Q")
     )

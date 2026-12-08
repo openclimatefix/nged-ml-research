@@ -15,16 +15,16 @@ import json
 import time
 from datetime import UTC, datetime
 
-import e00428_data as data  # ty: ignore[unresolved-import]
-import e00448_run as r448  # ty: ignore[unresolved-import]
-import e00510_common as c  # ty: ignore[unresolved-import]
-import e00554_model as m  # ty: ignore[unresolved-import]
-import e00621_common as k621  # ty: ignore[unresolved-import]
-import e00621_fit as f621  # ty: ignore[unresolved-import]
+import e00428_data as data  # ty: ignore[import-not-found]
+import e00448_run as r448  # ty: ignore[import-not-found]
+import e00510_common as c  # ty: ignore[import-not-found]
+import e00554_model as m  # ty: ignore[import-not-found]
+import e00621_common as k621  # ty: ignore[import-not-found]
+import e00621_fit as f621  # ty: ignore[import-not-found]
 import e00662_common as k
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 FRAME_HOURS = (4, 20)
 """UTC valid-time hours kept in the probe frame (the probe keeps rows with the sun 5.6 degrees up or more)."""

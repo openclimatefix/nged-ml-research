@@ -14,13 +14,13 @@ Usage: python e00647_standardiser_check.py EARLY LATE
 
 import sys
 
-import e00397_models as base  # ty: ignore[unresolved-import]
-import e00559_model as m559  # ty: ignore[unresolved-import]
-import e00647_common as c647  # ty: ignore[unresolved-import]
-import e00647_enc as enc  # ty: ignore[unresolved-import]
-import e00647_fit as fit  # ty: ignore[unresolved-import]
+import e00397_models as base  # ty: ignore[import-not-found]
+import e00559_model as m559  # ty: ignore[import-not-found]
+import e00647_common as c647  # ty: ignore[import-not-found]
+import e00647_enc as enc  # ty: ignore[import-not-found]
+import e00647_fit as fit  # ty: ignore[import-not-found]
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 early, late = sys.argv[1], sys.argv[2]
 lines = []

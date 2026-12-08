@@ -13,8 +13,8 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00310_common as c310  # ty: ignore[unresolved-import]
-import e00430_score as s430  # ty: ignore[unresolved-import]
+import e00310_common as c310  # ty: ignore[import-not-found]
+import e00430_score as s430  # ty: ignore[import-not-found]
 import e00443_common as common
 import e00443_score as sc
 import plotting.ocf_theme as ocf
@@ -60,15 +60,15 @@ def headline_figure(summary: pl.DataFrame) -> None:
     order = [a for arms in common.FACTORS.values() for a in arms]
     frame = summary.select("arm", "pct_change", "lo99", "hi99").to_dicts()
     base = alt.Chart(alt.Data(values=frame)).encode(y=alt.Y("arm:N", sort=order, title=None))
-    bars = base.mark_rule(strokeWidth=3, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=3, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "lo99:Q", title="Change in quantile score against the skeleton (%, negative is better)"
         ),
         x2="hi99:Q",
     )
-    points = base.mark_point(filled=True, size=60, color=ocf.BRAND_ORANGE).encode(x="pct_change:Q")  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=60, color=ocf.BRAND_ORANGE).encode(x="pct_change:Q")  # ty: ignore[missing-attribute]
     marks = (
-        alt.Chart(alt.Data(values=[{"x": 0}, {"x": -common.MARGIN_PERCENT}]))  # ty: ignore[unresolved-attribute]
+        alt.Chart(alt.Data(values=[{"x": 0}, {"x": -common.MARGIN_PERCENT}]))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 3], color="#999999")
         .encode(x="x:Q")
     )
@@ -77,7 +77,7 @@ def headline_figure(summary: pl.DataFrame) -> None:
         height=520,
         title="Each setting change against the skeleton, 99% intervals; dashed lines mark 0 and the 0.5% margin",
     )
-    chart.configure_title(fontSize=12, anchor="start").save(str(DOCS / "headline.svg"))  # ty: ignore[unresolved-attribute]
+    chart.configure_title(fontSize=12, anchor="start").save(str(DOCS / "headline.svg"))  # ty: ignore[missing-attribute]
 
 
 def example_figures() -> None:
@@ -98,12 +98,12 @@ def example_figures() -> None:
         base = alt.Chart(alt.Data(values=d.to_dicts())).encode(
             x=alt.X("hours:Q", title="Hours since the run")
         )
-        band90 = base.mark_area(opacity=0.25, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+        band90 = base.mark_area(opacity=0.25, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
             y=alt.Y("q05:Q", title="Output (share of capacity)"), y2="q95:Q"
         )
-        band50 = base.mark_area(opacity=0.35, color=ocf.DATA_BLUE).encode(y="q25:Q", y2="q75:Q")  # ty: ignore[unresolved-attribute]
-        median = base.mark_line(color=ocf.DATA_BLUE).encode(y="q50:Q")  # ty: ignore[unresolved-attribute]
-        actual = base.mark_point(size=12, color=ocf.BRAND_ORANGE, filled=True).encode(y="actual:Q")  # ty: ignore[unresolved-attribute]
+        band50 = base.mark_area(opacity=0.35, color=ocf.DATA_BLUE).encode(y="q25:Q", y2="q75:Q")  # ty: ignore[missing-attribute]
+        median = base.mark_line(color=ocf.DATA_BLUE).encode(y="q50:Q")  # ty: ignore[missing-attribute]
+        actual = base.mark_point(size=12, color=ocf.BRAND_ORANGE, filled=True).encode(y="actual:Q")  # ty: ignore[missing-attribute]
         chart = (
             alt.layer(band90, band50, median, actual)
             .properties(width=WIDTH, height=150)

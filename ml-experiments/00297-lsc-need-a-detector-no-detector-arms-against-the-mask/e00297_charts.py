@@ -111,19 +111,19 @@ def gain_chart(
         rule = (
             alt.Chart(sub)
             .mark_rule(strokeWidth=2)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("lo:Q", title=x_title), x2="hi:Q", y=y, color=colour
             )
         )
         dot = (
             alt.Chart(sub)
             .mark_point(filled=True, size=45, opacity=1)
-            .encode(x="est:Q", y=y, color=colour)  # ty: ignore[unresolved-attribute]
+            .encode(x="est:Q", y=y, color=colour)  # ty: ignore[missing-attribute]
         )
         zero = (
             alt.Chart(pl.DataFrame({"x": [0.0]}))
             .mark_rule(color="#888888", strokeDash=[4, 3])
-            .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x="x:Q")  # ty: ignore[missing-attribute]
         )
         panels.append(
             alt.layer(zero, rule, dot).properties(width=WIDTH, height=22 * len(order), title=group)
@@ -159,7 +159,7 @@ def coverage_chart(*, rows: list[dict[str, Any]]) -> alt.VConcatChart:
         rule = (
             alt.Chart(sub)
             .mark_rule(strokeWidth=2)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("lo:Q", title="Readings outside the band (% of readings)"),
                 x2="hi:Q",
                 y=y,
@@ -169,12 +169,12 @@ def coverage_chart(*, rows: list[dict[str, Any]]) -> alt.VConcatChart:
         dot = (
             alt.Chart(sub)
             .mark_point(filled=True, size=45, opacity=1)
-            .encode(x="est:Q", y=y, color=colour)  # ty: ignore[unresolved-attribute]
+            .encode(x="est:Q", y=y, color=colour)  # ty: ignore[missing-attribute]
         )
         nominal = (
             alt.Chart(pl.DataFrame({"x": [1.0]}))
             .mark_rule(color="#888888", strokeDash=[4, 3])
-            .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x="x:Q")  # ty: ignore[missing-attribute]
         )
         panels.append(
             alt.layer(nominal, rule, dot).properties(

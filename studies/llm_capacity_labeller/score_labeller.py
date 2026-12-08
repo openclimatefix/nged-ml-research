@@ -457,7 +457,7 @@ def main() -> int:  # noqa: PLR0912, PLR0915
             series[f"{record_id}/{name}"] = np.asarray(part1_scales[name])
         series[f"{record_id}/tools_only"] = scale_for(
             arm="tools_only", record_id=record_id, sample=0, after=False
-        ).scale_mw  # ty: ignore[unresolved-attribute]
+        ).scale_mw  # ty: ignore[missing-attribute, missing-union-attribute]
         for after, tag in ((False, "llm_hindsight"), (True, "llm_hindsight_checked")):
             scale = scale_for(arm="tools_llm", record_id=record_id, sample=0, after=after)
             if scale is not None:

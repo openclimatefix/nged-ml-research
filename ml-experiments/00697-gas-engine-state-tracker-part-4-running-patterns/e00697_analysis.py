@@ -17,7 +17,7 @@ from typing import Final
 
 import numpy as np
 import polars as pl
-from e00697_common import (  # ty: ignore[unresolved-import]
+from e00697_common import (  # ty: ignore[import-not-found]
     BLOCK_NAMES,
     BOOTSTRAP_SEED,
     EVENING_FIRST,

@@ -14,10 +14,10 @@ import os
 os.environ.setdefault("E00252_SOURCE", "mva")
 os.environ.setdefault("E00252_ARM", "a1")
 
-import e00252_common as common252  # ty: ignore[unresolved-import]
-import e00252_score as score_module  # ty: ignore[unresolved-import]
-import e00354_bands as bands  # ty: ignore[unresolved-import]
-import e00354_lib as lib  # ty: ignore[unresolved-import]
+import e00252_common as common252  # ty: ignore[import-not-found]
+import e00252_score as score_module  # ty: ignore[import-not-found]
+import e00354_bands as bands  # ty: ignore[import-not-found]
+import e00354_lib as lib  # ty: ignore[import-not-found]
 import e00361_fit as fit_module
 import polars as pl
 
@@ -26,7 +26,7 @@ BANDS = ("donated", "arm2", "arm3")
 
 def main() -> None:
     """Score every frame and write `work/scores.json`."""
-    import e00354_step as step  # ty: ignore[unresolved-import]
+    import e00354_step as step  # ty: ignore[import-not-found]
 
     step.install()
     cache = common252.load_cache()

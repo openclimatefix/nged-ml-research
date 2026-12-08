@@ -63,7 +63,7 @@ def _rule(*, x: float, dash: list[int] | None = None) -> alt.Chart:
     return (
         alt.Chart(pl.DataFrame({"x": [x]}))
         .mark_rule(color="#333333", strokeDash=dash or [])
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
 
 
@@ -127,7 +127,7 @@ def figure_1(*, rows: pl.DataFrame, norms: dict[int, float]) -> alt.TopLevelMixi
     labels = long["line"].unique(maintain_order=True).to_list()
     colours = [ocf.DATA_BLUE, ocf.BRAND_ORANGE, ocf.DATA_SKY]
     chart = (
-        alt.Chart(long)  # ty: ignore[unresolved-attribute]
+        alt.Chart(long)  # ty: ignore[missing-attribute]
         .mark_line(clip=True, strokeWidth=1.6)
         .encode(
             x=alt.X(
@@ -153,10 +153,10 @@ def figure_1(*, rows: pl.DataFrame, norms: dict[int, float]) -> alt.TopLevelMixi
     separators = (
         alt.Chart(pl.DataFrame({"x": [float(day) for day in range(1, 7)]}))
         .mark_rule(color="#CCCCCC")
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     zero = (
-        alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(color="#333333").encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(color="#333333").encode(y="y:Q")  # ty: ignore[missing-attribute]
     )
     return alt.layer(separators, zero, chart).properties(
         title=_title(
@@ -239,14 +239,14 @@ def figure_2(*, rows: pl.DataFrame, norms: dict[int, float]) -> alt.TopLevelMixi
             legend=alt.Legend(title=None, orient="top"),
         ),
     )
-    points = base.mark_point(filled=True, size=70).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=70).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "difference:Q",
             title="Change in error (points of capacity; more negative is better)",
             scale=alt.Scale(domain=[-0.9, 0.2]),
         )
     )
-    bars = base.mark_rule(strokeWidth=2).encode(x="lower:Q", x2="upper:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=2).encode(x="lower:Q", x2="upper:Q")  # ty: ignore[missing-attribute]
     return alt.layer(_rule(x=0.0), _rule(x=-0.35, dash=[4, 3]), bars, points).properties(
         width=PLOT_WIDTH,
         height=210,
@@ -307,9 +307,9 @@ def figure_3(*, norms: dict[int, float]) -> alt.TopLevelMixin:
     gate = (
         alt.Chart(pl.DataFrame({"lo": [0.85], "hi": [1.15]}))
         .mark_rect(color="#EAEAEA", opacity=0.8)
-        .encode(x=alt.X("lo:Q", scale=X_SCALE), x2="hi:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x=alt.X("lo:Q", scale=X_SCALE), x2="hi:Q")  # ty: ignore[missing-attribute]
     )
-    bars = base.mark_rule(strokeWidth=2, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=2, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "low:Q",
             scale=X_SCALE,
@@ -318,10 +318,10 @@ def figure_3(*, norms: dict[int, float]) -> alt.TopLevelMixin:
         ),
         x2="high:Q",
     )
-    dots = base.mark_point(filled=True, size=70, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=70, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
         x=alt.X("median:Q", scale=X_SCALE)
     )
-    slopes = base.mark_point(  # ty: ignore[unresolved-attribute]
+    slopes = base.mark_point(  # ty: ignore[missing-attribute]
         shape="diamond", size=90, color=ocf.BRAND_ORANGE, filled=False, strokeWidth=2
     ).encode(x=alt.X("slope:Q", scale=X_SCALE))
     return alt.layer(
@@ -384,7 +384,7 @@ def figure_4() -> alt.TopLevelMixin:
     )
     base_y = alt.Y("label:N", sort=order, title="Donor (mean absolute power)")
     points = (
-        alt.Chart(placebo)  # ty: ignore[unresolved-attribute]
+        alt.Chart(placebo)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=22, opacity=0.7, aria=False)
         .encode(
             x=alt.X(
@@ -404,7 +404,7 @@ def figure_4() -> alt.TopLevelMixin:
         )
     )
     ticks = (
-        alt.Chart(p95).mark_tick(color="#111111", thickness=3, size=26).encode(x="p95:Q", y=base_y)  # ty: ignore[unresolved-attribute]
+        alt.Chart(p95).mark_tick(color="#111111", thickness=3, size=26).encode(x="p95:Q", y=base_y)  # ty: ignore[missing-attribute]
     )
     return alt.layer(_rule(x=0.10, dash=[4, 3]), points, ticks).properties(
         width=PLOT_WIDTH,

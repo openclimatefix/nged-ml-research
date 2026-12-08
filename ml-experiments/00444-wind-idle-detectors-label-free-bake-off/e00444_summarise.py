@@ -17,7 +17,7 @@ from typing import Final
 
 import numpy as np
 import polars as pl
-from e00431_analysis import stratified_auc  # ty: ignore[unresolved-import]
+from e00431_analysis import stratified_auc  # ty: ignore[import-not-found]
 
 OUT_DIR: Final[Path] = (
     Path(os.environ["DATA_PATH_INTERNAL"])

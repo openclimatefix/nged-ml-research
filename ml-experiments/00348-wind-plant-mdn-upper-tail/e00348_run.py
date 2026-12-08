@@ -33,15 +33,15 @@ from typing import Final
 for _name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
     os.environ.setdefault(_name, "1")
 
-import e00303_common as c303  # noqa: E402  # isort: skip  # ty: ignore[unresolved-import]
-import e00310_fit as f310  # noqa: E402  # isort: skip  # ty: ignore[unresolved-import]
-import e00347_s4_data as data  # noqa: E402  # isort: skip  # ty: ignore[unresolved-import]
-import e00347_s4_run as run347  # noqa: E402  # isort: skip  # ty: ignore[unresolved-import]
+import e00303_common as c303  # noqa: E402  # isort: skip  # ty: ignore[import-not-found]
+import e00310_fit as f310  # noqa: E402  # isort: skip  # ty: ignore[import-not-found]
+import e00347_s4_data as data  # noqa: E402  # isort: skip  # ty: ignore[import-not-found]
+import e00347_s4_run as run347  # noqa: E402  # isort: skip  # ty: ignore[import-not-found]
 import e00348_common as common  # noqa: E402
 import numpy as np  # noqa: E402
 import polars as pl  # noqa: E402
-import torch  # noqa: E402  # ty: ignore[unresolved-import]
-from torch import nn  # noqa: E402  # ty: ignore[unresolved-import]
+import torch  # noqa: E402  # ty: ignore[import-not-found]
+from torch import nn  # noqa: E402  # ty: ignore[import-not-found]
 
 DEVICE: Final = run347.DEVICE
 EPOCHS: Final[int] = run347.EPOCHS

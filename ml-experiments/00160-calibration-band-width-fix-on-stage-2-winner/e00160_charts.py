@@ -92,9 +92,9 @@ def figure_headline(*, data: dict) -> alt.TopLevelMixin:
         ),
     )
     marks = alt.Chart(pl.DataFrame({"x": [0.0, 0.01], "kind": ["same score", "pass limit"]}))
-    zero = marks.mark_rule(color=GREY, strokeDash=[4, 3]).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
-    rule = base.mark_rule(strokeWidth=2).encode(x="low:Q", x2="high:Q")  # ty: ignore[unresolved-attribute]
-    dot = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+    zero = marks.mark_rule(color=GREY, strokeDash=[4, 3]).encode(x="x:Q")  # ty: ignore[missing-attribute]
+    rule = base.mark_rule(strokeWidth=2).encode(x="low:Q", x2="high:Q")  # ty: ignore[missing-attribute]
+    dot = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "estimate:Q",
             title="Quantile score minus the reference's (points; below zero is better)",
@@ -128,7 +128,7 @@ def figure_width(*, data: dict) -> alt.TopLevelMixin:
     chart = (
         alt.Chart(pl.DataFrame(rows))
         .mark_line(point=True, strokeWidth=2)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "day:Q",
                 title="Lead day (0 is up to 24 hours ahead; 6 is 144 to 168 hours)",
@@ -171,7 +171,7 @@ def figure_coverage(*, data: dict) -> alt.TopLevelMixin:
         lines = (
             alt.Chart(frame)
             .mark_line(point=True, strokeWidth=2)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("day:Q", title="Lead day", axis=alt.Axis(values=list(range(7)))),
                 y=alt.Y("value:Q", title=title.split(" (")[0], scale=alt.Scale(zero=False)),
                 color=_colour(),
@@ -180,7 +180,7 @@ def figure_coverage(*, data: dict) -> alt.TopLevelMixin:
         rule = (
             alt.Chart(pl.DataFrame({"value": [nominal]}))
             .mark_rule(color="#333333", strokeDash=[4, 3])
-            .encode(y="value:Q")  # ty: ignore[unresolved-attribute]
+            .encode(y="value:Q")  # ty: ignore[missing-attribute]
         )
         panels.append((lines + rule).properties(width=WIDTH - 90, height=130, title=title))
     return alt.vconcat(*panels).properties(
@@ -214,7 +214,7 @@ def figure_tails(*, data: dict) -> alt.TopLevelMixin:
         points = (
             alt.Chart(pl.DataFrame(rows))
             .mark_point(filled=True, size=60)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("quantile:N", title="Quantile", sort=order),
                 xOffset=alt.XOffset("arm:N", sort=ARM_ORDER),
                 y=alt.Y("coverage:Q", title="Share of actuals at or below"),
@@ -224,7 +224,7 @@ def figure_tails(*, data: dict) -> alt.TopLevelMixin:
         ticks = (
             alt.Chart(nominal)
             .mark_tick(color="#333333", thickness=2, size=70)
-            .encode(x=alt.X("quantile:N", sort=order), y="nominal:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x=alt.X("quantile:N", sort=order), y="nominal:Q")  # ty: ignore[missing-attribute]
         )
         panels.append((points + ticks).properties(width=WIDTH - 90, height=140, title=title))
     return alt.vconcat(*panels).properties(

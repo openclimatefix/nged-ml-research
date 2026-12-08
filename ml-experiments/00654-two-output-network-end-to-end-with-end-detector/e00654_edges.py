@@ -4,8 +4,8 @@
 import json
 from datetime import UTC, datetime
 
-import e00583_common as c  # ty: ignore[unresolved-import]
-import e00654_common as c654  # ty: ignore[unresolved-import]
+import e00583_common as c  # ty: ignore[import-not-found]
+import e00654_common as c654  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

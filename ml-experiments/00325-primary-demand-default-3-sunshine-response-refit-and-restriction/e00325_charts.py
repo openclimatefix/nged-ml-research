@@ -11,8 +11,8 @@ from pathlib import Path
 from typing import Any, Final
 
 import altair as alt
-import e00323_basis as sun  # ty: ignore[unresolved-import]
-import e00323_common as common323  # ty: ignore[unresolved-import]
+import e00323_basis as sun  # ty: ignore[import-not-found]
+import e00323_common as common323  # ty: ignore[import-not-found]
 import e00325_common as common
 import plotting.ocf_theme as ocf
 import polars as pl

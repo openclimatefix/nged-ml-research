@@ -9,7 +9,7 @@ The score is experiment 33's quantile score in points of capacity; the hold-out 
 
 from dataclasses import dataclass
 
-import e00230_core as core230  # ty: ignore[unresolved-import]
+import e00230_core as core230  # ty: ignore[import-not-found]
 import e00347_common as common
 import e00347_plant as plant
 import numpy as np

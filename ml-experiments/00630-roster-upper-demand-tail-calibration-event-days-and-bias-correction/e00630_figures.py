@@ -52,15 +52,15 @@ def dots(
     if offset:
         enc["xOffset"] = f"{offset}:N"
     col = alt.Color(f"{colour}:N", scale=scale, title=None, legend=alt.Legend(orient="top"))
-    rule = base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+    rule = base.mark_rule().encode(  # ty: ignore[missing-attribute]
         **enc,
         y=alt.Y("lo:Q", title=title, scale=alt.Scale(domain=list(domain))),
         y2="hi:Q",
         color=col,
     )
-    pts = base.mark_point(filled=True, size=50).encode(**enc, y="v:Q", color=col)  # ty: ignore[unresolved-attribute]
-    nom = base.mark_rule(strokeDash=[4, 3], color="#555555").encode(y="nominal:Q")  # ty: ignore[unresolved-attribute]
-    return alt.layer(nom, rule, pts).properties(width=W, height=height)  # ty: ignore[invalid-return-type]
+    pts = base.mark_point(filled=True, size=50).encode(**enc, y="v:Q", color=col)  # ty: ignore[missing-attribute]
+    nom = base.mark_rule(strokeDash=[4, 3], color="#555555").encode(y="nominal:Q")  # ty: ignore[missing-attribute]
+    return alt.layer(nom, rule, pts).properties(width=W, height=height)  # ty: ignore[invalid-explicit-return]
 
 
 def save(chart: alt.TopLevelMixin, name: str, title: str, subtitle: list[str]) -> None:
@@ -236,14 +236,14 @@ def fig_correction() -> None:
         x = alt.X("arm:N", sort=list(names.values()), title=None, axis=alt.Axis(labelAngle=0))
         panels.append(
             alt.layer(
-                base.mark_rule(strokeDash=[4, 3], color="#555555").encode(y=alt.datum(nominal)),  # ty: ignore[unresolved-attribute]
-                base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+                base.mark_rule(strokeDash=[4, 3], color="#555555").encode(y=alt.datum(nominal)),  # ty: ignore[missing-attribute]
+                base.mark_rule().encode(  # ty: ignore[missing-attribute]
                     x=x,
                     y=alt.Y("lo:Q", title=title, scale=alt.Scale(domain=list(dom))),
                     y2="hi:Q",
                     color=col,
                 ),
-                base.mark_point(filled=True, size=60).encode(x=x, y="v:Q", color=col),  # ty: ignore[unresolved-attribute]
+                base.mark_point(filled=True, size=60).encode(x=x, y="v:Q", color=col),  # ty: ignore[missing-attribute]
             ).properties(width=W, height=200)
         )
     save(
@@ -282,12 +282,12 @@ def fig_example() -> None:
                 axis=alt.Axis(values=list(range(11)) if hi > 2 else [0, 0.5, 1, 1.5, 2]),
             )
         )
-        band90 = b.mark_area(opacity=0.2, color=theme.BRAND_ORANGE).encode(  # ty: ignore[unresolved-attribute]
+        band90 = b.mark_area(opacity=0.2, color=theme.BRAND_ORANGE).encode(  # ty: ignore[missing-attribute]
             y=alt.Y("q05:Q", title="Power (MVA)"), y2="q95:Q"
         )
-        band50 = b.mark_area(opacity=0.35, color=theme.BRAND_ORANGE).encode(y="q25:Q", y2="q75:Q")  # ty: ignore[unresolved-attribute]
-        med = b.mark_line(color=theme.BRAND_ORANGE).encode(y="q50:Q")  # ty: ignore[unresolved-attribute]
-        obs = b.mark_line(color="#1A1A1A").encode(y="observed_power:Q")  # ty: ignore[unresolved-attribute]
+        band50 = b.mark_area(opacity=0.35, color=theme.BRAND_ORANGE).encode(y="q25:Q", y2="q75:Q")  # ty: ignore[missing-attribute]
+        med = b.mark_line(color=theme.BRAND_ORANGE).encode(y="q50:Q")  # ty: ignore[missing-attribute]
+        obs = b.mark_line(color="#1A1A1A").encode(y="observed_power:Q")  # ty: ignore[missing-attribute]
         panels.append(
             alt.layer(band90, band50, med, obs).properties(width=W, height=200, title=title)
         )

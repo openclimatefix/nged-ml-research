@@ -55,7 +55,7 @@ def figure_1(*, scores: dict) -> None:
     )
     order = frame["arm"].to_list()
     chart = (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_bar(color=ocf.DATA_BLUE)
         .encode(
             y=alt.Y("arm:N", sort=order, title=None, axis=alt.Axis(labelLimit=400)),
@@ -63,7 +63,7 @@ def figure_1(*, scores: dict) -> None:
         )
         + alt.Chart(frame)
         .mark_text(align="left", dx=3)
-        .encode(y=alt.Y("arm:N", sort=order), x="score:Q", text=alt.Text("score:Q", format=".2f"))  # ty: ignore[unresolved-attribute]
+        .encode(y=alt.Y("arm:N", sort=order), x="score:Q", text=alt.Text("score:Q", format=".2f"))  # ty: ignore[missing-attribute]
     ).properties(
         width=WIDTH,
         height=260,
@@ -99,16 +99,16 @@ def figure_2(*, scores: dict) -> None:
         ),
         yOffset="group:N",
     )
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#333333").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#333333").encode(x="x:Q")  # ty: ignore[missing-attribute]
     chart = (
         zero
-        + base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+        + base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "low:Q", title="Score minus the stored forecast's (points, negative is better)"
             ),
             x2="high:Q",
         )
-        + base.mark_point(filled=True, size=45).encode(x="estimate:Q")  # ty: ignore[unresolved-attribute]
+        + base.mark_point(filled=True, size=45).encode(x="estimate:Q")  # ty: ignore[missing-attribute]
     ).properties(
         width=WIDTH,
         height=160,
@@ -134,7 +134,7 @@ def figure_3(*, scores: dict) -> None:
         )
     ]
     chart = (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             x=alt.X("tail:N", title=None, sort=None),

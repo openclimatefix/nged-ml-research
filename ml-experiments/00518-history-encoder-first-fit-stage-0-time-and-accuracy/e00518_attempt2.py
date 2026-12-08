@@ -21,9 +21,9 @@ import json
 import time
 from typing import Any, Final
 
-import e00518_data as data  # ty: ignore[unresolved-import]
-import e00518_fit as fit  # ty: ignore[unresolved-import]
-import e00518_score as sc  # ty: ignore[unresolved-import]
+import e00518_data as data  # ty: ignore[import-not-found]
+import e00518_fit as fit  # ty: ignore[import-not-found]
+import e00518_score as sc  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

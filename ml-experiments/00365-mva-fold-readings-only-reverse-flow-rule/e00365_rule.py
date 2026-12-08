@@ -14,10 +14,10 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any, Final
 
-import e00110_arms as arms  # ty: ignore[unresolved-import]
-import e00110_common as common  # ty: ignore[unresolved-import]
-import e00110_inject as inject  # ty: ignore[unresolved-import]
-import e00358_known_answer as known  # ty: ignore[unresolved-import]
+import e00110_arms as arms  # ty: ignore[import-not-found]
+import e00110_common as common  # ty: ignore[import-not-found]
+import e00110_inject as inject  # ty: ignore[import-not-found]
+import e00358_known_answer as known  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.dp_features import FeatureCache

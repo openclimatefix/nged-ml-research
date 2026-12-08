@@ -15,13 +15,13 @@ import argparse
 from pathlib import Path
 from typing import Final
 
-import e00454_build as build454  # ty: ignore[unresolved-import]
-import e00470_build as build470  # ty: ignore[unresolved-import]
-import e00470_curtailment as curtailment470  # ty: ignore[unresolved-import]
-import e00470_heads as heads470  # ty: ignore[unresolved-import]
-import e00470_score as score470  # ty: ignore[unresolved-import]
-import e00470_tails as tails470  # ty: ignore[unresolved-import]
-import e00510_common as c510  # ty: ignore[unresolved-import]
+import e00454_build as build454  # ty: ignore[import-not-found]
+import e00470_build as build470  # ty: ignore[import-not-found]
+import e00470_curtailment as curtailment470  # ty: ignore[import-not-found]
+import e00470_heads as heads470  # ty: ignore[import-not-found]
+import e00470_score as score470  # ty: ignore[import-not-found]
+import e00470_tails as tails470  # ty: ignore[import-not-found]
+import e00510_common as c510  # ty: ignore[import-not-found]
 import e00556_fit as fit556
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

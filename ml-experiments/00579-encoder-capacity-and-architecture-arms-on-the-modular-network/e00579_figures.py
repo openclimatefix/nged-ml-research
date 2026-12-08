@@ -23,10 +23,10 @@ ORDER = [a for _, (_, arms) in KINDS.items() for a in arms]
 def zero_rule() -> alt.Chart:
     """Return the dashed line at zero."""
     return (
-        alt.Chart(pl.DataFrame({"z": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"z": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="grey", strokeDash=[4, 3])
         .encode(x="z:Q")
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
 
 
 def chart(*, measure: str, value: str, title: list[str], axis: str, fname: str) -> None:
@@ -66,10 +66,10 @@ def chart(*, measure: str, value: str, title: list[str], axis: str, fname: str) 
             legend=alt.Legend(orient="top", title=None, columns=4),
         ),
     )
-    rule = base.mark_rule().encode(x=alt.X("lo:Q", title=axis), x2="hi:Q")  # ty: ignore[unresolved-attribute]
-    dot = base.mark_point(filled=True, size=55).encode(  # ty: ignore[unresolved-attribute]
+    rule = base.mark_rule().encode(x=alt.X("lo:Q", title=axis), x2="hi:Q")  # ty: ignore[missing-attribute]
+    dot = base.mark_point(filled=True, size=55).encode(  # ty: ignore[missing-attribute]
         x="d:Q", shape=alt.Shape("seeds:N", legend=alt.Legend(orient="top", title=None))
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     layers = alt.layer(zero_rule(), rule, dot).properties(width=330, height=210)
     out = layers.facet(data=df, row=alt.Row("group:N", title=None)).properties(
         title=alt.TitleParams(title, anchor="start", fontSize=11)

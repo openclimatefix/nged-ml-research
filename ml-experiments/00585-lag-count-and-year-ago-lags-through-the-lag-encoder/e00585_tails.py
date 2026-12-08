@@ -7,7 +7,7 @@ Y1c, and Y3. The control (v3+D5) and N5 (X3-med) tables are experiment 581's own
 `00581-robust-multiweek-lag-encoder-x3/tails/`.
 """
 
-import e00581_tails as tails  # ty: ignore[unresolved-import]
+import e00581_tails as tails  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 tails.WORK = ML_EXPERIMENTS_DATA_DIR / "00585-lag-count-and-year-ago-lags-through-the-lag-encoder"

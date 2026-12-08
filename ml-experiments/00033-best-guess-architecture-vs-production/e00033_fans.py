@@ -140,14 +140,14 @@ def panel(
             scale=alt.Scale(domain=[1, 4]),
         )
     )
-    outer = base.mark_area(opacity=0.22, color=colour, clip=True, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    outer = base.mark_area(opacity=0.22, color=colour, clip=True, aria=False).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("q05:Q", title=y_title), y2="q95:Q"
     )
-    inner = base.mark_area(opacity=0.45, color=colour, clip=True, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    inner = base.mark_area(opacity=0.45, color=colour, clip=True, aria=False).encode(  # ty: ignore[missing-attribute]
         y="q25:Q", y2="q75:Q"
     )
-    median = base.mark_line(color=colour, strokeWidth=2, clip=True, aria=False).encode(y="q50:Q")  # ty: ignore[unresolved-attribute]
-    actual = base.mark_line(color="#222222", strokeWidth=1.5, clip=True, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    median = base.mark_line(color=colour, strokeWidth=2, clip=True, aria=False).encode(y="q50:Q")  # ty: ignore[missing-attribute]
+    actual = base.mark_line(color="#222222", strokeWidth=1.5, clip=True, aria=False).encode(  # ty: ignore[missing-attribute]
         y="actual:Q"
     )
     return alt.layer(outer, inner, median, actual).properties(

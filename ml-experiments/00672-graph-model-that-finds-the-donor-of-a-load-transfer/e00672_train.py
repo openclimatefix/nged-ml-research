@@ -23,9 +23,9 @@ import time
 from functools import cache
 from typing import Final
 
-import e00660_generator as gen  # ty: ignore[unresolved-import]
+import e00660_generator as gen  # ty: ignore[import-not-found]
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from e00653_common import SCORED_FROM
 from e00653_run import rewire
 from e00658_data import UNKNOWN_WEIGHT, graph_arrays

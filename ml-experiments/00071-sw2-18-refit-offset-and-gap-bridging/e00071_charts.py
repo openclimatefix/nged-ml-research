@@ -57,10 +57,10 @@ def _forest(
         y=alt.Y("arm:N", sort=order, title=None, axis=alt.Axis(labelLimit=330)),
         color=alt.Color("arm:N", legend=None, scale=alt.Scale(domain=order, range=colours)),
     )
-    rules = base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+    rules = base.mark_rule().encode(  # ty: ignore[missing-attribute]
         x=alt.X("low:Q", title=title, scale=alt.Scale(domain=domain)), x2="high:Q"
     )
-    points = base.mark_point(filled=True, size=70).encode(x="point:Q")  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=70).encode(x="point:Q")  # ty: ignore[missing-attribute]
     return rules + points
 
 
@@ -117,7 +117,7 @@ def figure_contrasts(*, data: pl.DataFrame) -> alt.TopLevelMixin:
     rule = (
         alt.Chart(pl.DataFrame({"x": [0.0]}))
         .mark_rule(strokeDash=[4, 3], color="#444444")
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     chart = _forest(
         rows=rows,
@@ -173,7 +173,7 @@ def figure_zones(*, data: pl.DataFrame) -> alt.TopLevelMixin:
     rule = (
         alt.Chart(pl.DataFrame({"x": [0.0]}))
         .mark_rule(strokeDash=[4, 3], color="#444444")
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     chart = _forest(
         rows=rows,
@@ -213,7 +213,7 @@ def figure_refit_profile() -> alt.TopLevelMixin:
     return (
         alt.Chart(summary)
         .mark_line(point=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "hours:Q",
                 title="Hours from the refit (negative = before)",

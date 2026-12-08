@@ -39,7 +39,7 @@ def label(*, frame: pl.DataFrame) -> pl.DataFrame:
 def rule(*, data: pl.DataFrame, value: float) -> alt.Chart:
     """Return a vertical gate line that shares the facet's data."""
     return (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_rule(color="#606060", strokeDash=[4, 3], aria=False)
         .encode(x=alt.datum(value))
     )
@@ -51,7 +51,7 @@ def recovery_chart() -> alt.TopLevelMixin:
         world_label=pl.col("world").replace_strict(WORLDS)
     )
     dots = (
-        alt.Chart(gates)  # ty: ignore[unresolved-attribute]
+        alt.Chart(gates)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=70, aria=False)
         .encode(
             x=alt.X(
@@ -99,7 +99,7 @@ def placebo_chart() -> alt.TopLevelMixin:
     )
     data = pl.concat([a, b])
     dots = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=70, aria=False)
         .encode(
             x=alt.X(
@@ -147,7 +147,7 @@ def spurious_chart() -> alt.TopLevelMixin:
         )
     )
     dots = (
-        alt.Chart(summary)  # ty: ignore[unresolved-attribute]
+        alt.Chart(summary)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=70, aria=False)
         .encode(
             x=alt.X("recovery_median:Q", title="Share of a 2 MW farm found"),
@@ -206,10 +206,10 @@ def capacity_chart() -> alt.TopLevelMixin:
         yOffset="variant:N",
         color=alt.Color("variant:N", scale=scale, legend=alt.Legend(orient="top", title=None)),
     )
-    bars = base.mark_rule(strokeWidth=3, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=3, aria=False).encode(  # ty: ignore[missing-attribute]
         x=alt.X("low:Q", title="AC capacity (MW), season-year July 2025 to June 2026"), x2="high:Q"
     )
-    dots = base.mark_point(filled=True, size=40, aria=False).encode(x="mid:Q")  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=40, aria=False).encode(x="mid:Q")  # ty: ignore[missing-attribute]
     return alt.layer(bars, dots).properties(
         width=WIDTH - 90,
         height=24 * len(order) + 40,

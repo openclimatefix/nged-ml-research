@@ -1008,7 +1008,7 @@ def line_key(
     segments = (
         alt.Chart(data)
         .mark_rule(strokeWidth=2.5, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("x:Q", scale=None),
             x2="x2:Q",
             y=y_encoding,
@@ -1023,7 +1023,7 @@ def line_key(
     text = (
         alt.Chart(data)
         .mark_text(align="left", dx=22, color=ocf.BLACK_1, limit=slot - 24)
-        .encode(x=alt.X("x:Q", scale=None), y=y_encoding, text="label:N")  # ty: ignore[unresolved-attribute]
+        .encode(x=alt.X("x:Q", scale=None), y=y_encoding, text="label:N")  # ty: ignore[missing-attribute]
     )
     return alt.LayerChart(layer=[segments, text], width=width, height=16 + KEY_ROW_PX * (rows - 1))
 
@@ -1073,7 +1073,7 @@ def models_work(
         panels.append(
             alt.Chart(drawn)
             .mark_line(strokeWidth=1.3, aria=False)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X(
                     "elapsed:Q",
                     scale=alt.Scale(domain=[0, 7], nice=False),
@@ -1344,7 +1344,7 @@ def by_lead_day(*, losses: pl.DataFrame, domain: DomainType, title: str) -> alt.
     shading = (
         alt.Chart(bands)
         .mark_rect(opacity=0.45, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("x0:Q", scale=x_scale, axis=x_axis),
             x2="x1:Q",
             y=alt.Y("lower:Q", scale=alt.Scale(domain=list(y_domain), nice=False)),
@@ -1355,7 +1355,7 @@ def by_lead_day(*, losses: pl.DataFrame, domain: DomainType, title: str) -> alt.
     band_text = [
         alt.Chart(bands.filter(pl.col("day") == day))
         .mark_text(align="right", baseline=baseline, dx=-4, dy=dy, color=ocf.BLACK_1, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("x1:Q", scale=x_scale),
             y=alt.Y(f"{edge}:Q", scale=alt.Scale(domain=list(y_domain), nice=False)),
             text="label:N",
@@ -1365,7 +1365,7 @@ def by_lead_day(*, losses: pl.DataFrame, domain: DomainType, title: str) -> alt.
     lines = (
         alt.Chart(drawn)
         .mark_line(strokeWidth=1.5, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("x:Q", scale=x_scale, axis=x_axis),
             y=y,
             color=colour,
@@ -1380,7 +1380,7 @@ def by_lead_day(*, losses: pl.DataFrame, domain: DomainType, title: str) -> alt.
     rules = (
         alt.Chart(drawn)
         .mark_rule(strokeWidth=1.5, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("x:Q", scale=x_scale, axis=x_axis),
             y=alt.Y("lower_95:Q", scale=alt.Scale(domain=list(y_domain), nice=False)),
             y2="upper_95:Q",
@@ -1390,7 +1390,7 @@ def by_lead_day(*, losses: pl.DataFrame, domain: DomainType, title: str) -> alt.
     points = (
         alt.Chart(drawn)
         .mark_point(filled=True, size=50, opacity=1, aria=False)
-        .encode(x=alt.X("x:Q", scale=x_scale, axis=x_axis), y=y, color=colour)  # ty: ignore[unresolved-attribute]
+        .encode(x=alt.X("x:Q", scale=x_scale, axis=x_axis), y=y, color=colour)  # ty: ignore[missing-attribute]
     )
     ends = drawn.sort("day").group_by("product", maintain_order=True).last()
     ends = ends.with_columns(
@@ -1403,7 +1403,7 @@ def by_lead_day(*, losses: pl.DataFrame, domain: DomainType, title: str) -> alt.
     end_text = (
         alt.Chart(ends)
         .mark_text(align="left", dx=12, fontSize=10, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("label_x:Q", scale=x_scale, axis=x_axis),
             y=alt.Y("label_y:Q", scale=alt.Scale(domain=list(y_domain), nice=False)),
             text="end_label:N",
@@ -2042,17 +2042,17 @@ def aifs_lead_panel(*, rows: pl.DataFrame, series: Sequence[str]) -> alt.LayerCh
     lines = (
         alt.Chart(drawn)
         .mark_line(strokeWidth=1.5, aria=False)
-        .encode(x=x, y=y, color=colour, detail="product:N")  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y=y, color=colour, detail="product:N")  # ty: ignore[missing-attribute]
     )
     rules = (
         alt.Chart(drawn)
         .mark_rule(strokeWidth=1.5, aria=False)
-        .encode(x=x, y=alt.Y("lower_95:Q", scale=y_scale), y2="upper_95:Q", color=colour)  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y=alt.Y("lower_95:Q", scale=y_scale), y2="upper_95:Q", color=colour)  # ty: ignore[missing-attribute]
     )
     points = (
         alt.Chart(drawn)
         .mark_point(filled=True, size=50, opacity=1, aria=False)
-        .encode(x=x, y=y, color=colour)  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y=y, color=colour)  # ty: ignore[missing-attribute]
     )
     return alt.LayerChart(
         layer=[lines, rules, points],
@@ -2399,19 +2399,19 @@ def wn3_group_panel(
     rules = (
         alt.Chart(primary_rows)
         .mark_rule(strokeWidth=1.5, aria=False)
-        .encode(x=x, y=alt.Y("lower_95:Q", scale=y_scale), y2="upper_95:Q", color=colour)  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y=alt.Y("lower_95:Q", scale=y_scale), y2="upper_95:Q", color=colour)  # ty: ignore[missing-attribute]
     )
     sensitivity_rules = (
         alt.Chart(sensitivity_rows)
         .mark_rule(strokeWidth=1, strokeDash=[2, 2], color=ocf.BLACK_1, aria=False)
-        .encode(x=x, y=alt.Y("lower_95:Q", scale=y_scale), y2="upper_95:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y=alt.Y("lower_95:Q", scale=y_scale), y2="upper_95:Q")  # ty: ignore[missing-attribute]
     )
     sensitivity_points = (
         alt.Chart(sensitivity_rows)
         .mark_point(
             shape="square", size=30, filled=False, strokeWidth=1.5, color=ocf.BLACK_1, aria=False
         )
-        .encode(x=x, y=y)  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y=y)  # ty: ignore[missing-attribute]
     )
     points = (
         alt.Chart(primary_rows)
@@ -2423,7 +2423,7 @@ def wn3_group_panel(
             opacity=1,
             aria=False,
         )
-        .encode(x=x, y=y, color=colour)  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y=y, color=colour)  # ty: ignore[missing-attribute]
     )
     layers: list[alt.Chart] = [rules, sensitivity_rules, points, sensitivity_points]
     if zero_label is not None:
@@ -2432,12 +2432,12 @@ def wn3_group_panel(
             0,
             alt.Chart(zero)
             .mark_rule(color=ocf.BLACK_1, strokeDash=[4, 3], aria=False)
-            .encode(y=alt.Y("value:Q", scale=y_scale)),  # ty: ignore[unresolved-attribute]
+            .encode(y=alt.Y("value:Q", scale=y_scale)),  # ty: ignore[missing-attribute]
         )
         layers.append(
             alt.Chart(zero)
             .mark_text(align="left", dx=4, dy=-6, color=ocf.BLACK_1, fontSize=10, aria=False)
-            .encode(x=alt.value(2), y=alt.Y("value:Q", scale=y_scale), text="text:N")  # ty: ignore[unresolved-attribute]
+            .encode(x=alt.value(2), y=alt.Y("value:Q", scale=y_scale), text="text:N")  # ty: ignore[missing-attribute]
         )
     return alt.LayerChart(layer=layers, width=CONTENT_WIDTH_PX - 100, height=LEAD_PANEL_HEIGHT_PX)
 

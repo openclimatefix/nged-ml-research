@@ -12,10 +12,10 @@ uv run --no-sync python ml-experiments/00523-*/e00523_checks.py
 ```
 """
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00521_stats as st  # ty: ignore[unresolved-import]
-import e00523_panel as panel  # ty: ignore[unresolved-import]
-import e00523_scores as sc  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00521_stats as st  # ty: ignore[import-not-found]
+import e00523_panel as panel  # ty: ignore[import-not-found]
+import e00523_scores as sc  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

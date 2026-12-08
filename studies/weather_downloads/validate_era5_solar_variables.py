@@ -295,7 +295,7 @@ class SsrdCheckChunk:
 
 
 def _download_ssrd(chunk: SsrdCheckChunk, destination: Path) -> None:
-    import cdsapi  # ty: ignore[unresolved-import]  # `uv run --with cdsapi` only
+    import cdsapi  # ty: ignore[import-not-found]  # `uv run --with cdsapi` only
 
     cdsapi.Client(quiet=True, progress=False).retrieve(
         CDS_DATASET, chunk.request(), str(destination)

@@ -77,7 +77,7 @@ def sha256_of(*, path: Path) -> str:
 
 def input_tables() -> dict[str, Path]:
     """Return the input tables that every fold reads, keyed by a short name."""
-    from e00677_extend import E607, OUT_ROOT  # ty: ignore[unresolved-import]
+    from e00677_extend import E607, OUT_ROOT  # ty: ignore[import-not-found]
 
     tables = dict(INPUT_FILES)
     tables.update(
@@ -98,7 +98,7 @@ def cleaned_power_fingerprint() -> tuple[int, str]:
     every row with a `drop_reason` from 2025-11-01 on (time series, time, reason), so a change in which
     half-hours are dropped changes the scored rows and the hash. Time travel is not used.
     """
-    import e00668_score_lib as lib  # ty: ignore[unresolved-import]
+    import e00668_score_lib as lib  # ty: ignore[import-not-found]
     from deltalake import DeltaTable
 
     path = lib.REPO_DATA_DIR / "NGED" / "cleaned_power_time_series.delta"
@@ -121,7 +121,7 @@ def cleaned_power_fingerprint() -> tuple[int, str]:
 
 def hash_inputs() -> None:
     """Write the hash of every input table (and of the ensemble-summary file listing)."""
-    from e00677_extend import E607  # ty: ignore[unresolved-import]
+    from e00677_extend import E607  # ty: ignore[import-not-found]
 
     lines = [f"{sha256_of(path=path)}  {name}" for name, path in input_tables().items()]
     listing = hashlib.sha256()
@@ -204,7 +204,7 @@ def stage3_time_guard(*, number: int, cutoff: int, first: int) -> None:
     leaves a missing value missing. This re-runs the generator with stage 3's seed on a clean grid whose
     power is missing from the cutoff on, and finds the last half-hour that it changed.
     """
-    import e00581_bank as bank  # ty: ignore[unresolved-import]
+    import e00581_bank as bank  # ty: ignore[import-not-found]
 
     clean = np.ones((15, cutoff + 2000))
     clean[:, cutoff:] = np.nan
@@ -305,7 +305,7 @@ def check_banks() -> None:
             if reference is not None and suffix == "":
                 first_valid = reference.filter(pl.col("lag_shift") != 0)["valid_time"].min()
                 idx = (
-                    int(first_valid.timestamp() * 1e6)  # ty: ignore[unresolved-attribute]
+                    int(first_valid.timestamp() * 1e6)  # ty: ignore[missing-attribute]
                     - GRID_START_US
                 ) // 1_800_000_000
                 for chain in ("early", "stage2"):
@@ -489,8 +489,8 @@ def check_b1() -> None:
 
 def check_init_weights() -> None:
     """Assert that the recorded initial weights of each seed equal a fresh network built with that seed."""
-    import e00591_model as model_module  # ty: ignore[unresolved-import]
-    import torch  # ty: ignore[unresolved-import]
+    import e00591_model as model_module  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[import-not-found]
 
     n = 0
     for sub, month in chains():

@@ -14,7 +14,7 @@ import numpy as np
 import polars as pl
 
 sys.path[:0] = [str(p) for p in Path(__file__).resolve().parents[1].iterdir() if p.is_dir()]
-import e00521_stats as s  # ty: ignore[unresolved-import]
+import e00521_stats as s  # ty: ignore[import-not-found]
 
 DD = Path(os.environ["DATA_PATH_INTERNAL"]) / "ml-experiments"
 W = DD / "00558-lags-in-pretraining-and-24-hour-cap-lag-light-demand-network"

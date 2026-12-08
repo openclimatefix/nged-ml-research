@@ -99,7 +99,7 @@ def figure_tradeoff() -> None:
         legend=alt.Legend(title=None, orient="top"),
     )
     top = (
-        alt.Chart(damage)  # ty: ignore[unresolved-attribute]
+        alt.Chart(damage)  # ty: ignore[missing-attribute]
         .mark_line(point=alt.OverlayMarkDef(filled=True, size=60, color=ocf.BRAND_ORANGE))
         .encode(
             x=x,
@@ -128,7 +128,7 @@ def figure_tradeoff() -> None:
         legend=alt.Legend(title=None, orient="top"),
     )
     lines = (
-        alt.Chart(clean)  # ty: ignore[unresolved-attribute]
+        alt.Chart(clean)  # ty: ignore[missing-attribute]
         .mark_line(point=alt.OverlayMarkDef(filled=True, size=45))
         .encode(
             x=x,
@@ -147,7 +147,7 @@ def figure_tradeoff() -> None:
         )
     )
     limit = (
-        alt.Chart(pl.DataFrame({"limit": [CLEAN_LIMIT]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"limit": [CLEAN_LIMIT]}))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[2, 2], color=ocf.BRAND_ORANGE)
         .encode(y="limit:Q")
     )
@@ -197,7 +197,7 @@ def figure_plumbing() -> None:
         title="Weight on the synthetic BSP reading",
     )
     lines = (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_line(point=alt.OverlayMarkDef(filled=True, size=60))
         .encode(
             x=x,
@@ -216,7 +216,7 @@ def figure_plumbing() -> None:
         )
     )
     limit = (
-        alt.Chart(pl.DataFrame({"limit": [CLEAN_LIMIT]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"limit": [CLEAN_LIMIT]}))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[5, 3], color="#555555")
         .encode(y="limit:Q")
     )
@@ -282,17 +282,17 @@ def figure_coefficients() -> None:
     for bsp in sorted(frame["bsp"].unique().to_list()):
         part = frame.filter(pl.col("bsp") == bsp)
         base = alt.Chart(part).encode(y=alt.Y("cut:N", sort=None, title=None))
-        rule = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+        rule = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
             x=alt.X("low:Q", scale=alt.Scale(domain=[0, 1.6]), title="Fitted coefficient"),
             x2="high:Q",
             color=colour,
             yOffset="coefficient:N",
         )
-        dots = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+        dots = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
             x="value:Q", color=colour, yOffset="coefficient:N"
         )
         one = (
-            alt.Chart(pl.DataFrame({"one": [1.0]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"one": [1.0]}))  # ty: ignore[missing-attribute]
             .mark_rule(strokeDash=[4, 3], color="#555555")
             .encode(x="one:Q")
         )

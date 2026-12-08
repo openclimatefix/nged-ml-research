@@ -169,12 +169,12 @@ def figure_12(*, table: pl.DataFrame) -> alt.TopLevelMixin:
             legend=alt.Legend(title=None, orient="top", columns=2, labelLimit=320),
         ),
     )
-    rules = base.mark_rule(strokeWidth=1.5).encode(  # ty: ignore[unresolved-attribute]
+    rules = base.mark_rule(strokeWidth=1.5).encode(  # ty: ignore[missing-attribute]
         x=alt.X("lower:Q", title="Change in mean absolute error (points of capacity)"),
         x2="upper:Q",
     )
-    dots = base.mark_circle(size=60).encode(x="change:Q")  # ty: ignore[unresolved-attribute]
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#222222").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    dots = base.mark_circle(size=60).encode(x="change:Q")  # ty: ignore[missing-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#222222").encode(x="x:Q")  # ty: ignore[missing-attribute]
     return alt.layer(rules, dots, zero).properties(
         width=charts.WIDTH,
         height=300,

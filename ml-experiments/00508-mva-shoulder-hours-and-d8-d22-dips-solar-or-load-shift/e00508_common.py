@@ -6,7 +6,7 @@ experiment 87's dense half-hour grid. No model is fitted.
 
 from typing import Final
 
-import e00506_data as data  # ty: ignore[unresolved-import]
+import e00506_data as data  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

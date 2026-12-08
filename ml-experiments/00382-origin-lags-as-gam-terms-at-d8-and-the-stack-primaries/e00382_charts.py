@@ -48,7 +48,7 @@ def main() -> None:
     points = (
         alt.Chart(table)
         .mark_point(filled=True, size=70)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("label:N", sort=order, title=None),
             x=alt.X(
                 "difference:Q",
@@ -60,20 +60,20 @@ def main() -> None:
     bars = (
         alt.Chart(table)
         .mark_rule()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("label:N", sort=order),
             x="low:Q",
             x2="high:Q",
             color=alt.condition("datum.counted", alt.value(BLUE), alt.value("#999999")),
         )
     )
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(strokeDash=[4, 4]).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(strokeDash=[4, 4]).encode(x="x:Q")  # ty: ignore[missing-attribute]
     (bars + points + zero).properties(width=420, height=300).save(DOCS_DIR / "per_primary.svg")
     months = d8_months()
     line = (
         alt.Chart(months)
         .mark_line(point=True, color=ORANGE)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("month:O", title="Month of forecast origin"),
             y=alt.Y("difference:Q", title="D8 CRPS, with origin lags minus without (points)"),
         )

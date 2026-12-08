@@ -50,15 +50,15 @@ def interval_chart(
     """Return a dot-and-interval chart of contrasts against a dashed zero line."""
     base = alt.Chart(pl.DataFrame(rows)).encode(y=alt.Y("label:N", sort=y_sort, title=None))
     return (
-        base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule().encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "low:Q",
                 title="Quantile score difference (points; below zero favours the meta-model)",
             ),
             x2="high:Q",
         )
-        + base.mark_point(filled=True, size=60).encode(x="point:Q")  # ty: ignore[unresolved-attribute]
-        + alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(strokeDash=[4, 3]).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        + base.mark_point(filled=True, size=60).encode(x="point:Q")  # ty: ignore[missing-attribute]
+        + alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(strokeDash=[4, 3]).encode(x="x:Q")  # ty: ignore[missing-attribute]
     ).properties(
         width=380,
         height=height,
@@ -113,7 +113,7 @@ def main() -> None:
             for a in LABELS
         ]
     )
-    alt.Chart(absolute).mark_bar().encode(  # ty: ignore[unresolved-attribute]
+    alt.Chart(absolute).mark_bar().encode(  # ty: ignore[missing-attribute]
         y=alt.Y("arm:N", sort="x", title=None),
         x=alt.X(
             "score:Q", title="Quantile score (points; lower is better)", scale=alt.Scale(zero=False)

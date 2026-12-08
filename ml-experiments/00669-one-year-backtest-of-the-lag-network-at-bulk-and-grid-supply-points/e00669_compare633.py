@@ -14,9 +14,9 @@ Usage: python e00669_compare633.py OUT_CSV
 import sys
 from pathlib import Path
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00611_pool as pool  # ty: ignore[unresolved-import]
-import e00633_common as k633  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00611_pool as pool  # ty: ignore[import-not-found]
+import e00633_common as k633  # ty: ignore[import-not-found]
 import e00669_common as k
 import e00669_score as sc
 import numpy as np

@@ -28,7 +28,7 @@ os.environ.setdefault("E00376_ARM", "a0")
 from pathlib import Path
 from typing import Final
 
-import e00374_score as e374  # ty: ignore[unresolved-import]
+import e00374_score as e374  # ty: ignore[import-not-found]
 import e00376_common as common
 import e00376_score as score_module
 import e00376s2_common as s2common

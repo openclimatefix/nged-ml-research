@@ -87,16 +87,16 @@ def figure_1() -> alt.TopLevelMixin:
         yOffset=alt.YOffset("arm_label:N", sort=[ARM_LABELS[a] for a in arms]),
         color=_colour(arms=arms),
     )
-    points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "change:Q", title="Brier score minus arm 1's, as % of arm 1's (below zero is better)"
         )
     )
-    bars = base.mark_rule().encode(x="low:Q", x2="high:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(x="low:Q", x2="high:Q")  # ty: ignore[missing-attribute]
     rules = alt.Chart(
         pl.DataFrame({"x": [0.0, -20.0], "kind": ["Same as arm 1", "Target: 20% lower"]})
     )
-    rule_marks = rules.mark_rule(strokeDash=[4, 3], color="#777777").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    rule_marks = rules.mark_rule(strokeDash=[4, 3], color="#777777").encode(x="x:Q")  # ty: ignore[missing-attribute]
     return alt.layer(rule_marks, bars, points).properties(
         width=PLOT_WIDTH,
         height=190,
@@ -121,7 +121,7 @@ def figure_2() -> alt.TopLevelMixin:
     order = [data.filter(pl.col("bin") == b)["label"][0] for b in bins]
     arms = ["flag", "latest", "best"]
     chart = (
-        alt.Chart(data.filter(pl.col("arm").is_in(arms)))  # ty: ignore[unresolved-attribute]
+        alt.Chart(data.filter(pl.col("arm").is_in(arms)))  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=70)
         .encode(
             x=alt.X(
@@ -157,12 +157,12 @@ def figure_3() -> alt.TopLevelMixin:
     )
     arms = ["flag", "latest", "latest_x1"]
     diagonal = (
-        alt.Chart(pl.DataFrame({"x": [0.0, 1.0], "y": [0.0, 1.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0, 1.0], "y": [0.0, 1.0]}))  # ty: ignore[missing-attribute]
         .mark_line(color="#777777", strokeDash=[4, 3])
         .encode(x="x:Q", y="y:Q")
     )
     points = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X("mean_p:Q", scale=alt.Scale(domain=[0, 1]), title="Predicted probability"),

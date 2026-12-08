@@ -30,11 +30,11 @@ Flags (the arms):
 
 from typing import Final
 
-import e00397_models as base  # ty: ignore[unresolved-import]
-import e00545_model as m545  # ty: ignore[unresolved-import]
-import e00560_model as m560  # ty: ignore[unresolved-import]
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import e00397_models as base  # ty: ignore[import-not-found]
+import e00545_model as m545  # ty: ignore[import-not-found]
+import e00560_model as m560  # ty: ignore[import-not-found]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
 K: Final[int] = 4
 NB0: Final[int] = 45

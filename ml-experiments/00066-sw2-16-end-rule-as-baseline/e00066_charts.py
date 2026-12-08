@@ -74,11 +74,11 @@ def figure_recall(*, data: pl.DataFrame) -> alt.TopLevelMixin:
         ),
     )
     chart = (
-        base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule().encode(  # ty: ignore[missing-attribute]
             x=alt.X("low:Q", title="Share of moved MW found", scale=alt.Scale(domain=[0, 1])),
             x2="high:Q",
         )
-        + base.mark_point(filled=True, size=70).encode(x="point:Q")  # ty: ignore[unresolved-attribute]
+        + base.mark_point(filled=True, size=70).encode(x="point:Q")  # ty: ignore[missing-attribute]
     ).properties(width=WIDTH, height=130)
     return (
         chart.facet(
@@ -139,14 +139,14 @@ def figure_contrasts(*, data: pl.DataFrame) -> alt.TopLevelMixin:
         ),
     )
     rule = (
-        alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#888888").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#888888").encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     return (
         rule
-        + chart.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+        + chart.mark_rule().encode(  # ty: ignore[missing-attribute]
             x=alt.X("low:Q", title="Change in MW-weighted recall"), x2="high:Q"
         )
-        + chart.mark_point(filled=True, size=70).encode(x="point:Q")  # ty: ignore[unresolved-attribute]
+        + chart.mark_point(filled=True, size=70).encode(x="point:Q")  # ty: ignore[missing-attribute]
     ).properties(
         width=WIDTH,
         height=220,
@@ -174,7 +174,7 @@ def figure_duration(*, data: pl.DataFrame) -> alt.TopLevelMixin:
     return (
         alt.Chart(frame)
         .mark_line(point=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "bin:N",
                 sort=order,

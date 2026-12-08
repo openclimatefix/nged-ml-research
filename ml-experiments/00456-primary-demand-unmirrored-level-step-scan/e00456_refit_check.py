@@ -10,9 +10,9 @@ part of the step, so detection here is the realistic figure.
 from pathlib import Path
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00456_residuals as resid  # ty: ignore[unresolved-import]
-import e00456_scan as scan  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00456_residuals as resid  # ty: ignore[import-not-found]
+import e00456_scan as scan  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 import xgboost as xgb

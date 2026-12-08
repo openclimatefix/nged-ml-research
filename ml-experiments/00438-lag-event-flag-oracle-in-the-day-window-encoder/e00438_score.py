@@ -20,16 +20,16 @@ import argparse
 from collections.abc import Callable
 from typing import Final
 
-import e00422_prep as prep422  # ty: ignore[unresolved-import]
-import e00428_data as data  # ty: ignore[unresolved-import]
-import e00428_fit as fit  # ty: ignore[unresolved-import]
-import e00428_predict as pr  # ty: ignore[unresolved-import]
-import e00428_score as score  # ty: ignore[unresolved-import]
-import e00428_windows as win  # ty: ignore[unresolved-import]
-import e00438_run as run  # ty: ignore[unresolved-import]
+import e00422_prep as prep422  # ty: ignore[import-not-found]
+import e00428_data as data  # ty: ignore[import-not-found]
+import e00428_fit as fit  # ty: ignore[import-not-found]
+import e00428_predict as pr  # ty: ignore[import-not-found]
+import e00428_score as score  # ty: ignore[import-not-found]
+import e00428_windows as win  # ty: ignore[import-not-found]
+import e00438_run as run  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 REFERENCES: Final[tuple[str, ...]] = ("R-inj", "E3", "S1")
 ARMS: Final[tuple[str, ...]] = (*REFERENCES, run.ARM)
@@ -89,7 +89,7 @@ def largest_event(
                 key = (int(p), int(hit[i, 0]), int(hit[i, 1]))
                 counts[key] = counts.get(key, 0) + 1
     best = max(counts, key=counts.__getitem__)
-    return (*best, counts)  # ty: ignore[invalid-return-type]
+    return (*best, counts)  # ty: ignore[invalid-explicit-return]
 
 
 def extra_flags(*, frame: pl.DataFrame, big: tuple[int, int, int]) -> pl.DataFrame:

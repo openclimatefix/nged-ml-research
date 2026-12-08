@@ -140,7 +140,7 @@ def injected_job(args: tuple[str, int]) -> str:
     mask = tags["inside"] | tags["after48"] | tags["after_det"]
     all_rows = [fed.rows_where(data=data, mask_by_position=mask, period=p) for p in PERIODS]
     rows = np.unique(np.concatenate(all_rows))
-    ev = tags["event"][data.position[rows]]
+    ev = tags["event"][data.position[rows]]  # ty: ignore[invalid-argument-type]
     rows, ev = rows[ev >= 0], ev[ev >= 0]
     c = cutoffs[rows]
     origin = np.where(

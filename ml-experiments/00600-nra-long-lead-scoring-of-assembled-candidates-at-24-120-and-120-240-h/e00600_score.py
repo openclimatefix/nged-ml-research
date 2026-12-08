@@ -14,14 +14,14 @@ Usage: python e00600_score.py ARM   (ARM: c0, c1, or a1)
 import json
 import sys
 
-import e00581_bank as bank  # ty: ignore[unresolved-import]
-import e00582_arms as a  # ty: ignore[unresolved-import]
-import e00582_score as sc  # ty: ignore[unresolved-import]
-import e00583_common as c  # ty: ignore[unresolved-import]
-import e00583_score as s  # ty: ignore[unresolved-import]
-import e00592_score as k592  # ty: ignore[unresolved-import]
-import e00597_common as k  # ty: ignore[unresolved-import]
-import e00600_common as k600  # ty: ignore[unresolved-import]
+import e00581_bank as bank  # ty: ignore[import-not-found]
+import e00582_arms as a  # ty: ignore[import-not-found]
+import e00582_score as sc  # ty: ignore[import-not-found]
+import e00583_common as c  # ty: ignore[import-not-found]
+import e00583_score as s  # ty: ignore[import-not-found]
+import e00592_score as k592  # ty: ignore[import-not-found]
+import e00597_common as k  # ty: ignore[import-not-found]
+import e00600_common as k600  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 
@@ -55,7 +55,7 @@ class Inputs(k600.Inputs):
         self.e2 = k600.lag_free_quantiles(t=self.t) if arm == "c1" else None
         self.has_e2 = None if self.e2 is None else np.isfinite(self.e2).all(axis=1)
         if self.e2 is not None:
-            print("E2 rows present:", float(self.has_e2.mean()), flush=True)  # ty: ignore[unresolved-attribute]
+            print("E2 rows present:", float(self.has_e2.mean()), flush=True)  # ty: ignore[missing-attribute, missing-union-attribute]
 
     def usable(self, *, name: str) -> np.ndarray | bool:
         """Return the mask of table rows on which system `name` exists."""

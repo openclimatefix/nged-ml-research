@@ -103,12 +103,12 @@ def figure_headline(*, data: dict) -> alt.TopLevelMixin:
         ),
     )
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=GREY, strokeDash=[4, 3])
         .encode(x="x:Q")
     )
-    rule = base.mark_rule(strokeWidth=2).encode(x="low:Q", x2="high:Q")  # ty: ignore[unresolved-attribute]
-    dot = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+    rule = base.mark_rule(strokeWidth=2).encode(x="low:Q", x2="high:Q")  # ty: ignore[missing-attribute]
+    dot = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "estimate:Q",
             title=(
@@ -147,7 +147,7 @@ def figure_by_lead(*, data: dict) -> alt.TopLevelMixin:
         )
     labels = [ARM_LABELS[a] for a in order]
     return (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             y=alt.Y("arm:N", sort=labels, title=None, axis=alt.Axis(labelLimit=260)),
@@ -188,7 +188,7 @@ def figure_breakouts(*, data: dict) -> alt.TopLevelMixin:
         )
     labels = [ARM_LABELS[a] for a in ("a0", "a1", "a2", "a3", "bg2")]
     return (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             y=alt.Y("arm:N", sort=labels, title=None, axis=alt.Axis(labelLimit=260)),

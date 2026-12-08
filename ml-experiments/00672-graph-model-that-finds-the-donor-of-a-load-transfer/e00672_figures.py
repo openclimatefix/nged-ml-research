@@ -14,7 +14,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import polars as pl
-from e00665_score import CELLS  # ty: ignore[unresolved-import]
+from e00665_score import CELLS  # ty: ignore[import-not-found]
 from e00672_report import load_670, load_mine, per_world
 
 DOCS: Final[Path] = (

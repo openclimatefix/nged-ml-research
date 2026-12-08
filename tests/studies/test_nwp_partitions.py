@@ -67,5 +67,5 @@ def test_experiment_partition_path_agrees(pattern: str, name: str) -> None:
     """The `partition_path` of an experiment script names the same folder as the helper."""
     relative = next(iter(REPO_ROOT.glob(pattern))).relative_to(REPO_ROOT).as_posix()
     module = _load(relative=relative, name=name)
-    folder = module.partition_path(run=datetime(2024, 4, 1, tzinfo=UTC))  # ty: ignore[unresolved-attribute]
+    folder = module.partition_path(run=datetime(2024, 4, 1, tzinfo=UTC))  # ty: ignore[missing-attribute]
     assert folder.name == CURRENT_FOLDER

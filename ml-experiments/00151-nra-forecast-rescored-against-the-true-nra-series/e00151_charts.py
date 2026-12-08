@@ -92,21 +92,21 @@ def _dots(
         else {}
     )
     yoff = {"yOffset": "set:N"} if colour else {}
-    rule = base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+    rule = base.mark_rule().encode(  # ty: ignore[missing-attribute]
         y=y,
         x=alt.X("low:Q", title="Share of the gap closed (%; larger is better)"),
         x2="high:Q",
         **enc,
         **yoff,
     )
-    dot = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+    dot = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
         y=y, x="share:Q", **({"color": enc["color"]} if colour else {}), **yoff
     )
     if not colour:
         rule = rule.mark_rule(color=ocf.DATA_BLUE)
         dot = dot.mark_point(filled=True, size=60, color=ocf.DATA_BLUE)
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0, 100]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0, 100]}))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[3, 3], color="grey")
         .encode(x="x:Q")
     )
@@ -210,7 +210,7 @@ def figure_months(*, frame: pl.DataFrame) -> alt.TopLevelMixin:
     return (
         alt.Chart(data)
         .mark_point(filled=True, color=ocf.DATA_BLUE)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("month:N", title="Month of target time"),
             y=alt.Y("share:Q", title="Share of the gap closed (%)"),
             size=alt.Size("rows:Q", title="Rows", legend=alt.Legend(orient="top")),
@@ -239,7 +239,7 @@ def figure_absolute(*, summary: dict) -> alt.TopLevelMixin:
     return (
         alt.Chart(data)
         .mark_bar()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("arm:N", title=None, sort=order, axis=alt.Axis(labelLimit=320)),
             x=alt.X("score:Q", title="Mean quantile score (points of capacity; smaller is better)"),
             color=alt.Color(

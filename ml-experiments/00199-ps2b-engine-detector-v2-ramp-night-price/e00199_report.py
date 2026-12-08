@@ -74,7 +74,7 @@ def figure_false_alarms() -> None:
     frame = pl.DataFrame(rows)
     order = [SITE_LABELS.get(s, s) for s in data]
     base = alt.Chart(frame)
-    points = base.mark_circle(size=70, opacity=0.95).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_circle(size=70, opacity=0.95).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("site:N", sort=order, title=None, axis=alt.Axis(labelLimit=300)),
         x=alt.X("share:Q", title="Night half-hours flagged (%; smaller is better)"),
         color=alt.Color(
@@ -84,7 +84,7 @@ def figure_false_alarms() -> None:
         ),
     )
     rule = (
-        alt.Chart(pl.DataFrame({"x": [3.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [3.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 3], color="#555555")
         .encode(x="x:Q")
     )
@@ -132,14 +132,14 @@ def figure_known_answers() -> None:
         ),
         "yOffset": "metric:N",
     }
-    bars = base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(  # ty: ignore[missing-attribute]
         x=alt.X("lo:Q", title="Share (larger is better)", scale=alt.Scale(domain=[0, 1])),
         x2="hi:Q",
         **enc,
     )
-    dots = base.mark_circle(size=70).encode(x="v:Q", **enc)  # ty: ignore[unresolved-attribute]
+    dots = base.mark_circle(size=70).encode(x="v:Q", **enc)  # ty: ignore[missing-attribute]
     rule = (
-        alt.Chart(pl.DataFrame({"x": [0.83]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.83]}))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 3], color="#555555")
         .encode(x="x:Q")
     )
@@ -179,7 +179,7 @@ def figure_edge_shapes() -> None:
     guard.save_chart(
         chart=alt.Chart(frame)
         .mark_bar(color=ocf.DATA_BLUE)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y(
                 "label:N", sort=list(labels.values()), title=None, axis=alt.Axis(labelLimit=300)
             ),
@@ -228,12 +228,12 @@ def figure_step5() -> None:
     frame = pl.DataFrame(rows)
     base = alt.Chart(frame)
     y = alt.Y("site:N", sort=list(data), title=None, axis=alt.Axis(labelLimit=300))
-    bars = base.mark_rule(color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
         y=y, x=alt.X("lo:Q", title="Flagged days minus matched unflagged days (points)"), x2="hi:Q"
     )
-    dots = base.mark_circle(size=70, color=ocf.DATA_BLUE).encode(y=y, x="mid:Q")  # ty: ignore[unresolved-attribute]
+    dots = base.mark_circle(size=70, color=ocf.DATA_BLUE).encode(y=y, x="mid:Q")  # ty: ignore[missing-attribute]
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 3], color="#555555")
         .encode(x="x:Q")
     )
@@ -270,7 +270,7 @@ def figure_hours() -> None:
     guard.save_chart(
         chart=alt.Chart(pl.DataFrame(rows))
         .mark_line(point=alt.OverlayMarkDef(aria=False), aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "hour:Q", title="Hour of the day (UTC)", axis=alt.Axis(values=[0, 6, 12, 18, 24])
             ),

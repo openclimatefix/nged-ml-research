@@ -123,16 +123,16 @@ def figure(*, table: pl.DataFrame) -> alt.VConcatChart:
         data = long.filter(pl.col("site") == site)
         floor = table.filter(pl.col("site") == site)["fit_ac_mw"][0]
         base = alt.Chart(data)
-        band = base.mark_rule(strokeWidth=4, opacity=0.5, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        band = base.mark_rule(strokeWidth=4, opacity=0.5, aria=False).encode(  # ty: ignore[missing-attribute]
             x=x, y=alt.Y("low:Q", title="MW (AC)"), y2="high:Q", color=colour, xOffset="arm:N"
         )
-        dots = base.mark_point(filled=True, size=50, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        dots = base.mark_point(filled=True, size=50, aria=False).encode(  # ty: ignore[missing-attribute]
             x=x, y="estimate:Q", color=colour, xOffset="arm:N"
         )
         rule = (
             alt.Chart(pl.DataFrame({"floor": [floor]}))
             .mark_rule(strokeDash=[4, 3], color="black", aria=False)
-            .encode(y="floor:Q")  # ty: ignore[unresolved-attribute]
+            .encode(y="floor:Q")  # ty: ignore[missing-attribute]
         )
         panels.append(
             (band + dots + rule).properties(width=CONTENT_WIDTH_PX - 80, height=130, title=site)

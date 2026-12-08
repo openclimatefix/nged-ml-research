@@ -23,8 +23,8 @@ import hashlib
 import json
 import time
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00087_fit_demand as fd  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00087_fit_demand as fd  # ty: ignore[import-not-found]
 import e00633_common as k
 import numpy as np
 import polars as pl
@@ -69,7 +69,7 @@ def training_rows(*, row: dict, arrays: dict) -> pl.DataFrame:
     index = np.asarray(common.grid_index(times=rows["valid_time"]))
     rows = rows.with_columns(
         power=pl.Series(
-            common.take(values=arrays.power, index=index) * row["effective_capacity_mw"]  # ty: ignore[unresolved-attribute]
+            common.take(values=arrays.power, index=index) * row["effective_capacity_mw"]  # ty: ignore[missing-attribute]
         )
     )
     rows = rows.filter(
@@ -79,7 +79,7 @@ def training_rows(*, row: dict, arrays: dict) -> pl.DataFrame:
     rows = rows.with_columns(
         lead_hours=(pl.col("valid_time") - pl.col("power_fcst_init_time")).dt.total_minutes() / 60.0
     )
-    return fd.add_lags(frame=rows, power=arrays.power, a7=False)  # ty: ignore[unresolved-attribute]
+    return fd.add_lags(frame=rows, power=arrays.power, a7=False)  # ty: ignore[missing-attribute]
 
 
 def fit(*, sites: list[str] | None) -> None:
@@ -99,7 +99,7 @@ def fit(*, sites: list[str] | None) -> None:
         known = fd.known_rows(
             rows=training_rows(row=row, arrays=arrays[site]), refit=k.CUTOFF, config=CONFIG
         )
-        assert known["valid_time"].max() <= k.CUTOFF - fd.regimes.REFIT_CUTOFF_AGE  # ty: ignore[unresolved-attribute]
+        assert known["valid_time"].max() <= k.CUTOFF - fd.regimes.REFIT_CUTOFF_AGE  # ty: ignore[missing-attribute]
         assert known["power_fcst_init_time"].max() <= k.CUTOFF
         if site in k.SHORT_HISTORY_SITES:
             assert known["valid_time"].min() >= k.SHORT_HISTORY_CUT

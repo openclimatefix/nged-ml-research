@@ -24,13 +24,13 @@ from datetime import UTC, datetime
 
 import numpy as np
 import polars as pl
-from e00653_common import DAY, GRID_LENGTH, SCORED_FROM  # ty: ignore[unresolved-import]
-from e00653_inject import OFFSET_2019  # ty: ignore[unresolved-import]
-from e00680_run import CONFIGS, Rig, decode_variants, params653  # ty: ignore[unresolved-import]
-from e00692_common import OUT, render  # ty: ignore[unresolved-import]
+from e00653_common import DAY, GRID_LENGTH, SCORED_FROM  # ty: ignore[import-not-found]
+from e00653_inject import OFFSET_2019  # ty: ignore[import-not-found]
+from e00680_run import CONFIGS, Rig, decode_variants, params653  # ty: ignore[import-not-found]
+from e00692_common import OUT, render  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
-import e00660_generator as gen  # ty: ignore[unresolved-import]  # isort: skip
+import e00660_generator as gen  # ty: ignore[import-not-found]  # isort: skip
 
 warnings.filterwarnings("ignore")
 SEEDS = range(900, 940)

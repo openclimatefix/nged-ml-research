@@ -217,7 +217,7 @@ def key_row(*, entries: Sequence[tuple[str, str, str, bool]]) -> alt.LayerChart:
     points = [
         alt.Chart(data.filter(pl.col("filled") == is_filled))
         .mark_point(size=70, strokeWidth=2, filled=is_filled, opacity=1, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("x:Q", scale=None),
             y=alt.value(8),
             shape=alt.Shape("shape:N", scale=None),
@@ -237,7 +237,7 @@ def key_row(*, entries: Sequence[tuple[str, str, str, bool]]) -> alt.LayerChart:
             lineBreak="\n",
             aria=False,
         )
-        .encode(x=alt.X("x:Q", scale=None), y=alt.value(8), text="label:N")  # ty: ignore[unresolved-attribute]
+        .encode(x=alt.X("x:Q", scale=None), y=alt.value(8), text="label:N")  # ty: ignore[missing-attribute]
     )
     return alt.LayerChart(
         layer=[*points, text],
@@ -310,20 +310,20 @@ def dot_interval_panel(
         layers.append(
             alt.Chart(data)
             .mark_rule(color=rule_colour, strokeDash=dash, aria=False)
-            .encode(x=alt.X("x:Q", scale=scale, axis=x_axis))  # ty: ignore[unresolved-attribute]
+            .encode(x=alt.X("x:Q", scale=scale, axis=x_axis))  # ty: ignore[missing-attribute]
         )
         if label is None:
             continue
         layers.append(
             alt.Chart(data)
             .mark_text(align="left", baseline="bottom", dx=3, dy=-2, fontSize=10, color=ocf.BLACK_1)
-            .encode(x=alt.X("x:Q", scale=scale), y=alt.value(0), text="label:N")  # ty: ignore[unresolved-attribute]
+            .encode(x=alt.X("x:Q", scale=scale), y=alt.value(0), text="label:N")  # ty: ignore[missing-attribute]
         )
     intervals = rows.filter(pl.col("low").is_not_null())
     layers.append(
         alt.Chart(intervals)
         .mark_rule(strokeWidth=2.5, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=y, x=alt.X("low:Q", scale=scale, axis=x_axis), x2="high:Q", color=colour
         )
     )
@@ -333,7 +333,7 @@ def dot_interval_panel(
             layers.append(
                 alt.Chart(part)
                 .mark_point(size=90, strokeWidth=2, filled=not hollow, opacity=1, aria=False)
-                .encode(  # ty: ignore[unresolved-attribute]
+                .encode(  # ty: ignore[missing-attribute]
                     y=y,
                     x=alt.X("point:Q", scale=scale, axis=x_axis),
                     color=colour,
@@ -343,7 +343,7 @@ def dot_interval_panel(
     layers.append(
         alt.Chart(rows.with_columns(text_x=pl.lit(high)))
         .mark_text(align="left", dx=6, fontSize=11, color=ocf.BLACK_1, aria=False)
-        .encode(y=y, x=alt.X("text_x:Q", scale=scale, axis=x_axis), text="text:N")  # ty: ignore[unresolved-attribute]
+        .encode(y=y, x=alt.X("text_x:Q", scale=scale, axis=x_axis), text="text:N")  # ty: ignore[missing-attribute]
     )
     return alt.LayerChart(layer=layers, width=PLOT_WIDTH_PX, height=ROW_STEP_PX * rows.height)
 
@@ -372,9 +372,9 @@ def make_rows(
     return pl.DataFrame(
         {
             "label": list(labels),
-            "point": [e.point for e in estimates],  # ty: ignore[unresolved-attribute]
-            "low": [e.low for e in estimates],  # ty: ignore[unresolved-attribute]
-            "high": [e.high for e in estimates],  # ty: ignore[unresolved-attribute]
+            "point": [e.point for e in estimates],  # ty: ignore[missing-attribute, missing-union-attribute]
+            "low": [e.low for e in estimates],  # ty: ignore[missing-attribute, missing-union-attribute]
+            "high": [e.high for e in estimates],  # ty: ignore[missing-attribute, missing-union-attribute]
             "colour_key": list(colour_keys),
             "hollow": flags,
             "shape": ["triangle-up" if flag else "circle" for flag in flags],
@@ -489,7 +489,7 @@ def headline_figure(*, report: ReportText, text: FigureText) -> alt.VConcatChart
         re.search(
             r"threshold ([\d.]+) points",
             report.line(heading=p1_heading, prefix="- primary:"),
-        ).group(1)  # ty: ignore[unresolved-attribute]
+        ).group(1)  # ty: ignore[missing-attribute, missing-union-attribute]
     )
     b0_error = float(
         report.table(heading=STAGE_B_HEADING).filter(
@@ -550,7 +550,7 @@ def headline_figure(*, report: ReportText, text: FigureText) -> alt.VConcatChart
         re.search(
             r"lasts (\d+) days",
             report.line(heading="Constants the page quotes", prefix="- HYST"),
-        ).group(1)  # ty: ignore[unresolved-attribute]
+        ).group(1)  # ty: ignore[missing-attribute, missing-union-attribute]
     )
     title = (
         "No capacity estimate lowered day-ahead solar error detectably at 6 plants, and the "
@@ -643,7 +643,7 @@ def step_figure(*, root: Path, report: ReportText, text: FigureText) -> alt.VCon
     chart = (
         alt.Chart(long)
         .mark_line(strokeWidth=2, clip=True, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "day:Q",
                 title="Days since the step began",
@@ -891,7 +891,7 @@ def seasonal_figure(*, root: Path, text: FigureText) -> alt.VConcatChart:
     one_plant = (
         alt.Chart(table.with_columns(plant=pl.col("plant").cast(pl.String)))
         .mark_line(strokeWidth=1.5, opacity=0.6, color=ocf.DATA_BLUE_LIGHT, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=x,
             y=alt.Y(
                 "level_over_median:Q",
@@ -910,12 +910,12 @@ def seasonal_figure(*, root: Path, text: FigureText) -> alt.VConcatChart:
             point=alt.OverlayMarkDef(filled=True, size=60),
             aria=False,
         )
-        .encode(x=x, y="level:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y="level:Q")  # ty: ignore[missing-attribute]
     )
     one = (
         alt.Chart(pl.DataFrame({"y": [1.0]}))
         .mark_rule(color=ocf.BLACK_1, strokeDash=[4, 3], aria=False)
-        .encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+        .encode(y="y:Q")  # ty: ignore[missing-attribute]
     )
     panel = (one_plant + across + one).properties(width=CONTENT_WIDTH_PX - 90, height=210)
     title = "The Kalman filter's raw capacity level is lowest in December at every plant"
@@ -1023,8 +1023,8 @@ def low_months_figure(*, report: ReportText, text: FigureText) -> alt.VConcatCha
     hyst_line = report.line(
         heading="POST HOC: HYST, designed after the main results", prefix="- primary, row weighted"
     )
-    kf_low, kf_rest = (float(g) for g in re.search(pattern, kf_line).groups())  # ty: ignore[unresolved-attribute]
-    hyst_low, hyst_rest = (float(g) for g in re.search(pattern, hyst_line).groups())  # ty: ignore[unresolved-attribute]
+    kf_low, kf_rest = (float(g) for g in re.search(pattern, kf_line).groups())  # ty: ignore[missing-attribute, missing-union-attribute]
+    hyst_low, hyst_rest = (float(g) for g in re.search(pattern, hyst_line).groups())  # ty: ignore[missing-attribute, missing-union-attribute]
     labels = [
         "KF, the 3 low plant-months",
         "KF, every other row",
@@ -1108,7 +1108,7 @@ def control_figure(*, report: ReportText, text: FigureText) -> alt.VConcatChart:
         re.search(
             r": ([\d.]+)$",
             report.line(heading=heading, prefix="- recovery share"),
-        ).group(1)  # ty: ignore[unresolved-attribute]
+        ).group(1)  # ty: ignore[missing-attribute, missing-union-attribute]
     )
     steps = report.line(heading=heading, prefix="- control steps per plant")
     plant_months = sum(int(count) for count in re.findall(r"\d+", steps.split(":", 1)[1]))
@@ -1204,7 +1204,7 @@ def hyst_activity_figure(*, report: ReportText, text: FigureText) -> alt.VConcat
         heading="POST HOC: HYST, designed after the main results",
         prefix="- over all scored days",
     )
-    share_all = float(re.search(r"on ([\d.]+)% of plant-days", overall).group(1))  # ty: ignore[unresolved-attribute]
+    share_all = float(re.search(r"on ([\d.]+)% of plant-days", overall).group(1))  # ty: ignore[missing-attribute, missing-union-attribute]
     kept = table.select("label", "share", "month")
     gap = pl.DataFrame(
         {"label": ["Jan 2026 (no data)"], "share": [None], "month": ["2026-01"]},
@@ -1216,7 +1216,7 @@ def hyst_activity_figure(*, report: ReportText, text: FigureText) -> alt.VConcat
     bars = (
         alt.Chart(table)
         .mark_bar(color=ocf.DATA_PURPLE, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "label:N",
                 sort=order,
@@ -1234,7 +1234,7 @@ def hyst_activity_figure(*, report: ReportText, text: FigureText) -> alt.VConcat
     none = (
         alt.Chart(zeros)
         .mark_text(baseline="bottom", dy=-3, fontSize=11, color=ocf.BLACK_1, aria=False)
-        .encode(x=alt.X("label:N", sort=order), y=alt.value(190), text="note:N")  # ty: ignore[unresolved-attribute]
+        .encode(x=alt.X("label:N", sort=order), y=alt.value(190), text="note:N")  # ty: ignore[missing-attribute]
     )
     panel = (bars + none).properties(width=CONTENT_WIDTH_PX - 90, height=190)
     quiet_months = int((kept["share"] == 0).sum())
@@ -1295,7 +1295,7 @@ def explainability_figure(*, report: ReportText, text: FigureText) -> alt.VConca
     cells = (
         alt.Chart(long)
         .mark_rect(stroke=ocf.GREY_1, strokeWidth=2, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "criterion:N",
                 sort=list(criteria.values()),
@@ -1321,7 +1321,7 @@ def explainability_figure(*, report: ReportText, text: FigureText) -> alt.VConca
     words = (
         alt.Chart(long)
         .mark_text(fontSize=10, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("criterion:N", sort=list(criteria.values())),
             y=alt.Y("estimator:N", sort=order),
             text="grade:N",
@@ -1339,7 +1339,7 @@ def explainability_figure(*, report: ReportText, text: FigureText) -> alt.VConca
             )
         )
         .mark_text(align="left", fontSize=12, fontWeight="bold", color=ocf.BLACK_1, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("estimator:N", sort=order), text="score_text:N", x=alt.value(PLOT_WIDTH_PX + 8)
         )
     )
@@ -1353,7 +1353,7 @@ def explainability_figure(*, report: ReportText, text: FigureText) -> alt.VConca
             color=ocf.BLACK_1,
             aria=False,
         )
-        .encode(text="t:N", x=alt.value(PLOT_WIDTH_PX + 8), y=alt.value(-8))  # ty: ignore[unresolved-attribute]
+        .encode(text="t:N", x=alt.value(PLOT_WIDTH_PX + 8), y=alt.value(-8))  # ty: ignore[missing-attribute]
     )
     panel = (cells + words + scores + header).properties(
         width=PLOT_WIDTH_PX, height=ROW_STEP_PX * len(order)

@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any, Final
 
 import altair as alt
-import e00311_charts as base  # ty: ignore[unresolved-import]
+import e00311_charts as base  # ty: ignore[import-not-found]
 import e00333_common as own
 import plotting.ocf_theme as ocf
 import polars as pl

@@ -11,8 +11,8 @@ check is `Inputs.check_gate_state`.
 
 from typing import Final
 
-import e00582_arms as a  # ty: ignore[unresolved-import]
-import e00597_common as k597  # ty: ignore[unresolved-import]
+import e00582_arms as a  # ty: ignore[import-not-found]
+import e00597_common as k597  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

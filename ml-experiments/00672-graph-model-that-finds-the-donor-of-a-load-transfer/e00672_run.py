@@ -30,13 +30,13 @@ from typing import Final
 
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from e00653_common import DAY, GRID_LENGTH, SCORED_FROM
 from e00653_core import events_frame, match
 from e00658_data import World
 from e00658_decode import CHUNK, STRIDE, DecodeCosts, decode_net
-from e00660_ev34_detector import truths  # ty: ignore[unresolved-import]
-from e00670_run import (  # ty: ignore[unresolved-import]
+from e00660_ev34_detector import truths  # ty: ignore[import-not-found]
+from e00670_run import (  # ty: ignore[import-not-found]
     CELLS,
     event_free,
     events_table,

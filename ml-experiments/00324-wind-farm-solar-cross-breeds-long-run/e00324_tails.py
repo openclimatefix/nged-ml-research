@@ -11,7 +11,7 @@ pinball loss at those four levels in points of capacity.
 import json
 from typing import Final
 
-import e00303_score as s303  # ty: ignore[unresolved-import]
+import e00303_score as s303  # ty: ignore[import-not-found]
 import e00324_common as common
 import numpy as np
 

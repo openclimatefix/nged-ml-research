@@ -16,8 +16,8 @@ import argparse
 from pathlib import Path
 from typing import Final
 
-import e00404_fit as fit  # ty: ignore[unresolved-import]
-import e00460_models as net_mod  # ty: ignore[unresolved-import]
+import e00404_fit as fit  # ty: ignore[import-not-found]
+import e00460_models as net_mod  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 ARM: Final[str] = "S1d"

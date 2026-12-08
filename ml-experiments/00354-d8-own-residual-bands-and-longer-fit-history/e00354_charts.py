@@ -62,11 +62,11 @@ def forest(
         y=alt.Y("label:N", sort=order, title=None, axis=alt.Axis(labelLimit=400)),
         color=alt.Color("group:N", scale=alt.Scale(domain=groups, range=[palette[g] for g in groups]), legend=alt.Legend(title=None, orient="top")),
     )  # fmt: skip
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#333333").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#333333").encode(x="x:Q")  # ty: ignore[missing-attribute]
     chart = (
         zero
-        + base.mark_rule(strokeWidth=2).encode(x=alt.X("low:Q", title=x_title), x2="high:Q")  # ty: ignore[unresolved-attribute]
-        + base.mark_point(filled=True, size=45).encode(x="estimate:Q")  # ty: ignore[unresolved-attribute]
+        + base.mark_rule(strokeWidth=2).encode(x=alt.X("low:Q", title=x_title), x2="high:Q")  # ty: ignore[missing-attribute]
+        + base.mark_point(filled=True, size=45).encode(x="estimate:Q")  # ty: ignore[missing-attribute]
     ).properties(width=WIDTH, height=height, title=_title(title, subtitle))
     _save(chart, name=name)
 
@@ -131,7 +131,7 @@ def figure_2(*, bands: dict, fits: dict) -> None:
         for m in sorted(d8)
     ]
     chart = (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X("month:N", title="Month of the valid time", axis=alt.Axis(labelAngle=-45)),
@@ -196,16 +196,16 @@ def figure_4(*, bands: dict) -> None:
         ),
     )
     band = (
-        alt.Chart(pl.DataFrame({"low": [0.85], "high": [0.95]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"low": [0.85], "high": [0.95]}))  # ty: ignore[missing-attribute]
         .mark_rect(opacity=0.12, color=ocf.DATA_GREEN)
         .encode(y="low:Q", y2="high:Q")
     )
     nominal = (
-        alt.Chart(pl.DataFrame({"y": [0.9]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [0.9]}))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 3], color="#333333")
         .encode(y="y:Q")
     )
-    lines = base.mark_line(point=True).encode(  # ty: ignore[unresolved-attribute]
+    lines = base.mark_line(point=True).encode(  # ty: ignore[missing-attribute]
         color=alt.Color(
             "arm:N",
             scale=alt.Scale(domain=list(series), range=[v[1] for v in series.values()]),

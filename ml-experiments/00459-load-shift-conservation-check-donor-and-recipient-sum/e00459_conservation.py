@@ -19,8 +19,8 @@ import re
 from pathlib import Path
 from typing import Final
 
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00391_neighbours as neighbours  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00391_neighbours as neighbours  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.power import scan_power
@@ -79,7 +79,7 @@ class Grid:
             .select("time_series_id", "time", "power")
             .collect()
         )
-        self.t0 = power["time"].min().replace(minute=0, second=0, microsecond=0)  # ty: ignore[unresolved-attribute]  # ty: ignore[missing-argument, no-matching-overload, unknown-argument]
+        self.t0 = power["time"].min().replace(minute=0, second=0, microsecond=0)  # ty: ignore[missing-attribute]  # ty: ignore[missing-argument, no-matching-overload, unknown-argument, missing-union-attribute]
         t_max = power["time"].max()
         self.n = int((t_max - self.t0).total_seconds() // 1800) + 1  # ty: ignore[unsupported-operator]
         self.x = np.full((self.n, len(self.labels)), np.nan)

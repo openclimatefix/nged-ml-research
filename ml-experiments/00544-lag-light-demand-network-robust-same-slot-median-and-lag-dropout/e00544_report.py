@@ -10,10 +10,10 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00407_score as s407  # ty: ignore[unresolved-import]
-import e00425_prep as prep425  # ty: ignore[unresolved-import]
-import e00470_build as build470  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00407_score as s407  # ty: ignore[import-not-found]
+import e00425_prep as prep425  # ty: ignore[import-not-found]
+import e00470_build as build470  # ty: ignore[import-not-found]
 import polars as pl
 from plotting import ocf_theme as theme
 
@@ -57,7 +57,7 @@ def figures() -> None:
         panels.append(
             alt.Chart(part)
             .mark_line(point=True)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("band:N", sort=BANDS, title="Lead time"),
                 y=alt.Y("d:Q", title="CRPS minus L-1d (points of capacity)"),
                 color=alt.Color(
@@ -75,7 +75,7 @@ def figures() -> None:
         )
     ).save(DOCS_DIR / "figure_1_crps_vs_l1d.svg")
     leak = pl.read_csv(SCORES / "stress_leak_by_age.csv").to_pandas()
-    alt.Chart(leak).mark_line(point=True).encode(  # ty: ignore[unresolved-attribute]
+    alt.Chart(leak).mark_line(point=True).encode(  # ty: ignore[missing-attribute]
         x=alt.X("block_age_days:O", title="Age of the injected shift (days before the refit)"),
         y=alt.Y("leak:Q", title="Leak (points of capacity)"),
         color=alt.Color(
@@ -133,24 +133,24 @@ def examples() -> None:
             scale=alt.Scale(domain=list(window), nice=False),
         )
         main = one["R-DROP"].filter(pl.col("day").is_between(*window)).to_pandas()
-        band = alt.Chart(main).encode(x=x)  # ty: ignore[unresolved-attribute]
+        band = alt.Chart(main).encode(x=x)  # ty: ignore[missing-attribute]
         layers = [
-            band.mark_area(opacity=0.2, color=EX_COLOURS["R-DROP"]).encode(  # ty: ignore[unresolved-attribute]
+            band.mark_area(opacity=0.2, color=EX_COLOURS["R-DROP"]).encode(  # ty: ignore[missing-attribute]
                 y=alt.Y("q05:Q", title="Power (MVA)", scale=alt.Scale(zero=False)), y2="q95:Q"
-            ),  # ty: ignore[unresolved-attribute]
-            band.mark_area(opacity=0.35, color=EX_COLOURS["R-DROP"]).encode(y="q25:Q", y2="q75:Q"),  # ty: ignore[unresolved-attribute]
+            ),  # ty: ignore[missing-attribute]
+            band.mark_area(opacity=0.35, color=EX_COLOURS["R-DROP"]).encode(y="q25:Q", y2="q75:Q"),  # ty: ignore[missing-attribute]
         ]
         for arm, f in one.items():
             layers.append(
-                alt.Chart(f.filter(pl.col("day").is_between(*window)).to_pandas())  # ty: ignore[unresolved-attribute]
+                alt.Chart(f.filter(pl.col("day").is_between(*window)).to_pandas())  # ty: ignore[missing-attribute]
                 .mark_line(color=EX_COLOURS[arm], strokeWidth=2)
                 .encode(x=x, y="q50:Q")
-            )  # ty: ignore[unresolved-attribute]
+            )  # ty: ignore[missing-attribute]
         layers.append(
-            alt.Chart(actual.filter(pl.col("day").is_between(*window)).to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(actual.filter(pl.col("day").is_between(*window)).to_pandas())  # ty: ignore[missing-attribute]
             .mark_line(color="black", strokeWidth=1.5, strokeDash=[4, 3])
             .encode(x=x, y="actual:Q")
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         alt.layer(*layers).properties(width=420, height=200, title=alt.TitleParams([f"{label} (MVA-only Primary), {horizon} forecast made on {EXAMPLE_ORIGIN}, widened 1.15.", "Bands: R-DROP 50% and 90%. Medians: R-DROP blue, R-MED orange, L-1d green. Dashed: actual."], anchor="start")).save(DOCS_DIR / f"figure_3_example_{label}_{horizon.replace('-', '_').replace(' ', '_')}.svg")  # fmt: skip
 
 

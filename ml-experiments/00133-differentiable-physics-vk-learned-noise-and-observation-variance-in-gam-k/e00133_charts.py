@@ -71,7 +71,7 @@ def _save(chart: alt.TopLevelMixin, *, name: str) -> None:
 
 def _zero_rule() -> alt.Chart:
     return (
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=GREY, strokeDash=[4, 3])
         .encode(x="x:Q")
     )
@@ -116,8 +116,8 @@ def figure_headline(*, data: dict) -> alt.TopLevelMixin:
             ),
         ),
     )
-    rule = base.mark_rule(strokeWidth=2).encode(x="low:Q", x2="high:Q")  # ty: ignore[unresolved-attribute]
-    dot = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+    rule = base.mark_rule(strokeWidth=2).encode(x="low:Q", x2="high:Q")  # ty: ignore[missing-attribute]
+    dot = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "estimate:Q",
             title=(
@@ -157,7 +157,7 @@ def figure_by_lead(*, data: dict) -> alt.TopLevelMixin:
     table = pl.DataFrame(rows)
     domain = [ARM_LABELS[a] for a in ARM_LABELS if a != "fix"]
     chart = (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_line(point=True, strokeWidth=2)
         .encode(
             x=alt.X(
@@ -196,7 +196,7 @@ def figure_by_lead(*, data: dict) -> alt.TopLevelMixin:
         )
     )
     zero = (
-        alt.Chart(pl.DataFrame({"y": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=GREY, strokeDash=[4, 3])
         .encode(y="y:Q")
     )
@@ -214,7 +214,7 @@ def figure_sites(*, data: dict) -> alt.TopLevelMixin:
         rows.extend({"site": site, "period": label, "difference": v} for site, v in gains.items())
     table = pl.DataFrame(rows)
     base = (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=70)
         .encode(
             x=alt.X(
@@ -260,7 +260,7 @@ def figure_coverage(*, data: dict) -> alt.TopLevelMixin:
     order = [ARM_LABELS[a] for a in ARM_LABELS]
     colours = [ARM_COLOURS[a] for a in ARM_LABELS]
     dots = (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=80)
         .encode(
             x=alt.X(
@@ -273,7 +273,7 @@ def figure_coverage(*, data: dict) -> alt.TopLevelMixin:
         )
     )
     nominal = (
-        alt.Chart(pl.DataFrame({"x": [0.95]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.95]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=GREY, strokeDash=[4, 3])
         .encode(x=alt.X("x:Q", scale=alt.Scale(domain=[0.8, 1.0])))
     )
@@ -316,7 +316,7 @@ def figure_values(*, data: dict) -> alt.TopLevelMixin:
     table = pl.DataFrame(rows)
     domain = [ARM_LABELS[a] for a in ("fix", "grid", "pool")]
     points = (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=70)
         .encode(
             x=alt.X(
@@ -342,7 +342,7 @@ def figure_values(*, data: dict) -> alt.TopLevelMixin:
         )
     )
     edge = (
-        alt.Chart(pl.DataFrame({"y": [float(np.exp(-0.5))]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [float(np.exp(-0.5))]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=GREY, strokeDash=[4, 3])
         .encode(y="y:Q")
     )

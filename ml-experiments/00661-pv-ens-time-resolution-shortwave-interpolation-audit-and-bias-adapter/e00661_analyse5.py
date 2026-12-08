@@ -13,8 +13,8 @@ import argparse
 import json
 from typing import Final
 
-import e00639_analyse as a639  # ty: ignore[unresolved-import]
-import e00639_common as k  # ty: ignore[unresolved-import]
+import e00639_analyse as a639  # ty: ignore[import-not-found]
+import e00639_common as k  # ty: ignore[import-not-found]
 import e00661_degrade as g
 import e00661_fit5 as f5
 import numpy as np

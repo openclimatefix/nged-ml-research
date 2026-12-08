@@ -26,15 +26,15 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00397_fit as base_fit  # ty: ignore[unresolved-import]
-import e00397_models as base_models  # ty: ignore[unresolved-import]
-import e00397_prep as base  # ty: ignore[unresolved-import]
-import e00413_models as models  # ty: ignore[unresolved-import]
-import e00413_prep as prep  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00397_fit as base_fit  # ty: ignore[import-not-found]
+import e00397_models as base_models  # ty: ignore[import-not-found]
+import e00397_prep as base  # ty: ignore[import-not-found]
+import e00413_models as models  # ty: ignore[import-not-found]
+import e00413_prep as prep  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 FOLD_MONTH: Final[str] = "2026-01"

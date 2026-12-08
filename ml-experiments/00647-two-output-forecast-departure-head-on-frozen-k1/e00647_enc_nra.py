@@ -20,12 +20,12 @@ Usage: python e00647_enc_nra.py MONTH VARIANT
 import os
 import sys
 
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00510_common as c510  # ty: ignore[unresolved-import]
-import e00581_bank as bank  # ty: ignore[unresolved-import]
-import e00647_common as c647  # ty: ignore[unresolved-import]
-import e00647_data as dat  # ty: ignore[unresolved-import]
-import e00647_fit as fit  # ty: ignore[unresolved-import]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00510_common as c510  # ty: ignore[import-not-found]
+import e00581_bank as bank  # ty: ignore[import-not-found]
+import e00647_common as c647  # ty: ignore[import-not-found]
+import e00647_data as dat  # ty: ignore[import-not-found]
+import e00647_fit as fit  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

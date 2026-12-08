@@ -24,12 +24,12 @@ import json
 import math
 from typing import Final
 
-import e00454_build as b454  # ty: ignore[unresolved-import]
-import e00521_refs as r521  # ty: ignore[unresolved-import]
-import e00521_stats as s521  # ty: ignore[unresolved-import]
+import e00454_build as b454  # ty: ignore[import-not-found]
+import e00521_refs as r521  # ty: ignore[import-not-found]
+import e00521_stats as s521  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 DATA: Final = (

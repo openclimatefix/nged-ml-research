@@ -321,13 +321,13 @@ def figure_real(*, wide: pl.DataFrame) -> alt.TopLevelMixin:
             legend=alt.Legend(title=None, orient="top", columns=1),
         ),
     )
-    points = base.mark_point(filled=True, size=70).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=70).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("value:Q", title="Capacity of unmetered solar (MW AC)")
     )
     ranges = (
         alt.Chart(year.filter(pl.col("published_low_mw").is_not_null()))
         .mark_rule(color="#b0b0b0", strokeWidth=6, opacity=0.5)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("site:N", sort=sites), y="published_low_mw:Q", y2="published_high_mw:Q"
         )
     )
@@ -389,11 +389,11 @@ def figure_pooled(*, long: pl.DataFrame) -> alt.TopLevelMixin:
             legend=alt.Legend(title=None, orient="top", columns=1, labelLimit=500),
         ),
     )
-    bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("lo:Q", scale=scale, title="Recovery (share of injected output; 1 is best)"),
         y2="hi:Q",
     )
-    points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("value:Q", scale=scale)
     )
     return (
@@ -429,7 +429,7 @@ def figure_arm4(*, long: pl.DataFrame) -> alt.TopLevelMixin:
     band = (
         alt.Chart(pl.DataFrame({"low": [BAND_LOW], "high": [BAND_HIGH]}))
         .mark_rect(color="#d9d9d9", opacity=0.5)
-        .encode(y="low:Q", y2="high:Q")  # ty: ignore[unresolved-attribute]
+        .encode(y="low:Q", y2="high:Q")  # ty: ignore[missing-attribute]
     )
     base = alt.Chart(data).encode(
         x=alt.X("site:N", sort=sites, title=None, axis=alt.Axis(labelAngle=0)),
@@ -441,10 +441,10 @@ def figure_arm4(*, long: pl.DataFrame) -> alt.TopLevelMixin:
         xOffset=alt.XOffset("unit:N", sort=list(UNITS.values())),
     )
     scale = alt.Scale(domain=[0.6, 1.2])
-    rules = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    rules = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("lo:Q", scale=scale, title="Recovery (1 is best)"), y2="hi:Q"
     )
-    points = base.mark_point(filled=True, size=45).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=45).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("value:Q", scale=scale)
     )
     return alt.layer(band, rules, points).properties(
@@ -467,7 +467,7 @@ def figure_distance(*, pairs: pl.DataFrame) -> alt.TopLevelMixin:
     points = (
         alt.Chart(pairs.select("site", "pair_km", "sunshine"))
         .mark_point(filled=True, size=50, color=ocf.DATA_BLUE, opacity=0.8, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "pair_km:Q",
                 title="Distance between the injected farm and the reference farm (km)",
@@ -479,7 +479,7 @@ def figure_distance(*, pairs: pl.DataFrame) -> alt.TopLevelMixin:
     rules = (
         alt.Chart(pl.DataFrame({"y": [0.0, SUNSHINE_LIMIT]}))
         .mark_rule(color="#808080", strokeDash=[4, 3])
-        .encode(y=alt.Y("y:Q", scale=scale))  # ty: ignore[unresolved-attribute]
+        .encode(y=alt.Y("y:Q", scale=scale))  # ty: ignore[missing-attribute]
     )
     return alt.layer(rules, points).properties(
         width=WIDTH,

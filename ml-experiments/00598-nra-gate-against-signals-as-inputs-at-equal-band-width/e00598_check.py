@@ -14,11 +14,11 @@ Usage: python e00598_check.py [STEP2_FILE]
 import sys
 from pathlib import Path
 
-import e00591_model as aux  # ty: ignore[unresolved-import]
-import e00598_model as model  # ty: ignore[unresolved-import]
-import e00598_signals as sig  # ty: ignore[unresolved-import]
+import e00591_model as aux  # ty: ignore[import-not-found]
+import e00598_model as model  # ty: ignore[import-not-found]
+import e00598_signals as sig  # ty: ignore[import-not-found]
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 STEP2 = (

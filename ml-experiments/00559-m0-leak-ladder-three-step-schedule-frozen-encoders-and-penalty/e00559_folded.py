@@ -14,8 +14,8 @@ so a row's loss and quantiles depend on its Primary's group.
 import math
 from typing import Final
 
-import e00397_models as base  # ty: ignore[unresolved-import]
-import torch  # ty: ignore[unresolved-import]
+import e00397_models as base  # ty: ignore[import-not-found]
+import torch  # ty: ignore[import-not-found]
 
 LOG_SQRT_2PI: Final[float] = 0.5 * math.log(2 * math.pi)
 

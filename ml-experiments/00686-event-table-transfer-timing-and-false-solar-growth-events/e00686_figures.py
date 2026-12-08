@@ -20,13 +20,13 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import polars as pl
-from e00653_common import DAY, GRID_LENGTH, GRID_START, SCORED_FROM  # ty: ignore[unresolved-import]
-from e00653_core import decode_world  # ty: ignore[unresolved-import]
-from e00653_inject import GenParams, inject  # ty: ignore[unresolved-import]
-from e00653_run import load_params, setup  # ty: ignore[unresolved-import]
-from e00653_slow import to_half_hours  # ty: ignore[unresolved-import]
-from e00686_classes import CLASSES, WORK  # ty: ignore[unresolved-import]
-from e00686_false_events import ARM, MIDDAY, seed_of  # ty: ignore[unresolved-import]
+from e00653_common import DAY, GRID_LENGTH, GRID_START, SCORED_FROM  # ty: ignore[import-not-found]
+from e00653_core import decode_world  # ty: ignore[import-not-found]
+from e00653_inject import GenParams, inject  # ty: ignore[import-not-found]
+from e00653_run import load_params, setup  # ty: ignore[import-not-found]
+from e00653_slow import to_half_hours  # ty: ignore[import-not-found]
+from e00686_classes import CLASSES, WORK  # ty: ignore[import-not-found]
+from e00686_false_events import ARM, MIDDAY, seed_of  # ty: ignore[import-not-found]
 
 OUT: Final[Path] = (
     Path(__file__).parents[2]
@@ -262,7 +262,7 @@ def fig_injected() -> None:
 
 def fig_real_edge() -> None:
     """Residual of both Primaries around the D5/D16 onset, with the fitted and labelled onsets."""
-    import e00660_data as data  # ty: ignore[unresolved-import]
+    import e00660_data as data  # ty: ignore[import-not-found]
 
     real = next(
         x

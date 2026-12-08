@@ -10,10 +10,10 @@ Run every script with the folders of experiments 184, 202, 317, 319, 320, and 32
 from pathlib import Path
 from typing import Final
 
-import e00317_score as s317  # ty: ignore[unresolved-import]
-import e00319_arms as a319  # ty: ignore[unresolved-import]
-import e00319_common as c319  # ty: ignore[unresolved-import]
-import e00322_common as c322  # ty: ignore[unresolved-import]
+import e00317_score as s317  # ty: ignore[import-not-found]
+import e00319_arms as a319  # ty: ignore[import-not-found]
+import e00319_common as c319  # ty: ignore[import-not-found]
+import e00322_common as c322  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.baselines import haurwitz_w_m2
@@ -60,7 +60,7 @@ def load_default3(*, period: str) -> tuple[pl.DataFrame, np.ndarray]:
 
 def forecast_clear_sky_index(*, frame: pl.DataFrame) -> np.ndarray:
     """Return the ensemble-mean shortwave over the Haurwitz clear-sky value, NaN at night."""
-    import e00184_common as c184  # ty: ignore[unresolved-import]
+    import e00184_common as c184  # ty: ignore[import-not-found]
 
     cache = c184.load_cache()
     out = np.full(frame.height, np.nan)

@@ -86,18 +86,18 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
-import e00397_models as base  # ty: ignore[unresolved-import]
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00422_prep as prep422  # ty: ignore[unresolved-import]
-import e00428_data as data  # ty: ignore[unresolved-import]
-import e00428_fit as fit  # ty: ignore[unresolved-import]
-import e00428_predict as pr  # ty: ignore[unresolved-import]
-import e00428_windows as win  # ty: ignore[unresolved-import]
-import e00446_models as models  # ty: ignore[unresolved-import]
-import e00446_worlds as worlds  # ty: ignore[unresolved-import]
+import e00397_models as base  # ty: ignore[import-not-found]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00422_prep as prep422  # ty: ignore[import-not-found]
+import e00428_data as data  # ty: ignore[import-not-found]
+import e00428_fit as fit  # ty: ignore[import-not-found]
+import e00428_predict as pr  # ty: ignore[import-not-found]
+import e00428_windows as win  # ty: ignore[import-not-found]
+import e00446_models as models  # ty: ignore[import-not-found]
+import e00446_worlds as worlds  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.eval_protocol.slices import MVA_ONLY_LABELS
 
 WORK_DIR: Final[Path] = worlds.WORK_DIR
@@ -241,7 +241,7 @@ def install() -> None:
             components=fit.SETTING.components, dropout=fit.SETTING.dropout,
         )  # fmt: skip
 
-    make_model._installed_446 = True  # ty: ignore[unresolved-attribute]
+    make_model._installed_446 = True  # ty: ignore[missing-attribute]
     fit.make_model = make_model  # ty: ignore[invalid-assignment]
 
 
@@ -261,7 +261,7 @@ def base_model_dir(*, base_name: str, month: str, seed: int) -> Path:
     The Brief B arms are in this experiment's folder; S1 is in experiment 428's (seeds 0 to 2) or
     experiment 439's (seeds 3 to 5).
     """
-    import e00439_run as run439  # ty: ignore[unresolved-import]
+    import e00439_run as run439  # ty: ignore[import-not-found]
 
     for root in (REAL_MODELS_DIR, data.WORK_DIR / "models", run439.WORK_DIR / "models"):
         folder = root / base_name / month / f"s{seed}"
@@ -503,7 +503,7 @@ def train(
             x, primary, _ = inputs.assemble(arm=arm, raw=raw)
             z = inputs.target_z(rows=b, world=world)
             if spec.scale:
-                out, factor = model.forward_parts(x, primary)  # ty: ignore[call-non-callable]
+                out, factor = model.forward_parts(x, primary)  # ty: ignore[not-callable]
             else:
                 out, factor = model(x, primary), None
             cold = None if inputs.cold is None else inputs.cold[b]

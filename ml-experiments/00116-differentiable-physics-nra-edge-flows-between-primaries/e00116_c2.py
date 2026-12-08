@@ -47,7 +47,7 @@ PREVIOUS: Final[dict[str, str]] = {"replicate": "tuning", "scored": "replicate"}
 
 def stored_arm(*, arm: str, cut_name: str) -> gam.ArmType:
     """Return the arm whose stored fit exists at a cut: A4 is A0 at the tuning cut."""
-    return "a0" if arm == "a4" and cut_name == "tuning" else arm  # ty: ignore[invalid-return-type]
+    return "a0" if arm == "a4" and cut_name == "tuning" else arm  # ty: ignore[invalid-explicit-return]
 
 
 def read_fit(*, arm: str, site: str, cut_name: str) -> pl.DataFrame | None:

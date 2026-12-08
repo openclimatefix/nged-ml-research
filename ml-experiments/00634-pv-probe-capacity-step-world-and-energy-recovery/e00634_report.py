@@ -73,14 +73,14 @@ def line_panel(
     x = alt.X("cutoff_label:N", sort=ORDER, title=None, axis=alt.Axis(labelAngle=0))
     base = alt.Chart(d).encode(x=x, color=colour)
     layers = [
-        base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule().encode(  # ty: ignore[missing-attribute]
             y=alt.Y("lo:Q", scale=alt.Scale(domain=domain), title=y_title), y2="hi:Q"
-        ),  # ty: ignore[unresolved-attribute]
-        base.mark_line(point=alt.OverlayMarkDef(filled=True, size=70)).encode(y="med:Q"),  # ty: ignore[unresolved-attribute]
+        ),  # ty: ignore[missing-attribute]
+        base.mark_line(point=alt.OverlayMarkDef(filled=True, size=70)).encode(y="med:Q"),  # ty: ignore[missing-attribute]
     ]
     if rule is not None:
         layers.append(
-            alt.Chart(pl.DataFrame({"y": [rule, -rule] if symmetric else [rule]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"y": [rule, -rule] if symmetric else [rule]}))  # ty: ignore[missing-attribute]
             .mark_rule(color="#444444", strokeDash=[5, 3], strokeWidth=1.5)
             .encode(y=alt.Y("y:Q", scale=alt.Scale(domain=domain)))
         )
@@ -93,9 +93,9 @@ def line_panel(
                 strokeDash=[2, 2],
                 point=alt.OverlayMarkDef(color=theme.BRAND_ORANGE, shape="diamond", size=60),
             )
-            .encode(x=x, y=alt.Y("share:Q", scale=alt.Scale(domain=domain)))  # ty: ignore[unresolved-attribute]
+            .encode(x=x, y=alt.Y("share:Q", scale=alt.Scale(domain=domain)))  # ty: ignore[missing-attribute]
         )
-    return alt.layer(*layers).properties(  # ty: ignore[invalid-return-type]
+    return alt.layer(*layers).properties(  # ty: ignore[invalid-explicit-return]
         width=W, height=150, title=alt.TitleParams(title, anchor="start", fontSize=12)
     )
 
@@ -212,15 +212,15 @@ def fig_energy(rec: pl.DataFrame) -> None:
             ),
         ),
     )
-    dots = base.mark_point(filled=True, size=70).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=70).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "v:Q",
             scale=alt.Scale(domain=[0.5, 1.1]),
             title="Share of the injected real farm that the probe reads",
         )
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     ref = (
-        alt.Chart(pl.DataFrame({"x": [1.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [1.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="#444444", strokeDash=[4, 3])
         .encode(x=alt.X("x:Q", scale=alt.Scale(domain=[0.5, 1.1])))
     )

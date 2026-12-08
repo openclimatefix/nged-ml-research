@@ -47,7 +47,7 @@ def split_chart() -> alt.TopLevelMixin:
         y=alt.Y("part:N", sort=order, title=None),
         color=alt.Color("part:N", scale=alt.Scale(domain=order, range=colours), legend=None),
     )
-    bars = base.mark_bar(size=26).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_bar(size=26).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "share:Q",
             title="Share of the unlabelled days' excess loss",
@@ -55,7 +55,7 @@ def split_chart() -> alt.TopLevelMixin:
             scale=alt.Scale(domain=[0, 0.7]),
         )
     )
-    rule = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    rule = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         x="low:Q", x2="high:Q", color=alt.value("#111111")
     )
     return (bars + rule).properties(
@@ -86,12 +86,12 @@ def day_chart() -> alt.TopLevelMixin:
     y = alt.Y("day:N", sort=order, title=None, axis=alt.Axis(labelFontSize=9))
     x = alt.X("excess_ens:Q", title="Excess loss (points of capacity; smaller is better)")
     link = (
-        alt.Chart(days)  # ty: ignore[unresolved-attribute]
+        alt.Chart(days)  # ty: ignore[missing-attribute]
         .mark_rule(color=GREY)
         .encode(y=y, x=x, x2="excess_era5:Q")
     )
     ens = (
-        alt.Chart(days)  # ty: ignore[unresolved-attribute]
+        alt.Chart(days)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=45, shape="circle")
         .encode(
             y=y,
@@ -104,14 +104,14 @@ def day_chart() -> alt.TopLevelMixin:
         )
     )
     era5 = (
-        alt.Chart(days)  # ty: ignore[unresolved-attribute]
+        alt.Chart(days)  # ty: ignore[missing-attribute]
         .mark_point(shape="diamond", size=45, color="#333333", filled=False)
         .encode(y=y, x="excess_era5:Q")
     )
     zero = (
         alt.Chart(pl.DataFrame({"x": [0.0]}))
         .mark_rule(color=GREY, strokeDash=[3, 3])
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     return (zero + link + ens + era5).properties(
         width=WIDTH,
@@ -137,7 +137,7 @@ def chance_chart() -> alt.TopLevelMixin:
         ]
     )
     hist = (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_bar(color=ocf.DATA_SKY)
         .encode(
             x=alt.X(
@@ -150,7 +150,7 @@ def chance_chart() -> alt.TopLevelMixin:
         )
     )
     rule = (
-        alt.Chart(pl.DataFrame({"observed": [observed]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"observed": [observed]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=ocf.BRAND_ORANGE, strokeWidth=3)
         .encode(x="observed:Q")
     )

@@ -278,7 +278,7 @@ def _download(chunk: Eac4Chunk, destination: Path) -> None:
 
     The remote job is deleted if the wait is interrupted or fails; see `retrieve_with_cleanup`.
     """
-    from ecmwf.datastores import Client  # ty: ignore[unresolved-import]  # `--with cdsapi` only
+    from ecmwf.datastores import Client  # ty: ignore[import-not-found]  # `--with cdsapi` only
 
     retrieve_with_cleanup(
         client=Client(url=ADS_URL, key=_api_key(), progress=False),

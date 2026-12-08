@@ -20,7 +20,7 @@ import altair as alt
 import numpy as np
 import plotting.ocf_theme as ocf
 import polars as pl
-from e00697_analysis import (  # ty: ignore[unresolved-import]
+from e00697_analysis import (  # ty: ignore[import-not-found]
     HEATMAP_MIN_DAYS,
     add_price_thirds,
     bin_shares,
@@ -33,7 +33,7 @@ from e00697_analysis import (  # ty: ignore[unresolved-import]
     usable,
     with_state,
 )
-from e00697_common import (  # ty: ignore[unresolved-import]
+from e00697_common import (  # ty: ignore[import-not-found]
     DOCS_DIR,
     EVENING_FIRST,
     EVENING_LAST,
@@ -42,8 +42,8 @@ from e00697_common import (  # ty: ignore[unresolved-import]
     hazard_columns,
     pooled_hazard,
 )
-from e00697_frame import load_frame  # ty: ignore[unresolved-import]
-from engine_figure_guard import save_chart  # ty: ignore[unresolved-import]
+from e00697_frame import load_frame  # ty: ignore[import-not-found]
+from engine_figure_guard import save_chart  # ty: ignore[import-not-found]
 
 WIDTH: Final[int] = 680
 """`CONTENT_WIDTH_PX` of the docs pages."""
@@ -99,7 +99,7 @@ def save(*, chart: alt.TopLevelMixin, name: str) -> None:
     years = YEAR_PATTERN.findall(" ".join(TEXT_NODE.findall(path.read_text())))
     if years:
         raise SystemExit(f"{path.name} holds a four-digit year, so a date may have leaked")
-    width = int(re.search(r'width="(\d+)', path.read_text()).group(1))  # ty: ignore[unresolved-attribute]
+    width = int(re.search(r'width="(\d+)', path.read_text()).group(1))  # ty: ignore[missing-attribute, missing-union-attribute]
     print(f"wrote {path.name} ({width} px wide)", flush=True)
 
 
@@ -115,7 +115,7 @@ def heat_chart(
         ),
     )
     return (
-        alt.Chart(frame, title=title)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame, title=title)  # ty: ignore[missing-attribute]
         .mark_rect(aria=False)
         .encode(
             x=alt.X("start:Q", axis=hour_axis(), scale=alt.Scale(domain=[0, 24], nice=False)),
@@ -173,7 +173,7 @@ def figure_1(*, frames: dict[str, pl.DataFrame]) -> None:
         ]
     )
     lines = (
-        alt.Chart(profile, title="Gas A running share")  # ty: ignore[unresolved-attribute]
+        alt.Chart(profile, title="Gas A running share")  # ty: ignore[missing-attribute]
         .mark_line(aria=False, interpolate="step-after")
         .encode(
             x=alt.X("start:Q", axis=hour_axis(), scale=alt.Scale(domain=[0, 24], nice=False)),
@@ -195,7 +195,7 @@ def figure_1(*, frames: dict[str, pl.DataFrame]) -> None:
         alt.hconcat(*controls),
         lines,
     ).resolve_scale(color="shared")
-    save(chart=chart, name="f1_calendar_heat_map")
+    save(chart=chart, name="f1_calendar_heat_map")  # ty: ignore[invalid-argument-type]
 
 
 def profile_of(*, view: pl.DataFrame, name: str) -> pl.DataFrame:
@@ -265,7 +265,7 @@ def figure_2(*, frames: dict[str, pl.DataFrame]) -> None:
         ("hazard", "Share ending at n"),
     ):
         panels.append(
-            alt.Chart(data)  # ty: ignore[unresolved-attribute]
+            alt.Chart(data)  # ty: ignore[missing-attribute]
             .mark_line(aria=False, interpolate="step-after")
             .encode(
                 x=alt.X(
@@ -282,7 +282,7 @@ def figure_2(*, frames: dict[str, pl.DataFrame]) -> None:
             .properties(width=150, height=150)
             .facet(row=alt.Row("kind:N", title=None))
         )
-    save(chart=alt.hconcat(*panels).resolve_scale(color="shared"), name="f2_dwell")
+    save(chart=alt.hconcat(*panels).resolve_scale(color="shared"), name="f2_dwell")  # ty: ignore[invalid-argument-type]
 
 
 def price_rows(*, view: pl.DataFrame, name: str) -> list[dict]:
@@ -344,7 +344,7 @@ def figure_3(*, frames: dict[str, pl.DataFrame]) -> None:
     data = pl.DataFrame([r for name, view, _, _ in sets for r in price_rows(view=view, name=name)])
     names = [n for n, _, _, _ in sets]
     chart = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_line(aria=False, point=alt.OverlayMarkDef(aria=False, filled=True, size=40))
         .encode(
             x=alt.X("bin:O", title="Price bin (1 cheapest)", axis=alt.Axis(labelAngle=0)),
@@ -385,7 +385,7 @@ def figure_4(*, frames: dict[str, pl.DataFrame]) -> None:
         }
     )
     ramp_chart = (
-        alt.Chart(ramp, title="Output as a share of the level reached")  # ty: ignore[unresolved-attribute]
+        alt.Chart(ramp, title="Output as a share of the level reached")  # ty: ignore[missing-attribute]
         .mark_line(aria=False, point=alt.OverlayMarkDef(aria=False, filled=True, size=40))
         .encode(
             x=alt.X(
@@ -411,7 +411,7 @@ def figure_4(*, frames: dict[str, pl.DataFrame]) -> None:
         }
     )
     clock_chart = (
-        alt.Chart(clock, title="Spell starts and stops by local time")  # ty: ignore[unresolved-attribute]
+        alt.Chart(clock, title="Spell starts and stops by local time")  # ty: ignore[missing-attribute]
         .mark_bar(aria=False)
         .encode(
             x=alt.X("start:Q", axis=hour_axis(), scale=alt.Scale(domain=[0, 24], nice=False)),
@@ -441,7 +441,7 @@ def bar(
 ) -> alt.Chart:
     """Return a grouped line-with-points chart of `y` by `x`, coloured by `color`."""
     return (
-        alt.Chart(data, title=title)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data, title=title)  # ty: ignore[missing-attribute]
         .mark_line(aria=False, point=alt.OverlayMarkDef(aria=False, filled=True, size=40))
         .encode(
             x=alt.X(f"{x}:O", title=None, sort=sort, axis=alt.Axis(labelAngle=0)),
@@ -501,7 +501,7 @@ def gallery_1(*, frames: dict[str, pl.DataFrame]) -> None:
     )
     persistence_data = pl.concat(persistence)
     right = (
-        alt.Chart(persistence_data, title="Next weekday, by previous")  # ty: ignore[unresolved-attribute]
+        alt.Chart(persistence_data, title="Next weekday, by previous")  # ty: ignore[missing-attribute]
         .mark_bar(aria=False)
         .encode(
             x=alt.X("previous_day:N", title="Previous weekday", axis=alt.Axis(labelAngle=0)),
@@ -538,7 +538,7 @@ def gallery_2(*, frames: dict[str, pl.DataFrame]) -> None:
                         }
                     )
     chart = (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_bar(aria=False, opacity=0.8)
         .encode(
             x=alt.X("start:Q", axis=hour_axis(), scale=alt.Scale(domain=[0, 24], nice=False)),
@@ -600,10 +600,10 @@ def gallery_3(*, frames: dict[str, pl.DataFrame]) -> None:
     )
     band_data = pl.DataFrame(band_rows).filter(pl.col("share").is_not_null())
     right = (
-        alt.Chart(  # ty: ignore[unresolved-attribute]
+        alt.Chart(  # ty: ignore[missing-attribute]
             band_data,
             title="Red band and dearest six",
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         .mark_bar(aria=False)
         .encode(
             y=alt.Y("group:N", title=None, sort=None),
@@ -641,7 +641,7 @@ def gallery_4(*, frames: dict[str, pl.DataFrame]) -> None:
             )
     data = pl.DataFrame(rows)
     chart = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_line(aria=False, point=alt.OverlayMarkDef(aria=False, filled=True, size=40))
         .encode(
             x=alt.X("bin:O", title="Bin (1 lowest)", axis=alt.Axis(labelAngle=0)),
@@ -683,7 +683,7 @@ def gallery_5(*, frames: dict[str, pl.DataFrame]) -> None:
                     {"panel": title, "bin": bin_ + 1, "difference": share - shares["control"][bin_]}
                 )
     chart = (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_bar(aria=False, color=BLUE)
         .encode(
             x=alt.X("bin:O", title="Third within cell (1 lowest)", axis=alt.Axis(labelAngle=0)),
@@ -730,7 +730,7 @@ def gallery_6(*, frames: dict[str, pl.DataFrame]) -> None:
         )
     data = pl.DataFrame(rows)
     bars = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_bar(aria=False)
         .encode(
             y=alt.Y("group:N", title=None, sort=None),
@@ -740,7 +740,7 @@ def gallery_6(*, frames: dict[str, pl.DataFrame]) -> None:
         )
     )
     floor = (
-        alt.Chart(pl.DataFrame({"floor": [MIN_DAYS_PER_BIN]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"floor": [MIN_DAYS_PER_BIN]}))  # ty: ignore[missing-attribute]
         .mark_rule(aria=False, strokeDash=[4, 3])
         .encode(x="floor:Q")
     )
@@ -769,7 +769,7 @@ def gallery_8(*, frames: dict[str, pl.DataFrame]) -> None:
             )
         )
         charts.append(
-            alt.Chart(grid, title=f"{ERA_TITLES[era]}, weekdays")  # ty: ignore[unresolved-attribute]
+            alt.Chart(grid, title=f"{ERA_TITLES[era]}, weekdays")  # ty: ignore[missing-attribute]
             .mark_rect(aria=False)
             .encode(
                 x=alt.X("start:Q", axis=hour_axis(), scale=alt.Scale(domain=[0, 24], nice=False)),
@@ -783,7 +783,7 @@ def gallery_8(*, frames: dict[str, pl.DataFrame]) -> None:
             )
             .properties(width=150, height=150)
         )
-    save(chart=alt.hconcat(*charts).resolve_scale(color="shared"), name="g8_season")
+    save(chart=alt.hconcat(*charts).resolve_scale(color="shared"), name="g8_season")  # ty: ignore[invalid-argument-type]
 
 
 def host_null_frame() -> pl.DataFrame:

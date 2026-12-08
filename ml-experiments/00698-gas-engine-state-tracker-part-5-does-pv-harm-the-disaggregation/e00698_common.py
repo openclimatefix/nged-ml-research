@@ -24,13 +24,13 @@ from typing import Final, Literal, TypedDict
 
 import numpy as np
 import polars as pl
-from e00694_common import (  # ty: ignore[unresolved-import]
+from e00694_common import (  # ty: ignore[import-not-found]
     GRID_START,
     PANEL_PATH,
     Q_FLOOR,
     inject_folded,
 )
-from e00697_common import (  # ty: ignore[unresolved-import]
+from e00697_common import (  # ty: ignore[import-not-found]
     DAY,
     E694_DIR,
     add_local_fields,
@@ -39,8 +39,8 @@ from e00697_common import (  # ty: ignore[unresolved-import]
     percentile_interval,
     ratio,
 )
-from e00697_common import FRAMES_DIR as E697_FRAMES_DIR  # ty: ignore[unresolved-import]
-from e00697_controls import (  # ty: ignore[unresolved-import]
+from e00697_common import FRAMES_DIR as E697_FRAMES_DIR  # ty: ignore[import-not-found]
+from e00697_controls import (  # ty: ignore[import-not-found]
     CONTROL_SEED_OFFSET,
     SERIES_SEED_OFFSET,
     span_bounds,
@@ -273,7 +273,7 @@ def engine_seed(*, host: str, seed: int) -> int:
     the solar-free twin at D8 draws the days of experiment 697's control C1 and the twin at D3
     draws those of its control C2 for seeds 0 and 1. The draw seed offset `DRAW_SEED` is 0.
     """
-    from e00697_engine import DRAW_SEED  # ty: ignore[unresolved-import]
+    from e00697_engine import DRAW_SEED  # ty: ignore[import-not-found]
 
     return (
         DRAW_SEED

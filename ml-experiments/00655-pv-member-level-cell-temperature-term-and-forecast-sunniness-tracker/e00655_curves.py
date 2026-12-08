@@ -74,7 +74,7 @@ def _unit(*, ghi, zenith_deg, sun_az_deg, doy, temp_air, wind, s: float | None) 
 
 def geometry(*, primary: int, run_index: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Return (zenith, sun azimuth, day of year), each (runs, 702), for the runs' valid times."""
-    import e00397_prep as prep  # ty: ignore[unresolved-import]
+    import e00397_prep as prep  # ty: ignore[import-not-found]
 
     row = prep.primaries().filter(pl.col("primary") == primary).row(0, named=True)
     origin = FIRST_ORIGIN_US + run_index.astype(np.int64) * DAY_US
@@ -149,7 +149,7 @@ def air_temperature_proxy(*, stop: datetime) -> pl.DataFrame:
     run's first 24 hours, averaged over the six MW Primaries (central-GB scale). It uses only runs
     whose first 24 hours end before `stop`.
     """
-    import e00634_common as k634  # ty: ignore[unresolved-import]
+    import e00634_common as k634  # ty: ignore[import-not-found]
 
     six = list(k634.six_indices().values())
     times, temps = [], []
@@ -173,7 +173,7 @@ def fit_scale(*, cutoff: str) -> dict:
     Returns the posterior mean and standard deviation of `s` on a grid, with the prior (log-normal,
     sd 0.25 in the log) and a free amplitude per farm.
     """
-    import e00405_prep as p5  # ty: ignore[unresolved-import]
+    import e00405_prep as p5  # ty: ignore[import-not-found]
 
     stop = datetime.fromisoformat(f"{cutoff}-01").replace(tzinfo=UTC)
     frame = pl.read_parquet(p5.FARM_FRAME).filter(pl.col("kind") == "farm")
@@ -221,7 +221,7 @@ def fit_scale(*, cutoff: str) -> dict:
     sse = sum(e for e, _ in per_farm)
     # Half-hours of one farm-day are strongly correlated, so the likelihood counts one observation
     # per farm-day (the mean number of sunny-midday half-hours per farm-day is `inflate`).
-    sigma2 = float(sse.min() / n_rows)  # ty: ignore[unresolved-attribute]
+    sigma2 = float(sse.min() / n_rows)  # ty: ignore[missing-attribute, missing-union-attribute]
     log_post = -sse / (2 * sigma2 * (n_rows / n_days)) - (np.log(grid) ** 2) / (
         2 * S_PRIOR_SD_LOG**2
     )
@@ -254,7 +254,7 @@ def tables_path(*, cutoff: str, primary: int) -> Path:
 
 def main() -> None:
     """Fit the scale and build the tables of one cutoff."""
-    import e00634_common as k634  # ty: ignore[unresolved-import]
+    import e00634_common as k634  # ty: ignore[import-not-found]
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("build",))

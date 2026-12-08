@@ -11,7 +11,7 @@ import io
 import itertools
 from contextlib import redirect_stdout
 
-import e00048_fit as fd  # ty: ignore[unresolved-import]
+import e00048_fit as fd  # ty: ignore[import-not-found]
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 

@@ -17,7 +17,7 @@ import altair as alt
 import e00121_common as common
 import plotting.ocf_theme as ocf
 import polars as pl
-from engine_figure_guard import save_chart  # ty: ignore[unresolved-import]
+from engine_figure_guard import save_chart  # ty: ignore[import-not-found]
 
 DOCS_DIR: Final[Path] = (
     Path(__file__).resolve().parents[2]
@@ -105,7 +105,7 @@ def figure_1_headline() -> alt.TopLevelMixin:
     ]
     base = alt.Chart(rows)
     y = alt.Y("label:N", sort=order, title=None, axis=alt.Axis(labelLimit=330))
-    rules = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[unresolved-attribute]
+    rules = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[missing-attribute]
         y=y,
         x=alt.X(
             "low:Q",
@@ -122,13 +122,13 @@ def figure_1_headline() -> alt.TopLevelMixin:
             legend=alt.Legend(title=None, orient="top", columns=2, labelLimit=300),
         ),
     )
-    dots = base.mark_point(filled=True, size=70, color=DARK).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=70, color=DARK).encode(  # ty: ignore[missing-attribute]
         y=y, x="scored QS:Q"
     )
-    replicate = base.mark_point(filled=False, size=70, color=DARK, shape="diamond").encode(  # ty: ignore[unresolved-attribute]
+    replicate = base.mark_point(filled=False, size=70, color=DARK, shape="diamond").encode(  # ty: ignore[missing-attribute]
         y=y, x="replicate QS:Q"
     )
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=GREY).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=GREY).encode(x="x:Q")  # ty: ignore[missing-attribute]
     return (
         (rules + dots + replicate + zero)
         .properties(
@@ -180,7 +180,7 @@ def figure_2_cold_nights() -> alt.TopLevelMixin:
     lines = (
         alt.Chart()
         .mark_line(strokeWidth=2)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=x,
             y=alt.Y(
                 "forecast:Q",
@@ -198,7 +198,7 @@ def figure_2_cold_nights() -> alt.TopLevelMixin:
         alt.Chart()
         .transform_filter(alt.datum.series == "B0-K (no night term)")
         .mark_line(strokeWidth=2.5, color=DARK, strokeDash=[5, 3])
-        .encode(x=x, y=alt.Y("observed:Q", scale=alt.Scale(zero=False)))  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y=alt.Y("observed:Q", scale=alt.Scale(zero=False)))  # ty: ignore[missing-attribute]
     )
     return (
         alt.layer(lines, truth)
@@ -215,7 +215,7 @@ def figure_2_cold_nights() -> alt.TopLevelMixin:
                 ),
             )
         )
-        .resolve_scale(y="independent")
+        .resolve_scale(y="independent")  # ty: ignore[invalid-explicit-return]
     )
 
 
@@ -244,14 +244,14 @@ def figure_3_winter_breakdown() -> alt.TopLevelMixin:
         x=alt.X("rows:N", sort=subsets, title=None, axis=alt.Axis(labelAngle=-35)),
         y=alt.Y("label:N", title=None),
     )
-    heat = base.mark_rect().encode(  # ty: ignore[unresolved-attribute]
+    heat = base.mark_rect().encode(  # ty: ignore[missing-attribute]
         color=alt.Color(
             "difference:Q",
             scale=alt.Scale(scheme="redblue", domainMid=0, reverse=True),
             legend=alt.Legend(title="Score minus B0-K"),
         )
     )
-    labels = base.mark_text(fontSize=10).encode(text="text:N")  # ty: ignore[unresolved-attribute]
+    labels = base.mark_text(fontSize=10).encode(text="text:N")  # ty: ignore[missing-attribute]
     return (heat + labels).properties(
         width=WIDTH,
         height=30 * frame.height,
@@ -287,7 +287,7 @@ def figure_4_gate2() -> alt.TopLevelMixin:
     )
     base = alt.Chart(rows)
     y = alt.Y("truth:N", title=None, axis=alt.Axis(labelLimit=330))
-    rule = base.mark_rule(strokeWidth=3, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+    rule = base.mark_rule(strokeWidth=3, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
         y=y,
         x=alt.X(
             "low:Q",
@@ -295,8 +295,8 @@ def figure_4_gate2() -> alt.TopLevelMixin:
         ),
         x2="high:Q",
     )
-    dot = base.mark_point(filled=True, size=80, color=DARK).encode(y=y, x="mean:Q")  # ty: ignore[unresolved-attribute]
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=GREY).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    dot = base.mark_point(filled=True, size=80, color=DARK).encode(y=y, x="mean:Q")  # ty: ignore[missing-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=GREY).encode(x="x:Q")  # ty: ignore[missing-attribute]
     return (rule + dot + zero).properties(
         width=WIDTH,
         height=90,
@@ -334,7 +334,7 @@ def figure_5_gate4() -> alt.TopLevelMixin:
     bars = (
         alt.Chart()
         .mark_bar()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("step:N", title=None),
             y=alt.Y(
                 "detected:Q",
@@ -352,7 +352,7 @@ def figure_5_gate4() -> alt.TopLevelMixin:
     target = (
         alt.Chart(pl.DataFrame({"y": [0.8]}))
         .mark_rule(color=GREY, strokeDash=[4, 3])
-        .encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+        .encode(y="y:Q")  # ty: ignore[missing-attribute]
     )
     return (
         alt.layer(bars, target)

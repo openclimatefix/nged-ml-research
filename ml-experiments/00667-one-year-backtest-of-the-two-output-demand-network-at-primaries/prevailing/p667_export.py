@@ -15,8 +15,8 @@ import sys
 from datetime import timedelta
 from typing import Final
 
-import e00578_common as k578  # ty: ignore[unresolved-import]
-import e00667_export as x667  # ty: ignore[unresolved-import]
+import e00578_common as k578  # ty: ignore[import-not-found]
+import e00667_export as x667  # ty: ignore[import-not-found]
 import numpy as np
 import p667_data as dat
 import polars as pl

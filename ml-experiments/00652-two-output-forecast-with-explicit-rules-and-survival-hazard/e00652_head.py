@@ -11,9 +11,9 @@ hazard)`. Survival therefore falls monotonically with lead. With no departure at
 
 from typing import Final
 
-import e00647_head as h647  # ty: ignore[unresolved-import]
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import e00647_head as h647  # ty: ignore[import-not-found]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
 N_DAYS: Final[int] = 10
 HAZARD_OFFSET: Final[float] = 3.0
@@ -40,8 +40,8 @@ class HazardHead(nn.Module):
             nn.Linear(n_in, 64), nn.ReLU(), nn.Linear(64, 64), nn.ReLU(), nn.Linear(64, 2 + N_DAYS)
         )
         with torch.no_grad():
-            self.net[-1].weight.mul_(0.1)  # ty: ignore[call-non-callable]
-            self.net[-1].bias.zero_()  # ty: ignore[call-non-callable]
+            self.net[-1].weight.mul_(0.1)  # ty: ignore[not-callable]
+            self.net[-1].bias.zero_()  # ty: ignore[not-callable]
 
     def forward(
         self, *, x: torch.Tensor, q: torch.Tensor, age: torch.Tensor, lead_h: torch.Tensor

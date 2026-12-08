@@ -69,7 +69,7 @@ def figure_operating_points() -> alt.TopLevelMixin:
     ]
     colours = [D0_COLOUR, ocf.DATA_PURPLE, D2_COLOUR, ocf.DATA_GREEN]
     lines = (
-        alt.Chart(curves)  # ty: ignore[unresolved-attribute]
+        alt.Chart(curves)  # ty: ignore[missing-attribute]
         .mark_line(point=True, clip=True)
         .encode(
             x=alt.X("threshold:Q", title="Threshold (noise units; alarm when the step exceeds it)"),
@@ -82,7 +82,7 @@ def figure_operating_points() -> alt.TopLevelMixin:
             ),
         )
     )
-    target = alt.Chart(pl.DataFrame({"y": [80]})).mark_rule(strokeDash=[4, 4]).encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+    target = alt.Chart(pl.DataFrame({"y": [80]})).mark_rule(strokeDash=[4, 4]).encode(y="y:Q")  # ty: ignore[missing-attribute]
     return (lines + target).properties(
         width=WIDTH,
         height=260,
@@ -121,7 +121,7 @@ def figure_veto_rates() -> alt.TopLevelMixin:
                 }
             )
     return (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             y=alt.Y("class:N", title=None, sort=None),
@@ -174,15 +174,15 @@ def figure_contrasts() -> alt.TopLevelMixin:
         rows.append({"contrast": name, "mean": mean, "low": low, "high": high})
     frame = pl.DataFrame(rows)
     y = alt.Y("contrast:N", title=None, sort=None, axis=alt.Axis(labelLimit=300))
-    rule = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(strokeDash=[4, 4]).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    rule = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(strokeDash=[4, 4]).encode(x="x:Q")  # ty: ignore[missing-attribute]
     bar = (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_rule(color=D2_COLOUR, strokeWidth=3)
         .encode(
             y=y, x=alt.X("low:Q", title="Share found by D2 minus share found by D0M"), x2="high:Q"
         )
     )
-    dot = alt.Chart(frame).mark_point(color=D2_COLOUR, filled=True, size=70).encode(y=y, x="mean:Q")  # ty: ignore[unresolved-attribute]
+    dot = alt.Chart(frame).mark_point(color=D2_COLOUR, filled=True, size=70).encode(y=y, x="mean:Q")  # ty: ignore[missing-attribute]
     return (rule + bar + dot).properties(
         width=WIDTH - 300,
         height=130,
@@ -222,7 +222,7 @@ def figure_found_by_set() -> alt.TopLevelMixin:
         )
     )
     return (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             y=alt.Y("set:N", title=None, sort=list(names.values())),
@@ -281,7 +281,7 @@ def figure_tiers() -> alt.TopLevelMixin:
     )
     frame = pl.concat([first, second.select(first.columns)])
     return (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             y=alt.Y("tier:N", title=None, sort=["confirmed", "unconfirmed", "vetoed"]),

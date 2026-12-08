@@ -16,10 +16,10 @@ from typing import Final
 
 import numpy as np
 import polars as pl
-from e00653_common import DAY, E580, GRID_LENGTH, GRID_START, SCORED_FROM, SERIES_PATH, Panel  # ty: ignore[unresolved-import]
-from e00653_core import Frozen  # ty: ignore[unresolved-import]
-from e00653_inject import OFFSET_2019  # ty: ignore[unresolved-import]
-from e00653_run import setup  # ty: ignore[unresolved-import]
+from e00653_common import DAY, E580, GRID_LENGTH, GRID_START, SCORED_FROM, SERIES_PATH, Panel  # ty: ignore[import-not-found]
+from e00653_core import Frozen  # ty: ignore[import-not-found]
+from e00653_inject import OFFSET_2019  # ty: ignore[import-not-found]
+from e00653_run import setup  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 SIX: Final[tuple[str, ...]] = ("D5", "D9", "D10", "D11", "D14", "D16")

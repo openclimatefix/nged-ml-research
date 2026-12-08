@@ -6,7 +6,7 @@ Reads the per-row scores written by `e00411_rescore.py` and writes the figure be
 from pathlib import Path
 
 import altair as alt
-import e00411_report as report  # ty: ignore[unresolved-import]
+import e00411_report as report  # ty: ignore[import-not-found]
 import polars as pl
 from plotting import ocf_theme as theme
 
@@ -40,7 +40,7 @@ def main() -> None:
     chart = (
         alt.Chart(per_event)
         .mark_bar()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("event:N", title=None, sort=list(per_event["event"])),
             x=alt.X("gain:Q", title="CRPS with real lags minus CRPS with clean lags (points)"),
             color=alt.Color(

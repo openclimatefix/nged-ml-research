@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00087_common as common  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
 import e00408_fit as fit
 import plotting.ocf_theme as ocf
 import polars as pl
@@ -82,12 +82,12 @@ def interval_chart() -> None:
     zero = (
         alt.Chart(pl.DataFrame({"x": [0.0]}))
         .mark_rule(color="#808080", strokeDash=[4, 3])
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
-    bars = base.mark_rule(size=2).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(size=2).encode(  # ty: ignore[missing-attribute]
         x=alt.X("lower:Q", title="CRPS of A1 minus A0 (points of effective capacity)"), x2="upper:Q"
     )
-    dots = base.mark_point(filled=True, size=50).encode(x="difference:Q")  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=50).encode(x="difference:Q")  # ty: ignore[missing-attribute]
     chart = (zero + bars + dots).properties(
         width=WIDTH - 200,
         height=22 * len(HEADLINE_ROWS),
@@ -118,7 +118,7 @@ def gate_chart() -> None:
     chart = (
         alt.Chart(frame)
         .mark_bar()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("site:N", title=None, sort=["D5", "D9", "D10", "D11", "D14", "D16"]),
             xOffset="estimate:N",
             y=alt.Y(
@@ -136,7 +136,7 @@ def gate_chart() -> None:
     line = (
         alt.Chart(pl.DataFrame({"y": [0.85]}))
         .mark_rule(color="#808080", strokeDash=[4, 3])
-        .encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+        .encode(y="y:Q")  # ty: ignore[missing-attribute]
     )
     (chart + line).properties(
         width=WIDTH - 100,
@@ -193,18 +193,18 @@ def example_charts() -> None:
                 )
         data = pl.concat(parts)
         base = alt.Chart(data).encode(x=alt.X("valid_time:T", title=None))
-        band90 = base.mark_area(opacity=0.15).encode(  # ty: ignore[unresolved-attribute]
+        band90 = base.mark_area(opacity=0.15).encode(  # ty: ignore[missing-attribute]
             y=alt.Y("q05:Q", title="Power (points of effective capacity)"),
             y2="q95:Q",
             color=alt.Color(
                 "arm:N", scale=alt.Scale(domain=list(ARM_COLOURS), range=list(ARM_COLOURS.values()))
             ),
         )
-        band50 = base.mark_area(opacity=0.3).encode(  # ty: ignore[unresolved-attribute]
+        band50 = base.mark_area(opacity=0.3).encode(  # ty: ignore[missing-attribute]
             y="q25:Q", y2="q75:Q", color="arm:N"
         )
-        median = base.mark_line().encode(y="q50:Q", color="arm:N")  # ty: ignore[unresolved-attribute]
-        truth = base.mark_line(color="#000000", strokeDash=[3, 2]).encode(y="actual:Q")  # ty: ignore[unresolved-attribute]
+        median = base.mark_line().encode(y="q50:Q", color="arm:N")  # ty: ignore[missing-attribute]
+        truth = base.mark_line(color="#000000", strokeDash=[3, 2]).encode(y="actual:Q")  # ty: ignore[missing-attribute]
         layered = (band90 + band50 + median + truth).properties(width=WIDTH - 120, height=180)
         chart = (
             layered.facet(row=alt.Row("season:N", title=None))

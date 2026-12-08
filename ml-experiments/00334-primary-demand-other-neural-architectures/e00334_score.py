@@ -12,11 +12,11 @@ forecast origin, valid time). Intervals resample the 12 forecast-origin months (
 import itertools
 from typing import Final
 
-import e00311_common as c311  # ty: ignore[unresolved-import]
-import e00311_score as base  # ty: ignore[unresolved-import]
-import e00317_score as s317  # ty: ignore[unresolved-import]
-import e00320_common as c320  # ty: ignore[unresolved-import]
-import e00322_common as c322  # ty: ignore[unresolved-import]
+import e00311_common as c311  # ty: ignore[import-not-found]
+import e00311_score as base  # ty: ignore[import-not-found]
+import e00317_score as s317  # ty: ignore[import-not-found]
+import e00320_common as c320  # ty: ignore[import-not-found]
+import e00322_common as c322  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

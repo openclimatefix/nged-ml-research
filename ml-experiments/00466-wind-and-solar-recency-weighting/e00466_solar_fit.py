@@ -23,17 +23,17 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Final
 
-import e00310_common as c310  # ty: ignore[unresolved-import]
-import e00310_fit as f310  # ty: ignore[unresolved-import]
-import e00430_common as common430  # ty: ignore[unresolved-import]
-import e00430_fit as fit430  # ty: ignore[unresolved-import]
-import e00430_net as net  # ty: ignore[unresolved-import]
-import e00461_common as common461  # ty: ignore[unresolved-import]
-import e00461_solar_fit as solar461  # ty: ignore[unresolved-import]
+import e00310_common as c310  # ty: ignore[import-not-found]
+import e00310_fit as f310  # ty: ignore[import-not-found]
+import e00430_common as common430  # ty: ignore[import-not-found]
+import e00430_fit as fit430  # ty: ignore[import-not-found]
+import e00430_net as net  # ty: ignore[import-not-found]
+import e00461_common as common461  # ty: ignore[import-not-found]
+import e00461_solar_fit as solar461  # ty: ignore[import-not-found]
 import e00466_common as common
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 DEVICE: Final = fit430.DEVICE
 PRED_DIR: Final = common.DATA_DIR / "solar_predictions" / "p999"

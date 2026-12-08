@@ -264,7 +264,7 @@ def _context() -> tuple[
         xl = labelling.load_xl_labels(series=series, oracle=oracle)
         _CACHE["labels"] = {site: {"oracle": oracle[site], "xl": xl[site]} for site in oracle}
         _CACHE["rows"] = {}
-    return _CACHE["series"], _CACHE["arrays"], _CACHE["labels"]  # ty: ignore[invalid-return-type]
+    return _CACHE["series"], _CACHE["arrays"], _CACHE["labels"]  # ty: ignore[invalid-explicit-return]
 
 
 def _training_rows_cached(
@@ -281,7 +281,7 @@ def _keys() -> tuple[np.ndarray, np.ndarray]:
     """Return the grid's PIT cell keys, computed once per worker process."""
     if "keys" not in _CACHE:
         _CACHE["keys"] = pit.cell_keys()
-    return _CACHE["keys"]  # ty: ignore[invalid-return-type]
+    return _CACHE["keys"]  # ty: ignore[invalid-explicit-return]
 
 
 def run_job(

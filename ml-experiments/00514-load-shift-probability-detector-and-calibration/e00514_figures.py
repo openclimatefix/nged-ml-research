@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00514_data as d514  # ty: ignore[unresolved-import]
+import e00514_data as d514  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from plotting import ocf_theme as theme
@@ -32,14 +32,14 @@ def reliability() -> None:
         )
     df = pl.DataFrame(rows).to_pandas()
     diag = (
-        alt.Chart(pl.DataFrame({"x": [0.0, 1.0], "y": [0.0, 1.0]}).to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0, 1.0], "y": [0.0, 1.0]}).to_pandas())  # ty: ignore[missing-attribute]
         .mark_line(color="#999", strokeDash=[4, 4])
         .encode(x="x:Q", y="y:Q")
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     pts = (
         alt.Chart(df)
         .mark_line(point=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "mean_p:Q", title="Mean predicted probability (bin)", scale=alt.Scale(domain=[0, 1])
             ),
@@ -72,14 +72,14 @@ def recall() -> None:
     base = alt.Chart(g).encode(
         x=alt.X("hours:O", title="Pulse duration (hours)"),
         y=alt.Y("size:O", title="Size (times the series' spread)"),
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     (
-        base.mark_rect().encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rect().encode(  # ty: ignore[missing-attribute]
             color=alt.Color(
                 "recall:Q", scale=alt.Scale(domain=[0, 1], scheme="blues"), title="Recall"
             )
         )
-        + base.mark_text().encode(text=alt.Text("recall:Q", format=".2f"))  # ty: ignore[unresolved-attribute]
+        + base.mark_text().encode(text=alt.Text("recall:Q", format=".2f"))  # ty: ignore[missing-attribute]
     ).properties(
         width=W,
         height=220,
@@ -97,7 +97,7 @@ def shift() -> None:
         for f, d in ev.items()
         for a, v in d.items()
     ]
-    alt.Chart(pl.DataFrame(rows).to_pandas()).mark_line(point=True).encode(  # ty: ignore[unresolved-attribute]
+    alt.Chart(pl.DataFrame(rows).to_pandas()).mark_line(point=True).encode(  # ty: ignore[missing-attribute]
         x=alt.X("age:O", title="Days since the shifted 7-day block ended"),
         y=alt.Y(
             "share:Q",
@@ -141,25 +141,25 @@ def events() -> None:
             }
         ).to_pandas()
         shade = (
-            alt.Chart(pl.DataFrame({"s": [0.0], "e": [(b - a) / 2.0]}).to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"s": [0.0], "e": [(b - a) / 2.0]}).to_pandas())  # ty: ignore[missing-attribute]
             .mark_rect(opacity=0.15, color=theme.BRAND_ORANGE)
             .encode(x="s:Q", x2="e:Q")
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         zc = (
-            alt.Chart(df)  # ty: ignore[unresolved-attribute]
+            alt.Chart(df)  # ty: ignore[missing-attribute]
             .mark_line(color=theme.DATA_SKY, opacity=0.8)
             .encode(
                 x=alt.X("hour:Q", title="Hours since the labelled onset"),
                 y=alt.Y("z:Q", title="Scaled residual"),
             )
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         pc = (
-            alt.Chart(df)  # ty: ignore[unresolved-attribute]
+            alt.Chart(df)  # ty: ignore[missing-attribute]
             .mark_line(color=theme.DATA_BLUE)
             .encode(
                 x="hour:Q", y=alt.Y("p:Q", title="Probability p", scale=alt.Scale(domain=[0, 1]))
             )
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         grp = "signed-MW" if e["label"] in SIX else "MVA-only"
         (
             alt.vconcat(

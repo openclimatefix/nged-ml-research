@@ -19,8 +19,8 @@ source <paths>; PYTHONPATH=$PP DATA_PATH_INTERNAL=... \
 
 from typing import Final
 
-import e00428_score as score  # ty: ignore[unresolved-import]
-import e00448_run as run  # ty: ignore[unresolved-import]
+import e00428_score as score  # ty: ignore[import-not-found]
+import e00448_run as run  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 
@@ -73,10 +73,10 @@ def arm_rows(*, arm: str) -> pl.DataFrame:
 
 def validate(*, device: str) -> None:
     """Compare the quantile-integral mean with the exact mixture mean of S1 seed 0, 2026-01."""
-    import e00428_data as data  # ty: ignore[unresolved-import]
-    import e00428_fit as fit  # ty: ignore[unresolved-import]
-    import e00428_predict as pr  # ty: ignore[unresolved-import]
-    import torch  # ty: ignore[unresolved-import]
+    import e00428_data as data  # ty: ignore[import-not-found]
+    import e00428_fit as fit  # ty: ignore[import-not-found]
+    import e00428_predict as pr  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[import-not-found]
 
     run.install()
     month, seed = "2026-01", 0

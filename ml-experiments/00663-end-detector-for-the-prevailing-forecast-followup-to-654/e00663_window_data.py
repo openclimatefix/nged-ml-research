@@ -9,12 +9,12 @@ here is tuned on the window. Writes `window/real_window.npz` with the keys of `r
 Usage: python e00663_window_data.py
 """
 
-import e00578_common as k578  # ty: ignore[unresolved-import]
-import e00598_signals as s598  # ty: ignore[unresolved-import]
-import e00620_extend as ext  # ty: ignore[unresolved-import]
-import e00645_score as k645  # ty: ignore[unresolved-import]
-import e00647_common as c647  # ty: ignore[unresolved-import]
-import e00647_data as d647  # ty: ignore[unresolved-import]
+import e00578_common as k578  # ty: ignore[import-not-found]
+import e00598_signals as s598  # ty: ignore[import-not-found]
+import e00620_extend as ext  # ty: ignore[import-not-found]
+import e00645_score as k645  # ty: ignore[import-not-found]
+import e00647_common as c647  # ty: ignore[import-not-found]
+import e00647_data as d647  # ty: ignore[import-not-found]
 import e00663_common as c663
 import numpy as np
 import polars as pl

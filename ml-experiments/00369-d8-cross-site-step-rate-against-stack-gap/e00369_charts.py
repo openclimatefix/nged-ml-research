@@ -43,7 +43,7 @@ def main() -> None:
     )  # fmt: skip
     chart = (
         points.mark_point(filled=True, size=60)
-        + points.mark_text(dx=8, dy=-6, align="left", fontSize=11).encode(text="site:N")  # ty: ignore[unresolved-attribute]
+        + points.mark_text(dx=8, dy=-6, align="left", fontSize=11).encode(text="site:N")  # ty: ignore[missing-attribute]
     ).properties(
         width=WIDTH, height=300,
         title=_title("Step rate does not line up with the stack's gap to BG2", "14 scored Primaries; Spearman rank correlation +0.01 (95% interval -0.68 to +0.59); only D8 has both a high rate and a large gap"),
@@ -56,7 +56,7 @@ def main() -> None:
         within_month_shuffle="placebo2_rate_per_month",
     ).unpivot(index="site", variable_name="series", value_name="rate")
     order = table.sort("history_rate_per_month", descending=True)["site"].to_list()
-    bars = alt.Chart(long).mark_bar().encode(  # ty: ignore[unresolved-attribute]
+    bars = alt.Chart(long).mark_bar().encode(  # ty: ignore[missing-attribute]
         y=alt.Y("site:N", sort=order, title=None),
         x=alt.X("rate:Q", title="Detected steps per month over all history"),
         yOffset="series:N",

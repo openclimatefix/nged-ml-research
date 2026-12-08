@@ -168,7 +168,7 @@ def _leaderboard_block() -> RowSetBlock:
 
 def _title_and_cross_reference(*, figure: object) -> tuple[str, str]:
     """Return a figure's title text and the whole spec, as JSON."""
-    spec = json.dumps(figure.to_dict(), ensure_ascii=False)  # ty: ignore[unresolved-attribute]
+    spec = json.dumps(figure.to_dict(), ensure_ascii=False)  # ty: ignore[missing-attribute]
     title = spec[spec.index("Figure ") :].split(":")[0]
     return title, spec
 
@@ -243,7 +243,7 @@ def test_the_captions_state_each_blocks_wind_heights_and_the_dream_caveat() -> N
 
 def _subtitle(*, figure: object) -> str:
     """Return a figure's caption lines, joined."""
-    spec = figure.to_dict()  # ty: ignore[unresolved-attribute]
+    spec = figure.to_dict()  # ty: ignore[missing-attribute]
     return " ".join(spec["title"]["subtitle"])
 
 

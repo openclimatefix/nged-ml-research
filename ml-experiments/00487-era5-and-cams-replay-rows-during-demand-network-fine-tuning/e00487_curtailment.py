@@ -12,12 +12,12 @@ uv run --no-sync python ml-experiments/00487-*/e00487_curtailment.py
 ```
 """
 
-import e00449_curtailment as c449  # ty: ignore[unresolved-import]
-import e00470_build as build470  # ty: ignore[unresolved-import]
-import e00470_curtailment as curt470  # ty: ignore[unresolved-import]
-import e00470_score as score470  # ty: ignore[unresolved-import]
-import e00487_build as build  # ty: ignore[unresolved-import]
-import e00487_score as score  # ty: ignore[unresolved-import]
+import e00449_curtailment as c449  # ty: ignore[import-not-found]
+import e00470_build as build470  # ty: ignore[import-not-found]
+import e00470_curtailment as curt470  # ty: ignore[import-not-found]
+import e00470_score as score470  # ty: ignore[import-not-found]
+import e00487_build as build  # ty: ignore[import-not-found]
+import e00487_score as score  # ty: ignore[import-not-found]
 import polars as pl
 
 ARMS = ("R0", "R25", "R50", "Rcold", "A-pool")

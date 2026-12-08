@@ -27,17 +27,17 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00397_fit as fit397  # ty: ignore[unresolved-import]
-import e00397_prep as base  # ty: ignore[unresolved-import]
-import e00405_prep as p405  # ty: ignore[unresolved-import]
-import e00407_fit as fit407  # ty: ignore[unresolved-import]
-import e00425_fit as fit425  # ty: ignore[unresolved-import]
-import e00425_prep as prep425  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00397_fit as fit397  # ty: ignore[import-not-found]
+import e00397_prep as base  # ty: ignore[import-not-found]
+import e00405_prep as p405  # ty: ignore[import-not-found]
+import e00407_fit as fit407  # ty: ignore[import-not-found]
+import e00425_fit as fit425  # ty: ignore[import-not-found]
+import e00425_prep as prep425  # ty: ignore[import-not-found]
 import e00501_capacity as capacity
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 ARM: Final[str] = "APV"
 PV_SCALE: Final[float] = 3.0
@@ -175,7 +175,7 @@ class RecordingStandardiser(base.Standardiser):
 
     raw: list
 
-    def apply(self, *, x: np.ndarray) -> np.ndarray:  # ty: ignore[invalid-method-override]
+    def apply(self, *, x: np.ndarray) -> np.ndarray:  # ty: ignore[incompatible-method-override]
         """Record `x`, then standardise it."""
         if not hasattr(self, "raw"):
             self.raw = []

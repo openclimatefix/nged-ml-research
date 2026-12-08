@@ -18,12 +18,12 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Final
 
-import e00695_checks as c695  # ty: ignore[unresolved-import]
-import e00695_tracker as tracker  # ty: ignore[unresolved-import]
+import e00695_checks as c695  # ty: ignore[import-not-found]
+import e00695_tracker as tracker  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
-from e00695_common import FOLD_MONTHS, READING_DELAY, fold_refit, grid_index  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
+from e00695_common import FOLD_MONTHS, READING_DELAY, fold_refit, grid_index  # ty: ignore[import-not-found]
 from e00696_common import DATA_DIR, E695_DIR, N_STATE
 from e00696_model import ORIGINAL_CLASS, StateAuxLagMdn
 from e00696_probe import fit_probe
@@ -103,10 +103,10 @@ def check_state_reaches_the_mixer() -> float:
     _, widened = _models(stage="pre")
     widened.eval()
     with torch.no_grad():
-        widened.mixer_pre[0].weight[:, -N_STATE:] = 1.0  # ty: ignore[not-subscriptable, unresolved-attribute]
+        widened.mixer_pre[0].weight[:, -N_STATE:] = 1.0  # ty: ignore[not-subscriptable, missing-attribute]
         widened.mixer_pre[
             -1
-        ].weight.normal_()  # the head starts near zero, which would hide any change  # ty: ignore[not-subscriptable, unresolved-attribute]
+        ].weight.normal_()  # the head starts near zero, which would hide any change  # ty: ignore[not-subscriptable, missing-attribute]
         x, p = _batch(label_col=widened.label_col)
         off = widened(torch.cat([x, torch.zeros(N_ROWS, N_STATE)], dim=1), p)
         on = widened(torch.cat([x, torch.ones(N_ROWS, N_STATE)], dim=1), p)
@@ -152,7 +152,7 @@ def check_liveness_on_synthetic_data() -> dict[str, float]:
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
             optimiser.step()
-        weight = model.mixer_pre[0].weight.detach()[:, -N_STATE:]  # ty: ignore[not-subscriptable, unresolved-attribute]
+        weight = model.mixer_pre[0].weight.detach()[:, -N_STATE:]  # ty: ignore[not-subscriptable, missing-attribute]
         result[label] = float(weight[:, :2].abs().max())
         assert float(weight[:, 2].abs().max()) == 0.0, (
             "the hidden-flag weight moved with a zero flag"
@@ -326,7 +326,7 @@ def check_real_state_cut(*, source: str, month: str) -> float:
     As experiment 695's `check_real_stack_cut`, for the series whose states the arm reads (`A1` for
     D8, `W1` for the host). The states before the refit must not change.
     """
-    import e00695_clean as clean  # ty: ignore[unresolved-import]
+    import e00695_clean as clean  # ty: ignore[import-not-found]
 
     setup = clean.load_setup(arm=source)
     refit = grid_index(when=fold_refit(month=month))
@@ -363,7 +363,7 @@ def check_state_files(*, arm: str, month: str) -> dict[str, float]:
 
 def c695_era1_start():  # noqa: ANN201
     """Return the first half-hour of the tracker's era 1."""
-    from e00695_common import ERA1_START  # ty: ignore[unresolved-import]
+    from e00695_common import ERA1_START  # ty: ignore[import-not-found]
 
     return ERA1_START
 

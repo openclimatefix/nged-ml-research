@@ -59,14 +59,14 @@ def main() -> None:
         ),
     )
     layer = (
-        base.mark_rule(size=3).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule(size=3).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "lo:Q", title="Quantile score minus K0's (points of capacity; lower is better)"
             ),
             x2="hi:Q",
         )
-        + base.mark_point(filled=True, size=90).encode(x="mean:Q")  # ty: ignore[unresolved-attribute]
-        + alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="black").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        + base.mark_point(filled=True, size=90).encode(x="mean:Q")  # ty: ignore[missing-attribute]
+        + alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="black").encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     chart = (
         layer.properties(width=380, height=170)

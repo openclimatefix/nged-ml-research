@@ -17,14 +17,14 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00425_prep as prep425  # ty: ignore[unresolved-import]
-import e00470_build as build470  # ty: ignore[unresolved-import]
-import e00470_score as s470  # ty: ignore[unresolved-import]
-import e00485_score as score485  # ty: ignore[unresolved-import]
-import e00497_score as score497  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00425_prep as prep425  # ty: ignore[import-not-found]
+import e00470_build as build470  # ty: ignore[import-not-found]
+import e00470_score as s470  # ty: ignore[import-not-found]
+import e00485_score as score485  # ty: ignore[import-not-found]
+import e00497_score as score497  # ty: ignore[import-not-found]
 import polars as pl
-from e00435_tailcore import widen  # ty: ignore[unresolved-import]
+from e00435_tailcore import widen  # ty: ignore[import-not-found]
 from plotting import ocf_theme as theme
 
 FIGURE_DIR: Final[Path] = (
@@ -52,28 +52,28 @@ def figure_contrasts() -> None:
     c = c.with_columns(
         label=pl.col("slice").replace(LABELS), arm=pl.col("contrast").str.replace(" - H0", "")
     )
-    base = alt.Chart(c.to_pandas())  # ty: ignore[unresolved-attribute]
+    base = alt.Chart(c.to_pandas())  # ty: ignore[missing-attribute]
     y = alt.Y("label:N", sort=list(LABELS.values()), title=None, axis=alt.Axis(labelLimit=300))
     colour = alt.Color(
         "arm:N",
         scale=alt.Scale(domain=list(COLOURS)[1:3], range=list(COLOURS.values())[1:3]),
         legend=alt.Legend(title=None, orient="top", columns=4),
     )
-    bars = base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(  # ty: ignore[missing-attribute]
         y=y,
         x=alt.X("low_bonferroni:Q", title="Arm minus H0 (CRPS points; below zero is better)"),
         x2="high_bonferroni:Q",
         color=colour,
         yOffset="arm:N",
     )
-    dots = base.mark_point(filled=True, size=40).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=40).encode(  # ty: ignore[missing-attribute]
         y=y, x="difference:Q", color=colour, yOffset="arm:N"
     )
     zero = (
-        alt.Chart(pl.DataFrame({"z": [0.0]}).to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"z": [0.0]}).to_pandas())  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[3, 3], color=theme.BLACK_1)
         .encode(x="z:Q")
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     (bars + dots + zero).properties(
         width=520,
         height=300,
@@ -116,7 +116,7 @@ def figure_by_day() -> None:
     ):
         d = long.filter(pl.col("group") == group)
         panels.append(
-            alt.Chart(d.to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(d.to_pandas())  # ty: ignore[missing-attribute]
             .mark_line()
             .encode(
                 x=alt.X("date:T", title="Valid date (UTC)"),
@@ -131,7 +131,7 @@ def figure_by_day() -> None:
                 ),
             )
             .properties(width=520, height=170, title=title)
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
     alt.vconcat(*panels).properties(
         title=alt.TitleParams(
             "CRPS by valid date over the holiday, 17 December 2025 to 6 January 2026",
@@ -177,7 +177,7 @@ def figure_examples(*, site: str = "D4") -> None:
             legend=alt.Legend(title=None, orient="top"),
         )
         band90 = (
-            alt.Chart(d.to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(d.to_pandas())  # ty: ignore[missing-attribute]
             .mark_area(opacity=0.15)
             .encode(
                 x=x,
@@ -185,18 +185,18 @@ def figure_examples(*, site: str = "D4") -> None:
                 y2="q95:Q",
                 color=col,
             )
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         band50 = (
-            alt.Chart(d.to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(d.to_pandas())  # ty: ignore[missing-attribute]
             .mark_area(opacity=0.3)
             .encode(x=x, y="q25:Q", y2="q75:Q", color=col)
-        )  # ty: ignore[unresolved-attribute]
-        med = alt.Chart(d.to_pandas()).mark_line().encode(x=x, y="q50:Q", color=col)  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
+        med = alt.Chart(d.to_pandas()).mark_line().encode(x=x, y="q50:Q", color=col)  # ty: ignore[missing-attribute]
         act = (
-            alt.Chart(d.filter(pl.col("arm") == "H0").to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(d.filter(pl.col("arm") == "H0").to_pandas())  # ty: ignore[missing-attribute]
             .mark_line(color="#333", strokeDash=[2, 2])
             .encode(x=x, y="actual:Q")
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         (band90 + band50 + med + act).properties(
             width=560,
             height=240,

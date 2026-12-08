@@ -7,9 +7,9 @@ each refit day and seed, this script compares the two forecasts' median on every
 the rows whose year-ago lag is inside an event separately from the rest.
 """
 
-import e00470_build as build470  # ty: ignore[unresolved-import]
-import e00565_design6 as d6  # ty: ignore[unresolved-import]
-import e00581_bank as bank  # ty: ignore[unresolved-import]
+import e00470_build as build470  # ty: ignore[import-not-found]
+import e00565_design6 as d6  # ty: ignore[import-not-found]
+import e00581_bank as bank  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

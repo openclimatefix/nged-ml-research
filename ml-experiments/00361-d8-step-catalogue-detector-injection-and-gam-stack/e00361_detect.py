@@ -144,7 +144,7 @@ def detect_drops(*, power_mw: np.ndarray, threshold_mw: float = THRESHOLD_MW) ->
 
 def load_power_mw(*, site: str) -> tuple[np.ndarray, np.ndarray]:
     """Return the site's half-hourly end times and power in MW from experiment 252's cache."""
-    import e00252_common as common  # ty: ignore[unresolved-import]
+    import e00252_common as common  # ty: ignore[import-not-found]
 
     cache = common.load_cache()
     features = cache.sites[site]

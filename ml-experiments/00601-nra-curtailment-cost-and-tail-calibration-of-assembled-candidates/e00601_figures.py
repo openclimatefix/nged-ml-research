@@ -72,7 +72,7 @@ def dots(
     xs = alt.Scale(type="symlog") if log else alt.Scale(zero=zero)
     enc_y = alt.Y(f"{y}:N", title=ytitle, sort=order) if order else alt.Y(f"{y}:N", title=ytitle)
     layers = [
-        base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
             x=alt.X(f"{lo}:Q", scale=xs, title=title),
             x2=f"{hi}:Q",
             y=enc_y,
@@ -81,7 +81,7 @@ def dots(
             ),
             **({"yOffset": f"{offset}:N"} if offset else {}),
         ),
-        base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
             x=alt.X(f"{x}:Q", scale=xs),
             y=enc_y,
             color=alt.Color(f"{colour}:N", scale=scale),
@@ -90,7 +90,7 @@ def dots(
     ]
     if rule is not None:
         layers.append(
-            alt.Chart(pl.DataFrame({"v": [rule], "t": [rule_label]}).to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"v": [rule], "t": [rule_label]}).to_pandas())  # ty: ignore[missing-attribute]
             .mark_rule(strokeDash=[4, 3], color=theme.BLACK_1)
             .encode(x="v:Q")
         )

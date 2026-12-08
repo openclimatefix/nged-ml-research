@@ -12,8 +12,8 @@ experiment 278's input frame. Output: `work/prep/<site>_{x,y,keep,hist}.npy` and
     uv run --no-sync python ml-experiments/00334-*/e00334_prep.py
 """
 
-import e00164_common as c164  # ty: ignore[unresolved-import]
-import e00278_h_data as h_data  # ty: ignore[unresolved-import]
+import e00164_common as c164  # ty: ignore[import-not-found]
+import e00278_h_data as h_data  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.dp_calendar import bank_holiday_names

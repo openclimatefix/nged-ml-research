@@ -15,8 +15,8 @@ two ways:
 
 from typing import Final
 
-import e00412_models as m412  # ty: ignore[unresolved-import]
-import torch  # ty: ignore[unresolved-import]
+import e00412_models as m412  # ty: ignore[import-not-found]
+import torch  # ty: ignore[import-not-found]
 
 SignedMdn = m412.SignedMdn
 LEVELS: Final[tuple[float, ...]] = m412.LEVELS

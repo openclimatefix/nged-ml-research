@@ -16,11 +16,11 @@ import re
 import sys
 from typing import Final
 
-import e00285_common as c285  # ty: ignore[unresolved-import]
-import e00285_models as m285  # ty: ignore[unresolved-import]
-import e00285_score as s285  # ty: ignore[unresolved-import]
-import e00310_common as c310  # ty: ignore[unresolved-import]
-import e00310_score as s310  # ty: ignore[unresolved-import]
+import e00285_common as c285  # ty: ignore[import-not-found]
+import e00285_models as m285  # ty: ignore[import-not-found]
+import e00285_score as s285  # ty: ignore[import-not-found]
+import e00310_common as c310  # ty: ignore[import-not-found]
+import e00310_score as s310  # ty: ignore[import-not-found]
 import e00345_common as common
 import numpy as np
 import polars as pl

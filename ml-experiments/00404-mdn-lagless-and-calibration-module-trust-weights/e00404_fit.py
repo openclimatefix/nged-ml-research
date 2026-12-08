@@ -27,14 +27,14 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00404_lagless as lagless  # ty: ignore[unresolved-import]
-import e00404_models as models  # ty: ignore[unresolved-import]
-import e00404_rows as rows_mod  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00404_lagless as lagless  # ty: ignore[import-not-found]
+import e00404_models as models  # ty: ignore[import-not-found]
+import e00404_rows as rows_mod  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 WORK_DIR: Final[Path] = (
@@ -564,7 +564,7 @@ def fit_arm(
     )
     inject_world = arm != "A0"
     power_np, code = world_power(seed=100 + seed if inject_world else None)
-    import e00404_score  # ty: ignore[unresolved-import]  (score imports fit)
+    import e00404_score  # ty: ignore[import-not-found]  (score imports fit)
 
     event_mask = event_mask_of(code=code, real=e00404_score.real_event_mask(), device=device)
     power = torch.tensor(power_np, device=device)
@@ -587,16 +587,16 @@ def fit_arm(
     )
     metered = torch.tensor(metered_indicator(), device=device)
     torch.manual_seed(seed)
-    net = build_network(arm=arm, n_base=train.base.shape[1], n_trust=rows_mod.N_TRUST).to(device)  # ty: ignore[unresolved-attribute]
+    net = build_network(arm=arm, n_base=train.base.shape[1], n_trust=rows_mod.N_TRUST).to(device)  # ty: ignore[missing-attribute, missing-union-attribute]
     if trust_arm(arm=arm) is not None:
         sample = torch.randperm(len(train), device=device)[:TRUST_SAMPLE]  # ty: ignore[invalid-argument-type]
         stats = torch.stack(
             [
                 rows_mod.trust_inputs(
                     stack=stack,
-                    primary=train.primary[sample],  # ty: ignore[unresolved-attribute]
+                    primary=train.primary[sample],  # ty: ignore[missing-attribute, missing-union-attribute]
                     lag_grid=lag_grid[sample],
-                    origin=train.origin[sample],  # ty: ignore[unresolved-attribute]
+                    origin=train.origin[sample],  # ty: ignore[missing-attribute, missing-union-attribute]
                     step=0,
                 )
             ]
@@ -621,9 +621,9 @@ def fit_arm(
                 power=power,
             )  # fmt: skip
             log_w, mean, std = out[0] if isinstance(out[0], tuple) else out
-            z = (train.y[idx] - tm[train.primary[idx]]) / ts[train.primary[idx]]  # ty: ignore[unresolved-attribute]
+            z = (train.y[idx] - tm[train.primary[idx]]) / ts[train.primary[idx]]  # ty: ignore[missing-attribute, missing-union-attribute]
             nll = models.mixture_nll_parts(log_w=log_w, mean=mean, std=std, z=z)
-            w = train.weight[idx]  # ty: ignore[unresolved-attribute]
+            w = train.weight[idx]  # ty: ignore[missing-attribute, missing-union-attribute]
             loss = (nll * w).sum() / w.sum()
             optimiser.zero_grad()
             loss.backward()
@@ -639,7 +639,7 @@ def fit_arm(
             "arm": arm,
             "month": month,
             "seed": seed,
-            "n_base": train.base.shape[1],  # ty: ignore[unresolved-attribute]
+            "n_base": train.base.shape[1],  # ty: ignore[missing-attribute, missing-union-attribute]
             "target_mean": scalers.target_mean,
             "target_std": scalers.target_std,
             "standardiser_mean": scalers.standardiser.mean,

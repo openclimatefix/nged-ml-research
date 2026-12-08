@@ -330,10 +330,10 @@ def _lead_panel(*, frame: pl.DataFrame, title: str, height: int, last: bool) -> 
         scale=alt.Scale(domain=[0, 14], nice=False),
         axis=alt.Axis(values=list(range(0, 15, 2))),
     )
-    band = base.mark_area(opacity=0.14, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    band = base.mark_area(opacity=0.14, aria=False).encode(  # ty: ignore[missing-attribute]
         x=x, y=alt.Y("lower:Q"), y2="upper:Q", color=_line_colour()
     )
-    line = base.mark_line(aria=False).encode(  # ty: ignore[unresolved-attribute]
+    line = base.mark_line(aria=False).encode(  # ty: ignore[missing-attribute]
         x=x,
         y=alt.Y(
             "value:Q",
@@ -439,7 +439,7 @@ def figure_2_stages(*, tables: Tables, panel: tuple[str, str, str, str]) -> Any:
             "line:N", scale=alt.Scale(domain=order, range=[dashes[n] for n in order]), legend=None
         ),
     )
-    chart = base.mark_line(aria=False).properties(width=140, height=100)  # ty: ignore[unresolved-attribute]
+    chart = base.mark_line(aria=False).properties(width=140, height=100)  # ty: ignore[missing-attribute]
     return (
         chart.facet(
             facet=alt.Facet(
@@ -515,24 +515,24 @@ def _staircase_class_chart(*, frame: pl.DataFrame, target_class: str, last: bool
     first = (
         base.transform_filter("datum.step === null")
         .mark_rule(color=ocf.ENSEMBLE_LINE, strokeWidth=1)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x="qs_lower:Q", x2="qs_upper:Q", y=y
         )
     )
-    joiner = base.mark_rule(strokeDash=[2, 2], color=ocf.ENSEMBLE_LINE).encode(  # ty: ignore[unresolved-attribute]
+    joiner = base.mark_rule(strokeDash=[2, 2], color=ocf.ENSEMBLE_LINE).encode(  # ty: ignore[missing-attribute]
         x="previous:Q", x2="qs:Q", y=y
     )
-    step = base.mark_rule(strokeWidth=3, opacity=0.6).encode(  # ty: ignore[unresolved-attribute]
+    step = base.mark_rule(strokeWidth=3, opacity=0.6).encode(  # ty: ignore[missing-attribute]
         x="step_low:Q", x2="step_high:Q", y=y, color=colour
     )
-    dots = base.mark_point(filled=True, size=90, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=90, aria=False).encode(  # ty: ignore[missing-attribute]
         x=x, y=y, color=colour
     )
     left = alt.layer(first, joiner, step, dots).properties(
         width=270, height=34 * len(rows), title=_panel_title(text=CLASS_TITLES[target_class])
     )
     right = (
-        base.mark_text(align="left", fontSize=10, aria=False)  # ty: ignore[unresolved-attribute]
+        base.mark_text(align="left", fontSize=10, aria=False)  # ty: ignore[missing-attribute]
         .encode(y=alt.Y("row:N", sort=rows, axis=None), text="text:N", x=alt.value(0))
         .properties(
             width=130,
@@ -561,17 +561,17 @@ def _curtailment_stage_panel(*, tables: Tables) -> Any:
     zero = (
         alt.Chart(pl.DataFrame({"zero": [0.0]}))
         .mark_rule(color=ocf.BLACK_1)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x="zero:Q"
         )
     )
-    interval = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    interval = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         x="vs_nged_gbp_per_mw_day_lower:Q",
         x2="vs_nged_gbp_per_mw_day_upper:Q",
         y=y,
         color=alt.value(ocf.DATA_BLUE),
     )
-    dots = base.mark_point(filled=True, size=90, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=90, aria=False).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "vs_nged_gbp_per_mw_day:Q",
             title=(
@@ -614,7 +614,7 @@ def figure_3_staircase(*, tables: Tables) -> Any:
     return (
         alt.vconcat(*charts)
         .resolve_scale(x="independent", color="shared")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text="How we got to the best guess: the score after each added idea",
                 subtitle=(
@@ -678,15 +678,15 @@ def figure_4_ablations(*, tables: Tables) -> Any:
                 layers.append(
                     alt.Chart(pl.DataFrame({"low": [-width], "high": [width]}))
                     .mark_rect(color="#DDDDDD", opacity=0.6)
-                    .encode(x="low:Q", x2="high:Q")  # ty: ignore[unresolved-attribute]
+                    .encode(x="low:Q", x2="high:Q")  # ty: ignore[missing-attribute]
                 )
         layers += [
             alt.Chart(pl.DataFrame({"zero": [0.0]}))
             .mark_rule(color=ocf.BLACK_1)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x="zero:Q"
             ),
-            base.mark_bar(opacity=0.8, size=14).encode(  # ty: ignore[unresolved-attribute]
+            base.mark_bar(opacity=0.8, size=14).encode(  # ty: ignore[missing-attribute]
                 x=alt.X(
                     "difference:Q",
                     title=ABLATION_X_TITLE,
@@ -695,7 +695,7 @@ def figure_4_ablations(*, tables: Tables) -> Any:
                 y=y,
                 color=colour,
             ),
-            base.mark_rule(strokeWidth=2, color=ocf.BLACK_1).encode(  # ty: ignore[unresolved-attribute]
+            base.mark_rule(strokeWidth=2, color=ocf.BLACK_1).encode(  # ty: ignore[missing-attribute]
                 x="lower:Q", x2="upper:Q", y=y
             ),
         ]
@@ -709,7 +709,7 @@ def figure_4_ablations(*, tables: Tables) -> Any:
     return (
         alt.vconcat(*panels)
         .resolve_scale(x="independent", color="shared")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text="Taking out one idea at a time: which ideas the best guess needs",
                 subtitle=(
@@ -748,10 +748,10 @@ def _category_panel(
     x = alt.X("category:N", sort=list(order), title=x_title, axis=alt.Axis(labelAngle=0))
     offset = alt.XOffset("line:N", sort=list(BREAKDOWN_ORDER))
     colour = _line_colour(order=BREAKDOWN_ORDER)
-    rules = base.mark_rule(strokeWidth=1.5).encode(  # ty: ignore[unresolved-attribute]
+    rules = base.mark_rule(strokeWidth=1.5).encode(  # ty: ignore[missing-attribute]
         x=x, xOffset=offset, y="lower:Q", y2="upper:Q", color=colour
     )
-    dots = base.mark_point(filled=True, size=45, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=45, aria=False).encode(  # ty: ignore[missing-attribute]
         x=x,
         xOffset=offset,
         y=alt.Y("value:Q", title="Error (% of capacity)", scale=alt.Scale(zero=True)),
@@ -785,12 +785,12 @@ def _numeric_line_panel(
     layers = []
     if bands:
         layers.append(
-            base.mark_area(opacity=0.14, aria=False, clip=True).encode(  # ty: ignore[unresolved-attribute]
+            base.mark_area(opacity=0.14, aria=False, clip=True).encode(  # ty: ignore[missing-attribute]
                 x=x, y="lower:Q", y2="upper:Q", color=colour
             )
         )
     layers.append(
-        base.mark_line(aria=False, clip=True).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_line(aria=False, clip=True).encode(  # ty: ignore[missing-attribute]
             x=x,
             y=alt.Y("value:Q", title="Error (% of capacity)", scale=alt.Scale(zero=True)),
             color=colour,
@@ -915,18 +915,18 @@ def figure_6_by_series(*, tables: Tables) -> Any:
             alt.Chart(frame)
             .transform_aggregate(low="min(value)", high="max(value)", groupby=["series"])
             .mark_rule(color=ocf.ENSEMBLE_LINE)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x="low:Q", x2="high:Q", y=y
             )
         )
         interval = (
             base.transform_filter(alt.datum.line == BEST_GUESS)
             .mark_rule(strokeWidth=1.5, color=ocf.BRAND_ORANGE, opacity=0.6)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x="lower:Q", x2="upper:Q", y=y
             )
         )
-        dots = base.mark_point(filled=True, size=60, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        dots = base.mark_point(filled=True, size=60, aria=False).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "value:Q",
                 title=ERROR_TITLE if last else None,
@@ -950,7 +950,7 @@ def figure_6_by_series(*, tables: Tables) -> Any:
     return (
         alt.vconcat(*panels)
         .resolve_scale(x="shared")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text="Error by substation and by farm: best guess against NGED's heuristic",
                 subtitle=(
@@ -999,14 +999,14 @@ def figure_7a_reliability(*, tables: Tables) -> Any:
         diagonal = (
             alt.Chart(pl.DataFrame({"a": [0.0, 1.0]}))
             .mark_line(color=ocf.BLACK_1, strokeDash=[4, 3])
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x="a:Q", y="a:Q"
             )
         )
-        band = base.mark_area(opacity=0.12, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        band = base.mark_area(opacity=0.12, aria=False).encode(  # ty: ignore[missing-attribute]
             x=x, y="lower:Q", y2="upper:Q", color=_line_colour(order=TAIL_ARMS_ORDER)
         )
-        line = base.mark_line(point=True, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        line = base.mark_line(point=True, aria=False).encode(  # ty: ignore[missing-attribute]
             x=x,
             y=alt.Y(
                 "observed:Q",
@@ -1029,7 +1029,7 @@ def figure_7a_reliability(*, tables: Tables) -> Any:
         if len(panels) > 2
         else alt.hconcat(*panels)
     )
-    return grid.resolve_legend(color="shared").properties(
+    return grid.resolve_legend(color="shared").properties(  # ty: ignore[missing-attribute]
         title=_title(
             text="Do the forecast ranges contain the outcomes as often as they promise?",
             subtitle=(
@@ -1072,18 +1072,18 @@ def figure_7b_tail_gaps(*, tables: Tables) -> Any:
         zero = (
             alt.Chart(pl.DataFrame({"zero": [0.0]}))
             .mark_rule(color=ocf.BLACK_1)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 y="zero:Q"
             )
         )
-        rules = base.mark_rule(strokeWidth=1.5).encode(  # ty: ignore[unresolved-attribute]
+        rules = base.mark_rule(strokeWidth=1.5).encode(  # ty: ignore[missing-attribute]
             x=x,
             xOffset=offset,
             y="low:Q",
             y2="high:Q",
             color=_line_colour(order=TAIL_ARMS_ORDER),
         )
-        dots = base.mark_point(filled=True, size=45, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        dots = base.mark_point(filled=True, size=45, aria=False).encode(  # ty: ignore[missing-attribute]
             x=x,
             xOffset=offset,
             y=alt.Y("gap_points:Q", title="Observed minus promised (percentage points)"),
@@ -1097,7 +1097,7 @@ def figure_7b_tail_gaps(*, tables: Tables) -> Any:
     return (
         alt.vconcat(*panels)
         .resolve_legend(color="shared")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text="Extreme quantiles: how far the forecast ranges miss their promise",
                 subtitle=(
@@ -1140,7 +1140,7 @@ def figure_7c_pinball(*, tables: Tables) -> Any:
             axis=alt.Axis(labelLimit=300),
         ),
     )
-    text = base.mark_text(fontSize=11, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    text = base.mark_text(fontSize=11, aria=False).encode(  # ty: ignore[missing-attribute]
         text="text:N",
         color=alt.condition(alt.datum.best, alt.value(ocf.BRAND_ORANGE), alt.value(ocf.BLACK_1)),
     )
@@ -1196,14 +1196,14 @@ def figure_7d_tail_scores(*, tables: Tables) -> Any:
     )
     offset = alt.YOffset("line:N", sort=list(TAIL_ARMS_ORDER))
     base = alt.Chart(data)
-    rules = base.mark_rule(strokeWidth=1.5).encode(  # ty: ignore[unresolved-attribute]
+    rules = base.mark_rule(strokeWidth=1.5).encode(  # ty: ignore[missing-attribute]
         y=y,
         yOffset=offset,
         x="lower:Q",
         x2="upper:Q",
         color=_line_colour(order=TAIL_ARMS_ORDER),
     )
-    dots = base.mark_point(filled=True, size=40, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=40, aria=False).encode(  # ty: ignore[missing-attribute]
         y=y,
         yOffset=offset,
         x=alt.X(
@@ -1225,7 +1225,7 @@ def figure_7d_tail_scores(*, tables: Tables) -> Any:
             )
         )
         .resolve_scale(x="independent", y="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-union-attribute]
             title=_title(
                 text="Extreme-value accuracy: errors counted only beyond a series' usual range",
                 subtitle=(
@@ -1265,18 +1265,18 @@ def _cost_layers(
     zero = (
         alt.Chart(pl.DataFrame({"zero": [0.0]}))
         .mark_rule(color=ocf.BLACK_1)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x="zero:Q"
         )
     )
-    rules = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    rules = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         x="vs_nged_gbp_per_mw_day_lower:Q",
         x2="vs_nged_gbp_per_mw_day_upper:Q",
         y=y,
         yOffset=y_offset,
         color=colour,
     )
-    dots = base.mark_point(filled=True, size=70, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=70, aria=False).encode(  # ty: ignore[missing-attribute]
         x=_cost_x(title=x_title), y=y, yOffset=y_offset, color=colour, shape=shape
     )
     return alt.layer(zero, rules, dots)
@@ -1322,7 +1322,7 @@ def figure_8_curtailment(*, tables: Tables) -> Any:
     totals = (
         alt.Chart(annual)
         .mark_text(align="left", fontSize=10, aria=False)
-        .encode(y=alt.Y("label:N", sort=order_labels, axis=None), text="text:N", x=alt.value(0))  # ty: ignore[unresolved-attribute]
+        .encode(y=alt.Y("label:N", sort=order_labels, axis=None), text="text:N", x=alt.value(0))  # ty: ignore[missing-attribute]
         .properties(
             width=170, height=26 * len(order_labels), title=_panel_title(text="Annual total")
         )
@@ -1414,7 +1414,7 @@ def figure_8_curtailment(*, tables: Tables) -> Any:
     return (
         alt.vconcat(*panels)
         .resolve_scale(color="shared")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text=f"Curtailment cost compared with NGED's current method ({CURTAILMENT_LABEL})",
                 subtitle=(
@@ -1448,7 +1448,7 @@ def _primary_census_panel(*, census: pl.DataFrame) -> Any:
     return (
         alt.Chart(totals)
         .mark_text(align="left", fontSize=11, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y(
                 "row:N", sort=rows, title=None, axis=alt.Axis(labelFontSize=10, labelLimit=250)
             ),
@@ -1491,14 +1491,14 @@ def _side_panel(
     zero = (
         alt.Chart(pl.DataFrame({"zero": [0.0]}))
         .mark_rule(color=ocf.BLACK_1)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x="zero:Q"
         )
     )
-    rules = base.mark_rule(strokeWidth=2, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+    rules = base.mark_rule(strokeWidth=2, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
         x="lower:Q", x2="upper:Q", y=y
     )
-    dots = base.mark_point(filled=True, size=80, color=ocf.DATA_BLUE, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=80, color=ocf.DATA_BLUE, aria=False).encode(  # ty: ignore[missing-attribute]
         x=alt.X("difference:Q", title=x_title), y=y
     )
     return alt.layer(zero, rules, dots).properties(
@@ -1547,7 +1547,7 @@ def figure_9_side_panels(*, use_81: bool, use_54: bool) -> Any:
     return (
         alt.vconcat(*panels)
         .resolve_scale(x="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text="Side results from earlier experiments, on their own rows",
                 subtitle=(
@@ -1893,7 +1893,7 @@ def write_all(*, tables: Tables, svg_dir: Path, png_dir: Path, optimise: bool) -
     png_dir.mkdir(parents=True, exist_ok=True)
     for name, draw in figures(tables=tables).items():
         chart = draw().configure_view(stroke=None)
-        chart = chart.properties(padding=8)
+        chart = chart.properties(padding=8)  # ty: ignore[missing-attribute]
         chart.save(svg_dir / f"{name}.svg")
         chart.save(png_dir / f"{name}.png", scale_factor=2)
         if optimise:

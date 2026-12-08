@@ -16,9 +16,9 @@ Usage: python e00654_release_candidate.py
 from datetime import timedelta
 from typing import Final
 
-import e00578_common as k578  # ty: ignore[unresolved-import]
-import e00647_common as c647  # ty: ignore[unresolved-import]
-import e00650_common as c650  # ty: ignore[unresolved-import]
+import e00578_common as k578  # ty: ignore[import-not-found]
+import e00647_common as c647  # ty: ignore[import-not-found]
+import e00650_common as c650  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

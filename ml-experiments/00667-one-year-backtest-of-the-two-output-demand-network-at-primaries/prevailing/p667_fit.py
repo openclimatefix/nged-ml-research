@@ -23,18 +23,18 @@ import argparse
 import time
 from typing import Final
 
-import e00647_data as d647  # ty: ignore[unresolved-import]
-import e00647_fit as f647  # ty: ignore[unresolved-import]
-import e00647_head as h647  # ty: ignore[unresolved-import]
-import e00650_bank as gen  # ty: ignore[unresolved-import]
-import e00650_common as c650  # ty: ignore[unresolved-import]
-import e00652_score as s652  # ty: ignore[unresolved-import]
+import e00647_data as d647  # ty: ignore[import-not-found]
+import e00647_fit as f647  # ty: ignore[import-not-found]
+import e00647_head as h647  # ty: ignore[import-not-found]
+import e00650_bank as gen  # ty: ignore[import-not-found]
+import e00650_common as c650  # ty: ignore[import-not-found]
+import e00652_score as s652  # ty: ignore[import-not-found]
 import numpy as np
 import p667_data as dat
 import p667_head as head667
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
 MONTHS: Final = (
     "2025-11", "2025-12", "2026-01", "2026-02", "2026-03", "2026-04",

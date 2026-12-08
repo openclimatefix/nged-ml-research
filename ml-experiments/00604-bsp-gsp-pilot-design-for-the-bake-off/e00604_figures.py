@@ -63,7 +63,7 @@ def figure_history(df: pl.DataFrame) -> None:
         lines = (
             alt.Chart(sub)
             .mark_line(strokeWidth=1.6)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("time:T", title="Week", axis=alt.Axis(format="%b %Y")),
                 y=alt.Y("mw:Q", title="Weekly mean power (MW)"),
                 color=alt.Color(
@@ -78,7 +78,7 @@ def figure_history(df: pl.DataFrame) -> None:
             )
         )
         panels.append(lines.properties(width=WIDTH, height=300, title=kind))
-    alt.vconcat(*panels).resolve_scale(color="independent").save(DOCS / "figure_1_history.svg")
+    alt.vconcat(*panels).resolve_scale(color="independent").save(DOCS / "figure_1_history.svg")  # ty: ignore[missing-attribute]
 
 
 def figure_pairs(df: pl.DataFrame) -> None:
@@ -96,7 +96,7 @@ def figure_pairs(df: pl.DataFrame) -> None:
         panels.append(
             alt.Chart(sub.filter(pl.col("series").is_in(list(members))))
             .mark_line(strokeWidth=1.2)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X(
                     "time:T", title="Time (UTC)", axis=alt.Axis(format="%a %-d %b", tickCount=7)
                 ),
@@ -109,7 +109,7 @@ def figure_pairs(df: pl.DataFrame) -> None:
             )
             .properties(width=WIDTH, height=300, title=title)
         )
-    alt.vconcat(*panels).resolve_scale(color="independent").save(
+    alt.vconcat(*panels).resolve_scale(color="independent").save(  # ty: ignore[missing-attribute]
         DOCS / "figure_2_pairs_june_2026.svg"
     )
 

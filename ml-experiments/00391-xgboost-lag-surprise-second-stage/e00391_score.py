@@ -33,8 +33,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
-import e00379_adapter as adapter  # ty: ignore[unresolved-import]
-import e00379_score as ref379  # ty: ignore[unresolved-import]
+import e00379_adapter as adapter  # ty: ignore[import-not-found]
+import e00379_score as ref379  # ty: ignore[import-not-found]
 import e00391_assemble as assemble
 import e00391_fit as fit
 import numpy as np
@@ -267,7 +267,7 @@ def contrast(
         )  # fmt: skip
     except ValueError:
         return None
-    return {**result, "n_events": -1}  # ty: ignore[invalid-return-type]
+    return {**result, "n_events": -1}  # ty: ignore[invalid-explicit-return]
 
 
 def show(*, tag: str, result: dict[str, float] | None) -> None:

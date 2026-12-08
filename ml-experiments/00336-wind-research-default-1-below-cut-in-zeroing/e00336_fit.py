@@ -23,9 +23,9 @@ from types import SimpleNamespace
 for _name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
     os.environ.setdefault(_name, "1")
 
-import e00303_ens as ens  # noqa: E402  # isort: skip  # ty: ignore[unresolved-import]
-import e00303_fit as fit303  # noqa: E402  # isort: skip  # ty: ignore[unresolved-import]
-import e00326_fit as fit326  # noqa: E402  # isort: skip  # ty: ignore[unresolved-import]
+import e00303_ens as ens  # noqa: E402  # isort: skip  # ty: ignore[import-not-found]
+import e00303_fit as fit303  # noqa: E402  # isort: skip  # ty: ignore[import-not-found]
+import e00326_fit as fit326  # noqa: E402  # isort: skip  # ty: ignore[import-not-found]
 import e00336_common as common  # noqa: E402
 import numpy as np  # noqa: E402
 import polars as pl  # noqa: E402

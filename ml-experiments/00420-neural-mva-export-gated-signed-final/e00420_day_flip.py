@@ -22,9 +22,9 @@ import json
 from pathlib import Path
 from typing import Final
 
-import e00417_day_flip as flip  # ty: ignore[unresolved-import]
-import e00417_diagnostics as diag  # ty: ignore[unresolved-import]
-import e00417_inputs as inputs  # ty: ignore[unresolved-import]
+import e00417_day_flip as flip  # ty: ignore[import-not-found]
+import e00417_diagnostics as diag  # ty: ignore[import-not-found]
+import e00417_inputs as inputs  # ty: ignore[import-not-found]
 import numpy as np
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 

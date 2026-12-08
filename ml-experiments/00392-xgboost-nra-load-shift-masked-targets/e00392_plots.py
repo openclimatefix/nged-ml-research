@@ -36,8 +36,8 @@ from pathlib import Path
 from typing import Final, cast
 
 import altair as alt
-import e00379_adapter as adapter  # ty: ignore[unresolved-import]
-import e00392_score as score  # ty: ignore[unresolved-import]
+import e00379_adapter as adapter  # ty: ignore[import-not-found]
+import e00392_score as score  # ty: ignore[import-not-found]
 import plotting.ocf_theme as ocf
 import polars as pl
 from studies.charts import CONTENT_WIDTH_PX, wrapped
@@ -205,12 +205,12 @@ def days_from(*, column: str, onset: datetime) -> pl.Expr:
 def event_layers(*, onset_days: float, end_days: float, show_labels: bool) -> list:
     """Return the grey event band and its labelled start and end rules."""
     band = (
-        alt.Chart(pl.DataFrame({"a": [onset_days], "b": [end_days]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"a": [onset_days], "b": [end_days]}))  # ty: ignore[missing-attribute]
         .mark_rect(color=EVENT_COLOUR, opacity=0.6, aria=False)
         .encode(x="a:Q", x2="b:Q")
     )
     rules = (
-        alt.Chart(pl.DataFrame({"x": [onset_days, end_days]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [onset_days, end_days]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=ocf.BLACK_1, strokeDash=[4, 3], aria=False)
         .encode(x="x:Q")
     )
@@ -218,7 +218,7 @@ def event_layers(*, onset_days: float, end_days: float, show_labels: bool) -> li
     if show_labels:
         for position, text, align in ((onset_days, "start", "right"), (end_days, "end", "left")):
             layers.append(
-                alt.Chart(pl.DataFrame({"x": [position], "text": [text]}))  # ty: ignore[unresolved-attribute]
+                alt.Chart(pl.DataFrame({"x": [position], "text": [text]}))  # ty: ignore[missing-attribute]
                 .mark_text(
                     dx=-3 if align == "right" else 3,
                     align=align,
@@ -244,13 +244,13 @@ def arm_panel(
     )
     y = alt.Y("value:Q", title="MW", scale=alt.Scale(zero=False))
     base = alt.Chart(rows)
-    band = base.mark_area(color=FORECAST_BAND_COLOUR, opacity=0.8, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    band = base.mark_area(color=FORECAST_BAND_COLOUR, opacity=0.8, aria=False).encode(  # ty: ignore[missing-attribute]
         x=x, y="q05:Q", y2="q95:Q"
     )
-    median = base.mark_line(color=FORECAST_COLOUR, strokeWidth=1.5, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    median = base.mark_line(color=FORECAST_COLOUR, strokeWidth=1.5, aria=False).encode(  # ty: ignore[missing-attribute]
         x=x, y=alt.Y("q50:Q", title="MW", scale=alt.Scale(zero=False))
     )
-    actual = base.mark_line(color=ACTUAL_COLOUR, strokeWidth=1, aria=False).encode(x=x, y=y)  # ty: ignore[unresolved-attribute]
+    actual = base.mark_line(color=ACTUAL_COLOUR, strokeWidth=1, aria=False).encode(x=x, y=y)  # ty: ignore[missing-attribute]
     return alt.layer(
         *event_layers(onset_days=events[0], end_days=events[1], show_labels=True),
         band,
@@ -328,7 +328,7 @@ def event_figure(
     return (
         alt.vconcat(*panels, spacing=24)
         .properties(title=caption(title=title, subtitle=subtitle))
-        .configure_view(stroke=None)
+        .configure_view(stroke=None)  # ty: ignore[invalid-explicit-return]
     )
 
 
@@ -344,16 +344,16 @@ def fan_panel(
     )
     y_scale = alt.Scale(zero=False)
     base = alt.Chart(rows)
-    outer = base.mark_area(color=FORECAST_BAND_COLOUR, opacity=0.7, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    outer = base.mark_area(color=FORECAST_BAND_COLOUR, opacity=0.7, aria=False).encode(  # ty: ignore[missing-attribute]
         x=x, y=alt.Y("q05:Q", title="MW", scale=y_scale), y2="q95:Q"
     )
-    inner = base.mark_area(color=FORECAST_COLOUR, opacity=0.35, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    inner = base.mark_area(color=FORECAST_COLOUR, opacity=0.35, aria=False).encode(  # ty: ignore[missing-attribute]
         x=x, y=alt.Y("q25:Q", scale=y_scale), y2="q75:Q"
     )
-    median = base.mark_line(color=FORECAST_COLOUR, strokeWidth=1.5, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    median = base.mark_line(color=FORECAST_COLOUR, strokeWidth=1.5, aria=False).encode(  # ty: ignore[missing-attribute]
         x=x, y=alt.Y("q50:Q", scale=y_scale)
     )
-    actual = base.mark_line(color=ACTUAL_COLOUR, strokeWidth=1, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    actual = base.mark_line(color=ACTUAL_COLOUR, strokeWidth=1, aria=False).encode(  # ty: ignore[missing-attribute]
         x=x, y=alt.Y("value:Q", scale=y_scale)
     )
     return alt.layer(
@@ -418,7 +418,7 @@ def fan_figure(
     return (
         alt.vconcat(*panels, spacing=24)
         .properties(title=caption(title=title, subtitle=subtitle))
-        .configure_view(stroke=None)
+        .configure_view(stroke=None)  # ty: ignore[invalid-explicit-return]
     )
 
 

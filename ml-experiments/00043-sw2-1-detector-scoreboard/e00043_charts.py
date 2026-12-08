@@ -86,7 +86,7 @@ def figure_1() -> alt.TopLevelMixin:
     shade = (
         alt.Chart(pl.DataFrame({"x": [0.0, (event.end - event.onset) / 2]}))
         .mark_rule(color="#444444", strokeDash=[5, 3], strokeWidth=1.5)
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     spans = pl.DataFrame(
         [
@@ -99,12 +99,12 @@ def figure_1() -> alt.TopLevelMixin:
     detected = (
         alt.Chart(spans)
         .mark_rect(opacity=0.35, color=ocf.DATA_GREEN, yOffset=0)
-        .encode(x="a:Q", x2="b:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="a:Q", x2="b:Q")  # ty: ignore[missing-attribute]
     )
     line = (
         alt.Chart(data)
         .mark_line(strokeWidth=1.1, clip=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("hours:Q", title="Hours from the true start of the injected transfer"),
             y=alt.Y("residual:Q", title="Residual (MW)"),
             color=alt.Color(
@@ -173,7 +173,7 @@ def figure_2() -> alt.TopLevelMixin:
     bars = (
         alt.Chart(data)
         .mark_rule(strokeWidth=2)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=y,
             yOffset=offset,
             x=alt.X(
@@ -188,7 +188,7 @@ def figure_2() -> alt.TopLevelMixin:
     dots = (
         alt.Chart(data)
         .mark_point(filled=True, size=55, opacity=1)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=y, yOffset=offset, x="recall:Q", color=colour
         )
     )

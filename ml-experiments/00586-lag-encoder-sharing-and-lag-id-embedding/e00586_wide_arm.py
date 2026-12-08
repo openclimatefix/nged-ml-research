@@ -38,14 +38,14 @@ if MINE.months:
 _argv += ["--seeds", *map(str, MINE.seeds)]
 sys.argv = _argv
 
-import e00572_fit as e  # ty: ignore[unresolved-import]
-import e00581_bank as bank  # ty: ignore[unresolved-import]
-import e00585_lags as mylags  # ty: ignore[unresolved-import]
-import e00585_model as mymodel  # ty: ignore[unresolved-import]
+import e00572_fit as e  # ty: ignore[import-not-found]
+import e00581_bank as bank  # ty: ignore[import-not-found]
+import e00585_lags as mylags  # ty: ignore[import-not-found]
+import e00585_model as mymodel  # ty: ignore[import-not-found]
 import e00586_wide_model as wide
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 NAME = "00586-lag-encoder-sharing-and-lag-id-embedding"

@@ -8,7 +8,7 @@ Everything read from other experiments' folders is read only.
 from pathlib import Path
 from typing import Final
 
-import e00326_common as c326  # isort: skip  # ty: ignore[unresolved-import]
+import e00326_common as c326  # isort: skip  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 c303 = c326.c303

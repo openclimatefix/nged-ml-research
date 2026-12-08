@@ -13,14 +13,14 @@ from typing import Final
 
 import numpy as np
 import polars as pl
-from e00665_score import (  # ty: ignore[unresolved-import]
+from e00665_score import (  # ty: ignore[import-not-found]
     CELLS,
     boot_intervals,
     cell_stats,
     with_cells,
     wrec,
 )
-from e00670_report import paired_difference  # ty: ignore[unresolved-import]
+from e00670_report import paired_difference  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 OUT: Final[Path] = (

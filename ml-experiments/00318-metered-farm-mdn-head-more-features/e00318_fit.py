@@ -21,12 +21,12 @@ from datetime import datetime
 from pathlib import Path
 from typing import Final
 
-import e00310_common as c310  # ty: ignore[unresolved-import]
-import e00310_fit as f310  # ty: ignore[unresolved-import]
+import e00310_common as c310  # ty: ignore[import-not-found]
+import e00310_fit as f310  # ty: ignore[import-not-found]
 import e00318_common as common
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.tail_calibration import level_column
 
 N_PROCESSES: Final[int] = 4

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-import e00295_common as c295  # ty: ignore[unresolved-import]
+import e00295_common as c295  # ty: ignore[import-not-found]
 import e00328_common as c
 import numpy as np
 from sklearn.mixture import GaussianMixture

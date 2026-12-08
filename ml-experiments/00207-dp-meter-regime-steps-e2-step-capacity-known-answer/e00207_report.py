@@ -225,7 +225,7 @@ def figure_recovery(*, summary: pl.DataFrame) -> alt.TopLevelMixin:
     band = (
         alt.Chart(pl.DataFrame({"low": [common.SIZE_BAND[0]], "high": [common.SIZE_BAND[1]]}))
         .mark_rect(color=ocf.DATA_GREEN, opacity=0.2)
-        .encode(y=alt.Y("low:Q", scale=y_scale), y2="high:Q")  # ty: ignore[unresolved-attribute]
+        .encode(y=alt.Y("low:Q", scale=y_scale), y2="high:Q")  # ty: ignore[missing-attribute]
     )
     base = alt.Chart(data).encode(
         x=alt.X("site:N", sort=list(SITES), title=None, axis=alt.Axis(labelAngle=0)),
@@ -236,10 +236,10 @@ def figure_recovery(*, summary: pl.DataFrame) -> alt.TopLevelMixin:
             legend=alt.Legend(title=None, orient="top", columns=1, labelLimit=500),
         ),
     )
-    bars = base.mark_rule(strokeWidth=2.5).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=2.5).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("low:Q", title="Recovered step over injected step", scale=y_scale), y2="high:Q"
     )
-    points = base.mark_point(filled=True, size=45).encode(y=alt.Y("median:Q", scale=y_scale))  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=45).encode(y=alt.Y("median:Q", scale=y_scale))  # ty: ignore[missing-attribute]
     return alt.layer(band, bars, points).properties(
         width=WIDTH,
         height=260,
@@ -278,7 +278,7 @@ def figure_tradeoff(*, table: pl.DataFrame, paths: pl.DataFrame) -> alt.TopLevel
         lines = (
             alt.Chart(sub)
             .mark_line(point=True)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("weight:Q", scale=alt.Scale(type="log"), title="Total-variation weight"),
                 y=alt.Y("value:Q", title=title),
                 color=alt.Color(
@@ -292,7 +292,7 @@ def figure_tradeoff(*, table: pl.DataFrame, paths: pl.DataFrame) -> alt.TopLevel
         mark = (
             alt.Chart(pl.DataFrame({"y": [rule]}))
             .mark_rule(color="#808080", strokeDash=[4, 3])
-            .encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+            .encode(y="y:Q")  # ty: ignore[missing-attribute]
         )
         return (lines + mark).properties(width=WIDTH // 2 - 40, height=220)
 
@@ -356,7 +356,7 @@ def figure_paths(*, paths: pl.DataFrame, table: pl.DataFrame) -> alt.TopLevelMix
     lines = (
         alt.Chart(data)
         .mark_line()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("date:T", title=None),
             y=alt.Y("change_mw:Q", title="Fitted capacity, injected minus base (MW)"),
             color=alt.Color(

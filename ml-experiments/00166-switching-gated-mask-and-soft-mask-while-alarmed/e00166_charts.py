@@ -87,7 +87,7 @@ def _intervals(
         scale=_scale(arms),
     )
     return alt.layer(
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_rule(strokeWidth=2)
         .encode(
             x=alt.X("low:Q", title=x_title, scale=alt.Scale(domain=domain)),
@@ -96,7 +96,7 @@ def _intervals(
             yOffset="label:N",
             color=colour,
         ),
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=70)
         .encode(
             x="mean:Q",
@@ -106,7 +106,7 @@ def _intervals(
         ),
         alt.Chart(pl.DataFrame({"v": [0.0]}))
         .mark_rule(strokeDash=[4, 3], color="#888")
-        .encode(x="v:Q"),  # ty: ignore[unresolved-attribute]
+        .encode(x="v:Q"),  # ty: ignore[missing-attribute]
     ).properties(width=WIDTH, height=height, title=title)
 
 
@@ -182,14 +182,14 @@ def main() -> None:
     for r in d2.iter_rows(named=True):
         dx, dy = offsets.get(r["label"], (7, 0))
         texts.append(
-            alt.Chart(pl.DataFrame([r]))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame([r]))  # ty: ignore[missing-attribute]
             .mark_text(align="left" if dx > 0 else "right", dx=dx, dy=dy, fontSize=10)
             .encode(x="outside:Q", y="after:Q", text="label:N")
         )
     chart2 = alt.layer(
         alt.Chart(d2)
         .mark_point(filled=True, size=90)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "outside:Q",
                 title="Extra error on ordinary days, points (smaller is better)",
@@ -286,7 +286,7 @@ def main() -> None:
     }
     names["Stack, no mask"] = "#444444"
     chart4 = (
-        alt.Chart(pl.DataFrame(long))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(long))  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=70)
         .encode(
             x=alt.X(
@@ -313,7 +313,7 @@ def main() -> None:
     # figure 5: balance scores of the pair alarms
     balance = pl.read_parquet(WORK_DIR / "balance.parquet")
     chart5 = alt.layer(
-        alt.Chart(balance.select("balance_score"))  # ty: ignore[unresolved-attribute]
+        alt.Chart(balance.select("balance_score"))  # ty: ignore[missing-attribute]
         .mark_bar(color=ocf.DATA_BLUE)
         .encode(
             x=alt.X(
@@ -325,7 +325,7 @@ def main() -> None:
         ),
         alt.Chart(pl.DataFrame({"v": [BALANCE_GATE]}))
         .mark_rule(strokeDash=[4, 3], color=ocf.BRAND_ORANGE, strokeWidth=2)
-        .encode(x="v:Q"),  # ty: ignore[unresolved-attribute]
+        .encode(x="v:Q"),  # ty: ignore[missing-attribute]
     ).properties(
         width=WIDTH,
         height=200,

@@ -128,7 +128,7 @@ def _download(chunk: PlannedChunk, destination: Path) -> None:
 
     The remote job is deleted if the wait is interrupted or fails; see `retrieve_with_cleanup`.
     """
-    from ecmwf.datastores import Client  # ty: ignore[unresolved-import]  # `--with cdsapi` only
+    from ecmwf.datastores import Client  # ty: ignore[import-not-found]  # `--with cdsapi` only
 
     url, key = _credentials()
     retrieve_with_cleanup(

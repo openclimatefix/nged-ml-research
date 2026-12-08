@@ -17,12 +17,12 @@ Usage: python e00621_probe.py --cutoff 2026-06 --conditions control farm_mw4_r0 
 import argparse
 from datetime import UTC, date, datetime, timedelta
 
-import e00397_models as base  # ty: ignore[unresolved-import]
-import e00554_model as m  # ty: ignore[unresolved-import]
+import e00397_models as base  # ty: ignore[import-not-found]
+import e00554_model as m  # ty: ignore[import-not-found]
 import e00621_common as k
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 PROBE_DATES: tuple[date, ...] = tuple(date(2025, 4, 9) + timedelta(days=14 * i) for i in range(12))
 """Twelve Wednesdays from 2025-04-09 to 2025-09-10; every one lies inside both cutoffs' pretraining rows."""

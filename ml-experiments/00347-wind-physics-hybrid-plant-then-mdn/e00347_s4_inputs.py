@@ -31,11 +31,11 @@ for _name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
     os.environ.setdefault(_name, "1")
 os.environ.setdefault("E00347_TORCH_THREADS", "2")
 
-import e00230_core as core230  # noqa: E402  # ty: ignore[unresolved-import]
-import e00303_common as c303  # noqa: E402  # ty: ignore[unresolved-import]
-import e00303_ens as ens303  # noqa: E402  # ty: ignore[unresolved-import]
-import e00303_ens_final as ens_final  # noqa: E402  # ty: ignore[unresolved-import]
-import e00303_score as score303  # noqa: E402  # ty: ignore[unresolved-import]
+import e00230_core as core230  # noqa: E402  # ty: ignore[import-not-found]
+import e00303_common as c303  # noqa: E402  # ty: ignore[import-not-found]
+import e00303_ens as ens303  # noqa: E402  # ty: ignore[import-not-found]
+import e00303_ens_final as ens_final  # noqa: E402  # ty: ignore[import-not-found]
+import e00303_score as score303  # noqa: E402  # ty: ignore[import-not-found]
 import e00347_common as common  # noqa: E402
 import e00347_plant as plant  # noqa: E402
 import numpy as np  # noqa: E402

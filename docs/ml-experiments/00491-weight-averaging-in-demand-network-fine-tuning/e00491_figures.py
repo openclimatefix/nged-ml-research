@@ -61,9 +61,9 @@ def figure_score_by_arm() -> None:
     )
     panels = []
     for name in ("eight", "six_clean"):
-        part = absolute.filter(pl.col("slice") == name).to_pandas()  # ty: ignore[unresolved-attribute]
+        part = absolute.filter(pl.col("slice") == name).to_pandas()  # ty: ignore[missing-attribute]
         panels.append(
-            alt.Chart(part)  # ty: ignore[unresolved-attribute]
+            alt.Chart(part)  # ty: ignore[missing-attribute]
             .mark_point(filled=True, size=70, color=theme.BRAND_ORANGE)
             .encode(
                 x=alt.X("crps:Q", title="CRPS (points of capacity)", scale=alt.Scale(zero=False)),
@@ -74,7 +74,7 @@ def figure_score_by_arm() -> None:
     chart = (
         alt.vconcat(*panels)
         .resolve_scale(x="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 "Score of each arm, 1.15 widening, mean of three seeds (smaller is better).",
                 "Pool2, Pool3, and Pool5 average 2, 3, and 5 networks; the other arms serve one.",
@@ -93,17 +93,17 @@ def figure_closure() -> None:
     )
     panels = []
     for name in ("eight", "six_clean"):
-        part = closure.filter(pl.col("slice") == name).to_pandas()  # ty: ignore[unresolved-attribute]
+        part = closure.filter(pl.col("slice") == name).to_pandas()  # ty: ignore[missing-attribute]
         base = alt.Chart(part).encode(y=alt.Y("arm:N", sort=ARM_ORDER, title=None))
-        bars = base.mark_rule(color=theme.DATA_BLUE, strokeWidth=3).encode(  # ty: ignore[unresolved-attribute]
+        bars = base.mark_rule(color=theme.DATA_BLUE, strokeWidth=3).encode(  # ty: ignore[missing-attribute]
             x=alt.X("low:Q", title="Share of the gap closed", scale=alt.Scale(domain=[-0.2, 1.3])),
             x2="high:Q",
         )
-        dots = base.mark_point(filled=True, size=70, color=theme.BRAND_ORANGE).encode(  # ty: ignore[unresolved-attribute]
+        dots = base.mark_point(filled=True, size=70, color=theme.BRAND_ORANGE).encode(  # ty: ignore[missing-attribute]
             x="closure_share:Q"
         )
         rule = (
-            alt.Chart(pl.DataFrame({"x": [0.4]}).to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"x": [0.4]}).to_pandas())  # ty: ignore[missing-attribute]
             .mark_rule(strokeDash=[4, 4], color="#1A1A1A")
             .encode(x="x:Q")
         )
@@ -131,7 +131,7 @@ def figure_contrasts() -> None:
             & pl.col("counted")
         )
         .with_columns(pl.col("slice").replace(SLICE_NAMES).alias("slice_name"))
-        .to_pandas()  # ty: ignore[unresolved-attribute]
+        .to_pandas()  # ty: ignore[missing-attribute]
     )
     panels = []
     for reference in ("S0f", "Pool5"):
@@ -145,13 +145,13 @@ def figure_contrasts() -> None:
             ),
             yOffset="contrast:N",
         )
-        bars = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[unresolved-attribute]
+        bars = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[missing-attribute]
             x=alt.X("low_bonferroni:Q", title="Change in CRPS (points; negative is better)"),
             x2="high_bonferroni:Q",
         )
-        dots = base.mark_point(filled=True, size=60).encode(x="difference:Q")  # ty: ignore[unresolved-attribute]
+        dots = base.mark_point(filled=True, size=60).encode(x="difference:Q")  # ty: ignore[missing-attribute]
         zero = (
-            alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas())  # ty: ignore[missing-attribute]
             .mark_rule(color="#1A1A1A")
             .encode(x="x:Q")
         )
@@ -171,12 +171,12 @@ def figure_contrasts() -> None:
 
 def example_table() -> pl.DataFrame:
     """Return the example Primary's forecasts and actuals for one origin (read from the stored cells)."""
-    import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-    import e00425_prep as prep425  # ty: ignore[unresolved-import]
-    import e00470_build as build470  # ty: ignore[unresolved-import]
-    import e00470_score as score470  # ty: ignore[unresolved-import]
-    import e00491_score as score  # ty: ignore[unresolved-import]
-    from e00435_tailcore import widen  # ty: ignore[unresolved-import]
+    import e00377_adapter as adapter  # ty: ignore[import-not-found]
+    import e00425_prep as prep425  # ty: ignore[import-not-found]
+    import e00470_build as build470  # ty: ignore[import-not-found]
+    import e00470_score as score470  # ty: ignore[import-not-found]
+    import e00491_score as score  # ty: ignore[import-not-found]
+    from e00435_tailcore import widen  # ty: ignore[import-not-found]
 
     month = EXAMPLE_ORIGIN[:7]
     ctx = prep425.cleaned_scoring_context(series=adapter.series_table())
@@ -212,15 +212,15 @@ def figure_examples() -> None:
     """Draw a day-ahead and a 14-day forecast of one Primary: S0, EMA, and Pool5."""
     table = example_table()
     for tag, hours, width in (("day_ahead", (12.0, 36.0), WIDTH), ("14_days", (0.0, 340.0), WIDTH)):
-        part = table.filter(pl.col("lead_hours").is_between(*hours)).to_pandas()  # ty: ignore[unresolved-attribute]
+        part = table.filter(pl.col("lead_hours").is_between(*hours)).to_pandas()  # ty: ignore[missing-attribute]
         x = alt.X("valid_time:T", title=None)
         band = (
-            alt.Chart(part[part["arm"] == "EMA"])  # ty: ignore[unresolved-attribute]
+            alt.Chart(part[part["arm"] == "EMA"])  # ty: ignore[missing-attribute]
             .mark_area(opacity=0.2, color=theme.DATA_BLUE)
             .encode(x=x, y=alt.Y("q05:Q", title="Power (MW)"), y2="q95:Q")
         )
         lines = (
-            alt.Chart(part)  # ty: ignore[unresolved-attribute]
+            alt.Chart(part)  # ty: ignore[missing-attribute]
             .mark_line(strokeWidth=1.5)
             .encode(
                 x=x,
@@ -236,7 +236,7 @@ def figure_examples() -> None:
             )
         )
         actual = (
-            alt.Chart(part[part["arm"] == "S0"])  # ty: ignore[unresolved-attribute]
+            alt.Chart(part[part["arm"] == "S0"])  # ty: ignore[missing-attribute]
             .mark_line(color="#1A1A1A", strokeWidth=2)
             .encode(x=x, y="actual:Q")
         )

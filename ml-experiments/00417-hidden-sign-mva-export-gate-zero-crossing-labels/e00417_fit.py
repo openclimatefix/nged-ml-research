@@ -27,14 +27,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
-import e00397_prep as base  # ty: ignore[unresolved-import]
-import e00412_fit as f412  # ty: ignore[unresolved-import]
+import e00397_prep as base  # ty: ignore[import-not-found]
+import e00412_fit as f412  # ty: ignore[import-not-found]
 import e00417_gates as gates
 import e00417_inputs as inputs
 import e00417_models as models
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 BATCH: Final[int] = f412.BATCH
 MAX_EPOCHS: Final[int] = f412.MAX_EPOCHS

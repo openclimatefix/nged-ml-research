@@ -11,9 +11,9 @@ import json
 import pickle
 from typing import Final
 
-import e00514_data as d514  # ty: ignore[unresolved-import]
-import e00514_tables as tables  # ty: ignore[unresolved-import]
-import e00514_train as train  # ty: ignore[unresolved-import]
+import e00514_data as d514  # ty: ignore[import-not-found]
+import e00514_tables as tables  # ty: ignore[import-not-found]
+import e00514_train as train  # ty: ignore[import-not-found]
 import numpy as np
 
 HALF_LIFE_DAYS: Final[float] = 90.0

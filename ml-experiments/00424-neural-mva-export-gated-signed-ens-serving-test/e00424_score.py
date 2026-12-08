@@ -20,9 +20,9 @@ import json
 from pathlib import Path
 from typing import Final
 
-import e00417_inputs as i417  # ty: ignore[unresolved-import]
-import e00420_score as s420  # ty: ignore[unresolved-import]
-import e00424_fit as fit  # ty: ignore[unresolved-import]
+import e00417_inputs as i417  # ty: ignore[import-not-found]
+import e00420_score as s420  # ty: ignore[import-not-found]
+import e00424_fit as fit  # ty: ignore[import-not-found]
 import polars as pl
 
 OUT_DIR: Final[Path] = fit.OUT_DIR

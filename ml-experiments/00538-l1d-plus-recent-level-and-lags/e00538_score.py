@@ -15,7 +15,7 @@ import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 sys.path[:0] = [str(p) for p in Path(__file__).resolve().parents[1].iterdir() if p.is_dir()]
-import e00521_stats as s  # ty: ignore[unresolved-import]
+import e00521_stats as s  # ty: ignore[import-not-found]
 
 DD = Path(str(ML_EXPERIMENTS_DATA_DIR))
 W = DD / "00538-l1d-plus-recent-level-and-lags"

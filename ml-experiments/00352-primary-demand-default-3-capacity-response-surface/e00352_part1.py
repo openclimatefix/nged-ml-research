@@ -8,8 +8,8 @@ half-hours, with the count of rows behind each cell.
     uv run --no-sync python ml-experiments/00352-*/e00352_part1.py
 """
 
-import e00349_run_common as run_common  # ty: ignore[unresolved-import]
-import e00349_score as score  # ty: ignore[unresolved-import]
+import e00349_run_common as run_common  # ty: ignore[import-not-found]
+import e00349_score as score  # ty: ignore[import-not-found]
 import e00352_common as common
 import numpy as np
 import polars as pl

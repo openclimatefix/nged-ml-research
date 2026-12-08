@@ -70,11 +70,11 @@ def figure_recall(*, data: pl.DataFrame) -> alt.TopLevelMixin:
         ),
     )
     chart = (
-        base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule().encode(  # ty: ignore[missing-attribute]
             x=alt.X("low:Q", title="Share of moved MW found", scale=alt.Scale(domain=[0, 1])),
             x2="high:Q",
         )
-        + base.mark_point(filled=True, size=70).encode(x="point:Q")  # ty: ignore[unresolved-attribute]
+        + base.mark_point(filled=True, size=70).encode(x="point:Q")  # ty: ignore[missing-attribute]
     ).properties(width=WIDTH, height=110)
     return (
         chart.facet(
@@ -137,7 +137,7 @@ def figure_by_step(*, data: pl.DataFrame) -> alt.TopLevelMixin:
     chart = (
         alt.Chart(pl.DataFrame(rows))
         .mark_bar()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "step:N", sort=steps, title="Donor step (noise units)", axis=alt.Axis(labelAngle=0)
             ),

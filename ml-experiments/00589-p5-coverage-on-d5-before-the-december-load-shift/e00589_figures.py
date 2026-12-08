@@ -36,7 +36,7 @@ def d5_daily() -> None:
     layers = []
     for arm in ("C0", "P5"):
         layers.append(
-            base.mark_area(opacity=0.18, color=COLOUR[arm]).encode(  # ty: ignore[unresolved-attribute]
+            base.mark_area(opacity=0.18, color=COLOUR[arm]).encode(  # ty: ignore[missing-attribute]
                 y=alt.Y(
                     f"{arm}_q05:Q",
                     title="Power, % of capacity (daily mean, forecasts issued 24-48 h ahead)",
@@ -44,10 +44,10 @@ def d5_daily() -> None:
                 y2=f"{arm}_q95:Q",
             )
         )
-        layers.append(base.mark_line(color=COLOUR[arm], strokeWidth=1.5).encode(y=f"{arm}_q50:Q"))  # ty: ignore[unresolved-attribute]
-    layers.append(base.mark_line(color="black", strokeWidth=2).encode(y="obs:Q"))  # ty: ignore[unresolved-attribute]
+        layers.append(base.mark_line(color=COLOUR[arm], strokeWidth=1.5).encode(y=f"{arm}_q50:Q"))  # ty: ignore[missing-attribute]
+    layers.append(base.mark_line(color="black", strokeWidth=2).encode(y="obs:Q"))  # ty: ignore[missing-attribute]
     rule = (
-        alt.Chart(pl.DataFrame({"date": [day_date_py(ONSET_DAY)]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"date": [day_date_py(ONSET_DAY)]}))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 3], color="black")
         .encode(x="date:T")
     )
@@ -76,7 +76,7 @@ def day_date_py(day: int):
 def by_primary() -> None:
     d = pl.read_csv(T / "event_free_by_primary.csv")
     chart = (
-        alt.Chart(d)  # ty: ignore[unresolved-attribute]
+        alt.Chart(d)  # ty: ignore[missing-attribute]
         .mark_circle(size=70)
         .encode(
             y=alt.Y("label:N", sort=alt.EncodingSortField("cover90", op="min"), title="Primary"),
@@ -92,7 +92,7 @@ def by_primary() -> None:
             ),
         )
     )
-    nominal = alt.Chart(pl.DataFrame({"x": [0.9]})).mark_rule(strokeDash=[4, 3]).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    nominal = alt.Chart(pl.DataFrame({"x": [0.9]})).mark_rule(strokeDash=[4, 3]).encode(x="x:Q")  # ty: ignore[missing-attribute]
     (chart + nominal).properties(
         width=480,
         height=300,
@@ -107,7 +107,7 @@ def by_primary() -> None:
 def december_bias() -> None:
     d = pl.read_csv(T / "december_before_d5_onset_by_primary.csv")
     chart = (
-        alt.Chart(d)  # ty: ignore[unresolved-attribute]
+        alt.Chart(d)  # ty: ignore[missing-attribute]
         .mark_circle(size=70)
         .encode(
             y=alt.Y(
@@ -126,7 +126,7 @@ def december_bias() -> None:
             ),
         )
     )
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule().encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule().encode(x="x:Q")  # ty: ignore[missing-attribute]
     (chart + zero).properties(
         width=480,
         height=300,

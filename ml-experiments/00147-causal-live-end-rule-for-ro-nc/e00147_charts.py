@@ -59,7 +59,7 @@ def figure_end_error(*, results: pl.DataFrame) -> alt.TopLevelMixin:
     return (
         alt.Chart(data)
         .mark_bar(opacity=0.8)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("hours:Q", bin=alt.Bin(step=2), title="End error in hours (late is positive)"),
             y=alt.Y("count():Q", title="Injected transfers whose onset is found"),
             color=alt.Color("setting:N", title="Rule"),
@@ -82,7 +82,7 @@ def figure_share_found(*, summary: pl.DataFrame) -> alt.TopLevelMixin:
     return (
         alt.Chart(summary)
         .mark_bar(color=ocf.DATA_BLUE)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("rule:N", title=None, sort=["R0", "R2", "R3", "R1"]),
             x=alt.X("share:Q", title="Share of moved MW found", scale=alt.Scale(domain=[0, 1])),
             tooltip=["rule", "share", "low", "high"],
@@ -103,7 +103,7 @@ def figure_merge(*, merges: pl.DataFrame) -> alt.TopLevelMixin:
     return (
         alt.Chart(merges)
         .mark_bar(color=ocf.DATA_BLUE)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("tolerance:N", title="Merge tolerance in half-hours", sort=None),
             y=alt.Y("share_2p:Q", title="Share with 2 or more intervals"),
             tooltip=["tolerance", "share_2p", "share_found"],

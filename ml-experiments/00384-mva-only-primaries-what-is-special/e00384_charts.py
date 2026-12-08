@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00384_analysis as analysis  # ty: ignore[unresolved-import]
+import e00384_analysis as analysis  # ty: ignore[import-not-found]
 import numpy as np
 import plotting.ocf_theme as ocf
 import polars as pl
@@ -58,9 +58,9 @@ def strip_figure(table: pl.DataFrame) -> alt.Chart:
         x=alt.X("value:Q", title=None),
     )  # fmt: skip
     dots = base.mark_circle(size=60)  # ty: ignore[invalid-argument-type]
-    text = base.mark_text(dx=0, dy=-9, fontSize=8).encode(text="label:N")  # ty: ignore[unresolved-attribute]
+    text = base.mark_text(dx=0, dy=-9, fontSize=8).encode(text="label:N")  # ty: ignore[missing-attribute]
     return (
-        alt.layer(dots, text).properties(width=250, height=90)  # ty: ignore[invalid-argument-type]
+        alt.layer(dots, text).properties(width=250, height=90)  # ty: ignore[invalid-argument-type, missing-union-attribute]
         .facet(facet=alt.Facet("panel:N", sort=list(SHOWN.values()), title=None), columns=2)
         .resolve_scale(x="independent")
         .properties(title=alt.TitleParams(
@@ -79,7 +79,7 @@ def scatter(*, table: pl.DataFrame, measure: str, label: str) -> alt.LayerChart 
     )
     return alt.layer(
         points.mark_circle(size=70),  # ty: ignore[invalid-argument-type]
-        points.mark_text(dx=9, dy=-6, fontSize=9).encode(text="label:N"),  # ty: ignore[unresolved-attribute]
+        points.mark_text(dx=9, dy=-6, fontSize=9).encode(text="label:N"),  # ty: ignore[missing-attribute]
     ).properties(width=WIDTH, height=200)
 
 
@@ -106,11 +106,11 @@ def rho_figure(table: pl.DataFrame) -> alt.LayerChart | alt.FacetChart:
                         legend=alt.Legend(title=None, orient="top", columns=1, labelLimit=300)),
     )  # fmt: skip
     rule = (alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#000000", strokeDash=[3, 3])
-            .encode(x="x:Q"))  # fmt: skip  # ty: ignore[unresolved-attribute]
-    bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+            .encode(x="x:Q"))  # fmt: skip  # ty: ignore[missing-attribute]
+    bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         x=alt.X("loo_min:Q", title="Spearman rho with the gap"), x2="loo_max:Q"
     )
-    dots = base.mark_circle(size=60).encode(x="rho:Q")  # ty: ignore[unresolved-attribute]
+    dots = base.mark_circle(size=60).encode(x="rho:Q")  # ty: ignore[missing-attribute]
     return alt.layer(rule, bars, dots).properties(
         width=WIDTH, height=300, padding={"left": 5, "right": 40, "top": 5, "bottom": 5},
         title=alt.TitleParams(

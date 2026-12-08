@@ -15,10 +15,10 @@ source <paths>; uv run --no-sync python ml-experiments/00512-*/e00512_score.py
 from pathlib import Path
 from typing import Final
 
-import e00404_report as report  # ty: ignore[unresolved-import]
-import e00470_build as build470  # ty: ignore[unresolved-import]
-import e00470_score as score470  # ty: ignore[unresolved-import]
-import e00510_common as c  # ty: ignore[unresolved-import]
+import e00404_report as report  # ty: ignore[import-not-found]
+import e00470_build as build470  # ty: ignore[import-not-found]
+import e00470_score as score470  # ty: ignore[import-not-found]
+import e00510_common as c  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

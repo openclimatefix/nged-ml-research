@@ -84,7 +84,7 @@ def simplex_points(*, n_components: int, step: float) -> np.ndarray:
     ticks = np.arange(0.0, 1.0 + 1e-9, step)
     grid = np.stack(np.meshgrid(*([ticks] * (n_components - 1)), indexing="ij"), axis=-1)
     grid = grid.reshape(-1, n_components - 1)
-    grid = grid[grid.sum(axis=1) <= 1.0 + 1e-9]
+    grid = grid[grid.sum(axis=1) <= 1.0 + 1e-9]  # ty: ignore[no-matching-overload]
     return np.column_stack([grid, 1.0 - grid.sum(axis=1)])
 
 

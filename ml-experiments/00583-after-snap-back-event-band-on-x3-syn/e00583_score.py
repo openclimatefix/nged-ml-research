@@ -15,8 +15,8 @@ No fit and no GPU. Phases are by valid time, as in experiment 582. The rule's ga
 are at least 24 h old at the forecast origin (09:00 UTC daily).
 """
 
-import e00581_bank as bank  # ty: ignore[unresolved-import]
-import e00582_score as sc  # ty: ignore[unresolved-import]
+import e00581_bank as bank  # ty: ignore[import-not-found]
+import e00582_score as sc  # ty: ignore[import-not-found]
 import e00583_common as c
 import numpy as np
 import polars as pl

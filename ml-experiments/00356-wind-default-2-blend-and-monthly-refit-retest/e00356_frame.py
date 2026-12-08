@@ -16,9 +16,9 @@ import os
 for _name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
     os.environ.setdefault(_name, "1")
 
-import e00303_common as c303  # noqa: E402  # isort: skip  # ty: ignore[unresolved-import]
-import e00336_common as c336  # noqa: E402  # isort: skip  # ty: ignore[unresolved-import]
-import e00347_s4_data as data  # noqa: E402  # isort: skip  # ty: ignore[unresolved-import]
+import e00303_common as c303  # noqa: E402  # isort: skip  # ty: ignore[import-not-found]
+import e00336_common as c336  # noqa: E402  # isort: skip  # ty: ignore[import-not-found]
+import e00347_s4_data as data  # noqa: E402  # isort: skip  # ty: ignore[import-not-found]
 import e00356_common as common  # noqa: E402
 import numpy as np  # noqa: E402
 import polars as pl  # noqa: E402
@@ -90,7 +90,7 @@ def main() -> None:
     index = joined["d1_row"].to_numpy()
     d1 = np.stack([np.load(common.DATA_DIR / f"d1_s{s}.npy")[index] for s in range(3)])
     # The scored year: experiment 33's Tuesday runs, by key.
-    import e00303_score as score303  # isort: skip  # ty: ignore[unresolved-import]
+    import e00303_score as score303  # isort: skip  # ty: ignore[import-not-found]
 
     scored_keys = (
         score303.ordered_cases().select(*c303.KEY_COLUMNS).with_columns(scored=pl.lit(value=True))

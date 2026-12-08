@@ -119,7 +119,7 @@ def main() -> None:
         .with_columns(group=pl.col("arm").map_elements(_group, return_dtype=pl.String))
     )
     chart: Any = (
-        alt.Chart(inj)  # ty: ignore[unresolved-attribute]
+        alt.Chart(inj)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             y=alt.Y("arm:N", sort=list(ARM_ORDER), title=None),

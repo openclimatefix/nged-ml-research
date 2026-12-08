@@ -20,8 +20,8 @@ from typing import Final
 
 import numpy as np
 import pvlib
-import torch  # ty: ignore[unresolved-import]
-from torch.nn import functional as F  # noqa: N812  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
+from torch.nn import functional as F  # noqa: N812  # ty: ignore[import-not-found]
 
 GROUND_ALBEDO: Final[float] = 0.2
 TEMPERATURE_COEFFICIENT: Final[float] = 0.004

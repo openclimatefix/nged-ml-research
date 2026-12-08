@@ -428,22 +428,22 @@ def _leaderboard_panel(
     reference_rules = (
         alt.Chart(references)
         .mark_rule(color=REFERENCE_COLOUR, strokeWidth=2, aria=False)
-        .encode(y=alt.Y("value:Q", scale=y_scale))  # ty: ignore[unresolved-attribute]
+        .encode(y=alt.Y("value:Q", scale=y_scale))  # ty: ignore[missing-attribute]
     )
     reference_text = (
         alt.Chart(references.with_columns(x=pl.lit(15.7)))
         .mark_text(align="right", baseline="bottom", dy=-3, color=ocf.BLACK_1, aria=False)
-        .encode(x=alt.X("x:Q", scale=x_scale), y=alt.Y("value:Q", scale=y_scale), text="name:N")  # ty: ignore[unresolved-attribute]
+        .encode(x=alt.X("x:Q", scale=x_scale), y=alt.Y("value:Q", scale=y_scale), text="name:N")  # ty: ignore[missing-attribute]
     )
     lines = (
         alt.Chart(data.filter(pl.col("series") != "Climatology"))
         .mark_line(strokeWidth=1.5, aria=False)
-        .encode(x=x, y=y, color=colour, detail="series:N")  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y=y, color=colour, detail="series:N")  # ty: ignore[missing-attribute]
     )
     intervals = (
         alt.Chart(data)
         .mark_rule(strokeWidth=1.5, aria=False)
-        .encode(x=x, y=alt.Y("lower_95:Q", scale=y_scale), y2="upper_95:Q", color=colour)  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y=alt.Y("lower_95:Q", scale=y_scale), y2="upper_95:Q", color=colour)  # ty: ignore[missing-attribute]
     )
     tooltip = [
         alt.Tooltip("series:N", title="Series"),
@@ -455,7 +455,7 @@ def _leaderboard_panel(
     points = (
         alt.Chart(data)
         .mark_point(filled=True, size=55, opacity=1, aria=False)
-        .encode(x=x, y=y, color=colour, tooltip=tooltip)  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y=y, color=colour, tooltip=tooltip)  # ty: ignore[missing-attribute]
     )
     panel = alt.LayerChart(
         layer=[reference_rules, reference_text, lines, intervals, points],
@@ -506,12 +506,12 @@ def _key(*, title: str, labels: list[str], colours: list[str], width: int) -> al
     points = (
         alt.Chart(data)
         .mark_point(filled=True, size=55, opacity=1, aria=False)
-        .encode(x=alt.X("x:Q", scale=None), y=alt.value(8), color=alt.Color("colour:N", scale=None))  # ty: ignore[unresolved-attribute]
+        .encode(x=alt.X("x:Q", scale=None), y=alt.value(8), color=alt.Color("colour:N", scale=None))  # ty: ignore[missing-attribute]
     )
     text = (
         alt.Chart(data)
         .mark_text(align="left", dx=10, color=ocf.BLACK_1, limit=slot - 20)
-        .encode(x=alt.X("x:Q", scale=None), y=alt.value(8), text="label:N")  # ty: ignore[unresolved-attribute]
+        .encode(x=alt.X("x:Q", scale=None), y=alt.value(8), text="label:N")  # ty: ignore[missing-attribute]
     )
     return alt.LayerChart(
         layer=[points, text],
@@ -1086,12 +1086,12 @@ def _day_panels(
     weather = (
         alt.Chart(series.filter(pl.col("name") != names[0]))
         .mark_line(strokeWidth=1.8, aria=False)
-        .encode(x=x, y=alt.Y("value:Q", title=wrapped(text=unit, width=26)), color=colour)  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y=alt.Y("value:Q", title=wrapped(text=unit, width=26)), color=colour)  # ty: ignore[missing-attribute]
     )
     native_points = (
         alt.Chart(series.filter(pl.col("name") == names[0]))
         .mark_point(filled=True, size=45, shape="square", opacity=1, aria=False, color=ocf.BLACK_1)
-        .encode(x=x, y="value:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y="value:Q")  # ty: ignore[missing-attribute]
     )
     top = alt.LayerChart(
         layer=[weather, native_points],
@@ -1118,7 +1118,7 @@ def _day_panels(
             color=MEASURED_COLOUR,
             aria=False,
         )
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=x,
             y=alt.Y(
                 "output:Q",
@@ -1294,7 +1294,7 @@ def _line_key(*, labels: Sequence[str], colours: Sequence[str]) -> alt.LayerChar
     segments = (
         alt.Chart(data)
         .mark_rule(strokeWidth=2.5, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("x:Q", scale=None),
             x2="x2:Q",
             y=alt.value(8),
@@ -1304,7 +1304,7 @@ def _line_key(*, labels: Sequence[str], colours: Sequence[str]) -> alt.LayerChar
     text = (
         alt.Chart(data)
         .mark_text(align="left", dx=24, color=ocf.BLACK_1, limit=slot - 30)
-        .encode(x=alt.X("x:Q", scale=None), y=alt.value(8), text="label:N")  # ty: ignore[unresolved-attribute]
+        .encode(x=alt.X("x:Q", scale=None), y=alt.value(8), text="label:N")  # ty: ignore[missing-attribute]
     )
     return alt.LayerChart(layer=[segments, text], width=width, height=16)
 
@@ -1422,7 +1422,7 @@ def models_work(*, domain: DomainType, number: int, title: str) -> tuple[alt.VCo
         panels.append(
             alt.Chart(series)
             .mark_line(strokeWidth=1.3, aria=False)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X(
                     "elapsed:Q",
                     scale=alt.Scale(domain=[0, 7], nice=False),
@@ -1553,7 +1553,7 @@ def _chosen(*, report: str) -> dict[DomainType, str]:
         domain: METHOD_NAMES[
             re.search(
                 rf"{domain.capitalize()}: the upsampling technique chosen: (\w+)", report
-            ).group(1)  # ty: ignore[unresolved-attribute]
+            ).group(1)  # ty: ignore[missing-attribute, missing-union-attribute]
         ].lower()
         for domain in DOMAINS
     }

@@ -19,12 +19,12 @@ import json
 import math
 from typing import Final
 
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00425_prep as prep425  # ty: ignore[unresolved-import]
-import e00448_refs as base  # ty: ignore[unresolved-import]
-import e00452_run as run  # ty: ignore[unresolved-import]
-import e00457_fit as fit457  # ty: ignore[unresolved-import]
-import e00457_refs as refs457  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00425_prep as prep425  # ty: ignore[import-not-found]
+import e00448_refs as base  # ty: ignore[import-not-found]
+import e00452_run as run  # ty: ignore[import-not-found]
+import e00457_fit as fit457  # ty: ignore[import-not-found]
+import e00457_refs as refs457  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00611_figures as f611  # ty: ignore[unresolved-import]
+import e00611_figures as f611  # ty: ignore[import-not-found]
 import polars as pl
 from plotting import ocf_theme as theme
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
@@ -63,16 +63,16 @@ def day_figure(
             ),
         )  # fmt: skip
         layers = [
-            base.mark_line(point=True, strokeWidth=2),  # ty: ignore[unresolved-attribute]
+            base.mark_line(point=True, strokeWidth=2),  # ty: ignore[missing-attribute]
         ]
         if rule is not None:
             layers.append(
                 alt.Chart(pl.DataFrame({"y": [rule]}))
                 .mark_rule(strokeDash=[4, 4], color="#000000")
-                .encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+                .encode(y="y:Q")  # ty: ignore[missing-attribute]
             )
-        panels.append(alt.layer(*layers).properties(width=WIDTH, height=280, title=label))
-    alt.vconcat(*panels).resolve_scale(color="shared").properties(
+        panels.append(alt.layer(*layers).properties(width=WIDTH, height=280, title=label))  # ty: ignore[invalid-argument-type]
+    alt.vconcat(*panels).resolve_scale(color="shared").properties(  # ty: ignore[missing-attribute]
         title=alt.TitleParams(
             title,
             subtitle=[
@@ -91,15 +91,15 @@ def difference_figure(
         sub = daily.filter((pl.col("group") == group) & (pl.col("metric") == metric))
         base = alt.Chart(sub).encode(x=alt.X("day:O", title="Day of lead time"))
         layers = [
-            base.mark_rule(strokeWidth=2, color=theme.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+            base.mark_rule(strokeWidth=2, color=theme.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
                 y=alt.Y("lower:Q", title=y_title), y2="upper:Q"
             ),
-            base.mark_point(filled=True, size=70, color=theme.DATA_BLUE, opacity=1).encode(  # ty: ignore[unresolved-attribute]
+            base.mark_point(filled=True, size=70, color=theme.DATA_BLUE, opacity=1).encode(  # ty: ignore[missing-attribute]
                 y="difference:Q"
             ),
             alt.Chart(pl.DataFrame({"y": [0.0]}))
             .mark_rule(strokeDash=[4, 4], color="#000000")
-            .encode(y="y:Q"),  # ty: ignore[unresolved-attribute]
+            .encode(y="y:Q"),  # ty: ignore[missing-attribute]
         ]
         panels.append(alt.layer(*layers).properties(width=WIDTH, height=280, title=label))
     alt.vconcat(*panels).properties(
@@ -177,7 +177,7 @@ def two_panel(
             ]
         )
         band = (
-            alt.Chart(fr)  # ty: ignore[unresolved-attribute]
+            alt.Chart(fr)  # ty: ignore[missing-attribute]
             .transform_calculate(kind="'q05 to q95 band'")
             .mark_area(opacity=0.45)
             .encode(
@@ -188,7 +188,7 @@ def two_panel(
             )
         )
         lines = (
-            alt.Chart(long)  # ty: ignore[unresolved-attribute]
+            alt.Chart(long)  # ty: ignore[missing-attribute]
             .mark_line(strokeWidth=1.3)
             .encode(
                 x="valid_time:T", y="v:Q", color=alt.Color("kind:N", scale=colour, legend=legend)

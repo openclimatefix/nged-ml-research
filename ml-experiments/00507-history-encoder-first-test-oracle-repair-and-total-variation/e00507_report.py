@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 
 import altair as alt
-import e00507_arms as arms  # ty: ignore[unresolved-import]
+import e00507_arms as arms  # ty: ignore[import-not-found]
 import plotting.ocf_theme as ocf
 import polars as pl
 
@@ -55,14 +55,14 @@ def figure_gains() -> None:
     )
     chart = (
         (
-            base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+            base.mark_rule().encode(  # ty: ignore[missing-attribute]
                 x=alt.X(
                     "lo95:Q",
                     title="Change in CRPS vs plain correction (points; lower is better)",
                 ),
                 x2="hi95:Q",
             )
-            + base.mark_point(filled=True, size=70).encode(x="diff:Q")  # ty: ignore[unresolved-attribute]
+            + base.mark_point(filled=True, size=70).encode(x="diff:Q")  # ty: ignore[missing-attribute]
         )
         .facet(column=alt.Column("group:N", title=None))
         .properties(title="Step rows")
@@ -90,7 +90,7 @@ def figure_tuning() -> None:
     lines = (
         alt.Chart(data)
         .mark_line(point=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "weight:Q", scale=alt.Scale(type="log"), title="Total-variation weight (spreads)"
             ),
@@ -101,7 +101,7 @@ def figure_tuning() -> None:
     ref = (
         alt.Chart(pl.DataFrame({"error": [unrepaired]}))
         .mark_rule(strokeDash=[4, 4])
-        .encode(y="error:Q")  # ty: ignore[unresolved-attribute]
+        .encode(y="error:Q")  # ty: ignore[missing-attribute]
     )
     (lines + ref).properties(title="Every repair setting is worse than no repair (dashed)").save(
         DOCS / "figure_2_tv_tuning.svg"

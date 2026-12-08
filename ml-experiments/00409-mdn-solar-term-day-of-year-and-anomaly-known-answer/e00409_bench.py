@@ -17,9 +17,9 @@ import argparse
 import json
 from typing import Final
 
-import e00397_prep as base  # ty: ignore[unresolved-import]
-import e00405_pv as pv  # ty: ignore[unresolved-import]
-import e00409_prep as prep  # ty: ignore[unresolved-import]
+import e00397_prep as base  # ty: ignore[import-not-found]
+import e00405_pv as pv  # ty: ignore[import-not-found]
+import e00409_prep as prep  # ty: ignore[import-not-found]
 import numpy as np
 
 REFIT: Final[str] = "2026-06"
@@ -89,7 +89,7 @@ def compute_ls() -> dict:
 
 def shuffle_benchmarks(*, control: prep.Fold, table: base.pl.DataFrame) -> dict:
     """Return `dC_LS` of the shuffled farm series for several shuffles (the placebo benchmark)."""
-    import e00405_prep as p5  # ty: ignore[unresolved-import]
+    import e00405_prep as p5  # ty: ignore[import-not-found]
 
     out: dict = {}
     for kind in ("profile", "anomaly"):

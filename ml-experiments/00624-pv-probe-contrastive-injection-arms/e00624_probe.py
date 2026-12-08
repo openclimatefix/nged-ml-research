@@ -10,13 +10,13 @@ Usage: python e00624_probe.py --family a --cutoff 2026-06 --conditions control f
 
 import argparse
 
-import e00554_model as m  # ty: ignore[unresolved-import]
-import e00623_probe as p623  # ty: ignore[unresolved-import]
+import e00554_model as m  # ty: ignore[import-not-found]
+import e00623_probe as p623  # ty: ignore[import-not-found]
 import e00624_common as k
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
 
 class FixedEmbedding(nn.Module):

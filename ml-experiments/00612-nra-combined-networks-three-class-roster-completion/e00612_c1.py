@@ -25,7 +25,7 @@ sys.argv = [
     *map(str, MINE.seeds),
 ]
 
-import e00584_arm as arm  # ty: ignore[unresolved-import]
+import e00584_arm as arm  # ty: ignore[import-not-found]
 import numpy as np
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 

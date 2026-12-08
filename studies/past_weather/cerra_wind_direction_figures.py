@@ -309,7 +309,7 @@ def _value_labels(
                 fontSize=VALUE_LABEL_FONT_PX,
                 aria=False,
             )
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("lower_95:Q" if on_left else "label_x:Q", scale=scale, title=title),
                 y=alt.Y("label:N", sort=labels, title=None),
                 text="text:N",
@@ -390,7 +390,7 @@ def _cost_line(*, x_domain: tuple[float, float]) -> list[alt.Chart]:
     rule = (
         alt.Chart(anchor)
         .mark_rule(color=ocf.BRAND_ORANGE, strokeWidth=1.5, strokeDash=[4, 3], aria=False)
-        .encode(x=alt.X("x:Q", scale=scale))  # ty: ignore[unresolved-attribute]
+        .encode(x=alt.X("x:Q", scale=scale))  # ty: ignore[missing-attribute]
     )
     text = (
         alt.Chart(anchor)
@@ -403,7 +403,7 @@ def _cost_line(*, x_domain: tuple[float, float]) -> list[alt.Chart]:
             fontSize=VALUE_LABEL_FONT_PX,
             aria=False,
         )
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("x:Q", scale=scale), y=alt.value(0), text=alt.value(UNINFORMATIVE_LABEL)
         )
     )

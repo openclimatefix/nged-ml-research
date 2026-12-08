@@ -17,8 +17,8 @@ for _name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
 
 import altair as alt  # noqa: E402
 
-import e00303_score as score303  # noqa: E402  # isort: skip  # ty: ignore[unresolved-import]
-import e00347_s4_data as data347  # noqa: E402  # isort: skip  # ty: ignore[unresolved-import]
+import e00303_score as score303  # noqa: E402  # isort: skip  # ty: ignore[import-not-found]
+import e00347_s4_data as data347  # noqa: E402  # isort: skip  # ty: ignore[import-not-found]
 import e00429_data as data  # noqa: E402
 import e00429_score as sc  # noqa: E402
 import numpy as np  # noqa: E402
@@ -116,7 +116,7 @@ def fig_headline(*, cases: pl.DataFrame, qs: dict[str, np.ndarray]) -> alt.TopLe
     base = alt.Chart(frame).encode(
         y=alt.Y("arm:N", sort=order, title=None, axis=alt.Axis(labelLimit=240))
     )
-    wide = base.mark_rule(strokeWidth=1, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    wide = base.mark_rule(strokeWidth=1, aria=False).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "low:Q",
             title="Quantile score minus experiment 347's y2 (points of capacity; negative is better)",
@@ -128,19 +128,19 @@ def fig_headline(*, cases: pl.DataFrame, qs: dict[str, np.ndarray]) -> alt.TopLe
             legend=alt.Legend(orient="top", title=None, columns=2, labelLimit=400),
         ),
     )
-    narrow = base.mark_rule(strokeWidth=4, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    narrow = base.mark_rule(strokeWidth=4, aria=False).encode(  # ty: ignore[missing-attribute]
         x="low95:Q", x2="high95:Q", color=alt.Color("group:N", scale=colour_scale(), legend=None)
     )
-    dot = base.mark_point(filled=True, size=70, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    dot = base.mark_point(filled=True, size=70, aria=False).encode(  # ty: ignore[missing-attribute]
         x="mean:Q", color=alt.Color("group:N", scale=colour_scale(), legend=None)
     )
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="black", aria=False).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="black", aria=False).encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     margin = (
         alt.Chart(pl.DataFrame({"x": [-sc.MARGIN, sc.MARGIN]}))
         .mark_rule(color=GREY, strokeDash=[4, 3], aria=False)
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     return alt.layer(margin, zero, wide, narrow, dot).properties(
         width=WIDTH,
@@ -182,7 +182,7 @@ def fig_tails(
     chart = (
         alt.Chart(frame)
         .mark_point(filled=True, size=60, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("arm:N", sort=order, title=None, axis=alt.Axis(labelLimit=240)),
             x=alt.X("share:Q", title="Share of observations beyond the quantile (%; ideal 1%)"),
             color=alt.Color(
@@ -197,7 +197,7 @@ def fig_tails(
     rule = (
         alt.Chart(pl.DataFrame({"x": [1.0, 1.5]}))
         .mark_rule(color=GREY, strokeDash=[4, 3], aria=False)
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     return (chart + rule).properties(
         width=WIDTH,
@@ -236,7 +236,7 @@ def fig_lead(*, cases: pl.DataFrame, qs: dict[str, np.ndarray]) -> alt.TopLevelM
     return (
         alt.Chart(pl.DataFrame(rows))
         .mark_line(point=True, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "day:Q",
                 title="Lead (days from the start of the run; day 0 is the first 24 hours)",
@@ -294,7 +294,7 @@ def fig_coherence() -> alt.TopLevelMixin:
     return (
         alt.Chart(frame)
         .mark_bar(aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("path:N", sort=order, title=None, axis=alt.Axis(labelLimit=220)),
             x=alt.X(
                 "score:Q",
@@ -381,14 +381,14 @@ def fig_hp(
         ),
         yOffset="training:N",
     )
-    chart = base.mark_rule(strokeWidth=3, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    chart = base.mark_rule(strokeWidth=3, aria=False).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "low:Q", title="Frozen-plant arm minus plain arm (points; negative favours the plant)"
         ),
         x2="high:Q",
-    ) + base.mark_point(filled=True, size=70, aria=False).encode(x="mean:Q")  # ty: ignore[unresolved-attribute]
+    ) + base.mark_point(filled=True, size=70, aria=False).encode(x="mean:Q")  # ty: ignore[missing-attribute]
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="black", aria=False).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="black", aria=False).encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     return (zero + chart).properties(
         width=WIDTH,
@@ -443,14 +443,14 @@ def fig_example(
         )
         x = alt.X("lead:Q", title=title)
         base = alt.Chart(frame).encode(x=x)
-        band90 = base.mark_area(opacity=0.25, color=ocf.DATA_BLUE, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        band90 = base.mark_area(opacity=0.25, color=ocf.DATA_BLUE, aria=False).encode(  # ty: ignore[missing-attribute]
             y=alt.Y("q05:Q", title="Output (% of capacity)"), y2="q95:Q"
         )
-        band50 = base.mark_area(opacity=0.45, color=ocf.DATA_BLUE, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        band50 = base.mark_area(opacity=0.45, color=ocf.DATA_BLUE, aria=False).encode(  # ty: ignore[missing-attribute]
             y="q25:Q", y2="q75:Q"
         )
-        med = base.mark_line(color=ocf.DATA_BLUE, aria=False).encode(y="median:Q")  # ty: ignore[unresolved-attribute]
-        obs = base.mark_line(color=ocf.BRAND_ORANGE, aria=False).encode(y="actual:Q")  # ty: ignore[unresolved-attribute]
+        med = base.mark_line(color=ocf.DATA_BLUE, aria=False).encode(y="median:Q")  # ty: ignore[missing-attribute]
+        obs = base.mark_line(color=ocf.BRAND_ORANGE, aria=False).encode(y="actual:Q")  # ty: ignore[missing-attribute]
         panels.append(
             (band90 + band50 + med + obs).properties(
                 width=WIDTH,

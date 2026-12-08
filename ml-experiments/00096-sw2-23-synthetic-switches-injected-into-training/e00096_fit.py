@@ -246,7 +246,7 @@ def context() -> tuple[
         oracle = labelling.load_labels(series=series)
         _CACHE["labels"] = {site: {"oracle": oracle[site]} for site in oracle}
         _CACHE["rows"] = {}
-    return _CACHE["series"], _CACHE["arrays"], _CACHE["labels"]  # ty: ignore[invalid-return-type]
+    return _CACHE["series"], _CACHE["arrays"], _CACHE["labels"]  # ty: ignore[invalid-explicit-return]
 
 
 def _training_rows_cached(

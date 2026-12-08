@@ -2,7 +2,7 @@
 
 import json
 
-import e00561_ens_summary_uv as m  # ty: ignore[unresolved-import]
+import e00561_ens_summary_uv as m  # ty: ignore[import-not-found]
 import polars as pl
 
 new = pl.scan_parquet(m.SUMMARY_DIR / "init=*.parquet")

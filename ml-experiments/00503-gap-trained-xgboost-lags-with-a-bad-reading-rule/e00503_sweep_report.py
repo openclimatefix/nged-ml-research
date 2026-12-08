@@ -8,7 +8,7 @@ on real rows; and, for a genuine 5% step, the shift as a share of the step, the 
 and the share of lags that rule far sets to missing.
 """
 
-import e00503_fit as fit  # ty: ignore[unresolved-import]
+import e00503_fit as fit  # ty: ignore[import-not-found]
 import polars as pl
 
 SUMS = fit.WORK_DIR / "sweep" / "sweep_all.parquet"

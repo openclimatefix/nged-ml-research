@@ -3,7 +3,7 @@
 from pathlib import Path
 
 import altair as alt
-import e00521_stats as s  # ty: ignore[unresolved-import]
+import e00521_stats as s  # ty: ignore[import-not-found]
 import plotting.ocf_theme as ocf
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
@@ -23,7 +23,7 @@ data = (
     .with_columns(gap=pl.col("crps") - pl.col("pool"))
 )
 chart = (
-    alt.Chart(data.to_pandas())  # ty: ignore[unresolved-attribute]
+    alt.Chart(data.to_pandas())  # ty: ignore[missing-attribute]
     .mark_line(point=True)
     .encode(
         x=alt.X("band:N", sort=BANDS, title="Lead time", axis=alt.Axis(labelAngle=0)),

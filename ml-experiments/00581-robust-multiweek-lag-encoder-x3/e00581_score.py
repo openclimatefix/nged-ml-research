@@ -10,8 +10,8 @@ with three X3 arms; 2 groups x 2 bands x the number of counted arms otherwise).
 import sys
 from pathlib import Path
 
-import e00565_design6 as d6  # ty: ignore[unresolved-import]
-import e00572_score as sc  # ty: ignore[unresolved-import]
+import e00565_design6 as d6  # ty: ignore[import-not-found]
+import e00572_score as sc  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 NAME = "00581-robust-multiweek-lag-encoder-x3"

@@ -26,7 +26,7 @@ import e00170_common as common
 import e00170_design as design
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.dp_features import FeatureCache
 from studies.dp_gam import (
     DriftType,

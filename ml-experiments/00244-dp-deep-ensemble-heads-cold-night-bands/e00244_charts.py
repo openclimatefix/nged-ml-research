@@ -39,7 +39,7 @@ def decile_figure(report: dict) -> None:
             scale=alt.Scale(domain=[0.7, 1.0]),
         )
         line = (
-            alt.Chart(data)  # ty: ignore[unresolved-attribute]
+            alt.Chart(data)  # ty: ignore[missing-attribute]
             .mark_line(point=True, color=ocf.BRAND_ORANGE)
             .encode(
                 x=alt.X(
@@ -49,7 +49,7 @@ def decile_figure(report: dict) -> None:
             )
         )
         nominal = (
-            alt.Chart(pl.DataFrame({"y": [0.95]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"y": [0.95]}))  # ty: ignore[missing-attribute]
             .mark_rule(color="#808080", strokeDash=[4, 3])
             .encode(y=alt.Y("y:Q", scale=alt.Scale(domain=[0.7, 1.0])))
         )
@@ -71,7 +71,7 @@ def gate_figure(gate: dict) -> None:
         ]
     )
     chart = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_line(point=True, color=ocf.DATA_BLUE)
         .encode(
             x=alt.X(
@@ -100,7 +100,7 @@ def seed_figure(report: dict) -> None:
         rows += [{"network": label, "gain": g} for g in report["prediction_3"][kind]["gains"]]
     data = pl.DataFrame(rows)
     chart = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=70, opacity=0.8)
         .encode(
             x=alt.X(
@@ -142,16 +142,16 @@ def lift_figure(report: dict) -> None:
     base = alt.Chart(data).encode(
         y=alt.Y("arm:N", sort=list(labels.values()), title=None, axis=alt.Axis(labelLimit=300))
     )
-    bars = base.mark_rule(strokeWidth=3, color=ocf.BRAND_ORANGE).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=3, color=ocf.BRAND_ORANGE).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "lower:Q",
             title="Cold-night q95 coverage minus E0's (larger is closer to 0.95); 95% interval",
         ),
         x2="upper:Q",
     )
-    points = base.mark_point(filled=True, size=90, color=ocf.BRAND_ORANGE).encode(x="lift:Q")  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=90, color=ocf.BRAND_ORANGE).encode(x="lift:Q")  # ty: ignore[missing-attribute]
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="#808080", strokeDash=[4, 3])
         .encode(x="x:Q")
     )

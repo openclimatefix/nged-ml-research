@@ -14,9 +14,9 @@ PYTHONPATH=<every folder under ml-experiments/> DATA_PATH_INTERNAL=<private data
 from pathlib import Path
 from typing import Final
 
-import e00449_curtailment as c449  # ty: ignore[unresolved-import]
-import e00454_build as build_mod  # ty: ignore[unresolved-import]
-import e00454_curtailment as cur  # ty: ignore[unresolved-import]
+import e00449_curtailment as c449  # ty: ignore[import-not-found]
+import e00454_build as build_mod  # ty: ignore[import-not-found]
+import e00454_curtailment as cur  # ty: ignore[import-not-found]
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 

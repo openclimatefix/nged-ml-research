@@ -43,10 +43,10 @@ def _title(lines: list[str]) -> alt.TitleParams:
 def _dots(*, data: pl.DataFrame, y: alt.Y, x: str, lo: str, hi: str, xtitle: str, height: int):  # noqa: ANN202
     base = alt.Chart(data)
     return (
-        base.mark_rule(size=2, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule(size=2, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
             x=alt.X(f"{lo}:Q", title=xtitle), x2=f"{hi}:Q", y=y
         )
-        + base.mark_point(filled=True, size=55, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+        + base.mark_point(filled=True, size=55, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
             x=f"{x}:Q", y=y
         )
     ).properties(width=PLOT_WIDTH, height=height)
@@ -94,7 +94,7 @@ def contrasts() -> None:
     y = alt.Y(
         "label:N", sort=list(CONTRAST_LABELS.values()), title=None, axis=alt.Axis(labelLimit=330)
     )
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#888888").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#888888").encode(x="x:Q")  # ty: ignore[missing-attribute]
     chart = (
         _dots(
             data=table,
@@ -135,7 +135,7 @@ def coverage() -> None:
     chart = (
         alt.Chart(long)
         .mark_point(filled=True, size=70)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("value:Q", title="Share of scored half-hours outside the quantile (%)"),
             y=alt.Y("time_series_id:N", title="Farm"),
             color=alt.Color("label:N", title=None, scale=alt.Scale(range=ocf.DATA_COLOURS[:3])),

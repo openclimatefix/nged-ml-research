@@ -52,14 +52,14 @@ def _dots(
     colour: str = ocf.DATA_BLUE,
 ) -> alt.TopLevelMixin:
     layers = [
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_rule(strokeWidth=2, color=colour)
         .encode(
             x=alt.X("low:Q", title=x_title, scale=alt.Scale(domain=domain)),
             x2="high:Q",
             y=alt.Y("name:N", title=None, sort=None, axis=alt.Axis(labelLimit=330)),
         ),
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=70, color=colour)
         .encode(x="mean:Q", y=alt.Y("name:N", sort=None)),
     ]
@@ -67,11 +67,11 @@ def _dots(
         layers.append(
             alt.Chart(pl.DataFrame({"v": [0.0]}))
             .mark_rule(strokeDash=[4, 3], color=GREY)
-            .encode(x="v:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x="v:Q")  # ty: ignore[missing-attribute]
         )
     if limits:
         layers.append(
-            alt.Chart(pl.DataFrame({"v": list(limits)}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"v": list(limits)}))  # ty: ignore[missing-attribute]
             .mark_rule(strokeDash=[2, 2], color=ocf.BRAND_ORANGE)
             .encode(x="v:Q")
         )
@@ -165,7 +165,7 @@ def figure_3() -> None:
             )
     data = pl.DataFrame(rows)
     chart = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=2)
         .encode(
             x=alt.X(

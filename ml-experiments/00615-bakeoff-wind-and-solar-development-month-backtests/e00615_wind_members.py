@@ -13,8 +13,8 @@ from datetime import timedelta
 
 os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 
-import e00259_common as common259  # ty: ignore[unresolved-import]
-import e00259_hindcast as hind259  # ty: ignore[unresolved-import]
+import e00259_common as common259  # ty: ignore[import-not-found]
+import e00259_hindcast as hind259  # ty: ignore[import-not-found]
 import e00615_common as common
 import patito as pt
 import polars as pl

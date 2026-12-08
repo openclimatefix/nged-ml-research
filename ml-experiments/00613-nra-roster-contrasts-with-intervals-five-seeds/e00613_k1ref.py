@@ -8,8 +8,8 @@ prints the day-4-to-end coverage (target 0.925, tolerance 0.003).
 Usage: python e00613_k1ref.py
 """
 
-import e00597_common as k597  # ty: ignore[unresolved-import]
-import e00597_score as s597  # ty: ignore[unresolved-import]
+import e00597_common as k597  # ty: ignore[import-not-found]
+import e00597_score as s597  # ty: ignore[import-not-found]
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 

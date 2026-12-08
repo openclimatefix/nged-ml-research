@@ -10,9 +10,9 @@ folder.
 from pathlib import Path
 
 import altair as alt
-import e00582_arms as a  # ty: ignore[unresolved-import]
-import e00582_common as k  # ty: ignore[unresolved-import]
-import e00582_score as sc  # ty: ignore[unresolved-import]
+import e00582_arms as a  # ty: ignore[import-not-found]
+import e00582_common as k  # ty: ignore[import-not-found]
+import e00582_score as sc  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from plotting import ocf_theme as theme
@@ -132,21 +132,21 @@ def event_figure(*, t: a.Table, arms: dict[str, np.ndarray], gates: dict, e: dic
             axis=alt.Axis(values=list(range(-3, int(length) + 8, 3 if length < 30 else 6))),
         )
         base = alt.Chart(df)
-        b98 = base.mark_area(color=col, opacity=0.18).encode(  # ty: ignore[unresolved-attribute]
+        b98 = base.mark_area(color=col, opacity=0.18).encode(  # ty: ignore[missing-attribute]
             x=xax, y=alt.Y("q01:Q", scale=sc_y, title="% of capacity"), y2="q99:Q"
         )
-        b90 = base.mark_area(color=col, opacity=0.35).encode(  # ty: ignore[unresolved-attribute]
+        b90 = base.mark_area(color=col, opacity=0.35).encode(  # ty: ignore[missing-attribute]
             x=xax, y=alt.Y("q05:Q", scale=sc_y), y2="q95:Q"
         )
-        med = base.mark_line(color=col, strokeWidth=1).encode(x=xax, y=alt.Y("q50:Q", scale=sc_y))  # ty: ignore[unresolved-attribute]
-        o = base.mark_line(color=theme.BRAND_ORANGE, strokeWidth=1).encode(  # ty: ignore[unresolved-attribute]
+        med = base.mark_line(color=col, strokeWidth=1).encode(x=xax, y=alt.Y("q50:Q", scale=sc_y))  # ty: ignore[missing-attribute]
+        o = base.mark_line(color=theme.BRAND_ORANGE, strokeWidth=1).encode(  # ty: ignore[missing-attribute]
             x=xax, y=alt.Y("obs:Q", scale=sc_y)
         )
-        n = base.mark_line(color="black", strokeDash=[3, 2], strokeWidth=1).encode(  # ty: ignore[unresolved-attribute]
+        n = base.mark_line(color="black", strokeDash=[3, 2], strokeWidth=1).encode(  # ty: ignore[missing-attribute]
             x=xax, y=alt.Y("nra:Q", scale=sc_y)
         )
         span = (
-            alt.Chart(pl.DataFrame({"a": [0.0], "b": [length]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"a": [0.0], "b": [length]}))  # ty: ignore[missing-attribute]
             .mark_rect(color="#999999", opacity=0.10)
             .encode(x="a:Q", x2="b:Q")
         )
@@ -155,7 +155,7 @@ def event_figure(*, t: a.Table, arms: dict[str, np.ndarray], gates: dict, e: dic
             s = pl.DataFrame(strips)
             layers.insert(
                 0,
-                alt.Chart(s)  # ty: ignore[unresolved-attribute]
+                alt.Chart(s)  # ty: ignore[missing-attribute]
                 .mark_rect(opacity=0.25)
                 .encode(
                     x="x0:Q",
@@ -188,7 +188,7 @@ def event_figure(*, t: a.Table, arms: dict[str, np.ndarray], gates: dict, e: dic
         .properties(title=alt.TitleParams(title, fontSize=11, anchor="start", subtitleFontSize=10))
         .resolve_scale(x="shared")
     )
-    chart.save(str(DOCS / f"event_{lab.replace(' ', '_')}.svg"))
+    chart.save(str(DOCS / f"event_{lab.replace(' ', '_')}.svg"))  # ty: ignore[missing-attribute]
 
 
 def summary_figures() -> None:
@@ -236,10 +236,10 @@ def summary_figures() -> None:
             ),
             xOffset=alt.XOffset("arm:N", sort=keep),
         )
-        pts = base.mark_point(filled=True, size=45).encode(  # ty: ignore[unresolved-attribute]
+        pts = base.mark_point(filled=True, size=45).encode(  # ty: ignore[missing-attribute]
             y=alt.Y(f"{metric}:Q", title=title.split(" (")[0])
         )
-        err = base.mark_rule().encode(y=f"{metric}_lo:Q", y2=f"{metric}_hi:Q")  # ty: ignore[unresolved-attribute]
+        err = base.mark_rule().encode(y=f"{metric}_lo:Q", y2=f"{metric}_hi:Q")  # ty: ignore[missing-attribute]
         alt.layer(err, pts).properties(
             width=620,
             height=240,
@@ -272,7 +272,7 @@ def summary_figures() -> None:
             )
     df = pl.DataFrame(rows).filter(pl.col("arm") != "R")
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="grey", strokeDash=[4, 3])
         .encode(x="x:Q")
     )
@@ -287,10 +287,10 @@ def summary_figures() -> None:
             ),
             yOffset="level:N",
         )
-        pts = base.mark_point(filled=True, size=40).encode(  # ty: ignore[unresolved-attribute]
+        pts = base.mark_point(filled=True, size=40).encode(  # ty: ignore[missing-attribute]
             x=alt.X("diff:Q", title="Pinball loss minus R (points of capacity; negative is better)")
         )
-        err = base.mark_rule().encode(x="lo:Q", x2="hi:Q")  # ty: ignore[unresolved-attribute]
+        err = base.mark_rule().encode(x="lo:Q", x2="hi:Q")  # ty: ignore[missing-attribute]
         cols.append(alt.layer(zero, err, pts).properties(width=240, height=260, title=g))
     alt.hconcat(*cols).properties(
         title=alt.TitleParams(
@@ -318,7 +318,7 @@ def summary_figures() -> None:
     for lv in ("q05", "q95", "q99"):
         sub = cdf.filter(pl.col("level") == lv)
         base = alt.Chart(sub).encode(y=alt.Y("arm:N", sort=None, title=None))
-        pts = base.mark_point(filled=True, size=40).encode(  # ty: ignore[unresolved-attribute]
+        pts = base.mark_point(filled=True, size=40).encode(  # ty: ignore[missing-attribute]
             x=alt.X("share:Q", title="Share at or below"),
             color=alt.Color(
                 "group:N",
@@ -329,7 +329,7 @@ def summary_figures() -> None:
                 legend=alt.Legend(title="Group", orient="top"),
             ),
         )
-        nom = base.mark_tick(color="black", thickness=2, size=18).encode(x="nominal:Q")  # ty: ignore[unresolved-attribute]
+        nom = base.mark_tick(color="black", thickness=2, size=18).encode(x="nominal:Q")  # ty: ignore[missing-attribute]
         cols.append(alt.layer(nom, pts).properties(width=170, height=180, title=lv))
     alt.hconcat(*cols).properties(
         title=alt.TitleParams(

@@ -66,7 +66,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Final
 
-import e00558_lags as lags  # ty: ignore[unresolved-import]
+import e00558_lags as lags  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

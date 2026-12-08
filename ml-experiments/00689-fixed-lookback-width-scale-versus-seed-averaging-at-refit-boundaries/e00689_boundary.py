@@ -16,10 +16,10 @@ from itertools import pairwise
 from pathlib import Path
 from typing import Final
 
-import e00668_score_lib as lib  # ty: ignore[unresolved-import]
+import e00668_score_lib as lib  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-from e00683_calibrate import (  # ty: ignore[unresolved-import]
+from e00683_calibrate import (  # ty: ignore[import-not-found]
     DELAY_HALF_HOURS,
     MIN_FIT_DAYS,
     SCALE_BOUNDS,

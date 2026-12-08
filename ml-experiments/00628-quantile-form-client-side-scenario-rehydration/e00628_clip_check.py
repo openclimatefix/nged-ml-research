@@ -13,8 +13,8 @@ uv run --no-sync python ml-experiments/00628-*/e00628_clip_check.py
 
 from datetime import UTC, datetime
 
-import e00436_score as score  # ty: ignore[unresolved-import]
-import e00628_score as s628  # ty: ignore[unresolved-import]
+import e00436_score as score  # ty: ignore[import-not-found]
+import e00628_score as s628  # ty: ignore[import-not-found]
 import numpy as np
 
 

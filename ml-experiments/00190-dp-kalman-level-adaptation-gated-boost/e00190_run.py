@@ -33,7 +33,7 @@ import e00190_gated as gated
 import e00190_stage2_common as stage2
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 SITES: Final[tuple[str, ...]] = common.DECISION_SITES
 GRID_M: Final[tuple[float, ...]] = (3.0, 5.0, 10.0)

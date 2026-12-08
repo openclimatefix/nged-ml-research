@@ -24,7 +24,7 @@ from typing import Final
 
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 import xgboost as xgb
 from e00029_common import (
     ANALYSIS_PATH,

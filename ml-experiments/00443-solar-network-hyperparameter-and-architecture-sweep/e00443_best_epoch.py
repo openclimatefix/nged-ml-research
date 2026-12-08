@@ -11,12 +11,12 @@ The second line of the command continues the first.
 
 from datetime import timedelta
 
-import e00310_fit as f310  # ty: ignore[unresolved-import]
-import e00430_fit as f430  # ty: ignore[unresolved-import]
-import e00443_common as c  # ty: ignore[unresolved-import]
-import e00443_fit as f  # ty: ignore[unresolved-import]
+import e00310_fit as f310  # ty: ignore[import-not-found]
+import e00430_fit as f430  # ty: ignore[import-not-found]
+import e00443_common as c  # ty: ignore[import-not-found]
+import e00443_fit as f  # ty: ignore[import-not-found]
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 for start in f430.REFITS:
     cutoff = start - timedelta(days=f310.REFIT_GAP_DAYS)

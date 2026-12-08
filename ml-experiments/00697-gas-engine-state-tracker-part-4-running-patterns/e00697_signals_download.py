@@ -40,7 +40,7 @@ from typing import Any, Final
 
 import polars as pl
 import requests
-from e00697_common import DATA_DIR, LOCAL_TZ, PRINTED_DIR  # ty: ignore[unresolved-import]
+from e00697_common import DATA_DIR, LOCAL_TZ, PRINTED_DIR  # ty: ignore[import-not-found]
 
 SIGNALS_DIR: Final[Path] = DATA_DIR / "signals"
 CACHE_DIR: Final[Path] = SIGNALS_DIR / "_cache"

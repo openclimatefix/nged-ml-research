@@ -28,9 +28,9 @@ from typing import Final
 
 os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 
-import e00347_s4_data as data347  # ty: ignore[unresolved-import]
-import e00347_s4_run as run347  # ty: ignore[unresolved-import]
-import e00461_common as common461  # ty: ignore[unresolved-import]
+import e00347_s4_data as data347  # ty: ignore[import-not-found]
+import e00347_s4_run as run347  # ty: ignore[import-not-found]
+import e00461_common as common461  # ty: ignore[import-not-found]
 import e00615_common as common
 import e00615_wind_inputs as inputs
 import numpy as np
@@ -78,7 +78,7 @@ def all_cases() -> tuple[pl.DataFrame, np.ndarray]:
 
 def coverage_checks(*, frame: pl.DataFrame) -> None:
     """Print and assert the coverage of the idle mask and the capacity series."""
-    from e00303_common import idle_mask, site_table  # ty: ignore[unresolved-import]
+    from e00303_common import idle_mask, site_table  # ty: ignore[import-not-found]
 
     mask_end = idle_mask()["valid_time"].max()
     series = pl.read_parquet(common461.SERIES_PATH)

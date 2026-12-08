@@ -23,9 +23,9 @@ Usage: python e00633_nodes.py {summaries|check|raw}
 import sys
 from datetime import UTC, datetime
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00415_prep as p415  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00415_prep as p415  # ty: ignore[import-not-found]
 import e00633_common as k
 import e00633_frames as fr
 import numpy as np
@@ -90,7 +90,7 @@ def build_site(*, site: str) -> dict[str, np.ndarray]:
     A copy of `build_site` in experiment 620's `e00620_extend.py`, which builds a Primary's rows from the
     ensemble summaries, the solar angles, the calendar, and the lags of the extended power grid.
     """
-    import e00087_fit_demand as fd  # ty: ignore[unresolved-import]
+    import e00087_fit_demand as fd  # ty: ignore[import-not-found]
 
     series, arrays = fd._series_and_arrays()
     row = next(r for r in series.iter_rows(named=True) if r["site"] == site)
@@ -121,7 +121,7 @@ def build_site(*, site: str) -> dict[str, np.ndarray]:
     }
     old = np.load(OLD_RAW / f"{site}.npz")
     if CHECK_OVERLAP:
-        return {"new": new, "old": {key: old[key] for key in new}}  # ty: ignore[invalid-return-type]
+        return {"new": new, "old": {key: old[key] for key in new}}  # ty: ignore[invalid-explicit-return]
     after = new["origin"] > old["origin"].max()
     return {key: np.concatenate([old[key], new[key][after]]) for key in new}
 

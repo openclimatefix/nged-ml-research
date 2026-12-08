@@ -28,7 +28,7 @@ import sys
 from pathlib import Path
 from typing import Final, NamedTuple
 
-import cdsapi  # ty: ignore[unresolved-import]
+import cdsapi  # ty: ignore[import-not-found]
 import polars as pl
 from studies.era5_grid import (
     FIRST_YEAR,

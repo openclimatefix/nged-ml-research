@@ -12,12 +12,12 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00407_score as s407  # ty: ignore[unresolved-import]
-import e00425_prep as prep425  # ty: ignore[unresolved-import]
-import e00470_build as build470  # ty: ignore[unresolved-import]
-import e00525_fit as fit  # ty: ignore[unresolved-import]
-import e00525_score as score  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00407_score as s407  # ty: ignore[import-not-found]
+import e00425_prep as prep425  # ty: ignore[import-not-found]
+import e00470_build as build470  # ty: ignore[import-not-found]
+import e00525_fit as fit  # ty: ignore[import-not-found]
+import e00525_score as score  # ty: ignore[import-not-found]
 import polars as pl
 from plotting import ocf_theme as theme
 
@@ -64,19 +64,19 @@ def figures() -> None:
             part = con.filter(
                 (pl.col("metric_label") == metric) & (pl.col("group") == group)
             ).to_pandas()
-            base = alt.Chart(part).encode(y=alt.Y("contrast:N", sort=order, title=None))  # ty: ignore[unresolved-attribute]
-            bar = base.mark_rule(strokeWidth=3, color=theme.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+            base = alt.Chart(part).encode(y=alt.Y("contrast:N", sort=order, title=None))  # ty: ignore[missing-attribute]
+            bar = base.mark_rule(strokeWidth=3, color=theme.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
                 x=alt.X("low_bonferroni:Q", title=f"{metric} difference (points of capacity)"),
                 x2="high_bonferroni:Q",
-            )  # ty: ignore[unresolved-attribute]
-            dot = base.mark_point(filled=True, size=70, color=theme.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+            )  # ty: ignore[missing-attribute]
+            dot = base.mark_point(filled=True, size=70, color=theme.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
                 x="difference:Q"
-            )  # ty: ignore[unresolved-attribute]
+            )  # ty: ignore[missing-attribute]
             zero = (
-                alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas())  # ty: ignore[unresolved-attribute]
+                alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas())  # ty: ignore[missing-attribute]
                 .mark_rule(color="black")
                 .encode(x="x:Q")
-            )  # ty: ignore[unresolved-attribute]
+            )  # ty: ignore[missing-attribute]
             panels.append(
                 alt.layer(zero, bar, dot).properties(
                     width=420,
@@ -96,12 +96,12 @@ def figures() -> None:
     ratio = pl.read_csv(SCORES / "mass_ratio.csv").with_columns(
         cell=pl.col("month") + " s" + pl.col("seed").cast(pl.String)
     )
-    base = alt.Chart(ratio.to_pandas()).encode(  # ty: ignore[unresolved-attribute]
+    base = alt.Chart(ratio.to_pandas()).encode(  # ty: ignore[missing-attribute]
         x=alt.X("cell:N", title=None), y=alt.Y("ratio:Q", title="Mass below zero, M divided by C")
     )
-    base.mark_point(filled=True, size=60, color=theme.DATA_BLUE).properties(  # ty: ignore[unresolved-attribute]
+    base.mark_point(filled=True, size=60, color=theme.DATA_BLUE).properties(  # ty: ignore[missing-attribute]
         width=200, height=180
-    ).facet(column=alt.Column("site:N", title=None)).properties(  # ty: ignore[unresolved-attribute]
+    ).facet(column=alt.Column("site:N", title=None)).properties(  # ty: ignore[missing-attribute]
         title=alt.TitleParams(
             "Mixture mass below zero, M over C, per fold and seed (no change: 1; pre-registered target: 0.5 or lower)",
             anchor="start",
@@ -146,26 +146,26 @@ def examples() -> None:
                 scale=alt.Scale(domain=list(window), nice=False),
             )
             main = one["M"].filter(pl.col("day").is_between(*window)).to_pandas()
-            band = alt.Chart(main).encode(x=x)  # ty: ignore[unresolved-attribute]
+            band = alt.Chart(main).encode(x=x)  # ty: ignore[missing-attribute]
             layers = [
-                band.mark_area(opacity=0.2, color=COLOURS["M"]).encode(  # ty: ignore[unresolved-attribute]
+                band.mark_area(opacity=0.2, color=COLOURS["M"]).encode(  # ty: ignore[missing-attribute]
                     y=alt.Y("q05:Q", title="Power (MW)", scale=alt.Scale(zero=False)), y2="q95:Q"
                 ),
-                band.mark_area(opacity=0.35, color=COLOURS["M"]).encode(y="q25:Q", y2="q75:Q"),  # ty: ignore[unresolved-attribute]
+                band.mark_area(opacity=0.35, color=COLOURS["M"]).encode(y="q25:Q", y2="q75:Q"),  # ty: ignore[missing-attribute]
             ]
             for arm, f in one.items():
                 sub = f.filter(pl.col("day").is_between(*window)).to_pandas()
                 layers.append(
-                    alt.Chart(sub)  # ty: ignore[unresolved-attribute]
+                    alt.Chart(sub)  # ty: ignore[missing-attribute]
                     .mark_line(color=COLOURS[arm], strokeWidth=2)
                     .encode(x=x, y="q50:Q")
-                )  # ty: ignore[unresolved-attribute]
+                )  # ty: ignore[missing-attribute]
             act = actual.filter(pl.col("day").is_between(*window)).to_pandas()
             layers.append(
-                alt.Chart(act)  # ty: ignore[unresolved-attribute]
+                alt.Chart(act)  # ty: ignore[missing-attribute]
                 .mark_line(color="black", strokeWidth=1.5, strokeDash=[4, 3])
                 .encode(x=x, y="actual:Q")
-            )  # ty: ignore[unresolved-attribute]
+            )  # ty: ignore[missing-attribute]
             alt.layer(*layers).properties(
                 width=420, height=200,
                 title=alt.TitleParams([f"{label} ({kind}), {horizon} forecast made on {EXAMPLE_ORIGIN}, widened 1.15.", "Bands: M 50% and 90%. Medians: M orange, C blue, L-Ww green. Dashed: actual."], anchor="start"),

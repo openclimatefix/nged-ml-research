@@ -30,18 +30,18 @@ sys.argv = ["e00591_arm.py", "A1", "fit", "--months", "2026-07", "--seeds", *map
 import os
 from pathlib import Path
 
-import e00545_model as m545  # ty: ignore[unresolved-import]
-import e00560_model as m560  # ty: ignore[unresolved-import]
-import e00591_arm as arm  # ty: ignore[unresolved-import]
-import e00620_fold as fold  # ty: ignore[unresolved-import]
-import e00647_head as h647  # ty: ignore[unresolved-import]
-import e00650_bank as gen  # ty: ignore[unresolved-import]
-import e00650_common as c650  # ty: ignore[unresolved-import]
+import e00545_model as m545  # ty: ignore[import-not-found]
+import e00560_model as m560  # ty: ignore[import-not-found]
+import e00591_arm as arm  # ty: ignore[import-not-found]
+import e00620_fold as fold  # ty: ignore[import-not-found]
+import e00647_head as h647  # ty: ignore[import-not-found]
+import e00650_bank as gen  # ty: ignore[import-not-found]
+import e00650_common as c650  # ty: ignore[import-not-found]
 import e00663_common as c663
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
 e = arm.e
 assert arm.LAMBDA == 0.0
@@ -277,20 +277,22 @@ def train_joint(*, model: Joint, t: dict, seed: int, device: str, max_epochs: in
             torch.randperm(len(val_idx), generator=gen_)[: c.VALIDATION_ROWS].to(device)
         ]
     net = model.net
-    enc = {id(q) for part in (net.weather, net.datetime) for q in part.parameters()}
+    enc = {id(q) for part in (net.weather, net.datetime) for q in part.parameters()}  # ty: ignore[missing-union-attribute]
     for part in (net.weather, net.datetime):
-        for q in part.parameters():
+        for q in part.parameters():  # ty: ignore[missing-union-attribute]
             q.requires_grad_(False)
     params = [q for q in model.parameters() if id(q) not in enc]
     assert all(
-        not q.requires_grad for part in (net.weather, net.datetime) for q in part.parameters()
+        not q.requires_grad
+        for part in (net.weather, net.datetime)
+        for q in part.parameters()  # ty: ignore[missing-union-attribute]
     )
     opt = torch.optim.AdamW(params, lr=e.SPEC.lr, weight_decay=c.WEIGHT_DECAY)
     best, best_state, stale, epochs = float("inf"), None, 0, 0
     for epoch in range(max_epochs):
         model.train()
-        net.weather.eval()
-        net.datetime.eval()
+        net.weather.eval()  # ty: ignore[missing-union-attribute]
+        net.datetime.eval()  # ty: ignore[missing-union-attribute]
         order = train_idx[torch.randperm(len(train_idx), device=device)]
         order = order[: int(c.ROW_FRACTION * len(order))]
         for s in range(0, len(order), c.BATCH):
@@ -409,11 +411,11 @@ def main() -> None:
             model.load_state_dict(torch.load(mpath, map_location=device))
             model.eval()
             net.table = e.CTX["table_ft"]
-            lead_h = ((test.valid - test.origin) / 3.6e9).astype(np.float32)
+            lead_h = ((test.valid - test.origin) / 3.6e9).astype(np.float32)  # ty: ignore[missing-union-attribute]
             nq, pq, pp, dd, ss = forecast_rows(
                 model=model,
-                x=test.x,
-                prim=test.primary,
+                x=test.x,  # ty: ignore[missing-union-attribute]
+                prim=test.primary,  # ty: ignore[missing-union-attribute]
                 lead_h=lead_h,
                 mu_all=mu_all,
                 sd_all=sd_all,
@@ -422,9 +424,9 @@ def main() -> None:
             table = c654_sites()
             df = pl.DataFrame(
                 {
-                    "primary": test.primary.astype(np.int64),
-                    "origin_idx": test.origin_idx.astype(np.int64),
-                    "target_idx": test.target_idx.astype(np.int64),
+                    "primary": test.primary.astype(np.int64),  # ty: ignore[missing-union-attribute]
+                    "origin_idx": test.origin_idx.astype(np.int64),  # ty: ignore[missing-union-attribute]
+                    "target_idx": test.target_idx.astype(np.int64),  # ty: ignore[missing-union-attribute]
                     "lead_hours": lead_h,
                     "survival_probability": pp,
                     "depth": dd,

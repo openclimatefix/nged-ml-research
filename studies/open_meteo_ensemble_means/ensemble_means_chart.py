@@ -96,21 +96,21 @@ def _panel(*, rows: pl.DataFrame, title: str) -> alt.LayerChart:
     second = (
         alt.Chart(data.filter(pl.col("setting") == "sensitivity"))
         .mark_tick(color=ocf.BLACK_1, thickness=2, size=22, aria=False)
-        .encode(x=x, y=y)  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y=y)  # ty: ignore[missing-attribute]
     )
     points = (
         alt.Chart(data.filter(pl.col("setting") == "primary"))
         .mark_point(filled=True, size=90, opacity=1.0, aria=False)
-        .encode(x=x, y=y, color=colour)  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y=y, color=colour)  # ty: ignore[missing-attribute]
     )
     labels = (
         alt.Chart(data.filter(pl.col("setting") == "primary"))
         .mark_text(align="left", dx=10, aria=False, color=ocf.BLACK_1)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=x, y=y, text=alt.Text("mae_pct:Q", format=".1f")
         )
     )
-    return alt.layer(second, points, labels).properties(  # ty: ignore[invalid-return-type]
+    return alt.layer(second, points, labels).properties(  # ty: ignore[invalid-explicit-return]
         title=alt.TitleParams(title, anchor="start"),
         width=CONTENT_WIDTH_PX - LABEL_WIDTH_PX - 10,
         height=PANEL_HEIGHT_PX,
@@ -167,7 +167,7 @@ def figure(*, absolute: pl.DataFrame) -> alt.VConcatChart:
         )
         .properties(title=caption)
         .resolve_scale(color="shared")
-        .configure_view(stroke=None)
+        .configure_view(stroke=None)  # ty: ignore[missing-attribute]
         .configure_legend(orient="bottom", direction="horizontal")
     )
 

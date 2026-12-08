@@ -7,7 +7,7 @@ series (wind, PV, battery, biofuel, other generation) that the hierarchy file pu
 Prints the means and the R squared. Generators are not named; series are grouped by type.
 """
 
-import e00629_common as c  # ty: ignore[unresolved-import]
+import e00629_common as c  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.power import scan_power

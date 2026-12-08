@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Final
 
 import e00653_common as c653  # isort: skip
-import e00685_run as r685  # isort: skip  # ty: ignore[unresolved-import]
+import e00685_run as r685  # isort: skip  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

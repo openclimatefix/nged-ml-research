@@ -9,9 +9,9 @@ Kept rows, true days 1 to 10, table P fitted on earlier months as in `e00450_ste
 
 import json
 
-import e00347_s4_data as data347  # ty: ignore[unresolved-import]
-import e00450_score as score  # ty: ignore[unresolved-import]
-import e00450_step1 as step1  # ty: ignore[unresolved-import]
+import e00347_s4_data as data347  # ty: ignore[import-not-found]
+import e00450_score as score  # ty: ignore[import-not-found]
+import e00450_step1 as step1  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

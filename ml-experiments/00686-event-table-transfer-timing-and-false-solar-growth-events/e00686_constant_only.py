@@ -11,10 +11,10 @@ from __future__ import annotations
 
 import json
 
-import e00660_data as data  # ty: ignore[unresolved-import]
+import e00660_data as data  # ty: ignore[import-not-found]
 import e00686_timing as t
 import numpy as np
-from e00660_ev1_real_edges import verified_rows  # ty: ignore[unresolved-import]
+from e00660_ev1_real_edges import verified_rows  # ty: ignore[import-not-found]
 
 
 def main() -> None:

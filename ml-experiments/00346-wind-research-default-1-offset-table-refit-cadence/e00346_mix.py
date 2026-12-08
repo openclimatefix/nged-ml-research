@@ -22,11 +22,11 @@ os.environ.setdefault("OMP_NUM_THREADS", "1")
 os.environ.setdefault("MKL_NUM_THREADS", "1")
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 
-import e00303_ens as ens  # isort: skip  # ty: ignore[unresolved-import]
-import e00303_fit as fit303  # isort: skip  # ty: ignore[unresolved-import]
-import e00303_models as models  # isort: skip  # ty: ignore[unresolved-import]
-import e00326_fit as fit326  # isort: skip  # ty: ignore[unresolved-import]
-import e00336_fit as fit336  # isort: skip  # ty: ignore[unresolved-import]
+import e00303_ens as ens  # isort: skip  # ty: ignore[import-not-found]
+import e00303_fit as fit303  # isort: skip  # ty: ignore[import-not-found]
+import e00303_models as models  # isort: skip  # ty: ignore[import-not-found]
+import e00326_fit as fit326  # isort: skip  # ty: ignore[import-not-found]
+import e00336_fit as fit336  # isort: skip  # ty: ignore[import-not-found]
 import e00346_common as common
 import numpy as np
 import polars as pl

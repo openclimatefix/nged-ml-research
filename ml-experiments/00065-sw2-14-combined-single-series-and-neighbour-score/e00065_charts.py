@@ -80,16 +80,16 @@ def figure_gain(*, data: pl.DataFrame) -> alt.TopLevelMixin:
         legend=None,
     )
     grey = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#888888")
-    bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         x=alt.X("low:Q", title="Gain in MW-weighted recall over D0M (larger is better)"),
         x2="high:Q",
         y=y,
         color=color,
     )
-    dots = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
         x="point:Q", y=y, color=color
     )
-    return (grey.encode(x="x:Q") + bars + dots).properties(  # ty: ignore[unresolved-attribute]
+    return (grey.encode(x="x:Q") + bars + dots).properties(  # ty: ignore[missing-attribute]
         width=WIDTH,
         height=190,
         title=_title(
@@ -138,7 +138,7 @@ def figure_by_step(*, data: pl.DataFrame) -> alt.TopLevelMixin:
     chart = (
         alt.Chart(table)
         .mark_line(point=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("step:N", sort=STEP_LABELS, title="Donor step (noise units)"),
             y=alt.Y("share:Q", title="Share of transfers found", scale=alt.Scale(domain=[0, 1])),
             color=alt.Color(

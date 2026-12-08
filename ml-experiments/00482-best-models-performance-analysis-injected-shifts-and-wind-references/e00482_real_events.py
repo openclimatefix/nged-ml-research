@@ -22,13 +22,13 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00404_fit as fit  # ty: ignore[unresolved-import]
-import e00404_lagless as lagless  # ty: ignore[unresolved-import]
-import e00404_rows as rows_mod  # ty: ignore[unresolved-import]
-import e00454_score as score454  # ty: ignore[unresolved-import]
-import e00468_part_b_real as real468  # ty: ignore[unresolved-import]
-import e00482_svg_guard as guard  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00404_fit as fit  # ty: ignore[import-not-found]
+import e00404_lagless as lagless  # ty: ignore[import-not-found]
+import e00404_rows as rows_mod  # ty: ignore[import-not-found]
+import e00454_score as score454  # ty: ignore[import-not-found]
+import e00468_part_b_real as real468  # ty: ignore[import-not-found]
+import e00482_svg_guard as guard  # ty: ignore[import-not-found]
 import numpy as np
 import plotting.ocf_theme as ocf
 import polars as pl
@@ -116,18 +116,18 @@ def figure(
 
     def shade() -> alt.Chart:
         return (
-            alt.Chart(shade_df)  # ty: ignore[unresolved-attribute]
+            alt.Chart(shade_df)  # ty: ignore[missing-attribute]
             .mark_rect(color=ocf.GREY_3, opacity=0.35, clip=True)
             .encode(x="a:Q", x2="b:Q")
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
 
     area = (
-        alt.Chart(band)  # ty: ignore[unresolved-attribute]
+        alt.Chart(band)  # ty: ignore[missing-attribute]
         .mark_area(color=ocf.BRAND_ORANGE, opacity=0.18)
         .encode(x=x, y=alt.Y("low:Q", title="Power (% of capacity)"), y2="high:Q")
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     line = (
-        alt.Chart(lines_df)  # ty: ignore[unresolved-attribute]
+        alt.Chart(lines_df)  # ty: ignore[missing-attribute]
         .mark_line(aria=False)
         .encode(
             x=x, y="median:Q",
@@ -146,7 +146,7 @@ def figure(
         )
 
     lag_chart = (
-        alt.Chart(long(lag_value))  # ty: ignore[unresolved-attribute]
+        alt.Chart(long(lag_value))  # ty: ignore[missing-attribute]
         .mark_line(aria=False)
         .encode(
             x=x,
@@ -161,7 +161,7 @@ def figure(
         .properties(width=WIDTH - 110, height=110)
     )
     sur_chart = (
-        alt.Chart(long(surprise))  # ty: ignore[unresolved-attribute]
+        alt.Chart(long(surprise))  # ty: ignore[missing-attribute]
         .mark_line(aria=False)
         .encode(
             x=alt.X(

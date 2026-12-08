@@ -14,7 +14,7 @@ from __future__ import annotations
 import glob
 import json
 
-import e00295_common as c295  # ty: ignore[unresolved-import]
+import e00295_common as c295  # ty: ignore[import-not-found]
 import e00328_common as c
 import numpy as np
 import polars as pl
@@ -46,7 +46,7 @@ def bootstrap_mean(*, groups: dict[str, np.ndarray], n: int = 4000) -> tuple[flo
     keys = list(groups)
     values = np.array([groups[k].mean() for k in keys])
     draws = [values[rng.integers(0, len(keys), len(keys))].mean() for _ in range(n)]
-    return float(values.mean()), *map(float, np.percentile(draws, [2.5, 97.5]))  # ty: ignore[invalid-return-type]
+    return float(values.mean()), *map(float, np.percentile(draws, [2.5, 97.5]))  # ty: ignore[invalid-explicit-return]
 
 
 def main() -> None:

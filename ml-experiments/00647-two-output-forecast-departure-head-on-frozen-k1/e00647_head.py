@@ -16,8 +16,8 @@ sorts them. The head's loss is the mean pinball loss over the 11 levels.
 from typing import Final
 
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
 TAUS: Final = np.array([0.01, 0.05, 0.1, 0.25, 0.4, 0.5, 0.6, 0.75, 0.9, 0.95, 0.99], np.float32)
 F_KNOTS: Final = np.concatenate([[0.0], TAUS, [1.0]]).astype(np.float32)
@@ -97,7 +97,7 @@ def mixture_quantiles(
     )
     tau = torch.from_numpy(TAUS).to(q.device)[None, :].expand(len(q), -1).contiguous()
     j = torch.clamp(
-        torch.searchsorted(fm.detach().contiguous(), tau, right=False),  # ty: ignore[unresolved-attribute]
+        torch.searchsorted(fm.detach().contiguous(), tau, right=False),  # ty: ignore[missing-attribute, missing-union-attribute]
         1,
         xs.shape[1] - 1,
     )
@@ -125,8 +125,8 @@ class Head(nn.Module):
             nn.Linear(n_in, 64), nn.ReLU(), nn.Linear(64, 64), nn.ReLU(), nn.Linear(64, n_out)
         )
         with torch.no_grad():
-            self.net[-1].weight.mul_(0.1)  # ty: ignore[call-non-callable]
-            self.net[-1].bias.zero_()  # ty: ignore[call-non-callable]
+            self.net[-1].weight.mul_(0.1)  # ty: ignore[not-callable]
+            self.net[-1].bias.zero_()  # ty: ignore[not-callable]
 
     def forward(
         self,

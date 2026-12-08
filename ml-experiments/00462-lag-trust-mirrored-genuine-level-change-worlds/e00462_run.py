@@ -36,19 +36,19 @@ import time
 from pathlib import Path
 from typing import Final
 
-import e00428_data as data  # ty: ignore[unresolved-import]
-import e00428_fit as fit  # ty: ignore[unresolved-import]
-import e00428_models as models428  # ty: ignore[unresolved-import]
-import e00428_predict as pr  # ty: ignore[unresolved-import]
-import e00428_windows as win  # ty: ignore[unresolved-import]
-import e00440_features as feat  # ty: ignore[unresolved-import]
-import e00440_run as run440  # ty: ignore[unresolved-import]
-import e00446_run as run446  # ty: ignore[unresolved-import]
+import e00428_data as data  # ty: ignore[import-not-found]
+import e00428_fit as fit  # ty: ignore[import-not-found]
+import e00428_models as models428  # ty: ignore[import-not-found]
+import e00428_predict as pr  # ty: ignore[import-not-found]
+import e00428_windows as win  # ty: ignore[import-not-found]
+import e00440_features as feat  # ty: ignore[import-not-found]
+import e00440_run as run440  # ty: ignore[import-not-found]
+import e00446_run as run446  # ty: ignore[import-not-found]
 import e00462_worlds as worlds
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
-from e00397_prep import refit_of  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
+from e00397_prep import refit_of  # ty: ignore[import-not-found]
 
 WORK_DIR: Final[Path] = worlds.WORK_DIR
 MODELS_DIR: Path = WORK_DIR / "models"
@@ -223,7 +223,7 @@ def install() -> None:
             components=fit.SETTING.components, dropout=fit.SETTING.dropout,
         )  # fmt: skip
 
-    make_model._installed_462 = True  # ty: ignore[unresolved-attribute]
+    make_model._installed_462 = True  # ty: ignore[missing-attribute]
     fit.make_model = make_model  # ty: ignore[invalid-assignment]
 
 

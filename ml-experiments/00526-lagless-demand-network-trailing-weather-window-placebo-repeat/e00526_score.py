@@ -30,13 +30,13 @@ import math
 from pathlib import Path
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00404_score as score404  # ty: ignore[unresolved-import]
-import e00435_tailcore as tail  # ty: ignore[unresolved-import]
-import e00470_score as s470  # ty: ignore[unresolved-import]
-import e00510_common as c  # ty: ignore[unresolved-import]
-import e00515_score as s515  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00404_score as score404  # ty: ignore[import-not-found]
+import e00435_tailcore as tail  # ty: ignore[import-not-found]
+import e00470_score as s470  # ty: ignore[import-not-found]
+import e00510_common as c  # ty: ignore[import-not-found]
+import e00515_score as s515  # ty: ignore[import-not-found]
 import e00526_fit as fit
 import numpy as np
 import polars as pl

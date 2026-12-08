@@ -25,7 +25,7 @@ import e00307_common as common  # noqa: E402
 import e00307_core as core_module  # noqa: E402
 import numpy as np  # noqa: E402
 import polars as pl  # noqa: E402
-import torch  # noqa: E402  # ty: ignore[unresolved-import]
+import torch  # noqa: E402  # ty: ignore[import-not-found]
 from studies.power import scan_power  # noqa: E402
 
 BASE_END: Final = datetime(2024, 4, 1, tzinfo=UTC)

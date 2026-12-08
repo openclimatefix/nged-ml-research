@@ -22,18 +22,18 @@ import json
 from datetime import datetime, timedelta
 from typing import Final
 
-import e00310_common as c310  # ty: ignore[unresolved-import]
-import e00310_features as feats  # ty: ignore[unresolved-import]
-import e00310_fit as f310  # ty: ignore[unresolved-import]
-import e00430_common as common430  # ty: ignore[unresolved-import]
-import e00430_fit as fit430  # ty: ignore[unresolved-import]
+import e00310_common as c310  # ty: ignore[import-not-found]
+import e00310_features as feats  # ty: ignore[import-not-found]
+import e00310_fit as f310  # ty: ignore[import-not-found]
+import e00430_common as common430  # ty: ignore[import-not-found]
+import e00430_fit as fit430  # ty: ignore[import-not-found]
 import e00461_common as common
 import polars as pl
 
 PRED_DIR: Final = common.DATA_DIR / "solar_predictions"
 CAPACITY_FILE: Final[str] = "solar_capacity.json"
 _RATIO: dict[str, float] = {}
-_ORIGINAL: Final = feats.load_band_farm.__wrapped__  # ty: ignore[unresolved-attribute]
+_ORIGINAL: Final = feats.load_band_farm.__wrapped__  # ty: ignore[missing-attribute]
 _CACHE: dict[tuple[str, str, float], object] = {}
 
 
@@ -47,7 +47,7 @@ def load_band_farm(site: str, band: str) -> feats.BandFarm:
             output=pl.col("output") / ratio, lag_power=pl.col("lag_power") / ratio
         )
         _CACHE[key] = dataclasses.replace(original, frame=frame)
-    return _CACHE[key]  # ty: ignore[invalid-return-type]
+    return _CACHE[key]  # ty: ignore[invalid-explicit-return]
 
 
 def set_ratios(*, start: datetime, identity: bool) -> None:

@@ -12,10 +12,10 @@ source <paths>; PYTHONPATH=$PP DATA_PATH_INTERNAL=... \
 
 from typing import Final
 
-import e00428_fit as fit  # ty: ignore[unresolved-import]
-import e00428_predict as pr  # ty: ignore[unresolved-import]
-import e00428_score as score  # ty: ignore[unresolved-import]
-import e00448_run as run  # ty: ignore[unresolved-import]
+import e00428_fit as fit  # ty: ignore[import-not-found]
+import e00428_predict as pr  # ty: ignore[import-not-found]
+import e00428_score as score  # ty: ignore[import-not-found]
+import e00448_run as run  # ty: ignore[import-not-found]
 import polars as pl
 
 FACTORS: Final[tuple[float, ...]] = (1.0, 1.05, 1.10, 1.15)

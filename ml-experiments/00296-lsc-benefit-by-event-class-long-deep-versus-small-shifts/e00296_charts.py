@@ -97,7 +97,7 @@ def headline(*, numbers: dict[str, Any]) -> None:
             yOffset=alt.YOffset("class:N"),
             color=colour,
         )
-        rules = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+        rules = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "lo:Q",
                 title="Share of the benefit of knowing every shift (%)",
@@ -105,9 +105,9 @@ def headline(*, numbers: dict[str, Any]) -> None:
             ),
             x2="hi:Q",
         )
-        dots = base.mark_point(filled=True, size=70).encode(x="est:Q")  # ty: ignore[unresolved-attribute]
+        dots = base.mark_point(filled=True, size=70).encode(x="est:Q")  # ty: ignore[missing-attribute]
         ref = (
-            alt.Chart(pl.DataFrame({"x": [70.0]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"x": [70.0]}))  # ty: ignore[missing-attribute]
             .mark_rule(strokeDash=[4, 3], color="grey")
             .encode(x="x:Q")
         )
@@ -174,13 +174,13 @@ def ladder(*, numbers: dict[str, Any]) -> None:
             ),
             color=colour,
         )
-        band = base.mark_area(opacity=0.2).encode(  # ty: ignore[unresolved-attribute]
+        band = base.mark_area(opacity=0.2).encode(  # ty: ignore[missing-attribute]
             y=alt.Y(
                 "lo:Q", title="Share of benefit captured (%)", scale=alt.Scale(domain=[0, 100])
             ),
             y2="hi:Q",
         )
-        line = base.mark_line(point=True).encode(y="est:Q")  # ty: ignore[unresolved-attribute]
+        line = base.mark_line(point=True).encode(y="est:Q")  # ty: ignore[missing-attribute]
         return (band + line).properties(width=WIDTH, height=170)
 
     chart = alt.vconcat(
@@ -192,7 +192,7 @@ def ladder(*, numbers: dict[str, Any]) -> None:
             line="Share of the benefit of knowing every shift that an oracle knowing only shifts above the minimum captures, central scenario, rows within 7 days of a shift. Line: estimate. Band: 95% interval from resampling whole shifts.",
         )
     )
-    save(chart=chart.resolve_scale(color="shared"), name="figure_2_ladder")
+    save(chart=chart.resolve_scale(color="shared"), name="figure_2_ladder")  # ty: ignore[invalid-argument-type]
 
 
 def heat(*, cells: pl.DataFrame) -> None:
@@ -209,7 +209,7 @@ def heat(*, cells: pl.DataFrame) -> None:
                 "depth_label:N", sort=["50%", "25%", "10%", "5%"], title="Depth (share of load)"
             ),
         )
-        rect = base.mark_rect().encode(  # ty: ignore[unresolved-attribute]
+        rect = base.mark_rect().encode(  # ty: ignore[missing-attribute]
             color=alt.Color(
                 "share_of_ceiling_pct:Q",
                 title="Share of benefit (%)",
@@ -217,7 +217,7 @@ def heat(*, cells: pl.DataFrame) -> None:
                 legend=alt.Legend(orient="top"),
             )
         )
-        text = base.mark_text(fontSize=10).encode(  # ty: ignore[unresolved-attribute]
+        text = base.mark_text(fontSize=10).encode(  # ty: ignore[missing-attribute]
             text=alt.Text("share_of_ceiling_pct:Q", format=".0f")
         )
         panels.append((rect + text).properties(width=WIDTH - 60, height=120, title=label))
@@ -251,7 +251,7 @@ def frequency(*, numbers: dict[str, Any]) -> None:
             x=alt.X("duration_bin:N", sort=BIN_ORDER, title="Duration of the shift"),
             y=alt.Y("depth:N", sort=["50%", "25%", "10%", "5%"], title="Depth (share of load)"),
         )
-        rect = base.mark_rect().encode(  # ty: ignore[unresolved-attribute]
+        rect = base.mark_rect().encode(  # ty: ignore[missing-attribute]
             color=alt.Color(
                 "per_year:Q",
                 title="Shifts per 1,000 series-years",
@@ -259,7 +259,7 @@ def frequency(*, numbers: dict[str, Any]) -> None:
                 legend=alt.Legend(orient="top"),
             )
         )
-        text = base.mark_text(fontSize=10).encode(text=alt.Text("per_year:Q", format=".0f"))  # ty: ignore[unresolved-attribute]
+        text = base.mark_text(fontSize=10).encode(text=alt.Text("per_year:Q", format=".0f"))  # ty: ignore[missing-attribute]
         panels.append(
             (rect + text).properties(width=WIDTH - 60, height=100, title=SCENARIO_LABELS[scenario])
         )
@@ -303,10 +303,10 @@ def by_group(*, numbers: dict[str, Any]) -> None:
         yOffset="metric:N",
         color=colour,
     )
-    rules = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    rules = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         x=alt.X("lo:Q", title="Share captured by the long-and-deep oracle (%)"), x2="hi:Q"
     )
-    dots = base.mark_point(filled=True, size=70).encode(x="est:Q")  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=70).encode(x="est:Q")  # ty: ignore[missing-attribute]
     chart = (rules + dots).properties(
         width=WIDTH,
         height=170,

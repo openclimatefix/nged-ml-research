@@ -9,8 +9,8 @@ import os
 from pathlib import Path
 
 import altair as alt
-import e00634_common as k634  # ty: ignore[unresolved-import]
-import e00644_analyse as a644  # ty: ignore[unresolved-import]
+import e00634_common as k634  # ty: ignore[import-not-found]
+import e00644_analyse as a644  # ty: ignore[import-not-found]
 import e00664_analyse as an
 import numpy as np
 import polars as pl
@@ -64,16 +64,16 @@ def main() -> None:
         y=alt.Y("band:N", title=None, sort=["Day 1-2", "Day 3-5", "Day 6-10"]),
         yOffset=alt.YOffset("arm:N", sort=dom),
     )
-    bars = base.mark_bar(height=11).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_bar(height=11).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "gain:Q",
             title="CRPS gain over the free network, sunny middays (points of capacity; positive = better)",
         ),
         color=colour,
-    )  # ty: ignore[unresolved-attribute]
-    err = base.mark_rule(color="black").encode(x="lo:Q", x2="hi:Q")  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
+    err = base.mark_rule(color="black").encode(x="lo:Q", x2="hi:Q")  # ty: ignore[missing-attribute]
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="black", strokeDash=[2, 2])
         .encode(x="x:Q")
     )
@@ -98,7 +98,7 @@ def main() -> None:
                 )
     ph = pl.DataFrame(recs)
     ref = (
-        alt.Chart(pl.DataFrame({"y": [1.0 / an.PIT_BINS]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [1.0 / an.PIT_BINS]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="black", strokeDash=[3, 3])
         .encode(y="y:Q")
     )
@@ -108,7 +108,7 @@ def main() -> None:
         for arm in ("a", "b", "c"):
             d = ph.filter((pl.col("panel") == panel) & (pl.col("arm") == NAMES[arm]))
             bar = (
-                alt.Chart(d)  # ty: ignore[unresolved-attribute]
+                alt.Chart(d)  # ty: ignore[missing-attribute]
                 .mark_bar(color=COLOURS[arm])
                 .encode(
                     x=alt.X(
@@ -122,7 +122,7 @@ def main() -> None:
                         scale=alt.Scale(domain=[0, 0.3]),
                     ),
                 )
-            )  # ty: ignore[unresolved-attribute]
+            )  # ty: ignore[missing-attribute]
             cells.append(
                 (bar + ref).properties(width=170, height=150, title=NAMES[arm] if pi == 0 else "")
             )
@@ -140,7 +140,7 @@ def main() -> None:
     dd = pl.DataFrame(recs)
     dom = [NAMES[a] for a in ("a", "b", "c", "d")]
     line = (
-        alt.Chart(dd)  # ty: ignore[unresolved-attribute]
+        alt.Chart(dd)  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X(
@@ -161,7 +161,7 @@ def main() -> None:
             ),
         )
         .properties(width=W, height=300, title="CRPS by lead day, sunny middays")
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     save(line, "crps_by_lead_day")
     # 4. Example forecasts: one Primary, one run, arms a and c (seed 0): the first 36 hours and the whole 240 hours.
     rows = a644.load(world="real")
@@ -194,12 +194,12 @@ def main() -> None:
         d = ex.filter(pl.col("hours") <= hi)
         b = alt.Chart(d).encode(x=alt.X("hours:Q", title="Lead (hours)"))
         layer = (
-            b.mark_area(opacity=0.2).encode(  # ty: ignore[unresolved-attribute]
+            b.mark_area(opacity=0.2).encode(  # ty: ignore[missing-attribute]
                 y=alt.Y("lo90:Q", title="Net demand (% of capacity)"), y2="hi90:Q"
-            )  # ty: ignore[unresolved-attribute]
-            + b.mark_area(opacity=0.3).encode(y="lo50:Q", y2="hi50:Q")  # ty: ignore[unresolved-attribute]
-            + b.mark_line().encode(y="median:Q")  # ty: ignore[unresolved-attribute]
-            + b.mark_line(color="black", strokeDash=[3, 2]).encode(y="actual:Q")  # ty: ignore[unresolved-attribute]
+            )  # ty: ignore[missing-attribute]
+            + b.mark_area(opacity=0.3).encode(y="lo50:Q", y2="hi50:Q")  # ty: ignore[missing-attribute]
+            + b.mark_line().encode(y="median:Q")  # ty: ignore[missing-attribute]
+            + b.mark_line(color="black", strokeDash=[3, 2]).encode(y="actual:Q")  # ty: ignore[missing-attribute]
         ).properties(width=300 if hi < 100 else 420, height=170, title=title)
         panels.append(layer.facet(row=alt.Row("arm:N", title=None)))
     save(

@@ -12,9 +12,9 @@ from the event's onset.
 from pathlib import Path
 
 import altair as alt
-import e00510_common as c510  # ty: ignore[unresolved-import]
-import e00587_common as common  # ty: ignore[unresolved-import]
-import e00587_summary as summ  # ty: ignore[unresolved-import]
+import e00510_common as c510  # ty: ignore[import-not-found]
+import e00587_common as common  # ty: ignore[import-not-found]
+import e00587_summary as summ  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from plotting import ocf_theme as theme
@@ -78,10 +78,10 @@ def share_figure(shares: pl.DataFrame) -> None:
         xOffset="arm:N",
         color=ARM_COLOUR,
     )
-    pts = base.mark_point(filled=True, size=70).encode(y=alt.Y("m:Q", title="Share of depth"))  # ty: ignore[unresolved-attribute]
-    bars = base.mark_rule().encode(y="lo:Q", y2="hi:Q")  # ty: ignore[unresolved-attribute]
+    pts = base.mark_point(filled=True, size=70).encode(y=alt.Y("m:Q", title="Share of depth"))  # ty: ignore[missing-attribute]
+    bars = base.mark_rule().encode(y="lo:Q", y2="hi:Q")  # ty: ignore[missing-attribute]
     zero = (
-        alt.Chart(pl.DataFrame({"y": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 3], color="#888")
         .encode(y="y:Q")
     )
@@ -122,12 +122,12 @@ def knots_figure() -> None:
     d = k.group_by("arm", "case", "label").agg(pl.col("knot_movement").mean())
     d = d.with_columns((pl.col("case") + " " + pl.col("label")).alias("event"))
     thr = (
-        alt.Chart(pl.DataFrame({"y": [-0.03, 0.03]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [-0.03, 0.03]}))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 3], color="#888")
         .encode(y="y:Q")
     )
     pts = (
-        alt.Chart(d)  # ty: ignore[unresolved-attribute]
+        alt.Chart(d)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=45, opacity=0.8)
         .encode(
             x=alt.X("arm:N", sort=["D5", "P5"], title=None, axis=alt.Axis(labelAngle=0)),
@@ -230,12 +230,12 @@ def examples_figure(
     for (case, event), fr in zip(panels, frames, strict=True):
         onset, end = 0.0, (event.end_idx - event.onset_idx) / common.PER_DAY
         shade = (
-            alt.Chart(pl.DataFrame({"a": [onset], "b": [end]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"a": [onset], "b": [end]}))  # ty: ignore[missing-attribute]
             .mark_rect(color="#bbbbbb", opacity=0.3)
             .encode(x="a:Q", x2="b:Q")
         )
         line = (
-            alt.Chart(fr)  # ty: ignore[unresolved-attribute]
+            alt.Chart(fr)  # ty: ignore[missing-attribute]
             .mark_line(clip=True, strokeWidth=1.6)
             .encode(
                 x=alt.X(
@@ -289,11 +289,11 @@ def cells_figure(shares: pl.DataFrame) -> None:
         .join(dz, on="case")
     )
     order = ["7 days from day 3", "15 days from day 3", "30 days from day 3", "15 days from day 12"]
-    zero = alt.Chart().mark_rule(strokeDash=[4, 3], color="#888").encode(y=alt.datum(0))  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart().mark_rule(strokeDash=[4, 3], color="#888").encode(y=alt.datum(0))  # ty: ignore[missing-attribute]
     pts = (
         alt.Chart(d)
         .mark_point(filled=True, size=60, opacity=0.85)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "cell:N",
                 sort=order,

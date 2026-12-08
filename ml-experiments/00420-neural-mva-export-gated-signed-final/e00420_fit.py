@@ -30,15 +30,15 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
-import e00397_prep as base  # ty: ignore[unresolved-import]
-import e00412_fit as f412  # ty: ignore[unresolved-import]
-import e00417_fit as f417  # ty: ignore[unresolved-import]
-import e00417_gates as gates  # ty: ignore[unresolved-import]
-import e00417_inputs as inputs  # ty: ignore[unresolved-import]
+import e00397_prep as base  # ty: ignore[import-not-found]
+import e00412_fit as f412  # ty: ignore[import-not-found]
+import e00417_fit as f417  # ty: ignore[import-not-found]
+import e00417_gates as gates  # ty: ignore[import-not-found]
+import e00417_inputs as inputs  # ty: ignore[import-not-found]
 import e00420_models as models
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 SLUG: Final[str] = "neural-mva-export-gated-signed-final"

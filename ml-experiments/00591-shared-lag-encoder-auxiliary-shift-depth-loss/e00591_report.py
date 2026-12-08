@@ -14,8 +14,8 @@ import io
 import sys
 from contextlib import redirect_stdout
 
-import e00582_arms as a  # ty: ignore[unresolved-import]
-import e00583_score as s  # ty: ignore[unresolved-import]
+import e00582_arms as a  # ty: ignore[import-not-found]
+import e00583_score as s  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

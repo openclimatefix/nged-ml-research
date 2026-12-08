@@ -94,13 +94,13 @@ def figure_contrasts(*, report: dict) -> alt.TopLevelMixin:
         )  # fmt: skip
         last = position == table["subset"].n_unique() - 1
         x_title = "Quantile score minus base's (points; more negative is better)" if last else None
-        marks = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[unresolved-attribute]
+        marks = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[missing-attribute]
             x=alt.X("low:Q", title=x_title), x2="high:Q"
-        ) + base.mark_circle(size=70).encode(  # ty: ignore[unresolved-attribute]
+        ) + base.mark_circle(size=70).encode(  # ty: ignore[missing-attribute]
             x="estimate:Q"
         )
         zero = (
-            alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
             .mark_rule(color=GREY, strokeDash=[4, 3])
             .encode(x="x:Q")
         )
@@ -121,7 +121,7 @@ def figure_contrasts(*, report: dict) -> alt.TopLevelMixin:
                 " (every lead). Six Primary substations. Zero (grey rule): same as the base.",
             )
         )
-        .resolve_scale(x="shared")
+        .resolve_scale(x="shared")  # ty: ignore[invalid-explicit-return]
     )
 
 
@@ -169,7 +169,7 @@ def figure_profile(*, profiles: dict[str, pl.DataFrame]) -> alt.TopLevelMixin:
     )
     domain = ["Actual demand", ARMS_SHOWN["base"][0], ARMS_SHOWN["t_site"][0]]
     return (
-        alt.Chart(lines)  # ty: ignore[unresolved-attribute]
+        alt.Chart(lines)  # ty: ignore[missing-attribute]
         .mark_line(point=True, clip=True)
         .encode(
             x=alt.X(
@@ -222,7 +222,7 @@ def figure_error(*, profiles: dict[str, pl.DataFrame]) -> alt.TopLevelMixin:
     domain = [v[0] for v in ARMS_SHOWN.values()]
     colours = [v[1] for v in ARMS_SHOWN.values()]
     lines = (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X(
@@ -243,7 +243,7 @@ def figure_error(*, profiles: dict[str, pl.DataFrame]) -> alt.TopLevelMixin:
         )
     )
     zero = (
-        alt.Chart(pl.DataFrame({"y": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=GREY, strokeDash=[4, 3])
         .encode(y="y:Q")
     )

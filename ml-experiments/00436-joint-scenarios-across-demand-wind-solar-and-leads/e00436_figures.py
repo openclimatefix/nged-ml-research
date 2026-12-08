@@ -20,9 +20,9 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00436_build as build  # ty: ignore[unresolved-import]
-import e00436_contrasts as contrasts  # ty: ignore[unresolved-import]
-import e00436_report as report  # ty: ignore[unresolved-import]
+import e00436_build as build  # ty: ignore[import-not-found]
+import e00436_contrasts as contrasts  # ty: ignore[import-not-found]
+import e00436_report as report  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from plotting import ocf_theme as theme
@@ -76,7 +76,7 @@ def figure_contrasts() -> None:
                 {"row": name, "arm": arm, "change": point * 100, "lo": lo * 100, "hi": hi * 100,
                  "margin": margin * 100}
             )  # fmt: skip
-    data = pl.DataFrame(rows).to_pandas()  # ty: ignore[unresolved-attribute]
+    data = pl.DataFrame(rows).to_pandas()  # ty: ignore[missing-attribute]
     order = [r[0] for r in ROWS]
     margins = {r["row"]: r["margin"] for r in rows}
     base = alt.Chart(data).encode(
@@ -88,7 +88,7 @@ def figure_contrasts() -> None:
             legend=alt.Legend(orient="top", title=None, columns=6),
         ),
     )
-    bars = base.mark_rule(strokeWidth=2, clip=True).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=2, clip=True).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "lo:Q",
             scale=alt.Scale(domain=[-60, 40]),
@@ -96,18 +96,18 @@ def figure_contrasts() -> None:
         ),
         x2="hi:Q",
     )
-    points = base.mark_point(filled=True, size=50, clip=True).encode(x="change:Q")  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=50, clip=True).encode(x="change:Q")  # ty: ignore[missing-attribute]
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas()).mark_rule(color="#1A1A1A").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas()).mark_rule(color="#1A1A1A").encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     ticks = (
         alt.Chart(
             pl.DataFrame(
                 [{"row": r, "x": s * m} for r, m in margins.items() for s in (-1, 1)]
-            ).to_pandas()  # ty: ignore[unresolved-attribute]
+            ).to_pandas()  # ty: ignore[missing-attribute]
         )
         .mark_tick(color="#8A8A8A", size=26, thickness=2)
-        .encode(x="x:Q", y=alt.Y("row:N", sort=order))  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q", y=alt.Y("row:N", sort=order))  # ty: ignore[missing-attribute]
     )
     chart = (zero + ticks + bars + points).properties(
         width=WIDTH,
@@ -143,7 +143,7 @@ def figure_dependence() -> None:
     colours = {"J0": "#8A8A8A", **ARM_COLOURS}
     order = list(items.values())
     points = (
-        alt.Chart(data.to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(data.to_pandas())  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=60)
         .encode(
             x=alt.X(
@@ -160,7 +160,7 @@ def figure_dependence() -> None:
         )
     )
     realised = (
-        alt.Chart(observed.to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(observed.to_pandas())  # ty: ignore[missing-attribute]
         .mark_tick(color="#1A1A1A", thickness=3, size=26)
         .encode(x="observed:Q", y=alt.Y("row:N", sort=order))
     )
@@ -201,7 +201,7 @@ def figure_ranks() -> None:
         for arm in arms:
             sub = ranks.filter((pl.col("arm") == arm) & (pl.col("block") == block))
             panels.append(
-                alt.Chart(sub.to_pandas())  # ty: ignore[unresolved-attribute]
+                alt.Chart(sub.to_pandas())  # ty: ignore[missing-attribute]
                 .mark_bar(color=colours[arm])
                 .encode(
                     x=alt.X(
@@ -287,7 +287,7 @@ def figure_examples() -> None:
                             ).to_pandas()
                         )
                         .mark_line(strokeWidth=0.8, opacity=0.6, color=theme.DATA_BLUE, aria=False)
-                        .encode(  # ty: ignore[unresolved-attribute]
+                        .encode(  # ty: ignore[missing-attribute]
                             x=alt.X(
                                 "x:Q",
                                 axis=xaxis,
@@ -302,7 +302,7 @@ def figure_examples() -> None:
                         )
                     )
                     truth = (
-                        alt.Chart(obs.filter(pl.col("node") == name).to_pandas())  # ty: ignore[unresolved-attribute]
+                        alt.Chart(obs.filter(pl.col("node") == name).to_pandas())  # ty: ignore[missing-attribute]
                         .mark_line(strokeWidth=1.6, color="#1A1A1A", aria=False)
                         .encode(x="x:Q", y="y:Q")
                     )

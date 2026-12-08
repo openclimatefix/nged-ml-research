@@ -275,7 +275,7 @@ def _predictions(*, main_dir: Path) -> alt.VConcatChart:
     facets = [
         alt.Chart(bins.filter(pl.col("site") == farm))
         .mark_rect(aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("measured_low:Q", title="Measured power (fraction of capacity)").scale(
                 domain=[0, 1]
             ),
@@ -294,7 +294,7 @@ def _predictions(*, main_dir: Path) -> alt.VConcatChart:
     diagonal = (
         alt.Chart(pl.DataFrame({"x": [0.0, 1.0], "y": [0.0, 1.0]}))
         .mark_line(aria=False, color=ocf.BRAND_ORANGE, strokeDash=[4, 3])
-        .encode(x="x:Q", y="y:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q", y="y:Q")  # ty: ignore[missing-attribute]
     )
     panel = alt.hconcat(*(facet + diagonal for facet in facets), spacing=16)
     return figure(

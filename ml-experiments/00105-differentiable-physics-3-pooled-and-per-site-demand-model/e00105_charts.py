@@ -119,20 +119,20 @@ def figure_headline() -> alt.TopLevelMixin:
             legend=alt.Legend(title="Interval", orient="top", direction="horizontal"),
         ),
     )
-    rule = base.mark_rule(strokeWidth=2).encode(x="low:Q", x2="high:Q")  # ty: ignore[unresolved-attribute]
-    dot = base.mark_point(filled=True, size=70).encode(  # ty: ignore[unresolved-attribute]
+    rule = base.mark_rule(strokeWidth=2).encode(x="low:Q", x2="high:Q")  # ty: ignore[missing-attribute]
+    dot = base.mark_point(filled=True, size=70).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "estimate:Q",
             title="Difference in quantile score (points; below zero favours the first arm)",
         )
     )
     text = (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_text(align="left", dx=6, fontSize=10)
         .encode(y=alt.Y("contrast:N", sort=order), x="high:Q", text="sites:N")
     )
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="#888888", strokeDash=[4, 3])
         .encode(x="x:Q")
     )
@@ -166,14 +166,14 @@ def figure_absolute() -> alt.TopLevelMixin:
         x=alt.X("site:N", sort=SITE_ORDER, title=None, axis=alt.Axis(orient="top", labelAngle=0)),
         y=alt.Y("arm:N", sort=order, title=None),
     )
-    heat = base.mark_rect().encode(  # ty: ignore[unresolved-attribute]
+    heat = base.mark_rect().encode(  # ty: ignore[missing-attribute]
         color=alt.Color(
             "score:Q",
             scale=alt.Scale(domain=[2.0, 8.0], range=["#FFFFFF", ocf.DATA_BLUE], clamp=True),
             legend=alt.Legend(title="Score (points)", orient="top", direction="horizontal"),
         )
     )
-    text = base.mark_text(fontSize=10).encode(text=alt.Text("score:Q", format=".2f"))  # ty: ignore[unresolved-attribute]
+    text = base.mark_text(fontSize=10).encode(text=alt.Text("score:Q", format=".2f"))  # ty: ignore[missing-attribute]
     return (heat + text).properties(
         width=WIDTH - 130,
         height=18 * len(order),
@@ -214,12 +214,12 @@ def figure_onboarding() -> alt.TopLevelMixin:
         mean_score: float = frame["score"].mean()  # ty: ignore[invalid-assignment]
         marks.append({"label": label, "score": mean_score})
     line = (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_line(point=True, color=ocf.BRAND_ORANGE)
         .encode(x=alt.X("weeks:Q", title="Weeks of the new substation's history"), y="score:Q")
     )
     rules = (
-        alt.Chart(pl.DataFrame(marks))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(marks))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 3])
         .encode(
             y=alt.Y("score:Q", title="Quantile score (points)"),
@@ -276,7 +276,7 @@ def figure_shapes() -> alt.TopLevelMixin:
         for h, v in enumerate(shapes[k, d])
     ]
     shape_chart = (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_line()
         .encode(
             x=alt.X("hour:Q", title="Local hour of day", scale=alt.Scale(domain=[0, 24])),
@@ -301,7 +301,7 @@ def figure_shapes() -> alt.TopLevelMixin:
         for k in range(mix.shape[1])
     ]
     mix_chart = (
-        alt.Chart(pl.DataFrame(mix_rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(mix_rows))  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             x=alt.X("site:N", sort=list(common.POOL), title=None),
@@ -383,10 +383,10 @@ def figure_cards_capacity() -> alt.TopLevelMixin:
             legend=alt.Legend(title=None, orient="top", direction="horizontal"),
         ),
     )
-    band = base.mark_errorbar().encode(  # ty: ignore[unresolved-attribute]
+    band = base.mark_errorbar().encode(  # ty: ignore[missing-attribute]
         y=alt.Y("low:Q", title="PV capacity (points)"), y2="high:Q"
     )
-    points = base.mark_point(filled=True).encode(y="points:Q")  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True).encode(y="points:Q")  # ty: ignore[missing-attribute]
     return (
         (band + points)
         .properties(width=170, height=120)
@@ -440,7 +440,7 @@ def figure_cards_profiles() -> alt.TopLevelMixin:
             for t in temperature
         )
     profiles = (
-        alt.Chart(pl.DataFrame(profile_rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(profile_rows))  # ty: ignore[missing-attribute]
         .mark_line()
         .encode(
             x=alt.X("hour:Q", title="Local hour of day", scale=alt.Scale(domain=[0, 24])),
@@ -455,7 +455,7 @@ def figure_cards_profiles() -> alt.TopLevelMixin:
         .facet(facet=alt.Facet("site:N", sort=SITE_ORDER, title=None), columns=3)
     )
     heating = (
-        alt.Chart(pl.DataFrame(heating_rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(heating_rows))  # ty: ignore[missing-attribute]
         .mark_line(color=ocf.DATA_BLUE)
         .encode(
             x=alt.X("temperature:Q", title="Mixed smoothed ERA5 temperature (°C)"),
@@ -489,7 +489,7 @@ def figure_shared_effects() -> alt.TopLevelMixin:
         for b in range(len(BAND_NAMES))
     ]
     effects = (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_rect()
         .encode(
             x=alt.X("band:N", sort=list(BAND_NAMES), title=None),
@@ -503,7 +503,7 @@ def figure_shared_effects() -> alt.TopLevelMixin:
         .properties(width=170, height=14 * len(HOLIDAY_PERIODS))
     )
     mixture = (
-        alt.Chart(pl.DataFrame({"hours": [f"{h} h" for h in hours], "weight": inertia.tolist()}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"hours": [f"{h} h" for h in hours], "weight": inertia.tolist()}))  # ty: ignore[missing-attribute]
         .mark_bar(color=ocf.DATA_BLUE)
         .encode(
             x=alt.X(
@@ -553,7 +553,7 @@ def figure_profile_check() -> alt.TopLevelMixin | None:
             )
     table = pl.DataFrame(rows)
     loss = (
-        alt.Chart(table.filter(pl.col("kind") == "loss"))  # ty: ignore[unresolved-attribute]
+        alt.Chart(table.filter(pl.col("kind") == "loss"))  # ty: ignore[missing-attribute]
         .mark_line(point=True, color=ocf.BRAND_ORANGE)
         .encode(
             x=alt.X("multiplier:Q", title="Capacity as a multiple of the convex model's"),
@@ -562,7 +562,7 @@ def figure_profile_check() -> alt.TopLevelMixin | None:
         .properties(width=WIDTH - 60, height=130)
     )
     mae = (
-        alt.Chart(table.filter(pl.col("kind") == "mae"))  # ty: ignore[unresolved-attribute]
+        alt.Chart(table.filter(pl.col("kind") == "mae"))  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X("multiplier:Q", title="Capacity as a multiple of the convex model's"),

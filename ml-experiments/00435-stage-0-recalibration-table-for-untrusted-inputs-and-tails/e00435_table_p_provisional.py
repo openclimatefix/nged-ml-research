@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Final
 
 import polars as pl
-from e00435_tailcore import (  # ty: ignore[unresolved-import]
+from e00435_tailcore import (  # ty: ignore[import-not-found]
     TAIL_LEVELS,
     WIDENING,
     clip_to,

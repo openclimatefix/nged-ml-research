@@ -11,7 +11,7 @@ Usage: python e00652_report.py
 
 from typing import Final
 
-import e00652_common as c652  # ty: ignore[unresolved-import]
+import e00652_common as c652  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

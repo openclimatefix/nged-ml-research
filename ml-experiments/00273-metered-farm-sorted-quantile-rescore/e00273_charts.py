@@ -54,7 +54,7 @@ def crossing() -> None:
     chart = (
         alt.Chart(data)
         .mark_bar(size=18)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "percent:Q",
                 title="Stored rows with at least one crossing pair of quantiles (%)",

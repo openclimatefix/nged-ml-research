@@ -48,10 +48,10 @@ def headline_chart(*, results: dict) -> None:
         y=alt.Y("label:N", sort=order, title=None, axis=alt.Axis(labelLimit=260)), color=colour
     )
     layer = (
-        base.mark_rule(strokeWidth=2).encode(x=alt.X("low:Q", title="Cooling arm minus arm D (quantile-score points; below 0 is better)"), x2="high:Q")  # ty: ignore[unresolved-attribute]
-        + base.mark_point(filled=True, size=90).encode(x="mean:Q")  # ty: ignore[unresolved-attribute]
-        + alt.Chart(alt.InlineData(values=[{"x": 0}])).mark_rule(color="#888", strokeDash=[4, 3]).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
-        + alt.Chart(alt.InlineData(values=[{"x": fit.SUPPORTED_BAR}])).mark_rule(color="#888", strokeDash=[1, 3]).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        base.mark_rule(strokeWidth=2).encode(x=alt.X("low:Q", title="Cooling arm minus arm D (quantile-score points; below 0 is better)"), x2="high:Q")  # ty: ignore[missing-attribute]
+        + base.mark_point(filled=True, size=90).encode(x="mean:Q")  # ty: ignore[missing-attribute]
+        + alt.Chart(alt.InlineData(values=[{"x": 0}])).mark_rule(color="#888", strokeDash=[4, 3]).encode(x="x:Q")  # ty: ignore[missing-attribute]
+        + alt.Chart(alt.InlineData(values=[{"x": fit.SUPPORTED_BAR}])).mark_rule(color="#888", strokeDash=[1, 3]).encode(x="x:Q")  # ty: ignore[missing-attribute]
     )  # fmt: skip
     guard.save_chart(
         chart=layer.properties(
@@ -94,7 +94,7 @@ def residual_chart(*, sites: list[fit.SiteData]) -> None:
         pieces.append(frame.with_columns(site=pl.lit(data.site)))
     data_all = pl.concat(pieces)
     chart = (
-        alt.Chart(alt.Data(values=data_all.to_dicts()))  # ty: ignore[unresolved-attribute]
+        alt.Chart(alt.Data(values=data_all.to_dicts()))  # ty: ignore[missing-attribute]
         .mark_line(point=True, strokeWidth=1.5)
         .encode(
             x=alt.X(
@@ -120,7 +120,7 @@ def residual_chart(*, sites: list[fit.SiteData]) -> None:
     guard.save_chart(
         chart=(
             chart
-            + alt.Chart(alt.InlineData(values=[{"y": 0}]))  # ty: ignore[unresolved-attribute]
+            + alt.Chart(alt.InlineData(values=[{"y": 0}]))  # ty: ignore[missing-attribute]
             .mark_rule(color="#888", strokeDash=[4, 3])
             .encode(y="y:Q")
         ),

@@ -8,13 +8,13 @@ Usage: python e00639_probe.py --cutoff 2026-06
 
 import argparse
 
-import e00554_model as m  # ty: ignore[unresolved-import]
-import e00634_common as k634  # ty: ignore[unresolved-import]
-import e00634_probe as p  # ty: ignore[unresolved-import]
+import e00554_model as m  # ty: ignore[import-not-found]
+import e00634_common as k634  # ty: ignore[import-not-found]
+import e00634_probe as p  # ty: ignore[import-not-found]
 import e00639_common as k
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 
 def main() -> None:

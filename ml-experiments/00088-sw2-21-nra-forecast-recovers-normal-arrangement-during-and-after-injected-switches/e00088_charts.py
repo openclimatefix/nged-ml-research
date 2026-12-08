@@ -86,7 +86,7 @@ def _by_bin(*, name: str, order: list[str], title: alt.TitleParams) -> alt.TopLe
         xOffset=alt.XOffset("label:N", sort=[ARM_LABELS[a] for a in ARM_LABELS]),
         color=alt.Color("label:N", scale=scale, legend=legend),
     )
-    points = base.mark_point(filled=True, size=70).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=70).encode(  # ty: ignore[missing-attribute]
         y=alt.Y(
             "value:Q",
             scale=alt.Scale(zero=False),
@@ -94,7 +94,7 @@ def _by_bin(*, name: str, order: list[str], title: alt.TitleParams) -> alt.TopLe
         ),
         shape=alt.Shape("label:N", scale=shapes, legend=None),
     )
-    bars = base.mark_rule().encode(y="low:Q", y2="high:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(y="low:Q", y2="high:Q")  # ty: ignore[missing-attribute]
     return alt.layer(bars, points).properties(width=PLOT_WIDTH, height=260, title=title)
 
 
@@ -149,7 +149,7 @@ def figure_2() -> alt.TopLevelMixin:
             legend=alt.Legend(orient="top", title=None),
         ),
     )
-    points = base.mark_point(filled=True, size=70).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=70).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "point:Q",
             title=(
@@ -159,8 +159,8 @@ def figure_2() -> alt.TopLevelMixin:
         ),
         shape=alt.Shape("kind:N", legend=None),
     )
-    bars = base.mark_rule().encode(x="low:Q", x2="high:Q")  # ty: ignore[unresolved-attribute]
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#999999").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(x="low:Q", x2="high:Q")  # ty: ignore[missing-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#999999").encode(x="x:Q")  # ty: ignore[missing-attribute]
     return alt.layer(zero, bars, points).properties(
         width=PLOT_WIDTH,
         height=190,
@@ -208,7 +208,7 @@ def figure_3() -> alt.TopLevelMixin:
         ),
         yOffset=alt.YOffset("bin:N", sort=["all", "1-3 d", "over 3 d"]),
     )
-    points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "share:Q",
             scale=alt.Scale(domain=[-0.5, 1.0]),
@@ -216,8 +216,8 @@ def figure_3() -> alt.TopLevelMixin:
         ),
         shape=alt.Shape("bin:N", legend=None),
     )
-    bars = base.mark_rule().encode(x="share_low:Q", x2="share_high:Q")  # ty: ignore[unresolved-attribute]
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#999999").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(x="share_low:Q", x2="share_high:Q")  # ty: ignore[missing-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#999999").encode(x="x:Q")  # ty: ignore[missing-attribute]
     return alt.layer(zero, bars, points).properties(
         width=PLOT_WIDTH,
         height=300,

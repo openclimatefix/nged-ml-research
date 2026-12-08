@@ -13,9 +13,9 @@ cosine of the day of the year at one and two cycles), `N_YEARLY` in all.
 from dataclasses import dataclass
 from typing import Final
 
-import e00397_models as base  # ty: ignore[unresolved-import]
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import e00397_models as base  # ty: ignore[import-not-found]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
 N_YEARLY: Final[int] = 4
 ARMS: Final[tuple[str, ...]] = ("D0", "D0Y", "D1", "D2", "D3")

@@ -10,8 +10,8 @@ ml-experiments/00381-simple-weekly-xgboost-demand-against-gam-stack \
     uv run --no-sync python ml-experiments/00398-*/e00398_weekly_bundle.py
 """
 
-import e00377_score as base  # ty: ignore[unresolved-import]
-import e00381_score as e381  # ty: ignore[unresolved-import]
+import e00377_score as base  # ty: ignore[import-not-found]
+import e00381_score as e381  # ty: ignore[import-not-found]
 import polars as pl
 from e00398_flagged_keys import OUT
 from studies.eval_protocol import metrics

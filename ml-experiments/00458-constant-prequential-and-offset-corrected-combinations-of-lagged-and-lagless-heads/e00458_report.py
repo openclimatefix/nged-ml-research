@@ -11,7 +11,7 @@ Months are the unit of resampling. Seeds are averaged within a month first. The 
 
 from typing import Final
 
-import e00458_core as core  # ty: ignore[unresolved-import]
+import e00458_core as core  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

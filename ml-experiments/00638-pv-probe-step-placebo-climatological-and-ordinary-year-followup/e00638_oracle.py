@@ -9,10 +9,10 @@ learner that cannot tell the date would read. It is compared with the networks' 
 Usage: python e00638_oracle.py
 """
 
-import e00405_prep as p5  # ty: ignore[unresolved-import]
-import e00409_prep as p9  # ty: ignore[unresolved-import]
-import e00634_common as k634  # ty: ignore[unresolved-import]
-import e00634_probe as p  # ty: ignore[unresolved-import]
+import e00405_prep as p5  # ty: ignore[import-not-found]
+import e00409_prep as p9  # ty: ignore[import-not-found]
+import e00634_common as k634  # ty: ignore[import-not-found]
+import e00634_probe as p  # ty: ignore[import-not-found]
 import e00638_common as k
 import numpy as np
 import polars as pl

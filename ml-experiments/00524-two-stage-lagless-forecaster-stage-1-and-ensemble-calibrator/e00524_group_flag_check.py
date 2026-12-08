@@ -11,8 +11,8 @@ uv run --no-sync python ml-experiments/00524-*/e00524_group_flag_check.py
 ```
 """
 
-import e00448_refs as refs448  # ty: ignore[unresolved-import]
-import e00524_stage2 as s2  # ty: ignore[unresolved-import]
+import e00448_refs as refs448  # ty: ignore[import-not-found]
+import e00524_stage2 as s2  # ty: ignore[import-not-found]
 import numpy as np
 
 

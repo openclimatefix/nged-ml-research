@@ -90,7 +90,7 @@ def _kind_colour(*, pooled: bool = True) -> alt.Color:
 
 def _zero_rule() -> alt.Chart:
     return (
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=GREY, strokeDash=[3, 3])
         .encode(x="x:Q")
     )
@@ -126,8 +126,8 @@ def figure_1_headline(*, numbers: dict[str, Any]) -> alt.TopLevelMixin:
     frame = pl.DataFrame([*pooled_rows, *series_rows])
     order = [r["row"] for r in pooled_rows] + SITE_ORDER
     base = alt.Chart(frame).encode(y=alt.Y("row:N", sort=order, title=None), color=_kind_colour())
-    rule = base.mark_rule(strokeWidth=3).encode(x=alt.X("low:Q", title=STEP_AXIS), x2="high:Q")  # ty: ignore[unresolved-attribute]
-    dot = base.mark_point(filled=True, size=70, opacity=1).encode(x="value:Q")  # ty: ignore[unresolved-attribute]
+    rule = base.mark_rule(strokeWidth=3).encode(x=alt.X("low:Q", title=STEP_AXIS), x2="high:Q")  # ty: ignore[missing-attribute]
+    dot = base.mark_point(filled=True, size=70, opacity=1).encode(x="value:Q")  # ty: ignore[missing-attribute]
     return (_zero_rule() + rule + dot).properties(
         width=WIDTH,
         height=22 * len(order),
@@ -192,7 +192,7 @@ def figure_2_raw(*, numbers: dict[str, Any]) -> alt.TopLevelMixin:
             {"cold": grid, "line": fitted["flat"] + summer + fitted["slope"] * grid}
         )
         dots = (
-            alt.Chart(points)  # ty: ignore[unresolved-attribute]
+            alt.Chart(points)  # ty: ignore[missing-attribute]
             .mark_circle(size=14, opacity=0.55)
             .encode(
                 x=alt.X(
@@ -212,12 +212,12 @@ def figure_2_raw(*, numbers: dict[str, Any]) -> alt.TopLevelMixin:
             )
         )
         fit_line = (
-            alt.Chart(line)  # ty: ignore[unresolved-attribute]
+            alt.Chart(line)  # ty: ignore[missing-attribute]
             .mark_line(color="#333333", strokeWidth=2.5)
             .encode(x="cold:Q", y="line:Q")
         )
         summer_rule = (
-            alt.Chart(pl.DataFrame({"s": [summer]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"s": [summer]}))  # ty: ignore[missing-attribute]
             .mark_rule(color=GREY, strokeDash=[4, 3])
             .encode(y="s:Q")
         )
@@ -266,8 +266,8 @@ def figure_3_winters(*, numbers: dict[str, Any]) -> alt.TopLevelMixin:
             legend=alt.Legend(title="Winter", orient="top"),
         ),
     )
-    rule = base.mark_rule(strokeWidth=2).encode(x=alt.X("low:Q", title=STEP_AXIS), x2="high:Q")  # ty: ignore[unresolved-attribute]
-    dot = base.mark_point(filled=True, size=45, opacity=1).encode(x="value:Q")  # ty: ignore[unresolved-attribute]
+    rule = base.mark_rule(strokeWidth=2).encode(x=alt.X("low:Q", title=STEP_AXIS), x2="high:Q")  # ty: ignore[missing-attribute]
+    dot = base.mark_point(filled=True, size=45, opacity=1).encode(x="value:Q")  # ty: ignore[missing-attribute]
     return (_zero_rule() + rule + dot).properties(
         width=WIDTH,
         height=170,
@@ -313,12 +313,12 @@ def figure_4_gate() -> alt.TopLevelMixin:
         "night temperature, 7 points",
     ]
     band = (
-        alt.Chart(pl.DataFrame({"low": [80.0], "high": [98.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"low": [80.0], "high": [98.0]}))  # ty: ignore[missing-attribute]
         .mark_rect(color=ocf.DATA_GREEN_LIGHT, opacity=0.6)
         .encode(x="low:Q", x2="high:Q")
     )
     dots = (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_circle(size=36, opacity=0.8, color=DECISION_COLOUR)
         .encode(
             x=alt.X(
@@ -329,7 +329,7 @@ def figure_4_gate() -> alt.TopLevelMixin:
             y=alt.Y("cell:N", sort=order, title=None),
         )
     )
-    target = alt.Chart(pl.DataFrame({"x": [90.0]})).mark_rule(color="#333333").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    target = alt.Chart(pl.DataFrame({"x": [90.0]})).mark_rule(color="#333333").encode(x="x:Q")  # ty: ignore[missing-attribute]
     return (band + target + dots).properties(
         width=WIDTH,
         height=22 * len(order),
@@ -366,13 +366,13 @@ def figure_5_pooled(*, numbers: dict[str, Any]) -> alt.TopLevelMixin:
     base = alt.Chart(frame).encode(
         y=alt.Y("set:N", sort=order, title=None, axis=alt.Axis(labelLimit=300))
     )
-    rule = base.mark_rule(strokeWidth=4, color=POOLED_COLOUR).encode(  # ty: ignore[unresolved-attribute]
+    rule = base.mark_rule(strokeWidth=4, color=POOLED_COLOUR).encode(  # ty: ignore[missing-attribute]
         x=alt.X("low:Q", title=STEP_AXIS), x2="high:Q"
     )
-    boot = base.mark_rule(strokeWidth=1.5, color="#333333", strokeDash=[2, 2]).encode(  # ty: ignore[unresolved-attribute]
+    boot = base.mark_rule(strokeWidth=1.5, color="#333333", strokeDash=[2, 2]).encode(  # ty: ignore[missing-attribute]
         x="boot_low:Q", x2="boot_high:Q", yOffset=alt.value(8)
     )
-    dot = base.mark_point(filled=True, size=80, color="#333333", opacity=1).encode(x="value:Q")  # ty: ignore[unresolved-attribute]
+    dot = base.mark_point(filled=True, size=80, color="#333333", opacity=1).encode(x="value:Q")  # ty: ignore[missing-attribute]
     return (_zero_rule() + rule + boot + dot).properties(
         width=WIDTH,
         height=30 * len(order),
@@ -435,8 +435,8 @@ def figure_6_absorbed(*, numbers: dict[str, Any]) -> alt.TopLevelMixin:
             legend=alt.Legend(title=None, orient="top", columns=1, labelLimit=420),
         ),
     )
-    rule = base.mark_rule(strokeWidth=2).encode(x=alt.X("low:Q", title=STEP_AXIS), x2="high:Q")  # ty: ignore[unresolved-attribute]
-    dot = base.mark_point(filled=True, size=40, opacity=1).encode(x="value:Q")  # ty: ignore[unresolved-attribute]
+    rule = base.mark_rule(strokeWidth=2).encode(x=alt.X("low:Q", title=STEP_AXIS), x2="high:Q")  # ty: ignore[missing-attribute]
+    dot = base.mark_point(filled=True, size=40, opacity=1).encode(x="value:Q")  # ty: ignore[missing-attribute]
     return (_zero_rule() + rule + dot).properties(
         width=WIDTH,
         height=200,
@@ -467,7 +467,7 @@ def figure_7_timing(*, numbers: dict[str, Any]) -> alt.TopLevelMixin:
     ]
     frame = pl.DataFrame(rows)
     dots = (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=90, opacity=1)
         .encode(
             x=alt.X(
@@ -481,11 +481,11 @@ def figure_7_timing(*, numbers: dict[str, Any]) -> alt.TopLevelMixin:
         )
     )
     local = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=GREY, strokeDash=[3, 3])
         .encode(x="x:Q")
     )
-    utc = alt.Chart(pl.DataFrame({"x": [2.0]})).mark_rule(color="#333333").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    utc = alt.Chart(pl.DataFrame({"x": [2.0]})).mark_rule(color="#333333").encode(x="x:Q")  # ty: ignore[missing-attribute]
     return (local + utc + dots).properties(
         width=WIDTH,
         height=20 * len(rows),
@@ -532,7 +532,7 @@ def figure_8_profile(*, numbers: dict[str, Any]) -> alt.TopLevelMixin:
     axis = alt.Axis(values=axis_values, labelExpr=f"{labels[:1]}[0]")
     del axis
     return (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=1.8)
         .encode(
             x=alt.X(
@@ -597,14 +597,14 @@ def _cold_night_panel(
     band = (
         alt.Chart(frame)
         .mark_area(opacity=0.2)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=x,
             y=alt.Y("low:Q", title="Demand (points)", scale=alt.Scale(zero=False)),
             y2="high:Q",
             color=colour,
         )
     )
-    line = alt.Chart(frame).mark_line(strokeWidth=2).encode(x=x, y="median:Q", color=colour)  # ty: ignore[unresolved-attribute]
+    line = alt.Chart(frame).mark_line(strokeWidth=2).encode(x=x, y="median:Q", color=colour)  # ty: ignore[missing-attribute]
     return (band + line).properties(width=WIDTH, height=120, title=title)
 
 

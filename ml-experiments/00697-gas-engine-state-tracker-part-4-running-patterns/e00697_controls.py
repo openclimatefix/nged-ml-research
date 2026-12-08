@@ -39,8 +39,8 @@ from typing import Final
 
 import numpy as np
 import polars as pl
-from e00694_common import ENGINE_CONNECTED, PRE_ROLL, load_panel, stamp  # ty: ignore[unresolved-import]
-from e00697_common import (  # ty: ignore[unresolved-import]
+from e00694_common import ENGINE_CONNECTED, PRE_ROLL, load_panel, stamp  # ty: ignore[import-not-found]
+from e00697_common import (  # ty: ignore[import-not-found]
     CONTROLS_DIR,
     DAY,
     PIPELINE_OFFSET,
@@ -54,7 +54,7 @@ from e00697_common import (  # ty: ignore[unresolved-import]
     panel_array,
     track_span,
 )
-from e00697_engine import (  # ty: ignore[unresolved-import]
+from e00697_engine import (  # ty: ignore[import-not-found]
     DRAW_SEED,
     RecordDays,
     drive_series,

@@ -86,19 +86,19 @@ def dot_panel(
     rule = (
         alt.Chart(frame)
         .mark_rule(strokeWidth=2, color=colour)
-        .encode(x=alt.X("lo:Q", title=x_title, scale=alt.Scale(domain=domain)), x2="hi:Q", y=y)  # ty: ignore[unresolved-attribute]
+        .encode(x=alt.X("lo:Q", title=x_title, scale=alt.Scale(domain=domain)), x2="hi:Q", y=y)  # ty: ignore[missing-attribute]
     )
     dot = (
         alt.Chart(frame)
         .mark_point(filled=True, size=45, opacity=1, color=colour)
-        .encode(x=alt.X("est:Q", scale=alt.Scale(domain=domain)), y=y)  # ty: ignore[unresolved-attribute]
+        .encode(x=alt.X("est:Q", scale=alt.Scale(domain=domain)), y=y)  # ty: ignore[missing-attribute]
     )
     base = (
         alt.Chart(pl.DataFrame({"x": [zero]}))
         .mark_rule(color="#888888", strokeDash=[4, 3])
-        .encode(x=alt.X("x:Q", scale=alt.Scale(domain=domain)))  # ty: ignore[unresolved-attribute]
+        .encode(x=alt.X("x:Q", scale=alt.Scale(domain=domain)))  # ty: ignore[missing-attribute]
     )
-    return alt.layer(base, rule, dot).properties(  # ty: ignore[invalid-return-type]
+    return alt.layer(base, rule, dot).properties(  # ty: ignore[invalid-explicit-return]
         width=WIDTH, height=height or 22 * len(order), title=title
     )
 
@@ -219,7 +219,7 @@ def detector_chart(*, band: dict[str, Any]) -> alt.LayerChart:
     lines = (
         alt.Chart(frame.filter(pl.col("signal") != "RO-NC"))
         .mark_point(filled=True, size=40, opacity=0.8)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "alarms:Q",
                 title="Alarms per matched shift (fewer is better)",
@@ -236,9 +236,9 @@ def detector_chart(*, band: dict[str, Any]) -> alt.LayerChart:
     point = (
         alt.Chart(frame.filter(pl.col("signal") == "RO-NC"))
         .mark_point(filled=True, size=120)
-        .encode(x="alarms:Q", y="recall:Q", color=colour)  # ty: ignore[unresolved-attribute]
+        .encode(x="alarms:Q", y="recall:Q", color=colour)  # ty: ignore[missing-attribute]
     )
-    return alt.layer(lines, point).properties(  # ty: ignore[invalid-return-type]
+    return alt.layer(lines, point).properties(  # ty: ignore[invalid-explicit-return]
         width=WIDTH,
         height=260,
         title=_title(
@@ -280,7 +280,7 @@ def real_chart(*, real: dict[str, Any]) -> alt.VConcatChart:
             legend=alt.Legend(title=None, orient="top"),
         )
         dots = (
-            alt.Chart(pl.DataFrame(data))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame(data))  # ty: ignore[missing-attribute]
             .mark_point(filled=True, size=60, opacity=1)
             .encode(
                 x=alt.X("est:Q", title="Readings outside the band (% of readings)"),
@@ -289,7 +289,7 @@ def real_chart(*, real: dict[str, Any]) -> alt.VConcatChart:
             )
         )
         base = (
-            alt.Chart(pl.DataFrame({"x": [nominal]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"x": [nominal]}))  # ty: ignore[missing-attribute]
             .mark_rule(color="#888888", strokeDash=[4, 3])
             .encode(x="x:Q")
         )

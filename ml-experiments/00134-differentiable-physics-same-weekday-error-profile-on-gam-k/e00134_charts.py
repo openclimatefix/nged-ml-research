@@ -66,16 +66,16 @@ def forest(
             legend=alt.Legend(orient="top", title=None),
         ),
     )
-    bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "lower:Q",
             title="Quantile score difference (points of capacity; more negative is better)",
         ),
         x2="upper:Q",
     )
-    dots = base.mark_point(filled=True, size=60, aria=False).encode(x="estimate:Q")  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=60, aria=False).encode(x="estimate:Q")  # ty: ignore[missing-attribute]
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="grey", strokeDash=[4, 3])
         .encode(x="x:Q")
     )
@@ -179,7 +179,7 @@ def main() -> None:
     }
     frame = pl.DataFrame({"arm": list(shown.values()), "share": [gate[k] for k in shown]})
     chart = (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_bar(color=ocf.DATA_BLUE, aria=False)
         .encode(
             y=alt.Y("arm:N", sort=list(shown.values()), title=None),

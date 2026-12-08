@@ -10,7 +10,7 @@ folder. The reference arms (M0, D5, and P5) are read from experiment 587's store
 from pathlib import Path
 from typing import Final
 
-import e00587_common as c587  # ty: ignore[unresolved-import]
+import e00587_common as c587  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 NAME: Final[str] = "00595-nra-target-side-absorption-for-p5-lag-encoder-with-synthetic-shifts"

@@ -133,14 +133,14 @@ def _interval_panel(
         if shapes
         else {}
     )
-    lines = base.mark_rule(strokeWidth=2, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    lines = base.mark_rule(strokeWidth=2, aria=False).encode(  # ty: ignore[missing-attribute]
         x=alt.X("lower:Q", scale=scale, title=x_title),
         x2="upper:Q",
         y=y,
         color=colour,
         yOffset=alt.YOffset("group:N") if len(palette) > 1 else alt.value(0),
     )
-    dots = base.mark_point(filled=True, size=70, opacity=1, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=70, opacity=1, aria=False).encode(  # ty: ignore[missing-attribute]
         x=alt.X("value:Q", scale=scale),
         y=y,
         color=colour,
@@ -153,12 +153,12 @@ def _interval_panel(
         layers.append(
             alt.Chart(zero)
             .mark_rule(color=ocf.BLACK_1, strokeDash=[4, 3], strokeWidth=1, aria=False)
-            .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x="x:Q")  # ty: ignore[missing-attribute]
         )
         layers.append(
             alt.Chart(zero)
             .mark_text(align="left", dx=4, dy=-6, fontSize=10, color=ocf.BLACK_1, aria=False)
-            .encode(x="x:Q", y=alt.value(0), text="text:N")  # ty: ignore[unresolved-attribute]
+            .encode(x="x:Q", y=alt.value(0), text="text:N")  # ty: ignore[missing-attribute]
         )
     return cast(alt.LayerChart, alt.layer(*layers).properties(width=PLOT_PX, height=height))
 
@@ -299,7 +299,7 @@ def lead_figure() -> alt.VConcatChart:
     chart = (
         alt.Chart(skill)
         .mark_line(point=True, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "lead:Q", title="Lead: hours from the issue time to the start of the half-hour"
             ),
@@ -316,12 +316,12 @@ def lead_figure() -> alt.VConcatChart:
     band = (
         alt.Chart(skill)
         .mark_errorband(opacity=0.15)
-        .encode(x="lead:Q", y=alt.Y("lower:Q", title=None), y2="upper:Q", color="series:N")  # ty: ignore[unresolved-attribute]
+        .encode(x="lead:Q", y=alt.Y("lower:Q", title=None), y2="upper:Q", color="series:N")  # ty: ignore[missing-attribute]
     )
     zero = (
         alt.Chart(pl.DataFrame({"y": [0.0]}))
         .mark_rule(strokeDash=[4, 3], aria=False)
-        .encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+        .encode(y="y:Q")  # ty: ignore[missing-attribute]
     )
     panel = (band + chart + zero).properties(width=WIDE_PX, height=220)
     xgb = skill.filter(pl.col("arm").str.starts_with("xgb"))
@@ -482,7 +482,7 @@ def known_answer_figure() -> alt.VConcatChart:
         scale=alt.Scale(domain=list(palette), range=list(palette.values())),
         legend=alt.Legend(title="Synthetic battery", orient="top", direction="horizontal"),
     )
-    lines_layer = base.mark_rule(strokeWidth=1.5, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    lines_layer = base.mark_rule(strokeWidth=1.5, aria=False).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "lower:Q",
             scale=scale,
@@ -492,13 +492,13 @@ def known_answer_figure() -> alt.VConcatChart:
         y=y,
         color=colour,
     )
-    dots = base.mark_point(filled=True, size=40, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=40, aria=False).encode(  # ty: ignore[missing-attribute]
         x="value:Q", y=y, color=colour
     )
     zero = (
         alt.Chart(pl.DataFrame({"x": [0.0]}))
         .mark_rule(strokeDash=[4, 3], aria=False)
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     panel = (lines_layer + dots + zero).properties(width=WIDE_PX - 150, height=360)
     return figure(
@@ -541,7 +541,7 @@ def census_figure() -> alt.VConcatChart:
         panels.append(
             alt.Chart(summary, title=alt.TitleParams(title, anchor="start", fontSize=12))
             .mark_bar(color=ocf.BRAND_ORANGE, aria=False)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 y=alt.Y("size_class:N", sort=order, title="Export size of the row"),
                 x=alt.X(f"{column}:Q", title=axis),
             )
@@ -587,7 +587,7 @@ def week_figure() -> alt.VConcatChart:
     output = (
         alt.Chart(clim)
         .mark_line(color=ocf.BRAND_ORANGE, strokeWidth=1.4, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("time:T", axis=alt.Axis(format="%a %-d %b", labels=False, title=None)),
             y=alt.Y("truth_mw:Q", title="Output (MW; positive is export)"),
         )
@@ -602,7 +602,7 @@ def week_figure() -> alt.VConcatChart:
     prices = (
         alt.Chart(price)
         .mark_line(color=ocf.DATA_BLUE, strokeWidth=1.4, interpolate="step-after", aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "time:T", axis=alt.Axis(format="%a %-d %b", tickCount="day", title="Day (UTC)")
             ),
@@ -644,7 +644,7 @@ def fan_figure() -> alt.VConcatChart:
         band = (
             alt.Chart(week)
             .mark_area(color=colour, opacity=0.25, aria=False)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X(
                     "time:T", axis=alt.Axis(format="%a %-d %b", tickCount="day", title="Day (UTC)")
                 ),
@@ -655,12 +655,12 @@ def fan_figure() -> alt.VConcatChart:
         median = (
             alt.Chart(week)
             .mark_line(color=colour, strokeWidth=1.4, aria=False)
-            .encode(x="time:T", y="p50:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x="time:T", y="p50:Q")  # ty: ignore[missing-attribute]
         )
         truth = (
             alt.Chart(week)
             .mark_line(color=ocf.BLACK_1, strokeWidth=1.0, aria=False)
-            .encode(x="time:T", y="truth_mw:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x="time:T", y="truth_mw:Q")  # ty: ignore[missing-attribute]
         )
         panels.append(
             (band + median + truth).properties(
@@ -704,7 +704,7 @@ def reliability_figure() -> alt.VConcatChart:
     lines = (
         alt.Chart(frame)
         .mark_line(point=True, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "level:Q",
                 title="Forecast quantile level",
@@ -724,7 +724,7 @@ def reliability_figure() -> alt.VConcatChart:
     reference = (
         alt.Chart(diagonal)
         .mark_line(color=ocf.BLACK_1, strokeDash=[4, 3], strokeWidth=1, aria=False)
-        .encode(x="level:Q", y="observed:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="level:Q", y="observed:Q")  # ty: ignore[missing-attribute]
     )
     panel = (reference + lines).properties(width=WIDE_PX, height=260)
     return figure(
@@ -759,7 +759,7 @@ def battery_skill_figure() -> alt.VConcatChart:
     panel = (
         alt.Chart(skill)
         .mark_point(filled=True, size=60, color=ocf.BRAND_ORANGE, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("battery:N", sort=sort, title=None, axis=alt.Axis(labelFontSize=9)),
             x=alt.X("skill:Q", title="CRPS skill against climatology (higher is better)"),
         )
@@ -768,7 +768,7 @@ def battery_skill_figure() -> alt.VConcatChart:
     zero = (
         alt.Chart(pl.DataFrame({"x": [0.0]}))
         .mark_rule(strokeDash=[4, 3], aria=False)
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     return figure(
         panels=[(panel + zero).properties(width=PLOT_PX, height=12 * len(sort))],
@@ -818,7 +818,7 @@ def nged_week_figure() -> alt.VConcatChart:
             ),
         )
     )
-    band = base.mark_area(opacity=0.2, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    band = base.mark_area(opacity=0.2, aria=False).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("p10:Q", title="Output (fraction of p99)"),
         y2="p90:Q",
         color=alt.Color(
@@ -830,7 +830,7 @@ def nged_week_figure() -> alt.VConcatChart:
     actual = (
         alt.Chart(truth)
         .mark_line(color=ocf.BLACK_1, strokeWidth=1.0, aria=False)
-        .encode(x="hours:Q", y="truth_mw:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="hours:Q", y="truth_mw:Q")  # ty: ignore[missing-attribute]
     )
     panel = (band + actual).properties(width=WIDE_PX, height=180)
     return figure(
@@ -869,7 +869,7 @@ def main() -> None:
     previews = EMBEDDED_BATTERY_FORECAST_DIR / "previews"
     previews.mkdir(exist_ok=True)
     for name, build in FIGURES.items():
-        chart = build()  # ty: ignore[call-non-callable]
+        chart = build()  # ty: ignore[not-callable]
         target = ASSETS_DIR / f"embedded_battery_forecast_{name}.svg"
         chart.save(target)
         chart.save(previews / f"{name}.png", scale_factor=1.3)

@@ -30,11 +30,11 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00381_score as s381  # ty: ignore[unresolved-import]
-import e00407_score as s407  # ty: ignore[unresolved-import]
-import e00423_features as feats  # ty: ignore[unresolved-import]
-import e00423_score as s423  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00381_score as s381  # ty: ignore[import-not-found]
+import e00407_score as s407  # ty: ignore[import-not-found]
+import e00423_features as feats  # ty: ignore[import-not-found]
+import e00423_score as s423  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from plotting import ocf_theme as theme
@@ -178,7 +178,7 @@ def figure_headline(*, rows: dict[str, pl.DataFrame]) -> None:
         line = (
             alt.Chart(part)
             .mark_rule(strokeWidth=2, aria=False)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 y=y,
                 x=alt.X("low:Q", scale=alt.Scale(domain=[low, high], nice=False)),
                 x2="high:Q",
@@ -188,12 +188,12 @@ def figure_headline(*, rows: dict[str, pl.DataFrame]) -> None:
         dot = (
             alt.Chart(part)
             .mark_point(filled=True, size=90, aria=False)
-            .encode(y=y, x=x, color=colour)  # ty: ignore[unresolved-attribute]
+            .encode(y=y, x=x, color=colour)  # ty: ignore[missing-attribute]
         )
         rule = (
             alt.Chart(pl.DataFrame({"x": [reference]}))
             .mark_rule(strokeDash=[4, 3], color=theme.BLACK_1, aria=False)
-            .encode(x=alt.X("x:Q", scale=alt.Scale(domain=[low, high], nice=False)))  # ty: ignore[unresolved-attribute]
+            .encode(x=alt.X("x:Q", scale=alt.Scale(domain=[low, high], nice=False)))  # ty: ignore[missing-attribute]
         )
         panels.append(
             (rule + line + dot).properties(
@@ -216,7 +216,7 @@ def figure_headline(*, rows: dict[str, pl.DataFrame]) -> None:
         )
         .configure_view(stroke=None)
     )
-    save(chart=chart, name="figure_1_crps_days_1_to_10.svg")
+    save(chart=chart, name="figure_1_crps_days_1_to_10.svg")  # ty: ignore[invalid-argument-type]
 
 
 def fold_values(*, rows: dict[str, pl.DataFrame], where: pl.Expr | None) -> pl.DataFrame:
@@ -264,12 +264,12 @@ def figure_by_fold(*, rows: dict[str, pl.DataFrame]) -> None:
         zero = (
             alt.Chart(pl.DataFrame({"x": [0.0]}))
             .mark_rule(strokeDash=[4, 3], color=theme.BLACK_1, aria=False)
-            .encode(x=alt.X("x:Q", scale=alt.Scale(domain=[-bound, bound])))  # ty: ignore[unresolved-attribute]
+            .encode(x=alt.X("x:Q", scale=alt.Scale(domain=[-bound, bound])))  # ty: ignore[missing-attribute]
         )
         dots = (
             alt.Chart(part)
             .mark_point(filled=True, size=70, aria=False)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 y=alt.Y("fold:N", title=None, axis=alt.Axis(labelAngle=0)),
                 yOffset=alt.YOffset("arm_name:N", sort=arm_order),
                 x=alt.X(
@@ -296,7 +296,7 @@ def figure_by_fold(*, rows: dict[str, pl.DataFrame]) -> None:
     chart = (
         alt.vconcat(*panels, spacing=20)
         .resolve_scale(color="shared")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=title(
                 text="E1 and E2 trail R in every month; E0 and E1n sit close to R",
                 subtitle=[
@@ -372,21 +372,21 @@ def figure_by_lead_day(*, rows: dict[str, pl.DataFrame]) -> None:
             legend=None,
         )
         layers = alt.layer(
-            base.mark_line(aria=False).encode(strokeDash=dash),  # ty: ignore[unresolved-attribute, invalid-argument-type]
+            base.mark_line(aria=False).encode(strokeDash=dash),  # ty: ignore[missing-attribute, invalid-argument-type]
             base.mark_point(filled=True, size=35, aria=False),  # ty: ignore[invalid-argument-type]
         )
         if kind == "minus R":
             zero = (
                 alt.Chart(pl.DataFrame({"y": [0.0]}))
                 .mark_rule(color=theme.BLACK_1, aria=False)
-                .encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+                .encode(y="y:Q")  # ty: ignore[missing-attribute]
             )
             layers = zero + layers
         panels.append(layers.properties(width=WIDTH, height=190))
     chart = (
         alt.vconcat(*panels, spacing=20)
         .resolve_scale(color="shared")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=title(
                 text="At the signed-MW six, the encoder arms fall behind R as the lead grows",
                 subtitle=[
@@ -455,12 +455,12 @@ def figure_bank_holiday(
         shade = (
             alt.Chart(band)
             .mark_bar(color=theme.GREY_3, opacity=0.5, aria=False)
-            .encode(y=y, x=alt.X("low:Q", scale=domain), x2="high:Q")  # ty: ignore[unresolved-attribute]
+            .encode(y=y, x=alt.X("low:Q", scale=domain), x2="high:Q")  # ty: ignore[missing-attribute]
         )
         dots = (
             alt.Chart(part)
             .mark_point(filled=True, size=70, aria=False)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 y=y,
                 yOffset=alt.YOffset("arm_name:N", sort=ARM_ORDER),
                 x=alt.X(
@@ -485,7 +485,7 @@ def figure_bank_holiday(
     chart = (
         alt.vconcat(*panels, spacing=20)
         .resolve_scale(color="shared")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=title(
                 text="On bank-holiday weeks the noise band is wide and no arm clearly beats R",
                 subtitle=[
@@ -575,16 +575,16 @@ def figure_examples(
                     )
                 )
                 scale = alt.Scale(domain=[low - pad, high + pad], nice=False)
-                band90 = base.mark_area(opacity=0.2, color=theme.DATA_BLUE, aria=False).encode(  # ty: ignore[unresolved-attribute]
+                band90 = base.mark_area(opacity=0.2, color=theme.DATA_BLUE, aria=False).encode(  # ty: ignore[missing-attribute]
                     y=alt.Y("q05:Q", title="MW", scale=scale), y2="q95:Q"
                 )
-                band50 = base.mark_area(opacity=0.35, color=theme.DATA_BLUE, aria=False).encode(  # ty: ignore[unresolved-attribute]
+                band50 = base.mark_area(opacity=0.35, color=theme.DATA_BLUE, aria=False).encode(  # ty: ignore[missing-attribute]
                     y=alt.Y("q25:Q", scale=scale), y2="q75:Q"
                 )
-                median = base.mark_line(color=theme.DATA_BLUE, aria=False).encode(  # ty: ignore[unresolved-attribute]
+                median = base.mark_line(color=theme.DATA_BLUE, aria=False).encode(  # ty: ignore[missing-attribute]
                     y=alt.Y("q50:Q", scale=scale)
                 )
-                actual = base.mark_line(color=theme.BRAND_ORANGE, aria=False).encode(  # ty: ignore[unresolved-attribute]
+                actual = base.mark_line(color=theme.BRAND_ORANGE, aria=False).encode(  # ty: ignore[missing-attribute]
                     y=alt.Y("actual:Q", scale=scale)
                 )
                 panels.append(
@@ -612,7 +612,7 @@ def figure_examples(
             )
             .configure_view(stroke=None)
         )
-        save(chart=chart, name=name)
+        save(chart=chart, name=name)  # ty: ignore[invalid-argument-type]
 
 
 def main() -> None:

@@ -19,13 +19,13 @@ Usage: python e00601_bank.py ARM   (ARM: c1 or a1)
 import sys
 from datetime import UTC, datetime
 
-import e00581_bank as bank  # ty: ignore[unresolved-import]
-import e00582_score as sc  # ty: ignore[unresolved-import]
-import e00583_common as c  # ty: ignore[unresolved-import]
-import e00583_score as s  # ty: ignore[unresolved-import]
-import e00592_score as k592  # ty: ignore[unresolved-import]
-import e00597_common as k597  # ty: ignore[unresolved-import]
-import e00597_score as s597  # ty: ignore[unresolved-import]
+import e00581_bank as bank  # ty: ignore[import-not-found]
+import e00582_score as sc  # ty: ignore[import-not-found]
+import e00583_common as c  # ty: ignore[import-not-found]
+import e00583_score as s  # ty: ignore[import-not-found]
+import e00592_score as k592  # ty: ignore[import-not-found]
+import e00597_common as k597  # ty: ignore[import-not-found]
+import e00597_score as s597  # ty: ignore[import-not-found]
 import e00601_common as k
 import numpy as np
 import polars as pl

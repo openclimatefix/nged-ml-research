@@ -24,7 +24,7 @@ from typing import Final
 import e00368_features as feat
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 import xgboost as xgb
 
 LEVELS: Final[np.ndarray] = np.array(
@@ -74,7 +74,7 @@ class Mixture(torch.nn.Module):
         )
         self.head = torch.nn.Linear(64, 9)
 
-    def forward(self, x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:  # ty: ignore[invalid-mutable-override]
+    def forward(self, x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:  # ty: ignore[incompatible-mutable-override]
         """Return log-weights, means, and standard deviations."""
         out = self.head(self.body(x))
         return (

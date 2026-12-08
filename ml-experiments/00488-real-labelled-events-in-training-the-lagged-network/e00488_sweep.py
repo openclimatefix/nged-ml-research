@@ -25,14 +25,14 @@ import argparse
 from pathlib import Path
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00404_models as models  # ty: ignore[unresolved-import]
-import e00404_score as score  # ty: ignore[unresolved-import]
-import e00404_sweep as sweep404  # ty: ignore[unresolved-import]
-import e00488_fit as fit488  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00404_models as models  # ty: ignore[import-not-found]
+import e00404_score as score  # ty: ignore[import-not-found]
+import e00404_sweep as sweep404  # ty: ignore[import-not-found]
+import e00488_fit as fit488  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 fit = fit488.fit
 ORIGIN_STRIDE: Final[int] = 3

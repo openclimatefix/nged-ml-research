@@ -14,13 +14,13 @@ Usage: python e00647_figures.py
 """
 
 import altair as alt
-import e00647_common as c647  # ty: ignore[unresolved-import]
-import e00647_data as dat  # ty: ignore[unresolved-import]
-import e00647_fit as fit  # ty: ignore[unresolved-import]
+import e00647_common as c647  # ty: ignore[import-not-found]
+import e00647_data as dat  # ty: ignore[import-not-found]
+import e00647_fit as fit  # ty: ignore[import-not-found]
 import numpy as np
-import plotting.ocf_theme as ocf  # ty: ignore[unresolved-import]
+import plotting.ocf_theme as ocf  # ty: ignore[import-not-found]
 import polars as pl
-from e00581_bank import event  # ty: ignore[unresolved-import]
+from e00581_bank import event  # ty: ignore[import-not-found]
 
 SC = c647.WORK / "score5"
 OUT = c647.WORK / "figures"
@@ -74,7 +74,7 @@ def bars(sets: list[tuple[str, str]], *, name: str, title: list[str], subtitle: 
                 legend=None,
             ),
         )
-        mark = base.mark_bar(size=14, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        mark = base.mark_bar(size=14, aria=False).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "point:Q",
                 title="CRPS proxy, points of capacity (smaller is better)",
@@ -82,7 +82,7 @@ def bars(sets: list[tuple[str, str]], *, name: str, title: list[str], subtitle: 
                 axis=alt.Axis(tickMinStep=1),
             )
         )
-        err = base.mark_rule(color=ocf.BLACK_1, strokeWidth=2, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        err = base.mark_rule(color=ocf.BLACK_1, strokeWidth=2, aria=False).encode(  # ty: ignore[missing-attribute]
             x="lo:Q", x2="hi:Q"
         )
         panels.append(
@@ -201,19 +201,19 @@ def ts_panel(
         axis=alt.Axis(values=list(range(1, 11))) if x == "days_ahead" else alt.Axis(),
     )
     base = alt.Chart(lines).encode(x=xenc, color=colour)
-    band = base.mark_area(opacity=0.25, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    band = base.mark_area(opacity=0.25, aria=False).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("k1_lo:Q", title="Power, share of capacity"), y2="k1_hi:Q"
     )
-    med = base.mark_line(strokeWidth=1.3, aria=False).encode(y="k1_med:Q")  # ty: ignore[unresolved-attribute]
+    med = base.mark_line(strokeWidth=1.3, aria=False).encode(y="k1_med:Q")  # ty: ignore[missing-attribute]
     tgt = (
-        alt.Chart(df.sort(x).select(x, "target").with_columns(arm=pl.lit(target_label)))  # ty: ignore[unresolved-attribute]
+        alt.Chart(df.sort(x).select(x, "target").with_columns(arm=pl.lit(target_label)))  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=1.3, aria=False)
         .encode(x=xenc, y="target:Q", color=colour)
     )
     layers = band + med + tgt
     if has_obs:
         obs = (
-            alt.Chart(  # ty: ignore[unresolved-attribute]
+            alt.Chart(  # ty: ignore[missing-attribute]
                 df.sort(x).select(x, "observed").with_columns(arm=pl.lit("Observed power (dashed)"))
             )
             .mark_line(strokeWidth=1.0, strokeDash=[3, 2], aria=False)
@@ -226,7 +226,7 @@ def ts_panel(
 
 
 def group_prims() -> dict[str, int]:
-    import e00578_common as k578  # ty: ignore[unresolved-import]
+    import e00578_common as k578  # ty: ignore[import-not-found]
     from e00647_score import GROUPS
 
     sm = k578.sites()
@@ -238,7 +238,7 @@ def group_prims() -> dict[str, int]:
 
 
 def group_prims_in_bank(in_bank: set[int]) -> dict[str, int]:
-    import e00578_common as k578  # ty: ignore[unresolved-import]
+    import e00578_common as k578  # ty: ignore[import-not-found]
     from e00647_score import GROUPS
 
     groups = [GROUPS[g] for g in k578.sites()["group"].to_list()]
@@ -374,7 +374,7 @@ def fig2_3() -> None:
             x="days_ahead",
         )
         rule = (
-            alt.Chart(pl.DataFrame({"x": [end_ahead]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"x": [end_ahead]}))  # ty: ignore[missing-attribute]
             .mark_rule(strokeDash=[4, 3], color=ocf.BLACK_1, aria=False)
             .encode(x="x:Q")
         )
@@ -475,7 +475,7 @@ def fig4() -> None:
         axis=alt.Axis(labelAngle=-60),
     )
     p1 = (
-        alt.Chart(cat(rec))  # ty: ignore[unresolved-attribute]
+        alt.Chart(cat(rec))  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=70, aria=False)
         .encode(
             x=xa,
@@ -487,7 +487,7 @@ def fig4() -> None:
         .properties(width=W, height=170)
     )
     p2 = (
-        alt.Chart(cat(days))  # ty: ignore[unresolved-attribute]
+        alt.Chart(cat(days))  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=70, aria=False)
         .encode(
             x=xa,

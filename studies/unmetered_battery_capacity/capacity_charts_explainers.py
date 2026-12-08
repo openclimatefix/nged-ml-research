@@ -162,7 +162,7 @@ def _fit_and_posterior_panels(
     fitted_chart = (
         alt.Chart(comparison)
         .mark_line(strokeWidth=1.3, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=x,
             y=alt.Y("mw:Q", title="MW"),
             color=alt.Color(
@@ -202,7 +202,7 @@ def _fit_and_posterior_panels(
     base = alt.Chart(intervals)
     y = alt.Y("quantity:N", title=None)
     posterior = alt.layer(
-        base.mark_rule(strokeWidth=2, color=ocf.DATA_BLUE, clip=True, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule(strokeWidth=2, color=ocf.DATA_BLUE, clip=True, aria=False).encode(  # ty: ignore[missing-attribute]
             y=y,
             x=alt.X(
                 "q05:Q",
@@ -211,13 +211,13 @@ def _fit_and_posterior_panels(
             ),
             x2="q95:Q",
         ),
-        base.mark_bar(height=10, color=ocf.DATA_BLUE, opacity=0.5, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_bar(height=10, color=ocf.DATA_BLUE, opacity=0.5, aria=False).encode(  # ty: ignore[missing-attribute]
             y=y, x="q25:Q", x2="q75:Q"
         ),
-        base.mark_point(filled=True, size=70, color=ocf.DATA_BLUE, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_point(filled=True, size=70, color=ocf.DATA_BLUE, aria=False).encode(  # ty: ignore[missing-attribute]
             y=y, x="median:Q"
         ),
-        base.mark_tick(color=ocf.BRAND_ORANGE, thickness=3, size=28, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_tick(color=ocf.BRAND_ORANGE, thickness=3, size=28, aria=False).encode(  # ty: ignore[missing-attribute]
             y=y, x="one:Q"
         ),
     ).properties(
@@ -321,7 +321,7 @@ def worked_example_figure() -> alt.VConcatChart:
         return (
             alt.Chart(week.select("start", column))
             .mark_line(strokeWidth=1.3, color=colour, aria=False)
-            .encode(x=x, y=alt.Y(f"{column}:Q", title=y_title, scale=alt.Scale(zero=False)))  # ty: ignore[unresolved-attribute]
+            .encode(x=x, y=alt.Y(f"{column}:Q", title=y_title, scale=alt.Scale(zero=False)))  # ty: ignore[missing-attribute]
             .properties(
                 width=PLOT_WIDTH_PX,
                 height=85,
@@ -391,7 +391,7 @@ def worked_example_figure() -> alt.VConcatChart:
             ),
         ],
         figure_planning=None,
-    ).resolve_scale(color="independent")
+    ).resolve_scale(color="independent")  # ty: ignore[invalid-explicit-return]
 
 
 def _note_real_example(*, row: dict, true_power: float) -> None:
@@ -448,7 +448,7 @@ def dispatch_figure() -> alt.VConcatChart:
     price = (
         alt.Chart(day.select("start", "price"))
         .mark_line(strokeWidth=1.3, color=ocf.DATA_SKY, aria=False)
-        .encode(x=x, y=alt.Y("price:Q", title="£ per MWh", scale=alt.Scale(zero=False)))  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y=alt.Y("price:Q", title="£ per MWh", scale=alt.Scale(zero=False)))  # ty: ignore[missing-attribute]
         .properties(
             width=PLOT_WIDTH_PX,
             height=80,
@@ -462,7 +462,7 @@ def dispatch_figure() -> alt.VConcatChart:
     node_chart = (
         alt.Chart(nodes)
         .mark_line(strokeWidth=1.3, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=x,
             y=alt.Y("mw_per_mw:Q", title="MW per MW"),
             color=alt.Color(
@@ -518,7 +518,7 @@ def dispatch_figure() -> alt.VConcatChart:
     interp_chart = (
         alt.Chart(interpolation)
         .mark_line(aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=x,
             y=alt.Y("mw_per_mw:Q", title="MW per MW"),
             color=alt.Color(
@@ -564,7 +564,7 @@ def dispatch_figure() -> alt.VConcatChart:
             ),
         ],
         figure_planning=None,
-    ).resolve_scale(color="independent", strokeWidth="independent")
+    ).resolve_scale(color="independent", strokeWidth="independent")  # ty: ignore[invalid-explicit-return]
 
 
 def coverage_figure() -> alt.VConcatChart:
@@ -633,7 +633,7 @@ def coverage_figure() -> alt.VConcatChart:
         )
         panels.append(
             alt.layer(
-                base.mark_rule(strokeWidth=1.2, aria=False).encode(  # ty: ignore[unresolved-attribute]
+                base.mark_rule(strokeWidth=1.2, aria=False).encode(  # ty: ignore[missing-attribute]
                     y=alt.Y("rank:O", axis=None),
                     x=alt.X(
                         "low:Q",
@@ -649,7 +649,7 @@ def coverage_figure() -> alt.VConcatChart:
                 ),
                 alt.Chart(pl.DataFrame({"one": [1.0]}))
                 .mark_rule(color=REFERENCE_COLOUR, strokeDash=[4, 3], aria=False)
-                .encode(x="one:Q"),  # ty: ignore[unresolved-attribute]
+                .encode(x="one:Q"),  # ty: ignore[missing-attribute]
             ).properties(
                 width=PLOT_WIDTH_PX,
                 height=PANEL_HEIGHT_PX * 1.5,
@@ -662,10 +662,10 @@ def coverage_figure() -> alt.VConcatChart:
     reliability_chart = alt.layer(
         alt.Chart(diagonal)
         .mark_line(color=REFERENCE_COLOUR, strokeDash=[4, 3], aria=False)
-        .encode(x="nominal:Q", y="actual:Q"),  # ty: ignore[unresolved-attribute]
+        .encode(x="nominal:Q", y="actual:Q"),  # ty: ignore[missing-attribute]
         alt.Chart(pl.concat(reliability))
         .mark_line(point=True, strokeWidth=1.8, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "nominal:Q",
                 scale=alt.Scale(domain=[0, 1]),
@@ -705,7 +705,7 @@ def coverage_figure() -> alt.VConcatChart:
             ),
         ],
         figure_planning=None,
-    ).resolve_scale(color="independent")
+    ).resolve_scale(color="independent")  # ty: ignore[invalid-explicit-return]
 
 
 def main() -> None:

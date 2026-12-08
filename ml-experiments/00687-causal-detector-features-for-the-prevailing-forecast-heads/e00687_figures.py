@@ -8,9 +8,9 @@ Writes SVGs to docs/ml-experiments/00687-*/. Run
 import json
 from pathlib import Path
 
-import e00650_common as c650  # ty: ignore[unresolved-import]
-import e00650_fit as f650  # ty: ignore[unresolved-import]
-import e00652_common as c652  # ty: ignore[unresolved-import]
+import e00650_common as c650  # ty: ignore[import-not-found]
+import e00650_fit as f650  # ty: ignore[import-not-found]
+import e00652_common as c652  # ty: ignore[import-not-found]
 import e00687_fit as f687
 import e00687_score as s
 import e00687_tables as t
@@ -225,7 +225,7 @@ def fig_events() -> None:
     mw = [p for p in picks if p[3] and p[5] <= 21][:3]
     mva = [p for p in picks if not p[3] and p[5] <= 21][:3]
     chosen = mw + mva
-    import e00578_common as k578  # ty: ignore[unresolved-import]
+    import e00578_common as k578  # ty: ignore[import-not-found]
 
     labels = k578.sites()["label"].to_list()
     for part, grp in enumerate((chosen[:3], chosen[3:])):
@@ -256,7 +256,7 @@ def fig_real() -> None:
     order = np.argsort(vi)
     ii, vi = ii[order], vi[order]
     prims = np.unique(z["prim"][ii])
-    import e00578_common as k578  # ty: ignore[unresolved-import]
+    import e00578_common as k578  # ty: ignore[import-not-found]
 
     labels = k578.sites()["label"].to_list()
     fig, axes = plt.subplots(2 * len(prims), 1, figsize=(W, 4.2 * len(prims) * 1.0))

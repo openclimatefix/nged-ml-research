@@ -18,10 +18,10 @@ because the network is pre-trained with them.
 
 from typing import Final
 
-import e00397_models as base  # ty: ignore[unresolved-import]
-import e00554_model as m  # ty: ignore[unresolved-import]
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import e00397_models as base  # ty: ignore[import-not-found]
+import e00554_model as m  # ty: ignore[import-not-found]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
 N_BASE: Final[int] = m.N_INPUTS
 PARALLEL_HIDDEN: Final[int] = 32

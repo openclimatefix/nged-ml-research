@@ -6,9 +6,9 @@ the per-row tables of `e00503_score.py` and prints, per arm, the number of rows,
 the coverage and pinball loss of q95 and q99, for each widening scored.
 """
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00087_fit_demand as fd  # ty: ignore[unresolved-import]
-import e00503_fit as fit  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00087_fit_demand as fd  # ty: ignore[import-not-found]
+import e00503_fit as fit  # ty: ignore[import-not-found]
 import polars as pl
 
 NIGHT_ZENITH_DEG = 95.0

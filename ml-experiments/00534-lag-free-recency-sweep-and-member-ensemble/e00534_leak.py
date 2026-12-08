@@ -8,7 +8,7 @@ Ensembles: the per-row mean of the members' q50 shifts (the quantile average is 
 R-90 is 511's L-1d.
 """
 
-import e00511_common as k  # ty: ignore[unresolved-import]
+import e00511_common as k  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

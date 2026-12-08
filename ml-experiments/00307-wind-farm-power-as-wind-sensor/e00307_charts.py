@@ -82,9 +82,9 @@ def figure_1(*, report: dict) -> alt.TopLevelMixin:
     rule = (
         alt.Chart(pl.DataFrame({"x": [100.0]}))
         .mark_rule(color="#666666", strokeDash=[4, 3])
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
-    bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "low:Q", title="Share of the gap to the ERA5 oracle that the correction closes (%)"
         ),
@@ -95,7 +95,7 @@ def figure_1(*, report: dict) -> alt.TopLevelMixin:
             legend=None,
         ),
     )
-    dots = base.mark_circle(size=70).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_circle(size=70).encode(  # ty: ignore[missing-attribute]
         x="point:Q",
         color=alt.Color(
             "control:N",
@@ -151,7 +151,7 @@ def figure_2(*, implied: dict, ensemble: dict) -> alt.TopLevelMixin:
     chart = (
         alt.Chart(frame)
         .mark_line(point=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "bin:N",
                 sort=order,
@@ -184,7 +184,7 @@ def figure_2(*, implied: dict, ensemble: dict) -> alt.TopLevelMixin:
     zero = (
         alt.Chart(pl.DataFrame({"y": [0.0]}))
         .mark_rule(color="#666666", strokeDash=[4, 3])
-        .encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+        .encode(y="y:Q")  # ty: ignore[missing-attribute]
     )
     return alt.layer(chart, zero)
 
@@ -215,7 +215,7 @@ def figure_3(*, ensemble: dict) -> alt.TopLevelMixin:
     chart = (
         alt.Chart(frame)
         .mark_line(point=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "day:Q",
                 title="Lead day (calendar days from the run's date)",
@@ -243,7 +243,7 @@ def figure_3(*, ensemble: dict) -> alt.TopLevelMixin:
     zero = (
         alt.Chart(pl.DataFrame({"y": [0.0]}))
         .mark_rule(color="#666666", strokeDash=[4, 3])
-        .encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+        .encode(y="y:Q")  # ty: ignore[missing-attribute]
     )
     return alt.layer(chart, zero)
 
@@ -256,7 +256,7 @@ def figure_4(*, ensemble: dict) -> alt.TopLevelMixin:
     return (
         alt.Chart(frame)
         .mark_line(point=True, color=ocf.BRAND_ORANGE)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "hours:Q",
                 title="Hours the ensemble mean is read later than the valid time",
@@ -293,7 +293,7 @@ def figure_5(*, highres: dict) -> alt.TopLevelMixin:
     return (
         alt.Chart(pl.DataFrame(rows))
         .mark_line(point=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "bin:N",
                 sort=order,

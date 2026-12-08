@@ -7,16 +7,16 @@ at the tail levels. Writes `tails.csv` (arm, row set, lead band) and `per_primar
 lead band) under this experiment's scores folder.
 """
 
-import e00454_score as score454  # ty: ignore[unresolved-import]
-import e00470_build as build470  # ty: ignore[unresolved-import]
-import e00470_score as score470  # ty: ignore[unresolved-import]
-import e00521_stats as s  # ty: ignore[unresolved-import]
-import e00565_design6 as d6  # ty: ignore[unresolved-import]
-import e00572_score as sc  # ty: ignore[unresolved-import]
+import e00454_score as score454  # ty: ignore[import-not-found]
+import e00470_build as build470  # ty: ignore[import-not-found]
+import e00470_score as score470  # ty: ignore[import-not-found]
+import e00521_stats as s  # ty: ignore[import-not-found]
+import e00565_design6 as d6  # ty: ignore[import-not-found]
+import e00572_score as sc  # ty: ignore[import-not-found]
 import e00585_score as mine
 import numpy as np
 import polars as pl
-from e00435_tailcore import TAIL_LEVELS  # ty: ignore[unresolved-import]
+from e00435_tailcore import TAIL_LEVELS  # ty: ignore[import-not-found]
 
 METRICS = ("crps", *[f"{k}_{q}" for q in TAIL_LEVELS for k in ("pin", "cov")])
 

@@ -75,7 +75,7 @@ def raw_clipping() -> alt.Chart:
         )  # fmt: skip
     data = pl.concat(rows).to_pandas()
     return (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_line(point=True, clip=True)
         .encode(
             x=alt.X("x:Q", title="Plane-of-array irradiance, south-facing 25 degrees (kW/m²)"),
@@ -122,7 +122,7 @@ def shapes_one_day() -> alt.Chart:
         rows.append(pl.DataFrame({"hour": hour, "output": np.minimum(1.15 * g, 1.0), "o": label}))
     data = pl.concat(rows).to_pandas()
     return (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_line(clip=True)
         .encode(
             x=alt.X(
@@ -180,7 +180,7 @@ def known_orientation() -> alt.Chart:
         label=pl.col("mix").map_elements(lambda m: MIX_LABELS[m], return_dtype=pl.String)
     )
     return (
-        alt.Chart(data.to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(data.to_pandas())  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=90, opacity=1.0)
         .encode(
             y=alt.Y("label:N", sort=MIX_LABELS, title=None),
@@ -234,7 +234,7 @@ def known_dcac() -> alt.Chart:
         .to_pandas()
     )
     diagonal = (
-        alt.Chart(pl.DataFrame({"x": [1.0, 1.6], "y": [1.0, 1.6]}).to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [1.0, 1.6], "y": [1.0, 1.6]}).to_pandas())  # ty: ignore[missing-attribute]
         .mark_line(color="#999999", strokeDash=[4, 3])
         .encode(
             x=alt.X("x:Q", scale=alt.Scale(domain=[1.0, 1.6])),
@@ -242,7 +242,7 @@ def known_dcac() -> alt.Chart:
         )
     )
     points = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=90, opacity=1.0)
         .encode(
             x=alt.X(
@@ -297,7 +297,7 @@ def real_shares() -> alt.Chart:
         year=pl.col("year").cast(pl.String),
     )
     return (
-        alt.Chart(long.to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(long.to_pandas())  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             x=alt.X("year:O", title="Season-year starting in September"),
@@ -350,13 +350,13 @@ def pooled_shares() -> alt.Chart:
         color=alt.Color("o:N", scale=EAST_SOUTH_WEST, legend=alt.Legend(orient="top", title=None)),
     )
     return (
-        base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule().encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "low:Q", title="Share of the fitted solar capacity", scale=alt.Scale(domain=[0, 1])
             ),
             x2="high:Q",
         )
-        + base.mark_point(filled=True, size=60, opacity=1.0).encode(x="share:Q")  # ty: ignore[unresolved-attribute]
+        + base.mark_point(filled=True, size=60, opacity=1.0).encode(x="share:Q")  # ty: ignore[missing-attribute]
     ).properties(
         width=WIDTH - 120,
         height=300,
@@ -384,12 +384,12 @@ def heldout() -> alt.Chart:
     )  # fmt: skip
     order = [common.PRIMARY_NAMES[p] for p in common.DIRECTIONAL_PRIMARIES]
     zero = (
-        alt.Chart(pl.DataFrame({"v": [0.0]}).to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"v": [0.0]}).to_pandas())  # ty: ignore[missing-attribute]
         .mark_rule(color="#999999", strokeDash=[4, 3])
         .encode(x="v:Q")
     )
     dots = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=90, opacity=1.0, color=ocf.DATA_BLUE)
         .encode(
             y=alt.Y("name:N", sort=order, title=None),

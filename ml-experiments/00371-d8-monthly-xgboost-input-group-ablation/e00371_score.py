@@ -17,9 +17,9 @@ import json
 from pathlib import Path
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00087_regimes as regimes  # ty: ignore[unresolved-import]
-import e00087_stack as stack  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00087_regimes as regimes  # ty: ignore[import-not-found]
+import e00087_stack as stack  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from e00371_fit import ARM_DIR, ARMS, SITES, WORK_DIR

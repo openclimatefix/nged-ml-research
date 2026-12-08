@@ -12,8 +12,8 @@ from pathlib import Path
 os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 
 import altair as alt
-import e00666_common as common  # ty: ignore[unresolved-import]
-import e00666_export as export  # ty: ignore[unresolved-import]
+import e00666_common as common  # ty: ignore[import-not-found]
+import e00666_export as export  # ty: ignore[import-not-found]
 import e00684_solar_gate as gate
 import polars as pl
 from plotting import ocf_theme as theme
@@ -43,13 +43,13 @@ def main() -> None:
             ).filter(pl.col("hours") <= 60)
         )
     d = pl.concat(frames)
-    base = alt.Chart(d, width=640, height=170)  # ty: ignore[unresolved-attribute]
+    base = alt.Chart(d, width=640, height=170)  # ty: ignore[missing-attribute]
     x = alt.X("hours:Q", title="Hours since the forecast origin")
-    band = base.mark_area(opacity=0.3, color=theme.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+    band = base.mark_area(opacity=0.3, color=theme.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
         x=x, y=alt.Y("q05:Q", title="MW"), y2="q95:Q"
     )
-    top = base.mark_line(color=theme.BRAND_ORANGE, strokeWidth=1).encode(x=x, y="q99:Q")  # ty: ignore[unresolved-attribute]
-    med = base.mark_line(color=theme.DATA_BLUE, strokeWidth=1).encode(x=x, y="q50:Q")  # ty: ignore[unresolved-attribute]
+    top = base.mark_line(color=theme.BRAND_ORANGE, strokeWidth=1).encode(x=x, y="q99:Q")  # ty: ignore[missing-attribute]
+    med = base.mark_line(color=theme.DATA_BLUE, strokeWidth=1).encode(x=x, y="q50:Q")  # ty: ignore[missing-attribute]
     (band + top + med).facet(row=alt.Row("arm:N", title=None)).save(
         Path(sys.argv[1]) / "solar_night_before_after.svg"
     )

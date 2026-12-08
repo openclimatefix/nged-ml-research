@@ -155,7 +155,7 @@ def figure_gain() -> None:
             scale=alt.Scale(domain=list(COLOURS), range=list(COLOURS.values())),
             legend=alt.Legend(orient="top", title=None),
         )
-        bar = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+        bar = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "low_bonferroni_month:Q",
                 title="CRPS minus L-1d (points of capacity; more negative is better)",
@@ -163,9 +163,9 @@ def figure_gain() -> None:
             x2="high_bonferroni_month:Q",
             color=colour,
         )
-        dot = base.mark_point(filled=True, size=45).encode(x="difference:Q", color=colour)  # ty: ignore[unresolved-attribute]
+        dot = base.mark_point(filled=True, size=45).encode(x="difference:Q", color=colour)  # ty: ignore[missing-attribute]
         zero = (
-            alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas())  # ty: ignore[missing-attribute]
             .mark_rule(color="black")
             .encode(x="x:Q")
         )
@@ -193,7 +193,7 @@ def figure_leak() -> None:
     domain = ["L-1d", "R-DW", "M0", "M0lr", "M1"]
     rng = [theme.DATA_GREEN, "#808080", theme.DATA_BLUE, theme.DATA_SKY, theme.BRAND_ORANGE]
     chart = (
-        alt.Chart(t)  # ty: ignore[unresolved-attribute]
+        alt.Chart(t)  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X("block_age_days:O", title="Days since the end of the injected 7-day block"),

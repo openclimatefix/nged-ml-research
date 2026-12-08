@@ -28,14 +28,14 @@ from typing import Final
 
 os.environ["E389_SPREAD"] = "1"
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00087_fit_demand as fd  # ty: ignore[unresolved-import]
-import e00389_fit as f389  # ty: ignore[unresolved-import]
-import e00397_prep as prep  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00087_fit_demand as fd  # ty: ignore[import-not-found]
+import e00389_fit as f389  # ty: ignore[import-not-found]
+import e00397_prep as prep  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 import xgboost as xgb
-from e00410_stale_predict import (  # ty: ignore[unresolved-import]
+from e00410_stale_predict import (  # ty: ignore[import-not-found]
     ARMS,
     OUT_DIR,
     SHORT_HISTORY_CUT,

@@ -18,7 +18,7 @@ import itertools
 import json
 from typing import Final
 
-import e00522_common as common  # ty: ignore[unresolved-import]
+import e00522_common as common  # ty: ignore[import-not-found]
 import numpy as np
 
 BOOTSTRAPS: Final[int] = 10_000

@@ -103,7 +103,7 @@ def _title(*, text: str, lines: list[str]) -> alt.TitleParams:
 
 
 def _zero_rule() -> alt.Chart:
-    return alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#999999").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    return alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#999999").encode(x="x:Q")  # ty: ignore[missing-attribute]
 
 
 def figure_1(*, folder: Path) -> alt.TopLevelMixin:
@@ -117,7 +117,7 @@ def figure_1(*, folder: Path) -> alt.TopLevelMixin:
     )
     data = contrasts.with_columns(label=pl.col("id").replace_strict(CONTRAST_LABELS, default=None))
     band = (
-        alt.Chart(pl.DataFrame({"low": [-0.05], "high": [0.05]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"low": [-0.05], "high": [0.05]}))  # ty: ignore[missing-attribute]
         .mark_rect(color="#DDDDDD", opacity=0.5)
         .encode(x="low:Q", x2="high:Q")
     )
@@ -129,7 +129,7 @@ def figure_1(*, folder: Path) -> alt.TopLevelMixin:
             axis=alt.Axis(labelLimit=380),
         )
     )
-    points = base.mark_point(filled=True, size=60, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=60, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "difference:Q",
             title=(
@@ -137,7 +137,7 @@ def figure_1(*, folder: Path) -> alt.TopLevelMixin:
             ),
         )
     )
-    bars = base.mark_rule(color=ocf.DATA_BLUE).encode(x="lower:Q", x2="upper:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(color=ocf.DATA_BLUE).encode(x="lower:Q", x2="upper:Q")  # ty: ignore[missing-attribute]
     return alt.layer(band, _zero_rule(), bars, points).properties(
         width=PLOT_WIDTH,
         height=280,
@@ -184,14 +184,14 @@ def figure_2(*, folder: Path) -> alt.TopLevelMixin:
                 else None,
             ),
         )
-        points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+        points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "qs:Q",
                 title="Quantile score (points of capacity; smaller is better)",
                 scale=alt.Scale(zero=False),
             )
         )
-        bars = base.mark_rule().encode(x="qs_lower:Q", x2="qs_upper:Q")  # ty: ignore[unresolved-attribute]
+        bars = base.mark_rule().encode(x="qs_lower:Q", x2="qs_upper:Q")  # ty: ignore[missing-attribute]
         panels.append(
             alt.layer(bars, points).properties(
                 width=PLOT_WIDTH,
@@ -202,7 +202,7 @@ def figure_2(*, folder: Path) -> alt.TopLevelMixin:
     return (
         alt.vconcat(*panels)
         .resolve_scale(x="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text="Absolute quantile score of every arm",
                 lines=[
@@ -227,7 +227,7 @@ def figure_3(*, folder: Path) -> alt.TopLevelMixin:
         if data.is_empty():
             continue
         chart = (
-            alt.Chart(data)  # ty: ignore[unresolved-attribute]
+            alt.Chart(data)  # ty: ignore[missing-attribute]
             .mark_line(point=True)
             .encode(
                 x=alt.X("scope:N", sort=bands, title="Lead time", axis=alt.Axis(labelAngle=0)),
@@ -254,7 +254,7 @@ def figure_3(*, folder: Path) -> alt.TopLevelMixin:
     return (
         alt.vconcat(*panels)
         .resolve_scale(y="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text="Quantile score by lead time",
                 lines=["Mean quantile score by lead band. " + SCOPE],
@@ -288,10 +288,10 @@ def figure_4(*, folder: Path) -> alt.TopLevelMixin:
             data["site"].to_list(), key=lambda s: (s[0], int(s[1:]) if s[1:].isdigit() else 0, s)
         )
         base = alt.Chart(data).encode(y=alt.Y("site:N", sort=order, title=None))
-        points = base.mark_point(filled=True, size=50, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+        points = base.mark_point(filled=True, size=50, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
             x=alt.X("difference:Q", title="Quantile score difference (points of capacity)")
         )
-        bars = base.mark_rule(color=ocf.DATA_BLUE).encode(x="lower:Q", x2="upper:Q")  # ty: ignore[unresolved-attribute]
+        bars = base.mark_rule(color=ocf.DATA_BLUE).encode(x="lower:Q", x2="upper:Q")  # ty: ignore[missing-attribute]
         panels.append(
             alt.layer(_zero_rule(), bars, points).properties(
                 width=PLOT_WIDTH,
@@ -302,7 +302,7 @@ def figure_4(*, folder: Path) -> alt.TopLevelMixin:
     return (
         alt.vconcat(*panels)
         .resolve_scale(x="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text="Each series on its own",
                 lines=[

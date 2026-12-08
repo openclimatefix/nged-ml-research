@@ -40,7 +40,7 @@ def headline() -> None:
     y = alt.Y("label:N", sort=list(ARMS.values()), title=None, axis=alt.Axis(labelLimit=300))
     base = alt.Chart(scores)
     chart = (
-        base.mark_rule(color=ocf.DATA_BLUE, size=3).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule(color=ocf.DATA_BLUE, size=3).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "lo:Q",
                 title="Quantile score (points of capacity; smaller is better)",
@@ -49,7 +49,7 @@ def headline() -> None:
             x2="hi:Q",
             y=y,
         )
-        + base.mark_point(color=ocf.DATA_BLUE, filled=True, size=80).encode(x="score:Q", y=y)  # ty: ignore[unresolved-attribute]
+        + base.mark_point(color=ocf.DATA_BLUE, filled=True, size=80).encode(x="score:Q", y=y)  # ty: ignore[missing-attribute]
     ).properties(
         width=PLOT_WIDTH,
         height=230,
@@ -83,10 +83,10 @@ def contrasts() -> None:
     y = alt.Y("label:N", sort=list(names.values()), title=None, axis=alt.Axis(labelLimit=330))
     base = alt.Chart(table)
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#888888").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#888888").encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     chart = (
-        base.mark_rule(size=3).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule(size=3).encode(  # ty: ignore[missing-attribute]
             x=alt.X("lo:Q", title="Change in quantile score (%; negative: first arm better)"),
             x2="hi:Q",
             y=y,
@@ -101,7 +101,7 @@ def contrasts() -> None:
             ),
             yOffset="lead:N",
         )
-        + base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+        + base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
             x="percent_change:Q",
             y=y,
             color=alt.Color("lead:N", legend=None),
@@ -144,12 +144,12 @@ def per_farm() -> None:
     rule = (
         alt.Chart(pl.DataFrame({"x": [-2.0]}))
         .mark_rule(color=ocf.BRAND_ORANGE, strokeDash=[4, 3])
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     chart = (
         alt.Chart(long)
         .mark_point(filled=True, size=90)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("change:Q", title="Change in quantile score (%; negative is better)"),
             y=alt.Y("farm:N", title="Farm", sort=list(common.FARMS)),
             color=alt.Color(
@@ -197,7 +197,7 @@ def tails() -> None:
     chart = (
         alt.Chart(table)
         .mark_point(filled=True, size=90)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("pinball:Q", title="Pinball loss (points of capacity; smaller is better)"),
             y=alt.Y("level_text:N", title="Quantile level", sort=["0.01", "0.05", "0.95", "0.99"]),
             color=alt.Color(

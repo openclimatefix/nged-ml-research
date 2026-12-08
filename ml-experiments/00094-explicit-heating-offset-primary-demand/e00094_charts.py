@@ -66,11 +66,11 @@ def figure_1() -> alt.TopLevelMixin:
             legend=alt.Legend(orient="top", title=None, labelLimit=300, columns=1 if False else 3),
         ),
     )
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#555555").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
-    points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#555555").encode(x="x:Q")  # ty: ignore[missing-attribute]
+    points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
         x=alt.X("difference:Q", title="Quantile score, arm minus reference (points of capacity)")
     )
-    bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[missing-attribute]
     return alt.layer(zero, bars, points).properties(
         width=WIDTH,
         height=300,
@@ -105,7 +105,7 @@ def figure_2() -> alt.TopLevelMixin:
         chart = (
             alt.Chart(data)
             .mark_bar()
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 y=alt.Y("slice_label:N", sort=order, title=None),
                 yOffset=alt.YOffset("arm_label:N", sort=list(ARM_LABELS.values())),
                 x=alt.X(f"{column}:Q", title=title),
@@ -143,7 +143,7 @@ def figure_3() -> alt.TopLevelMixin:
     lines = (
         alt.Chart(data)
         .mark_line(point=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("band:N", sort=bands, title="Lead (hours or days after the forecast origin)"),
             y=alt.Y(
                 "bias:Q",
@@ -160,7 +160,7 @@ def figure_3() -> alt.TopLevelMixin:
             ),
         )
     )
-    zero = alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(color="#555555").encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(color="#555555").encode(y="y:Q")  # ty: ignore[missing-attribute]
     return alt.layer(zero, lines).properties(
         width=WIDTH,
         height=220,
@@ -187,11 +187,11 @@ def figure_4() -> alt.TopLevelMixin:
         )
     )
     base = alt.Chart(data).encode(y=alt.Y("label:N", sort=data["label"].to_list(), title=None))
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#555555").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
-    points = base.mark_point(filled=True, size=60, color=ocf.BRAND_ORANGE).encode(  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#555555").encode(x="x:Q")  # ty: ignore[missing-attribute]
+    points = base.mark_point(filled=True, size=60, color=ocf.BRAND_ORANGE).encode(  # ty: ignore[missing-attribute]
         x=alt.X("difference:Q", title="Quantile score, solar plus heating minus solar (points)")
     )
-    bars = base.mark_rule(color=ocf.BRAND_ORANGE).encode(x="lower:Q", x2="upper:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(color=ocf.BRAND_ORANGE).encode(x="lower:Q", x2="upper:Q")  # ty: ignore[missing-attribute]
     return alt.layer(zero, bars, points).properties(
         width=WIDTH,
         height=170,
@@ -239,7 +239,7 @@ def figure_5(*, site: str = "D3") -> alt.TopLevelMixin:
     temp_chart = (
         alt.Chart(table)
         .mark_line(color=ocf.DATA_BLUE)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("valid_time:T", title=None),
             y=alt.Y("temperature_2m:Q", title="2 m temperature (C)"),
         )
@@ -248,12 +248,12 @@ def figure_5(*, site: str = "D3") -> alt.TopLevelMixin:
     power_chart = alt.layer(
         alt.Chart(table)
         .mark_line(color=ocf.DATA_BLUE_LIGHT)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("valid_time:T", title="Valid time (UTC)"), y="observed:Q"
         ),
         alt.Chart(table)
         .mark_line(color=ocf.BRAND_ORANGE)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x="valid_time:T",
             y=alt.Y("term:Q", title="Observed power and heating term (% of capacity)"),
         ),

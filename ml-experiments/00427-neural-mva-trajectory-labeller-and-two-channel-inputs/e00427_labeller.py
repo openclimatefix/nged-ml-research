@@ -32,19 +32,19 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Final
 
-import e00087_regimes as regimes  # ty: ignore[unresolved-import]
-import e00397_prep as base  # ty: ignore[unresolved-import]
-import e00405_prep as prep405  # ty: ignore[unresolved-import]
-import e00412_fit as f412  # ty: ignore[unresolved-import]
-import e00412_inputs as i412  # ty: ignore[unresolved-import]
-import e00417_diagnostics as diag  # ty: ignore[unresolved-import]
-import e00417_inputs as inputs  # ty: ignore[unresolved-import]
+import e00087_regimes as regimes  # ty: ignore[import-not-found]
+import e00397_prep as base  # ty: ignore[import-not-found]
+import e00405_prep as prep405  # ty: ignore[import-not-found]
+import e00412_fit as f412  # ty: ignore[import-not-found]
+import e00412_inputs as i412  # ty: ignore[import-not-found]
+import e00417_diagnostics as diag  # ty: ignore[import-not-found]
+import e00417_inputs as inputs  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from scipy.stats import rankdata
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
-from torch import nn  # ty: ignore[unresolved-import]
+from torch import nn  # ty: ignore[import-not-found]
 
 SLUG: Final[str] = "neural-mva-trajectory-labeller-and-two-channel-inputs"
 WORK_DIR: Final[Path] = ML_EXPERIMENTS_DATA_DIR / f"00427-{SLUG}" / "work" / "labeller"

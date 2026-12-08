@@ -14,9 +14,9 @@ threshold is fitted on the test window.
 with experiment 592's stored `gate_state.npz`.
 """
 
-import e00582_arms as a  # ty: ignore[unresolved-import]
-import e00583_common as c  # ty: ignore[unresolved-import]
-import e00592_common as g  # ty: ignore[unresolved-import]
+import e00582_arms as a  # ty: ignore[import-not-found]
+import e00583_common as c  # ty: ignore[import-not-found]
+import e00592_common as g  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

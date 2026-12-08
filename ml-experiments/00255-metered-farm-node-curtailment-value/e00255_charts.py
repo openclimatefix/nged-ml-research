@@ -89,7 +89,7 @@ def figure_1_census() -> alt.LayerChart:
         yOffset="pairing:N",
     )
     bars = base.mark_bar()
-    text = base.mark_text(align="left", dx=3, fontSize=11, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    text = base.mark_text(align="left", dx=3, fontSize=11, aria=False).encode(  # ty: ignore[missing-attribute]
         text="events:Q", color=alt.value(ocf.BLACK_1)
     )
     return (bars + text).properties(
@@ -121,10 +121,10 @@ def figure_2_headline() -> alt.LayerChart:
     )
     order = [arms.ARM_LABELS[a] for a in ARM_ORDER]
     base = alt.Chart(frame).encode(y=alt.Y("label:N", sort=order, title=None))
-    rule = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    rule = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         x="low:Q", x2="high:Q", color=alt.Color("label:N", scale=_arm_scale(), legend=None)
     )
-    dot = base.mark_point(filled=True, size=90, opacity=1, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    dot = base.mark_point(filled=True, size=90, opacity=1, aria=False).encode(  # ty: ignore[missing-attribute]
         x=alt.X("value:Q", title="Avoidable cost (GBP million, smaller is better)"),
         color=alt.Color("label:N", scale=_arm_scale(), legend=None),
     )
@@ -158,7 +158,7 @@ def figure_3_nodes() -> alt.Chart:
     return (
         alt.Chart(frame)
         .mark_bar()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("label:N", sort=order, title=None, axis=alt.Axis(labels=True)),
             x=alt.X("value:Q", title="Avoidable cost (GBP million, smaller is better)"),
             color=alt.Color("label:N", scale=_arm_scale(), legend=None),
@@ -218,8 +218,8 @@ def figure_4_contrast() -> alt.VConcatChart:
                 legend=alt.Legend(orient="top", title=None),
             ),
         )
-        rule = base.mark_rule(strokeWidth=2).encode(x="low:Q", x2="high:Q")  # ty: ignore[unresolved-attribute]
-        dot = base.mark_point(filled=True, size=70, opacity=1, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        rule = base.mark_rule(strokeWidth=2).encode(x="low:Q", x2="high:Q")  # ty: ignore[missing-attribute]
+        dot = base.mark_point(filled=True, size=70, opacity=1, aria=False).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "value:Q",
                 title="Change in avoidable cost (% of XGBoost's; negative is better)",
@@ -229,7 +229,7 @@ def figure_4_contrast() -> alt.VConcatChart:
         zero = (
             alt.Chart(pl.DataFrame({"x": [0.0]}))
             .mark_rule(color=ocf.BLACK_1, strokeDash=[4, 3])
-            .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x="x:Q")  # ty: ignore[missing-attribute]
         )
         panels.append(
             alt.layer(zero, rule, dot).properties(

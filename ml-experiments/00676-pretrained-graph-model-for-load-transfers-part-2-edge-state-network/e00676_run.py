@@ -21,15 +21,15 @@ from typing import Final
 
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from e00653_common import GRID_LENGTH, SCORED_FROM
 from e00653_core import match
 from e00653_inject import Truth
-from e00660_ev34_detector import Rig  # ty: ignore[unresolved-import]
-from e00665_score import cell_of  # ty: ignore[unresolved-import]
-from e00672_data import TRAIN_END  # ty: ignore[unresolved-import]
-from e00675_pretrain import ROOT as ROOT675  # ty: ignore[unresolved-import]
-from e00675_pretrain import hourly_residual  # ty: ignore[unresolved-import]
+from e00660_ev34_detector import Rig  # ty: ignore[import-not-found]
+from e00665_score import cell_of  # ty: ignore[import-not-found]
+from e00672_data import TRAIN_END  # ty: ignore[import-not-found]
+from e00675_pretrain import ROOT as ROOT675  # ty: ignore[import-not-found]
+from e00675_pretrain import hourly_residual  # ty: ignore[import-not-found]
 from e00676_decode import decode, predict_world
 from e00676_net import EdgeStateNet
 from e00676_train import DEV, graph_of

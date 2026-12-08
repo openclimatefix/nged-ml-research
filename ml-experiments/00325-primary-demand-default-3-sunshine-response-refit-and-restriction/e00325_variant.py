@@ -8,8 +8,8 @@ and cut) and adds the response, so every later stage of those scripts runs uncha
 variant's forecasts. The control `v0r` installs nothing.
 """
 
-import e00136_tall as tall136  # ty: ignore[unresolved-import]
-import e00201_tall as tall201  # ty: ignore[unresolved-import]
+import e00136_tall as tall136  # ty: ignore[import-not-found]
+import e00201_tall as tall201  # ty: ignore[import-not-found]
 import e00325_basis as sun
 import e00325_fits as fits
 import numpy as np

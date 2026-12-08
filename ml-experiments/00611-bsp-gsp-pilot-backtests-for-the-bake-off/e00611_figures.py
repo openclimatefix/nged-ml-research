@@ -89,7 +89,7 @@ def metric_figure(
             ),
         )
         layers = [
-            base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+            base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
                 x=alt.X(
                     "lo:Q",
                     title=y_title,
@@ -97,24 +97,24 @@ def metric_figure(
                 ),
                 x2="hi:Q",
             ),
-            base.mark_point(filled=True, size=60, opacity=1).encode(x="mean:Q"),  # ty: ignore[unresolved-attribute]
+            base.mark_point(filled=True, size=60, opacity=1).encode(x="mean:Q"),  # ty: ignore[missing-attribute]
         ]
         if rule is not None:
             ref = alt.Chart(pl.DataFrame({"x": [rule], "t": ["target 0.90"]}))
             layers.append(
-                ref.mark_rule(strokeDash=[4, 4], strokeWidth=1.5, color="#000000").encode(  # ty: ignore[unresolved-attribute]
+                ref.mark_rule(strokeDash=[4, 4], strokeWidth=1.5, color="#000000").encode(  # ty: ignore[missing-attribute]
                     x="x:Q"
                 )
             )
             layers.append(
-                ref.mark_text(align="left", dx=4, dy=-4, color="#000000", baseline="bottom").encode(  # ty: ignore[unresolved-attribute]
+                ref.mark_text(align="left", dx=4, dy=-4, color="#000000", baseline="bottom").encode(  # ty: ignore[missing-attribute]
                     x="x:Q", y=alt.value(0), text="t:N"
                 )
             )
         panels.append(alt.layer(*layers).properties(width=WIDTH, height=280, title=label))
     alt.vconcat(*panels).resolve_scale(
         color="shared", x="shared" if domain else "independent"
-    ).properties(
+    ).properties(  # ty: ignore[missing-attribute]
         title=alt.TitleParams(
             title,
             subtitle=[
@@ -201,7 +201,7 @@ def series_figure(*, design: str, series: str, file: str) -> dict[str, object]:
         colour = alt.Scale(domain=kinds, range=["#000000", theme.DATA_BLUE, theme.DATA_SKY])
         legend = alt.Legend(title=None, orient="top", symbolType="square", columns=3)
         band = (
-            alt.Chart(fr)  # ty: ignore[unresolved-attribute]
+            alt.Chart(fr)  # ty: ignore[missing-attribute]
             .transform_calculate(kind="'q05 to q95 band'")
             .mark_area(opacity=0.45)
             .encode(
@@ -212,7 +212,7 @@ def series_figure(*, design: str, series: str, file: str) -> dict[str, object]:
             )
         )
         lines = (
-            alt.Chart(long)  # ty: ignore[unresolved-attribute]
+            alt.Chart(long)  # ty: ignore[missing-attribute]
             .mark_line(strokeWidth=1.3)
             .encode(
                 x="valid_time:T", y="v:Q", color=alt.Color("kind:N", scale=colour, legend=legend)

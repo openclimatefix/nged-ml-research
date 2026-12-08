@@ -10,9 +10,9 @@ NumPy original on random inputs.
 import math
 from typing import Final
 
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.pv_physics import GROUND_ALBEDO
-from torch import nn  # ty: ignore[unresolved-import]
+from torch import nn  # ty: ignore[import-not-found]
 
 SOLAR_CONSTANT: Final[float] = 1366.1
 MIN_COS_ZENITH: Final[float] = 0.065

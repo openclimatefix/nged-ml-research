@@ -12,7 +12,7 @@ os.environ.setdefault("E00252_ARM", "a1")
 
 import pickle
 
-import e00354_step  # noqa: F401  # ty: ignore[unresolved-import]  (unpickling)
+import e00354_step  # noqa: F401  # ty: ignore[import-not-found]  (unpickling)
 import e00363_fit as fit_module
 import e00363_segment  # noqa: F401  (unpickling)
 import numpy as np

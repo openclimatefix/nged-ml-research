@@ -14,8 +14,8 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00482_svg_guard as guard  # ty: ignore[unresolved-import]
-import e00509_paired as p  # ty: ignore[unresolved-import]
+import e00482_svg_guard as guard  # ty: ignore[import-not-found]
+import e00509_paired as p  # ty: ignore[import-not-found]
 import plotting.ocf_theme as ocf
 import polars as pl
 
@@ -82,10 +82,10 @@ def difference_chart(
         xOffset="forecast:N",
     )
     chart = (
-        base.mark_rule().encode(y=alt.Y("lo:Q", title=axis), y2="hi:Q")  # ty: ignore[unresolved-attribute]
-        + base.mark_point(filled=True, size=45).encode(y="diff:Q")  # ty: ignore[unresolved-attribute]
+        base.mark_rule().encode(y=alt.Y("lo:Q", title=axis), y2="hi:Q")  # ty: ignore[missing-attribute]
+        + base.mark_point(filled=True, size=45).encode(y="diff:Q")  # ty: ignore[missing-attribute]
     ).properties(width=WIDTH, height=260, title=title)
-    zero = alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(color=ocf.GREY_3).encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(color=ocf.GREY_3).encode(y="y:Q")  # ty: ignore[missing-attribute]
     save(chart=zero + chart, name=name)
 
 
@@ -102,7 +102,7 @@ def pit_chart(*, pit: pl.DataFrame, scenario: int, name: str) -> None:
         x=(pl.col("bin") + 0.5) / 10,
     )
     chart = (
-        alt.Chart(d)  # ty: ignore[unresolved-attribute]
+        alt.Chart(d)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             x=alt.X(
@@ -124,7 +124,7 @@ def pit_chart(*, pit: pl.DataFrame, scenario: int, name: str) -> None:
         .properties(width=WIDTH - 60, height=130)
     )
     rule = (
-        alt.Chart(pl.DataFrame({"y": [0.1]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [0.1]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=ocf.BLACK_1, strokeDash=[4, 3])
         .encode(y="y:Q")
     )
@@ -150,7 +150,7 @@ def factor_chart(*, c: pl.DataFrame, name: str) -> None:
         scenario_name=pl.col("scenario").cast(pl.String),
     )
     chart = (
-        alt.Chart(d)  # ty: ignore[unresolved-attribute]
+        alt.Chart(d)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=55)
         .encode(
             x=alt.X("scenario_name:N", title="Scenario", axis=alt.Axis(labelAngle=0)),
@@ -205,7 +205,7 @@ def real_chart(*, r: pl.DataFrame, name: str) -> None:
         )
     )
     chart = (
-        alt.Chart(d)  # ty: ignore[unresolved-attribute]
+        alt.Chart(d)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             x=alt.X(

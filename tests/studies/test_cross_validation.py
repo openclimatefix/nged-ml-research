@@ -576,7 +576,7 @@ def test_each_scoring_frame_gets_the_quantile_predictions_of_its_own_values():
 
     assert many["shifted"][1] is not None
     assert many["own"][1] is not None
-    assert many["shifted"][1].tolist() == shifted_quantiles.tolist()  # ty: ignore[unresolved-attribute]
+    assert many["shifted"][1].tolist() == shifted_quantiles.tolist()  # ty: ignore[missing-attribute, missing-union-attribute]
     assert many["own"][1].tolist() != many["shifted"][1].tolist()
 
 

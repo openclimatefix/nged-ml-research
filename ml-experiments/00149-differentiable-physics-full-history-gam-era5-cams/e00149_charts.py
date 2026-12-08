@@ -105,7 +105,7 @@ def figure_1_headline() -> alt.TopLevelMixin:
             x=alt.X("x:N", sort=order, title="Origin (year-month)" if key == "C4" else None)
         )
         band = (
-            base.mark_bar(color="#EAEAEA", width=22)  # ty: ignore[unresolved-attribute]
+            base.mark_bar(color="#EAEAEA", width=22)  # ty: ignore[missing-attribute]
             .encode(
                 y=alt.Y("lower_band:Q", title="Score difference (points)"),
                 y2="upper_band:Q",
@@ -119,14 +119,14 @@ def figure_1_headline() -> alt.TopLevelMixin:
             if key == "C2"
             else None,
         )
-        interval = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+        interval = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
             y="lower_95:Q", y2="upper_95:Q", color=colour
         )
-        dot = base.mark_point(filled=True, size=70, opacity=1).encode(  # ty: ignore[unresolved-attribute]
+        dot = base.mark_point(filled=True, size=70, opacity=1).encode(  # ty: ignore[missing-attribute]
             y="estimate:Q", color=colour
         )
         zero = (
-            alt.Chart(pl.DataFrame({"y": [0.0]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"y": [0.0]}))  # ty: ignore[missing-attribute]
             .mark_rule(color="black", strokeDash=[3, 3])
             .encode(y="y:Q")
         )
@@ -167,7 +167,7 @@ def figure_2_absolute() -> alt.TopLevelMixin:
     )
     order = [common.cut_label(cut=c)[2:7] for c in common.SCORED_ORIGINS]
     chart = (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_line(point=True, strokeWidth=1.5)
         .encode(
             x=alt.X("x:N", sort=order, title="Origin (year-month)"),
@@ -222,7 +222,7 @@ def figure_3_splits() -> alt.TopLevelMixin:
         base = alt.Chart(frame).encode(
             y=alt.Y("group:N", sort=order, title=None),
         )
-        rule = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+        rule = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
             x=alt.X("lower:Q", title="Score difference (points)"),
             x2="upper:Q",
             color=alt.Color(
@@ -242,11 +242,11 @@ def figure_3_splits() -> alt.TopLevelMixin:
                 else None,
             ),
         )
-        dot = base.mark_point(filled=True, size=50, opacity=1).encode(  # ty: ignore[unresolved-attribute]
+        dot = base.mark_point(filled=True, size=50, opacity=1).encode(  # ty: ignore[missing-attribute]
             x="estimate:Q", color="kind:N"
         )
         zero = (
-            alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
             .mark_rule(color="black", strokeDash=[3, 3])
             .encode(x="x:Q")
         )
@@ -284,14 +284,14 @@ def figure_4_tails() -> alt.TopLevelMixin:
         ),
         xOffset="arm_label:N",
     )
-    bars = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("coverage:Q", title="Coverage")
     )
-    ranges = base.mark_rule().encode(y="cov_lo:Q", y2="cov_hi:Q")  # ty: ignore[unresolved-attribute]
+    ranges = base.mark_rule().encode(y="cov_lo:Q", y2="cov_hi:Q")  # ty: ignore[missing-attribute]
     nominal = (
         alt.Chart(pl.DataFrame({"level": [0.01, 0.05, 0.95, 0.99], "v": [0.01, 0.05, 0.95, 0.99]}))
         .mark_tick(color="black", thickness=2, size=70)
-        .encode(x="level:O", y="v:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="level:O", y="v:Q")  # ty: ignore[missing-attribute]
     )
     return (ranges + bars + nominal).properties(
         width=WIDTH - 60,

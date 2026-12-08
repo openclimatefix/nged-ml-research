@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00492_two_constant as two  # ty: ignore[unresolved-import]
+import e00492_two_constant as two  # ty: ignore[import-not-found]
 import polars as pl
 from plotting import ocf_theme as theme
 
@@ -45,14 +45,14 @@ def draw(*, kind: str, limit: float, title: str, name: str) -> None:
         hi=pl.lit(limit),
     )
     band = (
-        alt.Chart(c).mark_rect(opacity=0.15, color=theme.DATA_GREEN).encode(x="lo:Q", x2="hi:Q")  # ty: ignore[unresolved-attribute]
+        alt.Chart(c).mark_rect(opacity=0.15, color=theme.DATA_GREEN).encode(x="lo:Q", x2="hi:Q")  # ty: ignore[missing-attribute]
     )
     base = alt.Chart(c).encode(y=alt.Y("cell:N", title=None))
-    bars = base.mark_rule(color=theme.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
-        x=alt.X("low:Q", title=title),  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(color=theme.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
+        x=alt.X("low:Q", title=title),  # ty: ignore[missing-attribute]
         x2="high:Q",
     )
-    pts = base.mark_point(filled=True, size=50, color=theme.BRAND_ORANGE).encode(x="diff:Q")  # ty: ignore[unresolved-attribute]
+    pts = base.mark_point(filled=True, size=50, color=theme.BRAND_ORANGE).encode(x="diff:Q")  # ty: ignore[missing-attribute]
     (
         alt.layer(band, bars, pts)
         .properties(width=WIDTH // 4, height=90)

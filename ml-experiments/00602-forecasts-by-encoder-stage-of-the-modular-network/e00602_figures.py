@@ -8,9 +8,9 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import altair as alt
-import e00510_common as c  # ty: ignore[unresolved-import]
-import e00581_bank as bank  # ty: ignore[unresolved-import]
-import e00588_clean_panels as cp  # ty: ignore[unresolved-import]
+import e00510_common as c  # ty: ignore[import-not-found]
+import e00581_bank as bank  # ty: ignore[import-not-found]
+import e00588_clean_panels as cp  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
@@ -70,25 +70,25 @@ def contribution_panel(*, x, contrib, depth, xdom, title, ydom, rules=(), span=N
     layers = []
     if span is not None:
         layers.append(
-            alt.Chart(pl.DataFrame({"a": [str(span[0])], "b": [str(span[1])]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"a": [str(span[0])], "b": [str(span[1])]}))  # ty: ignore[missing-attribute]
             .mark_rect(color=cp.SHADE_COLOUR, opacity=0.7, clip=True, aria=False)
             .encode(x=alt.X("a:T", scale=sx, axis=ax), x2="b")
         )
     layers += [
-        base.mark_line(color=CONTRIB, strokeWidth=1.6, aria=False, clip=True).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_line(color=CONTRIB, strokeWidth=1.6, aria=False, clip=True).encode(  # ty: ignore[missing-attribute]
             x=alt.X("x:T", scale=sx, axis=ax, title=None),
             y=alt.Y("contrib:Q", scale=sy, title="points of capacity"),
         ),
     ]
     if np.isfinite(depth).any():
         layers.append(
-            base.mark_line(  # ty: ignore[unresolved-attribute]
+            base.mark_line(  # ty: ignore[missing-attribute]
                 color=DEPTH, strokeDash=[5, 3], strokeWidth=1.5, aria=False, clip=True
             ).encode(x=alt.X("x:T", scale=sx, axis=ax), y=alt.Y("depth:Q", scale=sy))
         )
     if len(rules):
         layers.append(
-            alt.Chart(pl.DataFrame({"x": [str(v) for v in rules]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"x": [str(v) for v in rules]}))  # ty: ignore[missing-attribute]
             .mark_rule(color=cp.RULE_COLOUR, strokeDash=[6, 3], strokeWidth=1.3, aria=False)
             .encode(x=alt.X("x:T", scale=sx, axis=ax))
         )
@@ -348,7 +348,7 @@ def response_figure():
     for net in NETS:
         sub = out.filter(pl.col("network") == net)
         pts = (
-            alt.Chart(sub)  # ty: ignore[unresolved-attribute]
+            alt.Chart(sub)  # ty: ignore[missing-attribute]
             .mark_point(filled=True, size=45, opacity=0.7)
             .encode(
                 x=alt.X("length:O", title="Length of the injected load-shift (days)"),
@@ -373,7 +373,7 @@ def response_figure():
     cp_key = cp.legend(key)
     (
         alt.vconcat(alt.hconcat(*panels), cp_key.properties(width=900)).configure_view(stroke=None)
-    ).save(str(DOCS / "summary_response_share_by_design.svg"))
+    ).save(str(DOCS / "summary_response_share_by_design.svg"))  # ty: ignore[missing-attribute]
     return out
 
 
@@ -485,14 +485,14 @@ def share_panel(*, series, xdom, title, ydom, xtitle=None):
     ax = alt.Axis(format="%d %b", tickCount=8)
     sy = alt.Scale(domain=list(ydom), nice=False)
     shade = (
-        alt.Chart(pl.DataFrame({"a": [str(SWITCH_TIMES[0])], "b": [str(SWITCH_TIMES[1])]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"a": [str(SWITCH_TIMES[0])], "b": [str(SWITCH_TIMES[1])]}))  # ty: ignore[missing-attribute]
         .mark_rect(color=cp.SHADE_COLOUR, opacity=0.7, clip=True, aria=False)
         .encode(x=alt.X("a:T", scale=sx, axis=ax), x2="b")
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     lines = (
         alt.Chart(df)
         .mark_line(strokeWidth=1.3, aria=False, clip=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("x:T", scale=sx, axis=ax, title=xtitle),
             y=alt.Y("y:Q", scale=sy, title="Lag encoder's share"),
             color=alt.Color(
@@ -503,10 +503,10 @@ def share_panel(*, series, xdom, title, ydom, xtitle=None):
         )
     )
     rules = (
-        alt.Chart(pl.DataFrame({"x": [str(v) for v in SWITCH_TIMES]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [str(v) for v in SWITCH_TIMES]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=cp.RULE_COLOUR, strokeDash=[6, 3], strokeWidth=1.3, aria=False)
         .encode(x=alt.X("x:T", scale=sx, axis=ax))
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     return alt.layer(shade, lines, rules).properties(
         width=cp.W,
         height=cp.PANEL_HEIGHT,

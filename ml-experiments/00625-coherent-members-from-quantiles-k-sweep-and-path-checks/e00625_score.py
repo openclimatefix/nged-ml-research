@@ -25,9 +25,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
-import e00434_score as s434  # ty: ignore[unresolved-import]
-import e00436_build as build  # ty: ignore[unresolved-import]
-import e00436_score as score  # ty: ignore[unresolved-import]
+import e00434_score as s434  # ty: ignore[import-not-found]
+import e00436_build as build  # ty: ignore[import-not-found]
+import e00436_score as score  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

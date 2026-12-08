@@ -36,11 +36,11 @@ import math
 import sys
 from typing import Final
 
-import e00397_models as base  # ty: ignore[unresolved-import]
+import e00397_models as base  # ty: ignore[import-not-found]
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from scipy.special import gammaln, stdtr, stdtrit
-from torch import nn  # ty: ignore[unresolved-import]
+from torch import nn  # ty: ignore[import-not-found]
 
 SCALE_INIT: Final[float] = -5.0
 """Bias of the scale path's last layer: softplus(-5) = 0.0067, so factors start at 1.0067."""
@@ -65,7 +65,7 @@ MAX_NEWTON_STEPS: Final[int] = 100
 
 def lead_columns() -> tuple[int, int]:
     """Return the positions of `lead` and `lead_sqrt` among the non-lag columns."""
-    import e00428_data as data  # ty: ignore[unresolved-import]
+    import e00428_data as data  # ty: ignore[import-not-found]
 
     _, names, _ = data.non_lag_layout()
     return names.index("lead"), names.index("lead_sqrt")
@@ -378,7 +378,7 @@ def tail_weights(
 
 def output_layer(*, model: nn.Module) -> nn.Linear:
     """Return the final linear layer (the mixture head) of S1's network or any arm built on it."""
-    plain = model.location if hasattr(model, "location") else model.net  # ty: ignore[unresolved-attribute]
+    plain = model.location if hasattr(model, "location") else model.net  # ty: ignore[missing-attribute]
     assert isinstance(plain, base.PlainMdn)
     last = plain.net[-1]
     assert isinstance(last, nn.Linear)

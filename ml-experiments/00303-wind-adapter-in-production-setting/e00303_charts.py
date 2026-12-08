@@ -91,14 +91,14 @@ def figure_1(*, score: dict) -> alt.TopLevelMixin:
             legend=None,
         ),
     )
-    points = base.mark_point(filled=True, size=55).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=55).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "estimate:Q",
             title=("Arm's score minus P1's (points of capacity; more negative is better)"),
         )
     )
-    bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[unresolved-attribute]
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=GREY).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[missing-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=GREY).encode(x="x:Q")  # ty: ignore[missing-attribute]
     return alt.layer(zero, bars, points).properties(
         width=WIDTH,
         height=26 * len(order),
@@ -135,7 +135,7 @@ def figure_2(*, rows: pl.DataFrame) -> alt.TopLevelMixin:
     chart = (
         alt.Chart(data)
         .mark_line(point=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "day:Q",
                 title="Lead day (calendar days from the run to the valid time; 8 means 8 or more)",
@@ -153,7 +153,7 @@ def figure_2(*, rows: pl.DataFrame) -> alt.TopLevelMixin:
             ),
         )
     )
-    zero = alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(color=GREY).encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(color=GREY).encode(y="y:Q")  # ty: ignore[missing-attribute]
     return alt.layer(zero, chart).properties(
         width=WIDTH,
         height=230,
@@ -184,14 +184,14 @@ def figure_3(*, score: dict) -> alt.TopLevelMixin:
             legend=None,
         ),
     )
-    bars = base.mark_bar().encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_bar().encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "share:Q",
             title="Observed power below the median forecast (% of rows; 50 is unbiased)",
             scale=alt.Scale(domain=[0, 60]),
         )
     )
-    rule = alt.Chart(pl.DataFrame({"x": [50.0]})).mark_rule(color=GREY).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    rule = alt.Chart(pl.DataFrame({"x": [50.0]})).mark_rule(color=GREY).encode(x="x:Q")  # ty: ignore[missing-attribute]
     return alt.layer(bars, rule).properties(
         width=WIDTH,
         height=24 * len(order),
@@ -250,7 +250,7 @@ def main() -> None:
         ("figure_2", figure_2(rows=rows)),
         ("figure_3", figure_3(score=score)),
     ):
-        chart.configure_view(strokeWidth=0).save(DOCS_DIR / f"{name}.svg")
+        chart.configure_view(strokeWidth=0).save(DOCS_DIR / f"{name}.svg")  # ty: ignore[missing-attribute]
     print("figures written")
 
 

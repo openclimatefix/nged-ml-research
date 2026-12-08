@@ -17,7 +17,7 @@ import os
 
 os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 
-import e00303_score as score303  # ty: ignore[unresolved-import]
+import e00303_score as score303  # ty: ignore[import-not-found]
 import e00615_common as common
 import numpy as np
 import polars as pl

@@ -56,14 +56,14 @@ def draw(*, rows: tuple, title: str, subtitle: list[str], x_title: str, name: st
         color=alt.Color("series:N", sort=order, scale=alt.Scale(domain=order, range=COLOURS[: len(order)]),
                         legend=alt.Legend(title=None, orient="top", direction="vertical", labelLimit=620)),
     )  # fmt: skip
-    dots = base.mark_point(filled=True, size=70, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=70, aria=False).encode(  # ty: ignore[missing-attribute]
         x=alt.X("median:Q", title=x_title)
     )
-    bars = base.mark_rule(strokeWidth=2, aria=False).encode(x="lower:Q", x2="upper:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=2, aria=False).encode(x="lower:Q", x2="upper:Q")  # ty: ignore[missing-attribute]
     zero = (
         alt.Chart(pl.DataFrame({"x": [0.0]}))
         .mark_rule(color=ocf.GREY_2, strokeDash=[4, 3])
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     chart = alt.layer(zero, bars, dots).properties(
         width=600, height=210, title=alt.TitleParams(title, subtitle=subtitle)

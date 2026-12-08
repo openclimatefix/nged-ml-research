@@ -25,9 +25,9 @@ from dataclasses import dataclass
 from multiprocessing import get_context
 from typing import Final, Literal
 
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00510_common as c  # ty: ignore[unresolved-import]
-import e00677_extend as ext  # ty: ignore[unresolved-import]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00510_common as c  # ty: ignore[import-not-found]
+import e00677_extend as ext  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from e00695_common import (

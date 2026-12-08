@@ -104,9 +104,9 @@ def fig_share_and_score(*, cells: pl.DataFrame) -> None:
         legend=alt.Legend(orient="top"),
     )
     base = alt.Chart(share).encode(y=alt.Y("series:N", sort=SERIES, title=None))
-    limit = alt.Chart(pl.DataFrame({"x": [1.5]})).mark_rule(strokeDash=[4, 3]).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    limit = alt.Chart(pl.DataFrame({"x": [1.5]})).mark_rule(strokeDash=[4, 3]).encode(x="x:Q")  # ty: ignore[missing-attribute]
     chart = (
-        base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "low:Q", title="Share of actuals above q99 (%; smaller is better; aim at most 1.5%)"
             ),
@@ -114,7 +114,7 @@ def fig_share_and_score(*, cells: pl.DataFrame) -> None:
             color=colour,
             yOffset=alt.YOffset("rule:N"),
         )
-        + base.mark_circle(size=60, opacity=1).encode(  # ty: ignore[unresolved-attribute]
+        + base.mark_circle(size=60, opacity=1).encode(  # ty: ignore[missing-attribute]
             x="share:Q", color=colour, yOffset=alt.YOffset("rule:N")
         )
         + limit
@@ -129,22 +129,22 @@ def fig_share_and_score(*, cells: pl.DataFrame) -> None:
     )
     chart.save(DOCS / "figure_1_share_above_q99.svg")
     score = pl.DataFrame(score_rows)
-    rule0 = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule().encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    rule0 = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule().encode(x="x:Q")  # ty: ignore[missing-attribute]
     margin = (
         alt.Chart(pl.DataFrame({"x": [1.0]}))
         .mark_rule(strokeDash=[4, 3], color=ocf.BLACK_1)
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
-    )  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
+    )  # ty: ignore[missing-attribute]
     base = alt.Chart(score).encode(y=alt.Y("series:N", sort=SERIES, title=None))
     (
-        base.mark_rule(strokeWidth=2, color=NEW_COLOUR).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule(strokeWidth=2, color=NEW_COLOUR).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "low:Q",
                 title="New minus old quantile score (% of the old score; negative is better)",
             ),
             x2="high:Q",
         )
-        + base.mark_circle(size=60, opacity=1, color=NEW_COLOUR).encode(x="change:Q")  # ty: ignore[unresolved-attribute]
+        + base.mark_circle(size=60, opacity=1, color=NEW_COLOUR).encode(x="change:Q")  # ty: ignore[missing-attribute]
         + rule0
         + margin
     ).properties(
@@ -184,7 +184,7 @@ def fan(
     )
 
     def band(low: str, high: str, opacity: float) -> alt.Chart:
-        return base.mark_area(color=NEW_COLOUR, opacity=opacity, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        return base.mark_area(color=NEW_COLOUR, opacity=opacity, aria=False).encode(  # ty: ignore[missing-attribute]
             y=alt.Y(f"{low}:Q", title="Power (MW)"), y2=f"{high}:Q"
         )
 
@@ -192,8 +192,8 @@ def fan(
         band("q01", "q99", 0.15)
         + band("q05", "q95", 0.2)
         + band("q25", "q75", 0.3)
-        + base.mark_line(color=NEW_COLOUR, aria=False).encode(y="q50:Q")  # ty: ignore[unresolved-attribute]
-        + base.mark_line(color="black", aria=False).encode(y="actual:Q")  # ty: ignore[unresolved-attribute]
+        + base.mark_line(color=NEW_COLOUR, aria=False).encode(y="q50:Q")  # ty: ignore[missing-attribute]
+        + base.mark_line(color="black", aria=False).encode(y="actual:Q")  # ty: ignore[missing-attribute]
     ).properties(width=WIDTH - 80, height=height, title=title)
 
 

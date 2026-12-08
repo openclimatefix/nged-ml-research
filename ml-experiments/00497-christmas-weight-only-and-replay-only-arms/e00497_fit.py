@@ -19,7 +19,7 @@ systemd-run --user --scope -p MemoryMax=16G -p OOMPolicy=continue \
 import argparse
 from typing import Final
 
-import e00485_fit as fit485  # ty: ignore[unresolved-import]
+import e00485_fit as fit485  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 EXPERIMENT_DIR_NAME: Final[str] = "00497-christmas-weight-only-and-replay-only-arms"

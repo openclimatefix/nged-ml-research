@@ -90,15 +90,15 @@ def figure_1() -> alt.TopLevelMixin:
             legend=alt.Legend(orient="top", title=None),
         ),
     )
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#555555").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
-    points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#555555").encode(x="x:Q")  # ty: ignore[missing-attribute]
+    points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "estimate:Q",
             title="Old-year minus recent-year quantile score (points of capacity)",
             scale=alt.Scale(domain=[0, 2.2]),
         )
     )
-    bars = base.mark_rule().encode(x="low:Q", x2="high:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(x="low:Q", x2="high:Q")  # ty: ignore[missing-attribute]
     return alt.layer(zero, bars, points).properties(
         width=WIDTH,
         height=230,
@@ -130,14 +130,14 @@ def figure_2() -> alt.TopLevelMixin:
             "label:N", sort=list(ARM_LABELS.values()), title=None, axis=alt.Axis(labelLimit=380)
         )
     )
-    points = base.mark_point(filled=True, size=60, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=60, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "qs:Q",
             title="Quantile score (points of capacity; smaller is better)",
             scale=alt.Scale(zero=False),
         )
     )
-    bars = base.mark_rule(color=ocf.DATA_BLUE).encode(x="low:Q", x2="high:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(color=ocf.DATA_BLUE).encode(x="low:Q", x2="high:Q")  # ty: ignore[missing-attribute]
     return alt.layer(bars, points).properties(
         width=WIDTH,
         height=210,
@@ -166,8 +166,8 @@ def figure_3() -> alt.TopLevelMixin:
             legend=alt.Legend(orient="top", title=None),
         ),
     )
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#555555").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
-    points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#555555").encode(x="x:Q")  # ty: ignore[missing-attribute]
+    points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "penalty:Q",
             title="Old-year minus recent-year quantile score (points of capacity)",
@@ -221,7 +221,7 @@ def figure_4() -> alt.TopLevelMixin:
         ),
         xOffset=alt.XOffset("arm:N"),
     )
-    bars = base.mark_bar().encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_bar().encode(  # ty: ignore[missing-attribute]
         y=alt.Y("coverage:Q", title="Share of actual values at or below the quantile")
     )
     target = (
@@ -229,7 +229,7 @@ def figure_4() -> alt.TopLevelMixin:
             pl.DataFrame({"level": ["q01", "q05", "q95", "q99"], "t": [0.01, 0.05, 0.95, 0.99]})
         )
         .mark_tick(color="#222222", thickness=2, size=70)
-        .encode(x=alt.X("level:N", sort=["q01", "q05", "q95", "q99"]), y="t:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x=alt.X("level:N", sort=["q01", "q05", "q95", "q99"]), y="t:Q")  # ty: ignore[missing-attribute]
     )
     return alt.layer(bars, target).properties(
         width=WIDTH,

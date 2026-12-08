@@ -10,10 +10,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
-import e00303_common as c303  # ty: ignore[unresolved-import]
-import e00303_ens_final as ens_final  # ty: ignore[unresolved-import]
-import e00303_head as head303  # ty: ignore[unresolved-import]
-import e00303_score as score303  # ty: ignore[unresolved-import]
+import e00303_common as c303  # ty: ignore[import-not-found]
+import e00303_ens_final as ens_final  # ty: ignore[import-not-found]
+import e00303_head as head303  # ty: ignore[import-not-found]
+import e00303_score as score303  # ty: ignore[import-not-found]
 import e00347_common as common
 import numpy as np
 import polars as pl

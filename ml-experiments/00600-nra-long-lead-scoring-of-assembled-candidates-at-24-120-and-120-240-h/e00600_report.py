@@ -7,7 +7,7 @@ for arms c0, c1, a1 and writes `report.txt` and `tests.csv` beside them. Usage: 
 
 import json
 
-import e00600_common as k  # ty: ignore[unresolved-import]
+import e00600_common as k  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

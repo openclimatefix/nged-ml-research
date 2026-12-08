@@ -21,7 +21,7 @@ Phases are by forecast origin relative to the event: `before` (7 days to onset),
 import sys
 from pathlib import Path
 
-import e00578_common as k578  # ty: ignore[unresolved-import]
+import e00578_common as k578  # ty: ignore[import-not-found]
 import e00581_bank as bank
 import numpy as np
 import polars as pl

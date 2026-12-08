@@ -97,7 +97,7 @@ def dot_figure(
         legend=alt.Legend(orient="top", title=None, columns=2),
     )
     return (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=70, opacity=0.9)
         .encode(
             x=alt.X(f"{column}:Q", title=x_title),
@@ -123,7 +123,7 @@ def tuning_figure(*, runs: list[dict[str, Any]]) -> alt.TopLevelMixin:
             {"seed": seed, "which": "Best on truth", "penalty": max(d["lambda_truth_best"], 30.0)}
         )
     return (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=90)
         .encode(
             x=alt.X(

@@ -14,8 +14,8 @@ import argparse
 from pathlib import Path
 
 import altair as alt
-import e00598_figures as f598  # ty: ignore[unresolved-import]
-import e00606_score as score  # ty: ignore[unresolved-import]
+import e00598_figures as f598  # ty: ignore[import-not-found]
+import e00606_score as score  # ty: ignore[import-not-found]
 import polars as pl
 from plotting import ocf_theme as theme
 
@@ -26,7 +26,7 @@ DOCS = (
 )
 f598.score = score
 f598.DOCS = DOCS
-score.S_ARMS = ("P5", "P7")  # the arms the example event shows  # ty: ignore[unresolved-attribute]
+score.S_ARMS = ("P5", "P7")  # the arms the example event shows  # ty: ignore[missing-attribute]
 W, PANEL_H = f598.W, f598.PANEL_H
 
 LABEL = {
@@ -68,15 +68,15 @@ def follow_chart() -> None:
     order = ["A1", "P3", "P4", "P5", "P6", "P7b", "P7c", "P7", "P5-q", "P7-q", "P5-p", "P7-p"]
     a = a.filter(pl.col("system").is_in(order)).with_columns(name=pl.col("system").replace(LABEL))
     names = [LABEL[s] for s in order]
-    base = alt.Chart(a).encode(  # ty: ignore[unresolved-attribute]
+    base = alt.Chart(a).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("name:N", sort=names, title=None, axis=alt.Axis(labelLimit=260)),
     )
     chart = alt.layer(
-        base.mark_rule(color=theme.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule(color=theme.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
             x=alt.X("follow_q50_days4-end_lo:Q", title="Follow: share of the injected depth that the median follows (lower is better)", scale=alt.Scale(domain=[-0.02, 0.18]), axis=alt.Axis(values=[0, 0.04, 0.08, 0.12, 0.16])),
             x2="follow_q50_days4-end_hi:Q",
         ),
-        base.mark_point(filled=True, size=70, color=theme.DATA_BLUE).encode(x="follow_q50_days4-end:Q"),  # ty: ignore[unresolved-attribute]
+        base.mark_point(filled=True, size=70, color=theme.DATA_BLUE).encode(x="follow_q50_days4-end:Q"),  # ty: ignore[missing-attribute]
     ).properties(
         width=W, height=420,
         title=alt.TitleParams(
@@ -99,12 +99,12 @@ def cost_chart() -> None:
         lo=pl.col("cost") - pl.col("mde"), hi=pl.col("cost") + pl.col("mde")
     )
     names = [LABEL[s] for s in order]
-    base = alt.Chart(d).encode(  # ty: ignore[unresolved-attribute]
+    base = alt.Chart(d).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("name:N", sort=names, title=None, axis=alt.Axis(labelLimit=260)),
     )
     layers = [
-        base.mark_rule(color=theme.DATA_BLUE).encode(x=alt.X("lo:Q", title="CRPS minus A1's, points of capacity"), x2="hi:Q"),  # ty: ignore[unresolved-attribute]
-        base.mark_point(filled=True, size=70, color=theme.DATA_BLUE).encode(x="cost:Q"),  # ty: ignore[unresolved-attribute]
+        base.mark_rule(color=theme.DATA_BLUE).encode(x=alt.X("lo:Q", title="CRPS minus A1's, points of capacity"), x2="hi:Q"),  # ty: ignore[missing-attribute]
+        base.mark_point(filled=True, size=70, color=theme.DATA_BLUE).encode(x="cost:Q"),  # ty: ignore[missing-attribute]
     ]  # fmt: skip
     chart = alt.layer(*layers).properties(width=W // 2 - 40, height=360).facet(column=alt.Column("group:N", title=None)).properties(
         title=alt.TitleParams(["Event-free CRPS cost of each arm", "Rows with no load-shift, 24-120 h ahead, 2025-10 and 2025-12. Dot: difference from A1. Line: plus and minus the minimum detectable effect."], fontSize=11, anchor="start")

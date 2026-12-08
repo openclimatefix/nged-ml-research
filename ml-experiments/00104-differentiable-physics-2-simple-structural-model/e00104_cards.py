@@ -57,7 +57,7 @@ def card(*, site: str, tables: dict[str, pl.DataFrame]) -> alt.TopLevelMixin:
     )
     holiday_means = only("holiday").group_by("period").agg(pl.col("points").mean())
     capacity = sized(
-        alt.Chart(only("capacity").filter(pl.col("season-year") >= 2019))  # ty: ignore[unresolved-attribute]
+        alt.Chart(only("capacity").filter(pl.col("season-year") >= 2019))  # ty: ignore[missing-attribute]
         .mark_bar(color=ocf.DATA_SKY)
         .encode(
             x=alt.X("season-year:O", title=None, axis=alt.Axis(labelAngle=-90)),
@@ -66,7 +66,7 @@ def card(*, site: str, tables: dict[str, pl.DataFrame]) -> alt.TopLevelMixin:
         "Unmetered PV capacity per season-year",
     )
     profile = sized(
-        alt.Chart(only("profile"))  # ty: ignore[unresolved-attribute]
+        alt.Chart(only("profile"))  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=1.2)
         .encode(
             x=alt.X("hour:Q", title="Local hour", axis=alt.Axis(values=[0, 6, 12, 18, 24])),
@@ -83,7 +83,7 @@ def card(*, site: str, tables: dict[str, pl.DataFrame]) -> alt.TopLevelMixin:
         "Daily profile by day type",
     )
     heating = sized(
-        alt.Chart(only("heating_curve"))  # ty: ignore[unresolved-attribute]
+        alt.Chart(only("heating_curve"))  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=1.2)
         .encode(
             x=alt.X("temperature (°C):Q", title="Steady temperature (°C)"),
@@ -93,7 +93,7 @@ def card(*, site: str, tables: dict[str, pl.DataFrame]) -> alt.TopLevelMixin:
         "Heating response, by hour band",
     )
     windows = sized(
-        alt.Chart(window_slopes)  # ty: ignore[unresolved-attribute]
+        alt.Chart(window_slopes)  # ty: ignore[missing-attribute]
         .mark_bar(color=ocf.DATA_BLUE)
         .encode(
             x=alt.X("window (hours):O", title="Smoothing window (hours)"),
@@ -102,7 +102,7 @@ def card(*, site: str, tables: dict[str, pl.DataFrame]) -> alt.TopLevelMixin:
         "Heating slope per smoothing window (thermal inertia)",
     )
     holiday = sized(
-        alt.Chart(holiday_means)  # ty: ignore[unresolved-attribute]
+        alt.Chart(holiday_means)  # ty: ignore[missing-attribute]
         .mark_bar(color=ocf.BRAND_ORANGE)
         .encode(
             y=alt.Y("period:N", sort=list(HOLIDAY_PERIODS), title=None),
@@ -111,7 +111,7 @@ def card(*, site: str, tables: dict[str, pl.DataFrame]) -> alt.TopLevelMixin:
         "Holiday periods",
     ).properties(height=PANEL_HEIGHT + 60)
     tent = sized(
-        alt.Chart(only("tent"))  # ty: ignore[unresolved-attribute]
+        alt.Chart(only("tent"))  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=1.2)
         .encode(
             x=alt.X("days from Christmas Day:Q", title="Days from 25 December"),
@@ -121,7 +121,7 @@ def card(*, site: str, tables: dict[str, pl.DataFrame]) -> alt.TopLevelMixin:
         "Christmas tent",
     )
     lighting = sized(
-        alt.Chart(only("lighting"))  # ty: ignore[unresolved-attribute]
+        alt.Chart(only("lighting"))  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=1.2)
         .encode(
             x=alt.X("hour:Q", title="Local hour", axis=alt.Axis(values=[0, 6, 12, 18, 24])),
@@ -138,7 +138,7 @@ def card(*, site: str, tables: dict[str, pl.DataFrame]) -> alt.TopLevelMixin:
         "Lighting: winter (blue) and summer (orange) day",
     )
     drift = sized(
-        alt.Chart(only("drift"))  # ty: ignore[unresolved-attribute]
+        alt.Chart(only("drift"))  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=1)
         .encode(
             x=alt.X("date:T", title=None, axis=alt.Axis(format="%Y", tickCount=3)),
@@ -151,7 +151,7 @@ def card(*, site: str, tables: dict[str, pl.DataFrame]) -> alt.TopLevelMixin:
         "Drift level, held (dashed) through the scored year",
     )
     steps = sized(
-        alt.Chart(only("steps"))  # ty: ignore[unresolved-attribute]
+        alt.Chart(only("steps"))  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=1)
         .encode(
             x=alt.X("date:T", title=None, axis=alt.Axis(format="%Y", tickCount=3)),
@@ -162,12 +162,12 @@ def card(*, site: str, tables: dict[str, pl.DataFrame]) -> alt.TopLevelMixin:
     )
     return (
         alt.vconcat(
-            alt.hconcat(capacity, profile, drift).resolve_scale(color="independent"),
-            alt.hconcat(heating, windows, steps).resolve_scale(color="independent"),
-            alt.hconcat(holiday, tent, lighting).resolve_scale(color="independent"),
+            alt.hconcat(capacity, profile, drift).resolve_scale(color="independent"),  # ty: ignore[invalid-argument-type]
+            alt.hconcat(heating, windows, steps).resolve_scale(color="independent"),  # ty: ignore[invalid-argument-type]
+            alt.hconcat(holiday, tent, lighting).resolve_scale(color="independent"),  # ty: ignore[invalid-argument-type]
         )
         .resolve_scale(color="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=charts._title(
                 text=f"Substation card: {site}",
                 subtitle=(
@@ -227,7 +227,7 @@ def comparison(*, tables: dict[str, pl.DataFrame]) -> alt.TopLevelMixin:
     table = pl.DataFrame(rows)
     order = list(dict.fromkeys(table["parameter"].to_list()))
     return (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=70, color=ocf.DATA_BLUE)
         .encode(
             y=alt.Y("site:N", sort=list(ORDER), title=None),

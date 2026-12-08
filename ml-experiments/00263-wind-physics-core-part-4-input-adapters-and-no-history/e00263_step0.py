@@ -25,7 +25,7 @@ import e00263_common as common
 import e00263_core as core_module
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 import xgboost as xgb
 
 N_ROUNDS = 500

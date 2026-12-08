@@ -14,7 +14,7 @@ only. The median across Primaries at each half-hour is removed (common-mode weat
 
 from dataclasses import dataclass
 
-import e00650_common as c650  # ty: ignore[unresolved-import]
+import e00650_common as c650  # ty: ignore[import-not-found]
 import e00663_common as c663
 import numpy as np
 
@@ -200,7 +200,7 @@ def rewire(*, nb_of: dict[int, list[int]], seed: int) -> dict[int, list[int]]:
     for a, b in best:
         out[a].append(b)
         out[b].append(a)
-    rewire.kept = best_kept  # ty: ignore[unresolved-attribute]
+    rewire.kept = best_kept  # ty: ignore[missing-attribute]
     return out
 
 

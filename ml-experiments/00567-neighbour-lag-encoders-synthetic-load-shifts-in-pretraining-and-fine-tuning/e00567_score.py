@@ -24,13 +24,13 @@ import math
 from pathlib import Path
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00404_report as report404  # ty: ignore[unresolved-import]
-import e00510_common as c  # ty: ignore[unresolved-import]
-import e00521_stats as s  # ty: ignore[unresolved-import]
-import e00560_data as d  # ty: ignore[unresolved-import]
-import e00567_world as w  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00404_report as report404  # ty: ignore[import-not-found]
+import e00510_common as c  # ty: ignore[import-not-found]
+import e00521_stats as s  # ty: ignore[import-not-found]
+import e00560_data as d  # ty: ignore[import-not-found]
+import e00567_world as w  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
@@ -103,8 +103,8 @@ class Events:
     """Labelled events by Primary: padded spans, whether the recipient is named, and per-row masks."""
 
     def __init__(self) -> None:
-        import e00400_blend as blend400  # ty: ignore[unresolved-import]
-        import e00402_counterfactual as cf  # ty: ignore[unresolved-import]
+        import e00400_blend as blend400  # ty: ignore[import-not-found]
+        import e00402_counterfactual as cf  # ty: ignore[import-not-found]
 
         names = c.sites()
         table = pl.read_csv(blend400.WORK / "label_table_corrected.csv")
@@ -393,7 +393,7 @@ def main() -> None:
         key = (arm, nra)
         if key not in cache:
             cache[key] = {m: scored(arm=arm, month=m, rows=month_rows_[m], nra=nra) for m in MONTHS}  # ty: ignore[invalid-assignment]
-        return cache[key]  # ty: ignore[invalid-return-type]
+        return cache[key]  # ty: ignore[invalid-explicit-return]
 
     names = list(dict.fromkeys([*arms, *[x for p in args.contrasts for x in p.split(":")[:2]]]))
     for sl, spec in slices.items():
@@ -478,7 +478,7 @@ def main() -> None:
 
 
 def _graph() -> dict[str, list[str]]:
-    import e00402_worlds as worlds402  # ty: ignore[unresolved-import]
+    import e00402_worlds as worlds402  # ty: ignore[import-not-found]
 
     return w.neighbour_graph(ctx=worlds402.load_context())
 

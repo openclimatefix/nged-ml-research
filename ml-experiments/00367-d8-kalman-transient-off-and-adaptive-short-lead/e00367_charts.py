@@ -38,15 +38,15 @@ def contrast_figure(*, scores: dict, band: str, name: str, title: str) -> None:
             legend=alt.Legend(orient="top", title=None, direction="vertical"),
         ),
     )
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(strokeDash=[4, 3]).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(strokeDash=[4, 3]).encode(x="x:Q")  # ty: ignore[missing-attribute]
     layers = [
-        base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule().encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "low:Q", title="Quantile score minus the stored stack's (points; below 0 is better)"
             ),
             x2="high:Q",
         ),
-        base.mark_point(filled=True, size=70).encode(x="value:Q"),  # ty: ignore[unresolved-attribute]
+        base.mark_point(filled=True, size=70).encode(x="value:Q"),  # ty: ignore[missing-attribute]
         zero,
     ]
     chart = alt.layer(*layers).properties(width=CONTENT_WIDTH_PX - 200, height=120, title=title)

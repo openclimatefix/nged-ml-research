@@ -68,15 +68,15 @@ _argv += ["--months", *MINE.months]
 _argv += ["--seeds", *map(str, MINE.seeds)]
 sys.argv = _argv
 
-import e00574_fit as e  # ty: ignore[unresolved-import]
-import e00578_common as k578  # ty: ignore[unresolved-import]
-import e00581_bank as bank  # ty: ignore[unresolved-import]
-import e00591_model as aux  # ty: ignore[unresolved-import]
-import e00598_signals as s598  # ty: ignore[unresolved-import]
-import e00613_nbmodel as mymodel  # ty: ignore[unresolved-import]
-import e00613_nbsignals as sig  # ty: ignore[unresolved-import]
+import e00574_fit as e  # ty: ignore[import-not-found]
+import e00578_common as k578  # ty: ignore[import-not-found]
+import e00581_bank as bank  # ty: ignore[import-not-found]
+import e00591_model as aux  # ty: ignore[import-not-found]
+import e00598_signals as s598  # ty: ignore[import-not-found]
+import e00613_nbmodel as mymodel  # ty: ignore[import-not-found]
+import e00613_nbsignals as sig  # ty: ignore[import-not-found]
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 import e00667_fold as fold
@@ -207,7 +207,7 @@ e.new_model = new_model
 
 def world() -> s598.Neighbours:
     """Return the Primaries' electrical neighbours and capacities (experiment 582's table)."""
-    import e00400_blend as b400  # ty: ignore[unresolved-import]
+    import e00400_blend as b400  # ty: ignore[import-not-found]
 
     sm = k578.sites()
     labels = sm["label"].to_list()
@@ -773,8 +773,8 @@ def run_fit(*, device: str = "cuda") -> None:
     print("CHECKS PASSED", {a: v for a, v in e.CHECK.items() if a != "months"})
 
 
-import e00650_bank as gen650  # ty: ignore[unresolved-import]
-import e00650_common as c650  # ty: ignore[unresolved-import]
+import e00650_bank as gen650  # ty: ignore[import-not-found]
+import e00650_common as c650  # ty: ignore[import-not-found]
 
 YEAR_END_IDX: Final = int(
     (datetime(2026, 11, 1, tzinfo=UTC) - k578.GRID_START).total_seconds() // 1800

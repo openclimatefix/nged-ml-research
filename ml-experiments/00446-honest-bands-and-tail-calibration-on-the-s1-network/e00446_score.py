@@ -58,11 +58,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final, cast
 
-import e00428_data as data  # ty: ignore[unresolved-import]
-import e00428_fit as fit  # ty: ignore[unresolved-import]
-import e00428_predict as pr  # ty: ignore[unresolved-import]
-import e00428_score as score428  # ty: ignore[unresolved-import]
-import e00446_run as run  # ty: ignore[unresolved-import]
+import e00428_data as data  # ty: ignore[import-not-found]
+import e00428_fit as fit  # ty: ignore[import-not-found]
+import e00428_predict as pr  # ty: ignore[import-not-found]
+import e00428_score as score428  # ty: ignore[import-not-found]
+import e00446_run as run  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.eval_protocol import metrics
@@ -376,7 +376,7 @@ _STEP_US: Final[int] = 1_800_000_000
 
 
 def _grid_start_us() -> int:
-    import e00422_prep as prep422  # ty: ignore[unresolved-import]
+    import e00422_prep as prep422  # ty: ignore[import-not-found]
 
     return int(prep422.GRID_START_US)
 

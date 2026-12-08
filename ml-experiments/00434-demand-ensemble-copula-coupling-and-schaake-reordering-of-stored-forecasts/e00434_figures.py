@@ -17,9 +17,9 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00434_report as rep  # ty: ignore[unresolved-import]
-import e00434_score as sc  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00434_report as rep  # ty: ignore[import-not-found]
+import e00434_score as sc  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from plotting import ocf_theme as theme
@@ -65,7 +65,7 @@ def figure_contrasts() -> None:
                         "hi": hi * 100,
                     }
                 )
-    data = pl.DataFrame(rows).to_pandas()  # ty: ignore[unresolved-attribute]
+    data = pl.DataFrame(rows).to_pandas()  # ty: ignore[missing-attribute]
     order = [f"{b}, {w}" for b in BLOCK_NAMES.values() for w in WINDOW_NAMES.values()]
     base = alt.Chart(data).encode(
         y=alt.Y("row:N", sort=order, title=None, axis=alt.Axis(labelLimit=260)),
@@ -76,22 +76,22 @@ def figure_contrasts() -> None:
             legend=alt.Legend(orient="top", title=None, columns=4),
         ),
     )
-    bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "lo:Q",
             title="Variogram score relative to independent draws (%); lower is more coherent",
         ),
         x2="hi:Q",
     )
-    points = base.mark_point(filled=True, size=50).encode(x="change:Q")  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=50).encode(x="change:Q")  # ty: ignore[missing-attribute]
     margin = (
-        alt.Chart(pl.DataFrame({"x": [-5.0, 5.0]}).to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [-5.0, 5.0]}).to_pandas())  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 3], color="#8A8A8A")
         .encode(x="x:Q")
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas()).mark_rule(color="#1A1A1A").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
-    )  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas()).mark_rule(color="#1A1A1A").encode(x="x:Q")  # ty: ignore[missing-attribute]
+    )  # ty: ignore[missing-attribute]
     chart = (zero + margin + bars + points).properties(
         width=WIDTH, height=300,
         title=alt.TitleParams(["Ordering by temperature: less coherent across Primaries,", "more coherent across leads. Points: mean over 12 folds.", "Lines: 98.75% month-block intervals. Dashed: the 5% margin."], anchor="start"),
@@ -147,7 +147,7 @@ def figure_examples_and_paths() -> None:
         day = (np.arange(1, sc.N_STEPS + 1) * 0.5) / 24.0
         frame = pl.DataFrame(
             {"day": day, "actual": actual, **{c: q[:, i] for i, c in enumerate(sc.LEVELS)}}
-        ).to_pandas()  # ty: ignore[unresolved-attribute]
+        ).to_pandas()  # ty: ignore[missing-attribute]
         for horizon, window in (("day-ahead", (1.0, 2.0)), ("14 days", (0.0, 14.0))):
             sub = frame[(frame["day"] >= window[0]) & (frame["day"] <= window[1])]
             x = alt.X(
@@ -156,15 +156,15 @@ def figure_examples_and_paths() -> None:
                 scale=alt.Scale(domain=list(window), nice=False),
             )
             base = alt.Chart(sub).encode(x=x)
-            wide = base.mark_area(opacity=0.2, color=theme.BRAND_ORANGE).encode(  # ty: ignore[unresolved-attribute]
+            wide = base.mark_area(opacity=0.2, color=theme.BRAND_ORANGE).encode(  # ty: ignore[missing-attribute]
                 y=alt.Y("q05:Q", title="Demand (% of capacity)", scale=alt.Scale(zero=False)),
                 y2="q95:Q",
             )
-            narrow = base.mark_area(opacity=0.35, color=theme.BRAND_ORANGE).encode(  # ty: ignore[unresolved-attribute]
+            narrow = base.mark_area(opacity=0.35, color=theme.BRAND_ORANGE).encode(  # ty: ignore[missing-attribute]
                 y="q25:Q", y2="q75:Q"
             )
-            median = base.mark_line(color=theme.BRAND_ORANGE, strokeWidth=2).encode(y="q50:Q")  # ty: ignore[unresolved-attribute]
-            obs = base.mark_line(color="black", strokeWidth=1.5).encode(y="actual:Q")  # ty: ignore[unresolved-attribute]
+            median = base.mark_line(color=theme.BRAND_ORANGE, strokeWidth=2).encode(y="q50:Q")  # ty: ignore[missing-attribute]
+            obs = base.mark_line(color="black", strokeWidth=1.5).encode(y="actual:Q")  # ty: ignore[missing-attribute]
             chart = (wide + narrow + median + obs).properties(
                 width=WIDTH, height=200,
                 title=alt.TitleParams([f"{EXAMPLE_PRIMARY} {horizon} forecast made in {season} (arm A of experiment 425, widened 1.15).", "Orange line: median. Bands: 50% and 90%. Black line: what happened."], anchor="start"),
@@ -173,7 +173,7 @@ def figure_examples_and_paths() -> None:
         if season != "winter":
             continue
         panels = []
-        obs_frame = pl.DataFrame({"day": day[::2], "demand": actual[::2]}).to_pandas()  # ty: ignore[unresolved-attribute]
+        obs_frame = pl.DataFrame({"day": day[::2], "demand": actual[::2]}).to_pandas()  # ty: ignore[missing-attribute]
         for name, path in paths.items():
             rows = []
             for j in range(12):
@@ -181,14 +181,14 @@ def figure_examples_and_paths() -> None:
                     {"day": d, "demand": v, "path": j}
                     for d, v in zip(day[::2], path[j, ::2], strict=True)
                 ]
-            data = pl.DataFrame(rows).to_pandas()  # ty: ignore[unresolved-attribute]
-            lines = alt.Chart(data).mark_line(opacity=0.45, strokeWidth=0.8, color=theme.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+            data = pl.DataFrame(rows).to_pandas()  # ty: ignore[missing-attribute]
+            lines = alt.Chart(data).mark_line(opacity=0.45, strokeWidth=0.8, color=theme.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
                 x=alt.X("day:Q", title="Days after the forecast was made", scale=alt.Scale(domain=[0, 14], nice=False)),
                 y=alt.Y("demand:Q", title="Demand (% of capacity)", scale=alt.Scale(zero=False)),
                 detail="path:N",
             )  # fmt: skip
             truth = (
-                alt.Chart(obs_frame)  # ty: ignore[unresolved-attribute]
+                alt.Chart(obs_frame)  # ty: ignore[missing-attribute]
                 .mark_line(color="black", strokeWidth=1.5)
                 .encode(x="day:Q", y="demand:Q")
             )

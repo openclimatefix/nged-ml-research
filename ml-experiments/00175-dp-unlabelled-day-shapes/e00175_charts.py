@@ -80,10 +80,10 @@ def class_shares_chart() -> alt.TopLevelMixin:
             legend=alt.Legend(orient="top", title=None),
         ),
     )
-    bars = base.mark_bar(size=14).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_bar(size=14).encode(  # ty: ignore[missing-attribute]
         x=alt.X("share:Q", title="Share of the days", axis=alt.Axis(format="%"))
     )
-    rule = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    rule = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         x="low:Q", x2="high:Q", color=alt.value("#111111")
     )
     return (bars + rule).properties(
@@ -131,7 +131,7 @@ def neighbour_chart() -> alt.TopLevelMixin:
     base = alt.Chart(data).encode(
         y=alt.Y("row:N", sort=order, title=None, axis=alt.Axis(labelLimit=300))
     )
-    dots = base.mark_point(filled=True, size=90, color=ocf.BRAND_ORANGE).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=90, color=ocf.BRAND_ORANGE).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "share:Q",
             title="Share of block days",
@@ -139,9 +139,9 @@ def neighbour_chart() -> alt.TopLevelMixin:
             scale=alt.Scale(domain=[0, 1]),
         )
     )
-    rule = base.mark_rule(strokeWidth=2, color="#111111").encode(x="low:Q", x2="high:Q")  # ty: ignore[unresolved-attribute]
+    rule = base.mark_rule(strokeWidth=2, color="#111111").encode(x="low:Q", x2="high:Q")  # ty: ignore[missing-attribute]
     third = (
-        alt.Chart(pl.DataFrame({"x": [1 / 3]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [1 / 3]}))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 4], color=GREY)
         .encode(x="x:Q")
     )
@@ -194,11 +194,11 @@ def one_panel(*, ctx: run.Context, row: dict) -> alt.TopLevelMixin:
     )
     color = alt.Color("who:N", scale=colours, legend=alt.Legend(orient="top", title=None))
     layers = [
-        alt.Chart(others)  # ty: ignore[unresolved-attribute]
+        alt.Chart(others)  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=0.7, opacity=0.8)
         .encode(x=x, y=alt.Y("mw:Q", title=None), detail="neighbour:N", color=color),
-        alt.Chart(own).mark_line(strokeWidth=1.2).encode(x=x, y="mw:Q", color=color),  # ty: ignore[unresolved-attribute]
-        alt.Chart(pl.DataFrame({"hour": [0.0, 24.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(own).mark_line(strokeWidth=1.2).encode(x=x, y="mw:Q", color=color),  # ty: ignore[missing-attribute]
+        alt.Chart(pl.DataFrame({"hour": [0.0, 24.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="#CCCCCC")
         .encode(x="hour:Q"),
     ]
@@ -210,7 +210,7 @@ def one_panel(*, ctx: run.Context, row: dict) -> alt.TopLevelMixin:
     ]
     if ticks:
         layers.append(
-            alt.Chart(pl.DataFrame({"hour": ticks}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"hour": ticks}))  # ty: ignore[missing-attribute]
             .mark_tick(color=ocf.BRAND_ORANGE, size=8, orient="vertical", thickness=1)
             .encode(x="hour:Q", y=alt.value(92))
         )
@@ -222,13 +222,13 @@ def one_panel(*, ctx: run.Context, row: dict) -> alt.TopLevelMixin:
                 onsets.append((p - start) / 2.0)
     if onsets:
         layers.append(
-            alt.Chart(pl.DataFrame({"hour": onsets}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"hour": onsets}))  # ty: ignore[missing-attribute]
             .mark_rule(color=ocf.DATA_PURPLE, strokeWidth=2)
             .encode(x="hour:Q")
         )
     if row.get("edge_position") is not None:
         layers.append(
-            alt.Chart(pl.DataFrame({"hour": [(row["edge_position"] - start) / 2.0]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"hour": [(row["edge_position"] - start) / 2.0]}))  # ty: ignore[missing-attribute]
             .mark_rule(color="#111111", strokeDash=[3, 3])
             .encode(x="hour:Q")
         )
@@ -248,7 +248,7 @@ def day_panels(
         for row in table.filter(pl.col("site").is_in(list(sites))).iter_rows(named=True)
     ]
     return (
-        alt.concat(*panels, columns=2)  # ty: ignore[invalid-argument-type]
+        alt.concat(*panels, columns=2)  # ty: ignore[invalid-argument-type, missing-attribute]
         .resolve_scale(y="independent", color="shared")
         .properties(
             title=alt.TitleParams(

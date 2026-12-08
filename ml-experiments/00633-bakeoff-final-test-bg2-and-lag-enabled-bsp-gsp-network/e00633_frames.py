@@ -15,8 +15,8 @@ import time
 from concurrent.futures import ProcessPoolExecutor
 from datetime import datetime
 
-import e00048_build_frames as bf  # ty: ignore[unresolved-import]
-import e00087_common as common  # ty: ignore[unresolved-import]
+import e00048_build_frames as bf  # ty: ignore[import-not-found]
+import e00087_common as common  # ty: ignore[import-not-found]
 import e00633_common as k
 import polars as pl
 

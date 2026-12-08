@@ -18,9 +18,9 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00404_report as report  # ty: ignore[unresolved-import]
-import e00495_fit as fit495  # ty: ignore[unresolved-import]
-import e00495_score as score495  # ty: ignore[unresolved-import]
+import e00404_report as report  # ty: ignore[import-not-found]
+import e00495_fit as fit495  # ty: ignore[import-not-found]
+import e00495_score as score495  # ty: ignore[import-not-found]
 import polars as pl
 from plotting import ocf_theme as theme  # noqa: F401
 
@@ -57,14 +57,14 @@ def figure_contrasts() -> None:
     )
     chart = (
         (
-            base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+            base.mark_rule().encode(  # ty: ignore[missing-attribute]
                 x=alt.X(
                     "low:Q", title="Arm minus reference (points of capacity; negative is better)"
                 ),
                 x2="high:Q",
             )
-            + base.mark_point(filled=True, size=70).encode(x="minus_ref:Q")  # ty: ignore[unresolved-attribute]
-            + alt.Chart(pl.DataFrame({"z": [0.0]}))  # ty: ignore[unresolved-attribute]
+            + base.mark_point(filled=True, size=70).encode(x="minus_ref:Q")  # ty: ignore[missing-attribute]
+            + alt.Chart(pl.DataFrame({"z": [0.0]}))  # ty: ignore[missing-attribute]
             .mark_rule(color="#888", strokeDash=[4, 3])
             .encode(x="z:Q")
         )
@@ -103,7 +103,7 @@ def figure_sweep() -> None:
     )
     order = ["A0-inj", *ARMS]
     chart = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             x=alt.X(
@@ -173,12 +173,12 @@ def figure_examples(*, best: str) -> None:
                 legend=alt.Legend(orient="top", title=None),
             ),
         )
-        band = line.mark_area(opacity=0.12).encode(  # ty: ignore[unresolved-attribute]
+        band = line.mark_area(opacity=0.12).encode(  # ty: ignore[missing-attribute]
             y=alt.Y("q05:Q", title="Power (% of capacity)"), y2="q95:Q"
         )
-        median = line.mark_line().encode(y="q50:Q")  # ty: ignore[unresolved-attribute]
+        median = line.mark_line().encode(y="q50:Q")  # ty: ignore[missing-attribute]
         actual = (
-            alt.Chart(part)  # ty: ignore[unresolved-attribute]
+            alt.Chart(part)  # ty: ignore[missing-attribute]
             .mark_line(color="black", strokeDash=[2, 2])
             .encode(x="days:Q", y="actual:Q", detail="arm:N")
         )
@@ -237,17 +237,17 @@ def figure_events(*, best: str) -> None:
                         ),
                     )
                     shade = (
-                        alt.Chart(span)  # ty: ignore[unresolved-attribute]
+                        alt.Chart(span)  # ty: ignore[missing-attribute]
                         .mark_rect(color="#FC9700", opacity=0.15)
                         .encode(x="start:Q", x2="end:Q")
                     )
                     panel = (
                         shade
-                        + line.mark_area(opacity=0.1).encode(  # ty: ignore[unresolved-attribute]
+                        + line.mark_area(opacity=0.1).encode(  # ty: ignore[missing-attribute]
                             y=alt.Y("q05:Q", title="% of capacity"), y2="q95:Q"
                         )
-                        + line.mark_line().encode(y="q50:Q")  # ty: ignore[unresolved-attribute]
-                        + alt.Chart(data)  # ty: ignore[unresolved-attribute]
+                        + line.mark_line().encode(y="q50:Q")  # ty: ignore[missing-attribute]
+                        + alt.Chart(data)  # ty: ignore[missing-attribute]
                         .mark_line(color="black", strokeDash=[2, 2])
                         .encode(x="days:Q", y="actual:Q", detail="arm:N")
                     ).properties(
@@ -292,7 +292,7 @@ def figure_hard_set() -> None:
     chart = (
         alt.Chart(data)
         .mark_bar()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("lead:N", sort=["0-24", "24-48", "48-120", "120+"], title="Lead (hours)"),
             y=alt.Y("share:Q", title="Share of rows that are hard", axis=alt.Axis(format="%")),
             color=alt.Color("depth:N", title=None, scale=alt.Scale(range=COLOURS)),
@@ -328,11 +328,11 @@ def figure_tradeoff() -> None:
         y=alt.Y("cost:Q", title="Score minus A0-inj, rows with no labelled event (points)"),
     )
     chart = (
-        base.mark_line(color="#888888").encode(order="follow:Q")  # ty: ignore[unresolved-attribute]
-        + base.mark_point(size=90, filled=True).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_line(color="#888888").encode(order="follow:Q")  # ty: ignore[missing-attribute]
+        + base.mark_point(size=90, filled=True).encode(  # ty: ignore[missing-attribute]
             color=alt.Color("arm:N", scale=alt.Scale(range=COLOURS), title=None)
         )
-        + base.mark_text(dx=14, align="left").encode(text="arm:N")  # ty: ignore[unresolved-attribute]
+        + base.mark_text(dx=14, align="left").encode(text="arm:N")  # ty: ignore[missing-attribute]
     ).properties(
         width=WIDTH,
         height=260,

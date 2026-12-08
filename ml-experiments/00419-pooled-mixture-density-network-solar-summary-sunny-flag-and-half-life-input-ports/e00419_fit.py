@@ -36,14 +36,14 @@ from datetime import datetime
 from pathlib import Path
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00087_regimes as regimes  # ty: ignore[unresolved-import]
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00407_fit as f407  # ty: ignore[unresolved-import]
-import e00419_features as feats  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00087_regimes as regimes  # ty: ignore[import-not-found]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00407_fit as f407  # ty: ignore[import-not-found]
+import e00419_features as feats  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 OUT_DIR: Final[Path] = (
@@ -218,7 +218,7 @@ def run_inputs(
     As `e00397_prep.run_inputs` (summary scheme), with the added columns computed from this run's
     own summary rows and appended before standardising.
     """
-    import e00087_fit_demand as fd  # ty: ignore[unresolved-import]
+    import e00087_fit_demand as fd  # ty: ignore[import-not-found]
 
     _series, arrays = fd._series_and_arrays()
     run = origin - common.PUBLICATION_DELAY

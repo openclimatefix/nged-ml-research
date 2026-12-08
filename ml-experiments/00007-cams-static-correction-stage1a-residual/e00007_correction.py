@@ -277,7 +277,7 @@ def main() -> None:
     chart = (
         alt.Chart(long.with_columns(share=pl.col("share") * 100.0))
         .mark_circle(size=70, opacity=0.9)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("site:N", sort=order, title=None),
             x=alt.X(
                 "share:Q", title="Share of the next year's daylight squared residual removed (%)"

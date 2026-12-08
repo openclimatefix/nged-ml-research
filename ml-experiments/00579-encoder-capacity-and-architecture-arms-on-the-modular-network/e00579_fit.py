@@ -21,25 +21,25 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00397_models as base  # ty: ignore[unresolved-import]
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00428_data as data  # ty: ignore[unresolved-import]
-import e00448_run as r448  # ty: ignore[unresolved-import]
-import e00510_common as c  # ty: ignore[unresolved-import]
-import e00511_common as k  # ty: ignore[unresolved-import]
-import e00511_fit as f  # ty: ignore[unresolved-import]
-import e00558_lags as lags  # ty: ignore[unresolved-import]
-import e00559_extra as extra  # ty: ignore[unresolved-import]
-import e00559_model as m  # ty: ignore[unresolved-import]
-import e00560_data as d560  # ty: ignore[unresolved-import]
-import e00572_lags as lg  # ty: ignore[unresolved-import]
-import e00579_arms as arms_mod  # ty: ignore[unresolved-import]
-import e00579_columns as xcols  # ty: ignore[unresolved-import]
-import e00579_model as mod  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00397_models as base  # ty: ignore[import-not-found]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00428_data as data  # ty: ignore[import-not-found]
+import e00448_run as r448  # ty: ignore[import-not-found]
+import e00510_common as c  # ty: ignore[import-not-found]
+import e00511_common as k  # ty: ignore[import-not-found]
+import e00511_fit as f  # ty: ignore[import-not-found]
+import e00558_lags as lags  # ty: ignore[import-not-found]
+import e00559_extra as extra  # ty: ignore[import-not-found]
+import e00559_model as m  # ty: ignore[import-not-found]
+import e00560_data as d560  # ty: ignore[import-not-found]
+import e00572_lags as lg  # ty: ignore[import-not-found]
+import e00579_arms as arms_mod  # ty: ignore[import-not-found]
+import e00579_columns as xcols  # ty: ignore[import-not-found]
+import e00579_model as mod  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 NAME = "00579-encoder-capacity-and-architecture-arms-on-the-modular-network"
@@ -155,11 +155,11 @@ def fresh_mixer(*, model: torch.nn.Module) -> None:
     with torch.random.fork_rng(devices=[]):
         torch.manual_seed(FRESH_SEED)
         fresh = mod.Mixer(
-            n_in=model.mixer_ft.n_in,  # ty: ignore[unresolved-attribute, invalid-argument-type]
+            n_in=model.mixer_ft.n_in,  # ty: ignore[missing-attribute, invalid-argument-type, missing-union-attribute]
             cfg=CFG,
-            n_primaries=model.embedding.num_embeddings,  # ty: ignore[unresolved-attribute, invalid-argument-type]
+            n_primaries=model.embedding.num_embeddings,  # ty: ignore[missing-attribute, invalid-argument-type, missing-union-attribute]
         )
-    model.mixer_ft.load_state_dict(fresh.state_dict())  # ty: ignore[unresolved-attribute]
+    model.mixer_ft.load_state_dict(fresh.state_dict())  # ty: ignore[missing-attribute, missing-union-attribute]
 
 
 def load_pretrained_fresh(*, model: torch.nn.Module, path: Path) -> None:
@@ -193,12 +193,12 @@ def train(  # noqa: PLR0912
     if len(val_idx) > c.VALIDATION_ROWS:
         pick = torch.randperm(len(val_idx), generator=generator)[: c.VALIDATION_ROWS]
         val_idx = val_idx[pick.to(device)]
-    encoder_ids = {id(q) for part in (model.weather, model.datetime) for q in part.parameters()}  # ty: ignore[unresolved-attribute]
+    encoder_ids = {id(q) for part in (model.weather, model.datetime) for q in part.parameters()}  # ty: ignore[missing-attribute, missing-union-attribute]
     if frozen:
         for part in (model.weather, model.datetime):
-            for q in part.parameters():  # ty: ignore[unresolved-attribute]
+            for q in part.parameters():  # ty: ignore[missing-attribute, missing-union-attribute]
                 q.requires_grad_(False)
-    fresh = list(model.mixer_ft.parameters()) if fresh_lr is not None else []  # ty: ignore[unresolved-attribute]
+    fresh = list(model.mixer_ft.parameters()) if fresh_lr is not None else []  # ty: ignore[missing-attribute, missing-union-attribute]
     fresh_ids = {id(q) for q in fresh}
     normal = [
         q
@@ -209,7 +209,7 @@ def train(  # noqa: PLR0912
     ]
     groups = [{"params": normal, "lr": lr}]
     if enc_scale is not None:
-        enc = [q for part in (model.weather, model.datetime) for q in part.parameters()]  # ty: ignore[unresolved-attribute]
+        enc = [q for part in (model.weather, model.datetime) for q in part.parameters()]  # ty: ignore[missing-attribute, missing-union-attribute]
         groups.append({"params": enc, "lr": lr * enc_scale})
     if fresh:
         groups.append({"params": fresh, "lr": fresh_lr})
@@ -221,8 +221,8 @@ def train(  # noqa: PLR0912
     for epoch in range(max_epochs):
         model.train()
         if frozen:
-            model.weather.eval()  # ty: ignore[unresolved-attribute]
-            model.datetime.eval()  # ty: ignore[unresolved-attribute]
+            model.weather.eval()  # ty: ignore[missing-attribute, missing-union-attribute]
+            model.datetime.eval()  # ty: ignore[missing-attribute, missing-union-attribute]
         order = train_idx[torch.randperm(len(train_idx), device=device)]
         order = order[: int(c.ROW_FRACTION * len(order))]
         for start in range(0, len(order), c.BATCH):
@@ -230,7 +230,7 @@ def train(  # noqa: PLR0912
             nll = row_nll(out=model(x[b], p[b]), z=z[b], p=p[b])
             loss = (w[b] * nll).sum() / w[b].sum()
             if hasattr(model, "penalty"):
-                loss = loss + model.penalty()  # ty: ignore[call-non-callable]
+                loss = loss + model.penalty()  # ty: ignore[not-callable]
             if anchors is not None:
                 loss = loss + lam * sum(
                     ((q - anchors[a]) ** 2).sum()
@@ -511,7 +511,7 @@ def build_test(*, month, standardiser):
     print(month, "test checks passed |", CHECK["months"][month]["weather_example"], flush=True)
     tau = None
     if SPEC.columns:
-        tau = WT.rows(  # ty: ignore[unresolved-attribute]
+        tau = WT.rows(  # ty: ignore[missing-attribute, missing-union-attribute]
             kind="ens", primary=test.primary, origin_idx=test.origin_idx, valid_idx=test.target_idx, null=False,
         )  # fmt: skip
     if SPEC.lags == "none":
@@ -610,7 +610,7 @@ def pretrain_wt(*, device: str) -> None:
         for a in range(0, len(pre.x), 1_000_000):
             x_gpu[a : a + 1_000_000, :37] = torch.from_numpy(pre.x[a : a + 1_000_000]).to(device)
         if SPEC.columns:
-            tau = WT.rows(  # ty: ignore[unresolved-attribute]
+            tau = WT.rows(  # ty: ignore[missing-attribute, missing-union-attribute]
                 kind="era5", primary=pre.primary, origin_idx=pre.origin_idx, valid_idx=pre.target_idx, null=False,
             )  # fmt: skip
             x_gpu[:, N_LAG_INPUTS] = torch.from_numpy(tau[:, 0]).to(device)

@@ -95,7 +95,7 @@ def _first_event(
 
 def _write(*, figure: object, path: Path) -> None:
     """Write a figure as SVG and PNG."""
-    spec = figure.to_dict()  # ty: ignore[unresolved-attribute]
+    spec = figure.to_dict()  # ty: ignore[missing-attribute]
     path.parent.mkdir(parents=True, exist_ok=True)
     path.with_suffix(".svg").write_text(vlc.vegalite_to_svg(spec))
     path.with_suffix(".png").write_bytes(vlc.vegalite_to_png(spec, scale=1.5))

@@ -13,9 +13,9 @@ import argparse
 from pathlib import Path
 from typing import Final
 
-import e00454_score as score454  # ty: ignore[unresolved-import]
-import e00470_build as build470  # ty: ignore[unresolved-import]
-import e00470_score as score470  # ty: ignore[unresolved-import]
+import e00454_score as score454  # ty: ignore[import-not-found]
+import e00470_build as build470  # ty: ignore[import-not-found]
+import e00470_score as score470  # ty: ignore[import-not-found]
 import e00511_common as k
 import e00511_score as score
 import numpy as np

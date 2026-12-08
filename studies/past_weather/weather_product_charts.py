@@ -322,7 +322,7 @@ def _models_work_panel(
     return (
         alt.Chart(rows)
         .mark_line(strokeWidth=1.3, clip=True, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "day_of_week:Q",
                 title="Day of the week" if show_x_title else None,
@@ -456,7 +456,7 @@ def _models_work_error_chart(
     panel = (
         alt.Chart(per_site)
         .mark_point(filled=True, size=70, opacity=0.85, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y(
                 "name:N",
                 sort=[names[product] for product in order],
@@ -1317,10 +1317,10 @@ def _implied_capacity_chart(*, report_text: str) -> alt.VConcatChart:
     for product in NAMES:
         data = rows.filter(pl.col("product") == product).sort("month")
         base = alt.Chart(data)
-        line = base.mark_line(strokeWidth=2).encode(x=x, y=y, color=colour)  # ty: ignore[unresolved-attribute]
-        points = base.mark_point(filled=True, size=40, opacity=1).encode(x=x, y=y, color=colour)  # ty: ignore[unresolved-attribute]
+        line = base.mark_line(strokeWidth=2).encode(x=x, y=y, color=colour)  # ty: ignore[missing-attribute]
+        points = base.mark_point(filled=True, size=40, opacity=1).encode(x=x, y=y, color=colour)  # ty: ignore[missing-attribute]
         zero = (
-            alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(color=ocf.BLACK_1).encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(color=ocf.BLACK_1).encode(y="y:Q")  # ty: ignore[missing-attribute]
         )
         panels.append(
             alt.layer(zero, line, points).properties(

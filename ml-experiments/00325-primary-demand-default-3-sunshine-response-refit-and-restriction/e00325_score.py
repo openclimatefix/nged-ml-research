@@ -15,11 +15,11 @@ April-to-June subsets resample ISO weeks.
 
 import json
 
-import e00317_score as s317  # ty: ignore[unresolved-import]
-import e00319_score as s319  # ty: ignore[unresolved-import]
-import e00320_common as c320  # ty: ignore[unresolved-import]
-import e00322_score as s322  # ty: ignore[unresolved-import]
-import e00323_common as common323  # ty: ignore[unresolved-import]
+import e00317_score as s317  # ty: ignore[import-not-found]
+import e00319_score as s319  # ty: ignore[import-not-found]
+import e00320_common as c320  # ty: ignore[import-not-found]
+import e00322_score as s322  # ty: ignore[import-not-found]
+import e00323_common as common323  # ty: ignore[import-not-found]
 import e00325_common as common
 import numpy as np
 import polars as pl
@@ -81,7 +81,7 @@ def sunny_proxy_history() -> pl.DataFrame:
     The sunny flag is experiment 178's: the unit PV shape on the analysis proxy at or above the
     Primary's tercile edge (the smallest unit shape among its sunny scored-year half-hours).
     """
-    import e00184_common as c184  # ty: ignore[unresolved-import]
+    import e00184_common as c184  # ty: ignore[import-not-found]
 
     cache = c184.load_cache()
     edges = (

@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 import altair as alt
-import e00645_score as s645  # ty: ignore[unresolved-import]
+import e00645_score as s645  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from plotting import ocf_theme as theme
@@ -73,7 +73,7 @@ def headline(df: pl.DataFrame, out: Path) -> None:
     colours = {"As fitted": theme.DATA_BLUE, "Equal width scaling": theme.BRAND_ORANGE}
     panels = []
     for net in NETS:
-        base = alt.Chart(d.filter(pl.col("network") == net)).encode(  # ty: ignore[unresolved-attribute]
+        base = alt.Chart(d.filter(pl.col("network") == net)).encode(  # ty: ignore[missing-attribute]
             y=alt.Y("arm:N", sort=list(ARMS), title=None),
             yOffset=alt.YOffset("width:N", sort=list(colours)),
             color=alt.Color(
@@ -85,24 +85,24 @@ def headline(df: pl.DataFrame, out: Path) -> None:
         zero = (
             alt.Chart(pl.DataFrame({"x": [0.0]}))
             .mark_rule(color="#555", strokeDash=[4, 3])
-            .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x="x:Q")  # ty: ignore[missing-attribute]
         )
         bar = (
             alt.Chart(pl.DataFrame({"x": [0.06]}))
             .mark_rule(color="#888", strokeDash=[2, 3])
-            .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x="x:Q")  # ty: ignore[missing-attribute]
         )
         panels.append(
             (
-                base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+                base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
                     x=alt.X(
                         "lo:Q",
                         axis=alt.Axis(format=".2f", tickCount=6),
                         title="Arm's CRPS minus the stored forecast's CRPS (points of capacity; below 0 is better)",
                     ),
                     x2="hi:Q",
-                )  # ty: ignore[unresolved-attribute]
-                + base.mark_point(filled=True, size=55).encode(x="diff:Q")  # ty: ignore[unresolved-attribute]
+                )  # ty: ignore[missing-attribute]
+                + base.mark_point(filled=True, size=55).encode(x="diff:Q")  # ty: ignore[missing-attribute]
                 + zero
                 + bar
             ).properties(
@@ -132,7 +132,7 @@ def by_band(df: pl.DataFrame, out: Path) -> None:
     colours = {"B, run spread": theme.DATA_GREEN, "C, run spread": theme.DATA_PURPLE}
     panels = []
     for net in NETS:
-        base = alt.Chart(d.filter(pl.col("network") == net)).encode(  # ty: ignore[unresolved-attribute]
+        base = alt.Chart(d.filter(pl.col("network") == net)).encode(  # ty: ignore[missing-attribute]
             y=alt.Y("band:N", sort=list(BANDS), title=None),
             yOffset=alt.YOffset("arm:N", sort=list(colours)),
             color=alt.Color(
@@ -144,19 +144,19 @@ def by_band(df: pl.DataFrame, out: Path) -> None:
         zero = (
             alt.Chart(pl.DataFrame({"x": [0.0]}))
             .mark_rule(color="#555", strokeDash=[4, 3])
-            .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x="x:Q")  # ty: ignore[missing-attribute]
         )
         panels.append(
             (
-                base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+                base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
                     x=alt.X(
                         "lo:Q",
                         axis=alt.Axis(format=".2f", tickCount=6),
                         title="Arm's CRPS minus the stored forecast's CRPS (points of capacity; below 0 is better)",
                     ),
                     x2="hi:Q",
-                )  # ty: ignore[unresolved-attribute]
-                + base.mark_point(filled=True, size=55).encode(x="diff:Q")  # ty: ignore[unresolved-attribute]
+                )  # ty: ignore[missing-attribute]
+                + base.mark_point(filled=True, size=55).encode(x="diff:Q")  # ty: ignore[missing-attribute]
                 + zero
             ).properties(
                 width=520, height=170, title=alt.TitleParams(net, anchor="start", fontSize=11)

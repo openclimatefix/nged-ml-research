@@ -51,15 +51,15 @@ def forest() -> None:
         )
     )
     layer = (
-        base.mark_rule(color=ocf.DATA_BLUE, strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule(color=ocf.DATA_BLUE, strokeWidth=2).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "lo:Q",
                 title="Mean absolute error minus the reference's (% of the reference; below 0 is better)",
             ),
             x2="hi:Q",
         )
-        + base.mark_point(color=ocf.DATA_BLUE, filled=True, size=90).encode(x="diff:Q")  # ty: ignore[unresolved-attribute]
-        + alt.Chart(pl.DataFrame({"x": [0.0], "t": ["same as reference"]}))  # ty: ignore[unresolved-attribute]
+        + base.mark_point(color=ocf.DATA_BLUE, filled=True, size=90).encode(x="diff:Q")  # ty: ignore[missing-attribute]
+        + alt.Chart(pl.DataFrame({"x": [0.0], "t": ["same as reference"]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=ocf.BRAND_ORANGE, strokeDash=[4, 3])
         .encode(x="x:Q")
     )

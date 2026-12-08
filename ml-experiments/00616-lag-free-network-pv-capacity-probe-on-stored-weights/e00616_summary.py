@@ -8,7 +8,7 @@ Reads `draws_<fold>.parquet` (from `e00616_analyse.py`) and the probe tables and
 import json
 from datetime import date
 
-import e00397_prep as prep  # ty: ignore[unresolved-import]
+import e00397_prep as prep  # ty: ignore[import-not-found]
 import e00616_analyse as an
 import e00616_regress as reg
 import numpy as np

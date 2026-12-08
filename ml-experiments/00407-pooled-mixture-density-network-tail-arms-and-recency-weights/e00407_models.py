@@ -10,10 +10,10 @@ Three ways to turn a network's raw outputs into 11 quantiles of the standardised
 
 from typing import Final
 
-import e00397_models as models  # ty: ignore[unresolved-import]
+import e00397_models as models  # ty: ignore[import-not-found]
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
 LEVELS: Final[tuple[float, ...]] = models.LEVELS
 FAMILIES: Final[tuple[str, ...]] = ("gauss", "split", "quantile")

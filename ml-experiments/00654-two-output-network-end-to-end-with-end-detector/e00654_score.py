@@ -24,13 +24,13 @@ Usage: python e00654_score.py [--arms J1 J2 C0 ...] [--months ...]
 
 import argparse
 
-import e00650_common as c650  # ty: ignore[unresolved-import]
-import e00650_fit as f650  # ty: ignore[unresolved-import]
-import e00650_score as s650  # ty: ignore[unresolved-import]
-import e00652_common as c652  # ty: ignore[unresolved-import]
-import e00652_fit as f652  # ty: ignore[unresolved-import]
-import e00652_score as sc652  # ty: ignore[unresolved-import]
-import e00654_common as c654  # ty: ignore[unresolved-import]
+import e00650_common as c650  # ty: ignore[import-not-found]
+import e00650_fit as f650  # ty: ignore[import-not-found]
+import e00650_score as s650  # ty: ignore[import-not-found]
+import e00652_common as c652  # ty: ignore[import-not-found]
+import e00652_fit as f652  # ty: ignore[import-not-found]
+import e00652_score as sc652  # ty: ignore[import-not-found]
+import e00654_common as c654  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

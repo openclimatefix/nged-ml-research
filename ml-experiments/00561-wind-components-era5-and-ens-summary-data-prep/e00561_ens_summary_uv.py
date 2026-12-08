@@ -20,9 +20,9 @@ from concurrent.futures import ProcessPoolExecutor
 from datetime import datetime
 from typing import Final
 
-import e00048_build_frames as build  # ty: ignore[unresolved-import]
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00397_prep as prep  # ty: ignore[unresolved-import]
+import e00048_build_frames as build  # ty: ignore[import-not-found]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00397_prep as prep  # ty: ignore[import-not-found]
 import polars as pl
 
 WIND_COMPONENTS: Final[tuple[str, ...]] = (

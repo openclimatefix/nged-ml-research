@@ -9,7 +9,7 @@ import json
 from pathlib import Path
 from typing import Final
 
-import e00319_common as c319  # ty: ignore[unresolved-import]
+import e00319_common as c319  # ty: ignore[import-not-found]
 import numpy as np
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 

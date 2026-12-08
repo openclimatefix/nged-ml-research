@@ -27,12 +27,12 @@ nice -n 19 uv run --no-sync python ml-experiments/00436-*/e00436_j4.py
 from datetime import UTC, datetime
 from typing import Final
 
-import e00303_common as c303  # ty: ignore[unresolved-import]
-import e00347_s4_data as data347  # ty: ignore[unresolved-import]
-import e00429_data as data429  # ty: ignore[unresolved-import]
-import e00434_score as s434  # ty: ignore[unresolved-import]
-import e00436_build as build  # ty: ignore[unresolved-import]
-import e00436_score as score  # ty: ignore[unresolved-import]
+import e00303_common as c303  # ty: ignore[import-not-found]
+import e00347_s4_data as data347  # ty: ignore[import-not-found]
+import e00429_data as data429  # ty: ignore[import-not-found]
+import e00434_score as s434  # ty: ignore[import-not-found]
+import e00436_build as build  # ty: ignore[import-not-found]
+import e00436_score as score  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from scipy.optimize import linear_sum_assignment
@@ -110,7 +110,7 @@ def member_state(
 
 def main() -> None:
     """Write the J4 scenarios of every joint run."""
-    import e00377_adapter as adapter  # ty: ignore[unresolved-import]
+    import e00377_adapter as adapter  # ty: ignore[import-not-found]
 
     observed = np.load(score.WORK / "observed.npz")["observed"]
     analysis, _start = analysis_series()

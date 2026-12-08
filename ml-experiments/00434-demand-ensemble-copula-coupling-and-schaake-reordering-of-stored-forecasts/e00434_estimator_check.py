@@ -12,7 +12,7 @@ DATA_PATH_INTERNAL=... PYTHONPATH=<folders of experiments 87, 377, 381, 434> \
 ```
 """
 
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
 import e00434_score as sc
 import numpy as np
 import polars as pl

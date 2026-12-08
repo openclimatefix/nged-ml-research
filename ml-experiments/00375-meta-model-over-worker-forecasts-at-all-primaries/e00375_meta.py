@@ -18,7 +18,7 @@ from typing import Final
 os.environ.setdefault("E00252_SOURCE", "mva")
 os.environ.setdefault("E00252_ARM", "a1")
 
-import e00373_meta as m373  # ty: ignore[unresolved-import]
+import e00373_meta as m373  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 import xgboost as xgb

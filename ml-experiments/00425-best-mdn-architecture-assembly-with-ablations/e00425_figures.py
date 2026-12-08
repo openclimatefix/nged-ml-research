@@ -24,11 +24,11 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00407_score as s407  # ty: ignore[unresolved-import]
-import e00425_fit as fit  # ty: ignore[unresolved-import]
-import e00425_prep as prep  # ty: ignore[unresolved-import]
-import e00425_score as score  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00407_score as s407  # ty: ignore[import-not-found]
+import e00425_fit as fit  # ty: ignore[import-not-found]
+import e00425_prep as prep  # ty: ignore[import-not-found]
+import e00425_score as score  # ty: ignore[import-not-found]
 import polars as pl
 from plotting import ocf_theme as theme
 
@@ -87,11 +87,11 @@ def figure_crps_by_lead() -> None:
                 series=pl.col("arm").replace_strict(NAMES),
             )
         )
-    frame = pl.concat(pieces).to_pandas()  # ty: ignore[unresolved-attribute]
+    frame = pl.concat(pieces).to_pandas()  # ty: ignore[missing-attribute]
     chart = (
         alt.Chart(frame)
         .mark_line(strokeWidth=2)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "day:Q", title="Days after the forecast was made", scale=alt.Scale(domain=[0, 14])
             ),
@@ -140,14 +140,14 @@ def figure_per_primary() -> None:
             series=pl.col("arm").replace_strict(NAMES),
             text=pl.col("crps").round(2).cast(pl.String),
         )
-        .to_pandas()  # ty: ignore[unresolved-attribute]
+        .to_pandas()  # ty: ignore[missing-attribute]
     )
     labels = sorted(cells["label"].unique(), key=lambda s: int(s[1:]))
     base = alt.Chart(cells).encode(
         x=alt.X("series:N", sort=ORDER, title=None, axis=alt.Axis(labelAngle=-40, labelLimit=260)),
         y=alt.Y("label:N", sort=labels, title="Primary"),
     )
-    rect = base.mark_rect().encode(  # ty: ignore[unresolved-attribute]
+    rect = base.mark_rect().encode(  # ty: ignore[missing-attribute]
         color=alt.Color(
             "gap:Q",
             title="CRPS minus R's (points)",
@@ -155,7 +155,7 @@ def figure_per_primary() -> None:
             legend=alt.Legend(orient="top"),
         )
     )
-    text = base.mark_text(fontSize=10).encode(text="text:N", color=alt.value("black"))  # ty: ignore[unresolved-attribute]
+    text = base.mark_text(fontSize=10).encode(text="text:N", color=alt.value("black"))  # ty: ignore[missing-attribute]
     chart = (rect + text).properties(
         width=WIDTH - 60,
         height=330,
@@ -190,11 +190,11 @@ def figure_tail_calibration() -> None:
             level=pl.col("level").str.replace("coverage_", ""),
             series=pl.col("arm").replace_strict(wanted),
         )
-        .to_pandas()  # ty: ignore[unresolved-attribute]
+        .to_pandas()  # ty: ignore[missing-attribute]
     )
     nominal = pl.DataFrame(
         {"level": ["q01", "q05", "q95", "q99"], "nominal": [0.01, 0.05, 0.95, 0.99]}
-    ).to_pandas()  # ty: ignore[unresolved-attribute]
+    ).to_pandas()  # ty: ignore[missing-attribute]
     domain = [*ORDER[:1], *ORDER[1:], "Pretrained, tuned (A), unwidened", "ENS only (R), unwidened"]
     colours = [*COLOURS, theme.BRAND_ORANGE_LIGHT, "#6E6E6E"]
     panels = []
@@ -202,7 +202,7 @@ def figure_tail_calibration() -> None:
         points = (
             alt.Chart(long[long["group"] == group])
             .mark_point(filled=True, size=60)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("level:N", sort=["q01", "q05", "q95", "q99"], title="Quantile level"),
                 y=alt.Y(
                     "coverage:Q",
@@ -221,7 +221,7 @@ def figure_tail_calibration() -> None:
         rule = (
             alt.Chart(nominal)
             .mark_tick(color="black", thickness=2, size=WIDTH / 5)
-            .encode(x=alt.X("level:N"), y="nominal:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x=alt.X("level:N"), y="nominal:Q")  # ty: ignore[missing-attribute]
         )
         panels.append(
             (rule + points).properties(
@@ -270,21 +270,21 @@ def figure_examples() -> None:
                 .sort("valid_time")
             )
             for horizon, window in (("day-ahead", (1.0, 2.0)), ("14 days", (0.0, 14.0))):
-                sub = one.filter(pl.col("day").is_between(*window)).to_pandas()  # ty: ignore[unresolved-attribute]
+                sub = one.filter(pl.col("day").is_between(*window)).to_pandas()  # ty: ignore[missing-attribute]
                 x = alt.X(
                     "day:Q",
                     title="Days after the forecast was made",
                     scale=alt.Scale(domain=list(window), nice=False),
                 )
-                base = alt.Chart(sub).encode(x=x)  # ty: ignore[unresolved-attribute]
-                wide = base.mark_area(opacity=0.2, color=theme.BRAND_ORANGE).encode(  # ty: ignore[unresolved-attribute]
+                base = alt.Chart(sub).encode(x=x)  # ty: ignore[missing-attribute]
+                wide = base.mark_area(opacity=0.2, color=theme.BRAND_ORANGE).encode(  # ty: ignore[missing-attribute]
                     y=alt.Y("q05:Q", title="Power (MW)", scale=alt.Scale(zero=False)), y2="q95:Q"
                 )
-                narrow = base.mark_area(opacity=0.35, color=theme.BRAND_ORANGE).encode(  # ty: ignore[unresolved-attribute]
+                narrow = base.mark_area(opacity=0.35, color=theme.BRAND_ORANGE).encode(  # ty: ignore[missing-attribute]
                     y="q25:Q", y2="q75:Q"
                 )
-                median = base.mark_line(color=theme.BRAND_ORANGE, strokeWidth=2).encode(y="q50:Q")  # ty: ignore[unresolved-attribute]
-                actual = base.mark_line(color="black", strokeWidth=1.5).encode(y="actual:Q")  # ty: ignore[unresolved-attribute]
+                median = base.mark_line(color=theme.BRAND_ORANGE, strokeWidth=2).encode(y="q50:Q")  # ty: ignore[missing-attribute]
+                actual = base.mark_line(color="black", strokeWidth=1.5).encode(y="actual:Q")  # ty: ignore[missing-attribute]
                 chart = (wide + narrow + median + actual).properties(
                     width=WIDTH,
                     height=200,

@@ -8,7 +8,7 @@ minimum detectable effect comes from the 5 stored seeds of L-1d in experiment 55
 import json
 import math
 
-import e00521_stats as s  # ty: ignore[unresolved-import]
+import e00521_stats as s  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

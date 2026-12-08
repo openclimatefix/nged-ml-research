@@ -8,10 +8,10 @@ arm, seed, Primary and input column. Writes `work/recoveries.csv` and `work/summ
 
 import json
 
-import e00405_prep as p5  # ty: ignore[unresolved-import]
-import e00409_prep as p9  # ty: ignore[unresolved-import]
-import e00621_common as k  # ty: ignore[unresolved-import]
-import e00621_probe as p621  # ty: ignore[unresolved-import]
+import e00405_prep as p5  # ty: ignore[import-not-found]
+import e00409_prep as p9  # ty: ignore[import-not-found]
+import e00621_common as k  # ty: ignore[import-not-found]
+import e00621_probe as p621  # ty: ignore[import-not-found]
 import e00635_common as k5
 import numpy as np
 import polars as pl

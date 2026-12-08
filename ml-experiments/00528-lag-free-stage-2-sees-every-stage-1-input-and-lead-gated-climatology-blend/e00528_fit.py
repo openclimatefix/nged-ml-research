@@ -16,13 +16,13 @@ S2-XG: the same gate over the S2-X output.
 import argparse
 import time
 
-import e00397_models as base  # ty: ignore[unresolved-import]
-import e00510_common as c  # ty: ignore[unresolved-import]
-import e00510_fit as fit510  # ty: ignore[unresolved-import]
-import e00524_stage2 as s2  # ty: ignore[unresolved-import]
+import e00397_models as base  # ty: ignore[import-not-found]
+import e00510_common as c  # ty: ignore[import-not-found]
+import e00510_fit as fit510  # ty: ignore[import-not-found]
+import e00524_stage2 as s2  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 ROOT = (
@@ -50,8 +50,8 @@ class FormX(torch.nn.Module):
             torch.nn.ReLU(),
             torch.nn.Linear(HID, 3 * K),
         )
-        torch.nn.init.zeros_(self.net[-1].weight)
-        torch.nn.init.zeros_(self.net[-1].bias)
+        torch.nn.init.zeros_(self.net[-1].weight)  # ty: ignore[invalid-argument-type]
+        torch.nn.init.zeros_(self.net[-1].bias)  # ty: ignore[invalid-argument-type]
 
     def forward(self, out, side):  # side = [x(37), group, primary]
         p = side[:, -1].long()
@@ -66,8 +66,8 @@ class Gate(torch.nn.Module):
         self.net = torch.nn.Sequential(
             torch.nn.Linear(8, 16), torch.nn.Tanh(), torch.nn.Linear(16, 1)
         )
-        torch.nn.init.zeros_(self.net[-1].weight)
-        torch.nn.init.constant_(self.net[-1].bias, 2.0)
+        torch.nn.init.zeros_(self.net[-1].weight)  # ty: ignore[invalid-argument-type]
+        torch.nn.init.constant_(self.net[-1].bias, 2.0)  # ty: ignore[invalid-argument-type]
 
     def weight(self, g_in):
         return torch.sigmoid(self.net(g_in)).squeeze(1)

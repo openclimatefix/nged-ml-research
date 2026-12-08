@@ -74,7 +74,7 @@ def part_a() -> None:  # noqa: PLR0912
     for n, a in head.items():
         piece = a.group_by("label").agg(pl.col("crps").mean().alias(n))
         t = piece if t is None else t.join(piece, on="label")
-    t = t.sort(pl.col("label").str.slice(1).cast(pl.Int32))  # ty: ignore[unresolved-attribute]
+    t = t.sort(pl.col("label").str.slice(1).cast(pl.Int32))  # ty: ignore[missing-attribute, missing-union-attribute]
     print(
         t.select("label", *[c for c in t.columns if c != "label"]).with_columns(
             pl.selectors.numeric().round(3)

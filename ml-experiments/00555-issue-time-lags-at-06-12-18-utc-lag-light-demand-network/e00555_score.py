@@ -12,7 +12,7 @@ import math
 import os
 from pathlib import Path
 
-import e00521_stats as s  # ty: ignore[unresolved-import]
+import e00521_stats as s  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

@@ -12,9 +12,9 @@ four planned contrasts. Ensemble mixtures get experiment 285's spread factor.
 
 from typing import Final
 
-import e00285_common as c285  # ty: ignore[unresolved-import]
-import e00285_models as m285  # ty: ignore[unresolved-import]
-import e00285_score as s285  # ty: ignore[unresolved-import]
+import e00285_common as c285  # ty: ignore[import-not-found]
+import e00285_models as m285  # ty: ignore[import-not-found]
+import e00285_score as s285  # ty: ignore[import-not-found]
 import e00313_common as common
 import numpy as np
 import polars as pl

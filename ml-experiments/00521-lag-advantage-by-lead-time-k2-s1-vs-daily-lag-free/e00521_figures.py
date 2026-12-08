@@ -57,10 +57,10 @@ def _scale(*, arms: list[str]) -> alt.Scale:
 
 def _zero() -> alt.Chart:
     return (
-        alt.Chart(pl.DataFrame({"y": [0.0]}).to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [0.0]}).to_pandas())  # ty: ignore[missing-attribute]
         .mark_rule(color=theme.BLACK_2)
         .encode(y="y:Q")
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
 
 
 def figure_gap() -> None:
@@ -76,15 +76,15 @@ def figure_gap() -> None:
         part = t.filter(pl.col("set") == key).to_pandas()
         base = alt.Chart(part).encode(
             x=alt.X("band:N", sort=BAND_ORDER, title="Lead time of the forecast")
-        )  # ty: ignore[unresolved-attribute]
-        month_bar = base.mark_rule(strokeWidth=1.5, color=theme.DATA_SKY).encode(  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
+        month_bar = base.mark_rule(strokeWidth=1.5, color=theme.DATA_SKY).encode(  # ty: ignore[missing-attribute]
             y=alt.Y("low_bonferroni_month:Q", title="L-1d minus K2-S1 CRPS (points)"),
             y2="high_bonferroni_month:Q",
-        )  # ty: ignore[unresolved-attribute]
-        day_bar = base.mark_rule(strokeWidth=4, color=theme.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
+        day_bar = base.mark_rule(strokeWidth=4, color=theme.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
             y="low_bonferroni_day:Q", y2="high_bonferroni_day:Q"
-        )  # ty: ignore[unresolved-attribute]
-        dot = base.mark_point(filled=True, size=70, color=theme.BLACK_2).encode(y="difference:Q")  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
+        dot = base.mark_point(filled=True, size=70, color=theme.BLACK_2).encode(y="difference:Q")  # ty: ignore[missing-attribute]
         panels.append(
             alt.layer(_zero(), month_bar, day_bar, dot).properties(
                 width=WIDTH, height=190, title=alt.TitleParams(label, anchor="start")
@@ -112,7 +112,7 @@ def figure_crps() -> None:
     for key, label in SETS.items():
         part = t.filter(pl.col("set") == key).to_pandas()
         panels.append(
-            alt.Chart(part).mark_line(point=True).encode(  # ty: ignore[unresolved-attribute]
+            alt.Chart(part).mark_line(point=True).encode(  # ty: ignore[missing-attribute]
                 x=alt.X("band:N", sort=BAND_ORDER, title="Lead time of the forecast"),
                 y=alt.Y("crps:Q", title="CRPS (points of capacity)", scale=alt.Scale(zero=False)),
                 color=alt.Color("label:N", scale=_scale(arms=arms), legend=alt.Legend(orient="top", title=None, columns=3)),
@@ -160,7 +160,7 @@ def figure_references() -> None:
         panels.append(
             alt.layer(
                 _zero(),
-                alt.Chart(part).mark_line(point=True).encode(  # ty: ignore[unresolved-attribute]
+                alt.Chart(part).mark_line(point=True).encode(  # ty: ignore[missing-attribute]
                     x=alt.X("band:N", sort=BAND_ORDER, title="Lead time of the forecast"),
                     y=alt.Y("difference:Q", title="CRPS minus K2-S1 (points)"),
                     color=alt.Color("arm:N", scale=alt.Scale(domain=list(names.values()), range=colours), legend=alt.Legend(orient="top", title=None, columns=3)),
@@ -196,16 +196,16 @@ def figure_calibration() -> None:
     for key, label in SETS.items():
         for level in ("q05", "q95", "q99"):
             part = long.filter((pl.col("set") == key) & (pl.col("level") == level)).to_pandas()
-            line = alt.Chart(part).mark_line(point=True).encode(  # ty: ignore[unresolved-attribute]
+            line = alt.Chart(part).mark_line(point=True).encode(  # ty: ignore[missing-attribute]
                 x=alt.X("band:N", sort=BAND_ORDER, title=None),
                 y=alt.Y("value:Q", title=f"{level} coverage", scale=alt.Scale(zero=False)),
                 color=alt.Color("arm:N", scale=_scale(arms=arms), legend=alt.Legend(orient="top", title=None, columns=2)),
             )  # fmt: skip
             rule = (
-                alt.Chart(pl.DataFrame({"y": [nominal[level]]}).to_pandas())  # ty: ignore[unresolved-attribute]
+                alt.Chart(pl.DataFrame({"y": [nominal[level]]}).to_pandas())  # ty: ignore[missing-attribute]
                 .mark_rule(strokeDash=[4, 3], color=theme.BLACK_1)
                 .encode(y="y:Q")
-            )  # ty: ignore[unresolved-attribute]
+            )  # ty: ignore[missing-attribute]
             panels.append(
                 alt.layer(rule, line).properties(
                     width=WIDTH // 2,
@@ -240,7 +240,7 @@ def figure_per_primary() -> None:
         )
         panels.append(
             alt.layer(
-                alt.Chart(part).mark_bar().encode(  # ty: ignore[unresolved-attribute]
+                alt.Chart(part).mark_bar().encode(  # ty: ignore[missing-attribute]
                     x=alt.X("primary:N", title=None, sort=alt.EncodingSortField(field="gap", op="mean", order="descending")),
                     y=alt.Y("gap:Q", title="L-1d minus K2-S1 CRPS (points)"),
                     xOffset="band:N",
@@ -262,7 +262,7 @@ def figure_half_hour() -> None:
         part = t.filter(pl.col("set") == key).to_pandas()
         panels.append(
             alt.layer(
-                alt.Chart(part).mark_line().encode(  # ty: ignore[unresolved-attribute]
+                alt.Chart(part).mark_line().encode(  # ty: ignore[missing-attribute]
                     x=alt.X("half_hour:Q", title="Half-hour of the valid time (UTC; 0 = 00:00)"),
                     y=alt.Y("d:Q", title="L-1d minus K2-S1 CRPS (points)"),
                     color=alt.Color("coarse:N", sort=["0-24h", "24-120h", "120-240h"], scale=alt.Scale(domain=["0-24h", "24-120h", "120-240h"], range=[theme.DATA_SKY, theme.DATA_BLUE, theme.BRAND_ORANGE]), legend=alt.Legend(orient="top", title="Lead time", columns=3)),
@@ -296,12 +296,12 @@ def figure_slices() -> None:
     order = list(dict.fromkeys(t["slice"].to_list()))
     for label in ("MVA-only eight", "Signed-MW six (all rows)"):
         part = t.filter(pl.col("set") == label).to_pandas()
-        base = alt.Chart(part).encode(y=alt.Y("slice:N", sort=order, title=None))  # ty: ignore[unresolved-attribute]
+        base = alt.Chart(part).encode(y=alt.Y("slice:N", sort=order, title=None))  # ty: ignore[missing-attribute]
         panels.append(
             alt.layer(
-                base.mark_rule(strokeWidth=3, color=theme.DATA_BLUE).encode(x=alt.X("low_day:Q", title="L-1d minus K2-S1 CRPS (points)"), x2="high_day:Q"),  # ty: ignore[unresolved-attribute]
-                base.mark_point(filled=True, size=60, color=theme.BLACK_2).encode(x="difference:Q"),  # ty: ignore[unresolved-attribute]
-                alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas()).mark_rule(color=theme.BLACK_2).encode(x="x:Q"),  # ty: ignore[unresolved-attribute]
+                base.mark_rule(strokeWidth=3, color=theme.DATA_BLUE).encode(x=alt.X("low_day:Q", title="L-1d minus K2-S1 CRPS (points)"), x2="high_day:Q"),  # ty: ignore[missing-attribute]
+                base.mark_point(filled=True, size=60, color=theme.BLACK_2).encode(x="difference:Q"),  # ty: ignore[missing-attribute]
+                alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas()).mark_rule(color=theme.BLACK_2).encode(x="x:Q"),  # ty: ignore[missing-attribute]
             ).properties(width=WIDTH, height=190, title=alt.TitleParams(label, anchor="start"))
         )  # fmt: skip
     alt.vconcat(*panels).properties(
@@ -359,8 +359,8 @@ def figure_examples() -> None:
             part = t.filter(pl.col("hours") <= limit).to_pandas()
             base = alt.Chart(part).encode(
                 x=alt.X("hours:Q", title="Hours after the forecast origin")
-            )  # ty: ignore[unresolved-attribute]
-            band = base.mark_area(opacity=0.25).encode(  # ty: ignore[unresolved-attribute]
+            )  # ty: ignore[missing-attribute]
+            band = base.mark_area(opacity=0.25).encode(  # ty: ignore[missing-attribute]
                 y="q05:Q",
                 y2="q95:Q",
                 color=alt.Color(
@@ -370,13 +370,13 @@ def figure_examples() -> None:
                     ),
                     legend=alt.Legend(orient="top", title=None),
                 ),
-            )  # ty: ignore[unresolved-attribute]
-            med = base.mark_line().encode(  # ty: ignore[unresolved-attribute]
+            )  # ty: ignore[missing-attribute]
+            med = base.mark_line().encode(  # ty: ignore[missing-attribute]
                 y=alt.Y("q50:Q", title="Power (% of capacity)"), color="arm:N"
-            )  # ty: ignore[unresolved-attribute]
-            actual = base.mark_line(color=theme.BRAND_ORANGE, strokeDash=[3, 2]).encode(  # ty: ignore[unresolved-attribute]
+            )  # ty: ignore[missing-attribute]
+            actual = base.mark_line(color=theme.BRAND_ORANGE, strokeDash=[3, 2]).encode(  # ty: ignore[missing-attribute]
                 y="actual:Q"
-            )  # ty: ignore[unresolved-attribute]
+            )  # ty: ignore[missing-attribute]
             alt.layer(band, med, actual).properties(
                 width=WIDTH,
                 height=220,

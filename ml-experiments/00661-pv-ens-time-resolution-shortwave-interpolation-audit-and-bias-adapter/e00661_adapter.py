@@ -33,21 +33,21 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
-import e00397_models as base  # ty: ignore[unresolved-import]
-import e00405_pv as pv  # ty: ignore[unresolved-import]
-import e00428_data as data  # ty: ignore[unresolved-import]
-import e00510_common as c  # ty: ignore[unresolved-import]
-import e00554_model as m  # ty: ignore[unresolved-import]
-import e00634_common as k634  # ty: ignore[unresolved-import]
-import e00638_common as k638  # ty: ignore[unresolved-import]
-import e00639_common as k639  # ty: ignore[unresolved-import]
-import e00639_data as d639  # ty: ignore[unresolved-import]
-import e00639_net as net  # ty: ignore[unresolved-import]
-import e00644_fit as fit  # ty: ignore[unresolved-import]
+import e00397_models as base  # ty: ignore[import-not-found]
+import e00405_pv as pv  # ty: ignore[import-not-found]
+import e00428_data as data  # ty: ignore[import-not-found]
+import e00510_common as c  # ty: ignore[import-not-found]
+import e00554_model as m  # ty: ignore[import-not-found]
+import e00634_common as k634  # ty: ignore[import-not-found]
+import e00638_common as k638  # ty: ignore[import-not-found]
+import e00639_common as k639  # ty: ignore[import-not-found]
+import e00639_data as d639  # ty: ignore[import-not-found]
+import e00639_net as net  # ty: ignore[import-not-found]
+import e00644_fit as fit  # ty: ignore[import-not-found]
 import e00661_degrade as g
 import numpy as np
 import pvlib
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.pv_physics import SunAndSky, plane_of_array_w_m2
 
 DEVICE = "cuda"
@@ -264,7 +264,7 @@ def _train(*, model, curve, tr: Rows, y, r4, after, p, w, is_val, mean, std, ten
         z = (y[idx] + cap * u - mean[p[idx]]) / std[p[idx]]
         return base.mixture_nll(out=model(tr_x[idx], p[idx]), z=z, components=m.COMPONENTS)
 
-    tr_x = tr.x_gpu  # ty: ignore[unresolved-attribute]
+    tr_x = tr.x_gpu  # ty: ignore[missing-attribute]
     best, best_state, stale, epochs = float("inf"), None, 0, 0
     for epoch in range(c.MAX_EPOCHS):
         model.train()
@@ -374,7 +374,7 @@ def run_month(
         standardiser=std_,
         six=six,
     )
-    rows_tr.x_gpu = torch.from_numpy(tr.x).to(DEVICE)  # ty: ignore[unresolved-attribute]
+    rows_tr.x_gpu = torch.from_numpy(tr.x).to(DEVICE)  # ty: ignore[missing-attribute]
     f32 = fit._f32
     y, r4, after, p, w = (
         f32(tr.y),

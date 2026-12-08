@@ -2640,7 +2640,7 @@ def render_arms(*, fits: Fits) -> list[str]:
         lines += [f"### {view} view, {target} target, lead day {lead_day}", ""]
         lines += [
             f"- `{arm}` ({len(columns)}): {', '.join(columns)}"
-            for arm, columns in info["arms"].items()  # ty: ignore[unresolved-attribute]
+            for arm, columns in info["arms"].items()  # ty: ignore[missing-attribute]
         ]
         lines.append("")
     return lines

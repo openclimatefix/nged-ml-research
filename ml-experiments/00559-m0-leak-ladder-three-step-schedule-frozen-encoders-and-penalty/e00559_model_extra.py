@@ -8,8 +8,8 @@ reads no spread).
 """
 
 import e00559_model as m
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
 
 class ModularMdnExtra(m.ModularMdn):
