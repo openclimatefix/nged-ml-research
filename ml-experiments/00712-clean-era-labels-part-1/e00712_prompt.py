@@ -41,7 +41,7 @@ from functools import lru_cache
 from typing import Final
 from zoneinfo import ZoneInfo
 
-import e00709_features as features  # ty: ignore[import-not-found]
+import e00709_features as features  # ty: ignore[unresolved-import]
 import numpy as np
 from studies.capacity_labeller import Prompt
 

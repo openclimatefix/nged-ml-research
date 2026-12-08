@@ -715,6 +715,15 @@ include = [
 [tool.ty.overrides.rules]
 import-not-found = "ignore"
 
+[[tool.ty.overrides]]
+# `e00712_prompt.py` keeps its old `# ty: ignore[unresolved-import]` comment, because experiment
+# 712 pins the SHA-256 of this file's bytes as the identity of its prompt, and a renamed rule would
+# change the hash. `ty` 1.x reports the old rule name as a warning, which this override silences.
+include = ["ml-experiments/00712-clean-era-labels-part-1/e00712_prompt.py"]
+
+[tool.ty.overrides.rules]
+renamed-rule-in-ignore-comment = "ignore"
+
 [tool.ty.rules]
 # With the `gpu` dependency group installed, `torch` resolves, so `ty` reports every
 # `# ty: ignore[import-not-found]` on a `torch` import as unused and every `nn.Module.forward`
