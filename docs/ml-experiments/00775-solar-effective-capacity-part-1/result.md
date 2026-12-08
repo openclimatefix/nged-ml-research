@@ -100,11 +100,11 @@ best_arm: >-
   0.4738 points of capacity, which is -0.0015 [-0.0077, +0.0017] against the unchanged forecast R0
   on PM30, so its interval includes zero.
 headline: >-
-  Giving the stored solar forecasts room above their effective capacity after the fact did not lower
-  the upper-tail pinball loss T (the mean of the q95 and q99 pinball losses on forecast-clear
-  day-ahead rows) with an interval below zero for any of the three rules, on the headline file PM30
+  Giving the stored solar forecasts room above their effective capacity after the fact did not meet
+  the pre-registered gain on the upper-tail pinball loss T (the mean of the q95 and q99 pinball
+  losses on forecast-clear day-ahead rows) for any of the three rules, on the headline file PM30
   at the six metered solar farms. Against the unchanged forecast R0, the headroom margin (arm A,
-  1.025 times the capacity at every refit) moved T by +0.0049 [-0.0205, +0.0221] points of capacity
+  1.025 times the capacity at every refit) moved T by +0.0049 [-0.0204, +0.0221] points of capacity
   and the overall daylight CRPS by +0.0114 [-0.0098, +0.0348], which fails the harm guard because
   the upper end is above +0.02; the raised clip (arm B) moved T by -0.0015 [-0.0077, +0.0017] and
   CRPS by -0.0001 [-0.0005, +0.0002]; the log-normal capacity distribution (arm C) moved T by
@@ -112,8 +112,11 @@ headline: >-
   All intervals are 99.444% from 14-day blocks of origins. The believability share (the share of 477
   forecast-clear day-ahead farm-days on which the observed daily peak beat the day's largest q99) is
   6.7% for the stored forecast, 1.0% for arm A, 5.2% for arm B, and 2.3% for arm C, against a bar of
-  5%. The weather interpolation does not explain the shortfall (PM30 minus C30 in the share is +1.0
-  points [-0.4, +3.5]). The pre-registered verdict is `not supported` (rule e).
+  5%. The experiment does not show that the weather interpolation explains the shortfall: PM30 minus
+  C30 in the share is +1.0 points [-0.4, +3.5], and that interval allows up to about half of the
+  6.7%. The pre-registered verdict is `not supported` (rule e), which says that no arm met the gain
+  threshold on T. It does not say that a capacity rule cannot help, because the intervals are too
+  wide to exclude a gain from a margin.
 lessons: >-
   The shortfall the experiment set out to fix is small. The stored q99 reaches 99.5% of its cap at
   the peak half-hour on 43% of the forecast-clear farm-days and on 22 of the 32 days on which the
@@ -121,52 +124,66 @@ lessons: >-
   capacity on 27 of the 32. The farms' observed clear-day peaks reach at most 1.048 of
   `capacity_before`, and the share above 1.0 is 0% to 9.5% by farm, so the farms rarely exceed the
   cap. A margin of 2.5% lifts the q99 enough to bring the share to 1.0%, but the margin also lifts
-  the median by 0.77 points of capacity on average, so the overall error rises by 0.0114 points
+  the median by 0.77 points of capacity on average (post hoc), so the overall error rises by 0.0114
+  points
   (interval -0.0098 to +0.0348) and the q95 pinball loss on clear days rises by 0.0107 points even
   as the q99 pinball loss falls by 0.0010. The raised clip leaves q95 alone and lowers q99 pinball
   loss on clear days by 0.0024 points (post hoc, no interval), but its clip is only 0.0% to 8.0%
-  above the capacity figure, so the believability share falls from 6.7% to 5.2%. The capacity
+  above the capacity figure at five of the six farms, so the believability share falls from 6.7% to
+  5.2%, and arm B is nearly a null arm. The capacity
   distribution moves the median down by 0.048 points and widens both tails, and raises T. The stored
   share's 95% interval (2.5% to 13.2%) includes 5%, which the plan gave as what a calibrated
-  forecast with strongly correlated errors at the clear-day plateau would show, so the data cannot
-  say the stored forecast is miscalibrated on clear days. Five of the plan's seven predictions
-  failed: the stored share was predicted at 20% to 40% and is 6.7%; the cap was predicted to bind on
+  forecast with strongly correlated errors at the clear-day plateau would show, so the pooled share
+  cannot say the stored forecast is miscalibrated on clear days. The pooled share hides a
+  concentration (post hoc, 76 farm-days on 8 dates): 15 of the 32 failures fall in April, which is
+  15 of 76 April farm-days (19.7%) at three farms, against 17 of 401 farm-days (4.2%) in the other
+  months. Five of the plan's seven predictions failed, one held in part, and one (the weather
+  interpolation) held. The five failures: the stored share was predicted at 20% to 40% and is 6.7%;
+  the cap was predicted to bind on
   30% to 60% of the failing days and binds on 69%; arm B's gain was predicted at 3% to 8% of T and
   is 0.3% (interval including zero); arm C's gain was predicted at 2% to 5% and is a loss of 1.5%;
-  and two arms meet the believability bar where none was predicted to.
+  and two arms meet the believability bar where none was predicted to. The margin of 1.025 lies
+  outside the predicted 1.04 to 1.10, so prediction 4 held in part.
 take_home_message: >-
-  Giving the solar forecasts more room above their capacity figure after the fact, by a margin, a
-  higher ceiling, or an uncertain capacity, did not make the 95% and 99% upper limits more accurate
-  on clear days, so the capacity figure is not what limits the accuracy of the upper limits and none
-  of the three rules is worth porting. The 2.5% margin cut the share of clear days on which a farm's
-  peak beat the 99% limit from 6.7% to 1.0%, but the margin lifted the whole forecast, and the
-  interval of its overall-error change reached past the harm limit. The stored forecast's shortfall
-  is mostly small misses that its own interval cannot tell apart from the shortfall of a calibrated
-  forecast, so the next question is how large that shortfall would be.
+  None of the three ways of giving the solar forecasts more room above their capacity figure after
+  the fact (a margin, a higher ceiling, or an uncertain capacity) met the pre-registered gain on the
+  95% and 99% upper limits on clear days, so none is worth porting on this evidence. The intervals
+  are too wide to exclude a gain from a margin: the margin's change in the upper-tail loss is -4.3%
+  to +4.6% of the unchanged forecast's loss. The 2.5% margin cut the share of clear days on which a
+  farm's peak beat the 99% limit from 6.7% to 1.0%, but the margin lifted the whole forecast, and
+  the interval of its overall-error change reached past the harm limit. The experiment neither
+  shows that the capacity figure causes the shortfall nor rules it out, and the next question is how
+  large the shortfall of a calibrated forecast would be.
 advice:
   - >-
-    Do not add headroom to a stored solar forecast after the fact (a margin on the capacity, a
-    raised clip, or a log-normal spread of the capacity) to improve the clear-day upper tail,
-    because no rule lowered the upper-tail pinball loss with an interval below zero at the six
-    metered solar farms (K1 to K3).
+    Do not port a margin, a raised clip, or a log-normal spread of the capacity on this evidence,
+    because none met the pre-registered gain on the upper-tail pinball loss at the six metered solar
+    farms (K1 to K3). The intervals are wide (arm A's is -4.3% to +4.6% of the unchanged forecast's
+    loss), so a larger set of clear days could still show a small gain.
   - >-
     Report the pinball loss and the overall CRPS beside the believability share when fixing the
-    clear-day tail, because a 2.5% margin cut the share from 6.7% to 1.0% while the overall CRPS
-    rose by 0.0114 [-0.0098, +0.0348] and the q95 pinball loss on clear days rose by 0.0107 (K1;
-    tail table).
+    clear-day tail, because a 2.5% margin cut the share from 6.7% to 1.0% while the point estimate
+    of
+    the overall CRPS rose by 0.0114 (interval -0.0098 to +0.0348, which includes zero) and the q95
+    pinball loss on clear days rose by 0.0107 (no interval; K1; tail table).
   - >-
-    Test a clear-day fix against a bar that allows for correlated errors at the plateau, not against
-    the nominal 1%, because the stored forecast's believability share is 6.7% with a 95% interval of
-    2.5% to 13.2% on 477 farm-days (believability table).
+    Settle what believability share a calibrated forecast gives before choosing a bar, because the
+    5% bar of this experiment is a plan figure, and the stored forecast's share is 6.7% with a 95%
+    interval of 2.5% to 13.2% on 477 farm-days (believability table). Read the share by month too,
+    because 15 of the 32 failures fall in April (post hoc, 76 farm-days).
   - >-
-    Do not read the clear-day shortfall as a cap problem of large size, because the stored q99 sits
-    at its cap on 22 of the 32 failing farm-days, yet raising the cap to each farm's earlier largest
-    output cut the share only from 6.7% to 5.2%, and 27 of the 32 misses are under 2 points of
-    capacity (clip-binding table; K2).
+    Do not read this experiment as showing that the cap causes the clear-day shortfall, or that it
+    does not. The stored q99 sits at its cap on 22 of the 32 failing farm-days, which is a lower
+    bound because it is read on the seed average, yet raising the cap to each farm's earlier largest
+    output cut the share only from 6.7% to 5.2%, and that raised cap is under 1% above 1.0 at five
+    of
+    the six farms. Also, 27 of the 32 misses are under 2 points of capacity (clip-binding table;
+    K2).
   - >-
     Choose a clear-day slice by the forecast's own weather input, not by observed weather, because
-    the observed-clear slice shows a share above q99 of 2.46% for the stored forecast against 1.35%
-    on all headline rows (Checks, slices chosen by outcome).
+    a slice chosen by the outcome favours any forecast that is raised: on the observed-clear slice
+    the stored forecast's share above q99 is 2.46% against 1.35% on all headline rows (post hoc, no
+    interval; Checks, slices chosen by outcome).
   - >-
     Read a median-error change beside every tail-score change when a rule moves the median, because
     arm C lowered the error of the median by 0.0278 points while raising T by 0.0071 (Checks, the
@@ -174,7 +191,8 @@ advice:
   - >-
     Recompute a stored capacity from the cleaned power record, and rescale the stored table by the
     ratio before an identity check, because one farm's capacity was 0.04% to 0.11% below the
-    recomputed value after the record was rewritten (Checks; data processing page).
+    recomputed value after the record was rewritten (Checks; the entry on rebuilding a stored
+    forecast in the data processing page).
 production_status: not-for-production
 adopted_in: none
 ---
@@ -188,24 +206,34 @@ neural network, in three ways that add headroom: multiplying the capacity figure
 raising the ceiling to the largest output the farm had reached before, and treating the capacity as
 uncertain. We compared each rebuilt forecast with the unchanged forecast on the same half-hours. We
 scored how accurate the upper limits are, and how believable the forecast looks on days that the
-weather forecast expects to be clear. None of the three rules made the upper limits more accurate by
-more than the uncertainty of the comparison, and the margin raised the forecast's error over the
-whole year. Two of the rules made the forecast look more believable on clear days, at no gain in
-accuracy.
+weather forecast expects to be clear. None of the three rules met the pre-registered gain on the
+upper limits' accuracy, and the margin's point estimate of the forecast's error over the whole year
+was higher, with an interval that includes zero and reaches past the harm limit. Two of the rules
+made the forecast look more believable on clear days, at no measured gain in accuracy.
 
-**Take-home message: the capacity figure is not what limits the accuracy of the solar forecast's
-upper limits on clear days, so adding headroom after the fact is not worth porting.** On 6.7% of 477
+**Take-home message: none of the three rules for adding headroom after the fact met the
+pre-registered gain on the solar forecast's upper limits on clear days, so none is worth porting on
+this evidence, but the intervals are too wide to exclude a gain from a margin.** On 6.7% of 477
 clear-forecast farm-days (32 days), a farm's observed peak of the day beat the largest 99% limit of
 the forecast, and on 27 of those 32 days the peak beat the limit by less than 2 points of capacity.
 A point of capacity is 1% of a farm's stored effective capacity. The margin cut the shortfall to
 1.0% of the days by raising every quantile, which moved the whole-year error by +0.0114 points of
-capacity with an interval of -0.0098 to +0.0348, against a harm limit of +0.02. The raised ceiling
-moved the upper-tail loss by -0.0015 [-0.0077, +0.0017], and the uncertain capacity by +0.0071
-[-0.0026, +0.0135]. The stored forecast's own shortfall has a 95% interval of 2.5% to 13.2%, which
-includes the 5% that the plan gave for a calibrated forecast with correlated errors, so the
-experiment cannot say the stored forecast is wrong on clear days.
+capacity with an interval of -0.0098 to +0.0348, against a harm limit of +0.02. Its upper-tail loss
+moved by +0.0049 [-0.0204, +0.0221], which is -4.3% to +4.6% of the unchanged forecast's loss, so
+the interval cannot exclude a gain. The raised ceiling moved the upper-tail loss by -0.0015
+[-0.0077, +0.0017], and the uncertain capacity by +0.0071 [-0.0026, +0.0135]. The experiment shows
+neither that the capacity figure causes the shortfall nor that it does not: the stored 99% limit
+sits at its cap on 22 of the 32 failing days, and a 2.5% margin cut the share from 6.7% to 1.0%,
+but the raised ceiling was under 1% above the capacity figure at five of the six farms. The stored
+forecast's own shortfall has a 95% interval of 2.5% to 13.2%, which includes the 5% that the plan
+gave for a calibrated forecast with correlated errors, so the experiment cannot say the stored
+forecast is wrong on clear days. The failures also concentrate in one month (post hoc): 15 of the
+32 fall in April, which is 15 of 76 April farm-days (19.7%) at three farms, against 17 of 401
+farm-days (4.2%) in the other months.
 
-**Verdict: `not supported`, because no arm gained.** An arm gains under the pre-registered rule when
+**Verdict: `not supported`, because no arm gained.** The pre-registered mapping reaches rule (e),
+and the word means that no arm met the gain threshold on T. It does not mean that the experiment
+showed a rule cannot help. An arm gains under the pre-registered rule when
 the upper end of its upper-tail-loss interval falls below a threshold: 0 for the margin (arm A) and
 the raised ceiling (arm B), and -5% of the unchanged forecast's loss, which is -0.0238 points of
 capacity, for the uncertain capacity (arm C). The upper ends are +0.0221 (arm A), +0.0017 (arm B),
@@ -250,16 +278,19 @@ forecast (R, black), arm A (blue), arm B (orange), and arm C (green). On example
 sits about 0.14 of capacity above the stored q99, and on the other five days the four q99 lines lie
 within about 0.05 of one another (read from the chart). Observed power comes closest to the q99
 lines near midday on example day 6, and sits well below them on days 1 to 4. The days carry no farm
-label and no date.
+label and no date. In the exported chart the legend draws R with a dashed line like the median,
+and R's black q99 line is not visible in the exported chart.
 
 ![Upper-tail scores of each arm in each stored file](charts/fig3_upper_tail.svg)
 
 **Figure 3 shows that arm A's intervals for the share above q99 and the believability share lie
-below the stored forecast's, and that every arm's T interval overlaps the stored forecast's.** Each
+below the stored forecast's on PM30 and overlap it on C30, IX, and 666, and that every arm's T
+interval overlaps the stored forecast's.** Each
 row is a stored file (PM30 is the headline), each dot is one arm, and each line is a 95% interval
 from 14-day blocks of origins. The chart's subtitle names dotted rules at the nominal 1% and at the
-5% of the believability bar, but the rules and their labels are faint in the exported chart, so read
-the two levels off the axes. Arm A lowers the share above q99 and the believability share the most,
+5% of the believability bar, but the rules and their labels are invisible in the exported PNG, so
+read the two levels off the axes. Arm A lowers the share above q99 and the believability share the
+most,
 and raises T in every file. Arm B changes the share above q99 from 1.35% to 1.21% on PM30 and leaves
 T within 0.002 points of the stored forecast.
 
@@ -286,7 +317,7 @@ change in the normalised MAE of the median forecast on the same rows.
 
 | Contrast | Metric | Difference | 99.444% interval | Median-error change |
 |---|---|---|---|---|
-| K1: arm A (margin) | T | +0.0049 | -0.0205 to +0.0221 | +0.0182 |
+| K1: arm A (margin) | T | +0.0049 | -0.0204 to +0.0221 | +0.0182 |
 | K1 | Daylight CRPS | +0.0114 | -0.0098 to +0.0348 | +0.0344 |
 | K1 | q01 pinball | -0.00006 | -0.00019 to +0.00009 | +0.0344 |
 | K2: arm B (raised clip) | T | -0.0015 | -0.0077 to +0.0017 | +0.0006 |
@@ -315,8 +346,8 @@ origins. Arm B changed the forecast by very little, so its intervals are narrow:
 
 ### The pre-registered predictions
 
-**Five of the seven predictions failed.** Each prediction is in the front matter, and each is
-compared below with the printed number.
+**Five of the seven predictions failed, one held in part, and one held.** Each prediction is in the
+front matter, and each is compared below with the printed number.
 
 - **Prediction 1 failed.** The stored forecast's believability share was predicted at 20% to 40% and
   is 6.7% (32 of 477 farm-days), with a 95% interval of 2.5% to 13.2%.
@@ -324,10 +355,12 @@ compared below with the printed number.
   within 0.5% of its cap at the peak half-hour was predicted at 30% to 60% and is 69% (22 of 32).
 - **Prediction 3 failed on size.** Arm B was predicted to lower T by 3% to 8% and lowers it by 0.3%,
   and its overall CRPS changed by -0.00006, inside the predicted 0.005.
-- **Prediction 4 held in direction.** The margin selected by the plan's rule is 1.025 at every
-  refit, below the predicted range of 1.04 to 1.10. Arm A lowers the believability share the most of
-  the three arms (1.0%), raises the overall CRPS by 0.0114 (the predicted range was 0.01 to 0.04),
-  and fails the harm guard.
+- **Prediction 4 held in part.** The margin selected by the plan's rule is 1.025 at every refit,
+  below the predicted range of 1.04 to 1.10, so the prediction's margin range did not hold. The
+  other
+  parts held: arm A lowers the believability share the most of the three arms (1.0%), raises the
+  overall CRPS by 0.0114 (the predicted range was 0.01 to 0.04, and the interval includes zero), and
+  fails the harm guard.
 - **Prediction 5 failed.** The capacity spread per farm and refit is 0.003 to 0.054 in log units,
   below the predicted 0.03 to 0.08. Arm C was predicted to lower T by 2% to 5%, and raises T by
   1.5%.
@@ -386,8 +419,8 @@ pinball loss.** The q99 pinball loss on clear rows changes by -0.0010 (arm A), -
 differences are read from the printed means and have no interval, and they are post hoc: the
 pre-registered metric is their mean, T. Arm C's q01 is above zero at all 22,065 half-hours whose
 observed power is exactly zero (R0's is above zero at 20.4% of them), which is why arm C's
-strictly-below share at q01 rises from 2.5% to 6.5%. The rise is a tie effect and not a wider lower
-tail in the loss: the q01 pinball loss does not change.
+strictly-below share at q01 rises from 2.5% to 6.5%. This explanation is post hoc. The rise is a
+tie effect and not a wider lower tail in the loss: the q01 pinball loss does not change.
 
 ### The believability share, per farm, and the clip
 
@@ -407,6 +440,17 @@ observed peak beat the largest q99 of the day, under the anonymous labels.
 | Solar farm F | 91 | 9.9% | 0.0% | 6.6% | 2.2% |
 | Pooled | 477 | 6.7% | 1.0% | 5.2% | 2.3% |
 
+**The failures concentrate in April, which the pooled share hides (post hoc).** Of the 32 failing
+farm-days of the stored forecast, 15 fall in April: 15 of 76 April forecast-clear farm-days (19.7%,
+on 8 of the 18 clear April dates, at three farms only), against 17 of 401 farm-days (4.2%) in the
+other months. Arm A removes all 15 April failures, arm C leaves 2, and arm B leaves 11. The 32
+failures fall on 22 distinct dates, and 8 dates have two or more failing farms, because the six
+farms
+share weather, so the effective count of independent days is smaller than 477 and the April excess
+rests on 8 dates. The sentence that the experiment cannot say the stored forecast is miscalibrated
+rests on the pooled 6.7%, and the April concentration is a reason to doubt that the pooled interval
+covers every month.
+
 **The clip-binding share is 43% of all forecast-clear farm-days and 69% of the failing ones.** The
 clip-binding share is the share of farm-days on which the served q99 at the forecast's peak
 half-hour is at least 99.5% of the cap in megawatts. The plan read a share below 20% on the failing
@@ -415,8 +459,13 @@ half-hour on 22 of the 32 failing days of PM30. On 27 of the 32, the observed pe
 q99 of the day by less than 2 points of capacity, and the five larger misses are 1.0% of the 477
 farm-days. Arm B's raised clip is 1.000 to 1.080 times `capacity_before` per farm and refit, and the
 observed peaks that beat the cap beat it by up to 1.3% at four farms, by up to 4.8% at one farm, and
-never at the sixth. Arm B's cap is under 1% above 1.0 at five of the six farms, so the cap lets the
-q99 rise by under 1% of `capacity_before` on those farms' days and leaves 25 farm-days failing.
+never at the sixth. Arm B's cap is 1.000 to 1.008 times `capacity_before` at five of the six farms
+and 1.062 to 1.080 at the sixth, so the cap lets the q99 rise by under 1% of `capacity_before` on
+those five farms' days and leaves 25 farm-days failing. Arm B is therefore nearly a null arm, and
+its narrow intervals say little about a larger raised cap. The clip-binding shares are read on the
+seed-average forecast, where the q99 can sit below the cap even though individual seeds are capped
+(arm B differs from R0 on 7.3% of rows for that reason), so the 43% and 69% are lower bounds on the
+binding of single seeds.
 
 | File | Clip-binding share, all farm-days | Clip-binding share, failing farm-days | Failing farm-days | Believability share |
 |---|---|---|---|---|
@@ -429,15 +478,20 @@ q99 rise by under 1% of `capacity_before` on those farms' days and leaves 25 far
 
 ### The effect of the weather interpolation (K4, outside the family)
 
-**The weather interpolation does not explain the shortfall.** K4 is R on PM30 minus R on C30, at the
-same 99.444% level and outside the family. T differs by +0.0011 [-0.0101, +0.0172] points of
-capacity, and the believability share by +1.0 points [-0.4, +3.5]. The normalised MAE of the median
-on the forecast-clear rows is 0.2117 points of capacity lower on PM30. Each arm's effect on PM30
-against its effect on C30 differs by at most 0.006 points of T (arm A -0.0056 [-0.0145, -0.00001],
-arm B -0.0007 [-0.0011, -0.0002], arm C -0.0010 [-0.0046, +0.0005]) and by at most 0.0011 points of
-CRPS, so a capacity rule acts the same way on both interpolations. PMw10, production's interpolation
-with the window-mean daylight rule, has a believability share of 6.1%, so the daylight rule does not
-explain the shortfall either.
+**The experiment does not show that the weather interpolation explains the shortfall, and it does
+not rule out a part of it.** K4 is R on PM30 minus R on C30, at the same 99.444% level and outside
+the family. T differs by +0.0010 [-0.0101, +0.0172] points of capacity, and the believability share
+by +1.0 points [-0.4, +3.5], an interval whose upper end is about half of the stored forecast's
+6.7%.
+The normalised MAE of the median on the forecast-clear rows is 0.2117 points of capacity lower on
+PM30, while T is slightly higher, the same disagreement of directions as arm C shows. Each arm's
+effect on PM30 against its effect on C30 differs by at most 0.006 points of T (arm A -0.0056
+[-0.0145, -0.00001], arm B -0.0007 [-0.0011, -0.0002], arm C -0.0010 [-0.0046, +0.0005]) and by at
+most 0.0011 points of CRPS. The difference for arm B excludes zero, and the difference for arm A
+touches it, so the page does not claim that a capacity rule acts the same way on both
+interpolations. PMw10, production's interpolation with the window-mean daylight rule, has a
+believability share of 6.1%, which is 0.6 points below PM30's. That difference has no interval, so
+it does not show whether the daylight rule explains part of the shortfall.
 
 ### The descriptive files and grids
 
@@ -450,11 +504,11 @@ direction.
 
 | File | Seeds | Arm A T | Arm B T | Arm C T | R believability | R T |
 |---|---|---|---|---|---|---|
-| PM30 | 30 | +0.0049 [-0.0205, +0.0221] | -0.0015 [-0.0077, +0.0017] | +0.0071 [-0.0026, +0.0135] | 6.7% | 0.4753 |
+| PM30 | 30 | +0.0049 [-0.0204, +0.0221] | -0.0015 [-0.0077, +0.0017] | +0.0071 [-0.0026, +0.0135] | 6.7% | 0.4753 |
 | C30 | 30 | +0.0105 [-0.0080, +0.0239] | -0.0008 [-0.0067, +0.0026] | +0.0081 [+0.0008, +0.0135] | 5.7% | 0.4743 |
 | IX | 3 | +0.0069 [-0.0176, +0.0234] | -0.0006 [-0.0068, +0.0032] | +0.0071 [-0.0017, +0.0132] | 6.5% | 0.4821 |
 | 666 | 3 | +0.0088 [-0.0081, +0.0212] | -0.0010 [-0.0062, +0.0018] | +0.0087 [+0.0030, +0.0131] | 5.5% | 0.4769 |
-| 666cal | 3 | +0.0098 [-0.0047, +0.0205] | not run | not run | 7.3% | 0.4711 |
+| 666cal | 3 | +0.0098 [-0.0047, +0.0204] | not run | not run | 7.3% | 0.4711 |
 
 **The descriptive grids show T rising with every step of headroom while the believability share
 falls and levels off.** Arm A at fixed margins on PM30 (30 seeds, absolute values against R0's T of
@@ -469,21 +523,27 @@ retraining noise than the headline rows.
 
 ### What the result rules out and what it narrows the search to
 
-**The result rules out three readings of the shortfall.** First, arm B's T cannot have fallen by the
+**The result rules out two readings of the shortfall and weakens a third.** First, arm B's T
+cannot have fallen by the
 3% to 8% that the plan predicted, because the lower end of its interval is -1.6% of R0's T, and arm
 C's T cannot have fallen by the 5% of its threshold, because the lower end of its interval is -0.5%.
-Arm A's T may have fallen by up to 4.3%, but arm A fails the harm guard. Second, the weather
-interpolation does not explain the shortfall (K4). Third, the shortfall is not a large miss: the
+Arm A's T may have fallen by up to 4.3%, but arm A fails the harm guard. Second, the shortfall is
+not a large miss: the
 observed peak beats the largest q99 by less than 2 points of capacity on 27 of the 32 failing days,
-and the largest observed ratio of a clear-day peak to `capacity_before` is 1.048.
+and the largest observed ratio of a clear-day peak to `capacity_before` is 1.048. The weather
+interpolation (K4) is the weakened reading: its interval allows about half of the 6.7%.
 
 **The result narrows the search to the shape of the clear-day tail and to the size of the shortfall
 itself.** The stored forecast's q99 sits at its cap on 22 of the 32 failing days, so the tail is cut
-off there, but the misses are small, and a rule applied to every row (a margin, or a spread) makes
-the forecast worse on the rows where the forecast was right. The q95 pinball loss on clear days
-rises under arms A and C, so a fix that lifts q99 on clear days has to leave q95 alone, as arm B
-does. The believability share's interval includes 5%, so the experiment cannot tell a forecast that
-is wrong on clear days from one that is calibrated with correlated errors at the plateau.
+off there, but the misses are small. A rule applied to every row (a margin, or a spread) raised the
+point estimate of T for arms A and C, with intervals that include zero, so the data do not show
+whether such a rule makes the forecast worse on the rows where the forecast was right. The q95
+pinball loss on clear days rose under arms A and C (no interval), so a fix that lifts q99 on clear
+days should be checked against q95 too. Arm B left q95 alone, but arm B is nearly a null arm. The
+believability share's interval includes 5%, so the experiment cannot tell a forecast that is wrong
+on
+clear days from one that is calibrated with correlated errors at the plateau. The April
+concentration of the failures (post hoc) is a further reason to read the share by month.
 
 ### What the next experiment should answer
 
@@ -499,20 +559,23 @@ follow-up experiment would need more clear days to resolve the 6.7% from 5%.
 
 ## Checks
 
-**Of the seven audit triggers, triggers 2 and 3 fired, triggers 1, 4, and 5 may have fired, and
-triggers 6 and 7 did not apply.** No audit has run at the time of writing, so no findings are
-linked. Each trigger is evaluated below.
+**Of the seven audit triggers, triggers 1 to 5 fired, and triggers 6 and 7 do not apply as
+written.**
+An independent audit then re-derived the headline numbers, and each trigger below is explained by
+its findings. The audit file is private and is not linked.
 
-- **Trigger 1 (a control fails) may have fired: a control failed once on a coded gap and passed
-  after the repair.** The first run of the predict-only identity check (R-po against the stored
-  per-seed tables) failed at a largest gap of 1.05e-3 of `capacity_before`, because the code had not
-  yet applied the plan's rescale of file 666's stored tables by the capacity ratio. A second attempt
+- **Trigger 1 (a control fails) fired, and the audit explains it.** The first run of the
+  predict-only identity check (R-po against the stored per-seed tables) failed at a largest gap of
+  1.05e-3 of `capacity_before`, because the code had not yet applied the plan's rescale of file
+  666's stored tables by the capacity ratio. The gap equals the capacity ratio of 1.0011 for one
+  farm in file 666 alone, and the ratio is 1.0 for every other farm and refit. A second attempt
   stopped at the guard that refuses to overwrite stored files from other code. The third run passed,
   with a largest gap of 5.1e-5, a mean gap of 3.0e-8, and 198 tables checked, against a tolerance of
-  1e-4. R reproduces experiment 745's daylight CRPS of 3.1032 and 3.1141 and shares above q99 of
-  0.0135 and 0.0133 for PM30 and C30, to 4 decimal places. Every known-answer check passed (arms A,
-  B, and C at their null settings equal R-po, the quadrature matches a Monte Carlo within 0.0016,
-  and a power record multiplied by 1,000 from the refit onwards changes no parameter).
+  1e-4. R equals R0 on PM30 to within 4e-6 points of CRPS, and R reproduces experiment 745's
+  daylight CRPS of 3.1032 and 3.1141 and shares above q99 of 0.0135 and 0.0133 for PM30 and C30, to
+  4 decimal places. Every known-answer check passed (arms A, B, and C at their null settings equal
+  R-po, the quadrature matches a Monte Carlo within 0.0016, and a power record multiplied by 1,000
+  from the refit onwards changes no parameter).
 - **Trigger 2 (a result contradicts its own prediction) fired.** Five of the seven predictions
   failed (see "The pre-registered predictions"). The plan's own account of the first failure is that
   experiment 659's 10.6% to 12.7% excess came from days picked by observed power. The observed-clear
@@ -521,43 +584,65 @@ linked. Each trigger is evaluated below.
   headline rows, and arm A lowers the share to 1.17%, the CRPS from 3.1087 to 3.0439, and T from
   0.5320 to 0.5137 there. The slice is chosen by the outcome, so the observed-clear numbers favour
   any forecast that is raised, and no interval was computed. The believability share was not
-  computed on the slice, so the account is only partly tested.
+  computed on the slice, so the account is only partly tested. The audit found the stored share of
+  6.7% inside the range that a calibrated forecast with correlated errors would show, with a block
+  bootstrap interval of 2.5% to 13.0%.
 - **Trigger 3 (the quantile-score contrast and the median-error contrast point in different
-  directions) fired.** The table above in "The pre-registered contrasts" gives the median-error
-  change beside every contrast. For arm C, T rises by 0.0071 while the median error falls by 0.0278
-  (and the CRPS falls by 0.00017 while the median error falls by 0.0107, which agree). For arm B, T
-  and CRPS fall by 0.0015 and 0.00006 while the median error rises by 0.0006 and 0.0002. Arm C moves
-  the median down by 0.048 points of capacity on average, and raises the q95 pinball loss on clear
-  days by 0.0127 even though the q95 coverage on those rows rises from 93.6% to 94.3%, toward the
-  nominal level. A uniform rise of q95 would lower the pinball loss when the coverage is below
-  nominal, so the change in q95 is not a uniform rise, and the experiment has not traced which rows
-  carry the loss. Every difference involving arm B is inside its interval of zero, and the K3 T
-  interval includes zero.
-- **Trigger 4 (leaving one farm out flips a contrast) may have fired.** The point estimates, read
-  without an interval, change sign in three places: arm A's T on PM30 is -0.0015 without Solar farm
-  E (against +0.0049 with all farms), arm B's CRPS is +0.00006 and +0.00005 without Solar farm F or
-  Solar farm A (against -0.00006), and arm C's CRPS is +0.0004 without Solar farm D (against
-  -0.0002). Arm C's T stays above zero without any farm, and arm A's CRPS stays above zero. No
-  leave-one-out interval was computed, so a flip of a verdict is not tested. All three contrasts
-  have an interval that includes zero with all farms.
+  directions) fired, and the audit explains it as mechanical.** The table in "The pre-registered
+  contrasts" gives the median-error change beside every contrast. For arm C, T rises by 0.0071
+  while the median error falls by 0.0278 (and the CRPS falls by 0.00017 while the median error
+  falls by 0.0107, which agree). For arm B, T and CRPS fall by 0.0015 and 0.00006 while the median
+  error rises by 0.0006 and 0.0002. K4 shows the same disagreement as arm C: PM30's T is higher by
+  0.0010 while its median error is 0.2117 points lower. The explanation for arm C is post hoc. On
+  forecast-clear rows the stored median sits 0.87 points of capacity above the observation, and
+  arm C
+  lowers the median by 0.39 points on rows whose median is at least 0.8 of capacity, because
+  smearing the cap's atom puts about half of it below 1.0, so the median error falls. Arm C's rise
+  in
+  the q95 pinball loss (+0.0127) is a second-order effect: the first-order term is +0.0001 and the
+  remainder is +0.0126. It comes from the 19% of clear rows (2,297 rows) whose stored median is at
+  least 0.8 of capacity, where arm C raises q95 by 1.47 points and moves the q95 coverage from 93.8%
+  to 96.6%, which overshoots the nominal 95%. That group supplies +0.0088 of the +0.0127, while the
+  pooled coverage moves only from 93.6% to 94.3%.
+- **Trigger 4 (leaving one farm out flips a contrast) fired, and the audit explains it as noise.**
+  The point estimates, read without an interval, change sign in three places (post hoc): arm A's T
+  on
+  PM30 is -0.0015 without Solar farm E (against +0.0049 with all farms), arm B's CRPS is +0.00006
+  and
+  +0.00005 without Solar farm F or Solar farm A (against -0.00006), and arm C's CRPS is +0.0004
+  without Solar farm D (against -0.0002). The audit computed a 99.444% interval for each of the 36
+  cases (3 arms, 2 metrics, 6 farms left out), and none excludes zero, so no flip is a significant
+  change. Arm C's T stays above zero without any farm, arm A's CRPS stays above zero, and the
+  verdict is unchanged under every leave-one-out.
 - **Trigger 5 (a nested arm beats the arm that contains the nested arm, or a control moves the score
-  by more than the half-width of the control's own interval) may have fired in its first reading and
-  did not fire in its second.** The unchanged forecast R0 is the null case of arms A (m = 1) and C
-  (sigma = 0), and R0 has a lower T and CRPS than arm A on PM30, and a lower T than arm C. Arms A
-  and C add a rule to R0, so a lower score for R0 is the finding of the experiment and not on its
-  own a sign of a fault; an audit would judge that. The second reading concerns R against R0. R and
-  R0 are identical to 6 decimal places on PM30, C30, and IX, and on file 666 (where R is the stored
-  table and R0 is rebuilt with a rescaling) R minus R0 is +0.0002 [-0.0001, +0.0006] in T and
-  +0.00007 [-0.0001, +0.0003] in CRPS, so the difference is inside its own half-widths of 0.0003 and
-  0.0002.
-- **Trigger 6 (an interval more than twice or less than half as wide as a sister experiment's) could
-  not be evaluated.** The pages read for this experiment hold no interval for T or the believability
-  share from a sister experiment on the same rows. Experiment 745's interval for PM30 minus C30 in
-  CRPS (half-width 0.014, one-sided 95%, with seed draws) is a different contrast from K4, which is
-  on T and the believability share, and this experiment printed no K4 CRPS interval.
-- **Trigger 7 (a later experiment's design depends on this result's headline) did not fire.** The
-  verdict stops part 2, so no later design depends on this result, and the experiment reports no
-  replication.
+  by more than the half-width of the control's own interval) fired in its first reading and did not
+  fire in its second, and the audit explains the first.** The unchanged forecast R0 is the null case
+  of arms A (m = 1) and C (sigma = 0), and R0 has a lower T and CRPS than arm A on PM30, and a lower
+  T than arm C. The null settings reproduce R0 exactly (the known-answer check), and an added
+  parameter can make a forecast worse, as the mechanisms under trigger 3 show. In the second
+  reading, R and R0 are identical to 6 decimal places on PM30, C30, and IX, and on file 666 (where R
+  is the stored table and R0 is rebuilt with a rescaling) R minus R0 is +0.0002 [-0.0001, +0.0006]
+  in T and +0.00007 [-0.0001, +0.0003] in CRPS, inside half-widths of 0.0003 and 0.0002.
+- **Trigger 6 (an interval more than twice or less than half as wide as a sister experiment's) does
+  not apply as written.** The pages read for this experiment hold no interval for T or the
+  believability share from a sister experiment on the same rows. Experiment 745's interval for PM30
+  minus C30 in CRPS (half-width 0.014, one-sided 95%, with seed draws) is a different contrast from
+  K4, which is on T and the believability share.
+- **Trigger 7 (a later experiment's design depends on this result's headline) does not apply as
+  written.** The verdict stops part 2, so no later design depends on this result, and the
+  experiment reports no replication.
+- **An independent audit re-derived the headline contrasts and found the same numbers and no
+  bug.** The auditor recomputed every contrast of PM30 from the stored served tables with its own
+  pinball, coverage, peak, bootstrap, and leave-one-farm-out code, and every figure matched this
+  page to the third decimal. The served forecasts R0, B, and C equal the per-row mean of the 30
+  seeds, and arm A's forecast is exactly 1.025 times R0's in every row and quantile. The stored B
+  q99 reaches 1.080 of `capacity_before` and the C q99 reaches 1.127, so nothing re-clamps at 1.0,
+  and a Monte Carlo of the mixture matches the stored quantiles to 0.004. The clear slice
+  recomputed with no mismatch (529 forecast-clear farm-days, of which 477 are eligible), the
+  parameters read power from before each refit only, and the truth, the join keys, and the origin
+  time are aligned. The audit found no unit error, misalignment, or leakage. It added two findings
+  that this page now states: the April concentration of the believability failures, and that arm B
+  is nearly a null arm at five of six farms.
 
 **A stored capacity can differ from a recomputed one when the cleaned power record is rewritten.**
 The stored tables of file 666 were built before the record was rewritten, so for one farm the
@@ -567,13 +652,15 @@ identity check rescales each stored 666 table by its ratio, as the plan states, 
 paired with R0, so the arm contrasts and the headline files PM30 and C30 are unaffected.
 
 **The median forecast minus the mean forecast, per farm, is about +0.8 points of capacity for every
-arm.** The forecast stores quantiles only, so the mean is approximated by the trapezoid integral of
+arm (post hoc).** The forecast stores quantiles only, so the mean is approximated by the trapezoid
+integral of
 the quantile function over the 11 levels, rescaled to the span from q01 to q99, which ignores the
 tails beyond q01 and q99. On PM30 the median minus the approximate mean, in points of capacity, is
 +0.827 pooled for R0 (+0.72 to +0.95 by farm), +0.847 for arm A, +0.823 for arm B, and +0.769 for
 arm C. Arm C lowers the gap at Solar farm A by 0.13 and at Solar farm D by 0.19, and leaves the
 other farms within 0.01, which are the two farms with the largest fitted spreads. The gap changes by
-at most 0.02 for arms A and B.
+at most 0.02 for arms A and B. Arm A's gap is +0.847 pooled and arm B's is +0.823, so arm A's
+median rise of 0.77 points (post hoc) moves the median and the approximate mean together.
 
 **The believability share, the clip-binding share, and the other slices are printed in the private
 score report.** The report also holds the lead-band, calendar-month, and per-farm slices, the
@@ -611,6 +698,8 @@ inputs that script reads.
   365-day blocks; one farm took the median spread of the others), integrates the factor out with the
   cap's atom handled exactly and 21 Gauss-Hermite nodes for the continuous part, and finds each
   quantile by 40 bisection steps.
+- **Architecture, descriptive grids:** the descriptive grids use arm A at margins of 1.02, 1.05, and
+  1.10 on PM30, and arm C at spreads of 0.02, 0.05, and 0.10 on PM30's seeds 100 to 109.
 - **Architecture, look-ahead:** every parameter reads cleaned power from before the refit date only,
   and every origin a refit serves is at or after that date.
 - **Training regime:** no network is fitted. The stored networks are the 30 seeds (100 to 129) of
@@ -620,9 +709,12 @@ inputs that script reads.
   runs from 2024-04-01, with the last 61 days before each refit as the early-stopping window, AdamW
   at a learning rate of 0.002, a batch of 2,048, a weight decay of 0.0001, and 20 epochs. No
   synthetic data, no pre-training, and no GPU were used; the predict-only phases ran on the CPU.
-- **Training regime, compute:** 594 predict-only jobs ran on 5 single-thread workers in 11,862
-  seconds, which is 17.1 CPU-core-hours (the run log's total, with the other phases, was 17.74,
-  below the 20-hour stop line), with the largest process at 4.7 GB inside a 14 GB cap. The
+- **Training regime, compute:** the predict-only phases ran 594 jobs on 5 single-thread workers.
+  Of the 594 jobs, 396 are R-po jobs (198 in the first run, which failed the identity check, and 198
+  in the rerun, whose tables the page uses) and 198 are arm jobs. The arm phase took 11,862 seconds
+  of wall time and the rerun's R-po phase took 409 seconds. The 594 job times sum to 17.1
+  CPU-core-hours, of which both R-po runs are 0.96 (the run log's total, with the other phases, was
+  17.74, below the 20-hour stop line), and the largest process used 4.7 GB inside a 14 GB cap. The
   descriptive sigma grid ran on 10 of the 30 PM30 seeds (100 to 109), because the full grid would
   have taken more than twice the stop line. The wall time from the parameter phase to the charts was
   3 hours 47 minutes.
@@ -634,6 +726,11 @@ inputs that script reads.
   to 36 hours) on forecast-clear farm-days (clear-sky index at least 0.75 from the ensemble-mean
   shortwave, with at least 90% of the day's daylight half-hours observed); 529 of 1,437 farm-days
   are forecast-clear at the threshold, and 477 have enough observations. The CRPS uses 11 levels.
+- **Measurement, identity check:** before any arm is scored, R-po (the stored networks rerun on the
+  CPU) must equal the stored per-seed quantiles to within 1e-4 of `capacity_before` at every row
+  and level. Experiment 666's stored tables are rescaled by each farm's and refit's ratio of the
+  capacity recomputed from the cleaned record to the stored capacity before that comparison, as
+  "Checks" describes, and only file 666 needs the rescale.
 - **Measurement, intervals and rule:** each contrast pairs an arm with R0 on the run and the valid
   time and resamples 14-day blocks of origins (18 blocks) 40,000 times at 99.444%, which is the
   Bonferroni level for the nine deciding intervals; absolute rows use 95%. The verdict, the gain
@@ -662,7 +759,8 @@ the cap to the largest output the farm reached before, and treat the capacity as
 read these forecasts by eye, so the experiment scores how believable the forecast looks on clear
 days as well as its accuracy.
 
-**This section is the plan, committed before any number of the experiment exists.** It is part 1 of a
+**This section is the plan, committed before any number of the experiment exists.** It is part 1
+of a
 series whose slugs share the words `solar-effective-capacity`. Part 2, which would refit the
 network with a capacity rule inside training, runs only if part 1 shows that the capacity scale is
 a real lever.
@@ -680,7 +778,8 @@ was never fixed.** The pages below establish the facts the plan rests on:
 - [Experiment 505](../00505-rolling-p99-9-effective-capacity-for-wind-and-solar/result.md) found
   that the 730-day window, the window the final networks use, gives a pooled solar share above q99
   of 1.449%, with one farm at 1.506%.
-- [Experiment 659](../00659-simple-shared-network-with-fixed-physics-lite-power-wind-and-solar/result.md)
+- [Experiment 659](../00659-simple-shared-network-with-fixed-physics-lite-power-wind-and-
+solar/result.md)
   found that on 27 very sunny farm-days, 10.6% to 12.7% of observations exceed q99 in every simple
   solar arm. The sunny days were picked by observed power, so part of that excess is expected even
   from a calibrated forecast, as "Metrics" explains.
@@ -779,7 +878,8 @@ day.
   must equal the stored per-seed quantile tables to within 1e-4 of `capacity_before` at every row
   and level; the maximum and the mean absolute difference are printed. The tolerance allows for the
   stored tables having been computed on the GPU in float32, and the predict-only run uses the
-  device the arms use. **For file 666 only, the stored table is first rescaled by its farm's capacity
+  device the arms use. **For file 666 only, the stored table is first rescaled by its farm's
+  capacity
   ratio, which is R-po's `new_mw` over the stored table's own `new_mw` column, and the 1e-4
   tolerance then applies unchanged.** The stored 666 forecasts were built on 9 November, before the
   cleaned power record was rewritten, so the capacity that the current record gives for one farm is
@@ -1229,7 +1329,8 @@ of the upper quantiles conditioned on K_ens and fitted on earlier months.
   666](../00666-one-year-backtest-of-simple-wind-and-solar-networks/result.md) (`e00666_common.py`,
   `e00666_network.py`, `e00666_solar_fit.py`: the network, the mixture quantiles, the capacity
   function, and the refit list), [experiment
-  668](../00668-documentation-of-the-one-year-backtest-files-models-training-and-performance/result.md)
+  668](../00668-documentation-of-the-one-year-backtest-files-models-training-and-
+  performance/result.md)
   (`e00668_clamp_fixes.py`: the night clamp of file 666), [experiment
   742](../00742-solar-backtest-with-interpolated-cloudiness/result.md) (`e00742_common.py`,
   `e00742_score.py`, `e00742_charts.py`: the paths, the climatology, the lead bands, and the loss
@@ -1238,7 +1339,11 @@ of the upper quantiles conditioned on K_ens and fitted on earlier months.
   `e00745_export.py`: the paths, the code-hash stamp, and the export of the served forecast). The
   charts also use `plotting.ocf_theme`, and the scoring uses `studies.bootstrap` and
   `studies.experiment_store`.
-- **Data this experiment read** (never committed): experiment 745's `export/PM30/`, `export/C30/`,
+- **Data this experiment read** (never committed): the CAMS clear-sky table
+  `data/ml-experiments/00218-metered-solar-farm-plant-fit/farm_rows_cams.parquet` (the observed-
+  clear
+  slice), the cleaned power of the six farms read through `studies.power.scan_power` (the truth and
+  every capacity parameter), experiment 745's `export/PM30/`, `export/C30/`,
   and `export/PMw10/` forecasts with its `models/`, `fits/`, and `solar_inputs/`; experiment 742's
   `export/IX/`, `models/IX/`, and `solar_inputs/IX/`; experiment 666's `models/`, `fits/solar/`, and
   `solar_inputs/`; and the shared backtest folder's `solar.parquet`, `solar_calibrated.parquet`
@@ -1253,7 +1358,8 @@ of the upper quantiles conditioned on K_ens and fitted on earlier months.
       and `q01` to `q99`).
     - `scores/`: `base_rows.parquet`, `rows_<file>.parquet`, `days_<file>.parquet`,
       `farm_days.parquet`, `data_look.parquet`, `contrasts.parquet`, `verdict.json`,
-      `score_report.txt`, `data_look_report.txt`, and `writeup_checks.txt`.
+      `score_report.txt`, `data_look_report.txt`, `notes.json` (the clear-slice counts that the
+      page quotes), and `writeup_checks.txt`.
     - `controls.json`, `time_log.csv`, `job_log.csv`, `run_log.txt`, `failures/`, `review_markers/`,
       and `charts/` (Figures 1 to 6 as SVG and PNG).
     - `private/labels.json`: the map from `time_series_id` to the anonymous farm label. Never

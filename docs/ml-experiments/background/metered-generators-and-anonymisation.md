@@ -39,7 +39,7 @@ treated differently, and the last section says how.
   477 farm-days, 6 files; provisional).
 - **Adding headroom to a stored solar forecast after the fact did not lower the upper-tail pinball
   loss on forecast-clear days.** A 2.5% margin, a raised clip, and a log-normal spread of the
-  capacity gave intervals of -0.0205 to +0.0221, -0.0077 to +0.0017, and -0.0026 to +0.0135 points
+  capacity gave intervals of -0.0204 to +0.0221, -0.0077 to +0.0017, and -0.0026 to +0.0135 points
   of capacity (exp 775; 6 farms, 18 blocks of 14 days; not supported; provisional).
 - **A near-zero reading at a wind farm is not always low wind.** Of the half-hours above 1.5 times
   cut-in wind speed, 1.6%, 13%, and 30% sit in the idle band at W1, W2, and W3, and ERA5 wind speed

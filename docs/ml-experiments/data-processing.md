@@ -189,8 +189,8 @@ five farms agree to better than 1e-9. A gate that compares a rebuilt table with 
 of capacity failed at a largest gap of 1.05e-3 until each stored table was rescaled by its farm's
 ratio, after which the largest gap was 5.1e-5. Applies to experiments that rebuild a stored
 forecast. Evidence: [experiment 775](00775-solar-effective-capacity-part-1/result.md), 198 per-seed
-tables of 6 farms in 4 stored files. Confidence: medium, because the experiment has not yet had an
-audit.
+tables of 6 farms in 4 stored files. Confidence: medium, because one experiment shows it and an independent
+audit of that experiment found no fault.
 
 **Extend each cached input to the end of the window before scoring on it (high confidence for the
 dates).** A cached input is a file built from the stored tables, which a candidate trains and scores
