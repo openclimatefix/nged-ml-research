@@ -145,9 +145,12 @@ is if anything understated.
   refit time did not reach most cut-offs, because `e00397_prep.refit_of` returns the first of the
   month. The fine-tune files would have carried the suffix `_d7_`. The review also found that the
   plan wrongly said pre-training reads ERA5 to 2026-12-02: pre-training rows are a stored table that
-  ends in July 2026. The manifest's research commit is marked dirty, because two tracked files
-  changed between the last commit and the export (`e00774_redirect.py` and `e00774_export.py`); both
-  changes are in the PR.
+  ends in July 2026.
+- **Release number.** The format 2 re-export writes `model_release` 0. The 2026-12 bundle is the
+  first release that production adopts, so `e00774_set_release.py` sets the number to 1 in the
+  final bundle's manifest and rewrites the sentence in the bundle's README that explains the field.
+  The bundle was exported again from a clean commit, so the manifest's research commit is not marked
+  dirty. The export reused the stored prediction pass of the same fitted weights, so no fit reran.
 
 ## Method
 
@@ -209,6 +212,7 @@ minutes, or 0.15 GPU-hours. The data build before it was not GPU work.
   and 704 at the new inputs and the refit time, and run pre-training, step 2, and fine-tune.
 - `e00774_capture.py`, `e00774_export.py`, `e00774_check.py`, `run_export.sh`, `reference_check.py`,
   `bundle_readme.md`: capture and export the format 1 bundle.
+- `e00774_set_release.py`: sets `model_release` to 1 in the final bundle.
 - `e00774_compare.py`: the sanity comparison with the 2026-10 bundle.
 - `data/ml-experiments/00774-primary-substation-nn-v1-refit-2026-12/`: inputs, chain, scratch, logs,
   and the format 1 bundle (`bundles/drop/2026-12`).
