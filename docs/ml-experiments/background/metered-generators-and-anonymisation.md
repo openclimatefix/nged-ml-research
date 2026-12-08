@@ -35,8 +35,8 @@ treated differently, and the last section says how.
 - **The stored solar forecast's largest q99 of a forecast-clear day sits below the farm's observed
   peak on 6.7% of the farm-days (95% interval 2.5% to 13.2%), and on 27 of the 32 such days the
   shortfall is under 2 points of capacity.** The share is 5.5% to 7.3% in the other stored solar
-  files ([experiment 775](../00775-solar-effective-capacity-part-1/result.md)) (exp 775; 6 farms,
-  477 farm-days, 6 files; provisional).
+  files, as [experiment 775](../00775-solar-effective-capacity-part-1/result.md) reports (exp 775; 6
+  farms, 477 farm-days, 6 files; provisional).
 - **Adding headroom to a stored solar forecast after the fact did not lower the upper-tail pinball
   loss on forecast-clear days.** A 2.5% margin, a raised clip, and a log-normal spread of the
   capacity gave intervals of -0.0204 to +0.0221, -0.0077 to +0.0017, and -0.0026 to +0.0135 points
