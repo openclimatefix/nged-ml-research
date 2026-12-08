@@ -14,9 +14,9 @@ Usage: python e00650_data.py MONTH
 import sys
 import time
 
-import e00578_common as k578  # ty: ignore[unresolved-import]
-import e00598_signals as s598  # ty: ignore[unresolved-import]
-import e00647_data as d647  # ty: ignore[unresolved-import]
+import e00578_common as k578  # ty: ignore[import-not-found]
+import e00598_signals as s598  # ty: ignore[import-not-found]
+import e00647_data as d647  # ty: ignore[import-not-found]
 import e00650_common as c650
 import numpy as np
 

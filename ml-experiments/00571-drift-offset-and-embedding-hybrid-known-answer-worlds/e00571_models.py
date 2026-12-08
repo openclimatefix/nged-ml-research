@@ -22,10 +22,10 @@ encoders. A position is clamped to the newest knot (flat extrapolation).
 
 from typing import Final
 
-import e00397_models as base  # ty: ignore[unresolved-import]
-import e00559_model as m  # ty: ignore[unresolved-import]
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import e00397_models as base  # ty: ignore[import-not-found]
+import e00559_model as m  # ty: ignore[import-not-found]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
 TAU_COL: Final[int] = m.N_INPUTS
 U_COL: Final[int] = m.N_INPUTS
@@ -226,9 +226,9 @@ def load_pre_into_ft(*, model: nn.Module, state: dict[str, torch.Tensor]) -> Non
         ), missing
         assert not missing.unexpected_keys, missing
         with torch.no_grad():
-            model.knots_old.copy_(knots[:, :-1])  # ty: ignore[call-non-callable]
+            model.knots_old.copy_(knots[:, :-1])  # ty: ignore[not-callable]
             model.knot_new.copy_(knots[:, -1])
-            model.off_old.copy_(off[:, :-1])  # ty: ignore[call-non-callable]
+            model.off_old.copy_(off[:, :-1])  # ty: ignore[not-callable]
             model.off_new.copy_(off[:, -1])
         return
     rest = {a: v for a, v in state.items() if not a.startswith("mixer_ft.")}

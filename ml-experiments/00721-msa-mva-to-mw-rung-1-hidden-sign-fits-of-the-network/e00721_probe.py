@@ -94,16 +94,16 @@ def probe_capacity(*, fold: str, device: str) -> dict[str, float]:
     The `W2` build then adds the oracle increment once, in `share_scale_with_injection`; probing the
     injected reading would count the farm twice.
     """
-    import e00428_data as data  # ty: ignore[unresolved-import]
-    import e00448_run as r448  # ty: ignore[unresolved-import]
-    import e00510_common as c  # ty: ignore[unresolved-import]
-    import e00554_model as m  # ty: ignore[unresolved-import]
-    import e00621_common as k621  # ty: ignore[unresolved-import]
-    import e00621_fit as f621  # ty: ignore[unresolved-import]
-    import e00662_common as k  # ty: ignore[unresolved-import]
-    import e00662_fit as fit662  # ty: ignore[unresolved-import]
-    import e00662_probe as probe  # ty: ignore[unresolved-import]
-    import torch  # ty: ignore[unresolved-import]
+    import e00428_data as data  # ty: ignore[import-not-found]
+    import e00448_run as r448  # ty: ignore[import-not-found]
+    import e00510_common as c  # ty: ignore[import-not-found]
+    import e00554_model as m  # ty: ignore[import-not-found]
+    import e00621_common as k621  # ty: ignore[import-not-found]
+    import e00621_fit as f621  # ty: ignore[import-not-found]
+    import e00662_common as k  # ty: ignore[import-not-found]
+    import e00662_fit as fit662  # ty: ignore[import-not-found]
+    import e00662_probe as probe  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[import-not-found]
 
     gi = real.load_grid_inputs(fold=fold, seed=0, phase="train", with_farms=True)
     w = real.build_fold_world_arrays(
@@ -196,7 +196,7 @@ def run_probes(
     run is timed and the manager told before the second"); a later launch continues.
     """
     import e00721_paths
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     e00721_paths.pin_threads()
     if device.startswith("cuda"):

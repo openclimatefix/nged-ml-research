@@ -14,9 +14,9 @@ masked twin's. Writes `work/gate_events.csv` and `work/gate_cost.csv`.
 
 import datetime as dt
 
-import e00400_blend as b400  # ty: ignore[unresolved-import]
-import e00578_common as k  # ty: ignore[unresolved-import]
-import e00578_nra as nra  # ty: ignore[unresolved-import]
+import e00400_blend as b400  # ty: ignore[import-not-found]
+import e00578_common as k  # ty: ignore[import-not-found]
+import e00578_nra as nra  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

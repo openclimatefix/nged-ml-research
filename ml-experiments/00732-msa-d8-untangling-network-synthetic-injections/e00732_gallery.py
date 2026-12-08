@@ -133,7 +133,7 @@ def lines_chart(
     lines = (
         alt.Chart(data)
         .mark_line(aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "hour:Q",
                 title=WINDOW_X_TITLE if scored else "Hours from the start of day 1 (UTC)",
@@ -164,7 +164,7 @@ def lines_chart(
         layers.append(
             alt.Chart(pl.DataFrame({"a": [12.0], "b": [36.0]}))
             .mark_rect(color=SKY, opacity=0.12, aria=False)
-            .encode(x="a:Q", x2="b:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x="a:Q", x2="b:Q")  # ty: ignore[missing-attribute]
         )
     if hidden is not None and hidden.any():
         idx = np.flatnonzero(hidden)
@@ -172,22 +172,22 @@ def lines_chart(
         layers.append(
             alt.Chart(span)
             .mark_rect(color=HIDDEN_FILL, opacity=0.35, aria=False)
-            .encode(x="a:Q", x2="b:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x="a:Q", x2="b:Q")  # ty: ignore[missing-attribute]
         )
     layers.append(lines)
     if len(rules):
         layers.append(
             alt.Chart(pl.DataFrame({"h": [float(h) for h in rules]}))
             .mark_rule(color="#000000", strokeDash=[2, 3], aria=False)
-            .encode(x="h:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x="h:Q")  # ty: ignore[missing-attribute]
         )
     if marks is not None and np.asarray(marks).size:
         layers.append(
             alt.Chart(pl.DataFrame({"h": (np.asarray(marks, dtype=float) / 2.0)}))
             .mark_tick(color=PURPLE, thickness=2, size=6, aria=False, y=height - 4)
-            .encode(x="h:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x="h:Q")  # ty: ignore[missing-attribute]
         )
-    return alt.layer(*layers).properties(  # ty: ignore[invalid-return-type]
+    return alt.layer(*layers).properties(  # ty: ignore[invalid-explicit-return]
         width=WIDTH_PX, height=height, title=alt.TitleParams(title, anchor="start")
     )
 
@@ -946,7 +946,7 @@ def histogram_chart(
         ]
     x = alt.X("a:Q", title=x_title, scale=alt.Scale(type="log" if log else "linear"))
     bars = (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_bar(opacity=0.6, aria=False)
         .encode(
             x=x,
@@ -958,12 +958,12 @@ def histogram_chart(
                 legend=alt.Legend(orient="top", title=None),
             ),
         )
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     rules = (
-        alt.Chart(pl.DataFrame({"v": [lo, hi]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"v": [lo, hi]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="#000000", strokeDash=[3, 3], aria=False)
         .encode(x="v:Q")
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     return (bars + rules).properties(
         width=WIDTH_PX,
         height=110,
@@ -995,11 +995,11 @@ def table_chart(*, table: Sequence[Mapping[str, object]]) -> alt.LayerChart:
     base = alt.Chart(data).encode(
         x=alt.X("duration:N", sort=list(DURATION_BAND_LABELS), title="Duration band"),
         y=alt.Y("row:N", title=None),
-    )  # ty: ignore[unresolved-attribute]
-    rect = base.mark_rect(aria=False).encode(  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
+    rect = base.mark_rect(aria=False).encode(  # ty: ignore[missing-attribute]
         color=alt.Color("t0:Q", title="Settled T0 (points)", scale=alt.Scale(scheme="blues"))
     )
-    text = base.mark_text(aria=False, fontSize=9).encode(text="label:N")  # ty: ignore[unresolved-attribute]
+    text = base.mark_text(aria=False, fontSize=9).encode(text="label:N")  # ty: ignore[missing-attribute]
     return (rect + text).properties(
         width=WIDTH_PX,
         height=22 * max(len({r["row"] for r in data.to_dicts()}), 1),
@@ -1155,7 +1155,7 @@ def panel_g16(*, summary: Mapping[str, object]) -> tuple[dict[str, alt.TopLevelM
     banks = summary["banks"]
     paired = {
         name: [1.0 - float(u) for u in rec["share_unpaired_by_month_position"]]  # ty: ignore[invalid-argument-type, not-subscriptable]
-        for name, rec in banks.items()  # ty: ignore[unresolved-attribute]
+        for name, rec in banks.items()  # ty: ignore[missing-attribute]
         if name.startswith("train_s")
     }
     rows = [
@@ -1166,7 +1166,7 @@ def panel_g16(*, summary: Mapping[str, object]) -> tuple[dict[str, alt.TopLevelM
     if not rows:
         return {}, False, "no training bank in the summary"
     bars = (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_line(point=True, aria=False)
         .encode(
             x=alt.X("month:Q", title="Month, in time order", axis=alt.Axis(format="d")),
@@ -1182,12 +1182,12 @@ def panel_g16(*, summary: Mapping[str, object]) -> tuple[dict[str, alt.TopLevelM
                 legend=alt.Legend(orient="top"),
             ),
         )
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     bound = (
-        alt.Chart(pl.DataFrame({"y": [1.0 - core.MAX_UNPAIRED_SHARE]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [1.0 - core.MAX_UNPAIRED_SHARE]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="#000000", strokeDash=[3, 3], aria=False)
         .encode(y="y:Q")
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     chart = (bars + bound).properties(
         width=WIDTH_PX,
         height=160,
@@ -1338,7 +1338,7 @@ def panel_g18(
         for k, v in groups.items()
         if v
     }
-    return charts, check_g18(wins=groups), f"draws {[len(v) for v in groups.values()]}"  # ty: ignore[invalid-return-type]
+    return charts, check_g18(wins=groups), f"draws {[len(v) for v in groups.values()]}"  # ty: ignore[invalid-explicit-return]
 
 
 # --------------------------------------------------------------------------- G19: the three transfer shapes
@@ -1413,7 +1413,7 @@ def check_g19(*, shapes: Mapping[str, Win] | None) -> bool:
     """
     if not shapes or set(shapes) != set(core.SHAPES):
         return False
-    t0 = shapes["constant"].transfer.size  # ty: ignore[unresolved-attribute]
+    t0 = shapes["constant"].transfer.size  # ty: ignore[missing-attribute]
     spread = {}
     for name, w in shapes.items():
         tr = w.transfer
@@ -1445,7 +1445,7 @@ def panel_g19(
         return {}, False, "no segment holds all three shapes"
     charts = []
     for name, w in shapes.items():
-        t0 = w.transfer.size  # ty: ignore[unresolved-attribute]
+        t0 = w.transfer.size  # ty: ignore[missing-attribute]
         charts.append(
             lines_chart(
                 series={
@@ -1524,7 +1524,7 @@ def mirror_points(*, overlays: Sequence[ov.TransferOverlay]) -> list[dict[str, o
                 "change": float(np.mean(diff[seen])), "minus_load": -float(np.mean(level[seen])),
                 "max_gap": float(np.max(np.abs(diff[seen] + expected[tr.partner][span][seen]))),
             })  # fmt: skip
-    return rows  # ty: ignore[invalid-return-type]
+    return rows  # ty: ignore[invalid-explicit-return]
 
 
 def check_g20(
@@ -1579,7 +1579,7 @@ def panel_g20(
     lowest = min(float(r["share"]) for r in cov_rows)  # ty: ignore[invalid-argument-type]
     coverage_floor = min(0.5, float(np.floor(lowest * 10.0) / 10.0))
     cov = (
-        alt.Chart(pl.DataFrame(cov_rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(cov_rows))  # ty: ignore[missing-attribute]
         .mark_line(point=True, aria=False)
         .encode(
             x=alt.X("month:Q", title="Month, in time order", axis=alt.Axis(format="d")),
@@ -1593,10 +1593,10 @@ def panel_g20(
                 scale=alt.Scale(domain=list(nb.NEIGHBOURS), range=[BLUE, ORANGE, GREEN]),
                 legend=alt.Legend(orient="top", title=None),
             ),
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         + alt.Chart(pl.DataFrame({"y": [nb.MIN_COVERAGE]}))
         .mark_rule(color="#000000", strokeDash=[3, 3], aria=False)
-        .encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+        .encode(y="y:Q")  # ty: ignore[missing-attribute]
     ).properties(
         width=WIDTH_PX,
         height=130,
@@ -1622,12 +1622,12 @@ def panel_g20(
     ]
     lim = max([abs(float(r["minus_load"])) for r in scatter_rows] + [1.0])  # ty: ignore[invalid-argument-type]
     diag = (
-        alt.Chart(pl.DataFrame({"a": [-lim, lim]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"a": [-lim, lim]}))  # ty: ignore[missing-attribute]
         .mark_line(color="#000000", strokeDash=[3, 3], aria=False)
         .encode(x="a:Q", y="a:Q")
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     dots = (
-        alt.Chart(pl.DataFrame(scatter_rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(scatter_rows))  # ty: ignore[missing-attribute]
         .mark_point(filled=True, opacity=0.6, aria=False)
         .encode(
             x=alt.X("minus_load:Q", title="Minus the mean transferred load (points)"),
@@ -1638,7 +1638,7 @@ def panel_g20(
                 legend=alt.Legend(orient="top", title=None),
             ),
         )
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     scatter = (
         (diag + dots).properties(
             width=WIDTH_PX,
@@ -2099,7 +2099,7 @@ def stage_gallery(
     summary = stages.read_json(path=root / "overlays" / "summary.json")
     te = banks729.load_bank(path=banks730.bank_path(root=root730, kind="test"))
     tr = banks729.load_bank(path=banks730.bank_path(root=root730, kind="train", seed=0))
-    arrays = env.neighbours  # ty: ignore[unresolved-attribute]
+    arrays = env.neighbours  # ty: ignore[missing-attribute]
     test_overlays = ov.overlay_segments(segments=te.segments, kind="test", neighbours=arrays)
     train_overlays = ov.overlay_segments(
         segments=tr.segments, kind="train", seed=0, neighbours=arrays
@@ -2108,14 +2108,14 @@ def stage_gallery(
         overlays=train_overlays,
         holidays=env.holidays,
         stats=env.stats,
-        medians=env.medians,  # ty: ignore[unresolved-attribute]
-    )  # ty: ignore[unresolved-attribute]
+        medians=env.medians,  # ty: ignore[missing-attribute]
+    )  # ty: ignore[missing-attribute]
     limits = stages.read_json(path=root / "limits.json")
     panels = build_panels(
         test_overlays=test_overlays, test_segments=te.segments, train_overlays=train_overlays, train_prepared=prepared,
         train_index=ov.build_pair_index(segments=tr.segments, sources=core.TEST_SIBLING_SOURCES), test_index=ov.build_pair_index(segments=te.segments, sources=core.TEST_SIBLING_SOURCES),
-        test_index_both=ov.build_pair_index(segments=te.segments), overlay_summary=summary, base_dates=base.dates, reading=base.reading,  # ty: ignore[unresolved-attribute]
-        arrays=arrays, medians=env.medians, noise_d8=float(limits["noise_units"]["D8"]),  # ty: ignore[unresolved-attribute]
+        test_index_both=ov.build_pair_index(segments=te.segments), overlay_summary=summary, base_dates=base.dates, reading=base.reading,  # ty: ignore[missing-attribute]
+        arrays=arrays, medians=env.medians, noise_d8=float(limits["noise_units"]["D8"]),  # ty: ignore[missing-attribute]
     )  # fmt: skip
     private = gallery_private_dir(root=root)
     save_panels(panels=panels, public_dir=root / "figures" / "gallery", private_dir=private)

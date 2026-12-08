@@ -23,8 +23,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 
-import e00722_core as core722  # ty: ignore[unresolved-import]
-import e00722_sky as sky  # ty: ignore[unresolved-import]
+import e00722_core as core722  # ty: ignore[import-not-found]
+import e00722_sky as sky  # ty: ignore[import-not-found]
 import e00723_core as core
 import numpy as np
 import polars as pl

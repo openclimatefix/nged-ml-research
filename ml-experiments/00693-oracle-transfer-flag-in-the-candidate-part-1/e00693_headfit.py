@@ -27,16 +27,16 @@ import time
 from pathlib import Path
 from typing import Final
 
-import e00647_fit as f647  # ty: ignore[unresolved-import]
-import e00652_score as s652  # ty: ignore[unresolved-import]
+import e00647_fit as f647  # ty: ignore[import-not-found]
+import e00652_score as s652  # ty: ignore[import-not-found]
 import e00693_headdata as hd
 import e00693_scoring as sc
 import numpy as np
-import p667_data as dat  # ty: ignore[unresolved-import]
-import p667_fit as base  # ty: ignore[unresolved-import]
-import p667_head as head667  # ty: ignore[unresolved-import]
+import p667_data as dat  # ty: ignore[import-not-found]
+import p667_fit as base  # ty: ignore[import-not-found]
+import p667_head as head667  # ty: ignore[import-not-found]
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 OUT: Final = hd.ROOT / "head_fits"
 SCORES: Final = hd.ROOT / "head_scores"

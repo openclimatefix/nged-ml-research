@@ -18,12 +18,12 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00087_fit_demand as fd  # ty: ignore[unresolved-import]
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00410_stale_score as score410  # ty: ignore[unresolved-import]
-import e00422_predict as predict422  # ty: ignore[unresolved-import]
-import e00422_score as score422  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00087_fit_demand as fd  # ty: ignore[import-not-found]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00410_stale_score as score410  # ty: ignore[import-not-found]
+import e00422_predict as predict422  # ty: ignore[import-not-found]
+import e00422_score as score422  # ty: ignore[import-not-found]
 import polars as pl
 from plotting import ocf_theme as theme
 
@@ -97,14 +97,14 @@ def figure_losses(*, data: pl.DataFrame) -> None:
         scale=alt.Scale(domain=SOURCES, range=SOURCE_COLOURS),
         legend=alt.Legend(title="Training arm", orient="top"),
     )
-    rules = base.mark_rule(strokeWidth=1.5).encode(  # ty: ignore[unresolved-attribute]
+    rules = base.mark_rule(strokeWidth=1.5).encode(  # ty: ignore[missing-attribute]
         y=y,
         x=alt.X("lower:Q", title="CRPS loss against the fresh case (points)"),
         x2="upper:Q",
         color=colour,
         yOffset="source:N",
     )
-    dots = base.mark_point(filled=True, size=30).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=30).encode(  # ty: ignore[missing-attribute]
         y=y, x="diff:Q", color=colour, yOffset="source:N"
     )
     chart = (
@@ -140,7 +140,7 @@ def figure_delay(*, data: pl.DataFrame) -> None:
     chart = (
         alt.Chart(sub.to_pandas())
         .mark_line(point=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("delay:Q", title="Delay of the newest reading (hours)"),
             y=alt.Y("diff:Q", title="CRPS loss (points)"),
             color=alt.Color(
@@ -172,16 +172,16 @@ def figure_cost(*, data: pl.DataFrame) -> None:
     )
     base = alt.Chart(sub.to_pandas())
     y = alt.Y("source:N", sort=SOURCES[1:], title=None)
-    rule = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    rule = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         y=y,
         x=alt.X("lower:Q", title="Fresh-case CRPS minus T0's (points; negative is better)"),
         x2="upper:Q",
     )
-    dot = base.mark_point(filled=True, size=60).encode(y=y, x="diff:Q")  # ty: ignore[unresolved-attribute]
+    dot = base.mark_point(filled=True, size=60).encode(y=y, x="diff:Q")  # ty: ignore[missing-attribute]
     zero = (
         alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas())
         .mark_rule(strokeDash=[3, 3])
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     chart = (
         (rule + dot + zero)
@@ -251,7 +251,7 @@ def figure_examples() -> None:
             band90 = (
                 alt.Chart(pdata)
                 .mark_area(opacity=0.12)
-                .encode(  # ty: ignore[unresolved-attribute]
+                .encode(  # ty: ignore[missing-attribute]
                     x=x,
                     y=alt.Y("q05:Q", title="Power (points of capacity)"),
                     y2="q95:Q",
@@ -261,15 +261,15 @@ def figure_examples() -> None:
             band50 = (
                 alt.Chart(pdata)
                 .mark_area(opacity=0.25)
-                .encode(  # ty: ignore[unresolved-attribute]
+                .encode(  # ty: ignore[missing-attribute]
                     x=x, y="q25:Q", y2="q75:Q", color=colour
                 )
             )
-            line = alt.Chart(pdata).mark_line().encode(x=x, y="q50:Q", color=colour)  # ty: ignore[unresolved-attribute]
+            line = alt.Chart(pdata).mark_line().encode(x=x, y="q50:Q", color=colour)  # ty: ignore[missing-attribute]
             actual_line = (
                 alt.Chart(truth.to_pandas())
                 .mark_line(color="black", strokeDash=[3, 2])
-                .encode(x="valid_time:T", y="actual:Q")  # ty: ignore[unresolved-attribute]
+                .encode(x="valid_time:T", y="actual:Q")  # ty: ignore[missing-attribute]
             )
             chart = (band90 + band50 + line + actual_line).properties(
                 width=620,

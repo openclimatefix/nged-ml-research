@@ -90,7 +90,7 @@ def figure_1_headline() -> alt.TopLevelMixin:
     order = [labels[k] for k in labels if k in rows["contrast"].to_list()]
     base = alt.Chart(rows)
     y = alt.Y("label:N", sort=order, title=None, axis=alt.Axis(labelLimit=330))
-    rules = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[unresolved-attribute]
+    rules = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[missing-attribute]
         y=y,
         x=alt.X(
             "low:Q",
@@ -107,15 +107,15 @@ def figure_1_headline() -> alt.TopLevelMixin:
             legend=alt.Legend(title=None, orient="top"),
         ),
     )
-    dots = base.mark_point(filled=True, size=70, color=DARK).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=70, color=DARK).encode(  # ty: ignore[missing-attribute]
         y=y, x="scored QS:Q", tooltip=["contrast", "scored QS"]
     )
-    replicate = base.mark_point(filled=False, size=70, color=DARK, shape="diamond").encode(  # ty: ignore[unresolved-attribute]
+    replicate = base.mark_point(filled=False, size=70, color=DARK, shape="diamond").encode(  # ty: ignore[missing-attribute]
         y=y, x="replicate QS:Q"
     )
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=GREY).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=GREY).encode(x="x:Q")  # ty: ignore[missing-attribute]
     threshold = (
-        alt.Chart(pl.DataFrame({"x": [-THRESHOLD_POINTS]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [-THRESHOLD_POINTS]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=GREY, strokeDash=[4, 3])
         .encode(x="x:Q")
     )
@@ -172,7 +172,7 @@ def figure_2_absolute() -> alt.TopLevelMixin:
         ocf.DATA_GREEN,
     ]
     return (
-        alt.Chart(long)  # ty: ignore[unresolved-attribute]
+        alt.Chart(long)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=60)
         .encode(
             y=alt.Y("site:N", sort=[*SITE_ORDER, "pooled (5 sites)"], title=None),
@@ -232,7 +232,7 @@ def figure_3_splits() -> alt.TopLevelMixin:
         arm=pl.col("contrast").replace_strict(wanted),
     )
     return (
-        alt.Chart(long)  # ty: ignore[unresolved-attribute]
+        alt.Chart(long)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             y=alt.Y("split:N", sort=list(splits.values()), title=None),
@@ -277,7 +277,7 @@ def figure_4_profiles() -> alt.TopLevelMixin:
     frame = pl.DataFrame(rows)
     order = [*SITE_ORDER, "D9"]
     lines = (
-        alt.Chart()  # ty: ignore[unresolved-attribute]
+        alt.Chart()  # ty: ignore[missing-attribute]
         .mark_line(point=True, color=ocf.DATA_BLUE)
         .encode(
             x=alt.X(
@@ -293,12 +293,12 @@ def figure_4_profiles() -> alt.TopLevelMixin:
         )
     )
     base_rule = (
-        alt.Chart()  # ty: ignore[unresolved-attribute]
+        alt.Chart()  # ty: ignore[missing-attribute]
         .mark_rule(color=ocf.BRAND_ORANGE, strokeDash=[4, 3])
         .encode(x=alt.datum(common.BASE_THRESHOLD_C))
     )
     two = (
-        alt.Chart()  # ty: ignore[unresolved-attribute]
+        alt.Chart()  # ty: ignore[missing-attribute]
         .mark_rule(color=GREY)
         .encode(y=alt.datum(2.0))
     )
@@ -331,12 +331,12 @@ def figure_5_gate3() -> alt.TopLevelMixin:
     width = gate["b_median_width_c"]
     scale = alt.Scale(domain=[11.5, 19.5])
     diagonal = (
-        alt.Chart(pl.DataFrame({"x": [12.0, 19.0], "y": [12.0, 19.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [12.0, 19.0], "y": [12.0, 19.0]}))  # ty: ignore[missing-attribute]
         .mark_line(color=GREY, strokeDash=[4, 3])
         .encode(x=alt.X("x:Q", scale=scale), y=alt.Y("y:Q", scale=scale))
     )
     bars = (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_rule(opacity=0.6, clip=True)
         .encode(
             x=alt.X("true_threshold_c:Q", title="True threshold (degrees C)", scale=scale),
@@ -350,7 +350,7 @@ def figure_5_gate3() -> alt.TopLevelMixin:
         )
     )
     dots = (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=25, color=DARK, clip=True)
         .encode(
             x="true_threshold_c:Q",
@@ -395,7 +395,7 @@ def figure_6_gate2() -> alt.TopLevelMixin:
         ]
     )
     bars = (
-        alt.Chart(long)  # ty: ignore[unresolved-attribute]
+        alt.Chart(long)  # ty: ignore[missing-attribute]
         .mark_bar(opacity=0.8)
         .encode(
             x=alt.X(
@@ -414,7 +414,7 @@ def figure_6_gate2() -> alt.TopLevelMixin:
             ),
         )
     )
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=GREY).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=GREY).encode(x="x:Q")  # ty: ignore[missing-attribute]
     return (bars + zero).properties(
         width=WIDTH,
         height=170,

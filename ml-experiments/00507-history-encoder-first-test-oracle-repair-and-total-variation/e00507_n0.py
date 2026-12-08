@@ -16,11 +16,11 @@ ml-experiments/00507-*/run.sh ml-experiments/00507-*/e00507_n0.py leaks
 import argparse
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00435_nra_actuals as nra  # ty: ignore[unresolved-import]
-import e00507_common as c  # ty: ignore[unresolved-import]
-import e00507_lagless as lab  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00435_nra_actuals as nra  # ty: ignore[import-not-found]
+import e00507_common as c  # ty: ignore[import-not-found]
+import e00507_lagless as lab  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

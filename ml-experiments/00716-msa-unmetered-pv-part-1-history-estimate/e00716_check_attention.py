@@ -15,7 +15,7 @@ import tempfile
 from pathlib import Path
 from typing import Final
 
-import e00713_layout as lay  # ty: ignore[unresolved-import]
+import e00713_layout as lay  # ty: ignore[import-not-found]
 import e00716_arms as arms
 import e00716_attention_extract as ex
 import e00716_batch as pvb
@@ -23,7 +23,7 @@ import e00716_check_batch as cb
 import e00716_model as pvm
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 WEEKDAY_SLOTS: Final = {1: [6, 13], 7: [7, 14]}
 """The history slots whose row has the target's weekday: slot k is age k+1, and lead day L adds L-1 days."""

@@ -8,12 +8,12 @@ D-numbers and dates. Gates and colours are fixed by `GATE_COLOUR`.
 from pathlib import Path
 
 import altair as alt
-import e00582_score as sc  # ty: ignore[unresolved-import]
-import e00583_common as c  # ty: ignore[unresolved-import]
-import e00583_figures as f3  # ty: ignore[unresolved-import]
-import e00583_score as s3  # ty: ignore[unresolved-import]
-import e00592_common as g  # ty: ignore[unresolved-import]
-import e00592_score as s  # ty: ignore[unresolved-import]
+import e00582_score as sc  # ty: ignore[import-not-found]
+import e00583_common as c  # ty: ignore[import-not-found]
+import e00583_figures as f3  # ty: ignore[import-not-found]
+import e00583_score as s3  # ty: ignore[import-not-found]
+import e00592_common as g  # ty: ignore[import-not-found]
+import e00592_score as s  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from plotting import ocf_theme as theme
@@ -51,7 +51,7 @@ def read(name: str) -> pl.DataFrame:
 
 
 def save(chart: alt.TopLevelMixin, name: str) -> None:
-    chart.save(str(DOCS / name))  # ty: ignore[unresolved-attribute]
+    chart.save(str(DOCS / name))  # ty: ignore[missing-attribute]
 
 
 def vstack(*, df: pl.DataFrame, col: str, build, title: list[str]) -> alt.VConcatChart:
@@ -94,7 +94,7 @@ def headline() -> None:
     df = df.with_columns(cls=pl.col("length_class").replace(LEN))
 
     def build(d: pl.DataFrame) -> alt.LayerChart:
-        base = alt.Chart(d).encode(  # ty: ignore[unresolved-attribute]
+        base = alt.Chart(d).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "false_triggers_per_primary_year:Q",
                 title="False triggers per Primary-year, event-free days (smaller is better)",
@@ -107,14 +107,14 @@ def headline() -> None:
             ),
             color=gate_colour(),
         )
-        return alt.layer(  # ty: ignore[invalid-return-type]
+        return alt.layer(  # ty: ignore[invalid-explicit-return]
             alt.Chart(pl.DataFrame({"y": [0.9]}))
             .mark_rule(strokeDash=[4, 3], color="#444")
-            .encode(y=alt.Y("y:Q", scale=alt.Scale(domain=[0.86, 0.93]))),  # ty: ignore[unresolved-attribute]
+            .encode(y=alt.Y("y:Q", scale=alt.Scale(domain=[0.86, 0.93]))),  # ty: ignore[missing-attribute]
             alt.Chart(pl.DataFrame({"x": [1.0]}))
             .mark_rule(strokeDash=[4, 3], color="#444")
-            .encode(x="x:Q"),  # ty: ignore[unresolved-attribute]
-            base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+            .encode(x="x:Q"),  # ty: ignore[missing-attribute]
+            base.mark_rule().encode(  # ty: ignore[missing-attribute]
                 y=alt.Y("cover90_lo:Q", scale=alt.Scale(domain=[0.86, 0.93])), y2="cover90_hi:Q"
             ),
             base.mark_point(filled=True, size=70),  # ty: ignore[invalid-argument-type]
@@ -146,7 +146,7 @@ def coverage_by_phase() -> None:
         .rename({"arm": "gate"})
     )
     order = ["before", "days0-3", "days4-end", "after0-7", "after7-14"]
-    base = alt.Chart(b).encode(  # ty: ignore[unresolved-attribute]
+    base = alt.Chart(b).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "phase:N",
             sort=order,
@@ -163,12 +163,12 @@ def coverage_by_phase() -> None:
     )
     chart = alt.layer(
         base.mark_point(filled=True, size=45),  # ty: ignore[invalid-argument-type]
-        base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule().encode(  # ty: ignore[missing-attribute]
             y=alt.Y("cover90_lo:Q", scale=alt.Scale(domain=[0.75, 1.0])), y2="cover90_hi:Q"
         ),
         alt.Chart(pl.DataFrame({"y": [0.9]}))
         .mark_rule(strokeDash=[4, 3], color="#444")
-        .encode(y=alt.Y("y:Q", scale=alt.Scale(domain=[0.75, 1.0]))),  # ty: ignore[unresolved-attribute]
+        .encode(y=alt.Y("y:Q", scale=alt.Scale(domain=[0.75, 1.0]))),  # ty: ignore[missing-attribute]
     ).properties(
         width=W,
         height=230,
@@ -201,7 +201,7 @@ def detection_delay() -> None:
                 }
             )
     chart = (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X(
@@ -244,7 +244,7 @@ def end_delay() -> None:
         .filter(pl.col("days_end_to_snap_back") <= 8)
     )
     chart = (
-        alt.Chart(d)  # ty: ignore[unresolved-attribute]
+        alt.Chart(d)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             x=alt.X(
@@ -287,14 +287,14 @@ def false_alarm_cost() -> None:
     ).filter(pl.col("gate") != "G0")
 
     def build(d: pl.DataFrame) -> alt.LayerChart:
-        base = alt.Chart(d).encode(y=alt.Y("gate:N", title=None), color=gate_colour(legend=False))  # ty: ignore[unresolved-attribute]
-        return alt.layer(  # ty: ignore[invalid-return-type]
-            alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#444").encode(x="x:Q"),  # ty: ignore[unresolved-attribute]
-            base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+        base = alt.Chart(d).encode(y=alt.Y("gate:N", title=None), color=gate_colour(legend=False))  # ty: ignore[missing-attribute]
+        return alt.layer(  # ty: ignore[invalid-explicit-return]
+            alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#444").encode(x="x:Q"),  # ty: ignore[missing-attribute]
+            base.mark_rule().encode(  # ty: ignore[missing-attribute]
                 x=alt.X("lo:Q", title="Minus G0's loss, points of capacity (smaller is better)"),
                 x2="hi:Q",
             ),
-            base.mark_point(filled=True, size=60).encode(x="d:Q"),  # ty: ignore[unresolved-attribute]
+            base.mark_point(filled=True, size=60).encode(x="d:Q"),  # ty: ignore[missing-attribute]
         ).properties(width=W, height=110)
 
     save(
@@ -318,10 +318,10 @@ def real_pair() -> None:
     )
 
     def build(d: pl.DataFrame) -> alt.LayerChart:
-        return alt.layer(  # ty: ignore[invalid-return-type]
+        return alt.layer(  # ty: ignore[invalid-explicit-return]
             alt.Chart(d)
             .mark_bar()
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("phase:N", title=None, axis=alt.Axis(labelAngle=0)),
                 y=alt.Y(
                     "cover90:Q",
@@ -333,7 +333,7 @@ def real_pair() -> None:
             ),
             alt.Chart(pl.DataFrame({"y": [0.9]}))
             .mark_rule(strokeDash=[4, 3], color="#444")
-            .encode(y=alt.Y("y:Q", scale=alt.Scale(domain=[0, 1]))),  # ty: ignore[unresolved-attribute]
+            .encode(y=alt.Y("y:Q", scale=alt.Scale(domain=[0, 1]))),  # ty: ignore[missing-attribute]
         ).properties(width=W, height=130)
 
     save(
@@ -385,7 +385,7 @@ def timelines() -> None:
         heat = (
             alt.Chart(d)
             .mark_rect()
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("day:Q", title="Days since the load-shift began"),
                 x2="day2:Q",
                 y=alt.Y("gate:N", title=None),
@@ -396,10 +396,10 @@ def timelines() -> None:
                 ),
             )
         )
-        return alt.layer(  # ty: ignore[invalid-return-type]
+        return alt.layer(  # ty: ignore[invalid-explicit-return]
             heat,
-            alt.Chart(pl.DataFrame({"x": [0]})).mark_rule(color="#000").encode(x="x:Q"),  # ty: ignore[unresolved-attribute]
-        ).properties(width=W, height=80)  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"x": [0]})).mark_rule(color="#000").encode(x="x:Q"),  # ty: ignore[missing-attribute]
+        ).properties(width=W, height=80)  # ty: ignore[missing-attribute]
 
     save(
         vstack(
@@ -468,10 +468,10 @@ def event_plot(
             axis=alt.Axis(values=list(range(-3, int(length) + 8, 3 if length < 20 else 6))),
         )
         span = (
-            alt.Chart(pl.DataFrame({"a": [0.0], "b": [length]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"a": [0.0], "b": [length]}))  # ty: ignore[missing-attribute]
             .mark_rect(color="#999999", opacity=0.10)
             .encode(x="a:Q", x2="b:Q")
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         layers = [
             span,
             *f3._band_layers(df=df, col=theme.DATA_PURPLE, xax=xax, sc_y=sc_y),
@@ -512,7 +512,7 @@ def event_figures() -> None:
                    title=[f"Verified load-shift at {e['label']}, December 2025: day-ahead forecasts (issued 09:00 the day before)", "Purple: median and bands, q05-q95 (dark) and q01-q99 (light). Orange: observed power.", "Black dashed: the normal running arrangement. Grey shade: the load-shift."],
                    out=f"event_verified_{e['label']}.svg")  # fmt: skip
     # four injected events: 15 and 30 days, up and down, one per metering group where possible
-    import e00581_bank as bank  # ty: ignore[unresolved-import]
+    import e00581_bank as bank  # ty: ignore[import-not-found]
 
     bank_ev = pl.read_parquet(s3.BANK_PARQUET)
     kk_all = s3.key(t.prim, t.origin_idx, t.idx)

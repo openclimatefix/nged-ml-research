@@ -18,7 +18,7 @@ from datetime import UTC, datetime
 import e00221_common as common
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from e00221_heads import (
     HEAD_ARMS,
     PURGE_HOURS,

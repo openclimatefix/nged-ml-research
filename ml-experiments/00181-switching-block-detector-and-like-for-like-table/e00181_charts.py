@@ -76,12 +76,12 @@ def figure_curve() -> alt.TopLevelMixin:
             )
     data = pl.DataFrame(rows).filter(pl.col("alarms") > 0)
     budget = (
-        alt.Chart(pl.DataFrame({"alarms": [80]})).mark_rule(strokeDash=[4, 3]).encode(x="alarms:Q")  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"alarms": [80]})).mark_rule(strokeDash=[4, 3]).encode(x="alarms:Q")  # ty: ignore[missing-attribute]
     )
     lines = (
         alt.Chart(data)
         .mark_line(point=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "alarms:Q",
                 scale=alt.Scale(type="log", domain=[40, 3000]),
@@ -115,7 +115,7 @@ def figure_scatter() -> alt.TopLevelMixin:
     points = (
         alt.Chart(data)
         .mark_circle(size=90, color=ocf.DATA_BLUE)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "block_hours:Q",
                 scale=alt.Scale(domain=[0, 30]),
@@ -130,7 +130,7 @@ def figure_scatter() -> alt.TopLevelMixin:
     rule = (
         alt.Chart(pl.DataFrame({"y": [summary["S0"]["threshold"]]}))
         .mark_rule(color=ocf.BRAND_ORANGE, strokeDash=[4, 3])
-        .encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+        .encode(y="y:Q")  # ty: ignore[missing-attribute]
     )
     return (points + rule).properties(
         width=WIDTH,
@@ -151,7 +151,7 @@ def figure_control() -> alt.TopLevelMixin:
     return (
         alt.Chart(data)
         .mark_line(point=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("height:Q", title="Injected block height (noise units)"),
             y=alt.Y(
                 "recall:Q",
@@ -200,7 +200,7 @@ def figure_like_for_like() -> alt.TopLevelMixin:
     return (
         alt.Chart(pl.DataFrame(rows))
         .mark_bar()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("group:N", sort=list(groups), title=None, axis=alt.Axis(labelLimit=320)),
             yOffset="residual:N",
             x=alt.X("found:Q", title="Real transfers found (RO-NC)"),

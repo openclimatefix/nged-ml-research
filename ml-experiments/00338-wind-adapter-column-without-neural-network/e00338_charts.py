@@ -72,11 +72,11 @@ def _interval_panel(*, rows: list[dict], title: alt.TitleParams, x_title: str) -
         y=alt.Y("arm:N", sort=order, title=None, axis=alt.Axis(labelLimit=300)),
         color=_colour(keys=keys),
     )
-    points = base.mark_point(filled=True, size=55).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=55).encode(  # ty: ignore[missing-attribute]
         x=alt.X("estimate:Q", title=x_title)
     )
-    bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[unresolved-attribute]
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=GREY).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[missing-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=GREY).encode(x="x:Q")  # ty: ignore[missing-attribute]
     return alt.layer(zero, bars, points).properties(
         width=WIDTH, height=26 * len(order), title=title
     )
@@ -162,11 +162,11 @@ def figure_2(*, score: dict) -> alt.TopLevelMixin:
             legend=alt.Legend(title="Lead", orient="top"),
         ),
     )
-    points = base.mark_point(filled=True, size=45).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=45).encode(  # ty: ignore[missing-attribute]
         x=alt.X("estimate:Q", title="Share of the neural adapter's gain kept (1 = all of it)")
     )
-    bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[unresolved-attribute]
-    one = alt.Chart(pl.DataFrame({"x": [1.0]})).mark_rule(color=GREY).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[missing-attribute]
+    one = alt.Chart(pl.DataFrame({"x": [1.0]})).mark_rule(color=GREY).encode(x="x:Q")  # ty: ignore[missing-attribute]
     return alt.layer(one, bars, points).properties(
         width=WIDTH,
         height=170,
@@ -205,7 +205,7 @@ def figure_3() -> alt.TopLevelMixin:
     chart = (
         alt.Chart(data)
         .mark_line(point=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("sector:Q", title="Direction (degrees)"),
             y=alt.Y(
                 "scale:Q",

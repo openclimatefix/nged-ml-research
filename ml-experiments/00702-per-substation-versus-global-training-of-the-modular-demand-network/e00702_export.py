@@ -35,7 +35,7 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Final
 
-import e00667_export as x667  # ty: ignore[unresolved-import]
+import e00667_export as x667  # ty: ignore[import-not-found]
 import e00702_core as core
 import e00702_score as score702
 import numpy as np

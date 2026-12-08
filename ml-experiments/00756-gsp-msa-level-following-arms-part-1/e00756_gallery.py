@@ -260,7 +260,7 @@ def window_chart(*, window: Window) -> alt.TopLevelMixin:
         axis=alt.Axis(values=[-14, -12, -10, -8, -6, -4, -2, 0, 1], format="d"),
     )
     onset = (
-        alt.Chart(pl.DataFrame({"day": [window.onset_day]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"day": [window.onset_day]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=plots.GREY, strokeDash=[4, 3], aria=False)
         .encode(x="day:Q")
     )
@@ -273,7 +273,7 @@ def window_chart(*, window: Window) -> alt.TopLevelMixin:
         legend=alt.Legend(orient="top", labelLimit=0),
     )
     top = alt.layer(
-        alt.Chart(top_frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(top_frame)  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=1.2, aria=False)
         .encode(
             x=x,
@@ -284,12 +284,12 @@ def window_chart(*, window: Window) -> alt.TopLevelMixin:
         onset,
     ).properties(width=plots.PLOT_WIDTH, height=PANEL_HEIGHT_PX)
     bottom = alt.layer(
-        alt.Chart(diff_frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(diff_frame)  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=1.2, color=plots.ocf_theme.DATA_BLUE, aria=False)
         .encode(x=x, y=alt.Y("value:Q", title="Difference")),
         alt.Chart(pl.DataFrame({"y": [0.0]}))
         .mark_rule(color=plots.ZERO_RULE, aria=False)
-        .encode(y="y:Q"),  # ty: ignore[unresolved-attribute]
+        .encode(y="y:Q"),  # ty: ignore[missing-attribute]
         onset,
     ).properties(width=plots.PLOT_WIDTH, height=DIFFERENCE_HEIGHT_PX)
     where = "mid-day onset" if spec.onset == "midday" else "onset in the newest history row"
@@ -323,7 +323,7 @@ def draws_chart(
     """Return histograms of the drawn depths and onset ages, and the injected share per pass."""
     depth = pl.DataFrame({"share": share * 100})
     hist_depth = (
-        alt.Chart(depth)  # ty: ignore[unresolved-attribute]
+        alt.Chart(depth)  # ty: ignore[missing-attribute]
         .mark_bar(color=plots.ocf_theme.BRAND_ORANGE, aria=False)
         .encode(
             x=alt.X(
@@ -341,7 +341,7 @@ def draws_chart(
     )
     ages = pl.DataFrame({"age": onset_age_days(onset=onset)})
     hist_age = (
-        alt.Chart(ages)  # ty: ignore[unresolved-attribute]
+        alt.Chart(ages)  # ty: ignore[missing-attribute]
         .mark_bar(color=plots.ocf_theme.DATA_BLUE, aria=False)
         .encode(
             x=alt.X(
@@ -362,12 +362,12 @@ def draws_chart(
         {"pass": list(range(1, len(per_pass) + 1)), "share": [p * 100 for p in per_pass]}
     )
     rule = (
-        alt.Chart(pl.DataFrame({"y": [mine.STEP_PROB * 100]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [mine.STEP_PROB * 100]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=plots.ZERO_RULE, strokeDash=[4, 3], aria=False)
         .encode(y="y:Q")
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     line = (
-        alt.Chart(passes)  # ty: ignore[unresolved-attribute]
+        alt.Chart(passes)  # ty: ignore[missing-attribute]
         .mark_line(point=True, color=plots.ocf_theme.DATA_PURPLE, aria=False)
         .encode(
             x=alt.X("pass:Q", title="Training pass", axis=alt.Axis(tickMinStep=1, format="d")),
@@ -403,7 +403,7 @@ def night_levels_chart(
     for series in mine.SERIES:
         frame = levels[series].drop_nulls("level").filter(pl.col("date") < END_DATE)
         line = (
-            alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+            alt.Chart(frame)  # ty: ignore[missing-attribute]
             .mark_line(strokeWidth=0.9, color=plots.READINGS_COLOUR, aria=False)
             .encode(
                 x=alt.X(
@@ -422,7 +422,7 @@ def night_levels_chart(
         layers = [line]
         if marks.height:
             layers.append(
-                alt.Chart(marks)  # ty: ignore[unresolved-attribute]
+                alt.Chart(marks)  # ty: ignore[missing-attribute]
                 .mark_rule(strokeWidth=1.4, aria=False)
                 .encode(
                     x="onset_date:T",
@@ -469,7 +469,7 @@ def stream_samples(*, fold: str, passes: int, device: str) -> dict[str, Any]:
         `windows` (a `Window` per rule of `PANELS`), `share` and `onset` of every injected sample,
         `per_pass` (the injected share of each pass), and `data` (the fold data).
     """
-    import e00713_train as tr  # ty: ignore[unresolved-import]
+    import e00713_train as tr  # ty: ignore[import-not-found]
     import e00756_inputs as inputs
 
     pipe = inputs.load_closure(month=fold, phase="train")
@@ -546,8 +546,8 @@ def stream_samples(*, fold: str, passes: int, device: str) -> dict[str, Any]:
 
 def night_level_frames() -> dict[int, pl.DataFrame]:
     """Return each series' night level (% of capacity) from `NIGHT_LEVEL_START`, from the cleaned readings."""
-    import e00422_prep as prep422  # ty: ignore[unresolved-import]
-    import e00740_common as k740  # ty: ignore[unresolved-import]
+    import e00422_prep as prep422  # ty: ignore[import-not-found]
+    import e00740_common as k740  # ty: ignore[import-not-found]
 
     clean, capacity, sites = k740.cleaned_truth()
     first = int(

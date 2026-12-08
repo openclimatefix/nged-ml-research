@@ -103,8 +103,8 @@ def stage_banks(args: argparse.Namespace, root: Path) -> dict[str, Any]:
     Returns:
         The counts of each bank.
     """
-    import e00729_banks as b729  # ty: ignore[unresolved-import]
-    import e00730_banks as b730  # ty: ignore[unresolved-import]
+    import e00729_banks as b729  # ty: ignore[import-not-found]
+    import e00730_banks as b730  # ty: ignore[import-not-found]
     import e00733_adapters as adapters
     import e00733_leakage as lk
 
@@ -309,8 +309,8 @@ def real_neighbours(*, cal: Any) -> dict[str, np.ndarray]:
     The synthetic world's neighbours (`ChannelEnv.neighbours`) lie on the base calendar of
     experiment 730's banks and have another length, so the real windows need their own.
     """
-    import e00722_guard as guard  # ty: ignore[unresolved-import]
-    import e00732_neighbours as nb732  # ty: ignore[unresolved-import]
+    import e00722_guard as guard  # ty: ignore[import-not-found]
+    import e00732_neighbours as nb732  # ty: ignore[import-not-found]
 
     return nb732.build_arrays(dates=cal.dates, log=guard.ReadLog(), name="neighbours_real_days")
 
@@ -414,8 +414,8 @@ def bank_base_days(*, root_730: Path) -> np.ndarray:
     Raises:
         RuntimeError733: When no bank holds a base day (the guard would read nothing).
     """
-    import e00729_banks as b729  # ty: ignore[unresolved-import]
-    import e00730_banks as b730  # ty: ignore[unresolved-import]
+    import e00729_banks as b729  # ty: ignore[import-not-found]
+    import e00730_banks as b730  # ty: ignore[import-not-found]
 
     days: list[np.ndarray] = []
     for kind, seed in BANK_KINDS:
@@ -606,7 +606,7 @@ def stage_gallery(args: argparse.Namespace, root: Path) -> dict[str, Any]:
     Returns:
         The content of `panel_check.json`.
     """
-    import e00730_core as core730  # ty: ignore[unresolved-import]
+    import e00730_core as core730  # ty: ignore[import-not-found]
     import e00733_gallery as gal
 
     cache = world.read_weather_cache(root=root)

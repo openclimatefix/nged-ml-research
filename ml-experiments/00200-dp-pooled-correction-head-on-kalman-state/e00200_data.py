@@ -98,7 +98,7 @@ def load_site(*, time_series_id: int) -> Site:
     return Site(
         time_series_id=time_series_id,
         rows=rows,
-        t0=np.datetime64(t0.replace(tzinfo=None), "us"),  # ty: ignore[missing-argument, no-matching-overload, unknown-argument, unresolved-attribute]
+        t0=np.datetime64(t0.replace(tzinfo=None), "us"),  # ty: ignore[missing-argument, no-matching-overload, unknown-argument, missing-attribute]
         error_grid=grid,
     )
 

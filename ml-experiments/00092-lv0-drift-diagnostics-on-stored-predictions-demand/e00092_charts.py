@@ -52,14 +52,14 @@ def figure_1() -> alt.TopLevelMixin:
             legend=alt.Legend(orient="top", title=None),
         ),
     )
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#555555").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
-    points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#555555").encode(x="x:Q")  # ty: ignore[missing-attribute]
+    points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "median_slope:Q",
             title="Drift of the residual (points of capacity per year; 0 is no drift)",
         )
     )
-    bars = base.mark_rule().encode(x="lo:Q", x2="hi:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(x="lo:Q", x2="hi:Q")  # ty: ignore[missing-attribute]
     return alt.layer(zero, bars, points).properties(
         width=WIDTH,
         height=230,
@@ -97,7 +97,7 @@ def figure_2() -> alt.TopLevelMixin:
     heat = (
         alt.Chart(monthly)
         .mark_rect()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "month_idx:O",
                 title="Months since January 2022",
@@ -121,7 +121,7 @@ def figure_2() -> alt.TopLevelMixin:
     marks = (
         alt.Chart(steps)
         .mark_point(shape="diamond", color="#111111", filled=True, size=40)
-        .encode(x="month_idx:O", y=alt.Y("time_series_id:O", sort=order))  # ty: ignore[unresolved-attribute]
+        .encode(x="month_idx:O", y=alt.Y("time_series_id:O", sort=order))  # ty: ignore[missing-attribute]
     )
     return alt.layer(heat, marks).properties(
         width=WIDTH,
@@ -158,7 +158,7 @@ def figure_3() -> alt.TopLevelMixin:
     return (
         alt.Chart(data)
         .mark_bar()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("tag:N", sort=tags, title=None, axis=alt.Axis(labelLimit=300)),
             x=alt.X("len:Q", title="Persistent steps of 2 points or more (count)"),
             yOffset="hours:N",
@@ -201,11 +201,11 @@ def _scatter(
     points = (
         alt.Chart(data)
         .mark_point(filled=True, size=60, color=ocf.DATA_BLUE)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(f"{x}:Q", title=x_title), y=alt.Y(f"{y}:Q", title=y_title)
         )
     )
-    zero = alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(color="#555555").encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(color="#555555").encode(y="y:Q")  # ty: ignore[missing-attribute]
     return alt.layer(zero, points).properties(
         width=WIDTH, height=200, title=alt.TitleParams(title, subtitle=subtitle, anchor="start")
     )
@@ -227,13 +227,13 @@ def figure_4() -> alt.TopLevelMixin:
             b.select("time_series_id", "level_change", "loss", "source"),
         ]
     )
-    zero = alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(color="#555555").encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(color="#555555").encode(y="y:Q")  # ty: ignore[missing-attribute]
     panels = []
     for source in data["source"].unique(maintain_order=True):
         points = (
             alt.Chart(data.filter(pl.col("source") == source))
             .mark_point(filled=True, size=60, color=ocf.DATA_BLUE)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X(
                     "level_change:Q",
                     title="Level change, first to last 12 months (points of capacity)",
@@ -264,7 +264,7 @@ def figure_5() -> alt.TopLevelMixin:
     points = (
         alt.Chart(data)
         .mark_point(filled=True, size=20, opacity=0.5, color=ocf.DATA_BLUE)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "level:Q",
                 title="Monthly residual minus the series' own mean (points)",
@@ -307,14 +307,14 @@ def figure_6() -> alt.TopLevelMixin:
     base = alt.Chart(pl.DataFrame(rows)).encode(
         y=alt.Y("flag:N", sort=list(labels.values()), title=None, axis=alt.Axis(labelLimit=330))
     )
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#555555").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
-    points = base.mark_point(filled=True, size=60, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#555555").encode(x="x:Q")  # ty: ignore[missing-attribute]
+    points = base.mark_point(filled=True, size=60, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "diff:Q",
             title="Weekly refit's gain, flagged minus unflagged (points of capacity)",
         )
     )
-    bars = base.mark_rule(color=ocf.DATA_BLUE).encode(x="lo:Q", x2="hi:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(color=ocf.DATA_BLUE).encode(x="lo:Q", x2="hi:Q")  # ty: ignore[missing-attribute]
     return alt.layer(zero, bars, points).properties(
         width=WIDTH,
         height=170,
@@ -334,10 +334,10 @@ def figure_6() -> alt.TopLevelMixin:
 
 def wrapped(chart: alt.TopLevelMixin) -> alt.TopLevelMixin:
     """Wrap the title and subtitle lines to the plot area's width."""
-    params = chart.title  # ty: ignore[unresolved-attribute]
+    params = chart.title  # ty: ignore[missing-attribute]
     text = params.text if isinstance(params.text, str) else params.text[0]
     sub = [w for line in params.subtitle for w in textwrap.wrap(line, 95)]
-    chart.title = alt.TitleParams(textwrap.wrap(text, 70), subtitle=sub, anchor="start")  # ty: ignore[unresolved-attribute]
+    chart.title = alt.TitleParams(textwrap.wrap(text, 70), subtitle=sub, anchor="start")  # ty: ignore[missing-attribute]
     return chart
 
 

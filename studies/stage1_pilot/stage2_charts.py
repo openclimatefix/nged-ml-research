@@ -112,10 +112,10 @@ def _panel(
         yOffset=alt.YOffset("label:N", sort=labels),
         color=_legend(domain=labels, range_=colours),
     )
-    points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
         x=alt.X("value:Q", title=x_title)
     )
-    bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[missing-attribute]
     return alt.layer(bars, points).properties(
         width=WIDTH - 200, height=260, title=alt.TitleParams(title, anchor="start")
     )
@@ -152,9 +152,9 @@ def figure_2() -> alt.TopLevelMixin:
     data = contrasts.filter(pl.col("band") != "all").with_columns(
         label=pl.col("contrast").replace_strict(CONTRAST_LABELS), value=pl.col("difference")
     )
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#333333").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#333333").encode(x="x:Q")  # ty: ignore[missing-attribute]
     material = (
-        alt.Chart(pl.DataFrame({"x": [-0.15]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [-0.15]}))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 3], color="#777777")
         .encode(x="x:Q")
     )

@@ -24,9 +24,9 @@ Losses (weights fixed before any fit; the reading-class loss L_cls of the plan i
 from dataclasses import dataclass
 from typing import Final
 
-import torch  # ty: ignore[unresolved-import]
-import torch.nn.functional as F  # noqa: N812  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
+import torch.nn.functional as F  # noqa: N812  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
 HISTORY: Final[int] = 672
 TOKEN: Final[int] = 4

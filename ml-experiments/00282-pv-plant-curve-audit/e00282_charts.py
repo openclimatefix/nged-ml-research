@@ -58,16 +58,16 @@ def residual_by_bin() -> None:
         ),
         color=_colour(models=list(ENGINES)),
     )
-    band = base.mark_errorband(opacity=0.25).encode(  # ty: ignore[unresolved-attribute]
+    band = base.mark_errorband(opacity=0.25).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("low:Q", title="Measured minus modelled (points)"), y2="high:Q"
     )
-    line = base.mark_line().encode(y="mean:Q")  # ty: ignore[unresolved-attribute]
-    zero = alt.Chart(table).mark_rule(color="#888888").encode(y=alt.datum(0.0))  # ty: ignore[unresolved-attribute]
+    line = base.mark_line().encode(y="mean:Q")  # ty: ignore[missing-attribute]
+    zero = alt.Chart(table).mark_rule(color="#888888").encode(y=alt.datum(0.0))  # ty: ignore[missing-attribute]
     limits = alt.layer(
         *[
             alt.Chart(table)
             .mark_rule(color="#888888", strokeDash=[4, 3])
-            .encode(y=alt.datum(level))  # ty: ignore[unresolved-attribute]
+            .encode(y=alt.datum(level))  # ty: ignore[missing-attribute]
             for level in (-5.0, 5.0)
         ]
     )
@@ -107,7 +107,7 @@ def flat_top() -> None:
     chart = (
         alt.Chart(long)
         .mark_point(filled=True, size=90)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("site:N", title="Farm"),
             y=alt.Y(
                 "value:Q",
@@ -161,11 +161,11 @@ def sun_and_temperature() -> None:
     )
     chart = (
         alt.layer(
-            base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+            base.mark_rule().encode(  # ty: ignore[missing-attribute]
                 x=alt.X("low:Q", title="Measured minus modelled (points of capacity)"), x2="high:Q"
             ),
-            base.mark_point(filled=True, size=40).encode(x="mean:Q"),  # ty: ignore[unresolved-attribute]
-            alt.Chart(table).mark_rule(color="#888888").encode(x=alt.datum(0.0)),  # ty: ignore[unresolved-attribute]
+            base.mark_point(filled=True, size=40).encode(x="mean:Q"),  # ty: ignore[missing-attribute]
+            alt.Chart(table).mark_rule(color="#888888").encode(x=alt.datum(0.0)),  # ty: ignore[missing-attribute]
         )
         .properties(width=250, height=110)
         .facet(facet=alt.Facet("panel:N", title=None, sort=panels), columns=2)
@@ -207,12 +207,12 @@ def orientation() -> None:
     rule = (
         alt.Chart(pl.DataFrame({"y": [35.0]}))
         .mark_rule(color=ocf.BRAND_ORANGE, strokeDash=[4, 3])
-        .encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+        .encode(y="y:Q")  # ty: ignore[missing-attribute]
     )
     points = (
         alt.Chart(long)
         .mark_point(filled=True, size=90, color=ocf.DATA_BLUE)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("site:N", title="Farm"),
             y=alt.Y("value:Q", title="Panel tilt (degrees)", scale=alt.Scale(domain=[0, 60])),
         )
@@ -235,7 +235,7 @@ def seasonal() -> None:
     lines = (
         alt.Chart(table)
         .mark_line(point=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("calendar_month:O", title="Calendar month", axis=alt.Axis(labelAngle=0)),
             y=alt.Y(
                 "relative_ratio:Q",
@@ -245,7 +245,7 @@ def seasonal() -> None:
             color=alt.Color("site:N", legend=alt.Legend(orient="top", title="Farm")),
         )
     )
-    one = alt.Chart(table).mark_rule(color="#888888").encode(y=alt.datum(1.0))  # ty: ignore[unresolved-attribute]
+    one = alt.Chart(table).mark_rule(color="#888888").encode(y=alt.datum(1.0))  # ty: ignore[missing-attribute]
     alt.layer(lines, one).properties(width=CONTENT_WIDTH_PX - 120, height=170).facet(
         row=alt.Row("label:N", title=None, sort=["Stack's solar term", "Plant fit, per farm"])
     ).properties(
@@ -266,7 +266,7 @@ def fix_test() -> None:
     (
         alt.Chart(table)
         .mark_point(filled=True, size=80)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("site:N", title="Farm"),
             y=alt.Y(
                 "fraction_fitted:Q",

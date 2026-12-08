@@ -15,18 +15,18 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00397_models as base  # ty: ignore[unresolved-import]
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00428_data as data  # ty: ignore[unresolved-import]
-import e00448_run as r448  # ty: ignore[unresolved-import]
-import e00510_common as c  # ty: ignore[unresolved-import]
-import e00511_common as k  # ty: ignore[unresolved-import]
-import e00511_fit as f  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00397_models as base  # ty: ignore[import-not-found]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00428_data as data  # ty: ignore[import-not-found]
+import e00448_run as r448  # ty: ignore[import-not-found]
+import e00510_common as c  # ty: ignore[import-not-found]
+import e00511_common as k  # ty: ignore[import-not-found]
+import e00511_fit as f  # ty: ignore[import-not-found]
 import e00545_model as m
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 WORK = (
@@ -95,21 +95,21 @@ def load_pretrained(*, model: torch.nn.Module, path: Path) -> None:
     with torch.random.fork_rng(devices=[]):
         torch.manual_seed(12345)
         fresh = base.mlp(
-            n_in=model.mixer_ft[0].in_features,  # ty: ignore[not-subscriptable,unresolved-attribute]
+            n_in=model.mixer_ft[0].in_features,  # ty: ignore[not-subscriptable,missing-attribute]
             hidden=m.MIXER_HIDDEN,
             layers=2,
             n_out=3 * m.COMPONENTS,
             dropout=m.DROPOUT,
         )
         base.init_head(head=fresh, components=m.COMPONENTS)
-    model.mixer_ft.load_state_dict(fresh.state_dict())  # ty: ignore[unresolved-attribute]
+    model.mixer_ft.load_state_dict(fresh.state_dict())  # ty: ignore[missing-attribute]
 
 
 def row_nll(
     *, model: torch.nn.Module, x: torch.Tensor, p: torch.Tensor, z: torch.Tensor, training: bool
 ) -> torch.Tensor:
     """Return the per-row training loss (main NLL plus, for M1 in training, the two weighted auxiliary NLLs)."""
-    outs = model.forward_all(x, p)  # ty: ignore[call-non-callable]
+    outs = model.forward_all(x, p)  # ty: ignore[not-callable]
     nll = base.mixture_nll(out=outs[0], z=z, components=m.COMPONENTS)
     if training and len(outs) == 3:
         nll = nll + m.AUX_WEIGHT * (
@@ -132,7 +132,7 @@ def train(
     if len(val_idx) > c.VALIDATION_ROWS:
         pick = torch.randperm(len(val_idx), generator=generator)[: c.VALIDATION_ROWS]
         val_idx = val_idx[pick.to(device)]
-    mixer = list(model.mixer_ft.parameters()) if model.stage == "ft" else []  # ty: ignore[unresolved-attribute]
+    mixer = list(model.mixer_ft.parameters()) if model.stage == "ft" else []  # ty: ignore[missing-attribute]
     mixer_ids = {id(q) for q in mixer}
     groups = [{"params": [q for q in model.parameters() if id(q) not in mixer_ids], "lr": lr}]
     if mixer:

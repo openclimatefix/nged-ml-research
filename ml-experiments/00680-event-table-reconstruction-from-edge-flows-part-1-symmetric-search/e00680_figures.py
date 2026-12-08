@@ -14,7 +14,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
-from e00665_score import CELLS  # ty: ignore[unresolved-import]
+from e00665_score import CELLS  # ty: ignore[import-not-found]
 from e00680_report import OUT
 
 DOCS: Final[Path] = (

@@ -94,15 +94,15 @@ def figure_1(*, report: dict) -> alt.TopLevelMixin:
             legend=alt.Legend(title=None, orient="top"),
         ),
     )
-    ranges = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    ranges = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         x=alt.X("low:Q", title="Quantile score difference (points of capacity; below 0 is better)"),
         x2="high:Q",
     )
-    dots = base.mark_point(filled=True, size=70).encode(x="difference:Q")  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=70).encode(x="difference:Q")  # ty: ignore[missing-attribute]
     zero = (
         alt.Chart(pl.DataFrame({"x": [0.0]}))
         .mark_rule(color="#666666", strokeDash=[4, 3])
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     return alt.layer(ranges, dots, zero).properties(
         width=PLOT_WIDTH,
@@ -135,7 +135,7 @@ def figure_2(*, report: dict) -> alt.TopLevelMixin:
     return (
         alt.Chart(pl.DataFrame(rows))
         .mark_point(filled=True, size=70)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "score:Q",
                 title="Quantile score (points of capacity; smaller is better)",
@@ -183,7 +183,7 @@ def figure_3(*, weights: dict) -> alt.TopLevelMixin:
     return (
         alt.Chart(pl.DataFrame(rows))
         .mark_line(point=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "lead_day:Q",
                 title="Lead (calendar days from the run's date to the valid time)",

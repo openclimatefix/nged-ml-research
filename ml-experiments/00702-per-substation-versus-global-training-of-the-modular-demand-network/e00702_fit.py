@@ -96,7 +96,7 @@ if not POOLED:
     assert "," not in MINE.primaries and MINE.primaries != "all", (
         "split1 takes one Primary per process"
     )
-    import e00087_common as common  # ty: ignore[unresolved-import]
+    import e00087_common as common  # ty: ignore[import-not-found]
 
     ALL_LABELS = world.primary_labels(series_table=common.series_table)
     GLOBAL_INDEX = world.restrict_to_primary(common=common, label=MINE.primaries)
@@ -107,13 +107,13 @@ sys.argv = [
     "--months", MONTH, "--seeds", *map(str, MINE.seeds),
 ]  # fmt: skip
 
-import e00591_arm as arm  # ty: ignore[unresolved-import]
-import e00677_fold as fold  # ty: ignore[unresolved-import]
+import e00591_arm as arm  # ty: ignore[import-not-found]
+import e00677_fold as fold  # ty: ignore[import-not-found]
 import e00702_model as model702
 import e00702_train as train702
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 e = arm.e
 c, k, f, data = e.c, e.k, e.f, e.data
@@ -165,10 +165,10 @@ def origin_day_of(*, origin_us: np.ndarray) -> np.ndarray:
 
 # ------------------------------------------------------------------ one-Primary world (split-at-1)
 if not POOLED:
-    import e00087_fit_demand as fd  # ty: ignore[unresolved-import]
-    import e00422_prep as prep422  # ty: ignore[unresolved-import]
-    import e00560_data as d560  # ty: ignore[unresolved-import]
-    import e00581_bank as bank  # ty: ignore[unresolved-import]
+    import e00087_fit_demand as fd  # ty: ignore[import-not-found]
+    import e00422_prep as prep422  # ty: ignore[import-not-found]
+    import e00560_data as d560  # ty: ignore[import-not-found]
+    import e00581_bank as bank  # ty: ignore[import-not-found]
 
     prep422.cleaned_arrays = lambda: world.one_site_cleaned_arrays(
         prep422=prep422, fd=fd, common=common, flagged_keys=prep422.stale.FLAGGED_KEYS
@@ -531,7 +531,7 @@ def run_bank(*, device: str) -> None:
     shift (a share of capacity) and the median forecast from the observed and from the shifted lags.
     """
     assert fold.PHASE == "predict", "the bank needs the scored window open"
-    import e00581_bank as bank_module  # ty: ignore[unresolved-import]
+    import e00581_bank as bank_module  # ty: ignore[import-not-found]
 
     clean = c.clean_stack()
     mr = k.build_month(month=MONTH, clean=clean)
@@ -694,7 +694,7 @@ def run_spans() -> None:
     assert fold.PHASE == "predict", (
         "run `spans` with E00677_PHASE=predict: in the train phase `build_test` returns None"
     )
-    import e00581_bank as bank_module  # ty: ignore[unresolved-import]
+    import e00581_bank as bank_module  # ty: ignore[import-not-found]
 
     clean = c.clean_stack()
     mr = k.build_month(month=MONTH, clean=clean)
@@ -812,7 +812,7 @@ def run_weather_test(*, n_origins: int = 20) -> None:  # noqa: PLR0915
     assert fold.PHASE == "predict", (
         "run `weather` with E00677_PHASE=predict (the test rows are needed)"
     )
-    import e00437_features as f437  # ty: ignore[unresolved-import]
+    import e00437_features as f437  # ty: ignore[import-not-found]
 
     prep = e.prep
     clean = c.clean_stack()

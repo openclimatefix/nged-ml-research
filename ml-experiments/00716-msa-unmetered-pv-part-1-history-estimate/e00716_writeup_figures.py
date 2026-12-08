@@ -121,7 +121,7 @@ def cmd_losses(*, out_dir: Path) -> None:
         chart = (
             alt.Chart(sub)
             .mark_line(opacity=0.8, strokeWidth=1)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("pass:Q", title="Training pass over the stage's training pairs"),
                 y=alt.Y("loss:Q", title="Validation loss", scale=alt.Scale(zero=False)),
                 color=alt.Color(
@@ -215,7 +215,7 @@ def heat(
     return (
         alt.Chart(table)
         .mark_rect()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=x,
             y=y,
             color=alt.Color(
@@ -314,7 +314,7 @@ def cmd_attention(*, out_dir: Path) -> None:
     chart = (
         alt.Chart(table)
         .mark_line(point=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "slot:O",
                 title="Slot 0 = the target row; slot k = the history row that starts k+1 days before the origin",
@@ -353,7 +353,7 @@ def panel_chart(
     layers = [
         alt.Chart(bands.filter((pl.col("panel") == panel) & (pl.col("arm") == arm)))
         .mark_area(opacity=0.18, color=ARM_COLOUR[arm])
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=x,
             y=alt.Y("lo:Q", title="Demand (share of capacity)", scale=alt.Scale(zero=False)),
             y2="hi:Q",
@@ -363,7 +363,7 @@ def panel_chart(
     layers.append(
         alt.Chart(lines.filter(pl.col("panel") == panel))
         .mark_line(strokeWidth=stroke)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=x,
             y=alt.Y("value:Q", scale=alt.Scale(zero=False)),
             color=alt.Color("series:N", title=None, scale=scale, legend=alt.Legend(orient="top")),
@@ -394,7 +394,7 @@ def stacked(
 
 def cmd_forecasts(*, out_dir: Path) -> None:
     """Draw the first-day forecasts from the stored cases and the full-horizon forecasts from stored files."""
-    import e00578_common as k578  # ty: ignore[unresolved-import]
+    import e00578_common as k578  # ty: ignore[import-not-found]
 
     files = {"M*": load_arm(arm="M*"), "H": load_arm(arm="H")}
     sites = k578.sites()
@@ -559,7 +559,7 @@ CONTRAST_COLOUR: Final = {
 
 def cmd_contrasts(*, out_dir: Path) -> None:
     """Draw A1 and A2 with their 98.75% intervals, A1 and A2 by fold, and the first contrast by Primary."""
-    import e00578_common as k578  # ty: ignore[unresolved-import]
+    import e00578_common as k578  # ty: ignore[import-not-found]
 
     res = json.loads(PART1.read_text())
     rows = []
@@ -597,7 +597,7 @@ def cmd_contrasts(*, out_dir: Path) -> None:
         scale=alt.Scale(domain=order, range=list(CONTRAST_COLOUR.values())),
     )
     base = alt.Chart(table).encode(y=alt.Y("contrast:N", title=None, sort=order))
-    bars = base.mark_rule(strokeWidth=4).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=4).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "lower:Q",
             title="CRPS difference, points of capacity (negative: the first arm is better)",
@@ -605,8 +605,8 @@ def cmd_contrasts(*, out_dir: Path) -> None:
         x2="upper:Q",
         color=colour,
     )
-    dots = base.mark_point(filled=True, size=80).encode(x="point:Q", color=colour)  # ty: ignore[unresolved-attribute]
-    zero = base.mark_rule(color="#292B2B").encode(x=alt.datum(0))  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=80).encode(x="point:Q", color=colour)  # ty: ignore[missing-attribute]
+    zero = base.mark_rule(color="#292B2B").encode(x=alt.datum(0))  # ty: ignore[missing-attribute]
     chart = (
         alt.layer(bars, dots, zero, data=table)
         .properties(width=230, height=110)
@@ -637,7 +637,7 @@ def cmd_contrasts(*, out_dir: Path) -> None:
     lines = (
         alt.Chart()
         .mark_line(point=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "fold:O", title="Fold (1 = 2025-11 to 8 = 2026-06)", axis=alt.Axis(labelAngle=0)
             ),
@@ -650,7 +650,7 @@ def cmd_contrasts(*, out_dir: Path) -> None:
             ),
         )
     )
-    zero = alt.Chart().mark_rule(color="#292B2B").encode(y=alt.datum(0))  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart().mark_rule(color="#292B2B").encode(y=alt.datum(0))  # ty: ignore[missing-attribute]
     chart = (
         alt.layer(lines, zero, data=fold_table)
         .properties(width=WIDTH - 90, height=130)
@@ -693,7 +693,7 @@ def cmd_contrasts(*, out_dir: Path) -> None:
         ),
         legend=alt.Legend(orient="top", labelLimit=400, columns=1),
     )
-    bars = base.mark_rule(strokeWidth=2, clip=True).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=2, clip=True).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "lower:Q",
             title="CRPS difference H minus M*, points of capacity (negative: H is better)",
@@ -702,8 +702,8 @@ def cmd_contrasts(*, out_dir: Path) -> None:
         x2="upper:Q",
         color=gcol,
     )
-    dots = base.mark_point(filled=True, size=60, clip=True).encode(x="point:Q", color=gcol)  # ty: ignore[unresolved-attribute]
-    zero = base.mark_rule(color="#292B2B").encode(x=alt.datum(0))  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=60, clip=True).encode(x="point:Q", color=gcol)  # ty: ignore[missing-attribute]
+    zero = base.mark_rule(color="#292B2B").encode(x=alt.datum(0))  # ty: ignore[missing-attribute]
     chart = (
         alt.layer(bars, dots, zero)
         .properties(width=WIDTH - 90, height=300)

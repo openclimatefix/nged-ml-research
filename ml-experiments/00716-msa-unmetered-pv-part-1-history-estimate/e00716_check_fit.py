@@ -16,13 +16,13 @@ import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
-import e00713_arms as arms713  # ty: ignore[unresolved-import]
-import e00713_train as tr  # ty: ignore[unresolved-import]
+import e00713_arms as arms713  # ty: ignore[import-not-found]
+import e00713_train as tr  # ty: ignore[import-not-found]
 import e00716_arms as arms
 import e00716_fit as fit
 import e00716_model as pvm
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 MONTH, SEED = "2025-11", 0
 

@@ -35,7 +35,7 @@ def save(chart: alt.TopLevelMixin, *, name: str) -> None:
 def rules() -> alt.LayerChart:
     """Return the zero line and the 2% tolerance line."""
     frame = pl.DataFrame({"x": [0.0, TOLERANCE_PERCENT], "k": ["equal", "2% tolerance"]})
-    return alt.Chart(frame).mark_rule(strokeDash=[4, 3], color="#333333").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    return alt.Chart(frame).mark_rule(strokeDash=[4, 3], color="#333333").encode(x="x:Q")  # ty: ignore[missing-attribute]
 
 
 def main() -> None:
@@ -65,11 +65,11 @@ def main() -> None:
     )
     chart = (
         rules()
-        + base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+        + base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
             x=alt.X("low:Q", title="XGBoost-free quantile score minus XGBoost's, % of XGBoost's"),
             x2="high:Q",
         )
-        + base.mark_point(filled=True, size=50).encode(x="gap:Q")  # ty: ignore[unresolved-attribute]
+        + base.mark_point(filled=True, size=50).encode(x="gap:Q")  # ty: ignore[missing-attribute]
     ).properties(
         width=WIDTH, height=170, title="Gap to XGBoost (dashed lines: equal, and the 2% tolerance)"
     )
@@ -87,7 +87,7 @@ def main() -> None:
     tails = (
         alt.Chart(pl.DataFrame(tail_rows))
         .mark_bar()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("level:N", title="Quantile level", sort=["q01", "q05", "q95", "q99"]),
             y=alt.Y("gap:Q", title="Pinball loss gap to XGBoost, %"),
             color=alt.value(ocf.DATA_BLUE),

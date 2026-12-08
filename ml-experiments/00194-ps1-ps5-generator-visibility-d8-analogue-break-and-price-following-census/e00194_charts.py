@@ -57,7 +57,7 @@ def main() -> None:  # noqa: D103
     fig1 = (
         alt.Chart(pl.concat(rows))
         .mark_bar(aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "site:N", title=None, sort=list(SITE_NAMES.values()), axis=alt.Axis(labelAngle=0)
             ),
@@ -103,7 +103,7 @@ def main() -> None:  # noqa: D103
     top = (
         alt.Chart(pooled)
         .mark_bar(color=ocf.BRAND_ORANGE, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("period:N", title=None, sort=order, axis=alt.Axis(labelAngle=0)),
             y=alt.Y("tail:Q", title="D8 shortfall share"),
         )
@@ -119,7 +119,7 @@ def main() -> None:  # noqa: D103
     bot = (
         alt.Chart(pooled)
         .mark_bar(color=ocf.DATA_BLUE_LIGHT, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("period:N", title=None, sort=order, axis=alt.Axis(labelAngle=0)),
             y=alt.Y("readings:Q", title="Share of half-hours with a G2 reading"),
         )
@@ -139,7 +139,7 @@ def main() -> None:  # noqa: D103
         rows.append({"fifth": f + 1, "share": k / n, "low": lo, "high": hi})
     d = pl.DataFrame(rows)
     bars = (
-        alt.Chart(d)  # ty: ignore[unresolved-attribute]
+        alt.Chart(d)  # ty: ignore[missing-attribute]
         .mark_bar(color=ocf.DATA_BLUE)
         .encode(
             x=alt.X(
@@ -152,7 +152,7 @@ def main() -> None:  # noqa: D103
             ),
         )
     )
-    err = alt.Chart(d).mark_rule(color="black").encode(x="fifth:O", y="low:Q", y2="high:Q")  # ty: ignore[unresolved-attribute]
+    err = alt.Chart(d).mark_rule(color="black").encode(x="fifth:O", y="low:Q", y2="high:Q")  # ty: ignore[missing-attribute]
     fig3 = (bars + err).properties(
         width=WIDTH // 2,
         height=170,
@@ -193,7 +193,7 @@ def main() -> None:  # noqa: D103
     fig4 = (
         alt.Chart(pl.DataFrame(hist_rows))
         .mark_bar(color=ocf.BRAND_ORANGE, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "scaled:Q",
                 title="D8 metered minus expected power, in multiples of the shortfall threshold",
@@ -226,7 +226,7 @@ def main() -> None:  # noqa: D103
     fig5 = (
         alt.Chart(pooled5)
         .mark_bar(color=ocf.BRAND_ORANGE, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("part:N", title=None, sort=names, axis=alt.Axis(labelAngle=0)),
             y=alt.Y("share:Q", title="Share of half-hours in shortfall"),
         )

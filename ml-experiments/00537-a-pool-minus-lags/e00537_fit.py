@@ -10,10 +10,10 @@ A-pool's. Run from the worktree root after `source ml-experiments/00524*/env.sh`
 
 from pathlib import Path
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00397_prep as base  # ty: ignore[unresolved-import]
-import e00425_fit as fit  # ty: ignore[unresolved-import]
-import e00425_prep as prep  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00397_prep as base  # ty: ignore[import-not-found]
+import e00425_fit as fit  # ty: ignore[import-not-found]
+import e00425_prep as prep  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

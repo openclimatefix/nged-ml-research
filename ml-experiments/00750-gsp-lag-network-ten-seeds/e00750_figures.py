@@ -118,8 +118,8 @@ def seed_count_curve(*, headline: dict[str, Any], scope: str) -> alt.TopLevelMix
     """Return the CRPS of the k-seed average against k, per series, with 95% intervals."""
     data = curve_frame(headline=headline, scope=scope)
     x = alt.X("k:O", title="Seeds averaged", axis=alt.Axis(labelAngle=0))
-    base = alt.Chart()  # ty: ignore[unresolved-attribute]
-    band = base.mark_area(color=ocf_theme.BRAND_ORANGE, opacity=0.2, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    base = alt.Chart()  # ty: ignore[missing-attribute]
+    band = base.mark_area(color=ocf_theme.BRAND_ORANGE, opacity=0.2, aria=False).encode(  # ty: ignore[missing-attribute]
         x=x,
         y=alt.Y(
             "lower_95:Q",
@@ -128,7 +128,7 @@ def seed_count_curve(*, headline: dict[str, Any], scope: str) -> alt.TopLevelMix
         ),
         y2="upper_95:Q",
     )
-    line = base.mark_line(  # ty: ignore[unresolved-attribute]
+    line = base.mark_line(  # ty: ignore[missing-attribute]
         point=alt.OverlayMarkDef(color=ocf_theme.BRAND_ORANGE),
         color=ocf_theme.BRAND_ORANGE,
         aria=False,
@@ -154,18 +154,18 @@ def seed_count_gain(*, headline: dict[str, Any], scope: str) -> alt.TopLevelMixi
     """Return the CRPS of the k-seed average minus the 10-seed average, with paired intervals."""
     data = curve_frame(headline=headline, scope=scope)
     x = alt.X("k:O", title="Seeds averaged", axis=alt.Axis(labelAngle=0))
-    base = alt.Chart()  # ty: ignore[unresolved-attribute]
-    band = base.mark_area(color=ocf_theme.BRAND_ORANGE, opacity=0.2, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    base = alt.Chart()  # ty: ignore[missing-attribute]
+    band = base.mark_area(color=ocf_theme.BRAND_ORANGE, opacity=0.2, aria=False).encode(  # ty: ignore[missing-attribute]
         x=x,
         y=alt.Y("minus_all_seeds_lower_95:Q", title="CRPS minus the 10-seed average's (points)"),
         y2="minus_all_seeds_upper_95:Q",
     )
-    line = base.mark_line(  # ty: ignore[unresolved-attribute]
+    line = base.mark_line(  # ty: ignore[missing-attribute]
         point=alt.OverlayMarkDef(color=ocf_theme.BRAND_ORANGE),
         color=ocf_theme.BRAND_ORANGE,
         aria=False,
     ).encode(x=x, y="minus_all_seeds:Q")
-    zero = base.mark_rule(color="#666666", aria=False).encode(y=alt.datum(0))  # ty: ignore[unresolved-attribute]
+    zero = base.mark_rule(color="#666666", aria=False).encode(y=alt.datum(0))  # ty: ignore[missing-attribute]
     layered = alt.layer(band, line, zero, data=data).properties(width=PLOT_WIDTH, height=170)
     return (
         layered.facet(row=alt.Row("series:N", title=None, sort=list(SERIES_LABEL.values())))
@@ -204,7 +204,7 @@ def per_seed(*, headline: dict[str, Any], scope: str) -> alt.TopLevelMixin:
     data = pl.DataFrame(rows)
     kinds = ["Single seed", "2-seed average", "10-seed average"]
     chart = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=70, aria=False)
         .encode(
             x=alt.X(
@@ -265,7 +265,7 @@ def loss_histories(*, fold: str) -> alt.TopLevelMixin:
     )
     x = alt.X("epoch:Q", title="Epoch", axis=alt.Axis(tickMinStep=1, format="d"))
     lines = (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=1, opacity=0.7, aria=False)
         .encode(
             x=x,
@@ -275,7 +275,7 @@ def loss_histories(*, fold: str) -> alt.TopLevelMixin:
         )
     )
     stored = (
-        alt.Chart(pl.DataFrame(best))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(best))  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=40, aria=False)
         .encode(x=x, y="loss:Q", color=colour)
     )
@@ -302,7 +302,7 @@ def crps_by_lead(*, headline: dict[str, Any], scope: str) -> alt.TopLevelMixin:
         if r["model"] in MODEL_LABEL
     ]  # fmt: skip
     domain = list(SYSTEMS)
-    base = alt.Chart(pl.DataFrame(rows)).encode(  # ty: ignore[unresolved-attribute]
+    base = alt.Chart(pl.DataFrame(rows)).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "lead_band:N",
             sort=LEAD_ORDER,
@@ -318,7 +318,7 @@ def crps_by_lead(*, headline: dict[str, Any], scope: str) -> alt.TopLevelMixin:
         ),
     )
     levels = (
-        base.mark_line(point=True, aria=False)  # ty: ignore[unresolved-attribute]
+        base.mark_line(point=True, aria=False)  # ty: ignore[missing-attribute]
         .properties(width=PLOT_WIDTH, height=190)
         .facet(spacing=25, row=alt.Row("series:N", title=None, sort=list(SERIES_LABEL.values())))
         .properties(
@@ -341,7 +341,7 @@ def crps_by_lead(*, headline: dict[str, Any], scope: str) -> alt.TopLevelMixin:
         difference=pl.col(MODEL_LABEL["avg_all"]) - pl.col(MODEL_LABEL["avg01"])
     )
     diff_chart = (
-        alt.Chart(difference)  # ty: ignore[unresolved-attribute]
+        alt.Chart(difference)  # ty: ignore[missing-attribute]
         .mark_line(point=True, aria=False, color=SYSTEMS[MODEL_LABEL["avg_all"]])
         .encode(
             x=alt.X(
@@ -425,27 +425,27 @@ def example_panel(
     )
     x = alt.X("valid_time:T", title=None, axis=axis)
     band90 = (
-        alt.Chart(mean)  # ty: ignore[unresolved-attribute]
+        alt.Chart(mean)  # ty: ignore[missing-attribute]
         .mark_area(color=ocf_theme.BRAND_ORANGE, opacity=0.2, aria=False)
         .encode(x=x, y=alt.Y("q05:Q", title="MW"), y2="q95:Q")
     )
     band60 = (
-        alt.Chart(mean)  # ty: ignore[unresolved-attribute]
+        alt.Chart(mean)  # ty: ignore[missing-attribute]
         .mark_area(color=ocf_theme.BRAND_ORANGE, opacity=0.35, aria=False)
         .encode(x=x, y="q20:Q", y2="q80:Q")
     )
     seeds = (
-        alt.Chart(medians)  # ty: ignore[unresolved-attribute]
+        alt.Chart(medians)  # ty: ignore[missing-attribute]
         .mark_line(color=GREY, strokeWidth=0.6, opacity=0.8, aria=False)
         .encode(x=x, y="q50:Q", detail="seed:N")
     )
     median = (
-        alt.Chart(mean)  # ty: ignore[unresolved-attribute]
+        alt.Chart(mean)  # ty: ignore[missing-attribute]
         .mark_line(color=ocf_theme.BRAND_ORANGE, strokeWidth=1.5, aria=False)
         .encode(x=x, y="q50:Q")
     )
     obs = (
-        alt.Chart(readings)  # ty: ignore[unresolved-attribute]
+        alt.Chart(readings)  # ty: ignore[missing-attribute]
         .mark_line(color="#222222", strokeWidth=1, aria=False)
         .encode(x=x, y="power:Q")
     )

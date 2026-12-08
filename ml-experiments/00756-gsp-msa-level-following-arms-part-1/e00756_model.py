@@ -19,12 +19,12 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Final
 
-import e00713_model as mdl  # ty: ignore[unresolved-import]
-import e00716_model as m716  # ty: ignore[unresolved-import]
+import e00713_model as mdl  # ty: ignore[import-not-found]
+import e00716_model as m716  # ty: ignore[import-not-found]
 import e00756_patch  # noqa: F401  (sets N_PRIMARIES to 2 before the network classes are used)
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
-from torch.nn import functional  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
+from torch.nn import functional  # ty: ignore[import-not-found]
 
 NEW_KEYS_PREFIXES: Final[tuple[str, ...]] = ("level_tok.", "delta_head_in.", "pv_")
 """The state keys that an M0 state does not hold."""
@@ -38,15 +38,15 @@ class GspInputs(m716.PvInputs):
 
     delta: torch.Tensor
 
-    def to(self, device: str | torch.device) -> GspInputs:  # ty: ignore[invalid-method-override]
+    def to(self, device: str | torch.device) -> GspInputs:  # ty: ignore[incompatible-method-override]
         """Return the batch on `device`."""
         return GspInputs(**{k: v.to(device) for k, v in self.__dict__.items()})
 
-    def with_power(self, *, power: torch.Tensor, visible: torch.Tensor) -> GspInputs:  # ty: ignore[invalid-method-override]
+    def with_power(self, *, power: torch.Tensor, visible: torch.Tensor) -> GspInputs:  # ty: ignore[incompatible-method-override]
         """Return the batch with another history power and visibility."""
         return replace(self, hist_power=power, hist_visible=visible)
 
-    def with_pv(self, **kwargs: torch.Tensor | None) -> GspInputs:  # ty: ignore[invalid-method-override]
+    def with_pv(self, **kwargs: torch.Tensor | None) -> GspInputs:  # ty: ignore[incompatible-method-override]
         """Return the batch with some of the PV tensors replaced."""
         return replace(self, **{k: v for k, v in kwargs.items() if v is not None})
 
@@ -132,7 +132,7 @@ class GspMsaNet(m716.PvNet):
 
     # ------------------------------------------------------------------ forward
 
-    def _tokens(self, inp: m716.PvInputs) -> tuple[torch.Tensor, torch.Tensor]:  # ty: ignore[invalid-method-override]
+    def _tokens(self, inp: m716.PvInputs) -> tuple[torch.Tensor, torch.Tensor]:  # ty: ignore[incompatible-method-override]
         """Return 716's tokens with M2's level token added to the target row."""
         x, row_exists = super()._tokens(inp)
         if self.level_tok is not None:
@@ -174,7 +174,7 @@ class GspMsaNet(m716.PvNet):
             [out[..., :k], out[..., k : 2 * k] + base[..., None], out[..., 2 * k :]], dim=-1
         )
 
-    def forward(self, inp: GspInputs, *, return_attention: bool = False) -> mdl.MsaOutput:  # ty: ignore[invalid-method-override]
+    def forward(self, inp: GspInputs, *, return_attention: bool = False) -> mdl.MsaOutput:  # ty: ignore[incompatible-method-override]
         """Return the raw mixture outputs of the 48 target tokens of each sample."""
         self._delta = inp.delta if self.gsp_arm == "M2" else None
         try:

@@ -149,7 +149,7 @@ def line_panel(
     if interval is not None:
         low, high = interval
         layers.append(
-            base.mark_area(opacity=0.12, aria=False).encode(  # ty: ignore[unresolved-attribute]
+            base.mark_area(opacity=0.12, aria=False).encode(  # ty: ignore[missing-attribute]
                 x=x_axis,
                 y=alt.Y(f"{low}:Q", scale=y_scale, title=y_title),
                 y2=f"{high}:Q",
@@ -158,12 +158,12 @@ def line_panel(
             )
         )
     layers.append(
-        base.mark_line(strokeWidth=1.8, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_line(strokeWidth=1.8, aria=False).encode(  # ty: ignore[missing-attribute]
             x=x_axis, y=alt.Y(f"{y}:Q", scale=y_scale, title=y_title), color=colour
         )
     )
     layers.append(
-        base.mark_point(filled=True, size=55, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_point(filled=True, size=55, aria=False).encode(  # ty: ignore[missing-attribute]
             x=x_axis,
             y=alt.Y(f"{y}:Q", scale=y_scale, title=y_title),
             color=colour,
@@ -174,7 +174,7 @@ def line_panel(
         layers.append(
             alt.Chart(pl.DataFrame({"rule": [rule]}))
             .mark_rule(color=REFERENCE_COLOUR, strokeDash=[4, 3], aria=False)
-            .encode(y="rule:Q")  # ty: ignore[unresolved-attribute]
+            .encode(y="rule:Q")  # ty: ignore[missing-attribute]
         )
     return cast(
         alt.LayerChart,

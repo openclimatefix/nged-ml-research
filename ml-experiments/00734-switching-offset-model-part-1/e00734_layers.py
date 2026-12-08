@@ -15,7 +15,7 @@ import numpy as np
 import polars as pl
 
 if TYPE_CHECKING:
-    from e00653_inject import Truth  # ty: ignore[unresolved-import]
+    from e00653_inject import Truth  # ty: ignore[import-not-found]
 
 CASCADE_SHARE: Final[float] = 0.15
 """Share of the eligible groups that are cascaded."""
@@ -134,7 +134,7 @@ def cascade_truths(*, events: pl.DataFrame, lo: int, hi: int) -> list[Truth]:
     Returns:
         The truth events starting in `[lo, hi)`.
     """
-    from e00660_ev34_detector import truths  # ty: ignore[unresolved-import]
+    from e00660_ev34_detector import truths  # ty: ignore[import-not-found]
 
     return truths(events=merged_cascades(events=events), lo=lo, hi=hi)
 
@@ -170,8 +170,8 @@ def cold_spells(
         The additions per Primary, each of length `GRID_LENGTH`, and a table of spells with their
         start, end, share, and per-site loading.
     """
-    sites = list(rig.panel.sites)  # ty: ignore[unresolved-attribute]
-    forecast = rig.forecast  # ty: ignore[unresolved-attribute]
+    sites = list(rig.panel.sites)  # ty: ignore[missing-attribute]
+    forecast = rig.forecast  # ty: ignore[missing-attribute]
     loading = {s: float(rng.uniform(*SPELL_LOADING)) for s in sites}
     for s in rng.choice(sites, size=N_ZERO_LOADING, replace=False):
         loading[str(s)] = 0.0

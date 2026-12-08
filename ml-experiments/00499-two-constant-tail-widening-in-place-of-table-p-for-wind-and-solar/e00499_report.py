@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00499_two_constant as two  # ty: ignore[unresolved-import]
+import e00499_two_constant as two  # ty: ignore[import-not-found]
 import polars as pl
 from plotting import ocf_theme as theme
 
@@ -63,18 +63,18 @@ def contrast_figure(
     scale = 100.0 if percent else 1.0
     c = c.with_columns(*[(pl.col(n) * scale).alias(n) for n in ("low", "high", "diff", "lo", "hi")])
     band = (
-        alt.Chart(c)  # ty: ignore[unresolved-attribute]
+        alt.Chart(c)  # ty: ignore[missing-attribute]
         .mark_rect(opacity=0.15, color=theme.DATA_GREEN)
         .encode(
             x=alt.X("lo:Q", scale=alt.Scale(domain=domain) if domain else alt.Undefined), x2="hi:Q"
         )
-    )  # ty: ignore[unresolved-attribute]
-    zero = alt.Chart(c).mark_rule(color=theme.GREY_2).encode(x=alt.datum(0))  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
+    zero = alt.Chart(c).mark_rule(color=theme.GREY_2).encode(x=alt.datum(0))  # ty: ignore[missing-attribute]
     y = alt.Y("family:N", title=None)
     bars = (
         alt.Chart(c)
         .mark_rule(strokeWidth=2)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "low:Q", title=None, scale=alt.Scale(domain=domain) if domain else alt.Undefined
             ),
@@ -93,7 +93,7 @@ def contrast_figure(
     pts = (
         alt.Chart(c)
         .mark_point(filled=True, size=40)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("diff:Q", scale=alt.Scale(domain=domain) if domain else alt.Undefined),
             y=y,
             yOffset="rule_name:N",
@@ -123,7 +123,7 @@ def contrast_figure(
             ],
             anchor="start",
         )
-    ).save(FIGURE_DIR / name)  # ty: ignore[unresolved-attribute]
+    ).save(FIGURE_DIR / name)  # ty: ignore[missing-attribute]
 
 
 def absolute_figure() -> None:
@@ -148,7 +148,7 @@ def absolute_figure() -> None:
     points = (
         alt.Chart(long)
         .mark_point(filled=True, size=50)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("rule:N", sort=list(colours), title=None, axis=alt.Axis(labelAngle=-45)),
             y=alt.Y("coverage:Q", title=None, scale=alt.Scale(zero=False)),
             color=alt.Color(
@@ -158,7 +158,7 @@ def absolute_figure() -> None:
             ),
         )
     )
-    rule = alt.Chart(long).mark_rule(strokeDash=[4, 3], color=theme.TEXT).encode(y="nominal:Q")  # ty: ignore[unresolved-attribute]
+    rule = alt.Chart(long).mark_rule(strokeDash=[4, 3], color=theme.TEXT).encode(y="nominal:Q")  # ty: ignore[missing-attribute]
     (
         alt.layer(points, rule)
         .properties(width=(WIDTH - 80) // 4, height=130)
@@ -193,7 +193,7 @@ def constants_figure() -> None:
     (
         alt.Chart(long)
         .mark_line(point=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "month:N",
                 title="Scored month (fitted on earlier months)",
@@ -248,23 +248,23 @@ def example_figure() -> None:
             band90 = (
                 alt.Chart(part)
                 .mark_area(opacity=0.2, color=theme.DATA_BLUE)
-                .encode(  # ty: ignore[unresolved-attribute]
+                .encode(  # ty: ignore[missing-attribute]
                     x=x, y=alt.Y("l90:Q", title="Fraction of capacity"), y2="u90:Q"
                 )
             )
             band50 = (
                 alt.Chart(part)
                 .mark_area(opacity=0.3, color=theme.DATA_BLUE)
-                .encode(  # ty: ignore[unresolved-attribute]
+                .encode(  # ty: ignore[missing-attribute]
                     x=x, y="l50:Q", y2="u50:Q"
                 )
             )
-            med = alt.Chart(part).mark_line(color=theme.DATA_BLUE).encode(x=x, y="median:Q")  # ty: ignore[unresolved-attribute]
+            med = alt.Chart(part).mark_line(color=theme.DATA_BLUE).encode(x=x, y="median:Q")  # ty: ignore[missing-attribute]
             act = (
-                alt.Chart(part)  # ty: ignore[unresolved-attribute]
+                alt.Chart(part)  # ty: ignore[missing-attribute]
                 .mark_line(color=theme.BRAND_ORANGE, aria=False)
                 .encode(x=x, y="actual:Q")
-            )  # ty: ignore[unresolved-attribute]
+            )  # ty: ignore[missing-attribute]
             panels.append(
                 alt.layer(band90, band50, med, act).properties(
                     width=WIDTH - 90, height=110, title=f"{site}: {label}"

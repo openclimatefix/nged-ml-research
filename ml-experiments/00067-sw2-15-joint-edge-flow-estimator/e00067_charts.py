@@ -71,7 +71,7 @@ def figure_recall(*, data: pl.DataFrame, headline: str) -> alt.TopLevelMixin:
     return (
         alt.Chart(pl.DataFrame(rows))
         .mark_point(filled=True, size=90)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "recall:Q",
                 title="Share of the moved MW found (MW-weighted recall)",
@@ -121,14 +121,14 @@ def figure_gain(*, data: pl.DataFrame) -> alt.TopLevelMixin:
     chart = alt.Chart(pl.DataFrame(rows))
     y = alt.Y("base:N", title=None, axis=alt.Axis(labelLimit=400), sort=None)
     grey = (
-        alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#888888").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#888888").encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
-    bars = chart.mark_rule(strokeWidth=2, color=ocf.BRAND_ORANGE).encode(  # ty: ignore[unresolved-attribute]
+    bars = chart.mark_rule(strokeWidth=2, color=ocf.BRAND_ORANGE).encode(  # ty: ignore[missing-attribute]
         x=alt.X("low:Q", title="Gain in MW-weighted recall of EF (larger is better)"),
         x2="high:Q",
         y=y,
     )
-    dots = chart.mark_point(filled=True, size=70, color=ocf.BRAND_ORANGE).encode(  # ty: ignore[unresolved-attribute]
+    dots = chart.mark_point(filled=True, size=70, color=ocf.BRAND_ORANGE).encode(  # ty: ignore[missing-attribute]
         x="point:Q", y=y
     )
     return (grey + bars + dots).properties(
@@ -175,7 +175,7 @@ def figure_by_step(*, data: pl.DataFrame) -> alt.TopLevelMixin:
     chart = (
         alt.Chart(table)
         .mark_line(point=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("step:N", sort=STEP_LABELS, title="Donor step (noise units)"),
             y=alt.Y("share:Q", title="Share of transfers found", scale=alt.Scale(domain=[0, 1])),
             color=alt.Color(

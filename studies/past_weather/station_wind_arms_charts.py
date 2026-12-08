@@ -662,19 +662,19 @@ def _month_panel(*, months: pl.DataFrame, contrast: str, title: str) -> alt.Laye
     rule = (
         alt.Chart(pl.DataFrame({"zero": [0.0]}))
         .mark_rule(color=ocf.BLACK_1, strokeWidth=1, aria=False)
-        .encode(y=alt.Y("zero:Q", scale=y_scale))  # ty: ignore[unresolved-attribute]
+        .encode(y=alt.Y("zero:Q", scale=y_scale))  # ty: ignore[missing-attribute]
     )
     filled = (
         alt.Chart(long.filter(pl.col("setting") == SETTING_CONDITIONS[0]))
         .mark_point(filled=True, size=70, opacity=1, shape=CONDITION_SHAPES[0], aria=False)
-        .encode(x=x, y=y, color=colour)  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y=y, color=colour)  # ty: ignore[missing-attribute]
     )
     hollow = (
         alt.Chart(long.filter(pl.col("setting") == SETTING_CONDITIONS[1]))
         .mark_point(
             filled=False, size=70, opacity=1, strokeWidth=2, shape=CONDITION_SHAPES[1], aria=False
         )
-        .encode(x=x, y=y, color=colour)  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y=y, color=colour)  # ty: ignore[missing-attribute]
     )
     return alt.LayerChart(
         layer=[rule, filled, hollow],

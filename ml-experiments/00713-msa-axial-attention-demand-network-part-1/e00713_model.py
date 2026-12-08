@@ -18,12 +18,12 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Final, Literal
 
-import e00397_models as base_models  # ty: ignore[unresolved-import]
-import e00559_model as m559  # ty: ignore[unresolved-import]
+import e00397_models as base_models  # ty: ignore[import-not-found]
+import e00559_model as m559  # ty: ignore[import-not-found]
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
-from torch.nn import functional  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
+from torch.nn import functional  # ty: ignore[import-not-found]
 
 WIDTH: Final = 64
 HEADS: Final = 4

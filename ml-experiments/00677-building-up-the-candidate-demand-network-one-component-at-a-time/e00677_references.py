@@ -13,9 +13,9 @@ median. Rows are the valid times from 2025-11-01 12:00 UTC up to the last valid 
 forecasts reach, with lead at most 168 hours. Writes `scores/references_crps.csv`.
 """
 
-import e00668_score_lib as lib  # ty: ignore[unresolved-import]
-import e00668_slices_primaries as s668  # ty: ignore[unresolved-import]
-import e00668_stored_comparison as stored  # ty: ignore[unresolved-import]
+import e00668_score_lib as lib  # ty: ignore[import-not-found]
+import e00668_slices_primaries as s668  # ty: ignore[import-not-found]
+import e00668_stored_comparison as stored  # ty: ignore[import-not-found]
 import e00677_export as exp
 import e00677_score as sc
 import numpy as np

@@ -30,11 +30,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
-import e00130_gam_panel as g  # ty: ignore[unresolved-import]
+import e00130_gam_panel as g  # ty: ignore[import-not-found]
 import numpy as np
 import studies.dp_features as dpf
 import studies.dp_gam as dpg
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.dp_features import DpInputPaths, default_input_paths, load_or_build_feature_cache
 from studies.dp_gam import TrainingWindow, fit_gam, predict_gam
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

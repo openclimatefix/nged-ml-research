@@ -14,10 +14,10 @@ Usage: python e00771_trailing.py [--sites G01 ...]
 import argparse
 from typing import Final
 
-import e00418_prep as prep418  # ty: ignore[unresolved-import]
-import e00437_features as f437  # ty: ignore[unresolved-import]
-import e00622_b1 as b1  # ty: ignore[unresolved-import]
-import e00633_common as k633  # ty: ignore[unresolved-import]
+import e00418_prep as prep418  # ty: ignore[import-not-found]
+import e00437_features as f437  # ty: ignore[import-not-found]
+import e00622_b1 as b1  # ty: ignore[import-not-found]
+import e00633_common as k633  # ty: ignore[import-not-found]
 import e00771_common as k
 import e00771_rows as rows
 import e00771_sites as sites

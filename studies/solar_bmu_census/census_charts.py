@@ -259,7 +259,7 @@ def _week_panel(
     lines = (
         alt.Chart(series, title=alt.TitleParams(title, anchor="start", fontSize=11, offset=2))
         .mark_line(strokeWidth=1.5)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "time:T",
                 axis=alt.Axis(
@@ -286,7 +286,7 @@ def _week_panel(
     zero = (
         alt.Chart(pl.DataFrame({"zero": [0.0]}))
         .mark_rule(color=ocf.BLACK_1, strokeWidth=0.8, aria=False)
-        .encode(y="zero:Q")  # ty: ignore[unresolved-attribute]
+        .encode(y="zero:Q")  # ty: ignore[missing-attribute]
     )
     return cast(alt.LayerChart, alt.layer(zero, lines))
 
@@ -521,12 +521,12 @@ def _arrow_marks(
     return [
         alt.Chart(pl.DataFrame(shaft))
         .mark_line(strokeWidth=1, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x="time:T", y="mw:Q", detail="figure:N", order="px:Q", color=colour
         ),
         alt.Chart(pl.DataFrame(heads))
         .mark_point(shape="triangle", filled=True, size=ARROW_HEAD_SIZE, opacity=1, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x="time:T", y="mw:Q", angle=alt.Angle("angle:Q", scale=None), color=colour
         ),
     ]
@@ -613,7 +613,7 @@ def _disparity_panel(*, row: dict[str, Any], last: bool) -> alt.LayerChart:
                 strokeDash=[1, 0] if dashes is None else dashes,
                 aria=False,
             )
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X(
                     "start:T",
                     axis=alt.Axis(
@@ -641,12 +641,12 @@ def _disparity_panel(*, row: dict[str, Any], last: bool) -> alt.LayerChart:
     half_hourly = (
         alt.Chart(series)
         .mark_line(strokeWidth=0.5, opacity=0.35, color=ocf.BLACK_1, aria=False)
-        .encode(x="time:T", y="megawatts:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="time:T", y="megawatts:Q")  # ty: ignore[missing-attribute]
     )
     daily_line = (
         alt.Chart(daily)
         .mark_line(strokeWidth=1, color=ocf.BLACK_1, aria=False)
-        .encode(x="time:T", y="megawatts:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="time:T", y="megawatts:Q")  # ty: ignore[missing-attribute]
     )
     arrows = _arrow_marks(
         geometry=geometry,
@@ -662,7 +662,7 @@ def _disparity_panel(*, row: dict[str, Any], last: bool) -> alt.LayerChart:
         .mark_text(
             align="left", dx=LABEL_TEXT_OFFSET_PX, fontSize=10, fontWeight="bold", aria=False
         )
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x="time:T", y="label_height:Q", text="label:N", color=colour
         )
     )
@@ -741,7 +741,7 @@ def _online_marks(
     return [
         alt.Chart(frame)
         .mark_rect(color=ocf.BACKGROUND, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x="time:T", x2="time_end:T", y="backing_low:Q", y2="backing_high:Q"
         ),
         alt.Chart(frame)
@@ -752,10 +752,10 @@ def _online_marks(
             color=ocf.BACKGROUND,
             **style,
         )
-        .encode(x="time:T", y="megawatts:Q", text="text:N"),  # ty: ignore[unresolved-attribute]
+        .encode(x="time:T", y="megawatts:Q", text="text:N"),  # ty: ignore[missing-attribute]
         alt.Chart(frame)
         .mark_text(color=ocf.BLACK_1, **style)
-        .encode(x="time:T", y="megawatts:Q", text="text:N"),  # ty: ignore[unresolved-attribute]
+        .encode(x="time:T", y="megawatts:Q", text="text:N"),  # ty: ignore[missing-attribute]
     ]
 
 
@@ -828,7 +828,7 @@ def correlation_figure(*, correlations: pl.DataFrame, number: int) -> alt.VConca
     bars = (
         alt.Chart(frame)
         .mark_bar(aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "correlation:Q",
                 bin=alt.Bin(extent=[-0.45, 1.0], step=0.05),
@@ -854,7 +854,7 @@ def correlation_figure(*, correlations: pl.DataFrame, number: int) -> alt.VConca
     rule = (
         alt.Chart(pl.DataFrame({"x": [SOLAR_CORRELATION_THRESHOLD]}))
         .mark_rule(color=ocf.BLACK_1, strokeDash=[4, 3], aria=False)
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     return figure(
         panels=[cast(alt.LayerChart, alt.layer(bars, rule))],
@@ -915,7 +915,7 @@ def _base_map(*, width: int, height: int) -> alt.Chart:
     return (
         alt.Chart(alt.Data(values=boundary["features"]))
         .mark_geoshape(fill=ocf.GREY_2, stroke=ocf.GREY_3, strokeWidth=0.5, aria=False)
-        .properties(width=width, height=height)  # ty: ignore[unresolved-attribute]
+        .properties(width=width, height=height)  # ty: ignore[missing-attribute]
     )
 
 
@@ -924,7 +924,7 @@ def _points(*, located: pl.DataFrame, shown: list[str], legend: bool) -> alt.Cha
     return (
         alt.Chart(located.select("longitude", "latitude", "technology"))
         .mark_circle(size=70, opacity=0.9, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             longitude="longitude:Q",
             latitude="latitude:Q",
             color=alt.Color(
@@ -958,7 +958,7 @@ def map_figure(*, census: pl.DataFrame, number: int) -> alt.VConcatChart:
     scotland_labels = (
         alt.Chart(scotland.select("longitude", "latitude", label=pl.col("display_name")))
         .mark_text(align="left", dx=8, fontSize=10, color=ocf.BLACK_1, aria=False)
-        .encode(longitude="longitude:Q", latitude="latitude:Q", text="label:N")  # ty: ignore[unresolved-attribute]
+        .encode(longitude="longitude:Q", latitude="latitude:Q", text="label:N")  # ty: ignore[missing-attribute]
     )
     overview = alt.layer(
         _base_map(width=width, height=MAP_HEIGHT_PX),
@@ -983,7 +983,7 @@ def map_figure(*, census: pl.DataFrame, number: int) -> alt.VConcatChart:
             color=ocf.BLACK_1,
             aria=False,
         )
-        .encode(longitude="longitude:Q", latitude="latitude:Q", text="label:N")  # ty: ignore[unresolved-attribute]
+        .encode(longitude="longitude:Q", latitude="latitude:Q", text="label:N")  # ty: ignore[missing-attribute]
         for offset in sorted(set(label_table["offset"].to_list()))
         for align in ("left", "right")
     ]

@@ -23,8 +23,8 @@ import e00263_neural as neural
 import e00263_step0 as step0
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
 SCALE_RANGE: Final[tuple[float, float]] = (0.8, 1.25)
 """The input adapter's speed factor lies in this interval."""

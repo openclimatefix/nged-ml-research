@@ -14,8 +14,8 @@ planned contrasts. `h1` and `h2` are the first and second half of the scored yea
 import re
 from typing import Final
 
-import e00310_common as c310  # ty: ignore[unresolved-import]
-import e00310_score as s310  # ty: ignore[unresolved-import]
+import e00310_common as c310  # ty: ignore[import-not-found]
+import e00310_score as s310  # ty: ignore[import-not-found]
 import e00318_common as common
 import numpy as np
 import polars as pl

@@ -59,12 +59,12 @@ def interval_chart(
             scale=alt.Scale(domain=list(COLOURS), range=list(COLOURS.values())),
         ),
     )
-    bars = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[missing-attribute]
         x=alt.X("lower:Q", title=x_title), x2="upper:Q"
     )
-    points = base.mark_point(filled=True, size=90).encode(x="difference:Q")  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=90).encode(x="difference:Q")  # ty: ignore[missing-attribute]
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="#808080", strokeDash=[4, 3])
         .encode(x="x:Q")
     )
@@ -118,7 +118,7 @@ def main() -> None:
     base = alt.Chart(coverage).encode(
         y=alt.Y("label:N", sort=None, title=None, axis=alt.Axis(labelLimit=300))
     )
-    bars = base.mark_bar(color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_bar(color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "covered:Q",
             scale=alt.Scale(domain=[0.6, 1.0]),
@@ -126,7 +126,7 @@ def main() -> None:
         )
     )
     target = (
-        alt.Chart(pl.DataFrame({"x": [0.90]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.90]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=ocf.BRAND_ORANGE, strokeDash=[4, 3])
         .encode(x="x:Q")
     )
@@ -173,7 +173,7 @@ def main() -> None:
         ]
     )
     chart = (
-        alt.Chart(fit)  # ty: ignore[unresolved-attribute]
+        alt.Chart(fit)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             y=alt.Y("arm:N", title=None, axis=alt.Axis(labelExpr="datum.label + ' head'")),

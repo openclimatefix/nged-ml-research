@@ -160,7 +160,7 @@ def build_synthetic(
     Returns:
         The synthetic world's arrays.
     """
-    from e00720_worlds import reading_from_signed  # ty: ignore[unresolved-import]
+    from e00720_worlds import reading_from_signed  # ty: ignore[import-not-found]
 
     n_primary, n_grid = demand_mean.shape
     rng = np.random.default_rng([seed, core.RANDOM_SEED_OF_WORLD])
@@ -435,7 +435,7 @@ def inject_and_fold(
     Returns:
         The signed power, the folded reading, and the injected size.
     """
-    from e00720_worlds import reading_from_signed  # ty: ignore[unresolved-import]
+    from e00720_worlds import reading_from_signed  # ty: ignore[import-not-found]
 
     if farm is None:
         increment = 0.0

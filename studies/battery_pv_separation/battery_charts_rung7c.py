@@ -70,7 +70,7 @@ def _known_answer_panel(*, frame: pl.DataFrame, solar_p99: float, column: str, t
     lines = (
         alt.Chart(means.filter(pl.col("assumed") != TRUE_LABEL))
         .mark_line(point=True, strokeWidth=1.5, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             **encoding,
             strokeDash=alt.StrokeDash(
                 "series:N", scale=alt.Scale(domain=domain, range=dashes), legend=None
@@ -81,7 +81,7 @@ def _known_answer_panel(*, frame: pl.DataFrame, solar_p99: float, column: str, t
     true_points = (
         alt.Chart(means.filter(pl.col("assumed") == TRUE_LABEL))
         .mark_point(filled=True, size=70, aria=False)
-        .encode(**encoding)  # ty: ignore[unresolved-attribute]
+        .encode(**encoding)  # ty: ignore[missing-attribute]
     )
     layers: list[alt.Chart] = [lines, true_points]
     if column == "ratio_fleet":
@@ -89,7 +89,7 @@ def _known_answer_panel(*, frame: pl.DataFrame, solar_p99: float, column: str, t
             0,
             alt.Chart(pl.DataFrame({"y": [1.0]}))
             .mark_rule(color=ocf.BLACK_1, strokeWidth=1.0, aria=False)
-            .encode(y="y:Q"),  # ty: ignore[unresolved-attribute]
+            .encode(y="y:Q"),  # ty: ignore[missing-attribute]
         )
     return cast(Layer, alt.layer(*layers)).properties(
         width=PLOT_WIDTH_PX - 60,
@@ -221,7 +221,7 @@ def cost_panel(*, table: pl.DataFrame, power: float) -> Layer:
     lines = (
         alt.Chart(long)
         .mark_point(filled=True, size=70, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "setting:O",
                 sort=labels,
@@ -241,7 +241,7 @@ def cost_panel(*, table: pl.DataFrame, power: float) -> Layer:
     rule = (
         alt.Chart(pl.DataFrame({"y": [no_battery]}))
         .mark_rule(color=ocf.BLACK_1, strokeDash=[4, 3], strokeWidth=1.0, aria=False)
-        .encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+        .encode(y="y:Q")  # ty: ignore[missing-attribute]
     )
     return cast(Layer, alt.layer(rule, lines)).properties(
         width=PLOT_WIDTH_PX - 60,

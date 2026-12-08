@@ -18,9 +18,9 @@ from datetime import datetime
 from pathlib import Path
 from typing import Final
 
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00377_score as base  # ty: ignore[unresolved-import]
-import e00381_score as s381  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00377_score as base  # ty: ignore[import-not-found]
+import e00381_score as s381  # ty: ignore[import-not-found]
 import e00400_blend as blend
 import numpy as np
 import polars as pl

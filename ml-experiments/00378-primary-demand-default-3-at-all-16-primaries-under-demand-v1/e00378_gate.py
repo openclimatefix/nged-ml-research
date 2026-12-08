@@ -12,8 +12,8 @@ experiment 322's stored `scored_long_lead.parquet`, row by row, and by the mean 
 
 import json
 
-import e00319_arms as a319  # ty: ignore[unresolved-import]
-import e00322_common as c322  # ty: ignore[unresolved-import]
+import e00319_arms as a319  # ty: ignore[import-not-found]
+import e00322_common as c322  # ty: ignore[import-not-found]
 import e00378_arms as arms
 import e00378_common as common
 import numpy as np

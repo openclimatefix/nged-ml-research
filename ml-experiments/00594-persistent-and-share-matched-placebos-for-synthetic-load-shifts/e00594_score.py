@@ -11,7 +11,7 @@ Usage: python e00594_score.py ARM   (ARM: ps or pp); run one arm per process (mo
 
 import sys
 
-import e00584_score as s  # ty: ignore[unresolved-import]
+import e00584_score as s  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 NAME = "00594-persistent-and-share-matched-placebos-for-synthetic-load-shifts"

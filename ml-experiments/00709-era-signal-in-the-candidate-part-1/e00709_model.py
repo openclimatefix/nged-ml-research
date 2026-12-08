@@ -35,12 +35,12 @@ The era block follows the signal block in the row: the row is `label_col + n_sig
 
 from typing import Final
 
-import e00559_model as m  # ty: ignore[unresolved-import]
-import e00613_nbmodel as nb  # ty: ignore[unresolved-import]
-import e00696_model as m696  # ty: ignore[unresolved-import]
+import e00559_model as m  # ty: ignore[import-not-found]
+import e00613_nbmodel as nb  # ty: ignore[import-not-found]
+import e00696_model as m696  # ty: ignore[import-not-found]
 import e00709_signal as sig
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
 ENCODER_HIDDEN: Final[int] = 16
 ERA_DIM: Final[int] = 8
@@ -94,15 +94,15 @@ class EraPermLagMdn(nb.PermLagMdn):
         self.oenc_weather: nn.Linear | None = None
         self.oenc_datetime: nn.Linear | None = None
         if oenc:
-            self.oenc_weather = nn.Linear(ERA_DIM, self.weather[0].out_features, bias=False)  # ty: ignore[not-subscriptable, unresolved-attribute]
-            self.oenc_datetime = nn.Linear(ERA_DIM, self.datetime[0].out_features, bias=False)  # ty: ignore[not-subscriptable, unresolved-attribute]
+            self.oenc_weather = nn.Linear(ERA_DIM, self.weather[0].out_features, bias=False)  # ty: ignore[not-subscriptable, missing-attribute]
+            self.oenc_datetime = nn.Linear(ERA_DIM, self.datetime[0].out_features, bias=False)  # ty: ignore[not-subscriptable, missing-attribute]
             nn.init.zeros_(self.oenc_weather.weight)
             nn.init.zeros_(self.oenc_datetime.weight)
-            self.weather[0].register_forward_hook(self._add_weather)  # ty: ignore[not-subscriptable, unresolved-attribute]
-            self.datetime[0].register_forward_hook(self._add_datetime)  # ty: ignore[not-subscriptable, unresolved-attribute]
+            self.weather[0].register_forward_hook(self._add_weather)  # ty: ignore[not-subscriptable, missing-attribute]
+            self.datetime[0].register_forward_hook(self._add_datetime)  # ty: ignore[not-subscriptable, missing-attribute]
         self._vec: torch.Tensor | None = None
         self._oenc_on = False
-        self.mixer_ft.register_forward_pre_hook(self._append_vec)  # ty: ignore[unresolved-attribute]
+        self.mixer_ft.register_forward_pre_hook(self._append_vec)  # ty: ignore[missing-attribute]
 
     @property
     def base_width(self) -> int:

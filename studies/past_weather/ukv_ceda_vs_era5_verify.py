@@ -231,7 +231,7 @@ def steps_chart(*, steps: pl.DataFrame) -> alt.Chart:
     return (
         alt.Chart(long)
         .mark_line()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("date:T", title="Month"),
             y=alt.Y("mean:Q", title="Monthly mean (m/s for wind, K for temperature)"),
             color=alt.Color("series:N", title=""),

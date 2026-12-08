@@ -34,7 +34,7 @@ GPU_CAP_GB = 3.0
 
 
 def cap_gpu(device: str) -> None:
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     if device.startswith("cuda"):
         total = torch.cuda.get_device_properties(0).total_memory
@@ -49,7 +49,7 @@ def smoke_dir() -> Path:
 
 
 def six_indices() -> tuple[int, ...]:
-    import e00578_common as k578  # ty: ignore[unresolved-import]
+    import e00578_common as k578  # ty: ignore[import-not-found]
     import e00713_score as score
 
     labels = k578.sites().sort("primary")["label"].to_list()

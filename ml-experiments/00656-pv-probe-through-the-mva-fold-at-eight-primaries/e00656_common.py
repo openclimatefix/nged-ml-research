@@ -14,11 +14,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00405_prep as p5  # ty: ignore[unresolved-import]
-import e00405_pv as pv  # ty: ignore[unresolved-import]
-import e00409_prep as p9  # ty: ignore[unresolved-import]
-import e00621_common as k621  # ty: ignore[unresolved-import]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00405_prep as p5  # ty: ignore[import-not-found]
+import e00405_pv as pv  # ty: ignore[import-not-found]
+import e00409_prep as p9  # ty: ignore[import-not-found]
+import e00621_common as k621  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 import pvlib

@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00578_common as k578  # ty: ignore[unresolved-import]
+import e00578_common as k578  # ty: ignore[import-not-found]
 import e00693_headdata as hd
 import e00693_real as real693
 import polars as pl
@@ -91,19 +91,19 @@ def contrasts(*, out: Path) -> None:
         y=alt.Y("label:N", sort=order, title=None, axis=alt.Axis(labelLimit=420))
     )
     rule = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas())  # ty: ignore[missing-attribute]
         .mark_rule(color="#888888", strokeDash=[4, 3])
         .encode(x="x:Q")
     )
-    wide = base.mark_rule(color="#FF4901", strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    wide = base.mark_rule(color="#FF4901", strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "Bonferroni low:Q",
             title="CRPS difference (points of capacity; negative is better for the first-named arm)",
         ),
         x2="Bonferroni high:Q",
     )
-    narrow = base.mark_rule(color="#306BFF", strokeWidth=5).encode(x="95% low:Q", x2="95% high:Q")  # ty: ignore[unresolved-attribute]
-    dot = base.mark_point(filled=True, size=90, color="#000000").encode(x="mean:Q")  # ty: ignore[unresolved-attribute]
+    narrow = base.mark_rule(color="#306BFF", strokeWidth=5).encode(x="95% low:Q", x2="95% high:Q")  # ty: ignore[missing-attribute]
+    dot = base.mark_point(filled=True, size=90, color="#000000").encode(x="mean:Q")  # ty: ignore[missing-attribute]
     chart = (rule + wide + narrow + dot).properties(
         width=CONTENT_WIDTH_PX - 330,
         height=170,
@@ -151,7 +151,7 @@ def by_phase(*, out: Path) -> None:
             )
     df = pl.DataFrame(rows).to_pandas()
     chart = (
-        alt.Chart(df)  # ty: ignore[unresolved-attribute]
+        alt.Chart(df)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             x=alt.X(
@@ -235,12 +235,12 @@ def transfer_panel(
         .to_pandas()
     )
     band = (
-        alt.Chart(pl.select(a=stamp(pl.lit(s)), b=stamp(pl.lit(e))).to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.select(a=stamp(pl.lit(s)), b=stamp(pl.lit(e))).to_pandas())  # ty: ignore[missing-attribute]
         .mark_rect(opacity=0.12, color="#FC9700")
         .encode(x="a:T", x2="b:T")
     )
     lines = (
-        alt.Chart(df)  # ty: ignore[unresolved-attribute]
+        alt.Chart(df)  # ty: ignore[missing-attribute]
         .mark_line(clip=True, aria=False)
         .encode(
             x=alt.X("t:T", title=None),
@@ -290,7 +290,7 @@ def fan(*, label: str, origin: tuple[int, int, int], out: Path, tag: str) -> Non
             )
     df = pl.concat(frames).with_columns(t=stamp(pl.col("vi"))).to_pandas()
     emit(
-        alt.Chart(df)  # ty: ignore[unresolved-attribute]
+        alt.Chart(df)  # ty: ignore[missing-attribute]
         .mark_line(clip=True, aria=False)
         .encode(
             x=alt.X("lead:Q", title="Hours after the 09:00 origin"),

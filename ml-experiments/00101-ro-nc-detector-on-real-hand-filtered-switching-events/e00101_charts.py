@@ -99,13 +99,13 @@ def figure_recall(*, table: pl.DataFrame) -> alt.TopLevelMixin:
     )
     y = alt.Y("arm:N", sort=list(ARMS), title=None)
     band = (
-        alt.Chart()  # ty: ignore[unresolved-attribute]
+        alt.Chart()  # ty: ignore[missing-attribute]
         .mark_rect(opacity=0.04, color=ocf.BRAND_ORANGE)
         .encode(x="inj_lo:Q", x2="inj_hi:Q")
     )
-    rule = alt.Chart().mark_rule(color=ocf.BRAND_ORANGE, strokeDash=[4, 3]).encode(x="inj_point:Q")  # ty: ignore[unresolved-attribute]
-    points = alt.Chart().mark_point(filled=True, size=70).encode(x=x, y=y, color=_colour())  # ty: ignore[unresolved-attribute]
-    bars = alt.Chart().mark_rule(strokeWidth=2).encode(x="lo:Q", x2="hi:Q", y=y, color=_colour())  # ty: ignore[unresolved-attribute]
+    rule = alt.Chart().mark_rule(color=ocf.BRAND_ORANGE, strokeDash=[4, 3]).encode(x="inj_point:Q")  # ty: ignore[missing-attribute]
+    points = alt.Chart().mark_point(filled=True, size=70).encode(x=x, y=y, color=_colour())  # ty: ignore[missing-attribute]
+    bars = alt.Chart().mark_rule(strokeWidth=2).encode(x="lo:Q", x2="hi:Q", y=y, color=_colour())  # ty: ignore[missing-attribute]
     return (
         alt.layer(band, rule, bars, points, data=data)
         .properties(width=WIDTH - 150, height=110)
@@ -171,7 +171,7 @@ def figure_bands(*, table: pl.DataFrame) -> alt.TopLevelMixin:
         order = list(dict.fromkeys(sub["band"]))
         y = alt.Y("band:N", sort=order, title=None)
         base = alt.Chart(sub)
-        dots = base.mark_point(filled=True, size=70).encode(  # ty: ignore[unresolved-attribute]
+        dots = base.mark_point(filled=True, size=70).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "share:Q",
                 scale=alt.Scale(domain=[0, 1]),
@@ -183,7 +183,7 @@ def figure_bands(*, table: pl.DataFrame) -> alt.TopLevelMixin:
             yOffset=alt.YOffset("arm:N"),
             color=_colour(arms=("PF14", "RO-NC")),
         )
-        lines = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+        lines = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
             x="lo:Q",
             x2="hi:Q",
             y=y,
@@ -241,10 +241,10 @@ def figure_strips(*, table: pl.DataFrame) -> alt.TopLevelMixin:
         ),
     )
     background = (
-        alt.Chart(span).mark_bar(color="#DDDDDD", size=11, clip=True).encode(x=x, x2="end:Q", y=y)  # ty: ignore[unresolved-attribute]
+        alt.Chart(span).mark_bar(color="#DDDDDD", size=11, clip=True).encode(x=x, x2="end:Q", y=y)  # ty: ignore[missing-attribute]
     )
     marks = (
-        alt.Chart(flagged)  # ty: ignore[unresolved-attribute]
+        alt.Chart(flagged)  # ty: ignore[missing-attribute]
         .mark_bar(size=3.5, clip=True)
         .encode(
             x=x,
@@ -296,7 +296,7 @@ def figure_steps(*, table: pl.DataFrame) -> alt.TopLevelMixin:
         legend=alt.Legend(title="Series type", orient="top"),
     )
     points = (
-        alt.Chart(long)  # ty: ignore[unresolved-attribute]
+        alt.Chart(long)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=90, opacity=0.85)
         .encode(
             x=alt.X(
@@ -323,12 +323,12 @@ def figure_steps(*, table: pl.DataFrame) -> alt.TopLevelMixin:
         )
     )
     threshold = (
-        alt.Chart(pl.DataFrame({"y": [4.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [4.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 3], color="#888888")
         .encode(y="y:Q")
     )
     quarter = (
-        alt.Chart(pl.DataFrame({"x": [0.25]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.25]}))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 3], color="#888888")
         .encode(x="x:Q")
     )

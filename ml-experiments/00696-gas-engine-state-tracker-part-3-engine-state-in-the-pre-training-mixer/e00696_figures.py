@@ -92,12 +92,12 @@ def _dot_chart(*, frame: pl.DataFrame, title: str, subtitle: list[str], height: 
             legend=alt.Legend(orient="top"),
         ),
     )
-    wide = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    wide = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         x=alt.X("lo:Q", title="CRPS change (points of capacity; negative is better)"), x2="hi:Q"
     )
-    dot = base.mark_circle(size=90).encode(x="est:Q")  # ty: ignore[unresolved-attribute]
+    dot = base.mark_circle(size=90).encode(x="est:Q")  # ty: ignore[missing-attribute]
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 3], color=GREY_2)
         .encode(x="x:Q")
     )
@@ -197,7 +197,7 @@ def figure_3(*, out: Path) -> None:
     dots = (
         alt.Chart(d)
         .mark_circle(size=70, opacity=0.9)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("arm:N", sort=order, title=None),
             x=alt.X(
                 "crps:Q",

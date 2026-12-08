@@ -24,13 +24,13 @@ import argparse
 from pathlib import Path
 from typing import Final
 
-import e00428_data as data  # ty: ignore[unresolved-import]
-import e00428_fit as fit  # ty: ignore[unresolved-import]
-import e00428_models as models  # ty: ignore[unresolved-import]
-import e00428_predict as pr  # ty: ignore[unresolved-import]
-import e00428_windows as win  # ty: ignore[unresolved-import]
+import e00428_data as data  # ty: ignore[import-not-found]
+import e00428_fit as fit  # ty: ignore[import-not-found]
+import e00428_models as models  # ty: ignore[import-not-found]
+import e00428_predict as pr  # ty: ignore[import-not-found]
+import e00428_windows as win  # ty: ignore[import-not-found]
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 ARM: Final[str] = "E-oracle"

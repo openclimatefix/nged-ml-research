@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Final
 
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from e00653_common import SCORED_FROM
 from e00675_inputs import causalise, node_inputs
 from e00675_net import Pretrainer
@@ -46,14 +46,14 @@ def hourly_residual(
     *, rig: object
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
     """Real residual in noise units (hourly), noise units, MVA flags, and the neighbour matrix."""
-    sites = rig.p653.sites  # ty: ignore[unresolved-attribute]
+    sites = rig.p653.sites  # ty: ignore[missing-attribute]
     sigma = np.array(
-        [rig.frozen.sigma[s] if np.isfinite(rig.frozen.sigma[s]) else 1.0 for s in sites]  # ty: ignore[unresolved-attribute]
-    )  # ty: ignore[unresolved-attribute]
+        [rig.frozen.sigma[s] if np.isfinite(rig.frozen.sigma[s]) else 1.0 for s in sites]  # ty: ignore[missing-attribute]
+    )  # ty: ignore[missing-attribute]
     rows = []
     for i, s in enumerate(sites):
-        rows.append(hourly_of(x=rig.real_residual[s] / sigma[i]))  # ty: ignore[unresolved-attribute]
-    mva = torch.tensor([float(rig.panel.is_mva[s]) for s in sites], dtype=torch.float64)  # ty: ignore[unresolved-attribute]
+        rows.append(hourly_of(x=rig.real_residual[s] / sigma[i]))  # ty: ignore[missing-attribute]
+    mva = torch.tensor([float(rig.panel.is_mva[s]) for s in sites], dtype=torch.float64)  # ty: ignore[missing-attribute]
     return (
         torch.tensor(np.stack(rows), dtype=torch.float64),
         torch.tensor(sigma, dtype=torch.float64),
@@ -74,10 +74,10 @@ def hourly_of(*, x: np.ndarray) -> np.ndarray:
 
 def adjacency(*, rig: object) -> torch.Tensor:
     """Row-normalised neighbour matrix over `rig.p653.sites`."""
-    sites = rig.p653.sites  # ty: ignore[unresolved-attribute]
+    sites = rig.p653.sites  # ty: ignore[missing-attribute]
     a = torch.zeros(len(sites), len(sites), dtype=torch.float64)
     for i, s in enumerate(sites):
-        for n in rig.p653.neighbours.get(s, []):  # ty: ignore[unresolved-attribute]
+        for n in rig.p653.neighbours.get(s, []):  # ty: ignore[missing-attribute]
             if n in sites:
                 a[i, sites.index(n)] = 1.0
     return a / a.sum(1, keepdim=True).clamp(min=1)
@@ -223,7 +223,7 @@ def nn_huber(a: torch.Tensor, b: torch.Tensor) -> torch.Tensor:
 
 def train(*, arm: str, seed: int, steps: int) -> Path:
     """Pretrain and save `encoder_<arm>_seed<k>.pt`; returns its path."""
-    from e00660_ev34_detector import Rig  # ty: ignore[unresolved-import]
+    from e00660_ev34_detector import Rig  # ty: ignore[import-not-found]
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     rig = Rig()

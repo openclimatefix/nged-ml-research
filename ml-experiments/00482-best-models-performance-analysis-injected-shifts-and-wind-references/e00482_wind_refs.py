@@ -28,17 +28,17 @@ from pathlib import Path  # noqa: E402
 from typing import Final  # noqa: E402
 
 import altair as alt  # noqa: E402
-import e00230_common as c230  # noqa: E402  # ty: ignore[unresolved-import]
-import e00230_references as refs  # noqa: E402  # ty: ignore[unresolved-import]
-import e00303_common as c303  # noqa: E402  # ty: ignore[unresolved-import]
-import e00303_ens_final as ef  # noqa: E402  # ty: ignore[unresolved-import]
-import e00340_common as c340  # noqa: E402  # ty: ignore[unresolved-import]
-import e00347_s4_data as data347  # noqa: E402  # ty: ignore[unresolved-import]
-import e00482_svg_guard as guard  # noqa: E402  # ty: ignore[unresolved-import]
+import e00230_common as c230  # noqa: E402  # ty: ignore[import-not-found]
+import e00230_references as refs  # noqa: E402  # ty: ignore[import-not-found]
+import e00303_common as c303  # noqa: E402  # ty: ignore[import-not-found]
+import e00303_ens_final as ef  # noqa: E402  # ty: ignore[import-not-found]
+import e00340_common as c340  # noqa: E402  # ty: ignore[import-not-found]
+import e00347_s4_data as data347  # noqa: E402  # ty: ignore[import-not-found]
+import e00482_svg_guard as guard  # noqa: E402  # ty: ignore[import-not-found]
 import numpy as np  # noqa: E402
 import plotting.ocf_theme as ocf  # noqa: E402
 import polars as pl  # noqa: E402
-from e00468_part_a_refs import block_bootstrap  # noqa: E402  # ty: ignore[unresolved-import]
+from e00468_part_a_refs import block_bootstrap  # noqa: E402  # ty: ignore[import-not-found]
 from studies.power import scan_power  # noqa: E402
 from studies.sources import ML_EXPERIMENTS_DATA_DIR  # noqa: E402
 
@@ -196,7 +196,7 @@ def main() -> None:
     per_farm.write_csv(OUT / "wind_error_by_farm.csv")
     print(per_farm)
     chart = (
-        alt.Chart(long)  # ty: ignore[unresolved-attribute]
+        alt.Chart(long)  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X(

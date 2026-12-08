@@ -66,12 +66,12 @@ def phase_dirs(*, phase: str, data_dir: Path) -> CacheDirs:
     """
     assert phase in {"train", "predict"}, phase
     if phase == "train":
-        import e00437_features as f437  # ty: ignore[unresolved-import]
+        import e00437_features as f437  # ty: ignore[import-not-found]
 
         return CacheDirs(
             expected=data_dir / NAME_560 / "work" / "expected", trailing=Path(f437.TRAILING_DIR)
         )
-    import e00667_extend as ext  # ty: ignore[unresolved-import]
+    import e00667_extend as ext  # ty: ignore[import-not-found]
 
     root = Path(ext.OUT_ROOT)
     return CacheDirs(
@@ -120,7 +120,7 @@ def assemble_raw(
             continue
         o_idx = ((origin_us[p, valid] - grid_start_us) // STEP_US).astype(np.int64)
         origin_idx[p, valid] = o_idx
-        values, hit = b1_lookup.get(  # ty: ignore[unresolved-attribute]
+        values, hit = b1_lookup.get(  # ty: ignore[missing-attribute]
             primary=np.full(len(valid), p, dtype=np.int64), origin_idx=o_idx, valid_idx=valid
         )
         raw[p, valid[hit], N_WEATHER:] = values[hit][:, :N_B1_WINDOW]
@@ -135,12 +135,12 @@ def build_phase_cache(*, phase: str, data_dir: Path, dirs: CacheDirs | None = No
     experiment 562's `TableLookup` with the 14 columns of arm `B1`. The step needs the extended grid, so
     it calls `e00667_extend.redirect()` first, as `e00667_fold.install` does.
     """
-    import e00397_prep as prep  # ty: ignore[unresolved-import]
-    import e00422_prep as prep422  # ty: ignore[unresolved-import]
-    import e00437_features as f437  # ty: ignore[unresolved-import]
-    import e00560_data as d560  # ty: ignore[unresolved-import]
-    import e00562_columns as c562  # ty: ignore[unresolved-import]
-    import e00667_extend as ext  # ty: ignore[unresolved-import]
+    import e00397_prep as prep  # ty: ignore[import-not-found]
+    import e00422_prep as prep422  # ty: ignore[import-not-found]
+    import e00437_features as f437  # ty: ignore[import-not-found]
+    import e00560_data as d560  # ty: ignore[import-not-found]
+    import e00562_columns as c562  # ty: ignore[import-not-found]
+    import e00667_extend as ext  # ty: ignore[import-not-found]
 
     raw_dir_original = Path(prep.RAW_DIR)
     ext.redirect()

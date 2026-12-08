@@ -85,8 +85,8 @@ def fig_precision_recall() -> None:
         ),
         color=colour,
     )
-    lines = base.mark_line(strokeWidth=1.5, opacity=0.6).encode(detail="family:N")  # ty: ignore[unresolved-attribute]
-    pts = base.mark_point(size=90, strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    lines = base.mark_line(strokeWidth=1.5, opacity=0.6).encode(detail="family:N")  # ty: ignore[missing-attribute]
+    pts = base.mark_point(size=90, strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         fill=alt.Fill(
             "harm_text:N",
             scale=alt.Scale(domain=["inside ±0.05", "outside ±0.05"], range=["#FF4901", "white"]),
@@ -100,7 +100,7 @@ def fig_precision_recall() -> None:
         ),
         opacity=alt.value(1),
     )
-    pts = base.mark_point(size=90, filled=True).encode(  # ty: ignore[unresolved-attribute]
+    pts = base.mark_point(size=90, filled=True).encode(  # ty: ignore[missing-attribute]
         shape=alt.Shape(
             "harm_text:N",
             scale=alt.Scale(domain=["inside ±0.05", "outside ±0.05"], range=["circle", "cross"]),
@@ -108,12 +108,12 @@ def fig_precision_recall() -> None:
         )
     )
     rule_x = (
-        alt.Chart(pl.DataFrame({"x": [5.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [5.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 4], color="grey")
         .encode(x="x:Q")
     )
     rule_y = (
-        alt.Chart(pl.DataFrame({"y": [12.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [12.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 4], color="grey")
         .encode(y="y:Q")
     )
@@ -159,18 +159,18 @@ def interval_chart(
             x=alt.X(f"{x}:Q", title=xtitle if source == sources[-1] else None, scale=scale),
         )
         layers = [
-            base.mark_rule(strokeWidth=2, color=ocf.DATA_BLUE).encode(x=f"{lo}:Q", x2=f"{hi}:Q"),  # ty: ignore[unresolved-attribute]
+            base.mark_rule(strokeWidth=2, color=ocf.DATA_BLUE).encode(x=f"{lo}:Q", x2=f"{hi}:Q"),  # ty: ignore[missing-attribute]
             base.mark_point(filled=True, size=70, color=ocf.DATA_BLUE),
         ]
         if zero is not None:
             layers.insert(
                 0,
-                alt.Chart(pl.DataFrame({"z": [zero]})).mark_rule(color="grey").encode(x="z:Q"),  # ty: ignore[unresolved-attribute]
+                alt.Chart(pl.DataFrame({"z": [zero]})).mark_rule(color="grey").encode(x="z:Q"),  # ty: ignore[missing-attribute]
             )
         if limit:
             layers.insert(
                 0,
-                alt.Chart(pl.DataFrame({"z": [-0.05, 0.05]}))  # ty: ignore[unresolved-attribute]
+                alt.Chart(pl.DataFrame({"z": [-0.05, 0.05]}))  # ty: ignore[missing-attribute]
                 .mark_rule(strokeDash=[4, 4], color=ocf.BRAND_ORANGE)
                 .encode(x="z:Q"),
             )
@@ -247,11 +247,11 @@ def fig_injected() -> None:
             ),
         )
         layers = [
-            alt.Chart(pl.DataFrame({"z": [0.0]})).mark_rule(color="grey").encode(x="z:Q"),  # ty: ignore[unresolved-attribute]
-            alt.Chart(pl.DataFrame({"z": [ref]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"z": [0.0]})).mark_rule(color="grey").encode(x="z:Q"),  # ty: ignore[missing-attribute]
+            alt.Chart(pl.DataFrame({"z": [ref]}))  # ty: ignore[missing-attribute]
             .mark_rule(strokeDash=[4, 4], color=ocf.BRAND_ORANGE)
             .encode(x="z:Q"),
-            base.mark_rule(strokeWidth=2, color=ocf.DATA_BLUE).encode(x="lo:Q", x2="hi:Q"),  # ty: ignore[unresolved-attribute]
+            base.mark_rule(strokeWidth=2, color=ocf.DATA_BLUE).encode(x="lo:Q", x2="hi:Q"),  # ty: ignore[missing-attribute]
             base.mark_point(filled=True, size=70, color=ocf.DATA_BLUE),
         ]
         panels.append(
@@ -287,8 +287,8 @@ def fig_injected() -> None:
     )
     save(
         (
-            alt.Chart(pl.DataFrame({"z": [0.0]})).mark_rule(color="grey").encode(x="z:Q")  # ty: ignore[unresolved-attribute]
-            + base.mark_rule(strokeWidth=2, color=ocf.DATA_BLUE).encode(x="lo:Q", x2="hi:Q")  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"z": [0.0]})).mark_rule(color="grey").encode(x="z:Q")  # ty: ignore[missing-attribute]
+            + base.mark_rule(strokeWidth=2, color=ocf.DATA_BLUE).encode(x="lo:Q", x2="hi:Q")  # ty: ignore[missing-attribute]
             + base.mark_point(filled=True, size=70, color=ocf.DATA_BLUE)
         ).properties(
             width=W,

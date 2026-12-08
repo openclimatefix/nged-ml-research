@@ -9,8 +9,8 @@ and the series table to this experiment's private `work/` folder. Fits nothing.
 
 from datetime import UTC, datetime
 
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00377_score as s377  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00377_score as s377  # ty: ignore[import-not-found]
 import polars as pl
 from studies.dp_features import default_input_paths, load_or_build_feature_cache
 from studies.eval_protocol import metrics

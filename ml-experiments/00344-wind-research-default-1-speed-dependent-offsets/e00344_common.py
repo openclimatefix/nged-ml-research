@@ -10,7 +10,7 @@ over the ensemble members of the 100 m wind speed at the valid time (forecast-ti
 from pathlib import Path
 from typing import Final
 
-import e00340_common as c340  # isort: skip  # ty: ignore[unresolved-import]
+import e00340_common as c340  # isort: skip  # ty: ignore[import-not-found]
 import numpy as np
 from scipy.optimize import minimize
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

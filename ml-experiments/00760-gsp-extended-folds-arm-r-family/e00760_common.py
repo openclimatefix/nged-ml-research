@@ -31,7 +31,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final, Literal
 
-import e00740_common as k740  # ty: ignore[unresolved-import]
+import e00740_common as k740  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 ArmType = Literal["R", "RL", "RG", "RZ"]

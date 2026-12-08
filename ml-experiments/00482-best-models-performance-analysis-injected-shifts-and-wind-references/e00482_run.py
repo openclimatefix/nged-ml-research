@@ -33,23 +33,23 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00397_fit as fit397  # ty: ignore[unresolved-import]
-import e00397_models as models397  # ty: ignore[unresolved-import]
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00402_worlds as worlds402  # ty: ignore[unresolved-import]
-import e00404_fit as fit  # ty: ignore[unresolved-import]
-import e00404_models as models  # ty: ignore[unresolved-import]
-import e00404_report as report  # ty: ignore[unresolved-import]
-import e00404_rows as rows_mod  # ty: ignore[unresolved-import]
-import e00404_score as score  # ty: ignore[unresolved-import]
-import e00446_worlds as worlds446  # ty: ignore[unresolved-import]
-import e00454_build as build  # ty: ignore[unresolved-import]
-import e00462_worlds as worlds462  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00397_fit as fit397  # ty: ignore[import-not-found]
+import e00397_models as models397  # ty: ignore[import-not-found]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00402_worlds as worlds402  # ty: ignore[import-not-found]
+import e00404_fit as fit  # ty: ignore[import-not-found]
+import e00404_models as models  # ty: ignore[import-not-found]
+import e00404_report as report  # ty: ignore[import-not-found]
+import e00404_rows as rows_mod  # ty: ignore[import-not-found]
+import e00404_score as score  # ty: ignore[import-not-found]
+import e00446_worlds as worlds446  # ty: ignore[import-not-found]
+import e00454_build as build  # ty: ignore[import-not-found]
+import e00462_worlds as worlds462  # ty: ignore[import-not-found]
 import e00482_scenarios as scn
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 WORK_DIR: Final[Path] = (
@@ -196,8 +196,8 @@ def lagged_heads(
                 scalers=sc, metered=metered,
             )  # fmt: skip
             log_w, mean, std = (p.double() for p in parts[:3])
-            mu = torch.tensor(sc.target_mean, device=DEVICE)[sub.primary][:, None]  # ty: ignore[unresolved-attribute]
-            sd = torch.tensor(sc.target_std, device=DEVICE)[sub.primary][:, None]  # ty: ignore[unresolved-attribute]
+            mu = torch.tensor(sc.target_mean, device=DEVICE)[sub.primary][:, None]  # ty: ignore[missing-attribute]
+            sd = torch.tensor(sc.target_std, device=DEVICE)[sub.primary][:, None]  # ty: ignore[missing-attribute]
             out[arm][seed] = (log_w, mean * sd + mu, std * sd)
     return out
 
@@ -436,8 +436,8 @@ def run_month(
     target = m.keys["target"].astype(np.int64)
     lag_grid_all = rows_mod.lag_grids(target=target, origin=origin)
     pool0 = m.pools["S1", 0]
-    lead = pool0.lead_hours.cpu().numpy()  # ty: ignore[unresolved-attribute]
-    y_clean = pool0.y.cpu().numpy().astype(np.float64)  # ty: ignore[unresolved-attribute]
+    lead = pool0.lead_hours.cpu().numpy()  # ty: ignore[missing-attribute]
+    y_clean = pool0.y.cpu().numpy().astype(np.float64)  # ty: ignore[missing-attribute]
     print(
         f"{month}: loaded {len(primary):,} rows in {time.time() - started:.0f} s; A-pool rows present {ap.present.mean():.3f}",
         flush=True,

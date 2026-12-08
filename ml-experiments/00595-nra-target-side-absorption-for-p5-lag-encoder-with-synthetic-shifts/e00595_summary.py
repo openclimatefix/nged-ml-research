@@ -10,8 +10,8 @@ day-14 refit, paired by design). C1 minus A1 and every refit-share contrast are 
 
 from typing import Final
 
-import e00587_common as c587  # ty: ignore[unresolved-import]
-import e00595_common as common  # ty: ignore[unresolved-import]
+import e00587_common as c587  # ty: ignore[import-not-found]
+import e00595_common as common  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

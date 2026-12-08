@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final, Literal
 
-import e00713_arms as arms713  # ty: ignore[unresolved-import]
+import e00713_arms as arms713  # ty: ignore[import-not-found]
 
 NAME_1: Final = "00716-msa-unmetered-pv-part-1-history-estimate"
 NAME_2: Final = "00717-msa-unmetered-pv-part-2-target-row-forecast"
@@ -295,7 +295,7 @@ def install_own_cache() -> Path:
     """
     import shutil
 
-    import e00713_inputs as inp  # ty: ignore[unresolved-import]
+    import e00713_inputs as inp  # ty: ignore[import-not-found]
 
     own = own_cache()
     own.mkdir(parents=True, exist_ok=True)

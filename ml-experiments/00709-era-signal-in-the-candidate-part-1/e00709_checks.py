@@ -34,14 +34,14 @@ sys.argv = [
     "train",
 ]  # fmt: skip
 
-import e00613_nbmodel as nb  # ty: ignore[unresolved-import]
+import e00613_nbmodel as nb  # ty: ignore[import-not-found]
 import e00709_features as features
 import e00709_model as me
 import e00709_signal as sg
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
 CHECKS_PATH: Final[Path] = features.DATA_DIR / "checks.json"
 IDENTITY_INIT_TOLERANCE: Final[float] = 1e-6
@@ -148,19 +148,19 @@ def check_identity_at_init() -> bool:
 def train_steps(*, model: nn.Module, x, p, z, steps: int, seed: int) -> None:
     """Train with the candidate's recipe in miniature: encoders frozen, AdamW, the model's penalty."""
     torch.manual_seed(seed)
-    frozen = {id(q) for part in (model.weather, model.datetime) for q in part.parameters()}  # ty: ignore[unresolved-attribute]
-    for part in (model.weather, model.datetime):  # ty: ignore[unresolved-attribute]
-        for q in part.parameters():  # ty: ignore[unresolved-attribute]
+    frozen = {id(q) for part in (model.weather, model.datetime) for q in part.parameters()}  # ty: ignore[missing-attribute]
+    for part in (model.weather, model.datetime):  # ty: ignore[missing-attribute]
+        for q in part.parameters():  # ty: ignore[missing-attribute]
             q.requires_grad_(False)
     params = [q for q in model.parameters() if id(q) not in frozen]
     opt = torch.optim.AdamW(params, lr=1e-3, weight_decay=1e-4)
     model.train()
-    model.weather.eval()  # ty: ignore[unresolved-attribute]
-    model.datetime.eval()  # ty: ignore[unresolved-attribute]
+    model.weather.eval()  # ty: ignore[missing-attribute]
+    model.datetime.eval()  # ty: ignore[missing-attribute]
     for _ in range(steps):
-        out = model(x, p)  # ty: ignore[call-non-callable]
+        out = model(x, p)  # ty: ignore[not-callable]
         nll = nb.aux.base.mixture_nll(out=out, z=z, components=3)
-        loss = nll.mean() + (model.penalty() if hasattr(model, "penalty") else 0.0)  # ty: ignore[call-non-callable]
+        loss = nll.mean() + (model.penalty() if hasattr(model, "penalty") else 0.0)  # ty: ignore[not-callable]
         opt.zero_grad()
         loss.backward()
         opt.step()
@@ -320,8 +320,8 @@ def check_oenc_off_on_lag_side() -> bool:
     x, p = random_rows(seed=18, width=era.label_col + N_SIGNAL)
     emb = era.embedding(p)
     with torch.no_grad():
-        era.oenc_weather.weight.normal_()  # ty: ignore[unresolved-attribute]
-        era.oenc_datetime.weight.normal_()  # ty: ignore[unresolved-attribute]
+        era.oenc_weather.weight.normal_()  # ty: ignore[missing-attribute]
+        era.oenc_datetime.weight.normal_()  # ty: ignore[missing-attribute]
         era._vec = torch.randn(N_ROWS, me.ERA_DIM)
         era._oenc_on = True
         got = era._expected(x=x, primary=p, emb=emb)
@@ -644,7 +644,7 @@ def check_weather_runs(*, origins_us: np.ndarray) -> tuple[bool, str]:
 
 def run_weather(*, arms: list[str], month: str, seed: int) -> bool:
     """Check that every stored forecast uses the 00:00 UTC run of its origin day; print one row per arm."""
-    import e00667_export as exp  # ty: ignore[unresolved-import]
+    import e00667_export as exp  # ty: ignore[import-not-found]
 
     ok = True
     for arm in arms:

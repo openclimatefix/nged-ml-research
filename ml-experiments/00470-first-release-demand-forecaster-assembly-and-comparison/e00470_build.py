@@ -22,16 +22,16 @@ import argparse
 from pathlib import Path
 from typing import Final
 
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00404_models as models  # ty: ignore[unresolved-import]
-import e00404_score as score  # ty: ignore[unresolved-import]
-import e00448_refs as refs448  # ty: ignore[unresolved-import]
-import e00454_build as build454  # ty: ignore[unresolved-import]
-import e00454_score as score454  # ty: ignore[unresolved-import]
-import e00470_heads as heads470  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00404_models as models  # ty: ignore[import-not-found]
+import e00404_score as score  # ty: ignore[import-not-found]
+import e00448_refs as refs448  # ty: ignore[import-not-found]
+import e00454_build as build454  # ty: ignore[import-not-found]
+import e00454_score as score454  # ty: ignore[import-not-found]
+import e00470_heads as heads470  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 MONTHS: Final[tuple[str, ...]] = build454.MONTHS

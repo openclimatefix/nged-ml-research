@@ -147,7 +147,7 @@ def write_mde_if_ready(*, data_dir: Path, hidden_ids: dict[str, int]) -> None:
 
 def hidden_series_ids() -> dict[str, int]:
     """Return experiment 87's `time_series_id` of D5 and D10 (the id that the prediction files carry)."""
-    import e00087_common as common  # ty: ignore[unresolved-import]
+    import e00087_common as common  # ty: ignore[import-not-found]
 
     _, ids = site_ids(table=common.series_table().to_dicts())
     return {s: ids[s] for s in core.HIDDEN_PAIR}
@@ -164,7 +164,7 @@ def run_phase(
     import e00721_driver as drv
     import e00721_jobs as jobs_mod
     import e00721_real as real
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     phase = PHASES[kind]
     os.environ["E00667_PHASE"] = phase
@@ -227,7 +227,7 @@ def run_score(*, data_dir: Path, n_resamples: int) -> dict:
     The MDE file is not written here: the predict phase writes it at Stage 5. The power check of
     G3 runs first.
     """
-    import e00087_common as common  # ty: ignore[unresolved-import]
+    import e00087_common as common  # ty: ignore[import-not-found]
     import e00721_driver as drv
     import e00721_report as rep
 

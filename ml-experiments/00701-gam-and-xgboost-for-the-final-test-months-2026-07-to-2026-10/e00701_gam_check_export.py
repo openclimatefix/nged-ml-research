@@ -16,7 +16,7 @@ from datetime import UTC, datetime
 import e00701_gam_extend377  # noqa: F401  (dates and paths first)
 import e00701_gam_extend as ext
 import e00701_gam_export as export
-import e00700_export as e700  # ty: ignore[unresolved-import]
+import e00700_export as e700  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

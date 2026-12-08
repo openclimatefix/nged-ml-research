@@ -22,16 +22,16 @@ from datetime import datetime
 from pathlib import Path
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00087_fit_demand as fd  # ty: ignore[unresolved-import]
-import e00397_models as base_models  # ty: ignore[unresolved-import]
-import e00397_prep as base  # ty: ignore[unresolved-import]
-import e00405_models as models  # ty: ignore[unresolved-import]
-import e00405_prep as prep  # ty: ignore[unresolved-import]
-import e00405_pv as pv  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00087_fit_demand as fd  # ty: ignore[import-not-found]
+import e00397_models as base_models  # ty: ignore[import-not-found]
+import e00397_prep as base  # ty: ignore[import-not-found]
+import e00405_models as models  # ty: ignore[import-not-found]
+import e00405_prep as prep  # ty: ignore[import-not-found]
+import e00405_pv as pv  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 BATCH: Final[int] = 16_384
 MAX_EPOCHS: Final[int] = 40

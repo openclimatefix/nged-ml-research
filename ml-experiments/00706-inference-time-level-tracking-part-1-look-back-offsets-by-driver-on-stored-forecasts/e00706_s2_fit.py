@@ -52,15 +52,15 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
 
-import e00706_common as c  # ty: ignore[unresolved-import]
-import e00706_s2_data as d  # ty: ignore[unresolved-import]
+import e00706_common as c  # ty: ignore[import-not-found]
+import e00706_s2_data as d  # ty: ignore[import-not-found]
 import numpy as np
 from studies.eval_protocol.metrics import MEDIAN_INDEX
 from studies.experiment_store import write_predictions
 
 if TYPE_CHECKING:
-    import torch  # ty: ignore[unresolved-import]
-    from e00706_s2_models import Batch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
+    from e00706_s2_models import Batch  # ty: ignore[import-not-found]
 
 JOBS_DIR: Final[Path] = d.S2_DIR / "jobs"
 MODELS_DIR: Final[Path] = d.S2_DIR / "models"
@@ -132,7 +132,7 @@ def _device_table(
     *, table: dict[str, np.ndarray], graph: int, device: torch.device
 ) -> dict[str, torch.Tensor]:
     """Return an entry table's tensors on `device`, with the arrays of one graph selected."""
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     flag = np.concatenate([table["flag_own"], table["flag_nb"][graph]], axis=1)
     out = {
@@ -166,7 +166,7 @@ class Rows:
         y: np.ndarray | None = None,
     ) -> None:
         """Move the row index arrays to `device`; `q` and `y` are given for bank rows only."""
-        import torch  # ty: ignore[unresolved-import]
+        import torch  # ty: ignore[import-not-found]
 
         self.table = table
         self.dense = dense
@@ -181,8 +181,8 @@ class Rows:
 
     def batch(self, *, index: torch.Tensor) -> Batch:
         """Return the rows `index` (a long tensor on the device) as a `Batch`."""
-        import e00706_s2_models as m  # ty: ignore[unresolved-import]
-        import torch  # ty: ignore[unresolved-import]
+        import e00706_s2_models as m  # ty: ignore[import-not-found]
+        import torch  # ty: ignore[import-not-found]
 
         entry, k, o, h = self.entry[index], self.k[index], self.o[index], self.h[index]
         q = self.dense["q"][k, o, h] if self.q is None else self.q[index]
@@ -209,7 +209,7 @@ class Rows:
 
 def _load_dense(*, device: torch.device) -> tuple[dict[str, torch.Tensor], dict[str, np.ndarray]]:
     """Return the dense tensors on `device` and the dense arrays in memory."""
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     arrays = d.load_arrays(path=d.CACHE_DIR / "real_dense.npz")
     dense = {
@@ -380,8 +380,8 @@ def _evaluate(
     levels: torch.Tensor,
 ) -> float:
     """Return the mean validation loss over the three sources, each with equal weight."""
-    import e00706_s2_models as m  # ty: ignore[unresolved-import]
-    import torch  # ty: ignore[unresolved-import]
+    import e00706_s2_models as m  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[import-not-found]
 
     losses = []
     network.eval()
@@ -403,8 +403,8 @@ def train_network(
     *, job: Job, data: FitData, epochs: int, steps: int, device: torch.device
 ) -> tuple[torch.nn.Module, list[float]]:
     """Train one network and return it with the best weights loaded, and its validation curve."""
-    import e00706_s2_models as m  # ty: ignore[unresolved-import]
-    import torch  # ty: ignore[unresolved-import]
+    import e00706_s2_models as m  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[import-not-found]
 
     fold = d.FOLD_MONTHS.index(job.month)
     arm_index = ARMS.index(job.arm)
@@ -490,8 +490,8 @@ def predict_rows(
     Returns:
         The corrections (N,) and the mean of the 16 gates (NaN for arm N-flag or an empty mask).
     """
-    import e00706_s2_models as m  # ty: ignore[unresolved-import]
-    import torch  # ty: ignore[unresolved-import]
+    import e00706_s2_models as m  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[import-not-found]
 
     out = np.empty(rows.size, dtype=np.float32)
     gate_sum = np.zeros(m.N_GATE_INPUTS)
@@ -525,7 +525,7 @@ def predict_rows(
 
 def _entry_probabilities(*, network: torch.nn.Module, table: dict[str, torch.Tensor]) -> np.ndarray:
     """Return arm N-flag's switching probability of every entry of `table`."""
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     with torch.no_grad():
         return torch.sigmoid(network(flags=table["flag"])).cpu().numpy()
@@ -533,7 +533,7 @@ def _entry_probabilities(*, network: torch.nn.Module, table: dict[str, torch.Ten
 
 def _synchronise(*, device: torch.device) -> None:
     """Wait for the queued work on a CUDA device, so that a timer reads the finished work."""
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     if device.type == "cuda":
         torch.cuda.synchronize(device)
@@ -543,7 +543,7 @@ def run_job(  # noqa: PLR0915
     *, job: Job, device_name: str, epochs: int, steps: int, out_dir: Path, models_dir: Path
 ) -> dict[str, float]:
     """Fit one job and write its job file and its state file; return its time and memory."""
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     started = time.time()
     device = torch.device(device_name)

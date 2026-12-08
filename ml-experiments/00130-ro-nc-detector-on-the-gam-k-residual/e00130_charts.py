@@ -64,11 +64,11 @@ def figure_recall(*, data: pl.DataFrame) -> alt.TopLevelMixin:
         ),
     )
     chart = (
-        base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule().encode(  # ty: ignore[missing-attribute]
             x=alt.X("low:Q", title="Share of moved MW found", scale=alt.Scale(domain=[0, 1])),
             x2="high:Q",
         )
-        + base.mark_point(filled=True, size=70).encode(x="point:Q")  # ty: ignore[unresolved-attribute]
+        + base.mark_point(filled=True, size=70).encode(x="point:Q")  # ty: ignore[missing-attribute]
     ).properties(width=WIDTH, height=110)
     return chart.properties(
         title=_title(
@@ -106,17 +106,17 @@ def figure_contrasts(*, data: pl.DataFrame) -> alt.TopLevelMixin:
     marks = (
         alt.Chart(frame)
         .mark_rule(color=ocf.DATA_BLUE)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=y, x=alt.X("low:Q", title="Difference in share of moved MW found"), x2="high:Q"
         )
         + alt.Chart(frame)
         .mark_point(filled=True, size=70, color=ocf.DATA_BLUE)
-        .encode(y=y, x="point:Q")  # ty: ignore[unresolved-attribute]
+        .encode(y=y, x="point:Q")  # ty: ignore[missing-attribute]
     )
     zero = (
         alt.Chart(pl.DataFrame({"x": [0.0, 0.03], "label": ["no change", "threshold +0.03"]}))
         .mark_rule(strokeDash=[4, 3], color="gray")
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     chart = (marks + zero).properties(width=WIDTH, height=130)
     return chart.properties(
@@ -166,7 +166,7 @@ def figure_by_step(*, data: pl.DataFrame) -> alt.TopLevelMixin:
     chart = (
         alt.Chart(frame)
         .mark_bar()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "step:N",
                 sort=["0 to 2", "2 to 4", "4 to 6", "6 to 10", "10 or more"],
@@ -230,7 +230,7 @@ def figure_diagnostic() -> alt.TopLevelMixin:
     chart = (
         alt.Chart(pl.DataFrame(rows))
         .mark_circle(size=60)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("value:Q", title="Ratio (a step statistic in MW)"),
             y=alt.Y("series:N", title=None),
             color=alt.Color(

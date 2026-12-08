@@ -67,15 +67,15 @@ com.require(os.environ.get("E00667_PHASE") == "predict", "set E00667_PHASE=predi
 os.environ["E00667_MONTH"] = MONTH
 
 e = com.prime_pipeline(month=MONTH)  # imports e00574_fit with the argv of this fold month
-import e00578_common as k578  # ty: ignore[unresolved-import]
-import e00650_common as c650  # ty: ignore[unresolved-import]
-import e00598_signals as s598  # ty: ignore[unresolved-import]
-import e00613_nbmodel as mymodel  # ty: ignore[unresolved-import]
-import e00613_nbsignals as sig  # ty: ignore[unresolved-import]
-import e00650_bank as gen650  # ty: ignore[unresolved-import]
-import e00581_bank as bank  # ty: ignore[unresolved-import]
-import e00667_fold as fold  # ty: ignore[unresolved-import]
-import torch  # ty: ignore[unresolved-import]
+import e00578_common as k578  # ty: ignore[import-not-found]
+import e00650_common as c650  # ty: ignore[import-not-found]
+import e00598_signals as s598  # ty: ignore[import-not-found]
+import e00613_nbmodel as mymodel  # ty: ignore[import-not-found]
+import e00613_nbsignals as sig  # ty: ignore[import-not-found]
+import e00650_bank as gen650  # ty: ignore[import-not-found]
+import e00581_bank as bank  # ty: ignore[import-not-found]
+import e00667_fold as fold  # ty: ignore[import-not-found]
+import torch  # ty: ignore[import-not-found]
 
 assert fold.PHASE == "predict", "the Candidate module runs in the prediction phase only"
 assert fold.FINAL_MONTH == MONTH, (fold.FINAL_MONTH, MONTH)
@@ -133,7 +133,7 @@ e.new_model = new_model
 
 def world() -> s598.Neighbours:
     """Return the Primaries' electrical neighbours and capacities (experiment 582's table)."""
-    import e00400_blend as b400  # ty: ignore[unresolved-import]
+    import e00400_blend as b400  # ty: ignore[import-not-found]
 
     sm = k578.sites()
     labels = sm["label"].to_list()
@@ -321,7 +321,7 @@ def g2_panel(*, clean: np.ndarray, month: str, index: int) -> tuple[np.ndarray, 
     loads the MSA network and cannot share a process with the Candidate's `e00574_fit` argv. The
     preflight compares the key lines with the pinned file.
     """
-    import e00714_generator2 as g2  # ty: ignore[unresolved-import]
+    import e00714_generator2 as g2  # ty: ignore[import-not-found]
 
     gen = g2.read_pass(world="g2", month=month, index=index)
     out = clean.astype(np.float64).copy()
@@ -489,7 +489,7 @@ def default_passes() -> list[int]:
     if WORLD in {"e581_host", "e581_all"}:
         return list(range(com.N_PASSES))
     if WORLD == "g2":
-        import e00714_generator2 as g2  # ty: ignore[unresolved-import]
+        import e00714_generator2 as g2  # ty: ignore[import-not-found]
 
         return g2.stored_indices(world="g2", month=MONTH)
     msg = f"world {WORLD} needs --passes"

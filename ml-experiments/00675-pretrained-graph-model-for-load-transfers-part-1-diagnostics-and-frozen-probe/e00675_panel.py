@@ -23,10 +23,10 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Final
 
-import e00130_gam_panel as g  # ty: ignore[unresolved-import]
+import e00130_gam_panel as g  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.dp_gam import TrainingWindow, fit_gam, predict_gam
 from studies.dp_pinned_capacity import PinnedCapacity, pinned_capacity, read_vintages
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
@@ -49,7 +49,7 @@ CUT: Final[datetime] = datetime(2026, 7, 1, tzinfo=UTC)
 
 def pin_for(*, site: str, series: int, cache: object) -> PinnedCapacity | None:
     """The pinned capacity of this variant for a Primary, or None to fit the capacity."""
-    table = cache.sites[site].table  # ty: ignore[unresolved-attribute]
+    table = cache.sites[site].table  # ty: ignore[missing-attribute]
     if VARIANT == "p649":
         t = pl.read_parquet(
             ROOT.parent

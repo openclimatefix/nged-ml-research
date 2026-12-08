@@ -46,17 +46,17 @@ def fig_a1() -> None:
         band = (
             alt.Chart(pl.DataFrame({"lo": [0.9], "hi": [1.1]}))
             .mark_rect(opacity=0.15, color=theme.DATA_GREEN)
-            .encode(y="lo:Q", y2="hi:Q")  # ty: ignore[unresolved-attribute]
+            .encode(y="lo:Q", y2="hi:Q")  # ty: ignore[missing-attribute]
         )
         ref = (
             alt.Chart(pl.DataFrame({"y": [1.0]}))
             .mark_rule(strokeDash=[5, 3], color=theme.BLACK_2)
-            .encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+            .encode(y="y:Q")  # ty: ignore[missing-attribute]
         )
         pts = (
             alt.Chart(sub)
             .mark_point(filled=True, size=70, aria=False)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("lab:N", sort=order, title=None, axis=alt.Axis(labelAngle=-45)),
                 y=alt.Y(
                     "ratio:Q",

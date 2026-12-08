@@ -19,9 +19,9 @@ import argparse
 from pathlib import Path
 from typing import Final
 
-import e00404_fit as fit  # ty: ignore[unresolved-import]
-import e00404_score as score  # ty: ignore[unresolved-import]
-import e00495_fit as fit495  # ty: ignore[unresolved-import]
+import e00404_fit as fit  # ty: ignore[import-not-found]
+import e00404_score as score  # ty: ignore[import-not-found]
+import e00495_fit as fit495  # ty: ignore[import-not-found]
 
 NETWORK_ARMS: Final[frozenset[str]] = frozenset(fit495.SCHEDULES)
 STORED_ARMS: Final[tuple[str, ...]] = ("A0-inj", "B-mix")

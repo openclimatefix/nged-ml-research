@@ -16,9 +16,9 @@ from types import SimpleNamespace
 
 ARM = sys.argv[1]
 
-import e00587_common as c587  # ty: ignore[unresolved-import]
-import e00587_score as s587  # ty: ignore[unresolved-import]
-import e00595_common as c595  # ty: ignore[unresolved-import]
+import e00587_common as c587  # ty: ignore[import-not-found]
+import e00587_score as s587  # ty: ignore[import-not-found]
+import e00595_common as c595  # ty: ignore[import-not-found]
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 

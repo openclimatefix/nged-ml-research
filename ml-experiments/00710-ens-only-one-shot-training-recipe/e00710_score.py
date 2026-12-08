@@ -44,16 +44,16 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00377_score as base377  # ty: ignore[unresolved-import]
-import e00397_score as s397  # ty: ignore[unresolved-import]
-import e00407_score as s407  # ty: ignore[unresolved-import]
-import e00581_bank as bank581  # ty: ignore[unresolved-import]
-import e00707_common as common  # ty: ignore[unresolved-import]
-import e00707_prep as prep  # ty: ignore[unresolved-import]
-import e00707_score as s707  # ty: ignore[unresolved-import]
-import e00710_arms as arms  # ty: ignore[unresolved-import]
-import e00710_inject as inject  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00377_score as base377  # ty: ignore[import-not-found]
+import e00397_score as s397  # ty: ignore[import-not-found]
+import e00407_score as s407  # ty: ignore[import-not-found]
+import e00581_bank as bank581  # ty: ignore[import-not-found]
+import e00707_common as common  # ty: ignore[import-not-found]
+import e00707_prep as prep  # ty: ignore[import-not-found]
+import e00707_score as s707  # ty: ignore[import-not-found]
+import e00710_arms as arms  # ty: ignore[import-not-found]
+import e00710_inject as inject  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from scipy import stats

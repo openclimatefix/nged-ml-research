@@ -16,11 +16,11 @@ code paths of experiments 574 and 591 run unchanged. The pattern is experiment 6
 
 from dataclasses import dataclass
 
-import e00559_model as m  # ty: ignore[unresolved-import]
-import e00560_model as m560  # ty: ignore[unresolved-import]
-import e00574_model as mod  # ty: ignore[unresolved-import]
-import e00591_model as aux  # ty: ignore[unresolved-import]
-import torch  # ty: ignore[unresolved-import]
+import e00559_model as m  # ty: ignore[import-not-found]
+import e00560_model as m560  # ty: ignore[import-not-found]
+import e00574_model as mod  # ty: ignore[import-not-found]
+import e00591_model as aux  # ty: ignore[import-not-found]
+import torch  # ty: ignore[import-not-found]
 
 
 @dataclass(frozen=True)

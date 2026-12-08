@@ -22,12 +22,12 @@ from dataclasses import dataclass
 import e00721_paths  # noqa: F401
 
 # isort: split
-import e00713_batch as bt  # ty: ignore[unresolved-import]
-import e00713_model as mdl  # ty: ignore[unresolved-import]
-import e00716_batch as pvb  # ty: ignore[unresolved-import]
+import e00713_batch as bt  # ty: ignore[import-not-found]
+import e00713_model as mdl  # ty: ignore[import-not-found]
+import e00716_batch as pvb  # ty: ignore[import-not-found]
 import e00721_arms as arms
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 
 @dataclass

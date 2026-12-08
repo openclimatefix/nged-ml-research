@@ -19,8 +19,8 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-import e00713_arms as a713  # ty: ignore[unresolved-import]
-import e00713_score as s713  # ty: ignore[unresolved-import]
+import e00713_arms as a713  # ty: ignore[import-not-found]
+import e00713_score as s713  # ty: ignore[import-not-found]
 import e00718_arms as arms
 import numpy as np
 import polars as pl

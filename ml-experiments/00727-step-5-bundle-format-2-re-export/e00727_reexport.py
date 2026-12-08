@@ -29,7 +29,7 @@ from typing import Any, Final
 import numpy as np
 import polars as pl
 import reference_check as rc
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 HERE: Final = Path(__file__).resolve().parent
 LEVELS_V2: Final = (0.01, 0.02, 0.05, 0.10, 0.20, 0.35, 0.50, 0.65, 0.80, 0.90, 0.95, 0.98, 0.99)

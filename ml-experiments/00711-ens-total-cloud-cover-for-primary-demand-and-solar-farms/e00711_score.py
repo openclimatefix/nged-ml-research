@@ -916,14 +916,14 @@ def available(*, arm: str, month: str, seed: int) -> bool:
 
 def stored_d0_path(*, month: str, seed: int) -> Path:
     """Return the stored forecast of `D0`: experiment 707's `R_F` raw quantiles."""
-    import e00707_arms as arms707  # ty: ignore[unresolved-import]
+    import e00707_arms as arms707  # ty: ignore[import-not-found]
 
     return arms707.WORK_DIR / "work" / "seed_preds" / "R_F" / f"{month}_s{seed}.parquet"
 
 
 def stored_p0_files(*, seed: int) -> list[Path]:
     """Return experiment 666's solar PLP files of one seed (one file per quarterly refit)."""
-    from e00666_common import FIT_DIR  # ty: ignore[unresolved-import]
+    from e00666_common import FIT_DIR  # ty: ignore[import-not-found]
 
     return sorted((FIT_DIR / "solar").glob(f"refit=*_seed={seed}.parquet"))
 
@@ -963,7 +963,7 @@ def read_stored_solar(*, month: str, seed: int) -> pl.DataFrame:
     Raises:
         ValueError: If no file covers the month.
     """
-    from e00666_common import QUANTILES  # ty: ignore[unresolved-import]
+    from e00666_common import QUANTILES  # ty: ignore[import-not-found]
     from studies.pv_dataset import pv_sites
 
     start, end = month_bounds(month=month)
@@ -1028,7 +1028,7 @@ def primary_actuals(*, frame: pl.DataFrame) -> np.ndarray:
 
     The actual is read from experiment 707's dense half-hourly arrays.
     """
-    import e00707_common as base  # ty: ignore[unresolved-import]
+    import e00707_common as base  # ty: ignore[import-not-found]
 
     series, arrays = base.series_and_arrays()
     site_of = dict(zip(series["time_series_id"].to_list(), series["site"].to_list(), strict=True))
@@ -1090,7 +1090,7 @@ def drop_flagged_and_missing(
     out = frame.filter(pl.Series(keep))
     kept_actual = actual[keep]
     if target == "primary":
-        import e00707_arms as arms707  # ty: ignore[unresolved-import]
+        import e00707_arms as arms707  # ty: ignore[import-not-found]
 
         flagged = pl.read_parquet(arms707.WORK_DIR / "work" / "flagged_keys.parquet").select(
             "time_series_id", "valid_time"
@@ -1999,7 +1999,7 @@ def gate(*, source: LossSource, record: bool) -> bool:
 
 def labels_and_sky(*, with_sky: bool) -> tuple[dict[int, str], pl.DataFrame | None]:
     """Return the label of every series (Primary `D` numbers, farm letters) and the sky table."""
-    import e00707_common as base  # ty: ignore[unresolved-import]
+    import e00707_common as base  # ty: ignore[import-not-found]
     from studies.pv_dataset import pv_sites
 
     primaries = base.series_table().filter(
@@ -2022,8 +2022,8 @@ def build_sky_index() -> None:
     The valid times are every half-hour from 2025-07-01 to 2026-07-01 and, for the replicate, from
     2023-04-01 to 2024-04-11.
     """
-    import e00707_common as base  # ty: ignore[unresolved-import]
-    import e00707_prep as prep  # ty: ignore[unresolved-import]
+    import e00707_common as base  # ty: ignore[import-not-found]
+    import e00707_prep as prep  # ty: ignore[import-not-found]
     from studies.pv_dataset import pv_sites, read_cams
 
     spans = (

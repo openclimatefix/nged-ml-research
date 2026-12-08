@@ -15,9 +15,9 @@ northward components), interpolated in time exactly as the temperature is, and w
 import os
 from datetime import timedelta
 
-import e00310_common as c310  # ty: ignore[unresolved-import]
-import e00310_members as m310  # ty: ignore[unresolved-import]
-import e00430_common as common430  # ty: ignore[unresolved-import]
+import e00310_common as c310  # ty: ignore[import-not-found]
+import e00310_members as m310  # ty: ignore[import-not-found]
+import e00430_common as common430  # ty: ignore[import-not-found]
 import e00659_common as common
 import numpy as np
 import polars as pl

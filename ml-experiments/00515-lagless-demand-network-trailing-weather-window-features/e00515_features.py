@@ -39,10 +39,10 @@ from itertools import pairwise
 from pathlib import Path
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00418_prep as prep418  # ty: ignore[unresolved-import]
-import e00437_features as f437  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00418_prep as prep418  # ty: ignore[import-not-found]
+import e00437_features as f437  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

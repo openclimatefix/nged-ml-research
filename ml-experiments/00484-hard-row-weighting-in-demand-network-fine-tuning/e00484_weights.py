@@ -24,9 +24,9 @@ log-likelihood on the held-out weeks, as in experiment 425, so every arm stops b
 from pathlib import Path
 from typing import Final
 
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00425_prep as prep425  # ty: ignore[unresolved-import]
-import e00448_refs as refs448  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00425_prep as prep425  # ty: ignore[import-not-found]
+import e00448_refs as refs448  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.eval_protocol.slices import (

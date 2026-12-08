@@ -49,7 +49,7 @@ import os
 os.environ["E00640_PHASE"] = "train"
 sys.argv = ["e00574_fit.py", "fit", "--arm", "P5", "--months", FOLD, "--seeds", "0"]
 
-import e00574_fit as e  # ty: ignore[unresolved-import]
+import e00574_fit as e  # ty: ignore[import-not-found]
 import numpy as np
 
 import e00640_fold as fold

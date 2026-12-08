@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
-import e00336_common as c336  # isort: skip  # ty: ignore[unresolved-import]
+import e00336_common as c336  # isort: skip  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 c303 = c336.c303

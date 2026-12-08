@@ -152,15 +152,15 @@ def figure_1_headline(*, sections: dict[str, pl.DataFrame]) -> alt.TopLevelMixin
             legend=alt.Legend(title="Year", orient="top", direction="horizontal"),
         ),
     )
-    rule = base.mark_rule(strokeWidth=2).encode(x="low:Q", x2="high:Q")  # ty: ignore[unresolved-attribute]
-    dot = base.mark_point(filled=True, size=70).encode(  # ty: ignore[unresolved-attribute]
+    rule = base.mark_rule(strokeWidth=2).encode(x="low:Q", x2="high:Q")  # ty: ignore[missing-attribute]
+    dot = base.mark_point(filled=True, size=70).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "estimate:Q",
             title="Difference in quantile score (points; below zero favours the first arm)",
         )
     )
     text = (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_text(align="left", dx=6, fontSize=10)
         .encode(
             y=alt.Y("contrast:N", sort=order),
@@ -170,7 +170,7 @@ def figure_1_headline(*, sections: dict[str, pl.DataFrame]) -> alt.TopLevelMixin
         )
     )
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=GREY, strokeDash=[4, 3])
         .encode(x="x:Q")
     )
@@ -214,14 +214,14 @@ def figure_2_absolute(*, sections: dict[str, pl.DataFrame]) -> alt.TopLevelMixin
         x=alt.X("site:N", sort=SITE_ORDER, title=None, axis=alt.Axis(orient="top", labelAngle=0)),
         y=alt.Y("arm:N", sort=order, title=None),
     )
-    heat = base.mark_rect().encode(  # ty: ignore[unresolved-attribute]
+    heat = base.mark_rect().encode(  # ty: ignore[missing-attribute]
         color=alt.Color(
             "score:Q",
             scale=alt.Scale(domain=[1.6, 3.2], range=["#FFFFFF", ocf.DATA_BLUE], clamp=True),
             legend=alt.Legend(title="Score (points)", orient="top", direction="horizontal"),
         )
     )
-    text = base.mark_text(fontSize=10).encode(text=alt.Text("score:Q", format=".2f"))  # ty: ignore[unresolved-attribute]
+    text = base.mark_text(fontSize=10).encode(text=alt.Text("score:Q", format=".2f"))  # ty: ignore[missing-attribute]
     return (
         (heat + text)
         .properties(width=WIDTH - 160, height=17 * len(order))
@@ -270,12 +270,12 @@ def figure_3_capacity(*, sections: dict[str, pl.DataFrame]) -> alt.TopLevelMixin
         ),
     )
     band = (
-        alt.Chart(capacity)  # ty: ignore[unresolved-attribute]
+        alt.Chart(capacity)  # ty: ignore[missing-attribute]
         .mark_rect(color="#DDDDDD")
         .encode(x="vintage_low:Q", x2="vintage_high:Q")
     )
-    rule = base.mark_rule(strokeWidth=2).encode(x="range_low:Q", x2="range_high:Q")  # ty: ignore[unresolved-attribute]
-    dot = base.mark_point(filled=True, size=50).encode(  # ty: ignore[unresolved-attribute]
+    rule = base.mark_rule(strokeWidth=2).encode(x="range_low:Q", x2="range_high:Q")  # ty: ignore[missing-attribute]
+    dot = base.mark_point(filled=True, size=50).encode(  # ty: ignore[missing-attribute]
         x=alt.X("capacity:Q", title="Fitted PV capacity (points of effective capacity)")
     )
     return (
@@ -302,7 +302,7 @@ def figure_4_k_iii(*, sections: dict[str, pl.DataFrame]) -> alt.TopLevelMixin:
         {"K-iii / K-base": "ratio", "range low": "low", "range high": "high"}
     )
     band = (
-        alt.Chart(pl.DataFrame({"lo": [0.65], "hi": [0.87]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"lo": [0.65], "hi": [0.87]}))  # ty: ignore[missing-attribute]
         .mark_rect(color="#DDDDDD")
         .encode(x="lo:Q", x2="hi:Q")
     )
@@ -318,8 +318,8 @@ def figure_4_k_iii(*, sections: dict[str, pl.DataFrame]) -> alt.TopLevelMixin:
             legend=alt.Legend(title="Cut", orient="top", direction="horizontal"),
         ),
     )
-    rule = base.mark_rule(strokeWidth=2).encode(x="low:Q", x2="high:Q")  # ty: ignore[unresolved-attribute]
-    dot = base.mark_point(filled=True, size=50).encode(  # ty: ignore[unresolved-attribute]
+    rule = base.mark_rule(strokeWidth=2).encode(x="low:Q", x2="high:Q")  # ty: ignore[missing-attribute]
+    dot = base.mark_point(filled=True, size=50).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "ratio:Q",
             title="K-iii capacity divided by K-base capacity",
@@ -370,12 +370,12 @@ def figure_5_forecast_weeks() -> alt.TopLevelMixin:
             scale=alt.Scale(domain=[0, 7]),
         )
     )
-    band90 = base.mark_area(opacity=0.2, color=ocf.DATA_BLUE).encode(y="q05:Q", y2="q95:Q")  # ty: ignore[unresolved-attribute]
-    band80 = base.mark_area(opacity=0.3, color=ocf.DATA_BLUE).encode(y="q10:Q", y2="q90:Q")  # ty: ignore[unresolved-attribute]
-    median = base.mark_line(strokeWidth=1, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+    band90 = base.mark_area(opacity=0.2, color=ocf.DATA_BLUE).encode(y="q05:Q", y2="q95:Q")  # ty: ignore[missing-attribute]
+    band80 = base.mark_area(opacity=0.3, color=ocf.DATA_BLUE).encode(y="q10:Q", y2="q90:Q")  # ty: ignore[missing-attribute]
+    median = base.mark_line(strokeWidth=1, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("q50:Q", title=None)
     )
-    actual = base.mark_line(strokeWidth=1, color="#333333").encode(y="actual:Q")  # ty: ignore[unresolved-attribute]
+    actual = base.mark_line(strokeWidth=1, color="#333333").encode(y="actual:Q")  # ty: ignore[missing-attribute]
     return (
         (band90 + band80 + median + actual)
         .properties(width=(WIDTH - 60) // 4, height=60)
@@ -428,7 +428,7 @@ def figure_6_tails(*, sections: dict[str, pl.DataFrame]) -> alt.TopLevelMixin:
     )
     order = list(ARM_LABELS.values())
     points = (
-        alt.Chart()  # ty: ignore[unresolved-attribute]
+        alt.Chart()  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=45)
         .encode(
             x=alt.X(
@@ -442,7 +442,7 @@ def figure_6_tails(*, sections: dict[str, pl.DataFrame]) -> alt.TopLevelMixin:
         )
     )
     zero = (
-        alt.Chart()  # ty: ignore[unresolved-attribute]
+        alt.Chart()  # ty: ignore[missing-attribute]
         .mark_rule(color=ocf.BRAND_ORANGE, strokeDash=[4, 3])
         .encode(x=alt.datum(0))
     )
@@ -481,11 +481,11 @@ def figure_7_node_depth(*, sections: dict[str, pl.DataFrame]) -> alt.TopLevelMix
             legend=alt.Legend(title="Cut", orient="top", direction="horizontal"),
         ),
     )
-    dot = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+    dot = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
         x=alt.X("evidence points:Q", title="Depth of the deepest outage the node reads (points)")
     )
     one = (
-        alt.Chart(pl.DataFrame({"x": [1.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [1.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=GREY, strokeDash=[4, 3])
         .encode(x="x:Q")
     )

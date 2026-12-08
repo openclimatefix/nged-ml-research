@@ -9,7 +9,7 @@ and the share within 25%, per arm.
 
 import json
 
-import e00573_steps as s573  # ty: ignore[unresolved-import]
+import e00573_steps as s573  # ty: ignore[import-not-found]
 import e00575_run as run
 import numpy as np
 

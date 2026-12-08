@@ -322,7 +322,7 @@ exclude = '\.git|\.venv'
 # Mirror `pythonpath` in `[tool.pytest.ini_options]` below, so `ty` resolves a bare
 # `_nwp_test_data` import the same way pytest does. Without this setting, the import resolves only
 # from a module sitting beside `_nwp_test_data` in `tests/`, and the same import from a package's
-# own test suite — `packages/ml_core/tests`, say — is an `unresolved-import` error even though
+# own test suite — `packages/ml_core/tests`, say — is an `import-not-found` error even though
 # pytest runs it fine.
 #
 # `scripts/mkdocs_hooks` is listed so the tests can import the MkDocs hook `experiment_tables` by
@@ -657,7 +657,7 @@ include = [
 ]
 
 [tool.ty.overrides.rules]
-unresolved-import = "ignore"
+import-not-found = "ignore"
 
 [[tool.ty.overrides]]
 # Triton's kernel decorators and `torch.autograd.Function`'s context object are not typed in a way
@@ -666,8 +666,8 @@ include = ["src/studies/battery_recurrence.py"]
 
 [tool.ty.overrides.rules]
 invalid-argument-type = "ignore"
-unresolved-attribute = "ignore"
-invalid-method-override = "ignore"
+missing-attribute = "ignore"
+incompatible-method-override = "ignore"
 
 [[tool.ty.overrides]]
 # Experiment 654's scripts wrap `torch` modules by monkey-patching attributes and index tensors
@@ -681,12 +681,12 @@ include = [
 ]
 
 [tool.ty.overrides.rules]
-call-non-callable = "ignore"
+not-callable = "ignore"
 invalid-assignment = "ignore"
 not-subscriptable = "ignore"
-invalid-return-type = "ignore"
+invalid-explicit-return = "ignore"
 invalid-argument-type = "ignore"
-unresolved-attribute = "ignore"
+missing-attribute = "ignore"
 
 [[tool.ty.overrides]]
 # Experiment 663's scripts are copies and patches of experiment 654's `torch` wrappers and build
@@ -695,12 +695,12 @@ unresolved-attribute = "ignore"
 include = ["ml-experiments/00663-end-detector-for-the-prevailing-forecast-followup-to-654/*.py"]
 
 [tool.ty.overrides.rules]
-call-non-callable = "ignore"
+not-callable = "ignore"
 invalid-assignment = "ignore"
 not-subscriptable = "ignore"
 invalid-argument-type = "ignore"
-unresolved-attribute = "ignore"
-unresolved-import = "ignore"
+missing-attribute = "ignore"
+import-not-found = "ignore"
 unsupported-operator = "ignore"
 redundant-condition = "ignore"
 
@@ -713,15 +713,15 @@ include = [
 ]
 
 [tool.ty.overrides.rules]
-unresolved-import = "ignore"
+import-not-found = "ignore"
 
 [tool.ty.rules]
 # With the `gpu` dependency group installed, `torch` resolves, so `ty` reports every
-# `# ty: ignore[unresolved-import]` on a `torch` import as unused and every `nn.Module.forward`
-# override as an `invalid-mutable-override`. CI does not install the group, so neither rule can
+# `# ty: ignore[import-not-found]` on a `torch` import as unused and every `nn.Module.forward`
+# override as an `incompatible-mutable-override`. CI does not install the group, so neither rule can
 # fire there. Both are off so that `ty check` passes with and without the group.
 unused-ignore-comment = "ignore"
-invalid-mutable-override = "ignore"
+incompatible-mutable-override = "ignore"
 
 [tool.ty.src]
 # The era-fold measurement scripts are a record, not maintained code (see the ruff exclude).

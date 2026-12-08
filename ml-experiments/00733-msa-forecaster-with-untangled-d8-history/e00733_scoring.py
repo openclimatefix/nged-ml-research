@@ -183,8 +183,8 @@ def validation_truth(*, root: Path) -> np.ndarray:
     Raises:
         sc.ScoreError: When the folder holds no validation set (the score would rest on no row).
     """
-    import e00422_prep as prep422  # ty: ignore[unresolved-import]
-    import e00578_common as k578  # ty: ignore[unresolved-import]
+    import e00422_prep as prep422  # ty: ignore[import-not-found]
+    import e00578_common as k578  # ty: ignore[import-not-found]
 
     files = sorted((root / "predictions").glob("*_val/predictions.parquet"))
     if not files:
@@ -219,7 +219,7 @@ def read_arm(*, root: Path, arm: Arm, plan: Plan, rows: str) -> pl.DataFrame:
     Raises:
         sc.ScoreError: When a set is missing or a (key, seed) is duplicated.
     """
-    import e00713_score as s713  # ty: ignore[unresolved-import]
+    import e00713_score as s713  # ty: ignore[import-not-found]
 
     name, variant = arm
     parts = []
@@ -376,7 +376,7 @@ def real_readings(
     Raises:
         IncompletePlanError: When C1 or C2 has no complete plan and `tolerate_missing` is false.
     """
-    import e00713_score as s713  # ty: ignore[unresolved-import]
+    import e00713_score as s713  # ty: ignore[import-not-found]
 
     n_boot = (
         n_resamples
@@ -385,7 +385,7 @@ def real_readings(
     )
     truth = s713.truth_stack() if rows == "test" else validation_truth(root=root)
     d8 = baselines.d8_series_id()
-    import e00578_common as k578  # ty: ignore[unresolved-import]
+    import e00578_common as k578  # ty: ignore[import-not-found]
 
     all_ids = [int(x) for x in k578.sites()["time_series_id"].to_list()]
     others = [i for i in all_ids if i != d8]
@@ -532,7 +532,7 @@ def slice_flags(*, rows: pl.DataFrame, names: Sequence[str]) -> pl.DataFrame | N
 
 def protocol_flags(*, rows: pl.DataFrame, names: Sequence[str]) -> pl.DataFrame | None:
     """Return the keys with the slice columns `names` (the cache, series, and events are built once)."""
-    import e00377_adapter as adapter  # ty: ignore[unresolved-import]
+    import e00377_adapter as adapter  # ty: ignore[import-not-found]
     from studies.dp_features import default_input_paths, load_or_build_feature_cache
     from studies.eval_protocol import slices
     from studies.sources import ML_EXPERIMENTS_DATA_DIR
@@ -743,7 +743,7 @@ def screen_point(*, root: Path, truth: np.ndarray | None = None) -> float:
     Raises:
         StoppedError: When FU and M* share no fold and seed (the screen would read nothing).
     """
-    import e00713_score as s713  # ty: ignore[unresolved-import]
+    import e00713_score as s713  # ty: ignore[import-not-found]
     from e00733_channels import StoppedError
 
     arms = (("FU", None), ("M*", None))

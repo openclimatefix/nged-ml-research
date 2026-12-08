@@ -32,8 +32,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Final
 
-import e00713_arms as arms713  # ty: ignore[unresolved-import]
-import e00713_score as s713  # ty: ignore[unresolved-import]
+import e00713_arms as arms713  # ty: ignore[import-not-found]
+import e00713_score as s713  # ty: ignore[import-not-found]
 import e00716_arms as arms
 import numpy as np
 import polars as pl
@@ -403,8 +403,8 @@ def load_cold_inputs() -> tuple[np.ndarray, dict[int, int], int]:
 
     The function reads the dense table of experiment 713 and the Primary map of the scorer.
     """
-    import e00422_prep as prep422  # ty: ignore[unresolved-import]
-    import e00578_common as k578  # ty: ignore[unresolved-import]
+    import e00422_prep as prep422  # ty: ignore[import-not-found]
+    import e00578_common as k578  # ty: ignore[import-not-found]
 
     raw = np.load(
         ML_EXPERIMENTS_DATA_DIR
@@ -855,7 +855,7 @@ PART_PAIRS: Final = {
 
 def pairs_of_part(*, part: int, star: str) -> dict[str, tuple[str, str]]:
     """Return the three pairs of a part with `STAR` replaced by the name of `M*`."""
-    return {k: tuple(star if x == "STAR" else x for x in v) for k, v in PART_PAIRS[part].items()}  # ty: ignore[invalid-return-type]
+    return {k: tuple(star if x == "STAR" else x for x in v) for k, v in PART_PAIRS[part].items()}  # ty: ignore[invalid-explicit-return]
 
 
 def score_part(
@@ -1305,7 +1305,7 @@ def capacity_share_of_fold(*, fold: str) -> dict[int, float]:
 
     This is the S5 share, from the as-of capacity table.
     """
-    import e00397_prep as prep397  # ty: ignore[unresolved-import]
+    import e00397_prep as prep397  # ty: ignore[import-not-found]
     import e00716_pv as pv
 
     rows = list(prep397.primaries().iter_rows(named=True))
@@ -1322,8 +1322,8 @@ def cmd_secondary(*, part: int, n_seeds: int) -> int:
     S3 is the dull-day gap against the shifted-`M*` control. S5 is the per-Primary contrast against
     the PV share.
     """
-    import e00422_prep as prep422  # ty: ignore[unresolved-import]
-    import e00578_common as k578  # ty: ignore[unresolved-import]
+    import e00422_prep as prep422  # ty: ignore[import-not-found]
+    import e00578_common as k578  # ty: ignore[import-not-found]
     import e00716_pv as pv
 
     star = arms713.m_star(data_dir=ML_EXPERIMENTS_DATA_DIR)

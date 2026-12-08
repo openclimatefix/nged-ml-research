@@ -12,7 +12,7 @@ import pytest
 from synth_fixture import make_segment
 
 torch = pytest.importorskip("torch")
-import e00713_layout as lay  # noqa: E402  # ty: ignore[unresolved-import]
+import e00713_layout as lay  # noqa: E402  # ty: ignore[import-not-found]
 import e00733_predict as pr  # noqa: E402
 import e00733_train as tn  # noqa: E402
 from torch_inputs import FakeSource, make_channel_tensors  # noqa: E402
@@ -42,12 +42,12 @@ def _net() -> model.UntangledNet:
 def test_forecast_frame_has_the_columns_and_the_row_count_of_713() -> None:
     """16 Primaries x 2 origins x 14 lead days x 48 half-hours, sorted, with sorted quantiles."""
     frame = _frame(net=_net(), tensors=make_channel_tensors(n_grid=48 * 400))
-    assert tuple(frame.columns) == pr.FRAME_COLUMNS  # ty: ignore[unresolved-attribute]
-    assert frame.height == 16 * 2 * 14 * 48  # ty: ignore[unresolved-attribute]
-    q = frame.select(pr.QCOLS).to_numpy()  # ty: ignore[unresolved-attribute]
+    assert tuple(frame.columns) == pr.FRAME_COLUMNS  # ty: ignore[missing-attribute]
+    assert frame.height == 16 * 2 * 14 * 48  # ty: ignore[missing-attribute]
+    q = frame.select(pr.QCOLS).to_numpy()  # ty: ignore[missing-attribute]
     assert (np.diff(q, axis=1) >= 0).all()
-    assert frame["time_series_id"].min() == 100  # ty: ignore[not-subscriptable, unresolved-attribute]
-    assert frame["lead_hours"].min() == 3.0  # ty: ignore[not-subscriptable, unresolved-attribute]
+    assert frame["time_series_id"].min() == 100  # ty: ignore[not-subscriptable, missing-attribute]
+    assert frame["lead_hours"].min() == 3.0  # ty: ignore[not-subscriptable, missing-attribute]
 
 
 def test_holdout_rows_are_dropped() -> None:
@@ -60,7 +60,7 @@ def test_holdout_rows_are_dropped() -> None:
         + (datetime(2019, 9, 1, tzinfo=UTC) - datetime(2019, 9, 1, tzinfo=UTC))
         + __import__("datetime").timedelta(days=305),
     )
-    assert cut.height < full.height  # ty: ignore[unresolved-attribute]
+    assert cut.height < full.height  # ty: ignore[missing-attribute]
 
 
 def test_an_absent_channel_run_equals_the_masked_run() -> None:
@@ -78,8 +78,8 @@ def test_an_absent_channel_run_equals_the_masked_run() -> None:
     a = _frame(net=net, tensors=inp.mask_all(tensors=full))
     b = _frame(net=net, tensors=inp.absent_tensors(n_primaries=16, n_grid=48 * 400, d8_index=3))
     c = _frame(net=net, tensors=full)
-    assert a.select(pr.QCOLS).equals(b.select(pr.QCOLS))  # ty: ignore[unresolved-attribute]
-    assert not a.select(pr.QCOLS).equals(c.select(pr.QCOLS))  # ty: ignore[unresolved-attribute]
+    assert a.select(pr.QCOLS).equals(b.select(pr.QCOLS))  # ty: ignore[missing-attribute]
+    assert not a.select(pr.QCOLS).equals(c.select(pr.QCOLS))  # ty: ignore[missing-attribute]
 
 
 def test_compare_forecasts_checks_keys_and_tolerance() -> None:
@@ -88,11 +88,11 @@ def test_compare_forecasts_checks_keys_and_tolerance() -> None:
     assert "largest difference 0.00e+00" in pr.compare_forecasts(new=f, stored=f)  # ty: ignore[invalid-argument-type]
     import polars as pl
 
-    shifted = f.with_columns(pl.col("q50") + 1e-3)  # ty: ignore[unresolved-attribute]
+    shifted = f.with_columns(pl.col("q50") + 1e-3)  # ty: ignore[missing-attribute]
     with pytest.raises(AssertionError):
         pr.compare_forecasts(new=shifted, stored=f)  # ty: ignore[invalid-argument-type]
     with pytest.raises(AssertionError):
-        pr.compare_forecasts(new=f.reverse(), stored=f)  # ty: ignore[unresolved-attribute, invalid-argument-type]
+        pr.compare_forecasts(new=f.reverse(), stored=f)  # ty: ignore[missing-attribute, invalid-argument-type]
 
 
 def test_write_frame_is_atomic(tmp_path: Path) -> None:

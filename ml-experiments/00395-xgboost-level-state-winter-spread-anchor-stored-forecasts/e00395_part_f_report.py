@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 from typing import Final
 
-import e00395_part_f_build as build  # ty: ignore[unresolved-import]
+import e00395_part_f_build as build  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

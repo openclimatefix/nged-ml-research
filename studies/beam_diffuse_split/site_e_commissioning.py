@@ -257,12 +257,12 @@ def _panel(
     hundred = (
         alt.Chart(pl.DataFrame({"y": [100.0]}).to_pandas())
         .mark_rule(color=GRID_GREY, strokeDash=[4, 4])
-        .encode(y=alt.Y("y:Q"))  # ty: ignore[unresolved-attribute]
+        .encode(y=alt.Y("y:Q"))  # ty: ignore[missing-attribute]
     )
     points = (
         alt.Chart(daily.to_pandas())
         .mark_circle(size=26, opacity=0.5, color=ocf.DATA_BLUE)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "date:T",
                 title=None,
@@ -275,14 +275,14 @@ def _panel(
     rules = (
         alt.Chart(events.to_pandas())
         .mark_rule(color=INK, strokeWidth=1.5, strokeDash=[6, 3])
-        .encode(x=alt.X("date:T", scale=x_scale))  # ty: ignore[unresolved-attribute]
+        .encode(x=alt.X("date:T", scale=x_scale))  # ty: ignore[missing-attribute]
     )
     if plateaus is None:
         return alt.layer(hundred, points, rules).properties(width=760, height=215, title=title)
     bars = (
         alt.Chart(plateaus.to_pandas())
         .mark_rect(color=ocf.BRAND_ORANGE, height=4)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("start:T", scale=x_scale), x2="end:T", y=alt.Y("level:Q")
         )
     )
@@ -297,7 +297,7 @@ def _panel(
             dx=dx,
             lineHeight=13,
         )
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("date:T", scale=x_scale), y=alt.value(4), text="label:N"
         )
         for index, (align, dx) in enumerate(LABEL_PLACEMENTS)

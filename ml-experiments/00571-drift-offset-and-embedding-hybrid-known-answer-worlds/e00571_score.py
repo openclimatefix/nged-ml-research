@@ -18,9 +18,9 @@ on the injected Primaries at 24-120 h, per fold, with the seeds' CRPS averaged f
 import argparse
 from typing import Final
 
-import e00470_build as build470  # ty: ignore[unresolved-import]
-import e00470_score as score470  # ty: ignore[unresolved-import]
-import e00565_design6 as d6  # ty: ignore[unresolved-import]
+import e00470_build as build470  # ty: ignore[import-not-found]
+import e00470_score as score470  # ty: ignore[import-not-found]
+import e00565_design6 as d6  # ty: ignore[import-not-found]
 import e00571_world as world
 import numpy as np
 import polars as pl
@@ -40,7 +40,7 @@ def available_seeds(*, w: str, arm: str, months: list[str], seeds: list[int]) ->
 
 def world_rows(*, w: str, arms: list[str], months: list[str], seeds: list[int]) -> pl.DataFrame:
     """Return the world's scored rows with one CRPS column per arm and seed."""
-    import e00510_common as c  # ty: ignore[unresolved-import]
+    import e00510_common as c  # ty: ignore[import-not-found]
 
     world.install(w)
     actual = c.clean_stack()

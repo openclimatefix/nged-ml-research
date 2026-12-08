@@ -7,8 +7,8 @@ Reads the tables of `e00597_score.py` for arms `c1` and `a1` and writes `report.
 import contextlib
 import io
 
-import e00583_score as s  # ty: ignore[unresolved-import]
-import e00597_common as k  # ty: ignore[unresolved-import]
+import e00583_score as s  # ty: ignore[import-not-found]
+import e00597_common as k  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

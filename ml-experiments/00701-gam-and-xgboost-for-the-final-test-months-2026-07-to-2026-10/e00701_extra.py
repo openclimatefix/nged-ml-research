@@ -16,8 +16,8 @@ q05 to q95 and q01 to q99. Writes `scores/protocol_final/extra_{by_day,pinball,c
 
 import argparse
 
-import e00668_compare_primaries as cp  # ty: ignore[unresolved-import]
-import e00668_score_lib as lib  # ty: ignore[unresolved-import]
+import e00668_compare_primaries as cp  # ty: ignore[import-not-found]
+import e00668_score_lib as lib  # ty: ignore[import-not-found]
 import e00701_protocol as proto
 import numpy as np
 import polars as pl

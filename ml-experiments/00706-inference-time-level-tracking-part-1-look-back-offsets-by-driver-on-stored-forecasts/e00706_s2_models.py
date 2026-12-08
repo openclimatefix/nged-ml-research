@@ -30,10 +30,10 @@ daily profile of the gates.
 from typing import Final, NamedTuple
 
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.eval_protocol.metrics import LEVELS
-from torch import nn  # ty: ignore[unresolved-import]
-from torch.nn import functional  # ty: ignore[unresolved-import]
+from torch import nn  # ty: ignore[import-not-found]
+from torch.nn import functional  # ty: ignore[import-not-found]
 
 type Arm = str
 HIDDEN: Final[int] = 32

@@ -7,13 +7,13 @@ encoder with, for each extra lag, 3 more input columns and that lag's expected w
 embeddings (the same weather and datetime encoders, so the same weights as for the day and week lags).
 """
 
-import e00397_models as base  # ty: ignore[unresolved-import]
-import e00545_model as m545  # ty: ignore[unresolved-import]
-import e00559_model as m  # ty: ignore[unresolved-import]
-import e00560_model as m560  # ty: ignore[unresolved-import]
-import e00572_model as mod  # ty: ignore[unresolved-import]
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import e00397_models as base  # ty: ignore[import-not-found]
+import e00545_model as m545  # ty: ignore[import-not-found]
+import e00559_model as m  # ty: ignore[import-not-found]
+import e00560_model as m560  # ty: ignore[import-not-found]
+import e00572_model as mod  # ty: ignore[import-not-found]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
 
 class MultiLagOffsetMdn(mod.LagOffsetMdn):

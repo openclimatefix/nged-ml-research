@@ -18,7 +18,7 @@ from typing import Final
 
 import e00713_layout as lay
 import e00713_model as mdl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 N_PRIMARIES: Final = 16
 TOP_WIDTH: Final = mdl.N_WEATHER + mdl.N_B1

@@ -4,7 +4,7 @@
 The tests need numpy only. The perturbation check (b) of the plan is `test_fit_ignores_future`.
 """
 
-import e00762_primary_calib as calib  # ty: ignore[unresolved-import]
+import e00762_primary_calib as calib  # ty: ignore[import-not-found]
 import numpy as np
 import pytest
 

@@ -62,16 +62,16 @@ def fig_headline(*, tables: pl.DataFrame, refs: pl.DataFrame) -> alt.Chart:
         scale=alt.Scale(domain=domain, range=[theme.BRAND_ORANGE, theme.DATA_BLUE, theme.DATA_SKY]),
         legend=legend(),
     )
-    base = alt.Chart(d.to_pandas()).encode(  # ty: ignore[unresolved-attribute]
+    base = alt.Chart(d.to_pandas()).encode(  # ty: ignore[missing-attribute]
         x=alt.X("site:N", sort=list(SITES), title="Primary (six MW Primaries)"),
         xOffset=alt.XOffset("source:N", sort=domain),
         color=colour,
     )
-    bar = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[unresolved-attribute]
+    bar = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("lo:Q", title="AC capacity estimate (MW)"), y2="hi:Q"
     )
-    dot = base.mark_point(filled=True, size=70).encode(y="mid:Q")  # ty: ignore[unresolved-attribute]
-    return alt.layer(bar, dot).properties(  # ty: ignore[invalid-return-type]
+    dot = base.mark_point(filled=True, size=70).encode(y="mid:Q")  # ty: ignore[missing-attribute]
+    return alt.layer(bar, dot).properties(  # ty: ignore[invalid-explicit-return]
         width=WIDTH,
         height=300,
         title=alt.TitleParams(
@@ -109,7 +109,7 @@ def fig_dates(*, per_date: pl.DataFrame) -> alt.Chart:
     band = (
         alt.Chart(agg.to_pandas())
         .mark_area(opacity=0.35, color=theme.BRAND_ORANGE_LIGHT)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "date:T",
                 title="Probe date (Tuesdays; 2025-04 to 2025-09, then 2026-04 to 2026-05)",
@@ -125,19 +125,19 @@ def fig_dates(*, per_date: pl.DataFrame) -> alt.Chart:
         )
     )
     line = (
-        alt.Chart(agg.to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(agg.to_pandas())  # ty: ignore[missing-attribute]
         .mark_line(
             point=alt.OverlayMarkDef(color=theme.BRAND_ORANGE, filled=True),
             color=theme.BRAND_ORANGE,
         )
         .encode(x="date:T", y="median:Q", detail="window:N")
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     one = (
-        alt.Chart(pl.DataFrame({"y": [1.0]}).to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [1.0]}).to_pandas())  # ty: ignore[missing-attribute]
         .mark_rule(color=theme.DATA_BLUE, strokeDash=[4, 3])
         .encode(y="y:Q")
-    )  # ty: ignore[unresolved-attribute]
-    return alt.layer(band, line, one).properties(  # ty: ignore[invalid-return-type]
+    )  # ty: ignore[missing-attribute]
+    return alt.layer(band, line, one).properties(  # ty: ignore[invalid-explicit-return]
         width=WIDTH,
         height=300,
         title=alt.TitleParams(
@@ -170,7 +170,7 @@ def fig_placebo(*, tables: pl.DataFrame) -> alt.Chart:
         .with_columns(share=pl.col("mean") / pl.col("real"), label=pl.col("variant").replace(names))
     )
     domain = list(names.values())
-    base = alt.Chart(d.to_pandas()).encode(  # ty: ignore[unresolved-attribute]
+    base = alt.Chart(d.to_pandas()).encode(  # ty: ignore[missing-attribute]
         x=alt.X("site:N", sort=list(SITES), title="Primary (six MW Primaries)"),
         xOffset=alt.XOffset("label:N", sort=domain),
         y=alt.Y(
@@ -185,16 +185,16 @@ def fig_placebo(*, tables: pl.DataFrame) -> alt.Chart:
         ),
     )
     limit = (
-        alt.Chart(pl.DataFrame({"y": [0.2]}).to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [0.2]}).to_pandas())  # ty: ignore[missing-attribute]
         .mark_rule(color=theme.BRAND_ORANGE, strokeDash=[4, 3])
         .encode(y="y:Q")
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     label = (
-        alt.Chart(pl.DataFrame({"y": [0.2], "t": ["0.20 limit"]}).to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [0.2], "t": ["0.20 limit"]}).to_pandas())  # ty: ignore[missing-attribute]
         .mark_text(align="left", dx=4, dy=-6, color=theme.BRAND_ORANGE)
         .encode(y="y:Q", text="t:N", x=alt.value(0))
-    )  # ty: ignore[unresolved-attribute]
-    return alt.layer(base.mark_point(filled=True, size=80), limit, label).properties(  # ty: ignore[invalid-argument-type,invalid-return-type]
+    )  # ty: ignore[missing-attribute]
+    return alt.layer(base.mark_point(filled=True, size=80), limit, label).properties(  # ty: ignore[invalid-argument-type,invalid-explicit-return]
         width=WIDTH,
         height=300,
         title=alt.TitleParams(
@@ -226,7 +226,7 @@ def fig_variants(*, tables: pl.DataFrame) -> alt.Chart:
     )
     d = d.with_columns(label=pl.col("variant").replace(names))
     domain = list(names.values())
-    base = alt.Chart(d.to_pandas()).encode(  # ty: ignore[unresolved-attribute]
+    base = alt.Chart(d.to_pandas()).encode(  # ty: ignore[missing-attribute]
         x=alt.X("site:N", sort=list(SITES), title="Primary (six MW Primaries)"),
         xOffset=alt.XOffset("label:N", sort=domain),
         y=alt.Y("mean:Q", title="AC capacity estimate (MW)"),
@@ -239,7 +239,7 @@ def fig_variants(*, tables: pl.DataFrame) -> alt.Chart:
             legend=legend(),
         ),
     )
-    return base.mark_point(filled=True, size=80).properties(  # ty: ignore[unresolved-attribute]
+    return base.mark_point(filled=True, size=80).properties(  # ty: ignore[missing-attribute]
         width=WIDTH,
         height=300,
         title=alt.TitleParams(
@@ -265,7 +265,7 @@ def fig_folds(*, tables: pl.DataFrame) -> alt.Chart:
             & (pl.col("date_set") == "all_dates")
             & pl.col("site").is_in(SITES)
         )
-        base = alt.Chart(d.to_pandas()).encode(  # ty: ignore[unresolved-attribute]
+        base = alt.Chart(d.to_pandas()).encode(  # ty: ignore[missing-attribute]
             x=alt.X("site:N", sort=list(SITES), title="Primary (six MW Primaries)"),
             xOffset=alt.XOffset("fold:N", sort=list(FOLDS)),
             y=alt.Y("mean:Q", title="AC capacity estimate (MW)", scale=alt.Scale(domain=[0, 4])),
@@ -288,11 +288,11 @@ def fig_folds(*, tables: pl.DataFrame) -> alt.Chart:
             ),
         )
         panels.append(
-            base.mark_point(filled=True, size=70).properties(  # ty: ignore[unresolved-attribute]
+            base.mark_point(filled=True, size=70).properties(  # ty: ignore[missing-attribute]
                 width=WIDTH, height=280, title=alt.TitleParams(label, anchor="start")
             )
         )
-    return alt.vconcat(*panels).properties(  # ty: ignore[invalid-return-type]
+    return alt.vconcat(*panels).properties(  # ty: ignore[invalid-explicit-return]
         title=alt.TitleParams(
             ["The capacity estimate barely depends on the fold or the network design"],
             anchor="start",
@@ -308,7 +308,7 @@ def response_data() -> tuple[pl.DataFrame, pl.DataFrame]:
     rows = pl.read_parquet(OUT / "probe_2026-06.parquet").with_row_index("global_row")
     y = np.load(OUT / "probe_2026-06_y.npy")[0].mean(0)
     rows = an.group_table(rows=rows, table=reg.unit_table())
-    import e00397_prep as prep  # ty: ignore[unresolved-import]
+    import e00397_prep as prep  # ty: ignore[import-not-found]
 
     pid = prep.primaries()["site"].to_list().index("D11")
     g = rows.filter(
@@ -364,7 +364,7 @@ def fig_response(*, binned: pl.DataFrame) -> alt.Chart:
     pts = (
         alt.Chart(binned.to_pandas())
         .mark_point(filled=True, size=80, color=theme.BRAND_ORANGE)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "u:Q",
                 title="Unit PV curve u (MW per MW of capacity), minus its slot mean",
@@ -375,8 +375,8 @@ def fig_response(*, binned: pl.DataFrame) -> alt.Chart:
             ),
         )
     )
-    line = alt.Chart(binned.to_pandas()).mark_line(color=theme.DATA_BLUE).encode(x="u:Q", y="fit:Q")  # ty: ignore[unresolved-attribute]
-    return alt.layer(pts, line).properties(  # ty: ignore[invalid-return-type]
+    line = alt.Chart(binned.to_pandas()).mark_line(color=theme.DATA_BLUE).encode(x="u:Q", y="fit:Q")  # ty: ignore[missing-attribute]
+    return alt.layer(pts, line).properties(  # ty: ignore[invalid-explicit-return]
         width=WIDTH,
         height=300,
         title=alt.TitleParams(
@@ -397,7 +397,7 @@ def fig_profile(*, prof: pl.DataFrame) -> alt.Chart:
         )
     )
     domain = ["Probed response", "Unit PV curve times the fitted capacity"]
-    base = alt.Chart(long.to_pandas()).encode(  # ty: ignore[unresolved-attribute]
+    base = alt.Chart(long.to_pandas()).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "hour:Q",
             title="Hour of day (UTC)",
@@ -411,7 +411,7 @@ def fig_profile(*, prof: pl.DataFrame) -> alt.Chart:
             legend=legend(),
         ),
     )
-    return alt.layer(base.mark_line(), base.mark_point(filled=True)).properties(  # ty: ignore[invalid-argument-type,invalid-return-type]
+    return alt.layer(base.mark_line(), base.mark_point(filled=True)).properties(  # ty: ignore[invalid-argument-type,invalid-explicit-return]
         width=WIDTH,
         height=300,
         title=alt.TitleParams(

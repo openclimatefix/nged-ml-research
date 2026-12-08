@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00453_data as data  # ty: ignore[unresolved-import]
+import e00453_data as data  # ty: ignore[import-not-found]
 import numpy as np
 import plotting.ocf_theme as ocf
 import polars as pl
@@ -44,7 +44,7 @@ def fig_sorted_tail(*, series: pl.DataFrame) -> None:
     chart = (
         alt.Chart(pl.concat(pieces))
         .mark_line(color=ocf.DATA_BLUE)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("rank:Q", scale=alt.Scale(type="log"), title="Rank from the top (log scale)"),
             y=alt.Y("x:Q", scale=alt.Scale(zero=False), title="Power over capacity"),
         )
@@ -70,7 +70,7 @@ def fig_time(*, high: pl.DataFrame, summary: pl.DataFrame) -> None:
     chart = (
         alt.Chart(frame)
         .mark_circle(size=6, opacity=0.6)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("time:T", title=None, axis=alt.Axis(format="%Y", tickCount=4)),
             y=alt.Y("x:Q", scale=alt.Scale(zero=False), title="Power over capacity"),
             color=alt.Color(
@@ -98,7 +98,7 @@ def fig_levels() -> None:
     chart = (
         alt.Chart(pl.concat(pieces))
         .mark_line(point=True, color=ocf.DATA_BLUE)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("month:T", title=None, axis=alt.Axis(format="%Y", tickCount=4)),
             y=alt.Y("level:Q", scale=alt.Scale(zero=False), title="Monthly 90th percentile"),
         )
@@ -111,11 +111,11 @@ def fig_levels() -> None:
 def fig_shares(*, rows: pl.DataFrame) -> None:
     """Share of actuals above q99 after table P, by rule and series."""
     table = _summary(rows=rows).filter((pl.col("variant") == "P") & (pl.col("rule") != "current"))
-    limit = alt.Chart(pl.DataFrame({"x": [1.5]})).mark_rule(strokeDash=[4, 3]).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    limit = alt.Chart(pl.DataFrame({"x": [1.5]})).mark_rule(strokeDash=[4, 3]).encode(x="x:Q")  # ty: ignore[missing-attribute]
     points = (
         alt.Chart(table)
         .mark_circle(size=60)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("share_gt_q99:Q", title="Share of actuals above q99 (%)"),
             y=alt.Y("site:N", sort=SITES, title=None),
             color=alt.Color(

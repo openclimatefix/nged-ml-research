@@ -14,14 +14,14 @@ import os
 
 os.environ.setdefault("E00303_TORCH_THREADS", "2")
 
-import e00303_fit as fit303  # isort: skip  # ty: ignore[unresolved-import]
-import e00303_models as models  # isort: skip  # ty: ignore[unresolved-import]
-import e00326_fit as fit326  # isort: skip  # ty: ignore[unresolved-import]
+import e00303_fit as fit303  # isort: skip  # ty: ignore[import-not-found]
+import e00303_models as models  # isort: skip  # ty: ignore[import-not-found]
+import e00326_fit as fit326  # isort: skip  # ty: ignore[import-not-found]
 import e00338_adapters as adapters
 import e00338_common as common
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 FARM = "W1"
 SECTOR_SCALES = np.linspace(0.90, 1.12, common.DIRECTION_SECTORS)[[3, 0, 6, 2, 7, 1, 5, 4]].astype(

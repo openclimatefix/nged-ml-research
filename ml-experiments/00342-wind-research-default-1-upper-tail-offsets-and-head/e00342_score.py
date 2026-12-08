@@ -20,10 +20,10 @@ from typing import Final
 for _name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
     os.environ.setdefault(_name, "1")
 
-import e00303_ens_final as ens_final  # noqa: E402  # isort: skip  # ty: ignore[unresolved-import]
-import e00303_score as score303  # noqa: E402  # isort: skip  # ty: ignore[unresolved-import]
-import e00326_score as score326  # noqa: E402  # isort: skip  # ty: ignore[unresolved-import]
-import e00336_score as score336  # noqa: E402  # isort: skip  # ty: ignore[unresolved-import]
+import e00303_ens_final as ens_final  # noqa: E402  # isort: skip  # ty: ignore[import-not-found]
+import e00303_score as score303  # noqa: E402  # isort: skip  # ty: ignore[import-not-found]
+import e00326_score as score326  # noqa: E402  # isort: skip  # ty: ignore[import-not-found]
+import e00336_score as score336  # noqa: E402  # isort: skip  # ty: ignore[import-not-found]
 import e00342_common as common  # noqa: E402
 import numpy as np  # noqa: E402
 import polars as pl  # noqa: E402

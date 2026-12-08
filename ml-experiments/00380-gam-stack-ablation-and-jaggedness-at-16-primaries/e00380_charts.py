@@ -69,12 +69,12 @@ def interval_chart(
     rule = (
         alt.Chart(pl.DataFrame({"x": [0.0]}))
         .mark_rule(color="#000000", strokeDash=[3, 3])
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
-    bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         x=alt.X("lower:Q", title=axis_title), x2="upper:Q"
     )
-    dots = base.mark_circle(size=60).encode(x="difference:Q")  # ty: ignore[unresolved-attribute]
+    dots = base.mark_circle(size=60).encode(x="difference:Q")  # ty: ignore[missing-attribute]
     return alt.layer(rule, bars, dots).properties(
         width=WIDTH,
         height=260,
@@ -98,7 +98,7 @@ def scatter(*, table: pl.DataFrame, measure: str, label: str) -> alt.LayerChart 
     )
     return alt.layer(
         points.mark_circle(size=70),  # ty: ignore[invalid-argument-type]
-        points.mark_text(dx=9, dy=-6, fontSize=9).encode(text="label:N"),  # ty: ignore[unresolved-attribute]
+        points.mark_text(dx=9, dy=-6, fontSize=9).encode(text="label:N"),  # ty: ignore[missing-attribute]
     ).properties(width=WIDTH, height=220)
 
 

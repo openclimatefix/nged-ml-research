@@ -21,9 +21,9 @@ systemd-run --user --scope -p MemoryMax=16G -p OOMPolicy=continue \
 from pathlib import Path
 from typing import Final
 
-import e00435_table_p_provisional as prov  # ty: ignore[unresolved-import]
-import e00470_score as score470  # ty: ignore[unresolved-import]
-import e00483_tails as tails  # ty: ignore[unresolved-import]
+import e00435_table_p_provisional as prov  # ty: ignore[import-not-found]
+import e00470_score as score470  # ty: ignore[import-not-found]
+import e00483_tails as tails  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

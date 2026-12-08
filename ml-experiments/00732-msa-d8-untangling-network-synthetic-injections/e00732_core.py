@@ -464,7 +464,7 @@ def verdict_row(*, v: VerdictInputs) -> int:  # noqa: PLR0911
 
 def verdict_word(*, v: VerdictInputs) -> Verdict:
     """Return the verdict word of `verdict_row`."""
-    return VERDICT_WORDS[verdict_row(v=v)]  # ty: ignore[invalid-return-type]
+    return VERDICT_WORDS[verdict_row(v=v)]  # ty: ignore[invalid-explicit-return]
 
 
 def front_matter_word(*, word: str) -> str:

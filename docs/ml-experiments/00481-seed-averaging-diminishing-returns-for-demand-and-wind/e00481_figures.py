@@ -77,7 +77,7 @@ def figure_score_by_k() -> None:
     """Draw score against K with the band across random subsets, one panel per family."""
     panels = []
     for family, name in FAMILIES.items():
-        curve = _primary_curve(family=family).to_pandas()  # ty: ignore[unresolved-attribute]
+        curve = _primary_curve(family=family).to_pandas()  # ty: ignore[missing-attribute]
         base = alt.Chart(curve).encode(
             x=alt.X(
                 "k:Q",
@@ -85,16 +85,16 @@ def figure_score_by_k() -> None:
                 scale=alt.Scale(zero=False),
                 axis=alt.Axis(values=sorted(curve["k"].unique().tolist())),
             )
-        )  # ty: ignore[unresolved-attribute]
-        band = base.mark_area(opacity=0.25, color=theme.BRAND_ORANGE).encode(  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
+        band = base.mark_area(opacity=0.25, color=theme.BRAND_ORANGE).encode(  # ty: ignore[missing-attribute]
             y=alt.Y(
                 "p05:Q", title="Score (points; smaller is better)", scale=alt.Scale(zero=False)
             ),
             y2="p95:Q",
-        )  # ty: ignore[unresolved-attribute]
-        line = base.mark_line(color=theme.BRAND_ORANGE, strokeWidth=2, point=True).encode(  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
+        line = base.mark_line(color=theme.BRAND_ORANGE, strokeWidth=2, point=True).encode(  # ty: ignore[missing-attribute]
             y="mean:Q"
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         panels.append((band + line).properties(width=WIDTH, height=150, title=_title(name)))
     chart = (
         alt.vconcat(*panels)
@@ -118,17 +118,17 @@ def figure_marginal_gain() -> None:
         )
         mde = json.loads((PART_DIR / f"{family}.json").read_text())["mde"]
         order = gains["step"].to_list()
-        frame = gains.to_pandas()  # ty: ignore[unresolved-attribute]
-        base = alt.Chart(frame).encode(y=alt.Y("step:N", sort=order, title=None))  # ty: ignore[unresolved-attribute]
-        bars = base.mark_rule(strokeWidth=3, color=theme.BRAND_ORANGE).encode(  # ty: ignore[unresolved-attribute]
+        frame = gains.to_pandas()  # ty: ignore[missing-attribute]
+        base = alt.Chart(frame).encode(y=alt.Y("step:N", sort=order, title=None))  # ty: ignore[missing-attribute]
+        bars = base.mark_rule(strokeWidth=3, color=theme.BRAND_ORANGE).encode(  # ty: ignore[missing-attribute]
             x=alt.X("low:Q", title="Gain from the next K (points)"), x2="high:Q"
-        )  # ty: ignore[unresolved-attribute]
-        points = base.mark_point(color=theme.BRAND_ORANGE, filled=True, size=70).encode(x="gain:Q")  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
+        points = base.mark_point(color=theme.BRAND_ORANGE, filled=True, size=70).encode(x="gain:Q")  # ty: ignore[missing-attribute]
         limits = (
-            alt.Chart(pl.DataFrame({"mde": [mde, -mde, 0.0]}).to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"mde": [mde, -mde, 0.0]}).to_pandas())  # ty: ignore[missing-attribute]
             .mark_rule(strokeDash=[4, 3], color="#1A1A1A")
             .encode(x="mde:Q")
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         panels.append(
             (limits + bars + points).properties(
                 width=WIDTH,
@@ -163,12 +163,12 @@ def figure_widening() -> None:
                 ),
             )
         )
-    frame = pl.concat(pieces).to_pandas()  # ty: ignore[unresolved-attribute]
+    frame = pl.concat(pieces).to_pandas()  # ty: ignore[missing-attribute]
     labels = [f"{w:.2f}" for w in WIDENINGS]
     chart = (
         alt.Chart(frame)
         .mark_line(point=True, strokeWidth=2)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "k:Q",
                 title="Seeds averaged (K)",
@@ -199,8 +199,8 @@ def figure_widening() -> None:
 def figure_score_by_networks() -> None:
     """Draw S1's score against networks served, beside experiment 454's stored constructs."""
     table = pl.read_parquet(TABLE_DIR / "s1_comparison.parquet").filter(pl.col("variant") == "raw")
-    stored = table.filter(pl.col("source") == "experiment 454 stored").to_pandas()  # ty: ignore[unresolved-attribute]
-    ours = table.filter(pl.col("source") != "experiment 454 stored").to_pandas()  # ty: ignore[unresolved-attribute]
+    stored = table.filter(pl.col("source") == "experiment 454 stored").to_pandas()  # ty: ignore[missing-attribute]
+    ours = table.filter(pl.col("source") != "experiment 454 stored").to_pandas()  # ty: ignore[missing-attribute]
     x = alt.X(
         "networks:Q",
         title="Networks served per forecast (a lagless table counts as one)",
@@ -208,7 +208,7 @@ def figure_score_by_networks() -> None:
     )
     y = alt.Y("crps:Q", title="Score (points; smaller is better)", scale=alt.Scale(zero=False))
     lines = (
-        alt.Chart(ours)  # ty: ignore[unresolved-attribute]
+        alt.Chart(ours)  # ty: ignore[missing-attribute]
         .mark_line(point=True, strokeWidth=2)
         .encode(
             x=x,
@@ -218,14 +218,14 @@ def figure_score_by_networks() -> None:
                 scale=alt.Scale(range=[theme.BRAND_ORANGE, theme.DATA_BLUE]),
                 legend=alt.Legend(orient="top", title=None, labelLimit=400, columns=1),
             ),
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
     )
-    points = alt.Chart(stored).mark_point(filled=True, size=70, color="#1A1A1A").encode(x=x, y=y)  # ty: ignore[unresolved-attribute]
+    points = alt.Chart(stored).mark_point(filled=True, size=70, color="#1A1A1A").encode(x=x, y=y)  # ty: ignore[missing-attribute]
     labels = (
-        alt.Chart(stored)  # ty: ignore[unresolved-attribute]
+        alt.Chart(stored)  # ty: ignore[missing-attribute]
         .mark_text(dx=8, dy=-8, align="left", color="#1A1A1A")
         .encode(x=x, y=y, text="arm:N")
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     chart = (lines + points + labels).properties(
         width=WIDTH,
         height=260,
@@ -247,7 +247,7 @@ def figure_examples() -> None:
         for horizon, window in (("day_ahead", (1.0, 2.0)), ("14_days", (0.0, 14.0))):
             sub = frame.filter(
                 (pl.col("origin") == origin) & pl.col("day").is_between(*window)
-            ).to_pandas()  # ty: ignore[unresolved-attribute]
+            ).to_pandas()  # ty: ignore[missing-attribute]
             panels = []
             for k, panel_title in (
                 ("K=1", "D10, one seed (K=1)"),
@@ -260,15 +260,15 @@ def figure_examples() -> None:
                         title="Days after the forecast was made",
                         scale=alt.Scale(domain=list(window), nice=False),
                     )
-                )  # ty: ignore[unresolved-attribute]
-                wide = base.mark_area(opacity=0.2, color=theme.BRAND_ORANGE).encode(  # ty: ignore[unresolved-attribute]
+                )  # ty: ignore[missing-attribute]
+                wide = base.mark_area(opacity=0.2, color=theme.BRAND_ORANGE).encode(  # ty: ignore[missing-attribute]
                     y=alt.Y("q05:Q", title="Power (MW)", scale=alt.Scale(zero=False)), y2="q95:Q"
-                )  # ty: ignore[unresolved-attribute]
-                narrow = base.mark_area(opacity=0.35, color=theme.BRAND_ORANGE).encode(  # ty: ignore[unresolved-attribute]
+                )  # ty: ignore[missing-attribute]
+                narrow = base.mark_area(opacity=0.35, color=theme.BRAND_ORANGE).encode(  # ty: ignore[missing-attribute]
                     y="q25:Q", y2="q75:Q"
-                )  # ty: ignore[unresolved-attribute]
-                median = base.mark_line(color=theme.BRAND_ORANGE, strokeWidth=2).encode(y="q50:Q")  # ty: ignore[unresolved-attribute]
-                actual = base.mark_line(color="black", strokeWidth=1.5).encode(y="actual:Q")  # ty: ignore[unresolved-attribute]
+                )  # ty: ignore[missing-attribute]
+                median = base.mark_line(color=theme.BRAND_ORANGE, strokeWidth=2).encode(y="q50:Q")  # ty: ignore[missing-attribute]
+                actual = base.mark_line(color="black", strokeWidth=1.5).encode(y="actual:Q")  # ty: ignore[missing-attribute]
                 panels.append(
                     (wide + narrow + median + actual).properties(
                         width=WIDTH, height=170, title=_title(panel_title)

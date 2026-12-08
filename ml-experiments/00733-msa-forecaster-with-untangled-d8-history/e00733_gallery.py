@@ -468,14 +468,14 @@ def draw(*, result: PanelResult, path: Path) -> Path:
             }
         ).drop_nans()
         chart = (
-            alt.Chart(rows)  # ty: ignore[unresolved-attribute]
+            alt.Chart(rows)  # ty: ignore[missing-attribute]
             .mark_rect()
             .encode(
                 x="half_hour:O",
                 y="lead_day:O",
                 color=alt.Color("share:Q", scale=alt.Scale(scheme="blues")),
             )
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
     elif result.panel == "G14" and "binned_mean_abs" in d:
         rows = pl.DataFrame({
             "hours_before_limit": np.concatenate([d["binned_bin_start"], d["binned_bin_start"]]),
@@ -483,29 +483,29 @@ def draw(*, result: PanelResult, path: Path) -> Path:
             "statistic": ["mean"] * len(d["binned_mean_abs"]) + ["largest"] * len(d["binned_max_abs"]),
         })  # fmt: skip
         chart = (
-            alt.Chart(rows)  # ty: ignore[unresolved-attribute]
+            alt.Chart(rows)  # ty: ignore[missing-attribute]
             .mark_line(point=True)
             .encode(
                 x=alt.X("hours_before_limit:Q", title="hours before the visibility limit"),
                 y=alt.Y("difference:Q", title="absolute stored minus re-run P(X<0)"),
                 color="statistic:N",
             )
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
     elif result.panel == "G12":
         rows = pl.DataFrame(
             {"lead_day": d["lead_day"], "correlation": d["correlation"]}
         ).drop_nans()
         chart = (
-            alt.Chart(rows)  # ty: ignore[unresolved-attribute]
+            alt.Chart(rows)  # ty: ignore[missing-attribute]
             .mark_line(point=True, color=figs.figures729.BLUE)
             .encode(x="lead_day:Q", y=alt.Y("correlation:Q", scale=alt.Scale(domain=[0, 1])))
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
     else:
         items = pl.DataFrame(
             {"item": list(result.items), "passed": [float(v) for v in result.items.values()]}
         )
         chart = (
-            alt.Chart(items)  # ty: ignore[unresolved-attribute]
+            alt.Chart(items)  # ty: ignore[missing-attribute]
             .mark_bar()
             .encode(
                 y=alt.Y("item:N", title=None),
@@ -515,7 +515,7 @@ def draw(*, result: PanelResult, path: Path) -> Path:
                     title="Written-list item holds (1) or fails (0)",
                 ),
             )
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
     figs.save_svg(
         chart=chart.properties(
             title=alt.TitleParams(

@@ -144,8 +144,8 @@ def use_stored_cams() -> Path:
     Only the path changes: `e00667_tables.setup()` would also write a combined file, and the script
     never calls it.
     """
-    import e00418_prep as prep418  # ty: ignore[unresolved-import]
-    import e00667_tables as t667  # ty: ignore[unresolved-import]
+    import e00418_prep as prep418  # ty: ignore[import-not-found]
+    import e00667_tables as t667  # ty: ignore[import-not-found]
 
     assert t667.CAMS_EXTENDED.exists(), t667.CAMS_EXTENDED
     prep418.CAMS_PATH = t667.CAMS_EXTENDED
@@ -177,7 +177,7 @@ def build_tables(*, month: str, swap: ModuleType) -> dict[str, dict[str, int]]:
     that the second seed of a fold reports the same counts as the first. The temporary file carries
     the process number.
     """
-    import e00437_features as f437  # ty: ignore[unresolved-import]
+    import e00437_features as f437  # ty: ignore[import-not-found]
 
     use_stored_cams()
     source_dir = swap.inp.ROOT_667 / "inputs" / "trailing437"
@@ -220,9 +220,9 @@ def link_stored(*, month: str, seed: int, swap: ModuleType) -> None:
 
 def run_step(*, month: str, seed: int, step: Step, device: str) -> int:
     """Run experiment 667's `table` or `fit` command on the patched inputs, in this process."""
-    import e00713_swap_c as swap  # ty: ignore[unresolved-import]
+    import e00713_swap_c as swap  # ty: ignore[import-not-found]
     import e00725_frozen as fz
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     torch.set_num_threads(1)
     fz.assert_frozen_checkout()
@@ -241,7 +241,7 @@ def run_step(*, month: str, seed: int, step: Step, device: str) -> int:
         "--seeds", str(seed),
     ]  # fmt: skip
     started = time.monotonic()
-    import e00667_cand as cand  # ty: ignore[unresolved-import]
+    import e00667_cand as cand  # ty: ignore[import-not-found]
 
     if step == "table":
         cand.e.k.build_month = cand.build_month_syn
@@ -264,7 +264,7 @@ def write_log(
     """Check the forecasts against the stored Candidate's and the stored state's reuse, then write
     the log (the arm's done marker).
     """
-    import e00713_score as sc713  # ty: ignore[unresolved-import]
+    import e00713_score as sc713  # ty: ignore[import-not-found]
     import e00725_frozen as fz
 
     work = root(month=month) / f"{TRAIL_TAG}_{month}" / "work"

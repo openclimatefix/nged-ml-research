@@ -19,7 +19,7 @@ from typing import Final
 import numpy as np
 import polars as pl
 from e00653_common import DAY
-from e00665_score import (  # ty: ignore[unresolved-import]
+from e00665_score import (  # ty: ignore[import-not-found]
     CELLS,
     boot_intervals,
     cell_stats,

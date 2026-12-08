@@ -20,8 +20,8 @@ import argparse
 from pathlib import Path
 from typing import Final
 
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00381_score as base_score  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00381_score as base_score  # ty: ignore[import-not-found]
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 

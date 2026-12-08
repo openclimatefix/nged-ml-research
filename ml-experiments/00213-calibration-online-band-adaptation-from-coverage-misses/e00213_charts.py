@@ -81,7 +81,7 @@ def figure_coverage(*, data: dict) -> alt.TopLevelMixin:
             rows.append({"arm": ARM_KEYS[arm], "period": label, "coverage": values["cold_q95"]})
     frame = pl.DataFrame(rows).unique(subset=["arm", "period"])
     points = (
-        alt.Chart()  # ty: ignore[unresolved-attribute]
+        alt.Chart()  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=120)
         .encode(
             y=alt.Y("arm:N", sort=list(ARM_COLOURS), title=None, axis=alt.Axis(labelLimit=200)),
@@ -98,8 +98,8 @@ def figure_coverage(*, data: dict) -> alt.TopLevelMixin:
         )
     )
     labels = points.mark_text(dy=-14, fontSize=11).encode(text=alt.Text("coverage:Q", format=".3f"))
-    pass_line = alt.Chart().mark_rule(strokeDash=[4, 3], color="#444444").encode(x=alt.datum(0.90))  # ty: ignore[unresolved-attribute]
-    nominal = alt.Chart().mark_rule(color="#444444").encode(x=alt.datum(0.95))  # ty: ignore[unresolved-attribute]
+    pass_line = alt.Chart().mark_rule(strokeDash=[4, 3], color="#444444").encode(x=alt.datum(0.90))  # ty: ignore[missing-attribute]
+    nominal = alt.Chart().mark_rule(color="#444444").encode(x=alt.datum(0.95))  # ty: ignore[missing-attribute]
     return (
         alt.layer(points, labels, pass_line, nominal)
         .properties(width=WIDTH / 3 - 110, height=170)
@@ -143,14 +143,14 @@ def figure_spells(*, data: dict) -> alt.TopLevelMixin:
             legend=alt.Legend(title=None, orient="bottom"),
         ),
     )
-    bars = base.mark_bar().encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_bar().encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "coverage:Q",
             scale=alt.Scale(domain=[0.75, 0.96]),
             title="share of cold-night readings at or under the q95",
         )
     )
-    text = base.mark_text(align="left", dx=3, fontSize=11).encode(  # ty: ignore[unresolved-attribute]
+    text = base.mark_text(align="left", dx=3, fontSize=11).encode(  # ty: ignore[missing-attribute]
         x="coverage:Q", text=alt.Text("coverage:Q", format=".3f")
     )
     return alt.layer(bars, text).properties(

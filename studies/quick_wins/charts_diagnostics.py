@@ -190,7 +190,7 @@ def _facet(*, data: pl.DataFrame, title: str) -> alt.FacetChart:
     chart = (
         alt.Chart(data)
         .mark_line(aria=False, point=True, strokeWidth=1.8)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "band:N",
                 sort=BAND_ORDER,
@@ -389,15 +389,15 @@ def figure_14(*, seeds: list[int]) -> Figure:
         ),
     )
     zero_rule = alt.Chart().mark_rule(color=MID_GREY, strokeDash=[3, 3], aria=False)
-    zero_rule = zero_rule.encode(y=alt.datum(0))  # ty: ignore[unresolved-attribute]
-    band = base.mark_rule(color=ocf.DATA_BLUE, strokeWidth=1.5, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    zero_rule = zero_rule.encode(y=alt.datum(0))  # ty: ignore[missing-attribute]
+    band = base.mark_rule(color=ocf.DATA_BLUE, strokeWidth=1.5, aria=False).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("lower_95:Q", title=None), y2="upper_95:Q"
     )
     line = base.mark_line(
         color=ocf.DATA_BLUE,
         aria=False,
         point=alt.OverlayMarkDef(size=45, color=ocf.DATA_BLUE, filled=True),
-    ).encode(  # ty: ignore[unresolved-attribute]
+    ).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("difference:Q", title=None)
     )
     panel = (

@@ -147,12 +147,12 @@ def scatter(*, rows: pl.DataFrame, correlation: dict[int, float]) -> alt.TopLeve
         dots = (
             alt.Chart(points.select("home_anomaly", "area_anomaly"))
             .mark_circle(size=6, opacity=0.35, color=t.ENSEMBLE_LINE, aria=False)
-            .encode(x=x, y=y)  # ty: ignore[unresolved-attribute]
+            .encode(x=x, y=y)  # ty: ignore[missing-attribute]
         )
         identity = (
             alt.Chart(pl.DataFrame({"home_anomaly": domain, "area_anomaly": domain}))
             .mark_line(color=t.BLACK_1, strokeDash=[4, 3], strokeWidth=1.5)
-            .encode(x=x, y=y)  # ty: ignore[unresolved-attribute]
+            .encode(x=x, y=y)  # ty: ignore[missing-attribute]
         )
         panels.append(
             alt.layer(dots, identity).properties(
@@ -262,7 +262,7 @@ def example_days(*, wide: pl.DataFrame, first: dt.date) -> alt.TopLevelMixin:
     chart = (
         alt.Chart(rows)
         .mark_line(strokeWidth=2, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "hour:Q",
                 title=None,

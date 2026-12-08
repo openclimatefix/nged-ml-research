@@ -12,14 +12,14 @@ import argparse
 import time
 from dataclasses import replace
 
-import e00110_arms as arms  # ty: ignore[unresolved-import]
-import e00110_common as common110  # ty: ignore[unresolved-import]
-import e00269_fit as f269  # ty: ignore[unresolved-import]
-import e00358_known_answer as known  # ty: ignore[unresolved-import]
+import e00110_arms as arms  # ty: ignore[import-not-found]
+import e00110_common as common110  # ty: ignore[import-not-found]
+import e00269_fit as f269  # ty: ignore[import-not-found]
+import e00358_known_answer as known  # ty: ignore[import-not-found]
 import e00474_common as common
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.dp_gam import prepare_fit
 from studies.dp_meter import fit_gam_through_meter
 

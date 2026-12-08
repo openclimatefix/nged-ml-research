@@ -16,10 +16,10 @@ outside it). Writes `scores/protocol_year/extra_*.csv`.
 
 from datetime import UTC, datetime, timedelta
 
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00668_compare_primaries as cp  # ty: ignore[unresolved-import]
-import e00668_score_lib as lib  # ty: ignore[unresolved-import]
-import e00677_score as sc  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00668_compare_primaries as cp  # ty: ignore[import-not-found]
+import e00668_score_lib as lib  # ty: ignore[import-not-found]
+import e00677_score as sc  # ty: ignore[import-not-found]
 import e00700_protocol as proto
 import numpy as np
 import polars as pl

@@ -59,7 +59,7 @@ def _one_panel(
     zero = (
         alt.Chart(pl.DataFrame({"x": [0.0]}))
         .mark_rule(color="#808080", strokeDash=[4, 3])
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     colour = alt.Color(
         "period:N",
@@ -71,7 +71,7 @@ def _one_panel(
     line = (
         alt.Chart(frame)
         .mark_rule(strokeWidth=2)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("label:N", sort=None, title=None, axis=alt.Axis(labelLimit=420)),
             x=alt.X(
                 "low:Q",
@@ -86,7 +86,7 @@ def _one_panel(
     point = (
         alt.Chart(frame)
         .mark_point(filled=True, size=50)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("label:N", sort=None),
             x=alt.X("point:Q", scale=alt.Scale(domain=[-3.5, 3.5])),
             color=colour,
@@ -188,7 +188,7 @@ def main() -> None:
     bars = (
         alt.Chart(spread)
         .mark_bar(color=ocf.DATA_BLUE)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("label:N", sort=None, title=None, axis=alt.Axis(labelLimit=420)),
             x=alt.X("points:Q", title="Points of effective capacity (scored year)"),
         )

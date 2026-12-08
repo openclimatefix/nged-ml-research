@@ -28,8 +28,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00405_prep as prep405  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00405_prep as prep405  # ty: ignore[import-not-found]
 import e00417_inputs as inputs
 import numpy as np
 import polars as pl

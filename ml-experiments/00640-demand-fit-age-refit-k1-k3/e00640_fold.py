@@ -78,7 +78,7 @@ def install(e, *, folds: list[str]) -> None:
     assert folds and all(is_fold(f) for f in folds), folds
     if TRAIN_ONLY:
         assert len(folds) == 1, "the training phase runs one cutoff per process"
-    import e00559_extra as extra  # ty: ignore[unresolved-import]
+    import e00559_extra as extra  # ty: ignore[import-not-found]
 
     c, k, prep = e.c, e.k, e.prep
     cutoff_set = {cutoff_of(fold=f) for f in folds}

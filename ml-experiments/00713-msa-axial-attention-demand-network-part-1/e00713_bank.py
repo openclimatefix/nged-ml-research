@@ -37,7 +37,7 @@ import e00713_model as mdl
 import e00713_predict as pred
 import e00713_train as tr
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 torch.set_num_threads(1)
@@ -56,7 +56,7 @@ def load_model(
 
 def swapped_source(*, pipe: inp.Pipeline, data: inp.FoldData, keep_b1: bool, device: str):  # noqa: ANN201
     """Return the fold's source with the history weather columns taken from the ensemble table."""
-    import e00560_data as d560  # ty: ignore[unresolved-import]
+    import e00560_data as d560  # ty: ignore[import-not-found]
 
     e = pipe.e
     cols, _origin = d560.raw_table(source="ft", cache=e.W560 / "expected")
@@ -91,8 +91,8 @@ def cmd_swap(*, variant: str, arm: str, month: str, seed: int, device: str) -> N
         source=data.source, cutoff_idx=data.cutoff_idx, clean=data.clean, target_mean=data.target_mean,
         target_std=data.target_std, month=month, placebo_pool=tr.block_pool(clean=data.clean),
     )  # fmt: skip
-    import e00422_prep as prep422  # ty: ignore[unresolved-import]
-    import e00578_common as k578  # ty: ignore[unresolved-import]
+    import e00422_prep as prep422  # ty: ignore[import-not-found]
+    import e00578_common as k578  # ty: ignore[import-not-found]
 
     ids = k578.sites().sort("primary")["time_series_id"].to_numpy()
     frame = pred.forecast_frame(
@@ -150,7 +150,7 @@ def filled_days(*, source: Any, primary: int, days: np.ndarray) -> np.ndarray:
 
 def cmd_shifts(*, arm: str, month: str, seed: int, device: str) -> None:
     """Write the follow share of each of experiment 581's 12 injected passes for one fitted network."""
-    import e00581_bank as bank  # ty: ignore[unresolved-import]
+    import e00581_bank as bank  # ty: ignore[import-not-found]
 
     data_dir = ML_EXPERIMENTS_DATA_DIR
     path = arms.root(data_dir=data_dir) / "work" / "bank581" / arm / f"{month}_s{seed}.json"

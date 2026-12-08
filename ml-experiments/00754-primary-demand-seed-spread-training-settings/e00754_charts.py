@@ -118,20 +118,20 @@ def intervals_panel(*, primary: pl.DataFrame, statistic: str, group: str) -> cha
         "d": "d: change in mean single-seed CRPS, points of capacity",
         "D": "D20: change in CRPS of the 20-seed served forecast, points of capacity",
     }[statistic]
-    rules = base.mark_rule(aria=False, strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    rules = base.mark_rule(aria=False, strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         x=alt.X("low:Q", title=title, scale=alt.Scale(zero=False)),
         x2="high:Q",
         y=y,
         yOffset=offset,
         color=colour,
     )
-    dots = base.mark_point(aria=False, filled=True, size=50).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(aria=False, filled=True, size=50).encode(  # ty: ignore[missing-attribute]
         x="value:Q", y=y, yOffset=offset, color=colour
     )
     zero = (
         alt.Chart(pl.DataFrame({"x": [reference]}))
         .mark_rule(aria=False, strokeDash=[4, 3], color=ocf.BLACK_1)
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     return alt.layer(rules, dots, zero).properties(
         width=WIDTH_PX - 40,
@@ -146,7 +146,7 @@ def strip_panel(*, scores: pl.DataFrame, group: str) -> charts.Panel:
     return (
         alt.Chart(frame, title=paths.GROUP_TITLES[group])
         .mark_point(aria=False, filled=True, opacity=0.6, size=22)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "crps:Q", title="Single-seed CRPS (points of capacity)", scale=alt.Scale(zero=False)
             ),
@@ -224,7 +224,7 @@ def band_layers(
     wide = (
         alt.Chart(frame)
         .mark_area(aria=False, opacity=0.35, color=light)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=x,
             y=alt.Y("q05:Q", title="Share of capacity (%)", scale=alt.Scale(zero=False)),
             y2="q95:Q",
@@ -233,15 +233,15 @@ def band_layers(
     narrow = (
         alt.Chart(frame)
         .mark_area(aria=False, opacity=0.6, color=light)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=x, y="q25:Q", y2="q75:Q"
         )
     )
     median = (
-        alt.Chart(frame).mark_line(aria=False, strokeWidth=1.6, color=colour).encode(x=x, y="q50:Q")  # ty: ignore[unresolved-attribute]
-    )  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame).mark_line(aria=False, strokeWidth=1.6, color=colour).encode(x=x, y="q50:Q")  # ty: ignore[missing-attribute]
+    )  # ty: ignore[missing-attribute]
     truth = (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_line(aria=False, strokeWidth=1.2, color=ocf.BLACK_1)
         .encode(x=x, y="y:Q")
     )
@@ -302,7 +302,7 @@ def loss_panel(*, arm: str, stage: str, seeds: list[int], refit: str) -> charts.
     lines = (
         alt.Chart(pl.DataFrame(curves))
         .mark_line(aria=False, strokeWidth=1.3, opacity=0.8)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("epoch:Q", title="Epoch", axis=alt.Axis(format="d", tickMinStep=1)),
             y=alt.Y("loss:Q", title="Loss (nats)", scale=alt.Scale(zero=False)),
             color=colour,
@@ -310,7 +310,7 @@ def loss_panel(*, arm: str, stage: str, seeds: list[int], refit: str) -> charts.
         )
     )
     points = (
-        alt.Chart(pl.DataFrame(marks))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(marks))  # ty: ignore[missing-attribute]
         .mark_point(aria=False, filled=True, size=40, color=ocf.BRAND_ORANGE)
         .encode(x="epoch:Q", y="loss:Q")
     )
@@ -329,7 +329,7 @@ def spread_panel(*, group: str) -> charts.Panel:
     return (
         alt.Chart(pl.DataFrame(rows), title=paths.GROUP_TITLES[group])
         .mark_bar(aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("refit:N", title="Refit", axis=alt.Axis(labelAngle=0)),
             xOffset=alt.XOffset("arm:N", sort=["C", "PF"]),
             y=alt.Y("sd:Q", title="Seed SD of CRPS (points)"),
@@ -356,12 +356,12 @@ def slice_panel(*, slices: pl.DataFrame, group: str, column: str, title: str) ->
     zero = (
         alt.Chart(pl.DataFrame({"x": [0.0]}))
         .mark_rule(aria=False, color="#333333", strokeDash=[4, 3])
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     dots = (
         alt.Chart(frame)
         .mark_point(aria=False, filled=True, size=90, opacity=1)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "d:Q", title="Change in CRPS against arm C (points of capacity; negative is better)"
             ),
@@ -400,12 +400,12 @@ def step_panel(*, per_arm: pl.DataFrame, group: str, regime: str) -> charts.Pane
     rule = (
         alt.Chart(pl.DataFrame({"x": [float(observed["value"][0])]}))
         .mark_rule(aria=False, color="#333333", strokeDash=[4, 3])
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     dots = (
         alt.Chart(pl.DataFrame(rows))
         .mark_point(aria=False, filled=True, size=90, opacity=1)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("excess:Q", title="Step excess of q50 at window edges (points of capacity)"),
             y=alt.Y("kind:N", title=None),
             yOffset=alt.YOffset("arm:N"),
@@ -440,7 +440,7 @@ def seeds_panel(*, per_arm: pl.DataFrame, group: str) -> charts.Panel:
     return (
         alt.Chart(pl.DataFrame(rows), title=paths.GROUP_TITLES[group])
         .mark_line(aria=False, point=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "seeds:Q",
                 title="Seeds averaged",
@@ -477,7 +477,7 @@ def example_figures(*, out_dir: Path, arms: list[str]) -> None:
             fan = alt.layer(
                 alt.Chart(seeds_frame)
                 .mark_line(aria=False, strokeWidth=0.8, opacity=0.5, color=ARM_COLOURS[arm])
-                .encode(  # ty: ignore[unresolved-attribute]
+                .encode(  # ty: ignore[missing-attribute]
                     x=alt.X(
                         "hours:Q",
                         title="Hours after the forecast origin",
@@ -488,7 +488,7 @@ def example_figures(*, out_dir: Path, arms: list[str]) -> None:
                 ),
                 alt.Chart(pl.DataFrame({"hours": data["hours"][day], "y": data["y"][day]}))
                 .mark_line(aria=False, color=ocf.BLACK_1)
-                .encode(x="hours:Q", y="y:Q"),  # ty: ignore[unresolved-attribute]
+                .encode(x="hours:Q", y="y:Q"),  # ty: ignore[missing-attribute]
             ).properties(
                 width=WIDTH_PX,
                 height=FAN_HEIGHT_PX,

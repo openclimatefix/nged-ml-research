@@ -24,8 +24,8 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00668_score_lib as lib  # ty: ignore[unresolved-import]
-import e00668_slices_primaries as s668  # ty: ignore[unresolved-import]
+import e00668_score_lib as lib  # ty: ignore[import-not-found]
+import e00668_slices_primaries as s668  # ty: ignore[import-not-found]
 import e00704_score as sc
 import numpy as np
 import plotting.ocf_theme as ocf
@@ -106,7 +106,7 @@ def crps_by_band(*, scores: pl.DataFrame, spec: sc.Spec, out: Path) -> None:
     chart = (
         alt.Chart(data)
         .mark_line(point=True, strokeWidth=2)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "scope:N", sort=list(lib.LEAD_BANDS), title="Lead time", axis=alt.Axis(labelAngle=0)
             ),
@@ -172,18 +172,18 @@ def contrasts_by_band(*, contrasts: pl.DataFrame, spec: sc.Spec, out: Path) -> N
         zero = (
             alt.Chart(pl.DataFrame({"x": [0.0]}))
             .mark_rule(color="#000000", strokeDash=[4, 3])
-            .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x="x:Q")  # ty: ignore[missing-attribute]
         )
         panel = (
             zero
-            + base.mark_rule(strokeWidth=3).encode(  # ty: ignore[unresolved-attribute]
+            + base.mark_rule(strokeWidth=3).encode(  # ty: ignore[missing-attribute]
                 x=alt.X(
                     "lo:Q",
                     title=f"{title}: first arm minus second (points of capacity; below 0 is better for the first arm)",
                 ),
                 x2="hi:Q",
             )
-            + base.mark_point(filled=True, size=50, opacity=1).encode(x="point:Q")  # ty: ignore[unresolved-attribute]
+            + base.mark_point(filled=True, size=50, opacity=1).encode(x="point:Q")  # ty: ignore[missing-attribute]
         ).properties(
             width=WIDTH - 110,
             height=190,
@@ -326,12 +326,12 @@ def forecast_panel(
         band = (
             alt.Chart(part)
             .mark_area(opacity=0.3, color=COLOURS[arm])
-            .encode(x=x, y=alt.Y("q05:Q", title="Power (MW or MVA)"), y2="q95:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x=x, y=alt.Y("q05:Q", title="Power (MW or MVA)"), y2="q95:Q")  # ty: ignore[missing-attribute]
         )
         median = (
-            alt.Chart(part).mark_line(color=COLOURS[arm], strokeWidth=1.6).encode(x=x, y="q50:Q")  # ty: ignore[unresolved-attribute]
+            alt.Chart(part).mark_line(color=COLOURS[arm], strokeWidth=1.6).encode(x=x, y="q50:Q")  # ty: ignore[missing-attribute]
         )
-        obs = alt.Chart(truth).mark_line(color="#000000", strokeWidth=1.2).encode(x=x, y="power:Q")  # ty: ignore[unresolved-attribute]
+        obs = alt.Chart(truth).mark_line(color="#000000", strokeWidth=1.2).encode(x=x, y="power:Q")  # ty: ignore[missing-attribute]
         panels.append(
             (band + median + obs).properties(
                 width=WIDTH - 90,
@@ -459,17 +459,17 @@ def event_figure(
     shade = (
         alt.Chart(pl.DataFrame({"a": [max(start, lo)], "b": [min(end, hi)]}))
         .mark_rect(color="#D9D9D9", opacity=0.6)
-        .encode(x="a:T", x2="b:T")  # ty: ignore[unresolved-attribute]
+        .encode(x="a:T", x2="b:T")  # ty: ignore[missing-attribute]
     )
     ends = (
         alt.Chart(pl.DataFrame({"t": [start, end]}))
         .mark_rule(color="#555555", strokeDash=[4, 3])
-        .encode(x="t:T")  # ty: ignore[unresolved-attribute]
+        .encode(x="t:T")  # ty: ignore[missing-attribute]
     )
     lines = (
         alt.Chart(data)
         .mark_line(strokeWidth=1.2)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("valid_time:T", title=None, axis=alt.Axis(format="%d %b %Y")),
             y=alt.Y("value:Q", title="Power (MW or MVA)", scale=alt.Scale(zero=False)),
             color=alt.Color(

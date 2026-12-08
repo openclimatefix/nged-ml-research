@@ -342,7 +342,7 @@ def _context() -> tuple[
             site: ara_array(labels={"oracle": oracle[site], "xl": xl[site]}) for site in oracle
         }
         _CACHE["rows"] = {}
-    return _CACHE["series"], _CACHE["arrays"], _CACHE["ara"]  # ty: ignore[invalid-return-type]
+    return _CACHE["series"], _CACHE["arrays"], _CACHE["ara"]  # ty: ignore[invalid-explicit-return]
 
 
 def _training_rows_cached(

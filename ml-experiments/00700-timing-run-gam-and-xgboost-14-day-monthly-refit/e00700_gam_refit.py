@@ -18,10 +18,10 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 
-import e00377_common as common  # ty: ignore[unresolved-import]
-import e00377_tall as tall  # ty: ignore[unresolved-import]
+import e00377_common as common  # ty: ignore[import-not-found]
+import e00377_tall as tall  # ty: ignore[import-not-found]
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 CUT = datetime(2026, 1, 1, tzinfo=UTC)
 OUT = Path(os.environ["DATA_PATH_INTERNAL"]).resolve().parent / "timing"

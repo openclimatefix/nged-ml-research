@@ -495,7 +495,7 @@ def test_run_fits_dry_run_lists_phases_and_stays_under_the_stop_line() -> None:
 
 
 def test_scorer_refuses_valid_times_on_or_after_the_sealed_block() -> None:
-    import e00740_common as k740  # ty: ignore[unresolved-import]
+    import e00740_common as k740  # ty: ignore[import-not-found]
     import e00763_score as score
 
     ok = pl.Series("valid_time", [datetime(2026, 6, 30, 23, 30, tzinfo=UTC)]).cast(
@@ -526,7 +526,7 @@ def synthetic_forecast(
 
 
 def common_levels() -> tuple[float, ...]:
-    import e00753_common as k753  # ty: ignore[unresolved-import]
+    import e00753_common as k753  # ty: ignore[import-not-found]
 
     return tuple(k753.DELIVERY_LEVELS)
 
@@ -814,7 +814,7 @@ def test_the_optimiser_group_check_rejects_a_frozen_encoder_parameter(
     torch_modules: dict[str, Any],
 ) -> None:
     import e00763_fit as fit
-    from e00740_common import IsolationError  # ty: ignore[unresolved-import]
+    from e00740_common import IsolationError  # ty: ignore[import-not-found]
 
     torch = torch_modules["torch"]
     _, child = build_pair(mods=torch_modules)
@@ -837,7 +837,7 @@ def test_the_optimiser_group_record_catches_a_misplaced_vector(
     torch_modules: dict[str, Any],
 ) -> None:
     import e00763_fit as fit
-    from e00740_common import IsolationError  # ty: ignore[unresolved-import]
+    from e00740_common import IsolationError  # ty: ignore[import-not-found]
 
     torch = torch_modules["torch"]
     _, child = build_pair(mods=torch_modules)
@@ -964,7 +964,7 @@ def test_blocks_json_has_string_keys_and_the_writer_runs() -> None:
 
 def test_twcrps_clips_below_the_threshold_for_the_upper_tail_and_above_for_the_lower() -> None:
     import e00763_score as score
-    from e00753_score import crps_of  # ty: ignore[unresolved-import]
+    from e00753_score import crps_of  # ty: ignore[import-not-found]
 
     rng = np.random.default_rng(3)
     y = rng.uniform(0.2, 0.9, 50)
@@ -1038,7 +1038,7 @@ def write_headline(*, path: Path, crps: float, rows: int, by_month: dict[str, fl
 
 
 def test_the_control_must_equal_experiment_751s_headline(scratch: Path) -> None:
-    import e00740_common as k740  # ty: ignore[unresolved-import]
+    import e00740_common as k740  # ty: ignore[import-not-found]
     import e00763_score as score
 
     months = ("2026-03", "2026-04")
@@ -1073,7 +1073,7 @@ def test_the_control_must_equal_experiment_751s_headline(scratch: Path) -> None:
 def test_a_required_model_that_is_missing_raises(
     scratch: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import e00740_common as k740  # ty: ignore[unresolved-import]
+    import e00740_common as k740  # ty: ignore[import-not-found]
     import e00763_score as score
 
     monkeypatch.setattr(common, "model_dir", lambda *, model: scratch / model.replace("-", "_"))
@@ -1158,7 +1158,7 @@ def test_weights_log_stops_when_any_one_vector_is_below_1e_6(
     import argparse
 
     import e00763_fit as fit
-    from e00751_common import GateFailedError  # ty: ignore[unresolved-import]
+    from e00751_common import GateFailedError  # ty: ignore[import-not-found]
 
     monkeypatch.setenv(common.ROOT_ENV, str(scratch))
     path = common.work_dir(arm="Ca") / "step2" / common.TAG / "2026-03_s0.pt"
@@ -1290,7 +1290,7 @@ def test_the_solar_columns_are_where_experiment_753_reads_them(
 ) -> None:
     net = torch_modules["net"]
     assert (net.SW_COL, net.SW_STD_COL, net.COS_ZENITH_COL) == (0, 7, 14)
-    import e00397_prep as prep  # ty: ignore[unresolved-import]
+    import e00397_prep as prep  # ty: ignore[import-not-found]
 
     names, standardise, _ = prep.feature_names(scheme="summary")
     assert names[0] == "mean_shortwave" and standardise[0]
@@ -1683,7 +1683,7 @@ def test_the_phase_b_known_answer_gate_refuses_until_arm_rl_exists(
 ) -> None:
     import argparse
 
-    import e00751_common as k751  # ty: ignore[unresolved-import]
+    import e00751_common as k751  # ty: ignore[import-not-found]
     import e00763_ext760 as ext
     import e00763_fit as fit
 
@@ -1705,7 +1705,7 @@ def test_the_phase_b_known_answer_gate_compares_each_gate_arm_with_arm_rl(
 ) -> None:
     import argparse
 
-    import e00740_common as k740  # ty: ignore[unresolved-import]
+    import e00740_common as k740  # ty: ignore[import-not-found]
     import e00763_fit as fit
 
     monkeypatch.setenv(common.ROOT_ENV, str(scratch))
@@ -1746,7 +1746,7 @@ def test_the_phase_b_known_answer_gate_compares_each_gate_arm_with_arm_rl(
 def test_no_sealed_fold_is_scored_by_the_development_scorer(
     scratch: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import e00740_common as k740  # ty: ignore[unresolved-import]
+    import e00740_common as k740  # ty: ignore[import-not-found]
     import e00763_score as score
 
     monkeypatch.setenv(common.ROOT_ENV, str(scratch))
@@ -2019,7 +2019,7 @@ def test_the_lead_stratum_is_the_12_to_36_hour_band() -> None:
 def test_phase_b_scores_five_models_and_reads_experiment_760s_baselines(
     scratch: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import e00740_common as k740  # ty: ignore[unresolved-import]
+    import e00740_common as k740  # ty: ignore[import-not-found]
     import e00763_score as score
 
     monkeypatch.setattr(common, "model_dir", lambda *, model: scratch / model.replace("-", "_"))
@@ -2173,7 +2173,7 @@ def test_state_norms_of_a_solar_network_are_the_output_layer(
 def test_the_optimiser_group_check_covers_the_solar_branch(
     torch_modules: dict[str, Any],
 ) -> None:
-    import e00740_common as k740  # ty: ignore[unresolved-import]
+    import e00740_common as k740  # ty: ignore[import-not-found]
     import e00763_fit as fit
 
     net = torch_modules["net"]
@@ -2307,7 +2307,7 @@ def test_phase_b_prepare_hashes_the_760_stage_1_files_and_compares_with_750(
 ) -> None:
     import argparse
 
-    import e00751_common as k751  # ty: ignore[unresolved-import]
+    import e00751_common as k751  # ty: ignore[import-not-found]
     import e00763_ext760 as ext
     import e00763_fit as fit
 
@@ -2434,7 +2434,7 @@ def test_the_linked_stage_1_files_are_checked_against_the_prepare_manifest(
 ) -> None:
     import argparse
 
-    import e00740_common as k740  # ty: ignore[unresolved-import]
+    import e00740_common as k740  # ty: ignore[import-not-found]
     import e00763_fit as fit
 
     monkeypatch.setenv(common.ROOT_ENV, str(scratch))
@@ -2514,7 +2514,7 @@ def test_the_prune_deletes_only_what_no_later_step_reads(scratch: Path) -> None:
 def test_the_phase_b_control_is_compared_with_experiment_760_scores_when_they_exist(
     scratch: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    import e00740_common as k740  # ty: ignore[unresolved-import]
+    import e00740_common as k740  # ty: ignore[import-not-found]
     import e00763_score as score
 
     monkeypatch.setattr(common, "E760_DATA", scratch)

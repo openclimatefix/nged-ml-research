@@ -36,7 +36,7 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 from typing import Final
 
-import e00706_common as c  # ty: ignore[unresolved-import]
+import e00706_common as c  # ty: ignore[import-not-found]
 import numpy as np
 from studies.experiment_store import write_predictions
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

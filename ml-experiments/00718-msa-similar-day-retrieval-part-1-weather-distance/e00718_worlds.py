@@ -22,14 +22,14 @@ the list.
 from dataclasses import dataclass
 from typing import Final
 
-import e00713_known_answer as kn  # ty: ignore[unresolved-import]
-import e00713_layout as lay713  # ty: ignore[unresolved-import]
-import e00713_model as mdl  # ty: ignore[unresolved-import]
-import e00713_train as tr  # ty: ignore[unresolved-import]
+import e00713_known_answer as kn  # ty: ignore[import-not-found]
+import e00713_layout as lay713  # ty: ignore[import-not-found]
+import e00713_model as mdl  # ty: ignore[import-not-found]
+import e00713_train as tr  # ty: ignore[import-not-found]
 import e00718_retrieval as ret
 import e00718_tables as tab
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 PRIMARIES: Final = kn.PRIMARIES
 N_REGIMES: Final = 32
@@ -53,7 +53,7 @@ SEED: Final = 0
 
 def datetime_names_match_prep() -> bool:
     """Return whether the 21 names above are the names of columns 14 to 34 of experiment 397's summary scheme."""
-    import e00422_prep as prep422  # ty: ignore[unresolved-import]
+    import e00422_prep as prep422  # ty: ignore[import-not-found]
 
     names, _, _ = prep422.feature_names(age_inputs=False)
     return tuple(names[14:35]) == DATETIME_NAMES
@@ -144,7 +144,7 @@ def era_of(*, n_grid: int, boundary: int) -> np.ndarray:
 
 def build_ws(
     *, template: tr.bt.Source, cutoff: int, seed: int = SEED, last_era_days: int = LAST_ERA_DAYS
-) -> WorldArrays:  # ty: ignore[unresolved-attribute]
+) -> WorldArrays:  # ty: ignore[missing-attribute]
     """Return world WS: `y = 0.5 + c[p, era, regime] + noise`, with the last era starting 400 days before `cutoff`."""
     n_grid = template.n_grid
     n_blocks = int(block_of(t=np.array([n_grid - 1]))[0]) + 1
@@ -174,7 +174,7 @@ def build_wn(
     half_hour: np.ndarray,
     cutoff: int,
     seed: int = SEED,
-) -> WorldArrays:  # ty: ignore[unresolved-attribute]
+) -> WorldArrays:  # ty: ignore[missing-attribute]
     """Return world WN: experiment 713's `W0`, the same regimes in the weather columns, `c = 0`, and
     a block level `e` (sd 0.05) that nothing at the origin reveals.
     """  # noqa: D205
@@ -199,11 +199,11 @@ def build_wn(
 
 def to_world(
     *, arrays: WorldArrays, template: tr.bt.Source, device: str | torch.device
-) -> tuple[tr.World, np.ndarray, np.ndarray]:  # ty: ignore[unresolved-attribute]
+) -> tuple[tr.World, np.ndarray, np.ndarray]:  # ty: ignore[missing-attribute]
     """Return the training `World` of a world: its targets end at the last era's start for WS (the
     era is never a training target), and at the cutoff for WN.
     """  # noqa: D205
-    shell = tr.bt.Source(  # ty: ignore[unresolved-attribute]
+    shell = tr.bt.Source(  # ty: ignore[missing-attribute]
         power_z=template.power_z, dense_weather=arrays.weather.to(device), dense_datetime=arrays.datetime.to(device),
         day_type=template.day_type, ens=None,
     )  # fmt: skip
@@ -310,7 +310,7 @@ def world_tables(
     arrays: WorldArrays,
     days: np.ndarray,
     device: str | torch.device = "cpu",
-) -> ret.RowTable:  # ty: ignore[unresolved-attribute]
+) -> ret.RowTable:  # ty: ignore[missing-attribute]
     """Return the stage 1 (`era5`) row table of `arm` in a world: the pool reads the world's regimes
     and `y` as the finite flags.
     """  # noqa: D205
@@ -321,7 +321,7 @@ def world_tables(
         dense_datetime=arrays.datetime.to(device),
         day_type=template.day_type,
         ens=None,
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     pool = tab.pool_arrays_from_source(source=src, with_calendar=False)
     return ret.build_table(
         arm=arm, arrays=pool, primaries=np.array(PRIMARIES), days=days, target_provider=tab.era5_provider(arrays=pool),

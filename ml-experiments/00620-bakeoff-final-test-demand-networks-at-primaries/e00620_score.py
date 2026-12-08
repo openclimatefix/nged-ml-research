@@ -26,10 +26,10 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
-import e00582_arms as a  # ty: ignore[unresolved-import]
-import e00583_common as c  # ty: ignore[unresolved-import]
-import e00601_common as k601  # ty: ignore[unresolved-import]
-import e00620_extend as ext  # ty: ignore[unresolved-import]
+import e00582_arms as a  # ty: ignore[import-not-found]
+import e00583_common as c  # ty: ignore[import-not-found]
+import e00601_common as k601  # ty: ignore[import-not-found]
+import e00620_extend as ext  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

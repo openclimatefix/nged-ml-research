@@ -64,7 +64,7 @@ def _rule(*, value: float, colour: str, dash: bool = False) -> alt.Chart:
     return (
         alt.Chart(pl.DataFrame({"x": [value]}))
         .mark_rule(color=colour, strokeDash=[4, 3] if dash else [])
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
 
 
@@ -74,7 +74,7 @@ def _forest(
     base = alt.Chart(data).encode(
         y=alt.Y("label:N", sort=order, title=None, axis=alt.Axis(labelLimit=380))
     )
-    points = base.mark_point(filled=True, size=60, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=60, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "difference:Q",
             title=(
@@ -82,7 +82,7 @@ def _forest(
             ),
         )
     )
-    bars = base.mark_rule(color=ocf.DATA_BLUE).encode(x="lower:Q", x2="upper:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(color=ocf.DATA_BLUE).encode(x="lower:Q", x2="upper:Q")  # ty: ignore[missing-attribute]
     return alt.layer(_rule(value=0.0, colour="#999999"), *extra, bars, points).properties(
         width=PLOT_WIDTH, height=150, title=title
     )
@@ -161,7 +161,7 @@ def figure_3(*, folder: Path) -> alt.TopLevelMixin:
     return (
         alt.Chart(data)
         .mark_point(filled=True, size=70)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("label:N", sort=list(ARM_LABELS.values()), title=None),
             x=alt.X(
                 "qs:Q",
@@ -220,7 +220,7 @@ def figure_4(*, folder: Path) -> alt.TopLevelMixin:
     return (
         alt.Chart(data)
         .mark_line(point=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("year:O", title="Calendar year (2026 is January to June)"),
             y=alt.Y("share:Q", title="Share of half-hours inside an ARA (%)"),
             color=alt.Color("source:N", legend=alt.Legend(orient="top", title=None)),
@@ -255,7 +255,7 @@ def figure_5(*, folder: Path) -> alt.TopLevelMixin:
     points = (
         alt.Chart(data)
         .mark_point(filled=True, size=70)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("label:N", sort=list(ARM_LABELS.values()), title=None),
             x=alt.X("rate:Q", title="Share of half-hours (nominal 0.05)"),
             color=alt.Color("tail:N", legend=alt.Legend(orient="top", title=None)),

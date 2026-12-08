@@ -19,8 +19,8 @@ import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-import e00614_final_runner as runner  # ty: ignore[unresolved-import]
-import e00620_gate as gate  # ty: ignore[unresolved-import]
+import e00614_final_runner as runner  # ty: ignore[import-not-found]
+import e00620_gate as gate  # ty: ignore[import-not-found]
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 

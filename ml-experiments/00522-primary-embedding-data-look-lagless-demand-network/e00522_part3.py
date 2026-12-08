@@ -23,15 +23,15 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Final
 
-import e00087_common as c87  # ty: ignore[unresolved-import]
-import e00397_models as base  # ty: ignore[unresolved-import]
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00422_prep as prep422  # ty: ignore[unresolved-import]
-import e00428_data as data428  # ty: ignore[unresolved-import]
-import e00510_common as c510  # ty: ignore[unresolved-import]
-import e00522_common as common  # ty: ignore[unresolved-import]
+import e00087_common as c87  # ty: ignore[import-not-found]
+import e00397_models as base  # ty: ignore[import-not-found]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00422_prep as prep422  # ty: ignore[import-not-found]
+import e00428_data as data428  # ty: ignore[import-not-found]
+import e00510_common as c510  # ty: ignore[import-not-found]
+import e00522_common as common  # ty: ignore[import-not-found]
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 MONTH: Final[str] = "2026-01"
 DRAWS: Final[int] = 20
@@ -61,7 +61,7 @@ def derangement(*, rng: np.random.Generator) -> np.ndarray:
 
 def embedding_module(*, model: torch.nn.Module) -> torch.nn.Embedding:
     """Return the embedding layer of a `PlainMdn`."""
-    layer = model.embedding  # ty: ignore[unresolved-attribute]
+    layer = model.embedding  # ty: ignore[missing-attribute]
     assert isinstance(layer, torch.nn.Embedding)
     return layer
 

@@ -14,7 +14,7 @@ from typing import Final
 import matplotlib as mpl
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 mpl.use("Agg")

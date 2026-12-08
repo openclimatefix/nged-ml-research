@@ -21,10 +21,10 @@ import argparse
 import multiprocessing as mp
 import time
 
-import e00650_common as c650  # ty: ignore[unresolved-import]
-import e00650_fit as f650  # ty: ignore[unresolved-import]
-import e00652_common as c652  # ty: ignore[unresolved-import]
-import e00652_fit as f652  # ty: ignore[unresolved-import]
+import e00650_common as c650  # ty: ignore[import-not-found]
+import e00650_fit as f650  # ty: ignore[import-not-found]
+import e00652_common as c652  # ty: ignore[import-not-found]
+import e00652_fit as f652  # ty: ignore[import-not-found]
 import e00687_features as feats
 import e00687_separability as sep
 import e00687_tables as t
@@ -114,12 +114,12 @@ def sources(*, month: str, arm: str) -> dict:
 
 
 def fit_one(job: tuple[str, str, int]) -> str:
-    import e00647_fit as f647  # ty: ignore[unresolved-import]
-    import e00647_head as h  # ty: ignore[unresolved-import]
-    import e00647_head as h647  # ty: ignore[unresolved-import]
-    import e00652_head as h652  # ty: ignore[unresolved-import]
-    import torch  # ty: ignore[unresolved-import]
-    from torch import nn  # ty: ignore[unresolved-import]
+    import e00647_fit as f647  # ty: ignore[import-not-found]
+    import e00647_head as h  # ty: ignore[import-not-found]
+    import e00647_head as h647  # ty: ignore[import-not-found]
+    import e00652_head as h652  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[import-not-found]
+    from torch import nn  # ty: ignore[import-not-found]
 
     torch.set_num_threads(1)
     arm_name, month, seed = job

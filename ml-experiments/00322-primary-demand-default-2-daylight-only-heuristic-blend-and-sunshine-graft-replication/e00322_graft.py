@@ -17,9 +17,9 @@ selection is applied to the scored year (experiment 316's stored frame) as a bri
 
 from typing import Final
 
-import e00305_analyse as an  # ty: ignore[unresolved-import]
-import e00316_common as c316  # ty: ignore[unresolved-import]
-import e00316_stage1 as s316  # ty: ignore[unresolved-import]
+import e00305_analyse as an  # ty: ignore[import-not-found]
+import e00316_common as c316  # ty: ignore[import-not-found]
+import e00316_stage1 as s316  # ty: ignore[import-not-found]
 import e00322_common as common
 import numpy as np
 import polars as pl

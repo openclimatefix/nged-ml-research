@@ -45,7 +45,7 @@ def static_checks() -> dict:
     tree = ast.parse(Path(f.__file__).read_text())
     imports = sorted(
         {
-            (node.module or "") if isinstance(node, ast.ImportFrom) else a.name  # ty: ignore[unresolved-attribute]
+            (node.module or "") if isinstance(node, ast.ImportFrom) else a.name  # ty: ignore[missing-attribute]
             for node in ast.walk(tree)
             if isinstance(node, (ast.Import, ast.ImportFrom))
             for a in (node.names if isinstance(node, ast.Import) else [node])

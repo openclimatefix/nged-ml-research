@@ -31,14 +31,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00377_score as s377  # ty: ignore[unresolved-import]
-import e00381_score as s381  # ty: ignore[unresolved-import]
-import e00397_score as s397  # ty: ignore[unresolved-import]
-import e00407_score as s407  # ty: ignore[unresolved-import]
-import e00425_fit as fit  # ty: ignore[unresolved-import]
-import e00425_prep as prep  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00377_score as s377  # ty: ignore[import-not-found]
+import e00381_score as s381  # ty: ignore[import-not-found]
+import e00397_score as s397  # ty: ignore[import-not-found]
+import e00407_score as s407  # ty: ignore[import-not-found]
+import e00425_fit as fit  # ty: ignore[import-not-found]
+import e00425_prep as prep  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.eval_protocol import metrics

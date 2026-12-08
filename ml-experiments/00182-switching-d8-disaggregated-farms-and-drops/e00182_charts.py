@@ -27,7 +27,7 @@ def main() -> None:  # noqa: D103
     rnd = pl.read_parquet(DATA_DIR / "random_counts.parquet")
     obs = pl.read_parquet(DATA_DIR / "drops_vs_farms.parquet")["any_anomaly"].sum()
     fig2 = (
-        alt.Chart(rnd.group_by("anomaly_count").len())  # ty: ignore[unresolved-attribute]
+        alt.Chart(rnd.group_by("anomaly_count").len())  # ty: ignore[missing-attribute]
         .mark_bar(color=ocf.DATA_BLUE_LIGHT)
         .encode(
             x=alt.X(
@@ -39,7 +39,7 @@ def main() -> None:  # noqa: D103
         )
     ) + alt.Chart(pl.DataFrame({"x": [int(obs)]})).mark_rule(
         color=ocf.BRAND_ORANGE, strokeWidth=3
-    ).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    ).encode(x="x:Q")  # ty: ignore[missing-attribute]
     guard.save_chart(
         chart=fig2.properties(
             width=WIDTH,
@@ -53,10 +53,10 @@ def main() -> None:  # noqa: D103
     base = alt.Chart(prof).encode(
         x=alt.X("hour:Q", title="Local hour of day", scale=alt.Scale(domain=[0, 23]))
     )
-    depth = base.mark_line(color=ocf.BRAND_ORANGE, strokeWidth=3).encode(  # ty: ignore[unresolved-attribute]
+    depth = base.mark_line(color=ocf.BRAND_ORANGE, strokeWidth=3).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("excess:Q", title="Extra shortfall in drops (MW)")
     )
-    sky = base.mark_line(color=ocf.DATA_BLUE, strokeDash=[4, 3]).encode(  # ty: ignore[unresolved-attribute]
+    sky = base.mark_line(color=ocf.DATA_BLUE, strokeDash=[4, 3]).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("clear_sky_ghi:Q", title="Clear-sky irradiance (W/m²)")
     )
     guard.save_chart(

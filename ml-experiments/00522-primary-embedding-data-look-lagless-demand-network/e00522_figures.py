@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00522_common as common  # ty: ignore[unresolved-import]
+import e00522_common as common  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from plotting import ocf_theme as theme
@@ -77,15 +77,15 @@ def figure_part3(*, report: dict) -> None:
         ),
         yOffset="arm:N",
     )
-    points = base.mark_point(filled=True, size=70).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=70).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "change:Q",
             title="CRPS change (percentage points of effective capacity; 0 = stored vectors; higher is worse)",
         )
     )
-    bars = base.mark_rule().encode(x="lo:Q", x2="hi:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(x="lo:Q", x2="hi:Q")  # ty: ignore[missing-attribute]
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="#000000", strokeDash=[4, 3])
         .encode(x="x:Q")
     )
@@ -115,7 +115,7 @@ def figure_matrix(*, report: dict) -> None:
         ]
     )
     chart = (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_rect()
         .encode(
             x=alt.X("a:N", sort=sites, title=None),
@@ -167,7 +167,7 @@ def figure_dimensions(*, report: dict) -> None:
         ),
     )
     chart = (
-        base.mark_point(filled=True, size=90) + base.mark_text(dy=-10).encode(text="site:N")  # ty: ignore[unresolved-attribute]
+        base.mark_point(filled=True, size=90) + base.mark_text(dy=-10).encode(text="site:N")  # ty: ignore[missing-attribute]
     ).properties(
         width=WIDTH,
         height=360,
@@ -195,14 +195,14 @@ def figure_displacement(*, part1: dict) -> None:
     )
     base = alt.Chart(frame).encode(y=alt.Y("site:N", sort=sites, title=None))
     chart = (
-        base.mark_rule(color=theme.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule(color=theme.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "lo:Q",
                 title="Displacement from the random start (share of the start vector's length)",
             ),
             x2="hi:Q",
         )
-        + base.mark_point(filled=True, color=theme.BRAND_ORANGE, size=60).encode(x="mean:Q")  # ty: ignore[unresolved-attribute]
+        + base.mark_point(filled=True, color=theme.BRAND_ORANGE, size=60).encode(x="mean:Q")  # ty: ignore[missing-attribute]
     ).properties(
         width=WIDTH,
         height=360,

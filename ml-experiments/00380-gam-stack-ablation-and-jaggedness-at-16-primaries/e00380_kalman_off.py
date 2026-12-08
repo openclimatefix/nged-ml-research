@@ -22,11 +22,11 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Final
 
-import e00377_common as common  # ty: ignore[unresolved-import]
-import e00377_ens as ens  # ty: ignore[unresolved-import]
-import e00377_run as run  # ty: ignore[unresolved-import]
+import e00377_common as common  # ty: ignore[import-not-found]
+import e00377_ens as ens  # ty: ignore[import-not-found]
+import e00377_run as run  # ty: ignore[import-not-found]
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.dp_assimilation import DEFAULT_DELAY_HOURS
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 

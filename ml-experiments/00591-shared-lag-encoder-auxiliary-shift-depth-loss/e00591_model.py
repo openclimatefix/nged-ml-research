@@ -23,13 +23,13 @@ the extra columns are absent, so the labels cannot reach a forecast.
 
 from typing import Final
 
-import e00397_models as base  # ty: ignore[unresolved-import]
-import e00545_model as m545  # ty: ignore[unresolved-import]
-import e00559_model as m  # ty: ignore[unresolved-import]
-import e00560_model as m560  # ty: ignore[unresolved-import]
-import e00574_model as mod  # ty: ignore[unresolved-import]
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import e00397_models as base  # ty: ignore[import-not-found]
+import e00545_model as m545  # ty: ignore[import-not-found]
+import e00559_model as m  # ty: ignore[import-not-found]
+import e00560_model as m560  # ty: ignore[import-not-found]
+import e00574_model as mod  # ty: ignore[import-not-found]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
 KINDS: Final[tuple[str, ...]] = ("shared", "separate")
 LAG_ID_DIM: Final[int] = 8
@@ -153,7 +153,7 @@ class AuxLagMdn(mod.PartDMdn):
             self.detector
             and key in state_dict
             and state_dict[key].shape[1] == self.mixer_ft[0].in_features - 2
-        ):  # ty: ignore[unresolved-attribute]
+        ):  # ty: ignore[missing-attribute]
             w = state_dict[key]
             state_dict = {**state_dict, key: torch.cat([w, w.new_zeros(w.shape[0], 2)], dim=1)}
         return super().load_state_dict(state_dict, strict=strict, assign=assign)

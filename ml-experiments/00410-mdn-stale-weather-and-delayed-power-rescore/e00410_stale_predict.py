@@ -33,13 +33,13 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00087_fit_demand as fd  # ty: ignore[unresolved-import]
-import e00397_fit as fit397  # ty: ignore[unresolved-import]
-import e00397_prep as prep  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00087_fit_demand as fd  # ty: ignore[import-not-found]
+import e00397_fit as fit397  # ty: ignore[import-not-found]
+import e00397_prep as prep  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 OUT_DIR: Final[Path] = (

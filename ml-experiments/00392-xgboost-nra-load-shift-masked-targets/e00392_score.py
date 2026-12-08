@@ -72,11 +72,11 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Final, Literal
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00379_adapter as adapter  # ty: ignore[unresolved-import]
-import e00379_score as ref379  # ty: ignore[unresolved-import]
-import e00383_fit as base  # ty: ignore[unresolved-import]
-import e00392_fit as fit  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00379_adapter as adapter  # ty: ignore[import-not-found]
+import e00379_score as ref379  # ty: ignore[import-not-found]
+import e00383_fit as base  # ty: ignore[import-not-found]
+import e00392_fit as fit  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.dp_features import default_input_paths, load_or_build_feature_cache

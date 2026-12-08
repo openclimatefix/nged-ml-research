@@ -129,7 +129,7 @@ def scatter_panel(
     points = (
         alt.Chart(frame)
         .mark_circle(size=22, opacity=0.5, color=ocf.DATA_BLUE)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(f"{column}:Q", title=title),
             y=alt.Y("residual:Q", title="Observed minus forecast (points of capacity)"),
         )
@@ -137,7 +137,7 @@ def scatter_panel(
     line = points.transform_regression(column, "residual").mark_line(
         color=ocf.BRAND_ORANGE, strokeWidth=2
     )
-    zero = alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(color="#222222").encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(color="#222222").encode(y="y:Q")  # ty: ignore[missing-attribute]
     return alt.layer(points, line, zero).properties(width=charts.LINE_WIDTH, height=190)
 
 
@@ -204,7 +204,7 @@ def figure_9(*, hourly: pl.DataFrame) -> alt.TopLevelMixin:
     chart = (
         alt.Chart(by_hour)
         .mark_line(strokeWidth=2, point=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "local_hour:Q",
                 title="Hour of the day (local time, start of the hour)",
@@ -253,7 +253,7 @@ def figure_10(*, scores: pl.DataFrame) -> alt.TopLevelMixin:
     chart = (
         alt.Chart(long)
         .mark_circle(size=70, opacity=0.9)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("site:N", sort=order, title=None),
             x=alt.X("value:Q", title="Share of the residual's variance explained (%)"),
             color=alt.Color(
@@ -324,7 +324,7 @@ def figure_11() -> alt.TopLevelMixin:
     lower = (
         alt.Chart(irradiance)
         .mark_line(strokeWidth=1.5)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "day:Q",
                 title="Day of the week (local time)",

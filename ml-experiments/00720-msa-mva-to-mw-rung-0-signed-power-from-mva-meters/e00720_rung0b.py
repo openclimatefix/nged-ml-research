@@ -626,8 +626,8 @@ def run_real(
     capacity (put its folder on `EXTRA_PYTHONPATH`), and experiment 674's stored day labels. Estimated
     cost: 120 worlds at about 1 to 3 minutes each, under the 3 core-hour cap of the gate.
     """
-    import e00506_data as data  # ty: ignore[unresolved-import]
-    import e00716_pv as pv  # ty: ignore[unresolved-import]
+    import e00506_data as data  # ty: ignore[import-not-found]
+    import e00716_pv as pv  # ty: ignore[import-not-found]
     import e00720_guard as guard
     import e00720_references as refs
     import polars as pl

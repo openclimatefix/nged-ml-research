@@ -13,12 +13,12 @@ def _install(
     monkeypatch: pytest.MonkeyPatch, *, tmp: Path, bank_check: Callable[[Path], str]
 ) -> None:
     stages = types.ModuleType("e00729_stages")
-    stages.bank_path = lambda *, kind: tmp / "superseded.pkl"  # ty: ignore[unresolved-attribute]
+    stages.bank_path = lambda *, kind: tmp / "superseded.pkl"  # ty: ignore[missing-attribute]
     banks = types.ModuleType("e00730_banks")
-    banks.bank_path = lambda *, root, kind: root / "banks" / f"{kind}.pkl"  # ty: ignore[unresolved-attribute]
+    banks.bank_path = lambda *, root, kind: root / "banks" / f"{kind}.pkl"  # ty: ignore[missing-attribute]
     script = types.ModuleType("smoke_real_files")
-    script.CHECKS = {  # ty: ignore[unresolved-attribute]
-        "bank_s2_solar": lambda: bank_check(stages.bank_path(kind="test"))  # ty: ignore[unresolved-attribute]
+    script.CHECKS = {  # ty: ignore[missing-attribute]
+        "bank_s2_solar": lambda: bank_check(stages.bank_path(kind="test"))  # ty: ignore[missing-attribute]
     }
     for module in (stages, banks, script):
         monkeypatch.setitem(sys.modules, module.__name__, module)

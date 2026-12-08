@@ -32,8 +32,8 @@ from typing import Final
 os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 
 import altair as alt
-import e00742_charts as e742_charts  # ty: ignore[unresolved-import]
-import e00743_common as e743  # ty: ignore[unresolved-import]
+import e00742_charts as e742_charts  # ty: ignore[import-not-found]
+import e00743_common as e743  # ty: ignore[import-not-found]
 import e00745_common as paths
 import e00745_example_days as days
 import e00745_kinks as kinks
@@ -138,21 +138,21 @@ def chart(
     band = (
         alt.Chart(shown)
         .mark_area(opacity=0.2, clip=True, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=x, y="q10:Q", y2="q90:Q", color=colour
         )
     )
     line = (
         alt.Chart(shown)
         .mark_line(point=zoom or edge, clip=True, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=x, y=y, color=colour
         )
     )
     truth = (
         alt.Chart(observed.filter(pl.col("hour").is_between(*hours)))
         .mark_line(color=ocf.BLACK_1, strokeDash=[3, 2], clip=True, aria=False)
-        .encode(x=x, y=alt.Y("observed:Q", scale=y_scale))  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y=alt.Y("observed:Q", scale=y_scale))  # ty: ignore[missing-attribute]
     )
     stamps = (
         alt.Chart(
@@ -161,10 +161,10 @@ def chart(
             )
         )
         .mark_rule(color=ocf.BLACK_1, opacity=0.2, aria=False)
-        .encode(x=x)  # ty: ignore[unresolved-attribute]
+        .encode(x=x)  # ty: ignore[missing-attribute]
     )
     layers = (stamps, line, truth) if edge else (stamps, band, line, truth)
-    return alt.layer(*layers).properties(  # ty: ignore[invalid-return-type]
+    return alt.layer(*layers).properties(  # ty: ignore[invalid-explicit-return]
         width=560, height=220, title=title
     )
 
@@ -195,7 +195,7 @@ def loss_chart(*, technology: str, smoke: bool) -> alt.LayerChart:
     lines = (
         alt.Chart(pl.DataFrame(rows))
         .mark_line(point=True, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("epoch:Q", title="Epoch"),
             y=alt.Y("value:Q", title="Loss", scale=alt.Scale(zero=False)),
             color=colour,
@@ -210,9 +210,9 @@ def loss_chart(*, technology: str, smoke: bool) -> alt.LayerChart:
     diamonds = (
         alt.Chart(pl.DataFrame(stored))
         .mark_point(shape="diamond", size=160, filled=True, stroke=ocf.BLACK_1, aria=False)
-        .encode(x="epoch:Q", y="value:Q", color=colour)  # ty: ignore[unresolved-attribute]
+        .encode(x="epoch:Q", y="value:Q", color=colour)  # ty: ignore[missing-attribute]
     )
-    return alt.layer(lines, diamonds).properties(width=560, height=220)  # ty: ignore[invalid-return-type]
+    return alt.layer(lines, diamonds).properties(width=560, height=220)  # ty: ignore[invalid-explicit-return]
 
 
 def main() -> None:

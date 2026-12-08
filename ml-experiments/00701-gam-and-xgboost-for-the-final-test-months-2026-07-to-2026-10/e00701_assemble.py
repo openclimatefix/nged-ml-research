@@ -34,8 +34,8 @@ import argparse
 import time
 from datetime import timedelta
 
-import e00087_assemble as assemble  # ty: ignore[unresolved-import]
-import e00087_common as common  # ty: ignore[unresolved-import]
+import e00087_assemble as assemble  # ty: ignore[import-not-found]
+import e00087_common as common  # ty: ignore[import-not-found]
 import e00701_common as mine
 import numpy as np
 import polars as pl

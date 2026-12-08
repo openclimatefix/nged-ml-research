@@ -13,7 +13,7 @@ Usage: python e00646_contrasts.py SCORE_DIR ARM:COMPARATOR [...]
 import sys
 from pathlib import Path
 
-import e00645_score as s645  # ty: ignore[unresolved-import]
+import e00645_score as s645  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

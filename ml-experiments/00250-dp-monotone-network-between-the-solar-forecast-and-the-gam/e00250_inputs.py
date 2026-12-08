@@ -22,7 +22,7 @@ import e00250_ens as ens
 import e00250_tall as tall
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.dp_ens import choose_fit
 from studies.dp_ens_weather import Calibration, RunWindow
 from studies.dp_gam import ClipSpec, pinned_solar_points

@@ -20,10 +20,10 @@ from typing import Final
 import altair as alt
 import plotting.ocf_theme as ocf
 import polars as pl
-from e00697_analysis import usable, with_state  # ty: ignore[unresolved-import]
-from e00697_common import NIGHT_LAST, PRIVATE_FIGURES_DIR  # ty: ignore[unresolved-import]
-from e00697_frame import load_frame  # ty: ignore[unresolved-import]
-from engine_figure_guard import save_chart  # ty: ignore[unresolved-import]
+from e00697_analysis import usable, with_state  # ty: ignore[import-not-found]
+from e00697_common import NIGHT_LAST, PRIVATE_FIGURES_DIR  # ty: ignore[import-not-found]
+from e00697_frame import load_frame  # ty: ignore[import-not-found]
+from engine_figure_guard import save_chart  # ty: ignore[import-not-found]
 
 NIGHT_SHORTFALL_MW: Final[float] = -2.5
 SOLAR_START: Final[date] = date(2025, 3, 24)
@@ -45,7 +45,7 @@ def rasters(*, d8: pl.DataFrame) -> None:
             "local_date", hour=pl.col("local_half_hour") / 2, flag=pl.col("ts").cast(pl.Int8)
         )
         chart = (
-            alt.Chart(rows, title=f"D8 smoothed flag, {era} era")  # ty: ignore[unresolved-attribute]
+            alt.Chart(rows, title=f"D8 smoothed flag, {era} era")  # ty: ignore[missing-attribute]
             .mark_rect(aria=False)
             .encode(
                 x=alt.X("local_date:T", title="Local date"),
@@ -86,12 +86,12 @@ def example_weeks(*, d8: pl.DataFrame) -> None:
                 .dt.replace_time_zone(None),
                 flagged_mw=pl.when(pl.col("ts")).then(pl.col("fitted_mw")),
             )
-            base = alt.Chart(part, title=f"{era} era, week of {week}")  # ty: ignore[unresolved-attribute]
+            base = alt.Chart(part, title=f"{era} era, week of {week}")  # ty: ignore[missing-attribute]
             panels.append(
-                base.mark_line(aria=False, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+                base.mark_line(aria=False, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
                     x=alt.X("time:T", title=None), y=alt.Y("reading:Q", title="Reading (MVA)")
                 )
-                + base.mark_line(aria=False, color=ocf.BRAND_ORANGE).encode(  # ty: ignore[unresolved-attribute]
+                + base.mark_line(aria=False, color=ocf.BRAND_ORANGE).encode(  # ty: ignore[missing-attribute]
                     x="time:T", y="flagged_mw:Q"
                 )
             )
@@ -123,7 +123,7 @@ def night_share_by_month(*, d8: pl.DataFrame) -> None:
     )
     rules = pl.DataFrame({"when": [SOLAR_START, FADE_START]})
     chart = (
-        alt.Chart(monthly)  # ty: ignore[unresolved-attribute]
+        alt.Chart(monthly)  # ty: ignore[missing-attribute]
         .mark_line(aria=False, point=True)
         .encode(
             x=alt.X("month_start:T", title="Month"),
@@ -137,7 +137,7 @@ def night_share_by_month(*, d8: pl.DataFrame) -> None:
                 legend=alt.Legend(title=None),
             ),
         )
-        + alt.Chart(rules).mark_rule(aria=False, color="black").encode(x="when:T")  # ty: ignore[unresolved-attribute]
+        + alt.Chart(rules).mark_rule(aria=False, color="black").encode(x="when:T")  # ty: ignore[missing-attribute]
     ).properties(width=600, height=200)
     save(chart=chart, name="g7_night_share_by_month")
 

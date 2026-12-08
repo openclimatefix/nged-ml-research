@@ -88,14 +88,14 @@ def figure_1(*, score: dict) -> alt.TopLevelMixin:
                 legend=alt.Legend(title=None, orient="top"),
             ),
         )
-        points = base.mark_point(filled=True, size=55).encode(  # ty: ignore[unresolved-attribute]
+        points = base.mark_point(filled=True, size=55).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "estimate:Q",
                 title="Quantile score minus the default's (points of capacity; lower is better)",
             )
         )
-        bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[unresolved-attribute]
-        zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=GREY).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[missing-attribute]
+        zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=GREY).encode(x="x:Q")  # ty: ignore[missing-attribute]
         panels.append(
             alt.layer(zero, bars, points).properties(
                 width=WIDTH,
@@ -122,7 +122,7 @@ def figure_2(*, score: dict) -> alt.TopLevelMixin:
                 rows.append({"month": month, "arm": ARM_LABELS[arm], "gain": value})
     data = pl.DataFrame(rows)
     line = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X("month:N", title="Month of the forecast run", axis=alt.Axis(labelAngle=-60)),
@@ -137,7 +137,7 @@ def figure_2(*, score: dict) -> alt.TopLevelMixin:
             ),
         )
     )
-    zero = alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(color=GREY).encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(color=GREY).encode(y="y:Q")  # ty: ignore[missing-attribute]
     return alt.layer(zero, line).properties(
         width=WIDTH,
         height=220,
@@ -167,7 +167,7 @@ def figure_3() -> alt.TopLevelMixin:
         .sort("site", "month")
     )
     chart = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X(

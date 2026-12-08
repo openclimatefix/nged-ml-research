@@ -18,7 +18,7 @@ import json
 from pathlib import Path
 from typing import Final
 
-import e00412_score as s412  # ty: ignore[unresolved-import]
+import e00412_score as s412  # ty: ignore[import-not-found]
 import e00417_inputs as inputs
 import e00417_models as models
 import numpy as np

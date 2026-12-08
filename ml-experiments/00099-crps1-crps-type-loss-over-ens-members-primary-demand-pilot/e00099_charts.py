@@ -84,10 +84,10 @@ def figure_headline() -> alt.TopLevelMixin:
         color=_colour(domain=ARM_ORDER, range_=ARM_COLOURS),
     )
     title = "Quantile score (points of capacity; smaller is better)"
-    interval = base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+    interval = base.mark_rule().encode(  # ty: ignore[missing-attribute]
         x=alt.X("lower_95:Q", title=title, scale=alt.Scale(zero=False)), x2="upper_95:Q"
     )
-    dots = base.mark_point(filled=True, size=70, aria=False).encode(x="value:Q")  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=70, aria=False).encode(x="value:Q")  # ty: ignore[missing-attribute]
     return alt.layer(interval, dots).properties(
         width=WIDTH,
         height=190,
@@ -121,13 +121,13 @@ def figure_contrasts() -> alt.TopLevelMixin:
         color=_colour(domain=order, range_=colours),
     )
     title = "Quantile score difference (points of capacity; below 0 is better)"
-    interval = base.mark_rule().encode(x=alt.X("lower_95:Q", title=title), x2="upper_95:Q")  # ty: ignore[unresolved-attribute]
-    dots = base.mark_point(filled=True, size=70, aria=False).encode(x="difference:Q")  # ty: ignore[unresolved-attribute]
-    zero = alt.Chart(table).mark_rule(color="black").encode(x="zero:Q")  # ty: ignore[unresolved-attribute]
+    interval = base.mark_rule().encode(x=alt.X("lower_95:Q", title=title), x2="upper_95:Q")  # ty: ignore[missing-attribute]
+    dots = base.mark_point(filled=True, size=70, aria=False).encode(x="difference:Q")  # ty: ignore[missing-attribute]
+    zero = alt.Chart(table).mark_rule(color="black").encode(x="zero:Q")  # ty: ignore[missing-attribute]
     threshold = (
         alt.Chart(pl.DataFrame({"x": [-report.VERDICT_THRESHOLD]}))
         .mark_rule(color="black", strokeDash=[4, 3])
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     return alt.layer(zero, threshold, interval, dots).properties(
         width=WIDTH - 90,
@@ -158,7 +158,7 @@ def figure_lead_bands() -> alt.TopLevelMixin:
     return (
         alt.Chart(table)
         .mark_line(point=True, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "band:N",
                 sort=[b[0] for b in report.LEAD_BANDS],
@@ -216,9 +216,9 @@ def figure_tails() -> alt.TopLevelMixin:
         color=_colour(domain=domain, range_=colours),
     )
     title = "Coverage minus nominal level (0 is perfect)"
-    interval = base.mark_rule().encode(x=alt.X("gap_low:Q", title=title), x2="gap_high:Q")  # ty: ignore[unresolved-attribute]
-    dots = base.mark_point(filled=True, size=60, aria=False).encode(x=alt.X("gap:Q", title=title))  # ty: ignore[unresolved-attribute]
-    zero = alt.Chart().mark_rule(color="black").encode(x="zero:Q")  # ty: ignore[unresolved-attribute]
+    interval = base.mark_rule().encode(x=alt.X("gap_low:Q", title=title), x2="gap_high:Q")  # ty: ignore[missing-attribute]
+    dots = base.mark_point(filled=True, size=60, aria=False).encode(x=alt.X("gap:Q", title=title))  # ty: ignore[missing-attribute]
+    zero = alt.Chart().mark_rule(color="black").encode(x="zero:Q")  # ty: ignore[missing-attribute]
     return (
         alt.layer(zero, interval, dots)
         .properties(width=WIDTH, height=90)

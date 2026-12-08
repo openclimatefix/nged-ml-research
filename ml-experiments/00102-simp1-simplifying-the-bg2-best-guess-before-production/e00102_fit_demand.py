@@ -192,7 +192,7 @@ def _series_and_arrays() -> tuple[pl.DataFrame, dict[str, common.SeriesArrays]]:
         _CACHE["series"] = series
         _CACHE["arrays"] = common.load_series_arrays(series=series)
         _CACHE["rows"] = {}
-    return _CACHE["series"], _CACHE["arrays"]  # ty: ignore[invalid-return-type]
+    return _CACHE["series"], _CACHE["arrays"]  # ty: ignore[invalid-explicit-return]
 
 
 def _training_rows_cached(*, row: dict, arrays: common.SeriesArrays, variant: str) -> pl.DataFrame:

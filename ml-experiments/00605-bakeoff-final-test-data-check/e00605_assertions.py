@@ -13,7 +13,7 @@ import json
 from datetime import UTC, datetime, timedelta
 from typing import Final
 
-import e00558_lags as lags  # ty: ignore[unresolved-import]
+import e00558_lags as lags  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from e00605_power import OUT_DIR, series_labels

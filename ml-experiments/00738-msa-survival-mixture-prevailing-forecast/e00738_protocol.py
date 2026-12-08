@@ -48,9 +48,9 @@ def arm_frame(
     Returns:
         The forecast frame in the layout that the protocol's metrics read.
     """
-    import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-    import e00668_compare_primaries as cp  # ty: ignore[unresolved-import]
-    import e00713_score as score713  # ty: ignore[unresolved-import]
+    import e00377_adapter as adapter  # ty: ignore[import-not-found]
+    import e00668_compare_primaries as cp  # ty: ignore[import-not-found]
+    import e00713_score as score713  # ty: ignore[import-not-found]
 
     parts = []
     for month in months:
@@ -121,10 +121,10 @@ def run(
     """
     from datetime import UTC, datetime
 
-    import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-    import e00668_compare_primaries as cp  # ty: ignore[unresolved-import]
-    import e00713_protocol as proto  # ty: ignore[unresolved-import]
-    import e00713_score as score713  # ty: ignore[unresolved-import]
+    import e00377_adapter as adapter  # ty: ignore[import-not-found]
+    import e00668_compare_primaries as cp  # ty: ignore[import-not-found]
+    import e00713_protocol as proto  # ty: ignore[import-not-found]
+    import e00713_score as score713  # ty: ignore[import-not-found]
     from studies.dp_features import default_input_paths, load_or_build_feature_cache
     from studies.eval_protocol import metrics
     from studies.sources import ML_EXPERIMENTS_DATA_DIR

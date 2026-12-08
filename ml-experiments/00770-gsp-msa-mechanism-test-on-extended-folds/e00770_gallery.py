@@ -28,7 +28,7 @@ import e00770_level as level
 import e00770_patch  # noqa: F401
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 PICK_PER_SIGN: Final[int] = 2
 TARGET_GAP: Final[int] = 12
@@ -73,7 +73,7 @@ def panel(*, frame: pl.DataFrame, title: str, onset: int) -> alt.TopLevelMixin:
         figs.SYSTEM_COLOUR["MH"],
     ]
     lines = (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=1.2, aria=False)
         .encode(
             x=alt.X(
@@ -89,7 +89,7 @@ def panel(*, frame: pl.DataFrame, title: str, onset: int) -> alt.TopLevelMixin:
         )
     )
     rule = (
-        alt.Chart(pl.DataFrame({"onset": [onset]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"onset": [onset]}))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[3, 3], color="#666666", aria=False)
         .encode(x="onset:Q")
     )
@@ -100,8 +100,8 @@ def panel(*, frame: pl.DataFrame, title: str, onset: int) -> alt.TopLevelMixin:
 
 def run(*, fold: str, out: Path, device: str) -> None:
     """Draw the steps on the real stage 2 stream and write the gallery."""
-    import e00713_layout as lay  # ty: ignore[unresolved-import]
-    import e00713_train as tr  # ty: ignore[unresolved-import]
+    import e00713_layout as lay  # ty: ignore[import-not-found]
+    import e00713_train as tr  # ty: ignore[import-not-found]
 
     pipe = inputs.load_closure(month=fold, phase="train")
     data = inputs.build_fold_data(pipe=pipe, device=device)

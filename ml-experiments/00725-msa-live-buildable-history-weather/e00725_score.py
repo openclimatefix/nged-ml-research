@@ -43,7 +43,7 @@ from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 fz.assert_frozen_checkout()
 
-import e00713_score as sc713  # ty: ignore[unresolved-import]  # noqa: E402
+import e00713_score as sc713  # ty: ignore[import-not-found]  # noqa: E402
 
 STAR: Final = "M1"
 """The name of `M*` in experiment 713's loader."""

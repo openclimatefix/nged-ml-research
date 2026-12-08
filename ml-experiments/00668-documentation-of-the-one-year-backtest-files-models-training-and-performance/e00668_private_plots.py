@@ -86,7 +86,7 @@ def nearest_origin(*, origins: np.ndarray, when: datetime) -> int:
 def observed_layer(frame: pl.DataFrame) -> alt.Chart:
     """Return the black observed-power line."""
     return (
-        alt.Chart(frame.to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame.to_pandas())  # ty: ignore[missing-attribute]
         .mark_line(color=BLACK, strokeWidth=1)
         .encode(x="time:T", y="power:Q")
     )
@@ -103,7 +103,7 @@ def weeks_figure(
     """Return up to two stacked panels of stitched day-ahead forecasts."""
     layers = []
     for name, stitched, obs in panels:
-        base = alt.Chart(stitched.to_pandas()).encode(x=alt.X("time:T", title="Date (UTC)"))  # ty: ignore[unresolved-attribute]
+        base = alt.Chart(stitched.to_pandas()).encode(x=alt.X("time:T", title="Date (UTC)"))  # ty: ignore[missing-attribute]
         band = base.mark_area(opacity=0.25, color=BLUE).encode(  # ty: ignore
             y=alt.Y("q05:Q", title=f"{label} power ({unit})", scale=alt.Scale(zero=False)),
             y2="q95:Q",
@@ -134,7 +134,7 @@ def fans_figure(
     """Return up to two stacked panels of 14-day forecasts from one origin each."""
     layers = []
     for name, fan, obs, origin in panels:
-        base = alt.Chart(fan.to_pandas()).encode(x=alt.X("time:T", title="Date (UTC)"))  # ty: ignore[unresolved-attribute]
+        base = alt.Chart(fan.to_pandas()).encode(x=alt.X("time:T", title="Date (UTC)"))  # ty: ignore[missing-attribute]
         outer = base.mark_area(opacity=0.2, color=BLUE).encode(  # ty: ignore
             y=alt.Y("q05:Q", title=f"{label} power ({unit})", scale=alt.Scale(zero=False)),
             y2="q95:Q",
@@ -142,7 +142,7 @@ def fans_figure(
         inner = base.mark_area(opacity=0.3, color=BLUE).encode(y="q25:Q", y2="q75:Q")  # ty: ignore
         med = base.mark_line(color=BLUE, strokeWidth=1.5).encode(y="q50:Q")  # ty: ignore
         rule = (
-            alt.Chart(pl.DataFrame({"time": pl.Series(np.array([origin]))}).to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"time": pl.Series(np.array([origin]))}).to_pandas())  # ty: ignore[missing-attribute]
             .mark_rule(color=BLACK)
             .encode(x="time:T")
         )
@@ -168,7 +168,7 @@ def leads_figure(
     layers = []
     for name, long, obs in panels:
         line = (
-            alt.Chart(long.to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(long.to_pandas())  # ty: ignore[missing-attribute]
             .mark_line(strokeWidth=1)
             .encode(
                 x=alt.X("time:T", title="Date (UTC)"),
@@ -306,7 +306,7 @@ def main(out: Path) -> None:  # noqa: PLR0915
                 )  # ty: ignore[invalid-argument-type]
                 t0 = to_time(o)
                 a = datetime.fromtimestamp(
-                    float(t0.astype("datetime64[s]").astype(int)) - 3 * 86400,  # ty: ignore[unresolved-attribute]
+                    float(t0.astype("datetime64[s]").astype(int)) - 3 * 86400,  # ty: ignore[missing-attribute]
                     tz=UTC,
                 )
                 fan_panels.append(

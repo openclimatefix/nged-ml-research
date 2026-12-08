@@ -32,9 +32,9 @@ import json
 from pathlib import Path
 from typing import Final
 
-import e00440_trust as trust  # ty: ignore[unresolved-import]
+import e00440_trust as trust  # ty: ignore[import-not-found]
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 PAD: Final[int] = 1300
 """Unobserved half-hours between Primaries, so a window at a Primary's edge never reads another."""
@@ -195,14 +195,14 @@ def row_features(
 
 def trust_newest_age() -> int:
     """Return the half-hours between the origin and the newest usable reading (428's rule)."""
-    import e00428_windows as win  # ty: ignore[unresolved-import]
+    import e00428_windows as win  # ty: ignore[import-not-found]
 
     return win.NEWEST_AGE
 
 
 def selftest() -> None:
     """Check the features against a brute-force computation on a small synthetic world."""
-    import e00428_windows as win  # ty: ignore[unresolved-import]
+    import e00428_windows as win  # ty: ignore[import-not-found]
 
     rng = np.random.default_rng(0)
     primaries, grid = 3, 3000

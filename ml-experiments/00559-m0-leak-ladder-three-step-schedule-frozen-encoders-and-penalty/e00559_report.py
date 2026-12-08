@@ -86,7 +86,7 @@ def figure_leak_vs_gain() -> None:
             "diff": [0.0],
         }
     ).to_pandas()
-    pts = alt.Chart(d).encode(  # ty: ignore[unresolved-attribute]
+    pts = alt.Chart(d).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "leak:Q",
             title="Leak of an injected 7-day shift (points of capacity; smaller is better)",
@@ -95,11 +95,11 @@ def figure_leak_vs_gain() -> None:
     )
     layer = alt.layer(
         pts.mark_point(filled=True, size=60, color=theme.DATA_BLUE),  # ty: ignore[invalid-argument-type]
-        pts.mark_text(dy=-9, fontSize=11).encode(text="arm:N"),  # ty: ignore[unresolved-attribute]
+        pts.mark_text(dy=-9, fontSize=11).encode(text="arm:N"),  # ty: ignore[missing-attribute]
         alt.Chart(m0)
         .mark_point(shape="diamond", filled=True, size=120, color="black")
-        .encode(x="leak:Q", y="diff:Q"),  # ty: ignore[unresolved-attribute]
-        alt.Chart(pl.DataFrame({"y": [0.0]}).to_pandas()).mark_rule(color="black").encode(y="y:Q"),  # ty: ignore[unresolved-attribute]
+        .encode(x="leak:Q", y="diff:Q"),  # ty: ignore[missing-attribute]
+        alt.Chart(pl.DataFrame({"y": [0.0]}).to_pandas()).mark_rule(color="black").encode(y="y:Q"),  # ty: ignore[missing-attribute]
     ).properties(
         width=WIDTH,
         height=300,
@@ -128,20 +128,20 @@ def figure_bands() -> None:
         scale=alt.Scale(domain=list(SHOWN), range=[COLOUR[a] for a in SHOWN]),
         legend=alt.Legend(orient="top", title=None, columns=7),
     )
-    base = alt.Chart(c).encode(  # ty: ignore[unresolved-attribute]
+    base = alt.Chart(c).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("band:N", sort=list(BANDS), title="Lead band"),
         yOffset=alt.YOffset("arm:N", sort=list(SHOWN)),
     )
     layer = alt.layer(
-        alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas()).mark_rule(color="black").encode(x="x:Q"),  # ty: ignore[unresolved-attribute]
-        base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas()).mark_rule(color="black").encode(x="x:Q"),  # ty: ignore[missing-attribute]
+        base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "low_month:Q", title="CRPS minus M0 (points of capacity; more negative is better)"
             ),
             x2="high_month:Q",
             color=colour,
         ),
-        base.mark_point(filled=True, size=40).encode(x="difference:Q", color=colour),  # ty: ignore[unresolved-attribute]
+        base.mark_point(filled=True, size=40).encode(x="difference:Q", color=colour),  # ty: ignore[missing-attribute]
     ).properties(
         width=WIDTH,
         height=380,
@@ -166,7 +166,7 @@ def figure_age() -> None:
     )
     order = ["M0", *SHOWN]
     layer = (
-        alt.Chart(d)  # ty: ignore[unresolved-attribute]
+        alt.Chart(d)  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X("block_age_days:O", title="Days since the injected shift ended"),

@@ -33,10 +33,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00087_fit_demand as fd  # ty: ignore[unresolved-import]
-import e00391_stage1 as stage1  # ty: ignore[unresolved-import]
-import e00400_blend as blend400  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00087_fit_demand as fd  # ty: ignore[import-not-found]
+import e00391_stage1 as stage1  # ty: ignore[import-not-found]
+import e00400_blend as blend400  # ty: ignore[import-not-found]
 import e00402_counterfactual as cf
 import e00402_inject as inj
 import e00402_mixture as mix

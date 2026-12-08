@@ -122,7 +122,7 @@ class ThSource:
         run = np.minimum(run, len(self.origins) - 1)
         step = valid_idx - origin_idx - 1
         ok = (self.origins[run] == origin_idx) & (step >= 0) & (step < f.RUN_STEPS)
-        return run, np.where(ok, step, 0), ok  # ty: ignore[invalid-return-type]
+        return run, np.where(ok, step, 0), ok  # ty: ignore[invalid-explicit-return]
 
     def _gather(
         self, *, primary: np.ndarray, run: np.ndarray, step: np.ndarray, sel: np.ndarray

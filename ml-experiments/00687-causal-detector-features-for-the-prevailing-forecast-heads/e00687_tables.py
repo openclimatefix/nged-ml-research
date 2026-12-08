@@ -23,9 +23,9 @@ Usage: python e00687_tables.py MONTH
 import sys
 import time
 
-import e00578_common as k578  # ty: ignore[unresolved-import]
-import e00647_data as d647  # ty: ignore[unresolved-import]
-import e00650_common as c650  # ty: ignore[unresolved-import]
+import e00578_common as k578  # ty: ignore[import-not-found]
+import e00647_data as d647  # ty: ignore[import-not-found]
+import e00650_common as c650  # ty: ignore[import-not-found]
 import e00687_features as f
 import numpy as np
 import polars as pl

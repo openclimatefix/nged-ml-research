@@ -34,7 +34,7 @@ from pathlib import Path
 
 import e00701_gam_extend377  # noqa: F401  (dates and paths first)
 import e00701_gam_extend as ext
-import e00700_export as e700  # ty: ignore[unresolved-import]
+import e00700_export as e700  # ty: ignore[import-not-found]
 import polars as pl
 
 Q = e700.Q

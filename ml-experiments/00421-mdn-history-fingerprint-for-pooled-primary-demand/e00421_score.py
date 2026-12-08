@@ -20,10 +20,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00377_score as base  # ty: ignore[unresolved-import]
-import e00381_score as s381  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00377_score as base  # ty: ignore[import-not-found]
+import e00381_score as s381  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.eval_protocol import metrics
@@ -241,15 +241,15 @@ def draw_examples(*, frames: dict, ctx: dict, series: pl.DataFrame) -> None:
                     title="Days after the forecast was made",
                     scale=alt.Scale(domain=list(window), nice=False),
                 )
-                base = alt.Chart(sub).encode(x=x)  # ty: ignore[unresolved-attribute]
-                wide = base.mark_area(opacity=0.2, color=theme.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+                base = alt.Chart(sub).encode(x=x)  # ty: ignore[missing-attribute]
+                wide = base.mark_area(opacity=0.2, color=theme.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
                     y=alt.Y("q05:Q", title="Power (MW)", scale=alt.Scale(zero=False)), y2="q95:Q"
                 )
-                narrow = base.mark_area(opacity=0.35, color=theme.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+                narrow = base.mark_area(opacity=0.35, color=theme.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
                     y="q25:Q", y2="q75:Q"
                 )
-                median = base.mark_line(color=theme.DATA_BLUE, strokeWidth=2).encode(y="q50:Q")  # ty: ignore[unresolved-attribute]
-                actual = base.mark_line(color="black", strokeWidth=1.5).encode(y="actual:Q")  # ty: ignore[unresolved-attribute]
+                median = base.mark_line(color=theme.DATA_BLUE, strokeWidth=2).encode(y="q50:Q")  # ty: ignore[missing-attribute]
+                actual = base.mark_line(color="black", strokeWidth=1.5).encode(y="actual:Q")  # ty: ignore[missing-attribute]
                 chart = (wide + narrow + median + actual).properties(
                     width=590,
                     height=200,

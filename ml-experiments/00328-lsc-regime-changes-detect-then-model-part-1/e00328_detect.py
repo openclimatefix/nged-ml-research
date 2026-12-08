@@ -20,13 +20,13 @@ import multiprocessing as mp
 import os
 from datetime import UTC, datetime
 
-import e00295_common as c295  # ty: ignore[unresolved-import]
-import e00295_segment as seg295  # ty: ignore[unresolved-import]
+import e00295_common as c295  # ty: ignore[import-not-found]
+import e00295_segment as seg295  # ty: ignore[import-not-found]
 import e00328_common as c
 import e00328_detectors as det
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.dp_features import naive_utc
 
 BASE_DIR = c.WORK_DIR / "base"

@@ -25,19 +25,19 @@ import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00397_models as base  # ty: ignore[unresolved-import]
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00428_data as data  # ty: ignore[unresolved-import]
-import e00448_run as r448  # ty: ignore[unresolved-import]
-import e00510_common as c  # ty: ignore[unresolved-import]
-import e00510_fit as f510  # ty: ignore[unresolved-import]
-import e00511_common as k  # ty: ignore[unresolved-import]
-import e00511_fit as f  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00397_models as base  # ty: ignore[import-not-found]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00428_data as data  # ty: ignore[import-not-found]
+import e00448_run as r448  # ty: ignore[import-not-found]
+import e00510_common as c  # ty: ignore[import-not-found]
+import e00510_fit as f510  # ty: ignore[import-not-found]
+import e00511_common as k  # ty: ignore[import-not-found]
+import e00511_fit as f  # ty: ignore[import-not-found]
 import e00554_model as m
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 WORK = ML_EXPERIMENTS_DATA_DIR / "00554-m0-replication-five-seeds-leak-mitigations-and-leave-d8-out"
@@ -117,8 +117,8 @@ def fresh_parameters(*, model: torch.nn.Module) -> list[torch.nn.Parameter]:
     if FRESH_LR is None:
         return []
     if FAMILY == "modular":
-        return list(model.mixer_ft.parameters())  # ty: ignore[unresolved-attribute]
-    return [*model.net[3].parameters(), *model.net[6].parameters()]  # ty: ignore[not-subscriptable,unresolved-attribute]
+        return list(model.mixer_ft.parameters())  # ty: ignore[missing-attribute]
+    return [*model.net[3].parameters(), *model.net[6].parameters()]  # ty: ignore[not-subscriptable,missing-attribute]
 
 
 def new_model(
@@ -142,14 +142,14 @@ def load_pretrained(*, model: torch.nn.Module, path: Path) -> None:
         with torch.random.fork_rng(devices=[]):
             torch.manual_seed(FRESH_SEED)
             fresh = base.mlp(
-                n_in=model.net[3].in_features,  # ty: ignore[not-subscriptable,unresolved-attribute]
-                hidden=model.net[3].out_features,  # ty: ignore[not-subscriptable,unresolved-attribute]
+                n_in=model.net[3].in_features,  # ty: ignore[not-subscriptable,missing-attribute]
+                hidden=model.net[3].out_features,  # ty: ignore[not-subscriptable,missing-attribute]
                 layers=1,
-                n_out=model.net[6].out_features,  # ty: ignore[not-subscriptable,unresolved-attribute]
+                n_out=model.net[6].out_features,  # ty: ignore[not-subscriptable,missing-attribute]
             )
             base.init_head(head=fresh, components=c.COMPONENTS)
-        model.net[3].load_state_dict(fresh[0].state_dict())  # ty: ignore[not-subscriptable,unresolved-attribute]
-        model.net[6].load_state_dict(fresh[2].state_dict())  # ty: ignore[not-subscriptable,unresolved-attribute]
+        model.net[3].load_state_dict(fresh[0].state_dict())  # ty: ignore[not-subscriptable,missing-attribute]
+        model.net[6].load_state_dict(fresh[2].state_dict())  # ty: ignore[not-subscriptable,missing-attribute]
         return
     raw = torch.load(path, map_location="cpu")
     if STAGE == "pre":
@@ -162,14 +162,14 @@ def load_pretrained(*, model: torch.nn.Module, path: Path) -> None:
     with torch.random.fork_rng(devices=[]):
         torch.manual_seed(FRESH_SEED)
         fresh = base.mlp(
-            n_in=model.mixer_ft[0].in_features,  # ty: ignore[not-subscriptable,unresolved-attribute]
+            n_in=model.mixer_ft[0].in_features,  # ty: ignore[not-subscriptable,missing-attribute]
             hidden=m.MIXER_HIDDEN,
             layers=2,
             n_out=3 * m.COMPONENTS,
             dropout=m.DROPOUT,
         )
         base.init_head(head=fresh, components=m.COMPONENTS)
-    model.mixer_ft.load_state_dict(fresh.state_dict())  # ty: ignore[unresolved-attribute]
+    model.mixer_ft.load_state_dict(fresh.state_dict())  # ty: ignore[missing-attribute]
 
 
 def train(

@@ -3,7 +3,7 @@
 
 import argparse
 
-import e00629_common as c  # ty: ignore[unresolved-import]
+import e00629_common as c  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

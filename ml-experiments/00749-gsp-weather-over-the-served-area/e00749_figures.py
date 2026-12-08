@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Any, Final
 
 import altair as alt
-import e00748_common as c748  # ty: ignore[unresolved-import]
+import e00748_common as c748  # ty: ignore[import-not-found]
 import e00749_common as k
 import polars as pl
 from plotting import ocf_theme  # registers and enables the OCF theme
@@ -99,7 +99,7 @@ def headline(*, result: dict[str, Any]) -> alt.TopLevelMixin:
     order = [n for n, _ in rows]
     y = alt.Y("contrast:N", sort=order, title=None)
     bars = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_rule(strokeWidth=3, color=ocf_theme.DATA_BLUE)
         .encode(
             y=y,
@@ -108,14 +108,14 @@ def headline(*, result: dict[str, Any]) -> alt.TopLevelMixin:
         )
     )
     dots = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_circle(size=90, color=ocf_theme.BRAND_ORANGE, opacity=1, aria=False)
         .encode(y=y, x="point:Q")
     )
     refs = pl.DataFrame(
         {"x": [0.0, -0.10, 0.10], "label": ["no difference", "-0.10 threshold", "+0.10"]}
     )
-    rules = alt.Chart(refs).mark_rule(color=ocf_theme.TEXT, strokeDash=[4, 3]).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    rules = alt.Chart(refs).mark_rule(color=ocf_theme.TEXT, strokeDash=[4, 3]).encode(x="x:Q")  # ty: ignore[missing-attribute]
     return alt.layer(rules, bars, dots).properties(
         width=WIDTH - 260,
         height=34 * len(rows),
@@ -169,7 +169,7 @@ def forecast_panel(
     )
     axis = alt.Axis(format="%d %b %H:%M" if days == 1 else "%d %b", labelAngle=0)
     band = (
-        alt.Chart(f)  # ty: ignore[unresolved-attribute]
+        alt.Chart(f)  # ty: ignore[missing-attribute]
         .mark_area(opacity=0.15, aria=False)
         .encode(
             x=alt.X("valid_time:T", title=None, axis=axis),
@@ -178,9 +178,9 @@ def forecast_panel(
             color=colour,
         )
     )
-    median = alt.Chart(f).mark_line(aria=False).encode(x="valid_time:T", y="q50:Q", color=colour)  # ty: ignore[unresolved-attribute]
+    median = alt.Chart(f).mark_line(aria=False).encode(x="valid_time:T", y="q50:Q", color=colour)  # ty: ignore[missing-attribute]
     obs = (
-        alt.Chart(t)  # ty: ignore[unresolved-attribute]
+        alt.Chart(t)  # ty: ignore[missing-attribute]
         .mark_line(color="#222222", strokeWidth=1, aria=False)
         .encode(x="valid_time:T", y="observed_mw:Q")
     )
@@ -258,7 +258,7 @@ def loss_histories(*, month: str, seed: int) -> alt.TopLevelMixin:
             ]
         data = pl.DataFrame(rows)
         line = (
-            alt.Chart(data)  # ty: ignore[unresolved-attribute]
+            alt.Chart(data)  # ty: ignore[missing-attribute]
             .mark_line(point=True, aria=False)
             .encode(
                 x=alt.X("epoch:Q", title="Epoch", axis=alt.Axis(tickMinStep=1, format="d")),
@@ -275,7 +275,7 @@ def loss_histories(*, month: str, seed: int) -> alt.TopLevelMixin:
             )
         )
         rule = (
-            alt.Chart(pl.DataFrame({"epoch": [body["best_epoch"]]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"epoch": [body["best_epoch"]]}))  # ty: ignore[missing-attribute]
             .mark_rule(color="#333333", strokeDash=[5, 3], strokeWidth=2)
             .encode(x="epoch:Q")
         )

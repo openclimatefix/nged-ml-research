@@ -206,7 +206,7 @@ def _no_transfer(
     they must be on the same calendar as the pseudo-segment's real days. Their fold floors are drawn
     as `plain_overlays` draws them. Without `neighbours`, every neighbour channel is zero.
     """
-    shape = seg.x.shape  # ty: ignore[unresolved-attribute]
+    shape = seg.x.shape  # ty: ignore[missing-attribute]
     zeros = np.zeros(shape, dtype=np.float32)
     dense = None if neighbours is None else ov.dense_neighbours(seg=seg, series=neighbours)  # ty: ignore[invalid-argument-type]
     real = {} if dense is None else {k: v.astype(np.float32) for k, v in dense.items()}

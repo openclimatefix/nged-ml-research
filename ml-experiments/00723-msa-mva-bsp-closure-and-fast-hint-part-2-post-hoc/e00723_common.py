@@ -14,10 +14,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final
 
-import e00722_common as common722  # ty: ignore[unresolved-import]
-import e00722_core as core722  # ty: ignore[unresolved-import]
-import e00722_data as data  # ty: ignore[unresolved-import]
-import e00722_sky as sky  # ty: ignore[unresolved-import]
+import e00722_common as common722  # ty: ignore[import-not-found]
+import e00722_core as core722  # ty: ignore[import-not-found]
+import e00722_data as data  # ty: ignore[import-not-found]
+import e00722_sky as sky  # ty: ignore[import-not-found]
 import e00723_core as core
 import e00723_guard as guard
 import e00723_world as world

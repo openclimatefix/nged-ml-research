@@ -1579,7 +1579,7 @@ def build_verdict(*, facts: VerdictFacts) -> dict[str, object]:
         out["r4"] = reading_dict(reading=r4)
         both = finite_reading(reading=c6) and finite_reading(reading=r4)
         out["sign_change_carrier"] = (
-            core.sign_change_carrier(c6=c6.reading, r4=r4.reading) if both else "unread"  # ty: ignore[unresolved-attribute]
+            core.sign_change_carrier(c6=c6.reading, r4=r4.reading) if both else "unread"  # ty: ignore[missing-attribute]
         )
     return out
 

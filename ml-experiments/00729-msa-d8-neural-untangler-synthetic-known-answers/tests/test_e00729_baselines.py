@@ -95,8 +95,8 @@ def tracker_modules(
         json.dumps({"d8_engine_unit_mw": 10.0, "d8_engine_connected_date": "2022-01-01"})
     )
     monkeypatch.setenv("ENGINE_CONSTANTS_PATH", str(constants))
-    import e00694_common as c694  # ty: ignore[unresolved-import]
-    import e00694_trackers as t694  # ty: ignore[unresolved-import]
+    import e00694_common as c694  # ty: ignore[import-not-found]
+    import e00694_trackers as t694  # ty: ignore[import-not-found]
 
     return c694, t694
 

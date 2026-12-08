@@ -15,7 +15,7 @@ Usage: python e00687_separability.py
 import json
 import warnings
 
-import e00650_common as c650  # ty: ignore[unresolved-import]
+import e00650_common as c650  # ty: ignore[import-not-found]
 import e00687_features as f
 import e00687_tables as t
 import numpy as np
@@ -30,7 +30,7 @@ OUT = t.WORK / "separability.json"
 
 def placebo_map() -> np.ndarray:
     """Return for each Primary an unrelated Primary of the same metering group (not itself, not a neighbour)."""
-    import e00578_common as k578  # ty: ignore[unresolved-import]
+    import e00578_common as k578  # ty: ignore[import-not-found]
 
     nb_of = t.neighbour_map()
     grp = k578.sites()["group"].to_list()

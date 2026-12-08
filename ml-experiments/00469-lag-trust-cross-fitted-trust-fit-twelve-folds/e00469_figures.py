@@ -49,7 +49,7 @@ def contrast_figure() -> None:
     )
     y = alt.Y("label:N", sort=list(REFERENCES.values()), title=None)
     base = alt.Chart()
-    thin = base.mark_rule(strokeWidth=1, color=theme.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+    thin = base.mark_rule(strokeWidth=1, color=theme.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
         y=y,
         x=alt.X(
             "low_bonf:Q",
@@ -58,11 +58,11 @@ def contrast_figure() -> None:
         ),
         x2="high_bonf:Q",
     )
-    thick = base.mark_rule(strokeWidth=4, color=theme.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+    thick = base.mark_rule(strokeWidth=4, color=theme.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
         y=y, x="low95:Q", x2="high95:Q"
     )
-    dots = base.mark_point(filled=True, size=60, color=theme.BRAND_ORANGE).encode(y=y, x="mean:Q")  # ty: ignore[unresolved-attribute]
-    zero = base.mark_rule(color=theme.GREY_2, strokeDash=[4, 3]).encode(x=alt.datum(0))  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=60, color=theme.BRAND_ORANGE).encode(y=y, x="mean:Q")  # ty: ignore[missing-attribute]
+    zero = base.mark_rule(color=theme.GREY_2, strokeDash=[4, 3]).encode(x=alt.datum(0))  # ty: ignore[missing-attribute]
     panels = [f"{GROUP_LABELS[g]}, {label}" for g in GROUP_LABELS for label in SET_LABELS.values()]
     chart = (
         alt.layer(zero, thin, thick, dots, data=data.to_pandas())
@@ -96,7 +96,7 @@ def weights_figure() -> None:
     )
     bands = ["0-12h", "12-36h", "36-72h", "days4-5", "days6-10"]
     line = (
-        alt.Chart(w.to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(w.to_pandas())  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X("band:N", sort=bands, title="Lead band"),

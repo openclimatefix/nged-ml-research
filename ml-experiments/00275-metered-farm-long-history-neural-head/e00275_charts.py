@@ -47,7 +47,7 @@ def headline() -> None:
     y = alt.Y("label:N", sort=list(ARMS.values()), title=None, axis=alt.Axis(labelLimit=330))
     base = alt.Chart(scores)
     chart = (
-        base.mark_rule(size=2, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule(size=2, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "lo:Q",
                 title="Quantile score (points of capacity; smaller is better)",
@@ -56,7 +56,7 @@ def headline() -> None:
             x2="hi:Q",
             y=y,
         )
-        + base.mark_point(filled=True, size=55, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+        + base.mark_point(filled=True, size=55, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
             x="value:Q", y=y
         )
     ).properties(
@@ -85,14 +85,14 @@ def contrasts() -> None:
         "label:N", sort=list(CONTRAST_LABELS.values()), title=None, axis=alt.Axis(labelLimit=330)
     )
     base = alt.Chart(table)
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#888888").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#888888").encode(x="x:Q")  # ty: ignore[missing-attribute]
     chart = (
-        base.mark_rule(size=2, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule(size=2, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
             x=alt.X("lo95:Q", title="Change in quantile score (%; negative is better)"),
             x2="hi95:Q",
             y=y,
         )
-        + base.mark_point(filled=True, size=55, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+        + base.mark_point(filled=True, size=55, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
             x="percent_change:Q", y=y
         )
         + zero
@@ -127,7 +127,7 @@ def tails() -> None:
         base = alt.Chart(scores.filter(pl.col("quantile") == name))
         panels.append(
             (
-                base.mark_rule(size=2, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+                base.mark_rule(size=2, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
                     x=alt.X(
                         "lo:Q",
                         title=f"Pinball loss at the {name} (points of capacity; smaller is better)",
@@ -135,7 +135,7 @@ def tails() -> None:
                     x2="hi:Q",
                     y=y,
                 )
-                + base.mark_point(filled=True, size=55, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+                + base.mark_point(filled=True, size=55, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
                     x="value:Q", y=y
                 )
             ).properties(width=PLOT_WIDTH, height=210)

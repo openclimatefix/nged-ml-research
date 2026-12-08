@@ -16,10 +16,10 @@ for `c1` first: it stores the G4 state (`c1/mode_g4.npy`).
 
 import sys
 
-import e00582_arms as a  # ty: ignore[unresolved-import]
-import e00583_common as c  # ty: ignore[unresolved-import]
-import e00593_export as ex  # ty: ignore[unresolved-import]
-import e00597_common as k  # ty: ignore[unresolved-import]
+import e00582_arms as a  # ty: ignore[import-not-found]
+import e00583_common as c  # ty: ignore[import-not-found]
+import e00593_export as ex  # ty: ignore[import-not-found]
+import e00597_common as k  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

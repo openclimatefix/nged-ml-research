@@ -42,7 +42,7 @@ def false_reverse_chart() -> alt.Chart:
         )
         rows.append({"site": site, "share": float((f["pi"].to_numpy()[sel] > 0.5).mean()) * 100.0})
     base = alt.Chart(pl.DataFrame(rows))
-    bars = base.mark_bar(color=BLUE, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_bar(color=BLUE, aria=False).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "site:N",
             title=None,
@@ -54,7 +54,7 @@ def false_reverse_chart() -> alt.Chart:
     limit = (
         alt.Chart(pl.DataFrame({"y": [2.0]}))
         .mark_rule(color=ORANGE, strokeDash=[4, 3])
-        .encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+        .encode(y="y:Q")  # ty: ignore[missing-attribute]
     )
     print(rows)
     return (bars + limit).properties(

@@ -16,7 +16,7 @@ uv run --no-sync python ml-experiments/00509-*/e00509_contrasts.py
 
 from typing import Final
 
-import e00509_paired as p  # ty: ignore[unresolved-import]
+import e00509_paired as p  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

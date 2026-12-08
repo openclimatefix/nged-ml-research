@@ -43,15 +43,15 @@ def main() -> None:
     )
     order = list(dict.fromkeys(table["contrast"]))
     y = alt.Y("contrast:N", sort=order, title=None, axis=alt.Axis(labelLimit=330))
-    rules = alt.Chart().mark_rule(color=ocf.DATA_BLUE, strokeWidth=3).encode(  # ty: ignore[unresolved-attribute]
+    rules = alt.Chart().mark_rule(color=ocf.DATA_BLUE, strokeWidth=3).encode(  # ty: ignore[missing-attribute]
         y=y,
         x=alt.X("low:Q", title="Change in CRPS (points of effective capacity; above 0 is worse)"),
         x2="high:Q",
     )  # fmt: skip
-    points = alt.Chart().mark_point(color=ocf.BRAND_ORANGE, filled=True, size=90).encode(  # ty: ignore[unresolved-attribute]
+    points = alt.Chart().mark_point(color=ocf.BRAND_ORANGE, filled=True, size=90).encode(  # ty: ignore[missing-attribute]
         y=y, x="delta:Q"
     )  # fmt: skip
-    zero = alt.Chart().mark_rule(color="#202020").encode(x=alt.datum(0))  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart().mark_rule(color="#202020").encode(x=alt.datum(0))  # ty: ignore[missing-attribute]
     chart = (
         alt.layer(rules, points, zero)
         .properties(width=WIDTH - 340, height=150)

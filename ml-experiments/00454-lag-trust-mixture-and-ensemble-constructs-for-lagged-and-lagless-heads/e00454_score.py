@@ -27,14 +27,14 @@ class, with the row count, the mean score, and coverage and pinball loss at q01,
 import argparse
 from typing import Final
 
-import e00404_fit as fit  # ty: ignore[unresolved-import]
-import e00404_report as report  # ty: ignore[unresolved-import]
-import e00404_score as score  # ty: ignore[unresolved-import]
-import e00435_table_p_provisional as prov  # ty: ignore[unresolved-import]
-import e00454_build as build  # ty: ignore[unresolved-import]
+import e00404_fit as fit  # ty: ignore[import-not-found]
+import e00404_report as report  # ty: ignore[import-not-found]
+import e00404_score as score  # ty: ignore[import-not-found]
+import e00435_table_p_provisional as prov  # ty: ignore[import-not-found]
+import e00454_build as build  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-from e00435_tailcore import TAIL_LEVELS, lead_band_expr, widen  # ty: ignore[unresolved-import]
+from e00435_tailcore import TAIL_LEVELS, lead_band_expr, widen  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 SCORE_DIR: Final = build.WORK_DIR / "scores"

@@ -32,9 +32,9 @@ from typing import Final
 os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 
 import altair as alt
-import e00742_charts as e742  # ty: ignore[unresolved-import]
-import e00742_common as e742_paths  # ty: ignore[unresolved-import]
-import e00742_solar_inputs as e742_inputs  # ty: ignore[unresolved-import]
+import e00742_charts as e742  # ty: ignore[import-not-found]
+import e00742_common as e742_paths  # ty: ignore[import-not-found]
+import e00742_solar_inputs as e742_inputs  # ty: ignore[import-not-found]
 import e00743_common as paths
 import e00743_solar_inputs as inputs
 import numpy as np
@@ -70,7 +70,7 @@ def rules() -> alt.Chart:
     return (
         alt.Chart(pl.DataFrame({"hour": [float(h) for h in e742.EDGE_HOURS]}))
         .mark_rule(color=ocf.BLACK_1, opacity=0.5, strokeDash=list(charts.DASH), aria=False)
-        .encode(x="hour:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="hour:Q")  # ty: ignore[missing-attribute]
     )
 
 
@@ -87,7 +87,7 @@ def forecast_panel(*, forecast: pl.DataFrame, observed: pl.DataFrame, title: str
     bands = [
         alt.Chart(forecast.filter(pl.col("arm") == name))
         .mark_area(opacity=0.35, color=BAND_COLOURS[name], clip=True, aria=False)
-        .encode(x=x, y=alt.Y("q05:Q", scale=alt.Scale(domain=[0, 1], clamp=True)), y2="q95:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y=alt.Y("q05:Q", scale=alt.Scale(domain=[0, 1], clamp=True)), y2="q95:Q")  # ty: ignore[missing-attribute]
         for name in ("I", "S")
     ]
     lines = pl.concat(
@@ -99,7 +99,7 @@ def forecast_panel(*, forecast: pl.DataFrame, observed: pl.DataFrame, title: str
     line = (
         alt.Chart(lines)
         .mark_line(clip=True, aria=False, strokeWidth=1.8)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=x, y=y, color=alt.Color("arm:N", scale=colours, legend=legend()), detail="arm:N"
         )
     )
@@ -174,12 +174,12 @@ def ghi_panel(*, ghi: dict[str, pl.DataFrame], title: str) -> charts.Panel:
             )
         )
         .mark_line(opacity=0.35, strokeWidth=0.8, clip=True, aria=False)
-        .encode(x=x, y=y, color=color, detail=alt.Detail(["arm:N", "member:N"]))  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y=y, color=color, detail=alt.Detail(["arm:N", "member:N"]))  # ty: ignore[missing-attribute]
     )
     mean = (
         alt.Chart(frame.group_by("arm", "hour").agg(ghi=pl.col("ghi").mean()))
         .mark_line(strokeWidth=2.2, clip=True, aria=False)
-        .encode(x=x, y=y, color=color, detail="arm:N")  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y=y, color=color, detail="arm:N")  # ty: ignore[missing-attribute]
     )
     return alt.layer(members, mean, rules()).properties(
         width=charts.CONTENT_WIDTH_PX - 90, height=e742.PANEL_HEIGHT_PX, title=title
@@ -215,7 +215,7 @@ def profile_chart() -> charts.Panel:
     line = (
         alt.Chart(long)
         .mark_line(point=True, aria=False, strokeWidth=1.8)
-        .encode(x=x, y=y, color=color, detail="arm:N")  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y=y, color=color, detail="arm:N")  # ty: ignore[missing-attribute]
     )
     return alt.layer(line, rules()).properties(width=charts.CONTENT_WIDTH_PX - 90, height=220)
 

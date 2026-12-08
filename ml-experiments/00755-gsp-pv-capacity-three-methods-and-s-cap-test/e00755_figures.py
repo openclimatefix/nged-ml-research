@@ -38,8 +38,8 @@ from pathlib import Path
 from typing import Any, Final, cast
 
 import altair as alt
-import e00753_figures as f753  # ty: ignore[unresolved-import]
-import e00753_score as s753  # ty: ignore[unresolved-import]
+import e00753_figures as f753  # ty: ignore[import-not-found]
+import e00753_score as s753  # ty: ignore[import-not-found]
 import e00755_common as common755
 import e00755_scap_common as mine
 import e00755_score as score
@@ -139,24 +139,24 @@ def headline_contrast(*, headline: dict[str, Any]) -> alt.TopLevelMixin:
     y = alt.Y("arm:N", title=None, sort=order)
     panels = []
     for label in SERIES_LABEL.values():
-        base = alt.Chart(pl.DataFrame([r for r in rows if r["series"] == label]))  # ty: ignore[unresolved-attribute]
-        interval = base.mark_rule(strokeWidth=3, color=ocf_theme.BRAND_ORANGE, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        base = alt.Chart(pl.DataFrame([r for r in rows if r["series"] == label]))  # ty: ignore[missing-attribute]
+        interval = base.mark_rule(strokeWidth=3, color=ocf_theme.BRAND_ORANGE, aria=False).encode(  # ty: ignore[missing-attribute]
             y=y,
             x=alt.X(
                 "lower:Q", title="CRPS minus the control's (points of capacity; below 0 is better)"
             ),
             x2="upper:Q",
         )
-        point = base.mark_point(filled=True, size=80, color="#222222", aria=False).encode(  # ty: ignore[unresolved-attribute]
+        point = base.mark_point(filled=True, size=80, color="#222222", aria=False).encode(  # ty: ignore[missing-attribute]
             y=y, x="point:Q"
         )
         zero = (
-            alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
             .mark_rule(color="#666666", aria=False)
             .encode(x="x:Q")
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         size = (
-            alt.Chart(pl.DataFrame({"x": [headline["size_points"]]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"x": [headline["size_points"]]}))  # ty: ignore[missing-attribute]
             .mark_rule(color="#666666", strokeDash=[4, 3], aria=False)
             .encode(x="x:Q")
         )
@@ -190,8 +190,8 @@ def seed_pairs(*, headline: dict[str, Any]) -> alt.TopLevelMixin:
             continue
         for seed, value in enumerate(body["seed_pairs"]):
             rows.append({"arm": ARM_LABEL[arm], "seed": seed, "difference": value, "key": arm})
-    base = alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
-    dots = base.mark_point(filled=True, size=60, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    base = alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
+    dots = base.mark_point(filled=True, size=60, aria=False).encode(  # ty: ignore[missing-attribute]
         x=alt.X("seed:O", title="Seed", axis=alt.Axis(labelAngle=0)),
         y=alt.Y("difference:Q", title="CRPS minus the control's, same seed (points)"),
         color=alt.Color(
@@ -205,8 +205,8 @@ def seed_pairs(*, headline: dict[str, Any]) -> alt.TopLevelMixin:
         ),
     )
     zero = (
-        alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(color="#666666", aria=False).encode(y="y:Q")  # ty: ignore[unresolved-attribute]
-    )  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(color="#666666", aria=False).encode(y="y:Q")  # ty: ignore[missing-attribute]
+    )  # ty: ignore[missing-attribute]
     return alt.layer(dots, zero).properties(
         width=PLOT_WIDTH,
         height=230,
@@ -233,7 +233,7 @@ def by_group_chart(
         if r["model"].removesuffix("_avg") in SYSTEM_LABEL and r["model"].endswith("_avg")
     ]
     chart = (
-        alt.Chart(pl.DataFrame(data))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(data))  # ty: ignore[missing-attribute]
         .mark_line(point=True, aria=False)
         .encode(
             x=alt.X(f"{group}:N", sort=order, title=x_title, axis=alt.Axis(labelAngle=0)),
@@ -310,12 +310,12 @@ def example_panel(
     )
     x = alt.X("valid_time:T", title=None, axis=axis)
     band90 = (
-        alt.Chart(bands)  # ty: ignore[unresolved-attribute]
+        alt.Chart(bands)  # ty: ignore[missing-attribute]
         .mark_area(color="#666666", opacity=0.15, aria=False)
         .encode(x=x, y=alt.Y("q05:Q", title="MW"), y2="q95:Q")
     )
     lines = (
-        alt.Chart(pl.concat(medians))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.concat(medians))  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=1.4, aria=False)
         .encode(
             x=x,
@@ -329,7 +329,7 @@ def example_panel(
         )
     )
     obs = (
-        alt.Chart(readings)  # ty: ignore[unresolved-attribute]
+        alt.Chart(readings)  # ty: ignore[missing-attribute]
         .mark_line(color="#111111", strokeWidth=1.6, aria=False)
         .encode(x=x, y="power:Q")
     )
@@ -407,7 +407,7 @@ def loss_histories(*, fold: str, arms: list[str]) -> alt.TopLevelMixin:
                         }
                     )
     chart = (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=1, opacity=0.7, aria=False)
         .encode(
             x=alt.X("epoch:Q", title="Epoch", axis=alt.Axis(tickMinStep=1, format="d")),
@@ -445,7 +445,7 @@ def top_decile_error(*, checks: dict[str, Any]) -> alt.TopLevelMixin:
             )
     models = [m for m in SYSTEM_LABEL if m in {r["model"] for r in rows}]
     chart = (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_bar(aria=False)
         .encode(
             y=alt.Y(
@@ -486,9 +486,9 @@ def kg_by_arm(*, checks: dict[str, Any]) -> alt.TopLevelMixin:
                     "high": values["max"],
                 }
             )
-    base = alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+    base = alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
     y = alt.Y("arm:N", title=None, axis=alt.Axis(labelLimit=0))
-    spread = base.mark_rule(strokeWidth=3, color=ocf_theme.BRAND_ORANGE, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    spread = base.mark_rule(strokeWidth=3, color=ocf_theme.BRAND_ORANGE, aria=False).encode(  # ty: ignore[missing-attribute]
         y=y,
         x=alt.X(
             "low:Q",
@@ -498,7 +498,7 @@ def kg_by_arm(*, checks: dict[str, Any]) -> alt.TopLevelMixin:
         ),
         x2="high:Q",
     )
-    dots = base.mark_point(filled=True, size=70, color="#222222", aria=False).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=70, color="#222222", aria=False).encode(  # ty: ignore[missing-attribute]
         y=y, x="median:Q"
     )
     return (

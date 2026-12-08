@@ -122,19 +122,19 @@ def forecast_chart(*, season: str, series: int, days: int) -> alt.TopLevelMixin:
         sub = pdata[pdata["arm"].isin(arms)]
         base = alt.Chart(sub).encode(x=alt.X("valid_time:T", title="Valid time (UTC)"))
         layers = [
-            alt.Chart(seams).mark_rule(color="#BBBBBB", strokeDash=[2, 3]).encode(x="valid_time:T"),  # ty: ignore[unresolved-attribute]
+            alt.Chart(seams).mark_rule(color="#BBBBBB", strokeDash=[2, 3]).encode(x="valid_time:T"),  # ty: ignore[missing-attribute]
         ]
         if len(arms) == 1:
             layers.append(
-                base.mark_area(opacity=0.2, color=COLOUR[arms[0]]).encode(  # ty: ignore[unresolved-attribute]
+                base.mark_area(opacity=0.2, color=COLOUR[arms[0]]).encode(  # ty: ignore[missing-attribute]
                     y=alt.Y("q05:Q", title="Power (% of capacity)"), y2="q95:Q"
                 )
             )
             layers.append(
-                base.mark_area(opacity=0.35, color=COLOUR[arms[0]]).encode(y="q25:Q", y2="q75:Q")  # ty: ignore[unresolved-attribute]
+                base.mark_area(opacity=0.35, color=COLOUR[arms[0]]).encode(y="q25:Q", y2="q75:Q")  # ty: ignore[missing-attribute]
             )
         layers.append(
-            base.mark_line().encode(  # ty: ignore[unresolved-attribute]
+            base.mark_line().encode(  # ty: ignore[missing-attribute]
                 y=alt.Y("q50:Q", title="Median (% of capacity)", scale=alt.Scale(zero=False)),
                 color=alt.Color(
                     "arm:N",
@@ -144,7 +144,7 @@ def forecast_chart(*, season: str, series: int, days: int) -> alt.TopLevelMixin:
             )
         )
         layers.append(
-            base.mark_line(color=READINGS, strokeWidth=1)  # ty: ignore[unresolved-attribute]
+            base.mark_line(color=READINGS, strokeWidth=1)  # ty: ignore[missing-attribute]
             .encode(y=alt.Y("observed:Q", scale=alt.Scale(zero=False)))
             .transform_filter(alt.datum.arm == arms[0])
         )
@@ -187,12 +187,12 @@ def headline_chart() -> alt.TopLevelMixin:
         .then(pl.lit("Seam stitching (margin +0.05)"))
         .otherwise(pl.lit("Recalibration and injected steps"))
     )
-    base = alt.Chart().encode(y=alt.Y("contrast:N", title=None), color=alt.value(COLOUR["M1"]))  # ty: ignore[unresolved-attribute]
-    zero = alt.Chart().mark_rule(color="#666666").encode(x=alt.datum(0))  # ty: ignore[unresolved-attribute]
-    rule = base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+    base = alt.Chart().encode(y=alt.Y("contrast:N", title=None), color=alt.value(COLOUR["M1"]))  # ty: ignore[missing-attribute]
+    zero = alt.Chart().mark_rule(color="#666666").encode(x=alt.datum(0))  # ty: ignore[missing-attribute]
+    rule = base.mark_rule().encode(  # ty: ignore[missing-attribute]
         x=alt.X("lower:Q", title="CRPS difference (points of capacity)"), x2="upper:Q"
     )
-    points = base.mark_point(filled=True, size=60).encode(x="point:Q")  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=60).encode(x="point:Q")  # ty: ignore[missing-attribute]
     return (
         alt.layer(zero, rule, points)
         .facet(
@@ -225,7 +225,7 @@ def monthly_chart() -> alt.TopLevelMixin:
         .to_pandas()
     )
     return (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X("month:N", title="Fold (origin month)"),
@@ -262,7 +262,7 @@ def calibrator_chart() -> alt.TopLevelMixin:
         series=pl.col("time_series_id").replace_strict(LABEL, return_dtype=pl.String)
     ).to_pandas()
     return (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X("month:N", title="Fold"),
@@ -285,7 +285,7 @@ def seam_chart() -> alt.TopLevelMixin:
         series=pl.col("time_series_id").replace_strict(LABEL, return_dtype=pl.String)
     )
     return (
-        alt.Chart(seam.to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(seam.to_pandas())  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             y=alt.Y("arm:N", sort=list(run.ARMS), title=None),

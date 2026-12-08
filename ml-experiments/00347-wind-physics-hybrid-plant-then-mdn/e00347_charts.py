@@ -82,7 +82,7 @@ def figure_1(*, density: pl.DataFrame, stats: pl.DataFrame) -> alt.VConcatChart:
         heat = (
             alt.Chart(cells)
             .mark_rect(aria=False)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X(
                     "speed0:Q",
                     title="ERA5 100 m wind speed (m/s)",
@@ -105,12 +105,12 @@ def figure_1(*, density: pl.DataFrame, stats: pl.DataFrame) -> alt.VConcatChart:
         band = (
             alt.Chart(bins)
             .mark_area(opacity=0.25, color=ocf.BRAND_ORANGE, aria=False)
-            .encode(x="speed:Q", y="q05:Q", y2="q95:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x="speed:Q", y="q05:Q", y2="q95:Q")  # ty: ignore[missing-attribute]
         )
         median = (
             alt.Chart(bins)
             .mark_line(color=ocf.BRAND_ORANGE, aria=False)
-            .encode(x="speed:Q", y="median:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x="speed:Q", y="median:Q")  # ty: ignore[missing-attribute]
         )
         panels.append(
             alt.layer(heat, band, median).properties(
@@ -155,7 +155,7 @@ def _lines(
         chart = (
             alt.Chart(rows)
             .mark_line(aria=False)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X(
                     "speed:Q", title="ERA5 100 m wind speed (m/s)", scale=alt.Scale(domain=[0, 20])
                 ),
@@ -226,7 +226,7 @@ def figure_4(*, direction: pl.DataFrame) -> alt.VConcatChart:
         band = (
             alt.Chart(rows)
             .mark_area(opacity=0.3, color=ocf.DATA_BLUE, aria=False)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X(
                     "direction_deg:Q",
                     title="ERA5 100 m wind direction (degrees the wind blows from)",
@@ -242,12 +242,12 @@ def figure_4(*, direction: pl.DataFrame) -> alt.VConcatChart:
         line = (
             alt.Chart(rows)
             .mark_line(color=ocf.DATA_BLUE, aria=False)
-            .encode(x="direction_deg:Q", y="ratio:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x="direction_deg:Q", y="ratio:Q")  # ty: ignore[missing-attribute]
         )
         one = (
             alt.Chart(pl.DataFrame({"y": [1.0]}))
             .mark_rule(color=GREY, strokeDash=[4, 3], aria=False)
-            .encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+            .encode(y="y:Q")  # ty: ignore[missing-attribute]
         )
         panels.append(
             alt.layer(one, band, line).properties(
@@ -317,7 +317,7 @@ def figure_5(
         panels.append(
             alt.Chart(frame.filter(pl.col("speed") <= 20))
             .mark_line(aria=False)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("speed:Q", title="ERA5 100 m wind speed (m/s)"),
                 y=alt.Y("power:Q", title="Power (share of top level)"),
                 color=alt.Color(
@@ -369,7 +369,7 @@ def figure_6(*, direction: pl.DataFrame, plant_ratio: pl.DataFrame) -> alt.VConc
         panels.append(
             alt.Chart(pl.concat([data, model]))
             .mark_line(aria=False)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X(
                     "direction_deg:Q",
                     title="ERA5 100 m wind direction (degrees the wind blows from)",
@@ -415,7 +415,7 @@ def figure_7(*, scores: pl.DataFrame) -> alt.VConcatChart:
     for label in common.FARMS:
         rows = scores.filter(pl.col("farm") == label)
         base = alt.Chart(rows).encode(y=alt.Y("plant:N", sort=order, title=None))
-        bars = base.mark_rule(aria=False).encode(  # ty: ignore[unresolved-attribute]
+        bars = base.mark_rule(aria=False).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "lo:Q",
                 title="Quantile score (points of capacity; smaller is better)",
@@ -426,7 +426,7 @@ def figure_7(*, scores: pl.DataFrame) -> alt.VConcatChart:
         )
         points = base.mark_point(
             filled=True, size=70, aria=False
-        ).encode(  # ty: ignore[unresolved-attribute]
+        ).encode(  # ty: ignore[missing-attribute]
             x="score:Q",
             color=alt.Color(
                 "plant:N",
@@ -479,7 +479,7 @@ def figure_8(*, shares: pl.DataFrame) -> alt.VConcatChart:
     top = (
         alt.Chart(shares)
         .mark_bar(aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("farm:N", title=None),
             yOffset=alt.YOffset("rule:N", sort=rules),
             x=alt.X("share:Q", title="Share of scored days flagged (%)"),
@@ -490,7 +490,7 @@ def figure_8(*, shares: pl.DataFrame) -> alt.VConcatChart:
     bottom = (
         alt.Chart(shares)
         .mark_bar(aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("farm:N", title=None),
             yOffset=alt.YOffset("rule:N", sort=rules),
             x=alt.X(
@@ -560,7 +560,7 @@ def figure_9(
         panels.append(
             alt.Chart(pl.DataFrame(rows))
             .mark_line(aria=False)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("speed:Q", title="ERA5 100 m wind speed (m/s)"),
                 y=alt.Y("power:Q", title="Power (share of top level)"),
                 color=alt.Color(

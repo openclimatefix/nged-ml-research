@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.dp_features import default_input_paths

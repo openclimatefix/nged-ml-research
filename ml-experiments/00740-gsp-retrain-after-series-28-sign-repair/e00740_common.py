@@ -205,9 +205,9 @@ def install_arm(*, arm: ArmType, e00669_root: Path | None = None) -> None:
         msg = f"arm {arm}'s power file {target} does not exist; run e00740_inputs.py build"
         raise IsolationError(msg)
     os.environ["E00669_ROOT"] = str(e00669_root or arm_root(arm=arm))
-    import e00087_common as common  # ty: ignore[unresolved-import]
-    import e00087_fit_demand as fd  # ty: ignore[unresolved-import]
-    import e00633_common as k633  # ty: ignore[unresolved-import]
+    import e00087_common as common  # ty: ignore[import-not-found]
+    import e00087_fit_demand as fd  # ty: ignore[import-not-found]
+    import e00633_common as k633  # ty: ignore[import-not-found]
 
     if fd._CACHE:
         msg = "experiment 87's arrays are already loaded, so they hold the wrong arm's power"
@@ -226,8 +226,8 @@ def install_arm(*, arm: ArmType, e00669_root: Path | None = None) -> None:
 
 def assert_installed(*, arm: ArmType) -> None:
     """Assert that the arm is installed and that experiment 87 reads the arm's power file."""
-    import e00087_common as common  # ty: ignore[unresolved-import]
-    import e00633_common as k633  # ty: ignore[unresolved-import]
+    import e00087_common as common  # ty: ignore[import-not-found]
+    import e00633_common as k633  # ty: ignore[import-not-found]
 
     if INSTALLED.get("arm") != arm:
         msg = f"arm {arm} is not the installed arm ({INSTALLED})"
@@ -257,8 +257,8 @@ def cleaned_truth() -> tuple[dict[str, np.ndarray], dict[int, float], dict[int, 
         Each GSP site's cleaned power (share of effective capacity) on experiment 87's grid, each
         series' effective capacity in MW, and each series' site label.
     """
-    import e00087_fit_demand as fd  # ty: ignore[unresolved-import]
-    import e00410_stale_predict as stale  # ty: ignore[unresolved-import]
+    import e00087_fit_demand as fd  # ty: ignore[import-not-found]
+    import e00410_stale_predict as stale  # ty: ignore[import-not-found]
     import polars as pl
 
     if not INSTALLED:

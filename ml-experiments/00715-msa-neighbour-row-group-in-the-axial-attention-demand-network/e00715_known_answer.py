@@ -39,11 +39,11 @@ from typing import Final
 
 os.environ["E00667_PHASE"] = "train"
 
-import e00713_arms as a713  # ty: ignore[unresolved-import]
-import e00713_known_answer as ka  # ty: ignore[unresolved-import]
-import e00713_layout as lay  # ty: ignore[unresolved-import]
-import e00713_model as mdl  # ty: ignore[unresolved-import]
-import e00713_train as tr713  # ty: ignore[unresolved-import]
+import e00713_arms as a713  # ty: ignore[import-not-found]
+import e00713_known_answer as ka  # ty: ignore[import-not-found]
+import e00713_layout as lay  # ty: ignore[import-not-found]
+import e00713_model as mdl  # ty: ignore[import-not-found]
+import e00713_train as tr713  # ty: ignore[import-not-found]
 import e00715_arms as arms
 import e00715_batch as fb
 import e00715_model as f4
@@ -51,7 +51,7 @@ import e00715_neighbours as nb
 import e00715_train as tr
 import e00715_worlds as wd
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 PAIRS: Final = ((2, 5), (9, 14))
@@ -267,12 +267,12 @@ def selftest() -> int:
 
 def load_world(*, month: str, device: str) -> tuple:
     """Return the real fold's pipeline data and the temperature, day type, and half-hour arrays of the grid."""
-    import e00422_prep as prep422  # ty: ignore[unresolved-import]
-    import e00713_inputs as inp  # ty: ignore[unresolved-import]
+    import e00422_prep as prep422  # ty: ignore[import-not-found]
+    import e00713_inputs as inp  # ty: ignore[import-not-found]
 
     arms.install_own_cache()
     pipe = inp.load_pipeline(month=month, phase="train")
-    import e00667_fold as fold  # ty: ignore[unresolved-import]
+    import e00667_fold as fold  # ty: ignore[import-not-found]
 
     assert fold.PHASE == "train", (
         f"the known-answer worlds must be built in the train phase, not {fold.PHASE!r}"

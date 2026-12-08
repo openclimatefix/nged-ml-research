@@ -19,17 +19,17 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Final
 
-import e00310_common as c310  # ty: ignore[unresolved-import]
-import e00310_fit as f310  # ty: ignore[unresolved-import]
-import e00430_common as c430  # ty: ignore[unresolved-import]
-import e00430_fit as f430  # ty: ignore[unresolved-import]
-import e00430_net as n430  # ty: ignore[unresolved-import]
+import e00310_common as c310  # ty: ignore[import-not-found]
+import e00310_fit as f310  # ty: ignore[import-not-found]
+import e00430_common as c430  # ty: ignore[import-not-found]
+import e00430_fit as f430  # ty: ignore[import-not-found]
+import e00430_net as n430  # ty: ignore[import-not-found]
 import e00443_common as common
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.tail_calibration import level_column
-from torch import nn  # ty: ignore[unresolved-import]
+from torch import nn  # ty: ignore[import-not-found]
 
 DEVICE: Final = f430.DEVICE
 INFERENCE_CHUNK: Final[int] = f430.INFERENCE_CHUNK

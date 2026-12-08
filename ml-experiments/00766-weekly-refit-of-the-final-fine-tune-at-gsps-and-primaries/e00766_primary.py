@@ -261,7 +261,7 @@ def install_synthetic_range() -> None:
     extension rows, which moves every event. The wrapper reads the caller's `mr` (the month's
     rows) and passes the range of its first `n_base` rows, as the monthly build does.
     """
-    import e00581_bank as bank  # ty: ignore[unresolved-import]
+    import e00581_bank as bank  # ty: ignore[import-not-found]
 
     original = bank.synthetic_clean
     SAVED["synthetic_clean"] = original
@@ -283,7 +283,7 @@ def install_fold_wrapper() -> None:
     Everything else is installed in `fit_arm` below, because experiment 759's k1 script adds its
     own patches (the embargo of 7 days and the synthetic shifts) after `install` returns.
     """
-    import e00677_fold as fold  # ty: ignore[unresolved-import]
+    import e00677_fold as fold  # ty: ignore[import-not-found]
 
     original = fold.install
     SAVED["fold_install"] = original
@@ -423,7 +423,7 @@ def readout_dir(*, env: dict[str, str]) -> Path:
 
 def cmd_readout(*, e: Any, env: dict[str, str], seeds: list[int], device: str) -> None:
     """Read the refit's networks out at 13 levels on every window (a gate: one window)."""
-    import e00740_fit as f740  # ty: ignore[unresolved-import]
+    import e00740_fit as f740  # ty: ignore[import-not-found]
     import e00766_weekly as weekly
 
     month = env["refit"]
@@ -448,7 +448,7 @@ def cmd_readout(*, e: Any, env: dict[str, str], seeds: list[int], device: str) -
 
 def cmd_control13(*, e: Any, env: dict[str, str], seeds: list[int], device: str) -> None:
     """Read the stored day-0 networks out at 13 levels over the month and check the 11 stored levels."""
-    import e00740_fit as f740  # ty: ignore[unresolved-import]
+    import e00740_fit as f740  # ty: ignore[import-not-found]
     import e00766_weekly as weekly
     import polars as pl
 
@@ -576,8 +576,8 @@ def run(*, args: argparse.Namespace) -> None:
     for entry in mine.pythonpath_entries():
         if str(entry) not in sys.path:
             sys.path.insert(0, str(entry))
-    import e00704_arm  # ty: ignore[unresolved-import]  # noqa: F401  (the CAMS patch, before the chain imports the pipeline)
-    import e00759_train  # ty: ignore[unresolved-import]
+    import e00704_arm  # ty: ignore[import-not-found]  # noqa: F401  (the CAMS patch, before the chain imports the pipeline)
+    import e00759_train  # ty: ignore[import-not-found]
 
     mine.require_dependencies()
     e00759_train.install(arm="P0")

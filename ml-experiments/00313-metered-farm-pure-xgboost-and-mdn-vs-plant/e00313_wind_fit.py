@@ -26,13 +26,13 @@ from typing import Final
 for _name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
     os.environ.setdefault(_name, "1")
 
-import e00285_common as c285  # noqa: E402  # ty: ignore[unresolved-import]
-import e00285_run as run285  # noqa: E402  # ty: ignore[unresolved-import]
-import e00310_fit as f310  # noqa: E402  # ty: ignore[unresolved-import]
+import e00285_common as c285  # noqa: E402  # ty: ignore[import-not-found]
+import e00285_run as run285  # noqa: E402  # ty: ignore[import-not-found]
+import e00310_fit as f310  # noqa: E402  # ty: ignore[import-not-found]
 import e00313_common as common  # noqa: E402
 import numpy as np  # noqa: E402
 import polars as pl  # noqa: E402
-import torch  # noqa: E402  # ty: ignore[unresolved-import]
+import torch  # noqa: E402  # ty: ignore[import-not-found]
 import xgboost as xgb  # noqa: E402
 
 FARMS: Final[tuple[str, ...]] = ("W1", "W2", "W3")

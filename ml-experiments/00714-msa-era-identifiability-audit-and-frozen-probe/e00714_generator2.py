@@ -33,8 +33,8 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Final, Literal
 
-import e00660_generator as gen  # ty: ignore[unresolved-import]
-import e00709_features as f709  # ty: ignore[unresolved-import]
+import e00660_generator as gen  # ty: ignore[import-not-found]
+import e00709_features as f709  # ty: ignore[import-not-found]
 import e00714_common as common
 import numpy as np
 import polars as pl

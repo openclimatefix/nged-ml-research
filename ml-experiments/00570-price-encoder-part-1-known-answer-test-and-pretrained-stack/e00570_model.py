@@ -11,11 +11,11 @@ vector. Stage `pre` feeds the latent to `mixer_pre`; stage `ft` feeds it to `mix
 
 from typing import Final
 
-import e00397_models as base  # ty: ignore[unresolved-import]
-import e00554_model as m  # ty: ignore[unresolved-import]
-import e00570_price as price  # ty: ignore[unresolved-import]
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import e00397_models as base  # ty: ignore[import-not-found]
+import e00554_model as m  # ty: ignore[import-not-found]
+import e00570_price as price  # ty: ignore[import-not-found]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
 N_BASE: Final[int] = m.N_INPUTS
 IDX_COL: Final[int] = N_BASE
@@ -96,8 +96,8 @@ def load_pretrained(*, model: nn.Module, path: str, fresh_seed: int, keep_price:
     with torch.random.fork_rng(devices=[]):
         torch.manual_seed(fresh_seed)
         fresh = base.mlp(
-            n_in=model.mixer_ft[0].in_features,  # ty: ignore[not-subscriptable,unresolved-attribute]
+            n_in=model.mixer_ft[0].in_features,  # ty: ignore[not-subscriptable,missing-attribute]
             hidden=m.MIXER_HIDDEN, layers=2, n_out=3 * m.COMPONENTS, dropout=m.DROPOUT,
         )  # fmt: skip
         base.init_head(head=fresh, components=m.COMPONENTS)
-    model.mixer_ft.load_state_dict(fresh.state_dict())  # ty: ignore[unresolved-attribute]
+    model.mixer_ft.load_state_dict(fresh.state_dict())  # ty: ignore[missing-attribute]

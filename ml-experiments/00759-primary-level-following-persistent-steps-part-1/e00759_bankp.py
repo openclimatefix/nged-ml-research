@@ -23,8 +23,8 @@ from typing import Any, Final
 import e00759_common as paths
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
-from e00667_export import KEYS  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
+from e00667_export import KEYS  # ty: ignore[import-not-found]
 
 LAG_FIRST: Final[int] = 37
 LAG_WIDTH: Final[int] = 8
@@ -64,7 +64,7 @@ def run(*, e: Any, arm: Any, passes: list[int] | None, device: str) -> None:
         passes: The passes to run; all `BANK_PASSES` when None.
         device: The torch device.
     """
-    import e00578_common as k578  # ty: ignore[unresolved-import]
+    import e00578_common as k578  # ty: ignore[import-not-found]
 
     assert os.environ.get("E00677_PHASE") == "predict", "the bank needs the scored window open"
     arm_name = os.environ["E00759_ARM"]

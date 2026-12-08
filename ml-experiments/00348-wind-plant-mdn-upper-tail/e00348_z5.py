@@ -19,8 +19,8 @@ Works on stored forecasts only (tier 1), with no neural network:
 
 from typing import Final
 
-import e00303_common as c303  # isort: skip  # ty: ignore[unresolved-import]
-import e00347_s4_data as data  # isort: skip  # ty: ignore[unresolved-import]
+import e00303_common as c303  # isort: skip  # ty: ignore[import-not-found]
+import e00347_s4_data as data  # isort: skip  # ty: ignore[import-not-found]
 import e00348_common as common
 import numpy as np
 import polars as pl
@@ -135,7 +135,7 @@ def replicate_z5() -> None:
     Run after the main scores were read (the plan said z5 could not be replicated; the default's
     replicate forecasts turned out to exist), so the replicate is post hoc.
     """
-    import e00347_s4_data as d347  # isort: skip  # ty: ignore[unresolved-import]
+    import e00347_s4_data as d347  # isort: skip  # ty: ignore[import-not-found]
 
     hind = data.hindcast_frame()
     in_rep = (hind["power_fcst_init_time"] >= data.REPLICATE_START).to_numpy()

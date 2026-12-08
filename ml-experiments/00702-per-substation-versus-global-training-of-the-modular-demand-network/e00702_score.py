@@ -25,7 +25,7 @@ import csv
 from pathlib import Path
 from typing import Final
 
-import e00668_score_lib as lib  # ty: ignore[unresolved-import]
+import e00668_score_lib as lib  # ty: ignore[import-not-found]
 import e00702_core as core
 import numpy as np
 import polars as pl

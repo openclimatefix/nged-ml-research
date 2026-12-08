@@ -29,7 +29,7 @@ def left(lines: list[str]) -> alt.TitleParams:
 def zero_rule(*, value: float, color: str, dash: list[int] | None = None) -> alt.Chart:
     """Return a vertical reference rule."""
     return (
-        alt.Chart(pl.DataFrame({"x": [value]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [value]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=color, strokeDash=dash or [])
         .encode(x="x:Q")
     )
@@ -43,10 +43,10 @@ def interval_chart(
     base = alt.Chart(frame).encode(
         y=alt.Y("label:N", sort=order, title=None, axis=alt.Axis(labelLimit=330))
     )
-    line = base.mark_rule(color=ocf.DATA_BLUE, strokeWidth=3).encode(  # ty: ignore[unresolved-attribute]
+    line = base.mark_rule(color=ocf.DATA_BLUE, strokeWidth=3).encode(  # ty: ignore[missing-attribute]
         x=alt.X("low:Q", title=x_title), x2="high:Q"
     )
-    dot = base.mark_point(filled=True, size=90, color=ocf.BRAND_ORANGE).encode(x="estimate:Q")  # ty: ignore[unresolved-attribute]
+    dot = base.mark_point(filled=True, size=90, color=ocf.BRAND_ORANGE).encode(x="estimate:Q")  # ty: ignore[missing-attribute]
     return (rules + line + dot).properties(
         width=WIDTH, height=26 * len(order) + 30, title=left(title)
     )
@@ -118,11 +118,11 @@ def figure_2(*, regress: dict) -> None:
     base = alt.Chart(frame).encode(
         y=alt.Y("source:N", sort=order, title=None, axis=alt.Axis(labelLimit=330))
     )
-    band = base.mark_bar(height=16, opacity=0.35, color="#9A9A9A").encode(  # ty: ignore[unresolved-attribute]
+    band = base.mark_bar(height=16, opacity=0.35, color="#9A9A9A").encode(  # ty: ignore[missing-attribute]
         x=alt.X("low:Q", title="Days out of 37"), x2="high:Q"
     )
-    mean = base.mark_tick(color="#555555", thickness=2, size=20).encode(x="mean:Q")  # ty: ignore[unresolved-attribute]
-    obs = base.mark_point(filled=True, size=100, color=ocf.BRAND_ORANGE).encode(x="observed:Q")  # ty: ignore[unresolved-attribute]
+    mean = base.mark_tick(color="#555555", thickness=2, size=20).encode(x="mean:Q")  # ty: ignore[missing-attribute]
+    obs = base.mark_point(filled=True, size=100, color=ocf.BRAND_ORANGE).encode(x="observed:Q")  # ty: ignore[missing-attribute]
     chart = (band + mean + obs).properties(
         width=WIDTH,
         height=110,

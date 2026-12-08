@@ -125,7 +125,7 @@ _STATE: dict[str, Any] = {}
 
 def _worker(job: tuple[str, datetime]) -> str:
     """Fit one job in a worker process with one thread, and write its files."""
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     torch.set_num_threads(1)
     site, cut = job

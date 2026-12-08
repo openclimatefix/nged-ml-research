@@ -114,12 +114,12 @@ def figure_headline(*, data: dict) -> alt.TopLevelMixin:
         ),
     )
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=GREY, strokeDash=[4, 3])
         .encode(x="x:Q")
     )
-    rule = base.mark_rule(strokeWidth=2).encode(x="low:Q", x2="high:Q")  # ty: ignore[unresolved-attribute]
-    dot = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+    rule = base.mark_rule(strokeWidth=2).encode(x="low:Q", x2="high:Q")  # ty: ignore[missing-attribute]
+    dot = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "estimate:Q",
             title="Difference in quantile score (points; below zero favours the first arm)",
@@ -153,7 +153,7 @@ def figure_absolute(*, data: dict) -> alt.TopLevelMixin:
         )
     labels = [ARM_LABELS[a] for a in order]
     return (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             y=alt.Y("arm:N", sort=labels, title=None, axis=alt.Axis(labelLimit=260)),
@@ -197,7 +197,7 @@ def figure_filter(*, nofilter: dict) -> alt.TopLevelMixin:
         )
     colours = {"without the filter": ocf.DATA_SKY, "with the filter": ocf.BRAND_ORANGE}
     return (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             y=alt.Y("fit:N", sort=list(fit_sets.values()), title=None),
@@ -254,7 +254,7 @@ def figure_events(*, events: dict) -> alt.TopLevelMixin:
             legend=alt.Legend(title="Christmas or year", orient="top", direction="horizontal"),
         ),
     )
-    dots = base.mark_point(filled=True, size=70).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=70).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "ratio:Q",
             title="Quantile score on event days / ordinary weekdays, same half-hours",

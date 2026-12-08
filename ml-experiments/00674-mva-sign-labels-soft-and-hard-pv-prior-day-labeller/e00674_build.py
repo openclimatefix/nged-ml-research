@@ -10,8 +10,8 @@ The eight are built by a separate call (`--eight`) so that the thresholds are fr
 
 import argparse
 
-import e00506_data as data  # ty: ignore[unresolved-import]
-import e00674_features as feat  # ty: ignore[unresolved-import]
+import e00506_data as data  # ty: ignore[import-not-found]
+import e00674_features as feat  # ty: ignore[import-not-found]
 import polars as pl
 
 

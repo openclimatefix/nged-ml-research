@@ -14,7 +14,7 @@ from pathlib import Path
 
 import e00765_common as paths
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 
 def files_digest(*, files: Iterable[Path]) -> str:

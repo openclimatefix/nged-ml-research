@@ -12,9 +12,9 @@ Usage: python e00638_analyse.py
 import json
 from datetime import UTC, datetime
 
-import e00634_analyse as a634  # ty: ignore[unresolved-import]
-import e00634_common as k634  # ty: ignore[unresolved-import]
-import e00634_probe as p634  # ty: ignore[unresolved-import]
+import e00634_analyse as a634  # ty: ignore[import-not-found]
+import e00634_common as k634  # ty: ignore[import-not-found]
+import e00634_probe as p634  # ty: ignore[import-not-found]
 import e00638_common as k
 import numpy as np
 import polars as pl
@@ -143,7 +143,7 @@ def donor_context() -> pl.DataFrame:
 
 def energy_ratio() -> pl.DataFrame:
     """Return the climatological shape's energy over the real farm's, 10:00 to 15:00 UTC after each start."""
-    import e00405_prep as p5  # ty: ignore[unresolved-import]
+    import e00405_prep as p5  # ty: ignore[import-not-found]
 
     rows = []
     for farm in k634.FARMS:

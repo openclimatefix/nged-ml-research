@@ -22,11 +22,11 @@ stratum, lead day), `reliability.parquet`, `dropped.csv`, `survival_curves.csv`.
 Usage: python e00652_score.py
 """
 
-import e00650_common as c650  # ty: ignore[unresolved-import]
-import e00650_fit as f650  # ty: ignore[unresolved-import]
-import e00650_score as s650  # ty: ignore[unresolved-import]
-import e00652_common as c652  # ty: ignore[unresolved-import]
-import e00652_fit as f652  # ty: ignore[unresolved-import]
+import e00650_common as c650  # ty: ignore[import-not-found]
+import e00650_fit as f650  # ty: ignore[import-not-found]
+import e00650_score as s650  # ty: ignore[import-not-found]
+import e00652_common as c652  # ty: ignore[import-not-found]
+import e00652_fit as f652  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from scipy import optimize, stats
@@ -90,8 +90,8 @@ def cond_survival(
 
 
 def prior_survival(*, age_days: np.ndarray, lead_h: np.ndarray) -> np.ndarray:
-    import e00647_head as h  # ty: ignore[unresolved-import]
-    import torch  # ty: ignore[unresolved-import]
+    import e00647_head as h  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[import-not-found]
 
     return h.survival_probability(
         age_days=torch.from_numpy(age_days.astype(np.float32)),

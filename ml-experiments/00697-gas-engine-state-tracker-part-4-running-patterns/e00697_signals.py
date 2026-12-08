@@ -24,24 +24,24 @@ from typing import Final
 
 import altair as alt
 import polars as pl
-from e00697_analysis import (  # ty: ignore[unresolved-import]
+from e00697_analysis import (  # ty: ignore[import-not-found]
     cell_bins,
     stable_seed,
     two_group_share,
     usable,
     with_state,
 )
-from e00697_common import (  # ty: ignore[unresolved-import]
+from e00697_common import (  # ty: ignore[import-not-found]
     EVENING_FIRST,
     EVENING_LAST,
     MIN_DAYS_PER_BIN,
     PRINTED_DIR,
     Estimate,
 )
-from e00697_drivers import bank_holiday_dates  # ty: ignore[unresolved-import]
-from e00697_figures import BLUE, ORANGE, SKY, host_null_frame, save  # ty: ignore[unresolved-import]
-from e00697_frame import load_frame  # ty: ignore[unresolved-import]
-from e00697_signals_download import SIGNALS_DIR  # ty: ignore[unresolved-import]
+from e00697_drivers import bank_holiday_dates  # ty: ignore[import-not-found]
+from e00697_figures import BLUE, ORANGE, SKY, host_null_frame, save  # ty: ignore[import-not-found]
+from e00697_frame import load_frame  # ty: ignore[import-not-found]
+from e00697_signals_download import SIGNALS_DIR  # ty: ignore[import-not-found]
 
 HALF_HOURLY_SIGNALS: Final[dict[str, tuple[str, str]]] = {
     "apx_price": ("apx_mid", "Within-day price (APX index)"),
@@ -256,21 +256,21 @@ def figures(*, series: dict[str, pl.DataFrame]) -> None:
     """Draw the two panels: top-minus-bottom differences, and weekday evening shares by event."""
     data = third_rows(series=series)
     domain = list(SERIES.values())
-    base = alt.Chart(data)  # ty: ignore[unresolved-attribute]
+    base = alt.Chart(data)  # ty: ignore[missing-attribute]
     color = alt.Color(
         "series:N",
         scale=alt.Scale(domain=domain, range=COLOURS),
         legend=alt.Legend(title=None, labelLimit=300),
     )
     chart = (
-        base.mark_rule(aria=False).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule(aria=False).encode(  # ty: ignore[missing-attribute]
             y=alt.Y("signal:N", title=None, sort=None, axis=alt.Axis(labelLimit=240)),
             yOffset="series:N",
             x=alt.X("lo:Q", title="Running share, top third minus bottom third (95% interval)"),
             x2="hi:Q",
             color=color,
         )
-        + base.mark_point(aria=False, filled=True, size=40).encode(  # ty: ignore[unresolved-attribute]
+        + base.mark_point(aria=False, filled=True, size=40).encode(  # ty: ignore[missing-attribute]
             y=alt.Y("signal:N", sort=None),
             yOffset="series:N",
             x="difference:Q",
@@ -279,7 +279,7 @@ def figures(*, series: dict[str, pl.DataFrame]) -> None:
     ).properties(width=240, height=200)
     save(chart=chart, name="g9_other_signals_by_third")
     events = (
-        alt.Chart(event_rows(series=series))  # ty: ignore[unresolved-attribute]
+        alt.Chart(event_rows(series=series))  # ty: ignore[missing-attribute]
         .mark_bar(aria=False)
         .encode(
             y=alt.Y("group:N", title=None, sort=None),

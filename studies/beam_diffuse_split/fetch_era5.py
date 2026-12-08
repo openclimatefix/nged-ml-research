@@ -32,7 +32,7 @@ from pathlib import Path
 from typing import Final
 
 # cdsapi is not a workspace dependency; this throwaway script is run with `uv run --with cdsapi`.
-import cdsapi  # ty: ignore[unresolved-import]
+import cdsapi  # ty: ignore[import-not-found]
 from studies.era5_grid import AREA, FIRST_MONTH_OF_FIRST_YEAR, FIRST_YEAR, LAST_YEAR
 from studies.sources import ERA5_PRODUCT_DIR
 

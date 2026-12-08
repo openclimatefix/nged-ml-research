@@ -16,7 +16,7 @@ from typing import Final
 
 import altair as alt
 
-import e00326_score as score326  # isort: skip  # ty: ignore[unresolved-import]
+import e00326_score as score326  # isort: skip  # ty: ignore[import-not-found]
 import e00342_common as common
 import numpy as np
 import plotting.ocf_theme as ocf
@@ -104,14 +104,14 @@ def figure_1(*, score: dict) -> alt.TopLevelMixin:
                 legend=alt.Legend(title=None, orient="top"),
             ),
         )
-        points = base.mark_point(filled=True, size=55).encode(  # ty: ignore[unresolved-attribute]
+        points = base.mark_point(filled=True, size=55).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "estimate:Q",
                 title="Score minus the default's (points of capacity; lower is better)",
             )
         )
-        bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[unresolved-attribute]
-        zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=GREY).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[missing-attribute]
+        zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=GREY).encode(x="x:Q")  # ty: ignore[missing-attribute]
         panels.append(
             alt.layer(zero, bars, points).properties(
                 width=WIDTH,
@@ -161,7 +161,7 @@ def figure_shares(*, score: dict) -> alt.TopLevelMixin:
     for level, nominal in (("above q95 (nominal 5%)", 5.0), ("above q99 (nominal 1%)", 1.0)):
         part = data.filter(pl.col("level") == level)
         points = (
-            alt.Chart(part)  # ty: ignore[unresolved-attribute]
+            alt.Chart(part)  # ty: ignore[missing-attribute]
             .mark_point(filled=True, size=50)
             .encode(
                 x=alt.X("arm:N", sort=list(arms.values()), title=None),
@@ -178,7 +178,7 @@ def figure_shares(*, score: dict) -> alt.TopLevelMixin:
             )
         )
         rule = (
-            alt.Chart(pl.DataFrame({"share": [nominal]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"share": [nominal]}))  # ty: ignore[missing-attribute]
             .mark_rule(color="black", strokeDash=[4, 3])
             .encode(y="share:Q")
         )
@@ -299,19 +299,19 @@ def curve_frames() -> tuple[pl.DataFrame, pl.DataFrame, pl.DataFrame, dict]:
 
 def _rules(*, mark: dict, x_max: float) -> list:
     rules = [
-        alt.Chart(pl.DataFrame({"x": [mark["cut_in"]]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [mark["cut_in"]]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=GREY, strokeDash=[2, 2])
         .encode(x="x:Q"),
     ]
     if mark["rated"] <= x_max:
         rules.append(
-            alt.Chart(pl.DataFrame({"x": [mark["rated"]]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"x": [mark["rated"]]}))  # ty: ignore[missing-attribute]
             .mark_rule(color=GREY, strokeDash=[6, 3])
             .encode(x="x:Q")
         )
     if mark["idle"]:
         rules.append(
-            alt.Chart(pl.DataFrame({"y": [mark["idle"][0]], "y2": [mark["idle"][1]]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"y": [mark["idle"][0]], "y2": [mark["idle"][1]]}))  # ty: ignore[missing-attribute]
             .mark_rect(color=ocf.DATA_SKY, opacity=0.25)
             .encode(y="y:Q", y2="y2:Q")
         )
@@ -330,7 +330,7 @@ def figure_curves(
         scale_x = alt.Scale(domain=[0, x_max])
         obs = observed.filter((pl.col("panel") == panel) & (pl.col("speed") <= x_max))
         band = (
-            alt.Chart(obs)  # ty: ignore[unresolved-attribute]
+            alt.Chart(obs)  # ty: ignore[missing-attribute]
             .mark_area(opacity=0.2, color="black")
             .encode(
                 x=alt.X("speed:Q", scale=scale_x, title="100 m wind speed (m/s)"),
@@ -339,12 +339,12 @@ def figure_curves(
             )
         )
         median = (
-            alt.Chart(obs)  # ty: ignore[unresolved-attribute]
+            alt.Chart(obs)  # ty: ignore[missing-attribute]
             .mark_line(color="black", strokeWidth=1.5)
             .encode(x=alt.X("speed:Q", scale=scale_x), y="median:Q")
         )
         observed_tail = (
-            alt.Chart(obs)  # ty: ignore[unresolved-attribute]
+            alt.Chart(obs)  # ty: ignore[missing-attribute]
             .transform_fold(["obs_q95", "obs_q99"], as_=["level", "tail"])
             .mark_line(color="black", strokeWidth=1.8)
             .encode(
@@ -359,7 +359,7 @@ def figure_curves(
         )
         data = fc.filter((pl.col("panel") == panel) & (pl.col("speed") <= x_max))
         lines = (
-            alt.Chart(data)  # ty: ignore[unresolved-attribute]
+            alt.Chart(data)  # ty: ignore[missing-attribute]
             .transform_fold(["q95", "q99"], as_=["level", "tail"])
             .mark_line(strokeWidth=1.4)
             .encode(
@@ -412,11 +412,11 @@ def figure_difference(*, diff: pl.DataFrame, marks: dict) -> alt.TopLevelMixin:
         data = diff.filter((pl.col("panel") == panel) & (pl.col("speed") <= 20.0))
         charts.append(
             alt.layer(
-                alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(color=GREY).encode(y="y:Q"),  # ty: ignore[unresolved-attribute]
-                alt.Chart(pl.DataFrame({"x": [marks[panel]["cut_in"]]}))  # ty: ignore[unresolved-attribute]
+                alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(color=GREY).encode(y="y:Q"),  # ty: ignore[missing-attribute]
+                alt.Chart(pl.DataFrame({"x": [marks[panel]["cut_in"]]}))  # ty: ignore[missing-attribute]
                 .mark_rule(color=GREY, strokeDash=[2, 2])
                 .encode(x="x:Q"),
-                alt.Chart(data)  # ty: ignore[unresolved-attribute]
+                alt.Chart(data)  # ty: ignore[missing-attribute]
                 .mark_line(strokeWidth=1.6)
                 .encode(
                     x=alt.X("speed:Q", title="Ensemble-mean 100 m wind speed (m/s)"),

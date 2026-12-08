@@ -21,15 +21,15 @@ import time
 from dataclasses import dataclass, field
 from typing import Final
 
-import e00558_lags as lags  # ty: ignore[unresolved-import]
-import e00713_layout as lay  # ty: ignore[unresolved-import]
-import e00713_model as mdl  # ty: ignore[unresolved-import]
-import e00713_train as tr  # ty: ignore[unresolved-import]
+import e00558_lags as lags  # ty: ignore[import-not-found]
+import e00713_layout as lay  # ty: ignore[import-not-found]
+import e00713_model as mdl  # ty: ignore[import-not-found]
+import e00713_train as tr  # ty: ignore[import-not-found]
 import e00770_common as mine
 import e00770_level as level
 import e00770_patch  # noqa: F401
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from e00770_model import GspMsaNet
 
 STEP_SEED_TAG: Final[int] = 770

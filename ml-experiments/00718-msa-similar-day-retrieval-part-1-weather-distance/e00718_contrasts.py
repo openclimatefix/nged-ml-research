@@ -26,8 +26,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Final
 
-import e00713_arms as a713  # ty: ignore[unresolved-import]
-import e00713_score as s713  # ty: ignore[unresolved-import]
+import e00713_arms as a713  # ty: ignore[import-not-found]
+import e00713_score as s713  # ty: ignore[import-not-found]
 import e00718_arms as arms
 import e00718_decision as dec
 import e00718_score as sc
@@ -742,7 +742,7 @@ def main() -> int:
         per_seed, averaged, groups, star = _load(
             part=part, months=a713.ALL_FOLDS, seeds=arms.SCREEN_SEEDS, optional=sorted(named)
         )
-        sites = s713.k578.sites()  # ty: ignore[unresolved-attribute]
+        sites = s713.k578.sites()  # ty: ignore[missing-attribute]
         labels = dict(zip(sites["time_series_id"].to_list(), sites["label"].to_list(), strict=True))
         _write(
             part=part,
@@ -759,7 +759,7 @@ def main() -> int:
         per_seed, averaged, groups, star = _load(
             part=part, months=folds, seeds=arms.SCREEN_SEEDS, optional=sorted(named)
         )
-        sites = s713.k578.sites()  # ty: ignore[unresolved-attribute]
+        sites = s713.k578.sites()  # ty: ignore[missing-attribute]
         labels = dict(zip(sites["time_series_id"].to_list(), sites["label"].to_list(), strict=True))
         out = report_only(
             part=part, per_seed=per_seed, averaged=averaged, groups=groups, star=star, labels=labels

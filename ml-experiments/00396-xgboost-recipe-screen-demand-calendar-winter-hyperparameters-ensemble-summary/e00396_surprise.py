@@ -29,9 +29,9 @@ $(ls -d ml-experiments/00396-*) \\
 
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00391_fit as fit  # ty: ignore[unresolved-import]
-import e00391_stage1 as stage1  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00391_fit as fit  # ty: ignore[import-not-found]
+import e00391_stage1 as stage1  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

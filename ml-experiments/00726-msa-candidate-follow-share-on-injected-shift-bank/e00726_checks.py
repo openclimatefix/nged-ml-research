@@ -158,7 +158,7 @@ def check_kc3() -> bool:
 def check_kc6(*, month: str, seed: int, r: int, primary: int, set_index: int) -> bool:
     """KC6: the forecast of a Primary the shift cannot reach equals the stored forecast, and the cut
     equals the uncut file."""
-    import e00578_common as k578  # ty: ignore[unresolved-import]
+    import e00578_common as k578  # ty: ignore[import-not-found]
 
     nb_of, _labels, ids = com.neighbour_lists()
     one = read_mine(
@@ -476,7 +476,7 @@ def check_kc4(*, month: str) -> bool:
 
 
 def check_kw(*, month: str) -> bool:
-    import e00713_weather_lookahead as wl  # ty: ignore[unresolved-import]
+    import e00713_weather_lookahead as wl  # ty: ignore[import-not-found]
     from datetime import UTC, datetime
 
     y, m = (int(v) for v in month.split("-"))

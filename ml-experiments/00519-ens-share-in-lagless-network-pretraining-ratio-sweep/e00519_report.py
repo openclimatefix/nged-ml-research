@@ -15,12 +15,12 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00407_score as s407  # ty: ignore[unresolved-import]
-import e00425_prep as prep425  # ty: ignore[unresolved-import]
-import e00470_build as build470  # ty: ignore[unresolved-import]
-import e00519_fit as fit  # ty: ignore[unresolved-import]
-import e00519_score as score  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00407_score as s407  # ty: ignore[import-not-found]
+import e00425_prep as prep425  # ty: ignore[import-not-found]
+import e00470_build as build470  # ty: ignore[import-not-found]
+import e00519_fit as fit  # ty: ignore[import-not-found]
+import e00519_score as score  # ty: ignore[import-not-found]
 import polars as pl
 from plotting import ocf_theme as theme
 
@@ -135,16 +135,16 @@ def figures() -> None:
                 title="ENS share of every pretraining batch (%)",
                 scale=alt.Scale(domain=[0, 105]),
             )
-        )  # ty: ignore[unresolved-attribute]
-        bar = base.mark_rule(strokeWidth=3, color=theme.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
+        bar = base.mark_rule(strokeWidth=3, color=theme.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
             y=alt.Y("low_bonferroni:Q", title="CRPS minus 0% control F0"), y2="high_bonferroni:Q"
-        )  # ty: ignore[unresolved-attribute]
-        dot = base.mark_point(filled=True, size=70, color=theme.DATA_BLUE).encode(y="difference:Q")  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
+        dot = base.mark_point(filled=True, size=70, color=theme.DATA_BLUE).encode(y="difference:Q")  # ty: ignore[missing-attribute]
         zero = (
-            alt.Chart(pl.DataFrame({"y": [0.0]}).to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"y": [0.0]}).to_pandas())  # ty: ignore[missing-attribute]
             .mark_rule(color="black")
             .encode(y="y:Q")
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         panels.append(
             alt.layer(zero, bar, dot).properties(
                 width=WIDTH, height=150, title=alt.TitleParams(label, anchor="start")
@@ -173,16 +173,16 @@ def figures() -> None:
     order = ["NF25 - E25", "NF50 - L-mix", "Z25 - E25", "Z50 - L-mix", "F0 - L-Ww"]
     for label in GROUP_LABEL.values():
         part = flag[(flag["group"] == label) & flag["contrast"].isin(order)]
-        base = alt.Chart(part).encode(y=alt.Y("contrast:N", sort=order, title=None))  # ty: ignore[unresolved-attribute]
-        bar = base.mark_rule(strokeWidth=3, color=theme.DATA_SKY).encode(  # ty: ignore[unresolved-attribute]
+        base = alt.Chart(part).encode(y=alt.Y("contrast:N", sort=order, title=None))  # ty: ignore[missing-attribute]
+        bar = base.mark_rule(strokeWidth=3, color=theme.DATA_SKY).encode(  # ty: ignore[missing-attribute]
             x=alt.X("low_bonferroni:Q", title="CRPS difference"), x2="high_bonferroni:Q"
-        )  # ty: ignore[unresolved-attribute]
-        dot = base.mark_point(filled=True, size=70, color=theme.DATA_SKY).encode(x="difference:Q")  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
+        dot = base.mark_point(filled=True, size=70, color=theme.DATA_SKY).encode(x="difference:Q")  # ty: ignore[missing-attribute]
         zero = (
-            alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas())  # ty: ignore[missing-attribute]
             .mark_rule(color="black")
             .encode(x="x:Q")
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         panels.append(
             alt.layer(zero, bar, dot).properties(
                 width=WIDTH, height=130, title=alt.TitleParams(label, anchor="start")
@@ -222,12 +222,12 @@ def figures() -> None:
             theme.BRAND_ORANGE,
         ],
     )
-    alt.Chart(diff).mark_bar().encode(  # ty: ignore[unresolved-attribute]
+    alt.Chart(diff).mark_bar().encode(  # ty: ignore[missing-attribute]
         x=alt.X("band:N", sort=list(BANDS), title=None),
         xOffset="arm:N",
         y=alt.Y("diff:Q", title="CRPS minus F0 (points of capacity)"),
         color=alt.Color("arm:N", scale=scale, legend=alt.Legend(orient="top", title=None)),
-    ).properties(width=240, height=200).facet(column=alt.Column("label:N", title=None)).properties(  # ty: ignore[unresolved-attribute]
+    ).properties(width=240, height=200).facet(column=alt.Column("label:N", title=None)).properties(  # ty: ignore[missing-attribute]
         title=alt.TitleParams(
             "CRPS by horizon band minus the 0% control F0 (pooled over five folds; no interval)",
             anchor="start",
@@ -247,10 +247,10 @@ def figures() -> None:
         )
         .to_pandas()
     )
-    alt.Chart(q99).mark_line(point=True, color=theme.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+    alt.Chart(q99).mark_line(point=True, color=theme.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
         x=alt.X("share:Q", title="ENS share of every pretraining batch (%)"),
         y=alt.Y("pin_q99:Q", title="q99 pinball loss", scale=alt.Scale(zero=False)),
-    ).properties(width=240, height=200).facet(column=alt.Column("label:N", title=None)).properties(  # ty: ignore[unresolved-attribute]
+    ).properties(width=240, height=200).facet(column=alt.Column("label:N", title=None)).properties(  # ty: ignore[missing-attribute]
         title=alt.TitleParams(
             "q99 pinball loss against ENS share (points of capacity)", anchor="start"
         )
@@ -295,26 +295,26 @@ def examples() -> None:
                 scale=alt.Scale(domain=list(window), nice=False),
             )
             main = one["F0"].filter(pl.col("day").is_between(*window)).to_pandas()
-            band = alt.Chart(main).encode(x=x)  # ty: ignore[unresolved-attribute]
+            band = alt.Chart(main).encode(x=x)  # ty: ignore[missing-attribute]
             layers = [
-                band.mark_area(opacity=0.2, color=colours["F0"]).encode(  # ty: ignore[unresolved-attribute]
+                band.mark_area(opacity=0.2, color=colours["F0"]).encode(  # ty: ignore[missing-attribute]
                     y=alt.Y("q05:Q", title="Power (MW)", scale=alt.Scale(zero=False)), y2="q95:Q"
                 ),
-                band.mark_area(opacity=0.35, color=colours["F0"]).encode(y="q25:Q", y2="q75:Q"),  # ty: ignore[unresolved-attribute]
-            ]  # ty: ignore[unresolved-attribute]
+                band.mark_area(opacity=0.35, color=colours["F0"]).encode(y="q25:Q", y2="q75:Q"),  # ty: ignore[missing-attribute]
+            ]  # ty: ignore[missing-attribute]
             for arm, f in one.items():
                 sub = f.filter(pl.col("day").is_between(*window)).to_pandas()
                 layers.append(
-                    alt.Chart(sub)  # ty: ignore[unresolved-attribute]
+                    alt.Chart(sub)  # ty: ignore[missing-attribute]
                     .mark_line(color=colours[arm], strokeWidth=2)
                     .encode(x=x, y="q50:Q")
-                )  # ty: ignore[unresolved-attribute]
+                )  # ty: ignore[missing-attribute]
             act = actual.filter(pl.col("day").is_between(*window)).to_pandas()
             layers.append(
-                alt.Chart(act)  # ty: ignore[unresolved-attribute]
+                alt.Chart(act)  # ty: ignore[missing-attribute]
                 .mark_line(color="black", strokeWidth=1.5, strokeDash=[4, 3])
                 .encode(x=x, y="actual:Q")
-            )  # ty: ignore[unresolved-attribute]
+            )  # ty: ignore[missing-attribute]
             alt.layer(*layers).properties(
                 width=WIDTH, height=200,
                 title=alt.TitleParams([f"{label} ({kind}), {horizon} forecast made on {EXAMPLE_ORIGIN}, widened 1.15.", "Bands: F0 50% and 90%. Medians: F0 green (0% ENS), L-mix blue (50%), E100 orange (100%). Dashed: actual."], anchor="start"),

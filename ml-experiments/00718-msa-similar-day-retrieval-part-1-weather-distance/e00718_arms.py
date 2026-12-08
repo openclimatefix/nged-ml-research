@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
-import e00713_arms as a713  # ty: ignore[unresolved-import]
+import e00713_arms as a713  # ty: ignore[import-not-found]
 import e00718_layout as lay
 
 NAME_PART_1: Final = "00718-msa-similar-day-retrieval-part-1-weather-distance"
@@ -297,7 +297,7 @@ def install_own_cache(*, data_dir: Path) -> Path:
     """Point experiment 713's loaders at F9's own cache, seeded by copies of 713's files (copies, not hard links)."""
     import shutil
 
-    import e00713_inputs as inp  # ty: ignore[unresolved-import]
+    import e00713_inputs as inp  # ty: ignore[import-not-found]
 
     own = own_cache(data_dir=data_dir)
     own.mkdir(parents=True, exist_ok=True)
@@ -320,7 +320,7 @@ def watched_713_files(*, data_dir: Path, month: str, seed: int) -> dict[str, str
     Experiment 713's own jobs write other files while F9 runs, so only files that F9 opens are
     hashed. A file that does not exist is recorded as `missing`.
     """  # noqa: D205
-    import e00713_inputs as inp  # ty: ignore[unresolved-import]
+    import e00713_inputs as inp  # ty: ignore[import-not-found]
 
     paths = [
         a713.selection_file(data_dir=data_dir),
@@ -343,7 +343,7 @@ def cpu_only_cuda_calls() -> None:
     """Map `.to("cuda")` calls in experiment 574's loader to the CPU, so that a CPU-only job can
     load a real fold.
     """  # noqa: D205
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     original = torch.Tensor.to
 

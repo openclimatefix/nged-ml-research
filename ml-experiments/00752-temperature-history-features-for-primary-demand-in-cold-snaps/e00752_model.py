@@ -27,11 +27,11 @@ worktree root.
 import math
 from typing import Final
 
-import e00397_models as base  # ty: ignore[unresolved-import]
-import e00559_model as m  # ty: ignore[unresolved-import]
-import e00574_model as mod  # ty: ignore[unresolved-import]
-import e00591_model as aux  # ty: ignore[unresolved-import]
-import torch  # ty: ignore[unresolved-import]
+import e00397_models as base  # ty: ignore[import-not-found]
+import e00559_model as m  # ty: ignore[import-not-found]
+import e00574_model as mod  # ty: ignore[import-not-found]
+import e00591_model as aux  # ty: ignore[import-not-found]
+import torch  # ty: ignore[import-not-found]
 
 N_NEW: Final = 16
 """The number of columns the weather encoder gains."""
@@ -117,7 +117,7 @@ def weather_sha(*, model: torch.nn.Module) -> str:
     import numpy as np
 
     digest = hashlib.sha256()
-    for name, value in sorted(model.weather.state_dict().items()):  # ty: ignore[unresolved-attribute]
+    for name, value in sorted(model.weather.state_dict().items()):  # ty: ignore[missing-attribute]
         digest.update(name.encode())
         digest.update(np.ascontiguousarray(value.detach().cpu().numpy()).tobytes())
     return digest.hexdigest()

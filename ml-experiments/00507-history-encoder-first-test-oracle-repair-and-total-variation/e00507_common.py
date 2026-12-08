@@ -3,15 +3,15 @@
 from functools import cache
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00087_fit_demand as fd  # ty: ignore[unresolved-import]
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00402_worlds as worlds402  # ty: ignore[unresolved-import]
-import e00404_fit as fit  # ty: ignore[unresolved-import]
-import e00404_lagless as lagless  # ty: ignore[unresolved-import]
-import e00428_data as data428  # ty: ignore[unresolved-import]
-import e00507_generator as gen  # ty: ignore[unresolved-import]
-import e00507_lagless as lab  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00087_fit_demand as fd  # ty: ignore[import-not-found]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00402_worlds as worlds402  # ty: ignore[import-not-found]
+import e00404_fit as fit  # ty: ignore[import-not-found]
+import e00404_lagless as lagless  # ty: ignore[import-not-found]
+import e00428_data as data428  # ty: ignore[import-not-found]
+import e00507_generator as gen  # ty: ignore[import-not-found]
+import e00507_lagless as lab  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

@@ -107,14 +107,14 @@ def figure_1_census() -> alt.VConcatChart:
             ),
             y=alt.Y("row:N", sort=rows, title=None, axis=alt.Axis(labelLimit=260)),
         )
-        heat = base.mark_rect().encode(  # ty: ignore[unresolved-attribute]
+        heat = base.mark_rect().encode(  # ty: ignore[missing-attribute]
             color=alt.Color(
                 "n_exceedances:Q",
                 scale=alt.Scale(type="symlog", range=[ocf.WHITE, ocf.BRAND_ORANGE]),
                 legend=None,
             )
         )
-        text = base.mark_text(fontSize=10, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        text = base.mark_text(fontSize=10, aria=False).encode(  # ty: ignore[missing-attribute]
             text="n_exceedances:Q",
             color=alt.value(ocf.BLACK_1),
         )
@@ -222,7 +222,7 @@ def figure_2_distribution() -> alt.VConcatChart:
             label = _node(node_id=node)
             hist = histogram.filter(pl.col("node_id") == node, pl.col("season") == season)
             lines = (
-                alt.Chart(hist)  # ty: ignore[unresolved-attribute]
+                alt.Chart(hist)  # ty: ignore[missing-attribute]
                 .mark_line(interpolate="step-after", color=ocf.BLACK_1, aria=False)
                 .encode(
                     x=alt.X("bin:Q", title="Net export (MW)" if season == "Winter" else None),
@@ -235,7 +235,7 @@ def figure_2_distribution() -> alt.VConcatChart:
                 )
             )
             rules = (
-                alt.Chart(marks.filter(pl.col("node_id") == node, pl.col("season") == season))  # ty: ignore[unresolved-attribute]
+                alt.Chart(marks.filter(pl.col("node_id") == node, pl.col("season") == season))  # ty: ignore[missing-attribute]
                 .mark_rule(strokeWidth=1.6, aria=False)
                 .encode(x="limit_mw:Q", color=colour, strokeDash=dash)
             )
@@ -283,7 +283,7 @@ def figure_3_known_answer() -> alt.Chart:
         ]
     )
     return (
-        alt.Chart(cells)  # ty: ignore[unresolved-attribute]
+        alt.Chart(cells)  # ty: ignore[missing-attribute]
         .mark_text(fontSize=12, aria=False)
         .encode(
             x=alt.X(
@@ -342,17 +342,17 @@ def figure_4_headline() -> alt.VConcatChart:
         dot = alt.Chart(marks).encode(
             y=alt.Y("label:N", sort=labels, title=None, axis=alt.Axis(labelLimit=235)),
         )
-        bars = dot.mark_rule(strokeWidth=2, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        bars = dot.mark_rule(strokeWidth=2, aria=False).encode(  # ty: ignore[missing-attribute]
             x=alt.X("avoidable_low_gbp:Q", title="Avoidable cost (GBP; smaller is better)"),
             x2="avoidable_high_gbp:Q",
             color=alt.Color("label:N", scale=alt.Scale(domain=labels, range=colours), legend=None),
         )
-        points = dot.mark_point(filled=True, size=70, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        points = dot.mark_point(filled=True, size=70, aria=False).encode(  # ty: ignore[missing-attribute]
             x="avoidable_gbp:Q",
             color=alt.Color("label:N", scale=alt.Scale(domain=labels, range=colours), legend=None),
         )
         zero = (
-            alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
             .mark_rule(color=ocf.BLACK_1, strokeDash=[4, 3], aria=False)
             .encode(x="x:Q")
         )
@@ -385,7 +385,7 @@ def figure_4_headline() -> alt.VConcatChart:
             "DCUSA form",
         ]
         table = (
-            alt.Chart(text_frame)  # ty: ignore[unresolved-attribute]
+            alt.Chart(text_frame)  # ty: ignore[missing-attribute]
             .mark_text(fontSize=9, aria=False)
             .encode(
                 x=alt.X(

@@ -21,9 +21,9 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import altair as alt
-import e00521_stats as s521  # ty: ignore[unresolved-import]
-import e00668_score_lib as lib  # ty: ignore[unresolved-import]
-import e00668_slices_primaries as s668  # ty: ignore[unresolved-import]
+import e00521_stats as s521  # ty: ignore[import-not-found]
+import e00668_score_lib as lib  # ty: ignore[import-not-found]
+import e00668_slices_primaries as s668  # ty: ignore[import-not-found]
 import pandas as pd  # noqa: TID251  (Altair takes pandas frames)
 import polars as pl
 from e00699_common import ARMS, FOLDS
@@ -50,7 +50,7 @@ FAMILY_LABEL = {
 }
 
 
-def contrast_rows(*, out: dict, keys: tuple[str, ...]) -> pd.DataFrame:  # ty: ignore[unresolved-attribute]
+def contrast_rows(*, out: dict, keys: tuple[str, ...]) -> pd.DataFrame:  # ty: ignore[missing-attribute]
     """Return one row per family and quantity with the point and both intervals."""
     rows = []
     for family, label in FAMILY_LABEL.items():
@@ -74,12 +74,12 @@ def contrast_rows(*, out: dict, keys: tuple[str, ...]) -> pd.DataFrame:  # ty: i
                     "t_hi": iv.t_hi,
                 }
             )
-    return pd.DataFrame(rows)  # ty: ignore[unresolved-attribute]
+    return pd.DataFrame(rows)  # ty: ignore[missing-attribute]
 
 
 def interval_chart(
     *, frame: pd.DataFrame, title: list[str], x_title: str, colours: dict[str, str]
-) -> alt.Chart:  # ty: ignore[unresolved-attribute]
+) -> alt.Chart:  # ty: ignore[missing-attribute]
     """Return the dots, the bootstrap interval (thick line), and the t interval (thin line)."""
     base = alt.Chart(frame).encode(
         y=alt.Y(
@@ -96,13 +96,13 @@ def interval_chart(
     zero = (
         alt.Chart(pd.DataFrame({"x": [0.0]}))
         .mark_rule(color="#555555", strokeDash=[4, 3])
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     chart = (
         zero
-        + base.mark_rule(strokeWidth=1).encode(x=alt.X("t_lo:Q", title=x_title), x2="t_hi:Q")  # ty: ignore[unresolved-attribute]
-        + base.mark_rule(strokeWidth=4).encode(x="boot_lo:Q", x2="boot_hi:Q")  # ty: ignore[unresolved-attribute]
-        + base.mark_point(filled=True, size=60, color="#000000").encode(x="point:Q")  # ty: ignore[unresolved-attribute]
+        + base.mark_rule(strokeWidth=1).encode(x=alt.X("t_lo:Q", title=x_title), x2="t_hi:Q")  # ty: ignore[missing-attribute]
+        + base.mark_rule(strokeWidth=4).encode(x="boot_lo:Q", x2="boot_hi:Q")  # ty: ignore[missing-attribute]
+        + base.mark_point(filled=True, size=60, color="#000000").encode(x="point:Q")  # ty: ignore[missing-attribute]
     )
     return chart.properties(
         width=WIDTH - 340,
@@ -140,14 +140,14 @@ def contrast_figures(*, out: dict, folds: str, path: Path) -> None:
 
 def event_rect(*, start: datetime, stop: datetime, label: str) -> alt.LayerChart:
     """Return a light grey rectangle over a logged event, with a short label."""
-    frame = pd.DataFrame({"start": [start], "stop": [stop], "label": [label]})  # ty: ignore[unresolved-attribute]
-    rect = alt.Chart(frame).mark_rect(color="#D9D9D9", opacity=0.6).encode(x="start:T", x2="stop:T")  # ty: ignore[unresolved-attribute]
+    frame = pd.DataFrame({"start": [start], "stop": [stop], "label": [label]})  # ty: ignore[missing-attribute]
+    rect = alt.Chart(frame).mark_rect(color="#D9D9D9", opacity=0.6).encode(x="start:T", x2="stop:T")  # ty: ignore[missing-attribute]
     text = (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_text(align="left", baseline="top", dx=4, dy=2, fontSize=11, color="#555555")
         .encode(x="start:T", y=alt.value(0), text="label:N")
     )
-    return alt.layer(rect, text)  # ty: ignore[invalid-return-type]
+    return alt.layer(rect, text)  # ty: ignore[invalid-explicit-return]
 
 
 def forecasts(*, arm: str, series: int, start: datetime, stop: datetime) -> pl.DataFrame:
@@ -207,7 +207,7 @@ def panel(
     frame = pl.concat(parts).to_pandas()
     domain = ["Observed", *(ARM_LABEL[a] for a in ("none", "s3", "s123"))]
     lines = (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=1.2)
         .encode(
             x=alt.X("valid_time:T", title=None),
@@ -228,7 +228,7 @@ def panel(
             ),
         )
     )
-    return alt.layer(  # ty: ignore[invalid-return-type]
+    return alt.layer(  # ty: ignore[invalid-explicit-return]
         event_rect(start=max(event[0], start), stop=min(event[1], stop), label="logged event"),
         lines,
     ).properties(width=WIDTH, height=240, title=alt.TitleParams(title, anchor="start", fontSize=12))

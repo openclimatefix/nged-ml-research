@@ -5,8 +5,8 @@ Joins experiment 436's node order and capacities to NGED's hierarchy file
 substation number. Columns: node, time_series_id, bsp, capacity_mw. Private data: never commit.
 """
 
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00628_score as s628  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00628_score as s628  # ty: ignore[import-not-found]
 import polars as pl
 from studies.sources import REPO_DATA_DIR
 

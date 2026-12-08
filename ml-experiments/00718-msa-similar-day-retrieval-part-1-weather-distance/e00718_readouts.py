@@ -27,7 +27,7 @@ import e00718_model as f9
 import e00718_retrieval as ret
 import e00718_tables as tab
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 FtWeather = Callable[[int, int], "np.ndarray | None"]
 """For a (Primary, origin day): the (4, 48, 7) float64 standardised weather of ages 2 to 5 from the stored ensemble forecast, or None."""

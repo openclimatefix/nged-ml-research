@@ -37,10 +37,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00668_compare_primaries as cp  # ty: ignore[unresolved-import]
-import e00668_score_lib as lib  # ty: ignore[unresolved-import]
-import e00677_score as sc  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00668_compare_primaries as cp  # ty: ignore[import-not-found]
+import e00668_score_lib as lib  # ty: ignore[import-not-found]
+import e00677_score as sc  # ty: ignore[import-not-found]
 import e00701_gam_extend as ext
 import numpy as np
 import polars as pl

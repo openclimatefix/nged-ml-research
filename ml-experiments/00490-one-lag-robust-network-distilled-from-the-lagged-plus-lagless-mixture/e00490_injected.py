@@ -6,10 +6,10 @@ no forecast on the injected worlds. Only the (month, seed) cells that experiment
 used. Prints the mean score per group, as the mean over months of the mean over seeds and worlds.
 """
 
-import e00404_fit as fit  # ty: ignore[unresolved-import]
-import e00404_report as report  # ty: ignore[unresolved-import]
-import e00404_score as score  # ty: ignore[unresolved-import]
-import e00490_distill as distill  # ty: ignore[unresolved-import]
+import e00404_fit as fit  # ty: ignore[import-not-found]
+import e00404_report as report  # ty: ignore[import-not-found]
+import e00404_score as score  # ty: ignore[import-not-found]
+import e00490_distill as distill  # ty: ignore[import-not-found]
 import polars as pl
 
 MONTHS = ("2025-10", "2025-12", "2026-01", "2026-03", "2026-06")

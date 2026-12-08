@@ -37,7 +37,7 @@ def main() -> None:
     if ARM not in paths.ARMS:
         msg = f"set E00754_ARM to one of {sorted(paths.ARMS)}, not {ARM!r}"
         raise SystemExit(msg)
-    import e00704_arm  # ty: ignore[unresolved-import]  # noqa: F401  (installs the CAMS patch before the script imports the pipeline)
+    import e00704_arm  # ty: ignore[import-not-found]  # noqa: F401  (installs the CAMS patch before the script imports the pipeline)
 
     paths.check_imports(attributes=IMPORTED_ATTRIBUTES)
     import e00754_train

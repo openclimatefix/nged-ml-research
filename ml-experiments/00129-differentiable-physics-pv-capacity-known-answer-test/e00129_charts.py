@@ -80,14 +80,14 @@ def figure_capacity() -> alt.TopLevelMixin:
         ),
         xOffset=alt.XOffset("arm:N"),
     )
-    bars = base.mark_rule(strokeWidth=2.5).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=2.5).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("range_low_mw:Q", title="AC capacity (MW)"), y2="range_high_mw:Q"
     )
-    points = base.mark_point(filled=True, size=45).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=45).encode(  # ty: ignore[missing-attribute]
         y="estimate_mw:Q"
     )
     pinned = (
-        alt.Chart().mark_rule(strokeDash=[4, 3], color=GREY).encode(y="pinned_mw:Q")  # ty: ignore[unresolved-attribute]
+        alt.Chart().mark_rule(strokeDash=[4, 3], color=GREY).encode(y="pinned_mw:Q")  # ty: ignore[missing-attribute]
     )
     return (
         alt.layer(bars, points, pinned)
@@ -139,7 +139,7 @@ def figure_recovery() -> alt.Chart:
     return (
         alt.Chart(table)
         .mark_point(filled=True, size=70, opacity=0.8)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "recovery:Q",
                 title="Share of the injected capacity recovered (1 is exact; no divisor applied)",
@@ -186,7 +186,7 @@ def figure_step() -> alt.Chart:
     return (
         alt.Chart(table)
         .mark_line(point=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "year:O",
                 title="Season-year (July to June); the step is on 1 March 2024, in 2023/24",

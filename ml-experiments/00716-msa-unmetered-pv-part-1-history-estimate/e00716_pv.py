@@ -230,7 +230,7 @@ def yield_curve(
 
     `u99` defaults to the stored constant (0.879) of experiment 405.
     """
-    import e00405_pv as pv  # ty: ignore[unresolved-import]
+    import e00405_pv as pv  # ty: ignore[import-not-found]
 
     mean, sd = pv.unit_shape(
         ghi_mean=ghi_mean, ghi_sd=ghi_sd, cos_zenith=cos_zenith, sin_azimuth=sin_azimuth,

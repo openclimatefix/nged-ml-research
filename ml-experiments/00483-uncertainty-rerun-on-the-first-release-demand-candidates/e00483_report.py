@@ -21,13 +21,13 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00470_build as build470  # ty: ignore[unresolved-import]
-import e00470_score as score470  # ty: ignore[unresolved-import]
-import e00483_curtailment as curt  # ty: ignore[unresolved-import]
-import e00483_tails as tails  # ty: ignore[unresolved-import]
+import e00470_build as build470  # ty: ignore[import-not-found]
+import e00470_score as score470  # ty: ignore[import-not-found]
+import e00483_curtailment as curt  # ty: ignore[import-not-found]
+import e00483_tails as tails  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-from e00435_tailcore import widen  # ty: ignore[unresolved-import]
+from e00435_tailcore import widen  # ty: ignore[import-not-found]
 from plotting import ocf_theme as theme
 
 FIGURE_DIR: Final[Path] = (
@@ -204,12 +204,12 @@ def figures() -> None:
             ),
         ),
     )
-    points = base.mark_point(filled=True, size=50).encode(x=alt.X("mean:Q", title="Coverage"))  # ty: ignore[unresolved-attribute]
-    bars = base.mark_rule().encode(x="low:Q", x2="high:Q")  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=50).encode(x=alt.X("mean:Q", title="Coverage"))  # ty: ignore[missing-attribute]
+    bars = base.mark_rule().encode(x="low:Q", x2="high:Q")  # ty: ignore[missing-attribute]
     band = (
         alt.Chart(head)
         .mark_rect(opacity=0.15, color=theme.DATA_GREEN)
-        .encode(x="low_t:Q", x2="high_t:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="low_t:Q", x2="high_t:Q")  # ty: ignore[missing-attribute]
     )
     chart = (
         alt.layer(band, bars, points)
@@ -223,7 +223,7 @@ def figures() -> None:
     )
     alt.Chart(beyond.with_columns(widening=pl.col("widening").cast(pl.String))).mark_line(
         point=True
-    ).encode(  # ty: ignore[unresolved-attribute]
+    ).encode(  # ty: ignore[missing-attribute]
         x=alt.X("month:N", title="Fold"),
         y=alt.Y("above_q99:Q", title="Share of actuals above q99"),
         color=alt.Color("arm:N", title=None),
@@ -236,7 +236,7 @@ def figures() -> None:
     )
     alt.Chart(worst.with_columns(rank=pl.int_range(pl.len()) + 1)).mark_bar(
         color=theme.BRAND_ORANGE
-    ).encode(  # ty: ignore[unresolved-attribute]
+    ).encode(  # ty: ignore[missing-attribute]
         x=alt.X("rank:O", title="Rank by q99 pinball loss"),
         y=alt.Y("pin_q99:Q", title="q99 pinball loss (points)"),
         tooltip=["month", "lead_hours", "actual"],
@@ -262,23 +262,23 @@ def context_charts(*, worst: pl.DataFrame) -> None:
         band = (
             alt.Chart(pdata)
             .mark_area(opacity=0.25, color=theme.DATA_BLUE)
-            .encode(x=x, y="q05:Q", y2="q95:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x=x, y="q05:Q", y2="q95:Q")  # ty: ignore[missing-attribute]
         )
-        line = alt.Chart(pdata).mark_line(color=theme.DATA_BLUE).encode(x=x, y="q50:Q")  # ty: ignore[unresolved-attribute]
+        line = alt.Chart(pdata).mark_line(color=theme.DATA_BLUE).encode(x=x, y="q50:Q")  # ty: ignore[missing-attribute]
         q99 = (
             alt.Chart(pdata)
             .mark_line(color=theme.DATA_BLUE, strokeDash=[3, 3])
-            .encode(x=x, y="q99:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x=x, y="q99:Q")  # ty: ignore[missing-attribute]
         )
         act = (
             alt.Chart(pdata)
             .mark_line(color=theme.BLACK_1)
-            .encode(x=x, y=alt.Y("actual:Q", title="% of capacity"))  # ty: ignore[unresolved-attribute]
+            .encode(x=x, y=alt.Y("actual:Q", title="% of capacity"))  # ty: ignore[missing-attribute]
         )
         mark = (
             alt.Chart(pl.DataFrame({"t": [row["valid_time"]]}))
             .mark_rule(color=theme.BRAND_ORANGE)
-            .encode(x="t:T")  # ty: ignore[unresolved-attribute]
+            .encode(x="t:T")  # ty: ignore[missing-attribute]
         )
         panels.append(
             alt.layer(band, q99, line, act, mark).properties(

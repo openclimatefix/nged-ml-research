@@ -26,7 +26,7 @@ import sys
 from pathlib import Path
 from typing import Final
 
-import e00660_generator as gen  # ty: ignore[unresolved-import]
+import e00660_generator as gen  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from e00653_common import DAY, GRID_LENGTH, SCORED_FROM
@@ -35,13 +35,13 @@ from e00653_segment import Event, classify
 from e00653_slow import to_half_hours
 from e00660_ev34_detector import (
     Rig,
-    truths,  # ty: ignore[unresolved-import]
+    truths,  # ty: ignore[import-not-found]
 )
-from e00665_score import cell_of  # ty: ignore[unresolved-import]
-from e00670_run import CONFIGS, params653, record_end_of, rewire_low_overlap  # ty: ignore[unresolved-import]
+from e00665_score import cell_of  # ty: ignore[import-not-found]
+from e00670_run import CONFIGS, params653, record_end_of, rewire_low_overlap  # ty: ignore[import-not-found]
 from e00670_search import search_recipients, step_size
-from e00675_pretrain import ROOT as PROBE_ROOT  # ty: ignore[unresolved-import]
-from e00675_score import SCORED_H, episodes  # ty: ignore[unresolved-import]
+from e00675_pretrain import ROOT as PROBE_ROOT  # ty: ignore[import-not-found]
+from e00675_score import SCORED_H, episodes  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 OUT: Final[Path] = (

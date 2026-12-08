@@ -21,7 +21,7 @@ $P/00665-event-table-recall-by-length-and-depth
 
 from __future__ import annotations
 
-import e00678_run as base  # ty: ignore[unresolved-import]
+import e00678_run as base  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 base.OUT = (

@@ -20,9 +20,9 @@ from dataclasses import dataclass
 from functools import cache
 from typing import Final
 
-import e00581_bank as bank581  # ty: ignore[unresolved-import]
-import e00707_common as common  # ty: ignore[unresolved-import]
-import e00707_prep as prep  # ty: ignore[unresolved-import]
+import e00581_bank as bank581  # ty: ignore[import-not-found]
+import e00707_common as common  # ty: ignore[import-not-found]
+import e00707_prep as prep  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

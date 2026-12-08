@@ -98,14 +98,14 @@ def figure_1(*, score: dict) -> alt.TopLevelMixin:
                 legend=alt.Legend(title=None, orient="top"),
             ),
         )
-        points = base.mark_point(filled=True, size=55).encode(  # ty: ignore[unresolved-attribute]
+        points = base.mark_point(filled=True, size=55).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "estimate:Q",
                 title="Score minus the default's (points of capacity; lower is better)",
             )
         )
-        bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[unresolved-attribute]
-        zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=GREY).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[missing-attribute]
+        zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=GREY).encode(x="x:Q")  # ty: ignore[missing-attribute]
         panels.append(
             alt.layer(zero, bars, points).properties(
                 width=WIDTH,
@@ -166,7 +166,7 @@ def figure_2() -> alt.TopLevelMixin:
         lines = (
             alt.Chart(line_data.filter(pl.col("farm") == farm))
             .mark_line()
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("speed:Q", title="Ensemble-mean 100 m wind speed (m/s)"),
                 y=alt.Y("offset:Q", title="Added to the quantile (points of capacity)"),
                 color=colour,
@@ -180,9 +180,9 @@ def figure_2() -> alt.TopLevelMixin:
         points = (
             alt.Chart(bin_data.filter(pl.col("farm") == farm))
             .mark_point(filled=True, size=40, opacity=0.8)
-            .encode(x="speed:Q", y="offset:Q", color=colour)  # ty: ignore[unresolved-attribute]
+            .encode(x="speed:Q", y="offset:Q", color=colour)  # ty: ignore[missing-attribute]
         )
-        zero = alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(color=GREY).encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+        zero = alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(color=GREY).encode(y="y:Q")  # ty: ignore[missing-attribute]
         panels.append(alt.layer(zero, lines, points).properties(width=240, height=200, title=farm))
     return alt.hconcat(*panels).properties(
         title=_title(
@@ -242,7 +242,7 @@ def figure_3() -> alt.TopLevelMixin:
         (
             alt.Chart(data.filter(pl.col("farm") == farm))
             .mark_line(point=True)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("speed:Q", title="Ensemble-mean 100 m wind speed (m/s)"),
                 y=alt.Y("power:Q", title="Median power (% of capacity)"),
                 color=alt.Color(
@@ -311,11 +311,11 @@ def figure_4(*, score: dict) -> alt.TopLevelMixin:
                 legend=alt.Legend(title=None, orient="top") if position == 0 else None,
             ),
         )
-        points = base.mark_point(filled=True, size=45).encode(  # ty: ignore[unresolved-attribute]
+        points = base.mark_point(filled=True, size=45).encode(  # ty: ignore[missing-attribute]
             x=alt.X("estimate:Q", title="Score minus the default's (points)")
         )
-        bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[unresolved-attribute]
-        zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=GREY).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[missing-attribute]
+        zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=GREY).encode(x="x:Q")  # ty: ignore[missing-attribute]
         panels.append(alt.layer(zero, bars, points).properties(width=170, height=170, title=group))
     return (
         alt.hconcat(*panels)

@@ -17,7 +17,7 @@ from datetime import UTC, datetime
 from functools import cache
 from typing import Final
 
-import e00660_generator as gen  # ty: ignore[unresolved-import]
+import e00660_generator as gen  # ty: ignore[import-not-found]
 import numpy as np
 from e00653_common import BLOCK, GRID_START, N_BLOCKS, SCORED_FROM, Panel
 from e00653_common import block_means as block_means_653
@@ -32,7 +32,7 @@ from e00658_data import (
     World,
     features,
 )
-from e00660_ev34_detector import Rig  # ty: ignore[unresolved-import]
+from e00660_ev34_detector import Rig  # ty: ignore[import-not-found]
 
 TRAIN_END: Final[int] = int((datetime(2023, 7, 1, tzinfo=UTC) - GRID_START).total_seconds() // 1800)
 """Half-hour index of 2023-07-01: training worlds end here, validation worlds start here."""

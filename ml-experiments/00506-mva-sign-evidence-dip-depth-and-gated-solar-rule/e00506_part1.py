@@ -14,7 +14,7 @@ dark-hour demand level (power factor 0.97). The area under the curve uses a mont
 import json
 from typing import Final
 
-import e00506_data as data  # ty: ignore[unresolved-import]
+import e00506_data as data  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

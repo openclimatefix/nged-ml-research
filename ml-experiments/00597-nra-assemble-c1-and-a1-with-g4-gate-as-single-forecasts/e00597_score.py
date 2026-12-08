@@ -20,13 +20,13 @@ Usage: python e00597_score.py ARM   (ARM: c1 or a1)
 import json
 import sys
 
-import e00581_bank as bank  # ty: ignore[unresolved-import]
-import e00582_arms as a  # ty: ignore[unresolved-import]
-import e00582_score as sc  # ty: ignore[unresolved-import]
-import e00583_common as c  # ty: ignore[unresolved-import]
-import e00583_score as s  # ty: ignore[unresolved-import]
-import e00592_score as k592  # ty: ignore[unresolved-import]
-import e00597_common as k  # ty: ignore[unresolved-import]
+import e00581_bank as bank  # ty: ignore[import-not-found]
+import e00582_arms as a  # ty: ignore[import-not-found]
+import e00582_score as sc  # ty: ignore[import-not-found]
+import e00583_common as c  # ty: ignore[import-not-found]
+import e00583_score as s  # ty: ignore[import-not-found]
+import e00592_score as k592  # ty: ignore[import-not-found]
+import e00597_common as k  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

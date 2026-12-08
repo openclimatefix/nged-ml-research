@@ -231,7 +231,7 @@ def test_a_figure_wider_than_the_page_is_refused(tmp_path: Path) -> None:
     import pytest
 
     wide = (
-        alt.Chart(pl.DataFrame({"x": [1.0, 2.0], "y": [1.0, 2.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [1.0, 2.0], "y": [1.0, 2.0]}))  # ty: ignore[missing-attribute]
         .mark_line()
         .encode(x="x:Q", y="y:Q")
         .properties(width=1500, height=50)

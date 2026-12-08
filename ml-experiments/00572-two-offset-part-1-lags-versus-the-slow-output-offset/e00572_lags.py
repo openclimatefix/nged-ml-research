@@ -11,10 +11,10 @@ columns exactly (asserted against `e00560_data.lag_block` in `check_matches_560`
 
 from typing import Final
 
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00422_prep as prep422  # ty: ignore[unresolved-import]
-import e00558_lags as lags  # ty: ignore[unresolved-import]
-import e00560_data as d560  # ty: ignore[unresolved-import]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00422_prep as prep422  # ty: ignore[import-not-found]
+import e00558_lags as lags  # ty: ignore[import-not-found]
+import e00560_data as d560  # ty: ignore[import-not-found]
 import numpy as np
 
 STEPS: Final[int] = lags.STEPS_PER_DAY

@@ -28,16 +28,16 @@ def headline(*, out: Path) -> None:
         .then(pl.lit("All 16 Primaries"))
         .otherwise(pl.lit("14 Primaries (without D15 and D18)")),
     )
-    base = alt.Chart(d).encode(  # ty: ignore[unresolved-attribute]
+    base = alt.Chart(d).encode(  # ty: ignore[missing-attribute]
         x=alt.X("age:Q", title=AGE_TITLE, axis=AGE_AXIS, scale=alt.Scale(domain=[0, 27])),
         color=alt.Color("net:N", scale=COLOUR, legend=LEGEND),
     )
     chart = (
         (
-            base.mark_line(point=True, strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+            base.mark_line(point=True, strokeWidth=2).encode(  # ty: ignore[missing-attribute]
                 y=alt.Y("pct_vs_age0:Q", title="CRPS above the age-0 fit (%)")
             )
-            + base.mark_errorbar(ticks=True).encode(y=alt.Y("lo:Q", title=""), y2="hi:Q")  # ty: ignore[unresolved-attribute]
+            + base.mark_errorbar(ticks=True).encode(y=alt.Y("lo:Q", title=""), y2="hi:Q")  # ty: ignore[missing-attribute]
         )
         .properties(width=W, height=280)
         .facet(column=alt.Column("panel:N", title=None, sort=["All 16 Primaries"]))
@@ -63,7 +63,7 @@ def by_group(*, out: Path) -> None:
         parts.append(g)
     d = pl.concat(parts)
     chart = (
-        alt.Chart(d)  # ty: ignore[unresolved-attribute]
+        alt.Chart(d)  # ty: ignore[missing-attribute]
         .mark_line(point=True, strokeWidth=2)
         .encode(
             x=alt.X("age:Q", title=AGE_TITLE, axis=AGE_AXIS, scale=alt.Scale(domain=[0, 27])),
@@ -81,7 +81,7 @@ def coverage(*, out: Path) -> None:
     """Draw the event-free q05-q95 coverage against fit age."""
     d = pl.read_csv(ROOT / "by_age.csv").with_columns(net=pl.col("net").str.to_uppercase())
     line = (
-        alt.Chart(d)  # ty: ignore[unresolved-attribute]
+        alt.Chart(d)  # ty: ignore[missing-attribute]
         .mark_line(point=True, strokeWidth=2)
         .encode(
             x=alt.X("age:Q", title=AGE_TITLE, axis=AGE_AXIS, scale=alt.Scale(domain=[0, 27])),
@@ -94,7 +94,7 @@ def coverage(*, out: Path) -> None:
         )
     )
     rule = (
-        alt.Chart(pl.DataFrame({"y": [0.9]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [0.9]}))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 4], color="#7a7a7a")
         .encode(y="y:Q")
     )
@@ -115,20 +115,20 @@ def weekly(*, out: Path) -> None:
         )
     )
     order = ["0-24 h", "24-120 h", "120-240 h", "0-240 h"]
-    base = alt.Chart(d).encode(  # ty: ignore[unresolved-attribute]
+    base = alt.Chart(d).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("lead:N", title="Forecast lead time", sort=order),
         color=alt.Color("net:N", scale=COLOUR, legend=LEGEND),
         yOffset="net:N",
     )
     chart = (
         (
-            base.mark_point(filled=True, size=70).encode(  # ty: ignore[unresolved-attribute]
+            base.mark_point(filled=True, size=70).encode(  # ty: ignore[missing-attribute]
                 x=alt.X(
                     "slope_pct_per_4wk:Q",
                     title="CRPS change per 4 weeks of fit age (% of age-0 CRPS)",
                 )
             )
-            + base.mark_errorbar().encode(x=alt.X("lo:Q", title=""), x2="hi:Q")  # ty: ignore[unresolved-attribute]
+            + base.mark_errorbar().encode(x=alt.X("lo:Q", title=""), x2="hi:Q")  # ty: ignore[missing-attribute]
         )
         .properties(width=W, height=180)
         .facet(column=alt.Column("panel:N", title=None, sort=["All 16 Primaries"]))

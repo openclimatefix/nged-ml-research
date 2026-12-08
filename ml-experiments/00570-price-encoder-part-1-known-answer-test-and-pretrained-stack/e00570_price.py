@@ -17,10 +17,10 @@ from typing import Final
 
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from sklearn.ensemble import HistGradientBoostingRegressor
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
-from torch import nn  # ty: ignore[unresolved-import]
+from torch import nn  # ty: ignore[import-not-found]
 
 STEP_US: Final[int] = 1_800_000_000
 STEPS_PER_DAY: Final[int] = 48

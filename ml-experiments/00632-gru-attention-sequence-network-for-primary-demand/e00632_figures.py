@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 import altair as alt
-import e00581_bank as bank  # ty: ignore[unresolved-import]
+import e00581_bank as bank  # ty: ignore[import-not-found]
 import e00632_data as d
 import e00632_fold as fold_mod
 import e00632_inject as inj
@@ -89,7 +89,7 @@ def headline() -> None:
                 legend=alt.Legend(title=None, orient="top", columns=3, labelLimit=400),
             ),
         )
-        bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+        bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
             y=alt.Y(
                 "lo:Q",
                 title="CRPS (points of capacity; smaller is better)",
@@ -97,7 +97,7 @@ def headline() -> None:
             ),
             y2="hi:Q",
         )
-        pts = base.mark_point(filled=True, size=40).encode(y="crps:Q")  # ty: ignore[unresolved-attribute]
+        pts = base.mark_point(filled=True, size=40).encode(y="crps:Q")  # ty: ignore[missing-attribute]
         panels.append(alt.layer(bars, pts).properties(width=W - 90, height=250, title=g))
     chart = (
         alt.vconcat(*panels)
@@ -179,7 +179,7 @@ def ride() -> None:
         ),
     ):
         bars = (
-            alt.Chart(t)  # ty: ignore[unresolved-attribute]
+            alt.Chart(t)  # ty: ignore[missing-attribute]
             .mark_bar()
             .encode(
                 x=alt.X("group:N", title=None, axis=alt.Axis(labelAngle=0)),
@@ -202,7 +202,7 @@ def ride() -> None:
         layers = [bars]
         if col == "safe":
             layers.append(
-                alt.Chart(pl.DataFrame({"y": [0.95]}))  # ty: ignore[unresolved-attribute]
+                alt.Chart(pl.DataFrame({"y": [0.95]}))  # ty: ignore[missing-attribute]
                 .mark_rule(strokeDash=[4, 3], color=theme.BLACK_1)
                 .encode(y="y:Q")
             )
@@ -220,7 +220,7 @@ def ride() -> None:
 
 
 def examples() -> None:
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     torch.cuda.set_per_process_memory_fraction(8 / 48)
     clean = d.clean_power()
@@ -268,7 +268,7 @@ def examples() -> None:
             }
         )
         band = (
-            alt.Chart(t)  # ty: ignore[unresolved-attribute]
+            alt.Chart(t)  # ty: ignore[missing-attribute]
             .mark_area(opacity=0.35, color=theme.BRAND_ORANGE)
             .encode(
                 x=alt.X("hour:Q", title="Hours after the forecast starts"),
@@ -276,9 +276,9 @@ def examples() -> None:
                 y2="q95:Q",
             )
         )
-        med = alt.Chart(t).mark_line(color=theme.BRAND_ORANGE).encode(x="hour:Q", y="q50:Q")  # ty: ignore[unresolved-attribute]
+        med = alt.Chart(t).mark_line(color=theme.BRAND_ORANGE).encode(x="hour:Q", y="q50:Q")  # ty: ignore[missing-attribute]
         ob = (
-            alt.Chart(t)  # ty: ignore[unresolved-attribute]
+            alt.Chart(t)  # ty: ignore[missing-attribute]
             .mark_line(color=theme.BLACK_1, strokeWidth=1.2)
             .encode(x="hour:Q", y="obs:Q")
         )
@@ -286,11 +286,11 @@ def examples() -> None:
         if twin is not None:
             tw = pl.DataFrame({"hour": h, "q50": twin["q50"].to_numpy()[:n]})
             layers.append(
-                alt.Chart(tw)  # ty: ignore[unresolved-attribute]
+                alt.Chart(tw)  # ty: ignore[missing-attribute]
                 .mark_line(color=theme.DATA_PURPLE, strokeDash=[5, 3])
                 .encode(x="hour:Q", y="q50:Q")
             )
-        return alt.layer(*layers).properties(width=W - 90, height=230, title=title)  # ty: ignore[invalid-return-type]
+        return alt.layer(*layers).properties(width=W - 90, height=230, title=title)  # ty: ignore[invalid-explicit-return]
 
     notes = [
         "Orange line: median forecast of Seq; orange band: its 5% to 95% band. Black: observed (cleaned) power."

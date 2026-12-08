@@ -66,18 +66,18 @@ def forest(data: pl.DataFrame, *, labels: str, title: str) -> alt.LayerChart:
             "setting_label:N", scale=alt.Scale(domain=SETTINGS, range=COLOURS), title=None
         ),
     )
-    bars = base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(  # ty: ignore[missing-attribute]
         x=alt.X("lower_95:Q", title=title, scale=alt.Scale(zero=False)),
         x2="upper_95:Q",
     )
-    dots = base.mark_point(filled=True, size=65).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=65).encode(  # ty: ignore[missing-attribute]
         x="difference:Q",
         shape=alt.Shape("setting_label:N", legend=None),
     )
     zero = (
         alt.Chart(pl.DataFrame({"zero": [0]}))
         .mark_rule(color="#555555")
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x="zero:Q",
         )
     )
@@ -123,8 +123,8 @@ def importance_chart(directory: Path) -> alt.LayerChart:
             title=None,
         ),
     )
-    bars = base.mark_rule().encode(x="low:Q", x2="high:Q")  # ty: ignore[unresolved-attribute]
-    dots = base.mark_point(filled=True).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(x="low:Q", x2="high:Q")  # ty: ignore[missing-attribute]
+    dots = base.mark_point(filled=True).encode(  # ty: ignore[missing-attribute]
         x=alt.X("mean:Q", title="Mean share of training total gain (%)"),
         shape=alt.Shape("arm:N", legend=None),
     )

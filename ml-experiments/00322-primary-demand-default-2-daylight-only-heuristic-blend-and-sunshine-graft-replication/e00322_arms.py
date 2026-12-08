@@ -23,7 +23,7 @@ experiments 319 and 320 do; the replicate year uses the tuning period's fits.
 import json
 from datetime import timedelta
 
-import e00320_arms as a320  # ty: ignore[unresolved-import]
+import e00320_arms as a320  # ty: ignore[import-not-found]
 import e00322_common as common
 import numpy as np
 import polars as pl

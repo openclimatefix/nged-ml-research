@@ -366,7 +366,7 @@ def test_pattern_record_holds_both_patterns_and_the_overlap(
     aux[::3, 0] = 0.1  # the temporary bank shifts only the day lag, on every third row
     record = train.pattern_record(plan=plan, aux=aux)  # ty: ignore[invalid-argument-type]
     assert record["lag_patterns_temporary"] == {"day only": 1.0, "week only": 0.0, "both": 0.0}
-    assert sum(record["lag_patterns_persistent"].values()) == pytest.approx(1.0)  # ty: ignore[unresolved-attribute]
+    assert sum(record["lag_patterns_persistent"].values()) == pytest.approx(1.0)  # ty: ignore[missing-attribute]
     assert 0.0 <= record["pattern_overlap"] <= 1.0  # ty: ignore[unsupported-operator]
     assert np.isnan(train.pattern_record(plan=plan, aux=None)["pattern_overlap"])  # ty: ignore[invalid-argument-type]
 

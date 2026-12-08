@@ -111,7 +111,7 @@ def lines(
     layers = [
         alt.Chart(frame.filter(pl.col("key") == key))
         .mark_line(aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=x,
             y=alt.Y("mw:Q", title=y_title),
             color=color,
@@ -139,7 +139,7 @@ def estimate_shading(*, start: datetime, end: datetime) -> alt.LayerChart:
         layers.append(
             alt.Chart(frame)
             .mark_rect(color=fill, aria=False)
-            .encode(x=alt.X("a:T", scale=alt.Scale(type="utc")), x2="b:T")  # ty: ignore[unresolved-attribute]
+            .encode(x=alt.X("a:T", scale=alt.Scale(type="utc")), x2="b:T")  # ty: ignore[missing-attribute]
         )
     return alt.LayerChart(layer=layers)
 
@@ -149,7 +149,7 @@ def rules(*, days: list[date], dash: list[int]) -> alt.Chart:
     return (
         alt.Chart(pl.DataFrame({"x": [utc(d) for d in days]}))
         .mark_rule(color=RULE_GREY, strokeDash=dash)
-        .encode(x=alt.X("x:T", scale=alt.Scale(type="utc")))  # ty: ignore[unresolved-attribute]
+        .encode(x=alt.X("x:T", scale=alt.Scale(type="utc")))  # ty: ignore[missing-attribute]
     )
 
 
@@ -373,7 +373,7 @@ def main() -> None:
     run_text = (
         alt.Chart(run_frame)
         .mark_text(align="left", dx=3, baseline="top", color=RULE_GREY, fontSize=10)
-        .encode(x=alt.X("x:T", scale=alt.Scale(type="utc")), y=alt.value(2), text="label:N")  # ty: ignore[unresolved-attribute]
+        .encode(x=alt.X("x:T", scale=alt.Scale(type="utc")), y=alt.value(2), text="label:N")  # ty: ignore[missing-attribute]
     )
     fig2 = (
         estimate_shading(start=utc(CONTEXT[0]), end=utc(CONTEXT[1] + timedelta(days=1)))

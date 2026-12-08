@@ -22,7 +22,7 @@ uv run --no-sync python ml-experiments/00428-*/e00428_windows.py selftest
 import math
 from typing import Final
 
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 NEWEST_AGE: Final[int] = 7
 """Half-hours between the origin and the newest usable reading (`common.NEWEST_AGE`)."""

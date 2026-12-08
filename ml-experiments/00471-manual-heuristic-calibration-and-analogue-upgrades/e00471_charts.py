@@ -12,9 +12,9 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00471_common as common  # ty: ignore[unresolved-import]
-import e00471_score as score  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00471_common as common  # ty: ignore[import-not-found]
+import e00471_score as score  # ty: ignore[import-not-found]
 import plotting.ocf_theme as ocf
 import polars as pl
 
@@ -45,16 +45,16 @@ def contrasts() -> None:
     base = alt.Chart(frame).encode(y=alt.Y("variant:N", sort=list(LABELS.values()), title=None))
     chart = (
         (
-            base.mark_rule(color=ocf.PALETTE[1]).encode(  # ty: ignore[unresolved-attribute]
+            base.mark_rule(color=ocf.PALETTE[1]).encode(  # ty: ignore[missing-attribute]
                 x="low_bonferroni:Q", x2="high_bonferroni:Q"
             )
-            + base.mark_point(filled=True, size=60, color=ocf.PALETTE[0]).encode(  # ty: ignore[unresolved-attribute]
+            + base.mark_point(filled=True, size=60, color=ocf.PALETTE[0]).encode(  # ty: ignore[missing-attribute]
                 x=alt.X(
                     "difference:Q",
                     title="CRPS minus the faithful heuristic's, points of capacity (below 0 is better)",
                 )
             )
-            + alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="black").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+            + alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="black").encode(x="x:Q")  # ty: ignore[missing-attribute]
         )
         .properties(width=WIDTH - 260, height=200)
         .facet(row=alt.Row("group:N", title=None))
@@ -71,7 +71,7 @@ def rank_histogram() -> None:
         on=[f"r{i}" for i in range(14)], index="group", variable_name="rank", value_name="share"
     ).with_columns(rank=pl.col("rank").str.slice(1).cast(pl.Int32))
     chart = (
-        alt.Chart(long)  # ty: ignore[unresolved-attribute]
+        alt.Chart(long)  # ty: ignore[missing-attribute]
         .mark_bar(color=ocf.PALETTE[1])
         .encode(
             x=alt.X(
@@ -112,7 +112,7 @@ def examples() -> None:
     for title, hi in (("Day ahead", 24.0), ("Seven days ahead", 168.0)):
         sub = fc.filter(pl.col("hours") <= hi)
         band = (
-            alt.Chart(sub)  # ty: ignore[unresolved-attribute]
+            alt.Chart(sub)  # ty: ignore[missing-attribute]
             .mark_area(opacity=0.25)
             .encode(
                 x=alt.X("hours:Q", title="Hours after the forecast origin"),
@@ -123,9 +123,9 @@ def examples() -> None:
                 ),
             )
         )
-        line = alt.Chart(sub).mark_line().encode(x="hours:Q", y="q50:Q", color="arm:N")  # ty: ignore[unresolved-attribute]
+        line = alt.Chart(sub).mark_line().encode(x="hours:Q", y="q50:Q", color="arm:N")  # ty: ignore[missing-attribute]
         obs = (
-            alt.Chart(sub.filter(pl.col("actual").is_not_null()))  # ty: ignore[unresolved-attribute]
+            alt.Chart(sub.filter(pl.col("actual").is_not_null()))  # ty: ignore[missing-attribute]
             .mark_line(color="black", strokeDash=[3, 2])
             .encode(x="hours:Q", y="actual:Q")
         )

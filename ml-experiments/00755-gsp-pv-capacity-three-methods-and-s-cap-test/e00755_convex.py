@@ -444,13 +444,13 @@ def main() -> None:
     elif mode == "asof":
         run_asof()
     elif mode == "inject":
-        import e00755_inject as inject  # ty: ignore[unresolved-import]
+        import e00755_inject as inject  # ty: ignore[import-not-found]
 
         inject.run_grid(method="convex")
     elif mode == "smoke-knot":
         run_smoke_knot()
     elif mode == "smoke-inject":
-        import e00755_inject as inject  # ty: ignore[unresolved-import]
+        import e00755_inject as inject  # ty: ignore[import-not-found]
 
         inject.run_smoke_jobs(method="convex")
     else:

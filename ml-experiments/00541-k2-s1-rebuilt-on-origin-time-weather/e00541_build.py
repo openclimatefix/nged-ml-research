@@ -22,13 +22,13 @@ import argparse
 import time
 from datetime import UTC, datetime, timedelta
 
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00454_build as b454  # ty: ignore[unresolved-import]
-import e00521_refs as r521  # ty: ignore[unresolved-import]
-import e00541_common as m  # ty: ignore[unresolved-import]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00454_build as b454  # ty: ignore[import-not-found]
+import e00521_refs as r521  # ty: ignore[import-not-found]
+import e00541_common as m  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 PUBLICATION_DELAY_US = int(timedelta(hours=9).total_seconds() * 1e6)
 DAY_US = 86_400 * 10**6
@@ -37,14 +37,14 @@ SEEDS = (0, 1, 2)
 
 def fit_further(*, month: str, seed: int, device: str):  # noqa: ANN201
     """Refit the lag-free "further" module of one month and seed (experiment 531's function)."""
-    import e00541_a531 as a531  # ty: ignore[unresolved-import]
+    import e00541_a531 as a531  # ty: ignore[import-not-found]
 
     return a531.fit_further(month=month, seed=seed, device=device)
 
 
 def lagfree_head(*, module, scaler, raw, device: str) -> b454.Head:  # noqa: ANN001
     """Return the lag-free head's mixture on the scored rows (experiment 531's function)."""
-    import e00541_a531 as a531  # ty: ignore[unresolved-import]
+    import e00541_a531 as a531  # ty: ignore[import-not-found]
 
     return a531.head(
         module=module, scaler=scaler, x_raw=raw["x"][:, :35], site=raw["primary"], device=device
@@ -57,7 +57,7 @@ def assert_origin_time_weather(*, raw: dict[str, np.ndarray]) -> str:
     Returns the printed example row.
     """
     cols = m.weather_names()
-    from e00428_data import non_lag_layout  # ty: ignore[unresolved-import]
+    from e00428_data import non_lag_layout  # ty: ignore[import-not-found]
 
     _, nl_names, _ = non_lag_layout()
     idx = [nl_names.index(c) for c in cols]

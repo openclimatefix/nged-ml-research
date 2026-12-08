@@ -67,7 +67,7 @@ def _rule(
     return (
         alt.Chart(pl.DataFrame({"x": [value]}))
         .mark_rule(color=colour)
-        .encode(x=alt.X("x:Q", scale=scale))  # ty: ignore[unresolved-attribute]
+        .encode(x=alt.X("x:Q", scale=scale))  # ty: ignore[missing-attribute]
     )
 
 
@@ -128,8 +128,8 @@ def _forest(
         panels.append(
             alt.layer(
                 _rule(value=zero),
-                base.mark_rule().encode(x="lower:Q", x2="upper:Q"),  # ty: ignore[unresolved-attribute]
-                base.mark_point(filled=True, size=70).encode(  # ty: ignore[unresolved-attribute]
+                base.mark_rule().encode(x="lower:Q", x2="upper:Q"),  # ty: ignore[missing-attribute]
+                base.mark_point(filled=True, size=70).encode(  # ty: ignore[missing-attribute]
                     x=alt.X("difference:Q", title=axis_title)
                 ),
             ).properties(width=PLOT_WIDTH, height=70, title=GROUP_LABELS[group])
@@ -259,7 +259,7 @@ def figure_4() -> alt.TopLevelMixin:
         panels.append(
             alt.layer(
                 _rule(value=0.9, colour=ocf.DATA_GREEN, domain=(0.7, 1.0)),
-                base.mark_point(filled=True, size=70).encode(  # ty: ignore[unresolved-attribute]
+                base.mark_point(filled=True, size=70).encode(  # ty: ignore[missing-attribute]
                     x=alt.X(
                         "coverage:Q",
                         title="Share of actuals inside the 5%-95% band (nominal 0.90)",
@@ -307,7 +307,7 @@ def figure_5() -> alt.TopLevelMixin:
     chart = (
         alt.Chart(data)
         .mark_line(point=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "scope:N",
                 sort=[band[0] for band in common.LEAD_BANDS],
@@ -340,7 +340,7 @@ def figure_5() -> alt.TopLevelMixin:
 
 def _rule_h(value: float) -> alt.Chart:
     return (
-        alt.Chart(pl.DataFrame({"y": [value]})).mark_rule(color=ocf.DATA_GREEN).encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [value]})).mark_rule(color=ocf.DATA_GREEN).encode(y="y:Q")  # ty: ignore[missing-attribute]
     )
 
 

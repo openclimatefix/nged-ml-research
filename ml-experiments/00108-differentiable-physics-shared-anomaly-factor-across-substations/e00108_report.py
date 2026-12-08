@@ -120,7 +120,7 @@ def figure_gate(*, gate: dict) -> alt.Chart:
     points = (
         alt.Chart(frame)
         .mark_circle(size=70, color=ocf.BRAND_ORANGE)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("episode:N", sort=None, title=None),
             x=alt.X(
                 "share:Q",
@@ -132,7 +132,7 @@ def figure_gate(*, gate: dict) -> alt.Chart:
     rule = (
         alt.Chart(pl.DataFrame({"x": [0.25]}))
         .mark_rule(color=ocf.DATA_BLUE, strokeDash=[4, 3])
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     return (points + rule).properties(
         width=WIDTH,
@@ -150,7 +150,7 @@ def figure_response(*, response: dict[str, list[float]]) -> alt.Chart:
     line = (
         alt.Chart(frame)
         .mark_line(point=True, color=ocf.DATA_BLUE)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("day:Q", title="Target day (the factor is 1 on days 1 to 3, then 0)"),
             y=alt.Y("level:Q", title="Shared state at day-ahead cutoff"),
         )
@@ -172,7 +172,7 @@ def figure_days(*, days: pl.DataFrame) -> alt.Chart:
     return (
         alt.Chart(frame)
         .mark_bar()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("day:N", sort=None, title=None),
             x=alt.X("value:Q", title="Band mean of the all-site median of scaled residuals"),
             color=alt.Color(

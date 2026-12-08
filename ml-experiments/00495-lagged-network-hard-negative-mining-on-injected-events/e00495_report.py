@@ -14,7 +14,7 @@ PYTHONPATH=<every folder under ml-experiments/> \
 
 from pathlib import Path
 
-import e00495_fit as fit495  # ty: ignore[unresolved-import]
+import e00495_fit as fit495  # ty: ignore[import-not-found]
 import polars as pl
 
 WORK = fit495.WORK_DIR

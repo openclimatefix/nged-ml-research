@@ -133,7 +133,7 @@ def card(*, site: str) -> alt.TopLevelMixin:
         ]
     )
     profile_chart = (
-        alt.Chart(profile)  # ty: ignore[unresolved-attribute]
+        alt.Chart(profile)  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=1.2)
         .encode(
             x=alt.X(
@@ -166,7 +166,7 @@ def card(*, site: str) -> alt.TopLevelMixin:
         for b in range(N_BANDS)
     ]
     holiday_chart = (
-        alt.Chart(pl.DataFrame(holiday_rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(holiday_rows))  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=18)
         .encode(
             y=alt.Y(
@@ -199,7 +199,7 @@ def card(*, site: str) -> alt.TopLevelMixin:
         else "Threshold not identified at this substation"
     )
     nats_chart = (
-        alt.Chart(nats)  # ty: ignore[unresolved-attribute]
+        alt.Chart(nats)  # ty: ignore[missing-attribute]
         .mark_line(point=True, color=ocf.DATA_BLUE)
         .encode(
             x=alt.X(
@@ -217,12 +217,12 @@ def card(*, site: str) -> alt.TopLevelMixin:
         )
     )
     rule = (
-        alt.Chart(pl.DataFrame({"x": [15.5]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [15.5]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=ocf.BRAND_ORANGE, strokeDash=[4, 3])
         .encode(x="x:Q")
     )
     two_nats = (
-        alt.Chart(pl.DataFrame({"y": [2.0]})).mark_rule(color=GREY_COLOUR).encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [2.0]})).mark_rule(color=GREY_COLOUR).encode(y="y:Q")  # ty: ignore[missing-attribute]
     )
     heating_profile = (nats_chart + rule + two_nats).properties(
         width=CARD_WIDTH,
@@ -244,11 +244,11 @@ def card(*, site: str) -> alt.TopLevelMixin:
         }
     )
     slope_base = alt.Chart(slope_rows)
-    slopes = slope_base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    slopes = slope_base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("band:N", sort=list(BAND_LABELS), title=None),
         x=alt.X("low:Q", title="Points per 10 C (B0, all four windows)"),
         x2="high:Q",
-    ) + slope_base.mark_point(filled=True, color=DARK_COLOUR).encode(  # ty: ignore[unresolved-attribute]
+    ) + slope_base.mark_point(filled=True, color=DARK_COLOUR).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("band:N", sort=list(BAND_LABELS)), x="slope:Q"
     )
     slope_chart = slopes.properties(
@@ -270,7 +270,7 @@ def card(*, site: str) -> alt.TopLevelMixin:
         ]
     )
     block_chart = (
-        alt.Chart(block_rows)  # ty: ignore[unresolved-attribute]
+        alt.Chart(block_rows)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=30)
         .encode(
             y=alt.Y("block:N", sort=list(BLOCK_LABELS), title=None, axis=alt.Axis(labelFontSize=8)),
@@ -297,7 +297,7 @@ def card(*, site: str) -> alt.TopLevelMixin:
         {"window": [f"{h} h" for h in SMOOTHING_HOURS], "share": (inertia / inertia.sum()).tolist()}
     )
     inertia_chart = (
-        alt.Chart(inertia_rows)  # ty: ignore[unresolved-attribute]
+        alt.Chart(inertia_rows)  # ty: ignore[missing-attribute]
         .mark_bar(color=ocf.DATA_SKY)
         .encode(
             x=alt.X(
@@ -335,7 +335,7 @@ def card(*, site: str) -> alt.TopLevelMixin:
         ]
     )
     light_chart = (
-        alt.Chart(light_rows)  # ty: ignore[unresolved-attribute]
+        alt.Chart(light_rows)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=40)
         .encode(
             x=alt.X(
@@ -368,7 +368,7 @@ def card(*, site: str) -> alt.TopLevelMixin:
         }
     )
     solar_chart = (
-        alt.Chart(solar_rows)  # ty: ignore[unresolved-attribute]
+        alt.Chart(solar_rows)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             y=alt.Y("source:N", sort=["pinned vintage", "B0, fitted", "T-all, fitted"], title=None),
@@ -395,7 +395,7 @@ def card(*, site: str) -> alt.TopLevelMixin:
         )
     )
     filter_chart = (
-        alt.Chart(_frame_level(site=site))  # ty: ignore[unresolved-attribute]
+        alt.Chart(_frame_level(site=site))  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=1)
         .encode(
             x=alt.X("date:T", title=None, axis=alt.Axis(format="%b %Y", labelFontSize=9)),
@@ -485,12 +485,12 @@ def forecast_weeks(*, site: str) -> alt.TopLevelMixin:
         scale=alt.Scale(domain=[0, 7]),
     )
     base = alt.Chart(table).encode(x=x)
-    wide = base.mark_area(opacity=0.18, color=ocf.BRAND_ORANGE).encode(  # ty: ignore[unresolved-attribute]
+    wide = base.mark_area(opacity=0.18, color=ocf.BRAND_ORANGE).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("q05:Q", title="Points"), y2="q95:Q"
     )
-    narrow = base.mark_area(opacity=0.3, color=ocf.BRAND_ORANGE).encode(y="q10:Q", y2="q90:Q")  # ty: ignore[unresolved-attribute]
-    median = base.mark_line(color=ocf.BRAND_ORANGE, strokeWidth=1).encode(y="q50:Q")  # ty: ignore[unresolved-attribute]
-    observed = base.mark_line(color=DARK_COLOUR, strokeWidth=0.8).encode(y="actual:Q")  # ty: ignore[unresolved-attribute]
+    narrow = base.mark_area(opacity=0.3, color=ocf.BRAND_ORANGE).encode(y="q10:Q", y2="q90:Q")  # ty: ignore[missing-attribute]
+    median = base.mark_line(color=ocf.BRAND_ORANGE, strokeWidth=1).encode(y="q50:Q")  # ty: ignore[missing-attribute]
+    observed = base.mark_line(color=DARK_COLOUR, strokeWidth=0.8).encode(y="actual:Q")  # ty: ignore[missing-attribute]
     layered = (wide + narrow + median + observed).properties(width=2 * CARD_WIDTH + 60, height=70)
     return layered.facet(
         row=alt.Row(
@@ -568,7 +568,7 @@ def cross_substation() -> alt.TopLevelMixin:
         )
     order = sites
     capacity_chart = (
-        alt.Chart(pl.DataFrame(rows_capacity))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows_capacity))  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=50)
         .encode(
             y=alt.Y("site:N", sort=order, title=None),
@@ -587,7 +587,7 @@ def cross_substation() -> alt.TopLevelMixin:
         .properties(width=charts.WIDTH, height=130)
     )
     ratio_chart = (
-        alt.Chart(pl.DataFrame(rows_ratio))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows_ratio))  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=50, color=ocf.BRAND_ORANGE)
         .encode(
             y=alt.Y("site:N", sort=order, title=None),
@@ -601,7 +601,7 @@ def cross_substation() -> alt.TopLevelMixin:
     )
     profile_base = alt.Chart(pl.DataFrame(rows_profile))
     profile_chart = (
-        profile_base.mark_rule(strokeWidth=4, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+        profile_base.mark_rule(strokeWidth=4, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
             y=alt.Y("site:N", sort=order, title=None),
             x=alt.X(
                 "low:Q",
@@ -610,10 +610,10 @@ def cross_substation() -> alt.TopLevelMixin:
             ),
             x2="high:Q",
         )
-        + profile_base.mark_point(filled=True, color=DARK_COLOUR).encode(  # ty: ignore[unresolved-attribute]
+        + profile_base.mark_point(filled=True, color=DARK_COLOUR).encode(  # ty: ignore[missing-attribute]
             y=alt.Y("site:N", sort=order), x="argmin:Q"
         )
-        + alt.Chart(pl.DataFrame({"x": [15.5]}))  # ty: ignore[unresolved-attribute]
+        + alt.Chart(pl.DataFrame({"x": [15.5]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=ocf.BRAND_ORANGE, strokeDash=[4, 3])
         .encode(x="x:Q")
     ).properties(width=charts.WIDTH, height=130)

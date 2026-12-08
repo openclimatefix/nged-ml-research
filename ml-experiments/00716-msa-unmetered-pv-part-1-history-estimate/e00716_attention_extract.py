@@ -69,17 +69,17 @@ from typing import Final, NamedTuple
 
 os.environ.setdefault("E00667_PHASE", "predict")
 
-import e00713_arms as arms713  # ty: ignore[unresolved-import]
-import e00713_layout as lay  # ty: ignore[unresolved-import]
-import e00713_model as mdl  # ty: ignore[unresolved-import]
-import e00713_train as tr  # ty: ignore[unresolved-import]
+import e00713_arms as arms713  # ty: ignore[import-not-found]
+import e00713_layout as lay  # ty: ignore[import-not-found]
+import e00713_model as mdl  # ty: ignore[import-not-found]
+import e00713_train as tr  # ty: ignore[import-not-found]
 import e00716_arms as arms
 import e00716_batch as pvb
 import e00716_model as pvm
 import e00716_train as pvt
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 torch.set_num_threads(1)
@@ -394,9 +394,9 @@ def extract(  # noqa: PLR0915
     accept: Sequence[str],
 ) -> list[Path]:
     """Extract the attention maps of every arm in `arm_names` for one fold and one seed."""
-    import e00422_prep as prep422  # ty: ignore[unresolved-import]
-    import e00578_common as k578  # ty: ignore[unresolved-import]
-    import e00713_inputs as inp  # ty: ignore[unresolved-import]
+    import e00422_prep as prep422  # ty: ignore[import-not-found]
+    import e00578_common as k578  # ty: ignore[import-not-found]
+    import e00713_inputs as inp  # ty: ignore[import-not-found]
     import e00716_fit as fit
 
     assert len(set(arm_names)) == len(arm_names), "an arm is named twice"

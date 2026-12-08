@@ -20,8 +20,8 @@ change. Writes
 resampling events.
 """
 
-import e00668_score_lib as lib  # ty: ignore[unresolved-import]
-import e00668_slices_primaries as s668  # ty: ignore[unresolved-import]
+import e00668_score_lib as lib  # ty: ignore[import-not-found]
+import e00668_slices_primaries as s668  # ty: ignore[import-not-found]
 import e00677_event_story as story
 import e00677_score as sc
 import numpy as np

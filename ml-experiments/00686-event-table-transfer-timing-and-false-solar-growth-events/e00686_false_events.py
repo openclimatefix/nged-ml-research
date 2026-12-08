@@ -22,12 +22,12 @@ from typing import Final
 
 import numpy as np
 import polars as pl
-from e00653_common import DAY, GRID_LENGTH, GRID_START, SCORED_FROM  # ty: ignore[unresolved-import]
-from e00653_core import decode_world  # ty: ignore[unresolved-import]
-from e00653_inject import GenParams, inject  # ty: ignore[unresolved-import]
-from e00653_run import _overlap, load_params, setup  # ty: ignore[unresolved-import]
-from e00653_slow import to_half_hours  # ty: ignore[unresolved-import]
-from e00657_solar import haurwitz, load_irradiance  # ty: ignore[unresolved-import]
+from e00653_common import DAY, GRID_LENGTH, GRID_START, SCORED_FROM  # ty: ignore[import-not-found]
+from e00653_core import decode_world  # ty: ignore[import-not-found]
+from e00653_inject import GenParams, inject  # ty: ignore[import-not-found]
+from e00653_run import _overlap, load_params, setup  # ty: ignore[import-not-found]
+from e00653_slow import to_half_hours  # ty: ignore[import-not-found]
+from e00657_solar import haurwitz, load_irradiance  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 WORK: Final = (
@@ -47,7 +47,7 @@ def seed_of(*, k: int) -> int:
 
 def clearness_by_site() -> dict[str, np.ndarray]:
     """ERA5 shortwave over Haurwitz clear-sky irradiance per half-hour, for the 15 Primaries."""
-    from e00653_common import SERIES_PATH  # ty: ignore[unresolved-import]
+    from e00653_common import SERIES_PATH  # ty: ignore[import-not-found]
 
     series = pl.read_parquet(SERIES_PATH)
     ids = {r["site"]: int(r["time_series_id"]) for r in series.iter_rows(named=True)}

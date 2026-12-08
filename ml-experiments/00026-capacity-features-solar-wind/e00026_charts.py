@@ -63,7 +63,7 @@ def figure_1() -> alt.TopLevelMixin:
         zero = (
             alt.Chart(pl.DataFrame({"x": [0.0]}))
             .mark_rule(color="#292b2b", strokeDash=[4, 3])
-            .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x="x:Q")  # ty: ignore[missing-attribute]
         )
         base = alt.Chart(part).encode(
             y=alt.Y("label:N", sort=labels, title=None, axis=alt.Axis(labelLimit=330)),
@@ -73,10 +73,10 @@ def figure_1() -> alt.TopLevelMixin:
                 alt.value(ocf.DATA_BLUE),
             ),
         )
-        points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+        points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
             x=alt.X("difference:Q", title="CRPS difference (points of capacity; negative = better)")
         )
-        bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[unresolved-attribute]
+        bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[missing-attribute]
         panels.append(
             alt.layer(zero, bars, points).properties(
                 width=PLOT_WIDTH, height=24 * part.height, title=f"{technology.title()} farms"
@@ -106,12 +106,12 @@ def figure_2() -> alt.TopLevelMixin:
     zero = (
         alt.Chart(pl.DataFrame({"x": [0.0]}))
         .mark_rule(color="#292b2b", strokeDash=[4, 3])
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     points = (
         alt.Chart(farms)
         .mark_point(filled=True, size=60)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "difference:Q",
                 title="CRPS minus the no-feature arm's (points of capacity; negative = better)",

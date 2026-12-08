@@ -13,11 +13,11 @@ uv run --no-sync python ml-experiments/00484-*/e00484_curtailment.py
 
 from typing import Final
 
-import e00449_curtailment as c449  # ty: ignore[unresolved-import]
-import e00470_build as build470  # ty: ignore[unresolved-import]
-import e00470_curtailment as c470  # ty: ignore[unresolved-import]
-import e00470_score as score470  # ty: ignore[unresolved-import]
-import e00484_score as score484  # ty: ignore[unresolved-import]
+import e00449_curtailment as c449  # ty: ignore[import-not-found]
+import e00470_build as build470  # ty: ignore[import-not-found]
+import e00470_curtailment as c470  # ty: ignore[import-not-found]
+import e00470_score as score470  # ty: ignore[import-not-found]
+import e00484_score as score484  # ty: ignore[import-not-found]
 import polars as pl
 
 ARMS: Final[tuple[str, ...]] = score484.ARMS

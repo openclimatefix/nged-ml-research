@@ -55,7 +55,7 @@ def horizon_chart(*, scores: pl.DataFrame, label: str, model: str) -> alt.Chart:
     )
     domain = systems_in(scores=scores, model=model)
     return (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_line(point=True, strokeWidth=2)
         .encode(
             x=alt.X(
@@ -105,7 +105,7 @@ def season_chart(*, scores: pl.DataFrame, label: str, model: str) -> alt.Chart:
     )
     base = alt.Chart(
         frame
-    ).encode(  # ty: ignore[unresolved-attribute]
+    ).encode(  # ty: ignore[missing-attribute]
         x=alt.X("group:N", title=None, sort=order, axis=alt.Axis(labelAngle=0, labelLimit=140)),
         color=alt.Color(
             "system:N",
@@ -118,14 +118,14 @@ def season_chart(*, scores: pl.DataFrame, label: str, model: str) -> alt.Chart:
         ),
         xOffset=alt.XOffset("system:N"),
     )
-    points = base.mark_point(filled=True, size=70).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=70).encode(  # ty: ignore[missing-attribute]
         y=alt.Y(
             "mean:Q",
             title=f"Median-forecast MAE ({UNIT_NOTE}; smaller is better)",
             scale=alt.Scale(zero=False),
         )
     )
-    bars = base.mark_rule(strokeWidth=2).encode(y="lo:Q", y2="hi:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=2).encode(y="lo:Q", y2="hi:Q")  # ty: ignore[missing-attribute]
     return (points + bars).properties(
         width=WIDTH,
         height=HEIGHT,
@@ -155,7 +155,7 @@ def season_lead_chart(*, scores: pl.DataFrame, label: str) -> alt.VConcatChart:
     )
     x = alt.X("band:N", title="Forecast horizon", sort=bands, axis=alt.Axis(labelAngle=0))
     mae = (
-        alt.Chart(  # ty: ignore[unresolved-attribute]
+        alt.Chart(  # ty: ignore[missing-attribute]
             frame.filter((pl.col("system") == "Model") & (pl.col("metric") == "mae")).to_pandas()
         )
         .mark_line(point=True, strokeWidth=2)
@@ -167,7 +167,7 @@ def season_lead_chart(*, scores: pl.DataFrame, label: str) -> alt.VConcatChart:
         .properties(width=WIDTH, height=HEIGHT)
     )
     gain = (
-        alt.Chart(  # ty: ignore[unresolved-attribute]
+        alt.Chart(  # ty: ignore[missing-attribute]
             frame.filter((pl.col("system") == reference) & (pl.col("metric") == "crps")).to_pandas()
         )
         .mark_line(point=True, strokeWidth=2)

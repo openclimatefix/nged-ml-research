@@ -15,7 +15,7 @@ sys.path[:0] = [
 import e00430_common as common
 import e00430_net as net
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 CEILING = 0.8
 

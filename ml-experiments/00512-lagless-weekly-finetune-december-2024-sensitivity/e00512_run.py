@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 from typing import Final
 
-import e00510_common as c  # ty: ignore[unresolved-import]
+import e00510_common as c  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 MONTH: Final[str] = "2024-12"
@@ -27,7 +27,7 @@ def main() -> None:
     """Point experiment 510's harness at 2024-12 and this folder, then run its command."""
     c.WORK_DIR = WORK_DIR
     c.MONTHS = (MONTH,)
-    import e00510_fit as fit  # ty: ignore[unresolved-import]
+    import e00510_fit as fit  # ty: ignore[import-not-found]
 
     fit.W = WORK_DIR
     sys.argv[1:] = [*sys.argv[1:], "--months", MONTH] if sys.argv[1:2] == ["fit"] else sys.argv[1:]

@@ -14,8 +14,8 @@ on one array.
 import e00718_layout as lay
 import e00718_retrieval as ret
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
-from e00713_batch import EnsTensors, Source  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
+from e00713_batch import EnsTensors, Source  # ty: ignore[import-not-found]
 
 
 def pool_arrays_from_source(
@@ -36,7 +36,7 @@ def pool_arrays_from_source(
     day_class = None
     offsets, window, _ = ret.christmas_arrays(n_days=source.n_grid // lay.STEPS_PER_DAY)
     if with_calendar:
-        import e00422_prep as prep422  # ty: ignore[unresolved-import]
+        import e00422_prep as prep422  # ty: ignore[import-not-found]
 
         assert holidays is not None
         day_class = ret.day_class_for_grid(

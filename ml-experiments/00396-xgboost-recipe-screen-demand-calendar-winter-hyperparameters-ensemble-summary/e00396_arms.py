@@ -471,7 +471,7 @@ _SHORTWAVE: dict[str, tuple[np.ndarray, dict[int, np.ndarray]]] = {}
 
 def _clear_sky_grid(*, site: str, first: np.datetime64, size: int) -> np.ndarray:
     """Return Haurwitz clear-sky shortwave (W m-2) on `size` half-hours starting at `first`."""
-    import e00087_common as common  # ty: ignore[unresolved-import]
+    import e00087_common as common  # ty: ignore[import-not-found]
 
     series = common.series_table().filter(pl.col("site") == site)
     stamps = pl.Series(first + np.arange(1, size + 1) * HALF_HOUR).dt.replace_time_zone("UTC")

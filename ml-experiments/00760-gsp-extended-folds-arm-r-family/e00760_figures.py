@@ -43,7 +43,7 @@ from pathlib import Path
 from typing import Any, Final, cast
 
 import altair as alt
-import e00740_common as k740  # ty: ignore[unresolved-import]
+import e00740_common as k740  # ty: ignore[import-not-found]
 import e00760_common as mine
 import e00760_report as report
 import numpy as np
@@ -225,27 +225,27 @@ def contrasts(*, verdict: dict[str, Any], sealed: dict[str, Any]) -> tuple[alt.T
     )
     offset = alt.YOffset("block:N", sort=["Development folds", "Sealed folds"])
     rule = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_rule(strokeWidth=2, aria=False)
         .encode(x="lower:Q", x2="upper:Q", y=y, yOffset=offset, color=colour)
     )
     dev = (
-        alt.Chart(data.filter(pl.col("block") == "Development folds"))  # ty: ignore[unresolved-attribute]
+        alt.Chart(data.filter(pl.col("block") == "Development folds"))  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=70, aria=False)
         .encode(x=x, y=y, yOffset=offset, color=colour)
     )
     seal = (
-        alt.Chart(data.filter(pl.col("block") == "Sealed folds"))  # ty: ignore[unresolved-attribute]
+        alt.Chart(data.filter(pl.col("block") == "Sealed folds"))  # ty: ignore[missing-attribute]
         .mark_point(filled=False, size=70, strokeWidth=2, aria=False)
         .encode(x=x, y=y, yOffset=offset, color=colour)
     )
     zero = (
-        alt.Chart(pl.DataFrame({"zero": [0.0], "label": ["same as arm R"]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"zero": [0.0], "label": ["same as arm R"]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=DARK, strokeDash=[4, 3], aria=False)
         .encode(x="zero:Q")
     )
     zero_text = (
-        alt.Chart(pl.DataFrame({"zero": [0.0], "label": ["same as arm R"]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"zero": [0.0], "label": ["same as arm R"]}))  # ty: ignore[missing-attribute]
         .mark_text(align="left", dx=4, dy=-4, baseline="bottom", fontSize=11, color=DARK)
         .encode(x="zero:Q", text="label:N", y=alt.value(0))
     )
@@ -308,17 +308,17 @@ def per_fold_differences(*, fold: pl.DataFrame) -> tuple[alt.TopLevelMixin, str]
         y = alt.Y("difference:Q", title="Arm CRPS minus arm R's (points)")
         offset = alt.XOffset("arm:N", sort=arms)
         dev = (
-            alt.Chart(sub.filter(pl.col("block") == "dev"))  # ty: ignore[unresolved-attribute]
+            alt.Chart(sub.filter(pl.col("block") == "dev"))  # ty: ignore[missing-attribute]
             .mark_point(filled=True, size=36, aria=False)
             .encode(x=x, y=y, xOffset=offset, color=colour)
         )
         seal = (
-            alt.Chart(sub.filter(pl.col("block") == "sealed"))  # ty: ignore[unresolved-attribute]
+            alt.Chart(sub.filter(pl.col("block") == "sealed"))  # ty: ignore[missing-attribute]
             .mark_point(filled=False, size=36, strokeWidth=1.8, aria=False)
             .encode(x=x, y=y, xOffset=offset, color=colour)
         )
         zero = (
-            alt.Chart(pl.DataFrame({"zero": [0.0]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"zero": [0.0]}))  # ty: ignore[missing-attribute]
             .mark_rule(color=DARK, strokeDash=[4, 3], aria=False)
             .encode(y="zero:Q")
         )
@@ -428,22 +428,22 @@ def example_panel(
     )
     x = alt.X("valid_time:T", title=None, axis=axis)
     band90 = (
-        alt.Chart(forecast)  # ty: ignore[unresolved-attribute]
+        alt.Chart(forecast)  # ty: ignore[missing-attribute]
         .mark_area(color=colour, opacity=0.2, aria=False)
         .encode(x=x, y=alt.Y("q05:Q", title="Power (points of capacity)"), y2="q95:Q")
     )
     band60 = (
-        alt.Chart(forecast)  # ty: ignore[unresolved-attribute]
+        alt.Chart(forecast)  # ty: ignore[missing-attribute]
         .mark_area(color=colour, opacity=0.35, aria=False)
         .encode(x=x, y="q20:Q", y2="q80:Q")
     )
     median = (
-        alt.Chart(forecast)  # ty: ignore[unresolved-attribute]
+        alt.Chart(forecast)  # ty: ignore[missing-attribute]
         .mark_line(color=colour, strokeWidth=1.5, aria=False)
         .encode(x=x, y="q50:Q")
     )
     obs = (
-        alt.Chart(readings)  # ty: ignore[unresolved-attribute]
+        alt.Chart(readings)  # ty: ignore[missing-attribute]
         .mark_line(color=DARK, strokeWidth=1, aria=False)
         .encode(x=x, y="power:Q")
     )
@@ -541,7 +541,7 @@ def tail_calibration(*, rows: pl.DataFrame) -> tuple[alt.TopLevelMixin, str]:
     )
     levels = [f"Pinball loss at {q}" for q in ("q01", "q05", "q95", "q99")]
     pinball = (
-        alt.Chart(long)  # ty: ignore[unresolved-attribute]
+        alt.Chart(long)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=60, aria=False)
         .encode(
             x=alt.X(
@@ -564,7 +564,7 @@ def tail_calibration(*, rows: pl.DataFrame) -> tuple[alt.TopLevelMixin, str]:
         .resolve_scale(x="independent")
     )
     cover_points = (
-        alt.Chart()  # ty: ignore[unresolved-attribute]
+        alt.Chart()  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=60, aria=False)
         .encode(
             x=alt.X(
@@ -579,7 +579,7 @@ def tail_calibration(*, rows: pl.DataFrame) -> tuple[alt.TopLevelMixin, str]:
         .properties(width=PLOT_WIDTH // 2 - 30, height=70)
     )
     cover_rule = (
-        alt.Chart()  # ty: ignore[unresolved-attribute]
+        alt.Chart()  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 3], color=GREY, aria=False)
         .transform_calculate(calibrated="90")
         .encode(x=alt.X("calibrated:Q", scale=alt.Scale(domain=[83, 91])))
@@ -659,12 +659,12 @@ def loss_histories(*, fold: str, seed: int) -> tuple[alt.TopLevelMixin, str]:
         x = alt.X("epoch:Q", title="Epoch", axis=alt.Axis(tickMinStep=1, format="d"))
         y = alt.Y("loss:Q", title="Negative log-likelihood", scale=alt.Scale(zero=False))
         lines = (
-            alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
             .mark_line(strokeWidth=1.5, aria=False)
             .encode(x=x, y=y, color=colour)
         )
         dot = (
-            alt.Chart(stored)  # ty: ignore[unresolved-attribute]
+            alt.Chart(stored)  # ty: ignore[missing-attribute]
             .mark_point(filled=True, size=90, shape="diamond", aria=False)
             .encode(x=x, y=y, color=colour)
         )
@@ -716,17 +716,17 @@ def against_climatology(*, fold: pl.DataFrame) -> tuple[alt.TopLevelMixin, str]:
         data = sub.filter(pl.col("time_series_id") == series)
         y = alt.Y("crps:Q", title="CRPS (points of capacity)", scale=alt.Scale(zero=False))
         lines = (
-            alt.Chart(data)  # ty: ignore[unresolved-attribute]
+            alt.Chart(data)  # ty: ignore[missing-attribute]
             .mark_line(strokeWidth=1, aria=False)
             .encode(x=x, y=y, color=colour)
         )
         dev = (
-            alt.Chart(data.filter(pl.col("block") == "dev"))  # ty: ignore[unresolved-attribute]
+            alt.Chart(data.filter(pl.col("block") == "dev"))  # ty: ignore[missing-attribute]
             .mark_point(filled=True, size=40, aria=False)
             .encode(x=x, y=y, color=colour)
         )
         seal = (
-            alt.Chart(data.filter(pl.col("block") == "sealed"))  # ty: ignore[unresolved-attribute]
+            alt.Chart(data.filter(pl.col("block") == "sealed"))  # ty: ignore[missing-attribute]
             .mark_point(filled=False, size=40, strokeWidth=1.8, aria=False)
             .encode(x=x, y=y, color=colour)
         )

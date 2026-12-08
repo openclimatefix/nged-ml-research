@@ -8,12 +8,12 @@ not cold, not Christmas week), cold winter nights, Christmas week, and rows insi
 
 from typing import Final
 
-import e00428_data as data  # ty: ignore[unresolved-import]
+import e00428_data as data  # ty: ignore[import-not-found]
 import e00510_common as c
 import e00510_fit as fit
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 
 def main(*, device: str = "cuda") -> None:

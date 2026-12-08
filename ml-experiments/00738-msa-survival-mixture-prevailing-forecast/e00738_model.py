@@ -31,14 +31,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Final
 
-import e00397_models as base_models  # ty: ignore[unresolved-import]
-import e00559_model as m559  # ty: ignore[unresolved-import]
-import e00713_model as mdl  # ty: ignore[unresolved-import]
+import e00397_models as base_models  # ty: ignore[import-not-found]
+import e00559_model as m559  # ty: ignore[import-not-found]
+import e00713_model as mdl  # ty: ignore[import-not-found]
 import e00738_common as common
 import e00738_survival as surv
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
 N_FEATURES: Final[int] = mdl.WIDTH + 2 + mdl.N_LEAD_DAYS + 2 * mdl.N_HISTORY + common.N_SOFT
 """Pooled target summary (64), read-out mean and spread (2), one-hot lead day (14), 14 row means,

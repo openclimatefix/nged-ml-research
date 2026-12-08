@@ -17,10 +17,10 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00407_score as s407  # ty: ignore[unresolved-import]
-import e00425_prep as prep425  # ty: ignore[unresolved-import]
-import e00470_build as build470  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00407_score as s407  # ty: ignore[import-not-found]
+import e00425_prep as prep425  # ty: ignore[import-not-found]
+import e00470_build as build470  # ty: ignore[import-not-found]
 import e00517_score as score
 import polars as pl
 from plotting import ocf_theme as theme
@@ -58,17 +58,17 @@ def _panel(
         title="Days after the forecast was made",
         scale=alt.Scale(domain=list(window), nice=False),
     )
-    data = forecast.filter(pl.col("day").is_between(*window)).to_pandas()  # ty: ignore[unresolved-attribute]
-    base = alt.Chart(data).encode(x=x)  # ty: ignore[unresolved-attribute]
+    data = forecast.filter(pl.col("day").is_between(*window)).to_pandas()  # ty: ignore[missing-attribute]
+    base = alt.Chart(data).encode(x=x)  # ty: ignore[missing-attribute]
     colour = ARM_COLOURS[arm]
-    act = actual.filter(pl.col("day").is_between(*window)).to_pandas()  # ty: ignore[unresolved-attribute]
+    act = actual.filter(pl.col("day").is_between(*window)).to_pandas()  # ty: ignore[missing-attribute]
     return alt.layer(
-        base.mark_area(opacity=0.2, color=colour, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_area(opacity=0.2, color=colour, aria=False).encode(  # ty: ignore[missing-attribute]
             y=alt.Y("q05:Q", title="Power (MW)", scale=alt.Scale(zero=False)), y2="q95:Q"
         ),
-        base.mark_area(opacity=0.4, color=colour, aria=False).encode(y="q25:Q", y2="q75:Q"),  # ty: ignore[unresolved-attribute]
-        base.mark_line(color=colour, strokeWidth=2, aria=False).encode(y="q50:Q"),  # ty: ignore[unresolved-attribute]
-        alt.Chart(act)  # ty: ignore[unresolved-attribute]
+        base.mark_area(opacity=0.4, color=colour, aria=False).encode(y="q25:Q", y2="q75:Q"),  # ty: ignore[missing-attribute]
+        base.mark_line(color=colour, strokeWidth=2, aria=False).encode(y="q50:Q"),  # ty: ignore[missing-attribute]
+        alt.Chart(act)  # ty: ignore[missing-attribute]
         .mark_line(color="black", strokeWidth=1.2, strokeDash=[4, 3], aria=False)
         .encode(x=x, y="actual:Q"),
     ).properties(

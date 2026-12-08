@@ -60,7 +60,7 @@ def figure_end_error(*, results: pl.DataFrame) -> alt.TopLevelMixin:
     return (
         alt.Chart(data)
         .mark_bar(color=ocf.DATA_BLUE)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("hours:Q", bin=alt.Bin(step=2), title="End error in hours (late is positive)"),
             y=alt.Y("count():Q", title="Transfers"),
             row=alt.Row("setting:N", title="Lookahead", sort=keep),
@@ -84,13 +84,13 @@ def figure_share_found(*, summary: pl.DataFrame) -> alt.TopLevelMixin:
     bars = (
         alt.Chart(data)
         .mark_bar(color=ocf.DATA_BLUE)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("rule:N", title=None, sort=order),
             x=alt.X("share:Q", title="Share of moved MW found", scale=alt.Scale(domain=[0, 1])),
         )
     )
     ticks = (
-        alt.Chart(data).mark_rule().encode(y=alt.Y("rule:N", sort=order), x="low:Q", x2="high:Q")  # ty: ignore[unresolved-attribute]
+        alt.Chart(data).mark_rule().encode(y=alt.Y("rule:N", sort=order), x="low:Q", x2="high:Q")  # ty: ignore[missing-attribute]
     )
     return (bars + ticks).properties(
         width=WIDTH,
@@ -109,10 +109,10 @@ def figure_false_end_and_lag(*, stats: pl.DataFrame) -> alt.TopLevelMixin:
         hours=pl.col("rule").str.slice(1).cast(pl.Float64)
     )
     base = alt.Chart(data).encode(x=alt.X("hours:Q", title="Lookahead in hours"))
-    false_end = base.mark_line(point=True, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+    false_end = base.mark_line(point=True, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("false_end:Q", title="Share of false ends")
     )
-    lag = base.mark_line(point=True, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+    lag = base.mark_line(point=True, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("lag_median_h:Q", title="Median call lag in hours")
     )
     return alt.hconcat(

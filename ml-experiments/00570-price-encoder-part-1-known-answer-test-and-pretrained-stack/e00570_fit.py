@@ -28,20 +28,20 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00397_models as base  # ty: ignore[unresolved-import]
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00428_data as data  # ty: ignore[unresolved-import]
-import e00448_run as r448  # ty: ignore[unresolved-import]
-import e00510_common as c  # ty: ignore[unresolved-import]
-import e00511_common as k  # ty: ignore[unresolved-import]
-import e00511_fit as f  # ty: ignore[unresolved-import]
-import e00554_model as m  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00397_models as base  # ty: ignore[import-not-found]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00428_data as data  # ty: ignore[import-not-found]
+import e00448_run as r448  # ty: ignore[import-not-found]
+import e00510_common as c  # ty: ignore[import-not-found]
+import e00511_common as k  # ty: ignore[import-not-found]
+import e00511_fit as f  # ty: ignore[import-not-found]
+import e00554_model as m  # ty: ignore[import-not-found]
 import e00570_model as xm
 import e00570_price as price
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 NAME = "00570-price-encoder-part-1-known-answer-test-and-pretrained-stack"
@@ -202,9 +202,9 @@ def train(
     has_price = isinstance(model, xm.PriceMdn)
     fresh: list = []
     if lr == c.FINE_TUNE_LR:
-        fresh = list(model.mixer_ft.parameters())  # ty: ignore[unresolved-attribute]
+        fresh = list(model.mixer_ft.parameters())  # ty: ignore[missing-attribute]
         if FAMILY == "A3":
-            fresh += list(model.price.parameters())  # ty: ignore[unresolved-attribute]
+            fresh += list(model.price.parameters())  # ty: ignore[missing-attribute]
     fresh_ids = {id(q) for q in fresh}
     groups = [{"params": [q for q in model.parameters() if id(q) not in fresh_ids], "lr": lr}]
     if fresh:
@@ -220,7 +220,7 @@ def train(
             nll = base.mixture_nll(out=model(x[b], p[b]), z=z[b], components=m.COMPONENTS)
             loss = (w[b] * nll).sum() / w[b].sum()
             if has_price:
-                loss = loss + model.price.aux_loss()  # ty: ignore[unresolved-attribute]
+                loss = loss + model.price.aux_loss()  # ty: ignore[missing-attribute]
             optimiser.zero_grad()
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), c.GRAD_CLIP)

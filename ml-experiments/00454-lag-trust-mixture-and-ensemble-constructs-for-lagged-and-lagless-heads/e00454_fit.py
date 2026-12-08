@@ -14,7 +14,7 @@ cross-fitted lagless table) is experiment 404's `fit_arm`.
 import argparse
 from typing import Final
 
-import e00404_fit as fit  # ty: ignore[unresolved-import]
+import e00404_fit as fit  # ty: ignore[import-not-found]
 
 TRAINING_WORLDS: Final[int] = 3
 

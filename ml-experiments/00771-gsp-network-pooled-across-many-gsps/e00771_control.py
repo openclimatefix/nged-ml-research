@@ -17,7 +17,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final, Literal
 
-import e00740_common as k740  # ty: ignore[unresolved-import]
+import e00740_common as k740  # ty: ignore[import-not-found]
 import e00771_common as k
 
 ArmType = Literal["O2", "PN", "PA", "PAF"]

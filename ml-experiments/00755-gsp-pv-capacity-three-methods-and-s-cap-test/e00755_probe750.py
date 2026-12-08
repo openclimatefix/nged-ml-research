@@ -361,9 +361,9 @@ def load_closure(*, months: list[str]) -> ModuleType:
 
     The closure's weather-table upload is replaced by a CPU tensor.
     """
-    import e00740_common as k740  # ty: ignore[unresolved-import]
-    import e00740_fit as f740  # ty: ignore[unresolved-import]
-    import torch  # ty: ignore[unresolved-import]
+    import e00740_common as k740  # ty: ignore[import-not-found]
+    import e00740_fit as f740  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[import-not-found]
 
     if k740.experiment_root().resolve() != PROBE_ROOT.resolve():
         msg = f"E00740_ROOT must be {PROBE_ROOT}, not {k740.experiment_root()}"
@@ -390,7 +390,7 @@ def load_closure(*, months: list[str]) -> ModuleType:
 
 def probe_month(*, f669: ModuleType, month: str) -> list[dict[str, object]]:
     """Return one row per series and seed: the lag-masked probe of the month's stored networks."""
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     e = f669.e
     clean = e.c.clean_stack()
@@ -472,7 +472,7 @@ def _mean_mw(
     capacity_mw: float,
 ) -> np.ndarray:
     """Return the network's mixture mean in MW for the rows."""
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     parts = []
     with torch.no_grad():

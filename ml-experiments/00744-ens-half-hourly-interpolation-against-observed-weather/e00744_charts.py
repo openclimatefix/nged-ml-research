@@ -559,13 +559,13 @@ def line_panel(
         layers.append(
             alt.Chart(native)
             .mark_rule(color=NATIVE_GREY, strokeWidth=6, clip=True, aria=False)
-            .encode(x=x, x2="x2:Q", y=alt.Y("value:Q", title=y_title))  # ty: ignore[unresolved-attribute]
+            .encode(x=x, x2="x2:Q", y=alt.Y("value:Q", title=y_title))  # ty: ignore[missing-attribute]
         )
     else:
         layers.append(
             alt.Chart(native)
             .mark_point(color=NATIVE_GREY, size=60, filled=True, clip=True, aria=False)
-            .encode(x=x, y=alt.Y("value:Q", title=y_title))  # ty: ignore[unresolved-attribute]
+            .encode(x=x, y=alt.Y("value:Q", title=y_title))  # ty: ignore[missing-attribute]
         )
     third = (pl.col("x") - 0.25) / 3.0
     marked = lines.filter(((third - third.round()).abs() < 1e-6) & (pl.col("line") != "Truth"))
@@ -573,7 +573,7 @@ def line_panel(
     layers.append(
         alt.Chart(lines)
         .mark_line(strokeWidth=1.6, clip=True, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=x,
             y=alt.Y("value:Q", title=y_title),
             color=alt.Color(
@@ -590,7 +590,7 @@ def line_panel(
     layers.append(
         alt.Chart(marked)
         .mark_point(size=28, filled=True, clip=True, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=x,
             y=alt.Y("value:Q", title=y_title),
             color=alt.Color("line:N", scale=scale, legend=None),
@@ -848,11 +848,11 @@ def member_panel(
     native_layer = (
         alt.Chart(native)
         .mark_rule(color=NATIVE_GREY, strokeWidth=5, clip=True, aria=False)
-        .encode(x=x, x2="x2:Q", y=y)  # ty: ignore[unresolved-attribute]
+        .encode(x=x, x2="x2:Q", y=y)  # ty: ignore[missing-attribute]
         if group == "shortwave"
         else alt.Chart(native)
         .mark_point(color=NATIVE_GREY, size=20, filled=True, clip=True, aria=False)
-        .encode(x=x, y=y)  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y=y)  # ty: ignore[missing-attribute]
     )
     members = sorted(n for n in lines["line"].unique().to_list() if n != "Ensemble mean")
     names = ["Ensemble mean", *members]
@@ -860,7 +860,7 @@ def member_panel(
     line_layer = (
         alt.Chart(lines)
         .mark_line(clip=True, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=x,
             y=y,
             color=alt.Color(
@@ -1166,14 +1166,14 @@ def knot_profile_figure(
             lines = (
                 alt.Chart(profile.filter(pl.col("statistic") == statistic))
                 .mark_line(point=True, aria=False)
-                .encode(  # ty: ignore[unresolved-attribute]
+                .encode(  # ty: ignore[missing-attribute]
                     x=x, y=alt.Y("value:Q", title=y_title), color=colour, strokeDash=dash
                 )
             )
             rule = (
                 alt.Chart(allowance.filter(pl.col("statistic") == statistic))
                 .mark_rule(color=ocf.BLACK_1, strokeDash=[4, 3], strokeWidth=1.2, aria=False)
-                .encode(x=x, x2="x2:Q", y="allowance:Q")  # ty: ignore[unresolved-attribute]
+                .encode(x=x, x2="x2:Q", y="allowance:Q")  # ty: ignore[missing-attribute]
             )
             panels.append(
                 alt.layer(lines, rule).properties(
@@ -1270,10 +1270,10 @@ def contrast_figure(*, contrasts: list[dict], folder: Path) -> None:
         )
         panels.append(
             alt.layer(
-                base.mark_rule(aria=False).encode(  # ty: ignore[unresolved-attribute]
+                base.mark_rule(aria=False).encode(  # ty: ignore[missing-attribute]
                     x=alt.X("low:Q", scale=alt.Scale(zero=False)), x2="high:Q", y=y, color=colour
                 ),
-                base.mark_point(filled=True, size=45, aria=False).encode(  # ty: ignore[unresolved-attribute]
+                base.mark_point(filled=True, size=45, aria=False).encode(  # ty: ignore[missing-attribute]
                     x=x,
                     y=y,
                     color=colour,
@@ -1283,8 +1283,8 @@ def contrast_figure(*, contrasts: list[dict], folder: Path) -> None:
                         legend=None,
                     ),
                 ),
-                zero.encode(x="share:Q"),  # ty: ignore[unresolved-attribute]
-                margin.encode(x="share:Q"),  # ty: ignore[unresolved-attribute]
+                zero.encode(x="share:Q"),  # ty: ignore[missing-attribute]
+                margin.encode(x="share:Q"),  # ty: ignore[missing-attribute]
             ).properties(
                 width=charts.CONTENT_WIDTH_PX - 420,
                 height=22 * part.height + 30,
@@ -1343,7 +1343,7 @@ def precipitation_figure(*, folder: Path) -> None:
     panels: list[charts.Panel] = [
         alt.Chart(curve.filter(pl.col("regime") == regime))
         .mark_line(point=True, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "shift_minutes:Q",
                 title="Shift applied to the rebuilt series (minutes; positive is later)",
@@ -1361,7 +1361,7 @@ def precipitation_figure(*, folder: Path) -> None:
     panels.append(
         alt.Chart(leakage)
         .mark_point(filled=True, size=70, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "share:Q",
                 title="Share of half-hours in dry windows given rain (%; lower is better)",

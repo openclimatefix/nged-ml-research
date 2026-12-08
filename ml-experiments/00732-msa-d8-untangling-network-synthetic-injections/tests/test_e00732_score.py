@@ -370,7 +370,7 @@ def test_compute_readings_reads_each_contrast_on_the_same_rows_and_voids_missing
     assert counted["C4"].n_rows == int((sc.sun_up(cosz=truth.cosz)).sum())  # ty: ignore[not-subscriptable]
     # a NaN output on a kept row makes the contrast refuse, never read zero
     bad = make_arm(truth=truth, better=True)
-    bad.pv = bad.pv.copy()  # ty: ignore[unresolved-attribute]
+    bad.pv = bad.pv.copy()  # ty: ignore[missing-attribute]
     bad.pv[np.flatnonzero(sc.sun_up(cosz=truth.cosz))[0]] = np.nan
     with pytest.raises(ValueError, match="non-finite"):
         sc.compute_readings(truth=truth, arms={**arms_, "U*": bad}, n_resamples=50)

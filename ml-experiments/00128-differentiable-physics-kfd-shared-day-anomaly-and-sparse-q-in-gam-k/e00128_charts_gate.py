@@ -113,10 +113,10 @@ def figure_reading(*, reading: str, title: str, subtitle: str, bar: bool) -> alt
             ),
         )
         layers = [
-            base.mark_rule(strokeWidth=1.5).encode(  # ty: ignore[unresolved-attribute]
+            base.mark_rule(strokeWidth=1.5).encode(  # ty: ignore[missing-attribute]
                 x=alt.X("low:Q", scale=alt.Scale(domain=[0, 1])), x2="high:Q"
             ),
-            base.mark_point(filled=True, size=45).encode(  # ty: ignore[unresolved-attribute]
+            base.mark_point(filled=True, size=45).encode(  # ty: ignore[missing-attribute]
                 x=alt.X("rate:Q", title="Share of draws that pass")
             ),
         ]
@@ -126,7 +126,7 @@ def figure_reading(*, reading: str, title: str, subtitle: str, bar: bool) -> alt
                 * report.RELATIVE_BAR
             )
             layers.append(
-                alt.Chart(pl.DataFrame({"x": [bar_value]}))  # ty: ignore[unresolved-attribute]
+                alt.Chart(pl.DataFrame({"x": [bar_value]}))  # ty: ignore[missing-attribute]
                 .mark_rule(color="#333333", strokeDash=[4, 3])
                 .encode(x="x:Q")
             )
@@ -152,7 +152,7 @@ def figure_p_shift() -> alt.TopLevelMixin:
     points = (
         alt.Chart(table)
         .mark_point(filled=True, size=70)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("site:N", sort=order, title=None),
             x=alt.X(
                 "sigma_d:Q",
@@ -171,7 +171,7 @@ def figure_p_shift() -> alt.TopLevelMixin:
         )
     )
     rule = (
-        alt.Chart(pl.DataFrame({"x": [P_SHIFT_CRITERION]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [P_SHIFT_CRITERION]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="#333333", strokeDash=[4, 3])
         .encode(x="x:Q")
     )
@@ -213,7 +213,7 @@ def figure_support() -> alt.TopLevelMixin:
     chart = (
         alt.Chart(table)
         .mark_rect(stroke="white", strokeWidth=2)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "band:N",
                 sort=list(BAND_LABELS),
@@ -293,7 +293,7 @@ def figure_example() -> alt.TopLevelMixin:
         panels.append(
             alt.Chart(both)
             .mark_line(clip=True, aria=False)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X(
                     "day:Q",
                     title="Days since the injection began",

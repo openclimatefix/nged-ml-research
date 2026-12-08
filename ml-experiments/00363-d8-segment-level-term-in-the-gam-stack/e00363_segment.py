@@ -12,8 +12,8 @@ interaction ridge". Fits are pickled against this module, not `__main__`.
 from dataclasses import dataclass
 from typing import Final
 
-import e00252_design as design  # ty: ignore[unresolved-import]
-import e00354_step as step  # ty: ignore[unresolved-import]
+import e00252_design as design  # ty: ignore[import-not-found]
+import e00354_step as step  # ty: ignore[import-not-found]
 import numpy as np
 from studies.dp_gam import SITE_YEAR_ROWS
 

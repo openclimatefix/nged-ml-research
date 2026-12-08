@@ -33,7 +33,7 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Final, Literal
 
-import e00660_generator as gen  # ty: ignore[unresolved-import]
+import e00660_generator as gen  # ty: ignore[import-not-found]
 import e00709_features as features
 import numpy as np
 import polars as pl

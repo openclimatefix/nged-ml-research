@@ -19,10 +19,10 @@ newest knot (flat extrapolation).
 
 from typing import Final
 
-import e00559_model as m  # ty: ignore[unresolved-import]
-import e00559_model_drift as mdr  # ty: ignore[unresolved-import]
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import e00559_model as m  # ty: ignore[import-not-found]
+import e00559_model_drift as mdr  # ty: ignore[import-not-found]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
 PENALTY_LAMBDA: Final[float] = 10.0
 """Weight of each variant's penalty, the same as arm A10's second-difference weight (fixed in the plan, not tuned)."""
@@ -96,7 +96,7 @@ def _load(*, model: _Interpolated, state: dict[str, torch.Tensor]) -> None:
     ), missing
     assert not missing.unexpected_keys, missing
     with torch.no_grad():
-        model.knots_old.copy_(knots[..., :-1, :])  # ty: ignore[call-non-callable]
+        model.knots_old.copy_(knots[..., :-1, :])  # ty: ignore[not-callable]
         model.knot_new.copy_(knots[..., -1, :])
 
 
@@ -204,9 +204,9 @@ def load_pre_into_ft(*, model: nn.Module, state: dict[str, torch.Tensor]) -> Non
         ), missing
         assert not missing.unexpected_keys, missing
         with torch.no_grad():
-            model.knots_old.copy_(knots[:, :-1])  # ty: ignore[call-non-callable]
+            model.knots_old.copy_(knots[:, :-1])  # ty: ignore[not-callable]
             model.knot_new.copy_(knots[:, -1])
-            model.off_old.copy_(off[:, :-1])  # ty: ignore[call-non-callable]
+            model.off_old.copy_(off[:, :-1])  # ty: ignore[not-callable]
             model.off_new.copy_(off[:, -1])
     elif isinstance(model, mdr.ModularMdnDrift):
         mdr.load_pre_into_ft(model=model, state=state)

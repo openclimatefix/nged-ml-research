@@ -31,23 +31,23 @@ def main(out: Path) -> None:
         color=alt.Color("arm:N", sort=names, scale=alt.Scale(domain=names, range=[v[1] for v in ARMS.values()]),
                         legend=alt.Legend(title="Hybrid with donor alarms from", orient="top", direction="vertical")),
     )  # fmt: skip
-    pts = base.mark_point(filled=True, size=60, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    pts = base.mark_point(filled=True, size=60, aria=False).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "diff:Q",
             title="Paired share of transfer megawatts: hybrid minus E1-J, in share (more positive is better)",
         )
     )
-    bars = base.mark_rule(aria=False).encode(x="lo:Q", x2="hi:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(aria=False).encode(x="lo:Q", x2="hi:Q")  # ty: ignore[missing-attribute]
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="#555", strokeDash=[4, 3])
         .encode(x="x:Q")
     )
     bar = (
-        alt.Chart(pl.DataFrame({"x": [0.10]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.10]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="#000", strokeDash=[1, 3])
         .encode(x="x:Q")
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     chart = (bars + pts + zero + bar).properties(
         width=680 - 130, height=300,
         title=alt.Title(

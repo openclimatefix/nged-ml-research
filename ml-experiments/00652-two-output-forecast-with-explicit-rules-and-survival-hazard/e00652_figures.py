@@ -12,11 +12,11 @@ Usage: python e00652_figures.py
 """
 
 import altair as alt
-import e00650_fit as f650  # ty: ignore[unresolved-import]
-import e00652_common as c652  # ty: ignore[unresolved-import]
-import e00652_fit as f652  # ty: ignore[unresolved-import]
+import e00650_fit as f650  # ty: ignore[import-not-found]
+import e00652_common as c652  # ty: ignore[import-not-found]
+import e00652_fit as f652  # ty: ignore[import-not-found]
 import numpy as np
-import plotting.ocf_theme as ocf  # ty: ignore[unresolved-import]
+import plotting.ocf_theme as ocf  # ty: ignore[import-not-found]
 import polars as pl
 
 SC = c652.WORK / "score"
@@ -67,14 +67,14 @@ def levels_panel(*, metric: str, stratum: str, title: str) -> alt.Chart:
     )
     d = d.with_columns(arm=pl.col("arm").replace(LABEL))
     base = alt.Chart(d).encode(y=alt.Y("arm:N", sort=ORDER, title=None), color=colour())
-    dots = base.mark_point(filled=True, size=70, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=70, aria=False).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "mean:Q",
             title="CRPS, points of capacity (smaller is better)",
             scale=alt.Scale(zero=False),
         )
-    )  # ty: ignore[unresolved-attribute]
-    err = base.mark_rule(strokeWidth=2, aria=False).encode(x="lo:Q", x2="hi:Q")  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
+    err = base.mark_rule(strokeWidth=2, aria=False).encode(x="lo:Q", x2="hi:Q")  # ty: ignore[missing-attribute]
     return (err + dots).properties(
         width=W - 150, height=170, title=alt.TitleParams(title, anchor="start", fontSize=12)
     )
@@ -91,12 +91,12 @@ def lead_panel(*, metric: str, stratum: str, title: str) -> alt.Chart:
     base = alt.Chart(d).encode(
         x=alt.X("lead_day:O", title="Lead day (1 is 24 to 47 h ahead)"), color=colour()
     )
-    line = base.mark_line(point=True, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    line = base.mark_line(point=True, aria=False).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("mean:Q", title="CRPS, points of capacity", scale=alt.Scale(zero=False))
-    )  # ty: ignore[unresolved-attribute]
-    band = base.mark_errorband(opacity=0.12).encode(  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
+    band = base.mark_errorband(opacity=0.12).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("min:Q", title="CRPS, points of capacity"), y2="max:Q"
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     return (band + line).properties(
         width=W - 80, height=230, title=alt.TitleParams(title, anchor="start", fontSize=12)
     )
@@ -111,13 +111,13 @@ def reliability(*, sset: str, name: str, title: list[str]) -> None:
     )
     r = r.with_columns(arm=pl.col("arm").replace({"Rhaz": "R-haz", "Bhaz": "B-haz"}))
     diag = (
-        alt.Chart(pl.DataFrame({"x": [0.0, 1.0], "y": [0.0, 1.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0, 1.0], "y": [0.0, 1.0]}))  # ty: ignore[missing-attribute]
         .mark_line(color="#999999", strokeDash=[4, 3], aria=False)
         .encode(x="x:Q", y="y:Q")
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     panels = []
     for arm in ("R-haz", "B-haz"):
-        pts = alt.Chart(r.filter(pl.col("arm") == arm)).mark_line(point=True, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        pts = alt.Chart(r.filter(pl.col("arm") == arm)).mark_line(point=True, aria=False).encode(  # ty: ignore[missing-attribute]
             x=alt.X("pred:Q", title="Predicted survival probability", scale=alt.Scale(domain=[0, 1])),
             y=alt.Y("obs:Q", title="Observed share still on", scale=alt.Scale(domain=[0, 1])),
             color=alt.Color("band:N", title="Lead days", scale=alt.Scale(range=[ocf.DATA_BLUE, ocf.BRAND_ORANGE, ocf.DATA_PURPLE])),
@@ -195,29 +195,29 @@ def examples() -> None:
         })  # fmt: skip
         end_h = float((sel_all["end"][rows[0]] - sel_all["oi"][rows[0]]) / 2.0)
         band = (
-            alt.Chart(d)  # ty: ignore[unresolved-attribute]
+            alt.Chart(d)  # ty: ignore[missing-attribute]
             .mark_area(opacity=0.2, color=ocf.BRAND_ORANGE, aria=False)
             .encode(
                 x=alt.X("hours:Q", title="Hours after the forecast origin"),
                 y=alt.Y("lo:Q", title="Power, points of capacity", scale=alt.Scale(zero=False)),
                 y2="hi:Q",
             )
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         long = d.unpivot(
             index="hours",
             on=["Truth", "K1", "R-haz", "R-new"],
             variable_name="series",
             value_name="v",
         )
-        lines = alt.Chart(long).mark_line(aria=False).encode(  # ty: ignore[unresolved-attribute]
+        lines = alt.Chart(long).mark_line(aria=False).encode(  # ty: ignore[missing-attribute]
             x="hours:Q", y="v:Q",
             color=alt.Color("series:N", scale=alt.Scale(domain=["Truth", "K1", "R-new", "R-haz"], range=[ocf.BLACK_1, ocf.DATA_BLUE, ocf.BRAND_ORANGE_LIGHT, ocf.BRAND_ORANGE]), legend=alt.Legend(title=None)),
         )  # fmt: skip
         rule = (
-            alt.Chart(pl.DataFrame({"h": [end_h if end_h <= 240 else -10.0]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"h": [end_h if end_h <= 240 else -10.0]}))  # ty: ignore[missing-attribute]
             .mark_rule(strokeDash=[4, 3], color="#999999", aria=False)
             .encode(x="h:Q")
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         panels.append(
             (band + lines + rule).properties(
                 width=W - 80,

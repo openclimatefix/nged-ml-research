@@ -1087,7 +1087,7 @@ def _line_key(
     segments = (
         alt.Chart(data)
         .mark_rule(strokeWidth=2.5)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("x:Q", scale=None),
             x2="x2:Q",
             y=alt.value(8),
@@ -1105,7 +1105,7 @@ def _line_key(
             lineHeight=13,
             lineBreak="\n",
         )
-        .encode(x=alt.X("x:Q", scale=None), y=alt.value(8), text="label:N")  # ty: ignore[unresolved-attribute]
+        .encode(x=alt.X("x:Q", scale=None), y=alt.value(8), text="label:N")  # ty: ignore[missing-attribute]
     )
     return alt.LayerChart(
         layer=[segments, text], width=width, height=16 if lines == 1 else 16 + 13 * (lines - 1)
@@ -1137,7 +1137,7 @@ def _point_key(
     points = (
         alt.Chart(data)
         .mark_point(filled=True, size=70, opacity=1)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("x:Q", scale=None),
             y=alt.value(8),
             color=alt.Color("colour:N", scale=None),
@@ -1147,7 +1147,7 @@ def _point_key(
     text = (
         alt.Chart(data)
         .mark_text(align="left", dx=12, color=ocf.BLACK_1, limit=slot - 30)
-        .encode(x=alt.X("x:Q", scale=None), y=alt.value(8), text="label:N")  # ty: ignore[unresolved-attribute]
+        .encode(x=alt.X("x:Q", scale=None), y=alt.value(8), text="label:N")  # ty: ignore[missing-attribute]
     )
     return alt.LayerChart(layer=[points, text], width=width, height=16)
 
@@ -1201,7 +1201,7 @@ def _week_panel(
     line = (
         alt.Chart(series)
         .mark_line(strokeWidth=1.3, interpolate="linear")
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=x,
             y=y,
             color=alt.Color(
@@ -1401,12 +1401,12 @@ def _per_generator_errors(
         link = (
             alt.Chart(by_site.select("site", low=pl.col(named.best), high=pl.col(blend)))
             .mark_rule(color=ocf.ENSEMBLE_LINE, strokeWidth=1.5)
-            .encode(x=alt.X("low:Q", scale=x_scale), x2="high:Q", y=y)  # ty: ignore[unresolved-attribute]
+            .encode(x=alt.X("low:Q", scale=x_scale), x2="high:Q", y=y)  # ty: ignore[missing-attribute]
         )
         points = (
             alt.Chart(long)
             .mark_point(filled=True, size=70, opacity=1)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=x,
                 y=y,
                 color=colour,
@@ -1549,7 +1549,7 @@ def _wind_bands(*, tables: dict[str, list[dict[str, str]]], report_text: str) ->
     bars = (
         alt.Chart(bands)
         .mark_bar()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y(
                 "band_label:N",
                 sort=band_order,
@@ -1596,7 +1596,7 @@ def _wind_bands(*, tables: dict[str, list[dict[str, str]]], report_text: str) ->
     curve = (
         alt.Chart(curves)
         .mark_line(strokeWidth=2)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=x,
             y=alt.Y(
                 "share:Q", title=wrapped(text="Cumulative share of the net gain (%)", width=30)
@@ -1607,17 +1607,17 @@ def _wind_bands(*, tables: dict[str, list[dict[str, str]]], report_text: str) ->
     references = (
         alt.Chart(pl.DataFrame({"share": [100.0]}))
         .mark_rule(color=ocf.BLACK_1, strokeDash=[4, 3])
-        .encode(y="share:Q")  # ty: ignore[unresolved-attribute]
+        .encode(y="share:Q")  # ty: ignore[missing-attribute]
     )
     five = (
         alt.Chart(pl.DataFrame({"hours": [MOST_IMPROVED_SHARE * PERCENTAGE_POINTS]}))
         .mark_rule(color=ocf.ENSEMBLE_LINE)
-        .encode(x="hours:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="hours:Q")  # ty: ignore[missing-attribute]
     )
     labels = [
         alt.Chart(pl.DataFrame({"hours": [hours], "share": [share], "text": [text]}))
         .mark_text(align=align, baseline="bottom", dx=dx, dy=-3, color=ocf.BLACK_1)
-        .encode(x="hours:Q", y="share:Q", text="text:N")  # ty: ignore[unresolved-attribute]
+        .encode(x="hours:Q", y="share:Q", text="text:N")  # ty: ignore[missing-attribute]
         for hours, share, text, align, dx in (
             (100.0, 100.0, "the net gain, 100%", "right", -4),
             (MOST_IMPROVED_SHARE * PERCENTAGE_POINTS, 20.0, "5% of hours", "left", 4),

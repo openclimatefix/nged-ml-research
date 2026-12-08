@@ -70,7 +70,7 @@ def pin_threads() -> None:
         cores = os.sched_getaffinity(0)
         assert len(cores) == 1, f"the process may run on {len(cores)} cores; run.sh pins one"
     try:
-        import torch  # ty: ignore[unresolved-import]
+        import torch  # ty: ignore[import-not-found]
     except ImportError:
         torch = None
     if torch is not None:
@@ -80,7 +80,7 @@ def pin_threads() -> None:
         assert torch.get_num_threads() == 1, torch.get_num_threads()
         assert torch.get_num_interop_threads() == 1, torch.get_num_interop_threads()
     try:
-        import threadpoolctl  # ty: ignore[unresolved-import]
+        import threadpoolctl  # ty: ignore[import-not-found]
     except ImportError:
         return
     threadpoolctl.threadpool_limits(limits=1)

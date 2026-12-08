@@ -40,7 +40,7 @@ from typing import Any, Final
 import e00759_common as paths
 import e00759_level as level
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 IMPORTED_FROM_574: Final[tuple[str, ...]] = (
     "train",
@@ -88,7 +88,7 @@ def context_of(
     Returns:
         The context, one entry per returned row.
     """
-    import e00574_fit as e  # ty: ignore[unresolved-import]
+    import e00574_fit as e  # ty: ignore[import-not-found]
 
     primary = np.asarray(mr.primary[index], dtype=np.int64)
     origin_idx = (
@@ -121,7 +121,7 @@ def with_row_context(*, base: type) -> type:
 
         def refit_tensors(self, *, refit: Any, shift_z: np.ndarray | None = None) -> Any:
             """Return `base`'s tensors, and store their row context."""
-            import e00574_fit as e  # ty: ignore[unresolved-import]
+            import e00574_fit as e  # ty: ignore[import-not-found]
 
             tensors = super().refit_tensors(refit=refit, shift_z=shift_z)
             context = context_of(
@@ -369,12 +369,12 @@ def train_loop(  # noqa: PLR0912, PLR0915
     if len(val_idx) > c.VALIDATION_ROWS:
         pick = torch.randperm(len(val_idx), generator=generator)[: c.VALIDATION_ROWS]
         val_idx = val_idx[pick.to(device)]
-    encoder_ids = {id(q) for part in (model.weather, model.datetime) for q in part.parameters()}  # ty: ignore[unresolved-attribute]
+    encoder_ids = {id(q) for part in (model.weather, model.datetime) for q in part.parameters()}  # ty: ignore[missing-attribute]
     if frozen:
         for part in (model.weather, model.datetime):
-            for q in part.parameters():  # ty: ignore[unresolved-attribute]
+            for q in part.parameters():  # ty: ignore[missing-attribute]
                 q.requires_grad_(False)
-    fresh = list(model.mixer_ft.parameters()) if fresh_lr is not None else []  # ty: ignore[unresolved-attribute]
+    fresh = list(model.mixer_ft.parameters()) if fresh_lr is not None else []  # ty: ignore[missing-attribute]
     fresh_ids = {id(q) for q in fresh}
     normal = [
         q
@@ -394,8 +394,8 @@ def train_loop(  # noqa: PLR0912, PLR0915
     for epoch in range(max_epochs):
         model.train()
         if frozen:
-            model.weather.eval()  # ty: ignore[unresolved-attribute]
-            model.datetime.eval()  # ty: ignore[unresolved-attribute]
+            model.weather.eval()  # ty: ignore[missing-attribute]
+            model.datetime.eval()  # ty: ignore[missing-attribute]
         shifts: dict[str, torch.Tensor] | None = None
         statistics: dict[str, float] = {}
         if steps is not None:
@@ -425,7 +425,7 @@ def train_loop(  # noqa: PLR0912, PLR0915
             loss_sum += batch_sum.detach()
             weight_sum += w[b].sum().detach()
             if hasattr(model, "penalty"):
-                loss = loss + model.penalty()  # ty: ignore[call-non-callable]
+                loss = loss + model.penalty()  # ty: ignore[not-callable]
             if anchors is not None:
                 loss = loss + lam * sum(
                     ((q - anchors[a]) ** 2).sum()
@@ -609,7 +609,7 @@ def install(*, arm: paths.ArmName) -> None:
     Experiment 574's module parses the command line when it is imported, so it cannot be imported
     here; `e00759_k1.py` imports it, then passes it to `e00677_fold.install`, which this wraps.
     """
-    import e00677_fold as fold  # ty: ignore[unresolved-import]
+    import e00677_fold as fold  # ty: ignore[import-not-found]
 
     original = fold.install
 
@@ -683,7 +683,7 @@ def toy_data(
 def selftest() -> None:  # noqa: PLR0912, PLR0915
     """Run every check on CPU and synthetic data; raise on any failure."""
     sys.argv = ["e00574_fit.py", "fit", "--arm", "P2"]
-    import e00574_fit as e  # ty: ignore[unresolved-import]
+    import e00574_fit as e  # ty: ignore[import-not-found]
 
     missing = [name for name in IMPORTED_FROM_574 if not hasattr(e, name)]
     assert not missing, missing

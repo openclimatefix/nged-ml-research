@@ -59,9 +59,9 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Final
 
-import e00714_common as common714  # ty: ignore[unresolved-import]
-import e00714_generator2 as g2gen  # ty: ignore[unresolved-import]
-import e00715_neighbours as nb  # ty: ignore[unresolved-import]
+import e00714_common as common714  # ty: ignore[import-not-found]
+import e00714_generator2 as g2gen  # ty: ignore[import-not-found]
+import e00715_neighbours as nb  # ty: ignore[import-not-found]
 import e00728_score as sc
 import e00728_worlds as wd
 import numpy as np
@@ -388,7 +388,7 @@ def gh5(*, env: Env) -> dict:
     )
     print_frame(
         title="GH5 events per Primary and kind, over all the draws",
-        frame=pooled_tests["per_primary"].pivot(on="kind", index="host", values="len").sort("host"),  # ty: ignore[unresolved-attribute]
+        frame=pooled_tests["per_primary"].pivot(on="kind", index="host", values="len").sort("host"),  # ty: ignore[missing-attribute]
     )
     print(
         f"GH5 pooled chi-squared p-values: kind by group {pooled_tests['p_kind_by_group']:.2e}, "

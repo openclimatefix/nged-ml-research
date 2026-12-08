@@ -29,16 +29,16 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Final
 
-import e00252_common as common  # ty: ignore[unresolved-import]
-import e00252_tall as tall  # ty: ignore[unresolved-import]
-import e00252s2_corrections as corr  # ty: ignore[unresolved-import]
-import e00252s2_run as stage2  # ty: ignore[unresolved-import]
-import e00354_fit as f354  # ty: ignore[unresolved-import]
-import e00354_step as step  # ty: ignore[unresolved-import]
+import e00252_common as common  # ty: ignore[import-not-found]
+import e00252_tall as tall  # ty: ignore[import-not-found]
+import e00252s2_corrections as corr  # ty: ignore[import-not-found]
+import e00252s2_run as stage2  # ty: ignore[import-not-found]
+import e00354_fit as f354  # ty: ignore[import-not-found]
+import e00354_step as step  # ty: ignore[import-not-found]
 import e00361_detect as detect
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.dp_ens_weather import replace_site
 from studies.dp_features import naive_utc
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

@@ -68,7 +68,7 @@ def dot_chart(
         raise FiguresError(msg)
     names = sorted(set(data[color].to_list()))
     return (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=70, aria=False)
         .encode(
             x=alt.X(f"{x}:Q", title=x_title),
@@ -131,7 +131,7 @@ def fig3_harm(
         x_title="Mean P(X<0)",
     )  # fmt: skip
     ticks = (
-        alt.Chart(pl.DataFrame(rules))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rules))  # ty: ignore[missing-attribute]
         .mark_tick(color="#000000", thickness=2, size=30, aria=False)
         .encode(x="limit:Q", y=alt.Y("band:N", sort=list(limits)))
     )
@@ -163,7 +163,7 @@ def fig4_reliability(*, truth: score.Truth, arms: Mapping[str, score.ArmScores])
     data = pl.DataFrame(records)
     names = sorted(set(data["arm"].to_list()))
     lines = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_line(point=True, aria=False)
         .encode(
             x=alt.X("predicted:Q", title="Mean predicted P(X<0) in the bin", scale=alt.Scale(type="sqrt")),
@@ -172,7 +172,7 @@ def fig4_reliability(*, truth: score.Truth, arms: Mapping[str, score.ArmScores])
         )
     )  # fmt: skip
     diagonal = (
-        alt.Chart(pl.DataFrame({"a": [0.0, 1.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"a": [0.0, 1.0]}))  # ty: ignore[missing-attribute]
         .mark_line(color="#000000", strokeDash=[3, 3], aria=False)
         .encode(x="a:Q", y="a:Q")
     )
@@ -244,7 +244,7 @@ def fig6_recovery(*, truth: score.Truth, arms: Mapping[str, score.ArmScores]) ->
     names = sorted(set(data["arm"].to_list()))
     top = float(max(core.TEST_INJECTION_POINTS))
     exact = (
-        alt.Chart(pl.DataFrame({"a": [0.0, top]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"a": [0.0, top]}))  # ty: ignore[missing-attribute]
         .mark_line(color="#000000", strokeDash=[3, 3], aria=False)
         .encode(x="a:Q", y="a:Q")
     )
@@ -256,7 +256,7 @@ def fig6_recovery(*, truth: score.Truth, arms: Mapping[str, score.ArmScores]) ->
             if part.height == 0:
                 continue
             line = (
-                alt.Chart(part)  # ty: ignore[unresolved-attribute]
+                alt.Chart(part)  # ty: ignore[missing-attribute]
                 .mark_line(point=True, aria=False)
                 .encode(
                     x=alt.X("delta:Q", title="Injected output delta (points)"),
@@ -362,7 +362,7 @@ def fig8_transfer_steps(
     )
     names = sorted(set(data["arm"].to_list()))
     curve = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_line(point=True, aria=False)
         .encode(
             x=alt.X("threshold:Q", title="Step probability threshold"),

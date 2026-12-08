@@ -97,18 +97,18 @@ def figure_coverage(*, gate: dict, cells: tuple[str, ...]) -> alt.TopLevelMixin:
     y = alt.Y("label:N", sort=[ARM_LABELS[a] for a in ARM_COLOURS], title=None, axis=None)
     frame = frame.with_columns(band_low=pl.lit(70.0), band_high=pl.lit(90.0))
     band = (
-        alt.Chart()  # ty: ignore[unresolved-attribute]
+        alt.Chart()  # ty: ignore[missing-attribute]
         .mark_rect(color="#EEEEEE")
         .encode(x="band_low:Q", x2="band_high:Q")
     )
     base = alt.Chart()
-    bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         x=alt.X("low:Q", title="Share of intervals that hold the truth (%; 80 is calibrated)"),
         x2="high:Q",
         y=y,
         color=colour,
     )
-    dots = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
         x="coverage:Q", y=y, color=colour
     )
     layered = alt.layer(band, bars, dots, data=frame).properties(width=WIDTH, height=70)
@@ -154,12 +154,12 @@ def figure_width_ratio(*, gate: dict, cells: tuple[str, ...]) -> alt.TopLevelMix
     offset = alt.YOffset("label:N")
     frame = frame.with_columns(one=pl.lit(1.0))
     rule = (
-        alt.Chart()  # ty: ignore[unresolved-attribute]
+        alt.Chart()  # ty: ignore[missing-attribute]
         .mark_rule(color="#808080", strokeDash=[4, 3])
         .encode(x="one:Q")
     )
     base = alt.Chart()
-    bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "low:Q", title="Interval width as a share of the reference arm's (below 1 is narrower)"
         ),
@@ -168,7 +168,7 @@ def figure_width_ratio(*, gate: dict, cells: tuple[str, ...]) -> alt.TopLevelMix
         yOffset=offset,
         color=colour,
     )
-    dots = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
         x="median_ratio:Q", y=y, yOffset=offset, color=colour
     )
     return (
@@ -251,24 +251,24 @@ def figure_contrasts(*, report: dict) -> alt.TopLevelMixin:
     )
     offset = alt.YOffset("year:N")
     rule = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="#808080", strokeDash=[4, 3])
         .encode(x="x:Q")
     )
     margin = (
-        alt.Chart(pl.DataFrame({"x": [0.03]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.03]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="#B0B0B0", strokeDash=[1, 3])
         .encode(x="x:Q")
     )
     base = alt.Chart(data)
-    bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         x=alt.X("low:Q", title="Quantile score difference (points; negative is better)"),
         x2="high:Q",
         y=y,
         yOffset=offset,
         color=colour,
     )
-    dots = base.mark_point(filled=True, size=50).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=50).encode(  # ty: ignore[missing-attribute]
         x="estimate:Q", y=y, yOffset=offset, color=colour
     )
     return (rule + margin + bars + dots).properties(
@@ -320,7 +320,7 @@ def figure_absolute(*, report: dict, cut: str) -> alt.TopLevelMixin:
         legend=alt.Legend(orient="top", title=None, columns=2),
     )
     return (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=60)
         .encode(
             x=alt.X("score:Q", title="Quantile score (points of capacity; smaller is better)"),
@@ -367,12 +367,12 @@ def figure_real_width(*, real: dict[str, dict]) -> alt.TopLevelMixin:
     )
     data = data.with_columns(one=pl.lit(1.0))
     rule = (
-        alt.Chart()  # ty: ignore[unresolved-attribute]
+        alt.Chart()  # ty: ignore[missing-attribute]
         .mark_rule(color="#808080", strokeDash=[4, 3])
         .encode(x="one:Q")
     )
     dots = (
-        alt.Chart()  # ty: ignore[unresolved-attribute]
+        alt.Chart()  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=50)
         .encode(
             x=alt.X(

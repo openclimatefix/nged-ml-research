@@ -43,18 +43,18 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00087_regimes as regimes  # ty: ignore[unresolved-import]
-import e00397_fit as fit397  # ty: ignore[unresolved-import]
-import e00397_prep as base  # ty: ignore[unresolved-import]
-import e00407_fit as fit407  # ty: ignore[unresolved-import]
-import e00418_prep as prep418  # ty: ignore[unresolved-import]
-import e00425_fit as fit425  # ty: ignore[unresolved-import]
-import e00425_prep as prep425  # ty: ignore[unresolved-import]
-import e00437_features as feats  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00087_regimes as regimes  # ty: ignore[import-not-found]
+import e00397_fit as fit397  # ty: ignore[import-not-found]
+import e00397_prep as base  # ty: ignore[import-not-found]
+import e00407_fit as fit407  # ty: ignore[import-not-found]
+import e00418_prep as prep418  # ty: ignore[import-not-found]
+import e00425_fit as fit425  # ty: ignore[import-not-found]
+import e00425_prep as prep425  # ty: ignore[import-not-found]
+import e00437_features as feats  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 SCREEN_MONTHS: Final[tuple[str, ...]] = ("2025-10", "2025-12", "2026-01", "2026-03")
 """The four folds of experiment 397's screen (autumn, Christmas, winter, spring)."""

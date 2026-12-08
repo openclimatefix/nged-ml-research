@@ -10,8 +10,8 @@ import sys
 
 sys.argv = ["e00565_fit.py", sys.argv[1], "--arm", "D5", *sys.argv[2:]]
 
-import e00565_fit as e  # ty: ignore[unresolved-import]
-import e00582_common as k  # ty: ignore[unresolved-import]
+import e00565_fit as e  # ty: ignore[import-not-found]
+import e00582_common as k  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 e.WORK = ML_EXPERIMENTS_DATA_DIR / k.NAME

@@ -11,15 +11,15 @@ from collections.abc import Callable
 import e00721_paths  # noqa: F401
 
 # isort: split
-import e00713_train as tr  # ty: ignore[unresolved-import]
-import e00716_model as pvm  # ty: ignore[unresolved-import]
+import e00713_train as tr  # ty: ignore[import-not-found]
+import e00716_model as pvm  # ty: ignore[import-not-found]
 import e00721_arms as arms
 import e00721_core as core
 import e00721_fit as fit
 import e00721_train as trn
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 
 def arm_arrays(

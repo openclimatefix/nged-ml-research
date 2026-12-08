@@ -12,10 +12,10 @@ uv run --no-sync python ml-experiments/00470-*/e00470_tails.py
 ```
 """
 
-import e00404_score as score  # ty: ignore[unresolved-import]
-import e00454_score as score454  # ty: ignore[unresolved-import]
-import e00470_build as build470  # ty: ignore[unresolved-import]
-import e00470_score as score470  # ty: ignore[unresolved-import]
+import e00404_score as score  # ty: ignore[import-not-found]
+import e00454_score as score454  # ty: ignore[import-not-found]
+import e00470_build as build470  # ty: ignore[import-not-found]
+import e00470_score as score470  # ty: ignore[import-not-found]
 import polars as pl
 
 ARMS = (*score470.CANDIDATES, *score470.CONTROLS)

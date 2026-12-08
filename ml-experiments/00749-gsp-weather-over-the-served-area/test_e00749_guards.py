@@ -209,10 +209,10 @@ def test_fit_gate_refuses_without_marker_and_scratch_checks_in_the_data_folder(
 def test_imported_attributes_exist() -> None:
     """Every attribute the scripts take from another module exists under the name they use."""
     needs_data()
-    import e00740_common as k740  # ty: ignore[unresolved-import]
-    import e00740_fit as f740  # ty: ignore[unresolved-import]
-    import e00748_common as c748  # ty: ignore[unresolved-import]
-    import stage1_inputs as pilot  # ty: ignore[unresolved-import]
+    import e00740_common as k740  # ty: ignore[import-not-found]
+    import e00740_fit as f740  # ty: ignore[import-not-found]
+    import e00748_common as c748  # ty: ignore[import-not-found]
+    import stage1_inputs as pilot  # ty: ignore[import-not-found]
     from geo import h3 as geo_h3
     from ml_core.features import _nwp
 

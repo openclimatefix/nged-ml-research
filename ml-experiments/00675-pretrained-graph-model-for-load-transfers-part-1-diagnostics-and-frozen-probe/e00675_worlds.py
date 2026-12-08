@@ -19,14 +19,14 @@ import sys
 from pathlib import Path
 from typing import Final
 
-import e00660_generator as gen  # ty: ignore[unresolved-import]
+import e00660_generator as gen  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from e00653_common import GRID_LENGTH, SCORED_FROM
 from e00653_core import events_frame
-from e00660_ev34_detector import Rig, truths  # ty: ignore[unresolved-import]
-from e00670_run import CONFIGS, decode_variants, params653  # ty: ignore[unresolved-import]
-from e00672_data import TRAIN_END, inject_world  # ty: ignore[unresolved-import]
+from e00660_ev34_detector import Rig, truths  # ty: ignore[import-not-found]
+from e00670_run import CONFIGS, decode_variants, params653  # ty: ignore[import-not-found]
+from e00672_data import TRAIN_END, inject_world  # ty: ignore[import-not-found]
 from e00675_pretrain import ROOT, hourly_of
 
 WORLDS: Final[Path] = ROOT / "worlds"

@@ -134,7 +134,7 @@ def load_closure(*, args: argparse.Namespace) -> ModuleType:
         "--seeds", *map(str, args.seeds),
     ]  # fmt: skip
     try:
-        import e00669_fit as f669  # ty: ignore[unresolved-import]
+        import e00669_fit as f669  # ty: ignore[import-not-found]
     finally:
         sys.argv = saved
     return f669
@@ -142,12 +142,12 @@ def load_closure(*, args: argparse.Namespace) -> ModuleType:
 
 def check_isolation(*, f669: ModuleType, arm: mine.ArmType, hidden: bool) -> None:
     """Assert every isolation rule of the plan; raise `IsolationError` on the first broken one."""
-    import e00418_prep as prep418  # ty: ignore[unresolved-import]
-    import e00611_pool as pool  # ty: ignore[unresolved-import]
-    import e00633_common as k633  # ty: ignore[unresolved-import]
-    import e00669_common as k  # ty: ignore[unresolved-import]
-    import e00669_fold as fold  # ty: ignore[unresolved-import]
-    import e00669_testrows  # ty: ignore[unresolved-import]  # noqa: F401 - imported for the attribute check
+    import e00418_prep as prep418  # ty: ignore[import-not-found]
+    import e00611_pool as pool  # ty: ignore[import-not-found]
+    import e00633_common as k633  # ty: ignore[import-not-found]
+    import e00669_common as k  # ty: ignore[import-not-found]
+    import e00669_fold as fold  # ty: ignore[import-not-found]
+    import e00669_testrows  # ty: ignore[import-not-found]  # noqa: F401 - imported for the attribute check
 
     missing = mine.missing_attributes(
         modules={name: sys.modules.get(name) for name in mine.IMPORTED_ATTRIBUTES}
@@ -259,7 +259,7 @@ def recording_train(  # noqa: PLR0912, PLR0915 - a line-for-line copy of `e00574
     Returns:
         The number of epochs run and the best validation negative log-likelihood.
     """
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     e = sys.modules["e00574_fit"]
     c = e.c
@@ -430,7 +430,7 @@ def mixture_quantiles_at(*, log_w: Any, mean: Any, std: Any, levels: tuple[float
 
     The bisection bounds and step count are experiment 397's (`Z_LIMIT`, `BISECTION_STEPS`).
     """
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     base = sys.modules["e00397_models"]
     target = torch.tensor(levels, dtype=mean.dtype, device=mean.device)
@@ -454,8 +454,8 @@ def read_out(
     All three are shares of capacity, unstandardised with the fold's per-series target mean and
     standard deviation, and each quantile row is sorted, as `e00510_common.forecast_frame` does.
     """
-    import torch  # ty: ignore[unresolved-import]
-    from contracts.common import DELIVERY_QUANTILES  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
+    from contracts.common import DELIVERY_QUANTILES  # ty: ignore[import-not-found]
 
     if [f"q{round(q * 100):02d}" for q in DELIVERY_QUANTILES] != list(mine.DELIVERY_COLUMNS):
         msg = f"the delivery levels are {DELIVERY_QUANTILES}"
@@ -567,7 +567,7 @@ def readout(
         rows only).
     """
     import polars as pl
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     e = f669.e
     clean = e.c.clean_stack()
@@ -631,7 +631,7 @@ def hidden_compare(*, f669: ModuleType, args: argparse.Namespace, arm: mine.ArmT
     no reading at or after the cutoff, its weights, B1 scales, and forecasts equal the real run's up
     to GPU arithmetic, so the gate is the reproduction tolerance (1e-3 of capacity).
     """
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     e = f669.e
     hidden_work = mine.arm_root(arm=arm) / "hidden_gate" / "work" / mine.GROUP
@@ -777,15 +777,15 @@ def write_checks(*, args: argparse.Namespace) -> None:
 
 def run_testrows(*, arm: mine.ArmType) -> None:
     """Build the arm's test matrices with experiment 669's code and the arm's power."""
-    import e00087_fit_demand as fd  # ty: ignore[unresolved-import]
-    import e00669_testrows as testrows  # ty: ignore[unresolved-import]
+    import e00087_fit_demand as fd  # ty: ignore[import-not-found]
+    import e00669_testrows as testrows  # ty: ignore[import-not-found]
 
     k = sys.modules["e00669_common"]
     gsp_sites = tuple(mine.SITE_OF_SERIES[s] for s in (mine.SERIES_28, mine.SERIES_27))
     if not set(gsp_sites) <= set(k.NODE_SITES):
         msg = f"experiment 669's node sites {k.NODE_SITES} lack {gsp_sites}"
         raise mine.IsolationError(msg)
-    k.NODE_SITES = gsp_sites  # ty: ignore[unresolved-attribute]
+    k.NODE_SITES = gsp_sites  # ty: ignore[missing-attribute]
     testrows.main()
     _, arrays = fd._series_and_arrays()
     mine.assert_d1_sign(arm=arm, d1_mean=float(np.nanmean(arrays["D1"].power)), what="power array")

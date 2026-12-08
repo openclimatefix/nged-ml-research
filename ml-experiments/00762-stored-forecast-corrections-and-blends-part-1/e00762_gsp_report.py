@@ -23,7 +23,7 @@ import math
 from pathlib import Path
 from typing import Any, Final
 
-import e00761_report as rep761  # ty: ignore[unresolved-import]
+import e00761_report as rep761  # ty: ignore[import-not-found]
 import e00762_core as core
 import e00762_gsp_run as run
 import numpy as np

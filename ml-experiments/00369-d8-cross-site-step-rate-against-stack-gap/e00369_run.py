@@ -16,9 +16,9 @@ from datetime import datetime
 from pathlib import Path
 from typing import Final
 
-import e00252_common as common  # ty: ignore[unresolved-import]
-import e00252_score as score252  # ty: ignore[unresolved-import]
-import e00361_detect as detect  # ty: ignore[unresolved-import]
+import e00252_common as common  # ty: ignore[import-not-found]
+import e00252_score as score252  # ty: ignore[import-not-found]
+import e00361_detect as detect  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from scipy.stats import spearmanr

@@ -53,7 +53,7 @@ def parse_args() -> argparse.Namespace:
 
 def truth_frame() -> pl.DataFrame:
     """Return the installed arm's cleaned power (share of capacity) as a long frame, NaN dropped."""
-    import e00422_prep as prep422  # ty: ignore[unresolved-import]
+    import e00422_prep as prep422  # ty: ignore[import-not-found]
 
     clean, _, sites = mine.cleaned_truth()
     parts = []
@@ -96,17 +96,17 @@ def quantiles_of(*, members: pl.DataFrame, keys: pl.DataFrame) -> pl.DataFrame:
 
 def _delivery_levels() -> list[float]:
     """Return NGED's 13 delivery levels from the production contract."""
-    from contracts.common import DELIVERY_QUANTILES  # ty: ignore[unresolved-import]
+    from contracts.common import DELIVERY_QUANTILES  # ty: ignore[import-not-found]
 
     return [float(q) for q in DELIVERY_QUANTILES]
 
 
 def climatology(*, truth: pl.DataFrame, keys: pl.DataFrame, month: str) -> pl.DataFrame:
     """Return the production climatology's members, trained on the fold's earlier power."""
-    from baseline_forecasters.climatology import (  # ty: ignore[unresolved-import]
+    from baseline_forecasters.climatology import (  # ty: ignore[import-not-found]
         ClimatologyForecaster,
     )
-    from ml_core import BaseForecasterConfig  # ty: ignore[unresolved-import]
+    from ml_core import BaseForecasterConfig  # ty: ignore[import-not-found]
 
     start = datetime.strptime(month, "%Y-%m").replace(tzinfo=UTC)
     train = truth.filter(
@@ -124,10 +124,10 @@ def climatology(*, truth: pl.DataFrame, keys: pl.DataFrame, month: str) -> pl.Da
 
 def manual_heuristic(*, truth: pl.DataFrame, keys: pl.DataFrame, month: str) -> pl.DataFrame:
     """Return the manual heuristic's members: one per lag whose analogue was known at the origin."""
-    from baseline_forecasters.manual_heuristic import (  # ty: ignore[unresolved-import]
+    from baseline_forecasters.manual_heuristic import (  # ty: ignore[import-not-found]
         ManualHeuristicForecaster,
     )
-    from ml_core import BaseForecasterConfig  # ty: ignore[unresolved-import]
+    from ml_core import BaseForecasterConfig  # ty: ignore[import-not-found]
 
     forecaster = ManualHeuristicForecaster(
         BaseForecasterConfig(selected_features={f"power_lag_{h}h" for h in LAGS_HOURS})

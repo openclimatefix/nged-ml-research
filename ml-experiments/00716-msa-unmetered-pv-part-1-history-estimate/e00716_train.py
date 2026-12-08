@@ -21,13 +21,13 @@ import time
 from collections.abc import Callable
 from typing import Final
 
-import e00713_layout as lay  # ty: ignore[unresolved-import]
-import e00713_train as tr  # ty: ignore[unresolved-import]
+import e00713_layout as lay  # ty: ignore[import-not-found]
+import e00713_train as tr  # ty: ignore[import-not-found]
 import e00716_batch as pvb
 import e00716_model as pvm
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
-from e00558_lags import block_dropout_masks  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
+from e00558_lags import block_dropout_masks  # ty: ignore[import-not-found]
 
 NEW_RATES: Final[dict[str, tuple[float, float]]] = {
     "pv_a": (1e-2, 0.0), "pv_c": (1e-2, 0.0),

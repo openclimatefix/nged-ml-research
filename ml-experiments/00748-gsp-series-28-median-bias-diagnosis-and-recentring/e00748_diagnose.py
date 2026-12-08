@@ -97,7 +97,7 @@ def kept_epochs() -> pl.DataFrame:
 
 def newest_knots() -> pl.DataFrame:
     """Return series 28's newest offset knot, and the knot before it, per fold and seed."""
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     rows = []
     for m in c.MONTHS:

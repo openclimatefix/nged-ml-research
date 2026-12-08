@@ -13,8 +13,8 @@ old folds equals experiment 572's stored forecasts.
 
 import datetime as dt
 
-import e00572_score as sc  # ty: ignore[unresolved-import]
-import e00578_common as k  # ty: ignore[unresolved-import]
+import e00572_score as sc  # ty: ignore[import-not-found]
+import e00578_common as k  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

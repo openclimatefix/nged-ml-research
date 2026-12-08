@@ -16,15 +16,15 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00404_fit as fit  # ty: ignore[unresolved-import]
-import e00404_score as score  # ty: ignore[unresolved-import]
-import e00445_figures as f445  # ty: ignore[unresolved-import]
-import e00470_build as build  # ty: ignore[unresolved-import]
-import e00470_score as scoring  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00404_fit as fit  # ty: ignore[import-not-found]
+import e00404_score as score  # ty: ignore[import-not-found]
+import e00445_figures as f445  # ty: ignore[import-not-found]
+import e00470_build as build  # ty: ignore[import-not-found]
+import e00470_score as scoring  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-from e00435_tailcore import widen  # ty: ignore[unresolved-import]
+from e00435_tailcore import widen  # ty: ignore[import-not-found]
 from plotting import ocf_theme as theme
 
 FIGURE_DIR: Final[Path] = (
@@ -76,14 +76,14 @@ def figure_contrasts() -> None:
         "label:N", sort=list(SLICE_LABELS.values()), title=None, axis=alt.Axis(labelLimit=330)
     )
     bars = (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_rule(strokeWidth=2)
         .encode(
             y=y, x="low_bonferroni:Q", x2="high_bonferroni:Q", color=colour, yOffset="contrast:N"
         )
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     points = (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=45)
         .encode(
             y=y,
@@ -94,12 +94,12 @@ def figure_contrasts() -> None:
             color=colour,
             yOffset="contrast:N",
         )
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     zero = (
-        alt.Chart(pl.DataFrame({"z": [0.0]}).to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"z": [0.0]}).to_pandas())  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[3, 3], color=theme.BLACK_1)
         .encode(x="z:Q")
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     chart = (zero + bars + points).properties(
         width=WIDTH - 330, height=380,
         title=alt.TitleParams(
@@ -137,7 +137,7 @@ def figure_by_day() -> None:
         panels.append(
             alt.Chart(data)
             .mark_line(point=True)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("day:O", title="Lead day"),
                 y=alt.Y("crps:Q", title="CRPS (points of capacity)"),
                 color=alt.Color(
@@ -204,7 +204,7 @@ def figure_examples(*, site: str) -> None:
             )
             data = d.to_pandas()
             outer = (
-                alt.Chart(data)  # ty: ignore[unresolved-attribute]
+                alt.Chart(data)  # ty: ignore[missing-attribute]
                 .mark_area(opacity=0.10)
                 .encode(
                     x=x,
@@ -214,16 +214,16 @@ def figure_examples(*, site: str) -> None:
                     y2="q95:Q",
                     color=colour,
                 )
-            )  # ty: ignore[unresolved-attribute]
+            )  # ty: ignore[missing-attribute]
             inner = (
-                alt.Chart(data)  # ty: ignore[unresolved-attribute]
+                alt.Chart(data)  # ty: ignore[missing-attribute]
                 .mark_area(opacity=0.22)
                 .encode(x=x, y="q25:Q", y2="q75:Q", color=colour)
-            )  # ty: ignore[unresolved-attribute]
-            median = alt.Chart(data).mark_line().encode(x=x, y="q50:Q", color=colour)  # ty: ignore[unresolved-attribute]
+            )  # ty: ignore[missing-attribute]
+            median = alt.Chart(data).mark_line().encode(x=x, y="q50:Q", color=colour)  # ty: ignore[missing-attribute]
             truth = (
-                alt.Chart(data).mark_line(color="#333", strokeDash=[2, 2]).encode(x=x, y="actual:Q")  # ty: ignore[unresolved-attribute]
-            )  # ty: ignore[unresolved-attribute]
+                alt.Chart(data).mark_line(color="#333", strokeDash=[2, 2]).encode(x=x, y="actual:Q")  # ty: ignore[missing-attribute]
+            )  # ty: ignore[missing-attribute]
             origin_time = times[int(frames[0]["origin"][0])]
             panels.append(
                 (outer + inner + median + truth).properties(
@@ -274,22 +274,22 @@ def figure_events() -> None:
             legend=alt.Legend(title=None, orient="top") if i == 1 else None,
         )
         shade = (
-            alt.Chart(pl.DataFrame({"a": [lo], "b": [hi]}).to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"a": [lo], "b": [hi]}).to_pandas())  # ty: ignore[missing-attribute]
             .mark_rect(opacity=0.12, color="#888")
             .encode(x="a:T", x2="b:T")
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         ref = d.filter(pl.col("arm") == "A-pool").to_pandas()
         band = (
-            alt.Chart(ref)  # ty: ignore[unresolved-attribute]
+            alt.Chart(ref)  # ty: ignore[missing-attribute]
             .mark_area(opacity=0.12, color=BLUE)
             .encode(
                 x=x,
                 y=alt.Y("q05:Q", title="Power (points)", scale=alt.Scale(zero=False)),
                 y2="q95:Q",
             )
-        )  # ty: ignore[unresolved-attribute]
-        median = alt.Chart(d.to_pandas()).mark_line().encode(x=x, y="q50:Q", color=colour)  # ty: ignore[unresolved-attribute]
-        actual = alt.Chart(ref).mark_line(color="#333").encode(x=x, y="actual:Q")  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
+        median = alt.Chart(d.to_pandas()).mark_line().encode(x=x, y="q50:Q", color=colour)  # ty: ignore[missing-attribute]
+        actual = alt.Chart(ref).mark_line(color="#333").encode(x=x, y="actual:Q")  # ty: ignore[missing-attribute]
         group = "signed-MW six" if e["group"] == "signed_six" else "MVA-only eight"
         panels.append(
             (shade + band + median + actual).properties(

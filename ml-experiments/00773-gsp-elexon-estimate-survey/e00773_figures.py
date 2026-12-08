@@ -84,7 +84,7 @@ def estimate_map() -> alt.TopLevelMixin:
     )
     y_scale = alt.Scale(domain=[n_rows, 0])
     marks = (
-        alt.Chart(cells)  # ty: ignore[unresolved-attribute]
+        alt.Chart(cells)  # ty: ignore[missing-attribute]
         .mark_rect(aria=False)
         .encode(
             x=x,
@@ -121,12 +121,12 @@ def estimate_map() -> alt.TopLevelMixin:
         .sort("first")
     )
     labels = (
-        alt.Chart(spans)  # ty: ignore[unresolved-attribute]
+        alt.Chart(spans)  # ty: ignore[missing-attribute]
         .mark_text(align="right", baseline="middle", fontSize=9, color=ocf.TEXT, aria=False)
         .encode(y=alt.Y("mid:Q", scale=y_scale, axis=None), text="label:N", x=alt.value(-4))
     )
     bands = (
-        alt.Chart(spans.filter(pl.col("first") > 0))  # ty: ignore[unresolved-attribute]
+        alt.Chart(spans.filter(pl.col("first") > 0))  # ty: ignore[missing-attribute]
         .mark_rule(color=ocf.GREY_2, strokeWidth=0.6, aria=False)
         .encode(y=alt.Y("first:Q", scale=y_scale, axis=None))
     )
@@ -173,7 +173,7 @@ def estimate_share() -> alt.VConcatChart:
         range=[ocf.BRAND_ORANGE, ocf.DATA_BLUE],
     )
     line = (
-        alt.Chart(daily)  # ty: ignore[unresolved-attribute]
+        alt.Chart(daily)  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=1.5, aria=False)
         .encode(
             x=alt.X(
@@ -201,7 +201,7 @@ def estimate_share() -> alt.VConcatChart:
         )
     )
     bars = (
-        alt.Chart(years)  # ty: ignore[unresolved-attribute]
+        alt.Chart(years)  # ty: ignore[missing-attribute]
         .mark_bar(aria=False)
         .encode(
             x=alt.X(
@@ -252,7 +252,7 @@ def roughness() -> alt.LayerChart:
         .filter(pl.col("mean_abs_est") > 0, pl.col("mean_abs_met") > 0)
     )
     points = (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_circle(size=28, color=ocf.BRAND_ORANGE, opacity=0.8)
         .encode(
             x=alt.X(
@@ -269,7 +269,7 @@ def roughness() -> alt.LayerChart:
         )
     )
     diag = (
-        alt.Chart(pl.DataFrame({"a": [LO, HI], "b": [LO, HI]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"a": [LO, HI], "b": [LO, HI]}))  # ty: ignore[missing-attribute]
         .mark_line(color="#555555", strokeDash=[4, 3], strokeWidth=1.2, aria=False)
         .encode(
             x=alt.X("a:Q", scale=alt.Scale(type="log", domain=[LO, HI])),

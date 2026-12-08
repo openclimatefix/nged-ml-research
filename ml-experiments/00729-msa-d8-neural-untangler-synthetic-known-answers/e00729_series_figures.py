@@ -410,7 +410,7 @@ def context_shade() -> alt.Chart:
     return (
         alt.Chart(blocks)
         .mark_rect(color=CONTEXT_SHADE, aria=False)
-        .encode(x=alt.X("start:Q"), x2="end:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x=alt.X("start:Q"), x2="end:Q")  # ty: ignore[missing-attribute]
     )
 
 
@@ -504,10 +504,10 @@ def window_chart(
         context_shade()
         + alt.Chart(band_frame)
         .mark_area(opacity=0.14, aria=False)
-        .encode(x=x, y="lower:Q", y2="upper:Q", color=quiet)  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y="lower:Q", y2="upper:Q", color=quiet)  # ty: ignore[missing-attribute]
         + alt.Chart(lines)
         .mark_line(aria=False, strokeWidth=1.6, invalid=None)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=x,
             y=alt.Y("value:Q", title="Signed power (points of capacity)"),
             color=shared,
@@ -518,13 +518,13 @@ def window_chart(
     half = (
         alt.Chart(pl.DataFrame({"y": [0.5]}))
         .mark_rule(strokeDash=[4, 4], color="#555555", aria=False)
-        .encode(y="y:Q")  # ty: ignore[unresolved-attribute]
-    )  # ty: ignore[unresolved-attribute]
+        .encode(y="y:Q")  # ty: ignore[missing-attribute]
+    )  # ty: ignore[missing-attribute]
     middle = (
         context_shade()
         + alt.Chart(prob)
         .mark_line(aria=False, strokeWidth=1.6, invalid=None)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=x,
             y=alt.Y(
                 "p:Q",
@@ -547,7 +547,7 @@ def window_chart(
                 context_shade()
                 + alt.Chart(steps)
                 .mark_bar(color="#555555", aria=False, size=3)
-                .encode(  # ty: ignore[unresolved-attribute]
+                .encode(  # ty: ignore[missing-attribute]
                     x=x, y=alt.Y("step:Q", title="BSP step (points)")
                 )
             ).properties(width=PLOT_WIDTH_PX, height=STRIP_HEIGHT_PX)

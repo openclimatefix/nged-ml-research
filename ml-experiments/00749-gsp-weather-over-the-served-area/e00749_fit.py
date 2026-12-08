@@ -201,9 +201,9 @@ def install_new_columns(*, e: ModuleType, arm: k.ArmType) -> lookup.WeatherLooku
             np.float32
         )
 
-    e.pretrain_b1_columns = pretrain_b1_columns  # ty: ignore[unresolved-attribute]
-    e.finetune_b1_columns = finetune_b1_columns  # ty: ignore[unresolved-attribute]
-    e.N_B1 = k.N_B1  # ty: ignore[unresolved-attribute]
+    e.pretrain_b1_columns = pretrain_b1_columns  # ty: ignore[missing-attribute]
+    e.finetune_b1_columns = finetune_b1_columns  # ty: ignore[missing-attribute]
+    e.N_B1 = k.N_B1  # ty: ignore[missing-attribute]
     print(
         f"arm {arm}: B1 is {e.N_B1} columns; the 3 new ones read the {table.kind} tables",
         flush=True,
@@ -221,11 +221,11 @@ def check_knots(*, e: ModuleType, month: str) -> Generator[None]:
     year, mon = (int(part) for part in month.split("-"))
     saved = e.KNOTS
     if not saved:
-        e.KNOTS = (year - 2019) * 12 + (mon - 9) + 1  # ty: ignore[unresolved-attribute]
+        e.KNOTS = (year - 2019) * 12 + (mon - 9) + 1  # ty: ignore[missing-attribute]
     try:
         yield
     finally:
-        e.KNOTS = saved  # ty: ignore[unresolved-attribute]
+        e.KNOTS = saved  # ty: ignore[missing-attribute]
 
 
 def check_new_columns(*, e: ModuleType, f669: ModuleType, arm: k.ArmType) -> None:
@@ -261,7 +261,7 @@ def check_new_columns(*, e: ModuleType, f669: ModuleType, arm: k.ArmType) -> Non
 
 def init_check(*, f669: ModuleType, seeds: list[int]) -> None:
     """Record, per seed, hashes of the initial pre-training weights and of a batch order."""
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     checks = sys.modules["e00740_fit"].CHECKS
     out = {}
@@ -325,7 +325,7 @@ def run(*, args: argparse.Namespace) -> None:  # noqa: PLR0912, PLR0915 - one br
     arm: k.ArmType = args.arm
     gate(args=args)
     k740 = k.install(arm=arm)
-    import e00740_fit as f740  # ty: ignore[unresolved-import]
+    import e00740_fit as f740  # ty: ignore[import-not-found]
 
     f740.STATE["smoke"] = args.smoke
     if os.environ.get("E00669_HIDE", "0") == "1" and not args.hidden:
@@ -395,7 +395,7 @@ def main() -> None:
     """Parse the arguments and run the command under experiment 740's failure guard."""
     args = parse_args()
     phase = f"fit {args.command}{' hidden' if args.hidden else ''} {' '.join(args.months)}"
-    import e00740_common as k740  # ty: ignore[unresolved-import]
+    import e00740_common as k740  # ty: ignore[import-not-found]
 
     k740.experiment_root = k.experiment_root
     k740.GateError = k.GateError

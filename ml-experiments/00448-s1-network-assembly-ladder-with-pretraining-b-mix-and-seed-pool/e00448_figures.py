@@ -21,11 +21,11 @@ from pathlib import Path
 from typing import Any, Final
 
 import altair as alt
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00428_data as data  # ty: ignore[unresolved-import]
-import e00428_score as score  # ty: ignore[unresolved-import]
-import e00448_refs as refs  # ty: ignore[unresolved-import]
-import e00448_run as run  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00428_data as data  # ty: ignore[import-not-found]
+import e00428_score as score  # ty: ignore[import-not-found]
+import e00448_refs as refs  # ty: ignore[import-not-found]
+import e00448_run as run  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from plotting import ocf_theme as theme  # noqa: F401
@@ -90,7 +90,7 @@ def titled(*, title: str, subtitle: str, width_chars: int = 105) -> alt.TitlePar
 
 def save(*, chart: alt.TopLevelMixin, name: str) -> None:
     """Write a figure's SVG beside the result page."""
-    chart.save(FIGURE_DIR / name)  # ty: ignore[unresolved-attribute]
+    chart.save(FIGURE_DIR / name)  # ty: ignore[missing-attribute]
 
 
 def figure_lead() -> None:
@@ -116,7 +116,7 @@ def figure_lead() -> None:
     chart = (
         alt.Chart(shown.to_pandas())
         .mark_line(point=alt.OverlayMarkDef(size=25, filled=True))
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "day:O", title="Lead (days after the forecast origin)", axis=alt.Axis(labelAngle=0)
             ),
@@ -152,12 +152,12 @@ def figure_lead() -> None:
         zero = (
             alt.Chart(pl.DataFrame({"y": [0.0]}).to_pandas())
             .mark_rule(color="#888", strokeDash=[3, 3])
-            .encode(y="y:Q")  # ty: ignore[unresolved-attribute]
-        )  # ty: ignore[unresolved-attribute]
+            .encode(y="y:Q")  # ty: ignore[missing-attribute]
+        )  # ty: ignore[missing-attribute]
         lines = (
             alt.Chart(part.to_pandas())
             .mark_line(point=alt.OverlayMarkDef(size=25, filled=True))
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X(
                     "day:O",
                     title="Lead (days after the forecast origin)",
@@ -221,13 +221,13 @@ def figure_ladder() -> None:
     )
     offset = alt.YOffset("group:N", scale=alt.Scale(domain=list(GROUP_ORDER)))
     base = alt.Chart(c.to_pandas())
-    rules = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    rules = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         y=y, yOffset=offset, x=alt.X("low:Q", title="CRPS minus S1's (points; negative is better)"), x2="high:Q", color=colour
     )  # fmt: skip
-    dots = base.mark_point(filled=True, size=45).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=45).encode(  # ty: ignore[missing-attribute]
         y=y, yOffset=offset, x="difference:Q", color=colour
-    )  # ty: ignore[unresolved-attribute]
-    zero = base.mark_rule(color="#888", strokeDash=[3, 3]).encode(x=alt.datum(0))  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
+    zero = base.mark_rule(color="#888", strokeDash=[3, 3]).encode(x=alt.datum(0))  # ty: ignore[missing-attribute]
     chart = (zero + rules + dots).properties(
         width=WIDTH - 150, height=240,
         title=titled(
@@ -263,7 +263,7 @@ def figure_tails() -> None:
     ):
         d = long.filter(pl.col("tail") == tail)
         base = alt.Chart(d.to_pandas())
-        dots = base.mark_point(filled=True, size=40).encode(  # ty: ignore[unresolved-attribute]
+        dots = base.mark_point(filled=True, size=40).encode(  # ty: ignore[missing-attribute]
             y=alt.Y("arm:N", sort=arms, title=None, axis=alt.Axis(labels=tail == "q01", labelLimit=150)),
             x=alt.X("coverage:Q", title=f"{tail}: share of actuals at or below", scale=alt.Scale(domain=domain), axis=alt.Axis(format=".2f", tickCount=3)),
             color=alt.Color("name:N", scale=alt.Scale(domain=list(GROUP_ORDER), range=GROUP_COLOURS), legend=alt.Legend(title=None, orient="top") if tail == "q01" else None),
@@ -271,8 +271,8 @@ def figure_tails() -> None:
         rule = (
             alt.Chart(pl.DataFrame({"x": [nominal]}).to_pandas())
             .mark_rule(color="#888", strokeDash=[3, 3])
-            .encode(x=alt.X("x:Q", scale=alt.Scale(domain=domain)))  # ty: ignore[unresolved-attribute]
-        )  # ty: ignore[unresolved-attribute]
+            .encode(x=alt.X("x:Q", scale=alt.Scale(domain=domain)))  # ty: ignore[missing-attribute]
+        )  # ty: ignore[missing-attribute]
         panels.append((rule + dots).properties(width=(WIDTH - 150) // 4 - 8, height=290))
     chart = alt.hconcat(*panels, spacing=6).properties(
         title=titled(
@@ -353,25 +353,25 @@ def figure_examples() -> None:
             band90 = (
                 alt.Chart(pdata)
                 .mark_area(opacity=0.18, color=BRAND["orange"])
-                .encode(  # ty: ignore[unresolved-attribute]
+                .encode(  # ty: ignore[missing-attribute]
                     x=x,
                     y=alt.Y("q05:Q", title=f"Power ({unit})", scale=alt.Scale(zero=False)),
                     y2="q95:Q",
                 )
-            )  # ty: ignore[unresolved-attribute]
+            )  # ty: ignore[missing-attribute]
             band50 = (
                 alt.Chart(pdata)
                 .mark_area(opacity=0.32, color=BRAND["orange"])
-                .encode(x=x, y="q25:Q", y2="q75:Q")  # ty: ignore[unresolved-attribute]
-            )  # ty: ignore[unresolved-attribute]
+                .encode(x=x, y="q25:Q", y2="q75:Q")  # ty: ignore[missing-attribute]
+            )  # ty: ignore[missing-attribute]
             median = (
                 alt.Chart(pdata)
                 .mark_line(color=BRAND["orange"], strokeWidth=2)
-                .encode(x=x, y="q50:Q")  # ty: ignore[unresolved-attribute]
-            )  # ty: ignore[unresolved-attribute]
+                .encode(x=x, y="q50:Q")  # ty: ignore[missing-attribute]
+            )  # ty: ignore[missing-attribute]
             truth = (
-                alt.Chart(pdata).mark_line(color="#222", strokeWidth=1.3).encode(x=x, y="actual:Q")  # ty: ignore[unresolved-attribute]
-            )  # ty: ignore[unresolved-attribute]
+                alt.Chart(pdata).mark_line(color="#222", strokeWidth=1.3).encode(x=x, y="actual:Q")  # ty: ignore[missing-attribute]
+            )  # ty: ignore[missing-attribute]
             panels.append(
                 (band90 + band50 + median + truth).properties(
                     width=WIDTH,
@@ -494,36 +494,36 @@ def figure_events() -> None:
         shade = (
             alt.Chart(pl.DataFrame({"a": [t_start], "b": [t_end]}).to_pandas())
             .mark_rect(opacity=0.12, color="#888")
-            .encode(x="a:T", x2="b:T")  # ty: ignore[unresolved-attribute]
-        )  # ty: ignore[unresolved-attribute]
+            .encode(x="a:T", x2="b:T")  # ty: ignore[missing-attribute]
+        )  # ty: ignore[missing-attribute]
         start_rule = (
             alt.Chart(pl.DataFrame({"t": [t_start, t_end]}).to_pandas())
             .mark_rule(color="#555", strokeDash=[4, 3])
-            .encode(x="t:T")  # ty: ignore[unresolved-attribute]
-        )  # ty: ignore[unresolved-attribute]
+            .encode(x="t:T")  # ty: ignore[missing-attribute]
+        )  # ty: ignore[missing-attribute]
         band = (
             alt.Chart(pdata)
             .mark_area(opacity=0.10)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=x,
                 y=alt.Y("q05:Q", title=unit, scale=alt.Scale(zero=False)),
                 y2="q95:Q",
                 color=colour,
             )
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         median = (
             alt.Chart(fc.filter(pl.col("arm") == "S1-pool5").to_pandas())
             .mark_line(strokeWidth=2)
-            .encode(x=x, y="q50:Q", color=colour)  # ty: ignore[unresolved-attribute]
+            .encode(x=x, y="q50:Q", color=colour)  # ty: ignore[missing-attribute]
             + alt.Chart(fc.filter(pl.col("arm") == "S1").to_pandas())
             .mark_line(strokeWidth=1.5, strokeDash=[5, 3])
-            .encode(x=x, y="q50:Q", color=colour)  # ty: ignore[unresolved-attribute]
+            .encode(x=x, y="q50:Q", color=colour)  # ty: ignore[missing-attribute]
         )
         truth = (
             alt.Chart(actual.to_pandas())
             .mark_line(color="#222", strokeWidth=1.2)
-            .encode(x=x, y="actual:Q")  # ty: ignore[unresolved-attribute]
-        )  # ty: ignore[unresolved-attribute]
+            .encode(x=x, y="actual:Q")  # ty: ignore[missing-attribute]
+        )  # ty: ignore[missing-attribute]
         panels.append(
             (shade + start_rule + band + median + truth).properties(
                 width=WIDTH, height=120,

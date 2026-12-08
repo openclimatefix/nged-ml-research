@@ -89,7 +89,7 @@ def figure_recall_by_step() -> alt.TopLevelMixin:
         xOffset="group:N",
     )
     bars = base.mark_bar()
-    text = base.mark_text(dy=-6, fontSize=10).encode(text="label:N")  # ty: ignore[unresolved-attribute]
+    text = base.mark_text(dy=-6, fontSize=10).encode(text="label:N")  # ty: ignore[missing-attribute]
     return (bars + text).properties(
         width=WIDTH,
         height=240,
@@ -110,7 +110,7 @@ def figure_step_distribution() -> alt.TopLevelMixin:
     """Histogram of the largest step by group, with the alarm threshold."""
     table = _rows().group_by("step_bin", "group").agg(n=pl.len())
     bars = (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             x=alt.X(
@@ -166,7 +166,7 @@ def figure_veto_strength() -> alt.TopLevelMixin:
             )
     table = pl.DataFrame(rows)
     return (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X(

@@ -188,11 +188,11 @@ def fig_share(*, share: pl.DataFrame) -> None:
     def make(order: list[str]) -> alt.LayerChart:
         data = share.filter(pl.col("series").is_in(order))
         base = alt.Chart(data).encode(y=alt.Y("series:N", sort=order, title=None))
-        dots = base.mark_circle(size=70, opacity=1).encode(  # ty: ignore[unresolved-attribute]
+        dots = base.mark_circle(size=70, opacity=1).encode(  # ty: ignore[missing-attribute]
             x=alt.X("share:Q", title="Share of actuals above q99 (%; smaller is better)"),
             color=colour, yOffset=alt.YOffset("rule:N"),
         )  # fmt: skip
-        limit = alt.Chart(pl.DataFrame({"x": [1.5]})).mark_rule(strokeDash=[4, 3]).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        limit = alt.Chart(pl.DataFrame({"x": [1.5]})).mark_rule(strokeDash=[4, 3]).encode(x="x:Q")  # ty: ignore[missing-attribute]
         return dots + limit
 
     chart = panels(
@@ -213,14 +213,14 @@ def fig_score(*, change: pl.DataFrame) -> None:
     def make(order: list[str]) -> alt.LayerChart:
         d = data.filter(pl.col("series").is_in(order))
         base = alt.Chart(d).encode(y=alt.Y("series:N", sort=order, title=None))
-        bar = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+        bar = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
             x=alt.X("low:Q", title="Quantile score minus P-old's (MW; negative is better)"),
             x2="high:Q", color=colour, yOffset=alt.YOffset("rule:N"),
         )  # fmt: skip
-        dot = base.mark_circle(size=60, opacity=1).encode(  # ty: ignore[unresolved-attribute]
+        dot = base.mark_circle(size=60, opacity=1).encode(  # ty: ignore[missing-attribute]
             x="change:Q", color=colour, yOffset=alt.YOffset("rule:N")
         )
-        zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule().encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule().encode(x="x:Q")  # ty: ignore[missing-attribute]
         return bar + dot + zero
 
     chart = panels(
@@ -281,7 +281,7 @@ def fig_over_time() -> None:
     chart = (
         alt.Chart(data)
         .mark_line(clip=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("time:T", title="Year", axis=year_axis),
             y=alt.Y("value:Q", title="Share of old capacity", scale=alt.Scale(zero=False)),
             color=colour,
@@ -316,18 +316,18 @@ def fan(
     )  # fmt: skip
 
     def band(low: str, high: str, opacity: float) -> alt.Chart:
-        return base.mark_area(color=COLOUR["p730"], opacity=opacity, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        return base.mark_area(color=COLOUR["p730"], opacity=opacity, aria=False).encode(  # ty: ignore[missing-attribute]
             y=alt.Y(f"{low}:Q", title="Power (MW)"), y2=f"{high}:Q"
         )
 
     return (
         band("q05", "q95", 0.2)
         + band("q25", "q75", 0.3)
-        + base.mark_line(color=COLOUR["p730"], aria=False).encode(y="q50:Q")  # ty: ignore[unresolved-attribute]
+        + base.mark_line(color=COLOUR["p730"], aria=False).encode(y="q50:Q")  # ty: ignore[missing-attribute]
         + alt.Chart(other)
         .mark_line(color=COLOUR["old"], strokeDash=[4, 3], strokeWidth=1, aria=False)
-        .encode(x="lead_hours:Q", y="q50:Q")  # ty: ignore[unresolved-attribute]
-        + base.mark_line(color="black", aria=False).encode(y="actual:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="lead_hours:Q", y="q50:Q")  # ty: ignore[missing-attribute]
+        + base.mark_line(color="black", aria=False).encode(y="actual:Q")  # ty: ignore[missing-attribute]
     ).properties(width=PLOT_W, height=height, title=title)
 
 

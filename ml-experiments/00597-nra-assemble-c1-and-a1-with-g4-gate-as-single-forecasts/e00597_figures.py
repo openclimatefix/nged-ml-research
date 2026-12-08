@@ -12,15 +12,15 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import altair as alt
-import e00581_bank as bank  # ty: ignore[unresolved-import]
-import e00582_score as sc  # ty: ignore[unresolved-import]
-import e00583_common as c  # ty: ignore[unresolved-import]
-import e00583_figures as f3  # ty: ignore[unresolved-import]
-import e00583_score as s3  # ty: ignore[unresolved-import]
-import e00588_clean_panels as cp  # ty: ignore[unresolved-import]
-import e00592_common as g  # ty: ignore[unresolved-import]
-import e00597_common as k  # ty: ignore[unresolved-import]
-import e00597_score as sc597  # ty: ignore[unresolved-import]
+import e00581_bank as bank  # ty: ignore[import-not-found]
+import e00582_score as sc  # ty: ignore[import-not-found]
+import e00583_common as c  # ty: ignore[import-not-found]
+import e00583_figures as f3  # ty: ignore[import-not-found]
+import e00583_score as s3  # ty: ignore[import-not-found]
+import e00588_clean_panels as cp  # ty: ignore[import-not-found]
+import e00592_common as g  # ty: ignore[import-not-found]
+import e00597_common as k  # ty: ignore[import-not-found]
+import e00597_score as sc597  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from plotting import ocf_theme as theme
@@ -103,7 +103,7 @@ def phase_chart(
         .with_columns(phase_label=pl.col("phase").replace(PHASE_LABEL))
     )
     ys = alt.Scale(domain=domain)
-    base = alt.Chart(b).encode(  # ty: ignore[unresolved-attribute]
+    base = alt.Chart(b).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "phase_label:N",
             sort=PHASE_ORDER,
@@ -119,18 +119,18 @@ def phase_chart(
         ),
     )
     layers = [
-        base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule().encode(  # ty: ignore[missing-attribute]
             y=alt.Y(f"{metric}_lo:Q", scale=ys, title=title[0]), y2=f"{metric}_hi:Q"
         ),
-        base.mark_point(filled=True, size=55).encode(y=alt.Y(f"{metric}:Q", scale=ys)),  # ty: ignore[unresolved-attribute]
+        base.mark_point(filled=True, size=55).encode(y=alt.Y(f"{metric}:Q", scale=ys)),  # ty: ignore[missing-attribute]
     ]
     if target is not None:
         layers.insert(
             0,
-            alt.Chart(pl.DataFrame({"y": [target]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"y": [target]}))  # ty: ignore[missing-attribute]
             .mark_rule(strokeDash=[4, 3], color="#444")
             .encode(y=alt.Y("y:Q", scale=ys)),
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
     save(
         alt.layer(*layers).properties(
             width=W, height=230, title=alt.TitleParams(title[1:], fontSize=11, anchor="start")
@@ -163,7 +163,7 @@ def follow_hist() -> None:
         .sort("system", "depth_label", "length_label")
     )
     ch = (
-        alt.Chart(t)  # ty: ignore[unresolved-attribute]
+        alt.Chart(t)  # ty: ignore[missing-attribute]
         .mark_bar(opacity=0.6, binSpacing=0)
         .encode(
             x=alt.X(
@@ -228,18 +228,18 @@ def event_free_cost() -> None:
         color=alt.Color(
             "system:N", scale=SYSTEM_SCALE, legend=alt.Legend(title=None, orient="top")
         ),
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     ch = alt.layer(
         alt.Chart(pl.DataFrame({"y": [0.0]}))
         .mark_rule(color="#444")
-        .encode(y=alt.Y("y:Q", scale=ys)),  # ty: ignore[unresolved-attribute]
-        base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+        .encode(y=alt.Y("y:Q", scale=ys)),  # ty: ignore[missing-attribute]
+        base.mark_rule().encode(  # ty: ignore[missing-attribute]
             y=alt.Y(
                 "lo:Q", scale=ys, title="Assembled minus plain network (points of capacity ×0.01)"
             ),
             y2="hi:Q",
         ),
-        base.mark_point(filled=True, size=55).encode(y=alt.Y("diff:Q", scale=ys)),  # ty: ignore[unresolved-attribute]
+        base.mark_point(filled=True, size=55).encode(y=alt.Y("diff:Q", scale=ys)),  # ty: ignore[missing-attribute]
     ).properties(
         width=W,
         height=180,
@@ -280,7 +280,7 @@ class ArmView:
 
 def day_ahead_keys(*, t, prim: int, lo: int, hi: int, mask: np.ndarray | None = None) -> np.ndarray:
     rows = f3.day_ahead_rows(t=t, prim=prim, lo=lo, hi=hi, mask=mask)
-    return s3.key(t.prim[rows], t.origin_idx[rows], t.idx[rows]), rows  # ty: ignore[invalid-return-type]
+    return s3.key(t.prim[rows], t.origin_idx[rows], t.idx[rows]), rows  # ty: ignore[invalid-explicit-return]
 
 
 def panel(
@@ -305,29 +305,29 @@ def panel(
             y0=pl.lit(float(lo)), y1=pl.lit(float(lo) + 0.05 * float(hi - lo))
         )
         layers.append(
-            alt.Chart(bar)  # ty: ignore[unresolved-attribute]
+            alt.Chart(bar)  # ty: ignore[missing-attribute]
             .mark_rect(opacity=0.9, color="#7fb7d9", clip=True)
             .encode(x="x0:Q", x2="x1:Q", y=alt.Y("y0:Q", scale=sy), y2="y1:Q")
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
     if span is not None:
         layers.append(
-            alt.Chart(pl.DataFrame({"a": [span[0]], "b": [span[1]]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"a": [span[0]], "b": [span[1]]}))  # ty: ignore[missing-attribute]
             .mark_rect(color="#999999", opacity=0.12, clip=True)
             .encode(x="a:Q", x2="b:Q")
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
     layers += [
-        base.mark_area(color=SYSTEM_COLOUR["C1 + G4"], opacity=0.28, aria=False, clip=True).encode(x=xax, y=alt.Y("alo:Q", scale=sy, title="% of capacity"), y2="ahi:Q"),  # ty: ignore[unresolved-attribute]
-        base.mark_area(color=SYSTEM_COLOUR["A1 + G4"], opacity=0.28, aria=False, clip=True).encode(x=xax, y=alt.Y("blo:Q", scale=sy), y2="bhi:Q"),  # ty: ignore[unresolved-attribute]
-        base.mark_line(color="#b33000", strokeWidth=1, aria=False, clip=True).encode(x=xax, y=alt.Y("am:Q", scale=sy)),  # ty: ignore[unresolved-attribute]
-        base.mark_line(color="#1d4f91", strokeWidth=1, aria=False, clip=True).encode(x=xax, y=alt.Y("bm:Q", scale=sy)),  # ty: ignore[unresolved-attribute]
-        base.mark_line(color="black", strokeWidth=0.8, aria=False, clip=True).encode(x=xax, y=alt.Y("obs:Q", scale=sy)),  # ty: ignore[unresolved-attribute]
+        base.mark_area(color=SYSTEM_COLOUR["C1 + G4"], opacity=0.28, aria=False, clip=True).encode(x=xax, y=alt.Y("alo:Q", scale=sy, title="% of capacity"), y2="ahi:Q"),  # ty: ignore[missing-attribute]
+        base.mark_area(color=SYSTEM_COLOUR["A1 + G4"], opacity=0.28, aria=False, clip=True).encode(x=xax, y=alt.Y("blo:Q", scale=sy), y2="bhi:Q"),  # ty: ignore[missing-attribute]
+        base.mark_line(color="#b33000", strokeWidth=1, aria=False, clip=True).encode(x=xax, y=alt.Y("am:Q", scale=sy)),  # ty: ignore[missing-attribute]
+        base.mark_line(color="#1d4f91", strokeWidth=1, aria=False, clip=True).encode(x=xax, y=alt.Y("bm:Q", scale=sy)),  # ty: ignore[missing-attribute]
+        base.mark_line(color="black", strokeWidth=0.8, aria=False, clip=True).encode(x=xax, y=alt.Y("obs:Q", scale=sy)),  # ty: ignore[missing-attribute]
     ]  # fmt: skip
     if show_nra:
         layers.append(
-            base.mark_line(  # ty: ignore[unresolved-attribute]
+            base.mark_line(  # ty: ignore[missing-attribute]
                 color="black", strokeDash=[3, 2], strokeWidth=0.8, aria=False, clip=True
             ).encode(x=xax, y=alt.Y("nra:Q", scale=sy))
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
     return alt.layer(*layers).properties(
         width=W, height=height, title=alt.TitleParams(title, fontSize=11, anchor="start")
     )

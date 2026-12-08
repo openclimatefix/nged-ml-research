@@ -109,7 +109,7 @@ def test_long_window_starts_on_2021_10_01() -> None:
 
 
 def _tiny_network(torch: ModuleType, *, n_series: int, n_knots: int) -> Any:
-    class Tiny(torch.nn.Module):  # ty: ignore[unresolved-attribute]
+    class Tiny(torch.nn.Module):  # ty: ignore[missing-attribute]
         """An `ft`-stage network's knots and one weight."""
 
         def __init__(self) -> None:

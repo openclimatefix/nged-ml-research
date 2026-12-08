@@ -28,7 +28,7 @@ import sys
 from pathlib import Path
 from typing import Any, Final
 
-import e00740_common as k740  # ty: ignore[unresolved-import]
+import e00740_common as k740  # ty: ignore[import-not-found]
 import e00760_common as mine
 import e00760_report as report
 import e00760_score as score

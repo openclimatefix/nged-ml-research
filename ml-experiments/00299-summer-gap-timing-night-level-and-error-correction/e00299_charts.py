@@ -50,7 +50,7 @@ def weekly_gap(*, timing: dict) -> None:
     )
     data = data.with_columns(week=pl.col("valid_week").str.to_date())
     lines = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_line(point=True, clip=True)
         .encode(
             x=alt.X(
@@ -65,7 +65,7 @@ def weekly_gap(*, timing: dict) -> None:
         )
     )
     rules = (
-        alt.Chart(  # ty: ignore[unresolved-attribute]
+        alt.Chart(  # ty: ignore[missing-attribute]
             pl.DataFrame({"day": ["2025-10-26", "2026-03-29"]}).with_columns(
                 pl.col("day").str.to_date()
             )
@@ -73,7 +73,7 @@ def weekly_gap(*, timing: dict) -> None:
         .mark_rule(strokeDash=[4, 3], color="#666666")
         .encode(x="day:T")
     )
-    zero = alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(color="#999999").encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(color="#999999").encode(y="y:Q")  # ty: ignore[missing-attribute]
     chart = (zero + lines + rules).properties(
         width=WIDTH,
         height=260,
@@ -103,8 +103,8 @@ def lead_hour(*, timing: dict) -> None:
         yOffset="site:N",
     )
     chart = (
-        base.mark_rule().encode(x="lo:Q", x2="hi:Q")  # ty: ignore[unresolved-attribute]
-        + base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule().encode(x="lo:Q", x2="hi:Q")  # ty: ignore[missing-attribute]
+        + base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "est:Q",
                 title="Arm D minus BG2, April to June daylight (points; positive: arm D is worse)",
@@ -131,7 +131,7 @@ def night_residual() -> None:
         .sort("month_start")
     )
     dots = (
-        alt.Chart(nightly)  # ty: ignore[unresolved-attribute]
+        alt.Chart(nightly)  # ty: ignore[missing-attribute]
         .mark_circle(size=12, opacity=0.35, color=ocf.DATA_PURPLE)
         .encode(
             x=alt.X("night_date:T", title="Night (evening date)", axis=alt.Axis(format="%b %Y")),
@@ -139,11 +139,11 @@ def night_residual() -> None:
         )
     )
     line = (
-        alt.Chart(monthly)  # ty: ignore[unresolved-attribute]
+        alt.Chart(monthly)  # ty: ignore[missing-attribute]
         .mark_line(point=True, color=ocf.BRAND_ORANGE)
         .encode(x="month_start:T", y="m:Q")
     )
-    zero = alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(color="#999999").encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(color="#999999").encode(y="y:Q")  # ty: ignore[missing-attribute]
     chart = (zero + dots + line).properties(
         width=WIDTH,
         height=260,
@@ -181,14 +181,14 @@ def layers(*, correction: dict) -> None:
         ),
     )
     rule = (
-        alt.Chart(pl.DataFrame({"x": [0.0, 0.3]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0, 0.3]}))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 3], color="#666666")
         .encode(x="x:Q")
     )
     chart = (
         rule
-        + base.mark_rule().encode(x="lo:Q", x2="hi:Q")  # ty: ignore[unresolved-attribute]
-        + base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+        + base.mark_rule().encode(x="lo:Q", x2="hi:Q")  # ty: ignore[missing-attribute]
+        + base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "est:Q",
                 title="Share of the excess that removing the layer removes (30% was the bar; negative: the layer helps)",

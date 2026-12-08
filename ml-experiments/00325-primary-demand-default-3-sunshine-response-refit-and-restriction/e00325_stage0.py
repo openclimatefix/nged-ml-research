@@ -12,8 +12,8 @@ the 51 members from experiment 111's store, which the network rows of experiment
     source /tmp/env325.sh && uv run --no-sync python ml-experiments/00325-*/e00325_stage0.py
 """
 
-import e00323_basis as basis323  # ty: ignore[unresolved-import]
-import e00323_common as common323  # ty: ignore[unresolved-import]
+import e00323_basis as basis323  # ty: ignore[import-not-found]
+import e00323_common as common323  # ty: ignore[import-not-found]
 import e00325_common as common
 import numpy as np
 import polars as pl

@@ -327,7 +327,7 @@ def equal_rate_tau(
 
 def load_neighbours(*, sites: set[str]) -> dict[str, tuple[str, ...]]:
     """The neighbour lists of experiment 653 (symmetrised, restricted to `sites`)."""
-    from e00653_common import NEIGHBOURS  # ty: ignore[unresolved-import]
+    from e00653_common import NEIGHBOURS  # ty: ignore[import-not-found]
 
     raw = json.loads(NEIGHBOURS.read_text())
     nb = {a: {b for b in raw.get(a, []) if b in sites} for a in sites}

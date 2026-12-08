@@ -13,12 +13,12 @@ uv run --no-sync python ml-experiments/00497-*/e00497_checks.py
 ```
 """
 
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00425_prep as prep425  # ty: ignore[unresolved-import]
-import e00470_build as build470  # ty: ignore[unresolved-import]
-import e00470_score as s470  # ty: ignore[unresolved-import]
-import e00485_regime as regime  # ty: ignore[unresolved-import]
-import e00497_score as score497  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00425_prep as prep425  # ty: ignore[import-not-found]
+import e00470_build as build470  # ty: ignore[import-not-found]
+import e00470_score as s470  # ty: ignore[import-not-found]
+import e00485_regime as regime  # ty: ignore[import-not-found]
+import e00497_score as score497  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

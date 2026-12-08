@@ -17,7 +17,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, Final, Literal
 
-import e00751_stats as s751  # ty: ignore[unresolved-import]
+import e00751_stats as s751  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from scipy import stats

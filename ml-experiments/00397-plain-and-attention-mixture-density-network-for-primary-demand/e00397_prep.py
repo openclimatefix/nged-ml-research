@@ -24,12 +24,12 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00087_fit_demand as fd  # ty: ignore[unresolved-import]
-import e00087_regimes as regimes  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00087_fit_demand as fd  # ty: ignore[import-not-found]
+import e00087_regimes as regimes  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-from e00397_models import GROUPS, Layout  # ty: ignore[unresolved-import]
+from e00397_models import GROUPS, Layout  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 WORK_DIR: Final[Path] = (
@@ -84,7 +84,7 @@ def summary_of_run(*, run: datetime, targets: pl.DataFrame) -> pl.DataFrame:
             pl.col("time_series_id").is_in(targets["time_series_id"].to_list())
         )
     else:
-        import e00048_build_frames as build  # ty: ignore[unresolved-import]
+        import e00048_build_frames as build  # ty: ignore[import-not-found]
 
         frame, _ = build._half_hourly_rows(run=run, targets=targets)
     return summarise(frame=frame).sort("time_series_id", "valid_time")
@@ -464,7 +464,7 @@ def check_archive_summary() -> str:
     """Compare the archive-built summaries of the 2025-07-01 run with the stored frame's."""
     run = datetime(2025, 7, 1, tzinfo=UTC)
     targets = primaries().select("time_series_id", "h3_res_5", "latitude", "longitude")
-    import e00048_build_frames as build  # ty: ignore[unresolved-import]
+    import e00048_build_frames as build  # ty: ignore[import-not-found]
 
     rows, _ = build._half_hourly_rows(run=run, targets=targets)
     built = summarise(frame=rows).sort("time_series_id", "valid_time")

@@ -18,13 +18,13 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import altair as alt
-import e00582_score as sc  # ty: ignore[unresolved-import]
-import e00583_common as c  # ty: ignore[unresolved-import]
-import e00583_score as s  # ty: ignore[unresolved-import]
-import e00588_clean_panels as cp  # ty: ignore[unresolved-import]
-import e00597_common as k597  # ty: ignore[unresolved-import]
-import e00613_nbscore as nbs  # ty: ignore[unresolved-import]
-import e00651_score as sc651  # ty: ignore[unresolved-import]
+import e00582_score as sc  # ty: ignore[import-not-found]
+import e00583_common as c  # ty: ignore[import-not-found]
+import e00583_score as s  # ty: ignore[import-not-found]
+import e00588_clean_panels as cp  # ty: ignore[import-not-found]
+import e00597_common as k597  # ty: ignore[import-not-found]
+import e00613_nbscore as nbs  # ty: ignore[import-not-found]
+import e00651_score as sc651  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from plotting import ocf_theme as theme
@@ -102,11 +102,11 @@ def headline() -> None:
             legend=alt.Legend(title=None, orient="top", direction="vertical", columns=1, labelLimit=330),
         ),
     )  # fmt: skip
-    bars = base.mark_rule(strokeWidth=2.5).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=2.5).encode(  # ty: ignore[missing-attribute]
         x=alt.X("lo:Q", title="Share of the injected shift followed, day 4 to end (smaller is better)", scale=alt.Scale(domain=[-0.005, 0.22], nice=False), axis=alt.Axis(tickCount=6)),
         x2="hi:Q",
     )  # fmt: skip
-    dots = base.mark_point(filled=True, size=45).encode(x=alt.X("est:Q"))  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=45).encode(x=alt.X("est:Q"))  # ty: ignore[missing-attribute]
     panel_a = alt.layer(bars, dots).properties(
         width=470, height=300,
         title=alt.TitleParams(["(a) Follow of a false load-shift, 252 injected events per bank. Dot: estimate. Line: 99.75% bootstrap", "interval over event clusters. A forecast that ignored the false shift entirely would score 0."], fontSize=11, anchor="start"),
@@ -136,15 +136,15 @@ def headline() -> None:
         )
     )
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 3], color=theme.BRAND_ORANGE)
         .encode(x="x:Q")
     )
-    bars_b = base_b.mark_rule(color=theme.DATA_BLUE, strokeWidth=2.5).encode(  # ty: ignore[unresolved-attribute]
+    bars_b = base_b.mark_rule(color=theme.DATA_BLUE, strokeWidth=2.5).encode(  # ty: ignore[missing-attribute]
         x=alt.X("crps_minus_A1_lo:Q", title="Event-free CRPS minus A1's (points of capacity; smaller is better)", scale=alt.Scale(domain=[-0.01, 0.25], nice=False), axis=alt.Axis(tickCount=6)),
         x2="crps_minus_A1_hi:Q",
     )  # fmt: skip
-    dots_b = base_b.mark_point(filled=True, size=45, color=theme.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+    dots_b = base_b.mark_point(filled=True, size=45, color=theme.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
         x="crps_minus_A1:Q"
     )
     panel_b = alt.layer(zero, bars_b, dots_b).properties(

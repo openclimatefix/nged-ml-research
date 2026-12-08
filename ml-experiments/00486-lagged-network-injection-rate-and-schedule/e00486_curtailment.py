@@ -12,10 +12,10 @@ PYTHONPATH=<every folder under ml-experiments/, as e00486_figures.py needs> \
 ```
 """
 
-import e00449_curtailment as c449  # ty: ignore[unresolved-import]
-import e00454_build as build454  # ty: ignore[unresolved-import]
-import e00454_curtailment as c454  # ty: ignore[unresolved-import]
-import e00486_fit as fit486  # ty: ignore[unresolved-import]
+import e00449_curtailment as c449  # ty: ignore[import-not-found]
+import e00454_build as build454  # ty: ignore[import-not-found]
+import e00454_curtailment as c454  # ty: ignore[import-not-found]
+import e00486_fit as fit486  # ty: ignore[import-not-found]
 
 NEW = ("R05", "R50", "Cur-down", "Cur-up")
 ARMS = ("A0-inj", "B-mix", *NEW, *(f"{a}+lagless" for a in NEW))

@@ -8,8 +8,8 @@ a component N(mu + o, sigma squared) with o drawn from N(0, v) is N(mu, sigma sq
 
 from typing import Final
 
-import e00577_model_variants as mv  # ty: ignore[unresolved-import]
-import torch  # ty: ignore[unresolved-import]
+import e00577_model_variants as mv  # ty: ignore[import-not-found]
+import torch  # ty: ignore[import-not-found]
 
 CTX: dict = {"month": None, "day": None, "seed": None}
 """The fold, refit day, and seed of the model being used (set before each forecast)."""
@@ -36,9 +36,9 @@ def q1_variance(*, w565: object, month: str, day: int, device: str) -> torch.Ten
 
 def days_since_cutoff(*, model: torch.nn.Module, x: torch.Tensor) -> torch.Tensor:
     """Return each row's valid time in days after the refit cutoff (zero before it)."""
-    n_monthly = getattr(model, "n_monthly", None) or model.n_knots  # ty: ignore[unresolved-attribute]
+    n_monthly = getattr(model, "n_monthly", None) or model.n_knots  # ty: ignore[missing-attribute]
     after_month_start = (x[:, mv.TAU_COL].double() - float(n_monthly - 1)) * mv.MONTH_DAYS  # ty: ignore[unsupported-operator]
-    return (after_month_start - model.cut_offset_days).clamp(min=0.0)  # ty: ignore[unsupported-operator, unresolved-attribute]
+    return (after_month_start - model.cut_offset_days).clamp(min=0.0)  # ty: ignore[unsupported-operator, missing-attribute]
 
 
 def apply(
@@ -49,7 +49,7 @@ def apply(
     if post == "none":
         return log_w, mean, std
     if post == "var":
-        v = model.extra_variance(x, p).double()  # ty: ignore[call-non-callable]
+        v = model.extra_variance(x, p).double()  # ty: ignore[not-callable]
         return log_w, mean, torch.sqrt(std**2 + v[:, None])
     if post == "q1":
         from studies.sources import ML_EXPERIMENTS_DATA_DIR
@@ -64,8 +64,8 @@ def apply(
         stats = picks[post]
         rate, step = float(stats["rate_per_day"]), float(stats["step_scale"])
         days = days_since_cutoff(model=model, x=x)
-        step_z = step / model.target_std[p]  # ty: ignore[not-subscriptable, unresolved-attribute]
-        v = model.extra_variance(x, p).double() + rate * step_z**2 * days  # ty: ignore[call-non-callable]
+        step_z = step / model.target_std[p]  # ty: ignore[not-subscriptable, missing-attribute]
+        v = model.extra_variance(x, p).double() + rate * step_z**2 * days  # ty: ignore[not-callable]
         std = torch.sqrt(std**2 + v[:, None])
         weight = (rate * days).clamp(max=EXTRA_WEIGHT_CAP)
         centre = (log_w.exp() * mean).sum(dim=-1, keepdim=True)

@@ -17,9 +17,9 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final, Literal
 
 import numpy as np
-from e00653_common import BLOCK, N_BLOCKS, SCORED_FROM, block_means  # ty: ignore[unresolved-import]
-from e00653_core import freeze  # ty: ignore[unresolved-import]
-from e00653_slow import (  # ty: ignore[unresolved-import]
+from e00653_common import BLOCK, N_BLOCKS, SCORED_FROM, block_means  # ty: ignore[import-not-found]
+from e00653_core import freeze  # ty: ignore[import-not-found]
+from e00653_slow import (  # ty: ignore[import-not-found]
     HUBER_K,
     MASK_UNITS,
     MASK_WIDEN,
@@ -28,7 +28,7 @@ from e00653_slow import (  # ty: ignore[unresolved-import]
 )
 
 if TYPE_CHECKING:
-    from e00660_ev34_detector import Rig  # ty: ignore[unresolved-import]
+    from e00660_ev34_detector import Rig  # ty: ignore[import-not-found]
 
 BLOCKS_PER_DAY: Final[int] = 4
 MIN_OTHERS: Final[int] = 8

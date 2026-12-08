@@ -44,7 +44,7 @@ def _title(*, text: str, lines: list[str]) -> alt.TitleParams:
 
 
 def _zero_rule() -> alt.Chart:
-    return alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#999999").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    return alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#999999").encode(x="x:Q")  # ty: ignore[missing-attribute]
 
 
 def figure_1() -> alt.TopLevelMixin:
@@ -74,13 +74,13 @@ def figure_1() -> alt.TopLevelMixin:
             legend=alt.Legend(orient="top", title=None),
         ),
     )
-    points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "difference:Q",
             title="Quantile score minus the stack's (points of capacity; below zero is better)",
         )
     )
-    bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[missing-attribute]
     return alt.layer(_zero_rule(), bars, points).properties(
         width=PLOT_WIDTH,
         height=260,
@@ -114,7 +114,7 @@ def figure_2() -> alt.TopLevelMixin:
     )
     bands = [name for name, _, _ in common.LEAD_BANDS]
     chart = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X("scope:N", sort=bands, title="Lead time", axis=alt.Axis(labelAngle=0)),
@@ -175,10 +175,10 @@ def figure_3() -> alt.TopLevelMixin:
     for panel in titles.values():
         data = pl.DataFrame([r for r in rows if r["panel"] == panel])
         base = alt.Chart(data).encode(y=alt.Y("proxy:N", sort=list(names.values()), title=None))
-        points = base.mark_point(filled=True, size=60, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+        points = base.mark_point(filled=True, size=60, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
             x=alt.X("difference:Q", title="Difference in quantile score (points of capacity)")
         )
-        bars = base.mark_rule(color=ocf.DATA_BLUE).encode(x="lower:Q", x2="upper:Q")  # ty: ignore[unresolved-attribute]
+        bars = base.mark_rule(color=ocf.DATA_BLUE).encode(x="lower:Q", x2="upper:Q")  # ty: ignore[missing-attribute]
         panels.append(
             alt.layer(_zero_rule(), bars, points).properties(
                 width=PLOT_WIDTH, height=130, title=alt.TitleParams(panel, anchor="start")

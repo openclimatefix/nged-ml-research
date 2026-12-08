@@ -40,7 +40,7 @@ from pathlib import Path
 from typing import Any, Final
 
 import altair as alt
-import e00753_score as s753  # ty: ignore[unresolved-import]
+import e00753_score as s753  # ty: ignore[import-not-found]
 import e00756_common as mine
 import e00756_plots as plots
 import e00756_score as score
@@ -254,25 +254,25 @@ def headline_chart(*, verdict: dict[str, Any]) -> alt.TopLevelMixin:
     ]
     panels = []
     for series in (28, 27):
-        base = alt.Chart(frame.filter(pl.col("series") == series))  # ty: ignore[unresolved-attribute]
+        base = alt.Chart(frame.filter(pl.col("series") == series))  # ty: ignore[missing-attribute]
         y = alt.Y("label:N", title=None, sort=order, axis=alt.Axis(labelLimit=0))
         x = alt.X("lower:Q", title="CRPS difference (points of capacity; below 0 is better)")
         layers = [
-            base.mark_rule(strokeWidth=3, color=plots.ocf_theme.BRAND_ORANGE, aria=False).encode(  # ty: ignore[unresolved-attribute]
+            base.mark_rule(strokeWidth=3, color=plots.ocf_theme.BRAND_ORANGE, aria=False).encode(  # ty: ignore[missing-attribute]
                 y=y, x=x, x2="upper:Q"
             ),
-            base.mark_point(filled=True, size=70, color=plots.READINGS_COLOUR, aria=False).encode(  # ty: ignore[unresolved-attribute]
+            base.mark_point(filled=True, size=70, color=plots.READINGS_COLOUR, aria=False).encode(  # ty: ignore[missing-attribute]
                 y=y, x="point:Q"
             ),
             alt.Chart(pl.DataFrame({"x": [0.0]}))
             .mark_rule(color=plots.ZERO_RULE, aria=False)
-            .encode(x="x:Q"),  # ty: ignore[unresolved-attribute]
+            .encode(x="x:Q"),  # ty: ignore[missing-attribute]
         ]
         if series == 28:
             layers.append(
                 alt.Chart(pl.DataFrame({"x": [-mine.G]}))
                 .mark_rule(color=plots.ZERO_RULE, strokeDash=[4, 3], aria=False)
-                .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+                .encode(x="x:Q")  # ty: ignore[missing-attribute]
             )
         panels.append(
             alt.layer(*layers).properties(
@@ -300,7 +300,7 @@ def level_swing_chart(*, oracle: pl.DataFrame, series: int = 28) -> alt.TopLevel
     )
     domain = [plots.SYSTEM_LABEL[s] for s in SYSTEMS if plots.SYSTEM_LABEL[s] in set(sub["system"])]
     lines = (
-        alt.Chart(sub)  # ty: ignore[unresolved-attribute]
+        alt.Chart(sub)  # ty: ignore[missing-attribute]
         .mark_line(point=True, strokeWidth=1.4, aria=False)
         .encode(
             x=alt.X("month:N", title="Origin month", axis=alt.Axis(labelAngle=0)),
@@ -309,10 +309,10 @@ def level_swing_chart(*, oracle: pl.DataFrame, series: int = 28) -> alt.TopLevel
         )
     )
     zero = (
-        alt.Chart(pl.DataFrame({"y": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=plots.ZERO_RULE, aria=False)
         .encode(y="y:Q")
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     top = alt.layer(lines, zero).properties(width=plots.PLOT_WIDTH, height=200)
     gains = pl.DataFrame(
         [
@@ -321,7 +321,7 @@ def level_swing_chart(*, oracle: pl.DataFrame, series: int = 28) -> alt.TopLevel
         ]
     )
     bars = (
-        alt.Chart(gains)  # ty: ignore[unresolved-attribute]
+        alt.Chart(gains)  # ty: ignore[missing-attribute]
         .mark_bar(aria=False)
         .encode(
             x=alt.X(
@@ -334,10 +334,10 @@ def level_swing_chart(*, oracle: pl.DataFrame, series: int = 28) -> alt.TopLevel
         .properties(width=plots.PLOT_WIDTH - 140, height=110)
     )
     rule = (
-        alt.Chart(pl.DataFrame({"x": [mine.ORACLE_SHRINK_BELOW]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [mine.ORACLE_SHRINK_BELOW]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=plots.ZERO_RULE, strokeDash=[4, 3], aria=False)
         .encode(x="x:Q")
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     return alt.vconcat(top, alt.layer(bars, rule), spacing=26).properties(
         title=plots.title(
             main="Series 28's level swing: monthly error of the median, and how much of it each system leaves",
@@ -371,16 +371,16 @@ def system_panel(
     layers = [
         alt.Chart(frame)
         .mark_area(color=colour, opacity=0.12, aria=False)
-        .encode(x=x, y=alt.Y("q05:Q", title=y_title, scale=alt.Scale(zero=False)), y2="q95:Q"),  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y=alt.Y("q05:Q", title=y_title, scale=alt.Scale(zero=False)), y2="q95:Q"),  # ty: ignore[missing-attribute]
         alt.Chart(frame)
         .mark_area(color=colour, opacity=0.22, aria=False)
-        .encode(x=x, y="q20:Q", y2="q80:Q"),  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y="q20:Q", y2="q80:Q"),  # ty: ignore[missing-attribute]
         alt.Chart(frame)
         .mark_line(color=colour, strokeWidth=1.6, aria=False)
-        .encode(x=x, y="q50:Q"),  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y="q50:Q"),  # ty: ignore[missing-attribute]
         alt.Chart(readings)
         .mark_line(color=plots.READINGS_COLOUR, strokeWidth=1, aria=False)
-        .encode(x=x, y="reading:Q"),  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y="reading:Q"),  # ty: ignore[missing-attribute]
     ]
     return alt.layer(*layers).properties(
         width=plots.PLOT_WIDTH, height=PANEL_HEIGHT, title=plots.SYSTEM_LABEL[system]
@@ -460,7 +460,7 @@ def shift_panel(
     )
     domain = [plots.SYSTEM_LABEL[s] for s in systems]
     lines = (
-        alt.Chart(medians)  # ty: ignore[unresolved-attribute]
+        alt.Chart(medians)  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=1.4, aria=False)
         .encode(
             x=x,
@@ -475,15 +475,15 @@ def shift_panel(
     )
     reading = readings_between(truth=truth, series=series, lo=lo, hi=hi)
     obs = (
-        alt.Chart(reading)  # ty: ignore[unresolved-attribute]
+        alt.Chart(reading)  # ty: ignore[missing-attribute]
         .mark_line(color=plots.READINGS_COLOUR, strokeWidth=0.9, aria=False)
         .encode(x=x, y="reading:Q")
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     rule = (
-        alt.Chart(pl.DataFrame({"t": [centre.isoformat()]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"t": [centre.isoformat()]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=plots.GREY, strokeDash=[4, 3], aria=False)
         .encode(x=alt.X("t:T"))
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     return alt.layer(obs, lines, rule).properties(width=plots.PLOT_WIDTH, height=120, title=label)
 
 
@@ -621,7 +621,7 @@ def attention_across_chart(*, across: pl.DataFrame, series: int) -> alt.TopLevel
     mean = across.group_by("arm", "case", "age").agg(pl.col("weight").mean())
     order = case_order(frame=mean)
     chart = (
-        alt.Chart(mean)  # ty: ignore[unresolved-attribute]
+        alt.Chart(mean)  # ty: ignore[missing-attribute]
         .mark_rect(aria=False)
         .encode(
             x=alt.X(
@@ -656,7 +656,7 @@ def attention_readout_chart(*, readout: pl.DataFrame, series: int) -> alt.TopLev
     """Return the read-out weights over the 14 history ages, a row per case and a column per arm."""
     order = case_order(frame=readout)
     chart = (
-        alt.Chart(readout)  # ty: ignore[unresolved-attribute]
+        alt.Chart(readout)  # ty: ignore[missing-attribute]
         .mark_rect(aria=False)
         .encode(
             x=alt.X(
@@ -742,7 +742,7 @@ def loss_frame(*, fold: str, seed: int = 0) -> pl.DataFrame:
 def loss_chart(*, frame: pl.DataFrame, fold: str) -> alt.TopLevelMixin:
     """Return training and validation loss per pass, per arm (rows) and stage (columns), the stored pass marked."""
     lines = (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=1.2, aria=False)
         .encode(
             x=alt.X("pass:Q", title="Pass", axis=alt.Axis(tickMinStep=1, format="d")),
@@ -759,7 +759,7 @@ def loss_chart(*, frame: pl.DataFrame, fold: str) -> alt.TopLevelMixin:
         )
     )
     best = (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_rule(color=plots.GREY, strokeDash=[4, 3], aria=False)
         .encode(x="best:Q")
     )
@@ -809,7 +809,7 @@ def smoothness_chart(*, seam: pl.DataFrame, edge: pl.DataFrame) -> alt.TopLevelM
         ]
         for series_label in plots.SERIES_LABEL.values():
             charts.append(  # noqa: PERF401
-                alt.Chart(data.filter(pl.col("series") == series_label))  # ty: ignore[unresolved-attribute]
+                alt.Chart(data.filter(pl.col("series") == series_label))  # ty: ignore[missing-attribute]
                 .mark_bar(aria=False)
                 .encode(
                     x=alt.X("value:Q", title=label),
@@ -844,7 +844,7 @@ def seam_zoom_chart(*, series: int, origin: datetime) -> alt.TopLevelMixin:
         rows.append(window.select("valid_time", "q50", system=pl.lit(plots.SYSTEM_LABEL[system])))
     domain = [plots.SYSTEM_LABEL[s] for s in SYSTEMS]
     chart = (
-        alt.Chart(pl.concat(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.concat(rows))  # ty: ignore[missing-attribute]
         .mark_line(point=alt.OverlayMarkDef(size=45, filled=True), strokeWidth=1.2, aria=False)
         .encode(
             x=alt.X(
@@ -857,10 +857,10 @@ def seam_zoom_chart(*, series: int, origin: datetime) -> alt.TopLevelMixin:
         )
     )
     rule = (
-        alt.Chart(pl.DataFrame({"t": [seam.isoformat()]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"t": [seam.isoformat()]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=plots.GREY, strokeDash=[4, 3], aria=False)
         .encode(x="t:T")
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     return alt.layer(chart, rule).properties(
         width=plots.PLOT_WIDTH,
         height=190,
@@ -897,7 +897,7 @@ def slice_chart(*, losses: pl.DataFrame) -> alt.TopLevelMixin:
     )
     domain = [plots.SYSTEM_LABEL[s] for s in SYSTEMS]
     chart = (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=70, aria=False)
         .encode(
             x=alt.X(
@@ -942,7 +942,7 @@ def tails_chart(*, tails: pl.DataFrame) -> alt.TopLevelMixin:
         ("mean_err_points", "Mean error of the median (points; above 0 is too high)"),
     ):
         chart = (
-            alt.Chart(table)  # ty: ignore[unresolved-attribute]
+            alt.Chart(table)  # ty: ignore[missing-attribute]
             .mark_point(filled=True, size=70, aria=False)
             .encode(
                 x=alt.X(f"{column}:Q", title=label),
@@ -995,7 +995,7 @@ def follow_chart(*, follow: pl.DataFrame) -> alt.TopLevelMixin:
     panels = []
     for series in sorted(data["series"].unique().to_list()):
         panels.append(  # noqa: PERF401
-            alt.Chart(data.filter(pl.col("series") == series))  # ty: ignore[unresolved-attribute]
+            alt.Chart(data.filter(pl.col("series") == series))  # ty: ignore[missing-attribute]
             .mark_line(point=alt.OverlayMarkDef(size=45, filled=True), strokeWidth=1.2, aria=False)
             .encode(
                 x=alt.X("lead_day:Q", title="Lead day", axis=alt.Axis(tickMinStep=1, format="d")),

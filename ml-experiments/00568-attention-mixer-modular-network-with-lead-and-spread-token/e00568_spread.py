@@ -18,8 +18,8 @@ before the origin), found by the (Primary, origin, valid) key; a row with no key
 from datetime import UTC, datetime, timedelta
 from typing import Final
 
-import e00428_data as data  # ty: ignore[unresolved-import]
-import e00559_extra as extra  # ty: ignore[unresolved-import]
+import e00428_data as data  # ty: ignore[import-not-found]
+import e00559_extra as extra  # ty: ignore[import-not-found]
 import numpy as np
 
 RATIO_CLIP: Final[float] = 10.0

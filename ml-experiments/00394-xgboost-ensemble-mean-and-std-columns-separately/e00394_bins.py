@@ -16,8 +16,8 @@ time (or, for June to August, whole days).
 from pathlib import Path
 from typing import Final
 
-import e00389_calibrate as cal  # ty: ignore[unresolved-import]
-import e00389_fit as fit  # ty: ignore[unresolved-import]
+import e00389_calibrate as cal  # ty: ignore[import-not-found]
+import e00389_fit as fit  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

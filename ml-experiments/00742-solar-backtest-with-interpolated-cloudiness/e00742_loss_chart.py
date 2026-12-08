@@ -64,7 +64,7 @@ def loss_panel(*, arm: paths.ArmType, refit: str, seed: int) -> charts.Panel:
     lines = (
         alt.Chart(long, title=ARM_TITLES[arm])
         .mark_line(point=True, aria=False, strokeWidth=1.8)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("epoch:Q", title="Epoch", axis=alt.Axis(values=[1, 5, 10, 15, 20])),
             y=alt.Y(
                 "loss:Q",
@@ -78,7 +78,7 @@ def loss_panel(*, arm: paths.ArmType, refit: str, seed: int) -> charts.Panel:
     rule = (
         alt.Chart(pl.DataFrame({"epoch": [history["best_epoch"]]}))
         .mark_rule(color=ocf.BLACK_1, opacity=0.6, strokeDash=list(charts.DASH), aria=False)
-        .encode(x="epoch:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="epoch:Q")  # ty: ignore[missing-attribute]
     )
     return alt.layer(lines, rule).properties(width=charts.CONTENT_WIDTH_PX - 90, height=140)
 

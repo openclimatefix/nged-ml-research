@@ -21,8 +21,8 @@ import json
 from pathlib import Path
 from typing import Final
 
-import e00412_models as m412  # ty: ignore[unresolved-import]
-import e00417_inputs as inputs  # ty: ignore[unresolved-import]
+import e00412_models as m412  # ty: ignore[import-not-found]
+import e00417_inputs as inputs  # ty: ignore[import-not-found]
 import e00420_fit as fit
 import numpy as np
 import polars as pl

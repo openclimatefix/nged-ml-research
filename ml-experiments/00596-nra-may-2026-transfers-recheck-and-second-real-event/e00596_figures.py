@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00582_arms as a  # ty: ignore[unresolved-import]
+import e00582_arms as a  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from plotting import ocf_theme as theme
@@ -71,7 +71,7 @@ def main() -> None:
             sp = spans.filter(pl.col("label") == lab)
             ex = exps.filter(pl.col("label") == lab)
             line = (
-                alt.Chart(d)  # ty: ignore[unresolved-attribute]
+                alt.Chart(d)  # ty: ignore[missing-attribute]
                 .mark_line(aria=False, strokeWidth=1.8, color=EVENT_COLOURS[lab])
                 .encode(
                     x=alt.X(
@@ -89,14 +89,14 @@ def main() -> None:
                 )
             )
             shade = (
-                alt.Chart(sp)  # ty: ignore[unresolved-attribute]
+                alt.Chart(sp)  # ty: ignore[missing-attribute]
                 .mark_rect(aria=False, opacity=0.15, color="#6b6b6b")
                 .encode(x="a:T", x2="b:T")
             )
             layers = [shade, line]
             if with_depth:
                 layers.append(
-                    alt.Chart(ex)  # ty: ignore[unresolved-attribute]
+                    alt.Chart(ex)  # ty: ignore[missing-attribute]
                     .mark_rule(aria=False, strokeDash=[5, 3], color="black", strokeWidth=1.5)
                     .encode(x="a:T", x2="b:T", y="depth:Q")
                 )
@@ -156,7 +156,7 @@ def main() -> None:
         ]
     )
     fig3 = (
-        alt.Chart(long)  # ty: ignore[unresolved-attribute]
+        alt.Chart(long)  # ty: ignore[missing-attribute]
         .mark_bar(aria=False)
         .encode(
             x=alt.X("label:N", title=None, sort=list(EVENT_COLOURS)),

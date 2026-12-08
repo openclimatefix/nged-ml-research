@@ -14,8 +14,8 @@ the history rows help.
 import json
 import sys
 
-import e00713_arms as a713  # ty: ignore[unresolved-import]
-import e00713_score as s713  # ty: ignore[unresolved-import]
+import e00713_arms as a713  # ty: ignore[import-not-found]
+import e00713_score as s713  # ty: ignore[import-not-found]
 import e00718_contrasts as con
 import e00718_score as sc
 

@@ -9,7 +9,7 @@ sustained steps, 7 to 60 days, see `e00580_verify.scan_pairs`), whether or not a
 from datetime import UTC, datetime, timedelta
 from typing import Final
 
-import e00580_verify as v  # ty: ignore[unresolved-import]
+import e00580_verify as v  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

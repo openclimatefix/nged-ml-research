@@ -69,7 +69,7 @@ def error_figure(*, runs: list[dict[str, Any]]) -> alt.TopLevelMixin:
         for key, label in ESTIMATORS.items()
     ]
     return (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=80, opacity=0.9)
         .encode(
             x=alt.X(
@@ -110,7 +110,7 @@ def offset_figure(*, runs: list[dict[str, Any]]) -> alt.TopLevelMixin:
     data = pl.DataFrame(rows)
     limit = float(data.select(pl.col("true").abs().max())[0, 0]) * 1.6
     points = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=40, opacity=0.7, clip=True)
         .encode(
             x=alt.X(
@@ -131,7 +131,7 @@ def offset_figure(*, runs: list[dict[str, Any]]) -> alt.TopLevelMixin:
         )
     )
     diagonal = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_line(color="#888888", strokeDash=[4, 3])
         .encode(x="true:Q", y="true:Q", order="true:Q")
     )
@@ -168,7 +168,7 @@ def curve_figure(*, runs: list[dict[str, Any]]) -> alt.TopLevelMixin:
             }
         )
     return (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=80)
         .encode(
             x=alt.X(

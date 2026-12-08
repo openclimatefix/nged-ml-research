@@ -9,7 +9,7 @@ Reads the DfE "Get Information about Schools" register (Open Government Licence 
 
 from pathlib import Path
 
-import e00397_prep as prep  # ty: ignore[unresolved-import]
+import e00397_prep as prep  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from pyproj import Transformer

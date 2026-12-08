@@ -62,7 +62,7 @@ def fig_classes() -> None:
     t = t.group_by("source", "group").agg(alarms=pl.col("alarms").sum())
     t = t.with_columns(share=pl.col("alarms") / pl.col("alarms").sum().over("source"))
     chart = (
-        alt.Chart(t.to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(t.to_pandas())  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             y=alt.Y("source:N", sort=ORDER, title=None, axis=alt.Axis(labelLimit=260)),
@@ -122,17 +122,17 @@ def fig_chance() -> None:
         axis=alt.Axis(format="%", values=[0, 0.2, 0.4, 0.6, 0.8]),
     )
     band = (
-        alt.Chart(t)  # ty: ignore[unresolved-attribute]
+        alt.Chart(t)  # ty: ignore[missing-attribute]
         .mark_rule(strokeWidth=10, color="#BFC5CC", opacity=0.9)
         .encode(y=y, x=alt.X("lo:Q", scale=alt.Scale(domain=[0, 0.8])), x2="hi:Q")
     )
-    mean = alt.Chart(t).mark_tick(color="#5F6368", thickness=2, size=22).encode(y=y, x=x)  # ty: ignore[unresolved-attribute]
+    mean = alt.Chart(t).mark_tick(color="#5F6368", thickness=2, size=22).encode(y=y, x=x)  # ty: ignore[missing-attribute]
     obs_rule = (
-        alt.Chart(t)  # ty: ignore[unresolved-attribute]
+        alt.Chart(t)  # ty: ignore[missing-attribute]
         .mark_rule(color=ocf.DATA_BLUE, strokeWidth=2)
         .encode(y=y, x="obs_lo:Q", x2="obs_hi:Q")
     )
-    obs = alt.Chart(t).mark_point(filled=True, color=ocf.DATA_BLUE, size=110).encode(y=y, x="obs:Q")  # ty: ignore[unresolved-attribute]
+    obs = alt.Chart(t).mark_point(filled=True, color=ocf.DATA_BLUE, size=110).encode(y=y, x="obs:Q")  # ty: ignore[missing-attribute]
     chart = (band + mean + obs_rule + obs).properties(
         width=W,
         height=150,
@@ -159,7 +159,7 @@ def fig_precision() -> None:
     lr = s.filter(pl.col("source") == NAMES["LR_b20"]).row(0, named=True)
     t = s.to_pandas()
     rule = (
-        alt.Chart(t)  # ty: ignore[unresolved-attribute]
+        alt.Chart(t)  # ty: ignore[missing-attribute]
         .mark_rule(color=ocf.DATA_BLUE, strokeWidth=2)
         .encode(
             y=y,
@@ -172,12 +172,12 @@ def fig_precision() -> None:
         )
     )
     dot = (
-        alt.Chart(t)  # ty: ignore[unresolved-attribute]
+        alt.Chart(t)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, color=ocf.DATA_BLUE, size=110)
         .encode(y=y, x=alt.X("fa_per_match:Q", scale=dom))
     )
     naive = (
-        alt.Chart(t)  # ty: ignore[unresolved-attribute]
+        alt.Chart(t)  # ty: ignore[missing-attribute]
         .mark_point(shape="diamond", filled=False, color=ocf.BRAND_ORANGE, size=110, strokeWidth=2)
         .encode(y=y, x=alt.X("fa_per_match_all_false:Q", scale=dom))
     )
@@ -215,12 +215,12 @@ def fig_precision() -> None:
     )
     pt = p.to_pandas()
     bottom = (
-        alt.Chart(pt)  # ty: ignore[unresolved-attribute]
+        alt.Chart(pt)  # ty: ignore[missing-attribute]
         .mark_rule(color=ocf.DATA_BLUE, strokeWidth=2)
         .encode(
             y=py, x=alt.X("precision_lo:Q", scale=alt.Scale(domain=[0, 1])), x2="precision_hi:Q"
         )
-        + alt.Chart(pt).mark_point(filled=True, color=ocf.DATA_BLUE, size=90).encode(y=py, x=px)  # ty: ignore[unresolved-attribute]
+        + alt.Chart(pt).mark_point(filled=True, color=ocf.DATA_BLUE, size=90).encode(y=py, x=px)  # ty: ignore[missing-attribute]
     ).properties(
         width=W,
         height=240,

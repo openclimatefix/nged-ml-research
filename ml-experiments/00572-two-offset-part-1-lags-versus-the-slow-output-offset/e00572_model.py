@@ -13,11 +13,11 @@
 
 from typing import Final
 
-import e00559_model as m  # ty: ignore[unresolved-import]
-import e00560_model as m560  # ty: ignore[unresolved-import]
-import e00565_model_variants as var  # ty: ignore[unresolved-import]
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import e00559_model as m  # ty: ignore[import-not-found]
+import e00560_model as m560  # ty: ignore[import-not-found]
+import e00565_model_variants as var  # ty: ignore[import-not-found]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
 TAU_COL_LAG: Final[int] = m560.N_INPUTS
 """Knot-position column of the lag network (45)."""
@@ -77,7 +77,7 @@ def load_lag_pre_into_ft(*, model: LagOffsetMdn, state: dict[str, torch.Tensor])
     ), missing
     assert not missing.unexpected_keys, missing
     with torch.no_grad():
-        model.knots_old.copy_(knots[:, :-1])  # ty: ignore[call-non-callable]
+        model.knots_old.copy_(knots[:, :-1])  # ty: ignore[not-callable]
         model.knot_new.copy_(knots[:, -1])
 
 

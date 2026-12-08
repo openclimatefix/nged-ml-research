@@ -67,11 +67,11 @@ def _intervals(
     base = alt.Chart(data).encode(
         y=alt.Y("arm:N", sort=order, title=None, axis=alt.Axis(labelLimit=280))
     )
-    points = base.mark_point(filled=True, size=55, color=colour).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=55, color=colour).encode(  # ty: ignore[missing-attribute]
         x=alt.X("estimate:Q", title=xtitle)
     )
-    bars = base.mark_rule(color=colour).encode(x="lower:Q", x2="upper:Q")  # ty: ignore[unresolved-attribute]
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=GREY).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(color=colour).encode(x="lower:Q", x2="upper:Q")  # ty: ignore[missing-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=GREY).encode(x="x:Q")  # ty: ignore[missing-attribute]
     return alt.layer(zero, bars, points).properties(width=WIDTH, height=height, title=title)
 
 
@@ -119,7 +119,7 @@ def figure_2(*, rows: pl.DataFrame) -> alt.TopLevelMixin:
     chart = (
         alt.Chart(data)
         .mark_line(point=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("speed_bin:Q", title="ERA5 100 m wind speed (m/s, 1 m/s bins)"),
             y=alt.Y("gain:Q", title="Gain over the physics core (points of capacity)"),
             color=alt.Color(
@@ -132,7 +132,7 @@ def figure_2(*, rows: pl.DataFrame) -> alt.TopLevelMixin:
             ),
         )
     )
-    zero = alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(color=GREY).encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(color=GREY).encode(y="y:Q")  # ty: ignore[missing-attribute]
     return alt.layer(zero, chart).properties(
         width=WIDTH,
         height=230,
@@ -202,7 +202,7 @@ def figure_4(*, score: dict) -> alt.TopLevelMixin:
         ),
         yOffset="model:N",
     )
-    half = alt.Chart(pl.DataFrame({"x": [0.5]})).mark_rule(color=GREY).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    half = alt.Chart(pl.DataFrame({"x": [0.5]})).mark_rule(color=GREY).encode(x="x:Q")  # ty: ignore[missing-attribute]
     return alt.layer(half, base.mark_point(filled=True, size=60)).properties(  # ty: ignore[invalid-argument-type]
         width=WIDTH,
         height=260,

@@ -82,7 +82,7 @@ def load_env() -> Env:
     """
     # `e00732_paths` puts the folders of experiments 729 and 730 on `sys.path`, so it must be
     # imported before their modules; `importlib` keeps the import sorter from reordering them.
-    import e00732_paths as paths  # ty: ignore[unresolved-import]
+    import e00732_paths as paths  # ty: ignore[import-not-found]
 
     banks729 = importlib.import_module("e00729_banks")
     banks730 = importlib.import_module("e00730_banks")
@@ -286,8 +286,8 @@ def probe_design_a(*, allow_fallback: bool = False) -> dict[str, Any]:
     record: dict[str, Any] = {"checks": {}}
     ok = True
     try:
-        import e00734_decode as dec  # ty: ignore[unresolved-import]
-        import e00734_layers as layers  # ty: ignore[unresolved-import]
+        import e00734_decode as dec  # ty: ignore[import-not-found]
+        import e00734_layers as layers  # ty: ignore[import-not-found]
 
         power = {
             "A": np.array([1.0, 2.0, np.nan, 1.0, 5.0]),
@@ -366,7 +366,7 @@ def world_additions(
     Returns:
         One array of `GRID_LENGTH` per Primary, zero where nothing is added.
     """
-    import e00732_overlays as ov  # ty: ignore[unresolved-import]
+    import e00732_overlays as ov  # ty: ignore[import-not-found]
 
     add = {s: np.zeros(GRID_LENGTH) for s in sites}
     layout = months_and_draws(segments=segments).filter(pl.col("draw") == draw)
@@ -447,7 +447,7 @@ def build_world_power(
     Returns:
         The world's power per Primary.
     """
-    import e00734_layers as layers  # ty: ignore[unresolved-import]
+    import e00734_layers as layers  # ty: ignore[import-not-found]
 
     full = {s: additions.get(s, np.zeros_like(v)) for s, v in power.items()}
     return layers.apply_additions(power=power, additions=full, is_mva=is_mva)

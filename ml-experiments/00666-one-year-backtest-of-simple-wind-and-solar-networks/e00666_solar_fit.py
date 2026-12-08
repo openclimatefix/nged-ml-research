@@ -37,7 +37,7 @@ import e00666_common as common
 import e00666_network as network
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.pv_dataset import pv_sites
 
 EPOCHS: Final[int] = 20

@@ -22,13 +22,13 @@ README. `CoastLagMdn` is a subclass of experiment 591's `AuxLagMdn` (the network
 
 from typing import Final, cast
 
-import e00397_models as base  # ty: ignore[unresolved-import]
-import e00559_model as m  # ty: ignore[unresolved-import]
-import e00574_model as mod  # ty: ignore[unresolved-import]
-import e00591_model as aux  # ty: ignore[unresolved-import]
+import e00397_models as base  # ty: ignore[import-not-found]
+import e00559_model as m  # ty: ignore[import-not-found]
+import e00574_model as mod  # ty: ignore[import-not-found]
+import e00591_model as aux  # ty: ignore[import-not-found]
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
 FRESH_SEED: Final = 12345
 """Initialisation seed of every fresh mixer, as in experiments 545, 554, and 574."""
@@ -59,7 +59,7 @@ class CoastLagMdn(aux.AuxLagMdn):
         )  # fmt: skip
         self.n_new = n_new
         if n_new:
-            old = self.mixer_ft[0].in_features  # ty: ignore[not-subscriptable,unresolved-attribute]
+            old = self.mixer_ft[0].in_features  # ty: ignore[not-subscriptable,missing-attribute]
             self.mixer_ft = base.mlp(
                 n_in=old + n_new, hidden=m.MIXER_HIDDEN, layers=2, n_out=3 * m.COMPONENTS,
                 dropout=m.DROPOUT,
@@ -121,7 +121,7 @@ class CoastLagMdn(aux.AuxLagMdn):
         if (
             self.n_new
             and key in state_dict
-            and state_dict[key].shape[1] == self.mixer_ft[0].in_features - self.n_new  # ty: ignore[unresolved-attribute]
+            and state_dict[key].shape[1] == self.mixer_ft[0].in_features - self.n_new  # ty: ignore[missing-attribute]
         ):
             w = state_dict[key]
             state_dict = {
@@ -171,7 +171,7 @@ def fresh_mixer(*, model: nn.Module) -> None:
     if n_new:
         w = state["0.weight"]
         state["0.weight"] = torch.cat([w, w.new_zeros(w.shape[0], n_new)], dim=1)
-    model.mixer_ft.load_state_dict(state)  # ty: ignore[unresolved-attribute]
+    model.mixer_ft.load_state_dict(state)  # ty: ignore[missing-attribute]
 
 
 def load_pretrained_fresh(*, model: nn.Module, path) -> None:  # noqa: ANN001
@@ -191,6 +191,6 @@ def load_pretrained_fresh(*, model: nn.Module, path) -> None:  # noqa: ANN001
     ), missing
     assert not missing.unexpected_keys, missing
     with torch.no_grad():
-        model.knots_old.copy_(knots[:, :-1])  # ty: ignore[call-non-callable]
-        model.knot_new.copy_(knots[:, -1])  # ty: ignore[call-non-callable]
+        model.knots_old.copy_(knots[:, :-1])  # ty: ignore[not-callable]
+        model.knot_new.copy_(knots[:, -1])  # ty: ignore[not-callable]
     fresh_mixer(model=model)

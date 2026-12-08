@@ -33,9 +33,9 @@ import sys
 from pathlib import Path
 from typing import Final
 
-import e00735b_check_stages as stages  # ty: ignore[unresolved-import]
-import e00735b_columns as cal  # ty: ignore[unresolved-import]
-import e00735b_score as score  # ty: ignore[unresolved-import]
+import e00735b_check_stages as stages  # ty: ignore[import-not-found]
+import e00735b_columns as cal  # ty: ignore[import-not-found]
+import e00735b_score as score  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

@@ -173,8 +173,8 @@ def resource_problems(*, load: float, free_gb: float) -> list[str]:
 
 def limit_gpu_memory(*, torch: object, device: int = 0) -> None:
     """Cap this process's share of the GPU at 6 GB."""
-    total = torch.cuda.get_device_properties(device).total_memory  # ty: ignore[unresolved-attribute]
-    torch.cuda.set_per_process_memory_fraction(min(1.0, GPU_MEMORY_BYTES / total), device)  # ty: ignore[unresolved-attribute]
+    total = torch.cuda.get_device_properties(device).total_memory  # ty: ignore[missing-attribute]
+    torch.cuda.set_per_process_memory_fraction(min(1.0, GPU_MEMORY_BYTES / total), device)  # ty: ignore[missing-attribute]
 
 
 class ContinuationFloorReachedError(RuntimeError):
@@ -472,7 +472,7 @@ def fit_job(
         if result.best_state_p30 is not None:
             import io as _io
 
-            import torch as _torch  # ty: ignore[unresolved-import]
+            import torch as _torch  # ty: ignore[import-not-found]
 
             buf = _io.BytesIO()
             _torch.save({k: v.cpu() for k, v in result.best_state_p30.items()}, buf)
@@ -491,7 +491,7 @@ def fit_job(
         )
     import io
 
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     buffer = io.BytesIO()
     torch.save(inputs.network_state(job=job), buffer)
@@ -514,7 +514,7 @@ def predict_job(
     *, job: Job, inputs: JobInputs, data_dir: Path, log: Callable[[str], None] = print
 ) -> None:
     """Run the predict phase of one job: load its stored state, write the scored rows, and mark the job done."""
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     paths = job_paths(data_dir=data_dir, job=job)
     if paths["done"].exists():

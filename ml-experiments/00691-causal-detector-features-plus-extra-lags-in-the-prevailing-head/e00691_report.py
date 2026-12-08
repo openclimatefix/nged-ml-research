@@ -5,7 +5,7 @@ This is experiment 687's `e00687_report.py` with the arms cut to `s.ARMS` and th
 B0, L1, and F1 (and against the better of L1 and F1 at the start of a shift).
 """
 
-import e00687_report as r687  # ty: ignore[unresolved-import]
+import e00687_report as r687  # ty: ignore[import-not-found]
 import e00691_score as s
 import numpy as np
 import polars as pl
@@ -112,10 +112,10 @@ def main() -> None:
                 )
                 print(f"length {length} d: {a} minus {b} start mean {np.mean(da - db):+.2f} (n {len(da)})")  # fmt: skip
     # checks: median minus mean forecast, and mean absolute error of the mean forecast, in force (fam), by arm
-    import e00650_common as c650  # ty: ignore[unresolved-import]
-    import e00650_fit as f650  # ty: ignore[unresolved-import]
-    import e00652_fit as f652  # ty: ignore[unresolved-import]
-    import e00687_fit as f687  # ty: ignore[unresolved-import]
+    import e00650_common as c650  # ty: ignore[import-not-found]
+    import e00650_fit as f650  # ty: ignore[import-not-found]
+    import e00652_fit as f652  # ty: ignore[import-not-found]
+    import e00687_fit as f687  # ty: ignore[import-not-found]
     import e00691_fit as f691
 
     tau = np.array([0.01, 0.05, 0.1, 0.25, 0.4, 0.5, 0.6, 0.75, 0.9, 0.95, 0.99])

@@ -10,11 +10,11 @@ Usage: python e00647_inventory.py
 
 from datetime import timedelta
 
-import e00578_common as k578  # ty: ignore[unresolved-import]
-import e00582_common as k582  # ty: ignore[unresolved-import]
-import e00606_signals as s606  # ty: ignore[unresolved-import]
-import e00645_score as k645  # ty: ignore[unresolved-import]
-import e00647_common as c647  # ty: ignore[unresolved-import]
+import e00578_common as k578  # ty: ignore[import-not-found]
+import e00582_common as k582  # ty: ignore[import-not-found]
+import e00606_signals as s606  # ty: ignore[import-not-found]
+import e00645_score as k645  # ty: ignore[import-not-found]
+import e00647_common as c647  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

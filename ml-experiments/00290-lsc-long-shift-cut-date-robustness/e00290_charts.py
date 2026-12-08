@@ -43,19 +43,19 @@ def main() -> None:
     bars = (
         alt.Chart(rows)
         .mark_rule(strokeWidth=2, color=ocf.DATA_SKY)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=x, y=alt.Y("low:Q", title="Share learned as normal (%)"), y2="high:Q"
         )
     )
     points = (
         alt.Chart(rows)
         .mark_point(filled=True, size=80, color=ocf.DATA_BLUE)
-        .encode(x=x, y="mean:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y="mean:Q")  # ty: ignore[missing-attribute]
     )
     reference = (
         alt.Chart(alt.Data(values=[{"y": 19.1}]))
         .mark_rule(strokeDash=[4, 3], color=ocf.BRAND_ORANGE)
-        .encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+        .encode(y="y:Q")  # ty: ignore[missing-attribute]
     )
     chart = (bars + points + reference).properties(width=CONTENT_WIDTH_PX - 120, height=260)
     chart.configure_view(stroke=None).save(OUT / "share_by_end_date.svg")

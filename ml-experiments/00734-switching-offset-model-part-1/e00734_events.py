@@ -12,9 +12,9 @@ from typing import Final
 
 import e00734_hmm as hmm
 import numpy as np
-from e00653_core import match  # ty: ignore[unresolved-import]
-from e00653_inject import Truth  # ty: ignore[unresolved-import]
-from e00653_segment import Event, refine  # ty: ignore[unresolved-import]
+from e00653_core import match  # ty: ignore[import-not-found]
+from e00653_inject import Truth  # ty: ignore[import-not-found]
+from e00653_segment import Event, refine  # ty: ignore[import-not-found]
 
 BLOCK: Final[int] = 12
 """Half-hours per 6-hour block."""

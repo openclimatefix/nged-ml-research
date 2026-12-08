@@ -11,7 +11,7 @@ import itertools
 from typing import Final
 
 import numpy as np
-from e00653_segment import Event, refine  # ty: ignore[unresolved-import]
+from e00653_segment import Event, refine  # ty: ignore[import-not-found]
 
 BLOCK: Final[int] = 12
 """Half-hours per 6-hour block."""

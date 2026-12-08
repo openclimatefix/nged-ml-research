@@ -10,8 +10,8 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00626_common as c  # ty: ignore[unresolved-import]
-import e00626_score as sc  # ty: ignore[unresolved-import]
+import e00626_common as c  # ty: ignore[import-not-found]
+import e00626_score as sc  # ty: ignore[import-not-found]
 import polars as pl
 from plotting import ocf_theme as theme
 
@@ -92,7 +92,7 @@ def main() -> None:
             band = (
                 alt.Chart(d_band.to_pandas())
                 .mark_area(opacity=0.3, color=theme.BRAND_ORANGE)
-                .encode(  # ty: ignore[unresolved-attribute]
+                .encode(  # ty: ignore[missing-attribute]
                     x=alt.X("time:T", title="Valid time (UTC)"),
                     y=alt.Y(
                         "lo:Q", title="Power (points of capacity)", scale=alt.Scale(zero=False)
@@ -103,7 +103,7 @@ def main() -> None:
             drawn = (
                 alt.Chart(lines.to_pandas())
                 .mark_line(strokeWidth=1.5)
-                .encode(  # ty: ignore[unresolved-attribute]
+                .encode(  # ty: ignore[missing-attribute]
                     x="time:T",
                     y=alt.Y("power:Q", scale=alt.Scale(zero=False)),
                     detail="key:N",

@@ -10,8 +10,8 @@ import e00230_common as common
 import e00230_core as core_module
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
 CALIBRATOR_CAP: Final[float] = 0.15
 """The calibrator's output is capped at plus or minus this fraction of capacity."""

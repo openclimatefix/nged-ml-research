@@ -16,7 +16,7 @@ from datetime import UTC, datetime
 from typing import Final
 
 import altair as alt
-import e00742_charts as e742_charts  # ty: ignore[unresolved-import]
+import e00742_charts as e742_charts  # ty: ignore[import-not-found]
 import e00745_kinks as kinks
 import plotting.ocf_theme as ocf
 import polars as pl
@@ -79,19 +79,19 @@ def chart(*, frame: pl.DataFrame, title: str) -> alt.LayerChart | alt.FacetChart
             "hours:Q", title="Hours after the 12:00 UTC origin", scale=alt.Scale(domain=[0, HOURS])
         )
     )
-    band = base.mark_area(opacity=0.25, aria=False, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+    band = base.mark_area(opacity=0.25, aria=False, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("q05:Q", title="Points of capacity"), y2="q95:Q"
     )
     median = base.mark_line(
         point=alt.OverlayMarkDef(size=12), aria=False, color=ocf.DATA_BLUE
-    ).encode(y="q50:Q")  # ty: ignore[unresolved-attribute]
-    observed = base.mark_line(color=ocf.BLACK_1, strokeDash=[3, 2], aria=False).encode(  # ty: ignore[unresolved-attribute]
+    ).encode(y="q50:Q")  # ty: ignore[missing-attribute]
+    observed = base.mark_line(color=ocf.BLACK_1, strokeDash=[3, 2], aria=False).encode(  # ty: ignore[missing-attribute]
         y="observed:Q"
     )
     stamps = (
         alt.Chart(pl.DataFrame({"hours": [float(h) for h in range(0, HOURS + 1, 3)]}))
         .mark_rule(color=ocf.BLACK_1, opacity=0.2, aria=False)
-        .encode(x=alt.X("hours:Q", scale=alt.Scale(domain=[0, HOURS])))  # ty: ignore[unresolved-attribute]
+        .encode(x=alt.X("hours:Q", scale=alt.Scale(domain=[0, HOURS])))  # ty: ignore[missing-attribute]
     )
     return alt.layer(stamps, band, median, observed).properties(width=640, height=200, title=title)
 

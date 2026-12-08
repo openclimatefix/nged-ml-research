@@ -35,9 +35,9 @@ import argparse
 import math
 from typing import Final
 
-import e00428_fit as fit  # ty: ignore[unresolved-import]
-import e00428_predict as pr  # ty: ignore[unresolved-import]
-import e00446_score as sc  # ty: ignore[unresolved-import]
+import e00428_fit as fit  # ty: ignore[import-not-found]
+import e00428_predict as pr  # ty: ignore[import-not-found]
+import e00446_score as sc  # ty: ignore[import-not-found]
 import e00462_run as run
 import numpy as np
 import polars as pl

@@ -387,7 +387,7 @@ def series_of_segment(
     Returns:
         The series. Each neighbour is folded with its floor, so it enters as a magnitude.
     """
-    reading = np.asarray(seg.r, dtype=np.float64)  # ty: ignore[unresolved-attribute]
+    reading = np.asarray(seg.r, dtype=np.float64)  # ty: ignore[missing-attribute]
     folded = {
         n: nb.fold(signed=np.asarray(neighbours[n], dtype=np.float64), floor=floors.get(n, 0.0))
         if n in neighbours
@@ -396,11 +396,11 @@ def series_of_segment(
     }
     return StepSeries(
         reading=reading,
-        bsp=np.asarray(seg.bsp, dtype=np.float64),  # ty: ignore[unresolved-attribute]
-        cosz=np.asarray(seg.cosz, dtype=np.float64),  # ty: ignore[unresolved-attribute]
+        bsp=np.asarray(seg.bsp, dtype=np.float64),  # ty: ignore[missing-attribute]
+        cosz=np.asarray(seg.cosz, dtype=np.float64),  # ty: ignore[missing-attribute]
         neighbours=folded,
-        weekend=weekend_flags(dates=seg.dates, holidays=holidays),  # ty: ignore[unresolved-attribute]
-        dates=seg.dates,  # ty: ignore[unresolved-attribute]
+        weekend=weekend_flags(dates=seg.dates, holidays=holidays),  # ty: ignore[missing-attribute]
+        dates=seg.dates,  # ty: ignore[missing-attribute]
     )
 
 

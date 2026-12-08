@@ -178,8 +178,8 @@ def load_panel(*, dense_raw_path: Path) -> Panel:
     `n_grid` steps of experiment 713's dense array. Nothing on or after the holdout is read as power.
     Needs the folders of experiments 87 and 506 (`run.sh` builds `PYTHONPATH`).
     """
-    import e00087_common as common  # ty: ignore[unresolved-import]
-    import e00506_data as data  # ty: ignore[unresolved-import]
+    import e00087_common as common  # ty: ignore[import-not-found]
+    import e00506_data as data  # ty: ignore[import-not-found]
 
     stamp = common.grid_times().dt.epoch("us").to_numpy()
     primaries = common.series_table().filter(pl.col("substation_type") == "Primary")

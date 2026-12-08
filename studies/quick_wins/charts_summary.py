@@ -693,7 +693,7 @@ def _dot_panel(
         layers.append(
             alt.Chart(data.filter(pl.col("lower_95").is_not_null()))
             .mark_rule(strokeWidth=2, clip=True, aria=False)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("lower_95:Q", scale=scale, title=title_lines, axis=axis),
                 x2="upper_95:Q",
                 y=y,
@@ -704,7 +704,7 @@ def _dot_panel(
     layers.append(
         alt.Chart(data)
         .mark_point(filled=True, size=charts._POINT_SIZE, opacity=1, clip=True, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("value:Q", scale=scale, title=title_lines, axis=axis),
             y=y,
             color=colour,
@@ -723,7 +723,7 @@ def _dot_panel(
         layers.append(
             alt.Chart(anchor)
             .mark_rule(color=ocf.BLACK_1, strokeWidth=1, strokeDash=list(charts.DASH), opacity=0.7)
-            .encode(x=alt.X("x:Q", scale=scale))  # ty: ignore[unresolved-attribute]
+            .encode(x=alt.X("x:Q", scale=scale))  # ty: ignore[missing-attribute]
         )
         layers.append(
             alt.Chart(anchor)
@@ -734,7 +734,7 @@ def _dot_panel(
                 dy=-4 - 13 * level,
                 color=ocf.BLACK_1,
             )
-            .encode(x="x:Q", y=alt.value(0), text=alt.value(text))  # ty: ignore[unresolved-attribute]
+            .encode(x="x:Q", y=alt.value(0), text=alt.value(text))  # ty: ignore[missing-attribute]
         )
     panel = alt.LayerChart(
         layer=layers,

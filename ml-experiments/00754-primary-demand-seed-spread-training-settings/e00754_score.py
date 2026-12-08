@@ -37,9 +37,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Final
 
-import e00667_export as x667  # ty: ignore[unresolved-import]
-import e00668_score_lib as lib  # ty: ignore[unresolved-import]
-import e00704_score as sc  # ty: ignore[unresolved-import]
+import e00667_export as x667  # ty: ignore[import-not-found]
+import e00668_score_lib as lib  # ty: ignore[import-not-found]
+import e00704_score as sc  # ty: ignore[import-not-found]
 import e00754_common as paths
 import e00754_stats as st
 import e00754_steps as steps
@@ -871,7 +871,7 @@ def report(
                 if scope == "held_in":
                     primary_table.append(row)
                 out.line(
-                    f"{arm} vs C, {paths.GROUP_TITLES[group]}: "  # ty: ignore[invalid-key]
+                    f"{arm} vs C, {paths.GROUP_TITLES[group]}: "  # ty: ignore[invalid-typed-dict-key]
                     f"R {result['R']:.3f} [{result['R_lower']:.3f}, {result['R_upper']:.3f}], "
                     f"d {result['d']:+.4f} [{result['d_lower']:+.4f}, {result['d_upper']:+.4f}], "
                     f"D {result['D']:+.4f} [{result['D_lower']:+.4f}, {result['D_upper']:+.4f}] "

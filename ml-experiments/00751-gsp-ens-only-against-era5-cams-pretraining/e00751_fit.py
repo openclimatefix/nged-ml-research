@@ -56,8 +56,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Final
 
-import e00740_common as k740  # ty: ignore[unresolved-import]
-import e00740_fit as f740  # ty: ignore[unresolved-import]
+import e00740_common as k740  # ty: ignore[import-not-found]
+import e00740_fit as f740  # ty: ignore[import-not-found]
 import e00751_common as mine
 import numpy as np
 
@@ -236,11 +236,11 @@ def check_w560(*, e: Any) -> None:
 
 def check_isolation(*, f669: Any, args: argparse.Namespace) -> None:
     """Assert every isolation rule; raise `IsolationError` on the first broken one."""
-    import e00418_prep as prep418  # ty: ignore[unresolved-import]
-    import e00611_pool as pool  # ty: ignore[unresolved-import]
-    import e00669_common as k  # ty: ignore[unresolved-import]
-    import e00669_fold as fold  # ty: ignore[unresolved-import]
-    import e00669_testrows  # ty: ignore[unresolved-import]  # noqa: F401 - imported for the attribute check
+    import e00418_prep as prep418  # ty: ignore[import-not-found]
+    import e00611_pool as pool  # ty: ignore[import-not-found]
+    import e00669_common as k  # ty: ignore[import-not-found]
+    import e00669_fold as fold  # ty: ignore[import-not-found]
+    import e00669_testrows  # ty: ignore[import-not-found]  # noqa: F401 - imported for the attribute check
 
     wanted = {**k740.IMPORTED_ATTRIBUTES, **mine.FROM_CLOSURE}
     missing = mine.missing_attributes(
@@ -505,7 +505,7 @@ def install_fine_tune_log(*, e: Any) -> None:
 
 def save_atomic(*, obj: Any, target: Path) -> None:
     """Save a torch object atomically."""
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     target.parent.mkdir(parents=True, exist_ok=True)
     temporary = target.with_suffix(".tmp")
@@ -548,7 +548,7 @@ def stage_a(*, e: Any, args: argparse.Namespace) -> None:
     window's held-out weeks. The weights are saved as trained (`stageA/`) and with the knots split
     for the stage-B network where `fit_arm` reads step 2.
     """
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     clean = e.c.clean_stack()
     for month in args.months:
@@ -610,7 +610,7 @@ def stage_a(*, e: Any, args: argparse.Namespace) -> None:
 
 def step2_long(*, e: Any, args: argparse.Namespace) -> None:
     """Run experiment 740's step 2 of arm R3L on the long window, then log each fit's records."""
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     for month in args.months:
         todo = [s for s in args.seeds if not e.step2_file(month=month, seed=s).exists()]
@@ -726,7 +726,7 @@ def climreadout(*, f669: Any, args: argparse.Namespace) -> None:
     from the readout.
     """
     import polars as pl
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     e = f669.e
     clean = e.c.clean_stack()
@@ -815,7 +815,7 @@ def hidden_compare(*, f669: Any, args: argparse.Namespace) -> None:
     Compares the weights of every stage the arm has (stage A as trained, step 2, fine-tune) and the
     11-level forecasts of the hidden fine-tuned network against the assembled real forecasts.
     """
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     month, seed = mine.SMOKE_MONTH, k740.HIDDEN_GATE_SEED
     args.months, args.seeds, args.rows, args.variants = [month], [seed], "test", ["base"]

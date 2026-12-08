@@ -72,7 +72,7 @@ def curve_chart() -> alt.TopLevelMixin:
         scale=alt.Scale(domain=[0, 1]),
     )
     sites = (
-        alt.Chart(pl.concat(frames))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.concat(frames))  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=1.2, opacity=0.8)
         .encode(
             x=x,
@@ -85,12 +85,12 @@ def curve_chart() -> alt.TopLevelMixin:
         )
     )
     flat = (
-        alt.Chart(pl.DataFrame({"fraction_of_days": [0.0, 1.0], "share_of_excess": [0.0, 1.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"fraction_of_days": [0.0, 1.0], "share_of_excess": [0.0, 1.0]}))  # ty: ignore[missing-attribute]
         .mark_line(strokeDash=[4, 4], color=GREY)
         .encode(x=x, y=y)
     )
-    mark = alt.Chart(pl.DataFrame({"f": [0.05]})).mark_rule(color=GREY).encode(x="f:Q")  # ty: ignore[unresolved-attribute]
-    headline = alt.Chart(pooled).mark_line(strokeWidth=3, color="#333333").encode(x=x, y=y)  # ty: ignore[unresolved-attribute]
+    mark = alt.Chart(pl.DataFrame({"f": [0.05]})).mark_rule(color=GREY).encode(x="f:Q")  # ty: ignore[missing-attribute]
+    headline = alt.Chart(pooled).mark_line(strokeWidth=3, color="#333333").encode(x=x, y=y)  # ty: ignore[missing-attribute]
     return (flat + mark + sites + headline).properties(
         width=WIDTH,
         height=300,
@@ -118,7 +118,7 @@ def label_chart() -> alt.TopLevelMixin:
         ]
     ).with_columns(label=pl.col("label").replace(LABEL_NAMES))
     return (
-        alt.Chart(long)  # ty: ignore[unresolved-attribute]
+        alt.Chart(long)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             y=alt.Y("label:N", title=None, sort=list(LABEL_NAMES.values())),
@@ -188,13 +188,13 @@ def example_chart() -> alt.TopLevelMixin:
         )
         y = alt.Y("q50:Q", title="Power (points of capacity)", scale=alt.Scale(zero=False))
         band = (
-            alt.Chart(day)  # ty: ignore[unresolved-attribute]
+            alt.Chart(day)  # ty: ignore[missing-attribute]
             .mark_area(opacity=0.25, color=ocf.DATA_BLUE)
             .encode(x=x, y="q05:Q", y2="q95:Q")
         )
-        forecast = alt.Chart(day).mark_line(color=ocf.DATA_BLUE).encode(x=x, y=y)  # ty: ignore[unresolved-attribute]
+        forecast = alt.Chart(day).mark_line(color=ocf.DATA_BLUE).encode(x=x, y=y)  # ty: ignore[missing-attribute]
         actual = (
-            alt.Chart(day)  # ty: ignore[unresolved-attribute]
+            alt.Chart(day)  # ty: ignore[missing-attribute]
             .mark_line(color=ocf.BRAND_ORANGE, strokeWidth=2)
             .encode(x=x, y="actual:Q")
         )

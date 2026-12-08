@@ -22,7 +22,7 @@ def chart(*, frame: pl.DataFrame, measure: str, title: list[str]) -> alt.Chart:
     long = frame.with_columns(day=pl.col("lead_band") + 1)
     drawn = [name for name in COLOURS if name in set(long["system"].to_list())]
     return (
-        alt.Chart(long.to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(long.to_pandas())  # ty: ignore[missing-attribute]
         .mark_line(point=True, strokeWidth=2)
         .encode(
             x=alt.X(

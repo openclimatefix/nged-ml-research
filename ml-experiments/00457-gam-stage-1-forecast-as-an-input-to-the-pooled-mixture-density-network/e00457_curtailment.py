@@ -11,12 +11,12 @@ uv run --no-sync python ml-experiments/00457-*/e00457_curtailment.py
 ```
 """
 
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00425_prep as prep425  # ty: ignore[unresolved-import]
-import e00448_refs as base  # ty: ignore[unresolved-import]
-import e00452_run as run  # ty: ignore[unresolved-import]
-import e00457_fit as fit457  # ty: ignore[unresolved-import]
-import e00457_refs as refs457  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00425_prep as prep425  # ty: ignore[import-not-found]
+import e00448_refs as base  # ty: ignore[import-not-found]
+import e00452_run as run  # ty: ignore[import-not-found]
+import e00457_fit as fit457  # ty: ignore[import-not-found]
+import e00457_refs as refs457  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 
@@ -34,8 +34,8 @@ def per_series_cost(**kwargs: object) -> pl.DataFrame:
     """Cost each series on its own, skipping a series with no half-hours in the month."""
     series = kwargs["series"]
     pieces = []
-    for row in series.iter_rows(named=True):  # ty: ignore[unresolved-attribute]
-        one = pl.DataFrame([row], schema=series.schema)  # ty: ignore[unresolved-attribute]
+    for row in series.iter_rows(named=True):  # ty: ignore[missing-attribute]
+        one = pl.DataFrame([row], schema=series.schema)  # ty: ignore[missing-attribute]
         try:
             pieces.append(_ORIGINAL_COST(**{**kwargs, "series": one}))  # ty: ignore[invalid-argument-type]
         except ValueError:

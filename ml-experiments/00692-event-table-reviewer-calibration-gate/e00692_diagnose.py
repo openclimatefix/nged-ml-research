@@ -10,11 +10,11 @@ from __future__ import annotations
 import warnings
 
 import polars as pl
-from e00653_common import DAY  # ty: ignore[unresolved-import]
-from e00680_run import CONFIGS, Rig  # ty: ignore[unresolved-import]
-from e00692_score import OUT, load_answers  # ty: ignore[unresolved-import]
+from e00653_common import DAY  # ty: ignore[import-not-found]
+from e00680_run import CONFIGS, Rig  # ty: ignore[import-not-found]
+from e00692_score import OUT, load_answers  # ty: ignore[import-not-found]
 
-import e00660_generator as gen  # ty: ignore[unresolved-import]  # isort: skip
+import e00660_generator as gen  # ty: ignore[import-not-found]  # isort: skip
 
 warnings.filterwarnings("ignore")
 

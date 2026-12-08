@@ -5,11 +5,11 @@ Error of the median forecast beside each CRPS contrast, and the median minus the
 forecast per Primary group.
 """
 
-import e00454_score as score454  # ty: ignore[unresolved-import]
-import e00470_build as build470  # ty: ignore[unresolved-import]
-import e00565_design6 as d6  # ty: ignore[unresolved-import]
-import e00572_score as sc  # ty: ignore[unresolved-import]
-import e00586_score as my  # ty: ignore[unresolved-import]
+import e00454_score as score454  # ty: ignore[import-not-found]
+import e00470_build as build470  # ty: ignore[import-not-found]
+import e00565_design6 as d6  # ty: ignore[import-not-found]
+import e00572_score as sc  # ty: ignore[import-not-found]
+import e00586_score as my  # ty: ignore[import-not-found]
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 

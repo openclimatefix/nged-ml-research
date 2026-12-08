@@ -77,13 +77,13 @@ def main() -> None:
             np.argmin((z["lat"][cols] - lat0) ** 2 + ((z["lon"][cols] - lon0) * coslat) ** 2)
         )
         polygon = polygons[series]
-        centre = polygon.centroid  # ty: ignore[unresolved-attribute]
+        centre = polygon.centroid  # ty: ignore[missing-attribute]
         centroid = int(
             np.argmin(
                 (z["lat"][cols] - centre.y) ** 2 + ((z["lon"][cols] - centre.x) * coslat) ** 2
             )
         )
-        near = polygon.buffer(k.RING_DEG)  # ty: ignore[unresolved-attribute]
+        near = polygon.buffer(k.RING_DEG)  # ty: ignore[missing-attribute]
         ring_cols = np.array(
             [
                 j

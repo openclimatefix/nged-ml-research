@@ -16,13 +16,13 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00404_fit as fit  # ty: ignore[unresolved-import]
-import e00404_score as score  # ty: ignore[unresolved-import]
-import e00445_figures as f445  # ty: ignore[unresolved-import]
-import e00454_build as build  # ty: ignore[unresolved-import]
-import e00467_arm as arm_mod  # ty: ignore[unresolved-import]
-import e00467_score as score467  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00404_fit as fit  # ty: ignore[import-not-found]
+import e00404_score as score  # ty: ignore[import-not-found]
+import e00445_figures as f445  # ty: ignore[import-not-found]
+import e00454_build as build  # ty: ignore[import-not-found]
+import e00467_arm as arm_mod  # ty: ignore[import-not-found]
+import e00467_score as score467  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from plotting import ocf_theme as theme
@@ -85,7 +85,7 @@ def figure_scores() -> None:
             row_set=pl.col("cls").replace(CLASS_TITLES)
         )
         panels.append(
-            alt.Chart(data.to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(data.to_pandas())  # ty: ignore[missing-attribute]
             .mark_bar()
             .encode(
                 x=alt.X("arm:N", sort=list(ORDER), title=None),
@@ -143,7 +143,7 @@ def figure_examples(*, site: str) -> None:
             )
             data = d.to_pandas()
             outer = (
-                alt.Chart(data)  # ty: ignore[unresolved-attribute]
+                alt.Chart(data)  # ty: ignore[missing-attribute]
                 .mark_area(opacity=0.12)
                 .encode(
                     x=x,
@@ -155,13 +155,13 @@ def figure_examples(*, site: str) -> None:
                 )
             )
             inner = (
-                alt.Chart(data)  # ty: ignore[unresolved-attribute]
+                alt.Chart(data)  # ty: ignore[missing-attribute]
                 .mark_area(opacity=0.25)
                 .encode(x=x, y="q25:Q", y2="q75:Q", color=colour)
             )
-            median = alt.Chart(data).mark_line().encode(x=x, y="q50:Q", color=colour)  # ty: ignore[unresolved-attribute]
+            median = alt.Chart(data).mark_line().encode(x=x, y="q50:Q", color=colour)  # ty: ignore[missing-attribute]
             truth = (
-                alt.Chart(data).mark_line(color="#333", strokeDash=[2, 2]).encode(x=x, y="actual:Q")  # ty: ignore[unresolved-attribute]
+                alt.Chart(data).mark_line(color="#333", strokeDash=[2, 2]).encode(x=x, y="actual:Q")  # ty: ignore[missing-attribute]
             )
             origin_time = times[int(frames[0]["origin"][0])]
             panels.append(
@@ -212,13 +212,13 @@ def figure_events() -> None:
             legend=alt.Legend(title=None, orient="top") if i == 1 else None,
         )
         shade = (
-            alt.Chart(pl.DataFrame({"a": [lo], "b": [hi]}).to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"a": [lo], "b": [hi]}).to_pandas())  # ty: ignore[missing-attribute]
             .mark_rect(opacity=0.12, color="#888")
             .encode(x="a:T", x2="b:T")
         )
         ref = d.filter(pl.col("arm") == "B-mix").to_pandas()
         band = (
-            alt.Chart(ref)  # ty: ignore[unresolved-attribute]
+            alt.Chart(ref)  # ty: ignore[missing-attribute]
             .mark_area(opacity=0.12, color=GREEN)
             .encode(
                 x=x,
@@ -226,8 +226,8 @@ def figure_events() -> None:
                 y2="q95:Q",
             )
         )
-        median = alt.Chart(d.to_pandas()).mark_line().encode(x=x, y="q50:Q", color=colour)  # ty: ignore[unresolved-attribute]
-        actual = alt.Chart(ref).mark_line(color="#333").encode(x=x, y="actual:Q")  # ty: ignore[unresolved-attribute]
+        median = alt.Chart(d.to_pandas()).mark_line().encode(x=x, y="q50:Q", color=colour)  # ty: ignore[missing-attribute]
+        actual = alt.Chart(ref).mark_line(color="#333").encode(x=x, y="actual:Q")  # ty: ignore[missing-attribute]
         group = "signed-MW six" if e["group"] == "signed_six" else "MVA-only eight"
         panels.append(
             (shade + band + median + actual).properties(

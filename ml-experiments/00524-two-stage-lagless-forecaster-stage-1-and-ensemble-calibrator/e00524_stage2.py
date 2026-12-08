@@ -27,15 +27,15 @@ import time
 from pathlib import Path
 from typing import Final
 
-import e00397_models as base  # ty: ignore[unresolved-import]
-import e00428_data as data  # ty: ignore[unresolved-import]
-import e00448_refs as refs448  # ty: ignore[unresolved-import]
-import e00510_common as c  # ty: ignore[unresolved-import]
-import e00510_fit as fit510  # ty: ignore[unresolved-import]
-import e00524_stage1 as s1  # ty: ignore[unresolved-import]
+import e00397_models as base  # ty: ignore[import-not-found]
+import e00428_data as data  # ty: ignore[import-not-found]
+import e00448_refs as refs448  # ty: ignore[import-not-found]
+import e00510_common as c  # ty: ignore[import-not-found]
+import e00510_fit as fit510  # ty: ignore[import-not-found]
+import e00524_stage1 as s1  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 W: Final[Path] = s1.WORK_DIR
 CACHE: Final[Path] = W / "cache"

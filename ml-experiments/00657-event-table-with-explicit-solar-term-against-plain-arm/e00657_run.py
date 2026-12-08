@@ -19,11 +19,11 @@ from typing import Any, cast
 
 import numpy as np
 import polars as pl
-from e00653_common import GRID_LENGTH, SCORED_FROM  # ty: ignore[unresolved-import]
-from e00653_core import decode_world, events_frame, match  # ty: ignore[unresolved-import]
-from e00653_inject import GenParams, inject  # ty: ignore[unresolved-import]
-from e00653_run import N_WORLDS, load_params  # ty: ignore[unresolved-import]
-from e00657_solar import ARM_NAMES, WORK, SolarInputs, arm_residual, build  # ty: ignore[unresolved-import]
+from e00653_common import GRID_LENGTH, SCORED_FROM  # ty: ignore[import-not-found]
+from e00653_core import decode_world, events_frame, match  # ty: ignore[import-not-found]
+from e00653_inject import GenParams, inject  # ty: ignore[import-not-found]
+from e00653_run import N_WORLDS, load_params  # ty: ignore[import-not-found]
+from e00657_solar import ARM_NAMES, WORK, SolarInputs, arm_residual, build  # ty: ignore[import-not-found]
 
 SPEC: GenParams = GenParams()
 SPEC_NAME = "default"

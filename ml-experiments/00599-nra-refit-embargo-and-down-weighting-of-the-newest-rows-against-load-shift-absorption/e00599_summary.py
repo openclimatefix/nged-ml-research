@@ -10,8 +10,8 @@ Everything else (other phases, refit shares, tails, the verified pair) is descri
 
 from typing import Final
 
-import e00595_summary as s595  # ty: ignore[unresolved-import]
-import e00599_common as common  # ty: ignore[unresolved-import]
+import e00595_summary as s595  # ty: ignore[import-not-found]
+import e00599_common as common  # ty: ignore[import-not-found]
 import polars as pl
 
 N_TESTS: Final[int] = 3

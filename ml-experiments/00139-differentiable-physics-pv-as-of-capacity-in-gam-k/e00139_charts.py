@@ -81,14 +81,14 @@ def figure_contrasts(*, period: str) -> alt.TopLevelMixin:
         ),
         color=alt.Color("contrast_label:N", scale=colours, legend=None),
     )
-    interval = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    interval = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "lower:Q", title="Quantile score difference (points of capacity; negative is better)"
         ),
         x2="upper:Q",
     )
-    dot = base.mark_point(filled=True, size=70).encode(x="estimate:Q")  # ty: ignore[unresolved-attribute]
-    zero = alt.Chart().mark_rule(color=GREY, strokeDash=[4, 3]).encode(x=alt.datum(0))  # ty: ignore[unresolved-attribute]
+    dot = base.mark_point(filled=True, size=70).encode(x="estimate:Q")  # ty: ignore[missing-attribute]
+    zero = alt.Chart().mark_rule(color=GREY, strokeDash=[4, 3]).encode(x=alt.datum(0))  # ty: ignore[missing-attribute]
     panels = (
         alt.layer(zero, interval, dot, data=table)
         .properties(width=WIDTH - 280, height=120)
@@ -141,7 +141,7 @@ def figure_capacity() -> alt.TopLevelMixin:
     base = (
         alt.Chart()
         .mark_line(point=True, strokeWidth=2)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "cut:T", title="Monthly fit cut in the scored year", axis=alt.Axis(format="%b %Y")
             ),
@@ -197,17 +197,17 @@ def figure_recovery() -> alt.TopLevelMixin:
     band = (
         alt.Chart(pl.DataFrame({"low": [0.75], "high": [1.25]}))
         .mark_rect(opacity=0.12, color=GREY)
-        .encode(y="low:Q", y2="high:Q")  # ty: ignore[unresolved-attribute]
+        .encode(y="low:Q", y2="high:Q")  # ty: ignore[missing-attribute]
     )
     one = (
         alt.Chart(pl.DataFrame({"y": [1.0]}))
         .mark_rule(color=GREY, strokeDash=[4, 3])
-        .encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+        .encode(y="y:Q")  # ty: ignore[missing-attribute]
     )
     dots = (
         alt.Chart(table)
         .mark_point(filled=True, size=90)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "site:N", sort=list(common.DECISION_SITES), title=None, axis=alt.Axis(labelAngle=0)
             ),

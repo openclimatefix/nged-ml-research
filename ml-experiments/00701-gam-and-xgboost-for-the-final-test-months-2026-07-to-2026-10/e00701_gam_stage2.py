@@ -22,8 +22,8 @@ from datetime import UTC, datetime
 
 import e00701_gam_extend377  # noqa: F401  (dates and paths first)
 import e00701_gam_extend as ext
-import e00377s2_common as common  # ty: ignore[unresolved-import]
-import e00377s3_stack as stack  # ty: ignore[unresolved-import]
+import e00377s2_common as common  # ty: ignore[import-not-found]
+import e00377s3_stack as stack  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

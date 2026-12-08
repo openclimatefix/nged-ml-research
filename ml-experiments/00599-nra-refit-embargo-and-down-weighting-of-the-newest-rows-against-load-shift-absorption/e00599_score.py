@@ -10,9 +10,9 @@ for a forecast quantile `q`, averaged over seeds and half-hours, by phase (as ex
 E0 is read from experiment 595's A1 folder (`e00599_common.world_dir`).
 """
 
-import e00587_common as c587  # ty: ignore[unresolved-import]
-import e00587_score as s587  # ty: ignore[unresolved-import]
-import e00599_common as common  # ty: ignore[unresolved-import]
+import e00587_common as c587  # ty: ignore[import-not-found]
+import e00587_score as s587  # ty: ignore[import-not-found]
+import e00599_common as common  # ty: ignore[import-not-found]
 import polars as pl
 
 s587.common = type("Common", (), {k: getattr(c587, k) for k in dir(c587) if not k.startswith("__")})

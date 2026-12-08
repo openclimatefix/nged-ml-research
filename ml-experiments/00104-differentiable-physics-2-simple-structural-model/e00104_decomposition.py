@@ -395,7 +395,7 @@ def _band_colour() -> alt.Color:
 def figure_calendar(*, tables: dict[str, pl.DataFrame]) -> alt.TopLevelMixin:
     """The daily profile, the holiday terms, the Christmas tent, and the day-of-year harmonics."""
     profile = _site_facet(
-        alt.Chart(tables["profile"])  # ty: ignore[unresolved-attribute]
+        alt.Chart(tables["profile"])  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=1.2)
         .encode(
             x=alt.X("hour:Q", title="Local hour of day", axis=alt.Axis(values=[0, 6, 12, 18, 24])),
@@ -412,7 +412,7 @@ def figure_calendar(*, tables: dict[str, pl.DataFrame]) -> alt.TopLevelMixin:
         height=90,
     ).properties(title="1. Daily profile")
     holiday = _site_facet(
-        alt.Chart(tables["holiday"])  # ty: ignore[unresolved-attribute]
+        alt.Chart(tables["holiday"])  # ty: ignore[missing-attribute]
         .mark_rect()
         .encode(
             x=alt.X("band:N", sort=list(BAND_NAMES), title=None, axis=alt.Axis(labelAngle=-45)),
@@ -426,7 +426,7 @@ def figure_calendar(*, tables: dict[str, pl.DataFrame]) -> alt.TopLevelMixin:
         height=170,
     ).properties(title="2a. Holiday periods: coefficient per hour band")
     tent = _site_facet(
-        alt.Chart(tables["tent"])  # ty: ignore[unresolved-attribute]
+        alt.Chart(tables["tent"])  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=1.2)
         .encode(
             x=alt.X("days from Christmas Day:Q", title="Days from 25 December"),
@@ -436,7 +436,7 @@ def figure_calendar(*, tables: dict[str, pl.DataFrame]) -> alt.TopLevelMixin:
         height=80,
     ).properties(title="2b. Christmas tent: contribution within 14 days")
     harmonics = _site_facet(
-        alt.Chart(tables["harmonics"])  # ty: ignore[unresolved-attribute]
+        alt.Chart(tables["harmonics"])  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=1.2)
         .encode(
             x=alt.X("day of year:Q", title="Day of year", scale=alt.Scale(domain=[0, 365])),
@@ -465,7 +465,7 @@ def figure_calendar(*, tables: dict[str, pl.DataFrame]) -> alt.TopLevelMixin:
 def figure_weather(*, tables: dict[str, pl.DataFrame]) -> alt.TopLevelMixin:
     """Heating against temperature and over the scored year, and the lighting term."""
     curve = _site_facet(
-        alt.Chart(tables["heating_curve"])  # ty: ignore[unresolved-attribute]
+        alt.Chart(tables["heating_curve"])  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=1.2)
         .encode(
             x=alt.X("temperature (°C):Q", title="Steady temperature (°C)"),
@@ -475,7 +475,7 @@ def figure_weather(*, tables: dict[str, pl.DataFrame]) -> alt.TopLevelMixin:
         height=90,
     ).properties(title="4a. Heating against temperature: the four hinges summed")
     series = _site_facet(
-        alt.Chart(tables["heating_series"])  # ty: ignore[unresolved-attribute]
+        alt.Chart(tables["heating_series"])  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=0.8, color=ocf.DATA_BLUE)
         .encode(
             x=alt.X("date:T", title=None, axis=alt.Axis(format="%b", tickCount=6)),
@@ -484,7 +484,7 @@ def figure_weather(*, tables: dict[str, pl.DataFrame]) -> alt.TopLevelMixin:
         height=70,
     ).properties(title="4b. Heating over the scored year: daily mean contribution")
     lighting = _site_facet(
-        alt.Chart(tables["lighting"])  # ty: ignore[unresolved-attribute]
+        alt.Chart(tables["lighting"])  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=1.2)
         .encode(
             x=alt.X("hour:Q", title="Local hour of day", axis=alt.Axis(values=[0, 6, 12, 18, 24])),
@@ -519,7 +519,7 @@ def figure_weather(*, tables: dict[str, pl.DataFrame]) -> alt.TopLevelMixin:
 def figure_solar_and_drift(*, tables: dict[str, pl.DataFrame]) -> alt.TopLevelMixin:
     """Fitted capacity, the subtracted PV in a sunny June week, the drift, and the steps."""
     capacity = _site_facet(
-        alt.Chart(tables["capacity"].filter(pl.col("season-year") >= 2019))  # ty: ignore[unresolved-attribute]
+        alt.Chart(tables["capacity"].filter(pl.col("season-year") >= 2019))  # ty: ignore[missing-attribute]
         .mark_bar(color=ocf.DATA_SKY)
         .encode(
             x=alt.X("season-year:O", title="Season-year (starts in July)"),
@@ -528,7 +528,7 @@ def figure_solar_and_drift(*, tables: dict[str, pl.DataFrame]) -> alt.TopLevelMi
         height=80,
     ).properties(title="6a. Fitted solar capacity per season-year")
     week = _site_facet(
-        alt.Chart(tables["solar_week"])  # ty: ignore[unresolved-attribute]
+        alt.Chart(tables["solar_week"])  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=1, color=ocf.DATA_SKY)
         .encode(
             x=alt.X(
@@ -541,7 +541,7 @@ def figure_solar_and_drift(*, tables: dict[str, pl.DataFrame]) -> alt.TopLevelMi
         height=80,
     ).properties(title="6b. Subtracted PV in the sunniest full June 2026 week")
     drift = _site_facet(
-        alt.Chart(tables["drift"])  # ty: ignore[unresolved-attribute]
+        alt.Chart(tables["drift"])  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=1)
         .encode(
             x=alt.X("date:T", title=None, axis=alt.Axis(format="%Y", tickCount=3)),
@@ -554,7 +554,7 @@ def figure_solar_and_drift(*, tables: dict[str, pl.DataFrame]) -> alt.TopLevelMi
         height=90,
     ).properties(title="7a. Drift level per hour band; dashed: held through the forecast year")
     steps = _site_facet(
-        alt.Chart(tables["steps"])  # ty: ignore[unresolved-attribute]
+        alt.Chart(tables["steps"])  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=1)
         .encode(
             x=alt.X("date:T", title=None, axis=alt.Axis(format="%Y", tickCount=3)),
@@ -593,7 +593,7 @@ def figure_stacked_weeks(*, tables: dict[str, pl.DataFrame]) -> alt.TopLevelMixi
     )
     week_names = list(dict.fromkeys(weeks["week"].to_list()))
     pieces_chart = (
-        alt.Chart(pieces)  # ty: ignore[unresolved-attribute]
+        alt.Chart(pieces)  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=1)
         .encode(
             x=x,
@@ -616,7 +616,7 @@ def figure_stacked_weeks(*, tables: dict[str, pl.DataFrame]) -> alt.TopLevelMixi
         )
     )
     comparison_chart = (
-        alt.Chart(comparison)  # ty: ignore[unresolved-attribute]
+        alt.Chart(comparison)  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=1)
         .encode(
             x=x,

@@ -57,21 +57,21 @@ def panel(*, d: pl.DataFrame, label: str, ymax: float, show_x: bool) -> alt.Laye
         )
     )
     shade = (
-        alt.Chart(pl.DataFrame({"a": [START], "b": [END]}).to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"a": [START], "b": [END]}).to_pandas())  # ty: ignore[missing-attribute]
         .mark_rect(color=theme.DATA_PURPLE_LIGHT, opacity=0.5)
         .encode(x="a:T", x2="b:T")
     )
-    band = base.mark_area(color=theme.DATA_BLUE, opacity=0.25).encode(  # ty: ignore[unresolved-attribute]
+    band = base.mark_area(color=theme.DATA_BLUE, opacity=0.25).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("q05:Q", title="Power (MW)", scale=alt.Scale(domain=[0, ymax])), y2="q95:Q"
     )
-    med = base.mark_line(color=theme.DATA_BLUE, strokeWidth=1.5).encode(y="q50:Q")  # ty: ignore[unresolved-attribute]
-    obs = base.mark_line(color="#000000", strokeWidth=1).encode(y="observed_power:Q")  # ty: ignore[unresolved-attribute]
+    med = base.mark_line(color=theme.DATA_BLUE, strokeWidth=1.5).encode(y="q50:Q")  # ty: ignore[missing-attribute]
+    obs = base.mark_line(color="#000000", strokeWidth=1).encode(y="observed_power:Q")  # ty: ignore[missing-attribute]
     rules = (
-        alt.Chart(pl.DataFrame({"t": [START, END]}).to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"t": [START, END]}).to_pandas())  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[5, 4], color=theme.DATA_PURPLE, strokeWidth=1.5)
         .encode(x="t:T")
     )
-    return alt.layer(shade, band, med, obs, rules).properties(width=W, height=300, title=label)  # ty: ignore[invalid-return-type]
+    return alt.layer(shade, band, med, obs, rules).properties(width=W, height=300, title=label)  # ty: ignore[invalid-explicit-return]
 
 
 def one(*, sid: int, name: str) -> None:
@@ -84,7 +84,7 @@ def one(*, sid: int, name: str) -> None:
         .sort("day")
     )
     strip = (
-        alt.Chart(  # ty: ignore[unresolved-attribute]
+        alt.Chart(  # ty: ignore[missing-attribute]
             gate.with_columns(
                 day=pl.col("day") + pl.duration(hours=9), end=pl.col("day") + pl.duration(hours=33)
             ).to_pandas()
@@ -128,14 +128,14 @@ def one(*, sid: int, name: str) -> None:
         }
     )
     legend = alt.layer(
-        alt.Chart(keys.to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(keys.to_pandas())  # ty: ignore[missing-attribute]
         .mark_square(size=140, opacity=0.9)
         .encode(
             x=alt.X("x:Q", axis=None, scale=alt.Scale(domain=[-0.2, 4.8])),
             y=alt.Y("y:Q", axis=None, scale=alt.Scale(domain=[-0.5, 1.5])),
             color=alt.Color("colour:N", scale=None),
         ),
-        alt.Chart(keys.to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(keys.to_pandas())  # ty: ignore[missing-attribute]
         .mark_text(align="left", dx=8, fontSize=10)
         .encode(x="x:Q", y="y:Q", text="label:N"),
     ).properties(width=W, height=36)

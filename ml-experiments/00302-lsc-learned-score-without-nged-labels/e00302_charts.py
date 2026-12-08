@@ -59,7 +59,7 @@ def fig_matches() -> None:
     )
     t = hits.group_by("arm_name", "start").agg(found=pl.len())
     chart = (
-        alt.Chart(t)  # ty: ignore[unresolved-attribute]
+        alt.Chart(t)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             y=alt.Y("arm_name:N", sort=ORDER, title=None),
@@ -88,18 +88,18 @@ def fig_harm() -> None:
     )
     base = alt.Chart(t).encode(y=alt.Y("arm_name:N", sort=ORDER, title=None))
     rule = (
-        alt.Chart(pl.DataFrame({"x": [-0.05, 0.05]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [-0.05, 0.05]}))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 3], color=ocf.DATA_BLUE)
         .encode(x="x:Q")
     )
     chart = (
-        base.mark_rule(strokeWidth=3).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule(strokeWidth=3).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "lo:Q", title="Ordinary-day harm, points of effective capacity (lower is better)"
             ),
             x2="hi:Q",
         )
-        + base.mark_point(filled=True, size=70, color=ocf.BRAND_ORANGE).encode(x="point:Q")  # ty: ignore[unresolved-attribute]
+        + base.mark_point(filled=True, size=70, color=ocf.BRAND_ORANGE).encode(x="point:Q")  # ty: ignore[missing-attribute]
         + rule
     ).properties(width=W, height=200)
     save(chart, "figure_2_ordinary_day_harm")
@@ -117,7 +117,7 @@ def fig_rates() -> None:
         )
     )
     chart = (
-        alt.Chart(c)  # ty: ignore[unresolved-attribute]
+        alt.Chart(c)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=70)
         .encode(
             x=alt.X(
@@ -154,7 +154,7 @@ def fig_contamination() -> None:
         }
     )
     chart = (
-        alt.Chart(t)  # ty: ignore[unresolved-attribute]
+        alt.Chart(t)  # ty: ignore[missing-attribute]
         .mark_bar(color=ocf.DATA_BLUE)
         .encode(
             y=alt.Y("kind:N", sort=None, title=None),

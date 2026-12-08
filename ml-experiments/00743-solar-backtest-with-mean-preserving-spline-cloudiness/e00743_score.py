@@ -71,9 +71,9 @@ os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 
 import e00666_common as common
 import e00666_solar_fit as solar_fit
-import e00742_common as e742_paths  # ty: ignore[unresolved-import]
-import e00742_export as e742_export  # ty: ignore[unresolved-import]
-import e00742_score as e742  # ty: ignore[unresolved-import]
+import e00742_common as e742_paths  # ty: ignore[import-not-found]
+import e00742_export as e742_export  # ty: ignore[import-not-found]
+import e00742_score as e742  # ty: ignore[import-not-found]
 import e00743_common as paths
 import e00743_solar_inputs as inputs
 import numpy as np

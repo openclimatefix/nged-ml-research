@@ -39,7 +39,7 @@ from pathlib import Path
 from typing import Any
 
 import e00754_common as paths
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 IMPORTED_FROM_574: tuple[str, ...] = (
     "train",
@@ -131,12 +131,12 @@ def train_loop(  # noqa: PLR0912, PLR0915
     if len(val_idx) > c.VALIDATION_ROWS:
         pick = torch.randperm(len(val_idx), generator=generator)[: c.VALIDATION_ROWS]
         val_idx = val_idx[pick.to(device)]
-    encoder_ids = {id(q) for part in (model.weather, model.datetime) for q in part.parameters()}  # ty: ignore[unresolved-attribute]
+    encoder_ids = {id(q) for part in (model.weather, model.datetime) for q in part.parameters()}  # ty: ignore[missing-attribute]
     if frozen:
         for part in (model.weather, model.datetime):
-            for q in part.parameters():  # ty: ignore[unresolved-attribute]
+            for q in part.parameters():  # ty: ignore[missing-attribute]
                 q.requires_grad_(False)
-    fresh = list(model.mixer_ft.parameters()) if fresh_lr is not None else []  # ty: ignore[unresolved-attribute]
+    fresh = list(model.mixer_ft.parameters()) if fresh_lr is not None else []  # ty: ignore[missing-attribute]
     fresh_ids = {id(q) for q in fresh}
     normal = [
         q
@@ -160,8 +160,8 @@ def train_loop(  # noqa: PLR0912, PLR0915
     for epoch in range(max_epochs):
         model.train()
         if frozen:
-            model.weather.eval()  # ty: ignore[unresolved-attribute]
-            model.datetime.eval()  # ty: ignore[unresolved-attribute]
+            model.weather.eval()  # ty: ignore[missing-attribute]
+            model.datetime.eval()  # ty: ignore[missing-attribute]
         order = train_idx[torch.randperm(len(train_idx), device=device)]
         order = order[: int(c.ROW_FRACTION * len(order))]
         loss_sum = torch.zeros((), device=device)
@@ -179,7 +179,7 @@ def train_loop(  # noqa: PLR0912, PLR0915
             loss_sum += batch_sum.detach()
             weight_sum += w[b].sum().detach()
             if hasattr(model, "penalty"):
-                loss = loss + model.penalty()  # ty: ignore[call-non-callable]
+                loss = loss + model.penalty()  # ty: ignore[not-callable]
             if anchors is not None:
                 loss = loss + lam * sum(
                     ((q - anchors[a]) ** 2).sum()
@@ -364,7 +364,7 @@ def install(*, arm: paths.ArmName) -> None:
     Experiment 574's module parses the command line when it is imported, so it cannot be imported
     here; `e00677_k1.py` imports it, then passes it to `e00677_fold.install`, which this wraps.
     """
-    import e00677_fold as fold  # ty: ignore[unresolved-import]
+    import e00677_fold as fold  # ty: ignore[import-not-found]
 
     original = fold.install
 
@@ -414,7 +414,7 @@ def toy_data(*, rows: int = 3000) -> dict[str, torch.Tensor]:
 def selftest() -> None:  # noqa: PLR0915
     """Run every check on CPU and synthetic data; raise on any failure."""
     sys.argv = ["e00574_fit.py", "fit", "--arm", "P2"]
-    import e00574_fit as e  # ty: ignore[unresolved-import]
+    import e00574_fit as e  # ty: ignore[import-not-found]
 
     missing = [name for name in IMPORTED_FROM_574 if not hasattr(e, name)]
     assert not missing, missing

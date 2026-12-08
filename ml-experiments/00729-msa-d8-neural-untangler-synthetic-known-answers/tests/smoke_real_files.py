@@ -160,8 +160,8 @@ MAX_NO_SKY_SHARE = 0.02
 
 def clear_days(*, cal: object) -> np.ndarray:
     """Return a mask of the base days whose mean CAMS clear-sky index over sun-up half-hours is high."""
-    sun = cal.cosz > 0  # ty: ignore[unresolved-attribute]
-    csi = np.where(sun & np.isfinite(cal.csi), cal.csi, np.nan)  # ty: ignore[unresolved-attribute]
+    sun = cal.cosz > 0  # ty: ignore[missing-attribute]
+    csi = np.where(sun & np.isfinite(cal.csi), cal.csi, np.nan)  # ty: ignore[missing-attribute]
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
         mean = np.nanmean(csi, axis=1)

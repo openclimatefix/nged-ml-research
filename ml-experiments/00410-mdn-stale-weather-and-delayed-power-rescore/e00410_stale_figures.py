@@ -21,13 +21,13 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00087_fit_demand as fd  # ty: ignore[unresolved-import]
-import e00397_prep as prep  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00087_fit_demand as fd  # ty: ignore[import-not-found]
+import e00397_prep as prep  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-from e00410_stale_predict import OUT_DIR  # ty: ignore[unresolved-import]
-from e00410_stale_score import GROUPS, arm_forecast, widen  # ty: ignore[unresolved-import]
+from e00410_stale_predict import OUT_DIR  # ty: ignore[import-not-found]
+from e00410_stale_score import GROUPS, arm_forecast, widen  # ty: ignore[import-not-found]
 from plotting import ocf_theme as theme
 from studies.eval_protocol import metrics
 
@@ -79,14 +79,14 @@ def figure_losses() -> None:
         ),
         legend=alt.Legend(title=None, orient="top"),
     )
-    rules = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    rules = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         y=y,
         x=alt.X("lower:Q", title="CRPS loss against the fresh case (points of capacity)"),
         x2="upper:Q",
         color=colour,
         yOffset="model:N",
     )
-    dots = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
         y=y, x="diff:Q", color=colour, yOffset="model:N"
     )
     chart = (
@@ -161,7 +161,7 @@ def figure_by_lead(*, network: str = "pooled") -> None:
     chart = (
         alt.Chart(data.to_pandas())
         .mark_line(point=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("band:N", sort=list(LEAD_BANDS), title=None),
             y=alt.Y("loss:Q", title="CRPS loss (points of capacity)"),
             color=alt.Color(
@@ -227,7 +227,7 @@ def figure_examples(*, network: str = "pooled") -> None:
             band90 = (
                 alt.Chart(pdata)
                 .mark_area(opacity=0.12)
-                .encode(  # ty: ignore[unresolved-attribute]
+                .encode(  # ty: ignore[missing-attribute]
                     x=x,
                     y=alt.Y("q05:Q", title="Power (points of capacity)"),
                     y2="q95:Q",
@@ -237,15 +237,15 @@ def figure_examples(*, network: str = "pooled") -> None:
             band50 = (
                 alt.Chart(pdata)
                 .mark_area(opacity=0.25)
-                .encode(  # ty: ignore[unresolved-attribute]
+                .encode(  # ty: ignore[missing-attribute]
                     x=x, y="q25:Q", y2="q75:Q", color=colour
                 )
             )
-            line = alt.Chart(pdata).mark_line().encode(x=x, y="q50:Q", color=colour)  # ty: ignore[unresolved-attribute]
+            line = alt.Chart(pdata).mark_line().encode(x=x, y="q50:Q", color=colour)  # ty: ignore[missing-attribute]
             actual_line = (
                 alt.Chart(truth.to_pandas())
                 .mark_line(color="black", strokeDash=[3, 2])
-                .encode(x="valid_time:T", y="actual:Q")  # ty: ignore[unresolved-attribute]
+                .encode(x="valid_time:T", y="actual:Q")  # ty: ignore[missing-attribute]
             )
             chart = (band90 + band50 + line + actual_line).properties(
                 width=620,

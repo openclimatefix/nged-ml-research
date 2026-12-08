@@ -106,7 +106,7 @@ def line_panel(
     chart = (
         alt.Chart(data, title=title(panel_title))
         .mark_line(strokeWidth=1.5, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "time:T",
                 axis=alt.Axis(
@@ -161,7 +161,7 @@ def unit_check_figure(*, number: int) -> alt.VConcatChart:
             title=title("Every seventh half-hour, 1 September 2025 to 20 September 2026"),
         )
         .mark_circle(size=6, opacity=0.35, color=ocf.DATA_BLUE, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("indo:Q", axis=alt.Axis(title="National demand outturn (MW)")),
             y=alt.Y("agv:Q", axis=alt.Axis(title="AGV summed over the 14 groups (MW)")),
         )
@@ -170,7 +170,7 @@ def unit_check_figure(*, number: int) -> alt.VConcatChart:
     line = (
         alt.Chart(pl.DataFrame({"x": [10_000.0, 45_000.0], "y": [10_000.0, 45_000.0]}))
         .mark_line(color=ocf.BLACK_1, strokeDash=[4, 3], strokeWidth=1, aria=False)
-        .encode(x="x:Q", y="y:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q", y="y:Q")  # ty: ignore[missing-attribute]
     )
     return figure(
         panels=[week, layered(scatter, line)],
@@ -201,7 +201,7 @@ def zone_sign_figure(*, number: int) -> alt.VConcatChart:
     chart = (
         alt.Chart(data)
         .mark_bar(aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("zone:N", sort=list(ZONES), axis=alt.Axis(title="Study zone", labelAngle=0)),
             xOffset="series:N",
             y=alt.Y(
@@ -332,7 +332,7 @@ def zone_profile_panel(*, zones: pl.DataFrame, zone: str) -> alt.LayerChart:
     chart = (
         alt.Chart(profile, title=title(ZONE_LABELS.get(zone, zone)))
         .mark_line(strokeWidth=1.3, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "hour:Q",
                 scale=alt.Scale(domain=[0, 24], nice=False),
@@ -394,7 +394,7 @@ def reach_figure(*, number: int) -> alt.VConcatChart:
     chart = (
         alt.Chart(data)
         .mark_circle(size=14, opacity=0.5, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "hour:Q",
                 scale=alt.Scale(domain=[0, 24], nice=False),
@@ -442,7 +442,7 @@ def difference_panel(*, frame: pl.DataFrame, dataset: str, name: str, last: bool
     chart = (
         alt.Chart(stats, title=title(name))
         .mark_line(strokeWidth=1.8, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "hour:Q",
                 scale=alt.Scale(domain=[0, 24], nice=False),
@@ -465,7 +465,7 @@ def difference_panel(*, frame: pl.DataFrame, dataset: str, name: str, last: bool
     zero = (
         alt.Chart(pl.DataFrame({"zero": [0.0]}))
         .mark_rule(color=ocf.BLACK_1, strokeWidth=0.8, aria=False)
-        .encode(y="zero:Q")  # ty: ignore[unresolved-attribute]
+        .encode(y="zero:Q")  # ty: ignore[missing-attribute]
     )
     return layered(zero, chart)
 
@@ -578,7 +578,7 @@ def weights_figure(*, number: int) -> alt.VConcatChart:
     heat = (
         alt.Chart(fractions)
         .mark_rect(aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "gsp_group:N",
                 sort=groups,
@@ -601,7 +601,7 @@ def weights_figure(*, number: int) -> alt.VConcatChart:
     labels = (
         alt.Chart(fractions.filter(pl.col("fraction") >= 0.3))
         .mark_text(fontSize=9, color=ocf.BLACK_1, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("gsp_group:N", sort=groups),
             y=alt.Y("zone:N", sort=list(ZONES)),
             text=alt.Text("fraction:Q", format=".1f"),
@@ -641,7 +641,7 @@ def correlation_figure(*, number: int) -> alt.VConcatChart:
     heat = (
         alt.Chart(correlations)
         .mark_rect(aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("zone:N", sort=list(ZONES), axis=alt.Axis(title="Study zone", labelAngle=0)),
             y=alt.Y("gsp_group:N", sort=groups, axis=alt.Axis(title="GSP group")),
             color=alt.Color(
@@ -662,7 +662,7 @@ def correlation_figure(*, number: int) -> alt.VConcatChart:
             correlations.with_columns(label=pl.col("correlation_without_national").round(1) + 0.0)
         )
         .mark_text(fontSize=8, color=ocf.BLACK_1, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("zone:N", sort=list(ZONES)),
             y=alt.Y("gsp_group:N", sort=groups),
             text=alt.Text("label:Q", format=".1f"),

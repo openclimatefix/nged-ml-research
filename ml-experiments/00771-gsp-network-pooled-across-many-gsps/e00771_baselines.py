@@ -23,10 +23,10 @@ import argparse
 import json
 from typing import Final
 
-import e00740_baselines as b740  # ty: ignore[unresolved-import]
-import e00740_common as k740  # ty: ignore[unresolved-import]
-import e00740_score as k740score  # ty: ignore[unresolved-import]
-import e00751_score as s751  # ty: ignore[unresolved-import]
+import e00740_baselines as b740  # ty: ignore[import-not-found]
+import e00740_common as k740  # ty: ignore[import-not-found]
+import e00740_score as k740score  # ty: ignore[import-not-found]
+import e00751_score as s751  # ty: ignore[import-not-found]
 import e00771_control as mine
 import e00771_score as score
 import numpy as np

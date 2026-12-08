@@ -75,14 +75,14 @@ for _seed in ARGS.seeds:
         _link.unlink()
     _link.symlink_to(_source)
 
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00428_data as data  # ty: ignore[unresolved-import]
-import e00510_common as c510  # ty: ignore[unresolved-import]
-import e00562_columns as c562  # ty: ignore[unresolved-import]
-import e00704_arm  # noqa: F401  # ty: ignore[unresolved-import]
-import e00774_redirect  # noqa: F401  # ty: ignore[unresolved-import]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00428_data as data  # ty: ignore[import-not-found]
+import e00510_common as c510  # ty: ignore[import-not-found]
+import e00562_columns as c562  # ty: ignore[import-not-found]
+import e00704_arm  # noqa: F401  # ty: ignore[import-not-found]
+import e00774_redirect  # noqa: F401  # ty: ignore[import-not-found]
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 ORIGINS_US = np.array(
     [

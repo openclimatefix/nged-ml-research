@@ -10,8 +10,8 @@ experiment 581 is dropped so every arm covers the same five folds.
 import sys
 from pathlib import Path
 
-import e00581_summary as summary  # ty: ignore[unresolved-import]
-import e00581_tails as t  # ty: ignore[unresolved-import]
+import e00581_summary as summary  # ty: ignore[import-not-found]
+import e00581_tails as t  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 NAME = "00586-lag-encoder-sharing-and-lag-id-embedding"

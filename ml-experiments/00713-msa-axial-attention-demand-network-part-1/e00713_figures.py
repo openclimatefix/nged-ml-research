@@ -106,8 +106,8 @@ def case_frame(
     truth: np.ndarray,
 ) -> pl.DataFrame:
     """Return the quantiles (points of capacity) and the actual of one Primary and one origin."""
-    import e00422_prep as prep422  # ty: ignore[unresolved-import]
-    import e00578_common as k578  # ty: ignore[unresolved-import]
+    import e00422_prep as prep422  # ty: ignore[import-not-found]
+    import e00578_common as k578  # ty: ignore[import-not-found]
 
     sites = k578.sites()
     row = sites.filter(pl.col("label") == label)
@@ -152,16 +152,16 @@ def forecast_chart(*, data: pl.DataFrame, horizon_hours: float, title: list[str]
         sub = base.transform_filter(alt.datum.arm == arm)
         layers.append(
             alt.layer(
-                sub.mark_area(color=LIGHT[arm], opacity=0.45, aria=False).encode(  # ty: ignore[unresolved-attribute]
+                sub.mark_area(color=LIGHT[arm], opacity=0.45, aria=False).encode(  # ty: ignore[missing-attribute]
                     x=x, y=alt.Y("q05:Q", title="Power (% of capacity)"), y2="q95:Q"
                 ),
-                sub.mark_area(color=LIGHT[arm], opacity=0.9, aria=False).encode(  # ty: ignore[unresolved-attribute]
+                sub.mark_area(color=LIGHT[arm], opacity=0.9, aria=False).encode(  # ty: ignore[missing-attribute]
                     x=x, y="q25:Q", y2="q75:Q"
                 ),
-                sub.mark_line(color=COLOUR[arm], strokeWidth=1.6, clip=True, aria=False).encode(  # ty: ignore[unresolved-attribute]
+                sub.mark_line(color=COLOUR[arm], strokeWidth=1.6, clip=True, aria=False).encode(  # ty: ignore[missing-attribute]
                     x=x, y="q50:Q"
                 ),
-                sub.mark_line(color="#222222", strokeWidth=1.0, clip=True, aria=False).encode(  # ty: ignore[unresolved-attribute]
+                sub.mark_line(color="#222222", strokeWidth=1.0, clip=True, aria=False).encode(  # ty: ignore[missing-attribute]
                     x=x, y="actual:Q"
                 ),
             ).properties(
@@ -170,7 +170,7 @@ def forecast_chart(*, data: pl.DataFrame, horizon_hours: float, title: list[str]
                 )
             )
         )
-    return alt.vconcat(*layers).properties(  # ty: ignore[invalid-return-type]
+    return alt.vconcat(*layers).properties(  # ty: ignore[invalid-explicit-return]
         title=alt.TitleParams(title, anchor="start", fontSize=12, subtitleFontSize=11)
     )
 
@@ -225,8 +225,8 @@ def event_daily(*, folder: Path, truth_column: str, event: dict, ids: np.ndarray
 
 def cmd_injected(*, out_dir: Path) -> None:
     """Draw one permanent change and one temporary move: forecasts of C, M*, E, P with the onset marked."""
-    import e00578_common as k578  # ty: ignore[unresolved-import]
-    import e00709_features as features  # ty: ignore[unresolved-import]
+    import e00578_common as k578  # ty: ignore[import-not-found]
+    import e00709_features as features  # ty: ignore[import-not-found]
     import e00713_era as era
 
     star = arms.m_star(data_dir=ML_EXPERIMENTS_DATA_DIR)
@@ -268,7 +268,7 @@ def cmd_injected(*, out_dir: Path) -> None:
         end = None if event["end_day"] < 0 else event["end_day"] - event["onset_day"]
         x = alt.X("days:Q", title="Days since the injected onset (origin day)")
         lines = (
-            alt.Chart(data, width=WIDTH, height=220)  # ty: ignore[unresolved-attribute]
+            alt.Chart(data, width=WIDTH, height=220)  # ty: ignore[missing-attribute]
             .mark_line(strokeWidth=1.6, clip=True)
             .encode(
                 x=x,
@@ -287,14 +287,14 @@ def cmd_injected(*, out_dir: Path) -> None:
             )
         )
         truth = (
-            alt.Chart(truth_line, width=WIDTH, height=220)  # ty: ignore[unresolved-attribute]
+            alt.Chart(truth_line, width=WIDTH, height=220)  # ty: ignore[missing-attribute]
             .mark_line(color="#222222", strokeDash=[4, 3], clip=True)
             .encode(x=x, y="truth:Q")
         )
-        rules = [alt.Chart(pl.DataFrame({"d": [0]})).mark_rule(color=theme.TEXT).encode(x="d:Q")]  # ty: ignore[unresolved-attribute]
+        rules = [alt.Chart(pl.DataFrame({"d": [0]})).mark_rule(color=theme.TEXT).encode(x="d:Q")]  # ty: ignore[missing-attribute]
         if end is not None:
             rules.append(
-                alt.Chart(pl.DataFrame({"d": [end]}))  # ty: ignore[unresolved-attribute]
+                alt.Chart(pl.DataFrame({"d": [end]}))  # ty: ignore[missing-attribute]
                 .mark_rule(color=theme.ENSEMBLE_LINE, strokeDash=[2, 2])
                 .encode(x="d:Q")
             )
@@ -318,7 +318,7 @@ def event_runs(*, rows: pl.DataFrame, groups: dict[str, np.ndarray], per_group: 
     `rows` are the protocol rows of the Candidate. A run is a stretch of origin days on which the Primary
     has at least one half-hour inside a logged event.
     """
-    import e00578_common as k578  # ty: ignore[unresolved-import]
+    import e00578_common as k578  # ty: ignore[import-not-found]
 
     sites = k578.sites()
     label_of = dict(zip(sites["time_series_id"].to_list(), sites["label"].to_list(), strict=True))
@@ -419,7 +419,7 @@ def cmd_events(*, tag: str, out_dir: Path, per_group: int = 3) -> None:
         ).with_columns(pl.all().cast(pl.Datetime("us")))
         x = alt.X("day:T", title="Origin day (12:00 UTC)")
         lines = (
-            alt.Chart(data, width=WIDTH, height=200)  # ty: ignore[unresolved-attribute]
+            alt.Chart(data, width=WIDTH, height=200)  # ty: ignore[missing-attribute]
             .mark_line(strokeWidth=1.6, clip=True)
             .encode(
                 x=x,
@@ -436,14 +436,14 @@ def cmd_events(*, tag: str, out_dir: Path, per_group: int = 3) -> None:
             )
         )
         truth_line = (
-            alt.Chart(actual, width=WIDTH, height=200)  # ty: ignore[unresolved-attribute]
+            alt.Chart(actual, width=WIDTH, height=200)  # ty: ignore[missing-attribute]
             .mark_line(color="#222222", strokeDash=[4, 3], clip=True)
             .encode(x=x, y="actual:Q")
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         shade = (
             alt.Chart(band)
             .mark_rect(color=theme.ENSEMBLE_LINE, opacity=0.2)
-            .encode(x="a:T", x2="b:T")  # ty: ignore[unresolved-attribute]
+            .encode(x="a:T", x2="b:T")  # ty: ignore[missing-attribute]
         )
         chart = alt.layer(shade, lines, truth_line).properties(
             title=alt.TitleParams(
@@ -488,7 +488,7 @@ def contrast_cells(*, star: str, months: tuple[str, ...], seeds: tuple[int, ...]
     One fold and one arm are in memory at a time. The seed mean of each arm's quantiles is scored, as
     in `e00713_score.load_all`, and only the 24 to 240 h rows of the six and the eight are kept.
     """
-    import e00578_common as k578  # ty: ignore[unresolved-import]
+    import e00578_common as k578  # ty: ignore[import-not-found]
 
     truth = score.truth_stack()
     sites = k578.sites()
@@ -605,23 +605,23 @@ def contrast_chart(
         t = table.filter(pl.col("group") == group)
         order = sorted(t[by].unique().to_list(), key=LABEL_ORDER_KEY if by == "label" else str)
         y = alt.Y(f"{by}:N", sort=order, title=None)
-        base = alt.Chart(t, width=WIDTH, height=40 * len(order), title=GROUP_TITLE[group])  # ty: ignore[unresolved-attribute]
+        base = alt.Chart(t, width=WIDTH, height=40 * len(order), title=GROUP_TITLE[group])  # ty: ignore[missing-attribute]
         layers = [
-            base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+            base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
                 y=y,
                 x=alt.X(f"{value}_lo:Q", title=x_title),
                 x2=f"{value}_hi:Q",
                 color=colour,
                 yOffset="arm:N",
             ),
-            base.mark_point(filled=True, size=45).encode(  # ty: ignore[unresolved-attribute]
+            base.mark_point(filled=True, size=45).encode(  # ty: ignore[missing-attribute]
                 y=y, x=f"{value}:Q", color=colour, yOffset="arm:N"
             ),
         ]
         if value == "diff":
             layers.append(
-                alt.Chart(pl.DataFrame({"z": [0.0]})).mark_rule(color=theme.TEXT).encode(x="z:Q")  # ty: ignore[unresolved-attribute]
-            )  # ty: ignore[unresolved-attribute]
+                alt.Chart(pl.DataFrame({"z": [0.0]})).mark_rule(color=theme.TEXT).encode(x="z:Q")  # ty: ignore[missing-attribute]
+            )  # ty: ignore[missing-attribute]
         panels.append(alt.layer(*layers))
     return alt.vconcat(*panels).properties(
         title=alt.TitleParams(title, anchor="start", fontSize=12, subtitleFontSize=11)

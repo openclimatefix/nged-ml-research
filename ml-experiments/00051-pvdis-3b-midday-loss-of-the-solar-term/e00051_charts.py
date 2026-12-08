@@ -67,7 +67,7 @@ def _cases() -> pl.DataFrame:
 
 
 def _zero() -> alt.Chart:
-    return alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(color="#666666").encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+    return alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(color="#666666").encode(y="y:Q")  # ty: ignore[missing-attribute]
 
 
 CSI_TITLE: Final[str] = "CAMS clear-sky index (0 overcast, 1 cloudless)"
@@ -85,13 +85,13 @@ def figure_by_lead_day(*, cases: pl.DataFrame) -> alt.TopLevelMixin:
     for band in ("day+1", "day+2", "day+3"):
         part = cases.filter(pl.col("day_band") == band)
         raw = (
-            alt.Chart(part.sample(n=DOTS_PER_PANEL, seed=SAMPLE_SEED))  # ty: ignore[unresolved-attribute]
+            alt.Chart(part.sample(n=DOTS_PER_PANEL, seed=SAMPLE_SEED))  # ty: ignore[missing-attribute]
             .mark_circle(size=8, opacity=0.25, color=GREY)
             .encode(x=CSI_AXIS, y=E_AXIS)
         )
         means = part.group_by("csi_bin").agg(e=pl.col("e").mean()).sort("csi_bin")
         line = (
-            alt.Chart(means)  # ty: ignore[unresolved-attribute]
+            alt.Chart(means)  # ty: ignore[missing-attribute]
             .mark_line(point=True, color=ocf.BRAND_ORANGE)
             .encode(x=alt.X("csi_bin:Q"), y=alt.Y("e:Q"))
         )
@@ -118,7 +118,7 @@ def figure_by_hour(*, cases: pl.DataFrame) -> alt.TopLevelMixin:
         alt.layer(
             alt.Chart(means)
             .mark_line(point=True)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("csi_bin:Q", title=CSI_TITLE, scale=alt.Scale(domain=[0, 1.1])),
                 y=E_AXIS,
                 color=alt.Color(
@@ -151,7 +151,7 @@ def figure_by_series(*, cases: pl.DataFrame) -> alt.TopLevelMixin:
     return alt.layer(
         alt.Chart(means)
         .mark_line(point=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("csi_bin:Q", title=CSI_TITLE, scale=alt.Scale(domain=[0, 1.1])),
             y=E_AXIS,
             color=alt.Color(
@@ -183,19 +183,19 @@ def figure_residual_against_shift(*, cases: pl.DataFrame) -> alt.TopLevelMixin:
     raw = (
         alt.Chart(cases.sample(n=DOTS_IN_SCATTER, seed=SAMPLE_SEED))
         .mark_circle(size=8, opacity=0.25, color=GREY)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("shift:Q", title="Oracle shift (points of capacity; positive means sunnier)"),
             y=alt.Y("r:Q", title="Actual minus d1l median (points of capacity)"),
         )
     )
     diagonal = pl.DataFrame({"shift": [-20.0, 20.0], "r": [20.0, -20.0]})
     full = (
-        alt.Chart(diagonal)  # ty: ignore[unresolved-attribute]
+        alt.Chart(diagonal)  # ty: ignore[missing-attribute]
         .mark_line(color="#666666", strokeDash=[4, 3])
         .encode(x="shift:Q", y="r:Q")
     )
     points = (
-        alt.Chart(binned)  # ty: ignore[unresolved-attribute]
+        alt.Chart(binned)  # ty: ignore[missing-attribute]
         .mark_line(point=True, color=ocf.BRAND_ORANGE)
         .encode(x="shift_bin:Q", y="r:Q")
     )
@@ -243,14 +243,14 @@ def figure_repairs() -> alt.TopLevelMixin:
         ),
     )
     return alt.layer(
-        base.mark_rule().encode(x="lower:Q", x2="upper:Q"),  # ty: ignore[unresolved-attribute]
-        base.mark_point(filled=True, size=70).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule().encode(x="lower:Q", x2="upper:Q"),  # ty: ignore[missing-attribute]
+        base.mark_point(filled=True, size=70).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "difference:Q",
                 title="Mean absolute error of the median, difference (points; negative is better)",
             )
         ),
-        alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#666666").encode(x="x:Q"),  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#666666").encode(x="x:Q"),  # ty: ignore[missing-attribute]
     ).properties(
         width=PLOT_WIDTH,
         height=220,
@@ -280,7 +280,7 @@ def figure_coverage() -> alt.TopLevelMixin:
     bars = (
         alt.Chart(data)
         .mark_bar()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("band:N", title=None, axis=alt.Axis(labelAngle=0)),
             xOffset=alt.XOffset("label:N", sort=list(labels.values())),
             y=alt.Y("below_q05:Q", title="Share of actuals below the 0.05 quantile"),
@@ -294,7 +294,7 @@ def figure_coverage() -> alt.TopLevelMixin:
         )
     )
     target = (
-        alt.Chart(pl.DataFrame({"y": [0.05]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [0.05]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="#666666", strokeDash=[4, 3])
         .encode(y="y:Q")
     )

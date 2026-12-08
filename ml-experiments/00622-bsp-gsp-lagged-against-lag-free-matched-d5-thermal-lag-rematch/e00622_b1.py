@@ -11,10 +11,10 @@ Usage: python e00622_b1.py {build|check}
 import sys
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00415_prep as p415  # ty: ignore[unresolved-import]
-import e00437_features as f437  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00415_prep as p415  # ty: ignore[import-not-found]
+import e00437_features as f437  # ty: ignore[import-not-found]
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 

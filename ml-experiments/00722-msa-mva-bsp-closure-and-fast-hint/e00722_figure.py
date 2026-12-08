@@ -78,12 +78,12 @@ def build(*, audit: pl.DataFrame) -> alt.VConcatChart:
         shade = (
             alt.Chart(alt.Data(values=band.to_dicts()))
             .mark_rect(color="#EDEDED")
-            .encode(x=alt.X("low:Q", scale=alt.Scale(domain=[0, 1])), x2="high:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x=alt.X("low:Q", scale=alt.Scale(domain=[0, 1])), x2="high:Q")  # ty: ignore[missing-attribute]
         )
         dots = (
             alt.Chart(alt.Data(values=rows.to_dicts()))
             .mark_circle(size=70, opacity=0.9, aria=False)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("value:Q", title=None, axis=alt.Axis(values=[0, 0.2, 0.4, 0.6, 0.8, 1.0])),
                 y=alt.Y("lane:Q", axis=None, scale=alt.Scale(domain=[-0.5, 3.5])),
                 color=alt.Color(

@@ -166,7 +166,7 @@ def figure_heating(*, joint: PooledFit, unpooled: PooledFit) -> alt.TopLevelMixi
         site=pl.col("series").str.split(" ").list.get(0),
     )
     chart = (
-        alt.Chart(table.filter(pl.col("kind") != "per site"))  # ty: ignore[unresolved-attribute]
+        alt.Chart(table.filter(pl.col("kind") != "per site"))  # ty: ignore[missing-attribute]
         .mark_line()
         .encode(
             x=alt.X("temperature:Q", title="Steady temperature (°C)"),
@@ -214,7 +214,7 @@ def figure_capacity(*, rows: list) -> alt.TopLevelMixin:
     table = pl.DataFrame(rows)
     order = ["Real-time vintage", "N-4w fit", "G-4w fit", "N-3m fit", "G-3m fit"]
     return (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=70)
         .encode(
             x=alt.X(
@@ -311,7 +311,7 @@ def main() -> None:
     unpooled, _ = fleet_fit(cut_name="scored", strength=PoolingStrength.uniform(value=0.0))
     pulls = pull_table(joint=joint, unpooled=unpooled)
     vintage_points = {
-        site: float(built.sites[[s.site for s in built.sites].index(site)].pinned.held_points)  # ty: ignore[unresolved-attribute]
+        site: float(built.sites[[s.site for s in built.sites].index(site)].pinned.held_points)  # ty: ignore[missing-attribute]
         for site in SITES
     }
     held = short_capacity(strength=strength, ridge=tuned["g_short_ridge"])

@@ -33,11 +33,11 @@ import json
 from datetime import UTC, datetime
 from typing import Final
 
-import e00303_common as c303  # ty: ignore[unresolved-import]
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00436_build as build  # ty: ignore[unresolved-import]
-import e00436_scenarios as scen  # ty: ignore[unresolved-import]
-import e00436_score as score  # ty: ignore[unresolved-import]
+import e00303_common as c303  # ty: ignore[import-not-found]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00436_build as build  # ty: ignore[import-not-found]
+import e00436_scenarios as scen  # ty: ignore[import-not-found]
+import e00436_score as score  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from scipy.stats import norm

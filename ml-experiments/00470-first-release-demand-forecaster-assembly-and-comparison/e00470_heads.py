@@ -21,12 +21,12 @@ import time
 from pathlib import Path
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00397_fit as fit397  # ty: ignore[unresolved-import]
-import e00397_prep as prep  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00397_fit as fit397  # ty: ignore[import-not-found]
+import e00397_prep as prep  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 E425: Final[Path] = (
@@ -107,7 +107,7 @@ def forecast_heads(*, month: str, seed: int) -> pl.DataFrame:
 
 def check_against_stored(*, frame: pl.DataFrame, month: str, seed: int) -> float:
     """Return the largest |recomputed - stored| quantile difference over the shared rows."""
-    import e00404_models as models404  # ty: ignore[unresolved-import]
+    import e00404_models as models404  # ty: ignore[import-not-found]
 
     stored = pl.read_parquet(E425 / "seed_preds" / "A" / f"{month}_s{seed}.parquet")
     keys = ["time_series_id", "power_fcst_init_time", "valid_time"]

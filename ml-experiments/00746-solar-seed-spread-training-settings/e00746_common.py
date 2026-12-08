@@ -33,7 +33,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final, Literal
 
-import e00742_common as e742_paths  # ty: ignore[unresolved-import]
+import e00742_common as e742_paths  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 type RunName = Literal["constant", "cosine", "short", "low", "large"]

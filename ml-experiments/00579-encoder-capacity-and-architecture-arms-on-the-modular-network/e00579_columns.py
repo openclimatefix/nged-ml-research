@@ -17,8 +17,8 @@ index, and rows, pre-training rows, and the expected-input table index into it.
 
 from typing import Final
 
-import e00428_data as data  # ty: ignore[unresolved-import]
-import e00422_prep as prep422  # ty: ignore[unresolved-import]
+import e00428_data as data  # ty: ignore[import-not-found]
+import e00422_prep as prep422  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

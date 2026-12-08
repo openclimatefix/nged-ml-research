@@ -6,7 +6,7 @@ uv run --no-sync python ml-experiments/00508-*/e00508_report.py
 from pathlib import Path
 
 import altair as alt
-import e00508_common as common  # ty: ignore[unresolved-import]
+import e00508_common as common  # ty: ignore[import-not-found]
 import plotting.ocf_theme as ocf
 import polars as pl
 
@@ -36,11 +36,11 @@ def main() -> None:
         ),
     )
     chart1 = (
-        base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule().encode(  # ty: ignore[missing-attribute]
             x=alt.X("auc_lo:Q", scale=alt.Scale(domain=[0.3, 1.0]), title="Area under the curve"),
             x2="auc_hi:Q",
         )
-        + base.mark_point(filled=True, size=60).encode(x="auc:Q")  # ty: ignore[unresolved-attribute]
+        + base.mark_point(filled=True, size=60).encode(x="auc:Q")  # ty: ignore[missing-attribute]
     ).properties(
         width=420,
         height=220,
@@ -68,10 +68,10 @@ def main() -> None:
     )
     chart2 = (
         (
-            c2.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+            c2.mark_rule().encode(  # ty: ignore[missing-attribute]
                 y=alt.Y("lo:Q", title="Share of days with a midday dip"), y2="hi:Q"
             )
-            + c2.mark_point(filled=True, size=50).encode(y="rate:Q")  # ty: ignore[unresolved-attribute]
+            + c2.mark_point(filled=True, size=50).encode(y="rate:Q")  # ty: ignore[missing-attribute]
         )
         .properties(width=210, height=180)
         .facet(column=alt.Column("site:N", title=None))
@@ -83,8 +83,8 @@ def main() -> None:
     )
     eng = engine.unpivot(index="date", variable_name="Half-hours", value_name="share")
     chart3 = (
-        alt.Chart(eng)  # ty: ignore[unresolved-attribute]
-        .mark_bar()  # ty: ignore[unresolved-attribute]
+        alt.Chart(eng)  # ty: ignore[missing-attribute]
+        .mark_bar()  # ty: ignore[missing-attribute]
         .encode(
             x=alt.X("Half-hours:N", sort=["Dip", "Placebo", "Control"], title=None),
             y=alt.Y(
@@ -116,8 +116,8 @@ def main() -> None:
         .with_columns(label=pl.col("site") + " " + pl.col("kind").str.replace("_", " "))
     )
     chart4 = (
-        alt.Chart(shape)  # ty: ignore[unresolved-attribute]
-        .mark_bar(color="#306BFF")  # ty: ignore[unresolved-attribute]
+        alt.Chart(shape)  # ty: ignore[missing-attribute]
+        .mark_bar(color="#306BFF")  # ty: ignore[missing-attribute]
         .encode(
             y=alt.Y("label:N", title=None, sort="-x"),
             x=alt.X(

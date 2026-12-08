@@ -14,9 +14,9 @@ Gaussian mixture per future token plus the D5 offset on the component means.
 
 from typing import Final
 
-import e00397_models as base  # ty: ignore[unresolved-import]
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import e00397_models as base  # ty: ignore[import-not-found]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
 WIDTH: Final[int] = 64
 ENC_HIDDEN: Final[int] = 64

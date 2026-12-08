@@ -94,4 +94,4 @@ def contains(*, polygon: object, lat: float, lon: float) -> bool:
     Returns:
         True if the point lies inside.
     """
-    return bool(polygon.contains(Point(lon, lat)))  # ty: ignore[unresolved-attribute]
+    return bool(polygon.contains(Point(lon, lat)))  # ty: ignore[missing-attribute]

@@ -38,7 +38,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Any, Final
 
-import e00709_features as features  # ty: ignore[unresolved-import]
+import e00709_features as features  # ty: ignore[import-not-found]
 import e00712_asof as asof
 import e00712_label as label
 import e00712_prompt as prompts

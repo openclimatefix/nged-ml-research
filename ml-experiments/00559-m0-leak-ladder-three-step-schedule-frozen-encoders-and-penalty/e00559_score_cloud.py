@@ -7,7 +7,7 @@ arms hold cloud as value 0 plus a missing flag before 2025-11-21. The output is 
 
 import json
 
-import e00521_stats as s  # ty: ignore[unresolved-import]
+import e00521_stats as s  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

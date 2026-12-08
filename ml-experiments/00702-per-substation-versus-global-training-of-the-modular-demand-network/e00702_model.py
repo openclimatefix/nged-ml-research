@@ -12,12 +12,12 @@
 
 from typing import Final
 
-import e00397_models as base  # ty: ignore[unresolved-import]
-import e00559_model as m  # ty: ignore[unresolved-import]
-import e00574_model as mod  # ty: ignore[unresolved-import]
-import e00591_model as m591  # ty: ignore[unresolved-import]
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import e00397_models as base  # ty: ignore[import-not-found]
+import e00559_model as m  # ty: ignore[import-not-found]
+import e00574_model as mod  # ty: ignore[import-not-found]
+import e00591_model as m591  # ty: ignore[import-not-found]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
 N_B1: Final[int] = 14
 """Thermal-lag and solar-gain columns that the weather encoder reads beside its 7 weather means."""
@@ -65,14 +65,14 @@ class Hybrid3Mdn(m591.AuxLagMdn):
         self.datetime2 = base.mlp(
             n_in=21, hidden=m.ENCODER_HIDDEN, layers=1, n_out=NEW_ENCODER_OUT, dropout=m.DROPOUT
         )
-        old = self.mixer_ft[0].in_features  # ty: ignore[not-subscriptable,unresolved-attribute]
+        old = self.mixer_ft[0].in_features  # ty: ignore[not-subscriptable,missing-attribute]
         assert old == MIXER_IN_K1, old
         self.mixer_ft = base.mlp(
             n_in=old + 2 * NEW_ENCODER_OUT, hidden=m.MIXER_HIDDEN, layers=2,
             n_out=3 * m.COMPONENTS, dropout=m.DROPOUT,
         )  # fmt: skip
         base.init_head(head=self.mixer_ft, components=m.COMPONENTS)
-        assert self.mixer_ft[0].in_features == MIXER_IN_HYBRID3  # ty: ignore[not-subscriptable,unresolved-attribute]
+        assert self.mixer_ft[0].in_features == MIXER_IN_HYBRID3  # ty: ignore[not-subscriptable,missing-attribute]
 
     def reset_new_encoders(self, *, seed: int) -> None:
         """Redraw the two new encoders from `seed`, leaving the global random state as it was."""
@@ -127,6 +127,6 @@ def load_pretrained_into_hybrid3(
     ), missing
     assert not missing.unexpected_keys, missing
     with torch.no_grad():
-        model.knots_old.copy_(knots[:, :-1])  # ty: ignore[call-non-callable]
+        model.knots_old.copy_(knots[:, :-1])  # ty: ignore[not-callable]
         model.knot_new.copy_(knots[:, -1])
     model.reset_new_encoders(seed=seed)

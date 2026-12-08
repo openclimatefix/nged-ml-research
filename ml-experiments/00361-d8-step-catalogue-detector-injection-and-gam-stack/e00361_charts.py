@@ -55,13 +55,13 @@ def figure_1(*, injection: dict) -> None:
     frame = pl.DataFrame(rows)
     base = alt.Chart(frame).encode(y=alt.Y("size:N", title="Injected size"), color=alt.Color("overlap:N", title="Components running", scale=alt.Scale(range=[ocf.BRAND_ORANGE, ocf.DATA_BLUE, ocf.DATA_GREEN])), yOffset="overlap:N")  # fmt: skip
     rule = (
-        alt.Chart(pl.DataFrame({"x": [0.8]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.8]}))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 3], color="#333333")
         .encode(x="x:Q")
     )
     chart = (
         rule
-        + base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+        + base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "low:Q",
                 title="Share of injected spells recovered",
@@ -69,7 +69,7 @@ def figure_1(*, injection: dict) -> None:
             ),
             x2="high:Q",
         )
-        + base.mark_point(filled=True, size=45).encode(x="share:Q")  # ty: ignore[unresolved-attribute]
+        + base.mark_point(filled=True, size=45).encode(x="share:Q")  # ty: ignore[missing-attribute]
     ).properties(
         width=WIDTH,
         height=200,
@@ -95,14 +95,14 @@ def figure_2(*, scores: dict) -> None:
     frame = pl.DataFrame(rows)
     order = frame["label"].to_list()
     base = alt.Chart(frame).encode(y=alt.Y("label:N", sort=order, title=None, axis=alt.Axis(labelLimit=400)), color=alt.Color("group:N", scale=alt.Scale(domain=["Planned", "Other band rules"], range=[ocf.BRAND_ORANGE, ocf.DATA_BLUE]), legend=alt.Legend(title=None, orient="top")))  # fmt: skip
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#333333").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#333333").encode(x="x:Q")  # ty: ignore[missing-attribute]
     chart = (
         zero
-        + base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+        + base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
             x=alt.X("low:Q", title="Quantile score difference (points; below zero is better)"),
             x2="high:Q",
         )
-        + base.mark_point(filled=True, size=45).encode(x="estimate:Q")  # ty: ignore[unresolved-attribute]
+        + base.mark_point(filled=True, size=45).encode(x="estimate:Q")  # ty: ignore[missing-attribute]
     ).properties(
         width=WIDTH,
         height=160,
@@ -117,7 +117,7 @@ def figure_2(*, scores: dict) -> None:
 def figure_3(*, catalogue: dict) -> None:
     """Months of the history by how many falls the rule found in them; no dates."""
     counts = pl.DataFrame(catalogue["per_month"]).group_by("len").agg(months=pl.len()).sort("len")
-    chart = alt.Chart(counts).mark_bar(color=ocf.BRAND_ORANGE, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    chart = alt.Chart(counts).mark_bar(color=ocf.BRAND_ORANGE, aria=False).encode(  # ty: ignore[missing-attribute]
         x=alt.X("len:O", title="Detected falls of at least 6 hours in the month", axis=alt.Axis(labelAngle=0)),
         y=alt.Y("months:Q", title="Number of months"),
     ).properties(width=WIDTH, height=180, title=_title("The rule finds 1 to 10 falls a month at D8, and 193 in all", "Months pooled by number of falls; threshold on the 6-hour median of the residual; against 171 rises of the same size"))  # fmt: skip

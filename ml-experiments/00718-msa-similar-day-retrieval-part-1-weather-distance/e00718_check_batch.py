@@ -9,15 +9,15 @@ random weather, and a small ensemble table. Usage: e00718_check_batch.py
 import sys
 from dataclasses import replace
 
-import e00713_batch as bt  # ty: ignore[unresolved-import]
-import e00713_layout as lay713  # ty: ignore[unresolved-import]
+import e00713_batch as bt  # ty: ignore[import-not-found]
+import e00713_layout as lay713  # ty: ignore[import-not-found]
 import e00718_batch as fb
 import e00718_layout as lay
 import e00718_model as f9
 import e00718_retrieval as ret
 import e00718_tables as tab
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 torch.set_num_threads(1)
 N_GRID_DAYS = 600

@@ -27,11 +27,11 @@ import json
 import multiprocessing as mp
 from datetime import timedelta
 
-import e00202_arms as arms202  # ty: ignore[unresolved-import]
-import e00202_common as c202  # ty: ignore[unresolved-import]
-import e00202_replay as replay202  # ty: ignore[unresolved-import]
-import e00319_arms as a319  # ty: ignore[unresolved-import]
-import e00320_arms as a320  # ty: ignore[unresolved-import]
+import e00202_arms as arms202  # ty: ignore[import-not-found]
+import e00202_common as c202  # ty: ignore[import-not-found]
+import e00202_replay as replay202  # ty: ignore[import-not-found]
+import e00319_arms as a319  # ty: ignore[import-not-found]
+import e00320_arms as a320  # ty: ignore[import-not-found]
 import e00325_common as common
 import numpy as np
 import polars as pl

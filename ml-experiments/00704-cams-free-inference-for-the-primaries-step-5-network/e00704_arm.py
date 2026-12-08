@@ -23,10 +23,10 @@ import os
 from pathlib import Path
 from typing import Final
 
-import e00437_features as f437  # ty: ignore[unresolved-import]
+import e00437_features as f437  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-from e00704_common import previous_day_columns  # ty: ignore[unresolved-import]
+from e00704_common import previous_day_columns  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 ARM: Final = os.environ.get("E00704_ARM", "")
@@ -120,13 +120,13 @@ def point_at_arm_tables() -> None:
 
 def wrap_fold(*, module_name: str) -> None:
     fold = importlib.import_module(module_name)
-    original = fold.redirect_to_extended_inputs  # ty: ignore[unresolved-attribute]
+    original = fold.redirect_to_extended_inputs  # ty: ignore[missing-attribute]
 
     def redirect_to_extended_inputs(e) -> None:
         original(e)
         point_at_arm_tables()
 
-    fold.redirect_to_extended_inputs = redirect_to_extended_inputs  # ty: ignore[unresolved-attribute]
+    fold.redirect_to_extended_inputs = redirect_to_extended_inputs  # ty: ignore[missing-attribute]
 
 
 _orig_table_path = f437.table_path

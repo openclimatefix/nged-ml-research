@@ -64,10 +64,10 @@ import argparse
 from concurrent.futures import ProcessPoolExecutor
 from typing import Final
 
-import e00706_common as c  # ty: ignore[unresolved-import]
-import e00706_s2_data as d  # ty: ignore[unresolved-import]
-import e00706_s2_fit as fit  # ty: ignore[unresolved-import]
-import e00706_score as score  # ty: ignore[unresolved-import]
+import e00706_common as c  # ty: ignore[import-not-found]
+import e00706_s2_data as d  # ty: ignore[import-not-found]
+import e00706_s2_fit as fit  # ty: ignore[import-not-found]
+import e00706_score as score  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from scipy import stats

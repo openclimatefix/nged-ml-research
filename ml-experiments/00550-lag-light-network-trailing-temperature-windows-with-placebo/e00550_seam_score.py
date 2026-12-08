@@ -7,8 +7,8 @@ columns does not depend on how the window is filled where it crosses the forecas
 Output: `scores/seam_contrasts.csv` in this experiment's private data folder.
 """
 
-import e00521_stats as s  # ty: ignore[unresolved-import]
-import e00550_score as sc  # ty: ignore[unresolved-import]
+import e00521_stats as s  # ty: ignore[import-not-found]
+import e00550_score as sc  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

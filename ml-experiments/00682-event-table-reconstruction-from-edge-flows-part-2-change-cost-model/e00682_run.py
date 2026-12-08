@@ -31,16 +31,16 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
-import e00660_generator as gen  # ty: ignore[unresolved-import]
+import e00660_generator as gen  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from e00653_common import GRID_LENGTH, GRID_START, SCORED_FROM, idx_of
 from e00653_core import Frozen, decode_world, freeze, match
 from e00653_segment import Event, Params
 from e00653_slow import to_half_hours
-from e00660_ev34_detector import Rig, truths  # ty: ignore[unresolved-import]
-from e00665_score import with_cells  # ty: ignore[unresolved-import]
-from e00670_run import (  # ty: ignore[unresolved-import]
+from e00660_ev34_detector import Rig, truths  # ty: ignore[import-not-found]
+from e00665_score import with_cells  # ty: ignore[import-not-found]
+from e00670_run import (  # ty: ignore[import-not-found]
     CELLS,
     CONFIGS,
     N_REWIRE_REAL,

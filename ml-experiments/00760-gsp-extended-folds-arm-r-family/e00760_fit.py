@@ -55,9 +55,9 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any, Final
 
-import e00740_common as k740  # ty: ignore[unresolved-import]
-import e00740_fit as f740  # ty: ignore[unresolved-import]
-import e00751_common as k751  # ty: ignore[unresolved-import]
+import e00740_common as k740  # ty: ignore[import-not-found]
+import e00740_fit as f740  # ty: ignore[import-not-found]
+import e00751_common as k751  # ty: ignore[import-not-found]
 import e00760_common as mine
 import numpy as np
 
@@ -308,7 +308,7 @@ def patch_e669_common(*, args: argparse.Namespace) -> None:
     asserts at import that its months lie in `e00669_common.MONTHS`, `e00669_testrows` asserts the
     origin count, and `origin_days` lists the origins.
     """
-    import e00669_common as k  # ty: ignore[unresolved-import]
+    import e00669_common as k  # ty: ignore[import-not-found]
 
     k.MONTHS = mine.ALL_FIT_MONTHS  # ty: ignore[invalid-assignment]
     k.FIRST_ORIGIN_DAY = mine.FIRST_ORIGIN_DAY  # ty: ignore[invalid-assignment]
@@ -330,9 +330,9 @@ def load_rg_closure(*, args: argparse.Namespace) -> ModuleType:
     """
     import types
 
-    import e00087_common as common  # ty: ignore[unresolved-import]
-    import e00611_pool as pool  # ty: ignore[unresolved-import]
-    import e00669_common as k  # ty: ignore[unresolved-import]
+    import e00087_common as common  # ty: ignore[import-not-found]
+    import e00611_pool as pool  # ty: ignore[import-not-found]
+    import e00669_common as k  # ty: ignore[import-not-found]
     import polars as pl
 
     sites = mine.RG_GROUPS[args.group]
@@ -472,13 +472,13 @@ def check_w560(*, e: Any) -> None:
 
 def check_isolation(*, f669: Any, args: argparse.Namespace) -> None:
     """Assert every isolation rule; raise `IsolationError` on the first broken one."""
-    import e00087_common as common  # ty: ignore[unresolved-import]
-    import e00418_prep as prep418  # ty: ignore[unresolved-import]
-    import e00611_pool as pool  # ty: ignore[unresolved-import]
-    import e00633_common as k633  # ty: ignore[unresolved-import]
-    import e00669_common as k  # ty: ignore[unresolved-import]
-    import e00669_fold as fold  # ty: ignore[unresolved-import]
-    import e00669_testrows  # ty: ignore[unresolved-import]  # noqa: F401 - for the attribute check
+    import e00087_common as common  # ty: ignore[import-not-found]
+    import e00418_prep as prep418  # ty: ignore[import-not-found]
+    import e00611_pool as pool  # ty: ignore[import-not-found]
+    import e00633_common as k633  # ty: ignore[import-not-found]
+    import e00669_common as k  # ty: ignore[import-not-found]
+    import e00669_fold as fold  # ty: ignore[import-not-found]
+    import e00669_testrows  # ty: ignore[import-not-found]  # noqa: F401 - for the attribute check
 
     wanted = {**k740.IMPORTED_ATTRIBUTES, **mine.FROM_CLOSURE}
     missing = mine.missing_attributes(
@@ -876,7 +876,7 @@ def write_fit_log(*, e: Any, stage: str, month: str, seed: int, body: dict[str, 
 
 def step2_long(*, e: Any, args: argparse.Namespace) -> None:
     """Run experiment 740's step 2 of arm RL on the long window, then log each fit's records."""
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     for month in args.months:
         todo = [s for s in args.seeds if not e.step2_file(month=month, seed=s).exists()]
@@ -948,7 +948,7 @@ def readout(
         rows of the development folds only).
     """
     import polars as pl
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     e = f669.e
     clean = e.c.clean_stack()
@@ -1107,7 +1107,7 @@ def hidden_diagnostics(
     stage (a stage whose files are missing reads None). The B1 scales of the two runs must be
     equal: the hidden run hides power from the cut-off on, which stage 1 does not read.
     """
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     stages = {
         "pretrain": (Path(e.pretrained_dir()), hidden_work / f"pretrained_{k740.TAG}"),
@@ -1188,7 +1188,7 @@ GPU_MEMORY_CAP_GIB: Final[float] = 12.0
 
 def cap_gpu_memory(*, device: str) -> None:
     """Cap this process's GPU memory at `GPU_MEMORY_CAP_GIB` (a no-op without a GPU)."""
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     if not device.startswith("cuda") or not torch.cuda.is_available():
         return
@@ -1211,7 +1211,7 @@ def run(*, args: argparse.Namespace) -> None:  # noqa: PLR0912, PLR0915 - one br
         return
     require_inputs(args=args)
     cap_gpu_memory(device=args.device)
-    import e00633_common as k633  # ty: ignore[unresolved-import]
+    import e00633_common as k633  # ty: ignore[import-not-found]
 
     k633.GRID_END = mine.GRID_END  # ty: ignore[invalid-assignment]  # before install_arm's redirect
     k740.observed_path = lambda *, arm: mine.INPUTS / "observed.parquet"

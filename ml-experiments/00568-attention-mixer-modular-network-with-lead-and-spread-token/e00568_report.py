@@ -116,7 +116,7 @@ def fig_bands() -> None:
             arm=pl.col("arm").replace(LABELS)
         )
         panels.append(
-            alt.Chart(d.to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(d.to_pandas())  # ty: ignore[missing-attribute]
             .mark_line(point=True)
             .encode(
                 x=alt.X("band:N", sort=list(BANDS), title="Lead band"),
@@ -151,7 +151,7 @@ def fig_leak() -> None:
     d = a.join(leak.select("arm", "leak"), on="arm").with_columns(
         group=pl.col("set").replace(SETS), label=pl.col("arm").replace(LABELS)
     )
-    base = alt.Chart(d.to_pandas()).encode(  # ty: ignore[unresolved-attribute]
+    base = alt.Chart(d.to_pandas()).encode(  # ty: ignore[missing-attribute]
         x=alt.X("leak:Q", title="Injected-shift leak (points of capacity, one fit at day 14)"),
         y=alt.Y(
             "crps:Q", title="CRPS at 24-120 h (points of capacity)", scale=alt.Scale(zero=False)
@@ -162,7 +162,7 @@ def fig_leak() -> None:
             title="Arm",
         ),
     )
-    (base.mark_point(filled=True, size=90) + base.mark_text(dx=8, dy=-6, fontSize=10).encode(text="arm:N")).properties(  # ty: ignore[unresolved-attribute]
+    (base.mark_point(filled=True, size=90) + base.mark_text(dx=8, dy=-6, fontSize=10).encode(text="arm:N")).properties(  # ty: ignore[missing-attribute]
         width=300, height=220
     ).facet(column=alt.Column("group:N", title=None), data=d.to_pandas()).resolve_scale(y="independent").save(DOCS / "figure_2_crps_against_leak.svg")  # fmt: skip
 
@@ -171,7 +171,7 @@ def fig_attention() -> None:
     """Figure 3: attention weight from the query token to each token of T1, by lead band."""
     t = attention_table().filter(pl.col("arm") == "T1")
     order = ["0-6 h", "6-24 h", "24-48 h", "48-72 h", "72-120 h", "120-240 h", "240-336 h"]
-    alt.Chart(t.to_pandas()).mark_line(point=True).encode(  # ty: ignore[unresolved-attribute]
+    alt.Chart(t.to_pandas()).mark_line(point=True).encode(  # ty: ignore[missing-attribute]
         x=alt.X("band:N", sort=order, title="Lead band"),
         y=alt.Y("weight:Q", title="Mean attention weight", scale=alt.Scale(zero=False)),
         color=alt.Color("token:N", scale=alt.Scale(domain=["weather", "datetime", "primary", "spread"], range=[theme.BRAND_ORANGE, theme.DATA_BLUE, theme.DATA_GREEN, "#808080"]), title="Token"),

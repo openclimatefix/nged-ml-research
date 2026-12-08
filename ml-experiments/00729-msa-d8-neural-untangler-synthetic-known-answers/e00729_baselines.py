@@ -233,8 +233,8 @@ def m2_p_any(*, reading_points: np.ndarray) -> np.ndarray:
     Returns:
         P(an engine unit runs) for each half-hour, from `grid_track` with the causal spread.
     """
-    import e00694_common as c694  # ty: ignore[unresolved-import]
-    import e00694_trackers as t694  # ty: ignore[unresolved-import]
+    import e00694_common as c694  # ty: ignore[import-not-found]
+    import e00694_trackers as t694  # ty: ignore[import-not-found]
 
     y = reading_points / core.POINTS * core.CAPACITY_MVA
     spread = fill_short_series_spread(y=y, spread=causal_spread_safe(y=y))

@@ -15,8 +15,8 @@ Usage (with `E00704_ARM` set for `proxy-mean`):
 
 import sys
 
-import e00437_features as f437  # ty: ignore[unresolved-import]
-import e00562_columns as c562  # ty: ignore[unresolved-import]
+import e00437_features as f437  # ty: ignore[import-not-found]
+import e00562_columns as c562  # ty: ignore[import-not-found]
 import numpy as np
 
 CAMS_COLUMNS = ("cams_prev_day_mean", "cams_prev_day_csi")
@@ -45,7 +45,7 @@ def stats(*, arm: str, path: str, reference: str | None) -> None:
 
 
 def proxy_mean() -> None:
-    import e00704_arm as arm  # ty: ignore[unresolved-import]
+    import e00704_arm as arm  # ty: ignore[import-not-found]
 
     assert arm.ARM == "proxy", "set E00704_ARM=proxy"
     original = arm._orig_pretrain_extras

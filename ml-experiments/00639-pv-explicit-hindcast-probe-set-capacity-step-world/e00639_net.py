@@ -10,12 +10,12 @@ the current offset. `forecast` returns net quantiles in points of capacity, with
 subtracted from every quantile.
 """
 
-import e00397_models as base  # ty: ignore[unresolved-import]
-import e00510_common as c  # ty: ignore[unresolved-import]
-import e00554_model as m  # ty: ignore[unresolved-import]
+import e00397_models as base  # ty: ignore[import-not-found]
+import e00510_common as c  # ty: ignore[import-not-found]
+import e00554_model as m  # ty: ignore[import-not-found]
 import e00639_common as k
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 N_PRIMARIES = 16
 

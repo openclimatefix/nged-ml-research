@@ -75,7 +75,7 @@ def primaries_figure(*, number: int) -> alt.VConcatChart:
     base = (
         alt.Chart(long)
         .mark_line(color=ocf.DATA_BLUE, strokeWidth=1.0, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("start:T", axis=alt.Axis(format="%a", tickCount=7), title=None),
             y=alt.Y("mw:Q", title="MW", scale=alt.Scale(zero=False)),
         )
@@ -139,7 +139,7 @@ def profile_figure(*, number: int) -> alt.VConcatChart:
         rules = (
             alt.Chart(edges)
             .mark_rule(color=ocf.GREY_3, strokeDash=[2, 2], aria=False)
-            .encode(x="hour:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x="hour:Q")  # ty: ignore[missing-attribute]
         )
         cells = []
         for label in PRIMARIES:
@@ -149,13 +149,13 @@ def profile_figure(*, number: int) -> alt.VConcatChart:
                 line = (
                     alt.Chart(part)
                     .mark_line(strokeWidth=1.2, color=ocf.BRAND_ORANGE, aria=False)
-                    .encode(**encoding)  # ty: ignore[unresolved-attribute]
+                    .encode(**encoding)  # ty: ignore[missing-attribute]
                 )
             else:
                 line = (
                     alt.Chart(part)
                     .mark_line(strokeWidth=1.2, aria=False)
-                    .encode(  # ty: ignore[unresolved-attribute]
+                    .encode(  # ty: ignore[missing-attribute]
                         **encoding,
                         color=alt.Color(
                             f"{colour}:N",
@@ -221,7 +221,7 @@ def prices_figure(*, number: int) -> alt.VConcatChart:
     chart = (
         alt.Chart(week)
         .mark_line(strokeWidth=1.4, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("start:T", axis=alt.Axis(format="%a %d %b", tickCount=7), title=None),
             y=alt.Y("gbp_per_mwh:Q", title="£ per MWh"),
             color=alt.Color(
@@ -277,7 +277,7 @@ def battery_a_figure(*, number: int) -> alt.VConcatChart:
         panels.append(
             alt.Chart(week.select("day", name))
             .mark_line(strokeWidth=1.4, color=colour, aria=False)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X(
                     "day:Q",
                     scale=alt.Scale(domain=[1, 8]),
@@ -334,7 +334,7 @@ def visibility_figure(*, number: int) -> alt.VConcatChart:
         panels.append(
             alt.Chart(week)
             .mark_line(strokeWidth=1.2, aria=False)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("start:T", axis=alt.Axis(format="%a", tickCount=7), title=None),
                 y=alt.Y("mw:Q", title="MW", scale=alt.Scale(zero=False)),
                 color=alt.Color(

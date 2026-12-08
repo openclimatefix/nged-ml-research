@@ -291,7 +291,7 @@ def _line_panel(*, data: pl.DataFrame, arms: Sequence[str], title: str, last: bo
     return (
         alt.Chart(data, title=alt.TitleParams(title, anchor="start", fontSize=12))
         .mark_line(aria=False, clip=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "days:Q",
                 axis=_x_axis(title=X_TITLE if last else None),
@@ -487,7 +487,7 @@ def band_figure(*, context: Context) -> tuple[FigureText, alt.VConcatChart]:
         shade = (
             alt.Chart(bands)
             .mark_area(aria=False, opacity=0.4, clip=True)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X(
                     "days:Q",
                     scale=alt.Scale(domain=[0, SHOWN_DAYS], nice=False),
@@ -506,7 +506,7 @@ def band_figure(*, context: Context) -> tuple[FigureText, alt.VConcatChart]:
         line = (
             alt.Chart(actual)
             .mark_line(aria=False, clip=True, strokeWidth=2.2)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x="days:Q",
                 y="percent:Q",
                 color=alt.Color("line:N", scale=_colour_scale(entries=entries), legend=None),
@@ -580,7 +580,7 @@ def lead_day_figure(*, context: Context) -> tuple[FigureText, alt.VConcatChart]:
                 title=alt.TitleParams(panel_titles[-1], anchor="start", fontSize=12),
             )
             .mark_line(aria=False, point=True, strokeWidth=1.8)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X(
                     "day:Q",
                     scale=alt.Scale(domain=[0.5, 11.5], nice=False),

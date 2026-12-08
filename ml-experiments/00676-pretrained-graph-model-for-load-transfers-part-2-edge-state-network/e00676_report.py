@@ -18,8 +18,8 @@ import numpy as np
 import polars as pl
 from e00653_common import DAY, GRID_LENGTH, SCORED_FROM
 from e00676_worlds import ROOT
-from e00678_report import CELLS, family_of, share, tables  # ty: ignore[unresolved-import]
-from e00678_run import OUT as OUT678  # ty: ignore[unresolved-import]
+from e00678_report import CELLS, family_of, share, tables  # ty: ignore[import-not-found]
+from e00678_run import OUT as OUT678  # ty: ignore[import-not-found]
 
 REFS: Final = ("E1-J", "F-hyb", "R-hyb")
 N_BOOT: Final[int] = 2000

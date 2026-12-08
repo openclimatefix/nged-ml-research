@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00404_fit as fit  # ty: ignore[unresolved-import]
+import e00404_fit as fit  # ty: ignore[import-not-found]
 import polars as pl
 from plotting import ocf_theme as theme
 
@@ -92,14 +92,14 @@ def figure_contrast(*, group: str, group_name: str, number: int, file_stem: str)
         legend=alt.Legend(title=None, orient="top"),
     )
     base = alt.Chart()
-    rules = base.mark_rule(strokeWidth=2, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    rules = base.mark_rule(strokeWidth=2, aria=False).encode(  # ty: ignore[missing-attribute]
         y=y, x=alt.X("low:Q", title="Score minus B-mix (points of capacity)"), x2="high:Q",
         color=colour,
     )  # fmt: skip
-    dots = base.mark_point(filled=True, size=60, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=60, aria=False).encode(  # ty: ignore[missing-attribute]
         y=y, x="minus_ref:Q", color=colour
     )
-    zero = base.mark_rule(color=theme.GREY_2, strokeDash=[4, 3]).encode(x=alt.datum(0))  # ty: ignore[unresolved-attribute]
+    zero = base.mark_rule(color=theme.GREY_2, strokeDash=[4, 3]).encode(x=alt.datum(0))  # ty: ignore[missing-attribute]
     chart = (
         alt.layer(zero, rules, dots, data=data.to_pandas())
         .properties(width=WIDTH - 250, height=190)
@@ -143,7 +143,7 @@ def figure_cells() -> None:
     )
     labels = [ARM_LABELS[a] for a in ARM_ORDER if a in {"B0", "B1", "B3", "B6", "B4c"}]
     chart = (
-        alt.Chart(data.to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(data.to_pandas())  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=60, aria=False)
         .encode(
             y=alt.Y("label:N", sort=labels, title=None),
@@ -172,7 +172,7 @@ def figure_cells() -> None:
         )
     )
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas())  # ty: ignore[missing-attribute]
         .mark_rule(color=theme.GREY_2, strokeDash=[4, 3])
         .encode(x="x:Q")
     )
@@ -196,7 +196,7 @@ def figure_absolute() -> None:
     )
     labels = [ARM_LABELS[a] for a in ARM_ORDER]
     chart = (
-        alt.Chart(long.to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(long.to_pandas())  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=70, aria=False)
         .encode(
             y=alt.Y("label:N", sort=labels, title=None),

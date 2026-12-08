@@ -13,13 +13,13 @@ import json
 from pathlib import Path
 from typing import Final
 
-import e00554_model as m  # ty: ignore[unresolved-import]
-import e00621_common as k621  # ty: ignore[unresolved-import]
-import e00662_common as k  # ty: ignore[unresolved-import]
-import e00662_probe as pr  # ty: ignore[unresolved-import]
-import e00671_part2 as p2  # ty: ignore[unresolved-import]
+import e00554_model as m  # ty: ignore[import-not-found]
+import e00621_common as k621  # ty: ignore[import-not-found]
+import e00662_common as k  # ty: ignore[import-not-found]
+import e00662_probe as pr  # ty: ignore[import-not-found]
+import e00671_part2 as p2  # ty: ignore[import-not-found]
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 WORK: Final[Path] = (

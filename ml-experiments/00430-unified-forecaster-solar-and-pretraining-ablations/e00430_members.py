@@ -15,8 +15,8 @@ import os
 import warnings
 from datetime import timedelta
 
-import e00310_common as c310  # ty: ignore[unresolved-import]
-import e00310_members as m310  # ty: ignore[unresolved-import]
+import e00310_common as c310  # ty: ignore[import-not-found]
+import e00310_members as m310  # ty: ignore[import-not-found]
 import e00430_common as common
 import numpy as np
 import polars as pl

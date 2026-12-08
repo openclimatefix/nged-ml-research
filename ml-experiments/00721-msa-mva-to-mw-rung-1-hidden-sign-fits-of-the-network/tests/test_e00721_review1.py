@@ -70,7 +70,7 @@ def test_a_target_that_equals_the_other_source_fails_the_shape_guard() -> None:
 
 
 def test_the_first_121248_stamps_of_the_two_grids_agree() -> None:
-    from e00422_prep import GRID_START_US, STEP_US  # ty: ignore[unresolved-import]
+    from e00422_prep import GRID_START_US, STEP_US  # ty: ignore[import-not-found]
 
     assert real.N_GRID_87 == 121_248
     stamp = GRID_START_US + np.arange(real.N_GRID_87 + 10) * STEP_US
@@ -84,8 +84,8 @@ def test_the_first_121248_stamps_of_the_two_grids_agree() -> None:
 
 
 def test_sky_names_match_experiment_87s_and_632s_real_column_names() -> None:
-    import e00087_common as c87  # ty: ignore[unresolved-import]
-    import e00632_data as d632  # ty: ignore[unresolved-import]
+    import e00087_common as c87  # ty: ignore[import-not-found]
+    import e00632_data as d632  # ty: ignore[import-not-found]
 
     assert arms.B1_NAMES[:12] == tuple(d632.B1_GRID_NAMES)
     assert c87.DERIVED[:2] == ("solar_zenith", "solar_azimuth")

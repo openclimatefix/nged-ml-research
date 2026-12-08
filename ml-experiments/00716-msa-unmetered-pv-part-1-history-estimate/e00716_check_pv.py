@@ -187,7 +187,7 @@ def kf5_capacity() -> list[str]:
 
     The check also reproduces experiment 673's `probe` column.
     """
-    import e00673_deliverable as dl  # ty: ignore[unresolved-import]
+    import e00673_deliverable as dl  # ty: ignore[import-not-found]
 
     assert pv.latest_cutoff(stored=pv.FOLD_CUTOFFS_649, fold="2025-11") == ("2025-10", False)
     assert pv.latest_cutoff(stored=pv.FOLD_CUTOFFS_649, fold="2026-02") == ("2025-10", False)
@@ -439,8 +439,8 @@ def kf14_real() -> list[str]:
 
     The check uses the sun's geometry of the dense table at the same stamps.
     """
-    import e00397_prep as prep397  # ty: ignore[unresolved-import]
-    import e00707_prep as prep707  # ty: ignore[unresolved-import]
+    import e00397_prep as prep397  # ty: ignore[import-not-found]
+    import e00707_prep as prep707  # ty: ignore[import-not-found]
     import e00716_world_rung as wr
     import polars as pl
 
@@ -495,8 +495,8 @@ def kf6_statements() -> list[str]:
     """
     from datetime import UTC, datetime
 
-    import e00713_layout as lay  # ty: ignore[unresolved-import]
-    import e00713_weather_lookahead as la  # ty: ignore[unresolved-import]
+    import e00713_layout as lay  # ty: ignore[import-not-found]
+    import e00713_weather_lookahead as la  # ty: ignore[import-not-found]
 
     contract = datetime(2026, 3, 10, 12, tzinfo=UTC)
     out = [*la.statement(contract=contract, primary="D5"), ""]
@@ -542,8 +542,8 @@ def kf4_real(*, month: str = "2025-11") -> list[str]:
 
     The half also checks the dense geometry columns against the Candidate's rows.
     """
-    import e00634_common as c634  # ty: ignore[unresolved-import]
-    import e00713_inputs as inp  # ty: ignore[unresolved-import]
+    import e00634_common as c634  # ty: ignore[import-not-found]
+    import e00713_inputs as inp  # ty: ignore[import-not-found]
     import e00716_arms as arms
 
     arms.install_own_cache()
@@ -571,17 +571,17 @@ def kf4_real(*, month: str = "2025-11") -> list[str]:
         worst = max(worst, float(np.abs(u[pos] - ref).max()))
     assert worst <= 1e-6, f"the dense u differs from e00634_common.unit_curve by {worst}"
     mr, _ = pipe_rows(pipe=pipe)
-    std = mr.base.standardiser  # ty: ignore[unresolved-attribute]
+    std = mr.base.standardiser  # ty: ignore[missing-attribute]
     return [
         f"KF4 real: the dense u equals e00634_common.unit_curve to {worst:.2e} at every 7th stamp of every Primary, given the same shortwave, temperature and geometry",
-        pv.check_dense_columns(raw=raw, x_rows=mr.x, grid_index=mr.target_idx, primary=mr.primary),  # ty: ignore[unresolved-attribute]
+        pv.check_dense_columns(raw=raw, x_rows=mr.x, grid_index=mr.target_idx, primary=mr.primary),  # ty: ignore[missing-attribute]
         pv.check_dense_weather(
             raw=raw,
-            x_rows=mr.x,  # ty: ignore[unresolved-attribute]
-            mean=std.mean,  # ty: ignore[unresolved-attribute]
-            std=std.std,  # ty: ignore[unresolved-attribute]
-            grid_index=mr.target_idx,  # ty: ignore[unresolved-attribute]
-            primary=mr.primary,  # ty: ignore[unresolved-attribute]
+            x_rows=mr.x,  # ty: ignore[missing-attribute]
+            mean=std.mean,  # ty: ignore[missing-attribute]
+            std=std.std,  # ty: ignore[missing-attribute]
+            grid_index=mr.target_idx,  # ty: ignore[missing-attribute]
+            primary=mr.primary,  # ty: ignore[missing-attribute]
         ),
         "KF4 real cannot show that the dense shortwave and temperature values are right: both sides of the u comparison read the dense table, and the independent rows hold forecasts, so only the geometry columns are compared for equality and the weather columns for correlation",
     ]
@@ -589,7 +589,7 @@ def kf4_real(*, month: str = "2025-11") -> list[str]:
 
 def pipe_rows(*, pipe: object) -> tuple[object, object]:
     """Return the Candidate rows of the fold (`mr`, `test`) from 713's adapter."""
-    import e00713_inputs as inp  # ty: ignore[unresolved-import]
+    import e00713_inputs as inp  # ty: ignore[import-not-found]
 
     data = inp.build_fold_data(pipe=pipe, device="cpu", keep_rows=True)  # ty: ignore[invalid-argument-type]
     return data.rows

@@ -22,7 +22,7 @@ from concurrent.futures import ProcessPoolExecutor
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-import e00707_prep as prep707  # ty: ignore[unresolved-import]
+import e00707_prep as prep707  # ty: ignore[import-not-found]
 import e00771_common as k
 import polars as pl
 

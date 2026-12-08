@@ -41,7 +41,7 @@ D8_LABEL: Final = "D8"
 
 def d8_series_id() -> int:
     """Return D8's `time_series_id` from experiment 578's site table."""
-    import e00578_common as k578  # ty: ignore[unresolved-import]
+    import e00578_common as k578  # ty: ignore[import-not-found]
 
     sites = k578.sites().filter(pl.col("label") == D8_LABEL)
     if sites.height != 1:
@@ -52,7 +52,7 @@ def d8_series_id() -> int:
 
 def m_star_file(*, month: str, seed: int) -> Path:
     """Return the stored forecast file of M* (`M1`) for one fold and seed (experiment 713's data, read only)."""
-    import e00713_arms as arms713  # ty: ignore[unresolved-import]
+    import e00713_arms as arms713  # ty: ignore[import-not-found]
     from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
     return arms713.fit_file(data_dir=ML_EXPERIMENTS_DATA_DIR, arm="M1", month=month, seed=seed)
@@ -218,7 +218,7 @@ def day_type_table() -> np.ndarray:
 
     1.5 for two working days).
     """
-    import e00713_model as mdl  # ty: ignore[unresolved-import]
+    import e00713_model as mdl  # ty: ignore[import-not-found]
 
     return mdl.beta_day_start().detach().cpu().numpy().astype(np.float64)
 

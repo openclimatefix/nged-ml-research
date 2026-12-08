@@ -47,13 +47,13 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Final
 
-import e00087_assemble as assemble  # ty: ignore[unresolved-import]
-import e00087_common as common  # ty: ignore[unresolved-import]
+import e00087_assemble as assemble  # ty: ignore[import-not-found]
+import e00087_common as common  # ty: ignore[import-not-found]
 import e00701_assemble as asm
 import e00701_common as mine
 import numpy as np
 import polars as pl
-from baseline_forecasters.climatology import (  # ty: ignore[unresolved-import]
+from baseline_forecasters.climatology import (  # ty: ignore[import-not-found]
     CLIMATOLOGY_QUANTILE_COLUMNS,
     _local_calendar_cell_keys,
 )

@@ -18,9 +18,9 @@ from typing import Final
 
 os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 
-import e00666_common as common  # ty: ignore[unresolved-import]
-import e00666_export as export  # ty: ignore[unresolved-import]
-import e00666_score as score666  # ty: ignore[unresolved-import]
+import e00666_common as common  # ty: ignore[import-not-found]
+import e00666_export as export  # ty: ignore[import-not-found]
+import e00666_score as score666  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.pv_dataset import pv_sites

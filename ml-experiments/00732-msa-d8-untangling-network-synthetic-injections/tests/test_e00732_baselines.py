@@ -148,7 +148,7 @@ def test_infer_730_runs_a_stored_network_of_730_on_this_experiments_windows(
     assert plain["p"].shape == (n, 48)
     assert plain["demand_mu"].shape == (n, 48)
     assert inj["p"].shape == (n, 48)
-    assert out["pair"].sum() > 0  # type: ignore[union-attr]  # ty: ignore[unresolved-attribute]
+    assert out["pair"].sum() > 0  # type: ignore[union-attr]  # ty: ignore[missing-attribute]
     # a window with a pair changes the injected member's outputs; a window without one does not
     paired = np.asarray(out["pair"]) > 0.5
     assert not np.allclose(plain["p"][paired], inj["p"][paired])

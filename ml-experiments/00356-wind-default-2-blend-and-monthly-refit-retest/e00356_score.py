@@ -18,8 +18,8 @@ from typing import Final
 for _name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
     os.environ.setdefault(_name, "1")
 
-import e00303_common as c303  # noqa: E402  # isort: skip  # ty: ignore[unresolved-import]
-import e00303_score as score303  # noqa: E402  # isort: skip  # ty: ignore[unresolved-import]
+import e00303_common as c303  # noqa: E402  # isort: skip  # ty: ignore[import-not-found]
+import e00303_score as score303  # noqa: E402  # isort: skip  # ty: ignore[import-not-found]
 import e00356_arms as arms  # noqa: E402
 import e00356_common as common  # noqa: E402
 import numpy as np  # noqa: E402

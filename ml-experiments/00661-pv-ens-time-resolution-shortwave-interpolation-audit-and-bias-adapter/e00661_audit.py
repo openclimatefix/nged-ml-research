@@ -28,9 +28,9 @@ for _d in sorted(ROOT.iterdir()):
     if _d.is_dir() and _d.name[:1] == "0" and str(_d) not in sys.path:
         sys.path.append(str(_d))
 
-import e00048_build_frames as b  # ty: ignore[unresolved-import]  # noqa: E402
-import e00397_prep as prep  # ty: ignore[unresolved-import]  # noqa: E402
-import e00418_prep as p418  # ty: ignore[unresolved-import]  # noqa: E402
+import e00048_build_frames as b  # ty: ignore[import-not-found]  # noqa: E402
+import e00397_prep as prep  # ty: ignore[import-not-found]  # noqa: E402
+import e00418_prep as p418  # ty: ignore[import-not-found]  # noqa: E402
 import numpy as np  # noqa: E402
 import polars as pl  # noqa: E402
 from ml_core.features._nwp import _upsample_nwp_to_half_hourly  # noqa: E402
@@ -51,7 +51,7 @@ LEAD_BANDS: Final[dict[str, tuple[float, float]]] = {
 
 def six_sites() -> list[str]:
     """Return the six signed-MW Primaries' site labels (experiment 634's list)."""
-    import e00634_common as k634  # ty: ignore[unresolved-import]
+    import e00634_common as k634  # ty: ignore[import-not-found]
 
     return list(k634.six_indices())
 

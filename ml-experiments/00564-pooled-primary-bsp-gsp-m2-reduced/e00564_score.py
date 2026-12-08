@@ -9,7 +9,7 @@ the references M0 (5 seeds) minus `L-1d5`. 42 counted tests: 3 arms x 2 sets x 7
 import json
 import math
 
-import e00521_stats as s  # ty: ignore[unresolved-import]
+import e00521_stats as s  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

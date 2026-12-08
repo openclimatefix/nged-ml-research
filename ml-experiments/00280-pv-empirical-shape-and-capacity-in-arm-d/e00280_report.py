@@ -64,17 +64,17 @@ def main() -> None:
         "arm:N", scale=alt.Scale(domain=list(ARMS.values()), range=colours), legend=None
     )
     y = alt.Y("arm:N", sort=list(ARMS.values()), title=None, axis=alt.Axis(labelLimit=260))
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="black").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="black").encode(x="x:Q")  # ty: ignore[missing-attribute]
     panels = []
     for _, _, title in PANELS:
         base = alt.Chart(frame.filter(pl.col("panel") == title))
-        bars = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[unresolved-attribute]
+        bars = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[missing-attribute]
             x=alt.X("low:Q", title="Change in mean absolute error (MW; negative is better)"),
             x2="high:Q",
             y=y,
             color=colour,
         )
-        dots = base.mark_circle(size=70, opacity=1).encode(x="mean:Q", y=y, color=colour)  # ty: ignore[unresolved-attribute]
+        dots = base.mark_circle(size=70, opacity=1).encode(x="mean:Q", y=y, color=colour)  # ty: ignore[missing-attribute]
         panels.append(
             alt.layer(bars, dots, zero).properties(
                 width=CONTENT_WIDTH_PX - 280, height=110, title=title

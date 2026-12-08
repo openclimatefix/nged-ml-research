@@ -12,7 +12,7 @@ controls to `controls.json`.
 import json
 import shutil
 
-import e00326_final as final326  # isort: skip  # ty: ignore[unresolved-import]
+import e00326_final as final326  # isort: skip  # ty: ignore[import-not-found]
 import e00343_common as common
 import numpy as np
 

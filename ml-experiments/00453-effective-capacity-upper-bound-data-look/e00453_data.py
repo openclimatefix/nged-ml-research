@@ -14,7 +14,7 @@ uv run --no-sync python ml-experiments/00453-*/e00453_data.py
 from pathlib import Path
 from typing import Final
 
-import e00230_common as c230  # ty: ignore[unresolved-import]
+import e00230_common as c230  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.power import scan_power

@@ -23,17 +23,17 @@ import os
 import time
 from concurrent.futures import ProcessPoolExecutor
 
-import e00184_common as c184  # ty: ignore[unresolved-import]
-import e00184_design as design  # ty: ignore[unresolved-import]
-import e00184_members as m184  # ty: ignore[unresolved-import]
-import e00184_tall as tall  # ty: ignore[unresolved-import]
+import e00184_common as c184  # ty: ignore[import-not-found]
+import e00184_design as design  # ty: ignore[import-not-found]
+import e00184_members as m184  # ty: ignore[import-not-found]
+import e00184_tall as tall  # ty: ignore[import-not-found]
 import e00323_basis as sun
 import e00323_common as common
 import e00323_fits as fits323
 import numpy as np
 import polars as pl
 import studies.dp_ens_weather as weather
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.dp_ens import choose_fit
 from studies.dp_ens_weather import RunWindow, replace_site
 from studies.dp_features import FeatureCache

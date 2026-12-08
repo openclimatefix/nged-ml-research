@@ -20,17 +20,17 @@ from dataclasses import dataclass, field
 import e00721_paths  # noqa: F401
 
 # isort: split
-import e00713_layout as lay  # ty: ignore[unresolved-import]
-import e00713_model as mdl  # ty: ignore[unresolved-import]
-import e00713_train as tr  # ty: ignore[unresolved-import]
-import e00716_train as pvt  # ty: ignore[unresolved-import]
+import e00713_layout as lay  # ty: ignore[import-not-found]
+import e00713_model as mdl  # ty: ignore[import-not-found]
+import e00713_train as tr  # ty: ignore[import-not-found]
+import e00716_train as pvt  # ty: ignore[import-not-found]
 import e00721_arms as arms
 import e00721_batch as sgb
 import e00721_core as core
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
-from e00558_lags import block_dropout_masks  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
+from e00558_lags import block_dropout_masks  # ty: ignore[import-not-found]
 
 PRIMARY_BATCH_DEFAULT = tr.BATCH
 
@@ -176,7 +176,7 @@ def shifted_source(*, aw: ArmWorld, samples: tr.SampleSet) -> sgb.SgSource:
 
     Both history arrays carry experiment 581's lag-only shifts of one schedule.
     """
-    import e00581_bank as bank  # ty: ignore[unresolved-import]
+    import e00581_bank as bank  # ty: ignore[import-not-found]
 
     first = int(samples.c_idx.min()) - tr.SYNTHETIC_FIRST_MARGIN
     last = int(samples.c_idx.max()) + 672
@@ -265,7 +265,7 @@ class StageTrainable:
             fold_hist = fold_rng.random(len(sel)) < self.fold_probability
             masks = None
             if self.ensemble and getattr(model, "pv", None) is not None and model.pv.any_path:
-                import e00716_batch as pvb  # ty: ignore[unresolved-import]
+                import e00716_batch as pvb  # ty: ignore[import-not-found]
 
                 masks = pvb.pv_dropout_masks(
                     seed=aw.seed, stage=self.stage, epoch=self.epoch, batch=batch_index, n=len(sel)

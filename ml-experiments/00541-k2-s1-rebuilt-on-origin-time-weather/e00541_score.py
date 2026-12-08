@@ -13,9 +13,9 @@ import argparse
 import json
 import math
 
-import e00521_refs as r521  # ty: ignore[unresolved-import]
-import e00521_stats as s521  # ty: ignore[unresolved-import]
-import e00541_common as m  # ty: ignore[unresolved-import]
+import e00521_refs as r521  # ty: ignore[import-not-found]
+import e00521_stats as s521  # ty: ignore[import-not-found]
+import e00541_common as m  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

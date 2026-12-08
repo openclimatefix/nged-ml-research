@@ -15,9 +15,9 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00428_data as data  # ty: ignore[unresolved-import]
-import e00510_common as c510  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00428_data as data  # ty: ignore[import-not-found]
+import e00510_common as c510  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
@@ -293,7 +293,7 @@ def daily_cutoffs(*, month: str) -> list[datetime]:
 
 def neighbour_graph() -> dict[int, list[int]]:
     """Return each Primary index's neighbour Primary indices from experiment 395's corrected table."""
-    import e00456_scan as scan  # ty: ignore[unresolved-import]
+    import e00456_scan as scan  # ty: ignore[import-not-found]
 
     names = sites()
     out: dict[int, list[int]] = {}

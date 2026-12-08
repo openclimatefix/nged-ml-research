@@ -7,7 +7,7 @@ from pathlib import Path
 
 import polars as pl
 import pytest
-from e00653_segment import Event  # ty: ignore[unresolved-import]
+from e00653_segment import Event  # ty: ignore[import-not-found]
 
 sys.path.insert(0, str(Path(__file__).parent))
 import e00734_events as ev

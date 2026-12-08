@@ -29,9 +29,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final, Literal
 
-import e00713_arms as a713  # ty: ignore[unresolved-import]
-import e00713_inputs as inp  # ty: ignore[unresolved-import]
-import e00713_model as mdl  # ty: ignore[unresolved-import]
+import e00713_arms as a713  # ty: ignore[import-not-found]
+import e00713_inputs as inp  # ty: ignore[import-not-found]
+import e00713_model as mdl  # ty: ignore[import-not-found]
 import e00715_batch as fb
 import e00715_neighbours as nb
 import numpy as np
@@ -429,7 +429,7 @@ def check_warm_start(
 
 def capacity_mw() -> np.ndarray:
     """Return the effective capacity of each Primary in megawatts, in Primary-index order (`site_map.csv`)."""
-    import e00578_common as k578  # ty: ignore[unresolved-import]
+    import e00578_common as k578  # ty: ignore[import-not-found]
 
     sites = k578.sites().sort("primary")
     assert sites["label"].to_list() == list(nb.LABELS), sites["label"].to_list()
@@ -446,7 +446,7 @@ def install_own_cache() -> Path:
     """
     import shutil
 
-    import e00713_inputs as inp  # ty: ignore[unresolved-import]
+    import e00713_inputs as inp  # ty: ignore[import-not-found]
 
     own = own_cache()
     own.mkdir(parents=True, exist_ok=True)

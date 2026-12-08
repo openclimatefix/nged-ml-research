@@ -33,8 +33,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Final, Literal
 
-import e00753_columns as columns753  # ty: ignore[unresolved-import]
-import e00753_common as k753  # ty: ignore[unresolved-import]
+import e00753_columns as columns753  # ty: ignore[import-not-found]
+import e00753_common as k753  # ty: ignore[import-not-found]
 import e00755_common as common755
 import numpy as np
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

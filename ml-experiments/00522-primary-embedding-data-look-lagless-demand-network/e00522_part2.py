@@ -19,11 +19,11 @@ DATA_PATH_INTERNAL=<private data folder> OMP_NUM_THREADS=2 \\
 import json
 from typing import Final
 
-import e00087_common as c87  # ty: ignore[unresolved-import]
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00418_prep as prep418  # ty: ignore[unresolved-import]
-import e00422_prep as prep422  # ty: ignore[unresolved-import]
-import e00522_common as common  # ty: ignore[unresolved-import]
+import e00087_common as c87  # ty: ignore[import-not-found]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00418_prep as prep418  # ty: ignore[import-not-found]
+import e00422_prep as prep422  # ty: ignore[import-not-found]
+import e00522_common as common  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from scipy.cluster.hierarchy import fcluster, linkage

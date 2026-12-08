@@ -399,9 +399,9 @@ def eras_row_keys(
     days, hhs = [], []
     epoch = np.asarray(calendar_dates).astype("datetime64[D]").astype(np.int64)
     for seg in segments:
-        for d in np.flatnonzero(seg.cal_index >= 0):  # ty: ignore[unresolved-attribute]
-            ok = seg.valid[d] & np.isfinite(seg.x[d])  # ty: ignore[unresolved-attribute]
-            days.append(np.full(int(ok.sum()), epoch[int(seg.cal_index[d])], dtype=np.int64))  # ty: ignore[unresolved-attribute]
+        for d in np.flatnonzero(seg.cal_index >= 0):  # ty: ignore[missing-attribute]
+            ok = seg.valid[d] & np.isfinite(seg.x[d])  # ty: ignore[missing-attribute]
+            days.append(np.full(int(ok.sum()), epoch[int(seg.cal_index[d])], dtype=np.int64))  # ty: ignore[missing-attribute]
             hhs.append(np.arange(core.STEPS_PER_DAY, dtype=np.int64)[ok])
     return np.concatenate(days), np.concatenate(hhs)
 

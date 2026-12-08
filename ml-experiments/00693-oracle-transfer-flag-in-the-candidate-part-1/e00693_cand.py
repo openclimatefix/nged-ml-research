@@ -61,19 +61,19 @@ _argv += ["--months", *MINE.months]
 _argv += ["--seeds", *map(str, MINE.seeds)]
 sys.argv = _argv
 
-import e00574_fit as e  # ty: ignore[unresolved-import]
-import e00578_common as k578  # ty: ignore[unresolved-import]
-import e00581_bank as bank  # ty: ignore[unresolved-import]
-import e00591_model as aux  # ty: ignore[unresolved-import]
-import e00598_signals as s598  # ty: ignore[unresolved-import]
-import e00613_nbmodel as mymodel  # ty: ignore[unresolved-import]
-import e00613_nbsignals as sig  # ty: ignore[unresolved-import]
+import e00574_fit as e  # ty: ignore[import-not-found]
+import e00578_common as k578  # ty: ignore[import-not-found]
+import e00581_bank as bank  # ty: ignore[import-not-found]
+import e00591_model as aux  # ty: ignore[import-not-found]
+import e00598_signals as s598  # ty: ignore[import-not-found]
+import e00613_nbmodel as mymodel  # ty: ignore[import-not-found]
+import e00613_nbsignals as sig  # ty: ignore[import-not-found]
 import e00693_flags as flg
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
-import e00677_fold as fold  # ty: ignore[unresolved-import]
+import e00677_fold as fold  # ty: ignore[import-not-found]
 
 assert list(MINE.months) == [fold.FINAL_MONTH], "one process per fold month: set E00677_MONTH"
 
@@ -214,7 +214,7 @@ e.new_model = new_model
 
 def world() -> s598.Neighbours:
     """Return the Primaries' electrical neighbours and capacities (experiment 582's table)."""
-    import e00400_blend as b400  # ty: ignore[unresolved-import]
+    import e00400_blend as b400  # ty: ignore[import-not-found]
 
     sm = k578.sites()
     labels = sm["label"].to_list()
@@ -1086,8 +1086,8 @@ def run_bank(*, device: str = "cuda") -> None:
 
 # ---------------------------------------------------------------- the injected banks of experiment 693 (stage 0 and the arms)
 
-import e00660_data as d660  # ty: ignore[unresolved-import]
-import e00660_generator as gen660  # ty: ignore[unresolved-import]
+import e00660_data as d660  # ty: ignore[import-not-found]
+import e00660_generator as gen660  # ty: ignore[import-not-found]
 import polars as pl
 from studies.eval_protocol.slices import MVA_ONLY_LABELS
 
@@ -1430,8 +1430,8 @@ def run_headbank(*, device: str = "cuda") -> None:
     experiment 660 generator over the fold's whole window, `--bank-passes` passes). The shift enters
     the lag inputs, the signals, and the target (written by the data step).
     """
-    import e00650_bank as gen650  # ty: ignore[unresolved-import]
-    import e00650_common as c650  # ty: ignore[unresolved-import]
+    import e00650_bank as gen650  # ty: ignore[import-not-found]
+    import e00650_common as c650  # ty: ignore[import-not-found]
 
     assert fold.PHASE == "predict", "the bank needs the scored window open"
     flg.known_answer()

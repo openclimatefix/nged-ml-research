@@ -31,8 +31,8 @@ from e00653_common import GRID_LENGTH, SCORED_FROM, WORK
 from e00653_core import Frozen, decode_world, freeze, match
 from e00653_segment import Event, Params, classify
 from e00653_slow import to_half_hours
-from e00660_ev34_detector import Rig, truths  # ty: ignore[unresolved-import]
-from e00670_run import (  # ty: ignore[unresolved-import]
+from e00660_ev34_detector import Rig, truths  # ty: ignore[import-not-found]
+from e00670_run import (  # ty: ignore[import-not-found]
     CELLS,
     CONFIGS,
     N_REWIRE_REAL,
@@ -49,7 +49,7 @@ from e00670_search import search_recipients
 from e00680_search import search_both_ends
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
-import e00660_generator as gen  # ty: ignore[unresolved-import]  # isort: skip
+import e00660_generator as gen  # ty: ignore[import-not-found]  # isort: skip
 
 OUT: Final[Path] = (
     ML_EXPERIMENTS_DATA_DIR

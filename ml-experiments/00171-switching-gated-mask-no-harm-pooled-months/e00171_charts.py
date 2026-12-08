@@ -41,7 +41,7 @@ def _intervals(
 ) -> alt.TopLevelMixin:
     limits = pl.DataFrame({"v": [-0.03, 0.03]})
     return alt.layer(
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_rule(strokeWidth=2, color=ocf.DATA_GREEN)
         .encode(
             x=alt.X(
@@ -52,13 +52,13 @@ def _intervals(
             x2="high:Q",
             y=alt.Y("name:N", title=None, sort=None, axis=alt.Axis(labelLimit=330)),
         ),
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=70, color=ocf.DATA_GREEN)
         .encode(x="mean:Q", y=alt.Y("name:N", sort=None)),
         alt.Chart(pl.DataFrame({"v": [0.0]}))
         .mark_rule(strokeDash=[4, 3], color="#888")
-        .encode(x="v:Q"),  # ty: ignore[unresolved-attribute]
-        alt.Chart(limits).mark_rule(strokeDash=[2, 2], color=ocf.BRAND_ORANGE).encode(x="v:Q"),  # ty: ignore[unresolved-attribute]
+        .encode(x="v:Q"),  # ty: ignore[missing-attribute]
+        alt.Chart(limits).mark_rule(strokeDash=[2, 2], color=ocf.BRAND_ORANGE).encode(x="v:Q"),  # ty: ignore[missing-attribute]
     ).properties(width=WIDTH, height=height, title=title)
 
 
@@ -113,7 +113,7 @@ def main() -> None:
         .sort("month")
     )
     bars = (
-        alt.Chart(monthly)  # ty: ignore[unresolved-attribute]
+        alt.Chart(monthly)  # ty: ignore[missing-attribute]
         .mark_bar(color=ocf.DATA_BLUE)
         .encode(
             x=alt.X("month:N", title="Month of the valid time", axis=alt.Axis(labelAngle=-60)),

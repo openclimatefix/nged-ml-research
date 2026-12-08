@@ -569,7 +569,7 @@ def grid_layers(*, x_domain: tuple[float, float], x_encoding: alt.X) -> list[alt
     return [
         alt.Chart(pl.DataFrame({"x": values}, schema={"x": pl.Float64}))
         .mark_rule(color=colour, strokeWidth=GRID_WIDTH_PX, aria=False)
-        .encode(x=x_encoding)  # ty: ignore[unresolved-attribute]
+        .encode(x=x_encoding)  # ty: ignore[missing-attribute]
         for values, colour in ((minor, MINOR_GRID_COLOUR), (major, MAJOR_GRID_COLOUR))
     ]
 
@@ -640,7 +640,7 @@ def day_panel(
     intervals = (
         alt.Chart(data)
         .mark_rule(strokeWidth=2, clip=True, aria=False, color=MARK_COLOUR)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=x_shared("lower_95"),
             x2="upper_95:Q",
             y=y,
@@ -658,7 +658,7 @@ def day_panel(
         .mark_point(
             filled=True, size=POINT_SIZE, opacity=1, clip=True, aria=False, color=MARK_COLOUR
         )
-        .encode(x=dot_x, y=y, tooltip=tooltip)  # ty: ignore[unresolved-attribute]
+        .encode(x=dot_x, y=y, tooltip=tooltip)  # ty: ignore[missing-attribute]
     )
     layers: list[alt.Chart] = [
         *grid_layers(x_domain=x_domain, x_encoding=x_shared("x")),
@@ -678,7 +678,7 @@ def day_panel(
                 aria=False,
                 color=MARK_COLOUR,
             )
-            .encode(x=dot_x, y=y, tooltip=tooltip)  # ty: ignore[unresolved-attribute]
+            .encode(x=dot_x, y=y, tooltip=tooltip)  # ty: ignore[missing-attribute]
         )
         same_rows = hollow_rows.filter(pl.col("tick").is_not_null())
         if same_rows.height:
@@ -691,7 +691,7 @@ def day_panel(
                     size=TICK_HEIGHT_PX,
                     aria=False,
                 )
-                .encode(x=x_shared("tick"), y=y)  # ty: ignore[unresolved-attribute]
+                .encode(x=x_shared("tick"), y=y)  # ty: ignore[missing-attribute]
             )
     if baselines:
         lines = pl.DataFrame(
@@ -712,7 +712,7 @@ def day_panel(
                     color=ocf.BLACK_1,
                     aria=False,
                 )
-                .encode(  # ty: ignore[unresolved-attribute]
+                .encode(  # ty: ignore[missing-attribute]
                     x=x_shared("x"),
                     y=alt.value(ROW_STEP_PX * (rank + 1)),
                     y2=alt.value(total_px),
@@ -728,7 +728,7 @@ def day_panel(
                 color=ocf.BLACK_1,
                 aria=False,
             )
-            .encode(x=x_shared("x"), y=y, text="name:N")  # ty: ignore[unresolved-attribute]
+            .encode(x=x_shared("x"), y=y, text="name:N")  # ty: ignore[missing-attribute]
         )
     return alt.LayerChart(
         layer=layers,

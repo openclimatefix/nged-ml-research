@@ -281,7 +281,7 @@ def draw_figure(*, table: pl.DataFrame) -> None:
         base = alt.Chart(versions.to_pandas()).encode(
             x=alt.X("version:N", sort=order, title=None, axis=alt.Axis(labelAngle=0))
         )
-        interval = base.mark_rule(color=ocf.BRAND_ORANGE, strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+        interval = base.mark_rule(color=ocf.BRAND_ORANGE, strokeWidth=2).encode(  # ty: ignore[missing-attribute]
             y=alt.Y(
                 "mean_lower:Q",
                 title="CRPS, days 1 to 10 (points of capacity)",
@@ -289,11 +289,11 @@ def draw_figure(*, table: pl.DataFrame) -> None:
             ),
             y2="mean_upper:Q",
         )
-        dots = base.mark_point(color=ocf.BRAND_ORANGE, filled=True, size=70).encode(y="mean:Q")  # ty: ignore[unresolved-attribute]
+        dots = base.mark_point(color=ocf.BRAND_ORANGE, filled=True, size=70).encode(y="mean:Q")  # ty: ignore[missing-attribute]
         lines = (
             alt.Chart(bench.to_pandas())
             .mark_rule(strokeDash=[5, 3], strokeWidth=2)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 y="mean:Q",
                 color=alt.Color(
                     "benchmark:N",

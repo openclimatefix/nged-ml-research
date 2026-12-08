@@ -88,7 +88,7 @@ def check_data(*, contract: datetime) -> tuple[bool, list[str]]:
     The run frame is the file the Candidate reads. The check asserts that its latest `nwp_init_time` is
     at least 9 hours before the native origin and that its `power_fcst_init_time` is the native origin.
     """
-    import e00667_extend as ext  # ty: ignore[unresolved-import]
+    import e00667_extend as ext  # ty: ignore[import-not-found]
 
     ext.redirect()
     native = contract - timedelta(hours=3)

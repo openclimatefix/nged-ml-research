@@ -73,10 +73,10 @@ def _dot_and_line(
         base = base.encode(
             color=alt.Color(f"{y}:N", legend=None, scale=alt.Scale(domain=order, range=colours))
         )
-    rule = base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+    rule = base.mark_rule().encode(  # ty: ignore[missing-attribute]
         x=alt.X("low:Q", title="Share of moved MW found"), x2="high:Q"
     )
-    point = base.mark_point(filled=True, size=70).encode(x="point:Q")  # ty: ignore[unresolved-attribute]
+    point = base.mark_point(filled=True, size=70).encode(x="point:Q")  # ty: ignore[missing-attribute]
     return rule + point
 
 
@@ -140,7 +140,7 @@ def figure_contrasts(*, results: dict) -> alt.TopLevelMixin:
     rules = (
         alt.Chart(marks)
         .mark_rule(strokeDash=[4, 3])
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x="x:Q",
             color=alt.Color(
                 "what:N", scale=alt.Scale(range=["#7A7F87", ocf.BRAND_ORANGE]), title=None
@@ -151,10 +151,10 @@ def figure_contrasts(*, results: dict) -> alt.TopLevelMixin:
         y=alt.Y("contrast:N", sort=list(names.values()), title=None, axis=alt.Axis(labelLimit=320))
     )
     chart = (
-        base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule().encode(  # ty: ignore[missing-attribute]
             x=alt.X("low:Q", title="Change in share of moved MW found (RO-NC)"), x2="high:Q"
         )
-        + base.mark_point(filled=True, size=70, color=ocf.DATA_BLUE).encode(x="point:Q")  # ty: ignore[unresolved-attribute]
+        + base.mark_point(filled=True, size=70, color=ocf.DATA_BLUE).encode(x="point:Q")  # ty: ignore[missing-attribute]
         + rules
     ).properties(width=WIDTH, height=150)
     return chart.properties(
@@ -182,7 +182,7 @@ def figure_noise() -> alt.TopLevelMixin:
     return (
         alt.Chart(noise)
         .mark_line(point=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("band:N", sort=BAND_ORDER, title="UTC hour band", axis=alt.Axis(labelAngle=0)),
             y=alt.Y("median_abs:Q", title="Median absolute residual (points of capacity)"),
             color=alt.Color(

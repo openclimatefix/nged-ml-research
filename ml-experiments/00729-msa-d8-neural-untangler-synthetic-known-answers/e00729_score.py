@@ -417,7 +417,7 @@ def sign_calibration(*, rows: Rows, p_neg: np.ndarray) -> dict[str, float | bool
     ok = bool(
         rel["reliability"] <= core.RELIABILITY_BAR and rel["max_gap"] <= core.BIN_GAP_BAR  # ty: ignore[unsupported-operator]
     )
-    return {**rel, "pass": ok}  # ty: ignore[invalid-return-type]
+    return {**rel, "pass": ok}  # ty: ignore[invalid-explicit-return]
 
 
 def lobe_coverage_bar(*, covers: np.ndarray) -> dict[str, float | bool]:

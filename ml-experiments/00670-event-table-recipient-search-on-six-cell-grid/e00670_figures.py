@@ -19,7 +19,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import polars as pl
 from e00653_common import GRID_START, Panel
-from e00665_score import CELLS  # ty: ignore[unresolved-import]
+from e00665_score import CELLS  # ty: ignore[import-not-found]
 from e00670_report import OUT
 
 DOCS: Final[Path] = (

@@ -15,10 +15,10 @@ of the same length at the same Primary) under `work/scores/`.
 
 from datetime import UTC, datetime
 
-import e00510_common as c  # ty: ignore[unresolved-import]
+import e00510_common as c  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from e00565_design6 import W559, W
 
 MONTH = "2026-06"

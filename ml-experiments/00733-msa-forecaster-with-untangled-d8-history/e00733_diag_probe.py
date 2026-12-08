@@ -34,7 +34,7 @@ import numpy as np
 import altair as alt
 import e00729_figures as figures729
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from sklearn.linear_model import LogisticRegression
 from sklearn.preprocessing import StandardScaler
 
@@ -241,11 +241,11 @@ def probe_chart(*, rows: pl.DataFrame) -> alt.VConcatChart:
             y=alt.Y("reading:N", sort=order, title=None),
             x=alt.X("value:Q", title=title),
             color=colour,
-        )  # ty: ignore[unresolved-attribute]
-        bars = base.mark_bar(aria=False)  # ty: ignore[unresolved-attribute]
-        labels = base.mark_text(align="left", dx=3, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
+        bars = base.mark_bar(aria=False)  # ty: ignore[missing-attribute]
+        labels = base.mark_text(align="left", dx=3, aria=False).encode(  # ty: ignore[missing-attribute]
             text=alt.Text("value:Q", format=".3f")
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         panels.append((bars + labels).properties(
             width=figures729.WIDTH_PX - 120, height=90,
             title=alt.TitleParams(note, anchor="start", fontSize=12),

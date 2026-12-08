@@ -313,7 +313,7 @@ def main() -> None:
         keys = s if keys is None else keys.join(s, on=KEYS, how="semi")
     print(
         "rows held by every system:",
-        keys.height,  # ty: ignore[unresolved-attribute]
+        keys.height,  # ty: ignore[missing-attribute]
         "of",
         {n: d.height for n, d in raw.items()},
         flush=True,

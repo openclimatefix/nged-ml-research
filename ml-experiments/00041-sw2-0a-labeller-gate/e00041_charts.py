@@ -121,17 +121,17 @@ def figure_1() -> alt.TopLevelMixin:
     def panel_chart(name: str, span_end: float, show_x: bool) -> alt.LayerChart | alt.FacetChart:
         sub = data.filter(pl.col("panel") == name)
         shade = (
-            alt.Chart(pl.DataFrame({"start": [0.0], "end": [span_end]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"start": [0.0], "end": [span_end]}))  # ty: ignore[missing-attribute]
             .mark_rect(opacity=0.12, color="#888888")
             .encode(x="start:Q", x2="end:Q")
         )
         zero = (
-            alt.Chart(pl.DataFrame({"v": [0.0]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"v": [0.0]}))  # ty: ignore[missing-attribute]
             .mark_rule(color="#999999", strokeDash=[4, 3])
             .encode(y="v:Q")
         )
         line = (
-            alt.Chart(sub)  # ty: ignore[unresolved-attribute]
+            alt.Chart(sub)  # ty: ignore[missing-attribute]
             .mark_line(strokeWidth=1.3, clip=True)
             .encode(
                 x=alt.X("hours:Q", title="Hours from the logged close" if show_x else None),
@@ -232,7 +232,7 @@ def figure_2() -> alt.TopLevelMixin:
         "labeller:N", scale=alt.Scale(domain=["Rules only", "Sonnet"], paddingOuter=0.0)
     )
     bars = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_rule(strokeWidth=2)
         .encode(
             y=y,
@@ -247,7 +247,7 @@ def figure_2() -> alt.TopLevelMixin:
         )
     )
     dots = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=70, opacity=1)
         .encode(
             y=y,
@@ -259,7 +259,7 @@ def figure_2() -> alt.TopLevelMixin:
         )
     )
     gate = (
-        alt.Chart(pl.DataFrame({"v": [0.8]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"v": [0.8]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="#999999", strokeDash=[4, 3])
         .encode(x="v:Q")
     )

@@ -17,8 +17,8 @@ uv run --no-sync python ml-experiments/00626-*/e00626_bias.py
 from pathlib import Path
 
 import altair as alt
-import e00434_score as s434  # ty: ignore[unresolved-import]
-import e00626_common as c  # ty: ignore[unresolved-import]
+import e00434_score as s434  # ty: ignore[import-not-found]
+import e00626_common as c  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from plotting import ocf_theme as theme
@@ -64,7 +64,7 @@ def draw_figure(*, df: pl.DataFrame) -> None:
         bars = (
             alt.Chart(long.to_pandas())
             .mark_bar()
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X(f"{key}:N", sort=sort, title=None, axis=alt.Axis(labelAngle=-45)),
                 xOffset="side:N",
                 y=alt.Y("rate:Q", title="Share of actuals (%)", scale=alt.Scale(domain=[0, 25])),
@@ -79,10 +79,10 @@ def draw_figure(*, df: pl.DataFrame) -> None:
             )
         )
         rule = (
-            alt.Chart(pl.DataFrame({"y": [10.0]}).to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"y": [10.0]}).to_pandas())  # ty: ignore[missing-attribute]
             .mark_rule(strokeDash=[4, 3], color="#555555")
             .encode(y="y:Q")
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         panels.append(
             alt.layer(bars, rule).properties(
                 width=380, height=200, title=alt.TitleParams(title, anchor="start")

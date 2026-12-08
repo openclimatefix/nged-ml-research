@@ -94,14 +94,14 @@ def figure_coverage(*, summary: pl.DataFrame) -> None:
     for family in FAMILY_LABEL.values():
         part = frame.filter(pl.col("family") == family)
         band = (
-            alt.Chart(pl.DataFrame({"a": [70.0], "b": [90.0]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"a": [70.0], "b": [90.0]}))  # ty: ignore[missing-attribute]
             .mark_rect(opacity=0.15, color=ocf.DATA_GREEN)
             .encode(x=alt.X("a:Q", scale=alt.Scale(domain=[0, 100])), x2="b:Q")
         )
         base = alt.Chart(part).encode(
             y=alt.Y("noise:N", title=None, sort=None, axis=alt.Axis(labelLimit=260))
         )
-        rule = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+        rule = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "low:Q",
                 scale=alt.Scale(domain=[0, 100]),
@@ -111,7 +111,7 @@ def figure_coverage(*, summary: pl.DataFrame) -> None:
             color=colour,
             yOffset="method:N",
         )
-        dots = base.mark_point(filled=True, size=70).encode(  # ty: ignore[unresolved-attribute]
+        dots = base.mark_point(filled=True, size=70).encode(  # ty: ignore[missing-attribute]
             x="coverage:Q", color=colour, yOffset="method:N"
         )
         panels.append(alt.layer(band, rule, dots).properties(width=WIDTH, height=90, title=family))
@@ -148,12 +148,12 @@ def figure_recovery(*, frame: pl.DataFrame) -> None:
     )
     top = float(max(pick["truth_value"].max(), pick["point"].max()))  # ty: ignore[invalid-argument-type]
     diag = (
-        alt.Chart(pl.DataFrame({"x": [0.0, top], "y": [0.0, top]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0, top], "y": [0.0, top]}))  # ty: ignore[missing-attribute]
         .mark_line(color="#888888", strokeDash=[4, 3])
         .encode(x="x:Q", y="y:Q")
     )
     points = (
-        alt.Chart(pick)  # ty: ignore[unresolved-attribute]
+        alt.Chart(pick)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=22, opacity=0.7)
         .encode(
             x=alt.X("truth_value:Q", title="True value (points of effective capacity)"),
@@ -201,7 +201,7 @@ def figure_widths(*, summary: pl.DataFrame, analytic: pl.DataFrame) -> None:
         arm_label=pl.col("arm").replace(labels), family_label=pl.col("family").replace(FAMILY_LABEL)
     )
     chart = (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             y=alt.Y(
@@ -258,7 +258,7 @@ def figure_absorption(*, analytic: pl.DataFrame) -> None:
         .otherwise(pl.lit("Band heating slope")),
     )
     chart = (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=60)
         .encode(
             x=alt.X(
@@ -322,16 +322,16 @@ def figure_real(*, real: pl.DataFrame) -> None:
     base = alt.Chart(long).encode(
         y=alt.Y("site:N", title=None, sort=common.DECISION_SITES), yOffset="interval:N"
     )
-    i1 = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[unresolved-attribute]
+    i1 = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[missing-attribute]
         x=alt.X("lo:Q", title="Latest season-year's PV capacity (points of effective capacity)"),
         x2="hi:Q",
         color=alt.Color(
             "interval:N", scale=colours, legend=alt.Legend(title=None, orient="top", labelLimit=400)
         ),
     )
-    i2 = base.mark_point(filled=True, color="#222222", size=40).encode(x="point:Q")  # ty: ignore[unresolved-attribute]
+    i2 = base.mark_point(filled=True, color="#222222", size=40).encode(x="point:Q")  # ty: ignore[missing-attribute]
     vintage = (
-        alt.Chart(pick)  # ty: ignore[unresolved-attribute]
+        alt.Chart(pick)  # ty: ignore[missing-attribute]
         .mark_tick(color=ocf.DATA_GREEN, thickness=3, size=40)
         .encode(x="vintage:Q", y=alt.Y("site:N", sort=common.DECISION_SITES))
     )

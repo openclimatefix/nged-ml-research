@@ -18,7 +18,7 @@ ORDER = ["all rows", "kept, stricter (k=4.0)", "kept, operating (k=3.5)", "kept,
 
 def main(window: Path, out: Path) -> None:
     scores = pl.read_csv(window / "scores.csv").filter(pl.col("system").is_in(SYSTEMS))
-    base = alt.Chart(scores).encode(  # ty: ignore[unresolved-attribute]
+    base = alt.Chart(scores).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("reading:N", sort=ORDER, title=None),
         color=alt.Color(
             "system:N",
@@ -27,12 +27,12 @@ def main(window: Path, out: Path) -> None:
         ),
     )
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="#555", strokeDash=[4, 3])
         .encode(x="x:Q")
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     chart = (
-        base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "diff_lo:Q",
                 title="CRPS minus the manual heuristic's CRPS (points of capacity; below 0 beats the heuristic)",
@@ -40,7 +40,7 @@ def main(window: Path, out: Path) -> None:
             x2="diff_hi:Q",
             yOffset="system:N",
         )
-        + base.mark_point(filled=True, size=70).encode(  # ty: ignore[unresolved-attribute]
+        + base.mark_point(filled=True, size=70).encode(  # ty: ignore[missing-attribute]
             x="crps_minus_heuristic:Q", yOffset="system:N"
         )
         + zero
@@ -48,16 +48,16 @@ def main(window: Path, out: Path) -> None:
     chart.save(str(out / "contrast_by_reading.svg"))
     z = pl.read_csv(window / "daily_z.csv", try_parse_dates=True)
     rules = (
-        alt.Chart(pl.DataFrame({"y": [-3.5, 3.5]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [-3.5, 3.5]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="#555", strokeDash=[4, 3])
         .encode(y="y:Q")
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     panels = []
     for lab in ("D14", "D18"):
         line = (
             alt.Chart(z.filter(pl.col("primary") == lab))
             .mark_line(color=theme.DATA_BLUE, strokeWidth=1.5)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("day:T", title="Day (2026)"),
                 y=alt.Y("z:Q", title=f"{lab}: daily residual (robust SD)"),
             )

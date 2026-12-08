@@ -47,11 +47,11 @@ os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 
 import e00666_common as common
 import e00666_solar_fit as solar_fit
-import e00742_score as e742  # ty: ignore[unresolved-import]
-import e00743_score as e743  # ty: ignore[unresolved-import]
-import e00745_gate as gate  # ty: ignore[unresolved-import]
-import e00745_kinks as kinks  # ty: ignore[unresolved-import]
-import e00745_score as s745  # ty: ignore[unresolved-import]
+import e00742_score as e742  # ty: ignore[import-not-found]
+import e00743_score as e743  # ty: ignore[import-not-found]
+import e00745_gate as gate  # ty: ignore[import-not-found]
+import e00745_kinks as kinks  # ty: ignore[import-not-found]
+import e00745_score as s745  # ty: ignore[import-not-found]
 import e00765_common as paths
 import e00765_export as export
 import e00765_fitting as fitting

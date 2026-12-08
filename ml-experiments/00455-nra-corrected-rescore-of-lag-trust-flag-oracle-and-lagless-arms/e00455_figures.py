@@ -77,17 +77,17 @@ def figure(*, group: str, group_name: str, drop: bool, number: int, stem: str) -
         legend=alt.Legend(title=None, orient="top"),
     )
     base = alt.Chart()
-    thin = base.mark_rule(strokeWidth=1, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    thin = base.mark_rule(strokeWidth=1, aria=False).encode(  # ty: ignore[missing-attribute]
         y=y, x=alt.X("low_bonf:Q", title="Arm minus B-mix (points of capacity)"), x2="high_bonf:Q",
         color=colour,
     )  # fmt: skip
-    thick = base.mark_rule(strokeWidth=4, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    thick = base.mark_rule(strokeWidth=4, aria=False).encode(  # ty: ignore[missing-attribute]
         y=y, x="low95:Q", x2="high95:Q", color=colour
     )
-    dots = base.mark_point(filled=True, size=60, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=60, aria=False).encode(  # ty: ignore[missing-attribute]
         y=y, x="mean:Q", color=colour
     )
-    zero = base.mark_rule(color=theme.GREY_2, strokeDash=[4, 3]).encode(x=alt.datum(0))  # ty: ignore[unresolved-attribute]
+    zero = base.mark_rule(color=theme.GREY_2, strokeDash=[4, 3]).encode(x=alt.datum(0))  # ty: ignore[missing-attribute]
     note = "largest event of each month dropped" if drop else "all events"
     chart = (
         alt.layer(zero, thin, thick, dots, data=data.to_pandas())

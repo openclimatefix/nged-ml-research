@@ -9,7 +9,7 @@ The headline pool is the latest fold (2026-06) with all five world draws; the ot
 import json
 from pathlib import Path
 
-import e00573_steps as s573  # ty: ignore[unresolved-import]
+import e00573_steps as s573  # ty: ignore[import-not-found]
 import e00575_run as run
 import e00575_world as w
 import matplotlib

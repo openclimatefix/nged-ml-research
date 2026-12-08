@@ -96,12 +96,12 @@ def card(*, site: str) -> alt.TopLevelMixin:
         alt.Chart()
         .transform_filter(alt.datum.series == ARMS["ns_u_k"])
         .mark_area(opacity=0.2, color=ocf.DATA_BLUE)
-        .encode(x=x, y=alt.Y("low:Q", scale=alt.Scale(zero=False)), y2="high:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y=alt.Y("low:Q", scale=alt.Scale(zero=False)), y2="high:Q")  # ty: ignore[missing-attribute]
     )
     lines = (
         alt.Chart()
         .mark_line(strokeWidth=1.5)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=x,
             y=alt.Y("forecast:Q", title="Power (points of capacity)", scale=alt.Scale(zero=False)),
             color=alt.Color(
@@ -117,7 +117,7 @@ def card(*, site: str) -> alt.TopLevelMixin:
         alt.Chart()
         .transform_filter(alt.datum.series == ARMS["b0_k"])
         .mark_line(strokeWidth=1.5, color=charts.DARK, strokeDash=[4, 2])
-        .encode(x=x, y="observed:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y="observed:Q")  # ty: ignore[missing-attribute]
     )
     return (
         alt.layer(band, lines, truth)

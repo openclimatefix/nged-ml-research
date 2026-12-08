@@ -74,12 +74,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final
 
-import e00740_common as k740  # ty: ignore[unresolved-import]
-import e00740_score as k740score  # ty: ignore[unresolved-import]
-import e00751_common as k751  # ty: ignore[unresolved-import]
-import e00751_stats as stats751  # ty: ignore[unresolved-import]
-import e00753_columns as columns753  # ty: ignore[unresolved-import]
-import e00753_score as s753  # ty: ignore[unresolved-import]
+import e00740_common as k740  # ty: ignore[import-not-found]
+import e00740_score as k740score  # ty: ignore[import-not-found]
+import e00751_common as k751  # ty: ignore[import-not-found]
+import e00751_stats as stats751  # ty: ignore[import-not-found]
+import e00753_columns as columns753  # ty: ignore[import-not-found]
+import e00753_score as s753  # ty: ignore[import-not-found]
 import e00763_common as common
 import e00763_ext760 as ext
 import numpy as np
@@ -1019,8 +1019,8 @@ def load_truth() -> tuple[pl.DataFrame, dict[int, float]]:
     observed power, and its flags, as experiment 760's arms were fitted and scored with them.
     """
     if common.is_phase_b():
-        import e00410_stale_predict as stale  # ty: ignore[unresolved-import]
-        import e00633_common as k633  # ty: ignore[unresolved-import]
+        import e00410_stale_predict as stale  # ty: ignore[import-not-found]
+        import e00633_common as k633  # ty: ignore[import-not-found]
 
         os.environ["E00669_HIDE"] = "0"
         k633.GRID_END = ext.GRID_END  # ty: ignore[invalid-assignment]

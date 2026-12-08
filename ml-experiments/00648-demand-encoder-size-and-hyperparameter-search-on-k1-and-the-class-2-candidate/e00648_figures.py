@@ -52,7 +52,7 @@ def headline() -> None:
             y=alt.Y("row:N", sort=order, title=None, axis=alt.Axis(labelLimit=260))
         )
         rules = (
-            alt.Chart(pl.DataFrame({"x": [0.0, margin], "k": ["Zero", "Margin to pass"]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"x": [0.0, margin], "k": ["Zero", "Margin to pass"]}))  # ty: ignore[missing-attribute]
             .mark_rule(strokeDash=[4, 3], strokeWidth=2)
             .encode(
                 x="x:Q",
@@ -66,8 +66,8 @@ def headline() -> None:
                 ),
             )
         )
-        bars = base.mark_rule(color=theme.DATA_BLUE).encode(x="lo:Q", x2="hi:Q")  # ty: ignore[unresolved-attribute]
-        pts = base.mark_point(filled=True, size=60, color=theme.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+        bars = base.mark_rule(color=theme.DATA_BLUE).encode(x="lo:Q", x2="hi:Q")  # ty: ignore[missing-attribute]
+        pts = base.mark_point(filled=True, size=60, color=theme.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "gain:Q",
                 title="Gain over the unchanged network, 24-120 h CRPS (points of capacity; positive is better)",
@@ -112,7 +112,7 @@ def headline() -> None:
         base = alt.Chart(dm).encode(
             y=alt.Y("row:N", sort=order, title=None, axis=alt.Axis(labelLimit=260))
         )
-        pts = base.mark_point(filled=True, size=70).encode(  # ty: ignore[unresolved-attribute]
+        pts = base.mark_point(filled=True, size=70).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "v:Q",
                 title=m,
@@ -129,7 +129,7 @@ def headline() -> None:
             yOffset="network:N",
         )
         rule = (
-            alt.Chart(pl.DataFrame({"x": [lim]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"x": [lim]}))  # ty: ignore[missing-attribute]
             .mark_rule(strokeDash=[4, 3], color=theme.BRAND_ORANGE, strokeWidth=2)
             .encode(x="x:Q")
         )

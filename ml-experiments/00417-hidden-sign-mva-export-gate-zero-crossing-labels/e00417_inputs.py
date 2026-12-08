@@ -18,11 +18,11 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00087_regimes as regimes  # ty: ignore[unresolved-import]
-import e00397_prep as base  # ty: ignore[unresolved-import]
-import e00405_prep as prep405  # ty: ignore[unresolved-import]
-import e00412_inputs as i412  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00087_regimes as regimes  # ty: ignore[import-not-found]
+import e00397_prep as base  # ty: ignore[import-not-found]
+import e00405_prep as prep405  # ty: ignore[import-not-found]
+import e00412_inputs as i412  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.dp_operator import tan_phi_from_power_factor

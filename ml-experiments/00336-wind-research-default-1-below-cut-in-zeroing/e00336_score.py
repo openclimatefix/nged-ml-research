@@ -20,8 +20,8 @@ from typing import Final
 for _name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
     os.environ.setdefault(_name, "1")
 
-import e00303_score as score303  # noqa: E402  # isort: skip  # ty: ignore[unresolved-import]
-import e00326_score as score326  # noqa: E402  # isort: skip  # ty: ignore[unresolved-import]
+import e00303_score as score303  # noqa: E402  # isort: skip  # ty: ignore[import-not-found]
+import e00326_score as score326  # noqa: E402  # isort: skip  # ty: ignore[import-not-found]
 import e00336_common as common  # noqa: E402
 import numpy as np  # noqa: E402
 import polars as pl  # noqa: E402
@@ -134,7 +134,7 @@ def main() -> None:  # noqa: PLR0912, PLR0915
     )
     # The replicate cases are the usable hindcast cases initialised on or after 2025-01-01, found by
     # key in the full hindcast case list.
-    import e00303_ens_final as ens_final  # isort: skip  # ty: ignore[unresolved-import]
+    import e00303_ens_final as ens_final  # isort: skip  # ty: ignore[import-not-found]
 
     hind = ens_final.hindcast_cases(sites=sites)
     usable = hind["actual_norm"].is_finite().fill_null(value=False).to_numpy()

@@ -76,15 +76,15 @@ def figure_1() -> alt.TopLevelMixin:
     base = alt.Chart(data).encode(
         y=alt.Y("label:N", sort=data["label"].to_list(), title=None, axis=alt.Axis(labelLimit=330))
     )
-    points = base.mark_point(filled=True, size=70, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=70, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
         x=alt.X("difference:Q", title="Difference in quantile score (points of capacity)")
     )
-    bars = base.mark_rule(color=ocf.DATA_BLUE).encode(x="lower:Q", x2="upper:Q")  # ty: ignore[unresolved-attribute]
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=GREY).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(color=ocf.DATA_BLUE).encode(x="lower:Q", x2="upper:Q")  # ty: ignore[missing-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=GREY).encode(x="x:Q")  # ty: ignore[missing-attribute]
     dashed = alt.Chart(pl.DataFrame({"x": [0.3]})).mark_rule(
         color=ocf.BRAND_ORANGE, strokeDash=[4, 3]
     )
-    margin = dashed.encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    margin = dashed.encode(x="x:Q")  # ty: ignore[missing-attribute]
     return alt.layer(zero, margin, bars, points).properties(
         width=PLOT_WIDTH,
         height=300,
@@ -128,10 +128,10 @@ def figure_2() -> alt.TopLevelMixin:
             scale=alt.Scale(domain=list(ARM_COLOURS), range=list(ARM_COLOURS.values())),
         ),
     )
-    points = base.mark_point(filled=True, size=70).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=70).encode(  # ty: ignore[missing-attribute]
         x=alt.X("value:Q", title="Quantile score (points of capacity)", scale=alt.Scale(zero=False))
     )
-    bars = base.mark_rule().encode(x="lower_95:Q", x2="upper_95:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(x="lower_95:Q", x2="upper_95:Q")  # ty: ignore[missing-attribute]
     return (
         alt.layer(bars, points)
         .properties(width=PLOT_WIDTH - 230, height=190)

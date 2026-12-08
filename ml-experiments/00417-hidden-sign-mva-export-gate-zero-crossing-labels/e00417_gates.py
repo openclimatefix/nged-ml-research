@@ -22,9 +22,9 @@ from dataclasses import dataclass
 from datetime import timedelta
 from typing import Final
 
-import e00087_regimes as regimes  # ty: ignore[unresolved-import]
-import e00397_prep as base  # ty: ignore[unresolved-import]
-import e00405_pv as pv  # ty: ignore[unresolved-import]
+import e00087_regimes as regimes  # ty: ignore[import-not-found]
+import e00397_prep as base  # ty: ignore[import-not-found]
+import e00405_pv as pv  # ty: ignore[import-not-found]
 import e00417_day_flip as dayflip
 import e00417_diagnostics as diag
 import e00417_inputs as inputs

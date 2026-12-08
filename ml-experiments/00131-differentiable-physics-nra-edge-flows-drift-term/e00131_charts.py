@@ -69,7 +69,7 @@ def rule(*, value: float, axis: str, dash: bool = True) -> alt.Chart:
     mark = alt.Chart(pl.DataFrame({"v": [value]})).mark_rule(
         color=DARK, strokeDash=[4, 3] if dash else []
     )
-    return mark.encode(**{axis: "v:Q"})  # ty: ignore[unresolved-attribute]
+    return mark.encode(**{axis: "v:Q"})  # ty: ignore[missing-attribute]
 
 
 def colour_encoding(*, field: str = "arm") -> alt.Color:
@@ -108,7 +108,7 @@ def figure_tuning() -> alt.TopLevelMixin:
         ("recall_1_3d", "24 to 72 hours", 0.77),
     ):
         points = (
-            alt.Chart(table.filter(pl.col(column).is_not_null()))  # ty: ignore[unresolved-attribute]
+            alt.Chart(table.filter(pl.col(column).is_not_null()))  # ty: ignore[missing-attribute]
             .mark_point(filled=True, size=50, opacity=0.8)
             .encode(
                 x=alt.X(
@@ -176,7 +176,7 @@ def figure_gate() -> alt.TopLevelMixin:
             axis=alt.Axis(values=[0, 0.05, 0.5, 1, 3, 10]) if not domain else alt.Axis(),
         )
         bars = (
-            alt.Chart(table)  # ty: ignore[unresolved-attribute]
+            alt.Chart(table)  # ty: ignore[missing-attribute]
             .mark_bar()
             .encode(
                 y=alt.Y("year:N", title=None, sort=["tuning", "replicate"]),
@@ -209,7 +209,7 @@ def figure_recall_by_length() -> alt.TopLevelMixin:
         arm=pl.col("group").replace_strict(GROUP_LABEL), hours=pl.col("hours").clip(lower_bound=1)
     )
     points = (
-        alt.Chart(rows)  # ty: ignore[unresolved-attribute]
+        alt.Chart(rows)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=25, opacity=0.5)
         .encode(
             x=alt.X(
@@ -250,7 +250,7 @@ def figure_long_arm() -> alt.TopLevelMixin:
         arm=pl.col("group").replace_strict(GROUP_LABEL), days=pl.col("hours") / 24.0
     )
     points = (
-        alt.Chart(rows)  # ty: ignore[unresolved-attribute]
+        alt.Chart(rows)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=25, opacity=0.5)
         .encode(
             x=alt.X(
@@ -332,7 +332,7 @@ def figure_examples() -> alt.TopLevelMixin:
             "drift of the second one",
         ]
         panels.append(
-            alt.Chart(table)  # ty: ignore[unresolved-attribute]
+            alt.Chart(table)  # ty: ignore[missing-attribute]
             .mark_line()
             .encode(
                 x=alt.X("day:Q", title="Days from the transfer's start"),

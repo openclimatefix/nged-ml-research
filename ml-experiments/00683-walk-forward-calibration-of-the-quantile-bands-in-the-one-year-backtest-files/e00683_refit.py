@@ -13,7 +13,7 @@ month over the median of the last 7 origins of the month before. Writes `tables/
 from itertools import pairwise
 from typing import Final
 
-import e00668_score_lib as lib  # ty: ignore[unresolved-import]
+import e00668_score_lib as lib  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from e00683_calibrate import EXPERIMENT_DIR

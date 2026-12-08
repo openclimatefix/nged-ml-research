@@ -30,13 +30,13 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00407_score as s407  # ty: ignore[unresolved-import]
-import e00425_prep as prep425  # ty: ignore[unresolved-import]
-import e00425_score as sc  # ty: ignore[unresolved-import]
-import e00442_fit as fit  # ty: ignore[unresolved-import]
-import e00442_masks as masks_module  # ty: ignore[unresolved-import]
-import e00442_score as score  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00407_score as s407  # ty: ignore[import-not-found]
+import e00425_prep as prep425  # ty: ignore[import-not-found]
+import e00425_score as sc  # ty: ignore[import-not-found]
+import e00442_fit as fit  # ty: ignore[import-not-found]
+import e00442_masks as masks_module  # ty: ignore[import-not-found]
+import e00442_score as score  # ty: ignore[import-not-found]
 import polars as pl
 from plotting import ocf_theme as theme
 
@@ -119,12 +119,12 @@ def interval_panels(*, table: pl.DataFrame, groups: tuple[str, ...]) -> alt.VCon
             y=alt.Y("row:N", sort=order, title=None, axis=alt.Axis(labelLimit=200))
         )
         zero = (
-            alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
             .mark_rule(color="black", strokeDash=[4, 3])
             .encode(x="x:Q")
         )
         colour = _family_color(drop=(FAMILY_CONTROL, FAMILY_REFERENCE))
-        bars = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[unresolved-attribute]
+        bars = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "lower:Q",
                 title="CRPS difference from the control (points of capacity; negative is better)",
@@ -132,7 +132,7 @@ def interval_panels(*, table: pl.DataFrame, groups: tuple[str, ...]) -> alt.VCon
             x2="upper:Q",
             color=colour,
         )
-        dots = base.mark_point(filled=True, size=70, opacity=1).encode(x="mean:Q", color=colour)  # ty: ignore[unresolved-attribute]
+        dots = base.mark_point(filled=True, size=70, opacity=1).encode(x="mean:Q", color=colour)  # ty: ignore[missing-attribute]
         panels.append(
             (zero + bars + dots).properties(
                 width=WIDTH - 110, height=190, title=alt.TitleParams(group, anchor="start")
@@ -185,11 +185,11 @@ def figure_folds() -> None:
         for fold, value in json.loads(r["fold_differences"]).items()
     ]
     frame = pl.DataFrame(rows)
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(strokeDash=[4, 3]).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(strokeDash=[4, 3]).encode(x="x:Q")  # ty: ignore[missing-attribute]
     panels = []
     for group in SIX_EIGHT:
         dots = (
-            alt.Chart(frame.filter(pl.col("group") == group))  # ty: ignore[unresolved-attribute]
+            alt.Chart(frame.filter(pl.col("group") == group))  # ty: ignore[missing-attribute]
             .mark_point(filled=True, size=90, color=theme.BRAND_ORANGE)
             .encode(
                 x=alt.X(
@@ -226,7 +226,7 @@ def figure_absolute() -> None:
         family=pl.col("forecast").map_elements(lambda a: _family(arm=a), return_dtype=pl.String)
     )
     chart = (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=80)
         .encode(
             x=alt.X(
@@ -277,11 +277,11 @@ def figure_tails() -> None:
         family=pl.col("forecast").map_elements(lambda a: _family(arm=a), return_dtype=pl.String)
     )
     base = alt.Chart(frame).encode(y=alt.Y("forecast:N", sort=[fit.CONTROL, *ARMS], title=None))
-    dots = base.mark_point(filled=True, size=70).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=70).encode(  # ty: ignore[missing-attribute]
         x=alt.X("coverage:Q", title="Share of actuals at or below the quantile"),
         color=_family_color(drop=(FAMILY_REFERENCE,)),
     )
-    marks = base.mark_tick(color="black", thickness=2, size=14).encode(x="nominal:Q")  # ty: ignore[unresolved-attribute]
+    marks = base.mark_tick(color="black", thickness=2, size=14).encode(x="nominal:Q")  # ty: ignore[missing-attribute]
     chart = (
         (marks + dots)
         .properties(width=130, height=190)
@@ -388,21 +388,21 @@ def figure_examples() -> None:
         )
         x = alt.X("valid_time:T", title="Valid time (UTC)")
         base = alt.Chart(both).encode(x=x)
-        band = base.mark_area(opacity=0.12, clip=True, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        band = base.mark_area(opacity=0.12, clip=True, aria=False).encode(  # ty: ignore[missing-attribute]
             y=alt.Y("q05:Q", title="Power (MW)", scale=alt.Scale(zero=False)),
             y2="q95:Q",
             color=colour,
         )
-        median = base.mark_line(strokeWidth=1.6, clip=True, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        median = base.mark_line(strokeWidth=1.6, clip=True, aria=False).encode(  # ty: ignore[missing-attribute]
             y="q50:Q", color=colour
         )
         actual_line = (
-            alt.Chart(both.filter(pl.col("arm") == control))  # ty: ignore[unresolved-attribute]
+            alt.Chart(both.filter(pl.col("arm") == control))  # ty: ignore[missing-attribute]
             .mark_line(color="black", strokeWidth=1.4, aria=False)
             .encode(x=x, y="actual:Q")
         )
         night = (
-            alt.Chart(  # ty: ignore[unresolved-attribute]
+            alt.Chart(  # ty: ignore[missing-attribute]
                 both.filter(
                     (pl.col("arm") == control) & pl.col("cold_winter_night").fill_null(False)
                 )
@@ -445,13 +445,13 @@ def figure_examples() -> None:
         )
         b2 = alt.Chart(long_run).encode(x=xd)
         (
-            b2.mark_area(opacity=0.12, clip=True, aria=False).encode(  # ty: ignore[unresolved-attribute]
+            b2.mark_area(opacity=0.12, clip=True, aria=False).encode(  # ty: ignore[missing-attribute]
                 y=alt.Y("q05:Q", title="Power (MW)", scale=alt.Scale(zero=False)),
                 y2="q95:Q",
                 color=colour,
             )
-            + b2.mark_line(strokeWidth=1.6, clip=True, aria=False).encode(y="q50:Q", color=colour)  # ty: ignore[unresolved-attribute]
-            + alt.Chart(long_run.filter(pl.col("arm") == control))  # ty: ignore[unresolved-attribute]
+            + b2.mark_line(strokeWidth=1.6, clip=True, aria=False).encode(y="q50:Q", color=colour)  # ty: ignore[missing-attribute]
+            + alt.Chart(long_run.filter(pl.col("arm") == control))  # ty: ignore[missing-attribute]
             .mark_line(color="black", strokeWidth=1.4, aria=False)
             .encode(x=xd, y="actual:Q")
         ).properties(

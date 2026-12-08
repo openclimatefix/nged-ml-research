@@ -13,8 +13,8 @@ offsets about its own median). The replicate year compares with experiment 169's
 
 from typing import Final
 
-import e00311_common as common  # isort: skip  # ty: ignore[unresolved-import]
-import e00311_score as base  # isort: skip  # ty: ignore[unresolved-import]
+import e00311_common as common  # isort: skip  # ty: ignore[import-not-found]
+import e00311_score as base  # isort: skip  # ty: ignore[import-not-found]
 import e00330_common as own  # isort: skip
 import numpy as np
 import polars as pl

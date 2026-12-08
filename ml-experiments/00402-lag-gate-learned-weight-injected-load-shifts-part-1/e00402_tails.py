@@ -8,7 +8,7 @@ DATA_PATH_INTERNAL=... PYTHONPATH=<experiment 87 folder> uv run --no-sync python
 from pathlib import Path
 from typing import Final
 
-import e00402_mixture as mix  # ty: ignore[unresolved-import]
+import e00402_mixture as mix  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

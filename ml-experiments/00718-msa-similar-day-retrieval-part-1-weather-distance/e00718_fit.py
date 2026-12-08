@@ -39,16 +39,16 @@ os.environ.setdefault("E00667_PHASE", "train")
 
 from typing import Final
 
-import e00713_inputs as inp  # ty: ignore[unresolved-import]
-import e00713_layout as lay713  # ty: ignore[unresolved-import]
-import e00713_train as tr  # ty: ignore[unresolved-import]
+import e00713_inputs as inp  # ty: ignore[import-not-found]
+import e00713_layout as lay713  # ty: ignore[import-not-found]
+import e00713_train as tr  # ty: ignore[import-not-found]
 import e00718_arms as arms
 import e00718_batch as fb
 import e00718_model as f9
 import e00718_retrieval as ret
 import e00718_train as ftr
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 torch.set_num_threads(1)
@@ -110,8 +110,8 @@ def inputs_digest(*, source: object, cutoff_idx: int) -> str:
     of the fold's own days differs between the phases by design and is left out.
     """
     h = hashlib.sha256()
-    arrays = [source.dense_weather[..., :7], source.day_type]  # ty: ignore[unresolved-attribute]
-    ens = source.ens  # ty: ignore[unresolved-attribute]
+    arrays = [source.dense_weather[..., :7], source.day_type]  # ty: ignore[missing-attribute]
+    ens = source.ens  # ty: ignore[missing-attribute]
     if ens is not None:
         n_days = max(cutoff_idx // lay713.STEPS_PER_DAY - lay713.N_LEAD_DAYS - ens.first_day, 0)
         arrays += [ens.weather[:, :n_days], ens.filled[:, :n_days], ens.run_us[:, :n_days]]

@@ -30,15 +30,15 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00377_adapter as adapter377  # ty: ignore[unresolved-import]
-import e00381_score as s381  # ty: ignore[unresolved-import]
-import e00386_adapter as adapter  # ty: ignore[unresolved-import]
-import e00386_common as common386  # ty: ignore[unresolved-import]
-import e00386_score_a as stage_a  # ty: ignore[unresolved-import]
-import e00386_score_b as stage_b  # ty: ignore[unresolved-import]
-import e00386d_score as stage_d  # ty: ignore[unresolved-import]
-import e00415_prep as prep  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00377_adapter as adapter377  # ty: ignore[import-not-found]
+import e00381_score as s381  # ty: ignore[import-not-found]
+import e00386_adapter as adapter  # ty: ignore[import-not-found]
+import e00386_common as common386  # ty: ignore[import-not-found]
+import e00386_score_a as stage_a  # ty: ignore[import-not-found]
+import e00386_score_b as stage_b  # ty: ignore[import-not-found]
+import e00386d_score as stage_d  # ty: ignore[import-not-found]
+import e00415_prep as prep  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.eval_protocol import metrics

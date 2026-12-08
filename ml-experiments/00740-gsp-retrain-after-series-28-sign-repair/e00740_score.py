@@ -82,7 +82,7 @@ def parse_args() -> argparse.Namespace:
 
 def delivery_levels() -> tuple[float, ...]:
     """Return NGED's 13 delivery levels from the production contract, checked against `mine`."""
-    from contracts.common import DELIVERY_QUANTILES  # ty: ignore[unresolved-import]
+    from contracts.common import DELIVERY_QUANTILES  # ty: ignore[import-not-found]
 
     levels = tuple(float(q) for q in DELIVERY_QUANTILES)
     if [f"q{round(q * 100):02d}" for q in levels] != list(mine.DELIVERY_COLUMNS):
@@ -108,7 +108,7 @@ def with_truth(*, frame: pl.DataFrame, truth: pl.DataFrame) -> pl.DataFrame:
 
 def truth_frame() -> pl.DataFrame:
     """Return the installed arm's cleaned observed power (share of capacity), NaN dropped."""
-    import e00422_prep as prep422  # ty: ignore[unresolved-import]
+    import e00422_prep as prep422  # ty: ignore[import-not-found]
 
     clean, _, sites = mine.cleaned_truth()
     parts = []

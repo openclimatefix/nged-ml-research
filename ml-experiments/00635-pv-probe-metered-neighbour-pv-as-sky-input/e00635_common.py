@@ -9,10 +9,10 @@ farm injected at that Primary), which the arm-b and arm-c networks read as a sec
 from pathlib import Path
 from typing import Final
 
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00405_prep as p5  # ty: ignore[unresolved-import]
-import e00409_prep as p9  # ty: ignore[unresolved-import]
-import e00621_common as k  # ty: ignore[unresolved-import]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00405_prep as p5  # ty: ignore[import-not-found]
+import e00409_prep as p9  # ty: ignore[import-not-found]
+import e00621_common as k  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

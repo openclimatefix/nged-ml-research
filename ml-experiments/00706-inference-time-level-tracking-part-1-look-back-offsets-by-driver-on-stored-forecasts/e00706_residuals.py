@@ -27,7 +27,7 @@ import argparse
 import datetime as dt
 from typing import Final
 
-import e00706_common as c  # ty: ignore[unresolved-import]
+import e00706_common as c  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.eval_protocol.metrics import MEDIAN_INDEX

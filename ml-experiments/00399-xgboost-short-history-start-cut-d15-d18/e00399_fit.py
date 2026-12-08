@@ -32,13 +32,13 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00087_fit_demand as fd  # ty: ignore[unresolved-import]
-import e00087_regimes as regimes  # ty: ignore[unresolved-import]
-import e00381_fit as base  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00087_fit_demand as fd  # ty: ignore[import-not-found]
+import e00087_regimes as regimes  # ty: ignore[import-not-found]
+import e00381_fit as base  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-from cleaning_rules import new_meter_settling  # ty: ignore[unresolved-import]
+from cleaning_rules import new_meter_settling  # ty: ignore[import-not-found]
 from studies.power import scan_power
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 

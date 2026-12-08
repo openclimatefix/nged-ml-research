@@ -18,7 +18,7 @@ import e00770_common as mine
 import numpy as np
 
 if TYPE_CHECKING:
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
 N_ROWS: Final[int] = 14
 N_COLS: Final[int] = 48
@@ -155,7 +155,7 @@ def apply_steps(
     Returns:
         The history power (clipped as the network clips it) and the target, with the steps added.
     """
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     device = hist_power.device
     depth = torch.from_numpy(draw.depth).to(device)

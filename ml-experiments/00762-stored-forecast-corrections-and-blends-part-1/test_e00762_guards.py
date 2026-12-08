@@ -3,7 +3,7 @@
 
 from pathlib import Path
 
-import e00761_core as base  # ty: ignore[unresolved-import]
+import e00761_core as base  # ty: ignore[import-not-found]
 import e00762_checks as checks
 import e00762_core as core
 import e00762_gate as gate

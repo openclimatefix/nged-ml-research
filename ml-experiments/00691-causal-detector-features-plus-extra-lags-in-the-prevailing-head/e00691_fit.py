@@ -16,9 +16,9 @@ Usage: python e00691_fit.py [--months ...] [--seeds 0 1] [--workers 4]
 import argparse
 import multiprocessing as mp
 
-import e00650_common as c650  # ty: ignore[unresolved-import]
-import e00652_common as c652  # ty: ignore[unresolved-import]
-import e00687_fit as f687  # ty: ignore[unresolved-import]
+import e00650_common as c650  # ty: ignore[import-not-found]
+import e00652_common as c652  # ty: ignore[import-not-found]
+import e00687_fit as f687  # ty: ignore[import-not-found]
 import numpy as np
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 

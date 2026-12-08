@@ -60,7 +60,7 @@ def _title(*, text: str, lines: list[str]) -> alt.TitleParams:
 
 
 def _rule(*, value: float) -> alt.Chart:
-    return alt.Chart(pl.DataFrame({"x": [value]})).mark_rule(color="#999999").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    return alt.Chart(pl.DataFrame({"x": [value]})).mark_rule(color="#999999").encode(x="x:Q")  # ty: ignore[missing-attribute]
 
 
 def figure_headline() -> alt.TopLevelMixin:
@@ -83,8 +83,8 @@ def figure_headline() -> alt.TopLevelMixin:
     )
     return alt.layer(
         _rule(value=0.0),
-        base.mark_rule().encode(x="lower_95:Q", x2="upper_95:Q"),  # ty: ignore[unresolved-attribute]
-        base.mark_point(filled=True, size=70).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule().encode(x="lower_95:Q", x2="upper_95:Q"),  # ty: ignore[missing-attribute]
+        base.mark_point(filled=True, size=70).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "difference:Q",
                 title="Correlation with the CAMS anomaly minus ENS's (more positive is better)",
@@ -117,7 +117,7 @@ def figure_correlation() -> alt.TopLevelMixin:
     )
     order = list(ARM_LABELS.values())
     return (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_line(point=alt.OverlayMarkDef(filled=True, size=70))
         .encode(
             x=alt.X("band:N", sort=BANDS, title="Lead time", axis=alt.Axis(labelAngle=0)),
@@ -163,8 +163,8 @@ def figure_raw() -> alt.TopLevelMixin:
     data = pl.concat(pieces)
     line = pl.DataFrame({"x": [-0.5, 0.5], "y": [-0.5, 0.5]})
     return alt.layer(
-        alt.Chart(line).mark_line(color="#999999", strokeDash=[4, 3]).encode(x="x:Q", y="y:Q"),  # ty: ignore[unresolved-attribute]
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(line).mark_line(color="#999999", strokeDash=[4, 3]).encode(x="x:Q", y="y:Q"),  # ty: ignore[missing-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_line(point=alt.OverlayMarkDef(filled=True, size=50))
         .encode(
             x=alt.X("bin:Q", title="Forecast anomaly (raw, before calibration; unit PV shape)"),
@@ -224,7 +224,7 @@ def figure_cv() -> alt.TopLevelMixin:
     ).unpivot(index="month", variable_name="label", value_name="ratio")
     order = [ARM_LABELS["gefs"], ARM_LABELS["blend"]]
     points = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=80)
         .encode(
             x=alt.X(
@@ -247,7 +247,7 @@ def figure_cv() -> alt.TopLevelMixin:
         )
     )
     rules = (
-        alt.Chart(pl.DataFrame({"y": [1.0]})).mark_rule(color="#999999").encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [1.0]})).mark_rule(color="#999999").encode(y="y:Q")  # ty: ignore[missing-attribute]
     )
     return alt.layer(rules, points).properties(
         width=PLOT_WIDTH,
@@ -279,7 +279,7 @@ def figure_weights() -> alt.TopLevelMixin:
         .unpivot(index=["band", "lead"], variable_name="weight_on", value_name="weight")
     )
     return (
-        alt.Chart(weights)  # ty: ignore[unresolved-attribute]
+        alt.Chart(weights)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             x=alt.X("lead:N", sort=BANDS, title="Lead time", axis=alt.Axis(labelAngle=0)),

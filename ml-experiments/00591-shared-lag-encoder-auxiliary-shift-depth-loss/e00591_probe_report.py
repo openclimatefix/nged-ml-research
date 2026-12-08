@@ -30,8 +30,8 @@ import io
 import sys
 from contextlib import redirect_stdout
 
-import e00578_common as k578  # ty: ignore[unresolved-import]
-import e00581_bank as bank  # ty: ignore[unresolved-import]
+import e00578_common as k578  # ty: ignore[import-not-found]
+import e00581_bank as bank  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

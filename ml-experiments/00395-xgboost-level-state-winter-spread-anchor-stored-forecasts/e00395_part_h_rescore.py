@@ -15,8 +15,8 @@ import sys
 from pathlib import Path
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00395_part_f_build as build  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00395_part_f_build as build  # ty: ignore[import-not-found]
 import polars as pl
 
 HERE: Final[Path] = Path(__file__).parent

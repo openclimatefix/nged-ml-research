@@ -30,7 +30,7 @@ COLOURS: Final = {
 }
 ORDER: Final = list(COLOURS)
 ZERO = (
-    alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+    alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
     .mark_rule(color="#808080", strokeDash=[4, 3])
     .encode(x="x:Q")
 )
@@ -76,14 +76,14 @@ def figure_headline(results: dict) -> None:
                 "arm:N", legend=None, scale=alt.Scale(domain=ORDER, range=list(COLOURS.values()))
             ),
         )
-        bars = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[unresolved-attribute]
+        bars = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "lo:Q",
                 title="Quantile score minus arm D's, points (negative is better); 97.5% interval",
             ),
             x2="hi:Q",
         )
-        dots = base.mark_point(filled=True, size=90).encode(x="d:Q")  # ty: ignore[unresolved-attribute]
+        dots = base.mark_point(filled=True, size=90).encode(x="d:Q")  # ty: ignore[missing-attribute]
         panels.append(
             (ZERO + bars + dots).properties(
                 width=WIDTH, height=100 if label == "Replicate year" else 120, title=label
@@ -112,7 +112,7 @@ def figure_deciles(deciles: dict) -> None:
             rows.append({"decile": int(decile), "arm": arm, "gain": v[f"gain_{key}"]})
     data = pl.DataFrame(rows)
     chart = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X(
@@ -185,7 +185,7 @@ def figure_shape() -> None:
         rows.append(g)
     data = pl.concat(rows)
     chart = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X(
@@ -231,7 +231,7 @@ def figure_surface(surface: dict) -> None:
     }
     data = pl.DataFrame(rows).with_columns(variant=pl.col("variant").replace(labels))
     chart = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             y=alt.Y("variant:N", sort=list(labels.values()), title=None),

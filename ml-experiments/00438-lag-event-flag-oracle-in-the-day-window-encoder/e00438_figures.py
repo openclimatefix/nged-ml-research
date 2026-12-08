@@ -18,10 +18,10 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00428_data as data  # ty: ignore[unresolved-import]
-import e00428_predict as pr  # ty: ignore[unresolved-import]
-import e00428_score as score  # ty: ignore[unresolved-import]
-import e00438_run as run  # ty: ignore[unresolved-import]
+import e00428_data as data  # ty: ignore[import-not-found]
+import e00428_predict as pr  # ty: ignore[import-not-found]
+import e00428_score as score  # ty: ignore[import-not-found]
+import e00438_run as run  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from plotting import ocf_theme as theme  # noqa: F401
@@ -69,13 +69,13 @@ def figure_contrasts() -> None:
     base = alt.Chart(c.to_pandas())
     y = alt.Y("contrast:N", sort=CONTRAST_NAMES, title=None)
     colour = alt.Color("contrast:N", legend=None)
-    band = base.mark_rect(opacity=0.12, color="#888").encode(x="neg_mde:Q", x2="mde:Q")  # ty: ignore[unresolved-attribute]
-    rules = base.mark_rule(strokeWidth=1.5).encode(  # ty: ignore[unresolved-attribute]
+    band = base.mark_rect(opacity=0.12, color="#888").encode(x="neg_mde:Q", x2="mde:Q")  # ty: ignore[missing-attribute]
+    rules = base.mark_rule(strokeWidth=1.5).encode(  # ty: ignore[missing-attribute]
         y=y, x=alt.X("low:Q", title="Difference in CRPS (points; positive means E-oracle is worse)"), x2="high:Q",
         color=colour,
     )  # fmt: skip
-    dots = base.mark_point(filled=True, size=40).encode(y=y, x="difference:Q", color=colour)  # ty: ignore[unresolved-attribute]
-    zero = base.mark_rule(color="#888", strokeDash=[3, 3]).encode(x=alt.datum(0))  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=40).encode(y=y, x="difference:Q", color=colour)  # ty: ignore[missing-attribute]
+    zero = base.mark_rule(color="#888", strokeDash=[3, 3]).encode(x=alt.datum(0))  # ty: ignore[missing-attribute]
     chart = (
         (band + zero + rules + dots)
         .properties(width=WIDTH - 200, height=70)
@@ -104,7 +104,7 @@ def figure_absolute() -> None:
     chart = (
         alt.Chart(a.to_pandas())
         .mark_bar()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("arm:N", sort=ARMS, title=None, axis=alt.Axis(labelAngle=-45)),
             y=alt.Y("crps:Q", title="CRPS (points)"),
             color=alt.Color("arm:N", scale=alt.Scale(domain=ARMS, range=ARM_COLOURS), legend=None),
@@ -136,7 +136,7 @@ def figure_folds() -> None:
     chart = (
         alt.Chart(pl.DataFrame(rows).to_pandas())
         .mark_bar()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("month:N", title="Test month", sort=list(MONTHS)),
             y=alt.Y("difference:Q", title="E-oracle minus E3, CRPS (points)"),
             color=alt.Color("row_set:N", legend=alt.Legend(title=None, orient="top")),
@@ -188,7 +188,7 @@ def figure_examples(*, month: str, site: str) -> None:
         )
         pdata = d.to_pandas()
         band = (
-            alt.Chart(pdata)  # ty: ignore[unresolved-attribute]
+            alt.Chart(pdata)  # ty: ignore[missing-attribute]
             .mark_area(opacity=0.12)
             .encode(
                 x=x,
@@ -196,13 +196,13 @@ def figure_examples(*, month: str, site: str) -> None:
                 y2="q95:Q",
                 color=colour,
             )
-        )  # ty: ignore[unresolved-attribute]
-        median = alt.Chart(pdata).mark_line().encode(x=x, y="q50:Q", color=colour)  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
+        median = alt.Chart(pdata).mark_line().encode(x=x, y="q50:Q", color=colour)  # ty: ignore[missing-attribute]
         truth = (
-            alt.Chart(d.filter(pl.col("arm") == "E3").to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(d.filter(pl.col("arm") == "E3").to_pandas())  # ty: ignore[missing-attribute]
             .mark_line(color="#333", strokeDash=[2, 2])
             .encode(x=x, y="actual:Q")
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         chart = (band + median + truth).properties(
             width=WIDTH - 90, height=220,
             title=alt.TitleParams(
@@ -240,7 +240,7 @@ def figure_events() -> None:
     arms, colours = EVENT_ARMS, EVENT_COLOURS
     from datetime import UTC, datetime, timedelta
 
-    import e00087_common as common  # ty: ignore[unresolved-import]
+    import e00087_common as common  # ty: ignore[import-not-found]
 
     times = common.grid_times()
     power, _ = data.load_stack(include_eval=False)
@@ -296,16 +296,16 @@ def figure_events() -> None:
         )
         pdata = d.to_pandas()
         shade = (
-            alt.Chart(  # ty: ignore[unresolved-attribute]
+            alt.Chart(  # ty: ignore[missing-attribute]
                 pl.DataFrame(
                     {"a": [times[e["start"]]], "b": [times[min(e["end"], len(times) - 1)]]}
                 ).to_pandas()
             )
             .mark_rect(opacity=0.12, color="#888")
             .encode(x="a:T", x2="b:T")
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         band = (
-            alt.Chart(pdata)  # ty: ignore[unresolved-attribute]
+            alt.Chart(pdata)  # ty: ignore[missing-attribute]
             .mark_area(opacity=0.12)
             .encode(
                 x=x,
@@ -313,9 +313,9 @@ def figure_events() -> None:
                 y2="q95:Q",
                 color=colour,
             )
-        )  # ty: ignore[unresolved-attribute]
-        median = alt.Chart(pdata).mark_line().encode(x=x, y="q50:Q", color=colour)  # ty: ignore[unresolved-attribute]
-        truth = alt.Chart(grid.to_pandas()).mark_line(color="#333").encode(x=x, y="actual:Q")  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
+        median = alt.Chart(pdata).mark_line().encode(x=x, y="q50:Q", color=colour)  # ty: ignore[missing-attribute]
+        truth = alt.Chart(grid.to_pandas()).mark_line(color="#333").encode(x=x, y="actual:Q")  # ty: ignore[missing-attribute]
         panels.append(
             (shade + band + median + truth).properties(
                 width=WIDTH - 90,

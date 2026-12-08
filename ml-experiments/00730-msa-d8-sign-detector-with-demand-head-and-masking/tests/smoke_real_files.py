@@ -119,14 +119,14 @@ def load_smoke_729() -> object:
     path = next(Path(__file__).resolve().parents[2].glob("00729-*/tests/smoke_real_files.py"))
     spec = importlib.util.spec_from_file_location("smoke729", path)
     module = importlib.util.module_from_spec(spec)  # ty: ignore[invalid-argument-type]
-    spec.loader.exec_module(module)  # ty: ignore[unresolved-attribute]
-    module.MIN_S2_OUTPUT_SHARE = core.MIN_OUTPUT_SHARE  # ty: ignore[unresolved-attribute]
+    spec.loader.exec_module(module)  # ty: ignore[missing-attribute]
+    module.MIN_S2_OUTPUT_SHARE = core.MIN_OUTPUT_SHARE  # ty: ignore[missing-attribute]
     return module
 
 
 def check_s2_solar() -> str:
     """Run experiment 729's S2 check on the real base days against `MIN_OUTPUT_SHARE`."""
-    return load_smoke_729().check_s2_solar_on_clear_days()  # ty: ignore[unresolved-attribute]
+    return load_smoke_729().check_s2_solar_on_clear_days()  # ty: ignore[missing-attribute]
 
 
 def check_bank_s2() -> str:
@@ -147,7 +147,7 @@ def check_bank_s2() -> str:
     for seg in bank.segments:
         if seg.source != "S2" or seg.world not in ("solar", "both"):
             continue
-        days = (seg.cal_index >= 0) & smoke729.clear_days(cal=seg)  # ty: ignore[unresolved-attribute]
+        days = (seg.cal_index >= 0) & smoke729.clear_days(cal=seg)  # ty: ignore[missing-attribute]
         total += int(days.sum())
         with_output += int((seg.solar[days].max(axis=1) > 0).sum())
     if not total:
@@ -173,8 +173,8 @@ def clear_day_counts(*, cal: object, used: dict[str, np.ndarray]) -> dict[str, i
     Returns:
         The counts, keyed `split/season`.
     """
-    _, clear_day = stages.banks.clear_sun_up(csi=cal.csi, cosz=cal.cosz)  # ty: ignore[unresolved-attribute]
-    seasons = np.array([stages.banks.season_of(date=d) for d in cal.dates])  # ty: ignore[unresolved-attribute]
+    _, clear_day = stages.banks.clear_sun_up(csi=cal.csi, cosz=cal.cosz)  # ty: ignore[missing-attribute]
+    seasons = np.array([stages.banks.season_of(date=d) for d in cal.dates])  # ty: ignore[missing-attribute]
     return {
         f"{split}/{season}": int((clear_day & mask & (seasons == season)).sum())
         for split, mask in used.items()

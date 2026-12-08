@@ -12,15 +12,15 @@ memory rule. Usage: e00718_check_train.py
 
 import sys
 
-import e00713_model as mdl  # ty: ignore[unresolved-import]
-import e00713_train as tr  # ty: ignore[unresolved-import]
+import e00713_model as mdl  # ty: ignore[import-not-found]
+import e00713_train as tr  # ty: ignore[import-not-found]
 import e00718_check_batch as cb
 import e00718_model as f9
 import e00718_retrieval as ret
 import e00718_tables as tab
 import e00718_train as ftr
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 torch.set_num_threads(1)
 SMALL_BATCH = 32

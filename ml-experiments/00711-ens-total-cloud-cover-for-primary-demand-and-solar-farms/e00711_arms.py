@@ -17,7 +17,7 @@ stored PLP.
 from dataclasses import dataclass
 from typing import Final, Literal
 
-import e00707_arms as arms707  # ty: ignore[unresolved-import]
+import e00707_arms as arms707  # ty: ignore[import-not-found]
 
 TargetType = Literal["primary", "solar"]
 SummaryType = Literal["none", "t1", "t2", "t3", "temperature"]

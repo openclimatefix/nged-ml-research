@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 import altair as alt
-import e00578_common as k578  # ty: ignore[unresolved-import]
+import e00578_common as k578  # ty: ignore[import-not-found]
 import e00581_bank as bank
 import e00581_tails as tl
 import numpy as np
@@ -93,27 +93,27 @@ def panel(
             title="Days since the event's onset" if show_x else None,
             axis=alt.Axis(labels=show_x),
         )
-    )  # ty: ignore[unresolved-attribute]
-    band = base.mark_area(opacity=0.25).encode(  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
+    band = base.mark_area(opacity=0.25).encode(  # ty: ignore[missing-attribute]
         y=yaxis, y2="q95:Q", color=alt.value(COLOURS[names[0]])
     )
-    med = base.mark_line(strokeWidth=1.3).encode(  # ty: ignore[unresolved-attribute]
+    med = base.mark_line(strokeWidth=1.3).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("q50:Q", scale=alt.Scale(domain=[30, 135])), color=alt.value(COLOURS[names[0]])
     )
     t = pl.DataFrame(
         {"day": (truth["idx"].to_numpy() - onset) / 48.0, "y": 100 * truth["y"].to_numpy()}
     )
     tr = (
-        alt.Chart(t)  # ty: ignore[unresolved-attribute]
+        alt.Chart(t)  # ty: ignore[missing-attribute]
         .mark_line(color="#222222", strokeWidth=1.0)
         .encode(x="day:Q", y=alt.Y("y:Q", scale=alt.Scale(domain=[30, 135])))
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     ev = (
-        alt.Chart(pl.DataFrame({"a": [0.0], "b": [(end - onset) / 48.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"a": [0.0], "b": [(end - onset) / 48.0]}))  # ty: ignore[missing-attribute]
         .mark_rect(color="#999999", opacity=0.15)
         .encode(x="a:Q", x2="b:Q")
-    )  # ty: ignore[unresolved-attribute]
-    return alt.layer(ev, band, med, tr).properties(width=620, height=120, title=title)  # ty: ignore[invalid-return-type]
+    )  # ty: ignore[missing-attribute]
+    return alt.layer(ev, band, med, tr).properties(width=620, height=120, title=title)  # ty: ignore[invalid-explicit-return]
 
 
 def figure(
@@ -134,7 +134,7 @@ def figure(
             )
         )
         .resolve_scale(color="shared")
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     DOCS.mkdir(parents=True, exist_ok=True)
     slug = "".join(ch if ch.isalnum() else "_" for ch in name.lower().replace("%", "pct"))
     out = DOCS / f"{slug}.svg"
@@ -284,14 +284,14 @@ def summary() -> None:
                 x=alt.X("phase:N", sort=phases, title=None),
                 y=alt.Y(f"{value}:Q", title=None),
                 color=colour,
-            )  # ty: ignore[unresolved-attribute]
+            )  # ty: ignore[missing-attribute]
             layers = [base.mark_line(point=True)]
             if rule is not None:
                 layers.append(
-                    alt.Chart(pl.DataFrame({"y": [rule]}))  # ty: ignore[unresolved-attribute]
+                    alt.Chart(pl.DataFrame({"y": [rule]}))  # ty: ignore[missing-attribute]
                     .mark_rule(color="#999999", strokeDash=[4, 3])
                     .encode(y="y:Q")
-                )  # ty: ignore[unresolved-attribute]
+                )  # ty: ignore[missing-attribute]
             row.append(
                 alt.layer(*layers).properties(
                     width=290,
@@ -310,7 +310,7 @@ def summary() -> None:
             fontSize=13,
             subtitleFontSize=10,
         )
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     out = DOCS / "tails_by_phase.svg"
     chart.save(out)
     subprocess.run(

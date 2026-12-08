@@ -23,12 +23,12 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any, Final
 
-import e00410_stale_predict as stale  # ty: ignore[unresolved-import]
+import e00410_stale_predict as stale  # ty: ignore[import-not-found]
 import e00713_batch as bt
 import e00713_layout as lay
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 NAME: Final = "00713-msa-axial-attention-demand-network-part-1"
@@ -69,14 +69,14 @@ def run_frame_timing(*, origin: datetime) -> tuple[datetime, datetime, Path]:
     delay before the origin). A stub frame that `e00667_fold` writes for the months after 2026-06 holds
     the run date itself, so a path under `inputs/frames` is refused.
     """
-    import e00087_common as common  # ty: ignore[unresolved-import]
+    import e00087_common as common  # ty: ignore[import-not-found]
 
     path = common.demand_frame_path(run=origin - common.PUBLICATION_DELAY)
     assert "inputs/frames" not in path.as_posix(), f"{path} is a stub frame, not a stored run"
     frame = pl.read_parquet(path, columns=["nwp_init_time", "power_fcst_init_time"])
     forecast_origin = frame["power_fcst_init_time"].unique()
     assert len(forecast_origin) == 1, (path, forecast_origin)
-    return frame["nwp_init_time"].max(), forecast_origin[0], path  # ty: ignore[invalid-return-type]
+    return frame["nwp_init_time"].max(), forecast_origin[0], path  # ty: ignore[invalid-explicit-return]
 
 
 def chain_dir(*, root: Path, month: str) -> Path:
@@ -91,9 +91,9 @@ def load_pipeline(*, month: str, phase: str, chain_root: Path = ROOT_667) -> Pip
     os.environ["E00667_PHASE"] = phase
     os.environ.setdefault("E00667_ROOT", str(ROOT_667))
     sys.argv = ["e00574_fit.py", "fit", "--arm", "P5", "--months", month, "--seeds", "0"]
-    import e00574_fit as e  # ty: ignore[unresolved-import]
-    import e00632_data as d632  # ty: ignore[unresolved-import]
-    import e00667_fold as fold  # ty: ignore[unresolved-import]
+    import e00574_fit as e  # ty: ignore[import-not-found]
+    import e00632_data as d632  # ty: ignore[import-not-found]
+    import e00667_fold as fold  # ty: ignore[import-not-found]
 
     chain = chain_dir(root=chain_root, month=month)
     stats = chain_dir(root=ROOT_667, month=month) / "stats" / e.SPEC.b1 / f"{month}.npz"
@@ -192,7 +192,7 @@ def build_fold_data(*, pipe: Pipeline, device: str, keep_rows: bool = False) -> 
     month's reference origins in the training phase).
     """
     e, fold, d = pipe.e, pipe.fold, pipe.d632
-    import e00422_prep as prep422  # ty: ignore[unresolved-import]
+    import e00422_prep as prep422  # ty: ignore[import-not-found]
 
     clean = e.c.clean_stack()
     assert clean.shape[0] == bt.N_PRIMARIES
@@ -294,7 +294,7 @@ def flagged_counts(*, month: str, cutoff_us: int) -> dict[str, int]:
     half-hours before the fold's cutoff, and `scored_window` those from the cutoff to 15 days after
     the end of the fold month (the actuals of the scored 14-day horizons).
     """
-    import e00578_common as k578  # ty: ignore[unresolved-import]
+    import e00578_common as k578  # ty: ignore[import-not-found]
 
     ids = k578.sites()["time_series_id"].to_list()
     flagged = pl.read_parquet(stale.FLAGGED_KEYS).select("time_series_id", "valid_time")

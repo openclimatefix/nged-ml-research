@@ -25,9 +25,9 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00395_part_f_build as pf  # ty: ignore[unresolved-import]
-import e00395_part_h_rescore as ph  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00395_part_f_build as pf  # ty: ignore[import-not-found]
+import e00395_part_h_rescore as ph  # ty: ignore[import-not-found]
 import e00478_build as build
 import numpy as np
 import plotting.ocf_theme as ocf
@@ -233,7 +233,7 @@ def coverage_chart(*, name: str, rows: pl.DataFrame, events: pl.DataFrame) -> No
     )
     order = ["rows with no labelled event", "under 1 day", "1 to 7 days", "over 7 days"]
     chart = (
-        alt.Chart(sub)  # ty: ignore[unresolved-attribute]
+        alt.Chart(sub)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             x=alt.X("lag_count:O", title="Power lags inside an event (of 3)"),
@@ -258,7 +258,7 @@ def coverage_chart(*, name: str, rows: pl.DataFrame, events: pl.DataFrame) -> No
                 fontSize=11,
             ),
         )
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     OUT.mkdir(parents=True, exist_ok=True)
     chart.save(OUT / f"coverage_{name}.svg")
 

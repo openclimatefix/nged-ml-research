@@ -21,10 +21,10 @@ import math
 from dataclasses import dataclass
 from typing import Final, Literal
 
-import e00713_model as mdl  # ty: ignore[unresolved-import]
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
-from torch.nn import functional  # ty: ignore[unresolved-import]
+import e00713_model as mdl  # ty: ignore[import-not-found]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
+from torch.nn import functional  # ty: ignore[import-not-found]
 
 PATH_HIDDEN: Final = 32
 HEAD_FEATURES: Final = 5
@@ -184,7 +184,7 @@ class PvNet(mdl.MsaNet):
         features = torch.cat([values * okf[..., None], okf[..., None]], dim=-1)
         return gamma * (w2(functional.gelu(w1(features))) / r)
 
-    def _tokens(self, inp: PvInputs) -> tuple[torch.Tensor, torch.Tensor]:  # ty: ignore[invalid-method-override]
+    def _tokens(self, inp: PvInputs) -> tuple[torch.Tensor, torch.Tensor]:  # ty: ignore[incompatible-method-override]
         """Return 713's tokens with the history path added to rows 1 to 14 and the target path to row 0."""
         x, row_exists = super()._tokens(inp)
         if self.pv_hist_w1 is not None and not self.switches.top_row_only:
@@ -318,7 +318,7 @@ class PvNet(mdl.MsaNet):
             dim=-1,
         )
 
-    def forward(self, inp: PvInputs, *, return_attention: bool = False) -> mdl.MsaOutput:  # ty: ignore[invalid-method-override]
+    def forward(self, inp: PvInputs, *, return_attention: bool = False) -> mdl.MsaOutput:  # ty: ignore[incompatible-method-override]
         """Return the raw mixture outputs; an arm without a PV path runs 713's forward unchanged."""
         if not self.pv.any_path:
             return super().forward(inp, return_attention=return_attention)

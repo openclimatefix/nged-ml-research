@@ -95,14 +95,14 @@ def arm_panel(
 
     def shade_layer(axis):
         return (
-            alt.Chart(shade)  # ty: ignore[unresolved-attribute]
+            alt.Chart(shade)  # ty: ignore[missing-attribute]
             .mark_rect(color=SHADE_COLOUR, opacity=0.7, clip=True, aria=False)
             .encode(x=alt.X(f"a:{xtype}", scale=scale, axis=axis), x2="b")
         )
 
     def rule_layer(axis):
         return (
-            alt.Chart(rule_df)  # ty: ignore[unresolved-attribute]
+            alt.Chart(rule_df)  # ty: ignore[missing-attribute]
             .mark_rule(color=RULE_COLOUR, strokeDash=[6, 3], strokeWidth=1.3, aria=False, clip=True)
             .encode(x=alt.X(f"x:{xtype}", scale=scale, axis=axis))
         )
@@ -112,15 +112,15 @@ def arm_panel(
     if shade is not None:
         layers.append(shade_layer(top_axis))
     layers += [
-        base.mark_area(color=FORECAST_COLOUR, opacity=0.30, aria=False, clip=True).encode(x=top_x, y=alt.Y("lo:Q", scale=sy, title="% of capacity"), y2="hi:Q"),  # ty: ignore[unresolved-attribute]
-        base.mark_line(color=FORECAST_MEDIAN, strokeWidth=1.6, aria=False, clip=True).encode(x=top_x, y=alt.Y("med:Q", scale=sy)),  # ty: ignore[unresolved-attribute]
-        base.mark_line(color="black", strokeWidth=1.0, aria=False, clip=True).encode(x=top_x, y=alt.Y("obs:Q", scale=sy)),  # ty: ignore[unresolved-attribute]
+        base.mark_area(color=FORECAST_COLOUR, opacity=0.30, aria=False, clip=True).encode(x=top_x, y=alt.Y("lo:Q", scale=sy, title="% of capacity"), y2="hi:Q"),  # ty: ignore[missing-attribute]
+        base.mark_line(color=FORECAST_MEDIAN, strokeWidth=1.6, aria=False, clip=True).encode(x=top_x, y=alt.Y("med:Q", scale=sy)),  # ty: ignore[missing-attribute]
+        base.mark_line(color="black", strokeWidth=1.0, aria=False, clip=True).encode(x=top_x, y=alt.Y("obs:Q", scale=sy)),  # ty: ignore[missing-attribute]
     ]  # fmt: skip
     if label_nra is not None:
         layers.append(
             base.mark_line(
                 color="#306BFF", strokeDash=[5, 3], strokeWidth=1.3, aria=False, clip=True
-            ).encode(x=top_x, y=alt.Y("lab:Q", scale=sy))  # ty: ignore[unresolved-attribute]
+            ).encode(x=top_x, y=alt.Y("lab:Q", scale=sy))  # ty: ignore[missing-attribute]
         )
     if rule_df is not None:
         layers.append(rule_layer(top_axis))
@@ -136,13 +136,13 @@ def arm_panel(
             {"x0": [_xs(r["x0"], xtype) for r in strip], "x1": [_xs(r["x1"], xtype) for r in strip]}
         )
         strip_layers.append(
-            alt.Chart(sdf)  # ty: ignore[unresolved-attribute]
+            alt.Chart(sdf)  # ty: ignore[missing-attribute]
             .mark_rect(color=SKY, opacity=0.95, clip=True, aria=False)
             .encode(x=alt.X(f"x0:{xtype}", scale=scale, axis=bot_axis, title=xtitle), x2="x1")
         )
     else:  # invisible mark that only carries the x axis
         strip_layers.append(
-            alt.Chart(df.head(1))  # ty: ignore[unresolved-attribute]
+            alt.Chart(df.head(1))  # ty: ignore[missing-attribute]
             .mark_point(opacity=0, aria=False)
             .encode(x=alt.X(f"x:{xtype}", scale=scale, axis=bot_axis, title=xtitle))
         )
@@ -186,7 +186,7 @@ def legend(entries: list[dict]):
     rect = df.filter(pl.col("kind") == "band")
     if rect.height:
         layers.append(
-            alt.Chart(rect).mark_rect(height=11, aria=False).encode(  # ty: ignore[unresolved-attribute]
+            alt.Chart(rect).mark_rect(height=11, aria=False).encode(  # ty: ignore[missing-attribute]
                 x=alt.X("x:Q", scale=xs, axis=None), x2="x2:Q", y=alt.Y("y:Q", scale=ys, axis=None),
                 color=alt.Color("colour:N", scale=None, legend=None), opacity=alt.Opacity("alpha:Q", scale=None, legend=None),
             )
@@ -199,7 +199,7 @@ def legend(entries: list[dict]):
         sub = df.filter(pl.col("kind") == kind)
         if sub.height:
             layers.append(
-                alt.Chart(sub).mark_rule(strokeDash=dash, strokeWidth=width, aria=False).encode(  # ty: ignore[unresolved-attribute]
+                alt.Chart(sub).mark_rule(strokeDash=dash, strokeWidth=width, aria=False).encode(  # ty: ignore[missing-attribute]
                     x=alt.X("x:Q", scale=xs, axis=None), x2="x2:Q", y=alt.Y("y:Q", scale=ys, axis=None),
                     color=alt.Color("colour:N", scale=None, legend=None),
                 )
@@ -207,7 +207,7 @@ def legend(entries: list[dict]):
     layers.append(
         alt.Chart(df)
         .mark_text(align="left", baseline="middle", fontSize=11, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("tx:Q", scale=xs, axis=None),
             y=alt.Y("y:Q", scale=ys, axis=None),
             text="label:N",

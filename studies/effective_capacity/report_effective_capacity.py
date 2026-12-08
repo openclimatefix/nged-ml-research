@@ -1363,7 +1363,7 @@ def review_additions(*, root: Path, report: Report) -> None:
         for arm, value in re.findall(r"\| (B0|causal__KF|noDOY__KF) \| primary \| ([\d.]+)", text)
     }
     errors[("B0-noDOY", "primary")] = float(
-        re.search(r"\| B0-noDOY \(no day of year, static\) \| ([\d.]+)", text).group(1)  # ty: ignore[unresolved-attribute]
+        re.search(r"\| B0-noDOY \(no day of year, static\) \| ([\d.]+)", text).group(1)  # ty: ignore[missing-attribute]
     )
     report.heading("Review additions (post hoc arithmetic on the printed numbers)")
     if found is not None:

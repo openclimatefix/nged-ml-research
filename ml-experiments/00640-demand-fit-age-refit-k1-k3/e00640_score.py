@@ -16,10 +16,10 @@ Output: `data/ml-experiments/00640-*/score/cells_{net}.parquet`.
 import sys
 from datetime import timedelta
 
-import e00422_prep as prep  # ty: ignore[unresolved-import]
-import e00510_common as c  # ty: ignore[unresolved-import]
-import e00578_common as k578  # ty: ignore[unresolved-import]
-import e00582_arms as a  # ty: ignore[unresolved-import]
+import e00422_prep as prep  # ty: ignore[import-not-found]
+import e00510_common as c  # ty: ignore[import-not-found]
+import e00578_common as k578  # ty: ignore[import-not-found]
+import e00582_arms as a  # ty: ignore[import-not-found]
 import e00640_fold as fold
 import numpy as np
 import polars as pl

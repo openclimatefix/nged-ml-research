@@ -55,7 +55,7 @@ def dots(
     chart = (
         alt.Chart(t)
         .mark_point(filled=True, size=110, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("score:Q", title=x_title),
             y=alt.Y("group:N", sort=order, title=None),
             yOffset=alt.YOffset("arm:N", scale=alt.Scale(domain=list(COLOURS))),

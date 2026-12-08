@@ -36,10 +36,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Final
 
-import e00709_bocpd as bocpd  # ty: ignore[unresolved-import]
-import e00709_features as features  # ty: ignore[unresolved-import]
-import e00709_statdetect as statdetect  # ty: ignore[unresolved-import]
-import e00709_stats as stats  # ty: ignore[unresolved-import]
+import e00709_bocpd as bocpd  # ty: ignore[import-not-found]
+import e00709_features as features  # ty: ignore[import-not-found]
+import e00709_statdetect as statdetect  # ty: ignore[import-not-found]
+import e00709_stats as stats  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from e00712_prompt import (
@@ -1055,7 +1055,7 @@ def ensure_709_importable() -> None:
 def to_signal(*, table: AsOfTable) -> Any:
     """Wrap a table as a `e00709_signal.Signal` (causal: every arm reads an as-of table)."""
     ensure_709_importable()
-    import e00709_signal as signal  # ty: ignore[unresolved-import]
+    import e00709_signal as signal  # ty: ignore[import-not-found]
 
     return signal.Signal(arm=table.arm, causal=True, columns=table.columns, episodes=table.episodes)
 
@@ -1071,6 +1071,6 @@ def write_table(*, table: AsOfTable, folder: Path) -> Path:
         The path of the signal file.
     """
     ensure_709_importable()
-    import e00709_signal as signal  # ty: ignore[unresolved-import]
+    import e00709_signal as signal  # ty: ignore[import-not-found]
 
     return signal.write_signal(signal=to_signal(table=table), folder=folder)

@@ -42,7 +42,7 @@ def attach_tables_on_cpu(*, standardiser: object) -> None:
     Args:
         standardiser: The fold's standardiser, from the training rows.
     """
-    import e00726_candidate_panel as cp  # ty: ignore[unresolved-import]
+    import e00726_candidate_panel as cp  # ty: ignore[import-not-found]
 
     cols, origin = cp.e.d560.raw_table(source="ft", cache=cp.e.W560 / "expected")
     cp.e.CTX["origin_ft"] = cp.np.asarray(origin)
@@ -73,7 +73,7 @@ def main(*, argv: Sequence[str]) -> str:
         "e00726_candidate_panel.py", "e581_all", "--root", "e667", "--month", month,
         "--seeds", "0", "--device", "cpu",
     ]  # fmt: skip
-    import e00726_candidate_panel as cp  # ty: ignore[unresolved-import]
+    import e00726_candidate_panel as cp  # ty: ignore[import-not-found]
 
     clean = cp.e.c.clean_stack()
     assert clean.shape == cp.GRID_SHAPE, (clean.shape, cp.GRID_SHAPE)

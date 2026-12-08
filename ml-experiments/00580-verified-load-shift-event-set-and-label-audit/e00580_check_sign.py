@@ -16,7 +16,7 @@ PYTHONPATH=ml-experiments/00580-verified-load-shift-event-set-and-label-audit:ml
 ```
 """
 
-import e00580_verify as v  # ty: ignore[unresolved-import]
+import e00580_verify as v  # ty: ignore[import-not-found]
 import numpy as np
 
 N = 48 * 60

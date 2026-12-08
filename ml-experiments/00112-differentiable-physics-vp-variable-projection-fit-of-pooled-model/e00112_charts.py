@@ -120,12 +120,12 @@ def figure_1_headline() -> alt.TopLevelMixin:
         part = table.filter(pl.col("contrast").is_in(group))
         y = alt.Y("contrast:N", sort=group, title=None, axis=alt.Axis(labelLimit=300))
         rule = (
-            alt.Chart(part)  # ty: ignore[unresolved-attribute]
+            alt.Chart(part)  # ty: ignore[missing-attribute]
             .mark_rule(strokeWidth=2, color=ocf.BRAND_ORANGE)
             .encode(y=y, x="low:Q", x2="high:Q")
         )
         dot = (
-            alt.Chart(part)  # ty: ignore[unresolved-attribute]
+            alt.Chart(part)  # ty: ignore[missing-attribute]
             .mark_point(filled=True, size=70, color=ocf.BRAND_ORANGE)
             .encode(
                 y=y,
@@ -136,17 +136,17 @@ def figure_1_headline() -> alt.TopLevelMixin:
             )
         )
         ring = (
-            alt.Chart(part.drop_nulls("replicate"))  # ty: ignore[unresolved-attribute]
+            alt.Chart(part.drop_nulls("replicate"))  # ty: ignore[missing-attribute]
             .mark_point(filled=False, size=70, color=ocf.DATA_BLUE, strokeWidth=2)
             .encode(y=y, x="replicate:Q")
         )
         text = (
-            alt.Chart(part)  # ty: ignore[unresolved-attribute]
+            alt.Chart(part)  # ty: ignore[missing-attribute]
             .mark_text(align="left", dx=8, fontSize=10)
             .encode(y=y, x="high:Q", text="sites:N")
         )
         zero = (
-            alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
             .mark_rule(color="#888888", strokeDash=[4, 3])
             .encode(x="x:Q")
         )
@@ -185,7 +185,7 @@ def figure_2_objectives() -> alt.TopLevelMixin:
     ]
     table = pl.DataFrame(rows)
     return (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             y=alt.Y("fit:N", sort=list(labels.values()), title=None),
@@ -234,7 +234,7 @@ def figure_3_scores() -> alt.TopLevelMixin:
     table = pl.DataFrame(rows)
     order = [label for label in ARM_LABELS.values() if label in set(table["arm"])]
     return (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             y=alt.Y("arm:N", sort=order, title=None),
@@ -307,7 +307,7 @@ def figure_4_weeks() -> alt.TopLevelMixin:
     domain = ["Actual", *labels.values()]
     colours = ["#222222", ocf.BRAND_ORANGE, ocf.DATA_PURPLE, ocf.DATA_BLUE, ocf.DATA_GREEN]
     return (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=1)
         .encode(
             x=alt.X(
@@ -365,7 +365,7 @@ def figure_5_profile() -> alt.TopLevelMixin | None:
     panels = []
     for config in out:
         line = (
-            alt.Chart(pl.DataFrame([r for r in rows if r["config"] == config]))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame([r for r in rows if r["config"] == config]))  # ty: ignore[missing-attribute]
             .mark_line(point=True, color=ocf.BRAND_ORANGE)
             .encode(
                 x=alt.X("multiplier:Q", title="Multiplier on the convex capacity path"),
@@ -373,7 +373,7 @@ def figure_5_profile() -> alt.TopLevelMixin | None:
             )
         )
         points = (
-            alt.Chart(pl.DataFrame([m for m in marks if m["config"] == config]))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame([m for m in marks if m["config"] == config]))  # ty: ignore[missing-attribute]
             .mark_point(filled=True, size=40)
             .encode(
                 x="multiplier:Q",
@@ -442,7 +442,7 @@ def figure_6_gate() -> alt.TopLevelMixin | None:
     for label in names.values():
         part = table.filter(pl.col("measure") == label)
         bars = (
-            alt.Chart(part)  # ty: ignore[unresolved-attribute]
+            alt.Chart(part)  # ty: ignore[missing-attribute]
             .mark_bar(color=ocf.DATA_BLUE)
             .encode(
                 y=alt.Y("run:N", title=None, sort=None),
@@ -450,7 +450,7 @@ def figure_6_gate() -> alt.TopLevelMixin | None:
             )
         )
         rule = (
-            alt.Chart(part)  # ty: ignore[unresolved-attribute]
+            alt.Chart(part)  # ty: ignore[missing-attribute]
             .mark_rule(color=ocf.BRAND_ORANGE, strokeDash=[4, 3])
             .encode(x="limit:Q")
         )

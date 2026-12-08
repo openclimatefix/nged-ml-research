@@ -11,9 +11,9 @@ Writes CSV tables to `data/ml-experiments/00589-*/tables/` and prints every numb
 Usage: DATA_PATH_INTERNAL=... python e00589_tables.py
 """
 
-import e00578_common as k578  # ty: ignore[unresolved-import]
-import e00582_common as k582  # ty: ignore[unresolved-import]
-import e00582_score as sc  # ty: ignore[unresolved-import]
+import e00578_common as k578  # ty: ignore[import-not-found]
+import e00582_common as k582  # ty: ignore[import-not-found]
+import e00582_score as sc  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

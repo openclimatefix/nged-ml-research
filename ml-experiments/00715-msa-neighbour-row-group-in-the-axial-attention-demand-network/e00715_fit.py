@@ -54,14 +54,14 @@ from pathlib import Path
 
 os.environ["E00667_PHASE"] = "train"
 
-import e00713_arms as a713  # ty: ignore[unresolved-import]
-import e00713_model as mdl  # ty: ignore[unresolved-import]
-import e00713_train as tr713  # ty: ignore[unresolved-import]
+import e00713_arms as a713  # ty: ignore[import-not-found]
+import e00713_model as mdl  # ty: ignore[import-not-found]
+import e00713_train as tr713  # ty: ignore[import-not-found]
 import e00715_arms as arms
 import e00715_model as f4
 import e00715_neighbours as nb
 import e00715_train as tr
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 torch.set_num_threads(1)
@@ -122,7 +122,7 @@ def real_world(
     *, month: str, seed: int, spec: arms.ArmSpec, device: str, data_dir: Path
 ) -> tuple[tr.F4World, dict]:
     """Load the fold's dense arrays and build the `F4World` (the real pipeline; needs the data folder)."""
-    import e00713_inputs as inp  # ty: ignore[unresolved-import]
+    import e00713_inputs as inp  # ty: ignore[import-not-found]
     import e00715_batch as fb
     from studies.eval_protocol.slices import MVA_ONLY_LABELS
 
@@ -182,8 +182,8 @@ def new_model(
     encoders = a713.resolve(arm=spec.start_arm(data_dir=data_dir), data_dir=data_dir).encoders
     if spec.neighbour_path:
         model: mdl.MsaNet = f4.F4Net(switches=spec.switches)
-        model.load_mstar_state(state)  # ty: ignore[unresolved-attribute]
-        model.checkpoint_neighbours = checkpoint_neighbours  # ty: ignore[unresolved-attribute]
+        model.load_mstar_state(state)  # ty: ignore[missing-attribute]
+        model.checkpoint_neighbours = checkpoint_neighbours  # ty: ignore[missing-attribute]
     else:
         model = mdl.MsaNet(switches=spec.switches)
         model.load_state_dict(state)

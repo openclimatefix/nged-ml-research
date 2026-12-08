@@ -11,7 +11,7 @@ It reads no injected series and no placebo.
 
 import json
 
-import e00269_common as c269  # ty: ignore[unresolved-import]
+import e00269_common as c269  # ty: ignore[import-not-found]
 import e00479_anomaly as anomaly
 import e00479_common as common
 from scipy.stats import norm

@@ -32,8 +32,8 @@ from typing import Any, Final
 import e00721_paths  # noqa: F401
 
 # isort: split
-import e00713_layout as lay  # ty: ignore[unresolved-import]
-import e00716_batch as pvb  # ty: ignore[unresolved-import]
+import e00713_layout as lay  # ty: ignore[import-not-found]
+import e00716_batch as pvb  # ty: ignore[import-not-found]
 import e00721_batch as sgb
 import e00721_core as core
 import e00721_fit as fit
@@ -41,7 +41,7 @@ import e00721_jobs as jobs
 import e00721_train as trn
 import e00721_worlds as wd
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 PROBE_FOLDER: Final = "probes"
 """Folder, under the experiment's output root, of the probe files: `<world>_<fold>.json` holding `{"D5": mw, "D10": mw}`."""
@@ -107,7 +107,7 @@ def capacities(
     *, fold: str, sites: list[str], world: str, probe: ProbeProvider, power_cap_mw: np.ndarray
 ) -> np.ndarray:
     """Return `(16,)` as-of AC capacity in MW: experiment 716's table, with D5 and D10 from the probe."""
-    import e00716_pv as pv  # ty: ignore[unresolved-import]
+    import e00716_pv as pv  # ty: ignore[import-not-found]
 
     caps = np.array([c.mw for c in pv.capacity_table(fold=fold, sites=sites)])
     probed = probe.capacity_mw(world=world, fold=fold)
@@ -151,7 +151,7 @@ def grid_of_experiment_87() -> Generator[None]:
     experiment 412 have 121,248, so `load_panel` raises. Both grids start on 2019-09-01 00:00, so the
     first 121,248 stamps are the same half-hours (checked against the real files).
     """
-    import e00087_common as common  # ty: ignore[unresolved-import]
+    import e00087_common as common  # ty: ignore[import-not-found]
 
     old = common.GRID_END
     common.GRID_END = GRID_END_87
@@ -190,10 +190,10 @@ def load_grid_inputs(*, fold: str, seed: int, phase: str, with_farms: bool = Tru
 
     The loading order keeps the grids equal.
     """
-    import e00422_prep as p422  # ty: ignore[unresolved-import]
-    import e00506_data as d506  # ty: ignore[unresolved-import]
-    import e00713_inputs as inp  # ty: ignore[unresolved-import]
-    import e00720_real as real  # ty: ignore[unresolved-import]
+    import e00422_prep as p422  # ty: ignore[import-not-found]
+    import e00506_data as d506  # ty: ignore[import-not-found]
+    import e00713_inputs as inp  # ty: ignore[import-not-found]
+    import e00720_real as real  # ty: ignore[import-not-found]
 
     pipe = inp.load_pipeline(month=fold, phase=phase, chain_root=inp.chain_root_of_seed(seed=seed))
     n713 = int(pipe.d632.dense_raw().shape[1])
@@ -286,8 +286,8 @@ def pv_tables(
 
     Stage 1 reads the dense `p`, and stages 2 and 3 read the ensemble table.
     """
-    import e00716_pv as pv  # ty: ignore[unresolved-import]
-    from e00422_prep import GRID_START_US, STEP_US  # ty: ignore[unresolved-import]
+    import e00716_pv as pv  # ty: ignore[import-not-found]
+    from e00422_prep import GRID_START_US, STEP_US  # ty: ignore[import-not-found]
 
     raw = pipe.d632.dense_raw()
     n_grid = raw.shape[1]
@@ -346,7 +346,7 @@ def pv_tables(
 
 def series_id_array(*, sites: list[str]) -> np.ndarray:
     """Return `(16,)` experiment 87's `time_series_id` of each Primary in panel order."""
-    import e00087_common as common  # ty: ignore[unresolved-import]
+    import e00087_common as common  # ty: ignore[import-not-found]
 
     ids = {
         r["site"]: int(r["time_series_id"])
@@ -373,8 +373,8 @@ def build_real_arm_world(
 
     `phase` is `train` or `predict`: in the train phase every value at or after the cutoff is NaN.
     """
-    import e00397_prep as prep397  # ty: ignore[unresolved-import]
-    import e00713_inputs as inp  # ty: ignore[unresolved-import]
+    import e00397_prep as prep397  # ty: ignore[import-not-found]
+    import e00713_inputs as inp  # ty: ignore[import-not-found]
 
     spec = core.ARM_SPECS[job.arm]
     gi = load_grid_inputs(fold=job.fold, seed=job.seed, phase=phase)
@@ -479,8 +479,8 @@ def synthetic_inputs(*, gi: GridInputs, seed: int, day_offset_points: float) -> 
     The gross demand is `known_demand` of the real calendar (bank holidays included) and the real 2 m
     temperature; the PV term is `C u` with the real shortwave likelihood `u`.
     """
-    import e00713_known_answer as ka  # ty: ignore[unresolved-import]
-    from e00422_prep import GRID_START_US  # ty: ignore[unresolved-import]
+    import e00713_known_answer as ka  # ty: ignore[import-not-found]
+    from e00422_prep import GRID_START_US  # ty: ignore[import-not-found]
 
     panel, n_grid = gi.panel, len(gi.panel.stamp_us)
     temperature = np.where(
@@ -559,7 +559,7 @@ def build_synthetic_arm_world(
     the true sign of all four trains the sign head (the page does not say which labels the synthetic
     world uses). Stage 1 only, so the world mode of `PvSource` reads the dense `p`.
     """
-    import e00713_inputs as inp  # ty: ignore[unresolved-import]
+    import e00713_inputs as inp  # ty: ignore[import-not-found]
 
     spec = core.ARM_SPECS[job.arm]
     gi = load_grid_inputs(

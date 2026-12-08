@@ -70,7 +70,7 @@ def headline(scores: Path, out: Path) -> None:
             for b, x in zip(BANDS, v, strict=True)
         ]
     df = pl.DataFrame(rows)
-    base = alt.Chart(df).encode(  # ty: ignore[unresolved-attribute]
+    base = alt.Chart(df).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("band:N", sort=BANDS, title=None),
         yOffset=alt.YOffset("series:N", sort=list(COLOURS)),
         color=alt.Color(
@@ -82,19 +82,19 @@ def headline(scores: Path, out: Path) -> None:
         ),
     )
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="#555", strokeDash=[4, 3])
         .encode(x="x:Q")
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     chart = (
-        base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "lo:Q",
                 title="K1's CRPS minus BG2's CRPS (points of capacity; below 0 means K1 is better, dashed line: equal)",
             ),
             x2="hi:Q",
         )
-        + base.mark_point(filled=True, size=60).encode(x="d:Q")  # ty: ignore[unresolved-attribute]
+        + base.mark_point(filled=True, size=60).encode(x="d:Q")  # ty: ignore[missing-attribute]
         + zero
     ).properties(
         width=560,
@@ -108,7 +108,7 @@ def headline(scores: Path, out: Path) -> None:
             fontSize=12,
             subtitleFontSize=11,
         ),
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     chart.save(str(out / "k1_minus_bg2_by_lead_band.svg"))
 
 
@@ -125,7 +125,7 @@ def by_primary(scores: Path, out: Path) -> None:
     )
     order = w["key"].to_list()
     chart = (
-        alt.Chart(w)  # ty: ignore[unresolved-attribute]
+        alt.Chart(w)  # ty: ignore[missing-attribute]
         .mark_bar(color=theme.DATA_BLUE)
         .encode(
             y=alt.Y("key:N", sort=order, title=None),
@@ -185,12 +185,12 @@ def example(out: Path) -> None:
             axis=alt.Axis(values=[0, 48, 96, 144, 192, 240]),
         )
         band = (
-            alt.Chart(d)  # ty: ignore[unresolved-attribute]
+            alt.Chart(d)  # ty: ignore[missing-attribute]
             .mark_area(opacity=0.25, color=theme.DATA_BLUE)
             .encode(x=x, y=alt.Y("q05:Q", title="Power (MW)"), y2="q95:Q")
-        )  # ty: ignore[unresolved-attribute]
-        med = alt.Chart(d).mark_line(color=theme.DATA_BLUE).encode(x=x, y="q50:Q")  # ty: ignore[unresolved-attribute]
-        obs = alt.Chart(act).mark_line(color="#222", strokeWidth=1).encode(x=x, y="actual:Q")  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
+        med = alt.Chart(d).mark_line(color=theme.DATA_BLUE).encode(x=x, y="q50:Q")  # ty: ignore[missing-attribute]
+        obs = alt.Chart(act).mark_line(color="#222", strokeWidth=1).encode(x=x, y="actual:Q")  # ty: ignore[missing-attribute]
         panels.append((band + med + obs).properties(width=560, height=170, title=name))
     alt.vconcat(*panels).properties(
         title=alt.TitleParams(

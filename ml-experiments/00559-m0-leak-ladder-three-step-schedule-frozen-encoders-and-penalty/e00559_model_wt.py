@@ -11,8 +11,8 @@ shuffled-day placebo of the same three columns.
 from typing import Final
 
 import e00559_model as m
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
 WT_COLS: Final = slice(37, 40)
 N_INPUTS_WT: Final[int] = 40

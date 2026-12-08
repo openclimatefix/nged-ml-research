@@ -86,7 +86,7 @@ def dot_interval(
     y = alt.Y("row:N", sort=order, title=None, axis=alt.Axis(labelLimit=label_width))
     offset = alt.YOffset("year:N", scale=alt.Scale(domain=list(YEAR_LABELS.values())))
     base = alt.Chart(table).encode(y=y, yOffset=offset, color=colour)
-    rule = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    rule = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "low:Q",
             scale=alt.Scale(
@@ -103,11 +103,11 @@ def dot_interval(
         float(cast(float, table["low"].min())) - pad,
         float(cast(float, table["high"].max())) + pad,
     ]
-    dot = base.mark_point(filled=True, size=55).encode(  # ty: ignore[unresolved-attribute]
+    dot = base.mark_point(filled=True, size=55).encode(  # ty: ignore[missing-attribute]
         x=alt.X("estimate:Q", title=x_title, scale=alt.Scale(domain=domain))
     )
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=GREY, strokeDash=[4, 3])
         .encode(x="x:Q")
     )
@@ -308,7 +308,7 @@ def figure_gate() -> alt.TopLevelMixin:
     table = pl.DataFrame(rows)
     order = list(dict.fromkeys(r["injection"] for r in rows))
     bars = (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             y=alt.Y("injection:N", sort=order, title=None),
@@ -327,7 +327,7 @@ def figure_gate() -> alt.TopLevelMixin:
         )
     )
     rules = (
-        alt.Chart(pl.DataFrame({"x": [0.2, 0.5]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.2, 0.5]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=GREY, strokeDash=[4, 3])
         .encode(x="x:Q")
     )
@@ -367,7 +367,7 @@ def figure_tails() -> alt.TopLevelMixin:
             )
     table = pl.DataFrame(rows)
     chart = (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=70)
         .encode(
             x=alt.X(
@@ -389,7 +389,7 @@ def figure_tails() -> alt.TopLevelMixin:
         .properties(width=WIDTH - 80, height=160)
     )
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=GREY, strokeDash=[4, 3])
         .encode(x="x:Q")
     )
@@ -429,7 +429,7 @@ def figure_month_hour() -> alt.TopLevelMixin:
         legend=alt.Legend(title=None, orient="top"),
     )
     months = (
-        alt.Chart(pl.DataFrame(month_rows).sort("month"))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(month_rows).sort("month"))  # ty: ignore[missing-attribute]
         .mark_line(point=True, strokeWidth=2)
         .encode(
             x=alt.X("month:O", title="Calendar month of the run (both directions' scored years)"),
@@ -439,7 +439,7 @@ def figure_month_hour() -> alt.TopLevelMixin:
         .properties(width=WIDTH - 80, height=170)
     )
     hours = (
-        alt.Chart(pl.DataFrame(hour_rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(hour_rows))  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             x=alt.X(
@@ -489,7 +489,7 @@ def figure_absolute() -> alt.TopLevelMixin:
                 )
     domain = ["GAM-0 (no Kalman filter)", "GAM-K", "ENC-cpt", "ENC-c"]
     chart = (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_line(point=True, strokeWidth=2)
         .encode(
             x=alt.X(
@@ -546,7 +546,7 @@ def figure_seeds() -> alt.TopLevelMixin:
             }
         )
     chart = (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=70)
         .encode(
             x=alt.X(

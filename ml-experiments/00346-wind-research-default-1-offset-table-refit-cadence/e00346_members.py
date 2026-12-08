@@ -23,8 +23,8 @@ def build_one(init_text: str) -> tuple[str, int, float]:
     """Write one run's member rows; return its date, row count, and seconds."""
     from datetime import datetime
 
-    import e00259_common as c259  # ty: ignore[unresolved-import]
-    import e00259_hindcast as hind  # ty: ignore[unresolved-import]
+    import e00259_common as c259  # ty: ignore[import-not-found]
+    import e00259_hindcast as hind  # ty: ignore[import-not-found]
     import e00346_common as common
     import numpy as np
     import patito as pt

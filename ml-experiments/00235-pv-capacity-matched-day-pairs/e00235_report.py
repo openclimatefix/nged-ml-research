@@ -184,11 +184,11 @@ def dot_chart(
         ),
     )
     y_scale = alt.Scale(domain=y_domain)
-    bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("lo:Q", scale=y_scale, title=y_title),
         y2="hi:Q",
     )
-    points = base.mark_point(filled=True, size=45).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=45).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("value:Q", scale=y_scale)
     )
     layers = [bars, points]
@@ -197,7 +197,7 @@ def dot_chart(
             0,
             alt.Chart(pl.DataFrame({"y": [reference]}))
             .mark_rule(color="#808080", strokeDash=[4, 3])
-            .encode(y=alt.Y("y:Q", scale=y_scale)),  # ty: ignore[unresolved-attribute]
+            .encode(y=alt.Y("y:Q", scale=y_scale)),  # ty: ignore[missing-attribute]
         )
     return alt.layer(*layers).properties(width=WIDTH, height=280, title=title)
 

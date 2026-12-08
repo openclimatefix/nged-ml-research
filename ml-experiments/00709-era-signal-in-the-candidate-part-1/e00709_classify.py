@@ -30,7 +30,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Final, Literal
 
-import e00687_features as f687  # ty: ignore[unresolved-import]
+import e00687_features as f687  # ty: ignore[import-not-found]
 import e00709_bocpd as bocpd
 import e00709_features as features
 import e00709_hmm as hmm

@@ -13,11 +13,11 @@ by group. Nothing here changes a verdict.
 import json
 import sys
 
-import e00713_score as s713  # ty: ignore[unresolved-import]
+import e00713_score as s713  # ty: ignore[import-not-found]
 import e00718_contrasts as con
 import numpy as np
 import polars as pl
-from e00713_arms import ALL_FOLDS  # ty: ignore[unresolved-import]
+from e00713_arms import ALL_FOLDS  # ty: ignore[import-not-found]
 
 BAND = s713.HEADLINE_BAND_HOURS
 KEYS = list(s713.KEYS)
@@ -32,7 +32,7 @@ def main() -> int:
     treat = spec["first"][1]
     ref1 = star
     ref2 = spec["placebo_arm"]
-    sites = s713.k578.sites()  # ty: ignore[unresolved-attribute]
+    sites = s713.k578.sites()  # ty: ignore[missing-attribute]
     labels = dict(zip(sites["time_series_id"].to_list(), sites["label"].to_list(), strict=True))
 
     def diff(frame_t: pl.DataFrame, frame_r: pl.DataFrame) -> pl.DataFrame:

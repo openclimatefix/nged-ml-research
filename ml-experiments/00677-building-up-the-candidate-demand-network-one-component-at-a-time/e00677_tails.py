@@ -12,7 +12,7 @@ for the seed-mean forecast with the quantiles sorted within each row. Writes `sc
 
 import sys
 
-import e00668_score_lib as lib  # ty: ignore[unresolved-import]
+import e00668_score_lib as lib  # ty: ignore[import-not-found]
 import e00677_export as exp
 import e00677_score as sc
 import numpy as np

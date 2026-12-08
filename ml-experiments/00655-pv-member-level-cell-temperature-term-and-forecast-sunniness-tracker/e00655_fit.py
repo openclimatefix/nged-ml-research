@@ -22,21 +22,21 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Final
 
-import e00397_models as base  # ty: ignore[unresolved-import]
-import e00428_data as data  # ty: ignore[unresolved-import]
-import e00510_common as c  # ty: ignore[unresolved-import]
-import e00554_model as m  # ty: ignore[unresolved-import]
-import e00634_common as k634  # ty: ignore[unresolved-import]
-import e00638_common as k638  # ty: ignore[unresolved-import]
-import e00639_common as k639  # ty: ignore[unresolved-import]
-import e00639_data as d639  # ty: ignore[unresolved-import]
-import e00639_net as net  # ty: ignore[unresolved-import]
-import e00644_fit as f644  # ty: ignore[unresolved-import]
+import e00397_models as base  # ty: ignore[import-not-found]
+import e00428_data as data  # ty: ignore[import-not-found]
+import e00510_common as c  # ty: ignore[import-not-found]
+import e00554_model as m  # ty: ignore[import-not-found]
+import e00634_common as k634  # ty: ignore[import-not-found]
+import e00638_common as k638  # ty: ignore[import-not-found]
+import e00639_common as k639  # ty: ignore[import-not-found]
+import e00639_data as d639  # ty: ignore[import-not-found]
+import e00639_net as net  # ty: ignore[import-not-found]
+import e00644_fit as f644  # ty: ignore[import-not-found]
 import e00655_curves as cv
 import e00655_extract as ex
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
 NAME: Final = ex.NAME
 WORK: Final[Path] = ex.WORK

@@ -11,10 +11,10 @@ and the anomaly is zero (mean absolute value 0.009 points at 144 to 168 hours). 
     uv run --no-sync python ml-experiments/00337-*/e00337_prep.py
 """
 
-import e00201_common as c201  # ty: ignore[unresolved-import]
-import e00201_features as f201  # ty: ignore[unresolved-import]
-import e00278_h_common as c278  # ty: ignore[unresolved-import]
-import e00278_h_data as data  # ty: ignore[unresolved-import]
+import e00201_common as c201  # ty: ignore[import-not-found]
+import e00201_features as f201  # ty: ignore[import-not-found]
+import e00278_h_common as c278  # ty: ignore[import-not-found]
+import e00278_h_data as data  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.dp_calendar import bank_holiday_names
@@ -102,7 +102,7 @@ def main() -> None:
 
 def own_input_arm() -> int:
     """Return experiment 311's input arm, which fixes the column positions the adapter reads."""
-    import e00311_common as c311  # ty: ignore[unresolved-import]
+    import e00311_common as c311  # ty: ignore[import-not-found]
 
     return c311.INPUT_ARM
 

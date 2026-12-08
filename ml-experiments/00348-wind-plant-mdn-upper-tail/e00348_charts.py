@@ -91,7 +91,7 @@ def figure_1(*, score: dict) -> None:
     order = [LABELS[a] for a in ("y2", "z1", "z2", "z3", "z4", "z5")]
     y = alt.Y("arm:N", sort=order, title=None)
     wide = (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_rule(strokeWidth=1.5, opacity=0.5)
         .encode(
             y=y,
@@ -104,13 +104,13 @@ def figure_1(*, score: dict) -> None:
         )
     )
     narrow = (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_rule(strokeWidth=4)
         .encode(y=y, x="lo95:Q", x2="hi95:Q", color=colour())
     )
-    dots = alt.Chart(frame).mark_point(filled=True, size=70).encode(y=y, x="mean:Q", color=colour())  # ty: ignore[unresolved-attribute]
+    dots = alt.Chart(frame).mark_point(filled=True, size=70).encode(y=y, x="mean:Q", color=colour())  # ty: ignore[missing-attribute]
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 3], color="#555555")
         .encode(x="x:Q")
     )
@@ -137,7 +137,7 @@ def figure_2(*, score: dict) -> None:
     frame = pl.DataFrame(rows)
     order = [LABELS[a] for a in ("default", "y2", "z1", "z2", "z3", "z4", "z5")]
     top = (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             y=alt.Y("arm:N", sort=order, title=None),
@@ -147,12 +147,12 @@ def figure_2(*, score: dict) -> None:
         .properties(width=WIDTH, height=150)
     )
     rule = (
-        alt.Chart(pl.DataFrame({"x": [1.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [1.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 3], color="#555555")
         .encode(x="x:Q")
     )
     bottom = (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             y=alt.Y("arm:N", sort=order, title=None),

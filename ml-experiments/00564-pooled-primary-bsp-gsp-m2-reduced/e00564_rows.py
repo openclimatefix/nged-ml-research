@@ -10,11 +10,11 @@ set holds Primaries only; `e00564_nodes.py` scores the 4 extra series.
 
 from pathlib import Path
 
-import e00454_build as build454  # ty: ignore[unresolved-import]
-import e00470_build as build470  # ty: ignore[unresolved-import]
-import e00470_heads as heads470  # ty: ignore[unresolved-import]
-import e00470_score as score470  # ty: ignore[unresolved-import]
-import e00511_score as k511  # ty: ignore[unresolved-import]
+import e00454_build as build454  # ty: ignore[import-not-found]
+import e00470_build as build470  # ty: ignore[import-not-found]
+import e00470_heads as heads470  # ty: ignore[import-not-found]
+import e00470_score as score470  # ty: ignore[import-not-found]
+import e00511_score as k511  # ty: ignore[import-not-found]
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 

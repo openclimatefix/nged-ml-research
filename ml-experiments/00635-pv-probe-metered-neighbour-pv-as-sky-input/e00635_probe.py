@@ -11,17 +11,17 @@ Usage: python e00635_probe.py --arm b --conditions control_r0 farm_mw4_r0 --seed
 
 import argparse
 
-import e00397_models as base  # ty: ignore[unresolved-import]
-import e00405_prep as p5  # ty: ignore[unresolved-import]
-import e00409_prep as p9  # ty: ignore[unresolved-import]
-import e00554_model as m  # ty: ignore[unresolved-import]
-import e00621_common as k  # ty: ignore[unresolved-import]
-import e00621_probe as p621  # ty: ignore[unresolved-import]
+import e00397_models as base  # ty: ignore[import-not-found]
+import e00405_prep as p5  # ty: ignore[import-not-found]
+import e00409_prep as p9  # ty: ignore[import-not-found]
+import e00554_model as m  # ty: ignore[import-not-found]
+import e00621_common as k  # ty: ignore[import-not-found]
+import e00621_probe as p621  # ty: ignore[import-not-found]
 import e00635_common as k5
 import e00635_model as mm
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 HAURWITZ_PEAK = 1098.0
 Q_MAX = 1.5

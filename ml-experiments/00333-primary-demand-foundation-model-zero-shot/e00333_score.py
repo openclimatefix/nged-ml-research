@@ -11,10 +11,10 @@ Intervals resample the 12 months of the forecast run's initialisation time (20,0
 
 import json
 
-import e00317_score as s317  # ty: ignore[unresolved-import]
-import e00319_score as s319  # ty: ignore[unresolved-import]
-import e00320_common as c320  # ty: ignore[unresolved-import]
-import e00322_common as c322  # ty: ignore[unresolved-import]
+import e00317_score as s317  # ty: ignore[import-not-found]
+import e00319_score as s319  # ty: ignore[import-not-found]
+import e00320_common as c320  # ty: ignore[import-not-found]
+import e00322_common as c322  # ty: ignore[import-not-found]
 import e00333_common as common
 import numpy as np
 import polars as pl

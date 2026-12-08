@@ -89,15 +89,15 @@ def forest(*, score: dict, groups: list[str], name: str, title: str, subtitle: s
         ),
     )
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#333333").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#333333").encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     chart = (
         zero
-        + base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+        + base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
             x=alt.X("low:Q", title="Quantile score minus arm D (points; below zero is better)"),
             x2="high:Q",
         )
-        + base.mark_point(filled=True, size=40).encode(x="estimate:Q")  # ty: ignore[unresolved-attribute]
+        + base.mark_point(filled=True, size=40).encode(x="estimate:Q")  # ty: ignore[missing-attribute]
     ).properties(
         width=WIDTH, height=40 * len(groups) + 40, title=_title(text=title, subtitle=subtitle)
     )
@@ -152,7 +152,7 @@ def shift_profiles() -> None:
         chart = (
             alt.Chart(alt.Data(values=part))
             .mark_line(point=True)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X(
                     "value:Q" if numeric else "value:N",
                     title=str(variable),

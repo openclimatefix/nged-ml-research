@@ -71,11 +71,11 @@ def figure_1() -> alt.TopLevelMixin:
     base = alt.Chart(data).encode(
         y=alt.Y("label:N", sort=order, title=None, axis=alt.Axis(labelLimit=330))
     )
-    points = base.mark_point(filled=True, size=70, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=70, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
         x=alt.X("difference:Q", title="Difference in quantile score (points of capacity)")
     )
-    bars = base.mark_rule(color=ocf.DATA_BLUE).encode(x="lower:Q", x2="upper:Q")  # ty: ignore[unresolved-attribute]
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#999999").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(color=ocf.DATA_BLUE).encode(x="lower:Q", x2="upper:Q")  # ty: ignore[missing-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#999999").encode(x="x:Q")  # ty: ignore[missing-attribute]
     return alt.layer(zero, bars, points).properties(
         width=PLOT_WIDTH,
         height=200,
@@ -117,11 +117,11 @@ def figure_2() -> alt.TopLevelMixin:
             legend=alt.Legend(orient="top", columns=2, title=None, labelLimit=300),
         ),
     )
-    points = base.mark_point(filled=True, size=40).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=40).encode(  # ty: ignore[missing-attribute]
         x=alt.X("difference:Q", title="Arm minus B0, quantile score (points of capacity)")
     )
-    bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[unresolved-attribute]
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#999999").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[missing-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#999999").encode(x="x:Q")  # ty: ignore[missing-attribute]
     return alt.layer(zero, bars, points).properties(
         width=PLOT_WIDTH,
         height=420,
@@ -169,10 +169,10 @@ def figure_3() -> alt.TopLevelMixin:
         ),
         shape=alt.Shape("meter:N", legend=alt.Legend(orient="top", title=None)),
     )
-    points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
         x=alt.X("difference:Q", title="Arm minus B0, quantile score (points of capacity)")
     )
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#999999").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#999999").encode(x="x:Q")  # ty: ignore[missing-attribute]
     return alt.layer(zero, points).properties(
         width=PLOT_WIDTH,
         height=380,

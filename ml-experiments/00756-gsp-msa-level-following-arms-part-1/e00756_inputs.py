@@ -26,19 +26,19 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any, Final
 
-import e00713_batch as bt  # ty: ignore[unresolved-import]
-import e00713_inputs as inp713  # ty: ignore[unresolved-import]
-import e00713_layout as lay  # ty: ignore[unresolved-import]
-import e00716_model as m716  # ty: ignore[unresolved-import]
-import e00725_batch as b725  # ty: ignore[unresolved-import]
-import e00725_rule as rule  # ty: ignore[unresolved-import]
-import e00740_common as k740  # ty: ignore[unresolved-import]
+import e00713_batch as bt  # ty: ignore[import-not-found]
+import e00713_inputs as inp713  # ty: ignore[import-not-found]
+import e00713_layout as lay  # ty: ignore[import-not-found]
+import e00716_model as m716  # ty: ignore[import-not-found]
+import e00725_batch as b725  # ty: ignore[import-not-found]
+import e00725_rule as rule  # ty: ignore[import-not-found]
+import e00740_common as k740  # ty: ignore[import-not-found]
 import e00756_common as mine
 import e00756_level as level
 import e00756_patch  # noqa: F401  (sets N_PRIMARIES to 2 before the batch module is used)
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from e00756_model import GspInputs, zero_pv_fields
 
 CHAIN_DIR_NAME: Final[str] = "chain"
@@ -93,11 +93,11 @@ def load_closure(*, month: str, phase: str, hidden: bool = False) -> Pipeline:
     saved = sys.argv
     sys.argv = ["e00669_fit.py", "fit", "--group", mine.GROUP, "--months", month, "--seeds", "0"]
     try:
-        import e00669_fit as f669  # ty: ignore[unresolved-import]
+        import e00669_fit as f669  # ty: ignore[import-not-found]
     finally:
         sys.argv = saved
-    import e00632_data as d632  # ty: ignore[unresolved-import]
-    import e00669_fold as fold  # ty: ignore[unresolved-import]
+    import e00632_data as d632  # ty: ignore[import-not-found]
+    import e00669_fold as fold  # ty: ignore[import-not-found]
 
     e = f669.e
     cache = mine.DATA_DIR / "cache"
@@ -156,7 +156,7 @@ def pvlive_grid(*, n_grid: int) -> np.ndarray:
     Returns:
         The float32 array.
     """
-    import e00422_prep as prep422  # ty: ignore[unresolved-import]
+    import e00422_prep as prep422  # ty: ignore[import-not-found]
 
     frame = pvlive_frame()
     out = np.full((len(mine.SERIES), n_grid), np.nan, dtype=np.float32)
@@ -301,9 +301,9 @@ def ens_history_arrays(
         `ens_z` (2, G, 19) float16, `ens_found` (2, G) bool, `ens_origin` (2, G) int64, and the
         found mask as NumPy for the fallback count.
     """
-    import e00422_prep as prep422  # ty: ignore[unresolved-import]
-    import e00562_columns as c562  # ty: ignore[unresolved-import]
-    import e00725_sources as s725  # ty: ignore[unresolved-import]
+    import e00422_prep as prep422  # ty: ignore[import-not-found]
+    import e00562_columns as c562  # ty: ignore[import-not-found]
+    import e00725_sources as s725  # ty: ignore[import-not-found]
 
     expected = Path(pipe.e.W560) / "expected"
     for name in ("expected_ft_cols.npy", "expected_ft_origin.npy"):
@@ -359,7 +359,7 @@ def build_fold_data(
         The fold's data.
     """
     e, d, fold = pipe.e, pipe.d632, pipe.fold
-    import e00422_prep as prep422  # ty: ignore[unresolved-import]
+    import e00422_prep as prep422  # ty: ignore[import-not-found]
 
     clean = e.c.clean_stack()
     if clean.shape[0] != len(mine.SERIES):

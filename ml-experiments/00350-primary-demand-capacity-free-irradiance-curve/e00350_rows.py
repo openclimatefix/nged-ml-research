@@ -6,7 +6,7 @@ and a stored forecast of both references (the manual heuristic and climatology),
 
 from typing import Final
 
-import e00317_score as s317  # ty: ignore[unresolved-import]
+import e00317_score as s317  # ty: ignore[import-not-found]
 import e00350_common as common
 import numpy as np
 import polars as pl

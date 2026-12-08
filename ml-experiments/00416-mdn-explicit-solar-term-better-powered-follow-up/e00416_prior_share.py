@@ -17,13 +17,13 @@ uv run --no-sync python ml-experiments/00416-*/e00416_prior_share.py
 import argparse
 from pathlib import Path
 
-import e00397_prep as base  # ty: ignore[unresolved-import]
-import e00405_fit as f5  # ty: ignore[unresolved-import]
-import e00405_models as m5  # ty: ignore[unresolved-import]
-import e00409_prep as prep  # ty: ignore[unresolved-import]
-import e00416_models as models  # ty: ignore[unresolved-import]
+import e00397_prep as base  # ty: ignore[import-not-found]
+import e00405_fit as f5  # ty: ignore[import-not-found]
+import e00405_models as m5  # ty: ignore[import-not-found]
+import e00409_prep as prep  # ty: ignore[import-not-found]
+import e00416_models as models  # ty: ignore[import-not-found]
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 WORK_416 = (

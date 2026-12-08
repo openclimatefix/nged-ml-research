@@ -35,9 +35,9 @@ MINE = _p.parse_args()
 OUT = c650.ROWS
 OUT.mkdir(parents=True, exist_ok=True)
 sys.argv = ["e00613_score.py", str(OUT / "scratch"), "--arm", "k1_d5"]
-import e00581_bank as bank  # ty: ignore[unresolved-import]
-import e00613_score as S  # ty: ignore[unresolved-import]  # noqa: N812
-import e00647_common as c647  # ty: ignore[unresolved-import]
+import e00581_bank as bank  # ty: ignore[import-not-found]
+import e00613_score as S  # ty: ignore[import-not-found]  # noqa: N812
+import e00647_common as c647  # ty: ignore[import-not-found]
 
 PER = 48
 QCOLS = S.c.QCOLS

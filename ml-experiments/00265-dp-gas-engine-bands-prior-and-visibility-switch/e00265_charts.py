@@ -51,12 +51,12 @@ def coverage_by_quarter(*, report: dict) -> None:
     ]
     frame = pl.DataFrame(rows)
     band = (
-        alt.Chart(pl.DataFrame({"lo": [0.85], "hi": [0.95]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"lo": [0.85], "hi": [0.95]}))  # ty: ignore[missing-attribute]
         .mark_rect(color=ocf.DATA_GREEN, opacity=0.25)
         .encode(y="lo:Q", y2="hi:Q")
     )
     lines = (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X("quarter:N", sort=list(QUARTERS), title=None),
@@ -117,14 +117,14 @@ def forest(*, report: dict) -> None:
         )
     )
     layer = (
-        base_chart.mark_rule(color=ocf.DATA_BLUE, strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+        base_chart.mark_rule(color=ocf.DATA_BLUE, strokeWidth=2).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "lo:Q", title="Quantile score minus the control's (% of control; below 0 is better)"
             ),
             x2="hi:Q",
         )
-        + base_chart.mark_point(color=ocf.DATA_BLUE, filled=True, size=80).encode(x="diff:Q")  # ty: ignore[unresolved-attribute]
-        + alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        + base_chart.mark_point(color=ocf.DATA_BLUE, filled=True, size=80).encode(x="diff:Q")  # ty: ignore[missing-attribute]
+        + alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=ocf.BRAND_ORANGE, strokeDash=[4, 3])
         .encode(x="x:Q")
     )
@@ -164,7 +164,7 @@ def census(*, report: dict) -> None:
     ]
     frame = pl.DataFrame(rows)
     lines = (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X("quarter:N", sort=list(QUARTERS), title=None),
@@ -177,7 +177,7 @@ def census(*, report: dict) -> None:
         )
     )
     rules = (
-        alt.Chart(pl.DataFrame({"y": [0.05, 0.15]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [0.05, 0.15]}))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 3], color=ocf.BRAND_ORANGE)
         .encode(y="y:Q")
     )

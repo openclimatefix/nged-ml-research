@@ -27,10 +27,10 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Final
 
-import e00422_prep as prep422  # ty: ignore[unresolved-import]
-import e00578_common as k578  # ty: ignore[unresolved-import]
-import e00667_export as exp  # ty: ignore[unresolved-import]
-import e00667_score as s667  # ty: ignore[unresolved-import]
+import e00422_prep as prep422  # ty: ignore[import-not-found]
+import e00578_common as k578  # ty: ignore[import-not-found]
+import e00667_export as exp  # ty: ignore[import-not-found]
+import e00667_score as s667  # ty: ignore[import-not-found]
 import e00713_arms as arms
 import e00713_inputs as inp
 import numpy as np

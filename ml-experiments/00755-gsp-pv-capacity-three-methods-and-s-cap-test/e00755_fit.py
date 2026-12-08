@@ -46,10 +46,10 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any, Final
 
-import e00740_common as k740  # ty: ignore[unresolved-import]
-import e00740_fit as f740  # ty: ignore[unresolved-import]
-import e00753_columns as columns  # ty: ignore[unresolved-import]
-import e00753_fit as f753  # ty: ignore[unresolved-import]
+import e00740_common as k740  # ty: ignore[import-not-found]
+import e00740_fit as f740  # ty: ignore[import-not-found]
+import e00753_columns as columns  # ty: ignore[import-not-found]
+import e00753_fit as f753  # ty: ignore[import-not-found]
 import e00755_common as common
 import e00755_scap_common as mine
 import numpy as np
@@ -338,10 +338,10 @@ def install_ratio_patch(*, e: ModuleType, args: argparse.Namespace) -> None:
         )
         return np.concatenate([left, ratio[:, None]], axis=1)
 
-    e.finetune_b1_columns = finetune_b1_columns  # ty: ignore[unresolved-attribute]
-    e.pretrain_b1_columns = refuse_pretraining  # ty: ignore[unresolved-attribute]
-    e.pretrain_wt = refuse_pretraining  # ty: ignore[unresolved-attribute]
-    e.N_B1 = base + 2 + N_RATIO_B1  # ty: ignore[unresolved-attribute]
+    e.finetune_b1_columns = finetune_b1_columns  # ty: ignore[missing-attribute]
+    e.pretrain_b1_columns = refuse_pretraining  # ty: ignore[missing-attribute]
+    e.pretrain_wt = refuse_pretraining  # ty: ignore[missing-attribute]
+    e.N_B1 = base + 2 + N_RATIO_B1  # ty: ignore[missing-attribute]
 
     def new_model(*, n_primaries: int, stage: str = "ft") -> Any:
         """Return an untrained S-cap network with the expected-input table."""
@@ -360,7 +360,7 @@ def install_ratio_patch(*, e: ModuleType, args: argparse.Namespace) -> None:
         model.table = e.CTX.get(f"table_{stage}")
         return model
 
-    e.new_model = new_model  # ty: ignore[unresolved-attribute]
+    e.new_model = new_model  # ty: ignore[missing-attribute]
     trainer = e.train
 
     def train(**kwargs: Any) -> tuple[int, float]:
@@ -375,7 +375,7 @@ def install_ratio_patch(*, e: ModuleType, args: argparse.Namespace) -> None:
             raise mine.NanLossError(msg)
         return epochs, best
 
-    e.train = train  # ty: ignore[unresolved-attribute]
+    e.train = train  # ty: ignore[missing-attribute]
 
 
 def r_origin_test(*, f669: ModuleType, args: argparse.Namespace) -> None:
@@ -449,7 +449,7 @@ def r_origin_test(*, f669: ModuleType, args: argparse.Namespace) -> None:
         report[month] = {**rows, "train_r_range": spread}
         print(f"r origin test {month}: {report[month]}", flush=True)
         del mr, test
-        import torch  # ty: ignore[unresolved-import]
+        import torch  # ty: ignore[import-not-found]
 
         torch.cuda.empty_cache()
     f740.CHECKS["r_origin_test"] = report

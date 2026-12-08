@@ -18,8 +18,8 @@ import json
 from dataclasses import replace
 from typing import Final
 
-import e00268_arms as arms_module  # ty: ignore[unresolved-import]
-import e00268_inputs as inputs  # ty: ignore[unresolved-import]
+import e00268_arms as arms_module  # ty: ignore[import-not-found]
+import e00268_inputs as inputs  # ty: ignore[import-not-found]
 import e00309_harness as h
 import numpy as np
 import polars as pl

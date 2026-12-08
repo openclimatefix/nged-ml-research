@@ -20,14 +20,14 @@ names and differs from the other candidate arrays, and the host's history reads 
 
 import sys
 
-import e00713_batch as bt  # ty: ignore[unresolved-import]
-import e00713_layout as lay  # ty: ignore[unresolved-import]
+import e00713_batch as bt  # ty: ignore[import-not-found]
+import e00713_layout as lay  # ty: ignore[import-not-found]
 import e00715_batch as fb
 import e00715_check_model as cm
 import e00715_model as f4
 import e00715_neighbours as nb
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 torch.set_num_threads(1)
 N_GRID = 48 * 700
@@ -69,7 +69,7 @@ def shuffled_ages(
     *, src: fb.F4Source, primary: np.ndarray, c: np.ndarray
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Return the (ages, exists) of the `F4-T` draw for these samples from a full pool."""
-    import e00713_train as tr  # ty: ignore[unresolved-import]
+    import e00713_train as tr  # ty: ignore[import-not-found]
 
     clean = np.isfinite(src.neighbour_power.numpy())
     pool = nb.shuffle_pool(table=src.table, pool=tr.block_pool(clean=clean))
@@ -378,7 +378,7 @@ def real(*, month: str) -> None:
     import os
 
     os.environ["E00667_PHASE"] = "predict"
-    import e00713_inputs as inp  # ty: ignore[unresolved-import]
+    import e00713_inputs as inp  # ty: ignore[import-not-found]
     import e00715_arms as arms
 
     table = nb.load_table()

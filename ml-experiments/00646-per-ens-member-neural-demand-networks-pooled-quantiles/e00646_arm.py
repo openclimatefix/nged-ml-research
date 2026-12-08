@@ -63,11 +63,11 @@ else:
 import json
 import time
 
-import e00397_models as base  # ty: ignore[unresolved-import]
+import e00397_models as base  # ty: ignore[import-not-found]
 import e00646_members as mm
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 ROOT = ML_EXPERIMENTS_DATA_DIR / "00646-per-ens-member-neural-demand-networks-pooled-quantiles"
@@ -89,7 +89,7 @@ STORED = {
 TAG = "P5" if MINE.net == "k1" else "D5"
 
 if MINE.net == "k1":
-    import e00591_arm as arm  # ty: ignore[unresolved-import]
+    import e00591_arm as arm  # ty: ignore[import-not-found]
 
     e = arm.e
     assert arm.LAMBDA == 0.0
@@ -110,7 +110,7 @@ if MINE.net == "k1":
         if not link.exists():
             link.symlink_to(arm.CHAIN / "pretrained_P2")
 else:
-    import e00565_fit as e  # ty: ignore[unresolved-import]
+    import e00565_fit as e  # ty: ignore[import-not-found]
 
     c, k, f, data = e.c, e.k, e.f, e.data
     W565 = e.W

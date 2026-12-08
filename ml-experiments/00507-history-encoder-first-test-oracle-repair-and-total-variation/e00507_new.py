@@ -18,13 +18,13 @@ import argparse
 import time
 from typing import Final
 
-import e00507_arms as arms  # ty: ignore[unresolved-import]
-import e00507_common as c  # ty: ignore[unresolved-import]
-import e00507_generator as gen  # ty: ignore[unresolved-import]
-import e00507_tv as tv  # ty: ignore[unresolved-import]
+import e00507_arms as arms  # ty: ignore[import-not-found]
+import e00507_common as c  # ty: ignore[import-not-found]
+import e00507_generator as gen  # ty: ignore[import-not-found]
+import e00507_tv as tv  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 TRAIN_SEEDS = (100, 101, 102)
 SCORE_SEEDS = (200, 201, 202)

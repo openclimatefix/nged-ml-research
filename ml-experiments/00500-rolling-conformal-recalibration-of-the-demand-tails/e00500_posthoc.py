@@ -6,8 +6,8 @@ and RC14, and the mean absolute error of each arm's median (points of effective 
 writes the mean shift of q50, q95, and q99 per fold and lead band for the figures.
 """
 
-import e00483_tails as tails  # ty: ignore[unresolved-import]
-import e00500_conformal as conformal  # ty: ignore[unresolved-import]
+import e00483_tails as tails  # ty: ignore[import-not-found]
+import e00500_conformal as conformal  # ty: ignore[import-not-found]
 import polars as pl
 
 LEVELS = conformal.LEVELS

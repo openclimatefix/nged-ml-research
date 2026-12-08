@@ -113,10 +113,10 @@ def _panel(
             legend=alt.Legend(title=None, orient="top", columns=1, labelLimit=500),
         ),
     )
-    points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
         x=alt.X("value:Q", title=x_title)
     )
-    bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[missing-attribute]
     return alt.layer(bars, points).properties(
         width=WIDTH - 200, height=240, title=alt.TitleParams(title, anchor="start")
     )
@@ -163,7 +163,7 @@ def figure_2() -> alt.TopLevelMixin:
     data = contrasts.with_columns(
         label=pl.col("contrast").replace_strict(CONTRAST_LABELS), value=pl.col("difference")
     )
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#333333").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#333333").encode(x="x:Q")  # ty: ignore[missing-attribute]
     panel = alt.layer(
         zero,
         _panel(

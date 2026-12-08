@@ -26,8 +26,8 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Final
 
-import e00086_common as common86  # ty: ignore[unresolved-import]
-import e00086_labels as labels86  # ty: ignore[unresolved-import]
+import e00086_common as common86  # ty: ignore[import-not-found]
+import e00086_labels as labels86  # ty: ignore[import-not-found]
 import e00709_features as features
 import e00709_stats as stats
 import numpy as np

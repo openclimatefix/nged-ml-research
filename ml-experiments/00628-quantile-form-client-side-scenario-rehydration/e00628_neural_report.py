@@ -3,7 +3,7 @@
 
 import sys
 
-import e00628_report as rep  # ty: ignore[unresolved-import]
+import e00628_report as rep  # ty: ignore[import-not-found]
 import polars as pl
 
 BANDS = ("h0_12", "h12_36", "h36_120", "h120_240")

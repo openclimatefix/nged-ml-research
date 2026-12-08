@@ -219,7 +219,7 @@ def finish(*, chart: alt.TopLevelMixin, name: str) -> Path:
     """Write the chart as SVG, write a PNG preview to a scratch folder, and print the `svgo` command."""
     FIGURE_DIR.mkdir(parents=True, exist_ok=True)
     path = FIGURE_DIR / f"{name}.svg"
-    configured = chart.configure_view(stroke=None).configure_legend(  # ty: ignore[unresolved-attribute]
+    configured = chart.configure_view(stroke=None).configure_legend(  # ty: ignore[missing-attribute]
         orient="top", direction="horizontal"
     )
     configured.save(path)
@@ -354,18 +354,18 @@ def figure_lead_bands() -> Path:
         title=["CRPS minus the stored forecast's", "(points of capacity; below zero is better)"],
     )
     base = alt.Chart(frame)
-    lines = base.mark_line(strokeWidth=2).encode(x=x, y=y, color=colour, strokeDash=dash)  # ty: ignore[unresolved-attribute]
-    points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+    lines = base.mark_line(strokeWidth=2).encode(x=x, y=y, color=colour, strokeDash=dash)  # ty: ignore[missing-attribute]
+    points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
         x=x, y=y, color=colour, shape=shape
     )
     zero_frame = pl.DataFrame({"zero": [0.0]})
     zero = (
-        alt.Chart(zero_frame).mark_rule(color=ocf.BLACK_1, strokeWidth=1).encode(y="zero:Q")  # ty: ignore[unresolved-attribute]
+        alt.Chart(zero_frame).mark_rule(color=ocf.BLACK_1, strokeWidth=1).encode(y="zero:Q")  # ty: ignore[missing-attribute]
     )
     zero_label = (
         alt.Chart(zero_frame)
         .mark_text(align="right", dy=-7, color=ocf.BLACK_1)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y="zero:Q", x=alt.value(WIDTH_PX - 80), text=alt.value("same as stored forecast")
         )
     )
@@ -394,7 +394,7 @@ def import_event_spans() -> ModuleType:
         for folder in sorted((REPO_ROOT / "ml-experiments").glob(f"{number}-*")):
             if str(folder) not in sys.path:
                 sys.path.append(str(folder))
-    import e00688_diagnose as diagnose  # ty: ignore[unresolved-import]
+    import e00688_diagnose as diagnose  # ty: ignore[import-not-found]
 
     return diagnose
 
@@ -407,8 +407,8 @@ def primary_spans() -> pl.DataFrame:
     appear.
     """
     diagnose = import_event_spans()
-    spans = diagnose.event_spans(kind="primary")  # ty: ignore[unresolved-attribute]
-    grid_start: dt.datetime = diagnose.lib.GRID_START  # ty: ignore[unresolved-attribute]
+    spans = diagnose.event_spans(kind="primary")  # ty: ignore[missing-attribute]
+    grid_start: dt.datetime = diagnose.lib.GRID_START  # ty: ignore[missing-attribute]
     site = (
         c.read_site_map()
         .filter(pl.col("group").is_in([c.GROUP_SIGNED, c.GROUP_MVA]))
@@ -645,7 +645,7 @@ def figure_events() -> Path:
         shade = (
             alt.Chart(shading)
             .mark_rect(color=ocf.GREY_3)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x="from:Q",
                 x2="to:Q",
                 opacity=alt.Opacity(
@@ -658,12 +658,12 @@ def figure_events() -> Path:
         rules = (
             alt.Chart(pl.DataFrame({"day": [0.0]}))
             .mark_rule(color=ocf.BLACK_1, strokeDash=[4, 3])
-            .encode(x="day:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x="day:Q")  # ty: ignore[missing-attribute]
         )
         lines = (
             alt.Chart(data)
             .mark_line(clip=True, strokeWidth=1.3)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X(
                     "day:Q",
                     title="Days from the start of the event",
@@ -721,8 +721,8 @@ def figure_events() -> Path:
 def overlaps_event(*, series: int, start: dt.datetime, end: dt.datetime) -> bool:
     """Whether a labelled event or verified transfer of the Primary overlaps the window."""
     diagnose = import_event_spans()
-    spans = diagnose.event_spans(kind="primary")  # ty: ignore[unresolved-attribute]
-    grid_start: dt.datetime = diagnose.lib.GRID_START  # ty: ignore[unresolved-attribute]
+    spans = diagnose.event_spans(kind="primary")  # ty: ignore[missing-attribute]
+    grid_start: dt.datetime = diagnose.lib.GRID_START  # ty: ignore[missing-attribute]
     start_index = int((start - grid_start).total_seconds() // 1800)
     end_index = int((end - grid_start).total_seconds() // 1800)
     hits = spans.filter(
@@ -842,7 +842,7 @@ def example_panel(
     area = (
         alt.Chart(band)
         .mark_area(color=BAND_COLOUR, opacity=0.6)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=x,
             y=alt.Y(
                 "stored normal-running q05:Q", title="% of capacity", scale=alt.Scale(zero=False)
@@ -853,7 +853,7 @@ def example_panel(
     line = (
         alt.Chart(lines)
         .mark_line(strokeWidth=1.5)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=x,
             y=alt.Y("value:Q", title="% of capacity", scale=alt.Scale(zero=False)),
             color=alt.Color(
@@ -994,7 +994,7 @@ def figure_copied_share() -> Path:
     bars = (
         alt.Chart(shown)
         .mark_bar()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("variant_label:N", sort=labels, title=None),
             x=alt.X(
                 "share:Q",
@@ -1011,7 +1011,7 @@ def figure_copied_share() -> Path:
     text = (
         alt.Chart(shown)
         .mark_text(align="left", dx=4, color=ocf.BLACK_1)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("variant_label:N", sort=labels),
             x="share:Q",
             text=alt.Text("share:Q", format=".1f"),

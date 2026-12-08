@@ -13,10 +13,10 @@ experiment 606's `PermLagMdn`, from which the lag-encoder logic is copied.
 
 from dataclasses import dataclass
 
-import e00559_model as m  # ty: ignore[unresolved-import]
-import e00560_model as m560  # ty: ignore[unresolved-import]
-import e00591_model as aux  # ty: ignore[unresolved-import]
-import torch  # ty: ignore[unresolved-import]
+import e00559_model as m  # ty: ignore[import-not-found]
+import e00560_model as m560  # ty: ignore[import-not-found]
+import e00591_model as aux  # ty: ignore[import-not-found]
+import torch  # ty: ignore[import-not-found]
 
 AGE_OFFSET = 2
 """Position of the lag age inside a lag's three columns (value, missing flag, age)."""
@@ -83,8 +83,8 @@ class NoOffsetMdn(DropMdn):
 
 # ---------------------------------------------------------------- the steadier offset (O2) inside A1
 
-import e00577_model_variants as mv  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import e00577_model_variants as mv  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
 O2_LAMBDA = 3000.0
 """Experiment 577's picked penalty weight for O2 (nats per standardised unit, divided by the training rows)."""
@@ -143,5 +143,5 @@ def load_o2_pre_into_ft(*, model: O2Mdn, state: dict[str, torch.Tensor]) -> None
     assert all(a.startswith("mixer_ft.") or a in allowed for a in missing.missing_keys), missing
     assert not missing.unexpected_keys, missing
     with torch.no_grad():
-        model.dknots_old.copy_(knots[:, : -mv.TAIL])  # ty: ignore[call-non-callable]
+        model.dknots_old.copy_(knots[:, : -mv.TAIL])  # ty: ignore[not-callable]
         model.dknot_new.copy_(knots[:, -mv.TAIL :])

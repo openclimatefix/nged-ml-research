@@ -15,9 +15,9 @@ Usage: python e00774_tables.py {cams|trailing|drop}
 import sys
 from datetime import UTC, datetime
 
-import e00437_features as f437  # ty: ignore[unresolved-import]
-import e00667_tables as t667  # ty: ignore[unresolved-import]
-import e00774_redirect as red  # ty: ignore[unresolved-import]
+import e00437_features as f437  # ty: ignore[import-not-found]
+import e00667_tables as t667  # ty: ignore[import-not-found]
+import e00774_redirect as red  # ty: ignore[import-not-found]
 import polars as pl
 
 CAMS_COLUMNS = ("cams_prev_day_mean", "cams_prev_day_csi")
@@ -63,7 +63,7 @@ def trailing() -> None:
 
 
 def drop() -> None:
-    import e00704_tables as t704  # ty: ignore[unresolved-import]
+    import e00704_tables as t704  # ty: ignore[import-not-found]
 
     t704.SOURCE = red.INPUTS / "trailing437"  # ty: ignore[invalid-assignment]
     t704.ROOT = red.ROOT  # ty: ignore[invalid-assignment]

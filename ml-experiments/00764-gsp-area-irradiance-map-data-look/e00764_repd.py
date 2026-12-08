@@ -53,7 +53,7 @@ def main() -> None:
         )
         near = np.array(
             [
-                k.contains(polygon=polygons[series].buffer(k.RING_DEG), lat=float(a), lon=float(b))  # ty: ignore[unresolved-attribute]
+                k.contains(polygon=polygons[series].buffer(k.RING_DEG), lat=float(a), lon=float(b))  # ty: ignore[missing-attribute]
                 for a, b in zip(lat, lon, strict=True)
             ]
         )

@@ -11,9 +11,9 @@ tiling are day-based.
 
 import argparse
 
-import e00510_common as c  # ty: ignore[unresolved-import]
-import e00510_fit as f510  # ty: ignore[unresolved-import]
-import e00511_fit as f511  # ty: ignore[unresolved-import]
+import e00510_common as c  # ty: ignore[import-not-found]
+import e00510_fit as f510  # ty: ignore[import-not-found]
+import e00511_fit as f511  # ty: ignore[import-not-found]
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 

@@ -43,10 +43,10 @@ def interval_layers(*, frame: pl.DataFrame, x_title: str, height: int) -> alt.La
         y=alt.Y("row:N", sort=None, title=None, axis=alt.Axis(labelLimit=330)),
         color=alt.Color("colour:N", scale=None, legend=None),
     )
-    rules = base.mark_rule(strokeWidth=2).encode(x=alt.X("low:Q", title=x_title), x2="high:Q")  # ty: ignore[unresolved-attribute]
-    dots = base.mark_point(filled=True, size=70, opacity=1.0).encode(x="mean:Q")  # ty: ignore[unresolved-attribute]
+    rules = base.mark_rule(strokeWidth=2).encode(x=alt.X("low:Q", title=x_title), x2="high:Q")  # ty: ignore[missing-attribute]
+    dots = base.mark_point(filled=True, size=70, opacity=1.0).encode(x="mean:Q")  # ty: ignore[missing-attribute]
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 3], color="#444444")
         .encode(x="x:Q")
     )
@@ -130,7 +130,7 @@ def curves(*, numbers: dict) -> alt.TopLevelMixin:
         )
     frame = pl.DataFrame(rows)
     return (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=2)
         .encode(
             x=alt.X("temperature:Q", title="Temperature at every lag (C)"),

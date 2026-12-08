@@ -46,12 +46,12 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any, Final
 
-import e00740_common as k740  # ty: ignore[unresolved-import]
-import e00740_fit as f740  # ty: ignore[unresolved-import]
-import e00753_columns as columns  # ty: ignore[unresolved-import]
-import e00753_fit as f753  # ty: ignore[unresolved-import]
-import e00755_fit as f755  # ty: ignore[unresolved-import]
-import e00755_scap_common as s755  # ty: ignore[unresolved-import]
+import e00740_common as k740  # ty: ignore[import-not-found]
+import e00740_fit as f740  # ty: ignore[import-not-found]
+import e00753_columns as columns  # ty: ignore[import-not-found]
+import e00753_fit as f753  # ty: ignore[import-not-found]
+import e00755_fit as f755  # ty: ignore[import-not-found]
+import e00755_scap_common as s755  # ty: ignore[import-not-found]
 import e00757_common as mine
 import numpy as np
 import polars as pl
@@ -223,7 +223,7 @@ def install_constant_patch(*, e: ModuleType, args: argparse.Namespace) -> None:
         out[:, -1] = r
         return out
 
-    e.finetune_b1_columns = finetune_b1_columns  # ty: ignore[unresolved-attribute]
+    e.finetune_b1_columns = finetune_b1_columns  # ty: ignore[missing-attribute]
 
 
 # --- the constants -------------------------------------------------------------------------------
@@ -244,8 +244,8 @@ def u_of_rows(*, x: np.ndarray) -> np.ndarray:
     Returns:
         `u` per row.
     """
-    import e00753_model as m753  # ty: ignore[unresolved-import]
-    import torch  # ty: ignore[unresolved-import]
+    import e00753_model as m753  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[import-not-found]
 
     sw_mean, sw_std = f753.CTX753["sw_scale"]
     u = m753.load_factor_u(
@@ -393,8 +393,8 @@ def install_no_test_rows(*, e: ModuleType) -> None:
         msg = "c-build must not build test rows"
         raise k740.IsolationError(msg)
 
-    e.data.build_test = refuse  # ty: ignore[unresolved-attribute]
-    e.build_test = refuse  # ty: ignore[unresolved-attribute]  # 669's fold module rebinds it
+    e.data.build_test = refuse  # ty: ignore[missing-attribute]
+    e.build_test = refuse  # ty: ignore[missing-attribute]  # 669's fold module rebinds it
 
 
 def build_constants(*, e: ModuleType, args: argparse.Namespace, clean: np.ndarray) -> None:
@@ -410,7 +410,7 @@ def build_constants(*, e: ModuleType, args: argparse.Namespace, clean: np.ndarra
             the full set (or the smoke fold), or a constant is not finite or outside 0.4 to 1.3.
             An out-of-range table is saved as `constants_rejected.parquet` for inspection.
     """
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     months = (mine.SMOKE_MONTH,) if args.smoke else mine.MONTHS
     if tuple(args.months) != months:
@@ -512,7 +512,7 @@ def k_origin_test(*, f669: ModuleType, args: argparse.Namespace) -> None:  # noq
         ConstantsError: If a constant recomputed in this process differs from the table by more
             than 1e-6.
     """
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     f740.origin_test(f669=f669)
     e = f669.e

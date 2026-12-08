@@ -34,9 +34,9 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any, Final
 
-import e00740_common as k740  # ty: ignore[unresolved-import]
-import e00740_fit as f740  # ty: ignore[unresolved-import]
-import e00751_common as k751  # ty: ignore[unresolved-import]
+import e00740_common as k740  # ty: ignore[import-not-found]
+import e00740_fit as f740  # ty: ignore[import-not-found]
+import e00751_common as k751  # ty: ignore[import-not-found]
 import e00771_common as k
 import e00771_control as mine
 import numpy as np
@@ -166,7 +166,7 @@ def sites_of(*, arm: str) -> tuple[str, ...]:
 
 def _original_table() -> Any:
     """Return experiment 87's own 20-series table with series 28's and 27's rows."""
-    import e00087_common as common  # ty: ignore[unresolved-import]
+    import e00087_common as common  # ty: ignore[import-not-found]
     import e00771_sites as sites
 
     common.OBSERVED_PATH = sites.E760_OBSERVED
@@ -216,7 +216,7 @@ def link_test_rows(*, root: Path) -> None:
 
 def patch_e669_common(*, args: argparse.Namespace, sites: tuple[str, ...]) -> None:
     """Replace experiment 669's folds, origin count, and group tables for the arm's group."""
-    import e00669_common as c669  # ty: ignore[unresolved-import]
+    import e00669_common as c669  # ty: ignore[import-not-found]
 
     group = mine.group_name(arm=args.arm)
     c669.MONTHS = mine.FOLDS  # ty: ignore[invalid-assignment]
@@ -228,11 +228,11 @@ def patch_e669_common(*, args: argparse.Namespace, sites: tuple[str, ...]) -> No
 
 def install_pool(*, args: argparse.Namespace, sites: tuple[str, ...]) -> None:
     """Make experiment 611's pool serve the arm's group, with no links to experiment 564's files."""
-    import e00087_common as common  # ty: ignore[unresolved-import]
-    import e00397_prep as prep  # ty: ignore[unresolved-import]
-    import e00418_prep as prep418  # ty: ignore[unresolved-import]
-    import e00422_prep as prep422  # ty: ignore[unresolved-import]
-    import e00611_pool as pool  # ty: ignore[unresolved-import]
+    import e00087_common as common  # ty: ignore[import-not-found]
+    import e00397_prep as prep  # ty: ignore[import-not-found]
+    import e00418_prep as prep418  # ty: ignore[import-not-found]
+    import e00422_prep as prep422  # ty: ignore[import-not-found]
+    import e00611_pool as pool  # ty: ignore[import-not-found]
     import polars as pl
 
     group = mine.group_name(arm=args.arm)
@@ -268,7 +268,7 @@ def load_pooled_closure(*, args: argparse.Namespace) -> ModuleType:
     """
     import types
 
-    import e00669_common as c669  # ty: ignore[unresolved-import]
+    import e00669_common as c669  # ty: ignore[import-not-found]
 
     source = (Path(c669.__file__).parent / "e00669_fit.py").read_text()
     for old, new in POOLED_SOURCE_EDITS:
@@ -330,8 +330,8 @@ def patch_demand_frames(*, e: Any, root: Path) -> None:
 
 def patch_inputs(*, e: Any, args: argparse.Namespace) -> None:
     """Point experiment 669's inputs at this experiment's, after `e00669_fold.install` set them."""
-    import e00410_stale_predict as stale  # ty: ignore[unresolved-import]
-    import e00437_features as f437  # ty: ignore[unresolved-import]
+    import e00410_stale_predict as stale  # ty: ignore[import-not-found]
+    import e00437_features as f437  # ty: ignore[import-not-found]
 
     e.prep.RAW_DIR = k.INPUTS / "raw"
     e.prep.SUMMARY_DIR = k.SUMMARIES
@@ -421,13 +421,13 @@ def zero_cams(*, e: Any) -> None:
 
 def check_isolation(*, f669: Any, args: argparse.Namespace, sites: tuple[str, ...]) -> None:
     """Assert every isolation rule; raise `IsolationError` on the first broken one."""
-    import e00087_common as common  # ty: ignore[unresolved-import]
-    import e00410_stale_predict as stale  # ty: ignore[unresolved-import]
-    import e00611_pool as pool  # ty: ignore[unresolved-import]
-    import e00633_common as k633  # ty: ignore[unresolved-import]
-    import e00669_common as c669  # ty: ignore[unresolved-import]
-    import e00669_fold as fold  # ty: ignore[unresolved-import]
-    import e00669_testrows  # ty: ignore[unresolved-import]  # noqa: F401 - for the attribute check
+    import e00087_common as common  # ty: ignore[import-not-found]
+    import e00410_stale_predict as stale  # ty: ignore[import-not-found]
+    import e00611_pool as pool  # ty: ignore[import-not-found]
+    import e00633_common as k633  # ty: ignore[import-not-found]
+    import e00669_common as c669  # ty: ignore[import-not-found]
+    import e00669_fold as fold  # ty: ignore[import-not-found]
+    import e00669_testrows  # ty: ignore[import-not-found]  # noqa: F401 - for the attribute check
 
     e = f669.e
     root = Path(os.environ["E00669_ROOT"])
@@ -508,7 +508,7 @@ def window(*, e: Any, days: float) -> Generator[None]:
 
 def save_atomic(*, obj: Any, target: Path) -> None:
     """Save a torch object atomically."""
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     target.parent.mkdir(parents=True, exist_ok=True)
     temporary = target.with_suffix(".tmp")
@@ -532,7 +532,7 @@ def pooled_train(  # noqa: PLR0912, PLR0915 - a copy of `f740.recording_train`
     `f740.STATE["val_nged_only"]` is true, the validation loss is the mean over the held-out rows of
     series 0 and 1 only (series 28 and 27).
     """
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     e = sys.modules["e00574_fit"]
     c = e.c
@@ -653,7 +653,7 @@ def stage_a(*, e: Any, args: argparse.Namespace) -> None:  # noqa: PLR0915 - one
     held-out weeks (series 27 and 28 only for arm PA). The weights are saved as trained
     (`stageA/`) and with the knots split where `fit_arm` reads step 2.
     """
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     clean = e.c.clean_stack()
     for month in args.months:
@@ -782,7 +782,7 @@ def readout(*, f669: Any, args: argparse.Namespace, model_dir: Path, suffix: str
     (all held-out rows, public GSPs included).
     """
     import polars as pl
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     e = f669.e
     clean = e.c.clean_stack()
@@ -834,7 +834,7 @@ def hidden_compare(*, f669: Any, args: argparse.Namespace) -> None:
     fine-tuned network against the real run's.
     """
     import polars as pl
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     month, seed = args.months[0], args.seeds[0]
     args.rows = "test"
@@ -910,7 +910,7 @@ def origin_test(*, e: Any, f669: Any) -> None:
 
 def cap_gpu_memory(*, device: str) -> None:
     """Cap this process's GPU memory at `GPU_MEMORY_CAP_GIB` (a no-op without a GPU)."""
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     if not device.startswith("cuda") or not torch.cuda.is_available():
         return
@@ -938,8 +938,8 @@ def run(*, args: argparse.Namespace) -> None:  # noqa: PLR0912, PLR0915 - one br
     sites = sites_of(arm=args.arm)
     require_inputs(sites=sites)
     cap_gpu_memory(device=args.device)
-    import e00087_common as common  # ty: ignore[unresolved-import]
-    import e00633_common as k633  # ty: ignore[unresolved-import]
+    import e00087_common as common  # ty: ignore[import-not-found]
+    import e00633_common as k633  # ty: ignore[import-not-found]
     import e00771_sites as site_tables
 
     k633.GRID_END = mine.GRID_END  # ty: ignore[invalid-assignment]  # before install_arm's redirect
@@ -950,7 +950,7 @@ def run(*, args: argparse.Namespace) -> None:  # noqa: PLR0912, PLR0915 - one br
     site_tables.install(subset=mine.ARM_SITES[args.arm])
     patch_e669_common(args=args, sites=sites)
     link_test_rows(root=root)
-    import e00611_pool as pool  # ty: ignore[unresolved-import]
+    import e00611_pool as pool  # ty: ignore[import-not-found]
 
     pool.WORK = root
     install_pool(args=args, sites=sites)

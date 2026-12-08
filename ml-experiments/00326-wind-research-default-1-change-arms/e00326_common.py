@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
-import e00303_common as c303  # isort: skip  # ty: ignore[unresolved-import]
+import e00303_common as c303  # isort: skip  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

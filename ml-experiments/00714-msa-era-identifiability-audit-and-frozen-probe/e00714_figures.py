@@ -94,17 +94,17 @@ def auroc_figure(*, results: Path, out: Path) -> None:
             x=alt.X("days:O", title="Days after the onset", axis=alt.Axis(labelAngle=0)),
             xOffset="set:N",
             color=colour,
-        )  # ty: ignore[unresolved-attribute]
-        bars = base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
+        bars = base.mark_rule().encode(  # ty: ignore[missing-attribute]
             y=alt.Y("low:Q", title="AUROC", scale=alt.Scale(domain=[0.3, 1.0])), y2="high:Q"
         )
-        points = base.mark_point(filled=True, size=50).encode(  # ty: ignore[unresolved-attribute]
+        points = base.mark_point(filled=True, size=50).encode(  # ty: ignore[missing-attribute]
             y="auroc:Q"
         )
         rule = (
             alt.Chart(pl.DataFrame({"y": [0.7]}))
             .mark_rule(strokeDash=[4, 3], color="grey")
-            .encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+            .encode(y="y:Q")  # ty: ignore[missing-attribute]
         )
         panels.append(
             alt.layer(bars, points, rule).properties(width=WIDTH, height=200, title=world)
@@ -161,7 +161,7 @@ def example_figure(*, ctx: common.Context, out: Path) -> None:
     line = (
         alt.Chart(frame)
         .mark_line(color=theme.DATA_BLUE)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "days:Q",
                 title="Days relative to the onset",
@@ -173,7 +173,7 @@ def example_figure(*, ctx: common.Context, out: Path) -> None:
     onset = (
         alt.Chart(frame)
         .mark_rule(color=theme.BRAND_ORANGE, strokeDash=[4, 3])
-        .encode(x=alt.X("onset:Q", scale=alt.Scale(domain=[-14, 7])))  # ty: ignore[unresolved-attribute]
+        .encode(x=alt.X("onset:Q", scale=alt.Scale(domain=[-14, 7])))  # ty: ignore[missing-attribute]
     )
     chart = (
         alt.layer(line, onset)
@@ -223,7 +223,7 @@ def profile_figure(*, ctx: common.Context, out: Path) -> None:
     chart = (
         alt.Chart(frame)
         .mark_line()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("hour:Q", title="Hour of day (UTC)", axis=alt.Axis(values=[0, 6, 12, 18, 24])),
             y=alt.Y(
                 "relative:Q",

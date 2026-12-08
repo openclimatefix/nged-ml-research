@@ -71,7 +71,7 @@ def assert_713_code() -> str:
     Returns:
         The hash.
     """
-    import e00713_arms as arms  # ty: ignore[unresolved-import]
+    import e00713_arms as arms  # ty: ignore[import-not-found]
 
     actual = arms.code_hash()
     assert_hash(actual=actual)
@@ -145,17 +145,17 @@ def forecast_pass(
         The forecast frame (keys, `lead_day`, `actual`, quantiles) and the per-sample diagnostics
         frame (primary, origin, lead day, and whatever the model function returned).
     """
-    import e00422_prep as prep422  # ty: ignore[unresolved-import]
-    import e00713_layout as lay  # ty: ignore[unresolved-import]
-    import e00713_train as tr  # ty: ignore[unresolved-import]
-    import torch  # ty: ignore[unresolved-import]
+    import e00422_prep as prep422  # ty: ignore[import-not-found]
+    import e00713_layout as lay  # ty: ignore[import-not-found]
+    import e00713_train as tr  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[import-not-found]
 
     c_all = native + lay.NATIVE_OFFSET_STEPS
     prim, cc = np.meshgrid(primaries, c_all, indexing="ij")
     prim, cc = prim.ravel(), cc.ravel()
     samples = tr.SampleSet(primary=prim, c_idx=cc, is_val=np.zeros(prim.size, bool))
     frames, diags = [], []
-    mean, std = data.target_mean, data.target_std  # ty: ignore[unresolved-attribute]
+    mean, std = data.target_mean, data.target_std  # ty: ignore[missing-attribute]
     for lead in lead_days:
         for start in range(0, prim.size, BATCH):
             sel = np.arange(start, min(start + BATCH, prim.size))
@@ -168,21 +168,21 @@ def forecast_pass(
                 cut=10**9,
                 dropout=None,
             )
-            assert src.ens is not None  # ty: ignore[unresolved-attribute]
+            assert src.ens is not None  # ty: ignore[missing-attribute]
             assert bool(
-                src.ens.filled[  # ty: ignore[unresolved-attribute]
+                src.ens.filled[  # ty: ignore[missing-attribute]
                     b.inputs.primary[:, None],
-                    (b.c_idx // 48 - src.ens.first_day)[:, None],  # ty: ignore[unresolved-attribute]
-                    (48 * b.inputs.lead_day[:, None] + src.steps),  # ty: ignore[unresolved-attribute]
+                    (b.c_idx // 48 - src.ens.first_day)[:, None],  # ty: ignore[missing-attribute]
+                    (48 * b.inputs.lead_day[:, None] + src.steps),  # ty: ignore[missing-attribute]
                 ].all()
             ), "a scored row has no ensemble inputs"
             with torch.no_grad():
                 q_t, diag = model_fn(b.inputs)
             p = prim[sel]
-            q = q_t.cpu().numpy() * std[p][:, None, None] + mean[p][:, None, None]  # ty: ignore[unresolved-attribute]
+            q = q_t.cpu().numpy() * std[p][:, None, None] + mean[p][:, None, None]  # ty: ignore[missing-attribute]
             q = np.sort(q, axis=-1)
             tidx = b.target_idx.cpu().numpy()
-            actual = src.power_z[b.inputs.primary[:, None], b.target_idx].cpu().numpy()  # ty: ignore[unresolved-attribute]
+            actual = src.power_z[b.inputs.primary[:, None], b.target_idx].cpu().numpy()  # ty: ignore[missing-attribute]
             actual = actual * std[p][:, None] + mean[p][:, None]
             origin_us = (
                 prep422.GRID_START_US + (cc[sel] - lay.NATIVE_OFFSET_STEPS) * prep422.STEP_US

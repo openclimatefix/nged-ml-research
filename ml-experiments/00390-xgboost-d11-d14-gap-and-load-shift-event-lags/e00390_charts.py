@@ -22,10 +22,10 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00377_score as base  # ty: ignore[unresolved-import]
-import e00381_score as s381  # ty: ignore[unresolved-import]
-import e00390_report as rep  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00377_score as base  # ty: ignore[import-not-found]
+import e00381_score as s381  # ty: ignore[import-not-found]
+import e00390_report as rep  # ty: ignore[import-not-found]
 import plotting.ocf_theme as ocf
 import polars as pl
 
@@ -103,7 +103,7 @@ def figure_gap_split(table: pl.DataFrame) -> None:
         panels.append(
             alt.Chart(data.filter(pl.col("kind") == kind))
             .mark_bar()
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("slice:N", sort=order, title=None, axis=alt.Axis(labelAngle=0)),
                 xOffset=alt.XOffset("label:N"),
                 y=alt.Y(
@@ -168,10 +168,10 @@ def tail_by_phase(table: pl.DataFrame) -> None:
     colours = {"Weekly bundle": ocf.DATA_BLUE, "Weekly BG2 member": ocf.DATA_SKY,
                "GAM stack": ocf.BRAND_ORANGE}  # fmt: skip
     target = (
-        alt.Chart(pl.DataFrame({"y": [0.95]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [0.95]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="#808080", strokeDash=[4, 3])
         .encode(y=alt.Y("y:Q", scale=alt.Scale(domain=[0.4, 1])))
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     base_chart = alt.Chart(data).encode(
         x=alt.X("phase:N", sort=order, title=None, axis=alt.Axis(labelAngle=0, labelLimit=150)),
         xOffset=alt.XOffset("arm:N"),
@@ -181,7 +181,7 @@ def tail_by_phase(table: pl.DataFrame) -> None:
             legend=alt.Legend(title=None, orient="top"),
         ),
     )
-    bars = base_chart.mark_rule(size=2).encode(  # ty: ignore[unresolved-attribute]
+    bars = base_chart.mark_rule(size=2).encode(  # ty: ignore[missing-attribute]
         y=alt.Y(
             "lower:Q",
             title="Share of readings at or below q95",
@@ -189,7 +189,7 @@ def tail_by_phase(table: pl.DataFrame) -> None:
         ),
         y2="upper:Q",
     )
-    dots = base_chart.mark_point(filled=True, size=60).encode(y="mean:Q")  # ty: ignore[unresolved-attribute]
+    dots = base_chart.mark_point(filled=True, size=60).encode(y="mean:Q")  # ty: ignore[missing-attribute]
     chart = (bars + dots + target).properties(
         width=WIDTH - 90,
         height=230,
@@ -281,7 +281,7 @@ def figure_fans(table: pl.DataFrame) -> None:
         fans = (
             alt.Chart(bands)
             .mark_area(opacity=0.28)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("valid_time:T", title=None),
                 y=alt.Y("q05:Q", title="MW"),
                 y2="q95:Q",
@@ -295,14 +295,14 @@ def figure_fans(table: pl.DataFrame) -> None:
         medians = (
             alt.Chart(bands)
             .mark_line(strokeWidth=1)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x="valid_time:T", y="q50:Q", color=alt.Color("arm:N", scale=scale, legend=None)
             )
         )
         reading = (
             alt.Chart(mine.filter(pl.col("arm") == "Reading"))
             .mark_line(strokeWidth=1.2, color="#202020")
-            .encode(x="valid_time:T", y="q50:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x="valid_time:T", y="q50:Q")  # ty: ignore[missing-attribute]
         )
         panels.append(
             alt.layer(fans, medians, reading).properties(

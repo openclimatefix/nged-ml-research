@@ -138,19 +138,19 @@ def main() -> None:  # noqa: PLR0915
                 ]
             }
         )
-        rule = alt.Chart(marks).mark_rule(color="#555555", strokeDash=[4, 3]).encode(x="day:T")  # ty: ignore[unresolved-attribute]
+        rule = alt.Chart(marks).mark_rule(color="#555555", strokeDash=[4, 3]).encode(x="day:T")  # ty: ignore[missing-attribute]
         panels = []
         for field, label, colour in (
             ("mean", "28-day mean (MW)", DATA_BLUE),
             ("sd", "28-day standard deviation (MW)", BRAND_ORANGE),
         ):
             line = (
-                alt.Chart(f)  # ty: ignore[unresolved-attribute]
+                alt.Chart(f)  # ty: ignore[missing-attribute]
                 .mark_line(size=1.5, color=colour)
                 .encode(x=alt.X("day:T", title=None), y=alt.Y(f"{field}:Q", title=label))
-            )  # ty: ignore[unresolved-attribute]
+            )  # ty: ignore[missing-attribute]
             panels.append((line + rule).properties(width=600, height=110))
-        alt.vconcat(*panels).properties(  # ty: ignore[invalid-return-type]
+        alt.vconcat(*panels).properties(  # ty: ignore[invalid-explicit-return]
             title=alt.TitleParams(
                 [
                     f"{title}: mean and spread of the daily mean power over the record.",

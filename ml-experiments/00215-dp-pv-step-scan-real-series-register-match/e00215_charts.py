@@ -66,7 +66,7 @@ def paths_chart(*, paths: pl.DataFrame, steps: pl.DataFrame) -> alt.Chart:
         y=alt.Y("level_mw:Q", title="Fitted solar capacity (MW)"),
     )
     lines = base.mark_line(color=ocf.DATA_BLUE, strokeWidth=2)
-    points = base.mark_point(color=ocf.BRAND_ORANGE, filled=True, size=70).transform_filter(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(color=ocf.BRAND_ORANGE, filled=True, size=70).transform_filter(  # ty: ignore[missing-attribute]
         "datum.is_step"
     )
     return (
@@ -96,7 +96,7 @@ def rate_chart(*, steps: pl.DataFrame, summary: dict) -> alt.LayerChart:
             )
     frame = pl.DataFrame(rows)
     chart = (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=90, opacity=1.0)
         .encode(
             y=alt.Y("site:N", sort=SITE_ORDER, title=None),
@@ -135,7 +135,7 @@ def window_chart(*, summary: dict) -> alt.LayerChart:
         for site in SITE_ORDER
     ]
     bars = (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_bar(color=ocf.DATA_BLUE, height=14)
         .encode(
             y=alt.Y("site:N", sort=SITE_ORDER, title=None),
@@ -150,12 +150,12 @@ def window_chart(*, summary: dict) -> alt.LayerChart:
     )
     rule_data = pl.DataFrame({"date": [REGISTER_END], "t": ["Register ends 2021-03-24"]})
     rule = (
-        alt.Chart(rule_data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(rule_data)  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 3], color=ocf.BRAND_ORANGE, size=2)
         .encode(x="date:T")
     )
     label = (
-        alt.Chart(rule_data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(rule_data)  # ty: ignore[missing-attribute]
         .mark_text(align="left", dx=4, dy=-4, baseline="bottom", fontSize=10, color=GREY)
         .encode(x="date:T", y=alt.value(0), text="t:N")
     )

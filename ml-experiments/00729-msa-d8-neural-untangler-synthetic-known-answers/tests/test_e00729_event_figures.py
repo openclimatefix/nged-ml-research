@@ -279,7 +279,7 @@ def odd_length_stats() -> tuple[ev.EventStats, ev.EventStats]:
 
 
 def chart_rows(chart: object, *, panel: int) -> list[dict]:
-    spec = chart.to_dict()  # ty: ignore[unresolved-attribute]
+    spec = chart.to_dict()  # ty: ignore[missing-attribute]
     return spec["datasets"][spec["vconcat"][panel]["data"]["name"]]
 
 

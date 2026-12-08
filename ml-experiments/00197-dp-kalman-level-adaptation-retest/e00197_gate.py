@@ -35,7 +35,7 @@ import e00197_common as common
 import e00197_gated as gated
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.dp_assimilation import CorrectionTrace, correction_at
 
 SITES: Final[tuple[str, ...]] = common.DECISION_SITES

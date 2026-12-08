@@ -17,11 +17,11 @@ is clamped to the newest knot, so a forecast for a valid time after the cutoff r
 
 from typing import Final
 
-import e00559_model as m  # ty: ignore[unresolved-import]
-import e00565_model_variants as var  # ty: ignore[unresolved-import]
+import e00559_model as m  # ty: ignore[import-not-found]
+import e00565_model_variants as var  # ty: ignore[import-not-found]
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
 TAU_COL: Final[int] = m.N_INPUTS
 TAIL: Final[int] = 28
@@ -203,35 +203,35 @@ class VariationalMixin:
 
     def add_posterior(self) -> None:
         """Create the posterior's log standard deviation, one per Primary."""
-        self.log_s = nn.Parameter(torch.full((self.knot_new.shape[0], 1), LOG_S_INIT))  # ty: ignore[unresolved-attribute]
+        self.log_s = nn.Parameter(torch.full((self.knot_new.shape[0], 1), LOG_S_INIT))  # ty: ignore[missing-attribute]
 
     def all_knots(self) -> torch.Tensor:
         """Return the knots with the newest knot sampled while training."""
-        k = super().all_knots()  # ty: ignore[unresolved-attribute]
-        if not self.training or self.mean_only:  # ty: ignore[unresolved-attribute]
+        k = super().all_knots()  # ty: ignore[missing-attribute]
+        if not self.training or self.mean_only:  # ty: ignore[missing-attribute]
             return k
-        noise = torch.exp(self.log_s) * torch.randn_like(self.log_s)  # ty: ignore[unresolved-attribute]
+        noise = torch.exp(self.log_s) * torch.randn_like(self.log_s)  # ty: ignore[missing-attribute]
         return torch.cat([k[:, :-1], k[:, -1:] + noise[:, None]], dim=1)
 
     def penalty(self) -> torch.Tensor:
         """Return the host's penalty plus the Kullback-Leibler term divided by `n_rows`."""
-        mean_knots = super().all_knots()  # ty: ignore[unresolved-attribute]
+        mean_knots = super().all_knots()  # ty: ignore[missing-attribute]
         m_new, prev = mean_knots[:, -1], mean_knots[:, -2].detach()
-        s = torch.exp(self.log_s)  # ty: ignore[unresolved-attribute]
+        s = torch.exp(self.log_s)  # ty: ignore[missing-attribute]
         kl = (
             torch.log(self.prior_sd / s)
             + (s**2 + (m_new - prev) ** 2) / (2 * self.prior_sd**2)
             - 0.5
         )
         self.mean_only = True
-        host = super().penalty()  # ty: ignore[unresolved-attribute]
+        host = super().penalty()  # ty: ignore[missing-attribute]
         self.mean_only = False
-        return host + kl.sum() / self.n_rows  # ty: ignore[unresolved-attribute]
+        return host + kl.sum() / self.n_rows  # ty: ignore[missing-attribute]
 
     def extra_variance(self, x: torch.Tensor, p: torch.Tensor) -> torch.Tensor:
         """Return each row's variance of the offset (standardised units squared)."""
-        w = self.newest_weight(x[:, TAU_COL])  # ty: ignore[unresolved-attribute]
-        return (w * torch.exp(self.log_s)[p, 0]) ** 2  # ty: ignore[unresolved-attribute]
+        w = self.newest_weight(x[:, TAU_COL])  # ty: ignore[missing-attribute]
+        return (w * torch.exp(self.log_s)[p, 0]) ** 2  # ty: ignore[missing-attribute]
 
 
 class OutputOffsetVar(VariationalMixin, var.OutputOffsetDrift):
@@ -341,17 +341,17 @@ def load_pre_into_ft(*, model: nn.Module, state: dict[str, torch.Tensor]) -> Non
     assert not missing.unexpected_keys, missing
     with torch.no_grad():
         if s_knots is not None:
-            model.s_old.copy_(s_knots[:, :-1])  # ty: ignore[call-non-callable]
-            model.s_new.copy_(s_knots[:, -1])  # ty: ignore[call-non-callable]
+            model.s_old.copy_(s_knots[:, :-1])  # ty: ignore[not-callable]
+            model.s_new.copy_(s_knots[:, -1])  # ty: ignore[not-callable]
         if isinstance(model, GatedMonthlyOffset):
             gate = model.gate(la, noisy=False)
             cum = torch.cumsum(gate * amp, dim=1)
-            model.knots_old.copy_(cum[:, :-1])  # ty: ignore[call-non-callable]
+            model.knots_old.copy_(cum[:, :-1])  # ty: ignore[not-callable]
             model.log_alpha_new.copy_(la[:, -1])
             model.amp_new.copy_(amp[:, -1])
         elif isinstance(model, TvDailyOffset):
-            model.knots_old.copy_(knots[:, :-TAIL])  # ty: ignore[call-non-callable]
+            model.knots_old.copy_(knots[:, :-TAIL])  # ty: ignore[not-callable]
             model.knot_new.copy_(knots[:, -TAIL:])
         else:
-            model.knots_old.copy_(knots[..., :-1, :])  # ty: ignore[call-non-callable]
-            model.knot_new.copy_(knots[..., -1, :])  # ty: ignore[call-non-callable]
+            model.knots_old.copy_(knots[..., :-1, :])  # ty: ignore[not-callable]
+            model.knot_new.copy_(knots[..., -1, :])  # ty: ignore[not-callable]

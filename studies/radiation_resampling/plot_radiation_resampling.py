@@ -226,7 +226,7 @@ def main() -> None:
                 interpolate="linear",
                 strokeWidth=2.5,
             )
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X(
                     "hour:Q",
                     title="Half-hour midpoint (UTC hour)",

@@ -47,7 +47,7 @@ def _save(chart: alt.TopLevelMixin, *, name: str) -> None:
 
 def _rule(*, value: float) -> alt.Chart:
     return (
-        alt.Chart(pl.DataFrame({"x": [value]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [value]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=GREY, strokeDash=[4, 3])
         .encode(x="x:Q")
     )
@@ -91,10 +91,10 @@ def figure_gate(*, gate: dict) -> alt.TopLevelMixin:
             legend=alt.Legend(title=None, orient="top", direction="horizontal"),
         ),
     )
-    rule = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    rule = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         x=alt.X("low:Q", scale=alt.Scale(domain=list(CLIP))), x2="high:Q"
     )
-    dot = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+    dot = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "estimate:Q",
             title="Share of the injected offset's extra loss recovered (pass mark 0.5)",
@@ -133,7 +133,7 @@ def figure_limit(*, gate: dict) -> alt.TopLevelMixin:
         labels["unread"]: GREY,
     }
     return (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             x=alt.X(
@@ -187,7 +187,7 @@ def figure_curve(*, gate: dict) -> alt.TopLevelMixin:
             )
     colours = {pairs[0][2]: ocf.BRAND_ORANGE, pairs[1][2]: ocf.DATA_PURPLE}
     chart = (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X(
@@ -209,7 +209,7 @@ def figure_curve(*, gate: dict) -> alt.TopLevelMixin:
         )
     )
     rule = (
-        alt.Chart(pl.DataFrame({"y": [0.5]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [0.5]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=GREY, strokeDash=[4, 3])
         .encode(y="y:Q")
     )
@@ -248,7 +248,7 @@ def figure_tradeoff(*, gate: dict) -> alt.TopLevelMixin:
     }
     frame = pl.DataFrame(rows)
     points = (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=60)
         .encode(
             x=alt.X(
@@ -268,7 +268,7 @@ def figure_tradeoff(*, gate: dict) -> alt.TopLevelMixin:
         )
     )
     rule = (
-        alt.Chart(pl.DataFrame({"y": [0.5]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [0.5]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=GREY, strokeDash=[4, 3])
         .encode(y="y:Q")
     )
@@ -305,8 +305,8 @@ def figure_real(*, real: dict) -> alt.TopLevelMixin:
     base = alt.Chart(pl.DataFrame(rows)).encode(
         y=alt.Y("contrast:N", title=None, axis=alt.Axis(labelLimit=300))
     )
-    rule = base.mark_rule(strokeWidth=2, color=ocf.BRAND_ORANGE).encode(x="low:Q", x2="high:Q")  # ty: ignore[unresolved-attribute]
-    dot = base.mark_point(filled=True, size=60, color=ocf.BRAND_ORANGE).encode(  # ty: ignore[unresolved-attribute]
+    rule = base.mark_rule(strokeWidth=2, color=ocf.BRAND_ORANGE).encode(x="low:Q", x2="high:Q")  # ty: ignore[missing-attribute]
+    dot = base.mark_point(filled=True, size=60, color=ocf.BRAND_ORANGE).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "estimate:Q",
             title="Difference in quantile score (points; below zero favours the first arm)",

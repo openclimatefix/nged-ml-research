@@ -801,7 +801,7 @@ def ratio_chart_spec(*, evidence: Evidence) -> dict[str, object]:
     layers = [
         alt.Chart(alt.Data(values=points))
         .mark_point(size=6, opacity=0.5, color="#555555")
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=x,
             y=alt.Y(
                 "ratio:Q",
@@ -814,7 +814,7 @@ def ratio_chart_spec(*, evidence: Evidence) -> dict[str, object]:
         layers.append(
             alt.Chart(alt.Data(values=rules))
             .mark_rule(color="#d62728", strokeDash=[4, 3])
-            .encode(x=x)  # ty: ignore[unresolved-attribute]
+            .encode(x=x)  # ty: ignore[missing-attribute]
         )
     if evidence.cap_binding_share is not None:
         capped = [
@@ -826,7 +826,7 @@ def ratio_chart_spec(*, evidence: Evidence) -> dict[str, object]:
             layers.append(
                 alt.Chart(alt.Data(values=capped))
                 .mark_tick(color="#ff7f0e", thickness=2, size=8)
-                .encode(x=x, y=alt.Y("y:Q", scale=alt.Scale(domain=list(CHART_RATIO_DOMAIN))))  # ty: ignore[unresolved-attribute]
+                .encode(x=x, y=alt.Y("y:Q", scale=alt.Scale(domain=list(CHART_RATIO_DOMAIN))))  # ty: ignore[missing-attribute]
             )
     return alt.layer(*layers).properties(width=640, height=240).to_dict()
 
@@ -856,7 +856,7 @@ def heatmap_spec(*, evidence: Evidence, shown_months: int | None) -> dict[str, o
     return (
         alt.Chart(alt.Data(values=cells))
         .mark_rect()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("hour:O", title="hour"),
             y=alt.Y("month:O", title=None, sort=evidence.months[start:]),
             color=alt.Color(

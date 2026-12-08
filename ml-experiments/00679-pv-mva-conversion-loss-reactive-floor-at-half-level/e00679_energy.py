@@ -11,13 +11,13 @@ The fleet shape is the one experiment 662's world builder injects (farm rotation
 Usage: python e00679_energy.py   (writes `work/energy_factor.csv`)
 """
 
-import e00428_data as data  # ty: ignore[unresolved-import]
-import e00448_run as r448  # ty: ignore[unresolved-import]
-import e00510_common as c  # ty: ignore[unresolved-import]
-import e00621_common as k621  # ty: ignore[unresolved-import]
-import e00662_common as k  # ty: ignore[unresolved-import]
-import e00662_probe as probe  # ty: ignore[unresolved-import]
-import e00679_run as run  # ty: ignore[unresolved-import]
+import e00428_data as data  # ty: ignore[import-not-found]
+import e00448_run as r448  # ty: ignore[import-not-found]
+import e00510_common as c  # ty: ignore[import-not-found]
+import e00621_common as k621  # ty: ignore[import-not-found]
+import e00662_common as k  # ty: ignore[import-not-found]
+import e00662_probe as probe  # ty: ignore[import-not-found]
+import e00679_run as run  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

@@ -22,9 +22,9 @@ CMD = {"pretrain": "pretrain-wt", "fit": "fit", "assemble": "assemble"}[sys.argv
 rest = sys.argv[2:]
 sys.argv = ["e00572_fit.py", CMD, "--arm", "V3D5", *rest]
 
-import e00572_fit as e  # ty: ignore[unresolved-import]
-import e00578_common as k578  # ty: ignore[unresolved-import]
-import e00582_common as k  # ty: ignore[unresolved-import]
+import e00572_fit as e  # ty: ignore[import-not-found]
+import e00578_common as k578  # ty: ignore[import-not-found]
+import e00582_common as k  # ty: ignore[import-not-found]
 import numpy as np
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 

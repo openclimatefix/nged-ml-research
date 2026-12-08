@@ -34,20 +34,20 @@ from datetime import UTC, datetime
 from multiprocessing import get_context
 
 import numpy as np
-from e00694_common import PRE_ROLL, load_panel  # ty: ignore[unresolved-import]
-from e00697_common import (  # ty: ignore[unresolved-import]
+from e00694_common import PRE_ROLL, load_panel  # ty: ignore[import-not-found]
+from e00697_common import (  # ty: ignore[import-not-found]
     era_bounds,
     load_d8_eras,
     track_span,
 )
-from e00697_engine import (  # ty: ignore[unresolved-import]
+from e00697_engine import (  # ty: ignore[import-not-found]
     DRAW_SEED,
     RecordDays,
     drive_series,
     grid_calendar,
     record_days,
 )
-from e00698_common import (  # ty: ignore[unresolved-import]
+from e00698_common import (  # ty: ignore[import-not-found]
     GATE_PATH,
     HOST_SERIES,
     JOBS_DIR,
@@ -243,7 +243,7 @@ def reproduces_experiment_697(*, job: Job, flag: np.ndarray) -> str:
     of the same seed, and the twin of D3 with seed 0 or 1 draws those of `c2_d3_solar_null`, so the
     smoothed labels must equal the stored ones.
     """
-    from e00697_controls import CONTROLS_DIR  # ty: ignore[unresolved-import]
+    from e00697_controls import CONTROLS_DIR  # ty: ignore[import-not-found]
 
     if job.kind != "host" or job.capacity_mw is not None or job.seed is None:
         return ""

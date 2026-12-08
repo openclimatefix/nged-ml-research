@@ -23,19 +23,19 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final, Protocol
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00404_fit as fit  # ty: ignore[unresolved-import]
-import e00404_models as models  # ty: ignore[unresolved-import]
-import e00404_rows as rows_mod  # ty: ignore[unresolved-import]
-import e00404_score as score  # ty: ignore[unresolved-import]
-import e00472_arm as arm472  # ty: ignore[unresolved-import]
-import e00507_common as c  # ty: ignore[unresolved-import]
-import e00507_generator as gen  # ty: ignore[unresolved-import]
-import e00507_lagless as lab  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00404_fit as fit  # ty: ignore[import-not-found]
+import e00404_models as models  # ty: ignore[import-not-found]
+import e00404_rows as rows_mod  # ty: ignore[import-not-found]
+import e00404_score as score  # ty: ignore[import-not-found]
+import e00472_arm as arm472  # ty: ignore[import-not-found]
+import e00507_common as c  # ty: ignore[import-not-found]
+import e00507_generator as gen  # ty: ignore[import-not-found]
+import e00507_lagless as lab  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 PRED_DIR: Final[Path] = c.WORK_DIR / "predictions"
 SCORE_DIR: Final[Path] = c.WORK_DIR / "scores"

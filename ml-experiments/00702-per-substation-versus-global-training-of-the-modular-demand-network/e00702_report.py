@@ -213,21 +213,21 @@ def forest(
             )
         )
         .mark_rect(color="#EDEDED")
-        .encode(y=alt.Y("top:Q", scale=y_scale, axis=axis), y2="bottom:Q")  # ty: ignore[unresolved-attribute]
+        .encode(y=alt.Y("top:Q", scale=y_scale, axis=axis), y2="bottom:Q")  # ty: ignore[missing-attribute]
     )
     zero = (
         alt.Chart(pl.DataFrame({"x": [0.0]}))
         .mark_rule(color=ocf.BLACK_2, strokeWidth=1)
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     base = alt.Chart(frame)
-    interval = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    interval = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         x=alt.X("lo:Q", title=x_title),
         x2="hi:Q",
         y=alt.Y("y:Q", scale=y_scale, axis=axis),
         color=colour,
     )
-    dots = base.mark_point(filled=True, size=55, opacity=1).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=55, opacity=1).encode(  # ty: ignore[missing-attribute]
         x="mean:Q",
         y=alt.Y("y:Q", scale=y_scale, axis=axis),
         color=colour,
@@ -357,13 +357,13 @@ def month_chart() -> alt.VConcatChart:
             title="Month of the forecast origin" if last else None,
             axis=alt.Axis(labels=last, ticks=last, labelAngle=0),
         )
-        stems = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+        stems = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
             x=x,
             y=alt.Y("zero:Q", scale=y_scale, title=None, axis=y_axis),
             y2="mean:Q",
             color=colour,
         )
-        dots = base.mark_point(filled=True, size=60, opacity=1).encode(  # ty: ignore[unresolved-attribute]
+        dots = base.mark_point(filled=True, size=60, opacity=1).encode(  # ty: ignore[missing-attribute]
             x=x,
             y=alt.Y("mean:Q", scale=y_scale, title=None, axis=y_axis),
             color=colour,
@@ -374,7 +374,7 @@ def month_chart() -> alt.VConcatChart:
         rule = (
             alt.Chart(pl.DataFrame({"y": [0.0]}))
             .mark_rule(color=ocf.BLACK_2, strokeWidth=1)
-            .encode(y=alt.Y("y:Q", scale=y_scale, title=None, axis=y_axis))  # ty: ignore[unresolved-attribute]
+            .encode(y=alt.Y("y:Q", scale=y_scale, title=None, axis=y_axis))  # ty: ignore[missing-attribute]
         )
         panels.append(
             alt.layer(rule, stems, dots).properties(

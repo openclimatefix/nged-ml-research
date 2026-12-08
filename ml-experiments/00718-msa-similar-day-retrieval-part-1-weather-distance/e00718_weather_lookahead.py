@@ -25,7 +25,7 @@ import argparse
 import sys
 from datetime import UTC, datetime, timedelta
 
-import e00713_weather_lookahead as w713  # ty: ignore[unresolved-import]
+import e00713_weather_lookahead as w713  # ty: ignore[import-not-found]
 import e00718_layout as lay
 import e00718_retrieval as ret
 import numpy as np

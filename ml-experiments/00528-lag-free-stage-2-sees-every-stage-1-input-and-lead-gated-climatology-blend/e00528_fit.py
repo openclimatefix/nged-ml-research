@@ -16,13 +16,13 @@ S2-XG: the same gate over the S2-X output.
 import argparse
 import time
 
-import e00397_models as base  # ty: ignore[unresolved-import]
-import e00510_common as c  # ty: ignore[unresolved-import]
-import e00510_fit as fit510  # ty: ignore[unresolved-import]
-import e00524_stage2 as s2  # ty: ignore[unresolved-import]
+import e00397_models as base  # ty: ignore[import-not-found]
+import e00510_common as c  # ty: ignore[import-not-found]
+import e00510_fit as fit510  # ty: ignore[import-not-found]
+import e00524_stage2 as s2  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 ROOT = (

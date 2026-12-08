@@ -208,7 +208,7 @@ def fetch_one(*, job: SiteYear) -> Path:
     if is_downloaded(path=destination):
         return destination
 
-    import cdsapi  # ty: ignore[unresolved-import]  # `uv run --with cdsapi` only
+    import cdsapi  # ty: ignore[import-not-found]  # `uv run --with cdsapi` only
 
     client = cdsapi.Client(url=ADS_URL, key=_api_key(), quiet=True)
     partial = destination.with_suffix(".csv.partial")

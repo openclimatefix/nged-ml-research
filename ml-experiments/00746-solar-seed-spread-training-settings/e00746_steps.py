@@ -45,7 +45,7 @@ valid times before 2026-07-01 enter the grid, as in experiment 745's headline ro
 from datetime import UTC, datetime, timedelta
 from typing import Final
 
-import e00742_export as e742_export  # ty: ignore[unresolved-import]
+import e00742_export as e742_export  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.pv_dataset import pv_sites

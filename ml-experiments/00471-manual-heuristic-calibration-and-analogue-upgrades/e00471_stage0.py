@@ -15,9 +15,9 @@ uv run --no-sync python ml-experiments/00471-*/e00471_stage0.py
 
 import glob
 
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00448_refs as base  # ty: ignore[unresolved-import]
-import e00471_common as common  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00448_refs as base  # ty: ignore[import-not-found]
+import e00471_common as common  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from scipy.stats import spearmanr

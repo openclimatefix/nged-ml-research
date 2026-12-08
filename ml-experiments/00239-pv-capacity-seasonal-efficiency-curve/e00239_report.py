@@ -276,16 +276,16 @@ def figure_curve() -> alt.TopLevelMixin:
     base = alt.Chart(table).encode(
         x=alt.X("label:N", sort=MONTHS, title="Calendar month", axis=alt.Axis(labelAngle=0))
     )
-    bars = base.mark_rule(strokeWidth=3, color=ocf.DATA_SKY).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=3, color=ocf.DATA_SKY).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("lo:Q", scale=scale, title="Efficiency factor (mean over the year is 1)"), y2="hi:Q"
     )
-    points = base.mark_point(filled=True, size=60, color=ocf.BRAND_ORANGE).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=60, color=ocf.BRAND_ORANGE).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("value:Q", scale=scale)
     )
     rule = (
         alt.Chart(pl.DataFrame({"y": [1.0]}))
         .mark_rule(color="#808080", strokeDash=[4, 3])
-        .encode(y=alt.Y("y:Q", scale=scale))  # ty: ignore[unresolved-attribute]
+        .encode(y=alt.Y("y:Q", scale=scale))  # ty: ignore[missing-attribute]
     )
     return alt.layer(rule, bars, points).properties(
         width=WIDTH,
@@ -329,17 +329,17 @@ def figure_recovery(*, table: pl.DataFrame) -> alt.TopLevelMixin:
         ),
     )
     scale = alt.Scale(domain=[0.5, 1.1])
-    bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("lo:Q", scale=scale, title="Recovery (share of injected output; 1 is best)"),
         y2="hi:Q",
     )
-    points = base.mark_point(filled=True, size=45).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=45).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("value:Q", scale=scale)
     )
     rule = (
         alt.Chart(pl.DataFrame({"y": [1.0]}))
         .mark_rule(color="#808080", strokeDash=[4, 3])
-        .encode(y=alt.Y("y:Q", scale=scale))  # ty: ignore[unresolved-attribute]
+        .encode(y=alt.Y("y:Q", scale=scale))  # ty: ignore[missing-attribute]
     )
     return alt.layer(rule, bars, points).properties(
         width=WIDTH,

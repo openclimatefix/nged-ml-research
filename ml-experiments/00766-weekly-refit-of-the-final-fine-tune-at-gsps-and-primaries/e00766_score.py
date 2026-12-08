@@ -38,7 +38,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Final, Literal
 
-import e00751_score as s751  # ty: ignore[unresolved-import]
+import e00751_score as s751  # ty: ignore[import-not-found]
 import e00766_common as mine
 import numpy as np
 import polars as pl
@@ -576,7 +576,7 @@ def score_primary(
     arms: tuple[str, ...],
 ) -> None:  # fmt: skip
     """Score every refit of `window` at every Primary (the counted contrast pools the six)."""
-    import e00704_score as sc  # ty: ignore[unresolved-import]
+    import e00704_score as sc  # ty: ignore[import-not-found]
 
     for refit in refits:
         if refit not in window.primary_refits:

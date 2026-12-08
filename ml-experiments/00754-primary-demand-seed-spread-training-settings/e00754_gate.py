@@ -29,7 +29,7 @@ import traceback
 import e00754_common as paths
 import e00754_score as score
 import numpy as np
-from e00667_export import KEYS, QCOLS  # ty: ignore[unresolved-import]
+from e00667_export import KEYS, QCOLS  # ty: ignore[import-not-found]
 
 
 def compare(*, seed: int, layout: score.RefitRows) -> dict[str, object]:

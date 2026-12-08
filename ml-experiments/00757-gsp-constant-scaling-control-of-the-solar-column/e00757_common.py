@@ -35,10 +35,10 @@ from pathlib import Path
 from statistics import NormalDist
 from typing import Any, Final, Literal
 
-import e00740_common as k740  # ty: ignore[unresolved-import]
-import e00753_columns as columns753  # ty: ignore[unresolved-import]
-import e00755_common as common755  # ty: ignore[unresolved-import]
-import e00755_scap_common as s755  # ty: ignore[unresolved-import]
+import e00740_common as k740  # ty: ignore[import-not-found]
+import e00753_columns as columns753  # ty: ignore[import-not-found]
+import e00755_common as common755  # ty: ignore[import-not-found]
+import e00755_scap_common as s755  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
@@ -491,7 +491,7 @@ def gpu_hours(*, log: Path | None = None) -> float:
 
 def cap_gpu_memory() -> None:
     """Cap this process at `GPU_CAP_BYTES` of GPU memory (a no-op without a GPU)."""
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     if not torch.cuda.is_available():
         return
@@ -501,7 +501,7 @@ def cap_gpu_memory() -> None:
 
 def gpu_peak_bytes() -> int:
     """Return the process's peak reserved GPU memory in bytes (0 without a GPU)."""
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     if not torch.cuda.is_available() or not torch.cuda.is_initialized():
         return 0

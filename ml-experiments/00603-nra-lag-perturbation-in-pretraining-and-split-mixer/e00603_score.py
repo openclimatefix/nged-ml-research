@@ -11,8 +11,8 @@ Usage: python e00603_score.py ARM [--months 2025-12 ...] [--tag NAME]   (ARM: c1
 import argparse
 from pathlib import Path
 
-import e00583_common as c  # ty: ignore[unresolved-import]
-import e00584_score as base  # ty: ignore[unresolved-import]
+import e00583_common as c  # ty: ignore[import-not-found]
+import e00584_score as base  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 NAME = "00603-nra-lag-perturbation-in-pretraining-and-split-mixer"

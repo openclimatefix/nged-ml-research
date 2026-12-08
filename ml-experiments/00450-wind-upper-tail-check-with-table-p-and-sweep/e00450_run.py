@@ -22,14 +22,14 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Final
 
-import e00230_common as c230  # ty: ignore[unresolved-import]
-import e00303_common as c303  # ty: ignore[unresolved-import]
-import e00347_s4_data as data347  # ty: ignore[unresolved-import]
-import e00429_data as data  # ty: ignore[unresolved-import]
-import e00450_model as model  # ty: ignore[unresolved-import]
+import e00230_common as c230  # ty: ignore[import-not-found]
+import e00303_common as c303  # ty: ignore[import-not-found]
+import e00347_s4_data as data347  # ty: ignore[import-not-found]
+import e00429_data as data  # ty: ignore[import-not-found]
+import e00450_model as model  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 DATA_DIR: Final[Path] = (

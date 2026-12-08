@@ -22,8 +22,8 @@ for _n in ("39", "40", "653", "660"):
     for _d in HERE.parent.glob(f"{_n.zfill(5)}-*"):
         sys.path.append(str(_d))
 
-import e00039_common as c39  # ty: ignore[unresolved-import]
-import e00653_common as c653  # ty: ignore[unresolved-import]
+import e00039_common as c39  # ty: ignore[import-not-found]
+import e00653_common as c653  # ty: ignore[import-not-found]
 import e00737_gates as gates
 import e00737_inputs as inputs
 import e00737_worlds as worlds

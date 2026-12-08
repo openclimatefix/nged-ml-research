@@ -171,17 +171,17 @@ def weeks_figure(
                 f"mean difference {w.select(pl.col('diff').mean().round(1) + 0.0).item():.1f} MW"
             )
             chart = alt.layer(
-                shade.encode(  # ty: ignore[unresolved-attribute]
+                shade.encode(  # ty: ignore[missing-attribute]
                     x=alt.X("a:T", scale=alt.Scale(type="utc")),
                     x2="b:T",
                     color=alt.value(ESTIMATED_SHADE),
                 ),
                 alt.Chart(long.filter(pl.col("variable") == "nged"))
                 .mark_line(strokeWidth=4, aria=False)
-                .encode(x=x, y=y, color=color),  # ty: ignore[unresolved-attribute]
+                .encode(x=x, y=y, color=color),  # ty: ignore[missing-attribute]
                 alt.Chart(long.filter(pl.col("variable") == "elexon"))
                 .mark_line(strokeWidth=1.2, aria=False)
-                .encode(x=x, y=y, color=color),  # ty: ignore[unresolved-attribute]
+                .encode(x=x, y=y, color=color),  # ty: ignore[missing-attribute]
             ).properties(
                 width=WIDTH_PX,
                 height=95,
@@ -220,7 +220,7 @@ def scatter_figure(*, agree: dict[int, pl.DataFrame]) -> alt.HConcatChart:
         heat = (
             alt.Chart(cells)
             .mark_rect(aria=False)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X(
                     "x:Q", title=f"Elexon {' + '.join(data.ELEXON_IDS[sid])} (MW)", scale=axis_scale
                 ),
@@ -238,7 +238,7 @@ def scatter_figure(*, agree: dict[int, pl.DataFrame]) -> alt.HConcatChart:
         diagonal = (
             alt.Chart(pl.DataFrame({"x": [lo, hi], "y": [lo, hi]}))
             .mark_line(color=ocf.BRAND_ORANGE, strokeDash=[4, 3], strokeWidth=1.2)
-            .encode(x="x:Q", y="y:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x="x:Q", y="y:Q")  # ty: ignore[missing-attribute]
         )
         top = (heat + diagonal).properties(
             width=side,
@@ -266,7 +266,7 @@ def scatter_figure(*, agree: dict[int, pl.DataFrame]) -> alt.HConcatChart:
         bars = (
             alt.Chart(hist)
             .mark_rect(color=ocf.DATA_BLUE, aria=False)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X(
                     "b:Q",
                     title=f"NGED minus Elexon (MW; clipped at ±{OUTLIER_MW:.0f})",
@@ -279,12 +279,12 @@ def scatter_figure(*, agree: dict[int, pl.DataFrame]) -> alt.HConcatChart:
         band = (
             alt.Chart(pl.DataFrame({"x": [q_lo, q_hi]}))
             .mark_rule(color=RULE_GREY, strokeDash=[3, 2])
-            .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x="x:Q")  # ty: ignore[missing-attribute]
         )
         zero = (
             alt.Chart(pl.DataFrame({"x": [0.0]}))
             .mark_rule(color=ocf.BLACK_1, strokeWidth=0.8)
-            .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x="x:Q")  # ty: ignore[missing-attribute]
         )
         bottom = (bars + band + zero).properties(
             width=side,
@@ -353,22 +353,22 @@ def history_figure(*, pairs: dict[int, pl.DataFrame]) -> alt.VConcatChart:
                     )
                 )
                 .mark_rect(color=ocf.GREY_2, opacity=0.8)
-                .encode(x=alt.X("a:T", scale=t_scale), x2="b:T")  # ty: ignore[unresolved-attribute]
+                .encode(x=alt.X("a:T", scale=t_scale), x2="b:T")  # ty: ignore[missing-attribute]
             )
         layers += [
             alt.Chart(daily)
             .mark_area(color=ocf.DATA_BLUE_LIGHT, opacity=0.7, aria=False, clip=True)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=x,
                 y=alt.Y("q05:Q", scale=y_scale, axis=y_axis, title="NGED minus Elexon (MW)"),
                 y2="q95:Q",
             ),
             alt.Chart(daily)
             .mark_line(color=ocf.DATA_BLUE, strokeWidth=0.8, aria=False, clip=True)
-            .encode(x=x, y=alt.Y("mean:Q", scale=y_scale)),  # ty: ignore[unresolved-attribute]
+            .encode(x=x, y=alt.Y("mean:Q", scale=y_scale)),  # ty: ignore[missing-attribute]
             alt.Chart(pl.DataFrame({"y": [0.0]}))
             .mark_rule(color=RULE_GREY, strokeWidth=0.8)
-            .encode(y=alt.Y("y:Q", scale=y_scale)),  # ty: ignore[unresolved-attribute]
+            .encode(y=alt.Y("y:Q", scale=y_scale)),  # ty: ignore[missing-attribute]
         ]
         if sid == WALPOLE:
             marks = pl.DataFrame(
@@ -381,10 +381,10 @@ def history_figure(*, pairs: dict[int, pl.DataFrame]) -> alt.VConcatChart:
             layers += [
                 alt.Chart(marks)
                 .mark_rule(color=RULE_GREY, strokeDash=[4, 3])
-                .encode(x=alt.X("x:T", scale=t_scale)),  # ty: ignore[unresolved-attribute]
+                .encode(x=alt.X("x:T", scale=t_scale)),  # ty: ignore[missing-attribute]
                 alt.Chart(marks.filter(pl.col("dy") == 0))
                 .mark_text(align="right", dx=-3, baseline="top", color=RULE_GREY, fontSize=10)
-                .encode(x=alt.X("x:T", scale=t_scale), y=alt.value(3), text="label:N"),  # ty: ignore[unresolved-attribute]
+                .encode(x=alt.X("x:T", scale=t_scale), y=alt.value(3), text="label:N"),  # ty: ignore[missing-attribute]
             ]
         estimated = [
             (a, max(b, a + MIN_STRIP_SPAN))
@@ -399,7 +399,7 @@ def history_figure(*, pairs: dict[int, pl.DataFrame]) -> alt.VConcatChart:
                 )
             )
             .mark_rect(color=ocf.BLACK_1, aria=False)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("a:T", scale=t_scale),
                 x2="b:T",
                 y=alt.value(HISTORY_HEIGHT_PX - STRIP_PX),

@@ -65,7 +65,7 @@ def figure_1() -> None:
     chart = (
         alt.Chart(t.to_pandas())
         .mark_line(point=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "days:Q",
                 title="Length of the injected step before the refit (days)",
@@ -112,7 +112,7 @@ def figure_2() -> None:
         panels.append(
             alt.Chart(t.to_pandas())
             .mark_line(point=True)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("refit_off:Q", title="Days since the refit that first contained the step"),
                 y=alt.Y("leak:Q", title="Leak (points of capacity)"),
                 color=colour(arms=ARMS),
@@ -139,7 +139,7 @@ def figure_3() -> None:
         panels.append(
             alt.Chart(part.to_pandas())
             .mark_line()
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("origin_off:Q", title="Days since the step began"),
                 y=alt.Y(
                     "share:Q",
@@ -178,8 +178,8 @@ def figure_4() -> None:
     panels = []
     for label in GROUP_NAMES.values():
         part = t.filter(pl.col("group") == label)
-        base = alt.Chart(part.to_pandas())  # ty: ignore[unresolved-attribute]
-        points = base.mark_point(filled=True, size=110).encode(  # ty: ignore[unresolved-attribute]
+        base = alt.Chart(part.to_pandas())  # ty: ignore[missing-attribute]
+        points = base.mark_point(filled=True, size=110).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "share:Q",
                 title="Share of a lasting step in the median after 14 days (higher is better)",
@@ -193,7 +193,7 @@ def figure_4() -> None:
             ),
             color=colour(arms=ARMS),
         )
-        text = base.mark_text(dx=-8, align="right", fontSize=10).encode(  # ty: ignore[unresolved-attribute]
+        text = base.mark_text(dx=-8, align="right", fontSize=10).encode(  # ty: ignore[missing-attribute]
             x="share:Q", y="leak:Q", text="arm:N"
         )
         panels.append(

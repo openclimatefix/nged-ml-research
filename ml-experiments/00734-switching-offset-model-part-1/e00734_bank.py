@@ -19,7 +19,7 @@ BIAS_SEEDS: Final[tuple[int, ...]] = tuple(1000 + 17 * k + len("seasonal_bias") 
 
 def solar_seeds() -> tuple[int, ...]:
     """Seeds of experiment 686's 24 solar-growth worlds."""
-    from e00686_false_events import N_WORLDS, seed_of  # ty: ignore[unresolved-import]
+    from e00686_false_events import N_WORLDS, seed_of  # ty: ignore[import-not-found]
 
     return tuple(seed_of(k=k) for k in range(N_WORLDS))
 

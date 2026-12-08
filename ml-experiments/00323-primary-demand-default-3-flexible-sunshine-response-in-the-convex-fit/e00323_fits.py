@@ -28,13 +28,13 @@ from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime
 
-import e00184_common as c184  # ty: ignore[unresolved-import]
-import e00184_design as design  # ty: ignore[unresolved-import]
-import e00184_tall as tall  # ty: ignore[unresolved-import]
+import e00184_common as c184  # ty: ignore[import-not-found]
+import e00184_design as design  # ty: ignore[import-not-found]
+import e00184_tall as tall  # ty: ignore[import-not-found]
 import e00323_basis as sun
 import e00323_common as common
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.dp_features import FeatureCache
 from studies.dp_gam import design_matrix, pinned_solar_points, solve_bounded_quadratic
 from studies.dp_pinned_capacity import read_vintages

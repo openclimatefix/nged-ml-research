@@ -88,10 +88,10 @@ def headline(*, r: dict) -> None:
     offset = alt.YOffset("arm:N", sort=list(ARM_LABELS.values()))
     base = alt.Chart(data)
     layers = [
-        alt.Chart(pl.DataFrame({"z": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"z": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="#444444", strokeDash=[4, 3])
         .encode(x="z:Q"),
-        base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
             y=y,
             yOffset=offset,
             x=alt.X(
@@ -101,7 +101,7 @@ def headline(*, r: dict) -> None:
             x2="hi:Q",
             color=colour,
         ),
-        base.mark_circle(size=40, opacity=1).encode(y=y, yOffset=offset, x="est:Q", color=colour),  # ty: ignore[unresolved-attribute]
+        base.mark_circle(size=40, opacity=1).encode(y=y, yOffset=offset, x="est:Q", color=colour),  # ty: ignore[missing-attribute]
     ]
     chart = alt.layer(*layers).properties(
         width=WIDTH,
@@ -140,7 +140,7 @@ def monthly(*, r: dict) -> None:
             color=colour,
         )
         zero = (
-            alt.Chart(pl.DataFrame({"z": [0.0]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"z": [0.0]}))  # ty: ignore[missing-attribute]
             .mark_rule(color="#444444", strokeDash=[4, 3])
             .encode(y="z:Q")
         )

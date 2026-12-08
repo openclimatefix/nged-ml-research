@@ -1106,7 +1106,7 @@ def load_event_masks(*, inputs: Inputs, kind: str) -> tuple[np.ndarray, np.ndarr
     Returns:
         The inside-an-event mask, the 7-days-after mask (both (K, N_STAMPS)), and the spans.
     """
-    import e00688_diagnose as diagnose  # ty: ignore[unresolved-import]
+    import e00688_diagnose as diagnose  # ty: ignore[import-not-found]
 
     spans = diagnose.event_spans(kind=kind)
     inside, after = event_masks(spans=spans, ids=inputs.ids)

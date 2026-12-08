@@ -91,7 +91,7 @@ def loss_panel(*, record: Mapping[str, object], title: str) -> alt.LayerChart:
     lines = (
         alt.Chart(rows)
         .mark_line(aria=False, point=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("pass:Q", title="Pass"),
             y=alt.Y("value:Q", title="Loss", scale=alt.Scale(zero=False)),
             color=alt.Color(
@@ -108,10 +108,10 @@ def loss_panel(*, record: Mapping[str, object], title: str) -> alt.LayerChart:
         )
     )
     mark = (
-        alt.Chart(rows.select("stored_pass", "panel").unique())  # ty: ignore[unresolved-attribute]
+        alt.Chart(rows.select("stored_pass", "panel").unique())  # ty: ignore[missing-attribute]
         .mark_rule(color="#000000", strokeDash=[2, 2], aria=False)
         .encode(x="stored_pass:Q")
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     return (lines + mark).properties(
         width=WIDTH_PX, height=150, title=alt.TitleParams(title, anchor="start")
     )
@@ -223,21 +223,21 @@ def contrast_dot_chart(
         figures729.SKY,
         figures729.GREY,
     ]
-    base = alt.Chart(data).encode(y=alt.Y("contrast:N", sort=order, title=None))  # ty: ignore[unresolved-attribute]
+    base = alt.Chart(data).encode(y=alt.Y("contrast:N", sort=order, title=None))  # ty: ignore[missing-attribute]
     color = alt.Color(
         "contrast:N",
         scale=alt.Scale(domain=order, range=[colours[i % len(colours)] for i in range(len(order))]),
         legend=None,
     )
-    bars = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[missing-attribute]
         x=alt.X("lower:Q", title=x_title), x2="upper:Q", color=color
-    )  # ty: ignore[unresolved-attribute]
-    dots = base.mark_circle(size=70).encode(x="point:Q", color=color)  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
+    dots = base.mark_circle(size=70).encode(x="point:Q", color=color)  # ty: ignore[missing-attribute]
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 3], color="#555555")
         .encode(x="x:Q")
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     return (bars + dots + zero).properties(
         width=WIDTH_PX, height=26 * len(order), title=alt.TitleParams(title, anchor="start")
     )
@@ -292,7 +292,7 @@ def sign_series_chart(*, rows: pl.DataFrame, title: str) -> alt.Chart:
     return (
         alt.Chart(rows)
         .mark_line(aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("half_hour:Q", title="Half-hour of the target days (lead days 2 to 10)"),
             y=alt.Y("value:Q", title="Probability of reverse flow", scale=alt.Scale(domain=[0, 1])),
             color=alt.Color(
@@ -492,12 +492,12 @@ def coverage_chart(*, r9: Mapping[str, Any]) -> alt.LayerChart:
     note = not_fitted_note(arms=dropped)
     title = "Coverage of D8's tail quantiles" + (f" ({note})" if note else "")
     line = (
-        alt.Chart(pl.DataFrame({"x": [0.0, 1.0], "y": [0.0, 1.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0, 1.0], "y": [0.0, 1.0]}))  # ty: ignore[missing-attribute]
         .mark_line(color="#555555", strokeDash=[4, 3])
         .encode(x="x:Q", y="y:Q")
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     dots = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_circle(size=80)
         .encode(
             x=alt.X(
@@ -514,7 +514,7 @@ def coverage_chart(*, r9: Mapping[str, Any]) -> alt.LayerChart:
                 legend=alt.Legend(orient="top", title=None),
             ),
         )
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     return (line + dots).properties(
         width=WIDTH_PX // 2,
         height=WIDTH_PX // 2,
@@ -553,11 +553,11 @@ def reliability_chart(*, curves: Mapping[str, tuple[list[float], list[float]]]) 
         legend=alt.Legend(orient="top", title=None),
     )
     diagonal = (
-        alt.Chart(pl.DataFrame({"x": [0.0, 1.0], "y": [0.0, 1.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0, 1.0], "y": [0.0, 1.0]}))  # ty: ignore[missing-attribute]
         .mark_line(color="#555555", strokeDash=[4, 3])
         .encode(x="x:Q", y="y:Q")
-    )  # ty: ignore[unresolved-attribute]
-    base = alt.Chart(data).encode(  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
+    base = alt.Chart(data).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "mean_forecast:Q",
             title="Mean forecast probability of reverse flow",

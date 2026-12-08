@@ -6,9 +6,9 @@ table of B3a minus its shuffled-day placebo (1 seed), the same per-Primary diffe
 seeds of plain M0 as a noise reference, and the split by school-term state.
 """
 
-import e00521_stats as s  # ty: ignore[unresolved-import]
-import e00562_columns as cols  # ty: ignore[unresolved-import]
-import e00562_score as sc  # ty: ignore[unresolved-import]
+import e00521_stats as s  # ty: ignore[import-not-found]
+import e00562_columns as cols  # ty: ignore[import-not-found]
+import e00562_score as sc  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

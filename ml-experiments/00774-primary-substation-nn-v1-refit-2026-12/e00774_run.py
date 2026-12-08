@@ -10,8 +10,8 @@ import runpy
 import sys
 from pathlib import Path
 
-import e00704_arm  # noqa: F401  # ty: ignore[unresolved-import]
-import e00774_redirect  # noqa: F401  # ty: ignore[unresolved-import]
+import e00704_arm  # noqa: F401  # ty: ignore[import-not-found]
+import e00774_redirect  # noqa: F401  # ty: ignore[import-not-found]
 
 script = next(Path(__file__).resolve().parents[1].glob(sys.argv[1]))
 sys.argv = [str(script), *sys.argv[2:]]

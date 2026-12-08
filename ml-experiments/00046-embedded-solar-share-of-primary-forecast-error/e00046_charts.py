@@ -62,7 +62,7 @@ def _title(*, text: str, lines: list[str]) -> alt.TitleParams:
 
 
 def _zero_rule(*, x: float = 0.0) -> alt.Chart:
-    return alt.Chart(pl.DataFrame({"x": [x]})).mark_rule(color="#999999").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    return alt.Chart(pl.DataFrame({"x": [x]})).mark_rule(color="#999999").encode(x="x:Q")  # ty: ignore[missing-attribute]
 
 
 def figure_contrasts() -> alt.TopLevelMixin:
@@ -87,7 +87,7 @@ def figure_contrasts() -> alt.TopLevelMixin:
     base = alt.Chart(data).encode(
         y=alt.Y("label:N", sort=order, title=None, axis=alt.Axis(labelLimit=220))
     )
-    points = base.mark_point(filled=True, size=90).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=90).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "difference:Q",
             title="Quantile score difference (points of capacity; more negative is better)",
@@ -98,7 +98,7 @@ def figure_contrasts() -> alt.TopLevelMixin:
             legend=None,
         ),
     )
-    bars = base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(  # ty: ignore[missing-attribute]
         x="lower:Q",
         x2="upper:Q",
         color=alt.Color("contrast:N", legend=None),
@@ -150,8 +150,8 @@ def figure_by_lead_band() -> alt.TopLevelMixin:
     )
     return alt.layer(
         _zero_rule(),
-        base.mark_rule().encode(x="lower:Q", x2="upper:Q"),  # ty: ignore[unresolved-attribute]
-        base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule().encode(x="lower:Q", x2="upper:Q"),  # ty: ignore[missing-attribute]
+        base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "difference:Q",
                 title="Quantile score difference (points of capacity; more negative is better)",
@@ -201,7 +201,7 @@ def figure_coverage() -> alt.TopLevelMixin:
         bars = (
             alt.Chart(part)
             .mark_bar()
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 y=alt.Y("sky:N", sort=["Sunny rows", "Cloudy rows"], title=None),
                 yOffset=alt.YOffset("arm_label:N", sort=list(arms.values())),
                 x=alt.X(
@@ -219,12 +219,12 @@ def figure_coverage() -> alt.TopLevelMixin:
             )
         )
         rule = (
-            alt.Chart(part).mark_rule(color="black", strokeDash=[4, 3]).encode(x="target:Q")  # ty: ignore[unresolved-attribute]
+            alt.Chart(part).mark_rule(color="black", strokeDash=[4, 3]).encode(x="target:Q")  # ty: ignore[missing-attribute]
         )
         text = (
             alt.Chart(part)
             .mark_text(align="left", dx=3, fontSize=10)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 y=alt.Y("sky:N", sort=["Sunny rows", "Cloudy rows"]),
                 yOffset=alt.YOffset("arm_label:N", sort=list(arms.values())),
                 x="share:Q",
@@ -258,7 +258,7 @@ def figure_by_month() -> alt.TopLevelMixin:
     return (
         alt.Chart(data)
         .mark_bar()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "month:N", sort=order, title="Valid month (local)", axis=alt.Axis(labelAngle=0)
             ),
@@ -323,8 +323,8 @@ def figure_midday() -> alt.TopLevelMixin:
         panels.append(
             alt.layer(
                 _zero_rule(),
-                base.mark_rule().encode(x="lower:Q", x2="upper:Q"),  # ty: ignore[unresolved-attribute]
-                base.mark_point(filled=True, size=50).encode(  # ty: ignore[unresolved-attribute]
+                base.mark_rule().encode(x="lower:Q", x2="upper:Q"),  # ty: ignore[missing-attribute]
+                base.mark_point(filled=True, size=50).encode(  # ty: ignore[missing-attribute]
                     x=alt.X(
                         "difference:Q",
                         title="Score difference (points of capacity; more negative is better)",

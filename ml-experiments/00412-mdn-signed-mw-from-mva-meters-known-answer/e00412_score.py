@@ -24,8 +24,8 @@ import json
 from pathlib import Path
 from typing import Final
 
-import e00087_regimes as regimes  # ty: ignore[unresolved-import]
-import e00397_prep as base  # ty: ignore[unresolved-import]
+import e00087_regimes as regimes  # ty: ignore[import-not-found]
+import e00397_prep as base  # ty: ignore[import-not-found]
 import e00412_fit as fit
 import e00412_inputs as inputs
 import e00412_models as models

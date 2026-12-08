@@ -24,9 +24,9 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00381_score as s381  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00381_score as s381  # ty: ignore[import-not-found]
 import numpy as np
 import plotting.ocf_theme as ocf
 import polars as pl
@@ -118,22 +118,22 @@ def main() -> None:
         shade = pl.DataFrame({"a": [start], "b": [end], "c": [onset], "d": [finish]}).with_columns(
             pl.all().cast(pl.Datetime("us", "UTC"))
         )
-        pad = alt.Chart(shade).mark_rect(color="#808080", opacity=0.12).encode(x="a:T", x2="b:T")  # ty: ignore[unresolved-attribute]
-        lab = alt.Chart(shade).mark_rect(color="#808080", opacity=0.30).encode(x="c:T", x2="d:T")  # ty: ignore[unresolved-attribute]
+        pad = alt.Chart(shade).mark_rect(color="#808080", opacity=0.12).encode(x="a:T", x2="b:T")  # ty: ignore[missing-attribute]
+        lab = alt.Chart(shade).mark_rect(color="#808080", opacity=0.30).encode(x="c:T", x2="d:T")  # ty: ignore[missing-attribute]
         band = (
             alt.Chart(fan)
             .mark_area(opacity=0.28, color=ocf.DATA_BLUE)
-            .encode(x=alt.X("valid_time:T", title=None), y=alt.Y("q05:Q", title="MW"), y2="q95:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x=alt.X("valid_time:T", title=None), y=alt.Y("q05:Q", title="MW"), y2="q95:Q")  # ty: ignore[missing-attribute]
         )
         median = (
             alt.Chart(fan)
             .mark_line(strokeWidth=1, color=ocf.DATA_BLUE)
-            .encode(x="valid_time:T", y="q50:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x="valid_time:T", y="q50:Q")  # ty: ignore[missing-attribute]
         )
         line = (
             alt.Chart(reading)
             .mark_line(strokeWidth=1.2, color="#202020")
-            .encode(x="valid_time:T", y=alt.Y("actual:Q", title="MW"))  # ty: ignore[unresolved-attribute]
+            .encode(x="valid_time:T", y=alt.Y("actual:Q", title="MW"))  # ty: ignore[missing-attribute]
         )
         title = f"{row['label']}: event of {row['duration_hours'] / 24:.0f} days ({row['why']})"
         top = alt.layer(pad, lab, band, median, line).properties(
@@ -163,7 +163,7 @@ def main() -> None:
         lag_lines = (
             alt.Chart(long)
             .mark_line(strokeWidth=1)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("valid_time:T", title=None),
                 y=alt.Y("mw:Q", title="MW"),
                 color=alt.Color(

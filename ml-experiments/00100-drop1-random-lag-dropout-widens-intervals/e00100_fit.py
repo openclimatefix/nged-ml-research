@@ -454,7 +454,7 @@ def context() -> tuple[
             for site, labels in oracle.items()
         }
         _CACHE["rows"] = {}
-    return _CACHE["series"], _CACHE["arrays"], _CACHE["labels"]  # ty: ignore[invalid-return-type]
+    return _CACHE["series"], _CACHE["arrays"], _CACHE["labels"]  # ty: ignore[invalid-explicit-return]
 
 
 def _training_rows_cached(

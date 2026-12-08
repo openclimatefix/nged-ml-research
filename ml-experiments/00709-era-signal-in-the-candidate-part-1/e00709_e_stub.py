@@ -9,7 +9,7 @@ experiment 667's `inputs/frames`. Phase E must not write there. `redirect_stub_f
 import os
 from pathlib import Path
 
-import e00667_extend as ext  # ty: ignore[unresolved-import]
+import e00667_extend as ext  # ty: ignore[import-not-found]
 import polars as pl
 
 
@@ -21,7 +21,7 @@ def redirect_stub_frames(*, e: object) -> None:
     """
     stub_dir = Path(os.environ["E00667_ROOT"]) / "inputs" / "frames"
     stub_dir.mkdir(parents=True, exist_ok=True)
-    real_path = e.common.demand_frame_path  # ty: ignore[unresolved-attribute]
+    real_path = e.common.demand_frame_path  # ty: ignore[missing-attribute]
 
     def demand_frame_path(*, run: object) -> Path:
         path = real_path(run=run)
@@ -39,4 +39,4 @@ def redirect_stub_frames(*, e: object) -> None:
             tmp.rename(stub)
         return stub
 
-    e.common.demand_frame_path = demand_frame_path  # ty: ignore[unresolved-attribute]
+    e.common.demand_frame_path = demand_frame_path  # ty: ignore[missing-attribute]

@@ -102,15 +102,15 @@ def figure_coverage(*, cls: str, name: str) -> alt.Chart:
         ),
     )
     x = alt.X("gap:Q", title="Coverage minus nominal level (0 is perfect)")
-    interval = base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+    interval = base.mark_rule().encode(  # ty: ignore[missing-attribute]
         x=alt.X("gap_low:Q", title="Coverage minus nominal level (0 is perfect)"), x2="gap_high:Q"
     )
-    dots = base.mark_point(filled=True, size=60, aria=False).encode(x=x)  # ty: ignore[unresolved-attribute]
-    zero = alt.Chart().mark_rule(color="black").encode(x="zero:Q")  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=60, aria=False).encode(x=x)  # ty: ignore[missing-attribute]
+    zero = alt.Chart().mark_rule(color="black").encode(x="zero:Q")  # ty: ignore[missing-attribute]
     band = (
         alt.Chart()
         .mark_rect(fill=ocf.DATA_GREEN_LIGHT, opacity=0.5)
-        .encode(x="band_low:Q", x2="band_high:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="band_low:Q", x2="band_high:Q")  # ty: ignore[missing-attribute]
     )
     layered = alt.layer(band, zero, interval, dots).properties(width=WIDTH, height=150)
     return (
@@ -155,13 +155,13 @@ def figure_score() -> alt.Chart:
         ),
     )
     title = "Mean pinball loss minus the stored forecast's (points of capacity; below 0 is better)"
-    interval = base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+    interval = base.mark_rule().encode(  # ty: ignore[missing-attribute]
         x=alt.X("diff_low:Q", title=title), x2="diff_high:Q"
     )
-    dots = base.mark_point(filled=True, size=60, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=60, aria=False).encode(  # ty: ignore[missing-attribute]
         x=alt.X("diff_vs_a0:Q", title=title)
     )
-    zero = alt.Chart().mark_rule(color="black").encode(x="zero:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart().mark_rule(color="black").encode(x="zero:Q")  # ty: ignore[missing-attribute]
     return (
         alt.layer(zero, interval, dots)
         .properties(width=WIDTH, height=170)
@@ -203,7 +203,7 @@ def figure_reliability() -> alt.Chart:
     return (
         alt.Chart(cov)
         .mark_line(point=True, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("level_label:O", sort=levels, title="Nominal quantile level"),
             y=alt.Y("gap:Q", title="Coverage minus nominal level"),
             color=alt.Color(

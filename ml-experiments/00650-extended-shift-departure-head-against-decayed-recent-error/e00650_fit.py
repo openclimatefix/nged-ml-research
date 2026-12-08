@@ -46,7 +46,7 @@ D647 = c650.WORK.parent / "00647-two-output-forecast-departure-head-on-frozen-k1
 def load(*, path, kind: str) -> dict:
     """Return the arrays of one head-data file with the origin-level raw inputs, as experiment 647's `load`."""
     if path not in _CACHE:
-        import e00647_data as dat  # ty: ignore[unresolved-import]
+        import e00647_data as dat  # ty: ignore[import-not-found]
 
         z = dict(np.load(path))
         miss = list(dat.FEATURE_NAMES).index("gap_day_missing")
@@ -110,9 +110,9 @@ def pick(
 
 
 def fit_one(job: tuple[str, str, int, str]) -> str:
-    import e00647_fit as f647  # ty: ignore[unresolved-import]
-    import e00647_head as h  # ty: ignore[unresolved-import]
-    import torch  # ty: ignore[unresolved-import]
+    import e00647_fit as f647  # ty: ignore[import-not-found]
+    import e00647_head as h  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[import-not-found]
 
     torch.set_num_threads(1)
     arm_name, month, seed, scope = job

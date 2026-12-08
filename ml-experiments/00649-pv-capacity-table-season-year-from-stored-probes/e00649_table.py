@@ -350,11 +350,11 @@ def figure(*, comp_tbl: pl.DataFrame) -> None:
             legend=alt.Legend(orient="top", title=None, columns=1, labelLimit=500),
         ),
     )
-    rule = base.mark_rule(strokeWidth=4).encode(  # ty: ignore[unresolved-attribute]
+    rule = base.mark_rule(strokeWidth=4).encode(  # ty: ignore[missing-attribute]
         x=alt.X("lo:Q", title="AC capacity of unmetered solar (MW)", scale=alt.Scale(zero=True)),
         x2="hi:Q",
     )
-    dot = base.mark_point(filled=True, size=70).encode(x="mid:Q")  # ty: ignore[unresolved-attribute]
+    dot = base.mark_point(filled=True, size=70).encode(x="mid:Q")  # ty: ignore[missing-attribute]
     charts = []
     for site in SIX:
         fl = d.filter(pl.col("site") == site, pl.col("floor_ac").is_not_null())
@@ -364,7 +364,7 @@ def figure(*, comp_tbl: pl.DataFrame) -> None:
         ]
         if len(fl):
             layers.append(
-                alt.Chart(fl).mark_rule(color="black", strokeDash=[4, 3]).encode(x="floor_ac:Q")  # ty: ignore[unresolved-attribute]
+                alt.Chart(fl).mark_rule(color="black", strokeDash=[4, 3]).encode(x="floor_ac:Q")  # ty: ignore[missing-attribute]
             )
         charts.append(alt.layer(*layers, data=df).properties(width=150, height=60, title=site))  # ty: ignore[invalid-argument-type]
     rows = [alt.hconcat(*charts[i : i + 3]).resolve_scale(x="shared") for i in (0, 3)]

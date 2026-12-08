@@ -76,7 +76,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final, NamedTuple
 
-import e00706_common as c  # ty: ignore[unresolved-import]
+import e00706_common as c  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from scipy.signal import lfilter
@@ -1022,7 +1022,7 @@ def generator_world(
         ValueError: If a drawn event differs from the stored events table, or a constant event's own
             shift differs from the bank's by more than 1e-4 of capacity.
     """
-    import e00650_bank as generator  # ty: ignore[unresolved-import]
+    import e00650_bank as generator  # ty: ignore[import-not-found]
 
     inputs = world.inputs
     month_index = int(

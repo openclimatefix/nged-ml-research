@@ -21,12 +21,12 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 
-import e00377_common as common  # ty: ignore[unresolved-import]
+import e00377_common as common  # ty: ignore[import-not-found]
 import e00700_horizon  # noqa: F401  (sets the 678 half-hour window before e00377_run is imported)
-import e00377_run as run  # ty: ignore[unresolved-import]
+import e00377_run as run  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 START = datetime(2025, 11, 1, tzinfo=UTC)
 END = datetime(2026, 7, 1, tzinfo=UTC)

@@ -18,8 +18,8 @@ import e00632_fold as fold_mod
 import e00632_model as m
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
-from e00397_models import LEVELS, mixture_parts, mixture_quantiles  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
+from e00397_models import LEVELS, mixture_parts, mixture_quantiles  # ty: ignore[import-not-found]
 
 DEV = "cuda"
 LR, WD, WARMUP, CLIP, BATCH, PATIENCE = 5e-4, 1e-2, 300, 1.0, 256, 8
@@ -139,7 +139,7 @@ def fit_one(
     z_in = None
     if shifts:
         # lag-only synthetic load-shifts (experiment 581's recipe) on the history power; targets stay clean
-        import e00581_bank as bank  # ty: ignore[unresolved-import]
+        import e00581_bank as bank  # ty: ignore[import-not-found]
 
         fixed, n_events = bank.synthetic_clean(
             clean=ctx["clean"], first=0, last=target_end, seed=int(month.replace("-", ""))

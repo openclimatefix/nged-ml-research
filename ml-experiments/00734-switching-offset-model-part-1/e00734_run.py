@@ -46,7 +46,7 @@ import e00734_tasks as tasks
 import e00734_tuning as tuning
 import numpy as np
 import polars as pl
-from e00653_common import GRID_LENGTH, SCORED_FROM  # ty: ignore[unresolved-import]
+from e00653_common import GRID_LENGTH, SCORED_FROM  # ty: ignore[import-not-found]
 
 OUT: Final[Path] = tasks.OUT
 PARAMS: Final[Path] = OUT / "params.json"
@@ -421,10 +421,10 @@ def gates() -> None:
 
 
 def _g5(*, rig: object) -> dict:
-    lengths = {s: len(v) for s, v in rig.panel.power.items()}  # ty: ignore[unresolved-attribute]
-    lengths |= {f"forecast_{s}": len(v) for s, v in rig.forecast.items()}  # ty: ignore[unresolved-attribute]
+    lengths = {s: len(v) for s, v in rig.panel.power.items()}  # ty: ignore[missing-attribute]
+    lengths |= {f"forecast_{s}": len(v) for s, v in rig.forecast.items()}  # ty: ignore[missing-attribute]
     assert set(lengths.values()) == {GRID_LENGTH}, lengths
-    assert all(not np.isfinite(v[SCORED_FROM:]).any() for v in rig.tune_panel.power.values())  # ty: ignore[unresolved-attribute]
+    assert all(not np.isfinite(v[SCORED_FROM:]).any() for v in rig.tune_panel.power.values())  # ty: ignore[missing-attribute]
     assert pan.TUNE_BLOCKS * pan.BLOCK == SCORED_FROM
     return {"length": GRID_LENGTH, "tune_blocks": pan.TUNE_BLOCKS, "passed": True}
 
@@ -445,12 +445,12 @@ def _cm_units(*, ctx: dec.Context) -> dict:
 
 def _g1(*, ctx: dec.Context) -> dict:
     """Experiment 680's `decode_variants` on worlds 900 to 903 reproduces the stored rows."""
-    import e00660_generator as gen  # ty: ignore[unresolved-import]
-    from e00653_core import match  # ty: ignore[unresolved-import]
-    from e00660_ev34_detector import truths  # ty: ignore[unresolved-import]
-    from e00670_run import CONFIGS, params653  # ty: ignore[unresolved-import]
-    from e00680_run import OUT as OUT680  # ty: ignore[unresolved-import]
-    from e00680_run import decode_variants  # ty: ignore[unresolved-import]
+    import e00660_generator as gen  # ty: ignore[import-not-found]
+    from e00653_core import match  # ty: ignore[import-not-found]
+    from e00660_ev34_detector import truths  # ty: ignore[import-not-found]
+    from e00670_run import CONFIGS, params653  # ty: ignore[import-not-found]
+    from e00680_run import OUT as OUT680  # ty: ignore[import-not-found]
+    from e00680_run import decode_variants  # ty: ignore[import-not-found]
 
     rig = ctx.rig
     stored = pl.read_parquet(OUT680 / "injected_default_900.parquet").filter(
@@ -488,10 +488,10 @@ def _g1(*, ctx: dec.Context) -> dict:
 
 
 def _g2(*, ctx: dec.Context) -> dict:
-    from e00653_core import freeze  # ty: ignore[unresolved-import]
-    from e00670_run import params653  # ty: ignore[unresolved-import]
-    from e00680_run import OUT as OUT680  # ty: ignore[unresolved-import]
-    from e00680_run import decode_variants  # ty: ignore[unresolved-import]
+    from e00653_core import freeze  # ty: ignore[import-not-found]
+    from e00670_run import params653  # ty: ignore[import-not-found]
+    from e00680_run import OUT as OUT680  # ty: ignore[import-not-found]
+    from e00680_run import decode_variants  # ty: ignore[import-not-found]
 
     rig = ctx.rig
     frozen = freeze(panel=rig.p653, residual=rig.real_residual)
@@ -551,7 +551,7 @@ def _g4(*, ctx: dec.Context) -> dict:
 
 def _timed(*, ctx: dec.Context) -> dict:
     """Time the Viterbi pass on one Primary first, then the passes of tuning world 734000."""
-    import e00660_generator as gen  # ty: ignore[unresolved-import]
+    import e00660_generator as gen  # ty: ignore[import-not-found]
 
     rig = ctx.rig
     world = gen.inject(
@@ -997,8 +997,8 @@ def g3b(*, tuned: dict) -> None:
 
 def real() -> None:
     """Decode the whole real record with every arm and write tables, rates, and counts."""
-    import e00670_run as r670  # ty: ignore[unresolved-import]
-    from e00653_common import DAY  # ty: ignore[unresolved-import]
+    import e00670_run as r670  # ty: ignore[import-not-found]
+    from e00653_common import DAY  # ty: ignore[import-not-found]
 
     tuned = load_params()
     ctx = dec.load_context(sigma_from="whole")

@@ -22,9 +22,9 @@ from typing import Final
 import e00721_paths
 
 # isort: split
-import e00713_batch as bt  # ty: ignore[unresolved-import]
-import e00713_layout as lay  # ty: ignore[unresolved-import]
-import e00716_batch as pvb  # ty: ignore[unresolved-import]
+import e00713_batch as bt  # ty: ignore[import-not-found]
+import e00713_layout as lay  # ty: ignore[import-not-found]
+import e00716_batch as pvb  # ty: ignore[import-not-found]
 import e00721_batch as sgb
 import e00721_core as core
 import e00721_fit as fit
@@ -32,7 +32,7 @@ import e00721_jobs as jobs
 import e00721_train as trn
 import e00721_worlds as wd
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 N_DAYS: Final = 105
 CUTOFF_DAY: Final = 85

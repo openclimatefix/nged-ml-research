@@ -13,9 +13,9 @@ from __future__ import annotations
 import json
 import sys
 
-import torch  # ty: ignore[unresolved-import]
-from e00660_ev34_detector import Rig  # ty: ignore[unresolved-import]
-from e00675_pretrain import hourly_residual  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
+from e00660_ev34_detector import Rig  # ty: ignore[import-not-found]
+from e00675_pretrain import hourly_residual  # ty: ignore[import-not-found]
 from e00676_decode import decode, predict_world
 from e00676_net import EdgeStateNet
 from e00676_run import xh_of

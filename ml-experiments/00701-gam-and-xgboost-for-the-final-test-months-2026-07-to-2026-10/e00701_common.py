@@ -39,9 +39,9 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00087_offset as offsets  # ty: ignore[unresolved-import]
-import e00087_regimes as regimes  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00087_offset as offsets  # ty: ignore[import-not-found]
+import e00087_regimes as regimes  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 EXPERIMENT_ID: Final[int] = 701
@@ -161,7 +161,7 @@ def apply() -> None:
     offsets.OFFSET_DIR = OFFSET_DIR
     offsets.U_MEAN_DIR = OFFSET_DIR / "u_mean"
     offsets.ANOMALY_FILE = OFFSET_DIR / "anomaly.parquet"
-    common._E00701_PATCHED = True  # ty: ignore[unresolved-attribute]
+    common._E00701_PATCHED = True  # ty: ignore[missing-attribute]
     os.environ.setdefault("E00701_PATCHED", "1")
 
 

@@ -117,7 +117,7 @@ def contrasts_by_band(*, readouts: dict, counted: dict) -> alt.TopLevelMixin:
     )
     y = alt.Y("band:N", sort=order, title="lead band (days)")
     interval = (
-        alt.Chart()  # ty: ignore[unresolved-attribute]
+        alt.Chart()  # ty: ignore[missing-attribute]
         .mark_rule()
         .encode(
             x=alt.X("low:Q", title="W minus M, CRPS (points of capacity)"),
@@ -126,8 +126,8 @@ def contrasts_by_band(*, readouts: dict, counted: dict) -> alt.TopLevelMixin:
             color=colour,
         )
     )
-    point = alt.Chart().mark_point(filled=True, size=70).encode(x="point:Q", y=y, color=colour)  # ty: ignore[unresolved-attribute]
-    zero = alt.Chart().mark_rule(color="#888", strokeDash=[4, 3]).encode(x=alt.datum(0))  # ty: ignore[unresolved-attribute]
+    point = alt.Chart().mark_point(filled=True, size=70).encode(x="point:Q", y=y, color=colour)  # ty: ignore[missing-attribute]
+    zero = alt.Chart().mark_rule(color="#888", strokeDash=[4, 3]).encode(x=alt.datum(0))  # ty: ignore[missing-attribute]
     return (
         alt.layer(interval, point, zero, data=frame)
         .properties(width=WIDTH_PX // 2 - 40, height=180)
@@ -140,7 +140,7 @@ def per_fold_chart(*, counted: dict) -> alt.TopLevelMixin:
     w1 = counted["W1"]
     frame = pl.DataFrame({"fold": w1["months"], "difference": w1["per_block"]})
     bars = (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_bar(color=ocf.BRAND_ORANGE)
         .encode(
             x=alt.X("fold:N", title="fold (origin month)"),
@@ -161,7 +161,7 @@ def mean_error_chart(*, readouts: dict) -> alt.TopLevelMixin:
     ]
     frame = pl.DataFrame(rows)
     return (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X("fold:N", title="fold (origin month)"),
@@ -187,7 +187,7 @@ def seam_chart(*, readouts: dict) -> alt.TopLevelMixin:
     ]
     scale = alt.Scale(domain=[ARM_LABELS[a] for a in ARM_COLOURS], range=list(ARM_COLOURS.values()))
     return (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             x=alt.X("arm:N", title=None, axis=alt.Axis(labels=False, ticks=False)),
@@ -204,7 +204,7 @@ def seam_chart(*, readouts: dict) -> alt.TopLevelMixin:
 
 def read_seed_average(*, folder: Path, month: str, seeds: tuple[int, ...]) -> pl.DataFrame:
     """Return the seed-averaged quantiles of a month (mean per level, then sorted), in shares."""
-    import e00740_common as k740  # ty: ignore[unresolved-import]
+    import e00740_common as k740  # ty: ignore[import-not-found]
 
     keys = ["time_series_id", "power_fcst_init_time", "valid_time"]
     frames = [pl.read_parquet(folder / f"{month}_s{s}.parquet") for s in seeds]
@@ -261,22 +261,22 @@ def example_panel(
 
     base = alt.Chart(sub).encode(x=alt.X("valid_time:T", title="valid time (UTC)"))
     band90 = (
-        base.mark_area()  # ty: ignore[unresolved-attribute]
+        base.mark_area()  # ty: ignore[missing-attribute]
         .transform_calculate(kind="'90% band'")
         .encode(y="low90:Q", y2="high90:Q", color=encoded())
     )
     band50 = (
-        base.mark_area()  # ty: ignore[unresolved-attribute]
+        base.mark_area()  # ty: ignore[missing-attribute]
         .transform_calculate(kind="'50% band'")
         .encode(y="low50:Q", y2="high50:Q", color=encoded())
     )
     median = (
-        base.mark_line()  # ty: ignore[unresolved-attribute]
+        base.mark_line()  # ty: ignore[missing-attribute]
         .transform_calculate(kind="'median forecast'")
         .encode(y=alt.Y("median:Q", title="power (points of capacity)"), color=encoded())
     )
     reading = (
-        base.mark_line(strokeDash=[3, 2])  # ty: ignore[unresolved-attribute]
+        base.mark_line(strokeDash=[3, 2])  # ty: ignore[missing-attribute]
         .transform_calculate(kind="'reading'")
         .encode(y="reading:Q", color=encoded())
     )
@@ -332,7 +332,7 @@ def gsp_examples(*, out_dir: Path) -> None:
 
 def primary_examples(*, out_dir: Path) -> None:
     """Draw the Primary examples at two named Primaries."""
-    import e00704_score as sc  # ty: ignore[unresolved-import]
+    import e00704_score as sc  # ty: ignore[import-not-found]
 
     for season, (month, origin) in (("winter", PRIMARY_WINTER), ("summer", PRIMARY_SUMMER)):
         forecasts = {
@@ -390,7 +390,7 @@ def seam_example(*, out_dir: Path) -> None:
             )
         )
     chart = (
-        alt.Chart(pl.concat(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.concat(rows))  # ty: ignore[missing-attribute]
         .mark_line()
         .encode(
             x=alt.X("valid_time:T", title="valid time (UTC)"),
@@ -416,7 +416,7 @@ def cutoff_table() -> pl.DataFrame:
     rows of lead days 0 to 5 whose forecasting fit is the cut-off. The share is the mean over the
     arm W seeds of the share of training rows that are newer than the day-0 fit could read.
     """
-    import e00751_score as s751  # ty: ignore[unresolved-import]
+    import e00751_score as s751  # ty: ignore[import-not-found]
     import e00766_score as sc
     import numpy as np
 
@@ -489,7 +489,7 @@ def by_fit_day_chart(*, table: pl.DataFrame) -> alt.TopLevelMixin:
     )
     print(summary, flush=True)
     return (
-        alt.Chart(summary)  # ty: ignore[unresolved-attribute]
+        alt.Chart(summary)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             x=alt.X(
@@ -511,14 +511,14 @@ def share_chart(*, table: pl.DataFrame) -> alt.TopLevelMixin:
     """Return W minus M at series 28 against the share of newer training rows, per cut-off."""
     frame = table.drop_nulls("share").with_columns(share_percent=pl.col("share") * 100)
     points = (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, color=ARM_COLOURS["W"], size=50, opacity=0.8)
         .encode(
             x=alt.X("share_percent:Q", title="share of training rows newer than the day-0 fit (%)"),
             y=alt.Y("w_minus_m:Q", title="W minus M, CRPS (points of capacity)"),
         )
     )
-    zero = alt.Chart().mark_rule(color="#888", strokeDash=[4, 3]).encode(y=alt.datum(0))  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart().mark_rule(color="#888", strokeDash=[4, 3]).encode(y=alt.datum(0))  # ty: ignore[missing-attribute]
     return alt.layer(points, zero).properties(width=WIDTH_PX, height=240)
 
 

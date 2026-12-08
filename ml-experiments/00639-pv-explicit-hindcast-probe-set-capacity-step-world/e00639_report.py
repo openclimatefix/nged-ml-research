@@ -79,10 +79,10 @@ def crps_figure() -> None:
                 legend=alt.Legend(title=None, orient="top"),
             ),
         )
-        chart = base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+        chart = base.mark_rule().encode(  # ty: ignore[missing-attribute]
             x=alt.X("lo:Q", title="CRPS on sunny middays (points of capacity; smaller is better)"),
             x2="hi:Q",
-        ) + base.mark_circle(size=70).encode(x="mean:Q")  # ty: ignore[unresolved-attribute]
+        ) + base.mark_circle(size=70).encode(x="mean:Q")  # ty: ignore[missing-attribute]
         panels.append(chart.properties(width=W, height=170, title=WORLD_TITLE[world]))
     fig = (
         alt.vconcat(*panels)
@@ -123,26 +123,26 @@ def contrast_figure() -> None:
             ),
         )
         zero = (
-            alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas())  # ty: ignore[missing-attribute]
             .mark_rule(color="#000000")
             .encode(x="x:Q")
         )
         band = (
-            alt.Chart(pl.DataFrame({"x": [mde[world]]}).to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"x": [mde[world]]}).to_pandas())  # ty: ignore[missing-attribute]
             .mark_rule(strokeDash=[4, 3], color="#555555")
             .encode(x="x:Q")
         )
         chart = (
             zero
             + band
-            + base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+            + base.mark_rule().encode(  # ty: ignore[missing-attribute]
                 x=alt.X(
                     "lo:Q",
                     title="Arm minus calibrated explicit arm (CRPS points; positive: explicit arm is better)",
                 ),
                 x2="hi:Q",
             )
-            + base.mark_circle(size=70).encode(x="diff:Q")  # ty: ignore[unresolved-attribute]
+            + base.mark_circle(size=70).encode(x="diff:Q")  # ty: ignore[missing-attribute]
         )
         panels.append(chart.properties(width=W, height=150, title=WORLD_TITLE[world]))
     fig = (
@@ -196,11 +196,11 @@ def example_figure() -> None:
     base = alt.Chart(d).encode(
         x=alt.X("day:Q", title="Day of the example week (1 to 7), daylight half-hours only")
     )
-    band = base.mark_area(opacity=0.25, color="#306BFF").encode(y="q05:Q", y2="q95:Q")  # ty: ignore[unresolved-attribute]
-    med = base.mark_line(color="#306BFF").encode(  # ty: ignore[unresolved-attribute]
+    band = base.mark_area(opacity=0.25, color="#306BFF").encode(y="q05:Q", y2="q95:Q")  # ty: ignore[missing-attribute]
+    med = base.mark_line(color="#306BFF").encode(  # ty: ignore[missing-attribute]
         y=alt.Y("q50:Q", title="Net demand (% of capacity)")
     )
-    act = base.mark_line(color="#FF4901", strokeDash=[2, 2]).encode(y="actual:Q")  # ty: ignore[unresolved-attribute]
+    act = base.mark_line(color="#FF4901", strokeDash=[2, 2]).encode(y="actual:Q")  # ty: ignore[missing-attribute]
     chart = (
         (band + med + act)
         .properties(width=W, height=150)

@@ -92,8 +92,8 @@ def gsp_power_on_grid(*, gsp: str, capacity_mw: float, common: Any) -> np.ndarra
 
 def install(*, subset: str = "all") -> pl.DataFrame:
     """Patch experiment 87's series table and array cache; return the extended series table."""
-    import e00087_common as common  # ty: ignore[unresolved-import]
-    import e00087_fit_demand as fd  # ty: ignore[unresolved-import]
+    import e00087_common as common  # ty: ignore[import-not-found]
+    import e00087_fit_demand as fd  # ty: ignore[import-not-found]
 
     common.OBSERVED_PATH = E760_OBSERVED
     original = common.series_table()

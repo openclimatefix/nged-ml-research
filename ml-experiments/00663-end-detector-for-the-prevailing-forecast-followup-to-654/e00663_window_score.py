@@ -20,10 +20,10 @@ The counts are lower bounds.
 import json
 import os
 
-import e00583_common as c  # ty: ignore[unresolved-import]
-import e00601_common as k601  # ty: ignore[unresolved-import]
-import e00620_extend as ext  # ty: ignore[unresolved-import]
-import e00620_score as s  # ty: ignore[unresolved-import]
+import e00583_common as c  # ty: ignore[import-not-found]
+import e00601_common as k601  # ty: ignore[import-not-found]
+import e00620_extend as ext  # ty: ignore[import-not-found]
+import e00620_score as s  # ty: ignore[import-not-found]
 import e00663_common as c663
 import numpy as np
 import polars as pl

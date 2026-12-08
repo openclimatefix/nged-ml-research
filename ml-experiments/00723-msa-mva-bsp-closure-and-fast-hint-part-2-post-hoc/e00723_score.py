@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Final
 
-import e00722_core as core722  # ty: ignore[unresolved-import]
+import e00722_core as core722  # ty: ignore[import-not-found]
 import e00723_common as common
 import e00723_core as core
 import e00723_world as world

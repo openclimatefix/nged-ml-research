@@ -31,7 +31,7 @@ import warnings
 from pathlib import Path
 from typing import Final
 
-import e00510_common as c  # ty: ignore[unresolved-import]
+import e00510_common as c  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from numpy.lib.stride_tricks import sliding_window_view

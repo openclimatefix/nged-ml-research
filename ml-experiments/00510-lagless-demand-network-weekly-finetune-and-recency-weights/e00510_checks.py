@@ -9,7 +9,7 @@ of capacity against the cleaned actual, their contrasts, and per site the median
 
 from typing import Final
 
-import e00470_build as build470  # ty: ignore[unresolved-import]
+import e00470_build as build470  # ty: ignore[import-not-found]
 import e00510_common as c
 import e00510_score as score
 import numpy as np

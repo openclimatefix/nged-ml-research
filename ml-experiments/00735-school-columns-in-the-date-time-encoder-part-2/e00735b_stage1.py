@@ -23,10 +23,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final
 
-import e00574_model as mod  # ty: ignore[unresolved-import]
-import e00735b_columns as cols  # ty: ignore[unresolved-import]
+import e00574_model as mod  # ty: ignore[import-not-found]
+import e00735b_columns as cols  # ty: ignore[import-not-found]
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 STAGE_1_FIRST_VALID: Final = datetime(2019, 9, 3, tzinfo=UTC)
 """The first valid time that a stage-1 row of a real arm may have: the first date with real term dates.

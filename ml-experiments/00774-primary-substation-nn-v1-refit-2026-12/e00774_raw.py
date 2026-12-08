@@ -6,7 +6,7 @@ from and written to this experiment's data folder.
 Usage: python e00774_raw.py {build|check} [SITE ...]
 """
 
-import e00677_extend as ext  # ty: ignore[unresolved-import]
+import e00677_extend as ext  # ty: ignore[import-not-found]
 import e00774_redirect  # noqa: F401  (points the readers at this experiment's inputs)
 
 if __name__ == "__main__":

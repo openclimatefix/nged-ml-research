@@ -22,10 +22,10 @@ set, is the power grid that extra lags read (the day and week lags
 still read the cleaned grid), which is how the year-ago lag is masked inside verified events.
 """
 
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00422_prep as prep422  # ty: ignore[unresolved-import]
-import e00558_lags as lags  # ty: ignore[unresolved-import]
-import e00572_lags as lg572  # ty: ignore[unresolved-import]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00422_prep as prep422  # ty: ignore[import-not-found]
+import e00558_lags as lags  # ty: ignore[import-not-found]
+import e00572_lags as lg572  # ty: ignore[import-not-found]
 import numpy as np
 
 STEPS = lg572.STEPS

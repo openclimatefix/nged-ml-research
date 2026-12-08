@@ -96,12 +96,12 @@ def _interval_chart(
         ),
     )
     layer = alt.layer(
-        base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule().encode(  # ty: ignore[missing-attribute]
             x=alt.X("low:Q", title="change against arm A (%; lower is better)"),
             x2="high:Q",
         ),
-        base.mark_point(filled=True, size=60).encode(x="estimate:Q"),  # ty: ignore[unresolved-attribute]
-        alt.Chart().mark_rule(color="#444444").encode(x=alt.datum(0)),  # ty: ignore[unresolved-attribute]
+        base.mark_point(filled=True, size=60).encode(x="estimate:Q"),  # ty: ignore[missing-attribute]
+        alt.Chart().mark_rule(color="#444444").encode(x=alt.datum(0)),  # ty: ignore[missing-attribute]
     ).properties(width=WIDTH / 2 - 110, height=height)
     return layer.facet(
         column=alt.Column("period:N", sort=["scored year", "replicate months"], title=None),
@@ -183,7 +183,7 @@ def figure_coverage(*, report: dict) -> alt.TopLevelMixin:
                 {"band": band or "all daylight", "arm": label, "coverage": entry[key]["inside90"]}
             )
     chart = (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=70)
         .encode(
             y=alt.Y(
@@ -202,7 +202,7 @@ def figure_coverage(*, report: dict) -> alt.TopLevelMixin:
             ),
         )
     )
-    nominal = alt.Chart().mark_rule(color="#444444").encode(x=alt.datum(0.90))  # ty: ignore[unresolved-attribute]
+    nominal = alt.Chart().mark_rule(color="#444444").encode(x=alt.datum(0.90))  # ty: ignore[missing-attribute]
     return alt.layer(chart, nominal, data=pl.DataFrame(rows)).properties(
         width=WIDTH - 280,
         height=230,
@@ -250,11 +250,11 @@ def figure_bg2(*, extra: dict) -> alt.TopLevelMixin:
         ),
     )
     layer = alt.layer(
-        base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule().encode(  # ty: ignore[missing-attribute]
             x=alt.X("low:Q", title="median error minus BG2's (MW; lower is better)"), x2="high:Q"
         ),
-        base.mark_point(filled=True, size=60).encode(x="estimate:Q"),  # ty: ignore[unresolved-attribute]
-        alt.Chart().mark_rule(color="#444444").encode(x=alt.datum(0)),  # ty: ignore[unresolved-attribute]
+        base.mark_point(filled=True, size=60).encode(x="estimate:Q"),  # ty: ignore[missing-attribute]
+        alt.Chart().mark_rule(color="#444444").encode(x=alt.datum(0)),  # ty: ignore[missing-attribute]
     ).properties(width=WIDTH - 280, height=230)
     return alt.layer(layer, data=pl.DataFrame(rows)).properties(
         title=_title(
@@ -286,7 +286,7 @@ def figure_spread(*, gates: dict) -> alt.TopLevelMixin:
         "after calibration and solar shrink": ocf.BRAND_ORANGE,
     }
     return (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             y=alt.Y("band:N", sort=bands, title=None, axis=alt.Axis(labelLimit=260)),

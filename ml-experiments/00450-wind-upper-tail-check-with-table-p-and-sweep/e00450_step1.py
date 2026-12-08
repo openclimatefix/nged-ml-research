@@ -24,8 +24,8 @@ uv run --no-sync python ml-experiments/00450-*/e00450_step1.py
 from pathlib import Path
 from typing import Final
 
-import e00347_s4_data as data347  # ty: ignore[unresolved-import]
-import e00429_run as run429  # ty: ignore[unresolved-import]
+import e00347_s4_data as data347  # ty: ignore[import-not-found]
+import e00429_run as run429  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

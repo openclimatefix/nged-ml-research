@@ -22,7 +22,7 @@ with experiment 700's stored files on the shared rows (a check of the export, no
 import argparse
 from datetime import UTC, datetime
 
-import e00700_export as e700  # ty: ignore[unresolved-import]
+import e00700_export as e700  # ty: ignore[import-not-found]
 import e00701_common as mine
 import numpy as np
 import polars as pl

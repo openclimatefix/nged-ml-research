@@ -107,7 +107,7 @@ def fig_bands() -> None:
             arm=pl.col("arm").replace(LABELS)
         )
         panels.append(
-            alt.Chart(d.to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(d.to_pandas())  # ty: ignore[missing-attribute]
             .mark_line(point=True)
             .encode(
                 x=alt.X("band:N", sort=list(BANDS), title="Lead band"),
@@ -146,12 +146,12 @@ def fig_leak() -> None:
         ),
         yOffset="events:N",
     )
-    pts = base.mark_point(filled=True, size=70).encode(  # ty: ignore[unresolved-attribute]
+    pts = base.mark_point(filled=True, size=70).encode(  # ty: ignore[missing-attribute]
         x=alt.X("share:Q", title="Share of the event's depth that reaches the forecast (%)")
     )
-    bars = base.mark_rule().encode(x="lo:Q", x2="hi:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(x="lo:Q", x2="hi:Q")  # ty: ignore[missing-attribute]
     flag = (
-        alt.Chart(alt.Data(values=[{"x": 100 * FLAG}])).mark_rule(strokeDash=[4, 3]).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        alt.Chart(alt.Data(values=[{"x": 100 * FLAG}])).mark_rule(strokeDash=[4, 3]).encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     alt.layer(bars, pts, flag).properties(
         width=480, height=240,

@@ -69,7 +69,7 @@ def figure_1_availability() -> alt.TopLevelMixin:
     )
     order = sorted(table["site"].unique().to_list(), key=lambda s: int(s[1:]))
     heat = (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_rect()
         .encode(
             x=alt.X("month:T", title=None, axis=alt.Axis(format="%Y", tickCount="year")),
@@ -95,7 +95,7 @@ def figure_1_availability() -> alt.TopLevelMixin:
         .filter(~pl.col("site").is_in(list(GENERATOR_SERIES)))
     )
     ticks = (
-        alt.Chart(events)  # ty: ignore[unresolved-attribute]
+        alt.Chart(events)  # ty: ignore[missing-attribute]
         .mark_tick(color=ocf.BRAND_ORANGE, thickness=1.5, size=14)
         .encode(x="onset_utc:T", y=alt.Y("site:N", sort=order))
     )
@@ -141,7 +141,7 @@ def figure_2_raw_weeks() -> alt.TopLevelMixin:
         frames.append(part.select("site", "week", "day", "points"))
     table = pl.concat(frames)
     return (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=1)
         .encode(
             x=alt.X(
@@ -220,9 +220,9 @@ def figure_3_monthly_levels() -> alt.TopLevelMixin:
     panels = []
     for k, site in enumerate(MW_ORDER):
         last = k == len(MW_ORDER) - 1
-        rects = alt.Chart(shade).mark_rect(color=SHADE, opacity=0.8).encode(x="start:T", x2="end:T")  # ty: ignore[unresolved-attribute]
+        rects = alt.Chart(shade).mark_rect(color=SHADE, opacity=0.8).encode(x="start:T", x2="end:T")  # ty: ignore[missing-attribute]
         lines = (
-            alt.Chart(long.filter(pl.col("site") == site))  # ty: ignore[unresolved-attribute]
+            alt.Chart(long.filter(pl.col("site") == site))  # ty: ignore[missing-attribute]
             .mark_line(strokeWidth=1.2)
             .encode(
                 x=alt.X(
@@ -245,7 +245,7 @@ def figure_3_monthly_levels() -> alt.TopLevelMixin:
         cut = cuts.filter(pl.col("site") == site)
         if cut.height:
             layers.append(
-                alt.Chart(cut)  # ty: ignore[unresolved-attribute]
+                alt.Chart(cut)  # ty: ignore[missing-attribute]
                 .mark_rule(color="black", strokeDash=[4, 3])
                 .encode(x="first_usable:T")
             )
@@ -289,7 +289,7 @@ def figure_4_early_calibration() -> alt.TopLevelMixin:
         )
     )
     guides = (
-        alt.Chart(pl.DataFrame({"y": [-15, 0, 15]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [-15, 0, 15]}))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[3, 3], color="grey")
         .encode(y="y:Q")
     )
@@ -299,7 +299,7 @@ def figure_4_early_calibration() -> alt.TopLevelMixin:
         cells = []
         for site in order[4 * r : 4 * r + 4]:
             lines = (
-                alt.Chart(table.filter(pl.col("site") == site))  # ty: ignore[unresolved-attribute]
+                alt.Chart(table.filter(pl.col("site") == site))  # ty: ignore[missing-attribute]
                 .mark_line(point=True, strokeWidth=1.2)
                 .encode(
                     x=alt.X(
@@ -379,7 +379,7 @@ def figure_5_profiles() -> alt.TopLevelMixin:
         .agg(points=pl.col("points").mean())
     )
     return (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_rect()
         .encode(
             x=alt.X("season:O", title="Season-year (July to June)"),
@@ -488,7 +488,7 @@ def figure_6_clip() -> alt.TopLevelMixin:
         cells = []
         for site in MW_ORDER[4 * r : 4 * r + 4]:
             points = (
-                alt.Chart(  # ty: ignore[unresolved-attribute]
+                alt.Chart(  # ty: ignore[missing-attribute]
                     thinned.filter(pl.col("site") == site).with_columns(
                         pl.col("power", "ghi").round(1)
                     )
@@ -518,7 +518,7 @@ def figure_6_clip() -> alt.TopLevelMixin:
                 )
             )
             lines = (
-                alt.Chart(fit_table.filter(pl.col("site") == site))  # ty: ignore[unresolved-attribute]
+                alt.Chart(fit_table.filter(pl.col("site") == site))  # ty: ignore[missing-attribute]
                 .mark_line(color="black", strokeWidth=1.5)
                 .encode(x="ghi:Q", y="power:Q", detail="fit:N")
             )
@@ -591,7 +591,7 @@ def figure_7_heating() -> alt.TopLevelMixin:
         cells = []
         for site in MW_ORDER[4 * r : 4 * r + 4]:
             cells.append(  # noqa: PERF401  (the other panel loops build their cells the same way)
-                alt.Chart(daily.filter(pl.col("site") == site))  # ty: ignore[unresolved-attribute]
+                alt.Chart(daily.filter(pl.col("site") == site))  # ty: ignore[missing-attribute]
                 .mark_circle(size=8, opacity=0.5)
                 .encode(
                     x=alt.X(
@@ -630,12 +630,12 @@ def figure_7_heating() -> alt.TopLevelMixin:
         .drop_nulls("low")
     )
     zero = (
-        alt.Chart(pl.DataFrame({"y": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="grey", strokeDash=[3, 3])
         .encode(y="y:Q")
     )
     interval = (
-        alt.Chart(slopes)  # ty: ignore[unresolved-attribute]
+        alt.Chart(slopes)  # ty: ignore[missing-attribute]
         .mark_rule(strokeWidth=1.5, color=ocf.DATA_BLUE)
         .encode(
             x=alt.X(
@@ -648,7 +648,7 @@ def figure_7_heating() -> alt.TopLevelMixin:
         )
     )
     dot = (
-        alt.Chart(slopes)  # ty: ignore[unresolved-attribute]
+        alt.Chart(slopes)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=40, color=ocf.DATA_BLUE)
         .encode(x="winter:O", y="slope:Q")
     )
@@ -704,14 +704,14 @@ def figure_8_correlation() -> alt.TopLevelMixin:
     base = alt.Chart(table).encode(
         x=alt.X("a:N", sort=order, title=None), y=alt.Y("b:N", sort=order, title=None)
     )
-    heat = base.mark_rect().encode(  # ty: ignore[unresolved-attribute]
+    heat = base.mark_rect().encode(  # ty: ignore[missing-attribute]
         color=alt.Color(
             "correlation:Q",
             scale=alt.Scale(domain=[-1, 0, 1], range=[ocf.BRAND_ORANGE, "#FFFFFF", ocf.DATA_BLUE]),
             legend=alt.Legend(title="Correlation of monthly level", orient="top"),
         )
     )
-    text = base.mark_text(fontSize=10).encode(text=alt.Text("correlation:Q", format=".2f"))  # ty: ignore[unresolved-attribute]
+    text = base.mark_text(fontSize=10).encode(text=alt.Text("correlation:Q", format=".2f"))  # ty: ignore[missing-attribute]
     return (
         alt.layer(heat, text)
         .properties(width=190, height=190)
@@ -759,7 +759,7 @@ def figure_9_generator_screen() -> alt.TopLevelMixin:
         legend=alt.Legend(title="Kind of series", orient="top", direction="horizontal"),
     )
     limit = (
-        alt.Chart(pl.DataFrame({"x": [1.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [1.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="grey", strokeDash=[4, 3])
         .encode(x="x:Q")
     )
@@ -778,10 +778,10 @@ def figure_9_generator_screen() -> alt.TopLevelMixin:
                 scale=alt.Scale(type="symlog") if log else alt.Scale(zero=False),
             ),
         )
-        return alt.layer(  # ty: ignore[invalid-return-type]
+        return alt.layer(  # ty: ignore[invalid-explicit-return]
             limit,
-            base.mark_circle(size=60, aria=False).encode(color=colour),  # ty: ignore[unresolved-attribute]
-            base.transform_filter(alt.datum.labelled)  # ty: ignore[unresolved-attribute]
+            base.mark_circle(size=60, aria=False).encode(color=colour),  # ty: ignore[missing-attribute]
+            base.transform_filter(alt.datum.labelled)  # ty: ignore[missing-attribute]
             .mark_text(dx=7, dy=-5, align="left", fontSize=9, aria=False)
             .encode(text="label:N"),
         ).properties(width=WIDTH - 40, height=110)
@@ -825,7 +825,7 @@ def figure_9_generator_screen() -> alt.TopLevelMixin:
         }
     )
     line = (
-        alt.Chart(long)  # ty: ignore[unresolved-attribute]
+        alt.Chart(long)  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=1.2)
         .encode(
             x=alt.X("local_date:T", title=None, axis=alt.Axis(format="%b %Y", tickCount=8)),
@@ -842,7 +842,7 @@ def figure_9_generator_screen() -> alt.TopLevelMixin:
             ),
         )
     )
-    rules = alt.Chart(cuts).mark_rule(strokeDash=[4, 3], color="grey").encode(x="date:T")  # ty: ignore[unresolved-attribute]
+    rules = alt.Chart(cuts).mark_rule(strokeDash=[4, 3], color="grey").encode(x="date:T")  # ty: ignore[missing-attribute]
     nights = alt.layer(line, rules).properties(width=WIDTH - 40, height=130)
     return (
         alt.vconcat(scatter, nights, spacing=18)
@@ -899,7 +899,7 @@ def _timestamp_panel(*, table_name: str, panel_title: str, after_label: str) -> 
         axis=alt.Axis(values=[-90, -60, -30, 0, 30, 60, 90]),
     )
     thin = (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=0.8, opacity=0.35)
         .encode(
             x=x,
@@ -909,11 +909,11 @@ def _timestamp_panel(*, table_name: str, panel_title: str, after_label: str) -> 
         )
     )
     bold = (
-        alt.Chart(mean)  # ty: ignore[unresolved-attribute]
+        alt.Chart(mean)  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=3, point=True)
         .encode(x=x, y="correlation:Q", color=colour)
     )
-    return alt.layer(thin, bold).properties(  # ty: ignore[invalid-return-type]
+    return alt.layer(thin, bold).properties(  # ty: ignore[invalid-explicit-return]
         width=WIDTH - 40,
         height=170,
         title=alt.TitleParams(panel_title, fontSize=12, anchor="start"),
@@ -963,7 +963,7 @@ def figure_11_mva_dark() -> alt.TopLevelMixin:
         .filter(pl.col("site").is_in(MVA_PRIMARIES))
     )
     bars = (
-        alt.Chart(season)  # ty: ignore[unresolved-attribute]
+        alt.Chart(season)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             x=alt.X(
@@ -1012,7 +1012,7 @@ def figure_11_mva_dark() -> alt.TopLevelMixin:
         .otherwise(pl.lit("MW Primary (net MW)")),
     )
     lines = (
-        alt.Chart(profile)  # ty: ignore[unresolved-attribute]
+        alt.Chart(profile)  # ty: ignore[missing-attribute]
         .mark_circle(size=14, opacity=0.8)
         .encode(
             x=alt.X(
@@ -1065,14 +1065,14 @@ def figure_12_lockdown() -> alt.TopLevelMixin:
         site=pl.col("time_series_id").replace_strict(SITES, return_dtype=pl.String)
     )
     shade = pl.DataFrame({"start": [date(2020, 3, 23)], "end": [date(2021, 7, 19)]})
-    rect = alt.Chart(shade).mark_rect(color=SHADE, opacity=0.8).encode(x="start:T", x2="end:T")  # ty: ignore[unresolved-attribute]
+    rect = alt.Chart(shade).mark_rect(color=SHADE, opacity=0.8).encode(x="start:T", x2="end:T")  # ty: ignore[missing-attribute]
     guides = (
-        alt.Chart(pl.DataFrame({"y": [-5, 0, 5]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [-5, 0, 5]}))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[3, 3], color="grey")
         .encode(y="y:Q")
     )
     lines = (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_line(point=True, strokeWidth=1.3)
         .encode(
             x=alt.X("month:T", title=None, axis=alt.Axis(format="%b %Y", tickCount=8)),
@@ -1155,12 +1155,12 @@ def figure_13_offsets() -> alt.TopLevelMixin:
     y = alt.Y("label:N", sort=order, title=None)
     offset = alt.YOffset("side:N", scale=alt.Scale(domain=sides))
     rules = (
-        alt.Chart(pl.DataFrame({"x": [0, 30], "what": ["correct", "uncorrected feed"]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0, 30], "what": ["correct", "uncorrected feed"]}))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 3], color="grey")
         .encode(x="x:Q")
     )
     interval = (
-        alt.Chart(rows)  # ty: ignore[unresolved-attribute]
+        alt.Chart(rows)  # ty: ignore[missing-attribute]
         .mark_rule(strokeWidth=2)
         .encode(
             x=alt.X(
@@ -1175,7 +1175,7 @@ def figure_13_offsets() -> alt.TopLevelMixin:
         )
     )
     dots = (
-        alt.Chart(rows)  # ty: ignore[unresolved-attribute]
+        alt.Chart(rows)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=50)
         .encode(
             x="estimate:Q",

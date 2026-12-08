@@ -18,10 +18,10 @@ uv run --no-sync python ml-experiments/00488-*/e00488_score.py pool
 import argparse
 from typing import Final
 
-import e00404_report as report  # ty: ignore[unresolved-import]
-import e00404_score as score  # ty: ignore[unresolved-import]
-import e00435_tailcore as tailcore  # ty: ignore[unresolved-import]
-import e00488_fit as fit488  # ty: ignore[unresolved-import]
+import e00404_report as report  # ty: ignore[import-not-found]
+import e00404_score as score  # ty: ignore[import-not-found]
+import e00435_tailcore as tailcore  # ty: ignore[import-not-found]
+import e00488_fit as fit488  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

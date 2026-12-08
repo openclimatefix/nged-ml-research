@@ -12,9 +12,9 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00381_score as s381  # ty: ignore[unresolved-import]
-import e00416_score as sc  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00381_score as s381  # ty: ignore[import-not-found]
+import e00416_score as sc  # ty: ignore[import-not-found]
 import polars as pl
 from plotting import ocf_theme as theme
 
@@ -83,7 +83,7 @@ def figure_contrasts() -> None:
         bars = (
             alt.Chart(d)
             .mark_rule(strokeWidth=2)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 y=y,
                 x=alt.X(
                     "lower:Q", title=f"{title} difference from A0-doy (below zero favours the arm)"
@@ -94,12 +94,12 @@ def figure_contrasts() -> None:
             )
         )
         dots = (
-            alt.Chart(d)  # ty: ignore[unresolved-attribute]
+            alt.Chart(d)  # ty: ignore[missing-attribute]
             .mark_point(filled=True, size=60)
             .encode(y=y, x="difference:Q", color=colour, yOffset="slice:N")
         )
         zero = (
-            alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas())  # ty: ignore[missing-attribute]
             .mark_rule(strokeDash=[4, 4], color="grey")
             .encode(x="x:Q")
         )
@@ -146,7 +146,7 @@ def figure_solar() -> None:
     chart = (
         alt.Chart(data)
         .mark_line()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("hour:Q", title="Hour of day (UTC)"),
             y=alt.Y("solar_mw:Q", title="Solar output (MW)"),
             color=alt.Color(
@@ -236,7 +236,7 @@ def figure_capacity() -> pl.DataFrame:
     bars = (
         alt.Chart(data)
         .mark_rule(strokeWidth=2)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=y,
             x=alt.X("lo:Q", title="Solar capacity, 2025/26 season-year (MW AC)"),
             x2="hi:Q",
@@ -245,7 +245,7 @@ def figure_capacity() -> pl.DataFrame:
         )
     )
     dots = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=50)
         .encode(y=y, x="mean:Q", color=colour, yOffset="arm:N")
     )
@@ -305,12 +305,12 @@ def figure_examples() -> None:
             legend=alt.Legend(title=None, orient="top"),
         )
         base = alt.Chart(d).encode(x=alt.X("valid_time:T", title=None))
-        c90 = base.mark_area(opacity=0.25).encode(  # ty: ignore[unresolved-attribute]
+        c90 = base.mark_area(opacity=0.25).encode(  # ty: ignore[missing-attribute]
             y=alt.Y("q05:Q", title="Net demand (MW; negative is export)"), y2="q95:Q", color=colour
         )
-        c50 = base.mark_area(opacity=0.35).encode(y="q25:Q", y2="q75:Q", color="arm:N")  # ty: ignore[unresolved-attribute]
-        med = base.mark_line().encode(y="q50:Q", color="arm:N")  # ty: ignore[unresolved-attribute]
-        act = base.mark_line(color="black", strokeWidth=1.2).encode(y="actual:Q")  # ty: ignore[unresolved-attribute]
+        c50 = base.mark_area(opacity=0.35).encode(y="q25:Q", y2="q75:Q", color="arm:N")  # ty: ignore[missing-attribute]
+        med = base.mark_line().encode(y="q50:Q", color="arm:N")  # ty: ignore[missing-attribute]
+        act = base.mark_line(color="black", strokeWidth=1.2).encode(y="actual:Q")  # ty: ignore[missing-attribute]
         layered = (
             alt.layer(c90, c50, med, act)
             .properties(width=300 if hours == 36 else 520, height=150)
@@ -331,7 +331,7 @@ def figure_per_primary() -> None:
         panels.append(
             alt.Chart(d.to_pandas())
             .mark_bar()
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("label:N", sort=list(SIX), title=None),
                 y=alt.Y(f"{metric}:Q", title=title),
                 xOffset="arm:N",

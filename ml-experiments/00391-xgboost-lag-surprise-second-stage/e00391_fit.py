@@ -33,9 +33,9 @@ from datetime import datetime
 from pathlib import Path
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00087_fit_demand as fd  # ty: ignore[unresolved-import]
-import e00087_regimes as regimes  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00087_fit_demand as fd  # ty: ignore[import-not-found]
+import e00087_regimes as regimes  # ty: ignore[import-not-found]
 import e00391_features as feats
 import e00391_neighbours as neighbours
 import e00391_stage1 as stage1
@@ -243,7 +243,7 @@ def worker_state(*, arm: Arm) -> tuple[Context, dict[str, np.ndarray]]:
         contexts[key] = Context(version=arm.version, veto=arm.veto)
     if "masks" not in _STATE:
         _STATE["masks"] = event_masks()
-    return contexts[key], _STATE["masks"]  # ty: ignore[invalid-return-type]
+    return contexts[key], _STATE["masks"]  # ty: ignore[invalid-explicit-return]
 
 
 def train_matrix(*, known: pl.DataFrame, row: dict, refit: datetime, arm: Arm) -> xgb.DMatrix:

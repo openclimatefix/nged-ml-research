@@ -26,19 +26,19 @@ import sys
 import time
 from datetime import UTC, datetime
 
-import e00578_common as k578  # ty: ignore[unresolved-import]
-import e00581_bank as bank  # ty: ignore[unresolved-import]
-import e00601_common as k601  # ty: ignore[unresolved-import]
-import e00637_detector as d637  # ty: ignore[unresolved-import]
-import e00645_score as k645  # ty: ignore[unresolved-import]
-import e00647_common as c647  # ty: ignore[unresolved-import]
-import e00647_data as dat  # ty: ignore[unresolved-import]
-import e00647_fit as fit  # ty: ignore[unresolved-import]
-import e00647_head as head  # ty: ignore[unresolved-import]
-import e00647_r0 as r0  # ty: ignore[unresolved-import]
+import e00578_common as k578  # ty: ignore[import-not-found]
+import e00581_bank as bank  # ty: ignore[import-not-found]
+import e00601_common as k601  # ty: ignore[import-not-found]
+import e00637_detector as d637  # ty: ignore[import-not-found]
+import e00645_score as k645  # ty: ignore[import-not-found]
+import e00647_common as c647  # ty: ignore[import-not-found]
+import e00647_data as dat  # ty: ignore[import-not-found]
+import e00647_fit as fit  # ty: ignore[import-not-found]
+import e00647_head as head  # ty: ignore[import-not-found]
+import e00647_r0 as r0  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 PAIR = ("2025-10", "2025-12")
 VARIANTS = ("lomo", "fcb")

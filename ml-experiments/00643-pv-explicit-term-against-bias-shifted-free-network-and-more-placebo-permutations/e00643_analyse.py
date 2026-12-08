@@ -10,8 +10,8 @@ Usage: python e00643_analyse.py contrasts [--seeds 0 1 2 3 4]
 import argparse
 import json
 
-import e00639_analyse as a639  # ty: ignore[unresolved-import]
-import e00639_common as k639  # ty: ignore[unresolved-import]
+import e00639_analyse as a639  # ty: ignore[import-not-found]
+import e00639_common as k639  # ty: ignore[import-not-found]
 import e00643_common as k
 import numpy as np
 
@@ -173,7 +173,7 @@ def main() -> None:
             print(
                 r["world"],
                 "absolute sunny CRPS:",
-                {a: round(v, 3) for a, v in r["absolute"].items()},  # ty: ignore[unresolved-attribute]
+                {a: round(v, 3) for a, v in r["absolute"].items()},  # ty: ignore[missing-attribute]
             )
             continue
         bar = k.MDE[r["world"]]  # ty: ignore[invalid-argument-type]

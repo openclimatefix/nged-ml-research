@@ -13,8 +13,8 @@ levels.
 
 import json
 
-import e00317_score as s317  # ty: ignore[unresolved-import]
-import e00319_score as s319  # ty: ignore[unresolved-import]
+import e00317_score as s317  # ty: ignore[import-not-found]
+import e00319_score as s319  # ty: ignore[import-not-found]
 import e00320_arms as arms
 import e00320_common as common
 import numpy as np

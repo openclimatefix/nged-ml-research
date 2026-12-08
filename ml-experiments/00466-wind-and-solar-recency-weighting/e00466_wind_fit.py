@@ -27,17 +27,17 @@ from typing import Final
 for _name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
     os.environ.setdefault(_name, "1")
 
-import e00347_s4_data as data347  # noqa: E402  # ty: ignore[unresolved-import]
-import e00429_data as data  # noqa: E402  # ty: ignore[unresolved-import]
-import e00429_model as model  # noqa: E402  # ty: ignore[unresolved-import]
-import e00429_run as run429  # noqa: E402  # ty: ignore[unresolved-import]
-import e00461_common as common461  # noqa: E402  # ty: ignore[unresolved-import]
-import e00461_wind_fit as wind461  # noqa: E402  # ty: ignore[unresolved-import]
+import e00347_s4_data as data347  # noqa: E402  # ty: ignore[import-not-found]
+import e00429_data as data  # noqa: E402  # ty: ignore[import-not-found]
+import e00429_model as model  # noqa: E402  # ty: ignore[import-not-found]
+import e00429_run as run429  # noqa: E402  # ty: ignore[import-not-found]
+import e00461_common as common461  # noqa: E402  # ty: ignore[import-not-found]
+import e00461_wind_fit as wind461  # noqa: E402  # ty: ignore[import-not-found]
 import e00466_common as common  # noqa: E402
 import numpy as np  # noqa: E402
 import polars as pl  # noqa: E402
-import torch  # noqa: E402  # ty: ignore[unresolved-import]
-from torch import nn  # noqa: E402  # ty: ignore[unresolved-import]
+import torch  # noqa: E402  # ty: ignore[import-not-found]
+from torch import nn  # noqa: E402  # ty: ignore[import-not-found]
 
 DEVICE: Final = model.DEVICE
 PARTS_DIR: Final = common.DATA_DIR / "wind_parts"

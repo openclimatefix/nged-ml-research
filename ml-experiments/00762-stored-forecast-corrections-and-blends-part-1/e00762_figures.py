@@ -23,8 +23,8 @@ from pathlib import Path
 from typing import Any, Final
 
 import altair as alt
-import e00761_core as base  # ty: ignore[unresolved-import]
-import e00761_run as run761  # ty: ignore[unresolved-import]
+import e00761_core as base  # ty: ignore[import-not-found]
+import e00761_run as run761  # ty: ignore[import-not-found]
 import e00762_core as core
 import e00762_gsp_report as report
 import e00762_gsp_run as run
@@ -335,12 +335,12 @@ def interval_panel(
     stripe_layer = (
         alt.Chart(stripes)
         .mark_rect(color="#EDEDED")
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("low:Q", scale=y_scale, axis=y_axis),
             y2="high:Q",
             x=alt.value(0),
             x2=alt.value(PLOT_WIDTH),
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
     )
     lane = frame.with_columns(
         lane_y=pl.col("band_i") + pl.when(pl.col("series") == 28).then(-0.17).otherwise(0.17),
@@ -358,19 +358,19 @@ def interval_panel(
     zero = (
         alt.Chart(pl.DataFrame({"x": [0.0]}))
         .mark_rule(color="#222222", strokeDash=[4, 3])
-        .encode(x=alt.X("x:Q", scale=x_scale))  # ty: ignore[unresolved-attribute]
+        .encode(x=alt.X("x:Q", scale=x_scale))  # ty: ignore[missing-attribute]
     )
     bars = (
         alt.Chart(lane)
         .mark_rule(strokeWidth=2)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("lower:Q", scale=x_scale, title=None), x2="upper:Q", y=y, color=colour
         )
     )
     dots = (
         alt.Chart(lane)
         .mark_circle(size=70, opacity=1, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "point:Q",
                 scale=x_scale,
@@ -387,7 +387,7 @@ def interval_panel(
     sealed = (
         alt.Chart(lane.filter(pl.col("sealed_point").is_not_null()))
         .mark_point(shape="diamond", size=90, filled=False, strokeWidth=2, aria=False)
-        .encode(x=alt.X("sealed_point:Q", scale=x_scale), y=y, color=colour)  # ty: ignore[unresolved-attribute]
+        .encode(x=alt.X("sealed_point:Q", scale=x_scale), y=y, color=colour)  # ty: ignore[missing-attribute]
     )
     return alt.layer(stripe_layer, zero, bars, dots, sealed).properties(
         width=PLOT_WIDTH, height=height, title=panel_title(text=title)
@@ -469,7 +469,7 @@ def figure_a1_weights_and_shift(*, examples: dict[str, np.ndarray]) -> None:
         thin = (
             alt.Chart(frame.filter(pl.col("series") == series))
             .mark_line(color=SERIES_COLOUR[series], opacity=0.35, strokeWidth=1.5)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X(
                     "lead_day:Q",
                     scale=alt.Scale(domain=[0, 7]),
@@ -490,7 +490,7 @@ def figure_a1_weights_and_shift(*, examples: dict[str, np.ndarray]) -> None:
         thick = (
             alt.Chart(mean.filter(pl.col("series") == series))
             .mark_line(color=SERIES_COLOUR[series], strokeWidth=3.5)
-            .encode(x="lead_day:Q", y="weight:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x="lead_day:Q", y="weight:Q")  # ty: ignore[missing-attribute]
         )
         panels.append(
             alt.layer(thin, thick).properties(
@@ -514,7 +514,7 @@ def figure_a1_weights_and_shift(*, examples: dict[str, np.ndarray]) -> None:
     shift_chart = (
         alt.Chart(shifts)
         .mark_line(point=alt.OverlayMarkDef(size=18, filled=True), strokeWidth=1, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("origin:T", axis=alt.Axis(format="%b %Y", title="Origin day", tickCount=7)),
             y=alt.Y("shift:Q", axis=alt.Axis(title="Shift s (points of capacity)")),
             color=alt.Color(
@@ -533,7 +533,7 @@ def figure_a1_weights_and_shift(*, examples: dict[str, np.ndarray]) -> None:
     zero = (
         alt.Chart(pl.DataFrame({"y": [0.0]}))
         .mark_rule(color="#222222", strokeDash=[4, 3])
-        .encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+        .encode(y="y:Q")  # ty: ignore[missing-attribute]
     )
     shift_panel = alt.layer(shift_chart, zero)
     top = float(shifts["shift"].abs().max())  # ty: ignore[invalid-argument-type]
@@ -577,7 +577,7 @@ def figure_a1_null() -> None:
         histogram = (
             alt.Chart(pooled)
             .mark_bar(color=REFERENCE_COLOUR, opacity=0.6)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X(
                     "change:Q",
                     bin=alt.Bin(step=0.01),
@@ -598,7 +598,7 @@ def figure_a1_null() -> None:
         rules = (
             alt.Chart(marks)
             .mark_rule(strokeWidth=2.5)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("x:Q", scale=alt.Scale(domain=x_domain, nice=False)),
                 color=alt.Color(
                     "what:N",
@@ -689,15 +689,15 @@ def heat_panel(
         "band_i:O",
         axis=alt.Axis(title=y_title, labelExpr=row_label_expression(labels=y_labels)),
     )
-    base_chart = alt.Chart(frame).encode(x=x, y=y)  # ty: ignore[unresolved-attribute]
-    rect = base_chart.mark_rect(stroke="white").encode(  # ty: ignore[unresolved-attribute]
+    base_chart = alt.Chart(frame).encode(x=x, y=y)  # ty: ignore[missing-attribute]
+    rect = base_chart.mark_rect(stroke="white").encode(  # ty: ignore[missing-attribute]
         color=alt.Color(
             "value:Q",
             scale=alt.Scale(domain=[0, max_value], range=["#FFFFFF", ocf_theme.DATA_BLUE]),
             legend=None,
         )
     )
-    text = base_chart.mark_text(fontSize=size).encode(  # ty: ignore[unresolved-attribute]
+    text = base_chart.mark_text(fontSize=size).encode(  # ty: ignore[missing-attribute]
         text=alt.Text("value:Q", format=".1f"),
         color=alt.condition(
             alt.datum.value > 0.55 * max_value, alt.value("white"), alt.value("#222222")
@@ -756,15 +756,15 @@ def figure_u_by_lead_day() -> None:
         )
         x = alt.X("lead_day:O", axis=alt.Axis(title="Lead day", labelAngle=0))
         y = alt.Y("month:N", sort=list(DEV_MONTH_LABELS), axis=alt.Axis(title=None))
-        base_chart = alt.Chart(frame).encode(x=x, y=y)  # ty: ignore[unresolved-attribute]
-        rect = base_chart.mark_rect(stroke="white").encode(  # ty: ignore[unresolved-attribute]
+        base_chart = alt.Chart(frame).encode(x=x, y=y)  # ty: ignore[missing-attribute]
+        rect = base_chart.mark_rect(stroke="white").encode(  # ty: ignore[missing-attribute]
             color=alt.Color(
                 "value:Q",
                 scale=alt.Scale(domain=[0, 0.5], range=["#FFFFFF", ocf_theme.DATA_PURPLE]),
                 legend=None,
             )
         )
-        text = base_chart.mark_text(fontSize=9).encode(  # ty: ignore[unresolved-attribute]
+        text = base_chart.mark_text(fontSize=9).encode(  # ty: ignore[missing-attribute]
             text=alt.Text("value:Q", format=".1f"),
             color=alt.condition(alt.datum.value > 0.3, alt.value("white"), alt.value("#222222")),
         )
@@ -1007,32 +1007,32 @@ def forecast_panel(
     band_r = (
         alt.Chart(frame)
         .mark_area(color=REFERENCE_COLOUR, opacity=0.22)
-        .encode(x=x, y=alt.Y("r05:Q", scale=y_scale, axis=y_axis), y2="r95:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y=alt.Y("r05:Q", scale=y_scale, axis=y_axis), y2="r95:Q")  # ty: ignore[missing-attribute]
     )
     band_a = (
         alt.Chart(frame)
         .mark_area(color=colour, opacity=0.28)
-        .encode(x=x, y=alt.Y("a05:Q", scale=y_scale, axis=y_axis), y2="a95:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y=alt.Y("a05:Q", scale=y_scale, axis=y_axis), y2="a95:Q")  # ty: ignore[missing-attribute]
     )
     line_r = (
         alt.Chart(frame)
         .mark_line(color=REFERENCE_COLOUR, strokeWidth=2)
-        .encode(x=x, y=alt.Y("r50:Q", scale=y_scale, axis=y_axis))  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y=alt.Y("r50:Q", scale=y_scale, axis=y_axis))  # ty: ignore[missing-attribute]
     )
     line_a = (
         alt.Chart(frame)
         .mark_line(color=colour, strokeWidth=2)
-        .encode(x=x, y=alt.Y("a50:Q", scale=y_scale, axis=y_axis))  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y=alt.Y("a50:Q", scale=y_scale, axis=y_axis))  # ty: ignore[missing-attribute]
     )
     readings = (
         alt.Chart(frame.filter(pl.col("y").is_not_null() & pl.col("y").is_not_nan()))
         .mark_circle(color=READING_COLOUR, size=9, opacity=0.9, aria=False)
-        .encode(x=x, y=alt.Y("y:Q", scale=y_scale, axis=y_axis))  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y=alt.Y("y:Q", scale=y_scale, axis=y_axis))  # ty: ignore[missing-attribute]
     )
     rules = (
         alt.Chart(pl.DataFrame({"h": seams}))
         .mark_rule(color="#222222", strokeDash=[3, 3], opacity=0.6)
-        .encode(x=alt.X("h:Q", scale=alt.Scale(domain=list(x_domain), nice=False)))  # ty: ignore[unresolved-attribute]
+        .encode(x=alt.X("h:Q", scale=alt.Scale(domain=list(x_domain), nice=False)))  # ty: ignore[missing-attribute]
     )
     return alt.layer(band_r, band_a, line_r, line_a, readings, rules).properties(
         width=PLOT_WIDTH, height=height, title=panel_title(text=title)
@@ -1136,7 +1136,7 @@ def dot_rows(
     stripe_layer = (
         alt.Chart(stripes)
         .mark_rect(color="#EDEDED")
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("low:Q", scale=y_scale, axis=y_axis),
             y2="high:Q",
             x=alt.value(0),
@@ -1146,7 +1146,7 @@ def dot_rows(
     dots = (
         alt.Chart(frame)
         .mark_circle(size=70, opacity=1, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 f"{value}:Q",
                 axis=alt.Axis(title=x_title, grid=True, gridColor="#EAEAEA"),
@@ -1330,7 +1330,7 @@ def figure_primary_crps() -> None:
         stripe = (
             alt.Chart(pl.DataFrame({"low": [0.5], "high": [1.5]}))
             .mark_rect(color="#EDEDED")
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 y=alt.Y("low:Q", scale=y_scale, axis=y_axis),
                 y2="high:Q",
                 x=alt.value(0),
@@ -1340,18 +1340,18 @@ def figure_primary_crps() -> None:
         zero = (
             alt.Chart(pl.DataFrame({"x": [0.0]}))
             .mark_rule(color="#222222", strokeDash=[4, 3])
-            .encode(x=alt.X("x:Q", scale=x_scale))  # ty: ignore[unresolved-attribute]
+            .encode(x=alt.X("x:Q", scale=x_scale))  # ty: ignore[missing-attribute]
         )
         y = alt.Y("row_y:Q", scale=y_scale, axis=y_axis)
         bars = (
             alt.Chart(part)
             .mark_rule(strokeWidth=2)
-            .encode(x=alt.X("low:Q", scale=x_scale, title=None), x2="high:Q", y=y, color=colour)  # ty: ignore[unresolved-attribute]
+            .encode(x=alt.X("low:Q", scale=x_scale, title=None), x2="high:Q", y=y, color=colour)  # ty: ignore[missing-attribute]
         )
         dots = (
             alt.Chart(part)
             .mark_point(size=70, filled=True, opacity=1, aria=False)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X(
                     "crps_change:Q",
                     scale=x_scale,
@@ -1479,7 +1479,7 @@ def dot_like_panel(
     stripe = (
         alt.Chart(pl.DataFrame({"low": [0.5], "high": [1.5]}))
         .mark_rect(color="#EDEDED")
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("low:Q", scale=y_scale, axis=y_axis),
             y2="high:Q",
             x=alt.value(0),
@@ -1489,12 +1489,12 @@ def dot_like_panel(
     target = (
         alt.Chart(pl.DataFrame({"x": [1.0]}))
         .mark_rule(color="#222222", strokeDash=[4, 3])
-        .encode(x=alt.X("x:Q", scale=x_scale))  # ty: ignore[unresolved-attribute]
+        .encode(x=alt.X("x:Q", scale=x_scale))  # ty: ignore[missing-attribute]
     )
     dots = (
         alt.Chart(frame)
         .mark_circle(size=70, opacity=1, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "percent:Q",
                 scale=x_scale,
@@ -1588,27 +1588,27 @@ def figure_primary_examples(*, count: int = 3) -> None:
             cold = (
                 alt.Chart(pl.DataFrame({"h": cold_hours, "h2": cold_hours + 0.5}))
                 .mark_rect(color=ocf_theme.DATA_SKY, opacity=0.18)
-                .encode(x=alt.X("h:Q", scale=alt.Scale(domain=[0, 96], nice=False)), x2="h2:Q")  # ty: ignore[unresolved-attribute]
+                .encode(x=alt.X("h:Q", scale=alt.Scale(domain=[0, 96], nice=False)), x2="h2:Q")  # ty: ignore[missing-attribute]
             )
             wide = (
                 alt.Chart(frame)
                 .mark_area(color=colour, opacity=0.18)
-                .encode(x=x, y=alt.Y("q01:Q", scale=y_scale, axis=axis), y2="q99:Q")  # ty: ignore[unresolved-attribute]
+                .encode(x=x, y=alt.Y("q01:Q", scale=y_scale, axis=axis), y2="q99:Q")  # ty: ignore[missing-attribute]
             )
             narrow = (
                 alt.Chart(frame)
                 .mark_area(color=colour, opacity=0.3)
-                .encode(x=x, y=alt.Y("q05:Q", scale=y_scale, axis=axis), y2="q95:Q")  # ty: ignore[unresolved-attribute]
+                .encode(x=x, y=alt.Y("q05:Q", scale=y_scale, axis=axis), y2="q95:Q")  # ty: ignore[missing-attribute]
             )
             median = (
                 alt.Chart(frame)
                 .mark_line(color=colour, strokeWidth=2)
-                .encode(x=x, y=alt.Y("q50:Q", scale=y_scale, axis=axis))  # ty: ignore[unresolved-attribute]
+                .encode(x=x, y=alt.Y("q50:Q", scale=y_scale, axis=axis))  # ty: ignore[missing-attribute]
             )
             readings = (
                 alt.Chart(frame)
                 .mark_circle(color=READING_COLOUR, size=14, aria=False)
-                .encode(x=x, y=alt.Y("y:Q", scale=y_scale, axis=axis))  # ty: ignore[unresolved-attribute]
+                .encode(x=x, y=alt.Y("y:Q", scale=y_scale, axis=axis))  # ty: ignore[missing-attribute]
             )
             panels.append(
                 alt.layer(cold, wide, narrow, median, readings).properties(

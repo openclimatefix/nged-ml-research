@@ -86,7 +86,7 @@ def step_chart(
         rule = (
             alt.Chart(pl.DataFrame({"day": [days[d]]}))
             .mark_rule(color="#555555", strokeDash=[4, 3])
-            .encode(x="day:T")  # ty: ignore[unresolved-attribute]
+            .encode(x="day:T")  # ty: ignore[missing-attribute]
         )
         title = f"{n.label} ({unit})"
         panels.append(
@@ -96,7 +96,7 @@ def step_chart(
                 title=alt.TitleParams(title, anchor="start", fontSize=11),
             )
         )
-    return alt.vconcat(*panels).properties(  # ty: ignore[invalid-return-type]
+    return alt.vconcat(*panels).properties(  # ty: ignore[invalid-explicit-return]
         title=alt.TitleParams(
             [
                 f"{st['label']}: step of {st['size']:+.1f} MW on {st['day']} (dashed line)",
@@ -191,7 +191,7 @@ def main() -> None:
         bars = (
             alt.Chart(counts)
             .mark_bar()
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("matches:O", title=f"Steps matched, of {real[den]}", sort="ascending"),
                 y=alt.Y("shifts:Q", title="Circular shifts (of 1,000)"),
                 color=alt.Color(

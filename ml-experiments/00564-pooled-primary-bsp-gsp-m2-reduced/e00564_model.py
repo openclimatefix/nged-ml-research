@@ -6,11 +6,11 @@ point (GSP). The vector is a buffer indexed by the series number, not a column o
 so the rows are the same as M0's. The learned 8-wide embedding is kept.
 """
 
-import e00554_model as m0  # ty: ignore[unresolved-import]
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import e00554_model as m0  # ty: ignore[import-not-found]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
-import e00397_models as base  # ty: ignore[unresolved-import]  # isort: skip
+import e00397_models as base  # ty: ignore[import-not-found]  # isort: skip
 
 KINDS = ("Primary", "BSP", "GSP")
 N_KINDS = len(KINDS)

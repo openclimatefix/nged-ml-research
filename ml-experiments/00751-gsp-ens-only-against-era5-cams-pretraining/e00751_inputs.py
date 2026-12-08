@@ -54,14 +54,14 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Final
 
-import e00397_prep as prep397  # ty: ignore[unresolved-import]
-import e00437_features as f437  # ty: ignore[unresolved-import]
-import e00622_b1 as b1  # ty: ignore[unresolved-import]
-import e00633_common as k633  # ty: ignore[unresolved-import]
-import e00633_nodes as nodes633  # ty: ignore[unresolved-import]
-import e00633_tables as tables633  # ty: ignore[unresolved-import]
-import e00707_common as common707  # ty: ignore[unresolved-import]
-import e00707_prep as prep707  # ty: ignore[unresolved-import]
+import e00397_prep as prep397  # ty: ignore[import-not-found]
+import e00437_features as f437  # ty: ignore[import-not-found]
+import e00622_b1 as b1  # ty: ignore[import-not-found]
+import e00633_common as k633  # ty: ignore[import-not-found]
+import e00633_nodes as nodes633  # ty: ignore[import-not-found]
+import e00633_tables as tables633  # ty: ignore[import-not-found]
+import e00707_common as common707  # ty: ignore[import-not-found]
+import e00707_prep as prep707  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.power import CLEANED_POWER_DELTA_URI

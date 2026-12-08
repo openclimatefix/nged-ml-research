@@ -9,7 +9,7 @@ at the other seven would show that the start tilt, not the readings, set the sig
 
 import sys
 
-import e00087_common as common  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
 import e00387_data as data
 import e00387_fit as fit
 import numpy as np

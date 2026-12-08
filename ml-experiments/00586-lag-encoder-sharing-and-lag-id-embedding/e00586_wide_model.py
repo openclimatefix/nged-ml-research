@@ -19,13 +19,13 @@ each extra lag has its own independent whole-day mask. A masked lag's three colu
 code, and its encoder output is still concatenated.
 """
 
-import e00397_models as base  # ty: ignore[unresolved-import]
-import e00545_model as m545  # ty: ignore[unresolved-import]
-import e00559_model as m  # ty: ignore[unresolved-import]
-import e00560_model as m560  # ty: ignore[unresolved-import]
-import e00585_model as m585  # ty: ignore[unresolved-import]
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import e00397_models as base  # ty: ignore[import-not-found]
+import e00545_model as m545  # ty: ignore[import-not-found]
+import e00559_model as m  # ty: ignore[import-not-found]
+import e00560_model as m560  # ty: ignore[import-not-found]
+import e00585_model as m585  # ty: ignore[import-not-found]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
 KINDS = ("s0w", "s1w", "s3w")
 N_LAGS = 4

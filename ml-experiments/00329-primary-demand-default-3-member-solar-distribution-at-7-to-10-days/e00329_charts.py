@@ -103,7 +103,7 @@ def by_site(*, report: dict) -> None:
         for a in NAMES
     ]
     chart: Any = (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=70)
         .encode(
             y=alt.Y("site:N", title=None, sort=list(common.SITES)),
@@ -134,7 +134,7 @@ def pit(*, report: dict) -> None:
         for i, x in enumerate(v)
     ]
     chart: Any = (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X(

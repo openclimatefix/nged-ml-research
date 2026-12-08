@@ -19,7 +19,7 @@ sys.path.insert(
     0,
     str(ML_EXPERIMENTS_DATA_DIR / "00533-l1d-vs-a-pool-same-rows/code"),
 )
-import e00521_stats as s  # ty: ignore[unresolved-import]
+import e00521_stats as s  # ty: ignore[import-not-found]
 
 DD = Path(str(ML_EXPERIMENTS_DATA_DIR))
 W = DD / "00537-a-pool-minus-lags"

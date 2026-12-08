@@ -22,7 +22,7 @@ from typing import Final
 
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.dp_ens_weather import replace_site
 from studies.dp_features import (
     FeatureCache,

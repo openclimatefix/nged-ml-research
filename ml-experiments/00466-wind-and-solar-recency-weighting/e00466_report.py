@@ -62,11 +62,11 @@ def main() -> None:
         ),
     )
     chart = (
-        base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule().encode(  # ty: ignore[missing-attribute]
             x=alt.X("lo:Q", title="Score change against equal weights (%)"), x2="hi:Q"
         )
-        + base.mark_point(filled=True, size=60).encode(x="pct:Q")  # ty: ignore[unresolved-attribute]
-        + alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="black").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        + base.mark_point(filled=True, size=60).encode(x="pct:Q")  # ty: ignore[missing-attribute]
+        + alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="black").encode(x="x:Q")  # ty: ignore[missing-attribute]
     ).properties(
         width=520, height=260, title="Pooled score change, positive is worse (95% interval)"
     )
@@ -76,7 +76,7 @@ def main() -> None:
             ["member_plain_hl9m", "g0_onepass_hl2", "g0_onepass_hl3", "a2_member_hl3"]
         )
     )
-    alt.Chart(pick).mark_line(point=True).encode(  # ty: ignore[unresolved-attribute]
+    alt.Chart(pick).mark_line(point=True).encode(  # ty: ignore[missing-attribute]
         x=alt.X("month:N", title="Scored month"),
         y=alt.Y("diff_mw:Q", title="Score change against equal weights (MW)"),
         color=alt.Color("arm:N", title=None),

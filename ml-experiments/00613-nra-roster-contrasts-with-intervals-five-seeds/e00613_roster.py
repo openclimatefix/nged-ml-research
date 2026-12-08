@@ -17,7 +17,7 @@ Writes `tables_out/roster_<family><suffix>.csv` in this experiment's private fol
 
 import argparse
 
-import e00595_summary as s595  # ty: ignore[unresolved-import]
+import e00595_summary as s595  # ty: ignore[import-not-found]
 import e00613_tables as t
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

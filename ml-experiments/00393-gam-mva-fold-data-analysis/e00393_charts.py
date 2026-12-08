@@ -34,8 +34,8 @@ def main() -> None:
         color=alt.Color("group:N", scale=SCALE, legend=LEGEND),
     )
     chart = (
-        points.mark_point(filled=True, size=80)  # ty: ignore[unresolved-attribute]
-        + points.mark_text(dx=12, dy=-6).encode(text="label:N")  # ty: ignore[unresolved-attribute]
+        points.mark_point(filled=True, size=80)  # ty: ignore[missing-attribute]
+        + points.mark_text(dx=12, dy=-6).encode(text="label:N")  # ty: ignore[missing-attribute]
     ).properties(
         width=440,
         height=260,
@@ -56,7 +56,7 @@ def main() -> None:
         )
     )
     folded = (
-        alt.Chart(c1)  # ty: ignore[unresolved-attribute]
+        alt.Chart(c1)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=80)
         .encode(
             y=alt.Y("label:N", title=None),
@@ -84,7 +84,7 @@ def main() -> None:
     c3 = pl.read_parquet(WORK / "contrast3_level_table.parquet")
     order = ["0-10%", "10-20%", "20-40%", "40-60%", "60-80%", "80%+"]
     levels = (
-        alt.Chart(c3)  # ty: ignore[unresolved-attribute]
+        alt.Chart(c3)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             x=alt.X(

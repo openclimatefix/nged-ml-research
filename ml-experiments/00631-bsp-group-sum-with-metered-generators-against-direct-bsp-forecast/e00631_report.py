@@ -1,7 +1,7 @@
 # ruff: noqa: E501
 """Print the report of experiment 631 and apply the registered decision rule to `work/scores.parquet`."""
 
-import e00631_common as c  # ty: ignore[unresolved-import]
+import e00631_common as c  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

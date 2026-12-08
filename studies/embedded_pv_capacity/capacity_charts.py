@@ -88,7 +88,7 @@ def headline_figure(*, table: pl.DataFrame, number: int) -> alt.VConcatChart:
     bound = (
         alt.Chart(has_capacity)
         .mark_bar(height=16, opacity=0.25, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=y,
             x=alt.X("low_bound:Q", title=x_title, scale=alt.Scale(domain=[0, 6.5])),
             x2="capacity_mw:Q",
@@ -102,7 +102,7 @@ def headline_figure(*, table: pl.DataFrame, number: int) -> alt.VConcatChart:
     interval = (
         alt.Chart(has_capacity)
         .mark_rule(strokeWidth=2.5, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=y,
             x="capacity_low_mw:Q",
             x2="capacity_high_mw:Q",
@@ -112,7 +112,7 @@ def headline_figure(*, table: pl.DataFrame, number: int) -> alt.VConcatChart:
     dot = (
         alt.Chart(has_capacity)
         .mark_point(size=90, filled=True, opacity=1, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=y,
             x="capacity_mw:Q",
             color=alt.Color("status:N", scale=STATUS_SCALE, legend=None),
@@ -127,7 +127,7 @@ def headline_figure(*, table: pl.DataFrame, number: int) -> alt.VConcatChart:
     library = (
         alt.Chart(flagged)
         .mark_rule(strokeWidth=7, opacity=0.35, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=y,
             x="library_low_mw:Q",
             x2="library_high_mw:Q",
@@ -137,7 +137,7 @@ def headline_figure(*, table: pl.DataFrame, number: int) -> alt.VConcatChart:
     library_text = (
         alt.Chart(flagged)
         .mark_text(align="left", dx=6, fontSize=10, color=ocf.BLACK_1, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=y,
             x="library_high_mw:Q",
             text=alt.value("range over seven load shapes; no capacity"),
@@ -201,7 +201,7 @@ def profile_figure(*, profile: pl.DataFrame, number: int) -> alt.VConcatChart:
     chart = (
         alt.Chart(rows.select("panel", "hour", "mean_mw", "sky", "period"))
         .mark_line(strokeWidth=1.8, clip=True, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "hour:Q",
                 scale=alt.Scale(domain=HOUR_DOMAIN),
@@ -275,11 +275,11 @@ def gap_figure(*, gaps: pl.DataFrame, number: int) -> alt.VConcatChart:
         ),
     )
     layers = alt.layer(
-        base.mark_rule(strokeWidth=1.2, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule(strokeWidth=1.2, aria=False).encode(  # ty: ignore[missing-attribute]
             y=alt.Y("low:Q", title="Midday mean power drawn (MW)"), y2="high:Q"
         ),
-        base.mark_line(strokeWidth=1.5, aria=False).encode(y="mean_mw:Q"),  # ty: ignore[unresolved-attribute]
-        base.mark_point(filled=True, size=26, aria=False).encode(y="mean_mw:Q"),  # ty: ignore[unresolved-attribute]
+        base.mark_line(strokeWidth=1.5, aria=False).encode(y="mean_mw:Q"),  # ty: ignore[missing-attribute]
+        base.mark_point(filled=True, size=26, aria=False).encode(y="mean_mw:Q"),  # ty: ignore[missing-attribute]
     ).properties(width=PANEL_WIDTH_PX, height=PANEL_HEIGHT_PX)
     chart = layers.facet(
         facet=alt.Facet(
@@ -330,7 +330,7 @@ def kirton_figure(*, pooled: pl.DataFrame, number: int) -> alt.VConcatChart:
     chart = (
         alt.Chart(rows.select("panel", "hour", "gap_mw", "primary"))
         .mark_line(strokeWidth=2, clip=True, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "hour:Q",
                 scale=alt.Scale(domain=HOUR_DOMAIN),
@@ -430,11 +430,11 @@ def bias_figure(*, bias: pl.DataFrame, number: int) -> alt.VConcatChart:
         ),
     )
     layers = alt.layer(
-        base.mark_area(opacity=0.18, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_area(opacity=0.18, aria=False).encode(  # ty: ignore[missing-attribute]
             y=alt.Y("low:Q", title="Estimate over truth minus 1"), y2="high:Q"
         ),
-        base.mark_line(strokeWidth=2, aria=False).encode(y="median:Q"),  # ty: ignore[unresolved-attribute]
-        alt.Chart(rows).mark_rule(color=ocf.BLACK_1, strokeDash=[2, 2]).encode(y=alt.datum(0)),  # ty: ignore[unresolved-attribute]
+        base.mark_line(strokeWidth=2, aria=False).encode(y="median:Q"),  # ty: ignore[missing-attribute]
+        alt.Chart(rows).mark_rule(color=ocf.BLACK_1, strokeDash=[2, 2]).encode(y=alt.datum(0)),  # ty: ignore[missing-attribute]
     ).properties(width=PAIR_WIDTH_PX, height=PANEL_HEIGHT_PX)
     chart = layers.facet(
         column=alt.Column("panel:N", sort=list(names.values()), header=facet_header(""))
@@ -477,12 +477,12 @@ def crosscheck_figure(*, table: pl.DataFrame, number: int) -> alt.VConcatChart:
     diagonal = (
         alt.Chart(pl.DataFrame({"a": [0.0, top], "b": [0.0, top]}))
         .mark_line(color=ocf.BLACK_1, strokeDash=[3, 3], aria=False)
-        .encode(x="a:Q", y="b:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="a:Q", y="b:Q")  # ty: ignore[missing-attribute]
     )
     points = (
         alt.Chart(rows.select("primary", "label", "status", "capacity_mw", "capacity_daily_fit_mw"))
         .mark_point(filled=True, size=55, opacity=0.9, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "capacity_mw:Q", title="Six-arm capacity C (MW)", scale=alt.Scale(domain=[0, top])
             ),
@@ -557,7 +557,7 @@ def weeks_figure(*, weeks: pl.DataFrame, number: int) -> alt.VConcatChart:
     chart = (
         alt.Chart(long.select("panel", "x", "mw", "series"))
         .mark_line(strokeWidth=1.6, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "x:Q",
                 scale=alt.Scale(domain=[0, 7]),
@@ -658,13 +658,13 @@ def trend_figure(*, table: pl.DataFrame, trend: pl.DataFrame, number: int) -> al
     )
     base = alt.Chart(rows)
     layers = alt.layer(
-        base.mark_rule(strokeWidth=1.6, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule(strokeWidth=1.6, aria=False).encode(  # ty: ignore[missing-attribute]
             x=x,
             y=alt.Y("capacity_low_mw:Q", title="Capacity C (MW)", scale=alt.Scale(domain=[0, 5.5])),
             y2="capacity_high_mw:Q",
             color=alt.Color("status:N", scale=status_scale, legend=alt.Legend(title="Status")),
         ),
-        base.mark_point(size=50, filled=True, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_point(size=50, filled=True, aria=False).encode(  # ty: ignore[missing-attribute]
             x=x,
             y="capacity_mw:Q",
             color=alt.Color("status:N", scale=status_scale, legend=None),
@@ -678,17 +678,17 @@ def trend_figure(*, table: pl.DataFrame, trend: pl.DataFrame, number: int) -> al
         ),
         base.mark_text(
             align="left", baseline="top", fontSize=11, color=ocf.BLACK_1, aria=False
-        ).encode(  # ty: ignore[unresolved-attribute]
+        ).encode(  # ty: ignore[missing-attribute]
             x=alt.value(6), y=alt.value(4), text="first_line:N"
         ),
         base.mark_text(
             align="left", baseline="top", fontSize=10, color=ocf.BLACK_1, aria=False
-        ).encode(  # ty: ignore[unresolved-attribute]
+        ).encode(  # ty: ignore[missing-attribute]
             x=alt.value(6), y=alt.value(19), text="second_line:N"
         ),
         alt.Chart(rows)
         .mark_line(color=ocf.BLACK_1, strokeDash=[4, 3], aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=x, y="fit:Q"
         ),
     ).properties(width=PANEL_WIDTH_PX, height=PANEL_HEIGHT_PX)
@@ -746,13 +746,13 @@ def map_figure(*, table: pl.DataFrame, number: int) -> alt.VConcatChart:
     base = (
         alt.Chart(alt.Data(values=boundary["features"]))
         .mark_geoshape(fill=ocf.GREY_2, stroke=ocf.GREY_3, strokeWidth=0.5, aria=False)
-        .properties(width=width, height=MAP_HEIGHT_PX)  # ty: ignore[unresolved-attribute]
+        .properties(width=width, height=MAP_HEIGHT_PX)  # ty: ignore[missing-attribute]
     )
     scale = alt.Scale(domain=[0, 5], range=[0, 2400])
     circles = (
         alt.Chart(capacity_rows.select("longitude", "latitude", "status", "capacity_mw", "primary"))
         .mark_circle(opacity=0.8, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             longitude="longitude:Q",
             latitude="latitude:Q",
             size=alt.Size(
@@ -770,7 +770,7 @@ def map_figure(*, table: pl.DataFrame, number: int) -> alt.VConcatChart:
     rings = (
         alt.Chart(flagged_rows.select("longitude", "latitude"))
         .mark_point(size=500, filled=False, strokeWidth=2.5, color=ocf.BRAND_ORANGE, aria=False)
-        .encode(longitude="longitude:Q", latitude="latitude:Q")  # ty: ignore[unresolved-attribute]
+        .encode(longitude="longitude:Q", latitude="latitude:Q")  # ty: ignore[missing-attribute]
     )
     left_label = pl.col("site") == inputs.DONINGTON
     labels = [
@@ -786,7 +786,7 @@ def map_figure(*, table: pl.DataFrame, number: int) -> alt.VConcatChart:
             color=ocf.BLACK_1,
             aria=False,
         )
-        .encode(longitude="longitude:Q", latitude="latitude:Q", text="primary:N")  # ty: ignore[unresolved-attribute]
+        .encode(longitude="longitude:Q", latitude="latitude:Q", text="primary:N")  # ty: ignore[missing-attribute]
         for on_left in (True, False)
     ]
     panel = alt.layer(base, circles, rings, *labels).project(

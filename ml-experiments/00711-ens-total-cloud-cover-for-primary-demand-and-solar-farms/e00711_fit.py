@@ -57,10 +57,10 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Final
 
-import e00707_arms as arms707  # ty: ignore[unresolved-import]
-import e00707_fit as fit707  # ty: ignore[unresolved-import]
-import e00707_net as net  # ty: ignore[unresolved-import]
-import e00707_prep as prep  # ty: ignore[unresolved-import]
+import e00707_arms as arms707  # ty: ignore[import-not-found]
+import e00707_fit as fit707  # ty: ignore[import-not-found]
+import e00707_net as net  # ty: ignore[import-not-found]
+import e00707_prep as prep  # ty: ignore[import-not-found]
 import e00711_arms as arms
 import e00711_common as common
 import e00711_folds as folds
@@ -68,7 +68,7 @@ import e00711_gate as gate
 import e00711_solar as solar
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 from studies import experiment_store
 
@@ -303,7 +303,7 @@ def solar_frame(*, arm: arms.Arm, refit: datetime, seed: int) -> pl.DataFrame:
     The ratio is the refit's capacity (the 99.9th percentile of the farm's cleaned power over 730
     days before the refit) over the farm's stored effective capacity, as in experiment 666.
     """
-    from e00666_common import capacity_before  # ty: ignore[unresolved-import]
+    from e00666_common import capacity_before  # ty: ignore[import-not-found]
     from studies.pv_dataset import pv_sites
 
     month = f"{refit:%Y-%m}"
@@ -338,7 +338,7 @@ def fit_solar(*, arm: arms.Arm, month: str, seed: int) -> dict:
     Returns:
         The log payload with the forecast frame.
     """
-    import e00666_network as network  # ty: ignore[unresolved-import]
+    import e00666_network as network  # ty: ignore[import-not-found]
 
     refit = solar.refit_of(month=month)
     started = time.monotonic()

@@ -104,7 +104,7 @@ def site_tables(*, site: str, cache: object, vintages: pl.DataFrame, tuned: dict
         if row["season_year"] >= 2019
     ]
     level = pl.read_parquet(common.DATA_DIR / "predictions" / "scored_a3" / "predictions.parquet")
-    level = level.filter(pl.col("time_series_id") == cache.sites[site].table.time_series_id)  # ty: ignore[unresolved-attribute]
+    level = level.filter(pl.col("time_series_id") == cache.sites[site].table.time_series_id)  # ty: ignore[missing-attribute]
     daily = (
         level.group_by(pl.col("valid_time").dt.truncate("1d").alias("day"))
         .agg(pl.col("level").mean(), pl.col("anomaly").mean())
@@ -179,7 +179,7 @@ def card(*, site: str, tables: dict) -> alt.TopLevelMixin:
     """Return one substation's card."""
     capacity = tables["capacity"].with_columns(date=pl.col("date").str.to_date())
     cap_chart = (
-        alt.Chart(capacity)  # ty: ignore[unresolved-attribute]
+        alt.Chart(capacity)  # ty: ignore[missing-attribute]
         .mark_line(interpolate="step-after")
         .encode(
             x=alt.X("date:T", title=None, axis=alt.Axis(format="%Y")),
@@ -200,7 +200,7 @@ def card(*, site: str, tables: dict) -> alt.TopLevelMixin:
         )
     )
     profile = (
-        alt.Chart(tables["profile"])  # ty: ignore[unresolved-attribute]
+        alt.Chart(tables["profile"])  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=1.2)
         .encode(
             x=alt.X(
@@ -223,7 +223,7 @@ def card(*, site: str, tables: dict) -> alt.TopLevelMixin:
         )
     )
     heating = (
-        alt.Chart(tables["heating"])  # ty: ignore[unresolved-attribute]
+        alt.Chart(tables["heating"])  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             x=alt.X("band:N", sort=[b.capitalize() for b in BAND_NAMES], title=None),
@@ -246,7 +246,7 @@ def card(*, site: str, tables: dict) -> alt.TopLevelMixin:
         )
     )
     christmas = (
-        alt.Chart(tables["tent"])  # ty: ignore[unresolved-attribute]
+        alt.Chart(tables["tent"])  # ty: ignore[missing-attribute]
         .mark_bar(color=ocf.DATA_GREEN)
         .encode(
             x=alt.X("band:N", sort=[b.capitalize() for b in BAND_NAMES], title=None),
@@ -260,7 +260,7 @@ def card(*, site: str, tables: dict) -> alt.TopLevelMixin:
     )
     drift_table = tables["drift"].with_columns(date=pl.col("date").str.to_date())
     drift = (
-        alt.Chart(drift_table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(drift_table)  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=1.2)
         .encode(
             x=alt.X("date:T", title=None, axis=alt.Axis(format="%Y")),
@@ -278,7 +278,7 @@ def card(*, site: str, tables: dict) -> alt.TopLevelMixin:
         )
     )
     filter_chart = (
-        alt.Chart(tables["filter"])  # ty: ignore[unresolved-attribute]
+        alt.Chart(tables["filter"])  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=1)
         .encode(
             x=alt.X("day:T", title=None, axis=alt.Axis(format="%b %Y")),
@@ -323,7 +323,7 @@ def comparison(*, summaries: list[dict]) -> alt.TopLevelMixin:
     )
     properties = [c for c in summaries[0] if c != "site"]
     chart = (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_bar(color=ocf.DATA_BLUE)
         .encode(
             x=alt.X("site:N", sort=SITE_ORDER, title=None),

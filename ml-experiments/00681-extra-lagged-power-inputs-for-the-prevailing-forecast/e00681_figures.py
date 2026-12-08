@@ -18,9 +18,9 @@ from typing import Final
 sys.path.insert(0, str(next(Path(__file__).resolve().parents[1].glob("00667-*/prevailing"))))
 
 import altair as alt
-import e00578_common as k578  # ty: ignore[unresolved-import]
+import e00578_common as k578  # ty: ignore[import-not-found]
 import numpy as np
-import p667_data as dat  # ty: ignore[unresolved-import]
+import p667_data as dat  # ty: ignore[import-not-found]
 import polars as pl
 from studies.charts import CONTENT_WIDTH_PX
 
@@ -74,17 +74,17 @@ def headline(*, out: Path) -> None:
             ),
             title="Arm",
         ),
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     chart = (
         (
-            base.mark_errorbar().encode(  # ty: ignore[unresolved-attribute]
+            base.mark_errorbar().encode(  # ty: ignore[missing-attribute]
                 y=alt.Y("lo:Q", title="Mean hours until the prevailing output reacts"), y2="hi:Q"
             )
-            + base.mark_point(size=60, filled=True).encode(y="hours:Q")  # ty: ignore[unresolved-attribute]
+            + base.mark_point(size=60, filled=True).encode(y="hours:Q")  # ty: ignore[missing-attribute]
         )
         .properties(width=CONTENT_WIDTH_PX - 80, height=H)
         .facet(row=alt.Row("when:N", title=None))
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     chart.save(out / "reaction_by_lags.svg")
 
 
@@ -98,7 +98,7 @@ def cumulative(*, out: Path) -> None:
         for h in range(0, 337, 24):
             rows.append({"arm": arm, "hours": h, "share": float((x <= h).sum() / n)})
     df = pl.DataFrame(rows).to_pandas()
-    alt.Chart(df).mark_line(strokeWidth=1.5, point=True).encode(  # ty: ignore[unresolved-attribute]
+    alt.Chart(df).mark_line(strokeWidth=1.5, point=True).encode(  # ty: ignore[missing-attribute]
         x=alt.X("hours:Q", title="Hours after the event's start"),
         y=alt.Y(
             "share:Q", title="Share of injected events reacted", scale=alt.Scale(domain=[0, 1])
@@ -151,7 +151,7 @@ def transfer_figure(*, label: str, prim: int, out: Path) -> None:
     lo, hi = START_IDX - 14 * DAY, END_IDX + 14 * DAY
     panels = []
     shade = (
-        alt.Chart(  # ty: ignore[unresolved-attribute]
+        alt.Chart(  # ty: ignore[missing-attribute]
             pl.DataFrame(
                 {
                     "a": [datetime(2025, 12, 29, tzinfo=UTC)],
@@ -161,7 +161,7 @@ def transfer_figure(*, label: str, prim: int, out: Path) -> None:
         )
         .mark_rect(color="#d9d9d9", opacity=0.6)
         .encode(x="a:T", x2="b:T")
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     for title, names in (
         ("Normal-running output", ("NRA",)),
         ("Prevailing output: experiment 667's head (L0) and with 14 extra lags (L3)", ("L0", "L3")),
@@ -181,14 +181,14 @@ def transfer_figure(*, label: str, prim: int, out: Path) -> None:
             d = d.with_columns(time=pl.Series(to_time(d["vi"].to_numpy()))).to_pandas()
             colour = COL[name]
             layers += [
-                alt.Chart(d)  # ty: ignore[unresolved-attribute]
+                alt.Chart(d)  # ty: ignore[missing-attribute]
                 .mark_area(opacity=0.18, color=colour)
                 .encode(
                     x=alt.X("time:T", title="Date (UTC)"),
                     y=alt.Y("q05:Q", title=f"{label} power (MW)", scale=alt.Scale(zero=False)),
                     y2="q95:Q",
-                ),  # ty: ignore[unresolved-attribute]
-                alt.Chart(d).mark_line(color=colour, strokeWidth=1).encode(x="time:T", y="q50:Q"),  # ty: ignore[unresolved-attribute]
+                ),  # ty: ignore[missing-attribute]
+                alt.Chart(d).mark_line(color=colour, strokeWidth=1).encode(x="time:T", y="q50:Q"),  # ty: ignore[missing-attribute]
             ]
         obs = (
             data["NRA"]
@@ -202,8 +202,8 @@ def transfer_figure(*, label: str, prim: int, out: Path) -> None:
         )
         obs = obs.with_columns(time=pl.Series(to_time(obs["vi"].to_numpy()))).to_pandas()
         layers.append(
-            alt.Chart(obs).mark_line(color="#000000", strokeWidth=1).encode(x="time:T", y="y:Q")  # ty: ignore[unresolved-attribute]
-        )  # ty: ignore[unresolved-attribute]
+            alt.Chart(obs).mark_line(color="#000000", strokeWidth=1).encode(x="time:T", y="y:Q")  # ty: ignore[missing-attribute]
+        )  # ty: ignore[missing-attribute]
         panels.append(
             alt.layer(*layers).properties(width=CONTENT_WIDTH_PX - 80, height=H, title=title)
         )
@@ -226,23 +226,23 @@ def fan_figure(
             d = d.with_columns(time=pl.Series(to_time(d["vi"].to_numpy()))).to_pandas()
             colour = COL[name]
             layers += [
-                alt.Chart(d)  # ty: ignore[unresolved-attribute]
+                alt.Chart(d)  # ty: ignore[missing-attribute]
                 .mark_area(opacity=0.12, color=colour)
                 .encode(
                     x=alt.X("time:T", title="Date (UTC)"),
                     y=alt.Y("q05:Q", title=f"{label} power (MW)", scale=alt.Scale(zero=False)),
                     y2="q95:Q",
-                ),  # ty: ignore[unresolved-attribute]
+                ),  # ty: ignore[missing-attribute]
                 alt.Chart(d)
                 .mark_area(opacity=0.2, color=colour)
-                .encode(x="time:T", y="q25:Q", y2="q75:Q"),  # ty: ignore[unresolved-attribute]
-                alt.Chart(d).mark_line(color=colour, strokeWidth=1).encode(x="time:T", y="q50:Q"),  # ty: ignore[unresolved-attribute]
+                .encode(x="time:T", y="q25:Q", y2="q75:Q"),  # ty: ignore[missing-attribute]
+                alt.Chart(d).mark_line(color=colour, strokeWidth=1).encode(x="time:T", y="q50:Q"),  # ty: ignore[missing-attribute]
             ]
         obs = data["NRA"].filter(pl.col("oi") == oi).sort("vi")
         obs = obs.with_columns(time=pl.Series(to_time(obs["vi"].to_numpy()))).to_pandas()
         layers.append(
-            alt.Chart(obs).mark_line(color="#000000", strokeWidth=1).encode(x="time:T", y="y:Q")  # ty: ignore[unresolved-attribute]
-        )  # ty: ignore[unresolved-attribute]
+            alt.Chart(obs).mark_line(color="#000000", strokeWidth=1).encode(x="time:T", y="y:Q")  # ty: ignore[missing-attribute]
+        )  # ty: ignore[missing-attribute]
         panels.append(
             alt.layer(*layers).properties(width=CONTENT_WIDTH_PX - 80, height=H, title=title)
         )

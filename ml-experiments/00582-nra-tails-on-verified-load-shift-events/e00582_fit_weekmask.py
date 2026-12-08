@@ -15,10 +15,10 @@ from pathlib import Path
 CMD = {"fit": "fit", "assemble": "assemble"}[sys.argv[1]]
 sys.argv = ["e00572_fit.py", CMD, "--arm", "V3D5", *sys.argv[2:]]
 
-import e00572_fit as e  # ty: ignore[unresolved-import]
-import e00572_lags as lg  # ty: ignore[unresolved-import]
-import e00578_common as k578  # ty: ignore[unresolved-import]
-import e00582_common as k  # ty: ignore[unresolved-import]
+import e00572_fit as e  # ty: ignore[import-not-found]
+import e00572_lags as lg  # ty: ignore[import-not-found]
+import e00578_common as k578  # ty: ignore[import-not-found]
+import e00582_common as k  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 W572 = e.W

@@ -81,12 +81,12 @@ def figure_3() -> alt.TopLevelMixin:
         shade = (
             alt.Chart(pl.DataFrame({"a": [0.0], "b": [(spec.last - spec.first + 1) / 2]}))
             .mark_rect(opacity=0.12, color="#888888")
-            .encode(x="a:Q", x2="b:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x="a:Q", x2="b:Q")  # ty: ignore[missing-attribute]
         )
         line = (
             alt.Chart(data)
             .mark_line(strokeWidth=1.2, clip=True)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("hours:Q", title="Hours from the logged close"),
                 y=alt.Y("excess:Q", title="Excess (MW)"),
                 color=alt.Color(
@@ -139,7 +139,7 @@ def figure_4() -> alt.TopLevelMixin:
     return (
         alt.Chart(data)
         .mark_bar()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("kind:N", sort=order, title=None, axis=alt.Axis(labelLimit=260)),
             x=alt.X("len:Q", title="Cards", stack="zero"),
             color=alt.Color(

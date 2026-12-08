@@ -14,11 +14,11 @@ the Gaussian-mixture head; it is fresh in step 2. Kinds:
 
 from typing import Final
 
-import e00397_models as base  # ty: ignore[unresolved-import]
-import e00559_model as m  # ty: ignore[unresolved-import]
-import e00574_model as mod  # ty: ignore[unresolved-import]
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import e00397_models as base  # ty: ignore[import-not-found]
+import e00559_model as m  # ty: ignore[import-not-found]
+import e00574_model as mod  # ty: ignore[import-not-found]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
 KINDS: Final[tuple[str, ...]] = ("j3", "j4", "j4b", "j5")
 H1: Final[int] = m.MIXER_HIDDEN
@@ -45,7 +45,7 @@ class Stage1(nn.Module):
 
     def train(self, mode: bool = True) -> "Stage1":  # noqa: FBT001, FBT002
         """Stay in evaluation mode while frozen, so dropout stays off."""
-        return super().train(False if self.hold_eval else mode)  # ty: ignore[invalid-return-type]
+        return super().train(False if self.hold_eval else mode)  # ty: ignore[invalid-explicit-return]
 
     def freeze(self) -> None:
         """Freeze the parameters and hold evaluation mode."""

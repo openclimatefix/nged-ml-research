@@ -34,7 +34,7 @@ import e00713_arms as arms
 import e00713_inputs as inp
 import e00713_model as mdl
 import e00713_train as tr
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 torch.set_num_threads(1)

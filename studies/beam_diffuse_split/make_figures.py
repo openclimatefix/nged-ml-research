@@ -285,7 +285,7 @@ def _timeseries_chart(*, frame: pl.DataFrame, site: str, sky_order: list[str]) -
     lines = (
         alt.Chart(rows)
         .mark_line(strokeWidth=1.6, clip=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("time:T", title=None, axis=alt.Axis(format="%a %d %b")),
             # Only daylight hours are modelled, so one line per day stops each evening joining to
             # the next morning across a night the experiment never looked at.
@@ -367,7 +367,7 @@ def _per_site_chart(*, frame: pl.DataFrame) -> alt.Chart:
     return (
         alt.Chart(frame)
         .mark_bar(cornerRadiusEnd=3)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("site:N", title="Site"),
             x=alt.X("mae_percent:Q", title="Mean absolute error (% of the site's P99 output)"),
             yOffset=alt.YOffset("setup:N", sort=setups),
@@ -420,15 +420,15 @@ def _sky_chart(*, source: str) -> alt.Chart:
     base = alt.Chart(intervals).encode(
         y=alt.Y("sky_short:N", title=None, sort=order),
     )
-    rule = base.mark_rule(strokeWidth=2, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+    rule = base.mark_rule(strokeWidth=2, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
         x=alt.X("lower_95:Q", title="Change in mean absolute error (pp of P99 output)"),
         x2=alt.X2("upper_95:Q"),
     )
-    point = base.mark_point(filled=True, size=80, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+    point = base.mark_point(filled=True, size=80, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
         x=alt.X("difference:Q")
     )
     zero = (
-        alt.Chart(intervals).mark_rule(strokeDash=[4, 4], color=ocf.TEXT).encode(x=alt.datum(0))  # ty: ignore[unresolved-attribute]
+        alt.Chart(intervals).mark_rule(strokeDash=[4, 4], color=ocf.TEXT).encode(x=alt.datum(0))  # ty: ignore[missing-attribute]
     )
     return (zero + rule + point).properties(
         width=430,

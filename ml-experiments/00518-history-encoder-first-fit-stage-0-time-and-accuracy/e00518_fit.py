@@ -26,13 +26,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Final
 
-import e00507_generator as gen  # ty: ignore[unresolved-import]
-import e00518_data as data  # ty: ignore[unresolved-import]
-import e00518_model as model  # ty: ignore[unresolved-import]
-import e00518_score as sc  # ty: ignore[unresolved-import]
+import e00507_generator as gen  # ty: ignore[import-not-found]
+import e00518_data as data  # ty: ignore[import-not-found]
+import e00518_model as model  # ty: ignore[import-not-found]
+import e00518_score as sc  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 EXPERIMENT_DIR: Final[Path] = (
@@ -79,11 +79,11 @@ def build_context(*, month: str = MONTH, validation_days: int = data.VALIDATION_
     """Load the private data for the fold: readings, ERA5 lab median, labelled events, the split."""
     import calendar
 
-    import e00087_common as common  # ty: ignore[unresolved-import]
-    import e00397_prep as prep  # ty: ignore[unresolved-import]
-    import e00435_nra_actuals as nra  # ty: ignore[unresolved-import]
-    import e00507_common as c  # ty: ignore[unresolved-import]
-    import e00507_lagless as lab  # ty: ignore[unresolved-import]
+    import e00087_common as common  # ty: ignore[import-not-found]
+    import e00397_prep as prep  # ty: ignore[import-not-found]
+    import e00435_nra_actuals as nra  # ty: ignore[import-not-found]
+    import e00507_common as c  # ty: ignore[import-not-found]
+    import e00507_lagless as lab  # ty: ignore[import-not-found]
 
     spec = c.load_spec()
     sites = c.sites()

@@ -18,14 +18,14 @@ Usage: python e00632_inject.py ARM TAG MONTH...   with ARM in {seq, P2-pre, K3-p
 
 import sys
 
-import e00581_bank as bank  # ty: ignore[unresolved-import]
+import e00581_bank as bank  # ty: ignore[import-not-found]
 import e00632_data as d
 import e00632_fit as fit
 import e00632_fold as fold_mod
 import e00632_model as m
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from e00632_score import KEYS, Q
 
 DEV = "cuda"

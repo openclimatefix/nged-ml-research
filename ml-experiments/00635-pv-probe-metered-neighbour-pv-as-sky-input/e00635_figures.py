@@ -35,7 +35,7 @@ def main() -> None:
         .group_by(["arm", "site"])
         .agg(pl.col("recovery").median())
     )
-    pts = alt.Chart(real).mark_circle(size=90, opacity=0.9).encode(  # ty: ignore[unresolved-attribute]
+    pts = alt.Chart(real).mark_circle(size=90, opacity=0.9).encode(  # ty: ignore[missing-attribute]
         x=alt.X("recovery:Q", title="Probed capacity per injected AC MW (median over 3 seeds and 2 farm rotations)", scale=alt.Scale(domain=[0.5, 0.85])),
         y=alt.Y("site:N", title="MW Primary", sort=["D5", "D9", "D10", "D11", "D14", "D16"]),
         color=colour(), yOffset=alt.YOffset("arm:N", sort=ORDER),
@@ -74,7 +74,7 @@ def main() -> None:
         "Shuffled-sky placebo",
         "Profile placebo, metered column shuffled",
     ]
-    box = alt.Chart(pl_.filter(pl.col("arm").is_in(ORDER))).mark_boxplot(extent="min-max", size=10).encode(  # ty: ignore[unresolved-attribute]
+    box = alt.Chart(pl_.filter(pl.col("arm").is_in(ORDER))).mark_boxplot(extent="min-max", size=10).encode(  # ty: ignore[missing-attribute]
         x=alt.X("recovery:Q", title="Probed capacity per injected AC MW (every Primary, rotation, and seed)"),
         y=alt.Y("world:N", sort=order, title=None, axis=alt.Axis(labelLimit=260)), color=colour(), yOffset=alt.YOffset("arm:N", sort=ORDER),
     )  # fmt: skip

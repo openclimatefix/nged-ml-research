@@ -21,14 +21,14 @@ import argparse
 from datetime import timedelta
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00377_score as base  # ty: ignore[unresolved-import]
-import e00381_score as s381  # ty: ignore[unresolved-import]
-import e00397_prep as prep  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00377_score as base  # ty: ignore[import-not-found]
+import e00381_score as s381  # ty: ignore[import-not-found]
+import e00397_prep as prep  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-from e00410_stale_predict import ARMS, FLAGGED_KEYS, OUT_DIR, SEEDS  # ty: ignore[unresolved-import]
+from e00410_stale_predict import ARMS, FLAGGED_KEYS, OUT_DIR, SEEDS  # ty: ignore[import-not-found]
 from studies.eval_protocol import metrics
 
 HEADLINE: Final[str] = base.HEADLINE_BAND

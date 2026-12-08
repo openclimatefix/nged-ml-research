@@ -22,11 +22,11 @@ from typing import Final
 
 sys.path.insert(0, str(next(Path(__file__).resolve().parents[1].glob("00667-*/prevailing"))))
 
-import e00667_export as x667  # ty: ignore[unresolved-import]
+import e00667_export as x667  # ty: ignore[import-not-found]
 import e00668_clamp_fixes as clamp
 import e00668_score_lib as lib
 import numpy as np
-import p667_export as p667  # ty: ignore[unresolved-import]
+import p667_export as p667  # ty: ignore[import-not-found]
 import polars as pl
 
 FOLDER: Final[Path] = lib.FOLDER

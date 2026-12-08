@@ -55,9 +55,9 @@ sys.argv = [
     *(["--passes", *map(str, MINE.passes)] if MINE.passes else []),
 ]  # fmt: skip
 
-import e00591_arm as arm  # ty: ignore[unresolved-import]
+import e00591_arm as arm  # ty: ignore[import-not-found]
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 import e00667_fold as fold

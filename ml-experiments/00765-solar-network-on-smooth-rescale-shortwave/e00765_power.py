@@ -20,7 +20,7 @@ from statistics import NormalDist
 
 os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 
-import e00745_score as s745  # ty: ignore[unresolved-import]
+import e00745_score as s745  # ty: ignore[import-not-found]
 import e00765_common as paths
 import e00765_score as score
 import numpy as np

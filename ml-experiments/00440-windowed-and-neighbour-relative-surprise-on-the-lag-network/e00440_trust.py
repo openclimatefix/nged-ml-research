@@ -27,7 +27,7 @@ from dataclasses import dataclass
 from typing import Final
 
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 HALF_WIDTHS: Final[tuple[int, ...]] = (3, 6, 12, 24, 48, 168)
 """Half-widths in half-hours: 1.5, 3, 6, 12, 24, and 84 hours."""

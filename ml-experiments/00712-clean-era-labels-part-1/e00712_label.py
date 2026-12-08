@@ -63,7 +63,7 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any, Final
 
-import e00709_features as features  # ty: ignore[unresolved-import]
+import e00709_features as features  # ty: ignore[import-not-found]
 import e00712_asof as asof
 import e00712_prompt as prompts
 import e00712_prompt_v2 as prompts_v2

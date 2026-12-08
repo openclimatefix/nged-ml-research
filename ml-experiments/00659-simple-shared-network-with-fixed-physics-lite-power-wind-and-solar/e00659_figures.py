@@ -91,10 +91,10 @@ def score_chart(
         ),
         yOffset=alt.YOffset("arm:N", sort=order),
     )
-    bars = base.mark_bar().encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_bar().encode(  # ty: ignore[missing-attribute]
         x=alt.X("score:Q", title="Quantile score (points of capacity; smaller is better)")
     )
-    lines = base.mark_rule(color="black").encode(x="score_lo:Q", x2="score_hi:Q")  # ty: ignore[unresolved-attribute]
+    lines = base.mark_rule(color="black").encode(x="score_lo:Q", x2="score_hi:Q")  # ty: ignore[missing-attribute]
     return (bars + lines).properties(
         width=WIDTH, height=300, title=alt.TitleParams(title, subtitle=subtitle, anchor="start")
     )
@@ -125,7 +125,7 @@ def contrast_chart() -> alt.TopLevelMixin:
         part = frame.filter(pl.col("tech") == tech).to_pandas()
         base = alt.Chart(part).encode(y=alt.Y("arm_label:N", title=None, sort=None))
         rule = (
-            alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas())  # ty: ignore[missing-attribute]
             .mark_rule(strokeDash=[4, 3], color="black")
             .encode(
                 x=alt.X(
@@ -135,7 +135,7 @@ def contrast_chart() -> alt.TopLevelMixin:
                 )
             )
         )
-        dots = base.mark_point(filled=True, size=70, color="#FF4901").encode(  # ty: ignore[unresolved-attribute]
+        dots = base.mark_point(filled=True, size=70, color="#FF4901").encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "difference:Q",
                 title="Quantile score difference (points of capacity; negative: the arm scores better)",
@@ -143,7 +143,7 @@ def contrast_chart() -> alt.TopLevelMixin:
                 axis=alt.Axis(values=[-0.2, -0.1, 0, 0.1, 0.2]),
             )
         )
-        lines = base.mark_rule(color="#FF4901").encode(  # ty: ignore[unresolved-attribute]
+        lines = base.mark_rule(color="#FF4901").encode(  # ty: ignore[missing-attribute]
             x=alt.X("lo99:Q", scale=alt.Scale(domain=[-0.25, 0.25])), x2="hi99:Q"
         )
         panels.append((rule + lines + dots).properties(width=WIDTH, height=140, title=tech))
@@ -207,20 +207,20 @@ def example(
             axis=alt.Axis(values=[1, 3, 5, 7, 9, 11, 13, 15]),
         )
         b90 = (
-            alt.Chart(pct)  # ty: ignore[unresolved-attribute]
+            alt.Chart(pct)  # ty: ignore[missing-attribute]
             .mark_area(opacity=0.25, color="#FF4901", clip=True)
             .encode(x=x, y=alt.Y("q05:Q", title="% of capacity"), y2="q95:Q")
         )
         b50 = (
-            alt.Chart(pct)  # ty: ignore[unresolved-attribute]
+            alt.Chart(pct)  # ty: ignore[missing-attribute]
             .mark_area(opacity=0.35, color="#FF4901", clip=True)
             .encode(x=x, y="q25:Q", y2="q75:Q")
         )
         med = (
-            alt.Chart(pct).mark_line(color="#FF4901", clip=True, aria=False).encode(x=x, y="q50:Q")  # ty: ignore[unresolved-attribute]
+            alt.Chart(pct).mark_line(color="#FF4901", clip=True, aria=False).encode(x=x, y="q50:Q")  # ty: ignore[missing-attribute]
         )
         obs = (
-            alt.Chart(pct).mark_line(color="black", clip=True, aria=False).encode(x=x, y="actual:Q")  # ty: ignore[unresolved-attribute]
+            alt.Chart(pct).mark_line(color="black", clip=True, aria=False).encode(x=x, y="actual:Q")  # ty: ignore[missing-attribute]
         )
         panels.append((b90 + b50 + med + obs).properties(width=WIDTH, height=190, title=label))
     return alt.vconcat(*panels).properties(

@@ -14,13 +14,13 @@ against that row's origin, and one example row. Run with `PYTHONPATH` as `e00516
 
 import argparse
 
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00510_common as c  # ty: ignore[unresolved-import]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00510_common as c  # ty: ignore[import-not-found]
 import e00516_fit as fit
 import e00516_window as win
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 SHIFT = 22
 

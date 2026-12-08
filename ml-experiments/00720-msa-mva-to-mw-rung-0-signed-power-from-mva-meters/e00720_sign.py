@@ -86,7 +86,7 @@ def anchored_posterior(
     temperature: np.ndarray,
     reference_days: np.ndarray,
     scored_days: np.ndarray,
-    params: SignParams = SignParams(),  # noqa: B008
+    params: SignParams = SignParams(),
     u_min: float = U_MIN,
     anchor_value: np.ndarray | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
@@ -159,7 +159,7 @@ def unanchored_posterior(
     p: np.ndarray,
     u: np.ndarray,
     day_type: np.ndarray,
-    params: SignParams = SignParams(),  # noqa: B008
+    params: SignParams = SignParams(),
     weights: WeightKind = "day",
     half_window: int = 7,
     n_passes: int = 3,

@@ -56,7 +56,7 @@ def figure_missing() -> None:
     chart = (
         alt.Chart(t.to_pandas())
         .mark_rect(opacity=1)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("month_label:N", sort=order, title=None, axis=alt.Axis(labelAngle=-45)),
             y=alt.Y("label:N", sort=series, title=None, axis=alt.Axis(labelLimit=320)),
             color=alt.Color(
@@ -125,7 +125,7 @@ def figure_zeros() -> None:
         panels.append(
             alt.Chart(t.filter(pl.col("group") == group).to_pandas())
             .mark_line(point=True, color=colour)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("month:O", title=None, axis=alt.Axis(labelAngle=-45)),
                 y=alt.Y("zero_pct:Q", title=f"{group}: half-hours reading 0 (%)"),
             )
@@ -189,12 +189,12 @@ def figure_ends() -> None:
     shade = (
         alt.Chart(window)
         .mark_rect(color=theme.DATA_SKY_LIGHT, opacity=0.6)
-        .encode(x="start:T", x2="end:T")  # ty: ignore[unresolved-attribute]
+        .encode(x="start:T", x2="end:T")  # ty: ignore[missing-attribute]
     )
     dots = (
         alt.Chart(t.to_pandas())
         .mark_point(filled=True, size=120)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "newest:T",
                 title="Newest timestamp held",

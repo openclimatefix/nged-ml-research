@@ -24,8 +24,8 @@ from dataclasses import dataclass
 from typing import Final, Literal
 
 import numpy as np
-from e00694_common import Q_FLOOR, SPREAD_LEVELS, causal_spread  # ty: ignore[unresolved-import]
-from e00694_trackers import (  # ty: ignore[unresolved-import]
+from e00694_common import Q_FLOOR, SPREAD_LEVELS, causal_spread  # ty: ignore[import-not-found]
+from e00694_trackers import (  # ty: ignore[import-not-found]
     EM_ROUNDS,
     KERNELS,
     LEVEL_GRID,

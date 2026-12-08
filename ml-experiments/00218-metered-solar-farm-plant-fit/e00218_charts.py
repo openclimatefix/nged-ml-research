@@ -39,10 +39,10 @@ def headline() -> None:
     rule = (
         alt.Chart(pl.DataFrame({"x": [0.97], "text": ["Predicted: 0.97"]}))
         .mark_rule(color=ocf.BRAND_ORANGE, strokeDash=[4, 3])
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     chart = (
-        base.mark_rule(color=ocf.DATA_BLUE, size=3).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule(color=ocf.DATA_BLUE, size=3).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "low:Q",
                 title="Fraction of output fitted (higher is better)",
@@ -51,7 +51,7 @@ def headline() -> None:
             x2="high:Q",
             y=y,
         )
-        + base.mark_point(color=ocf.DATA_BLUE, filled=True, size=80).encode(x="point:Q", y=y)  # ty: ignore[unresolved-attribute]
+        + base.mark_point(color=ocf.DATA_BLUE, filled=True, size=80).encode(x="point:Q", y=y)  # ty: ignore[missing-attribute]
         + rule
     ).properties(
         width=PLOT_WIDTH,
@@ -75,14 +75,14 @@ def headline() -> None:
     )
     cbase = alt.Chart(contrasts)
     cy = alt.Y("label:N", sort=None, title=None, axis=alt.Axis(labelLimit=260))
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#888888").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#888888").encode(x="x:Q")  # ty: ignore[missing-attribute]
     threshold = (
         alt.Chart(pl.DataFrame({"x": [0.02]}))
         .mark_rule(color=ocf.BRAND_ORANGE, strokeDash=[4, 3])
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     contrast_chart = (
-        cbase.mark_rule(color=ocf.DATA_BLUE, size=3).encode(  # ty: ignore[unresolved-attribute]
+        cbase.mark_rule(color=ocf.DATA_BLUE, size=3).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "low:Q",
                 title="Difference in fraction fitted (positive: first arm better)",
@@ -91,7 +91,7 @@ def headline() -> None:
             x2="high:Q",
             y=cy,
         )
-        + cbase.mark_point(color=ocf.DATA_BLUE, filled=True, size=80).encode(x="point:Q", y=cy)  # ty: ignore[unresolved-attribute]
+        + cbase.mark_point(color=ocf.DATA_BLUE, filled=True, size=80).encode(x="point:Q", y=cy)  # ty: ignore[missing-attribute]
         + zero
         + threshold
     ).properties(
@@ -120,7 +120,7 @@ def per_farm() -> None:
     chart = (
         alt.Chart(scores)
         .mark_point(filled=True, size=90)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "fraction:Q",
                 title="Fraction of output fitted (higher is better)",
@@ -183,7 +183,7 @@ def flat_top() -> None:
     chart = (
         alt.Chart(levels)
         .mark_line(point=True, clip=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "month_name:N",
                 sort=list(MONTH_NAMES.values()),

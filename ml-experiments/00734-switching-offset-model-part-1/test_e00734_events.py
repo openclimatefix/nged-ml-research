@@ -8,8 +8,8 @@ from typing import Final
 
 import numpy as np
 import pytest
-from e00653_inject import Truth  # ty: ignore[unresolved-import]
-from e00653_segment import Event  # ty: ignore[unresolved-import]
+from e00653_inject import Truth  # ty: ignore[import-not-found]
+from e00653_segment import Event  # ty: ignore[import-not-found]
 
 sys.path.insert(0, str(Path(__file__).parent))
 import e00734_events as ev

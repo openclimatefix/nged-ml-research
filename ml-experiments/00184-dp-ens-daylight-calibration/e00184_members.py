@@ -30,7 +30,7 @@ import e00184_ens as ens
 import e00184_tall as tall
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.dp_ens import choose_fit
 from studies.dp_ens_weather import RunWindow, replace_site
 from studies.dp_features import FeatureCache

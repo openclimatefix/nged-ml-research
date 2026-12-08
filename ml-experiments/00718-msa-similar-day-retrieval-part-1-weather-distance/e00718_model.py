@@ -21,12 +21,12 @@ import copy
 from dataclasses import dataclass
 from typing import Final
 
-import e00713_model as mdl  # ty: ignore[unresolved-import]
+import e00713_model as mdl  # ty: ignore[import-not-found]
 import e00718_layout as lay
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
-from torch.nn import functional  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
+from torch.nn import functional  # ty: ignore[import-not-found]
 
 AGE_INIT_STD: Final = 0.02
 SHARED_PARAMETERS: Final = 129_999
@@ -67,9 +67,9 @@ class F9Attention(mdl.Attention):
         new.key_bias = nn.Parameter(
             torch.cat([old, torch.zeros(mdl.HEADS, lay.N_KEY_ROWS - mdl.N_ROWS)], dim=1)
         )
-        return new  # ty: ignore[invalid-return-type]
+        return new  # ty: ignore[invalid-explicit-return]
 
-    def forward(  # ty: ignore[invalid-method-override]
+    def forward(  # ty: ignore[incompatible-method-override]
         self,
         x: torch.Tensor,
         *,
@@ -116,9 +116,9 @@ class F9Block(mdl.AxialBlock):
         new.__class__ = cls
         if new.across is not None:
             new.across = F9Attention.upgrade(block.across)  # ty: ignore[invalid-argument-type]
-        return new  # ty: ignore[invalid-return-type]
+        return new  # ty: ignore[invalid-explicit-return]
 
-    def forward(  # ty: ignore[invalid-method-override]
+    def forward(  # ty: ignore[incompatible-method-override]
         self, x: torch.Tensor, *, row_exists: torch.Tensor, key_ids: torch.Tensor | None
     ) -> torch.Tensor:
         """Return `x` (B, R, 48, 64) after the block; `row_exists` is (B, R), `key_ids` (B, R)."""
@@ -264,7 +264,7 @@ class F9Net(mdl.MsaNet):
         spread = torch.where(any_visible, torch.sqrt(var + 1e-6), torch.zeros_like(var))
         return h0, base, spread, (~any_visible).to(x.dtype), alpha
 
-    def forward(self, inp: F9Inputs, *, return_attention: bool = False) -> mdl.MsaOutput:  # ty: ignore[invalid-method-override]
+    def forward(self, inp: F9Inputs, *, return_attention: bool = False) -> mdl.MsaOutput:  # ty: ignore[incompatible-method-override]
         """Return the raw mixture outputs of the 48 target tokens of each sample.
 
         With `return_attention` the output also holds the attention weights of every block and

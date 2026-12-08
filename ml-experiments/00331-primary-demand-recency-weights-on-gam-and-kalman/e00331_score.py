@@ -15,7 +15,7 @@ import re
 import sys
 from datetime import UTC, datetime
 
-import e00295_common as c295  # ty: ignore[unresolved-import]
+import e00295_common as c295  # ty: ignore[import-not-found]
 import e00331_common as c
 import numpy as np
 import polars as pl

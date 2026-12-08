@@ -17,8 +17,8 @@ from concurrent.futures import ProcessPoolExecutor
 from datetime import UTC, datetime
 from typing import Final
 
-import e00305_common as c305  # ty: ignore[unresolved-import]
-import e00305_recipe as recipe  # ty: ignore[unresolved-import]
+import e00305_common as c305  # ty: ignore[import-not-found]
+import e00305_recipe as recipe  # ty: ignore[import-not-found]
 import e00322_common as common
 import numpy as np
 import polars as pl

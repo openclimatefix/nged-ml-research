@@ -8,9 +8,9 @@ ends, and all rows. Seeds averaged; the interval is a percentile bootstrap over 
 forecasts. Writes `score5/cost.csv`.
 """
 
-import e00578_common as k578  # ty: ignore[unresolved-import]
-import e00601_bank as b601  # ty: ignore[unresolved-import]
-import e00601_common as k601  # ty: ignore[unresolved-import]
+import e00578_common as k578  # ty: ignore[import-not-found]
+import e00601_bank as b601  # ty: ignore[import-not-found]
+import e00601_common as k601  # ty: ignore[import-not-found]
 import e00650_common as c650
 import e00650_fit as f650
 import numpy as np

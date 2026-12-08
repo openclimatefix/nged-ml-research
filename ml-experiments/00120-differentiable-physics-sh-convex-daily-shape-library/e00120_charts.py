@@ -118,7 +118,7 @@ def _section(*, sections: dict[str, pl.DataFrame], start: str) -> pl.DataFrame:
 
 def _zero_rule() -> alt.Chart:
     return (
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="#808080", strokeDash=[4, 3])
         .encode(x="x:Q")
     )
@@ -151,7 +151,7 @@ def figure_headline(*, sections: dict[str, pl.DataFrame]) -> alt.TopLevelMixin:
     y = alt.Y("contrast:N", sort=table["contrast"].to_list(), title=None)
     offset = alt.YOffset("year:N", sort=["Scored year", "Replicate year"])
     base = alt.Chart(data)
-    bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "low:Q", title="Quantile score difference (points of capacity; negative is better)"
         ),
@@ -160,7 +160,7 @@ def figure_headline(*, sections: dict[str, pl.DataFrame]) -> alt.TopLevelMixin:
         yOffset=offset,
         color=colour,
     )
-    dots = base.mark_point(filled=True, size=70).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=70).encode(  # ty: ignore[missing-attribute]
         x="estimate:Q", y=y, yOffset=offset, color=colour, tooltip=["contrast", "year", "better"]
     )
     return (_zero_rule() + bars + dots).properties(
@@ -190,11 +190,11 @@ def figure_winter(*, sections: dict[str, pl.DataFrame]) -> alt.TopLevelMixin:
     offset = alt.YOffset("year:N", sort=["scored", "replicate"])
     base = alt.Chart()
     rule = (
-        alt.Chart()  # ty: ignore[unresolved-attribute]
+        alt.Chart()  # ty: ignore[missing-attribute]
         .mark_rule(color="#808080", strokeDash=[4, 3])
         .encode(x=alt.datum(0))
     )
-    bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "low:Q", title="Quantile score difference (points of capacity; negative is better)"
         ),
@@ -203,7 +203,7 @@ def figure_winter(*, sections: dict[str, pl.DataFrame]) -> alt.TopLevelMixin:
         yOffset=offset,
         color=colour,
     )
-    dots = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
         x="QS:Q", y=y, yOffset=offset, color=colour
     )
     return (
@@ -240,7 +240,7 @@ def figure_absolute(*, sections: dict[str, pl.DataFrame]) -> alt.TopLevelMixin:
         legend=alt.Legend(orient="top", title=None),
     )
     return (
-        alt.Chart(long)  # ty: ignore[unresolved-attribute]
+        alt.Chart(long)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=60)
         .encode(
             x=alt.X(
@@ -289,16 +289,16 @@ def figure_gate() -> alt.TopLevelMixin:
     base = alt.Chart(data)
     y = alt.Y("line:N", sort=data["line"].to_list(), title=None, axis=alt.Axis(labelLimit=330))
     threshold = (
-        alt.Chart(pl.DataFrame({"x": [0.75]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.75]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="#808080", strokeDash=[4, 3])
         .encode(x="x:Q")
     )
-    bars = base.mark_rule(strokeWidth=2, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=2, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
         x=alt.X("low:Q", title="Share of fleets passing", scale=alt.Scale(domain=[0, 1])),
         x2="high:Q",
         y=y,
     )
-    dots = base.mark_point(filled=True, size=70, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=70, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
         x="rate:Q", y=y
     )
     return (threshold + bars + dots).properties(
@@ -343,7 +343,7 @@ def figure_shapes() -> alt.TopLevelMixin:
     ]
     data = pl.DataFrame(rows)
     chart = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=2)
         .encode(
             x=alt.X(
@@ -389,7 +389,7 @@ def figure_mix() -> alt.TopLevelMixin:
         legend=alt.Legend(orient="top", title=None),
     )
     bars = (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             x=alt.X("share:Q", title="Share of the substation's weight", stack="zero"),
@@ -434,7 +434,7 @@ def figure_stability(*, sections: dict[str, pl.DataFrame]) -> alt.TopLevelMixin:
         ]
     )
     return (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_bar(color=ocf.DATA_BLUE)
         .encode(
             x=alt.X(
@@ -467,7 +467,7 @@ def figure_tuning() -> alt.TopLevelMixin:
         config=pl.format("K={}, λ={}, γ={}", "k", "lambda_dev", "gamma")
     )
     return (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=40)
         .encode(
             x=alt.X(
@@ -522,7 +522,7 @@ def figure_tails(*, sections: dict[str, pl.DataFrame]) -> alt.TopLevelMixin:
         legend=alt.Legend(orient="top", title=None),
     )
     base = (
-        alt.Chart(long)  # ty: ignore[unresolved-attribute]
+        alt.Chart(long)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=60)
         .encode(
             x=alt.X(
@@ -562,7 +562,7 @@ def figure_step(*, sections: dict[str, pl.DataFrame]) -> alt.TopLevelMixin:
         legend=alt.Legend(orient="top", title=None),
     )
     chart = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             x=alt.X("site:N", sort=SITE_ORDER, title=None),

@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00626_common as c  # ty: ignore[unresolved-import]
+import e00626_common as c  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from plotting import ocf_theme as theme
@@ -238,17 +238,17 @@ def figure_rates(*, rates: pl.DataFrame) -> None:
     x = alt.X("band_label:N", sort=order, title="Lead band", axis=alt.Axis(labelAngle=-45))
     once = base.transform_aggregate(
         low="min(low)", high="max(high)", target="min(target)", groupby=["side", "family"]
-    )  # ty: ignore[unresolved-attribute]
-    target = once.mark_rect(opacity=0.15, color="#888888").encode(y="low:Q", y2="high:Q")  # ty: ignore[unresolved-attribute]
-    line = once.mark_rule(strokeDash=[4, 3], color="#555555").encode(y="target:Q")  # ty: ignore[unresolved-attribute]
-    bars = base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
+    target = once.mark_rect(opacity=0.15, color="#888888").encode(y="low:Q", y2="high:Q")  # ty: ignore[missing-attribute]
+    line = once.mark_rule(strokeDash=[4, 3], color="#555555").encode(y="target:Q")  # ty: ignore[missing-attribute]
+    bars = base.mark_rule().encode(  # ty: ignore[missing-attribute]
         x=x,
         xOffset="arm_name:N",
         y="lo:Q",
         y2="hi:Q",
         color=alt.Color("arm_name:N", legend=None, scale=scale),
     )
-    points = base.mark_point(filled=True, size=45).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=45).encode(  # ty: ignore[missing-attribute]
         x=x,
         xOffset="arm_name:N",
         y=alt.Y("rate:Q", title="Exceedance rate (%)", scale=alt.Scale(domain=[0, 12])),

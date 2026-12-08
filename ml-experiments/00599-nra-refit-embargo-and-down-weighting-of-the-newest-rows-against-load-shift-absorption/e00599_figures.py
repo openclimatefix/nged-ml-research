@@ -17,11 +17,11 @@ from types import SimpleNamespace
 from typing import Any
 
 import altair as alt
-import e00510_common as c510  # ty: ignore[unresolved-import]
-import e00587_common as c587  # ty: ignore[unresolved-import]
-import e00587_figures as f  # ty: ignore[unresolved-import]
-import e00595_summary as summ  # ty: ignore[unresolved-import]
-import e00599_common as common  # ty: ignore[unresolved-import]
+import e00510_common as c510  # ty: ignore[import-not-found]
+import e00587_common as c587  # ty: ignore[import-not-found]
+import e00587_figures as f  # ty: ignore[import-not-found]
+import e00595_summary as summ  # ty: ignore[import-not-found]
+import e00599_common as common  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from plotting import ocf_theme as theme

@@ -55,7 +55,7 @@ import requests
 from delta_store.nwp import NWP_SIGNIFICAND_BITS
 from delta_store.precision import round_to_significand_bits
 from lineage import write_lineage_note, write_readme
-from pydap.client import open_url  # ty: ignore[unresolved-import]
+from pydap.client import open_url  # ty: ignore[import-not-found]
 from pyproj import Transformer
 from studies.sources import product_dir_for
 from studies.trial_area import load_trial_area_box

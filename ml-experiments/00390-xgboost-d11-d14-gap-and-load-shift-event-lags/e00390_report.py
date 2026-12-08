@@ -66,7 +66,7 @@ def part_a(table: pl.DataFrame) -> None:
     for n, a in arms.items():
         piece = a.group_by("label").agg(pl.col("crps").mean().alias(n))
         table_a1 = piece if table_a1 is None else table_a1.join(piece, on="label")
-    table_a1 = table_a1.with_columns(gap=pl.col("bundle") - pl.col("stack")).sort("label")  # ty: ignore[unresolved-attribute]
+    table_a1 = table_a1.with_columns(gap=pl.col("bundle") - pl.col("stack")).sort("label")  # ty: ignore[missing-attribute]
     print(table_a1)
     for lab in GAP_PRIMARIES:
         rows = arms["bundle"].filter(pl.col("label") == lab).height

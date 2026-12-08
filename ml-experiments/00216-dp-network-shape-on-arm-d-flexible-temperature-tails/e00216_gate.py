@@ -25,7 +25,7 @@ import e00216_design as design
 import e00216_run as run
 import e00216_tall as tall
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.dp_calendar import SMOOTHING_HOURS
 from studies.dp_pinned_capacity import read_vintages
 

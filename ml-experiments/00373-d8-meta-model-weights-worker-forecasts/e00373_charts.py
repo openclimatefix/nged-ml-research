@@ -54,15 +54,15 @@ def main() -> None:
     )
     chart = (
         (
-            base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+            base.mark_rule().encode(  # ty: ignore[missing-attribute]
                 x=alt.X(
                     "low:Q",
                     title="Quantile score difference (points; below zero favours the meta-model)",
                 ),
                 x2="high:Q",
             )
-            + base.mark_point(filled=True, size=60).encode(x="point:Q")  # ty: ignore[unresolved-attribute]
-            + alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(strokeDash=[4, 3]).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+            + base.mark_point(filled=True, size=60).encode(x="point:Q")  # ty: ignore[missing-attribute]
+            + alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(strokeDash=[4, 3]).encode(x="x:Q")  # ty: ignore[missing-attribute]
         )
         .properties(width=300, height=130)
         .facet(
@@ -90,7 +90,7 @@ def main() -> None:
             if a in ("meta", "single", "b50", "bg2")
         ]
     )
-    alt.Chart(monthly).mark_line(point=True).encode(  # ty: ignore[unresolved-attribute]
+    alt.Chart(monthly).mark_line(point=True).encode(  # ty: ignore[missing-attribute]
         x=alt.X("month:N", title="Valid month"),
         y=alt.Y("score:Q", title="Quantile score (points)", scale=alt.Scale(zero=False)),
         color=alt.Color("arm:N", title=None),
@@ -105,7 +105,7 @@ def main() -> None:
     absolute = pl.DataFrame(
         [{"arm": LABELS[a], "score": v} for a, v in s["absolute"]["all"].items()]
     )
-    alt.Chart(absolute).mark_bar().encode(  # ty: ignore[unresolved-attribute]
+    alt.Chart(absolute).mark_bar().encode(  # ty: ignore[missing-attribute]
         y=alt.Y("arm:N", sort="x", title=None),
         x=alt.X(
             "score:Q", title="Quantile score (points; lower is better)", scale=alt.Scale(zero=False)

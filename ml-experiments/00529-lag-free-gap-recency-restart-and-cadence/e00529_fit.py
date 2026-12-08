@@ -20,12 +20,12 @@ PYTHONPATH=<every folder under ml-experiments/> DATA_PATH_INTERNAL=<private data
 import argparse
 from datetime import timedelta
 
-import e00510_common as c  # ty: ignore[unresolved-import]
-import e00510_fit as f510  # ty: ignore[unresolved-import]
-import e00511_common as k  # ty: ignore[unresolved-import]
-import e00511_fit as f511  # ty: ignore[unresolved-import]
+import e00510_common as c  # ty: ignore[import-not-found]
+import e00510_fit as f510  # ty: ignore[import-not-found]
+import e00511_common as k  # ty: ignore[import-not-found]
+import e00511_fit as f511  # ty: ignore[import-not-found]
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 W = ML_EXPERIMENTS_DATA_DIR / "00529-lag-free-gap-recency-restart-and-cadence" / "work"

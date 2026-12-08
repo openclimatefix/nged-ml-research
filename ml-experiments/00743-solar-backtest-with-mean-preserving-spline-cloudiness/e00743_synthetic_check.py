@@ -54,9 +54,9 @@ os.environ.setdefault("NGED_S3_BUCKET_SECRET", "dummy")
 import altair as alt
 import e00666_common as common
 import e00666_solar_inputs as old
-import e00742_charts as charts742  # ty: ignore[unresolved-import]
-import e00742_solar_inputs as e742  # ty: ignore[unresolved-import]
-import e00742_synthetic_check as synthetic  # ty: ignore[unresolved-import]
+import e00742_charts as charts742  # ty: ignore[import-not-found]
+import e00742_solar_inputs as e742  # ty: ignore[import-not-found]
+import e00742_synthetic_check as synthetic  # ty: ignore[import-not-found]
 import e00743_common as paths
 import e00743_solar_inputs as inputs
 import e00743_spline as spline
@@ -532,7 +532,7 @@ def index_panel(*, series: dict, day: int, title: str, edges: list[float]) -> ch
     lines = (
         alt.Chart(frame)
         .mark_line(strokeWidth=1.5, clip=True, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=charts742.hour_axis(domain=(4, 20), values=[4, 8, 12, 16, 20], title="Hour of day"),
             y=alt.Y("value:Q", title="Clear-sky index"),
             color=alt.Color(
@@ -545,7 +545,7 @@ def index_panel(*, series: dict, day: int, title: str, edges: list[float]) -> ch
     rules = (
         alt.Chart(pl.DataFrame({"hour": edges}))
         .mark_rule(color=ocf.BLACK_1, opacity=0.5, strokeDash=list(charts.DASH), aria=False)
-        .encode(x="hour:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="hour:Q")  # ty: ignore[missing-attribute]
     )
     return alt.layer(lines, rules).properties(
         width=charts.CONTENT_WIDTH_PX - 90, height=charts742.PANEL_HEIGHT_PX, title=title
@@ -618,18 +618,18 @@ def real_panels(*, row: dict) -> list[charts.Panel]:
             members = (
                 alt.Chart(frame.filter(pl.col("member") != "mean"))
                 .mark_line(opacity=0.45, strokeWidth=0.9, clip=True, aria=False)
-                .encode(x=x, y=y, color=color, detail=alt.Detail(["source:N", "member:N"]))  # ty: ignore[unresolved-attribute]
+                .encode(x=x, y=y, color=color, detail=alt.Detail(["source:N", "member:N"]))  # ty: ignore[missing-attribute]
             )
             mean = (
                 alt.Chart(frame.filter(pl.col("member") == "mean"))
                 .mark_line(strokeWidth=2.2, clip=True, aria=False)
-                .encode(x=x, y=y, color=color, detail="source:N")  # ty: ignore[unresolved-attribute]
+                .encode(x=x, y=y, color=color, detail="source:N")  # ty: ignore[missing-attribute]
             )
             edges = EDGE_HOURS_3 if day * 24 <= common.THREE_HOURLY_UNTIL_HOURS else EDGE_HOURS_6
             rules = (
                 alt.Chart(pl.DataFrame({"hour": edges}))
                 .mark_rule(color=ocf.BLACK_1, opacity=0.5, strokeDash=list(charts.DASH), aria=False)
-                .encode(x="hour:Q")  # ty: ignore[unresolved-attribute]
+                .encode(x="hour:Q")  # ty: ignore[missing-attribute]
             )
             width_text = "3-hour" if day * 24 <= common.THREE_HOURLY_UNTIL_HOURS else "6-hour"
             panels.append(

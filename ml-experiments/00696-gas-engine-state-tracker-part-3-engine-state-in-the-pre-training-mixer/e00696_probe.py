@@ -16,10 +16,10 @@ stopping, odd weeks give the score, so no row decides both.
 from dataclasses import dataclass
 from typing import Final
 
-import e00397_models as base  # ty: ignore[unresolved-import]
-import e00510_common as c  # ty: ignore[unresolved-import]
+import e00397_models as base  # ty: ignore[import-not-found]
+import e00510_common as c  # ty: ignore[import-not-found]
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from e00696_model import PROBE_WIDTH, encoder_features
 
 WEEK: Final[int] = 336

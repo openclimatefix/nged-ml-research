@@ -64,8 +64,8 @@ def test_a_nan_in_the_solar_output_of_the_bank_does_not_break_the_comparison(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A segment whose injected solar output holds NaN equals the bank's copy of it."""
-    import e00729_banks as b729  # ty: ignore[unresolved-import]
-    import e00730_banks as b730  # ty: ignore[unresolved-import]
+    import e00729_banks as b729  # ty: ignore[import-not-found]
+    import e00730_banks as b730  # ty: ignore[import-not-found]
 
     seg = make_segment(n_days=40, seed=0)
     seg.solar_points[5] = np.nan

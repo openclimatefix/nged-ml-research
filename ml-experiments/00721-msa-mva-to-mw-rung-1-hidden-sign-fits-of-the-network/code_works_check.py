@@ -74,7 +74,7 @@ def peak_gb(*, torch: object, device: str) -> float:
     """Return the GPU's peak allocation of this process in GB, or 0 on the CPU."""
     if not device.startswith("cuda"):
         return 0.0
-    return float(torch.cuda.max_memory_allocated()) / 2**30  # ty: ignore[unresolved-attribute]
+    return float(torch.cuda.max_memory_allocated()) / 2**30  # ty: ignore[missing-attribute]
 
 
 def prepare_scratch(*, scratch: Path, data_dir: Path) -> None:
@@ -119,7 +119,7 @@ def check_fit(*, scratch: Path, data_dir: Path, device: str, continuation: bool)
     """
     import e00721_arms as arms
     import e00721_real as real
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
     torch.use_deterministic_algorithms(True, warn_only=True)
@@ -177,7 +177,7 @@ def check_fit(*, scratch: Path, data_dir: Path, device: str, continuation: bool)
         ok=bool((aw.gate[visible] > 0.5).all()),
     )
     # 5. a closed gate reads out 716's base at the real per-Primary shift
-    import e00716_model as pvm  # ty: ignore[unresolved-import]
+    import e00716_model as pvm  # ty: ignore[import-not-found]
 
     source = aw.sources[1]
     c_idx = torch.as_tensor(
@@ -223,7 +223,7 @@ def check_compare(*, scratch: Path) -> dict:
     Two GPU fits can differ by rounding, so the gap is reported and only a loose bar fails: a
     continuation that changed the scored state would show a gap far above it.
     """
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     states = {
         label: torch.load(
@@ -246,7 +246,7 @@ def check_compare(*, scratch: Path) -> dict:
 def check_predict(*, scratch: Path, data_dir: Path, device: str) -> dict:
     """Run the predict-phase assertions on the fit of the `without` scratch folder."""
     import e00721_train as trn
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     if device.startswith("cuda"):
         fit.limit_gpu_memory(torch=torch)
@@ -334,7 +334,7 @@ def check_predict(*, scratch: Path, data_dir: Path, device: str) -> dict:
 def check_probe(*, scratch: Path, device: str) -> dict:
     """Run the probe of the fold and assert its GPU peak."""
     import e00721_probe as probe
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     if device.startswith("cuda"):
         fit.limit_gpu_memory(torch=torch)
@@ -358,7 +358,7 @@ def check_synth(*, scratch: Path, device: str, phase: str) -> dict:
     import time
 
     import e00721_real as real
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     if device.startswith("cuda"):
         fit.limit_gpu_memory(torch=torch)
@@ -454,7 +454,7 @@ def check_routing(*, scratch: Path) -> dict:
     """Assert that `score_all` on the complete set of wave outputs reaches rows 4 to 9."""
     sys.path.insert(0, str(Path(__file__).parent / "tests"))
     import e00721_report as rep
-    from test_e00721_review2 import _score, _write_all_waves  # ty: ignore[unresolved-import]
+    from test_e00721_review2 import _score, _write_all_waves  # ty: ignore[import-not-found]
 
     root = scratch / "routing"
     jobs = _write_all_waves(root=root, flag_sg_a=False)

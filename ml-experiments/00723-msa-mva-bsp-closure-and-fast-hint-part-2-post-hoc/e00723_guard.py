@@ -24,7 +24,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final
 
-import e00722_guard as guard722  # ty: ignore[unresolved-import]
+import e00722_guard as guard722  # ty: ignore[import-not-found]
 import e00723_core as core
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

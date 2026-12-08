@@ -11,10 +11,10 @@ import re
 import sys
 from pathlib import Path
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
 import e00400_blend as blend
-import e00400_partf as pf  # ty: ignore[unresolved-import]
+import e00400_partf as pf  # ty: ignore[import-not-found]
 import polars as pl
 
 LABELS = blend.WORK / "label_table_corrected.csv"

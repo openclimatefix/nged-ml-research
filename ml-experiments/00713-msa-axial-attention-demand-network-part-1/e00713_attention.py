@@ -44,7 +44,7 @@ import e00713_model as mdl
 import e00713_train as tr
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from plotting import ocf_theme as theme
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
@@ -66,7 +66,7 @@ def attention_file(*, arm: str, month: str, seed: int) -> Path:
 
 def pick_cases(*, data: inp.FoldData) -> dict[str, tuple[int, int, int]]:
     """Return the named cases as (Primary, contract-origin index, zero-based lead day)."""
-    import e00578_common as k578  # ty: ignore[unresolved-import]
+    import e00578_common as k578  # ty: ignore[import-not-found]
 
     assert data.test_origin_idx is not None
     sites = k578.sites()
@@ -122,7 +122,7 @@ def check_forward_identical(
 ) -> None:
     """Assert that `return_attention=True` leaves the mixture outputs and the read-out weights bit-identical."""
     with torch.no_grad():
-        plain = model(batch.inputs)  # ty: ignore[unresolved-attribute]
+        plain = model(batch.inputs)  # ty: ignore[missing-attribute]
     assert torch.equal(plain.out, res.out) and torch.equal(plain.alpha, res.alpha), (
         f"return_attention changed the forecast of case {name}"
     )
@@ -165,8 +165,8 @@ def check_against_scored(
     month: str, seed: int,
 ) -> None:  # fmt: skip
     """Assert that the case's quantiles equal the stored forecast of the same arm, origin, and valid times (read-only)."""
-    import e00422_prep as prep422  # ty: ignore[unresolved-import]
-    import e00578_common as k578  # ty: ignore[unresolved-import]
+    import e00422_prep as prep422  # ty: ignore[import-not-found]
+    import e00578_common as k578  # ty: ignore[import-not-found]
 
     ids = k578.sites().sort("primary")["time_series_id"].to_numpy()
     q = mdl.standardised_quantiles(out=res.out)
@@ -175,7 +175,7 @@ def check_against_scored(
         + torch.from_numpy(data.target_mean).to(q.device)[p]
     )
     q = torch.sort(q, dim=-1).values[0].cpu().numpy()  # (48, 11)
-    tidx = batch.target_idx[0].cpu().numpy()  # ty: ignore[unresolved-attribute]
+    tidx = batch.target_idx[0].cpu().numpy()  # ty: ignore[missing-attribute]
     origin = prep422.GRID_START_US + (c - lay.NATIVE_OFFSET_STEPS) * lay.HALF_HOUR_US
     valid = prep422.GRID_START_US + tidx * lay.HALF_HOUR_US
     stored = (
@@ -278,8 +278,8 @@ def cmd_extract(*, arm: str, month: str, seed: int, device: str, random_init: bo
         if f"within_{last}" in res.attention:
             out[f"{name}/within_top"] = res.attention[f"within_{last}"][0, 0].cpu().numpy()
         out[f"{name}/alpha"] = res.alpha[0].cpu().numpy()
-        out[f"{name}/hist_idx"] = b.hist_idx[0, :, 0].cpu().numpy()  # ty: ignore[unresolved-attribute]
-        out[f"{name}/target_idx"] = b.target_idx[0, 0].cpu().numpy()  # ty: ignore[unresolved-attribute]
+        out[f"{name}/hist_idx"] = b.hist_idx[0, :, 0].cpu().numpy()  # ty: ignore[missing-attribute]
+        out[f"{name}/target_idx"] = b.target_idx[0, 0].cpu().numpy()  # ty: ignore[missing-attribute]
         out[f"{name}/meta"] = np.array([p, c, lead])
         out[f"{name}/forward_identical"] = np.array(True)
     assert data.test_origin_idx is not None
@@ -308,7 +308,7 @@ def cmd_extract(*, arm: str, month: str, seed: int, device: str, random_init: bo
                     .numpy()
                 )  # (B, 15)
                 weekday = (
-                    ((b.target_idx[:, 0:1] - b.hist_idx[:, :, 0]) // lay.STEPS_PER_DAY % 7 == 0)  # ty: ignore[unresolved-attribute]
+                    ((b.target_idx[:, 0:1] - b.hist_idx[:, :, 0]) // lay.STEPS_PER_DAY % 7 == 0)  # ty: ignore[missing-attribute]
                     .cpu()
                     .numpy()
                 )  # (B, 14)
@@ -347,7 +347,7 @@ def heat_chart(
         )
     data = pl.concat(parts)
     return (
-        alt.Chart(data, width=WIDTH_HEAT, height=140)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data, width=WIDTH_HEAT, height=140)  # ty: ignore[missing-attribute]
         .mark_rect(aria=False)
         .encode(
             x=alt.X(
@@ -446,7 +446,7 @@ def cmd_figures(*, out_dir: Path, shown: list[str], month: str, seed: int) -> No
         )
         x = alt.X("slot:O", title="History slot (see the note above)", axis=alt.Axis(labelAngle=0))
         top = alt.Chart(data, width=WIDTH_BARS, height=150)
-        top_bars = top.mark_bar().encode(  # ty: ignore[unresolved-attribute]
+        top_bars = top.mark_bar().encode(  # ty: ignore[missing-attribute]
             x=x,
             xOffset="arm:N",
             y=alt.Y("weight:Q", title="Mean attention weight"),
@@ -455,10 +455,10 @@ def cmd_figures(*, out_dir: Path, shown: list[str], month: str, seed: int) -> No
         top_rule = (
             alt.Chart(pl.DataFrame({"y": [1 / 15], "label": ["uniform over 15 rows (1/15)"]}))
             .mark_rule(color="#222222", strokeDash=[4, 3])
-            .encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+            .encode(y="y:Q")  # ty: ignore[missing-attribute]
         )
         bottom = alt.Chart(pl.DataFrame(shares), width=WIDTH_BARS, height=110)
-        bottom_bars = bottom.mark_bar().encode(  # ty: ignore[unresolved-attribute]
+        bottom_bars = bottom.mark_bar().encode(  # ty: ignore[missing-attribute]
             x=alt.X("arm:N", title=None, sort=dom, axis=alt.Axis(labelAngle=0)),
             y=alt.Y(
                 "share:Q",
@@ -471,12 +471,12 @@ def cmd_figures(*, out_dir: Path, shown: list[str], month: str, seed: int) -> No
         bottom_rule = (
             alt.Chart(pl.DataFrame({"y": [UNIFORM_SHARE]}))
             .mark_rule(color="#222222", strokeDash=[4, 3])
-            .encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+            .encode(y="y:Q")  # ty: ignore[missing-attribute]
         )
         bottom_text = (
             alt.Chart(pl.DataFrame({"y": [UNIFORM_SHARE], "t": ["14.3% = 2 of 14 rows"]}))
             .mark_text(align="right", dx=-4, dy=-6, fontSize=10, x=WIDTH_BARS)
-            .encode(y="y:Q", text="t:N")  # ty: ignore[unresolved-attribute]
+            .encode(y="y:Q", text="t:N")  # ty: ignore[missing-attribute]
         )
         chart = alt.vconcat(
             alt.layer(top_bars, top_rule),

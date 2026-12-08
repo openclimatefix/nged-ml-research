@@ -25,7 +25,7 @@ from shapely.prepared import prep
 from studies.sources import ML_EXPERIMENTS_DATA_DIR, REPO_DATA_DIR
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "studies/embedded_battery_forecast"))
-from ecr import read_ecr  # ty: ignore[unresolved-import]
+from ecr import read_ecr  # ty: ignore[import-not-found]
 
 NAME: Final = "00673-pv-capacity-for-nged-per-primary-with-register-cross-check"
 WORK: Final[Path] = ML_EXPERIMENTS_DATA_DIR / NAME / "work"
@@ -418,15 +418,15 @@ def draw_figure_a(*, table: pl.DataFrame) -> None:
     legend = alt.Legend(orient="top", title=None, symbolType="square", symbolSize=220)
     y = alt.Y("site:N", sort=order, title="Primary substation")
     base = alt.Chart(df).encode(y=y)
-    bar = base.mark_bar(height=12).encode(  # ty: ignore[unresolved-attribute]
+    bar = base.mark_bar(height=12).encode(  # ty: ignore[missing-attribute]
         x=alt.X("p10:Q", title="AC capacity of unmetered solar (MW)", scale=alt.Scale(zero=True)),
         x2="p90:Q",
         color=alt.Color("kind:N", scale=scale, legend=legend),
     )
-    median = base.mark_tick(color="white", thickness=2, size=12).encode(x="probe:Q")  # ty: ignore[unresolved-attribute]
+    median = base.mark_tick(color="white", thickness=2, size=12).encode(x="probe:Q")  # ty: ignore[missing-attribute]
     floor_df = df.with_columns(kind=pl.lit("Register floor"))
     floor = (
-        alt.Chart(floor_df)  # ty: ignore[unresolved-attribute]
+        alt.Chart(floor_df)  # ty: ignore[missing-attribute]
         .mark_tick(thickness=3, size=22)
         .encode(y=y, x="floor_main:Q", color=alt.Color("kind:N", scale=scale, legend=legend))
     )

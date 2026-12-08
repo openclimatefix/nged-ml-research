@@ -36,7 +36,7 @@ def figure_horizon() -> None:
     for key, label in SETS.items():
         part = a.filter(pl.col("set") == key).to_pandas()
         panels.append(
-            alt.Chart(part)  # ty: ignore[unresolved-attribute]
+            alt.Chart(part)  # ty: ignore[missing-attribute]
             .mark_line(point=True)
             .encode(
                 x=alt.X("band:N", sort=BANDS, title="Lead time"),
@@ -78,7 +78,7 @@ def figure_contrasts() -> None:
             scale=alt.Scale(domain=list(COLOURS)[:3], range=list(COLOURS.values())[:3]),
             legend=None,
         )
-        bar = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[unresolved-attribute]
+        bar = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "low_bonferroni_month:Q",
                 title="CRPS minus L-1d (points of capacity; below zero is better)",
@@ -86,9 +86,9 @@ def figure_contrasts() -> None:
             x2="high_bonferroni_month:Q",
             color=col,
         )
-        dot = base.mark_point(filled=True, size=70).encode(x="difference:Q", color=col)  # ty: ignore[unresolved-attribute]
+        dot = base.mark_point(filled=True, size=70).encode(x="difference:Q", color=col)  # ty: ignore[missing-attribute]
         zero = (
-            alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas())  # ty: ignore[missing-attribute]
             .mark_rule(color="black")
             .encode(x="x:Q")
         )
@@ -114,7 +114,7 @@ def figure_leak() -> None:
         .filter(pl.col("band").is_in(["day1", "days2_3", "days4_10"]))
         .to_pandas()
     )
-    alt.Chart(s).mark_bar().encode(  # ty: ignore[unresolved-attribute]
+    alt.Chart(s).mark_bar().encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "band:N",
             sort=["day1", "days2_3", "days4_10"],

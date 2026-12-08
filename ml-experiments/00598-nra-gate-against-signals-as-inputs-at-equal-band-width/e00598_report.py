@@ -10,7 +10,7 @@ import argparse
 import contextlib
 import io
 
-import e00598_score as score  # ty: ignore[unresolved-import]
+import e00598_score as score  # ty: ignore[import-not-found]
 import polars as pl
 
 pl.Config.set_tbl_rows(120)

@@ -15,7 +15,7 @@ ml-experiments/00087-bg2-best-guess-assembled-with-drop-one-ablations \
 
 from typing import Final
 
-import e00381_score as s381  # ty: ignore[unresolved-import]
+import e00381_score as s381  # ty: ignore[import-not-found]
 import polars as pl
 from studies.eval_protocol import metrics
 

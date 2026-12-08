@@ -11,10 +11,10 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00397_prep as base  # ty: ignore[unresolved-import]
-import e00425_fit as fit425  # ty: ignore[unresolved-import]
-import e00452_run as run  # ty: ignore[unresolved-import]
-import e00457_fit as fit457  # ty: ignore[unresolved-import]
+import e00397_prep as base  # ty: ignore[import-not-found]
+import e00425_fit as fit425  # ty: ignore[import-not-found]
+import e00452_run as run  # ty: ignore[import-not-found]
+import e00457_fit as fit457  # ty: ignore[import-not-found]
 import plotting.ocf_theme as ocf
 import polars as pl
 
@@ -42,14 +42,14 @@ def contrasts() -> None:
     )  # fmt: skip
     b = alt.Chart(frame).encode(y=alt.Y("setting:N", sort=list(LABELS.values()), title=None))
     layer = (
-        b.mark_rule(color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+        b.mark_rule(color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "low_bonferroni:Q", title="CRPS difference (points of capacity; negative is better)"
             ),
             x2="high_bonferroni:Q",
         )
-        + b.mark_point(color=ocf.DATA_BLUE, filled=True, size=60).encode(x="difference:Q")  # ty: ignore[unresolved-attribute]
-        + alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(strokeDash=[4, 3]).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        + b.mark_point(color=ocf.DATA_BLUE, filled=True, size=60).encode(x="difference:Q")  # ty: ignore[missing-attribute]
+        + alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(strokeDash=[4, 3]).encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     faceted = layer.properties(width=260).facet(
         column=alt.Column("group:N", title=None), row=alt.Row("row_set:N", title=None), data=frame
@@ -92,24 +92,24 @@ def examples(
         return (
             alt.Chart(part)
             .mark_area(opacity=opacity, color=ocf.DATA_BLUE)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("valid_time:T", title=None),
                 y=alt.Y(f"{lo}:Q", title="Demand (fraction of capacity)"),
                 y2=f"{hi}:Q",
             )
         )
 
-    median = alt.Chart(part).mark_line(color=ocf.DATA_BLUE).encode(x="valid_time:T", y="q50:Q")  # ty: ignore[unresolved-attribute]
+    median = alt.Chart(part).mark_line(color=ocf.DATA_BLUE).encode(x="valid_time:T", y="q50:Q")  # ty: ignore[missing-attribute]
     arm_a = (
         alt.Chart(part)
         .encode(x="valid_time:T", y="a_q50:Q")
         .mark_line(color="grey", strokeDash=[2, 2])
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     truth = (
         alt.Chart(part)
         .encode(x="valid_time:T", y="actual:Q")
         .mark_line(color="black", strokeDash=[3, 2])
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     (band("q05", "q95", 0.2) + band("q25", "q75", 0.4) + median + arm_a + truth).properties(
         width=480, title=title
     ).save(DOCS / name)

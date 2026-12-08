@@ -12,7 +12,7 @@ import argparse
 import importlib
 import sys
 
-import e00716_score as score  # ty: ignore[unresolved-import]
+import e00716_score as score  # ty: ignore[import-not-found]
 import e00717_guard as guard
 import numpy as np
 import polars as pl

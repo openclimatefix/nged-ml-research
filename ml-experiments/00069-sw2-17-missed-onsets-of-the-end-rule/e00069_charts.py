@@ -78,7 +78,7 @@ def figure_classes() -> alt.TopLevelMixin:
     return (
         alt.Chart(pl.DataFrame(rows))
         .mark_bar()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("class:N", sort=list(CLASSES), title=None, axis=alt.Axis(labelLimit=320)),
             x=alt.X("n:Q", title="Labelled real transfers over 1 day"),
             color=alt.Color(
@@ -127,11 +127,11 @@ def figure_recall(*, data: pl.DataFrame) -> alt.TopLevelMixin:
         ),
     )
     chart = (
-        base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule().encode(  # ty: ignore[missing-attribute]
             x=alt.X("low:Q", title="Share of moved MW found", scale=alt.Scale(domain=[0, 1])),
             x2="high:Q",
         )
-        + base.mark_point(filled=True, size=70).encode(x="point:Q")  # ty: ignore[unresolved-attribute]
+        + base.mark_point(filled=True, size=70).encode(x="point:Q")  # ty: ignore[missing-attribute]
     ).properties(width=WIDTH, height=150)
     return (
         chart.facet(
@@ -192,14 +192,14 @@ def figure_contrasts(*, data: pl.DataFrame) -> alt.TopLevelMixin:
         ),
     )
     rule = (
-        alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#888888").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#888888").encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     return (
         rule
-        + chart.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+        + chart.mark_rule().encode(  # ty: ignore[missing-attribute]
             x=alt.X("low:Q", title="Change in MW-weighted recall"), x2="high:Q"
         )
-        + chart.mark_point(filled=True, size=70).encode(x="point:Q")  # ty: ignore[unresolved-attribute]
+        + chart.mark_point(filled=True, size=70).encode(x="point:Q")  # ty: ignore[missing-attribute]
     ).properties(
         width=WIDTH,
         height=220,
@@ -228,11 +228,11 @@ def figure_tuning() -> alt.TopLevelMixin:
             ).with_columns(kind=pl.lit("Strong alarms")),
         ]
     )
-    target = alt.Chart(pl.DataFrame({"y": [80.0]})).mark_rule(color="#888888").encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+    target = alt.Chart(pl.DataFrame({"y": [80.0]})).mark_rule(color="#888888").encode(y="y:Q")  # ty: ignore[missing-attribute]
     lines = (
         alt.Chart(frame)
         .mark_line()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("threshold:Q", title="Strong threshold T (noise units)"),
             y=alt.Y(
                 "n:Q",

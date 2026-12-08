@@ -64,11 +64,11 @@ def _shape() -> alt.Shape:
 
 def _zero_rule(*, label: str) -> alt.LayerChart:
     frame = pl.DataFrame({"x": [0.0], "label": [label]})
-    rule = alt.Chart(frame).mark_rule(color="#808080", strokeDash=[4, 3]).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    rule = alt.Chart(frame).mark_rule(color="#808080", strokeDash=[4, 3]).encode(x="x:Q")  # ty: ignore[missing-attribute]
     text = (
         alt.Chart(frame)
         .mark_text(align="left", dx=3, dy=-6, baseline="bottom", color="#606060", fontSize=10)
-        .encode(x="x:Q", y=alt.value(0), text="label:N")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q", y=alt.value(0), text="label:N")  # ty: ignore[missing-attribute]
     )
     return rule + text
 
@@ -94,9 +94,9 @@ def headline_chart(*, results: pl.DataFrame) -> None:
     for group in GROUP_SHAPES:
         base = alt.Chart(data.filter(pl.col("group") == group))
         shade = (
-            alt.Chart(band).mark_rect(color="#808080", opacity=0.15).encode(x="low:Q", x2="high:Q")  # ty: ignore[unresolved-attribute]
+            alt.Chart(band).mark_rect(color="#808080", opacity=0.15).encode(x="low:Q", x2="high:Q")  # ty: ignore[missing-attribute]
         )
-        dots = base.mark_point(filled=True, size=55, shape=GROUP_SHAPES[group]).encode(  # ty: ignore[unresolved-attribute]
+        dots = base.mark_point(filled=True, size=55, shape=GROUP_SHAPES[group]).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "all:Q",
                 title="CRPS minus control's (points of effective capacity; negative is better)",
@@ -151,7 +151,7 @@ def holiday_chart(*, results: pl.DataFrame) -> None:
         dots = (
             alt.Chart(long.filter(pl.col("slice") == slice_name))
             .mark_point(filled=True, size=55)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X(
                     "difference:Q",
                     title="CRPS minus control's (points of effective capacity; negative is better)",
@@ -194,7 +194,7 @@ def versus_chart(*, results: pl.DataFrame) -> None:
     dots = (
         alt.Chart(data)
         .mark_point(filled=True, size=55)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "difference:Q",
                 title="CRPS minus E1_es2's (points of effective capacity; negative is better)",

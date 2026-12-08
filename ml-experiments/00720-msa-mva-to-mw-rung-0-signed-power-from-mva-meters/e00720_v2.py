@@ -477,8 +477,8 @@ def m2_counts(
     The weekly counts follow `e00694_run.inject_task` exactly, so they can be compared with the stored
     `inject.pkl`. This calls `grid_track` directly and never one of the pool-based stage functions.
     """
-    import e00694_trackers as t694  # ty: ignore[unresolved-import]
-    from e00694_common import f1_counts as f1_counts_694  # ty: ignore[unresolved-import]
+    import e00694_trackers as t694  # ty: ignore[import-not-found]
+    from e00694_common import f1_counts as f1_counts_694  # ty: ignore[import-not-found]
 
     flag = t694.grid_track(y=yy, lvl=lvl).p_any_smooth > 0.5
     wf = flag[offset : offset + len(units)]
@@ -532,9 +532,9 @@ def run_v2(
     """
     import pickle
 
-    import e00694_common as c694  # ty: ignore[unresolved-import]
-    import e00694_run as r694  # ty: ignore[unresolved-import]
-    import e00694_trackers as t694  # ty: ignore[unresolved-import]
+    import e00694_common as c694  # ty: ignore[import-not-found]
+    import e00694_run as r694  # ty: ignore[import-not-found]
+    import e00694_trackers as t694  # ty: ignore[import-not-found]
     import e00720_guard as guard
     import polars as pl
 
@@ -708,7 +708,7 @@ def added_back_end_index() -> int:
     import json
     from datetime import UTC, datetime
 
-    import e00694_common as c694  # ty: ignore[unresolved-import]
+    import e00694_common as c694  # ty: ignore[import-not-found]
     import e00720_guard as guard
 
     path = guard.private_path(name="era_dates.json")
@@ -727,8 +727,8 @@ def k1_series() -> dict[str, Any]:  # pragma: no cover - needs the stored panel
     The record is placed on D8's half-hour grid exactly as `e00694_run.k1_task` does; the half-hours
     where the record has a gap hold no injection and are not scored.
     """
-    import e00694_common as c694  # ty: ignore[unresolved-import]
-    import e00694_run as r694  # ty: ignore[unresolved-import]
+    import e00694_common as c694  # ty: ignore[import-not-found]
+    import e00694_run as r694  # ty: ignore[import-not-found]
 
     frame = c694.load_record().sort("time")
     idx = (
@@ -771,8 +771,8 @@ def run_k1_v3(
     V3 fits `K = 0` to 3 on each control period, picks `K` by the information criterion, and also
     reports the forced `K = 3` fit. The bar needs every period to pass for both fits.
     """
-    import e00694_common as c694  # ty: ignore[unresolved-import]
-    import e00694_run as r694  # ty: ignore[unresolved-import]
+    import e00694_common as c694  # ty: ignore[import-not-found]
+    import e00694_run as r694  # ty: ignore[import-not-found]
 
     kw = fit_kwargs or {}
     hf = hindsight_fit(
@@ -993,9 +993,9 @@ def selftest_694() -> int:
     from datetime import timedelta
     from pathlib import Path
 
-    import e00694_common as c694  # ty: ignore[unresolved-import]
-    import e00694_run as r694  # ty: ignore[unresolved-import]
-    import e00694_trackers as t694  # ty: ignore[unresolved-import]
+    import e00694_common as c694  # ty: ignore[import-not-found]
+    import e00694_run as r694  # ty: ignore[import-not-found]
+    import e00694_trackers as t694  # ty: ignore[import-not-found]
     import e00720_guard as guard
     import polars as pl
 

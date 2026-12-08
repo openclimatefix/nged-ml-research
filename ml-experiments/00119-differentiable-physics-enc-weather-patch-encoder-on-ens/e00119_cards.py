@@ -130,7 +130,7 @@ def hex_panel(*, info: dict, site: str) -> alt.TopLevelMixin:
     ]
     bound = max(abs(r["weight"]) for r in rows) or 1.0  # ty: ignore[invalid-argument-type]
     return (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_circle(size=330, stroke="#444444", strokeWidth=0.6)
         .encode(
             x=alt.X("x:Q", axis=None),
@@ -168,7 +168,7 @@ def shift_by_lead(*, scored: score.Scored, site_index: int) -> alt.TopLevelMixin
     )
     table = frame.group_by("lead").agg(pl.col("shift").mean()).sort("lead")
     return (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_line(point=True, color=ocf.BRAND_ORANGE, strokeWidth=2)
         .encode(
             x=alt.X("lead:Q", title="Hours after the forecast origin"),
@@ -219,13 +219,13 @@ def example_weeks(*, scored: score.Scored, site_index: int, site: str) -> alt.To
             x=alt.X("valid_time:T", title=None, axis=alt.Axis(format="%a", tickCount=7))
         )
         bands = alt.layer(
-            base.mark_area(opacity=0.2, color=ocf.DATA_BLUE).encode(y="q10:Q", y2="q90:Q"),  # ty: ignore[unresolved-attribute]
-            base.mark_area(opacity=0.2, color=ocf.BRAND_ORANGE).encode(  # ty: ignore[unresolved-attribute]
+            base.mark_area(opacity=0.2, color=ocf.DATA_BLUE).encode(y="q10:Q", y2="q90:Q"),  # ty: ignore[missing-attribute]
+            base.mark_area(opacity=0.2, color=ocf.BRAND_ORANGE).encode(  # ty: ignore[missing-attribute]
                 y="enc_q10:Q", y2="enc_q90:Q"
             ),
-            base.mark_line(color=ocf.DATA_BLUE, strokeWidth=1.2).encode(y="q50:Q"),  # ty: ignore[unresolved-attribute]
-            base.mark_line(color=ocf.BRAND_ORANGE, strokeWidth=1.2).encode(y="enc_q50:Q"),  # ty: ignore[unresolved-attribute]
-            base.mark_line(color="#222222", strokeWidth=0.9, strokeDash=[2, 1]).encode(  # ty: ignore[unresolved-attribute]
+            base.mark_line(color=ocf.DATA_BLUE, strokeWidth=1.2).encode(y="q50:Q"),  # ty: ignore[missing-attribute]
+            base.mark_line(color=ocf.BRAND_ORANGE, strokeWidth=1.2).encode(y="enc_q50:Q"),  # ty: ignore[missing-attribute]
+            base.mark_line(color="#222222", strokeWidth=0.9, strokeDash=[2, 1]).encode(  # ty: ignore[missing-attribute]
                 y=alt.Y("actual:Q", title="Points of capacity")
             ),
         ).properties(
@@ -338,7 +338,7 @@ def patch_fields(*, site: str = "D10") -> alt.TopLevelMixin:
             range=colours[: len(domain)] if len(colours) == 3 else [colours[0], colours[2]],
         )
         panels.append(
-            alt.Chart(part)  # ty: ignore[unresolved-attribute]
+            alt.Chart(part)  # ty: ignore[missing-attribute]
             .mark_circle(size=230, stroke="#444444", strokeWidth=0.5)
             .encode(
                 x=alt.X("x:Q", axis=None),
@@ -395,7 +395,7 @@ def hard_day_calendar() -> alt.TopLevelMixin:
         "Largest GAM-K errors 5% (any site)",
     ]
     return (
-        alt.Chart(pl.DataFrame(rows).with_columns(pl.col("date").str.to_date()))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows).with_columns(pl.col("date").str.to_date()))  # ty: ignore[missing-attribute]
         .mark_tick(thickness=2, size=22)
         .encode(
             x=alt.X("date:T", title="Run date, 1 July 2024 to 30 June 2026"),

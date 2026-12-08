@@ -88,18 +88,18 @@ def figure_per_origin(*, wide: pl.DataFrame) -> alt.TopLevelMixin:
             y=alt.Y("origin:N", title="Refit date", sort=None)
         )
         rule = (
-            alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
             .mark_rule(color="black", strokeDash=[4, 3])
             .encode(x="x:Q")
         )
-        bars = base.mark_rule(color=ocf.BRAND_ORANGE).encode(  # ty: ignore[unresolved-attribute]
+        bars = base.mark_rule(color=ocf.BRAND_ORANGE).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "lower:Q",
                 title="Quantile score difference (points of capacity; below 0 is better)",
             ),
             x2="upper:Q",
         )
-        dots = base.mark_point(color=ocf.BRAND_ORANGE, filled=True, size=45).encode(x="estimate:Q")  # ty: ignore[unresolved-attribute]
+        dots = base.mark_point(color=ocf.BRAND_ORANGE, filled=True, size=45).encode(x="estimate:Q")  # ty: ignore[missing-attribute]
         panels.append(
             (rule + bars + dots).properties(
                 width=WIDTH - 120,
@@ -135,7 +135,7 @@ def figure_absolute(*, wide: pl.DataFrame) -> alt.TopLevelMixin:
         ]
     )
     return (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=70)
         .encode(
             y=alt.Y("site:N", title=None, sort=list(SITE_LABELS)),
@@ -197,17 +197,17 @@ def figure_per_site(*, wide: pl.DataFrame) -> alt.TopLevelMixin:
         yOffset="contrast:N",
     )
     rule = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="black", strokeDash=[4, 3])
         .encode(x="x:Q")
     )
-    bars = base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "lower:Q", title="Quantile score difference (points of capacity; below 0 is better)"
         ),
         x2="upper:Q",
     )
-    dots = base.mark_point(filled=True, size=50).encode(x="estimate:Q")  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=50).encode(x="estimate:Q")  # ty: ignore[missing-attribute]
     return (rule + bars + dots).properties(
         width=WIDTH - 80,
         height=260,
@@ -240,12 +240,12 @@ def figure_tails(*, scored: pl.DataFrame) -> alt.TopLevelMixin:
             )
     data = pl.DataFrame(rows)
     nominal = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_tick(color="black", thickness=2, size=30)
         .encode(y=alt.Y("level:N", title=None, sort=list(score.TAIL_LEVELS)), x="nominal:Q")
     )
     dots = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=70)
         .encode(
             y=alt.Y("level:N", title=None, sort=list(score.TAIL_LEVELS)),

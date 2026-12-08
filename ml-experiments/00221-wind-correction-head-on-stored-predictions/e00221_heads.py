@@ -20,10 +20,10 @@ from typing import Final
 import e00221_common as common
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from e00221_common import KEY_COLUMNS, LEVEL_COLUMNS
 from e00221_inputs import MEAN_ONLY_PREFIX, N_SECTORS, OUT_PATH
-from torch import nn  # ty: ignore[unresolved-import]
+from torch import nn  # ty: ignore[import-not-found]
 
 ARMS_DIR: Final = common.WORK_DIR / "arms"
 SCORED_MONTHS: Final[tuple[str, ...]] = (

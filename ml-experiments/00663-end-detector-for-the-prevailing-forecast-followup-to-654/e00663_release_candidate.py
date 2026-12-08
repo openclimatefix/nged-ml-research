@@ -13,10 +13,10 @@ Usage: python e00663_release_candidate.py [--arms E0 E0d J2d] [--window]
 import argparse
 from datetime import timedelta
 
-import e00578_common as k578  # ty: ignore[unresolved-import]
-import e00647_common as c647  # ty: ignore[unresolved-import]
-import e00650_common as c650  # ty: ignore[unresolved-import]
-import e00650_fit as f650  # ty: ignore[unresolved-import]
+import e00578_common as k578  # ty: ignore[import-not-found]
+import e00647_common as c647  # ty: ignore[import-not-found]
+import e00650_common as c650  # ty: ignore[import-not-found]
+import e00650_fit as f650  # ty: ignore[import-not-found]
 import e00663_common as c663
 import e00663_score as sc
 import numpy as np

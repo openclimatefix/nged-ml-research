@@ -31,7 +31,7 @@ import resource
 from pathlib import Path
 from typing import Any, Final
 
-import e00761_core as core  # ty: ignore[unresolved-import]
+import e00761_core as core  # ty: ignore[import-not-found]
 import e00770_common as mine
 import e00770_level as level
 import numpy as np
@@ -49,7 +49,7 @@ class ScoringError(RuntimeError):
 
 def read_window(*, path: Path) -> pl.DataFrame:
     """Return a forecast file cut to the scored window, sorted by the keys, with 13 quantiles."""
-    import e00740_score as k740score  # ty: ignore[unresolved-import]
+    import e00740_score as k740score  # ty: ignore[import-not-found]
 
     frame = k740score.scored_window(frame=pl.read_parquet(path))
     return frame.select(*KEYS, *mine.DELIVERY_COLUMNS).sort(KEYS)
@@ -222,7 +222,7 @@ def score_fold(
     *, month: str, arms: tuple[str, ...], arm_seeds: tuple[int, ...], truth: pl.DataFrame
 ) -> tuple[pl.DataFrame, pl.DataFrame, pl.DataFrame, pl.DataFrame, pl.DataFrame, dict[str, Any]]:  # fmt: skip
     """Score one fold; return losses, jackknife sums, seam rows, dropped keys, dropped truth, counts."""
-    import e00753_score as s753  # ty: ignore[unresolved-import]
+    import e00753_score as s753  # ty: ignore[import-not-found]
 
     keys_all, raw, baselines, observed_all, dropped, present, absent = load_fold(
         month=month, arms=arms, arm_seeds=arm_seeds, truth=truth

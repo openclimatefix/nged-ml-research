@@ -18,7 +18,7 @@ from pathlib import Path
 os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 
 import altair as alt
-import e00588_clean_panels as cp  # ty: ignore[unresolved-import]
+import e00588_clean_panels as cp  # ty: ignore[import-not-found]
 import e00615_common as common
 import e00615_score as sc
 import numpy as np
@@ -213,7 +213,7 @@ def gap_start(*, ref: pl.DataFrame) -> date:
         _, _, miss, _ = stretch_missing(ref=ref, start=d)
         if len(miss) > best_n:
             best, best_n = d, len(miss)
-    return best  # ty: ignore[invalid-return-type]
+    return best  # ty: ignore[invalid-explicit-return]
 
 
 def summary_figures(*, outdir: Path) -> None:
@@ -267,13 +267,13 @@ def summary_figures(*, outdir: Path) -> None:
         )
         chart = (
             (
-                base.mark_bar(aria=False).encode(  # ty: ignore[unresolved-attribute]
+                base.mark_bar(aria=False).encode(  # ty: ignore[missing-attribute]
                     color=colour,
                     y=alt.Y(
                         "score:Q", title="Quantile score (points of capacity; smaller is better)"
                     ),
                 )
-                + base.mark_errorbar(color="black", ticks=True).encode(  # ty: ignore[unresolved-attribute]
+                + base.mark_errorbar(color="black", ticks=True).encode(  # ty: ignore[missing-attribute]
                     y=alt.Y("lo:Q", title=""), y2="hi:Q"
                 )
             )
@@ -310,7 +310,7 @@ def summary_figures(*, outdir: Path) -> None:
             color=colour_main,
         )
         chart = (
-            base.mark_bar(aria=False)  # ty: ignore[unresolved-attribute]
+            base.mark_bar(aria=False)  # ty: ignore[missing-attribute]
             .encode(y=alt.Y("qs:Q", title="Quantile score (points of capacity; smaller is better)"))
             .properties(
                 width=560,
@@ -328,7 +328,7 @@ def summary_figures(*, outdir: Path) -> None:
         # Score by hour of day.
         h = sc.table(frame=main_frame, by=["hour"]).select("candidate", "hour", "qs")
         chart = (
-            alt.Chart(h)  # ty: ignore[unresolved-attribute]
+            alt.Chart(h)  # ty: ignore[missing-attribute]
             .mark_line(aria=False, point=True)
             .encode(
                 x=alt.X(
@@ -365,7 +365,7 @@ def summary_figures(*, outdir: Path) -> None:
             ~pl.col("candidate").str.contains("stored_tuesdays")
         )
         cov = (
-            alt.Chart(o)  # ty: ignore[unresolved-attribute]
+            alt.Chart(o)  # ty: ignore[missing-attribute]
             .mark_point(size=110, filled=True, aria=False)
             .encode(
                 x=alt.X(
@@ -378,7 +378,7 @@ def summary_figures(*, outdir: Path) -> None:
             )
         )
         rule = (
-            alt.Chart(pl.DataFrame({"t": [0.9]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"t": [0.9]}))  # ty: ignore[missing-attribute]
             .mark_rule(color="#444444", strokeDash=[4, 3], aria=False)
             .encode(x="t:Q")
         )
@@ -415,7 +415,7 @@ def summary_figures(*, outdir: Path) -> None:
             ]
         )
         tails = (
-            alt.Chart(long)  # ty: ignore[unresolved-attribute]
+            alt.Chart(long)  # ty: ignore[missing-attribute]
             .mark_point(size=110, filled=True, aria=False)
             .encode(
                 x=alt.X("value:Q", title="Share of observations"),
@@ -429,7 +429,7 @@ def summary_figures(*, outdir: Path) -> None:
             )
         )
         rule = (
-            alt.Chart(pl.DataFrame({"t": [0.01]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"t": [0.01]}))  # ty: ignore[missing-attribute]
             .mark_rule(color="#444444", strokeDash=[4, 3], aria=False)
             .encode(x="t:Q")
         )

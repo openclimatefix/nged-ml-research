@@ -689,9 +689,9 @@ def render(*, report: dict) -> str:
             f"q05 to q95 coverage {d['C2_cover90']['point']:+.3f}"
         )
     p0 = report["phase0"]
-    for month, c in p0["curves"].items():  # ty: ignore[unresolved-attribute]
+    for month, c in p0["curves"].items():  # ty: ignore[missing-attribute]
         lines.append(f"curve error {month}: worst {c.get('worst')}, ok {c.get('error_ok')}")
-    for name, a in p0["age_head"].items():  # ty: ignore[unresolved-attribute]
+    for name, a in p0["age_head"].items():  # ty: ignore[missing-attribute]
         lines.append(
             f"age head {name}: AH1 {a.get('s1_mae_days')} days, AH2 {a.get('s2_auc')}, "
             f"AH3 {a.get('s3_false_alarm')}, passed {a.get('passed')}"

@@ -19,10 +19,10 @@ from pathlib import Path
 from typing import Final
 from zoneinfo import ZoneInfo
 
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00418_prep as prep418  # ty: ignore[unresolved-import]
-import e00422_prep as prep422  # ty: ignore[unresolved-import]
-import e00428_data as data  # ty: ignore[unresolved-import]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00418_prep as prep418  # ty: ignore[import-not-found]
+import e00422_prep as prep422  # ty: ignore[import-not-found]
+import e00428_data as data  # ty: ignore[import-not-found]
 import numpy as np
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
@@ -242,7 +242,7 @@ def install(world: str) -> Path | None:
             tmp.rename(out)
         return clean
 
-    injected_arrays.injected = True  # ty: ignore[unresolved-attribute]
+    injected_arrays.injected = True  # ty: ignore[missing-attribute]
     prep422.cleaned_arrays = injected_arrays
     return out
 

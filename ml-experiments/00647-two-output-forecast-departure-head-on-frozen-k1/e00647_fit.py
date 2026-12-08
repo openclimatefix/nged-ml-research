@@ -71,7 +71,7 @@ def load(*, month: str) -> dict:
             z = dict(np.load(data_dir() / "head_data" / f"{kind}_{month}.npz"))
             names = None
             if names is None:
-                import e00647_data as dat  # ty: ignore[unresolved-import]
+                import e00647_data as dat  # ty: ignore[import-not-found]
 
                 names = list(dat.FEATURE_NAMES)
             miss = names.index("gap_day_missing")
@@ -116,7 +116,7 @@ def sample(
             day = d[kind]["oi"] // 48
             ok &= (day % mask_day[0] == mask_day[1]) if mask_day[1] >= 0 else ok
         if day_range is not None:  # origin day of the month in [lo, hi)
-            import e00647_data as dat  # ty: ignore[unresolved-import]
+            import e00647_data as dat  # ty: ignore[import-not-found]
 
             dom = (d[kind]["oi"] - dat.month_start_idx(month=month)) // 48
             ok &= (dom >= day_range[0]) & (dom < day_range[1])
@@ -178,7 +178,7 @@ def row_inputs(*, q: np.ndarray, lead: np.ndarray) -> np.ndarray:
 
 
 def batch_inputs(*, x_org, age_org, pool: Pool, ix):  # noqa: ANN001, ANN201
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     o = pool.org[ix]
     rows = row_inputs(q=pool.q[ix], lead=pool.lead[ix])
@@ -215,8 +215,8 @@ def metrics(*, y: np.ndarray, q: np.ndarray) -> dict[str, np.ndarray]:
 
 
 def fit_one(job: tuple[str, str, str, int]) -> str:
-    import e00647_head as h  # ty: ignore[unresolved-import]
-    import torch  # ty: ignore[unresolved-import]
+    import e00647_head as h  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[import-not-found]
 
     torch.set_num_threads(1)
     arm_name, month, variant, seed = job
@@ -245,7 +245,7 @@ def fit_one(job: tuple[str, str, str, int]) -> str:
         earlier = [m for m in MONTHS if m < month]
         assert earlier, "no earlier month to train on"
         tr, va = [], []
-        import e00647_data as dat  # ty: ignore[unresolved-import]
+        import e00647_data as dat  # ty: ignore[import-not-found]
 
         for m in earlier:
             d = load(month=m)

@@ -27,13 +27,13 @@ from datetime import datetime, timedelta
 from functools import lru_cache
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00087_regimes as regimes  # ty: ignore[unresolved-import]
-import e00397_prep as base  # ty: ignore[unresolved-import]
-import e00405_prep as prep405  # ty: ignore[unresolved-import]
-import e00412_inputs as i412  # ty: ignore[unresolved-import]
-import e00417_gates as g417  # ty: ignore[unresolved-import]
-import e00417_inputs as i417  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00087_regimes as regimes  # ty: ignore[import-not-found]
+import e00397_prep as base  # ty: ignore[import-not-found]
+import e00405_prep as prep405  # ty: ignore[import-not-found]
+import e00412_inputs as i412  # ty: ignore[import-not-found]
+import e00417_gates as g417  # ty: ignore[import-not-found]
+import e00417_inputs as i417  # ty: ignore[import-not-found]
 import numpy as np
 
 COL_U: Final[int] = 0

@@ -13,7 +13,7 @@ Usage: python e00647_r0.py
 
 import itertools
 
-import e00647_common as c647  # ty: ignore[unresolved-import]
+import e00647_common as c647  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

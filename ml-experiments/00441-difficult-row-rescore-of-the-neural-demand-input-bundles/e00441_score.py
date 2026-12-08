@@ -24,13 +24,13 @@ import json
 from pathlib import Path
 from typing import Final, cast
 
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00381_score as s381  # ty: ignore[unresolved-import]
-import e00425_prep as prep425  # ty: ignore[unresolved-import]
-import e00425_score as sc  # ty: ignore[unresolved-import]
-import e00437_fit as fit  # ty: ignore[unresolved-import]
-import e00437_score as s437  # ty: ignore[unresolved-import]
-import e00441_masks as masks_module  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00381_score as s381  # ty: ignore[import-not-found]
+import e00425_prep as prep425  # ty: ignore[import-not-found]
+import e00425_score as sc  # ty: ignore[import-not-found]
+import e00437_fit as fit  # ty: ignore[import-not-found]
+import e00437_score as s437  # ty: ignore[import-not-found]
+import e00441_masks as masks_module  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

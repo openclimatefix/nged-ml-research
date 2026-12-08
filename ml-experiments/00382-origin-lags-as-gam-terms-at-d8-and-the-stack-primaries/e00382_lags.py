@@ -18,8 +18,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
-import e00377s2_common as common  # ty: ignore[unresolved-import]
-import e00377s3_stack as stack  # ty: ignore[unresolved-import]
+import e00377s2_common as common  # ty: ignore[import-not-found]
+import e00377s3_stack as stack  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from scipy.interpolate import BSpline

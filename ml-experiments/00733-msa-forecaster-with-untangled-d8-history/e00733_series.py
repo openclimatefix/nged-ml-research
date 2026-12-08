@@ -294,7 +294,7 @@ def event_windows(
 
 def d8_events(*, d8: int) -> pl.DataFrame:
     """Return D8's logged load-shift events (padded, hand-filtered) as `start` and `end` rows."""
-    import e00377_adapter as adapter  # ty: ignore[unresolved-import]
+    import e00377_adapter as adapter  # ty: ignore[import-not-found]
     from studies.dp_features import default_input_paths, load_or_build_feature_cache
     from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
@@ -374,17 +374,17 @@ def forecast_chart(
     lines = (
         alt.Chart(data)
         .mark_line(aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=x,
             y=alt.Y("q50:Q", title="Reading (share of capacity)", scale=alt.Scale(zero=False)),
             color=colour,
         )
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     band = (
         alt.Chart(data.filter(pl.col("series") == band_of))
         .mark_area(opacity=0.2, color=figs.figures729.BLUE)
-        .encode(x=x, y="q10:Q", y2="q90:Q")  # ty: ignore[unresolved-attribute]
-    )  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y="q10:Q", y2="q90:Q")  # ty: ignore[missing-attribute]
+    )  # ty: ignore[missing-attribute]
     truth_rows = (
         data.unique(subset=["valid_time"])
         .select("valid_time", q50=pl.col("actual"))
@@ -393,15 +393,15 @@ def forecast_chart(
     truth = (
         alt.Chart(truth_rows)
         .mark_line(aria=False, strokeWidth=1.5)
-        .encode(x=x, y="q50:Q", color=colour)  # ty: ignore[unresolved-attribute]
-    )  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y="q50:Q", color=colour)  # ty: ignore[missing-attribute]
+    )  # ty: ignore[missing-attribute]
     layers = [band, lines, truth]
     if marks is not None:
         rules = (
             alt.Chart(pl.DataFrame({"t": list(marks)}))
             .mark_rule(color="#555555", strokeDash=[3, 3])
-            .encode(x="t:T")  # ty: ignore[unresolved-attribute]
-        )  # ty: ignore[unresolved-attribute]
+            .encode(x="t:T")  # ty: ignore[missing-attribute]
+        )  # ty: ignore[missing-attribute]
         layers.append(rules)
     return alt.layer(*layers).properties(
         width=figs.WIDTH_PX, height=130, title=alt.TitleParams(title, anchor="start")

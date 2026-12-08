@@ -12,18 +12,18 @@ import argparse
 import json
 import time
 
-import e00428_data as data  # ty: ignore[unresolved-import]
-import e00448_run as r448  # ty: ignore[unresolved-import]
-import e00510_common as c  # ty: ignore[unresolved-import]
-import e00554_model as m  # ty: ignore[unresolved-import]
-import e00621_common as k  # ty: ignore[unresolved-import]
-import e00621_fit as f621  # ty: ignore[unresolved-import]
+import e00428_data as data  # ty: ignore[import-not-found]
+import e00448_run as r448  # ty: ignore[import-not-found]
+import e00510_common as c  # ty: ignore[import-not-found]
+import e00554_model as m  # ty: ignore[import-not-found]
+import e00621_common as k  # ty: ignore[import-not-found]
+import e00621_fit as f621  # ty: ignore[import-not-found]
 import e00635_common as k5
 import e00635_model as mm
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
-import e00397_models as base  # ty: ignore[unresolved-import]  # isort: skip
+import e00397_models as base  # ty: ignore[import-not-found]  # isort: skip
 
 CRPS_ROWS = 40_000
 CRPS_DRAWS = 64

@@ -24,12 +24,12 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Final
 
-import e00377_common as common  # ty: ignore[unresolved-import]
-import e00377_design as design  # ty: ignore[unresolved-import]
-import e00377_run as run377  # ty: ignore[unresolved-import]
+import e00377_common as common  # ty: ignore[import-not-found]
+import e00377_design as design  # ty: ignore[import-not-found]
+import e00377_run as run377  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.dp_features import FeatureCache
 from studies.dp_gam import design_matrix, pinned_solar_points
 

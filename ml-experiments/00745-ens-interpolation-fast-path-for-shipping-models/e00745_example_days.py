@@ -51,7 +51,7 @@ os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 
 import e00666_common as common
 import e00666_wind_fit as wind_fit
-import e00743_common as e743  # ty: ignore[unresolved-import]
+import e00743_common as e743  # ty: ignore[import-not-found]
 import e00745_common as paths
 import e00745_kinks as kinks
 import numpy as np

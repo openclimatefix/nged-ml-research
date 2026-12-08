@@ -9,7 +9,7 @@ arms that share a seed set: `M0s0` for one seed, `M0s01` for two.
 
 import json
 
-import e00521_stats as s  # ty: ignore[unresolved-import]
+import e00521_stats as s  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

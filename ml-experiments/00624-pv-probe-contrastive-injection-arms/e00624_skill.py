@@ -9,11 +9,11 @@ Usage: python e00624_skill.py --cutoff 2026-06
 import argparse
 import json
 
-import e00554_model as m  # ty: ignore[unresolved-import]
-import e00623_skill as s623  # ty: ignore[unresolved-import]
+import e00554_model as m  # ty: ignore[import-not-found]
+import e00623_skill as s623  # ty: ignore[import-not-found]
 import e00624_common as k
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 N_ROWS = 600_000
 

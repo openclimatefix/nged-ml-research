@@ -267,7 +267,7 @@ def reading_r11(
     Returns:
         The tables.
     """
-    import e00578_common as k578  # ty: ignore[unresolved-import]
+    import e00578_common as k578  # ty: ignore[import-not-found]
 
     sites = k578.sites()
     capacity = float(sites.filter(sites["label"] == "D8")["capacity_mw"][0])

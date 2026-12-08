@@ -105,7 +105,7 @@ def _title(*, text: str, lines: list[str]) -> alt.TitleParams:
 
 
 def _zero_rule() -> alt.Chart:
-    return alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#999999").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    return alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#999999").encode(x="x:Q")  # ty: ignore[missing-attribute]
 
 
 def _colour() -> alt.Color:
@@ -146,10 +146,10 @@ def _panel(*, data: pl.DataFrame, group: str, x_title: str) -> alt.LayerChart | 
     base = alt.Chart(part).encode(
         y=alt.Y("label:N", sort=part["label"].to_list(), title=None, axis=alt.Axis(labelLimit=260))
     )
-    points = base.mark_point(filled=True, size=70).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=70).encode(  # ty: ignore[missing-attribute]
         x=alt.X("value:Q", title=x_title, scale=alt.Scale(zero=False)), color=_colour()
     )
-    bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q", color=_colour())  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q", color=_colour())  # ty: ignore[missing-attribute]
     return alt.layer(bars, points).properties(
         width=PLOT_WIDTH,
         height=22 * part.height + 30,
@@ -204,17 +204,17 @@ def figure_decisive() -> alt.TopLevelMixin:
     )
     thresholds = pl.DataFrame({"x": [-1.0, -0.5, -1.0], "label": list(labels.values())})
     base = alt.Chart(data).encode(y=alt.Y("label:N", sort=list(labels.values()), title=None))
-    points = base.mark_point(filled=True, size=90, color=ocf.BRAND_ORANGE).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=90, color=ocf.BRAND_ORANGE).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "difference:Q",
             title="Best guess minus production (points of capacity; more negative is better)",
         )
     )
-    bars = base.mark_rule(color=ocf.BRAND_ORANGE).encode(x="lower:Q", x2="upper:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(color=ocf.BRAND_ORANGE).encode(x="lower:Q", x2="upper:Q")  # ty: ignore[missing-attribute]
     ticks = (
         alt.Chart(thresholds)
         .mark_tick(color="#444444", thickness=2, size=30)
-        .encode(x="x:Q", y=alt.Y("label:N", sort=list(labels.values())))  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q", y=alt.Y("label:N", sort=list(labels.values())))  # ty: ignore[missing-attribute]
     )
     return alt.layer(_zero_rule(), ticks, bars, points).properties(
         width=PLOT_WIDTH,
@@ -293,7 +293,7 @@ def figure_bands(*, groups: tuple[str, ...] = ("Primary", "solar", "wind")) -> a
             ]
         )
         base = alt.Chart(rows).encode(x=alt.X("scope:N", sort=bands, title="Lead"), color=_colour())
-        lines = base.mark_line(point=True).encode(  # ty: ignore[unresolved-attribute]
+        lines = base.mark_line(point=True).encode(  # ty: ignore[missing-attribute]
             y=alt.Y(
                 "qs:Q", title="Quantile score (points of capacity)", scale=alt.Scale(zero=False)
             )
@@ -345,13 +345,13 @@ def figure_notable() -> alt.TopLevelMixin:
     base = alt.Chart(data).encode(
         y=alt.Y("label:N", sort=list(labels.values()), title=None, axis=alt.Axis(labelLimit=420))
     )
-    points = base.mark_point(filled=True, size=70, color=ocf.DATA_GREEN).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=70, color=ocf.DATA_GREEN).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "difference:Q",
             title="Difference in quantile score (points of capacity; negative is better)",
         )
     )
-    bars = base.mark_rule(color=ocf.DATA_GREEN).encode(x="lower:Q", x2="upper:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(color=ocf.DATA_GREEN).encode(x="lower:Q", x2="upper:Q")  # ty: ignore[missing-attribute]
     return alt.layer(_zero_rule(), bars, points).properties(
         width=PLOT_WIDTH,
         height=230,
@@ -389,13 +389,13 @@ def figure_ceiling() -> alt.TopLevelMixin:
     base = alt.Chart(data).encode(
         y=alt.Y("label:N", sort=list(labels.values()), title=None, axis=alt.Axis(labelLimit=420))
     )
-    points = base.mark_point(filled=True, size=70, color=ocf.DATA_PURPLE).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=70, color=ocf.DATA_PURPLE).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "difference:Q",
             title="Difference in quantile score (points of capacity; negative is better)",
         )
     )
-    bars = base.mark_rule(color=ocf.DATA_PURPLE).encode(x="lower:Q", x2="upper:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(color=ocf.DATA_PURPLE).encode(x="lower:Q", x2="upper:Q")  # ty: ignore[missing-attribute]
     return alt.layer(_zero_rule(), bars, points).properties(
         width=PLOT_WIDTH,
         height=180,

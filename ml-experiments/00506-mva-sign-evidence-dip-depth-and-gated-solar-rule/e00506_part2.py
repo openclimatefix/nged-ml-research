@@ -9,7 +9,7 @@ for each of the eight, and the metered generator behind D8 against D8's demand l
         uv run --no-sync python ml-experiments/00506-*/e00506_part2.py
 """
 
-import e00506_data as data  # ty: ignore[unresolved-import]
+import e00506_data as data  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.experiment_store import HOLDOUT_START

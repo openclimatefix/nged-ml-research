@@ -12,8 +12,8 @@ hindsight tracker marks as no unit running. Writes `host.json`. Prints counts on
 import json
 from datetime import UTC, datetime
 
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00510_common as c  # ty: ignore[unresolved-import]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00510_common as c  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from e00695_common import (

@@ -34,7 +34,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Final
 
-import e00735_columns as p1  # ty: ignore[unresolved-import]
+import e00735_columns as p1  # ty: ignore[import-not-found]
 import holidays
 import numpy as np
 import polars as pl

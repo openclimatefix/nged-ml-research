@@ -42,7 +42,7 @@ def figure_1(*, report: dict, out: Path) -> None:
         }
     )
     base = alt.Chart(frame).encode(y=alt.Y("system:N", sort=order, title=None))
-    bars = base.mark_bar(height=18).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_bar(height=18).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "crps:Q",
             title="CRPS (points of capacity; smaller is better)",
@@ -51,11 +51,11 @@ def figure_1(*, report: dict, out: Path) -> None:
         ),
         color=alt.Color("kind:N", scale=KIND_SCALE, title=None, legend=alt.Legend(orient="top")),
     )
-    labels = base.mark_text(align="left", dx=4).encode(  # ty: ignore[unresolved-attribute]
+    labels = base.mark_text(align="left", dx=4).encode(  # ty: ignore[missing-attribute]
         x="crps:Q", text=alt.Text("crps:Q", format=".2f")
     )
     rule = (
-        alt.Chart(pl.DataFrame({"x": [report["mean_crps"]["A0"]]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [report["mean_crps"]["A0"]]}))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 3], color=GREY_2)
         .encode(x="x:Q")
     )
@@ -88,11 +88,11 @@ def _state_figure(
 ) -> alt.Chart:
     """Return a two-panel dot chart of CRPS by system in each engine state."""
     base = alt.Chart(frame).encode(y=alt.Y("system:N", sort=order, title=None))
-    dots = base.mark_circle(size=120).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_circle(size=120).encode(  # ty: ignore[missing-attribute]
         x=alt.X("crps:Q", title="CRPS (points of capacity; smaller is better)"),
         color=alt.Color("kind:N", scale=KIND_SCALE, title=None, legend=alt.Legend(orient="top")),
     )
-    text = base.mark_text(align="left", dx=9).encode(  # ty: ignore[unresolved-attribute]
+    text = base.mark_text(align="left", dx=9).encode(  # ty: ignore[missing-attribute]
         x="crps:Q", text=alt.Text("crps:Q", format=".1f")
     )
     return (
@@ -157,15 +157,15 @@ def figure_3(*, report: dict, out: Path) -> None:
     frame = pl.DataFrame(rows)
     order = frame["contrast"].to_list()
     base = alt.Chart(frame).encode(y=alt.Y("contrast:N", sort=order, title=None))
-    boot = base.mark_rule(strokeWidth=2.5, color=DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+    boot = base.mark_rule(strokeWidth=2.5, color=DATA_BLUE).encode(  # ty: ignore[missing-attribute]
         x=alt.X("lo:Q", title="CRPS difference (points of capacity; below zero is a gain)"),
         x2="hi:Q",
     )
-    tint = base.mark_rule(strokeWidth=2, color=GREY_2, strokeDash=[5, 3], yOffset=7).encode(  # ty: ignore[unresolved-attribute]
+    tint = base.mark_rule(strokeWidth=2, color=GREY_2, strokeDash=[5, 3], yOffset=7).encode(  # ty: ignore[missing-attribute]
         x="tlo:Q", x2="thi:Q"
     )
-    dot = base.mark_circle(size=90, color=DATA_BLUE).encode(x="estimate:Q")  # ty: ignore[unresolved-attribute]
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="black").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    dot = base.mark_circle(size=90, color=DATA_BLUE).encode(x="estimate:Q")  # ty: ignore[missing-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="black").encode(x="x:Q")  # ty: ignore[missing-attribute]
     chart = (zero + boot + tint + dot).properties(
         width=WIDTH - 200,
         height=170,

@@ -26,9 +26,9 @@ from typing import Final
 
 import polars as pl
 import requests
-from e00694_common import load_panel  # ty: ignore[unresolved-import]
-from e00697_common import DATA_DIR  # ty: ignore[unresolved-import]
-from e00697_signals_download import NESO, get_json  # ty: ignore[unresolved-import]
+from e00694_common import load_panel  # ty: ignore[import-not-found]
+from e00697_common import DATA_DIR  # ty: ignore[import-not-found]
+from e00697_signals_download import NESO, get_json  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 LOOKUPS_DIR: Final[Path] = DATA_DIR / "lookups"

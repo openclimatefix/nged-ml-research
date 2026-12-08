@@ -16,7 +16,7 @@ the backtest year and is printed with its row count first.
 
 import sys
 
-import e00668_slices_primaries as s668  # ty: ignore[unresolved-import]
+import e00668_slices_primaries as s668  # ty: ignore[import-not-found]
 import e00677_export as exp
 import e00677_score as sc
 import numpy as np
@@ -65,8 +65,8 @@ def load(*, span: int, names: list[str]) -> tuple[pl.DataFrame, list[str]]:
         r = r.select(*keep, *cols)
         out = r if out is None else out.join(r, on=keep, how="inner")
         labels.append(name)
-    rows = out.join(site.select("time_series_id", "label", "primary"), on="time_series_id")  # ty: ignore[unresolved-attribute]
-    return rows, site  # ty: ignore[invalid-return-type]
+    rows = out.join(site.select("time_series_id", "label", "primary"), on="time_series_id")  # ty: ignore[missing-attribute]
+    return rows, site  # ty: ignore[invalid-explicit-return]
 
 
 def block_bootstrap(*, day: np.ndarray, values: np.ndarray, seed: int = 0) -> np.ndarray:

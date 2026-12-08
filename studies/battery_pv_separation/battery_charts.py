@@ -116,7 +116,7 @@ def line_panel(
     chart = (
         alt.Chart(long, title=alt.TitleParams(title, anchor="start", fontSize=11, offset=2))
         .mark_line(interpolate=interpolate, aria=False, strokeWidth=1.4)  # ty: ignore[invalid-argument-type]
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "time:T",
                 axis=alt.Axis(
@@ -144,12 +144,12 @@ def line_panel(
         layers.append(
             alt.Chart(pl.DataFrame({"y": [value], "label": [label]}))
             .mark_rule(color=ocf.BLACK_1, strokeWidth=0.7, strokeDash=[4, 3], aria=False)
-            .encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+            .encode(y="y:Q")  # ty: ignore[missing-attribute]
         )
         layers.append(
             alt.Chart(pl.DataFrame({"y": [value], "label": [label]}))
             .mark_text(align="left", dx=3, dy=-5, fontSize=9, color=ocf.BLACK_1, aria=False)
-            .encode(x=alt.value(2), y="y:Q", text="label:N")  # ty: ignore[unresolved-attribute]
+            .encode(x=alt.value(2), y="y:Q", text="label:N")  # ty: ignore[missing-attribute]
         )
     return cast(Layer, alt.layer(*layers))
 
@@ -270,7 +270,7 @@ def rung2_figure(*, number: int) -> alt.VConcatChart:
     rule = (
         alt.Chart(pl.DataFrame({"x": [0.0]}))
         .mark_rule(color=ocf.BLACK_1, strokeWidth=0.8, aria=False)
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     layers = [rule]
     for kind, colour, shape in (
@@ -279,7 +279,7 @@ def rung2_figure(*, number: int) -> alt.VConcatChart:
     ):
         part = alt.Chart(table.filter(pl.col("kind") == kind))
         layers.append(
-            part.mark_rule(strokeWidth=2, color=colour, aria=False).encode(  # ty: ignore[unresolved-attribute]
+            part.mark_rule(strokeWidth=2, color=colour, aria=False).encode(  # ty: ignore[missing-attribute]
                 y=alt.Y("label:N", sort=order, axis=alt.Axis(title=None, labelLimit=330)),
                 x=alt.X(
                     "lower_95:Q",
@@ -290,7 +290,7 @@ def rung2_figure(*, number: int) -> alt.VConcatChart:
             )
         )
         layers.append(
-            part.mark_point(filled=True, size=70, color=colour, shape=shape, aria=False).encode(  # ty: ignore[unresolved-attribute]
+            part.mark_point(filled=True, size=70, color=colour, shape=shape, aria=False).encode(  # ty: ignore[missing-attribute]
                 y=alt.Y("label:N", sort=order), x="mean:Q"
             )
         )
@@ -609,7 +609,7 @@ def _arm_dot_panel(
     offset = alt.YOffset("share_label:N", scale=alt.Scale(domain=share_labels))
     base = alt.Chart(frame)
     layers = [
-        base.mark_rule(strokeWidth=2, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule(strokeWidth=2, aria=False).encode(  # ty: ignore[missing-attribute]
             y=y,
             yOffset=offset,
             x=alt.X(
@@ -620,7 +620,7 @@ def _arm_dot_panel(
             x2="upper_95:Q",
             color=colour,
         ),
-        base.mark_point(filled=True, size=55, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_point(filled=True, size=55, aria=False).encode(  # ty: ignore[missing-attribute]
             y=y, yOffset=offset, x="mean:Q", color=colour, shape=shape
         ),
     ]
@@ -629,7 +629,7 @@ def _arm_dot_panel(
             0,
             alt.Chart(pl.DataFrame({"x": [reference]}))
             .mark_rule(color=ocf.BLACK_1, strokeDash=[4, 3], strokeWidth=0.8, aria=False)
-            .encode(x="x:Q"),  # ty: ignore[unresolved-attribute]
+            .encode(x="x:Q"),  # ty: ignore[missing-attribute]
         )
     return cast(Layer, alt.layer(*layers)).properties(
         width=width,

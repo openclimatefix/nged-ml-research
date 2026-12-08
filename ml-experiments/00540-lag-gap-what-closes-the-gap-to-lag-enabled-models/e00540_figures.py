@@ -84,7 +84,7 @@ def figure_1() -> None:
     """Draw the gap closed by arm and band, with intervals."""
     frame = gap_closed_frame().to_pandas()
     arms = list(ARM_MINUS_A_POOL)
-    base = alt.Chart(frame).encode(  # ty: ignore[unresolved-attribute]
+    base = alt.Chart(frame).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("band:N", sort=list(L1D_GAP), title=None),
         yOffset=alt.YOffset("arm:N", sort=arms),
         color=alt.Color(
@@ -94,13 +94,13 @@ def figure_1() -> None:
             legend=alt.Legend(title=None, orient="top", columns=1, labelLimit=500),
         ),
     )
-    bar = base.mark_rule(strokeWidth=3, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    bar = base.mark_rule(strokeWidth=3, aria=False).encode(  # ty: ignore[missing-attribute]
         x=alt.X("closed_low:Q", title="Share of L-1d's gap to A-pool that the arm closes (%)"),
         x2="closed_high:Q",
     )
-    dot = base.mark_point(filled=True, size=70, aria=False).encode(x="closed:Q")  # ty: ignore[unresolved-attribute]
+    dot = base.mark_point(filled=True, size=70, aria=False).encode(x="closed:Q")  # ty: ignore[missing-attribute]
     rules = (
-        alt.Chart(pl.DataFrame({"x": [0.0, 100.0]}).to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0, 100.0]}).to_pandas())  # ty: ignore[missing-attribute]
         .mark_rule(color="black", strokeDash=[4, 3], aria=False)
         .encode(x="x:Q")
     )
@@ -128,7 +128,7 @@ def figure_2() -> None:
         for group, value in zip(groups, values, strict=True)
     ]
     arms = list(LEAK)
-    alt.Chart(pl.DataFrame(rows).to_pandas()).mark_bar(aria=False).encode(  # ty: ignore[unresolved-attribute]
+    alt.Chart(pl.DataFrame(rows).to_pandas()).mark_bar(aria=False).encode(  # ty: ignore[missing-attribute]
         x=alt.X("group:N", sort=groups, title=None, axis=alt.Axis(labelAngle=0)),
         xOffset=alt.XOffset("arm:N", sort=arms),
         y=alt.Y("leak:Q", title="Leak (points of capacity; smaller is better)"),

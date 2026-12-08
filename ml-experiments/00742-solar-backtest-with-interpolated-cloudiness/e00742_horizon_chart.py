@@ -48,7 +48,7 @@ def horizon_panel(
     band = (
         alt.Chart(forecast)
         .mark_area(opacity=0.45, color=base.BAND_COLOURS[name], clip=True, aria=False)
-        .encode(x=x, y=alt.Y("q05:Q", scale=alt.Scale(domain=[0, 1], clamp=True)), y2="q95:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y=alt.Y("q05:Q", scale=alt.Scale(domain=[0, 1], clamp=True)), y2="q95:Q")  # ty: ignore[missing-attribute]
     )
     shown = ("reference", arm, "observed")
     lines = pl.concat(
@@ -60,7 +60,7 @@ def horizon_panel(
     line = (
         alt.Chart(lines)
         .mark_line(clip=True, aria=False, strokeWidth=1.2)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=x,
             y=y,
             color=alt.Color(

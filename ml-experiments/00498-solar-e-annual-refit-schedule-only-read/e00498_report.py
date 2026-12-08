@@ -11,9 +11,9 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00310_common as c310  # ty: ignore[unresolved-import]
-import e00430_score as s430  # ty: ignore[unresolved-import]
-import e00498_read as rd  # ty: ignore[unresolved-import]
+import e00310_common as c310  # ty: ignore[import-not-found]
+import e00430_score as s430  # ty: ignore[import-not-found]
+import e00498_read as rd  # ty: ignore[import-not-found]
 import numpy as np
 import plotting.ocf_theme as ocf
 import polars as pl
@@ -31,7 +31,7 @@ SEEDS: Final[tuple[int, ...]] = tuple(range(10))
 def rules() -> alt.Chart:
     """Return dashed rules at 0 and at the 1% limit."""
     return (
-        alt.Chart(alt.Data(values=[{"x": 0}, {"x": 1}]))  # ty: ignore[unresolved-attribute]
+        alt.Chart(alt.Data(values=[{"x": 0}, {"x": 1}]))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 3], color="#999999")
         .encode(x="x:Q")
     )
@@ -86,7 +86,7 @@ def main() -> None:
         pl.col("pct").max().alias("hi"),
     )
     dots = (
-        alt.Chart(alt.Data(values=seed_table.to_dicts()))  # ty: ignore[unresolved-attribute]
+        alt.Chart(alt.Data(values=seed_table.to_dicts()))  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=60, color=ocf.DATA_BLUE, opacity=0.8)
         .encode(
             x=alt.X("pct:Q", title="Change in quantile score (%, negative is better)"),
@@ -94,18 +94,18 @@ def main() -> None:
         )
     )
     means = (
-        alt.Chart(alt.Data(values=mean_by_contrast.to_dicts()))  # ty: ignore[unresolved-attribute]
+        alt.Chart(alt.Data(values=mean_by_contrast.to_dicts()))  # ty: ignore[missing-attribute]
         .mark_point(shape="diamond", filled=True, size=160, color=ocf.BRAND_ORANGE)
         .encode(x="mean:Q", y=alt.Y("contrast:N", sort=None))
     )
     interval = (
-        alt.Chart(alt.Data(values=summary.to_dicts()))  # ty: ignore[unresolved-attribute]
+        alt.Chart(alt.Data(values=summary.to_dicts()))  # ty: ignore[missing-attribute]
         .mark_rule(strokeWidth=4, color=ocf.BRAND_ORANGE)
         .encode(x="lo:Q", x2="hi:Q", y=alt.Y("contrast:N", sort=None))
     )
     summary_row = summary.with_columns(contrast=pl.lit("C2: encoder schedule"))
     interval = (
-        alt.Chart(alt.Data(values=summary_row.to_dicts()))  # ty: ignore[unresolved-attribute]
+        alt.Chart(alt.Data(values=summary_row.to_dicts()))  # ty: ignore[missing-attribute]
         .mark_rule(strokeWidth=4, color=ocf.BRAND_ORANGE, opacity=0.5)
         .encode(x="lo:Q", x2="hi:Q", y=alt.Y("contrast:N", sort=None))
     )
@@ -122,7 +122,7 @@ def main() -> None:
         b_ = rows["quarterly"].filter(pl.col("month") == m)["score"].mean()
         month_rows.append({"month": m, "pct": 100.0 * (a_ / b_ - 1.0)})  # ty: ignore[unsupported-operator]
     (
-        alt.Chart(alt.Data(values=month_rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(alt.Data(values=month_rows))  # ty: ignore[missing-attribute]
         .mark_bar(color=ocf.DATA_BLUE)
         .encode(
             x=alt.X("month:N", title="Valid-time month", sort=None),
@@ -150,7 +150,7 @@ def main() -> None:
         )
     pl.DataFrame(hour_rows).write_csv(rd.NEW_DIR / "scores" / "by_hour_ten_seeds.csv")
     (
-        alt.Chart(alt.Data(values=hour_rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(alt.Data(values=hour_rows))  # ty: ignore[missing-attribute]
         .mark_bar(color=ocf.DATA_BLUE)
         .encode(
             x=alt.X("hour:O", title="Hour of day (UTC)"),
@@ -177,24 +177,24 @@ def main() -> None:
         ("example_10_day.svg", list(c310.BAND_ORDER), "Days 1 to 10, Solar E, ten-seed average"),
     ):
         d = data.filter(pl.col("band").is_in(bands)).sort("hours")
-        base = alt.Chart().mark_line().encode(x=alt.X("hours:Q", title="Hours since the run"))  # ty: ignore[unresolved-attribute]
+        base = alt.Chart().mark_line().encode(x=alt.X("hours:Q", title="Hours since the run"))  # ty: ignore[missing-attribute]
         is_annual = alt.datum.schedule == "annual"
         band90 = (
             base.transform_filter(is_annual)
             .mark_area(opacity=0.25, color=ocf.DATA_BLUE)
             .encode(y=alt.Y("q05:Q", title="Output (share of capacity)"), y2="q95:Q")
-        )  # ty: ignore[unresolved-attribute]
-        median = base.transform_filter(is_annual).mark_line(color=ocf.DATA_BLUE).encode(y="q50:Q")  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
+        median = base.transform_filter(is_annual).mark_line(color=ocf.DATA_BLUE).encode(y="q50:Q")  # ty: ignore[missing-attribute]
         quarterly = (
             base.transform_filter(~is_annual)
             .mark_line(color=ocf.DATA_PURPLE, strokeDash=[4, 3])
             .encode(y="q50:Q")
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         actual = (
             base.transform_filter(is_annual)
             .mark_point(size=12, color=ocf.BRAND_ORANGE, filled=True)
             .encode(y="actual:Q")
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         alt.layer(band90, median, quarterly, actual).properties(width=WIDTH, height=150).facet(
             row=alt.Row("season:N", title=None), data=alt.Data(values=d.to_dicts()), title=title
         ).save(str(DOCS / fname))

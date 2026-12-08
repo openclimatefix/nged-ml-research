@@ -300,14 +300,14 @@ def lead_figure(*, records: Sequence[dict[str, Any]]) -> alt.VConcatChart:
         )
         panels.append(
             alt.layer(
-                base.mark_rule(color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+                base.mark_rule(color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
                     y=alt.Y(
                         "mean_absolute_difference_lower_95:Q",
                         title=f"Mean absolute difference ({unit})",
                     ),
                     y2="mean_absolute_difference_upper_95:Q",
                 ),
-                base.mark_point(filled=True, size=60, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+                base.mark_point(filled=True, size=60, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
                     y="mean_absolute_difference:Q"
                 ),
             ).properties(
@@ -354,14 +354,14 @@ def month_figure(*, records: Sequence[dict[str, Any]]) -> alt.VConcatChart:
         )
         panels.append(
             alt.layer(
-                base.mark_line(color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+                base.mark_line(color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
                     y=alt.Y(
                         "mean_absolute_difference:Q", title=f"Mean absolute difference ({unit})"
                     )
                 ),
                 alt.Chart(boundary)
                 .mark_rule(color=ocf.BRAND_ORANGE, strokeDash=[4, 3])
-                .encode(x="label:N"),  # ty: ignore[unresolved-attribute]
+                .encode(x="label:N"),  # ty: ignore[missing-attribute]
             ).properties(
                 width=PLOT_WIDTH_PX,
                 height=110,
@@ -421,11 +421,11 @@ def ratio_figure(*, ratios: pl.DataFrame) -> alt.VConcatChart:
                 ),
             ),
         }
-        line = alt.Chart(data).mark_line().encode(**encoding)  # ty: ignore[unresolved-attribute]
+        line = alt.Chart(data).mark_line().encode(**encoding)  # ty: ignore[missing-attribute]
         points = (
-            alt.Chart(data).mark_point(filled=True, size=70).encode(**encoding)  # ty: ignore[unresolved-attribute]
+            alt.Chart(data).mark_point(filled=True, size=70).encode(**encoding)  # ty: ignore[missing-attribute]
         )
-        rule = alt.Chart(pl.DataFrame({"y": [1.0]})).mark_rule(color=ocf.BLACK_1).encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+        rule = alt.Chart(pl.DataFrame({"y": [1.0]})).mark_rule(color=ocf.BLACK_1).encode(y="y:Q")  # ty: ignore[missing-attribute]
         panels.append(
             alt.layer(rule, line, points).properties(
                 width=PLOT_WIDTH_PX, height=150, title=alt.TitleParams(title, anchor="start")
@@ -555,7 +555,7 @@ def absolute_figure(*, errors: pl.DataFrame) -> alt.VConcatChart:
                 ),
             ),
         )
-        rule = base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+        rule = base.mark_rule().encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "lower:Q",
                 scale=alt.Scale(zero=False),
@@ -565,7 +565,7 @@ def absolute_figure(*, errors: pl.DataFrame) -> alt.VConcatChart:
             x2="upper:Q",
             yOffset="setting:N",
         )
-        dot = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+        dot = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
             x="value:Q", yOffset="setting:N"
         )
         panels.append(
@@ -619,14 +619,14 @@ def signed_error_figure(*, report: str) -> alt.VConcatChart:
             ),
         ),
     )
-    bars = base.mark_bar().encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_bar().encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "value:Q",
             title="Mean signed error (% of capacity; negative is an under-prediction)",
         ),
         yOffset="scope:N",
     )
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=ocf.BLACK_1).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=ocf.BLACK_1).encode(x="x:Q")  # ty: ignore[missing-attribute]
     panel = alt.layer(bars, zero).properties(width=380, height=40 * len(order))
     return figure(
         panels=[panel],
@@ -661,12 +661,12 @@ def step_figure(*, daily: pl.DataFrame) -> alt.VConcatChart:
     shade = (
         alt.Chart(spans)
         .mark_rect(color=ocf.BRAND_ORANGE, opacity=0.18)
-        .encode(x="first:T", x2="last:T")  # ty: ignore[unresolved-attribute]
+        .encode(x="first:T", x2="last:T")  # ty: ignore[missing-attribute]
     )
     line = (
         alt.Chart(daily)
         .mark_line(color=ocf.DATA_BLUE, strokeWidth=1.5)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("day:T", title="UTC day", axis=alt.Axis(format="%Y-%m")),
             y=alt.Y(
                 "ratio:Q",
@@ -675,7 +675,7 @@ def step_figure(*, daily: pl.DataFrame) -> alt.VConcatChart:
             ),
         )
     )
-    one = alt.Chart(pl.DataFrame({"y": [1.0]})).mark_rule(color=ocf.BLACK_1).encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+    one = alt.Chart(pl.DataFrame({"y": [1.0]})).mark_rule(color=ocf.BLACK_1).encode(y="y:Q")  # ty: ignore[missing-attribute]
     panel = alt.layer(shade, one, line).properties(width=PLOT_WIDTH_PX, height=170)
     return figure(
         panels=[panel],
@@ -756,9 +756,9 @@ def by_lead_figure(
         band = (
             alt.Chart(pl.DataFrame({"low": [-margin], "high": [margin]}))
             .mark_rect(color=ocf.GREY_3, opacity=0.5)
-            .encode(y="low:Q", y2="high:Q")  # ty: ignore[unresolved-attribute]
+            .encode(y="low:Q", y2="high:Q")  # ty: ignore[missing-attribute]
         )
-        zero = alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(color=ocf.BLACK_1).encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+        zero = alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(color=ocf.BLACK_1).encode(y="y:Q")  # ty: ignore[missing-attribute]
         encoding = {
             "x": alt.X(
                 "lead:O",
@@ -783,14 +783,14 @@ def by_lead_figure(
         rule = (
             alt.Chart(rows)
             .mark_rule()
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 y=alt.Y("lower_95:Q", title="Points of capacity"), y2="upper_95:Q", **encoding
             )
         )
         dot = (
             alt.Chart(rows)
             .mark_point(filled=True, size=55)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 y="difference:Q", **encoding
             )
         )

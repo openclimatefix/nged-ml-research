@@ -49,10 +49,10 @@ def dot_and_line(
     base = alt.Chart(data)
     yenc = alt.Y(f"{y}:N", sort=order, title=None, axis=alt.Axis(labelLimit=250))
     return (
-        base.mark_rule(color=colour, size=3).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule(color=colour, size=3).encode(  # ty: ignore[missing-attribute]
             x=alt.X(f"{low}:Q", title=title, scale=alt.Scale(domain=domain)), x2=f"{high}:Q", y=yenc
         )
-        + base.mark_point(color=colour, filled=True, size=80).encode(x=f"{x}:Q", y=yenc)  # ty: ignore[unresolved-attribute]
+        + base.mark_point(color=colour, filled=True, size=80).encode(x=f"{x}:Q", y=yenc)  # ty: ignore[missing-attribute]
     )
 
 
@@ -102,11 +102,11 @@ def per_farm() -> None:
     )
     order = ["Median of farms", *common.FARMS]
     rows = ["A3 blend vs A1", "A4 tree vs A1x", "A5 tree vs A1x", "A4 vs its placebo"]
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#888888").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#888888").encode(x="x:Q")  # ty: ignore[missing-attribute]
     threshold = (
         alt.Chart(pl.DataFrame({"x": [-3.0]}))
         .mark_rule(color=ocf.BRAND_ORANGE, strokeDash=[4, 3])
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     panels = []
     for label in rows:
@@ -149,7 +149,7 @@ def sunny() -> None:
     )
     base = alt.Chart(data)
     y = alt.Y("label:N", sort=list(ARM_LABELS.values()), title=None, axis=alt.Axis(labelLimit=250))
-    dots = base.mark_point(color=ocf.DATA_BLUE, filled=True, size=80).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(color=ocf.DATA_BLUE, filled=True, size=80).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "fraction_fitted_median:Q",
             title="Fraction of output fitted (higher is better)",
@@ -160,7 +160,7 @@ def sunny() -> None:
     rule = (
         alt.Chart(pl.DataFrame({"x": [0.973]}))
         .mark_rule(color=ocf.BRAND_ORANGE, strokeDash=[4, 3])
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     chart = (dots + rule).properties(
         width=PLOT_WIDTH,

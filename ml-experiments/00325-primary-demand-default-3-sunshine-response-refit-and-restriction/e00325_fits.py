@@ -21,15 +21,15 @@ import pickle
 import time
 from datetime import datetime
 
-import e00184_common as c184  # ty: ignore[unresolved-import]
-import e00184_design as design  # ty: ignore[unresolved-import]
-import e00184_tall as tall  # ty: ignore[unresolved-import]
-import e00201_base as base201  # ty: ignore[unresolved-import]
-import e00323_fits as fits323  # ty: ignore[unresolved-import]
+import e00184_common as c184  # ty: ignore[import-not-found]
+import e00184_design as design  # ty: ignore[import-not-found]
+import e00184_tall as tall  # ty: ignore[import-not-found]
+import e00201_base as base201  # ty: ignore[import-not-found]
+import e00323_fits as fits323  # ty: ignore[import-not-found]
 import e00325_basis as sun
 import e00325_common as common
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.dp_features import FeatureCache
 from studies.dp_pinned_capacity import read_vintages
 

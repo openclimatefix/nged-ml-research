@@ -28,8 +28,8 @@ import sys
 import time
 from dataclasses import replace
 
-import e00713_inputs as inp  # ty: ignore[unresolved-import]
-import e00713_layout as lay713  # ty: ignore[unresolved-import]
+import e00713_inputs as inp  # ty: ignore[import-not-found]
+import e00713_layout as lay713  # ty: ignore[import-not-found]
 import e00718_arms as arms
 import e00718_batch as fb
 import e00718_build_tables as bt
@@ -40,7 +40,7 @@ import e00718_layout as lay
 import e00718_tables as tab
 import e00718_weather_lookahead as lookahead
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 KR3_ARMS = ("R", "U", "U27", "UX")
@@ -90,10 +90,10 @@ def kr1a(
     On the CPU this is a smoke reading at 1e-5. On `cuda` it is the required check, at the
     pre-registered 1e-6.
     """  # noqa: D205
-    import e00422_prep as prep422  # ty: ignore[unresolved-import]
-    import e00578_common as k578  # ty: ignore[unresolved-import]
-    import e00713_arms as a713  # ty: ignore[unresolved-import]
-    import e00713_score as s713  # ty: ignore[unresolved-import]
+    import e00422_prep as prep422  # ty: ignore[import-not-found]
+    import e00578_common as k578  # ty: ignore[import-not-found]
+    import e00713_arms as a713  # ty: ignore[import-not-found]
+    import e00713_score as s713  # ty: ignore[import-not-found]
     import e00718_model as f9
     import e00718_predict as pred
     import polars as pl
@@ -128,7 +128,7 @@ def kr1a(
     keys = ["time_series_id", "power_fcst_init_time", "valid_time"]
     joined = frame.join(stored, on=keys, suffix="_stored")
     assert joined.height == frame.height > 0, (joined.height, frame.height)
-    worst = max(float((joined[c] - joined[f"{c}_stored"]).abs().max()) for c in s713.QCOLS)  # ty: ignore[unresolved-attribute]
+    worst = max(float((joined[c] - joined[f"{c}_stored"]).abs().max()) for c in s713.QCOLS)  # ty: ignore[missing-attribute]
     tolerance = KR1A_TOLERANCE_GPU if device == "cuda" else KR1A_TOLERANCE_CPU_SMOKE
     label = (
         "KR1 (a)"

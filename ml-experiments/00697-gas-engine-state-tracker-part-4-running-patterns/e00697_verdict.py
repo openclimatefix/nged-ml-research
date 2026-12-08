@@ -26,13 +26,13 @@ the other way. A result chosen after the tables are seen is labelled post hoc.
 import json
 from typing import Final, TypedDict
 
-from e00697_common import (  # ty: ignore[unresolved-import]
+from e00697_common import (  # ty: ignore[import-not-found]
     PRINTED_DIR,
     Q1_MIN_DIFFERENCE,
     STATS_PATH,
     VERDICT_ERAS,
 )
-from e00697_stats import controls_for  # ty: ignore[unresolved-import]
+from e00697_stats import controls_for  # ty: ignore[import-not-found]
 
 EXPLORATORY: Final[tuple[str, ...]] = ("q2", "q2q", "q3", "q3a", "q6", "q7")
 P1B_LIMIT: Final[float] = 0.10

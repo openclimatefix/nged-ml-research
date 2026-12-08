@@ -16,8 +16,8 @@ q95 minus q05 (a proxy: the stored scores carry no ensemble-spread column).
 import json
 import math
 
-import e00470_build as build470  # ty: ignore[unresolved-import]
-import e00521_stats as s  # ty: ignore[unresolved-import]
+import e00470_build as build470  # ty: ignore[import-not-found]
+import e00521_stats as s  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

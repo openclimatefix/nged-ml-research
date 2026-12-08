@@ -32,8 +32,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Final
 
-import e00740_common as k740  # ty: ignore[unresolved-import]
-import e00751_score as s751  # ty: ignore[unresolved-import]
+import e00740_common as k740  # ty: ignore[import-not-found]
+import e00751_score as s751  # ty: ignore[import-not-found]
 import e00760_common as mine
 import numpy as np
 import polars as pl
@@ -97,8 +97,8 @@ def write_atomic(*, frame: pl.DataFrame, target: Path) -> None:
 
 def install_truth() -> None:
     """Install arm R's power as the fits do: this experiment's grid, flags, and grid end."""
-    import e00410_stale_predict as stale  # ty: ignore[unresolved-import]
-    import e00633_common as k633  # ty: ignore[unresolved-import]
+    import e00410_stale_predict as stale  # ty: ignore[import-not-found]
+    import e00633_common as k633  # ty: ignore[import-not-found]
 
     os.environ["E00669_HIDE"] = "0"
     k633.GRID_END = mine.GRID_END  # ty: ignore[invalid-assignment]
@@ -118,7 +118,7 @@ def build_truth(*, target: Path) -> tuple[pl.DataFrame, dict[int, float]]:
         The cleaned truth with columns `time_series_id`, `valid_time`, and `observed` (NaN
         readings dropped, share of capacity), and each series' effective capacity in MW.
     """
-    import e00422_prep as prep422  # ty: ignore[unresolved-import]
+    import e00422_prep as prep422  # ty: ignore[import-not-found]
 
     install_truth()
     clean, capacity, sites = k740.cleaned_truth()
@@ -207,7 +207,7 @@ def truth_means(*, truth: pl.DataFrame, month: str, scored: pl.DataFrame) -> dic
     if in_scored is None or in_scored < FLIP_FLOOR:
         msg = f"{month}: series 28's scored truth mean is below {FLIP_FLOOR} of capacity: {out}"
         raise mine.GateFailedError(msg)
-    return out  # ty: ignore[invalid-return-type]
+    return out  # ty: ignore[invalid-explicit-return]
 
 
 def pooled_truth_check(*, records: dict[str, dict[str, float]]) -> float:
@@ -235,7 +235,7 @@ def pooled_truth_check(*, records: dict[str, dict[str, float]]) -> float:
 
 def read_baseline(*, name: str, rows: str, month: str) -> pl.DataFrame:
     """Return a baseline's scored window (13 quantiles) from this experiment's baselines folder."""
-    import e00740_score as score740  # ty: ignore[unresolved-import]
+    import e00740_score as score740  # ty: ignore[import-not-found]
 
     frame = pl.read_parquet(baseline_dir(rows=rows) / name / f"{month}.parquet")
     cut = score740.scored_window(frame=frame)

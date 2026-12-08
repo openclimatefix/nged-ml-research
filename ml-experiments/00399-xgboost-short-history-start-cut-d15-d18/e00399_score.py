@@ -20,9 +20,9 @@ ml-experiments/00399-xgboost-short-history-start-cut-d15-d18:studies/quick_wins 
 from datetime import UTC, datetime
 from typing import Final
 
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00377_score as base  # ty: ignore[unresolved-import]
-import e00381_score as s381  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00377_score as base  # ty: ignore[import-not-found]
+import e00381_score as s381  # ty: ignore[import-not-found]
 import e00399_fit as fit
 import polars as pl
 from studies.eval_protocol import metrics

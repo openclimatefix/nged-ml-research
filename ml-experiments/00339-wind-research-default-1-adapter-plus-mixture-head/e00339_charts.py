@@ -72,13 +72,13 @@ def _panel(*, score: dict, period: str, subset: str, title: alt.TitleParams) -> 
         y=alt.Y("arm:N", sort=list(data["arm"]), title=None, axis=alt.Axis(labelLimit=320)),
         color=alt.condition("datum.grey", alt.value(GREY), alt.value(ocf.DATA_BLUE)),
     )
-    points = base.mark_point(filled=True, size=55).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=55).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "estimate:Q", title="Score minus the default's (points of capacity; lower is better)"
         )
     )
-    bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[unresolved-attribute]
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=GREY).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[missing-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=GREY).encode(x="x:Q")  # ty: ignore[missing-attribute]
     return alt.layer(zero, bars, points).properties(
         width=WIDTH, height=26 * data.height, title=title
     )
@@ -150,7 +150,7 @@ def figure_2(*, score: dict) -> alt.TopLevelMixin:
     return (
         alt.Chart(data)
         .mark_line(point=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("day:Q", title="Lead (days)", axis=alt.Axis(values=list(range(1, 11)))),
             y=alt.Y(
                 "score:Q",
@@ -198,7 +198,7 @@ def figure_3(*, score: dict) -> alt.TopLevelMixin:
     bars = (
         alt.Chart(data)
         .mark_bar()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("arm:N", sort=["default", "x1", "x2", "x3"], title=None),
             x=alt.X("share:Q", title="Share of half-hours (%)"),
             color=alt.Color(
@@ -212,7 +212,7 @@ def figure_3(*, score: dict) -> alt.TopLevelMixin:
         )
         .properties(width=WIDTH, height=70)
     )
-    rule = alt.Chart(data).mark_rule(color="black", strokeDash=[4, 3]).encode(x="nominal:Q")  # ty: ignore[unresolved-attribute]
+    rule = alt.Chart(data).mark_rule(color="black", strokeDash=[4, 3]).encode(x="nominal:Q")  # ty: ignore[missing-attribute]
     return (
         alt.layer(bars, rule)
         .facet(
@@ -266,13 +266,13 @@ def figure_4(*, score: dict) -> alt.TopLevelMixin:
         y=alt.Y("arm:N", sort=list(data["arm"]), title=None, axis=alt.Axis(labelLimit=330)),
         color=alt.condition("datum.head", alt.value(ocf.BRAND_ORANGE), alt.value(ocf.DATA_BLUE)),
     )
-    points = base.mark_point(filled=True, size=55).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=55).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "estimate:Q", title="Score minus the default's (points of capacity; lower is better)"
         )
     )
-    bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[unresolved-attribute]
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=GREY).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[missing-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=GREY).encode(x="x:Q")  # ty: ignore[missing-attribute]
     return alt.layer(zero, bars, points).properties(
         width=WIDTH,
         height=26 * data.height,

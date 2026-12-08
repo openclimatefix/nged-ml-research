@@ -53,17 +53,17 @@ sys.argv = [
     *map(str, MINE.seeds),
 ]
 
-import e00545_model as m545  # ty: ignore[unresolved-import]
-import e00560_model as m560  # ty: ignore[unresolved-import]
-import e00591_arm as arm  # ty: ignore[unresolved-import]
-import e00647_head as h647  # ty: ignore[unresolved-import]
-import e00650_bank as gen  # ty: ignore[unresolved-import]
-import e00650_common as c650  # ty: ignore[unresolved-import]
-import e00650_fit as f650  # ty: ignore[unresolved-import]
-import e00654_common as c654  # ty: ignore[unresolved-import]
+import e00545_model as m545  # ty: ignore[import-not-found]
+import e00560_model as m560  # ty: ignore[import-not-found]
+import e00591_arm as arm  # ty: ignore[import-not-found]
+import e00647_head as h647  # ty: ignore[import-not-found]
+import e00650_bank as gen  # ty: ignore[import-not-found]
+import e00650_common as c650  # ty: ignore[import-not-found]
+import e00650_fit as f650  # ty: ignore[import-not-found]
+import e00654_common as c654  # ty: ignore[import-not-found]
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
 e = arm.e
 assert arm.LAMBDA == 0.0

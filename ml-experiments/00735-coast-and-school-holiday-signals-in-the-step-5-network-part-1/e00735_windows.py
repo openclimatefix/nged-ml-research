@@ -33,7 +33,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Final
 
-import e00735_columns as cols  # ty: ignore[unresolved-import]
+import e00735_columns as cols  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.eval_protocol.slices import MVA_ONLY_LABELS, SHORT_HISTORY_LABELS, SIGNED_MW_LABELS
@@ -81,8 +81,8 @@ WEATHER_CACHE_NAME: Final = "weather_daily_w667.npz"
 
 def sites() -> pl.DataFrame:
     """Return one row per Primary, in Primary-index order: `primary`, `time_series_id`, `d_label`, `coast_km`."""
-    import e00397_prep as prep  # ty: ignore[unresolved-import]
-    import e00735_diagnostic as diag  # ty: ignore[unresolved-import]
+    import e00397_prep as prep  # ty: ignore[import-not-found]
+    import e00735_diagnostic as diag  # ty: ignore[import-not-found]
 
     table = diag.coast_distances(table=diag.primaries()).select(
         "time_series_id", "d_label", "coast_km"
@@ -330,10 +330,10 @@ def daily_weather(*, expected_dir: Path, cache: Path | None = None) -> DailyWeat
             precipitation_mm=z["precipitation_mm"],
             proxy=z["proxy"],
         )
-    import e00397_prep as prep  # ty: ignore[unresolved-import]
-    import e00418_prep as prep418  # ty: ignore[unresolved-import]
-    import e00422_prep as prep422  # ty: ignore[unresolved-import]
-    import e00560_data as d560  # ty: ignore[unresolved-import]
+    import e00397_prep as prep  # ty: ignore[import-not-found]
+    import e00418_prep as prep418  # ty: ignore[import-not-found]
+    import e00422_prep as prep422  # ty: ignore[import-not-found]
+    import e00560_data as d560  # ty: ignore[import-not-found]
 
     table = prep.primaries().sort("primary")
     names = list(prep418.WEATHER)

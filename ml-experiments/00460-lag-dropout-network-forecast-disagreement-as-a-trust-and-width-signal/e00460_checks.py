@@ -13,13 +13,13 @@ uv run --no-sync python ml-experiments/00460-*/e00460_checks.py
 
 from typing import Final
 
-import e00404_fit as fit  # ty: ignore[unresolved-import]
-import e00404_report as report  # ty: ignore[unresolved-import]
-import e00460_arms as arms  # ty: ignore[unresolved-import]
-import e00460_score as scoring  # ty: ignore[unresolved-import]
+import e00404_fit as fit  # ty: ignore[import-not-found]
+import e00404_report as report  # ty: ignore[import-not-found]
+import e00460_arms as arms  # ty: ignore[import-not-found]
+import e00460_score as scoring  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 HEADS: Final[dict[str, list[tuple[str, float]]]] = {
     "B-mix": [("A", 0.5), ("L", 0.5)],

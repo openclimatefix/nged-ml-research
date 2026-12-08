@@ -13,11 +13,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00405_prep as p5  # ty: ignore[unresolved-import]
-import e00405_pv as pv  # ty: ignore[unresolved-import]
-import e00409_prep as p9  # ty: ignore[unresolved-import]
-import e00510_common as c  # ty: ignore[unresolved-import]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00405_prep as p5  # ty: ignore[import-not-found]
+import e00405_pv as pv  # ty: ignore[import-not-found]
+import e00409_prep as p9  # ty: ignore[import-not-found]
+import e00510_common as c  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
@@ -128,7 +128,7 @@ def haurwitz_w_m2(*, cos_zenith: np.ndarray) -> np.ndarray:
 
 def raw_weather(*, x: np.ndarray, standardiser: object) -> tuple[np.ndarray, np.ndarray]:
     """Return (global horizontal irradiance in W/m2, 2 m temperature in degrees C) from standardised x."""
-    mean, std = standardiser.mean, standardiser.std  # ty: ignore[unresolved-attribute]
+    mean, std = standardiser.mean, standardiser.std  # ty: ignore[missing-attribute]
     ghi = x[:, 0].astype(np.float64) * std[0] + mean[0]
     temp = x[:, 2].astype(np.float64) * std[2] + mean[2]
     return np.clip(ghi, 0.0, None), temp

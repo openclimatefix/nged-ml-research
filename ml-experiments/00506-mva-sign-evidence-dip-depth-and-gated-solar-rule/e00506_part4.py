@@ -15,7 +15,7 @@ at the six's capacities and the output is the share of sunny half-hours it calls
 
 from typing import Final
 
-import e00506_data as data  # ty: ignore[unresolved-import]
+import e00506_data as data  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

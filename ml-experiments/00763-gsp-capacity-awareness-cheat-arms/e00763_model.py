@@ -48,14 +48,14 @@ Modes (`cap_mode`):
 
 from typing import Final
 
-import e00397_models as base  # ty: ignore[unresolved-import]
-import e00559_model as m  # ty: ignore[unresolved-import]
-import e00560_model as m560  # ty: ignore[unresolved-import]
-import e00574_model as mod  # ty: ignore[unresolved-import]
-import e00591_model as aux  # ty: ignore[unresolved-import]
+import e00397_models as base  # ty: ignore[import-not-found]
+import e00559_model as m  # ty: ignore[import-not-found]
+import e00560_model as m560  # ty: ignore[import-not-found]
+import e00574_model as mod  # ty: ignore[import-not-found]
+import e00591_model as aux  # ty: ignore[import-not-found]
 import e00763_common as common
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
 MODES: Final[tuple[str, ...]] = ("input", "zero", "solar", "solar_zero")
 SOLAR_MODES: Final[tuple[str, ...]] = ("solar", "solar_zero")
@@ -107,9 +107,9 @@ class CapacityLagMdn(aux.AuxLagMdn):
         self.z_col = mod.TAU + 1 + n_b1
         self.label_col = self.z_col + N_Z_COLUMNS
         widths = {
-            "cap_weather": self.weather[0].out_features,  # ty: ignore[not-subscriptable,unresolved-attribute]
-            "cap_datetime": self.datetime[0].out_features,  # ty: ignore[not-subscriptable,unresolved-attribute]
-            "cap_mixer": self.mixer_ft[0].out_features,  # ty: ignore[not-subscriptable,unresolved-attribute]
+            "cap_weather": self.weather[0].out_features,  # ty: ignore[not-subscriptable,missing-attribute]
+            "cap_datetime": self.datetime[0].out_features,  # ty: ignore[not-subscriptable,missing-attribute]
+            "cap_mixer": self.mixer_ft[0].out_features,  # ty: ignore[not-subscriptable,missing-attribute]
         }
         vector_names: tuple[str, ...] = () if cap_mode in SOLAR_MODES else CAP_NAMES
         for name in vector_names:
@@ -303,7 +303,7 @@ def assert_cap_zero(*, model: nn.Module) -> None:
         AssertionError: If a vector holds a non-zero element, or the network is not in `zero`
             mode, whose vectors are buffers and not parameters.
     """
-    assert model.cap_mode == "zero", "only arm Ca0's network must stay at zero"  # ty: ignore[unresolved-attribute]
+    assert model.cap_mode == "zero", "only arm Ca0's network must stay at zero"  # ty: ignore[missing-attribute]
     parameters = {name for name, _ in model.named_parameters()}
     assert not parameters & set(CAP_NAMES), "a capacity vector of arm Ca0 is a parameter"
     for name, vector in cap_tensors(model=model).items():
@@ -320,13 +320,13 @@ def assert_solar_zero(*, model: nn.Module) -> None:
         AssertionError: If the network is not in `solar_zero` mode, a weight of `h` is a
             parameter, or the output layer of `h` holds a non-zero element.
     """
-    assert model.cap_mode == "solar_zero", "only arm Cb's known-answer network must stay at zero"  # ty: ignore[unresolved-attribute]
+    assert model.cap_mode == "solar_zero", "only arm Cb's known-answer network must stay at zero"  # ty: ignore[missing-attribute]
     assert not [n for n, _ in model.named_parameters() if n.startswith("solar_h.")], (
         "a weight of arm Cb's h is a parameter"
     )
     last = model.solar_h[-1]  # ty: ignore[not-subscriptable]
-    assert bool((last.weight == 0).all()), "the output weights of h are not zero"  # ty: ignore[unresolved-attribute]
-    assert bool((last.bias == 0).all()), "the output bias of h is not zero"  # ty: ignore[unresolved-attribute]
+    assert bool((last.weight == 0).all()), "the output weights of h are not zero"  # ty: ignore[missing-attribute]
+    assert bool((last.bias == 0).all()), "the output bias of h is not zero"  # ty: ignore[missing-attribute]
 
 
 def training_groups(
@@ -347,8 +347,8 @@ def training_groups(
     Returns:
         The groups, as lists of parameters.
     """
-    encoder_ids = {id(q) for part in (model.weather, model.datetime) for q in part.parameters()}  # ty: ignore[unresolved-attribute]
-    fresh_params = list(model.mixer_ft.parameters()) if fresh else []  # ty: ignore[unresolved-attribute]
+    encoder_ids = {id(q) for part in (model.weather, model.datetime) for q in part.parameters()}  # ty: ignore[missing-attribute]
+    fresh_params = list(model.mixer_ft.parameters()) if fresh else []  # ty: ignore[missing-attribute]
     fresh_ids = {id(q) for q in fresh_params}
     normal = [
         q
@@ -386,7 +386,7 @@ def load_stage1_into_ft(*, model: CapacityLagMdn, state: dict[str, torch.Tensor]
     ), missing
     assert not missing.unexpected_keys, missing
     with torch.no_grad():
-        model.knots_old.copy_(knots[:, :-1])  # ty: ignore[call-non-callable]
+        model.knots_old.copy_(knots[:, :-1])  # ty: ignore[not-callable]
         model.knot_new.copy_(knots[:, -1])
 
 
@@ -404,7 +404,7 @@ def load_pretrained_fresh(*, e: object, model: nn.Module, path: object) -> None:
     """
     raw = torch.load(path, map_location="cpu")  # ty: ignore[invalid-argument-type]
     load_stage1_into_ft(model=model, state=raw)  # ty: ignore[invalid-argument-type]
-    e.fresh_mixer(model=model)  # ty: ignore[unresolved-attribute]
+    e.fresh_mixer(model=model)  # ty: ignore[missing-attribute]
 
 
 def depth_labels_width(*, n_b1: int) -> int:

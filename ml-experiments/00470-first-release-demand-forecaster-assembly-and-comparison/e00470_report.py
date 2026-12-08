@@ -15,9 +15,9 @@ uv run --no-sync python ml-experiments/00470-*/e00470_report.py
 
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00470_build as build  # ty: ignore[unresolved-import]
-import e00470_score as scoring  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00470_build as build  # ty: ignore[import-not-found]
+import e00470_score as scoring  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 
@@ -226,12 +226,12 @@ def leave_one_out() -> pl.DataFrame:
 
 def curtailment_per_mw_day() -> pl.DataFrame:
     """Return each candidate's saving against `manual_heuristic` in pounds per MW per day (negative saves)."""
-    import e00448_refs as refs448  # ty: ignore[unresolved-import]
+    import e00448_refs as refs448  # ty: ignore[import-not-found]
 
     sites = refs448.sites_table().filter(pl.col("group") == "signed-MW six")
     capacity = float(sites["capacity_mw"].sum())
     days = 0
-    import e00470_curtailment as cur  # ty: ignore[unresolved-import]
+    import e00470_curtailment as cur  # ty: ignore[import-not-found]
 
     for month in build.MONTHS:
         days += cur.month_base(month=month)["valid_time"].dt.date().n_unique()

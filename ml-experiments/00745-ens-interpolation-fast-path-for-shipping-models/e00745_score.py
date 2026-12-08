@@ -91,9 +91,9 @@ import itertools
 import e00666_common as common
 import e00666_score as score666
 import e00666_solar_fit as solar_fit
-import e00742_score as e742  # ty: ignore[unresolved-import]
-import e00743_common as e743_paths  # ty: ignore[unresolved-import]
-import e00743_score as e743  # ty: ignore[unresolved-import]
+import e00742_score as e742  # ty: ignore[import-not-found]
+import e00743_common as e743_paths  # ty: ignore[import-not-found]
+import e00743_score as e743  # ty: ignore[import-not-found]
 import e00745_common as paths
 import e00745_export as export
 import e00745_gate as gate
@@ -1036,7 +1036,7 @@ def main() -> None:  # noqa: PLR0912, PLR0915 - one linear report
             technology=technology, plan=plan, frames=frames, smoke=args.smoke
         )
         attribution = attribution_of()
-        failing = [k for k, v in gate_report["paired"].items() if not v["passes"]]  # ty: ignore[unresolved-attribute]
+        failing = [k for k, v in gate_report["paired"].items() if not v["passes"]]  # ty: ignore[missing-attribute]
         unexplained = [k for k in failing if not attribution.get(k, False)]
         print(
             f"\nfailing gate cells: {failing}; attributed to production's shortwave rescale by "

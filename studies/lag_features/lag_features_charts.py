@@ -418,8 +418,8 @@ def _intervals_chart(
         The layered chart.
     """
     base = alt.Chart(data)
-    rule = alt.Chart(pl.DataFrame({"zero": [0.0]})).mark_rule(color=ocf.BLACK_1).encode(x="zero:Q")  # ty: ignore[unresolved-attribute]
-    lines = base.mark_rule(aria=False).encode(  # ty: ignore[unresolved-attribute]
+    rule = alt.Chart(pl.DataFrame({"zero": [0.0]})).mark_rule(color=ocf.BLACK_1).encode(x="zero:Q")  # ty: ignore[missing-attribute]
+    lines = base.mark_rule(aria=False).encode(  # ty: ignore[missing-attribute]
         y=alt.Y(f"{y}:N", title=None, sort=None, axis=alt.Axis(labelLimit=0)),
         x=alt.X(
             "lower:Q",
@@ -434,7 +434,7 @@ def _intervals_chart(
             else alt.Legend(title=legend_title, titleLimit=0, labelLimit=0),
         ),
     )
-    dots = base.mark_point(filled=True, size=70, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=70, aria=False).encode(  # ty: ignore[missing-attribute]
         y=alt.Y(f"{y}:N", sort=None),
         x="difference:Q",
         color=f"{colour}:N",
@@ -447,7 +447,7 @@ def _intervals_chart(
         words = (
             alt.Chart(verdicts)
             .mark_text(align="left", dx=8, fontSize=11, aria=False, color=ocf.BLACK_1)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 y=alt.Y(f"{y}:N", sort=None), x="x:Q", text="verdict:N"
             )
         )
@@ -522,7 +522,7 @@ def headline_figure(*, tables: Path, text: FigureText) -> alt.VConcatChart:
     ticks = (
         alt.Chart(thresholds)
         .mark_tick(color=ocf.BLACK_1, thickness=1.5, size=26, aria=False)
-        .encode(y=alt.Y("label:N", sort=None), x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(y=alt.Y("label:N", sort=None), x="x:Q")  # ty: ignore[missing-attribute]
     )
     domain = [float(rows["lower"].min()) - 0.05 * span, float(rows["upper"].max()) + 1.3 * span]  # ty: ignore[invalid-argument-type]
     excluded_text = f"{', '.join(excluded[:-1])}, and {excluded[-1]}"
@@ -640,7 +640,7 @@ def data_figure(
     forecast = (
         alt.Chart(sample)
         .mark_circle(size=6, opacity=0.35, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("nwp_ghi:Q", title="Forecast global horizontal irradiance (W/m²)"),
             y=alt.Y("share:Q", title="Measured power (share of capacity)"),
             color=alt.Color("site:N", legend=alt.Legend(title="Plant")),
@@ -650,7 +650,7 @@ def data_figure(
     lag = (
         alt.Chart(sample)
         .mark_circle(size=6, opacity=0.35, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "lag_share:Q", title="Power at the same hour two days earlier (share of capacity)"
             ),
@@ -940,7 +940,7 @@ def models_work_figure(
         panels.append(
             alt.Chart(stacked)
             .mark_line(aria=False, strokeWidth=1.2)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X(
                     "day:Q",
                     title="Day of the chosen week (1 to 7)",
@@ -1054,16 +1054,16 @@ def sweep_figure(
     )
     y = alt.Y("label:N", sort=order, title=None, axis=alt.Axis(labelLimit=0))
     base = alt.Chart(plotted)
-    lines = base.mark_rule(aria=False).encode(  # ty: ignore[unresolved-attribute]
+    lines = base.mark_rule(aria=False).encode(  # ty: ignore[missing-attribute]
         y=y, x=alt.X("lower:Q", title=diff_title, scale=x_scale), x2="upper:Q", color=colour
     )
-    dots = base.mark_point(filled=True, size=60, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=60, aria=False).encode(  # ty: ignore[missing-attribute]
         y=y, x=alt.X("difference:Q", scale=x_scale), color=colour
     )
     zero = (
         alt.Chart(pl.DataFrame({"x": [0.0]}))
         .mark_rule(color=ocf.BLACK_1)
-        .encode(x=alt.X("x:Q", scale=x_scale))  # ty: ignore[unresolved-attribute]
+        .encode(x=alt.X("x:Q", scale=x_scale))  # ty: ignore[missing-attribute]
     )
     panels = [(zero + lines + dots).properties(width=CONTENT_WIDTH_PX - 195, height=400)]
     crps_title = (
@@ -1079,7 +1079,7 @@ def sweep_figure(
         crps_dots = (
             alt.Chart(crps_rows)
             .mark_point(filled=True, size=60, color=ocf.DATA_BLUE, aria=False)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 y=alt.Y(
                     "label:N",
                     sort=crps_rows["label"].to_list(),
@@ -1247,7 +1247,7 @@ def by_lead_figure(*, tables: Path, tables2: Path, text: FigureText) -> alt.VCon
     gain_lines = (
         alt.Chart(gains)
         .mark_line(point=True, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=gain_x,
             y=alt.Y("gain:Q", title=gain_title),
             color=gain_colour,
@@ -1256,7 +1256,7 @@ def by_lead_figure(*, tables: Path, tables2: Path, text: FigureText) -> alt.VCon
     gain_bars = (
         alt.Chart(gains)
         .mark_rule(aria=False)
-        .encode(x=gain_x, y="lower:Q", y2="upper:Q", color=gain_colour)  # ty: ignore[unresolved-attribute]
+        .encode(x=gain_x, y="lower:Q", y2="upper:Q", color=gain_colour)  # ty: ignore[missing-attribute]
     )
     past = (
         pl.read_parquet(tables2 / "climatology_past_only.parquet")
@@ -1278,7 +1278,7 @@ def by_lead_figure(*, tables: Path, tables2: Path, text: FigureText) -> alt.VCon
     level_lines = (
         alt.Chart(levels)
         .mark_line(point=True, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=gain_x,
             y=alt.Y("error:Q", title=level_title),
             color=gain_colour,
@@ -1391,7 +1391,7 @@ def coverage_figure(*, tables: Path, text: FigureText) -> alt.VConcatChart | Non
     share = (
         alt.Chart(coverage)
         .mark_bar()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=sky,
             xOffset="arm:N",
             y=alt.Y("coverage:Q", title="Share inside the 10%-90% forecast band"),
@@ -1401,12 +1401,12 @@ def coverage_figure(*, tables: Path, text: FigureText) -> alt.VConcatChart | Non
     nominal = (
         alt.Chart(pl.DataFrame({"y": [0.8]}))
         .mark_rule(color=ocf.BLACK_1, strokeDash=[4, 3])
-        .encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+        .encode(y="y:Q")  # ty: ignore[missing-attribute]
     )
     width = (
         alt.Chart(coverage)
         .mark_bar()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=sky,
             xOffset="arm:N",
             y=alt.Y("width:Q", title="Mean forecast band width (percentage points of capacity)"),
@@ -1528,7 +1528,7 @@ def lag_construction_figure(
     lines = (
         alt.Chart(long)
         .mark_line(aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=x,
             y=y,
             detail="series:N",
@@ -1545,12 +1545,12 @@ def lag_construction_figure(
     band = (
         alt.Chart(example)
         .mark_area(opacity=0.25, color=ocf.DATA_GREEN)
-        .encode(x=x, y="week_min:Q", y2="week_max:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y="week_min:Q", y2="week_max:Q")  # ty: ignore[missing-attribute]
     )
     mean = (
         alt.Chart(example)
         .mark_line(color=ocf.DATA_GREEN, strokeDash=[4, 3])
-        .encode(x=x, y="week_mean:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y="week_mean:Q")  # ty: ignore[missing-attribute]
     )
     title = "How each lag column is read for one target day"
     subtitle = [
@@ -1636,7 +1636,7 @@ def withheld_folds_figure(*, tables: Path, text: FigureText) -> alt.VConcatChart
     chart = (
         alt.Chart(pl.DataFrame(records))
         .mark_rect()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "month:O", title="Calendar month of the plant's rows", axis=alt.Axis(labelAngle=-90)
             ),
@@ -1716,7 +1716,7 @@ def by_plant_figure(*, tables: Path, text: FigureText) -> alt.VConcatChart:
     heat = (
         alt.Chart(rows)
         .mark_rect()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("site:N", title="Plant"),
             y=alt.Y("label:N", sort=order, title=None),
             color=alt.Color(
@@ -1730,7 +1730,7 @@ def by_plant_figure(*, tables: Path, text: FigureText) -> alt.VConcatChart:
     labels = (
         alt.Chart(rows)
         .mark_text(fontSize=9, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x="site:N",
             y=alt.Y("label:N", sort=order),
             text="text:N",
@@ -1832,12 +1832,12 @@ def derated_figure(*, tables3: Path, text: FigureText) -> alt.VConcatChart:
     month_x = alt.X("month:O", title="Calendar month", axis=alt.Axis(labelAngle=-90, labelLimit=0))
     ratio_y = alt.Y("ratio:Q", title=ratio_title, scale=alt.Scale(domain=[0.5, 1.1]))
     line = (
-        alt.Chart(months).mark_line(color=NO_FIT_COLOUR, aria=False).encode(x=month_x, y=ratio_y)  # ty: ignore[unresolved-attribute]
+        alt.Chart(months).mark_line(color=NO_FIT_COLOUR, aria=False).encode(x=month_x, y=ratio_y)  # ty: ignore[missing-attribute]
     )
     points = (
         alt.Chart(months)
         .mark_point(filled=True, size=90, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=month_x,
             y=ratio_y,
             color=alt.Color(
@@ -1850,7 +1850,7 @@ def derated_figure(*, tables3: Path, text: FigureText) -> alt.VConcatChart:
     threshold = (
         alt.Chart(pl.DataFrame({"y": [0.8]}))
         .mark_rule(color=ocf.BLACK_1, strokeDash=[4, 3])
-        .encode(y=alt.Y("y:Q", scale=alt.Scale(domain=[0.5, 1.1])))  # ty: ignore[unresolved-attribute]
+        .encode(y=alt.Y("y:Q", scale=alt.Scale(domain=[0.5, 1.1])))  # ty: ignore[missing-attribute]
     )
     top = (threshold + line + points).properties(width=CONTENT_WIDTH_PX - 70, height=170)
 
@@ -1887,14 +1887,14 @@ def derated_figure(*, tables3: Path, text: FigureText) -> alt.VConcatChart:
         legend=alt.Legend(title="Training of the one plant", titleLimit=0, labelLimit=0, columns=1),
     )
     base = alt.Chart(gaps)
-    gap_lines = base.mark_rule(aria=False).encode(  # ty: ignore[unresolved-attribute]
+    gap_lines = base.mark_rule(aria=False).encode(  # ty: ignore[missing-attribute]
         y=arm_y, yOffset=offset, x=alt.X("lower:Q", title=gap_title), x2="upper:Q", color=colour
     )
-    gap_dots = base.mark_point(filled=True, size=80, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    gap_dots = base.mark_point(filled=True, size=80, aria=False).encode(  # ty: ignore[missing-attribute]
         y=arm_y, yOffset=offset, x="difference:Q", color=colour
     )
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=ocf.BLACK_1).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=ocf.BLACK_1).encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     bottom = (zero + gap_lines + gap_dots).properties(width=CONTENT_WIDTH_PX - 170, height=170)
 
@@ -2014,7 +2014,7 @@ def monthly_figure(*, tables: Path, text: FigureText) -> alt.VConcatChart:
     chart = (
         alt.Chart(monthly)
         .mark_bar()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("month:O", title="Calendar month", axis=alt.Axis(labelAngle=-90)),
             xOffset="contrast:N",
             y=alt.Y("difference:Q", title=difference_title),
@@ -2071,7 +2071,7 @@ def scope_figure(*, tables: Path, text: FigureText) -> alt.VConcatChart:
     chart = (
         alt.Chart(scopes)
         .mark_point(filled=True, size=120, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("arm:N", title=None),
             yOffset="scope:N",
             x=alt.X(
@@ -2243,7 +2243,7 @@ def importance_figure(*, tables: Path, text: FigureText) -> alt.VConcatChart | N
     heat = (
         alt.Chart(shares)
         .mark_rect()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("label:N", title="Arm"),
             y=alt.Y("group:N", title=None, axis=alt.Axis(labelLimit=0)),
             color=alt.Color(
@@ -2254,7 +2254,7 @@ def importance_figure(*, tables: Path, text: FigureText) -> alt.VConcatChart | N
     labels = (
         alt.Chart(shares)
         .mark_text(fontSize=9, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x="label:N",
             y="group:N",
             text="text:N",
@@ -2344,10 +2344,10 @@ def followup_controls_figure(*, tables2: Path, text: FigureText) -> alt.VConcatC
         legend=alt.Legend(title="Control (planted-loss test)"),
     )
     base = alt.Chart(controls)
-    lines = base.mark_rule(aria=False).encode(  # ty: ignore[unresolved-attribute]
+    lines = base.mark_rule(aria=False).encode(  # ty: ignore[missing-attribute]
         y=y, yOffset=y_offset, x=alt.X("lower:Q", title=x_title), x2="upper:Q", color=colour
     )
-    dots = base.mark_point(filled=True, size=70, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=70, aria=False).encode(  # ty: ignore[missing-attribute]
         y=y,
         yOffset=y_offset,
         x="share:Q",
@@ -2357,7 +2357,7 @@ def followup_controls_figure(*, tables2: Path, text: FigureText) -> alt.VConcatC
     rules = (
         alt.Chart(pl.DataFrame({"x": [0.0, 1.0]}))
         .mark_rule(color=ocf.BLACK_1, strokeDash=[4, 3])
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     month_ten = controls.filter((pl.col("kind") == "month") & (pl.col("shift") > 0.09))
     shares = dict(zip(month_ten["arm"], month_ten["share"], strict=True))
@@ -2491,17 +2491,17 @@ def followup_long_leads_figure(*, tables: Path, text: FigureText) -> alt.VConcat
         lines = (
             alt.Chart(rows)
             .mark_line(point=True, aria=False)
-            .encode(x=x, y=alt.Y("difference:Q", title=y_title, scale=y_scale), color=colour)  # ty: ignore[unresolved-attribute]
+            .encode(x=x, y=alt.Y("difference:Q", title=y_title, scale=y_scale), color=colour)  # ty: ignore[missing-attribute]
         )
         bars = (
             alt.Chart(rows)
             .mark_rule(aria=False)
-            .encode(x=x, y=alt.Y("lower:Q", scale=y_scale), y2="upper:Q", color=colour)  # ty: ignore[unresolved-attribute]
+            .encode(x=x, y=alt.Y("lower:Q", scale=y_scale), y2="upper:Q", color=colour)  # ty: ignore[missing-attribute]
         )
         zero = (
             alt.Chart(pl.DataFrame({"y": [0.0]}))
             .mark_rule(color=ocf.BLACK_1)
-            .encode(y=alt.Y("y:Q", scale=y_scale))  # ty: ignore[unresolved-attribute]
+            .encode(y=alt.Y("y:Q", scale=y_scale))  # ty: ignore[missing-attribute]
         )
         return (zero + lines + bars).properties(width=CONTENT_WIDTH_PX - 58, height=200)
 
@@ -2614,17 +2614,17 @@ def followup_unselected_figure(
     y = alt.Y("label:N", sort=order, title=None, axis=alt.Axis(labelLimit=0))
     y_offset = alt.YOffset("era:N", scale=alt.Scale(domain=eras))
     base = alt.Chart(rows)
-    lines = base.mark_rule(aria=False).encode(  # ty: ignore[unresolved-attribute]
+    lines = base.mark_rule(aria=False).encode(  # ty: ignore[missing-attribute]
         y=y,
         yOffset=y_offset,
         x=alt.X("lower:Q", title=x_title),
         x2="upper:Q",
         color=colour,
     )
-    dots = base.mark_point(filled=True, size=50, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=50, aria=False).encode(  # ty: ignore[missing-attribute]
         y=y, yOffset=y_offset, x="difference:Q", color=colour, shape=shape
     )
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=ocf.BLACK_1).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=ocf.BLACK_1).encode(x="x:Q")  # ty: ignore[missing-attribute]
     chart = (zero + lines + dots).properties(width=CONTENT_WIDTH_PX - 176, height=44 * len(order))
     overall = rows.filter(pl.col("era") == "2025-10 onwards (8 months)").sort("difference")
     top_three = set(overall["arm"].head(3).to_list())
@@ -2732,12 +2732,12 @@ def followup_hit_rate_figure(*, tables: Path, text: FigureText) -> alt.VConcatCh
     diagonal = (
         alt.Chart(pl.DataFrame({"level": [0.0, 1.0], "hit_rate": [0.0, 1.0]}))
         .mark_line(color=ocf.BLACK_1, strokeDash=[4, 3])
-        .encode(x="level:Q", y="hit_rate:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="level:Q", y="hit_rate:Q")  # ty: ignore[missing-attribute]
     )
     lines = (
         alt.Chart(hits)
         .mark_line(point=True, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("level:Q", title=x_title, scale=alt.Scale(domain=[0, 1])),
             y=alt.Y("hit_rate:Q", title=y_title, scale=alt.Scale(domain=[0, 1])),
             color=alt.Color(

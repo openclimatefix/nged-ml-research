@@ -75,20 +75,20 @@ def figure_contrasts() -> alt.TopLevelMixin:
             ),
         ),
     )
-    bars = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "lower:Q", title="Quantile score difference, points (negative is better); 99% interval"
         ),
         x2="upper:Q",
     )
-    points = base.mark_point(filled=True, size=90).encode(x="difference:Q")  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=90).encode(x="difference:Q")  # ty: ignore[missing-attribute]
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="#808080", strokeDash=[4, 3])
         .encode(x="x:Q")
     )
     threshold = (
-        alt.Chart(pl.DataFrame({"x": [-0.02]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [-0.02]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="#808080", strokeDash=[1, 3])
         .encode(x="x:Q")
     )
@@ -109,7 +109,7 @@ def figure_gate() -> alt.TopLevelMixin:
     data = pl.DataFrame(rows)
     gates = pl.DataFrame({"test": ["Level step", "Saturday-evening shift"], "gate": [0.30, 0.15]})
     points = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=90)
         .encode(
             x=alt.X(
@@ -128,7 +128,7 @@ def figure_gate() -> alt.TopLevelMixin:
         )
     )
     ticks = (
-        alt.Chart(gates)  # ty: ignore[unresolved-attribute]
+        alt.Chart(gates)  # ty: ignore[missing-attribute]
         .mark_tick(color="#808080", thickness=2, size=40)
         .encode(x="gate:Q", y="test:N")
     )
@@ -151,7 +151,7 @@ def figure_sites() -> alt.TopLevelMixin:
             b = h.filter(pl.col("site") == site)["loss"].mean()
             rows.append({"site": site, "arm": name, "difference": b - a})  # ty: ignore[unsupported-operator]
     return (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=90)
         .encode(
             x=alt.X(

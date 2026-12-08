@@ -14,7 +14,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-import e00713_train as tr  # ty: ignore[unresolved-import]
+import e00713_train as tr  # ty: ignore[import-not-found]
 import e00718_arms as arms
 import e00718_check_batch as cb
 import e00718_check_train as ct

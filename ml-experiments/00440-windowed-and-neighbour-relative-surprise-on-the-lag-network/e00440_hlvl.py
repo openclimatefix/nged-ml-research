@@ -17,9 +17,9 @@ source <paths>; PYTHONPATH=$PP:ml-experiments/00440-* OMP_NUM_THREADS=1 \
 
 import sys
 
-import e00428_fit as fit  # ty: ignore[unresolved-import]
-import e00428_predict as pr  # ty: ignore[unresolved-import]
-import e00440_run as run  # ty: ignore[unresolved-import]
+import e00428_fit as fit  # ty: ignore[import-not-found]
+import e00428_predict as pr  # ty: ignore[import-not-found]
+import e00440_run as run  # ty: ignore[import-not-found]
 
 
 def main() -> None:

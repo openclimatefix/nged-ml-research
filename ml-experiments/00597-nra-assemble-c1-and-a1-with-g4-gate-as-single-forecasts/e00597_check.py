@@ -11,7 +11,7 @@ Reads only the exported Parquet files (and experiment 593's export for the C1 co
 - The share of rows with `gate_on` per system and the coverage of the NRA on the verified December pair.
 """
 
-import e00597_common as k  # ty: ignore[unresolved-import]
+import e00597_common as k  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

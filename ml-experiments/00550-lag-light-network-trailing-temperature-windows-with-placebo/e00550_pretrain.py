@@ -11,8 +11,8 @@ import sys
 from pathlib import Path
 from typing import Final
 
-import e00510_common as c  # ty: ignore[unresolved-import]
-import e00526_fit as f526  # ty: ignore[unresolved-import]
+import e00510_common as c  # ty: ignore[import-not-found]
+import e00526_fit as f526  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 W: Final[Path] = (

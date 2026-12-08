@@ -41,7 +41,7 @@ from typing import Final
 
 os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 
-import e00666_common as c666  # ty: ignore[unresolved-import]
+import e00666_common as c666  # ty: ignore[import-not-found]
 import e00711_common as common
 import e00711_origin as origin_rules
 import h3

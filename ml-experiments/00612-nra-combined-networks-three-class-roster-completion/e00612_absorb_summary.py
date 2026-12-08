@@ -11,7 +11,7 @@ contrasts: K3 and class 2 against E3).
 Writes `tables_out/t6_absorption.csv` and `t6_absorption_contrasts.csv`.
 """
 
-import e00595_summary as s595  # ty: ignore[unresolved-import]
+import e00595_summary as s595  # ty: ignore[import-not-found]
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 

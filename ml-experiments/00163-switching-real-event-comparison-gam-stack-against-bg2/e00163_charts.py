@@ -85,16 +85,16 @@ def _dots(*, data: pl.DataFrame, title: str, rule: float | None, height: int) ->
     layers = [
         alt.Chart(data)
         .mark_rule(strokeWidth=2)
-        .encode(x=alt.X("low:Q", title=title), x2="high:Q", y=enc_y, color=_colour()),  # ty: ignore[unresolved-attribute]
+        .encode(x=alt.X("low:Q", title=title), x2="high:Q", y=enc_y, color=_colour()),  # ty: ignore[missing-attribute]
         alt.Chart(data)
         .mark_point(filled=True, size=70)
-        .encode(x="mean:Q", y=enc_y, color=_colour()),  # ty: ignore[unresolved-attribute]
+        .encode(x="mean:Q", y=enc_y, color=_colour()),  # ty: ignore[missing-attribute]
     ]
     if rule is not None:
         layers.append(
             alt.Chart(pl.DataFrame({"v": [rule]}))
             .mark_rule(strokeDash=[4, 3], color="#888")
-            .encode(x="v:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x="v:Q")  # ty: ignore[missing-attribute]
         )
     return alt.layer(*layers).properties(width=WIDTH, height=height)
 
@@ -157,7 +157,7 @@ def main() -> None:
             long.append({"event": name, "label": LABELS[arm], "score": r[arm]})
     long_frame = pl.DataFrame(long)
     chart2 = (
-        alt.Chart(long_frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(long_frame)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=70)
         .encode(
             x=alt.X(
@@ -194,7 +194,7 @@ def main() -> None:
                 }
             )
     chart3 = (
-        alt.Chart(pl.DataFrame(long3))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(long3))  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=80)
         .encode(
             x=alt.X(
@@ -243,7 +243,7 @@ def main() -> None:
     d4 = pl.DataFrame(rows4)
     d4 = d4.with_columns(row=pl.col("label") + " (" + pl.col("season") + ")")
     chart4 = alt.layer(
-        alt.Chart(d4)  # ty: ignore[unresolved-attribute]
+        alt.Chart(d4)  # ty: ignore[missing-attribute]
         .mark_rule(strokeWidth=2)
         .encode(
             x=alt.X(
@@ -260,7 +260,7 @@ def main() -> None:
                 ),
             ),
         ),
-        alt.Chart(d4)  # ty: ignore[unresolved-attribute]
+        alt.Chart(d4)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=70)
         .encode(
             x="mean:Q",
@@ -275,7 +275,7 @@ def main() -> None:
         ),
         alt.Chart(pl.DataFrame({"v": [0.0]}))
         .mark_rule(strokeDash=[4, 3], color="#888")
-        .encode(x="v:Q"),  # ty: ignore[unresolved-attribute]
+        .encode(x="v:Q"),  # ty: ignore[missing-attribute]
     ).properties(
         width=WIDTH,
         height=380,

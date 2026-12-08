@@ -41,13 +41,13 @@ if MINE.months:
 _argv += ["--seeds", *map(str, MINE.seeds)]
 sys.argv = _argv
 
-import e00572_fit as e  # ty: ignore[unresolved-import]
+import e00572_fit as e  # ty: ignore[import-not-found]
 import e00581_bank as bank
 import e00581_lags as mylags
 import e00581_model as mymodel
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 NAME = "00581-robust-multiweek-lag-encoder-x3"

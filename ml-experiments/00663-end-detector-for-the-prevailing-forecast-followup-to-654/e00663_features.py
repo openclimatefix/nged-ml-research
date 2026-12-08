@@ -12,8 +12,8 @@ Usage: python e00663_features.py [--folds ...] [--data-months ...]
 import argparse
 import time
 
-import e00578_common as k578  # ty: ignore[unresolved-import]
-import e00650_common as c650  # ty: ignore[unresolved-import]
+import e00578_common as k578  # ty: ignore[import-not-found]
+import e00650_common as c650  # ty: ignore[import-not-found]
 import e00663_common as c663
 import e00663_panel as pan
 import numpy as np
@@ -43,7 +43,7 @@ def main() -> None:
     kept = []
     for k in range(c663.N_REWIRINGS):
         graphs[f"rw{k}"] = pan.rewire(nb_of=nb_of, seed=k)
-        kept.append(pan.rewire.kept)  # ty: ignore[unresolved-attribute]
+        kept.append(pan.rewire.kept)  # ty: ignore[missing-attribute]
     print("edges kept by each rewiring:", kept, flush=True)
     panels = {m: pan.load_month_panel(month=m) for m in c663.MONTHS}
     clean = k578.clean()

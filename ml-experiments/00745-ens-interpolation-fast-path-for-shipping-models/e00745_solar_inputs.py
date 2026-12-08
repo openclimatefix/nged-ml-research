@@ -61,9 +61,9 @@ for _name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
 
 import e00666_common as common
 import e00666_solar_inputs as old
-import e00742_solar_inputs as e742  # ty: ignore[unresolved-import]
-import e00743_solar_inputs as e743  # ty: ignore[unresolved-import]
-import e00743_spline as spline  # ty: ignore[unresolved-import]
+import e00742_solar_inputs as e742  # ty: ignore[import-not-found]
+import e00743_solar_inputs as e743  # ty: ignore[import-not-found]
+import e00743_spline as spline  # ty: ignore[import-not-found]
 import e00745_common as paths
 import ml_core.features._nwp as nwp
 import ml_core.features._radiation as radiation

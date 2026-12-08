@@ -35,7 +35,7 @@ Share-valued columns are multiplied by `SCALE` and clipped, as in experiment 598
 from dataclasses import dataclass
 from typing import Final
 
-import e00598_signals as s598  # ty: ignore[unresolved-import]
+import e00598_signals as s598  # ty: ignore[import-not-found]
 import numpy as np
 from scipy.signal import lfilter
 

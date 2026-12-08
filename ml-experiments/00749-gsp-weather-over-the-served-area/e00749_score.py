@@ -37,7 +37,7 @@ import resource
 import sys
 from typing import Any, Final
 
-import e00748_common as c748  # ty: ignore[unresolved-import]
+import e00748_common as c748  # ty: ignore[import-not-found]
 import e00749_common as k
 import numpy as np
 import polars as pl
@@ -493,7 +493,7 @@ def run(*, args: argparse.Namespace) -> None:
 def main() -> None:
     """Parse the arguments, apply the review gate, and run under the failure guard."""
     args = parse_args()
-    import e00740_common as k740  # ty: ignore[unresolved-import]
+    import e00740_common as k740  # ty: ignore[import-not-found]
 
     k740.experiment_root = k.experiment_root
     k740.GateError = k.GateError

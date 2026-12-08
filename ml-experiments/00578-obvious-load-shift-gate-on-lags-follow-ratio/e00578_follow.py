@@ -20,8 +20,8 @@ issued at or before the origin minus 9 h; one example row is printed.
 
 import datetime as dt
 
-import e00572_score as sc  # ty: ignore[unresolved-import]
-import e00578_common as k  # ty: ignore[unresolved-import]
+import e00572_score as sc  # ty: ignore[import-not-found]
+import e00578_common as k  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

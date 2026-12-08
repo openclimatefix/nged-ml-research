@@ -40,7 +40,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Final
 
-import e00754_common as paths  # ty: ignore[unresolved-import]
+import e00754_common as paths  # ty: ignore[import-not-found]
 import e00762_gate as gate
 import e00762_primary_calib as calib
 import e00762_primary_inputs as inputs
@@ -86,7 +86,7 @@ def seeds_for(*, refit: str, limit: int | None) -> list[int]:
 
 def prepare(*, refits: Sequence[str], seed_limit: int | None, marker: Path | None) -> None:
     """Write one pack per refit, streaming the seeds of one refit at a time."""
-    import e00754_score as sc  # ty: ignore[unresolved-import]
+    import e00754_score as sc  # ty: ignore[import-not-found]
 
     if paths.HELD_OUT in refits:
         require_marker(marker=marker)
@@ -200,7 +200,7 @@ def strata_masks(*, pack: inputs.Pack) -> dict[str, np.ndarray]:
 
 def reproduction_gate(*, packs: dict[str, inputs.Pack]) -> list[dict[str, object]]:
     """Compare each pack's P0 CRPS sum per group with experiment 754's stored served-block sums."""
-    import e00754_score as sc  # ty: ignore[unresolved-import]
+    import e00754_score as sc  # ty: ignore[import-not-found]
 
     out: list[dict[str, object]] = []
     for refit, pack in packs.items():

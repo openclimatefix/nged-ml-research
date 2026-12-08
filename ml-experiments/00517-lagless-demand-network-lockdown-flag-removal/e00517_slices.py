@@ -5,7 +5,7 @@ Prints, per group (the eight, the six) and horizon band (day 1, days 2 to 3, day
 folds give a min-to-max range, not a confidence interval.
 """
 
-import e00470_score as score470  # ty: ignore[unresolved-import]
+import e00470_score as score470  # ty: ignore[import-not-found]
 import e00517_score as s
 import matplotlib as mpl
 import numpy as np

@@ -119,9 +119,9 @@ def main() -> None:
             bs = ev[rng.integers(0, len(ev), (4000, len(ev)))].mean(axis=1)
             print(f"{a} minus L1, {col}: mean {ev.mean():+.2f} [{np.quantile(bs, .025):+.2f}, {np.quantile(bs, .975):+.2f}]")  # fmt: skip
     # checks: median minus mean forecast, and mean absolute error of the mean forecast, in force (fam), by arm
-    import e00650_common as c650  # ty: ignore[unresolved-import]
-    import e00650_fit as f650  # ty: ignore[unresolved-import]
-    import e00652_fit as f652  # ty: ignore[unresolved-import]
+    import e00650_common as c650  # ty: ignore[import-not-found]
+    import e00650_fit as f650  # ty: ignore[import-not-found]
+    import e00652_fit as f652  # ty: ignore[import-not-found]
     import e00687_fit as f687
 
     tau = np.array([0.01, 0.05, 0.1, 0.25, 0.4, 0.5, 0.6, 0.75, 0.9, 0.95, 0.99])

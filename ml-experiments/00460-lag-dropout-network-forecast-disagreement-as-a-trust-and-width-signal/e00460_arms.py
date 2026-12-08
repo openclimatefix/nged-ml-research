@@ -29,16 +29,16 @@ import argparse
 from pathlib import Path
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00404_models as models  # ty: ignore[unresolved-import]
-import e00404_report as report  # ty: ignore[unresolved-import]
-import e00404_score as score  # ty: ignore[unresolved-import]
-import e00435_table_p_provisional as prov  # ty: ignore[unresolved-import]
-import e00435_tailcore as tailcore  # ty: ignore[unresolved-import]
-import e00460_heads as heads_mod  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00404_models as models  # ty: ignore[import-not-found]
+import e00404_report as report  # ty: ignore[import-not-found]
+import e00404_score as score  # ty: ignore[import-not-found]
+import e00435_table_p_provisional as prov  # ty: ignore[import-not-found]
+import e00435_tailcore as tailcore  # ty: ignore[import-not-found]
+import e00460_heads as heads_mod  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 WORK_DIR: Final[Path] = heads_mod.WORK_DIR
 MONTHS: Final[tuple[str, ...]] = heads_mod.MONTHS
@@ -70,9 +70,9 @@ def load_head(*, kind: str, month: str, seed: int) -> Head:
         saved = torch.load(
             heads_mod.heads_path(kind="Sd", month=month, seed=seed), weights_only=False
         )
-        return tuple(saved[kind[3:]])  # ty: ignore[invalid-return-type]
+        return tuple(saved[kind[3:]])  # ty: ignore[invalid-explicit-return]
     saved = torch.load(heads_mod.heads_path(kind=kind, month=month, seed=seed), weights_only=False)
-    return tuple(saved["head"])  # ty: ignore[invalid-return-type]
+    return tuple(saved["head"])  # ty: ignore[invalid-explicit-return]
 
 
 def mix(*, heads: list[Head], weights: list[torch.Tensor] | None = None, device: str) -> np.ndarray:
@@ -84,7 +84,7 @@ def mix(*, heads: list[Head], weights: list[torch.Tensor] | None = None, device:
     logs = [
         torch.full((len(h[0]), 1), -float(np.log(k)), dtype=torch.float64)
         if weights is None
-        else torch.log(w.double().clamp(1e-9, 1.0))[:, None]  # ty: ignore[unresolved-attribute]
+        else torch.log(w.double().clamp(1e-9, 1.0))[:, None]  # ty: ignore[missing-attribute]
         for h, w in zip(heads, weights or [None] * k, strict=True)  # ty: ignore[invalid-argument-type]
     ]
     log_w = torch.cat([h[0] + extra for h, extra in zip(heads, logs, strict=True)], dim=1)

@@ -35,7 +35,7 @@ from typing import Final
 for _name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
     os.environ.setdefault(_name, "2")
 
-import e00347_s4_data as data347  # noqa: E402  # isort: skip  # ty: ignore[unresolved-import]
+import e00347_s4_data as data347  # noqa: E402  # isort: skip  # ty: ignore[import-not-found]
 import e00429_data as data  # noqa: E402
 import e00429_run as run  # noqa: E402
 import numpy as np  # noqa: E402

@@ -36,7 +36,7 @@ def figure_auc() -> None:
     """Level-matched AUC of each level-free statistic, with year-block intervals."""
     auc = farm(pl.read_parquet(DATA_DIR / "auc.parquet")).filter(pl.col("gate_statistic"))
     auc = auc.filter(pl.col("auc_level_matched").is_not_nan())
-    base = alt.Chart(auc).encode(  # ty: ignore[unresolved-attribute]
+    base = alt.Chart(auc).encode(  # ty: ignore[missing-attribute]
         y=alt.Y(
             "statistic:N", title=None, sort=alt.SortField("auc_level_matched", order="descending")
         ),
@@ -45,7 +45,7 @@ def figure_auc() -> None:
         ),
     )
     chart = (
-        base.mark_rule(aria=False).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule(aria=False).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "matched_lo:Q",
                 title="Level-matched AUC (0.5 = no separation)",
@@ -53,12 +53,12 @@ def figure_auc() -> None:
             ),
             x2="matched_hi:Q",
         )
-        + base.mark_point(filled=True, size=40, aria=False).encode(x="auc_level_matched:Q")  # ty: ignore[unresolved-attribute]
+        + base.mark_point(filled=True, size=40, aria=False).encode(x="auc_level_matched:Q")  # ty: ignore[missing-attribute]
         + alt.Chart(pl.DataFrame({"x": [0.65]}))
         .mark_rule(strokeDash=[4, 3], color="grey")
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     ).properties(width=WIDTH, height=280)
-    chart.facet(row=alt.Row("farm:N", title=None)).save(OUT_DIR / "figure_1_auc.svg")  # ty: ignore[unresolved-attribute]
+    chart.facet(row=alt.Row("farm:N", title=None)).save(OUT_DIR / "figure_1_auc.svg")  # ty: ignore[missing-attribute]
 
 
 def figure_heatmap() -> None:
@@ -70,11 +70,11 @@ def figure_heatmap() -> None:
         .with_columns(share=pl.col("n_idle") / pl.col("n"))
         .filter(pl.col("n") >= 30)
     )
-    alt.Chart(hw).mark_rect(aria=False).encode(  # ty: ignore[unresolved-attribute]
+    alt.Chart(hw).mark_rect(aria=False).encode(  # ty: ignore[missing-attribute]
         x=alt.X("hour:O", title="Hour of day (UTC)"),
         y=alt.Y("weekday:O", title="Weekday (1 = Monday)"),
         color=alt.Color("share:Q", title="Idle share", scale=alt.Scale(scheme="blues")),
-    ).properties(width=WIDTH, height=130).facet(row=alt.Row("farm:N", title=None)).save(  # ty: ignore[unresolved-attribute]
+    ).properties(width=WIDTH, height=130).facet(row=alt.Row("farm:N", title=None)).save(  # ty: ignore[missing-attribute]
         OUT_DIR / "figure_2_idle_share_weekday_hour.svg"
     )
 
@@ -84,39 +84,39 @@ def figure_ratio() -> None:
     ratio = farm(pl.read_parquet(DATA_DIR / "maintenance_ratio.parquet"))
     base = alt.Chart(ratio).encode(
         y=alt.Y("farm:N", title=None), color=alt.Color("cut_in:N", title="High-wind speed")
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     (
-        base.mark_rule(aria=False).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule(aria=False).encode(  # ty: ignore[missing-attribute]
             x=alt.X("lo:Q", title="Idle share, weekday daytime over other hours"), x2="hi:Q"
         )
-        + base.mark_point(filled=True, aria=False).encode(x="ratio:Q")  # ty: ignore[unresolved-attribute]
+        + base.mark_point(filled=True, aria=False).encode(x="ratio:Q")  # ty: ignore[missing-attribute]
         + alt.Chart(pl.DataFrame({"x": [1.5]}))
         .mark_rule(strokeDash=[4, 3], color="grey")
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     ).properties(width=WIDTH, height=140).save(OUT_DIR / "figure_3_weekday_ratio.svg")
 
 
 def figure_floor() -> None:
     """Median and 95th percentile of the idle floor, as a share of capacity, by year."""
     floor = farm(pl.read_parquet(DATA_DIR / "floor_by_year.parquet")).filter(pl.col("n") >= 200)
-    base = alt.Chart(floor).encode(  # ty: ignore[unresolved-attribute]
+    base = alt.Chart(floor).encode(  # ty: ignore[missing-attribute]
         x=alt.X("year:O", title="Year"),
         color=alt.Color(
             "farm:N", scale=alt.Scale(domain=list(COLOURS), range=list(COLOURS.values()))
         ),
     )
     (
-        base.mark_line(point=True, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_line(point=True, aria=False).encode(  # ty: ignore[missing-attribute]
             y=alt.Y("median:Q", title="Idle floor median (share of capacity)")
         )
-        + base.mark_line(strokeDash=[4, 3], aria=False).encode(y="p95:Q")  # ty: ignore[unresolved-attribute]
+        + base.mark_line(strokeDash=[4, 3], aria=False).encode(y="p95:Q")  # ty: ignore[missing-attribute]
     ).properties(width=WIDTH, height=220).save(OUT_DIR / "figure_4_floor_by_year.svg")
 
 
 def figure_negatives() -> None:
     """Farm B's share of negative readings at ERA5 wind below 2 m/s, by UTC hour."""
     neg = pl.read_parquet(DATA_DIR / "farm_b_negatives_by_hour.parquet")
-    alt.Chart(neg).mark_bar(color=ocf.DATA_BLUE, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    alt.Chart(neg).mark_bar(color=ocf.DATA_BLUE, aria=False).encode(  # ty: ignore[missing-attribute]
         x=alt.X("hour:O", title="Hour of day (UTC)"),
         y=alt.Y(
             "share_negative:Q", title="Share of readings below zero", scale=alt.Scale(domain=[0, 1])
@@ -143,7 +143,7 @@ def figure_agreement() -> None:
         .agg(n=pl.col("n").sum())
         .with_columns(share=pl.col("n") / pl.col("n").sum().over("wind_class"))
     )
-    alt.Chart(both).mark_bar(aria=False).encode(  # ty: ignore[unresolved-attribute]
+    alt.Chart(both).mark_bar(aria=False).encode(  # ty: ignore[missing-attribute]
         y=alt.Y(
             "wind_class:N", title="Shared ERA5 wind", sort=["below 2 m/s", "between", "high wind"]
         ),
@@ -163,7 +163,7 @@ def figure_runs() -> None:
     runs = farm(
         pl.read_parquet(DATA_DIR / "run_buckets.parquet").filter(pl.col("kind").is_in(list(kinds)))
     ).with_columns(definition=pl.col("kind").replace_strict(kinds))
-    alt.Chart(runs).mark_bar(aria=False).encode(  # ty: ignore[unresolved-attribute]
+    alt.Chart(runs).mark_bar(aria=False).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("farm:N", title=None),
         x=alt.X(
             "share_of_half_hours:Q", title="Share of high-wind idle half-hours", stack="normalize"

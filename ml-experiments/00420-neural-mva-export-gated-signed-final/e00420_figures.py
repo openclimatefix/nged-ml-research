@@ -44,14 +44,14 @@ def gain_chart() -> alt.Chart:
             legend=alt.Legend(orient="top", title=None),
         ),
     )
-    dots = base.mark_circle(size=70, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_circle(size=70, aria=False).encode(  # ty: ignore[missing-attribute]
         x=alt.X("gain:Q", title="CRPS gain over P0, points of capacity (larger is better)")
     )
-    rules = base.mark_rule(aria=False).encode(x="lo:Q", x2="hi:Q")  # ty: ignore[unresolved-attribute]
+    rules = base.mark_rule(aria=False).encode(x="lo:Q", x2="hi:Q")  # ty: ignore[missing-attribute]
     zero = (
         alt.Chart(pl.DataFrame({"x": [mde]}))
         .mark_rule(color=ORANGE, strokeDash=[4, 3])
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     return (rules + dots + zero).properties(
         width=WIDTH - 90,
@@ -85,7 +85,7 @@ def crps_chart() -> alt.Chart:
     return (
         alt.Chart(pl.DataFrame(rows))
         .mark_circle(size=80, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("arm:N", title=None, sort=order),
             x=alt.X(
                 "crps:Q",
@@ -141,12 +141,12 @@ def example_chart() -> alt.VConcatChart:
             band = (
                 alt.Chart(f.select("hours", "q05", "q95"))
                 .mark_area(opacity=0.25, color=colour, clip=True)
-                .encode(x="hours:Q", y="q05:Q", y2="q95:Q")  # ty: ignore[unresolved-attribute]
+                .encode(x="hours:Q", y="q05:Q", y2="q95:Q")  # ty: ignore[missing-attribute]
             )
             median = (
                 alt.Chart(f.select("hours", "q50"))
                 .mark_line(color=colour, clip=True, aria=False)
-                .encode(x="hours:Q", y="q50:Q")  # ty: ignore[unresolved-attribute]
+                .encode(x="hours:Q", y="q50:Q")  # ty: ignore[missing-attribute]
             )
             layers += [band, median]
         truth = (
@@ -156,7 +156,7 @@ def example_chart() -> alt.VConcatChart:
                 .select(pl.col("lead").alias("hours"), "truth_points")
             )
             .mark_line(color="black", clip=True, aria=False)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X(
                     "hours:Q",
                     title="Hours after the forecast origin",

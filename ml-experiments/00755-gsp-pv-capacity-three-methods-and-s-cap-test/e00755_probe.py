@@ -174,7 +174,7 @@ def train_surrogate(
     Returns:
         The network with the best holdout loss and the standardisation.
     """
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     config = config or SurrogateConfig()
     torch.set_num_threads(common.SURROGATE_THREADS)
@@ -235,11 +235,11 @@ def train_surrogate(
 
 def predict_mw(*, surrogate: Surrogate, x: np.ndarray) -> np.ndarray:
     """Return the surrogate's predicted mean in MW for input rows `x`."""
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     with torch.no_grad():
         z = torch.as_tensor((x - surrogate.mean) / surrogate.scale, dtype=torch.float32)
-        out = surrogate.network(z)[:, 0].numpy().astype(np.float64)  # ty: ignore[call-non-callable]
+        out = surrogate.network(z)[:, 0].numpy().astype(np.float64)  # ty: ignore[not-callable]
     return out * surrogate.target_scale + surrogate.target_mean
 
 
@@ -734,13 +734,13 @@ def main() -> None:
     elif mode == "asof":
         run_asof()
     elif mode == "inject":
-        import e00755_inject as inject  # ty: ignore[unresolved-import]
+        import e00755_inject as inject  # ty: ignore[import-not-found]
 
         inject.run_grid(method="probe")
     elif mode == "smoke-knot":
         run_smoke_knot()
     elif mode == "smoke-inject":
-        import e00755_inject as inject  # ty: ignore[unresolved-import]
+        import e00755_inject as inject  # ty: ignore[import-not-found]
 
         inject.run_smoke_jobs(method="probe")
     else:

@@ -14,10 +14,10 @@ experiment 417's and experiment 412's. This module adds:
 
 from typing import Final
 
-import e00412_models as m412  # ty: ignore[unresolved-import]
-import e00417_models as m417  # ty: ignore[unresolved-import]
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import e00412_models as m412  # ty: ignore[import-not-found]
+import e00417_models as m417  # ty: ignore[import-not-found]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
 LEVELS: Final[tuple[float, ...]] = m417.LEVELS
 Q0_POINTS: Final[float] = m417.Q0_POINTS

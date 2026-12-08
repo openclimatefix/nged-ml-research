@@ -17,11 +17,11 @@ fits, and `e00377_tall.LAST_WEEKLY_CUT` serves the weekly cadence only. No scrip
 calls any of them for the new months; `e00701_gam_refit.py` takes the cuts from `MONTHS`.
 """
 
-import e00377_common as c377  # ty: ignore[unresolved-import]
-import e00377s2_common as c377s2  # ty: ignore[unresolved-import]
-import e00377s3_stack as s3  # ty: ignore[unresolved-import]
+import e00377_common as c377  # ty: ignore[import-not-found]
+import e00377s2_common as c377s2  # ty: ignore[import-not-found]
+import e00377s3_stack as s3  # ty: ignore[import-not-found]
 import e00701_gam_extend as ext
-import e00700_horizon  # noqa: F401  # ty: ignore[unresolved-import]  (sets the 678 half-hour window before e00377_ens and e00377_run import)
+import e00700_horizon  # noqa: F401  # ty: ignore[import-not-found]  (sets the 678 half-hour window before e00377_ens and e00377_run import)
 
 c377.LAST_RUN = ext.LAST_RUN  # ty: ignore[invalid-assignment]
 c377s2.LAST_RUN = ext.LAST_RUN  # ty: ignore[invalid-assignment]

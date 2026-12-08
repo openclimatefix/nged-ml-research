@@ -17,14 +17,14 @@ import time
 from concurrent.futures import ProcessPoolExecutor
 from datetime import timedelta
 
-import e00349_adaptor as adaptor  # ty: ignore[unresolved-import]
-import e00349_ens as ens  # ty: ignore[unresolved-import]
-import e00349_filters as filters  # ty: ignore[unresolved-import]
-import e00349_fits as fits_module  # ty: ignore[unresolved-import]
-import e00349_run as run349  # ty: ignore[unresolved-import]
-import e00349_run_common as run_common  # ty: ignore[unresolved-import]
+import e00349_adaptor as adaptor  # ty: ignore[import-not-found]
+import e00349_ens as ens  # ty: ignore[import-not-found]
+import e00349_filters as filters  # ty: ignore[import-not-found]
+import e00349_fits as fits_module  # ty: ignore[import-not-found]
+import e00349_run as run349  # ty: ignore[import-not-found]
+import e00349_run_common as run_common  # ty: ignore[import-not-found]
 import e00352_common as common
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.dp_assimilation import DEFAULT_DELAY_HOURS
 from studies.dp_ens import proxy_residual_stream
 from studies.dp_ens_weather import proxy_cache

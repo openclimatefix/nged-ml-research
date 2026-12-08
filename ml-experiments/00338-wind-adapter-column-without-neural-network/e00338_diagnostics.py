@@ -17,12 +17,12 @@ import os
 
 os.environ.setdefault("E00303_TORCH_THREADS", "4")
 
-import e00303_fit as fit303  # isort: skip  # ty: ignore[unresolved-import]
-import e00326_fit as fit326  # isort: skip  # ty: ignore[unresolved-import]
+import e00303_fit as fit303  # isort: skip  # ty: ignore[import-not-found]
+import e00326_fit as fit326  # isort: skip  # ty: ignore[import-not-found]
 import e00338_adapters as adapters
 import e00338_common as common
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 
 def l1(*, core: object, speed: np.ndarray, target: np.ndarray) -> float:

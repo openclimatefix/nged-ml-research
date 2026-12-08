@@ -161,7 +161,7 @@ def cams_relation(*, series: int, era5: pl.DataFrame) -> dict[str, Any]:
     CAMS is hourly and hour-ending; both half-hours of an hour take the value stamped at the end of
     the hour, as `e00418_prep.dense_weather` places it for arm R's pre-training rows.
     """
-    import e00418_prep as prep418  # ty: ignore[unresolved-import]
+    import e00418_prep as prep418  # ty: ignore[import-not-found]
 
     site = k.SITE_OF_SERIES[series]
     cams = pl.read_parquet(prep418.CAMS_PATH).filter(pl.col("site") == site)
@@ -382,19 +382,19 @@ def panel(
         legend=alt.Legend(orient="top", columns=3, labelLimit=0),
     )
     cell_layer = (
-        alt.Chart(alt.Data(values=cells))  # ty: ignore[unresolved-attribute]
+        alt.Chart(alt.Data(values=cells))  # ty: ignore[missing-attribute]
         .mark_geoshape(filled=False, strokeWidth=0.8)
         .encode(color=color)
         .project(type="mercator")
     )
     shape_layer = (
-        alt.Chart(alt.Data(values=shapes))  # ty: ignore[unresolved-attribute]
+        alt.Chart(alt.Data(values=shapes))  # ty: ignore[missing-attribute]
         .mark_geoshape(filled=False, strokeWidth=2)
         .encode(color=color)
         .project(type="mercator")
     )
     home_layer = (
-        alt.Chart(alt.Data(values=home))  # ty: ignore[unresolved-attribute]
+        alt.Chart(alt.Data(values=home))  # ty: ignore[missing-attribute]
         .mark_geoshape(filled=False, strokeWidth=2.5, strokeDash=[4, 2])
         .encode(color=color)
         .project(type="mercator")
@@ -407,7 +407,7 @@ def panel(
         ]
     )
     dot_layer = (
-        alt.Chart(alt.Data(values=dots.to_dicts()))  # ty: ignore[unresolved-attribute]
+        alt.Chart(alt.Data(values=dots.to_dicts()))  # ty: ignore[missing-attribute]
         .mark_circle(size=60, opacity=1, aria=False)
         .encode(
             longitude="longitude:Q",

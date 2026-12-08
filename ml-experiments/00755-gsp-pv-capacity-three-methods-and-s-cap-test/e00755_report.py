@@ -50,8 +50,8 @@ from pathlib import Path
 from statistics import NormalDist
 from typing import Any
 
-import e00753_report as r753  # ty: ignore[unresolved-import]
-import e00753_score as s753  # ty: ignore[unresolved-import]
+import e00753_report as r753  # ty: ignore[import-not-found]
+import e00753_score as s753  # ty: ignore[import-not-found]
 import e00755_scap_common as mine
 import numpy as np
 import polars as pl

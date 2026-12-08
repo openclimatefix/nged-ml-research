@@ -64,12 +64,12 @@ def forest(*, report: dict) -> None:
         )
     )
     layer = (
-        base_chart.mark_rule(color=ocf.DATA_BLUE, strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+        base_chart.mark_rule(color=ocf.DATA_BLUE, strokeWidth=2).encode(  # ty: ignore[missing-attribute]
             x=alt.X("lo:Q", title="Quantile score minus arm 1's (% of arm 1; below 0 is better)"),
             x2="hi:Q",
         )
-        + base_chart.mark_point(color=ocf.DATA_BLUE, filled=True, size=90).encode(x="diff:Q")  # ty: ignore[unresolved-attribute]
-        + alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        + base_chart.mark_point(color=ocf.DATA_BLUE, filled=True, size=90).encode(x="diff:Q")  # ty: ignore[missing-attribute]
+        + alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=ocf.BRAND_ORANGE, strokeDash=[4, 3])
         .encode(x="x:Q")
     )
@@ -115,12 +115,12 @@ def monthly_coverage(*, report: dict) -> None:
     ]
     frame = pl.DataFrame(rows)
     band = (
-        alt.Chart(pl.DataFrame({"lo": [0.85], "hi": [0.95]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"lo": [0.85], "hi": [0.95]}))  # ty: ignore[missing-attribute]
         .mark_rect(color=ocf.DATA_GREEN, opacity=0.25)
         .encode(y="lo:Q", y2="hi:Q")
     )
     lines = (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_line(point=True, strokeWidth=2)
         .encode(
             x=alt.X("month:O", title="Valid month (first row of the scored year is July 2025)"),
@@ -175,12 +175,12 @@ def tails(*, report: dict) -> None:
     ]
     frame = pl.DataFrame(rows)
     ticks = (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_tick(color="#333333", thickness=2, size=40)
         .encode(x=alt.X("quantile:N", sort=list(nominal)), y="nominal:Q")
     )
     points = (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=90)
         .encode(
             x=alt.X("quantile:N", sort=list(nominal), title="Quantile"),

@@ -153,7 +153,7 @@ def check() -> None:
     )  # a stand-in: the check needs no history file
     assert np.isfinite(overlap), "the lag-pattern overlap is not finite"
     assert 0.0 <= overlap <= 1.0, f"the lag-pattern overlap {overlap} is outside 0 to 1"
-    assert out["inject"].any(), "no run was injected"  # ty: ignore[unresolved-attribute]
+    assert out["inject"].any(), "no run was injected"  # ty: ignore[missing-attribute]
     assert (np.asarray(out["add_day"]) != 0).any(), "no day lag was shifted"
     assert (np.asarray(out["add_z"]) != 0).any(), "no target was shifted"
     assert (np.asarray(out["depth"]) != 0).any(), "every depth is zero"
@@ -208,7 +208,7 @@ def draw_plots(*, refit: str, out_dir: Path) -> None:
         chart = (
             alt.Chart(frame)
             .mark_line(aria=False)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("hours:Q", title="Hours after the origin"),
                 y=alt.Y("share:Q", title="Share of capacity"),
                 color=alt.Color(

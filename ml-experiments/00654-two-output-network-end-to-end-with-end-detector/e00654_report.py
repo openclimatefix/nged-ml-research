@@ -10,7 +10,7 @@ Usage: python e00654_report.py
 
 import json
 
-import e00654_common as c654  # ty: ignore[unresolved-import]
+import e00654_common as c654  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

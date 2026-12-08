@@ -14,17 +14,17 @@ form-B stage 2 trained on cross-fitted stage-1 outputs of the corrected ENS rows
 import argparse
 import time
 
-import e00397_prep as prep397  # ty: ignore[unresolved-import]
-import e00418_prep as prep418  # ty: ignore[unresolved-import]
-import e00428_data as data  # ty: ignore[unresolved-import]
-import e00510_common as c  # ty: ignore[unresolved-import]
-import e00510_fit as fit510  # ty: ignore[unresolved-import]
+import e00397_prep as prep397  # ty: ignore[import-not-found]
+import e00418_prep as prep418  # ty: ignore[import-not-found]
+import e00428_data as data  # ty: ignore[import-not-found]
+import e00510_common as c  # ty: ignore[import-not-found]
+import e00510_fit as fit510  # ty: ignore[import-not-found]
 import e00524_rest_score as rs
 import e00524_stage1 as s1
 import e00524_stage2 as s2
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 WEATHER = prep397.WEATHER
 NW = len(WEATHER)

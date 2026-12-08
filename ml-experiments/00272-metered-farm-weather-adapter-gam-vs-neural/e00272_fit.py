@@ -24,7 +24,7 @@ import e00272_common as common
 import e00272_models as models
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.tail_calibration import level_column
 
 N_PROCESSES = 4

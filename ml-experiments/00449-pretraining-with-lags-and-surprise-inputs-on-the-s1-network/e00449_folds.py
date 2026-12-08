@@ -14,10 +14,10 @@ uv run --no-sync python ml-experiments/00449-*/e00449_folds.py
 from datetime import UTC, datetime
 from typing import Final
 
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00448_refs as base  # ty: ignore[unresolved-import]
-import e00449_refs as refs449  # ty: ignore[unresolved-import]
-import e00449_run as run  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00448_refs as base  # ty: ignore[import-not-found]
+import e00449_refs as refs449  # ty: ignore[import-not-found]
+import e00449_run as run  # ty: ignore[import-not-found]
 import polars as pl
 
 CONTRASTS: Final[dict[str, tuple[str, str]]] = {

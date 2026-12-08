@@ -23,23 +23,23 @@ import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00397_models as base  # ty: ignore[unresolved-import]
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00428_data as data  # ty: ignore[unresolved-import]
-import e00448_run as r448  # ty: ignore[unresolved-import]
-import e00510_common as c  # ty: ignore[unresolved-import]
-import e00511_common as k  # ty: ignore[unresolved-import]
-import e00511_fit as f  # ty: ignore[unresolved-import]
-import e00513_data as d513  # ty: ignore[unresolved-import]
-import e00515_placebo as placebo  # ty: ignore[unresolved-import]
-import e00554_model as m  # ty: ignore[unresolved-import]
-import e00562_columns as c562  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00397_models as base  # ty: ignore[import-not-found]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00428_data as data  # ty: ignore[import-not-found]
+import e00448_run as r448  # ty: ignore[import-not-found]
+import e00510_common as c  # ty: ignore[import-not-found]
+import e00511_common as k  # ty: ignore[import-not-found]
+import e00511_fit as f  # ty: ignore[import-not-found]
+import e00513_data as d513  # ty: ignore[import-not-found]
+import e00515_placebo as placebo  # ty: ignore[import-not-found]
+import e00554_model as m  # ty: ignore[import-not-found]
+import e00562_columns as c562  # ty: ignore[import-not-found]
 import e00569_columns as cols
 import e00569_model as xm
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 NAME = "00569-modular-network-inputs-through-matching-encoders-in-pretraining-and-fine-tuning-run-1"
@@ -129,11 +129,11 @@ def load_pretrained(*, model: torch.nn.Module, path: Path) -> None:
     with torch.random.fork_rng(devices=[]):
         torch.manual_seed(FRESH_SEED)
         fresh = base.mlp(
-            n_in=model.mixer_ft[0].in_features,  # ty: ignore[not-subscriptable,unresolved-attribute]
+            n_in=model.mixer_ft[0].in_features,  # ty: ignore[not-subscriptable,missing-attribute]
             hidden=m.MIXER_HIDDEN, layers=2, n_out=3 * m.COMPONENTS, dropout=m.DROPOUT,
         )  # fmt: skip
         base.init_head(head=fresh, components=m.COMPONENTS)
-    model.mixer_ft.load_state_dict(fresh.state_dict())  # ty: ignore[unresolved-attribute]
+    model.mixer_ft.load_state_dict(fresh.state_dict())  # ty: ignore[missing-attribute]
 
 
 def train(
@@ -149,7 +149,7 @@ def train(
     if len(val_idx) > c.VALIDATION_ROWS:
         pick = torch.randperm(len(val_idx), generator=generator)[: c.VALIDATION_ROWS]
         val_idx = val_idx[pick.to(device)]
-    fresh = list(model.mixer_ft.parameters()) if lr == c.FINE_TUNE_LR else []  # ty: ignore[unresolved-attribute]
+    fresh = list(model.mixer_ft.parameters()) if lr == c.FINE_TUNE_LR else []  # ty: ignore[missing-attribute]
     fresh_ids = {id(q) for q in fresh}
     groups = [{"params": [q for q in model.parameters() if id(q) not in fresh_ids], "lr": lr}]
     if fresh:
@@ -239,22 +239,22 @@ def pretrain_columns(*, month: str, pre) -> np.ndarray:
         shapes = d513.ShapeTables(fit_until_idx=fit_idx)
         rng = np.random.default_rng([569, month_code(month=month)])
         present = rng.random(n) < PRESENT_FRACTION
-        shape = shapes.columns(source="placebo" if EX.placebo else "price", target_idx=ti)  # ty: ignore[unresolved-attribute]
+        shape = shapes.columns(source="placebo" if EX.placebo else "price", target_idx=ti)  # ty: ignore[missing-attribute]
         out = np.concatenate(
             [np.where(present[:, None], shape, 0.0), present[:, None]], axis=1
         ).astype(np.float32)
         CHECK["months"].setdefault(month, {})["pretrain_present_share"] = float(present.mean())
         return out
-    real = EX.raw_pretrain(primary=primary, origin_idx=oi, target_idx=ti, shift=None)  # ty: ignore[unresolved-attribute]
-    EX.fit(raw=real)  # ty: ignore[unresolved-attribute]
+    real = EX.raw_pretrain(primary=primary, origin_idx=oi, target_idx=ti, shift=None)  # ty: ignore[missing-attribute]
+    EX.fit(raw=real)  # ty: ignore[missing-attribute]
     stats = stats_file(month=month)
     stats.parent.mkdir(parents=True, exist_ok=True)
-    np.savez(stats, mean=EX.mean, std=EX.std)  # ty: ignore[unresolved-attribute,invalid-argument-type]
-    if not EX.placebo:  # ty: ignore[unresolved-attribute]
+    np.savez(stats, mean=EX.mean, std=EX.std)  # ty: ignore[missing-attribute,invalid-argument-type]
+    if not EX.placebo:  # ty: ignore[missing-attribute]
         CHECK["months"].setdefault(month, {})["pretrain_present_share"] = float(
             np.isfinite(real).all(axis=1).mean()
         )
-        return EX.scale(raw=real)  # ty: ignore[unresolved-attribute]
+        return EX.scale(raw=real)  # ty: ignore[missing-attribute]
     days = placebo.DayStructure(fit_until_idx=fit_idx, allowed=None)
     raw = np.full(real.shape, np.nan, dtype=np.float32)
     todo = np.ones(n, dtype=bool)
@@ -263,9 +263,9 @@ def pretrain_columns(*, month: str, pre) -> np.ndarray:
         idx = np.nonzero(todo & np.isfinite(shift))[0]
         if not len(idx):
             continue
-        got = EX.raw_pretrain(  # ty: ignore[unresolved-attribute]
+        got = EX.raw_pretrain(  # ty: ignore[missing-attribute]
             primary=primary[idx], origin_idx=oi[idx], target_idx=ti[idx], shift=shift[idx]
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         raw[idx] = got
         todo[idx] = False
     CHECK["months"].setdefault(month, {})["pretrain_placebo_rows_without_donor"] = int(todo.sum())
@@ -273,7 +273,7 @@ def pretrain_columns(*, month: str, pre) -> np.ndarray:
     for i, name in enumerate(cols.COLUMNS[BASE]):
         if name.endswith("_present"):
             raw[:, i] = real[:, i]
-    return EX.scale(raw=raw)  # ty: ignore[unresolved-attribute]
+    return EX.scale(raw=raw)  # ty: ignore[missing-attribute]
 
 
 def pretrain(*, device: str) -> None:
@@ -344,17 +344,17 @@ def finetune_columns(*, month: str, primary, origin_idx, target_idx, present) ->
     if BASE == "B4":
         return fc.price_columns(arm=ARGS.arm, target_idx=target_idx, present=present)
     stats = np.load(stats_file(month=month))
-    EX.mean, EX.std = stats["mean"], stats["std"]  # ty: ignore[unresolved-attribute,invalid-assignment]
+    EX.mean, EX.std = stats["mean"], stats["std"]  # ty: ignore[missing-attribute,invalid-assignment]
     table_arm = "B3a" if BASE == "B3c" else BASE
-    getter = fc._raw_placebo if EX.placebo else fc._raw_real  # ty: ignore[unresolved-attribute]
+    getter = fc._raw_placebo if EX.placebo else fc._raw_real  # ty: ignore[missing-attribute]
     raw = getter(arm=table_arm, primary=primary, origin_idx=origin_idx, valid_idx=target_idx)
     flag = np.ones((len(raw), 1), dtype=np.float32)
     if BASE in {"B3a", "B3b", "B3c"}:
         raw = np.concatenate([raw, flag], axis=1)
     if BASE == "B3c":
-        gate = EX._gate(primary=primary)[:, None]  # ty: ignore[unresolved-attribute]
+        gate = EX._gate(primary=primary)[:, None]  # ty: ignore[missing-attribute]
         raw = np.concatenate([raw, np.nan_to_num(raw[:, :5]) * gate], axis=1)
-    return EX.scale(raw=raw)  # ty: ignore[unresolved-attribute]
+    return EX.scale(raw=raw)  # ty: ignore[missing-attribute]
 
 
 _build_month, _build_test = k.build_month, data.build_test

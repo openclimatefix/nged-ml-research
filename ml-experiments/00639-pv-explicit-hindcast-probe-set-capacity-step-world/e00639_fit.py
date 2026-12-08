@@ -17,15 +17,15 @@ import argparse
 import json
 import time
 
-import e00554_model as m  # ty: ignore[unresolved-import]
-import e00634_common as k634  # ty: ignore[unresolved-import]
-import e00634_fit as f634  # ty: ignore[unresolved-import]
+import e00554_model as m  # ty: ignore[import-not-found]
+import e00634_common as k634  # ty: ignore[import-not-found]
+import e00634_fit as f634  # ty: ignore[import-not-found]
 import e00639_common as k
 import e00639_data as d
 import e00639_net as net
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
-from e00510_common import PRETRAIN_LR  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
+from e00510_common import PRETRAIN_LR  # ty: ignore[import-not-found]
 
 DEVICE = "cuda"
 

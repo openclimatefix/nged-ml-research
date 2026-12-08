@@ -1697,7 +1697,7 @@ def render_report(
         parts.append("")
         parts.extend(
             f"- `{arm}` ({len(columns)}): {', '.join(columns)}"
-            for arm, columns in info["arms"].items()  # ty: ignore[unresolved-attribute]
+            for arm, columns in info["arms"].items()  # ty: ignore[missing-attribute]
         )
         parts.append("")
     parts += [
@@ -1862,7 +1862,7 @@ def main() -> int:
         )
         boards[target] = board.with_columns(
             n_columns=pl.col("arm").replace_strict(
-                {arm: len(columns) for arm, columns in arms_json[target]["arms"].items()},  # ty: ignore[unresolved-attribute]
+                {arm: len(columns) for arm, columns in arms_json[target]["arms"].items()},  # ty: ignore[missing-attribute]
                 return_dtype=pl.Int64,
             )
         )

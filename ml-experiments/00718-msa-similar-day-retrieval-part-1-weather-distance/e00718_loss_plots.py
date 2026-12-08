@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 import altair as alt
-import e00713_figures as f713  # ty: ignore[unresolved-import]
+import e00713_figures as f713  # ty: ignore[import-not-found]
 import e00718_figures as fig
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
@@ -59,7 +59,7 @@ def main() -> int:
     domain = [label[a] for a in ARMS[part] if a in label]
     scale = alt.Scale(domain=domain, range=[fig.COLOUR[a] for a in ARMS[part] if a in label])
     chart = (
-        alt.Chart(agg)  # ty: ignore[unresolved-attribute]
+        alt.Chart(agg)  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=1.6)
         .encode(
             x=alt.X("pass:Q", title="Training pass"),

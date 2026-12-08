@@ -159,7 +159,7 @@ def test_validation_truth_stacks_the_actuals_of_the_validation_sets(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The stack holds each set's actual at its primary and grid index, and no set raises."""
-    import e00422_prep as prep422  # ty: ignore[unresolved-import]
+    import e00422_prep as prep422  # ty: ignore[import-not-found]
 
     sites = pl.DataFrame({"time_series_id": [26, 27], "primary": [0, 1]})
     fake = types.SimpleNamespace(sites=lambda: sites)

@@ -3,7 +3,7 @@
 
 import glob
 
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from e00696_audit_common import *  # noqa: F403
 
 E5 = str(E5)

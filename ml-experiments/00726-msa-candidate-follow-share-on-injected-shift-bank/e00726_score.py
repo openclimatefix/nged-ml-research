@@ -503,7 +503,7 @@ def verdict_of(
 
 def site_table() -> tuple[dict[int, int], list[str]]:
     """Return (primary index by time series id, D labels by Primary index)."""
-    import e00578_common as k578  # ty: ignore[unresolved-import]
+    import e00578_common as k578  # ty: ignore[import-not-found]
 
     sites = k578.sites().sort("primary")
     ids = sites["time_series_id"].to_list()
@@ -954,9 +954,9 @@ def run_s6() -> int:
     """
     record = com.assert_pinned_f4()
     print(f"F4 checkout: {record}", flush=True)
-    import e00578_common as k578  # ty: ignore[unresolved-import]
-    import e00715_arms as f4_arms  # ty: ignore[unresolved-import]
-    import e00715_era as f4  # ty: ignore[unresolved-import]
+    import e00578_common as k578  # ty: ignore[import-not-found]
+    import e00715_arms as f4_arms  # ty: ignore[import-not-found]
+    import e00715_era as f4  # ty: ignore[import-not-found]
     from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
     ids = k578.sites().sort("primary")["time_series_id"].to_numpy()

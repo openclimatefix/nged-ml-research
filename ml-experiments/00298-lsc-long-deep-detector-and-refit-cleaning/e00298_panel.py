@@ -17,7 +17,7 @@ from concurrent.futures import ProcessPoolExecutor
 
 import e00298_common as common
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 _CACHE = None
 

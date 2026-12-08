@@ -24,8 +24,8 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Final
 
-import e00660_data as data  # ty: ignore[unresolved-import]
-import e00660_generator as gen  # ty: ignore[unresolved-import]
+import e00660_data as data  # ty: ignore[import-not-found]
+import e00660_generator as gen  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from e00653_common import DAY, E580, GRID_LENGTH, SCORED_FROM, WORK
@@ -34,8 +34,8 @@ from e00653_inject import OFFSET_2019
 from e00653_run import rewire
 from e00653_segment import Event, Params, classify
 from e00653_slow import to_half_hours
-from e00660_ev34_detector import Rig, truths  # ty: ignore[unresolved-import]
-from e00665_score import cell_of, depth_units  # ty: ignore[unresolved-import]
+from e00660_ev34_detector import Rig, truths  # ty: ignore[import-not-found]
+from e00665_score import cell_of, depth_units  # ty: ignore[import-not-found]
 from e00670_search import search_recipients
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 

@@ -41,10 +41,10 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Final
 
-import e00667_export as x667  # ty: ignore[unresolved-import]
-import e00668_score_lib as lib  # ty: ignore[unresolved-import]
-import e00668_slices_primaries as s668  # ty: ignore[unresolved-import]
-import e00704_score as sc  # ty: ignore[unresolved-import]
+import e00667_export as x667  # ty: ignore[import-not-found]
+import e00668_score_lib as lib  # ty: ignore[import-not-found]
+import e00668_slices_primaries as s668  # ty: ignore[import-not-found]
+import e00704_score as sc  # ty: ignore[import-not-found]
 import e00759_common as paths
 import e00759_level as level
 import e00759_stats as st

@@ -64,7 +64,7 @@ def headline() -> None:
     y = alt.Y("label:N", sort=list(ARMS.values()), title=None, axis=alt.Axis(labelLimit=330))
     base = alt.Chart(scores)
     chart = (
-        base.mark_rule(size=2).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule(size=2).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "lo:Q",
                 title="Quantile score (points of capacity; smaller is better)",
@@ -75,7 +75,7 @@ def headline() -> None:
             color=_setting_color(),
             yOffset="setting_label:N",
         )
-        + base.mark_point(filled=True, size=55).encode(  # ty: ignore[unresolved-attribute]
+        + base.mark_point(filled=True, size=55).encode(  # ty: ignore[missing-attribute]
             x="value:Q", y=y, color=_setting_color(), yOffset="setting_label:N"
         )
     ).properties(
@@ -114,15 +114,15 @@ def contrasts() -> None:
         CONTRAST_LABELS["C5"],
     ]
     y = alt.Y("name:N", sort=order, title=None, axis=alt.Axis(labelLimit=330))
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#888888").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#888888").encode(x="x:Q")  # ty: ignore[missing-attribute]
     base = alt.Chart(c)
     chart = (
-        base.mark_rule(size=2, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule(size=2, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
             x=alt.X("lo99:Q", title="Change (%; negative means the first arm is better)"),
             x2="hi99:Q",
             y=y,
         )
-        + base.mark_point(filled=True, size=60, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+        + base.mark_point(filled=True, size=60, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
             x="percent_change:Q", y=y
         )
         + zero
@@ -160,14 +160,14 @@ def tails() -> None:
     y = alt.Y("label:N", sort=list(ARMS.values()), title=None, axis=alt.Axis(labelLimit=330))
     base = alt.Chart(s)
     chart = (
-        base.mark_rule(size=2).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule(size=2).encode(  # ty: ignore[missing-attribute]
             x=alt.X("lo:Q", title="Pinball loss (points of capacity; smaller is better)"),
             x2="hi:Q",
             y=y,
             color=_setting_color(),
             yOffset="setting_label:N",
         )
-        + base.mark_point(filled=True, size=55).encode(  # ty: ignore[unresolved-attribute]
+        + base.mark_point(filled=True, size=55).encode(  # ty: ignore[missing-attribute]
             x="value:Q", y=y, color=_setting_color(), yOffset="setting_label:N"
         )
     ).properties(width=PLOT_WIDTH, height=170)

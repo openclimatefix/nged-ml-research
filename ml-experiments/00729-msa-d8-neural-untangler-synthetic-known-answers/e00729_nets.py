@@ -10,10 +10,10 @@ sign head has one output per half-hour (the logit of the probability of reverse 
 from typing import Final
 
 import e00729_core as core
-import torch  # ty: ignore[unresolved-import]
-import torch.nn.functional as F  # noqa: N812  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
+import torch.nn.functional as F  # noqa: N812  # ty: ignore[import-not-found]
 from e00729_arms import AuxType, HeadType
-from torch import nn  # ty: ignore[unresolved-import]
+from torch import nn  # ty: ignore[import-not-found]
 
 MEAN_SCALE: Final = 20.0
 """A lobe's mean is `MEAN_SCALE * softplus(raw)` points in magnitude."""

@@ -455,7 +455,7 @@ ROWS: Final[tuple[tuple[int, str, object], ...]] = (
 
 def matching_rows(*, state: VerdictState) -> list[int]:
     """Return the numbers of every row of the table whose condition holds (row 8 always does)."""
-    return [n for n, _, cond in ROWS if cond(state)]  # ty: ignore[call-non-callable]
+    return [n for n, _, cond in ROWS if cond(state)]  # ty: ignore[not-callable]
 
 
 def verdict(*, state: VerdictState) -> tuple[int, str]:
@@ -516,7 +516,7 @@ def read_sums(*, month: str, seed: int, out: Path | None = None) -> dict:
             return {k: arr(v) for k, v in o.items()}
         return np.asarray(o, dtype=float) if isinstance(o, list) else o
 
-    return arr(raw)  # ty: ignore[invalid-return-type]
+    return arr(raw)  # ty: ignore[invalid-explicit-return]
 
 
 def primary_indices(*, group: str, labels: list[str], drop: tuple[str, ...] = ()) -> np.ndarray:

@@ -24,16 +24,16 @@ import time
 from pathlib import Path
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00428_data as data  # ty: ignore[unresolved-import]
-import e00448_run as r448  # ty: ignore[unresolved-import]
-import e00510_common as c  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00428_data as data  # ty: ignore[import-not-found]
+import e00448_run as r448  # ty: ignore[import-not-found]
+import e00510_common as c  # ty: ignore[import-not-found]
 import e00515_features as feat
 import e00515_placebo as placebo
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 W: Final[Path] = feat.WORK_DIR
@@ -374,13 +374,13 @@ def checks(*, month: str) -> None:
         month=month, clean=clean, need_pre=True, arms=["W-T", "W-S", "W-X", "W-null"], seam=True
     )
     print(
-        f"{month}: {len(fold.rows.y):,} fine-tuning rows, {len(fold.test.x):,} test rows, {len(fold.pre.x):,} pretraining rows"  # ty: ignore[unresolved-attribute]
-    )  # ty: ignore[unresolved-attribute]
+        f"{month}: {len(fold.rows.y):,} fine-tuning rows, {len(fold.test.x):,} test rows, {len(fold.pre.x):,} pretraining rows"  # ty: ignore[missing-attribute]
+    )  # ty: ignore[missing-attribute]
     print(
         f"placebo: days without a donor per draw {fold.windows.days['ens'].unmatched} (ensemble), widened {fold.windows.days['ens'].widened}; rows without any donor {fold.windows.unfilled}"
     )
     for arm in ("W-T", "W-S", "W-X", "W-null"):
-        for stage, base in (("pre", fold.pre.x), ("ft", fold.rows.x), ("test", fold.test.x)):  # ty: ignore[unresolved-attribute]
+        for stage, base in (("pre", fold.pre.x), ("ft", fold.rows.x), ("test", fold.test.x)):  # ty: ignore[missing-attribute]
             m = fold.matrix(arm=arm, stage=stage, x=base)
             extra = m[:, base.shape[1] :]
             print(

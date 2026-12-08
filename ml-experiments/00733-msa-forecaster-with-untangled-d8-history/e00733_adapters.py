@@ -60,7 +60,7 @@ def arm_tensors_spec(*, arm: str, usable: tuple[str, ...]) -> tuple[tuple[str, .
 
 def d8_index() -> int:
     """Return the Primary index of D8 from experiment 578's site map."""
-    import e00578_common as k578  # ty: ignore[unresolved-import]
+    import e00578_common as k578  # ty: ignore[import-not-found]
 
     sites = k578.sites()
     labels = [str(x) for x in sites.sort("primary")["label"].to_list()]
@@ -96,9 +96,9 @@ def arm_tensors_for(
     choice = channels.read_choice(path=paths.channels_json(root=base))
     kept, reads_rerun, shift_days = arm_tensors_spec(arm=arm, usable=choice.usable)
     index = d8_index()
-    n_primaries = int(data.clean.shape[0])  # ty: ignore[unresolved-attribute]
-    n_grid = int(data.clean.shape[1])  # ty: ignore[unresolved-attribute]
-    std = float(data.target_std[index])  # ty: ignore[unresolved-attribute]
+    n_primaries = int(data.clean.shape[0])  # ty: ignore[missing-attribute]
+    n_grid = int(data.clean.shape[1])  # ty: ignore[missing-attribute]
+    std = float(data.target_std[index])  # ty: ignore[missing-attribute]
     if not kept:
         return (
             inputs.absent_tensors(
@@ -122,7 +122,7 @@ def arm_tensors_for(
             before=before, after=values, ok=ok, shift_steps=shift_days * core.STEPS_PER_DAY
         )
     elif reads_rerun and variant != "stored":
-        outputs = rerun.read_rerun(path=paths.rerun_dir(root=base) / f"{data.month}.npz")  # ty: ignore[unresolved-attribute]
+        outputs = rerun.read_rerun(path=paths.rerun_dir(root=base) / f"{data.month}.npz")  # ty: ignore[missing-attribute]
     tensors = inputs.build_tensors(
         dense_values=values, dense_ok=ok, n_primaries=n_primaries, d8_index=index, target_std=std,
         rerun_outputs=outputs, channels_kept=kept, device=device,
@@ -180,10 +180,10 @@ def build_fold_data_with_run_files(*, pipe: object, device: str, keep_rows: bool
     Returns:
         Experiment 713's `FoldData`.
     """
-    import e00713_inputs as inp713  # ty: ignore[unresolved-import]
+    import e00713_inputs as inp713  # ty: ignore[import-not-found]
 
     data = inp713.build_fold_data(pipe=pipe, device=device, keep_rows=keep_rows)
-    ens = data.source.ens  # ty: ignore[unresolved-attribute]
+    ens = data.source.ens  # ty: ignore[missing-attribute]
     has_rows = ens.filled.any(dim=-1).cpu().numpy()  # (16, n_days)
     first_epoch = int(ens.first_day) + channels.GRID_START_EPOCH_DAY
     days = np.flatnonzero(has_rows.any(axis=0))
@@ -212,9 +212,9 @@ def real_loader(*, root: Path | None = None) -> fit.RealLoader:
     base = paths.data_root() if root is None else root
 
     def load(arm: str, fold: str, seed: int, device: str) -> fit.RealInputs:
-        import e00713_arms as arms713  # ty: ignore[unresolved-import]
-        import e00713_inputs as inp713  # ty: ignore[unresolved-import]
-        import e00713_train as tr713  # ty: ignore[unresolved-import]
+        import e00713_arms as arms713  # ty: ignore[import-not-found]
+        import e00713_inputs as inp713  # ty: ignore[import-not-found]
+        import e00713_train as tr713  # ty: ignore[import-not-found]
         from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
         pipe = inp713.load_pipeline(
@@ -248,7 +248,7 @@ def patch_cpu_tables(*, pipe: object) -> None:
     """
     import torch
 
-    e = pipe.e  # ty: ignore[unresolved-attribute]
+    e = pipe.e  # ty: ignore[missing-attribute]
 
     def attach_tables(*, standardiser: object) -> None:
         cols, origin = e.d560.raw_table(source="ft", cache=e.W560 / "expected")
@@ -276,7 +276,7 @@ def build_weather_cache(
     Returns:
         The path of the cache file.
     """
-    import e00713_inputs as inp713  # ty: ignore[unresolved-import]
+    import e00713_inputs as inp713  # ty: ignore[import-not-found]
     import e00733_world as world
 
     pipe = inp713.load_pipeline(

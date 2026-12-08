@@ -12,7 +12,7 @@ Usage: python e00662_analyse.py [--cutoffs 2026-06 2026-03]
 import argparse
 import json
 
-import e00621_common as k621  # ty: ignore[unresolved-import]
+import e00621_common as k621  # ty: ignore[import-not-found]
 import e00662_common as k
 import numpy as np
 import polars as pl

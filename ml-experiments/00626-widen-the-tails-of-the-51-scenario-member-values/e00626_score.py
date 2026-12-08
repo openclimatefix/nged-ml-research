@@ -16,8 +16,8 @@ nice -n 19 systemd-run --user --scope -p MemoryMax=12G -p OOMPolicy=continue \
 
 import argparse
 
-import e00434_score as s434  # ty: ignore[unresolved-import]
-import e00626_common as c  # ty: ignore[unresolved-import]
+import e00434_score as s434  # ty: ignore[import-not-found]
+import e00626_common as c  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 
@@ -101,7 +101,7 @@ def marginal_rows(*, run: dict, vals: dict, month: str) -> list[dict]:
 def main() -> None:
     """Score every run of the test months."""
     # Imported here because `e00626_common` must install the stand-in for experiment 436's build module first.
-    import e00436_score as s436  # ty: ignore[unresolved-import]
+    import e00436_score as s436  # ty: ignore[import-not-found]
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--max-runs", type=int, default=None)

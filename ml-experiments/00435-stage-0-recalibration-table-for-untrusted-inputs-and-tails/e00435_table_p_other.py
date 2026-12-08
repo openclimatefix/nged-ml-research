@@ -19,7 +19,7 @@ import sys
 from pathlib import Path
 from typing import Final
 
-import e00435_table_p_provisional as prov  # ty: ignore[unresolved-import]
+import e00435_table_p_provisional as prov  # ty: ignore[import-not-found]
 import polars as pl
 from e00435_tailcore import WIDENING, tail_table, widen
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
@@ -70,10 +70,10 @@ def run(
 
 def demand_425() -> pl.DataFrame:
     """Score arms R and A of experiment 425."""
-    import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-    import e00425_prep as prep  # ty: ignore[unresolved-import]
-    import e00425_score as score425  # ty: ignore[unresolved-import]
-    import e00435_tails as tails  # ty: ignore[unresolved-import]
+    import e00377_adapter as adapter  # ty: ignore[import-not-found]
+    import e00425_prep as prep  # ty: ignore[import-not-found]
+    import e00425_score as score425  # ty: ignore[import-not-found]
+    import e00435_tails as tails  # ty: ignore[import-not-found]
 
     months = tuple(
         f"{y}-{m:02d}"
@@ -104,9 +104,9 @@ def demand_425() -> pl.DataFrame:
 
 def wind_429() -> pl.DataFrame:
     """Score every arm of experiment 429."""
-    import e00347_s4_data as data347  # ty: ignore[unresolved-import]
-    import e00429_run as run429  # ty: ignore[unresolved-import]
-    import e00435_tails_wind_solar as ws  # ty: ignore[unresolved-import]
+    import e00347_s4_data as data347  # ty: ignore[import-not-found]
+    import e00429_run as run429  # ty: ignore[import-not-found]
+    import e00435_tails_wind_solar as ws  # ty: ignore[import-not-found]
     import numpy as np
 
     cases = data347.scored_frame()
@@ -146,7 +146,7 @@ def wind_429() -> pl.DataFrame:
 
 def solar_430() -> pl.DataFrame:
     """Score every arm of experiment 430."""
-    import e00435_tails_wind_solar as ws  # ty: ignore[unresolved-import]
+    import e00435_tails_wind_solar as ws  # ty: ignore[import-not-found]
     import numpy as np
 
     out: list[pl.DataFrame] = []
@@ -186,9 +186,9 @@ def stale(*, source: str) -> pl.DataFrame:
 
     The stored quantiles are fractions of capacity; the adapter converts them to MW.
     """
-    import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-    import e00425_prep as prep  # ty: ignore[unresolved-import]
-    import e00435_tails as tails  # ty: ignore[unresolved-import]
+    import e00377_adapter as adapter  # ty: ignore[import-not-found]
+    import e00425_prep as prep  # ty: ignore[import-not-found]
+    import e00435_tails as tails  # ty: ignore[import-not-found]
     import numpy as np
 
     root = ML_EXPERIMENTS_DATA_DIR

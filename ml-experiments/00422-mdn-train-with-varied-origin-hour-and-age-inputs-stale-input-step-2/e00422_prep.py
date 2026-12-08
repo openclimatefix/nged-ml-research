@@ -14,14 +14,14 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00087_fit_demand as fd  # ty: ignore[unresolved-import]
-import e00087_regimes as regimes  # ty: ignore[unresolved-import]
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00410_stale_predict as stale  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00087_fit_demand as fd  # ty: ignore[import-not-found]
+import e00087_regimes as regimes  # ty: ignore[import-not-found]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00410_stale_predict as stale  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-from e00397_models import Layout  # ty: ignore[unresolved-import]
+from e00397_models import Layout  # ty: ignore[import-not-found]
 
 AGE_COLUMNS: Final[tuple[str, ...]] = ("weather_age", "power_age")
 AGE_SCALE_HOURS: Final[float] = 48.0

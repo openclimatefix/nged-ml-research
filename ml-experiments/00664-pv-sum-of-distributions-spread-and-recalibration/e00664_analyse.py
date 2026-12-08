@@ -13,9 +13,9 @@ import argparse
 import json
 from typing import Final
 
-import e00639_analyse as a639  # ty: ignore[unresolved-import]
-import e00639_common as k639  # ty: ignore[unresolved-import]
-import e00644_analyse as a644  # ty: ignore[unresolved-import]
+import e00639_analyse as a639  # ty: ignore[import-not-found]
+import e00639_common as k639  # ty: ignore[import-not-found]
+import e00644_analyse as a644  # ty: ignore[import-not-found]
 import e00664_run as run
 import numpy as np
 

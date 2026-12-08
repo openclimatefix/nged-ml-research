@@ -155,7 +155,7 @@ def heatmap_figure(*, number: int) -> alt.VConcatChart:
     panel = (
         alt.Chart(table)
         .mark_rect(aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "tod:O",
                 axis=alt.Axis(

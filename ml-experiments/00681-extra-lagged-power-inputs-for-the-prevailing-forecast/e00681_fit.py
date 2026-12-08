@@ -23,9 +23,9 @@ sys.path.insert(0, str(next(Path(__file__).resolve().parents[1].glob("00667-*/pr
 
 import e00681_lags as lags
 import numpy as np
-import p667_fit as base  # ty: ignore[unresolved-import]
-import p667_head as head667  # ty: ignore[unresolved-import]
-import torch  # ty: ignore[unresolved-import]
+import p667_fit as base  # ty: ignore[import-not-found]
+import p667_head as head667  # ty: ignore[import-not-found]
+import torch  # ty: ignore[import-not-found]
 
 WIDTH_OF: Final = {"L0": 0, "L1": 8, "L2": 11, "L3": 14}
 BLOCK_OF: Final = {

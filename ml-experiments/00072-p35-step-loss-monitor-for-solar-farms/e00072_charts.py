@@ -121,18 +121,18 @@ def detection_chart() -> alt.TopLevelMixin:
             legend=alt.Legend(title=None, orient="top", columns=2, labelLimit=400),
         ),
     )
-    line = base.mark_line().encode(  # ty: ignore[unresolved-attribute]
+    line = base.mark_line().encode(  # ty: ignore[missing-attribute]
         y=alt.Y(
             "rate:Q",
             title="Share of losses detected (higher is better)",
             scale=alt.Scale(domain=[0, 1]),
         )
     )
-    band = base.mark_errorbar().encode(  # ty: ignore[unresolved-attribute]
+    band = base.mark_errorbar().encode(  # ty: ignore[missing-attribute]
         y=alt.Y("low:Q", title=None), y2="high:Q"
     )
-    points = base.mark_point(filled=True, size=40, aria=False).encode(y="rate:Q")  # ty: ignore[unresolved-attribute]
-    rule = alt.Chart().mark_rule(strokeDash=[4, 3], color="#666").encode(y=alt.datum(0.8))  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=40, aria=False).encode(y="rate:Q")  # ty: ignore[missing-attribute]
+    rule = alt.Chart().mark_rule(strokeDash=[4, 3], color="#666").encode(y=alt.datum(0.8))  # ty: ignore[missing-attribute]
     chart = (
         alt.layer(rule, band, line, points)
         .properties(width=PLOT_WIDTH, height=130)
@@ -201,7 +201,7 @@ def false_alarm_chart() -> alt.Chart:
     )
     frame = pl.DataFrame(rows)
     chart = (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             y=alt.Y(
@@ -265,7 +265,7 @@ def signal_chart() -> alt.TopLevelMixin:
             axis=alt.Axis(values=list(range(8))),
         ),
     )
-    dots = base.mark_circle(size=6, opacity=0.5, color=ocf.DATA_BLUE, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_circle(size=6, opacity=0.5, color=ocf.DATA_BLUE, aria=False).encode(  # ty: ignore[missing-attribute]
         y=alt.Y(
             "signal:Q",
             title="Power relative to normal",
@@ -274,11 +274,11 @@ def signal_chart() -> alt.TopLevelMixin:
         )
     )
     highlighted = (
-        base.transform_filter("datum.low")  # ty: ignore[unresolved-attribute]
+        base.transform_filter("datum.low")  # ty: ignore[missing-attribute]
         .mark_circle(size=14, color=ocf.BRAND_ORANGE, aria=False)
         .encode(y="signal:Q")
     )
-    line = base.mark_line(color="#222", interpolate="step-after", aria=False).encode(y="level:Q")  # ty: ignore[unresolved-attribute]
+    line = base.mark_line(color="#222", interpolate="step-after", aria=False).encode(y="level:Q")  # ty: ignore[missing-attribute]
     return (
         alt.layer(dots, highlighted, line)
         .properties(width=PLOT_WIDTH, height=75)

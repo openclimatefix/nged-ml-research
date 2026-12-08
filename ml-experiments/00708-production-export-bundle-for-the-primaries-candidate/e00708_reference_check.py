@@ -27,8 +27,8 @@ from typing import Final
 
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
-import torch.nn.functional as F  # noqa: N812  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
+import torch.nn.functional as F  # noqa: N812  # ty: ignore[import-not-found]
 
 LEVEL_NAMES: Final = ("q01", "q05", "q10", "q25", "q40", "q50", "q60", "q75", "q90", "q95", "q99")
 K1_QUANTILE_COLUMNS: Final = (1, 5, 9)

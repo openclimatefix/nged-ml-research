@@ -87,7 +87,7 @@ def contrast_chart(*, table: pl.DataFrame, title: str) -> alt.TopLevelMixin:
     Each panel has the zero line and the detectable difference `delta`.
     """
     base = alt.Chart(table).encode(y=alt.Y("contrast:N", title=None))
-    bars = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "lower:Q",
             title="CRPS difference, points of capacity (negative: the treatment is better)",
@@ -95,10 +95,10 @@ def contrast_chart(*, table: pl.DataFrame, title: str) -> alt.TopLevelMixin:
         x2="upper:Q",
         color=alt.Color("contrast:N", legend=None),
     )
-    dots = base.mark_point(filled=True, size=70).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=70).encode(  # ty: ignore[missing-attribute]
         x="point:Q", color=alt.Color("contrast:N", legend=None)
     )
-    zero = base.mark_rule(color=theme.GREY_2).encode(x=alt.datum(0))  # ty: ignore[unresolved-attribute]
+    zero = base.mark_rule(color=theme.GREY_2).encode(x=alt.datum(0))  # ty: ignore[missing-attribute]
     return (
         alt.layer(bars, dots, zero)
         .properties(width=WIDTH // 2, height=90, title=title)
@@ -126,7 +126,7 @@ def fold_chart(
     )
     return alt.layer(
         base.mark_line(point=True),  # ty: ignore[invalid-argument-type]
-        alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(color=theme.GREY_2).encode(y="y:Q"),  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(color=theme.GREY_2).encode(y="y:Q"),  # ty: ignore[missing-attribute]
     ).properties(width=WIDTH, height=220, title=title)
 
 
@@ -143,7 +143,7 @@ def share_chart(
         }
     )
     dots = (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=80, color=theme.DATA_BLUE)
         .encode(
             x=alt.X(
@@ -155,7 +155,7 @@ def share_chart(
         )
     )
     text = (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_text(dx=8, align="left")
         .encode(x="share:Q", y="difference:Q", text="primary:N")
     )
@@ -170,7 +170,7 @@ def gains_chart(*, a: dict[int, float], c: dict[int, float], title: str) -> alt.
         for i, g in d.items()
     ]
     return (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             x=alt.X("primary:N", title=None),
@@ -204,7 +204,7 @@ def pv_and_power_chart(
         index=["day", "hour"], on=["p", "power"], variable_name="series", value_name="value"
     )
     return (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_line()
         .encode(
             x=alt.X("hour:Q", title="Hour of day (UTC)"),

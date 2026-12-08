@@ -166,9 +166,9 @@ def figure_forest(*, shifts: pl.DataFrame) -> alt.TopLevelMixin:
             pl.DataFrame({"low": [common.SHIFT_RATIO_LOW], "high": [common.SHIFT_RATIO_HIGH]})
         )
         .mark_rect(color=ocf.DATA_GREEN, opacity=0.2)
-        .encode(x=alt.X("low:Q", scale=x_scale), x2="high:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x=alt.X("low:Q", scale=x_scale), x2="high:Q")  # ty: ignore[missing-attribute]
     )
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#808080").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#808080").encode(x="x:Q")  # ty: ignore[missing-attribute]
     base = alt.Chart(data).encode(
         y=alt.Y("label:N", sort=order, title=None),
         yOffset=alt.YOffset("primary:N"),
@@ -178,7 +178,7 @@ def figure_forest(*, shifts: pl.DataFrame) -> alt.TopLevelMixin:
             legend=alt.Legend(title=None, orient="top", columns=1),
         ),
     )
-    ranges = base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+    ranges = base.mark_rule().encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "low:Q",
             scale=x_scale,
@@ -186,7 +186,7 @@ def figure_forest(*, shifts: pl.DataFrame) -> alt.TopLevelMixin:
         ),
         x2="high:Q",
     )
-    points = base.mark_point(filled=True, size=40).encode(x=alt.X("ratio_more_pv:Q", scale=x_scale))  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=40).encode(x=alt.X("ratio_more_pv:Q", scale=x_scale))  # ty: ignore[missing-attribute]
     return alt.layer(band, zero, ranges, points).properties(
         width=WIDTH,
         height=520,
@@ -216,7 +216,7 @@ def figure_placebo(*, shifts: pl.DataFrame, placebo: pl.DataFrame) -> alt.TopLev
     bars = (
         alt.Chart(spread)
         .mark_bar(color=ocf.DATA_BLUE_LIGHT, height=14)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("farm:N", title="Farm"),
             x=alt.X("low:Q", scale=scale, title="Shift towards more solar, over the farm's output"),
             x2="high:Q",
@@ -225,7 +225,7 @@ def figure_placebo(*, shifts: pl.DataFrame, placebo: pl.DataFrame) -> alt.TopLev
     dots = (
         alt.Chart(real)
         .mark_point(filled=True, size=70, color=ocf.BRAND_ORANGE)
-        .encode(y="farm:N", x=alt.X("ratio_more_pv:Q", scale=scale))  # ty: ignore[unresolved-attribute]
+        .encode(y="farm:N", x=alt.X("ratio_more_pv:Q", scale=scale))  # ty: ignore[missing-attribute]
     )
     return (bars + dots).properties(
         width=WIDTH,

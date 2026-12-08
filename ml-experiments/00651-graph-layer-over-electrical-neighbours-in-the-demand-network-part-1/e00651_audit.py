@@ -9,8 +9,8 @@ experiment 613 (`e00613_nbscore.load_rows` through `GraphArm`).
 Usage: python e00651_audit.py   (writes CSVs under data/.../00651-.../score/audit/)
 """
 
-import e00583_score as s583  # ty: ignore[unresolved-import]
-import e00597_common as k597  # ty: ignore[unresolved-import]
+import e00583_score as s583  # ty: ignore[import-not-found]
+import e00597_common as k597  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from e00651_score import ARMS, ROOT, ROOT612, GraphArm

@@ -12,10 +12,10 @@ inputs and every `ok` pattern), and `check_pv_gradients` (KF8).
 
 import sys
 
-import e00713_model as mdl  # ty: ignore[unresolved-import]
+import e00713_model as mdl  # ty: ignore[import-not-found]
 import e00716_arms as arms
 import e00716_model as pvm
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 B = 6

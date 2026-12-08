@@ -16,17 +16,17 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00087_fit_demand as fd  # ty: ignore[unresolved-import]
-import e00379_adapter as adapter  # ty: ignore[unresolved-import]
-import e00392_score as s392  # ty: ignore[unresolved-import]
-import e00465_figures as fig465  # ty: ignore[unresolved-import]
-import e00465_sweep as sweep465  # ty: ignore[unresolved-import]
-import e00503_fit as fit  # ty: ignore[unresolved-import]
-import e00503_rules as rules  # ty: ignore[unresolved-import]
-import e00503_score as score  # ty: ignore[unresolved-import]
-import e00503_sweep as sweep  # ty: ignore[unresolved-import]
-import e00503_sweep_report as report  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00087_fit_demand as fd  # ty: ignore[import-not-found]
+import e00379_adapter as adapter  # ty: ignore[import-not-found]
+import e00392_score as s392  # ty: ignore[import-not-found]
+import e00465_figures as fig465  # ty: ignore[import-not-found]
+import e00465_sweep as sweep465  # ty: ignore[import-not-found]
+import e00503_fit as fit  # ty: ignore[import-not-found]
+import e00503_rules as rules  # ty: ignore[import-not-found]
+import e00503_score as score  # ty: ignore[import-not-found]
+import e00503_sweep as sweep  # ty: ignore[import-not-found]
+import e00503_sweep_report as report  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 import xgboost as xgb
@@ -125,17 +125,17 @@ def contrast_figure(*, frame: pl.DataFrame) -> None:
         ),
     )
     base = alt.Chart(data.to_pandas())
-    band = base.mark_rect(opacity=0.12, color=theme.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+    band = base.mark_rect(opacity=0.12, color=theme.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
         x=alt.datum(-score.EQUIVALENCE_LIMIT), x2=alt.datum(score.EQUIVALENCE_LIMIT)
     )
-    zero = base.mark_rule(color=theme.GREY_2, strokeDash=[4, 3]).encode(x=alt.datum(0))  # ty: ignore[unresolved-attribute]
-    line = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    zero = base.mark_rule(color=theme.GREY_2, strokeDash=[4, 3]).encode(x=alt.datum(0))  # ty: ignore[missing-attribute]
+    line = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         x=alt.X("lower:Q"),
         x2="upper:Q",
         y=alt.Y("label:N", title=None, sort=None),
         color=alt.value(theme.DATA_BLUE),
     )
-    dots = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "difference:Q",
             title="CRPS difference (points of capacity; negative = first arm better)",
@@ -189,7 +189,7 @@ def shift_figure() -> None:
         .select("case", "arm", "share")
     )
     chart = (
-        alt.Chart(data.to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(data.to_pandas())  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             y=alt.Y("case:N", title=None, sort=list(CASES.values())),
@@ -251,7 +251,7 @@ def firing_figure() -> None:
     frame = pl.DataFrame(out)
     print(frame)
     chart = (
-        alt.Chart(frame.to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame.to_pandas())  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             y=alt.Y("row set:N", title=None, sort=None),
@@ -400,11 +400,11 @@ def series_chart(
     colour = alt.Color(
         "arm:N", scale=arm_scale(), legend=alt.Legend(title=None, orient="top", labelLimit=400)
     )
-    band90 = base.mark_area(opacity=0.10).encode(x="hour:Q", y="q05:Q", y2="q95:Q", color=colour)  # ty: ignore[unresolved-attribute]
-    band50 = base.mark_area(opacity=0.20).encode(  # ty: ignore[unresolved-attribute]
+    band90 = base.mark_area(opacity=0.10).encode(x="hour:Q", y="q05:Q", y2="q95:Q", color=colour)  # ty: ignore[missing-attribute]
+    band50 = base.mark_area(opacity=0.20).encode(  # ty: ignore[missing-attribute]
         x="hour:Q", y="q25:Q", y2="q75:Q", color=alt.Color("arm:N", scale=arm_scale(), legend=None)
-    )  # ty: ignore[unresolved-attribute]
-    median = base.mark_line().encode(  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
+    median = base.mark_line().encode(  # ty: ignore[missing-attribute]
         x=alt.X("hour:Q", title="Hours after the forecast origin"),
         y=alt.Y("q50:Q", title="Demand (% of effective capacity)", scale=alt.Scale(zero=False)),
         color=alt.Color("arm:N", scale=arm_scale(), legend=None),
@@ -412,17 +412,17 @@ def series_chart(
     actual = (
         alt.Chart(data.filter(pl.col("arm") == ARM_LABELS["a"]).to_pandas())
         .mark_line(color="black", strokeWidth=1.5)
-        .encode(x="hour:Q", y="actual:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="hour:Q", y="actual:Q")  # ty: ignore[missing-attribute]
     )
     layers = [band90, band50, median, actual]
     if span is not None:
         rect = (
-            alt.Chart(pl.DataFrame({"a": [span[0]], "b": [span[1]]}).to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"a": [span[0]], "b": [span[1]]}).to_pandas())  # ty: ignore[missing-attribute]
             .mark_rect(opacity=0.10, color="grey")
             .encode(x="a:Q", x2="b:Q")
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         layers.insert(0, rect)
-    return alt.layer(*layers).properties(  # ty: ignore[invalid-return-type]
+    return alt.layer(*layers).properties(  # ty: ignore[invalid-explicit-return]
         width=WIDTH - 60, height=190, title=alt.TitleParams(title, anchor="start", fontSize=11)
     )
 

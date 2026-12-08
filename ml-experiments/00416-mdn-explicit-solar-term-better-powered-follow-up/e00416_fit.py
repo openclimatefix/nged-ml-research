@@ -24,14 +24,14 @@ from datetime import datetime
 from pathlib import Path
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00397_prep as base  # ty: ignore[unresolved-import]
-import e00405_fit as f5  # ty: ignore[unresolved-import]
-import e00405_models as m5  # ty: ignore[unresolved-import]
-import e00409_fit as f9  # ty: ignore[unresolved-import]
-import e00409_prep as prep  # ty: ignore[unresolved-import]
-import e00416_models as models  # ty: ignore[unresolved-import]
-import torch  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00397_prep as base  # ty: ignore[import-not-found]
+import e00405_fit as f5  # ty: ignore[import-not-found]
+import e00405_models as m5  # ty: ignore[import-not-found]
+import e00409_fit as f9  # ty: ignore[import-not-found]
+import e00409_prep as prep  # ty: ignore[import-not-found]
+import e00416_models as models  # ty: ignore[import-not-found]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 WORK: Final[Path] = (

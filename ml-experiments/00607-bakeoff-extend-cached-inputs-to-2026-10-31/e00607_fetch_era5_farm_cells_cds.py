@@ -16,8 +16,8 @@ the request starts on 2024-03-29 to give 3 days of overlap. No coordinate is pri
 from pathlib import Path
 from typing import Final
 
-import cdsapi  # ty: ignore[unresolved-import]
-import e00288_fetch_era5 as farm  # ty: ignore[unresolved-import]
+import cdsapi  # ty: ignore[import-not-found]
+import e00288_fetch_era5 as farm  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 import xarray as xr

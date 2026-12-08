@@ -162,7 +162,7 @@ def horizon_chart() -> alt.LayerChart:
     model_order = [model for model, _, _ in sorted(HORIZONS, key=lambda row: row[1], reverse=True)]
 
     base = alt.Chart(alt.Data(values=rows))
-    bars = base.mark_bar(color=ocf.BRAND_ORANGE, height=14).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_bar(color=ocf.BRAND_ORANGE, height=14).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "horizon_days:Q",
             title="Forecast horizon (days)",
@@ -173,7 +173,7 @@ def horizon_chart() -> alt.LayerChart:
     )
     labels = base.mark_text(
         font=ocf.FONT_LABEL, fontSize=10, color=ocf.TEXT, align="left", dx=4
-    ).encode(  # ty: ignore[unresolved-attribute]
+    ).encode(  # ty: ignore[missing-attribute]
         x=alt.X("horizon_days:Q"),
         y=alt.Y("model:N", sort=model_order),
         text=alt.Text("horizon_days:Q", format=".3~g"),
@@ -181,7 +181,7 @@ def horizon_chart() -> alt.LayerChart:
     nged_rule = (
         alt.Chart(alt.Data(values=[{"horizon_days": NGED_HORIZON_DAYS}]))
         .mark_rule(color=ocf.TEXT, strokeWidth=1.5, strokeDash=[4, 3])
-        .encode(x=alt.X("horizon_days:Q"))  # ty: ignore[unresolved-attribute]
+        .encode(x=alt.X("horizon_days:Q"))  # ty: ignore[missing-attribute]
     )
     nged_label_row = [{"horizon_days": NGED_HORIZON_DAYS, "label": "NGED's forecast horizon"}]
     nged_label = (
@@ -196,7 +196,7 @@ def horizon_chart() -> alt.LayerChart:
             dy=-4,
             baseline="bottom",
         )
-        .encode(x=alt.X("horizon_days:Q"), text=alt.Text("label:N"))  # ty: ignore[unresolved-attribute]
+        .encode(x=alt.X("horizon_days:Q"), text=alt.Text("label:N"))  # ty: ignore[missing-attribute]
     )
     return alt.LayerChart(layer=[bars, labels, nged_rule, nged_label]).properties(
         width=WIDTH_PX,

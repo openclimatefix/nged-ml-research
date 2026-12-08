@@ -11,7 +11,7 @@ arrays hold 702 half-hours (351 hours), so no weather outside the origin's own r
 
 from typing import Final
 
-import e00377_common as common  # ty: ignore[unresolved-import]
+import e00377_common as common  # ty: ignore[import-not-found]
 
 HORIZON_HALF_HOURS: Final[int] = 678
 common.HORIZON_HALF_HOURS = HORIZON_HALF_HOURS  # ty: ignore[invalid-assignment]

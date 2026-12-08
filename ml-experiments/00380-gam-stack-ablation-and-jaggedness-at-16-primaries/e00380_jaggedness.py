@@ -10,8 +10,8 @@ hand-filtered events. They are registered in the plan of experiment 380.
 from datetime import UTC, datetime
 from typing import Any, Final
 
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00377_score as base  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00377_score as base  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from scipy.stats import spearmanr

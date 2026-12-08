@@ -94,18 +94,18 @@ def figure_contrasts() -> None:
         yOffset="group:N",
         color=colour(),
     )
-    bars = base.mark_rule(size=2).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(size=2).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "lower:Q", title="Arm minus its reference (points of capacity; negative: arm is better)"
         ),
         x2="upper:Q",
     )
-    dots = base.mark_point(filled=True, size=50).encode(x="difference:Q")  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=50).encode(x="difference:Q")  # ty: ignore[missing-attribute]
     zero = (
         alt.Chart(pl.DataFrame({"x": [0.0]}))
         .mark_rule(color="#808080", strokeDash=[4, 3])
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
-    )  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
+    )  # ty: ignore[missing-attribute]
     chart = (zero + bars + dots).properties(
         width=WIDTH - 400,
         height=230,
@@ -137,7 +137,7 @@ def figure_coverage() -> None:
         points = (
             alt.Chart(part)
             .mark_point(filled=True, size=70)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 y=alt.Y(
                     "arm:N",
                     sort=order,
@@ -156,14 +156,14 @@ def figure_coverage() -> None:
         rule = (
             alt.Chart(pl.DataFrame({"x": [nominal]}))
             .mark_rule(color="#808080", strokeDash=[4, 3])
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X(
                     "x:Q",
                     scale=alt.Scale(domain=[0.9, 1.0]),
                     axis=alt.Axis(values=[0.9, 0.95, 1.0]),
                 )
             )
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         charts.append((rule + points).properties(width=(WIDTH - 330) // 3, height=150, title=panel))
     chart = alt.hconcat(*charts).properties(
         title=titled(
@@ -184,7 +184,7 @@ def figure_cold() -> None:
     points = (
         alt.Chart(frame)
         .mark_point(filled=True, size=70)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("arm:N", sort=order, title=None),
             x=alt.X(
                 "coverage:Q",
@@ -197,8 +197,8 @@ def figure_cold() -> None:
     rule = (
         alt.Chart(pl.DataFrame({"x": [0.95]}))
         .mark_rule(color="#808080", strokeDash=[4, 3])
-        .encode(x=alt.X("x:Q", scale=alt.Scale(domain=[0.7, 1.0])))  # ty: ignore[unresolved-attribute]
-    )  # ty: ignore[unresolved-attribute]
+        .encode(x=alt.X("x:Q", scale=alt.Scale(domain=[0.7, 1.0])))  # ty: ignore[missing-attribute]
+    )  # ty: ignore[missing-attribute]
     chart = (rule + points).properties(
         width=WIDTH - 250,
         height=170,

@@ -23,11 +23,11 @@ import time
 from datetime import UTC, datetime
 from typing import Final
 
-import e00437_features as f437  # ty: ignore[unresolved-import]
-import e00667_tables as t667  # ty: ignore[unresolved-import]
+import e00437_features as f437  # ty: ignore[import-not-found]
+import e00667_tables as t667  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-from e00704_common import previous_day_columns  # ty: ignore[unresolved-import]
+from e00704_common import previous_day_columns  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 NAME: Final = "00704-cams-free-inference-for-the-primaries-step-5-network"

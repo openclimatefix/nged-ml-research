@@ -15,9 +15,9 @@ sample does not change when another changes, and every gradient is finite.
 
 import sys
 
-import e00713_model as mdl  # ty: ignore[unresolved-import]
+import e00713_model as mdl  # ty: ignore[import-not-found]
 import e00715_model as f4
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 torch.set_num_threads(1)
 B = 6
