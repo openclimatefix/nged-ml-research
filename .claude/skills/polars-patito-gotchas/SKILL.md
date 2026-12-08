@@ -190,10 +190,10 @@ columns to `String` first for exactly this reason. Two consequences:
    groups, so it reads the *whole* table even when the filter names one partition). Declaring the
    column `String` matches what is on disk, so the scan is typed by `set_model` with no cast, the
    filter pushes straight down, and there is no dtype tension at the write boundary either.
-   Polars does not see through the cast. Measured on Polars 2.2.0 (and earlier on 2.0.0 and
-   1.44.2) on a table partitioned by one column, a filter placed after `.cast(pl.Enum(...))`
-   leaves a separate `FILTER` above a scan of every partition, whether the filter compares with a string, an `Enum`
-   literal, or `is_in`. Filtering on the `String` column *before* the cast prunes to the one
+   Polars does not see through the cast. Measured on Polars 2.2.0 (and earlier on 2.0.0 and 1.44.2)
+   on a table partitioned by one column, a filter placed after `.cast(pl.Enum(...))` leaves a
+   separate `FILTER` above a scan of every partition, whether the filter compares with a string, an
+   `Enum` literal, or `is_in`. Filtering on the `String` column *before* the cast prunes to the one
    partition again.
    `PowerForecast.experiment_name` / `fold_id` (the `power_forecasts` partition columns) and
    `power_fcst_model_name` are `String` for exactly this reason; `PopulationFilter.apply` therefore
