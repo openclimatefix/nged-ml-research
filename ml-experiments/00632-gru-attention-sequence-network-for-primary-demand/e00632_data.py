@@ -24,16 +24,16 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
-import e00087_common as common  # ty: ignore[import-not-found]
-import e00397_prep as prep  # ty: ignore[import-not-found]
-import e00418_prep as prep418  # ty: ignore[import-not-found]
-import e00422_prep as prep422  # ty: ignore[import-not-found]
-import e00437_features as f437  # ty: ignore[import-not-found]
-import e00510_common as c510  # ty: ignore[import-not-found]
-import e00559_extra as extra  # ty: ignore[import-not-found]
+import e00087_common as common  # ty: ignore[unresolved-import]
+import e00397_prep as prep  # ty: ignore[unresolved-import]
+import e00418_prep as prep418  # ty: ignore[unresolved-import]
+import e00422_prep as prep422  # ty: ignore[unresolved-import]
+import e00437_features as f437  # ty: ignore[unresolved-import]
+import e00510_common as c510  # ty: ignore[unresolved-import]
+import e00559_extra as extra  # ty: ignore[unresolved-import]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 NAME: Final[str] = "00632-gru-attention-sequence-network-for-primary-demand"
@@ -102,8 +102,8 @@ def clean_power() -> np.ndarray:
 
 def neighbour_lists() -> list[list[int]]:
     """Return, per Primary index, the Primary indices of its metered electrical neighbours."""
-    import e00400_blend as b400  # ty: ignore[import-not-found]
-    import e00578_common as k578  # ty: ignore[import-not-found]
+    import e00400_blend as b400  # ty: ignore[unresolved-import]
+    import e00578_common as k578  # ty: ignore[unresolved-import]
 
     sites = k578.sites()["label"].to_list()
     index = {label: i for i, label in enumerate(sites)}

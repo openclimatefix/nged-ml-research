@@ -228,7 +228,7 @@ def candidate_origin_days(*, last_day: int) -> np.ndarray:
     Returns:
         The sorted grid days.
     """
-    import e00422_prep as prep422  # ty: ignore[import-not-found]
+    import e00422_prep as prep422  # ty: ignore[unresolved-import]
 
     days = np.arange(CANDIDATE_FIRST_DAY, last_day)
     held, _purged = prep422.purge_masks(origin_day=days - CANDIDATE_FIRST_DAY)
@@ -450,7 +450,7 @@ def line_panel(
     chart = (
         alt.Chart(frame)
         .mark_line(aria=False, clip=True)
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=alt.X("hour:Q", axis=x_axis, scale=alt.Scale(domain=[0, 48], nice=False)),
             y=alt.Y("value:Q", title=y_title, scale=scale),
             color=alt.Color(
@@ -471,7 +471,7 @@ def stack(*, panels: Sequence[alt.Chart], title: str, subtitle: Sequence[str]) -
     return (
         alt.vconcat(*panels, spacing=6)
         .properties(title=alt.TitleParams(title, subtitle=list(subtitle), anchor="start"))
-        .resolve_scale(x="shared", color="independent", strokeDash="independent")  # ty: ignore[invalid-explicit-return]
+        .resolve_scale(x="shared", color="independent", strokeDash="independent")
     )
 
 
@@ -894,8 +894,8 @@ def load_real_examples(*, root: Path) -> list[HistoryExample]:
     Raises:
         Gallery2Error: When a window or an origin reaches a test month.
     """
-    import e00729_core as core729  # ty: ignore[import-not-found]
-    import e00729_stages as stages729  # ty: ignore[import-not-found]
+    import e00729_core as core729  # ty: ignore[unresolved-import]
+    import e00729_stages as stages729  # ty: ignore[unresolved-import]
 
     cal = stages729.build_context().table.calendar
     choice = ch.read_choice(path=paths.channels_json(root=root))
@@ -941,8 +941,8 @@ def load_real_examples(*, root: Path) -> list[HistoryExample]:
 
 def load_synthetic(*, root: Path) -> tuple[list[sy.SegmentArrays], list[Any], dict[str, float]]:
     """Read the validation world, the bank behind it, and the reading's constants."""
-    import e00729_banks as b729  # ty: ignore[import-not-found]
-    import e00730_banks as b730  # ty: ignore[import-not-found]
+    import e00729_banks as b729  # ty: ignore[unresolved-import]
+    import e00730_banks as b730  # ty: ignore[unresolved-import]
 
     arrays, _extra = world.read_world(root=root, kind="validation")
     bank = b729.load_bank(path=b730.bank_path(root=paths.root_730(), kind="validation", seed=None))
@@ -1025,6 +1025,6 @@ def stage_gallery2(args: Any, root: Path) -> dict[str, Any]:
 
 
 def _mw_per_point() -> float:
-    import e00729_core as core729  # ty: ignore[import-not-found]
+    import e00729_core as core729  # ty: ignore[unresolved-import]
 
     return core729.CAPACITY_MVA / core729.POINTS

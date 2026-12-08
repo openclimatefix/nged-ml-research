@@ -1026,7 +1026,7 @@ def test_published_files_name_no_farm() -> None:
 
 def test_series_of_primary_follows_the_grid_sites() -> None:
     """`SERIES_OF_PRIMARY` lists the series of 753's `GRID_SITES`, in order."""
-    import e00753_columns as columns753  # ty: ignore[import-not-found]
+    import e00753_columns as columns753  # ty: ignore[unresolved-import]
 
     assert [common.SITE_OF_SERIES[s] for s in mine.SERIES_OF_PRIMARY] == list(columns753.GRID_SITES)
 

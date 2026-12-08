@@ -92,7 +92,7 @@ def sign_auc_chart(*, rows: pl.DataFrame) -> alt.Chart:
     )
     return (
         base.mark_point(filled=True, size=70, aria=False)
-        .properties(  # ty: ignore[missing-attribute]
+        .properties(  # ty: ignore[unresolved-attribute]
             width=WIDTH_PX - 200,
             height=24 * rows["readout"].n_unique() + 40,
             title=[
@@ -114,12 +114,12 @@ def paired_f1_chart(*, per_cluster: pl.DataFrame) -> alt.Chart:
     line = (
         alt.Chart(pl.DataFrame({"x": [0.0, 1.0], "y": [0.0, 1.0]}))
         .mark_line(color=theme.BLACK_2, strokeDash=[4, 3])
-        .encode(x="x:Q", y="y:Q")  # ty: ignore[missing-attribute]
+        .encode(x="x:Q", y="y:Q")  # ty: ignore[unresolved-attribute]
     )
     pts = (
         alt.Chart(per_cluster)
         .mark_point(filled=True, color=theme.DATA_BLUE, opacity=0.7, aria=False)
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=alt.X("f1_m2:Q", title="M2 F1 (larger is better)", scale=alt.Scale(domain=[0, 1])),
             y=alt.Y(
                 "f1_hindsight:Q",
@@ -155,7 +155,7 @@ def profile_chart(*, profile: pl.DataFrame) -> alt.Chart:
     return (
         alt.Chart(long)
         .mark_line(aria=False)
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=alt.X(
                 "half_hour:Q",
                 title="Half-hour of the day (hour = value / 2)",

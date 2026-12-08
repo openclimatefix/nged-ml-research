@@ -127,7 +127,7 @@ def interpolate_components(
 def read_components(*, settings: object, init: datetime, cells: list[int]) -> pl.DataFrame:
     """Return the run's native wind components at the cells, every stamp and member."""
     return (
-        pl.scan_delta(settings.nwp_data_path)  # ty: ignore[missing-attribute]
+        pl.scan_delta(settings.nwp_data_path)  # ty: ignore[unresolved-attribute]
         .filter(pl.col("init_time") == init, pl.col("h3_index").is_in(cells))
         .select("h3_index", "valid_time", "ensemble_member", *COMPONENTS)
         .collect()

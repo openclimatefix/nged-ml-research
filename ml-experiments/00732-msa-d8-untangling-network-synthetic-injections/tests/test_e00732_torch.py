@@ -73,7 +73,7 @@ def test_changing_the_extra_heads_does_not_change_the_sign_logits(arch: Any) -> 
     x = torch.randn(2, arms.N_CHANNELS, 96)
     before = net(x)[:, 0].detach().clone()
     with torch.no_grad():
-        for p in net.extra.parameters():  # ty: ignore[missing-union-attribute]
+        for p in net.extra.parameters():
             p.add_(5.0 * torch.randn_like(p))
     after = net(x)
     torch.testing.assert_close(after[:, 0], before)
@@ -104,18 +104,18 @@ def test_stop_gradient_blocks_every_extra_loss_from_the_backbone_and_only_those(
         )
         extras = sum(values[k] for k in ("solar", "step", "size", "injection", "night", "monotone"))
         net.zero_grad()
-        extras.backward(retain_graph=True)  # ty: ignore[missing-union-attribute]
+        extras.backward(retain_graph=True)
         grads = [p.grad for p in net.backbone.parameters() if p.grad is not None]
         has = any(float(g.abs().sum()) > 0 for g in grads)
         assert has == expect_backbone_grad
-        assert net.extra.weight.grad is not None  # ty: ignore[missing-union-attribute]
-        assert float(net.extra.weight.grad.abs().sum()) > 0  # ty: ignore[missing-union-attribute, not-callable]
+        assert net.extra.weight.grad is not None
+        assert float(net.extra.weight.grad.abs().sum()) > 0
         net.zero_grad()
         values["sign"].backward()
         assert any(
             float(p.grad.abs().sum()) > 0 for p in net.backbone.parameters() if p.grad is not None
         )
-        assert net.extra.weight.grad is None or float(net.extra.weight.grad.abs().sum()) == 0  # ty: ignore[missing-union-attribute, not-callable]
+        assert net.extra.weight.grad is None or float(net.extra.weight.grad.abs().sum()) == 0
 
 
 def raw_with(

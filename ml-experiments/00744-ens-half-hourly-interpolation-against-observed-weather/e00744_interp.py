@@ -27,7 +27,7 @@ serves every method; `e00744_check.py` shows that they reproduce `ml_core`'s own
 from dataclasses import dataclass
 from typing import Final, Literal
 
-import e00743_spline as spline  # ty: ignore[import-not-found]
+import e00743_spline as spline  # ty: ignore[unresolved-import]
 import numpy as np
 from ml_core.features._radiation import DAYLIGHT_FLOOR_W_M2
 from scipy.interpolate import Akima1DInterpolator, CubicSpline, PchipInterpolator

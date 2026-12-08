@@ -27,7 +27,7 @@ for _d in HERE.parent.glob("*"):
     }:  # fmt: skip
         sys.path.append(str(_d))
 
-import e00713_model as mdl  # ty: ignore[import-not-found]
+import e00713_model as mdl  # ty: ignore[unresolved-import]
 import e00738_common as common
 import e00738_model as model
 import e00738_survival as surv

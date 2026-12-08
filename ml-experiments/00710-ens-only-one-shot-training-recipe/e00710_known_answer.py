@@ -38,21 +38,21 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
-import e00707_arms as arms707  # ty: ignore[import-not-found]
-import e00707_common as common  # ty: ignore[import-not-found]
-import e00707_folds as folds707  # ty: ignore[import-not-found]
-import e00707_models as models  # ty: ignore[import-not-found]
-import e00707_net as net707  # ty: ignore[import-not-found]
-import e00707_prep as prep  # ty: ignore[import-not-found]
-import e00710_arms as arms  # ty: ignore[import-not-found]
-import e00710_fit as fit  # ty: ignore[import-not-found]
-import e00710_folds as folds  # ty: ignore[import-not-found]
-import e00710_inject as inject  # ty: ignore[import-not-found]
-import e00710_net as net  # ty: ignore[import-not-found]
-import e00710_weights as weights  # ty: ignore[import-not-found]
+import e00707_arms as arms707  # ty: ignore[unresolved-import]
+import e00707_common as common  # ty: ignore[unresolved-import]
+import e00707_folds as folds707  # ty: ignore[unresolved-import]
+import e00707_models as models  # ty: ignore[unresolved-import]
+import e00707_net as net707  # ty: ignore[unresolved-import]
+import e00707_prep as prep  # ty: ignore[unresolved-import]
+import e00710_arms as arms  # ty: ignore[unresolved-import]
+import e00710_fit as fit  # ty: ignore[unresolved-import]
+import e00710_folds as folds  # ty: ignore[unresolved-import]
+import e00710_inject as inject  # ty: ignore[unresolved-import]
+import e00710_net as net  # ty: ignore[unresolved-import]
+import e00710_weights as weights  # ty: ignore[unresolved-import]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 
 TOLERANCE_LOOP: Final[float] = 1e-6
 TOLERANCE_PREDICTION: Final[float] = 1e-4

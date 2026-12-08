@@ -96,7 +96,7 @@ def zero_rule(*, x: float = 0.0, dash: Sequence[int] = (4, 3)) -> alt.Chart:
     return (
         alt.Chart(pl.DataFrame({"x": [x]}))
         .mark_rule(aria=False, strokeDash=list(dash), color=ocf.BLACK_1)
-        .encode(x="x:Q")  # ty: ignore[missing-attribute]
+        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
     )
 
 
@@ -135,7 +135,7 @@ def banks_chart(*, frame: pl.DataFrame) -> alt.TopLevelMixin:
     dots = (
         alt.Chart(frame)
         .mark_point(aria=False, filled=True, size=45, opacity=0.8)
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=alt.X(
                 "share:Q",
                 title="Copied share of the injected shift (1 = the forecast moves as far as the lag)",
@@ -148,7 +148,7 @@ def banks_chart(*, frame: pl.DataFrame) -> alt.TopLevelMixin:
     ideal = (
         alt.Chart(frame.select("reading", "ideal").unique())
         .mark_tick(aria=False, color=ocf.BLACK_1, thickness=2, size=60)
-        .encode(x="ideal:Q", y=y)  # ty: ignore[missing-attribute]
+        .encode(x="ideal:Q", y=y)  # ty: ignore[unresolved-attribute]
     )
     return alt.layer(dots, ideal).properties(
         width=WIDTH_PX - 60,
@@ -187,7 +187,7 @@ def per_refit_chart(*, frame: pl.DataFrame, refits: Sequence[str]) -> alt.TopLev
     stripes = (
         alt.Chart(bands)
         .mark_rect(aria=False, opacity=0.35)
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=alt.X("refit:N", sort=list(refits), title="Refit month (valid times in that month)"),
             color=alt.Color(
                 "period:N",
@@ -206,7 +206,7 @@ def per_refit_chart(*, frame: pl.DataFrame, refits: Sequence[str]) -> alt.TopLev
     lines = (
         alt.Chart(frame)
         .mark_line(aria=False, point=True)
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=alt.X("refit:N", sort=list(refits)),
             y=alt.Y(
                 "point:Q",
@@ -222,12 +222,12 @@ def per_refit_chart(*, frame: pl.DataFrame, refits: Sequence[str]) -> alt.TopLev
     zero = (
         alt.Chart(pl.DataFrame({"y": [0.0]}))
         .mark_rule(aria=False, strokeDash=[4, 3], color=ocf.BLACK_1)
-        .encode(y="y:Q")  # ty: ignore[missing-attribute]
+        .encode(y="y:Q")  # ty: ignore[unresolved-attribute]
     )
     return (
         alt.layer(stripes, lines, zero)
         .resolve_scale(color="independent")
-        .properties(width=WIDTH_PX - 40, height=200)  # ty: ignore[missing-attribute]
+        .properties(width=WIDTH_PX - 40, height=200)
     )
 
 
@@ -258,7 +258,7 @@ def contrasts_chart(*, verdict: dict[str, Any]) -> alt.TopLevelMixin:
     )
     y = alt.Y("contrast:N", title=None)
     base = alt.Chart(frame)
-    rules = base.mark_rule(aria=False, strokeWidth=2).encode(  # ty: ignore[missing-attribute]
+    rules = base.mark_rule(aria=False, strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
         x=alt.X(
             "low:Q", title="Change in CRPS (points of capacity; below 0 favours the first arm)"
         ),
@@ -267,7 +267,7 @@ def contrasts_chart(*, verdict: dict[str, Any]) -> alt.TopLevelMixin:
         yOffset=alt.YOffset("kind:N"),
         color=colour,
     )
-    dots = base.mark_point(aria=False, filled=True, size=50).encode(  # ty: ignore[missing-attribute]
+    dots = base.mark_point(aria=False, filled=True, size=50).encode(  # ty: ignore[unresolved-attribute]
         x="point:Q", y=y, yOffset=alt.YOffset("kind:N"), color=colour
     )
     gain = zero_rule(x=-paths.G_PORT, dash=(2, 2)).encode(color=alt.value(ocf.VISUALISATION_TEAL))
@@ -287,12 +287,12 @@ def per_primary_chart(*, verdict: dict[str, Any]) -> alt.TopLevelMixin:
     ).sort("point")
     base = alt.Chart(frame)
     y = alt.Y("primary:N", title=None, sort=frame["primary"].to_list())
-    rules = base.mark_rule(aria=False, strokeWidth=2, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
+    rules = base.mark_rule(aria=False, strokeWidth=2, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
         x=alt.X("lower:Q", title="P1 minus P0, CRPS (points of capacity; below 0 favours P1)"),
         x2="upper:Q",
         y=y,
     )
-    dots = base.mark_point(aria=False, filled=True, size=40, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
+    dots = base.mark_point(aria=False, filled=True, size=40, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
         x="point:Q", y=y
     )
     return alt.layer(rules, dots, zero_rule()).properties(
@@ -348,11 +348,11 @@ def forecast_panel(
     band = (
         alt.Chart(data)
         .mark_area(aria=False, opacity=0.5, color=ARM_LIGHT[arm])
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=x, y=alt.Y("q05:Q", title="Share of capacity (%)"), y2="q95:Q"
         )
     )
-    median = alt.Chart(data).mark_line(aria=False, color=ARM_COLOURS[arm]).encode(x=x, y="q50:Q")  # ty: ignore[missing-attribute]
+    median = alt.Chart(data).mark_line(aria=False, color=ARM_COLOURS[arm]).encode(x=x, y="q50:Q")  # ty: ignore[unresolved-attribute]
     actual_marks: Any = alt.Chart(data).mark_line(aria=False, color=ocf.BLACK_1, strokeDash=[3, 2])
     actual = actual_marks.encode(x=x, y="actual:Q")
     return alt.layer(band, median, actual).properties(width=WIDTH_PX - 40, height=95, title=title)
@@ -503,7 +503,7 @@ def level_change_chart(*, frames: dict[str, pl.DataFrame]) -> alt.TopLevelMixin:
         panels.append(
             alt.Chart(frame)
             .mark_line(aria=False)
-            .encode(  # ty: ignore[missing-attribute]
+            .encode(  # ty: ignore[unresolved-attribute]
                 x=alt.X(
                     "hours:Q",
                     title="Hours after the level change",
@@ -578,7 +578,7 @@ def loss_chart(*, frame: pl.DataFrame) -> alt.TopLevelMixin:
             legend=None,
             scale=alt.Scale(domain=["training", "validation"], range=[[4, 3], [1, 0]]),
         )
-        lines: Any = base.mark_line(aria=False).encode(strokeDash=dash)  # ty: ignore[missing-attribute]
+        lines: Any = base.mark_line(aria=False).encode(strokeDash=dash)  # ty: ignore[unresolved-attribute]
         kept: Any = base.transform_filter("datum.kept && datum.split == 'validation'").mark_point(
             aria=False, filled=True, size=70
         )
@@ -609,7 +609,7 @@ def pattern_chart(*, frame: pl.DataFrame, overlap: float) -> alt.TopLevelMixin:
     return (
         alt.Chart(frame)
         .mark_bar(aria=False)
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             y=alt.Y("pattern:N", title="Lags shifted", sort=["day only", "week only", "both"]),
             x=alt.X(
                 "share:Q", title="Share of shifted training rows", scale=alt.Scale(domain=[0, 1])

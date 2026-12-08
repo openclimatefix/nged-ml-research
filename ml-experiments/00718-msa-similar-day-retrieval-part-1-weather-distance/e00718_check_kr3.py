@@ -22,7 +22,7 @@ import e00718_retrieval as ret
 import e00718_retrieval_reference as ref
 import e00718_tables as tab
 import numpy as np
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 
 GRID_START = date(2019, 9, 1)
 MEASURE_OF = {
@@ -37,7 +37,7 @@ MEASURE_OF = {
 def raw_arrays(*, source, holidays: set | frozenset = frozenset()) -> dict:
     """Return the loaded arrays as plain NumPy arrays, read from the source and not from `PoolArrays`."""
     n_grid = source.n_grid
-    import e00422_prep as prep422  # ty: ignore[import-not-found]
+    import e00422_prep as prep422  # ty: ignore[unresolved-import]
 
     return {
         "finite": torch.isfinite(source.power_z).cpu().numpy(),

@@ -21,7 +21,7 @@ import polars as pl
 
 # isort: split
 import altair as alt
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 
 TARGET_ROW: Final = 0
 """The index of the target row among the 15 rows of the across-day attention."""
@@ -113,7 +113,7 @@ def heatmap(*, matrix: np.ndarray, x_title: str, y_title: str, title: str) -> al
     return (
         alt.Chart(data)
         .mark_rect()
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=alt.X("x:O", title=x_title, axis=alt.Axis(labelOverlap=True)),
             y=alt.Y("y:O", title=y_title, axis=alt.Axis(labelOverlap=True)),
             color=alt.Color(
@@ -284,8 +284,8 @@ def open_fold(
     Returns:
         The network, the `UntSource` (with `data` attached as `.data`), and the native origin indices.
     """
-    import e00713_inputs as inp713  # ty: ignore[import-not-found]
-    import e00713_train as tr713  # ty: ignore[import-not-found]
+    import e00713_inputs as inp713  # ty: ignore[unresolved-import]
+    import e00713_train as tr713  # ty: ignore[unresolved-import]
     import e00733_adapters as adapters
     import e00733_predictions as pr
 
@@ -306,7 +306,7 @@ def open_fold(
             target_std=data.target_std, month=fold, placebo_pool=None,
         )  # fmt: skip
         origins = pr.validation_origins(world_=world_, data=data)
-    source.data = data  # ty: ignore[missing-attribute]
+    source.data = data  # ty: ignore[unresolved-attribute]
     return net, source, np.asarray(origins)
 
 
@@ -325,8 +325,8 @@ def real_case_maps(
     Returns:
         `extract`'s maps.
     """
-    import e00713_layout as lay  # ty: ignore[import-not-found]
-    import e00713_train as tr713  # ty: ignore[import-not-found]
+    import e00713_layout as lay  # ty: ignore[unresolved-import]
+    import e00713_train as tr713  # ty: ignore[unresolved-import]
 
     samples = tr713.SampleSet(
         np.array([d8]), np.array([origin + lay.NATIVE_OFFSET_STEPS]), np.zeros(1, bool)
@@ -342,7 +342,7 @@ def mean_target_shortwave(*, source: Any, d8: int, origins: np.ndarray) -> np.nd
 
     The shortwave is column 0 of the dense weather.
     """
-    import e00713_layout as lay  # ty: ignore[import-not-found]
+    import e00713_layout as lay  # ty: ignore[unresolved-import]
 
     dense = source.source.dense_weather
     out = np.full(len(origins), np.nan)

@@ -25,8 +25,8 @@ import json
 import sys
 import time
 
-import e00713_inputs as inp  # ty: ignore[import-not-found]
-import e00713_layout as lay713  # ty: ignore[import-not-found]
+import e00713_inputs as inp  # ty: ignore[unresolved-import]
+import e00713_layout as lay713  # ty: ignore[unresolved-import]
 import e00718_arms as arms
 import e00718_batch as fb
 import e00718_build_tables as bt
@@ -35,7 +35,7 @@ import e00718_layout as lay
 import e00718_tables as tab
 import e00718_weather_lookahead as lookahead
 import numpy as np
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 
 
 def cpu_only_cuda_calls() -> None:

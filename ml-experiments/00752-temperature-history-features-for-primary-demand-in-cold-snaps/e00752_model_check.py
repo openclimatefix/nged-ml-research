@@ -11,9 +11,9 @@ outputs differ when the columns are not zero. PYTHONPATH: source `ml-experiments
 needs `torch`. Usage: `python e00752_model_check.py`.
 """
 
-import e00574_model as mod  # ty: ignore[import-not-found]
+import e00574_model as mod  # ty: ignore[unresolved-import]
 import e00752_model as model
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 
 N_PRIMARIES, N_KNOTS, N_B1, ROWS = 16, 9, 14, 64
 GRID = 400
@@ -31,8 +31,8 @@ def build(*, n_new: int, seed: int) -> torch.nn.Module:
     last = net.mixer_ft[  # ty: ignore[not-subscriptable]
         -1
     ]  # the head starts at zero, so give it weights that make the output depend on the encoders
-    last.weight.data = (  # ty: ignore[missing-attribute, missing-union-attribute]
-        torch.randn(last.weight.shape, generator=torch.Generator().manual_seed(9)) * 0.3  # ty: ignore[missing-attribute, missing-union-attribute]
+    last.weight.data = (  # ty: ignore[unresolved-attribute]
+        torch.randn(last.weight.shape, generator=torch.Generator().manual_seed(9)) * 0.3  # ty: ignore[unresolved-attribute]
     )
     return net
 
@@ -41,10 +41,10 @@ def main() -> None:
     """Run the checks."""
     r1, th, th2 = build(n_new=0, seed=3), build(n_new=16, seed=3), build(n_new=16, seed=3)
     assert type(r1).__name__ == "AuxLagMdn", type(r1)
-    w_r1, w_th = r1.weather[0].weight, th.weather[0].weight  # ty: ignore[not-subscriptable, missing-attribute, missing-union-attribute]
+    w_r1, w_th = r1.weather[0].weight, th.weather[0].weight  # ty: ignore[not-subscriptable, unresolved-attribute]
     assert w_th.shape[1] == w_r1.shape[1] + 16, (w_th.shape, w_r1.shape)
     assert torch.equal(w_th[:, : w_r1.shape[1]], w_r1), "original weights differ"
-    assert torch.equal(w_th[:, w_r1.shape[1] :], th2.weather[0].weight[:, w_r1.shape[1] :]), (  # ty: ignore[not-subscriptable, missing-attribute, missing-union-attribute]
+    assert torch.equal(w_th[:, w_r1.shape[1] :], th2.weather[0].weight[:, w_r1.shape[1] :]), (  # ty: ignore[not-subscriptable, unresolved-attribute]
         "new weights differ between builds"
     )
     print(
@@ -75,7 +75,7 @@ def main() -> None:
         "n_b1",
         th.n_b1,
         "weather input width",
-        th.weather[0].in_features,  # ty: ignore[not-subscriptable, missing-attribute, missing-union-attribute]
+        th.weather[0].in_features,  # ty: ignore[not-subscriptable, unresolved-attribute]
     )
     assert not torch.allclose(a, c, atol=1e-6), "non-zero TH columns changed nothing"
     print(

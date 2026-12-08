@@ -190,27 +190,27 @@ def panel_chart(
         layers.append(
             alt.Chart(losses)
             .mark_rect(color=ocf.DATA_SKY_LIGHT, opacity=0.45, aria=False)
-            .encode(x="start_day:Q", x2="end_day:Q")  # ty: ignore[missing-attribute]
+            .encode(x="start_day:Q", x2="end_day:Q")  # ty: ignore[unresolved-attribute]
         )
     layers.append(
         alt.Chart(rows.drop_nulls("maximum_share"))
         .mark_point(size=9, color="#8a8a8a", filled=True, opacity=0.8, aria=False)
-        .encode(x=x, y=y)  # ty: ignore[missing-attribute]
+        .encode(x=x, y=y)  # ty: ignore[unresolved-attribute]
     )
     line_rows = rows.drop_nulls("capacity_share")
     if line_rows.height:
         layers.append(
             alt.Chart(line_rows)
             .mark_line(color=ocf.BRAND_ORANGE, strokeWidth=2, clip=True, aria=False)
-            .encode(x=x, y=alt.Y("capacity_share:Q", scale=alt.Scale(domain=[0, top_mw])))  # ty: ignore[missing-attribute]
+            .encode(x=x, y=alt.Y("capacity_share:Q", scale=alt.Scale(domain=[0, top_mw])))  # ty: ignore[unresolved-attribute]
         )
     if missing_note is not None:
         layers.append(
             alt.Chart(pl.DataFrame({"x": [days / 2], "y": [top_mw * 0.5], "t": [missing_note]}))
             .mark_text(color=ocf.BLACK_1, fontSize=11, aria=False)
-            .encode(x="x:Q", y="y:Q", text="t:N")  # ty: ignore[missing-attribute]
+            .encode(x="x:Q", y="y:Q", text="t:N")  # ty: ignore[unresolved-attribute]
         )
-    return alt.layer(*layers).properties(  # ty: ignore[invalid-explicit-return]
+    return alt.layer(*layers).properties(  # ty: ignore[invalid-return-type]
         width=width,
         height=PANEL_HEIGHT_PX,
         title=alt.TitleParams(title, anchor="start", fontSize=12),

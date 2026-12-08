@@ -98,14 +98,14 @@ def cut_over_figure(*, frame: pl.DataFrame, names: dict[int, str]) -> alt.VConca
         .with_columns(series=pl.col("column").replace_strict({col(s): names[s] for s in order}))
     )
     rule = (
-        alt.Chart(pl.DataFrame({"time": [KNOWN_FLIP_INSTANT]}))  # ty: ignore[missing-attribute]
+        alt.Chart(pl.DataFrame({"time": [KNOWN_FLIP_INSTANT]}))  # ty: ignore[unresolved-attribute]
         .mark_rule(color=BRAND_ORANGE, strokeDash=[4, 3], aria=False)
         .encode(x="time:T")
     )
     panels = []
     for series in order:
         line = (
-            alt.Chart(long.filter(pl.col("series") == names[series]))  # ty: ignore[missing-attribute]
+            alt.Chart(long.filter(pl.col("series") == names[series]))  # ty: ignore[unresolved-attribute]
             .mark_line(color=DATA_BLUE, strokeWidth=1, aria=False)
             .encode(
                 x=alt.X("time:T", title=None, axis=alt.Axis(format="%d %b")),
@@ -113,7 +113,7 @@ def cut_over_figure(*, frame: pl.DataFrame, names: dict[int, str]) -> alt.VConca
             )
         )
         zero = (
-            alt.Chart(pl.DataFrame({"mw": [0.0]}))  # ty: ignore[missing-attribute]
+            alt.Chart(pl.DataFrame({"mw": [0.0]}))  # ty: ignore[unresolved-attribute]
             .mark_rule(color=GREY_3, aria=False)
             .encode(y="mw:Q")
         )
@@ -183,7 +183,7 @@ def monthly_grid_figure(*, monthly: pl.DataFrame, names: dict[int, str]) -> alt.
     )
     substation_order = [names[s] for s in SUBSTATIONS_MW]
     substations = (
-        alt.Chart(rows.filter(pl.col("series_id").is_in(list(SUBSTATIONS_MW))))  # ty: ignore[missing-attribute]
+        alt.Chart(rows.filter(pl.col("series_id").is_in(list(SUBSTATIONS_MW))))  # ty: ignore[unresolved-attribute]
         .mark_rect(aria=False)
         .encode(
             x=alt.X("yearmonth(month):T", title=None, axis=alt.Axis(format="%Y")),
@@ -196,7 +196,7 @@ def monthly_grid_figure(*, monthly: pl.DataFrame, names: dict[int, str]) -> alt.
     generator_rows = rows.filter(pl.col("series_id").is_in(list(GENERATORS_WITH_DATA)))
     generator_order = sorted(generator_rows["name"].unique().to_list(), key=lambda s: int(s[1:]))
     generators = (
-        alt.Chart(generator_rows)  # ty: ignore[missing-attribute]
+        alt.Chart(generator_rows)  # ty: ignore[unresolved-attribute]
         .mark_rect(aria=False)
         .encode(
             x=alt.X(
@@ -253,7 +253,7 @@ def power_check_figure(*, injections: pl.DataFrame, names: dict[int, str]) -> al
     )
     order = display_order(series=MW_SERIES, names=names)
     dots = (
-        alt.Chart(per_series)  # ty: ignore[missing-attribute]
+        alt.Chart(per_series)  # ty: ignore[unresolved-attribute]
         .mark_point(filled=True, size=70, aria=False)
         .encode(
             x=alt.X(
@@ -283,11 +283,11 @@ def power_check_figure(*, injections: pl.DataFrame, names: dict[int, str]) -> al
         )
     )
     target = (
-        alt.Chart(pl.DataFrame({"count": [FOUND_TARGET]}))  # ty: ignore[missing-attribute]
+        alt.Chart(pl.DataFrame({"count": [FOUND_TARGET]}))  # ty: ignore[unresolved-attribute]
         .mark_rule(color=GREY_3, strokeDash=[4, 3], aria=False)
         .encode(x="count:Q")
     )
-    return alt.layer(target, dots).properties(  # ty: ignore[invalid-explicit-return]
+    return alt.layer(target, dots).properties(  # ty: ignore[invalid-return-type]
         width=CONTENT_WIDTH_PX - 200,
         height=16 * len(order),
         title=alt.TitleParams(
@@ -333,7 +333,7 @@ def first_days_figure(*, frame: pl.DataFrame, names: dict[int, str]) -> alt.Face
     long = pl.concat(parts)
     order = display_order(series=(*MW_SERIES, *MVA_SERIES), names=names)
     line = (
-        alt.Chart()  # ty: ignore[missing-attribute]
+        alt.Chart()  # ty: ignore[unresolved-attribute]
         .mark_line(color=DATA_BLUE, strokeWidth=0.8, aria=False)
         .encode(
             x=alt.X(
@@ -393,7 +393,7 @@ def generator_event_figure(
         share=pl.col("x") / scale,
     )
     line = (
-        alt.Chart(window)  # ty: ignore[missing-attribute]
+        alt.Chart(window)  # ty: ignore[unresolved-attribute]
         .mark_line(color=DATA_BLUE, strokeWidth=1, aria=False)
         .encode(
             x=alt.X(
@@ -405,16 +405,16 @@ def generator_event_figure(
         )
     )
     zero = (
-        alt.Chart(pl.DataFrame({"share": [0.0]}))  # ty: ignore[missing-attribute]
+        alt.Chart(pl.DataFrame({"share": [0.0]}))  # ty: ignore[unresolved-attribute]
         .mark_rule(color=GREY_3, aria=False)
         .encode(y="share:Q")
     )
     flagged = (
-        alt.Chart(pl.DataFrame({"days": [0.0]}))  # ty: ignore[missing-attribute]
+        alt.Chart(pl.DataFrame({"days": [0.0]}))  # ty: ignore[unresolved-attribute]
         .mark_rule(color=BRAND_ORANGE, strokeDash=[4, 3], aria=False)
         .encode(x="days:Q")
     )
-    return alt.layer(zero, line, flagged).properties(  # ty: ignore[invalid-explicit-return]
+    return alt.layer(zero, line, flagged).properties(  # ty: ignore[invalid-return-type]
         width=CONTENT_WIDTH_PX - 80,
         height=160,
         title=alt.TitleParams(
@@ -448,7 +448,7 @@ def mva_figure(*, shifts: pl.DataFrame, names: dict[int, str]) -> alt.VConcatCha
     for series in MVA_PRIMARIES:
         own = shifts.filter(pl.col("series_id") == series)
         line = (
-            alt.Chart(own)  # ty: ignore[missing-attribute]
+            alt.Chart(own)  # ty: ignore[unresolved-attribute]
             .mark_line(color=DATA_BLUE, strokeWidth=1, aria=False)
             .encode(
                 x=alt.X(
@@ -458,7 +458,7 @@ def mva_figure(*, shifts: pl.DataFrame, names: dict[int, str]) -> alt.VConcatCha
             )
         )
         marks = (
-            alt.Chart(own.filter("persistent"))  # ty: ignore[missing-attribute]
+            alt.Chart(own.filter("persistent"))  # ty: ignore[unresolved-attribute]
             .mark_tick(color=BRAND_ORANGE, thickness=1, aria=False)
             .encode(x="day:T", y="ratio_after:Q")
         )

@@ -28,10 +28,10 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Final
 
-import e00713_model as mdl  # ty: ignore[import-not-found]
-import torch  # ty: ignore[import-not-found]
-from torch import nn  # ty: ignore[import-not-found]
-from torch.utils.checkpoint import checkpoint  # ty: ignore[import-not-found]
+import e00713_model as mdl  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[unresolved-import]
+from torch import nn  # ty: ignore[unresolved-import]
+from torch.utils.checkpoint import checkpoint  # ty: ignore[unresolved-import]
 
 N_SLOTS: Final = 6
 D_N: Final = 32
@@ -305,7 +305,7 @@ class F4Net(mdl.MsaNet):
         n_out = self.nbr_ln_out(encoded) * vis[..., None].to(encoded.dtype)
         return n_out, vis
 
-    def forward(  # ty: ignore[incompatible-method-override]
+    def forward(  # ty: ignore[invalid-method-override]
         self,
         inp: mdl.MsaInputs,
         nbr: NeighbourInputs | None = None,
@@ -365,7 +365,7 @@ class F4Net(mdl.MsaNet):
             nbr_attention = []
             batch = len(inp.primary)
             for name, module in recorded:
-                w_ = module.record.pop("weights")  # ty: ignore[missing-attribute]
+                w_ = module.record.pop("weights")  # ty: ignore[unresolved-attribute]
                 module.record = None
                 if name.startswith("within"):
                     attention[name] = w_.view(batch, -1, *w_.shape[1:])
@@ -375,9 +375,9 @@ class F4Net(mdl.MsaNet):
                     )
             for cross in self.cross:
                 if "weights" in cross.record:  # ty: ignore[unsupported-operator]
-                    nbr_attention.append(cross.record.pop("weights"))  # ty: ignore[missing-attribute]
+                    nbr_attention.append(cross.record.pop("weights"))  # ty: ignore[unresolved-attribute]
                 cross.record = None
-            enc_attention = self.nbr_encoder.record.pop("weights", None)  # ty: ignore[missing-attribute]
+            enc_attention = self.nbr_encoder.record.pop("weights", None)  # ty: ignore[unresolved-attribute]
             self.nbr_encoder.record = None
         return F4Output(
             out=out, base=base, spread=spread, no_history=no_history, alpha=alpha,  # ty: ignore[unknown-argument]

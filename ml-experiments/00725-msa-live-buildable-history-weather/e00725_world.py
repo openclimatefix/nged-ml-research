@@ -10,14 +10,14 @@ imports this module, so that no code path can read a held-out reading in the tra
 from dataclasses import dataclass
 from pathlib import Path
 
-import e00713_arms as arms713  # ty: ignore[import-not-found]
-import e00713_inputs as inp  # ty: ignore[import-not-found]
-import e00713_train as tr  # ty: ignore[import-not-found]
+import e00713_arms as arms713  # ty: ignore[unresolved-import]
+import e00713_inputs as inp  # ty: ignore[unresolved-import]
+import e00713_train as tr  # ty: ignore[unresolved-import]
 import e00725_batch as lb
 import e00725_frozen as fz
 import e00725_sources as src
 import numpy as np
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 
 
 @dataclass
@@ -113,7 +113,7 @@ def load_world(
     assert ens_z.shape[1] == n_grid, (
         f"the ENS cache has {ens_z.shape[1]} half-hours, the grid {n_grid}"
     )
-    import e00422_prep as prep422  # ty: ignore[import-not-found]
+    import e00422_prep as prep422  # ty: ignore[unresolved-import]
 
     live = lb.build_live_source(
         base=data.source, rule_name=rule_name, phase=phase,

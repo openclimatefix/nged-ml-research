@@ -64,12 +64,12 @@ sys.argv = [
     *(["--passes", *map(str, MINE.passes)] if MINE.passes else []),
 ]  # fmt: skip
 
-import e00591_arm as arm  # ty: ignore[import-not-found]
+import e00591_arm as arm  # ty: ignore[unresolved-import]
 import numpy as np
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 
-import e00667_fold as fold  # ty: ignore[import-not-found]
-import e00709_e_stub as stub_frames  # ty: ignore[import-not-found]
+import e00667_fold as fold  # ty: ignore[unresolved-import]
+import e00709_e_stub as stub_frames  # ty: ignore[unresolved-import]
 
 assert list(MINE.months) == [fold.FINAL_MONTH], "one process per fold month: set E00667_MONTH"
 

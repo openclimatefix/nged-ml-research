@@ -217,7 +217,7 @@ def real_transfers(*, median_std: float, noise: float) -> dict[str, Any]:
 
 def build(*, month: str) -> dict[str, Any]:
     """Build the rows of fold `month` as `task_a1_table` does, and return every table."""
-    import e00713_train as tr  # ty: ignore[import-not-found]
+    import e00713_train as tr  # ty: ignore[unresolved-import]
     import e00738_run as run
     import e00738_survival as surv
     import e00738_train as train

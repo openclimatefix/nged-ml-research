@@ -17,7 +17,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final, Literal
 
-import e00740_common as k740  # ty: ignore[import-not-found]
+import e00740_common as k740  # ty: ignore[unresolved-import]
 import e00771_common as k
 
 ArmType = Literal["O2", "PN", "PA", "PAF"]
@@ -229,7 +229,7 @@ def gpu_hours(*, log: Path) -> float:
         parts = line.split("\t")
         if len(parts) == 5 and parts[1] == "gpu":
             total += (
-                datetime.fromisoformat(parts[3]) - datetime.fromisoformat(parts[2])  # ty: ignore[unsupported-operator]
+                datetime.fromisoformat(parts[3]) - datetime.fromisoformat(parts[2])
             ).total_seconds() / 3600
     return total
 

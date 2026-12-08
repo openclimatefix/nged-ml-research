@@ -25,12 +25,12 @@ import tempfile
 from contextlib import redirect_stdout
 from pathlib import Path
 
-import e00713_arms as a713  # ty: ignore[import-not-found]
-import e00713_model as mdl  # ty: ignore[import-not-found]
+import e00713_arms as a713  # ty: ignore[unresolved-import]
+import e00713_model as mdl  # ty: ignore[unresolved-import]
 import e00715_arms as arms
 import e00715_fit as fit
 import e00715_train as tr
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 
 MONTH, SEED = "2025-11", 0
 

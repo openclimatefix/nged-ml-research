@@ -15,9 +15,9 @@ S's, and arm S's pre-trained state loads into it with the loader of experiment 5
 
 from typing import Final
 
-import e00753_common as k753  # ty: ignore[import-not-found]
-import e00753_model as m753  # ty: ignore[import-not-found]
-import torch  # ty: ignore[import-not-found]
+import e00753_common as k753  # ty: ignore[unresolved-import]
+import e00753_model as m753  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[unresolved-import]
 
 N_RATIO_COLUMNS: Final[int] = 1
 """Data-side columns added to arm S's two: the capacity ratio `r`."""

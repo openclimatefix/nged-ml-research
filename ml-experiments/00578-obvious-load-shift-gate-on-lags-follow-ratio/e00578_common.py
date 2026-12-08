@@ -9,10 +9,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
-import e00422_prep as prep  # ty: ignore[import-not-found]
-import e00510_common as c  # ty: ignore[import-not-found]
-import e00521_stats as s  # ty: ignore[import-not-found]
-import e00565_design6 as d6  # ty: ignore[import-not-found]
+import e00422_prep as prep  # ty: ignore[unresolved-import]
+import e00510_common as c  # ty: ignore[unresolved-import]
+import e00521_stats as s  # ty: ignore[unresolved-import]
+import e00565_design6 as d6  # ty: ignore[unresolved-import]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

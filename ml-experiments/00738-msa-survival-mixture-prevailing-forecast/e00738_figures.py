@@ -62,7 +62,7 @@ def loss_plots(*, month: str, seed: int, out: Path | None = None) -> list[Path]:
                 for k, v in enumerate(hist)
             ]
             base = (
-                alt.Chart(alt.Data(values=rows))  # ty: ignore[missing-attribute]
+                alt.Chart(alt.Data(values=rows))  # ty: ignore[unresolved-attribute]
                 .mark_line()
                 .encode(
                     alt.X("pass:Q", title="Pass"),
@@ -77,7 +77,7 @@ def loss_plots(*, month: str, seed: int, out: Path | None = None) -> list[Path]:
                 )
             )
             mark = (
-                alt.Chart(alt.Data(values=[{"pass": stage["best_pass"]}]))  # ty: ignore[missing-attribute]
+                alt.Chart(alt.Data(values=[{"pass": stage["best_pass"]}]))  # ty: ignore[unresolved-attribute]
                 .mark_rule(strokeDash=[4, 3])
                 .encode(x="pass:Q")
             )
@@ -108,11 +108,11 @@ def forest_plot(*, report: dict, out: Path | None = None) -> Path:
         alt.Y("reading:N", title=None, sort=[r["reading"] for r in rows])
     )
     chart = (
-        base.mark_rule().encode(  # ty: ignore[missing-attribute]
+        base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
             alt.X("lo:Q", title="Difference in CRPS (points of capacity)"), alt.X2("hi:Q")
         )
-        + base.mark_point(filled=True, color=BRAND_ORANGE).encode(alt.X("point:Q"))  # ty: ignore[missing-attribute]
-        + alt.Chart(alt.Data(values=[{"zero": 0.0}]))  # ty: ignore[missing-attribute]
+        + base.mark_point(filled=True, color=BRAND_ORANGE).encode(alt.X("point:Q"))  # ty: ignore[unresolved-attribute]
+        + alt.Chart(alt.Data(values=[{"zero": 0.0}]))  # ty: ignore[unresolved-attribute]
         .mark_rule(strokeDash=[3, 3])
         .encode(x="zero:Q")
     ).properties(width=WIDTH, height=HEIGHT)
@@ -127,7 +127,7 @@ def stratum_plot(*, report: dict, out: Path | None = None) -> Path:
         for a, v in d.items()
     ]
     chart = (
-        alt.Chart(alt.Data(values=rows))  # ty: ignore[missing-attribute]
+        alt.Chart(alt.Data(values=rows))  # ty: ignore[unresolved-attribute]
         .mark_bar()
         .encode(
             alt.X("stratum:N", title=None, sort=list(report["by_stratum"])),
@@ -154,7 +154,7 @@ def age_band_plot(*, report: dict, out: Path | None = None) -> Path:
         for k, r in d.items()
     ]
     chart = (
-        alt.Chart(alt.Data(values=rows))  # ty: ignore[missing-attribute]
+        alt.Chart(alt.Data(values=rows))  # ty: ignore[unresolved-attribute]
         .mark_bar()
         .encode(
             alt.X(
@@ -212,12 +212,12 @@ def series_plot(
         )
     ]
     rules = (
-        alt.Chart(alt.Data(values=[{"day": 0.0}, {"day": (end_us - onset_us) / 8.64e10}]))  # ty: ignore[missing-attribute]
+        alt.Chart(alt.Data(values=[{"day": 0.0}, {"day": (end_us - onset_us) / 8.64e10}]))  # ty: ignore[unresolved-attribute]
         .mark_rule(strokeDash=[4, 3])
         .encode(x="day:Q")
     )
     chart = (
-        alt.Chart(alt.Data(values=rows))  # ty: ignore[missing-attribute]
+        alt.Chart(alt.Data(values=rows))  # ty: ignore[unresolved-attribute]
         .mark_line()
         .encode(
             alt.X("day:Q", title="Days from the onset of the shift"),

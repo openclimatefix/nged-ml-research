@@ -63,9 +63,9 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Final
 
-import e00740_common as k740  # ty: ignore[import-not-found]
-import e00740_fit as f740  # ty: ignore[import-not-found]
-import e00751_common as k751  # ty: ignore[import-not-found]
+import e00740_common as k740  # ty: ignore[unresolved-import]
+import e00740_fit as f740  # ty: ignore[unresolved-import]
+import e00751_common as k751  # ty: ignore[unresolved-import]
 import e00763_common as common
 import numpy as np
 
@@ -324,7 +324,7 @@ def patch_e669_common() -> None:
     asserts at import that its months lie in `e00669_common.MONTHS`, `e00669_testrows` asserts the
     origin count, and `origin_days` lists the origins.
     """
-    import e00669_common as k  # ty: ignore[import-not-found]
+    import e00669_common as k  # ty: ignore[unresolved-import]
 
     k.MONTHS = common.MONTHS_B  # ty: ignore[invalid-assignment]
     k.FIRST_ORIGIN_DAY = FIRST_ORIGIN_DAY  # ty: ignore[invalid-assignment]
@@ -434,13 +434,13 @@ def check_isolation(
         attributes: Further attributes of imported modules to check (this module's and the
             caller's), by module name.
     """
-    import e00087_common as common087  # ty: ignore[import-not-found]
-    import e00418_prep as prep418  # ty: ignore[import-not-found]
-    import e00611_pool as pool  # ty: ignore[import-not-found]
-    import e00633_common as k633  # ty: ignore[import-not-found]
-    import e00669_common as k  # ty: ignore[import-not-found]
-    import e00669_fold as fold  # ty: ignore[import-not-found]
-    import e00669_testrows  # ty: ignore[import-not-found]  # noqa: F401 - for the attribute check
+    import e00087_common as common087  # ty: ignore[unresolved-import]
+    import e00418_prep as prep418  # ty: ignore[unresolved-import]
+    import e00611_pool as pool  # ty: ignore[unresolved-import]
+    import e00633_common as k633  # ty: ignore[unresolved-import]
+    import e00669_common as k  # ty: ignore[unresolved-import]
+    import e00669_fold as fold  # ty: ignore[unresolved-import]
+    import e00669_testrows  # ty: ignore[unresolved-import]  # noqa: F401 - for the attribute check
 
     wanted = {**k740.IMPORTED_ATTRIBUTES, **ATTRIBUTES_USED, **attributes}
     missing = [
@@ -736,7 +736,7 @@ def write_fit_log(*, e: Any, stage: str, month: str, seed: int, body: dict[str, 
 
 def step2_long(*, e: Any, args: argparse.Namespace) -> None:
     """Run experiment 740's step 2 on the long window (RL's), then log each fit's records."""
-    import torch  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[unresolved-import]
 
     for month in args.months:
         todo = [s for s in args.seeds if not e.step2_file(month=month, seed=s).exists()]
@@ -748,14 +748,14 @@ def step2_long(*, e: Any, args: argparse.Namespace) -> None:
         built = BUILD[month]
         start = datetime.fromisoformat(LONG_WINDOW_START).replace(tzinfo=UTC)
         first_built = datetime.fromisoformat(built["first_valid_built"])
-        if not built["long_window"] or not start <= first_built <= start + timedelta(days=3):  # ty: ignore[unsupported-operator]
+        if not built["long_window"] or not start <= first_built <= start + timedelta(days=3):
             msg = f"{args.arm} {month}: step 2's rows start on {first_built}, not on {start}"
             raise k740.IsolationError(msg)
         for seed in todo:
             log = json.loads(
                 (Path(e.W) / "logs" / "step2" / k740.TAG / f"{month}_s{seed}.json").read_text()
             )
-            if datetime.fromisoformat(log["latest_valid"]) <= start:  # ty: ignore[unsupported-operator]
+            if datetime.fromisoformat(log["latest_valid"]) <= start:
                 msg = f"{args.arm} {month} s{seed}: step 2 read no row after {start}"
                 raise k740.IsolationError(msg)
             state = torch.load(e.step2_file(month=month, seed=seed), map_location="cpu")

@@ -3,7 +3,7 @@
 
 from types import SimpleNamespace
 
-import e00713_layout as lay  # ty: ignore[import-not-found]
+import e00713_layout as lay  # ty: ignore[unresolved-import]
 import e00733_inputs as inp
 import e00733_model as model
 import numpy as np
@@ -69,7 +69,7 @@ class FakeSource:
         mi = make_inputs(b=b, seed=int(c_idx[0]), channels=False)
         base = {k: v for k, v in mi.__dict__.items() if k not in {"hist_u", "hist_u_ok"}}
         base["primary"], base["lead_day"] = primary, lead_day
-        from e00713_model import MsaInputs  # ty: ignore[import-not-found]
+        from e00713_model import MsaInputs  # ty: ignore[unresolved-import]
 
         hist_idx = (
             c_idx[:, None, None]

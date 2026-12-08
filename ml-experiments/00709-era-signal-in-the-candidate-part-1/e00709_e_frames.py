@@ -15,10 +15,10 @@ import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-import e00048_build_frames as bf  # ty: ignore[import-not-found]
-import e00048_common as common  # ty: ignore[import-not-found]
-import e00048_gen_common as gen  # ty: ignore[import-not-found]
-import e00709_features as features  # ty: ignore[import-not-found]
+import e00048_build_frames as bf  # ty: ignore[unresolved-import]
+import e00048_common as common  # ty: ignore[unresolved-import]
+import e00048_gen_common as gen  # ty: ignore[unresolved-import]
+import e00709_features as features  # ty: ignore[unresolved-import]
 import polars as pl
 
 DEFAULT_OUT = features.DATA_DIR / "frames_e"

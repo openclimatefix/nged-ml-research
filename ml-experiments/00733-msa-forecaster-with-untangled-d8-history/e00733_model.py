@@ -28,10 +28,10 @@ import e00733_core as core
 import e00733_paths as paths  # noqa: F401
 
 # isort: split
-import e00713_model as mdl  # ty: ignore[import-not-found]
-import torch  # ty: ignore[import-not-found]
-from torch import nn  # ty: ignore[import-not-found]
-from torch.nn import functional  # ty: ignore[import-not-found]
+import e00713_model as mdl  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[unresolved-import]
+from torch import nn  # ty: ignore[unresolved-import]
+from torch.nn import functional  # ty: ignore[unresolved-import]
 
 PATH_PREFIX: Final = "u_"
 SIGN_PREFIX: Final = "sign_"
@@ -201,7 +201,7 @@ class UntangledNet(mdl.MsaNet):
         self.u_r.fill_(rms)
         return rms
 
-    def _tokens(self, inp: UntInputs) -> tuple[torch.Tensor, torch.Tensor]:  # ty: ignore[incompatible-method-override]
+    def _tokens(self, inp: UntInputs) -> tuple[torch.Tensor, torch.Tensor]:  # ty: ignore[invalid-method-override]
         """Return 713's tokens with the path added to history rows 1 to 14."""
         x, row_exists = super()._tokens(inp)
         if self.u_w1 is not None and not self.switches.top_row_only:
@@ -275,7 +275,7 @@ class UntangledNet(mdl.MsaNet):
         skip = cover * (u_logit - self.sign_clim)
         return learned + skip
 
-    def forward(self, inp: UntInputs, *, return_attention: bool = False) -> UntOutput:  # ty: ignore[incompatible-method-override]  # noqa: PLR0912
+    def forward(self, inp: UntInputs, *, return_attention: bool = False) -> UntOutput:  # ty: ignore[invalid-method-override]  # noqa: PLR0912
         """Return the raw mixture outputs; a network with no new part runs 713's forward unchanged."""
         if not self.has_path and not self.has_sign_head:
             base_out = super().forward(inp, return_attention=return_attention)

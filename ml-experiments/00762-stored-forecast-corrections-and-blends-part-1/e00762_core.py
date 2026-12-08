@@ -16,7 +16,7 @@ before it.
 
 from typing import Final
 
-import e00761_core as base  # ty: ignore[import-not-found]
+import e00761_core as base  # ty: ignore[unresolved-import]
 import numpy as np
 from scipy.optimize import lsq_linear
 

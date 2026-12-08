@@ -24,7 +24,7 @@ import e00738_common as common
 import e00738_model as lmdl
 import e00738_survival as surv
 import numpy as np
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 
 EPOCHS: int = 30
 BATCH: int = 512

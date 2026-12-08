@@ -28,8 +28,8 @@ import argparse
 from pathlib import Path
 from typing import Any, Final
 
-import e00740_score as k740score  # ty: ignore[import-not-found]
-import e00753_score as s753  # ty: ignore[import-not-found]
+import e00740_score as k740score  # ty: ignore[unresolved-import]
+import e00753_score as s753  # ty: ignore[unresolved-import]
 import e00756_common as mine
 import e00756_level as level
 import e00756_score as score

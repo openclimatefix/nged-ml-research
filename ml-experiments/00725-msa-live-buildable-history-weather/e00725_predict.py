@@ -31,13 +31,13 @@ from pathlib import Path
 
 os.environ["E00667_PHASE"] = "predict"
 
-import e00713_arms as arms713  # ty: ignore[import-not-found]
-import e00713_model as mdl  # ty: ignore[import-not-found]
-import e00713_predict as pred713  # ty: ignore[import-not-found]
+import e00713_arms as arms713  # ty: ignore[unresolved-import]
+import e00713_model as mdl  # ty: ignore[unresolved-import]
+import e00713_predict as pred713  # ty: ignore[unresolved-import]
 import e00725_common as cm
 import e00725_frozen as fz
 import e00725_world as world_mod
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 torch.set_num_threads(1)
@@ -71,8 +71,8 @@ def predict(
     *, arm: str, month: str, seed: int, device: str, data_dir: Path, accept: Sequence[str] = ()
 ) -> Path:  # fmt: skip
     """Forecast one fold and write the per-seed file."""
-    import e00422_prep as prep422  # ty: ignore[import-not-found]
-    import e00578_common as k578  # ty: ignore[import-not-found]
+    import e00422_prep as prep422  # ty: ignore[unresolved-import]
+    import e00578_common as k578  # ty: ignore[unresolved-import]
 
     fz.assert_frozen_checkout()
     fz.limit_gpu_memory(device=device)

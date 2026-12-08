@@ -50,7 +50,7 @@ def check_dense_raw() -> str:
 def check_grid_and_sites() -> str:
     """Return flags for experiment 87's grid and the series table: 16 Primaries, both pairs
     present."""
-    import e00087_common as common  # ty: ignore[import-not-found]
+    import e00087_common as common  # ty: ignore[unresolved-import]
 
     grid = common.grid_times()
     table = common.series_table().filter(pl.col("substation_type") == "Primary")
@@ -63,7 +63,7 @@ def check_grid_and_sites() -> str:
 
 def check_one_site_power_and_cams() -> str:
     """Return flags for one Primary's cleaned power and CAMS arrays (the first hidden Primary)."""
-    import e00506_data as data  # ty: ignore[import-not-found]
+    import e00506_data as data  # ty: ignore[unresolved-import]
 
     site = core.HIDDEN_PAIR[0]
     power = data.power_points(site=site)
@@ -76,7 +76,7 @@ def check_one_site_power_and_cams() -> str:
 
 def check_farm_frame() -> str:
     """Return column-presence flags for the farm frame (its first row group only)."""
-    import e00506_data as data  # ty: ignore[import-not-found]
+    import e00506_data as data  # ty: ignore[unresolved-import]
 
     schema = pl.read_parquet_schema(data.FARM_FRAME)
     return "farm frame has " + ", ".join(f"{c}: {c in schema}" for c in FARM_COLUMNS)
@@ -112,8 +112,8 @@ def check_as_of_capacity_tables() -> str:
 
     The check prints booleans and a count, never a capacity.
     """
-    import e00716_pv as pv  # ty: ignore[import-not-found]
-    import e00720_real as real  # ty: ignore[import-not-found]
+    import e00716_pv as pv  # ty: ignore[unresolved-import]
+    import e00720_real as real  # ty: ignore[unresolved-import]
 
     caps = pv.capacity_table(fold="2026-05", sites=[*real.SIGNED_SIX, *real.MVA_ONLY])
     return f"capacities read: {len(caps)}, all finite: {all(c.mw >= 0.0 for c in caps)}"
@@ -190,11 +190,11 @@ def check_m1_power_check_files() -> str:
 def check_probe_inputs() -> str:
     """Return flags for the inputs of the capacity probe (the pretraining rows of one fold, no
     signed hidden reading used)."""
-    import e00428_data as data  # ty: ignore[import-not-found]
-    import e00448_run as r448  # ty: ignore[import-not-found]
-    import e00510_common as c  # ty: ignore[import-not-found]
-    import e00621_common as k621  # ty: ignore[import-not-found]
-    import e00662_fit as fit662  # ty: ignore[import-not-found]
+    import e00428_data as data  # ty: ignore[unresolved-import]
+    import e00448_run as r448  # ty: ignore[unresolved-import]
+    import e00510_common as c  # ty: ignore[unresolved-import]
+    import e00621_common as k621  # ty: ignore[unresolved-import]
+    import e00662_fit as fit662  # ty: ignore[unresolved-import]
 
     clean = c.clean_stack()
     refit = c.month_start(month="2026-05")

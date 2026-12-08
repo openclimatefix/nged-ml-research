@@ -21,7 +21,7 @@ import e00729_core as core
 import e00729_dist as dist
 import e00729_nets as nets
 import numpy as np
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 
 INFER_BATCH: Final = 512
 FITS_PER_ARCH_IN_SCREEN: Final = 6

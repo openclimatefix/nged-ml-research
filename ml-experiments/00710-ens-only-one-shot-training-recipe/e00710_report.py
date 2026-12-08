@@ -30,14 +30,14 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00377_adapter as adapter  # ty: ignore[import-not-found]
-import e00581_bank as bank581  # ty: ignore[import-not-found]
-import e00707_common as common  # ty: ignore[import-not-found]
-import e00707_prep as prep  # ty: ignore[import-not-found]
-import e00707_score as s707  # ty: ignore[import-not-found]
-import e00710_arms as arms  # ty: ignore[import-not-found]
-import e00710_inject as inject  # ty: ignore[import-not-found]
-import e00710_score as score  # ty: ignore[import-not-found]
+import e00377_adapter as adapter  # ty: ignore[unresolved-import]
+import e00581_bank as bank581  # ty: ignore[unresolved-import]
+import e00707_common as common  # ty: ignore[unresolved-import]
+import e00707_prep as prep  # ty: ignore[unresolved-import]
+import e00707_score as s707  # ty: ignore[unresolved-import]
+import e00710_arms as arms  # ty: ignore[unresolved-import]
+import e00710_inject as inject  # ty: ignore[unresolved-import]
+import e00710_score as score  # ty: ignore[unresolved-import]
 import numpy as np
 import plotting.ocf_theme as ocf
 import polars as pl
@@ -841,14 +841,14 @@ def figure_1(*, parsed: dict[str, list[dict]]) -> None:
         x = alt.X("estimate:Q", title=x_title, scale=x_scale)
         base = alt.Chart(data)
         panel = (
-            base.mark_rule(strokeWidth=2.5).encode(  # ty: ignore[missing-attribute]
+            base.mark_rule(strokeWidth=2.5).encode(  # ty: ignore[unresolved-attribute]
                 x=alt.X("lower:Q", title=x_title, scale=x_scale), x2="upper:Q", y=y, color=colour
             )
-            + base.mark_point(filled=True, size=70).encode(x=x, y=y, color=colour)  # ty: ignore[missing-attribute]
-            + alt.Chart(pl.DataFrame({"v": [0.0]})).mark_rule(color=BLACK).encode(x="v:Q")  # ty: ignore[missing-attribute]
+            + base.mark_point(filled=True, size=70).encode(x=x, y=y, color=colour)  # ty: ignore[unresolved-attribute]
+            + alt.Chart(pl.DataFrame({"v": [0.0]})).mark_rule(color=BLACK).encode(x="v:Q")  # ty: ignore[unresolved-attribute]
             + alt.Chart(pl.DataFrame({"v": [0.02]}))
             .mark_rule(color=GREY, strokeDash=[4, 3])
-            .encode(x="v:Q")  # ty: ignore[missing-attribute]
+            .encode(x="v:Q")  # ty: ignore[unresolved-attribute]
         ).properties(width=WIDTH_PX - 280, height=250, title=title)
         panels.append(panel)
     chart = alt.vconcat(*panels).properties(
@@ -914,14 +914,14 @@ def figure_2(*, slump: list[dict]) -> None:
         base = alt.Chart(data)
         scale = alt.Scale(domain=[0, 0.4])
         panel = (
-            base.mark_rule(strokeWidth=2.5).encode(  # ty: ignore[missing-attribute]
+            base.mark_rule(strokeWidth=2.5).encode(  # ty: ignore[unresolved-attribute]
                 x=alt.X("lower:Q", scale=scale, title="Slump share"),
                 x2="upper:Q",
                 y=y,
                 yOffset=alt.YOffset("state:N"),
                 color=colour,
             )
-            + base.mark_point(filled=True, size=70).encode(  # ty: ignore[missing-attribute]
+            + base.mark_point(filled=True, size=70).encode(  # ty: ignore[unresolved-attribute]
                 x=alt.X("mean:Q", scale=scale),
                 y=y,
                 yOffset=alt.YOffset("state:N"),
@@ -1058,7 +1058,7 @@ def figure_3() -> None:
         lines = (
             alt.Chart(data)
             .mark_line(clip=True)
-            .encode(  # ty: ignore[missing-attribute]
+            .encode(  # ty: ignore[unresolved-attribute]
                 x=alt.X("valid_time:T", title=None),
                 y=alt.Y("value:Q", title="Power (% of capacity)", scale=alt.Scale(zero=False)),
                 color=alt.Color(
@@ -1074,7 +1074,7 @@ def figure_3() -> None:
         band = (
             alt.Chart(data.filter(pl.col("low").is_not_null()))
             .mark_area(opacity=0.18, clip=True)
-            .encode(x="valid_time:T", y="low:Q", y2="high:Q", color="series:N")  # ty: ignore[missing-attribute]
+            .encode(x="valid_time:T", y="low:Q", y2="high:Q", color="series:N")  # ty: ignore[unresolved-attribute]
         )
         panels.append((band + lines).properties(width=WIDTH_PX - 90, height=190, title=title))
     chart = alt.vconcat(*panels).properties(
@@ -1196,7 +1196,7 @@ def event_panel(
     lines = (
         alt.Chart(data)
         .mark_line(clip=True)
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=alt.X("valid_time:T", title=None, axis=alt.Axis(format="%d %b")),
             y=alt.Y("value:Q", title="Power (% of capacity)", scale=alt.Scale(zero=False)),
             color=alt.Color(
@@ -1220,18 +1220,18 @@ def event_panel(
     event = (
         alt.Chart(pl.DataFrame({"a": [onset], "b": [end]}))
         .mark_rect(opacity=0.12, color=ocf.BRAND_ORANGE)
-        .encode(x="a:T", x2="b:T")  # ty: ignore[missing-attribute]
+        .encode(x="a:T", x2="b:T")  # ty: ignore[unresolved-attribute]
     )
     after_end = min(end + timedelta(days=AFTER_DAYS), window[1])
     after = (
         alt.Chart(pl.DataFrame({"a": [end], "b": [after_end]}))
         .mark_rect(opacity=0.12, color=ocf.DATA_BLUE)
-        .encode(x="a:T", x2="b:T")  # ty: ignore[missing-attribute]
+        .encode(x="a:T", x2="b:T")  # ty: ignore[unresolved-attribute]
     )
     marks = (
         alt.Chart(pl.DataFrame({"t": [onset, end], "what": ["start", "end"]}))
         .mark_rule(color=ocf.BRAND_ORANGE, strokeWidth=1.5)
-        .encode(x="t:T")  # ty: ignore[missing-attribute]
+        .encode(x="t:T")  # ty: ignore[unresolved-attribute]
     )
     return (event + after + marks + lines).properties(width=WIDTH_PX - 90, height=170, title=title)
 

@@ -16,17 +16,17 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-import e00558_lags as lags  # ty: ignore[import-not-found]
-import e00713_batch as bt  # ty: ignore[import-not-found]
-import e00713_layout as lay  # ty: ignore[import-not-found]
-import e00713_model as mdl  # ty: ignore[import-not-found]
-import e00713_train as tr  # ty: ignore[import-not-found]
+import e00558_lags as lags  # ty: ignore[unresolved-import]
+import e00713_batch as bt  # ty: ignore[unresolved-import]
+import e00713_layout as lay  # ty: ignore[unresolved-import]
+import e00713_model as mdl  # ty: ignore[unresolved-import]
+import e00713_train as tr  # ty: ignore[unresolved-import]
 import e00738_common as common
 import e00738_model as lmdl
 import e00738_survival as surv
 import e00738_world as world
 import numpy as np
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 
 ForwardNll = Callable[[torch.nn.Module, bt.Assembled, torch.Tensor | None], torch.Tensor]
 """A forward pass from the network, a batch, and the age class of each sample (None when the loss

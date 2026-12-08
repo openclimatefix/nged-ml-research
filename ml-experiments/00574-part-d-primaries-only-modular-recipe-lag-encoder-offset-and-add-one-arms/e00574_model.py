@@ -14,12 +14,12 @@ optional spread block (arm P1: experiment 568's seven relative-spread columns, f
 
 from typing import Final
 
-import e00397_models as base  # ty: ignore[import-not-found]
-import e00559_model as m  # ty: ignore[import-not-found]
-import e00560_model as m560  # ty: ignore[import-not-found]
-import e00572_model as m572  # ty: ignore[import-not-found]
-import torch  # ty: ignore[import-not-found]
-from torch import nn  # ty: ignore[import-not-found]
+import e00397_models as base  # ty: ignore[unresolved-import]
+import e00559_model as m  # ty: ignore[unresolved-import]
+import e00560_model as m560  # ty: ignore[unresolved-import]
+import e00572_model as m572  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[unresolved-import]
+from torch import nn  # ty: ignore[unresolved-import]
 
 TAU: Final[int] = m572.TAU_COL_LAG
 """Knot-position column (45)."""
@@ -52,7 +52,7 @@ class PartDMdn(m572.LagOffsetMdn):
                 n_out=m.ENCODER_OUT, dropout=m.DROPOUT,
             )  # fmt: skip
         if self.spread:
-            old = self.mixer_ft[0].in_features  # ty: ignore[not-subscriptable,missing-attribute]
+            old = self.mixer_ft[0].in_features  # ty: ignore[not-subscriptable,unresolved-attribute]
             self.mixer_ft = base.mlp(
                 n_in=old + 7,
                 hidden=m.MIXER_HIDDEN,

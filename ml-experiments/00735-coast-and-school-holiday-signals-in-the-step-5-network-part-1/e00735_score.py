@@ -45,8 +45,8 @@ from datetime import date
 from pathlib import Path
 from typing import Final
 
-import e00735_columns as cols  # ty: ignore[import-not-found]
-import e00735_windows as win  # ty: ignore[import-not-found]
+import e00735_columns as cols  # ty: ignore[unresolved-import]
+import e00735_windows as win  # ty: ignore[unresolved-import]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
@@ -130,8 +130,8 @@ class Context:
 
 def make_context() -> Context:
     """Load the cleaned power and the capacities once (about 1 GB)."""
-    import e00668_score_lib as lib  # ty: ignore[import-not-found]
-    import e00735_diagnostic as diag  # ty: ignore[import-not-found]
+    import e00668_score_lib as lib  # ty: ignore[unresolved-import]
+    import e00735_diagnostic as diag  # ty: ignore[unresolved-import]
 
     table = win.sites()
     ids = sorted(table["time_series_id"].to_list())
@@ -165,7 +165,7 @@ def make_context() -> Context:
 
 def mean_weights() -> np.ndarray:
     """Return the midpoint-rule weights that turn the 11 quantiles into the forecast mean."""
-    import e00668_score_lib as lib  # ty: ignore[import-not-found]
+    import e00668_score_lib as lib  # ty: ignore[unresolved-import]
 
     taus = np.asarray(lib.TAUS)
     edges = np.concatenate([[0.0], (taus[1:] + taus[:-1]) / 2, [1.0]])
@@ -186,7 +186,7 @@ def baseline_quantiles(
     The climatology trains on the power before the first day of each row's origin month, which is the
     refit cut-off of a monthly refit (experiment 704's `baseline_q`).
     """
-    import e00668_score_lib as lib  # ty: ignore[import-not-found]
+    import e00668_score_lib as lib  # ty: ignore[unresolved-import]
 
     grid = ctx.padded_grid(last=int(vidx.max()))
     lead_h = (vidx - oidx) / 2.0
@@ -212,7 +212,7 @@ def cells_from_contract(
     Returns:
         The cell table and a dictionary of row counts (all, scored, without truth).
     """
-    import e00668_score_lib as lib  # ty: ignore[import-not-found]
+    import e00668_score_lib as lib  # ty: ignore[unresolved-import]
 
     taus = np.asarray(lib.TAUS)
     row = ctx.row_of_tsid[rows["time_series_id"].to_numpy().astype(np.int64)]
@@ -293,7 +293,7 @@ def cell_path(*, arm: str, month: str, seed: int) -> Path:
 
 def contract_from_fit(*, path: Path) -> pl.DataFrame:
     """Read one fits file and return its contract rows (12:00 origins, MW)."""
-    import e00667_export as x667  # ty: ignore[import-not-found]
+    import e00667_export as x667  # ty: ignore[unresolved-import]
 
     raw = pl.read_parquet(path, columns=[*x667.KEYS, *x667.QCOLS])
     assert raw.height == raw.unique(list(x667.KEYS)).height, ("duplicate keys", path)
@@ -302,7 +302,7 @@ def contract_from_fit(*, path: Path) -> pl.DataFrame:
 
 def contract_from_stored(*, month: str, seed: int) -> pl.DataFrame:
     """Return experiment 677's stored arm 9a rows of one refit month and seed (already contract rows)."""
-    import e00667_export as x667  # ty: ignore[import-not-found]
+    import e00667_export as x667  # ty: ignore[unresolved-import]
 
     first = date(int(month[:4]), int(month[5:]), 1)
     last = date(first.year + (first.month == 12), first.month % 12 + 1, 1)
@@ -1390,7 +1390,7 @@ def stage_gate() -> int:
         a = contract_from_fit(path=fit_path(root=ROOT, arm="R0", month=GATE_MONTH, seed=seed))
         b = contract_from_stored(month=GATE_MONTH, seed=seed)
         keys = ["time_series_id", "power_fcst_init_time", "valid_time"]
-        import e00667_export as x667  # ty: ignore[import-not-found]
+        import e00667_export as x667  # ty: ignore[unresolved-import]
 
         cap = x667.capacity_mw().select(pl.col("time_series_id").cast(pl.Int8), "capacity_mw")
         j = a.join(b, on=keys, how="full", suffix="_stored", coalesce=True)

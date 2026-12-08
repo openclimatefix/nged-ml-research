@@ -12,10 +12,10 @@ Usage: python e00667_score.py NAME   (reads `exports/NAME_MONTH.parquet` for the
 import sys
 from typing import Final
 
-import e00510_common as c510  # ty: ignore[import-not-found]
-import e00578_common as k578  # ty: ignore[import-not-found]
+import e00510_common as c510  # ty: ignore[unresolved-import]
+import e00578_common as k578  # ty: ignore[unresolved-import]
 import e00667_export as exp
-import e00667_extend as ext  # ty: ignore[import-not-found]
+import e00667_extend as ext  # ty: ignore[unresolved-import]
 import numpy as np
 import polars as pl
 

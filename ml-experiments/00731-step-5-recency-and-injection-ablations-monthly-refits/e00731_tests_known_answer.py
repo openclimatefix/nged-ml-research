@@ -166,7 +166,7 @@ def test_root_assertion() -> None:
 
 def fake_rows(*, cutoff: datetime, n_days: int = 760) -> SimpleNamespace:
     """Return a stand-in `MonthRows` with half-hourly valid times and no real data."""
-    from e00510_common import DAY_US, us  # ty: ignore[import-not-found]
+    from e00510_common import DAY_US, us  # ty: ignore[unresolved-import]
 
     c = us(t=cutoff)
     valid = c - (np.arange(n_days * 48, dtype=np.int64) + 1) * (DAY_US // 48)
@@ -182,8 +182,8 @@ def fake_rows(*, cutoff: datetime, n_days: int = 760) -> SimpleNamespace:
 
 def test_placebo_total_weight() -> None:
     """Assert that the placebo's total weight stays within 5% of the true total, and print both."""
-    import e00510_common as c  # ty: ignore[import-not-found]
-    import e00710_weights as w710  # ty: ignore[import-not-found]
+    import e00510_common as c  # ty: ignore[unresolved-import]
+    import e00710_weights as w710  # ty: ignore[unresolved-import]
 
     for yyyymm in (202511, 202601, 202610):
         cutoff = datetime(yyyymm // 100, yyyymm % 100, 1, tzinfo=UTC)
@@ -215,7 +215,7 @@ def test_placebo_total_weight() -> None:
 
 def test_synthetic_depth() -> None:
     """Assert the synthetic generator at depth 0.3 shifts a constant series by 0.3, with a mid-day onset."""
-    import e00581_bank as bank  # ty: ignore[import-not-found]
+    import e00581_bank as bank  # ty: ignore[unresolved-import]
 
     saved = bank.DEPTHS
     bank.DEPTHS = (0.3, 0.3, 0.3)
@@ -361,7 +361,7 @@ def child_weights(*, arm: str) -> dict:
         assert np.allclose(final.weight, expected, rtol=1e-5)
         print(f"[6] {arm}: half-life {half_life} days, weights equal the formula")
     elif arm == "WP":
-        import e00710_weights as w710  # ty: ignore[import-not-found]
+        import e00710_weights as w710  # ty: ignore[unresolved-import]
 
         floor_us = refit_us - e.c.WINDOW_DAYS * e.c.DAY_US
         keep = (rows.valid_us <= refit_us - e.c.CUTOFF_AGE_US) & (rows.valid_us > floor_us)
@@ -395,7 +395,7 @@ def child_build(*, arm: str) -> dict:
 
     def attach_tables_cpu(*, standardiser) -> None:  # noqa: ANN001
         """Build the expected-input table on the CPU (the original uploads it to the GPU)."""
-        import torch  # ty: ignore[import-not-found]
+        import torch  # ty: ignore[unresolved-import]
 
         cols, origin = e.d560.raw_table(source="ft", cache=e.W560 / "expected")
         e.CTX["origin_ft"] = np.asarray(origin)
@@ -503,7 +503,7 @@ def child_train() -> dict:
     import copy
     import textwrap
 
-    import torch  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[unresolved-import]
 
     ns = exec_setup(arm_name="R0")
     e = ns["e"]

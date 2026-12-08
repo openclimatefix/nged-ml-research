@@ -81,7 +81,7 @@ def redirect_inputs() -> None:
     `inputs/w560` of `e00667_extend.OUT_ROOT`. Both then land in the swap folder, and the files that
     exist already are links to the stored ones. The call must come before `e00667_cand` is imported.
     """
-    import e00667_extend as ext  # ty: ignore[import-not-found]
+    import e00667_extend as ext  # ty: ignore[unresolved-import]
 
     link_tree(source=inp.ROOT_667 / "inputs", dest=ROOT_SWAP / "inputs")
     ext.OUT_ROOT = ROOT_SWAP  # ty: ignore[invalid-assignment]
@@ -123,12 +123,12 @@ def main() -> int:
         "--seeds",
         str(seed),
     ]
-    import e00667_cand as cand  # ty: ignore[import-not-found]
+    import e00667_cand as cand  # ty: ignore[unresolved-import]
 
     e = cand.e
-    import e00560_data as d560  # ty: ignore[import-not-found]
+    import e00560_data as d560  # ty: ignore[unresolved-import]
     import numpy as np
-    import torch  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[unresolved-import]
 
     def attach_pre(*, standardiser) -> None:  # noqa: ANN001
         """Store the run origins of the `ft` table (they feed the lag-age checks), then attach the `pre` table."""

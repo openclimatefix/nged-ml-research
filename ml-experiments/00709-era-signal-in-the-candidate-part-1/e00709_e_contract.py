@@ -10,7 +10,7 @@ than 672 rows.
 
 from datetime import timedelta
 
-import e00667_export as exp  # ty: ignore[import-not-found]
+import e00667_export as exp  # ty: ignore[unresolved-import]
 import numpy as np
 import polars as pl
 

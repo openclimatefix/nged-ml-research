@@ -279,7 +279,7 @@ def assemble(
             gbs -= gm.bw @ t
             gss += t.T @ gm.ww @ t
             bs -= t.T @ gm.wy
-    return gbb, gbs, gss, by, bs, yy, n  # ty: ignore[invalid-explicit-return]
+    return gbb, gbs, gss, by, bs, yy, n  # ty: ignore[invalid-return-type]
 
 
 def solve(

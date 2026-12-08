@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Final
 
-import e00581_bank as bank  # ty: ignore[import-not-found]
+import e00581_bank as bank  # ty: ignore[unresolved-import]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
@@ -261,7 +261,7 @@ def msa_model_file(*, arm: str, month: str, seed: int) -> Path:
 
 def cap_gpu(*, device: str) -> None:
     """Cap this process's GPU memory at `GPU_CAP_GB` (or the `GPU_CAP_GB` environment variable)."""
-    import torch  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[unresolved-import]
 
     if device.startswith("cuda"):
         cap = float(os.environ.get("GPU_CAP_GB", GPU_CAP_GB))
@@ -589,8 +589,8 @@ def check_sets(*, sets: Sequence[Sequence[int]], neighbours: Mapping[int, Sequen
 
 def neighbour_lists() -> tuple[dict[int, list[int]], list[str], np.ndarray]:
     """Return (neighbour lists, D labels, time series ids) per Primary index, as the Candidate reads them."""
-    import e00578_common as k578  # ty: ignore[import-not-found]
-    import e00650_common as c650  # ty: ignore[import-not-found]
+    import e00578_common as k578  # ty: ignore[unresolved-import]
+    import e00650_common as c650  # ty: ignore[unresolved-import]
 
     nb_of, _capacity, _is_mw = c650.world()
     sites = k578.sites().sort("primary")
@@ -750,7 +750,7 @@ def assert_frozen_713() -> dict:
 
     The check imports `e00713_arms` from wherever `EXTRA_PYTHONPATH` puts it.
     """
-    import e00713_arms as arms  # ty: ignore[import-not-found]
+    import e00713_arms as arms  # ty: ignore[unresolved-import]
 
     folder = Path(arms.__file__).resolve().parent
     require(arms.code_hash() == CODE_HASH_713, f"code hash {arms.code_hash()}, not {CODE_HASH_713}")
@@ -793,10 +793,10 @@ def install_stub_redirect(*, e: object) -> None:
     and a missing one is written under this experiment's folder, so `install` never writes into
     experiment 667's folder.
     """
-    import e00667_extend as ext  # ty: ignore[import-not-found]
+    import e00667_extend as ext  # ty: ignore[unresolved-import]
 
     stub_dir = data_root() / "inputs" / "frames"
-    real_path = e.common.demand_frame_path  # ty: ignore[missing-attribute]
+    real_path = e.common.demand_frame_path  # ty: ignore[unresolved-attribute]
 
     def demand_frame_path(*, run: object) -> Path:
         path = real_path(run=run)
@@ -815,7 +815,7 @@ def install_stub_redirect(*, e: object) -> None:
             write_parquet_atomic(frame=origin.with_columns(nwp_init_time=pl.lit(run)), path=stub)
         return stub
 
-    e.common.demand_frame_path = demand_frame_path  # ty: ignore[missing-attribute]
+    e.common.demand_frame_path = demand_frame_path  # ty: ignore[unresolved-attribute]
 
 
 def prime_pipeline(*, month: str) -> Any:
@@ -830,7 +830,7 @@ def prime_pipeline(*, month: str) -> Any:
     os.environ["E00667_MONTH"] = month
     os.environ["E00667_ROOT"] = str(data_root())
     sys.argv = ["e00574_fit.py", "fit", "--arm", "P5", "--months", month, "--seeds", "0"]
-    import e00574_fit as e  # ty: ignore[import-not-found]
+    import e00574_fit as e  # ty: ignore[unresolved-import]
 
     install_stub_redirect(e=e)
     return e

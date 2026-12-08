@@ -39,13 +39,13 @@ from pathlib import Path
 
 os.environ["E00667_PHASE"] = "train"
 
-import e00713_arms as arms713  # ty: ignore[import-not-found]
-import e00713_model as mdl  # ty: ignore[import-not-found]
-import e00713_train as tr  # ty: ignore[import-not-found]
+import e00713_arms as arms713  # ty: ignore[unresolved-import]
+import e00713_model as mdl  # ty: ignore[unresolved-import]
+import e00713_train as tr  # ty: ignore[unresolved-import]
 import e00725_common as cm
 import e00725_frozen as fz
 import e00725_world as world_mod
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 torch.set_num_threads(1)

@@ -133,17 +133,17 @@ def in_force_figure(*, results: Path, out: Path) -> None:
             scale=alt.Scale(domain=names, range=colours),
             legend=alt.Legend(orient="top"),
         ),
-    )  # fmt: skip # ty: ignore[missing-attribute]
-    bars = base.mark_rule().encode(  # ty: ignore[missing-attribute]
+    )  # fmt: skip # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
         y=alt.Y("low:Q", title="AUROC", scale=alt.Scale(domain=[0.3, 0.9])), y2="high:Q"
     )
-    points = base.mark_point(filled=True, size=50).encode(  # ty: ignore[missing-attribute]
+    points = base.mark_point(filled=True, size=50).encode(  # ty: ignore[unresolved-attribute]
         y="auroc:Q"
     )
     chance = (
         alt.Chart(pl.DataFrame({"y": [0.5]}))
         .mark_rule(strokeDash=[4, 3], color="grey")
-        .encode(y="y:Q")  # ty: ignore[missing-attribute]
+        .encode(y="y:Q")  # ty: ignore[unresolved-attribute]
     )
     chart = alt.layer(bars, points, chance).properties(
         width=WIDTH, height=260,
@@ -175,17 +175,17 @@ def aligned_figure(*, out: Path) -> None:
             "set:N", title=None, scale=alt.Scale(domain=names, range=colours),
             legend=alt.Legend(orient="top", columns=1, labelLimit=500),
         ),
-    )  # fmt: skip # ty: ignore[missing-attribute]
-    points = base.mark_point(filled=True, size=70).encode(  # ty: ignore[missing-attribute]
+    )  # fmt: skip # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=70).encode(  # ty: ignore[unresolved-attribute]
         y=alt.Y("auroc:Q", title="AUROC", scale=alt.Scale(domain=[0.5, 0.8]))
     )
-    text = base.mark_text(dy=-12, fontSize=10).encode(  # ty: ignore[missing-attribute]
+    text = base.mark_text(dy=-12, fontSize=10).encode(  # ty: ignore[unresolved-attribute]
         y="auroc:Q", text=alt.Text("auroc:Q", format=".2f")
     )
     bar = (
         alt.Chart(pl.DataFrame({"y": [0.7]}))
         .mark_rule(strokeDash=[4, 3], color="grey")
-        .encode(y="y:Q")  # ty: ignore[missing-attribute]
+        .encode(y="y:Q")  # ty: ignore[unresolved-attribute]
     )
     chart = alt.layer(points, text, bar).properties(
         width=WIDTH,
@@ -227,16 +227,16 @@ def raw_cue_figure(*, results: Path, out: Path) -> None:
             scale=alt.Scale(domain=list(CUE_LABEL.values()), range=list(CUE_COLOUR)),
             legend=alt.Legend(orient="top", columns=2, labelLimit=500),
         ),
-    )  # fmt: skip # ty: ignore[missing-attribute]
-    bars = base.mark_rule().encode(  # ty: ignore[missing-attribute]
+    )  # fmt: skip # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
         x=alt.X("low95:Q", title="AUROC of the cue alone", scale=alt.Scale(domain=[0.1, 1.0])),
         x2="high95:Q",
     )
-    points = base.mark_point(filled=True, size=40).encode(x="auroc:Q")  # ty: ignore[missing-attribute]
+    points = base.mark_point(filled=True, size=40).encode(x="auroc:Q")  # ty: ignore[unresolved-attribute]
     chance = (
         alt.Chart(pl.DataFrame({"x": [0.5]}))
         .mark_rule(strokeDash=[4, 3], color="grey")
-        .encode(x="x:Q")  # ty: ignore[missing-attribute]
+        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
     )
     chart = alt.layer(bars, points, chance).properties(
         width=WIDTH - 200, height=300,

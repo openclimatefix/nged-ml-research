@@ -50,8 +50,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final
 
-import e00761_core as base  # ty: ignore[import-not-found]
-import e00761_run as run761  # ty: ignore[import-not-found]
+import e00761_core as base  # ty: ignore[unresolved-import]
+import e00761_run as run761  # ty: ignore[unresolved-import]
 import e00762_checks as checks
 import e00762_core as core
 import e00762_gate as gate

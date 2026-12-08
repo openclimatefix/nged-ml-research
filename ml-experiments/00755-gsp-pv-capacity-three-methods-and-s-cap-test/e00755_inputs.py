@@ -224,7 +224,7 @@ def load_readings() -> pl.DataFrame:
     Returns:
         Columns `time_series_id`, `valid_time` (end-labelled, UTC), and `y_mw`; NaN rows dropped.
     """
-    import e00753_score as score  # ty: ignore[import-not-found]
+    import e00753_score as score  # ty: ignore[unresolved-import]
 
     truth, capacity = score.truth_and_capacity()
     for series, expected in common.EFFECTIVE_CAPACITY_MW.items():
@@ -243,7 +243,7 @@ def load_readings() -> pl.DataFrame:
 
 def coordinates() -> dict[str, tuple[float, float]]:
     """Return `(latitude, longitude)` of D1 and D6, from experiment 753's helper (never printed)."""
-    import e00753_columns as columns753  # ty: ignore[import-not-found]
+    import e00753_columns as columns753  # ty: ignore[unresolved-import]
 
     values = columns753.series_coordinates()
     return dict(zip(columns753.GRID_SITES, values, strict=True))
@@ -460,7 +460,7 @@ def _gap_count(*, times: pl.Series, step: timedelta, first: datetime, last: date
         first,
         last,
         interval=step,
-        time_unit=times.dtype.time_unit,  # ty: ignore[missing-attribute]
+        time_unit=times.dtype.time_unit,  # ty: ignore[unresolved-attribute]
         time_zone="UTC",
         eager=True,
     )

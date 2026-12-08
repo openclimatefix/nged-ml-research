@@ -21,9 +21,9 @@ Altair 6.4.0 (checked on 2026-12-08, on `alt.Chart(df).mark_line().encode(...)`)
 
 **How to apply:** put `# ty: ignore[missing-attribute]` on the line that `ty` reports, which is
 usually the `.encode(` line of each chart chain. Later calls on the unsolved type can also be
-reported (`.properties`, `.save`), as `missing-attribute` or `missing-union-attribute`, and a chart
-returned from a function typed `-> alt.Chart` as `invalid-explicit-return`. Name only the rule that
-`ty` printed. Restructuring does not help: annotating an intermediate variable as `alt.Chart`
+reported (`.properties`, for example) as `missing-attribute` or `missing-union-attribute`, and a
+chart returned from a function typed `-> alt.Chart` as `invalid-explicit-return`. Name only the rule
+that `ty` printed. Restructuring does not help: annotating an intermediate variable as `alt.Chart`
 instead raises `invalid-assignment`, and calling `.encode()` before `.mark_*()` just moves the
 unsolved type variable to the function's return.
 

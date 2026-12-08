@@ -74,7 +74,7 @@ def share_by_month(*, diagnosis: dict) -> alt.TopLevelMixin:
     )
     colour = alt.Scale(domain=list(BANDS), range=list(BANDS.values()))
     lines = (
-        alt.Chart(frame)  # ty: ignore[missing-attribute]
+        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
         .mark_line(point=True, aria=False)
         .encode(
             x=alt.X("month:O", title="Origin month", axis=alt.Axis(labelAngle=-45)),
@@ -92,7 +92,7 @@ def share_by_month(*, diagnosis: dict) -> alt.TopLevelMixin:
         )
     )
     rule = (
-        alt.Chart(pl.DataFrame({"y": [50.0]}))  # ty: ignore[missing-attribute]
+        alt.Chart(pl.DataFrame({"y": [50.0]}))  # ty: ignore[unresolved-attribute]
         .mark_rule(color="#555555", strokeDash=[4, 3])
         .encode(y="y:Q")
     )
@@ -114,7 +114,7 @@ def share_by_month(*, diagnosis: dict) -> alt.TopLevelMixin:
                 ),
             ),
         )
-        .configure_view(stroke=None)  # ty: ignore[invalid-explicit-return]
+        .configure_view(stroke=None)
     )
 
 
@@ -140,7 +140,7 @@ def level_history(*, diagnosis: dict) -> alt.TopLevelMixin:
         range=[t.BRAND_ORANGE, t.DATA_BLUE],
     )
     lines = (
-        alt.Chart(frame)  # ty: ignore[missing-attribute]
+        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
         .mark_line(point=True, aria=False)
         .encode(
             x=alt.X(
@@ -158,7 +158,7 @@ def level_history(*, diagnosis: dict) -> alt.TopLevelMixin:
         )
     )
     zero = (
-        alt.Chart(pl.DataFrame({"y": [0.0]}))  # ty: ignore[missing-attribute]
+        alt.Chart(pl.DataFrame({"y": [0.0]}))  # ty: ignore[unresolved-attribute]
         .mark_rule(color=t.GREY_2)
         .encode(y="y:Q")
     )
@@ -179,7 +179,7 @@ def level_history(*, diagnosis: dict) -> alt.TopLevelMixin:
                 ),
             ),
         )
-        .configure_view(stroke=None)  # ty: ignore[invalid-explicit-return]
+        .configure_view(stroke=None)
     )
 
 
@@ -209,7 +209,7 @@ def example_panel(
         step = 2 if days <= 7 else 1
         axis = alt.Axis(format="%d %b", tickCount={"interval": "day", "step": step}, labelAngle=0)
     band = (
-        alt.Chart(f)  # ty: ignore[missing-attribute]
+        alt.Chart(f)  # ty: ignore[unresolved-attribute]
         .mark_area(color=t.BRAND_ORANGE, opacity=0.25, aria=False)
         .encode(
             x=alt.X("valid_time:T", title=None, axis=axis),
@@ -218,12 +218,12 @@ def example_panel(
         )
     )
     median = (
-        alt.Chart(f)  # ty: ignore[missing-attribute]
+        alt.Chart(f)  # ty: ignore[unresolved-attribute]
         .mark_line(color=t.BRAND_ORANGE, aria=False)
         .encode(x="valid_time:T", y="q50:Q")
     )
     obs = (
-        alt.Chart(o)  # ty: ignore[missing-attribute]
+        alt.Chart(o)  # ty: ignore[unresolved-attribute]
         .mark_line(color="#222222", strokeWidth=1, aria=False)
         .encode(x="valid_time:T", y="observed:Q")
     )
@@ -293,7 +293,7 @@ def recentring(*, report: dict) -> alt.TopLevelMixin:
     )
     colour = alt.Scale(domain=list(ARM_COLOURS), range=list(ARM_COLOURS.values()))
     monthly = (
-        alt.Chart(frame)  # ty: ignore[missing-attribute]
+        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
         .mark_line(point=True, aria=False)
         .encode(
             x=alt.X("month:O", title="Origin month", axis=alt.Axis(labelAngle=-45)),
@@ -307,7 +307,7 @@ def recentring(*, report: dict) -> alt.TopLevelMixin:
         )
     )
     zero = (
-        alt.Chart(pl.DataFrame({"y": [0.0]}))  # ty: ignore[missing-attribute]
+        alt.Chart(pl.DataFrame({"y": [0.0]}))  # ty: ignore[unresolved-attribute]
         .mark_rule(color=t.GREY_2)
         .encode(y="y:Q")
     )
@@ -329,7 +329,7 @@ def recentring(*, report: dict) -> alt.TopLevelMixin:
     )
     y = alt.Y("arm:N", title=None, sort=[*c.ARMS, *c.EXPLORATORY])
     ci = (
-        alt.Chart(contrasts)  # ty: ignore[missing-attribute]
+        alt.Chart(contrasts)  # ty: ignore[unresolved-attribute]
         .mark_rule(color=t.DATA_BLUE, aria=False)
         .encode(
             x=alt.X("lower:Q", title="CRPS minus arm R's (points of capacity; negative is better)"),
@@ -338,17 +338,17 @@ def recentring(*, report: dict) -> alt.TopLevelMixin:
         )
     )
     dot = (
-        alt.Chart(contrasts)  # ty: ignore[missing-attribute]
+        alt.Chart(contrasts)  # ty: ignore[unresolved-attribute]
         .mark_point(color=t.DATA_BLUE, filled=True, size=50, aria=False)
         .encode(x="difference:Q", y=y)
     )
     zero_x = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
         .mark_rule(color=t.GREY_2)
         .encode(x="x:Q")
     )
     margin_rule = (
-        alt.Chart(margin)  # ty: ignore[missing-attribute]
+        alt.Chart(margin)  # ty: ignore[unresolved-attribute]
         .mark_rule(color=t.BRAND_ORANGE, strokeDash=[4, 3])
         .encode(x="margin:Q")
     )

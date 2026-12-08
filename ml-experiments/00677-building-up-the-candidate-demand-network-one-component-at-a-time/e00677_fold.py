@@ -54,7 +54,7 @@ def redirect_to_extended_inputs(e) -> None:
     ext.redirect()
     e.prep.RAW_DIR = ext.RAW_DIR
     # experiment 437's weather-column tables, extended to the window by `e00677_tables.py`
-    import e00437_features as f437  # ty: ignore[import-not-found]
+    import e00437_features as f437  # ty: ignore[unresolved-import]
 
     f437.TRAILING_DIR = ext.OUT_ROOT / "inputs" / "trailing437"
     e.W560 = ext.OUT_ROOT / "inputs" / "w560"

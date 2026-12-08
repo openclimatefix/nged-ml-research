@@ -32,7 +32,7 @@ import e00713_model as mdl
 import e00713_train as tr
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 from studies.experiment_store import HOLDOUT_START
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
@@ -72,7 +72,7 @@ def forecast_frame(
                     (b.c_idx // 48 - src.ens.first_day)[:, None],
                     (48 * b.inputs.lead_day[:, None] + src.steps),
                 ].all()
-            ), "a scored row has no ensemble inputs"  # ty: ignore[missing-attribute]
+            ), "a scored row has no ensemble inputs"  # ty: ignore[unresolved-attribute]
             out = model(b.inputs).out
             m = mdl.standardised_mixture_mean(out=out)
             m = m * torch.from_numpy(data.target_std).to(m.device)[b.inputs.primary][:, None]
@@ -155,8 +155,8 @@ def predict(
     accept: Sequence[str] = (),
 ) -> Path:
     """Forecast one fold and write the per-seed file."""
-    import e00422_prep as prep422  # ty: ignore[import-not-found]
-    import e00578_common as k578  # ty: ignore[import-not-found]
+    import e00422_prep as prep422  # ty: ignore[unresolved-import]
+    import e00578_common as k578  # ty: ignore[unresolved-import]
 
     name = f"{arm}-nohist" if mask_history else arm
     out = arms.fit_file(data_dir=data_dir, arm=name, month=month, seed=seed)

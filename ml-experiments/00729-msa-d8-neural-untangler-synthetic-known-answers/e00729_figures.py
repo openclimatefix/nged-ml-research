@@ -6,7 +6,7 @@ engine. Real-day panels carry no calendar dates. Every function takes plain dict
 that the scoring stage wrote, and returns an Altair chart; `save_svg` writes it and
 `e00729_report.optimise_command` prints the `svgo` command to run before committing.
 
-The `# ty: ignore[missing-attribute]` comments on `.encode(` lines are the workaround of the
+The `# ty: ignore[unresolved-attribute]` comments on `.encode(` lines are the workaround of the
 `ty-workarounds` skill for an upstream `ty` bug with Altair's `mark_*()`.
 """
 
@@ -77,7 +77,7 @@ def dot_chart(
     shade = (
         alt.Chart(stripes)
         .mark_rect(color=STRIPE)
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             y=alt.Y("top:Q", scale=y_scale, axis=axis), y2="bottom:Q"
         )
     )
@@ -85,7 +85,7 @@ def dot_chart(
     dots = (
         alt.Chart(data)
         .mark_circle(size=60)
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=alt.X("value:Q", title=x_title),
             y=alt.Y("row:Q", scale=y_scale, axis=axis),
             color=alt.Color(
@@ -123,20 +123,20 @@ def contrast_chart(
             "upper": [readings[n][2] for n in names],
         }
     )
-    base = alt.Chart(data).encode(  # ty: ignore[missing-attribute]
+    base = alt.Chart(data).encode(  # ty: ignore[unresolved-attribute]
         y=alt.Y("contrast:N", sort=names, title=None)
     )
-    bars = base.mark_rule(color=BLUE, strokeWidth=3).encode(  # ty: ignore[missing-attribute]
+    bars = base.mark_rule(color=BLUE, strokeWidth=3).encode(  # ty: ignore[unresolved-attribute]
         x=alt.X(
             "lower:Q", title="Difference in signed CRPS (points of capacity; negative is a gain)"
         ),
         x2="upper:Q",
     )
-    dots = base.mark_circle(color=BLUE, size=60).encode(x="point:Q")  # ty: ignore[missing-attribute]
+    dots = base.mark_circle(color=BLUE, size=60).encode(x="point:Q")  # ty: ignore[unresolved-attribute]
     rules = (
         alt.Chart(pl.DataFrame({"x": [0.0, -margin], "kind": ["no difference", "margin m"]}))
         .mark_rule(strokeDash=[4, 3], color=ORANGE)
-        .encode(x="x:Q", tooltip="kind:N")  # ty: ignore[missing-attribute]
+        .encode(x="x:Q", tooltip="kind:N")  # ty: ignore[unresolved-attribute]
     )
     return (bars + dots + rules).properties(
         width=WIDTH_PX,
@@ -152,14 +152,14 @@ def reliability_chart(*, mean_forecast: Sequence[float], frequency: Sequence[flo
     """Return the reliability diagram of P(X < 0): observed frequency against forecast, by bin."""
     data = pl.DataFrame({"forecast": mean_forecast, "observed": frequency}).drop_nulls()
     diagonal = (
-        alt.Chart(pl.DataFrame({"a": [0.0, 1.0], "b": [0.0, 1.0]}))  # ty: ignore[missing-attribute]
+        alt.Chart(pl.DataFrame({"a": [0.0, 1.0], "b": [0.0, 1.0]}))  # ty: ignore[unresolved-attribute]
         .mark_line(color=GREY, strokeDash=[4, 3])
         .encode(x="a:Q", y="b:Q")
-    )  # ty: ignore[missing-attribute]
+    )  # ty: ignore[unresolved-attribute]
     dots = (
         alt.Chart(data)
         .mark_line(point=True, color=ORANGE)
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=alt.X(
                 "forecast:Q",
                 title="Forecast probability of reverse flow",
@@ -179,7 +179,7 @@ def architecture_chart(*, scores: Mapping[str, float]) -> alt.Chart:
     return (
         alt.Chart(data)
         .mark_bar(color=BLUE)
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=alt.X(
                 "crps:Q",
                 title="Mean signed CRPS on the validation months (points; smaller is better)",
@@ -204,7 +204,7 @@ def share_pair_chart(
     return (
         alt.Chart(data)
         .mark_bar()
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=alt.X("share:Q", title="Share (1.0 = all)"),
             y=alt.Y("source:N", title=None),
             row=alt.Row("group:N", title=None),
@@ -231,7 +231,7 @@ def series_chart(*, series: Mapping[str, np.ndarray], title: str) -> alt.Chart:
     return (
         alt.Chart(data)
         .mark_line()
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=alt.X(
                 "hour:Q",
                 title="Hours from the start of day 1 (UTC)",
@@ -262,23 +262,23 @@ def band_chart(
     )
     x = alt.X("hour:Q", title="Hours from midnight UTC", axis=alt.Axis(values=[0, 6, 12, 18, 24]))
     band = (
-        alt.Chart(data).mark_area(opacity=0.3, color=ORANGE).encode(x=x, y="lower:Q", y2="upper:Q")  # ty: ignore[missing-attribute]
-    )  # ty: ignore[missing-attribute]
+        alt.Chart(data).mark_area(opacity=0.3, color=ORANGE).encode(x=x, y="lower:Q", y2="upper:Q")  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[unresolved-attribute]
     med = (
-        alt.Chart(data)  # ty: ignore[missing-attribute]
+        alt.Chart(data)  # ty: ignore[unresolved-attribute]
         .mark_line(color=ORANGE)
         .encode(x=x, y=alt.Y("median:Q", title="Signed power (points)"))
-    )  # ty: ignore[missing-attribute]
-    tru = alt.Chart(data).mark_line(color=BLUE).encode(x=x, y="truth:Q")  # ty: ignore[missing-attribute]
+    )  # ty: ignore[unresolved-attribute]
+    tru = alt.Chart(data).mark_line(color=BLUE).encode(x=x, y="truth:Q")  # ty: ignore[unresolved-attribute]
     strip = (
-        alt.Chart(data)  # ty: ignore[missing-attribute]
+        alt.Chart(data)  # ty: ignore[unresolved-attribute]
         .mark_rect()
         .encode(
             x=x,
             color=alt.Color(
                 "p_neg:Q", scale=alt.Scale(domain=[0, 1], range=["#FFFFFF", PURPLE]), title="P(X<0)"
             ),
-        )  # ty: ignore[missing-attribute]
+        )  # ty: ignore[unresolved-attribute]
         .properties(width=WIDTH_PX, height=14)
     )
     top = (band + med + tru).properties(

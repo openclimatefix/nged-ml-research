@@ -35,11 +35,11 @@ os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 import altair as alt
 import e00666_common as common
 import e00666_solar_inputs as old
-import e00742_charts as e742_charts  # ty: ignore[import-not-found]
-import e00743_common as e743  # ty: ignore[import-not-found]
-import e00743_solar_inputs as e743_inputs  # ty: ignore[import-not-found]
-import e00744_interp as interp  # ty: ignore[import-not-found]
-import e00745_solar_inputs as e745  # ty: ignore[import-not-found]
+import e00742_charts as e742_charts  # ty: ignore[unresolved-import]
+import e00743_common as e743  # ty: ignore[unresolved-import]
+import e00743_solar_inputs as e743_inputs  # ty: ignore[unresolved-import]
+import e00744_interp as interp  # ty: ignore[unresolved-import]
+import e00745_solar_inputs as e745  # ty: ignore[unresolved-import]
 import e00765_common as paths
 import e00765_sw_r as sw
 import numpy as np
@@ -171,14 +171,14 @@ def day_chart(*, data: dict, title: str, lo: float, hi: float, zoom: bool) -> al
     line = (
         alt.Chart(frame)
         .mark_line(point=zoom, clip=True, aria=False)
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=x, y=alt.Y("ghi:Q", title="Shortwave (W/m2)"), color=colour
         )
     )
     rules = (
-        alt.Chart(edges).mark_rule(color=ocf.BLACK_1, opacity=0.2, aria=False).encode(x="hour:Q")  # ty: ignore[missing-attribute]
+        alt.Chart(edges).mark_rule(color=ocf.BLACK_1, opacity=0.2, aria=False).encode(x="hour:Q")  # ty: ignore[unresolved-attribute]
     )
-    return alt.layer(rules, line).properties(width=300 if zoom else 560, height=200, title=title)  # ty: ignore[invalid-explicit-return]
+    return alt.layer(rules, line).properties(width=300 if zoom else 560, height=200, title=title)  # ty: ignore[invalid-return-type]
 
 
 def zoom_windows(*, data: dict) -> dict[str, tuple[float, float]]:

@@ -43,7 +43,7 @@ import e00713_layout as lay
 import e00713_model as mdl
 import e00713_train as tr
 import numpy as np
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 PRIMARIES: Final = (2, 5, 9, 14)
@@ -367,7 +367,7 @@ def run_checks(*, month: str, device: str, skip_fits: bool) -> dict:  # noqa: PL
     if skip_fits:
         return results
     # the synthetic worlds
-    import e00422_prep as prep422  # ty: ignore[import-not-found]
+    import e00422_prep as prep422  # ty: ignore[unresolved-import]
 
     raw = pipe.d632.dense_raw()
     temperature = np.asarray(

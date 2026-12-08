@@ -43,14 +43,14 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Final
 
-import e00397_prep as prep397  # ty: ignore[import-not-found]
-import e00428_data as data428  # ty: ignore[import-not-found]
-import e00437_features as f437  # ty: ignore[import-not-found]
-import e00633_common as k633  # ty: ignore[import-not-found]
-import e00633_nodes as nodes633  # ty: ignore[import-not-found]
-import e00633_tables as tables633  # ty: ignore[import-not-found]
-import e00740_common as k740  # ty: ignore[import-not-found]
-import e00751_inputs as in751  # ty: ignore[import-not-found]
+import e00397_prep as prep397  # ty: ignore[unresolved-import]
+import e00428_data as data428  # ty: ignore[unresolved-import]
+import e00437_features as f437  # ty: ignore[unresolved-import]
+import e00633_common as k633  # ty: ignore[unresolved-import]
+import e00633_nodes as nodes633  # ty: ignore[unresolved-import]
+import e00633_tables as tables633  # ty: ignore[unresolved-import]
+import e00740_common as k740  # ty: ignore[unresolved-import]
+import e00751_inputs as in751  # ty: ignore[unresolved-import]
 import e00760_common as mine
 import numpy as np
 import polars as pl
@@ -410,7 +410,7 @@ def cams_gate(*, hourly_file: pl.DataFrame, from_fifteen: pl.DataFrame) -> dict[
         ok=min(shifts.values()) > CAMS_SHIFT_MIN_MAE,
         message=f"a shifted hour matches as well as the real one: {shifts}",
     )
-    return {"mae": figures["mae"], "max": figures["maximum"], "shift_mae": shifts}  # ty: ignore[invalid-explicit-return]
+    return {"mae": figures["mae"], "max": figures["maximum"], "shift_mae": shifts}  # ty: ignore[invalid-return-type]
 
 
 def cmd_cams(*, args: argparse.Namespace) -> int:
@@ -590,7 +590,7 @@ def cmd_trailing(*, args: argparse.Namespace) -> int:
 
 def patch_redirect() -> None:
     """Make `e00633_common.redirect` point the observed power at this experiment's grid and end."""
-    import e00087_common as common  # ty: ignore[import-not-found]
+    import e00087_common as common  # ty: ignore[unresolved-import]
 
     k633.GRID_END = mine.GRID_END  # ty: ignore[invalid-assignment]
     original = k633.redirect
@@ -725,8 +725,8 @@ def build_test_site(
     A copy of `e00669_testrows.build_site` that reads this experiment's summaries and takes the
     origin range as arguments. The target `y` is NaN where no reading exists.
     """
-    import e00087_common as common  # ty: ignore[import-not-found]
-    import e00087_fit_demand as fd  # ty: ignore[import-not-found]
+    import e00087_common as common  # ty: ignore[unresolved-import]
+    import e00087_fit_demand as fd  # ty: ignore[unresolved-import]
 
     k633.redirect()
     series, arrays = fd._series_and_arrays()
@@ -827,7 +827,7 @@ def cmd_step_check(*, args: argparse.Namespace) -> int:
     """Rerun experiment 707's ENS step check on the extended matrices (report only)."""
     patch_redirect()
     in751.RAW_DIR = inputs() / "raw"  # ty: ignore[invalid-assignment]
-    import e00707_common as common707  # ty: ignore[import-not-found]
+    import e00707_common as common707  # ty: ignore[unresolved-import]
 
     common707.GRID_END = mine.GRID_END  # ty: ignore[invalid-assignment]
     status = in751.cmd_step_check(args=args)

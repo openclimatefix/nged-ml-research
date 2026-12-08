@@ -104,23 +104,23 @@ def contrasts(*, score: dict) -> alt.TopLevelMixin:
     )
     panels = []
     for series in SERIES_LABEL.values():
-        base = alt.Chart(frame.filter(pl.col("series") == series)).encode(  # ty: ignore[missing-attribute]
+        base = alt.Chart(frame.filter(pl.col("series") == series)).encode(  # ty: ignore[unresolved-attribute]
             y=alt.Y("stratum:N", sort=order, title=None, axis=alt.Axis(labelLimit=260)),
             yOffset=alt.YOffset("contrast:N"),
             color=colour,
         )
-        rule = base.mark_rule(strokeWidth=3, aria=False).encode(  # ty: ignore[missing-attribute]
+        rule = base.mark_rule(strokeWidth=3, aria=False).encode(  # ty: ignore[unresolved-attribute]
             x=alt.X(
                 "lo:Q", title="RMSE difference (% of the second model's RMSE; below 0 is better)"
             ),
             x2="hi:Q",
         )
-        point = base.mark_point(filled=True, size=70, aria=False).encode(x="point:Q")  # ty: ignore[missing-attribute]
+        point = base.mark_point(filled=True, size=70, aria=False).encode(x="point:Q")  # ty: ignore[unresolved-attribute]
         zero = (
-            alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
+            alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
             .mark_rule(color="#444444", strokeDash=[4, 3], aria=False)
             .encode(x="x:Q")
-        )  # ty: ignore[missing-attribute]
+        )  # ty: ignore[unresolved-attribute]
         panels.append(
             (zero + rule + point).properties(
                 width=WIDTH - 280,
@@ -136,7 +136,7 @@ def contrasts(*, score: dict) -> alt.TopLevelMixin:
                 ),
             )
         )
-    return alt.vconcat(*panels).resolve_scale(color="shared")  # ty: ignore[invalid-explicit-return]
+    return alt.vconcat(*panels).resolve_scale(color="shared")
 
 
 def rmse_by_model(*, score: dict) -> alt.TopLevelMixin:
@@ -157,7 +157,7 @@ def rmse_by_model(*, score: dict) -> alt.TopLevelMixin:
     frame = pl.DataFrame(rows)
     order = list(MODEL_LABEL.values())
     return (
-        alt.Chart(frame)  # ty: ignore[missing-attribute]
+        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
         .mark_bar(color=ocf_theme.DATA_BLUE, aria=False)
         .encode(
             y=alt.Y("model:N", sort=order, title=None),
@@ -191,7 +191,7 @@ def rmse_by_model(*, score: dict) -> alt.TopLevelMixin:
 def outline(*, series: int) -> pl.DataFrame:
     """Return the region polygon's boundary as a line table."""
     polygon = k.region_polygons()[series]
-    geoms = list(polygon.geoms) if hasattr(polygon, "geoms") else [polygon]  # ty: ignore[invalid-argument-type, missing-attribute]
+    geoms = list(polygon.geoms) if hasattr(polygon, "geoms") else [polygon]  # ty: ignore[invalid-argument-type, unresolved-attribute]
     rows = []
     for gi, geom in enumerate(geoms):
         for i, (lon, lat) in enumerate(geom.exterior.coords):
@@ -223,7 +223,7 @@ def map_panel(
     xscale = alt.Scale(zero=False, domain=[float(lon.min() - 0.05), float(lon.max() + 0.05)])
     yscale = alt.Scale(zero=False, domain=[float(lat.min() - 0.05), float(lat.max() + 0.05)])
     rect = (
-        alt.Chart(pix)  # ty: ignore[missing-attribute]
+        alt.Chart(pix)  # ty: ignore[unresolved-attribute]
         .mark_rect(aria=False)
         .encode(
             x=alt.X("lon0:Q", scale=xscale, title="Longitude (degrees east)"),
@@ -238,15 +238,15 @@ def map_panel(
         )
     )
     line = (
-        alt.Chart(outline(series=series))  # ty: ignore[missing-attribute]
+        alt.Chart(outline(series=series))  # ty: ignore[unresolved-attribute]
         .mark_line(color="#222222", strokeWidth=1.5, aria=False)
         .encode(x="lon:Q", y="lat:Q", order="order:Q", detail="part:N")
-    )  # ty: ignore[missing-attribute]
+    )  # ty: ignore[unresolved-attribute]
     layers = rect + line
     if sites is not None and sites.height:
         layers = layers + alt.Chart(sites).mark_circle(
             color=ocf_theme.DATA_BLUE, opacity=0.8, aria=False
-        ).encode(  # ty: ignore[missing-attribute]
+        ).encode(  # ty: ignore[unresolved-attribute]
             x="lon:Q",
             y="lat:Q",
             size=alt.Size(
@@ -303,7 +303,7 @@ def maps(*, series: int) -> alt.TopLevelMixin:
                 ],
             )
         )
-    return alt.vconcat(*panels).resolve_scale(color="independent", size="independent")  # ty: ignore[invalid-argument-type, invalid-explicit-return]
+    return alt.vconcat(*panels).resolve_scale(color="independent", size="independent")  # ty: ignore[invalid-argument-type]
 
 
 def example_days(*, series: int) -> alt.TopLevelMixin:
@@ -353,7 +353,7 @@ def example_days(*, series: int) -> alt.TopLevelMixin:
         sub = frame.filter(pl.col("panel") == panel)
         lo, hi = float(sub["hour"].min()), float(sub["hour"].max())  # ty: ignore[invalid-argument-type]
         panels.append(
-            alt.Chart(sub)  # ty: ignore[missing-attribute]
+            alt.Chart(sub)  # ty: ignore[unresolved-attribute]
             .mark_line(clip=True, aria=False)
             .encode(
                 x=alt.X(
@@ -398,7 +398,7 @@ def example_days(*, series: int) -> alt.TopLevelMixin:
                 ),
             )
         )
-    return alt.vconcat(*panels).resolve_scale(color="shared")  # ty: ignore[invalid-explicit-return]
+    return alt.vconcat(*panels).resolve_scale(color="shared")
 
 
 def clipping(*, score: dict) -> alt.TopLevelMixin:
@@ -416,7 +416,7 @@ def clipping(*, score: dict) -> alt.TopLevelMixin:
             )
     frame = pl.DataFrame(rows)
     return (
-        alt.Chart(frame)  # ty: ignore[missing-attribute]
+        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
         .mark_bar(aria=False)
         .encode(
             x=alt.X(

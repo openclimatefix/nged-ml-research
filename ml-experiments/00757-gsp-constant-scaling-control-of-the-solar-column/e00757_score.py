@@ -40,9 +40,9 @@ import resource
 from pathlib import Path
 from typing import Any, Final
 
-import e00740_common as k740  # ty: ignore[import-not-found]
-import e00753_score as s753  # ty: ignore[import-not-found]
-import e00755_scap_common as s755  # ty: ignore[import-not-found]
+import e00740_common as k740  # ty: ignore[unresolved-import]
+import e00753_score as s753  # ty: ignore[unresolved-import]
+import e00755_scap_common as s755  # ty: ignore[unresolved-import]
 import e00757_common as mine
 import numpy as np
 import polars as pl

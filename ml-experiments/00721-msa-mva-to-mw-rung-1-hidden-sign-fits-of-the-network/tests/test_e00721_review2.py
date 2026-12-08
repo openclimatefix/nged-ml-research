@@ -270,7 +270,7 @@ def test_a_frozen_head_passes_no_gradient_from_rho_to_the_trunk() -> None:
     import sys
 
     sys.path.insert(0, str(Path(__file__).parent))
-    from test_e00721_arms import _inputs  # ty: ignore[import-not-found]
+    from test_e00721_arms import _inputs  # ty: ignore[unresolved-import]
 
     inp = _inputs()
     for detach in (False, True):

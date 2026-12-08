@@ -43,7 +43,7 @@ import e00666_common as common
 import e00666_network as network
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 from studies.power import scan_power
 from studies.pv_dataset import wind_sites
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

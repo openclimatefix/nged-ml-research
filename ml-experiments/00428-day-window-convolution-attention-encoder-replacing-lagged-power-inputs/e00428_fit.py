@@ -23,16 +23,16 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
-import e00397_fit as fit397  # ty: ignore[import-not-found]
-import e00397_models as base  # ty: ignore[import-not-found]
-import e00397_prep as prep  # ty: ignore[import-not-found]
-import e00428_data as data  # ty: ignore[import-not-found]
-import e00428_history as hist  # ty: ignore[import-not-found]
-import e00428_models as models  # ty: ignore[import-not-found]
-import e00428_windows as win  # ty: ignore[import-not-found]
+import e00397_fit as fit397  # ty: ignore[unresolved-import]
+import e00397_models as base  # ty: ignore[unresolved-import]
+import e00397_prep as prep  # ty: ignore[unresolved-import]
+import e00428_data as data  # ty: ignore[unresolved-import]
+import e00428_history as hist  # ty: ignore[unresolved-import]
+import e00428_models as models  # ty: ignore[unresolved-import]
+import e00428_windows as win  # ty: ignore[unresolved-import]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 
 BATCH: Final[int] = 8_192
 CNN_BATCH: Final[int] = 2_048

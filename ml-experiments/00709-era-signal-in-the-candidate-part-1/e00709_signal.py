@@ -584,9 +584,9 @@ def placebo_events(
                     OracleEra(
                         site=site, onset_day=day, scaled=e.scaled, bands=e.bands, level=e.level
                     )
-                )  # ty: ignore[missing-attribute]
+                )  # ty: ignore[unresolved-attribute]
             else:
-                length = e.end_day - e.onset_day  # ty: ignore[missing-attribute, missing-union-attribute]
+                length = e.end_day - e.onset_day  # ty: ignore[unresolved-attribute]
                 new_switches.append(
                     OracleSwitch(
                         site=site,
@@ -595,7 +595,7 @@ def placebo_events(
                         scaled=e.scaled,
                         bands=e.bands,
                         level=e.level,
-                    )  # ty: ignore[missing-attribute]
+                    )  # ty: ignore[unresolved-attribute]
                 )
     return new_eras, new_switches
 

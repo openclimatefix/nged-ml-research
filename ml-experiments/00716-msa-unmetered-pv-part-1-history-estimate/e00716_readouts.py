@@ -22,14 +22,14 @@ import sys
 from pathlib import Path
 from typing import Final
 
-import e00713_arms as arms713  # ty: ignore[import-not-found]
-import e00713_model as mdl  # ty: ignore[import-not-found]
+import e00713_arms as arms713  # ty: ignore[unresolved-import]
+import e00713_model as mdl  # ty: ignore[unresolved-import]
 import e00716_arms as arms
 import e00716_model as pvm
 import e00716_score as score
 import e00716_train as pvt
 import numpy as np
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 READOUTS: Final = ("cams", "convention", "nopv", "scale0.7", "scale1.3", "lookahead")
@@ -200,7 +200,7 @@ def main() -> int:
         return selftest()
     part = arms.ARMS[args.arm].part
     if args.command == "contrasts":
-        seeds = score.available_seeds(names=[args.arm], months=arms.ALL_FOLDS)  # ty: ignore[missing-attribute]
+        seeds = score.available_seeds(names=[args.arm], months=arms.ALL_FOLDS)  # ty: ignore[unresolved-attribute]
         write(
             name=f"readouts_{args.arm}",
             obj=readout_contrasts(base=args.arm, months=arms.ALL_FOLDS, seeds=seeds),

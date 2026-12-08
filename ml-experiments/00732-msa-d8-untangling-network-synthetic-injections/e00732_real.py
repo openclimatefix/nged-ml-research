@@ -397,7 +397,7 @@ def load_closure_edges() -> tuple[list[Edge], str]:
     import e00729_core as core729
 
     try:
-        import e00722_data as d722  # ty: ignore[import-not-found]
+        import e00722_data as d722  # ty: ignore[unresolved-import]
 
         sheets = pl.read_excel(d722.SWITCHING_LOG_PATH, sheet_id=0)
         number = (

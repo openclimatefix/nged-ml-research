@@ -449,7 +449,7 @@ def _reference_layers(
     rule = (
         alt.Chart(anchor)
         .mark_rule(color=ocf.BLACK_1, strokeWidth=1)
-        .encode(x=alt.X("x:Q", scale=alt.Scale(domain=list(x_domain), nice=False, zero=False)))  # ty: ignore[missing-attribute]
+        .encode(x=alt.X("x:Q", scale=alt.Scale(domain=list(x_domain), nice=False, zero=False)))  # ty: ignore[unresolved-attribute]
     )
     # The zero label sits on the side of the rule away from the better-direction label, so the
     # two collide only if the better-direction label crosses zero, unless that side holds less
@@ -471,7 +471,7 @@ def _reference_layers(
             dy=-4,
             color=ocf.BLACK_1,
         )
-        .encode(x="x:Q", y=alt.value(0), text=alt.value(zero_label))  # ty: ignore[missing-attribute]
+        .encode(x="x:Q", y=alt.value(0), text=alt.value(zero_label))  # ty: ignore[unresolved-attribute]
     )
     edge = x_domain[0] if better_direction == "negative" else x_domain[1]
     text = f"← {better_label}" if better_direction == "negative" else f"{better_label} →"
@@ -492,7 +492,7 @@ def _reference_layers(
             color=ocf.BLACK_1,
             fontWeight="bold",
         )
-        .encode(x="x:Q", y=alt.value(0), text=alt.value(text))  # ty: ignore[missing-attribute]
+        .encode(x="x:Q", y=alt.value(0), text=alt.value(text))  # ty: ignore[unresolved-attribute]
     )
     return [rule, zero_text, better] if labelled else [rule]
 
@@ -595,7 +595,7 @@ def _rule_layers(
                 yOffset=y_offset,
                 strokeDash=list(DASH) if is_dashed else alt.Undefined,
             )
-            .encode(  # ty: ignore[missing-attribute]
+            .encode(  # ty: ignore[unresolved-attribute]
                 x=alt.X(f"{lower}:Q", scale=x_spec.scale, title=x_spec.title, axis=x_spec.axis),
                 x2=f"{upper}:Q",
                 **encodings,
@@ -639,7 +639,7 @@ def _dot_layers(
         .mark_point(
             filled=True, size=_POINT_SIZE, opacity=1, clip=True, aria=False, yOffset=y_offset
         )
-        .encode(x=x, tooltip=tooltip, **encodings)  # ty: ignore[missing-attribute]
+        .encode(x=x, tooltip=tooltip, **encodings)  # ty: ignore[unresolved-attribute]
     ]
     if split or not hollow_rows.is_empty():
         layers.append(
@@ -653,7 +653,7 @@ def _dot_layers(
                 aria=False,
                 yOffset=y_offset,
             )
-            .encode(x=x, tooltip=tooltip, **encodings)  # ty: ignore[missing-attribute]
+            .encode(x=x, tooltip=tooltip, **encodings)  # ty: ignore[unresolved-attribute]
         )
     return layers
 
@@ -697,7 +697,7 @@ def _other_layers(
             aria=False,
             yOffset=y_offset,
         )
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=alt.X("other_difference:Q", scale=x_spec.scale, title=x_spec.title, axis=x_spec.axis),
             tooltip=[
                 alt.Tooltip("label:N", title="Row"),
@@ -983,7 +983,7 @@ def interval_panel(
                 clip=True,
                 aria=False,
             )
-            .encode(  # ty: ignore[missing-attribute]
+            .encode(  # ty: ignore[unresolved-attribute]
                 x=alt.X("second_difference:Q", scale=x_scale, title=x_title_lines, axis=x_axis),
                 tooltip=[
                     alt.Tooltip("label:N", title="Row"),
@@ -1075,7 +1075,7 @@ def _row_band_layers(*, labels: Sequence[str], width: int) -> list[alt.Chart]:
             aria=False,
             tooltip=None,
         )
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             y=alt.Y(
                 "label:N",
                 sort=list(labels),
@@ -1139,7 +1139,7 @@ def _value_label_layers(
                 fontSize=11,
                 aria=False,
             )
-            .encode(  # ty: ignore[missing-attribute]
+            .encode(  # ty: ignore[unresolved-attribute]
                 x=alt.X("lower_95:Q" if side_is_left else "upper_95:Q", scale=x_scale, title=None),
                 y=alt.Y("label:N", sort=list(dict.fromkeys(data["label"].to_list())), title=None),
                 text="text:N",
@@ -1285,7 +1285,7 @@ def leaderboard_panel(
     interval = (
         alt.Chart(data)
         .mark_rule(strokeWidth=2, clip=True, aria=False)
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=alt.X("lower_95:Q", scale=x_scale, title=x_title_lines, axis=x_axis),
             x2="upper_95:Q",
             y=y,
@@ -1312,7 +1312,7 @@ def leaderboard_panel(
             aria=False,
             strokeWidth=alt.Undefined if filled else 2,
         )
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=alt.X("value:Q", scale=x_scale, title=x_title_lines, axis=x_axis),
             y=y,
             color=colour,
@@ -1432,7 +1432,7 @@ def _key(
     points = [
         alt.Chart(data.filter(pl.col("filled") == is_filled))
         .mark_point(size=_POINT_SIZE, strokeWidth=2, filled=is_filled, opacity=1)
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=alt.X("x:Q", scale=None),
             y=alt.value(8),
             shape=alt.Shape("shape:N", scale=None),
@@ -1451,7 +1451,7 @@ def _key(
             lineHeight=13,
             lineBreak="\n",
         )
-        .encode(x=alt.X("x:Q", scale=None), y=alt.value(8), text="label:N")  # ty: ignore[missing-attribute]
+        .encode(x=alt.X("x:Q", scale=None), y=alt.value(8), text="label:N")  # ty: ignore[unresolved-attribute]
     )
     return alt.LayerChart(
         layer=[*points, text],
@@ -1525,7 +1525,7 @@ def figure(
         alt.vconcat(*panels, spacing=24)
         .properties(title=caption)
         .resolve_scale(color="shared", shape="shared")
-        .configure_view(stroke=None)  # ty: ignore[missing-attribute]
+        .configure_view(stroke=None)
         .configure_legend(orient="bottom", direction="horizontal")
     )
 

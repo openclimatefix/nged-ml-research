@@ -81,11 +81,11 @@ os.environ["E00667_PHASE"] = MINE.phase
 ERA, CMD, SEED, MONTH = MINE.era, MINE.command, MINE.seed, MINE.fold
 sys.argv = ["e00574_fit.py", "fit", "--arm", "P5", "--months", MONTH, "--seeds", str(SEED)]
 
-import e00574_fit as e  # ty: ignore[import-not-found]
-import e00578_common as k578  # ty: ignore[import-not-found]
-import e00598_signals as s598  # ty: ignore[import-not-found]
-import e00613_nbmodel as mymodel  # ty: ignore[import-not-found]
-import e00613_nbsignals as sig  # ty: ignore[import-not-found]
+import e00574_fit as e  # ty: ignore[unresolved-import]
+import e00578_common as k578  # ty: ignore[unresolved-import]
+import e00598_signals as s598  # ty: ignore[unresolved-import]
+import e00613_nbmodel as mymodel  # ty: ignore[unresolved-import]
+import e00613_nbsignals as sig  # ty: ignore[unresolved-import]
 import e00709_classify as classify
 import e00709_features as features
 import e00709_inject as inject
@@ -93,10 +93,10 @@ import e00709_model as me
 import e00709_signal as sg
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
-import e00667_fold as fold  # ty: ignore[import-not-found]
+import e00667_fold as fold  # ty: ignore[unresolved-import]
 
 assert fold.FINAL_MONTH == MONTH
 
@@ -192,7 +192,7 @@ if IS_E:  # phase E reads its own daily frames, so fold.install adds no stub fra
 fold.install(e, months=[MONTH], reference_month=fold.PREVIOUS_MONTH)
 # experiment 667's install extends the grid to its own end (2026-11-20 23:30), so the grid is read after it
 _grid = e.common.grid_times()
-import e00667_extend as _ext667  # ty: ignore[import-not-found]
+import e00667_extend as _ext667  # ty: ignore[unresolved-import]
 
 GRID_END_TIME: Final = _ext667.GRID_END
 assert _grid[0] == features.GRID_START and _grid[-1] == GRID_END_TIME, (_grid[0], _grid[-1])
@@ -274,7 +274,7 @@ e.new_model = new_model
 
 
 def world() -> s598.Neighbours:
-    import e00400_blend as b400  # ty: ignore[import-not-found]
+    import e00400_blend as b400  # ty: ignore[unresolved-import]
 
     sm = k578.sites()
     labels = sm["label"].to_list()
@@ -290,7 +290,7 @@ NB = world()
 SYN: dict[int, tuple[np.ndarray, np.ndarray]] = {}
 """Per month-rows object: the synthetic power (16, grid) and the shift added to it (0 where none)."""
 _build_month_p5 = e.k.build_month
-import e00581_bank as bank  # ty: ignore[import-not-found]
+import e00581_bank as bank  # ty: ignore[unresolved-import]
 
 
 def origin_idx_of(*, origin_us: np.ndarray) -> np.ndarray:
@@ -417,7 +417,7 @@ def tau_of_days(*, n_days: int) -> np.ndarray:
     """Return the knot position of the start of each day of the signal's grid."""
     return e.extra.DriftColumns.tau(
         valid_us=GRID + np.arange(n_days, dtype=np.int64) * DAY_US
-    ).astype(np.float64)  # ty: ignore[missing-attribute]
+    ).astype(np.float64)  # ty: ignore[unresolved-attribute]
 
 
 def era_columns(*, signal: sg.Signal, mr, prim, origin_idx, cut, slots=None) -> np.ndarray:
@@ -714,10 +714,10 @@ def train_curriculum(
     if len(val_idx) > e.c.VALIDATION_ROWS:
         pick = torch.randperm(len(val_idx), generator=generator)[: e.c.VALIDATION_ROWS]
         val_idx = val_idx[pick.to(device)]
-    encoder_ids = {id(q) for part in (model.weather, model.datetime) for q in part.parameters()}  # ty: ignore[missing-attribute, missing-union-attribute]
+    encoder_ids = {id(q) for part in (model.weather, model.datetime) for q in part.parameters()}  # ty: ignore[unresolved-attribute]
     if frozen:
         for part in (model.weather, model.datetime):
-            for q in part.parameters():  # ty: ignore[missing-attribute, missing-union-attribute]
+            for q in part.parameters():  # ty: ignore[unresolved-attribute]
                 q.requires_grad_(False)
     normal = [q for q in model.parameters() if not (frozen and id(q) in encoder_ids)]
     optimiser = torch.optim.AdamW([{"params": normal, "lr": lr}], weight_decay=e.c.WEIGHT_DECAY)
@@ -728,8 +728,8 @@ def train_curriculum(
     for epoch in range(max_epochs):
         model.train()
         if frozen:
-            model.weather.eval()  # ty: ignore[missing-attribute, missing-union-attribute]
-            model.datetime.eval()  # ty: ignore[missing-attribute, missing-union-attribute]
+            model.weather.eval()  # ty: ignore[unresolved-attribute]
+            model.datetime.eval()  # ty: ignore[unresolved-attribute]
         use_alt = bool(ALT) and (B2 or epoch % 2 == 1)
         coin = None
         if B2:
@@ -765,7 +765,7 @@ def train_curriculum(
             nll = e.row_nll(out=model(xb, p[b]), z=zb, p=p[b])
             loss = (wb * nll).sum() / wb.sum()
             if hasattr(model, "penalty"):
-                loss = loss + model.penalty()  # ty: ignore[not-callable]
+                loss = loss + model.penalty()  # ty: ignore[call-non-callable]
             optimiser.zero_grad()
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), e.c.GRAD_CLIP)
@@ -1034,11 +1034,11 @@ def check_fingerprint(*, mr, month: str) -> None:
 
 def write_contract(*, frame: pl.DataFrame, name: str) -> None:
     """Export a fit's forecasts to contract rows and store them as a prediction set (never overwritten)."""
-    import e00667_export as exp  # ty: ignore[import-not-found]
+    import e00667_export as exp  # ty: ignore[unresolved-import]
     from studies import experiment_store as store
 
     if IS_E:  # the stored rows before 2025-07-01 keep only half-hours with an observed target
-        import e00709_e_contract as e_contract  # ty: ignore[import-not-found]
+        import e00709_e_contract as e_contract  # ty: ignore[unresolved-import]
 
         rows = e_contract.contract_rows(mean=frame)
     else:

@@ -28,11 +28,11 @@ import e00733_train as train
 import numpy as np
 
 # isort: split
-import e00713_layout as lay  # ty: ignore[import-not-found]
-import e00713_model as mdl  # ty: ignore[import-not-found]
-import e00713_train as tr  # ty: ignore[import-not-found]
+import e00713_layout as lay  # ty: ignore[unresolved-import]
+import e00713_model as mdl  # ty: ignore[unresolved-import]
+import e00713_train as tr  # ty: ignore[unresolved-import]
 import polars as pl
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 
 QCOLS: Final = ("q01", "q05", "q10", "q25", "q40", "q50", "q60", "q75", "q90", "q95", "q99")
 PREDICT_BATCH: Final = 512
@@ -93,9 +93,9 @@ def forecast_frame(
             inp = b.inputs
             ens = source.ens
             assert ens is not None
-            filled = ens.filled[  # ty: ignore[missing-attribute]
+            filled = ens.filled[  # ty: ignore[unresolved-attribute]
                 inp.primary[:, None],
-                (b.c_idx // lay.STEPS_PER_DAY - ens.first_day)[:, None],  # ty: ignore[missing-attribute]
+                (b.c_idx // lay.STEPS_PER_DAY - ens.first_day)[:, None],  # ty: ignore[unresolved-attribute]
                 (lay.STEPS_PER_DAY * inp.lead_day[:, None] + source.steps),
             ]
             assert bool(filled.all()), "a scored row has no ensemble inputs"

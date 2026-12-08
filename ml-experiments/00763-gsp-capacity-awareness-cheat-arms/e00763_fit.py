@@ -71,10 +71,10 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any, Final
 
-import e00740_common as k740  # ty: ignore[import-not-found]
-import e00740_fit as f740  # ty: ignore[import-not-found]
-import e00751_common as k751  # ty: ignore[import-not-found]
-import e00751_fit as f751  # ty: ignore[import-not-found]
+import e00740_common as k740  # ty: ignore[unresolved-import]
+import e00740_fit as f740  # ty: ignore[unresolved-import]
+import e00751_common as k751  # ty: ignore[unresolved-import]
+import e00751_fit as f751  # ty: ignore[unresolved-import]
 import e00763_capacity as cap
 import e00763_common as common
 import e00763_ext760 as ext
@@ -515,7 +515,7 @@ def state_norms(*, path: Path) -> dict[str, float]:
         a network with a solar branch (arms Cb0, Cb, Tb), `solar_h_out`: the norm of `h`'s output
         layer, weight and bias together. An empty mapping if the state has neither.
     """
-    import torch  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[unresolved-import]
 
     state = torch.load(path, map_location="cpu")
     norms = {name: float(state[name].double().norm()) for name in common.CAP_NAMES if name in state}
@@ -627,7 +627,7 @@ def record_optimiser_groups(*, model: Any) -> Generator[None]:
     Args:
         model: The network whose parameter names label the groups.
     """
-    import torch  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[unresolved-import]
 
     names = {id(q): name for name, q in model.named_parameters()}
     original = torch.optim.AdamW
@@ -770,10 +770,10 @@ def install_capacity_patch(  # noqa: PLR0915 - the patches are installed togethe
             )
         return np.concatenate([left, z[:, None]], axis=1)
 
-    e.finetune_b1_columns = finetune_b1_columns  # ty: ignore[missing-attribute]
-    e.pretrain_b1_columns = refuse_pretraining  # ty: ignore[missing-attribute]
-    e.pretrain_wt = refuse_pretraining  # ty: ignore[missing-attribute]
-    e.N_B1 = base + net.N_Z_COLUMNS  # ty: ignore[missing-attribute]
+    e.finetune_b1_columns = finetune_b1_columns  # ty: ignore[unresolved-attribute]
+    e.pretrain_b1_columns = refuse_pretraining  # ty: ignore[unresolved-attribute]
+    e.pretrain_wt = refuse_pretraining  # ty: ignore[unresolved-attribute]
+    e.N_B1 = base + net.N_Z_COLUMNS  # ty: ignore[unresolved-attribute]
 
     def new_model(*, n_primaries: int, stage: str = "ft") -> Any:
         """Return an untrained capacity network with the expected-input table."""
@@ -788,8 +788,8 @@ def install_capacity_patch(  # noqa: PLR0915 - the patches are installed togethe
         """Load experiment 750's stage 1 state, then experiment 574's fresh mixer."""
         net.load_pretrained_fresh(e=e, model=model, path=path)
 
-    e.new_model = new_model  # ty: ignore[missing-attribute]
-    e.load_pretrained_fresh = load_pretrained_fresh  # ty: ignore[missing-attribute]
+    e.new_model = new_model  # ty: ignore[unresolved-attribute]
+    e.load_pretrained_fresh = load_pretrained_fresh  # ty: ignore[unresolved-attribute]
     trainer = e.train
 
     def train(**kwargs: Any) -> tuple[int, float]:
@@ -818,7 +818,7 @@ def install_capacity_patch(  # noqa: PLR0915 - the patches are installed togethe
             net.assert_cap_zero(model=model)
         return epochs, best
 
-    e.train = train  # ty: ignore[missing-attribute]
+    e.train = train  # ty: ignore[unresolved-attribute]
 
 
 # --- the capacity origin test --------------------------------------------------------------------
@@ -982,7 +982,7 @@ def cap_origin_test(  # noqa: PLR0912, PLR0915 - one block per assertion
         report[month] = {**rows, "standardiser_sha256": recomputed}
         print(f"capacity origin test {month}: {report[month]}", flush=True)
         del mr, test
-        import torch  # ty: ignore[import-not-found]
+        import torch  # ty: ignore[unresolved-import]
 
         torch.cuda.empty_cache()
     LOG_Z["on"] = False
@@ -1007,7 +1007,7 @@ def readout_variants(*, f669: ModuleType, args: argparse.Namespace) -> None:
     Raises:
         IsolationError: If a test row's `z` is not the capacity at its origin before replacement.
     """
-    import torch  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[unresolved-import]
 
     e = f669.e
     clean = e.c.clean_stack()
@@ -1079,7 +1079,7 @@ def hidden_compare(*, f669: ModuleType, args: argparse.Namespace) -> None:
         GateFailedError: If the largest quantile difference exceeds 1e-3 or the B1 scales
             differ (outside a smoke run).
     """
-    import torch  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[unresolved-import]
 
     month, seed = args.months[0], common.HIDDEN_SEED
     if month != common.hidden_month(smoke=args.smoke):
@@ -1223,7 +1223,7 @@ def run_b(*, args: argparse.Namespace) -> None:  # noqa: PLR0912, PLR0915 - one 
         command=args.command, months=args.months, seeds=args.seeds, hidden=control_hidden
     )
     ext.link_test_rows(root=root)
-    import e00633_common as k633  # ty: ignore[import-not-found]
+    import e00633_common as k633  # ty: ignore[unresolved-import]
 
     k633.GRID_END = ext.GRID_END  # ty: ignore[invalid-assignment]  # before install_arm's redirect
     k740.observed_path = lambda *, arm: common.E760_INPUTS / "observed.parquet"

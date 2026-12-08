@@ -43,9 +43,9 @@ import e00713_layout as lay
 import e00713_model as mdl
 import e00713_train as tr
 import numpy as np
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
-from torch.nn import functional  # ty: ignore[import-not-found]
+from torch.nn import functional  # ty: ignore[unresolved-import]
 
 torch.set_num_threads(1)
 N_SAMPLES: Final = 256

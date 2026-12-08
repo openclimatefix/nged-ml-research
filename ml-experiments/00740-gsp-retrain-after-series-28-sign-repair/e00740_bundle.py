@@ -139,7 +139,7 @@ def git_commit() -> dict[str, Any]:
 
 def install_hooks(*, e: Any) -> None:
     """Record the raw 37 columns and the raw B1 columns of the test rows, and keep tables on CPU."""
-    import torch  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[unresolved-import]
 
     original_apply = e.prep.Standardiser.apply
 
@@ -197,7 +197,7 @@ def column_names(*, e: Any) -> list[dict[str, Any]]:
 
 def config_body(*, e: Any, n_columns: int) -> dict[str, Any]:
     """Return `config.json`: every constant inference needs."""
-    from contracts.common import DELIVERY_QUANTILES  # ty: ignore[import-not-found]
+    from contracts.common import DELIVERY_QUANTILES  # ty: ignore[unresolved-import]
 
     amax = e.lg.age_max(cap_steps=e.SPEC.cap_steps)
     m = sys.modules["e00559_model"]
@@ -252,7 +252,7 @@ def config_body(*, e: Any, n_columns: int) -> dict[str, Any]:
 def capture(*, month: str, seeds: list[int]) -> dict[str, Any]:  # noqa: PLR0915 - one pass
     """Run arm R's prediction pass of the fold on the CPU; return everything the bundle holds."""
     import e00740_fit as fit
-    import torch  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[unresolved-import]
 
     os.environ["E00669_HIDE"] = "0"
     mine.install_arm(arm="R")
@@ -354,7 +354,7 @@ def capacities(*, ids: list[int]) -> list[float]:
 
 def series_rows(*, ids: list[int], capacity: list[float]) -> list[dict[str, Any]]:
     """Return `primaries.json`'s rows, in primary order, named as experiment 727 names them."""
-    import e00087_fit_demand as fd  # ty: ignore[import-not-found]
+    import e00087_fit_demand as fd  # ty: ignore[unresolved-import]
 
     series, _ = fd._series_and_arrays()
     table = {int(r["time_series_id"]): r for r in series.iter_rows(named=True)}

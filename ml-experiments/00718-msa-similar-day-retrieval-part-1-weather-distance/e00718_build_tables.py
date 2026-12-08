@@ -19,8 +19,8 @@ import time
 from collections.abc import Sequence
 from pathlib import Path
 
-import e00713_inputs as inp  # ty: ignore[import-not-found]
-import e00713_layout as lay713  # ty: ignore[import-not-found]
+import e00713_inputs as inp  # ty: ignore[unresolved-import]
+import e00713_layout as lay713  # ty: ignore[unresolved-import]
 import e00718_arms as arms
 import e00718_batch as fb
 import e00718_fit as fit_mod
@@ -28,7 +28,7 @@ import e00718_layout as lay
 import e00718_retrieval as ret
 import e00718_tables as tab
 import numpy as np
-from e00713_batch import Source  # ty: ignore[import-not-found]
+from e00713_batch import Source  # ty: ignore[unresolved-import]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 

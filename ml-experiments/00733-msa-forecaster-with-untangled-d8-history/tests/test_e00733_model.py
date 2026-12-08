@@ -5,7 +5,7 @@ import e00733_model as model
 import pytest
 
 torch = pytest.importorskip("torch")
-import e00713_model as mdl  # noqa: E402  # ty: ignore[import-not-found]
+import e00713_model as mdl  # noqa: E402  # ty: ignore[unresolved-import]
 from torch_inputs import make_inputs  # noqa: E402
 
 

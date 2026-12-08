@@ -370,8 +370,8 @@ def real_days(*, record: pl.DataFrame) -> tuple[np.ndarray, np.ndarray]:
     import e00729_data as data
 
     start = record.select(pl.col("time") - pl.duration(minutes=30)).to_series()
-    first = start.min().date()  # ty: ignore[missing-attribute]
-    last = start.max().date()  # ty: ignore[missing-attribute]
+    first = start.min().date()  # ty: ignore[unresolved-attribute]
+    last = start.max().date()  # ty: ignore[unresolved-attribute]
     days = np.arange(np.datetime64(first, "D"), np.datetime64(last, "D") + np.timedelta64(1, "D"))
     return data.record_by_day(record=record, days=days), days
 
@@ -506,16 +506,16 @@ def pick_solar_days(*, segments: Sequence[object], source: str, dated: bool) -> 
     """
     cands: dict[str, list[tuple[float, int, int, np.ndarray, str]]] = {k: [] for k in SEASONS}
     for k, seg in enumerate(segments):
-        if seg.source != source:  # ty: ignore[missing-attribute]
+        if seg.source != source:  # ty: ignore[unresolved-attribute]
             continue
-        for d in np.flatnonzero(seg.cal_index >= 0):  # ty: ignore[missing-attribute]
-            day = np.asarray(seg.solar[d], dtype=float)  # ty: ignore[missing-attribute]
-            if seg.s1_fallback[d] or (day > 0).sum() < MIN_SOLAR_HALF_HOURS:  # ty: ignore[missing-attribute]
+        for d in np.flatnonzero(seg.cal_index >= 0):  # ty: ignore[unresolved-attribute]
+            day = np.asarray(seg.solar[d], dtype=float)  # ty: ignore[unresolved-attribute]
+            if seg.s1_fallback[d] or (day > 0).sum() < MIN_SOLAR_HALF_HOURS:  # ty: ignore[unresolved-attribute]
                 continue
-            csi = np.asarray(seg.csi[d], dtype=float)[day > 0]  # ty: ignore[missing-attribute]
+            csi = np.asarray(seg.csi[d], dtype=float)[day > 0]  # ty: ignore[unresolved-attribute]
             if not np.isfinite(csi).any():
                 continue
-            when = seg.dates[d].astype("datetime64[D]")  # ty: ignore[missing-attribute]
+            when = seg.dates[d].astype("datetime64[D]")  # ty: ignore[unresolved-attribute]
             month = int(str(when)[5:7])
             cands[season_of(month=month)].append(
                 (float(np.nanmean(csi)), k, int(d), day, str(when) if dated else "")
@@ -566,12 +566,12 @@ def trace_panel(
             aria=False,
             invalid=None,
         )
-        .encode(x=hours_axis(n_days=n_days), y=y)  # ty: ignore[missing-attribute]
+        .encode(x=hours_axis(n_days=n_days), y=y)  # ty: ignore[unresolved-attribute]
     )
     rules = (
         alt.Chart(pl.DataFrame({"hour": [24.0 * k for k in range(1, n_days)]}))
         .mark_rule(color="#999999", strokeDash=[3, 3], aria=False)
-        .encode(x="hour:Q")  # ty: ignore[missing-attribute]
+        .encode(x="hour:Q")  # ty: ignore[unresolved-attribute]
     )
     return (line + rules).properties(
         width=PANEL_WIDTH_PX, height=PANEL_HEIGHT_PX,
@@ -686,7 +686,7 @@ def hour_chart(*, real: EventStats, sim_stats: EventStats) -> alt.VConcatChart:
             .mark_line(
                 aria=False, strokeWidth=2, interpolate="linear", invalid="break-paths-show-domains"
             )
-            .encode(  # ty: ignore[missing-attribute]
+            .encode(  # ty: ignore[unresolved-attribute]
                 x=alt.X(
                     "hour:Q",
                     title="Hour of day, UTC",
@@ -740,7 +740,7 @@ def share_chart(
     return (
         alt.Chart(frame)
         .mark_bar(aria=False)
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=alt.X("bin:N", sort=list(labels), title=x_title, axis=alt.Axis(labelAngle=0)),
             xOffset=alt.XOffset("source:N"),
             y=alt.Y("share:Q", title="Share of events", scale=alt.Scale(domain=[0, 1])),

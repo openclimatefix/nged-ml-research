@@ -37,7 +37,7 @@ follow share is the mean median difference over the target rows, over the mean i
 from dataclasses import dataclass
 from typing import Final
 
-import e00713_layout as lay  # ty: ignore[import-not-found]
+import e00713_layout as lay  # ty: ignore[unresolved-import]
 import numpy as np
 import polars as pl
 from studies.eval_protocol.metrics import quantile_score

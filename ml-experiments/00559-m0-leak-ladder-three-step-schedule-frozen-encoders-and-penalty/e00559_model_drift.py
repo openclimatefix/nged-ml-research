@@ -15,8 +15,8 @@ the two encoders). A second-difference penalty keeps the knot trajectory smooth.
 from typing import Final
 
 import e00559_model as m
-import torch  # ty: ignore[import-not-found]
-from torch import nn  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
+from torch import nn  # ty: ignore[unresolved-import]
 
 DIM: Final[int] = 4
 SMOOTH_LAMBDA: Final[float] = 10.0
@@ -93,5 +93,5 @@ def load_pre_into_ft(*, model: ModularMdnDrift, state: dict[str, torch.Tensor]) 
     ), missing
     assert not missing.unexpected_keys, missing
     with torch.no_grad():
-        model.knots_old.copy_(knots[:, :-1])  # ty: ignore[not-callable]
+        model.knots_old.copy_(knots[:, :-1])  # ty: ignore[call-non-callable]
         model.knot_new.copy_(knots[:, -1])

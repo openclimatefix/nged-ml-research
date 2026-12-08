@@ -47,13 +47,13 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
-import e00087_common as common  # ty: ignore[import-not-found]
-import e00591_model as aux  # ty: ignore[import-not-found]
-import e00735b_columns as cols  # ty: ignore[import-not-found]
-import e00735b_model as model735  # ty: ignore[import-not-found]
+import e00087_common as common  # ty: ignore[unresolved-import]
+import e00591_model as aux  # ty: ignore[unresolved-import]
+import e00735b_columns as cols  # ty: ignore[unresolved-import]
+import e00735b_model as model735  # ty: ignore[unresolved-import]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 
 ROWS: Final = 20_000
 N_PRIMARIES: Final = 16
@@ -143,7 +143,7 @@ def run_arm(
         )
     net.table = torch.zeros(N_PRIMARIES, N_GRID, 28)  # ty: ignore[invalid-assignment]
     seen: list[torch.Tensor] = []
-    net.datetime.register_forward_pre_hook(lambda _m, args: seen.append(args[0].detach().clone()))  # ty: ignore[missing-attribute, missing-union-attribute]
+    net.datetime.register_forward_pre_hook(lambda _m, args: seen.append(args[0].detach().clone()))  # ty: ignore[unresolved-attribute]
     x_in = torch.from_numpy(x)
     if stage == 3:
         x_in = torch.cat([x_in, torch.from_numpy(batch["labels"])], dim=1)

@@ -28,8 +28,8 @@ from typing import Final
 
 os.environ.setdefault("E00667_PHASE", "predict")
 
-import e00578_common as k578  # ty: ignore[import-not-found]
-import e00709_bank_score as bank_score  # ty: ignore[import-not-found]
+import e00578_common as k578  # ty: ignore[unresolved-import]
+import e00709_bank_score as bank_score  # ty: ignore[unresolved-import]
 import e00713_arms as arms
 import e00713_bank as bank
 import e00713_inputs as inp
@@ -40,7 +40,7 @@ import e00713_train as tr
 import e00713_variants as variants
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 from studies.eval_protocol.metrics import quantile_score
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
@@ -152,7 +152,7 @@ def event_rows(
     seed: int,
 ) -> list[dict]:
     """Return one row per (event, slice) with the mean CRPS of the host's rows in the slice."""
-    import e00709_features as features  # ty: ignore[import-not-found]
+    import e00709_features as features  # ty: ignore[unresolved-import]
 
     origin_day = (
         (
@@ -226,7 +226,7 @@ def cmd_bank(*, arm: str, month: str, seed: int, device: str, variant: str = "pl
         ) / data.target_std[:, None]
         src = data.source.with_power_in(power_in=torch.from_numpy(z.astype(np.float32)).to(device))
         origins = np.sort(reference["power_fcst_init_time"].unique().to_numpy())
-        import e00422_prep as prep422  # ty: ignore[import-not-found]
+        import e00422_prep as prep422  # ty: ignore[unresolved-import]
 
         native = (
             (origins.astype("datetime64[us]").astype(np.int64) - prep422.GRID_START_US)

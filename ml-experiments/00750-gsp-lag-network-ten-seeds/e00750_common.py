@@ -26,7 +26,7 @@ import sys
 from pathlib import Path
 from typing import Final, Literal
 
-import e00740_common as k740  # ty: ignore[import-not-found]
+import e00740_common as k740  # ty: ignore[unresolved-import]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 MarkerType = Literal["code_review", "fixed_code_review", "smoke_review", "results_review"]

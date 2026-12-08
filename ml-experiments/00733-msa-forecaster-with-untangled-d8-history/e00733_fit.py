@@ -31,10 +31,10 @@ import e00733_train as train
 import numpy as np
 
 # isort: split
-import e00713_train as tr713  # ty: ignore[import-not-found]
-import e00729_train as train729  # ty: ignore[import-not-found]
-import torch  # ty: ignore[import-not-found]
-from e00730_leakage import CorrectnessFailureError  # ty: ignore[import-not-found]
+import e00713_train as tr713  # ty: ignore[unresolved-import]
+import e00729_train as train729  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[unresolved-import]
+from e00730_leakage import CorrectnessFailureError  # ty: ignore[unresolved-import]
 
 CAP_FIRST: Final = 60
 CAP_RERUN: Final = 120
@@ -247,8 +247,8 @@ def fit_real(
                 batches=list(
                     train.calibration_batches(
                         samples=samples,
-                        source=inputs.world.source,  # ty: ignore[missing-attribute]
-                        cut=cut,  # ty: ignore[missing-attribute]
+                        source=inputs.world.source,  # ty: ignore[unresolved-attribute]
+                        cut=cut,  # ty: ignore[unresolved-attribute]
                     )
                 )
             )

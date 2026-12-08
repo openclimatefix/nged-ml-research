@@ -34,7 +34,7 @@ import sys
 from pathlib import Path
 from typing import Any, Final
 
-import e00713_layout as lay  # ty: ignore[import-not-found]
+import e00713_layout as lay  # ty: ignore[unresolved-import]
 import e00756_common as mine
 import e00756_inputs as inputs
 import e00756_level as level
@@ -42,7 +42,7 @@ import e00756_patch  # noqa: F401
 import e00756_predict as predict
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 from e00756_model import GspInputs, GspMsaNet
 
 BATCH: Final[int] = 256

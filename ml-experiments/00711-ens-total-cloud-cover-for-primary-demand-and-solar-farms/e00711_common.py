@@ -25,8 +25,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Final
 
-import e00707_arms as arms  # ty: ignore[import-not-found]
-import e00707_common as base  # ty: ignore[import-not-found]
+import e00707_arms as arms  # ty: ignore[unresolved-import]
+import e00707_common as base  # ty: ignore[unresolved-import]
 import polars as pl
 from contracts.weather_schemas import Nwp
 from studies.sources import ML_EXPERIMENTS_DATA_DIR, REPO_DATA_DIR

@@ -66,10 +66,10 @@ def curve_rows(*, fits: Path) -> pl.DataFrame:
 def loss_chart(*, curves: pl.DataFrame) -> alt.TopLevelMixin:
     """Return the panels: validation score against epoch, with the stored epoch marked."""
     order = curves["panel"].unique(maintain_order=True).to_list()
-    base = alt.Chart().encode(  # ty: ignore[missing-attribute]
+    base = alt.Chart().encode(  # ty: ignore[unresolved-attribute]
         x=alt.X("epoch:Q", title="Epoch", axis=alt.Axis(tickCount=4))
     )
-    line = base.mark_line(color=figures729.BLUE, strokeWidth=1.5).encode(  # ty: ignore[missing-attribute]
+    line = base.mark_line(color=figures729.BLUE, strokeWidth=1.5).encode(  # ty: ignore[unresolved-attribute]
         y=alt.Y(
             "score:Q",
             title=None,
@@ -77,12 +77,12 @@ def loss_chart(*, curves: pl.DataFrame) -> alt.TopLevelMixin:
             axis=alt.Axis(tickCount=4),
         )
     )
-    rule = base.mark_rule(color=figures729.ORANGE, strokeDash=[3, 3]).transform_filter(  # ty: ignore[missing-attribute]
+    rule = base.mark_rule(color=figures729.ORANGE, strokeDash=[3, 3]).transform_filter(  # ty: ignore[unresolved-attribute]
         "datum.stored"
     )
     dot = (
         base.mark_circle(color=figures729.ORANGE, size=45, opacity=1)
-        .encode(y="score:Q")  # ty: ignore[missing-attribute]
+        .encode(y="score:Q")  # ty: ignore[unresolved-attribute]
         .transform_filter("datum.stored")
     )
     layered = alt.layer(line, rule, dot).properties(width=PANEL_WIDTH_PX, height=PANEL_HEIGHT_PX)
@@ -93,7 +93,7 @@ def loss_chart(*, curves: pl.DataFrame) -> alt.TopLevelMixin:
             data=curves,
         )
         .resolve_scale(x="independent", y="independent")
-        .properties(  # ty: ignore[missing-union-attribute]
+        .properties(
             title=alt.TitleParams(
                 [
                     "Validation score of each arm's seed-0 fit at every epoch",

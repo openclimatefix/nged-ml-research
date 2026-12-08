@@ -90,7 +90,7 @@ def largest_difference(
 
 def versions() -> dict[str, str]:
     """Return the torch, CUDA, and GPU driver versions, for comparison with experiment 750's run."""
-    import torch  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[unresolved-import]
 
     driver = subprocess.run(
         ["nvidia-smi", "--query-gpu=driver_version", "--format=csv,noheader"],

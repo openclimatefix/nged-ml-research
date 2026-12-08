@@ -20,8 +20,8 @@ import sys
 from pathlib import Path
 
 import altair as alt
-import e00713_figures as f713  # ty: ignore[import-not-found]
-import e00713_layout as lay713  # ty: ignore[import-not-found]
+import e00713_figures as f713  # ty: ignore[unresolved-import]
+import e00713_layout as lay713  # ty: ignore[unresolved-import]
 import e00718_arms as arms
 import e00718_batch as fb
 import e00718_figures as fig
@@ -30,7 +30,7 @@ import e00718_model as f9
 import e00718_readouts as ro
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 ARMS = {1: ("Z", "R"), 2: ("Z", "U", "U27")}
@@ -39,7 +39,7 @@ N_CASES = 120
 
 def load(*, arm: str, month: str, seed: int, device: str) -> tuple[f9.F9Net, fb.F9Source, object]:
     """Return the network and the batch source of `arm`, as `e00718_predict` builds them."""
-    import e00713_inputs as inp  # ty: ignore[import-not-found]
+    import e00713_inputs as inp  # ty: ignore[unresolved-import]
 
     pipe = inp.load_pipeline(
         month=month, phase="predict", chain_root=inp.chain_root_of_seed(seed=seed)
@@ -98,7 +98,7 @@ def case(
 
 def main() -> int:
     """Write the charts."""
-    import e00578_common as k578  # ty: ignore[import-not-found]
+    import e00578_common as k578  # ty: ignore[unresolved-import]
 
     parser = argparse.ArgumentParser()
     parser.add_argument("out_dir", type=Path)
@@ -114,7 +114,7 @@ def main() -> int:
     pooled = []
     for arm in ARMS[args.part]:
         model, source, data = load(arm=arm, month=args.month, seed=args.seed, device=args.device)
-        c_all = data.test_origin_idx + lay713.NATIVE_OFFSET_STEPS  # ty: ignore[missing-attribute]
+        c_all = data.test_origin_idx + lay713.NATIVE_OFFSET_STEPS  # ty: ignore[unresolved-attribute]
         if c_pick is None:
             c_pick = rng.choice(c_all, N_CASES)
             p_pick = rng.integers(0, 16, N_CASES)
@@ -137,7 +137,7 @@ def main() -> int:
                 }
             )
             hm = (
-                alt.Chart(heat)  # ty: ignore[missing-attribute]
+                alt.Chart(heat)  # ty: ignore[unresolved-attribute]
                 .mark_rect()
                 .encode(
                     x=alt.X(
@@ -156,7 +156,7 @@ def main() -> int:
                 {"row": ["target", *[str(int(a)) for a in ages]], "attention": across_rows}
             )
             bar = (
-                alt.Chart(bars)  # ty: ignore[missing-attribute]
+                alt.Chart(bars)  # ty: ignore[unresolved-attribute]
                 .mark_bar(color=fig.COLOUR.get(arm, "#555"))
                 .encode(
                     x=alt.X(
@@ -189,7 +189,7 @@ def main() -> int:
         .sort("arm", "age_days")
     )
     chart = (
-        alt.Chart(df)  # ty: ignore[missing-attribute]
+        alt.Chart(df)  # ty: ignore[unresolved-attribute]
         .mark_point(filled=True, size=22)
         .encode(
             x=alt.X(

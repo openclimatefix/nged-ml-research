@@ -268,16 +268,9 @@ def fit_one(
         .normal(size=(2, arms.n_channels(spec=spec), arms.STEPS))
         .astype(np.float32)
     ).to(device)
-    assert_net_checks(net=net.to(device), spec=spec, x=probe)  # ty: ignore[invalid-argument-type]
+    assert_net_checks(net=net.to(device), spec=spec, x=probe)
     store_predictions(
-        root=root,
-        root730=root730,
-        name=name,
-        net=net,  # ty: ignore[invalid-argument-type]
-        spec=spec,
-        device=device,
-        env=env,
-        sets=sets,  # ty: ignore[invalid-argument-type]
+        root=root, root730=root730, name=name, net=net, spec=spec, device=device, env=env, sets=sets
     )
     check_stored_rows(root=root, root730=root730, name=name, env=env)
     payload = {**record.as_dict(), "peak_rss_gb": train.peak_rss_gb()}

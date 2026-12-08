@@ -154,7 +154,7 @@ def script_hashes() -> dict[str, str]:
     for path in [*E740_CODE_DIR.glob("*.py"), *E740_CODE_DIR.glob("*.sh")]:
         files[f"e00740/{path.name}"] = path
     experiments = CODE_DIR.parent
-    import e00740_common as k740  # ty: ignore[import-not-found]
+    import e00740_common as k740  # ty: ignore[unresolved-import]
 
     extra = ("e00048_build_frames", "e00048_common")
     for name in (*k740.CLOSURE_MODULES, *extra):
@@ -217,7 +217,7 @@ def install(*, arm: ArmType) -> ModuleType:
     Raises:
         GateError: If an arm is already installed in this process.
     """
-    import e00740_common as k740  # ty: ignore[import-not-found]
+    import e00740_common as k740  # ty: ignore[unresolved-import]
 
     if INSTALLED:
         msg = f"arm {INSTALLED['arm']} is already installed in this process"
@@ -247,7 +247,7 @@ def main() -> None:
             print(f"REFUSED: {error}", file=sys.stderr)
             sys.exit(MISSING_MARKER_EXIT)
     elif command == "exit-record" and len(sys.argv) == 5:
-        import e00740_common as k740  # ty: ignore[import-not-found]
+        import e00740_common as k740  # ty: ignore[unresolved-import]
 
         code = int(sys.argv[4])
         cause = (

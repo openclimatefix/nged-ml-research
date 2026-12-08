@@ -18,12 +18,12 @@ import e00734_pelt as pl_pelt
 import e00734_store as store
 import numpy as np
 import polars as pl
-from e00653_common import E580, GRID_LENGTH, SCORED_FROM, WORK  # ty: ignore[import-not-found]
-from e00653_inject import OFFSET_2019  # ty: ignore[import-not-found]
-from e00653_segment import Event  # ty: ignore[import-not-found]
+from e00653_common import E580, GRID_LENGTH, SCORED_FROM, WORK  # ty: ignore[unresolved-import]
+from e00653_inject import OFFSET_2019  # ty: ignore[unresolved-import]
+from e00653_segment import Event  # ty: ignore[unresolved-import]
 
 if TYPE_CHECKING:
-    from e00660_ev34_detector import Rig  # ty: ignore[import-not-found]
+    from e00660_ev34_detector import Rig  # ty: ignore[unresolved-import]
 
 BLOCK: Final[int] = 12
 H_ARMS: Final[tuple[str, ...]] = ("H-own", "H-nbr", "H-nbr-noramp", "H-nbr-noshared")
@@ -53,7 +53,7 @@ class Context:
 
 def load_context(*, sigma_from: Literal["tune", "whole"] = "tune") -> Context:
     """Load experiment 660's rig and freeze the calibrations of both inputs on the real record."""
-    from e00660_ev34_detector import Rig  # ty: ignore[import-not-found]
+    from e00660_ev34_detector import Rig  # ty: ignore[unresolved-import]
 
     rig = Rig()
     power = rig.panel.power

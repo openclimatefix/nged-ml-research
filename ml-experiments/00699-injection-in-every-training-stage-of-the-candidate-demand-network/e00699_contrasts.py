@@ -24,9 +24,9 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
-import e00521_stats as s521  # ty: ignore[import-not-found]
-import e00668_score_lib as lib  # ty: ignore[import-not-found]
-import e00668_slices_primaries as s668  # ty: ignore[import-not-found]
+import e00521_stats as s521  # ty: ignore[unresolved-import]
+import e00668_score_lib as lib  # ty: ignore[unresolved-import]
+import e00668_slices_primaries as s668  # ty: ignore[unresolved-import]
 import numpy as np
 import polars as pl
 from e00699_bank import arrays, copied_share, family_contrast, non_inferior

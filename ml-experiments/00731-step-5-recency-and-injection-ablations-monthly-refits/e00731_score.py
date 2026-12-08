@@ -60,10 +60,10 @@ assert "00731" in str(ROOT_731), ROOT_731
 assert "00731" not in str(ROOT_677), ROOT_677
 os.environ["E00677_ROOT"] = str(ROOT_731)  # 677's scorer then writes under this experiment only
 
-import e00667_export as x667  # noqa: E402  # ty: ignore[import-not-found]
-import e00668_slices_primaries as s668  # noqa: E402  # ty: ignore[import-not-found]
-import e00677_score as sc  # noqa: E402  # ty: ignore[import-not-found]
-import e00677_slices as s677  # noqa: E402  # ty: ignore[import-not-found]
+import e00667_export as x667  # noqa: E402  # ty: ignore[unresolved-import]
+import e00668_slices_primaries as s668  # noqa: E402  # ty: ignore[unresolved-import]
+import e00677_score as sc  # noqa: E402  # ty: ignore[unresolved-import]
+import e00677_slices as s677  # noqa: E402  # ty: ignore[unresolved-import]
 
 assert sc.ROOT == ROOT_731, (sc.ROOT, ROOT_731)
 S_LIB: Final = sc.lib
@@ -200,7 +200,7 @@ def ladder_systems() -> list[tuple[str, Path]]:
 
 
 def _version(step: str) -> str:
-    import e00677_export as exp  # ty: ignore[import-not-found]
+    import e00677_export as exp  # ty: ignore[unresolved-import]
 
     return exp.VERSION[step]
 
@@ -639,7 +639,7 @@ def median_minus_mean(*, arms: list[str]) -> pl.DataFrame:
     over the probability levels (the ends reach 0 and 1). It is averaged over every forecast row and
     seed, so it needs no seed mean. Streams the backtest file, so memory stays small.
     """
-    import e00668_score_lib as lib  # ty: ignore[import-not-found]
+    import e00668_score_lib as lib  # ty: ignore[unresolved-import]
 
     taus = np.asarray(lib.TAUS)
     edges = np.concatenate([[0.0], (taus[1:] + taus[:-1]) / 2, [1.0]])

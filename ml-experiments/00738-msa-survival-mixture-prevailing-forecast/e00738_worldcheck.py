@@ -44,7 +44,7 @@ def write_worlds(*, month: str, out: Path | None = None) -> Path:
     import e00738_predict as pred
 
     is_mw = fit.fold_world()[2]
-    import e00650_common as c650  # ty: ignore[import-not-found]
+    import e00650_common as c650  # ty: ignore[unresolved-import]
 
     shifts = pred.all_panel_shifts(
         month=month,
@@ -99,7 +99,7 @@ def check_worlds(*, months: tuple[str, ...], out: Path | None = None) -> dict:
         to the file, which must not pass the holdout), `latest_drawn_end_idx` (reported only), and
         `holdout_idx`. Rows at or after the holdout are left out of the shares.
     """
-    import e00650_common as c650  # ty: ignore[import-not-found]
+    import e00650_common as c650  # ty: ignore[unresolved-import]
     import e00738_score as score
 
     holdout_idx = (common.HOLDOUT_START_US - common.GRID_START_US) // common.STEP_US

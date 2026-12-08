@@ -270,7 +270,7 @@ def scan_gsp(*, arm: mine.ArmType, sealed: bool = False) -> None:
 
     With `sealed`, the scan covers the sealed folds and writes `scan_gsp_<arm>_sealed`.
     """
-    import e00760_common as m760  # ty: ignore[import-not-found]
+    import e00760_common as m760  # ty: ignore[unresolved-import]
 
     folds = mine.GSP_SEALED_FOLDS if sealed else mine.GSP_DEV_FOLDS
     work = gsp_work(arm=arm)

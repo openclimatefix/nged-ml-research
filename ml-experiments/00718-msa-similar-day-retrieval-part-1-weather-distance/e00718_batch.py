@@ -20,13 +20,13 @@ is given (`e00713_batch.py` line 323), and every F9 arm passes `ages`.
 from dataclasses import dataclass
 from typing import Final
 
-import e00713_batch as bt  # ty: ignore[import-not-found]
-import e00713_layout as lay713  # ty: ignore[import-not-found]
+import e00713_batch as bt  # ty: ignore[unresolved-import]
+import e00713_layout as lay713  # ty: ignore[unresolved-import]
 import e00718_layout as lay
 import e00718_model as f9
 import e00718_retrieval as ret
 import numpy as np
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 
 ABSENT_FILLER_AGE: Final = 2
 """The age that an absent row takes in the index arithmetic; `row_exists` is False for it."""

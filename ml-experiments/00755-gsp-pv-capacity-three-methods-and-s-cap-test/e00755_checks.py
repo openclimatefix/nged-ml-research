@@ -33,11 +33,11 @@ import time
 from datetime import UTC, datetime
 from typing import Any
 
-import e00740_common as k740  # ty: ignore[import-not-found]
-import e00753_checks as c753  # ty: ignore[import-not-found]
-import e00753_columns as columns  # ty: ignore[import-not-found]
-import e00753_report as r753  # ty: ignore[import-not-found]
-import e00753_score as s753  # ty: ignore[import-not-found]
+import e00740_common as k740  # ty: ignore[unresolved-import]
+import e00753_checks as c753  # ty: ignore[unresolved-import]
+import e00753_columns as columns  # ty: ignore[unresolved-import]
+import e00753_report as r753  # ty: ignore[unresolved-import]
+import e00753_score as s753  # ty: ignore[unresolved-import]
 import e00755_common as common
 import e00755_scap_common as mine
 import e00755_score as score

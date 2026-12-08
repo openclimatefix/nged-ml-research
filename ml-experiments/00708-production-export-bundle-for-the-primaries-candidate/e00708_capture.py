@@ -70,14 +70,14 @@ for _seed in ARGS.seeds:
 _fingerprint = f"standardiser_{ARGS.month}.sha256"
 shutil.copyfile(SOURCE / _fingerprint, WORK / _fingerprint)
 
-import e00397_prep as prep  # ty: ignore[import-not-found]
-import e00428_data as data  # ty: ignore[import-not-found]
-import e00510_common as c510  # ty: ignore[import-not-found]
-import e00562_columns as c562  # ty: ignore[import-not-found]
-import e00598_signals as s598  # ty: ignore[import-not-found]
-import e00704_arm  # noqa: F401  # ty: ignore[import-not-found]
+import e00397_prep as prep  # ty: ignore[unresolved-import]
+import e00428_data as data  # ty: ignore[unresolved-import]
+import e00510_common as c510  # ty: ignore[unresolved-import]
+import e00562_columns as c562  # ty: ignore[unresolved-import]
+import e00598_signals as s598  # ty: ignore[unresolved-import]
+import e00704_arm  # noqa: F401  # ty: ignore[unresolved-import]
 import numpy as np
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 
 ORIGINS_US = np.array(
     [
@@ -190,7 +190,7 @@ s598.masked_quantiles = masked_quantiles
 sys.argv = [
     "e00574_fit.py", "fit", "--arm", "P5", "--months", ARGS.month, "--seeds", *map(str, ARGS.seeds),
 ]  # fmt: skip
-import e00574_fit as fit  # ty: ignore[import-not-found]
+import e00574_fit as fit  # ty: ignore[unresolved-import]
 
 _final_build_test = fit.build_test
 

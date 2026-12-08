@@ -19,10 +19,10 @@ Writes `scores/protocol_<TAG>/{rows.parquet,scores.csv}` (private).
 import sys
 from datetime import UTC, datetime
 
-import e00377_adapter as adapter  # ty: ignore[import-not-found]
-import e00378_common as common  # ty: ignore[import-not-found]
-import e00668_compare_primaries as cp  # ty: ignore[import-not-found]
-import e00668_score_lib as lib  # ty: ignore[import-not-found]
+import e00377_adapter as adapter  # ty: ignore[unresolved-import]
+import e00378_common as common  # ty: ignore[unresolved-import]
+import e00668_compare_primaries as cp  # ty: ignore[unresolved-import]
+import e00668_score_lib as lib  # ty: ignore[unresolved-import]
 import e00677_export as exp
 import e00677_score as sc
 import numpy as np

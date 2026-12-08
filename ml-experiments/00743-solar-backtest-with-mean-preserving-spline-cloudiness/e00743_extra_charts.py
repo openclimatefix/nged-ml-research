@@ -27,9 +27,9 @@ from typing import Final
 os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 
 import altair as alt
-import e00742_charts as e742  # ty: ignore[import-not-found]
-import e00742_common as e742_paths  # ty: ignore[import-not-found]
-import e00742_loss_chart as e742_loss  # ty: ignore[import-not-found]
+import e00742_charts as e742  # ty: ignore[unresolved-import]
+import e00742_common as e742_paths  # ty: ignore[unresolved-import]
+import e00742_loss_chart as e742_loss  # ty: ignore[unresolved-import]
 import e00743_charts as base
 import e00743_common as paths
 import plotting.ocf_theme as ocf
@@ -76,7 +76,7 @@ def loss_panel(*, fit_file: Path, title: str) -> charts.Panel:
     lines = (
         alt.Chart(long, title=title)
         .mark_line(point=True, aria=False, strokeWidth=1.8)
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=alt.X("epoch:Q", title="Epoch", axis=alt.Axis(values=[1, 5, 10, 15, 20])),
             y=alt.Y(
                 "loss:Q", title="Loss (lower is better)", scale=alt.Scale(zero=False, padding=8)
@@ -88,7 +88,7 @@ def loss_panel(*, fit_file: Path, title: str) -> charts.Panel:
     rule = (
         alt.Chart(pl.DataFrame({"epoch": [history["best_epoch"]]}))
         .mark_rule(color=ocf.BLACK_1, opacity=0.6, strokeDash=list(charts.DASH), aria=False)
-        .encode(x="epoch:Q")  # ty: ignore[missing-attribute]
+        .encode(x="epoch:Q")  # ty: ignore[unresolved-attribute]
     )
     return alt.layer(lines, rule).properties(width=charts.CONTENT_WIDTH_PX - 90, height=140)
 
@@ -107,7 +107,7 @@ def horizon_panel(
     band = (
         alt.Chart(forecast)
         .mark_area(opacity=0.45, color=base.BAND_COLOURS[arm], clip=True, aria=False)
-        .encode(x=x, y=alt.Y("q05:Q", scale=alt.Scale(domain=[0, 1], clamp=True)), y2="q95:Q")  # ty: ignore[missing-attribute]
+        .encode(x=x, y=alt.Y("q05:Q", scale=alt.Scale(domain=[0, 1], clamp=True)), y2="q95:Q")  # ty: ignore[unresolved-attribute]
     )
     shown = ("I", "S", "observed")
     lines = pl.concat(
@@ -119,7 +119,7 @@ def horizon_panel(
     line = (
         alt.Chart(lines)
         .mark_line(clip=True, aria=False, strokeWidth=1.2)
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=x,
             y=y,
             color=alt.Color(

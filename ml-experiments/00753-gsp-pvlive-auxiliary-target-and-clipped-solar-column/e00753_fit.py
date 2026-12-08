@@ -47,8 +47,8 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any, Final
 
-import e00740_common as k740  # ty: ignore[import-not-found]
-import e00740_fit as f740  # ty: ignore[import-not-found]
+import e00740_common as k740  # ty: ignore[unresolved-import]
+import e00740_fit as f740  # ty: ignore[unresolved-import]
 import e00753_columns as columns
 import e00753_common as mine
 import numpy as np
@@ -204,7 +204,7 @@ def recording_train_aux(  # noqa: PLR0912 - a line-for-line copy of `recording_t
         The number of epochs run and the best validation negative log-likelihood.
     """
     import e00753_model as net
-    import torch  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[unresolved-import]
 
     e = sys.modules["e00574_fit"]
     c = e.c
@@ -367,8 +367,8 @@ def install_patches(*, e: ModuleType, args: argparse.Namespace) -> None:
             extra = columns.solar_columns(primary=primary, target_idx=target_idx)
             return np.concatenate([base, extra], axis=1)
 
-        e.pretrain_b1_columns, e.finetune_b1_columns = pretrain_b1_columns, finetune_b1_columns  # ty: ignore[missing-attribute]
-        e.N_B1 = BASE["n_b1"] + net.N_SOLAR_COLUMNS  # ty: ignore[missing-attribute]
+        e.pretrain_b1_columns, e.finetune_b1_columns = pretrain_b1_columns, finetune_b1_columns  # ty: ignore[unresolved-attribute]
+        e.N_B1 = BASE["n_b1"] + net.N_SOLAR_COLUMNS  # ty: ignore[unresolved-attribute]
     elif args.command == "pretrain-wt":
         BASE["labels"] = columns.pvlive_labels()
         original_pre = e.pretrain_b1_columns
@@ -399,8 +399,8 @@ def install_patches(*, e: ModuleType, args: argparse.Namespace) -> None:
             )
             return np.concatenate([base, label[:, None]], axis=1)
 
-        e.pretrain_b1_columns = pretrain_b1_columns_aux  # ty: ignore[missing-attribute]
-        e.N_B1 = BASE["n_b1"] + 1  # ty: ignore[missing-attribute]
+        e.pretrain_b1_columns = pretrain_b1_columns_aux  # ty: ignore[unresolved-attribute]
+        e.N_B1 = BASE["n_b1"] + 1  # ty: ignore[unresolved-attribute]
     original_build = e.k.build_month
 
     def build_month(*, month: str, clean: np.ndarray) -> Any:
@@ -432,8 +432,8 @@ def install_patches(*, e: ModuleType, args: argparse.Namespace) -> None:
         model.table = e.CTX.get(f"table_{stage}")
         return model
 
-    e.new_model = new_model  # ty: ignore[missing-attribute]
-    e.train = recording_train_aux  # ty: ignore[missing-attribute]
+    e.new_model = new_model  # ty: ignore[unresolved-attribute]
+    e.train = recording_train_aux  # ty: ignore[unresolved-attribute]
 
 
 # --- commands ------------------------------------------------------------------------------------
@@ -452,7 +452,7 @@ def u_origin_test(*, f669: ModuleType, args: argparse.Namespace) -> None:
     """
     import e00753_model as net
     import polars as pl
-    import torch  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[unresolved-import]
 
     if VARIANT_OF[args.arm] != "solar":
         msg = "the u origin test reads the solar columns of arms S and S0"
@@ -567,7 +567,7 @@ def kg_log(*, args: argparse.Namespace) -> None:
     Reads the saved pre-trained, step-2, and fine-tuned states of the arm, and the test rows'
     `u` from the raw test matrices (the unstandardised short-wave input, `GHI_cs`, and `g_cs`).
     """
-    import torch  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[unresolved-import]
 
     work = work_folder()
     folders = {
@@ -596,7 +596,7 @@ def kg_log(*, args: argparse.Namespace) -> None:
     shares: dict[str, dict[str, Any]] = {}
     grid = columns.load_solar_grid()
     raw_dir = k740.arm_root(arm="R") / "inputs" / "raw_test" / "summary"
-    import e00397_prep as prep  # ty: ignore[import-not-found]
+    import e00397_prep as prep  # ty: ignore[unresolved-import]
 
     names_all, _, _ = prep.feature_names(scheme="summary")
     sw_col = names_all.index(SHORTWAVE_COLUMN)

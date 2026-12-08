@@ -104,11 +104,11 @@ def seed_neighbour_files(*, root: Path, base: object, arrays: dict[str, np.ndarr
     import e00732_neighbours as nb
     import e00732_stages as stages
 
-    nb.write_table(root=root, dates=base.dates, arrays=arrays)  # ty: ignore[missing-attribute]
+    nb.write_table(root=root, dates=base.dates, arrays=arrays)  # ty: ignore[unresolved-attribute]
     medians = {
         n: nb.training_median(
             folded=nb.fold(signed=arrays[n], floor=0.0),
-            train_rows=base.train_rows,  # ty: ignore[missing-attribute]
+            train_rows=base.train_rows,  # ty: ignore[unresolved-attribute]
         )
         for n in nb.NEIGHBOURS
     }

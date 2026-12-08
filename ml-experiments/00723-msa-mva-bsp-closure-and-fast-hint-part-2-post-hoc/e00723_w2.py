@@ -24,9 +24,9 @@ import time
 from pathlib import Path
 from typing import Any, Final
 
-import e00722_common as common722  # ty: ignore[import-not-found]
-import e00722_data as data  # ty: ignore[import-not-found]
-import e00722_sky as sky  # ty: ignore[import-not-found]
+import e00722_common as common722  # ty: ignore[unresolved-import]
+import e00722_data as data  # ty: ignore[unresolved-import]
+import e00722_sky as sky  # ty: ignore[unresolved-import]
 import e00723_common as common
 import e00723_core as core
 import e00723_guard as guard

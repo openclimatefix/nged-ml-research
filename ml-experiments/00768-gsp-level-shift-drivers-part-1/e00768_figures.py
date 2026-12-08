@@ -60,7 +60,7 @@ def panel(*, frame: pl.DataFrame, title: str, day: date, legend: bool) -> alt.Ch
     rule = (
         alt.Chart(pl.DataFrame({"day": [day]}))
         .mark_rule(color=GREY, strokeDash=[4, 3])
-        .encode(x="day:T")  # ty: ignore[missing-attribute]
+        .encode(x="day:T")  # ty: ignore[unresolved-attribute]
     )
     return (base.mark_line(size=1.5) + rule).properties(
         width=WIDTH, height=ROW_HEIGHT, title=alt.TitleParams(title, anchor="start", fontSize=11)
@@ -135,7 +135,7 @@ def main() -> None:
                 )
                 for c in st.WALPOLE
             )
-        chart = alt.vconcat(*ps).properties(  # ty: ignore[invalid-explicit-return]
+        chart = alt.vconcat(*ps).properties(  # ty: ignore[invalid-return-type]
             title=alt.TitleParams(
                 [
                     f"{name}: step of {r['size_public']:+.0f} MW on {day} (dashed line)",
@@ -166,7 +166,7 @@ def main() -> None:
     c = (
         alt.Chart(bars)
         .mark_bar()
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             y=alt.Y("group:N", title=None, axis=alt.Axis(labelLimit=420)),
             x=alt.X("share:Q", title="Steps with a mirror at another GSP (% of steps)"),
             yOffset="kind:N",

@@ -38,9 +38,9 @@ of the stored table, and the script stops if one differs, printing the count of 
 from datetime import UTC, datetime
 from typing import Final
 
-import e00103_build as build  # ty: ignore[import-not-found]
-import e00103_common as c103  # ty: ignore[import-not-found]
-import e00103_stats as stats103  # ty: ignore[import-not-found]
+import e00103_build as build  # ty: ignore[unresolved-import]
+import e00103_common as c103  # ty: ignore[unresolved-import]
+import e00103_stats as stats103  # ty: ignore[unresolved-import]
 import e00701_gam_extend as ext
 import holidays
 import polars as pl

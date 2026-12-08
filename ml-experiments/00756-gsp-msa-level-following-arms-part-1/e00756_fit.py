@@ -26,13 +26,13 @@ import time
 from pathlib import Path
 from typing import Final
 
-import e00713_train as tr  # ty: ignore[import-not-found]
+import e00713_train as tr  # ty: ignore[unresolved-import]
 import e00756_common as mine
 import e00756_inputs as inputs
 import e00756_patch  # noqa: F401
 import e00756_train as train
 import numpy as np
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 from e00756_model import GspMsaNet
 
 torch.set_num_threads(1)
@@ -92,11 +92,11 @@ def sample_summaries(
     )  # fmt: skip
     out: dict[str, float] = {}
     if arm == "M2":
-        delta = b.inputs.delta  # ty: ignore[missing-attribute]
+        delta = b.inputs.delta  # ty: ignore[unresolved-attribute]
         out["delta_mean_abs"] = float(delta[:, 0].abs().mean())
         out["delta_flag_share"] = float(delta[:, 1].mean())
     if arm == "M3":
-        out["pv_visible_share"] = float(b.inputs.hist_pv_ok.float().mean())  # ty: ignore[missing-attribute]
+        out["pv_visible_share"] = float(b.inputs.hist_pv_ok.float().mean())  # ty: ignore[unresolved-attribute]
     return out
 
 

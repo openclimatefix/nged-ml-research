@@ -17,13 +17,13 @@ import os
 import subprocess
 import sys
 
-import e00713_batch as bt  # ty: ignore[import-not-found]
-import e00713_layout as lay  # ty: ignore[import-not-found]
+import e00713_batch as bt  # ty: ignore[unresolved-import]
+import e00713_layout as lay  # ty: ignore[unresolved-import]
 import e00716_arms as arms
 import e00716_batch as pvb
 import e00716_model as pvm
 import numpy as np
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 G = 48 * 70
@@ -75,7 +75,7 @@ def sample_keys(*, n: int, seed: int = 1) -> tuple[torch.Tensor, torch.Tensor, t
 
 def real_keys(*, ps: pvb.PvSource, world: object, tr: object, n: int = 64) -> Keys:
     """Return 64 random stage 2 training samples of the real fold, from the training phase."""
-    samples = tr.make_samples(world=world, stage=2, placebo=False)  # ty: ignore[missing-attribute]
+    samples = tr.make_samples(world=world, stage=2, placebo=False)  # ty: ignore[unresolved-attribute]
     g = np.random.default_rng(1)
     pick = g.choice(len(samples.c_idx), size=min(n, len(samples.c_idx)), replace=False)
     print(f"KF2 real keys: {len(pick)} training samples")
@@ -306,12 +306,12 @@ def main() -> int:
             )
             assert done.returncode == 0, "KF2 on the held-out origins (predict phase) failed"
         os.environ["E00667_PHASE"] = phase
-        import e00713_train as tr  # ty: ignore[import-not-found]
-        import e00716_fit as fit  # ty: ignore[import-not-found]
+        import e00713_train as tr  # ty: ignore[unresolved-import]
+        import e00716_fit as fit  # ty: ignore[unresolved-import]
 
         for arm in ("H", "H-S", "H-X", "HT", "HT-S", "T"):
             spec = arms.ARMS[arm]
-            ps, world, test_origin_idx = fit.build_pv_source_for_check(  # ty: ignore[missing-attribute]
+            ps, world, test_origin_idx = fit.build_pv_source_for_check(  # ty: ignore[unresolved-attribute]
                 month=month, arm=arm, phase=phase
             )
             keys = (

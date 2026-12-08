@@ -28,7 +28,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Final
 
-import e00735b_score as score  # ty: ignore[import-not-found]
+import e00735b_score as score  # ty: ignore[unresolved-import]
 import numpy as np
 import polars as pl
 
@@ -93,7 +93,7 @@ def headline(*, readings: pl.DataFrame, path: Path) -> None:
             bands.append({"reading": label, "lo": predicted[0], "hi": predicted[1]})
     frame = pl.DataFrame(data)
     band = (
-        alt.Chart(pl.DataFrame(bands))  # ty: ignore[missing-attribute]
+        alt.Chart(pl.DataFrame(bands))  # ty: ignore[unresolved-attribute]
         .mark_rect(color=GREEN, opacity=0.35, height=16)
         .encode(
             x="lo:Q",
@@ -113,20 +113,20 @@ def headline(*, readings: pl.DataFrame, path: Path) -> None:
         ),
     )
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
         .mark_rule(color="#333", strokeDash=[4, 3])
         .encode(x="x:Q")
-    )  # ty: ignore[missing-attribute]
+    )  # ty: ignore[unresolved-attribute]
     chart = (
         band
-        + base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
+        + base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
             x=alt.X(
                 "lower:Q",
                 title="CRPS, arm minus reference (points of capacity; negative is better)",
             ),
             x2="upper:Q",
-        )  # ty: ignore[missing-attribute]
-        + base.mark_point(filled=True, size=70).encode(x="estimate:Q")  # ty: ignore[missing-attribute]
+        )  # ty: ignore[unresolved-attribute]
+        + base.mark_point(filled=True, size=70).encode(x="estimate:Q")  # ty: ignore[unresolved-attribute]
         + zero
     )
     chart.properties(
@@ -190,17 +190,17 @@ def windows(*, readings: pl.DataFrame, path: Path) -> None:
         ),
     )
     layer = (
-        base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
+        base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
             x=alt.X(
                 "lower:Q",
                 title="CRPS, SKE minus reference (points of capacity; negative is better)",
             ),
             x2="upper:Q",
-        )  # ty: ignore[missing-attribute]
-        + base.mark_point(filled=True, size=50).encode(x="estimate:Q")  # ty: ignore[missing-attribute]
+        )  # ty: ignore[unresolved-attribute]
+        + base.mark_point(filled=True, size=50).encode(x="estimate:Q")  # ty: ignore[unresolved-attribute]
         + alt.Chart(pl.DataFrame({"x": [0.0]}))
         .mark_rule(color="#333", strokeDash=[4, 3])
-        .encode(x="x:Q")  # ty: ignore[missing-attribute]
+        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
     )
     chart = (
         layer.properties(width=WIDTH - 130, height=200)
@@ -255,18 +255,18 @@ def per_primary(*, per: pl.DataFrame, path: Path) -> None:
         ),
     )
     chart = (
-        base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
+        base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
             x=alt.X(
                 "lower:Q",
                 title="CRPS, SKE minus R1 (points of capacity; negative is better)",
                 scale=alt.Scale(domain=[-1.6, 1.0]),
             ),
             x2="upper:Q",
-        )  # ty: ignore[missing-attribute]
-        + base.mark_point(filled=True, size=60).encode(x="estimate:Q")  # ty: ignore[missing-attribute]
+        )  # ty: ignore[unresolved-attribute]
+        + base.mark_point(filled=True, size=60).encode(x="estimate:Q")  # ty: ignore[unresolved-attribute]
         + alt.Chart(pl.DataFrame({"x": [0.0]}))
         .mark_rule(color="#333", strokeDash=[4, 3])
-        .encode(x="x:Q")  # ty: ignore[missing-attribute]
+        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
     )
     chart.properties(
         width=WIDTH - 60,
@@ -299,7 +299,7 @@ def band_frames(
 
     The result covers a window of lead hours.
     """
-    import e00668_score_lib as lib  # ty: ignore[import-not-found]
+    import e00668_score_lib as lib  # ty: ignore[unresolved-import]
 
     month = f"{origin.year}-{origin.month:02d}"
     row = int(ctx.row_of_tsid[tsid])
@@ -356,14 +356,14 @@ def day_ahead(*, ctx: s1.Context, tsid: int, path: Path) -> None:
             scale=alt.Scale(domain=[0, 24]),
         )
     )
-    wide = base.mark_area(opacity=0.18).encode(  # ty: ignore[missing-attribute]
+    wide = base.mark_area(opacity=0.18).encode(  # ty: ignore[unresolved-attribute]
         y=alt.Y("q05:Q", title="% of capacity", scale=alt.Scale(zero=False)),
         y2="q95:Q",
         color=colour,
-    )  # ty: ignore[missing-attribute]
-    narrow = base.mark_area(opacity=0.35).encode(y="q25:Q", y2="q75:Q", color=colour)  # ty: ignore[missing-attribute]
-    median = base.mark_line(strokeWidth=2).encode(y="q50:Q", color=colour)  # ty: ignore[missing-attribute]
-    actual = base.mark_line(color="#222", strokeWidth=1.2, strokeDash=[3, 2]).encode(y="actual:Q")  # ty: ignore[missing-attribute]
+    )  # ty: ignore[unresolved-attribute]
+    narrow = base.mark_area(opacity=0.35).encode(y="q25:Q", y2="q75:Q", color=colour)  # ty: ignore[unresolved-attribute]
+    median = base.mark_line(strokeWidth=2).encode(y="q50:Q", color=colour)  # ty: ignore[unresolved-attribute]
+    actual = base.mark_line(color="#222", strokeWidth=1.2, strokeDash=[3, 2]).encode(y="actual:Q")  # ty: ignore[unresolved-attribute]
     chart = (
         (wide + narrow + median + actual)
         .properties(width=WIDTH - 150, height=100)
@@ -411,14 +411,14 @@ def horizon(*, ctx: s1.Context, tsid: int, path: Path) -> None:
             axis=alt.Axis(format="%d %b", tickCount=14),
         )
     )
-    wide = base.mark_area(opacity=0.18).encode(  # ty: ignore[missing-attribute]
+    wide = base.mark_area(opacity=0.18).encode(  # ty: ignore[unresolved-attribute]
         y=alt.Y("q05:Q", title="% of capacity", scale=alt.Scale(zero=False)),
         y2="q95:Q",
         color=colour,
-    )  # ty: ignore[missing-attribute]
-    narrow = base.mark_area(opacity=0.35).encode(y="q25:Q", y2="q75:Q", color=colour)  # ty: ignore[missing-attribute]
-    median = base.mark_line(strokeWidth=1.5).encode(y="q50:Q", color=colour)  # ty: ignore[missing-attribute]
-    actual = base.mark_line(color="#222", strokeWidth=1.0, strokeDash=[3, 2]).encode(y="actual:Q")  # ty: ignore[missing-attribute]
+    )  # ty: ignore[unresolved-attribute]
+    narrow = base.mark_area(opacity=0.35).encode(y="q25:Q", y2="q75:Q", color=colour)  # ty: ignore[unresolved-attribute]
+    median = base.mark_line(strokeWidth=1.5).encode(y="q50:Q", color=colour)  # ty: ignore[unresolved-attribute]
+    actual = base.mark_line(color="#222", strokeWidth=1.0, strokeDash=[3, 2]).encode(y="actual:Q")  # ty: ignore[unresolved-attribute]
     chart = (
         (wide + narrow + median + actual)
         .properties(width=WIDTH - 90, height=130)
@@ -521,7 +521,7 @@ def losses(*, path: Path) -> None:
         bottom = float(sub["loss"].min())  # ty: ignore[invalid-argument-type]
         scale = alt.Scale(domain=[bottom - 0.01, top])
         line_layer = (
-            alt.Chart(sub)  # ty: ignore[missing-attribute]
+            alt.Chart(sub)  # ty: ignore[unresolved-attribute]
             .mark_line(strokeWidth=1.5, clip=True)
             .encode(
                 x=alt.X("epoch:Q", title="Epoch"),
@@ -535,12 +535,12 @@ def losses(*, path: Path) -> None:
             )
         )
         point_layer = (
-            alt.Chart(sub_mark)  # ty: ignore[missing-attribute]
+            alt.Chart(sub_mark)  # ty: ignore[unresolved-attribute]
             .mark_point(
                 filled=True, size=80, shape="diamond", stroke="#222", strokeWidth=0.8, clip=True
             )
             .encode(x="epoch:Q", y=alt.Y("loss:Q", scale=scale), color=colour)
-        )  # ty: ignore[missing-attribute]
+        )  # ty: ignore[unresolved-attribute]
         panels.append(
             alt.layer(line_layer, point_layer).properties(
                 width=WIDTH - 90,
@@ -551,7 +551,7 @@ def losses(*, path: Path) -> None:
     final = (
         alt.vconcat(*panels)
         .resolve_scale(color="shared", strokeDash="shared")
-        .properties(  # ty: ignore[missing-attribute]
+        .properties(
             title=alt.TitleParams(
                 f"Training and validation loss by epoch: fold {LOSS_MONTH}, seed {LOSS_SEED}",
                 subtitle=wrap(

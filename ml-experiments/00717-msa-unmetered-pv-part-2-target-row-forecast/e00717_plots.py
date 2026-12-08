@@ -20,10 +20,10 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00713_score as s713  # ty: ignore[import-not-found]
-import e00716_arms as arms  # ty: ignore[import-not-found]
-import e00716_figures as figs  # ty: ignore[import-not-found]
-import e00716_score as score  # ty: ignore[import-not-found]
+import e00713_score as s713  # ty: ignore[unresolved-import]
+import e00716_arms as arms  # ty: ignore[unresolved-import]
+import e00716_figures as figs  # ty: ignore[unresolved-import]
+import e00716_score as score  # ty: ignore[unresolved-import]
 import e00717_guard as guard
 import polars as pl
 from plotting import ocf_theme as theme
@@ -80,14 +80,14 @@ def forecast_chart(
         alt.Chart()
         .transform_filter(alt.datum.arm == "HT")
         .mark_area(opacity=0.25, color=theme.DATA_GREEN, clip=True)
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=x, y=alt.Y("q05:Q", title="Power, % of capacity"), y2="q95:Q"
         )
     )
     med = (
         alt.Chart()
         .mark_line(clip=True, strokeWidth=1.5)
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=x,
             y="q50:Q",
             color=alt.Color(
@@ -101,7 +101,7 @@ def forecast_chart(
         alt.Chart()
         .transform_filter(alt.datum.arm == "HT")
         .mark_line(clip=True, color="#222222", strokeWidth=1.5, strokeDash=[3, 2])
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=x, y="actual:Q"
         )
     )
@@ -177,7 +177,7 @@ def cmd_loss(*, out_dir: Path) -> int:
     chart = (
         alt.Chart(table)
         .mark_line(strokeWidth=1.5)
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=alt.X("pass:Q", title="Training pass"),
             y=alt.Y(
                 "validation_loss:Q",
@@ -249,17 +249,17 @@ def cmd_contrasts(*, out_dir: Path) -> int:
         ),
         legend=None,
     )
-    bars = base.mark_rule(strokeWidth=3).encode(x=x, x2="upper:Q", color=colour)  # ty: ignore[missing-attribute]
-    dots = base.mark_point(filled=True, size=70).encode(x="point:Q", color=colour)  # ty: ignore[missing-attribute]
-    zero = alt.Chart().mark_rule(color="#666666").encode(x=alt.datum(0))  # ty: ignore[missing-attribute]
-    lim_hi = alt.Chart().mark_rule(color="#999999", strokeDash=[4, 3]).encode(x="limit:Q")  # ty: ignore[missing-attribute]
-    lim_lo = alt.Chart().mark_rule(color="#999999", strokeDash=[4, 3]).encode(x="neg:Q")  # ty: ignore[missing-attribute]
+    bars = base.mark_rule(strokeWidth=3).encode(x=x, x2="upper:Q", color=colour)  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=70).encode(x="point:Q", color=colour)  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart().mark_rule(color="#666666").encode(x=alt.datum(0))  # ty: ignore[unresolved-attribute]
+    lim_hi = alt.Chart().mark_rule(color="#999999", strokeDash=[4, 3]).encode(x="limit:Q")  # ty: ignore[unresolved-attribute]
+    lim_lo = alt.Chart().mark_rule(color="#999999", strokeDash=[4, 3]).encode(x="neg:Q")  # ty: ignore[unresolved-attribute]
     chart = (
         alt.layer(bars, dots, zero, lim_hi, lim_lo, data=table)
         .properties(width=WIDTH - 140, height=80)
         .facet(row=alt.Row("group:N", title=None, sort=list(GROUP_LABEL.values())))
         .resolve_scale(x="independent")
-        .properties(  # ty: ignore[missing-union-attribute]
+        .properties(
             title=alt.TitleParams(
                 text="Part 2: the two counted contrasts, 8 folds and 5 seeds",
                 subtitle=[
@@ -282,7 +282,7 @@ def cmd_contrasts(*, out_dir: Path) -> int:
     by_fold = (
         alt.Chart(pl.DataFrame(fold_rows))
         .mark_line(point=True, strokeWidth=1.5)
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=alt.X(
                 "fold:N",
                 title="Fold (month of the forecast origins)",
@@ -309,7 +309,7 @@ def cmd_contrasts(*, out_dir: Path) -> int:
             ),
         )
     )
-    zero_rule = alt.Chart(pl.DataFrame({"z": [0.0]})).mark_rule(color="#666666").encode(y="z:Q")  # ty: ignore[missing-attribute]
+    zero_rule = alt.Chart(pl.DataFrame({"z": [0.0]})).mark_rule(color="#666666").encode(y="z:Q")  # ty: ignore[unresolved-attribute]
     figs.save(alt.layer(by_fold, zero_rule), path=out_dir / "b1_by_fold.svg")
     return 0
 

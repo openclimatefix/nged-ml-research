@@ -38,14 +38,14 @@ N_DURATION_PASSES: Final[int] = 100
 
 def fold_world() -> tuple[dict[int, list[int]], np.ndarray, np.ndarray]:
     """Return experiment 650's (neighbours, capacity in MW, is-signed-MW flag) of the 16 Primaries."""
-    import e00650_common as c650  # ty: ignore[import-not-found]
+    import e00650_common as c650  # ty: ignore[unresolved-import]
 
     return c650.world()
 
 
 def window_end_idx() -> int:
     """Return the grid index of 2026-07-01, which no scoring shift may reach."""
-    import e00650_common as c650  # ty: ignore[import-not-found]
+    import e00650_common as c650  # ty: ignore[unresolved-import]
 
     return int(c650.WINDOW_START_IDX)
 
@@ -113,8 +113,8 @@ def load_fold_data(*, month: str, phase: str, seed: int, device: str) -> Any:
     Returns:
         The `FoldData`.
     """
-    import e00713_arms as arms713  # ty: ignore[import-not-found]
-    import e00713_inputs as inp  # ty: ignore[import-not-found]
+    import e00713_arms as arms713  # ty: ignore[unresolved-import]
+    import e00713_inputs as inp  # ty: ignore[unresolved-import]
     from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
     missing = [f for f in REQUIRED_CACHE_FILES if not (inp.CACHE / f).exists()]
@@ -131,15 +131,15 @@ def load_fold_data(*, month: str, phase: str, seed: int, device: str) -> Any:
 
 def site_table() -> Any:
     """Return the 16 Primaries' `primary`, `label`, and `time_series_id`, sorted by `primary`."""
-    import e00578_common as k578  # ty: ignore[import-not-found]
+    import e00578_common as k578  # ty: ignore[unresolved-import]
 
     return k578.sites().sort("primary")
 
 
 def new_w0_model(*, month: str, seed: int, device: str) -> Any:
     """Return `W0`'s network: experiment 713's `M1` architecture at `M1`'s stored stage 1 state."""
-    import e00713_arms as arms713  # ty: ignore[import-not-found]
-    import e00713_fit as fit713  # ty: ignore[import-not-found]
+    import e00713_arms as arms713  # ty: ignore[unresolved-import]
+    import e00713_fit as fit713  # ty: ignore[unresolved-import]
     from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
     spec = arms713.resolve(arm="M1", data_dir=ML_EXPERIMENTS_DATA_DIR)
@@ -150,7 +150,7 @@ def new_w0_model(*, month: str, seed: int, device: str) -> Any:
 
 def m1_state(*, month: str, seed: int, stage: int, device: str) -> dict:
     """Read a stored `M1` state of experiment 713 (read only)."""
-    import torch  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[unresolved-import]
 
     path = common.ROOT_713 / "work" / "models" / "M1" / f"{month}_s{seed}_stage{stage}.pt"
     assert path.exists(), path
@@ -187,7 +187,7 @@ def head_model(  # noqa: ANN201 - `LevelNet` needs torch, imported lazily
         The network.
     """
     import e00738_model as lmdl
-    import torch  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[unresolved-import]
 
     torch.manual_seed(head_init_seed(seed=seed))
     net = lmdl.LevelNet(mode=arm, target_std=target_std, noise=noise, curve=curve).to(device)
@@ -198,7 +198,7 @@ def head_model(  # noqa: ANN201 - `LevelNet` needs torch, imported lazily
 
 def save_state_atomic(*, state: dict, path: Path) -> None:
     """Write a state file under a temporary name and rename it."""
-    import torch  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[unresolved-import]
 
     path.parent.mkdir(parents=True, exist_ok=True)
     phases.write_recipe(path=path, modules=phases.FIT_MODULES)
@@ -220,9 +220,9 @@ def fit_job(*, arm: str, month: str, seed: int, device: str, remedy: bool = Fals
     os.environ["E00667_PHASE"] = "train"
     os.environ["E00667_MONTH"] = month
     code713 = panel.assert_713_code()
-    import e00713_train as tr  # ty: ignore[import-not-found]
+    import e00713_train as tr  # ty: ignore[unresolved-import]
     import e00738_train as train738
-    import torch  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[unresolved-import]
 
     torch.set_num_threads(1)
     paths = common.fit_paths(arm=arm, month=month, seed=seed)
@@ -322,9 +322,9 @@ def load_for_prediction(*, arm: str, month: str, seed: int, data: Any, device: s
         The network in evaluation mode, and a function from an `MsaInputs` to (standardised
         quantiles, diagnostics).
     """
-    import e00713_model as mdl  # ty: ignore[import-not-found]
+    import e00713_model as mdl  # ty: ignore[unresolved-import]
     import e00738_model as lmdl
-    import torch  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[unresolved-import]
 
     if arm in {common.ARM_M1, common.ARM_W0}:
         net = mdl.MsaNet(switches=mdl.ARM_SWITCHES["M"]).to(device)

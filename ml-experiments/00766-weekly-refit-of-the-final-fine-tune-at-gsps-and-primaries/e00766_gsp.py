@@ -229,11 +229,11 @@ def hide_from_cut(*, e: Any, month: str, day: int) -> None:
 
 def setup(*, args: argparse.Namespace, hide_day: int | None = None) -> Setup:
     """Install the arm, import the closure, patch it, and install the weekly cut-offs."""
-    import e00633_common as k633  # ty: ignore[import-not-found]
-    import e00740_common as k740  # ty: ignore[import-not-found]
-    import e00740_fit as f740  # ty: ignore[import-not-found]
-    import e00760_common as m760  # ty: ignore[import-not-found]
-    import e00760_fit as f760  # ty: ignore[import-not-found]
+    import e00633_common as k633  # ty: ignore[unresolved-import]
+    import e00740_common as k740  # ty: ignore[unresolved-import]
+    import e00740_fit as f740  # ty: ignore[unresolved-import]
+    import e00760_common as m760  # ty: ignore[unresolved-import]
+    import e00760_fit as f760  # ty: ignore[unresolved-import]
 
     mine.require_dependencies()
     args760 = f760_args(args=args)
@@ -370,7 +370,7 @@ def cmd_assemble(*, args: argparse.Namespace) -> None:
     later row carries the day of the fit that forecast it (`fit_day`), checked against the rule that
     the latest cut-off at or before the origin forecasts it (look-ahead rule L2).
     """
-    import e00740_common as k740  # ty: ignore[import-not-found]
+    import e00740_common as k740  # ty: ignore[unresolved-import]
     import polars as pl
 
     work = work_dir(args=args)

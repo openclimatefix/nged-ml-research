@@ -25,9 +25,9 @@ import tempfile
 from datetime import date, timedelta
 from pathlib import Path
 
-import e00735_columns as cols  # ty: ignore[import-not-found]
-import e00735_score as score  # ty: ignore[import-not-found]
-import e00735_windows as win  # ty: ignore[import-not-found]
+import e00735_columns as cols  # ty: ignore[unresolved-import]
+import e00735_score as score  # ty: ignore[unresolved-import]
+import e00735_windows as win  # ty: ignore[unresolved-import]
 import numpy as np
 import polars as pl
 
@@ -556,7 +556,7 @@ def test_cells_known_answer() -> None:
 
     The quantiles must be sorted.
     """
-    import e00668_score_lib as lib  # ty: ignore[import-not-found]
+    import e00668_score_lib as lib  # ty: ignore[unresolved-import]
 
     taus = np.asarray(lib.TAUS)
     from datetime import UTC, datetime
@@ -989,7 +989,7 @@ def test_phase_runner() -> None:
 
     It also writes failure records with the traceback.
     """
-    import e00735_phases as ph  # ty: ignore[import-not-found]
+    import e00735_phases as ph  # ty: ignore[unresolved-import]
 
     codes = {0, ph.EXIT_FAILED, ph.EXIT_STOP, ph.EXIT_USAGE, ph.EXIT_GATE_FAILED, ph.EXIT_BUSY}
     assert len(codes) == 6 and 1 not in codes and score.GATE_EXIT_CODE == ph.EXIT_GATE_FAILED
@@ -1122,14 +1122,14 @@ def test_zero_start() -> None:
     The test uses 1,000 rows, with labels attached and detached.
     """
     try:
-        import torch  # ty: ignore[import-not-found]
+        import torch  # ty: ignore[unresolved-import]
     except ModuleNotFoundError:
         print("SKIP zero start: torch is not installed")
         return
-    import e00397_models as base  # ty: ignore[import-not-found]
-    import e00559_model as m  # ty: ignore[import-not-found]
-    import e00574_model as mod  # ty: ignore[import-not-found]
-    import e00735_model as model735  # ty: ignore[import-not-found]
+    import e00397_models as base  # ty: ignore[unresolved-import]
+    import e00559_model as m  # ty: ignore[unresolved-import]
+    import e00574_model as mod  # ty: ignore[unresolved-import]
+    import e00735_model as model735  # ty: ignore[unresolved-import]
 
     n_b1, n_knots, n_primaries = 14, 6, 16
     width = mod.TAU + 1 + n_b1

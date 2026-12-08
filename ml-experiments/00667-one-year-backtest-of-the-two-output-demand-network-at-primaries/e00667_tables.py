@@ -21,9 +21,9 @@ Usage: python e00667_tables.py build | check
 import sys
 from datetime import UTC, datetime
 
-import e00418_prep as prep418  # ty: ignore[import-not-found]
-import e00437_features as f437  # ty: ignore[import-not-found]
-import e00667_extend as ext  # ty: ignore[import-not-found]
+import e00418_prep as prep418  # ty: ignore[unresolved-import]
+import e00437_features as f437  # ty: ignore[unresolved-import]
+import e00667_extend as ext  # ty: ignore[unresolved-import]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

@@ -18,7 +18,7 @@ real fits. Do not pass `--smoke` or `--repeat` (the smoke test of this experimen
 `e00701_smoke.py`).
 """
 
-import e00087_fit_demand as fit  # ty: ignore[import-not-found]
+import e00087_fit_demand as fit  # ty: ignore[unresolved-import]
 import e00701_common  # noqa: F401
 
 if __name__ == "__main__":

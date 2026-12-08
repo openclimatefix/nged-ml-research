@@ -11,15 +11,15 @@ from collections.abc import Callable
 import e00721_paths  # noqa: F401
 
 # isort: split
-import e00713_train as tr  # ty: ignore[import-not-found]
-import e00716_model as pvm  # ty: ignore[import-not-found]
+import e00713_train as tr  # ty: ignore[unresolved-import]
+import e00716_model as pvm  # ty: ignore[unresolved-import]
 import e00721_arms as arms
 import e00721_core as core
 import e00721_fit as fit
 import e00721_train as trn
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 
 
 def arm_arrays(
@@ -156,8 +156,8 @@ class WorldInputs:
             c_idx=aw.score_c_idx,
             cutoff_idx=aw.world.cutoff_idx,
         )
-        old = model.export_gate.clone()  # ty: ignore[not-callable]
-        model.set_gate(gate=np.ones(16), force_open=True)  # ty: ignore[not-callable]
+        old = model.export_gate.clone()
+        model.set_gate(gate=np.ones(16), force_open=True)
         non = trn.sign_tokens_of(
             model=model,
             aw=aw,
@@ -165,7 +165,7 @@ class WorldInputs:
             c_idx=aw.score_c_idx,
             cutoff_idx=aw.world.cutoff_idx,
         )
-        model.export_gate.copy_(old)  # ty: ignore[not-callable]
+        model.export_gate.copy_(old)
         return {f"exporters_{k}": v for k, v in exp.items()} | {
             f"open_{k}": v for k, v in non.items()
         }

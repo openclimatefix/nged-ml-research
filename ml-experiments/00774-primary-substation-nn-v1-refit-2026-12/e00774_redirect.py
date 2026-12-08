@@ -17,8 +17,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
-import e00667_extend as x667  # ty: ignore[import-not-found]
-import e00677_extend as x677  # ty: ignore[import-not-found]
+import e00667_extend as x667  # ty: ignore[unresolved-import]
+import e00677_extend as x677  # ty: ignore[unresolved-import]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 ROOT: Final[Path] = next(ML_EXPERIMENTS_DATA_DIR.glob("00774-*"))
@@ -34,9 +34,9 @@ for _x in (x667, x677):
     _x.GRID_END = GRID_END  # ty: ignore[invalid-assignment]
 
 if os.environ.get("E00774_REFIT_TIME"):
-    import e00397_prep as prep  # ty: ignore[import-not-found]
-    import e00428_data as data  # ty: ignore[import-not-found]
-    import e00677_fold as fold  # ty: ignore[import-not-found]
+    import e00397_prep as prep  # ty: ignore[unresolved-import]
+    import e00428_data as data  # ty: ignore[unresolved-import]
+    import e00677_fold as fold  # ty: ignore[unresolved-import]
 
     REFIT_TIME: Final[datetime] = datetime.fromisoformat(os.environ["E00774_REFIT_TIME"])
     assert REFIT_TIME.tzinfo is not None
@@ -89,6 +89,6 @@ if os.environ.get("E00774_REFIT_TIME"):
     print("E00774 refit time", REFIT_TIME, flush=True)
 
 if os.environ.get("E00704_ARM"):
-    import e00704_arm as arm  # ty: ignore[import-not-found]
+    import e00704_arm as arm  # ty: ignore[unresolved-import]
 
     arm.TABLES = INPUTS / f"trailing437_{arm.ARM}"  # ty: ignore[invalid-assignment]

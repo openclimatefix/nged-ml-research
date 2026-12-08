@@ -142,7 +142,7 @@ def fit_month(
     Returns:
         The fold's timing record: build seconds, row counts, and the seconds of each fit.
     """
-    import torch  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[unresolved-import]
 
     started = time.monotonic()
     STATE["month"] = month
@@ -252,9 +252,9 @@ def readout_windows(
     Returns:
         A record of the rows read out per window and seed.
     """
-    import e00740_common as k740  # ty: ignore[import-not-found]
+    import e00740_common as k740  # ty: ignore[unresolved-import]
     import polars as pl
-    import torch  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[unresolved-import]
 
     STATE["month"] = month
     stack = e.c.clean_stack() if clean is None else clean

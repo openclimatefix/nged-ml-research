@@ -33,7 +33,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Final, Literal
 
-import e00011_term_dates as term_dates  # ty: ignore[import-not-found]
+import e00011_term_dates as term_dates  # ty: ignore[unresolved-import]
 import holidays
 import numpy as np
 import polars as pl
@@ -363,8 +363,8 @@ def day_flags(*, codes: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
 
 def coast_distances_km() -> np.ndarray:
     """Return each Primary's distance to the coast in km, in Primary-index order (the diagnostic's)."""
-    import e00397_prep as prep  # ty: ignore[import-not-found]
-    import e00735_diagnostic as diag  # ty: ignore[import-not-found]
+    import e00397_prep as prep  # ty: ignore[unresolved-import]
+    import e00735_diagnostic as diag  # ty: ignore[unresolved-import]
 
     table = diag.coast_distances(table=diag.primaries())
     sites = prep.primaries().select("primary", "site", "time_series_id").sort("primary")
@@ -722,8 +722,8 @@ class RowBuilder:
     def daily(self) -> DailyMax:
         """Return the expected-weather table's daily maximum temperature (built once per process)."""
         if self._daily is None:
-            import e00422_prep as prep422  # ty: ignore[import-not-found]
-            import e00560_data as d560  # ty: ignore[import-not-found]
+            import e00422_prep as prep422  # ty: ignore[unresolved-import]
+            import e00560_data as d560  # ty: ignore[unresolved-import]
 
             cols, origin = d560.raw_table(source="ft", cache=self.expected_dir)
             grid_us = prep422.GRID_START_US + np.arange(cols.shape[1], dtype=np.int64) * (

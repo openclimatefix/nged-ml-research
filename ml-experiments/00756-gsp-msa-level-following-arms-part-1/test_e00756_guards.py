@@ -203,7 +203,7 @@ def test_zero_init_equals_m0() -> None:
 def test_mixture_quantiles_copy_equals_experiment_740() -> None:
     """The copy of `mixture_quantiles_at` equals experiment 397's function at 13 levels."""
     need_torch()
-    import e00397_models as base  # ty: ignore[import-not-found]
+    import e00397_models as base  # ty: ignore[unresolved-import]
     import e00756_predict as predict
     import torch
 
@@ -409,7 +409,7 @@ def test_scorer_key_rules_and_crps() -> None:
     """
     pytest.importorskip("e00740_common")
     pytest.importorskip("e00753_common")
-    import e00753_score as s753  # ty: ignore[import-not-found]
+    import e00753_score as s753  # ty: ignore[unresolved-import]
     import e00756_score as score
 
     keys = pl.DataFrame(
@@ -788,7 +788,7 @@ def test_atomic_text_write(tmp_path: Path) -> None:
 def test_oracle_reading_hand_value() -> None:
     """The oracle shifts every quantile by minus the fold's mean median error and cannot raise the CRPS."""
     pytest.importorskip("e00753_common")
-    import e00753_score as s753  # ty: ignore[import-not-found]
+    import e00753_score as s753  # ty: ignore[unresolved-import]
     import e00756_stored as stored
 
     levels = np.linspace(0.1, 0.9, 13)
@@ -1021,7 +1021,7 @@ def test_gallery_charts_build() -> None:
 def test_readout_positions_and_cases() -> None:
     """The follow bank's onset and end positions follow the plan, and the attention cases pick the right origins."""
     need_torch()
-    import e00713_layout as lay  # ty: ignore[import-not-found]
+    import e00713_layout as lay  # ty: ignore[unresolved-import]
     import e00756_readouts as readouts
 
     # 13:30 UTC is column 3; age 2 is the newest row (row 0, positions 624 to 671)

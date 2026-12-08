@@ -62,12 +62,12 @@ sys.argv = [
     "--months", *MINE.months, "--seeds", *map(str, MINE.seeds),
 ]  # fmt: skip
 
-import e00591_arm as arm  # ty: ignore[import-not-found]
+import e00591_arm as arm  # ty: ignore[unresolved-import]
 import numpy as np
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
-import e00677_fold as fold  # ty: ignore[import-not-found]
+import e00677_fold as fold  # ty: ignore[unresolved-import]
 
 assert list(MINE.months) == [fold.FINAL_MONTH], "one process per fold month: set E00677_MONTH"
 
@@ -578,7 +578,7 @@ elif MINE.command == "dryrun":
     _clean = e.c.clean_stack()
     _mr = e.k.build_month(month=_month, clean=_clean)
     print(f"{_month}: training rows {_mr.x.shape}, dtype {_mr.x.dtype}, finite {bool(np.isfinite(_mr.x).all())}", flush=True)  # fmt: skip
-    import e00574_model as _mod  # ty: ignore[import-not-found]
+    import e00574_model as _mod  # ty: ignore[unresolved-import]
 
     _b1 = _mr.x[:, _mod.b1_cols(n_b1=e.N_B1)]
     print(f"{_month}: B1 columns, standard deviation of each: {np.round(_b1.std(axis=0), 3).tolist()}", flush=True)  # fmt: skip

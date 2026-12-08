@@ -33,10 +33,10 @@ ARMS = [
 def zero_rule() -> alt.Chart:
     """Return the dashed line at zero."""
     return (
-        alt.Chart(pl.DataFrame({"z": [0.0]}))  # ty: ignore[missing-attribute]
+        alt.Chart(pl.DataFrame({"z": [0.0]}))  # ty: ignore[unresolved-attribute]
         .mark_rule(color="grey", strokeDash=[4, 3])
         .encode(x="z:Q")
-    )  # ty: ignore[missing-attribute]
+    )  # ty: ignore[unresolved-attribute]
 
 
 def contrasts() -> None:
@@ -57,8 +57,8 @@ def contrasts() -> None:
     )
     layers = alt.layer(
         zero_rule(),
-        base.mark_rule().encode(x=alt.X("lo:Q", title=None), x2="hi:Q"),  # ty: ignore[missing-attribute]
-        base.mark_point(filled=True, size=50).encode(x="d:Q"),  # ty: ignore[missing-attribute]
+        base.mark_rule().encode(x=alt.X("lo:Q", title=None), x2="hi:Q"),  # ty: ignore[unresolved-attribute]
+        base.mark_point(filled=True, size=50).encode(x="d:Q"),  # ty: ignore[unresolved-attribute]
     ).properties(width=170, height=130)
     chart = layers.facet(
         data=pl.DataFrame(rows),
@@ -100,14 +100,14 @@ def by_band() -> None:
         (pl.col("slice") == "all rows") & pl.col("arm").is_in(list(names)) & pl.col("set").is_in(list(GROUPS)) & pl.col("band").is_in(BANDS)
     ).with_columns(arm=pl.col("arm").replace(names), group=pl.col("set").replace(GROUPS))  # fmt: skip
     chart = (
-        alt.Chart(t)  # ty: ignore[missing-attribute]
+        alt.Chart(t)  # ty: ignore[unresolved-attribute]
         .mark_bar()
         .encode(
             x=alt.X("band:O", sort=BANDS, title="Lead band", axis=alt.Axis(labelAngle=0)),
             xOffset=alt.XOffset("arm:N", sort=list(names.values())),
             y=alt.Y("mean_single_seed_crps:Q", title="CRPS (points of capacity, lower is better)"),
             color=alt.Color("arm:N", sort=list(names.values()), scale=alt.Scale(domain=list(names.values()), range=colours), legend=alt.Legend(orient="top", columns=2, title=None)),
-        )  # ty: ignore[missing-attribute]
+        )  # ty: ignore[unresolved-attribute]
         .properties(width=520, height=150)
         .facet(row=alt.Row("group:N", title=None))
         .properties(title=alt.TitleParams(["The final candidate beats the daily-refit references at every lead band", "Mean single-seed CRPS over 5 folds and 2 seeds; M0, E2, and P0 are stored fits of experiments 565 and 572 (coarse refits), the L-1d and A-pool-24 references refit daily."], anchor="start", fontSize=11))
@@ -125,9 +125,9 @@ def leak() -> None:
     order = t["arm"].to_list()
     base = alt.Chart(t).encode(y=alt.Y("arm:N", sort=order, title=None))
     chart = alt.layer(
-        base.mark_rule(color=theme.GREY_2).encode(x=alt.X("lo:Q", title="Injected 7-day shift followed by the forecast (points of capacity; lower is better)"), x2="hi:Q"),  # ty: ignore[missing-attribute]
-        base.mark_point(filled=True, size=60, color=theme.BRAND_ORANGE).encode(x="leak:Q"),  # ty: ignore[missing-attribute]
-        alt.Chart(pl.DataFrame({"z": [6.0]})).mark_rule(color="grey", strokeDash=[4, 3]).encode(x="z:Q"),  # ty: ignore[missing-attribute]
+        base.mark_rule(color=theme.GREY_2).encode(x=alt.X("lo:Q", title="Injected 7-day shift followed by the forecast (points of capacity; lower is better)"), x2="hi:Q"),  # ty: ignore[unresolved-attribute]
+        base.mark_point(filled=True, size=60, color=theme.BRAND_ORANGE).encode(x="leak:Q"),  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"z": [6.0]})).mark_rule(color="grey", strokeDash=[4, 3]).encode(x="z:Q"),  # ty: ignore[unresolved-attribute]
     ).properties(width=520, height=200, title=alt.TitleParams(["The embargoed three-step schedule cuts the shift the forecast follows by more than half", "Dot: mean of five folds (seed 0). Line: range over folds. Dashed line: the limit of 6.0 points, a flag and not a gate."], anchor="start", fontSize=11))  # fmt: skip
     chart.save(str(DOCS / "leak.svg"))
 

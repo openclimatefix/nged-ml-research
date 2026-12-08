@@ -28,8 +28,8 @@ from typing import Final
 os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 
 import altair as alt
-import e00742_charts as e742_charts  # ty: ignore[import-not-found]
-import e00743_common as e743  # ty: ignore[import-not-found]
+import e00742_charts as e742_charts  # ty: ignore[unresolved-import]
+import e00743_common as e743  # ty: ignore[unresolved-import]
 import e00745_charts as base
 import e00745_common as paths
 import e00745_example_days as days
@@ -101,27 +101,27 @@ def horizon_chart(
         band = (
             alt.Chart(shown)
             .mark_area(opacity=0.25, color=colour, aria=False, clip=True)
-            .encode(  # ty: ignore[missing-attribute]
+            .encode(  # ty: ignore[unresolved-attribute]
                 x=x, y=alt.Y("q05:Q", title="Experiment 666" if arm == "666" else arm), y2="q95:Q"
             )
         )
         line = (
-            alt.Chart(shown).mark_line(color=colour, aria=False, clip=True).encode(x=x, y="q50:Q")  # ty: ignore[missing-attribute]
+            alt.Chart(shown).mark_line(color=colour, aria=False, clip=True).encode(x=x, y="q50:Q")  # ty: ignore[unresolved-attribute]
         )
         truth_line = (
             alt.Chart(observed)
             .mark_line(color=ocf.BLACK_1, strokeDash=[3, 2], aria=False, clip=True)
-            .encode(x=x, y="observed:Q")  # ty: ignore[missing-attribute]
+            .encode(x=x, y="observed:Q")  # ty: ignore[unresolved-attribute]
         )
         switch = (
             alt.Chart(pl.DataFrame({"days": [SWITCH_HOURS / 24.0]}))
             .mark_rule(color=ocf.BLACK_1, opacity=0.5, aria=False)
-            .encode(x=alt.X("days:Q", scale=alt.Scale(domain=[0, 14])))  # ty: ignore[missing-attribute]
+            .encode(x=alt.X("days:Q", scale=alt.Scale(domain=[0, 14])))  # ty: ignore[unresolved-attribute]
         )
         panels.append(
             alt.layer(switch, band, line, truth_line).properties(width=560, height=90)  # ty: ignore[invalid-argument-type]
         )
-    return alt.vconcat(*panels).properties(  # ty: ignore[invalid-explicit-return]
+    return alt.vconcat(*panels).properties(  # ty: ignore[invalid-return-type]
         title=alt.TitleParams(
             [
                 f"{title}, farm {label}. Line: q50. Shade: q05 to q95. Dashed: observed power",
@@ -167,12 +167,12 @@ def solar_input_chart(*, slot: int, title: str) -> alt.LayerChart:
     stamps = (
         alt.Chart(pl.DataFrame({"hour": [6.0, 9.0, 12.0, 15.0, 18.0]}))
         .mark_rule(color=ocf.BLACK_1, opacity=0.2, aria=False)
-        .encode(x=alt.X("hour:Q", scale=alt.Scale(domain=[6, 18])))  # ty: ignore[missing-attribute]
+        .encode(x=alt.X("hour:Q", scale=alt.Scale(domain=[6, 18])))  # ty: ignore[unresolved-attribute]
     )
     line = (
         alt.Chart(shown)
         .mark_line(point=True, aria=False, clip=True)
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=alt.X(
                 "hour:Q",
                 title="Hour of the day (UTC; daylight hours only)",
@@ -183,7 +183,7 @@ def solar_input_chart(*, slot: int, title: str) -> alt.LayerChart:
             color=colour,
         )
     )
-    return alt.layer(stamps, line).properties(  # ty: ignore[invalid-explicit-return]
+    return alt.layer(stamps, line).properties(  # ty: ignore[invalid-return-type]
         width=560, height=200, title=f"{title}, farm {label}: input the networks read"
     )
 
@@ -221,12 +221,12 @@ def wind_input_chart() -> alt.LayerChart:
     stamps = (
         alt.Chart(pl.DataFrame({"hours": [float(h) for h in range(0, 73, 3)]}))
         .mark_rule(color=ocf.BLACK_1, opacity=0.2, aria=False)
-        .encode(x=alt.X("hours:Q", scale=alt.Scale(domain=[0, 72])))  # ty: ignore[missing-attribute]
+        .encode(x=alt.X("hours:Q", scale=alt.Scale(domain=[0, 72])))  # ty: ignore[unresolved-attribute]
     )
     line = (
         alt.Chart(shown)
         .mark_line(aria=False, clip=True)
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=alt.X(
                 "hours:Q",
                 title="Hours after the 12:00 UTC origin",
@@ -237,7 +237,7 @@ def wind_input_chart() -> alt.LayerChart:
             color=colour,
         )
     )
-    return alt.layer(stamps, line).properties(  # ty: ignore[invalid-explicit-return]
+    return alt.layer(stamps, line).properties(  # ty: ignore[invalid-return-type]
         width=560,
         height=200,
         title=f"Wind farm {label}, frontal passage: input read by the networks; rules: ENS stamps",

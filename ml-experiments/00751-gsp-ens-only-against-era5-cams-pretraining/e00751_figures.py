@@ -154,7 +154,7 @@ def crps_by_lead_day(*, headline: dict[str, Any], scope: str) -> alt.TopLevelMix
     )
     colour = arm_colour_scale()
     band = (
-        alt.Chart()  # ty: ignore[missing-attribute]
+        alt.Chart()  # ty: ignore[unresolved-attribute]
         .mark_area(opacity=0.15, aria=False)
         .encode(
             x=x,
@@ -168,7 +168,7 @@ def crps_by_lead_day(*, headline: dict[str, Any], scope: str) -> alt.TopLevelMix
         )
     )
     line = (
-        alt.Chart()  # ty: ignore[missing-attribute]
+        alt.Chart()  # ty: ignore[unresolved-attribute]
         .mark_line(point=True, aria=False)
         .encode(x=x, y="crps:Q", color=colour)
     )
@@ -179,11 +179,11 @@ def crps_by_lead_day(*, headline: dict[str, Any], scope: str) -> alt.TopLevelMix
             row=alt.Row("series:N", title=None, sort=list(SERIES_LABEL.values()), header=ROW_HEADER)
         )
         .resolve_scale(y="independent")
-        .properties(title="CRPS of each arm, with 95% intervals that resample whole origin months")  # ty: ignore[missing-union-attribute]
+        .properties(title="CRPS of each arm, with 95% intervals that resample whole origin months")
     )
     gap_data = data.filter(pl.col("minus_r3").is_not_null())
     gap_band = (
-        alt.Chart()  # ty: ignore[missing-attribute]
+        alt.Chart()  # ty: ignore[unresolved-attribute]
         .mark_area(opacity=0.2, aria=False)
         .encode(
             x=x,
@@ -197,12 +197,12 @@ def crps_by_lead_day(*, headline: dict[str, Any], scope: str) -> alt.TopLevelMix
         )
     )
     gap_line = (
-        alt.Chart()  # ty: ignore[missing-attribute]
+        alt.Chart()  # ty: ignore[unresolved-attribute]
         .mark_line(point=True, aria=False)
         .encode(x=x, y="minus_r3:Q", color=colour)
     )
     zero = (
-        alt.Chart()  # ty: ignore[missing-attribute]
+        alt.Chart()  # ty: ignore[unresolved-attribute]
         .mark_rule(color="#222222", strokeDash=[4, 3], aria=False)
         .encode(y=alt.datum(0))
     )
@@ -213,7 +213,7 @@ def crps_by_lead_day(*, headline: dict[str, Any], scope: str) -> alt.TopLevelMix
             row=alt.Row("series:N", title=None, sort=list(SERIES_LABEL.values()), header=ROW_HEADER)
         )
         .resolve_scale(y="independent")
-        .properties(title="The same CRPS minus arm R3's, with paired 95% intervals")  # ty: ignore[missing-union-attribute]
+        .properties(title="The same CRPS minus arm R3's, with paired 95% intervals")
     )
     return alt.vconcat(absolute, gap, spacing=30).properties(
         title=alt.Title(
@@ -253,17 +253,17 @@ def contrasts(*, headline: dict[str, Any], scope: str) -> alt.TopLevelMixin:
     y = alt.Y("contrast:N", sort=order, title=None, axis=alt.Axis(labelLimit=300))
     x_title = "CRPS difference, first arm minus second (points of capacity; below 0 favours first)"
     interval = (
-        alt.Chart()  # ty: ignore[missing-attribute]
+        alt.Chart()  # ty: ignore[unresolved-attribute]
         .mark_rule(color=ocf_theme.DATA_BLUE, strokeWidth=2, aria=False)
         .encode(y=y, x=alt.X("lower:Q", title=x_title), x2="upper:Q")
     )
     point = (
-        alt.Chart()  # ty: ignore[missing-attribute]
+        alt.Chart()  # ty: ignore[unresolved-attribute]
         .mark_point(filled=True, size=70, color=ocf_theme.DATA_BLUE, aria=False)
         .encode(y=y, x="point:Q")
     )
     zero = (
-        alt.Chart()  # ty: ignore[missing-attribute]
+        alt.Chart()  # ty: ignore[unresolved-attribute]
         .mark_rule(color="#222222", strokeDash=[4, 3], aria=False)
         .encode(x=alt.datum(0))
     )
@@ -275,7 +275,7 @@ def contrasts(*, headline: dict[str, Any], scope: str) -> alt.TopLevelMixin:
             row=alt.Row("series:N", title=None, sort=list(SERIES_LABEL.values()), header=ROW_HEADER)
         )
         .resolve_scale(x="independent")
-        .properties(  # ty: ignore[missing-union-attribute]
+        .properties(
             title=alt.Title(
                 "The five planned contrasts of the 13-level CRPS",
                 subtitle=[
@@ -301,7 +301,7 @@ def contrasts_by_month(*, headline: dict[str, Any]) -> alt.TopLevelMixin:
             .otherwise(pl.lit("Folds 2025-11 to 2026-06")),
         )
         order = list(CONTRAST_LABEL.values())
-        base = alt.Chart().encode(  # ty: ignore[missing-attribute]
+        base = alt.Chart().encode(  # ty: ignore[unresolved-attribute]
             x=alt.X("month:O", title="Origin month", axis=alt.Axis(labelAngle=-45)),
             y=alt.Y(
                 "difference:Q",
@@ -320,12 +320,12 @@ def contrasts_by_month(*, headline: dict[str, Any]) -> alt.TopLevelMixin:
         )
         dots = base.mark_point(filled=True, size=45, aria=False)
         zero = (
-            alt.Chart()  # ty: ignore[missing-attribute]
+            alt.Chart()  # ty: ignore[unresolved-attribute]
             .mark_rule(color="#222222", strokeDash=[4, 3], aria=False)
             .encode(y=alt.datum(0))
         )
         panel = (
-            alt.layer(dots, zero, data=data)  # ty: ignore[invalid-argument-type, missing-union-attribute]
+            alt.layer(dots, zero, data=data)  # ty: ignore[invalid-argument-type]
             .properties(width=PLOT_WIDTH, height=75)
             .facet(row=alt.Row("contrast:N", title=None, sort=order, header=ROW_HEADER))
             .resolve_scale(y="independent")
@@ -368,7 +368,7 @@ def climatology_readout(*, headline: dict[str, Any], scope: str) -> alt.TopLevel
     )
     y = alt.Y("arm_label:N", sort=ARM_ORDER, title=None, axis=alt.Axis(labelLimit=300))
     level_chart = (
-        alt.Chart(levels)  # ty: ignore[missing-attribute]
+        alt.Chart(levels)  # ty: ignore[unresolved-attribute]
         .mark_point(filled=True, size=80, aria=False)
         .encode(
             y=y,
@@ -403,7 +403,7 @@ def climatology_readout(*, headline: dict[str, Any], scope: str) -> alt.TopLevel
         .resolve_scale(x="independent")
     )
     interval = (
-        alt.Chart()  # ty: ignore[missing-attribute]
+        alt.Chart()  # ty: ignore[unresolved-attribute]
         .mark_rule(color=ocf_theme.DATA_BLUE, strokeWidth=2, aria=False)
         .encode(
             y=y,
@@ -415,12 +415,12 @@ def climatology_readout(*, headline: dict[str, Any], scope: str) -> alt.TopLevel
         )
     )
     point = (
-        alt.Chart()  # ty: ignore[missing-attribute]
+        alt.Chart()  # ty: ignore[unresolved-attribute]
         .mark_point(filled=True, size=70, color=ocf_theme.DATA_BLUE, aria=False)
         .encode(y=y, x="clim_minus_real:Q")
     )
     zero = (
-        alt.Chart()  # ty: ignore[missing-attribute]
+        alt.Chart()  # ty: ignore[unresolved-attribute]
         .mark_rule(color="#222222", strokeDash=[4, 3], aria=False)
         .encode(x=alt.datum(0))
     )
@@ -432,7 +432,7 @@ def climatology_readout(*, headline: dict[str, Any], scope: str) -> alt.TopLevel
         )
         .resolve_scale(x="independent")
     )
-    return alt.vconcat(level_chart, difference, spacing=30).properties(  # ty: ignore[invalid-argument-type]
+    return alt.vconcat(level_chart, difference, spacing=30).properties(
         title=alt.Title(
             "What the arms do with the long-lead weather: days 6 to 13",
             subtitle=[
@@ -459,7 +459,7 @@ def smoothness(*, headline: dict[str, Any], scope: str) -> alt.TopLevelMixin:
         )
     )
     chart = (
-        alt.Chart(frame)  # ty: ignore[missing-attribute]
+        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
         .mark_point(filled=True, size=80, aria=False)
         .encode(
             y=alt.Y("model_label:N", sort=list(MODEL_LABEL.values()), title=None),
@@ -541,12 +541,12 @@ def loss_histories(*, fold: str, seed: int) -> alt.TopLevelMixin:
     x = alt.X("epoch:Q", title="Epoch", axis=alt.Axis(tickMinStep=1, format="d"))
     y = alt.Y("loss:Q", title="Negative log-likelihood", scale=alt.Scale(zero=False))
     lines = (
-        alt.Chart()  # ty: ignore[missing-attribute]
+        alt.Chart()  # ty: ignore[unresolved-attribute]
         .mark_line(strokeWidth=1.5, aria=False)
         .encode(x=x, y=y, color=colour)
     )
     dots = (
-        alt.Chart(pl.DataFrame(best))  # ty: ignore[missing-attribute]
+        alt.Chart(pl.DataFrame(best))  # ty: ignore[unresolved-attribute]
         .mark_point(filled=True, size=70, shape="diamond", aria=False)
         .encode(x=x, y=y, color=colour)
     )
@@ -646,7 +646,7 @@ def example_panel(
     )
     x = alt.X("valid_time:T", title=None, axis=axis)
     band90 = (
-        alt.Chart(mean)  # ty: ignore[missing-attribute]
+        alt.Chart(mean)  # ty: ignore[unresolved-attribute]
         .mark_area(color=colour, opacity=0.2, aria=False)
         .encode(
             x=x,
@@ -655,17 +655,17 @@ def example_panel(
         )
     )
     band60 = (
-        alt.Chart(mean)  # ty: ignore[missing-attribute]
+        alt.Chart(mean)  # ty: ignore[unresolved-attribute]
         .mark_area(color=colour, opacity=0.35, aria=False)
         .encode(x=x, y="q20:Q", y2="q80:Q")
     )
     median = (
-        alt.Chart(mean)  # ty: ignore[missing-attribute]
+        alt.Chart(mean)  # ty: ignore[unresolved-attribute]
         .mark_line(color=colour, strokeWidth=1.5, aria=False)
         .encode(x=x, y="q50:Q")
     )
     obs = (
-        alt.Chart(readings)  # ty: ignore[missing-attribute]
+        alt.Chart(readings)  # ty: ignore[unresolved-attribute]
         .mark_line(color="#222222", strokeWidth=1, aria=False)
         .encode(x=x, y="power:Q")
     )

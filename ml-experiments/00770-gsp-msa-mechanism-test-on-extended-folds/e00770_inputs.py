@@ -26,17 +26,17 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any, Final
 
-import e00713_batch as bt  # ty: ignore[import-not-found]
-import e00713_inputs as inp713  # ty: ignore[import-not-found]
-import e00713_layout as lay  # ty: ignore[import-not-found]
-import e00725_batch as b725  # ty: ignore[import-not-found]
-import e00725_rule as rule  # ty: ignore[import-not-found]
-import e00740_common as k740  # ty: ignore[import-not-found]
+import e00713_batch as bt  # ty: ignore[unresolved-import]
+import e00713_inputs as inp713  # ty: ignore[unresolved-import]
+import e00713_layout as lay  # ty: ignore[unresolved-import]
+import e00725_batch as b725  # ty: ignore[unresolved-import]
+import e00725_rule as rule  # ty: ignore[unresolved-import]
+import e00740_common as k740  # ty: ignore[unresolved-import]
 import e00770_common as mine
 import e00770_patch  # noqa: F401  (sets N_PRIMARIES to 2 before the batch module is used)
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 
 PUBLICATION_DELAY: Final[timedelta] = timedelta(hours=9)
 """The native origin is 09:00 UTC, so the run of an origin's day was issued 9 hours earlier."""
@@ -164,7 +164,7 @@ class FreshSource(bt.Source):
         super().__init__(**kwargs)
         self.default_ages = torch.from_numpy(fresh_ages()).to(self.device)
 
-    def with_power_in(self, *, power_in: torch.Tensor) -> FreshSource:  # ty: ignore[incompatible-method-override]
+    def with_power_in(self, *, power_in: torch.Tensor) -> FreshSource:  # ty: ignore[invalid-method-override]
         """Return a fresh source that reads `power_in` as history and keeps the targets."""
         return FreshSource(
             power_z=self.power_z, dense_weather=self.dense_weather,
@@ -172,7 +172,7 @@ class FreshSource(bt.Source):
             power_in=power_in,
         )  # fmt: skip
 
-    def assemble(self, **kwargs: Any) -> bt.Assembled:  # ty: ignore[incompatible-method-override]
+    def assemble(self, **kwargs: Any) -> bt.Assembled:  # ty: ignore[invalid-method-override]
         """Assemble with the 3.5-hour cap, then check the origin-time rules."""
         kwargs.setdefault("cap_steps", mine.FRESH_CAP_STEPS)
         out = super().assemble(**kwargs)
@@ -197,7 +197,7 @@ class FreshLiveSource(b725.LiveSource):
             self.device
         )
 
-    def assemble(self, **kwargs: Any) -> bt.Assembled:  # ty: ignore[incompatible-method-override]
+    def assemble(self, **kwargs: Any) -> bt.Assembled:  # ty: ignore[invalid-method-override]
         """Assemble with the 3.5-hour cap, then check the origin-time rules."""
         kwargs.setdefault("cap_steps", mine.FRESH_CAP_STEPS)
         out = super().assemble(**kwargs)
@@ -353,12 +353,12 @@ def load_closure(*, month: str, phase: str, hidden: bool = False) -> Pipeline:
     mine.link_chain(root=mine.chain_root(hidden=hidden))
     os.environ["E00740_ROOT"] = str(mine.chain_root(hidden=hidden))
     os.environ["E00669_HIDE"] = "1" if phase == "train" and not hidden else "0"
-    import e00633_common as k633  # ty: ignore[import-not-found]
+    import e00633_common as k633  # ty: ignore[unresolved-import]
 
     k633.GRID_END = mine.GRID_END  # ty: ignore[invalid-assignment]  # before install_arm's redirect
     k740.observed_path = lambda *, arm: mine.observed_path(hidden=hidden)
     k740.install_arm(arm="R")  # experiment 669's root is the chain's `arm_R` folder
-    import e00669_common as k669  # ty: ignore[import-not-found]
+    import e00669_common as k669  # ty: ignore[unresolved-import]
 
     k669.MONTHS = mine.E669_MONTHS  # ty: ignore[invalid-assignment]
     k669.FIRST_ORIGIN_DAY = mine.FIRST_ORIGIN_DAY  # ty: ignore[invalid-assignment]
@@ -366,11 +366,11 @@ def load_closure(*, month: str, phase: str, hidden: bool = False) -> Pipeline:
     saved = sys.argv
     sys.argv = ["e00669_fit.py", "fit", "--group", mine.GROUP, "--months", month, "--seeds", "0"]
     try:
-        import e00669_fit as f669  # ty: ignore[import-not-found]
+        import e00669_fit as f669  # ty: ignore[unresolved-import]
     finally:
         sys.argv = saved
-    import e00632_data as d632  # ty: ignore[import-not-found]
-    import e00669_fold as fold  # ty: ignore[import-not-found]
+    import e00632_data as d632  # ty: ignore[unresolved-import]
+    import e00669_fold as fold  # ty: ignore[unresolved-import]
 
     e = f669.e
     cache = mine.DATA_DIR / "cache"
@@ -454,9 +454,9 @@ def ens_history_arrays(
         `ens_z` (2, G, 19) float16, `ens_found` (2, G) bool, `ens_origin` (2, G) int64, and the
         found mask as NumPy for the fallback count.
     """
-    import e00422_prep as prep422  # ty: ignore[import-not-found]
-    import e00562_columns as c562  # ty: ignore[import-not-found]
-    import e00725_sources as s725  # ty: ignore[import-not-found]
+    import e00422_prep as prep422  # ty: ignore[unresolved-import]
+    import e00562_columns as c562  # ty: ignore[unresolved-import]
+    import e00725_sources as s725  # ty: ignore[unresolved-import]
 
     expected = Path(pipe.e.W560) / "expected"
     for name in ("expected_ft_cols.npy", "expected_ft_origin.npy"):
@@ -512,7 +512,7 @@ def build_fold_data(
         The fold's data.
     """
     e, d, fold = pipe.e, pipe.d632, pipe.fold
-    import e00422_prep as prep422  # ty: ignore[import-not-found]
+    import e00422_prep as prep422  # ty: ignore[unresolved-import]
 
     clean = e.c.clean_stack()
     if clean.shape[0] != len(mine.SERIES):

@@ -23,7 +23,7 @@ for root, name in (
 sys.path.insert(0, str(HERE))
 pytest.importorskip("e00713_layout", reason="experiment 713's folder is not available")
 
-import e00715_neighbours as nb  # ty: ignore[import-not-found]
+import e00715_neighbours as nb  # ty: ignore[unresolved-import]
 import e00728_score as sc
 import e00728_worlds as wd
 import numpy as np

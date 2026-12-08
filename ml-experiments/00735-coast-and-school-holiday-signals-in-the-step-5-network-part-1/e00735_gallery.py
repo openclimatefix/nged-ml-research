@@ -34,8 +34,8 @@ from datetime import date
 from pathlib import Path
 from typing import Final
 
-import e00735_columns as cols  # ty: ignore[import-not-found]
-import e00735_windows as win  # ty: ignore[import-not-found]
+import e00735_columns as cols  # ty: ignore[unresolved-import]
+import e00735_windows as win  # ty: ignore[unresolved-import]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
@@ -195,7 +195,7 @@ def w_panels(*, daily: win.DailyWeather, c_true: np.ndarray, labels: list[str], 
 
     names = list(dict.fromkeys(frame["column"].to_list()))
     chart_ = (
-        alt.Chart(frame)  # ty: ignore[missing-attribute]
+        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
         .mark_line(interpolate="step-after")
         .encode(
             x=alt.X("date:T", title="Date", axis=alt.Axis(format="%d %b", tickCount=8)),
@@ -247,7 +247,7 @@ def chart(
             )
     frame = pl.DataFrame(rows)
     chart_ = (
-        alt.Chart(frame)  # ty: ignore[missing-attribute]
+        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
         .mark_area(opacity=0.8, interpolate="step-after")
         .encode(
             x=alt.X("date:T", title="Date", axis=alt.Axis(format="%b %Y", tickCount=7)),

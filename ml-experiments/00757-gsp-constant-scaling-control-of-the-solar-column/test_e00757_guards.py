@@ -28,9 +28,9 @@ for _folder in [HERE, *sorted(HERE.parent.glob("0*/"))]:
     if str(_folder) not in sys.path:
         sys.path.append(str(_folder))
 
-import e00740_common as k740  # ty: ignore[import-not-found]
-import e00755_common as common755  # ty: ignore[import-not-found]
-import e00755_scap_common as s755  # ty: ignore[import-not-found]
+import e00740_common as k740  # ty: ignore[unresolved-import]
+import e00755_common as common755  # ty: ignore[unresolved-import]
+import e00755_scap_common as s755  # ty: ignore[unresolved-import]
 import e00757_common as mine
 import numpy as np
 import polars as pl
@@ -1460,7 +1460,7 @@ def test_published_files_name_no_farm() -> None:
 
 def test_series_of_primary_follows_the_grid_sites() -> None:
     """`SERIES_OF_PRIMARY` lists the series of 753's `GRID_SITES`, in order."""
-    import e00753_columns as columns753  # ty: ignore[import-not-found]
+    import e00753_columns as columns753  # ty: ignore[unresolved-import]
 
     assert [common755.SITE_OF_SERIES[s] for s in s755.SERIES_OF_PRIMARY] == list(
         columns753.GRID_SITES

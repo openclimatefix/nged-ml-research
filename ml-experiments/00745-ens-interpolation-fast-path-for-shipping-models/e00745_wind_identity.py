@@ -24,9 +24,9 @@ from typing import Final
 
 os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 
-import e00666_common as common  # ty: ignore[import-not-found]
-import e00666_wind_features as features  # ty: ignore[import-not-found]
-import e00666_wind_members as members  # ty: ignore[import-not-found]
+import e00666_common as common  # ty: ignore[unresolved-import]
+import e00666_wind_features as features  # ty: ignore[unresolved-import]
+import e00666_wind_members as members  # ty: ignore[unresolved-import]
 import patito as pt
 import polars as pl
 from contracts.power_schemas import TimeSeriesMetadata

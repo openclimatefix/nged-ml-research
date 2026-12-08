@@ -34,7 +34,7 @@ def pixel_grid(*, lat: np.ndarray, lon: np.ndarray) -> tuple[np.ndarray, np.ndar
     polygons = k.region_polygons()
     chosen: set[tuple[int, int]] = set()
     for polygon in polygons.values():
-        w, s, e, n = polygon.bounds  # ty: ignore[missing-attribute]
+        w, s, e, n = polygon.bounds  # ty: ignore[unresolved-attribute]
         rows = np.where((lat >= s - k.BBOX_MARGIN_DEG) & (lat <= n + k.BBOX_MARGIN_DEG))[0]
         cols = np.where((lon >= w - k.BBOX_MARGIN_DEG) & (lon <= e + k.BBOX_MARGIN_DEG))[0]
         chosen |= {(int(r), int(c)) for r in rows for c in cols}

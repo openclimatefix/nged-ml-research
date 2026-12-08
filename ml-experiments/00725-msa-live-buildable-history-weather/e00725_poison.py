@@ -35,12 +35,12 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Final, NamedTuple
 
-import e00713_batch as bt  # ty: ignore[import-not-found]
-import e00713_layout as lay  # ty: ignore[import-not-found]
+import e00713_batch as bt  # ty: ignore[unresolved-import]
+import e00713_layout as lay  # ty: ignore[unresolved-import]
 import e00725_batch as lb
 import e00725_rule as rule
 import numpy as np
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 
 POISON_VALUES: Final = (1e6, float("nan"))
 KINDS: Final = ("era5", "cams", "day", "ens")
@@ -265,14 +265,14 @@ def rebuilt_primary_arrays(
         (7-column weather (G, 7) float16, window columns (G, 12) float16, day summaries (N_DAYS, 2) float32),
         all standardised with the fold's statistics in `lw.stats`.
     """
-    import e00087_common as common  # ty: ignore[import-not-found]
-    import e00397_prep as prep  # ty: ignore[import-not-found]
-    import e00418_prep as prep418  # ty: ignore[import-not-found]
-    import e00437_features as f437  # ty: ignore[import-not-found]
-    import e00632_data as d632  # ty: ignore[import-not-found]
+    import e00087_common as common  # ty: ignore[unresolved-import]
+    import e00397_prep as prep  # ty: ignore[unresolved-import]
+    import e00418_prep as prep418  # ty: ignore[unresolved-import]
+    import e00437_features as f437  # ty: ignore[unresolved-import]
+    import e00632_data as d632  # ty: ignore[unresolved-import]
     import polars as pl
 
-    stats = lw.stats  # ty: ignore[missing-attribute]
+    stats = lw.stats  # ty: ignore[unresolved-attribute]
     with (
         unittest.mock.patch.object(prep418, "dense_weather", lambda **_: weather),
         unittest.mock.patch.object(prep418, "CAMS_PATH", cams_path),
@@ -358,11 +358,11 @@ def kl3r(
     moved one day earlier) must change its own columns in at least one sample. The clean rebuild is
     cached for each Primary, because it does not depend on the origin.
     """
-    import e00397_prep as prep  # ty: ignore[import-not-found]
-    import e00418_prep as prep418  # ty: ignore[import-not-found]
-    import e00437_features as f437  # ty: ignore[import-not-found]
+    import e00397_prep as prep  # ty: ignore[unresolved-import]
+    import e00418_prep as prep418  # ty: ignore[unresolved-import]
+    import e00437_features as f437  # ty: ignore[unresolved-import]
 
-    live: lb.LiveSource = lw.live  # ty: ignore[missing-attribute]
+    live: lb.LiveSource = lw.live  # ty: ignore[unresolved-attribute]
     rows = {int(r["primary"]): r for r in prep.primaries().iter_rows(named=True)}
     local_date = f437.local_date_codes()
     changed = dict.fromkeys(CONTROLS, False)
@@ -439,7 +439,7 @@ def _rebuild_poisoned(
     """Rebuild one Primary's analysis arrays from the poisoned raw weather (`kinds`) and, if
     `cams_table`, the poisoned hourly CAMS table.
     """
-    import e00418_prep as prep418  # ty: ignore[import-not-found]
+    import e00418_prep as prep418  # ty: ignore[unresolved-import]
 
     bad_weather = _poison_weather(
         weather=weather, c_idx=sample.c_idx, value=value, shift_days=shift_days, kinds=kinds

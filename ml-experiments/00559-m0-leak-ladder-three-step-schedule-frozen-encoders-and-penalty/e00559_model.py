@@ -13,9 +13,9 @@ Three parts share the 8-wide Primary embedding of experiment 397's `PlainMdn`:
 
 from typing import Final
 
-import e00397_models as base  # ty: ignore[import-not-found]
-import torch  # ty: ignore[import-not-found]
-from torch import nn  # ty: ignore[import-not-found]
+import e00397_models as base  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[unresolved-import]
+from torch import nn  # ty: ignore[unresolved-import]
 
 WEATHER_COLS: Final = slice(0, 7)
 SPREAD_COLS: Final = slice(7, 14)

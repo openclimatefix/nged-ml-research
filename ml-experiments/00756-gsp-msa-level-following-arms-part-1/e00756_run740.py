@@ -13,7 +13,7 @@ import runpy
 import sys
 from pathlib import Path
 
-import e00740_common as k740  # ty: ignore[import-not-found]
+import e00740_common as k740  # ty: ignore[unresolved-import]
 import e00756_common as mine
 
 

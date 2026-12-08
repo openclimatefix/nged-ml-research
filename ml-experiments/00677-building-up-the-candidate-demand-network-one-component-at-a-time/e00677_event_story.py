@@ -26,7 +26,7 @@ import sys
 from pathlib import Path
 
 import altair as alt
-import e00668_slices_primaries as s668  # ty: ignore[import-not-found]
+import e00668_slices_primaries as s668  # ty: ignore[unresolved-import]
 import e00677_bank_score as bk
 import e00677_export as exp
 import e00677_score as sc
@@ -70,7 +70,7 @@ def all_rows() -> pl.DataFrame:
                 r.drop("lead_h"), on=["time_series_id", "valid_idx", "origin_idx"], how="inner"
             )
         )
-    return out.join(site.select("time_series_id", "label"), on="time_series_id")  # ty: ignore[missing-attribute, missing-union-attribute]
+    return out.join(site.select("time_series_id", "label"), on="time_series_id")  # ty: ignore[unresolved-attribute]
 
 
 def events() -> tuple[pl.DataFrame, pl.DataFrame]:
@@ -155,18 +155,18 @@ def line_chart(
     import pandas as pd  # noqa: TID251  (Altair takes pandas frames)
 
     rect = (
-        alt.Chart(pd.DataFrame({"a": [shade[0]], "b": [shade[1]], "t": ["median event length"]}))  # ty: ignore[missing-attribute]
+        alt.Chart(pd.DataFrame({"a": [shade[0]], "b": [shade[1]], "t": ["median event length"]}))  # ty: ignore[unresolved-attribute]
         .mark_rect(color="#D9D9D9", opacity=0.6)
         .encode(x="a:Q", x2="b:Q")
     )
     text = (
-        alt.Chart(pd.DataFrame({"a": [shade[0]], "t": ["median event length"]}))  # ty: ignore[missing-attribute]
+        alt.Chart(pd.DataFrame({"a": [shade[0]], "t": ["median event length"]}))  # ty: ignore[unresolved-attribute]
         .mark_text(align="left", baseline="top", dx=4, dy=2, fontSize=11, color="#555555")
         .encode(x="a:Q", y=alt.value(0), text="t:N")
     )
     x = alt.X("rel:Q", title=xtitle)
     line = (
-        alt.Chart(pdf)  # ty: ignore[missing-attribute]
+        alt.Chart(pdf)  # ty: ignore[unresolved-attribute]
         .mark_line(strokeWidth=1)
         .encode(
             x=x,
@@ -178,7 +178,7 @@ def line_chart(
             color=colour,
         )
     )
-    return alt.layer(rect, text, line).properties(  # ty: ignore[invalid-explicit-return]
+    return alt.layer(rect, text, line).properties(  # ty: ignore[invalid-return-type]
         width=620, height=300, title=alt.TitleParams(title, anchor="start", fontSize=12)
     )
 
@@ -339,7 +339,7 @@ def main() -> None:
         sub = d[d.injected == inj]
         panels.append(
             (
-                alt.Chart(sub)  # ty: ignore[missing-attribute]
+                alt.Chart(sub)  # ty: ignore[unresolved-attribute]
                 .mark_line(strokeWidth=1.2, point=True)
                 .encode(
                     x=x,
@@ -350,7 +350,7 @@ def main() -> None:
                     ),
                     color=colour,
                 )
-                + alt.Chart(sub)  # ty: ignore[missing-attribute]
+                + alt.Chart(sub)  # ty: ignore[unresolved-attribute]
                 .mark_rule(strokeWidth=1)
                 .encode(x=x, y="lo:Q", y2="hi:Q", color=colour)
             ).properties(

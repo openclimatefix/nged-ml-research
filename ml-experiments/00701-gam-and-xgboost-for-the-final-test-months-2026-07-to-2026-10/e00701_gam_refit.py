@@ -27,10 +27,10 @@ from datetime import UTC, datetime
 
 import e00701_gam_extend377  # noqa: F401  (dates and paths first)
 import e00701_gam_extend as ext
-import e00377_common as common  # ty: ignore[import-not-found]
-import e00377_tall as tall  # ty: ignore[import-not-found]
+import e00377_common as common  # ty: ignore[unresolved-import]
+import e00377_tall as tall  # ty: ignore[unresolved-import]
 import numpy as np
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 import itertools
 
 

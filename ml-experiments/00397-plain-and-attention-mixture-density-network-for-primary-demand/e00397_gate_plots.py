@@ -22,8 +22,8 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00087_common as common  # ty: ignore[import-not-found]
-import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00087_common as common  # ty: ignore[unresolved-import]
+import e00397_prep as prep  # ty: ignore[unresolved-import]
 import polars as pl
 from plotting import ocf_theme as theme
 
@@ -98,7 +98,7 @@ def line_chart(*, data: pl.DataFrame, y_title: str, title: list[str], zero: bool
     return (
         alt.Chart(data.to_pandas())
         .mark_line(strokeWidth=2, clip=True)
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=alt.X("lead_bin:Q", title="Lead time (hours; 240 hours = day 10)",
                     axis=alt.Axis(values=[0, 24, 72, 120, 168, 240, 336]),
                     scale=alt.Scale(domain=[0, 336])),
@@ -148,7 +148,7 @@ def main() -> None:
         chart=line_chart(
             data=by_lead, y_title="Mean gate weight (uniform = 0.2)", zero=False,
             title=["A2 gate weight of each input group against lead time", f"{scope} {INTERIM}"],
-        ) + alt.Chart(pl.DataFrame({"y": [0.2]}).to_pandas()).mark_rule(strokeDash=[4, 4], color="grey").encode(y="y:Q"),  # ty: ignore[missing-attribute]
+        ) + alt.Chart(pl.DataFrame({"y": [0.2]}).to_pandas()).mark_rule(strokeDash=[4, 4], color="grey").encode(y="y:Q"),  # ty: ignore[unresolved-attribute]
         name="weights_by_lead",
     )  # fmt: skip
 
@@ -161,7 +161,7 @@ def main() -> None:
     norm_chart = (
         alt.Chart(norms.to_pandas())
         .mark_line(strokeWidth=2, clip=True)
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=alt.X("lead_bin:Q", title="Lead time (hours; 240 hours = day 10)",
                     axis=alt.Axis(values=[0, 24, 72, 120, 168, 240, 336]),
                     scale=alt.Scale(domain=[0, 336])),
@@ -179,7 +179,7 @@ def main() -> None:
     dots = (
         alt.Chart(types.to_pandas())
         .mark_point(filled=True, size=90, clip=True)
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=alt.X("value:Q", title="Mean gate weight (uniform = 0.2)", scale=alt.Scale(zero=False)),
             y=alt.Y("day_type:N", sort=order, title=None),
             color=colour(),
@@ -213,7 +213,7 @@ def main() -> None:
         xmas = (
             alt.Chart(both.to_pandas())
             .mark_point(filled=True, size=80, clip=True)
-            .encode(  # ty: ignore[missing-attribute]
+            .encode(  # ty: ignore[unresolved-attribute]
                 x=alt.X("value:Q", title="Mean gate weight (uniform = 0.2)", scale=alt.Scale(zero=False)),
                 y=alt.Y("band:N", sort=[b[0] for b in BANDS], title=None),
                 color=colour(),

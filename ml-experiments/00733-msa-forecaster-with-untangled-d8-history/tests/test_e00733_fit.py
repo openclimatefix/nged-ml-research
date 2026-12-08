@@ -15,7 +15,7 @@ import pytest
 from synth_fixture import make_segment
 
 torch = pytest.importorskip("torch")
-import e00730_leakage as leak730  # noqa: E402  # ty: ignore[import-not-found]
+import e00730_leakage as leak730  # noqa: E402  # ty: ignore[unresolved-import]
 import e00733_fit as fit  # noqa: E402
 import e00733_train as tn  # noqa: E402
 from torch_inputs import FakeSource, make_channel_tensors  # noqa: E402

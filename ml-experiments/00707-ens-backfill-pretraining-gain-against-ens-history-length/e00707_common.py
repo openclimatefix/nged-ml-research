@@ -518,4 +518,4 @@ def series_and_arrays() -> tuple[pl.DataFrame, dict[str, SeriesArrays]]:
         series = series_table()
         _CACHE["series"] = series
         _CACHE["arrays"] = load_power_arrays(series=series)
-    return _CACHE["series"], _CACHE["arrays"]  # ty: ignore[invalid-explicit-return]
+    return _CACHE["series"], _CACHE["arrays"]  # ty: ignore[invalid-return-type]

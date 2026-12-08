@@ -13,7 +13,7 @@ in the host's history and target. W3's formula and follow share are checked in `
 
 import sys
 
-import e00581_bank as bank581  # ty: ignore[import-not-found]
+import e00581_bank as bank581  # ty: ignore[unresolved-import]
 import e00715_neighbours as nb
 import e00715_worlds as wd
 import numpy as np

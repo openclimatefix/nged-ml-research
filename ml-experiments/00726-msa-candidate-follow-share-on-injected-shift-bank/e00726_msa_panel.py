@@ -61,17 +61,17 @@ assert MINE.world != "host" or MINE.passes is not None, "world host needs --pass
 RECORD_713 = com.assert_frozen_713()  # before any module of the checkout loads a state
 e = com.prime_pipeline(month=MINE.month)  # the stub frames of the pipeline are redirected
 
-import e00422_prep as prep422  # ty: ignore[import-not-found]
-import e00578_common as k578  # ty: ignore[import-not-found]
-import e00713_arms as arms  # ty: ignore[import-not-found]
-import e00713_bank as bank713  # ty: ignore[import-not-found]
-import e00713_inputs as inp  # ty: ignore[import-not-found]
-import e00713_layout as lay  # ty: ignore[import-not-found]
-import e00713_model as mdl  # ty: ignore[import-not-found]
-import e00713_predict as pred  # ty: ignore[import-not-found]
-import e00713_train as tr  # ty: ignore[import-not-found]
-import e00713_weather_lookahead as wl  # ty: ignore[import-not-found]
-import torch  # ty: ignore[import-not-found]
+import e00422_prep as prep422  # ty: ignore[unresolved-import]
+import e00578_common as k578  # ty: ignore[unresolved-import]
+import e00713_arms as arms  # ty: ignore[unresolved-import]
+import e00713_bank as bank713  # ty: ignore[unresolved-import]
+import e00713_inputs as inp  # ty: ignore[unresolved-import]
+import e00713_layout as lay  # ty: ignore[unresolved-import]
+import e00713_model as mdl  # ty: ignore[unresolved-import]
+import e00713_predict as pred  # ty: ignore[unresolved-import]
+import e00713_train as tr  # ty: ignore[unresolved-import]
+import e00713_weather_lookahead as wl  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[unresolved-import]
 from datetime import UTC, datetime
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
@@ -131,7 +131,7 @@ def forecast_pass(
                     (b.c_idx // 48 - src.ens.first_day)[:, None],
                     (48 * b.inputs.lead_day[:, None] + src.steps),
                 ].all()
-            ), "a scored row has no ensemble inputs"  # ty: ignore[missing-attribute]
+            ), "a scored row has no ensemble inputs"  # ty: ignore[unresolved-attribute]
             with torch.no_grad():
                 q = mdl.standardised_quantiles(out=model(b.inputs).out)
             p = prim[sel]
@@ -238,7 +238,7 @@ def run() -> None:
         "standardiser differs from the training phase"
     )
     assert not spec.placebo
-    import e00650_common as c650  # ty: ignore[import-not-found]
+    import e00650_common as c650  # ty: ignore[unresolved-import]
 
     com.require(
         data.cutoff_idx == c650.month_start_idx(month=month),

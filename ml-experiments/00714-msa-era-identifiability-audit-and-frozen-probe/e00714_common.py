@@ -27,7 +27,7 @@ from datetime import date
 from pathlib import Path
 from typing import Final
 
-import e00709_features as f709  # ty: ignore[import-not-found]
+import e00709_features as f709  # ty: ignore[unresolved-import]
 import numpy as np
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 

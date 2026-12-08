@@ -67,7 +67,7 @@ def write_failure(*, root: Path, stage: str, exc: BaseException) -> None:
 
 def banks_digest(*, root730: Path) -> str:
     """Return the digest id of experiment 730's banks."""
-    import e00730_banks as banks730  # ty: ignore[import-not-found]
+    import e00730_banks as banks730  # ty: ignore[unresolved-import]
 
     return banks730.banks_digest_id(root=root730)
 

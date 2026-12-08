@@ -246,8 +246,8 @@ def test_score_real_report_figures_and_series_on_invented_predictions(
     assert seen["p0"] == core.read_limits_file(path=root / "limits.json").s  # P0's Brier score
     assert seen["p0"] > 0
     table, windows = stages.series_inputs(root=root, holidays=holidays, real_rows=real_rows)
-    assert table.real.any()  # ty: ignore[missing-attribute]
-    assert len(windows) == len(table.world)  # ty: ignore[missing-attribute]
+    assert table.real.any()  # ty: ignore[unresolved-attribute]
+    assert len(windows) == len(table.world)  # ty: ignore[unresolved-attribute]
     paths = stages.stage_series(root=root, table=table, windows=windows, log=lambda _: None)
     assert paths
     assert {"S14", "S15"} <= {p.stem for p in paths}

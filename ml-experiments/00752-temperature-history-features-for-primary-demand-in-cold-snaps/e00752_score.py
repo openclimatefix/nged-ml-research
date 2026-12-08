@@ -203,7 +203,7 @@ def tw_thresholds(*, grid: np.ndarray, cap: np.ndarray, before: datetime) -> np.
     first reading is under `MIN_HISTORY_MONTHS` months before `before`, as in
     `metrics.twcrps_thresholds`.
     """
-    import e00668_score_lib as lib  # ty: ignore[import-not-found]
+    import e00668_score_lib as lib  # ty: ignore[unresolved-import]
     from studies.eval_protocol import metrics
 
     total = before.year * 12 + before.month - 1 - metrics.MIN_HISTORY_MONTHS
@@ -231,7 +231,7 @@ def make_context(*, before: datetime = FIRST_REFIT) -> Context:
     Returns:
         The context that the scoring functions share.
     """
-    import e00668_score_lib as lib  # ty: ignore[import-not-found]
+    import e00668_score_lib as lib  # ty: ignore[unresolved-import]
     from studies.eval_protocol.slices import COLD_NIGHT_MAX_TEMPERATURE_C, NIGHT_ELEVATION_DEG
 
     table = f.primaries()
@@ -290,7 +290,7 @@ _DROPPED: dict[str, pl.DataFrame] = {}
 
 def substation_zero_half_hours() -> pl.DataFrame:
     """Return the (`time_series_id`, `valid_time`) pairs that the backtest's ground-truth file drops as `substation_zero`."""
-    import e00668_score_lib as lib  # ty: ignore[import-not-found]
+    import e00668_score_lib as lib  # ty: ignore[unresolved-import]
 
     if "gt" not in _DROPPED:
         _DROPPED["gt"] = (
@@ -304,7 +304,7 @@ def substation_zero_half_hours() -> pl.DataFrame:
 
 def mean_weights() -> np.ndarray:
     """Return the midpoint-rule weights that turn the 11 quantiles into the forecast mean."""
-    import e00668_score_lib as lib  # ty: ignore[import-not-found]
+    import e00668_score_lib as lib  # ty: ignore[unresolved-import]
 
     taus = np.asarray(lib.TAUS)
     edges = np.concatenate([[0.0], (taus[1:] + taus[:-1]) / 2, [1.0]])
@@ -313,7 +313,7 @@ def mean_weights() -> np.ndarray:
 
 def contract_from_fit(*, path: Path) -> pl.DataFrame:
     """Read one fits file and return its contract rows (12:00 origins, MW)."""
-    import e00667_export as x667  # ty: ignore[import-not-found]
+    import e00667_export as x667  # ty: ignore[unresolved-import]
 
     raw = pl.read_parquet(path, columns=[*x667.KEYS, *x667.QCOLS])
     assert raw.height == raw.unique(list(x667.KEYS)).height, ("duplicate keys", path)
@@ -426,7 +426,7 @@ def cells_from_contract(*, rows: pl.DataFrame, ctx: Context, month_index: int, s
 
     Also return the scenario sums and the row counts.
     """
-    import e00668_score_lib as lib  # ty: ignore[import-not-found]
+    import e00668_score_lib as lib  # ty: ignore[unresolved-import]
 
     taus = np.asarray(lib.TAUS)
     rows = rows.filter(pl.col("valid_time").dt.epoch("us") < HOLDOUT_US)
@@ -542,7 +542,7 @@ def cells_from_contract(*, rows: pl.DataFrame, ctx: Context, month_index: int, s
     )
     scn_cells = pl.DataFrame()
     if scenarios:
-        import e00668_slices_primaries as s668  # ty: ignore[import-not-found]
+        import e00668_slices_primaries as s668  # ty: ignore[unresolved-import]
 
         labels = np.asarray(ctx.labels)[primary]
         small = pl.DataFrame({"label": labels, "valid_idx": vidx})
@@ -573,7 +573,7 @@ def cells_from_contract(*, rows: pl.DataFrame, ctx: Context, month_index: int, s
 def load_scenarios() -> dict[str, pl.DataFrame] | None:
     """Return experiment 668's event sets for the load-shift scenarios, or None if its tables are absent."""
     try:
-        import e00668_slices_primaries as s668  # ty: ignore[import-not-found]
+        import e00668_slices_primaries as s668  # ty: ignore[unresolved-import]
 
         site = pl.read_csv(next(s668.R.glob("00521-*/site_map.csv"))).sort("primary")
         sets = s668.event_sets(site=site)
@@ -1214,7 +1214,7 @@ def stage_curtail(*, months: tuple[str, ...]) -> None:
 
     The function handles one fit at a time.
     """
-    import e00668_score_lib as lib  # ty: ignore[import-not-found]
+    import e00668_score_lib as lib  # ty: ignore[unresolved-import]
     from studies.eval_protocol import metrics
 
     ctx = make_context()
@@ -1349,7 +1349,7 @@ def stage_corr(*, out: Path | None = None) -> pl.DataFrame:
 
 def stage_gate() -> int:
     """Compare R1 in the gate month with experiment 704's stored forecast, by quantile."""
-    import e00667_export as x667  # ty: ignore[import-not-found]
+    import e00667_export as x667  # ty: ignore[unresolved-import]
 
     gate_root = ROOT / "gate" if (ROOT / "gate").exists() else ROOT
     a = contract_from_fit(

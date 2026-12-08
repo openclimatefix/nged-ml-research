@@ -1531,7 +1531,7 @@ def stage_series(
         for rule, idx in plan.items():
             if idx is None or str(idx) not in windows:
                 continue
-            if private and table.source[idx] != "S1":  # ty: ignore[missing-attribute]
+            if private and table.source[idx] != "S1":  # ty: ignore[unresolved-attribute]
                 continue
             chart = sf.window_figure(
                 window=windows[str(idx)], title=f"{rule}: window picked by the fixed rule"
@@ -1877,7 +1877,7 @@ def add_real_windows(
             for f in dataclasses.fields(extra)
         }
     )
-    offset = len(table.world)  # ty: ignore[missing-attribute]
+    offset = len(table.world)  # ty: ignore[unresolved-attribute]
     nan = np.full(48, np.nan)
     out = dict(windows)
     for i in range(n):

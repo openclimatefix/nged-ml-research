@@ -9,8 +9,8 @@ Run `run.sh e00717_score.py part2 --n-seeds 5` (or `--n-seeds 2`) and
 import argparse
 import sys
 
-import e00713_score as s713  # ty: ignore[import-not-found]
-import e00716_score as score  # ty: ignore[import-not-found]
+import e00713_score as s713  # ty: ignore[unresolved-import]
+import e00716_score as score  # ty: ignore[unresolved-import]
 import e00717_guard as guard
 import numpy as np
 import polars as pl

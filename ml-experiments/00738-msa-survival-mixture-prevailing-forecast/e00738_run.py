@@ -228,7 +228,7 @@ def stage_one_task(*, args: argparse.Namespace) -> None:
 def load_fold(*, month: str, phase: str, device: str) -> tuple[Any, Any, np.ndarray]:
     """Return (data, 713 world, is_mw) of a fold in the given phase; the phase variable is read at import."""
     os.environ["E00667_PHASE"] = phase
-    import e00713_train as tr  # ty: ignore[import-not-found]
+    import e00713_train as tr  # ty: ignore[unresolved-import]
     import e00738_fit as fit
 
     data = fit.load_fold_data(month=month, phase=phase, seed=0, device=device)
@@ -251,7 +251,7 @@ def task_curves(*, month: str) -> None:
     the best of the four families) is recorded beside it for the report only. The task fails when the
     empirical curve is more than `CURVE_ERROR_MAX` from the generator's at a checkpoint.
     """
-    import e00650_common as c650  # ty: ignore[import-not-found]
+    import e00650_common as c650  # ty: ignore[unresolved-import]
     import e00738_fit as fit
     import e00738_survival as surv
     import numpy as np
@@ -340,7 +340,7 @@ def history_rows(
     import e00738_model as lmdl
     import e00738_survival as surv
     import numpy as np
-    import torch  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[unresolved-import]
 
     samples = tr.SampleSet(primary=prim, c_idx=cc, is_val=np.zeros(len(prim), bool))
     out = []
@@ -412,7 +412,7 @@ def task_age_rows(*, month: str) -> None:
     age class, true age, and depth in noise units. The real rows are the same origins on the real
     record, and the transfer rows are origins every 3 hours inside the 66 real transfers. No fit.
     """
-    import e00713_train as tr  # ty: ignore[import-not-found]
+    import e00713_train as tr  # ty: ignore[unresolved-import]
     import e00738_fit as fit
     import e00738_survival as surv
     import e00738_train as train
@@ -827,7 +827,7 @@ def screen_shifts(*, month: str):  # noqa: ANN201
 
     The fold's draws are keyed as experiment 650 keys them.
     """
-    import e00650_common as c650  # ty: ignore[import-not-found]
+    import e00650_common as c650  # ty: ignore[unresolved-import]
     import e00738_fit as fit
     import e00738_predict as pred
     import e00738_world as world
@@ -844,7 +844,7 @@ def screen_shifts(*, month: str):  # noqa: ANN201
 
 def gate_discounts() -> dict[str, float]:
     """Return the survival discounts of a correct lead-free head, from the first screen fold's empirical curve."""
-    import e00650_common as c650  # ty: ignore[import-not-found]
+    import e00650_common as c650  # ty: ignore[unresolved-import]
     import e00738_fit as fit
     import e00738_gate as gate
 
@@ -1135,7 +1135,7 @@ def stage_members(*, args: argparse.Namespace) -> None:
     import e00738_predict as pred
     import e00738_survival as surv
     import polars as pl
-    import torch  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[unresolved-import]
 
     star = json.loads((common.OUT / "sstar.json").read_text())["s_star"]
     per_fold: dict[str, dict[str, float]] = {}

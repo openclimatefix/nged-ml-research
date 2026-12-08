@@ -30,23 +30,23 @@ sys.argv = [
 if MINE.limit is not None:
     sys.argv += ["--limit", str(MINE.limit)]
 
-import e00510_common as c  # ty: ignore[import-not-found]
-import e00591_model as aux  # ty: ignore[import-not-found]
-import e00611_pool as pool  # ty: ignore[import-not-found]
-import e00633_common as k633  # ty: ignore[import-not-found]
+import e00510_common as c  # ty: ignore[unresolved-import]
+import e00591_model as aux  # ty: ignore[unresolved-import]
+import e00611_pool as pool  # ty: ignore[unresolved-import]
+import e00633_common as k633  # ty: ignore[unresolved-import]
 import e00669_common as k
 import e00669_fold as fold
 import polars as pl
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 
 ROOT = k.ROOT
 pool.WORK = ROOT
 W = pool.install(group=MINE.group)
-import e00437_features as f437  # ty: ignore[import-not-found]
+import e00437_features as f437  # ty: ignore[unresolved-import]
 
 f437.TRAILING_DIR = k633.ROOT / "inputs" / "trailing437_nodes"
-import e00572_lags as lg  # ty: ignore[import-not-found]
-import e00574_fit as e  # ty: ignore[import-not-found]
+import e00572_lags as lg  # ty: ignore[unresolved-import]
+import e00574_fit as e  # ty: ignore[unresolved-import]
 
 assert set(e.ARGS.months) <= set(k.MONTHS), e.ARGS.months
 W.mkdir(parents=True, exist_ok=True)

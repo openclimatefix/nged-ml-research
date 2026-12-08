@@ -265,8 +265,8 @@ def run_section3(
     import json
     from datetime import UTC, datetime
 
-    import e00694_common as c694  # ty: ignore[import-not-found]
-    import e00694_run as r694  # ty: ignore[import-not-found]
+    import e00694_common as c694  # ty: ignore[unresolved-import]
+    import e00694_run as r694  # ty: ignore[unresolved-import]
     import e00720_guard as guard
     import e00720_hmm as hmm
     import e00720_v2 as v2
@@ -314,7 +314,7 @@ def run_section3(
     month = month_abs % 12 + 1
     rows: list[dict[str, Any]] = []
     if dense_raw is not None:
-        import e00506_data as data  # ty: ignore[import-not-found]
+        import e00506_data as data  # ty: ignore[unresolved-import]
         import e00720_real as real
 
         sites = sorted(
@@ -365,7 +365,7 @@ def run_section3(
             "n_months": guard.pool_bands(monthly_hours=monthly_hours)["n_months"],
         }
     ).write_csv(guard.private_path(name="d8_running_hours_bands.csv"))
-    import e00578_common as k578  # ty: ignore[import-not-found]
+    import e00578_common as k578  # ty: ignore[unresolved-import]
 
     sites_map = k578.sites()
     ts_id = int(sites_map.filter(pl.col("label") == "D8")["time_series_id"][0])
@@ -415,8 +415,8 @@ def run_m1_recut(
     class of the UTC days 2 to 15 days before the origin's date. Reads the stored forecasts through
     experiment 713's scorer, one month at a time, and writes nothing.
     """
-    import e00713_arms as arms  # ty: ignore[import-not-found]
-    import e00713_score as score  # ty: ignore[import-not-found]
+    import e00713_arms as arms  # ty: ignore[unresolved-import]
+    import e00713_score as score  # ty: ignore[unresolved-import]
     import e00720_real as real
     import polars as pl
 

@@ -114,7 +114,7 @@ def save(*, chart: alt.TopLevelMixin, name: str) -> Path:
 def zero_rule(*, axis: str) -> alt.Chart:
     """Return a dashed rule at zero without data of its own, so that a facet can own the data."""
     rule = alt.Chart().mark_rule(color="#555555", strokeDash=[4, 3], aria=False)
-    return rule.encode(**{axis: alt.datum(0)})  # ty: ignore[missing-attribute]
+    return rule.encode(**{axis: alt.datum(0)})  # ty: ignore[unresolved-attribute]
 
 
 def plot8() -> Path:
@@ -180,7 +180,7 @@ def plot8() -> Path:
     def heat(*, label: str, show_y: bool) -> alt.Chart:
         y_axis = alt.Axis() if show_y else alt.Axis(labels=False, ticks=False)
         chart = alt.Chart(frame.filter(pl.col("contrast") == label)).mark_rect(aria=False)
-        return chart.encode(  # ty: ignore[missing-attribute]
+        return chart.encode(  # ty: ignore[unresolved-attribute]
             x=alt.X("fold:O", title="Fold (1 to 8, in time order)", axis=alt.Axis(labelAngle=0)),
             y=alt.Y("primary:N", sort=order, title="Primary" if show_y else None, axis=y_axis),
             color=colour,
@@ -190,7 +190,7 @@ def plot8() -> Path:
     bars = (
         alt.Chart(degrees)
         .mark_bar(color="#888888", aria=False)
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             y=alt.Y("primary:N", sort=order, title=None, axis=alt.Axis(labels=False, ticks=False)),
             x=alt.X(
                 "neighbours:Q",
@@ -203,7 +203,7 @@ def plot8() -> Path:
     chart = alt.hconcat(
         heat(label=N1_LABEL, show_y=True), heat(label=N2_LABEL, show_y=False), bars
     ).resolve_scale(color="shared")
-    chart = chart.properties(  # ty: ignore[missing-attribute]
+    chart = chart.properties(
         title=alt.TitleParams(
             "F4 minus M* and F4 minus F4-R, by Primary and fold",
             subtitle=[
@@ -276,7 +276,7 @@ def plot7(*, hosts: list[str], fold: str) -> Path:
         band = (
             base.transform_filter(alt.datum.forecast == "F4")
             .mark_area(opacity=0.2, color=ocf.BRAND_ORANGE, aria=False)
-            .encode(y=alt.Y("low:Q", title="Demand (% of capacity)"), y2="high:Q")  # ty: ignore[missing-attribute]
+            .encode(y=alt.Y("low:Q", title="Demand (% of capacity)"), y2="high:Q")  # ty: ignore[unresolved-attribute]
         )
         colour = alt.Color(
             "forecast:N",
@@ -291,7 +291,7 @@ def plot7(*, hosts: list[str], fold: str) -> Path:
             *, base: alt.Chart, colour: alt.Color, label: str, width: float
         ) -> alt.Chart:
             chart = base.transform_filter(alt.datum.forecast == label)
-            return chart.mark_line(strokeWidth=width, aria=False).encode(  # ty: ignore[missing-attribute]
+            return chart.mark_line(strokeWidth=width, aria=False).encode(  # ty: ignore[unresolved-attribute]
                 y="median:Q", color=colour
             )
 
@@ -303,7 +303,7 @@ def plot7(*, hosts: list[str], fold: str) -> Path:
         actual = (
             base.transform_filter(alt.datum.forecast == "F4")
             .mark_line(color="#555555", strokeDash=[2, 2], aria=False)
-            .encode(y="actual:Q")  # ty: ignore[missing-attribute]
+            .encode(y="actual:Q")  # ty: ignore[unresolved-attribute]
         )
         panels.append(
             alt.layer(band, lines, actual).properties(
@@ -379,10 +379,10 @@ def lead_bands() -> Path:
     )
     layer = alt.layer(
         zero_rule(axis="x"),
-        base.mark_rule(aria=False).encode(  # ty: ignore[missing-attribute]
+        base.mark_rule(aria=False).encode(  # ty: ignore[unresolved-attribute]
             x=alt.X("lower:Q", title="CRPS difference (points of capacity)"), x2="upper:Q"
         ),
-        base.mark_point(filled=True, size=60, aria=False).encode(  # ty: ignore[missing-attribute]
+        base.mark_point(filled=True, size=60, aria=False).encode(  # ty: ignore[unresolved-attribute]
             x="point:Q",
             shape=alt.Shape(
                 "contrast:N",

@@ -8,7 +8,7 @@ HERE = Path(__file__).parent
 for folder in (HERE, HERE.parent / "00581-robust-multiweek-lag-encoder-x3"):
     sys.path.insert(0, str(folder))
 
-import e00581_bank as bank  # ty: ignore[import-not-found]
+import e00581_bank as bank  # ty: ignore[unresolved-import]
 import e00726_checks as chk
 import e00726_clip_candidate_diag as diag
 import e00726_common as com
@@ -623,7 +623,7 @@ def test_crps_from_quantiles_is_zero_for_a_perfect_point_forecast_and_grows_with
 G2_TEXT = """
 def g2_panel(*, clean, month, index):
     \"\"\"Doc.\"\"\"
-    import e00714_generator2 as g2  # ty: ignore[import-not-found]
+    import e00714_generator2 as g2  # ty: ignore[unresolved-import]
 
     gen = g2.read_pass(world="g2", month=month, index=index)
     out = clean.astype(np.float64).copy()
@@ -637,7 +637,7 @@ def test_g2_core_ignores_the_trailing_type_comment() -> None:
     core = chk.g2_core(G2_TEXT)
     assert core[0] == "import e00714_generator2 as g2"
     assert core[-1] == "out[:, lo : lo + n] = gen.power.power" and len(core) == 5
-    assert core == chk.g2_core(G2_TEXT.replace("  # ty: ignore[import-not-found]", ""))
+    assert core == chk.g2_core(G2_TEXT.replace("  # ty: ignore[unresolved-import]", ""))
     assert chk.g2_returns_touched(G2_TEXT)
     assert not chk.g2_returns_touched(G2_TEXT.replace("list(gen.touched)", "gen.truth"))
 

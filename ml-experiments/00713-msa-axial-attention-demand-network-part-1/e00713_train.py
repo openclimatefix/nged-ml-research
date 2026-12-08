@@ -17,13 +17,13 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
-import e00422_prep as prep422  # ty: ignore[import-not-found]
-import e00558_lags as lags  # ty: ignore[import-not-found]
+import e00422_prep as prep422  # ty: ignore[unresolved-import]
+import e00558_lags as lags  # ty: ignore[unresolved-import]
 import e00713_batch as bt
 import e00713_layout as lay
 import e00713_model as mdl
 import numpy as np
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 
 BATCH: Final = 256
 WARMUP_STEPS: Final = 300
@@ -137,8 +137,8 @@ def candidate_epoch_days() -> int:
     The Candidate counts the origin day from `FIRST_RUN` before it cuts the held-out and purged weeks
     (`e00510_common.py`), so the MSA arms count the same way and hold out the same days (code review 1, S2).
     """
-    import e00397_prep as prep397  # ty: ignore[import-not-found]
-    import e00422_prep as prep422  # ty: ignore[import-not-found]
+    import e00397_prep as prep397  # ty: ignore[unresolved-import]
+    import e00422_prep as prep422  # ty: ignore[unresolved-import]
 
     grid_start = datetime.fromtimestamp(prep422.GRID_START_US / 1e6, tz=UTC)
     days = (prep397.FIRST_RUN - grid_start).days
@@ -210,7 +210,7 @@ def synthetic_source(*, world: World, samples: SampleSet) -> bt.Source:
     `e00667_cand.py` draws the shifts over the targets' index range, which would leave the oldest
     history rows of the first targets without shifts. This function starts 16 days earlier.
     """
-    import e00581_bank as bank  # ty: ignore[import-not-found]
+    import e00581_bank as bank  # ty: ignore[unresolved-import]
 
     first = int(samples.c_idx.min()) - SYNTHETIC_FIRST_MARGIN
     last = int(samples.c_idx.max()) + 672

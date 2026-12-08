@@ -65,7 +65,7 @@ def observed_frame(*, panels: list[str]) -> pl.DataFrame:
 
 def check(chart: object) -> None:
     """Assert that a chart serialises to a Vega-Lite dictionary and renders to SVG."""
-    spec = chart.to_dict()  # ty: ignore[missing-attribute]
+    spec = chart.to_dict()  # ty: ignore[unresolved-attribute]
     assert spec["$schema"]
     svg = vl_convert.vegalite_to_svg(spec)
     assert svg.lstrip().startswith("<svg")

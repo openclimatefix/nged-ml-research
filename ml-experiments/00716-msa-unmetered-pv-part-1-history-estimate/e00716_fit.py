@@ -29,13 +29,13 @@ from pathlib import Path
 
 os.environ.setdefault("E00667_PHASE", "train")
 
-import e00713_arms as arms713  # ty: ignore[import-not-found]
-import e00713_train as tr  # ty: ignore[import-not-found]
+import e00713_arms as arms713  # ty: ignore[unresolved-import]
+import e00713_train as tr  # ty: ignore[unresolved-import]
 import e00716_arms as arms
 import e00716_batch as pvb
 import e00716_model as pvm
 import numpy as np
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 torch.set_num_threads(1)
@@ -311,7 +311,7 @@ def build_pv_tables(  # noqa: PLR0912
     target row is built from the float32 Candidate rows, with the origin's own run (`real`) or the run 28
     days earlier (`shifted`).
     """
-    import e00397_prep as prep397  # ty: ignore[import-not-found]
+    import e00397_prep as prep397  # ty: ignore[unresolved-import]
     import e00716_pv as pv
     import numpy as np
     import polars as pl  # noqa: F401
@@ -371,7 +371,7 @@ def build_pv_tables(  # noqa: PLR0912
     mr, test = data.rows
     standardiser = mr.base.standardiser
     first_day, n_days = data.source.ens.first_day, data.source.ens.filled.shape[1]
-    from e00422_prep import GRID_START_US, STEP_US  # ty: ignore[import-not-found]
+    from e00422_prep import GRID_START_US, STEP_US  # ty: ignore[unresolved-import]
 
     origin_idx = ((mr.origin_us - GRID_START_US) // STEP_US).astype(np.int64)
     raw_t = pv.target_raw_from_rows(
@@ -422,7 +422,7 @@ def build_pv_tables(  # noqa: PLR0912
 
 def default_loader(arm: str, month: str, seed: int, device: str) -> FitInputs:
     """Read the real fold: 713's pipeline and arrays, then this arm's PV arrays."""
-    import e00713_inputs as inp  # ty: ignore[import-not-found]
+    import e00713_inputs as inp  # ty: ignore[unresolved-import]
 
     arms.install_own_cache()
     pipe = inp.load_pipeline(
@@ -455,7 +455,7 @@ def build_pv_source_for_check(
     The scored origins (`test_origin_idx`) exist only in the `predict` phase, whose process must have
     set `E00667_PHASE=predict` before importing this module; the `train` phase returns `None`.
     """
-    import e00713_inputs as inp  # ty: ignore[import-not-found]
+    import e00713_inputs as inp  # ty: ignore[unresolved-import]
 
     arms.install_own_cache()
     assert os.environ["E00667_PHASE"] == phase, "set E00667_PHASE before importing the pipeline"

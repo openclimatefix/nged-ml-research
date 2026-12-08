@@ -16,8 +16,8 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Final
 
-import e00713_arms as arms713  # ty: ignore[import-not-found]
-import e00713_inputs as inp713  # ty: ignore[import-not-found]
+import e00713_arms as arms713  # ty: ignore[unresolved-import]
+import e00713_inputs as inp713  # ty: ignore[unresolved-import]
 import e00725_common as cm
 
 GATE_WAIVED_FAILURES: Final = ["KA12", "KA3"]
@@ -200,7 +200,7 @@ GPU_BUDGET_BYTES: Final = 6 * 1024**3
 
 def limit_gpu_memory(*, device: str) -> None:
     """Cap this process's CUDA allocator at 6 GB, so that an overrun raises an out-of-memory error at once."""
-    import torch  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[unresolved-import]
 
     if device.startswith("cuda"):
         index = torch.device(device).index or 0

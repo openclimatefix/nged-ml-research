@@ -30,9 +30,9 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Final
 
-import e00713_layout as lay713  # ty: ignore[import-not-found]
-import e00713_model as mdl  # ty: ignore[import-not-found]
-import e00713_train as tr  # ty: ignore[import-not-found]
+import e00713_layout as lay713  # ty: ignore[unresolved-import]
+import e00713_model as mdl  # ty: ignore[unresolved-import]
+import e00713_train as tr  # ty: ignore[unresolved-import]
 import e00718_arms as arms
 import e00718_batch as fb
 import e00718_layout as lay
@@ -41,7 +41,7 @@ import e00718_retrieval as ret
 import e00718_train as ftr
 import e00718_worlds as worlds
 import numpy as np
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 torch.set_num_threads(1)
@@ -454,8 +454,8 @@ def precheck(*, month: str, last_era_days: int) -> int:
     """Run the pre-check of world WS on the real grid on the CPU (no fit): print the three gaps and
     the gap of `U` with its rows older than 91 days hidden.
     """  # noqa: D205
-    import e00422_prep as prep422  # ty: ignore[import-not-found]  # noqa: F401
-    import e00713_inputs as inp  # ty: ignore[import-not-found]
+    import e00422_prep as prep422  # ty: ignore[unresolved-import]  # noqa: F401
+    import e00713_inputs as inp  # ty: ignore[unresolved-import]
     import e00718_check_real as cr
 
     cr.cpu_only_cuda_calls()
@@ -492,8 +492,8 @@ def run(*, month: str, device: str, manager_note: Path | None = None) -> int:
     """Run the pre-check and the gating fits for the fold `month` and write the gate file (needs the
     stored data and the GPU).
     """  # noqa: D205
-    import e00422_prep as prep422  # ty: ignore[import-not-found]
-    import e00713_inputs as inp  # ty: ignore[import-not-found]
+    import e00422_prep as prep422  # ty: ignore[unresolved-import]
+    import e00713_inputs as inp  # ty: ignore[unresolved-import]
 
     for stale in (
         arms.gate_file(data_dir=ML_EXPERIMENTS_DATA_DIR),

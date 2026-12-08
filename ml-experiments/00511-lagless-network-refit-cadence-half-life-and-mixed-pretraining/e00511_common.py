@@ -15,10 +15,10 @@ exactly one scoring model.
 from datetime import datetime, timedelta
 from typing import Final
 
-import e00428_data as data  # ty: ignore[import-not-found]
-import e00510_common as c  # ty: ignore[import-not-found]
+import e00428_data as data  # ty: ignore[unresolved-import]
+import e00510_common as c  # ty: ignore[unresolved-import]
 import numpy as np
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 WORK_DIR: Final = (

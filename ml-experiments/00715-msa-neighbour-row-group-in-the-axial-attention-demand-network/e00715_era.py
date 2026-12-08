@@ -38,8 +38,8 @@ from typing import Final
 
 os.environ.setdefault("E00667_PHASE", "predict")
 
-import e00713_era as era713  # ty: ignore[import-not-found]
-import e00713_inputs as inp  # ty: ignore[import-not-found]
+import e00713_era as era713  # ty: ignore[unresolved-import]
+import e00713_inputs as inp  # ty: ignore[unresolved-import]
 import e00715_arms as arms
 import e00715_batch as fb
 import e00715_neighbours as nb
@@ -47,7 +47,7 @@ import e00715_predict as pr
 import e00715_train as tr
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 DATA_714: Final[Path] = next(ML_EXPERIMENTS_DATA_DIR.glob("00714-*"))
@@ -142,7 +142,7 @@ def g2_panel(
 ) -> tuple[np.ndarray, pl.DataFrame, list[int]]:
     """Return the injected panel of a second-generator pass on the adapter's grid, its truth table,
     and its touched Primaries."""
-    import e00714_generator2 as g2  # ty: ignore[import-not-found]
+    import e00714_generator2 as g2  # ty: ignore[unresolved-import]
 
     gen = g2.read_pass(world="g2", month=month, index=index)
     out = clean.astype(np.float64).copy()
@@ -171,7 +171,7 @@ def bank_panel(
 def passes_of(*, world: str, month: str) -> list[int]:
     """Return the stored pass indices of `world` for `month`."""
     if world == "g2":
-        import e00714_generator2 as g2  # ty: ignore[import-not-found]
+        import e00714_generator2 as g2  # ty: ignore[unresolved-import]
 
         return g2.stored_indices(world="g2", month=month)
     return list(era713.PASSES)
@@ -320,8 +320,8 @@ def injected_forecasts(
 ) -> Path:
     """Forecast each event's host of every pass at the sparse origins; write `pass<NN>.parquet`;
     return the folder."""
-    import e00422_prep as prep422  # ty: ignore[import-not-found]
-    import e00578_common as k578  # ty: ignore[import-not-found]
+    import e00422_prep as prep422  # ty: ignore[unresolved-import]
+    import e00578_common as k578  # ty: ignore[unresolved-import]
 
     folder = arms.root(data_dir=data_dir) / "work" / "injected" / world / f"{arm}_{month}_s{seed}"
     arms.install_own_cache()
@@ -549,7 +549,7 @@ def event_crps(*, forecast: pl.DataFrame, events: pl.DataFrame, ids: np.ndarray)
     A temporary move is scored on the power without the move, in three slices: while it is in
     force, the 7 days after it ends (none when it does not end), and experiment 713's combined slice.
     """
-    import e00709_features as features  # ty: ignore[import-not-found]
+    import e00709_features as features  # ty: ignore[unresolved-import]
     from studies.eval_protocol.metrics import quantile_score
 
     origin_day = (
@@ -596,7 +596,7 @@ def read_arm_world(*, world: str, arm: str) -> tuple[pl.DataFrame, pl.DataFrame]
     The follow rows hold one row per (month, seed, pass, event, origin day): the follow share and
     the event's truth fields and leakage flags. A missing folder is skipped and printed.
     """
-    import e00578_common as k578  # ty: ignore[import-not-found]
+    import e00578_common as k578  # ty: ignore[unresolved-import]
     import e00715_score as s715
 
     ids = k578.sites().sort("primary")["time_series_id"].to_numpy()
@@ -731,7 +731,7 @@ def cmd_follow(*, world: str) -> dict:
 
     Every reading is secondary, and the count of readings is printed beside them (design 7.3).
     """
-    import e00713_arms as a713  # ty: ignore[import-not-found]
+    import e00713_arms as a713  # ty: ignore[unresolved-import]
     import e00715_score as s715
 
     star = a713.m_star(data_dir=ML_EXPERIMENTS_DATA_DIR)
@@ -868,8 +868,8 @@ def cmd_follow(*, world: str) -> dict:
 
 def _with_candidate(*, crps: pl.DataFrame, arm: str) -> pl.DataFrame:
     """Return `crps` plus the Candidate's (`C`) CRPS rows of the events and keys that `arm` holds, bank only."""
-    import e00578_common as k578  # ty: ignore[import-not-found]
-    import e00709_features as features  # noqa: F401  # ty: ignore[import-not-found]
+    import e00578_common as k578  # ty: ignore[unresolved-import]
+    import e00709_features as features  # noqa: F401  # ty: ignore[unresolved-import]
 
     ids = k578.sites()["time_series_id"].to_numpy()
     d709 = era713.D709

@@ -330,7 +330,7 @@ def _series_and_arrays() -> tuple[pl.DataFrame, dict[str, common.SeriesArrays]]:
         _CACHE["arrays"] = common.load_series_arrays(series=series)
         _CACHE["rows"] = {}
         _CACHE["anomaly"] = {}
-    return _CACHE["series"], _CACHE["arrays"]  # ty: ignore[invalid-explicit-return]
+    return _CACHE["series"], _CACHE["arrays"]  # ty: ignore[invalid-return-type]
 
 
 def _training_rows_cached(

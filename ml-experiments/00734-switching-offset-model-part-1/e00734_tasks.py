@@ -26,12 +26,12 @@ import e00734_store as store
 import e00734_tuning as tuning
 import numpy as np
 import polars as pl
-from e00653_common import GRID_LENGTH, SCORED_FROM  # ty: ignore[import-not-found]
-from e00653_core import decode_world, match  # ty: ignore[import-not-found]
+from e00653_common import GRID_LENGTH, SCORED_FROM  # ty: ignore[unresolved-import]
+from e00653_core import decode_world, match  # ty: ignore[unresolved-import]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 if TYPE_CHECKING:
-    from e00660_generator import InjectedWorld  # ty: ignore[import-not-found]
+    from e00660_generator import InjectedWorld  # ty: ignore[unresolved-import]
 
 OUT: Final[Path] = ML_EXPERIMENTS_DATA_DIR / "00734-switching-offset-model-part-1"
 TAUS: Final[tuple[float, ...]] = (0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 0.99)
@@ -144,8 +144,8 @@ def tune_task(*, phase: str, key: str) -> None:
     cut at 2024-01-01 before any pass runs. For each setting the task writes the truth rows at
     every threshold, or the table of events for the real record.
     """
-    import e00660_generator as gen  # ty: ignore[import-not-found]
-    from e00660_ev34_detector import truths  # ty: ignore[import-not-found]
+    import e00660_generator as gen  # ty: ignore[unresolved-import]
+    from e00660_ev34_detector import truths  # ty: ignore[unresolved-import]
 
     start = time.time()
     ctx = dec.load_context()
@@ -195,8 +195,8 @@ def tune_task(*, phase: str, key: str) -> None:
 
 def _e1jsym_rates(*, ctx: dec.Context) -> None:
     """E1-J-sym's two called rates on the real record of 2022 and 2023 (experiment 680's code)."""
-    from e00670_run import params653  # ty: ignore[import-not-found]
-    from e00680_run import decode_variants  # ty: ignore[import-not-found]
+    from e00670_run import params653  # ty: ignore[unresolved-import]
+    from e00680_run import decode_variants  # ty: ignore[unresolved-import]
 
     rig = ctx.rig
     variants, _ = decode_variants(
@@ -251,9 +251,9 @@ def objective(*, rows: pl.DataFrame, tau: float) -> float:
 
 def world_for(*, set_name: str, seed: int, ctx: dec.Context) -> dict:
     """Build the world of a scoring set: power, truth, hard-negative windows, and overrides."""
-    import e00660_generator as gen  # ty: ignore[import-not-found]
-    from e00660_ev34_detector import truths  # ty: ignore[import-not-found]
-    from e00670_run import CONFIGS  # ty: ignore[import-not-found]
+    import e00660_generator as gen  # ty: ignore[unresolved-import]
+    from e00660_ev34_detector import truths  # ty: ignore[unresolved-import]
+    from e00670_run import CONFIGS  # ty: ignore[unresolved-import]
 
     rig = ctx.rig
     config = CONFIGS["default" if set_name in ("default", "cascade", "cold") else set_name]
@@ -286,8 +286,8 @@ def world_for(*, set_name: str, seed: int, ctx: dec.Context) -> dict:
 
 def _stored_tables(*, ctx: dec.Context, resid: dict) -> dict[str, list]:
     """E1 and E1-J-sym events from experiment 653's and 680's code on a residual."""
-    from e00670_run import params653  # ty: ignore[import-not-found]
-    from e00680_search import search_both_ends  # ty: ignore[import-not-found]
+    from e00670_run import params653  # ty: ignore[unresolved-import]
+    from e00680_search import search_both_ends  # ty: ignore[unresolved-import]
 
     rig = ctx.rig
     events, slows = decode_world(
@@ -373,7 +373,7 @@ def truth_windows(*, w: dict, panel: object) -> list[dict]:
     Returns:
         One dict per truth event with `site`, `start`, `end`, `kind`, and `truth_mw`.
     """
-    import e00660_generator as gen  # ty: ignore[import-not-found]
+    import e00660_generator as gen  # ty: ignore[unresolved-import]
 
     rows = w["table"].to_dicts()
     out = []
@@ -488,8 +488,8 @@ def placebo_world(*, w: dict, seed: int, ctx: dec.Context) -> dict:
     real power and weather around it is broken, so a method that finds shuffled events as well as
     real ones is reading something other than the real record.
     """
-    import e00660_generator as gen  # ty: ignore[import-not-found]
-    from e00660_ev34_detector import truths  # ty: ignore[import-not-found]
+    import e00660_generator as gen  # ty: ignore[unresolved-import]
+    from e00660_ev34_detector import truths  # ty: ignore[unresolved-import]
 
     rig = ctx.rig
     table = gen.shuffled_placebo(panel=rig.panel, events=w["world"].events, seed=seed + SEED_OFFSET)
@@ -515,7 +515,7 @@ def score_task(*, set_name: str, seed: int, tuned: dict) -> None:
     negative, and the four scenarios of the lag-free forecast's error. A default world also gets a
     shuffled-placebo decode of `PLACEBO_ARMS` and E1-J-sym, written under `scored/placebo`.
     """
-    import e00660_generator as gen  # ty: ignore[import-not-found]
+    import e00660_generator as gen  # ty: ignore[unresolved-import]
 
     start = time.time()
     ctx = dec.load_context()
@@ -675,9 +675,9 @@ def solar_bias_task(*, kind: str, k: int, tuned: dict) -> None:
     arm on the uninjected record by an intersection over union of 0.2 or more. The events of the
     uninjected record come from the cache that `uninjected_task` wrote.
     """
-    from e00653_inject import GenParams, inject  # ty: ignore[import-not-found]
-    from e00653_run import setup  # ty: ignore[import-not-found]
-    from e00686_false_events import seed_of  # ty: ignore[import-not-found]
+    from e00653_inject import GenParams, inject  # ty: ignore[unresolved-import]
+    from e00653_run import setup  # ty: ignore[unresolved-import]
+    from e00686_false_events import seed_of  # ty: ignore[unresolved-import]
 
     start = time.time()
     ctx = dec.load_context()

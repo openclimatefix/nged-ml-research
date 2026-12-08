@@ -54,8 +54,8 @@ _R735 = os.environ["R735"]
 assert "school-columns-in-the-date-time-encoder-part-2" in _R735 or "00735-smoke" in _R735, _R735
 assert "coast-and-school" not in _R735 and "00677" not in _R735, _R735
 
-import e00735_score as s1  # ty: ignore[import-not-found]  # noqa: E402
-import e00735_windows as win  # ty: ignore[import-not-found]  # noqa: E402
+import e00735_score as s1  # ty: ignore[unresolved-import]  # noqa: E402
+import e00735_windows as win  # ty: ignore[unresolved-import]  # noqa: E402
 
 NEW_ARMS: Final = ("R1", "SKE", "SKE-S21", "SKE-CP")
 MONTHS: Final = (

@@ -40,8 +40,8 @@ import datetime as dt
 from concurrent.futures import ProcessPoolExecutor
 from typing import Final
 
-import e00706_arms as arms  # ty: ignore[import-not-found]
-import e00706_common as c  # ty: ignore[import-not-found]
+import e00706_arms as arms  # ty: ignore[unresolved-import]
+import e00706_common as c  # ty: ignore[unresolved-import]
 import numpy as np
 import polars as pl
 from scipy import stats

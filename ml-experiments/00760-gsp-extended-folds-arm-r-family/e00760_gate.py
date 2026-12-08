@@ -25,7 +25,7 @@ import sys
 from pathlib import Path
 from typing import Any, Final
 
-import e00740_common as k740  # ty: ignore[import-not-found]
+import e00740_common as k740  # ty: ignore[unresolved-import]
 import e00760_common as mine
 import polars as pl
 
@@ -74,7 +74,7 @@ def largest_difference(*, refit: Path, stored: Path) -> dict[str, float | int | 
 
 def versions() -> dict[str, str]:
     """Return the torch, CUDA, and GPU driver versions, for comparison with earlier runs."""
-    import torch  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[unresolved-import]
 
     driver = subprocess.run(
         ["nvidia-smi", "--query-gpu=driver_version", "--format=csv,noheader"],

@@ -21,8 +21,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
-import e00048_build_frames as build  # ty: ignore[import-not-found]
-import e00087_common as series_source  # ty: ignore[import-not-found]
+import e00048_build_frames as build  # ty: ignore[unresolved-import]
+import e00087_common as series_source  # ty: ignore[unresolved-import]
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 

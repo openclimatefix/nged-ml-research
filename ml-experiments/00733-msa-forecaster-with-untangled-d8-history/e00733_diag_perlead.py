@@ -146,12 +146,12 @@ def per_lead_chart(*, rows: pl.DataFrame) -> alt.VConcatChart:
         scale=alt.Scale(domain=names, range=[COLOURS[n] for n in names]),
         legend=alt.Legend(orient="top", title=None, labelExpr="datum.value == 'B-hist' ? 'persistence rule' : datum.value"),
     )  # fmt: skip
-    top_base = alt.Chart(levels).encode(x=x, color=colour)  # ty: ignore[missing-attribute]
+    top_base = alt.Chart(levels).encode(x=x, color=colour)  # ty: ignore[unresolved-attribute]
     top = (
-        top_base.mark_line(aria=False).encode(  # ty: ignore[missing-attribute]
+        top_base.mark_line(aria=False).encode(  # ty: ignore[unresolved-attribute]
             y=alt.Y("point:Q", title="Sign Brier score (smaller is better)", scale=alt.Scale(zero=False))
         )
-        + top_base.mark_circle(size=45, aria=False).encode(y="point:Q")  # ty: ignore[missing-attribute]
+        + top_base.mark_circle(size=45, aria=False).encode(y="point:Q")  # ty: ignore[unresolved-attribute]
     ).properties(
         width=figures729.WIDTH_PX, height=170,
         title=alt.TitleParams(
@@ -164,15 +164,15 @@ def per_lead_chart(*, rows: pl.DataFrame) -> alt.VConcatChart:
     )  # fmt: skip
     diff = rows.filter(pl.col("series") == "YU-Y0")
     zero = (
-        alt.Chart(pl.DataFrame({"y": [0.0]}))  # ty: ignore[missing-attribute]
+        alt.Chart(pl.DataFrame({"y": [0.0]}))  # ty: ignore[unresolved-attribute]
         .mark_rule(strokeDash=[4, 3], color="#555555")
         .encode(y="y:Q")
-    )  # ty: ignore[missing-attribute]
-    d_base = alt.Chart(diff).encode(x=x)  # ty: ignore[missing-attribute]
+    )  # ty: ignore[unresolved-attribute]
+    d_base = alt.Chart(diff).encode(x=x)  # ty: ignore[unresolved-attribute]
     bottom = (
         zero
-        + d_base.mark_rule(color=figures729.BLUE).encode(y=alt.Y("lower:Q", title="YU minus Y0 (smaller is better)"), y2="upper:Q")  # ty: ignore[missing-attribute]
-        + d_base.mark_circle(size=55, color=figures729.BLUE, aria=False).encode(y="point:Q")  # ty: ignore[missing-attribute]
+        + d_base.mark_rule(color=figures729.BLUE).encode(y=alt.Y("lower:Q", title="YU minus Y0 (smaller is better)"), y2="upper:Q")  # ty: ignore[unresolved-attribute]
+        + d_base.mark_circle(size=55, color=figures729.BLUE, aria=False).encode(y="point:Q")  # ty: ignore[unresolved-attribute]
     ).properties(
         width=figures729.WIDTH_PX, height=150,
         title=alt.TitleParams(
@@ -183,7 +183,7 @@ def per_lead_chart(*, rows: pl.DataFrame) -> alt.VConcatChart:
             anchor="start", fontSize=12, subtitleFontSize=11,
         ),
     )  # fmt: skip
-    return alt.vconcat(top, bottom).resolve_scale(color="independent")  # ty: ignore[invalid-explicit-return]
+    return alt.vconcat(top, bottom).resolve_scale(color="independent")
 
 
 def main(argv: list[str] | None = None) -> int:

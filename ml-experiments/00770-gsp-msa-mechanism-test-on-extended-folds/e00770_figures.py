@@ -29,7 +29,7 @@ from pathlib import Path
 from typing import Any, Final
 
 import altair as alt
-import e00761_core as core  # ty: ignore[import-not-found]
+import e00761_core as core  # ty: ignore[unresolved-import]
 import e00770_common as mine
 import e00770_score as score
 import numpy as np
@@ -173,10 +173,10 @@ def system_panel(
     layers = [
         alt.Chart(seams)
         .mark_rule(color=GREY, strokeWidth=0.6, strokeDash=[2, 3], aria=False)
-        .encode(x=x),  # ty: ignore[missing-attribute]
+        .encode(x=x),  # ty: ignore[unresolved-attribute]
         alt.Chart(after)
         .mark_area(color=colour, opacity=0.18, aria=False)
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=x, y=alt.Y("q05:Q", title="% of capacity", scale=alt.Scale(zero=False)), y2="q95:Q"
         ),
     ]
@@ -184,16 +184,16 @@ def system_panel(
         layers.append(
             alt.Chart(before)
             .mark_line(color=GREY, strokeWidth=1.0, strokeDash=[4, 2], aria=False)
-            .encode(x=x, y="q50:Q")  # ty: ignore[missing-attribute]
+            .encode(x=x, y="q50:Q")  # ty: ignore[unresolved-attribute]
         )
     layers.extend(
         [
             alt.Chart(after)
             .mark_line(color=colour, strokeWidth=1.6, aria=False)
-            .encode(x=x, y="q50:Q"),  # ty: ignore[missing-attribute]
+            .encode(x=x, y="q50:Q"),  # ty: ignore[unresolved-attribute]
             alt.Chart(readings)
             .mark_line(color=READINGS_COLOUR, strokeWidth=1, aria=False)
-            .encode(x=x, y="reading:Q"),  # ty: ignore[missing-attribute]
+            .encode(x=x, y="reading:Q"),  # ty: ignore[unresolved-attribute]
         ]
     )
     return alt.layer(*layers).properties(
@@ -262,14 +262,14 @@ def headline_chart(*, verdict: dict[str, Any]) -> alt.TopLevelMixin:
     frame = pl.DataFrame(rows)
     y = alt.Y("contrast:N", title=None, sort=None)
     zero = (
-        alt.Chart(pl.DataFrame({"zero": [0.0]}))  # ty: ignore[missing-attribute]
+        alt.Chart(pl.DataFrame({"zero": [0.0]}))  # ty: ignore[unresolved-attribute]
         .mark_rule(color="#666666", aria=False)
         .encode(x="zero:Q")
-    )  # ty: ignore[missing-attribute]
+    )  # ty: ignore[unresolved-attribute]
     bars = (
-        alt.Chart(frame)  # ty: ignore[missing-attribute]
+        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
         .mark_rule(color=ocf_theme.DATA_BLUE, strokeWidth=2, aria=False)
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             y=y,
             x=alt.X(
                 "lower:Q",
@@ -279,10 +279,10 @@ def headline_chart(*, verdict: dict[str, Any]) -> alt.TopLevelMixin:
         )
     )
     points = (
-        alt.Chart(frame)  # ty: ignore[missing-attribute]
+        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
         .mark_point(color=ocf_theme.DATA_BLUE, filled=True, size=70, aria=False)
         .encode(y=y, x="point:Q")
-    )  # ty: ignore[missing-attribute]
+    )  # ty: ignore[unresolved-attribute]
     return alt.layer(zero, bars, points).properties(
         width=PLOT_WIDTH,
         height=110,
@@ -330,7 +330,7 @@ def loss_frame(*, fold: str, seed: int = 0) -> pl.DataFrame:
 def loss_chart(*, frame: pl.DataFrame, fold: str) -> alt.TopLevelMixin:
     """Return training and validation loss per pass, per arm (rows) and stage (columns)."""
     return (
-        alt.Chart(frame)  # ty: ignore[missing-attribute]
+        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
         .mark_line(aria=False)
         .encode(
             x=alt.X("pass:Q", title="Pass"),

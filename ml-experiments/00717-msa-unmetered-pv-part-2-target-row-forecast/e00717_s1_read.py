@@ -20,11 +20,11 @@ import argparse
 import sys
 from datetime import UTC, datetime
 
-import e00716_arms as arms  # ty: ignore[import-not-found]
-import e00716_score as score  # ty: ignore[import-not-found]
+import e00716_arms as arms  # ty: ignore[unresolved-import]
+import e00716_score as score  # ty: ignore[unresolved-import]
 import e00717_guard as guard
 import polars as pl
-from e00713_arms import m_star  # ty: ignore[import-not-found]
+from e00713_arms import m_star  # ty: ignore[unresolved-import]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 guard.require_part1(score, arms)

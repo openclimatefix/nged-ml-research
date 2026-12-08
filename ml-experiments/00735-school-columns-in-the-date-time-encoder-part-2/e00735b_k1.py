@@ -53,9 +53,9 @@ sys.argv = [
     "--months", *MINE.months, "--seeds", *map(str, MINE.seeds),
 ]  # fmt: skip
 
-import e00591_arm as arm  # ty: ignore[import-not-found]
+import e00591_arm as arm  # ty: ignore[unresolved-import]
 import numpy as np
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 import e00677_fold as fold
@@ -70,7 +70,7 @@ ROOT = (
 # >>> E00735B PATCH BEGIN (A: root assertion, arm, and code hash)
 import dataclasses as _dc
 
-import e00735_columns as _cols735_p1  # ty: ignore[import-not-found]
+import e00735_columns as _cols735_p1  # ty: ignore[unresolved-import]
 import e00735b_columns as _cols
 import e00735b_model as _model
 import e00735b_stage1 as _stage1

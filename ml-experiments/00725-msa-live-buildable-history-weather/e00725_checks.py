@@ -135,7 +135,7 @@ def sentinel_source(*, live, day0: int):  # noqa: ANN001, ANN201
     """
     import copy
 
-    import torch  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[unresolved-import]
 
     new = copy.copy(live)
     n_primaries, n_grid, _ = live.dense_weather.shape
@@ -202,7 +202,7 @@ def kl2_batch(*, live, samples, day0: int) -> dict:  # noqa: ANN001
 
 def assemble_equal(*, a, b) -> bool:  # noqa: ANN001
     """Return whether two assembled batches have bit-identical inputs, targets, and indices."""
-    import torch  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[unresolved-import]
 
     same = torch.equal(a.target.nan_to_num(), b.target.nan_to_num())
     same &= torch.equal(a.target_idx, b.target_idx) and torch.equal(a.hist_idx, b.hist_idx)
@@ -213,14 +213,14 @@ def assemble_equal(*, a, b) -> bool:  # noqa: ANN001
 
 def kl1_batch(*, live, picks) -> dict:  # noqa: ANN001
     """Check KL1 on batches: with every cell on the analysis, F8's batch equals experiment 713's `Source.assemble`."""
-    import e00713_batch as bt  # ty: ignore[import-not-found]
+    import e00713_batch as bt  # ty: ignore[unresolved-import]
     import e00725_poison as pz
 
     off = live.analysis_copy()
     for sample in picks:
         ours = pz.assemble_one(source=off, sample=sample)
         dev = live.device
-        import torch  # ty: ignore[import-not-found]
+        import torch  # ty: ignore[unresolved-import]
 
         theirs = bt.Source.assemble(
             live, primary=torch.tensor([sample.primary], device=dev),
@@ -237,14 +237,14 @@ def kl1_forecast(*, lw, data_dir: Path, month: str, seed: int = 0) -> dict:  # n
     """Check KL1's forecast: the stored `M*` state, predicting through F8's source with the rule
     off, equals the stored file.
     """
-    import e00422_prep as prep422  # ty: ignore[import-not-found]
-    import e00578_common as k578  # ty: ignore[import-not-found]
-    import e00713_arms as arms713  # ty: ignore[import-not-found]
-    import e00713_model as mdl  # ty: ignore[import-not-found]
-    import e00713_predict as pred713  # ty: ignore[import-not-found]
+    import e00422_prep as prep422  # ty: ignore[unresolved-import]
+    import e00578_common as k578  # ty: ignore[unresolved-import]
+    import e00713_arms as arms713  # ty: ignore[unresolved-import]
+    import e00713_model as mdl  # ty: ignore[unresolved-import]
+    import e00713_predict as pred713  # ty: ignore[unresolved-import]
     import e00725_frozen as fz
     import polars as pl
-    import torch  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[unresolved-import]
 
     device = lw.live.device
     spec = arms713.resolve(arm=cm.M_STAR, data_dir=data_dir)
@@ -317,8 +317,8 @@ def kl4(*, live, picks) -> dict:  # noqa: ANN001
 
 def kl6(*, live, picks) -> dict:  # noqa: ANN001
     """Check KL6: experiment 713's KA5 (poisoned power) and KA6 (next-day run) pass through F8's source."""
-    import e00713_batch as bt  # ty: ignore[import-not-found]
-    import torch  # ty: ignore[import-not-found]
+    import e00713_batch as bt  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[unresolved-import]
 
     dev = live.device
     primary = torch.tensor([s.primary for s in picks], device=dev)
@@ -362,7 +362,7 @@ def kl7_fold(*, lw, phase: str) -> dict:  # noqa: ANN001
 
     The shares (per arm, per Primary) are printed and stored before any limit is evaluated.
     """
-    import e00713_train as tr  # ty: ignore[import-not-found]
+    import e00713_train as tr  # ty: ignore[unresolved-import]
     import e00725_poison as pz
 
     if phase == "train":
@@ -404,7 +404,7 @@ def kl9(*, lw, month: str, seed: int, data_dir: Path, device: str) -> dict:  # n
     """Check KL9: `assemble` runs once per batch in stage 2, in stage 3, and at prediction; stage 3
     keeps the type; L and Z differ only in the changed cells.
     """
-    import e00713_train as tr  # ty: ignore[import-not-found]
+    import e00713_train as tr  # ty: ignore[unresolved-import]
     import e00725_batch as lb
     import e00725_fit as fit_mod
 
@@ -488,11 +488,11 @@ def kl9_predict(*, lw, month: str, data_dir: Path, device: str) -> dict:  # noqa
     """
     import copy
 
-    import e00422_prep as prep422  # ty: ignore[import-not-found]
-    import e00578_common as k578  # ty: ignore[import-not-found]
-    import e00713_arms as arms713  # ty: ignore[import-not-found]
-    import e00713_predict as pred713  # ty: ignore[import-not-found]
-    import e00713_train as tr  # ty: ignore[import-not-found]
+    import e00422_prep as prep422  # ty: ignore[unresolved-import]
+    import e00578_common as k578  # ty: ignore[unresolved-import]
+    import e00713_arms as arms713  # ty: ignore[unresolved-import]
+    import e00713_predict as pred713  # ty: ignore[unresolved-import]
+    import e00713_train as tr  # ty: ignore[unresolved-import]
     import e00725_batch as lb
     import e00725_fit as fit_mod
 
@@ -540,7 +540,7 @@ def kl10(*, lw, picks, data_dir: Path, phase: str) -> dict:  # noqa: ANN001
     import copy
 
     import e00725_poison as pz
-    import torch  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[unresolved-import]
 
     live = lw.live
     n_grid = live.dense_weather.shape[1]
@@ -590,9 +590,9 @@ def _kl10_raw_cells(*, lw, picks, phase: str, n: int) -> dict:  # noqa: ANN001
     The raw folder is the one the phase's cache was built from (`meta.json` records it). Each cell is
     compared twice: the raw value in `cache.raw` within 1e-4, and the standardised float16 value exactly.
     """
-    import e00397_prep as prep  # ty: ignore[import-not-found]
-    import e00422_prep as prep422  # ty: ignore[import-not-found]
-    import e00428_data as data428  # ty: ignore[import-not-found]
+    import e00397_prep as prep  # ty: ignore[unresolved-import]
+    import e00422_prep as prep422  # ty: ignore[unresolved-import]
+    import e00428_data as data428  # ty: ignore[unresolved-import]
     import e00725_poison as pz
     import e00725_sources as src
     import polars as pl
@@ -645,7 +645,7 @@ def _kl10_raw_cells(*, lw, picks, phase: str, n: int) -> dict:  # noqa: ANN001
 def run_fold(*, month: str, phase: str, device: str, data_dir: Path, only: set[str]) -> dict:
     """Run the checks of one fold and one phase and write the result file."""
     os.environ["E00667_PHASE"] = phase
-    import e00713_train as tr  # ty: ignore[import-not-found]
+    import e00713_train as tr  # ty: ignore[unresolved-import]
     import e00725_frozen as fz
     import e00725_poison as pz
     import e00725_world as world_mod
@@ -738,7 +738,7 @@ def kl3r_fold(*, month: str, data_dir: Path, n_primaries: int) -> dict:
     semantics: the world is built on the CPU and no GPU memory is touched.
     """
     os.environ["E00667_PHASE"] = "train"
-    import e00713_train as tr  # ty: ignore[import-not-found]
+    import e00713_train as tr  # ty: ignore[unresolved-import]
     import e00725_frozen as fz
     import e00725_poison as pz
     import e00725_world as world_mod
@@ -772,7 +772,7 @@ def lay_native_offset() -> int:
 
 def common_grid() -> np.ndarray:
     """Return the half-hourly grid that experiment 437's `dense_arrays` builds on (after any `redirect`)."""
-    import e00087_common as common  # ty: ignore[import-not-found]
+    import e00087_common as common  # ty: ignore[unresolved-import]
 
     return common.grid_times().to_numpy()
 
@@ -784,11 +784,11 @@ def kl5(*, phase: str, data_dir: Path) -> dict:
     `e00418_prep.dense_weather` patched to return it), and the nine columns are compared at every ENS
     cell of 3 origins per fold wherever the `ft` series has no gap in the 61 half-hours up to the cell.
     """
-    import e00397_prep as prep  # ty: ignore[import-not-found]
-    import e00418_prep as prep418  # ty: ignore[import-not-found]
-    import e00437_features as f437  # ty: ignore[import-not-found]
-    import e00632_data as d632  # ty: ignore[import-not-found]
-    import e00667_extend as ext  # ty: ignore[import-not-found]
+    import e00397_prep as prep  # ty: ignore[unresolved-import]
+    import e00418_prep as prep418  # ty: ignore[unresolved-import]
+    import e00437_features as f437  # ty: ignore[unresolved-import]
+    import e00632_data as d632  # ty: ignore[unresolved-import]
+    import e00667_extend as ext  # ty: ignore[unresolved-import]
     import e00725_sources as src
 
     # The cache, and experiment 713's world in both phases, sit on experiment 667's extended grid
@@ -941,7 +941,7 @@ def main() -> int:
     p_collect.add_argument("--folds", default=",".join(cm.ALL_FOLDS))
     args = parser.parse_args()
     if args.command in {"fold", "kl3r"}:
-        import torch  # ty: ignore[import-not-found]
+        import torch  # ty: ignore[unresolved-import]
 
         torch.set_num_threads(1)
     data_dir = ML_EXPERIMENTS_DATA_DIR

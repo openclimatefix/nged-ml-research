@@ -21,12 +21,12 @@ from typing import Final
 import e00721_paths  # noqa: F401
 
 # isort: split
-import e00713_model as mdl  # ty: ignore[import-not-found]
-import e00716_model as pvm  # ty: ignore[import-not-found]
+import e00713_model as mdl  # ty: ignore[unresolved-import]
+import e00716_model as pvm  # ty: ignore[unresolved-import]
 import e00721_core as core
 import numpy as np
-import torch  # ty: ignore[import-not-found]
-from torch import nn  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
+from torch import nn  # ty: ignore[unresolved-import]
 
 ARM_SPECS: Final = core.ARM_SPECS
 ArmSpec = core.ArmSpec
@@ -194,7 +194,7 @@ class SgNet(pvm.PvNet):
         self.last_rho: torch.Tensor | None = None
         self.rho_live: torch.Tensor | None = None
 
-    def forward(self, inp: SgInputs, *, return_attention: bool = False) -> mdl.MsaOutput:  # ty: ignore[incompatible-method-override]
+    def forward(self, inp: SgInputs, *, return_attention: bool = False) -> mdl.MsaOutput:  # ty: ignore[invalid-method-override]
         """Return the raw mixture outputs, with the sky zeroed at the gate-open Primaries (every `SG` arm)."""
         gate_open = self.export_gate[inp.primary] > 0.5
         return super().forward(
@@ -223,7 +223,7 @@ class SgNet(pvm.PvNet):
         gate_u = (inp.hist_u >= core.U_MIN).to(logit.dtype)
         return self.export_gate[inp.primary][:, None, None] * gate_u * torch.sigmoid(logit)
 
-    def _readout(  # ty: ignore[incompatible-method-override]
+    def _readout(  # ty: ignore[invalid-method-override]
         self, x: torch.Tensor, inp: SgInputs
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
         """Return `h0`, the signed-expected `base`, the `spread` with the sign variance, and the weights."""

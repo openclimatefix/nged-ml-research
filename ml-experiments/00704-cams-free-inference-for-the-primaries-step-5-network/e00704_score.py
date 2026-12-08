@@ -30,10 +30,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
-import e00521_stats as s521  # ty: ignore[import-not-found]
-import e00667_export as x667  # ty: ignore[import-not-found]
-import e00668_score_lib as lib  # ty: ignore[import-not-found]
-import e00668_slices_primaries as s668  # ty: ignore[import-not-found]
+import e00521_stats as s521  # ty: ignore[unresolved-import]
+import e00667_export as x667  # ty: ignore[unresolved-import]
+import e00668_score_lib as lib  # ty: ignore[unresolved-import]
+import e00668_slices_primaries as s668  # ty: ignore[unresolved-import]
 import numpy as np
 import polars as pl
 from studies.bootstrap import BOOTSTRAP_SEED
@@ -508,8 +508,8 @@ def cold_night_mask(*, rows: Rows) -> np.ndarray:
     The sun is more than 5 degrees below the horizon and the ERA5 temperature is 3 degrees Celsius or
     below. The context comes from the feature cache that experiments 668 and 677 use.
     """
-    import e00377_adapter as adapter  # ty: ignore[import-not-found]
-    import e00668_compare_primaries as cp  # ty: ignore[import-not-found]
+    import e00377_adapter as adapter  # ty: ignore[unresolved-import]
+    import e00668_compare_primaries as cp  # ty: ignore[unresolved-import]
     from studies.dp_features import default_input_paths, load_or_build_feature_cache
     from studies.eval_protocol import metrics, slices
 
@@ -545,8 +545,8 @@ def curtailment_costs(
     `frames` maps a system name to its MW frame over all rows. Only rows in `ok` and in the signed-MW
     group are kept.
     """
-    import e00377_adapter as adapter  # ty: ignore[import-not-found]
-    import e00668_compare_primaries as cp  # ty: ignore[import-not-found]
+    import e00377_adapter as adapter  # ty: ignore[unresolved-import]
+    import e00668_compare_primaries as cp  # ty: ignore[unresolved-import]
     from studies.dp_features import default_input_paths, load_or_build_feature_cache
     from studies.eval_protocol import metrics
 
@@ -609,7 +609,7 @@ def check_equality(*, spec: Spec, months: list[str]) -> None:
             ok = mine.sort(x667.KEYS).equals(theirs.sort(x667.KEYS))
             print(f"export equality, experiment 677 step 5w span 1, {month} seed {s}, exact: {ok}")
             assert ok, (month, s)
-    import e00677_score as s677  # ty: ignore[import-not-found]
+    import e00677_score as s677  # ty: ignore[unresolved-import]
 
     mean = s677.seed_mean(name="step5w_with_injected_sp1", seeds=spec.seeds)
     mean = mean.filter(pl.col("power_fcst_init_time").dt.strftime("%Y-%m").is_in(months))

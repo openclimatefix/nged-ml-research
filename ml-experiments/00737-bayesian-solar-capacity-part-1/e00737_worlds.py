@@ -280,8 +280,8 @@ def cloud_load_shape(*, inputs: PrimaryInputs) -> np.ndarray:
     Returns:
         An array of `GRID_LENGTH` values.
     """
-    import e00040_arms as arms40  # ty: ignore[import-not-found]
-    import e00040_model as model40  # ty: ignore[import-not-found]
+    import e00040_arms as arms40  # ty: ignore[unresolved-import]
+    import e00040_model as model40  # ty: ignore[unresolved-import]
 
     ghi = np.repeat(inputs.hourly["ghi_w_m2"].to_numpy(), 2)
     clear = np.repeat(inputs.hourly["clear_sky_ghi_w_m2"].to_numpy(), 2)

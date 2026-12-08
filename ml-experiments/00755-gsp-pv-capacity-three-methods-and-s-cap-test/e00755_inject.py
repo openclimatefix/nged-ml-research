@@ -74,7 +74,7 @@ def farm_on_grid(*, site: inputs.SiteData, farm: str) -> np.ndarray:
     Returns:
         The farm's power over its 99th percentile on the site's grid.
     """
-    import e00405_prep as prep  # ty: ignore[import-not-found]
+    import e00405_prep as prep  # ty: ignore[unresolved-import]
 
     # Timestamp convention (checked): experiment 39's `frame.parquet` stamps the farm power with
     # `half_hour_end_time`, the END of the half-hour, the same as this frame. Experiment 39's own
@@ -264,7 +264,7 @@ def run_job(job: Job) -> list[dict[str, object]]:
     if job.method == "convex":
         fit = convex.fit_capacity(site=site, rows=rows, y=target)
         return [{**base, "seed": 0, "capacity_mw": fit.capacity_mw}]
-    import e00755_probe as probe  # ty: ignore[import-not-found]
+    import e00755_probe as probe  # ty: ignore[unresolved-import]
 
     result = probe.probe_window(site=site, rows=rows, y=target)
     if result is None:

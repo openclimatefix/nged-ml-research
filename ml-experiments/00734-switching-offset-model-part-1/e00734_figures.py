@@ -212,7 +212,7 @@ def _panel(
         }
     )
     shade_layer = (
-        alt.Chart(rect)  # ty: ignore[missing-attribute]
+        alt.Chart(rect)  # ty: ignore[unresolved-attribute]
         .mark_rect(opacity=0.22, color=ocf.BRAND_ORANGE)
         .encode(x=alt.X("x0:Q", scale=scale, axis=None), x2="x1:Q")
     )
@@ -220,7 +220,7 @@ def _panel(
     idx = np.arange(lo, min(hi, len(series)))
     xs, ys = thin(x=(idx - ref) / DAY, y=series[idx], max_points=max_points)
     demand = (
-        alt.Chart(  # ty: ignore[missing-attribute]
+        alt.Chart(  # ty: ignore[unresolved-attribute]
             pl.DataFrame({"day": xs, "mw": ys})
             .with_columns(pl.col("mw").fill_nan(None))
             .drop_nulls()
@@ -252,13 +252,13 @@ def _panel(
         )
         enc_x = alt.X("day:Q", scale=scale, axis=x_axis)
         layers += [
-            alt.Chart(band)  # ty: ignore[missing-attribute]
+            alt.Chart(band)  # ty: ignore[unresolved-attribute]
             .mark_area(color=ocf.DATA_PURPLE_LIGHT, opacity=0.6, interpolate="step-after")
             .encode(x=enc_x, y=alt.Y("q05:Q", title="Offset (MW)"), y2="q95:Q"),
-            alt.Chart(band)  # ty: ignore[missing-attribute]
+            alt.Chart(band)  # ty: ignore[unresolved-attribute]
             .mark_area(color=ocf.DATA_PURPLE, opacity=0.3, interpolate="step-after")
             .encode(x=enc_x, y="q10:Q", y2="q90:Q"),
-            alt.Chart(band)  # ty: ignore[missing-attribute]
+            alt.Chart(band)  # ty: ignore[unresolved-attribute]
             .mark_line(color=ocf.DATA_PURPLE, strokeWidth=1.0, interpolate="step-after")
             .encode(x=enc_x, y="q50:Q"),
         ]
@@ -283,12 +283,12 @@ def _panel(
             }
         )
         layers.append(
-            alt.Chart(seg)  # ty: ignore[missing-attribute]
+            alt.Chart(seg)  # ty: ignore[unresolved-attribute]
             .mark_rule(color=CALL_COLOURS.get(method, ocf.DATA_AMBER), strokeWidth=1.2)
             .encode(x=alt.X("x0:Q", scale=scale, axis=x_axis), x2="x1:Q", y="amp:Q")
         )
     zero = alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(color=ocf.ENSEMBLE_LINE, strokeWidth=0.5)
-    layers.append(zero.encode(y="y:Q"))  # ty: ignore[missing-attribute]
+    layers.append(zero.encode(y="y:Q"))  # ty: ignore[unresolved-attribute]
     bottom = alt.layer(*layers).properties(width=PLOT_WIDTH, height=PANEL_HEIGHT)
     return alt.vconcat(top, bottom, spacing=2)
 
@@ -366,7 +366,7 @@ def event_figure(
     chart = alt.vconcat(*panels, spacing=8).properties(
         title=alt.TitleParams(text=title, subtitle=_wrap(text=key, width=105))
     )
-    return chart.configure_view(strokeWidth=0)  # ty: ignore[invalid-explicit-return]
+    return chart.configure_view(strokeWidth=0)  # ty: ignore[invalid-return-type]
 
 
 def _colour_name(method: str) -> str:
@@ -748,7 +748,7 @@ def gallery(*, out: Path) -> None:
     events on the real residual, event figures of the offset model on tuning worlds with untuned
     mid-grid priors, and the real-data aggregates. No scored world is read.
     """
-    import e00660_generator as gen  # ty: ignore[import-not-found]
+    import e00660_generator as gen  # ty: ignore[unresolved-import]
     import e00734_decode as dec_
     import e00734_layers as layers
     import e00734_panel as pan
@@ -888,11 +888,11 @@ def _cascade_gallery(
     """Cascaded starts and returns of one tuning world: the injected change and the decode."""
     rig = ctx.rig
     rng = np.random.default_rng(seed + 7_340_000)
-    table = layers.cascade_events(events=world.events, rng=rng)  # ty: ignore[missing-attribute]
-    power = gen.apply_events(panel=rig.panel, events=table.drop("cascade_id", "cascade_end"))  # ty: ignore[missing-attribute]
+    table = layers.cascade_events(events=world.events, rng=rng)  # ty: ignore[unresolved-attribute]
+    power = gen.apply_events(panel=rig.panel, events=table.drop("cascade_id", "cascade_end"))  # ty: ignore[unresolved-attribute]
     change = {s: power[s] - rig.tune_panel.power[s] for s in power}
     record_end = dec_record_end(power=rig.tune_panel.power)
-    decoded = decode_world(ctx=ctx, power=power, n_blocks=pan.TUNE_BLOCKS)  # ty: ignore[missing-attribute]
+    decoded = decode_world(ctx=ctx, power=power, n_blocks=pan.TUNE_BLOCKS)  # ty: ignore[unresolved-attribute]
     out: dict[str, int] = {}
     casc = table.filter(pl.col("cascade_id").is_not_null())
     ids = casc["cascade_id"].unique(maintain_order=True).to_list()[:3]
@@ -938,7 +938,7 @@ def _posterior_gallery(
     (a called event overlaps the truth window), decoded events from the other candidates are
     added, so the gallery shows what a decode looks like as well as what it misses.
     """
-    table = world.events  # ty: ignore[missing-attribute]
+    table = world.events  # ty: ignore[unresolved-attribute]
     slots, rest = pick_decode_examples(table=table, max_half_hours=n_blocks * 12)
 
     def stats_of(cand: dict) -> dict:
@@ -965,7 +965,7 @@ def _posterior_gallery(
     for k, (cand, st) in enumerate(chosen):
         rows = injected_rows(table=table, group=cand["group"], site="", start=0)
         src = EventSource(
-            power=dict(world.power),  # ty: ignore[missing-attribute]
+            power=dict(world.power),  # ty: ignore[unresolved-attribute]
             record_end=record_end,
             blocks=decoded.blocks,
             calls={"H-nbr called": decoded.calls},
@@ -997,10 +997,10 @@ def _solar_gallery(*, folder: Path) -> dict[str, int]:
     The injected change is experiment 653's, drawn as daily means of the daylight half-hours
     (06:00 to 18:00 UTC) and of the night half-hours at the Primary with the largest growth.
     """
-    from e00653_common import GRID_LENGTH, SCORED_FROM  # ty: ignore[import-not-found]
-    from e00653_inject import GenParams, inject  # ty: ignore[import-not-found]
-    from e00653_run import setup  # ty: ignore[import-not-found]
-    from e00686_false_events import seed_of  # ty: ignore[import-not-found]
+    from e00653_common import GRID_LENGTH, SCORED_FROM  # ty: ignore[unresolved-import]
+    from e00653_inject import GenParams, inject  # ty: ignore[unresolved-import]
+    from e00653_run import setup  # ty: ignore[unresolved-import]
+    from e00686_false_events import seed_of  # ty: ignore[unresolved-import]
 
     panel, res, fz = setup()
     out: dict[str, int] = {}
@@ -1029,7 +1029,7 @@ def _solar_gallery(*, folder: Path) -> dict[str, int]:
             m = np.array([v[mask & (days == x)].mean() for x in d])
             rows.append(pl.DataFrame({"day": (d - d[0]).astype(float), "mw": m, "block": label}))
         chart = (
-            alt.Chart(pl.concat(rows))  # ty: ignore[missing-attribute]
+            alt.Chart(pl.concat(rows))  # ty: ignore[unresolved-attribute]
             .mark_line(strokeWidth=0.9)
             .encode(
                 x=alt.X("day:Q", title="Days from the start of the scored years"),
@@ -1051,7 +1051,7 @@ def _solar_gallery(*, folder: Path) -> dict[str, int]:
 
 def _cold_gallery(*, rig: object, folder: Path, seed: int, layers: object) -> dict[str, int]:
     """The additions of three cold spells at all 15 Primaries, the zero-loading Primaries marked."""
-    add, spells = layers.cold_spells(rig=rig, rng=np.random.default_rng(seed + 7_340_000))  # ty: ignore[missing-attribute]
+    add, spells = layers.cold_spells(rig=rig, rng=np.random.default_rng(seed + 7_340_000))  # ty: ignore[unresolved-attribute]
     out: dict[str, int] = {}
     lam0 = {s for s, v in add.items() if not np.any(v)}
     for k, r in enumerate(spells.head(3).iter_rows(named=True)):
@@ -1067,7 +1067,7 @@ def _cold_gallery(*, rig: object, folder: Path, seed: int, layers: object) -> di
             )
         data = pl.concat(frames)
         chart = (
-            alt.Chart(data)  # ty: ignore[missing-attribute]
+            alt.Chart(data)  # ty: ignore[unresolved-attribute]
             .mark_line(strokeWidth=0.8)
             .encode(
                 x=alt.X("day:Q", title="Days from the start of the cold spell"),
@@ -1136,7 +1136,7 @@ def _aggregates(*, out: Path, ctx: dec.Context, folder: Path) -> dict[str, int]:
         ),
     ):
         chart = (
-            alt.Chart(df)  # ty: ignore[missing-attribute]
+            alt.Chart(df)  # ty: ignore[unresolved-attribute]
             .mark_bar()
             .encode(
                 x=alt.X("primary:N", sort=None, title="Primary"),
@@ -1241,8 +1241,8 @@ def real_figures(*, out: Path, per_category: int = PER_REAL) -> None:
     """
     import e00734_decode as dec_
     import e00734_tasks as tasks
-    from e00653_common import E580, SCORED_FROM  # ty: ignore[import-not-found]
-    from e00653_inject import OFFSET_2019  # ty: ignore[import-not-found]
+    from e00653_common import E580, SCORED_FROM  # ty: ignore[unresolved-import]
+    from e00653_inject import OFFSET_2019  # ty: ignore[unresolved-import]
 
     ctx = dec_.load_context(sigma_from="whole")
     rig = ctx.rig

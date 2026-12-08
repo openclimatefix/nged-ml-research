@@ -9,9 +9,9 @@ issued at or before the origin; `Windows.real` raises if any row has no column.
 
 from datetime import UTC, datetime
 
-import e00510_common as c  # ty: ignore[import-not-found]
-import e00515_features as feat  # ty: ignore[import-not-found]
-import e00515_fit as f515  # ty: ignore[import-not-found]
+import e00510_common as c  # ty: ignore[unresolved-import]
+import e00515_features as feat  # ty: ignore[unresolved-import]
+import e00515_fit as f515  # ty: ignore[unresolved-import]
 import numpy as np
 
 T_INDEX = [feat.ALL_COLUMNS.index(name) for name in feat.ARM_COLUMNS["T"]]

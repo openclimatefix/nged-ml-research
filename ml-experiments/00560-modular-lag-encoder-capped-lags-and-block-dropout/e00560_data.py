@@ -9,11 +9,11 @@ definition and block dropout are experiment 558's (`e00558_lags`); `lag_indices`
 from pathlib import Path
 from typing import Final
 
-import e00397_prep as prep  # ty: ignore[import-not-found]
-import e00418_prep as prep418  # ty: ignore[import-not-found]
-import e00422_prep as prep422  # ty: ignore[import-not-found]
-import e00428_data as data  # ty: ignore[import-not-found]
-import e00558_lags as lags  # ty: ignore[import-not-found]
+import e00397_prep as prep  # ty: ignore[unresolved-import]
+import e00418_prep as prep418  # ty: ignore[unresolved-import]
+import e00422_prep as prep422  # ty: ignore[unresolved-import]
+import e00428_data as data  # ty: ignore[unresolved-import]
+import e00558_lags as lags  # ty: ignore[unresolved-import]
 import numpy as np
 
 STEPS: Final[int] = lags.STEPS_PER_DAY

@@ -23,13 +23,13 @@ from datetime import UTC, datetime
 
 import e00701_gam_extend377  # noqa: F401  (dates and paths first)
 import e00701_gam_extend as ext
-import e00378_common as common  # ty: ignore[import-not-found]
-import e00378_members as mem  # ty: ignore[import-not-found]
-from e00377_run import SiteContext  # ty: ignore[import-not-found]
-from e00377_tall import TallFit  # ty: ignore[import-not-found]
+import e00378_common as common  # ty: ignore[unresolved-import]
+import e00378_members as mem  # ty: ignore[unresolved-import]
+from e00377_run import SiteContext  # ty: ignore[unresolved-import]
+from e00377_tall import TallFit  # ty: ignore[unresolved-import]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 
 
 def month_start(text: str) -> datetime:

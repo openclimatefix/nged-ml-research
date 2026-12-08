@@ -15,10 +15,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
-import e00087_common as common  # ty: ignore[import-not-found]
-import e00397_prep as prep  # ty: ignore[import-not-found]
-import e00510_common as c  # ty: ignore[import-not-found]
-import e00515_placebo as placebo  # ty: ignore[import-not-found]
+import e00087_common as common  # ty: ignore[unresolved-import]
+import e00397_prep as prep  # ty: ignore[unresolved-import]
+import e00510_common as c  # ty: ignore[unresolved-import]
+import e00515_placebo as placebo  # ty: ignore[unresolved-import]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
@@ -267,7 +267,7 @@ class ExtraColumns:
             kind="ens", primary=mr.primary, origin_idx=origin_idx, valid_idx=mr.target_idx
         )
         if hasattr(source, "finish_null"):
-            self.month_null = source.finish_null(real=self.month_real, null=self.month_null)  # ty: ignore[not-callable]
+            self.month_null = source.finish_null(real=self.month_real, null=self.month_null)  # ty: ignore[call-non-callable]
         train = ~mr.is_val[: mr.n_base]
         if source.prescaled:
             self.mean = np.zeros(self.month_real.shape[1], dtype=np.float32)
@@ -277,7 +277,7 @@ class ExtraColumns:
             self.std = np.maximum(self.month_real[: mr.n_base][train].std(axis=0), 1e-6)
         self.rows_with_value = None
         if hasattr(source, "present"):
-            present = source.present(real=self.month_real)  # ty: ignore[not-callable]
+            present = source.present(real=self.month_real)  # ty: ignore[call-non-callable]
             self.rows_with_value = int(present[: mr.n_base][train].sum())
         self.null_rows_without_donor = int(np.isnan(self.month_null).any(axis=1).sum())
         assert self.null_rows_without_donor < 0.01 * len(self.month_null), (
@@ -356,7 +356,7 @@ class ExtraColumns:
         args = {"kind": kind, "primary": primary, "origin_idx": origin_idx, "valid_idx": valid_idx}
         raw = self._shuffled(**args) if null else self._real(**args)
         if null and hasattr(self.source, "finish_null") and kind == "ens":
-            raw = self.source.finish_null(real=self._real(**args), null=raw)  # ty: ignore[not-callable]
+            raw = self.source.finish_null(real=self._real(**args), null=raw)  # ty: ignore[call-non-callable]
         return self.scale(raw=raw)
 
 

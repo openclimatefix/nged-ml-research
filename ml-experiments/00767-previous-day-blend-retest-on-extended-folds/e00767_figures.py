@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any, Final
 
 import altair as alt
-import e00761_core as base  # ty: ignore[import-not-found]
+import e00761_core as base  # ty: ignore[unresolved-import]
 import numpy as np
 import polars as pl
 from plotting import ocf_theme
@@ -76,7 +76,7 @@ def figure_by_month(*, stats: dict[str, Any]) -> None:
         series_name=pl.col("series").replace_strict(LABEL, return_dtype=pl.String)
     )
     bars = (
-        alt.Chart(frame)  # ty: ignore[missing-attribute]
+        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
         .mark_bar()
         .encode(
             x=alt.X("month:N", title="Origin month", axis=alt.Axis(labelAngle=-60)),
@@ -94,7 +94,7 @@ def figure_by_month(*, stats: dict[str, Any]) -> None:
         .properties(width=WIDTH, height=220)
     )
     zero = (
-        alt.Chart(pl.DataFrame({"z": [0.0]}))  # ty: ignore[missing-attribute]
+        alt.Chart(pl.DataFrame({"z": [0.0]}))  # ty: ignore[unresolved-attribute]
         .mark_rule(color=INK, strokeDash=[4, 3])
         .encode(y="z:Q")
     )
@@ -161,15 +161,15 @@ def figure_by_lead_day() -> dict[str, Any]:
         x=alt.X("lead_day:O", title="Lead day (0 is the first day after the 12:00 UTC origin)")
     )
     layer = (
-        base_chart.mark_rule().encode(y="low:Q", y2="high:Q", color=colour, xOffset="series:N")  # ty: ignore[missing-attribute]
-        + base_chart.mark_point(filled=True, size=50).encode(  # ty: ignore[missing-attribute]
+        base_chart.mark_rule().encode(y="low:Q", y2="high:Q", color=colour, xOffset="series:N")  # ty: ignore[unresolved-attribute]
+        + base_chart.mark_point(filled=True, size=50).encode(  # ty: ignore[unresolved-attribute]
             y=alt.Y("diff:Q", title="Blend minus arm R (points of capacity)"),
             color=colour,
             xOffset="series:N",
         )
     ).properties(width=WIDTH, height=220)
     zero = (
-        alt.Chart(pl.DataFrame({"z": [0.0]}))  # ty: ignore[missing-attribute]
+        alt.Chart(pl.DataFrame({"z": [0.0]}))  # ty: ignore[unresolved-attribute]
         .mark_rule(color=INK, strokeDash=[4, 3])
         .encode(y="z:Q")
     )
@@ -193,7 +193,7 @@ def figure_weights() -> None:
     panels = []
     for series in (28, 27):
         panel = (
-            alt.Chart(weights.filter(pl.col("series") == series))  # ty: ignore[missing-attribute]
+            alt.Chart(weights.filter(pl.col("series") == series))  # ty: ignore[unresolved-attribute]
             .mark_rect()
             .encode(
                 x=alt.X("month:O", title="Origin month", axis=alt.Axis(labelAngle=-60)),
@@ -231,7 +231,7 @@ def figure_smoothness(*, stats: dict[str, Any]) -> None:
             )  # fmt: skip
     frame = pl.DataFrame(records)
     chart = (
-        alt.Chart(frame)  # ty: ignore[missing-attribute]
+        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
         .mark_bar()
         .encode(
             x=alt.X("arm:N", title=None, axis=alt.Axis(labelAngle=0)),
@@ -274,31 +274,31 @@ def example_panel(*, sub: pl.DataFrame, title: str, days: float | None) -> alt.L
     frame = sub if days is None else sub.filter(pl.col("lead_h") < 24 * days)
     x = alt.X("valid_time:T", title=None)
     band_b = (
-        alt.Chart(frame)  # ty: ignore[missing-attribute]
+        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
         .mark_area(color=LIGHT_ORANGE, opacity=0.8)
         .encode(x=x, y=alt.Y("B_q05:Q", title="Share of capacity"), y2="B_q95:Q")
     )
     r_low = (
-        alt.Chart(frame)  # ty: ignore[missing-attribute]
+        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
         .mark_line(color=GREY, strokeDash=[3, 2], strokeWidth=1)
         .encode(x=x, y="R_q05:Q")
     )
     r_high = (
-        alt.Chart(frame)  # ty: ignore[missing-attribute]
+        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
         .mark_line(color=GREY, strokeDash=[3, 2], strokeWidth=1)
         .encode(x=x, y="R_q95:Q")
     )
     r_med = (
-        alt.Chart(frame)  # ty: ignore[missing-attribute]
+        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
         .mark_line(color=ocf_theme.DATA_BLUE, strokeWidth=1.6)
         .encode(x=x, y="R_q50:Q")
     )
     b_med = (
-        alt.Chart(frame)  # ty: ignore[missing-attribute]
+        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
         .mark_line(color=ocf_theme.BRAND_ORANGE, strokeWidth=1.6)
         .encode(x=x, y="B_q50:Q")
     )
-    actual = alt.Chart(frame).mark_line(color=INK, strokeWidth=1.2).encode(x=x, y="y:Q")  # ty: ignore[missing-attribute]
+    actual = alt.Chart(frame).mark_line(color=INK, strokeWidth=1.2).encode(x=x, y="y:Q")  # ty: ignore[unresolved-attribute]
     return (band_b + r_low + r_high + r_med + b_med + actual).properties(
         width=WIDTH, height=120, title=title
     )
@@ -317,7 +317,7 @@ def figure_examples() -> list[str]:
             used.append(f"{series}:{month}-15")
             panels.append(example_panel(sub=sub, title=f"Origin {month}-15 12:00 UTC", days=None))
         chart = titled(
-            chart=alt.vconcat(*panels, spacing=8).resolve_scale(y="independent"),  # ty: ignore[invalid-argument-type]
+            chart=alt.vconcat(*panels, spacing=8).resolve_scale(y="independent"),
             title=f"{LABEL[series]}: the two forecasts differ only from day 3 and mostly late",
             subtitle=(
                 "One 14-day forecast per panel, in share of effective capacity. Black: reading. "
@@ -337,7 +337,7 @@ def figure_examples() -> list[str]:
             )
     save(
         chart=titled(
-            chart=alt.vconcat(*day_panels, spacing=8).resolve_scale(y="independent"),  # ty: ignore[invalid-argument-type]
+            chart=alt.vconcat(*day_panels, spacing=8).resolve_scale(y="independent"),
             title="The first two days are identical, because the blend starts at lead day 3",
             subtitle=(
                 "Day-ahead and day-after forecast of arm R and of the blend, in share of "

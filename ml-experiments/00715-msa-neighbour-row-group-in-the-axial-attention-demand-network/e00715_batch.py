@@ -21,13 +21,13 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Final, Literal
 
-import e00713_batch as bt  # ty: ignore[import-not-found]
-import e00713_layout as lay  # ty: ignore[import-not-found]
-import e00713_model as mdl  # ty: ignore[import-not-found]
+import e00713_batch as bt  # ty: ignore[unresolved-import]
+import e00713_layout as lay  # ty: ignore[unresolved-import]
+import e00713_model as mdl  # ty: ignore[unresolved-import]
 import e00715_model as f4
 import e00715_neighbours as nb
 import numpy as np
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 
 Mode = Literal[
     "stage2",

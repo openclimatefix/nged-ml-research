@@ -17,7 +17,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Final
 
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 
 
 @dataclass(frozen=True)
@@ -84,10 +84,10 @@ def train(
     if len(val_idx) > settings.validation_rows:
         pick = torch.randperm(len(val_idx), generator=generator)[: settings.validation_rows]
         val_idx = val_idx[pick.to(device)]
-    encoder_ids = {id(q) for part in (model.weather, model.datetime) for q in part.parameters()}  # ty: ignore[missing-attribute, missing-union-attribute]
+    encoder_ids = {id(q) for part in (model.weather, model.datetime) for q in part.parameters()}  # ty: ignore[unresolved-attribute]
     if frozen:
         for part in (model.weather, model.datetime):
-            for q in part.parameters():  # ty: ignore[missing-attribute, missing-union-attribute]
+            for q in part.parameters():  # ty: ignore[unresolved-attribute]
                 q.requires_grad_(False)
     fresh_names = ("mixer_ft", *getattr(model, "fresh_modules", ()))
     fresh = (
@@ -110,8 +110,8 @@ def train(
     for epoch in range(max_epochs if fixed_epochs is None else fixed_epochs):
         model.train()
         if frozen:
-            model.weather.eval()  # ty: ignore[missing-attribute, missing-union-attribute]
-            model.datetime.eval()  # ty: ignore[missing-attribute, missing-union-attribute]
+            model.weather.eval()  # ty: ignore[unresolved-attribute]
+            model.datetime.eval()  # ty: ignore[unresolved-attribute]
         order = train_idx[torch.randperm(len(train_idx), device=device)]
         order = order[: int(settings.row_fraction * len(order))]
         for start in range(0, len(order), batch):
@@ -119,7 +119,7 @@ def train(
             nll = row_nll(out=model(x[b], p[b]), z=z[b], p=p[b])
             loss = (w[b] * nll).sum() / w[b].sum()
             if hasattr(model, "penalty"):
-                loss = loss + model.penalty()  # ty: ignore[not-callable]
+                loss = loss + model.penalty()  # ty: ignore[call-non-callable]
             optimiser.zero_grad()
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), settings.grad_clip)

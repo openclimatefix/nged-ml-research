@@ -654,7 +654,7 @@ def era5_weighted(*, era5_w: pl.DataFrame) -> pl.DataFrame:
     Raises:
         BuildError: If a value is not finite, or the half-hourly grid has a gap or a missing point.
     """
-    import stage1_inputs as pilot  # ty: ignore[import-not-found]
+    import stage1_inputs as pilot  # ty: ignore[unresolved-import]
 
     hourly = era5_hourly(era5_w=era5_w)
     tables = []

@@ -439,7 +439,7 @@ def run_score() -> dict[str, Any]:
     Returns:
         The scores (without the per-transfer table, which goes to `scores/transfer_scores.parquet`).
     """
-    import e00734_decode as dec  # ty: ignore[import-not-found]
+    import e00734_decode as dec  # ty: ignore[unresolved-import]
     from e00736_world import load_env
 
     env = load_env()

@@ -20,10 +20,10 @@ import copy
 from dataclasses import dataclass, replace
 from typing import Any, Final
 
-import e00713_batch as bt  # ty: ignore[import-not-found]
-import e00713_layout as lay  # ty: ignore[import-not-found]
+import e00713_batch as bt  # ty: ignore[unresolved-import]
+import e00713_layout as lay  # ty: ignore[unresolved-import]
 import e00725_rule as rule
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 
 N_ENS: Final = rule.N_ENS_COLUMNS
 ERA5_LAG_STEPS: Final = rule.ERA5_LAG_HOURS * 2
@@ -91,7 +91,7 @@ class LiveSource(bt.Source):
             "assemble_calls": 0, "ens_cells": 0, "fallback_cells": 0, "cells": 0,
         }  # fmt: skip
 
-    def with_power_in(self, *, power_in: torch.Tensor) -> LiveSource:  # ty: ignore[incompatible-method-override]
+    def with_power_in(self, *, power_in: torch.Tensor) -> LiveSource:  # ty: ignore[invalid-method-override]
         """Return a source of the same type that reads `power_in` as history and keeps the targets.
 
         The copy is shallow: the arrays and the counters dictionary are shared with this object.
@@ -184,7 +184,7 @@ class LiveSource(bt.Source):
             "a CAMS day summary is newer than UTC day D - 3"
         )
 
-    def assemble(self, **kwargs: Any) -> bt.Assembled:  # ty: ignore[incompatible-method-override]
+    def assemble(self, **kwargs: Any) -> bt.Assembled:  # ty: ignore[invalid-method-override]
         """Assemble a batch with the parent, then apply the live rule to the history weather.
 
         Args:

@@ -9,8 +9,8 @@ with zero volume are missing). The national control is the shape of national dem
 from pathlib import Path
 from typing import Final
 
-import e00087_common as common  # ty: ignore[import-not-found]
-import e00422_prep as prep422  # ty: ignore[import-not-found]
+import e00087_common as common  # ty: ignore[unresolved-import]
+import e00422_prep as prep422  # ty: ignore[unresolved-import]
 import e00513_shape as shape
 import numpy as np
 import polars as pl

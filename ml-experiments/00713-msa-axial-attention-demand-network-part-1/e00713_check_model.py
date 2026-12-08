@@ -233,7 +233,7 @@ def main() -> int:
             assert torch.allclose(m(inp).out, s(inp).out, atol=1e-6), arm
     # a stem changes the output once its last layer is non-zero, and only through the history power
     e = build("E")
-    torch.nn.init.normal_(e.stem.out.weight, std=0.1)  # ty: ignore[invalid-argument-type, missing-attribute]
+    torch.nn.init.normal_(e.stem.out.weight, std=0.1)  # ty: ignore[invalid-argument-type, unresolved-attribute]
     with torch.no_grad():
         o1 = e(inp).out
         o2 = e(
@@ -242,7 +242,7 @@ def main() -> int:
     assert not torch.allclose(o1, o2, atol=1e-4)
 
     # loading a Candidate pretrained state
-    import e00574_model as cand  # ty: ignore[import-not-found]
+    import e00574_model as cand  # ty: ignore[unresolved-import]
 
     torch.manual_seed(3)
     source = cand.PartDMdn(n_primaries=16, stage="pre", n_knots=2, n_b1=14)

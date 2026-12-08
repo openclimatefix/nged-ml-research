@@ -87,7 +87,7 @@ def window_chart(
     lines = (
         alt.Chart(data)
         .mark_line(aria=False)
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=alt.X(
                 "hour:Q",
                 title="Hours from the start of day 1 (UTC)",
@@ -108,7 +108,7 @@ def window_chart(
         shade = (
             alt.Chart(span)
             .mark_rect(color=HIDDEN_FILL, opacity=0.35, aria=False)
-            .encode(x="a:Q", x2="b:Q")  # ty: ignore[missing-attribute]
+            .encode(x="a:Q", x2="b:Q")  # ty: ignore[unresolved-attribute]
         )
         layers = shade + lines
     return layers.properties(
@@ -118,7 +118,7 @@ def window_chart(
 
 def two_row_chart(*, top: alt.Chart, bottom: alt.Chart) -> alt.VConcatChart:
     """Stack a window's signed-power row above its probability row."""
-    return alt.vconcat(top, bottom).resolve_scale(color="independent")  # ty: ignore[invalid-explicit-return]
+    return alt.vconcat(top, bottom).resolve_scale(color="independent")
 
 
 # --------------------------------------------------------------------------- gallery
@@ -391,7 +391,7 @@ def solar_index_chart(*, solar: np.ndarray, index: np.ndarray, title: str) -> al
     left = (
         alt.Chart(data)
         .mark_line(aria=False, color=BLUE)
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=x,
             y=alt.Y(
                 "solar:Q",
@@ -403,7 +403,7 @@ def solar_index_chart(*, solar: np.ndarray, index: np.ndarray, title: str) -> al
     right = (
         alt.Chart(data)
         .mark_line(aria=False, color=ORANGE)
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=x,
             y=alt.Y(
                 "index:Q",
@@ -416,7 +416,7 @@ def solar_index_chart(*, solar: np.ndarray, index: np.ndarray, title: str) -> al
     return (
         alt.layer(left, right)
         .resolve_scale(y="independent")
-        .properties(width=WIDTH_PX, height=130, title=alt.TitleParams(title, anchor="start"))  # ty: ignore[missing-attribute]
+        .properties(width=WIDTH_PX, height=130, title=alt.TitleParams(title, anchor="start"))
     )
 
 
@@ -476,7 +476,7 @@ def solar_gallery(*, segments: Sequence[sim729.Segment], out: GalleryResult) -> 
         out.public["G3_aggregate"] = (
             alt.Chart(pl.DataFrame(rows))
             .mark_line(aria=False)
-            .encode(  # ty: ignore[missing-attribute]
+            .encode(  # ty: ignore[unresolved-attribute]
                 x=alt.X(
                     "hh:Q",
                     title="Hours from the start of the day (UTC)",
@@ -631,7 +631,7 @@ def hourly_share_chart(*, synthetic: np.ndarray, real: np.ndarray) -> alt.Chart:
     return (
         alt.Chart(data)
         .mark_line(point=True)
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=alt.X("hour:Q", title="UTC hour of the day"),
             y=alt.Y("share:Q", title="Share of half-hours below 1 MVA"),
             color=alt.Color(
@@ -672,12 +672,12 @@ def aggregate_gallery(
     minimum = {group: min(values.values()) for group, values in component_shares.items() if values}
     data = pl.DataFrame({"group": list(minimum), "share": list(minimum.values())})
     bar = (
-        alt.Chart(pl.DataFrame({"x": [core.MIN_OUTPUT_SHARE]}))  # ty: ignore[missing-attribute]
+        alt.Chart(pl.DataFrame({"x": [core.MIN_OUTPUT_SHARE]}))  # ty: ignore[unresolved-attribute]
         .mark_rule(color=ORANGE, strokeDash=[4, 3], aria=False)
         .encode(x="x:Q")
-    )  # ty: ignore[missing-attribute]
+    )  # ty: ignore[unresolved-attribute]
     points = (
-        alt.Chart(data)  # ty: ignore[missing-attribute]
+        alt.Chart(data)  # ty: ignore[unresolved-attribute]
         .mark_point(color=BLUE, filled=True, size=40, aria=False)
         .encode(
             x=alt.X(
@@ -687,7 +687,7 @@ def aggregate_gallery(
             ),
             y=alt.Y("group:N", title=None, sort=None, axis=alt.Axis(labelLimit=260)),
         )
-    )  # ty: ignore[missing-attribute]
+    )  # ty: ignore[unresolved-attribute]
     panels = [(points + bar).properties(width=WIDTH_PX - 260, height=12 * max(len(data), 1))]
     bounded_ok = True
     if bounded_shares:
@@ -698,7 +698,7 @@ def aggregate_gallery(
         bounded_ok = all(value <= bound_of(name=name) for name, value in bounded_shares.items())
         bound_data = pl.DataFrame(rows)
         dots = (
-            alt.Chart(bound_data)  # ty: ignore[missing-attribute]
+            alt.Chart(bound_data)  # ty: ignore[unresolved-attribute]
             .mark_point(color=BLUE, filled=True, size=40, aria=False)
             .encode(
                 x=alt.X(
@@ -706,12 +706,12 @@ def aggregate_gallery(
                 ),
                 y=alt.Y("check:N", title=None, sort=None, axis=alt.Axis(labelLimit=260)),
             )
-        )  # ty: ignore[missing-attribute]
+        )  # ty: ignore[unresolved-attribute]
         ticks = (
-            alt.Chart(bound_data)  # ty: ignore[missing-attribute]
+            alt.Chart(bound_data)  # ty: ignore[unresolved-attribute]
             .mark_tick(color=ORANGE, thickness=2, aria=False)
             .encode(x="bound:Q", y=alt.Y("check:N", sort=None))
-        )  # ty: ignore[missing-attribute]
+        )  # ty: ignore[unresolved-attribute]
         panels.append((dots + ticks).properties(width=WIDTH_PX - 260, height=12 * len(rows)))
     out.public["G9_components"] = alt.vconcat(*panels)
     out.results["G9_components"] = bool(
@@ -776,7 +776,7 @@ def screen_chart(*, scores: Mapping[str, Mapping[str, float]]) -> alt.Chart:
     return (
         alt.Chart(pl.DataFrame(rows))
         .mark_bar(aria=False)
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=alt.X("brier:Q", title="Validation Brier score of P(X<0) (smaller is better)"),
             y=alt.Y("architecture:N", title=None),
             yOffset="arm:N",
@@ -803,16 +803,16 @@ def contrast_chart(
             "upper": [readings[n][2] for n in names],
         }
     )
-    base = alt.Chart(data).encode(y=alt.Y("contrast:N", sort=names, title=None))  # ty: ignore[missing-attribute]
-    bars = base.mark_rule(color=BLUE, strokeWidth=3, aria=False).encode(  # ty: ignore[missing-attribute]
+    base = alt.Chart(data).encode(y=alt.Y("contrast:N", sort=names, title=None))  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(color=BLUE, strokeWidth=3, aria=False).encode(  # ty: ignore[unresolved-attribute]
         x=alt.X("lower:Q", title="Difference in Brier score (negative is a gain)"), x2="upper:Q"
-    )  # ty: ignore[missing-attribute]
-    dots = base.mark_circle(color=BLUE, size=60, aria=False).encode(x="point:Q")  # ty: ignore[missing-attribute]
+    )  # ty: ignore[unresolved-attribute]
+    dots = base.mark_circle(color=BLUE, size=60, aria=False).encode(x="point:Q")  # ty: ignore[unresolved-attribute]
     rules = (
-        alt.Chart(pl.DataFrame({"x": [0.0, -margin]}))  # ty: ignore[missing-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0, -margin]}))  # ty: ignore[unresolved-attribute]
         .mark_rule(strokeDash=[4, 3], color=ORANGE, aria=False)
         .encode(x="x:Q")
-    )  # ty: ignore[missing-attribute]
+    )  # ty: ignore[unresolved-attribute]
     return (bars + dots + rules).properties(
         width=WIDTH_PX,
         height=26 * len(names),
@@ -845,7 +845,7 @@ def demand_readout_chart(
     heat = (
         alt.Chart(pl.DataFrame(rows))
         .mark_rect(aria=False)
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=alt.X("evaluated:N", title="Masking style at evaluation"),
             y=alt.Y("trained:N", title="Masking style in training"),
             color=alt.Color(
@@ -866,15 +866,15 @@ def causal_readout_chart(
     """Return figure 7: the Brier score against the half-hours visible, with SD* and P0 as lines."""
     data = pl.DataFrame({"k": list(brier_by_k), "brier": list(brier_by_k.values())})
     line = (
-        alt.Chart(data)  # ty: ignore[missing-attribute]
+        alt.Chart(data)  # ty: ignore[unresolved-attribute]
         .mark_line(point=True, color=ORANGE, aria=False)
         .encode(
             x=alt.X("k:Q", title="Half-hours of the scored day visible (k)"),
             y=alt.Y("brier:Q", title="Brier score (smaller is better)"),
         )
-    )  # ty: ignore[missing-attribute]
+    )  # ty: ignore[unresolved-attribute]
     refs = (
-        alt.Chart(pl.DataFrame({"y": [two_sided, p0], "kind": ["SD* two-sided", "P0"]}))  # ty: ignore[missing-attribute]
+        alt.Chart(pl.DataFrame({"y": [two_sided, p0], "kind": ["SD* two-sided", "P0"]}))  # ty: ignore[unresolved-attribute]
         .mark_rule(strokeDash=[4, 3], aria=False)
         .encode(
             y="y:Q",
@@ -884,7 +884,7 @@ def causal_readout_chart(
                 legend=alt.Legend(orient="top", title=None),
             ),
         )
-    )  # ty: ignore[missing-attribute]
+    )  # ty: ignore[unresolved-attribute]
     return (line + refs).properties(width=WIDTH_PX, height=160)
 
 
@@ -901,7 +901,7 @@ def attention_chart(*, attention: np.ndarray, title: str) -> alt.Chart:
     return (
         alt.Chart(data)
         .mark_rect(aria=False)
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=alt.X(
                 "window:O",
                 title="Window position (hours from the start of day 0)",
@@ -973,7 +973,7 @@ def harm_detection_chart(
             x_title="Mean P(X<0)",
         )
         rule = (
-            alt.Chart(pl.DataFrame({"x": [ref]}))  # ty: ignore[missing-attribute]
+            alt.Chart(pl.DataFrame({"x": [ref]}))  # ty: ignore[unresolved-attribute]
             .mark_rule(strokeDash=[4, 3], color=GREY, aria=False)
             .encode(x="x:Q")
         )
@@ -1004,7 +1004,7 @@ def real_eras_chart(
     return (
         alt.Chart(pl.DataFrame(rows))
         .mark_line(point=True, aria=False)
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=alt.X(
                 "hour:Q", title="UTC hour of the day", axis=alt.Axis(values=[0, 6, 12, 18, 24])
             ),

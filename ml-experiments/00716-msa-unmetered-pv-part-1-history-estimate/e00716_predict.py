@@ -28,17 +28,17 @@ from pathlib import Path
 
 os.environ.setdefault("E00667_PHASE", "predict")
 
-import e00713_arms as arms713  # ty: ignore[import-not-found]
-import e00713_layout as lay  # ty: ignore[import-not-found]
-import e00713_model as mdl  # ty: ignore[import-not-found]
-import e00713_train as tr  # ty: ignore[import-not-found]
+import e00713_arms as arms713  # ty: ignore[unresolved-import]
+import e00713_layout as lay  # ty: ignore[unresolved-import]
+import e00713_model as mdl  # ty: ignore[unresolved-import]
+import e00713_train as tr  # ty: ignore[unresolved-import]
 import e00716_arms as arms
 import e00716_batch as pvb
 import e00716_model as pvm
 import e00716_train as pvt
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 from studies.experiment_store import HOLDOUT_START
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
@@ -156,9 +156,9 @@ def predict(
     accept: Sequence[str] = (),
 ) -> Path:  # fmt: skip
     """Forecast one fold and write the per-seed file."""
-    import e00422_prep as prep422  # ty: ignore[import-not-found]
-    import e00578_common as k578  # ty: ignore[import-not-found]
-    import e00713_inputs as inp  # ty: ignore[import-not-found]
+    import e00422_prep as prep422  # ty: ignore[unresolved-import]
+    import e00578_common as k578  # ty: ignore[unresolved-import]
+    import e00713_inputs as inp  # ty: ignore[unresolved-import]
     import e00716_fit as fit
 
     name = f"{arm}-{readout}" if readout else arm
@@ -230,9 +230,9 @@ def kf7(*, data_dir: Path, device: str = "cpu") -> str:
     at the 99th percentile (experiment 713's own CPU path gives the same difference), so KF7 runs with
     `--device cuda`.
     """
-    import e00422_prep as prep422  # ty: ignore[import-not-found]
-    import e00578_common as k578  # ty: ignore[import-not-found]
-    import e00713_inputs as inp  # ty: ignore[import-not-found]
+    import e00422_prep as prep422  # ty: ignore[unresolved-import]
+    import e00578_common as k578  # ty: ignore[unresolved-import]
+    import e00713_inputs as inp  # ty: ignore[unresolved-import]
     import e00716_fit as fit
 
     month, seed = "2025-11", 0

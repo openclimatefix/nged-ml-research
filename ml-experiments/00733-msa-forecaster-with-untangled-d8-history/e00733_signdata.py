@@ -65,8 +65,8 @@ def segment_sources(*, root: Path, kind: str, segments: list[Any]) -> list[str]:
     Raises:
         SignDataError: When the bank's kept segments do not match the world's segments.
     """
-    import e00729_banks as b729  # ty: ignore[import-not-found]
-    import e00730_banks as b730  # ty: ignore[import-not-found]
+    import e00729_banks as b729  # ty: ignore[unresolved-import]
+    import e00730_banks as b730  # ty: ignore[unresolved-import]
 
     del root
     bank = b729.load_bank(path=b730.bank_path(root=paths.root_730(), kind=kind))

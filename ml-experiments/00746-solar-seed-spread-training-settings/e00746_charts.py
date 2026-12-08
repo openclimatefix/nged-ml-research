@@ -40,8 +40,8 @@ os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 
 import altair as alt
 import e00666_common as common
-import e00742_charts as e742  # ty: ignore[import-not-found]
-import e00742_export as e742_export  # ty: ignore[import-not-found]
+import e00742_charts as e742  # ty: ignore[unresolved-import]
+import e00742_export as e742_export  # ty: ignore[unresolved-import]
 import e00746_common as paths
 import e00746_fit as fit
 import numpy as np
@@ -167,17 +167,17 @@ def loss_panel(*, run: paths.RunName, refit: str, seeds: list[int]) -> charts.Pa
     lines = (
         alt.Chart(frame, title=RUN_TITLES[run])
         .mark_line(aria=False, strokeWidth=1.4, opacity=0.8)
-        .encode(x=x, y=y, color=colour, detail=alt.Detail(["kind:N", "seed:N"]))  # ty: ignore[missing-attribute]
+        .encode(x=x, y=y, color=colour, detail=alt.Detail(["kind:N", "seed:N"]))  # ty: ignore[unresolved-attribute]
     )
     points = (
         alt.Chart(pl.DataFrame(marks))
         .mark_point(aria=False, filled=True, size=40, stroke=ocf.BLACK_1, strokeWidth=0.8)
-        .encode(x=x, y=y, color=colour)  # ty: ignore[missing-attribute]
+        .encode(x=x, y=y, color=colour)  # ty: ignore[unresolved-attribute]
     )
     labels = (
         alt.Chart(pl.DataFrame(marks).unique(["epoch", "kind", "arm"]))
         .mark_text(aria=False, dx=6, dy=-6, align="left", fontSize=10, color=ocf.BLACK_1)
-        .encode(x=x, y=y, text="arm:N")  # ty: ignore[missing-attribute]
+        .encode(x=x, y=y, text="arm:N")  # ty: ignore[unresolved-attribute]
     )
     return alt.layer(lines, points, labels).properties(width=WIDTH_PX, height=130)
 
@@ -207,7 +207,7 @@ def strip_panel(*, scores: pl.DataFrame) -> charts.Panel:
     dots = (
         alt.Chart(frame.select("arm", "group", "seed", "crps"))
         .mark_point(aria=False, opacity=0.55, size=22, filled=True)
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=alt.X("crps:Q", title=x_title, scale=alt.Scale(zero=False)),
             y=y,
             yOffset=alt.YOffset("jitter:Q"),
@@ -218,12 +218,12 @@ def strip_panel(*, scores: pl.DataFrame) -> charts.Panel:
     bars = (
         alt.Chart(summary)
         .mark_rule(aria=False, strokeWidth=2.5, color=ocf.BLACK_1)
-        .encode(x="low:Q", x2="high:Q", y=y)  # ty: ignore[missing-attribute]
+        .encode(x="low:Q", x2="high:Q", y=y)  # ty: ignore[unresolved-attribute]
     )
     means = (
         alt.Chart(summary)
         .mark_tick(aria=False, thickness=2.5, size=16, color=ocf.BLACK_1)
-        .encode(x="mean:Q", y=y)  # ty: ignore[missing-attribute]
+        .encode(x="mean:Q", y=y)  # ty: ignore[unresolved-attribute]
     )
     return alt.layer(dots, bars, means).properties(width=WIDTH_PX - 40, height=26 * len(order))
 
@@ -363,12 +363,12 @@ def fan_panel(
     fan = (
         alt.Chart(lines)
         .mark_line(aria=False, clip=True, strokeWidth=0.8, opacity=0.5, color=ocf.BRAND_ORANGE)
-        .encode(x=x, y=y, detail="seed:N")  # ty: ignore[missing-attribute]
+        .encode(x=x, y=y, detail="seed:N")  # ty: ignore[unresolved-attribute]
     )
     actual = (
         alt.Chart(truth)
         .mark_line(aria=False, clip=True, strokeWidth=1.6, color=ocf.BLACK_1)
-        .encode(x=x, y=y)  # ty: ignore[missing-attribute]
+        .encode(x=x, y=y)  # ty: ignore[unresolved-attribute]
     )
     return alt.layer(fan, actual).properties(
         width=WIDTH_PX, height=FAN_HEIGHT_PX, title=paths.ARM_TITLES[arm]
@@ -386,7 +386,7 @@ def example_panel(
     bands = [
         alt.Chart(frame.select("x", "q05", "q95"))
         .mark_area(aria=False, clip=True, opacity=0.25, color=EXAMPLE_BANDS[name])
-        .encode(x=x, y=alt.Y("q05:Q", scale=alt.Scale(domain=[0, 1], clamp=True)), y2="q95:Q")  # ty: ignore[missing-attribute]
+        .encode(x=x, y=alt.Y("q05:Q", scale=alt.Scale(domain=[0, 1], clamp=True)), y2="q95:Q")  # ty: ignore[unresolved-attribute]
         for name, frame in served.items()
     ]
     lines = pl.concat(
@@ -396,7 +396,7 @@ def example_panel(
     line = (
         alt.Chart(lines)
         .mark_line(aria=False, clip=True, strokeWidth=1.4)
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=x,
             y=y,
             color=alt.Color("arm:N", scale=colours, legend=alt.Legend(title=None, orient="top")),

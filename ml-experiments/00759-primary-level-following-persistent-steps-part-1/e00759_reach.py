@@ -20,7 +20,7 @@ import sys
 import traceback
 from typing import Final
 
-import e00668_score_lib as lib  # ty: ignore[import-not-found]
+import e00668_score_lib as lib  # ty: ignore[unresolved-import]
 import e00759_common as paths
 import e00759_level as level
 import e00759_score as score

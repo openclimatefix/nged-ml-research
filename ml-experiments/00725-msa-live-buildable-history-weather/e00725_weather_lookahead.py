@@ -124,7 +124,7 @@ def statement(*, contract: datetime, rule_name: rule.RuleName) -> list[str]:
 
 def check_data(*, contract: datetime) -> tuple[bool, list[str]]:
     """Run experiment 713's check of the stored run frame of the native origin (needs the data folder)."""
-    import e00713_weather_lookahead as w713  # ty: ignore[import-not-found]
+    import e00713_weather_lookahead as w713  # ty: ignore[unresolved-import]
 
     return w713.check_data(contract=contract)
 

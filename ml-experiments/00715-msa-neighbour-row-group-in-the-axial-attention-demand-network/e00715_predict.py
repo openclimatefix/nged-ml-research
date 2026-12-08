@@ -29,11 +29,11 @@ from pathlib import Path
 
 os.environ["E00667_PHASE"] = "predict"
 
-import e00713_arms as a713  # ty: ignore[import-not-found]
-import e00713_inputs as inp  # ty: ignore[import-not-found]
-import e00713_layout as lay  # ty: ignore[import-not-found]
-import e00713_model as mdl  # ty: ignore[import-not-found]
-import e00713_train as tr713  # ty: ignore[import-not-found]
+import e00713_arms as a713  # ty: ignore[unresolved-import]
+import e00713_inputs as inp  # ty: ignore[unresolved-import]
+import e00713_layout as lay  # ty: ignore[unresolved-import]
+import e00713_model as mdl  # ty: ignore[unresolved-import]
+import e00713_train as tr713  # ty: ignore[unresolved-import]
 import e00715_arms as arms
 import e00715_batch as fb
 import e00715_model as f4
@@ -41,7 +41,7 @@ import e00715_neighbours as nb
 import e00715_train as tr
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 from studies.experiment_store import HOLDOUT_START
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
@@ -206,8 +206,8 @@ def predict(
     accept: Sequence[str] = (), out_path: Path | None = None,
 ) -> Path:  # fmt: skip
     """Forecast one fold and write the per-seed file (or `out_path`, for check KN13)."""
-    import e00422_prep as prep422  # ty: ignore[import-not-found]
-    import e00578_common as k578  # ty: ignore[import-not-found]
+    import e00422_prep as prep422  # ty: ignore[unresolved-import]
+    import e00578_common as k578  # ty: ignore[unresolved-import]
 
     name = arm + ("-nohist" if mask_history else "") + ("-nonbr" if mask_neighbours else "")
     out = out_path or arms.fit_file(data_dir=data_dir, arm=name, month=month, seed=seed)

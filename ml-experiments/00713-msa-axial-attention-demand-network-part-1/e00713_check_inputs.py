@@ -17,12 +17,12 @@ import sys
 import time
 from datetime import UTC, datetime, timedelta
 
-import e00422_prep as prep422  # ty: ignore[import-not-found]
+import e00422_prep as prep422  # ty: ignore[unresolved-import]
 import e00713_batch as bt
 import e00713_inputs as inp
 import e00713_layout as lay
 import numpy as np
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 
 torch.set_num_threads(1)
 N_CELLS = 20_000

@@ -27,8 +27,8 @@ from pathlib import Path
 
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[import-not-found]
-import torch.nn.functional as F  # noqa: N812  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
+import torch.nn.functional as F  # noqa: N812  # ty: ignore[unresolved-import]
 
 COMPONENT = "primary_substation_nn_v1"
 LEVEL_NAMES = (

@@ -13,7 +13,7 @@ four results; the scorer records them in `gates.json` and the unit tests assert 
 from datetime import UTC, datetime
 from typing import Any, Final
 
-import e00761_core as base  # ty: ignore[import-not-found]
+import e00761_core as base  # ty: ignore[unresolved-import]
 import e00762_core as core
 import numpy as np
 

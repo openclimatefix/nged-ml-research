@@ -138,7 +138,7 @@ def test_save_writes_svg_without_svgo(tmp_path: Path) -> None:
     frame = pl.DataFrame({"x": [1, 2], "y": [1, 2]})
     import altair as alt
 
-    chart = alt.Chart(frame).mark_line().encode(x="x:Q", y="y:Q")  # ty: ignore[missing-attribute]
+    chart = alt.Chart(frame).mark_line().encode(x="x:Q", y="y:Q")  # ty: ignore[unresolved-attribute]
     try:
         ch.save(chart=chart, name="t", out_dir=tmp_path)
     except Exception as error:  # noqa: BLE001 - no SVG renderer on this machine

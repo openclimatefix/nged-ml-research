@@ -16,10 +16,10 @@ stored arms of experiment 87 (`work/arms/ref_*`, all 365 daily runs), relabelled
 
 from datetime import UTC, datetime
 
-import e00377_adapter as adapter  # ty: ignore[import-not-found]
-import e00668_compare_primaries as cp  # ty: ignore[import-not-found]
-import e00668_score_lib as lib  # ty: ignore[import-not-found]
-import e00677_score as sc  # ty: ignore[import-not-found]
+import e00377_adapter as adapter  # ty: ignore[unresolved-import]
+import e00668_compare_primaries as cp  # ty: ignore[unresolved-import]
+import e00668_score_lib as lib  # ty: ignore[unresolved-import]
+import e00677_score as sc  # ty: ignore[unresolved-import]
 import numpy as np
 import polars as pl
 from studies.dp_features import default_input_paths, load_or_build_feature_cache

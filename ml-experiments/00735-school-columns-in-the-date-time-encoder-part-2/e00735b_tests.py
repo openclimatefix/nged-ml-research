@@ -27,8 +27,8 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
-import e00735_columns as p1  # ty: ignore[import-not-found]
-import e00735b_columns as cols  # ty: ignore[import-not-found]
+import e00735_columns as p1  # ty: ignore[unresolved-import]
+import e00735b_columns as cols  # ty: ignore[unresolved-import]
 import numpy as np
 import polars as pl
 
@@ -500,7 +500,7 @@ def test_check_block_catches_silent_columns() -> None:
 
 def _torch_or_skip():  # noqa: ANN202
     try:
-        import torch  # ty: ignore[import-not-found]
+        import torch  # ty: ignore[unresolved-import]
     except ModuleNotFoundError:
         print("SKIP network tests: torch is not installed")
         return None
@@ -515,8 +515,8 @@ def test_r1_equals_677_network() -> None:
     torch = _torch_or_skip()
     if torch is None:
         return
-    import e00591_model as aux  # ty: ignore[import-not-found]
-    import e00735b_model as model  # ty: ignore[import-not-found]
+    import e00591_model as aux  # ty: ignore[unresolved-import]
+    import e00735b_model as model  # ty: ignore[unresolved-import]
 
     n_b1, n_knots, n_primaries, rows = 14, 6, 16, 600
     for stage in ("pre", "ft"):
@@ -563,7 +563,7 @@ def test_r1_equals_677_network() -> None:
 
 
 def _ske_network(*, torch, stage: str = "ft", seed: int = 0):  # noqa: ANN001, ANN202
-    import e00735b_model as model  # ty: ignore[import-not-found]
+    import e00735b_model as model  # ty: ignore[unresolved-import]
 
     torch.manual_seed(seed)
     return model.make_network(n_primaries=16, stage=stage, n_knots=6, n_b1=14, n_new=8)
@@ -668,7 +668,7 @@ def test_paired_initialisation_and_state_dict() -> None:
     torch = _torch_or_skip()
     if torch is None:
         return
-    import e00735b_model as model  # ty: ignore[import-not-found]
+    import e00735b_model as model  # ty: ignore[unresolved-import]
 
     r1 = model.make_network(
         n_primaries=16, stage="pre", n_knots=6, n_b1=14, n_new=0
@@ -712,8 +712,8 @@ def test_stage_one_matrix_layout() -> None:
 
     This holds in the pre-training matrix, the row, and the network.
     """
-    import e00574_model as mod  # ty: ignore[import-not-found]
-    import e00735b_stage1 as stage1  # ty: ignore[import-not-found]
+    import e00574_model as mod  # ty: ignore[unresolved-import]
+    import e00735b_stage1 as stage1  # ty: ignore[unresolved-import]
 
     assert mod.b1_cols(n_b1=14).stop == 60 and mod.TAU + 1 + 14 == 60
     first_new = mod.b1_cols(n_b1=14).stop
@@ -739,7 +739,7 @@ def test_history_follows_the_stopping_rule() -> None:
     torch = _torch_or_skip()
     if torch is None:
         return
-    import e00735b_stage1 as stage1  # ty: ignore[import-not-found]
+    import e00735b_stage1 as stage1  # ty: ignore[unresolved-import]
 
     hist = stage1.History()
     val = [1.0, 0.9, 0.9000001, 0.8, 0.8, 0.85]
@@ -767,7 +767,7 @@ def test_period_of_and_verdict() -> None:
     os.environ.setdefault(
         "R735", str(Path(os.environ["DATA_PATH_INTERNAL"]) / "ml-experiments" / cols.NAME)
     )
-    import e00735b_score as score  # ty: ignore[import-not-found]
+    import e00735b_score as score  # ty: ignore[unresolved-import]
 
     s1 = score.s1
     assert s1.MONTHS == score.MONTHS and len(s1.MONTHS) == 8 and s1.GATE_MONTH == "2026-03"
@@ -848,7 +848,7 @@ def test_failure_record_stores_traceback() -> None:
 
     A failed chain exits with 20, not the busy code 75.
     """
-    import e00735b_phases as phases  # ty: ignore[import-not-found]
+    import e00735b_phases as phases  # ty: ignore[unresolved-import]
 
     with tempfile.TemporaryDirectory(prefix="e735b_") as tmp:
         root = Path(tmp) / "00735-smoke"
@@ -893,7 +893,7 @@ def test_phase_runner_markers_and_stop_line() -> None:
 
     The phase runner also needs the gate before `fit`.
     """
-    import e00735b_phases as phases  # ty: ignore[import-not-found]
+    import e00735b_phases as phases  # ty: ignore[unresolved-import]
 
     assert phases.STOP_HOURS == 6.5 or "STOP_HOURS" in os.environ, phases.STOP_HOURS
     with tempfile.TemporaryDirectory(prefix="e735b_") as tmp:
@@ -964,7 +964,7 @@ def test_run_script_and_hash_lists() -> None:
                 ast.unparse(elt).split("/")[-1].strip(" ')\"")
                 if isinstance(elt, ast.BinOp)
                 else "p1:" + ast.unparse(elt)
-                for elt in node.value.elts  # ty: ignore[missing-attribute]
+                for elt in node.value.elts  # ty: ignore[unresolved-attribute]
             ]
     assert listed[:4] == [
         "e00735b_k1.py",
@@ -1020,7 +1020,7 @@ def test_output_root_guards() -> None:
         except AssertionError:
             continue
         raise AssertionError(f"check_output_root accepted {bad}")
-    import e00735b_phases as phases  # ty: ignore[import-not-found]
+    import e00735b_phases as phases  # ty: ignore[unresolved-import]
 
     saved = os.environ.get("R735")
     try:
@@ -1065,7 +1065,7 @@ def test_lag_table_check_catches_an_offset() -> None:
     torch = _torch_or_skip()
     if torch is None:
         return
-    import e00735b_stage1 as stage1  # ty: ignore[import-not-found]
+    import e00735b_stage1 as stage1  # ty: ignore[unresolved-import]
 
     c, cp = cols.coast_arrays()
     arm = cols.ARMS["SKE"]
@@ -1138,7 +1138,7 @@ def test_r1_reproduction_check() -> None:
 
     The check flags an epoch gap of up to 5 within 3e-3, and stops on anything else.
     """
-    import e00735b_phases as phases  # ty: ignore[import-not-found]
+    import e00735b_phases as phases  # ty: ignore[unresolved-import]
 
     ref = phases.parse_pretrain_log(text=FAKE_677_LOG)
     assert set(ref) == {0, 1, 2} and ref[0]["epochs"] == 45 and ref[1]["nll"] == 0.3072
@@ -1261,7 +1261,7 @@ def test_r1_reproduction_check() -> None:
 
 def _gate_fixture(*, torch, arm_name: str, rows: int = 900):  # noqa: ANN001, ANN202
     """Return a network, an input matrix, Primaries, a validation mask, and valid times for the gate."""
-    import e00735b_model as model_module  # ty: ignore[import-not-found]
+    import e00735b_model as model_module  # ty: ignore[unresolved-import]
 
     c, cp = cols.coast_arrays()
     arm = cols.ARMS[arm_name]
@@ -1301,7 +1301,7 @@ def test_real_run_stage_gate_and_tags() -> None:
     torch = _torch_or_skip()
     if torch is None:
         return
-    import e00735b_stage1 as stage1  # ty: ignore[import-not-found]
+    import e00735b_stage1 as stage1  # ty: ignore[unresolved-import]
 
     with tempfile.TemporaryDirectory(prefix="e735b_") as tmp:
         out = Path(tmp)
@@ -1413,8 +1413,8 @@ def test_json_mode_coverage_and_contrasts() -> None:
     torch = _torch_or_skip()
     if torch is None:
         return
-    import e00735b_check_stages as check_stages  # ty: ignore[import-not-found]
-    import e00735b_stage1 as stage1  # ty: ignore[import-not-found]
+    import e00735b_check_stages as check_stages  # ty: ignore[unresolved-import]
+    import e00735b_stage1 as stage1  # ty: ignore[unresolved-import]
 
     arms = ("R1", "SKE", "SKE-S21", "SKE-CP")
 

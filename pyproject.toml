@@ -257,6 +257,10 @@ ignore = [
 "**/tests/**" = ["ANN201", "D", "DTZ"]
 # conftest.py is test scaffolding and follows the same conventions as the tests it serves.
 "**/conftest.py" = ["ANN201", "D", "DTZ"]
+# RUF100: this file is byte-identical to its pre-upgrade state, because experiment 740's source-hash
+#   gate covers it. Ruff 0.17.5 stopped flagging a frozen-dataclass default as B008, so two of its
+#   `# noqa: B008` comments are now unused, and the file cannot be edited to remove them.
+"ml-experiments/00720-msa-mva-to-mw-rung-0-signed-power-from-mva-meters/e00720_sign.py" = ["RUF100"]
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 # pandas is strictly forbidden in this repo — Polars only. See
@@ -716,13 +720,385 @@ include = [
 import-not-found = "ignore"
 
 [[tool.ty.overrides]]
-# `e00712_prompt.py` keeps its old `# ty: ignore[unresolved-import]` comment, because experiment
-# 712 pins the SHA-256 of this file's bytes as the identity of its prompt, and a renamed rule would
-# change the hash. `ty` 1.x reports the old rule name as a warning, which this override silences.
-include = ["ml-experiments/00712-clean-era-labels-part-1/e00712_prompt.py"]
+# These files are byte-identical to their state before the 2026-12 dependency upgrade, because a
+# source-hash gate, a pinned fingerprint, a test that diffs a copy against its original, or a
+# shipped bundle compares their bytes (experiments 705, 710, 727, 740, 741, 744, 746, 754, 759, 770,
+# and every experiment that imports experiment 740's markers; `src/studies/*.py` is in experiment
+# 740's hash). Their `# ty: ignore` comments therefore keep the rule names of `ty` 0.0.93, which
+# `ty` 1.x reports as warnings. Each pattern is a folder of such files or one such file. Do not edit
+# a listed file: refresh the gates first.
+include = [
+    "ml-experiments/00087-bg2-best-guess-assembled-with-drop-one-ablations/e00087_fit_demand.py",
+    "ml-experiments/00381-simple-weekly-xgboost-demand-against-gam-stack/e00381_score.py",
+    "ml-experiments/00391-xgboost-lag-surprise-second-stage/e00391_stage1.py",
+    "ml-experiments/00397-plain-and-attention-mixture-density-network-for-primary-demand/e00397_fit.py",
+    "ml-experiments/00397-plain-and-attention-mixture-density-network-for-primary-demand/e00397_gate_plots.py",
+    "ml-experiments/00397-plain-and-attention-mixture-density-network-for-primary-demand/e00397_models.py",
+    "ml-experiments/00397-plain-and-attention-mixture-density-network-for-primary-demand/e00397_prep.py",
+    "ml-experiments/00397-plain-and-attention-mixture-density-network-for-primary-demand/e00397_score.py",
+    "ml-experiments/00400-lagged-lagless-forecast-blend-around-load-shifts-stored/e00400_blend.py",
+    "ml-experiments/00402-lag-gate-learned-weight-injected-load-shifts-part-1/e00402_counterfactual.py",
+    "ml-experiments/00402-lag-gate-learned-weight-injected-load-shifts-part-1/e00402_worlds.py",
+    "ml-experiments/00410-mdn-stale-weather-and-delayed-power-rescore/e00410_stale_predict.py",
+    "ml-experiments/00418-mdn-pretrain-on-era5-and-cams-then-fine-tune-on-ens/e00418_prep.py",
+    "ml-experiments/00422-mdn-train-with-varied-origin-hour-and-age-inputs-stale-input-step-2/e00422_prep.py",
+    "ml-experiments/00428-day-window-convolution-attention-encoder-replacing-lagged-power-inputs/e00428_data.py",
+    "ml-experiments/00428-day-window-convolution-attention-encoder-replacing-lagged-power-inputs/e00428_fit.py",
+    "ml-experiments/00428-day-window-convolution-attention-encoder-replacing-lagged-power-inputs/e00428_history.py",
+    "ml-experiments/00428-day-window-convolution-attention-encoder-replacing-lagged-power-inputs/e00428_models.py",
+    "ml-experiments/00428-day-window-convolution-attention-encoder-replacing-lagged-power-inputs/e00428_predict.py",
+    "ml-experiments/00428-day-window-convolution-attention-encoder-replacing-lagged-power-inputs/e00428_windows.py",
+    "ml-experiments/00437-neural-demand-thermal-lag-solar-gain-and-tariff-feature-bundles/e00437_features.py",
+    "ml-experiments/00448-s1-network-assembly-ladder-with-pretraining-b-mix-and-seed-pool/e00448_run.py",
+    "ml-experiments/00510-lagless-demand-network-weekly-finetune-and-recency-weights/e00510_common.py",
+    "ml-experiments/00510-lagless-demand-network-weekly-finetune-and-recency-weights/e00510_fit.py",
+    "ml-experiments/00511-lagless-network-refit-cadence-half-life-and-mixed-pretraining/e00511_common.py",
+    "ml-experiments/00511-lagless-network-refit-cadence-half-life-and-mixed-pretraining/e00511_fit.py",
+    "ml-experiments/00513-lagless-demand-network-whole-day-price-shape-at-training-time/e00513_data.py",
+    "ml-experiments/00515-lagless-demand-network-trailing-weather-window-features/e00515_features.py",
+    "ml-experiments/00515-lagless-demand-network-trailing-weather-window-features/e00515_fit.py",
+    "ml-experiments/00515-lagless-demand-network-trailing-weather-window-features/e00515_placebo.py",
+    "ml-experiments/00545-modular-lag-free-demand-network-weather-and-datetime-encoders/e00545_model.py",
+    "ml-experiments/00559-m0-leak-ladder-three-step-schedule-frozen-encoders-and-penalty/e00559_extra.py",
+    "ml-experiments/00559-m0-leak-ladder-three-step-schedule-frozen-encoders-and-penalty/e00559_model.py",
+    "ml-experiments/00559-m0-leak-ladder-three-step-schedule-frozen-encoders-and-penalty/e00559_model_drift.py",
+    "ml-experiments/00559-m0-leak-ladder-three-step-schedule-frozen-encoders-and-penalty/e00559_wt.py",
+    "ml-experiments/00560-modular-lag-encoder-capped-lags-and-block-dropout/e00560_data.py",
+    "ml-experiments/00560-modular-lag-encoder-capped-lags-and-block-dropout/e00560_model.py",
+    "ml-experiments/00562-modular-lag-free-network-null-input-retry-with-placebos/e00562_columns.py",
+    "ml-experiments/00565-drift-embedding-variants-six-designs/e00565_model_variants.py",
+    "ml-experiments/00568-attention-mixer-modular-network-with-lead-and-spread-token/e00568_spread.py",
+    "ml-experiments/00569-modular-network-inputs-through-matching-encoders-in-pretraining-and-fine-tuning-run-1/e00569_columns.py",
+    "ml-experiments/00572-two-offset-part-1-lags-versus-the-slow-output-offset/e00572_lags.py",
+    "ml-experiments/00572-two-offset-part-1-lags-versus-the-slow-output-offset/e00572_model.py",
+    "ml-experiments/00574-part-d-primaries-only-modular-recipe-lag-encoder-offset-and-add-one-arms/e00574_figures.py",
+    "ml-experiments/00574-part-d-primaries-only-modular-recipe-lag-encoder-offset-and-add-one-arms/e00574_fit.py",
+    "ml-experiments/00574-part-d-primaries-only-modular-recipe-lag-encoder-offset-and-add-one-arms/e00574_model.py",
+    "ml-experiments/00574-part-d-primaries-only-modular-recipe-lag-encoder-offset-and-add-one-arms/e00574_score.py",
+    "ml-experiments/00578-obvious-load-shift-gate-on-lags-follow-ratio/e00578_common.py",
+    "ml-experiments/00591-shared-lag-encoder-auxiliary-shift-depth-loss/e00591_model.py",
+    "ml-experiments/00611-bsp-gsp-pilot-backtests-for-the-bake-off/e00611_pool.py",
+    "ml-experiments/00632-gru-attention-sequence-network-for-primary-demand/e00632_data.py",
+    "ml-experiments/00633-bakeoff-final-test-bg2-and-lag-enabled-bsp-gsp-network/e00633_common.py",
+    "ml-experiments/00666-one-year-backtest-of-simple-wind-and-solar-networks/e00666_network.py",
+    "ml-experiments/00666-one-year-backtest-of-simple-wind-and-solar-networks/e00666_solar_fit.py",
+    "ml-experiments/00666-one-year-backtest-of-simple-wind-and-solar-networks/e00666_solar_gate.py",
+    "ml-experiments/00666-one-year-backtest-of-simple-wind-and-solar-networks/e00666_wind_fit.py",
+    "ml-experiments/00667-one-year-backtest-of-the-two-output-demand-network-at-primaries/e00667_cand.py",
+    "ml-experiments/00667-one-year-backtest-of-the-two-output-demand-network-at-primaries/e00667_export.py",
+    "ml-experiments/00667-one-year-backtest-of-the-two-output-demand-network-at-primaries/e00667_extend.py",
+    "ml-experiments/00667-one-year-backtest-of-the-two-output-demand-network-at-primaries/e00667_figures.py",
+    "ml-experiments/00667-one-year-backtest-of-the-two-output-demand-network-at-primaries/e00667_fold.py",
+    "ml-experiments/00667-one-year-backtest-of-the-two-output-demand-network-at-primaries/e00667_k1.py",
+    "ml-experiments/00667-one-year-backtest-of-the-two-output-demand-network-at-primaries/e00667_score.py",
+    "ml-experiments/00667-one-year-backtest-of-the-two-output-demand-network-at-primaries/e00667_tables.py",
+    "ml-experiments/00669-one-year-backtest-of-the-lag-network-at-bulk-and-grid-supply-points/e00669_fit.py",
+    "ml-experiments/00669-one-year-backtest-of-the-lag-network-at-bulk-and-grid-supply-points/e00669_fold.py",
+    "ml-experiments/00669-one-year-backtest-of-the-lag-network-at-bulk-and-grid-supply-points/e00669_testrows.py",
+    "ml-experiments/00677-building-up-the-candidate-demand-network-one-component-at-a-time/e00677_cand.py",
+    "ml-experiments/00677-building-up-the-candidate-demand-network-one-component-at-a-time/e00677_event_story.py",
+    "ml-experiments/00677-building-up-the-candidate-demand-network-one-component-at-a-time/e00677_export.py",
+    "ml-experiments/00677-building-up-the-candidate-demand-network-one-component-at-a-time/e00677_extend.py",
+    "ml-experiments/00677-building-up-the-candidate-demand-network-one-component-at-a-time/e00677_figures.py",
+    "ml-experiments/00677-building-up-the-candidate-demand-network-one-component-at-a-time/e00677_fold.py",
+    "ml-experiments/00677-building-up-the-candidate-demand-network-one-component-at-a-time/e00677_january.py",
+    "ml-experiments/00677-building-up-the-candidate-demand-network-one-component-at-a-time/e00677_k1.py",
+    "ml-experiments/00677-building-up-the-candidate-demand-network-one-component-at-a-time/e00677_model.py",
+    "ml-experiments/00677-building-up-the-candidate-demand-network-one-component-at-a-time/e00677_protocol.py",
+    "ml-experiments/00677-building-up-the-candidate-demand-network-one-component-at-a-time/e00677_recovery.py",
+    "ml-experiments/00677-building-up-the-candidate-demand-network-one-component-at-a-time/e00677_references.py",
+    "ml-experiments/00677-building-up-the-candidate-demand-network-one-component-at-a-time/e00677_score.py",
+    "ml-experiments/00677-building-up-the-candidate-demand-network-one-component-at-a-time/e00677_slices.py",
+    "ml-experiments/00677-building-up-the-candidate-demand-network-one-component-at-a-time/e00677_tails.py",
+    "ml-experiments/00699-injection-in-every-training-stage-of-the-candidate-demand-network/e00699_contrasts.py",
+    "ml-experiments/00700-timing-run-gam-and-xgboost-14-day-monthly-refit/*.py",
+    "ml-experiments/00701-gam-and-xgboost-for-the-final-test-months-2026-07-to-2026-10/*.py",
+    "ml-experiments/00702-per-substation-versus-global-training-of-the-modular-demand-network/*.py",
+    "ml-experiments/00704-cams-free-inference-for-the-primaries-step-5-network/*.py",
+    "ml-experiments/00705-production-export-bundle-for-the-primaries-step-5-network/*.py",
+    "ml-experiments/00706-inference-time-level-tracking-part-1-look-back-offsets-by-driver-on-stored-forecasts/*.py",
+    "ml-experiments/00707-ens-backfill-pretraining-gain-against-ens-history-length/*.py",
+    "ml-experiments/00708-production-export-bundle-for-the-primaries-candidate/*.py",
+    "ml-experiments/00709-era-signal-in-the-candidate-part-1/*.py",
+    "ml-experiments/00710-ens-only-one-shot-training-recipe/*.py",
+    "ml-experiments/00711-ens-total-cloud-cover-for-primary-demand-and-solar-farms/*.py",
+    "ml-experiments/00712-clean-era-labels-part-1/*.py",
+    "ml-experiments/00713-msa-axial-attention-demand-network-part-1/*.py",
+    "ml-experiments/00714-msa-era-identifiability-audit-and-frozen-probe/*.py",
+    "ml-experiments/00715-msa-neighbour-row-group-in-the-axial-attention-demand-network/*.py",
+    "ml-experiments/00716-msa-unmetered-pv-part-1-history-estimate/*.py",
+    "ml-experiments/00717-msa-unmetered-pv-part-2-target-row-forecast/*.py",
+    "ml-experiments/00718-msa-similar-day-retrieval-part-1-weather-distance/*.py",
+    "ml-experiments/00720-msa-mva-to-mw-rung-0-signed-power-from-mva-meters/*.py",
+    "ml-experiments/00721-msa-mva-to-mw-rung-1-hidden-sign-fits-of-the-network/*.py",
+    "ml-experiments/00721-msa-mva-to-mw-rung-1-hidden-sign-fits-of-the-network/tests/*.py",
+    "ml-experiments/00722-msa-mva-bsp-closure-and-fast-hint/*.py",
+    "ml-experiments/00723-msa-mva-bsp-closure-and-fast-hint-part-2-post-hoc/*.py",
+    "ml-experiments/00723-msa-mva-bsp-closure-and-fast-hint-part-2-post-hoc/tests/*.py",
+    "ml-experiments/00725-msa-live-buildable-history-weather/*.py",
+    "ml-experiments/00726-msa-candidate-follow-share-on-injected-shift-bank/*.py",
+    "ml-experiments/00727-step-5-bundle-format-2-re-export/*.py",
+    "ml-experiments/00728-msa-switching-events-and-neighbour-rows/*.py",
+    "ml-experiments/00729-msa-d8-neural-untangler-synthetic-known-answers/*.py",
+    "ml-experiments/00729-msa-d8-neural-untangler-synthetic-known-answers/tests/*.py",
+    "ml-experiments/00730-msa-d8-sign-detector-with-demand-head-and-masking/*.py",
+    "ml-experiments/00730-msa-d8-sign-detector-with-demand-head-and-masking/tests/*.py",
+    "ml-experiments/00731-step-5-recency-and-injection-ablations-monthly-refits/*.py",
+    "ml-experiments/00732-msa-d8-untangling-network-synthetic-injections/*.py",
+    "ml-experiments/00732-msa-d8-untangling-network-synthetic-injections/tests/*.py",
+    "ml-experiments/00733-msa-forecaster-with-untangled-d8-history/*.py",
+    "ml-experiments/00733-msa-forecaster-with-untangled-d8-history/tests/*.py",
+    "ml-experiments/00734-switching-offset-model-part-1/*.py",
+    "ml-experiments/00735-coast-and-school-holiday-signals-in-the-step-5-network-part-1/*.py",
+    "ml-experiments/00735-school-columns-in-the-date-time-encoder-part-2/*.py",
+    "ml-experiments/00736-switching-offset-model-vs-untangler-on-d8/*.py",
+    "ml-experiments/00737-bayesian-solar-capacity-part-1/*.py",
+    "ml-experiments/00738-msa-survival-mixture-prevailing-forecast/*.py",
+    "ml-experiments/00739-sign-flip-audit-of-nged-metered-series/*.py",
+    "ml-experiments/00740-gsp-retrain-after-series-28-sign-repair/*.py",
+    "ml-experiments/00741-primary-substation-nn-v1-bundle-rename/*.py",
+    "ml-experiments/00742-solar-backtest-with-interpolated-cloudiness/*.py",
+    "ml-experiments/00743-solar-backtest-with-mean-preserving-spline-cloudiness/*.py",
+    "ml-experiments/00744-ens-half-hourly-interpolation-against-observed-weather/*.py",
+    "ml-experiments/00745-ens-interpolation-fast-path-for-shipping-models/*.py",
+    "ml-experiments/00746-solar-seed-spread-training-settings/*.py",
+    "ml-experiments/00747-per-primary-band-width-factor-for-primary-substation-nn-v1/*.py",
+    "ml-experiments/00748-gsp-series-28-median-bias-diagnosis-and-recentring/*.py",
+    "ml-experiments/00749-gsp-weather-over-the-served-area/*.py",
+    "ml-experiments/00750-gsp-lag-network-ten-seeds/*.py",
+    "ml-experiments/00751-gsp-ens-only-against-era5-cams-pretraining/*.py",
+    "ml-experiments/00752-temperature-history-features-for-primary-demand-in-cold-snaps/*.py",
+    "ml-experiments/00753-gsp-pvlive-auxiliary-target-and-clipped-solar-column/*.py",
+    "ml-experiments/00754-primary-demand-seed-spread-training-settings/*.py",
+    "ml-experiments/00755-gsp-pv-capacity-three-methods-and-s-cap-test/*.py",
+    "ml-experiments/00756-gsp-msa-level-following-arms-part-1/*.py",
+    "ml-experiments/00757-gsp-constant-scaling-control-of-the-solar-column/*.py",
+    "ml-experiments/00758-gsp-level-steps-across-connected-substations-part-1/*.py",
+    "ml-experiments/00759-primary-level-following-persistent-steps-part-1/*.py",
+    "ml-experiments/00760-gsp-extended-folds-arm-r-family/*.py",
+    "ml-experiments/00761-gsp-msa-seam-stitching-and-recalibration/*.py",
+    "ml-experiments/00762-stored-forecast-corrections-and-blends-part-1/*.py",
+    "ml-experiments/00763-gsp-capacity-awareness-cheat-arms/*.py",
+    "ml-experiments/00764-gsp-area-irradiance-map-data-look/*.py",
+    "ml-experiments/00765-solar-network-on-smooth-rescale-shortwave/*.py",
+    "ml-experiments/00766-weekly-refit-of-the-final-fine-tune-at-gsps-and-primaries/*.py",
+    "ml-experiments/00767-previous-day-blend-retest-on-extended-folds/*.py",
+    "ml-experiments/00768-gsp-level-shift-drivers-part-1/*.py",
+    "ml-experiments/00769-walpole-series-27-step-versus-elexon/*.py",
+    "ml-experiments/00770-gsp-msa-mechanism-test-on-extended-folds/*.py",
+    "ml-experiments/00771-gsp-network-pooled-across-many-gsps/*.py",
+    "ml-experiments/00771-gsp-network-pooled-across-many-gsps/tests/*.py",
+    "ml-experiments/00773-gsp-elexon-estimate-survey/*.py",
+    "ml-experiments/00774-primary-substation-nn-v1-refit-2026-12/*.py",
+    "src/studies/battery_recurrence.py",
+    "src/studies/capacity_estimate_charts.py",
+    "src/studies/capacity_labeller.py",
+    "src/studies/charts.py",
+]
 
 [tool.ty.overrides.rules]
 renamed-rule-in-ignore-comment = "ignore"
+
+[[tool.ty.overrides]]
+# The same frozen files, which `ty` 1.3.0 reports new errors on, and which cannot take a
+# `# ty: ignore` comment.
+include = [
+    "ml-experiments/00706-inference-time-level-tracking-part-1-look-back-offsets-by-driver-on-stored-forecasts/e00706_figures.py",
+    "ml-experiments/00732-msa-d8-untangling-network-synthetic-injections/e00732_fit.py",
+    "ml-experiments/00732-msa-d8-untangling-network-synthetic-injections/tests/test_e00732_fit.py",
+    "ml-experiments/00733-msa-forecaster-with-untangled-d8-history/e00733_train.py",
+    "ml-experiments/00760-gsp-extended-folds-arm-r-family/e00760_figures.py",
+    "ml-experiments/00762-stored-forecast-corrections-and-blends-part-1/e00762_figures.py",
+    "ml-experiments/00763-gsp-capacity-awareness-cheat-arms/e00763_report.py",
+    "ml-experiments/00767-previous-day-blend-retest-on-extended-folds/e00767_figures.py",
+]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
+# The same frozen files, which `ty` 1.3.0 reports new errors on, and which cannot take a
+# `# ty: ignore` comment.
+include = [
+    "ml-experiments/00751-gsp-ens-only-against-era5-cams-pretraining/e00751_figures.py",
+]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+missing-union-attribute = "ignore"
+
+[[tool.ty.overrides]]
+# The same frozen files, which `ty` 1.3.0 reports new errors on, and which cannot take a
+# `# ty: ignore` comment.
+include = [
+    "ml-experiments/00744-ens-half-hourly-interpolation-against-observed-weather/e00744_charts.py",
+]
+
+[tool.ty.overrides.rules]
+invalid-assignment = "ignore"
+
+[[tool.ty.overrides]]
+# The same frozen files, which `ty` 1.3.0 reports new errors on, and which cannot take a
+# `# ty: ignore` comment.
+include = [
+    "ml-experiments/00721-msa-mva-to-mw-rung-1-hidden-sign-fits-of-the-network/e00721_train.py",
+]
+
+[tool.ty.overrides.rules]
+invalid-assignment = "ignore"
+missing-union-attribute = "ignore"
+not-callable = "ignore"
+
+[[tool.ty.overrides]]
+# The same frozen files, which `ty` 1.3.0 reports new errors on, and which cannot take a
+# `# ty: ignore` comment.
+include = [
+    "ml-experiments/00677-building-up-the-candidate-demand-network-one-component-at-a-time/e00677_figures.py",
+    "ml-experiments/00716-msa-unmetered-pv-part-1-history-estimate/e00716_figures.py",
+    "ml-experiments/00732-msa-d8-untangling-network-synthetic-injections/e00732_figures.py",
+    "ml-experiments/00733-msa-forecaster-with-untangled-d8-history/e00733_diag_perlead.py",
+    "ml-experiments/00733-msa-forecaster-with-untangled-d8-history/e00733_gallery2.py",
+    "ml-experiments/00748-gsp-series-28-median-bias-diagnosis-and-recentring/e00748_figures.py",
+    "ml-experiments/00764-gsp-area-irradiance-map-data-look/e00764_figures.py",
+    "ml-experiments/00766-weekly-refit-of-the-final-fine-tune-at-gsps-and-primaries/e00766_figures.py",
+]
+
+[tool.ty.overrides.rules]
+invalid-explicit-return = "ignore"
+
+[[tool.ty.overrides]]
+# The same frozen files, which `ty` 1.3.0 reports new errors on, and which cannot take a
+# `# ty: ignore` comment.
+include = [
+    "ml-experiments/00730-msa-d8-sign-detector-with-demand-head-and-masking/e00730_figures.py",
+]
+
+[tool.ty.overrides.rules]
+invalid-explicit-return = "ignore"
+missing-attribute = "ignore"
+
+[[tool.ty.overrides]]
+# The same frozen files, which `ty` 1.3.0 reports new errors on, and which cannot take a
+# `# ty: ignore` comment.
+include = [
+    "ml-experiments/00732-msa-d8-untangling-network-synthetic-injections/e00732_gallery.py",
+]
+
+[tool.ty.overrides.rules]
+invalid-explicit-return = "ignore"
+missing-union-attribute = "ignore"
+
+[[tool.ty.overrides]]
+# The same frozen files, which `ty` 1.3.0 reports new errors on, and which cannot take a
+# `# ty: ignore` comment.
+include = [
+    "ml-experiments/00700-timing-run-gam-and-xgboost-14-day-monthly-refit/e00700_plots.py",
+    "ml-experiments/00701-gam-and-xgboost-for-the-final-test-months-2026-07-to-2026-10/e00701_plots.py",
+    "ml-experiments/00704-cams-free-inference-for-the-primaries-step-5-network/e00704_figures.py",
+    "ml-experiments/00715-msa-neighbour-row-group-in-the-axial-attention-demand-network/e00715_result_plots.py",
+    "ml-experiments/00735-school-columns-in-the-date-time-encoder-part-2/e00735b_figures.py",
+    "ml-experiments/00752-temperature-history-features-for-primary-demand-in-cold-snaps/e00752_figures.py",
+    "ml-experiments/00753-gsp-pvlive-auxiliary-target-and-clipped-solar-column/e00753_figures.py",
+    "ml-experiments/00755-gsp-pv-capacity-three-methods-and-s-cap-test/e00755_figures.py",
+    "ml-experiments/00757-gsp-constant-scaling-control-of-the-solar-column/e00757_figures.py",
+    "ml-experiments/00759-primary-level-following-persistent-steps-part-1/e00759_charts.py",
+    "ml-experiments/00769-walpole-series-27-step-versus-elexon/e00769_agreement.py",
+    "ml-experiments/00769-walpole-series-27-step-versus-elexon/e00769_figures.py",
+    "ml-experiments/00771-gsp-network-pooled-across-many-gsps/e00771_charts.py",
+    "ml-experiments/00773-gsp-elexon-estimate-survey/e00773_figures.py",
+    "src/studies/charts.py",
+]
+
+[tool.ty.overrides.rules]
+missing-attribute = "ignore"
+
+[[tool.ty.overrides]]
+# The same frozen files, which `ty` 1.3.0 reports new errors on, and which cannot take a
+# `# ty: ignore` comment.
+include = [
+    "ml-experiments/00761-gsp-msa-seam-stitching-and-recalibration/e00761_figures.py",
+]
+
+[tool.ty.overrides.rules]
+missing-attribute = "ignore"
+missing-union-attribute = "ignore"
+
+[[tool.ty.overrides]]
+# The same frozen files, which `ty` 1.3.0 reports new errors on, and which cannot take a
+# `# ty: ignore` comment.
+include = [
+    "ml-experiments/00515-lagless-demand-network-trailing-weather-window-features/e00515_fit.py",
+    "ml-experiments/00574-part-d-primaries-only-modular-recipe-lag-encoder-offset-and-add-one-arms/e00574_fit.py",
+    "ml-experiments/00677-building-up-the-candidate-demand-network-one-component-at-a-time/e00677_event_story.py",
+    "ml-experiments/00677-building-up-the-candidate-demand-network-one-component-at-a-time/e00677_score.py",
+    "ml-experiments/00677-building-up-the-candidate-demand-network-one-component-at-a-time/e00677_slices.py",
+    "ml-experiments/00702-per-substation-versus-global-training-of-the-modular-demand-network/e00702_train.py",
+    "ml-experiments/00709-era-signal-in-the-candidate-part-1/e00709_cand.py",
+    "ml-experiments/00709-era-signal-in-the-candidate-part-1/e00709_checks.py",
+    "ml-experiments/00709-era-signal-in-the-candidate-part-1/e00709_signal.py",
+    "ml-experiments/00713-msa-axial-attention-demand-network-part-1/e00713_layout.py",
+    "ml-experiments/00716-msa-unmetered-pv-part-1-history-estimate/e00716_writeup_figures.py",
+    "ml-experiments/00717-msa-unmetered-pv-part-2-target-row-forecast/e00717_plots.py",
+    "ml-experiments/00730-msa-d8-sign-detector-with-demand-head-and-masking/e00730_loss_curves.py",
+    "ml-experiments/00730-msa-d8-sign-detector-with-demand-head-and-masking/tests/smoke_real_files.py",
+    "ml-experiments/00732-msa-d8-untangling-network-synthetic-injections/e00732_score.py",
+    "ml-experiments/00732-msa-d8-untangling-network-synthetic-injections/tests/test_e00732_score.py",
+    "ml-experiments/00735-coast-and-school-holiday-signals-in-the-step-5-network-part-1/e00735_model.py",
+    "ml-experiments/00735-school-columns-in-the-date-time-encoder-part-2/e00735b_check_stages.py",
+    "ml-experiments/00750-gsp-lag-network-ten-seeds/e00750_figures.py",
+    "ml-experiments/00752-temperature-history-features-for-primary-demand-in-cold-snaps/e00752_leakage.py",
+    "ml-experiments/00752-temperature-history-features-for-primary-demand-in-cold-snaps/e00752_model.py",
+    "ml-experiments/00752-temperature-history-features-for-primary-demand-in-cold-snaps/e00752_model_check.py",
+    "ml-experiments/00754-primary-demand-seed-spread-training-settings/e00754_train.py",
+    "ml-experiments/00759-primary-level-following-persistent-steps-part-1/e00759_train.py",
+    "ml-experiments/00763-gsp-capacity-awareness-cheat-arms/e00763_model.py",
+    "src/studies/battery_recurrence.py",
+]
+
+[tool.ty.overrides.rules]
+missing-union-attribute = "ignore"
+
+[[tool.ty.overrides]]
+# The same frozen files, which `ty` 1.3.0 reports new errors on, and which cannot take a
+# `# ty: ignore` comment.
+include = [
+    "ml-experiments/00732-msa-d8-untangling-network-synthetic-injections/tests/test_e00732_torch.py",
+]
+
+[tool.ty.overrides.rules]
+missing-union-attribute = "ignore"
+not-callable = "ignore"
+
+[[tool.ty.overrides]]
+# The same frozen files, which `ty` 1.3.0 reports new errors on, and which cannot take a
+# `# ty: ignore` comment.
+include = [
+    "ml-experiments/00721-msa-mva-to-mw-rung-1-hidden-sign-fits-of-the-network/e00721_jobs.py",
+]
+
+[tool.ty.overrides.rules]
+not-callable = "ignore"
+
+[[tool.ty.overrides]]
+# The same frozen files, which `ty` 1.3.0 reports new errors on, and which cannot take a
+# `# ty: ignore` comment.
+include = [
+    "ml-experiments/00729-msa-d8-neural-untangler-synthetic-known-answers/tests/smoke_real_files.py",
+    "ml-experiments/00735-coast-and-school-holiday-signals-in-the-step-5-network-part-1/e00735_phases.py",
+    "ml-experiments/00735-school-columns-in-the-date-time-encoder-part-2/e00735b_phases.py",
+    "ml-experiments/00740-gsp-retrain-after-series-28-sign-repair/e00740_report.py",
+    "ml-experiments/00749-gsp-weather-over-the-served-area/e00749_report.py",
+    "ml-experiments/00751-gsp-ens-only-against-era5-cams-pretraining/e00751_fit.py",
+    "ml-experiments/00752-temperature-history-features-for-primary-demand-in-cold-snaps/e00752_phases.py",
+    "ml-experiments/00760-gsp-extended-folds-arm-r-family/e00760_common.py",
+    "ml-experiments/00760-gsp-extended-folds-arm-r-family/e00760_fit.py",
+    "ml-experiments/00763-gsp-capacity-awareness-cheat-arms/e00763_ext760.py",
+    "ml-experiments/00766-weekly-refit-of-the-final-fine-tune-at-gsps-and-primaries/e00766_common.py",
+    "ml-experiments/00771-gsp-network-pooled-across-many-gsps/e00771_control.py",
+]
+
+[tool.ty.overrides.rules]
+unsupported-operator = "ignore"
 
 [tool.ty.rules]
 # With the `gpu` dependency group installed, `torch` resolves, so `ty` reports every

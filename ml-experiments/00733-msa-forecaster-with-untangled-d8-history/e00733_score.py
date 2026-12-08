@@ -52,7 +52,7 @@ def real_losses(*, frame: pl.DataFrame, truth: np.ndarray) -> pl.DataFrame:
     Returns:
         The frame with the loss columns, unscored rows dropped.
     """
-    import e00713_score as s713  # ty: ignore[import-not-found]
+    import e00713_score as s713  # ty: ignore[unresolved-import]
 
     return s713.add_losses(frame=frame, truth=truth)
 
@@ -70,7 +70,7 @@ def seed_mean(*, frame: pl.DataFrame, seeds: Sequence[int]) -> pl.DataFrame:
     Raises:
         ScoreError: When a seed is missing.
     """
-    import e00713_score as s713  # ty: ignore[import-not-found]
+    import e00713_score as s713  # ty: ignore[unresolved-import]
 
     held = set(frame["seed"].unique().to_list())
     if not set(seeds) <= held:
@@ -349,7 +349,7 @@ def synthetic_contrast(
         Experiment 729's `ContrastReading` (point, interval, Kish numbers, widening). Rows where
         either metric is NaN are left out of both arms.
     """
-    import e00729_score as s729  # ty: ignore[import-not-found]
+    import e00729_score as s729  # ty: ignore[unresolved-import]
 
     diff = np.asarray(first, dtype=np.float64) - np.asarray(second, dtype=np.float64)
     keep = np.isfinite(diff)

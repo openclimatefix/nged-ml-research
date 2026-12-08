@@ -439,7 +439,7 @@ def monthly_reference_tests(*, frame: pl.DataFrame) -> pl.DataFrame:
     for test in reference_tests():
         rows = _test_rows(frame=frame, test=test)
         for (month,), group in rows.group_by("month", maintain_order=True):
-            if month.month not in test.months:  # ty: ignore[missing-attribute]
+            if month.month not in test.months:  # ty: ignore[unresolved-attribute]
                 continue
             n_days = group["day"].n_unique()
             if n_days < MIN_DAYS_PER_MONTH:

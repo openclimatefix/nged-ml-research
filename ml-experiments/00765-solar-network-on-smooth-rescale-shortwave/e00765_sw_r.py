@@ -20,8 +20,8 @@ from datetime import datetime, timedelta
 from typing import Final, Literal
 
 import e00666_common as common
-import e00743_solar_inputs as e743  # ty: ignore[import-not-found]
-import e00744_interp as interp  # ty: ignore[import-not-found]
+import e00743_solar_inputs as e743  # ty: ignore[unresolved-import]
+import e00744_interp as interp  # ty: ignore[unresolved-import]
 import numpy as np
 import polars as pl
 

@@ -81,8 +81,8 @@ def k1_against_baselines(
         B1's Brier score and log loss, the demand output's mean absolute error against the
         reading, and the demand climatology's.
     """
-    f = rows.features  # ty: ignore[missing-attribute]
-    x, r = rows.x, reading  # ty: ignore[missing-attribute]
+    f = rows.features  # ty: ignore[unresolved-attribute]
+    x, r = rows.x, reading  # ty: ignore[unresolved-attribute]
     b1 = np.clip(pi * climatology.prob_below(r=f.r, f=f), 0.0, 1.0)
     clim = signed.demand_climatology(climatology=climatology, features=f)
     return {

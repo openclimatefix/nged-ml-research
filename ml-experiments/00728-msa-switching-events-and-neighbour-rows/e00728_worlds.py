@@ -44,11 +44,11 @@ import hashlib
 from dataclasses import dataclass
 from typing import Final
 
-import e00713_layout as lay  # ty: ignore[import-not-found]
-import e00714_common as common714  # ty: ignore[import-not-found]
-import e00714_generator2 as g2gen  # ty: ignore[import-not-found]
-import e00715_neighbours as nb  # ty: ignore[import-not-found]
-import e00715_worlds as w715  # ty: ignore[import-not-found]
+import e00713_layout as lay  # ty: ignore[unresolved-import]
+import e00714_common as common714  # ty: ignore[unresolved-import]
+import e00714_generator2 as g2gen  # ty: ignore[unresolved-import]
+import e00715_neighbours as nb  # ty: ignore[unresolved-import]
+import e00715_worlds as w715  # ty: ignore[unresolved-import]
 import numpy as np
 import polars as pl
 from scipy.stats import chi2_contingency

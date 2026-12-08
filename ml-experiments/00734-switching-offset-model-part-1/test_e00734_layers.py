@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
-import e00660_generator as gen  # ty: ignore[import-not-found]
+import e00660_generator as gen  # ty: ignore[unresolved-import]
 import numpy as np
 import polars as pl
 import pytest

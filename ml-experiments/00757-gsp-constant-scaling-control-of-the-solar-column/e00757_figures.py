@@ -39,9 +39,9 @@ from pathlib import Path
 from typing import Any, Final, cast
 
 import altair as alt
-import e00753_figures as f753  # ty: ignore[import-not-found]
-import e00753_score as s753  # ty: ignore[import-not-found]
-import e00755_scap_common as s755  # ty: ignore[import-not-found]
+import e00753_figures as f753  # ty: ignore[unresolved-import]
+import e00753_score as s753  # ty: ignore[unresolved-import]
+import e00755_scap_common as s755  # ty: ignore[unresolved-import]
 import e00757_common as mine
 import e00757_score as score
 import polars as pl
@@ -134,8 +134,8 @@ def headline_contrast(*, headline: dict[str, Any]) -> alt.TopLevelMixin:
     y = alt.Y("contrast:N", title=None, sort=order, axis=alt.Axis(labelLimit=0))
     panels = []
     for label in SERIES_LABEL.values():
-        base = alt.Chart(pl.DataFrame([r for r in rows if r["series"] == label]))  # ty: ignore[missing-attribute]
-        interval = base.mark_rule(strokeWidth=3, color=ocf_theme.BRAND_ORANGE, aria=False).encode(  # ty: ignore[missing-attribute]
+        base = alt.Chart(pl.DataFrame([r for r in rows if r["series"] == label]))  # ty: ignore[unresolved-attribute]
+        interval = base.mark_rule(strokeWidth=3, color=ocf_theme.BRAND_ORANGE, aria=False).encode(  # ty: ignore[unresolved-attribute]
             y=y,
             x=alt.X(
                 "lower:Q",
@@ -143,11 +143,11 @@ def headline_contrast(*, headline: dict[str, Any]) -> alt.TopLevelMixin:
             ),
             x2="upper:Q",
         )
-        point = base.mark_point(filled=True, size=80, color="#222222", aria=False).encode(  # ty: ignore[missing-attribute]
+        point = base.mark_point(filled=True, size=80, color="#222222", aria=False).encode(  # ty: ignore[unresolved-attribute]
             y=y, x="point:Q"
         )
         zero = (
-            alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
+            alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
             .mark_rule(color="#666666", aria=False)
             .encode(x="x:Q")
         )
@@ -155,7 +155,7 @@ def headline_contrast(*, headline: dict[str, Any]) -> alt.TopLevelMixin:
             {"x": [headline["size_points"]], "contrast": [CONTRAST_LABEL["CK"]]}
         )
         size = (
-            alt.Chart(size_row)  # ty: ignore[missing-attribute]
+            alt.Chart(size_row)  # ty: ignore[unresolved-attribute]
             .mark_tick(color="#666666", orient="vertical", size=34, thickness=2, aria=False)
             .encode(y=y, x="x:Q")
         )
@@ -167,7 +167,7 @@ def headline_contrast(*, headline: dict[str, Any]) -> alt.TopLevelMixin:
     return (
         alt.vconcat(*panels, spacing=25)
         .resolve_scale(x="shared")
-        .properties(  # ty: ignore[missing-attribute]
+        .properties(
             title=alt.Title(
                 "CRPS of arm K's 10-seed average minus the comparison's",
                 subtitle=[
@@ -189,8 +189,8 @@ def seed_pairs(*, headline: dict[str, Any]) -> alt.TopLevelMixin:
             continue
         for seed, value in enumerate(body["seed_pairs"]):
             rows.append({"contrast": label, "seed": seed, "difference": value})
-    base = alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
-    dots = base.mark_point(filled=True, size=60, aria=False).encode(  # ty: ignore[missing-attribute]
+    base = alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=60, aria=False).encode(  # ty: ignore[unresolved-attribute]
         x=alt.X("seed:O", title="Seed", axis=alt.Axis(labelAngle=0)),
         y=alt.Y("difference:Q", title="CRPS difference, same seed (points)"),
         color=alt.Color(
@@ -203,7 +203,7 @@ def seed_pairs(*, headline: dict[str, Any]) -> alt.TopLevelMixin:
         ),
     )
     zero = (
-        alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(color="#666666", aria=False).encode(y="y:Q")  # ty: ignore[missing-attribute]
+        alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(color="#666666", aria=False).encode(y="y:Q")  # ty: ignore[unresolved-attribute]
     )
     return alt.layer(dots, zero).properties(
         width=PLOT_WIDTH,
@@ -244,7 +244,7 @@ def contrast_by_group(
 ) -> alt.TopLevelMixin:
     """Return the three CRPS contrasts by a grouping column, per series."""
     chart = (
-        alt.Chart(pl.DataFrame(contrast_rows(rows=rows, group=group)))  # ty: ignore[missing-attribute]
+        alt.Chart(pl.DataFrame(contrast_rows(rows=rows, group=group)))  # ty: ignore[unresolved-attribute]
         .mark_line(point=True, aria=False)
         .encode(
             x=alt.X(f"{group}:N", sort=order, title=x_title, axis=alt.Axis(labelAngle=0)),
@@ -289,7 +289,7 @@ def daytime_error() -> alt.TopLevelMixin:
     ]
     panels = [f"{SERIES_LABEL[series]}, {hours}" for series in (28, 27) for hours, _ in hour_sets]
     chart = (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
         .mark_bar(aria=False)
         .encode(
             y=alt.Y(
@@ -336,7 +336,7 @@ def constants_chart() -> alt.TopLevelMixin:
                 }
             )
     chart = (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
         .mark_point(filled=True, size=55, aria=False)
         .encode(
             x=alt.X("fold:N", title="Fold (origin month)", axis=alt.Axis(labelAngle=-60)),
@@ -426,17 +426,17 @@ def example_panel(
     )
     x = alt.X("valid_time:T", title=None, axis=axis)
     band90 = (
-        alt.Chart(bands)  # ty: ignore[missing-attribute]
+        alt.Chart(bands)  # ty: ignore[unresolved-attribute]
         .mark_area(color=ocf_theme.BRAND_ORANGE, opacity=0.12, aria=False)
         .encode(x=x, y=alt.Y("q05:Q", title="MW"), y2="q95:Q")
     )
     band60 = (
-        alt.Chart(bands)  # ty: ignore[missing-attribute]
+        alt.Chart(bands)  # ty: ignore[unresolved-attribute]
         .mark_area(color=ocf_theme.BRAND_ORANGE, opacity=0.2, aria=False)
         .encode(x=x, y="q20:Q", y2="q80:Q")
     )
     lines = (
-        alt.Chart(pl.concat(medians))  # ty: ignore[missing-attribute]
+        alt.Chart(pl.concat(medians))  # ty: ignore[unresolved-attribute]
         .mark_line(strokeWidth=1.4, aria=False)
         .encode(
             x=x,
@@ -452,7 +452,7 @@ def example_panel(
         )
     )
     obs = (
-        alt.Chart(readings)  # ty: ignore[missing-attribute]
+        alt.Chart(readings)  # ty: ignore[unresolved-attribute]
         .mark_line(color="#111111", strokeWidth=1.6, aria=False)
         .encode(x=x, y="power:Q")
     )
@@ -501,7 +501,7 @@ def loss_histories(*, fold: str) -> alt.TopLevelMixin:
             for kind, key in (("Training", "train"), ("Validation", "val")):
                 rows.append({"seed": seed, "epoch": e["epoch"], "kind": kind, "loss": e[key]})
     return (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
         .mark_line(strokeWidth=1, opacity=0.7, aria=False)
         .encode(
             x=alt.X("epoch:Q", title="Epoch", axis=alt.Axis(tickMinStep=1, format="d")),

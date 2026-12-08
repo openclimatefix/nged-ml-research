@@ -4,7 +4,7 @@
 from collections.abc import Sequence
 from types import SimpleNamespace
 
-import e00722_core as core722  # ty: ignore[import-not-found]
+import e00722_core as core722  # ty: ignore[unresolved-import]
 import e00723_core as core
 import e00723_score as score
 import e00723_world as world

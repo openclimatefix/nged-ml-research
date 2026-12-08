@@ -39,7 +39,7 @@ import altair as alt
 import e00715_neighbours as nb
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 from plotting import ocf_theme as theme
 
 WIDTH: Final = 640
@@ -112,7 +112,7 @@ def map_frame(*, maps: dict[str, np.ndarray]) -> pl.DataFrame:
 def attention_chart(*, maps: dict[str, np.ndarray], title: str) -> alt.Chart:
     data = map_frame(maps=maps)
     return (
-        alt.Chart(data, width=260, height=260)  # ty: ignore[missing-attribute]
+        alt.Chart(data, width=260, height=260)  # ty: ignore[unresolved-attribute]
         .mark_rect()
         .encode(
             x=alt.X("slot:N", sort=list(SLOTS), title="Neighbour slot"),
@@ -140,7 +140,7 @@ def null_share_chart(*, table: pl.DataFrame) -> alt.Chart:
     """A bar of the null key's share of across-substation weight by Primary, with a panel per arm."""
     dom = sorted(table["arm"].unique().to_list())
     return (
-        alt.Chart(table, width=300, height=220)  # ty: ignore[missing-attribute]
+        alt.Chart(table, width=300, height=220)  # ty: ignore[unresolved-attribute]
         .mark_bar()
         .encode(
             x=alt.X("label:N", sort=list(nb.LABELS), title="Primary"),
@@ -185,17 +185,17 @@ def contrast_chart(
     y = alt.Y(f"{by}:N", sort=order, title=title)
     base = alt.Chart(table, width=WIDTH, height=max(160, 24 * len(order)))
     layered = alt.layer(
-        base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
+        base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
             y=y,
             x=alt.X("lo:Q", title="CRPS difference (points of capacity; negative favours F4)"),
             x2="hi:Q",
             color=colour,
             yOffset="contrast:N",
-        ),  # ty: ignore[missing-attribute]
-        base.mark_point(filled=True, size=45).encode(  # ty: ignore[missing-attribute]
+        ),  # ty: ignore[unresolved-attribute]
+        base.mark_point(filled=True, size=45).encode(  # ty: ignore[unresolved-attribute]
             y=y, x="mean:Q", color=colour, yOffset="contrast:N"
-        ),  # ty: ignore[missing-attribute]
-        alt.Chart(pl.DataFrame({"z": [0.0]})).mark_rule(color=theme.GREY_1).encode(x="z:Q"),  # ty: ignore[missing-attribute]
+        ),  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"z": [0.0]})).mark_rule(color=theme.GREY_1).encode(x="z:Q"),  # ty: ignore[unresolved-attribute]
     ).properties(
         title=alt.TitleParams(
             [
@@ -208,16 +208,16 @@ def contrast_chart(
         )
     )
     if neighbours is None:
-        return layered  # ty: ignore[invalid-explicit-return]
+        return layered  # ty: ignore[invalid-return-type]
     count = (
-        alt.Chart(neighbours, width=80, height=max(160, 24 * len(order)))  # ty: ignore[missing-attribute]
+        alt.Chart(neighbours, width=80, height=max(160, 24 * len(order)))  # ty: ignore[unresolved-attribute]
         .mark_bar(color=theme.GREY_2)
         .encode(
             y=alt.Y("label:N", sort=order, title=None, axis=None),
             x=alt.X("n_neighbours:Q", title="Neighbours"),
         )
-    )  # ty: ignore[missing-attribute]
-    return alt.hconcat(layered, count)  # ty: ignore[invalid-explicit-return]
+    )  # ty: ignore[unresolved-attribute]
+    return alt.hconcat(layered, count)  # ty: ignore[invalid-return-type]
 
 
 def event_chart(
@@ -227,13 +227,13 @@ def event_chart(
     neighbours' power on the host's scale."""
     x = alt.X("day:Q", title="Days from the start of the event")
     shade = (
-        alt.Chart(pl.DataFrame({"a": [start_day], "b": [end_day]}))  # ty: ignore[missing-attribute]
+        alt.Chart(pl.DataFrame({"a": [start_day], "b": [end_day]}))  # ty: ignore[unresolved-attribute]
         .mark_rect(color=theme.GREY_1, opacity=0.2)
         .encode(x="a:Q", x2="b:Q")
-    )  # ty: ignore[missing-attribute]
+    )  # ty: ignore[unresolved-attribute]
     dom = [a for a in ("C", "M*", "F4", "F4-R") if a in series["arm"].unique().to_list()]
     lines = (
-        alt.Chart(series.filter(pl.col("arm") != "actual"), width=WIDTH, height=190)  # ty: ignore[missing-attribute]
+        alt.Chart(series.filter(pl.col("arm") != "actual"), width=WIDTH, height=190)  # ty: ignore[unresolved-attribute]
         .mark_line(strokeWidth=1.5, clip=True)
         .encode(
             x=x,
@@ -246,10 +246,10 @@ def event_chart(
         )
     )
     actual = (
-        alt.Chart(series.filter(pl.col("arm") == "actual"), width=WIDTH, height=190)  # ty: ignore[missing-attribute]
+        alt.Chart(series.filter(pl.col("arm") == "actual"), width=WIDTH, height=190)  # ty: ignore[unresolved-attribute]
         .mark_line(color="#222222", strokeDash=[4, 3], clip=True)
         .encode(x=x, y="value:Q")
-    )  # ty: ignore[missing-attribute]
+    )  # ty: ignore[unresolved-attribute]
     top = alt.layer(shade, lines, actual).properties(
         title=alt.TitleParams(
             [
@@ -262,7 +262,7 @@ def event_chart(
         )
     )
     bottom = (
-        alt.Chart(neighbours, width=WIDTH, height=110)  # ty: ignore[missing-attribute]
+        alt.Chart(neighbours, width=WIDTH, height=110)  # ty: ignore[unresolved-attribute]
         .mark_line(strokeWidth=1.2, clip=True)
         .encode(
             x=x,
@@ -281,7 +281,7 @@ def follow_chart(*, table: pl.DataFrame, ceiling: pl.DataFrame) -> alt.Chart:
     pts = (
         alt.Chart(table, width=420, height=360)
         .mark_point(filled=True, size=90)
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=alt.X(
                 "temporary:Q",
                 title="Follow share after temporary moves",
@@ -300,16 +300,16 @@ def follow_chart(*, table: pl.DataFrame, ceiling: pl.DataFrame) -> alt.Chart:
         )
     )
     ideal = (
-        alt.Chart(pl.DataFrame({"temporary": [0.0], "permanent": [1.0], "arm": ["ideal"]}))  # ty: ignore[missing-attribute]
+        alt.Chart(pl.DataFrame({"temporary": [0.0], "permanent": [1.0], "arm": ["ideal"]}))  # ty: ignore[unresolved-attribute]
         .mark_point(shape="diamond", size=140, color="#222222", filled=False)
         .encode(x="temporary:Q", y="permanent:Q")
-    )  # ty: ignore[missing-attribute]
+    )  # ty: ignore[unresolved-attribute]
     ref = (
-        alt.Chart(ceiling)  # ty: ignore[missing-attribute]
+        alt.Chart(ceiling)  # ty: ignore[unresolved-attribute]
         .mark_point(shape="cross", size=80, color=theme.GREY_2)
         .encode(x="temporary:Q", y="permanent:Q", tooltip="classifier:N")
-    )  # ty: ignore[missing-attribute]
-    return alt.layer(pts, ideal, ref).properties(  # ty: ignore[invalid-explicit-return]
+    )  # ty: ignore[unresolved-attribute]
+    return alt.layer(pts, ideal, ref).properties(  # ty: ignore[invalid-return-type]
         title=alt.TitleParams(
             [
                 "Follow share: permanent changes against temporary moves",
@@ -402,7 +402,7 @@ def cmd_demo(*, out_dir: Path) -> None:
 
 def cmd_attention(*, month: str, seed: int, out_dir: Path) -> None:
     """Attention maps of F4 beside F4-R on the real fold's origins, per Primary, from the stored stage 3 states."""
-    import e00713_inputs as inp  # ty: ignore[import-not-found]
+    import e00713_inputs as inp  # ty: ignore[unresolved-import]
     import e00715_arms as arms
     import e00715_predict as pr
     import e00715_train as tr
@@ -472,7 +472,7 @@ def cmd_attention(*, month: str, seed: int, out_dir: Path) -> None:
 
 def cmd_contrasts(*, out_dir: Path) -> None:
     """N1 and N2 by Primary and by fold, from the stored forecasts, with a month-block 95% interval."""
-    import e00713_score as sc  # ty: ignore[import-not-found]
+    import e00713_score as sc  # ty: ignore[unresolved-import]
     import e00715_score as s715
 
     groups = s715.group_ids()
@@ -547,8 +547,8 @@ def cmd_events(*, out_dir: Path, tag: str) -> None:
     and the neighbours' power, in days from the event's start."""
     from datetime import UTC, datetime, timedelta
 
-    import e00713_figures as f713  # ty: ignore[import-not-found]
-    import e00713_score as sc  # ty: ignore[import-not-found]
+    import e00713_figures as f713  # ty: ignore[unresolved-import]
+    import e00713_score as sc  # ty: ignore[unresolved-import]
     import e00715_arms as arms
     import e00715_score as s715
 
@@ -562,7 +562,7 @@ def cmd_events(*, out_dir: Path, tag: str) -> None:
         f"only {len(picked)} events with a run of origin days: the figure needs at least {MIN_EVENTS}"
     )
     table = nb.load_table()
-    import e00422_prep as prep422  # ty: ignore[import-not-found]
+    import e00422_prep as prep422  # ty: ignore[unresolved-import]
 
     start_date = datetime.fromtimestamp(prep422.GRID_START_US / 1e6, tz=UTC).date()
     for k, run in enumerate(picked):

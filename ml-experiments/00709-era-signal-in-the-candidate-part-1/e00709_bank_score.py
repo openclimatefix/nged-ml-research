@@ -25,8 +25,8 @@ import argparse
 from pathlib import Path
 from typing import Final
 
-import e00578_common as k578  # ty: ignore[import-not-found]
-import e00709_features as features  # ty: ignore[import-not-found]
+import e00578_common as k578  # ty: ignore[unresolved-import]
+import e00709_features as features  # ty: ignore[unresolved-import]
 import numpy as np
 import polars as pl
 from studies.eval_protocol.metrics import quantile_score

@@ -28,18 +28,18 @@ import time
 from dataclasses import dataclass, field
 from typing import Final
 
-import e00713_batch as bt  # ty: ignore[import-not-found]
-import e00713_layout as lay  # ty: ignore[import-not-found]
-import e00713_model as mdl  # ty: ignore[import-not-found]
-import e00713_train as tr  # ty: ignore[import-not-found]
+import e00713_batch as bt  # ty: ignore[unresolved-import]
+import e00713_layout as lay  # ty: ignore[unresolved-import]
+import e00713_model as mdl  # ty: ignore[unresolved-import]
+import e00713_train as tr  # ty: ignore[unresolved-import]
 import e00715_arms as arms
 import e00715_batch as fb
 import e00715_model as f4
 import e00715_neighbours as nb
 import e00715_worlds as wd
 import numpy as np
-import torch  # ty: ignore[import-not-found]
-from e00558_lags import block_dropout_masks  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
+from e00558_lags import block_dropout_masks  # ty: ignore[unresolved-import]
 
 NEW_LR: Final = 5e-4
 """The learning rate of the 36,888 new parameters in stages 2 and 3."""
@@ -100,7 +100,7 @@ def shifted_history(*, world: tr.World, samples: tr.SampleSet) -> torch.Tensor:
     A copy of `e00713_train.synthetic_source` (lines 543 to 558 at commit 3ac110652) that returns the
     array and not a source, so that the caller names the neighbour array separately.
     """
-    import e00581_bank as bank  # ty: ignore[import-not-found]
+    import e00581_bank as bank  # ty: ignore[unresolved-import]
 
     first = int(samples.c_idx.min()) - tr.SYNTHETIC_FIRST_MARGIN
     last = int(samples.c_idx.max()) + 672

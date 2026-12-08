@@ -25,12 +25,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final
 
-import e00574_model as mod  # ty: ignore[import-not-found]
+import e00574_model as mod  # ty: ignore[unresolved-import]
 import e00752_features as f
 import e00752_model as model_mod
 import e00752_rows as rows_mod
 import numpy as np
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 
 GATE_ROWS: Final = 2048
 """Rows in the gate's training batch and validation batch."""

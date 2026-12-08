@@ -45,7 +45,7 @@ import e00666_solar_fit as old
 import e00742_common as paths
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 from studies.pv_dataset import pv_sites
 
 

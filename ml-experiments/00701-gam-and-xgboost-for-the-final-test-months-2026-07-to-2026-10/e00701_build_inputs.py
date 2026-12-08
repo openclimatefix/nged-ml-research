@@ -36,12 +36,12 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Final
 
-import e00033_build_ens_after_training as b33  # ty: ignore[import-not-found]
-import e00033_common as c33  # ty: ignore[import-not-found]
-import e00048_build_frames as b48  # ty: ignore[import-not-found]
-import e00048_common as c48  # ty: ignore[import-not-found]
-import e00087_common as common  # ty: ignore[import-not-found]
-import e00087_offset as offsets  # ty: ignore[import-not-found]
+import e00033_build_ens_after_training as b33  # ty: ignore[unresolved-import]
+import e00033_common as c33  # ty: ignore[unresolved-import]
+import e00048_build_frames as b48  # ty: ignore[unresolved-import]
+import e00048_common as c48  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[unresolved-import]
+import e00087_offset as offsets  # ty: ignore[unresolved-import]
 import e00701_common as mine  # first: patches experiment 87's modules
 import numpy as np
 import polars as pl

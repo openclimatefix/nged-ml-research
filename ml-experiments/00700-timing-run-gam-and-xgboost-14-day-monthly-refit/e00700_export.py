@@ -32,7 +32,7 @@ import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00377_adapter as adapter  # ty: ignore[unresolved-import]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

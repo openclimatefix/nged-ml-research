@@ -28,8 +28,8 @@ from datetime import UTC, datetime, timedelta
 
 import e00701_gam_extend377  # noqa: F401  (dates must be extended before e00377_ens_inputs imports e00377_ens)
 import e00701_gam_extend as ext
-import e00377_common as common  # ty: ignore[import-not-found]
-import e00377_ens_inputs as ens_inputs  # ty: ignore[import-not-found]
+import e00377_common as common  # ty: ignore[unresolved-import]
+import e00377_ens_inputs as ens_inputs  # ty: ignore[unresolved-import]
 import numpy as np
 import polars as pl
 

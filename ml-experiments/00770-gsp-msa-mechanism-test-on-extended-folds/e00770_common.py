@@ -53,7 +53,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final, Literal
 
-import e00740_common as k740  # ty: ignore[import-not-found]
+import e00740_common as k740  # ty: ignore[unresolved-import]
 from e00770_recipe import (
     DEFAULT_FIRST_AGE as DEFAULT_FIRST_AGE,
 )

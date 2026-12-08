@@ -61,7 +61,7 @@ from pathlib import Path
 from typing import Final, Literal
 
 import altair as alt
-import e00748_common as c48  # ty: ignore[import-not-found]
+import e00748_common as c48  # ty: ignore[unresolved-import]
 import numpy as np
 import polars as pl
 from plotting import ocf_theme as t
@@ -615,12 +615,12 @@ def figure(*, errors: pl.DataFrame, table: pl.DataFrame, series: int) -> alt.Top
     dots = (
         alt.Chart(binned)
         .mark_circle(size=60, opacity=0.9)
-        .encode(x=x, y=y, color=colour, tooltip=["anomaly_mw:Q", "error_mw:Q", "rows:Q"])  # ty: ignore[missing-attribute]
+        .encode(x=x, y=y, color=colour, tooltip=["anomaly_mw:Q", "error_mw:Q", "rows:Q"])  # ty: ignore[unresolved-attribute]
     )
     fit_lines = (
         alt.Chart(pl.concat([lines, reference]))
         .mark_line(strokeWidth=2)
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=x,
             y=y,
             color=colour,
@@ -631,7 +631,7 @@ def figure(*, errors: pl.DataFrame, table: pl.DataFrame, series: int) -> alt.Top
             ),
         )
     )
-    zero = alt.Chart(pl.DataFrame({"error_mw": [0.0]})).mark_rule(color=t.GRID).encode(y=y)  # ty: ignore[missing-attribute]
+    zero = alt.Chart(pl.DataFrame({"error_mw": [0.0]})).mark_rule(color=t.GRID).encode(y=y)  # ty: ignore[unresolved-attribute]
     subtitle = wrap(
         text=(
             f"Interim, ex-post PV_Live. Experiment 740's arm R, both seeds, valid times 09:00 to "

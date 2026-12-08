@@ -16,7 +16,7 @@ import os
 from pathlib import Path
 from typing import Final
 
-import e00742_common as e742  # ty: ignore[import-not-found]
+import e00742_common as e742  # ty: ignore[unresolved-import]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 SEEDS: Final[tuple[int, ...]] = tuple(range(10))

@@ -236,7 +236,7 @@ def forecast_panel(
     bands = [
         alt.Chart(forecast.filter(pl.col("arm") == name))
         .mark_area(opacity=0.35, color=BAND_COLOURS[name], clip=True, aria=False)
-        .encode(x=x, y=alt.Y("q05:Q", scale=alt.Scale(domain=[0, 1], clamp=True)), y2="q95:Q")  # ty: ignore[missing-attribute]
+        .encode(x=x, y=alt.Y("q05:Q", scale=alt.Scale(domain=[0, 1], clamp=True)), y2="q95:Q")  # ty: ignore[unresolved-attribute]
         for name in ("reference", arm)
     ]
     edges = [
@@ -244,7 +244,7 @@ def forecast_panel(
         .mark_line(
             clip=True, aria=False, strokeWidth=1.0, strokeDash=[3, 2], color=ARM_COLOURS[arm]
         )
-        .encode(x=x, y=alt.Y(f"{q}:Q", scale=alt.Scale(domain=[0, 1], clamp=True)))  # ty: ignore[missing-attribute]
+        .encode(x=x, y=alt.Y(f"{q}:Q", scale=alt.Scale(domain=[0, 1], clamp=True)))  # ty: ignore[unresolved-attribute]
         for q in ("q05", "q95")
     ]
     lines = pl.concat(
@@ -256,7 +256,7 @@ def forecast_panel(
     line = (
         alt.Chart(lines)
         .mark_line(clip=True, aria=False, strokeWidth=1.8)
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=x,
             y=y,
             color=alt.Color("arm:N", scale=colours, legend=alt.Legend(title=None, orient="top")),
@@ -266,7 +266,7 @@ def forecast_panel(
     rules = (
         alt.Chart(pl.DataFrame({"hour": [float(h) for h in EDGE_HOURS]}))
         .mark_rule(color=ocf.BLACK_1, opacity=0.5, strokeDash=list(charts.DASH), aria=False)
-        .encode(x="hour:Q")  # ty: ignore[missing-attribute]
+        .encode(x="hour:Q")  # ty: ignore[unresolved-attribute]
     )
     return alt.layer(*bands, *edges, line, rules).properties(
         width=charts.CONTENT_WIDTH_PX - 90, height=PANEL_HEIGHT_PX, title=title
@@ -384,17 +384,17 @@ def ghi_panel(*, spread: pl.DataFrame, upsampled: pl.DataFrame, title: str) -> c
             )
         )
         .mark_line(opacity=0.35, strokeWidth=0.8, clip=True, aria=False)
-        .encode(x=x, y=y, color=color, detail=alt.Detail(["arm:N", "member:N"]))  # ty: ignore[missing-attribute]
+        .encode(x=x, y=y, color=color, detail=alt.Detail(["arm:N", "member:N"]))  # ty: ignore[unresolved-attribute]
     )
     mean = (
         alt.Chart(frame.group_by("arm", "hour").agg(ghi=pl.col("ghi").mean()))
         .mark_line(strokeWidth=2.2, clip=True, aria=False)
-        .encode(x=x, y=y, color=color, detail="arm:N")  # ty: ignore[missing-attribute]
+        .encode(x=x, y=y, color=color, detail="arm:N")  # ty: ignore[unresolved-attribute]
     )
     rules = (
         alt.Chart(pl.DataFrame({"hour": [float(h) for h in EDGE_HOURS]}))
         .mark_rule(color=ocf.BLACK_1, opacity=0.5, strokeDash=list(charts.DASH), aria=False)
-        .encode(x="hour:Q")  # ty: ignore[missing-attribute]
+        .encode(x="hour:Q")  # ty: ignore[unresolved-attribute]
     )
     return alt.layer(members, mean, rules).properties(
         width=charts.CONTENT_WIDTH_PX - 90, height=PANEL_HEIGHT_PX, title=title
@@ -432,12 +432,12 @@ def profile_chart() -> charts.Panel:
     line = (
         alt.Chart(long)
         .mark_line(point=True, aria=False, strokeWidth=1.8)
-        .encode(x=x, y=y, color=color, detail="arm:N")  # ty: ignore[missing-attribute]
+        .encode(x=x, y=y, color=color, detail="arm:N")  # ty: ignore[unresolved-attribute]
     )
     rules = (
         alt.Chart(pl.DataFrame({"hour": [float(h) for h in EDGE_HOURS]}))
         .mark_rule(color=ocf.BLACK_1, opacity=0.5, strokeDash=list(charts.DASH), aria=False)
-        .encode(x="hour:Q")  # ty: ignore[missing-attribute]
+        .encode(x="hour:Q")  # ty: ignore[unresolved-attribute]
     )
     return alt.layer(line, rules).properties(width=charts.CONTENT_WIDTH_PX - 90, height=220)
 

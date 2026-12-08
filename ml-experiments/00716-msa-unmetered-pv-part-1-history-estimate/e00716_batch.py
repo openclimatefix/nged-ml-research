@@ -11,11 +11,11 @@ and the global torch stream equal arm `Z`'s.
 
 from dataclasses import dataclass
 
-import e00713_batch as bt  # ty: ignore[import-not-found]
-import e00713_layout as lay  # ty: ignore[import-not-found]
+import e00713_batch as bt  # ty: ignore[unresolved-import]
+import e00713_layout as lay  # ty: ignore[unresolved-import]
 import e00716_model as pvm
 import numpy as np
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 
 MASK_DROPOUT_SHARE: float = 0.10
 """The share of training samples that get each of the two PV masks."""
@@ -109,7 +109,7 @@ class PvSource:
             assert tables.first_day == source.ens.first_day, (
                 tables.first_day,
                 source.ens.first_day,
-            )  # ty: ignore[missing-attribute]
+            )  # ty: ignore[unresolved-attribute]
         self.source, self.tables, self.world = source, tables, world
         self.device = source.device
 

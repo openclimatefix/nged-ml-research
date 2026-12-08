@@ -32,7 +32,7 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 
-import e00713_layout as lay  # ty: ignore[import-not-found]
+import e00713_layout as lay  # ty: ignore[unresolved-import]
 import e00716_arms as arms
 import e00716_pv as pv
 import e00716_worlds as wd
@@ -250,7 +250,7 @@ def check_finite_weather(*, cutoff_idx: int) -> str:
 
     The check runs on the stored dense table and the B1 tables of experiment 713.
     """
-    import e00632_data as d632  # ty: ignore[import-not-found]
+    import e00632_data as d632  # ty: ignore[unresolved-import]
 
     cache = ML_EXPERIMENTS_DATA_DIR / NAME_713_CACHE / "cache"
     raw = np.load(cache / "dense_raw.npy", mmap_mode="r")

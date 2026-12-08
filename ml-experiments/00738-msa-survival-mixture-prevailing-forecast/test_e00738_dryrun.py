@@ -28,9 +28,9 @@ for _d in HERE.parent.glob("*"):
         sys.path.append(str(_d))
 
 torch = pytest.importorskip("torch", reason="the dry run needs torch (workstation only)")
-import e00713_batch as bt  # ty: ignore[import-not-found]
-import e00713_model as mdl  # ty: ignore[import-not-found]
-import e00713_train as tr  # ty: ignore[import-not-found]
+import e00713_batch as bt  # ty: ignore[unresolved-import]
+import e00713_model as mdl  # ty: ignore[unresolved-import]
+import e00713_train as tr  # ty: ignore[unresolved-import]
 import e00738_common as common
 import e00738_fit as fit
 import e00738_panel as panel
@@ -49,7 +49,7 @@ class FakeData:
     """The fields of experiment 713's `FoldData` that the fit, predict, and score code read."""
 
     def __init__(self) -> None:  # noqa: D107
-        import e00650_common as c650  # ty: ignore[import-not-found]
+        import e00650_common as c650  # ty: ignore[unresolved-import]
 
         rng = np.random.default_rng(0)
         self.month = MONTH
@@ -263,15 +263,15 @@ def test_the_level_head_starts_from_different_weights_for_different_seeds(dry: F
 
 
 def _level_readings(net: object, inp: object) -> dict[str, torch.Tensor]:
-    h0, base, spread, _ = net.base_forward(inp)  # ty: ignore[missing-attribute]
-    out = net.level_forward(inp)  # ty: ignore[missing-attribute]
+    h0, base, spread, _ = net.base_forward(inp)  # ty: ignore[unresolved-attribute]
+    out = net.level_forward(inp)  # ty: ignore[unresolved-attribute]
     return {
-        "features": net.features_of(  # ty: ignore[missing-attribute]
+        "features": net.features_of(  # ty: ignore[unresolved-attribute]
             inp=inp,
             h0=h0,
             base=base,
             spread=spread,
-            soft=net.soft_of(inp=inp),  # ty: ignore[missing-attribute]
+            soft=net.soft_of(inp=inp),  # ty: ignore[unresolved-attribute]
         ),
         "age": out.age,
         "depth": out.depth,

@@ -65,7 +65,7 @@ def scored_span(*, fold: str, n_grid: int, last_month: str | None = None) -> tup
     value at NaN, to the first half-hour after `last_month` (the fold's own month by default), and it
     never passes the grid length.
     """
-    from e00422_prep import GRID_START_US, STEP_US  # ty: ignore[import-not-found]
+    from e00422_prep import GRID_START_US, STEP_US  # ty: ignore[unresolved-import]
 
     def index(month: str, *, after: bool) -> int:
         year, mon = (int(part) for part in month.split("-"))

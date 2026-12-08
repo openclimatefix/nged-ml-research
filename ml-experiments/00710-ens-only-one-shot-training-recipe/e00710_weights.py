@@ -18,7 +18,7 @@ import math
 from typing import Final
 
 import numpy as np
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 
 US_PER_DAY: Final[int] = 86_400 * 1_000_000
 HALF_HOUR_US: Final[int] = 1_800_000_000

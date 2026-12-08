@@ -31,8 +31,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final
 
-import e00740_common as k740  # ty: ignore[import-not-found]
-import e00751_score as s751  # ty: ignore[import-not-found]
+import e00740_common as k740  # ty: ignore[unresolved-import]
+import e00751_score as s751  # ty: ignore[unresolved-import]
 import e00771_common as k
 import e00771_control as mine
 import numpy as np
@@ -88,10 +88,10 @@ def build_truth(*, target: Path) -> tuple[pl.DataFrame, dict[int, float]]:
     Returns the truth (`time_series_id`, `valid_time`, `observed` as a share of capacity) and each
     series' capacity in MW.
     """
-    import e00087_fit_demand as fd  # ty: ignore[import-not-found]
-    import e00410_stale_predict as stale  # ty: ignore[import-not-found]
-    import e00422_prep as prep422  # ty: ignore[import-not-found]
-    import e00633_common as k633  # ty: ignore[import-not-found]
+    import e00087_fit_demand as fd  # ty: ignore[unresolved-import]
+    import e00410_stale_predict as stale  # ty: ignore[unresolved-import]
+    import e00422_prep as prep422  # ty: ignore[unresolved-import]
+    import e00633_common as k633  # ty: ignore[unresolved-import]
     import e00771_sites as sites
 
     os.environ["E00669_HIDE"] = "0"

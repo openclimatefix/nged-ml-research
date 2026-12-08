@@ -53,7 +53,7 @@ import sys
 from pathlib import Path
 from typing import Any, Final
 
-import e00740_common as k740  # ty: ignore[import-not-found]
+import e00740_common as k740  # ty: ignore[unresolved-import]
 import e00763_common as common
 import e00763_score as score
 

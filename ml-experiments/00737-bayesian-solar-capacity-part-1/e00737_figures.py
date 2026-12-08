@@ -109,7 +109,7 @@ def forward_figures() -> None:
     _save(
         chart=alt.Chart(alt.Data(values=rows))
         .mark_line()
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=alt.X(
                 "hour:Q",
                 title="Hour of the day (UTC), daylight only",
@@ -138,7 +138,7 @@ def forward_figures() -> None:
     _save(
         chart=alt.Chart(alt.Data(values=rows))
         .mark_line()
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=alt.X(
                 "hour:Q",
                 title="Hour of the day (UTC), daylight only",
@@ -167,7 +167,7 @@ def forward_figures() -> None:
     _save(
         chart=alt.Chart(alt.Data(values=rows))
         .mark_line()
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=alt.X(
                 "hour:Q",
                 title="Hour of the day (UTC), daylight only",
@@ -200,7 +200,7 @@ def fleet_figures(*, growth_sd: float) -> None:
     _save(
         chart=alt.Chart(alt.Data(values=rows))
         .mark_line()
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=alt.X("quarter:Q", title="Quarter (1 to 18)"),
             y=alt.Y("mw:Q", title="Injected AC capacity (MW)"),
             color=alt.Color("path:N", legend=alt.Legend(columns=3, orient="top")),
@@ -244,7 +244,7 @@ def fleet_figures(*, growth_sd: float) -> None:
     _save(
         chart=alt.Chart(alt.Data(values=rows))
         .mark_line(clip=True)
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=alt.X("day:Q", title="Day of the week (1 to 7)", scale=alt.Scale(domain=[1, 8])),
             y=alt.Y("mw:Q", title="Output of a 5 MW fleet (MW)"),
             color=alt.Color(
@@ -267,7 +267,7 @@ def fleet_figures(*, growth_sd: float) -> None:
     _save(
         chart=alt.Chart(alt.Data(values=rows))
         .mark_line(opacity=0.5, color=DATA_BLUE)
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=alt.X("quarter:Q", title="Quarter (1 to 18)"),
             y=alt.Y("mw:Q", title="Capacity (MW)"),
             detail="draw:N",
@@ -322,16 +322,16 @@ def posterior_world(
 def _posterior_chart(*, frame: pl.DataFrame, title: str) -> alt.TopLevelMixin:
     base = alt.Chart(alt.Data(values=frame.to_dicts()))
     colours = alt.Scale(domain=["A", "F", "Qt"], range=[BRAND_ORANGE, DATA_BLUE, DATA_GREEN])
-    band = base.mark_area(opacity=0.2).encode(  # ty: ignore[missing-attribute]
+    band = base.mark_area(opacity=0.2).encode(  # ty: ignore[unresolved-attribute]
         x=alt.X("quarter:Q", title="Quarter (1 to 18)"),
         y=alt.Y("lo:Q", title="Fitted capacity increment (MW)"),
         y2="hi:Q",
         color=alt.Color("arm:N", scale=colours),
     )
-    line = base.mark_line().encode(  # ty: ignore[missing-attribute]
+    line = base.mark_line().encode(  # ty: ignore[unresolved-attribute]
         x="quarter:Q", y="fit:Q", color=alt.Color("arm:N", scale=colours)
     )
-    truth = base.mark_line(color="black", strokeDash=[4, 3]).encode(  # ty: ignore[missing-attribute]
+    truth = base.mark_line(color="black", strokeDash=[4, 3]).encode(  # ty: ignore[unresolved-attribute]
         x="quarter:Q", y="truth:Q"
     )
     return (band + line + truth).properties(width=WIDTH, height=HEIGHT, title=title)
@@ -393,12 +393,12 @@ def real_figure() -> None:
         if np.isfinite(paths[:, q]).any()
     ]
     base = alt.Chart(alt.Data(values=rows))
-    band = base.mark_area(opacity=0.2, color=BRAND_ORANGE).encode(  # ty: ignore[missing-attribute]
+    band = base.mark_area(opacity=0.2, color=BRAND_ORANGE).encode(  # ty: ignore[unresolved-attribute]
         x=alt.X("quarter:Q", title="Quarter (1 to 18)"),
         y=alt.Y("lo:Q", title="Capacity as a multiple of the Primary's own mean"),
         y2="hi:Q",
     )
-    line = base.mark_line(color=BRAND_ORANGE).encode(x="quarter:Q", y="median:Q")  # ty: ignore[missing-attribute]
+    line = base.mark_line(color=BRAND_ORANGE).encode(x="quarter:Q", y="median:Q")  # ty: ignore[unresolved-attribute]
     _save(
         chart=(band + line).properties(
             width=WIDTH,

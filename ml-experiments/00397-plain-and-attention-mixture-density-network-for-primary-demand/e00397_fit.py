@@ -30,12 +30,12 @@ from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Final
 
-import e00087_common as common  # ty: ignore[import-not-found]
-import e00397_models as models  # ty: ignore[import-not-found]
-import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00087_common as common  # ty: ignore[unresolved-import]
+import e00397_models as models  # ty: ignore[unresolved-import]
+import e00397_prep as prep  # ty: ignore[unresolved-import]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 
 BATCH: Final[int] = 16_384
 MAX_EPOCHS: Final[int] = 40

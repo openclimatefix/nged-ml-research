@@ -32,8 +32,8 @@ import sys
 from pathlib import Path
 from typing import Final
 
-import e00713_arms as a713  # ty: ignore[import-not-found]
-import e00713_score as sc  # ty: ignore[import-not-found]
+import e00713_arms as a713  # ty: ignore[unresolved-import]
+import e00713_score as sc  # ty: ignore[unresolved-import]
 import e00715_arms as arms
 import e00715_neighbours as nb
 import numpy as np

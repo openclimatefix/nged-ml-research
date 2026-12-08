@@ -10,11 +10,11 @@ every key fits.
 import argparse
 import sys
 
-import e00713_model as mdl  # ty: ignore[import-not-found]
+import e00713_model as mdl  # ty: ignore[unresolved-import]
 import e00718_layout as lay
 import e00718_model as f9
 import numpy as np
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 
 torch.set_num_threads(1)
 

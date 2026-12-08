@@ -21,7 +21,7 @@ import time
 from pathlib import Path
 from typing import Final
 
-import e00744_fetch_cams15 as fetch  # ty: ignore[import-not-found]
+import e00744_fetch_cams15 as fetch  # ty: ignore[unresolved-import]
 import numpy as np
 import polars as pl
 from studies.solar import zenith
@@ -48,7 +48,7 @@ def gaps_per_site(*, frame: pl.DataFrame) -> dict[str, int]:
             fetch.LAST_DATE + datetime.timedelta(days=1), datetime.time(), tzinfo=datetime.UTC
         ),
         interval="15m",
-        time_unit=frame.schema["time"].time_unit,  # ty: ignore[missing-attribute]
+        time_unit=frame.schema["time"].time_unit,  # ty: ignore[unresolved-attribute]
         eager=True,
     ).alias("time")
     grid = frame.select("site").unique().join(expected.to_frame(), how="cross")

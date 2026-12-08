@@ -57,8 +57,8 @@ def unreliable_solar(*, seg: object) -> np.ndarray:
         return np.zeros(solar.shape, dtype=bool)
     positive = solar > 0.0
     inside = ~positive & positive.any(axis=1, keepdims=True)
-    cosz = np.asarray(seg.cosz, dtype=np.float64)  # ty: ignore[missing-attribute]
-    csi = np.asarray(seg.csi, dtype=np.float64)  # ty: ignore[missing-attribute]
+    cosz = np.asarray(seg.cosz, dtype=np.float64)  # ty: ignore[unresolved-attribute]
+    csi = np.asarray(seg.csi, dtype=np.float64)  # ty: ignore[unresolved-attribute]
     return inside & (cosz >= core.UNRELIABLE_MIN_COSZ) & np.isfinite(csi)
 
 

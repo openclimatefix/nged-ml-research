@@ -11,7 +11,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Final
 
-import e00087_common as common  # ty: ignore[import-not-found]
+import e00087_common as common  # ty: ignore[unresolved-import]
 import numpy as np
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 

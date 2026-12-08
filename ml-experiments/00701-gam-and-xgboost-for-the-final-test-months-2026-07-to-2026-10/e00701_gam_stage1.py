@@ -25,11 +25,11 @@ from datetime import UTC, datetime
 
 import e00701_gam_extend377  # noqa: F401  (dates and paths first)
 import e00701_gam_extend as ext
-import e00377_common as common  # ty: ignore[import-not-found]
-import e00377_run as run  # ty: ignore[import-not-found]
+import e00377_common as common  # ty: ignore[unresolved-import]
+import e00377_run as run  # ty: ignore[unresolved-import]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 
 
 QUANTILES = ("q01", "q05", "q10", "q25", "q40", "q50", "q60", "q75", "q90", "q95", "q99")

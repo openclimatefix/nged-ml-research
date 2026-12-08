@@ -18,8 +18,8 @@ from typing import Final
 
 os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 
-import e00310_common as c310  # ty: ignore[import-not-found]
-import e00659_solar_fit as f659  # ty: ignore[import-not-found]
+import e00310_common as c310  # ty: ignore[unresolved-import]
+import e00659_solar_fit as f659  # ty: ignore[unresolved-import]
 import e00666_common as common
 import polars as pl
 

@@ -70,9 +70,9 @@ from itertools import pairwise
 from pathlib import Path
 from typing import Final
 
-import e00087_common as common  # ty: ignore[import-not-found]
-import e00397_prep as prep  # ty: ignore[import-not-found]
-import e00418_prep as prep418  # ty: ignore[import-not-found]
+import e00087_common as common  # ty: ignore[unresolved-import]
+import e00397_prep as prep  # ty: ignore[unresolved-import]
+import e00418_prep as prep418  # ty: ignore[unresolved-import]
 import numpy as np
 import polars as pl
 from studies.baselines import haurwitz_w_m2
@@ -243,7 +243,7 @@ def school_columns() -> tuple[int, dict[str, np.ndarray]]:
     The windowed signed-day columns of experiment 11 are divided by their window and set to 0
     outside it; `school_window_flag` is 1 where any of the three windows holds the date.
     """
-    import e00011_term_dates as term_dates  # ty: ignore[import-not-found]
+    import e00011_term_dates as term_dates  # ty: ignore[unresolved-import]
 
     calendar = term_dates.calendar_frame(terms=term_dates.read_terms()).select(
         "local_date",

@@ -27,11 +27,11 @@ from datetime import timedelta
 
 import e00701_gam_extend377  # noqa: F401  (dates and paths first)
 import e00701_gam_extend as ext
-import e00202_arms as a202  # ty: ignore[import-not-found]
-import e00377_common as c377  # ty: ignore[import-not-found]
-import e00378_arms as arms  # ty: ignore[import-not-found]
-import e00378_arms_low as low  # ty: ignore[import-not-found]
-import e00378_common as common  # ty: ignore[import-not-found]
+import e00202_arms as a202  # ty: ignore[unresolved-import]
+import e00377_common as c377  # ty: ignore[unresolved-import]
+import e00378_arms as arms  # ty: ignore[unresolved-import]
+import e00378_arms_low as low  # ty: ignore[unresolved-import]
+import e00378_common as common  # ty: ignore[unresolved-import]
 import numpy as np
 import polars as pl
 from studies.dp_ens_weather import N_LEAD_BANDS, lead_band_of_hours

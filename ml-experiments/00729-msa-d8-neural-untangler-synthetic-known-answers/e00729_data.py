@@ -170,11 +170,11 @@ def _grid(*, frame: pl.DataFrame, t0: datetime, n_steps: int, column: str) -> np
 
 def private_cut() -> datetime:
     """Return the first instant that is not a pre-engine base instant (never printed)."""
-    import engine_constants as ec  # ty: ignore[import-not-found]
+    import engine_constants as ec  # ty: ignore[unresolved-import]
 
     eras = pl.read_parquet(ERA_FRAME, columns=["start", "era"])
     net_start = eras.filter(pl.col("era") == ERA_NET)["start"].min()
-    return min(net_start, ec.engine_datetime(key="d8_engine_connected_date")).replace(tzinfo=UTC)  # ty: ignore[missing-attribute, invalid-argument-type]
+    return min(net_start, ec.engine_datetime(key="d8_engine_connected_date")).replace(tzinfo=UTC)  # ty: ignore[unresolved-attribute, invalid-argument-type]
 
 
 def era_of_days(*, days: np.ndarray) -> np.ndarray:
@@ -467,7 +467,7 @@ def load_closure_days() -> tuple[frozenset[date], str]:
         `unreadable`.
     """
     try:
-        import e00722_data as d722  # ty: ignore[import-not-found]
+        import e00722_data as d722  # ty: ignore[unresolved-import]
 
         sheets = pl.read_excel(d722.SWITCHING_LOG_PATH, sheet_id=0)
         number = (

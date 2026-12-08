@@ -59,7 +59,7 @@ def histogram_figure(*, table: pl.DataFrame) -> None:
     dur = (
         alt.Chart(alt.Data(values=table.select("hours", "units").to_dicts()))
         .mark_bar(color=BLUE)
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=alt.X("hours:Q", bin=alt.Bin(maxbins=24), title="Duration (hours)"),
             y=alt.Y("count()", title="Injected transfers"),
         )
@@ -72,7 +72,7 @@ def histogram_figure(*, table: pl.DataFrame) -> None:
     size = (
         alt.Chart(alt.Data(values=table.select("hours", "units").to_dicts()))
         .mark_bar(color=ORANGE)
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=alt.X(
                 "units:Q",
                 bin=alt.Bin(maxbins=24),
@@ -109,7 +109,7 @@ def addition_figures(*, table: pl.DataFrame, env: Any) -> None:
         chart = (
             alt.Chart(alt.Data(values=rows))
             .mark_line(interpolate="step-after", aria=False)
-            .encode(  # ty: ignore[missing-attribute]  # ty: ignore[missing-attribute]
+            .encode(  # ty: ignore[unresolved-attribute]  # ty: ignore[unresolved-attribute]
                 x=alt.X("hours:Q", title="Hours from the injected start"),
                 y=alt.Y("mw:Q", title="Added power (MW)"),
                 color=alt.Color("series:N", scale=alt.Scale(range=[BLUE, ORANGE]), title=None),
@@ -170,7 +170,7 @@ def detector_figures(
         chart = (
             alt.Chart(alt.Data(values=rows))
             .mark_line(color=BLUE, interpolate="step-after", aria=False)
-            .encode(  # ty: ignore[missing-attribute]  # ty: ignore[missing-attribute]
+            .encode(  # ty: ignore[unresolved-attribute]  # ty: ignore[unresolved-attribute]
                 x=alt.X("hours:Q", title="Hours from the injected start"),
                 y=alt.Y("value:Q", title=None),
             )

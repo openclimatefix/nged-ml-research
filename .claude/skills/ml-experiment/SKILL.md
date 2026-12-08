@@ -248,6 +248,11 @@ practice itself.** State in the plan which of them the experiment follows.
   `ty-workarounds` skill, name the one rule that `ty` printed and add a comment saying why. Old code
   copied into a new experiment does not carry its old suppressions over: fix the copied code
   instead.
+- **A file covered by a source-hash gate stays byte-identical.** Several experiments fingerprint
+  their own source (experiments 710, 740, 746, 754, 759, 770, and the scripts that check a shipped
+  bundle), so a comment edit or a `# ty: ignore` in a covered file voids a gate or refits finished
+  work. Silence `ty` for such a file with a per-file override in `pyproject.toml`, naming the
+  rules. Before editing a script of an earlier experiment, grep for the gates that hash it.
 - **Refit monthly in research and development.** Weekly refits belong to the cadence question and to
   a gate that reproduces a stored weekly result.
 - **Use cleaned data everywhere.** Training rows, lag inputs, inference inputs, and scoring actuals

@@ -24,17 +24,17 @@ from collections.abc import Iterator
 from datetime import datetime, timedelta
 from typing import Final
 
-import e00707_arms as arms707  # ty: ignore[import-not-found]
-import e00707_common as base  # ty: ignore[import-not-found]
-import e00707_folds as folds707  # ty: ignore[import-not-found]
-import e00707_prep as prep  # ty: ignore[import-not-found]
+import e00707_arms as arms707  # ty: ignore[unresolved-import]
+import e00707_common as base  # ty: ignore[unresolved-import]
+import e00707_folds as folds707  # ty: ignore[unresolved-import]
+import e00707_prep as prep  # ty: ignore[unresolved-import]
 import e00711_arms as arms
 import e00711_origin as origin_rules
 import e00711_placebo as placebo
 import e00711_rowcloud as rowcloud
 import numpy as np
 import polars as pl
-from e00707_models import Layout  # ty: ignore[import-not-found]
+from e00707_models import Layout  # ty: ignore[unresolved-import]
 
 DELAY_US: Final[int] = origin_rules.DELAY_US
 TARGET_FIRST_DAY: Final[int] = placebo.day_number(run=placebo.TARGET_FIRST_RUN)

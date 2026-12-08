@@ -17,8 +17,8 @@ from datetime import UTC, datetime, timedelta
 
 os.environ["E00667_PHASE"] = "predict"
 
-import e00713_inputs as inp  # ty: ignore[import-not-found]
-import e00713_model as mdl  # ty: ignore[import-not-found]
+import e00713_inputs as inp  # ty: ignore[unresolved-import]
+import e00713_model as mdl  # ty: ignore[unresolved-import]
 import e00715_arms as arms
 import e00715_batch as fb
 import e00715_model as f4
@@ -26,7 +26,7 @@ import e00715_neighbours as nb
 import e00715_predict as pr
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 from studies.experiment_store import HOLDOUT_START
 
 
@@ -65,8 +65,8 @@ def check_compare(*, frame: pl.DataFrame) -> None:
 
 def main() -> int:
     """Run the checks on the fold named on the command line."""
-    import e00422_prep as prep422  # ty: ignore[import-not-found]
-    import e00578_common as k578  # ty: ignore[import-not-found]
+    import e00422_prep as prep422  # ty: ignore[unresolved-import]
+    import e00578_common as k578  # ty: ignore[unresolved-import]
 
     if sys.argv[1] == "compare":
         check_compare(frame=small_frame())

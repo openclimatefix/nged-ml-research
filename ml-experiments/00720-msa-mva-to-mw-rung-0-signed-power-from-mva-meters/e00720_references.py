@@ -147,7 +147,7 @@ def read_674_labels(*, work: Path | None = None, arm: str = "B"):  # noqa: ANN20
     import polars as pl
 
     if work is None:
-        import e00674_features as feat  # ty: ignore[import-not-found]
+        import e00674_features as feat  # ty: ignore[unresolved-import]
 
         work = feat.WORK
     return pl.read_parquet(work / "known_answer_days.parquet").select(

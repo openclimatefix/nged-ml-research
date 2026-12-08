@@ -54,7 +54,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Final
 
-import e00709_features as features  # ty: ignore[import-not-found]
+import e00709_features as features  # ty: ignore[unresolved-import]
 import numpy as np
 import polars as pl
 from studies.capacity_labeller import Prompt

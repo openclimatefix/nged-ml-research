@@ -34,7 +34,7 @@ def apply() -> None:
     """Set `N_PRIMARIES` to 2 on every patched module and assert that every reader sees 2."""
     for name in PATCHED_MODULES:
         module = importlib.import_module(name)
-        module.N_PRIMARIES = N_SERIES  # ty: ignore[invalid-assignment, missing-attribute]
+        module.N_PRIMARIES = N_SERIES  # ty: ignore[invalid-assignment, unresolved-attribute]
     assert_patched()
 
 

@@ -52,7 +52,7 @@ import os
 import sys
 from pathlib import Path
 
-import e00677_model as ladder  # ty: ignore[import-not-found]
+import e00677_model as ladder  # ty: ignore[unresolved-import]
 
 _p = argparse.ArgumentParser()
 _p.add_argument("name")
@@ -87,9 +87,9 @@ sys.argv = [
     *(["--passes", *map(str, MINE.passes)] if MINE.passes else []),
 ]  # fmt: skip
 
-import e00591_arm as arm  # ty: ignore[import-not-found]
+import e00591_arm as arm  # ty: ignore[unresolved-import]
 import numpy as np
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 import e00677_fold as fold
@@ -197,7 +197,7 @@ import dataclasses as _dc
 import json as _json
 import math as _math
 
-import e00710_weights as _w710  # ty: ignore[import-not-found]
+import e00710_weights as _w710  # ty: ignore[unresolved-import]
 
 if E00731_ARM in {"W0", "B0"}:
     e.SPEC = _dc.replace(e.SPEC, half_life=_math.inf)

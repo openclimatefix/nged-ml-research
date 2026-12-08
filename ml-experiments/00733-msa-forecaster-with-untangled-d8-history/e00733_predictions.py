@@ -28,8 +28,8 @@ import e00733_world as world
 import numpy as np
 
 # isort: split
-import e00713_layout as lay  # ty: ignore[import-not-found]
-import torch  # ty: ignore[import-not-found]
+import e00713_layout as lay  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[unresolved-import]
 
 
 def validation_origins(*, world_: object, data: object) -> np.ndarray:
@@ -49,11 +49,11 @@ def validation_origins(*, world_: object, data: object) -> np.ndarray:
     Raises:
         store.PredictionError: When the fold holds no validation origin with every ensemble row.
     """
-    import e00713_train as tr713  # ty: ignore[import-not-found]
+    import e00713_train as tr713  # ty: ignore[unresolved-import]
 
     samples = tr713.make_samples(world=world_, stage=3, placebo=False)  # ty: ignore[invalid-argument-type]
     contract = np.unique(samples.c_idx[samples.is_val])
-    ens = data.source.ens  # ty: ignore[missing-attribute]
+    ens = data.source.ens  # ty: ignore[unresolved-attribute]
     filled = ens.filled.cpu().numpy()
     day = contract // lay.STEPS_PER_DAY - ens.first_day
     inside = (day >= 0) & (day < filled.shape[1])
@@ -134,12 +134,12 @@ def target_poison_check(
         tensors, _ = adapters.arm_tensors_for(
             arm=arm, base=root, data=data, device=device, poison_idx=target if poison else None
         )  # fmt: skip
-        source = train.UntSource(source=data.source, tensors=tensors, root=root)  # ty: ignore[missing-attribute]
+        source = train.UntSource(source=data.source, tensors=tensors, root=root)  # ty: ignore[unresolved-attribute]
         frame = pred.forecast_frame(
-            net=net, test_origin_idx=pick, source=source, target_mean=data.target_mean,  # ty: ignore[missing-attribute]
-            target_std=data.target_std, seed=seed, grid_start_us=grid_start_us, time_series_ids=ids,  # ty: ignore[missing-attribute]
+            net=net, test_origin_idx=pick, source=source, target_mean=data.target_mean,  # ty: ignore[unresolved-attribute]
+            target_std=data.target_std, seed=seed, grid_start_us=grid_start_us, time_series_ids=ids,  # ty: ignore[unresolved-attribute]
         )  # fmt: skip
-        flagged = adapters.table_flags(base=root, n_grid=int(data.clean.shape[1]))  # ty: ignore[missing-attribute]
+        flagged = adapters.table_flags(base=root, n_grid=int(data.clean.shape[1]))  # ty: ignore[unresolved-attribute]
         return frame.select(*pred.QCOLS).to_numpy(), int(
             flagged[target[target < len(flagged)]].sum()
         )
@@ -177,10 +177,10 @@ def predict_fold(
             the arm, or the keys differ from M*'s stored file.
         CorrectnessFailureError: When the standardiser differs from the fit's.
     """
-    import e00422_prep as prep422  # ty: ignore[import-not-found]
-    import e00578_common as k578  # ty: ignore[import-not-found]
-    import e00713_inputs as inp713  # ty: ignore[import-not-found]
-    import e00713_train as tr713  # ty: ignore[import-not-found]
+    import e00422_prep as prep422  # ty: ignore[unresolved-import]
+    import e00578_common as k578  # ty: ignore[unresolved-import]
+    import e00713_inputs as inp713  # ty: ignore[unresolved-import]
+    import e00713_train as tr713  # ty: ignore[unresolved-import]
 
     from studies import experiment_store
 
@@ -254,7 +254,7 @@ def _utc_from_grid(*, index: int) -> Any:
     """Return the datetime of a grid index (experiment 422's grid) in UTC."""
     import datetime as dt
 
-    import e00422_prep as prep422  # ty: ignore[import-not-found]
+    import e00422_prep as prep422  # ty: ignore[unresolved-import]
 
     return dt.datetime.fromtimestamp(
         (prep422.GRID_START_US + index * prep422.STEP_US) / 1e6, tz=dt.UTC

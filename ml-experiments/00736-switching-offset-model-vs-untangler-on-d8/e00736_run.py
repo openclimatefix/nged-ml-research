@@ -306,8 +306,8 @@ def stage0(*, allow_fallback: bool = False) -> None:
         RuntimeError: When the world design is not the full design and no fallback was allowed, or
             when the panel length differs from experiment 653's.
     """
-    import e00653_common as common653  # ty: ignore[import-not-found]
-    import e00734_decode as dec  # ty: ignore[import-not-found]
+    import e00653_common as common653  # ty: ignore[unresolved-import]
+    import e00734_decode as dec  # ty: ignore[unresolved-import]
 
     start = time.time()
     missing = gates.missing_attributes()
@@ -366,7 +366,7 @@ def build_world(*, draw: int) -> None:
     Args:
         draw: The draw (world) index.
     """
-    import e00734_decode as dec  # ty: ignore[import-not-found]
+    import e00734_decode as dec  # ty: ignore[unresolved-import]
 
     start = time.time()
     design_file = OUT / "world_design.json"

@@ -20,11 +20,11 @@ get all-zero columns and a presence flag of 0 (a flag column is appended for B3a
 
 from typing import Final
 
-import e00397_prep as prep  # ty: ignore[import-not-found]
-import e00418_prep as prep418  # ty: ignore[import-not-found]
-import e00422_prep as prep422  # ty: ignore[import-not-found]
-import e00437_features as f437  # ty: ignore[import-not-found]
-import e00562_columns as c562  # ty: ignore[import-not-found]
+import e00397_prep as prep  # ty: ignore[unresolved-import]
+import e00418_prep as prep418  # ty: ignore[unresolved-import]
+import e00422_prep as prep422  # ty: ignore[unresolved-import]
+import e00437_features as f437  # ty: ignore[unresolved-import]
+import e00562_columns as c562  # ty: ignore[unresolved-import]
 import numpy as np
 
 ARMS: Final[tuple[str, ...]] = ("B1", "B2", "B3a", "B3b", "B4", "B3c")

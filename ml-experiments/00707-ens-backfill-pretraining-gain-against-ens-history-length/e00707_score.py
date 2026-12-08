@@ -37,14 +37,14 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00377_adapter as adapter  # ty: ignore[import-not-found]
-import e00377_score as s377  # ty: ignore[import-not-found]
-import e00381_score as s381  # ty: ignore[import-not-found]
-import e00397_score as s397  # ty: ignore[import-not-found]
-import e00407_score as s407  # ty: ignore[import-not-found]
-import e00707_arms as arms  # ty: ignore[import-not-found]
-import e00707_common as common  # ty: ignore[import-not-found]
-import e00707_prep as prep  # ty: ignore[import-not-found]
+import e00377_adapter as adapter  # ty: ignore[unresolved-import]
+import e00377_score as s377  # ty: ignore[unresolved-import]
+import e00381_score as s381  # ty: ignore[unresolved-import]
+import e00397_score as s397  # ty: ignore[unresolved-import]
+import e00407_score as s407  # ty: ignore[unresolved-import]
+import e00707_arms as arms  # ty: ignore[unresolved-import]
+import e00707_common as common  # ty: ignore[unresolved-import]
+import e00707_prep as prep  # ty: ignore[unresolved-import]
 import numpy as np
 import polars as pl
 from plotting import ocf_theme
@@ -983,22 +983,22 @@ def gain_panel(*, points: pl.DataFrame, group: str) -> alt.LayerChart | alt.Face
     zero = (
         alt.Chart(pl.DataFrame({"zero": [0.0]}))
         .mark_rule(color="#555555", strokeDash=[4, 3])
-        .encode(y=alt.Y("zero:Q", title=y_title))  # ty: ignore[missing-attribute]
+        .encode(y=alt.Y("zero:Q", title=y_title))  # ty: ignore[unresolved-attribute]
     )
     zero_text = (
         alt.Chart(pl.DataFrame({"zero": [0.0], "x": [75.0], "text": ["same as ENS-only"]}))
         .mark_text(align="right", baseline="bottom", dy=-3, color="#555555")
-        .encode(x="x:Q", y="zero:Q", text="text:N")  # ty: ignore[missing-attribute]
+        .encode(x="x:Q", y="zero:Q", text="text:N")  # ty: ignore[unresolved-attribute]
     )
     interval = (
         alt.Chart(data)
         .mark_rule(strokeWidth=2.5)
-        .encode(x=x, y="lower:Q", y2="upper:Q", color=colour)  # ty: ignore[missing-attribute]
+        .encode(x=x, y="lower:Q", y2="upper:Q", color=colour)  # ty: ignore[unresolved-attribute]
     )
     estimate = (
         alt.Chart(data)
         .mark_point(filled=True, size=90, opacity=1)
-        .encode(x=x, y="difference:Q", color=colour)  # ty: ignore[missing-attribute]
+        .encode(x=x, y="difference:Q", color=colour)  # ty: ignore[unresolved-attribute]
     )
     return alt.layer(zero, zero_text, interval, estimate).properties(
         width=CONTENT_WIDTH_PX - 110,
@@ -1090,13 +1090,13 @@ def example_panel(
     band = (
         alt.Chart(forecast)
         .mark_area(opacity=0.2)
-        .encode(x=x, y=alt.Y("q05:Q", title="Demand (MW)"), y2="q95:Q", color=colour)  # ty: ignore[missing-attribute]
+        .encode(x=x, y=alt.Y("q05:Q", title="Demand (MW)"), y2="q95:Q", color=colour)  # ty: ignore[unresolved-attribute]
     )
     median = (
-        alt.Chart(forecast).mark_line().encode(x=x, y="q50:Q", color=colour)  # ty: ignore[missing-attribute]
+        alt.Chart(forecast).mark_line().encode(x=x, y="q50:Q", color=colour)  # ty: ignore[unresolved-attribute]
     )
     observed = (
-        alt.Chart(actual).mark_line(strokeWidth=2).encode(x=x, y="actual:Q", color=colour)  # ty: ignore[missing-attribute]
+        alt.Chart(actual).mark_line(strokeWidth=2).encode(x=x, y="actual:Q", color=colour)  # ty: ignore[unresolved-attribute]
     )
     return alt.layer(band, median, observed).properties(
         width=CONTENT_WIDTH_PX - 110, height=170, title=alt.TitleParams(text=title, anchor="start")

@@ -41,10 +41,10 @@ import e00733_synth as sy
 import numpy as np
 
 # isort: split
-import e00713_layout as lay  # ty: ignore[import-not-found]
-import e00713_train as tr  # ty: ignore[import-not-found]
-import torch  # ty: ignore[import-not-found]
-from e00558_lags import block_dropout_masks  # ty: ignore[import-not-found]
+import e00713_layout as lay  # ty: ignore[unresolved-import]
+import e00713_train as tr  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[unresolved-import]
+from e00558_lags import block_dropout_masks  # ty: ignore[unresolved-import]
 
 NEW_RATES: Final[dict[str, tuple[float, float]]] = {"u_gamma": (3e-3, 0.0)}
 """Learning rate and weight decay of the gain; every other new parameter trains at 2e-3 with decay 1e-3."""
@@ -150,12 +150,12 @@ class UntSource:
                 checked batch (`None`: the row is printed and not written).
         """
         self.source, self.tensors, self.root = source, tensors, root
-        self.device = source.device  # ty: ignore[missing-attribute]
+        self.device = source.device  # ty: ignore[unresolved-attribute]
 
     def with_power_in(self, *, power_in: torch.Tensor) -> UntSource:
         """Return a source whose history power is `power_in` (stage 3's synthetic shifts); the channels are unchanged."""
         return UntSource(
-            source=self.source.with_power_in(power_in=power_in),  # ty: ignore[missing-attribute]
+            source=self.source.with_power_in(power_in=power_in),  # ty: ignore[unresolved-attribute]
             tensors=self.tensors,
             root=self.root,
         )
@@ -163,17 +163,17 @@ class UntSource:
     @property
     def ens(self) -> object:
         """Return the wrapped source's ensemble table."""
-        return self.source.ens  # ty: ignore[missing-attribute]
+        return self.source.ens  # ty: ignore[unresolved-attribute]
 
     @property
     def steps(self) -> torch.Tensor:
         """Return the 48 column indices of the wrapped source."""
-        return self.source.steps  # ty: ignore[missing-attribute]
+        return self.source.steps  # ty: ignore[unresolved-attribute]
 
     @property
     def power_z(self) -> torch.Tensor:
         """Return the wrapped source's standardised power."""
-        return self.source.power_z  # ty: ignore[missing-attribute]
+        return self.source.power_z  # ty: ignore[unresolved-attribute]
 
     def assemble(
         self, *, primary: torch.Tensor, c_idx: torch.Tensor, lead_day: torch.Tensor,
@@ -187,7 +187,7 @@ class UntSource:
         checked row by row: the run was initialised at 00:00 UTC on day D and was available at the
         native origin, and the channel tensors are finite, flagged, and present at D8 only.
         """
-        out = self.source.assemble(  # ty: ignore[missing-attribute]
+        out = self.source.assemble(  # ty: ignore[unresolved-attribute]
             primary=primary, c_idx=c_idx, lead_day=lead_day, ensemble=True,
             mask_all_power=mask_all_power, mask_newest_row=mask_newest_row, target_end=target_end,
         )  # fmt: skip
@@ -228,7 +228,7 @@ def shifted_tokens(
         A `(B, 14, 48)` bool tensor, or None for a source that reads the clean power.
     """
     wrapped = source.source
-    power_in, power_z = wrapped.power_in, wrapped.power_z  # ty: ignore[missing-attribute]
+    power_in, power_z = wrapped.power_in, wrapped.power_z  # ty: ignore[unresolved-attribute]
     if power_in is power_z:
         return None
     p3 = primary[:, None, None]
@@ -265,9 +265,9 @@ def run_times_of(
     if any(t is None for t in tables):
         msg = "the ensemble table has no run times read from the run files, so nothing was checked"
         raise leak.CorrectnessFailureError(msg)
-    day = to_numpy(tensor=c_idx // lay.STEPS_PER_DAY - ens.first_day)  # ty: ignore[missing-attribute]
+    day = to_numpy(tensor=c_idx // lay.STEPS_PER_DAY - ens.first_day)  # ty: ignore[unresolved-attribute]
     prim = to_numpy(tensor=primary)
-    return tuple(torch.from_numpy(np.asarray(t)[prim, day]) for t in tables)  # ty: ignore[invalid-explicit-return]
+    return tuple(torch.from_numpy(np.asarray(t)[prim, day]) for t in tables)  # ty: ignore[invalid-return-type]
 
 
 _EXAMPLE_PRINTED: list[str] = []
@@ -285,9 +285,9 @@ def _print_example(
     i = int(np.flatnonzero(filled.any(axis=1))[0])
     target = to_numpy(tensor=batch.target_idx)[i][filled[i]][0]
     row = leak.example_row(
-        c_idx=int(c[i]), target_idx=int(target), run_init_us=int(to_numpy(tensor=batch.run_init_us)[i]),  # ty: ignore[invalid-argument-type]
-        other_latest_valid_us=int(to_numpy(tensor=batch.other_valid_us)[i]),  # ty: ignore[invalid-argument-type]
-        run_available_us=int(to_numpy(tensor=batch.run_avail_us)[i]),  # ty: ignore[invalid-argument-type]
+        c_idx=int(c[i]), target_idx=int(target), run_init_us=int(to_numpy(tensor=batch.run_init_us)[i]),
+        other_latest_valid_us=int(to_numpy(tensor=batch.other_valid_us)[i]),
+        run_available_us=int(to_numpy(tensor=batch.run_avail_us)[i]),
     )  # fmt: skip
     _EXAMPLE_PRINTED.append(row)
     print(row, flush=True)
@@ -318,8 +318,8 @@ def check_batch(*, batch: UntAssembled, root: Path | None = None) -> None:
         checked = leak.assert_origin_time_weather(
             c_idx=c, run_init_us=to_numpy(tensor=batch.run_init_us),
             target_idx=to_numpy(tensor=batch.target_idx), filled=filled,
-            other_latest_valid_us=to_numpy(tensor=batch.other_valid_us),  # ty: ignore[invalid-argument-type]
-            run_available_us=to_numpy(tensor=batch.run_avail_us),  # ty: ignore[invalid-argument-type]
+            other_latest_valid_us=to_numpy(tensor=batch.other_valid_us),
+            run_available_us=to_numpy(tensor=batch.run_avail_us),
         )  # fmt: skip
         if checked and not _EXAMPLE_PRINTED:
             _print_example(batch=batch, c=c, filled=filled, root=root)
@@ -345,7 +345,7 @@ def batch_for(
         return torch.from_numpy(np.ascontiguousarray(a)).to(dev)
 
     return source.assemble(
-        primary=to(samples.primary[index]), c_idx=to(samples.c_idx[index]), lead_day=to(lead),  # ty: ignore[missing-attribute]
+        primary=to(samples.primary[index]), c_idx=to(samples.c_idx[index]), lead_day=to(lead),  # ty: ignore[unresolved-attribute]
         mask_all_power=None if dropout is None else to(dropout[0]),
         mask_newest_row=None if dropout is None else to(dropout[1]),
         cams_rule=None if masks is None else to(masks[0]),
@@ -429,7 +429,7 @@ def calibration_batches(*, samples: object, source: UntSource, cut: int):  # noq
 
     The batches carry no mask and use lead day `index mod 14`.
     """
-    train_idx = np.nonzero(~samples.is_val)[0]  # ty: ignore[missing-attribute]
+    train_idx = np.nonzero(~samples.is_val)[0]  # ty: ignore[unresolved-attribute]
     for start in range(0, len(train_idx), tr.BATCH * 2):
         sel = train_idx[start : start + tr.BATCH * 2]
         lead = (sel % lay.N_LEAD_DAYS).astype(np.int64)
@@ -444,7 +444,7 @@ def validation_loss(
     The pairs are (sample, lead day).
     """
     net.eval()
-    idx = np.nonzero(samples.is_val)[0]  # ty: ignore[missing-attribute]
+    idx = np.nonzero(samples.is_val)[0]  # ty: ignore[unresolved-attribute]
     total, count = 0.0, 0
     with torch.no_grad():
         for lead_day in tr.VALIDATION_LEAD_DAYS:
@@ -494,7 +494,7 @@ def train_stage(  # noqa: PLR0912
     assert stage in {2, 3}, stage
     started = time.monotonic()
     log, hist = tr.StageLog(stage=stage), History(stage=stage)
-    source = tr.synthetic_source(world=world, samples=samples) if stage == 3 else world.source  # ty: ignore[missing-attribute]
+    source = tr.synthetic_source(world=world, samples=samples) if stage == 3 else world.source  # ty: ignore[unresolved-attribute]
     fit_source = source if train_source is None else train_source
     cut = tr.target_end(world=world, stage=stage)
     torch.manual_seed(seed * 7 + stage)
@@ -502,7 +502,7 @@ def train_stage(  # noqa: PLR0912
         param_groups(net=net, stage=stage, encoders=encoders, new_lr_scale=new_lr_scale)
     )
     trunk_params, new_params = split_params(optimiser=optimiser, net=net)
-    train_idx = np.nonzero(~samples.is_val)[0]  # ty: ignore[missing-attribute]
+    train_idx = np.nonzero(~samples.is_val)[0]  # ty: ignore[unresolved-attribute]
     best, best_state, stale, step, stopped = float("inf"), None, 0, 0, False
     for epoch in range(max_passes):
         net.train()
@@ -512,7 +512,7 @@ def train_stage(  # noqa: PLR0912
         total, weight_sum = 0.0, 0.0
         for batch_index, start in enumerate(range(0, len(order), tr.BATCH)):
             sel = order[start : start + tr.BATCH]
-            native = samples.c_idx[sel] - lay.NATIVE_OFFSET_STEPS  # ty: ignore[missing-attribute]
+            native = samples.c_idx[sel] - lay.NATIVE_OFFSET_STEPS  # ty: ignore[unresolved-attribute]
             drop = block_dropout_masks(origin_idx=native, seed=(seed * 1009 + stage) * 1009 + epoch)
             masks = dropout_masks(
                 seed=seed, stage=stage, epoch=epoch, batch=batch_index, n=len(sel)

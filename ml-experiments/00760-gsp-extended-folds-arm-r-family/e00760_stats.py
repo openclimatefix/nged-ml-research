@@ -12,7 +12,7 @@ The functions import nothing from experiment 740's closure, so the tests import 
 import math
 from typing import Any, Final, Literal
 
-import e00751_stats as s751  # ty: ignore[import-not-found]
+import e00751_stats as s751  # ty: ignore[unresolved-import]
 import numpy as np
 from scipy import stats
 

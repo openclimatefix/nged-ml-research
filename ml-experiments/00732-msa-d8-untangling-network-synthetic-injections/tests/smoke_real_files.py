@@ -163,7 +163,7 @@ def _table_and_base() -> tuple[object, dict[str, np.ndarray]]:
     if not path.exists():
         msg = "the neighbour table does not exist: run the neighbours stage first"
         raise FileNotFoundError(msg)
-    return base, nb.read_table(root=e00732_paths.data_root(), dates=base.dates)  # ty: ignore[missing-attribute]
+    return base, nb.read_table(root=e00732_paths.data_root(), dates=base.dates)  # ty: ignore[unresolved-attribute]
 
 
 def check_sibling_selection_by_month() -> str:
@@ -206,7 +206,7 @@ def check_lag_correlations_and_noise_units() -> str:
     base, table = _table_and_base()
     out = []
     for n in nb.NEIGHBOURS:
-        corr = nb.lag_correlations(reading=base.reading, neighbour=table[n])  # ty: ignore[missing-attribute]
+        corr = nb.lag_correlations(reading=base.reading, neighbour=table[n])  # ty: ignore[unresolved-attribute]
         out.append(f"{n} {{{', '.join(f'{k}: {v:.3f}' for k, v in sorted(corr.items()))}}}")
     units = stages.noise_units(base=base, arrays=table)  # ty: ignore[invalid-argument-type]
     return (

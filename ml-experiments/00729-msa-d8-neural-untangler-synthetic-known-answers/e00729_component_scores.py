@@ -481,20 +481,20 @@ def day_panel(
     scale = alt.Scale(domain=[0, y_max], nice=False)
     ytitle = "Points of capacity" if show_y else None
     band = (
-        alt.Chart(frame)  # ty: ignore[missing-attribute]
+        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
         .mark_area(color=colour, opacity=0.25, aria=False)
         .encode(x=x, y=alt.Y("lo:Q", title=ytitle, scale=scale), y2="hi:Q")
-    )  # ty: ignore[missing-attribute]
+    )  # ty: ignore[unresolved-attribute]
     mean = (
-        alt.Chart(frame)  # ty: ignore[missing-attribute]
+        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
         .mark_line(color=colour, strokeWidth=1.6, aria=False)
         .encode(x=x, y=alt.Y("mean:Q", scale=scale))
-    )  # ty: ignore[missing-attribute]
+    )  # ty: ignore[unresolved-attribute]
     truth = (
-        alt.Chart(frame)  # ty: ignore[missing-attribute]
+        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
         .mark_line(color=TRUTH_COLOUR, strokeWidth=1.2, strokeDash=[4, 2], aria=False)
         .encode(x=x, y=alt.Y("truth:Q", scale=scale))
-    )  # ty: ignore[missing-attribute]
+    )  # ty: ignore[unresolved-attribute]
     return (band + mean + truth).properties(
         width=PANEL_WIDTH_PX,
         height=PANEL_HEIGHT_PX,
@@ -569,22 +569,22 @@ def binned_chart(*, rows: ComponentRows, head: str, mu: np.ndarray, title: str) 
     )
     scale = alt.Scale(domain=[0, top], nice=False)
     band = (
-        alt.Chart(frame)  # ty: ignore[missing-attribute]
+        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
         .mark_area(color=colour, opacity=0.25, aria=False)
         .encode(
             x=x, y=alt.Y("p10:Q", title="Head mean (points of capacity)", scale=scale), y2="p90:Q"
         )
-    )  # ty: ignore[missing-attribute]
+    )  # ty: ignore[unresolved-attribute]
     line = (
-        alt.Chart(frame)  # ty: ignore[missing-attribute]
+        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
         .mark_line(color=colour, strokeWidth=1.8, point=True, aria=False)
         .encode(x=x, y=alt.Y("mean:Q", scale=scale))
-    )  # ty: ignore[missing-attribute]
+    )  # ty: ignore[unresolved-attribute]
     diag = (
-        alt.Chart(pl.DataFrame({"truth": [0.0, top], "mean": [0.0, top]}))  # ty: ignore[missing-attribute]
+        alt.Chart(pl.DataFrame({"truth": [0.0, top], "mean": [0.0, top]}))  # ty: ignore[unresolved-attribute]
         .mark_line(color=TRUTH_COLOUR, strokeDash=[4, 2], aria=False)
         .encode(x=x, y=alt.Y("mean:Q", scale=scale))
-    )  # ty: ignore[missing-attribute]
+    )  # ty: ignore[unresolved-attribute]
     return (band + line + diag).properties(
         width=figures.WIDTH_PX - 200, height=figures.WIDTH_PX - 200,
         title=alt.TitleParams(title, subtitle=ev.wrap_text("Line: mean head output in bins of true output. Band: 10th to 90th percentile. Dashed: head equals truth. Seed 0.", width=70), anchor="start"),

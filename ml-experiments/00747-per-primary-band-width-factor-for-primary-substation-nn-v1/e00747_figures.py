@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00704_score as s704  # ty: ignore[import-not-found]
+import e00704_score as s704  # ty: ignore[unresolved-import]
 import plotting.ocf_theme as ocf
 import polars as pl
 from studies.charts import CONTENT_WIDTH_PX
@@ -112,7 +112,7 @@ def band_coverage(*, scores: pl.DataFrame, out: Path) -> None:
     )
     order = ["50% band", "80% band", "90% band", "98% band"]
     dots = (
-        alt.Chart(data)  # ty: ignore[missing-attribute]
+        alt.Chart(data)  # ty: ignore[unresolved-attribute]
         .mark_point(filled=True, size=90)
         .encode(
             x=alt.X("miss:Q", title="Coverage minus nominal (percentage points; 0 is ideal)"),
@@ -122,7 +122,7 @@ def band_coverage(*, scores: pl.DataFrame, out: Path) -> None:
             tooltip=["arm_label", "band", alt.Tooltip("value:Q", format=".1f")],
         )
     )
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#000000").encode(x="x:Q")  # ty: ignore[missing-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#000000").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
     chart = (zero + dots).properties(
         width=WIDTH,
         height=260,
@@ -146,7 +146,7 @@ def coverage_lines(*, scores: pl.DataFrame, kind: str, out: Path, name: str, hea
         data = data.filter((pl.col("system") != "CF") | (pl.col("scope") >= "2026-03"))
     x_title = "Origin month" if kind == "month" else "Lead day (days after the 12:00 UTC origin)"
     lines = (
-        alt.Chart(data)  # ty: ignore[missing-attribute]
+        alt.Chart(data)  # ty: ignore[unresolved-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X("scope:O", title=x_title, axis=alt.Axis(labelAngle=0)),
@@ -159,7 +159,7 @@ def coverage_lines(*, scores: pl.DataFrame, kind: str, out: Path, name: str, hea
             strokeDash=alt.StrokeDash("arm_label:N", legend=None),
         )
     )
-    rule = alt.Chart(pl.DataFrame({"y": [90.0]})).mark_rule(color="#000000").encode(y="y:Q")  # ty: ignore[missing-attribute]
+    rule = alt.Chart(pl.DataFrame({"y": [90.0]})).mark_rule(color="#000000").encode(y="y:Q")  # ty: ignore[unresolved-attribute]
     chart = (rule + lines).properties(
         width=WIDTH,
         height=240,
@@ -181,12 +181,12 @@ def contrasts_chart(*, contrasts: pl.DataFrame, out: Path) -> None:
     )
     y = alt.Y("name:N", title=None, sort=list(label.values()))
     dots = (
-        alt.Chart(data)  # ty: ignore[missing-attribute]
+        alt.Chart(data)  # ty: ignore[unresolved-attribute]
         .mark_point(filled=True, size=90, color=ocf.BRAND_ORANGE)
         .encode(x="mean:Q", y=y)
     )
     bars = (
-        alt.Chart(data)  # ty: ignore[missing-attribute]
+        alt.Chart(data)  # ty: ignore[unresolved-attribute]
         .mark_rule(color=ocf.BRAND_ORANGE, strokeWidth=2)
         .encode(
             x=alt.X("lo:Q", title="Change in CRPS (points of capacity; negative is better)"),
@@ -195,7 +195,7 @@ def contrasts_chart(*, contrasts: pl.DataFrame, out: Path) -> None:
         )
     )
     rules = (
-        alt.Chart(pl.DataFrame({"x": [0.0, 0.03], "kind": ["zero", "margin"]}))  # ty: ignore[missing-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0, 0.03], "kind": ["zero", "margin"]}))  # ty: ignore[unresolved-attribute]
         .mark_rule(strokeDash=[4, 3])
         .encode(
             x="x:Q",
@@ -223,7 +223,7 @@ def factors_chart(*, factors: pl.DataFrame, out: Path) -> None:
         (pl.col("source") == "parent") & pl.col("origin_month").str.starts_with("20")
     )
     chart = (
-        alt.Chart(data)  # ty: ignore[missing-attribute]
+        alt.Chart(data)  # ty: ignore[unresolved-attribute]
         .mark_line(point=True, color=ocf.BRAND_ORANGE)
         .encode(
             x=alt.X("origin_month:O", title="Origin month", axis=alt.Axis(labelAngle=-45)),
@@ -265,7 +265,7 @@ def example(
     fmt = "%H:%M" if hours <= 48 else "%d %b"
     x = alt.X("valid_time:T", title=None, axis=alt.Axis(format=fmt))
     band = (
-        alt.Chart(pc)  # ty: ignore[missing-attribute]
+        alt.Chart(pc)  # ty: ignore[unresolved-attribute]
         .mark_area(opacity=0.25, color=COLOURS["C"])
         .encode(
             x=x,
@@ -274,17 +274,17 @@ def example(
         )
     )
     u_lo = (
-        alt.Chart(pu)  # ty: ignore[missing-attribute]
+        alt.Chart(pu)  # ty: ignore[unresolved-attribute]
         .mark_line(color=COLOURS["U"], strokeDash=[4, 2], strokeWidth=1.3)
         .encode(x=x, y="q05:Q")
     )
     u_hi = (
-        alt.Chart(pu)  # ty: ignore[missing-attribute]
+        alt.Chart(pu)  # ty: ignore[unresolved-attribute]
         .mark_line(color=COLOURS["U"], strokeDash=[4, 2], strokeWidth=1.3)
         .encode(x=x, y="q95:Q")
     )
-    median = alt.Chart(pc).mark_line(color="#555555", strokeWidth=1.2).encode(x=x, y="q50:Q")  # ty: ignore[missing-attribute]
-    truth = alt.Chart(pc).mark_line(color="#000000", strokeWidth=1.4).encode(x=x, y="actual:Q")  # ty: ignore[missing-attribute]
+    median = alt.Chart(pc).mark_line(color="#555555", strokeWidth=1.2).encode(x=x, y="q50:Q")  # ty: ignore[unresolved-attribute]
+    truth = alt.Chart(pc).mark_line(color="#000000", strokeWidth=1.4).encode(x=x, y="actual:Q")  # ty: ignore[unresolved-attribute]
     chart = (band + u_lo + u_hi + median + truth).properties(
         width=WIDTH,
         height=200,

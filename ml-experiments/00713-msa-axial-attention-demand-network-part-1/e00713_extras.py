@@ -119,7 +119,7 @@ def weekly_rows(
     *, forecast: pl.DataFrame, events: pl.DataFrame, ids: np.ndarray, fold: str, seed: int, arm: str
 ) -> list[dict]:
     """Return the host's mean CRPS by event kind and window (weeks for an era; inside, after for a move)."""
-    import e00709_features as features  # ty: ignore[import-not-found]
+    import e00709_features as features  # ty: ignore[unresolved-import]
     from studies.eval_protocol.metrics import quantile_score
 
     q_cols = [c for c in forecast.columns if c.startswith("q")]
@@ -170,7 +170,7 @@ def weekly_rows(
 
 def cmd_splits_era() -> None:
     """Write R2 by kind and week, and R3 inside and after, as the mean difference of arm minus `C` per pass."""
-    import e00578_common as k578  # ty: ignore[import-not-found]
+    import e00578_common as k578  # ty: ignore[unresolved-import]
     import e00713_era as era
     import e00713_score as score
 
@@ -216,7 +216,7 @@ def cmd_splits_era() -> None:
 
 def cmd_splits_r1() -> None:
     """Write R1 (D8 alone) before and from 2026-03-01, and for weekday 16:00-19:00 against the other half-hours."""
-    import e00578_common as k578  # ty: ignore[import-not-found]
+    import e00578_common as k578  # ty: ignore[unresolved-import]
     import e00713_era as era
     import e00713_score as score
 
@@ -258,12 +258,12 @@ def cmd_splits_r1() -> None:
 
 def cmd_internals(*, arm: str, month: str, seed: int, device: str) -> None:
     """Store the read-out weights and the target-row vector of the D8 test samples at three lead days."""
-    import e00578_common as k578  # ty: ignore[import-not-found]
+    import e00578_common as k578  # ty: ignore[unresolved-import]
     import e00713_bank as bank
     import e00713_inputs as inp
     import e00713_model as mdl
     import e00713_train as tr
-    import torch  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[unresolved-import]
     from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
     path = (
@@ -331,12 +331,12 @@ def cmd_w2(*, month: str, device: str) -> None:
     import os
 
     os.environ["E00667_PHASE"] = "train"
-    import e00422_prep as prep422  # ty: ignore[import-not-found]
+    import e00422_prep as prep422  # ty: ignore[unresolved-import]
     import e00713_inputs as inp
     import e00713_known_answer as ka
     import e00713_model as mdl
     import e00713_train as tr
-    import torch  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[unresolved-import]
 
     pipe = inp.load_pipeline(month=month, phase="train")
     data = inp.build_fold_data(pipe=pipe, device=device)

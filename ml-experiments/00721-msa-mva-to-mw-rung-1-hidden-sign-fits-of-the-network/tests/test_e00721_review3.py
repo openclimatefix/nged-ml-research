@@ -30,7 +30,7 @@ GRID: int = 121_248
 
 
 def _index(*, when: datetime.datetime) -> int:
-    from e00422_prep import GRID_START_US, STEP_US  # ty: ignore[import-not-found]
+    from e00422_prep import GRID_START_US, STEP_US  # ty: ignore[unresolved-import]
 
     return int((int(when.timestamp()) * 1_000_000 - GRID_START_US) // STEP_US)
 

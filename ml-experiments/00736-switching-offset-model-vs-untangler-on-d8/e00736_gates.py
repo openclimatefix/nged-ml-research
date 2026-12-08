@@ -193,7 +193,7 @@ def g2(*, env: Env, power: dict[str, np.ndarray], is_mva: dict[str, bool]) -> di
     Returns:
         The record with `passed`.
     """
-    import e00732_overlays as ov  # ty: ignore[import-not-found]
+    import e00732_overlays as ov  # ty: ignore[unresolved-import]
 
     sites = list(power)
     worst = {"transfer": 0.0, "mirror": 0.0, "fold": 0.0, "engine_solar": 0.0, "refold": 0.0}
@@ -333,7 +333,7 @@ def g3() -> dict[str, Any]:
     Returns:
         The record with `passed` (this decodes the real record once with H-nbr).
     """
-    import e00734_store as store  # ty: ignore[import-not-found]
+    import e00734_store as store  # ty: ignore[unresolved-import]
 
     start = time.time()
     mine_frame = decode.uninjected_frame(arm="H-nbr")

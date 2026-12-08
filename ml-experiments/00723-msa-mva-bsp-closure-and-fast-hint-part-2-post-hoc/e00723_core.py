@@ -17,7 +17,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Final, Literal
 
-import e00722_core as core722  # ty: ignore[import-not-found]
+import e00722_core as core722  # ty: ignore[unresolved-import]
 import numpy as np
 
 # ---------------------------------------------------------------------------------------------

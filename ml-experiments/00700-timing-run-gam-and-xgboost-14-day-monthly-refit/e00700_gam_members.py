@@ -19,11 +19,11 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 
-import e00378_common as common  # ty: ignore[import-not-found]
-import e00378_members as mem  # ty: ignore[import-not-found]
+import e00378_common as common  # ty: ignore[unresolved-import]
+import e00378_members as mem  # ty: ignore[unresolved-import]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 
 START = datetime(2026, 1, 1, tzinfo=UTC)
 END = datetime(2026, 2, 1, tzinfo=UTC)

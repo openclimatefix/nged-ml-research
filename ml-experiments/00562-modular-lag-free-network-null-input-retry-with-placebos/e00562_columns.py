@@ -12,13 +12,13 @@ both move by the whole-day shift to the donor day, so the lead and the half-hour
 
 from typing import Final
 
-import e00087_common as common  # ty: ignore[import-not-found]
-import e00397_prep as prep  # ty: ignore[import-not-found]
-import e00422_prep as prep422  # ty: ignore[import-not-found]
-import e00437_features as f437  # ty: ignore[import-not-found]
-import e00513_data as d513  # ty: ignore[import-not-found]
-import e00513_shape as shape513  # ty: ignore[import-not-found]
-import e00515_placebo as placebo  # ty: ignore[import-not-found]
+import e00087_common as common  # ty: ignore[unresolved-import]
+import e00397_prep as prep  # ty: ignore[unresolved-import]
+import e00422_prep as prep422  # ty: ignore[unresolved-import]
+import e00437_features as f437  # ty: ignore[unresolved-import]
+import e00513_data as d513  # ty: ignore[unresolved-import]
+import e00513_shape as shape513  # ty: ignore[unresolved-import]
+import e00515_placebo as placebo  # ty: ignore[unresolved-import]
 import numpy as np
 import polars as pl
 

@@ -22,9 +22,9 @@ import argparse
 import time
 from datetime import UTC, datetime
 
-import e00087_common as common  # ty: ignore[import-not-found]
-import e00087_fit_demand as fit  # ty: ignore[import-not-found]
-import e00087_regimes as regimes  # ty: ignore[import-not-found]
+import e00087_common as common  # ty: ignore[unresolved-import]
+import e00087_fit_demand as fit  # ty: ignore[unresolved-import]
+import e00087_regimes as regimes  # ty: ignore[unresolved-import]
 import e00701_common as mine
 import numpy as np
 import polars as pl

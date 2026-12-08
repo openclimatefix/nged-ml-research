@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00713_figures as f713  # ty: ignore[import-not-found]
+import e00713_figures as f713  # ty: ignore[unresolved-import]
 import e00718_layout as lay
 import e00718_retrieval as ret
 import numpy as np
@@ -90,7 +90,7 @@ def age_histogram(*, tables: dict[str, ret.RowTable]) -> pl.DataFrame:
 def ages_chart(*, hist: pl.DataFrame, title: list[str]) -> alt.Chart:
     arms = hist["arm"].unique(maintain_order=True).to_list()
     return (
-        alt.Chart(hist, width=WIDTH, height=170)  # ty: ignore[missing-attribute]
+        alt.Chart(hist, width=WIDTH, height=170)  # ty: ignore[unresolved-attribute]
         .mark_bar()
         .encode(
             x=alt.X(
@@ -115,7 +115,7 @@ def distance_chart(*, data: pl.DataFrame, title: list[str]) -> alt.Chart:
     """  # noqa: D205
     arms = data["arm"].unique(maintain_order=True).to_list()
     return (
-        alt.Chart(data, width=WIDTH, height=170)  # ty: ignore[missing-attribute]
+        alt.Chart(data, width=WIDTH, height=170)  # ty: ignore[unresolved-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X(
@@ -144,13 +144,13 @@ def contrast_primary_chart(
     shown = rows.filter(pl.col("arm") != reference)
     arms = shown["arm"].unique(maintain_order=True).to_list()
     order = sorted(shown["primary"].unique().to_list(), key=lambda s: int(s[1:]))
-    base = alt.Chart(shown, width=WIDTH, height=420)  # ty: ignore[missing-attribute]
+    base = alt.Chart(shown, width=WIDTH, height=420)  # ty: ignore[unresolved-attribute]
     zero = (
-        alt.Chart(pl.DataFrame({"z": [0.0]}))  # ty: ignore[missing-attribute]
+        alt.Chart(pl.DataFrame({"z": [0.0]}))  # ty: ignore[unresolved-attribute]
         .mark_rule(color="#222222", strokeDash=[4, 3])
         .encode(x="z:Q")
-    )  # ty: ignore[missing-attribute]
-    dots = base.mark_circle(size=70, opacity=0.9).encode(  # ty: ignore[missing-attribute]
+    )  # ty: ignore[unresolved-attribute]
+    dots = base.mark_circle(size=70, opacity=0.9).encode(  # ty: ignore[unresolved-attribute]
         x=alt.X(
             "crps_minus_reference:Q",
             title=f"CRPS minus that of {reference} (points of capacity; more negative is better; the dashed line is no difference)",
@@ -160,7 +160,7 @@ def contrast_primary_chart(
             "arm:N", scale=domain_of(arms=arms), title="Arm", legend=alt.Legend(orient="top")
         ),
     )
-    return alt.layer(zero, dots).properties(title=title_of(lines=title))  # ty: ignore[invalid-explicit-return]
+    return alt.layer(zero, dots).properties(title=title_of(lines=title))  # ty: ignore[invalid-return-type]
 
 
 def series_chart(
@@ -186,21 +186,21 @@ def series_chart(
     )
     panels = []
     for arm in arms:
-        sub = alt.Chart(d, width=WIDTH, height=110).transform_filter(alt.datum.arm == arm)  # ty: ignore[missing-attribute]
+        sub = alt.Chart(d, width=WIDTH, height=110).transform_filter(alt.datum.arm == arm)  # ty: ignore[unresolved-attribute]
         light = LIGHT.get(arm, theme.DATA_SKY_LIGHT)
         panels.append(
             alt.layer(
-                sub.mark_area(color=light, opacity=0.45).encode(  # ty: ignore[missing-attribute]
+                sub.mark_area(color=light, opacity=0.45).encode(  # ty: ignore[unresolved-attribute]
                     x=x, y=alt.Y("q05:Q", title="Power (% of capacity)"), y2="q95:Q"
-                ),  # ty: ignore[missing-attribute]
-                sub.mark_area(color=light, opacity=0.9).encode(x=x, y="q25:Q", y2="q75:Q"),  # ty: ignore[missing-attribute]
-                sub.mark_line(color=COLOUR[arm], strokeWidth=1.6, clip=True).encode(x=x, y="q50:Q"),  # ty: ignore[missing-attribute]
-                sub.mark_line(color="#222222", strokeWidth=1.0, clip=True).encode(  # ty: ignore[missing-attribute]
+                ),  # ty: ignore[unresolved-attribute]
+                sub.mark_area(color=light, opacity=0.9).encode(x=x, y="q25:Q", y2="q75:Q"),  # ty: ignore[unresolved-attribute]
+                sub.mark_line(color=COLOUR[arm], strokeWidth=1.6, clip=True).encode(x=x, y="q50:Q"),  # ty: ignore[unresolved-attribute]
+                sub.mark_line(color="#222222", strokeWidth=1.0, clip=True).encode(  # ty: ignore[unresolved-attribute]
                     x=x, y="actual:Q"
-                ),  # ty: ignore[missing-attribute]
+                ),  # ty: ignore[unresolved-attribute]
             ).properties(title=alt.TitleParams(arm, anchor="start", fontSize=11))
         )
-    return alt.vconcat(*panels).properties(title=title_of(lines=title))  # ty: ignore[invalid-explicit-return]
+    return alt.vconcat(*panels).properties(title=title_of(lines=title))  # ty: ignore[invalid-return-type]
 
 
 def alpha_chart(*, by_bucket: dict[str, np.ndarray], title: list[str]) -> alt.Chart:
@@ -212,7 +212,7 @@ def alpha_chart(*, by_bucket: dict[str, np.ndarray], title: list[str]) -> alt.Ch
     ]
     arms = list(by_bucket)
     return (
-        alt.Chart(pl.DataFrame(rows), width=WIDTH, height=170)  # ty: ignore[missing-attribute]
+        alt.Chart(pl.DataFrame(rows), width=WIDTH, height=170)  # ty: ignore[unresolved-attribute]
         .mark_bar()
         .encode(
             x=alt.X(
@@ -235,7 +235,7 @@ def attention_heat(*, maps: dict[str, np.ndarray], title: str) -> alt.Chart:
     """Heat maps of the weights `alpha` (rows by half-hours), one panel per arm (the weights of
     experiment 713's attention figure).
     """  # noqa: D205
-    import e00713_attention as att713  # ty: ignore[import-not-found]
+    import e00713_attention as att713  # ty: ignore[unresolved-import]
 
     return att713.heat_chart(
         frames=maps,
@@ -258,8 +258,8 @@ def series_frame(
     """Return the quantiles (points of capacity) and the actual of one Primary and origin from the
     stored forecasts of `arm` (F9's folder or experiment 713's).
     """  # noqa: D205
-    import e00422_prep as prep422  # ty: ignore[import-not-found]
-    import e00578_common as k578  # ty: ignore[import-not-found]
+    import e00422_prep as prep422  # ty: ignore[unresolved-import]
+    import e00578_common as k578  # ty: ignore[unresolved-import]
     import e00718_score as sc
 
     sites = k578.sites()
@@ -335,7 +335,7 @@ def cmd_contrasts(*, out_dir: Path, part: int) -> None:
 
 
 def cmd_series(*, out_dir: Path, part: int) -> None:
-    import e00713_score as s713  # ty: ignore[import-not-found]
+    import e00713_score as s713  # ty: ignore[unresolved-import]
     import e00718_contrasts as ct
     from studies.sources import ML_EXPERIMENTS_DATA_DIR
 

@@ -26,12 +26,12 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Final
 
-import e00707_arms as arms  # ty: ignore[import-not-found]
-import e00707_common as common  # ty: ignore[import-not-found]
-import e00707_prep as prep  # ty: ignore[import-not-found]
+import e00707_arms as arms  # ty: ignore[unresolved-import]
+import e00707_common as common  # ty: ignore[unresolved-import]
+import e00707_prep as prep  # ty: ignore[unresolved-import]
 import numpy as np
 import polars as pl
-from e00707_models import Layout  # ty: ignore[import-not-found]
+from e00707_models import Layout  # ty: ignore[unresolved-import]
 
 SHORT_HISTORY: Final[tuple[str, ...]] = ("D15", "D18")
 CUT: Final[datetime] = datetime(2025, 3, 1, tzinfo=UTC)

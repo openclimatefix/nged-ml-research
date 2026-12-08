@@ -175,7 +175,7 @@ def run_job(
     if arms is None:
         arms = common.arms_of(month=month, seed=seed)
     import e00738_fit as fit
-    import torch  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[unresolved-import]
 
     pending = [
         a
@@ -265,7 +265,7 @@ def run_job(
 
 def month_idx_650(*, month: str) -> int:
     """Return experiment 650's month key: the grid index of the month's start (it keys the draw)."""
-    import e00650_common as c650  # ty: ignore[import-not-found]
+    import e00650_common as c650  # ty: ignore[unresolved-import]
 
     return int(c650.month_start_idx(month=month))
 

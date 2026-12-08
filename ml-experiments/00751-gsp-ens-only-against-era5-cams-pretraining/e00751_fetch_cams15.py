@@ -46,10 +46,10 @@ import time
 from pathlib import Path
 from typing import Final, NamedTuple
 
-import demand_inputs  # ty: ignore[import-not-found]
-import fetch_cams_demand_points as hourly  # ty: ignore[import-not-found]
+import demand_inputs  # ty: ignore[unresolved-import]
+import fetch_cams_demand_points as hourly  # ty: ignore[unresolved-import]
 import polars as pl
-from lineage import write_lineage_note, write_readme  # ty: ignore[import-not-found]
+from lineage import write_lineage_note, write_readme  # ty: ignore[unresolved-import]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -284,7 +284,7 @@ def fetch_one(*, chunk: PointChunk) -> Path:
     if hourly.is_downloaded(path=destination):
         return destination
 
-    import cdsapi  # ty: ignore[import-not-found]  # `uv run --with cdsapi` only
+    import cdsapi  # ty: ignore[unresolved-import]  # `uv run --with cdsapi` only
 
     client = cdsapi.Client(
         url=hourly.ADS_URL,

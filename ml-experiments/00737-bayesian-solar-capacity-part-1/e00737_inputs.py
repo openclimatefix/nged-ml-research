@@ -19,8 +19,8 @@ from datetime import timedelta
 from functools import lru_cache
 from typing import Final
 
-import e00039_common as c39  # ty: ignore[import-not-found]
-import e00653_common as c653  # ty: ignore[import-not-found]
+import e00039_common as c39  # ty: ignore[unresolved-import]
+import e00653_common as c653  # ty: ignore[unresolved-import]
 import numpy as np
 import polars as pl
 from e00737_common import (

@@ -15,14 +15,14 @@ change are imported.
 import time
 from collections.abc import Callable
 
-import e00558_lags as lags  # ty: ignore[import-not-found]
-import e00713_layout as lay713  # ty: ignore[import-not-found]
-import e00713_model as mdl  # ty: ignore[import-not-found]
-import e00713_train as tr  # ty: ignore[import-not-found]
+import e00558_lags as lags  # ty: ignore[unresolved-import]
+import e00713_layout as lay713  # ty: ignore[unresolved-import]
+import e00713_model as mdl  # ty: ignore[unresolved-import]
+import e00713_train as tr  # ty: ignore[unresolved-import]
 import e00718_batch as fb
 import e00718_model as f9
 import numpy as np
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 
 SECOND_SCHEDULE_DAYS = 380
 """The second schedule starts this many days before the first target (the 379-day pool plus one)."""
@@ -41,7 +41,7 @@ def synthetic_source(
     on `[0, c.min - 768)` for arm `UX`, from a generator seeded by (month, 1) at the same
     coverage share. The ranges are disjoint, so the schedules never overlap.
     """  # noqa: D205
-    import e00581_bank as bank  # ty: ignore[import-not-found]
+    import e00581_bank as bank  # ty: ignore[unresolved-import]
 
     first_target = int(samples.c_idx.min())
     first = first_target - tr.SYNTHETIC_FIRST_MARGIN

@@ -16,7 +16,7 @@ import hashlib
 from pathlib import Path
 from typing import Final
 
-import fetch_cams_demand_points as published  # ty: ignore[import-not-found]
+import fetch_cams_demand_points as published  # ty: ignore[unresolved-import]
 import polars as pl
 
 FIRST: Final[str] = "2026-11-01"

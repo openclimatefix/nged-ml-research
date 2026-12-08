@@ -23,7 +23,7 @@ import argparse
 from datetime import UTC, datetime
 from pathlib import Path
 
-import e00668_compare_primaries as cp  # ty: ignore[import-not-found]
+import e00668_compare_primaries as cp  # ty: ignore[unresolved-import]
 import e00701_protocol as proto
 import polars as pl
 

@@ -13,10 +13,10 @@ import argparse
 from datetime import UTC, datetime
 from typing import Final
 
-import e00087_common as common  # ty: ignore[import-not-found]
-import e00087_fit_demand as fd  # ty: ignore[import-not-found]
-import e00397_prep as prep  # ty: ignore[import-not-found]
-import e00633_common as k633  # ty: ignore[import-not-found]
+import e00087_common as common  # ty: ignore[unresolved-import]
+import e00087_fit_demand as fd  # ty: ignore[unresolved-import]
+import e00397_prep as prep  # ty: ignore[unresolved-import]
+import e00633_common as k633  # ty: ignore[unresolved-import]
 import e00771_common as k
 import e00771_rows as rows
 import e00771_sites as sites

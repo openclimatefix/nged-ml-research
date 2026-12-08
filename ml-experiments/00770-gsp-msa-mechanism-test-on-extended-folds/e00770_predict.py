@@ -24,17 +24,17 @@ import json
 import sys
 from pathlib import Path
 
-import e00397_models as base_models  # ty: ignore[import-not-found]
-import e00713_layout as lay  # ty: ignore[import-not-found]
-import e00713_model as mdl  # ty: ignore[import-not-found]
-import e00713_train as tr  # ty: ignore[import-not-found]
-import e00740_score as k740score  # ty: ignore[import-not-found]
+import e00397_models as base_models  # ty: ignore[unresolved-import]
+import e00713_layout as lay  # ty: ignore[unresolved-import]
+import e00713_model as mdl  # ty: ignore[unresolved-import]
+import e00713_train as tr  # ty: ignore[unresolved-import]
+import e00740_score as k740score  # ty: ignore[unresolved-import]
 import e00770_common as mine
 import e00770_inputs as inputs
 import e00770_patch  # noqa: F401
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 from e00770_model import GspMsaNet
 
 BATCH: int = 256

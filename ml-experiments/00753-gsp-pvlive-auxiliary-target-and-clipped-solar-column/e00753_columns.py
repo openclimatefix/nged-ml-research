@@ -257,7 +257,7 @@ def u_numpy(*, shortwave: np.ndarray, ghi_cs: np.ndarray, g_cs: np.ndarray) -> n
 
 def series_coordinates() -> list[tuple[float, float]]:
     """Return the (latitude, longitude) of sites D1 and D6, in primary order."""
-    import e00087_common as common  # ty: ignore[import-not-found]
+    import e00087_common as common  # ty: ignore[unresolved-import]
 
     table = common.series_table().filter(pl.col("site").is_in(list(GRID_SITES)))
     rows = {
@@ -276,8 +276,8 @@ def solar_grid() -> dict[str, np.ndarray]:
     Raises:
         ValueError: If the module's grid constants differ from the experiments' modules.
     """
-    import e00087_common as common  # ty: ignore[import-not-found]
-    import e00633_common as k633  # ty: ignore[import-not-found]
+    import e00087_common as common  # ty: ignore[unresolved-import]
+    import e00633_common as k633  # ty: ignore[unresolved-import]
     import pvlib
     from ml_core.features._radiation import _half_hour_clear_sky
 
@@ -377,7 +377,7 @@ def node_summary_dir() -> Path:
     Experiment 669's fold module points `prep.SUMMARY_DIR` here; the checks and figures read the
     same folder directly, because they run in a process where that module is not installed.
     """
-    import e00633_common as k633  # ty: ignore[import-not-found]
+    import e00633_common as k633  # ty: ignore[unresolved-import]
 
     return k633.ROOT / "inputs" / "ens_summary_nodes"
 

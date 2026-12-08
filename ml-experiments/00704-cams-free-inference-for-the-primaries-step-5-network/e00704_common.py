@@ -2,7 +2,7 @@
 
 from typing import Final
 
-import e00437_features as f437  # ty: ignore[import-not-found]
+import e00437_features as f437  # ty: ignore[unresolved-import]
 import numpy as np
 
 DAY_US: Final = 86_400 * 1_000_000

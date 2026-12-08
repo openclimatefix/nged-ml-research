@@ -185,10 +185,10 @@ def install(*, e: Any, window_days: int) -> None:
         e: The module of experiment 574 after experiment 677's `fold.install` has run.
         window_days: Days before the refit at which the ENS window starts.
     """
-    import e00428_data as data  # ty: ignore[import-not-found]
-    import e00437_features as f437  # ty: ignore[import-not-found]
-    import e00510_common as c510  # ty: ignore[import-not-found]
-    import e00560_data as d560  # ty: ignore[import-not-found]
+    import e00428_data as data  # ty: ignore[unresolved-import]
+    import e00437_features as f437  # ty: ignore[unresolved-import]
+    import e00510_common as c510  # ty: ignore[unresolved-import]
+    import e00560_data as d560  # ty: ignore[unresolved-import]
 
     main_dir = Path(e.prep.RAW_DIR) / ("summary")
     merged = MergedRaw(main_dir=main_dir.parent)
@@ -234,7 +234,7 @@ def patch_cams_zero() -> None:
     refuses a folder other than experiment 704's `drop` tables or this experiment's long tables.
     Experiment 704's own patch cannot be imported: its `table_path` insists on its own folder.
     """
-    import e00437_features as f437  # ty: ignore[import-not-found]
+    import e00437_features as f437  # ty: ignore[unresolved-import]
     import numpy as np_
 
     original = f437.pretrain_extras
@@ -277,7 +277,7 @@ def patch_cams_zero() -> None:
 
 def use_drop_tables() -> None:
     """Point experiment 437's table reads at experiment 704's `drop` tables (the 730-day window and the gate)."""
-    import e00437_features as f437  # ty: ignore[import-not-found]
+    import e00437_features as f437  # ty: ignore[unresolved-import]
 
     assert_cams_zero(folder=DROP_TABLES)
     f437.TRAILING_DIR = DROP_TABLES
@@ -322,10 +322,10 @@ def coverage() -> None:
 
 def build437() -> None:
     """Build experiment 437's trailing tables for the long summary folder."""
-    import e00087_common as common  # ty: ignore[import-not-found]
-    import e00397_prep as prep  # ty: ignore[import-not-found]
-    import e00437_features as f437  # ty: ignore[import-not-found]
-    import e00677_extend as ext  # ty: ignore[import-not-found]
+    import e00087_common as common  # ty: ignore[unresolved-import]
+    import e00397_prep as prep  # ty: ignore[unresolved-import]
+    import e00437_features as f437  # ty: ignore[unresolved-import]
+    import e00677_extend as ext  # ty: ignore[unresolved-import]
     import polars as pl
 
     def load_summary(*, series_id: int) -> pl.DataFrame:

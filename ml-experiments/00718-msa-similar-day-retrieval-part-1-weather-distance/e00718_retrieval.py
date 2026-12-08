@@ -162,7 +162,7 @@ def day_class_for_grid(*, grid_start_us: int, n_grid: int, holidays: set[date]) 
     holiday in England, 4 bridge day from 27 to 31 December, 5 Christmas Eve weekday, and 6 first
     working days from 2 to 5 January. The order of tests is the exploration's.
     """  # noqa: D205
-    import e00713_layout as lay713  # ty: ignore[import-not-found]
+    import e00713_layout as lay713  # ty: ignore[unresolved-import]
 
     local_s = lay713._local_seconds(grid_start_us=grid_start_us, n_grid=n_grid)
     local_day = local_s // 86_400

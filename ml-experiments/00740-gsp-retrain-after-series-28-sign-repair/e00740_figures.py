@@ -123,7 +123,7 @@ def crps_by_lead(*, summary: pl.DataFrame, rows: str) -> alt.TopLevelMixin:
     )
     lines = base.mark_line(point=True, aria=False)
     return (
-        lines.properties(width=WIDTH - 80, height=180)  # ty: ignore[missing-attribute]
+        lines.properties(width=WIDTH - 80, height=180)  # ty: ignore[unresolved-attribute]
         .facet(row=alt.Row("series:N", title=None))
         .properties(
             title=alt.Title(
@@ -157,17 +157,17 @@ def monthly_gap(*, summary: pl.DataFrame) -> alt.TopLevelMixin:
         )
         x = alt.X("month:O", title="Fold (test month)")
         band = (
-            alt.Chart(mine_rows)  # ty: ignore[missing-attribute]
+            alt.Chart(mine_rows)  # ty: ignore[unresolved-attribute]
             .mark_bar(color=ocf_theme.DATA_SKY_LIGHT, opacity=0.8, width=24, aria=False)
             .encode(x=x, y=alt.Y("lo:Q", title="R − W (pts)"), y2="hi:Q")
         )
         zero = (
-            alt.Chart(pl.DataFrame({"y": [0.0]}))  # ty: ignore[missing-attribute]
+            alt.Chart(pl.DataFrame({"y": [0.0]}))  # ty: ignore[unresolved-attribute]
             .mark_rule(color="#666666")
             .encode(y="y:Q")
         )
         line = (
-            alt.Chart(mine_rows)  # ty: ignore[missing-attribute]
+            alt.Chart(mine_rows)  # ty: ignore[unresolved-attribute]
             .mark_line(
                 point=alt.OverlayMarkDef(color=ocf_theme.BRAND_ORANGE, size=50),
                 color=ocf_theme.BRAND_ORANGE,
@@ -176,7 +176,7 @@ def monthly_gap(*, summary: pl.DataFrame) -> alt.TopLevelMixin:
             .encode(x=x, y="gap:Q")
         )
         dots = (
-            alt.Chart(seeds)  # ty: ignore[missing-attribute]
+            alt.Chart(seeds)  # ty: ignore[unresolved-attribute]
             .mark_point(color=ocf_theme.BRAND_ORANGE, shape="cross", size=40, aria=False)
             .encode(x=x, y="value:Q")
         )
@@ -229,15 +229,15 @@ def forecast_panel(
     axis = alt.Axis(format="%a %d %b", tickCount={"interval": "day", "step": step}, labelAngle=0)
     hue = SYSTEMS[next(s for s in SYSTEMS if f"Arm {arm}" in s)]
     band = (
-        alt.Chart(f)  # ty: ignore[missing-attribute]
+        alt.Chart(f)  # ty: ignore[unresolved-attribute]
         .mark_area(color=hue, opacity=0.25, aria=False)
         .encode(
             x=alt.X("valid_time:T", title=None, axis=axis), y=alt.Y("q05:Q", title="MW"), y2="q95:Q"
         )
     )
-    median = alt.Chart(f).mark_line(color=hue, aria=False).encode(x="valid_time:T", y="q50:Q")  # ty: ignore[missing-attribute]
+    median = alt.Chart(f).mark_line(color=hue, aria=False).encode(x="valid_time:T", y="q50:Q")  # ty: ignore[unresolved-attribute]
     obs = (
-        alt.Chart(t)  # ty: ignore[missing-attribute]
+        alt.Chart(t)  # ty: ignore[unresolved-attribute]
         .mark_line(color="#222222", strokeWidth=1, aria=False)
         .encode(x="valid_time:T", y="power:Q")
     )
@@ -335,7 +335,7 @@ def loss_histories(*, month: str, seed: int) -> alt.TopLevelMixin:
             ]
         data = pl.DataFrame(rows)
         line = (
-            alt.Chart(data)  # ty: ignore[missing-attribute]
+            alt.Chart(data)  # ty: ignore[unresolved-attribute]
             .mark_line(point=True, aria=False)
             .encode(
                 x=alt.X(
@@ -360,12 +360,12 @@ def loss_histories(*, month: str, seed: int) -> alt.TopLevelMixin:
         )
         best = pl.DataFrame({"epoch": [body["best_epoch"]], "label": ["stored"]})
         rule = (
-            alt.Chart(best)  # ty: ignore[missing-attribute]
+            alt.Chart(best)  # ty: ignore[unresolved-attribute]
             .mark_rule(color="#333333", strokeDash=[5, 3], strokeWidth=2)
             .encode(x="epoch:Q")
         )
         text = (
-            alt.Chart(best)  # ty: ignore[missing-attribute]
+            alt.Chart(best)  # ty: ignore[unresolved-attribute]
             .mark_text(align="left", dx=4, dy=-60, color="#333333")
             .encode(x="epoch:Q", text="label:N")
         )

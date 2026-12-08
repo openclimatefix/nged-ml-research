@@ -14,9 +14,9 @@ import json
 import sys
 from datetime import UTC, datetime, timedelta
 
-import e00048_build_frames as build  # ty: ignore[import-not-found]
-import e00397_prep as prep  # ty: ignore[import-not-found]
-import e00677_extend as ext  # ty: ignore[import-not-found]
+import e00048_build_frames as build  # ty: ignore[unresolved-import]
+import e00397_prep as prep  # ty: ignore[unresolved-import]
+import e00677_extend as ext  # ty: ignore[unresolved-import]
 import numpy as np
 import polars as pl
 from ml_core.features._nwp import _upsample_nwp_to_half_hourly

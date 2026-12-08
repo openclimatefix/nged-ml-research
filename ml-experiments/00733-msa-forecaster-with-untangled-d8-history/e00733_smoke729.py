@@ -18,9 +18,9 @@ def main() -> int:
     Returns:
         0 when every check passed, 1 otherwise.
     """
-    import e00729_stages as stages  # ty: ignore[import-not-found]
-    import e00730_banks as banks730  # ty: ignore[import-not-found]
-    import smoke_real_files as script  # ty: ignore[import-not-found]
+    import e00729_stages as stages  # ty: ignore[unresolved-import]
+    import e00730_banks as banks730  # ty: ignore[unresolved-import]
+    import smoke_real_files as script  # ty: ignore[unresolved-import]
 
     root_730 = paths.root_730()
 

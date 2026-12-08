@@ -34,14 +34,14 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Final
 
-import e00428_data as data  # ty: ignore[import-not-found]
-import e00448_run as r448  # ty: ignore[import-not-found]
-import e00510_common as c  # ty: ignore[import-not-found]
-import e00510_fit as f510  # ty: ignore[import-not-found]
+import e00428_data as data  # ty: ignore[unresolved-import]
+import e00448_run as r448  # ty: ignore[unresolved-import]
+import e00510_common as c  # ty: ignore[unresolved-import]
+import e00510_fit as f510  # ty: ignore[unresolved-import]
 import e00511_common as k
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 
 W: Final[Path] = k.WORK_DIR
 E510: Final[Path] = k.E510_WORK

@@ -747,7 +747,7 @@ def stage_real(
         import e00729_stages as stages729
 
         sets = stages729.real_sets(ctx=ctx)  # ty: ignore[invalid-argument-type]
-        cal = ctx.table.calendar  # ty: ignore[missing-attribute]
+        cal = ctx.table.calendar  # ty: ignore[unresolved-attribute]
         rows = {k: real_rows_of(segments=v) for k, v in sets.items()}
         if pv is not None and rows["eras"].cosz.shape[0] == pv.shape[0]:
             out["p1"] = real.p1_night(
@@ -774,7 +774,7 @@ def stage_real(
         out.update(
             real_day_checks(
                 r1=rows["r1"], eras=rows["eras"], k1=rows["k1"], outputs=outputs,
-                day_eras=np.asarray(ctx.table.era), running_k1=running, edges=edges,  # ty: ignore[missing-attribute]
+                day_eras=np.asarray(ctx.table.era), running_k1=running, edges=edges,  # ty: ignore[unresolved-attribute]
                 closure_days=closure_days, dates=cal.dates.astype("datetime64[D]"),
                 private_log=private_log,
             )

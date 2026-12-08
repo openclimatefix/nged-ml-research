@@ -78,8 +78,8 @@ for _name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
     os.environ.setdefault(_name, "1")
 
 import e00666_common as common
-import e00742_common as e742  # ty: ignore[import-not-found]
-import e00743_common as e743  # ty: ignore[import-not-found]
+import e00742_common as e742  # ty: ignore[unresolved-import]
+import e00743_common as e743  # ty: ignore[unresolved-import]
 import e00745_common as paths
 import e00745_export as export
 import e00745_kinks as kinks
@@ -777,7 +777,7 @@ def print_calibration(*, name: str, report: dict[str, object]) -> None:
     """Print the base gate and the calibration's smallest failing heights."""
     print(f"\n== {name} ==", flush=True)
     base = report["base"]
-    for key, cell in base.items():  # ty: ignore[missing-attribute]
+    for key, cell in base.items():  # ty: ignore[unresolved-attribute]
         print(
             f"{key}: R_delta_edge {cell['R_delta_edge']:+.3f} "
             f"[{cell['R_delta_edge_lo']:+.3f}, {cell['R_delta_edge_hi']:+.3f}], largest |mean dH| "
@@ -1191,14 +1191,14 @@ def main() -> None:
     name = "wind (rough proxy), one-sided check: experiment 666's seed 0 against its seeds 1 and 2"
     reports[name] = calibrate_one_sided(new=wind_new, ref=wind_ref, solar=False, label=name)
     print(f"\n== {name} ==", flush=True)
-    for key, cell in reports[name]["base"].items():  # ty: ignore[missing-attribute]
+    for key, cell in reports[name]["base"].items():  # ty: ignore[unresolved-attribute]
         print(
             f"{key}: own R_edge {cell['R_edge_new']:+.3f}, reference R_edge "
             f"{cell['R_edge_ref']:+.3f}, floor {cell['floor']:.3f}, passes {cell['passes']}",
             flush=True,
         )
     print("smallest injected height (points of capacity) at which the check fails:", flush=True)
-    for key, height in reports[name]["smallest_failing_height"].items():  # ty: ignore[missing-attribute]
+    for key, height in reports[name]["smallest_failing_height"].items():  # ty: ignore[unresolved-attribute]
         shown = f"above {HEIGHTS[-1]:g}" if height is None else f"{height:g}"
         print(f"  {key}: fails at {shown}", flush=True)
     REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)

@@ -31,12 +31,12 @@ def contrasts_chart(*, frame: pl.DataFrame, order: list[str]) -> alt.LayerChart:
         The layered chart.
     """
     base = alt.Chart(frame).encode(y=alt.Y("contrast:N", sort=order, title=None))
-    bars = base.mark_rule(strokeWidth=3, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
+    bars = base.mark_rule(strokeWidth=3, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
         x=alt.X("lower:Q", title="CRPS of the pooled arm minus CRPS of O2 (points of capacity)"),
         x2="upper:Q",
     )
-    dots = base.mark_point(filled=True, size=90, color=ocf.DATA_BLUE).encode(x="point:Q")  # ty: ignore[missing-attribute]
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=OBSERVED).encode(x="x:Q")  # ty: ignore[missing-attribute]
+    dots = base.mark_point(filled=True, size=90, color=ocf.DATA_BLUE).encode(x="point:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=OBSERVED).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
     return (zero + bars + dots).properties(
         width=WIDTH - 230,
         height=160,
@@ -65,7 +65,7 @@ def panelled(*, panels: list[alt.LayerChart], title: str, subtitle: list[str]) -
     return (
         alt.vconcat(*panels)
         .resolve_scale(y="shared")
-        .properties(title=alt.TitleParams(title, subtitle=subtitle))  # ty: ignore[missing-attribute]
+        .properties(title=alt.TitleParams(title, subtitle=subtitle))
     )
 
 
@@ -94,13 +94,13 @@ def forecast_panels_chart(
         band = (
             alt.Chart(mine_.filter(pl.col("arm") == "PA"))
             .mark_area(opacity=0.25, color=ARM_COLOURS["PA"])
-            .encode(x=x, y=alt.Y("q05:Q", title="Power (% of capacity)"), y2="q95:Q")  # ty: ignore[missing-attribute]
+            .encode(x=x, y=alt.Y("q05:Q", title="Power (% of capacity)"), y2="q95:Q")  # ty: ignore[unresolved-attribute]
         )
-        medians = alt.Chart(mine_).mark_line(strokeWidth=1.5).encode(x=x, y="q50:Q", color=colour)  # ty: ignore[missing-attribute]
+        medians = alt.Chart(mine_).mark_line(strokeWidth=1.5).encode(x=x, y="q50:Q", color=colour)  # ty: ignore[unresolved-attribute]
         truth_line = (
             alt.Chart(observed.filter(pl.col("panel") == label))
             .mark_line(color=OBSERVED, strokeWidth=1.5)
-            .encode(x=x, y="observed:Q")  # ty: ignore[missing-attribute]
+            .encode(x=x, y="observed:Q")  # ty: ignore[unresolved-attribute]
         )
         return (band + medians + truth_line).properties(width=WIDTH - 80, height=130, title=label)
 
@@ -136,13 +136,13 @@ def public_panels_chart(
         band = (
             alt.Chart(mine_)
             .mark_area(opacity=0.25, color=ARM_COLOURS["PA"])
-            .encode(x=x, y=alt.Y("q05:Q", title="% of scoring capacity"), y2="q95:Q")  # ty: ignore[missing-attribute]
+            .encode(x=x, y=alt.Y("q05:Q", title="% of scoring capacity"), y2="q95:Q")  # ty: ignore[unresolved-attribute]
         )
-        median = alt.Chart(mine_).mark_line(color=ARM_COLOURS["PA"]).encode(x=x, y="q50:Q")  # ty: ignore[missing-attribute]
+        median = alt.Chart(mine_).mark_line(color=ARM_COLOURS["PA"]).encode(x=x, y="q50:Q")  # ty: ignore[unresolved-attribute]
         truth_line = (
             alt.Chart(observed.filter(pl.col("panel") == label))
             .mark_line(color=OBSERVED)
-            .encode(x=x, y="observed:Q")  # ty: ignore[missing-attribute]
+            .encode(x=x, y="observed:Q")  # ty: ignore[unresolved-attribute]
         )
         return (band + median + truth_line).properties(width=WIDTH - 80, height=90, title=label)
 
@@ -169,7 +169,7 @@ def map_chart(*, frame: pl.DataFrame) -> alt.Chart:
     return (
         alt.Chart(frame)
         .mark_circle(opacity=0.85)
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=alt.X(
                 "east:Q",
                 title="Distance east (degrees of longitude x cosine of 54 degrees north)",
@@ -211,7 +211,7 @@ def embeddings_chart(*, frame: pl.DataFrame, share: tuple[float, float]) -> alt.
         x=alt.X("x:Q", title=f"First component ({share[0]:.0%} of the variance)"),
         y=alt.Y("y:Q", title=f"Second component ({share[1]:.0%})"),
     )
-    points = base.mark_circle(size=70).encode(  # ty: ignore[missing-attribute]
+    points = base.mark_circle(size=70).encode(  # ty: ignore[unresolved-attribute]
         color=alt.Color(
             "kind:N",
             scale=alt.Scale(
@@ -221,7 +221,7 @@ def embeddings_chart(*, frame: pl.DataFrame, share: tuple[float, float]) -> alt.
         ),
         tooltip="gsp",
     )
-    text = base.mark_text(dx=6, dy=-6, fontSize=9).encode(text="gsp:N")  # ty: ignore[missing-attribute]
+    text = base.mark_text(dx=6, dy=-6, fontSize=9).encode(text="gsp:N")  # ty: ignore[unresolved-attribute]
     return (points + text).properties(
         width=WIDTH - 80,
         height=380,
@@ -247,7 +247,7 @@ def loss_chart(*, rows: list[dict[str, str | int | float]]) -> alt.FacetChart:
     return (
         alt.Chart(pl.DataFrame(rows))
         .mark_line(point=True)
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=alt.X("epoch:Q", title="Epoch"),
             y=alt.Y("loss:Q", title="Loss"),
             color=alt.Color(

@@ -40,7 +40,7 @@ from typing import Final
 import e00759_common as paths
 import e00759_score as score
 import numpy as np
-from e00667_export import KEYS, QCOLS  # ty: ignore[import-not-found]
+from e00667_export import KEYS, QCOLS  # ty: ignore[unresolved-import]
 
 REMAINING_P1_FITS: Final[int] = (len(paths.DEV_REFITS) - 1) * len(paths.DEV_SEEDS) * 2
 """P1 and P1P stage-2-and-3 fits left after 2025-11."""

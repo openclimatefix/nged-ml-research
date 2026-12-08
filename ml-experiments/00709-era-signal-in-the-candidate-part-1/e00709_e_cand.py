@@ -72,19 +72,19 @@ _argv += ["--months", *MINE.months]
 _argv += ["--seeds", *map(str, MINE.seeds)]
 sys.argv = _argv
 
-import e00574_fit as e  # ty: ignore[import-not-found]
-import e00578_common as k578  # ty: ignore[import-not-found]
-import e00581_bank as bank  # ty: ignore[import-not-found]
-import e00591_model as aux  # ty: ignore[import-not-found]
-import e00598_signals as s598  # ty: ignore[import-not-found]
-import e00613_nbmodel as mymodel  # ty: ignore[import-not-found]
-import e00613_nbsignals as sig  # ty: ignore[import-not-found]
+import e00574_fit as e  # ty: ignore[unresolved-import]
+import e00578_common as k578  # ty: ignore[unresolved-import]
+import e00581_bank as bank  # ty: ignore[unresolved-import]
+import e00591_model as aux  # ty: ignore[unresolved-import]
+import e00598_signals as s598  # ty: ignore[unresolved-import]
+import e00613_nbmodel as mymodel  # ty: ignore[unresolved-import]
+import e00613_nbsignals as sig  # ty: ignore[unresolved-import]
 import numpy as np
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
-import e00667_fold as fold  # ty: ignore[import-not-found]
-import e00709_e_stub as stub_frames  # ty: ignore[import-not-found]
+import e00667_fold as fold  # ty: ignore[unresolved-import]
+import e00709_e_stub as stub_frames  # ty: ignore[unresolved-import]
 
 assert list(MINE.months) == [fold.FINAL_MONTH], "one process per fold month: set E00667_MONTH"
 
@@ -216,7 +216,7 @@ e.new_model = new_model
 
 def world() -> s598.Neighbours:
     """Return the Primaries' electrical neighbours and capacities (experiment 582's table)."""
-    import e00400_blend as b400  # ty: ignore[import-not-found]
+    import e00400_blend as b400  # ty: ignore[unresolved-import]
 
     sm = k578.sites()
     labels = sm["label"].to_list()

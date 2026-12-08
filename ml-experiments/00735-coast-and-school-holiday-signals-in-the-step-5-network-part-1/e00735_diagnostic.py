@@ -21,8 +21,8 @@ from itertools import pairwise
 from pathlib import Path
 from typing import Final
 
-import e00011_term_dates as term_dates  # ty: ignore[import-not-found]
-import e00668_score_lib as lib  # ty: ignore[import-not-found]
+import e00011_term_dates as term_dates  # ty: ignore[unresolved-import]
+import e00668_score_lib as lib  # ty: ignore[unresolved-import]
 import holidays
 import numpy as np
 import polars as pl

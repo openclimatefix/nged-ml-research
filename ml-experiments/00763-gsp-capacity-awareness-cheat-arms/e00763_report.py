@@ -235,7 +235,7 @@ def interval_panel(
     )
     height = 36 * n
     stripes = (
-        alt.Chart(  # ty: ignore[missing-attribute]
+        alt.Chart(  # ty: ignore[unresolved-attribute]
             pl.DataFrame(
                 {"lo": [i - 0.5 for i in range(1, n, 2)], "hi": [i + 0.5 for i in range(1, n, 2)]}
             )
@@ -245,11 +245,11 @@ def interval_panel(
     )
     base = alt.Chart(data)
     bars = (
-        base.transform_filter("datum.lower != null")  # ty: ignore[missing-attribute]
+        base.transform_filter("datum.lower != null")  # ty: ignore[unresolved-attribute]
         .mark_rule(strokeWidth=3)
         .encode(y=y, x=alt.X("lower:Q", title=x_title), x2="upper:Q", color=colour)
     )
-    dots = base.mark_point(aria=False, filled=True, size=70, opacity=1).encode(  # ty: ignore[missing-attribute]
+    dots = base.mark_point(aria=False, filled=True, size=70, opacity=1).encode(  # ty: ignore[unresolved-attribute]
         y=y,
         x=alt.X("point:Q", title=x_title),
         color=colour,
@@ -265,7 +265,7 @@ def interval_panel(
     layers = [stripes, bars, dots]
     if with_zero_rule:
         layers.append(
-            alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
+            alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
             .mark_rule(color="black", strokeDash=[4, 3])
             .encode(x="x:Q")
         )
@@ -325,7 +325,7 @@ def contrasts_figure() -> None:
     chart = alt.vconcat(*panels).resolve_scale(color="shared")
     save(
         chart=titled(
-            chart=chart,  # ty: ignore[invalid-argument-type]
+            chart=chart,
             title=(
                 "Neither capacity-aware arm beat its placebo, and every development interval "
                 "spans zero"
@@ -382,7 +382,7 @@ def per_fold_figure() -> None:
             legend=alt.Legend(title=None, orient="top"),
         )
         line = (
-            alt.Chart(data)  # ty: ignore[missing-attribute]
+            alt.Chart(data)  # ty: ignore[unresolved-attribute]
             .mark_line(strokeWidth=2)
             .encode(
                 x=alt.X(
@@ -395,7 +395,7 @@ def per_fold_figure() -> None:
             )
         )
         dots = (
-            alt.Chart(data)  # ty: ignore[missing-attribute]
+            alt.Chart(data)  # ty: ignore[unresolved-attribute]
             .mark_point(aria=False, filled=True, size=40, opacity=1)
             .encode(
                 x="date:T",
@@ -409,12 +409,12 @@ def per_fold_figure() -> None:
             )
         )
         zero = (
-            alt.Chart(pl.DataFrame({"y": [0.0]}))  # ty: ignore[missing-attribute]
+            alt.Chart(pl.DataFrame({"y": [0.0]}))  # ty: ignore[unresolved-attribute]
             .mark_rule(color="black", strokeDash=[4, 3])
             .encode(y="y:Q")
         )
         step = (
-            alt.Chart(pl.DataFrame({"x": [date(2025, 1, 30)]}))  # ty: ignore[missing-attribute]
+            alt.Chart(pl.DataFrame({"x": [date(2025, 1, 30)]}))  # ty: ignore[unresolved-attribute]
             .mark_rule(color=theme.GREY_3, strokeWidth=2)
             .encode(x="x:T")
         )
@@ -487,12 +487,12 @@ def capacity_figure() -> None:
             legend=alt.Legend(title=None, orient="top", columns=1, labelLimit=600),
         )
         capacity = (
-            alt.Chart(daily)  # ty: ignore[missing-attribute]
+            alt.Chart(daily)  # ty: ignore[unresolved-attribute]
             .mark_line(strokeWidth=3, interpolate="step-after")
             .encode(x=x, y=alt.Y("mw:Q", title="Capacity (MWp, DC)"), color=colour)
         )
         lines_layer = (
-            alt.Chart(placebo)  # ty: ignore[missing-attribute]
+            alt.Chart(placebo)  # ty: ignore[unresolved-attribute]
             .mark_line(strokeWidth=1.2, opacity=0.8)
             .encode(x=x, y="mw:Q", detail="fold:N", color=colour)
         )
@@ -504,12 +504,12 @@ def capacity_figure() -> None:
             for i, (d, mw) in enumerate(s for s in cap.KNOWN_STEPS[series] if s[0] >= "2024-01-01")
         ]
         steps = (
-            alt.Chart(pl.DataFrame(step_rows))  # ty: ignore[missing-attribute]
+            alt.Chart(pl.DataFrame(step_rows))  # ty: ignore[unresolved-attribute]
             .mark_rule(color="grey", strokeDash=[2, 3])
             .encode(x="x:T")
         )
         step_texts = [
-            alt.Chart(pl.DataFrame([row]))  # ty: ignore[missing-attribute]
+            alt.Chart(pl.DataFrame([row]))  # ty: ignore[unresolved-attribute]
             .mark_text(align="left", baseline="top", dx=4, dy=4 + 80 * i, fontSize=11)
             .encode(x="x:T", y=alt.value(0), text="label:N")
             for i, row in enumerate(step_rows)
@@ -521,7 +521,7 @@ def capacity_figure() -> None:
         )
     save(
         chart=titled(
-            chart=alt.vconcat(*panels).resolve_scale(color="shared"),  # ty: ignore[invalid-argument-type]
+            chart=alt.vconcat(*panels).resolve_scale(color="shared"),
             title=(
                 "The capacity grows in steps, and the placebo gives the same start and end by a "
                 "straight line"
@@ -580,7 +580,7 @@ def timing_figure() -> None:
         )
     save(
         chart=titled(
-            chart=alt.vconcat(*panels).resolve_scale(color="shared"),  # ty: ignore[invalid-argument-type]
+            chart=alt.vconcat(*panels).resolve_scale(color="shared"),
             title=(
                 "Around the +70 MW step at Bicker Fen, the capacity input is not clearly better "
                 "than its placebo"
@@ -637,9 +637,7 @@ def strata_figure(*, column: str, name: str, title: str, subtitle: str, x_title:
         )
     save(
         chart=titled(
-            chart=alt.vconcat(*panels).resolve_scale(color="shared"),  # ty: ignore[invalid-argument-type]
-            title=title,
-            subtitle=subtitle,  # ty: ignore[invalid-argument-type]
+            chart=alt.vconcat(*panels).resolve_scale(color="shared"), title=title, subtitle=subtitle
         ),
         name=name,
     )
@@ -753,7 +751,7 @@ def example_chart(
     for arm in forecasts:
         data = window.filter(pl.col("arm") == arm)
         outer = (
-            alt.Chart(data)  # ty: ignore[missing-attribute]
+            alt.Chart(data)  # ty: ignore[unresolved-attribute]
             .mark_area(color=ARM_COLOUR[arm], opacity=0.25)
             .encode(
                 x=x,
@@ -762,24 +760,24 @@ def example_chart(
             )
         )
         inner = (
-            alt.Chart(data)  # ty: ignore[missing-attribute]
+            alt.Chart(data)  # ty: ignore[unresolved-attribute]
             .mark_area(color=ARM_COLOUR[arm], opacity=0.45)
             .encode(x=x, y=alt.Y(f"{BAND_INNER[0]}:Q", scale=y_scale), y2=f"{BAND_INNER[1]}:Q")
         )
         median = (
-            alt.Chart(data)  # ty: ignore[missing-attribute]
+            alt.Chart(data)  # ty: ignore[unresolved-attribute]
             .mark_line(color=ARM_COLOUR[arm], strokeWidth=2)
             .encode(x=x, y=alt.Y("q50:Q", scale=y_scale))
         )
         reading = (
-            alt.Chart(actual)  # ty: ignore[missing-attribute]
+            alt.Chart(actual)  # ty: ignore[unresolved-attribute]
             .mark_line(color=theme.BLACK_1, strokeWidth=1.5)
             .encode(x=x, y=alt.Y("power:Q", scale=y_scale))
         )
         layers = [outer, inner, median, reading]
         if horizon == "full":
             layers.append(
-                alt.Chart(pl.DataFrame({"x": [5.0]}))  # ty: ignore[missing-attribute]
+                alt.Chart(pl.DataFrame({"x": [5.0]}))  # ty: ignore[unresolved-attribute]
                 .mark_rule(color="grey", strokeDash=[4, 3])
                 .encode(x="x:Q")
             )
@@ -888,7 +886,7 @@ def loss_figure() -> None:
             legend=alt.Legend(title=None, orient="top"),
         )
         lines = (
-            alt.Chart(data)  # ty: ignore[missing-attribute]
+            alt.Chart(data)  # ty: ignore[unresolved-attribute]
             .mark_line(strokeWidth=2)
             .encode(
                 x=alt.X("epoch:Q", title="Epoch", axis=alt.Axis(tickMinStep=1)),
@@ -902,7 +900,7 @@ def loss_figure() -> None:
             )
         )
         best = (
-            alt.Chart(  # ty: ignore[missing-attribute]
+            alt.Chart(  # ty: ignore[unresolved-attribute]
                 data.filter((pl.col("epoch") == pl.col("best")) & (pl.col("set") == "validation"))
             )
             .mark_point(
@@ -919,7 +917,7 @@ def loss_figure() -> None:
         panels.append(alt.layer(lines, best).properties(width=WIDTH, height=190, title=label))
     save(
         chart=titled(
-            chart=alt.vconcat(*panels).resolve_scale(color="shared"),  # ty: ignore[invalid-argument-type]
+            chart=alt.vconcat(*panels).resolve_scale(color="shared"),
             title=(
                 "In this fold and seed, Ca and Ta reach a lower loss than RL, Cb, and Tb, and Ca "
                 "and Ta behave alike"
@@ -939,7 +937,7 @@ def loss_figure() -> None:
 
 def cap_norms_of(*, arm: str) -> list[dict[str, Any]]:
     """Return the capacity-vector or solar-output norms of an arm's saved networks (CPU)."""
-    import torch  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[unresolved-import]
 
     rows = []
     work = common.work_dir(arm=arm)
@@ -1022,7 +1020,7 @@ def weights_figure() -> None:
         "date:T", title=None, axis=alt.Axis(format="%Y-%m", labelAngle=-45, tickCount="month")
     )
     cap_chart = (
-        alt.Chart(capacity)  # ty: ignore[missing-attribute]
+        alt.Chart(capacity)  # ty: ignore[unresolved-attribute]
         .mark_line(strokeWidth=2, point=alt.OverlayMarkDef(filled=True, size=30))
         .encode(
             x=x,
@@ -1041,7 +1039,7 @@ def weights_figure() -> None:
         )
     )
     solar_chart = (
-        alt.Chart(solar)  # ty: ignore[missing-attribute]
+        alt.Chart(solar)  # ty: ignore[unresolved-attribute]
         .mark_line(strokeWidth=2, point=alt.OverlayMarkDef(filled=True, size=30))
         .encode(
             x=x,
@@ -1062,7 +1060,7 @@ def weights_figure() -> None:
         chart=titled(
             chart=alt.vconcat(cap_chart, solar_chart).resolve_scale(
                 color="independent", strokeDash="independent"
-            ),  # ty: ignore[invalid-argument-type]
+            ),
             title=(
                 "The capacity weights moved away from zero in every network, so the arms did use "
                 "the capacity"

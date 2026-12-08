@@ -24,7 +24,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Final
 
-import e00740_common as k740  # ty: ignore[import-not-found]
+import e00740_common as k740  # ty: ignore[unresolved-import]
 import e00770_common as mine
 import e00770_level as level
 import numpy as np
@@ -69,8 +69,8 @@ def observed_of_chain(*, arm: str) -> Path:
 
 def install_truth() -> None:
     """Install arm R's power as the fits do: experiment 760's grid, flags, and grid end."""
-    import e00410_stale_predict as stale  # ty: ignore[import-not-found]
-    import e00633_common as k633  # ty: ignore[import-not-found]
+    import e00410_stale_predict as stale  # ty: ignore[unresolved-import]
+    import e00633_common as k633  # ty: ignore[unresolved-import]
 
     os.environ["E00740_ROOT"] = str(mine.chain_root())
     os.environ["E00669_HIDE"] = "0"
@@ -243,7 +243,7 @@ def scored_pass(*, fold: str, device: str, fresh: bool, out: Path) -> None:
     `k740.install_arm` may run once per process, so `ens_fallback` runs this pass in a child
     process through the hidden subcommand `ens-scored`.
     """
-    import e00713_layout as lay  # ty: ignore[import-not-found]
+    import e00713_layout as lay  # ty: ignore[unresolved-import]
     import e00770_inputs as inputs
 
     _pipe, data = with_fold(fold=fold, phase="predict", device=device, fresh=fresh)
@@ -326,7 +326,7 @@ def ens_fallback(*, fold: str, device: str, fresh: bool) -> None:
     child process, because one process can install arm R once. The days with a missing ENS row
     in the training window must equal the disclosed gap days, per series.
     """
-    import e00713_layout as lay  # ty: ignore[import-not-found]
+    import e00713_layout as lay  # ty: ignore[unresolved-import]
     import e00770_inputs as inputs
 
     _pipe, data = with_fold(fold=fold, phase="train", device=device, fresh=fresh)
@@ -382,7 +382,7 @@ def all_folds_fallback(*, device: str) -> None:
     first age (2) and the fresh first age (1). The check fails where a fold breaks the limit, and
     the record holds each fold's shares and the maxima.
     """
-    import e00713_layout as lay  # ty: ignore[import-not-found]
+    import e00713_layout as lay  # ty: ignore[unresolved-import]
     import e00770_inputs as inputs
 
     _pipe, data = with_fold(fold=mine.TIMING_FOLD, phase="train", device=device)
@@ -443,11 +443,11 @@ def fallback_failures(*, fold: str, training: dict[str, Any]) -> list[str]:
 
 def adapter(*, fold: str, device: str, fresh: bool) -> None:
     """Check the adapter on one fold: finite arrays, arm R's encoders, the weather tables, the grid."""
-    import e00713_layout as lay  # ty: ignore[import-not-found]
-    import e00725_rule as rule  # ty: ignore[import-not-found]
+    import e00713_layout as lay  # ty: ignore[unresolved-import]
+    import e00725_rule as rule  # ty: ignore[unresolved-import]
     import e00770_inputs as inputs
     import e00770_model as model_module
-    import torch  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[unresolved-import]
 
     _pipe, data = with_fold(fold=fold, phase="predict", device=device, fresh=fresh, keep_rows=False)
     record: dict[str, Any] = {"fold": fold, "fresh": fresh, "fingerprint": data.fingerprint}
@@ -514,7 +514,7 @@ def adapter(*, fold: str, device: str, fresh: bool) -> None:
     if diff > 1e-6:
         fail(message=f"the encoder output differs from arm R's by {diff}")
     # experiment 581's generator at 2 series shifts both
-    import e00581_bank as bank  # ty: ignore[import-not-found]
+    import e00581_bank as bank  # ty: ignore[unresolved-import]
 
     cutoff = data.cutoff_idx
     first, last = cutoff - 60 * 48, cutoff - 7
@@ -555,10 +555,10 @@ def origin(*, fold: str, device: str, fresh: bool) -> None:
     half-hours by default, 7 for M0f), the target-row weather run must be the native origin minus
     9 hours, and the history weather table must equal the datetime reference of its first age (2 or 1).
     """
-    import e00713_layout as lay  # ty: ignore[import-not-found]
-    import e00725_rule as rule  # ty: ignore[import-not-found]
+    import e00713_layout as lay  # ty: ignore[unresolved-import]
+    import e00725_rule as rule  # ty: ignore[unresolved-import]
     import e00770_inputs as inputs
-    import torch  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[unresolved-import]
 
     _pipe, data = with_fold(fold=fold, phase="predict", device=device, fresh=fresh)
     source = data.source
@@ -639,9 +639,9 @@ def poison(*, fold: str, device: str, fresh: bool) -> None:
     every arm's forecast must then change. The default sources serve every arm but M0f; `--fresh`
     serves M0f.
     """
-    import e00713_layout as lay  # ty: ignore[import-not-found]
+    import e00713_layout as lay  # ty: ignore[unresolved-import]
     import e00770_model as model_module
-    import torch  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[unresolved-import]
 
     _pipe, data = with_fold(fold=fold, phase="predict", device=device, fresh=fresh)
     cap = mine.FRESH_CAP_STEPS if fresh else mine.POWER_CAP_STEPS
@@ -704,7 +704,7 @@ def poison(*, fold: str, device: str, fresh: bool) -> None:
 
 def batch_difference(*, a: Any, b: Any) -> str | None:
     """Return the name of the first input or target that differs between two batches, or None."""
-    import torch  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[unresolved-import]
 
     for name, value in a.inputs.__dict__.items():
         other = b.inputs.__dict__[name]
@@ -726,8 +726,8 @@ def poison_train(*, fold: str, device: str, fresh: bool) -> None:
     also be identical. The negative control poisons from 4 days before the stage's target limit and
     must change at least one batch.
     """
-    import e00713_layout as lay  # ty: ignore[import-not-found]
-    import e00713_train as tr  # ty: ignore[import-not-found]
+    import e00713_layout as lay  # ty: ignore[unresolved-import]
+    import e00713_train as tr  # ty: ignore[unresolved-import]
     import e00770_inputs as inputs
 
     _pipe, data = with_fold(fold=fold, phase="train", device=device, fresh=fresh)
@@ -842,9 +842,9 @@ def synthetic(*, fold: str, device: str) -> None:
     unshifted, and M1P's history steps are M1's (same draws) while its target depth is independent
     of the history's: the two differ for most injected samples and both signs occur.
     """
-    import e00713_layout as lay  # ty: ignore[import-not-found]
-    import e00713_train as tr  # ty: ignore[import-not-found]
-    import torch  # ty: ignore[import-not-found]
+    import e00713_layout as lay  # ty: ignore[unresolved-import]
+    import e00713_train as tr  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[unresolved-import]
 
     _pipe, data = with_fold(fold=fold, phase="train", device=device)
     world = tr.World(

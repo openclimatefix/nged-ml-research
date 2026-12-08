@@ -31,7 +31,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final, Literal
 
-import e00740_common as k740  # ty: ignore[import-not-found]
+import e00740_common as k740  # ty: ignore[unresolved-import]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 ArmType = Literal["R", "RL", "RG", "RZ"]
@@ -381,7 +381,7 @@ def gpu_hours(*, log: Path) -> float:
         if len(parts) == 5 and parts[1] == "gpu":
             start = datetime.fromisoformat(parts[2])
             end = datetime.fromisoformat(parts[3])
-            total += (end - start).total_seconds() / 3600  # ty: ignore[unsupported-operator]
+            total += (end - start).total_seconds() / 3600
     return total
 
 

@@ -46,11 +46,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
-import e00632_data as d632  # ty: ignore[import-not-found]
-import e00713_batch as bt  # ty: ignore[import-not-found]
-import e00713_layout as lay  # ty: ignore[import-not-found]
-import e00713_model as mdl  # ty: ignore[import-not-found]
-import e00713_train as tr  # ty: ignore[import-not-found]
+import e00632_data as d632  # ty: ignore[unresolved-import]
+import e00713_batch as bt  # ty: ignore[unresolved-import]
+import e00713_layout as lay  # ty: ignore[unresolved-import]
+import e00713_model as mdl  # ty: ignore[unresolved-import]
+import e00713_train as tr  # ty: ignore[unresolved-import]
 import e00716_arms as arms
 import e00716_batch as pvb
 import e00716_model as pvm
@@ -59,7 +59,7 @@ import e00716_train as pvt
 import e00716_world_rung as wrung
 import e00716_worlds as wd
 import numpy as np
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 HIDDEN_COLUMNS: Final = {
@@ -1062,7 +1062,7 @@ def world_context(
 
     World WN has no dip (`s = 0`), and the job asserts it.
     """
-    import e00713_inputs as inp  # ty: ignore[import-not-found]
+    import e00713_inputs as inp  # ty: ignore[unresolved-import]
     import e00716_world_rung as wr
 
     rung = wd.RUNGS[rung_number - 1]
@@ -1092,9 +1092,9 @@ def m_world(*, ctx: WorldContext, device: str) -> tr.World:
         world=ctx.world, dense=ctx.dense, arm="Z", kind="WT", target_std=ctx.std4, device=device
     )
     w_m, _, _ = to_tr_world(
-        world=ctx.world, template=ctx.data.source, tables=tables_z, hide="none", cutoff_idx=ctx.data.cutoff_idx, device=device,  # ty: ignore[missing-attribute]
+        world=ctx.world, template=ctx.data.source, tables=tables_z, hide="none", cutoff_idx=ctx.data.cutoff_idx, device=device,  # ty: ignore[unresolved-attribute]
     )  # fmt: skip
-    plain = w_m.source.source  # ty: ignore[missing-attribute]
+    plain = w_m.source.source  # ty: ignore[unresolved-attribute]
     return tr.World(
         source=HidingSource(source=plain, hide=ctx.hide), cutoff_idx=w_m.cutoff_idx, clean=w_m.clean, target_mean=w_m.target_mean,
         target_std=w_m.target_std, month=w_m.month, placebo_pool=None,
@@ -1201,7 +1201,7 @@ def fit_arms(*, kind: str, seed: int, device: str) -> Path:
         "kind": kind, "seed": seed, "rung": rung_number, "arms": {}, **arms.code_record(),
         "M": {k: m_log[k] for k in ("passes", "best_val", "cap_hit", "val_history")},
     }  # fmt: skip
-    cutoff = ctx.data.cutoff_idx  # ty: ignore[missing-attribute]
+    cutoff = ctx.data.cutoff_idx  # ty: ignore[unresolved-attribute]
     held_c = np.arange(cutoff // 48, cutoff // 48 + wd.HELD_OUT_DAYS) * 48 + 24
     held = tr.SampleSet(
         primary=np.repeat(np.asarray(wd.PRIMARIES), len(held_c)),
@@ -1214,7 +1214,7 @@ def fit_arms(*, kind: str, seed: int, device: str) -> Path:
             world=ctx.world, dense=ctx.dense, arm=arm, kind=kind, target_std=ctx.std4, device=device, shifted=shifted,
         )  # fmt: skip
         w713, mean, std = to_tr_world(
-            world=ctx.world, template=ctx.data.source, tables=tables, hide=ctx.hide, cutoff_idx=cutoff, device=device,  # ty: ignore[missing-attribute]
+            world=ctx.world, template=ctx.data.source, tables=tables, hide=ctx.hide, cutoff_idx=cutoff, device=device,  # ty: ignore[unresolved-attribute]
         )  # fmt: skip
         samples = tr.make_samples(world=w713, stage=1, placebo=False, primaries=wd.PRIMARIES)
         train_source = tr.synthetic_source(world=w713, samples=samples)

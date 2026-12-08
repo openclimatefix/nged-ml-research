@@ -68,7 +68,7 @@ def assert_c_kernel() -> None:
     Raises:
         RuntimeError: When the numpy fallback ran instead of the C kernel.
     """
-    import e00734_hmm as hmm  # ty: ignore[import-not-found]
+    import e00734_hmm as hmm  # ty: ignore[unresolved-import]
 
     if set(hmm.KERNELS_USED) != {"c"}:
         msg = f"the decode did not use the C kernel (kernels used: {sorted(hmm.KERNELS_USED)})"
@@ -85,7 +85,7 @@ def decode_task(*, draw: int, arm: str) -> None:
     Raises:
         ValueError: When `arm` is not one of the experiment's arms.
     """
-    import e00734_decode as dec  # ty: ignore[import-not-found]
+    import e00734_decode as dec  # ty: ignore[unresolved-import]
 
     if arm not in ARMS:
         msg = f"arm {arm} is not one of {ARMS}"
@@ -104,7 +104,7 @@ def decode_task(*, draw: int, arm: str) -> None:
     assert_c_kernel()
     called = decoder.final_events(result=result, tau=params.tau)
     frame = dec.events_frame(events=called)
-    import e00734_store as store  # ty: ignore[import-not-found]
+    import e00734_store as store  # ty: ignore[unresolved-import]
 
     blocks = store.site_blocks(post=result.posts["D8"], sigma=result.blocks.sigma["D8"])
     post_path = OUT / DECODE_DIR / f"world_{draw}_{arm}_d8_posterior.npz"
@@ -132,7 +132,7 @@ def uninjected_frame(*, arm: str = "H-nbr") -> pl.DataFrame:
     Returns:
         The events table of `dec.events_frame`, `end` of -1 for an open event.
     """
-    import e00734_decode as dec  # ty: ignore[import-not-found]
+    import e00734_decode as dec  # ty: ignore[unresolved-import]
 
     tuned = load_tuned()
     ctx = dec.load_context()

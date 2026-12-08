@@ -20,8 +20,8 @@ import os
 from pathlib import Path
 from typing import Final
 
-import e00735_columns as cols  # ty: ignore[import-not-found]
-import e00735_windows as win  # ty: ignore[import-not-found]
+import e00735_columns as cols  # ty: ignore[unresolved-import]
+import e00735_windows as win  # ty: ignore[unresolved-import]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
@@ -37,8 +37,8 @@ def daily_profiles() -> tuple[np.ndarray, int]:
 
     The first day code is returned beside the array.
     """
-    import e00668_score_lib as lib  # ty: ignore[import-not-found]
-    import e00735_diagnostic as diag  # ty: ignore[import-not-found]
+    import e00668_score_lib as lib  # ty: ignore[unresolved-import]
+    import e00735_diagnostic as diag  # ty: ignore[unresolved-import]
 
     table = win.sites()
     ids = sorted(table["time_series_id"].to_list())
@@ -191,7 +191,7 @@ def chart(*, summary: pl.DataFrame, path: Path) -> None:
         y=alt.Y("difference_points:Q", title="Demand on holiday days minus nearby term-time days (points of capacity)"),
         color=alt.Color("kind:N", scale=alt.Scale(domain=list(colours), range=list(colours.values())), legend=alt.Legend(orient="top", title=None)),
     )  # fmt: skip
-    layered = base.mark_circle(size=40) + base.mark_rule(strokeDash=[2, 2], color="#888").encode(  # ty: ignore[missing-attribute]
+    layered = base.mark_circle(size=40) + base.mark_rule(strokeDash=[2, 2], color="#888").encode(  # ty: ignore[unresolved-attribute]
         y=alt.datum(0)
     )
     chart = layered.properties(width=620, height=120).facet(row=alt.Row("academic_year:N", title=None)).properties(

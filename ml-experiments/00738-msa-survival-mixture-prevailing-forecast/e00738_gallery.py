@@ -43,7 +43,7 @@ def _lines(
         if np.isfinite(v)
     ]
     return (
-        alt.Chart(alt.Data(values=rows))  # ty: ignore[missing-attribute]
+        alt.Chart(alt.Data(values=rows))  # ty: ignore[unresolved-attribute]
         .mark_line()
         .encode(
             alt.X("day:Q", title="Days from the start of the panel"),
@@ -161,7 +161,7 @@ def draw_gallery(*, clean_row: np.ndarray, out: Path | None = None) -> list[Path
         if np.isfinite(v)
     ]
     chart = (
-        alt.Chart(alt.Data(values=rows))  # ty: ignore[missing-attribute]
+        alt.Chart(alt.Data(values=rows))  # ty: ignore[unresolved-attribute]
         .mark_line()
         .encode(
             alt.X("day:Q", title="Days from the start of the panel"),
@@ -191,7 +191,7 @@ def draw_gallery(*, clean_row: np.ndarray, out: Path | None = None) -> list[Path
         clipped=np.full(len(origins), False),
     )
     chart = (
-        alt.Chart(  # ty: ignore[missing-attribute]
+        alt.Chart(  # ty: ignore[unresolved-attribute]
             alt.Data(
                 values=[
                     {"day": float(o / world.PER_DAY), "stratum": str(x)}
@@ -238,7 +238,7 @@ def draw_gallery(*, clean_row: np.ndarray, out: Path | None = None) -> list[Path
         for a, b in zip(t, f(t), strict=True)
     ]
     chart = (
-        alt.Chart(alt.Data(values=rows))  # ty: ignore[missing-attribute]
+        alt.Chart(alt.Data(values=rows))  # ty: ignore[unresolved-attribute]
         .mark_line()
         .encode(
             alt.X("day:Q", title="Duration (days)"),
@@ -291,7 +291,7 @@ def draw_gallery(*, clean_row: np.ndarray, out: Path | None = None) -> list[Path
         )
     ]
     chart = (
-        alt.Chart(alt.Data(values=rows))  # ty: ignore[missing-attribute]
+        alt.Chart(alt.Data(values=rows))  # ty: ignore[unresolved-attribute]
         .mark_line()
         .encode(
             alt.X("origin_day:Q", title="Origin, days from the start of the panel"),

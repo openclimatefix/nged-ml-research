@@ -47,8 +47,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final
 
-import e00740_common as k740  # ty: ignore[import-not-found]
-import e00740_score as k740score  # ty: ignore[import-not-found]
+import e00740_common as k740  # ty: ignore[unresolved-import]
+import e00740_score as k740score  # ty: ignore[unresolved-import]
 import e00751_common as mine
 import numpy as np
 import polars as pl
@@ -164,7 +164,7 @@ def build_truth(*, target: Path) -> tuple[pl.DataFrame, dict[int, float]]:
         The cleaned truth with columns `time_series_id`, `valid_time`, and `observed` (NaN
         readings dropped, share of capacity), and each series' effective capacity in MW.
     """
-    import e00422_prep as prep422  # ty: ignore[import-not-found]
+    import e00422_prep as prep422  # ty: ignore[unresolved-import]
 
     os.environ["E00669_HIDE"] = "0"
     k740.observed_path = lambda *, arm: mine.E740_OBSERVED

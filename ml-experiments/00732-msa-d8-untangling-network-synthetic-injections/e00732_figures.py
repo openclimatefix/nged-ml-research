@@ -62,7 +62,7 @@ def curve_rows(*, record: Mapping[str, object]) -> pl.DataFrame:
         raise HistoryError(msg)
     parts = []
     for split, terms in (("train", train), ("validation", val)):
-        for term, values in terms.items():  # ty: ignore[missing-attribute]
+        for term, values in terms.items():  # ty: ignore[unresolved-attribute]
             v = np.asarray(values, dtype=float)
             if len(v) != n or not np.isfinite(v).all():
                 msg = f"the {split} history of term {term} is not {n} finite values"
@@ -104,7 +104,7 @@ def loss_panel(*, record: Mapping[str, object]) -> alt.LayerChart:
     lines = (
         alt.Chart(rows)
         .mark_line(aria=False)
-        .encode(  # ty: ignore[missing-attribute]
+        .encode(  # ty: ignore[unresolved-attribute]
             x=alt.X("epoch:Q", title="Epoch"),
             y=alt.Y(
                 "value:Q",
@@ -124,10 +124,10 @@ def loss_panel(*, record: Mapping[str, object]) -> alt.LayerChart:
         )
     )
     mark = (
-        alt.Chart(pl.DataFrame({"epoch": [best], "label": [f"stored model: epoch {best}"]}))  # ty: ignore[missing-attribute]
+        alt.Chart(pl.DataFrame({"epoch": [best], "label": [f"stored model: epoch {best}"]}))  # ty: ignore[unresolved-attribute]
         .mark_rule(color="#000000", strokeDash=[2, 2], aria=False)
         .encode(x="epoch:Q")
-    )  # ty: ignore[missing-attribute]
+    )  # ty: ignore[unresolved-attribute]
     title = f"{record['arm']}, seed {record['seed']}, {record['arch']}: stored model at epoch {best} of {record['epochs']}"
     return (lines + mark).properties(
         width=WIDTH_PX, height=150, title=alt.TitleParams(title, anchor="start")
@@ -147,7 +147,7 @@ def loss_curves_chart(*, records: Sequence[Mapping[str, object]]) -> alt.VConcat
         ],
         anchor="start",
     )
-    return alt.vconcat(*panels, title=title).resolve_scale(color="independent")  # ty: ignore[invalid-explicit-return]
+    return alt.vconcat(*panels, title=title).resolve_scale(color="independent")
 
 
 def loss_curve_checks(*, records: Sequence[Mapping[str, object]]) -> dict[str, bool]:
@@ -245,21 +245,21 @@ def contrast_chart(
         msg = "every counted contrast is void"
         raise HistoryError(msg)
     base = alt.Chart(data).encode(y=alt.Y("contrast:N", title=None, sort=list(readings)))
-    bars = base.mark_rule(color=figures729.BLUE, aria=False).encode(  # ty: ignore[missing-attribute]
+    bars = base.mark_rule(color=figures729.BLUE, aria=False).encode(  # ty: ignore[unresolved-attribute]
         x=alt.X(
             "lower:Q",
             title="Contrast in mean score (negative: the first arm is better; Bonferroni 99.286% interval)",
         ),
         x2="upper:Q",
-    )  # ty: ignore[missing-attribute]
-    dots = base.mark_point(filled=True, color=figures729.BLUE, size=60, aria=False).encode(  # ty: ignore[missing-attribute]
+    )  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, color=figures729.BLUE, size=60, aria=False).encode(  # ty: ignore[unresolved-attribute]
         x="point:Q"
-    )  # ty: ignore[missing-attribute]
+    )  # ty: ignore[unresolved-attribute]
     zero = (
-        alt.Chart(pl.DataFrame({"z": [0.0]}))  # ty: ignore[missing-attribute]
+        alt.Chart(pl.DataFrame({"z": [0.0]}))  # ty: ignore[unresolved-attribute]
         .mark_rule(color="#000000", strokeDash=[3, 3], aria=False)
         .encode(x="z:Q")
-    )  # ty: ignore[missing-attribute]
+    )  # ty: ignore[unresolved-attribute]
     return (bars + dots + zero).properties(
         width=WIDTH_PX,
         height=160,
@@ -288,9 +288,9 @@ def real_check_rows(*, real: Mapping[str, object]) -> pl.DataFrame:
             hit = item["U*"]["hit"] if isinstance(item, dict) and "U*" in item else None  # ty: ignore[invalid-argument-type]
             word = "void" if hit is None or hit["void"] else "read"  # ty: ignore[invalid-argument-type, not-subscriptable]
         elif name == "p1":
-            word = "pass" if item["all"].get("pass", False) else "fail"  # ty: ignore[invalid-argument-type, not-subscriptable, missing-attribute]
+            word = "pass" if item["all"].get("pass", False) else "fail"  # ty: ignore[invalid-argument-type, not-subscriptable, unresolved-attribute]
         else:
-            word = "pass" if item.get("pass", False) else "fail"  # ty: ignore[missing-attribute]
+            word = "pass" if item.get("pass", False) else "fail"  # ty: ignore[unresolved-attribute]
         rows.append({"check": name.upper(), "word": word})
     if all(r["word"] == "not read" for r in rows):
         msg = "no real-day check was read, so the figure would be empty"
@@ -302,7 +302,7 @@ def real_checks_chart(*, real: Mapping[str, object]) -> alt.Chart:
     """Return the real-day checks as one row of pass, fail, void, or not-read words (no level of the solar output)."""
     data = real_check_rows(real=real)
     return (
-        alt.Chart(data)  # ty: ignore[missing-attribute]
+        alt.Chart(data)  # ty: ignore[unresolved-attribute]
         .mark_text(fontSize=14, aria=False)
         .encode(
             y=alt.Y("check:N", title=None, sort=list(data["check"])),

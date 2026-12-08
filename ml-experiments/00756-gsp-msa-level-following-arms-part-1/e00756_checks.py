@@ -24,8 +24,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-import e00740_common as k740  # ty: ignore[import-not-found]
-import e00740_score as k740score  # ty: ignore[import-not-found]
+import e00740_common as k740  # ty: ignore[unresolved-import]
+import e00740_score as k740score  # ty: ignore[unresolved-import]
 import e00756_common as mine
 import e00756_level as level
 import numpy as np
@@ -113,7 +113,7 @@ def delta_reach() -> None:
     each origin's 672-half-hour window. `add_midday_delta` is true only if the midday correlation
     exceeds the night correlation; the correlations of the absolute values are printed beside them.
     """
-    import torch  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[unresolved-import]
 
     clean, capacity = truth_arrays()
     cap28 = capacity[mine.SERIES_28]
@@ -377,8 +377,8 @@ def with_fold(
 
 def ens_fallback(*, fold: str, device: str) -> None:
     """Count the training history cells that fall back from ENS to analysis weather, for one fold."""
-    import e00713_layout as lay  # ty: ignore[import-not-found]
-    import e00725_rule as rule  # ty: ignore[import-not-found]
+    import e00713_layout as lay  # ty: ignore[unresolved-import]
+    import e00725_rule as rule  # ty: ignore[unresolved-import]
 
     _pipe, data = with_fold(fold=fold, phase="train", device=device, with_pv=False)
     found = data.ens_found
@@ -543,10 +543,10 @@ def ens_table_vs_summaries(
 
 def adapter(*, fold: str, device: str) -> None:
     """Check the adapter on one fold: finite arrays, arm R's encoders, experiment 581's generator."""
-    import e00713_layout as lay  # ty: ignore[import-not-found]
-    import e00713_train as tr  # ty: ignore[import-not-found]
+    import e00713_layout as lay  # ty: ignore[unresolved-import]
+    import e00713_train as tr  # ty: ignore[unresolved-import]
     import e00756_model as model_module
-    import torch  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[unresolved-import]
 
     _pipe, data = with_fold(fold=fold, phase="predict", device=device, keep_rows=True)
     mr, _test = data.rows
@@ -607,7 +607,7 @@ def adapter(*, fold: str, device: str) -> None:
     if diff > 1e-6:
         fail(message=f"the encoder output differs from arm R's by {diff}")
     # experiment 581's generator at 2 series shifts both
-    import e00581_bank as bank  # ty: ignore[import-not-found]
+    import e00581_bank as bank  # ty: ignore[unresolved-import]
 
     cutoff = data.cutoff_idx
     first, last = cutoff - 60 * 48, cutoff - 7
@@ -653,9 +653,9 @@ def adapter(*, fold: str, device: str) -> None:
 
 def origin(*, fold: str, device: str) -> None:
     """Run the four origin-time tests of the plan over every scored origin of one fold."""
-    import e00713_layout as lay  # ty: ignore[import-not-found]
-    import e00725_rule as rule  # ty: ignore[import-not-found]
-    import torch  # ty: ignore[import-not-found]
+    import e00713_layout as lay  # ty: ignore[unresolved-import]
+    import e00725_rule as rule  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[unresolved-import]
 
     _pipe, data = with_fold(fold=fold, phase="predict", device=device)
     inner = data.source.inner
@@ -696,7 +696,7 @@ def origin(*, fold: str, device: str) -> None:
             idx = b.hist_idx.cpu().numpy()
             end_us = GRID_START_US + idx * STEP_US
             expect = end_us <= (GRID_START_US + native * STEP_US - 48 * hour)[:, None, None]
-            ok = b.inputs.hist_pv_ok.cpu().numpy()  # ty: ignore[missing-attribute]
+            ok = b.inputs.hist_pv_ok.cpu().numpy()  # ty: ignore[unresolved-attribute]
             if bool((ok & ~expect).any()):
                 fail(message="a PV_Live value is visible although it is younger than 48 hours")
             # 4. history power ends at the newest history token, 24 h before the native origin
@@ -724,9 +724,9 @@ def poison(*, fold: str, device: str) -> None:
     control moves the poison one half-hour earlier, onto the newest visible reading, and every
     arm's forecast must then change.
     """
-    import e00713_layout as lay  # ty: ignore[import-not-found]
+    import e00713_layout as lay  # ty: ignore[unresolved-import]
     import e00756_model as model_module
-    import torch  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[unresolved-import]
 
     _pipe, data = with_fold(fold=fold, phase="predict", device=device)
     c_all = data.test_origin_idx + lay.NATIVE_OFFSET_STEPS
@@ -817,7 +817,7 @@ def poisoned_source(*, source: Any, power_from: int, pv_from: int | None = None)
 
 def batch_difference(*, a: Any, b: Any) -> str | None:
     """Return the name of the first input or target that differs between two batches, or None."""
-    import torch  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[unresolved-import]
 
     for name, value in a.inputs.__dict__.items():
         other = b.inputs.__dict__[name]
@@ -839,8 +839,8 @@ def poison_train(*, fold: str, device: str) -> None:
     must also be identical. The negative control poisons from 4 days before the stage's target
     limit and must change at least one batch.
     """
-    import e00713_layout as lay  # ty: ignore[import-not-found]
-    import e00713_train as tr  # ty: ignore[import-not-found]
+    import e00713_layout as lay  # ty: ignore[unresolved-import]
+    import e00713_train as tr  # ty: ignore[unresolved-import]
     import e00756_inputs as inputs
 
     _pipe, data = with_fold(fold=fold, phase="train", device=device)
@@ -929,9 +929,9 @@ def poison_train(*, fold: str, device: str) -> None:
 
 def synthetic(*, fold: str, device: str) -> None:
     """Check M1's injected steps in the real stream of one fold (seed 0, stage 2, pass 0)."""
-    import e00713_layout as lay  # ty: ignore[import-not-found]
-    import e00713_train as tr  # ty: ignore[import-not-found]
-    import torch  # ty: ignore[import-not-found]
+    import e00713_layout as lay  # ty: ignore[unresolved-import]
+    import e00713_train as tr  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[unresolved-import]
 
     _pipe, data = with_fold(fold=fold, phase="train", device=device, with_pv=False)
     world = tr.World(

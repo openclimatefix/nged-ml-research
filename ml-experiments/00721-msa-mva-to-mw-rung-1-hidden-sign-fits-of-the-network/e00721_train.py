@@ -20,17 +20,17 @@ from dataclasses import dataclass, field
 import e00721_paths  # noqa: F401
 
 # isort: split
-import e00713_layout as lay  # ty: ignore[import-not-found]
-import e00713_model as mdl  # ty: ignore[import-not-found]
-import e00713_train as tr  # ty: ignore[import-not-found]
-import e00716_train as pvt  # ty: ignore[import-not-found]
+import e00713_layout as lay  # ty: ignore[unresolved-import]
+import e00713_model as mdl  # ty: ignore[unresolved-import]
+import e00713_train as tr  # ty: ignore[unresolved-import]
+import e00716_train as pvt  # ty: ignore[unresolved-import]
 import e00721_arms as arms
 import e00721_batch as sgb
 import e00721_core as core
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[import-not-found]
-from e00558_lags import block_dropout_masks  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
+from e00558_lags import block_dropout_masks  # ty: ignore[unresolved-import]
 
 PRIMARY_BATCH_DEFAULT = tr.BATCH
 
@@ -176,7 +176,7 @@ def shifted_source(*, aw: ArmWorld, samples: tr.SampleSet) -> sgb.SgSource:
 
     Both history arrays carry experiment 581's lag-only shifts of one schedule.
     """
-    import e00581_bank as bank  # ty: ignore[import-not-found]
+    import e00581_bank as bank  # ty: ignore[unresolved-import]
 
     first = int(samples.c_idx.min()) - tr.SYNTHETIC_FIRST_MARGIN
     last = int(samples.c_idx.max()) + 672
@@ -211,7 +211,7 @@ def pv_calibration(
         batches.append(
             batch_for(source=source, samples=samples, index=sel, lead=lead, cut=cut).inputs
         )
-    return model.calibrate_scale(batches=batches)  # ty: ignore[invalid-argument-type, not-callable]
+    return model.calibrate_scale(batches=batches)  # ty: ignore[invalid-argument-type]
 
 
 class StageTrainable:
@@ -233,7 +233,7 @@ class StageTrainable:
         if head is not None:
             head.requires_grad_(self.train_head)
         if hasattr(model, "detach_rho"):
-            model.detach_rho = not self.train_head  # a frozen head sends no gradient into the trunk  # ty: ignore[invalid-assignment]
+            model.detach_rho = not self.train_head  # a frozen head sends no gradient into the trunk
         torch.manual_seed(aw.seed * 7 + stage)
         self.optimiser = torch.optim.AdamW(
             pvt.param_groups(model=model, stage=stage, encoders="random")
@@ -264,8 +264,8 @@ class StageTrainable:
             fold_rng = np.random.default_rng([721, aw.seed, self.stage, self.epoch, batch_index])
             fold_hist = fold_rng.random(len(sel)) < self.fold_probability
             masks = None
-            if self.ensemble and getattr(model, "pv", None) is not None and model.pv.any_path:  # ty: ignore[missing-union-attribute]
-                import e00716_batch as pvb  # ty: ignore[import-not-found]
+            if self.ensemble and getattr(model, "pv", None) is not None and model.pv.any_path:
+                import e00716_batch as pvb  # ty: ignore[unresolved-import]
 
                 masks = pvb.pv_dropout_masks(
                     seed=aw.seed, stage=self.stage, epoch=self.epoch, batch=batch_index, n=len(sel)

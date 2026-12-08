@@ -16,7 +16,7 @@ from typing import Final
 
 import e00713_model as mdl
 import numpy as np
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 
 VARIANTS: Final = ("plain", "shuffle", "mask9")
 FIRST_MASKED_SLOT: Final = 7

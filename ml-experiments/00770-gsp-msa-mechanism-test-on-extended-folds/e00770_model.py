@@ -9,10 +9,10 @@ arm's name, the load of arm R's pre-trained encoders, and a strict load of a sta
 
 from pathlib import Path
 
-import e00713_model as mdl  # ty: ignore[import-not-found]
+import e00713_model as mdl  # ty: ignore[unresolved-import]
 import e00770_common as mine
 import e00770_patch  # noqa: F401  (sets N_PRIMARIES to 2 before the network classes are used)
-import torch  # ty: ignore[import-not-found]
+import torch  # ty: ignore[unresolved-import]
 
 
 class GspMsaNet(mdl.MsaNet):

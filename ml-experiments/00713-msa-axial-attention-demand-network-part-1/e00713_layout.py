@@ -113,7 +113,7 @@ def _local_seconds(*, grid_start_us: int, n_grid: int) -> np.ndarray:
     offsets = np.empty(n_hours, dtype=np.int64)
     for h in range(n_hours):
         t = datetime.fromtimestamp((first_hour + h * 3_600_000_000) / 1e6, UTC)
-        offsets[h] = int(t.astimezone(LOCAL_ZONE).utcoffset().total_seconds())  # ty: ignore[missing-attribute, missing-union-attribute]
+        offsets[h] = int(t.astimezone(LOCAL_ZONE).utcoffset().total_seconds())  # ty: ignore[unresolved-attribute]
     start = np.arange(n_grid, dtype=np.int64) * HALF_HOUR_US + first_hour
     hour_of = (start - first_hour) // 3_600_000_000
     return start // 1_000_000 + offsets[hour_of]

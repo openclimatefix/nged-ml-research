@@ -187,7 +187,7 @@ def chart_capacity_paths(
         alt.DateTime(year=y, month="sep", date=1) for y in range(first_year, last_year + 1)
     ]
     line = (
-        alt.Chart(p)  # ty: ignore[missing-attribute]
+        alt.Chart(p)  # ty: ignore[unresolved-attribute]
         .mark_line(strokeWidth=2)
         .encode(
             x=alt.X(
@@ -200,7 +200,7 @@ def chart_capacity_paths(
         )
     )
     bar = (
-        alt.Chart(season)  # ty: ignore[missing-attribute]
+        alt.Chart(season)  # ty: ignore[unresolved-attribute]
         .mark_rect(opacity=0.18)
         .encode(
             x="start:T",
@@ -211,7 +211,7 @@ def chart_capacity_paths(
         )
     )
     mid = (
-        alt.Chart(season)  # ty: ignore[missing-attribute]
+        alt.Chart(season)  # ty: ignore[unresolved-attribute]
         .mark_rule(strokeWidth=2, opacity=0.6)
         .encode(x="start:T", x2="end:T", y="mid:Q", color=colour)
     )
@@ -267,10 +267,10 @@ def chart_agreement(*, agreement: pl.DataFrame) -> alt.VConcatChart:
         )
         panels.append(
             (
-                base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
+                base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
                     y=alt.Y("low:Q", title="AC capacity (MW)"), y2="high:Q"
                 )
-                + base.mark_point(filled=True, size=70).encode(y="mid:Q")  # ty: ignore[missing-attribute]
+                + base.mark_point(filled=True, size=70).encode(y="mid:Q")  # ty: ignore[unresolved-attribute]
             ).properties(
                 width=PLOT_WIDTH,
                 height=190,
@@ -305,9 +305,9 @@ def chart_ratios(*, agreement: pl.DataFrame) -> alt.Chart:
         ]
     ).with_columns(panel=pl.col("series").replace_strict(SERIES_LABEL, return_dtype=pl.String))
     data = published_frame(frame=long, what="ratios")
-    rule = alt.Chart(pl.DataFrame({"y": [1.0]})).mark_rule(strokeDash=[4, 4]).encode(y="y:Q")  # ty: ignore[missing-attribute]
+    rule = alt.Chart(pl.DataFrame({"y": [1.0]})).mark_rule(strokeDash=[4, 4]).encode(y="y:Q")  # ty: ignore[unresolved-attribute]
     line = (
-        alt.Chart()  # ty: ignore[missing-attribute]
+        alt.Chart()  # ty: ignore[unresolved-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X("season:O", title="Season-year (starts in September)"),
@@ -362,7 +362,7 @@ def chart_recovery(*, table: pl.DataFrame) -> alt.Chart:
     data = published_frame(frame=pooled, what="recovery by size")
     limit = float(max(common.INJECTION_MW)) * 1.2
     one = pl.DataFrame({"x": [0.0, limit], "y": [0.0, limit]})
-    diag = alt.Chart(one).mark_line(strokeDash=[4, 4], color="#666666").encode(x="x:Q", y="y:Q")  # ty: ignore[missing-attribute]
+    diag = alt.Chart(one).mark_line(strokeDash=[4, 4], color="#666666").encode(x="x:Q", y="y:Q")  # ty: ignore[unresolved-attribute]
     base = alt.Chart().encode(
         x=alt.X("mw:Q", title="Injected capacity (MW of farm output)"),
         color=alt.Color(
@@ -374,9 +374,9 @@ def chart_recovery(*, table: pl.DataFrame) -> alt.Chart:
             legend=alt.Legend(title=None, orient="top"),
         ),
     )
-    layer = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
+    layer = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
         y=alt.Y("low:Q", title="Recovered capacity (MW)"), y2="high:Q"
-    ) + base.mark_point(filled=True, size=80).encode(y="median:Q")  # ty: ignore[missing-attribute]
+    ) + base.mark_point(filled=True, size=80).encode(y="median:Q")  # ty: ignore[unresolved-attribute]
     return (
         (diag + layer)
         .properties(width=PLOT_WIDTH, height=190)
@@ -413,7 +413,7 @@ def chart_placebo(*, table: pl.DataFrame) -> alt.Chart:
         }
     )
     hist = (
-        alt.Chart()  # ty: ignore[missing-attribute]
+        alt.Chart()  # ty: ignore[unresolved-attribute]
         .mark_bar(opacity=0.8)
         .encode(
             x=alt.X(
@@ -433,7 +433,7 @@ def chart_placebo(*, table: pl.DataFrame) -> alt.Chart:
         )
     )
     marks = (
-        alt.Chart(rules)  # ty: ignore[missing-attribute]
+        alt.Chart(rules)  # ty: ignore[unresolved-attribute]
         .mark_rule(strokeDash=[4, 4], color="#444444")
         .encode(x="x:Q", tooltip="limit:N")
     )
@@ -478,7 +478,7 @@ def chart_knee_profiles(*, knee_rss: pl.DataFrame) -> alt.Chart:
             )
     data = published_frame(frame=pl.DataFrame(rows), what="knee profiles")
     line = (
-        alt.Chart(data)  # ty: ignore[missing-attribute]
+        alt.Chart(data)  # ty: ignore[unresolved-attribute]
         .mark_line(point=True, opacity=0.8)
         .encode(
             x=alt.X(
@@ -544,7 +544,7 @@ def chart_binned_response(*, data: pl.DataFrame) -> alt.Chart:
     """Chart 7: binned response against `u_dc`, with the fitted soft minimum overlaid."""
     d = published_frame(frame=data, what="binned response")
     points = (
-        alt.Chart(d)  # ty: ignore[missing-attribute]
+        alt.Chart(d)  # ty: ignore[unresolved-attribute]
         .mark_point(filled=True, size=50)
         .encode(
             x=alt.X("x:Q", title="Plane-of-array irradiance over 1000 W/m2 (u_dc)"),
@@ -553,7 +553,7 @@ def chart_binned_response(*, data: pl.DataFrame) -> alt.Chart:
         )
     )
     line = (
-        alt.Chart(d)  # ty: ignore[missing-attribute]
+        alt.Chart(d)  # ty: ignore[unresolved-attribute]
         .mark_line(color=ocf_theme.BRAND_ORANGE, strokeWidth=2)
         .encode(x="x:Q", y="fitted:Q")
     )
@@ -577,7 +577,7 @@ def chart_probe_response(*, data: pl.DataFrame) -> alt.Chart:
     """Chart 8: the surrogate probe's response against `s_ac` for one summer per series."""
     d = published_frame(frame=data, what="probe response")
     return (
-        alt.Chart(d)  # ty: ignore[missing-attribute]
+        alt.Chart(d)  # ty: ignore[unresolved-attribute]
         .mark_point(filled=True, size=14, opacity=0.35, color=ocf_theme.BRAND_ORANGE)
         .encode(
             x=alt.X("solar:Q", title="Fleet AC output per MW, minus the cell's mean"),
@@ -627,7 +627,7 @@ def chart_ratio_window(*, data: pl.DataFrame, series: int) -> alt.Chart:
     d = published_frame(frame=data, what="ratio over fold window")
     present = [label for label in PATH_COLOUR if label in set(d["path"].to_list())]
     return (
-        alt.Chart(d)  # ty: ignore[missing-attribute]
+        alt.Chart(d)  # ty: ignore[unresolved-attribute]
         .mark_line(strokeWidth=2)
         .encode(
             x=alt.X("origin_month:T", title="Origin month"),
@@ -671,7 +671,7 @@ PROBE_DISPLAY_SEASON_YEAR: Final[int] = 2024
 
 def knee_profile_frame(*, base: Path, frame: pl.DataFrame) -> pl.DataFrame:
     """Return the three methods' knee profiles, one row per method, series, and season-year."""
-    from e00755_table import pvlive_knee_profile  # ty: ignore[import-not-found]
+    from e00755_table import pvlive_knee_profile  # ty: ignore[unresolved-import]
 
     probe = pl.read_parquet(base / "probe_seasonyear.parquet")
     rows = [
@@ -729,7 +729,7 @@ def binned_frames(*, frame: pl.DataFrame, knee_table: pl.DataFrame) -> pl.DataFr
 
 def probe_response_frame(*, frame: pl.DataFrame) -> pl.DataFrame:
     """Return chart 8's within-cell response against `s_ac` of one uninjected summer per series."""
-    import e00755_probe as probe  # ty: ignore[import-not-found]
+    import e00755_probe as probe  # ty: ignore[unresolved-import]
 
     parts = []
     for series in common.SERIES:

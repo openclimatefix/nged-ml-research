@@ -100,7 +100,7 @@ def real_contrasts(
     Returns:
         P1 and P2, each labelled post hoc; a contrast without a complete plan is `void`.
     """
-    import e00713_score as s713  # ty: ignore[import-not-found]
+    import e00713_score as s713  # ty: ignore[unresolved-import]
 
     n_boot = (
         n_resamples
@@ -469,18 +469,18 @@ def contrast_figure(*, readings: Mapping[str, Any]) -> Any:
             "arm:N", legend=None,
             scale=alt.Scale(domain=arms, range=[colours[a] for a in arms]),
         )  # fmt: skip
-        base = alt.Chart(part).encode(y=alt.Y("label:N", sort=order, title=None))  # ty: ignore[missing-attribute]
-        dots = base.mark_circle(size=70).encode(  # ty: ignore[missing-attribute]
+        base = alt.Chart(part).encode(y=alt.Y("label:N", sort=order, title=None))  # ty: ignore[unresolved-attribute]
+        dots = base.mark_circle(size=70).encode(  # ty: ignore[unresolved-attribute]
             x=alt.X("point:Q", title=x_title), color=colour
         )
         zero = (
-            alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
+            alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
             .mark_rule(strokeDash=[4, 3], color="#555555")
             .encode(x="x:Q")
         )
         layers = dots + zero
         if panel == "real":
-            bars = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[missing-attribute]
+            bars = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[unresolved-attribute]
                 x="lower:Q", x2="upper:Q", color=colour
             )
             layers = bars + layers

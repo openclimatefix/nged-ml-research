@@ -55,12 +55,12 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Final
 
-import e00707_arms as arms  # ty: ignore[import-not-found]
-import e00707_common as common  # ty: ignore[import-not-found]
+import e00707_arms as arms  # ty: ignore[unresolved-import]
+import e00707_common as common  # ty: ignore[unresolved-import]
 import numpy as np
 import polars as pl
 from contracts.weather_schemas import Nwp
-from e00707_models import GROUPS, Layout  # ty: ignore[import-not-found]
+from e00707_models import GROUPS, Layout  # ty: ignore[unresolved-import]
 from ml_core.features._nwp import _upsample_nwp_to_half_hourly
 from studies.nwp_partitions import INIT_TIME_FOLDER_PATTERN
 from studies.power import CLEANED_POWER_DELTA_URI
