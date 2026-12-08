@@ -1,4 +1,5 @@
-"""Experiment 774: point the input readers of experiments 667, 677, and 704 at this experiment's extended inputs.
+# ruff: noqa: ANN001, ANN201, ANN202, D103, E501
+"""Experiment 774: point the input readers of experiments 667, 677, and 704 at new inputs.
 
 Importing this module patches module-level constants of `e00667_extend`, `e00677_extend`,
 `e00667_tables`, and `e00704_arm`, so that the chain of experiment 677 (with experiment 704's arm B)
@@ -84,7 +85,7 @@ if os.environ.get("E00774_REFIT_TIME"):
 
                 e.k.window_of = window_of
 
-        fold.install = install
+        fold.install = install  # ty: ignore[invalid-assignment]
     print("E00774 refit time", REFIT_TIME, flush=True)
 
 if os.environ.get("E00704_ARM"):

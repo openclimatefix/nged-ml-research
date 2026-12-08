@@ -242,7 +242,11 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--arm", required=True, choices=("replay", "proxy", "drop"))
     parser.add_argument("--month", required=True)
-    parser.add_argument("--refit-time", required=True, help="ISO timestamp with offset, e.g. 2026-12-08T00:00:00+00:00")
+    parser.add_argument(
+        "--refit-time",
+        required=True,
+        help="ISO timestamp with offset, e.g. 2026-12-08T00:00:00+00:00",
+    )
     parser.add_argument("--dump", required=True)
     parser.add_argument("--out", required=True)
     parser.add_argument("--source-root", required=True)

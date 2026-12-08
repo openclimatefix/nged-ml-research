@@ -1,5 +1,5 @@
 # ruff: noqa: D103, E501
-"""Experiment 774: build the per-Primary weather-column tables of experiments 437, 667, and 704 (arm B) to 2026-12-07.
+"""Experiment 774: build the per-Primary weather-column tables to 2026-12-07.
 
 Usage: python e00774_tables.py {cams|trailing|drop}
 
@@ -24,10 +24,13 @@ CAMS_COLUMNS = ("cams_prev_day_mean", "cams_prev_day_csi")
 
 
 def cams() -> None:
-    files = sorted(t667.CAMS.glob("cams_demand_points*.parquet")) + [
-        red.WORK / "cams_demand_points_2026-11-01_2026-12-02.parquet"
+    files = [
+        *sorted(t667.CAMS.glob("cams_demand_points*.parquet")),
+        red.WORK / "cams_demand_points_2026-11-01_2026-12-02.parquet",
     ]
-    table = pl.concat([pl.read_parquet(p) for p in files]).unique(["site", "time"]).sort("site", "time")
+    table = (
+        pl.concat([pl.read_parquet(p) for p in files]).unique(["site", "time"]).sort("site", "time")
+    )
     table.write_parquet(red.WORK / "cams_demand_points_extended.parquet")
     print(table.group_by("site").agg(pl.col("time").max()).sort("site").head(3), table.height)
 

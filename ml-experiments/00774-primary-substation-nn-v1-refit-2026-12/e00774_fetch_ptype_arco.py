@@ -50,9 +50,12 @@ def main() -> None:
             print(f"{start:%Y-%m-%d}: {frame.height:,} rows", flush=True)
         pieces.append(pl.read_parquet(path))
     new = pl.concat(pieces).sort("time", "latitude", "longitude")
-    stored = pl.read_parquet(next(ML_EXPERIMENTS_DATA_DIR.glob("00607-*")) / "work" / "era5_stage1_box_extended" / "ptype.parquet").filter(
-        pl.col("time") >= pl.datetime(2026, 10, 28, time_zone="UTC")
-    )
+    stored = pl.read_parquet(
+        next(ML_EXPERIMENTS_DATA_DIR.glob("00607-*"))
+        / "work"
+        / "era5_stage1_box_extended"
+        / "ptype.parquet"
+    ).filter(pl.col("time") >= pl.datetime(2026, 10, 28, time_zone="UTC"))
     both = new.join(stored, on=["time", "latitude", "longitude"], suffix="_stored")
     print(
         f"overlap {both.height:,} rows, largest difference {(both['value'] - both['value_stored']).abs().max()}"

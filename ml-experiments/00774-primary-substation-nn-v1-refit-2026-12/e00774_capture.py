@@ -44,7 +44,9 @@ PARSER.add_argument(
 PARSER.add_argument("--scratch", required=True, help="scratch root for this capture")
 PARSER.add_argument("--seeds", nargs="+", type=int, default=[0, 1, 2])
 PARSER.add_argument("--out", required=True)
-PARSER.add_argument("--refit-time", required=True, help="ISO timestamp with offset, e.g. 2026-12-08T00:00:00+00:00")
+PARSER.add_argument(
+    "--refit-time", required=True, help="ISO timestamp with offset, e.g. 2026-12-08T00:00:00+00:00"
+)
 ARGS = PARSER.parse_args()
 
 os.environ.update(

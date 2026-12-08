@@ -21,7 +21,11 @@ import polars as pl
 
 FIRST: Final[str] = "2026-11-01"
 LAST: Final[str] = "2026-12-02"
-OUTPUT: Final[Path] = next(__import__("studies.sources", fromlist=["x"]).ML_EXPERIMENTS_DATA_DIR.glob("00774-*")) / "work" / "cams_demand_points_2026-11-01_2026-12-02.parquet"
+OUTPUT: Final[Path] = (
+    next(__import__("studies.sources", fromlist=["x"]).ML_EXPERIMENTS_DATA_DIR.glob("00774-*"))
+    / "work"
+    / "cams_demand_points_2026-11-01_2026-12-02.parquet"
+)
 
 
 def main() -> None:

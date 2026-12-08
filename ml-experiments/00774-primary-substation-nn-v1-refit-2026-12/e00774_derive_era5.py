@@ -41,9 +41,7 @@ def merge_box() -> None:
             .select(old.collect_schema().names())
             .filter(pl.col("time") > end, pl.col("time") <= last)
         )
-        frame = pl.concat([old, fresh]).sort(
-            "time", "latitude", "longitude"
-        )
+        frame = pl.concat([old, fresh]).sort("time", "latitude", "longitude")
         frame.sink_parquet(COMBINED / stored.name)
         print(
             stored.name,
