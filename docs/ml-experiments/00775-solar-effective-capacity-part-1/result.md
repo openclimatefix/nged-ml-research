@@ -224,10 +224,19 @@ day.
   must equal the stored per-seed quantile tables to within 1e-4 of `capacity_before` at every row
   and level; the maximum and the mean absolute difference are printed. The tolerance allows for the
   stored tables having been computed on the GPU in float32, and the predict-only run uses the
-  device the arms use. R0 is the served forecast built from R-po's per-seed tables by the export
-  code, and it is the paired reference of every arm, so that an arm at its null setting equals R0
-  exactly. Arms B and C reuse the R-po code path, so R-po proves that path before either arm is
-  read.
+  device the arms use. **For file 666 only, the stored table is first rescaled by its farm's capacity
+  ratio, which is R-po's `new_mw` over the stored table's own `new_mw` column, and the 1e-4
+  tolerance then applies unchanged.** The stored 666 forecasts were built on 9 November, before the
+  cleaned power record was rewritten, so the capacity that the current record gives for one farm is
+  0.04% to 0.11% above the stored capacity (ratios 1.0004 to 1.0011 over refits 1 to 3). The
+  difference rescales every stored quantile of that farm by one factor. The same rescaling applies
+  to every farm of file 666, with no farm special-cased. A ratio outside [0.995, 1.005] for any
+  table fails the control, and the ratios go to `controls.json`, by private farm label and refit
+  number. This decision was made before any arm result existed. The files PM30, C30, and IX
+  agree with the recomputed capacity and are compared without rescaling. R0 is the served forecast
+  built from R-po's per-seed tables by the export code, and it is the paired reference of every
+  arm, so that an arm at its null setting equals R0 exactly. Arms B and C reuse the R-po code path,
+  so R-po proves that path before either arm is read.
 - **A (headroom margin).** Every quantile of every per-seed table times m_r, which is the same as
   setting the capacity to m_r times `capacity_before` with the cap at 1.0. Arm A is applied to the
   R-po tables, and to the served file directly for 666cal. The margin comes from a held-out earlier
@@ -478,9 +487,11 @@ mark that draws a farm's series.
 arm C at sigma = 0 each reproduce R-po exactly; arm C's quadrature matches a Monte Carlo of 10^6
 draws of S at every level, within 0.001 in fraction units on a synthetic three-component mixture
 with no mass above 1.0, and within 0.005 on a synthetic mixture with 5% of its mass above 1.0, at
-sigma 0.03, 0.08, and 0.10; and a synthetic farm whose true capacity is 1.1 times
-`capacity_before` shows arm B's cap and arm A's margin moving the right way. If a quadrature check
-fails, the node count rises to 41 and the compute estimate is redone before the full run.
+sigma 0.03, 0.08, and 0.10; a stored table scaled by 1.001 passes the identity tolerance after the
+file 666 rescaling and fails without it, and one scaled by 1.02 fails on its capacity ratio; and a
+synthetic farm whose true capacity is 1.1 times `capacity_before` shows arm B's cap and arm A's
+margin moving the right way. If a quadrature check fails, the node count rises to 41 and the
+compute estimate is redone before the full run.
 
 **The smoke test runs every arm on the real files and the real device (CPU) before the full
 run.** It uses two PM30 seeds of refit 1 and one farm, writes to `.claude/scratch/`, and reads no
@@ -534,6 +545,12 @@ Serving runs after the workers exit, and holds 30 seeds' per-seed tables of one 
 rows per arm. Scoring streams one file at a time, and the measured peak goes on the page.
 
 ## Limitations and open questions
+
+**The stored 666 forecasts of one farm were built with a capacity 0.04% to 0.11% below the current
+record's.** The cleaned power record was rewritten after the stored 666 fits were made, so the R-po
+identity check rescales the stored 666 tables by the capacity ratio. Every arm is paired with R0,
+which the experiment's code rebuilds, so the arm comparisons are unaffected, and the headline files
+PM30 and C30 are unaffected.
 
 **The sigma grid uses 10 of the 30 PM30 seeds, so its rows carry more retraining noise than the
 headline.** Each grid row is compared only with R0 served from the same 10 seeds, and the page

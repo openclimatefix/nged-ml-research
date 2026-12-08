@@ -20,7 +20,10 @@ No stored forecast and no observed power is read. The checks run before any real
    A's and arm B's.
 4. **Look-ahead.** Rows at or after the refit are multiplied by 1,000 and every parameter stays the
    same, so no margin, clip, or spread statistic reads power from the refit on.
-5. **Imports.** Every experiment 775 script is imported, which runs each script's
+5. **Rescaling of the stored 666 tables.** A stored table scaled by 1.001 passes the identity
+   tolerance after rescaling by the capacity ratio and fails without it, and a ratio of 1.02 fails
+   because it is outside [0.995, 1.005].
+6. **Imports.** Every experiment 775 script is imported, which runs each script's
    `require_attributes` call, so every attribute taken from another module is known to exist.
 
     PYTHONPATH=<666>:<668>:<742>:<745>:<775 folder> .venv/bin/python e00775_known_answer.py
@@ -373,8 +376,79 @@ def check_grid_jobs() -> None:
     )
 
 
+def check_rescaling() -> None:
+    """Check 6: a stored table scaled by 1.001 passes the identity check only after rescaling."""
+    rng = np.random.default_rng(0)
+    n = 40
+    base = np.sort(rng.uniform(0.0, 1.0, size=(n, len(paths.QUANTILES))), axis=1) * 10.0
+    series = ["F"] * n
+
+    def difference(*, ratio: float, rescale: bool) -> tuple[float, dict[str, float]]:
+        """Return R-po's maximum difference from a stored table built with capacity / ratio."""
+        po = {q: base[:, i] for i, q in enumerate(paths.QUANTILES)}
+        stored = {q: v / ratio for q, v in po.items()}
+        joined = pl.DataFrame(
+            {
+                "series": series,
+                "new_mw": np.full(n, 10.0 / ratio),
+                "new_mw_po": np.full(n, 10.0),
+                **stored,
+                **{f"{q}_po": v for q, v in po.items()},
+            }
+        )
+        ratios: dict[str, float] = {}
+        if rescale:
+            joined, ratios = predict.rescale_stored(joined=joined)
+        worst = max(
+            float(
+                np.max(
+                    np.abs(joined[q].to_numpy() - joined[f"{q}_po"].to_numpy())
+                    / joined["new_mw"].to_numpy()
+                )
+            )
+            for q in paths.QUANTILES
+        )
+        return worst, ratios
+
+    low, high = predict.CAPACITY_RATIO_RANGE
+    passed, ratios = difference(ratio=1.001, rescale=True)
+    unscaled, _ = difference(ratio=1.001, rescale=False)
+    wide, wide_ratios = difference(ratio=1.02, rescale=True)
+    report(
+        name="a table scaled by 1.001 passes after rescaling and fails without it",
+        ok=passed <= predict.IDENTITY_TOLERANCE < unscaled
+        and abs(ratios["F"] - 1.001) < 1e-12
+        and low <= ratios["F"] <= high,
+        detail=f"after {passed:.2e}, without {unscaled:.2e}, ratio {ratios['F']:.6f}",
+    )
+    report(
+        name="a table scaled by 1.02 fails: its ratio is outside the range",
+        ok=wide <= predict.IDENTITY_TOLERANCE and not low <= wide_ratios["F"] <= high,
+        detail=f"ratio {wide_ratios['F']:.4f} against [{low}, {high}]",
+    )
+    controls = predict.controls(
+        results=[
+            {
+                "identity": {
+                    "rows": 1,
+                    "max_abs": 0.0,
+                    "mean_abs": 0.0,
+                    "capacity_gap": 0.0,
+                    "ratios": wide_ratios,
+                    "ratio_ok": False,
+                }
+            }
+        ]
+    )
+    report(
+        name="the control fails when a ratio is outside the range",
+        ok=controls["passes"] is False,
+        detail=f"passes {controls['passes']}",
+    )
+
+
 def check_imports() -> None:
-    """Check 6: import every script, which runs each one's `require_attributes` call."""
+    """Check 7: import every script, which runs each one's `require_attributes` call."""
     import e00775_charts  # noqa: F401
     import e00775_file_identity  # noqa: F401
     import e00775_score  # noqa: F401
@@ -388,6 +462,7 @@ def main() -> None:
     check_quadrature()
     check_parameters()
     check_grid_jobs()
+    check_rescaling()
     check_imports()
     if FAILURES:
         msg = "known-answer checks failed: " + "; ".join(FAILURES)

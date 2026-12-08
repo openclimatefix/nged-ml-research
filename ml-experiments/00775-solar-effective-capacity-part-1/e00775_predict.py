@@ -9,7 +9,10 @@ per-seed tables follow the stored fit files' layout (`series`, `time_series_id`,
 - **R-po (variant `Rpo`):** `e00666_network.predict_quantiles`, the cap at 1.0 of `capacity_before`.
   Each table is compared with the stored per-seed table, and the maximum and mean absolute
   difference, in units of `capacity_before`, go to `controls.json`. The stage stops with a failure
-  when the maximum exceeds 1e-4 at any row and level.
+  when the maximum exceeds 1e-4 at any row and level. For file 666 only, the stored table is first
+  rescaled by its farm's capacity ratio (R-po's `new_mw` over the stored table's own `new_mw`),
+  because the cleaned power record changed after the stored fits; a ratio outside [0.995, 1.005]
+  fails the control, and the ratios go to `controls.json`.
 - **Arm B (variant `B`):** the same mixture quantiles with the cap set to the farm's clip c_f,r
   (`e00775_parameters`) instead of 1.0. The bisection runs through
   `e00666_network.mixture_quantiles` with an infinite ceiling, and the per-row cap is applied
@@ -47,7 +50,7 @@ import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Final
+from typing import Any, Final
 
 os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 os.environ["CUDA_VISIBLE_DEVICES"] = ""
@@ -81,6 +84,13 @@ QUADRATURE_CHUNK: Final[int] = 20_000
 BISECTION_STEPS: Final[int] = 40
 IDENTITY_TOLERANCE: Final[float] = 1e-4
 """The plan's tolerance of R-po against the stored tables, in units of `capacity_before`."""
+RESCALED_FILES: Final[tuple[str, ...]] = ("666",)
+"""Files whose stored tables were built with an older cleaned power record, so a stored table is
+rescaled by its farm's capacity ratio before the comparison."""
+CAPACITY_RATIO_RANGE: Final[tuple[float, float]] = (0.995, 1.005)
+"""A capacity ratio outside this range fails the control, whatever the rescaling does."""
+RATIO_SPREAD_TOLERANCE: Final[float] = 1e-9
+"""One farm and refit has one capacity, so its rows' ratios must agree to this."""
 STAGE_VARIANTS: Final[dict[str, tuple[str, ...]]] = {
     "rpo": ("Rpo",),
     "arms": ("B", "C", "Cg0.02", "Cg0.05", "Cg0.10"),
@@ -329,7 +339,42 @@ def parameter_lookup(*, refit: datetime) -> dict[int, dict[str, float]]:
     return {r["time_series_id"]: r for r in table.iter_rows(named=True)}
 
 
-def identity_stats(*, job: Job, table: pl.DataFrame) -> dict[str, float | int]:
+def rescale_stored(*, joined: pl.DataFrame) -> tuple[pl.DataFrame, dict[str, float]]:
+    """Rescale a stored table's quantiles by each farm's capacity ratio.
+
+    The ratio is R-po's `new_mw` over the stored table's own `new_mw` column, which is the capacity
+    the stored fit used. A stored forecast is the network's fraction times the capacity, so a
+    different capacity rescales every quantile of the farm by the same factor.
+
+    Args:
+        joined: The stored rows with R-po's columns beside them (suffix `_po`).
+
+    Returns:
+        The joined rows with the stored quantiles and `new_mw` rescaled, and each farm's ratio.
+
+    Raises:
+        ValueError: If the stored table has no usable `new_mw` column, or one farm's rows disagree
+            on the ratio.
+    """
+    if "new_mw" not in joined.columns or joined["new_mw"].null_count():
+        msg = "the stored table's capacity cannot be read from its new_mw column"
+        raise ValueError(msg)
+    if (joined["new_mw"] <= 0).any():
+        msg = "the stored table's new_mw column holds a non-positive capacity"
+        raise ValueError(msg)
+    joined = joined.with_columns(ratio=pl.col("new_mw_po") / pl.col("new_mw"))
+    by_farm = joined.group_by("series").agg(low=pl.col("ratio").min(), high=pl.col("ratio").max())
+    if ((by_farm["high"] - by_farm["low"]) > RATIO_SPREAD_TOLERANCE).any():
+        msg = "one farm's rows disagree on the capacity ratio"
+        raise ValueError(msg)
+    ratios = dict(zip(by_farm["series"].to_list(), by_farm["high"].to_list(), strict=True))
+    scaled = joined.with_columns(
+        [(pl.col(c) * pl.col("ratio")).alias(c) for c in ("new_mw", *paths.QUANTILES)]
+    ).drop("ratio")
+    return scaled, ratios
+
+
+def identity_stats(*, job: Job, table: pl.DataFrame) -> dict[str, Any]:
     """Compare R-po's table with the stored per-seed table, in units of `capacity_before`.
 
     Args:
@@ -337,7 +382,10 @@ def identity_stats(*, job: Job, table: pl.DataFrame) -> dict[str, float | int]:
         table: R-po's table for the same job.
 
     Returns:
-        The row count, the maximum and mean absolute differences, and the capacity gap.
+        The row count, the maximum and mean absolute differences, and the capacity gap. For a file
+        in `RESCALED_FILES` the stored table is rescaled first (the gap is the raw one), and the
+        result also holds each farm's capacity ratio and whether all lie in
+        `CAPACITY_RATIO_RANGE`.
 
     Raises:
         ValueError: If the stored table holds a row that R-po's table lacks, or, over a full
@@ -363,6 +411,9 @@ def identity_stats(*, job: Job, table: pl.DataFrame) -> dict[str, float | int]:
     if not job.origin_from and not job.origin_to and table.height != stored.height:
         msg = f"{stored_path.name}: {table.height} predict-only rows, {stored.height} stored"
         raise ValueError(msg)
+    ratios: dict[str, float] = {}
+    if job.file in RESCALED_FILES:
+        joined, ratios = rescale_stored(joined=joined)
     capacity_gap = float(
         (joined["new_mw"] - joined["new_mw_po"]).abs().max() / joined["new_mw"].max()  # ty: ignore[unsupported-operator]
     )
@@ -373,12 +424,18 @@ def identity_stats(*, job: Job, table: pl.DataFrame) -> dict[str, float | int]:
         ],
         axis=1,
     )
-    return {
+    stats: dict[str, Any] = {
         "rows": int(joined.height),
         "max_abs": float(difference.max()),
         "mean_abs": float(difference.mean()),
         "capacity_gap": capacity_gap,
     }
+    if ratios:
+        low, high = CAPACITY_RATIO_RANGE
+        refit_number = paths.REFITS.index(job.refit) + 1
+        stats["ratios"] = {f"{farm}/refit{refit_number}": r for farm, r in ratios.items()}
+        stats["ratio_ok"] = all(low <= r <= high for r in ratios.values())
+    return stats
 
 
 def run_job(job: Job) -> dict[str, object]:
@@ -659,14 +716,22 @@ def controls(*, results: list[dict[str, object]]) -> dict[str, object]:
     if not stats:
         return {"passes": False, "reason": "no table was compared with a stored table"}
     worst = max(s["max_abs"] for s in stats)  # ty: ignore[invalid-argument-type, not-subscriptable]
-    return {
+    ratios: dict[str, float] = {}
+    for s in stats:
+        ratios.update(s.get("ratios", {}))  # ty: ignore[unresolved-attribute]
+    ratios_ok = all(s.get("ratio_ok", True) for s in stats)  # ty: ignore[unresolved-attribute]
+    verdict: dict[str, object] = {
         "tables": len(stats),
         "max_abs": worst,
         "mean_abs": float(np.mean([s["mean_abs"] for s in stats])),  # ty: ignore[invalid-argument-type, not-subscriptable]
         "capacity_gap": max(s["capacity_gap"] for s in stats),  # ty: ignore[invalid-argument-type, not-subscriptable]
         "tolerance": IDENTITY_TOLERANCE,
-        "passes": worst <= IDENTITY_TOLERANCE,
+        "passes": worst <= IDENTITY_TOLERANCE and ratios_ok,
     }
+    if ratios:
+        verdict["rescaled_666_capacity_ratios"] = ratios
+        verdict["rescaled_666_max_ratio_deviation"] = max(abs(r - 1.0) for r in ratios.values())
+    return verdict
 
 
 def parse_args() -> argparse.Namespace:
@@ -728,6 +793,12 @@ def main() -> None:
     if args.stage == "rpo":
         verdict = controls(results=results)
         paths.CONTROLS_PATH.write_text(json.dumps(verdict, indent=2))
+        if "rescaled_666_max_ratio_deviation" in verdict:
+            print(
+                "file 666: stored tables rescaled by the capacity ratio (max deviation from 1: "
+                f"{verdict['rescaled_666_max_ratio_deviation']:.6f})",
+                flush=True,
+            )
         print(f"R-po control: {verdict}", flush=True)
         if not verdict["passes"]:
             msg = f"R-po differs from the stored per-seed tables: {verdict}"
