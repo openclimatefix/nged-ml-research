@@ -231,12 +231,12 @@ day.
   0.04% to 0.11% above the stored capacity (ratios 1.0004 to 1.0011 over refits 1 to 3). The
   difference rescales every stored quantile of that farm by one factor. The same rescaling applies
   to every farm of file 666, with no farm special-cased. A ratio outside [0.995, 1.005] for any
-  table fails the control, and the ratios go to `controls.json`, by private farm label and refit
-  number. This decision was made before any arm result existed. The files PM30, C30, and IX
-  agree with the recomputed capacity and are compared without rescaling. R0 is the served forecast
-  built from R-po's per-seed tables by the export code, and it is the paired reference of every
-  arm, so that an arm at its null setting equals R0 exactly. Arms B and C reuse the R-po code path,
-  so R-po proves that path before either arm is read.
+  table fails the control, and the ratios go to `controls.json`, keyed by file 666's one-letter
+  farm label and the refit number. This decision was made before any arm result existed. The files
+  PM30, C30, and IX agree with the recomputed capacity and are compared without rescaling. R0 is
+  the served forecast built from R-po's per-seed tables by the export code, and it is the paired
+  reference of every arm, so that an arm at its null setting equals R0 exactly. Arms B and C reuse
+  the R-po code path, so R-po proves that path before either arm is read.
 - **A (headroom margin).** Every quantile of every per-seed table times m_r, which is the same as
   setting the capacity to m_r times `capacity_before` with the cap at 1.0. Arm A is applied to the
   R-po tables, and to the served file directly for 666cal. The margin comes from a held-out earlier

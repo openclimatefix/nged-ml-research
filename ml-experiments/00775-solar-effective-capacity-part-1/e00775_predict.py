@@ -411,12 +411,12 @@ def identity_stats(*, job: Job, table: pl.DataFrame) -> dict[str, Any]:
     if not job.origin_from and not job.origin_to and table.height != stored.height:
         msg = f"{stored_path.name}: {table.height} predict-only rows, {stored.height} stored"
         raise ValueError(msg)
-    ratios: dict[str, float] = {}
-    if job.file in RESCALED_FILES:
-        joined, ratios = rescale_stored(joined=joined)
     capacity_gap = float(
         (joined["new_mw"] - joined["new_mw_po"]).abs().max() / joined["new_mw"].max()  # ty: ignore[unsupported-operator]
     )
+    ratios: dict[str, float] = {}
+    if job.file in RESCALED_FILES:
+        joined, ratios = rescale_stored(joined=joined)
     difference = np.stack(
         [
             (joined[q] - joined[f"{q}_po"]).abs().to_numpy() / joined["new_mw"].to_numpy()
