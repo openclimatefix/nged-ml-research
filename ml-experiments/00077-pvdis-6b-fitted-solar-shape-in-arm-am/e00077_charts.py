@@ -91,7 +91,7 @@ def _rule(
     colour: str = GREY,
 ) -> alt.Chart:
     mark = alt.Chart(pl.DataFrame({"x": [x]})).mark_rule(color=colour, strokeDash=dash or [])
-    return mark.encode(x=alt.X("x:Q", scale=alt.Scale(domain=list(domain))))  # ty: ignore[unresolved-attribute]
+    return mark.encode(x=alt.X("x:Q", scale=alt.Scale(domain=list(domain))))  # ty: ignore[missing-attribute]
 
 
 def _threshold() -> float:
@@ -115,10 +115,10 @@ def _absolute_panel() -> alt.LayerChart | alt.FacetChart:
         color=alt.Color("colour:N", scale=None),
     )
     return alt.layer(
-        base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule().encode(  # ty: ignore[missing-attribute]
             x=alt.X("qs_lower:Q", scale=alt.Scale(domain=list(ABSOLUTE_DOMAIN))), x2="qs_upper:Q"
         ),
-        base.mark_point(filled=True, size=70).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_point(filled=True, size=70).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "qs:Q",
                 title="Quantile score (points of capacity; smaller is better)",
@@ -141,10 +141,10 @@ def _contrast_panel() -> alt.LayerChart | alt.FacetChart:
     return alt.layer(
         _rule(x=0.0, domain=CONTRAST_DOMAIN),
         _rule(x=-_threshold(), domain=CONTRAST_DOMAIN, dash=(4, 3), colour="black"),
-        base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule().encode(  # ty: ignore[missing-attribute]
             x=alt.X("lower:Q", scale=alt.Scale(domain=list(CONTRAST_DOMAIN))), x2="upper:Q"
         ),
-        base.mark_point(filled=True, size=70).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_point(filled=True, size=70).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "difference:Q",
                 title="Quantile score difference (points of capacity; more negative is better)",
@@ -159,7 +159,7 @@ def figure_headline() -> alt.TopLevelMixin:
     return (
         alt.vconcat(_absolute_panel(), _contrast_panel())
         .resolve_scale(color="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text="The fitted solar shape against the all-south shape in arm am",
                 lines=[
@@ -205,7 +205,7 @@ def figure_shapes() -> alt.TopLevelMixin:
     lines = (
         alt.Chart(blend)
         .mark_line(clip=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=x,
             y=alt.Y("value:Q", title="Mean shape in June (output per MW of AC capacity)"),
             color=alt.Color(
@@ -219,7 +219,7 @@ def figure_shapes() -> alt.TopLevelMixin:
     reference = (
         alt.Chart(south_mean)
         .mark_line(clip=True, color=GREY, strokeDash=[5, 3])
-        .encode(x=x, y="value:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y="value:Q")  # ty: ignore[missing-attribute]
     )
     return alt.layer(reference, lines).properties(
         width=PLOT_WIDTH,
@@ -254,8 +254,8 @@ def figure_by_lead_band() -> alt.TopLevelMixin:
     )
     return alt.layer(
         _rule(x=0.0, domain=BAND_DOMAIN),
-        base.mark_rule().encode(x="lower:Q", x2="upper:Q"),  # ty: ignore[unresolved-attribute]
-        base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule().encode(x="lower:Q", x2="upper:Q"),  # ty: ignore[missing-attribute]
+        base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "difference:Q",
                 title="Fitted shape minus am (points of capacity; more negative is better)",
@@ -292,10 +292,10 @@ def figure_evening() -> alt.TopLevelMixin:
     )
     return alt.layer(
         _rule_y(),
-        base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule().encode(  # ty: ignore[missing-attribute]
             y=alt.Y("cloud_low:Q"), y2="cloud_high:Q"
         ),
-        base.mark_point(filled=True, size=80).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_point(filled=True, size=80).encode(  # ty: ignore[missing-attribute]
             y=alt.Y(
                 "cloud_slope_mw:Q",
                 title="After-dark demand, cloudy minus clear day (MW)",
@@ -322,7 +322,7 @@ def figure_evening() -> alt.TopLevelMixin:
 
 def _rule_y() -> alt.Chart:
     return (
-        alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(color=GREY).encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(color=GREY).encode(y="y:Q")  # ty: ignore[missing-attribute]
     )
 
 

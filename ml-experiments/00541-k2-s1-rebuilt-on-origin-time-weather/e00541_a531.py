@@ -11,13 +11,13 @@ freshest-run weather (reproduction) or the weather of 511's rows (the run publis
 origin).
 """
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00404_lagless as lagless  # ty: ignore[unresolved-import]
-import e00404_models as models  # ty: ignore[unresolved-import]
-import e00454_build as b454  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00404_lagless as lagless  # ty: ignore[import-not-found]
+import e00404_models as models  # ty: ignore[import-not-found]
+import e00454_build as b454  # ty: ignore[import-not-found]
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 SEEDS = (0, 1, 2)
 

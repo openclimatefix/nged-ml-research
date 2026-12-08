@@ -29,17 +29,17 @@ import json
 import math
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00404_models as models  # ty: ignore[unresolved-import]
-import e00425_prep as prep425  # ty: ignore[unresolved-import]
-import e00448_refs as refs448  # ty: ignore[unresolved-import]
-import e00454_score as score454  # ty: ignore[unresolved-import]
-import e00470_build as build470  # ty: ignore[unresolved-import]
-import e00470_heads as heads470  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00404_models as models  # ty: ignore[import-not-found]
+import e00425_prep as prep425  # ty: ignore[import-not-found]
+import e00448_refs as refs448  # ty: ignore[import-not-found]
+import e00454_score as score454  # ty: ignore[import-not-found]
+import e00470_build as build470  # ty: ignore[import-not-found]
+import e00470_heads as heads470  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-from e00435_tailcore import TAIL_LEVELS, widen  # ty: ignore[unresolved-import]
+from e00435_tailcore import TAIL_LEVELS, widen  # ty: ignore[import-not-found]
 
 MONTHS: Final[tuple[str, ...]] = build470.MONTHS
 LEVELS: Final[tuple[str, ...]] = build470.LEVELS

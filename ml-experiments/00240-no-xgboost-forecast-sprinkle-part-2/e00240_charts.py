@@ -65,19 +65,19 @@ def forest(
     base = alt.Chart(pl.DataFrame(rows)).encode(
         y=alt.Y("arm:N", sort=order, title=None, axis=alt.Axis(labelLimit=420))
     )
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#333333").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#333333").encode(x="x:Q")  # ty: ignore[missing-attribute]
     parts = [zero]
     if rule_x is not None:
         parts.append(
             alt.Chart(pl.DataFrame({"x": [rule_x]}))
             .mark_rule(color=ocf.BRAND_ORANGE, strokeDash=[4, 3])
-            .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x="x:Q")  # ty: ignore[missing-attribute]
         )
     parts += [
-        base.mark_rule(strokeWidth=2, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule(strokeWidth=2, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
             x=alt.X("low:Q", title=xtitle), x2="high:Q"
         ),
-        base.mark_point(filled=True, size=50, color=ocf.DATA_BLUE).encode(x="est:Q"),  # ty: ignore[unresolved-attribute]
+        base.mark_point(filled=True, size=50, color=ocf.DATA_BLUE).encode(x="est:Q"),  # ty: ignore[missing-attribute]
     ]
     return alt.layer(*parts).properties(width=WIDTH, height=26 * len(order) + 40, title=title)
 
@@ -117,7 +117,7 @@ def main() -> None:
     tail_chart = (
         alt.Chart(pl.DataFrame(tails))
         .mark_bar()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("arm:N", title=None, axis=alt.Axis(labels=False)),
             y=alt.Y("loss:Q", title="Pinball loss (points of capacity)"),
             color=alt.Color(

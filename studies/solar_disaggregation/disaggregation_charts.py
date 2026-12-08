@@ -127,7 +127,7 @@ def time_panel(
     chart = (
         alt.Chart(long, title=alt.TitleParams(title, anchor="start", fontSize=11, offset=2))
         .mark_line(interpolate="monotone", aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "time:T",
                 axis=alt.Axis(
@@ -162,7 +162,7 @@ def time_panel(
     zero = (
         alt.Chart(pl.DataFrame({"zero": [0.0]}))
         .mark_rule(color=ocf.BLACK_1, strokeWidth=0.6, opacity=0.6, aria=False)
-        .encode(y="zero:Q")  # ty: ignore[unresolved-attribute]
+        .encode(y="zero:Q")  # ty: ignore[missing-attribute]
     )
     return cast(alt.LayerChart, alt.layer(zero, chart))
 
@@ -798,7 +798,7 @@ def scatter_figure(*, number: int) -> alt.VConcatChart:
             points = (
                 alt.Chart(long, title=alt.TitleParams(short[column], fontSize=11, anchor="start"))
                 .mark_circle(size=6, opacity=0.25, color=LABELS[column][1], aria=False)
-                .encode(  # ty: ignore[unresolved-attribute]
+                .encode(  # ty: ignore[missing-attribute]
                     x=alt.X(
                         "truth:Q",
                         title="True solar (MW)",
@@ -815,7 +815,7 @@ def scatter_figure(*, number: int) -> alt.VConcatChart:
             line = (
                 alt.Chart(pl.DataFrame({"a": [0.0, top * 1.05]}))
                 .mark_line(color=ocf.BLACK_1, strokeDash=[4, 3], strokeWidth=1, aria=False)
-                .encode(x="a:Q", y="a:Q")  # ty: ignore[unresolved-attribute]
+                .encode(x="a:Q", y="a:Q")  # ty: ignore[missing-attribute]
             )
             charts.append(alt.layer(points, line))
         rows.append(
@@ -917,7 +917,7 @@ def detection_figure(*, number: int) -> alt.VConcatChart:
     rule = (
         alt.Chart(pl.DataFrame({"x": [threshold]}))
         .mark_rule(color=ocf.BLACK_1, strokeDash=[4, 3], aria=False)
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     panel = alt.layer(points, rule).properties(width=PLOT_WIDTH_PX, height=150)  # ty: ignore[invalid-argument-type]
     return figure(
@@ -983,7 +983,7 @@ def parameter_error_figure(*, number: int) -> alt.VConcatChart:
         points = (
             alt.Chart(frame)
             .mark_circle(size=55, opacity=0.75, aria=False, clip=True)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X(f"{column}:Q", title=title, scale=alt.Scale(domain=domain, nice=False)),
                 y=alt.Y("other:N", sort=order, title=None, axis=alt.Axis(labels=True)),
                 color=alt.Color(
@@ -998,7 +998,7 @@ def parameter_error_figure(*, number: int) -> alt.VConcatChart:
         zero = (
             alt.Chart(pl.DataFrame({"x": [0.0]}))
             .mark_rule(color=ocf.BLACK_1, strokeWidth=0.8, aria=False)
-            .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x="x:Q")  # ty: ignore[missing-attribute]
         )
         panels.append(alt.layer(zero, points).properties(width=PLOT_WIDTH_PX - 20, height=125))
     return figure(
@@ -1066,7 +1066,7 @@ def dot_figure_panel(
     points = (
         alt.Chart(frame)
         .mark_circle(size=size, opacity=0.8, aria=False, clip=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(f"{x}:Q", title=x_title, scale=scale),
             y=alt.Y(f"{y}:N", sort=list(y_order), title=None),
             color=alt.Color(
@@ -1082,7 +1082,7 @@ def dot_figure_panel(
             0,
             alt.Chart(pl.DataFrame({"r": [rule]}))
             .mark_rule(color=ocf.BLACK_1, strokeDash=[4, 3], strokeWidth=1, aria=False)
-            .encode(x="r:Q"),  # ty: ignore[unresolved-attribute]
+            .encode(x="r:Q"),  # ty: ignore[missing-attribute]
         )
     return cast(
         alt.LayerChart, alt.layer(*layers).properties(width=PLOT_WIDTH_PX - 70, height=height)
@@ -1110,7 +1110,7 @@ def parameter_recovery_figure(*, number: int) -> alt.VConcatChart:
         points = (
             alt.Chart(frame, title=alt.TitleParams(title, fontSize=11, anchor="start"))
             .mark_circle(size=40, opacity=0.75, color=ocf.DATA_BLUE, aria=False, clip=True)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X(f"true_{name}:Q", title="True", scale=alt.Scale(domain=domain, nice=False)),
                 y=alt.Y(
                     f"fitted_{name}:Q", title="Fitted", scale=alt.Scale(domain=domain, nice=False)
@@ -1121,7 +1121,7 @@ def parameter_recovery_figure(*, number: int) -> alt.VConcatChart:
         line = (
             alt.Chart(pl.DataFrame({"a": [float(domain[0]), float(domain[1])]}))
             .mark_line(color=ocf.BLACK_1, strokeDash=[4, 3], strokeWidth=1, aria=False)
-            .encode(x="a:Q", y="a:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x="a:Q", y="a:Q")  # ty: ignore[missing-attribute]
         )
         charts.append(alt.layer(points, line))
     grid = [alt.hconcat(charts[0], charts[1]), alt.hconcat(charts[2], charts[3])]
@@ -1196,7 +1196,7 @@ def capacity_recovery_figure(*, number: int) -> alt.VConcatChart:
                     ),
                 )
                 .mark_circle(size=45, opacity=0.75, aria=False, clip=True)
-                .encode(  # ty: ignore[unresolved-attribute]
+                .encode(  # ty: ignore[missing-attribute]
                     x=alt.X(
                         "reference_ac_mw:Q",
                         title="True AC capacity (MW)",
@@ -1223,7 +1223,7 @@ def capacity_recovery_figure(*, number: int) -> alt.VConcatChart:
             line = (
                 alt.Chart(pl.DataFrame({"a": domain}))
                 .mark_line(color=ocf.BLACK_1, strokeDash=[4, 3], strokeWidth=1, aria=False)
-                .encode(x="a:Q", y="a:Q")  # ty: ignore[unresolved-attribute]
+                .encode(x="a:Q", y="a:Q")  # ty: ignore[missing-attribute]
             )
             charts.append(alt.layer(points, line))
         rows.append(alt.hconcat(*charts))

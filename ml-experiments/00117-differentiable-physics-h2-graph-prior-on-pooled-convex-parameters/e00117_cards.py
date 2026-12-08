@@ -124,14 +124,14 @@ def parameter_panel(*, intervals: pl.DataFrame, site: str, capacity: bool) -> al
     y = alt.Y("label:N", sort=[FUNCTION_LABELS[f] for f in keep], title=None)
     offset = alt.YOffset("arm_label:N", sort=list(ARM_COLOURS))
     base = alt.Chart(frame)
-    bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         x=alt.X("lo:Q", title="Estimate (points of effective capacity; line: 80% interval)"),
         x2="hi:Q",
         y=y,
         yOffset=offset,
         color=colour,
     )
-    dots = base.mark_point(filled=True, size=40).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=40).encode(  # ty: ignore[missing-attribute]
         x="point:Q", y=y, yOffset=offset, color=colour
     )
     return (bars + dots).properties(width=WIDTH, height=30 * len(keep))
@@ -168,16 +168,16 @@ def forecast_panel(
     )
     base = alt.Chart(data)
     x = alt.X("day:Q", title="Days since Monday 00:00 UTC", axis=alt.Axis(values=list(range(8))))
-    band90 = base.mark_area(opacity=0.18).encode(  # ty: ignore[unresolved-attribute]
+    band90 = base.mark_area(opacity=0.18).encode(  # ty: ignore[missing-attribute]
         x=x, y=alt.Y("q05:Q", title="Points"), y2="q95:Q", color=arm_colour
     )
-    band80 = base.mark_area(opacity=0.3).encode(  # ty: ignore[unresolved-attribute]
+    band80 = base.mark_area(opacity=0.3).encode(  # ty: ignore[missing-attribute]
         x=x, y="q10:Q", y2="q90:Q", color=arm_colour
     )
-    median = base.mark_line(strokeWidth=1.3).encode(  # ty: ignore[unresolved-attribute]
+    median = base.mark_line(strokeWidth=1.3).encode(  # ty: ignore[missing-attribute]
         x=x, y="q50:Q", color=arm_colour
     )
-    observed = base.mark_line(strokeWidth=1.0, color="#222222").encode(x=x, y="actual:Q")  # ty: ignore[unresolved-attribute]
+    observed = base.mark_line(strokeWidth=1.0, color="#222222").encode(x=x, y="actual:Q")  # ty: ignore[missing-attribute]
     return (
         alt.layer(band90, band80, median, observed)
         .properties(width=250, height=70)
@@ -244,7 +244,7 @@ def cross_site_figure(*, intervals: pl.DataFrame) -> alt.TopLevelMixin:
     bars = (
         alt.Chart()
         .mark_rule(strokeWidth=2, color=ocf.DATA_BLUE)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("lo:Q", title="Estimate (points of effective capacity; line: 80% interval)"),
             x2="hi:Q",
             y=y,
@@ -253,7 +253,7 @@ def cross_site_figure(*, intervals: pl.DataFrame) -> alt.TopLevelMixin:
     dots = (
         alt.Chart()
         .mark_point(filled=True, size=50, color=ocf.DATA_BLUE)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x="point:Q", y=y
         )
     )

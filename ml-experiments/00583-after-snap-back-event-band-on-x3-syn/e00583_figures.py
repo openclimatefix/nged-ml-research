@@ -10,8 +10,8 @@ series is a Primary substation, so Primaries carry their D-numbers and dates.
 from pathlib import Path
 
 import altair as alt
-import e00581_bank as bank  # ty: ignore[unresolved-import]
-import e00582_score as sc  # ty: ignore[unresolved-import]
+import e00581_bank as bank  # ty: ignore[import-not-found]
+import e00582_score as sc  # ty: ignore[import-not-found]
 import e00583_common as c
 import e00583_score as s3
 import numpy as np
@@ -50,23 +50,23 @@ PHASE_ORDER = ["before", "days0-3", "days4-end", "after0-7", "after7-14"]
 def _band_layers(*, df: pl.DataFrame, col: str, xax: alt.X, sc_y: alt.Scale) -> list:
     base = alt.Chart(df)
     return [
-        base.mark_area(color=col, opacity=0.18, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_area(color=col, opacity=0.18, aria=False).encode(  # ty: ignore[missing-attribute]
             x=xax, y=alt.Y("q01:Q", scale=sc_y, title="% of capacity"), y2="q99:Q"
         ),
-        base.mark_area(color=col, opacity=0.35, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_area(color=col, opacity=0.35, aria=False).encode(  # ty: ignore[missing-attribute]
             x=xax, y=alt.Y("q05:Q", scale=sc_y), y2="q95:Q"
         ),
-        base.mark_line(color=col, strokeWidth=1, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_line(color=col, strokeWidth=1, aria=False).encode(  # ty: ignore[missing-attribute]
             x=xax, y=alt.Y("q50:Q", scale=sc_y)
-        ),  # ty: ignore[unresolved-attribute]
+        ),  # ty: ignore[missing-attribute]
         base.mark_line(
             color=theme.BRAND_ORANGE if col != theme.BRAND_ORANGE else "#7a2300",
             strokeWidth=1,
             aria=False,
-        ).encode(x=xax, y=alt.Y("obs:Q", scale=sc_y)),  # ty: ignore[unresolved-attribute]
-        base.mark_line(color="black", strokeDash=[3, 2], strokeWidth=1, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        ).encode(x=xax, y=alt.Y("obs:Q", scale=sc_y)),  # ty: ignore[missing-attribute]
+        base.mark_line(color="black", strokeDash=[3, 2], strokeWidth=1, aria=False).encode(  # ty: ignore[missing-attribute]
             x=xax, y=alt.Y("nra:Q", scale=sc_y)
-        ),  # ty: ignore[unresolved-attribute]
+        ),  # ty: ignore[missing-attribute]
     ]
 
 
@@ -118,7 +118,7 @@ def event_panels(
             axis=alt.Axis(values=list(range(-3, int(length) + 8, 3 if length < 20 else 6))),
         )
         span = (
-            alt.Chart(pl.DataFrame({"a": [0.0], "b": [length]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"a": [0.0], "b": [length]}))  # ty: ignore[missing-attribute]
             .mark_rect(color="#999999", opacity=0.10)
             .encode(x="a:Q", x2="b:Q")
         )
@@ -126,7 +126,7 @@ def event_panels(
         if strips:
             layers.insert(
                 0,
-                alt.Chart(pl.DataFrame(strips))  # ty: ignore[unresolved-attribute]
+                alt.Chart(pl.DataFrame(strips))  # ty: ignore[missing-attribute]
                 .mark_rect(opacity=0.22)
                 .encode(
                     x="x0:Q", x2="x1:Q",
@@ -144,7 +144,7 @@ def event_panels(
         )
     alt.vconcat(*panels).properties(
         title=alt.TitleParams(title, fontSize=11, anchor="start")
-    ).resolve_scale(x="shared").save(str(DOCS / out))
+    ).resolve_scale(x="shared").save(str(DOCS / out))  # ty: ignore[missing-attribute]
 
 
 def _wrap(*lines: str) -> list[str]:
@@ -292,15 +292,15 @@ def coverage_figures() -> None:
                     ),
                     xOffset=alt.XOffset("arm:N", sort=arms),
                 )
-                pts = base.mark_point(filled=True, size=45, aria=False).encode(  # ty: ignore[unresolved-attribute]
+                pts = base.mark_point(filled=True, size=45, aria=False).encode(  # ty: ignore[missing-attribute]
                     y=alt.Y(f"{metric}:Q", title=ytitle, scale=alt.Scale(domain=[0.5, 1.0]))
-                )  # ty: ignore[unresolved-attribute]
-                err = base.mark_rule(aria=False).encode(y=f"{metric}_lo:Q", y2=f"{metric}_hi:Q")  # ty: ignore[unresolved-attribute]
+                )  # ty: ignore[missing-attribute]
+                err = base.mark_rule(aria=False).encode(y=f"{metric}_lo:Q", y2=f"{metric}_hi:Q")  # ty: ignore[missing-attribute]
                 nom = (
-                    alt.Chart(pl.DataFrame({"y": [0.90 if metric == "cover90" else 0.95]}))  # ty: ignore[unresolved-attribute]
+                    alt.Chart(pl.DataFrame({"y": [0.90 if metric == "cover90" else 0.95]}))  # ty: ignore[missing-attribute]
                     .mark_rule(color="black", strokeDash=[4, 3])
                     .encode(y="y:Q")
-                )  # ty: ignore[unresolved-attribute]
+                )  # ty: ignore[missing-attribute]
                 alt.layer(nom, err, pts).properties(
                     width=W,
                     height=240,
@@ -319,10 +319,10 @@ def coverage_figures() -> None:
     arms = [a for a in COLOUR if a in set(rp["arm"].to_list())]
     colours = alt.Scale(domain=arms, range=[COLOUR[a] for a in arms])
     nom = (
-        alt.Chart(pl.DataFrame({"y": [0.90]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [0.90]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="black", strokeDash=[4, 3])
         .encode(y="y:Q")
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     panels = []
     for ev_name in sorted(rp["event"].unique().to_list()):
         base = alt.Chart(rp.filter(pl.col("event") == ev_name)).encode(
@@ -332,9 +332,9 @@ def coverage_figures() -> None:
             ),
             xOffset=alt.XOffset("arm:N", sort=arms),
         )
-        pts = base.mark_point(filled=True, size=40, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        pts = base.mark_point(filled=True, size=40, aria=False).encode(  # ty: ignore[missing-attribute]
             y=alt.Y("cover90:Q", title="Share inside q05-q95", scale=alt.Scale(domain=[0, 1]))
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         panels.append(alt.layer(nom, pts).properties(width=W, height=130, title=ev_name))
     alt.vconcat(*panels).properties(
         title=alt.TitleParams(
@@ -372,10 +372,10 @@ def false_alarm_figures() -> None:
             )
     df = pl.DataFrame(rows)
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="grey", strokeDash=[4, 3])
         .encode(x="x:Q")
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     cols = []
     for g in s3.GROUPS_SCORED:
         base = alt.Chart(df.filter(pl.col("group") == g)).encode(
@@ -387,13 +387,13 @@ def false_alarm_figures() -> None:
             ),
             yOffset="band:N",
         )
-        pts = base.mark_point(filled=True, size=40, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        pts = base.mark_point(filled=True, size=40, aria=False).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "diff:Q",
                 title="Pinball loss minus X3-syn's (points of capacity; negative is better)",
             )
-        )  # ty: ignore[unresolved-attribute]
-        err = base.mark_rule(aria=False).encode(x="lo:Q", x2="hi:Q")  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
+        err = base.mark_rule(aria=False).encode(x="lo:Q", x2="hi:Q")  # ty: ignore[missing-attribute]
         cols.append(alt.layer(zero, err, pts).properties(width=240, height=160, title=g))
     alt.hconcat(*cols).properties(
         title=alt.TitleParams(
@@ -416,7 +416,7 @@ def false_alarm_figures() -> None:
             ("share_days_event_mode_placebo", "A4 (placebo)"),
         ):
             rows.append({"group": r["group"], "arm": lab, "share": r[key] * 100})
-    alt.Chart(pl.DataFrame(rows)).mark_bar(aria=False).encode(  # ty: ignore[unresolved-attribute]
+    alt.Chart(pl.DataFrame(rows)).mark_bar(aria=False).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("arm:N", sort=None, title=None),
         x=alt.X("share:Q", title="% of origin days in event mode"),
         color=alt.Color(

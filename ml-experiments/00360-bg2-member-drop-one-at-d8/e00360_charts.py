@@ -43,23 +43,23 @@ def main() -> None:
     base = alt.Chart(table).encode(
         y=alt.Y("arm:N", sort=order, title=None),
     )
-    points = base.mark_point(filled=True, size=70).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=70).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "score:Q",
             title="Quantile score at D8 (points of capacity; lower is better)",
             scale=alt.Scale(zero=False),
         ),
     )
-    bars = base.mark_rule().encode(x="low:Q", x2="high:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(x="low:Q", x2="high:Q")  # ty: ignore[missing-attribute]
     rule = (
         alt.Chart(pl.DataFrame({"x": [GAM_STACK_SCORE]}))
         .mark_rule(strokeDash=[4, 3])
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     label = (
         alt.Chart(pl.DataFrame({"x": [GAM_STACK_SCORE], "t": ["GAM stack, weekly (8.338)"]}))
         .mark_text(align="left", dx=4, dy=-120, fontSize=11)
-        .encode(x="x:Q", text="t:N")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q", text="t:N")  # ty: ignore[missing-attribute]
     )
     chart = (bars + points + rule + label).properties(
         width=420,

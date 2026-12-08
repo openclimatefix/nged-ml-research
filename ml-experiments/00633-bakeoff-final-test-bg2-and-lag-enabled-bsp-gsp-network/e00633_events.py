@@ -34,7 +34,7 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00583_common as c  # ty: ignore[unresolved-import]
+import e00583_common as c  # ty: ignore[import-not-found]
 import e00633_common as k633
 import e00633_score as s
 import numpy as np
@@ -461,14 +461,14 @@ def figures(events: Path, docs: Path) -> None:
         ("All rows", "All 929,870 rows"),
         ("Event-free rows", "Event-free rows: 873,171 rows, flagged days removed"),
     ):
-        d = sc.filter(pl.col("reading") == reading).to_pandas()  # ty: ignore[unresolved-attribute]
+        d = sc.filter(pl.col("reading") == reading).to_pandas()  # ty: ignore[missing-attribute]
         base = alt.Chart(d).encode(
             y=alt.Y("system:N", sort=order, title=None),
             color=_colour(),
         )
         panels.append(
             (
-                base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+                base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
                     x=alt.X(
                         "crps_lo:Q",
                         title="CRPS (% of capacity; smaller is better)",
@@ -476,7 +476,7 @@ def figures(events: Path, docs: Path) -> None:
                     ),
                     x2="crps_hi:Q",
                 )
-                + base.mark_point(filled=True, size=70, opacity=1).encode(x="crps:Q")  # ty: ignore[unresolved-attribute]
+                + base.mark_point(filled=True, size=70, opacity=1).encode(x="crps:Q")  # ty: ignore[missing-attribute]
             ).properties(
                 width=WIDTH_PX,
                 height=150,
@@ -501,7 +501,7 @@ def figures(events: Path, docs: Path) -> None:
         & (pl.col("phase") == "day 7 on")
         & (pl.col("leads") == "all leads")
     )
-    d = fp.to_pandas()  # ty: ignore[unresolved-attribute]
+    d = fp.to_pandas()  # ty: ignore[missing-attribute]
     panels = []
     for col, lo, hi, axis_title, sub in (
         (
@@ -522,10 +522,10 @@ def figures(events: Path, docs: Path) -> None:
         base = alt.Chart(d).encode(y=alt.Y("system:N", sort=order, title=None), color=_colour())
         panels.append(
             (
-                base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+                base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
                     x=alt.X(f"{lo}:Q", title=axis_title, scale=alt.Scale(zero=True)), x2=f"{hi}:Q"
                 )
-                + base.mark_point(filled=True, size=70, opacity=1).encode(x=f"{col}:Q")  # ty: ignore[unresolved-attribute]
+                + base.mark_point(filled=True, size=70, opacity=1).encode(x=f"{col}:Q")  # ty: ignore[missing-attribute]
             ).properties(
                 width=WIDTH_PX, height=150, title=alt.TitleParams(sub, anchor="start", fontSize=12)
             )
@@ -572,7 +572,7 @@ def figures(events: Path, docs: Path) -> None:
             "day:T", title="Valid day (2026)", axis=alt.Axis(format="%b", tickCount="month")
         )
         line = (
-            alt.Chart(long.to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(long.to_pandas())  # ty: ignore[missing-attribute]
             .mark_line(strokeWidth=1.8)
             .encode(
                 x=enc_x,
@@ -593,25 +593,25 @@ def figures(events: Path, docs: Path) -> None:
             )
         )
         strip = (
-            alt.Chart(flagged_days.select("day").to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(flagged_days.select("day").to_pandas())  # ty: ignore[missing-attribute]
             .mark_bar(color="#999999", opacity=0.35, width=3)
             .encode(x="day:T", y=alt.value(230), y2=alt.value(220))
         )
         rule = (
-            alt.Chart(  # ty: ignore[unresolved-attribute]
+            alt.Chart(  # ty: ignore[missing-attribute]
                 pl.DataFrame(
                     {"day": [rule_day], "label": ["Day 7 after the first flagged day (13 Jul)"]}
                 ).to_pandas()
-            )  # ty: ignore[unresolved-attribute]
+            )  # ty: ignore[missing-attribute]
             .mark_rule(color="#333333", strokeDash=[2, 2])
             .encode(x="day:T")
         )
         text = (
-            alt.Chart(  # ty: ignore[unresolved-attribute]
+            alt.Chart(  # ty: ignore[missing-attribute]
                 pl.DataFrame(
                     {"day": [rule_day], "label": ["Day 7 after first flagged day"]}
                 ).to_pandas()
-            )  # ty: ignore[unresolved-attribute]
+            )  # ty: ignore[missing-attribute]
             .mark_text(align="left", dx=4, dy=-4, fontSize=11, baseline="bottom")
             .encode(x="day:T", y=alt.value(214), text="label:N")
         )
@@ -625,7 +625,7 @@ def figures(events: Path, docs: Path) -> None:
     fig = (
         alt.vconcat(*panels)
         .resolve_scale(color="independent", strokeDash="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=alt.TitleParams(
                 [
                     "Primary D18, forecasts 24 to 48 hours ahead (daily mean of the median). Observed power ran",

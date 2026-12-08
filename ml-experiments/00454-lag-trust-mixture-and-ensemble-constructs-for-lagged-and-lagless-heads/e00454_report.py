@@ -22,8 +22,8 @@ import argparse
 import itertools
 from typing import Final
 
-import e00454_build as build  # ty: ignore[unresolved-import]
-import e00454_score as scoring  # ty: ignore[unresolved-import]
+import e00454_build as build  # ty: ignore[import-not-found]
+import e00454_score as scoring  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

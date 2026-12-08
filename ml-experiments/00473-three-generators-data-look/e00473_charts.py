@@ -27,7 +27,7 @@ ACTIVE: Final[float] = 0.05
 
 
 def _save(chart: alt.Chart | alt.VConcatChart, name: str) -> None:
-    chart.properties(width=CONTENT_WIDTH_PX - 80).save(DOCS_DIR / name)  # ty: ignore[unresolved-attribute]
+    chart.properties(width=CONTENT_WIDTH_PX - 80).save(DOCS_DIR / name)  # ty: ignore[missing-attribute]
 
 
 def _colour() -> alt.Color:
@@ -49,7 +49,7 @@ def main() -> None:  # noqa: D103
         month=pl.col("month").str.slice(0, 10).str.to_date(), active=pl.col("share_active") * 100
     )
     fig1 = (
-        alt.Chart(monthly)  # ty: ignore[unresolved-attribute]
+        alt.Chart(monthly)  # ty: ignore[missing-attribute]
         .mark_line(point=False)
         .encode(
             x=alt.X("month:T", title="Month"),
@@ -65,7 +65,7 @@ def main() -> None:  # noqa: D103
     )
     cover = cover.with_columns(coverage=(pl.col("n") / 1440 * 100).clip(upper_bound=100))
     fig2 = (
-        alt.Chart(cover)  # ty: ignore[unresolved-attribute]
+        alt.Chart(cover)  # ty: ignore[missing-attribute]
         .mark_line()
         .encode(
             x=alt.X("month:T", title="Month"),
@@ -82,7 +82,7 @@ def main() -> None:  # noqa: D103
         ]
     )
     fig3 = (
-        alt.Chart(hours)  # ty: ignore[unresolved-attribute]
+        alt.Chart(hours)  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X(
@@ -102,7 +102,7 @@ def main() -> None:  # noqa: D103
         ]
     ).with_columns(active=pl.col("share_active") * 100)
     fig4 = (
-        alt.Chart(deciles)  # ty: ignore[unresolved-attribute]
+        alt.Chart(deciles)  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X(
@@ -140,7 +140,7 @@ def main() -> None:  # noqa: D103
         "idle, small export",
     ]
     fig5 = (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             y=alt.Y("series:N", title=None, sort=LABELS),

@@ -21,7 +21,7 @@ for _name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
 import time  # noqa: E402
 from typing import Final  # noqa: E402
 
-import e00230_core as core230  # noqa: E402  # ty: ignore[unresolved-import]
+import e00230_core as core230  # noqa: E402  # ty: ignore[import-not-found]
 import e00347_common as common  # noqa: E402
 import e00347_eval as evaluation  # noqa: E402
 import e00347_plant as plant  # noqa: E402

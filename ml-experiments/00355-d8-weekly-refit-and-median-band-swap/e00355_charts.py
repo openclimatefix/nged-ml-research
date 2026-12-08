@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00354_charts as c354  # ty: ignore[unresolved-import]
+import e00354_charts as c354  # ty: ignore[import-not-found]
 import plotting.ocf_theme as ocf
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
@@ -71,7 +71,7 @@ def main() -> None:
     chart = (
         alt.Chart(pl.DataFrame(rows))
         .mark_line(point=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("month:N", title="Month of valid time", axis=alt.Axis(labelAngle=-45)),
             y=alt.Y(
                 "score:Q", title="Quantile score (points of capacity)", scale=alt.Scale(zero=False)

@@ -19,7 +19,7 @@ import time
 for _name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
     os.environ.setdefault(_name, "1")
 
-import e00303_common as c303  # ty: ignore[unresolved-import]
+import e00303_common as c303  # ty: ignore[import-not-found]
 import e00659_common as common
 import numpy as np
 import polars as pl

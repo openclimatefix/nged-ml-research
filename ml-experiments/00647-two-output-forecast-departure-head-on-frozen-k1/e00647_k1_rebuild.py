@@ -27,7 +27,7 @@ import json
 import sys
 import time
 
-import e00647_common as c647  # ty: ignore[unresolved-import]
+import e00647_common as c647  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
@@ -40,7 +40,7 @@ STORED = (
 TOL = 1e-5
 extra = sys.argv[1:]
 sys.argv = ["e00613_score.py", str(OUT / "scratch"), "--arm", "k1_d5", *extra]
-import e00613_score as S  # ty: ignore[unresolved-import]  # noqa: N812  (parses sys.argv at import)
+import e00613_score as S  # ty: ignore[import-not-found]  # noqa: N812  (parses sys.argv at import)
 
 pending: dict = {"calls": []}
 saved: list[str] = []

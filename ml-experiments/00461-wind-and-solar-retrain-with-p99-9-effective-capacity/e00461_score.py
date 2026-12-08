@@ -19,11 +19,11 @@ from itertools import combinations
 from pathlib import Path
 from typing import Final
 
-import e00230_common as c230  # ty: ignore[unresolved-import]
-import e00347_s4_data as data347  # ty: ignore[unresolved-import]
-import e00450_score as score450  # ty: ignore[unresolved-import]
-import e00450_step1 as step1  # ty: ignore[unresolved-import]
-import e00453_data as data453  # ty: ignore[unresolved-import]
+import e00230_common as c230  # ty: ignore[import-not-found]
+import e00347_s4_data as data347  # ty: ignore[import-not-found]
+import e00450_score as score450  # ty: ignore[import-not-found]
+import e00450_step1 as step1  # ty: ignore[import-not-found]
+import e00453_data as data453  # ty: ignore[import-not-found]
 import e00461_common as common
 import e00461_solar_fit as solar_fit
 import e00461_wind_fit as wind_fit

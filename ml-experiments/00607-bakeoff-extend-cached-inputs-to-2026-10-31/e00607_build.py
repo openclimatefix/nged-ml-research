@@ -22,9 +22,9 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Final
 
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00561_ens_summary_uv as uv_build  # ty: ignore[unresolved-import]
-import e00561_ens_tcc as tcc_build  # ty: ignore[unresolved-import]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00561_ens_summary_uv as uv_build  # ty: ignore[import-not-found]
+import e00561_ens_tcc as tcc_build  # ty: ignore[import-not-found]
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
@@ -106,8 +106,8 @@ def link_old_runs() -> None:
 
 def build_observed() -> None:
     """Rebuild the observed-power cache to the end of the power table, in a new file."""
-    import demand_build_inputs  # ty: ignore[unresolved-import]
-    import demand_inputs  # ty: ignore[unresolved-import]
+    import demand_build_inputs  # ty: ignore[import-not-found]
+    import demand_inputs  # ty: ignore[import-not-found]
 
     series = demand_inputs.series_table()
     frame = demand_build_inputs.observed_power(series=series)

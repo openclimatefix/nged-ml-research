@@ -31,7 +31,7 @@ def main():
     for group, slice_name, label in PANELS:
         part = c.filter((pl.col("set") == group) & (pl.col("slice") == slice_name)).to_pandas()
         base = alt.Chart(part).encode(y=alt.Y("arm:N", sort=list(LABEL.values()), title=None))
-        bar = base.mark_rule(color=theme.DATA_BLUE, strokeWidth=3).encode(  # ty: ignore[unresolved-attribute]
+        bar = base.mark_rule(color=theme.DATA_BLUE, strokeWidth=3).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "low_bonferroni_month:Q",
                 title="Real minus placebo (CRPS points of capacity; more negative is better)",
@@ -39,12 +39,12 @@ def main():
             ),  # fmt: skip
             x2="high_bonferroni_month:Q",
         )
-        dot = base.mark_point(color=theme.BRAND_ORANGE, filled=True, size=60, aria=False).encode(x="difference:Q")  # ty: ignore[unresolved-attribute]  # fmt: skip
+        dot = base.mark_point(color=theme.BRAND_ORANGE, filled=True, size=60, aria=False).encode(x="difference:Q")  # ty: ignore[missing-attribute]  # fmt: skip
         zero = (
             alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas())
             .mark_rule(color="black")
-            .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
-        )  # ty: ignore[unresolved-attribute]
+            .encode(x="x:Q")  # ty: ignore[missing-attribute]
+        )  # ty: ignore[missing-attribute]
         panels.append(alt.layer(zero, bar, dot).properties(width=470, height=100, title=alt.TitleParams(label, anchor="start")))  # fmt: skip
     chart = alt.vconcat(*panels).properties(
         title=alt.TitleParams(

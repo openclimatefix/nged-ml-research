@@ -107,7 +107,7 @@ def zero_rule(*, domain_label: str) -> alt.Chart:
     return (
         alt.Chart(pl.DataFrame({"x": [0.0], "label": [domain_label]}))
         .mark_rule(color="#808080", strokeDash=[4, 3])
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
 
 
@@ -130,14 +130,14 @@ def figure_components() -> None:
             legend=alt.Legend(title=None, orient="top"),
         ),
     )
-    bars = base.mark_rule(size=2).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(size=2).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "lower:Q",
             title="BG2 minus BG2 without the component (points of capacity; negative: it helps)",
         ),
         x2="upper:Q",
     )
-    dots = base.mark_point(filled=True, size=50).encode(x="difference:Q")  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=50).encode(x="difference:Q")  # ty: ignore[missing-attribute]
     chart = (zero_rule(domain_label="same") + bars + dots).properties(
         width=WIDTH - 220,
         height=200,
@@ -168,14 +168,14 @@ def figure_weekly_alone() -> None:
             legend=alt.Legend(title=None, orient="top"),
         ),
     )
-    bars = base.mark_rule(size=2).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(size=2).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "lower:Q",
             title="Weekly XGBoost alone minus BG2 (points of capacity; negative: alone is better)",
         ),
         x2="upper:Q",
     )
-    dots = base.mark_point(filled=True, size=50).encode(x="difference:Q")  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=50).encode(x="difference:Q")  # ty: ignore[missing-attribute]
     chart = (zero_rule(domain_label="same") + bars + dots).properties(
         width=WIDTH - 200,
         height=22 * len(WEEKLY_ALONE),
@@ -219,7 +219,7 @@ def figure_by_lead() -> None:
     chart = (
         alt.Chart(frame)
         .mark_line(point=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "band_label:N",
                 sort=[BAND_LABELS[b] for b in BAND_ORDER],

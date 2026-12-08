@@ -6,7 +6,7 @@ Run with `PYTHONPATH` set to the folders of experiments 87, 506, 508, and 674.
 from pathlib import Path
 
 import altair as alt
-import e00674_features as feat  # ty: ignore[unresolved-import]
+import e00674_features as feat  # ty: ignore[import-not-found]
 import numpy as np
 import plotting.ocf_theme as ocf
 import polars as pl
@@ -59,10 +59,10 @@ def fig_known() -> None:
     )
     chart = (
         (
-            base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+            base.mark_rule().encode(  # ty: ignore[missing-attribute]
                 x=alt.X("lo:Q", title="Share of days (95% month-block interval)"), x2="hi:Q"
             )
-            + base.mark_point(filled=True, size=60).encode(x="est:Q")  # ty: ignore[unresolved-attribute]
+            + base.mark_point(filled=True, size=60).encode(x="est:Q")  # ty: ignore[missing-attribute]
         )
         .properties(width=300, height=110)
         .facet(row=alt.Row("Metric:N", title=None), column=alt.Column("Days:N", title=None))
@@ -84,7 +84,7 @@ def fig_eight() -> None:
         )
     df = pl.concat(rows)
     chart = (
-        alt.Chart(df)  # ty: ignore[unresolved-attribute]
+        alt.Chart(df)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             x=alt.X("share:Q", title="Share of April to September days", stack="normalize"),
@@ -144,7 +144,7 @@ def fig_examples() -> None:
         )
     df = pl.concat(frames)
     chart = (
-        alt.Chart(df)  # ty: ignore[unresolved-attribute]
+        alt.Chart(df)  # ty: ignore[missing-attribute]
         .mark_line(color="#306BFF")
         .encode(
             x=alt.X("half_hour:Q", title="UK clock hour"),

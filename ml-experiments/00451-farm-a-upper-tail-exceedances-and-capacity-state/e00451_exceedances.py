@@ -20,10 +20,10 @@ from itertools import pairwise
 from pathlib import Path
 from typing import Final
 
-import e00347_s4_data as data347  # ty: ignore[unresolved-import]
-import e00429_data as data429  # ty: ignore[unresolved-import]
-import e00450_score as score450  # ty: ignore[unresolved-import]
-import e00450_step1 as step1  # ty: ignore[unresolved-import]
+import e00347_s4_data as data347  # ty: ignore[import-not-found]
+import e00429_data as data429  # ty: ignore[import-not-found]
+import e00450_score as score450  # ty: ignore[import-not-found]
+import e00450_step1 as step1  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

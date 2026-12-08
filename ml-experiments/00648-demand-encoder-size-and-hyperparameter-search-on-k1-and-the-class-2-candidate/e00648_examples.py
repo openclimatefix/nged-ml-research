@@ -13,11 +13,11 @@ import sys
 from pathlib import Path
 
 import altair as alt
-import e00582_arms as a  # ty: ignore[unresolved-import]
-import e00583_common as c  # ty: ignore[unresolved-import]
-import e00584_score as k584  # ty: ignore[unresolved-import]
-import e00592_common as g  # ty: ignore[unresolved-import]
-import e00597_common as k597  # ty: ignore[unresolved-import]
+import e00582_arms as a  # ty: ignore[import-not-found]
+import e00583_common as c  # ty: ignore[import-not-found]
+import e00584_score as k584  # ty: ignore[import-not-found]
+import e00592_common as g  # ty: ignore[import-not-found]
+import e00597_common as k597  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from plotting import ocf_theme as theme
@@ -111,12 +111,12 @@ def panel(
         )
     )
     y = alt.Y("lo90:Q", title="Power (% of capacity)", scale=alt.Scale(zero=False))
-    b90 = base.mark_area(opacity=0.25, color=theme.DATA_SKY).encode(y=y, y2="hi90:Q")  # ty: ignore[unresolved-attribute]
-    b50 = base.mark_area(opacity=0.45, color=theme.DATA_BLUE).encode(y=alt.Y("lo50:Q"), y2="hi50:Q")  # ty: ignore[unresolved-attribute]
-    med = base.mark_line(color=theme.DATA_BLUE, strokeWidth=1.5).encode(y="med:Q")  # ty: ignore[unresolved-attribute]
-    obs = base.mark_line(color=theme.BRAND_ORANGE, strokeWidth=1.5).encode(y="obs:Q")  # ty: ignore[unresolved-attribute]
+    b90 = base.mark_area(opacity=0.25, color=theme.DATA_SKY).encode(y=y, y2="hi90:Q")  # ty: ignore[missing-attribute]
+    b50 = base.mark_area(opacity=0.45, color=theme.DATA_BLUE).encode(y=alt.Y("lo50:Q"), y2="hi50:Q")  # ty: ignore[missing-attribute]
+    med = base.mark_line(color=theme.DATA_BLUE, strokeWidth=1.5).encode(y="med:Q")  # ty: ignore[missing-attribute]
+    obs = base.mark_line(color=theme.BRAND_ORANGE, strokeWidth=1.5).encode(y="obs:Q")  # ty: ignore[missing-attribute]
     return (
-        alt.layer(b90, b50, med, obs)  # ty: ignore[invalid-return-type]
+        alt.layer(b90, b50, med, obs)  # ty: ignore[invalid-explicit-return]
         .properties(width=480, height=height)
         .facet(
             row=alt.Row(

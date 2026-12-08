@@ -30,14 +30,14 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
-import e00581_bank as bank  # ty: ignore[unresolved-import]
-import e00582_score as sc  # ty: ignore[unresolved-import]
-import e00583_common as c  # ty: ignore[unresolved-import]
-import e00583_score as s  # ty: ignore[unresolved-import]
-import e00592_common as g592  # ty: ignore[unresolved-import]
-import e00597_common as k597  # ty: ignore[unresolved-import]
-import e00597_score as sc597  # ty: ignore[unresolved-import]
-import e00598_signals as sig  # ty: ignore[unresolved-import]
+import e00581_bank as bank  # ty: ignore[import-not-found]
+import e00582_score as sc  # ty: ignore[import-not-found]
+import e00583_common as c  # ty: ignore[import-not-found]
+import e00583_score as s  # ty: ignore[import-not-found]
+import e00592_common as g592  # ty: ignore[import-not-found]
+import e00597_common as k597  # ty: ignore[import-not-found]
+import e00597_score as sc597  # ty: ignore[import-not-found]
+import e00598_signals as sig  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

@@ -15,7 +15,7 @@ factors are applied to the default's quantiles.
 import json
 from datetime import timedelta
 
-import e00319_arms as a319  # ty: ignore[unresolved-import]
+import e00319_arms as a319  # ty: ignore[import-not-found]
 import e00320_common as common
 import numpy as np
 import polars as pl

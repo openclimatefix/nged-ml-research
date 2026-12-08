@@ -15,8 +15,8 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00425_prep as prep425  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00425_prep as prep425  # ty: ignore[import-not-found]
 import e00501_capacity as capacity
 import e00501_fit as fit501
 import e00501_score as score
@@ -57,14 +57,14 @@ def figure_contrasts() -> None:
                 "mde": -summary["mde"][MDE_KEY[slice_name]]["mde_3_seeds"],
             }
         )
-    frame = pl.DataFrame(rows).to_pandas()  # ty: ignore[unresolved-attribute]
-    base = alt.Chart(frame).encode(y=alt.Y("group:N", title=None, sort=None))  # ty: ignore[unresolved-attribute]
-    bars = base.mark_rule(strokeWidth=3, color=theme.BRAND_ORANGE).encode(  # ty: ignore[unresolved-attribute]
+    frame = pl.DataFrame(rows).to_pandas()  # ty: ignore[missing-attribute]
+    base = alt.Chart(frame).encode(y=alt.Y("group:N", title=None, sort=None))  # ty: ignore[missing-attribute]
+    bars = base.mark_rule(strokeWidth=3, color=theme.BRAND_ORANGE).encode(  # ty: ignore[missing-attribute]
         x=alt.X("lower:Q", title="Column arm minus arm A, CRPS (points; below zero is better)"),
         x2="upper:Q",
     )
-    points = base.mark_point(filled=True, size=70, color="black").encode(x="difference:Q")  # ty: ignore[unresolved-attribute]
-    limit = base.mark_tick(color=theme.DATA_BLUE, thickness=2, size=18).encode(x="mde:Q")  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=70, color="black").encode(x="difference:Q")  # ty: ignore[missing-attribute]
+    limit = base.mark_tick(color=theme.DATA_BLUE, thickness=2, size=18).encode(x="mde:Q")  # ty: ignore[missing-attribute]
     chart = (
         (bars + points + limit)
         .properties(width=WIDTH, height=90)
@@ -93,9 +93,9 @@ def figure_capacity() -> None:
     """Draw each Primary's out-of-fold capacity by fold."""
     frame = pl.concat(
         [pl.read_parquet(p) for p in sorted(fit501.WORK_DIR.glob("capacity_by_fold_*.parquet"))]
-    ).to_pandas()  # ty: ignore[unresolved-attribute]
+    ).to_pandas()  # ty: ignore[missing-attribute]
     chart = (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X("fold:N", title="Test month (capacity fitted on all months before it)"),
@@ -137,24 +137,24 @@ def figure_examples() -> None:
             .sort("valid_time")
         )
         for horizon, window in (("day-ahead", (1.0, 2.0)), ("14 days", (0.0, 14.0))):
-            sub = joined.filter(pl.col("day").is_between(*window)).to_pandas()  # ty: ignore[unresolved-attribute]
+            sub = joined.filter(pl.col("day").is_between(*window)).to_pandas()  # ty: ignore[missing-attribute]
             x = alt.X(
                 "day:Q",
                 title="Days after the forecast was made",
                 scale=alt.Scale(domain=list(window), nice=False),
             )
-            base = alt.Chart(sub).encode(x=x)  # ty: ignore[unresolved-attribute]
-            wide = base.mark_area(opacity=0.2, color=theme.BRAND_ORANGE).encode(  # ty: ignore[unresolved-attribute]
+            base = alt.Chart(sub).encode(x=x)  # ty: ignore[missing-attribute]
+            wide = base.mark_area(opacity=0.2, color=theme.BRAND_ORANGE).encode(  # ty: ignore[missing-attribute]
                 y=alt.Y("q05:Q", title="Power (MW)", scale=alt.Scale(zero=False)), y2="q95:Q"
             )
-            narrow = base.mark_area(opacity=0.35, color=theme.BRAND_ORANGE).encode(  # ty: ignore[unresolved-attribute]
+            narrow = base.mark_area(opacity=0.35, color=theme.BRAND_ORANGE).encode(  # ty: ignore[missing-attribute]
                 y="q25:Q", y2="q75:Q"
             )
-            median = base.mark_line(color=theme.BRAND_ORANGE, strokeWidth=2).encode(y="q50:Q")  # ty: ignore[unresolved-attribute]
-            a_median = base.mark_line(color=theme.DATA_BLUE, strokeDash=[4, 3]).encode(  # ty: ignore[unresolved-attribute]
+            median = base.mark_line(color=theme.BRAND_ORANGE, strokeWidth=2).encode(y="q50:Q")  # ty: ignore[missing-attribute]
+            a_median = base.mark_line(color=theme.DATA_BLUE, strokeDash=[4, 3]).encode(  # ty: ignore[missing-attribute]
                 y="a_median:Q"
             )
-            actual = base.mark_line(color="black", strokeWidth=1.5).encode(y="actual:Q")  # ty: ignore[unresolved-attribute]
+            actual = base.mark_line(color="black", strokeWidth=1.5).encode(y="actual:Q")  # ty: ignore[missing-attribute]
             chart = (wide + narrow + median + a_median + actual).properties(
                 width=WIDTH,
                 height=200,

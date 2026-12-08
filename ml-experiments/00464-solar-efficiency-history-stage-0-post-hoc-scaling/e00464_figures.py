@@ -49,7 +49,7 @@ def fig_contrasts() -> None:
         y=alt.Y("farm:N", title=None),
         x=alt.X("pct:Q", title="Change in mean quantile score (%; negative is better)"),
     )
-    points = base.mark_circle(size=60, opacity=0.8).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_circle(size=60, opacity=0.8).encode(  # ty: ignore[missing-attribute]
         color=alt.Color(
             "source:N",
             title=None,
@@ -57,9 +57,9 @@ def fig_contrasts() -> None:
             legend=alt.Legend(orient="top"),
         )
     )
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="black").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="black").encode(x="x:Q")  # ty: ignore[missing-attribute]
     margin = (
-        alt.Chart(pl.DataFrame({"x": [-1.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [-1.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="black", strokeDash=[4, 4])
         .encode(x="x:Q")
     )
@@ -107,7 +107,7 @@ def fig_ratio() -> None:
     for farm_label in LABELS.values():
         part = both.filter(pl.col("farm") == farm_label)
         pts = (
-            alt.Chart(part.filter(pl.col("kind") == "day"))  # ty: ignore[unresolved-attribute]
+            alt.Chart(part.filter(pl.col("kind") == "day"))  # ty: ignore[missing-attribute]
             .mark_circle(size=6, opacity=0.25, color=ocf.DATA_BLUE)
             .encode(
                 x=alt.X("years:Q", title="Years since the farm's first record"),
@@ -115,7 +115,7 @@ def fig_ratio() -> None:
             )
         )
         line = (
-            alt.Chart(part.filter(pl.col("kind") == "median"))  # ty: ignore[unresolved-attribute]
+            alt.Chart(part.filter(pl.col("kind") == "median"))  # ty: ignore[missing-attribute]
             .mark_line(color=ocf.BRAND_ORANGE, strokeWidth=2)
             .encode(x="years:Q", y=alt.Y("value:Q", scale=scale))
         )
@@ -162,7 +162,7 @@ def fig_explain(*, base: pl.DataFrame) -> float:
     corr = float(joined.select(pl.corr("efficiency", "bias")).item())
     joined = joined.with_columns(farm=pl.col("farm").replace_strict(LABELS))
     chart = (
-        alt.Chart(joined)  # ty: ignore[unresolved-attribute]
+        alt.Chart(joined)  # ty: ignore[missing-attribute]
         .mark_circle(size=60, opacity=0.85)
         .encode(
             x=alt.X(
@@ -221,18 +221,18 @@ def fig_examples(*, base: pl.DataFrame, scaled: pl.DataFrame) -> None:
             legend=alt.Legend(orient="top"),
         )
         band90 = (
-            alt.Chart(df).mark_area(opacity=0.12).encode(x=enc, y="q05:Q", y2="q95:Q", color=colour)  # ty: ignore[unresolved-attribute]
+            alt.Chart(df).mark_area(opacity=0.12).encode(x=enc, y="q05:Q", y2="q95:Q", color=colour)  # ty: ignore[missing-attribute]
         )
         band50 = (
-            alt.Chart(df).mark_area(opacity=0.25).encode(x=enc, y="q25:Q", y2="q75:Q", color=colour)  # ty: ignore[unresolved-attribute]
+            alt.Chart(df).mark_area(opacity=0.25).encode(x=enc, y="q25:Q", y2="q75:Q", color=colour)  # ty: ignore[missing-attribute]
         )
         med = (
-            alt.Chart(df)  # ty: ignore[unresolved-attribute]
+            alt.Chart(df)  # ty: ignore[missing-attribute]
             .mark_line()
             .encode(x=enc, y=alt.Y("q50:Q", title="Power / capacity"), color=colour)
         )
         act = (
-            alt.Chart(df.filter(pl.col("variant") == "unscaled"))  # ty: ignore[unresolved-attribute]
+            alt.Chart(df.filter(pl.col("variant") == "unscaled"))  # ty: ignore[missing-attribute]
             .mark_line(color="black", strokeDash=[3, 2])
             .encode(x=enc, y="actual:Q")
         )

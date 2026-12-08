@@ -13,7 +13,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import polars as pl
-from e00692_score import OUT, load_answers, wilson  # ty: ignore[unresolved-import]
+from e00692_score import OUT, load_answers, wilson  # ty: ignore[import-not-found]
 
 DOCS = Path(__file__).parents[2] / "docs/ml-experiments/00692-event-table-reviewer-calibration-gate"
 

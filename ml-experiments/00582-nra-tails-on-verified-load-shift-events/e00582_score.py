@@ -18,8 +18,8 @@ the end; after2 = 7-14 days after the end.
 import sys
 from typing import Final
 
-import e00582_arms as a  # ty: ignore[unresolved-import]
-import e00582_common as k  # ty: ignore[unresolved-import]
+import e00582_arms as a  # ty: ignore[import-not-found]
+import e00582_common as k  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

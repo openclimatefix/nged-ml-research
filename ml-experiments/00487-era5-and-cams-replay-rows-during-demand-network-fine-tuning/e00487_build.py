@@ -21,8 +21,8 @@ import shutil
 from pathlib import Path
 from typing import Final
 
-import e00470_build as build470  # ty: ignore[unresolved-import]
-import e00487_fit as fit  # ty: ignore[unresolved-import]
+import e00470_build as build470  # ty: ignore[import-not-found]
+import e00487_fit as fit  # ty: ignore[import-not-found]
 import polars as pl
 
 KEYS: Final[list[str]] = build470.KEYS

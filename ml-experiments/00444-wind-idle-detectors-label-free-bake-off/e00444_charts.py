@@ -52,22 +52,22 @@ def prep(frame: pl.DataFrame) -> pl.DataFrame:
 def figure_headline() -> None:
     """Recall on injected idle blocks against false-drop rate, with the two gate lines."""
     gate = prep(pl.read_parquet(DATA_DIR / "gate.parquet"))
-    base = alt.Chart(gate).encode(color=alt.Color("candidate:N", scale=SCALE, title=None))  # ty: ignore[unresolved-attribute]
+    base = alt.Chart(gate).encode(color=alt.Color("candidate:N", scale=SCALE, title=None))  # ty: ignore[missing-attribute]
     layers = (
-        base.mark_rule(aria=False).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule(aria=False).encode(  # ty: ignore[missing-attribute]
             x=alt.X("fd_gate:Q", title="False-drop rate on genuine low output"),
             y=alt.Y("recall_lo:Q", title="Recall of injected idle blocks"),
             y2="recall_hi:Q",
         )
-        + base.mark_point(filled=True, size=70, aria=False).encode(x="fd_gate:Q", y="recall:Q")  # ty: ignore[unresolved-attribute]
+        + base.mark_point(filled=True, size=70, aria=False).encode(x="fd_gate:Q", y="recall:Q")  # ty: ignore[missing-attribute]
         + alt.Chart(pl.DataFrame({"x": [0.05]}))
         .mark_rule(strokeDash=[4, 3], color="grey")
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
         + alt.Chart(pl.DataFrame({"y": [0.8]}))
         .mark_rule(strokeDash=[4, 3], color="grey")
-        .encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+        .encode(y="y:Q")  # ty: ignore[missing-attribute]
     ).properties(width=200, height=220)
-    layers.facet(column=alt.Column("farm:N", title=None)).save(OUT_DIR / "figure_1_headline.svg")  # ty: ignore[unresolved-attribute]
+    layers.facet(column=alt.Column("farm:N", title=None)).save(OUT_DIR / "figure_1_headline.svg")  # ty: ignore[missing-attribute]
 
 
 def figure_by_length() -> None:
@@ -82,13 +82,13 @@ def figure_by_length() -> None:
         cells.filter(
             pl.col("candidate").is_in(["D1 texture", "D3 residual", "Experiment 210 mask"])
         )
-    ).mark_line(point=True, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    ).mark_line(point=True, aria=False).encode(  # ty: ignore[missing-attribute]
         x=alt.X("hours:O", title="Length of injected idle block (hours)"),
         y=alt.Y("recall:Q", title="Recall"),
         color=alt.Color("candidate:N", scale=SCALE, title=None),
     ).properties(width=200, height=200).facet(column=alt.Column("farm:N", title=None)).save(
         OUT_DIR / "figure_2_recall_by_length.svg"
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
 
 
 def figure_false_drop() -> None:
@@ -112,7 +112,7 @@ def figure_false_drop() -> None:
         )
         .filter(pl.col("rate").is_not_nan())
     )
-    alt.Chart(long).mark_bar(aria=False).encode(  # ty: ignore[unresolved-attribute]
+    alt.Chart(long).mark_bar(aria=False).encode(  # ty: ignore[missing-attribute]
         x=alt.X("rate:Q", title="Share flagged as idle"),
         y=alt.Y("candidate:N", title=None, sort=list(COLOURS)),
         color=alt.Color("candidate:N", scale=SCALE, legend=None),
@@ -128,13 +128,13 @@ def figure_curve() -> None:
         & (pl.col("wind_bin") <= 20)
         & pl.col("candidate").is_in(["D1 texture", "D3 residual", "Experiment 210 mask"])
     )
-    alt.Chart(curve).mark_line(aria=False).encode(  # ty: ignore[unresolved-attribute]
+    alt.Chart(curve).mark_line(aria=False).encode(  # ty: ignore[missing-attribute]
         x=alt.X("wind_bin:Q", title="ERA5 100 m wind speed (m/s)"),
         y=alt.Y("share:Q", title="Share of half-hours flagged"),
         color=alt.Color("candidate:N", scale=SCALE, title=None),
     ).properties(width=200, height=200).facet(column=alt.Column("farm:N", title=None)).save(
         OUT_DIR / "figure_4_flagged_by_wind.svg"
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
 
 
 if __name__ == "__main__":

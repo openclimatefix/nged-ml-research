@@ -91,7 +91,7 @@ def figure_1() -> None:
             legend=alt.Legend(title=None, orient="top", direction="vertical"),
         ),
     )
-    rules = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[unresolved-attribute]
+    rules = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "lower:Q",
             title="Zero start minus estimated start, quantile score (points of capacity)",
@@ -99,13 +99,13 @@ def figure_1() -> None:
         ),
         x2="upper:Q",
     )
-    dots = base.mark_point(filled=True, size=90, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=90, aria=False).encode(  # ty: ignore[missing-attribute]
         x="difference:Q"
     )
     zero = (
         alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas())
         .mark_rule(color="black", strokeDash=[4, 3])
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     chart = (rules + dots + zero).properties(
         width=PLOT_WIDTH,
@@ -149,7 +149,7 @@ def figure_2() -> None:
         base = alt.Chart(part.to_pandas()).encode(
             x=alt.X("rounds:N", sort=order, title="Boosting rounds", axis=alt.Axis(labelAngle=-45)),
         )
-        rules = base.mark_rule(strokeWidth=3, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+        rules = base.mark_rule(strokeWidth=3, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
             y=alt.Y(
                 "lower:Q",
                 title="Zero start minus estimated start (points)" if position == 0 else None,
@@ -158,13 +158,13 @@ def figure_2() -> None:
             ),
             y2="upper:Q",
         )
-        dots = base.mark_point(filled=True, size=70, color=ocf.DATA_BLUE, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        dots = base.mark_point(filled=True, size=70, color=ocf.DATA_BLUE, aria=False).encode(  # ty: ignore[missing-attribute]
             y="difference:Q"
         )
         zero = (
             alt.Chart(pl.DataFrame({"y": [0.0]}).to_pandas())
             .mark_rule(color="black", strokeDash=[4, 3])
-            .encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+            .encode(y="y:Q")  # ty: ignore[missing-attribute]
         )
         panels.append((rules + dots + zero).properties(width=100, height=220, title=label))
     chart = alt.hconcat(*panels).properties(
@@ -212,7 +212,7 @@ def figure_3() -> None:
     chart = (
         alt.Chart(mean.to_pandas())
         .mark_line(strokeWidth=2)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("round:Q", title="Boosting round"),
             y=alt.Y("valid:Q", title="Held-out pinball loss", scale=alt.Scale(zero=False)),
             color=alt.Color(

@@ -155,12 +155,12 @@ def figure_recovery(*, table: pl.DataFrame) -> alt.TopLevelMixin:
     band = (
         alt.Chart(pl.DataFrame({"low": [GATE_LOW], "high": [GATE_HIGH]}))
         .mark_rect(color=ocf.DATA_GREEN, opacity=0.2)
-        .encode(y=alt.Y("low:Q", scale=Y_SCALE), y2="high:Q")  # ty: ignore[unresolved-attribute]
+        .encode(y=alt.Y("low:Q", scale=Y_SCALE), y2="high:Q")  # ty: ignore[missing-attribute]
     )
     bench = (
         alt.Chart(pl.DataFrame({"y": [BENCHMARK]}))
         .mark_rule(color=GREY, strokeDash=[4, 3])
-        .encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+        .encode(y="y:Q")  # ty: ignore[missing-attribute]
     )
     scale = alt.Scale(domain=list(READOUTS.values()), range=READOUT_COLOURS)
     base = alt.Chart(data).encode(
@@ -172,7 +172,7 @@ def figure_recovery(*, table: pl.DataFrame) -> alt.TopLevelMixin:
             legend=alt.Legend(title=None, orient="top", columns=1, labelLimit=500),
         ),
     )
-    bars = base.mark_rule(strokeWidth=2.5).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=2.5).encode(  # ty: ignore[missing-attribute]
         y=alt.Y(
             "low:Q",
             title="Recovery (share of injected capacity)",
@@ -180,11 +180,11 @@ def figure_recovery(*, table: pl.DataFrame) -> alt.TopLevelMixin:
         ),
         y2="high:Q",
     )
-    points = base.mark_point(filled=True, size=45).encode(y=alt.Y("median:Q", scale=Y_SCALE))  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=45).encode(y=alt.Y("median:Q", scale=Y_SCALE))  # ty: ignore[missing-attribute]
     ticks = (
         alt.Chart(ceiling)
         .mark_tick(color="black", thickness=2, size=70)
-        .encode(x=alt.X("site:N", sort=sites), y=alt.Y("ceiling:Q", scale=Y_SCALE))  # ty: ignore[unresolved-attribute]
+        .encode(x=alt.X("site:N", sort=sites), y=alt.Y("ceiling:Q", scale=Y_SCALE))  # ty: ignore[missing-attribute]
     )
     return alt.layer(band, bench, bars, points, ticks).properties(
         width=WIDTH,
@@ -231,7 +231,7 @@ def figure_months(*, table: pl.DataFrame) -> alt.TopLevelMixin:
     line = (
         alt.Chart(data)
         .mark_line(point=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "position:O",
                 title="Month of season-year 2024 (July 2024 to June 2025)",
@@ -244,7 +244,7 @@ def figure_months(*, table: pl.DataFrame) -> alt.TopLevelMixin:
     one = (
         alt.Chart(pl.DataFrame({"y": [1.0]}))
         .mark_rule(color=GREY, strokeDash=[4, 3])
-        .encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+        .encode(y="y:Q")  # ty: ignore[missing-attribute]
     )
     return alt.layer(one, line).properties(
         width=WIDTH,

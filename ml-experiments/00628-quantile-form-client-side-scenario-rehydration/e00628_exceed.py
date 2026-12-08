@@ -16,9 +16,9 @@ uv run --no-sync python ml-experiments/00628-*/e00628_exceed.py
 from datetime import UTC, datetime
 from pathlib import Path
 
-import client_rehydrate as client  # ty: ignore[unresolved-import]
-import e00436_score as score  # ty: ignore[unresolved-import]
-import e00628_score as s628  # ty: ignore[unresolved-import]
+import client_rehydrate as client  # ty: ignore[import-not-found]
+import e00436_score as score  # ty: ignore[import-not-found]
+import e00628_score as s628  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

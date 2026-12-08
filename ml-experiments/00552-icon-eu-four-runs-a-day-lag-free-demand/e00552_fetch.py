@@ -17,7 +17,7 @@ import polars as pl
 import xarray as xr
 
 sys.path[:0] = [str(p) for p in Path("ml-experiments").glob("00087*")]
-import e00087_common as common  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
 
 DATASET_ID: Final[str] = "dwd-icon-eu-forecast-5-day"
 OUTPUT_DIR: Final[Path] = (

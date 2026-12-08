@@ -91,12 +91,12 @@ def capacity_figure(*, number: int) -> alt.VConcatChart:
     grey = (
         alt.Chart(replica)
         .mark_line(color=ocf.BLACK_1, opacity=0.35, strokeWidth=1.0, aria=False)
-        .encode(x=x, y=y, detail="bmu:N")  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y=y, detail="bmu:N")  # ty: ignore[missing-attribute]
     )
     coloured = (
         alt.Chart(real)
         .mark_line(point=True, strokeWidth=1.5, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=x,
             y=y,
             color=alt.Color(
@@ -214,7 +214,7 @@ def total_figure(*, number: int) -> alt.VConcatChart:
     lines = (
         alt.Chart(totals)
         .mark_line(point=True, strokeWidth=1.6, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=x,
             y=alt.Y("fitted_ac_mw:Q", title="Total fitted solar capacity of the 25 BMUs (MW)"),
             color=alt.Color(
@@ -238,12 +238,12 @@ def total_figure(*, number: int) -> alt.VConcatChart:
     rules = (
         alt.Chart(references)
         .mark_rule(color=ocf.DATA_BLUE, strokeDash=[4, 3], strokeWidth=1.0, aria=False)
-        .encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+        .encode(y="y:Q")  # ty: ignore[missing-attribute]
     )
     text = (
         alt.Chart(references)
         .mark_text(align="left", dx=4, dy=-5, fontSize=10, color=ocf.DATA_BLUE, aria=False)
-        .encode(x=alt.value(4), y="y:Q", text="label:N")  # ty: ignore[unresolved-attribute]
+        .encode(x=alt.value(4), y="y:Q", text="label:N")  # ty: ignore[missing-attribute]
     )
     panel = cast(Layer, alt.layer(rules, text, lines)).properties(
         width=PLOT_WIDTH_PX - 60, height=PANEL_HEIGHT_PX * 3

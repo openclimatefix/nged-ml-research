@@ -10,7 +10,7 @@ shape, not a series) is written, to the private data folder.
 Usage: python e00616_unit_curve.py
 """
 
-import e00269_common as c269  # ty: ignore[unresolved-import]
+import e00269_common as c269  # ty: ignore[import-not-found]
 import numpy as np
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 

@@ -98,7 +98,7 @@ def figure_5(*, catalogue: pl.DataFrame) -> None:
             layers = [
                 alt.Chart(line)
                 .mark_line(color=ocf.DATA_BLUE, strokeWidth=1.2)
-                .encode(  # ty: ignore[unresolved-attribute]
+                .encode(  # ty: ignore[missing-attribute]
                     x=x, y=alt.Y("mw:Q", title="D2 + simulated (MW)", scale=alt.Scale(zero=False))
                 )
             ]
@@ -126,7 +126,7 @@ def figure_5(*, catalogue: pl.DataFrame) -> None:
                     .then(pl.lit(1.0))
                     .otherwise(pl.lit(0.0))
                 )
-                layers.insert(0, alt.Chart(frame).mark_rect(opacity=0.3).encode(x="start:T", x2="end:T", color=alt.Color("what:N", scale=alt.Scale(domain=["Injected spell", "Detected segment"], range=[ocf.BRAND_ORANGE, ocf.DATA_PURPLE]), legend=alt.Legend(title=None, orient="top"))))  # ty: ignore[unresolved-attribute]  # fmt: skip
+                layers.insert(0, alt.Chart(frame).mark_rect(opacity=0.3).encode(x="start:T", x2="end:T", color=alt.Color("what:N", scale=alt.Scale(domain=["Injected spell", "Detected segment"], range=[ocf.BRAND_ORANGE, ocf.DATA_PURPLE]), legend=alt.Legend(title=None, orient="top"))))  # ty: ignore[missing-attribute]  # fmt: skip
             panels.append(
                 alt.layer(*layers).properties(
                     width=WIDTH,
@@ -135,7 +135,7 @@ def figure_5(*, catalogue: pl.DataFrame) -> None:
                 )
             )
     _save(
-        alt.vconcat(*panels).resolve_scale(color="shared"),
+        alt.vconcat(*panels).resolve_scale(color="shared"),  # ty: ignore[invalid-argument-type]
         name="figure_5_injected_spells_with_detector",
     )
 

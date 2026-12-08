@@ -69,7 +69,7 @@ def main() -> None:
             legend=alt.Legend(title=None, orient="top", direction="vertical", labelLimit=400),
         ),
     )
-    rules = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[unresolved-attribute]
+    rules = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "lower:Q",
             title="Difference in quantile score (points of capacity)",
@@ -77,13 +77,13 @@ def main() -> None:
         ),
         x2="upper:Q",
     )
-    dots = base.mark_point(filled=True, size=90, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=90, aria=False).encode(  # ty: ignore[missing-attribute]
         x="difference:Q"
     )
     zero = (
         alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas())
         .mark_rule(color="black", strokeDash=[4, 3])
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     title = alt.TitleParams(
         text="A refit with no solar term reproduces the gain at 10 days and beyond",

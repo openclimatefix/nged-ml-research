@@ -5,7 +5,7 @@ from typing import Final
 
 import numpy as np
 import polars as pl
-from e00630_common import NETWORKS, bootstrap_ratio, day_table  # ty: ignore[unresolved-import]
+from e00630_common import NETWORKS, bootstrap_ratio, day_table  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 OUT: Final[Path] = (

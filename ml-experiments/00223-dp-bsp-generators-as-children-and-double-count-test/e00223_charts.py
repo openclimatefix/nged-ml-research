@@ -58,7 +58,7 @@ def figure_coefficients(*, data: dict) -> alt.TopLevelMixin:
     frame = pl.DataFrame(rows)
     order = [LABELS[n] for n in data["units"]]
     base = alt.Chart(frame).encode(y=alt.Y("unit:N", sort=order, title=None))
-    bars = base.mark_rule(size=3).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(size=3).encode(  # ty: ignore[missing-attribute]
         x=alt.X("low:Q", title="Coefficient of the remainder on the generator's output"),
         x2="high:Q",
         color=alt.Color(
@@ -67,16 +67,16 @@ def figure_coefficients(*, data: dict) -> alt.TopLevelMixin:
             title="Bulk supply point",
         ),
     )
-    points = base.mark_point(filled=True, size=70).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=70).encode(  # ty: ignore[missing-attribute]
         x="slope:Q", color="bsp:N"
     )
-    placebo = base.mark_point(shape="cross", size=70, color="#808080").encode(  # ty: ignore[unresolved-attribute]
+    placebo = base.mark_point(shape="cross", size=70, color="#808080").encode(  # ty: ignore[missing-attribute]
         x="placebo:Q"
     )
     guides = (
         alt.Chart(pl.DataFrame({"x": [-1.0, 0.0]}))
         .mark_rule(strokeDash=[4, 4], color="#808080")
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     return (guides + bars + points + placebo).properties(
         width=520,

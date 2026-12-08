@@ -27,13 +27,13 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00087_regimes as regimes  # ty: ignore[unresolved-import]
-import e00397_fit as fit  # ty: ignore[unresolved-import]
-import e00397_prep as prep  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00087_regimes as regimes  # ty: ignore[import-not-found]
+import e00397_fit as fit  # ty: ignore[import-not-found]
+import e00397_prep as prep  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 SETTING: Final[fit.Setting] = fit.setting_by_name(name="g09")

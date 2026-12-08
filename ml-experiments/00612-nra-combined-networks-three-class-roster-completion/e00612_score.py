@@ -48,18 +48,18 @@ _p.add_argument(
 _p.add_argument("--lagfree-tag", default="D5")
 MINE = _p.parse_args()
 
-import e00581_bank as bank  # ty: ignore[unresolved-import]
-import e00582_arms as a  # ty: ignore[unresolved-import]
-import e00582_score as sc  # ty: ignore[unresolved-import]
-import e00583_common as c  # ty: ignore[unresolved-import]
-import e00583_score as s  # ty: ignore[unresolved-import]
-import e00584_score as k584  # ty: ignore[unresolved-import]
-import e00592_common as g  # ty: ignore[unresolved-import]
-import e00592_score as k592  # ty: ignore[unresolved-import]
-import e00597_common as k597  # ty: ignore[unresolved-import]
-import e00600_common as k600  # ty: ignore[unresolved-import]
-import e00601_bank as b601  # ty: ignore[unresolved-import]
-import e00601_common as k601  # ty: ignore[unresolved-import]
+import e00581_bank as bank  # ty: ignore[import-not-found]
+import e00582_arms as a  # ty: ignore[import-not-found]
+import e00582_score as sc  # ty: ignore[import-not-found]
+import e00583_common as c  # ty: ignore[import-not-found]
+import e00583_score as s  # ty: ignore[import-not-found]
+import e00584_score as k584  # ty: ignore[import-not-found]
+import e00592_common as g  # ty: ignore[import-not-found]
+import e00592_score as k592  # ty: ignore[import-not-found]
+import e00597_common as k597  # ty: ignore[import-not-found]
+import e00600_common as k600  # ty: ignore[import-not-found]
+import e00601_bank as b601  # ty: ignore[import-not-found]
+import e00601_common as k601  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

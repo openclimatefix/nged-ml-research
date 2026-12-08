@@ -20,10 +20,10 @@ $(ls -d ml-experiments/00396-*) \\
 from datetime import UTC, datetime
 from typing import Final
 
-import e00379_score as ref379  # ty: ignore[unresolved-import]
-import e00391_assemble as assemble  # ty: ignore[unresolved-import]
-import e00391_fit as fit  # ty: ignore[unresolved-import]
-import e00391_score as score  # ty: ignore[unresolved-import]
+import e00379_score as ref379  # ty: ignore[import-not-found]
+import e00391_assemble as assemble  # ty: ignore[import-not-found]
+import e00391_fit as fit  # ty: ignore[import-not-found]
+import e00391_score as score  # ty: ignore[import-not-found]
 import polars as pl
 from studies.dp_features import default_input_paths, load_or_build_feature_cache
 from studies.eval_protocol import metrics

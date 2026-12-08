@@ -9,7 +9,7 @@ folder. Writes only under `addon_rest/work`.
 import argparse
 import math
 
-import e00510_score as s510  # ty: ignore[unresolved-import]
+import e00510_score as s510  # ty: ignore[import-not-found]
 import e00524_bands as b
 import e00524_stage1 as s1
 import numpy as np

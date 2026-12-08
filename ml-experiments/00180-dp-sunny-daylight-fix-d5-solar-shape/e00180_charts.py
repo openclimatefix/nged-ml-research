@@ -55,15 +55,15 @@ def interval_chart(
         y=alt.Y(f"{y}:N", sort=None, title=None),
         color=alt.Color(f"{colour}:N", scale=None, legend=None),
     )
-    rules = base.mark_rule(strokeWidth=2).encode(x=alt.X("low:Q", title=x_title), x2="high:Q")  # ty: ignore[unresolved-attribute]
-    dots = base.mark_point(filled=True, size=70, opacity=1.0).encode(x="mean:Q")  # ty: ignore[unresolved-attribute]
+    rules = base.mark_rule(strokeWidth=2).encode(x=alt.X("low:Q", title=x_title), x2="high:Q")  # ty: ignore[missing-attribute]
+    dots = base.mark_point(filled=True, size=70, opacity=1.0).encode(x="mean:Q")  # ty: ignore[missing-attribute]
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0], "t": [zero_label]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0], "t": [zero_label]}))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 3], color="#444444")
         .encode(x="x:Q")
     )
     label = (
-        alt.Chart(pl.DataFrame({"x": [0.0], "t": [zero_label]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0], "t": [zero_label]}))  # ty: ignore[missing-attribute]
         .mark_text(align="left", dx=4, dy=-6, baseline="bottom", fontSize=10, color="#444444")
         .encode(x="x:Q", y=alt.value(0), text="t:N")
     )
@@ -150,13 +150,13 @@ def clip_sweep(*, tuning: dict, replicate: dict) -> alt.LayerChart:
             legend=alt.Legend(orient="top", title=None),
         ),
     )
-    rules = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    rules = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         xOffset="period:N",
         y=alt.Y("low:Q", title="D5 sunny error minus the control's (MW; more negative is better)"),
         y2="high:Q",
     )
-    dots = base.mark_point(filled=True, size=70, opacity=1.0).encode(xOffset="period:N", y="mean:Q")  # ty: ignore[unresolved-attribute]
-    zero = alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(strokeDash=[4, 3]).encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=70, opacity=1.0).encode(xOffset="period:N", y="mean:Q")  # ty: ignore[missing-attribute]
+    zero = alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(strokeDash=[4, 3]).encode(y="y:Q")  # ty: ignore[missing-attribute]
     return (rules + dots + zero).properties(
         width=WIDTH,
         height=240,
@@ -183,7 +183,7 @@ def stage0(*, stored: dict) -> alt.LayerChart:
         "D16": ocf.DATA_GREEN,
     }
     chart = (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_line(point=True, clip=True)
         .encode(
             x=alt.X(

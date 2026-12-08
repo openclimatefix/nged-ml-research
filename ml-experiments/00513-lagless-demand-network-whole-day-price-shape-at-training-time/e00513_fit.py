@@ -27,12 +27,12 @@ import time
 from pathlib import Path
 from typing import Final
 
-import e00428_data as data  # ty: ignore[unresolved-import]
-import e00448_run as r448  # ty: ignore[unresolved-import]
-import e00510_common as c  # ty: ignore[unresolved-import]
+import e00428_data as data  # ty: ignore[import-not-found]
+import e00448_run as r448  # ty: ignore[import-not-found]
+import e00510_common as c  # ty: ignore[import-not-found]
 import e00513_data as shapes
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 W: Final[Path] = (

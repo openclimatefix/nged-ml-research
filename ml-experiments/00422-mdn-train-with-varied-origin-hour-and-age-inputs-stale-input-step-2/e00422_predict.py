@@ -28,16 +28,16 @@ import time
 from pathlib import Path
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00087_fit_demand as fd  # ty: ignore[unresolved-import]
-import e00397_fit as fit397  # ty: ignore[unresolved-import]
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00410_stale_predict as stale  # ty: ignore[unresolved-import]
-import e00422_fit as fit422  # ty: ignore[unresolved-import]
-import e00422_prep as prep422  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00087_fit_demand as fd  # ty: ignore[import-not-found]
+import e00397_fit as fit397  # ty: ignore[import-not-found]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00410_stale_predict as stale  # ty: ignore[import-not-found]
+import e00422_fit as fit422  # ty: ignore[import-not-found]
+import e00422_prep as prep422  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 Arm = stale.Arm
 TEST_ARMS: Final[tuple[Arm, ...]] = (

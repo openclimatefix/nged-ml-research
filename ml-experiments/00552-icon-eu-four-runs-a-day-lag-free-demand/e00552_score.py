@@ -12,10 +12,10 @@ import itertools
 from pathlib import Path
 from typing import Final
 
-import e00448_refs as refs  # ty: ignore[unresolved-import]
-import e00510_common as c  # ty: ignore[unresolved-import]
-import e00552_data as d  # ty: ignore[unresolved-import]
-import e00552_run as run  # ty: ignore[unresolved-import]
+import e00448_refs as refs  # ty: ignore[import-not-found]
+import e00510_common as c  # ty: ignore[import-not-found]
+import e00552_data as d  # ty: ignore[import-not-found]
+import e00552_run as run  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

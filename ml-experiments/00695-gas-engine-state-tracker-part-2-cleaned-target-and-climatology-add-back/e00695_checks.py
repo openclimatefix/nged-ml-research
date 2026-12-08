@@ -172,7 +172,7 @@ def check_addback_against_simulation() -> float:
 
 def check_tracker_against_694() -> float:
     """Return the largest gap between the full smoother here and experiment 694's backward pass."""
-    from e00694_trackers import _grid_backward, _grid_forward  # ty: ignore[unresolved-import]
+    from e00694_trackers import _grid_backward, _grid_forward  # ty: ignore[import-not-found]
 
     y, _ = synthetic_series()
     lvl = tracker.spread_levels(y=y)

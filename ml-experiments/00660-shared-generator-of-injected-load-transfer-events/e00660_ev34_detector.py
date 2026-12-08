@@ -30,10 +30,10 @@ import polars as pl
 sys.path.insert(
     0, str(Path(__file__).parents[1] / "00653-edge-state-event-table-penalised-segmentation")
 )
-import e00653_common as c653  # ty: ignore[unresolved-import]
-from e00653_core import Frozen, decode_world, freeze, match  # ty: ignore[unresolved-import]
-from e00653_inject import Truth  # ty: ignore[unresolved-import]
-from e00653_segment import Params  # ty: ignore[unresolved-import]
+import e00653_common as c653  # ty: ignore[import-not-found]
+from e00653_core import Frozen, decode_world, freeze, match  # ty: ignore[import-not-found]
+from e00653_inject import Truth  # ty: ignore[import-not-found]
+from e00653_segment import Params  # ty: ignore[import-not-found]
 
 SCORED_FROM = c653.SCORED_FROM
 GRID_LENGTH = c653.GRID_LENGTH

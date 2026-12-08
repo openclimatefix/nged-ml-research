@@ -18,11 +18,11 @@ uv run --no-sync python ml-experiments/00435-*/e00435_tails.py
 from pathlib import Path
 from typing import Final
 
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00425_prep as prep  # ty: ignore[unresolved-import]
-import e00425_score as score425  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00425_prep as prep  # ty: ignore[import-not-found]
+import e00425_score as score425  # ty: ignore[import-not-found]
 import polars as pl
-from e00435_tailcore import (  # ty: ignore[unresolved-import]
+from e00435_tailcore import (  # ty: ignore[import-not-found]
     WIDENING,
     lead_band_expr,
     tail_table,

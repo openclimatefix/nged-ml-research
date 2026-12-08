@@ -11,9 +11,9 @@ Rows with a valid time on or after 2026-07-01 are never read into a score.
 from pathlib import Path
 from typing import Final
 
-import e00629_common as c629  # ty: ignore[unresolved-import]
+import e00629_common as c629  # ty: ignore[import-not-found]
 import polars as pl
-from e00629_common import (  # ty: ignore[unresolved-import]
+from e00629_common import (  # ty: ignore[import-not-found]
     ARMS,
     END_OF_DEV,
     GROUP_IDS,

@@ -105,14 +105,14 @@ def figure_headline() -> alt.TopLevelMixin:
         )
         y = alt.Y("arm:N", title=None, sort=domain, axis=alt.Axis(labelLimit=260))
         base = alt.Chart(part)
-        rule = base.mark_rule(color="#888888").encode(x=alt.datum(0))  # ty: ignore[unresolved-attribute]
-        bars = base.mark_rule(size=3).encode(  # ty: ignore[unresolved-attribute]
+        rule = base.mark_rule(color="#888888").encode(x=alt.datum(0))  # ty: ignore[missing-attribute]
+        bars = base.mark_rule(size=3).encode(  # ty: ignore[missing-attribute]
             x=alt.X("lo:Q", title="Arm minus no mask, points of capacity (below zero is better)"),
             x2="hi:Q",
             y=y,
             color=colour,
         )
-        dots = base.mark_point(filled=True, size=90).encode(x="diff:Q", y=y, color=colour)  # ty: ignore[unresolved-attribute]
+        dots = base.mark_point(filled=True, size=90).encode(x="diff:Q", y=y, color=colour)  # ty: ignore[missing-attribute]
         charts.append(
             alt.layer(rule, bars, dots).properties(
                 width=WIDTH - 250,
@@ -120,7 +120,7 @@ def figure_headline() -> alt.TopLevelMixin:
                 title=alt.TitleParams(panel, anchor="start", fontSize=12),
             )
         )
-    return alt.vconcat(*charts).resolve_scale(x="independent", color="independent")
+    return alt.vconcat(*charts).resolve_scale(x="independent", color="independent")  # ty: ignore[invalid-explicit-return]
 
 
 def figure_per_series() -> alt.TopLevelMixin:
@@ -139,7 +139,7 @@ def figure_per_series() -> alt.TopLevelMixin:
     return (
         alt.Chart(per.with_columns(series=pl.col("series").cast(pl.String)))
         .mark_point(filled=True, size=80)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("series:N", title="Primary substation (series id)"),
             y=alt.Y(
                 "score:Q",
@@ -177,7 +177,7 @@ def figure_short_history() -> alt.TopLevelMixin:
     return (
         alt.Chart(pl.DataFrame(rows))
         .mark_line(point=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "month:Q",
                 title="Month of record (30-day blocks from January 2022)",
@@ -222,7 +222,7 @@ def figure_detector() -> alt.TopLevelMixin:
     data = pl.DataFrame(rows)
     order = list(names.values())
     base = alt.Chart(data)
-    bars = base.mark_rule(size=3, color="#306BFF").encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(size=3, color="#306BFF").encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "lo:Q",
             title="Real load shifts found, of 35 (dot: count; line: 95% interval; number: false alarms)",
@@ -231,10 +231,10 @@ def figure_detector() -> alt.TopLevelMixin:
         x2="hi:Q",
         y=alt.Y("arm:N", sort=order, title=None),
     )
-    dots = base.mark_point(filled=True, size=90, color="#306BFF").encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=90, color="#306BFF").encode(  # ty: ignore[missing-attribute]
         x="found:Q", y=alt.Y("arm:N", sort=order)
     )
-    text = base.mark_text(align="left", dx=8, color="#555555").encode(  # ty: ignore[unresolved-attribute]
+    text = base.mark_text(align="left", dx=8, color="#555555").encode(  # ty: ignore[missing-attribute]
         x="hi:Q", y=alt.Y("arm:N", sort=order), text=alt.Text("false:Q", format="d")
     )
     return alt.layer(bars, dots, text).properties(width=WIDTH - 240, height=170)

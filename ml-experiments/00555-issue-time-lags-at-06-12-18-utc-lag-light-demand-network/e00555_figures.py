@@ -6,8 +6,8 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00510_common as c  # ty: ignore[unresolved-import]
-import e00521_stats as s  # ty: ignore[unresolved-import]
+import e00510_common as c  # ty: ignore[import-not-found]
+import e00521_stats as s  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from plotting import ocf_theme as theme
@@ -49,8 +49,8 @@ def zero_rule() -> alt.Chart:
     return (
         alt.Chart(pl.DataFrame({"y": [0.0]}).to_pandas())
         .mark_rule(color=theme.BLACK_2)
-        .encode(x="y:Q")  # ty: ignore[unresolved-attribute]
-    )  # ty: ignore[unresolved-attribute]
+        .encode(x="y:Q")  # ty: ignore[missing-attribute]
+    )  # ty: ignore[missing-attribute]
 
 
 def figure_gap() -> None:
@@ -71,22 +71,22 @@ def figure_gap() -> None:
         base = alt.Chart(part).encode(
             y=alt.Y("issue_label:N", sort=list(ISSUES.values()), title="Issue time (UTC)"),
             yOffset="band:N",
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         colour = alt.Color(
             "band:N",
             title="Lead from the issue time",
             legend=alt.Legend(orient="top"),
             scale=alt.Scale(domain=list(BANDS), range=list(BANDS.values())),
         )
-        bar = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+        bar = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "low_month:Q",
                 title="CRPS minus L-1d's (points of capacity; more negative is better)",
             ),
             x2="high_month:Q",
             color=colour,
-        )  # ty: ignore[unresolved-attribute]
-        dot = base.mark_point(filled=True, size=50).encode(x="difference:Q", color=colour)  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
+        dot = base.mark_point(filled=True, size=50).encode(x="difference:Q", color=colour)  # ty: ignore[missing-attribute]
         panels.append(
             alt.layer(zero_rule(), bar, dot).properties(
                 width=WIDTH, height=250, title=alt.TitleParams(label, anchor="start")
@@ -123,22 +123,22 @@ def figure_arms() -> None:
         base = alt.Chart(part).encode(
             y=alt.Y("issue_label:N", sort=list(ISSUES.values()), title="Issue time (UTC)"),
             yOffset="arm:N",
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         colour = alt.Color(
             "arm:N",
             title=None,
             legend=alt.Legend(orient="top"),
             scale=alt.Scale(domain=list(ARMS), range=list(ARMS.values())),
         )
-        bar = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+        bar = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "low_month:Q",
                 title="CRPS minus L-1d's, 0 to 12 h (points of capacity; more negative is better)",
             ),
             x2="high_month:Q",
             color=colour,
-        )  # ty: ignore[unresolved-attribute]
-        dot = base.mark_point(filled=True, size=50).encode(x="difference:Q", color=colour)  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
+        dot = base.mark_point(filled=True, size=50).encode(x="difference:Q", color=colour)  # ty: ignore[missing-attribute]
         panels.append(
             alt.layer(zero_rule(), bar, dot).properties(
                 width=WIDTH, height=190, title=alt.TitleParams(label, anchor="start")
@@ -192,7 +192,7 @@ def figure_example() -> None:
         band = (
             alt.Chart(dd)
             .mark_area(opacity=0.2)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("hours:Q", title="Hours after the issue time"),
                 y=alt.Y("q05:Q", title="Power over capacity"),
                 y2="q95:Q",
@@ -202,15 +202,15 @@ def figure_example() -> None:
                     legend=alt.Legend(orient="top", title=None),
                 ),
             )
-        )  # ty: ignore[unresolved-attribute]
-        line = alt.Chart(dd).mark_line().encode(x="hours:Q", y="q50:Q", color="arm:N")  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
+        line = alt.Chart(dd).mark_line().encode(x="hours:Q", y="q50:Q", color="arm:N")  # ty: ignore[missing-attribute]
         act = (
             alt.Chart(aa)
             .mark_line(
                 color=theme.BLACK_1 if hasattr(theme, "BLACK_1") else "#000000", strokeDash=[3, 2]
             )
-            .encode(x="hours:Q", y="actual:Q")  # ty: ignore[unresolved-attribute]
-        )  # ty: ignore[unresolved-attribute]
+            .encode(x="hours:Q", y="actual:Q")  # ty: ignore[missing-attribute]
+        )  # ty: ignore[missing-attribute]
         panels.append(
             alt.layer(band, line, act).properties(
                 width=WIDTH, height=170, title=alt.TitleParams(title, anchor="start")

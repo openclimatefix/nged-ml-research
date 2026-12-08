@@ -148,8 +148,8 @@ def capacity_of() -> dict[int, float]:
 
 def host_series_id() -> int:
     """Return the host's `time_series_id`, looked up from the host named in `host.json`."""
-    import e00397_prep as prep  # ty: ignore[unresolved-import]
-    import e00677_extend as ext  # ty: ignore[unresolved-import]
+    import e00397_prep as prep  # ty: ignore[import-not-found]
+    import e00677_extend as ext  # ty: ignore[import-not-found]
 
     ext.redirect()
     label = json.loads((DATA_DIR / "host.json").read_text())["host"]

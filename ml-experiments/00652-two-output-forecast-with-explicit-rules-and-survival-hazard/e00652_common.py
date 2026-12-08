@@ -7,8 +7,8 @@ are reused. A bank row is one (Primary, origin, valid time) with a lead of 24 h 
 
 from typing import Final
 
-import e00650_bank as gen  # ty: ignore[unresolved-import]
-import e00650_common as c650  # ty: ignore[unresolved-import]
+import e00650_bank as gen  # ty: ignore[import-not-found]
+import e00650_common as c650  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

@@ -11,9 +11,9 @@ replacement (a month-block bootstrap, paired across arms, 95% level).
 
 from typing import Final
 
-import e00349_common as common349  # ty: ignore[unresolved-import]
-import e00349_run_common as run_common  # ty: ignore[unresolved-import]
-import e00349_score as score349  # ty: ignore[unresolved-import]
+import e00349_common as common349  # ty: ignore[import-not-found]
+import e00349_run_common as run_common  # ty: ignore[import-not-found]
+import e00349_score as score349  # ty: ignore[import-not-found]
 import e00352_common as common
 import numpy as np
 import polars as pl

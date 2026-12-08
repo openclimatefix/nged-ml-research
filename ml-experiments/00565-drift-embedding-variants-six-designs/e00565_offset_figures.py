@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import altair as alt
-import e00510_common as c  # ty: ignore[unresolved-import]
+import e00510_common as c  # ty: ignore[import-not-found]
 import polars as pl
 from e00565_design6 import W
 from plotting import ocf_theme as theme
@@ -72,22 +72,22 @@ def figure(*, knots: pl.DataFrame, ev: pl.DataFrame, field: str, group: str) -> 
     )
     x = alt.X("date:T", title=None, axis=alt.Axis(format="%Y", tickCount="year"))
     base = alt.Chart(agg).encode(x=x)
-    band = base.mark_area(opacity=0.35, color=theme.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+    band = base.mark_area(opacity=0.35, color=theme.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("lo:Q", title=ytitle), y2="hi:Q"
     )
-    line = base.mark_line(color=theme.DATA_BLUE).encode(y="mean:Q")  # ty: ignore[unresolved-attribute]
-    dots = base.mark_point(color=theme.DATA_BLUE, size=8, filled=True).encode(y="mean:Q")  # ty: ignore[unresolved-attribute]
+    line = base.mark_line(color=theme.DATA_BLUE).encode(y="mean:Q")  # ty: ignore[missing-attribute]
+    dots = base.mark_point(color=theme.DATA_BLUE, size=8, filled=True).encode(y="mean:Q")  # ty: ignore[missing-attribute]
     spans = (
-        alt.Chart(e)  # ty: ignore[unresolved-attribute]
+        alt.Chart(e)  # ty: ignore[missing-attribute]
         .mark_rect(color=theme.BRAND_ORANGE, opacity=0.55)
         .encode(x="start:T", x2="end:T")
     )
     zero = (
-        alt.Chart(pl.DataFrame({"z": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"z": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="grey", strokeDash=[3, 3])
         .encode(y="z:Q")
     )
-    return alt.vconcat(  # ty: ignore[invalid-return-type]
+    return alt.vconcat(  # ty: ignore[invalid-explicit-return]
         *[
             alt.layer(
                 spans.transform_filter(alt.datum.label == s),

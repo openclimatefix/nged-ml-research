@@ -27,12 +27,12 @@ def main() -> alt.VConcatChart:
         p = c.filter(pl.col("group") == group).to_pandas()
         y = alt.Y("arm:N", sort=ORDER, title=None)
         base = alt.Chart(p)
-        rule = base.mark_rule(color=theme.BLACK_1, strokeDash=[3, 3]).encode(x=alt.datum(0.0))  # ty: ignore[unresolved-attribute]
-        bars = alt.Chart(p).mark_rule(strokeWidth=2).encode(y=y, x="low:Q", x2="high:Q")  # ty: ignore[unresolved-attribute]
+        rule = base.mark_rule(color=theme.BLACK_1, strokeDash=[3, 3]).encode(x=alt.datum(0.0))  # ty: ignore[missing-attribute]
+        bars = alt.Chart(p).mark_rule(strokeWidth=2).encode(y=y, x="low:Q", x2="high:Q")  # ty: ignore[missing-attribute]
         dots = (
             alt.Chart(p)
             .mark_point(filled=True, size=70)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 y=y,
                 x=alt.X(
                     "diff:Q", title="Score minus K2-S1 (points of capacity; negative is better)"
@@ -54,4 +54,4 @@ def main() -> alt.VConcatChart:
 if __name__ == "__main__":
     import sys
 
-    main().save(sys.argv[1])  # ty: ignore[unresolved-attribute]
+    main().save(sys.argv[1])  # ty: ignore[missing-attribute]

@@ -30,18 +30,18 @@ import copy
 import time
 from typing import Final
 
-import e00397_models as base  # ty: ignore[unresolved-import]
-import e00559_model as m559  # ty: ignore[unresolved-import]
-import e00560_model as m560  # ty: ignore[unresolved-import]
-import e00574_model as mod  # ty: ignore[unresolved-import]
-import e00591_model as m591  # ty: ignore[unresolved-import]
-import e00647_common as c647  # ty: ignore[unresolved-import]
-import e00647_fit as fit  # ty: ignore[unresolved-import]
-import e00647_head as h  # ty: ignore[unresolved-import]
+import e00397_models as base  # ty: ignore[import-not-found]
+import e00559_model as m559  # ty: ignore[import-not-found]
+import e00560_model as m560  # ty: ignore[import-not-found]
+import e00574_model as mod  # ty: ignore[import-not-found]
+import e00591_model as m591  # ty: ignore[import-not-found]
+import e00647_common as c647  # ty: ignore[import-not-found]
+import e00647_fit as fit  # ty: ignore[import-not-found]
+import e00647_head as h  # ty: ignore[import-not-found]
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
-from torch import nn  # ty: ignore[unresolved-import]
+from torch import nn  # ty: ignore[import-not-found]
 
 DEV: Final = "cuda"
 ENC_LR: float = 3e-4
@@ -135,16 +135,16 @@ class LagPath(nn.Module):
         self.lag_id = copy.deepcopy(k1.lag_id)
         self.n_b1 = k1.n_b1
         for mm in (self.embedding, self.weather, self.datetime):
-            for p in mm.parameters():  # ty: ignore[unresolved-attribute]
+            for p in mm.parameters():  # ty: ignore[missing-attribute, missing-union-attribute]
                 p.requires_grad_(False)
         for mm in (self.lag, self.lag_id):
-            for p in mm.parameters():  # ty: ignore[unresolved-attribute]
+            for p in mm.parameters():  # ty: ignore[missing-attribute, missing-union-attribute]
                 p.requires_grad_(True)
 
     def train(self, mode: bool = True):
         super().train(mode)
         for mm in (self.embedding, self.weather, self.datetime):
-            mm.eval()  # ty: ignore[unresolved-attribute]
+            mm.eval()  # ty: ignore[missing-attribute, missing-union-attribute]
         return self
 
     def forward(self, x, prim, tab):
@@ -174,13 +174,13 @@ class NraBranch(nn.Module):
         self.k1 = copy.deepcopy(k1)
         for p in self.k1.parameters():
             p.requires_grad_(False)
-        for p in (*self.k1.mixer_ft.parameters(), self.k1.knot_new):  # ty: ignore[unresolved-attribute]
+        for p in (*self.k1.mixer_ft.parameters(), self.k1.knot_new):  # ty: ignore[missing-attribute, missing-union-attribute]
             p.requires_grad_(True)
 
     def train(self, mode: bool = True):
         super().train(mode)
         for mm in (self.k1.embedding, self.k1.weather, self.k1.datetime):
-            mm.eval()  # ty: ignore[unresolved-attribute]
+            mm.eval()  # ty: ignore[missing-attribute, missing-union-attribute]
         return self
 
     def forward(self, x, prim, hl):
@@ -430,7 +430,7 @@ def predict(*, net: Net, rows: Rows) -> dict[str, np.ndarray]:
 
 def training_parts(*, month: str, variant: str, rng: np.random.Generator) -> tuple[list, list]:
     """The same row samples as stage 2's `fit_one`."""
-    import e00647_data as dat  # ty: ignore[unresolved-import]
+    import e00647_data as dat  # ty: ignore[import-not-found]
 
     others = [m for m in MONTHS if m != month]
     if variant == "lomo":

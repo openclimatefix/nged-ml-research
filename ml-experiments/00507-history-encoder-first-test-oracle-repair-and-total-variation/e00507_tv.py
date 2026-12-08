@@ -16,10 +16,10 @@ import argparse
 from collections.abc import Callable
 from typing import Final
 
-import e00507_arms as arms  # ty: ignore[unresolved-import]
-import e00507_generator as gen  # ty: ignore[unresolved-import]
+import e00507_arms as arms  # ty: ignore[import-not-found]
+import e00507_generator as gen  # ty: ignore[import-not-found]
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 ITERATIONS: Final[int] = 2000
 Reader = Callable[[np.ndarray, np.ndarray], np.ndarray]

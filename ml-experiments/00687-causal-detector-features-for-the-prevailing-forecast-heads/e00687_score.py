@@ -14,14 +14,14 @@ censored), and `cost.csv`.
 Usage: python e00687_score.py
 """
 
-import e00578_common as k578  # ty: ignore[unresolved-import]
-import e00601_bank as b601  # ty: ignore[unresolved-import]
-import e00601_common as k601  # ty: ignore[unresolved-import]
-import e00650_common as c650  # ty: ignore[unresolved-import]
-import e00650_fit as f650  # ty: ignore[unresolved-import]
-import e00650_score as s650  # ty: ignore[unresolved-import]
-import e00652_common as c652  # ty: ignore[unresolved-import]
-import e00652_fit as f652  # ty: ignore[unresolved-import]
+import e00578_common as k578  # ty: ignore[import-not-found]
+import e00601_bank as b601  # ty: ignore[import-not-found]
+import e00601_common as k601  # ty: ignore[import-not-found]
+import e00650_common as c650  # ty: ignore[import-not-found]
+import e00650_fit as f650  # ty: ignore[import-not-found]
+import e00650_score as s650  # ty: ignore[import-not-found]
+import e00652_common as c652  # ty: ignore[import-not-found]
+import e00652_fit as f652  # ty: ignore[import-not-found]
 import e00687_fit as f687
 import e00687_tables as t
 import numpy as np

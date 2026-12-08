@@ -129,7 +129,7 @@ def figure_1_weeks() -> alt.TopLevelMixin:
 
     def week_chart(week: str, *, legend: bool) -> alt.FacetChart:
         return (
-            alt.Chart(table.filter(pl.col("week") == week))  # ty: ignore[unresolved-attribute]
+            alt.Chart(table.filter(pl.col("week") == week))  # ty: ignore[missing-attribute]
             .mark_line(strokeWidth=1)
             .encode(
                 x=alt.X(
@@ -221,15 +221,15 @@ def figure_2_headline(*, sections: dict[str, pl.DataFrame]) -> alt.TopLevelMixin
             legend=alt.Legend(title="Year", orient="top", direction="horizontal"),
         ),
     )
-    rule = base.mark_rule(strokeWidth=2).encode(x="low:Q", x2="high:Q")  # ty: ignore[unresolved-attribute]
-    dot = base.mark_point(filled=True, size=70).encode(  # ty: ignore[unresolved-attribute]
+    rule = base.mark_rule(strokeWidth=2).encode(x="low:Q", x2="high:Q")  # ty: ignore[missing-attribute]
+    dot = base.mark_point(filled=True, size=70).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "estimate:Q",
             title="Difference in quantile score (points; below zero favours the first arm)",
         )
     )
     text = (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_text(align="left", dx=6, fontSize=10)
         .encode(
             y=alt.Y("contrast:N", sort=order),
@@ -239,7 +239,7 @@ def figure_2_headline(*, sections: dict[str, pl.DataFrame]) -> alt.TopLevelMixin
         )
     )
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=GREY, strokeDash=[4, 3])
         .encode(x="x:Q")
     )
@@ -284,14 +284,14 @@ def figure_3_absolute(*, sections: dict[str, pl.DataFrame]) -> alt.TopLevelMixin
         x=alt.X("site:N", sort=SITE_ORDER, title=None, axis=alt.Axis(orient="top", labelAngle=0)),
         y=alt.Y("arm:N", sort=order, title=None),
     )
-    heat = base.mark_rect().encode(  # ty: ignore[unresolved-attribute]
+    heat = base.mark_rect().encode(  # ty: ignore[missing-attribute]
         color=alt.Color(
             "score:Q",
             scale=alt.Scale(domain=[1.7, 5.5], range=["#FFFFFF", ocf.DATA_BLUE], clamp=True),
             legend=alt.Legend(title="Score (points)", orient="top", direction="horizontal"),
         )
     )
-    text = base.mark_text(fontSize=10).encode(text=alt.Text("score:Q", format=".2f"))  # ty: ignore[unresolved-attribute]
+    text = base.mark_text(fontSize=10).encode(text=alt.Text("score:Q", format=".2f"))  # ty: ignore[missing-attribute]
     return (
         (heat + text)
         .properties(width=WIDTH - 160, height=17 * len(order))
@@ -325,7 +325,7 @@ def figure_4_lead(*, sections: dict[str, pl.DataFrame]) -> alt.TopLevelMixin:
     table = table.with_columns(baseline=pl.col("year").replace_strict(a1, return_dtype=pl.Float64))
     days_axis = alt.Axis(values=list(range(1, 8)))
     lines = (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X("days ahead:Q", title="Days ahead of the forecast", axis=days_axis),
@@ -341,12 +341,12 @@ def figure_4_lead(*, sections: dict[str, pl.DataFrame]) -> alt.TopLevelMixin:
         )
     )
     rule = (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_rule(color="#333333", strokeDash=[4, 3])
         .encode(y="baseline:Q")
     )
     states = (
-        alt.Chart(table.filter(pl.col("arm") == "a3"))  # ty: ignore[unresolved-attribute]
+        alt.Chart(table.filter(pl.col("arm") == "a3"))  # ty: ignore[missing-attribute]
         .transform_fold(["mean |level|", "mean |transient|"], as_=["state", "points"])
         .mark_line(point=True)
         .encode(
@@ -403,7 +403,7 @@ def figure_5_cadence(*, sections: dict[str, pl.DataFrame]) -> alt.TopLevelMixin:
     ]
     table = pl.DataFrame(rows)
     chart = (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             x=alt.X("cadence:N", sort=["Frozen", "4-weekly refits", "Weekly refits"], title=None),
@@ -450,7 +450,7 @@ def figure_6_tails(*, sections: dict[str, pl.DataFrame]) -> alt.TopLevelMixin:
     table = pl.DataFrame(rows)
     order = [ARM_LABELS[k] for k in ("a0", "a1", "w", "a2", "a3", "a4")]
     chart = (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=70)
         .encode(
             y=alt.Y("arm:N", sort=order, title=None),
@@ -467,7 +467,7 @@ def figure_6_tails(*, sections: dict[str, pl.DataFrame]) -> alt.TopLevelMixin:
         .properties(width=WIDTH - 200, height=130)
     )
     zero = (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_rule(color=GREY, strokeDash=[4, 3])
         .encode(x=alt.datum(0))
     )
@@ -503,7 +503,7 @@ def figure_7_months() -> alt.TopLevelMixin:
         )
     table = pl.DataFrame(rows)
     chart = (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X("month:T", title="Month of the scored year", axis=alt.Axis(format="%b %Y")),
@@ -586,13 +586,13 @@ def figure_8_drift() -> alt.TopLevelMixin:
     x = alt.X("date:T", title=None, axis=alt.Axis(format="%Y"))
     y = alt.Y("level:Q", title=None)
     line = (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=1.2)
         .transform_filter(~alt.datum.held)
         .encode(x=x, y=y, color=colour)
     )
     points = (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=80, shape="diamond")
         .transform_filter(alt.datum.held)
         .encode(x=x, y=y, color=colour)
@@ -637,7 +637,7 @@ def figure_9_gate() -> alt.TopLevelMixin:
         )
     table = pl.DataFrame(rows)
     chart = (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             x=alt.X("band:N", sort=["Night", "Morning", "Midday", "Evening"], title=None),

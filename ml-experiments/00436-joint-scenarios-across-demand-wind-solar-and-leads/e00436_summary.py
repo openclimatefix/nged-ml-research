@@ -10,8 +10,8 @@ uv run --no-sync python ml-experiments/00436-*/e00436_summary.py
 ```
 """
 
-import e00436_build as build  # ty: ignore[unresolved-import]
-import e00436_report as report  # ty: ignore[unresolved-import]
+import e00436_build as build  # ty: ignore[import-not-found]
+import e00436_report as report  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

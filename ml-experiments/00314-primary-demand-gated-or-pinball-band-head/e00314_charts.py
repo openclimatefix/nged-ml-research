@@ -11,8 +11,8 @@ from typing import Any, Final
 
 import altair as alt
 
-import e00311_charts as base  # isort: skip  # ty: ignore[unresolved-import]
-import e00311_common as common  # isort: skip  # ty: ignore[unresolved-import]
+import e00311_charts as base  # isort: skip  # ty: ignore[import-not-found]
+import e00311_common as common  # isort: skip  # ty: ignore[import-not-found]
 import e00314_common as own  # isort: skip
 import numpy as np
 import plotting.ocf_theme as ocf

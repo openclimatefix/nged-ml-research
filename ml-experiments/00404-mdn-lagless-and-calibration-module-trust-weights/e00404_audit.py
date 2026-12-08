@@ -18,11 +18,11 @@ uv run --no-sync python ml-experiments/00404-*/e00404_audit.py events
 import argparse
 from typing import Final
 
-import e00404_fit as fit  # ty: ignore[unresolved-import]
-import e00404_report as report  # ty: ignore[unresolved-import]
-import e00404_score as score  # ty: ignore[unresolved-import]
-import e00435_table_p_provisional as prov  # ty: ignore[unresolved-import]
-import e00435_tailcore as tailcore  # ty: ignore[unresolved-import]
+import e00404_fit as fit  # ty: ignore[import-not-found]
+import e00404_report as report  # ty: ignore[import-not-found]
+import e00404_score as score  # ty: ignore[import-not-found]
+import e00435_table_p_provisional as prov  # ty: ignore[import-not-found]
+import e00435_tailcore as tailcore  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

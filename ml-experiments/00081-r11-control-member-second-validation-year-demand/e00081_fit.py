@@ -390,7 +390,7 @@ def _series_and_power() -> tuple[pl.DataFrame, dict[str, np.ndarray]]:
         _CACHE["series"] = series
         _CACHE["power"] = common.load_power_arrays(series=series)
         _CACHE["rows"] = {}
-    return _CACHE["series"], _CACHE["power"]  # ty: ignore[invalid-return-type]
+    return _CACHE["series"], _CACHE["power"]  # ty: ignore[invalid-explicit-return]
 
 
 def _training_rows_cached(*, row: dict, power: np.ndarray, frames_dir: Path) -> pl.DataFrame:

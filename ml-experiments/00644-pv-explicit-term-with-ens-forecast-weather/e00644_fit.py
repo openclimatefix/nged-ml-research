@@ -19,17 +19,17 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
-import e00397_models as base  # ty: ignore[unresolved-import]
-import e00428_data as data  # ty: ignore[unresolved-import]
-import e00510_common as c  # ty: ignore[unresolved-import]
-import e00554_model as m  # ty: ignore[unresolved-import]
-import e00634_common as k634  # ty: ignore[unresolved-import]
-import e00638_common as k638  # ty: ignore[unresolved-import]
-import e00639_common as k639  # ty: ignore[unresolved-import]
-import e00639_data as d639  # ty: ignore[unresolved-import]
-import e00639_net as net  # ty: ignore[unresolved-import]
+import e00397_models as base  # ty: ignore[import-not-found]
+import e00428_data as data  # ty: ignore[import-not-found]
+import e00510_common as c  # ty: ignore[import-not-found]
+import e00554_model as m  # ty: ignore[import-not-found]
+import e00634_common as k634  # ty: ignore[import-not-found]
+import e00638_common as k638  # ty: ignore[import-not-found]
+import e00639_common as k639  # ty: ignore[import-not-found]
+import e00639_data as d639  # ty: ignore[import-not-found]
+import e00639_net as net  # ty: ignore[import-not-found]
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 NAME: Final = "00644-pv-explicit-term-with-ens-forecast-weather"
@@ -80,11 +80,11 @@ def _load_for_finetune(*, model: torch.nn.Module, path: Path) -> None:
     with torch.random.fork_rng(devices=[]):
         torch.manual_seed(FRESH_SEED)
         fresh = base.mlp(
-            n_in=model.mixer_ft[0].in_features, hidden=m.MIXER_HIDDEN, layers=2,  # ty: ignore[not-subscriptable,unresolved-attribute]
+            n_in=model.mixer_ft[0].in_features, hidden=m.MIXER_HIDDEN, layers=2,  # ty: ignore[not-subscriptable,missing-attribute, missing-union-attribute]
             n_out=3 * m.COMPONENTS, dropout=m.DROPOUT,
         )  # fmt: skip
         base.init_head(head=fresh, components=m.COMPONENTS)
-    model.mixer_ft.load_state_dict(fresh.state_dict())  # ty: ignore[unresolved-attribute]
+    model.mixer_ft.load_state_dict(fresh.state_dict())  # ty: ignore[missing-attribute, missing-union-attribute]
 
 
 def _train(

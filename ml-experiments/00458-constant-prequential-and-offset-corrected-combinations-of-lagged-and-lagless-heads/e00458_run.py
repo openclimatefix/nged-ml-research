@@ -15,7 +15,7 @@ B-mix) on one cell and stops.
 import argparse
 import time
 
-import e00458_core as core  # ty: ignore[unresolved-import]
+import e00458_core as core  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

@@ -18,14 +18,14 @@ import sys
 
 sys.argv = ["e00565_fit.py", "fit", "--arm", "H"]  # the H arm of experiment 565, parsed on import
 
-import e00397_models as base  # ty: ignore[unresolved-import]
-import e00510_common as c  # ty: ignore[unresolved-import]
-import e00559_model as m  # ty: ignore[unresolved-import]
-import e00559_model_drift as mdr  # ty: ignore[unresolved-import]
-import e00565_fit as f565  # ty: ignore[unresolved-import]
+import e00397_models as base  # ty: ignore[import-not-found]
+import e00510_common as c  # ty: ignore[import-not-found]
+import e00559_model as m  # ty: ignore[import-not-found]
+import e00559_model_drift as mdr  # ty: ignore[import-not-found]
+import e00565_fit as f565  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 NAME = "00571-drift-offset-and-embedding-hybrid-known-answer-worlds"

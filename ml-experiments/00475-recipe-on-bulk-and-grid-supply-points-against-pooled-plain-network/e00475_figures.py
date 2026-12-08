@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00475_prep as prep  # ty: ignore[unresolved-import]
+import e00475_prep as prep  # ty: ignore[import-not-found]
 import polars as pl
 from plotting import ocf_theme as theme
 
@@ -63,7 +63,7 @@ def figure_one() -> None:
     chart = (
         alt.Chart(data)
         .mark_point(filled=True, size=90)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("arm_name:N", sort=order, title=None),
             x=alt.X("value:Q", title="CRPS, days 1 to 10 (points of capacity; lower is better)"),
             color=alt.Color(
@@ -102,7 +102,7 @@ def figure_contrasts() -> None:
         pl.DataFrame(rows).with_columns(row=pl.col("group") + ": " + pl.col("contrast")).to_pandas()
     )
     base = alt.Chart(data).encode(y=alt.Y("row:N", title=None, sort=None))
-    bars = base.mark_rule(size=3).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(size=3).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "lower:Q",
             title="CRPS difference, days 1 to 10 (points of capacity; below 0 favours A)",
@@ -110,10 +110,10 @@ def figure_contrasts() -> None:
         x2="upper:Q",
         color=alt.value(theme.DATA_BLUE),
     )
-    dots = base.mark_point(filled=True, size=100, color=theme.BRAND_ORANGE).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=100, color=theme.BRAND_ORANGE).encode(  # ty: ignore[missing-attribute]
         x="difference:Q"
     )
-    zero = base.mark_rule(color="#666666").encode(x=alt.datum(0))  # ty: ignore[unresolved-attribute]
+    zero = base.mark_rule(color="#666666").encode(x=alt.datum(0))  # ty: ignore[missing-attribute]
     chart = alt.layer(bars, dots, zero).properties(
         width=420,
         height=160,
@@ -143,12 +143,12 @@ def figure_example(*, node: str, month: str, run_day: str, horizon_hours: float,
         *[(pl.col(c) * cap).alias(c) for c in ("q05", "q25", "q50", "q75", "q95", "actual")],
     ).to_pandas()
     base = alt.Chart(pdf).encode(x=alt.X("valid_time:T", title="Valid time (UTC)"))
-    band90 = base.mark_area(opacity=0.2, color=theme.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+    band90 = base.mark_area(opacity=0.2, color=theme.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("q05:Q", title="Demand (MW)"), y2="q95:Q"
     )
-    band50 = base.mark_area(opacity=0.35, color=theme.DATA_BLUE).encode(y="q25:Q", y2="q75:Q")  # ty: ignore[unresolved-attribute]
-    median = base.mark_line(color=theme.DATA_BLUE).encode(y="q50:Q")  # ty: ignore[unresolved-attribute]
-    actual = base.mark_line(color=theme.BRAND_ORANGE).encode(y="actual:Q")  # ty: ignore[unresolved-attribute]
+    band50 = base.mark_area(opacity=0.35, color=theme.DATA_BLUE).encode(y="q25:Q", y2="q75:Q")  # ty: ignore[missing-attribute]
+    median = base.mark_line(color=theme.DATA_BLUE).encode(y="q50:Q")  # ty: ignore[missing-attribute]
+    actual = base.mark_line(color=theme.BRAND_ORANGE).encode(y="actual:Q")  # ty: ignore[missing-attribute]
     title = (
         f"{node}: forecast from {day} (A, seed 0). Blue: median, 50% and 90% bands. Orange: actual."
     )

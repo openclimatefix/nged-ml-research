@@ -63,7 +63,7 @@ def figure_1() -> alt.TopLevelMixin:
     )
     labels = list(ARM_LABELS.values())
     return (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X("band:N", sort=bands, title="Lead time", axis=alt.Axis(labelAngle=0)),
@@ -102,12 +102,12 @@ def figure_2() -> alt.TopLevelMixin:
     zero = (
         alt.Chart(pl.DataFrame({"x": [0.0]}))
         .mark_rule(color="#292b2b", strokeDash=[4, 3])
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     threshold = (
         alt.Chart(pl.DataFrame({"x": [-0.05]}))
         .mark_rule(color=ocf.DATA_GREEN, strokeDash=[2, 3])
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     base = alt.Chart(contrasts).encode(
         y=alt.Y("label:N", sort=labels, title=None, axis=alt.Axis(labelLimit=330)),
@@ -115,10 +115,10 @@ def figure_2() -> alt.TopLevelMixin:
             alt.datum.contrast == "C1", alt.value(ocf.BRAND_ORANGE), alt.value(ocf.DATA_BLUE)
         ),
     )
-    points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
         x=alt.X("difference:Q", title="CRPS difference (points of capacity; negative is better)")
     )
-    bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[missing-attribute]
     return alt.layer(zero, threshold, bars, points).properties(
         width=PLOT_WIDTH,
         height=110,
@@ -151,10 +151,10 @@ def figure_3() -> alt.TopLevelMixin:
         diagonal = (
             alt.Chart(pl.DataFrame({"a": domain, "b": domain}))
             .mark_line(color="#292b2b", strokeDash=[4, 3])
-            .encode(x="a:Q", y="b:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x="a:Q", y="b:Q")  # ty: ignore[missing-attribute]
         )
         points = (
-            alt.Chart(data)  # ty: ignore[unresolved-attribute]
+            alt.Chart(data)  # ty: ignore[missing-attribute]
             .mark_point(filled=True, size=40, opacity=0.8)
             .encode(
                 x=alt.X(

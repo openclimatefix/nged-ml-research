@@ -73,7 +73,7 @@ def fig_share() -> None:
         axis=alt.Axis(values=[1, 3, 7, 14, 30, 90], title="Length of the transfer (days)"),
     )
     line = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=x,
@@ -81,7 +81,7 @@ def fig_share() -> None:
             color=colour,
         )
     )
-    band = alt.Chart(data).mark_rule(strokeWidth=1.5).encode(x=x, y="lo:Q", y2="hi:Q", color=colour)  # ty: ignore[unresolved-attribute]
+    band = alt.Chart(data).mark_rule(strokeWidth=1.5).encode(x=x, y="lo:Q", y2="hi:Q", color=colour)  # ty: ignore[missing-attribute]
     chart = (band + line).properties(
         width=WIDTH,
         height=300,
@@ -113,7 +113,7 @@ def fig_recall() -> None:
     chart = (
         alt.Chart(data)
         .mark_line(point=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "duration:Q",
                 scale=alt.Scale(type="log", domain=[0.8, 110]),
@@ -180,7 +180,7 @@ def fig_stratum() -> None:
     chart = (
         alt.Chart(data)
         .mark_bar()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("detector:N", sort=keep, title=None),
             x=alt.X("matches:Q", title="Real load shifts matched"),
             color=alt.Color(

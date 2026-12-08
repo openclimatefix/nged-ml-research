@@ -132,7 +132,7 @@ def draw_figure_3(*, base: dict, local: dict) -> None:
     chart = (
         alt.Chart(pooled)
         .mark_bar(aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("series:N", title=None, sort=names, axis=None),
             y=alt.Y("share:Q", title="Mean share of half-hours", scale=alt.Scale(domain=[0, 0.7])),
             color=alt.Color(
@@ -234,7 +234,7 @@ def main() -> None:
             rows.append({"detector": det, "arm": arm, "recall": c["half_hour_recall_found_spells"]})
     frame = pl.DataFrame(rows)
     chart = (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             y=alt.Y("detector:N", title=None, sort=None, axis=alt.Axis(labelLimit=300)),

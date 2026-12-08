@@ -30,10 +30,10 @@ import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-import e00521_stats as s521  # ty: ignore[unresolved-import]
-import e00581_bank as bank  # ty: ignore[unresolved-import]
-import e00660_data as data660  # ty: ignore[unresolved-import]
-import e00660_generator as gen660  # ty: ignore[unresolved-import]
+import e00521_stats as s521  # ty: ignore[import-not-found]
+import e00581_bank as bank  # ty: ignore[import-not-found]
+import e00660_data as data660  # ty: ignore[import-not-found]
+import e00660_generator as gen660  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from e00699_common import BANK_BASE_581, BANK_BASE_660

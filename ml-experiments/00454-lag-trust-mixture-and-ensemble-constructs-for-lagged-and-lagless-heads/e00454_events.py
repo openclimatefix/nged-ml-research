@@ -21,10 +21,10 @@ single event in the class are listed apart.
 
 from typing import Final
 
-import e00404_report as report  # ty: ignore[unresolved-import]
-import e00404_score as score  # ty: ignore[unresolved-import]
-import e00454_build as build  # ty: ignore[unresolved-import]
-import e00454_score as scoring  # ty: ignore[unresolved-import]
+import e00404_report as report  # ty: ignore[import-not-found]
+import e00404_score as score  # ty: ignore[import-not-found]
+import e00454_build as build  # ty: ignore[import-not-found]
+import e00454_score as scoring  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

@@ -74,13 +74,13 @@ def _forest(
             legend=alt.Legend(title=None, orient="top", direction="vertical", labelLimit=500),
         ),
     )
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#333333").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#333333").encode(x="x:Q")  # ty: ignore[missing-attribute]
     return (
         zero
-        + base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+        + base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
             x=alt.X("low:Q", title=kw["xtitle"]), x2="high:Q"
         )
-        + base.mark_point(filled=True, size=40).encode(x="estimate:Q")  # ty: ignore[unresolved-attribute]
+        + base.mark_point(filled=True, size=40).encode(x="estimate:Q")  # ty: ignore[missing-attribute]
     ).properties(
         width=WIDTH,
         height=kw["height"],
@@ -171,7 +171,7 @@ def figure_cold_coverage(*, report: dict) -> None:
     bars = (
         alt.Chart(frame)
         .mark_bar()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("arm:N", sort=list(ARM_NAMES.values()), title=None),
             y=alt.Y("coverage:Q", title="Share of readings at or under the quantile"),
             color=alt.Color(
@@ -185,7 +185,7 @@ def figure_cold_coverage(*, report: dict) -> None:
     rules = (
         alt.Chart(pl.DataFrame({"y": [0.05, 0.95]}))
         .mark_rule(color="#333333", strokeDash=[4, 3])
-        .encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+        .encode(y="y:Q")  # ty: ignore[missing-attribute]
     )
     chart = (bars + rules).properties(
         width=WIDTH,
@@ -208,7 +208,7 @@ def figure_by_site(*, report: dict) -> None:
     chart = (
         alt.Chart(frame)
         .mark_bar(color=ocf.BRAND_ORANGE)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("site:N", sort=sites, title=None),
             y=alt.Y("change:Q", title="A+H+S minus A (points; below zero is better)"),
         )

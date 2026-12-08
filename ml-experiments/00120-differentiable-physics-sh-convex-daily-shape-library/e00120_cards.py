@@ -108,7 +108,7 @@ def profile_panel(*, arrays: dict[str, np.ndarray], position: int) -> alt.ChartT
         for half_hour in range(48)
     ]
     chart = (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=1.8)
         .encode(
             x=alt.X(
@@ -140,7 +140,7 @@ def mix_panel(*, arrays: dict[str, np.ndarray], position: int) -> alt.ChartType:
         {"shape": [f"Shape {k + 1}" for k in range(len(shares))], "share": shares.tolist()}
     )
     return (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             x=alt.X("share:Q", stack="zero", title="Share of the substation's weight"),
@@ -160,7 +160,7 @@ def heating_panel(*, arrays: dict[str, np.ndarray], label: str) -> alt.ChartType
     totals = coefficients.sum(axis=0)
     data = pl.DataFrame({"band": [f"Band {i + 1}" for i in range(len(totals))], "slope": totals})
     return (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_bar(color=ocf.BRAND_ORANGE)
         .encode(
             x=alt.X("band:N", title="Hour band (4 bands per day)", sort=data["band"].to_list()),
@@ -179,7 +179,7 @@ def calendar_panel(*, arrays: dict[str, np.ndarray], label: str) -> alt.ChartTyp
         for b in range(holiday.shape[1])
     ]
     return (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_rect()
         .encode(
             x=alt.X("band:N", title=None),
@@ -203,13 +203,13 @@ def weight_by_winter_panel(*, site: str) -> alt.ChartType:
     ).filter(pl.col("share").is_not_null())
     if data.height == 0:
         return (
-            alt.Chart(pl.DataFrame({"text": ["Weight by winter: cannot tell (no fit)"]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"text": ["Weight by winter: cannot tell (no fit)"]}))  # ty: ignore[missing-attribute]
             .mark_text(align="left")
             .encode(text="text:N")
             .properties(width=WIDTH, height=20)
         )
     return (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=80, color=ocf.DATA_BLUE)
         .encode(
             x=alt.X("winter:N", sort=list(names.values()), title="Winter of the fit window"),
@@ -252,27 +252,27 @@ def forecast_weeks(*, site: str) -> alt.ChartType:
         sh_part = part.filter(pl.col("model") == "SH")
         n_part = part.filter(pl.col("model") == "N")
         band90 = (
-            alt.Chart(sh_part)  # ty: ignore[unresolved-attribute]
+            alt.Chart(sh_part)  # ty: ignore[missing-attribute]
             .mark_area(opacity=0.18, color=ocf.DATA_BLUE)
             .encode(x=x, y=alt.Y("q05:Q", title=label), y2="q95:Q")
         )
         band80 = (
-            alt.Chart(sh_part)  # ty: ignore[unresolved-attribute]
+            alt.Chart(sh_part)  # ty: ignore[missing-attribute]
             .mark_area(opacity=0.28, color=ocf.DATA_BLUE)
             .encode(x=x, y="q10:Q", y2="q90:Q")
         )
         median = (
-            alt.Chart(sh_part)  # ty: ignore[unresolved-attribute]
+            alt.Chart(sh_part)  # ty: ignore[missing-attribute]
             .mark_line(color=ocf.DATA_BLUE, strokeWidth=1.5)
             .encode(x=x, y="q50:Q")
         )
         fleet = (
-            alt.Chart(n_part)  # ty: ignore[unresolved-attribute]
+            alt.Chart(n_part)  # ty: ignore[missing-attribute]
             .mark_line(color=ocf.DATA_PURPLE, strokeDash=[4, 3], strokeWidth=1.2)
             .encode(x=x, y="q50:Q")
         )
         actual = (
-            alt.Chart(sh_part)  # ty: ignore[unresolved-attribute]
+            alt.Chart(sh_part)  # ty: ignore[missing-attribute]
             .mark_line(color="#202020", strokeWidth=1.2)
             .encode(x=x, y="actual:Q")
         )
@@ -336,7 +336,7 @@ def cold_night_panel(*, site: str) -> alt.ChartType:
     data, n_nights = cold_night_data(site=site)
     if n_nights < MIN_COLD_NIGHTS:
         return (
-            alt.Chart(pl.DataFrame({"text": [f"Cold winter nights: too few nights ({n_nights})"]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"text": [f"Cold winter nights: too few nights ({n_nights})"]}))  # ty: ignore[missing-attribute]
             .mark_text(align="left")
             .encode(text="text:N")
             .properties(width=WIDTH, height=20)
@@ -358,12 +358,12 @@ def cold_night_panel(*, site: str) -> alt.ChartType:
     )
     sh = curves.filter(pl.col("model") == "SH")
     band = (
-        alt.Chart(sh)  # ty: ignore[unresolved-attribute]
+        alt.Chart(sh)  # ty: ignore[missing-attribute]
         .mark_area(opacity=0.25, color=ocf.DATA_BLUE)
         .encode(x=x, y="q10:Q", y2="q90:Q")
     )
     forecasts = (
-        alt.Chart(curves)  # ty: ignore[unresolved-attribute]
+        alt.Chart(curves)  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=1.6)
         .encode(
             x=x,
@@ -379,7 +379,7 @@ def cold_night_panel(*, site: str) -> alt.ChartType:
         )
     )
     actual = (
-        alt.Chart(sh)  # ty: ignore[unresolved-attribute]
+        alt.Chart(sh)  # ty: ignore[missing-attribute]
         .mark_line(color="#202020", strokeWidth=2)
         .encode(x=x, y="actual:Q")
     )
@@ -455,7 +455,7 @@ def cross_figure(*, arrays: dict[str, np.ndarray], labels: list[str]) -> alt.Cha
         ]
     data = pl.DataFrame(rows)
     return (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=70, color=ocf.DATA_BLUE)
         .encode(
             x=alt.X("value:Q", title=None, scale=alt.Scale(zero=False)),

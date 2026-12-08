@@ -16,9 +16,9 @@ import sys
 from pathlib import Path
 from typing import Final
 
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00377_score as base  # ty: ignore[unresolved-import]
-import e00381_score as s381  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00377_score as base  # ty: ignore[import-not-found]
+import e00381_score as s381  # ty: ignore[import-not-found]
 import polars as pl
 from studies.eval_protocol import metrics
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

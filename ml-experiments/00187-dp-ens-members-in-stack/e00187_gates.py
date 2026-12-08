@@ -22,7 +22,7 @@ import e00187_common as common
 import e00187_members as members
 import e00187_tall as tall
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.dp_ens_weather import Calibration, EnsSiteRun
 
 GATE_SITE = "D10"

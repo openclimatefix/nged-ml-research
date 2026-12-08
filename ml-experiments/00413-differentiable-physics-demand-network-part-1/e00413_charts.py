@@ -15,9 +15,9 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00381_score as s381  # ty: ignore[unresolved-import]
-import e00413_fit as fit  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00381_score as s381  # ty: ignore[import-not-found]
+import e00413_fit as fit  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from plotting import ocf_theme as theme
@@ -60,7 +60,7 @@ def scores_chart(*, table: pl.DataFrame) -> alt.VConcatChart:
     panels = []
     for group in GROUPS:
         panels.append(
-            alt.Chart(data.filter(pl.col("group") == group))  # ty: ignore[unresolved-attribute]
+            alt.Chart(data.filter(pl.col("group") == group))  # ty: ignore[missing-attribute]
             .mark_line(point=True)
             .encode(
                 x=alt.X("fold:N", title="Test month"),
@@ -98,7 +98,7 @@ def contrast_chart(*, table: pl.DataFrame) -> alt.VConcatChart:
         base = alt.Chart(data.filter(pl.col("group") == group))
         panels.append(
             alt.layer(
-                base.mark_point(filled=True, size=90).encode(  # ty: ignore[unresolved-attribute]
+                base.mark_point(filled=True, size=90).encode(  # ty: ignore[missing-attribute]
                     x=alt.X("fold:N", title="Test month"),
                     y=alt.Y("gap:Q", title="Difference in CRPS (points)"),
                     color=alt.Color(
@@ -110,7 +110,7 @@ def contrast_chart(*, table: pl.DataFrame) -> alt.VConcatChart:
                         legend=alt.Legend(orient="top", title=None),
                     ),
                 ),
-                alt.Chart(pl.DataFrame({"zero": [0.0]})).mark_rule(color="#888").encode(y="zero:Q"),  # ty: ignore[unresolved-attribute]
+                alt.Chart(pl.DataFrame({"zero": [0.0]})).mark_rule(color="#888").encode(y="zero:Q"),  # ty: ignore[missing-attribute]
             ).properties(width=WIDTH, height=170, title=f"{group} (above zero: D2 is worse)")
         )
     return alt.vconcat(*panels)
@@ -135,7 +135,7 @@ def curves_charts(*, month: str, seed: int = 0) -> tuple[alt.Chart, alt.Chart]:
                 )
             )
     shape_chart = (
-        alt.Chart(pl.concat(frames))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.concat(frames))  # ty: ignore[missing-attribute]
         .mark_line()
         .encode(
             x=alt.X("hour:Q", title="Hour of day (UTC)", axis=alt.Axis(values=[0, 6, 12, 18, 24])),
@@ -156,7 +156,7 @@ def curves_charts(*, month: str, seed: int = 0) -> tuple[alt.Chart, alt.Chart]:
         ]
     )
     response_chart = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_line()
         .encode(
             x=alt.X("temperature:Q", title="Ensemble-mean temperature (degrees Celsius)"),
@@ -174,12 +174,12 @@ def forecast_panel(
     """Return the median, 50% and 90% bands, and the actuals of one run over a window."""
     base = alt.Chart(forecast).encode(x=alt.X("valid_time:T", title="Valid time (UTC)"))
     return alt.layer(
-        base.mark_area(opacity=0.2, color=theme.BRAND_ORANGE).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_area(opacity=0.2, color=theme.BRAND_ORANGE).encode(  # ty: ignore[missing-attribute]
             y=alt.Y("q05:Q", title="Power (MW)"), y2="q95:Q"
         ),
-        base.mark_area(opacity=0.35, color=theme.BRAND_ORANGE).encode(y="q25:Q", y2="q75:Q"),  # ty: ignore[unresolved-attribute]
-        base.mark_line(color=theme.BRAND_ORANGE).encode(y="q50:Q"),  # ty: ignore[unresolved-attribute]
-        alt.Chart(actual)  # ty: ignore[unresolved-attribute]
+        base.mark_area(opacity=0.35, color=theme.BRAND_ORANGE).encode(y="q25:Q", y2="q75:Q"),  # ty: ignore[missing-attribute]
+        base.mark_line(color=theme.BRAND_ORANGE).encode(y="q50:Q"),  # ty: ignore[missing-attribute]
+        alt.Chart(actual)  # ty: ignore[missing-attribute]
         .mark_line(color="#222", strokeDash=[3, 2])
         .encode(x="valid_time:T", y="actual:Q"),
     ).properties(width=WIDTH, height=150, title=title)

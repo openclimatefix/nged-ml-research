@@ -25,12 +25,12 @@ import time
 from datetime import UTC, datetime
 from typing import Final
 
-import e00578_common as k578  # ty: ignore[unresolved-import]
-import e00581_bank as bank  # ty: ignore[unresolved-import]
-import e00598_signals as s598  # ty: ignore[unresolved-import]
-import e00606_signals as s606  # ty: ignore[unresolved-import]
-import e00645_score as k645  # ty: ignore[unresolved-import]
-import e00647_common as c647  # ty: ignore[unresolved-import]
+import e00578_common as k578  # ty: ignore[import-not-found]
+import e00581_bank as bank  # ty: ignore[import-not-found]
+import e00598_signals as s598  # ty: ignore[import-not-found]
+import e00606_signals as s606  # ty: ignore[import-not-found]
+import e00645_score as k645  # ty: ignore[import-not-found]
+import e00647_common as c647  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
@@ -55,7 +55,7 @@ R0_SPECS: Final = {"res": (2, 8), "res_star": (1, 7)}
 
 def world() -> s598.Neighbours:
     """Return the Primaries' electrical neighbours and capacities (copied from experiment 606's `world`)."""
-    import e00400_blend as b400  # ty: ignore[unresolved-import]
+    import e00400_blend as b400  # ty: ignore[import-not-found]
 
     sm = k578.sites()
     labels = sm["label"].to_list()

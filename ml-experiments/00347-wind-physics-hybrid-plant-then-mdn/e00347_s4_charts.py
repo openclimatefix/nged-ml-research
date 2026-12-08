@@ -152,19 +152,19 @@ def figure_10(*, rows: pl.DataFrame) -> alt.TopLevelMixin:
     base = alt.Chart(table).encode(
         y=alt.Y("arm:N", sort=order, title=None, axis=alt.Axis(labelLimit=330)), color=_colour()
     )
-    wide = base.mark_rule(strokeWidth=1, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    wide = base.mark_rule(strokeWidth=1, aria=False).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "low99:Q",
             title="Quantile score minus the default's (points of capacity; negative is better)",
         ),
         x2="high99:Q",
     )
-    narrow = base.mark_rule(strokeWidth=4, aria=False).encode(x="low95:Q", x2="high95:Q")  # ty: ignore[unresolved-attribute]
-    dot = base.mark_point(filled=True, size=70, aria=False).encode(x="mean:Q")  # ty: ignore[unresolved-attribute]
+    narrow = base.mark_rule(strokeWidth=4, aria=False).encode(x="low95:Q", x2="high95:Q")  # ty: ignore[missing-attribute]
+    dot = base.mark_point(filled=True, size=70, aria=False).encode(x="mean:Q")  # ty: ignore[missing-attribute]
     zero = (
         alt.Chart(pl.DataFrame({"x": [0.0]}))
         .mark_rule(color="black", strokeDash=[4, 3], aria=False)
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     layered = alt.layer(zero, wide, narrow, dot).properties(width=PLOT_WIDTH, height=230)
     faceted = layered.facet(
@@ -221,7 +221,7 @@ def figure_11(*, rows: pl.DataFrame, scores: dict) -> alt.TopLevelMixin:
     chart = (
         alt.Chart(pl.DataFrame(data))
         .mark_point(filled=True, size=70, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("arm:N", sort=order, title=None, axis=alt.Axis(labelLimit=330)),
             x=alt.X(
                 "score:Q",
@@ -264,7 +264,7 @@ def figure_12(*, by_lead: dict, rows_per_day: list[int]) -> alt.TopLevelMixin:
     chart = (
         alt.Chart(pl.DataFrame(data))
         .mark_line(point=True, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "lead_day:O",
                 title="Lead (calendar days from the run's date to the valid time's date)",
@@ -284,7 +284,7 @@ def figure_12(*, by_lead: dict, rows_per_day: list[int]) -> alt.TopLevelMixin:
     zero = (
         alt.Chart(pl.DataFrame({"y": [0.0]}))
         .mark_rule(color="black", strokeDash=[4, 3], aria=False)
-        .encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+        .encode(y="y:Q")  # ty: ignore[missing-attribute]
     )
     chart = alt.layer(zero, chart)
     wins = sum(v < default[d] for d, v in enumerate(by_lead["y2"]) if v is not None)
@@ -326,7 +326,7 @@ def figure_13(*, tails: dict) -> alt.TopLevelMixin:
     dots = (
         alt.Chart(table)
         .mark_point(filled=True, size=60, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("arm:N", sort=order, title=None, axis=alt.Axis(labelLimit=300)),
             x=alt.X("share:Q", title=None),
             color=_colour(),
@@ -335,7 +335,7 @@ def figure_13(*, tails: dict) -> alt.TopLevelMixin:
     rule = (
         alt.Chart(table)
         .mark_rule(color="black", strokeDash=[4, 3], aria=False)
-        .encode(x="nominal:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="nominal:Q")  # ty: ignore[missing-attribute]
     )
     return (
         alt.layer(rule, dots)
@@ -367,18 +367,18 @@ def figure_14(*, rows: pl.DataFrame) -> alt.TopLevelMixin:
         y=alt.Y("arm:N", sort=order, title=None, axis=alt.Axis(labelLimit=330)),
         color=_colour(),
     )
-    narrow = base.mark_rule(strokeWidth=4, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    narrow = base.mark_rule(strokeWidth=4, aria=False).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "low95:Q",
             title="Quantile score minus the default's (points of capacity; negative is better)",
         ),
         x2="high95:Q",
     )
-    dot = base.mark_point(filled=True, size=70, aria=False).encode(x="mean:Q")  # ty: ignore[unresolved-attribute]
+    dot = base.mark_point(filled=True, size=70, aria=False).encode(x="mean:Q")  # ty: ignore[missing-attribute]
     zero = (
         alt.Chart(pl.DataFrame({"x": [0.0]}))
         .mark_rule(color="black", strokeDash=[4, 3], aria=False)
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     return alt.layer(zero, narrow, dot).properties(
         width=PLOT_WIDTH,
@@ -410,7 +410,7 @@ def figure_15(*, replicate: dict) -> alt.TopLevelMixin:
     chart = (
         alt.Chart(pl.DataFrame(data))
         .mark_line(point=True, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "month:N",
                 sort=months,
@@ -428,7 +428,7 @@ def figure_15(*, replicate: dict) -> alt.TopLevelMixin:
     zero = (
         alt.Chart(pl.DataFrame({"y": [0.0]}))
         .mark_rule(color="black", strokeDash=[4, 3], aria=False)
-        .encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+        .encode(y="y:Q")  # ty: ignore[missing-attribute]
     )
     return alt.layer(zero, chart).properties(
         width=PLOT_WIDTH,
@@ -460,7 +460,7 @@ def figure_16(*, bins: pl.DataFrame) -> alt.TopLevelMixin:
     band = (
         alt.Chart(table)
         .mark_area(opacity=0.12, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "forecast:Q", title="Forecast median (% of capacity), in 20 bins of equal size"
             ),
@@ -479,14 +479,14 @@ def figure_16(*, bins: pl.DataFrame) -> alt.TopLevelMixin:
     line = (
         alt.Chart(table)
         .mark_line(point=True, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x="forecast:Q", y="actual:Q", color=alt.Color("arm:N", scale=scale, legend=None)
         )
     )
     diagonal = (
         alt.Chart(pl.DataFrame({"x": [0.0, 100.0], "y": [0.0, 100.0]}))
         .mark_line(color="black", strokeDash=[4, 3], aria=False)
-        .encode(x="x:Q", y="y:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q", y="y:Q")  # ty: ignore[missing-attribute]
     )
     return alt.layer(diagonal, band, line).properties(
         width=PLOT_WIDTH,

@@ -9,12 +9,12 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-import e00454_build as b454  # ty: ignore[unresolved-import]
-import e00521_refs as r521  # ty: ignore[unresolved-import]
-import e00531_a as a531  # ty: ignore[unresolved-import]
-import e00531_common as m531  # ty: ignore[unresolved-import]
+import e00454_build as b454  # ty: ignore[import-not-found]
+import e00521_refs as r521  # ty: ignore[import-not-found]
+import e00531_a as a531  # ty: ignore[import-not-found]
+import e00531_common as m531  # ty: ignore[import-not-found]
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 WORK = ML_EXPERIMENTS_DATA_DIR / "00532-origin-time-weather-check-and-lag-free-rescore" / "work"

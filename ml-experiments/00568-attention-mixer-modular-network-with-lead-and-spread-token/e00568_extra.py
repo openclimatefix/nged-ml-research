@@ -53,8 +53,8 @@ def slices() -> pl.DataFrame:
 
     The Bonferroni count is 6 per family.
     """
-    import e00521_stats as s  # ty: ignore[unresolved-import]
-    import e00559_extra as extra  # ty: ignore[unresolved-import]
+    import e00521_stats as s  # ty: ignore[import-not-found]
+    import e00559_extra as extra  # ty: ignore[import-not-found]
 
     base = s.load()
     keys = ["primary", "origin", "target"]

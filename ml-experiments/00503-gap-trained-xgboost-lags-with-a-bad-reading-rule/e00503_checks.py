@@ -5,10 +5,10 @@ the mean absolute error of the median forecast (points of capacity), and per Pri
 forecast minus the mean of the 11 quantiles (points of capacity).
 """
 
-import e00379_adapter as adapter  # ty: ignore[unresolved-import]
-import e00392_score as s392  # ty: ignore[unresolved-import]
-import e00503_fit as fit  # ty: ignore[unresolved-import]
-import e00503_score as score  # ty: ignore[unresolved-import]
+import e00379_adapter as adapter  # ty: ignore[import-not-found]
+import e00392_score as s392  # ty: ignore[import-not-found]
+import e00503_fit as fit  # ty: ignore[import-not-found]
+import e00503_score as score  # ty: ignore[import-not-found]
 import polars as pl
 
 ARMS = ("a", "g", "gb", "b")

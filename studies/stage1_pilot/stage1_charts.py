@@ -239,12 +239,12 @@ def figure_1() -> alt.TopLevelMixin:
                 domain=[ARM_LABELS[a] for a in present], range_=[ARM_COLOURS[a] for a in present]
             ),
         )
-        points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+        points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
             x=alt.X("value:Q", title="Mean absolute error (points of capacity; smaller is better)")
         )
-        bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[unresolved-attribute]
+        bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[missing-attribute]
         ticks = (
-            alt.Chart(ceiling)  # ty: ignore[unresolved-attribute]
+            alt.Chart(ceiling)  # ty: ignore[missing-attribute]
             .mark_tick(color="#555555", thickness=2, size=36, aria=False)
             .encode(y=alt.Y("band:N", sort=list(BANDS)), x="value:Q")
         )
@@ -254,7 +254,7 @@ def figure_1() -> alt.TopLevelMixin:
             )
         )
     return (
-        alt.vconcat(*panels).properties(title=_titles(key="1")).resolve_scale(color="independent")
+        alt.vconcat(*panels).properties(title=_titles(key="1")).resolve_scale(color="independent")  # ty: ignore[invalid-explicit-return]
     )
 
 
@@ -267,14 +267,14 @@ def _contrast_panels(*, data: pl.DataFrame, labels: dict[str, str], colours: lis
             yOffset=alt.YOffset("label:N", sort=list(labels.values())),
             color=_legend(domain=list(labels.values()), range_=colours),
         )
-        points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+        points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "difference:Q",
                 title="Change in mean absolute error (points of capacity; more negative is better)",
             )
         )
-        bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[unresolved-attribute]
-        zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#333333").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[missing-attribute]
+        zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#333333").encode(x="x:Q")  # ty: ignore[missing-attribute]
         panels.append(
             alt.layer(zero, bars, points).properties(
                 width=WIDTH - 200, height=210, title=alt.TitleParams(name, anchor="start")
@@ -294,13 +294,13 @@ def figure_2() -> alt.TopLevelMixin:
     panels = _contrast_panels(data=data, labels=labels, colours=[ocf.DATA_BLUE, ocf.DATA_GREEN])
     for index, panel in enumerate(panels):
         material = (
-            alt.Chart(pl.DataFrame({"x": [-0.15]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"x": [-0.15]}))  # ty: ignore[missing-attribute]
             .mark_rule(strokeDash=[4, 3], color="#777777")
             .encode(x="x:Q")
         )
         panels[index] = alt.layer(panel, material)
     return (
-        alt.vconcat(*panels).properties(title=_titles(key="2")).resolve_scale(color="independent")
+        alt.vconcat(*panels).properties(title=_titles(key="2")).resolve_scale(color="independent")  # ty: ignore[invalid-explicit-return]
     )
 
 
@@ -322,16 +322,16 @@ def figure_3() -> alt.TopLevelMixin:
             xOffset=alt.XOffset("label:N", sort=[labels[a] for a in arms]),
             color=_legend(domain=[labels[a] for a in arms], range_=[colours[a] for a in arms]),
         )
-        points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+        points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
             y=alt.Y(
                 "slope:Q",
                 title="Slope of observed on predicted power",
                 scale=alt.Scale(zero=False),
             )
         )
-        bars = base.mark_rule().encode(y="lower:Q", y2="upper:Q")  # ty: ignore[unresolved-attribute]
+        bars = base.mark_rule().encode(y="lower:Q", y2="upper:Q")  # ty: ignore[missing-attribute]
         one = (
-            alt.Chart(pl.DataFrame({"y": [1.0]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"y": [1.0]}))  # ty: ignore[missing-attribute]
             .mark_rule(strokeDash=[4, 3], color="#555555")
             .encode(y="y:Q")
         )
@@ -341,7 +341,7 @@ def figure_3() -> alt.TopLevelMixin:
             )
         )
     return (
-        alt.vconcat(*panels).properties(title=_titles(key="3")).resolve_scale(color="independent")
+        alt.vconcat(*panels).properties(title=_titles(key="3")).resolve_scale(color="independent")  # ty: ignore[invalid-explicit-return]
     )
 
 
@@ -368,7 +368,7 @@ def figure_4() -> alt.TopLevelMixin:
         colours=[ocf.DATA_BLUE, ocf.BRAND_ORANGE, ocf.DATA_PURPLE],
     )
     return (
-        alt.vconcat(*panels).properties(title=_titles(key="4")).resolve_scale(color="independent")
+        alt.vconcat(*panels).properties(title=_titles(key="4")).resolve_scale(color="independent")  # ty: ignore[invalid-explicit-return]
     )
 
 
@@ -397,7 +397,7 @@ def figure_6() -> alt.TopLevelMixin:
         data=data, labels={name: name for name in labels}, colours=list(labels.values())
     )
     return (
-        alt.vconcat(*panels).properties(title=_titles(key="6")).resolve_scale(color="independent")
+        alt.vconcat(*panels).properties(title=_titles(key="6")).resolve_scale(color="independent")  # ty: ignore[invalid-explicit-return]
     )
 
 
@@ -460,7 +460,7 @@ def figure_5() -> alt.TopLevelMixin:
             data = _example_rows(technology=technology, series_site=site, column=column, pick=pick)
             lead = data["lead"][0]
             chart = (
-                alt.Chart(data)  # ty: ignore[unresolved-attribute]
+                alt.Chart(data)  # ty: ignore[missing-attribute]
                 .mark_line(clip=True, strokeWidth=2, point=False, aria=False)
                 .encode(
                     x=alt.X(
@@ -483,7 +483,7 @@ def figure_5() -> alt.TopLevelMixin:
                 )
             )
             panels.append(chart)
-    return alt.vconcat(*panels).properties(title=_titles(key="5")).resolve_scale(color="shared")
+    return alt.vconcat(*panels).properties(title=_titles(key="5")).resolve_scale(color="shared")  # ty: ignore[invalid-explicit-return]
 
 
 def main() -> None:

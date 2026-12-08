@@ -15,9 +15,9 @@ uv run --no-sync python ml-experiments/00495-*/e00495_run.py sweep --month 2026-
 
 import sys
 
-import e00404_pool as pool404  # ty: ignore[unresolved-import]
-import e00404_sweep as sweep404  # ty: ignore[unresolved-import]
-import e00495_score as score495  # ty: ignore[unresolved-import]
+import e00404_pool as pool404  # ty: ignore[import-not-found]
+import e00404_sweep as sweep404  # ty: ignore[import-not-found]
+import e00495_score as score495  # ty: ignore[import-not-found]
 
 
 def main() -> None:

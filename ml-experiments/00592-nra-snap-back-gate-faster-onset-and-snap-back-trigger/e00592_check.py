@@ -1,7 +1,7 @@
 # ruff: noqa: E501, D103
 """Experiment 592 check: G0 under this experiment's scorer reproduces experiment 584's C2 (A2) on C1."""
 
-import e00592_common as g  # ty: ignore[unresolved-import]
+import e00592_common as g  # ty: ignore[import-not-found]
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 

@@ -16,11 +16,11 @@ always before the row's own end time, so the placebo cannot carry later informat
 from datetime import UTC, datetime
 from typing import Final
 
-import e00510_common as c  # ty: ignore[unresolved-import]
-import e00559_model as m  # ty: ignore[unresolved-import]
+import e00510_common as c  # ty: ignore[import-not-found]
+import e00559_model as m  # ty: ignore[import-not-found]
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
 GRID: Final[int] = c.prep422.GRID_START_US
 STEP: Final[int] = c.prep422.STEP_US

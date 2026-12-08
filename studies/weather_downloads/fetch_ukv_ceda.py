@@ -738,7 +738,7 @@ def _transfer(session: requests.Session, *, token: str, url: str, partial: Path,
 
 def _scaled_key(handle: int, key: str) -> int:
     """Read a GRIB integer key, or return -1 where the message lacks it."""
-    import eccodes  # ty: ignore[unresolved-import]
+    import eccodes  # ty: ignore[import-not-found]
 
     try:
         return int(eccodes.codes_get_long(handle, key))
@@ -763,7 +763,7 @@ def extract_file(path: Path, *, tag: str, grid: CellGrid) -> tuple[dict[str, np.
     Raises:
         RuntimeError: If the file's grid differs from `GRID_KEYS`.
     """
-    import eccodes  # ty: ignore[unresolved-import]
+    import eccodes  # ty: ignore[import-not-found]
 
     specs = {spec.key: spec for spec in _specs_for_tag(tag)}
     profile = active_profile()
@@ -842,7 +842,7 @@ def _semantic_fault(message: int, spec: FieldSpec, *, step: int) -> str | None:
 
 def _check_grid(message: int) -> None:
     """Raise if a message's grid keys differ from `GRID_KEYS`."""
-    import eccodes  # ty: ignore[unresolved-import]
+    import eccodes  # ty: ignore[import-not-found]
 
     for key, expected in GRID_KEYS.items():
         if float(eccodes.codes_get(message, key)) != expected:

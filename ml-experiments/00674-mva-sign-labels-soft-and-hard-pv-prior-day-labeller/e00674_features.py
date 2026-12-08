@@ -13,8 +13,8 @@ holidays. No model is fitted.
 from dataclasses import dataclass
 from typing import Final
 
-import e00506_data as data  # ty: ignore[unresolved-import]
-import e00508_geometry as geo  # ty: ignore[unresolved-import]
+import e00506_data as data  # ty: ignore[import-not-found]
+import e00508_geometry as geo  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

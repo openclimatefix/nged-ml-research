@@ -14,7 +14,7 @@ from typing import Final
 
 import altair as alt
 
-import e00326_score as score326  # isort: skip  # ty: ignore[unresolved-import]
+import e00326_score as score326  # isort: skip  # ty: ignore[import-not-found]
 import e00340_common as common
 import numpy as np
 import plotting.ocf_theme as ocf
@@ -105,14 +105,14 @@ def figure_1(*, score: dict) -> alt.TopLevelMixin:
                 legend=alt.Legend(title=None, orient="top"),
             ),
         )
-        points = base.mark_point(filled=True, size=55).encode(  # ty: ignore[unresolved-attribute]
+        points = base.mark_point(filled=True, size=55).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "estimate:Q",
                 title="Score minus the default's (points of capacity; lower is better)",
             )
         )
-        bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[unresolved-attribute]
-        zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=GREY).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[missing-attribute]
+        zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=GREY).encode(x="x:Q")  # ty: ignore[missing-attribute]
         panels.append(
             alt.layer(zero, bars, points).properties(
                 width=WIDTH,
@@ -127,7 +127,7 @@ def figure_1(*, score: dict) -> alt.TopLevelMixin:
                 ),
             )
         )
-    return alt.vconcat(*panels).resolve_scale(x="independent")
+    return alt.vconcat(*panels).resolve_scale(x="independent")  # ty: ignore[invalid-explicit-return]
 
 
 def _binned(
@@ -247,7 +247,7 @@ def _curve_panels(
         scale_x = alt.Scale(domain=[0, x_max])
         obs = observed.filter((pl.col("panel") == panel) & (pl.col("speed") <= x_max))
         band = (
-            alt.Chart(obs)  # ty: ignore[unresolved-attribute]
+            alt.Chart(obs)  # ty: ignore[missing-attribute]
             .mark_area(opacity=0.25, color="black")
             .encode(
                 x=alt.X("speed:Q", scale=scale_x, title="100 m wind speed (m/s)"),
@@ -256,7 +256,7 @@ def _curve_panels(
             )
         )
         median = (
-            alt.Chart(obs)  # ty: ignore[unresolved-attribute]
+            alt.Chart(obs)  # ty: ignore[missing-attribute]
             .mark_line(color="black", strokeWidth=2)
             .encode(
                 x=alt.X("speed:Q", scale=scale_x), y=alt.Y("q50:Q", title="Power (% of capacity)")
@@ -269,30 +269,30 @@ def _curve_panels(
             legend=alt.Legend(title=None, orient="top"),
         )
         lines = (
-            alt.Chart(data)  # ty: ignore[unresolved-attribute]
+            alt.Chart(data)  # ty: ignore[missing-attribute]
             .mark_line(strokeWidth=1.6)
             .encode(x=alt.X("speed:Q", scale=scale_x), y="q50:Q", color=color)
         )
         tails = (
-            alt.Chart(data.filter(pl.col("arm").is_in([CURVE_LABELS[a] for a in quantile_arms])))  # ty: ignore[unresolved-attribute]
+            alt.Chart(data.filter(pl.col("arm").is_in([CURVE_LABELS[a] for a in quantile_arms])))  # ty: ignore[missing-attribute]
             .transform_fold(["q05", "q95"], as_=["level", "tail"])
             .mark_line(strokeDash=[3, 3], strokeWidth=1)
             .encode(x=alt.X("speed:Q", scale=scale_x), y="tail:Q", color=color, detail="level:N")
         )
         rules = [
-            alt.Chart(pl.DataFrame({"x": [mark["cut_in"]]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"x": [mark["cut_in"]]}))  # ty: ignore[missing-attribute]
             .mark_rule(color=GREY, strokeDash=[2, 2])
             .encode(x="x:Q"),
         ]
         if mark["rated"] <= x_max:
             rules.append(
-                alt.Chart(pl.DataFrame({"x": [mark["rated"]]}))  # ty: ignore[unresolved-attribute]
+                alt.Chart(pl.DataFrame({"x": [mark["rated"]]}))  # ty: ignore[missing-attribute]
                 .mark_rule(color=GREY, strokeDash=[6, 3])
                 .encode(x="x:Q")
             )
         if mark["idle"]:
             rules.append(
-                alt.Chart(pl.DataFrame({"y": [mark["idle"][0]], "y2": [mark["idle"][1]]}))  # ty: ignore[unresolved-attribute]
+                alt.Chart(pl.DataFrame({"y": [mark["idle"][0]], "y2": [mark["idle"][1]]}))  # ty: ignore[missing-attribute]
                 .mark_rect(color=ocf.DATA_SKY, opacity=0.25)
                 .encode(y="y:Q", y2="y2:Q")
             )
@@ -303,7 +303,7 @@ def _curve_panels(
         )
     del rows
     grid = alt.vconcat(alt.hconcat(charts[0], charts[1]), alt.hconcat(charts[2], charts[3]))
-    return grid.properties(title=title).resolve_scale(color="shared")
+    return grid.properties(title=title).resolve_scale(color="shared")  # ty: ignore[invalid-explicit-return]
 
 
 def figure_curves(
@@ -344,11 +344,11 @@ def figure_difference(*, diff: pl.DataFrame, marks: dict) -> alt.TopLevelMixin:
         data = diff.filter((pl.col("panel") == panel) & (pl.col("speed") <= 20.0))
         charts.append(
             alt.layer(
-                alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(color=GREY).encode(y="y:Q"),  # ty: ignore[unresolved-attribute]
-                alt.Chart(pl.DataFrame({"x": [marks[panel]["cut_in"]]}))  # ty: ignore[unresolved-attribute]
+                alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(color=GREY).encode(y="y:Q"),  # ty: ignore[missing-attribute]
+                alt.Chart(pl.DataFrame({"x": [marks[panel]["cut_in"]]}))  # ty: ignore[missing-attribute]
                 .mark_rule(color=GREY, strokeDash=[2, 2])
                 .encode(x="x:Q"),
-                alt.Chart(data)  # ty: ignore[unresolved-attribute]
+                alt.Chart(data)  # ty: ignore[missing-attribute]
                 .mark_line(strokeWidth=1.6)
                 .encode(
                     x=alt.X("speed:Q", title="Ensemble-mean 100 m wind speed (m/s)"),

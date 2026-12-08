@@ -17,10 +17,10 @@ from pathlib import Path
 os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 
 import altair as alt
-import e00510_common as c510  # ty: ignore[unresolved-import]
-import e00667_export as exp  # ty: ignore[unresolved-import]
-import e00667_extend as ext  # ty: ignore[unresolved-import]
-import e00667_score as sc  # ty: ignore[unresolved-import]
+import e00510_common as c510  # ty: ignore[import-not-found]
+import e00667_export as exp  # ty: ignore[import-not-found]
+import e00667_extend as ext  # ty: ignore[import-not-found]
+import e00667_score as sc  # ty: ignore[import-not-found]
 import e00684_demand_score as ds
 import numpy as np
 import polars as pl
@@ -104,8 +104,8 @@ def headline(table: pl.DataFrame, out: Path) -> None:
             fontSize=12,
             subtitleFontSize=11,
         ),
-    )  # ty: ignore[unresolved-attribute]
-    pts = base.mark_point(filled=True, size=70).encode(  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
+    pts = base.mark_point(filled=True, size=70).encode(  # ty: ignore[missing-attribute]
         x=alt.X("diff:Q", title="CRPS difference"),
         y=alt.Y("series:N", title="Primary"),
         color=alt.Color(
@@ -117,7 +117,7 @@ def headline(table: pl.DataFrame, out: Path) -> None:
         ),
         yOffset="arm:N",
     )
-    bars = base.mark_rule(strokeWidth=1).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=1).encode(  # ty: ignore[missing-attribute]
         x="lo:Q",
         x2="hi:Q",
         y="series:N",
@@ -131,8 +131,8 @@ def headline(table: pl.DataFrame, out: Path) -> None:
         yOffset="arm:N",
     )
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#888", strokeWidth=1).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
-    )  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#888", strokeWidth=1).encode(x="x:Q")  # ty: ignore[missing-attribute]
+    )  # ty: ignore[missing-attribute]
     (bars + pts + zero).save(out / "crps_change.svg")
 
 
@@ -160,18 +160,18 @@ def fans(out: Path) -> None:
             actual = clean[rec["primary"], idx] * rec["capacity_mw"]
             frames.append(f.with_columns(arm=pl.lit(LABEL[arm]), actual=pl.Series(actual)))
         d = pl.concat(frames).with_columns(zero=pl.lit(0.0))
-        base = alt.Chart(d, width=W, height=170)  # ty: ignore[unresolved-attribute]
+        base = alt.Chart(d, width=W, height=170)  # ty: ignore[missing-attribute]
         x = alt.X("hours:Q", title="Hours since the forecast origin")
         y = alt.Y("q50:Q", title="MVA" if rec["group"] else "MW")
-        band90 = base.mark_area(opacity=0.25, color=theme.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+        band90 = base.mark_area(opacity=0.25, color=theme.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
             x=x, y="q05:Q", y2="q95:Q"
         )
-        band50 = base.mark_area(opacity=0.35, color=theme.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+        band50 = base.mark_area(opacity=0.35, color=theme.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
             x=x, y="q25:Q", y2="q75:Q"
         )
-        med = base.mark_line(color=theme.DATA_BLUE, strokeWidth=1).encode(x=x, y=y)  # ty: ignore[unresolved-attribute]
-        act = base.mark_line(color="#222", strokeWidth=1).encode(x=x, y="actual:Q")  # ty: ignore[unresolved-attribute]
-        zero = base.mark_rule(color="#888", strokeDash=[3, 3], strokeWidth=1).encode(y="zero:Q")  # ty: ignore[unresolved-attribute]
+        med = base.mark_line(color=theme.DATA_BLUE, strokeWidth=1).encode(x=x, y=y)  # ty: ignore[missing-attribute]
+        act = base.mark_line(color="#222", strokeWidth=1).encode(x=x, y="actual:Q")  # ty: ignore[missing-attribute]
+        zero = base.mark_rule(color="#888", strokeDash=[3, 3], strokeWidth=1).encode(y="zero:Q")  # ty: ignore[missing-attribute]
         (band90 + band50 + med + act + zero).facet(
             row=alt.Row("arm:N", title=None, sort=[LABEL[a] for a in ARMS])
         ).save(out / f"{name}.svg")
@@ -198,7 +198,7 @@ def ladders(out: Path) -> None:
     chart = (
         alt.Chart(d, width=300, height=220)
         .mark_line(point=True, strokeWidth=1)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("level:Q", title="Quantile level"),
             y=alt.Y("value:Q", title="MVA"),
             color=alt.Color(

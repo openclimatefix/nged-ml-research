@@ -20,12 +20,12 @@ import gc
 import sys
 from pathlib import Path
 
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00381_score as s381  # ty: ignore[unresolved-import]
-import e00390_build as b390  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00381_score as s381  # ty: ignore[import-not-found]
+import e00390_build as b390  # ty: ignore[import-not-found]
 import e00400_blend as blend
 import e00400_mixture as mix
-import e00400_partf as pf  # ty: ignore[unresolved-import]
+import e00400_partf as pf  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.eval_protocol.metrics import QUANTILE_COLUMNS

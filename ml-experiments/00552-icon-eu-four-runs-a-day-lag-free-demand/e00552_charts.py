@@ -3,7 +3,7 @@
 from pathlib import Path
 
 import altair as alt
-import e00552_score as sc  # ty: ignore[unresolved-import]
+import e00552_score as sc  # ty: ignore[import-not-found]
 import plotting.ocf_theme as ocf
 import polars as pl
 
@@ -36,7 +36,7 @@ data = cell.unpivot(
 )
 bands = ["0-6 h", "6-12 h", "12-24 h", "24-48 h", "48-74 h"]
 fig1 = (
-    alt.Chart(data.to_pandas())  # ty: ignore[unresolved-attribute]
+    alt.Chart(data.to_pandas())  # ty: ignore[missing-attribute]
     .mark_line(point=True)
     .encode(
         x=alt.X(
@@ -67,7 +67,7 @@ absolute = (
     .with_columns(arm=pl.col("arm").replace({"N0": "N0: ECMWF only", **LABELS}))
 )
 fig2 = (
-    alt.Chart(absolute.to_pandas())  # ty: ignore[unresolved-attribute]
+    alt.Chart(absolute.to_pandas())  # ty: ignore[missing-attribute]
     .mark_line(point=True)
     .encode(
         x=alt.X(

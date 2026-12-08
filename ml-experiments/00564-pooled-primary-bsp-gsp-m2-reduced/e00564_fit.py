@@ -24,21 +24,21 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00397_models as base  # ty: ignore[unresolved-import]
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00415_prep as p415  # ty: ignore[unresolved-import]
-import e00428_data as data  # ty: ignore[unresolved-import]
-import e00448_run as r448  # ty: ignore[unresolved-import]
-import e00510_common as c  # ty: ignore[unresolved-import]
-import e00511_common as k  # ty: ignore[unresolved-import]
-import e00511_fit as f  # ty: ignore[unresolved-import]
-import e00554_model as m0  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00397_models as base  # ty: ignore[import-not-found]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00415_prep as p415  # ty: ignore[import-not-found]
+import e00428_data as data  # ty: ignore[import-not-found]
+import e00448_run as r448  # ty: ignore[import-not-found]
+import e00510_common as c  # ty: ignore[import-not-found]
+import e00511_common as k  # ty: ignore[import-not-found]
+import e00511_fit as f  # ty: ignore[import-not-found]
+import e00554_model as m0  # ty: ignore[import-not-found]
 import e00564_model as m
 import e00564_pool as pool
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 pool.install()
@@ -153,14 +153,14 @@ def load_pretrained(*, model: torch.nn.Module, path: Path) -> None:
     with torch.random.fork_rng(devices=[]):
         torch.manual_seed(FRESH_SEED)
         fresh = base.mlp(
-            n_in=model.mixer_ft[0].in_features,  # ty: ignore[not-subscriptable,unresolved-attribute]
+            n_in=model.mixer_ft[0].in_features,  # ty: ignore[not-subscriptable,missing-attribute, missing-union-attribute]
             hidden=m0.MIXER_HIDDEN,
             layers=2,
             n_out=3 * m0.COMPONENTS,
             dropout=m0.DROPOUT,
         )
         base.init_head(head=fresh, components=m0.COMPONENTS)
-    model.mixer_ft.load_state_dict(fresh.state_dict())  # ty: ignore[unresolved-attribute]
+    model.mixer_ft.load_state_dict(fresh.state_dict())  # ty: ignore[missing-attribute, missing-union-attribute]
 
 
 def train(
@@ -176,7 +176,7 @@ def train(
     if len(val_idx) > c.VALIDATION_ROWS:
         pick = torch.randperm(len(val_idx), generator=generator)[: c.VALIDATION_ROWS]
         val_idx = val_idx[pick.to(device)]
-    fresh = list(model.mixer_ft.parameters()) if lr == c.FINE_TUNE_LR else []  # ty: ignore[unresolved-attribute]
+    fresh = list(model.mixer_ft.parameters()) if lr == c.FINE_TUNE_LR else []  # ty: ignore[missing-attribute, missing-union-attribute]
     fresh_ids = {id(q) for q in fresh}
     groups = [{"params": [q for q in model.parameters() if id(q) not in fresh_ids], "lr": lr}]
     if fresh:

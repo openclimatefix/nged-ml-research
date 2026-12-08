@@ -21,16 +21,16 @@ import json
 import re
 import time
 
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00510_common as c  # ty: ignore[unresolved-import]
-import e00554_model as m  # ty: ignore[unresolved-import]
-import e00623_common as k  # ty: ignore[unresolved-import]
-import e00623_fit as f623  # ty: ignore[unresolved-import]
-import e00623_probe as p623  # ty: ignore[unresolved-import]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00510_common as c  # ty: ignore[import-not-found]
+import e00554_model as m  # ty: ignore[import-not-found]
+import e00623_common as k  # ty: ignore[import-not-found]
+import e00623_fit as f623  # ty: ignore[import-not-found]
+import e00623_probe as p623  # ty: ignore[import-not-found]
 import e00624_common as k4
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 WORLDS: tuple[str, ...] = (
     "physclip_dc1.0_mw4",

@@ -5,10 +5,10 @@ import json
 from datetime import UTC, timedelta
 
 import altair as alt
-import e00578_common as k578  # ty: ignore[unresolved-import]
+import e00578_common as k578  # ty: ignore[import-not-found]
 import e00663_common as c663
 import numpy as np
-import plotting.ocf_theme as ocf  # ty: ignore[unresolved-import]
+import plotting.ocf_theme as ocf  # ty: ignore[import-not-found]
 import polars as pl
 
 OUT = c663.WORK / "figures"
@@ -210,9 +210,9 @@ def fig_false() -> None:
 
 def fig_delay() -> None:
     """Mean `q_end` against days from the end of the injected shift, five development months, seeds pooled."""
-    import e00650_common as c650  # ty: ignore[unresolved-import]
-    import e00650_fit as f650  # ty: ignore[unresolved-import]
-    import e00652_fit as f652  # ty: ignore[unresolved-import]
+    import e00650_common as c650  # ty: ignore[import-not-found]
+    import e00650_fit as f650  # ty: ignore[import-not-found]
+    import e00652_fit as f652  # ty: ignore[import-not-found]
 
     arms = {"E0d": "Real graph", "E0d_rw0": "Rewired graph", "E0d_noneigh": "No neighbours"}
     acc: dict[str, dict[int, list[float]]] = {a: {} for a in arms}

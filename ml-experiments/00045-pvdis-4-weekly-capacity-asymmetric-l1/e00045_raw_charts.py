@@ -142,9 +142,9 @@ def figure_01(*, gap: pl.DataFrame) -> alt.FacetChart:
     line = (
         alt.Chart()
         .mark_line(color=ocf.DATA_BLUE, strokeWidth=2)
-        .encode(x=x, y=alt.Y("gap:Q", title=None, scale=alt.Scale(zero=True)))  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y=alt.Y("gap:Q", title=None, scale=alt.Scale(zero=True)))  # ty: ignore[missing-attribute]
     )
-    zero = alt.Chart().mark_rule(color="#999999", strokeDash=[4, 3]).encode(y=alt.datum(0))  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart().mark_rule(color="#999999", strokeDash=[4, 3]).encode(y=alt.datum(0))  # ty: ignore[missing-attribute]
     panel = alt.layer(zero, line).properties(width=WIDTH, height=58)
     return panel.facet(
         row=alt.Row(
@@ -255,7 +255,7 @@ def figure_02() -> tuple[alt.VConcatChart, dict[str, int]]:
         power = (
             alt.Chart(rows)
             .mark_line(color=ocf.DATA_BLUE, strokeWidth=1.5)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=x,
                 y=alt.Y(
                     "power_mw:Q",
@@ -268,7 +268,7 @@ def figure_02() -> tuple[alt.VConcatChart, dict[str, int]]:
         sun = (
             alt.Chart(rows)
             .mark_line(color=ocf.BRAND_ORANGE, strokeWidth=1.5)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=x,
                 y=alt.Y(
                     "ghi_u:Q",
@@ -280,7 +280,7 @@ def figure_02() -> tuple[alt.VConcatChart, dict[str, int]]:
         panels.append(
             alt.layer(power, sun)
             .resolve_scale(y="independent")
-            .properties(
+            .properties(  # ty: ignore[missing-attribute]
                 width=WIDTH, height=105, title=alt.TitleParams(title, fontSize=11, anchor="start")
             )
         )
@@ -370,14 +370,14 @@ def _heat_text(
     y = alt.Y("name:N", sort=LABEL_ORDER, title=None, axis=alt.Axis(labelLimit=220))
     x = alt.X("month_name:N", sort=MONTHS, title=None, axis=alt.Axis(labelAngle=0))
     base = alt.Chart(d).encode(x=x, y=y)
-    cells = base.mark_rect().encode(  # ty: ignore[unresolved-attribute]
+    cells = base.mark_rect().encode(  # ty: ignore[missing-attribute]
         color=alt.Color(
             f"{value}:Q",
             scale=alt.Scale(domain=[0, max_colour], clamp=True),
             legend=None,
         )
     )
-    text = base.mark_text(fontSize=9).encode(  # ty: ignore[unresolved-attribute]
+    text = base.mark_text(fontSize=9).encode(  # ty: ignore[missing-attribute]
         text=alt.Text(f"{value}:Q", format=label_format),
         color=alt.condition(
             alt.datum[value] > max_colour * 0.6, alt.value("#FFFFFF"), alt.value("#000000")
@@ -398,17 +398,17 @@ def figure_04(*, free: pl.DataFrame) -> tuple[alt.VConcatChart, pl.DataFrame]:
     band = (
         alt.Chart(donington)
         .mark_rule(color=ocf.DATA_BLUE_LIGHT, strokeWidth=2)
-        .encode(x=x, y=alt.Y("low:Q", title="Capacity (MW)"), y2="high:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y=alt.Y("low:Q", title="Capacity (MW)"), y2="high:Q")  # ty: ignore[missing-attribute]
     )
     line = (
         alt.Chart(donington)
         .mark_point(color=ocf.DATA_BLUE, filled=True, size=14)
-        .encode(x=x, y="capacity_mw:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y="capacity_mw:Q")  # ty: ignore[missing-attribute]
     )
     zero = (
         alt.Chart(pl.DataFrame({"v": [0.0]}))
         .mark_rule(color="#999999", strokeDash=[4, 3])
-        .encode(y="v:Q")  # ty: ignore[unresolved-attribute]
+        .encode(y="v:Q")  # ty: ignore[missing-attribute]
     )
     top = alt.layer(zero, band, line).properties(
         width=WIDTH,
@@ -503,7 +503,7 @@ def _heat_rect(
     observed = (
         alt.Chart(merged.filter(pl.col("state") == "observed"))
         .mark_rect()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=x,
             x2="week_end:T",
             y=y,
@@ -521,7 +521,7 @@ def _heat_rect(
             )
         )
         .mark_rect()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=x,
             x2="week_end:T",
             y=y,
@@ -535,7 +535,7 @@ def _heat_rect(
     return (
         alt.layer(observed, unobserved)
         .resolve_scale(color="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             width=WIDTH - 110, height=130, title=alt.TitleParams(title, fontSize=11, anchor="start")
         )
     )
@@ -570,7 +570,7 @@ def figure_03(*, weeks: pl.DataFrame) -> alt.LayerChart:
     return (
         alt.vconcat(a, b, c)
         .resolve_scale(color="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text="Winter weeks and heavily switched Primaries have little usable evidence",
                 lines=[

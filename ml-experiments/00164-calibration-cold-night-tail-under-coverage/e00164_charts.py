@@ -76,7 +76,7 @@ def figure_coverage(*, data: dict) -> alt.TopLevelMixin:
                 rows.append(entry)
     frame = pl.DataFrame(rows)
     points = (
-        alt.Chart()  # ty: ignore[unresolved-attribute]
+        alt.Chart()  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=120)
         .encode(
             y=alt.Y("arm:N", sort=list(ARM_COLOURS), title=None, axis=alt.Axis(labelLimit=200)),
@@ -93,8 +93,8 @@ def figure_coverage(*, data: dict) -> alt.TopLevelMixin:
         )
     )
     labels = points.mark_text(dy=-14, fontSize=11).encode(text=alt.Text("coverage:Q", format=".3f"))
-    pass_line = alt.Chart().mark_rule(strokeDash=[4, 3], color="#444444").encode(x=alt.datum(0.90))  # ty: ignore[unresolved-attribute]
-    nominal = alt.Chart().mark_rule(color="#444444").encode(x=alt.datum(0.95))  # ty: ignore[unresolved-attribute]
+    pass_line = alt.Chart().mark_rule(strokeDash=[4, 3], color="#444444").encode(x=alt.datum(0.90))  # ty: ignore[missing-attribute]
+    nominal = alt.Chart().mark_rule(color="#444444").encode(x=alt.datum(0.95))  # ty: ignore[missing-attribute]
     return (
         alt.layer(points, labels, pass_line, nominal)
         .properties(width=WIDTH / 2 - 120, height=170)
@@ -129,12 +129,12 @@ def figure_diagnosis(*, data: dict) -> alt.TopLevelMixin:
         )
     )
     cover = (
-        base.mark_bar(color=ocf.DATA_BLUE, clip=True)  # ty: ignore[unresolved-attribute]
+        base.mark_bar(color=ocf.DATA_BLUE, clip=True)  # ty: ignore[missing-attribute]
         .encode(y=alt.Y("cov_q95:Q", scale=alt.Scale(domain=[0.7, 1.0]), title="q95 coverage"))
         .properties(width=WIDTH / 2 - 60, height=220, title="Reference q95 coverage")
     )
     bias = (
-        base.mark_bar(color=ocf.BRAND_ORANGE)  # ty: ignore[unresolved-attribute]
+        base.mark_bar(color=ocf.BRAND_ORANGE)  # ty: ignore[missing-attribute]
         .encode(y=alt.Y("residual_mean_share:Q", title="mean residual / residual std"))
         .properties(
             width=WIDTH / 2 - 60,
@@ -187,11 +187,11 @@ def figure_contrasts(*, data: dict) -> alt.TopLevelMixin:
         ),
     )
     layer = alt.layer(
-        base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule().encode(  # ty: ignore[missing-attribute]
             x=alt.X("low:Q", title="quantile-score change (points; negative is better)"),
             x2="high:Q",
         ),
-        base.mark_point(filled=True, size=70).encode(x="estimate:Q"),  # ty: ignore[unresolved-attribute]
+        base.mark_point(filled=True, size=70).encode(x="estimate:Q"),  # ty: ignore[missing-attribute]
     ).properties(width=WIDTH / 2 - 80, height=140)
     return (
         layer.facet(
@@ -199,7 +199,7 @@ def figure_contrasts(*, data: dict) -> alt.TopLevelMixin:
             data=pl.DataFrame(rows),
         )
         .resolve_scale(x="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-union-attribute]
             title=_title(
                 text="Fix O is no worse over all rows and better on cold nights",
                 subtitle=(

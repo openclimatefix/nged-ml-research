@@ -37,25 +37,25 @@ MINE = _parser.parse_args()
 # experiment 574's module reads its own command line when imported (as experiments 591 and 613 do)
 sys.argv = ["e00574_fit.py", "pretrain-wt", "--arm", "P5", "--months", *MINE.months]
 
-import e00397_models as base  # ty: ignore[unresolved-import]
-import e00448_run as r448  # ty: ignore[unresolved-import]
-import e00510_common as c510  # ty: ignore[unresolved-import]
-import e00545_model as m545  # ty: ignore[unresolved-import]
-import e00558_lags as lags  # ty: ignore[unresolved-import]
-import e00559_model as m  # ty: ignore[unresolved-import]
-import e00560_data as d560  # ty: ignore[unresolved-import]
-import e00569_columns as cols569  # ty: ignore[unresolved-import]
-import e00572_lags as lg  # ty: ignore[unresolved-import]
-import e00574_fit as e574  # ty: ignore[unresolved-import]
-import e00591_model as aux591  # ty: ignore[unresolved-import]
+import e00397_models as base  # ty: ignore[import-not-found]
+import e00448_run as r448  # ty: ignore[import-not-found]
+import e00510_common as c510  # ty: ignore[import-not-found]
+import e00545_model as m545  # ty: ignore[import-not-found]
+import e00558_lags as lags  # ty: ignore[import-not-found]
+import e00559_model as m  # ty: ignore[import-not-found]
+import e00560_data as d560  # ty: ignore[import-not-found]
+import e00569_columns as cols569  # ty: ignore[import-not-found]
+import e00572_lags as lg  # ty: ignore[import-not-found]
+import e00574_fit as e574  # ty: ignore[import-not-found]
+import e00591_model as aux591  # ty: ignore[import-not-found]
 import e00632_data as d
 import e00632_fold as fold_mod
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
-from e00397_prep import INPUT_CLIP_SD, primaries  # ty: ignore[unresolved-import]
-from e00422_prep import GRID_START_US, STEP_US  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
+from e00397_prep import INPUT_CLIP_SD, primaries  # ty: ignore[import-not-found]
+from e00422_prep import GRID_START_US, STEP_US  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
 ARM: Final[str] = "P2-hist6"
 N_LAGS: Final[int] = 6

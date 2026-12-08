@@ -226,7 +226,7 @@ def main() -> None:
                 interpolate="linear",
                 strokeWidth=2.5,
             )
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X(
                     "hour:Q",
                     title="Half-hour midpoint (UTC hour)",
@@ -290,7 +290,7 @@ def main() -> None:
     chart = (
         alt.vconcat(*panels, spacing=25)
         .resolve_scale(y="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=alt.TitleParams(
                 text="Radiation resampling uses interval timing and changing cloud attenuation",
                 subtitle=[

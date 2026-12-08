@@ -8,17 +8,17 @@ time lies in the 60 days after the cutoff, with the first origin kept for each P
 
 from dataclasses import dataclass
 
-import e00418_prep as prep418  # ty: ignore[unresolved-import]
-import e00422_prep as prep422  # ty: ignore[unresolved-import]
-import e00428_data as data  # ty: ignore[unresolved-import]
-import e00448_run as r448  # ty: ignore[unresolved-import]
-import e00510_common as c  # ty: ignore[unresolved-import]
-import e00634_common as k634  # ty: ignore[unresolved-import]
-import e00638_common as k638  # ty: ignore[unresolved-import]
+import e00418_prep as prep418  # ty: ignore[import-not-found]
+import e00422_prep as prep422  # ty: ignore[import-not-found]
+import e00428_data as data  # ty: ignore[import-not-found]
+import e00448_run as r448  # ty: ignore[import-not-found]
+import e00510_common as c  # ty: ignore[import-not-found]
+import e00634_common as k634  # ty: ignore[import-not-found]
+import e00638_common as k638  # ty: ignore[import-not-found]
 import e00639_common as k
 import numpy as np
 import polars as pl
-from e00397_prep import primaries  # ty: ignore[unresolved-import]
+from e00397_prep import primaries  # ty: ignore[import-not-found]
 
 
 @dataclass

@@ -90,22 +90,22 @@ def fig_levels(rec: pl.DataFrame) -> None:
         )
         off = alt.XOffset("method_label:N")
         pts = (
-            alt.Chart(dots)  # ty: ignore[unresolved-attribute]
+            alt.Chart(dots)  # ty: ignore[missing-attribute]
             .mark_point(filled=True, size=30, opacity=0.35, aria=False)
             .encode(x=x, y=y, color=colour, xOffset=off)
         )
         bars = (
-            alt.Chart(spread)  # ty: ignore[unresolved-attribute]
+            alt.Chart(spread)  # ty: ignore[missing-attribute]
             .mark_rule(strokeWidth=2.5, aria=False)
             .encode(x=x, y="lo:Q", y2="hi:Q", color=colour, xOffset=off)
         )
         meds = (
-            alt.Chart(spread)  # ty: ignore[unresolved-attribute]
+            alt.Chart(spread)  # ty: ignore[missing-attribute]
             .mark_point(filled=True, size=90, shape="diamond", aria=False)
             .encode(x=x, y=alt.Y("med:Q"), color=colour, xOffset=off)
         )
         ref = (
-            alt.Chart(pl.DataFrame({"y": [0.0, 1.0]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"y": [0.0, 1.0]}))  # ty: ignore[missing-attribute]
             .mark_rule(strokeDash=[5, 3], strokeWidth=1.2, color=theme.BLACK_2)
             .encode(y="y:Q")
         )
@@ -153,7 +153,7 @@ def fig_bound(res: pl.DataFrame) -> None:
         rows.append(g.with_columns(arm=pl.lit(name)))
     d = pl.concat(rows)
     chart = (
-        alt.Chart(d)  # ty: ignore[unresolved-attribute]
+        alt.Chart(d)  # ty: ignore[missing-attribute]
         .mark_bar(aria=False)
         .encode(
             x=alt.X(
@@ -190,7 +190,7 @@ def fig_bound(res: pl.DataFrame) -> None:
         )
     )
     target = (
-        alt.Chart(pl.DataFrame({"y": [0.10]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [0.10]}))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[5, 3], strokeWidth=1.2, color=theme.BLACK_2)
         .encode(y="y:Q")
     )
@@ -223,7 +223,7 @@ def fig_placebos(rec: pl.DataFrame) -> None:
         domain=[METHODS[m][0] for m in ("L0", "FA")], range=[METHODS[m][1] for m in ("L0", "FA")]
     )
     chart = (
-        alt.Chart(d)  # ty: ignore[unresolved-attribute]
+        alt.Chart(d)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=50, opacity=0.7, aria=False)
         .encode(
             y=alt.Y("case:N", sort=list(names.values()), title=None),
@@ -252,7 +252,7 @@ def fig_placebos(rec: pl.DataFrame) -> None:
         )
     )
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[5, 3], strokeWidth=1.2, color=theme.BLACK_2)
         .encode(x="x:Q")
     )
@@ -360,13 +360,13 @@ def fig_real(table: pl.DataFrame) -> None:
         )
         panels.append(
             (
-                base.mark_rule(aria=False).encode(  # ty: ignore[unresolved-attribute]
+                base.mark_rule(aria=False).encode(  # ty: ignore[missing-attribute]
                     y=alt.Y(
                         "p10:Q", title="Capacity (MW of AC, raw)", scale=alt.Scale(domain=[-6, 12])
                     ),
                     y2="p90:Q",
                 )
-                + base.mark_point(filled=True, size=50, aria=False).encode(y="p50:Q")  # ty: ignore[unresolved-attribute]
+                + base.mark_point(filled=True, size=50, aria=False).encode(y="p50:Q")  # ty: ignore[missing-attribute]
             ).properties(
                 width=W,
                 height=230,
@@ -407,7 +407,7 @@ def fig_cross(res: pl.DataFrame) -> None:
             )
     d = pl.concat(parts).group_by("site", "month", "hour").agg(cross=pl.col("cross").mean())
     chart = (
-        alt.Chart(d)  # ty: ignore[unresolved-attribute]
+        alt.Chart(d)  # ty: ignore[missing-attribute]
         .mark_rect(aria=False)
         .encode(
             x=alt.X("month:O", title="Month of the probe date (all 2025)"),

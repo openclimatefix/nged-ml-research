@@ -28,17 +28,17 @@ systemd-run --user --scope -p MemoryMax=8G -p OOMPolicy=continue \
 
 from typing import Final
 
-import e00428_data as data  # ty: ignore[unresolved-import]
-import e00446_models as models446  # ty: ignore[unresolved-import]
-import e00510_common as c  # ty: ignore[unresolved-import]
-import e00511_common as k  # ty: ignore[unresolved-import]
-import e00511_fit as f511  # ty: ignore[unresolved-import]
-import e00521_refs as refs  # ty: ignore[unresolved-import]
-import e00521_stats as st  # ty: ignore[unresolved-import]
-import e00523_panel as panel  # ty: ignore[unresolved-import]
+import e00428_data as data  # ty: ignore[import-not-found]
+import e00446_models as models446  # ty: ignore[import-not-found]
+import e00510_common as c  # ty: ignore[import-not-found]
+import e00511_common as k  # ty: ignore[import-not-found]
+import e00511_fit as f511  # ty: ignore[import-not-found]
+import e00521_refs as refs  # ty: ignore[import-not-found]
+import e00521_stats as st  # ty: ignore[import-not-found]
+import e00523_panel as panel  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 MONTH: Final[str] = "2026-01"
 SEED: Final[int] = 0

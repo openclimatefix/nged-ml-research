@@ -56,7 +56,7 @@ def figure_overlap() -> alt.Chart:
     )
     y = alt.Y("row:N", sort=[r[0] for r in rows], title=None)
     base = alt.Chart(frame)
-    bars = base.mark_bar(aria=False).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_bar(aria=False).encode(  # ty: ignore[missing-attribute]
         y=y,
         x=alt.X(
             "share:Q",
@@ -65,8 +65,8 @@ def figure_overlap() -> alt.Chart:
         ),
         color=alt.Color("kind:N", scale=colours, legend=None),
     )
-    interval = base.mark_rule(color=ocf.BLACK_1).encode(y=y, x="lo:Q", x2="hi:Q")  # ty: ignore[unresolved-attribute]
-    labels = base.mark_text(align="left", dx=6, color=ocf.BLACK_1, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    interval = base.mark_rule(color=ocf.BLACK_1).encode(y=y, x="lo:Q", x2="hi:Q")  # ty: ignore[missing-attribute]
+    labels = base.mark_text(align="left", dx=6, color=ocf.BLACK_1, aria=False).encode(  # ty: ignore[missing-attribute]
         y=y, x="share:Q", text=alt.Text("share:Q", format=".2f")
     )
     return (bars + interval + labels).properties(
@@ -88,7 +88,7 @@ def figure_depth() -> alt.Chart:
     """Histogram of drop depths in engine units, with the whole numbers marked."""
     table = pl.read_parquet(DATA_DIR / "drops_overlap.parquet").filter(pl.col("in_scope"))
     hist = (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_bar(color=ocf.DATA_BLUE, aria=False)
         .encode(
             x=alt.X(
@@ -101,7 +101,7 @@ def figure_depth() -> alt.Chart:
         )
     )
     rules = (
-        alt.Chart(pl.DataFrame({"unit": [1.0, 2.0, 3.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"unit": [1.0, 2.0, 3.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=ocf.BRAND_ORANGE, strokeDash=[4, 3], aria=False)
         .encode(x="unit:Q")
     )
@@ -145,7 +145,7 @@ def figure_fade() -> alt.VConcatChart:
     )
     names = ["Half-hours flagged as engine running", "Half-hours in the left tail"]
     top = (
-        alt.Chart(long)  # ty: ignore[unresolved-attribute]
+        alt.Chart(long)  # ty: ignore[missing-attribute]
         .mark_bar(aria=False)
         .encode(
             x=alt.X("era:N", title=None, sort=eras, axis=alt.Axis(labelAngle=0)),
@@ -165,7 +165,7 @@ def figure_fade() -> alt.VConcatChart:
         .properties(width=WIDTH - 60, height=170)
     )
     drops = (
-        alt.Chart(pooled)  # ty: ignore[unresolved-attribute]
+        alt.Chart(pooled)  # ty: ignore[missing-attribute]
         .mark_bar(color=ocf.GREY_3, opacity=0.8, aria=False, size=40)
         .encode(
             x=alt.X("era:N", title=None, sort=eras, axis=alt.Axis(labelAngle=0)),

@@ -16,9 +16,9 @@ Usage: python e00564_nodes.py ARM [ARM ...]
 import sys
 from datetime import timedelta
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00087_regimes as regimes  # ty: ignore[unresolved-import]
-import e00510_common as c  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00087_regimes as regimes  # ty: ignore[import-not-found]
+import e00510_common as c  # ty: ignore[import-not-found]
 import e00564_pool as pool
 import numpy as np
 import polars as pl

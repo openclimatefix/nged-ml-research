@@ -87,12 +87,12 @@ def _forest(*, data: dict, names: dict[str, str], axis_values: list[float], titl
         ),
     )
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=GREY, strokeDash=[4, 3])
         .encode(x="x:Q")
     )
-    rule = base.mark_rule(strokeWidth=2).encode(x="low:Q", x2="high:Q")  # ty: ignore[unresolved-attribute]
-    dot = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+    rule = base.mark_rule(strokeWidth=2).encode(x="low:Q", x2="high:Q")  # ty: ignore[missing-attribute]
+    dot = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "estimate:Q",
             title=(
@@ -166,7 +166,7 @@ def figure_breakouts(*, data: dict) -> alt.TopLevelMixin:
         )
     domain = list(LABELS.values())
     return (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             y=alt.Y("arm:N", sort=domain, title=None, axis=alt.Axis(labelLimit=260)),
@@ -204,7 +204,7 @@ def figure_seasons(*, data: dict) -> alt.TopLevelMixin:
         )
     domain = [LABELS[k] for k in ("3m_k0", "3m_ps300_3000", "full_k0")]
     return (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             y=alt.Y("arm:N", sort=domain, title=None, axis=alt.Axis(labelLimit=260)),

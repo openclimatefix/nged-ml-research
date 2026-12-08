@@ -97,7 +97,7 @@ def detection_curve() -> None:
             "detector:N", scale=alt.Scale(range=[ocf.DATA_BLUE, ocf.BRAND_ORANGE]), title=None
         ),
     )
-    chart = (line.mark_line(point=True) + alt.Chart(pl.DataFrame({"x": [1.0]})).mark_rule(strokeDash=[4, 4], color="#888").encode(x="x:Q")).properties(  # ty: ignore[unresolved-attribute]
+    chart = (line.mark_line(point=True) + alt.Chart(pl.DataFrame({"x": [1.0]})).mark_rule(strokeDash=[4, 4], color="#888").encode(x="x:Q")).properties(  # ty: ignore[missing-attribute]
         width=WIDTH, height=300,
         title=_title(title="Neither detector reaches 80% recall of 10% steps within one false change per Primary-year",
                      subtitle=f"Each point is one threshold; chosen thresholds {chosen}. All 28 onsets, 14 Primaries, 60-day window."),
@@ -145,9 +145,9 @@ def headline() -> None:
         ),
     )
     chart = (
-        base.mark_errorbar(thickness=2).encode(x=alt.X("lo:Q", title="B minus arm, quantile score (positive: the regime arm is better)"), x2="hi:Q")  # ty: ignore[unresolved-attribute]
-        + base.mark_point(filled=True, size=70).encode(x="diff:Q")  # ty: ignore[unresolved-attribute]
-        + alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#888").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        base.mark_errorbar(thickness=2).encode(x=alt.X("lo:Q", title="B minus arm, quantile score (positive: the regime arm is better)"), x2="hi:Q")  # ty: ignore[missing-attribute]
+        + base.mark_point(filled=True, size=70).encode(x="diff:Q")  # ty: ignore[missing-attribute]
+        + alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#888").encode(x="x:Q")  # ty: ignore[missing-attribute]
     ).properties(width=WIDTH // 2 - 60, height=170).facet(row=alt.Row("size:N", title=None), column=alt.Column("rows:N", title=None)).properties(
         title=_title(title="Regime arms do not beat the recent window in the first 90 days after an injected step",
                      subtitle="Worlds of 14 Primaries x 8 even-month onsets; 98.75% intervals resample the 8 onset months. Positive means the regime arm scores better than arm B.")
@@ -174,7 +174,7 @@ def d8_groups() -> None:
     chart = (
         alt.Chart(pl.DataFrame(rows))
         .mark_line(point=True, strokeWidth=2)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("group:N", sort=[labels[g] for g in order], title="Days since D8's break (2023-08-15)"),
             y=alt.Y("score:Q", title="Quantile score (points of capacity)"),
             color=alt.Color("arm:N", title=None, scale=alt.Scale(domain=[NAMES[a] for a in ("A", "B", "C2t", "C2o")], range=[ocf.DATA_BLUE, ocf.BRAND_ORANGE, ocf.DATA_PURPLE, ocf.DATA_GREEN])),

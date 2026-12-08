@@ -75,11 +75,11 @@ def headline() -> alt.TopLevelMixin:
         ),
         yOffset=alt.YOffset("row_set_label:N", sort=list(ROW_SET_LABELS.values())),
     )
-    rule = alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas()).mark_rule(color=GREY).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    rule = alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas()).mark_rule(color=GREY).encode(x="x:Q")  # ty: ignore[missing-attribute]
     return (
         (
             rule
-            + base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+            + base.mark_rule().encode(  # ty: ignore[missing-attribute]
                 x=alt.X(
                     "diff_lo:Q",
                     title="Quantile score minus the default's (points of capacity)",
@@ -87,7 +87,7 @@ def headline() -> alt.TopLevelMixin:
                 ),
                 x2="diff_hi:Q",
             )
-            + base.mark_point(filled=True, size=40).encode(x="diff:Q")  # ty: ignore[unresolved-attribute]
+            + base.mark_point(filled=True, size=40).encode(x="diff:Q")  # ty: ignore[missing-attribute]
         )
         .properties(
             width=WIDTH,
@@ -118,7 +118,7 @@ def dropped_share() -> alt.TopLevelMixin:
         )
         axis = alt.Axis(values=values) if values else alt.Axis()
         panels.append(
-            alt.Chart(table.to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(table.to_pandas())  # ty: ignore[missing-attribute]
             .mark_bar(color=ocf.DATA_BLUE)
             .encode(
                 x=alt.X(f"{name}:O" if name != "hour" else f"{name}:Q", title=title, axis=axis),
@@ -128,7 +128,7 @@ def dropped_share() -> alt.TopLevelMixin:
         )
     month = pl.read_parquet(WORK_DIR / "dropped_share_month.parquet")
     panels.append(
-        alt.Chart(month.to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(month.to_pandas())  # ty: ignore[missing-attribute]
         .mark_bar(color=ocf.DATA_BLUE)
         .encode(
             x=alt.X("month:O", title="Month of the scored year"),
@@ -169,7 +169,7 @@ def placebo() -> alt.TopLevelMixin:
     return alt.vconcat(
         *[
             alt.layer(
-                alt.Chart(draws[draws["placebo"] == label])  # ty: ignore[unresolved-attribute]
+                alt.Chart(draws[draws["placebo"] == label])  # ty: ignore[missing-attribute]
                 .mark_bar(color=GREY)
                 .encode(
                     x=alt.X(
@@ -180,7 +180,7 @@ def placebo() -> alt.TopLevelMixin:
                     ),
                     y=alt.Y("count():Q", title="Random drops"),
                 ),
-                marks.encode(x=alt.X("effect:Q", scale=alt.Scale(domain=[0, 0.6]))),  # ty: ignore[unresolved-attribute]
+                marks.encode(x=alt.X("effect:Q", scale=alt.Scale(domain=[0, 0.6]))),  # ty: ignore[missing-attribute]
             ).properties(width=WIDTH, height=110, title=label)
             for label in sorted(draws["placebo"].unique())
         ]

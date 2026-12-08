@@ -62,7 +62,7 @@ def main() -> None:
     lines = (
         alt.Chart(data)
         .mark_line(point=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("matched:Q", title="Real load shifts found (of 35)"),
             y=alt.Y("apm:Q", title="Alarms per found shift", scale=alt.Scale(domain=[0, 12])),
             color=colour,
@@ -71,7 +71,7 @@ def main() -> None:
     points = (
         alt.Chart(pl.DataFrame(CARRIED))
         .mark_point(size=120, filled=True, shape="diamond")
-        .encode(x="matched:Q", y="apm:Q", color=colour)  # ty: ignore[unresolved-attribute]
+        .encode(x="matched:Q", y="apm:Q", color=colour)  # ty: ignore[missing-attribute]
     )
     chart = (lines + points).properties(width=420, height=260)
     OUT.mkdir(parents=True, exist_ok=True)

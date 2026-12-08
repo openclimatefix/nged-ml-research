@@ -18,10 +18,10 @@ import math
 from pathlib import Path
 from typing import Final
 
-import e00428_fit as fit  # ty: ignore[unresolved-import]
-import e00428_predict as pr  # ty: ignore[unresolved-import]
-import e00428_score as score  # ty: ignore[unresolved-import]
-import e00452_run as run  # ty: ignore[unresolved-import]
+import e00428_fit as fit  # ty: ignore[import-not-found]
+import e00428_predict as pr  # ty: ignore[import-not-found]
+import e00428_score as score  # ty: ignore[import-not-found]
+import e00452_run as run  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

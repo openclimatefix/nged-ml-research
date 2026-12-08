@@ -17,9 +17,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
-import e00514_data as d514  # ty: ignore[unresolved-import]
-import e00514_detect as det  # ty: ignore[unresolved-import]
-import e00514_inject as inj  # ty: ignore[unresolved-import]
+import e00514_data as d514  # ty: ignore[import-not-found]
+import e00514_detect as det  # ty: ignore[import-not-found]
+import e00514_inject as inj  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 
@@ -281,8 +281,8 @@ class Model:
         """Return the base model's candidate probability."""
         if len(x) == 0:
             return np.zeros(0)
-        z = self.scaler.transform(x) if self.scaler is not None else x  # ty: ignore[unresolved-attribute]
-        return self.base.predict_proba(z)[:, 1]  # ty: ignore[unresolved-attribute]
+        z = self.scaler.transform(x) if self.scaler is not None else x  # ty: ignore[missing-attribute]
+        return self.base.predict_proba(z)[:, 1]  # ty: ignore[missing-attribute]
 
     def row_p(self, *, record: dict, shift: float | None = None) -> np.ndarray:
         """Return the calibrated row probability over the record's evaluated rows."""

@@ -14,7 +14,7 @@ from typing import Final
 _argv = sys.argv
 sys.argv = [_argv[0], "events"]
 import altair as alt
-import e00510_common as c  # ty: ignore[unresolved-import]
+import e00510_common as c  # ty: ignore[import-not-found]
 import e00566_fit as fit
 import numpy as np
 import polars as pl
@@ -91,11 +91,11 @@ def main() -> None:
         print(label, flush=True)
     d = pl.concat(rows).to_pandas()
     base = alt.Chart(d).encode(x=alt.X("days:Q", title="Days since the forecast origin"))
-    lines = base.mark_line(strokeWidth=1.8).encode(  # ty: ignore[unresolved-attribute]
+    lines = base.mark_line(strokeWidth=1.8).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("value:Q", title="Load (points of capacity)", scale=alt.Scale(zero=False)),
         color=alt.Color("fit:N", scale=alt.Scale(domain=["metered", "corrected"], range=[theme.BRAND_ORANGE, theme.DATA_BLUE]), title="Fit trained on"),
     )  # fmt: skip
-    actual = base.mark_line(color="black", strokeWidth=1).encode(y="actual:Q")  # ty: ignore[unresolved-attribute]
+    actual = base.mark_line(color="black", strokeWidth=1).encode(y="actual:Q")  # ty: ignore[missing-attribute]
     chart = (
         alt.layer(lines, actual)
         .properties(width=300, height=110)

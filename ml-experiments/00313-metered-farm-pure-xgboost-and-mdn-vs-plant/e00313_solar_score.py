@@ -11,8 +11,8 @@ per-row losses. Intervals resample the 12 months of the run with farm-equal weig
 
 from typing import Final
 
-import e00310_common as c310  # ty: ignore[unresolved-import]
-import e00310_score as s310  # ty: ignore[unresolved-import]
+import e00310_common as c310  # ty: ignore[import-not-found]
+import e00310_score as s310  # ty: ignore[import-not-found]
 import e00313_common as common
 import numpy as np
 import polars as pl

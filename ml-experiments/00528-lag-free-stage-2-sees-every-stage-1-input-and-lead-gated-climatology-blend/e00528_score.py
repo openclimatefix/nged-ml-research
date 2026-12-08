@@ -11,12 +11,12 @@ folder. Writes only under `addon_rest/work`.
 import argparse
 import math
 
-import e00510_score as s510  # ty: ignore[unresolved-import]
-import e00521_stats as s521  # ty: ignore[unresolved-import]
-import e00524_bands as b  # ty: ignore[unresolved-import]
+import e00510_score as s510  # ty: ignore[import-not-found]
+import e00521_stats as s521  # ty: ignore[import-not-found]
+import e00524_bands as b  # ty: ignore[import-not-found]
 
 b.BANDS = s521.BANDS
-import e00524_stage1 as s1  # ty: ignore[unresolved-import]
+import e00524_stage1 as s1  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

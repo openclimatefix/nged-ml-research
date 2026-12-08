@@ -12,7 +12,7 @@ import json
 import sys
 from typing import Final
 
-import e00674_features as feat  # ty: ignore[unresolved-import]
+import e00674_features as feat  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

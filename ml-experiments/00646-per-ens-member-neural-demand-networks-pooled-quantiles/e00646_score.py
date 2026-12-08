@@ -20,10 +20,10 @@ import sys
 from pathlib import Path
 from typing import Any, Final
 
-import e00583_common as c  # ty: ignore[unresolved-import]
-import e00620_score as s  # ty: ignore[unresolved-import]
-import e00637_detector as d  # ty: ignore[unresolved-import]
-import e00645_score as s645  # ty: ignore[unresolved-import]
+import e00583_common as c  # ty: ignore[import-not-found]
+import e00620_score as s  # ty: ignore[import-not-found]
+import e00637_detector as d  # ty: ignore[import-not-found]
+import e00645_score as s645  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

@@ -53,17 +53,17 @@ def figure_calendar() -> None:
         for a in ARMS
     ]
     zero = (
-        alt.Chart(pl.DataFrame({"y": [0.0]}).to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [0.0]}).to_pandas())  # ty: ignore[missing-attribute]
         .mark_rule(color=theme.BLACK_2)
         .encode(x="y:Q")
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     panels = []
     for key, label in SETS.items():
         part = pl.DataFrame(rows).filter(pl.col("set") == key).to_pandas()
         dots = (
             alt.Chart(part)
             .mark_point(filled=True, size=80)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 y=alt.Y("slice:N", sort=[SHORT[s] for s in SLICES], title=None),
                 x=alt.X("diff:Q", title="CRPS minus L-1d's (points of capacity)"),
                 color=alt.Color(
@@ -113,10 +113,10 @@ def figure_removal() -> None:
     )
     t = t.with_columns(label=pl.col("scn").replace(names))
     zero = (
-        alt.Chart(pl.DataFrame({"y": [0.0]}).to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [0.0]}).to_pandas())  # ty: ignore[missing-attribute]
         .mark_rule(color=theme.BLACK_2)
         .encode(x="y:Q")
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     order = [
         names[s] for s in ("base", "age1", "age2", "age3", "rand25", "noday", "noweek", "none")
     ]
@@ -124,19 +124,19 @@ def figure_removal() -> None:
     panels = []
     for key, label in SETS.items():
         part = t.filter(pl.col("set") == key).to_pandas()
-        base = alt.Chart(part).encode(y=alt.Y("label:N", sort=order, title=None), yOffset="arm:N")  # ty: ignore[unresolved-attribute]
+        base = alt.Chart(part).encode(y=alt.Y("label:N", sort=order, title=None), yOffset="arm:N")  # ty: ignore[missing-attribute]
         colour = alt.Color(
             "arm:N",
             title=None,
             legend=alt.Legend(orient="top"),
             scale=alt.Scale(domain=list(cols), range=list(cols.values())),
         )
-        bar = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[unresolved-attribute]
+        bar = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[missing-attribute]
             x=alt.X("low_month:Q", title="CRPS minus L-1d's (points of capacity)"),
             x2="high_month:Q",
             color=colour,
         )
-        dot = base.mark_point(filled=True, size=70).encode(x="difference:Q", color=colour)  # ty: ignore[unresolved-attribute]
+        dot = base.mark_point(filled=True, size=70).encode(x="difference:Q", color=colour)  # ty: ignore[missing-attribute]
         panels.append(
             alt.layer(zero, bar, dot).properties(
                 width=WIDTH, height=230, title=alt.TitleParams(label, anchor="start")

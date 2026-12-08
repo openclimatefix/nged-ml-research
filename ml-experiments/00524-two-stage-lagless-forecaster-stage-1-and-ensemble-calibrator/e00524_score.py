@@ -9,7 +9,7 @@ Commands: `build`, `rows`, `baseline`, `stats`, `tails`.
 
 import argparse
 
-import e00510_score as s510  # ty: ignore[unresolved-import]
+import e00510_score as s510  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 WORK_DIR = (

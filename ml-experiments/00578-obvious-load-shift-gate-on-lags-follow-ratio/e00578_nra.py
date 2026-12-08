@@ -22,8 +22,8 @@ import datetime as dt
 from pathlib import Path
 
 import altair as alt
-import e00578_common as k  # ty: ignore[unresolved-import]
-import e00578_follow2 as f2  # ty: ignore[unresolved-import]
+import e00578_common as k  # ty: ignore[import-not-found]
+import e00578_follow2 as f2  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from plotting import ocf_theme as theme
@@ -56,7 +56,7 @@ def table() -> pl.DataFrame:
         fr = f2.load(root=f2._Root(), tag=tag, months=ms).rename({"q50": n})
         j = fr if j is None else j.join(fr, on=f2.KEYS)
     e = f2.load(root=k.d6.W, tag="D5", months=k.MONTHS).rename({"q50": "e"})
-    j = j.join(e, on=f2.KEYS, how="left").with_columns(  # ty: ignore[unresolved-attribute]
+    j = j.join(e, on=f2.KEYS, how="left").with_columns(  # ty: ignore[missing-attribute, missing-union-attribute]
         lead=(pl.col("valid_time") - pl.col("power_fcst_init_time")).dt.total_hours(),
         prim=pl.col("time_series_id").replace_strict(prim_of),
         idx=((pl.col("valid_time").dt.epoch("us") - k.prep.GRID_START_US) // k.prep.STEP_US).cast(
@@ -190,17 +190,17 @@ def summary(*, d: pl.DataFrame) -> None:
     ):
         sub = s.filter(pl.col("axis") == axis)
         base = alt.Chart(sub)
-        band = base.mark_area(opacity=0.25, color=theme.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+        band = base.mark_area(opacity=0.25, color=theme.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
             x=alt.X("day:Q", title=title), y="lo:Q", y2="hi:Q"
-        )  # ty: ignore[unresolved-attribute]
-        line = base.mark_line(point=True, color=theme.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
+        line = base.mark_line(point=True, color=theme.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
             x="day:Q", y=alt.Y("mean:Q", title="Follow ratio")
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         rule = (
-            alt.Chart(pl.DataFrame({"y": [0.15]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"y": [0.15]}))  # ty: ignore[missing-attribute]
             .mark_rule(color="grey", strokeDash=[4, 3])
             .encode(y="y:Q")
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         panels.append(alt.layer(band, line, rule).properties(width=300, height=200))
     alt.hconcat(*panels).properties(
         title="Follow ratio of v3+D5 (observed minus corrected lags), mean over events with a 95% interval from resampling events (3 or more events per day)"
@@ -241,17 +241,17 @@ def day_ahead(*, j: pl.DataFrame, event_id: int) -> None:
         .filter(pl.col("share").is_not_null() & pl.col("share").is_finite())
     )
     band = (
-        alt.Chart(pl.DataFrame({"a": [t0], "b": [t1]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"a": [t0], "b": [t1]}))  # ty: ignore[missing-attribute]
         .mark_rect(opacity=0.12, color="grey")
         .encode(x="a:T", x2="b:T")
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     snap = (
-        alt.Chart(pl.DataFrame({"x": [t1]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [t1]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="red", strokeDash=[2, 2])
         .encode(x="x:T")
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     line = (
-        alt.Chart(long)  # ty: ignore[unresolved-attribute]
+        alt.Chart(long)  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=1.1)
         .encode(
             x=alt.X("valid_time:T", title="Date (UTC)"),

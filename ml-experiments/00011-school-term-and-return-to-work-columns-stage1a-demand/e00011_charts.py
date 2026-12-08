@@ -86,7 +86,7 @@ def figure_1(*, table: pl.DataFrame) -> alt.TopLevelMixin:
             legend=alt.Legend(title=None, orient="top", columns=2, labelLimit=300),
         ),
     )
-    rules = base.mark_rule(strokeWidth=1.5).encode(  # ty: ignore[unresolved-attribute]
+    rules = base.mark_rule(strokeWidth=1.5).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "lower:Q",
             title=(
@@ -95,11 +95,11 @@ def figure_1(*, table: pl.DataFrame) -> alt.TopLevelMixin:
         ),
         x2="upper:Q",
     )
-    dots = base.mark_circle(size=60).encode(x="change:Q")  # ty: ignore[unresolved-attribute]
+    dots = base.mark_circle(size=60).encode(x="change:Q")  # ty: ignore[missing-attribute]
     zero = (
         alt.Chart(pl.DataFrame({"x": [0.0], "t": ["Same as base arm"]}))
         .mark_rule(color="#222222")
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     return alt.layer(rules, dots, zero).properties(
         width=CONTENT_WIDTH_PX - 200,
@@ -137,7 +137,7 @@ def figure_2(*, table: pl.DataFrame) -> alt.TopLevelMixin:
     dots = (
         alt.Chart(data)
         .mark_circle(size=90)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y(
                 "window:N",
                 sort=[WINDOW_LABELS[w] for w in WINDOWS],
@@ -156,7 +156,7 @@ def figure_2(*, table: pl.DataFrame) -> alt.TopLevelMixin:
         )
     )
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#222222").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#222222").encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     return alt.layer(zero, dots).properties(
         width=CONTENT_WIDTH_PX - 200,
@@ -210,7 +210,7 @@ def figure_3(*, daily: pl.DataFrame) -> alt.TopLevelMixin:
     return (
         alt.Chart(long)
         .mark_line(strokeWidth=1.8)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "christmas:Q",
                 title="Days from 25 December (0 is Christmas Day, 7 is the first week of January)",

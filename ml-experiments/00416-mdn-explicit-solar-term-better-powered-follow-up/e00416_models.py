@@ -16,12 +16,12 @@ from dataclasses import replace
 from datetime import datetime
 from typing import Any, Final
 
-import e00405_fit as f5  # ty: ignore[unresolved-import]
-import e00405_models as m5  # ty: ignore[unresolved-import]
-import e00405_prep as p5  # ty: ignore[unresolved-import]
+import e00405_fit as f5  # ty: ignore[import-not-found]
+import e00405_models as m5  # ty: ignore[import-not-found]
+import e00405_prep as p5  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 LOG_SD: Final[float] = 0.7
 """Standard deviation of the prior on the natural logarithm of the capacity."""

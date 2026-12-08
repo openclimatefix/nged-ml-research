@@ -17,10 +17,10 @@ row is `label_col + 2` wide.
 from dataclasses import dataclass
 from typing import Final
 
-import e00560_model as m560  # ty: ignore[unresolved-import]
-import e00591_model as aux  # ty: ignore[unresolved-import]
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import e00560_model as m560  # ty: ignore[import-not-found]
+import e00591_model as aux  # ty: ignore[import-not-found]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
 LAG_KEY: Final[str] = "lag.0.0.weight"
 AGE_OFFSET: Final[int] = 2

@@ -14,7 +14,7 @@ uv run --no-sync python ml-experiments/00436-*/e00436_report.py scores_tier0
 import sys
 from typing import Final
 
-import e00436_build as build  # ty: ignore[unresolved-import]
+import e00436_build as build  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

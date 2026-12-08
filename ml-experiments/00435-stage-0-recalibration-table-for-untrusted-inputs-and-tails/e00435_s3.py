@@ -12,7 +12,7 @@ uv run --no-sync python ml-experiments/00435-*/e00435_s3.py
 ```
 """
 
-import e00435_table_p as tp  # ty: ignore[unresolved-import]
+import e00435_table_p as tp  # ty: ignore[import-not-found]
 import polars as pl
 
 ARMS = ("R-inj", "E3", "E3-surp")

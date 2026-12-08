@@ -59,7 +59,7 @@ def figure_history(*, drops: pl.DataFrame) -> alt.TopLevelMixin:
     return (
         alt.Chart(data)
         .mark_bar(color=ocf.DATA_BLUE, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "band:N",
                 sort=labels,
@@ -92,7 +92,7 @@ def figure_recurrence(*, drops: pl.DataFrame) -> alt.TopLevelMixin:
     bars = (
         alt.Chart(weekday)
         .mark_bar(color=ocf.DATA_BLUE)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "day:N",
                 sort=WEEKDAYS,
@@ -107,7 +107,7 @@ def figure_recurrence(*, drops: pl.DataFrame) -> alt.TopLevelMixin:
     hour_bars = (
         alt.Chart(hours)
         .mark_bar(color=ocf.DATA_BLUE)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "block:Q",
                 bin=alt.Bin(step=3, extent=[0, 24]),
@@ -126,7 +126,7 @@ def figure_recurrence(*, drops: pl.DataFrame) -> alt.TopLevelMixin:
     gap_bars = (
         alt.Chart(gaps)
         .mark_bar(color=ocf.DATA_BLUE)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "gap:Q",
                 bin=alt.Bin(step=5, extent=[0, 65]),
@@ -182,7 +182,7 @@ def figure_neighbours(*, drops: pl.DataFrame, placebo: dict[float, float]) -> al
         legend=alt.Legend(title=None, orient="top"),
     )
     base = alt.Chart(data)
-    bars = base.mark_bar().encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_bar().encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "fraction:N",
             title="Step-up of the best neighbour, as a share of the drop's depth",
@@ -195,7 +195,7 @@ def figure_neighbours(*, drops: pl.DataFrame, placebo: dict[float, float]) -> al
     errors = (
         base.transform_filter(alt.datum.group == "At a drop's start")
         .mark_rule(color="black")
-        .encode(x="fraction:N", xOffset="group:N", y="low:Q", y2="high:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="fraction:N", xOffset="group:N", y="low:Q", y2="high:Q")  # ty: ignore[missing-attribute]
     )
     return (bars + errors).properties(
         width=WIDTH,

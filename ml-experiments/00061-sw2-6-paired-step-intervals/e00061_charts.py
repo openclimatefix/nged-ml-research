@@ -80,17 +80,17 @@ def figure_difference(*, data: pl.DataFrame) -> alt.TopLevelMixin:
         legend=alt.Legend(orient="top", columns=1),
     )
     grey = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#888888")
-    bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         x=alt.X("low:Q", title="Gain in MW-weighted recall over D0M (larger is better)"),
         x2="high:Q",
         y=y,
         yOffset="arm:N",
         color=color,
     )
-    dots = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
         x="point:Q", y=y, yOffset="arm:N", color=color
     )
-    return (grey.encode(x="x:Q") + bars + dots).properties(  # ty: ignore[unresolved-attribute]
+    return (grey.encode(x="x:Q") + bars + dots).properties(  # ty: ignore[missing-attribute]
         width=WIDTH,
         height=330,
         title=_title(
@@ -127,7 +127,7 @@ def figure_absolute(*, data: pl.DataFrame) -> alt.TopLevelMixin:
         ),
         yOffset="arm:N",
     )
-    text = base.mark_text(align="left", dx=4, fontSize=9).encode(  # ty: ignore[unresolved-attribute]
+    text = base.mark_text(align="left", dx=4, fontSize=9).encode(  # ty: ignore[missing-attribute]
         text=alt.Text("recall:Q", format=".2f")
     )
     return (base.mark_bar() + text).properties(
@@ -167,7 +167,7 @@ def figure_outcomes(*, data: pl.DataFrame) -> alt.TopLevelMixin:
     return (
         alt.Chart(pl.DataFrame(rows))
         .mark_bar()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("arm:N", sort=[LABELS[a] for a in NAMES], title=None),
             x=alt.X("count:Q", title="Transfers (constant-MW shape S2)"),
             color=alt.Color(

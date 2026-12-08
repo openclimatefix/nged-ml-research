@@ -57,7 +57,7 @@ def figure_step0() -> alt.TopLevelMixin:
         y=alt.Y("site:N", sort=order, title=None)
     )
     share = (
-        base.mark_bar(color=ocf.BRAND_ORANGE)  # ty: ignore[unresolved-attribute]
+        base.mark_bar(color=ocf.BRAND_ORANGE)  # ty: ignore[missing-attribute]
         .encode(
             x=alt.X(
                 "share_reverse:Q",
@@ -68,7 +68,7 @@ def figure_step0() -> alt.TopLevelMixin:
         .properties(width=WIDTH - 120, height=150)
     )
     size = (
-        base.mark_bar(color=ocf.DATA_BLUE)  # ty: ignore[unresolved-attribute]
+        base.mark_bar(color=ocf.DATA_BLUE)  # ty: ignore[missing-attribute]
         .encode(
             x=alt.X("largest_reverse_mw:Q", title="Largest predicted reverse flow (MW)"),
         )
@@ -116,12 +116,12 @@ def figure_headline() -> alt.TopLevelMixin:
         ),
     )
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=GREY, strokeDash=[4, 3])
         .encode(x="x:Q")
     )
-    rule = base.mark_rule(strokeWidth=2).encode(x="low:Q", x2="high:Q")  # ty: ignore[unresolved-attribute]
-    dot = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+    rule = base.mark_rule(strokeWidth=2).encode(x="low:Q", x2="high:Q")  # ty: ignore[missing-attribute]
+    dot = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "estimate:Q",
             title="Difference in quantile score (points of capacity; below zero favours F)",

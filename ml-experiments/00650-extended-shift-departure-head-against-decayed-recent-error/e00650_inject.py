@@ -32,8 +32,8 @@ argv = [
 ]  # fmt: skip
 sys.argv = ["e00591_arm.py", "A1", "inject", "--months", *MINE.months, "--seeds", *map(str, MINE.seeds),
             "--passes", *map(str, MINE.passes)]  # fmt: skip
-import e00581_bank as bank  # ty: ignore[unresolved-import]
-import e00591_arm as arm  # ty: ignore[unresolved-import]
+import e00581_bank as bank  # ty: ignore[import-not-found]
+import e00591_arm as arm  # ty: ignore[import-not-found]
 
 month_of_start = {c650.month_start_idx(month=m): m for m in c650.MONTHS}
 

@@ -31,7 +31,7 @@ import runpy
 import sys
 from pathlib import Path
 
-import e00510_common as c  # ty: ignore[unresolved-import]
+import e00510_common as c  # ty: ignore[import-not-found]
 import numpy as np
 from e00696_common import ARMS, E695_DIR, STATE_FREE_ARMS
 from e00696_state import state_path
@@ -79,7 +79,7 @@ if SPEC.kind != "none":
 sys.argv = [
     "e00591_arm.py", "A1", MINE.command, "--months", *MINE.months, "--seeds", *map(str, MINE.seeds),
 ]  # fmt: skip
-import e00591_arm as arm  # ty: ignore[unresolved-import]
+import e00591_arm as arm  # ty: ignore[import-not-found]
 from e00696_hooks import StateHooks
 
 e = arm.e

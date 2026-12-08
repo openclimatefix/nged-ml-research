@@ -19,9 +19,9 @@ whatever the other inputs are. The mixture's weights and scales do not read `sw`
 
 from typing import Final
 
-import e00554_model as m  # ty: ignore[unresolved-import]
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import e00554_model as m  # ty: ignore[import-not-found]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
 HIDDEN: Final[int] = 16
 CONTEXT_HIDDEN: Final[int] = 32
@@ -43,7 +43,7 @@ class MonotoneModularMdn(m.ModularMdn):
         last = self.sw_context[-1]
         nn.init.zeros_(last.weight)  # ty: ignore[invalid-argument-type]
         with torch.no_grad():
-            last.bias.zero_()  # ty: ignore[call-non-callable]
+            last.bias.zero_()  # ty: ignore[not-callable]
             last.bias[:HIDDEN] = AMPLITUDE_INIT  # ty: ignore[invalid-assignment]
             last.bias[HIDDEN : 2 * HIDDEN] = 0.0  # ty: ignore[invalid-assignment]
             last.bias[2 * HIDDEN :] = torch.linspace(-2.0, 2.0, HIDDEN)  # ty: ignore[invalid-assignment]

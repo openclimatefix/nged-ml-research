@@ -21,10 +21,10 @@ import argparse
 import multiprocessing as mp
 import time
 
-import e00650_common as c650  # ty: ignore[unresolved-import]
-import e00650_fit as f650  # ty: ignore[unresolved-import]
-import e00652_common as c652  # ty: ignore[unresolved-import]
-import e00652_fit as fit652  # ty: ignore[unresolved-import]
+import e00650_common as c650  # ty: ignore[import-not-found]
+import e00650_fit as f650  # ty: ignore[import-not-found]
+import e00652_common as c652  # ty: ignore[import-not-found]
+import e00652_fit as fit652  # ty: ignore[import-not-found]
 import e00663_common as c663
 import e00663_panel as pan
 import numpy as np
@@ -70,12 +70,12 @@ def det_part(*, fold: str, data_month: str, kind: str, variant: str, z: dict, id
 
 
 def fit_one(job: tuple[str, str, int]) -> str:
-    import e00647_fit as f647  # ty: ignore[unresolved-import]
-    import e00647_head as h  # ty: ignore[unresolved-import]
-    import e00647_head as h647  # ty: ignore[unresolved-import]
-    import e00652_head as h652  # ty: ignore[unresolved-import]
-    import torch  # ty: ignore[unresolved-import]
-    from torch import nn  # ty: ignore[unresolved-import]
+    import e00647_fit as f647  # ty: ignore[import-not-found]
+    import e00647_head as h  # ty: ignore[import-not-found]
+    import e00647_head as h647  # ty: ignore[import-not-found]
+    import e00652_head as h652  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[import-not-found]
+    from torch import nn  # ty: ignore[import-not-found]
 
     torch.set_num_threads(1)
     arm_name, month, seed = job
@@ -147,7 +147,7 @@ def fit_one(job: tuple[str, str, int]) -> str:
                     self.det[-1].weight.mul_(0.1)
                     self.det[-1].bias.fill_(-3.0)
 
-        def forward(self, *, x, q, age, lead_h, det=None):  # ty: ignore[invalid-method-override]
+        def forward(self, *, x, q, age, lead_h, det=None):  # ty: ignore[incompatible-method-override]
             o = self.net(x)
             d = h647.DEPTH_SCALE * torch.tanh(o[:, 0])
             sigma = h647.SIGMA_FLOOR + h647.SIGMA_SCALE * nn.functional.softplus(o[:, 1])
@@ -160,7 +160,7 @@ def fit_one(job: tuple[str, str, int]) -> str:
             p = p_haz * (1.0 - qe)
             return h647.mixture_quantiles(q=q, d=d, sigma=sigma, p=p), p, d, sigma, p_haz, qe
 
-    head = Head(n_in=x_tr.shape[1] + 3, n_det=0 if variant is None else dx_tr.shape[1])
+    head = Head(n_in=x_tr.shape[1] + 3, n_det=0 if variant is None else dx_tr.shape[1])  # ty: ignore[missing-union-attribute]
     opt = torch.optim.Adam(head.parameters(), lr=f647.LR, weight_decay=f647.WD)
 
     def loss_of(*, pool, x_org, age_org, dx, ix, w, lab, inf, el, em):

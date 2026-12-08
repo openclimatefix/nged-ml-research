@@ -12,7 +12,7 @@ contrasts need no row-level storage.
 
 from dataclasses import dataclass
 
-import e00430_score as s430  # ty: ignore[unresolved-import]
+import e00430_score as s430  # ty: ignore[import-not-found]
 import e00464_common as common
 import polars as pl
 

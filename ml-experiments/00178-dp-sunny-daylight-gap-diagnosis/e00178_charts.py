@@ -41,7 +41,7 @@ def bars(
         x=alt.X("gap:Q", title="GAM minus BG2 mean absolute error (MW); above zero = GAM worse"),
     )
     layer = base.mark_bar(color=ocf.BRAND_ORANGE)
-    text = base.mark_text(align="left", dx=4, fontSize=10).encode(  # ty: ignore[unresolved-attribute]
+    text = base.mark_text(align="left", dx=4, fontSize=10).encode(  # ty: ignore[missing-attribute]
         x="anchor:Q", text="label:N"
     )
     return (layer + text).properties(width=WIDTH, height=22 * len(rows) + 40, title=title)

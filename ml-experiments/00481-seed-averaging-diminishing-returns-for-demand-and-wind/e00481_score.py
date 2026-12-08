@@ -42,7 +42,7 @@ from typing import Any, Final
 
 import numpy as np
 import polars as pl
-from studies.sources import ML_EXPERIMENTS_DATA_DIR  # ty: ignore[unresolved-import]
+from studies.sources import ML_EXPERIMENTS_DATA_DIR  # ty: ignore[import-not-found]
 
 OWN_DIR: Final[Path] = (
     ML_EXPERIMENTS_DATA_DIR / "00481-seed-averaging-diminishing-returns-for-demand-and-wind"
@@ -453,13 +453,13 @@ def save_family(*, fam: Family, draws: pl.DataFrame, lines: list[str], summary: 
 
 def run_demand() -> None:
     """Score arm A over K = 1, 2, 3, 5, and 10."""
-    import e00087_common as common  # ty: ignore[unresolved-import]
-    import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-    import e00377_score as s377  # ty: ignore[unresolved-import]
-    import e00397_score as s397  # ty: ignore[unresolved-import]
-    import e00407_score as s407  # ty: ignore[unresolved-import]
-    import e00425_fit as fit  # ty: ignore[unresolved-import]
-    import e00425_prep as prep  # ty: ignore[unresolved-import]
+    import e00087_common as common  # ty: ignore[import-not-found]
+    import e00377_adapter as adapter  # ty: ignore[import-not-found]
+    import e00377_score as s377  # ty: ignore[import-not-found]
+    import e00397_score as s397  # ty: ignore[import-not-found]
+    import e00407_score as s407  # ty: ignore[import-not-found]
+    import e00425_fit as fit  # ty: ignore[import-not-found]
+    import e00425_prep as prep  # ty: ignore[import-not-found]
     from studies.eval_protocol import metrics
 
     keys = list(common.KEYS)
@@ -670,7 +670,7 @@ def demand_curtailment(
     s377: Any,
 ) -> list[str]:
     """Return the avoidable curtailment cost (pounds) at the signed-MW six for ten subsets per K."""
-    from e00407_score import SUBSETS  # ty: ignore[unresolved-import]
+    from e00407_score import SUBSETS  # ty: ignore[import-not-found]
 
     signed = list(SUBSETS["signed-MW six"])
     lead = rows0["lead_hours"].to_numpy()
@@ -759,10 +759,10 @@ FARM_LETTERS: Final[dict[str, str]] = {"W1": "A", "W2": "B", "W3": "C"}
 
 def run_wind() -> None:
     """Score `member_plain` over K = 1, 2, 3, 5, and 10 at the kept rows of true days 1 to 10."""
-    import e00303_score as score303  # ty: ignore[unresolved-import]
-    import e00326_score as score326  # ty: ignore[unresolved-import]
-    import e00347_s4_data as data347  # ty: ignore[unresolved-import]
-    import e00429_data as data  # ty: ignore[unresolved-import]
+    import e00303_score as score303  # ty: ignore[import-not-found]
+    import e00326_score as score326  # ty: ignore[import-not-found]
+    import e00347_s4_data as data347  # ty: ignore[import-not-found]
+    import e00429_data as data  # ty: ignore[import-not-found]
 
     cases = data347.scored_frame()
     actual = cases["actual_norm"].to_numpy().astype(np.float64)
@@ -886,12 +886,12 @@ def run_wind() -> None:
 
 def run_s1() -> None:
     """Score S1 over K = 1, 2, 3, and 6, by quantile averaging and by density mixture."""
-    import e00087_common as common  # ty: ignore[unresolved-import]
-    import e00404_models as models  # ty: ignore[unresolved-import]
-    import e00454_build as build  # ty: ignore[unresolved-import]
-    import e00454_score as scoring  # ty: ignore[unresolved-import]
-    import e00481_s1_heads as new_heads  # ty: ignore[unresolved-import]
-    import torch  # ty: ignore[unresolved-import]
+    import e00087_common as common  # ty: ignore[import-not-found]
+    import e00404_models as models  # ty: ignore[import-not-found]
+    import e00454_build as build  # ty: ignore[import-not-found]
+    import e00454_score as scoring  # ty: ignore[import-not-found]
+    import e00481_s1_heads as new_heads  # ty: ignore[import-not-found]
+    import torch  # ty: ignore[import-not-found]
 
     def mix_equal(*, heads: list) -> np.ndarray:
         """Return the sorted 11 quantiles of the equal-weight mixture of heads, solved on the GPU.

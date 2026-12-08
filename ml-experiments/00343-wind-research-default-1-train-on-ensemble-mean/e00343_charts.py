@@ -12,8 +12,8 @@ import json
 from pathlib import Path
 from typing import Final
 
-import e00340_charts as charts340  # isort: skip  # ty: ignore[unresolved-import]
-import e00340_common as common340  # isort: skip  # ty: ignore[unresolved-import]
+import e00340_charts as charts340  # isort: skip  # ty: ignore[import-not-found]
+import e00340_common as common340  # isort: skip  # ty: ignore[import-not-found]
 import e00343_common as common
 import plotting.ocf_theme as ocf
 

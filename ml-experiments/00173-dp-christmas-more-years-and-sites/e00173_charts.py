@@ -93,12 +93,12 @@ def figure_headline(*, m12: dict, all_years: dict) -> alt.TopLevelMixin:
         ),
     )
     rules = (
-        alt.Chart(pl.DataFrame({"x": [1.0, 1.3]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [1.0, 1.3]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=GREY, strokeDash=[4, 3])
         .encode(x="x:Q")
     )
-    line = base.mark_rule(strokeWidth=2).encode(x="low:Q", x2="high:Q")  # ty: ignore[unresolved-attribute]
-    dot = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+    line = base.mark_rule(strokeWidth=2).encode(x="low:Q", x2="high:Q")  # ty: ignore[missing-attribute]
+    dot = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "ratio:Q",
             title="Christmas error / ordinary-weekday error (1 = same; the 1.3 line is the limit)",
@@ -134,14 +134,14 @@ def figure_sites(*, m12: dict) -> alt.TopLevelMixin:
         x=alt.X("season:N", title=None, sort=list(YEAR_LABELS.values())),
         y=alt.Y("site:N", title="Substation", sort=list(common.ALL_SITES)),
     )
-    heat = base.mark_rect().encode(  # ty: ignore[unresolved-attribute]
+    heat = base.mark_rect().encode(  # ty: ignore[missing-attribute]
         color=alt.Color(
             "ratio:Q",
             scale=alt.Scale(domain=[1.0, 1.3, 3.0], range=["#FFFFFF", "#FFC4AD", ocf.BRAND_ORANGE]),
             legend=alt.Legend(title="Ratio", orient="top", direction="horizontal"),
         )
     )
-    label = base.mark_text(fontSize=9).encode(text="text:N")  # ty: ignore[unresolved-attribute]
+    label = base.mark_text(fontSize=9).encode(text="text:N")  # ty: ignore[missing-attribute]
     return (heat + label).properties(
         width=WIDTH - 120,
         height=330,
@@ -171,7 +171,7 @@ def figure_groups(*, m12: dict) -> alt.TopLevelMixin:
     chart = (
         alt.Chart(frame)
         .mark_line(point=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("group:N", title=None, sort=list(GROUP_ORDER)),
             y=alt.Y("ratio:Q", title="Error / ordinary-weekday error"),
             color=alt.Color(
@@ -220,11 +220,11 @@ def figure_bias(*, m12: dict, all_years: dict) -> alt.TopLevelMixin:
         ),
     )
     zero = (
-        alt.Chart(pl.DataFrame({"x": [-5.0, 0.0, 5.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [-5.0, 0.0, 5.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=GREY, strokeDash=[4, 3])
         .encode(x="x:Q")
     )
-    bars = base.mark_bar(size=8, clip=True).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_bar(size=8, clip=True).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "share:Q",
             scale=alt.Scale(domain=[-16, 20]),

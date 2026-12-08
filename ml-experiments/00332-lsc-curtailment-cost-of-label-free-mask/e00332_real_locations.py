@@ -16,10 +16,10 @@ from __future__ import annotations
 import multiprocessing as mp
 from typing import Final
 
-import e00130_gam_panel as g  # ty: ignore[unresolved-import]
+import e00130_gam_panel as g  # ty: ignore[import-not-found]
 import e00309_harness as h
 import e00309_real as real
-import e00327_real as r327  # ty: ignore[unresolved-import]
+import e00327_real as r327  # ty: ignore[import-not-found]
 import numpy as np
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 

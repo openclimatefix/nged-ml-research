@@ -14,11 +14,11 @@ Usage: python e00624_post.py --cutoff 2026-06 --source plain --conditions contro
 import argparse
 import time
 
-import e00397_models as base  # ty: ignore[unresolved-import]
-import e00510_common as c  # ty: ignore[unresolved-import]
-import e00554_model as m  # ty: ignore[unresolved-import]
+import e00397_models as base  # ty: ignore[import-not-found]
+import e00510_common as c  # ty: ignore[import-not-found]
+import e00554_model as m  # ty: ignore[import-not-found]
 import e00624_common as k
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 EPOCHS = 4
 LR = 1e-2

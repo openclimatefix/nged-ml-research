@@ -11,7 +11,7 @@ lead (lagged minus B-mix; positive means B-mix is better) with a day-cluster boo
 from pathlib import Path
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

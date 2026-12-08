@@ -19,11 +19,11 @@ import sys
 from pathlib import Path
 from typing import Final
 
-import e00454_score as score454  # ty: ignore[unresolved-import]
-import e00510_common as c  # ty: ignore[unresolved-import]
-import e00573_steps as s573  # ty: ignore[unresolved-import]
+import e00454_score as score454  # ty: ignore[import-not-found]
+import e00510_common as c  # ty: ignore[import-not-found]
+import e00573_steps as s573  # ty: ignore[import-not-found]
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 W: Final[Path] = (

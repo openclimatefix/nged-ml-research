@@ -55,18 +55,18 @@ def _layers(*, data: pl.DataFrame, y: alt.Y, height: int) -> alt.TopLevelMixin:
         legend=alt.Legend(title=None, orient="top"),
     )
     base = alt.Chart(data).encode(y=y, yOffset=alt.YOffset("scope_label:N"), color=colour)
-    points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "difference:Q",
             title="Difference in quantile score (points of capacity; negative is better)",
         )
     )
-    bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[unresolved-attribute]
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=GREY).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[missing-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=GREY).encode(x="x:Q")  # ty: ignore[missing-attribute]
     threshold = (
         alt.Chart(pl.DataFrame({"x": [-common.THRESHOLD]}))
         .mark_rule(color=GREY, strokeDash=[4, 3])
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     return alt.layer(zero, threshold, bars, points).properties(width=PLOT_WIDTH, height=height)
 

@@ -8,13 +8,13 @@ distribution, that Gaussian rows equal the original functions, and that no quant
 
 import e00684_family as fam
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from scipy import integrate
 
 torch.manual_seed(0)
 base = fam.base
 K = 3
-import e00578_common as k578  # ty: ignore[unresolved-import]
+import e00578_common as k578  # ty: ignore[import-not-found]
 
 sm = k578.sites()
 pos_primaries = fam.positive_primaries()
@@ -67,7 +67,7 @@ ref = fam._orig_quantiles(
 assert torch.allclose(q[1], ref[1], atol=1e-6), (q[1], ref[1])
 print("gaussian row equals the original quantiles")
 # the plumbing: constructing a real `Rows` records the fold's target statistics
-import e00428_data as d428  # ty: ignore[unresolved-import]
+import e00428_data as d428  # ty: ignore[import-not-found]
 
 if fam.FAMILY != "gauss":
     fam.STATE.mean = fam.STATE.std = None

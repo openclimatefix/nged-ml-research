@@ -40,7 +40,7 @@ def fig_bands() -> None:
     panels = []
     for key, label in GROUPS.items():
         panels.append(
-            alt.Chart(a.filter(pl.col("group") == key).to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(a.filter(pl.col("group") == key).to_pandas())  # ty: ignore[missing-attribute]
             .mark_line(point=True)
             .encode(
                 x=alt.X("band:N", sort=list(BANDS), title="Lead band"),
@@ -111,7 +111,7 @@ def fig_rates() -> None:
         "Held-out synthetic events, exact",
         "Held-out synthetic events, 60-100%",
     ]
-    base = alt.Chart(d.to_pandas()).encode(  # ty: ignore[unresolved-attribute]
+    base = alt.Chart(d.to_pandas()).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("slice:N", sort=order, title=None, axis=alt.Axis(labelLimit=260)),
         yOffset=alt.YOffset("rate:N", sort=["3.5%", "7%", "21%"]),
         color=alt.Color(
@@ -120,14 +120,14 @@ def fig_rates() -> None:
             legend=alt.Legend(orient="top"),
         ),
     )  # fmt: skip
-    pts = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+    pts = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
         x=alt.X("diff:Q", title="N1 minus N0 (points of capacity)")
     )
-    bars = base.mark_rule().encode(x="lo:Q", x2="hi:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(x="lo:Q", x2="hi:Q")  # ty: ignore[missing-attribute]
     zero = (
         alt.Chart(alt.Data(values=[{"x": 0}]))
         .mark_rule(strokeDash=[4, 3], color="#444")
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     alt.layer(bars, pts, zero).properties(
         width=430, height=230,
@@ -177,13 +177,13 @@ def fig_leak() -> None:
         )
         print(rows[-1])
     d = pl.DataFrame(rows)
-    base = alt.Chart(d.to_pandas()).encode(y=alt.Y("arm:N", sort=list(names.values()), title=None))  # ty: ignore[unresolved-attribute]
-    pts = base.mark_point(filled=True, size=70, color=theme.BRAND_ORANGE).encode(  # ty: ignore[unresolved-attribute]
+    base = alt.Chart(d.to_pandas()).encode(y=alt.Y("arm:N", sort=list(names.values()), title=None))  # ty: ignore[missing-attribute]
+    pts = base.mark_point(filled=True, size=70, color=theme.BRAND_ORANGE).encode(  # ty: ignore[missing-attribute]
         x=alt.X("share:Q", title="Share of the event's depth that reaches the forecast (%)")
     )
-    bars = base.mark_rule(color=theme.BRAND_ORANGE).encode(x="lo:Q", x2="hi:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(color=theme.BRAND_ORANGE).encode(x="lo:Q", x2="hi:Q")  # ty: ignore[missing-attribute]
     flag = (
-        alt.Chart(alt.Data(values=[{"x": 100 * FLAG}])).mark_rule(strokeDash=[4, 3]).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        alt.Chart(alt.Data(values=[{"x": 100 * FLAG}])).mark_rule(strokeDash=[4, 3]).encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     alt.layer(bars, pts, flag).properties(
         width=430, height=130,

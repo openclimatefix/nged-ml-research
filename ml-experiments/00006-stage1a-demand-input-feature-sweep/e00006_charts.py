@@ -135,8 +135,8 @@ def _dots(
         y=alt.Y(f"{y}:N", sort=order, title=None, axis=alt.Axis(labelLimit=LABEL_PX)),
         color=colour_encoding,
     )
-    rules = base.mark_rule().encode(x=alt.X("lower:Q", title=x_title, scale=x_scale), x2="upper:Q")  # ty: ignore[unresolved-attribute]
-    points = base.mark_point(filled=True, size=60).encode(x=alt.X("value:Q", scale=x_scale))  # ty: ignore[unresolved-attribute]
+    rules = base.mark_rule().encode(x=alt.X("lower:Q", title=x_title, scale=x_scale), x2="upper:Q")  # ty: ignore[missing-attribute]
+    points = base.mark_point(filled=True, size=60).encode(x=alt.X("value:Q", scale=x_scale))  # ty: ignore[missing-attribute]
     return alt.layer(rules, points).properties(width=WIDTH, height=height or 24 * len(order))
 
 
@@ -163,7 +163,7 @@ def figure_1() -> alt.TopLevelMixin:
     return (
         alt.vconcat(*panels)
         .resolve_scale(x="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text=(
                     "Hour, weekday, the COVID indicator, and days to Christmas lower the error "
@@ -198,7 +198,7 @@ def figure_2() -> alt.TopLevelMixin:
         pl.col("contrast").is_in(list(labels)),
         (pl.col("level") > 99.0) | (pl.col("contrast") == "recency"),
     ).with_columns(label=pl.col("contrast").replace_strict(labels), value=pl.col("difference"))
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#333333").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#333333").encode(x="x:Q")  # ty: ignore[missing-attribute]
     panels = []
     for scope in ("Primary", "BSP", "GSP"):
         sub = data.filter(pl.col("scope") == scope)
@@ -217,7 +217,7 @@ def figure_2() -> alt.TopLevelMixin:
     return (
         alt.vconcat(*panels)
         .resolve_scale(x="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text=(
                     "Hour and weekday, recent-year weighting, and a 2023 start lower the error for "
@@ -271,7 +271,7 @@ def figure_3() -> alt.TopLevelMixin:
                 }
             )
     data = pl.DataFrame(rows).sort("value")
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#333333").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#333333").encode(x="x:Q")  # ty: ignore[missing-attribute]
     chart = alt.layer(
         zero,
         _dots(
@@ -350,7 +350,7 @@ def figure_4() -> alt.TopLevelMixin:
             legend=alt.Legend(title=None, orient="top", columns=3, labelLimit=260),
         ),
     )
-    rules = base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+    rules = base.mark_rule().encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "lower:Q",
             title="Change in mean absolute error (points of capacity; more negative is better)",
@@ -358,8 +358,8 @@ def figure_4() -> alt.TopLevelMixin:
         ),
         x2="upper:Q",
     )
-    points = base.mark_point(filled=True, size=50).encode(x="value:Q")  # ty: ignore[unresolved-attribute]
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#333333").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=50).encode(x="value:Q")  # ty: ignore[missing-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#333333").encode(x="x:Q")  # ty: ignore[missing-attribute]
     return alt.layer(zero, rules, points).properties(
         width=WIDTH,
         height=190,
@@ -397,10 +397,10 @@ def figure_5() -> alt.TopLevelMixin:
         *, median: str, low: str, high: str, title: str, log: bool = False
     ) -> alt.LayerChart | alt.FacetChart:
         scale = alt.Scale(type="log") if log else alt.Scale()
-        bars = base.mark_rule(color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+        bars = base.mark_rule(color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
             x=alt.X(f"{low}:Q", title=title, scale=scale), x2=f"{high}:Q"
         )
-        points = base.mark_point(filled=True, color=ocf.DATA_BLUE, size=50).encode(  # ty: ignore[unresolved-attribute]
+        points = base.mark_point(filled=True, color=ocf.DATA_BLUE, size=50).encode(  # ty: ignore[missing-attribute]
             x=alt.X(f"{median}:Q", scale=scale)
         )
         return alt.layer(bars, points).properties(width=WIDTH, height=240)
@@ -450,7 +450,7 @@ def figure_6() -> alt.TopLevelMixin:
     return (
         alt.Chart(data)
         .mark_line(point=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "bucket:O",
                 title="Month of the year (1 is January)",

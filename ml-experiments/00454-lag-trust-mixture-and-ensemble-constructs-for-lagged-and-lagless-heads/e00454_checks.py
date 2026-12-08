@@ -13,8 +13,8 @@ mean forecast and of the median forecast, in points of capacity, with the contra
 
 from typing import Final
 
-import e00454_build as build  # ty: ignore[unresolved-import]
-import e00454_score as scoring  # ty: ignore[unresolved-import]
+import e00454_build as build  # ty: ignore[import-not-found]
+import e00454_score as scoring  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 
@@ -25,7 +25,7 @@ ARMS: Final[tuple[str, ...]] = ("B-mix", "S1-mix", "K2-S1", "K3-S1", "A-ens2", "
 def mixture_mean(*, members: list[build.Head]) -> np.ndarray:
     """Return the mean (capacity fraction) of the equal-weight mixture of the heads."""
     k = len(members)
-    return sum((h[0].exp() * h[1]).sum(1).numpy() / k for h in members)  # ty: ignore[invalid-return-type]
+    return sum((h[0].exp() * h[1]).sum(1).numpy() / k for h in members)  # ty: ignore[invalid-explicit-return]
 
 
 def main() -> None:

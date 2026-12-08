@@ -24,15 +24,15 @@ import itertools
 from pathlib import Path
 from typing import Final
 
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00404_fit as fit  # ty: ignore[unresolved-import]
-import e00404_report as report404  # ty: ignore[unresolved-import]
-import e00404_score as score  # ty: ignore[unresolved-import]
-import e00425_prep as prep425  # ty: ignore[unresolved-import]
-import e00454_build as build  # ty: ignore[unresolved-import]
-import e00454_report as report  # ty: ignore[unresolved-import]
-import e00454_score as scoring  # ty: ignore[unresolved-import]
-import e00472_arm as arm_mod  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00404_fit as fit  # ty: ignore[import-not-found]
+import e00404_report as report404  # ty: ignore[import-not-found]
+import e00404_score as score  # ty: ignore[import-not-found]
+import e00425_prep as prep425  # ty: ignore[import-not-found]
+import e00454_build as build  # ty: ignore[import-not-found]
+import e00454_report as report  # ty: ignore[import-not-found]
+import e00454_score as scoring  # ty: ignore[import-not-found]
+import e00472_arm as arm_mod  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 
@@ -332,7 +332,7 @@ def _cell_month_score(
     keep = ~np.isin(labels[base["primary"].to_numpy().astype(np.int64)], drop)
     base = base.filter(pl.Series(keep))
     frame = scoring.load_cell(base=base, arm=arm, month=month, cell=cell)
-    return float(frame.select(score.pinball_points(frame=frame)).to_series().mean())  # ty: ignore[invalid-return-type]
+    return float(frame.select(score.pinball_points(frame=frame)).to_series().mean())  # ty: ignore[invalid-explicit-return]
 
 
 def inj_command() -> None:

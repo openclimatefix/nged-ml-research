@@ -13,7 +13,7 @@ quotes.
 import numpy as np
 import polars as pl
 import pvlib
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from e00029_common import ANALYSIS_PATH, ERA5_START, MAX_ZENITH_DEGREES, TRAIN_END, WORK_DIR
 from e00029_physics import (
     CELL_HEATING_K_PER_W_M2,

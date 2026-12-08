@@ -254,8 +254,8 @@ def main(out: Path) -> None:
     )
     # the 24 h lag rule: with the cap lowered to 12 h, the rule must stop the run
     sys.path.insert(0, str(RUNNER.parent))
-    import e00558_lags  # ty: ignore[unresolved-import]
-    import e00614_final_runner as runner  # ty: ignore[unresolved-import]
+    import e00558_lags  # ty: ignore[import-not-found]
+    import e00614_final_runner as runner  # ty: ignore[import-not-found]
 
     saved = e00558_lags.CAP_STEPS
     e00558_lags.CAP_STEPS = 24

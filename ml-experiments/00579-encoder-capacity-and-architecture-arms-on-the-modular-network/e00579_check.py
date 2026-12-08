@@ -4,10 +4,10 @@
 The default `ArmMdn` equals experiment 572's `LagOffsetMdn`; parameter counts per arm.
 """
 
-import e00572_model as m572  # ty: ignore[unresolved-import]
-import e00579_arms as arms  # ty: ignore[unresolved-import]
-import e00579_model as mm  # ty: ignore[unresolved-import]
-import torch  # ty: ignore[unresolved-import]
+import e00572_model as m572  # ty: ignore[import-not-found]
+import e00579_arms as arms  # ty: ignore[import-not-found]
+import e00579_model as mm  # ty: ignore[import-not-found]
+import torch  # ty: ignore[import-not-found]
 
 N_PRIMARIES, KNOTS, ROWS = 16, 6, 64
 

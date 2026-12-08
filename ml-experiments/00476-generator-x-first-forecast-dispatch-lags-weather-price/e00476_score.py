@@ -21,8 +21,8 @@ import math
 from datetime import datetime, timedelta
 from typing import Final
 
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00476_fit as fit  # ty: ignore[unresolved-import]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00476_fit as fit  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.eval_protocol import metrics

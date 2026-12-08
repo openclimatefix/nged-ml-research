@@ -19,8 +19,8 @@ import tempfile
 from pathlib import Path
 
 import numpy as np
-from e00694_common import GRID_START, Q_FLOOR, inject_folded  # ty: ignore[unresolved-import]
-from e00698_common import (  # ty: ignore[unresolved-import]
+from e00694_common import GRID_START, Q_FLOOR, inject_folded  # ty: ignore[import-not-found]
+from e00698_common import (  # ty: ignore[import-not-found]
     CAPACITIES_MW,
     CRITERIA,
     FARM_FRAME,
@@ -59,8 +59,8 @@ from e00698_common import (  # ty: ignore[unresolved-import]
     week_table,
     whole_day_rows,
 )
-from e00698_figures import assert_no_year  # ty: ignore[unresolved-import]
-from e00698_verdict import VERDICT_WORDS, block_reasons, decide, running_coverage  # ty: ignore[unresolved-import]
+from e00698_figures import assert_no_year  # ty: ignore[import-not-found]
+from e00698_verdict import VERDICT_WORDS, block_reasons, decide, running_coverage  # ty: ignore[import-not-found]
 
 N_GRID = 48 * 800
 HOME_PREFIX = "/home" + "/jack"
@@ -706,7 +706,7 @@ def fake_run(*, host: str, rng: np.random.Generator, engine: bool) -> dict[str, 
 
 def test_end_to_end_on_fake_runs_when_the_panel_is_stored() -> None:
     """Scoring, the verdict, and the figures run on random runs written to a temporary folder."""
-    from e00694_common import PANEL_PATH, load_panel  # ty: ignore[unresolved-import]
+    from e00694_common import PANEL_PATH, load_panel  # ty: ignore[import-not-found]
     from e00698_common import host_bounds
 
     if not PANEL_PATH.exists():
@@ -733,7 +733,7 @@ def test_end_to_end_on_fake_runs_when_the_panel_is_stored() -> None:
             host = job.host if job.kind == "host" else "d8pre"
             run = fake_run(host=host, rng=rng, engine=job.seed is not None)
             if job.kind == "step4":
-                from e00697_common import era_bounds  # ty: ignore[unresolved-import]
+                from e00697_common import era_bounds  # ty: ignore[import-not-found]
 
                 first, last = era_bounds()[str(job.era)]
                 n = last - first

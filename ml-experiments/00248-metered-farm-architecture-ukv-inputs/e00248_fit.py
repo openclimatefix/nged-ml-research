@@ -19,7 +19,7 @@ import e00248_common as common
 import e00248_models as models
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 import xgboost as xgb
 from studies.tail_calibration import level_column
 

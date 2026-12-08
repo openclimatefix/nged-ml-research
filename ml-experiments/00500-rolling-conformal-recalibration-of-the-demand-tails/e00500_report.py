@@ -3,8 +3,8 @@
 
 import json
 
-import e00483_tails as tails  # ty: ignore[unresolved-import]
-import e00500_conformal as conformal  # ty: ignore[unresolved-import]
+import e00483_tails as tails  # ty: ignore[import-not-found]
+import e00500_conformal as conformal  # ty: ignore[import-not-found]
 import polars as pl
 
 ARMS = ["raw", "w1.15", "P", "two-constant", "RC7", "RC14", "RC28", "RC14+w1.05", "RC28-bias"]
@@ -205,8 +205,8 @@ def per_primary() -> None:
 
 def dropped() -> None:
     """Print how many flagged exact-zero half-hours fall among each fold's scored valid times."""
-    import e00407_score as score407  # ty: ignore[unresolved-import]
-    import e00470_build as build470  # ty: ignore[unresolved-import]
+    import e00407_score as score407  # ty: ignore[import-not-found]
+    import e00470_build as build470  # ty: ignore[import-not-found]
 
     flagged = pl.read_parquet(score407.FLAGGED_KEYS).select("time_series_id", "valid_time")
     sites = build470.site_map().select("time_series_id")

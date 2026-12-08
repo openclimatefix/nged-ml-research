@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00451_exceedances as exc  # ty: ignore[unresolved-import]
+import e00451_exceedances as exc  # ty: ignore[import-not-found]
 import plotting.ocf_theme as ocf
 import polars as pl
 
@@ -36,7 +36,7 @@ def main() -> None:
     points = (
         alt.Chart(step1)
         .mark_circle(size=70)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("above_q99_pct:Q", title="Share of observations above q99 (%)"),
             y=alt.Y("variant:N", sort=order, title=None, axis=alt.Axis(labelLimit=330)),
             color=alt.Color(
@@ -50,17 +50,17 @@ def main() -> None:
         )
     )
     label = (
-        alt.Chart(LIMIT.with_columns(t=pl.lit("1.5% limit")))  # ty: ignore[unresolved-attribute]
+        alt.Chart(LIMIT.with_columns(t=pl.lit("1.5% limit")))  # ty: ignore[missing-attribute]
         .mark_text(align="left", dx=3, baseline="bottom")
         .encode(x="x:Q", text="t:N", y=alt.value(0))
     )
-    rule = alt.Chart(LIMIT).mark_rule(strokeDash=[4, 3]).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    rule = alt.Chart(LIMIT).mark_rule(strokeDash=[4, 3]).encode(x="x:Q")  # ty: ignore[missing-attribute]
     (points + rule + label).properties(
         width=380, title="Raising the upper clip brings Farm A under the limit"
     ).save(DOCS / "figure_1_variants.svg")
 
     month = pl.read_parquet(exc.WORK_DIR / "step2_month.parquet")
-    alt.Chart(month).mark_bar(color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+    alt.Chart(month).mark_bar(color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
         x=alt.X("month:N", title=None, axis=alt.Axis(labelAngle=-45)),
         y=alt.Y("pct:Q", title="Share above q99 (%)"),
     ).properties(width=440, title="Farm A's exceedances cluster in a few months").save(
@@ -78,7 +78,7 @@ def main() -> None:
             }
         )
     )
-    alt.Chart(wind).mark_bar(color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+    alt.Chart(wind).mark_bar(color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "wind_bin:N",
             sort=["up to 4", "4 to 8", "8 to 12", "12 to 16", "above 16"],
@@ -93,7 +93,7 @@ def main() -> None:
     farm_a = frame.filter(
         (pl.col("site") == "W1") & (pl.col("lead_hours") >= 24) & (pl.col("actual") > pl.col("q99"))
     )
-    alt.Chart(farm_a.select("actual")).mark_bar(color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+    alt.Chart(farm_a.select("actual")).mark_bar(color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "actual:Q",
             bin=alt.Bin(step=0.02),

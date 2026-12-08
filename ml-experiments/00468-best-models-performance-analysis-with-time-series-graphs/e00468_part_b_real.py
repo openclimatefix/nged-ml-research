@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00087_common as common  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
 import plotting.ocf_theme as ocf
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
@@ -154,17 +154,17 @@ def figure(*, number: int, ev: dict, sites: list[str], bounds: dict[str, tuple[i
         scale=alt.Scale(domain=x_domain),
     )
     shade = (
-        alt.Chart(pl.DataFrame({"a": [0.0], "b": [min(end - onset, hi - onset) / 48.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"a": [0.0], "b": [min(end - onset, hi - onset) / 48.0]}))  # ty: ignore[missing-attribute]
         .mark_rect(color=ocf.GREY_3, opacity=0.35, clip=True)
         .encode(x="a:Q", x2="b:Q")
     )
     area = (
-        alt.Chart(band)  # ty: ignore[unresolved-attribute]
+        alt.Chart(band)  # ty: ignore[missing-attribute]
         .mark_area(color=ocf.BRAND_ORANGE, opacity=0.18)
         .encode(x=x, y=alt.Y("low:Q", title="Power (% of capacity)"), y2="high:Q")
     )
     line = (
-        alt.Chart(lines_df)  # ty: ignore[unresolved-attribute]
+        alt.Chart(lines_df)  # ty: ignore[missing-attribute]
         .mark_line(aria=False)
         .encode(
             x=x,
@@ -180,7 +180,7 @@ def figure(*, number: int, ev: dict, sites: list[str], bounds: dict[str, tuple[i
     top = (shade + area + line).properties(width=WIDTH - 110, height=190)
     flagged = band.filter(pl.col("lag_real")).with_columns(day2=pl.col("day") + 1.0 / 48.0)
     strip = (
-        alt.Chart(flagged if flagged.height else band.head(0).with_columns(day2=pl.col("day")))  # ty: ignore[unresolved-attribute]
+        alt.Chart(flagged if flagged.height else band.head(0).with_columns(day2=pl.col("day")))  # ty: ignore[missing-attribute]
         .mark_rect(color=ocf.GREY_3, clip=True)
         .encode(
             x=alt.X("day:Q", title=None, axis=None, scale=alt.Scale(domain=x_domain)),

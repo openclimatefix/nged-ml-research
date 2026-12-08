@@ -23,7 +23,7 @@ FARM_COLOURS: Final[list[str]] = [
 
 
 def _save(chart: alt.Chart | alt.VConcatChart, name: str) -> None:
-    chart.properties(width=CONTENT_WIDTH_PX - 80).save(DOCS_DIR / name)  # ty: ignore[unresolved-attribute]
+    chart.properties(width=CONTENT_WIDTH_PX - 80).save(DOCS_DIR / name)  # ty: ignore[missing-attribute]
 
 
 def main() -> None:  # noqa: D103
@@ -39,7 +39,7 @@ def main() -> None:  # noqa: D103
         .with_columns(share=pl.col("share").clip(lower_bound=0) * 100)
     )
     fig1 = (
-        alt.Chart(comp)  # ty: ignore[unresolved-attribute]
+        alt.Chart(comp)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             y=alt.Y("site:N", title=None, sort=FARMS),
@@ -61,7 +61,7 @@ def main() -> None:  # noqa: D103
     _save(fig1, "figure_1.svg")
     by_year = pl.read_csv(DOCS_DIR / "by_year.csv").with_columns(neg=pl.col("negative_share") * 100)
     fig2 = (
-        alt.Chart(by_year)  # ty: ignore[unresolved-attribute]
+        alt.Chart(by_year)  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X("year:O", title="Calendar year"),
@@ -79,7 +79,7 @@ def main() -> None:  # noqa: D103
     bins = pl.read_csv(DOCS_DIR / "daytime_run_bins.csv")
     order = ["1", "2-3", "4-7", "8-24", "over 24"]
     fig3 = (
-        alt.Chart(bins)  # ty: ignore[unresolved-attribute]
+        alt.Chart(bins)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             x=alt.X("site:N", title=None, sort=FARMS),

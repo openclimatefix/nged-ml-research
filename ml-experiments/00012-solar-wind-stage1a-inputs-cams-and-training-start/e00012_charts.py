@@ -101,14 +101,14 @@ def figure_1() -> alt.TopLevelMixin:
                 legend=alt.Legend(title=None, orient="top"),
             ),
         )
-        points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+        points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "value:Q",
                 title="Mean absolute error (points of capacity; smaller is better)",
                 scale=alt.Scale(zero=False),
             )
         )
-        bars = base.mark_rule().encode(x="lower_95:Q", x2="upper_95:Q")  # ty: ignore[unresolved-attribute]
+        bars = base.mark_rule().encode(x="lower_95:Q", x2="upper_95:Q")  # ty: ignore[missing-attribute]
         panels.append(
             alt.layer(bars, points).properties(
                 width=PLOT_WIDTH, height=22 * part.height, title=f"{technology.title()} farms"
@@ -145,7 +145,7 @@ def figure_2() -> alt.TopLevelMixin:
             legend=alt.Legend(title="Verdict", orient="top"),
         ),
     )
-    points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "difference:Q",
             title=[
@@ -154,16 +154,16 @@ def figure_2() -> alt.TopLevelMixin:
             ],
         )
     )
-    bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[missing-attribute]
     zero = (
         alt.Chart(pl.DataFrame({"x": [0.0]}))
         .mark_rule(color="black", strokeDash=[4, 3])
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     gain = (
         alt.Chart(pl.DataFrame({"x": [-MIN_GAIN]}))
         .mark_rule(color="#5a5a5a", strokeDash=[2, 3])
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     return alt.layer(bars, points, zero, gain).properties(
         width=PLOT_WIDTH,

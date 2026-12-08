@@ -13,10 +13,10 @@ all Primaries or each Primary has its own (E3).
 from dataclasses import dataclass
 from typing import Final
 
-import e00407_models as fam  # ty: ignore[unresolved-import]
-import e00423_features as feats  # ty: ignore[unresolved-import]
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import e00407_models as fam  # ty: ignore[import-not-found]
+import e00423_features as feats  # ty: ignore[import-not-found]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
 HIDDEN_WIDTH: Final[int] = 32
 OUTPUT_WIDTH: Final[int] = 16

@@ -13,7 +13,7 @@ five predictions) and at 95%. Farms are not resampled.
 import json
 from typing import Final
 
-import e00303_score as s303  # ty: ignore[unresolved-import]
+import e00303_score as s303  # ty: ignore[import-not-found]
 import e00324_common as common
 import numpy as np
 import polars as pl

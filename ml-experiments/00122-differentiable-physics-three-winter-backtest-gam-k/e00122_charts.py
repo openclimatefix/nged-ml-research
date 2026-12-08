@@ -75,12 +75,12 @@ def figure_1_headline() -> alt.TopLevelMixin:
     bar = (
         alt.Chart(pl.DataFrame({"x": [report.BAR_POINTS]}))
         .mark_rule(strokeDash=[5, 4], color="#333333")
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=GREY).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=GREY).encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
-    intervals = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[unresolved-attribute]
+    intervals = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[missing-attribute]
         x=alt.X("low:Q", title=None),
         x2="high:Q",
         color=alt.Color(
@@ -89,7 +89,7 @@ def figure_1_headline() -> alt.TopLevelMixin:
             legend=alt.Legend(title="Winter", orient="top"),
         ),
     )
-    dots = base.mark_point(filled=True, size=90).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=90).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "estimate:Q",
             title=(
@@ -132,7 +132,7 @@ def figure_2_absolute() -> alt.TopLevelMixin:
     return (
         alt.Chart(pl.DataFrame(rows))
         .mark_point(filled=True, size=110)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("winter:N", title=None),
             x=alt.X(
                 "mae:Q",
@@ -171,7 +171,7 @@ def figure_3_bias() -> alt.TopLevelMixin:
     return (
         alt.Chart(pl.DataFrame(rows))
         .mark_point(filled=True, size=80)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("site:N", sort=list(report.DECISION_SITES), title=None),
             x=alt.X(
                 "bias:Q",

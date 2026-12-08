@@ -68,17 +68,17 @@ def figure_skill_by_group(*, results: pl.DataFrame) -> alt.Chart:
             legend=alt.Legend(title=None, orient="top"),
         ),
     )
-    rule = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(strokeDash=[4, 3]).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    rule = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(strokeDash=[4, 3]).encode(x="x:Q")  # ty: ignore[missing-attribute]
     return (
         rule
-        + base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+        + base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "lower_95:Q",
                 title="Skill against manual_heuristic (% lower quantile score; larger is better)",
             ),
             x2="upper_95:Q",
         )
-        + base.mark_point(filled=True, size=70).encode(x="point:Q")  # ty: ignore[unresolved-attribute]
+        + base.mark_point(filled=True, size=70).encode(x="point:Q")  # ty: ignore[missing-attribute]
     ).properties(
         width=WIDTH_PX - 120,
         height=150,
@@ -103,9 +103,9 @@ def figure_per_series(*, per_series: pl.DataFrame) -> alt.Chart:
     frame = per_series.filter(pl.col("cut") == "sunny_midday").with_columns(
         group=pl.col("units").replace(GROUP_LABELS)
     )
-    rule = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(strokeDash=[4, 3]).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    rule = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(strokeDash=[4, 3]).encode(x="x:Q")  # ty: ignore[missing-attribute]
     dots = (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=90, opacity=0.9)
         .encode(
             x=alt.X(
@@ -147,7 +147,7 @@ def figure_low_magnitude(*, counts: pl.DataFrame) -> alt.Chart:
         series=pl.col("time_series_id").cast(pl.String),
     )
     return (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             x=alt.X(

@@ -22,9 +22,9 @@ All values are in units of the training standard deviation of the experiment 572
 import warnings
 from typing import Final
 
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00558_lags as lags  # ty: ignore[unresolved-import]
-import e00572_lags as lg572  # ty: ignore[unresolved-import]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00558_lags as lags  # ty: ignore[import-not-found]
+import e00572_lags as lg572  # ty: ignore[import-not-found]
 import numpy as np
 
 STEPS: Final[int] = lg572.STEPS
@@ -138,7 +138,7 @@ def absent(*, x: np.ndarray, cap_steps: int, which: str = "all") -> None:
 
 def check_matches_560(*, clean, primary, target_idx, origin_idx, lead, stats) -> None:
     """Assert the newest day lag (columns 0-2) and its index equal experiment 560's (100,000 rows)."""
-    import e00560_data as d560  # ty: ignore[unresolved-import]
+    import e00560_data as d560  # ty: ignore[import-not-found]
 
     s = slice(0, 100_000)
     mine = lag_block(

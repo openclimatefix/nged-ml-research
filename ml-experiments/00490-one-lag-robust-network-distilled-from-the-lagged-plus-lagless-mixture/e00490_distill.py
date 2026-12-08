@@ -37,14 +37,14 @@ import time
 from pathlib import Path
 from typing import Final
 
-import e00404_fit as fit  # ty: ignore[unresolved-import]
-import e00404_lagless as lagless  # ty: ignore[unresolved-import]
-import e00404_models as models  # ty: ignore[unresolved-import]
-import e00404_rows as rows_mod  # ty: ignore[unresolved-import]
-import e00404_score as score  # ty: ignore[unresolved-import]
+import e00404_fit as fit  # ty: ignore[import-not-found]
+import e00404_lagless as lagless  # ty: ignore[import-not-found]
+import e00404_models as models  # ty: ignore[import-not-found]
+import e00404_rows as rows_mod  # ty: ignore[import-not-found]
+import e00404_score as score  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 WORK_DIR: Final[Path] = (
@@ -120,7 +120,7 @@ def lagged_head(
                 scalers=scalers, metered=metered,
             )
         )  # fmt: skip
-    return tuple(torch.cat([p[i] for p in parts]) for i in range(3))  # ty: ignore[invalid-return-type]
+    return tuple(torch.cat([p[i] for p in parts]) for i in range(3))  # ty: ignore[invalid-explicit-return]
 
 
 def lagless_head(
@@ -231,14 +231,14 @@ def fit_student(*, arm: str, month: str, seed: int, device: str, stride: int = 2
     corrupted = _oracle_any(
         event_mask=event_mask,
         primary=train.primary,
-        lag_grid=lag_grid,  # ty: ignore[unresolved-attribute]
+        lag_grid=lag_grid,  # ty: ignore[missing-attribute]
     )
     teacher_rows = corrupted.float() if arm == "D-K2-corr" else torch.ones_like(corrupted).float()
     metered = torch.tensor(fit.metered_indicator(), device=device)
     torch.manual_seed(seed)
     net = fit.build_network(arm=arm, n_base=train.base.shape[1], n_trust=rows_mod.N_TRUST).to(
         device
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     optimiser = torch.optim.Adam(net.parameters(), lr=fit.LEARNING_RATE)
     generator = torch.Generator(device=device).manual_seed(1000 + seed)
     tm = torch.tensor(scalers.target_mean, dtype=torch.float32, device=device)
@@ -256,7 +256,7 @@ def fit_student(*, arm: str, month: str, seed: int, device: str, stride: int = 2
                 scalers=scalers, metered=metered,
             )  # fmt: skip
             log_w, mean, std = out
-            z = (train.y[idx] - tm[train.primary[idx]]) / ts[train.primary[idx]]  # ty: ignore[unresolved-attribute]
+            z = (train.y[idx] - tm[train.primary[idx]]) / ts[train.primary[idx]]  # ty: ignore[missing-attribute]
             nll = models.mixture_nll_parts(log_w=log_w, mean=mean, std=std, z=z)
             if teacher is None:
                 per_row = nll
@@ -265,7 +265,7 @@ def fit_student(*, arm: str, month: str, seed: int, device: str, stride: int = 2
                 term = teacher_term(student=out, teacher=t_batch, generator=generator)  # ty: ignore[invalid-argument-type]
                 share = TEACHER_WEIGHT * teacher_rows[idx]
                 per_row = (1.0 - share) * nll + share * term
-            w = train.weight[idx]  # ty: ignore[unresolved-attribute]
+            w = train.weight[idx]  # ty: ignore[missing-attribute]
             loss = (per_row * w).sum() / w.sum()
             optimiser.zero_grad()
             loss.backward()
@@ -278,7 +278,7 @@ def fit_student(*, arm: str, month: str, seed: int, device: str, stride: int = 2
     torch.save(
         {
             "state": net.state_dict(), "arm": arm, "month": month, "seed": seed,
-            "n_base": train.base.shape[1],  # ty: ignore[unresolved-attribute]
+            "n_base": train.base.shape[1],  # ty: ignore[missing-attribute]
             "target_mean": scalers.target_mean, "target_std": scalers.target_std,
             "standardiser_mean": scalers.standardiser.mean,
             "standardiser_std": scalers.standardiser.std,

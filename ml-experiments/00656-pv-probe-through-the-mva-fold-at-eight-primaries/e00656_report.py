@@ -64,13 +64,13 @@ def fig_levels(rec: pl.DataFrame) -> None:
         "method_label:N", scale=scale, title=None, legend=alt.Legend(orient="top", columns=1)
     )
     dots = (
-        alt.Chart(d)  # ty: ignore[unresolved-attribute]
+        alt.Chart(d)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=40, opacity=0.5, aria=False)
         .encode(x=x, y=y, color=colour)
     )
-    line = alt.Chart(med).mark_line(strokeWidth=2.5, aria=False).encode(x=x, y=y, color=colour)  # ty: ignore[unresolved-attribute]
+    line = alt.Chart(med).mark_line(strokeWidth=2.5, aria=False).encode(x=x, y=y, color=colour)  # ty: ignore[missing-attribute]
     ref = (
-        alt.Chart(pl.DataFrame({"y": [0.0, 1.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [0.0, 1.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[5, 3], strokeWidth=1.5, color=theme.BLACK_2)
         .encode(y="y:Q")
     )
@@ -116,7 +116,7 @@ def fig_placebos(rec: pl.DataFrame) -> None:
         domain=[METHODS[m][0] for m in ("L0", "FA")], range=[METHODS[m][1] for m in ("L0", "FA")]
     )
     chart = (
-        alt.Chart(d)  # ty: ignore[unresolved-attribute]
+        alt.Chart(d)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=50, opacity=0.7, aria=False)
         .encode(
             y=alt.Y("case:N", sort=list(names.values()), title=None),
@@ -202,10 +202,10 @@ def fig_real(table: pl.DataFrame) -> None:
         xOffset="method_label:N",
     )
     chart = (
-        base.mark_rule(aria=False).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule(aria=False).encode(  # ty: ignore[missing-attribute]
             y=alt.Y("p10:Q", title="Capacity (MW of AC, raw, uncalibrated)"), y2="p90:Q"
         )
-        + base.mark_point(filled=True, size=50, aria=False).encode(y="p50:Q")  # ty: ignore[unresolved-attribute]
+        + base.mark_point(filled=True, size=50, aria=False).encode(y="p50:Q")  # ty: ignore[missing-attribute]
     ).properties(
         width=W,
         height=300,
@@ -241,7 +241,7 @@ def fig_cross(res: pl.DataFrame) -> None:
             )
     d = pl.concat(parts).group_by("site", "month", "hour").agg(cross=pl.col("cross").mean())
     chart = (
-        alt.Chart(d)  # ty: ignore[unresolved-attribute]
+        alt.Chart(d)  # ty: ignore[missing-attribute]
         .mark_rect(aria=False)
         .encode(
             x=alt.X("month:O", title="Month of the probe date (all 2025)"),

@@ -23,17 +23,17 @@ from datetime import datetime
 from pathlib import Path
 from typing import Final
 
-import e00310_common as c310  # ty: ignore[unresolved-import]
-import e00310_fit as f310  # ty: ignore[unresolved-import]
-import e00318_common as c318  # ty: ignore[unresolved-import]
-import e00318_fit as f318  # ty: ignore[unresolved-import]
+import e00310_common as c310  # ty: ignore[import-not-found]
+import e00310_fit as f310  # ty: ignore[import-not-found]
+import e00318_common as c318  # ty: ignore[import-not-found]
+import e00318_fit as f318  # ty: ignore[import-not-found]
 import e00321_common as common
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from scipy.special import ndtr
 from studies.tail_calibration import level_column
-from torch import nn  # ty: ignore[unresolved-import]
+from torch import nn  # ty: ignore[import-not-found]
 
 N_PROCESSES: Final[int] = 8
 SHUFFLE_SEED_OFFSET: Final[int] = 2_000

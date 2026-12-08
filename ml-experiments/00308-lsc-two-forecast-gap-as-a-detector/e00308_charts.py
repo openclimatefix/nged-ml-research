@@ -32,7 +32,7 @@ LR_K: Final[float] = 3.2
 
 def save(chart: alt.TopLevelMixin, name: str) -> None:
     """Write a chart as SVG."""
-    chart.configure_view(stroke=None).save(OUT / f"{name}.svg")
+    chart.configure_view(stroke=None).save(OUT / f"{name}.svg")  # ty: ignore[missing-attribute]
 
 
 def fig_matches() -> None:
@@ -102,7 +102,7 @@ def fig_matches() -> None:
         ),
     )
     chart = (
-        base.mark_errorbar(thickness=1.5).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_errorbar(thickness=1.5).encode(  # ty: ignore[missing-attribute]
             y=alt.Y("lo:Q", title="Real load shifts matched, of 35 (more is better)"), y2="hi:Q"
         )
         + base.mark_point(filled=True, size=90, aria=False)
@@ -186,7 +186,7 @@ def fig_examples() -> None:
         )
         k_mw = LR_K * ctx.real[series].sigma["d"] * ctx.real[series].cap / 100.0
         lines = (
-            alt.Chart(data)  # ty: ignore[unresolved-attribute]
+            alt.Chart(data)  # ty: ignore[missing-attribute]
             .mark_line(clip=True, aria=False)
             .encode(
                 x=alt.X("day:Q", title="Days from the start of the shift (or of the false alarm)"),
@@ -202,17 +202,17 @@ def fig_examples() -> None:
             )
         )
         span = (
-            alt.Chart(pl.DataFrame({"a": [0.0], "b": [(end - start) / 48.0]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"a": [0.0], "b": [(end - start) / 48.0]}))  # ty: ignore[missing-attribute]
             .mark_rect(opacity=0.12, color=ocf.DATA_PURPLE)
             .encode(x="a:Q", x2="b:Q")
         )
         rules = (
-            alt.Chart(pl.DataFrame({"y": [k_mw, -k_mw]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"y": [k_mw, -k_mw]}))  # ty: ignore[missing-attribute]
             .mark_rule(strokeDash=[4, 3], color="#555555")
             .encode(y="y:Q")
         )
         marks = (
-            alt.Chart(  # ty: ignore[unresolved-attribute]
+            alt.Chart(  # ty: ignore[missing-attribute]
                 pl.DataFrame(
                     {"x": [(float(o) - start) / 48.0 for o in opens if abs(o - start) < 8 * 48]}
                 )
@@ -228,7 +228,7 @@ def fig_examples() -> None:
     chart = (
         alt.vconcat(*layers)
         .resolve_scale(color="shared")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=alt.TitleParams(
                 [
                     "The gap between the two forecasts steps at a real shift and trails the residual,",

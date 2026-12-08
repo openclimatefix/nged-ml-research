@@ -64,10 +64,10 @@ def figure_one() -> None:
         xOffset="graph:N",
     )
     chart = (
-        base.mark_errorbar().encode(  # ty: ignore[unresolved-attribute]
+        base.mark_errorbar().encode(  # ty: ignore[missing-attribute]
             y=alt.Y("lo:Q", title="Mean lagged residual correlation"), y2="hi:Q"
         )
-        + base.mark_point(filled=True, size=70).encode(y="value:Q")  # ty: ignore[unresolved-attribute]
+        + base.mark_point(filled=True, size=70).encode(y="value:Q")  # ty: ignore[missing-attribute]
     ).properties(width=WIDTH, height=240)
     chart.save(DOCS_DIR / "figure_1_lagged_correlation.svg")
 
@@ -101,11 +101,11 @@ def figure_two() -> None:
         yOffset="rows:N",
     )
     chart = (
-        base.mark_errorbar().encode(  # ty: ignore[unresolved-attribute]
+        base.mark_errorbar().encode(  # ty: ignore[missing-attribute]
             x=alt.X("lo:Q", title="Held-out squared error lowered by true neighbours (%)"),
             x2="hi:Q",
         )
-        + base.mark_point(filled=True, size=70).encode(x="reduction_pct:Q")  # ty: ignore[unresolved-attribute]
+        + base.mark_point(filled=True, size=70).encode(x="reduction_pct:Q")  # ty: ignore[missing-attribute]
     ).properties(width=WIDTH, height=110)
     chart.facet(row=alt.Row("panel:N", title=None)).save(
         DOCS_DIR / "figure_2_neighbour_lag_ridge.svg"
@@ -127,7 +127,7 @@ def figure_three() -> None:
     chart = (
         alt.Chart(data)
         .mark_point(filled=True, size=90)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("arm_name:N", sort=order, title=None, axis=alt.Axis(labelLimit=400)),
             x=alt.X("mae_points:Q", title="Mean absolute error, median (points of node capacity)"),
             color=alt.Color(

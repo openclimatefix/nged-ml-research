@@ -67,7 +67,7 @@ def _rule(*, value: float, colour: str, dash: bool = False) -> alt.Chart:
     return (
         alt.Chart(pl.DataFrame({"x": [value]}))
         .mark_rule(color=colour, strokeDash=[4, 3] if dash else [])
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
 
 
@@ -77,7 +77,7 @@ def _forest(
     base = alt.Chart(data).encode(
         y=alt.Y("label:N", sort=order, title=None, axis=alt.Axis(labelLimit=380))
     )
-    points = base.mark_point(filled=True, size=60, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=60, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "difference:Q",
             title=(
@@ -85,7 +85,7 @@ def _forest(
             ),
         )
     )
-    bars = base.mark_rule(color=ocf.DATA_BLUE).encode(x="lower:Q", x2="upper:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(color=ocf.DATA_BLUE).encode(x="lower:Q", x2="upper:Q")  # ty: ignore[missing-attribute]
     return alt.layer(_rule(value=0.0, colour="#999999"), *extra, bars, points).properties(
         width=PLOT_WIDTH, height=130, title=title
     )
@@ -176,7 +176,7 @@ def figure_3(*, folder: Path) -> alt.TopLevelMixin:
     )
     return (
         base.mark_point(filled=True, size=70)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "qs:Q",
                 title="Quantile score (points of capacity; smaller is better)",
@@ -220,7 +220,7 @@ def figure_4(*, folder: Path) -> alt.TopLevelMixin:
     return (
         alt.Chart(data)
         .mark_bar(color=ocf.DATA_BLUE)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("label:N", sort=data["label"].to_list(), title=None),
             x=alt.X("rows:Q", title="Scored half-hours with a lag inside an event"),
         )

@@ -67,17 +67,17 @@ def figure_recall_gain(*, data: pl.DataFrame) -> alt.TopLevelMixin:
         legend=alt.Legend(orient="top", columns=1, labelLimit=500),
     )
     grey = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#888888")
-    bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         x=alt.X("low:Q", title="Change in MW-weighted recall from round 0 (larger is better)"),
         x2="high:Q",
         y=y,
         yOffset="world:N",
         color=color,
     )
-    dots = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
         x="point:Q", y=y, yOffset="world:N", color=color
     )
-    return (grey.encode(x="x:Q") + bars + dots).properties(  # ty: ignore[unresolved-attribute]
+    return (grey.encode(x="x:Q") + bars + dots).properties(  # ty: ignore[missing-attribute]
         width=WIDTH,
         height=200,
         title=_title(
@@ -110,7 +110,7 @@ def figure_error(*, errors: pl.DataFrame) -> alt.TopLevelMixin:
     base = alt.Chart(pl.DataFrame(rows))
     y = alt.Y("round:N", sort=order, title=None)
     rules = alt.Chart(pl.DataFrame({"x": [0.0, -1.0], "label": ["no change", "1% fall needed"]}))
-    zero = rules.mark_rule(color="#888888").encode(  # ty: ignore[unresolved-attribute]
+    zero = rules.mark_rule(color="#888888").encode(  # ty: ignore[missing-attribute]
         x="x:Q",
         strokeDash=alt.StrokeDash(
             "label:N",
@@ -118,7 +118,7 @@ def figure_error(*, errors: pl.DataFrame) -> alt.TopLevelMixin:
             legend=alt.Legend(orient="top", title=None),
         ),
     )
-    bars = base.mark_rule(strokeWidth=2, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=2, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "low:Q",
             title="Change in mean absolute error from round 0 (%; more negative is better)",
@@ -126,7 +126,7 @@ def figure_error(*, errors: pl.DataFrame) -> alt.TopLevelMixin:
         x2="high:Q",
         y=y,
     )
-    dots = base.mark_point(filled=True, size=60, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=60, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
         x="point:Q", y=y
     )
     return (zero + bars + dots).properties(
@@ -157,7 +157,7 @@ def figure_absolute(*, data: pl.DataFrame) -> alt.TopLevelMixin:
     return (
         alt.Chart(pl.DataFrame(rows))
         .mark_point(filled=True, size=70)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("round:N", sort=order, title=None, axis=alt.Axis(labelAngle=0)),
             y=alt.Y(
                 "recall:Q",

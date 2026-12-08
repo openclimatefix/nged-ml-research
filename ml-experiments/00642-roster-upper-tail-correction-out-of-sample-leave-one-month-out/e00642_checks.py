@@ -9,7 +9,7 @@ import e00642_arms as arms
 import e00642_score as score
 import numpy as np
 import polars as pl
-from e00630_common import NETWORKS, load  # ty: ignore[unresolved-import]
+from e00630_common import NETWORKS, load  # ty: ignore[import-not-found]
 from scipy.stats import norm
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 

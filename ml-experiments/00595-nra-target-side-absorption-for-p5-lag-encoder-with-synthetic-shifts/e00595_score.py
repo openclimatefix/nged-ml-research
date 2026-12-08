@@ -15,9 +15,9 @@ three replaced by this experiment's.
 from itertools import product
 from types import SimpleNamespace
 
-import e00587_common as c587  # ty: ignore[unresolved-import]
-import e00587_score as s587  # ty: ignore[unresolved-import]
-import e00595_common as common  # ty: ignore[unresolved-import]
+import e00587_common as c587  # ty: ignore[import-not-found]
+import e00587_score as s587  # ty: ignore[import-not-found]
+import e00595_common as common  # ty: ignore[import-not-found]
 import polars as pl
 
 s587.common = SimpleNamespace(**{k: getattr(c587, k) for k in dir(c587) if not k.startswith("__")})

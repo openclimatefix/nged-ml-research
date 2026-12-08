@@ -338,7 +338,7 @@ def false_alarm_figure(*, number: int) -> alt.VConcatChart:
     dots = (
         alt.Chart(zero)
         .mark_point(filled=True, size=40, opacity=0.7, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=y,
             yOffset=alt.YOffset("sky_label:N"),
             x=alt.X(
@@ -352,7 +352,7 @@ def false_alarm_figure(*, number: int) -> alt.VConcatChart:
     rule = (
         alt.Chart(pl.DataFrame({"x": [threshold]}))
         .mark_rule(color=ocf.BLACK_1, strokeDash=[4, 3], strokeWidth=0.8, aria=False)
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     panel = cast(Layer, alt.layer(rule, dots)).properties(
         width=PLOT_WIDTH_PX - 150, height=PANEL_HEIGHT_PX * 3.2

@@ -7,7 +7,7 @@ lead, the actual fraction of capacity, and the 11 quantiles. Written once with
     uv run --no-sync python ml-experiments/00346-*/e00346_store.py   (PYTHONPATH: see e00346_common)
 """
 
-import e00303_score as score303  # isort: skip  # ty: ignore[unresolved-import]
+import e00303_score as score303  # isort: skip  # ty: ignore[import-not-found]
 import e00346_common as common
 import numpy as np
 import polars as pl

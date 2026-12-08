@@ -10,8 +10,8 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00510_common as c  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00510_common as c  # ty: ignore[import-not-found]
 import e00564_pool as pool
 import numpy as np
 import polars as pl
@@ -103,20 +103,20 @@ def figure_gain() -> None:
             scale=alt.Scale(domain=list(ARMS), range=list(ARMS.values())),
             legend=alt.Legend(orient="top", title=None),
         )
-        bar = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+        bar = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "low_bonferroni_month:Q",
                 title="CRPS minus M0 (points of capacity; negative favours the pooled arm)",
             ),
             x2="high_bonferroni_month:Q",
             color=colour,
-        )  # ty: ignore[unresolved-attribute]
-        dot = base.mark_point(filled=True, size=45).encode(x="difference:Q", color=colour)  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
+        dot = base.mark_point(filled=True, size=45).encode(x="difference:Q", color=colour)  # ty: ignore[missing-attribute]
         zero = (
-            alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas())  # ty: ignore[missing-attribute]
             .mark_rule(color="black")
             .encode(x="x:Q")
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         panels.append(
             alt.layer(zero, bar, dot).properties(
                 width=WIDTH, height=220, title=alt.TitleParams(label, anchor="start")
@@ -145,7 +145,7 @@ def figure_nodes() -> None:
     domain = ["climatology", *ARMS]
     colours = [theme.GREY_2, *ARMS.values()]
     chart = (
-        alt.Chart(g)  # ty: ignore[unresolved-attribute]
+        alt.Chart(g)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             y=alt.Y("label:N", title=None),
@@ -190,12 +190,12 @@ def figure_examples() -> None:
         for name, hours in (("day_ahead", 48), ("14_days", 240)):
             part = f[f["valid_time"] <= origin + timedelta(hours=hours)]
             base = alt.Chart(part).encode(x=alt.X("valid_time:T", title="Valid time (UTC)"))
-            band = base.mark_area(opacity=0.2, color=theme.DATA_BLUE).encode(y="q05:Q", y2="q95:Q")  # ty: ignore[unresolved-attribute]
-            inner = base.mark_area(opacity=0.3, color=theme.DATA_BLUE).encode(y="q25:Q", y2="q75:Q")  # ty: ignore[unresolved-attribute]
-            med = base.mark_line(color=theme.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+            band = base.mark_area(opacity=0.2, color=theme.DATA_BLUE).encode(y="q05:Q", y2="q95:Q")  # ty: ignore[missing-attribute]
+            inner = base.mark_area(opacity=0.3, color=theme.DATA_BLUE).encode(y="q25:Q", y2="q75:Q")  # ty: ignore[missing-attribute]
+            med = base.mark_line(color=theme.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
                 y=alt.Y("q50:Q", title="Power (% of capacity)")
-            )  # ty: ignore[unresolved-attribute]
-            act = base.mark_line(color="black", strokeWidth=1).encode(y="actual:Q")  # ty: ignore[unresolved-attribute]
+            )  # ty: ignore[missing-attribute]
+            act = base.mark_line(color="black", strokeWidth=1).encode(y="actual:Q")  # ty: ignore[missing-attribute]
             kind = "BSP" if row["substation_type"] == "BSP" else "GSP"
             (band + inner + med + act).properties(
                 width=WIDTH,

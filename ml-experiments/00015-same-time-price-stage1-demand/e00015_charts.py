@@ -36,7 +36,7 @@ GAIN_DOMAIN: Final[list[str]] = ["Price vs no price", "Price vs other-week price
 
 
 def _zero_rule() -> alt.Chart:
-    return alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=GREY).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    return alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=GREY).encode(x="x:Q")  # ty: ignore[missing-attribute]
 
 
 def contrast_chart() -> alt.VConcatChart:
@@ -52,14 +52,14 @@ def contrast_chart() -> alt.VConcatChart:
         bars = (
             alt.Chart(data)
             .mark_rule(strokeWidth=3, color=BLUE)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("lower:Q", title="Change in error (points of capacity; below 0 is better)"),
                 x2="upper:Q",
                 y=y,
             )
         )
         points = (
-            alt.Chart(data).mark_circle(size=70, color=ORANGE).encode(x="difference:Q", y=y)  # ty: ignore[unresolved-attribute]
+            alt.Chart(data).mark_circle(size=70, color=ORANGE).encode(x="difference:Q", y=y)  # ty: ignore[missing-attribute]
         )
         panels.append(
             alt.layer(_zero_rule(), bars, points).properties(
@@ -96,7 +96,7 @@ def hour_chart() -> alt.VConcatChart:
         chart = (
             alt.Chart(both)
             .mark_line(point=True)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("hour:Q", title="Local hour of day", axis=alt.Axis(values=[0, 6, 12, 18])),
                 y=alt.Y("gain:Q", title="Change in error (points)"),
                 color=alt.Color(
@@ -109,7 +109,7 @@ def hour_chart() -> alt.VConcatChart:
         panels.append(
             alt.layer(
                 chart,
-                alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(color=GREY).encode(y="y:Q"),  # ty: ignore[unresolved-attribute]
+                alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(color=GREY).encode(y="y:Q"),  # ty: ignore[missing-attribute]
             ).properties(width=WIDTH, height=170, title=label)
         )
     return alt.vconcat(*panels).properties(
@@ -142,7 +142,7 @@ def series_chart() -> alt.VConcatChart:
         dots = (
             alt.Chart(data)
             .mark_circle(size=70)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("gain:Q", title="Change in error (points of capacity; below 0 is better)"),
                 y=alt.Y("site:N", sort=order, title=None),
                 color=alt.Color(

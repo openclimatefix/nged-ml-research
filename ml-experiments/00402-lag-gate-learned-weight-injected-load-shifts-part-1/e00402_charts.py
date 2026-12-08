@@ -65,14 +65,14 @@ def event_figure(*, group: str, series: pl.DataFrame) -> None:
         )
         span = pl.DataFrame({"a": [0.0], "b": [(t1 - t0).total_seconds() / 86400.0]})  # ty: ignore[unsupported-operator]
         x = alt.X("day:Q", title="Days since the event began (valid time)")
-        shade = alt.Chart(span).mark_rect(color=ocf.GREY_3, opacity=0.5).encode(x="a:Q", x2="b:Q")  # ty: ignore[unresolved-attribute]
+        shade = alt.Chart(span).mark_rect(color=ocf.GREY_3, opacity=0.5).encode(x="a:Q", x2="b:Q")  # ty: ignore[missing-attribute]
         power = (
-            alt.Chart(w)  # ty: ignore[unresolved-attribute]
+            alt.Chart(w)  # ty: ignore[missing-attribute]
             .mark_line(color=ocf.DATA_BLUE, clip=True)
             .encode(x=x, y=alt.Y("actual:Q", title="Power (MW or MVA)"))
         )
         weight = (
-            alt.Chart(w)  # ty: ignore[unresolved-attribute]
+            alt.Chart(w)  # ty: ignore[missing-attribute]
             .mark_line(color=ocf.BRAND_ORANGE, clip=True)
             .encode(
                 x=x,
@@ -80,7 +80,7 @@ def event_figure(*, group: str, series: pl.DataFrame) -> None:
             )
         )
         rule = (
-            alt.Chart(pl.DataFrame({"y": [0.5]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"y": [0.5]}))  # ty: ignore[missing-attribute]
             .mark_rule(color=ocf.BLACK_1, strokeDash=[4, 3])
             .encode(y="y:Q")
         )

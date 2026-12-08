@@ -360,19 +360,19 @@ def small_multiples(
     withheld = (
         alt.Chart()
         .mark_rect(opacity=0.35, aria=False)
-        .encode(x=alt.X("days:Q", scale=x_scale), x2="days_end:Q", color=colour)  # ty: ignore[unresolved-attribute]
+        .encode(x=alt.X("days:Q", scale=x_scale), x2="days_end:Q", color=colour)  # ty: ignore[missing-attribute]
         .transform_filter(alt.datum.role == WITHHELD)
     )
     others = (
         alt.Chart()
         .mark_line(strokeWidth=0.4, opacity=0.5, aria=False, clip=True)
-        .encode(x=x, y=y, detail="member:N", color=colour)  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y=y, detail="member:N", color=colour)  # ty: ignore[missing-attribute]
         .transform_filter(alt.datum.role == OTHER)
     )
     control = (
         alt.Chart()
         .mark_line(strokeWidth=1.2, aria=False, clip=True)
-        .encode(x=x, y=y, color=colour)  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y=y, color=colour)  # ty: ignore[missing-attribute]
         .transform_filter((alt.datum.role == CONTROL) | (alt.datum.role == POWER))
     )
     panel = alt.layer(withheld, others, control).properties(
@@ -400,7 +400,7 @@ def small_multiples(
         ),
         data=data,
         spacing={"row": 4, "column": 6},
-    ).resolve_scale(y="independent")
+    ).resolve_scale(y="independent")  # ty: ignore[invalid-explicit-return]
 
 
 def _stack(*, chart: charts.Panel, text: examples.FigureText) -> alt.TopLevelMixin:
@@ -711,10 +711,10 @@ def figure_18(*, summary: pl.DataFrame) -> Figure:
         x=alt.X("column:N", sort=heat_columns, axis=x_axis), y=y
     )
     heat_chart = alt.layer(
-        heat_base.mark_rect(aria=False).encode(  # ty: ignore[unresolved-attribute]
+        heat_base.mark_rect(aria=False).encode(  # ty: ignore[missing-attribute]
             color=alt.Color("shade:N", scale=None)
         ),
-        heat_base.mark_text(fontSize=8, aria=False).encode(text="label:N"),  # ty: ignore[unresolved-attribute]
+        heat_base.mark_text(fontSize=8, aria=False).encode(text="label:N"),  # ty: ignore[missing-attribute]
     ).properties(width=6 * 56, height=len(FEATURES) * 16)
     range_base = alt.Chart(range_frame).encode(
         x=alt.X("column:N", sort=range_columns, axis=x_axis),
@@ -727,7 +727,7 @@ def figure_18(*, summary: pl.DataFrame) -> Figure:
     )
     range_chart = (
         range_base.mark_text(fontSize=8, aria=False)
-        .encode(text="label:N")  # ty: ignore[unresolved-attribute]
+        .encode(text="label:N")  # ty: ignore[missing-attribute]
         .properties(width=6 * 56, height=len(FEATURES) * 16)
     )
     heat_title = (

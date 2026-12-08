@@ -21,12 +21,12 @@ from datetime import datetime, timedelta
 
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
-import e00311_common as common  # isort: skip  # ty: ignore[unresolved-import]
-import e00311_fit as base  # isort: skip  # ty: ignore[unresolved-import]
-import e00330_common as c330  # isort: skip  # ty: ignore[unresolved-import]
-import e00330_fit as fit330  # isort: skip  # ty: ignore[unresolved-import]
+import e00311_common as common  # isort: skip  # ty: ignore[import-not-found]
+import e00311_fit as base  # isort: skip  # ty: ignore[import-not-found]
+import e00330_common as c330  # isort: skip  # ty: ignore[import-not-found]
+import e00330_fit as fit330  # isort: skip  # ty: ignore[import-not-found]
 import e00337_common as own  # isort: skip
 
 

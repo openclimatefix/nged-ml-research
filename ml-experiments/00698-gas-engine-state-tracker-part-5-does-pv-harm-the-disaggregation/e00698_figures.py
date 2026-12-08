@@ -26,7 +26,7 @@ from typing import Final
 import altair as alt
 import plotting.ocf_theme as ocf
 import polars as pl
-from e00698_common import (  # ty: ignore[unresolved-import]
+from e00698_common import (  # ty: ignore[import-not-found]
     AUDIT_PATH,
     CAPACITIES_MW,
     CRITERIA,
@@ -39,7 +39,7 @@ from e00698_common import (  # ty: ignore[unresolved-import]
     capacity_key,
     read_json,
 )
-from e00698_score import metrics  # ty: ignore[unresolved-import]
+from e00698_score import metrics  # ty: ignore[import-not-found]
 
 WIDTH: Final[int] = 680
 """`CONTENT_WIDTH_PX` of the docs pages."""
@@ -159,7 +159,7 @@ def figure_1(*, gate: dict, directory: Path = DOCS_DIR) -> Path:
             ).filter(pl.col("reading").is_not_nan())
             present = list(dict.fromkeys(s for s, _, _ in rows))
             panels.append(
-                alt.Chart(data, title=f"{HOST_TITLES[host]}, {cap} MW")  # ty: ignore[unresolved-attribute]
+                alt.Chart(data, title=f"{HOST_TITLES[host]}, {cap} MW")  # ty: ignore[missing-attribute]
                 .mark_line(point=True, aria=False)
                 .encode(
                     x=alt.X(
@@ -179,7 +179,7 @@ def figure_1(*, gate: dict, directory: Path = DOCS_DIR) -> Path:
                 .properties(width=WIDTH - 90, height=130)
             )
     chart = alt.vconcat(*panels).resolve_scale(color="shared")
-    chart = chart.properties(
+    chart = chart.properties(  # ty: ignore[missing-attribute]
         title=alt.TitleParams(
             "Median reading by fifth of solar output, May to September, 10:00 to 15:00 local time",
             subtitle=[
@@ -223,25 +223,25 @@ def figure_2(*, scores: dict, directory: Path = DOCS_DIR) -> Path:
     )
     for criterion in CRITERIA:
         part = data.filter(pl.col("criterion") == criterion)
-        base = alt.Chart(part, title=CRITERION_TITLES[criterion])  # ty: ignore[unresolved-attribute]
-        marks = base.mark_rule(aria=False).encode(  # ty: ignore[unresolved-attribute]
+        base = alt.Chart(part, title=CRITERION_TITLES[criterion])  # ty: ignore[missing-attribute]
+        marks = base.mark_rule(aria=False).encode(  # ty: ignore[missing-attribute]
             y=alt.Y("run:N", title=None),
             yOffset=alt.YOffset("contrast:N"),
             x=alt.X("lo:Q", title="Harm (positive is worse)"),
             x2="hi:Q",
             color=alt.Color("contrast:N", scale=scale, legend=alt.Legend(title=None, orient="top")),
         )
-        points = base.mark_point(filled=True, aria=False, size=40).encode(  # ty: ignore[unresolved-attribute]
+        points = base.mark_point(filled=True, aria=False, size=40).encode(  # ty: ignore[missing-attribute]
             y=alt.Y("run:N"),
             yOffset=alt.YOffset("contrast:N"),
             x="point:Q",
             color=alt.Color("contrast:N", scale=scale, legend=None),
         )
         zero = (
-            alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(aria=False, color=GREY).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(aria=False, color=GREY).encode(x="x:Q")  # ty: ignore[missing-attribute]
         )
         threshold = (
-            alt.Chart(pl.DataFrame({"x": [THRESHOLDS[criterion]]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"x": [THRESHOLDS[criterion]]}))  # ty: ignore[missing-attribute]
             .mark_rule(aria=False, strokeDash=[4, 3], color=GREY)
             .encode(x="x:Q")
         )
@@ -249,7 +249,7 @@ def figure_2(*, scores: dict, directory: Path = DOCS_DIR) -> Path:
     chart = (
         alt.vconcat(*panels)
         .resolve_scale(color="shared")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=alt.TitleParams(
                 "Harm to the tracker's labels from the level and from solar weather",
                 subtitle=[
@@ -301,7 +301,7 @@ def figure_3(*, scores: dict, directory: Path = DOCS_DIR) -> Path | None:
     present = [SHAPE_NAMES[s] for s in runs]
     scale = alt.Scale(domain=present, range=[SHAPE_COLOURS[s] for s in runs])
     panels = [
-        alt.Chart(data.filter(pl.col("metric") == metric), title=metric)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data.filter(pl.col("metric") == metric), title=metric)  # ty: ignore[missing-attribute]
         .mark_line(aria=False)
         .encode(
             x=alt.X(
@@ -320,7 +320,7 @@ def figure_3(*, scores: dict, directory: Path = DOCS_DIR) -> Path | None:
     chart = (
         alt.vconcat(*panels)
         .resolve_scale(color="shared")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=alt.TitleParams(
                 "Tracker scores by local hour at D8 before the engine",
                 subtitle=[
@@ -361,15 +361,15 @@ def figure_4(*, audit: dict, directory: Path = DOCS_DIR) -> Path:
     panels = []
     for check, title in CHECK_TITLES.items():
         part = data.filter(pl.col("check") == check)
-        base = alt.Chart(part, title=title)  # ty: ignore[unresolved-attribute]
-        rules = base.mark_rule(aria=False).encode(  # ty: ignore[unresolved-attribute]
+        base = alt.Chart(part, title=title)  # ty: ignore[missing-attribute]
+        rules = base.mark_rule(aria=False).encode(  # ty: ignore[missing-attribute]
             y=alt.Y("drops:N", title=None, sort=["With drops", "Without drops"]),
             yOffset=alt.YOffset("era:N"),
             x=alt.X("lo:Q", title="Flagged share (a share of half-hours)"),
             x2="hi:Q",
             color=alt.Color("era:N", scale=scale, legend=alt.Legend(title=None, orient="top")),
         )
-        points = base.mark_point(filled=True, aria=False, size=40).encode(  # ty: ignore[unresolved-attribute]
+        points = base.mark_point(filled=True, aria=False, size=40).encode(  # ty: ignore[missing-attribute]
             y=alt.Y("drops:N", sort=["With drops", "Without drops"]),
             yOffset=alt.YOffset("era:N"),
             x="point:Q",
@@ -379,7 +379,7 @@ def figure_4(*, audit: dict, directory: Path = DOCS_DIR) -> Path:
     chart = (
         alt.vconcat(*panels)
         .resolve_scale(color="shared", x="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=alt.TitleParams(
                 "D8's labels in the net era and in the solar era",
                 subtitle=[

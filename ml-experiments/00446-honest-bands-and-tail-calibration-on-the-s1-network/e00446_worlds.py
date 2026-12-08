@@ -203,9 +203,9 @@ def build_one(*, ranges: LabelRanges, observed: np.ndarray, rate: float, trimmed
 
 def build_all() -> list[str]:
     """Build the training worlds (both rates, both duration distributions) and the held-out ones."""
-    import e00087_common as common  # ty: ignore[unresolved-import]
-    import e00402_worlds as worlds402  # ty: ignore[unresolved-import]
-    import e00428_data as data  # ty: ignore[unresolved-import]
+    import e00087_common as common  # ty: ignore[import-not-found]
+    import e00402_worlds as worlds402  # ty: ignore[import-not-found]
+    import e00428_data as data  # ty: ignore[import-not-found]
 
     ctx = worlds402.load_context()
     stack, _ = data.load_stack(include_eval=False)

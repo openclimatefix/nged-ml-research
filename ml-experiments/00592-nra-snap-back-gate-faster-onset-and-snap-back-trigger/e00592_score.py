@@ -15,13 +15,13 @@ The band under every gate is experiment 584's C2: the widest of C1's band and it
 band while the gate is on and for 7 days after it releases, C1 elsewhere.
 """
 
-import e00581_bank as bank  # ty: ignore[unresolved-import]
-import e00582_arms as a  # ty: ignore[unresolved-import]
-import e00582_score as sc  # ty: ignore[unresolved-import]
-import e00583_common as c  # ty: ignore[unresolved-import]
-import e00583_score as s  # ty: ignore[unresolved-import]
-import e00584_score as k584  # ty: ignore[unresolved-import]
-import e00592_common as g  # ty: ignore[unresolved-import]
+import e00581_bank as bank  # ty: ignore[import-not-found]
+import e00582_arms as a  # ty: ignore[import-not-found]
+import e00582_score as sc  # ty: ignore[import-not-found]
+import e00583_common as c  # ty: ignore[import-not-found]
+import e00583_score as s  # ty: ignore[import-not-found]
+import e00584_score as k584  # ty: ignore[import-not-found]
+import e00592_common as g  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

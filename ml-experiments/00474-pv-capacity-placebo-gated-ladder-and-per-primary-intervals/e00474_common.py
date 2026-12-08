@@ -15,8 +15,8 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Final
 
-import e00129_common as common129  # ty: ignore[unresolved-import]
-import e00269_common as c269  # ty: ignore[unresolved-import]
+import e00129_common as common129  # ty: ignore[import-not-found]
+import e00269_common as c269  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.dp_features import FeatureCache, SiteFeatures, default_input_paths, unit_pv_shape
@@ -140,7 +140,7 @@ def pooled_shape(
             _RESPONSE_CACHE[key] = c269.learned_response(cache=cache, site=site, farm=farm)
         table = _RESPONSE_CACHE[key]
         shapes.append(
-            table.predict(  # ty: ignore[unresolved-attribute]
+            table.predict(  # ty: ignore[missing-attribute]
                 irradiance_w_m2=np.nan_to_num(sky),
                 elevation_deg=features.elevation_deg,
             )

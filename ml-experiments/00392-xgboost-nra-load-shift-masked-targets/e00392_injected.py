@@ -40,13 +40,13 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00087_fit_demand as fd  # ty: ignore[unresolved-import]
-import e00087_regimes as regimes  # ty: ignore[unresolved-import]
-import e00379_adapter as adapter  # ty: ignore[unresolved-import]
-import e00383_fit as base  # ty: ignore[unresolved-import]
-import e00392_fit as fit  # ty: ignore[unresolved-import]
-import e00392_score as score  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00087_fit_demand as fd  # ty: ignore[import-not-found]
+import e00087_regimes as regimes  # ty: ignore[import-not-found]
+import e00379_adapter as adapter  # ty: ignore[import-not-found]
+import e00383_fit as base  # ty: ignore[import-not-found]
+import e00392_fit as fit  # ty: ignore[import-not-found]
+import e00392_score as score  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 import xgboost as xgb

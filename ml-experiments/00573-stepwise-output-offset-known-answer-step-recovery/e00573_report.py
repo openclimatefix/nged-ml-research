@@ -6,7 +6,7 @@ Prints every number the page quotes.
 
 import json
 
-import e00573_steps as s  # ty: ignore[unresolved-import]
+import e00573_steps as s  # ty: ignore[import-not-found]
 import numpy as np
 
 R = s.WORK / "step1_run_r2"

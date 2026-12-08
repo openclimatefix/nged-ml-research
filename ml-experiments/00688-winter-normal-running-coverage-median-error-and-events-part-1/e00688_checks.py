@@ -7,7 +7,7 @@ The stored files hold quantiles only, so no mean forecast exists; the median's a
 error (percent of capacity, the two winter months, arm 2) stand beside the coverage contrasts.
 """
 
-import e00688_diagnose as dg  # ty: ignore[unresolved-import]
+import e00688_diagnose as dg  # ty: ignore[import-not-found]
 import numpy as np
 
 

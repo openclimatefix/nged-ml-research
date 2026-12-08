@@ -22,10 +22,10 @@ import json
 from dataclasses import dataclass
 from typing import Final
 
-import e00660_data as data  # ty: ignore[unresolved-import]
+import e00660_data as data  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-from e00660_ev1_real_edges import OFFSET_2019, verified_rows  # ty: ignore[unresolved-import]
+from e00660_ev1_real_edges import OFFSET_2019, verified_rows  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 DAY: Final[int] = data.DAY

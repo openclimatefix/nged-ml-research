@@ -18,8 +18,8 @@ import argparse
 import json
 from typing import Final
 
-import e00405_pv as pv  # ty: ignore[unresolved-import]
-import e00477_inject as inj  # ty: ignore[unresolved-import]
+import e00405_pv as pv  # ty: ignore[import-not-found]
+import e00477_inject as inj  # ty: ignore[import-not-found]
 import numpy as np
 
 KAT: Final = inj.WORK / "kat"
@@ -33,7 +33,7 @@ GATE_MARGIN: Final[float] = 0.20
 
 def table() -> dict[int, str]:
     """Return the primary index to site label for the signed Primaries."""
-    import e00397_prep as base  # ty: ignore[unresolved-import]
+    import e00397_prep as base  # ty: ignore[import-not-found]
 
     return {
         int(r["primary"]): r["site"]

@@ -33,15 +33,15 @@ from functools import partial
 from pathlib import Path
 from typing import Final
 
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00404_fit as fit  # ty: ignore[unresolved-import]
-import e00404_lagless as lagless  # ty: ignore[unresolved-import]
-import e00404_models as models  # ty: ignore[unresolved-import]
-import e00404_rows as rows_mod  # ty: ignore[unresolved-import]
-import e00404_score as score  # ty: ignore[unresolved-import]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00404_fit as fit  # ty: ignore[import-not-found]
+import e00404_lagless as lagless  # ty: ignore[import-not-found]
+import e00404_models as models  # ty: ignore[import-not-found]
+import e00404_rows as rows_mod  # ty: ignore[import-not-found]
+import e00404_score as score  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 WORK_DIR: Final[Path] = (
@@ -214,7 +214,7 @@ def fit_hn(*, month: str, seed: int, device: str, stride: int) -> Path:  # noqa:
     torch.manual_seed(seed)
     net = fit.build_network(arm="A0-inj", n_base=train.base.shape[1], n_trust=rows_mod.N_TRUST).to(
         device
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     optimiser = torch.optim.Adam(net.parameters(), lr=fit.LEARNING_RATE)
     tm = torch.tensor(scalers.target_mean, dtype=torch.float32, device=device)
     ts = torch.tensor(scalers.target_std, dtype=torch.float32, device=device)
@@ -225,7 +225,7 @@ def fit_hn(*, month: str, seed: int, device: str, stride: int) -> Path:  # noqa:
         "arm": "A0-inj",
         "month": month,
         "seed": seed,
-        "n_base": train.base.shape[1],  # ty: ignore[unresolved-attribute]
+        "n_base": train.base.shape[1],  # ty: ignore[missing-attribute]
         "target_mean": scalers.target_mean,
         "target_std": scalers.target_std,
         "standardiser_mean": scalers.standardiser.mean,
@@ -271,9 +271,9 @@ def fit_hn(*, month: str, seed: int, device: str, stride: int) -> Path:  # noqa:
                 scalers=scalers, metered=metered, masked=(), event_mask=mask, power=power,
             )  # fmt: skip
             log_w, mean, std = out[0] if isinstance(out[0], tuple) else out
-            z = (train.y[idx] - tm[train.primary[idx]]) / ts[train.primary[idx]]  # ty: ignore[unresolved-attribute]
+            z = (train.y[idx] - tm[train.primary[idx]]) / ts[train.primary[idx]]  # ty: ignore[missing-attribute]
             nll = models.mixture_nll_parts(log_w=log_w, mean=mean, std=std, z=z)
-            w = train.weight[idx]  # ty: ignore[unresolved-attribute]
+            w = train.weight[idx]  # ty: ignore[missing-attribute]
             loss = (nll * w).sum() / w.sum()
             optimiser.zero_grad()
             loss.backward()

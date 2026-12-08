@@ -88,11 +88,11 @@ def forest(
         color=alt.Color("arm:N", scale=alt.Scale(domain=domain, range=[v[1] for v in series.values()]),
                         legend=alt.Legend(title=None, orient="top", direction="vertical", labelLimit=500)),
     )  # fmt: skip
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#333333").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#333333").encode(x="x:Q")  # ty: ignore[missing-attribute]
     chart = (
         zero
-        + base.mark_rule(strokeWidth=2).encode(x=alt.X("low:Q", title=x_title), x2="high:Q")  # ty: ignore[unresolved-attribute]
-        + base.mark_point(filled=True, size=40).encode(x="estimate:Q")  # ty: ignore[unresolved-attribute]
+        + base.mark_rule(strokeWidth=2).encode(x=alt.X("low:Q", title=x_title), x2="high:Q")  # ty: ignore[missing-attribute]
+        + base.mark_point(filled=True, size=40).encode(x="estimate:Q")  # ty: ignore[missing-attribute]
     ).properties(width=WIDTH, height=height, title=_title(title, subtitle))
     _save(chart, name=name)
 
@@ -118,7 +118,7 @@ def absolute(*, scores: dict) -> None:
     ]
     domain = [v[0] for v in names.values()]
     chart = (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             y=alt.Y("arm:N", sort=domain, title=None),
@@ -175,12 +175,12 @@ def weeks(*, capacity_mw: float) -> None:
         axis=alt.Axis(values=list(range(8))),
     )
     band = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_area(opacity=0.2, color=ocf.BRAND_ORANGE, clip=True)
         .encode(x=x, y=alt.Y("low:Q", title="Apparent power (MVA)"), y2="high:Q")
     )
     lines = [
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_line(color=colour, strokeWidth=width, clip=True)
         .encode(x=x, y="v:Q", detail="segment:N")
         .transform_calculate(v=f"datum.{column}")
@@ -217,7 +217,7 @@ def reverse_flow(*, scores: dict) -> None:
         }
     )
     left = (
-        alt.Chart(months)  # ty: ignore[unresolved-attribute]
+        alt.Chart(months)  # ty: ignore[missing-attribute]
         .mark_bar(color=ocf.BRAND_ORANGE)
         .encode(
             x=alt.X(
@@ -230,7 +230,7 @@ def reverse_flow(*, scores: dict) -> None:
         )
     )
     right = (
-        alt.Chart(hours)  # ty: ignore[unresolved-attribute]
+        alt.Chart(hours)  # ty: ignore[missing-attribute]
         .mark_bar(color=ocf.DATA_BLUE)
         .encode(
             x=alt.X(

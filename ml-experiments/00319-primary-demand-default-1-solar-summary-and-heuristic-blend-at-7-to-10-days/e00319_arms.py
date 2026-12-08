@@ -26,8 +26,8 @@ import multiprocessing as mp
 from datetime import timedelta
 from typing import Final
 
-import e00184_common as c184  # ty: ignore[unresolved-import]
-import e00202_arms as arms  # ty: ignore[unresolved-import]
+import e00184_common as c184  # ty: ignore[import-not-found]
+import e00202_arms as arms  # ty: ignore[import-not-found]
 import e00319_common as common
 import numpy as np
 import polars as pl

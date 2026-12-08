@@ -29,12 +29,12 @@ parser.add_argument("--limit", type=int, default=None)
 ARGS = parser.parse_args(_argv[1:])
 sys.argv = [_argv[0], "coarse"]
 
-import e00510_common as c  # ty: ignore[unresolved-import]
-import e00511_common as k  # ty: ignore[unresolved-import]
-import e00567_fit as F  # ty: ignore[unresolved-import]
+import e00510_common as c  # ty: ignore[import-not-found]
+import e00511_common as k  # ty: ignore[import-not-found]
+import e00567_fit as F  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 sys.argv = _argv
 b = F.b
@@ -57,8 +57,8 @@ def fit_at(
     model.table = b.CTX["table_ft"]
     b.load_pretrained(model=model, path=F.pretrained_path(arm=arm, month=cell.month, seed=seed))
     if arm.aux:
-        torch.nn.init.zeros_(model.aux_head.weight)  # ty: ignore[invalid-argument-type, unresolved-attribute]
-        torch.nn.init.zeros_(model.aux_head.bias)  # ty: ignore[invalid-argument-type, unresolved-attribute]
+        torch.nn.init.zeros_(model.aux_head.weight)  # ty: ignore[invalid-argument-type, missing-attribute, missing-union-attribute]
+        torch.nn.init.zeros_(model.aux_head.bias)  # ty: ignore[invalid-argument-type, missing-attribute, missing-union-attribute]
     model.to(cell.device)
     aux = (t["aux_flag"], t["aux_frac"]) if arm.aux else None
     F.train(model=model, x=t["x"], z=t["z"], w=t["w"], p=t["p"], is_val=t["v"], seed=seed, lr=c.FINE_TUNE_LR,

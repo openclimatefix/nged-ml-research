@@ -23,13 +23,13 @@ uv run --no-sync python ml-experiments/00504-*/e00504_report.py
 import json
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00397_prep as prep397  # ty: ignore[unresolved-import]
-import e00454_score as score454  # ty: ignore[unresolved-import]
-import e00470_build as build470  # ty: ignore[unresolved-import]
-import e00470_score as score470  # ty: ignore[unresolved-import]
-import e00504_cams as cams_mod  # ty: ignore[unresolved-import]
-import e00504_score as score  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00397_prep as prep397  # ty: ignore[import-not-found]
+import e00454_score as score454  # ty: ignore[import-not-found]
+import e00470_build as build470  # ty: ignore[import-not-found]
+import e00470_score as score470  # ty: ignore[import-not-found]
+import e00504_cams as cams_mod  # ty: ignore[import-not-found]
+import e00504_score as score  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

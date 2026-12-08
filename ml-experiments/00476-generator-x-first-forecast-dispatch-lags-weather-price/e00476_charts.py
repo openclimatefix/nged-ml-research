@@ -10,8 +10,8 @@ from pathlib import Path
 from typing import Any, Final
 
 import altair as alt
-import e00476_fit as fit  # ty: ignore[unresolved-import]
-import e00476_score as score  # ty: ignore[unresolved-import]
+import e00476_fit as fit  # ty: ignore[import-not-found]
+import e00476_score as score  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from plotting import ocf_theme as ocf
@@ -39,9 +39,9 @@ def _save(chart: Any, name: str, *, private: bool = False) -> None:
     sized = chart.properties(width=CONTENT_WIDTH_PX - 160)
     target = PRIVATE / "figures" if private else DOCS_DIR
     target.mkdir(parents=True, exist_ok=True)
-    sized.save(target / name)  # ty: ignore[unresolved-attribute]
+    sized.save(target / name)  # ty: ignore[missing-attribute]
     if os.environ.get("E476_PNG"):
-        sized.save(Path(os.environ["E476_PNG"]) / name.replace(".svg", ".png"), scale_factor=1.5)  # ty: ignore[unresolved-attribute]
+        sized.save(Path(os.environ["E476_PNG"]) / name.replace(".svg", ".png"), scale_factor=1.5)  # ty: ignore[missing-attribute]
 
 
 def contrast_figure() -> None:
@@ -49,21 +49,21 @@ def contrast_figure() -> None:
     c = pl.read_csv(PRIVATE / "contrasts.csv").filter(
         (pl.col("band") == "days 1-10") & (pl.col("contrast") != "C2 A0 - persistence")
     )
-    base = alt.Chart(c).encode(y=alt.Y("contrast:N", title=None, sort=None))  # ty: ignore[unresolved-attribute]
-    rule = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#111827").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    base = alt.Chart(c).encode(y=alt.Y("contrast:N", title=None, sort=None))  # ty: ignore[missing-attribute]
+    rule = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#111827").encode(x="x:Q")  # ty: ignore[missing-attribute]
     band = (
-        alt.Chart(pl.DataFrame({"a": [-MDE], "b": [MDE]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"a": [-MDE], "b": [MDE]}))  # ty: ignore[missing-attribute]
         .mark_rect(color="#E5E7EB", opacity=0.7)
         .encode(x="a:Q", x2="b:Q")
     )
-    bars = base.mark_rule(strokeWidth=3, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=3, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "low:Q",
             title="Quantile score difference (points of maximum output; negative is better for the first arm)",
         ),
         x2="high:Q",
     )
-    dots = base.mark_point(filled=True, size=90, color=ocf.BRAND_ORANGE, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=90, color=ocf.BRAND_ORANGE, aria=False).encode(  # ty: ignore[missing-attribute]
         x="difference:Q"
     )
     _save(
@@ -96,7 +96,7 @@ def fold_figure() -> None:
             for k, v in json.loads(r["fold_differences"]).items()
         ]
     chart = (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_circle(size=110, aria=False)
         .encode(
             x=alt.X(
@@ -132,7 +132,7 @@ def lead_figure(table: pl.DataFrame) -> None:
         .with_columns(label=pl.col("arm").replace(ARM_LABELS))
     )
     chart = (
-        alt.Chart(t)  # ty: ignore[unresolved-attribute]
+        alt.Chart(t)  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X(
@@ -184,13 +184,13 @@ def example_figure(*, month: str, name: str, hours: float, start: float, title: 
         if False
         else one
     )
-    base = alt.Chart(d).encode(x=alt.X("lead:Q", title="Hours after the forecast origin"))  # ty: ignore[unresolved-attribute]
-    wide = base.mark_area(opacity=0.2, color=ocf.DATA_BLUE).encode(y="q05:Q", y2="q95:Q")  # ty: ignore[unresolved-attribute]
-    narrow = base.mark_area(opacity=0.35, color=ocf.DATA_BLUE).encode(y="q25:Q", y2="q75:Q")  # ty: ignore[unresolved-attribute]
-    med = base.mark_line(color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+    base = alt.Chart(d).encode(x=alt.X("lead:Q", title="Hours after the forecast origin"))  # ty: ignore[missing-attribute]
+    wide = base.mark_area(opacity=0.2, color=ocf.DATA_BLUE).encode(y="q05:Q", y2="q95:Q")  # ty: ignore[missing-attribute]
+    narrow = base.mark_area(opacity=0.35, color=ocf.DATA_BLUE).encode(y="q25:Q", y2="q75:Q")  # ty: ignore[missing-attribute]
+    med = base.mark_line(color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("q50:Q", title="Output (fraction of maximum absolute output)")
     )
-    act = base.mark_line(color=ocf.BRAND_ORANGE, strokeWidth=1.2).encode(y="actual:Q")  # ty: ignore[unresolved-attribute]
+    act = base.mark_line(color=ocf.BRAND_ORANGE, strokeWidth=1.2).encode(y="actual:Q")  # ty: ignore[missing-attribute]
     _save(
         alt.layer(wide, narrow, med, act).properties(
             height=HEIGHT,

@@ -4,12 +4,12 @@
 from pathlib import Path
 
 import altair as alt
-import e00454_score as score454  # ty: ignore[unresolved-import]
-import e00521_stats as s  # ty: ignore[unresolved-import]
+import e00454_score as score454  # ty: ignore[import-not-found]
+import e00521_stats as s  # ty: ignore[import-not-found]
 import numpy as np
 import plotting.ocf_theme as ocf
 import polars as pl
-from e00435_tailcore import widen  # ty: ignore[unresolved-import]
+from e00435_tailcore import widen  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 ID = "00547-lag-light-and-lag-free-blend-by-lead-band-stored-forecasts"
@@ -32,7 +32,7 @@ def figure_gap() -> None:
         .with_columns(gap=pl.col("crps") - pl.col("pool"))
     )
     chart = (
-        alt.Chart(data.to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(data.to_pandas())  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X("band:N", sort=BANDS, title="Lead time", axis=alt.Axis(labelAngle=0)),
@@ -58,7 +58,7 @@ def figure_gap() -> None:
 def figure_weights() -> None:
     w = pl.read_csv(SCORES / "weights.csv").filter(pl.col("set") == "eight")
     chart = (
-        alt.Chart(w.to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(w.to_pandas())  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X("band:N", sort=BANDS, title="Lead time", axis=alt.Axis(labelAngle=0)),
@@ -125,7 +125,7 @@ def figure_example() -> None:
 
     def panel(frame: pl.DataFrame, title: str, tick: list[int]) -> alt.LayerChart:
         band = (
-            alt.Chart(frame.to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(frame.to_pandas())  # ty: ignore[missing-attribute]
             .mark_area(opacity=0.2, color=ocf.DATA_GREEN)
             .encode(
                 x=alt.X(
@@ -136,7 +136,7 @@ def figure_example() -> None:
             )
         )
         lines = (
-            alt.Chart(  # ty: ignore[unresolved-attribute]
+            alt.Chart(  # ty: ignore[missing-attribute]
                 frame.unpivot(
                     on=["actual", "L-1d", "R-DW", "blend"],
                     index="hours",

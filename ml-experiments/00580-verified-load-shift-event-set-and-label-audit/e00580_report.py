@@ -1,7 +1,7 @@
 # ruff: noqa: D103, E501
 """Experiment 580, step 7: print the numbers and tables the write-up quotes (nothing else is quoted)."""
 
-import e00580_verify as v  # ty: ignore[unresolved-import]
+import e00580_verify as v  # ty: ignore[import-not-found]
 import polars as pl
 
 

@@ -15,7 +15,7 @@ import warnings
 from pathlib import Path
 from typing import Final
 
-import e00395_build as b395  # ty: ignore[unresolved-import]
+import e00395_build as b395  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.eval_protocol import metrics
@@ -83,7 +83,7 @@ def ensemble_features(*, label: str) -> pl.DataFrame:
 
 def build() -> None:
     """Join the spread and regime features to the S0M and S1M scored rows and write them."""
-    from e00377_adapter import series_table  # ty: ignore[unresolved-import]
+    from e00377_adapter import series_table  # ty: ignore[import-not-found]
 
     series = series_table()
     table = pl.read_parquet(WORK / "b_slice_table.parquet")

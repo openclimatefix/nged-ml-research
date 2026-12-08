@@ -32,7 +32,7 @@ import e00303_ens as ens  # noqa: E402
 import e00303_models as models  # noqa: E402
 import numpy as np  # noqa: E402
 import polars as pl  # noqa: E402
-import torch  # noqa: E402  # ty: ignore[unresolved-import]
+import torch  # noqa: E402  # ty: ignore[import-not-found]
 import xgboost as xgb  # noqa: E402
 
 SEEDS: Final[tuple[int, ...]] = (0, 1, 2)

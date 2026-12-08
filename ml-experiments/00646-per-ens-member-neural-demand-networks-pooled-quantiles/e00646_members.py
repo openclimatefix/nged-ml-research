@@ -12,11 +12,11 @@ available, read from experiment 397's `member` matrices; `n_avail` says how many
 
 from datetime import UTC, datetime
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00397_prep as prep  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00397_prep as prep  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 N_MEMBERS = 51
 N_WEATHER = len(prep.WEATHER)

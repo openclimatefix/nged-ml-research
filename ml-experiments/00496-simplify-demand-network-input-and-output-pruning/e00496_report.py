@@ -15,7 +15,7 @@ uv run --no-sync python ml-experiments/00496-*/e00496_report.py
 import json
 from typing import Final
 
-import e00496_score as score  # ty: ignore[unresolved-import]
+import e00496_score as score  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 
@@ -100,11 +100,11 @@ def comparison(*, name: str) -> None:
 
 def checks() -> None:
     """Print the audit checks: median minus mean forecast per Primary, and the median's error."""
-    import e00087_common as common  # ty: ignore[unresolved-import]
-    import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-    import e00425_prep as prep425  # ty: ignore[unresolved-import]
-    import e00470_build as build470  # ty: ignore[unresolved-import]
-    import e00470_score as score470  # ty: ignore[unresolved-import]
+    import e00087_common as common  # ty: ignore[import-not-found]
+    import e00377_adapter as adapter  # ty: ignore[import-not-found]
+    import e00425_prep as prep425  # ty: ignore[import-not-found]
+    import e00470_build as build470  # ty: ignore[import-not-found]
+    import e00470_score as score470  # ty: ignore[import-not-found]
 
     score.configure(comparison="a")
     sites = build470.site_map()

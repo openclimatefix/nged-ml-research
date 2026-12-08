@@ -16,9 +16,9 @@ scored year.
 
 from typing import Final
 
-import e00310_blend as b310  # ty: ignore[unresolved-import]
-import e00310_common as c310  # ty: ignore[unresolved-import]
-import e00310_score as s310  # ty: ignore[unresolved-import]
+import e00310_blend as b310  # ty: ignore[import-not-found]
+import e00310_common as c310  # ty: ignore[import-not-found]
+import e00310_score as s310  # ty: ignore[import-not-found]
 import e00321_assemble as asm
 import e00321_common as common
 import e00321_recal as recal

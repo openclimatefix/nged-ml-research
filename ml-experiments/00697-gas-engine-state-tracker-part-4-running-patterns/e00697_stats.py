@@ -18,8 +18,8 @@ from typing import Final
 
 import numpy as np
 import polars as pl
-from e00694_common import f1_counts, f1_of, load_panel  # ty: ignore[unresolved-import]
-from e00697_analysis import (  # ty: ignore[unresolved-import]
+from e00694_common import f1_counts, f1_of, load_panel  # ty: ignore[import-not-found]
+from e00697_analysis import (  # ty: ignore[import-not-found]
     BinnedShare,
     add_price_thirds,
     bin_shares,
@@ -42,7 +42,7 @@ from e00697_analysis import (  # ty: ignore[unresolved-import]
     usable,
     with_state,
 )
-from e00697_common import (  # ty: ignore[unresolved-import]
+from e00697_common import (  # ty: ignore[import-not-found]
     BLOCK_NAMES,
     DATA_DIR,
     E695_DIR,
@@ -62,7 +62,7 @@ from e00697_common import (  # ty: ignore[unresolved-import]
     panel_array,
     spell_quantiles,
 )
-from e00697_frame import load_frame  # ty: ignore[unresolved-import]
+from e00697_frame import load_frame  # ty: ignore[import-not-found]
 
 NULL_FRAMES: Final[tuple[str, ...]] = (
     "c1_null",
@@ -364,8 +364,8 @@ def c4_reproduction() -> dict[str, float | bool]:
     This repeats `run_g1` of `e00695_checks.py` without its imports of the network code. The
     observed half-hours come from the panel's reading of the host, which is the same cleaned series.
     """
-    from e00695_common import FOLD_MONTHS, HOLDOUT, fold_refit, grid_index  # ty: ignore[unresolved-import]
-    from e00695_engine import drive_series  # ty: ignore[unresolved-import]
+    from e00695_common import FOLD_MONTHS, HOLDOUT, fold_refit, grid_index  # ty: ignore[import-not-found]
+    from e00695_engine import drive_series  # ty: ignore[import-not-found]
 
     host = json.loads((E695_DIR / "host.json").read_text())["host"]
     reading = panel_array(panel=load_panel(), label=host, key="power")

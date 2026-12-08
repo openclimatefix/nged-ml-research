@@ -21,13 +21,13 @@ import os
 import pickle
 from datetime import UTC, datetime
 
-import e00295_common as c295  # ty: ignore[unresolved-import]
+import e00295_common as c295  # ty: ignore[import-not-found]
 import e00328_common as c
 import e00328_detect as d328
 import e00328_detectors as det
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.dp_ens_weather import replace_site
 from studies.dp_features import FeatureCache, naive_utc
 from studies.dp_gam import GamSpec, TrainingWindow, fit_gam, predict_gam

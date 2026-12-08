@@ -35,15 +35,15 @@ parser.add_argument("--aux-weight", type=float, default=0.1)
 ARGS = parser.parse_args(_argv[1:])
 sys.argv = [_argv[0], "step2"]  # experiment 566 parses its own arguments at import
 
-import e00510_common as c  # ty: ignore[unresolved-import]
-import e00511_common as k  # ty: ignore[unresolved-import]
-import e00560_data as d  # ty: ignore[unresolved-import]
-import e00566_fit as f566  # ty: ignore[unresolved-import]
-import e00567_model as m  # ty: ignore[unresolved-import]
-import e00567_world as w  # ty: ignore[unresolved-import]
+import e00510_common as c  # ty: ignore[import-not-found]
+import e00511_common as k  # ty: ignore[import-not-found]
+import e00560_data as d  # ty: ignore[import-not-found]
+import e00566_fit as f566  # ty: ignore[import-not-found]
+import e00567_model as m  # ty: ignore[import-not-found]
+import e00567_world as w  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 sys.argv = _argv
@@ -100,8 +100,8 @@ class Topology:
     """
 
     def __init__(self) -> None:
-        import e00402_inject as inj  # ty: ignore[unresolved-import]
-        import e00402_worlds as worlds402  # ty: ignore[unresolved-import]
+        import e00402_inject as inj  # ty: ignore[import-not-found]
+        import e00402_worlds as worlds402  # ty: ignore[import-not-found]
 
         self.ctx = worlds402.load_context()
         self.labels = list(self.ctx.labels)
@@ -459,8 +459,8 @@ class Cell:
         model.table = b.CTX["table_ft"]
         b.load_pretrained(model=model, path=pretrained_path(arm=arm, month=self.month, seed=seed))
         if arm.aux:  # the pretrained head read mixer_pre's hidden layer; mixer_ft is fresh
-            torch.nn.init.zeros_(model.aux_head.weight)  # ty: ignore[invalid-argument-type, unresolved-attribute]
-            torch.nn.init.zeros_(model.aux_head.bias)  # ty: ignore[invalid-argument-type, unresolved-attribute]
+            torch.nn.init.zeros_(model.aux_head.weight)  # ty: ignore[invalid-argument-type, missing-attribute, missing-union-attribute]
+            torch.nn.init.zeros_(model.aux_head.bias)  # ty: ignore[invalid-argument-type, missing-attribute, missing-union-attribute]
         model.to(self.device)
         aux = (t["aux_flag"], t["aux_frac"]) if arm.aux else None
         train(model=model, x=t["x"], z=t["z"], w=t["w"], p=t["p"], is_val=t["v"], seed=seed,

@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 from typing import Final
 
-import e00389_calibrate as cal  # ty: ignore[unresolved-import]
+import e00389_calibrate as cal  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

@@ -7,7 +7,7 @@ The figures are the window contrast on cold nights by lead band, and the injecte
 from pathlib import Path
 
 import altair as alt
-import e00521_stats as s  # ty: ignore[unresolved-import]
+import e00521_stats as s  # ty: ignore[import-not-found]
 import plotting.ocf_theme as ocf
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
@@ -22,7 +22,7 @@ contrasts = pl.read_csv(ML_EXPERIMENTS_DATA_DIR / ID / "scores" / "contrasts.csv
     & pl.col("band").is_in(BANDS)
     & pl.col("contrast").is_in(["RDW-T - RDW-Tnull", "RDW-T - R-DW"])
 )
-base = alt.Chart(contrasts.to_pandas()).encode(  # ty: ignore[unresolved-attribute]
+base = alt.Chart(contrasts.to_pandas()).encode(  # ty: ignore[missing-attribute]
     x=alt.X("band:N", sort=BANDS, title="Lead time", axis=alt.Axis(labelAngle=0)),
     color=alt.Color(
         "contrast:N",
@@ -35,14 +35,14 @@ base = alt.Chart(contrasts.to_pandas()).encode(  # ty: ignore[unresolved-attribu
 )
 fig1 = (
     (
-        base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule().encode(  # ty: ignore[missing-attribute]
             y=alt.Y(
                 "low_month:Q",
                 title="CRPS difference (points of capacity; below zero favours the windows)",
             ),
             y2="high_month:Q",
         )
-        + base.mark_point(filled=True, size=50).encode(y="difference:Q")  # ty: ignore[unresolved-attribute]
+        + base.mark_point(filled=True, size=50).encode(y="difference:Q")  # ty: ignore[missing-attribute]
     )
     .properties(width=300, height=240)
     .facet(
@@ -57,7 +57,7 @@ leak = pl.read_csv(ML_EXPERIMENTS_DATA_DIR / ID / "scores" / "stress_leak.csv").
 )
 arms = ["L-1d", "R-DW", "RDW-T", "RDW-Tnull"]
 fig2 = (
-    alt.Chart(leak.to_pandas())  # ty: ignore[unresolved-attribute]
+    alt.Chart(leak.to_pandas())  # ty: ignore[missing-attribute]
     .mark_bar()
     .encode(
         x=alt.X(

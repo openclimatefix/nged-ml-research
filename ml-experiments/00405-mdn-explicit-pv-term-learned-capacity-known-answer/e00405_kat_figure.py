@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 
 import altair as alt
-import e00405_pv as pv  # ty: ignore[unresolved-import]
+import e00405_pv as pv  # ty: ignore[import-not-found]
 import polars as pl
 from plotting import ocf_theme as theme
 
@@ -40,7 +40,7 @@ def main() -> None:
     bars = (
         alt.Chart(data)
         .mark_bar()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("site:N", title=None, sort=list(pv.SIGNED_SIX)),
             y=alt.Y(
                 "value:Q", title="Recovered share of the injected capacity (after the divisor)"

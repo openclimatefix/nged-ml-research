@@ -9,8 +9,8 @@ v3+D5 run; C1 = V of the P5 run; C2 = A2, C3 = Union, C4 and C4u = the width-mat
 import io
 from contextlib import redirect_stdout
 
-import e00582_arms as a  # ty: ignore[unresolved-import]
-import e00583_score as s  # ty: ignore[unresolved-import]
+import e00582_arms as a  # ty: ignore[import-not-found]
+import e00583_score as s  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

@@ -21,8 +21,8 @@ from typing import Any, Final
 
 import numpy as np
 import polars as pl
-from e00210_analysis import detector_rates  # ty: ignore[unresolved-import]
-from e00431_analysis import add_features, auc, stratified_auc  # ty: ignore[unresolved-import]
+from e00210_analysis import detector_rates  # ty: ignore[import-not-found]
+from e00431_analysis import add_features, auc, stratified_auc  # ty: ignore[import-not-found]
 from sklearn.linear_model import LogisticRegression
 
 DATA_ROOT: Final[Path] = Path(os.environ["DATA_PATH_INTERNAL"]) / "ml-experiments"

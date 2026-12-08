@@ -60,11 +60,11 @@ def figure_1(*, mismatch: pl.DataFrame, post_hoc: pl.DataFrame) -> None:
         ),
     )
     reference = alt.Chart(pl.DataFrame({"y": [1.0]}))
-    rule = reference.mark_rule(color="#444444", strokeDash=[4, 3]).encode(  # ty: ignore[unresolved-attribute]
+    rule = reference.mark_rule(color="#444444", strokeDash=[4, 3]).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("y:Q", scale=scale)
     )
     chart = (
-        rule + base.mark_line(point=True, strokeWidth=2).encode()  # ty: ignore[unresolved-attribute]
+        rule + base.mark_line(point=True, strokeWidth=2).encode()  # ty: ignore[missing-attribute]
     ).properties(
         width=CONTENT_WIDTH_PX - 70,
         height=240,
@@ -135,14 +135,14 @@ def figure_2(*, planned: pl.DataFrame, exploratory: pl.DataFrame) -> None:
     zero = alt.Chart(pl.DataFrame({"x": [0.0], "text": ["same as reference"]}))
     threshold = alt.Chart(pl.DataFrame({"x": [THRESHOLD], "text": ["planned: -0.03"]}))
     chart = (
-        zero.mark_rule(color="#444444", strokeDash=[4, 3]).encode(x=alt.X("x:Q", scale=scale))  # ty: ignore[unresolved-attribute]
-        + threshold.mark_rule(color=ocf.BRAND_ORANGE, strokeDash=[2, 2]).encode(  # ty: ignore[unresolved-attribute]
+        zero.mark_rule(color="#444444", strokeDash=[4, 3]).encode(x=alt.X("x:Q", scale=scale))  # ty: ignore[missing-attribute]
+        + threshold.mark_rule(color=ocf.BRAND_ORANGE, strokeDash=[2, 2]).encode(  # ty: ignore[missing-attribute]
             x=alt.X("x:Q", scale=scale)
         )
-        + base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+        + base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
             x=alt.X("lower:Q", title=title, scale=scale), x2="upper:Q"
         )
-        + base.mark_circle(size=70, opacity=1.0).encode(  # ty: ignore[unresolved-attribute]
+        + base.mark_circle(size=70, opacity=1.0).encode(  # ty: ignore[missing-attribute]
             x=alt.X("difference:Q", title=title, scale=scale)
         )
     ).properties(

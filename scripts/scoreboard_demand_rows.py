@@ -25,10 +25,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00378_arms as arms  # ty: ignore[unresolved-import]
-import e00378_common as common  # ty: ignore[unresolved-import]
-import e00378_score as score378  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00378_arms as arms  # ty: ignore[import-not-found]
+import e00378_common as common  # ty: ignore[import-not-found]
+import e00378_score as score378  # ty: ignore[import-not-found]
 import polars as pl
 from studies.dp_features import default_input_paths, load_or_build_feature_cache
 from studies.eval_protocol import metrics

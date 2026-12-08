@@ -18,8 +18,8 @@ import shutil
 from pathlib import Path
 from typing import Final
 
-import e00152_common as common  # ty: ignore[unresolved-import]
-import e00152_engine as engine  # ty: ignore[unresolved-import]
+import e00152_common as common  # ty: ignore[import-not-found]
+import e00152_engine as engine  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 SLUG: Final[str] = "mva-fold-stage-two-at-eight-primaries"

@@ -12,9 +12,9 @@ manual heuristic and climatology as references.
 
 from typing import Final
 
-import e00311_common as common  # isort: skip  # ty: ignore[unresolved-import]
-import e00311_score as base  # isort: skip  # ty: ignore[unresolved-import]
-import e00330_common as c330  # isort: skip  # ty: ignore[unresolved-import]
+import e00311_common as common  # isort: skip  # ty: ignore[import-not-found]
+import e00311_score as base  # isort: skip  # ty: ignore[import-not-found]
+import e00330_common as c330  # isort: skip  # ty: ignore[import-not-found]
 import e00337_common as own  # isort: skip
 import numpy as np
 import polars as pl

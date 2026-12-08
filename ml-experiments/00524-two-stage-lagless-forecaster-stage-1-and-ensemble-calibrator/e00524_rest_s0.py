@@ -14,17 +14,17 @@ form-B stage 2 trained on cross-fitted stage-1 outputs of the corrected ENS rows
 import argparse
 import time
 
-import e00397_prep as prep397  # ty: ignore[unresolved-import]
-import e00418_prep as prep418  # ty: ignore[unresolved-import]
-import e00428_data as data  # ty: ignore[unresolved-import]
-import e00510_common as c  # ty: ignore[unresolved-import]
-import e00510_fit as fit510  # ty: ignore[unresolved-import]
+import e00397_prep as prep397  # ty: ignore[import-not-found]
+import e00418_prep as prep418  # ty: ignore[import-not-found]
+import e00428_data as data  # ty: ignore[import-not-found]
+import e00510_common as c  # ty: ignore[import-not-found]
+import e00510_fit as fit510  # ty: ignore[import-not-found]
 import e00524_rest_score as rs
 import e00524_stage1 as s1
 import e00524_stage2 as s2
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 WEATHER = prep397.WEATHER
 NW = len(WEATHER)
@@ -107,13 +107,13 @@ class Form2(torch.nn.Module):
             torch.nn.ReLU(),
             torch.nn.Linear(32, NW),
         )
-        torch.nn.init.zeros_(self.net[-1].weight)
-        torch.nn.init.zeros_(self.net[-1].bias)
+        torch.nn.init.zeros_(self.net[-1].weight)  # ty: ignore[invalid-argument-type]
+        torch.nn.init.zeros_(self.net[-1].bias)  # ty: ignore[invalid-argument-type]
 
     def forward(self, x, side):
         return x + self.net(torch.cat([x, side], dim=1))
 
-    def apply(self, x, side):
+    def apply(self, x, side):  # ty: ignore[incompatible-method-override]
         out = []
         with torch.no_grad():
             for a in range(0, len(x), 262_144):
@@ -186,7 +186,7 @@ def train_form2(
             stale += 1
             if stale >= patience:
                 break
-    model.load_state_dict(state)
+    model.load_state_dict(state)  # ty: ignore[invalid-argument-type]
     model.eval()
     return model.cpu()
 

@@ -16,7 +16,7 @@ generator, files in the `_b660` folders).
 import sys
 from functools import cache
 
-import e00677_bank_score as bank677  # ty: ignore[unresolved-import]
+import e00677_bank_score as bank677  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from e00699_common import (

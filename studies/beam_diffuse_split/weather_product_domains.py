@@ -197,7 +197,7 @@ def _degree_labels(
     return (
         alt.Chart(alt.Data(values=rows))
         .mark_text(font=ocf.FONT_LABEL, fontSize=10, color=ocf.TEXT, align=align, dx=dx)
-        .encode(longitude="lon:Q", latitude="lat:Q", text="text:N")  # ty: ignore[unresolved-attribute]
+        .encode(longitude="lon:Q", latitude="lat:Q", text="text:N")  # ty: ignore[missing-attribute]
     )
 
 
@@ -237,7 +237,7 @@ def domain_map() -> alt.LayerChart:
     domains_layer = (
         alt.Chart(alt.Data(values=domains))
         .mark_geoshape(fillOpacity=0.12, strokeWidth=2.5, clip=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             fill=alt.Fill("properties.product:N", scale=colour_scale, legend=legend),
             stroke=alt.Stroke("properties.product:N", scale=colour_scale, legend=legend),
             strokeDash=alt.StrokeDash("properties.product:N", scale=dash_scale, legend=legend),
@@ -253,7 +253,7 @@ def domain_map() -> alt.LayerChart:
             )
         )
         .mark_text(font=ocf.FONT_TEXT, fontSize=12, color=ocf.TEXT, align="left", lineHeight=15)
-        .encode(longitude="lon:Q", latitude="lat:Q", text="text:N")  # ty: ignore[unresolved-attribute]
+        .encode(longitude="lon:Q", latitude="lat:Q", text="text:N")  # ty: ignore[missing-attribute]
     )
     return (
         # `graticule` and the two land layers carry no `.encode()` to hang the usual suppression

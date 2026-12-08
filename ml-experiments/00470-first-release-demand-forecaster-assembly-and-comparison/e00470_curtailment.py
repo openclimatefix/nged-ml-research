@@ -14,15 +14,15 @@ uv run --no-sync python ml-experiments/00470-*/e00470_curtailment.py
 
 from typing import Final
 
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00425_prep as prep425  # ty: ignore[unresolved-import]
-import e00448_refs as base  # ty: ignore[unresolved-import]
-import e00449_curtailment as c449  # ty: ignore[unresolved-import]
-import e00470_build as build470  # ty: ignore[unresolved-import]
-import e00470_score as score470  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00425_prep as prep425  # ty: ignore[import-not-found]
+import e00448_refs as base  # ty: ignore[import-not-found]
+import e00449_curtailment as c449  # ty: ignore[import-not-found]
+import e00470_build as build470  # ty: ignore[import-not-found]
+import e00470_score as score470  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-from e00435_tailcore import widen  # ty: ignore[unresolved-import]
+from e00435_tailcore import widen  # ty: ignore[import-not-found]
 
 MONTHS: Final[tuple[str, ...]] = build470.MONTHS
 RESAMPLES: Final[int] = 20_000

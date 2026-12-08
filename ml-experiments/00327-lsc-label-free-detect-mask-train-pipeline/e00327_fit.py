@@ -21,10 +21,10 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Final
 
-import e00130_gam_panel as g  # ty: ignore[unresolved-import]
+import e00130_gam_panel as g  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.dp_gam import TrainingWindow, fit_gam, predict_gam
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 

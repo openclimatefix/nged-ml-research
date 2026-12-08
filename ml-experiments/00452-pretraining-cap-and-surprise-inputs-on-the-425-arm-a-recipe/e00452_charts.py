@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00452_lagless as lagless  # ty: ignore[unresolved-import]
+import e00452_lagless as lagless  # ty: ignore[import-not-found]
 import plotting.ocf_theme as ocf
 import polars as pl
 
@@ -47,14 +47,14 @@ def contrasts() -> None:
     )  # fmt: skip
     base = alt.Chart(frame).encode(y=alt.Y("setting:N", sort=list(LABELS.values()), title=None))
     layer = (
-        base.mark_rule(color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule(color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "low_bonferroni:Q", title="CRPS difference (points of capacity; negative is better)"
             ),
             x2="high_bonferroni:Q",
         )
-        + base.mark_point(color=ocf.DATA_BLUE, filled=True, size=60).encode(x="difference:Q")  # ty: ignore[unresolved-attribute]
-        + alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(strokeDash=[4, 3]).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        + base.mark_point(color=ocf.DATA_BLUE, filled=True, size=60).encode(x="difference:Q")  # ty: ignore[missing-attribute]
+        + alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(strokeDash=[4, 3]).encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     faceted = layer.properties(width=300).facet(
         column=alt.Column("group:N", title=None), data=frame
@@ -77,12 +77,12 @@ def example(
     part = rows.filter((pl.col("origin_us") == origin) & (pl.col("lead") <= hours)).with_columns(
         time=pl.from_epoch("valid_us", time_unit="us")
     )
-    band = lambda lo, hi, opacity: alt.Chart(part).mark_area(opacity=opacity, color=ocf.DATA_BLUE).encode(  # noqa: E731  # ty: ignore[unresolved-attribute]
+    band = lambda lo, hi, opacity: alt.Chart(part).mark_area(opacity=opacity, color=ocf.DATA_BLUE).encode(  # noqa: E731  # ty: ignore[missing-attribute]
         x=alt.X("time:T", title=None), y=alt.Y(f"{lo}:Q", title="Demand (fraction of capacity)"), y2=f"{hi}:Q"
     )  # fmt: skip
-    line = alt.Chart(part).mark_line(color=ocf.DATA_BLUE).encode(x="time:T", y="q50:Q")  # ty: ignore[unresolved-attribute]
+    line = alt.Chart(part).mark_line(color=ocf.DATA_BLUE).encode(x="time:T", y="q50:Q")  # ty: ignore[missing-attribute]
     actual = (
-        alt.Chart(part).mark_line(color="black", strokeDash=[3, 2]).encode(x="time:T", y="actual:Q")  # ty: ignore[unresolved-attribute]
+        alt.Chart(part).mark_line(color="black", strokeDash=[3, 2]).encode(x="time:T", y="actual:Q")  # ty: ignore[missing-attribute]
     )
     (band("q05", "q95", 0.2) + band("q25", "q75", 0.4) + line + actual).properties(
         width=480, title=title

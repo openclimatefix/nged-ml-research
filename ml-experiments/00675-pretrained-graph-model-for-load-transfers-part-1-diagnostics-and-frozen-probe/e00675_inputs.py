@@ -27,7 +27,7 @@ from __future__ import annotations
 import math
 from typing import Final
 
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 CLIP: Final[float] = 30.0
 SCALE: Final[float] = 0.2

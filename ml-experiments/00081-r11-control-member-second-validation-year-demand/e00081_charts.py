@@ -81,7 +81,7 @@ def _title(*, text: str, lines: list[str]) -> alt.TitleParams:
 
 
 def _zero_rule() -> alt.Chart:
-    return alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#999999").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    return alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#999999").encode(x="x:Q")  # ty: ignore[missing-attribute]
 
 
 def _planned(*, folder: Path, fold: str, level_label: str) -> pl.DataFrame:
@@ -115,7 +115,7 @@ def figure_1(*, folder: Path) -> alt.TopLevelMixin:
                 axis=alt.Axis(labelLimit=380),
             )
         )
-        points = base.mark_point(filled=True, size=60, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+        points = base.mark_point(filled=True, size=60, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "difference:Q",
                 title=(
@@ -124,7 +124,7 @@ def figure_1(*, folder: Path) -> alt.TopLevelMixin:
                 ),
             )
         )
-        bars = base.mark_rule(color=ocf.DATA_BLUE).encode(x="lower:Q", x2="upper:Q")  # ty: ignore[unresolved-attribute]
+        bars = base.mark_rule(color=ocf.DATA_BLUE).encode(x="lower:Q", x2="upper:Q")  # ty: ignore[missing-attribute]
         panels.append(
             alt.layer(_zero_rule(), bars, points).properties(
                 width=PLOT_WIDTH,
@@ -135,7 +135,7 @@ def figure_1(*, folder: Path) -> alt.TopLevelMixin:
     return (
         alt.vconcat(*panels)
         .resolve_scale(x="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text="Planned contrasts of weekly and monthly retraining, control-member forecasts",
                 lines=[
@@ -171,14 +171,14 @@ def figure_2(*, folder: Path) -> alt.TopLevelMixin:
             legend=alt.Legend(orient="top", title=None),
         ),
     )
-    points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "qs:Q",
             title="Quantile score (points of capacity; smaller is better)",
             scale=alt.Scale(zero=False),
         )
     )
-    bars = base.mark_rule().encode(x="qs_lower:Q", x2="qs_upper:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(x="qs_lower:Q", x2="qs_upper:Q")  # ty: ignore[missing-attribute]
     return alt.layer(bars, points).properties(
         width=PLOT_WIDTH,
         height=24 * data.height + 20,
@@ -203,7 +203,7 @@ def figure_3(*, folder: Path) -> alt.TopLevelMixin:
     bands = [name for name, _, _ in common.LEAD_BANDS]
     data = absolute.with_columns(label=pl.col("arm").replace_strict(ARM_LABELS))
     return (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X("scope:N", sort=bands, title="Lead time", axis=alt.Axis(labelAngle=0)),
@@ -254,10 +254,10 @@ def figure_4(*, folder: Path) -> alt.TopLevelMixin:
             continue
         order = sorted(data["site"].to_list(), key=lambda s: int(s[1:]))
         base = alt.Chart(data).encode(y=alt.Y("site:N", sort=order, title=None))
-        points = base.mark_point(filled=True, size=50, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+        points = base.mark_point(filled=True, size=50, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
             x=alt.X("difference:Q", title="Quantile score difference (points of capacity)")
         )
-        bars = base.mark_rule(color=ocf.DATA_BLUE).encode(x="lower:Q", x2="upper:Q")  # ty: ignore[unresolved-attribute]
+        bars = base.mark_rule(color=ocf.DATA_BLUE).encode(x="lower:Q", x2="upper:Q")  # ty: ignore[missing-attribute]
         panels.append(
             alt.layer(_zero_rule(), bars, points).properties(
                 width=PLOT_WIDTH,
@@ -268,7 +268,7 @@ def figure_4(*, folder: Path) -> alt.TopLevelMixin:
     return (
         alt.vconcat(*panels)
         .resolve_scale(x="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text="Each substation on its own, control-only fold",
                 lines=[
@@ -292,7 +292,7 @@ def figure_5(*, folder: Path) -> alt.TopLevelMixin:
         pl.col("grouping") == "month of forecast start"
     )
     return (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_bar(color=ocf.DATA_BLUE)
         .encode(
             x=alt.X("group:N", title="Month of forecast start (2023)", axis=alt.Axis(labelAngle=0)),

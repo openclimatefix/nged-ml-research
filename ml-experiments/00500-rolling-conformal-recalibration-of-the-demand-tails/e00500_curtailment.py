@@ -15,11 +15,11 @@ systemd-run --user --scope -p MemoryMax=8G -p OOMPolicy=continue \
 
 from typing import Final
 
-import e00448_refs as base  # ty: ignore[unresolved-import]
-import e00449_curtailment as c449  # ty: ignore[unresolved-import]
-import e00470_build as build470  # ty: ignore[unresolved-import]
-import e00470_curtailment as c470  # ty: ignore[unresolved-import]
-import e00500_conformal as conformal  # ty: ignore[unresolved-import]
+import e00448_refs as base  # ty: ignore[import-not-found]
+import e00449_curtailment as c449  # ty: ignore[import-not-found]
+import e00470_build as build470  # ty: ignore[import-not-found]
+import e00470_curtailment as c470  # ty: ignore[import-not-found]
+import e00500_conformal as conformal  # ty: ignore[import-not-found]
 import polars as pl
 
 VARIANTS: Final[tuple[str, ...]] = (

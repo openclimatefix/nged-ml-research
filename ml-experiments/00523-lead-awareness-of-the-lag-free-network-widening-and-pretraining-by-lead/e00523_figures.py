@@ -21,10 +21,10 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00521_refs as refs  # ty: ignore[unresolved-import]
-import e00521_stats as st  # ty: ignore[unresolved-import]
-import e00523_panel as panel  # ty: ignore[unresolved-import]
-import e00523_scores as sc  # ty: ignore[unresolved-import]
+import e00521_refs as refs  # ty: ignore[import-not-found]
+import e00521_stats as st  # ty: ignore[import-not-found]
+import e00523_panel as panel  # ty: ignore[import-not-found]
+import e00523_scores as sc  # ty: ignore[import-not-found]
 import polars as pl
 from plotting import ocf_theme as theme
 
@@ -47,10 +47,10 @@ ARM_COLOURS: Final[dict[str, str]] = {
 def zero_rule() -> alt.Chart:
     """Return a horizontal rule at zero."""
     return (
-        alt.Chart(pl.DataFrame({"y": [0.0]}).to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [0.0]}).to_pandas())  # ty: ignore[missing-attribute]
         .mark_rule(color=theme.BLACK_2)
         .encode(y="y:Q")
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
 
 
 def interval_panels(
@@ -62,14 +62,14 @@ def interval_panels(
         part = table.filter(pl.col("set") == key).to_pandas()
         base = alt.Chart(part).encode(
             x=alt.X("band:N", sort=BAND_ORDER, title="Lead time of the forecast")
-        )  # ty: ignore[unresolved-attribute]
-        month_bar = base.mark_rule(strokeWidth=1.5, color=theme.DATA_SKY).encode(  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
+        month_bar = base.mark_rule(strokeWidth=1.5, color=theme.DATA_SKY).encode(  # ty: ignore[missing-attribute]
             y=alt.Y("low_bonferroni_month:Q", title=ytitle), y2="high_bonferroni_month:Q"
         )
-        day_bar = base.mark_rule(strokeWidth=4, color=theme.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+        day_bar = base.mark_rule(strokeWidth=4, color=theme.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
             y="low_bonferroni_day:Q", y2="high_bonferroni_day:Q"
         )
-        dot = base.mark_point(filled=True, size=70, color=theme.BLACK_2).encode(y="difference:Q")  # ty: ignore[unresolved-attribute]
+        dot = base.mark_point(filled=True, size=70, color=theme.BLACK_2).encode(y="difference:Q")  # ty: ignore[missing-attribute]
         panels.append(
             alt.layer(zero_rule(), month_bar, day_bar, dot).properties(
                 width=WIDTH, height=190, title=alt.TitleParams(label, anchor="start")
@@ -138,7 +138,7 @@ def figure_width_growth() -> None:
         panels.append(
             alt.Chart(part)
             .mark_bar()
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("arm:N", sort=list(ARM_COLOURS), title=None),
                 xOffset="kind:N",
                 y=alt.Y("growth:Q", title="Width growth (%)"),
@@ -176,7 +176,7 @@ def figure_lead_swap() -> None:
         panels.append(
             alt.Chart(t.to_pandas())
             .mark_line(point=True)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("band:N", sort=BAND_ORDER, title="True lead time of the row"),
                 y=alt.Y(f"{column}:Q", title=title),
                 color=alt.Color("condition:N", legend=alt.Legend(orient="top", title=None)),
@@ -203,7 +203,7 @@ def figure_pit() -> None:
         bars = (
             alt.Chart(part)
             .mark_bar()
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("bin:O", title="PIT bin (tenths)"),
                 y=alt.Y("share:Q", title="Share of rows"),
                 color=alt.Color(
@@ -215,10 +215,10 @@ def figure_pit() -> None:
             )
         )
         ideal = (
-            alt.Chart(pl.DataFrame({"y": [0.1]}).to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"y": [0.1]}).to_pandas())  # ty: ignore[missing-attribute]
             .mark_rule(color=theme.BLACK_2, strokeDash=[3, 2])
             .encode(y="y:Q")
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         panels.append(
             alt.layer(bars, ideal).properties(
                 width=WIDTH, height=170, title=alt.TitleParams(label, anchor="start")
@@ -268,17 +268,17 @@ def figure_examples() -> None:
             )
             base = alt.Chart(data).encode(
                 x=alt.X("hours:Q", title="Hours after the forecast origin")
-            )  # ty: ignore[unresolved-attribute]
-            band = base.mark_area(opacity=0.2).encode(  # ty: ignore[unresolved-attribute]
+            )  # ty: ignore[missing-attribute]
+            band = base.mark_area(opacity=0.2).encode(  # ty: ignore[missing-attribute]
                 y="q05:Q",
                 y2="q95:Q",
                 color=alt.Color("arm:N", scale=scale, legend=alt.Legend(orient="top", title=None)),
             )
-            med = base.mark_line().encode(  # ty: ignore[unresolved-attribute]
+            med = base.mark_line().encode(  # ty: ignore[missing-attribute]
                 y=alt.Y("q50:Q", title="Power (% of capacity)"),
                 color=alt.Color("arm:N", scale=scale),
             )
-            actual = base.mark_line(color=theme.BRAND_ORANGE, strokeDash=[3, 2]).encode(  # ty: ignore[unresolved-attribute]
+            actual = base.mark_line(color=theme.BRAND_ORANGE, strokeDash=[3, 2]).encode(  # ty: ignore[missing-attribute]
                 y="actual:Q"
             )
             alt.layer(band, med, actual).properties(

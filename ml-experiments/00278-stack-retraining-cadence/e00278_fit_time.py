@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 
 import e00278_g_common as common
 import e00278_g_tall as tall
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.dp_pinned_capacity import read_vintages
 
 

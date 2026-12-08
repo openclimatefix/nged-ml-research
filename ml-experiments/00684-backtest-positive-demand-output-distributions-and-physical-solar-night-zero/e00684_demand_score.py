@@ -17,10 +17,10 @@ from pathlib import Path
 
 os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 
-import e00510_common as c510  # ty: ignore[unresolved-import]
-import e00667_export as exp  # ty: ignore[unresolved-import]
-import e00667_extend as ext  # ty: ignore[unresolved-import]
-import e00667_score as sc  # ty: ignore[unresolved-import]
+import e00510_common as c510  # ty: ignore[import-not-found]
+import e00667_export as exp  # ty: ignore[import-not-found]
+import e00667_extend as ext  # ty: ignore[import-not-found]
+import e00667_score as sc  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

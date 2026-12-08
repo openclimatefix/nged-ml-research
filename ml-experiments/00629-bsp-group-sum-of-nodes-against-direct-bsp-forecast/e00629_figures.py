@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import altair as alt
-import e00629_common as c  # ty: ignore[unresolved-import]
+import e00629_common as c  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from plotting import ocf_theme as theme
@@ -45,9 +45,9 @@ def exceed_figure(*, side: str, name: str, title: str) -> None:
         (pl.col("lo") * 100).alias("lo100"),
         (pl.col("hi") * 100).alias("hi100"),
     )
-    rule = alt.Chart().mark_rule(color=theme.GREY_1, strokeDash=[4, 3]).encode(x=alt.datum(5.0))  # ty: ignore[unresolved-attribute]
+    rule = alt.Chart().mark_rule(color=theme.GREY_1, strokeDash=[4, 3]).encode(x=alt.datum(5.0))  # ty: ignore[missing-attribute]
     base = alt.Chart().encode(y=alt.Y("set:N", sort=[LABEL[s] for s in ORDER], title=None))
-    pts = base.mark_point(filled=True, size=70).encode(  # ty: ignore[unresolved-attribute]
+    pts = base.mark_point(filled=True, size=70).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "rate:Q",
             title="Share of half-hours beyond the q95 (%); nominal 5%",
@@ -62,7 +62,7 @@ def exceed_figure(*, side: str, name: str, title: str) -> None:
             ),
         ),
     )
-    bars = base.mark_rule().encode(x="lo100:Q", x2="hi100:Q", color="kind:N")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(x="lo100:Q", x2="hi100:Q", color="kind:N")  # ty: ignore[missing-attribute]
     chart = (
         alt.layer(bars, pts, rule, data=df)
         .properties(width=260, height=190)
@@ -152,7 +152,7 @@ def example_figure() -> None:
         ),
     )
     band = (
-        alt.Chart()  # ty: ignore[unresolved-attribute]
+        alt.Chart()  # ty: ignore[missing-attribute]
         .mark_area(opacity=0.25)
         .encode(
             x=alt.X("hours:Q", title="Hours ahead"),
@@ -162,7 +162,7 @@ def example_figure() -> None:
         )
         .transform_filter(alt.datum.set != "Meter")
     )
-    line = alt.Chart().mark_line(strokeWidth=1.5).encode(x="hours:Q", y="mid:Q", color=col)  # ty: ignore[unresolved-attribute]
+    line = alt.Chart().mark_line(strokeWidth=1.5).encode(x="hours:Q", y="mid:Q", color=col)  # ty: ignore[missing-attribute]
     chart = (
         alt.layer(band, line, data=df)
         .properties(width=300, height=170)

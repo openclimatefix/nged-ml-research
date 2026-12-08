@@ -21,9 +21,9 @@ input).
 from dataclasses import dataclass, field
 from typing import Final
 
-import e00397_models as base  # ty: ignore[unresolved-import]
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import e00397_models as base  # ty: ignore[import-not-found]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
 N_LAG_FREE: Final[int] = 37
 TAU_COL: Final[int] = 45
@@ -280,7 +280,7 @@ class ArmMdn(nn.Module):
 
     def penalty(self) -> torch.Tensor:
         """Return the mean squared first difference of the knots times experiment 565's lambda."""
-        import e00565_model_variants as var  # ty: ignore[unresolved-import]
+        import e00565_model_variants as var  # ty: ignore[import-not-found]
 
         k = self.all_knots()
         return var.PENALTY_LAMBDA * ((k[:, 1:] - k[:, :-1]) ** 2).mean()
@@ -382,5 +382,5 @@ def load_pre_into_ft(
     assert not missing.unexpected_keys, missing
     _ = skip_mixer_pre
     with torch.no_grad():
-        model.knots_old.copy_(knots[:, :-1])  # ty: ignore[call-non-callable]
+        model.knots_old.copy_(knots[:, :-1])  # ty: ignore[not-callable]
         model.knot_new.copy_(knots[:, -1])

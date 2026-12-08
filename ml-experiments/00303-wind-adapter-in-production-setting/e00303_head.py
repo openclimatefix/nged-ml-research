@@ -22,8 +22,8 @@ import e00303_common as common
 import e00303_ens_final as ens_final
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
 SUMMARY_DIR: Final[Path] = (
     common.ML_EXPERIMENTS_DATA_DIR / "00259-wind-plant-plus-quantile-offset-head" / "work" / "base"

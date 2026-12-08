@@ -54,7 +54,7 @@ def _intervals(
     height: int,
 ) -> alt.TopLevelMixin:
     return alt.layer(
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_rule(strokeWidth=2)
         .encode(
             x=alt.X("low:Q", title=x_title, scale=alt.Scale(domain=domain)),
@@ -69,15 +69,15 @@ def _intervals(
                 ),
             ),
         ),
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=70)
         .encode(x="mean:Q", y=alt.Y("row:N", sort=None), color=alt.Color("arm:N", legend=None)),
         alt.Chart(pl.DataFrame({"v": [0.0]}))
         .mark_rule(strokeDash=[4, 3], color="#888")
-        .encode(x="v:Q"),  # ty: ignore[unresolved-attribute]
+        .encode(x="v:Q"),  # ty: ignore[missing-attribute]
         alt.Chart(pl.DataFrame({"v": limits}))
         .mark_rule(strokeDash=[2, 2], color="#444")
-        .encode(x="v:Q"),  # ty: ignore[unresolved-attribute]
+        .encode(x="v:Q"),  # ty: ignore[missing-attribute]
     ).properties(width=WIDTH, height=height, title=title)
 
 
@@ -150,7 +150,7 @@ def main() -> None:
     )
     names = {"K0": "No mask", "PAIR_NEW": "Pair-alarm mask", "LEARNED_R": "Re-ranker mask"}
     long = long.with_columns(pl.col("arm").replace(names))
-    alt.Chart(long).mark_point(filled=True, size=70).encode(  # ty: ignore[unresolved-attribute]
+    alt.Chart(long).mark_point(filled=True, size=70).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "score:Q",
             title="Mean score of the 72 hours after the transfer ends (points; lower is better)",

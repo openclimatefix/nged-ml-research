@@ -6,9 +6,9 @@ the `main` pass rows, beside the CRPS gap, and the median minus the mean of the 
 Primary. Writes `work/scores/checks.csv`.
 """
 
-import e00448_refs as base  # ty: ignore[unresolved-import]
-import e00471_common as common  # ty: ignore[unresolved-import]
-import e00471_score as score  # ty: ignore[unresolved-import]
+import e00448_refs as base  # ty: ignore[import-not-found]
+import e00471_common as common  # ty: ignore[import-not-found]
+import e00471_score as score  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

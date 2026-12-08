@@ -17,10 +17,10 @@ import math
 from pathlib import Path
 from typing import Final
 
-import e00448_refs as refs448  # ty: ignore[unresolved-import]
-import e00470_heads as heads470  # ty: ignore[unresolved-import]
-import e00521_stats as s  # ty: ignore[unresolved-import]
-import e00572_score as sc  # ty: ignore[unresolved-import]
+import e00448_refs as refs448  # ty: ignore[import-not-found]
+import e00470_heads as heads470  # ty: ignore[import-not-found]
+import e00521_stats as s  # ty: ignore[import-not-found]
+import e00572_score as sc  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

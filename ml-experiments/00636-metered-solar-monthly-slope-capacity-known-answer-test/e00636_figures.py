@@ -1,5 +1,5 @@
 # ruff: noqa: E501, ANN001
-# ty: ignore[unresolved-attribute]
+# ty: ignore[missing-attribute]
 """Experiment 636: draw the four figures of the write-up from the analysis CSVs."""
 
 from pathlib import Path
@@ -70,7 +70,7 @@ def fig_headline() -> None:
         )
         return err + base.mark_point(filled=True, size=70).encode(y=y) + BAR
 
-    stacked(build, t, ["A 10% capacity step is found at Solar C and Solar F, not at Solar A, B, or D", "Dot: share of 20 start months with the step found within 3 months. Line: 95% Wilson interval. Dashed: 80% pass bar."]).save(DOCS / "figure_1_headline.svg")  # fmt: skip  # ty: ignore[unresolved-attribute]
+    stacked(build, t, ["A 10% capacity step is found at Solar C and Solar F, not at Solar A, B, or D", "Dot: share of 20 start months with the step found within 3 months. Line: 95% Wilson interval. Dashed: 80% pass bar."]).save(DOCS / "figure_1_headline.svg")  # fmt: skip  # ty: ignore[missing-attribute]
 
 
 def _lines(
@@ -93,7 +93,7 @@ def _lines(
         )
         return line + BAR
 
-    stacked(build, t, title).save(DOCS / name)  # ty: ignore[unresolved-attribute]
+    stacked(build, t, title).save(DOCS / name)  # ty: ignore[missing-attribute]
 
 
 def fig_size() -> None:
@@ -144,7 +144,7 @@ def fig_false() -> None:
     )
     e2 = b2.mark_errorbar(thickness=2).encode(y=alt.Y("lo:Q", title="False-step rate"), y2="hi:Q")
     p2 = (e2 + l2 + rule).properties(width=WIDTH - 90, height=HEIGHT, title=alt.TitleParams("Slope estimator, uninjected series: false steps in cloudy and other months", fontSize=12, anchor="start"))  # fmt: skip
-    alt.vconcat(p1, p2).resolve_scale(color="independent").properties(title=alt.TitleParams(["Zeroing 5% of a month's half-hours is flagged as a fall twice as often as the 5% the threshold allows", "Line: rate. Bars: 95% Wilson interval. Dashed: 5%. Cloudy months: 15 cases, so the interval is wide."], anchor="start", fontSize=13, subtitleFontSize=11)).save(DOCS / "figure_4_false_alarms.svg")  # fmt: skip  # ty: ignore[unresolved-attribute]
+    alt.vconcat(p1, p2).resolve_scale(color="independent").properties(title=alt.TitleParams(["Zeroing 5% of a month's half-hours is flagged as a fall twice as often as the 5% the threshold allows", "Line: rate. Bars: 95% Wilson interval. Dashed: 5%. Cloudy months: 15 cases, so the interval is wide."], anchor="start", fontSize=13, subtitleFontSize=11)).save(DOCS / "figure_4_false_alarms.svg")  # fmt: skip  # ty: ignore[missing-attribute]
 
 
 if __name__ == "__main__":

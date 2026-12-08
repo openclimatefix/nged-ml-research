@@ -12,12 +12,12 @@ sys.path[:0] = [
     str(Path(__file__).parents[1] / "00310-metered-farm-long-lead-scoring"),
 ]
 
-import e00310_common as c310  # ty: ignore[unresolved-import]
-import e00310_members as m310  # ty: ignore[unresolved-import]
+import e00310_common as c310  # ty: ignore[import-not-found]
+import e00310_members as m310  # ty: ignore[import-not-found]
 import e00430_plant as plant
 import numpy as np
 import pvlib
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 
 def _inputs(n: int = 4000) -> dict[str, np.ndarray]:

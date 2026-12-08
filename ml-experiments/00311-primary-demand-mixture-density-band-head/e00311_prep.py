@@ -7,7 +7,7 @@ dropped, keeping the first. Output: `work/prep/*.npy` and `work/prep/rows.parque
         uv run --no-sync python ml-experiments/00311-*/e00311_prep.py
 """
 
-import e00278_h_data as data  # ty: ignore[unresolved-import]
+import e00278_h_data as data  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

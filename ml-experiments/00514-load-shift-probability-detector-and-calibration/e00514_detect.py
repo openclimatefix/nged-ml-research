@@ -11,7 +11,7 @@ sizes) and the shape correlation. Everything reads only values below `end`.
 from dataclasses import dataclass
 from typing import Final
 
-import e00514_data as d514  # ty: ignore[unresolved-import]
+import e00514_data as d514  # ty: ignore[import-not-found]
 import numpy as np
 
 DURATIONS: Final[tuple[int, ...]] = (2, 4, 8, 16, 32, 64, 128, 256, 512, 672)

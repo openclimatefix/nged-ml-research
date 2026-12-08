@@ -119,14 +119,14 @@ def figure_1_headline() -> alt.TopLevelMixin:
             )
         )
         band = (
-            base.mark_bar(color="#EAEAEA", width=22)  # ty: ignore[unresolved-attribute]
+            base.mark_bar(color="#EAEAEA", width=22)  # ty: ignore[missing-attribute]
             .encode(
                 y=alt.Y("lower_band:Q", title="Quantile-score difference (points)"),
                 y2="upper_band:Q",
             )
             .transform_calculate(lower_band="-datum.band", upper_band="datum.band")
         )
-        interval = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+        interval = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
             y="lower_95:Q",
             y2="upper_95:Q",
             color=alt.Color(
@@ -142,7 +142,7 @@ def figure_1_headline() -> alt.TopLevelMixin:
                 else None,
             ),
         )
-        dot = base.mark_point(filled=True, size=70, opacity=1).encode(  # ty: ignore[unresolved-attribute]
+        dot = base.mark_point(filled=True, size=70, opacity=1).encode(  # ty: ignore[missing-attribute]
             y="estimate:Q",
             color=alt.Color("quarter:N", legend=None),
             shape=alt.Shape(
@@ -157,7 +157,7 @@ def figure_1_headline() -> alt.TopLevelMixin:
             ),
         )
         zero = (
-            alt.Chart(pl.DataFrame({"y": [0.0]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"y": [0.0]}))  # ty: ignore[missing-attribute]
             .mark_rule(color="black", strokeDash=[3, 3])
             .encode(y="y:Q")
         )
@@ -199,7 +199,7 @@ def figure_2_absolute() -> alt.TopLevelMixin:
     )
     order = [o[2:7] for o in [common.cut_label(cut=c) for c in common.SCORED_ORIGINS]]
     chart = (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_line(point=True, strokeWidth=1.5)
         .encode(
             x=alt.X("x:N", sort=order, title="Origin (forecast cut, year-month)"),
@@ -246,7 +246,7 @@ def figure_3_leave_one_out() -> alt.TopLevelMixin:
     frame = pl.DataFrame(rows)
     order = ["none left out"] + [f"without {s}" for s in common.DECISION_SITES]
     chart = (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             y=alt.Y("left_out:N", sort=order, title=None),
@@ -316,7 +316,7 @@ def figure_4_tails() -> alt.TopLevelMixin:
     base = alt.Chart(table).encode(
         x=alt.X("x:N", sort=order, title="Origin (forecast cut, year-month)")
     )
-    lines = base.mark_line(point=True, strokeWidth=1.5).encode(  # ty: ignore[unresolved-attribute]
+    lines = base.mark_line(point=True, strokeWidth=1.5).encode(  # ty: ignore[missing-attribute]
         y=alt.Y(
             "coverage:Q",
             title="Coverage (%)",
@@ -332,7 +332,7 @@ def figure_4_tails() -> alt.TopLevelMixin:
             ),
         ),
     )
-    nominal = alt.Chart(table).mark_rule(color="black", strokeDash=[3, 3]).encode(y="nominal:Q")  # ty: ignore[unresolved-attribute]
+    nominal = alt.Chart(table).mark_rule(color="black", strokeDash=[3, 3]).encode(y="nominal:Q")  # ty: ignore[missing-attribute]
     return (
         alt.layer(lines, nominal)
         .properties(width=WIDTH - 60, height=110)
@@ -393,7 +393,7 @@ def figure_5_weeks() -> alt.TopLevelMixin:
 
     def week_chart(week: str, *, legend: bool) -> alt.FacetChart:
         return (
-            alt.Chart(table.filter(pl.col("week") == week))  # ty: ignore[unresolved-attribute]
+            alt.Chart(table.filter(pl.col("week") == week))  # ty: ignore[missing-attribute]
             .mark_line(strokeWidth=1)
             .encode(
                 x=alt.X(
@@ -462,14 +462,14 @@ def figure_6_exploratory() -> alt.TopLevelMixin:
         y=alt.Y("contrast:N", sort=order, title=None, axis=alt.Axis(labelLimit=330))
     )
     return (
-        base.mark_rule(strokeWidth=2, color=ocf.DATA_BLUE).encode(x="low:Q", x2="high:Q")  # ty: ignore[unresolved-attribute]
-        + base.mark_point(filled=True, size=70, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule(strokeWidth=2, color=ocf.DATA_BLUE).encode(x="low:Q", x2="high:Q")  # ty: ignore[missing-attribute]
+        + base.mark_point(filled=True, size=70, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "estimate:Q",
                 title="Quantile-score difference (points; below zero favours the first-named)",
             )
         )
-        + alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        + alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="black", strokeDash=[3, 3])
         .encode(x="x:Q")
     ).properties(
@@ -504,7 +504,7 @@ def figure_7_d16_bias() -> alt.TopLevelMixin:
         x=alt.X("x:N", sort=order, title="Origin (forecast cut, year-month)")
     )
     return (
-        base.mark_line(point=True, strokeWidth=1.5).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_line(point=True, strokeWidth=1.5).encode(  # ty: ignore[missing-attribute]
             y=alt.Y("bias:Q", title="Measured minus mean forecast (points)"),
             color=alt.Color(
                 "arm:N",
@@ -515,7 +515,7 @@ def figure_7_d16_bias() -> alt.TopLevelMixin:
                 legend=alt.Legend(title=None, orient="top", direction="horizontal"),
             ),
         )
-        + alt.Chart(pl.DataFrame({"y": [0.0]}))  # ty: ignore[unresolved-attribute]
+        + alt.Chart(pl.DataFrame({"y": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="black", strokeDash=[3, 3])
         .encode(y="y:Q")
     ).properties(
@@ -549,7 +549,7 @@ def figure_8_capacity() -> alt.TopLevelMixin:
     ).with_columns(x=pl.col("origin").str.slice(2, 5))
     order = [c.date().isoformat()[2:7] for c in common.CUTS]
     return (
-        alt.Chart(long)  # ty: ignore[unresolved-attribute]
+        alt.Chart(long)  # ty: ignore[missing-attribute]
         .mark_line(point=True, strokeWidth=1.5)
         .encode(
             x=alt.X("x:N", sort=order, title="Cut (year-month)"),

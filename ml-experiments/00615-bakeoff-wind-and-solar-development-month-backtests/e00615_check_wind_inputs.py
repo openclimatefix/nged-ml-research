@@ -8,8 +8,8 @@ prints the largest absolute difference in each summary column and in the observe
 import os
 
 os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
-import e00303_score as score303  # ty: ignore[unresolved-import]
-import e00347_s4_data as data347  # ty: ignore[unresolved-import]
+import e00303_score as score303  # ty: ignore[import-not-found]
+import e00347_s4_data as data347  # ty: ignore[import-not-found]
 import e00615_common as common
 import e00615_wind_inputs as inputs
 import numpy as np

@@ -10,9 +10,9 @@ from pathlib import Path
 from typing import Any, Final
 
 import altair as alt
-import e00110_common as common  # ty: ignore[unresolved-import]
-import e00358_known_answer as known  # ty: ignore[unresolved-import]
-import e00366_rule as rule  # ty: ignore[unresolved-import]
+import e00110_common as common  # ty: ignore[import-not-found]
+import e00358_known_answer as known  # ty: ignore[import-not-found]
+import e00366_rule as rule  # ty: ignore[import-not-found]
 import plotting.ocf_theme as ocf
 import polars as pl
 from studies.dp_pinned_capacity import pinned_capacity, read_vintages

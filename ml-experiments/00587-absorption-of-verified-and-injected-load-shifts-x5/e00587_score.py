@@ -15,7 +15,7 @@ capacity), and `q` is a forecast quantile at that Primary, averaged over seeds a
 from itertools import product
 from typing import Final
 
-import e00587_common as common  # ty: ignore[unresolved-import]
+import e00587_common as common  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

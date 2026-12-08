@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
-import e00578_common as k578  # ty: ignore[unresolved-import]
+import e00578_common as k578  # ty: ignore[import-not-found]
 import e00650_bank as gen
 import numpy as np
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
@@ -32,7 +32,7 @@ def month_start_idx(*, month: str) -> int:
 
 def world() -> tuple[dict[int, list[int]], np.ndarray, np.ndarray]:
     """Return (electrical neighbours per Primary, capacity in MW, is-signed-MW flag)."""
-    import e00400_blend as b400  # ty: ignore[unresolved-import]
+    import e00400_blend as b400  # ty: ignore[import-not-found]
 
     sm = k578.sites()
     labels = sm["label"].to_list()

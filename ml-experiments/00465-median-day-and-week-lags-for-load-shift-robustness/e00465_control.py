@@ -7,9 +7,9 @@ contrast in `result.md` has to exceed.
 
 from typing import Final
 
-import e00379_adapter as adapter  # ty: ignore[unresolved-import]
-import e00392_score as s392  # ty: ignore[unresolved-import]
-import e00465_early as early  # ty: ignore[unresolved-import]
+import e00379_adapter as adapter  # ty: ignore[import-not-found]
+import e00392_score as s392  # ty: ignore[import-not-found]
+import e00465_early as early  # ty: ignore[import-not-found]
 import polars as pl
 from studies.eval_protocol import metrics
 

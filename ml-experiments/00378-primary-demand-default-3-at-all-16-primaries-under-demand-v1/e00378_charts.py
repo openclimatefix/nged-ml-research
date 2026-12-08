@@ -108,7 +108,7 @@ def draw_coverage() -> None:
             legend=alt.Legend(title=None, orient="top"),
         ),
     )
-    dots = base.mark_point(filled=True, size=50).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=50).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "coverage:Q",
             title="Share of readings at or below the quantile",
@@ -116,7 +116,7 @@ def draw_coverage() -> None:
         )
     )
     rule = (
-        alt.Chart(ideal).mark_rule(color="#808080", strokeDash=[4, 3]).encode(x="ideal:Q")  # ty: ignore[unresolved-attribute]
+        alt.Chart(ideal).mark_rule(color="#808080", strokeDash=[4, 3]).encode(x="ideal:Q")  # ty: ignore[missing-attribute]
     )
     chart = (
         alt.layer(rule, dots, data=frame)
@@ -125,7 +125,7 @@ def draw_coverage() -> None:
             data=frame,
         )
         .resolve_scale(x="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-union-attribute]
             title=alt.TitleParams(
                 text=textwrap.wrap("Tails are close to nominal except at Marsh Lane (D8)", 80),
                 subtitle=textwrap.wrap(
@@ -166,12 +166,12 @@ def draw(
     zero = (
         alt.Chart(pl.DataFrame({"x": [0.0]}))
         .mark_rule(color="#808080", strokeDash=[4, 3])
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
-    bars = base.mark_rule(size=2).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(size=2).encode(  # ty: ignore[missing-attribute]
         x=alt.X("lower:Q", title=axis), x2="upper:Q"
     )
-    dots = base.mark_point(filled=True, size=50).encode(x="difference:Q")  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=50).encode(x="difference:Q")  # ty: ignore[missing-attribute]
     chart = (zero + bars + dots).properties(
         width=WIDTH - 200,
         height=22 * len(rows),

@@ -23,9 +23,9 @@ from datetime import UTC, datetime
 from itertools import product
 from typing import Final
 
-import e00400_blend as b400  # ty: ignore[unresolved-import]
-import e00578_common as k578  # ty: ignore[unresolved-import]
-import e00580_verify as v  # ty: ignore[unresolved-import]
+import e00400_blend as b400  # ty: ignore[import-not-found]
+import e00578_common as k578  # ty: ignore[import-not-found]
+import e00580_verify as v  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

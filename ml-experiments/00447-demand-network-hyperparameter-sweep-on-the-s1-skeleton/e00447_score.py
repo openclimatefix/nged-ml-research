@@ -20,7 +20,7 @@ import argparse
 import math
 from typing import Final
 
-import e00428_score as score  # ty: ignore[unresolved-import]
+import e00428_score as score  # ty: ignore[import-not-found]
 import e00447_common as common
 import e00447_run as run
 import numpy as np

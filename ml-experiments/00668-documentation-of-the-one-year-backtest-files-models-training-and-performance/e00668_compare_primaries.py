@@ -17,8 +17,8 @@ losses of every arm, and `scores.csv`, the pooled means and day-block bootstrap 
 
 from datetime import UTC, datetime, timedelta
 
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00378_common as common  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00378_common as common  # ty: ignore[import-not-found]
 import e00668_score_lib as lib
 import numpy as np
 import polars as pl

@@ -65,7 +65,7 @@ def figure_strong_share() -> None:
         share=pl.col("len") / (30.4375 * 48) * 100,
     ).rename({"site": "farm"})
     (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X(
@@ -142,7 +142,7 @@ def figure_real(
             layers.append(
                 alt.Chart(pts)
                 .mark_point(filled=True, size=14, aria=False)
-                .encode(  # ty: ignore[unresolved-attribute]
+                .encode(  # ty: ignore[missing-attribute]
                     x=alt.X(
                         "x:Q",
                         title="Years since the start of the record" if site == "W3" else None,
@@ -160,7 +160,7 @@ def figure_real(
             layers.append(
                 alt.Chart(pl.DataFrame(seg))
                 .mark_rule(strokeWidth=2, color="#222222")
-                .encode(x="x0:Q", x2="x1:Q", y="level:Q")  # ty: ignore[unresolved-attribute]
+                .encode(x="x0:Q", x2="x1:Q", y="level:Q")  # ty: ignore[missing-attribute]
             )
         runs = outage.filter(pl.col("site") == site).with_columns(
             x0=(pl.col("start") - pl.lit(common.ERA5_START)).dt.total_days() / 365.25,
@@ -170,7 +170,7 @@ def figure_real(
         layers.append(
             alt.Chart(runs)
             .mark_rule(strokeWidth=3, color="#808080")
-            .encode(x="x0:Q", x2="x1:Q", y="y:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x="x0:Q", x2="x1:Q", y="y:Q")  # ty: ignore[missing-attribute]
         )
         panels.append(alt.layer(*layers).properties(width=WIDTH, height=130))
     alt.vconcat(*panels).properties(title=alt.TitleParams(title, anchor="start", fontSize=13)).save(
@@ -204,7 +204,7 @@ def figure_detection() -> None:
     for site in common.SITES:
         sub = data.filter(pl.col("farm") == site)
         panels.append(
-            alt.Chart(sub)  # ty: ignore[unresolved-attribute]
+            alt.Chart(sub)  # ty: ignore[missing-attribute]
             .mark_line(point=True)
             .encode(
                 x=alt.X(
@@ -247,7 +247,7 @@ def figure_episodes() -> None:
     panels = []
     for site in common.SITES:
         panels.append(
-            alt.Chart(data.filter(pl.col("farm") == site))  # ty: ignore[unresolved-attribute]
+            alt.Chart(data.filter(pl.col("farm") == site))  # ty: ignore[missing-attribute]
             .mark_line(point=True)
             .encode(
                 x=alt.X(
@@ -291,7 +291,7 @@ def figure_false_alarms() -> None:
             rows.append({"series": label, "penalty": float(c), "excess": v})
     data = pl.DataFrame(rows)
     line = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X(
@@ -311,7 +311,7 @@ def figure_false_alarms() -> None:
     rule = (
         alt.Chart(pl.DataFrame({"y": [1.0]}))
         .mark_rule(color="#808080", strokeDash=[4, 3])
-        .encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+        .encode(y="y:Q")  # ty: ignore[missing-attribute]
     )
     (line + rule).properties(
         width=WIDTH,

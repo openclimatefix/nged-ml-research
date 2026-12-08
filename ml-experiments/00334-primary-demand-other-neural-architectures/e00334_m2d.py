@@ -5,7 +5,7 @@ Tests the explanation that M2 trails M1 because it lacks the two sun-geometry in
     data/ml-experiments/00334-*/run.sh ml-experiments/00334-*/e00334_m2d.py
 """
 
-import e00311_score as base  # ty: ignore[unresolved-import]
+import e00311_score as base  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

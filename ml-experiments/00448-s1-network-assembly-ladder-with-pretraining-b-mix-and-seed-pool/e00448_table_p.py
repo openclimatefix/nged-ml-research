@@ -36,12 +36,12 @@ systemd-run --user --scope -q -p MemoryMax=10G -p OOMPolicy=continue \
 import argparse
 from typing import Final
 
-import e00428_score as score  # ty: ignore[unresolved-import]
-import e00435_table_p as t435  # ty: ignore[unresolved-import]
-import e00435_table_p_provisional as prov  # ty: ignore[unresolved-import]
-import e00435_tailcore as tailcore  # ty: ignore[unresolved-import]
-import e00448_refs as refs  # ty: ignore[unresolved-import]
-import e00448_run as run  # ty: ignore[unresolved-import]
+import e00428_score as score  # ty: ignore[import-not-found]
+import e00435_table_p as t435  # ty: ignore[import-not-found]
+import e00435_table_p_provisional as prov  # ty: ignore[import-not-found]
+import e00435_tailcore as tailcore  # ty: ignore[import-not-found]
+import e00448_refs as refs  # ty: ignore[import-not-found]
+import e00448_run as run  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

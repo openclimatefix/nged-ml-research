@@ -7,8 +7,8 @@ Experiment 639's rows, networks, stored free and `cal` predictions, and training
 from pathlib import Path
 from typing import Final
 
-import e00634_common as k634  # ty: ignore[unresolved-import]
-import e00639_common as k639  # ty: ignore[unresolved-import]
+import e00634_common as k634  # ty: ignore[import-not-found]
+import e00639_common as k639  # ty: ignore[import-not-found]
 import numpy as np
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 

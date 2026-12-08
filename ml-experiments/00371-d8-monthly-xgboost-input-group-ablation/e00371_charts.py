@@ -40,16 +40,16 @@ def main() -> None:
     rule = (
         alt.Chart(pl.DataFrame({"x": [GAM_STACK_SCORE]}))
         .mark_rule(strokeDash=[4, 3])
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     label = (
         alt.Chart(pl.DataFrame({"x": [GAM_STACK_SCORE], "t": ["GAM stack, weekly (8.338)"]}))
         .mark_text(align="right", dx=-4, dy=-110, fontSize=11)
-        .encode(x="x:Q", text="t:N")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q", text="t:N")  # ty: ignore[missing-attribute]
     )
     chart = (
-        base.mark_rule().encode(x="low:Q", x2="high:Q")  # ty: ignore[unresolved-attribute]
-        + base.mark_point(filled=True, size=70).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule().encode(x="low:Q", x2="high:Q")  # ty: ignore[missing-attribute]
+        + base.mark_point(filled=True, size=70).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "mean:Q",
                 title="Quantile score at D8 (points; lower is better)",
@@ -82,10 +82,10 @@ def main() -> None:
     diff = alt.Chart(pl.DataFrame(rows)).encode(
         y=alt.Y("arm:N", sort=order[1:], title=None),
     )
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="grey").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="grey").encode(x="x:Q")  # ty: ignore[missing-attribute]
     layered = (
-        diff.mark_rule().encode(x="low:Q", x2="high:Q")  # ty: ignore[unresolved-attribute]
-        + diff.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+        diff.mark_rule().encode(x="low:Q", x2="high:Q")  # ty: ignore[missing-attribute]
+        + diff.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
             x=alt.X("mean:Q", title="Score minus control (points; positive is worse)")
         )
         + zero
@@ -120,8 +120,8 @@ def main() -> None:
         yOffset="arm:N",
     )
     band_chart = (
-        band_base.mark_rule().encode(x="low:Q", x2="high:Q")  # ty: ignore[unresolved-attribute]
-        + band_base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+        band_base.mark_rule().encode(x="low:Q", x2="high:Q")  # ty: ignore[missing-attribute]
+        + band_base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
             x=alt.X("mean:Q", title="Score minus control at D8 (points; positive is worse)")
         )
         + zero

@@ -37,7 +37,7 @@ COLOURS: Final[dict[str, str]] = {
 
 def save(chart: alt.TopLevelMixin, name: str) -> None:
     """Write a chart as SVG."""
-    chart.configure_view(stroke=None).save(OUT / f"{name}.svg")
+    chart.configure_view(stroke=None).save(OUT / f"{name}.svg")  # ty: ignore[missing-attribute]
 
 
 def dots(
@@ -55,7 +55,7 @@ def dots(
     chart = (
         alt.Chart(t)
         .mark_point(filled=True, size=110, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("score:Q", title=x_title),
             y=alt.Y("group:N", sort=order, title=None),
             yOffset=alt.YOffset("arm:N", scale=alt.Scale(domain=list(COLOURS))),

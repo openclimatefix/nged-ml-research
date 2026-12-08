@@ -54,7 +54,7 @@ def figure_1_counts() -> alt.Chart:
         rank=pl.col("where").replace_strict({k: i for i, k in enumerate(order)})
     )
     return (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_bar(aria=False)
         .encode(
             y=alt.Y("source:N", sort=None, title=None),
@@ -105,15 +105,15 @@ def figure_2_effect() -> alt.LayerChart:
     base = alt.Chart(effects).encode(
         y=alt.Y("label:N", sort=order, title=None, axis=alt.Axis(labelLimit=330))
     )
-    rule = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    rule = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         x="low_pct:Q", x2="high_pct:Q", color=alt.Color("label:N", scale=colours, legend=None)
     )
-    dot = base.mark_point(filled=True, size=90, opacity=1, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    dot = base.mark_point(filled=True, size=90, opacity=1, aria=False).encode(  # ty: ignore[missing-attribute]
         x=alt.X("mean_pct:Q", title="Change in avoidable cost (% of the real record's)"),
         color=alt.Color("label:N", scale=colours, legend=None),
     )
     marks = (
-        alt.Chart(pl.DataFrame({"x": [0.0, 1.0, 5.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0, 1.0, 5.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 3], color=ocf.GREY_3)
         .encode(x="x:Q")
     )
@@ -163,7 +163,7 @@ def figure_3_knowledge() -> alt.LayerChart:
         y=alt.Y("label:N", sort=list(names.values()), title=None),
         yOffset="kind_label:N",
     )
-    rule = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    rule = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         x="low:Q",
         x2="high:Q",
         color=alt.Color(
@@ -172,11 +172,11 @@ def figure_3_knowledge() -> alt.LayerChart:
             legend=alt.Legend(orient="top", title=None, direction="horizontal"),
         ),
     )
-    dot = base.mark_point(filled=True, size=70, opacity=1, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    dot = base.mark_point(filled=True, size=70, opacity=1, aria=False).encode(  # ty: ignore[missing-attribute]
         x=alt.X("mid:Q", title="PERFECT minus K0, avoidable cost (% of K0's; negative is better)"),
         color=alt.Color("kind_label:N", scale=colours, legend=None),
     )
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=ocf.GREY_3).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=ocf.GREY_3).encode(x="x:Q")  # ty: ignore[missing-attribute]
     return (zero + rule + dot).properties(
         width=WIDTH - 140,
         height=230,

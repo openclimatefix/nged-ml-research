@@ -134,7 +134,7 @@ def positive_control_figure() -> alt.VConcatChart:
     panels = []
     for kind in ("Calendar replicas (almost no noise)", "Real demand"):
         base = alt.Chart(frame.filter(pl.col("kind") == kind))
-        bars = base.mark_bar(aria=False).encode(  # ty: ignore[unresolved-attribute]
+        bars = base.mark_bar(aria=False).encode(  # ty: ignore[missing-attribute]
             x=alt.X("block:N", sort=["Sep-Nov", "Dec-Feb", "Mar-May", "Jun-Aug"], title=None),
             xOffset="quantity:N",
             y=alt.Y(
@@ -153,7 +153,7 @@ def positive_control_figure() -> alt.VConcatChart:
         nominal = (
             alt.Chart(pl.DataFrame({"rule": [0.9]}))
             .mark_rule(color=REFERENCE_COLOUR, strokeDash=[4, 3], aria=False)
-            .encode(y="rule:Q")  # ty: ignore[unresolved-attribute]
+            .encode(y="rule:Q")  # ty: ignore[missing-attribute]
         )
         panels.append(
             alt.layer(bars, nominal).properties(
@@ -296,7 +296,7 @@ def false_alarm_figure() -> alt.VConcatChart:
     )
     base = alt.Chart(frame)
     order = sorted(frame["series"].unique().to_list())
-    points = base.mark_point(filled=True, size=70, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=70, aria=False).encode(  # ty: ignore[missing-attribute]
         x=alt.X("series:N", sort=order, title="Demand-like series (S1 to S8 are NGED primaries)"),
         y=alt.Y("log_bayes_factor:Q", title="Log Bayes factor (battery model against none)"),
         color=alt.Color(
@@ -314,7 +314,7 @@ def false_alarm_figure() -> alt.VConcatChart:
             legend=alt.Legend(title="Block"),
         ),
     )
-    ticks = base.mark_tick(color=REFERENCE_COLOUR, thickness=2, size=34, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    ticks = base.mark_tick(color=REFERENCE_COLOUR, thickness=2, size=34, aria=False).encode(  # ty: ignore[missing-attribute]
         x=alt.X("series:N", sort=order), y="threshold:Q"
     )
     panel = alt.layer(points, ticks).properties(
@@ -633,7 +633,7 @@ def battery_a_figure() -> alt.VConcatChart:
     truth_line = (
         alt.Chart(frame.select("multiple_f", "truth").unique())
         .mark_line(color=REFERENCE_COLOUR, strokeDash=[4, 3], aria=False)
-        .encode(x="multiple_f:Q", y="truth:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="multiple_f:Q", y="truth:Q")  # ty: ignore[missing-attribute]
     )
     return draw_figure(
         panels=[bf, alt.layer(power, truth_line)],
@@ -687,7 +687,7 @@ def screen_figure() -> alt.VConcatChart:
     rank_chart = alt.layer(
         alt.Chart(labelled)
         .mark_bar(color=ocf.DATA_BLUE, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("label:N", sort=order, title=None, axis=alt.Axis(labelLimit=300)),
             x=alt.X(
                 "real_rank:Q",
@@ -697,7 +697,7 @@ def screen_figure() -> alt.VConcatChart:
         ),
         alt.Chart(pl.DataFrame({"x": [1.0]}))
         .mark_rule(color=ocf.BRAND_ORANGE, strokeWidth=2, aria=False)
-        .encode(x="x:Q"),  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q"),  # ty: ignore[missing-attribute]
     ).properties(
         width=PLOT_WIDTH_PX - 200,
         height=PANEL_HEIGHT_PX * 1.5,
@@ -729,7 +729,7 @@ def screen_figure() -> alt.VConcatChart:
     power_chart = (
         alt.Chart(power)
         .mark_bar(aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("lane:N", sort=lanes, title=None, axis=alt.Axis(labelLimit=300)),
             yOffset="screen:N",
             x=alt.X(
@@ -852,7 +852,7 @@ def grid_figure() -> alt.VConcatChart:
 
 def independent(chart: alt.VConcatChart) -> alt.VConcatChart:
     """Give each panel of a figure its own colour and shape scales and legend."""
-    return chart.resolve_scale(color="independent", shape="independent")
+    return chart.resolve_scale(color="independent", shape="independent")  # ty: ignore[invalid-explicit-return]
 
 
 def main() -> None:

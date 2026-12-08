@@ -18,14 +18,14 @@ Arms are written like those of `e00445_orule`, under the names `E-lag-<seeds>` a
 import argparse
 from typing import Final
 
-import e00445_fit as fit  # ty: ignore[unresolved-import]
-import e00445_lagless as lagless  # ty: ignore[unresolved-import]
-import e00445_models as models  # ty: ignore[unresolved-import]
-import e00445_orule as orule  # ty: ignore[unresolved-import]
-import e00445_score as score  # ty: ignore[unresolved-import]
+import e00445_fit as fit  # ty: ignore[import-not-found]
+import e00445_lagless as lagless  # ty: ignore[import-not-found]
+import e00445_models as models  # ty: ignore[import-not-found]
+import e00445_orule as orule  # ty: ignore[import-not-found]
+import e00445_score as score  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 Head = tuple[torch.Tensor, torch.Tensor, torch.Tensor]
 LAGLESS_SEEDS: Final[tuple[int, ...]] = (0, 1, 2, 3, 4)

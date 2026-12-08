@@ -88,7 +88,7 @@ def _rule(
     colour: str = "#999999",
 ) -> alt.Chart:
     mark = alt.Chart(pl.DataFrame({"x": [x]})).mark_rule(color=colour, strokeDash=dash or [])
-    return mark.encode(x=alt.X("x:Q", scale=alt.Scale(domain=list(domain))))  # ty: ignore[unresolved-attribute]
+    return mark.encode(x=alt.X("x:Q", scale=alt.Scale(domain=list(domain))))  # ty: ignore[missing-attribute]
 
 
 def _arm_scale() -> alt.Scale:
@@ -123,7 +123,7 @@ def _absolute_panel() -> alt.LayerChart | alt.FacetChart:
     labels = [
         alt.Chart(references.filter(pl.col("arm") == name))
         .mark_text(dy=-4, fontSize=10, baseline="bottom", align=align, color="black")
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("qs:Q", scale=alt.Scale(domain=list(ABSOLUTE_DOMAIN))),
             y=alt.value(0),
             text="arm:N",
@@ -133,8 +133,8 @@ def _absolute_panel() -> alt.LayerChart | alt.FacetChart:
     return alt.layer(
         *lines,
         *labels,
-        base.mark_rule().encode(x="qs_lower:Q", x2="qs_upper:Q"),  # ty: ignore[unresolved-attribute]
-        base.mark_point(filled=True, size=70).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule().encode(x="qs_lower:Q", x2="qs_upper:Q"),  # ty: ignore[missing-attribute]
+        base.mark_point(filled=True, size=70).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "qs:Q",
                 title="Quantile score (points of capacity; smaller is better)",
@@ -167,8 +167,8 @@ def _contrast_panel() -> alt.LayerChart | alt.FacetChart:
         _rule(x=0.0, domain=CONTRAST_DOMAIN),
         _rule(x=MARGIN, domain=CONTRAST_DOMAIN, dash=(4, 3), colour="black"),
         _rule(x=-MARGIN, domain=CONTRAST_DOMAIN, dash=(4, 3), colour="black"),
-        base.mark_rule().encode(x="lower:Q", x2="upper:Q"),  # ty: ignore[unresolved-attribute]
-        base.mark_point(filled=True, size=70).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule().encode(x="lower:Q", x2="upper:Q"),  # ty: ignore[missing-attribute]
+        base.mark_point(filled=True, size=70).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "difference:Q",
                 title="Quantile score difference (points of capacity; more negative is better)",
@@ -189,7 +189,7 @@ def figure_headline() -> alt.TopLevelMixin:
     return (
         alt.vconcat(_absolute_panel(), _contrast_panel())
         .resolve_scale(color="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             title=_title(
                 text="Starting the XGBoost fit from the forecast solar output beats the best guess",
                 lines=[
@@ -234,8 +234,8 @@ def figure_by_lead_band() -> alt.TopLevelMixin:
     )
     return alt.layer(
         _rule(x=0.0, domain=BAND_DOMAIN),
-        base.mark_rule().encode(x="lower:Q", x2="upper:Q"),  # ty: ignore[unresolved-attribute]
-        base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule().encode(x="lower:Q", x2="upper:Q"),  # ty: ignore[missing-attribute]
+        base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "difference:Q",
                 title="Quantile score minus d0's (points of capacity; more negative is better)",
@@ -324,7 +324,7 @@ def figure_by_month() -> alt.TopLevelMixin:
     return (
         alt.Chart(data)
         .mark_bar()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "month:N", sort=order, title="Valid month (local)", axis=alt.Axis(labelAngle=0)
             ),

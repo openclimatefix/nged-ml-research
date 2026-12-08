@@ -17,14 +17,14 @@ import os
 import time
 from concurrent.futures import ProcessPoolExecutor
 
-import e00184_common as c184  # ty: ignore[unresolved-import]
-import e00184_members as m184  # ty: ignore[unresolved-import]
-import e00184_tall as tall  # ty: ignore[unresolved-import]
+import e00184_common as c184  # ty: ignore[import-not-found]
+import e00184_members as m184  # ty: ignore[import-not-found]
+import e00184_tall as tall  # ty: ignore[import-not-found]
 import e00319_common as common
 import numpy as np
 import polars as pl
 import studies.dp_ens_weather as weather
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 
 def positions(*, cache, full: dict, rows: pl.DataFrame) -> np.ndarray:  # noqa: ANN001

@@ -37,14 +37,14 @@ import time
 from pathlib import Path
 from typing import Final
 
-import e00428_data as data  # ty: ignore[unresolved-import]
-import e00448_run as r448  # ty: ignore[unresolved-import]
-import e00510_common as c  # ty: ignore[unresolved-import]
-import e00515_features as feat  # ty: ignore[unresolved-import]
-import e00515_fit as f515  # ty: ignore[unresolved-import]
+import e00428_data as data  # ty: ignore[import-not-found]
+import e00448_run as r448  # ty: ignore[import-not-found]
+import e00510_common as c  # ty: ignore[import-not-found]
+import e00515_features as feat  # ty: ignore[import-not-found]
+import e00515_fit as f515  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 W: Final[Path] = (
@@ -328,9 +328,9 @@ def checks(*, month: str) -> None:
     )
     print(
         f"{month}: {len(fold.rows.y):,} fine-tuning rows, {len(fold.test.x):,} test rows, {len(fold.pre.x):,} pretraining rows"
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     for arm in ("W-T", SPEC_NULL_T, NOISE_ARM, "W-null"):
-        for stage, base in (("pre", fold.pre.x), ("ft", fold.rows.x), ("test", fold.test.x)):  # ty: ignore[unresolved-attribute]
+        for stage, base in (("pre", fold.pre.x), ("ft", fold.rows.x), ("test", fold.test.x)):  # ty: ignore[missing-attribute]
             extra = fold.matrix(arm=arm, stage=stage, x=base)[:, base.shape[1] :]
             print(f"  {arm} {stage}: {extra.shape[1]} columns, mean {extra.mean():+.3f}, sd {extra.std():.3f}, NaN {int(np.isnan(extra).sum())}")  # fmt: skip
     for stage, base in (("ft", fold.rows.x), ("test", fold.test.x)):

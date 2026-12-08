@@ -23,14 +23,14 @@ from concurrent.futures import ProcessPoolExecutor
 from datetime import timedelta
 from typing import Final
 
-import e00136_run as run136  # ty: ignore[unresolved-import]
-import e00155_common as c155  # ty: ignore[unresolved-import]
-import e00155_corrections as corr  # ty: ignore[unresolved-import]
+import e00136_run as run136  # ty: ignore[import-not-found]
+import e00155_common as c155  # ty: ignore[import-not-found]
+import e00155_corrections as corr  # ty: ignore[import-not-found]
 import e00317_common as common
 import numpy as np
 import polars as pl
 import studies.dp_ens_weather as weather
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.dp_assimilation import DEFAULT_DELAY_HOURS
 from studies.dp_gam import ResidualSpread
 

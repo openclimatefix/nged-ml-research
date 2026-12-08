@@ -28,8 +28,8 @@ def zero_rule() -> alt.Chart:
     return (
         alt.Chart(pl.DataFrame({"z": [0.0]}))
         .mark_rule(color="grey", strokeDash=[4, 3])
-        .encode(x="z:Q")  # ty: ignore[unresolved-attribute]
-    )  # ty: ignore[unresolved-attribute]
+        .encode(x="z:Q")  # ty: ignore[missing-attribute]
+    )  # ty: ignore[missing-attribute]
 
 
 def main() -> None:
@@ -59,11 +59,11 @@ def main() -> None:
         y=alt.Y("arm:N", sort=order, title=None, axis=alt.Axis(labelLimit=320)),
         color=alt.Color("arm:N", scale=alt.Scale(domain=order, range=colours), legend=None),
     )
-    rule = base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+    rule = base.mark_rule().encode(  # ty: ignore[missing-attribute]
         x=alt.X("lo:Q", title=None),
         x2="hi:Q",
     )
-    dot = base.mark_point(filled=True, size=50).encode(x="d:Q")  # ty: ignore[unresolved-attribute]
+    dot = base.mark_point(filled=True, size=50).encode(x="d:Q")  # ty: ignore[missing-attribute]
     layers = alt.layer(zero_rule(), rule, dot).properties(width=170, height=130)
     chart = layers.facet(
         data=df,

@@ -171,7 +171,7 @@ def paired_months(*, frame: pl.DataFrame, a: str, b: str, rows_key: list[str]) -
     months = per.group_by("month").agg(pl.col("d").mean()).sort("month")["d"].to_numpy()
     rng = np.random.default_rng(615)
     draws = months[rng.integers(0, months.size, size=(RESAMPLES, months.size))].mean(axis=1)
-    return {  # ty: ignore[invalid-return-type]
+    return {  # ty: ignore[invalid-explicit-return]
         "diff": float(months.mean()),
         "draws": draws,
         "n_months": months.size,

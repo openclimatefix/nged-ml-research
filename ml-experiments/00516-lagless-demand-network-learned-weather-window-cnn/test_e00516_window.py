@@ -8,7 +8,7 @@ import pytest
 
 sys.path[:0] = [str(Path(__file__).parent)]
 
-import e00516_window as w  # ty: ignore[unresolved-import]
+import e00516_window as w  # ty: ignore[import-not-found]
 import numpy as np
 
 DAY = 48

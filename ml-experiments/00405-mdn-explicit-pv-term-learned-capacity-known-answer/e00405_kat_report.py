@@ -15,8 +15,8 @@ import json
 from pathlib import Path
 from typing import Final
 
-import e00405_prep as prep  # ty: ignore[unresolved-import]
-import e00405_pv as pv  # ty: ignore[unresolved-import]
+import e00405_prep as prep  # ty: ignore[import-not-found]
+import e00405_pv as pv  # ty: ignore[import-not-found]
 import numpy as np
 
 KAT_DIR: Final[Path] = pv.WORK_DIR / "kat"

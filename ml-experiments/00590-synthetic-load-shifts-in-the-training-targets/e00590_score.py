@@ -10,7 +10,7 @@ Usage: python e00590_score.py ARM   (ARM: t1, t2, t3, or p5); run one arm per pr
 
 import sys
 
-import e00584_score as s  # ty: ignore[unresolved-import]
+import e00584_score as s  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 NAME = "00590-synthetic-load-shifts-in-the-training-targets"

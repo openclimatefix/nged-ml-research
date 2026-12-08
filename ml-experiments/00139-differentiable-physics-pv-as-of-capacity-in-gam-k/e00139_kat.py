@@ -109,7 +109,7 @@ def kat_site(site: str) -> pl.DataFrame:
     sunny = daylight & (unit >= np.quantile(unit[daylight], 2 / 3))
     # The raise is a share of each cut's held value, so the injected capacity varies by cut.
     cuts = np.array([np.datetime64(f.cut.replace(tzinfo=None), "us") for f in fits])
-    held_by_cut = np.array([f.pinned.held_points for f in fits])  # ty: ignore[unresolved-attribute]
+    held_by_cut = np.array([f.pinned.held_points for f in fits])  # ty: ignore[missing-attribute, missing-union-attribute]
     origin64 = (
         joined["power_fcst_init_time"]
         .dt.replace_time_zone(None)

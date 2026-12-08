@@ -29,15 +29,15 @@ KIND: Final[np.ndarray] = np.array([0] * 16 + [1] * 3 + [2] * 6, dtype=np.int8)
 # Experiment 436's scoring module imports its build module, which imports torch through the wind
 # code. Scoring needs only the constants below, so a stand-in module supplies them.
 _stub = types.ModuleType("e00436_build")
-_stub.N_NODES = 25  # ty: ignore[unresolved-attribute]
-_stub.N_STEPS = N_STEPS  # ty: ignore[unresolved-attribute]
-_stub.N_MEMBERS = 51  # ty: ignore[unresolved-attribute]
-_stub.N_PRIMARIES = N_PRIMARIES  # ty: ignore[unresolved-attribute]
-_stub.WIND_FARMS = WIND_FARMS  # ty: ignore[unresolved-attribute]
-_stub.SOLAR_FARMS = SOLAR_FARMS  # ty: ignore[unresolved-attribute]
-_stub.STEP = STEP  # ty: ignore[unresolved-attribute]
-_stub.WORK_DIR = WORK_436  # ty: ignore[unresolved-attribute]
-_stub.KIND = KIND  # ty: ignore[unresolved-attribute]
+_stub.N_NODES = 25  # ty: ignore[missing-attribute]
+_stub.N_STEPS = N_STEPS  # ty: ignore[missing-attribute]
+_stub.N_MEMBERS = 51  # ty: ignore[missing-attribute]
+_stub.N_PRIMARIES = N_PRIMARIES  # ty: ignore[missing-attribute]
+_stub.WIND_FARMS = WIND_FARMS  # ty: ignore[missing-attribute]
+_stub.SOLAR_FARMS = SOLAR_FARMS  # ty: ignore[missing-attribute]
+_stub.STEP = STEP  # ty: ignore[missing-attribute]
+_stub.WORK_DIR = WORK_436  # ty: ignore[missing-attribute]
+_stub.KIND = KIND  # ty: ignore[missing-attribute]
 sys.modules.setdefault("e00436_build", _stub)
 
 SLUG: Final[str] = "00626-widen-the-tails-of-the-51-scenario-member-values"

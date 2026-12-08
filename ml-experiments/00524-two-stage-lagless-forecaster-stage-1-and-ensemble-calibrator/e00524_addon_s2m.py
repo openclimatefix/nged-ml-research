@@ -14,17 +14,17 @@ Commands: `members`, `build`, `rows`, `baseline`, `stats`.
 import argparse
 import time
 
-import e00397_models as base  # ty: ignore[unresolved-import]
-import e00397_prep as prep397  # ty: ignore[unresolved-import]
-import e00428_data as data  # ty: ignore[unresolved-import]
-import e00510_common as c  # ty: ignore[unresolved-import]
-import e00510_fit as fit510  # ty: ignore[unresolved-import]
-import e00510_score as s510  # ty: ignore[unresolved-import]
+import e00397_models as base  # ty: ignore[import-not-found]
+import e00397_prep as prep397  # ty: ignore[import-not-found]
+import e00428_data as data  # ty: ignore[import-not-found]
+import e00510_common as c  # ty: ignore[import-not-found]
+import e00510_fit as fit510  # ty: ignore[import-not-found]
+import e00510_score as s510  # ty: ignore[import-not-found]
 import e00524_stage1 as s1
 import e00524_stage2 as s2
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 OUT = s1.WORK_DIR.parent / "addon_s2m"
 WORK = OUT / "work"

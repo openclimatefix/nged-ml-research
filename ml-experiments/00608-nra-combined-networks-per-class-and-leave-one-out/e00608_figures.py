@@ -11,14 +11,14 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import altair as alt
-import e00582_arms as a  # ty: ignore[unresolved-import]
-import e00582_score as sc  # ty: ignore[unresolved-import]
-import e00583_common as c  # ty: ignore[unresolved-import]
-import e00584_score as k584  # ty: ignore[unresolved-import]
-import e00588_clean_panels as cp  # ty: ignore[unresolved-import]
-import e00592_common as g  # ty: ignore[unresolved-import]
-import e00597_common as k597  # ty: ignore[unresolved-import]
-import e00597_figures as f597  # ty: ignore[unresolved-import]
+import e00582_arms as a  # ty: ignore[import-not-found]
+import e00582_score as sc  # ty: ignore[import-not-found]
+import e00583_common as c  # ty: ignore[import-not-found]
+import e00584_score as k584  # ty: ignore[import-not-found]
+import e00588_clean_panels as cp  # ty: ignore[import-not-found]
+import e00592_common as g  # ty: ignore[import-not-found]
+import e00597_common as k597  # ty: ignore[import-not-found]
+import e00597_figures as f597  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from plotting import ocf_theme as theme
@@ -78,12 +78,12 @@ def summary() -> None:
                 "arm:N", sort=order, title=None, axis=alt.Axis(labelLimit=220) if j == 0 else None
             )
         )
-        pts = base.mark_point(filled=True, size=60, color=theme.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+        pts = base.mark_point(filled=True, size=60, color=theme.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
             x=alt.X("d:Q", title=f"{measure}: arm minus K1 (dashed = K1)")
         )
-        bars = base.mark_rule(color=theme.DATA_BLUE).encode(x="lo:Q", x2="hi:Q")  # ty: ignore[unresolved-attribute]
+        bars = base.mark_rule(color=theme.DATA_BLUE).encode(x="lo:Q", x2="hi:Q")  # ty: ignore[missing-attribute]
         zero = (
-            alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
             .mark_rule(strokeDash=[4, 3], color=theme.BRAND_ORANGE)
             .encode(x="x:Q")
         )
@@ -106,14 +106,14 @@ def summary() -> None:
         )
     )
     target = (
-        alt.Chart(pl.DataFrame({"y": [0.9]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [0.9]}))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 3], color="#6b6b6b")
         .encode(y=alt.Y("y:Q", scale=alt.Scale(domain=[0.8, 1.0])))
     )
     panels = []
     for k, group in enumerate(sorted(w["group"].unique().to_list())):
         dots = (
-            alt.Chart(w.filter(pl.col("group") == group))  # ty: ignore[unresolved-attribute]
+            alt.Chart(w.filter(pl.col("group") == group))  # ty: ignore[missing-attribute]
             .mark_point(filled=True, size=120)
             .encode(
                 x=alt.X("arm:N", title=group, axis=None, sort=arms),

@@ -30,7 +30,7 @@ WIDTH: Final[int] = CONTENT_WIDTH_PX - 120
 
 def save(chart: alt.TopLevelMixin, name: str) -> None:
     """Write a chart as SVG."""
-    chart.configure_view(stroke=None).save(OUT / f"{name}.svg")
+    chart.configure_view(stroke=None).save(OUT / f"{name}.svg")  # ty: ignore[missing-attribute]
 
 
 def fig_d8() -> None:
@@ -70,7 +70,7 @@ def fig_d8() -> None:
         ("Share of half-hours the engine detector flags", engine),
     ):
         base = (
-            alt.Chart(source.to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(source.to_pandas())  # ty: ignore[missing-attribute]
             .mark_line(color="#555555", strokeWidth=0.8)
             .encode(
                 x=alt.X("day:T", title=None, axis=alt.Axis(format="%Y", tickCount="year")),
@@ -78,10 +78,10 @@ def fig_d8() -> None:
             )
         )
         rules = (
-            alt.Chart(marks.to_pandas()).mark_rule(strokeWidth=1.2).encode(x="day:T", color=colour)  # ty: ignore[unresolved-attribute]
+            alt.Chart(marks.to_pandas()).mark_rule(strokeWidth=1.2).encode(x="day:T", color=colour)  # ty: ignore[missing-attribute]
         )
         known_rule = (
-            alt.Chart(known.to_pandas()).mark_rule(strokeWidth=2.5).encode(x="day:T", color=colour)  # ty: ignore[unresolved-attribute]
+            alt.Chart(known.to_pandas()).mark_rule(strokeWidth=2.5).encode(x="day:T", color=colour)  # ty: ignore[missing-attribute]
         )
         panels.append((base + rules + known_rule).properties(width=WIDTH, height=110))
     save(
@@ -147,7 +147,7 @@ def fig_recall() -> None:
         "temporary shift, 14 to 60 days",
     ]
     top = (
-        alt.Chart(recall)  # ty: ignore[unresolved-attribute]
+        alt.Chart(recall)  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X(
@@ -167,12 +167,12 @@ def fig_recall() -> None:
         .properties(width=WIDTH, height=170)
     )
     target = (
-        alt.Chart(pl.DataFrame({"y": [0.8]}).to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [0.8]}).to_pandas())  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 3], color="#555555")
         .encode(y="y:Q")
     )
     bottom = (
-        alt.Chart(rate)  # ty: ignore[unresolved-attribute]
+        alt.Chart(rate)  # ty: ignore[missing-attribute]
         .mark_line(point=True, color=ocf.DATA_BLUE)
         .encode(
             x=alt.X("beta:O", title="Penalty per boundary", axis=alt.Axis(labelAngle=0)),
@@ -181,7 +181,7 @@ def fig_recall() -> None:
         .properties(width=WIDTH, height=130)
     )
     one = (
-        alt.Chart(pl.DataFrame({"y": [1.0]}).to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [1.0]}).to_pandas())  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 3], color="#555555")
         .encode(y="y:Q")
     )
@@ -215,7 +215,7 @@ def fig_gain() -> None:
             rows.append({"month": k[0], "arm": arm, "mae": float(group[column].to_numpy().mean())})
     frame = pl.DataFrame(rows).to_pandas()
     save(
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X(

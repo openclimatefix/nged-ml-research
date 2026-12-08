@@ -9,8 +9,8 @@ import sys
 from pathlib import Path
 
 import altair as alt
-import e00583_score as s3  # ty: ignore[unresolved-import]
-import e00600_common as k  # ty: ignore[unresolved-import]
+import e00583_score as s3  # ty: ignore[import-not-found]
+import e00600_common as k  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from plotting import ocf_theme as theme
@@ -111,11 +111,11 @@ def coverage_chart(
         ),
     )
     layer = alt.layer(
-        alt.Chart()  # ty: ignore[unresolved-attribute]
+        alt.Chart()  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 3], color=theme.BLACK_1)
         .encode(y=alt.datum(target, scale=ys)),
-        base.mark_rule().encode(y=alt.Y("lo:Q", scale=ys, title=ytitle), y2="hi:Q"),  # ty: ignore[unresolved-attribute]
-        base.mark_point(filled=True, size=45).encode(y=alt.Y("v:Q", scale=ys)),  # ty: ignore[unresolved-attribute]
+        base.mark_rule().encode(y=alt.Y("lo:Q", scale=ys, title=ytitle), y2="hi:Q"),  # ty: ignore[missing-attribute]
+        base.mark_point(filled=True, size=45).encode(y=alt.Y("v:Q", scale=ys)),  # ty: ignore[missing-attribute]
         data=df,
     ).properties(width=W, height=290)
     chart = layer.facet(column=alt.Column("band:N", sort=BANDS, title="Hours ahead")).properties(
@@ -167,8 +167,8 @@ def gate_value() -> None:
         ),
     )
     layer = alt.layer(
-        base.mark_rule().encode(y=alt.Y("lo:Q", title="Coverage gained by the G4 band"), y2="hi:Q"),  # ty: ignore[unresolved-attribute]
-        base.mark_point(filled=True, size=55).encode(y="gain:Q"),  # ty: ignore[unresolved-attribute]
+        base.mark_rule().encode(y=alt.Y("lo:Q", title="Coverage gained by the G4 band"), y2="hi:Q"),  # ty: ignore[missing-attribute]
+        base.mark_point(filled=True, size=55).encode(y="gain:Q"),  # ty: ignore[missing-attribute]
     ).properties(width=W, height=290)
     save(
         layer.facet(
@@ -206,7 +206,7 @@ def event_free() -> None:
         range=[theme.DATA_AMBER, theme.BRAND_ORANGE, theme.DATA_BLUE, theme.DATA_PURPLE],
     )
     ch = (
-        alt.Chart(df)  # ty: ignore[unresolved-attribute]
+        alt.Chart(df)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             x=alt.X("band:N", sort=BANDS, title="Hours ahead", axis=alt.Axis(labelAngle=0)),
@@ -279,19 +279,19 @@ def series_panel(
     hi = float(max(df["hi"].max(), df["obs"].max())) + 2  # ty: ignore[invalid-argument-type]
     ys = alt.Scale(domain=[lo, hi])
     sw = (
-        alt.Chart(pl.DataFrame({"t": list(SWITCH), "series": ["Load-shift times (dashed)"] * 2}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"t": list(SWITCH), "series": ["Load-shift times (dashed)"] * 2}))  # ty: ignore[missing-attribute]
         .transform_calculate(t="toDate(datum.t)")
         .mark_rule(strokeDash=[5, 3], strokeWidth=1.6)
         .encode(x=x, color=cs)
     )
     layers = [
-        base.mark_area(opacity=1)  # ty: ignore[unresolved-attribute]
+        base.mark_area(opacity=1)  # ty: ignore[missing-attribute]
         .transform_calculate(series="'q05-q95 band'")
         .encode(x=x, y=alt.Y("lo:Q", scale=ys, title="% of capacity"), y2="hi:Q", color=cs),
-        base.mark_line(strokeWidth=1.4)  # ty: ignore[unresolved-attribute]
+        base.mark_line(strokeWidth=1.4)  # ty: ignore[missing-attribute]
         .transform_calculate(series="'Median'")
         .encode(x=x, y=alt.Y("med:Q", scale=ys), color=cs),
-        base.mark_line(strokeWidth=1.0)  # ty: ignore[unresolved-attribute]
+        base.mark_line(strokeWidth=1.0)  # ty: ignore[missing-attribute]
         .transform_calculate(series="'Observed power'")
         .encode(x=x, y=alt.Y("obs:Q", scale=ys), color=cs),
         sw,
@@ -302,7 +302,7 @@ def series_panel(
         title=alt.TitleParams([f"{title}: {label}", lead_note], fontSize=11, anchor="start"),
     )
     st = (
-        alt.Chart(strip)  # ty: ignore[unresolved-attribute]
+        alt.Chart(strip)  # ty: ignore[missing-attribute]
         .mark_rect(opacity=0.9)
         .transform_calculate(series="'G4 wide band on (strip)'")
         .encode(
@@ -316,7 +316,7 @@ def series_panel(
 
 
 def series_figures() -> None:
-    import e00600_score as sc600  # ty: ignore[unresolved-import]
+    import e00600_score as sc600  # ty: ignore[import-not-found]
 
     out = {}
     for arm, lab, colour, light in (
@@ -386,7 +386,7 @@ def series_figures() -> None:
                 if runs
                 else pl.DataFrame({"t0": [df["t"][0]], "t1": [df["t"][0]]})
             )
-            xdom = (int(df["t"].min().timestamp() * 1000), int(df["t"].max().timestamp() * 1000))  # ty: ignore[unresolved-attribute]
+            xdom = (int(df["t"].min().timestamp() * 1000), int(df["t"].max().timestamp() * 1000))  # ty: ignore[missing-attribute]
             panels_long.append(
                 series_panel(
                     df=df,

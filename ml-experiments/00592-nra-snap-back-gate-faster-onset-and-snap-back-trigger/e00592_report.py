@@ -1,7 +1,7 @@
 # ruff: noqa: E501, D103
 """Experiment 592: print every number the write-up quotes. Run `e00592_score.py` first."""
 
-import e00592_common as g  # ty: ignore[unresolved-import]
+import e00592_common as g  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from scipy.stats import chi2

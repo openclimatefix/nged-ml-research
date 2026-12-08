@@ -45,7 +45,7 @@ def main() -> None:
         for budget, n in s["found_by_budget_long"].items():
             rows.append({"run": label, "alarms": int(budget), "found": n})
     curve = (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X(
@@ -62,7 +62,7 @@ def main() -> None:
         )
     )
     ronc = (
-        alt.Chart(  # ty: ignore[unresolved-attribute]
+        alt.Chart(  # ty: ignore[missing-attribute]
             pl.DataFrame({"alarms": [80], "found": [ronc_found], "run": ["RO-NC (80 alarms)"]})
         )
         .mark_point(shape="diamond", size=200, filled=True, color=ocf.DATA_GREEN)
@@ -94,7 +94,7 @@ def main() -> None:
         ]
     )
     chart2 = (
-        alt.Chart(bars)  # ty: ignore[unresolved-attribute]
+        alt.Chart(bars)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             y=alt.Y("detector:N", title=None, sort=None),
@@ -133,7 +133,7 @@ def main() -> None:
         ]
     )
     chart3 = (
-        alt.Chart(recall)  # ty: ignore[unresolved-attribute]
+        alt.Chart(recall)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             x=alt.X("group:N", title=None),

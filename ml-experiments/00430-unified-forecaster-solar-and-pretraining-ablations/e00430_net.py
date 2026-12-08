@@ -22,8 +22,8 @@ from typing import Final
 import e00430_common as common
 import e00430_plant as plant_module
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
 COMPONENTS: Final[int] = 3
 ENCODER_WIDTH: Final[int] = 16

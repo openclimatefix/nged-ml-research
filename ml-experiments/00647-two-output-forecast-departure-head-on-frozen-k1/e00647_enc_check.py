@@ -10,13 +10,13 @@ Usage: python e00647_enc_check.py MONTH SEED
 
 import sys
 
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00510_common as c510  # ty: ignore[unresolved-import]
-import e00647_enc as enc  # ty: ignore[unresolved-import]
-import e00647_fit as fit  # ty: ignore[unresolved-import]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00510_common as c510  # ty: ignore[import-not-found]
+import e00647_enc as enc  # ty: ignore[import-not-found]
+import e00647_fit as fit  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 month, seed = sys.argv[1], int(sys.argv[2])
 d = fit.load(month=month)["real"]

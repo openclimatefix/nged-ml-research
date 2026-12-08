@@ -100,7 +100,7 @@ def results(*, period: str) -> dict:
 
 def _zero_rule() -> alt.Chart:
     return (
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=GREY, strokeDash=[4, 3])
         .encode(x="x:Q")
     )
@@ -149,8 +149,8 @@ def figure_headline(*, scored: dict, replicate: dict) -> alt.TopLevelMixin:
     )
     chart = (
         _zero_rule()
-        + base.mark_rule(strokeWidth=2).encode(x="low:Q", x2="high:Q")  # ty: ignore[unresolved-attribute]
-        + base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+        + base.mark_rule(strokeWidth=2).encode(x="low:Q", x2="high:Q")  # ty: ignore[missing-attribute]
+        + base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "estimate:Q",
                 title="Difference in quantile score (points; below zero favours the first arm)",
@@ -189,7 +189,7 @@ def figure_by_lead(*, scored: dict) -> alt.TopLevelMixin:
     table = pl.DataFrame(rows)
     keys = [k for k, v in ARM_LABELS.items() if v in set(table["arm"].to_list())]
     return (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_line(point=True, strokeWidth=2)
         .encode(
             x=alt.X(
@@ -265,14 +265,14 @@ def figure_subsets(*, scored: dict) -> alt.TopLevelMixin:
         _zero_rule()
         + base.transform_filter("datum.interval")
         .mark_rule(strokeWidth=2)
-        .encode(x="low:Q", x2="high:Q")  # ty: ignore[unresolved-attribute]
-        + base.mark_point(filled=True, size=55).encode(  # ty: ignore[unresolved-attribute]
+        .encode(x="low:Q", x2="high:Q")  # ty: ignore[missing-attribute]
+        + base.mark_point(filled=True, size=55).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "estimate:Q",
                 title="Difference in quantile score (points; below zero is better than GK)",
             )
         )
-        + base.mark_text(align="left", dx=8, fontSize=9).encode(x="estimate:Q", text="note:N")  # ty: ignore[unresolved-attribute]
+        + base.mark_text(align="left", dx=8, fontSize=9).encode(x="estimate:Q", text="note:N")  # ty: ignore[missing-attribute]
     ).properties(width=WIDTH - 320, height=52 * len(order))
     return chart.properties(
         title=_title(
@@ -330,10 +330,10 @@ def figure_gate() -> alt.TopLevelMixin:
         ),
     )
     chart = (
-        base.mark_rule(strokeWidth=1.5).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule(strokeWidth=1.5).encode(  # ty: ignore[missing-attribute]
             x=alt.X("low:Q", scale=alt.Scale(domain=[0, 1])), x2="high:Q"
         )
-        + base.mark_point(filled=True, size=45).encode(  # ty: ignore[unresolved-attribute]
+        + base.mark_point(filled=True, size=45).encode(  # ty: ignore[missing-attribute]
             x=alt.X("rate:Q", title="Share of draws that pass the reading")
         )
     ).properties(width=WIDTH - 300, height=90 * len(order))
@@ -372,7 +372,7 @@ def figure_tails(*, scored: dict) -> alt.TopLevelMixin:
                 )
     table = pl.DataFrame(rows)
     return (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=70)
         .encode(
             y=alt.Y("level:N", sort=["0.01", "0.05", "0.95", "0.99"], title="Quantile level"),
@@ -443,7 +443,7 @@ def figure_card(*, site: str) -> alt.TopLevelMixin:
         )
     table = pl.concat(frames)
     return (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=1.3)
         .encode(
             x=alt.X("day:Q", title="Days since 2025-07-01"),
@@ -497,7 +497,7 @@ def figure_week(*, month: str) -> alt.TopLevelMixin:
         band90 = (
             alt.Chart(kds)
             .mark_area(opacity=0.18, color=ocf.BRAND_ORANGE)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X(
                     "hours:Q",
                     title="Days since the start of the week",
@@ -511,20 +511,20 @@ def figure_week(*, month: str) -> alt.TopLevelMixin:
         band80 = (
             alt.Chart(kds)
             .mark_area(opacity=0.28, color=ocf.BRAND_ORANGE)
-            .encode(x="hours:Q", y="q10:Q", y2="q90:Q", detail="day:N")  # ty: ignore[unresolved-attribute]
+            .encode(x="hours:Q", y="q10:Q", y2="q90:Q", detail="day:N")  # ty: ignore[missing-attribute]
         )
         median = (
             alt.Chart(kds)
             .mark_line(color=ocf.BRAND_ORANGE, strokeWidth=1.6)
-            .encode(x="hours:Q", y="q50:Q", detail="day:N")  # ty: ignore[unresolved-attribute]
+            .encode(x="hours:Q", y="q50:Q", detail="day:N")  # ty: ignore[missing-attribute]
         )
         gk_line = (
             alt.Chart(gk)
             .mark_line(color=ocf.DATA_BLUE, strokeWidth=1.2, strokeDash=[4, 2])
-            .encode(x="hours:Q", y="q50:Q", detail="day:N")  # ty: ignore[unresolved-attribute]
+            .encode(x="hours:Q", y="q50:Q", detail="day:N")  # ty: ignore[missing-attribute]
         )
         actual = (
-            alt.Chart(kds)  # ty: ignore[unresolved-attribute]
+            alt.Chart(kds)  # ty: ignore[missing-attribute]
             .mark_line(color=DARK, strokeWidth=1.0)
             .encode(x="hours:Q", y="actual:Q", detail="day:N")
         )

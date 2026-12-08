@@ -8,7 +8,7 @@ from typing import Final
 import altair as alt
 import e00642_score as score
 import polars as pl
-from e00630_common import load  # ty: ignore[unresolved-import]
+from e00630_common import load  # ty: ignore[import-not-found]
 from plotting import ocf_theme as theme
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
@@ -73,7 +73,7 @@ def headline() -> None:
     base = alt.Chart(d)
     enc = {"y": alt.Y("arm:N", sort=[LABEL[a] for a in LABEL], title=None), "yOffset": "network:N"}
     colour = alt.Color("arm:N", scale=ARM_SCALE, legend=None)
-    rule = base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+    rule = base.mark_rule().encode(  # ty: ignore[missing-attribute]
         **enc,
         x=alt.X(
             "lo:Q",
@@ -82,21 +82,21 @@ def headline() -> None:
         ),
         x2="hi:Q",
         color=colour,
-    )  # ty: ignore[unresolved-attribute]
-    pts = base.mark_point(filled=True, size=45).encode(  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
+    pts = base.mark_point(filled=True, size=45).encode(  # ty: ignore[missing-attribute]
         **enc,
         x="v:Q",
         color=colour,
         shape=alt.Shape("network:N", legend=alt.Legend(orient="top", title=None)),
-    )  # ty: ignore[unresolved-attribute]
-    nrule = base.mark_rule(strokeDash=[4, 3], color="#000000").encode(x="n:Q")  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
+    nrule = base.mark_rule(strokeDash=[4, 3], color="#000000").encode(x="n:Q")  # ty: ignore[missing-attribute]
     chart = (
         alt.layer(nrule, rule, pts)
         .properties(width=W - 150, height=170)
         .facet(
             row=alt.Row("level:N", title=None, header=alt.Header(labelAngle=0, labelAlign="left"))
         )
-    )  # ty: ignore[invalid-return-type]
+    )  # ty: ignore[invalid-explicit-return]
     save(
         chart,
         "figure_1_exceedance_by_arm.svg",
@@ -118,7 +118,7 @@ def by_month() -> None:
             .with_columns(arm_label=pl.col("arm").replace_strict(LABEL), v=pl.col("v") * 100)
         )
         base = alt.Chart(rows.to_pandas())
-        line = base.mark_line(point=True).encode(  # ty: ignore[unresolved-attribute]
+        line = base.mark_line(point=True).encode(  # ty: ignore[missing-attribute]
             x=alt.X("month:N", sort=MONTHS, title=None, axis=alt.Axis(labelAngle=0)),
             y=alt.Y("v:Q", title=f"{network}: above q90 (%)", scale=alt.Scale(domain=[6, 22])),
             color=alt.Color(
@@ -126,16 +126,16 @@ def by_month() -> None:
                 scale=ARM_SCALE,
                 legend=alt.Legend(orient="top", title=None, columns=2, labelLimit=300),
             ),
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         nominal = (
-            alt.Chart(pl.DataFrame({"n": [10.0]}).to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"n": [10.0]}).to_pandas())  # ty: ignore[missing-attribute]
             .mark_rule(strokeDash=[4, 3], color="#000000")
             .encode(y="n:Q")
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         panels.append(alt.layer(nominal, line).properties(width=W, height=230))
-    chart = alt.vconcat(*panels).resolve_scale(color="shared")  # ty: ignore[invalid-return-type]
+    chart = alt.vconcat(*panels).resolve_scale(color="shared")  # ty: ignore[invalid-explicit-return]
     save(
-        chart,
+        chart,  # ty: ignore[invalid-argument-type]
         "figure_2_exceedance_by_month.svg",
         "Without D15 and D18, arm M keeps every month within 9% to 12.5% above q90",
         "Share of event-free half-hours above q90 in each held-out month, 14 Primaries (D15 and D18 left out; at those two, March is 45% to 46% above q90 uncorrected). Dashed line: nominal 10%. Month is the month of the forecast origin.",
@@ -165,7 +165,7 @@ def by_group() -> None:
     )
     d = d.with_columns(n=pl.when(pl.col("level").str.contains("q90")).then(10.0).otherwise(5.0))
     base = alt.Chart(d.to_pandas())
-    bars = base.mark_bar().encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_bar().encode(  # ty: ignore[missing-attribute]
         x=alt.X("arm_label:N", sort=[LABEL[a] for a in LABEL], title=None, axis=None),
         y=alt.Y("v:Q", title="Share above the quantile (%)"),
         color=alt.Color(
@@ -173,8 +173,8 @@ def by_group() -> None:
             scale=ARM_SCALE,
             legend=alt.Legend(orient="top", title=None, columns=2, labelLimit=300),
         ),
-    )  # ty: ignore[unresolved-attribute]
-    nrule = base.mark_rule(strokeDash=[4, 3], color="#000000").encode(y="n:Q")  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
+    nrule = base.mark_rule(strokeDash=[4, 3], color="#000000").encode(y="n:Q")  # ty: ignore[missing-attribute]
     chart = (
         alt.layer(bars, nrule)
         .properties(width=W // 4 - 10, height=170)
@@ -182,7 +182,7 @@ def by_group() -> None:
             column=alt.Column("group:N", title=None),
             row=alt.Row("level:N", title=None, header=alt.Header(labelAngle=0, labelAlign="left")),
         )
-    )  # ty: ignore[invalid-return-type]
+    )  # ty: ignore[invalid-explicit-return]
     save(
         chart,
         "figure_3_exceedance_by_metering_group.svg",
@@ -252,16 +252,16 @@ def example(*, primary: str, init: str, name: str, window_hours: float, title: s
         )
         band90 = c.mark_area(
             opacity=0.25, color=COLOUR["M"] if arm == "M" else COLOUR["base"]
-        ).encode(x=x, y=alt.Y("q05:Q", title="Power (MW or MVA)"), y2="q95:Q")  # ty: ignore[unresolved-attribute]
+        ).encode(x=x, y=alt.Y("q05:Q", title="Power (MW or MVA)"), y2="q95:Q")  # ty: ignore[missing-attribute]
         band50 = c.mark_area(
             opacity=0.35, color=COLOUR["M"] if arm == "M" else COLOUR["base"]
-        ).encode(x=x, y="q25:Q", y2="q75:Q")  # ty: ignore[unresolved-attribute]
-        med = c.mark_line(color=COLOUR["M"] if arm == "M" else "#555555").encode(x=x, y="q50:Q")  # ty: ignore[unresolved-attribute]
-        obs = c.mark_line(color="#000000", strokeWidth=1.2).encode(x=x, y="y:Q")  # ty: ignore[unresolved-attribute]
+        ).encode(x=x, y="q25:Q", y2="q75:Q")  # ty: ignore[missing-attribute]
+        med = c.mark_line(color=COLOUR["M"] if arm == "M" else "#555555").encode(x=x, y="q50:Q")  # ty: ignore[missing-attribute]
+        obs = c.mark_line(color="#000000", strokeWidth=1.2).encode(x=x, y="y:Q")  # ty: ignore[missing-attribute]
         panels.append(
             alt.layer(band90, band50, med, obs).properties(width=W, height=190, title=LABEL[arm])
         )
-    chart = alt.vconcat(*panels)  # ty: ignore[invalid-return-type]
+    chart = alt.vconcat(*panels)  # ty: ignore[invalid-explicit-return]
     save(
         chart,
         name,

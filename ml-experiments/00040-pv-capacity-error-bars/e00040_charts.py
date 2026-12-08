@@ -56,7 +56,7 @@ def _title(*, text: str, lines: list[str]) -> alt.TitleParams:
 
 def _rule(*, value: float, axis: str = "x", colour: str = "#999999") -> alt.Chart:
     return (
-        alt.Chart(pl.DataFrame({"v": [value]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"v": [value]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=colour, strokeDash=[4, 3])
         .encode(**{axis: "v:Q"})
     )
@@ -116,22 +116,22 @@ def figure_01(*, real: pl.DataFrame) -> alt.TopLevelMixin:
     bound = (
         alt.Chart(d)
         .mark_rule(strokeWidth=9, opacity=0.25)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("bound_low:Q", title=x_title), x2="bound_high:Q", y=y, color=colour
         )
     )
     interval = (
         alt.Chart(d)
         .mark_rule(strokeWidth=2)
-        .encode(x="headline_low:Q", x2="headline_high:Q", y=y, color=colour)  # ty: ignore[unresolved-attribute]
+        .encode(x="headline_low:Q", x2="headline_high:Q", y=y, color=colour)  # ty: ignore[missing-attribute]
     )
     dot = (
-        alt.Chart(d).mark_point(filled=True, size=70).encode(x="headline:Q", y=y, color=colour)  # ty: ignore[unresolved-attribute]
+        alt.Chart(d).mark_point(filled=True, size=70).encode(x="headline:Q", y=y, color=colour)  # ty: ignore[missing-attribute]
     )
     spread = (
         alt.Chart(d.filter(pl.col("flagged")))
         .mark_rule(strokeWidth=3, color="#000000", strokeDash=[2, 2])
-        .encode(x="range_low:Q", x2="range_high:Q", y=y)  # ty: ignore[unresolved-attribute]
+        .encode(x="range_low:Q", x2="range_high:Q", y=y)  # ty: ignore[missing-attribute]
     )
     return alt.layer(bound, interval, dot, spread).properties(
         width=WIDTH,
@@ -174,7 +174,7 @@ def figure_02(*, full: pl.DataFrame) -> alt.TopLevelMixin:
         .with_columns(difference=pl.col("overcast") - pl.col("clear"), hour=pl.col("half_hour") / 2)
     )
     return (
-        alt.Chart(d.select("name", "season", "hour", "difference"))  # ty: ignore[unresolved-attribute]
+        alt.Chart(d.select("name", "season", "hour", "difference"))  # ty: ignore[missing-attribute]
         .mark_line()
         .encode(
             x=alt.X(
@@ -230,7 +230,7 @@ def figure_03(*, full: pl.DataFrame) -> alt.TopLevelMixin:
         .filter(pl.col("n") >= 20)
     )
     return (
-        alt.Chart(evening.select("name", "bin", "residual"))  # ty: ignore[unresolved-attribute]
+        alt.Chart(evening.select("name", "bin", "residual"))  # ty: ignore[missing-attribute]
         .mark_line(point=True, color=ocf.DATA_BLUE)
         .encode(
             x=alt.X("bin:Q", title="Day's mean cloud (0 clear, 1 overcast)"),
@@ -271,7 +271,7 @@ def figure_04(*, prepared: pl.DataFrame) -> alt.TopLevelMixin:
     return (
         alt.Chart(d)
         .mark_circle(size=14, opacity=0.5)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("ghi_u:Q", title="CAMS global horizontal irradiance (W/m²)"),
             y=alt.Y("power:Q", title="Substation power (MW; negative is export)"),
             color=alt.Color(
@@ -327,7 +327,7 @@ def figure_05(*, prepared: pl.DataFrame) -> alt.TopLevelMixin:
                 records.append({"day": label, "shape": name, "hour": hour, "value": float(value)})
     d = pl.DataFrame(records)
     return (
-        alt.Chart(d)  # ty: ignore[unresolved-attribute]
+        alt.Chart(d)  # ty: ignore[missing-attribute]
         .mark_line()
         .encode(
             x=alt.X("hour:Q", title="Local hour", axis=alt.Axis(values=[6, 12, 18])),
@@ -380,14 +380,14 @@ def figure_06(*, real_vectors: pl.DataFrame) -> alt.TopLevelMixin:
         x=alt.X("arm:N", sort=list(common.ALL_FITS), title="Fit"),
         y=alt.Y("kind:N", sort=list(common.SHAPES), title="Confound shape"),
     )
-    rect = base.mark_rect().encode(  # ty: ignore[unresolved-attribute]
+    rect = base.mark_rect().encode(  # ty: ignore[missing-attribute]
         color=alt.Color(
             "c:Q",
             scale=alt.Scale(domain=[-7, 0, 7], range=[ocf.DATA_BLUE, "#FFFFFF", ocf.BRAND_ORANGE]),
             legend=alt.Legend(orient="top", title="MW per MW of load"),
         )
     )
-    text = base.mark_text(fontSize=10).encode(text="label:N")  # ty: ignore[unresolved-attribute]
+    text = base.mark_text(fontSize=10).encode(text="label:N")  # ty: ignore[missing-attribute]
     return (rect + text).properties(
         width=WIDTH,
         height=230,
@@ -431,7 +431,7 @@ def figure_07(*, prepared: pl.DataFrame) -> alt.TopLevelMixin:
             )
     d = pl.DataFrame({"u": u, "L": cloud})
     return (
-        alt.Chart(d)  # ty: ignore[unresolved-attribute]
+        alt.Chart(d)  # ty: ignore[missing-attribute]
         .mark_circle(size=18, opacity=0.6, color=ocf.DATA_BLUE)
         .encode(
             x=alt.X("u:Q", title="Daily sum of PV shape u, minus cell mean"),
@@ -465,14 +465,14 @@ def figure_08(*, units: pl.DataFrame) -> alt.TopLevelMixin:
     )
     y = alt.Y("farm_name:N", title=None, sort=[f"Solar farm {f}" for f in common.FARMS])
     band = (
-        alt.Chart(pl.DataFrame({"a": [0.9], "b": [1.1]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"a": [0.9], "b": [1.1]}))  # ty: ignore[missing-attribute]
         .mark_rect(color=ocf.DATA_GREEN_LIGHT, opacity=0.6)
         .encode(x=alt.X("a:Q", scale=alt.Scale(domain=[0.5, 1.4])), x2="b:Q")
     )
     dots = (
         alt.Chart(pure.select("farm_name", "median_ratio"))
         .mark_circle(size=14, opacity=0.35, color=ocf.DATA_BLUE)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("median_ratio:Q", title="Recovered over true capacity (leave-one-farm-out)"),
             y=y,
         )
@@ -480,12 +480,12 @@ def figure_08(*, units: pl.DataFrame) -> alt.TopLevelMixin:
     med = (
         alt.Chart(summary)
         .mark_point(filled=True, size=90, color=ocf.BRAND_ORANGE)
-        .encode(x="median:Q", y=y)  # ty: ignore[unresolved-attribute]
+        .encode(x="median:Q", y=y)  # ty: ignore[missing-attribute]
     )
     text = (
         alt.Chart(summary.with_columns(label=(pl.col("false_positive_rate") * 100).round(1)))
         .mark_text(align="left", dx=8, fontSize=10)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.value(WIDTH - 90),
             y=y,
             text=alt.Text("label:Q", format=".1f"),
@@ -528,7 +528,7 @@ def figure_09(*, units: pl.DataFrame) -> alt.TopLevelMixin:
     lines = (
         alt.Chart(d)
         .mark_line(point=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=x,
             y=alt.Y("power:Q", title="Share of draws flagged", scale=alt.Scale(domain=[0, 1])),
             color=alt.Color(
@@ -537,12 +537,12 @@ def figure_09(*, units: pl.DataFrame) -> alt.TopLevelMixin:
         )
     )
     rule_y = (
-        alt.Chart(pl.DataFrame({"y": [common.MIN_POWER]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [common.MIN_POWER]}))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 3], color="#999999")
         .encode(y="y:Q")
     )
     rule_x = (
-        alt.Chart(pl.DataFrame({"x": [common.POWER_AMPLITUDE]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [common.POWER_AMPLITUDE]}))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 3], color="#999999")
         .encode(x="x:Q")
     )
@@ -578,7 +578,7 @@ def figure_10(*, units: pl.DataFrame) -> alt.TopLevelMixin:
         .with_columns(name=pl.col("site").replace(NAMES))
     )
     bars = (
-        alt.Chart(d.select("name", "shape", "power"))  # ty: ignore[unresolved-attribute]
+        alt.Chart(d.select("name", "shape", "power"))  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             x=alt.X("power:Q", title="Share flagged", scale=alt.Scale(domain=[0, 1])),
@@ -612,7 +612,7 @@ def figure_11(*, real: pl.DataFrame) -> alt.TopLevelMixin:
         x=alt.X("tau:Q", scale=scale, title="Flag threshold (95th percentile of the null misfit)"),
         y=alt.Y("T:Q", scale=scale, title="Real relative misfit T"),
     )
-    points = base.mark_circle(size=40).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_circle(size=40).encode(  # ty: ignore[missing-attribute]
         color=alt.Color(
             "status:N",
             scale=alt.Scale(domain=["clean", "flagged"], range=[ocf.DATA_BLUE, ocf.BRAND_ORANGE]),
@@ -623,10 +623,10 @@ def figure_11(*, real: pl.DataFrame) -> alt.TopLevelMixin:
     labels = (
         base.transform_filter(alt.datum.flagged)
         .mark_text(align="left", dx=6, fontSize=9)
-        .encode(text="label:N")  # ty: ignore[unresolved-attribute]
+        .encode(text="label:N")  # ty: ignore[missing-attribute]
     )
     diagonal = (
-        alt.Chart(pl.DataFrame({"a": [0.01, 2.0], "b": [0.01, 2.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"a": [0.01, 2.0], "b": [0.01, 2.0]}))  # ty: ignore[missing-attribute]
         .mark_line(strokeDash=[4, 3], color="#999999")
         .encode(
             x=alt.X("a:Q", scale=scale),
@@ -659,12 +659,12 @@ def figure_12(*, real: pl.DataFrame) -> alt.TopLevelMixin:
     rule = (
         alt.Chart(d)
         .mark_rule(color=ocf.DATA_BLUE_LIGHT)
-        .encode(x=x, y="headline_low:Q", y2="headline_high:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y="headline_low:Q", y2="headline_high:Q")  # ty: ignore[missing-attribute]
     )
     dots = (
         alt.Chart(d)
         .mark_point(size=50, strokeWidth=2, color=ocf.DATA_BLUE)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=x,
             y=alt.Y("headline:Q", title="Capacity (MW)"),
             fill=alt.Fill(
@@ -714,12 +714,12 @@ def figure_13(*, det: detector.Detector, real: pl.DataFrame) -> alt.TopLevelMixi
     d = pl.DataFrame(records)
     x = alt.X("arm:N", sort=list(common.ARMS), title=None)
     expected = (
-        alt.Chart(d)  # ty: ignore[unresolved-attribute]
+        alt.Chart(d)  # ty: ignore[missing-attribute]
         .mark_line(color=ocf.DATA_BLUE_LIGHT, strokeWidth=3)
         .encode(x=x, y=alt.Y("expected:Q", title="Capacity (MW)"))
     )
     fitted = (
-        alt.Chart(d)  # ty: ignore[unresolved-attribute]
+        alt.Chart(d)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=50, color=ocf.BRAND_ORANGE)
         .encode(x=x, y="fitted:Q")
     )
@@ -752,7 +752,7 @@ def figure_14(*, menu: pl.DataFrame) -> alt.TopLevelMixin:
         .rename({"value": "capacity"})
     )
     return (
-        alt.Chart(d.select("name", "year", "side", "capacity"))  # ty: ignore[unresolved-attribute]
+        alt.Chart(d.select("name", "year", "side", "capacity"))  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             x=alt.X("year:O", title="Season-year starting in"),
@@ -811,13 +811,13 @@ def figure_15(*, units: pl.DataFrame) -> alt.TopLevelMixin:
     power = (
         alt.Chart(d)
         .mark_line(point=True)
-        .encode(x=x, y=alt.Y("power:Q", title="Share of draws flagged"), color=colour)  # ty: ignore[unresolved-attribute]
+        .encode(x=x, y=alt.Y("power:Q", title="Share of draws flagged"), color=colour)  # ty: ignore[missing-attribute]
         .properties(width=WIDTH, height=120)
     )
     bias = (
         alt.Chart(d)
         .mark_line(point=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=x, y=alt.Y("bias:Q", title="Median capacity over truth, minus 1"), color=colour
         )
         .properties(width=WIDTH, height=120)

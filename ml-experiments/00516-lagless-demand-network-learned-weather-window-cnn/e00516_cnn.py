@@ -11,8 +11,8 @@ wider, so each arm is pretrained afresh.
 
 from typing import Final
 
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
 N_VARIABLES: Final[int] = 7
 N_POSITIONS: Final[int] = 48

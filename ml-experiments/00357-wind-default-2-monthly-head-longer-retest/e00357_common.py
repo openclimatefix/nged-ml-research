@@ -7,7 +7,7 @@ default 1 and default 2 forecasts come from experiment 00356's data folder.
 from pathlib import Path
 from typing import Final
 
-import e00356_common as c356  # ty: ignore[unresolved-import]
+import e00356_common as c356  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 EXPERIMENT_ID: Final[int] = 357

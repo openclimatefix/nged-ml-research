@@ -361,13 +361,13 @@ def false_alarm_figure(*, number: int) -> alt.VConcatChart:
         legend=alt.Legend(title=None, orient="top"),
     )
     base = alt.Chart(table)
-    bars = base.mark_bar(aria=False).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_bar(aria=False).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("label:N", sort=order, axis=alt.Axis(title=None, labelLimit=300)),
         yOffset=alt.YOffset("sky_label:N"),
         x=alt.X("count:Q", title="No-solar aggregates above the solar-only threshold (of 16)"),
         color=colour,
     )
-    labels = base.mark_text(align="left", dx=3, fontSize=9, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    labels = base.mark_text(align="left", dx=3, fontSize=9, aria=False).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("label:N", sort=order),
         yOffset=alt.YOffset("sky_label:N"),
         x="count:Q",

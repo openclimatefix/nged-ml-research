@@ -26,8 +26,8 @@ def main() -> None:
     table = raw.group_by("time_series_id").agg(
         gap=(pl.mean_horizontal(*QUANTILE_COLUMNS) - pl.col("q50")).mean() * 100.0
     )
-    import e00397_prep as prep  # ty: ignore[unresolved-import]
-    import e00677_extend as ext  # ty: ignore[unresolved-import]
+    import e00397_prep as prep  # ty: ignore[import-not-found]
+    import e00677_extend as ext  # ty: ignore[import-not-found]
 
     ext.redirect()
     sites = prep.primaries().select("site", "time_series_id")

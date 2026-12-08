@@ -10,7 +10,7 @@ Run with `PYTHONPATH` holding experiment 660's folder: `uv run --no-sync python 
 import datetime as dt
 import sys
 
-import e00660_data as d  # ty: ignore[unresolved-import]
+import e00660_data as d  # ty: ignore[import-not-found]
 import numpy as np
 from studies.sources import ML_EXPERIMENTS_DATA_DIR as DATA
 

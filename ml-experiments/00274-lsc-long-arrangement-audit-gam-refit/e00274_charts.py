@@ -30,7 +30,7 @@ BASE: Final[dict[str, object]] = {"shape": "share", "sign": 1}
 
 def save(chart: alt.TopLevelMixin, name: str) -> None:
     """Write a chart as SVG."""
-    chart.configure_view(stroke=None).save(OUT / f"{name}.svg")
+    chart.configure_view(stroke=None).save(OUT / f"{name}.svg")  # ty: ignore[missing-attribute]
 
 
 def band(
@@ -55,12 +55,12 @@ def band(
     bars = (
         alt.Chart(frame)
         .mark_rule(strokeWidth=2)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("low:Q", title=y_title), y2="high:Q", **encode
         )
     )
     points = (
-        alt.Chart(frame).mark_point(filled=True, size=70).encode(y="mean:Q", **encode)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame).mark_point(filled=True, size=70).encode(y="mean:Q", **encode)  # ty: ignore[missing-attribute]
     )
     return bars + points
 
@@ -99,7 +99,7 @@ def fig_after_end(*, units: pl.DataFrame) -> None:
     rule = (
         alt.Chart(pl.DataFrame({"y": [rep.TOLERANCE_POINTS]}).to_pandas())
         .mark_rule(color="#5F6368", strokeDash=[4, 3])
-        .encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+        .encode(y="y:Q")  # ty: ignore[missing-attribute]
     )
     save(
         (chart + rule).properties(
@@ -248,7 +248,7 @@ def fig_permanent(*, rows: pl.DataFrame) -> None:
         .sort("months")
     )
     chart = (
-        alt.Chart(curve.to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(curve.to_pandas())  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X(
@@ -267,7 +267,7 @@ def fig_permanent(*, rows: pl.DataFrame) -> None:
     half = (
         alt.Chart(pl.DataFrame({"y": [0.5]}).to_pandas())
         .mark_rule(color="#5F6368", strokeDash=[4, 3])
-        .encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+        .encode(y="y:Q")  # ty: ignore[missing-attribute]
     )
     save(
         (chart + half).properties(

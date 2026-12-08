@@ -23,8 +23,8 @@ from typing import Final
 
 import numpy as np
 import polars as pl
-from e00694_common import load_record  # ty: ignore[unresolved-import]
-from e00697_common import (  # ty: ignore[unresolved-import]
+from e00694_common import load_record  # ty: ignore[import-not-found]
+from e00697_common import (  # ty: ignore[import-not-found]
     DAY,
     START_SHIFT,
     UNIT_MW,

@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00397_prep as prep  # ty: ignore[unresolved-import]
+import e00397_prep as prep  # ty: ignore[import-not-found]
 import e00482_scenarios as scn
 import e00482_svg_guard as guard
 import numpy as np
@@ -161,7 +161,7 @@ def main() -> None:
         name=pl.col("scenario").replace_strict(NAMES, return_dtype=pl.String),
     )
     chart = (
-        alt.Chart(long)  # ty: ignore[unresolved-attribute]
+        alt.Chart(long)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=70)
         .encode(
             y=alt.Y("name:N", title=None, sort=list(NAMES.values())),
@@ -199,7 +199,7 @@ def main() -> None:
         )
     )
     c2 = (
-        alt.Chart(f2)  # ty: ignore[unresolved-attribute]
+        alt.Chart(f2)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=70)
         .encode(
             y=alt.Y("name:N", title=None, sort=list(NAMES.values())),
@@ -279,16 +279,16 @@ def fan_charts() -> None:
         colours = {name: colour for name, colour in colours.items() if name in set(long["series"])}
         x = alt.X("day:Q", title="Days since the event began (shaded: the event)")
         shade = (
-            alt.Chart(pl.DataFrame({"a": [0.0], "b": [(b - a) / 48.0]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"a": [0.0], "b": [(b - a) / 48.0]}))  # ty: ignore[missing-attribute]
             .mark_rect(color=ocf.GREY_3, opacity=0.35, clip=True)
             .encode(x="a:Q", x2="b:Q")
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         band = (
-            alt.Chart(d.select("day", lo=pl.col("K2-S1_q05") * 100, hi=pl.col("K2-S1_q95") * 100))  # ty: ignore[unresolved-attribute]
+            alt.Chart(d.select("day", lo=pl.col("K2-S1_q05") * 100, hi=pl.col("K2-S1_q95") * 100))  # ty: ignore[missing-attribute]
             .mark_area(color=ocf.BRAND_ORANGE, opacity=0.18)
             .encode(x=x, y=alt.Y("lo:Q", title="Power (% of capacity)"), y2="hi:Q")
-        )  # ty: ignore[unresolved-attribute]
-        line = alt.Chart(long).mark_line(aria=False).encode(  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
+        line = alt.Chart(long).mark_line(aria=False).encode(  # ty: ignore[missing-attribute]
             x=x, y="v:Q",
             color=alt.Color("series:N", scale=alt.Scale(domain=list(colours), range=list(colours.values())), legend=alt.Legend(title=None, orient="top", columns=3)),
             strokeWidth=alt.condition(alt.datum.series == "Actual", alt.value(2.0), alt.value(1.2)),

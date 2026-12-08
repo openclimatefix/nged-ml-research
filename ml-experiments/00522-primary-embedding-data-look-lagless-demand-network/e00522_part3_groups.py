@@ -9,7 +9,7 @@ not report-only, with a 95% day-block bootstrap interval, in percentage points o
 import json
 from typing import Final
 
-import e00522_common as common  # ty: ignore[unresolved-import]
+import e00522_common as common  # ty: ignore[import-not-found]
 import numpy as np
 
 BOOTSTRAPS: Final[int] = 2_000

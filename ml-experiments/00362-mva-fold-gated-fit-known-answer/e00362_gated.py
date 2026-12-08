@@ -20,10 +20,10 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any, Final
 
-import e00110_arms as arms  # ty: ignore[unresolved-import]
-import e00110_common as common  # ty: ignore[unresolved-import]
-import e00110_inject as inject  # ty: ignore[unresolved-import]
-import e00358_known_answer as known  # ty: ignore[unresolved-import]
+import e00110_arms as arms  # ty: ignore[import-not-found]
+import e00110_common as common  # ty: ignore[import-not-found]
+import e00110_inject as inject  # ty: ignore[import-not-found]
+import e00358_known_answer as known  # ty: ignore[import-not-found]
 import numpy as np
 from studies.dp_features import FeatureCache
 from studies.dp_gam import (
@@ -152,7 +152,7 @@ def run_job(job: tuple[str, str, float, str]) -> Path:  # noqa: PLR0915
     path = DATA_DIR / f"{site}_{cut_name}_L{level}_{reactive}.json"
     if path.exists():
         return path
-    import torch  # ty: ignore[unresolved-import]
+    import torch  # ty: ignore[import-not-found]
 
     torch.set_num_threads(2)
     cut = known.CUTS[cut_name]

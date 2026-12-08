@@ -68,16 +68,16 @@ def figure_1() -> alt.TopLevelMixin:
     rule = (
         alt.Chart(pl.DataFrame({"x": [0.0]}))
         .mark_rule(color="#999999", strokeDash=[4, 3])
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
-    bars = base.mark_rule(color=ocf.DATA_BLUE, strokeWidth=3).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(color=ocf.DATA_BLUE, strokeWidth=3).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "lo:Q",
             title="Score difference (points of capacity; more negative is better)",
         ),
         x2="hi:Q",
     )
-    dots = base.mark_point(color=ocf.BRAND_ORANGE, filled=True, size=70, aria=False).encode(x="d:Q")  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(color=ocf.BRAND_ORANGE, filled=True, size=70, aria=False).encode(x="d:Q")  # ty: ignore[missing-attribute]
     return (
         alt.layer(rule, bars, dots)
         .properties(
@@ -92,7 +92,7 @@ def figure_1() -> alt.TopLevelMixin:
                 ],
             ),
         )
-        .configure_view(stroke=None)
+        .configure_view(stroke=None)  # ty: ignore[invalid-explicit-return]
     )
 
 
@@ -111,7 +111,7 @@ def figure_2() -> alt.TopLevelMixin:
     lines = (
         alt.Chart(curve)
         .mark_line(point=True, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("factor:Q", title="Spread factor", scale=alt.Scale(domain=[1.0, 1.3])),
             y=alt.Y(
                 "qs:Q",
@@ -128,7 +128,7 @@ def figure_2() -> alt.TopLevelMixin:
     rule = (
         alt.Chart(pl.DataFrame({"x": [stage0.FIXED_FACTOR]}))
         .mark_rule(color="#999999", strokeDash=[4, 3])
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     return (
         alt.layer(lines, rule)
@@ -140,7 +140,7 @@ def figure_2() -> alt.TopLevelMixin:
                 lines=["Dashed rule: the fixed factor 1.15. No 14-day correction. " + SCOPE],
             ),
         )
-        .configure_view(stroke=None)
+        .configure_view(stroke=None)  # ty: ignore[invalid-explicit-return]
     )
 
 

@@ -13,9 +13,9 @@ PYTHONPATH=<as in e00416_score.py> uv run --no-sync python ml-experiments/00416-
 
 import json
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00416_score as sc  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00416_score as sc  # ty: ignore[import-not-found]
 import polars as pl
 
 MONTHS_12 = [

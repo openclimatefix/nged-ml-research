@@ -133,11 +133,11 @@ def figure_1_contrasts(*, sections: dict[str, pl.DataFrame]) -> alt.TopLevelMixi
     offset = alt.YOffset("year:N", sort=["Scored year", "Replicate year"])
     base = alt.Chart(data)
     rule = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="#808080", strokeDash=[4, 3])
         .encode(x="x:Q")
     )
-    bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "low:Q", title="Quantile score difference (points of capacity; negative is better)"
         ),
@@ -146,7 +146,7 @@ def figure_1_contrasts(*, sections: dict[str, pl.DataFrame]) -> alt.TopLevelMixi
         yOffset=offset,
         color=colour,
     )
-    dots = base.mark_point(filled=True, size=70).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=70).encode(  # ty: ignore[missing-attribute]
         x="estimate:Q", y=y, yOffset=offset, color=colour, tooltip=["contrast", "year", "better"]
     )
     return (rule + bars + dots).properties(
@@ -178,7 +178,7 @@ def figure_2_absolute(*, sections: dict[str, pl.DataFrame]) -> alt.TopLevelMixin
         legend=alt.Legend(orient="top", title=None),
     )
     return (
-        alt.Chart(long)  # ty: ignore[unresolved-attribute]
+        alt.Chart(long)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=60)
         .encode(
             x=alt.X("score:Q", title="Quantile score (points of capacity; smaller is better)"),
@@ -265,7 +265,7 @@ def figure_4_lambda() -> alt.TopLevelMixin:
         color=colour,
     )
     star = (
-        alt.Chart(pl.DataFrame({"lam": [tuned["lambda_star"]]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"lam": [tuned["lambda_star"]]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="#808080", strokeDash=[4, 3])
         .encode(x="lam:Q")
     )
@@ -301,7 +301,7 @@ def figure_5_gate() -> alt.TopLevelMixin:
             axis=alt.Axis(labelLimit=320),
         ),
     )
-    rects = base.mark_rect(stroke="white").encode(  # ty: ignore[unresolved-attribute]
+    rects = base.mark_rect(stroke="white").encode(  # ty: ignore[missing-attribute]
         color=alt.Color(
             "status:N",
             scale=alt.Scale(domain=["passed", "failed"], range=[ocf.DATA_GREEN, ocf.BRAND_ORANGE]),
@@ -364,7 +364,7 @@ def figure_6_weeks() -> alt.TopLevelMixin:
 
     def week_chart(week: str) -> alt.FacetChart:
         return (
-            alt.Chart(table.filter(pl.col("week") == week))  # ty: ignore[unresolved-attribute]
+            alt.Chart(table.filter(pl.col("week") == week))  # ty: ignore[missing-attribute]
             .mark_line(strokeWidth=1)
             .encode(
                 x=alt.X(
@@ -414,12 +414,12 @@ def figure_7_tails(*, sections: dict[str, pl.DataFrame]) -> alt.TopLevelMixin:
             )
     data = pl.DataFrame(rows)
     rule = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="#808080", strokeDash=[4, 3])
         .encode(x="x:Q")
     )
     dots = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=60)
         .encode(
             x=alt.X(

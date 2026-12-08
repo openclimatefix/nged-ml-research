@@ -62,7 +62,7 @@ def contrast_figure() -> None:
     )
     y = alt.Y("label:N", sort=list(PAIR_LABELS.values()), title=None)
     base = alt.Chart()
-    thin = base.mark_rule(strokeWidth=1, color=theme.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+    thin = base.mark_rule(strokeWidth=1, color=theme.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
         y=y,
         x=alt.X(
             "low_bonf:Q",
@@ -71,11 +71,11 @@ def contrast_figure() -> None:
         ),
         x2="high_bonf:Q",
     )
-    thick = base.mark_rule(strokeWidth=4, color=theme.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+    thick = base.mark_rule(strokeWidth=4, color=theme.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
         y=y, x="low95:Q", x2="high95:Q"
     )
-    dots = base.mark_point(filled=True, size=60, color=theme.BRAND_ORANGE).encode(y=y, x="mean:Q")  # ty: ignore[unresolved-attribute]
-    zero = base.mark_rule(color=theme.GREY_2, strokeDash=[4, 3]).encode(x=alt.datum(0))  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=60, color=theme.BRAND_ORANGE).encode(y=y, x="mean:Q")  # ty: ignore[missing-attribute]
+    zero = base.mark_rule(color=theme.GREY_2, strokeDash=[4, 3]).encode(x=alt.datum(0))  # ty: ignore[missing-attribute]
     chart = (
         alt.layer(zero, thin, thick, dots, data=data.to_pandas())
         .properties(width=WIDTH, height=110)
@@ -115,7 +115,7 @@ def weights_figure() -> None:
     )
     bands = ["0-12h", "12-36h", "36-72h", "days4-5", "days6-10"]
     line = (
-        alt.Chart(w.to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(w.to_pandas())  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X("band:N", sort=bands, title="Lead band"),
@@ -171,16 +171,16 @@ def series_figure(
     colours = {"B-mix (50/50)": theme.DATA_BLUE, "G1-trust": theme.BRAND_ORANGE}
     scale = alt.Scale(domain=list(colours), range=list(colours.values()))
     base = alt.Chart(data.to_pandas())
-    band90 = base.mark_area(opacity=0.12).encode(  # ty: ignore[unresolved-attribute]
+    band90 = base.mark_area(opacity=0.12).encode(  # ty: ignore[missing-attribute]
         x="hour:Q",
         y="q05:Q",
         y2="q95:Q",
         color=alt.Color("arm:N", scale=scale, legend=alt.Legend(title=None, orient="top")),
     )
-    band50 = base.mark_area(opacity=0.25).encode(  # ty: ignore[unresolved-attribute]
+    band50 = base.mark_area(opacity=0.25).encode(  # ty: ignore[missing-attribute]
         x="hour:Q", y="q25:Q", y2="q75:Q", color=alt.Color("arm:N", scale=scale, legend=None)
     )
-    med = base.mark_line().encode(  # ty: ignore[unresolved-attribute]
+    med = base.mark_line().encode(  # ty: ignore[missing-attribute]
         x=alt.X("hour:Q", title="Hours after the forecast origin"),
         y=alt.Y(
             "q50:Q", title="Demand (fraction of effective capacity)", scale=alt.Scale(zero=False)
@@ -188,7 +188,7 @@ def series_figure(
         color=alt.Color("arm:N", scale=scale, legend=None),
     )
     act = (
-        alt.Chart(actual.to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(actual.to_pandas())  # ty: ignore[missing-attribute]
         .mark_line(color="black", strokeWidth=1.5)
         .encode(x="hour:Q", y="actual:Q")
     )
@@ -200,7 +200,7 @@ def series_figure(
                 pl.DataFrame({"a": [event["hour"].min()], "b": [event["hour"].max()]}).to_pandas()
             )
             .mark_rect(opacity=0.08, color="grey")
-            .encode(x="a:Q", x2="b:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x="a:Q", x2="b:Q")  # ty: ignore[missing-attribute]
         )
         layers.insert(0, span)
     alt.layer(*layers).properties(

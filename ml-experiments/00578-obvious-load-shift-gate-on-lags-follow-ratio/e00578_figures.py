@@ -7,8 +7,8 @@ import datetime as dt
 from pathlib import Path
 
 import altair as alt
-import e00578_common as k  # ty: ignore[unresolved-import]
-import e00578_follow2 as f2  # ty: ignore[unresolved-import]
+import e00578_common as k  # ty: ignore[import-not-found]
+import e00578_follow2 as f2  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from plotting import ocf_theme as theme
@@ -42,7 +42,7 @@ def followers() -> None:
         )
     )
     bars = (
-        alt.Chart(t)  # ty: ignore[unresolved-attribute]
+        alt.Chart(t)  # ty: ignore[missing-attribute]
         .mark_bar(color=theme.DATA_BLUE)
         .encode(
             y=alt.Y("name:N", sort=None, title=None),
@@ -50,10 +50,10 @@ def followers() -> None:
         )
     )
     rule = (
-        alt.Chart(pl.DataFrame({"x": [0.15]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.15]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="grey", strokeDash=[4, 3])
         .encode(x="x:Q")
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     alt.layer(bars, rule).properties(
         width=520,
         height=20 * t.height + 30,
@@ -107,12 +107,12 @@ def fourteen_day(*, event_ids: tuple[int, ...], start: dt.datetime, name: str) -
         t0 = k.GRID_START + dt.timedelta(minutes=30 * q["onset_idx"])
         t1 = k.GRID_START + dt.timedelta(minutes=30 * q["end_idx"])
         band = (
-            alt.Chart(pl.DataFrame({"a": [max(t0, start)], "b": [min(t1, stop)]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"a": [max(t0, start)], "b": [min(t1, stop)]}))  # ty: ignore[missing-attribute]
             .mark_rect(opacity=0.12, color="grey")
             .encode(x="a:T", x2="b:T")
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         line = (
-            alt.Chart(long)  # ty: ignore[unresolved-attribute]
+            alt.Chart(long)  # ty: ignore[missing-attribute]
             .mark_line(strokeWidth=1.2)
             .encode(
                 x=alt.X("valid_time:T", title="Date (UTC)"),
@@ -166,7 +166,7 @@ def expectation() -> None:
     )
     dom = ["Observed", "Corrected (event removed)", "Lag-free D5 expectation"]
     chart = (
-        alt.Chart(long)  # ty: ignore[unresolved-attribute]
+        alt.Chart(long)  # ty: ignore[missing-attribute]
         .mark_line()
         .encode(
             x=alt.X("date:T", title="Date (UTC)"),

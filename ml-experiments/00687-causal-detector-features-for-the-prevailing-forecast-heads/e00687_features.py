@@ -29,7 +29,7 @@ Per cutoff index the features are (names in `FEATURE_NAMES`):
 from dataclasses import dataclass
 from typing import Final
 
-import e00598_signals as s598  # ty: ignore[unresolved-import]
+import e00598_signals as s598  # ty: ignore[import-not-found]
 import numpy as np
 
 W: Final[tuple[int, ...]] = (12, 48, 144)

@@ -16,10 +16,10 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00405_prep as p5  # ty: ignore[unresolved-import]
-import e00416_score as s416  # ty: ignore[unresolved-import]
-import e00477_inject as inj  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00405_prep as p5  # ty: ignore[import-not-found]
+import e00416_score as s416  # ty: ignore[import-not-found]
+import e00477_inject as inj  # ty: ignore[import-not-found]
 import plotting.ocf_theme as ocf
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
@@ -125,16 +125,16 @@ def capacity_figure() -> alt.Chart:
             "arm:N", scale=scale, legend=alt.Legend(orient="top", title=None, columns=1)
         ),
     )
-    bars = enc.mark_rule(strokeWidth=4, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    bars = enc.mark_rule(strokeWidth=4, aria=False).encode(  # ty: ignore[missing-attribute]
         x=alt.X("low:Q", title="Estimated unmetered solar capacity (MW AC)"), x2="high:Q"
     )
-    dots = enc.mark_point(filled=True, size=50, aria=False).encode(x="mid:Q")  # ty: ignore[unresolved-attribute]
+    dots = enc.mark_point(filled=True, size=50, aria=False).encode(x="mid:Q")  # ty: ignore[missing-attribute]
     ticks = (
-        alt.Chart(prior)  # ty: ignore[unresolved-attribute]
+        alt.Chart(prior)  # ty: ignore[missing-attribute]
         .mark_tick(color="#606060", thickness=2, size=30, aria=False)
         .encode(y=alt.Y("label:N", sort=order), x="prior:Q")
     )
-    return alt.layer(bars, dots, ticks).properties(  # ty: ignore[invalid-return-type]
+    return alt.layer(bars, dots, ticks).properties(  # ty: ignore[invalid-explicit-return]
         width=WIDTH - 200,
         height=80 * 3 + 40,
         title=alt.TitleParams(
@@ -190,13 +190,13 @@ def recovery_figure() -> alt.Chart:
             legend=alt.Legend(orient="top", title=None),
         ),
     )
-    bars = base_chart.mark_rule(strokeWidth=3, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    bars = base_chart.mark_rule(strokeWidth=3, aria=False).encode(  # ty: ignore[missing-attribute]
         x=alt.X("low:Q", title="Read-out over injected MW"),
         x2="high:Q",
     )
-    dots = base_chart.mark_point(filled=True, size=40, aria=False).encode(x="mid:Q")  # ty: ignore[unresolved-attribute]
+    dots = base_chart.mark_point(filled=True, size=40, aria=False).encode(x="mid:Q")  # ty: ignore[missing-attribute]
     return (
-        alt.layer(bars, dots)  # ty: ignore[invalid-return-type]
+        alt.layer(bars, dots)  # ty: ignore[invalid-explicit-return]
         .properties(width=170, height=170)
         .facet(column=alt.Column("arm:N", title=None))
         .properties(
@@ -258,7 +258,7 @@ def pv_by_hour_figure() -> alt.Chart:
         mw=pl.col("solar_mw").mean()
     )
     return (
-        alt.Chart(curve)  # ty: ignore[unresolved-attribute]
+        alt.Chart(curve)  # ty: ignore[missing-attribute]
         .mark_line(aria=False)
         .encode(
             x=alt.X(

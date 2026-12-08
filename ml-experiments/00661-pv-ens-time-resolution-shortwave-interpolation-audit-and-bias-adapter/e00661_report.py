@@ -73,7 +73,7 @@ def main() -> None:
         y=alt.Y("input:N", sort=order, title=None, axis=alt.Axis(labelLimit=330))
     )
     chart = (
-        base.mark_rule(strokeWidth=3).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule(strokeWidth=3).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "lo:Q",
                 title="Explicit network's CRPS gain over the free network (points of capacity; positive favours the explicit network)",
@@ -87,7 +87,7 @@ def main() -> None:
                 legend=alt.Legend(orient="top", title=None),
             ),
         )
-        + base.mark_point(filled=True, size=90).encode(  # ty: ignore[unresolved-attribute]
+        + base.mark_point(filled=True, size=90).encode(  # ty: ignore[missing-attribute]
             x="gain:Q",
             color=alt.Color(
                 "kind:N",
@@ -97,7 +97,7 @@ def main() -> None:
                 ),
             ),
         )
-        + alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        + alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=GREY, strokeDash=[4, 3])
         .encode(x="x:Q")
     ).properties(width=W, height=160)
@@ -111,15 +111,15 @@ def main() -> None:
     )
     base = alt.Chart(d6).encode(x=alt.X("day:O", title="Lead day", axis=alt.Axis(labelAngle=0)))
     c6 = (
-        base.mark_rule(color=ORANGE, strokeWidth=3).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule(color=ORANGE, strokeWidth=3).encode(  # ty: ignore[missing-attribute]
             y=alt.Y(
                 "lo:Q",
                 title="Explicit network's CRPS gain over the free network (points; negative means the explicit network is worse)",
             ),
             y2="hi:Q",
         )
-        + base.mark_point(color=ORANGE, filled=True, size=70).encode(y="gain:Q")  # ty: ignore[unresolved-attribute]
-        + alt.Chart(pl.DataFrame({"y": [0.0]}))  # ty: ignore[unresolved-attribute]
+        + base.mark_point(color=ORANGE, filled=True, size=70).encode(y="gain:Q")  # ty: ignore[missing-attribute]
+        + alt.Chart(pl.DataFrame({"y": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=GREY, strokeDash=[4, 3])
         .encode(y="y:Q")
     ).properties(width=W, height=220)
@@ -134,7 +134,7 @@ def main() -> None:
         window=pl.col("window_hours").cast(pl.String) + "-hour windows",
     )
     c2 = (
-        alt.Chart(d2)  # ty: ignore[unresolved-attribute]
+        alt.Chart(d2)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             x=alt.X(
@@ -188,15 +188,15 @@ def main() -> None:
     )
     c3 = (
         (
-            base.mark_rule(strokeWidth=3).encode(  # ty: ignore[unresolved-attribute]
+            base.mark_rule(strokeWidth=3).encode(  # ty: ignore[missing-attribute]
                 x=alt.X(
                     "lo:Q",
                     title="Control's CRPS minus the adapter arm's (points; positive favours the adapter)",
                 ),
                 x2="hi:Q",
             )
-            + base.mark_point(filled=True, size=70).encode(x="diff:Q")  # ty: ignore[unresolved-attribute]
-            + alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+            + base.mark_point(filled=True, size=70).encode(x="diff:Q")  # ty: ignore[missing-attribute]
+            + alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
             .mark_rule(color=GREY, strokeDash=[4, 3])
             .encode(x="x:Q")
         )

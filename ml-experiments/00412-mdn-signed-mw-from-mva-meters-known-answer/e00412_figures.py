@@ -111,7 +111,7 @@ def main() -> None:
         points = (
             alt.Chart(sub)
             .mark_point(filled=True, size=70, aria=False)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 y=alt.Y("arm:N", sort=list(ARMS), title=None),
                 x=alt.X("value:Q", title=None, scale=alt.Scale(domain=[0, 1])),
                 color=colour,
@@ -120,7 +120,7 @@ def main() -> None:
         rule = (
             alt.Chart(pl.DataFrame({"bar": [bar]}).to_pandas())
             .mark_rule(strokeDash=[4, 3], color=theme.BLACK_1)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x="bar:Q"
             )
         )
@@ -138,7 +138,7 @@ def main() -> None:
             )
         )
     chart = alt.vconcat(*panels).resolve_scale(color="shared")
-    chart.save(OUT / "figure_1_first_test_and_variants.svg")
+    chart.save(OUT / "figure_1_first_test_and_variants.svg")  # ty: ignore[missing-attribute]
 
 
 if __name__ == "__main__":

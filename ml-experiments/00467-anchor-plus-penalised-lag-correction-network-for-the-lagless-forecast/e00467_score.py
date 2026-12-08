@@ -15,12 +15,12 @@ references exist for it only.
 from pathlib import Path
 from typing import Final
 
-import e00404_fit as fit  # ty: ignore[unresolved-import]
-import e00404_report as report404  # ty: ignore[unresolved-import]
-import e00454_build as build  # ty: ignore[unresolved-import]
-import e00454_report as report  # ty: ignore[unresolved-import]
-import e00454_score as scoring  # ty: ignore[unresolved-import]
-import e00467_arm as arm_mod  # ty: ignore[unresolved-import]
+import e00404_fit as fit  # ty: ignore[import-not-found]
+import e00404_report as report404  # ty: ignore[import-not-found]
+import e00454_build as build  # ty: ignore[import-not-found]
+import e00454_report as report  # ty: ignore[import-not-found]
+import e00454_score as scoring  # ty: ignore[import-not-found]
+import e00467_arm as arm_mod  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

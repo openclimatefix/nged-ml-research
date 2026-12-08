@@ -17,11 +17,11 @@ uv run --no-sync python ml-experiments/00435-*/e00435_tails_wind_solar.py
 from pathlib import Path
 from typing import Final
 
-import e00347_s4_data as data347  # ty: ignore[unresolved-import]
-import e00429_run as run429  # ty: ignore[unresolved-import]
+import e00347_s4_data as data347  # ty: ignore[import-not-found]
+import e00429_run as run429  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-from e00435_tailcore import (  # ty: ignore[unresolved-import]
+from e00435_tailcore import (  # ty: ignore[import-not-found]
     TAIL_LEVELS,
     WIDENING,
     lead_band_expr,

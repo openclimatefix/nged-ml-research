@@ -11,13 +11,13 @@ are widened by 1.15 about the median, as in experiment 454.
 ```
 """
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00404_fit as fit  # ty: ignore[unresolved-import]
-import e00448_refs as base  # ty: ignore[unresolved-import]
-import e00449_curtailment as c449  # ty: ignore[unresolved-import]
-import e00454_build as build_mod  # ty: ignore[unresolved-import]
-import e00454_curtailment as c454  # ty: ignore[unresolved-import]
-import e00467_arm as arm_mod  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00404_fit as fit  # ty: ignore[import-not-found]
+import e00448_refs as base  # ty: ignore[import-not-found]
+import e00449_curtailment as c449  # ty: ignore[import-not-found]
+import e00454_build as build_mod  # ty: ignore[import-not-found]
+import e00454_curtailment as c454  # ty: ignore[import-not-found]
+import e00467_arm as arm_mod  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

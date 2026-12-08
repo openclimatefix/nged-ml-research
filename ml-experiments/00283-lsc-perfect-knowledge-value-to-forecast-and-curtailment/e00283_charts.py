@@ -93,27 +93,27 @@ def panel(
     y = alt.Y("group:N", sort=order, title=None, scale=alt.Scale(paddingInner=0.4))
     offset = alt.YOffset("arm:N", scale=alt.Scale(domain=[ARM_LABELS[a] for a in arms]))
     rule = (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_rule(strokeWidth=2)
         .encode(x=alt.X("lo:Q", title=x_title), x2="hi:Q", y=y, yOffset=offset, color=colour)
     )
     dot = (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=45, opacity=1)
         .encode(x="est:Q", y=y, yOffset=offset, color=colour)
     )
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="#888888", strokeDash=[4, 3])
         .encode(x="x:Q")
     )
-    return alt.layer(zero, rule, dot).properties(  # ty: ignore[invalid-return-type]
+    return alt.layer(zero, rule, dot).properties(  # ty: ignore[invalid-explicit-return]
         width=WIDTH, height=height, title=_title(text=title, line=line)
     )
 
 
 def save(chart: alt.TopLevelMixin, name: str) -> None:
-    chart.configure(font="sans-serif").save(OUT_DIR / name)
+    chart.configure(font="sans-serif").save(OUT_DIR / name)  # ty: ignore[missing-attribute]
 
 
 def main() -> None:
@@ -145,7 +145,7 @@ def main() -> None:
             height=190,
         ),
     ).resolve_scale(color="shared")
-    save(fig1, "figure_1_gain_against_true_normal_arrangement.svg")
+    save(fig1, "figure_1_gain_against_true_normal_arrangement.svg")  # ty: ignore[invalid-argument-type]
     fig2 = panel(
         rows=pick("obs", "cost0.5"),
         title="Setting readings aside does not lower curtailment cost; adding the shift back does",
@@ -194,14 +194,14 @@ def main() -> None:
         yOffset="group:N",
     )
     fig3 = alt.layer(
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="#888888", strokeDash=[4, 3])
         .encode(x="x:Q"),
-        base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
             x=alt.X("lo:Q", title="Gain, % of no-knowledge curtailment cost (higher is better)"),
             x2="hi:Q",
         ),
-        base.mark_point(filled=True, size=45, opacity=1).encode(x="est:Q"),  # ty: ignore[unresolved-attribute]
+        base.mark_point(filled=True, size=45, opacity=1).encode(x="est:Q"),  # ty: ignore[missing-attribute]
     ).properties(
         width=WIDTH,
         height=130,
@@ -244,17 +244,17 @@ def main() -> None:
         y = alt.Y("stratum:N", sort=sub["stratum"].to_list(), title=None)
         layers.append(
             alt.layer(
-                alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+                alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
                 .mark_rule(color="#888888", strokeDash=[4, 3])
                 .encode(x="x:Q"),
-                alt.Chart(sub)  # ty: ignore[unresolved-attribute]
+                alt.Chart(sub)  # ty: ignore[missing-attribute]
                 .mark_rule(strokeWidth=2, color=ocf.DATA_BLUE)
                 .encode(
                     x=alt.X("lo:Q", title="Gain, % of no-knowledge twCRPS (higher is better)"),
                     x2="hi:Q",
                     y=y,
                 ),
-                alt.Chart(sub)  # ty: ignore[unresolved-attribute]
+                alt.Chart(sub)  # ty: ignore[missing-attribute]
                 .mark_point(filled=True, size=45, opacity=1, color=ocf.DATA_BLUE)
                 .encode(x="est:Q", y=y),
             ).properties(width=WIDTH, height=22 * max(len(sub), 2) + 20, title=label)
@@ -306,10 +306,10 @@ def main() -> None:
         legend=alt.Legend(title=None, orient="top"),
     )
     fig5 = alt.layer(
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="#888888", strokeDash=[4, 3])
         .encode(x="x:Q"),
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_rule(strokeWidth=2)
         .encode(
             x=alt.X("lo:Q", title="Gain, % of no-knowledge score (higher is better)"),
@@ -318,7 +318,7 @@ def main() -> None:
             yOffset="metric:N",
             color=colour,
         ),
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=45, opacity=1)
         .encode(x="est:Q", y=y, yOffset="metric:N", color=colour),
     ).properties(

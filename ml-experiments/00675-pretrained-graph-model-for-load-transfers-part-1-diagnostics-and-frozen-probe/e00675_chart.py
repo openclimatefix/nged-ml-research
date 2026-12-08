@@ -35,10 +35,10 @@ def main(out: Path) -> None:
     base = alt.Chart(df).encode(y=alt.Y("cell:N", sort=CELLS, title=None), yOffset=alt.YOffset("arm:N", sort=list(names.values())),
                                 color=alt.Color("arm:N", sort=list(names.values()), scale=alt.Scale(domain=list(COLOURS), range=list(COLOURS.values())),
                                                 legend=alt.Legend(title="P-M minus", orient="top", direction="vertical")))  # fmt: skip
-    pts = base.mark_point(filled=True, size=60, aria=False).encode(x=alt.X("diff:Q", title="Donor megawatts found: masked pretraining (P-M) minus the comparison arm (share of megawatts; more positive is better for P-M)"))  # fmt: skip  # ty: ignore[unresolved-attribute]
-    bars = base.mark_rule(aria=False).encode(x="lo:Q", x2="hi:Q")  # ty: ignore[unresolved-attribute]
+    pts = base.mark_point(filled=True, size=60, aria=False).encode(x=alt.X("diff:Q", title="Donor megawatts found: masked pretraining (P-M) minus the comparison arm (share of megawatts; more positive is better for P-M)"))  # fmt: skip  # ty: ignore[missing-attribute]
+    bars = base.mark_rule(aria=False).encode(x="lo:Q", x2="hi:Q")  # ty: ignore[missing-attribute]
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color="#555", strokeDash=[4, 3])
         .encode(x="x:Q")
     )

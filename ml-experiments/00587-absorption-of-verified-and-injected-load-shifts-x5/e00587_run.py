@@ -28,21 +28,21 @@ _p.add_argument("--arm", required=True, choices=("M0", "D5", "P5"))
 _p.add_argument("--cases", nargs="+", default=None)
 _p.add_argument("--seeds", nargs="+", type=int, default=[0, 1])
 MINE = _p.parse_args()
-import e00587_common as common  # ty: ignore[unresolved-import]
+import e00587_common as common  # ty: ignore[import-not-found]
 
 assert common.ARMS[MINE.arm][0] == MINE.harness, "arm and harness disagree"
 ARMS = [MINE.arm]  # one arm per process: the harness keeps arm-specific module state
 _tag = common.ARMS[ARMS[0]][1]
 sys.argv = [f"e00{MINE.harness}_fit.py", "fit", "--arm", _tag, "--seeds", *map(str, MINE.seeds)]
 if MINE.harness == "565":
-    import e00565_fit as e  # ty: ignore[unresolved-import]
+    import e00565_fit as e  # ty: ignore[import-not-found]
 else:
-    import e00574_fit as e  # ty: ignore[unresolved-import]
+    import e00574_fit as e  # ty: ignore[import-not-found]
 import json
 import time
 
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 W_ORIG = e.W
 """The harness' own work folder: pre-trained weights, step-2 weights, and statistics are read from here only."""

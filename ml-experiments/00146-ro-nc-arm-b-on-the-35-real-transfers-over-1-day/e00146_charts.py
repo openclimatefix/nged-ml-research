@@ -52,7 +52,7 @@ def figure_reasons(*, table: pl.DataFrame) -> alt.TopLevelMixin:
     return (
         alt.Chart(grouped)
         .mark_bar(color=ocf.DATA_BLUE)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("reason:N", sort=REASON_ORDER, title=None, axis=alt.Axis(labelLimit=320)),
             x=alt.X("mw:Q", title="Moved MW (labelled median), summed over transfers"),
             tooltip=["reason", "n", "mw"],
@@ -77,7 +77,7 @@ def figure_step(*, table: pl.DataFrame) -> alt.TopLevelMixin:
     return (
         alt.Chart(data)
         .mark_circle(size=90, opacity=0.85)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "first_step_z:Q",
                 scale=alt.Scale(type="log", domain=[1.5, 50]),

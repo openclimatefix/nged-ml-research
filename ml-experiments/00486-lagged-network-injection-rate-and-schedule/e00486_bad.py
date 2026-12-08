@@ -24,14 +24,14 @@ PYTHONPATH=<as e00486_fit.py shows> \
 import argparse
 from typing import Final
 
-import e00404_fit as fit  # ty: ignore[unresolved-import]
-import e00404_rows as rows_mod  # ty: ignore[unresolved-import]
-import e00404_score as score  # ty: ignore[unresolved-import]
-import e00404_sweep as sweep404  # ty: ignore[unresolved-import]
-import e00486_score as score486  # ty: ignore[unresolved-import]
+import e00404_fit as fit  # ty: ignore[import-not-found]
+import e00404_rows as rows_mod  # ty: ignore[import-not-found]
+import e00404_score as score  # ty: ignore[import-not-found]
+import e00404_sweep as sweep404  # ty: ignore[import-not-found]
+import e00486_score as score486  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 NEWEST_AGE: Final[int] = 7
 """Half-hours between an origin and the newest usable reading (`newest = origin - 7` in 404)."""

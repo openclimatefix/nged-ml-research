@@ -15,10 +15,10 @@ April-to-June subsets resample ISO weeks.
 
 import json
 
-import e00317_score as s317  # ty: ignore[unresolved-import]
-import e00319_score as s319  # ty: ignore[unresolved-import]
-import e00320_common as c320  # ty: ignore[unresolved-import]
-import e00322_score as s322  # ty: ignore[unresolved-import]
+import e00317_score as s317  # ty: ignore[import-not-found]
+import e00319_score as s319  # ty: ignore[import-not-found]
+import e00320_common as c320  # ty: ignore[import-not-found]
+import e00322_score as s322  # ty: ignore[import-not-found]
 import e00323_common as common
 import numpy as np
 import polars as pl

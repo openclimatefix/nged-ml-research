@@ -26,7 +26,7 @@ ARMS = {
 def zero_rule(*, horizontal: bool) -> alt.Chart:
     """Return the dashed zero line."""
     c = alt.Chart(pl.DataFrame({"z": [0.0]})).mark_rule(color="grey", strokeDash=[4, 3])
-    return c.encode(y="z:Q") if horizontal else c.encode(x="z:Q")  # ty: ignore[unresolved-attribute]
+    return c.encode(y="z:Q") if horizontal else c.encode(x="z:Q")  # ty: ignore[missing-attribute]
 
 
 def hour_figure() -> None:
@@ -43,7 +43,7 @@ def hour_figure() -> None:
     line = (
         alt.Chart()
         .mark_line(point=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "hour:Q",
                 title="Hour of day (UTC) of the forecast target",
@@ -59,7 +59,7 @@ def hour_figure() -> None:
                 legend=alt.Legend(orient="top"),
             ),
         )
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     chart = (
         alt.layer(zero_rule(horizontal=True), line)
         .properties(width=560, height=170)
@@ -110,11 +110,11 @@ def primary_figure() -> None:
             ),
             yOffset="arm_label:N",
         )
-        bars = base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+        bars = base.mark_rule().encode(  # ty: ignore[missing-attribute]
             x=alt.X("low_month:Q", title="E2 minus lag arm CRPS (points of capacity)"),
             x2="high_month:Q",
         )
-        dots = base.mark_point(filled=True, size=45).encode(x="difference:Q")  # ty: ignore[unresolved-attribute]
+        dots = base.mark_point(filled=True, size=45).encode(x="difference:Q")  # ty: ignore[missing-attribute]
         panels.append(
             alt.layer(zero_rule(horizontal=False), bars, dots).properties(
                 width=520, height=20 * len(labels) + 40, title=group

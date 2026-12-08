@@ -22,14 +22,14 @@ Usage: python e00656_probe.py --cutoff 2026-06 --conditions pf_twin --seeds 0 1 
 import argparse
 import time
 
-import e00397_models as base  # ty: ignore[unresolved-import]
-import e00554_model as m  # ty: ignore[unresolved-import]
-import e00621_common as k621  # ty: ignore[unresolved-import]
-import e00621_probe as p621  # ty: ignore[unresolved-import]
+import e00397_models as base  # ty: ignore[import-not-found]
+import e00554_model as m  # ty: ignore[import-not-found]
+import e00621_common as k621  # ty: ignore[import-not-found]
+import e00621_probe as p621  # ty: ignore[import-not-found]
 import e00656_common as k
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 p621.MINUTES = tuple(range(5 * 60, 19 * 60 + 1, 30))
 p621.MIN_COS_ZENITH = 0.0976
@@ -275,7 +275,7 @@ def fold_multistart(
         )
         if best is None or fit["sse"] < best["sse"]:
             best = fit
-    return best  # ty: ignore[invalid-return-type]
+    return best  # ty: ignore[invalid-explicit-return]
 
 
 def curve_class(*, y: np.ndarray, cell: np.ndarray, u: np.ndarray) -> tuple[str, float, float]:

@@ -71,7 +71,7 @@ def panel(*, data: pl.DataFrame, title: str, show_legend: bool) -> alt.LayerChar
     chart = (
         alt.Chart(data)
         .mark_line(strokeWidth=1.5, opacity=0.7)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "time:T",
                 title="Local date (midnight at each tick)",

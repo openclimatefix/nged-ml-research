@@ -13,9 +13,9 @@ import json
 from pathlib import Path
 from typing import Final
 
-import e00634_common as k634  # ty: ignore[unresolved-import]
-import e00655_curves as cv  # ty: ignore[unresolved-import]
-import e00655_fit as fit655  # ty: ignore[unresolved-import]
+import e00634_common as k634  # ty: ignore[import-not-found]
+import e00655_curves as cv  # ty: ignore[import-not-found]
+import e00655_fit as fit655  # ty: ignore[import-not-found]
 import numpy as np
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 

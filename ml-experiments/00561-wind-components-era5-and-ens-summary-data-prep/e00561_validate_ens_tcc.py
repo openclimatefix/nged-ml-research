@@ -2,7 +2,7 @@
 
 import json
 
-import e00561_ens_tcc as m  # ty: ignore[unresolved-import]
+import e00561_ens_tcc as m  # ty: ignore[import-not-found]
 import polars as pl
 
 runs = m.run_times()

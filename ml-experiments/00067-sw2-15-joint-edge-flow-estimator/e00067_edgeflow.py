@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from functools import cache
 from typing import Final
 
-import cvxpy as cp  # ty: ignore[unresolved-import]
+import cvxpy as cp  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from e00067_common import (

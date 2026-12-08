@@ -21,10 +21,10 @@ from typing import Final
 
 sys.path.insert(0, str(next(Path(__file__).resolve().parents[1].glob("00667-*/prevailing"))))
 
-import e00578_common as k578  # ty: ignore[unresolved-import]
-import e00668_slices_primaries as sl  # ty: ignore[unresolved-import]
+import e00578_common as k578  # ty: ignore[import-not-found]
+import e00668_slices_primaries as sl  # ty: ignore[import-not-found]
 import numpy as np
-import p667_data as dat  # ty: ignore[unresolved-import]
+import p667_data as dat  # ty: ignore[import-not-found]
 import polars as pl
 
 DATA: Final = dat.ROOT.parent / "00681-extra-lagged-power-inputs-for-the-prevailing-forecast"

@@ -25,12 +25,12 @@ from typing import Final
 
 sys.path.insert(0, str(next(Path(__file__).resolve().parents[1].glob("00667-*/prevailing"))))
 
-import e00578_common as k578  # ty: ignore[unresolved-import]
-import e00650_bank as gen  # ty: ignore[unresolved-import]
-import e00650_common as c650  # ty: ignore[unresolved-import]
-import e00667_extend as ext  # ty: ignore[unresolved-import]
+import e00578_common as k578  # ty: ignore[import-not-found]
+import e00650_bank as gen  # ty: ignore[import-not-found]
+import e00650_common as c650  # ty: ignore[import-not-found]
+import e00667_extend as ext  # ty: ignore[import-not-found]
 import numpy as np
-import p667_data as dat  # ty: ignore[unresolved-import]
+import p667_data as dat  # ty: ignore[import-not-found]
 import polars as pl
 
 OUT: Final = (

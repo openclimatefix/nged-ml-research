@@ -92,7 +92,7 @@ def summarise(*, frame: pl.DataFrame, arm: str, stage: str) -> list[dict[str, ob
 
 def common_levels() -> np.ndarray:
     """Return the 11 quantile levels."""
-    from e00310_common import LEVELS  # ty: ignore[unresolved-import]
+    from e00310_common import LEVELS  # ty: ignore[import-not-found]
 
     return LEVELS
 

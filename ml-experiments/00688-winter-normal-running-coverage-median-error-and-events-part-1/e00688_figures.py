@@ -14,8 +14,8 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00668_score_lib as lib  # ty: ignore[unresolved-import]
-import e00688_diagnose as dg  # ty: ignore[unresolved-import]
+import e00668_score_lib as lib  # ty: ignore[import-not-found]
+import e00688_diagnose as dg  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 
@@ -39,7 +39,7 @@ HEIGHT: Final[int] = 280
 def rule(*, value: float, dash: bool) -> alt.Chart:
     """Return a horizontal reference line at `value` percent."""
     return (
-        alt.Chart(pl.DataFrame({"y": [value]}).to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [value]}).to_pandas())  # ty: ignore[missing-attribute]
         .mark_rule(strokeWidth=1, color="#000000", strokeDash=[4, 3] if dash else [1, 0])
         .encode(y="y:Q")
     )
@@ -54,14 +54,14 @@ def coverage_by_month(*, tables: Path, out: Path) -> None:
         & ~pl.col("period").str.contains("to")
     )
     cov = cov.with_columns(stage_name=pl.col("stage").replace_strict(STAGE_NAMES))
-    base = alt.Chart(cov.to_pandas())  # ty: ignore[unresolved-attribute]
+    base = alt.Chart(cov.to_pandas())  # ty: ignore[missing-attribute]
     x = alt.X("period:O", title="Origin month", axis=alt.Axis(labelAngle=-45))
-    line = base.mark_line(strokeWidth=1, point=True).encode(  # ty: ignore[unresolved-attribute]
+    line = base.mark_line(strokeWidth=1, point=True).encode(  # ty: ignore[missing-attribute]
         x=x,
         y=alt.Y("coverage:Q", title="q05-to-q95 coverage (%)", scale=alt.Scale(domain=[70, 100])),
         color=alt.Color("stage_name:N", title="Stage", scale=STAGE_SCALE),
     )
-    err = base.mark_rule(strokeWidth=1, opacity=0.6).encode(  # ty: ignore[unresolved-attribute]
+    err = base.mark_rule(strokeWidth=1, opacity=0.6).encode(  # ty: ignore[missing-attribute]
         x=x,
         y=alt.Y("coverage_lo:Q", title="q05-to-q95 coverage (%)"),
         y2="coverage_hi:Q",
@@ -81,21 +81,21 @@ def series_coverage(*, tables: Path, out: Path) -> None:
         primary=pl.col("time_series_id").cast(pl.String),
     )
     order = ser.filter(pl.col("stage") == "none").sort("coverage")["primary"].to_list()
-    base = alt.Chart(ser.to_pandas()).encode(  # ty: ignore[unresolved-attribute]
+    base = alt.Chart(ser.to_pandas()).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("primary:N", title="Primary (time series id)", sort=order),
         yOffset=alt.YOffset("stage_name:N"),
         color=alt.Color("stage_name:N", title="Stage", scale=STAGE_SCALE),
     )
-    dots = base.mark_point(filled=True, size=40).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=40).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "coverage:Q",
             title="q05-to-q95 coverage, 2025-12 and 2026-01 (%)",
             scale=alt.Scale(domain=[30, 100]),
         )
     )
-    bars = base.mark_rule(strokeWidth=1).encode(x="coverage_lo:Q", x2="coverage_hi:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=1).encode(x="coverage_lo:Q", x2="coverage_hi:Q")  # ty: ignore[missing-attribute]
     vlines = (
-        alt.Chart(pl.DataFrame({"x": [86.0, 90.0]}).to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [86.0, 90.0]}).to_pandas())  # ty: ignore[missing-attribute]
         .mark_rule(strokeWidth=1, color="#000000", strokeDash=[4, 3])
         .encode(x="x:Q")
     )
@@ -139,21 +139,21 @@ def week_frame(
 def fan(*, frame: pl.DataFrame, spans: pl.DataFrame, title: str, width: int) -> alt.Chart:
     """Return the 90% band, 50% band, median, and actual of `frame`, one panel per stage."""
     base = alt.Chart().encode(x=alt.X("valid_time:T", title="Valid time (UTC)"))
-    band90 = base.mark_area(opacity=0.25, color="#306BFF").encode(  # ty: ignore[unresolved-attribute]
+    band90 = base.mark_area(opacity=0.25, color="#306BFF").encode(  # ty: ignore[missing-attribute]
         y=alt.Y("q05:Q", title="Power (% of capacity)"), y2="q95:Q"
     )
-    band50 = base.mark_area(opacity=0.35, color="#306BFF").encode(y="q25:Q", y2="q75:Q")  # ty: ignore[unresolved-attribute]
-    median = base.mark_line(strokeWidth=1, color="#306BFF").encode(y="q50:Q")  # ty: ignore[unresolved-attribute]
-    actual = base.mark_line(strokeWidth=1, color="#FF4901").encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+    band50 = base.mark_area(opacity=0.35, color="#306BFF").encode(y="q25:Q", y2="q75:Q")  # ty: ignore[missing-attribute]
+    median = base.mark_line(strokeWidth=1, color="#306BFF").encode(y="q50:Q")  # ty: ignore[missing-attribute]
+    actual = base.mark_line(strokeWidth=1, color="#FF4901").encode(y="y:Q")  # ty: ignore[missing-attribute]
     layers = [band90, band50, median, actual]
     if spans.height > 0:
         rect = (
-            alt.Chart(spans.to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(spans.to_pandas())  # ty: ignore[missing-attribute]
             .mark_rect(color=GREY, opacity=0.6)
             .encode(x="start:T", x2="end:T")
         )
         layers = [rect, *layers]
-    return alt.layer(*layers, data=frame.to_pandas()).properties(  # ty: ignore[invalid-return-type]
+    return alt.layer(*layers, data=frame.to_pandas()).properties(  # ty: ignore[invalid-explicit-return]
         width=width, height=HEIGHT, title=title
     )
 

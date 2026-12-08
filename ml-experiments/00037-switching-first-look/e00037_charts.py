@@ -63,7 +63,7 @@ def event_panel(
         _stamp_time(stamp=min(last, hi)).replace(tzinfo=None),
     )
     span = (
-        alt.Chart(  # ty: ignore[unresolved-attribute]
+        alt.Chart(  # ty: ignore[missing-attribute]
             pl.DataFrame({"a": [start], "b": [end]}).to_pandas()
             if False
             else alt.InlineData(values=[{"a": start.isoformat(), "b": end.isoformat()}])
@@ -72,7 +72,7 @@ def event_panel(
         .encode(x="a:T", x2="b:T")
     )
     lines = (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=1)
         .encode(
             x=alt.X("time:T", title=None),
@@ -91,7 +91,7 @@ def event_panel(
         marks = alarms.filter(pl.col("series").is_in(sides), pl.col("stamp").is_between(lo, hi))
         if marks.height:
             layers.append(
-                alt.Chart(  # ty: ignore[unresolved-attribute]
+                alt.Chart(  # ty: ignore[missing-attribute]
                     marks.with_columns(
                         time=pl.col("stamp").map_elements(
                             lambda s: _stamp_time(stamp=s).replace(tzinfo=None),
@@ -141,7 +141,7 @@ def raw_figures(*, real: pl.DataFrame, panel: pl.DataFrame) -> None:
         event_panel(event=r, panel=panel, label=_label(row=r)) for r in best.iter_rows(named=True)
     ]
     _save(
-        alt.vconcat(*panels)  # ty: ignore[invalid-argument-type]
+        alt.vconcat(*panels)  # ty: ignore[invalid-argument-type, missing-attribute]
         .resolve_scale(color="independent")
         .properties(
             title=_title(
@@ -184,7 +184,7 @@ def raw_figures(*, real: pl.DataFrame, panel: pl.DataFrame) -> None:
         for r, prefix in cases
     ]
     _save(
-        alt.vconcat(*panels)  # ty: ignore[invalid-argument-type]
+        alt.vconcat(*panels)  # ty: ignore[invalid-argument-type, missing-attribute]
         .resolve_scale(color="independent")
         .properties(
             title=_title(
@@ -230,7 +230,7 @@ def quiet_figure(*, intervals: pl.DataFrame, panel: pl.DataFrame) -> None:
         ]
         panels.append(event_panel(event=event, panel=panel, label=label))
     _save(
-        alt.vconcat(*panels)  # ty: ignore[invalid-argument-type]
+        alt.vconcat(*panels)  # ty: ignore[invalid-argument-type, missing-attribute]
         .resolve_scale(color="independent")
         .properties(
             title=_title(
@@ -259,7 +259,7 @@ def headline() -> None:
     curve = curve.with_columns(detector_label=pl.col("detector").replace_strict(names))
     chosen = chosen.with_columns(detector_label=pl.col("detector").replace_strict(names))
     line = (
-        alt.Chart(curve)  # ty: ignore[unresolved-attribute]
+        alt.Chart(curve)  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X(
@@ -278,7 +278,7 @@ def headline() -> None:
         )
     )
     bars = (
-        alt.Chart(chosen)  # ty: ignore[unresolved-attribute]
+        alt.Chart(chosen)  # ty: ignore[missing-attribute]
         .mark_errorbar(thickness=2)
         .encode(
             x="rate_validation:Q",
@@ -288,12 +288,12 @@ def headline() -> None:
         )
     )
     budget = (
-        alt.Chart(pl.DataFrame({"x": [0.5]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.5]}))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 4], color="black")
         .encode(x="x:Q")
     )
     placebo = (
-        alt.Chart(chosen)  # ty: ignore[unresolved-attribute]
+        alt.Chart(chosen)  # ty: ignore[missing-attribute]
         .mark_point(shape="cross", size=80, color=GREY)
         .encode(x="rate_validation:Q", y="placebo_weighted_mean:Q")
     )
@@ -336,7 +336,7 @@ def conservation(*, real: pl.DataFrame, placebo: pl.DataFrame) -> None:
         )
     )
     points = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_circle(size=40, opacity=0.6)
         .encode(
             x=alt.X("step_a:Q", title="Step on the first substation of the sheet (MW)"),
@@ -380,7 +380,7 @@ def tail_and_bands() -> None:
             for band in (">=25%", "10-25%")
         )
     bands = (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             x=alt.X(
@@ -413,7 +413,7 @@ def tail_and_bands() -> None:
         .unpivot(index="class")
     )
     shares = (
-        alt.Chart(tail)  # ty: ignore[unresolved-attribute]
+        alt.Chart(tail)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             y=alt.Y("variable:N", title=None, sort=["cases", "quantile_score", "tw_p99"]),
@@ -454,12 +454,12 @@ def step_variation() -> None:
     """Figure 8: relative step in the first and second half of long events."""
     data = pl.read_parquet(WORK_DIR / "step_variation.parquet")
     line = (
-        alt.Chart(pl.DataFrame({"x": [-1.1, 0.4], "y": [-1.1, 0.4]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [-1.1, 0.4], "y": [-1.1, 0.4]}))  # ty: ignore[missing-attribute]
         .mark_line(color=GREY)
         .encode(x="x:Q", y="y:Q")
     )
     points = (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_circle(size=50, color=ocf.DATA_BLUE)
         .encode(
             x=alt.X("rel_first:Q", title="Step in the first half, as a share of expected power"),

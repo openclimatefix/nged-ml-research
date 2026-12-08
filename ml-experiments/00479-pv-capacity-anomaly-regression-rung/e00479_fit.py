@@ -13,8 +13,8 @@ two cloud-load worlds, a load with no farm, and the profile-aware placebo).
 import argparse
 from typing import Final
 
-import e00269_common as c269  # ty: ignore[unresolved-import]
-import e00474_common as c474  # ty: ignore[unresolved-import]
+import e00269_common as c269  # ty: ignore[import-not-found]
+import e00474_common as c474  # ty: ignore[import-not-found]
 import e00479_anomaly as anomaly
 import e00479_common as common
 import numpy as np

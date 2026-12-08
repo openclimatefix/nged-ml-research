@@ -5,8 +5,8 @@ import hashlib
 import json
 import pickle
 
-import e00514_data as d514  # ty: ignore[unresolved-import]
-import e00514_real as real  # ty: ignore[unresolved-import]
+import e00514_data as d514  # ty: ignore[import-not-found]
+import e00514_real as real  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

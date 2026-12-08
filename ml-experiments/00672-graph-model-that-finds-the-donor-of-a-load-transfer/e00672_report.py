@@ -17,7 +17,7 @@ from typing import Final
 
 import numpy as np
 import polars as pl
-from e00665_score import CELLS, with_cells  # ty: ignore[unresolved-import]
+from e00665_score import CELLS, with_cells  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 OUT: Final[Path] = (

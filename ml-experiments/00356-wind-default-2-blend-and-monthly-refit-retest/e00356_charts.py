@@ -98,7 +98,7 @@ def figure_1(*, metrics: dict, rows: pl.DataFrame) -> None:
         sub = frame.filter(pl.col("period") == period)
         y = alt.Y("arm:N", sort=order, title=None, axis=alt.Axis(labelLimit=300))
         wide = (
-            alt.Chart(sub)  # ty: ignore[unresolved-attribute]
+            alt.Chart(sub)  # ty: ignore[missing-attribute]
             .mark_rule(strokeWidth=1.5, opacity=0.5)
             .encode(
                 y=y,
@@ -111,17 +111,17 @@ def figure_1(*, metrics: dict, rows: pl.DataFrame) -> None:
             )
         )
         narrow = (
-            alt.Chart(sub)  # ty: ignore[unresolved-attribute]
+            alt.Chart(sub)  # ty: ignore[missing-attribute]
             .mark_rule(strokeWidth=4)
             .encode(y=y, x="lo95:Q", x2="hi95:Q", color=colour(names=names))
         )
         dots = (
-            alt.Chart(sub)  # ty: ignore[unresolved-attribute]
+            alt.Chart(sub)  # ty: ignore[missing-attribute]
             .mark_point(filled=True, size=70)
             .encode(y=y, x="mean:Q", color=colour(names=names))
         )
         zero = (
-            alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
             .mark_rule(strokeDash=[4, 3], color="#555555")
             .encode(x="x:Q")
         )
@@ -162,7 +162,7 @@ def figure_2(*, metrics: dict, rows: pl.DataFrame) -> None:
         ("loss", "0.99 pinball loss (points of capacity; smaller is better)"),
     ):
         bars = (
-            alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+            alt.Chart(frame)  # ty: ignore[missing-attribute]
             .mark_bar()
             .encode(
                 y=alt.Y("arm:N", sort=order, title=None, axis=alt.Axis(labelLimit=300)),
@@ -172,7 +172,7 @@ def figure_2(*, metrics: dict, rows: pl.DataFrame) -> None:
         )
         panels.append(bars.properties(width=WIDTH, height=150))
     rule = (
-        alt.Chart(pl.DataFrame({"x": [1.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [1.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 3], color="#555555")
         .encode(x="x:Q")
     )

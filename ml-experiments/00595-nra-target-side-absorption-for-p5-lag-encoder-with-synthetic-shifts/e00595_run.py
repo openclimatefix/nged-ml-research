@@ -40,17 +40,17 @@ sys.argv = (
 import json
 import time
 
-import e00587_common as c587  # ty: ignore[unresolved-import]
-import e00595_common as common  # ty: ignore[unresolved-import]
+import e00587_common as c587  # ty: ignore[import-not-found]
+import e00595_common as common  # ty: ignore[import-not-found]
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 if ARM == "C1":
-    import e00584_arm as arm  # ty: ignore[unresolved-import]
+    import e00584_arm as arm  # ty: ignore[import-not-found]
 
     e = arm.e  # build_month is already patched by the module
 else:
-    import e00591_arm as arm  # ty: ignore[unresolved-import]
+    import e00591_arm as arm  # ty: ignore[import-not-found]
 
     e = arm.e
     # the wiring that e00591_arm.py applies under `__main__` for the `fit` command

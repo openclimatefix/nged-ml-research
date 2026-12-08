@@ -17,7 +17,7 @@ import argparse
 from pathlib import Path
 from typing import Final
 
-import e00515_score as s515  # ty: ignore[unresolved-import]
+import e00515_score as s515  # ty: ignore[import-not-found]
 import e00516_fit as fit
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

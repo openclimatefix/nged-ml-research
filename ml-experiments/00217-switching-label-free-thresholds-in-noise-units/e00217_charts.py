@@ -260,7 +260,7 @@ def figure_d8_d9() -> None:
             ),
         )
         .resolve_scale(color="independent")
-        .properties(
+        .properties(  # ty: ignore[missing-attribute]
             width=WIDTH - 280,
             height=200,
             title=_title(

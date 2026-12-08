@@ -70,7 +70,7 @@ def figure_absolute(*, scores: dict) -> None:
     )
     order = rows["arm"].to_list()
     dots = (
-        alt.Chart(rows)  # ty: ignore[unresolved-attribute]
+        alt.Chart(rows)  # ty: ignore[missing-attribute]
         .mark_circle(size=90, color=DATA_BLUE, aria=False)
         .encode(
             y=alt.Y("arm:N", sort=order, title=None),
@@ -122,7 +122,7 @@ def figure_contrasts(*, contrasts: dict) -> None:
         legend=None,
     )
     interval = (
-        alt.Chart(rows)  # ty: ignore[unresolved-attribute]
+        alt.Chart(rows)  # ty: ignore[missing-attribute]
         .mark_rule(strokeWidth=3, aria=False)
         .encode(
             y=y,
@@ -134,8 +134,8 @@ def figure_contrasts(*, contrasts: dict) -> None:
             color=colour,
         )
     )
-    dot = alt.Chart(rows).mark_circle(size=90, aria=False).encode(y=y, x="point:Q", color=colour)  # ty: ignore[unresolved-attribute]
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(strokeDash=[4, 4]).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    dot = alt.Chart(rows).mark_circle(size=90, aria=False).encode(y=y, x="point:Q", color=colour)  # ty: ignore[missing-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(strokeDash=[4, 4]).encode(x="x:Q")  # ty: ignore[missing-attribute]
     save(
         chart=(interval + dot + zero).properties(
             width=WIDTH - 360,
@@ -165,7 +165,7 @@ def figure_pool(*, per_farm: pl.DataFrame) -> None:
     order = rows["farm"].to_list()
     long = rows.unpivot(index="farm", variable_name="head", value_name="difference")
     dots = (
-        alt.Chart(long)  # ty: ignore[unresolved-attribute]
+        alt.Chart(long)  # ty: ignore[missing-attribute]
         .mark_circle(size=60, aria=False)
         .encode(
             y=alt.Y("farm:N", sort=order, title=None),
@@ -183,7 +183,7 @@ def figure_pool(*, per_farm: pl.DataFrame) -> None:
             ),
         )
     )
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(strokeDash=[4, 4]).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(strokeDash=[4, 4]).encode(x="x:Q")  # ty: ignore[missing-attribute]
     save(
         chart=(dots + zero).properties(
             width=WIDTH - 130,
@@ -215,7 +215,7 @@ def figure_curve(*, pool: dict) -> None:
         }
     )
     line = (
-        alt.Chart(rows)  # ty: ignore[unresolved-attribute]
+        alt.Chart(rows)  # ty: ignore[missing-attribute]
         .mark_line(point=True, color=DATA_GREEN, aria=False)
         .encode(
             x=alt.X(

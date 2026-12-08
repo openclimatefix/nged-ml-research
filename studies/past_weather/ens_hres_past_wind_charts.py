@@ -1105,7 +1105,7 @@ def _ratio_panel(
         .mark_line(
             strokeWidth=2, aria=False, point=alt.OverlayMarkDef(size=40, filled=True, aria=False)
         )
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "month:T",
                 title="Month (points sit mid-month)" if last else None,
@@ -1132,12 +1132,12 @@ def _ratio_panel(
     rule = (
         alt.Chart(marker)
         .mark_rule(color=ocf.BLACK_1, strokeDash=[4, 4], aria=False)
-        .encode(x="date:T")  # ty: ignore[unresolved-attribute]
+        .encode(x="date:T")  # ty: ignore[missing-attribute]
     )
     label = (
         alt.Chart(marker)
         .mark_text(align="left", baseline="top", dx=4, dy=2, color=ocf.BLACK_1, aria=False)
-        .encode(x="date:T", y=alt.value(0), text="text:N")  # ty: ignore[unresolved-attribute]
+        .encode(x="date:T", y=alt.value(0), text="text:N")  # ty: ignore[missing-attribute]
     )
     return alt.LayerChart(layer=[rule, label, line], width=RATIO_PLOT_WIDTH_PX, height=200)
 

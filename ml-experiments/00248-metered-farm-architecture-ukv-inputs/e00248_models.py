@@ -7,8 +7,8 @@ forecast equals the plant's forecast plus the tuning-month offsets. Powers are o
 
 import math
 
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
 TILT_RAD = math.radians(35.0)
 PANEL_AZIMUTH_RAD = math.radians(180.0)

@@ -83,10 +83,10 @@ def figure_1() -> alt.TopLevelMixin:
             legend=alt.Legend(title=None, orient="top", columns=1, labelLimit=500),
         ),
     )
-    points = base.mark_point(filled=True, size=50).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=50).encode(  # ty: ignore[missing-attribute]
         x=alt.X("value:Q", title="Quantile score (points of capacity; smaller is better)")
     )
-    bars = base.mark_rule().encode(x="lower_95:Q", x2="upper_95:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(x="lower_95:Q", x2="upper_95:Q")  # ty: ignore[missing-attribute]
     return alt.layer(bars, points).properties(
         width=PLOT_WIDTH,
         height=340,
@@ -127,18 +127,18 @@ def figure_2() -> alt.TopLevelMixin:
             legend=alt.Legend(title=None, orient="top", columns=1, labelLimit=500),
         ),
     )
-    points = base.mark_point(filled=True, size=50).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=50).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "difference:Q",
             title="Quantile score of the first arm minus the second (points of capacity; "
             "more negative is better)",
         )
     )
-    bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[missing-attribute]
     zero = (
         alt.Chart(pl.DataFrame({"x": [0.0]}))
         .mark_rule(color="black", strokeDash=[4, 3])
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     return alt.layer(zero, bars, points).properties(
         width=PLOT_WIDTH,

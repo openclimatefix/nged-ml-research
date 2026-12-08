@@ -23,7 +23,7 @@ WIDTH: Final[int] = 560
 ZERO: Final[alt.Chart] = (
     alt.Chart(pl.DataFrame({"x": [0.0]}))
     .mark_rule(color="#808080", strokeDash=[4, 3])
-    .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    .encode(x="x:Q")  # ty: ignore[missing-attribute]
 )
 
 
@@ -68,13 +68,13 @@ def figure_contrasts(*, main: dict, blocked: dict) -> alt.TopLevelMixin:
         ),
         yOffset="variant:N",
     )
-    bars = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "lower:Q", title="Quantile score difference at day D+1, points (negative is better)"
         ),
         x2="upper:Q",
     )
-    points = base.mark_point(filled=True, size=90).encode(x="difference:Q")  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=90).encode(x="difference:Q")  # ty: ignore[missing-attribute]
     return (ZERO + bars + points).properties(
         width=WIDTH,
         height=170,
@@ -106,14 +106,14 @@ def figure_c1_by_decile(*, score: dict) -> alt.TopLevelMixin:
             axis=alt.Axis(labelAngle=0),
         )
     )
-    bars = base.mark_rule(strokeWidth=3, color=ocf.BRAND_ORANGE).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=3, color=ocf.BRAND_ORANGE).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("lower:Q", title="PRE minus POST, points (negative is better)"), y2="upper:Q"
     )
-    points = base.mark_point(filled=True, size=90, color=ocf.BRAND_ORANGE).encode(y="difference:Q")  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=90, color=ocf.BRAND_ORANGE).encode(y="difference:Q")  # ty: ignore[missing-attribute]
     zero = (
         alt.Chart(pl.DataFrame({"y": [0.0]}))
         .mark_rule(color="#808080", strokeDash=[4, 3])
-        .encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+        .encode(y="y:Q")  # ty: ignore[missing-attribute]
     )
     return (zero + bars + points).properties(
         width=WIDTH,
@@ -143,7 +143,7 @@ def figure_level(*, main: dict, blocked: dict) -> alt.TopLevelMixin:
     return (
         alt.Chart(pl.DataFrame(rows))
         .mark_line(point=True, strokeWidth=2.5)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "decile:O",
                 title="Decile of the ensemble-mean temperature (1 = coldest, 10 = warmest)",

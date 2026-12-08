@@ -27,10 +27,10 @@ from pathlib import Path  # noqa: E402
 from typing import Final  # noqa: E402
 
 import altair as alt  # noqa: E402
-import e00347_s4_data as data347  # noqa: E402  # ty: ignore[unresolved-import]
-import e00461_common as common461  # noqa: E402  # ty: ignore[unresolved-import]
-import e00461_wind_fit as wind_fit  # noqa: E402  # ty: ignore[unresolved-import]
-import e00482_svg_guard as guard  # noqa: E402  # ty: ignore[unresolved-import]
+import e00347_s4_data as data347  # noqa: E402  # ty: ignore[import-not-found]
+import e00461_common as common461  # noqa: E402  # ty: ignore[import-not-found]
+import e00461_wind_fit as wind_fit  # noqa: E402  # ty: ignore[import-not-found]
+import e00482_svg_guard as guard  # noqa: E402  # ty: ignore[import-not-found]
 import numpy as np  # noqa: E402
 import plotting.ocf_theme as ocf  # noqa: E402
 import polars as pl  # noqa: E402
@@ -101,22 +101,22 @@ def chart(*, run: pl.DataFrame, farm: str, kind: str) -> alt.Chart:
     )
     y = alt.Y("v:Q", title="Power (fraction of capacity)")
     band90 = (
-        alt.Chart(d)  # ty: ignore[unresolved-attribute]
+        alt.Chart(d)  # ty: ignore[missing-attribute]
         .mark_area(opacity=0.18, color=ocf.BRAND_ORANGE)
         .encode(x=x, y="q05:Q", y2="q95:Q")
     )
     band50 = (
-        alt.Chart(d)  # ty: ignore[unresolved-attribute]
+        alt.Chart(d)  # ty: ignore[missing-attribute]
         .mark_area(opacity=0.30, color=ocf.BRAND_ORANGE)
         .encode(x=x, y="q25:Q", y2="q75:Q")
     )
     med = (
-        alt.Chart(d.with_columns(v=pl.col("q50")))  # ty: ignore[unresolved-attribute]
+        alt.Chart(d.with_columns(v=pl.col("q50")))  # ty: ignore[missing-attribute]
         .mark_line(color=ocf.BRAND_ORANGE, strokeWidth=2)
         .encode(x=x, y=y)
     )
     act = (
-        alt.Chart(d.with_columns(v=pl.col("actual")))  # ty: ignore[unresolved-attribute]
+        alt.Chart(d.with_columns(v=pl.col("actual")))  # ty: ignore[missing-attribute]
         .mark_line(color=ocf.BLACK_1, strokeWidth=1.5)
         .encode(x=x, y=y)
     )

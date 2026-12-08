@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Final
 
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from scipy.spatial.distance import pdist
 from scipy.stats import rankdata
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

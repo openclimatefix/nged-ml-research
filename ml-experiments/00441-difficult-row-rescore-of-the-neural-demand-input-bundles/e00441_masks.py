@@ -36,9 +36,9 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Final, cast
 
-import e00397_prep as base  # ty: ignore[unresolved-import]
-import e00437_features as feats  # ty: ignore[unresolved-import]
-import e00437_fit as fit  # ty: ignore[unresolved-import]
+import e00397_prep as base  # ty: ignore[import-not-found]
+import e00437_features as feats  # ty: ignore[import-not-found]
+import e00437_fit as fit  # ty: ignore[import-not-found]
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 

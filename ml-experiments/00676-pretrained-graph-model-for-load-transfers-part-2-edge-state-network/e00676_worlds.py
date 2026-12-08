@@ -20,10 +20,10 @@ import numpy as np
 import polars as pl
 from e00653_common import DAY, GRID_LENGTH, SCORED_FROM
 from e00653_core import decode_world
-from e00660_ev34_detector import Rig, truths  # ty: ignore[unresolved-import]
-from e00670_run import CONFIGS, params653  # ty: ignore[unresolved-import]
-from e00672_data import TRAIN_END, inject_world  # ty: ignore[unresolved-import]
-from e00675_pretrain import hourly_of  # ty: ignore[unresolved-import]
+from e00660_ev34_detector import Rig, truths  # ty: ignore[import-not-found]
+from e00670_run import CONFIGS, params653  # ty: ignore[import-not-found]
+from e00672_data import TRAIN_END, inject_world  # ty: ignore[import-not-found]
+from e00675_pretrain import hourly_of  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 ROOT: Final[Path] = (

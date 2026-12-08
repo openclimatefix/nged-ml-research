@@ -11,7 +11,7 @@ nice -n 19 uv run --no-sync python ml-experiments/00626-*/e00626_fit.py
 ```
 """
 
-import e00626_common as c  # ty: ignore[unresolved-import]
+import e00626_common as c  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

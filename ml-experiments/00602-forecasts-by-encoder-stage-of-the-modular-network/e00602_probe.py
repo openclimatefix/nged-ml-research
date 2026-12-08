@@ -26,12 +26,12 @@ _p.add_argument("--months", nargs="+", default=None)
 MINE = _p.parse_args()
 sys.argv = ["e00574_fit.py", "fit", "--arm", "P5", "--seeds", *map(str, MINE.seeds)]
 
-import e00510_common as c  # ty: ignore[unresolved-import]
-import e00574_fit as e  # ty: ignore[unresolved-import]
-import e00581_bank as bank  # ty: ignore[unresolved-import]
+import e00510_common as c  # ty: ignore[import-not-found]
+import e00574_fit as e  # ty: ignore[import-not-found]
+import e00581_bank as bank  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 NAME = "00602-forecasts-by-encoder-stage-of-the-modular-network"
@@ -40,7 +40,7 @@ W574 = e.W
 if MINE.net == "C1":
     e.W = ML_EXPERIMENTS_DATA_DIR / "00584-nra-candidate-pack-x6" / "c1" / "work"
 elif MINE.net == "A1":
-    import e00591_model as mymodel  # ty: ignore[unresolved-import]
+    import e00591_model as mymodel  # ty: ignore[import-not-found]
 
     e.W = (
         ML_EXPERIMENTS_DATA_DIR

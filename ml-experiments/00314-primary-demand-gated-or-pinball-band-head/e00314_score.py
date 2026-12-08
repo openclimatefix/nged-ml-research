@@ -14,8 +14,8 @@ only the ungated arms M and P can be scored there.
 
 from typing import Final
 
-import e00311_common as common  # isort: skip  # ty: ignore[unresolved-import]
-import e00311_score as base  # isort: skip  # ty: ignore[unresolved-import]
+import e00311_common as common  # isort: skip  # ty: ignore[import-not-found]
+import e00311_score as base  # isort: skip  # ty: ignore[import-not-found]
 import e00314_common as own  # isort: skip
 import numpy as np
 import polars as pl

@@ -21,15 +21,15 @@ from zoneinfo import ZoneInfo
 
 import numpy as np
 import polars as pl
-from e00694_common import (  # ty: ignore[unresolved-import]
+from e00694_common import (  # ty: ignore[import-not-found]
     GRID_START,
     Q_FLOOR,
     causal_spread,
     inject_folded,
     quantise_spread,
 )
-from e00694_trackers import grid_track  # ty: ignore[unresolved-import]
-from e00695_common import grid_index  # ty: ignore[unresolved-import]
+from e00694_trackers import grid_track  # ty: ignore[import-not-found]
+from e00695_common import grid_index  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))

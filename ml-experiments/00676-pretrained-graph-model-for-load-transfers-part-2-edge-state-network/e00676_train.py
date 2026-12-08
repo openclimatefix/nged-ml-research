@@ -22,10 +22,10 @@ from typing import Final
 
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
-from e00670_run import rewire_low_overlap  # ty: ignore[unresolved-import]
-from e00672_data import TRAIN_END  # ty: ignore[unresolved-import]
-from e00675_pretrain import ROOT as ROOT675  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
+from e00670_run import rewire_low_overlap  # ty: ignore[import-not-found]
+from e00672_data import TRAIN_END  # ty: ignore[import-not-found]
+from e00675_pretrain import ROOT as ROOT675  # ty: ignore[import-not-found]
 from e00676_data import labels, window_inputs
 from e00676_net import EdgeStateNet
 from e00676_worlds import ROOT, WORLDS
@@ -107,7 +107,7 @@ def loss_of(*, net, hourly, daily, adj, mva, lk, lg, nd, real_mask, edges):
 
 def train(*, arm: str, seed: int, steps: int) -> Path:
     """Train and save `weights/<arm>_seed<k>.pt`."""
-    from e00660_ev34_detector import Rig  # ty: ignore[unresolved-import]
+    from e00660_ev34_detector import Rig  # ty: ignore[import-not-found]
 
     rig = Rig()
     sites, mva, edges, adj = graph_of(rig=rig, arm=arm)

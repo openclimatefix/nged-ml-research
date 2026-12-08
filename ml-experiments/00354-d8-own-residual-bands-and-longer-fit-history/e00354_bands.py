@@ -25,8 +25,8 @@ os.environ.setdefault("E00252_ARM", "a1")
 
 from typing import Final
 
-import e00252_common as common252  # ty: ignore[unresolved-import]
-import e00252_score as score_module  # ty: ignore[unresolved-import]
+import e00252_common as common252  # ty: ignore[import-not-found]
+import e00252_score as score_module  # ty: ignore[import-not-found]
 import e00354_lib as lib
 import numpy as np
 import polars as pl

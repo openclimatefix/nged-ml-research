@@ -20,12 +20,12 @@ import math
 from pathlib import Path
 from typing import Final
 
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00425_prep as prep425  # ty: ignore[unresolved-import]
-import e00470_build as build470  # ty: ignore[unresolved-import]
-import e00470_score as s470  # ty: ignore[unresolved-import]
-import e00485_fit as fit485  # ty: ignore[unresolved-import]
-import e00485_regime as regime  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00425_prep as prep425  # ty: ignore[import-not-found]
+import e00470_build as build470  # ty: ignore[import-not-found]
+import e00470_score as s470  # ty: ignore[import-not-found]
+import e00485_fit as fit485  # ty: ignore[import-not-found]
+import e00485_regime as regime  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

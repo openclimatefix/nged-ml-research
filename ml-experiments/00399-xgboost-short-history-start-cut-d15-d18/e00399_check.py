@@ -18,8 +18,8 @@ from datetime import UTC, datetime
 
 os.environ["E399_ARM"] = "NC"
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00087_fit_demand as fd  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00087_fit_demand as fd  # ty: ignore[import-not-found]
 import e00399_fit as f
 import numpy as np
 import polars as pl

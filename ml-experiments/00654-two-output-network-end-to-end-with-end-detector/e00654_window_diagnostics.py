@@ -9,10 +9,10 @@ rows by whether the observed power really departs from K1's median (false alarms
 import json
 import os
 
-import e00583_common as c  # ty: ignore[unresolved-import]
-import e00620_extend as ext  # ty: ignore[unresolved-import]
-import e00620_score as s  # ty: ignore[unresolved-import]
-import e00654_common as c654  # ty: ignore[unresolved-import]
+import e00583_common as c  # ty: ignore[import-not-found]
+import e00620_extend as ext  # ty: ignore[import-not-found]
+import e00620_score as s  # ty: ignore[import-not-found]
+import e00654_common as c654  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

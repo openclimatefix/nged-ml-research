@@ -16,7 +16,7 @@ seeds 3 to 5).
 import sys
 from pathlib import Path
 
-import e00430_score as s430  # ty: ignore[unresolved-import]
+import e00430_score as s430  # ty: ignore[import-not-found]
 import e00443_common as common
 import numpy as np
 import polars as pl

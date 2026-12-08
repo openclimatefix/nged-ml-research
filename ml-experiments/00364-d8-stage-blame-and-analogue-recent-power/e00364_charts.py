@@ -56,16 +56,16 @@ def interval_chart(
         legend=None,
     )
     layers = [
-        base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule().encode(  # ty: ignore[missing-attribute]
             x=alt.X("low:Q", title=x_title, scale=alt.Scale(zero=False)), x2="high:Q", color=colour
         ),
-        base.mark_point(filled=True, size=70).encode(x="value:Q", color=colour),  # ty: ignore[unresolved-attribute]
+        base.mark_point(filled=True, size=70).encode(x="value:Q", color=colour),  # ty: ignore[missing-attribute]
     ]
     if reference is not None:
         layers.append(
-            alt.Chart(pl.DataFrame({"x": [reference]})).mark_rule(strokeDash=[4, 3]).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"x": [reference]})).mark_rule(strokeDash=[4, 3]).encode(x="x:Q")  # ty: ignore[missing-attribute]
         )
-    return alt.layer(*layers).properties(width=WIDTH, height=22 * len(order))  # ty: ignore[invalid-return-type]
+    return alt.layer(*layers).properties(width=WIDTH, height=22 * len(order))  # ty: ignore[invalid-explicit-return]
 
 
 def headline(*, scores: dict) -> None:
@@ -148,7 +148,7 @@ def lead_and_steps(*, scores: dict) -> None:
         ("corr", "Correlation (larger is better)"),
     ):
         panels.append(
-            alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+            alt.Chart(frame)  # ty: ignore[missing-attribute]
             .mark_point(filled=True, size=60)
             .encode(
                 y=alt.Y("slice:N", sort=[pretty[s] for s in slices], title=None),
@@ -203,7 +203,7 @@ def monthly(*, scores: dict) -> None:
         legend=alt.Legend(orient="top", title=None),
     )
     panels = [
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X("month:O", title=None, axis=alt.Axis(labelAngle=-45)),
@@ -234,7 +234,7 @@ def placebos(*, scores: dict) -> None:
             rows.append({"site": label, "stage": STAGE_LABELS[n], "delta": v})
     frame = pl.DataFrame(rows)
     chart = (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X(
@@ -411,10 +411,10 @@ def series_figures() -> None:
                 axis=alt.Axis(values=[1, 2, 3, 4, 5, 6, 7]),
             )
         )
-        actual = base.mark_line(color="#555555", strokeWidth=1.2, clip=True, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        actual = base.mark_line(color="#555555", strokeWidth=1.2, clip=True, aria=False).encode(  # ty: ignore[missing-attribute]
             y=alt.Y("actual:Q", title=None)
         )
-        forecast = base.mark_line(  # ty: ignore[unresolved-attribute]
+        forecast = base.mark_line(  # ty: ignore[missing-attribute]
             color=ocf.BRAND_ORANGE, strokeWidth=1.4, clip=True, aria=False
         ).encode(y="forecast:Q")
         chart = (

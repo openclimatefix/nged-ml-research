@@ -28,15 +28,15 @@ import json
 import math
 from typing import Final
 
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00425_prep as prep425  # ty: ignore[unresolved-import]
-import e00470_build as build470  # ty: ignore[unresolved-import]
-import e00470_score as score470  # ty: ignore[unresolved-import]
-import e00487_build as build  # ty: ignore[unresolved-import]
-import e00487_fit as fit  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00425_prep as prep425  # ty: ignore[import-not-found]
+import e00470_build as build470  # ty: ignore[import-not-found]
+import e00470_score as score470  # ty: ignore[import-not-found]
+import e00487_build as build  # ty: ignore[import-not-found]
+import e00487_fit as fit  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-from e00435_tailcore import TAIL_LEVELS, widen  # ty: ignore[unresolved-import]
+from e00435_tailcore import TAIL_LEVELS, widen  # ty: ignore[import-not-found]
 
 KEYS: Final[list[str]] = build470.KEYS
 LEVELS: Final[tuple[str, ...]] = build470.LEVELS

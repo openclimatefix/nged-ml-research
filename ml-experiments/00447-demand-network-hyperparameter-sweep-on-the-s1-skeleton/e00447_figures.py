@@ -18,9 +18,9 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00428_data as data  # ty: ignore[unresolved-import]
-import e00428_predict as pr  # ty: ignore[unresolved-import]
-import e00428_score as score  # ty: ignore[unresolved-import]
+import e00428_data as data  # ty: ignore[import-not-found]
+import e00428_predict as pr  # ty: ignore[import-not-found]
+import e00428_score as score  # ty: ignore[import-not-found]
 import e00447_common as common
 import e00447_run as run
 import numpy as np
@@ -55,23 +55,23 @@ def figure_contrasts(*, stage: str) -> None:
         base = alt.Chart(d.to_pandas())
         y = alt.Y("arm:N", sort=order, title=None)
         colour = alt.Color("group:N", legend=alt.Legend(title=None, orient="top"))
-        points = base.mark_point(filled=True, size=40).encode(  # ty: ignore[unresolved-attribute]
+        points = base.mark_point(filled=True, size=40).encode(  # ty: ignore[missing-attribute]
             x=alt.X("gain:Q", title="Gain over S1 (CRPS points; positive is better)"),
             y=y, color=colour, yOffset="group:N",
         )  # fmt: skip
-        rules = base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+        rules = base.mark_rule().encode(  # ty: ignore[missing-attribute]
             x="gain_low:Q", x2="gain_high:Q", y=y, color=colour, yOffset="group:N"
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         zero = (
-            alt.Chart(pl.DataFrame({"x": [0.0, margin]}).to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"x": [0.0, margin]}).to_pandas())  # ty: ignore[missing-attribute]
             .mark_rule(strokeDash=[3, 3], color="#333")
             .encode(x="x:Q")
-        )  # ty: ignore[unresolved-attribute]
-        layered = (rules + points + zero).properties(width=WIDTH - 150)  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
+        layered = (rules + points + zero).properties(width=WIDTH - 150)  # ty: ignore[missing-attribute]
         chart = (
             layered.facet(row=alt.Row("row_set:N", title=None)) if len(row_sets) > 1 else layered
         )
-        chart.save(FIGURE_DIR / f"figure_{number}_{name}.svg")  # ty: ignore[unresolved-attribute]
+        chart.save(FIGURE_DIR / f"figure_{number}_{name}.svg")  # ty: ignore[missing-attribute]
 
 
 def figure_folds(*, stage: str, name: str) -> None:
@@ -84,14 +84,14 @@ def figure_folds(*, stage: str, name: str) -> None:
         for m, v in r["fold_differences"].items()
     ]
     chart = (
-        alt.Chart(pl.DataFrame(rows).to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows).to_pandas())  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=50)
         .encode(
             x=alt.X("gain:Q", title="Gain over S1 (CRPS points; positive is better)"),
             y=alt.Y("arm:N", title=None), color=alt.Color("fold:N", legend=alt.Legend(title=None, orient="top")),
         )
     )  # fmt: skip
-    chart.properties(width=WIDTH - 150).save(FIGURE_DIR / name)  # ty: ignore[unresolved-attribute]
+    chart.properties(width=WIDTH - 150).save(FIGURE_DIR / name)  # ty: ignore[missing-attribute]
 
 
 def figure_examples(*, month: str, site: str, seeds: tuple[int, ...]) -> None:
@@ -119,7 +119,7 @@ def figure_examples(*, month: str, site: str, seeds: tuple[int, ...]) -> None:
         x = alt.X("time:T", title="Valid time (UTC)")
         pdata = d.to_pandas()
         band = (
-            alt.Chart(pdata)  # ty: ignore[unresolved-attribute]
+            alt.Chart(pdata)  # ty: ignore[missing-attribute]
             .mark_area(opacity=0.12)
             .encode(
                 x=x,
@@ -127,13 +127,13 @@ def figure_examples(*, month: str, site: str, seeds: tuple[int, ...]) -> None:
                 y2="q95:Q",
                 color=colour,
             )
-        )  # ty: ignore[unresolved-attribute]
-        median = alt.Chart(pdata).mark_line().encode(x=x, y="q50:Q", color=colour)  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
+        median = alt.Chart(pdata).mark_line().encode(x=x, y="q50:Q", color=colour)  # ty: ignore[missing-attribute]
         truth = (
-            alt.Chart(d.filter(pl.col("arm") == "S1").to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(d.filter(pl.col("arm") == "S1").to_pandas())  # ty: ignore[missing-attribute]
             .mark_line(color="#333", strokeDash=[2, 2])
             .encode(x=x, y="actual:Q")
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         chart = (band + median + truth).properties(
             width=WIDTH - 90, height=220,
             title=alt.TitleParams(

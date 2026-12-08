@@ -9,8 +9,8 @@ The contrast is the mean over seeds 0 and 1 of D5's CRPS minus M0's. The same co
 rows of the same Primaries and folds (valid time not within 28 days after any event) is the reference.
 """
 
-import e00510_common as c  # ty: ignore[unresolved-import]
-import e00565_d5d_score as sc  # ty: ignore[unresolved-import]
+import e00510_common as c  # ty: ignore[import-not-found]
+import e00565_d5d_score as sc  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

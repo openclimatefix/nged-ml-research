@@ -63,8 +63,8 @@ def figure_contrasts(*, rows: pl.DataFrame) -> alt.TopLevelMixin:
     base = alt.Chart(data).encode(y=alt.Y("setting:N", title=None, sort=order))
     return (
         alt.layer(
-            base.mark_rule().encode(x="low:Q", x2="high:Q"),  # ty: ignore[unresolved-attribute]
-            base.mark_point(filled=True, color=ocf.DATA_BLUE, size=60).encode(  # ty: ignore[unresolved-attribute]
+            base.mark_rule().encode(x="low:Q", x2="high:Q"),  # ty: ignore[missing-attribute]
+            base.mark_point(filled=True, color=ocf.DATA_BLUE, size=60).encode(  # ty: ignore[missing-attribute]
                 x=alt.X("point:Q", title="Change in share found (98.75% interval)")
             ),
         )
@@ -87,7 +87,7 @@ def figure_disagreement(*, rows: pl.DataFrame) -> alt.TopLevelMixin:
     return (
         alt.Chart(data)
         .mark_bar(color=ocf.DATA_BLUE)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("setting:N", title=None, sort=RULES),
             y=alt.Y("point:Q", title="Share ending over 6 hours apart"),
             column=alt.Column("variant:N", title=None, sort=list(VARIANTS.values())),

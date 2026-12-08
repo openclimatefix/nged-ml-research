@@ -67,7 +67,7 @@ def scatter() -> alt.FacetChart:
     base = (
         alt.Chart()
         .mark_circle(size=6, opacity=0.35, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "forecast:Q",
                 title="Calibrated forecast anomaly of u",
@@ -90,7 +90,7 @@ def scatter() -> alt.FacetChart:
     line = (
         alt.Chart()
         .mark_line(color="#888888", strokeDash=[4, 3])
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x="forecast:Q", y="forecast:Q"
         )
     )
@@ -137,7 +137,7 @@ def correlation_by_band() -> alt.Chart:
             legend=alt.Legend(title=None, orient="top", columns=2),
         ),
     )
-    interval = base.mark_rule(aria=False).encode(  # ty: ignore[unresolved-attribute]
+    interval = base.mark_rule(aria=False).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "correlation_low:Q",
             title="Correlation with the CAMS anomaly (higher is better)",
@@ -145,7 +145,7 @@ def correlation_by_band() -> alt.Chart:
         ),
         x2="correlation_high:Q",
     )
-    dot = base.mark_circle(size=40, opacity=1, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    dot = base.mark_circle(size=40, opacity=1, aria=False).encode(  # ty: ignore[missing-attribute]
         x="correlation:Q"
     )
     return (interval + dot).properties(
@@ -182,7 +182,7 @@ def profile() -> alt.Chart:
     chart = (
         alt.Chart(long)
         .mark_line(clip=True, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "hour:Q",
                 title="Hour of day, UTC (daylight hours only)",

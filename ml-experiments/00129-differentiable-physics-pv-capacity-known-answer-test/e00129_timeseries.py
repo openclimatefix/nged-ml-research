@@ -117,7 +117,7 @@ def figure_timeseries(*, cache: FeatureCache) -> alt.Chart:
     chart = (
         alt.Chart(table)
         .mark_line(clip=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "hour:Q",
                 title="Hour of the day (UTC)",

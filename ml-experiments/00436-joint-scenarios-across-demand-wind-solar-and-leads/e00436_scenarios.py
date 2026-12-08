@@ -31,10 +31,10 @@ import hashlib
 from datetime import UTC, datetime, timedelta
 from typing import Final
 
-import e00434_score as s434  # ty: ignore[unresolved-import]
-import e00436_build as build  # ty: ignore[unresolved-import]
-import e00436_members as members  # ty: ignore[unresolved-import]
-import e00436_score as score  # ty: ignore[unresolved-import]
+import e00434_score as s434  # ty: ignore[import-not-found]
+import e00436_build as build  # ty: ignore[import-not-found]
+import e00436_members as members  # ty: ignore[import-not-found]
+import e00436_score as score  # ty: ignore[import-not-found]
 import numpy as np
 from scipy.stats import norm
 

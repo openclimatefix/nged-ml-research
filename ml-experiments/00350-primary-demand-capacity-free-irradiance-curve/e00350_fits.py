@@ -29,11 +29,11 @@ from concurrent.futures import ProcessPoolExecutor
 from datetime import datetime
 from multiprocessing import get_context
 
-import e00136_common as c136  # ty: ignore[unresolved-import]
-import e00136_tall as tall  # ty: ignore[unresolved-import]
+import e00136_common as c136  # ty: ignore[import-not-found]
+import e00136_tall as tall  # ty: ignore[import-not-found]
 import e00350_common as common
 import e00350_curve as curve
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.dp_pinned_capacity import read_vintages
 
 

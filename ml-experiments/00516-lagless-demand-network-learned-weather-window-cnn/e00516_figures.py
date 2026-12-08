@@ -40,17 +40,17 @@ def _forest(
     )
     for g, label in GROUPS.items():
         part = table.filter(pl.col("group") == g).with_columns(slice=pl.col("slice").replace(SLICES)).to_pandas()  # fmt: skip
-        base = alt.Chart(part).encode(y=alt.Y("arm:N", sort=arms, title=None), yOffset="slice:N")  # ty: ignore[unresolved-attribute]
+        base = alt.Chart(part).encode(y=alt.Y("arm:N", sort=arms, title=None), yOffset="slice:N")  # ty: ignore[missing-attribute]
         opacity = alt.Opacity(
             "slice:N", scale=alt.Scale(domain=list(SLICES.values()), range=[1.0, 0.4])
         )
-        bar = base.mark_rule(strokeWidth=3).encode(x=alt.X("lo:Q", title=f"CRPS minus {ref_label} (points of capacity; lower is better)"), x2="hi:Q", color=colour, opacity=opacity.legend(alt.Legend(title=None)))  # fmt: skip  # ty: ignore[unresolved-attribute]
-        dot = base.mark_point(filled=True, size=60).encode(x="contrast:Q", color=colour, opacity=opacity.legend(None))  # fmt: skip  # ty: ignore[unresolved-attribute]
+        bar = base.mark_rule(strokeWidth=3).encode(x=alt.X("lo:Q", title=f"CRPS minus {ref_label} (points of capacity; lower is better)"), x2="hi:Q", color=colour, opacity=opacity.legend(alt.Legend(title=None)))  # fmt: skip  # ty: ignore[missing-attribute]
+        dot = base.mark_point(filled=True, size=60).encode(x="contrast:Q", color=colour, opacity=opacity.legend(None))  # fmt: skip  # ty: ignore[missing-attribute]
         zero = (
             alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas())
             .mark_rule(color="black")
-            .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
-        )  # ty: ignore[unresolved-attribute]
+            .encode(x="x:Q")  # ty: ignore[missing-attribute]
+        )  # ty: ignore[missing-attribute]
         panels.append(alt.layer(zero, bar, dot).properties(width=WIDTH, height=150, title=alt.TitleParams(label, anchor="start")))  # fmt: skip
     alt.vconcat(*panels).properties(title=alt.TitleParams(title, anchor="start")).save(
         DOCS_DIR / file
@@ -100,12 +100,12 @@ def main() -> None:
     per_fold.write_csv(score.SCORE_DIR / "per_fold_cold_night.csv")
     panels = []
     for label in GROUPS.values():
-        base = alt.Chart(per_fold.filter(pl.col("group") == label).to_pandas()).encode(x=alt.X("fold:N", title=None, axis=alt.Axis(labelAngle=-45)), y=alt.Y("contrast:Q", title="CRPS minus W0, cold nights (points)"), color=alt.Color("arm:N", scale=alt.Scale(domain=list(ARMS), range=[COLOURS[a] for a in ARMS])))  # fmt: skip  # ty: ignore[unresolved-attribute]
+        base = alt.Chart(per_fold.filter(pl.col("group") == label).to_pandas()).encode(x=alt.X("fold:N", title=None, axis=alt.Axis(labelAngle=-45)), y=alt.Y("contrast:Q", title="CRPS minus W0, cold nights (points)"), color=alt.Color("arm:N", scale=alt.Scale(domain=list(ARMS), range=[COLOURS[a] for a in ARMS])))  # fmt: skip  # ty: ignore[missing-attribute]
         zero = (
             alt.Chart(pl.DataFrame({"y": [0.0]}).to_pandas())
             .mark_rule(color="black")
-            .encode(y="y:Q")  # ty: ignore[unresolved-attribute]
-        )  # ty: ignore[unresolved-attribute]
+            .encode(y="y:Q")  # ty: ignore[missing-attribute]
+        )  # ty: ignore[missing-attribute]
         panels.append(alt.layer(zero, base.mark_point(filled=True, size=55)).properties(width=WIDTH, height=190, title=alt.TitleParams(label, anchor="start")))  # fmt: skip  # ty: ignore[invalid-argument-type]
     alt.vconcat(*panels).properties(title=alt.TitleParams("Cold-night CRPS minus W0 in each fold (negative favours the arm).", anchor="start")).save(DOCS_DIR / "figure_3_per_fold.svg")  # fmt: skip
 

@@ -39,7 +39,7 @@ def main() -> None:  # noqa: D103
 
     dodge = alt.Y("method:N", axis=None)
     bars = (
-        alt.Chart(base)  # ty: ignore[unresolved-attribute]
+        alt.Chart(base)  # ty: ignore[missing-attribute]
         .mark_rule(strokeWidth=3)
         .encode(
             x=alt.X("lo:Q", title="Yearly trend of the real series (% per year), 90% interval"),
@@ -49,11 +49,11 @@ def main() -> None:  # noqa: D103
         )
     )
     points = (
-        alt.Chart(base)  # ty: ignore[unresolved-attribute]
+        alt.Chart(base)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=50)
         .encode(x="trend:Q", y=dodge, color=alt.Color("method:N", scale=METHOD_SCALE))
     )
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=REFERENCE_LINE).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=REFERENCE_LINE).encode(x="x:Q")  # ty: ignore[missing-attribute]
     fig1 = (
         (bars + points + zero)
         .properties(width=WIDTH, height=36)
@@ -78,7 +78,7 @@ def main() -> None:  # noqa: D103
         )
     )
     lines = (
-        alt.Chart()  # ty: ignore[unresolved-attribute]
+        alt.Chart()  # ty: ignore[missing-attribute]
         .mark_line(point=True, strokeWidth=2)
         .encode(
             x=alt.X("rate:Q", title="Injected loss (% per year)", scale=alt.Scale(domain=[0, 2.1])),
@@ -87,7 +87,7 @@ def main() -> None:  # noqa: D103
         )
     )
     one = (
-        alt.Chart()  # ty: ignore[unresolved-attribute]
+        alt.Chart()  # ty: ignore[missing-attribute]
         .mark_rule(color=REFERENCE_LINE, strokeDash=[4, 3])
         .encode(y=alt.datum(1))
     )
@@ -117,7 +117,7 @@ def main() -> None:  # noqa: D103
     )
     del soil
     fig3 = (
-        alt.Chart(soil_shift)  # ty: ignore[unresolved-attribute]
+        alt.Chart(soil_shift)  # ty: ignore[missing-attribute]
         .mark_circle(size=90)
         .encode(
             x=alt.X("farm:N", title="Farm", axis=alt.Axis(labelAngle=0)),
@@ -130,7 +130,7 @@ def main() -> None:  # noqa: D103
     line = (
         alt.Chart(pl.DataFrame({"y": [0.1]}))
         .mark_rule(color=REFERENCE_LINE, strokeDash=[4, 3])
-        .encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+        .encode(y="y:Q")  # ty: ignore[missing-attribute]
     )
     fig3 = (fig3 + line).properties(
         title=[

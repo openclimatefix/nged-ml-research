@@ -16,9 +16,9 @@ Usage: python e00633_tables.py {build|check|coverage}
 import sys
 from datetime import UTC, datetime
 
-import e00418_prep as prep418  # ty: ignore[unresolved-import]
-import e00437_features as f437  # ty: ignore[unresolved-import]
-import e00622_b1 as b1  # ty: ignore[unresolved-import]
+import e00418_prep as prep418  # ty: ignore[import-not-found]
+import e00437_features as f437  # ty: ignore[import-not-found]
+import e00622_b1 as b1  # ty: ignore[import-not-found]
 import e00633_common as k
 import numpy as np
 import polars as pl

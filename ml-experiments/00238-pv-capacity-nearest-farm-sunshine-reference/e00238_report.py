@@ -255,17 +255,17 @@ def figure_recovery(*, recovery: pl.DataFrame) -> alt.TopLevelMixin:
         ),
     )
     scale = alt.Scale(domain=[0.5, 1.1])
-    bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("lo:Q", scale=scale, title="Recovery (share of injected output; 1 is best)"),
         y2="hi:Q",
     )
-    points = base.mark_point(filled=True, size=45).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=45).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("value:Q", scale=scale)
     )
     rule = (
         alt.Chart(pl.DataFrame({"y": [1.0]}))
         .mark_rule(color="#808080", strokeDash=[4, 3])
-        .encode(y=alt.Y("y:Q", scale=scale))  # ty: ignore[unresolved-attribute]
+        .encode(y=alt.Y("y:Q", scale=scale))  # ty: ignore[missing-attribute]
     )
     return alt.layer(rule, bars, points).properties(
         width=WIDTH,
@@ -291,7 +291,7 @@ def figure_distance(*, pairs: pl.DataFrame) -> alt.TopLevelMixin:
     points = (
         alt.Chart(pairs.select("site", "pair_km", "rise"))
         .mark_point(filled=True, size=50, color=ocf.DATA_BLUE, opacity=0.8, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "pair_km:Q",
                 title="Distance between the injected farm and the reference farm (km)",
@@ -303,7 +303,7 @@ def figure_distance(*, pairs: pl.DataFrame) -> alt.TopLevelMixin:
     rules = (
         alt.Chart(pl.DataFrame({"y": [0.0, RISE]}))
         .mark_rule(color="#808080", strokeDash=[4, 3])
-        .encode(y=alt.Y("y:Q", scale=scale))  # ty: ignore[unresolved-attribute]
+        .encode(y=alt.Y("y:Q", scale=scale))  # ty: ignore[missing-attribute]
     )
     return alt.layer(rules, points).properties(
         width=WIDTH,

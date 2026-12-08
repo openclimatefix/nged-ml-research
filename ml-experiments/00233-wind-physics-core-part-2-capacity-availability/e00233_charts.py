@@ -58,7 +58,7 @@ def figure_detection(*, results: dict) -> None:
             scale=alt.Scale(domain=list(VARIANT_COLOURS), range=list(VARIANT_COLOURS.values())),
         ),
     )
-    bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "lower:Q",
             title="Share of the 30 start dates detected within 120 days (95% interval)",
@@ -66,7 +66,7 @@ def figure_detection(*, results: dict) -> None:
         ),
         x2="upper:Q",
     )
-    points = base.mark_point(filled=True, size=50).encode(x="share:Q")  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=50).encode(x="share:Q")  # ty: ignore[missing-attribute]
     (bars + points).properties(
         width=WIDTH,
         height=330,
@@ -101,7 +101,7 @@ def figure_ratio_series(*, results: dict) -> None:
     panels = []
     for farm, entries in results["farms"].items():
         lines = (
-            alt.Chart(data.filter(pl.col("farm") == farm))  # ty: ignore[unresolved-attribute]
+            alt.Chart(data.filter(pl.col("farm") == farm))  # ty: ignore[missing-attribute]
             .mark_point(filled=True, size=8)
             .encode(
                 x=alt.X(
@@ -126,7 +126,7 @@ def figure_ratio_series(*, results: dict) -> None:
             )
         )
         rule = (
-            alt.Chart(pl.DataFrame({"threshold": [entries["core/60"]["threshold"]]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"threshold": [entries["core/60"]["threshold"]]}))  # ty: ignore[missing-attribute]
             .mark_rule(color="#808080", strokeDash=[4, 3])
             .encode(y="threshold:Q")
         )
@@ -155,7 +155,7 @@ def figure_coverage(*, results: dict) -> None:
                 for m, s in zip(monthly["month"], monthly["share"], strict=True)
             ]
     chart = (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X(
@@ -212,7 +212,7 @@ def figure_real_monthly() -> None:
         "half-hours at 20% of scale or more",
     ]
     (
-        alt.Chart(long)  # ty: ignore[unresolved-attribute]
+        alt.Chart(long)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=25)
         .encode(
             x=alt.X("month:T", title=None),
@@ -238,7 +238,7 @@ def figure_real_monthly() -> None:
         .sort("site", "month")
     )
     (
-        alt.Chart(power)  # ty: ignore[unresolved-attribute]
+        alt.Chart(power)  # ty: ignore[missing-attribute]
         .mark_line(point=True, strokeWidth=1.2, color=ocf.DATA_BLUE)
         .encode(
             x=alt.X("month:T", title=None),

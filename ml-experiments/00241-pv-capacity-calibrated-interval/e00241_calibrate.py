@@ -204,7 +204,7 @@ def figure_error(*, result: pl.DataFrame) -> alt.TopLevelMixin:
     points = (
         alt.Chart(data)
         .mark_point(filled=True, size=70)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("site:N", sort=list(DECISION_SITES), title=None, axis=alt.Axis(labelAngle=0)),
             xOffset=alt.XOffset("farm:N", sort=list(FARMS)),
             y=alt.Y("value:Q", scale=scale, title="Corrected estimate over injected capacity"),
@@ -219,7 +219,7 @@ def figure_error(*, result: pl.DataFrame) -> alt.TopLevelMixin:
     rules = (
         alt.Chart(pl.DataFrame({"y": [1.0, 1.0 - TOLERANCE, 1.0 + TOLERANCE]}))
         .mark_rule(color="#808080", strokeDash=[4, 3])
-        .encode(y=alt.Y("y:Q", scale=scale))  # ty: ignore[unresolved-attribute]
+        .encode(y=alt.Y("y:Q", scale=scale))  # ty: ignore[missing-attribute]
     )
     return alt.layer(rules, points).properties(
         width=WIDTH,
@@ -259,12 +259,12 @@ def figure_coverage(*, coverage: pl.DataFrame) -> alt.TopLevelMixin:
     band = (
         alt.Chart(pl.DataFrame({"low": [COVERAGE_RANGE[0]], "high": [COVERAGE_RANGE[1]]}))
         .mark_rect(color="#DDDDDD", opacity=0.6)
-        .encode(y=alt.Y("low:Q", scale=scale), y2="high:Q")  # ty: ignore[unresolved-attribute]
+        .encode(y=alt.Y("low:Q", scale=scale), y2="high:Q")  # ty: ignore[missing-attribute]
     )
     points = (
         alt.Chart(data)
         .mark_point(filled=True, size=70)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("site:N", sort=sites, title=None, axis=alt.Axis(labelAngle=0)),
             xOffset=alt.XOffset("label:N", sort=labels),
             y=alt.Y("coverage:Q", scale=scale, title="Share of held-out injections covered"),

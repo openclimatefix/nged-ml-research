@@ -44,7 +44,7 @@ YEAR_COLOURS: Final[list[str]] = [
 
 def save(chart: alt.TopLevelMixin, name: str) -> None:
     """Write a chart as SVG."""
-    chart.configure_view(stroke=None).save(OUT / f"{name}.svg")
+    chart.configure_view(stroke=None).save(OUT / f"{name}.svg")  # ty: ignore[missing-attribute]
 
 
 def report() -> dict:
@@ -71,7 +71,7 @@ def fig_per_shift() -> None:
     colours = ["#9AA0A6", ocf.DATA_BLUE]
     domain = ["ORACLE", "LR_b20 mask"]
     chart = (
-        alt.Chart(long.to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(long.to_pandas())  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=70, opacity=0.9)
         .encode(
             x=alt.X(
@@ -89,7 +89,7 @@ def fig_per_shift() -> None:
         )
     )
     zero = (
-        alt.Chart(pl.DataFrame({"y": [0.0]}).to_pandas()).mark_rule(color="#5F6368").encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [0.0]}).to_pandas()).mark_rule(color="#5F6368").encode(y="y:Q")  # ty: ignore[missing-attribute]
     )
     save(
         (zero + chart).properties(
@@ -140,7 +140,7 @@ def fig_harm_by_primary() -> None:
         legend=alt.Legend(title=None, orient="top"),
     )
     off = alt.YOffset("months:N", scale=alt.Scale(domain=domain))
-    rule = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    rule = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         y=y,
         x=alt.X(
             "lo:Q",
@@ -151,9 +151,9 @@ def fig_harm_by_primary() -> None:
         color=color,
         yOffset=off,
     )
-    dot = base.mark_point(filled=True, size=60).encode(y=y, x="harm:Q", color=color, yOffset=off)  # ty: ignore[unresolved-attribute]
+    dot = base.mark_point(filled=True, size=60).encode(y=y, x="harm:Q", color=color, yOffset=off)  # ty: ignore[missing-attribute]
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas()).mark_rule(color="#5F6368").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas()).mark_rule(color="#5F6368").encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     save(
         (zero + rule + dot).properties(
@@ -204,12 +204,12 @@ def fig_arms() -> None:
         base = alt.Chart(pl.DataFrame(rows).to_pandas())
         scale = alt.Scale(domain=domain) if domain else alt.Scale()
         xe = alt.X("lo:Q", title=title, scale=scale, axis=alt.Axis(values=ticks))
-        rule = base.mark_rule(strokeWidth=2, color=ocf.DATA_BLUE).encode(y=y, x=xe, x2="hi:Q")  # ty: ignore[unresolved-attribute]
-        dot = base.mark_point(filled=True, size=80, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+        rule = base.mark_rule(strokeWidth=2, color=ocf.DATA_BLUE).encode(y=y, x=xe, x2="hi:Q")  # ty: ignore[missing-attribute]
+        dot = base.mark_point(filled=True, size=80, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
             y=y, x=alt.X("v:Q", scale=scale, axis=alt.Axis(values=ticks))
         )
         line = (
-            alt.Chart(pl.DataFrame({"x": [ref]}).to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"x": [ref]}).to_pandas())  # ty: ignore[missing-attribute]
             .mark_rule(color="#5F6368", strokeDash=[4, 3])
             .encode(x="x:Q")
         )
@@ -258,12 +258,12 @@ def fig_net_annual() -> None:
 
     def panel(column: str, title: str, ticks: list[float]) -> alt.Chart:
         zero = (
-            alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas())  # ty: ignore[missing-attribute]
             .mark_rule(color="#5F6368")
             .encode(x="x:Q")
         )
         dots = (
-            alt.Chart(t.to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(t.to_pandas())  # ty: ignore[missing-attribute]
             .mark_point(filled=True, size=60, opacity=0.9)
             .encode(
                 y=alt.Y("primary:N", sort=order, title=None),
@@ -322,7 +322,7 @@ def fig_net_loss_classes() -> None:
         "overlaps no logged closure",
     ]
     chart = (
-        alt.Chart(g.to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(g.to_pandas())  # ty: ignore[missing-attribute]
         .mark_bar(color=ocf.DATA_BLUE)
         .encode(
             y=alt.Y("cls:N", sort=order, title=None, axis=alt.Axis(labelLimit=380)),

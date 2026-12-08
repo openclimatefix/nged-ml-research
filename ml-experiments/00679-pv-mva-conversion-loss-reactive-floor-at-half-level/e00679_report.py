@@ -13,9 +13,9 @@ Usage: python e00679_report.py
 from pathlib import Path
 
 import altair as alt
-import e00662_analyse as an  # ty: ignore[unresolved-import]
-import e00662_common as k  # ty: ignore[unresolved-import]
-import e00679_run as run  # ty: ignore[unresolved-import]
+import e00662_analyse as an  # ty: ignore[import-not-found]
+import e00662_common as k  # ty: ignore[import-not-found]
+import e00679_run as run  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from plotting import ocf_theme as theme
@@ -118,7 +118,7 @@ def fig_loss(loss: pl.DataFrame) -> None:
     off = alt.XOffset("probe:N")
     med = d.filter(pl.col("site") == "median of six")
     pts = (
-        alt.Chart(d.filter(pl.col("site") != "median of six"))  # ty: ignore[unresolved-attribute]
+        alt.Chart(d.filter(pl.col("site") != "median of six"))  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=22, opacity=0.35, aria=False)
         .encode(
             x=x,
@@ -128,17 +128,17 @@ def fig_loss(loss: pl.DataFrame) -> None:
         )
     )
     bars = (
-        alt.Chart(med)  # ty: ignore[unresolved-attribute]
+        alt.Chart(med)  # ty: ignore[missing-attribute]
         .mark_rule(strokeWidth=2.5)
         .encode(x=x, y="lo:Q", y2="hi:Q", color=colour, xOffset=off)
     )
     diamonds = (
-        alt.Chart(med)  # ty: ignore[unresolved-attribute]
+        alt.Chart(med)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=110, shape="diamond", aria=False)
         .encode(x=x, y="loss_pp:Q", color=colour, xOffset=off)
     )
     rules = (
-        alt.Chart(pl.DataFrame({"y": [0.0, 5.0, 12.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [0.0, 5.0, 12.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[5, 3], strokeWidth=1.2, color=theme.BLACK_2)
         .encode(y="y:Q")
     )

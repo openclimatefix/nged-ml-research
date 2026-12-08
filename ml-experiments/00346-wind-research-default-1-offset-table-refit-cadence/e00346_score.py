@@ -20,7 +20,7 @@ from typing import Final
 for _name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
     os.environ.setdefault(_name, "1")
 
-import e00342_score as score342  # noqa: E402  # isort: skip  # ty: ignore[unresolved-import]
+import e00342_score as score342  # noqa: E402  # isort: skip  # ty: ignore[import-not-found]
 import e00346_common as common  # noqa: E402
 import e00346_final as final  # noqa: E402
 import numpy as np  # noqa: E402

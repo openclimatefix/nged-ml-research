@@ -203,14 +203,14 @@ def figures(rec: pl.DataFrame) -> None:
         colour = WORLD_COLOUR[d["world"][0]]
         base = alt.Chart(d).encode(y=alt.Y("site:N", sort=order, title=None))
         band = (
-            alt.Chart(pl.DataFrame({"a": [BAND[0]], "b": [BAND[1]]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"a": [BAND[0]], "b": [BAND[1]]}))  # ty: ignore[missing-attribute]
             .mark_rect(opacity=0.12, color="grey")
             .encode(x="a:Q", x2="b:Q")
         )
-        rule = base.mark_rule(color=colour).encode(  # ty: ignore[unresolved-attribute]
+        rule = base.mark_rule(color=colour).encode(  # ty: ignore[missing-attribute]
             x=alt.X("lo:Q", scale=alt.Scale(domain=[-0.4, 1.6]), title=None), x2="hi:Q"
-        )  # ty: ignore[unresolved-attribute]
-        dot = base.mark_point(filled=True, size=60, color=colour).encode(x="med:Q")  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
+        dot = base.mark_point(filled=True, size=60, color=colour).encode(x="med:Q")  # ty: ignore[missing-attribute]
         panels.append(
             alt.layer(band, rule, dot).properties(
                 width=560, height=110, title=alt.TitleParams(label, anchor="start", fontSize=12)
@@ -237,13 +237,13 @@ def figures(rec: pl.DataFrame) -> None:
     dom = [WORLD_LABEL[w] for w in ("farm", "phys", "profile", "shuffled")]
     rng = [WORLD_COLOUR[w] for w in ("farm", "phys", "profile", "shuffled")]
     diag = (
-        alt.Chart()  # ty: ignore[unresolved-attribute]
+        alt.Chart()  # ty: ignore[missing-attribute]
         .mark_line(color="grey", strokeDash=[4, 3])
         .transform_calculate(ideal="datum.mw")
         .encode(x="mw:Q", y="ideal:Q")
     )
     sc = (
-        alt.Chart()  # ty: ignore[unresolved-attribute]
+        alt.Chart()  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=26, opacity=0.7)
         .encode(
             x=alt.X(
@@ -259,7 +259,7 @@ def figures(rec: pl.DataFrame) -> None:
             ),
         )
         .properties(width=560, height=150)
-    )  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
     fig2 = (
         alt.layer(diag, sc)
         .facet(row=alt.Row("site:N", sort=order, title=None), data=pts)
@@ -288,7 +288,7 @@ def figures(rec: pl.DataFrame) -> None:
         fake=pl.col("delta_mw") / 2.0,
     )
     box = (
-        alt.Chart()  # ty: ignore[unresolved-attribute]
+        alt.Chart()  # ty: ignore[missing-attribute]
         .mark_boxplot(extent="min-max", size=10)
         .encode(
             x=alt.X(
@@ -306,8 +306,8 @@ def figures(rec: pl.DataFrame) -> None:
             ),
         )
         .properties(width=560, height=70)
-    )  # ty: ignore[unresolved-attribute]
-    bar = alt.Chart().mark_rule(color="grey", strokeDash=[4, 3]).encode(x=alt.datum(0.15))  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
+    bar = alt.Chart().mark_rule(color="grey", strokeDash=[4, 3]).encode(x=alt.datum(0.15))  # ty: ignore[missing-attribute]
     fig3 = (
         alt.layer(box, bar)
         .facet(

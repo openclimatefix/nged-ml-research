@@ -19,9 +19,9 @@ ml-experiments/00465-median-day-and-week-lags-for-load-shift-robustness \\
 from pathlib import Path
 from typing import Final
 
-import e00379_adapter as adapter  # ty: ignore[unresolved-import]
-import e00392_score as s392  # ty: ignore[unresolved-import]
-import e00465_fit as fit  # ty: ignore[unresolved-import]
+import e00379_adapter as adapter  # ty: ignore[import-not-found]
+import e00392_score as s392  # ty: ignore[import-not-found]
+import e00465_fit as fit  # ty: ignore[import-not-found]
 import polars as pl
 from studies.eval_protocol import metrics
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

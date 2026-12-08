@@ -23,14 +23,14 @@ import time
 from pathlib import Path
 from typing import Final
 
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00404_lagless as lag  # ty: ignore[unresolved-import]
-import e00418_prep as prep418  # ty: ignore[unresolved-import]
-import e00428_data as data  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00404_lagless as lag  # ty: ignore[import-not-found]
+import e00418_prep as prep418  # ty: ignore[import-not-found]
+import e00428_data as data  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 WORK_DIR: Final[Path] = (
@@ -209,7 +209,7 @@ def half_scales(*, month: str, seed: int, table: pl.DataFrame, clean: np.ndarray
 
 def fit_lagless_dir() -> Path:
     """Return the folder of experiment 404's ensemble-based tables (read by experiment 428)."""
-    import e00428_fit as fit  # ty: ignore[unresolved-import]
+    import e00428_fit as fit  # ty: ignore[import-not-found]
 
     return fit.LAGLESS_DIR
 
@@ -274,7 +274,7 @@ def smoke(*, device: str) -> None:
 
 def lagless_ens_tables(*, month: str, seed: int, device: str) -> tuple[torch.Tensor, torch.Tensor]:
     """Return experiment 428's ensemble-based tables for comparison in the smoke check."""
-    import e00428_fit as fit  # ty: ignore[unresolved-import]
+    import e00428_fit as fit  # ty: ignore[import-not-found]
 
     table = pl.read_parquet(fit.LAGLESS_DIR / f"month={month}" / f"seed={seed}.parquet")
     median = np.full((len(data.sites()), data.grid_length()), np.nan, dtype=np.float32)

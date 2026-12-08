@@ -12,8 +12,8 @@ contribution minus the surrogate's.
 
 from typing import Final
 
-import e00305_analyse as an  # isort: skip  # ty: ignore[unresolved-import]
-import e00305_fit as fit  # isort: skip  # ty: ignore[unresolved-import]
+import e00305_analyse as an  # isort: skip  # ty: ignore[import-not-found]
+import e00305_fit as fit  # isort: skip  # ty: ignore[import-not-found]
 import e00316_common as common
 import numpy as np
 import polars as pl

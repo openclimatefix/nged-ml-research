@@ -37,7 +37,7 @@ def card_facts(card_id: str) -> dict[str, float]:
     rows = sum(1 for x in text.splitlines() if x.startswith("| ") and "UTC" not in x)
     return {
         "na_per_row": text.count("n/a") / max(rows, 1),
-        "hours": (end - start).total_seconds() / 3600,
+        "hours": (end - start).total_seconds() / 3600,  # ty: ignore[unsupported-operator]
     }
 
 

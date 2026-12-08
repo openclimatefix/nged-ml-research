@@ -28,8 +28,8 @@ from __future__ import annotations
 import sys
 
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
-from e00675_inputs import node_inputs  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
+from e00675_inputs import node_inputs  # ty: ignore[import-not-found]
 from e00676_net import EdgeStateNet
 
 N, SPAN = 6, 480
@@ -144,7 +144,7 @@ def test4() -> None:
     hidden, noisy = base.copy(), base.copy()
     hidden[:, cut:] = np.nan
     noisy[:, cut:] = 10.0 * rng.normal(size=(N, hours - cut))
-    from e00675_inputs import N_CHANNELS  # ty: ignore[unresolved-import]
+    from e00675_inputs import N_CHANNELS  # ty: ignore[import-not-found]
 
     orig = dec.window_inputs
 
@@ -172,7 +172,7 @@ def test3() -> None:
     n1 = EdgeStateNet(edges=EDGES).double().eval()
     n2 = EdgeStateNet(edges=[(b, a) for a, b in EDGES]).double().eval()
     n2.load_state_dict(n1.state_dict(), strict=False)
-    n2.ia, n2.ib = n1.ib.clone(), n1.ia.clone()  # ty: ignore[call-non-callable]
+    n2.ia, n2.ib = n1.ib.clone(), n1.ia.clone()  # ty: ignore[not-callable]
     l1, g1, _ = forward(n1, h, d, mva)
     l2, g2, _ = forward(n2, h, d, mva)
     assert torch.allclose(l1[..., 0], l2[..., 0], atol=1e-10)

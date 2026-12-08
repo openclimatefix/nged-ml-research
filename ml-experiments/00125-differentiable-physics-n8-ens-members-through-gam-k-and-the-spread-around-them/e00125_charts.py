@@ -103,8 +103,8 @@ def figure_headline(*, data: dict) -> alt.TopLevelMixin:
             legend=alt.Legend(title=None, orient="top", direction="horizontal"),
         ),
     )
-    rule = base.mark_rule(strokeWidth=2).encode(x="low:Q", x2="high:Q")  # ty: ignore[unresolved-attribute]
-    dot = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+    rule = base.mark_rule(strokeWidth=2).encode(x="low:Q", x2="high:Q")  # ty: ignore[missing-attribute]
+    dot = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "estimate:Q",
             title=[
@@ -114,7 +114,7 @@ def figure_headline(*, data: dict) -> alt.TopLevelMixin:
         )
     )
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=GREY, strokeDash=[4, 3])
         .encode(x="x:Q")
     )
@@ -158,7 +158,7 @@ def figure_reliability() -> alt.TopLevelMixin:
     table = _reliability_frame()
     colours = [ARM_COLOURS[a] for a in ("K0", "K0-w", "MP", "MP-1")]
     chart = (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_line(point=True, strokeWidth=2)
         .encode(
             x=alt.X(
@@ -208,7 +208,7 @@ def figure_variance(*, accounting: dict) -> alt.TopLevelMixin:
     table = pl.DataFrame(rows)
     names = [str(r["quantity"]) for r in rows[:4]]
     chart = (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             x=alt.X("band:N", sort=list(BANDS), title="Lead band", axis=alt.Axis(labelAngle=0)),
@@ -253,7 +253,7 @@ def figure_cold(*, accounting: dict) -> alt.TopLevelMixin:
             )
     table = pl.DataFrame(rows)
     chart = (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             y=alt.Y("arm:N", title=None, axis=alt.Axis(labelLimit=330)),
@@ -271,7 +271,7 @@ def figure_cold(*, accounting: dict) -> alt.TopLevelMixin:
         )
     )
     nominal = (
-        alt.Chart(pl.DataFrame({"x": [0.95, 0.99]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.95, 0.99]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=GREY, strokeDash=[4, 3])
         .encode(x="x:Q")
     )
@@ -301,7 +301,7 @@ def figure_ranks(*, accounting: dict) -> alt.TopLevelMixin:
         )
     table = pl.DataFrame(rows)
     chart = (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_bar(color=ocf.DATA_GREEN)
         .encode(
             x=alt.X(

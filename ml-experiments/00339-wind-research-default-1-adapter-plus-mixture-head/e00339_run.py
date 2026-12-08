@@ -23,16 +23,16 @@ from pathlib import Path
 for _name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
     os.environ.setdefault(_name, "2")
 
-import e00303_common as c303  # noqa: E402  # isort: skip  # ty: ignore[unresolved-import]
-import e00303_ens_final as ens_final  # noqa: E402  # isort: skip  # ty: ignore[unresolved-import]
-import e00303_head as head303  # noqa: E402  # isort: skip  # ty: ignore[unresolved-import]
-import e00310_fit as f310  # noqa: E402  # isort: skip  # ty: ignore[unresolved-import]
-import e00324_run as run324  # noqa: E402  # isort: skip  # ty: ignore[unresolved-import]
-import e00326_common as c326  # noqa: E402  # isort: skip  # ty: ignore[unresolved-import]
+import e00303_common as c303  # noqa: E402  # isort: skip  # ty: ignore[import-not-found]
+import e00303_ens_final as ens_final  # noqa: E402  # isort: skip  # ty: ignore[import-not-found]
+import e00303_head as head303  # noqa: E402  # isort: skip  # ty: ignore[import-not-found]
+import e00310_fit as f310  # noqa: E402  # isort: skip  # ty: ignore[import-not-found]
+import e00324_run as run324  # noqa: E402  # isort: skip  # ty: ignore[import-not-found]
+import e00326_common as c326  # noqa: E402  # isort: skip  # ty: ignore[import-not-found]
 import e00339_common as common  # noqa: E402
 import numpy as np  # noqa: E402
 import polars as pl  # noqa: E402
-import torch  # noqa: E402  # ty: ignore[unresolved-import]
+import torch  # noqa: E402  # ty: ignore[import-not-found]
 
 DEVICE = run324.DEVICE
 

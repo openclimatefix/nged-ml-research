@@ -71,18 +71,18 @@ def figure_1() -> alt.Chart:
             legend=alt.Legend(title=None, orient="top"),
         ),
     )
-    rules = base.mark_rule(strokeWidth=2, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    rules = base.mark_rule(strokeWidth=2, aria=False).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "lower:Q",
             title="Mean absolute error minus A's (points of capacity; more negative is better)",
         ),
         x2="upper:Q",
     )
-    dots = base.mark_point(filled=True, size=70, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    dots = base.mark_point(filled=True, size=70, aria=False).encode(  # ty: ignore[missing-attribute]
         x="difference:Q"
     )
     zero = (
-        alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#333333").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#333333").encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     return (zero + rules + dots).properties(
         width=PLOT_WIDTH,
@@ -124,7 +124,7 @@ def figure_2() -> alt.Chart:
     return (
         alt.Chart(long)
         .mark_line(point=True, aria=False)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "year:O", title="Calendar year (2026: January to June)", axis=alt.Axis(labelAngle=0)
             ),
@@ -166,7 +166,7 @@ def main() -> None:
     """Write the figures as SVG."""
     CHART_DIR.mkdir(parents=True, exist_ok=True)
     for number, chart in enumerate((figure_1(), figure_2()), start=1):
-        chart.configure_axis(labelFontSize=11, titleFontSize=11).save(
+        chart.configure_axis(labelFontSize=11, titleFontSize=11).save(  # ty: ignore[missing-attribute]
             CHART_DIR / f"figure_{number}.svg"
         )
 

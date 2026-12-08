@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00415_prep as prep  # ty: ignore[unresolved-import]
+import e00415_prep as prep  # ty: ignore[import-not-found]
 import polars as pl
 from plotting import ocf_theme as theme
 
@@ -64,7 +64,7 @@ def figure_one() -> None:
     chart = (
         alt.Chart(data)
         .mark_point(filled=True, size=90)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("arm_name:N", sort=order, title=None),
             x=alt.X("value:Q", title="CRPS, days 1 to 10 (points of capacity; lower is better)"),
             color=alt.Color(
@@ -101,12 +101,12 @@ def figure_example(*, node: str, month: str, run_day: str, horizon_hours: float,
         *[(pl.col(c) * cap).alias(c) for c in ("q05", "q25", "q50", "q75", "q95", "actual")],
     ).to_pandas()
     base = alt.Chart(pdf).encode(x=alt.X("valid_time:T", title="Valid time (UTC)"))
-    band90 = base.mark_area(opacity=0.2, color=theme.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+    band90 = base.mark_area(opacity=0.2, color=theme.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("q05:Q", title="Demand (MW)"), y2="q95:Q"
     )
-    band50 = base.mark_area(opacity=0.35, color=theme.DATA_BLUE).encode(y="q25:Q", y2="q75:Q")  # ty: ignore[unresolved-attribute]
-    median = base.mark_line(color=theme.DATA_BLUE).encode(y="q50:Q")  # ty: ignore[unresolved-attribute]
-    actual = base.mark_line(color=theme.BRAND_ORANGE).encode(y="actual:Q")  # ty: ignore[unresolved-attribute]
+    band50 = base.mark_area(opacity=0.35, color=theme.DATA_BLUE).encode(y="q25:Q", y2="q75:Q")  # ty: ignore[missing-attribute]
+    median = base.mark_line(color=theme.DATA_BLUE).encode(y="q50:Q")  # ty: ignore[missing-attribute]
+    actual = base.mark_line(color=theme.BRAND_ORANGE).encode(y="actual:Q")  # ty: ignore[missing-attribute]
     title = f"{node}: forecast from {day} (N1, seed 0). Blue: median, 50% and 90% bands. Orange: actual."
     chart = (band90 + band50 + median + actual).properties(width=560, height=240, title=title)
     chart.save(DOCS_DIR / f"{name}_{node}.svg")

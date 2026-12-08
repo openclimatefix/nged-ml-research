@@ -22,7 +22,7 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 from e00653_common import DAY, GRID_LENGTH, SCORED_FROM
-from e00665_score import cell_of  # ty: ignore[unresolved-import]
+from e00665_score import cell_of  # ty: ignore[import-not-found]
 from e00675_pretrain import ROOT
 
 CELLS = [
@@ -42,7 +42,7 @@ YEARS = (GRID_LENGTH - SCORED_FROM) / (365.25 * DAY)
 
 def sites_of() -> list[str]:
     """The 15 Primaries in panel order."""
-    from e00660_ev34_detector import Rig  # ty: ignore[unresolved-import]
+    from e00660_ev34_detector import Rig  # ty: ignore[import-not-found]
 
     return list(Rig().p653.sites)
 

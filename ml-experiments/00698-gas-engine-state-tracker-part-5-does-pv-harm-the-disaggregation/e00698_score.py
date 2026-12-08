@@ -35,8 +35,8 @@ from dataclasses import dataclass
 from typing import Final
 
 import numpy as np
-from e00694_common import load_panel  # ty: ignore[unresolved-import]
-from e00697_common import (  # ty: ignore[unresolved-import]
+from e00694_common import load_panel  # ty: ignore[import-not-found]
+from e00697_common import (  # ty: ignore[import-not-found]
     Estimate,
     difference_estimate,
     era_bounds,
@@ -44,7 +44,7 @@ from e00697_common import (  # ty: ignore[unresolved-import]
     share_difference_statistic,
     week_estimate,
 )
-from e00698_common import (  # ty: ignore[unresolved-import]
+from e00698_common import (  # ty: ignore[import-not-found]
     BOOTSTRAP_SEED,
     CAPACITIES_MW,
     CRITERIA,

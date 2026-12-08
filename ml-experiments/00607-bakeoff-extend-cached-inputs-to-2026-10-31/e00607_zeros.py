@@ -58,7 +58,7 @@ def weekly(*, frame: pl.DataFrame) -> pl.DataFrame:
 
 def figure_weekly(*, table: pl.DataFrame) -> None:
     rule = (
-        alt.Chart(pl.DataFrame({"t": [datetime(2026, 3, 26)]}).to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"t": [datetime(2026, 3, 26)]}).to_pandas())  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 3], color=theme.DATA_PURPLE)
         .encode(x="t:T")
     )
@@ -70,13 +70,13 @@ def figure_weekly(*, table: pl.DataFrame) -> None:
         color=alt.Color("group:N", scale=colours, legend=alt.Legend(title=None, orient="top")),
     )
     top = (
-        base.mark_line(point=True).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_line(point=True).encode(  # ty: ignore[missing-attribute]
             y=alt.Y("zero_share:Q", title="Readings exactly 0 (% of readings)")
         )
         + rule
     ).properties(width=WIDTH, height=280)
     bottom = (
-        base.mark_line(point=True).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_line(point=True).encode(  # ty: ignore[missing-attribute]
             y=alt.Y(
                 "readings_per_series_day:Q", title="Readings per series per day (48 = complete)"
             )
@@ -128,7 +128,7 @@ def figure_solar_e(*, table: pl.DataFrame) -> None:
         x=alt.X("month:N", title="Month (2026)", axis=alt.Axis(labelAngle=0))
     )
     top = (
-        base.mark_bar(color=theme.DATA_SKY)  # ty: ignore[unresolved-attribute]
+        base.mark_bar(color=theme.DATA_SKY)  # ty: ignore[missing-attribute]
         .encode(
             y=alt.Y(
                 "present_pct:Q",
@@ -139,7 +139,7 @@ def figure_solar_e(*, table: pl.DataFrame) -> None:
         .properties(width=WIDTH, height=280)
     )
     bottom = (
-        base.mark_bar(color=theme.BRAND_ORANGE)  # ty: ignore[unresolved-attribute]
+        base.mark_bar(color=theme.BRAND_ORANGE)  # ty: ignore[missing-attribute]
         .encode(
             y=alt.Y(
                 "median_daily_peak_mw:Q",

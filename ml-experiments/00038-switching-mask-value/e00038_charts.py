@@ -79,7 +79,7 @@ def headline() -> None:
         legend=alt.Legend(orient="top", columns=2, title=None, labelLimit=400),
     )
     dots = (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_circle(size=60, opacity=0.9)
         .encode(
             x=alt.X(
@@ -93,7 +93,7 @@ def headline() -> None:
         )
         .properties(width=WIDTH - 200, height=300)
     )
-    zero = alt.Chart(pl.DataFrame({"x": [0]})).mark_rule(color="black").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0]})).mark_rule(color="black").encode(x="x:Q")  # ty: ignore[missing-attribute]
     contrasts = pl.read_parquet(WORK_DIR / "tier_a_contrasts.parquet").filter(
         pl.col("band") == "lead 4 to 48 h",
         pl.col("metric") == "tw",
@@ -114,9 +114,9 @@ def headline() -> None:
         ),
         color=alt.Color("arm:N", scale=arm_scale, legend=None),
     )
-    bars = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[missing-attribute]
         x=alt.X("lo:Q", title="All out-of-event half-hours: change in error (%)"), x2="hi:Q"
-    ) + base.mark_circle(size=90).encode(x="change_pct:Q")  # ty: ignore[unresolved-attribute]
+    ) + base.mark_circle(size=90).encode(x="change_pct:Q")  # ty: ignore[missing-attribute]
     chart = alt.vconcat(dots + zero, bars + zero, spacing=20).properties(
         title=_title(
             text="Masking detected events helped only after the interval builder was revised",
@@ -176,7 +176,7 @@ def raw_and_corrections() -> None:
         pl.col("expected_mw").alias("Baseline (ERA5 weather)"),
     ).unpivot(index=["series", "time"], variable_name="line", value_name="mw")
     span = (
-        alt.Chart(  # ty: ignore[unresolved-attribute]
+        alt.Chart(  # ty: ignore[missing-attribute]
             alt.InlineData(values=[{"a": _time(first).isoformat(), "b": _time(last).isoformat()}])
         )
         .mark_rect(color=GREY, opacity=0.25)
@@ -185,7 +185,7 @@ def raw_and_corrections() -> None:
     panels = []
     for series in (17, 18):
         lines = (
-            alt.Chart(long.filter(pl.col("series") == series))  # ty: ignore[unresolved-attribute]
+            alt.Chart(long.filter(pl.col("series") == series))  # ty: ignore[missing-attribute]
             .mark_line(strokeWidth=1)
             .encode(
                 x=alt.X("time:T", title=None, axis=alt.Axis(format="%d %b %Y", tickCount=5)),
@@ -214,7 +214,7 @@ def raw_and_corrections() -> None:
     corrections = _corrections_for_series(18)
     corrections = corrections.filter(pl.col("time").is_between(_time(lo), _time(hi)))
     line = (
-        alt.Chart(corrections)  # ty: ignore[unresolved-attribute]
+        alt.Chart(corrections)  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=1.5)
         .encode(
             x=alt.X("time:T", title=None, axis=alt.Axis(format="%d %b %Y", tickCount=5)),
@@ -261,7 +261,7 @@ def monthly_gain() -> None:
         (pl.col("plain14") - pl.col("oracle_conf14")).alias("Logs mask, 14-day"),
     ).unpivot(index="month", variable_name="arm", value_name="gain")
     chart = (
-        alt.Chart(gain)  # ty: ignore[unresolved-attribute]
+        alt.Chart(gain)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             x=alt.X("month:O", title=None, axis=alt.Axis(labelAngle=-90, labelFontSize=8)),
@@ -300,7 +300,7 @@ def interval_lengths() -> None:
         .otherwise(pl.lit("overlaps no logged closure"))
     )
     chart = (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             x=alt.X(
@@ -350,7 +350,7 @@ def injection() -> None:
         domain=["as specified", "post hoc"], range=[ocf.DATA_PURPLE, ocf.BRAND_ORANGE]
     )
     recall_chart = (
-        alt.Chart(recall.filter(pl.col("builder") == "as specified"))  # ty: ignore[unresolved-attribute]
+        alt.Chart(recall.filter(pl.col("builder") == "as specified"))  # ty: ignore[missing-attribute]
         .mark_bar(color=ocf.DATA_BLUE)
         .encode(
             x=alt.X(
@@ -376,7 +376,7 @@ def injection() -> None:
     _save(recall_chart, "figure_6_injection_recall.svg")
     hits = frame.filter("hit").drop_nulls("end_error_hours")
     ends = (
-        alt.Chart(hits)  # ty: ignore[unresolved-attribute]
+        alt.Chart(hits)  # ty: ignore[missing-attribute]
         .mark_circle(size=30, opacity=0.6)
         .encode(
             x=alt.X("hours:Q", scale=alt.Scale(type="log"), title="True event length (hours)"),
@@ -408,12 +408,12 @@ def tier_b() -> None:
     )
     chart_base = alt.Chart(table).encode(y=alt.Y("contrast:N", title=None, sort=None))
     chart = (
-        chart_base.mark_rule(strokeWidth=3, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+        chart_base.mark_rule(strokeWidth=3, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
             x=alt.X("lo:Q", title="Change in threshold-weighted score (%; negative is better)"),
             x2="hi:Q",
         )
-        + chart_base.mark_circle(size=80, color=ocf.BRAND_ORANGE).encode(x="change_pct:Q")  # ty: ignore[unresolved-attribute]
-        + alt.Chart(pl.DataFrame({"x": [0]})).mark_rule(color="black").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        + chart_base.mark_circle(size=80, color=ocf.BRAND_ORANGE).encode(x="change_pct:Q")  # ty: ignore[missing-attribute]
+        + alt.Chart(pl.DataFrame({"x": [0]})).mark_rule(color="black").encode(x="x:Q")  # ty: ignore[missing-attribute]
     ).properties(
         width=WIDTH - 220,
         height=220,
@@ -451,7 +451,7 @@ def event_panels() -> None:
             label=pl.format("series {}", pl.col("series")),
         )
         span = (
-            alt.Chart(  # ty: ignore[unresolved-attribute]
+            alt.Chart(  # ty: ignore[missing-attribute]
                 alt.InlineData(
                     values=[
                         {
@@ -465,7 +465,7 @@ def event_panels() -> None:
             .encode(x="a:T", x2="b:T")
         )
         lines = (
-            alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+            alt.Chart(frame)  # ty: ignore[missing-attribute]
             .mark_line(strokeWidth=1)
             .encode(
                 x=alt.X("time:T", title=None, axis=alt.Axis(format="%d %b %Y", tickCount=5)),
@@ -486,7 +486,7 @@ def event_panels() -> None:
         layers = [span, lines]
         if detected.height:
             bars = (
-                alt.Chart(  # ty: ignore[unresolved-attribute]
+                alt.Chart(  # ty: ignore[missing-attribute]
                     alt.InlineData(
                         values=[
                             {

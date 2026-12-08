@@ -33,10 +33,10 @@ sys.argv = [
     *(["--passes", *map(str, MINE.passes)] if MINE.passes else []),
 ]  # fmt: skip
 
-import e00591_arm as arm  # ty: ignore[unresolved-import]
+import e00591_arm as arm  # ty: ignore[import-not-found]
 import e00612_model as mymodel
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 NAME = "00612-nra-combined-networks-three-class-roster-completion"

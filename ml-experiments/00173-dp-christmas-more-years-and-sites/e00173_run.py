@@ -24,7 +24,7 @@ import e00173_corrections as corr
 import e00173_filters as filters
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.dp_assimilation import DEFAULT_DELAY_HOURS, correction_at, usable_cutoff_positions
 from studies.dp_ens import LeadHourSpread
 from studies.dp_features import FeatureCache, naive_utc

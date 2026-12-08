@@ -27,7 +27,7 @@ scores H, a perfect predictor, and a zero predictor in the self-test.
 from dataclasses import dataclass
 from typing import Final
 
-import e00507_generator as gen  # ty: ignore[unresolved-import]
+import e00507_generator as gen  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from numpy.lib.stride_tricks import sliding_window_view

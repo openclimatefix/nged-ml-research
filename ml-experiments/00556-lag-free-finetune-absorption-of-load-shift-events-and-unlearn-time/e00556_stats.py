@@ -275,7 +275,7 @@ def score_slices() -> None:
 
     The rows are those with no labelled event, at the eight and at the six.
     """
-    import e00521_stats as s521  # ty: ignore[unresolved-import]
+    import e00521_stats as s521  # ty: ignore[import-not-found]
 
     arms = ["L-Ww", "F1d", "F3d", "F1d-182", "F3d-E3", "F3d-R"]
     frames = [

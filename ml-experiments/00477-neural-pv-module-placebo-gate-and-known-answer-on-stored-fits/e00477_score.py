@@ -20,13 +20,13 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00377_score as s377  # ty: ignore[unresolved-import]
-import e00381_score as s381  # ty: ignore[unresolved-import]
-import e00397_score as s397  # ty: ignore[unresolved-import]
-import e00403_rescore as r3  # ty: ignore[unresolved-import]
-import e00416_score as s416  # ty: ignore[unresolved-import]
-import e00477_inject as inj  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00377_score as s377  # ty: ignore[import-not-found]
+import e00381_score as s381  # ty: ignore[import-not-found]
+import e00397_score as s397  # ty: ignore[import-not-found]
+import e00403_rescore as r3  # ty: ignore[import-not-found]
+import e00416_score as s416  # ty: ignore[import-not-found]
+import e00477_inject as inj  # ty: ignore[import-not-found]
 import polars as pl
 from studies.eval_protocol import metrics
 

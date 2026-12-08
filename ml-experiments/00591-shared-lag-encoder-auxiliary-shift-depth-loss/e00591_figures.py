@@ -13,11 +13,11 @@ band of experiment 583. Demand series only: every plotted series is a Primary su
 from pathlib import Path
 
 import altair as alt
-import e00583_common as c  # ty: ignore[unresolved-import]
-import e00583_figures as f3  # ty: ignore[unresolved-import]
-import e00583_score as s3  # ty: ignore[unresolved-import]
-import e00584_score as sc4  # ty: ignore[unresolved-import]
-import e00591_score as sc  # ty: ignore[unresolved-import]
+import e00583_common as c  # ty: ignore[import-not-found]
+import e00583_figures as f3  # ty: ignore[import-not-found]
+import e00583_score as s3  # ty: ignore[import-not-found]
+import e00584_score as sc4  # ty: ignore[import-not-found]
+import e00591_score as sc  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from plotting import ocf_theme as theme
@@ -146,7 +146,7 @@ def tails_figure() -> None:
         ]
     )
     arms = [a for a in COLOUR if a in set(b["arm"].to_list())]
-    alt.Chart(long_).mark_bar(aria=False).encode(  # ty: ignore[unresolved-attribute]
+    alt.Chart(long_).mark_bar(aria=False).encode(  # ty: ignore[missing-attribute]
         x=alt.X("arm:N", sort=arms, title=None, axis=alt.Axis(labelAngle=-45)),
         y=alt.Y("pinball:Q", title="Mean pinball loss (% of capacity; lower is better)"),
         color=alt.Color("arm:N", scale=alt.Scale(domain=arms, range=[COLOUR[a] for a in arms]), legend=None),
@@ -172,10 +172,10 @@ def false_alarm_figure() -> None:
             yOffset="band:N",
         )  # fmt: skip
         cols.append(
-            base.mark_point(filled=True, size=50, aria=False).properties(  # ty: ignore[unresolved-attribute]
+            base.mark_point(filled=True, size=50, aria=False).properties(  # ty: ignore[missing-attribute]
                 width=240, height=160, title=g
             )
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
     alt.hconcat(*cols).properties(title=alt.TitleParams(["Pinball loss on rows with no load-shift within 7 days, 24-120 h"], fontSize=11, anchor="start")).save(str(DOCS / "event_free_pinball.svg"))  # fmt: skip
 
 
@@ -188,7 +188,7 @@ def r2_figure() -> None:
     )
     d = d.group_by("arm", "depth").agg(pl.col("sse").sum(), pl.col("sst").sum()).with_columns(r2=1 - pl.col("sse") / pl.col("sst")).sort("arm", "depth")  # fmt: skip
     arms = ["A1", "A2", "A3", "A4"]
-    alt.Chart(d).mark_bar(aria=False).encode(  # ty: ignore[unresolved-attribute]
+    alt.Chart(d).mark_bar(aria=False).encode(  # ty: ignore[missing-attribute]
         x=alt.X("arm:N", sort=arms, title=None, axis=alt.Axis(labelAngle=0)),
         y=alt.Y("r2:Q", title="R² of the head's output against the injected depth"),
         color=alt.Color("arm:N", scale=alt.Scale(domain=arms, range=[COLOUR[a] for a in arms]), legend=None),
@@ -214,7 +214,7 @@ def detector_figure() -> None:
     d = det.group_by("arm", "thr").agg(detected=(pl.col("detected") * pl.col("n_events")).sum() / pl.col("n_events").sum()).join(
         fa.group_by("arm", "thr").agg(pl.col("n_days").sum(), pl.col("n_fire").sum()).with_columns(false_per_primary_year=pl.col("n_fire") / (pl.col("n_days") / 365.0)), on=["arm", "thr"])  # fmt: skip
     arms = ["A2", "A3", "A4"]
-    alt.Chart(d).mark_line(point=True, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    alt.Chart(d).mark_line(point=True, aria=False).encode(  # ty: ignore[missing-attribute]
         x=alt.X("false_per_primary_year:Q", title="False triggers per Primary-year on event-free days"),
         y=alt.Y("detected:Q", title="Share of injected events detected", scale=alt.Scale(domain=[0, 1])),
         color=alt.Color("arm:N", scale=alt.Scale(domain=arms, range=[COLOUR[a] for a in arms]), legend=alt.Legend(title="Arm", orient="top")),

@@ -19,13 +19,13 @@ import math
 from pathlib import Path
 from typing import Final
 
-import e00454_score as score454  # ty: ignore[unresolved-import]
-import e00470_build as build470  # ty: ignore[unresolved-import]
-import e00470_score as score470  # ty: ignore[unresolved-import]
-import e00521_stats as s  # ty: ignore[unresolved-import]
+import e00454_score as score454  # ty: ignore[import-not-found]
+import e00470_build as build470  # ty: ignore[import-not-found]
+import e00470_score as score470  # ty: ignore[import-not-found]
+import e00521_stats as s  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-from e00435_tailcore import widen  # ty: ignore[unresolved-import]
+from e00435_tailcore import widen  # ty: ignore[import-not-found]
 
 DD: Final[Path] = Path(build470.ML_EXPERIMENTS_DATA_DIR)
 E539: Final[Path] = DD / "00539-l1d-plus-day-and-week-lags" / "work"

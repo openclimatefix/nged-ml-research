@@ -12,11 +12,11 @@ and L-1d are linked from 511. Ensembles: `ENS-3` = uniform quantile average of R
 import argparse
 from pathlib import Path
 
-import e00454_build as build454  # ty: ignore[unresolved-import]
-import e00470_build as build470  # ty: ignore[unresolved-import]
-import e00470_heads as heads470  # ty: ignore[unresolved-import]
-import e00470_score as score470  # ty: ignore[unresolved-import]
-import e00511_common as k  # ty: ignore[unresolved-import]
+import e00454_build as build454  # ty: ignore[import-not-found]
+import e00470_build as build470  # ty: ignore[import-not-found]
+import e00470_heads as heads470  # ty: ignore[import-not-found]
+import e00470_score as score470  # ty: ignore[import-not-found]
+import e00511_common as k  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

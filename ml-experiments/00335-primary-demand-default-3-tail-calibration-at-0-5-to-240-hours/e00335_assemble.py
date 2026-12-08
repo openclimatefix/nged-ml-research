@@ -13,9 +13,9 @@ import json
 from pathlib import Path
 from typing import Final
 
-import e00317_score as s317  # ty: ignore[unresolved-import]
-import e00320_common as c320  # ty: ignore[unresolved-import]
-import e00322_common as c322  # ty: ignore[unresolved-import]
+import e00317_score as s317  # ty: ignore[import-not-found]
+import e00320_common as c320  # ty: ignore[import-not-found]
+import e00322_common as c322  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
@@ -85,7 +85,7 @@ def main() -> None:
 
     rep_chain = s317.s319.load_chain_period(period="replicate") if hasattr(s317, "s319") else None
     if rep_chain is None:
-        import e00319_score as s319  # ty: ignore[unresolved-import]
+        import e00319_score as s319  # ty: ignore[import-not-found]
 
         rep_chain = s319.load_chain_period(period="replicate")
     rep = pl.read_parquet(

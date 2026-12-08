@@ -20,19 +20,19 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Final
 
-import e00397_models as base  # ty: ignore[unresolved-import]
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00422_prep as prep422  # ty: ignore[unresolved-import]
-import e00428_data as data428  # ty: ignore[unresolved-import]
-import e00510_common as c510  # ty: ignore[unresolved-import]
-import e00559_extra as extra  # ty: ignore[unresolved-import]
-import e00565_model_variants as var565  # ty: ignore[unresolved-import]
-import e00569_columns as cols569  # ty: ignore[unresolved-import]
-import e00572_lags as lg  # ty: ignore[unresolved-import]
-import e00591_model as aux591  # ty: ignore[unresolved-import]
+import e00397_models as base  # ty: ignore[import-not-found]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00422_prep as prep422  # ty: ignore[import-not-found]
+import e00428_data as data428  # ty: ignore[import-not-found]
+import e00510_common as c510  # ty: ignore[import-not-found]
+import e00559_extra as extra  # ty: ignore[import-not-found]
+import e00565_model_variants as var565  # ty: ignore[import-not-found]
+import e00569_columns as cols569  # ty: ignore[import-not-found]
+import e00572_lags as lg  # ty: ignore[import-not-found]
+import e00591_model as aux591  # ty: ignore[import-not-found]
 import e00632_data as d
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 MONTHS: Final[tuple[str, ...]] = ("2025-10", "2025-12", "2026-01", "2026-03", "2026-06")
@@ -125,7 +125,7 @@ def test_rows(
     primary = np.repeat(np.arange(n_p), len(origins) * N_FUT)
     origin_idx = np.tile(np.repeat(origins, N_FUT), n_p)
     step = np.tile(np.arange(1, N_FUT + 1), n_p * len(origins))
-    target_idx = origin_idx + step
+    target_idx = origin_idx + step  # ty: ignore[unsupported-operator]
     lead = (step * 0.5).astype(np.float32)
     keep37 = list(range(7)) + list(range(14, 35))
     x37 = np.zeros((len(primary), 37), dtype=np.float32)

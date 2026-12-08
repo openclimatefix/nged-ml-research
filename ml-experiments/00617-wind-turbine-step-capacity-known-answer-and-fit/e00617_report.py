@@ -119,14 +119,14 @@ def main() -> None:
     line = (
         alt.Chart()
         .mark_line(point=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("duration:O", title="Outage length (days)"),
             y=alt.Y("recall:Q", title="Share of outages detected", scale=alt.Scale(domain=[0, 1])),
             color=alt.Color("site:N", title="Wind farm", scale=palette),
         )
     )
-    bar = alt.Chart().mark_rule(strokeDash=[4, 3], color=ocf.BLACK_1).encode(y="bar:Q")  # ty: ignore[unresolved-attribute]
-    bar_label = alt.Chart().mark_text(align="left", dy=-6, x=4).encode(y="bar:Q", text="label:N")  # ty: ignore[unresolved-attribute]
+    bar = alt.Chart().mark_rule(strokeDash=[4, 3], color=ocf.BLACK_1).encode(y="bar:Q")  # ty: ignore[missing-attribute]
+    bar_label = alt.Chart().mark_text(align="left", dy=-6, x=4).encode(y="bar:Q", text="label:N")  # ty: ignore[missing-attribute]
     alt.layer(line, bar, bar_label, data=recall_data).properties(width=240, height=280).facet(
         column=alt.Column("turbines:N", title=None)
     ).save(DOCS / "figure_1_recall_by_duration.svg")
@@ -136,7 +136,7 @@ def main() -> None:
     boxes = (
         alt.Chart()
         .mark_boxplot(extent="min-max")
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("duration:O", title="Outage length (days)"),
             y=alt.Y("step_in_turbines:Q", title="Recovered step (turbines)"),
             color=alt.Color("site:N", title="Wind farm", scale=palette),
@@ -144,8 +144,8 @@ def main() -> None:
         )
     )
     truth_rule = (
-        alt.Chart()  # ty: ignore[unresolved-attribute]
-        .mark_rule(strokeDash=[4, 3], color=ocf.BLACK_1)  # ty: ignore[unresolved-attribute]
+        alt.Chart()  # ty: ignore[missing-attribute]
+        .mark_rule(strokeDash=[4, 3], color=ocf.BLACK_1)  # ty: ignore[missing-attribute]
         .encode(y="injected:Q")
     )
     alt.layer(boxes, truth_rule, data=step_data).properties(width=240, height=280).facet(
@@ -154,7 +154,7 @@ def main() -> None:
     false_chart = (
         alt.Chart(perm.with_columns(a=pl.col("step_up").cast(pl.Utf8)))
         .mark_bar()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("a:N", title="Daily failure probability"),
             y=alt.Y("false_per_year:Q", title="False steps a year on permuted history"),
             color=alt.Color("site:N", title="Wind farm", scale=palette),
@@ -163,17 +163,17 @@ def main() -> None:
         .properties(width=400, height=280)
     )
     rules = (
-        alt.Chart(pl.DataFrame({"y": [FALSE_BAR, STOP_FALSE]}))  # ty: ignore[unresolved-attribute]
-        .mark_rule(strokeDash=[4, 3])  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [FALSE_BAR, STOP_FALSE]}))  # ty: ignore[missing-attribute]
+        .mark_rule(strokeDash=[4, 3])  # ty: ignore[missing-attribute]
         .encode(y="y:Q")
     )
     rule_labels = (
-        alt.Chart(  # ty: ignore[unresolved-attribute]
+        alt.Chart(  # ty: ignore[missing-attribute]
             pl.DataFrame(
                 {"y": [FALSE_BAR, STOP_FALSE], "t": ["pass bar (1 a year)", "stop rule (3 a year)"]}
             )
         )
-        .mark_text(align="left", dy=-6, x=4)  # ty: ignore[unresolved-attribute]
+        .mark_text(align="left", dy=-6, x=4)  # ty: ignore[missing-attribute]
         .encode(y="y:Q", text="t:N")
     )
     (false_chart + rules + rule_labels).save(DOCS / "figure_4_false_steps.svg")
@@ -211,7 +211,7 @@ def example_figure(step_up: float) -> None:
     band = (
         alt.Chart(frame)
         .mark_area(opacity=0.3)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             color=alt.Color(
                 "band:N",
                 title=None,
@@ -225,7 +225,7 @@ def example_figure(step_up: float) -> None:
     lines = (
         alt.Chart(frame.unpivot(["Injected deficit", "Recovered (posterior mean)"], index="years"))
         .mark_line()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x="years:Q",
             y="value:Q",
             color=alt.Color(

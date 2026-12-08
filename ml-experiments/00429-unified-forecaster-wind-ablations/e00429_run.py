@@ -17,13 +17,13 @@ from typing import Final
 for _name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
     os.environ.setdefault(_name, "1")
 
-import e00347_common as common  # noqa: E402  # ty: ignore[unresolved-import]
-import e00347_s4_data as data347  # noqa: E402  # ty: ignore[unresolved-import]
-import e00347_s4_inputs as inputs  # noqa: E402  # ty: ignore[unresolved-import]
+import e00347_common as common  # noqa: E402  # ty: ignore[import-not-found]
+import e00347_s4_data as data347  # noqa: E402  # ty: ignore[import-not-found]
+import e00347_s4_inputs as inputs  # noqa: E402  # ty: ignore[import-not-found]
 import e00429_data as data  # noqa: E402
 import e00429_model as model  # noqa: E402
 import numpy as np  # noqa: E402
-import torch  # noqa: E402  # ty: ignore[unresolved-import]
+import torch  # noqa: E402  # ty: ignore[import-not-found]
 
 PARTS_DIR: Final = data.DATA_DIR / "parts"
 MODELS_DIR: Final = data.DATA_DIR / "models"

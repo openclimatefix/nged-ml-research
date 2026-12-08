@@ -41,13 +41,13 @@ if MINE.limit is not None:
     _argv += ["--limit", str(MINE.limit)]
 sys.argv = _argv
 
-import e00510_common as c  # ty: ignore[unresolved-import]
-import e00591_model as aux  # ty: ignore[unresolved-import]
-import e00611_pool as pool  # ty: ignore[unresolved-import]
-import e00622_b1 as b1tables  # ty: ignore[unresolved-import]
+import e00510_common as c  # ty: ignore[import-not-found]
+import e00591_model as aux  # ty: ignore[import-not-found]
+import e00611_pool as pool  # ty: ignore[import-not-found]
+import e00622_b1 as b1tables  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 NAME = b1tables.NAME
 ROOT = b1tables.ROOT
@@ -55,8 +55,8 @@ TAG = f"J_{'LG' if MINE.lags == 'on' else 'LF'}_{'B1' if MINE.b1 == 'on' else 'N
 pool.WORK = ROOT
 W = pool.install(group=MINE.group)
 b1tables.install()
-import e00572_lags as lg  # ty: ignore[unresolved-import]
-import e00574_fit as e  # ty: ignore[unresolved-import]
+import e00572_lags as lg  # ty: ignore[import-not-found]
+import e00574_fit as e  # ty: ignore[import-not-found]
 
 assert set(e.ARGS.months) <= set(c.MONTHS), e.ARGS.months
 W.mkdir(parents=True, exist_ok=True)
@@ -108,8 +108,8 @@ def assemble() -> None:
             ]
             assert all(p.exists() or p.with_suffix(".empty").exists() for p in parts), (month, seed)
             frame = pl.concat([pl.read_parquet(p) for p in parts if p.exists()])
-            first = frame["power_fcst_init_time"].min().date()  # ty: ignore[unresolved-attribute]
-            last = frame["power_fcst_init_time"].max().date()  # ty: ignore[unresolved-attribute]
+            first = frame["power_fcst_init_time"].min().date()  # ty: ignore[missing-attribute]
+            last = frame["power_fcst_init_time"].max().date()  # ty: ignore[missing-attribute]
             assert f"{first:%Y-%m}" == month == f"{last:%Y-%m}", (month, seed, first, last)
             assert (
                 first.day <= 2 and (last.replace(day=28) + dt.timedelta(days=4)).month != last.month

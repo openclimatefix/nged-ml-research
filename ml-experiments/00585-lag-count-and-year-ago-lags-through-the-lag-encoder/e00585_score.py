@@ -16,8 +16,8 @@ import sys
 from datetime import date
 from pathlib import Path
 
-import e00565_design6 as d6  # ty: ignore[unresolved-import]
-import e00572_score as sc  # ty: ignore[unresolved-import]
+import e00565_design6 as d6  # ty: ignore[import-not-found]
+import e00572_score as sc  # ty: ignore[import-not-found]
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 

@@ -77,7 +77,7 @@ def _dots(
     base = alt.Chart(data)
     enc_y = alt.Y(f"{y}:N", title=None, sort=None, axis=alt.Axis(labelLimit=330))
     layers = [
-        base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
             x=alt.X("low:Q", title=title),
             x2="high:Q",
             y=enc_y,
@@ -87,7 +87,7 @@ def _dots(
                 scale=alt.Scale(domain=list(COLOURS), range=list(COLOURS.values())),
             ),
         ),
-        base.mark_point(filled=True, size=70).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_point(filled=True, size=70).encode(  # ty: ignore[missing-attribute]
             x=f"{x}:Q",
             y=enc_y,
             color=alt.Color(
@@ -99,7 +99,7 @@ def _dots(
     ]
     if rule is not None:
         layers.append(
-            alt.Chart(pl.DataFrame({"v": [rule]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"v": [rule]}))  # ty: ignore[missing-attribute]
             .mark_rule(strokeDash=[4, 3], color="#888")
             .encode(x="v:Q")
         )
@@ -206,14 +206,14 @@ def main() -> None:
     pts_df = pl.DataFrame(pts)
     base = alt.Chart(pts_df)
     chart = alt.layer(
-        base.mark_point(filled=True, size=120, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+        base.mark_point(filled=True, size=120, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "lag:Q",
                 title="Median hours from the step to the alarm being known (smaller is better)",
             ),
             y=alt.Y("recall:Q", title="Share of moved MW found", scale=alt.Scale(domain=[0.6, 1])),
         ),
-        base.mark_text(align="left", dx=8, dy=-12).encode(x="lag:Q", y="recall:Q", text="alarm:N"),  # ty: ignore[unresolved-attribute]
+        base.mark_text(align="left", dx=8, dy=-12).encode(x="lag:Q", y="recall:Q", text="alarm:N"),  # ty: ignore[missing-attribute]
     ).properties(
         width=WIDTH,
         height=200,

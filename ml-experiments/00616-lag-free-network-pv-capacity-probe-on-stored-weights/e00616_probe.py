@@ -20,7 +20,7 @@ from typing import Final
 import e00616_lib as lib
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 OUT = ML_EXPERIMENTS_DATA_DIR / "00616-lag-free-network-pv-capacity-probe-on-stored-weights"

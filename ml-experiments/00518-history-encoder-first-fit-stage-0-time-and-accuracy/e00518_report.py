@@ -9,7 +9,7 @@ import json
 from pathlib import Path
 
 import altair as alt
-import e00518_fit as fit  # ty: ignore[unresolved-import]
+import e00518_fit as fit  # ty: ignore[import-not-found]
 import plotting.ocf_theme as ocf
 import polars as pl
 
@@ -23,7 +23,7 @@ def figure_loss() -> None:
     line = (
         alt.Chart(log)
         .mark_line(point=True, color=ocf.DATA_BLUE)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("epoch:Q", title="Epoch"),
             y=alt.Y("val_l_u:Q", title="Validation step loss (lower is better)"),
         )
@@ -31,7 +31,7 @@ def figure_loss() -> None:
     best = (
         alt.Chart(pl.DataFrame({"epoch": [summary["best_epoch"]]}))
         .mark_rule(color=ocf.BRAND_ORANGE, strokeDash=[4, 4])
-        .encode(x="epoch:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="epoch:Q")  # ty: ignore[missing-attribute]
     )
     (line + best).properties(width=500, height=250).save(DOCS / "figure_1_validation_loss.svg")
 
@@ -48,7 +48,7 @@ def figure_found() -> None:
     chart = (
         alt.Chart(pl.DataFrame(rows))
         .mark_bar()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("hours:N", title="Onset error", sort=None),
             xOffset="who:N",
             y=alt.Y(

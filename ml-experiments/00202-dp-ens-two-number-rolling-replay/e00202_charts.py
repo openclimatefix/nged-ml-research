@@ -69,9 +69,9 @@ def _interval_chart(
     rule = (
         alt.Chart(pl.DataFrame({"x": [0.0]}))
         .mark_rule(color="#808080", strokeDash=[4, 3])
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
-    line = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    line = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("label:N", sort=None, title=y_title, axis=alt.Axis(labelLimit=400)),
         x=alt.X(
             "low:Q",
@@ -82,7 +82,7 @@ def _interval_chart(
             f"{colour_field}:N", scale=alt.Scale(domain=domain, range=colours), legend=None
         ),
     )
-    dot = base.mark_point(filled=True, size=70).encode(  # ty: ignore[unresolved-attribute]
+    dot = base.mark_point(filled=True, size=70).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("label:N", sort=None),
         x="estimate:Q",
         color=alt.Color(
@@ -179,12 +179,12 @@ def figure_month(*, report: dict) -> None:
     zero = (
         alt.Chart(pl.DataFrame({"y": [0.0]}))
         .mark_rule(color="#808080", strokeDash=[4, 3])
-        .encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+        .encode(y="y:Q")  # ty: ignore[missing-attribute]
     )
     bars = (
         alt.Chart(frame)
         .mark_bar(color=ocf.BRAND_ORANGE)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("month:N", sort=None, title="Calendar month of the valid time"),
             y=alt.Y(
                 "change:Q",

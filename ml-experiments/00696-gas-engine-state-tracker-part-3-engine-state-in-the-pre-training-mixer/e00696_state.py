@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Final
 
 import numpy as np
-from e00695_common import (  # ty: ignore[unresolved-import]
+from e00695_common import (  # ty: ignore[import-not-found]
     D8_CAPACITY_MVA,
     ERA1_START,
     ERA2_START,
@@ -201,8 +201,8 @@ def build_fold(*, arm: str, month: str) -> Path:
     first = grid_index(when=ERA1_START)
     era2 = grid_index(when=ERA2_START)
     if spec.series == "host":
-        from e00695_engine import drive_series  # ty: ignore[unresolved-import]
-        from e00695_score import capacity_of, host_series_id  # ty: ignore[unresolved-import]
+        from e00695_engine import drive_series  # ty: ignore[import-not-found]
+        from e00695_score import capacity_of, host_series_id  # ty: ignore[import-not-found]
 
         capacity = capacity_of()[host_series_id()]
         row = int(np.load(E695_DIR / "stacks" / "W0" / f"{month}.npz")["row"])

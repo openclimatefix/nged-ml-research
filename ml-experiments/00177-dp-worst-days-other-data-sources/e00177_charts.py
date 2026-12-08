@@ -51,11 +51,11 @@ def main() -> None:
     frame = pl.DataFrame(rows)
     order = frame["source"].to_list()
     base = alt.Chart(frame).encode(y=alt.Y("source:N", sort=order, title=None))
-    band = base.mark_bar(height=14, opacity=0.35, color="#9A9A9A").encode(  # ty: ignore[unresolved-attribute]
+    band = base.mark_bar(height=14, opacity=0.35, color="#9A9A9A").encode(  # ty: ignore[missing-attribute]
         x=alt.X("low:Q", title="Days explained, out of 37"), x2="high:Q"
     )
-    mean = base.mark_tick(color="#555555", thickness=2, size=18).encode(x="ordinary_mean:Q")  # ty: ignore[unresolved-attribute]
-    obs = base.mark_point(filled=True, size=90, color=ocf.BRAND_ORANGE).encode(x="observed:Q")  # ty: ignore[unresolved-attribute]
+    mean = base.mark_tick(color="#555555", thickness=2, size=18).encode(x="ordinary_mean:Q")  # ty: ignore[missing-attribute]
+    obs = base.mark_point(filled=True, size=90, color=ocf.BRAND_ORANGE).encode(x="observed:Q")  # ty: ignore[missing-attribute]
     chart = (band + mean + obs).properties(
         width=480,
         height=200,

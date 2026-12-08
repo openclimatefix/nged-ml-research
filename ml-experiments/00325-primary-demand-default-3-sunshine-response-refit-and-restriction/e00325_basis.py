@@ -6,7 +6,7 @@ below a clear-sky index of 0.6 and below a sun elevation of 15 degrees, so the r
 there and free above, with the ridge and second-difference penalties of experiment 323.
 """
 
-import e00323_basis as base323  # ty: ignore[unresolved-import]
+import e00323_basis as base323  # ty: ignore[import-not-found]
 import e00325_common as common
 import numpy as np
 

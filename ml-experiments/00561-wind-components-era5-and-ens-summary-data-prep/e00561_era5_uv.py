@@ -17,9 +17,9 @@ import time
 from datetime import UTC, datetime
 from typing import Final
 
-import demand_inputs as demand  # ty: ignore[unresolved-import]
+import demand_inputs as demand  # ty: ignore[import-not-found]
 import polars as pl
-import stage1_inputs as inputs  # ty: ignore[unresolved-import]
+import stage1_inputs as inputs  # ty: ignore[import-not-found]
 
 COMPONENTS: Final[tuple[str, ...]] = ("u10", "v10", "u100", "v100", "tcc")
 OUTPUT_NAMES: Final[dict[str, str]] = {

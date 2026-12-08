@@ -13,7 +13,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
-import fetch_era5_stage1_box_arco as stage1  # ty: ignore[unresolved-import]
+import fetch_era5_stage1_box_arco as stage1  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR

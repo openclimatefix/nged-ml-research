@@ -9,8 +9,8 @@ way, which gives the passes (all lags, each lag alone, no lags).
 
 from typing import Final
 
-import e00404_models as models  # ty: ignore[unresolved-import]
-import torch  # ty: ignore[unresolved-import]
+import e00404_models as models  # ty: ignore[import-not-found]
+import torch  # ty: ignore[import-not-found]
 
 LAG_DROPOUT: Final[float] = 0.3
 """Probability that each lag is masked independently, for each training row."""

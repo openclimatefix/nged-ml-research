@@ -58,14 +58,14 @@ def forest(
             legend=alt.Legend(title=None, orient="top", direction="vertical", labelLimit=500),
         ),
     )
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#333333").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#333333").encode(x="x:Q")  # ty: ignore[missing-attribute]
     chart = (
         zero
-        + base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+        + base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
             x=alt.X("low:Q", title="Quantile score minus BG2 (points of capacity; below zero is better)"),
             x2="high:Q",
         )
-        + base.mark_point(filled=True, size=40).encode(x="estimate:Q")  # ty: ignore[unresolved-attribute]
+        + base.mark_point(filled=True, size=40).encode(x="estimate:Q")  # ty: ignore[missing-attribute]
     ).properties(
         width=WIDTH,
         height=max(120, 26 * len(order) * 2),

@@ -142,7 +142,7 @@ def contrast_figure(*, contrasts: pl.DataFrame, cls: str) -> alt.Chart:
         y=alt.Y("label:N", sort=None, title=None, axis=alt.Axis(labelLimit=330))
     )
     rule = (
-        alt.Chart(  # ty: ignore[unresolved-attribute]
+        alt.Chart(  # ty: ignore[missing-attribute]
             pl.DataFrame({"x": [0.0, threshold], "kind": ["same as BG2", "safe limit"]}).to_pandas()
         )
         .mark_rule(strokeDash=[4, 3])
@@ -158,8 +158,8 @@ def contrast_figure(*, contrasts: pl.DataFrame, cls: str) -> alt.Chart:
             ),
         )
     )
-    interval = base.mark_rule(color=ocf.DATA_BLUE).encode(x="lower:Q", x2="upper:Q")  # ty: ignore[unresolved-attribute]
-    dot = base.mark_point(filled=True, color=ocf.DATA_BLUE, size=60, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    interval = base.mark_rule(color=ocf.DATA_BLUE).encode(x="lower:Q", x2="upper:Q")  # ty: ignore[missing-attribute]
+    dot = base.mark_point(filled=True, color=ocf.DATA_BLUE, size=60, aria=False).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "mean:Q",
             title=wrapped(
@@ -206,7 +206,7 @@ def lead_figure(*, absolute: pl.DataFrame) -> alt.VConcatChart:
             label=pl.col("arm").map_elements(lambda a: label_for(arm=a), return_dtype=pl.String),
         )
         panels.append(
-            alt.Chart(frame.to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(frame.to_pandas())  # ty: ignore[missing-attribute]
             .mark_line(point=True)
             .encode(
                 x=alt.X(
@@ -246,7 +246,7 @@ def midday_figure(*, absolute: pl.DataFrame, contrasts: pl.DataFrame) -> alt.VCo
             hours=pl.col("scope").str.replace(r"\|offset5", "").str.replace("_", " "),
         )
         panels.append(
-            alt.Chart(frame.to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(frame.to_pandas())  # ty: ignore[missing-attribute]
             .mark_point(filled=True, size=50, aria=False)
             .encode(
                 x=alt.X("mean:Q", title=SCORE_TITLE, scale=alt.Scale(zero=False)),
@@ -367,18 +367,18 @@ def week_figure(
                 axis=alt.Axis(values=[1, 2, 3, 4, 5, 6, 7, 8], title="Day of the week (1 to 7)"),
             )
         )
-        outer = base.mark_area(color=BAND_COLOUR, opacity=0.6, clip=True, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        outer = base.mark_area(color=BAND_COLOUR, opacity=0.6, clip=True, aria=False).encode(  # ty: ignore[missing-attribute]
             y=alt.Y("q05:Q", title="% of capacity"), y2="q95:Q"
         )
-        inner = base.mark_area(color=ocf.DATA_BLUE, opacity=0.35, clip=True, aria=False).encode(  # ty: ignore[unresolved-attribute]
+        inner = base.mark_area(color=ocf.DATA_BLUE, opacity=0.35, clip=True, aria=False).encode(  # ty: ignore[missing-attribute]
             y="q25:Q", y2="q75:Q"
         )
-        median = base.mark_line(  # ty: ignore[unresolved-attribute]
+        median = base.mark_line(  # ty: ignore[missing-attribute]
             color=ocf.DATA_BLUE, strokeWidth=1.5, clip=True, aria=False
         ).encode(y="q50:Q")
         actual = base.mark_line(
             color=ocf.BRAND_ORANGE, strokeWidth=1.5, clip=True, aria=False
-        ).encode(  # ty: ignore[unresolved-attribute]
+        ).encode(  # ty: ignore[missing-attribute]
             y="actual:Q"
         )
         panels.append(
@@ -448,7 +448,7 @@ def members_figure(
         ocf.BRAND_ORANGE,
     ]
     return (
-        alt.Chart(data.to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(data.to_pandas())  # ty: ignore[missing-attribute]
         .mark_line(clip=True, strokeWidth=1.5, aria=False)
         .encode(
             x=alt.X(
@@ -504,7 +504,7 @@ def weights_figure(*, results_dir: Path) -> alt.Chart:
         )
     )
     return (
-        alt.Chart(long.to_pandas())  # ty: ignore[unresolved-attribute]
+        alt.Chart(long.to_pandas())  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             x=alt.X("month:N", title="Month in which the runs start"),
@@ -578,7 +578,7 @@ def lag_by_series_figure(*, results_dir: Path) -> alt.Chart:
         "Primary M, commissioning months cut",
     ]
     return (
-        alt.Chart(data)  # ty: ignore[unresolved-attribute]
+        alt.Chart(data)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=70, aria=False)
         .encode(
             x=alt.X(
@@ -699,7 +699,7 @@ def write_all(*, drawers: dict[str, Callable[[], alt.TopLevelMixin]], optimise: 
     DOCS_DIR.mkdir(parents=True, exist_ok=True)
     CHARTS_DIR.mkdir(parents=True, exist_ok=True)
     for name, draw in drawers.items():
-        chart = draw().configure_view(stroke=None).properties(padding=8)
+        chart = draw().configure_view(stroke=None).properties(padding=8)  # ty: ignore[missing-attribute]
         chart.save(DOCS_DIR / f"{name}.svg")
         chart.save(CHARTS_DIR / f"{name}.png", scale_factor=2)
         if optimise:

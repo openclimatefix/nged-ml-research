@@ -80,12 +80,12 @@ def figure_1() -> alt.TopLevelMixin:
         zero = (
             alt.Chart(pl.DataFrame({"x": [0.0]}))
             .mark_rule(color="#292b2b", strokeDash=[4, 3])
-            .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x="x:Q")  # ty: ignore[missing-attribute]
         )
         threshold = (
             alt.Chart(pl.DataFrame({"x": [-0.05]}))
             .mark_rule(color=ocf.DATA_GREEN, strokeDash=[2, 3])
-            .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x="x:Q")  # ty: ignore[missing-attribute]
         )
         base = alt.Chart(part).encode(
             y=alt.Y("label:N", sort=labels, title=None, axis=alt.Axis(labelLimit=330)),
@@ -95,13 +95,13 @@ def figure_1() -> alt.TopLevelMixin:
                 alt.value(ocf.DATA_BLUE),
             ),
         )
-        points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+        points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "difference:Q",
                 title="CRPS difference (points of capacity; negative = better)",
             )
         )
-        bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[unresolved-attribute]
+        bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[missing-attribute]
         panels.append(
             alt.layer(zero, threshold, bars, points).properties(
                 width=PLOT_WIDTH, height=24 * part.height, title=f"{technology.title()} farms"
@@ -135,10 +135,10 @@ def figure_2() -> alt.TopLevelMixin:
         base = alt.Chart(part).encode(
             y=alt.Y("label:N", sort=labels, title=None, axis=alt.Axis(labelLimit=330)),
         )
-        points = base.mark_point(filled=True, size=60, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+        points = base.mark_point(filled=True, size=60, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
             x=alt.X("value:Q", title="CRPS (points of capacity)", scale=alt.Scale(zero=False))
         )
-        bars = base.mark_rule(color=ocf.DATA_BLUE).encode(x="lower_95:Q", x2="upper_95:Q")  # ty: ignore[unresolved-attribute]
+        bars = base.mark_rule(color=ocf.DATA_BLUE).encode(x="lower_95:Q", x2="upper_95:Q")  # ty: ignore[missing-attribute]
         panels.append(
             alt.layer(bars, points).properties(
                 width=PLOT_WIDTH, height=24 * part.height, title=f"{technology.title()} farms"
@@ -170,7 +170,7 @@ def figure_3() -> alt.TopLevelMixin:
         target = alt.Chart(
             pl.DataFrame({"low": [90.0 - TOLERANCE], "high": [90.0 + TOLERANCE]})
         ).mark_rect(color=ocf.DATA_GREEN, opacity=0.15)
-        target = target.encode(y=alt.Y("low:Q", scale=Y_SCALE), y2="high:Q")  # ty: ignore[unresolved-attribute]
+        target = target.encode(y=alt.Y("low:Q", scale=Y_SCALE), y2="high:Q")  # ty: ignore[missing-attribute]
         base = alt.Chart(part).encode(
             x=alt.X(
                 "band:N", sort=order, title="Lead time of the forecast", axis=alt.Axis(labelAngle=0)
@@ -183,10 +183,10 @@ def figure_3() -> alt.TopLevelMixin:
                 legend=alt.Legend(title=None, orient="top", columns=1, labelLimit=330),
             ),
         )
-        points = base.mark_point(filled=True, size=36).encode(  # ty: ignore[unresolved-attribute]
+        points = base.mark_point(filled=True, size=36).encode(  # ty: ignore[missing-attribute]
             y=alt.Y("coverage:Q", title="Cases inside the 5% to 95% band (%)", scale=Y_SCALE)
         )
-        bars = base.mark_rule().encode(y=alt.Y("lower:Q", scale=Y_SCALE), y2="upper:Q")  # ty: ignore[unresolved-attribute]
+        bars = base.mark_rule().encode(y=alt.Y("lower:Q", scale=Y_SCALE), y2="upper:Q")  # ty: ignore[missing-attribute]
         panels.append(
             alt.layer(target, bars, points).properties(
                 width=PLOT_WIDTH, height=190, title=f"{technology.title()} farms"

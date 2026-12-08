@@ -37,7 +37,7 @@ def load_farms() -> dict[str, dict]:
     out = {}
     for farm in c.FARMS:
         daily = c.daily_index(rows=rows, farm=farm)
-        first = rows.filter(pl.col("site") == farm)["time"].min().date()  # ty: ignore[unresolved-attribute]
+        first = rows.filter(pl.col("site") == farm)["time"].min().date()  # ty: ignore[missing-attribute]
         years = np.array([(d - first).days / 365.25 for d in daily["day"]])
         v = daily["value"].to_numpy()
         _, level, _ = c.fit_levels(values=v, penalty=BASE_PENALTY)

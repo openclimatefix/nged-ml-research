@@ -22,11 +22,11 @@ import sys
 from pathlib import Path
 from typing import Final
 
-import e00303_score as score303  # ty: ignore[unresolved-import]
-import e00347_s4_data as data347  # ty: ignore[unresolved-import]
-import e00429_run as run429  # ty: ignore[unresolved-import]
-import e00450_run as run450  # ty: ignore[unresolved-import]
-import e00450_step1 as step1  # ty: ignore[unresolved-import]
+import e00303_score as score303  # ty: ignore[import-not-found]
+import e00347_s4_data as data347  # ty: ignore[import-not-found]
+import e00429_run as run429  # ty: ignore[import-not-found]
+import e00450_run as run450  # ty: ignore[import-not-found]
+import e00450_step1 as step1  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

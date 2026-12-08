@@ -17,11 +17,11 @@ from typing import Final
 for _name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
     os.environ.setdefault(_name, "1")
 
-import e00310_fit as f310  # noqa: E402  # ty: ignore[unresolved-import]
-import e00430_common as common430  # noqa: E402  # ty: ignore[unresolved-import]
-import e00430_fit as fit430  # noqa: E402  # ty: ignore[unresolved-import]
-import e00493_common as common493  # noqa: E402  # ty: ignore[unresolved-import]
-import e00493_fit as fit493  # noqa: E402  # ty: ignore[unresolved-import]
+import e00310_fit as f310  # noqa: E402  # ty: ignore[import-not-found]
+import e00430_common as common430  # noqa: E402  # ty: ignore[import-not-found]
+import e00430_fit as fit430  # noqa: E402  # ty: ignore[import-not-found]
+import e00493_common as common493  # noqa: E402  # ty: ignore[import-not-found]
+import e00493_fit as fit493  # noqa: E402  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR  # noqa: E402
 
 SLUG: Final[str] = "00498-solar-e-annual-refit-schedule-only-read"

@@ -15,12 +15,12 @@ A0-inj and lagless-head quantiles and compares the result with the exact mixture
 import argparse
 from typing import Final
 
-import e00445_ceiling as ceiling  # ty: ignore[unresolved-import]
-import e00445_orule as orule  # ty: ignore[unresolved-import]
-import e00445_score as score  # ty: ignore[unresolved-import]
+import e00445_ceiling as ceiling  # ty: ignore[import-not-found]
+import e00445_orule as orule  # ty: ignore[import-not-found]
+import e00445_score as score  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 LEVELS: Final[tuple[float, ...]] = (0.01, 0.05, 0.1, 0.25, 0.4, 0.5, 0.6, 0.75, 0.9, 0.95, 0.99)
 STEPS: Final[int] = 32

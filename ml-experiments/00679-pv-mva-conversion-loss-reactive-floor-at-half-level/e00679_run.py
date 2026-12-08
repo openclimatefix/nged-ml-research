@@ -12,9 +12,9 @@ import sys
 from pathlib import Path
 from typing import Final
 
-import e00662_common as k  # ty: ignore[unresolved-import]
-import e00662_fit as fit  # ty: ignore[unresolved-import]
-import e00662_probe as probe  # ty: ignore[unresolved-import]
+import e00662_common as k  # ty: ignore[import-not-found]
+import e00662_fit as fit  # ty: ignore[import-not-found]
+import e00662_probe as probe  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 NAME: Final = "00679-pv-mva-conversion-loss-reactive-floor-at-half-level"

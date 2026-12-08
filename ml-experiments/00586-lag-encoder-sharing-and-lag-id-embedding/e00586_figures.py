@@ -7,8 +7,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import altair as alt
-import e00578_common as k578  # ty: ignore[unresolved-import]
-import e00581_summary as summary  # ty: ignore[unresolved-import]
+import e00578_common as k578  # ty: ignore[import-not-found]
+import e00581_summary as summary  # ty: ignore[import-not-found]
 import polars as pl
 from plotting import ocf_theme as theme
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
@@ -71,7 +71,7 @@ def contrasts() -> None:
                 color=alt.Color("arm:N", scale=alt.Scale(domain=list(COLOURS), range=list(COLOURS.values())), legend=None),
             )  # fmt: skip
             last = g == list(GROUPS.values())[-1] and band == BANDS[-1]
-            rule = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+            rule = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
                 x=alt.X(
                     "lo:Q",
                     title="CRPS minus S0's (points of capacity; negative is better)"
@@ -80,10 +80,10 @@ def contrasts() -> None:
                     scale=alt.Scale(domain=[-0.5, 0.35]),
                 ),
                 x2="hi:Q",
-            )  # ty: ignore[unresolved-attribute]
-            dot = base.mark_point(filled=True, size=60).encode(x="diff:Q")  # ty: ignore[unresolved-attribute]
+            )  # ty: ignore[missing-attribute]
+            dot = base.mark_point(filled=True, size=60).encode(x="diff:Q")  # ty: ignore[missing-attribute]
             zero = (
-                alt.Chart(pl.DataFrame({"z": [0.0]}))  # ty: ignore[unresolved-attribute]
+                alt.Chart(pl.DataFrame({"z": [0.0]}))  # ty: ignore[missing-attribute]
                 .mark_rule(color="#222222", strokeDash=[3, 3])
                 .encode(x="z:Q")
             )
@@ -112,10 +112,10 @@ def leak() -> None:
         y=alt.Y("arm:N", title=None, sort=list(NAMES.values())),
         color=alt.Color("arm:N", scale=alt.Scale(domain=list(COLOURS), range=list(COLOURS.values())), legend=None),
     )  # fmt: skip
-    rule = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    rule = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         x=alt.X("lo:Q", title="Leak (points of capacity; smaller is better)"), x2="hi:Q"
-    )  # ty: ignore[unresolved-attribute]
-    dot = base.mark_point(filled=True, size=70).encode(x="leak:Q")  # ty: ignore[unresolved-attribute]
+    )  # ty: ignore[missing-attribute]
+    dot = base.mark_point(filled=True, size=70).encode(x="leak:Q")  # ty: ignore[missing-attribute]
     chart = alt.layer(rule, dot).properties(
         width=WIDTH - 140, height=130,
         title=alt.TitleParams(
@@ -213,20 +213,20 @@ def examples() -> None:
                 color=col,
             )
             band = (
-                alt.Chart(fr.filter(pl.col("arm") == NAMES["S0"]))  # ty: ignore[unresolved-attribute]
+                alt.Chart(fr.filter(pl.col("arm") == NAMES["S0"]))  # ty: ignore[missing-attribute]
                 .mark_area(opacity=0.18, color=theme.DATA_BLUE)
                 .encode(
                     x="day:Q",
                     y=alt.Y("q05:Q", title="Power (% of capacity)", scale=alt.Scale(zero=False)),
                     y2="q95:Q",
                 )
-            )  # ty: ignore[unresolved-attribute]
-            med = base.mark_line(strokeWidth=1.2).encode(y="q50:Q")  # ty: ignore[unresolved-attribute]
+            )  # ty: ignore[missing-attribute]
+            med = base.mark_line(strokeWidth=1.2).encode(y="q50:Q")  # ty: ignore[missing-attribute]
             act = (
-                alt.Chart(fr.filter(pl.col("arm") == NAMES["S0"]))  # ty: ignore[unresolved-attribute]
+                alt.Chart(fr.filter(pl.col("arm") == NAMES["S0"]))  # ty: ignore[missing-attribute]
                 .mark_line(color="#222222", strokeWidth=1.0)
                 .encode(x="day:Q", y="y:Q")
-            )  # ty: ignore[unresolved-attribute]
+            )  # ty: ignore[missing-attribute]
             panels.append(
                 alt.layer(band, med, act).properties(
                     width=WIDTH, height=110, title=alt.TitleParams(title, fontSize=10)
@@ -253,11 +253,11 @@ def tails() -> None:
         ("follow_q50", "Share of shift followed", None),
         ("nra_side95", "Safe-side share", [0, 1]),
     ):
-        ch = alt.Chart(t).mark_line(point=True).encode(  # ty: ignore[unresolved-attribute]
+        ch = alt.Chart(t).mark_line(point=True).encode(  # ty: ignore[missing-attribute]
             x=alt.X("phase:N", sort=order, title="Forecast origin relative to the injected event" if metric == "nra_side95" else None, axis=alt.Axis(labelAngle=0)),
             y=alt.Y(f"{metric}:Q", title=title, scale=alt.Scale(domain=domain) if domain else alt.Scale(zero=True)),
             color=alt.Color("arm:N", scale=alt.Scale(domain=list(COLOURS), range=list(COLOURS.values())), legend=alt.Legend(orient="top", title=None)),
-        ).properties(width=WIDTH - 60, height=100).facet(row=alt.Row("group:N", title=None))  # ty: ignore[unresolved-attribute]  # fmt: skip
+        ).properties(width=WIDTH - 60, height=100).facet(row=alt.Row("group:N", title=None))  # ty: ignore[missing-attribute]  # fmt: skip
         charts.append(ch)
     chart = alt.vconcat(*charts, spacing=12).properties(
         title=alt.TitleParams(text=["Lag-following on injected 3, 7, and 15-day events"], subtitle=["Experiment 581's injected bank; lead 24 to 120 h; mean over events and 5 folds.", "Upper panels: share of the shift the median follows (smaller is better).", "Lower panels: share of true readings on the safe side of q95, or q05 for a shift that lowered load (larger is better)."], anchor="start", fontSize=13, subtitleFontSize=10)
@@ -298,13 +298,13 @@ def wide() -> None:
                 color=alt.Color("arm:N", scale=alt.Scale(domain=list(WIDE_COLOURS), range=list(WIDE_COLOURS.values())), legend=None),
             )  # fmt: skip
             last = g == list(GROUPS.values())[-1] and sl == slices[-1]
-            rule = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+            rule = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
                 x=alt.X("lo:Q", title="CRPS minus S0w's (points of capacity; negative is better)" if last else None, scale=alt.Scale(domain=[-1.5, 0.7]), axis=alt.Axis(values=[-1.5, -1.0, -0.5, 0.0, 0.5])),
                 x2="hi:Q",
-            )  # ty: ignore[unresolved-attribute]  # fmt: skip
-            dot = base.mark_point(filled=True, size=60).encode(x="diff:Q")  # ty: ignore[unresolved-attribute]
+            )  # ty: ignore[missing-attribute]  # fmt: skip
+            dot = base.mark_point(filled=True, size=60).encode(x="diff:Q")  # ty: ignore[missing-attribute]
             zero = (
-                alt.Chart(pl.DataFrame({"z": [0.0]}))  # ty: ignore[unresolved-attribute]
+                alt.Chart(pl.DataFrame({"z": [0.0]}))  # ty: ignore[missing-attribute]
                 .mark_rule(color="#222222", strokeDash=[3, 3])
                 .encode(x="z:Q")
             )
@@ -342,11 +342,11 @@ def wide_tails() -> None:
         ("follow_q50", "Share of shift followed", None),
         ("nra_side95", "Safe-side share", [0, 1]),
     ):
-        ch = alt.Chart(t).mark_line(point=True).encode(  # ty: ignore[unresolved-attribute]
+        ch = alt.Chart(t).mark_line(point=True).encode(  # ty: ignore[missing-attribute]
             x=alt.X("phase:N", sort=order, title="Forecast origin relative to the injected event" if metric == "nra_side95" else None, axis=alt.Axis(labelAngle=0)),
             y=alt.Y(f"{metric}:Q", title=title, scale=alt.Scale(domain=domain) if domain else alt.Scale(zero=True)),
             color=alt.Color("arm:N", scale=alt.Scale(domain=list(WIDE_COLOURS), range=list(WIDE_COLOURS.values())), legend=alt.Legend(orient="top", title=None)),
-        ).properties(width=WIDTH - 60, height=100).facet(row=alt.Row("group:N", title=None))  # ty: ignore[unresolved-attribute]  # fmt: skip
+        ).properties(width=WIDTH - 60, height=100).facet(row=alt.Row("group:N", title=None))  # ty: ignore[missing-attribute]  # fmt: skip
         charts.append(ch)
     chart = alt.vconcat(*charts, spacing=12).properties(
         title=alt.TitleParams(text=["Four-lag arms on experiment 581's injected load shifts"], subtitle=["Lead 24 to 120 h; mean over events and 5 folds.", "Upper panels: share of the shift the median follows (smaller is better).", "Lower panels: share of true readings on the safe side of q95, or q05 for a shift that lowered load (larger is better)."], anchor="start", fontSize=13, subtitleFontSize=10)

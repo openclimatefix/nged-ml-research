@@ -13,8 +13,8 @@ The interval level is set by the Bonferroni count of the three planned contrasts
 from pathlib import Path
 from typing import Final
 
-import e00310_common as c310  # ty: ignore[unresolved-import]
-import e00430_score as s430  # ty: ignore[unresolved-import]
+import e00310_common as c310  # ty: ignore[import-not-found]
+import e00430_score as s430  # ty: ignore[import-not-found]
 import e00493_common as common
 import numpy as np
 import polars as pl

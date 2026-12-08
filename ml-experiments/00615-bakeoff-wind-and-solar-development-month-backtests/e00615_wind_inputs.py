@@ -19,10 +19,10 @@ for _name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
     os.environ.setdefault(_name, "1")
 os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 
-import e00303_common as c303  # noqa: E402  # ty: ignore[unresolved-import]
-import e00347_common as common347  # noqa: E402  # ty: ignore[unresolved-import]
-import e00347_plant as plant  # noqa: E402  # ty: ignore[unresolved-import]
-import e00347_s4_inputs as inputs347  # noqa: E402  # ty: ignore[unresolved-import]
+import e00303_common as c303  # noqa: E402  # ty: ignore[import-not-found]
+import e00347_common as common347  # noqa: E402  # ty: ignore[import-not-found]
+import e00347_plant as plant  # noqa: E402  # ty: ignore[import-not-found]
+import e00347_s4_inputs as inputs347  # noqa: E402  # ty: ignore[import-not-found]
 import e00615_common as common  # noqa: E402
 import numpy as np  # noqa: E402
 import polars as pl  # noqa: E402

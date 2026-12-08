@@ -173,10 +173,10 @@ def row_sets(*, data: object, events: pl.DataFrame) -> dict[str, np.ndarray]:
     set.
     """
     d = data  # type: ignore[assignment]
-    origin_pos = np.searchsorted(d.cache.end_times, d.run_origins)[d.run_of_row]  # ty: ignore[unresolved-attribute]
-    eligible = np.isin(d.run_period, ["scored", "replicate"])[d.run_of_row]  # ty: ignore[unresolved-attribute]
-    ok = np.isfinite(d.actual) & eligible  # ty: ignore[unresolved-attribute]
-    target = d.position  # ty: ignore[unresolved-attribute]
+    origin_pos = np.searchsorted(d.cache.end_times, d.run_origins)[d.run_of_row]  # ty: ignore[missing-attribute]
+    eligible = np.isin(d.run_period, ["scored", "replicate"])[d.run_of_row]  # ty: ignore[missing-attribute]
+    ok = np.isfinite(d.actual) & eligible  # ty: ignore[missing-attribute]
+    target = d.position  # ty: ignore[missing-attribute]
     out: dict[str, np.ndarray] = {}
     for r in events.iter_rows(named=True):
         base = ok & (origin_pos >= r["onset"])

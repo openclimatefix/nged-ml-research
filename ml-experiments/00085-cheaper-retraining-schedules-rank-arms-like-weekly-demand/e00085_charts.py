@@ -79,11 +79,11 @@ def figure_1() -> alt.TopLevelMixin:
             legend=alt.Legend(orient="top", title=None),
         ),
     )
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#555555").encode(x="x:Q")  # ty: ignore[unresolved-attribute]
-    points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color="#555555").encode(x="x:Q")  # ty: ignore[missing-attribute]
+    points = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
         x=alt.X("estimate:Q", title="Quantile score, first arm minus second (points of capacity)")
     )
-    bars = base.mark_rule().encode(x="low:Q", x2="high:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(x="low:Q", x2="high:Q")  # ty: ignore[missing-attribute]
     return alt.layer(zero, bars, points).properties(
         width=WIDTH,
         height=260,
@@ -111,14 +111,14 @@ def figure_2() -> alt.TopLevelMixin:
             "label:N", sort=list(ARM_LABELS.values()), title=None, axis=alt.Axis(labelLimit=300)
         )
     )
-    points = base.mark_point(filled=True, size=60, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=60, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "qs:Q",
             title="Quantile score (points of capacity; smaller is better)",
             scale=alt.Scale(zero=False),
         )
     )
-    bars = base.mark_rule(color=ocf.DATA_BLUE).encode(x="qs_low:Q", x2="qs_high:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(color=ocf.DATA_BLUE).encode(x="qs_low:Q", x2="qs_high:Q")  # ty: ignore[missing-attribute]
     return alt.layer(bars, points).properties(
         width=WIDTH,
         height=170,
@@ -141,10 +141,10 @@ def figure_3() -> alt.TopLevelMixin:
             axis=alt.Axis(labelLimit=330),
         )
     )
-    bars = base.mark_bar(color=ocf.DATA_SKY).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_bar(color=ocf.DATA_SKY).encode(  # ty: ignore[missing-attribute]
         x=alt.X("minutes_high:Q", title="Compute minutes for 16 series and one year of refits")
     )
-    ticks = base.mark_tick(color=ocf.DATA_BLUE, thickness=3, size=16).encode(  # ty: ignore[unresolved-attribute]
+    ticks = base.mark_tick(color=ocf.DATA_BLUE, thickness=3, size=16).encode(  # ty: ignore[missing-attribute]
         x="minutes_low:Q"
     )
     return alt.layer(bars, ticks).properties(

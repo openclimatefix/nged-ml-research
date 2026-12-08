@@ -20,10 +20,10 @@ Likelihood of a reading `r` (points):
 
 from typing import Final
 
-import e00397_models as base  # ty: ignore[unresolved-import]
+import e00397_models as base  # ty: ignore[import-not-found]
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
 Q0_POINTS: Final[float] = 2.0
 """The reactive floor of the likelihood and of the reading forecast, in points of capacity."""

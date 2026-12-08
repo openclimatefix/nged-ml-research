@@ -162,14 +162,14 @@ def band_chart(
         axis=alt.Axis(values=list(range(0, 24 * 15, 24)), labelExpr="datum.value / 24 + 1"),
     )
     y = alt.Y("y:Q", title="Power (MW)", scale=alt.Scale(domain=[0, cap]))
-    wide = base.mark_area(opacity=0.25, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+    wide = base.mark_area(opacity=0.25, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
         x=x, y=alt.Y("q05:Q", title="Power (MW)", scale=alt.Scale(domain=[0, cap])), y2="q95:Q"
     )
-    mid = base.mark_area(opacity=0.35, color=ocf.DATA_BLUE).encode(x=x, y="q25:Q", y2="q75:Q")  # ty: ignore[unresolved-attribute]
-    med = base.mark_line(color=ocf.DATA_BLUE, strokeWidth=1.6).encode(  # ty: ignore[unresolved-attribute]
+    mid = base.mark_area(opacity=0.35, color=ocf.DATA_BLUE).encode(x=x, y="q25:Q", y2="q75:Q")  # ty: ignore[missing-attribute]
+    med = base.mark_line(color=ocf.DATA_BLUE, strokeWidth=1.6).encode(  # ty: ignore[missing-attribute]
         x=x, y="q50:Q", detail="seg:N"
     )
-    act = base.mark_line(color=ocf.BRAND_ORANGE, strokeWidth=1.4).encode(  # ty: ignore[unresolved-attribute]
+    act = base.mark_line(color=ocf.BRAND_ORANGE, strokeWidth=1.4).encode(  # ty: ignore[missing-attribute]
         x=x, y="actual:Q", detail="seg:N"
     )
     del y
@@ -303,7 +303,7 @@ def coverage_chart(*, table: pl.DataFrame, tech: str, arm: str) -> None:
     for level, tau in TAILS.items():
         d = long.filter(pl.col("level") == level)
         line = (
-            alt.Chart(d)  # ty: ignore[unresolved-attribute]
+            alt.Chart(d)  # ty: ignore[missing-attribute]
             .mark_line(point=True)
             .encode(
                 x=alt.X(
@@ -326,7 +326,7 @@ def coverage_chart(*, table: pl.DataFrame, tech: str, arm: str) -> None:
         )
         nominal = (1 - tau) * 100 if level in UPPER else tau * 100
         rule = (
-            alt.Chart(pl.DataFrame({"y": [nominal]})).mark_rule(strokeDash=[4, 3]).encode(y="y:Q")  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"y": [nominal]})).mark_rule(strokeDash=[4, 3]).encode(y="y:Q")  # ty: ignore[missing-attribute]
         )
         charts.append((line + rule).properties(width=WIDTH - 90, height=110))
     save(
@@ -356,7 +356,7 @@ def lead_chart(*, rows: pl.DataFrame, tech: str) -> None:
     )
     d.write_csv(OUT / f"error_by_lead_{tech}.csv")
     chart = (
-        alt.Chart(d)  # ty: ignore[unresolved-attribute]
+        alt.Chart(d)  # ty: ignore[missing-attribute]
         .mark_line(point=True)
         .encode(
             x=alt.X(

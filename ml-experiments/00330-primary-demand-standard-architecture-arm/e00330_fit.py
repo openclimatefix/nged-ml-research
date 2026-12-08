@@ -24,11 +24,11 @@ from typing import Final
 
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
-import e00311_common as common  # isort: skip  # ty: ignore[unresolved-import]
-import e00311_fit as base  # isort: skip  # ty: ignore[unresolved-import]
+import e00311_common as common  # isort: skip  # ty: ignore[import-not-found]
+import e00311_fit as base  # isort: skip  # ty: ignore[import-not-found]
 import e00330_common as own  # isort: skip
 
 ADAPTER_HIDDEN: Final[int] = 16

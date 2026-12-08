@@ -16,12 +16,12 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any, Final
 
-import e00583_common as c  # ty: ignore[unresolved-import]
-import e00620_extend as ext  # ty: ignore[unresolved-import]
-import e00637_detector as d  # ty: ignore[unresolved-import]
+import e00583_common as c  # ty: ignore[import-not-found]
+import e00620_extend as ext  # ty: ignore[import-not-found]
+import e00637_detector as d  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
-from e00101_common import LABELLED_PATH  # ty: ignore[unresolved-import]
+from e00101_common import LABELLED_PATH  # ty: ignore[import-not-found]
 
 KS: Final = (2.5, 3.0, 3.5, 4.0, 5.0, 6.0, 8.0, 10.0)
 NS: Final = (2, 3, 5, 7)

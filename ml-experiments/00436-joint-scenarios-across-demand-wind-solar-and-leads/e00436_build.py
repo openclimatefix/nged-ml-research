@@ -32,12 +32,12 @@ from typing import Final
 for _name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
     os.environ.setdefault(_name, "1")
 
-import e00087_common as common  # noqa: E402  # ty: ignore[unresolved-import]
-import e00310_features as feats310  # noqa: E402  # ty: ignore[unresolved-import]
-import e00347_s4_data as data347  # noqa: E402  # ty: ignore[unresolved-import]
-import e00377_adapter as adapter  # noqa: E402  # ty: ignore[unresolved-import]
-import e00429_data as data429  # noqa: E402  # ty: ignore[unresolved-import]
-import e00434_score as s434  # noqa: E402  # ty: ignore[unresolved-import]
+import e00087_common as common  # noqa: E402  # ty: ignore[import-not-found]
+import e00310_features as feats310  # noqa: E402  # ty: ignore[import-not-found]
+import e00347_s4_data as data347  # noqa: E402  # ty: ignore[import-not-found]
+import e00377_adapter as adapter  # noqa: E402  # ty: ignore[import-not-found]
+import e00429_data as data429  # noqa: E402  # ty: ignore[import-not-found]
+import e00434_score as s434  # noqa: E402  # ty: ignore[import-not-found]
 import numpy as np  # noqa: E402
 import polars as pl  # noqa: E402
 from studies.sources import ML_EXPERIMENTS_DATA_DIR  # noqa: E402

@@ -6,7 +6,7 @@ CPU only. Prints the label counts, the quartiles, the median depth of events las
 `work/step0_gap_sd.csv`.
 """
 
-import e00578_common as k  # ty: ignore[unresolved-import]
+import e00578_common as k  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

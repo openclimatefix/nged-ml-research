@@ -12,9 +12,9 @@ uv run --no-sync python ml-experiments/00475-*/e00475_score.py
 
 from pathlib import Path
 
-import e00415_prep as prep415  # ty: ignore[unresolved-import]
-import e00415_score as s415  # ty: ignore[unresolved-import]
-import e00475_prep as prep  # ty: ignore[unresolved-import]
+import e00415_prep as prep415  # ty: ignore[import-not-found]
+import e00415_score as s415  # ty: ignore[import-not-found]
+import e00475_prep as prep  # ty: ignore[import-not-found]
 
 ARM_DIRS: dict[str, Path] = {
     "N1": prep415.WORK_DIR / "seed_preds",

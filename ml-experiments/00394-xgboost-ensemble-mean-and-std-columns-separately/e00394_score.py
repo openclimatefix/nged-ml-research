@@ -10,9 +10,9 @@ Reuses experiment 389's scorer with this experiment's arms folder and contrasts.
 import sys
 from typing import Final
 
-import e00379_adapter as adapter  # ty: ignore[unresolved-import]
-import e00379_score as base  # ty: ignore[unresolved-import]
-import e00389_score as sc  # ty: ignore[unresolved-import]
+import e00379_adapter as adapter  # ty: ignore[import-not-found]
+import e00379_score as base  # ty: ignore[import-not-found]
+import e00389_score as sc  # ty: ignore[import-not-found]
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 

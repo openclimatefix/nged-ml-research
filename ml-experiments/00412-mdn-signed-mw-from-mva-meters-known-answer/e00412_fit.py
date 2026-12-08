@@ -29,13 +29,13 @@ from datetime import datetime
 from pathlib import Path
 from typing import Final
 
-import e00397_prep as base  # ty: ignore[unresolved-import]
-import e00405_pv as pv  # ty: ignore[unresolved-import]
+import e00397_prep as base  # ty: ignore[import-not-found]
+import e00405_pv as pv  # ty: ignore[import-not-found]
 import e00412_inputs as inputs
 import e00412_models as models
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 BATCH: Final[int] = 16_384
 MAX_EPOCHS: Final[int] = 40
@@ -232,7 +232,7 @@ def train(  # noqa: PLR0915
         epochs,
         best,
         {"start": share_start, "epoch1": share_epoch1, "end": prior_share()},
-    )  # ty: ignore[invalid-return-type]
+    )  # ty: ignore[invalid-explicit-return]
 
 
 def forecast_pair(

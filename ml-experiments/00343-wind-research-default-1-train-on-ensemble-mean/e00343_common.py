@@ -8,7 +8,7 @@ colon separated. Everything read from other experiments' folders is read only.
 from pathlib import Path
 from typing import Final
 
-import e00340_common as c340  # isort: skip  # ty: ignore[unresolved-import]
+import e00340_common as c340  # isort: skip  # ty: ignore[import-not-found]
 import numpy as np
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 

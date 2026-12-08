@@ -82,13 +82,13 @@ def _panel(
         y=alt.Y("arm:N", sort=list(data["arm"]), title=None, axis=alt.Axis(labelLimit=320)),
         color=alt.condition("datum.placebo", alt.value(GREY), alt.value(ocf.DATA_BLUE)),
     )
-    points = base.mark_point(filled=True, size=55).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=55).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "estimate:Q", title="Score minus the default's (points of capacity; lower is better)"
         )
     )
-    bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[unresolved-attribute]
-    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=GREY).encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule().encode(x="lower:Q", x2="upper:Q")  # ty: ignore[missing-attribute]
+    zero = alt.Chart(pl.DataFrame({"x": [0.0]})).mark_rule(color=GREY).encode(x="x:Q")  # ty: ignore[missing-attribute]
     return alt.layer(zero, bars, points).properties(
         width=WIDTH, height=26 * data.height, title=title
     )
@@ -133,7 +133,7 @@ def figure_1(*, score: dict) -> alt.TopLevelMixin:
                 ),
             )
         )
-    return alt.vconcat(*panels).resolve_scale(x="shared")  # ty: ignore[invalid-argument-type]
+    return alt.vconcat(*panels).resolve_scale(x="shared")  # ty: ignore[invalid-argument-type, invalid-explicit-return]
 
 
 def figure_2(*, score: dict) -> alt.TopLevelMixin:
@@ -178,7 +178,7 @@ def figure_3(*, score: dict) -> alt.TopLevelMixin:
     share = (
         alt.Chart(data)
         .mark_bar(color=ocf.DATA_BLUE)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("class:N", sort=order, title=None, axis=alt.Axis(labelLimit=260)),
             x=alt.X("share:Q", title="Share of scored half-hours (%)"),
         )
@@ -197,7 +197,7 @@ def figure_3(*, score: dict) -> alt.TopLevelMixin:
     score_chart = (
         alt.Chart(long)
         .mark_bar()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("class:N", sort=order, title=None, axis=alt.Axis(labelLimit=260)),
             yOffset="arm:N",
             x=alt.X("score:Q", title="Quantile score (points of capacity; lower is better)"),
@@ -219,7 +219,7 @@ def figure_3(*, score: dict) -> alt.TopLevelMixin:
             ),
         )
     )
-    return alt.vconcat(share, score_chart).resolve_scale(y="independent")
+    return alt.vconcat(share, score_chart).resolve_scale(y="independent")  # ty: ignore[invalid-explicit-return]
 
 
 def main() -> None:

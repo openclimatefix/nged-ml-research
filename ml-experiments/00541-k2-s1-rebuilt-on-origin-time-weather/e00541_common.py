@@ -8,10 +8,10 @@ freshest run of experiment 404).
 from datetime import timedelta
 from typing import Final
 
-import e00397_prep as prep  # ty: ignore[unresolved-import]
-import e00404_data as d404  # ty: ignore[unresolved-import]
-import e00422_prep as prep422  # ty: ignore[unresolved-import]
-import e00428_data as data  # ty: ignore[unresolved-import]
+import e00397_prep as prep  # ty: ignore[import-not-found]
+import e00404_data as d404  # ty: ignore[import-not-found]
+import e00422_prep as prep422  # ty: ignore[import-not-found]
+import e00428_data as data  # ty: ignore[import-not-found]
 import numpy as np
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 

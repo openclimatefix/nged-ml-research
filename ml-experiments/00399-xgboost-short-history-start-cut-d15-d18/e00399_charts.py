@@ -50,12 +50,12 @@ def change_chart() -> None:
     zero = (
         alt.Chart(pl.DataFrame({"x": [0.0]}))
         .mark_rule(color="#808080", strokeDash=[4, 3])
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     dots = (
         alt.Chart(frame)
         .mark_point(filled=True, size=70)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("change:Q", title="CRPS change against N0 (%; negative is better)"),
             y=alt.Y("arm:N", sort=list(ARM_NAMES.values()), title=None),
             color=alt.Color(
@@ -95,7 +95,7 @@ def monthly_chart() -> None:
     zero = (
         alt.Chart(pl.DataFrame({"x": [0.0]}))
         .mark_rule(color="#808080", strokeDash=[4, 3])
-        .encode(y="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(y="x:Q")  # ty: ignore[missing-attribute]
     )
     colours = {
         ARM_NAMES["N3"]: ocf.DATA_SKY,
@@ -108,7 +108,7 @@ def monthly_chart() -> None:
         lines = (
             alt.Chart(part)
             .mark_line(point=alt.OverlayMarkDef(filled=True, size=50))
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X(
                     "month:T",
                     title="Valid-time month" if label == "D18" else None,
@@ -123,7 +123,7 @@ def monthly_chart() -> None:
             )
         )
         panels.append(alt.layer(zero, lines).properties(width=WIDTH - 90, height=120))
-    alt.vconcat(*panels).resolve_scale(color="shared").properties(
+    alt.vconcat(*panels).resolve_scale(color="shared").properties(  # ty: ignore[missing-attribute]
         title=titled(
             title="At D18 the gain from cutting comes mainly from January 2026; at D15 it is largest in March",
             subtitle="CRPS at days 1 to 10 of three cuts minus the same recipe trained on every row "
@@ -161,12 +161,12 @@ def bias_chart() -> None:
     zero = (
         alt.Chart(pl.DataFrame({"x": [0.0]}))
         .mark_rule(color="#808080", strokeDash=[4, 3])
-        .encode(x="x:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="x:Q")  # ty: ignore[missing-attribute]
     )
     bars = (
         alt.Chart(frame)
         .mark_bar()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("bias:Q", title="Signed bias of the median forecast (points of capacity)"),
             y=alt.Y("arm:N", sort=list(names.values()), title=None),
             color=alt.Color(

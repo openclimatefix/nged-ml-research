@@ -25,11 +25,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
-import e00252_common as common  # ty: ignore[unresolved-import]
-import e00252_design as design  # ty: ignore[unresolved-import]
-import e00252_ens as ens  # ty: ignore[unresolved-import]
-import e00252_run as run252  # ty: ignore[unresolved-import]
-import e00252_tall as tall  # ty: ignore[unresolved-import]
+import e00252_common as common  # ty: ignore[import-not-found]
+import e00252_design as design  # ty: ignore[import-not-found]
+import e00252_ens as ens  # ty: ignore[import-not-found]
+import e00252_run as run252  # ty: ignore[import-not-found]
+import e00252_tall as tall  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.dp_ens import choose_fit

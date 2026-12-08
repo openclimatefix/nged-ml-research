@@ -17,8 +17,8 @@ import json
 import os
 from datetime import timedelta
 
-import e00202_arms as a202  # ty: ignore[unresolved-import]
-import e00377_common as c377  # ty: ignore[unresolved-import]
+import e00202_arms as a202  # ty: ignore[import-not-found]
+import e00377_common as c377  # ty: ignore[import-not-found]
 import e00378_arms as arms
 import e00378_common as common
 import numpy as np

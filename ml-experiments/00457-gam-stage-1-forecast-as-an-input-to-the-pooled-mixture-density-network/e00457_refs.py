@@ -8,12 +8,12 @@ caller asks for another), so experiment 448's row builder can score them on the 
 
 from typing import Final
 
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00397_score as s397  # ty: ignore[unresolved-import]
-import e00425_fit as fit425  # ty: ignore[unresolved-import]
-import e00425_score as s425  # ty: ignore[unresolved-import]
-import e00448_refs as base  # ty: ignore[unresolved-import]
-import e00452_refs as refs452  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00397_score as s397  # ty: ignore[import-not-found]
+import e00425_fit as fit425  # ty: ignore[import-not-found]
+import e00425_score as s425  # ty: ignore[import-not-found]
+import e00448_refs as base  # ty: ignore[import-not-found]
+import e00452_refs as refs452  # ty: ignore[import-not-found]
 import polars as pl
 
 MONTHS: Final[tuple[str, ...]] = ("2025-10", "2025-12", "2026-01", "2026-03", "2026-06")
@@ -30,7 +30,7 @@ def arm_frame(
     """
     saved = fit425.OUT_DIR
     if root == "457":
-        import e00457_fit as fit457  # ty: ignore[unresolved-import]
+        import e00457_fit as fit457  # ty: ignore[import-not-found]
 
         s425.fit.OUT_DIR = fit457.OUT_DIR
     try:

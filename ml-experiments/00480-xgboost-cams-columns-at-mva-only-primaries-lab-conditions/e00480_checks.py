@@ -14,8 +14,8 @@ ml-experiments/00087-bg2-best-guess-assembled-with-drop-one-ablations \
 ```
 """
 
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00480_score as score  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00480_score as score  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.eval_protocol import metrics

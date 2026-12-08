@@ -386,7 +386,7 @@ def figures(*, fa_rows: list[dict], boots: dict, eras: dict) -> None:
                 )
     frame = pl.DataFrame(rows)
     pts = (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=60)
         .encode(
             x=alt.X(
@@ -401,7 +401,7 @@ def figures(*, fa_rows: list[dict], boots: dict, eras: dict) -> None:
         )
     )
     bars = (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_rule(strokeWidth=2)
         .encode(
             x="lo:Q",
@@ -438,7 +438,7 @@ def figures(*, fa_rows: list[dict], boots: dict, eras: dict) -> None:
         ]
     )
     bars = (
-        alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+        alt.Chart(frame)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             x=alt.X("host:N", title=None, axis=alt.Axis(labelAngle=0)),
@@ -456,7 +456,7 @@ def figures(*, fa_rows: list[dict], boots: dict, eras: dict) -> None:
         )
     )
     rule3 = (
-        alt.Chart(pl.DataFrame({"y": [3.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [3.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(strokeDash=[4, 3], color=ocf.BLACK_2)
         .encode(y="y:Q")
     )
@@ -478,7 +478,7 @@ def figures(*, fa_rows: list[dict], boots: dict, eras: dict) -> None:
         for arm in ("M2", "M1"):
             rows.append({"era": f"Era {number}", "arm": arm, "share": float(e[arm]["flag"].mean())})
     fig9 = (
-        alt.Chart(pl.DataFrame(rows))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame(rows))  # ty: ignore[missing-attribute]
         .mark_bar(aria=False)
         .encode(
             x=alt.X("era:N", title=None, axis=alt.Axis(labelAngle=0)),

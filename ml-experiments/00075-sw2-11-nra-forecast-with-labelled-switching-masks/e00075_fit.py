@@ -249,7 +249,7 @@ def _context() -> tuple[
         _CACHE["arrays"] = common.load_series_arrays(series=series)
         _CACHE["labels"] = labelling.load_labels(series=series)
         _CACHE["rows"] = {}
-    return _CACHE["series"], _CACHE["arrays"], _CACHE["labels"]  # ty: ignore[invalid-return-type]
+    return _CACHE["series"], _CACHE["arrays"], _CACHE["labels"]  # ty: ignore[invalid-explicit-return]
 
 
 def _training_rows_cached(

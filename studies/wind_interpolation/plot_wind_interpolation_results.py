@@ -98,7 +98,7 @@ def _styled(*, chart: alt.TopLevelMixin, name: str) -> alt.TopLevelMixin:
             title=alt.TitleParams(text=title, subtitle=subtitle, anchor="start", fontSize=17)
         )
         .configure_axis(labelFontSize=12, titleFontSize=12)
-        .configure_legend(labelFontSize=12, titleFontSize=12, orient="top")
+        .configure_legend(labelFontSize=12, titleFontSize=12, orient="top")  # ty: ignore[missing-attribute]
         .configure_view(stroke=None)
     )
 
@@ -125,11 +125,11 @@ def _power(*, output: Path) -> alt.LayerChart:
             "method:N", title="Smooth method", scale=alt.Scale(domain=NAMES[1:], range=COLOURS[1:])
         ),
     )
-    bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         x=alt.X("lower_95:Q", title="MAE minus linear (percentage points; lower is better)"),
         x2="upper_95:Q",
     )
-    points = base.mark_point(filled=True, size=70).encode(  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=70).encode(  # ty: ignore[missing-attribute]
         x="difference:Q",
         shape=alt.Shape(
             "setting:N", title="Tree setting", scale=alt.Scale(range=["circle", "diamond"])
@@ -138,7 +138,7 @@ def _power(*, output: Path) -> alt.LayerChart:
     zero = (
         alt.Chart(pl.DataFrame({"zero": [0]}))
         .mark_rule(color="#292B2B", strokeDash=[3, 3])
-        .encode(x="zero:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="zero:Q")  # ty: ignore[missing-attribute]
     )
     return (zero + bars + points).properties(width=500, height=230)
 
@@ -171,7 +171,7 @@ def _curves() -> alt.VConcatChart:
         line = (
             alt.Chart(frame.filter(pl.col("component") == component))
             .mark_line(strokeWidth=2.5)
-            .encode(  # ty: ignore[unresolved-attribute]
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X(
                     "lead:Q", title="Forecast lead (hours)", axis=alt.Axis(values=[0, 6, 12, 18])
                 ),
@@ -189,7 +189,7 @@ def _curves() -> alt.VConcatChart:
         dots = (
             alt.Chart(anchors.filter(pl.col("component") == component))
             .mark_point(color="#292B2B", filled=True, size=35)
-            .encode(x="lead:Q", y="value:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x="lead:Q", y="value:Q")  # ty: ignore[missing-attribute]
         )
         panels.append((line + dots).properties(width=570, height=130, title=component))
     return alt.vconcat(*panels, spacing=18)
@@ -213,15 +213,15 @@ def _stations(*, output: Path) -> alt.LayerChart:
             "method:N", title="Smooth method", scale=alt.Scale(domain=NAMES[1:], range=COLOURS[1:])
         ),
     )
-    bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         x=alt.X("lower_95:Q", title="Speed MAE minus linear (m/s; lower is better)"),
         x2="upper_95:Q",
     )
-    points = base.mark_point(filled=True, size=70).encode(x="difference:Q")  # ty: ignore[unresolved-attribute]
+    points = base.mark_point(filled=True, size=70).encode(x="difference:Q")  # ty: ignore[missing-attribute]
     zero = (
         alt.Chart(pl.DataFrame({"zero": [0]}))
         .mark_rule(color="#292B2B", strokeDash=[3, 3])
-        .encode(x="zero:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="zero:Q")  # ty: ignore[missing-attribute]
     )
     return (zero + bars + points).properties(width=500, height=180)
 

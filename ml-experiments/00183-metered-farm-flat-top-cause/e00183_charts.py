@@ -27,7 +27,7 @@ def main() -> None:  # noqa: D103
         )
     )
     chart = (
-        alt.Chart(levels)  # ty: ignore[unresolved-attribute]
+        alt.Chart(levels)  # ty: ignore[missing-attribute]
         .mark_line(point=True, clip=True)
         .encode(
             x=alt.X(

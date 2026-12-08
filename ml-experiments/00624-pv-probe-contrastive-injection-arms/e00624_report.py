@@ -10,7 +10,7 @@ import math
 from pathlib import Path
 
 import altair as alt
-import e00623_report as r623  # ty: ignore[unresolved-import]
+import e00623_report as r623  # ty: ignore[import-not-found]
 import e00624_common as k
 import numpy as np
 import polars as pl
@@ -284,12 +284,12 @@ def figures(rec: pl.DataFrame, twin: pl.DataFrame) -> None:
         band = (
             alt.Chart(pl.DataFrame({"a": [BAND[0]], "b": [BAND[1]]}))
             .mark_rect(opacity=0.12, color="grey")
-            .encode(x="a:Q", x2="b:Q")  # ty: ignore[unresolved-attribute]
+            .encode(x="a:Q", x2="b:Q")  # ty: ignore[missing-attribute]
         )
-        rule = base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+        rule = base.mark_rule().encode(  # ty: ignore[missing-attribute]
             x=alt.X("lo:Q", scale=alt.Scale(domain=[-0.4, 1.6]), title=None), x2="hi:Q"
         )
-        dot = base.mark_point(filled=True, size=50).encode(x="med:Q")  # ty: ignore[unresolved-attribute]
+        dot = base.mark_point(filled=True, size=50).encode(x="med:Q")  # ty: ignore[missing-attribute]
         panels.append(
             alt.layer(band, rule, dot).properties(
                 width=560, height=130, title=alt.TitleParams(label, anchor="start", fontSize=12)
@@ -335,12 +335,12 @@ def figures(rec: pl.DataFrame, twin: pl.DataFrame) -> None:
             yOffset=alt.YOffset("family_label:N"),
             color=alt.Color("family_label:N", legend=alt.Legend(orient="top", title=None)),
         )
-        ref = alt.Chart().mark_rule(color="grey", strokeDash=[4, 3]).encode(x=alt.datum(1.0))  # ty: ignore[unresolved-attribute]
+        ref = alt.Chart().mark_rule(color="grey", strokeDash=[4, 3]).encode(x=alt.datum(1.0))  # ty: ignore[missing-attribute]
         layer = alt.layer(
-            base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+            base.mark_rule().encode(  # ty: ignore[missing-attribute]
                 x=alt.X("lo:Q", title="Probed response to the synthetic +1 MW (MW)"), x2="hi:Q"
             ),
-            base.mark_point(filled=True, size=50).encode(x="med:Q"),  # ty: ignore[unresolved-attribute]
+            base.mark_point(filled=True, size=50).encode(x="med:Q"),  # ty: ignore[missing-attribute]
             ref,
             data=t,
         )
@@ -366,7 +366,7 @@ def figures(rec: pl.DataFrame, twin: pl.DataFrame) -> None:
     box = (
         alt.Chart()
         .mark_boxplot(extent="min-max", size=12)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "fake:Q",
                 title=f"Spurious capacity as a share of a 2 MW farm (dashed line is the {CLOUD} bar)",
@@ -381,7 +381,7 @@ def figures(rec: pl.DataFrame, twin: pl.DataFrame) -> None:
     )
     alt.layer(
         box,
-        alt.Chart().mark_rule(color="grey", strokeDash=[4, 3]).encode(x=alt.datum(CLOUD)),  # ty: ignore[unresolved-attribute]
+        alt.Chart().mark_rule(color="grey", strokeDash=[4, 3]).encode(x=alt.datum(CLOUD)),  # ty: ignore[missing-attribute]
         data=cl,
     ).facet(column=alt.Column("regression:N", title=None)).properties(
         title=alt.TitleParams(
@@ -400,20 +400,20 @@ def worlds_figure(sel: pl.DataFrame, neighbours: dict) -> None:
         .str.extract(r"dc([\d.]+)")
         .map_elements(lambda r: f"DC-to-AC ratio {r}", return_dtype=pl.String)
     )
-    rule = alt.Chart().mark_rule(color="grey", strokeDash=[4, 3]).encode(x=alt.datum(1.0))  # ty: ignore[unresolved-attribute]
+    rule = alt.Chart().mark_rule(color="grey", strokeDash=[4, 3]).encode(x=alt.datum(1.0))  # ty: ignore[missing-attribute]
     base = alt.Chart().encode(
         y=alt.Y("site:N", sort=order, title=None),
         yOffset=alt.YOffset("world:N"),
         color=alt.Color("world:N", legend=alt.Legend(orient="top", title=None)),
     )
     alt.layer(
-        base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+        base.mark_rule().encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "lo:Q", title="Recovery of the injected 4 MW", scale=alt.Scale(domain=[0.2, 1.3])
             ),
             x2="hi:Q",
         ),
-        base.mark_point(filled=True, size=50).encode(x="med:Q"),  # ty: ignore[unresolved-attribute]
+        base.mark_point(filled=True, size=50).encode(x="med:Q"),  # ty: ignore[missing-attribute]
         rule,
         data=clip,
     ).properties(
@@ -446,7 +446,7 @@ def worlds_figure(sel: pl.DataFrame, neighbours: dict) -> None:
     pts = (
         alt.Chart(pl_rows)
         .mark_point(filled=True, size=70)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "distance_km:Q",
                 title="Distance from the Primary to the Primary whose sky drives the injection (km)",
@@ -463,7 +463,7 @@ def worlds_figure(sel: pl.DataFrame, neighbours: dict) -> None:
     lab = (
         alt.Chart(pl_rows)
         .mark_text(dx=10, fontSize=10)
-        .encode(x="distance_km:Q", y="recovery:Q", text="site:N")  # ty: ignore[unresolved-attribute]
+        .encode(x="distance_km:Q", y="recovery:Q", text="site:N")  # ty: ignore[missing-attribute]
     )
     alt.layer(pts, lab).properties(
         width=520,

@@ -61,21 +61,21 @@ def series_figure(
     """Return two stacked panels: normal running and prevailing, day-ahead stitched."""
     panels = []
     for name, frame in stitched.items():
-        base = alt.Chart(frame.to_pandas()).encode(x=alt.X("time:T", title="Date (UTC)"))  # ty: ignore[unresolved-attribute]
-        band = base.mark_area(opacity=0.25, color=COLOURS[name]).encode(  # ty: ignore[unresolved-attribute]
+        base = alt.Chart(frame.to_pandas()).encode(x=alt.X("time:T", title="Date (UTC)"))  # ty: ignore[missing-attribute]
+        band = base.mark_area(opacity=0.25, color=COLOURS[name]).encode(  # ty: ignore[missing-attribute]
             y=alt.Y("q05:Q", title=f"{label} power (MW)", scale=alt.Scale(zero=False)), y2="q95:Q"
         )
-        med = base.mark_line(color=COLOURS[name], strokeWidth=1.5).encode(y="q50:Q")  # ty: ignore[unresolved-attribute]
-        heur = base.mark_line(  # ty: ignore[unresolved-attribute]
+        med = base.mark_line(color=COLOURS[name], strokeWidth=1.5).encode(y="q50:Q")  # ty: ignore[missing-attribute]
+        heur = base.mark_line(  # ty: ignore[missing-attribute]
             color=COLOURS["Manual heuristic"], strokeDash=[4, 3], strokeWidth=1.2
         ).encode(y="heur:Q")
         obs = (
-            alt.Chart(observed.to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(observed.to_pandas())  # ty: ignore[missing-attribute]
             .mark_line(color=COLOURS["Observed"], strokeWidth=1)
             .encode(x="time:T", y="power:Q")
         )
         rules = (
-            alt.Chart(  # ty: ignore[unresolved-attribute]
+            alt.Chart(  # ty: ignore[missing-attribute]
                 pl.DataFrame(
                     {"time": pl.Series(np.array([to_time(start), to_time(end)]))}
                 ).to_pandas()
@@ -117,14 +117,14 @@ def fan_figure(
     lo, hi = origin - 3 * DAY, origin + 14 * DAY + 1
     obs_frame = observed.filter((pl.col("idx") >= lo) & (pl.col("idx") < hi))
     for name, frame in fans.items():
-        base = alt.Chart(frame.to_pandas()).encode(x=alt.X("time:T", title="Date (UTC)"))  # ty: ignore[unresolved-attribute]
-        outer = base.mark_area(opacity=0.2, color=COLOURS[name]).encode(  # ty: ignore[unresolved-attribute]
+        base = alt.Chart(frame.to_pandas()).encode(x=alt.X("time:T", title="Date (UTC)"))  # ty: ignore[missing-attribute]
+        outer = base.mark_area(opacity=0.2, color=COLOURS[name]).encode(  # ty: ignore[missing-attribute]
             y=alt.Y("q05:Q", title=f"{label} power (MW)", scale=alt.Scale(zero=False)), y2="q95:Q"
         )
-        inner = base.mark_area(opacity=0.3, color=COLOURS[name]).encode(y="q25:Q", y2="q75:Q")  # ty: ignore[unresolved-attribute]
-        med = base.mark_line(color=COLOURS[name], strokeWidth=1.5).encode(y="q50:Q")  # ty: ignore[unresolved-attribute]
+        inner = base.mark_area(opacity=0.3, color=COLOURS[name]).encode(y="q25:Q", y2="q75:Q")  # ty: ignore[missing-attribute]
+        med = base.mark_line(color=COLOURS[name], strokeWidth=1.5).encode(y="q50:Q")  # ty: ignore[missing-attribute]
         obs = (
-            alt.Chart(obs_frame.to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(obs_frame.to_pandas())  # ty: ignore[missing-attribute]
             .mark_line(color=COLOURS["Observed"], strokeWidth=1)
             .encode(x="time:T", y="power:Q")
         )
@@ -135,7 +135,7 @@ def fan_figure(
         ]
         rules = alt.layer(
             *[
-                alt.Chart(pl.DataFrame({"time": pl.Series(np.array([t]))}).to_pandas())  # ty: ignore[unresolved-attribute]
+                alt.Chart(pl.DataFrame({"time": pl.Series(np.array([t]))}).to_pandas())  # ty: ignore[missing-attribute]
                 .mark_rule(color=c, strokeDash=d)
                 .encode(x="time:T")
                 for t, c, d in marks

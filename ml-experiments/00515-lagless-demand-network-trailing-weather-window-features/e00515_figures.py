@@ -47,22 +47,22 @@ def _forest(*, table: pl.DataFrame, title: list[str], file: str) -> None:
         ).to_pandas()  # fmt: skip
         base = alt.Chart(part).encode(
             y=alt.Y("arm:N", sort=list(ARMS), title=None), yOffset="slice:N"
-        )  # ty: ignore[unresolved-attribute]
-        bar = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
+        bar = base.mark_rule(strokeWidth=3).encode(  # ty: ignore[missing-attribute]
             x=alt.X("lo:Q", title="CRPS minus W0 (points of capacity; lower is better)"), x2="hi:Q",
             color=alt.Color("arm:N", scale=alt.Scale(domain=list(ARMS), range=[COLOURS[a] for a in ARMS]), legend=None),
             opacity=alt.Opacity("slice:N", scale=alt.Scale(domain=list(SLICES.values()), range=[1.0, 0.4]), legend=alt.Legend(title=None)),
         )  # fmt: skip
-        dot = base.mark_point(filled=True, size=60).encode(  # ty: ignore[unresolved-attribute]
+        dot = base.mark_point(filled=True, size=60).encode(  # ty: ignore[missing-attribute]
             x="contrast:Q",
             color=alt.Color("arm:N", scale=alt.Scale(domain=list(ARMS), range=[COLOURS[a] for a in ARMS]), legend=None),
             opacity=alt.Opacity("slice:N", scale=alt.Scale(domain=list(SLICES.values()), range=[1.0, 0.4]), legend=None),
         )  # fmt: skip
         zero = (
-            alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"x": [0.0]}).to_pandas())  # ty: ignore[missing-attribute]
             .mark_rule(color="black")
             .encode(x="x:Q")
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         panels.append(
             alt.layer(zero, bar, dot).properties(
                 width=WIDTH, height=190, title=alt.TitleParams(label, anchor="start")
@@ -86,16 +86,16 @@ def _per_fold(*, frame: pl.DataFrame) -> None:
     panels = []
     for label in GROUPS.values():
         part = table.filter(pl.col("group") == label).to_pandas()
-        base = alt.Chart(part).encode(  # ty: ignore[unresolved-attribute]
+        base = alt.Chart(part).encode(  # ty: ignore[missing-attribute]
             x=alt.X("fold:N", title=None, axis=alt.Axis(labelAngle=-45)),
             y=alt.Y("contrast:Q", title="CRPS minus W0, cold nights (points)"),
             color=alt.Color("arm:N", scale=alt.Scale(domain=list(ARMS), range=[COLOURS[a] for a in ARMS])),
         )  # fmt: skip
         zero = (
-            alt.Chart(pl.DataFrame({"y": [0.0]}).to_pandas())  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"y": [0.0]}).to_pandas())  # ty: ignore[missing-attribute]
             .mark_rule(color="black")
             .encode(y="y:Q")
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         panels.append(alt.layer(zero, base.mark_point(filled=True, size=55)).properties(width=WIDTH, height=200, title=alt.TitleParams(label, anchor="start")))  # fmt: skip  # ty: ignore[invalid-argument-type]
     alt.vconcat(*panels).properties(
         title=alt.TitleParams(

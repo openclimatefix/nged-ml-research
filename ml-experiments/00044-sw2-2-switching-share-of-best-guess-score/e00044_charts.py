@@ -97,17 +97,17 @@ def figure_1_raw() -> alt.TopLevelMixin:
         panels.append(part)
     frame = pl.concat(panels)
     base = alt.Chart(frame).properties(width=WIDTH, height=110)
-    band = base.mark_area(opacity=0.25, color=ocf.DATA_BLUE).encode(  # ty: ignore[unresolved-attribute]
+    band = base.mark_area(opacity=0.25, color=ocf.DATA_BLUE).encode(  # ty: ignore[missing-attribute]
         x=alt.X("days:Q", title="Days from the event's onset"),
         y=alt.Y("q05:Q", title="Power (fraction of capacity)"),
         y2="q95:Q",
     )
-    median = base.mark_line(color=ocf.DATA_BLUE, strokeWidth=1).encode(x="days:Q", y="q50:Q")  # ty: ignore[unresolved-attribute]
-    actual = base.mark_line(color=ocf.BRAND_ORANGE, strokeWidth=1.2).encode(  # ty: ignore[unresolved-attribute]
+    median = base.mark_line(color=ocf.DATA_BLUE, strokeWidth=1).encode(x="days:Q", y="q50:Q")  # ty: ignore[missing-attribute]
+    actual = base.mark_line(color=ocf.BRAND_ORANGE, strokeWidth=1.2).encode(  # ty: ignore[missing-attribute]
         x="days:Q", y="actual:Q"
     )
-    onset_rule = base.mark_rule(color="black", strokeDash=[4, 3]).encode(x=alt.datum(0))  # ty: ignore[unresolved-attribute]
-    end_rule = base.mark_rule(color="black", strokeDash=[4, 3]).encode(x="end_days:Q")  # ty: ignore[unresolved-attribute]
+    onset_rule = base.mark_rule(color="black", strokeDash=[4, 3]).encode(x=alt.datum(0))  # ty: ignore[missing-attribute]
+    end_rule = base.mark_rule(color="black", strokeDash=[4, 3]).encode(x="end_days:Q")  # ty: ignore[missing-attribute]
     return (
         alt.layer(band, median, actual, onset_rule, end_rule, data=frame)
         .facet(
@@ -149,7 +149,7 @@ def _interval_chart(
     interval = (
         alt.Chart()
         .mark_rule()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=y,
             x=alt.X("lower_95:Q", title=x_title),
             x2="upper_95:Q",
@@ -158,11 +158,11 @@ def _interval_chart(
         )
     )
     dots = (
-        alt.Chart().mark_circle(size=70).encode(y=y, x="point:Q", color=colour, yOffset="group:N")  # ty: ignore[unresolved-attribute]
+        alt.Chart().mark_circle(size=70).encode(y=y, x="point:Q", color=colour, yOffset="group:N")  # ty: ignore[missing-attribute]
     )
     layers = [interval, dots]
     if zero:
-        layers.append(alt.Chart().mark_rule(color="grey", strokeDash=[3, 3]).encode(x=alt.datum(0)))  # ty: ignore[unresolved-attribute]
+        layers.append(alt.Chart().mark_rule(color="grey", strokeDash=[3, 3]).encode(x=alt.datum(0)))  # ty: ignore[missing-attribute]
     layered = alt.layer(*layers).properties(width=WIDTH, height=height)
     if facet is None:
         return layered.properties(data=frame)
@@ -173,7 +173,7 @@ def _interval_chart(
             header=alt.Header(labelAngle=0, labelAlign="left", labelLimit=200),
         ),
         data=frame,
-    ).resolve_scale(x="independent")
+    ).resolve_scale(x="independent")  # ty: ignore[invalid-explicit-return]
 
 
 def figure_2_shares() -> alt.TopLevelMixin:
@@ -314,7 +314,7 @@ def figure_5_series() -> alt.TopLevelMixin:
     return (
         alt.Chart(frame)
         .mark_bar()
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("series:N", title="Primary substation series", sort=None),
             xOffset="measure:N",
             y=alt.Y("percent:Q", title="Percent of the series' cases"),
@@ -366,7 +366,7 @@ def figure_6_lead() -> alt.TopLevelMixin:
     chart = (
         alt.Chart(frame.filter(pl.col("n") >= 30))
         .mark_line(point=True)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "lead:Q",
                 title="Lead time (whole days from the forecast origin)",

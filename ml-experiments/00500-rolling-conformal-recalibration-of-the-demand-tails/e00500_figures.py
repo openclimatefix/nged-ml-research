@@ -8,8 +8,8 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00448_refs as refs448  # ty: ignore[unresolved-import]
-import e00500_conformal as conformal  # ty: ignore[unresolved-import]
+import e00448_refs as refs448  # ty: ignore[import-not-found]
+import e00500_conformal as conformal  # ty: ignore[import-not-found]
 import polars as pl
 from plotting import ocf_theme as theme
 
@@ -59,14 +59,14 @@ def figure_coverage() -> None:
             domain=[min(lo, part["low95"].min()) - pad, max(hi, part["high95"].max()) + pad]  # ty: ignore[invalid-argument-type]
         )
         band = (
-            alt.Chart(target.filter(pl.col("tail") == tail)).mark_rect(  # ty: ignore[unresolved-attribute]
+            alt.Chart(target.filter(pl.col("tail") == tail)).mark_rect(  # ty: ignore[missing-attribute]
                 opacity=0.18, color=theme.DATA_GREEN
             ).encode(x=alt.X("lo:Q", scale=scale), x2="hi:Q")
         )  # fmt: skip
         base = alt.Chart(part).encode(y=alt.Y("arm:N", sort=ARM_ORDER, title=None))
-        rule = base.mark_rule().encode(x=alt.X("low95:Q", title=f"{tail} coverage", scale=scale),  # ty: ignore[unresolved-attribute]
+        rule = base.mark_rule().encode(x=alt.X("low95:Q", title=f"{tail} coverage", scale=scale),  # ty: ignore[missing-attribute]
                                        x2="high95:Q", color=colour())  # fmt: skip
-        pts = base.mark_point(filled=True, size=45).encode(  # ty: ignore[unresolved-attribute]
+        pts = base.mark_point(filled=True, size=45).encode(  # ty: ignore[missing-attribute]
             x=alt.X("estimate:Q", scale=scale), color=colour()
         )
         panels.append(
@@ -93,10 +93,10 @@ def figure_folds() -> None:
     panels = []
     for tail in ("q95", "q99"):
         lo, hi = TARGETS[tail]
-        band = alt.Chart(pl.DataFrame({"lo": [lo], "hi": [hi]})).mark_rect(  # ty: ignore[unresolved-attribute]
+        band = alt.Chart(pl.DataFrame({"lo": [lo], "hi": [hi]})).mark_rect(  # ty: ignore[missing-attribute]
             opacity=0.18, color=theme.DATA_GREEN
         ).encode(y="lo:Q", y2="hi:Q")  # fmt: skip
-        line = alt.Chart(s).mark_line(point=True).encode(  # ty: ignore[unresolved-attribute]
+        line = alt.Chart(s).mark_line(point=True).encode(  # ty: ignore[missing-attribute]
             x=alt.X("month:N", title="Fold (origin month)"),
             y=alt.Y(f"cov_{tail}:Q", title=f"{tail} coverage", scale=alt.Scale(zero=False)),
             color=colour(),
@@ -125,16 +125,16 @@ def figure_contrasts() -> None:
     for metric, label in (("crps", "CRPS"), ("pin_q99", "q99 pinball loss")):
         part = c.filter(pl.col("metric") == metric)
         zero = (
-            alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+            alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
             .mark_rule(color=theme.BLACK_1, strokeDash=[4, 3])
             .encode(x="x:Q")
         )
         base = alt.Chart(part).encode(y=alt.Y("arm:N", sort=ARM_ORDER, title=None))
-        rule = base.mark_rule().encode(  # ty: ignore[unresolved-attribute]
+        rule = base.mark_rule().encode(  # ty: ignore[missing-attribute]
             x=alt.X("low_bonferroni:Q", title=f"{label}: arm minus raw (points of effective capacity; negative is better)"),
             x2="high_bonferroni:Q", color=colour(),
         )  # fmt: skip
-        pts = base.mark_point(filled=True, size=45).encode(x="difference:Q", color=colour())  # ty: ignore[unresolved-attribute]
+        pts = base.mark_point(filled=True, size=45).encode(x="difference:Q", color=colour())  # ty: ignore[missing-attribute]
         panels.append(alt.layer(zero, rule, pts).properties(width=WIDTH - 140, height=170))
     alt.vconcat(*panels).properties(
         title=alt.TitleParams(
@@ -156,7 +156,7 @@ def figure_shifts() -> None:
         on=["s50", "s95", "s99"], index=["origin"], variable_name="level", value_name="shift"
     )
     long = long.with_columns(points=pl.col("shift") * 100.0, day=pl.col("origin") // 48)
-    alt.Chart(long).mark_line(point=False).encode(  # ty: ignore[unresolved-attribute]
+    alt.Chart(long).mark_line(point=False).encode(  # ty: ignore[missing-attribute]
         x=alt.X("day:Q", title="Origin day (grid index)", scale=alt.Scale(zero=False)),
         y=alt.Y("points:Q", title="Mean shift (points of effective capacity)"),
         color=alt.Color(
@@ -205,16 +205,16 @@ def forecast_panel(
     d = pl.concat(parts).with_columns(pl.col("actual", "nra", "q05", "q50", "q95") * 100.0)
     x = alt.X("valid_time:T", title="Valid time (UTC)")
     scale = alt.Scale(domain=["raw", "RC28-bias"], range=[theme.GREY_3, theme.DATA_GREEN])
-    band = alt.Chart(d).mark_area(opacity=0.35).encode(  # ty: ignore[unresolved-attribute]
+    band = alt.Chart(d).mark_area(opacity=0.35).encode(  # ty: ignore[missing-attribute]
         x=x, y=alt.Y("q05:Q", title="Share of capacity (%)", scale=alt.Scale(zero=False)), y2="q95:Q",
         color=alt.Color("arm:N", scale=scale, legend=alt.Legend(orient="top", title=None)))  # fmt: skip
     med = (
-        alt.Chart(d)  # ty: ignore[unresolved-attribute]
+        alt.Chart(d)  # ty: ignore[missing-attribute]
         .mark_line()
         .encode(x=x, y="q50:Q", color=alt.Color("arm:N", scale=scale, legend=None))
     )
     act = (
-        alt.Chart(d.filter(pl.col("arm") == "raw"))  # ty: ignore[unresolved-attribute]
+        alt.Chart(d.filter(pl.col("arm") == "raw"))  # ty: ignore[missing-attribute]
         .mark_line(color=theme.BLACK_1, strokeWidth=1.5)
         .encode(x=x, y="actual:Q")
     )
@@ -233,11 +233,11 @@ def forecast_panel(
         if ev.height:
             layers.insert(
                 0,
-                alt.Chart(ev)  # ty: ignore[unresolved-attribute]
+                alt.Chart(ev)  # ty: ignore[missing-attribute]
                 .mark_rect(color=theme.BRAND_ORANGE, opacity=0.15)
                 .encode(x=alt.X("start:T"), x2="end:T"),
             )
-    return alt.layer(*layers).properties(width=WIDTH - 90, height=160, title=title)  # ty: ignore[invalid-return-type]
+    return alt.layer(*layers).properties(width=WIDTH - 90, height=160, title=title)  # ty: ignore[invalid-explicit-return]
 
 
 def figure_examples() -> None:

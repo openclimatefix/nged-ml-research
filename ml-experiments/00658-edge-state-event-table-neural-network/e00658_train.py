@@ -18,7 +18,7 @@ import time
 from typing import Final
 
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from e00653_common import WORK as WORK_653
 from e00653_common import Panel
 from e00653_core import freeze

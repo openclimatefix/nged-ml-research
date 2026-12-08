@@ -19,11 +19,11 @@ uv run --no-sync python ml-experiments/00418-*/e00418_contrasts.py full
 import argparse
 from typing import Final
 
-import e00377_adapter as adapter  # ty: ignore[unresolved-import]
-import e00381_score as s381  # ty: ignore[unresolved-import]
-import e00397_score as s397  # ty: ignore[unresolved-import]
-import e00418_fit as fit  # ty: ignore[unresolved-import]
-import e00418_score as score  # ty: ignore[unresolved-import]
+import e00377_adapter as adapter  # ty: ignore[import-not-found]
+import e00381_score as s381  # ty: ignore[import-not-found]
+import e00397_score as s397  # ty: ignore[import-not-found]
+import e00418_fit as fit  # ty: ignore[import-not-found]
+import e00418_score as score  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 from studies.eval_protocol import metrics

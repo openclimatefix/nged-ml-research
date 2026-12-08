@@ -15,8 +15,8 @@ import json
 from pathlib import Path
 from typing import Final
 
-import demand_inputs as demand  # ty: ignore[unresolved-import]
-import e00561_era5_uv as uv_build  # ty: ignore[unresolved-import]
+import demand_inputs as demand  # ty: ignore[import-not-found]
+import e00561_era5_uv as uv_build  # ty: ignore[import-not-found]
 import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 

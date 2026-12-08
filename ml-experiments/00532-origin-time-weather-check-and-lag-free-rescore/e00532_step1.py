@@ -7,7 +7,7 @@ the forecast origin (397 summary tables).
 
 from datetime import UTC, datetime, timedelta
 
-import e00397_prep as prep  # ty: ignore[unresolved-import]
+import e00397_prep as prep  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

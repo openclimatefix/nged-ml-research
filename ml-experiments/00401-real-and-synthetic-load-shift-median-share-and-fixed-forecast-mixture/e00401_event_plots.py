@@ -22,8 +22,8 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00087_common as common  # ty: ignore[unresolved-import]
-import e00400_blend as blend  # ty: ignore[unresolved-import]
+import e00087_common as common  # ty: ignore[import-not-found]
+import e00400_blend as blend  # ty: ignore[import-not-found]
 import e00401_arms as arms
 import e00401_events as ev
 import plotting.ocf_theme as ocf
@@ -98,12 +98,12 @@ def draw(*, event: dict) -> alt.VConcatChart:
                 axis=alt.Axis(title=None, format="%d %b", tickCount="day", labelOverlap=True),
             )
         )
-        band = base.mark_area(opacity=0.25, color=colour).encode(  # ty: ignore[unresolved-attribute]
+        band = base.mark_area(opacity=0.25, color=colour).encode(  # ty: ignore[missing-attribute]
             y=alt.Y("q05_mw:Q", title="MW"), y2="q95_mw:Q"
         )
-        median = base.mark_line(color=colour, strokeWidth=1.5).encode(y="q50_mw:Q")  # ty: ignore[unresolved-attribute]
-        actual = base.mark_line(color=ocf.BLACK_1, strokeWidth=1).encode(y="actual_mw:Q")  # ty: ignore[unresolved-attribute]
-        rect = alt.Chart(span).mark_rect(color=ocf.GREY_3, opacity=0.35).encode(x="s:T", x2="e:T")  # ty: ignore[unresolved-attribute]
+        median = base.mark_line(color=colour, strokeWidth=1.5).encode(y="q50_mw:Q")  # ty: ignore[missing-attribute]
+        actual = base.mark_line(color=ocf.BLACK_1, strokeWidth=1).encode(y="actual_mw:Q")  # ty: ignore[missing-attribute]
+        rect = alt.Chart(span).mark_rect(color=ocf.GREY_3, opacity=0.35).encode(x="s:T", x2="e:T")  # ty: ignore[missing-attribute]
         panels.append(
             alt.layer(rect, band, median, actual).properties(
                 width=WIDTH - 80, height=PANEL_HEIGHT, title=title
@@ -122,7 +122,7 @@ def draw(*, event: dict) -> alt.VConcatChart:
                 ],
             )
         )
-        .resolve_scale(y="independent")
+        .resolve_scale(y="independent")  # ty: ignore[invalid-explicit-return]
     )
 
 

@@ -14,11 +14,11 @@ import json
 import re
 import sys
 
-import e00397_models as base  # ty: ignore[unresolved-import]
-import e00510_common as c  # ty: ignore[unresolved-import]
+import e00397_models as base  # ty: ignore[import-not-found]
+import e00510_common as c  # ty: ignore[import-not-found]
 import e00616_lib as lib
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 OUT = ML_EXPERIMENTS_DATA_DIR / "00616-lag-free-network-pv-capacity-probe-on-stored-weights"

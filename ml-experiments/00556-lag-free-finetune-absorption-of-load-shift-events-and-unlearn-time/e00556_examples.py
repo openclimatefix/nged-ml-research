@@ -14,11 +14,11 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
-import e00510_common as c  # ty: ignore[unresolved-import]
+import e00510_common as c  # ty: ignore[import-not-found]
 import e00556_fit as fit
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from plotting import ocf_theme as theme
 
 DOCS: Final[Path] = (
@@ -73,13 +73,13 @@ def draw(
     panels = []
     colours = {"F7d": theme.DATA_GREEN, "F1d": theme.DATA_BLUE, "F3d-E3": theme.BRAND_ORANGE}
     for arm, frame in parts.items():
-        f = frame.filter(pl.col("days") <= window).to_pandas()  # ty: ignore[unresolved-attribute]
+        f = frame.filter(pl.col("days") <= window).to_pandas()  # ty: ignore[missing-attribute]
         cf = (
             dashed[arm]
             .filter(pl.col("days") <= window)
             .select("days", cf=pl.col("q50"))
             .to_pandas()
-        )  # ty: ignore[unresolved-attribute]
+        )  # ty: ignore[missing-attribute]
         base = alt.Chart(f).encode(
             x=alt.X(
                 "days:Q",
@@ -87,15 +87,15 @@ def draw(
                 scale=alt.Scale(domain=[0, window]),
             )
         )
-        b90 = base.mark_area(opacity=0.18, color=colours[arm]).encode(  # ty: ignore[unresolved-attribute]
+        b90 = base.mark_area(opacity=0.18, color=colours[arm]).encode(  # ty: ignore[missing-attribute]
             y=alt.Y("q05:Q", title="Load (points of capacity)", scale=alt.Scale(zero=False)),
             y2="q95:Q",
         )
-        b50 = base.mark_area(opacity=0.32, color=colours[arm]).encode(y="q25:Q", y2="q75:Q")  # ty: ignore[unresolved-attribute]
-        med = base.mark_line(color=colours[arm], strokeWidth=2).encode(y="q50:Q")  # ty: ignore[unresolved-attribute]
-        act = base.mark_line(color="black", strokeWidth=1.2).encode(y="actual:Q")  # ty: ignore[unresolved-attribute]
+        b50 = base.mark_area(opacity=0.32, color=colours[arm]).encode(y="q25:Q", y2="q75:Q")  # ty: ignore[missing-attribute]
+        med = base.mark_line(color=colours[arm], strokeWidth=2).encode(y="q50:Q")  # ty: ignore[missing-attribute]
+        act = base.mark_line(color="black", strokeWidth=1.2).encode(y="actual:Q")  # ty: ignore[missing-attribute]
         dash = (
-            alt.Chart(cf)  # ty: ignore[unresolved-attribute]
+            alt.Chart(cf)  # ty: ignore[missing-attribute]
             .mark_line(color="#444444", strokeDash=[4, 3], strokeWidth=1.5)
             .encode(x="days:Q", y="cf:Q")
         )

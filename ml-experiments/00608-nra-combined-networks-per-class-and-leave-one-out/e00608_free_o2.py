@@ -25,7 +25,7 @@ sys.argv = [
     "e00577_fit.py", "fit", "--arm", "O2", "--months", *MINE.months, "--seeds", *map(str, MINE.seeds),
 ]  # fmt: skip
 
-import e00577_fit as f577  # ty: ignore[unresolved-import]
+import e00577_fit as f577  # ty: ignore[import-not-found]
 import numpy as np
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 

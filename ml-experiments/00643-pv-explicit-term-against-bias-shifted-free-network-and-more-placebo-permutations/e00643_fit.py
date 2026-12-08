@@ -12,15 +12,15 @@ Usage: python e00643_fit.py foff --cutoff 2026-06
 import argparse
 import time
 
-import e00554_model as m  # ty: ignore[unresolved-import]
-import e00634_common as k634  # ty: ignore[unresolved-import]
-import e00639_common as k639  # ty: ignore[unresolved-import]
-import e00639_data as d  # ty: ignore[unresolved-import]
-import e00639_net as net  # ty: ignore[unresolved-import]
+import e00554_model as m  # ty: ignore[import-not-found]
+import e00634_common as k634  # ty: ignore[import-not-found]
+import e00639_common as k639  # ty: ignore[import-not-found]
+import e00639_data as d  # ty: ignore[import-not-found]
+import e00639_net as net  # ty: ignore[import-not-found]
 import e00643_common as k
 import numpy as np
-import torch  # ty: ignore[unresolved-import]
-from e00510_common import PRETRAIN_LR  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
+from e00510_common import PRETRAIN_LR  # ty: ignore[import-not-found]
 
 DEVICE = "cuda"
 F32 = torch.float32

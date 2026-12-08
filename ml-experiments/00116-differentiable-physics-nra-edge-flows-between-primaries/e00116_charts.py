@@ -66,7 +66,7 @@ def read_json(*, name: str) -> dict:
 def zero_rule() -> alt.Chart:
     """Return a dashed vertical rule at zero."""
     return (
-        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.0]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=GREY, strokeDash=[4, 3])
         .encode(x="x:Q")
     )
@@ -88,7 +88,7 @@ def figure_tuning() -> alt.TopLevelMixin:
     table = pl.DataFrame(rows)
     chosen = read_json(name="decisions.json")["chosen"]
     points = (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=60)
         .encode(
             x=alt.X(
@@ -113,7 +113,7 @@ def figure_tuning() -> alt.TopLevelMixin:
         )
     )
     limit = (
-        alt.Chart(pl.DataFrame({"x": [tune.PLACEBO_LIMIT_MW_DAYS]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [tune.PLACEBO_LIMIT_MW_DAYS]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=DARK, strokeDash=[4, 3])
         .encode(x="x:Q")
     )
@@ -149,14 +149,14 @@ def figure_recall_cells() -> alt.TopLevelMixin:
             "size:N", sort=list(inject.SIZE_LEVELS), title="Size (MW, or share of receiving load)"
         ),
     )
-    cells = base.mark_rect().encode(  # ty: ignore[unresolved-attribute]
+    cells = base.mark_rect().encode(  # ty: ignore[missing-attribute]
         color=alt.Color(
             "recall:Q",
             scale=alt.Scale(domain=[0, 1], range=["#FFFFFF", ocf.DATA_BLUE]),
             legend=alt.Legend(title="Recall", orient="top", direction="horizontal"),
         )
     )
-    text = base.mark_text(fontSize=11).encode(text="label:N")  # ty: ignore[unresolved-attribute]
+    text = base.mark_text(fontSize=11).encode(text="label:N")  # ty: ignore[missing-attribute]
     return (cells + text).properties(
         width=WIDTH - 140,
         height=170,
@@ -208,7 +208,7 @@ def figure_examples() -> alt.TopLevelMixin:
         )
         edge = f"{transfer['node_a']}–{transfer['node_b']}"
         panels.append(
-            alt.Chart(table)  # ty: ignore[unresolved-attribute]
+            alt.Chart(table)  # ty: ignore[missing-attribute]
             .mark_line(strokeWidth=2, interpolate="step-after")
             .encode(
                 x=alt.X("hours:Q", title="Hours since the transfer began"),
@@ -273,7 +273,7 @@ def figure_variants() -> alt.TopLevelMixin:
     table = pl.DataFrame(rows)
     order = table["label"].to_list()
     points = (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=90)
         .encode(
             x=alt.X(
@@ -299,12 +299,12 @@ def figure_variants() -> alt.TopLevelMixin:
         )
     )
     recall_line = (
-        alt.Chart(pl.DataFrame({"y": [0.77]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"y": [0.77]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=GREY, strokeDash=[4, 3])
         .encode(y="y:Q")
     )
     placebo_line = (
-        alt.Chart(pl.DataFrame({"x": [0.05]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [0.05]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=GREY, strokeDash=[4, 3])
         .encode(x="x:Q")
     )
@@ -348,12 +348,12 @@ def _forecast_panel(
         pl.col(["actual", "mean", "q05", "q10", "q90", "q95"]) * scale
     )
     base = alt.Chart(frame).encode(x=alt.X("time:T", title=None, axis=alt.Axis(format="%a %d %b")))
-    band90 = base.mark_area(opacity=0.18, color=ocf.DATA_BLUE).encode(y="q05:Q", y2="q95:Q")  # ty: ignore[unresolved-attribute]
-    band80 = base.mark_area(opacity=0.30, color=ocf.DATA_BLUE).encode(y="q10:Q", y2="q90:Q")  # ty: ignore[unresolved-attribute]
-    forecast = base.mark_line(color=ocf.DATA_BLUE, strokeWidth=1.5).encode(  # ty: ignore[unresolved-attribute]
+    band90 = base.mark_area(opacity=0.18, color=ocf.DATA_BLUE).encode(y="q05:Q", y2="q95:Q")  # ty: ignore[missing-attribute]
+    band80 = base.mark_area(opacity=0.30, color=ocf.DATA_BLUE).encode(y="q10:Q", y2="q90:Q")  # ty: ignore[missing-attribute]
+    forecast = base.mark_line(color=ocf.DATA_BLUE, strokeWidth=1.5).encode(  # ty: ignore[missing-attribute]
         y=alt.Y("mean:Q", title="Power (MW)", scale=alt.Scale(zero=False))
     )
-    observed = base.mark_line(color=DARK, strokeWidth=1.2).encode(y="actual:Q")  # ty: ignore[unresolved-attribute]
+    observed = base.mark_line(color=DARK, strokeWidth=1.2).encode(y="actual:Q")  # ty: ignore[missing-attribute]
     event_rows = frame.filter(pl.col("in_event")).with_columns(
         start=pl.col("time") - pl.duration(minutes=30)
     )
@@ -361,7 +361,7 @@ def _forecast_panel(
     if event_rows.height:
         layers.insert(
             0,
-            alt.Chart(event_rows)  # ty: ignore[unresolved-attribute]
+            alt.Chart(event_rows)  # ty: ignore[missing-attribute]
             .mark_rect(color=ocf.DATA_AMBER, opacity=0.15)
             .encode(x="start:T", x2="time:T"),
         )
@@ -406,7 +406,7 @@ def _flow_panel(
     if float(np.max(np.abs(table["flow"].to_numpy()))) < 0.01:
         label = f"{label}: no flow above 0.01 MW on any path"
     return (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_line(interpolate="step-after", strokeWidth=1.4)
         .encode(
             x=alt.X("time:T", title=None, axis=alt.Axis(format="%a %d %b")),
@@ -467,14 +467,14 @@ def _forest(
     base = alt.Chart(table).encode(
         y=alt.Y("label:N", sort=order, title=None, axis=alt.Axis(labelLimit=300))
     )
-    rule = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[unresolved-attribute]
+    rule = base.mark_rule(strokeWidth=2).encode(  # ty: ignore[missing-attribute]
         x=alt.X("lower:Q", title=x_title), x2="upper:Q", color=alt.Color("group:N", legend=None)
     )
-    dot = base.mark_point(filled=True, size=70).encode(  # ty: ignore[unresolved-attribute]
+    dot = base.mark_point(filled=True, size=70).encode(  # ty: ignore[missing-attribute]
         x="estimate:Q", color=alt.Color("group:N", legend=None)
     )
     zero = (
-        alt.Chart(pl.DataFrame({"x": [zero_at]}))  # ty: ignore[unresolved-attribute]
+        alt.Chart(pl.DataFrame({"x": [zero_at]}))  # ty: ignore[missing-attribute]
         .mark_rule(color=GREY, strokeDash=[4, 3])
         .encode(x="x:Q")
     )
@@ -598,7 +598,7 @@ def _cold_snap_panel(*, site: str) -> alt.Chart:
         }
     )
     return (
-        alt.Chart(table)  # ty: ignore[unresolved-attribute]
+        alt.Chart(table)  # ty: ignore[missing-attribute]
         .mark_bar()
         .encode(
             y=alt.Y("arm:N", title=None, axis=alt.Axis(labelLimit=260)),
@@ -676,7 +676,7 @@ def figure_transfer_weeks() -> alt.TopLevelMixin:
             "Oracle",
         ]
         lines = (
-            alt.Chart(data)  # ty: ignore[unresolved-attribute]
+            alt.Chart(data)  # ty: ignore[missing-attribute]
             .mark_line(strokeWidth=1.4)
             .encode(
                 x=alt.X("time:T", title=None, axis=alt.Axis(format="%d %b")),
@@ -696,7 +696,7 @@ def figure_transfer_weeks() -> alt.TopLevelMixin:
             )
         )
         band = (
-            alt.Chart(data.filter(pl.col("series") == "A4 plain filter"))  # ty: ignore[unresolved-attribute]
+            alt.Chart(data.filter(pl.col("series") == "A4 plain filter"))  # ty: ignore[missing-attribute]
             .mark_area(opacity=0.2, color=ocf.DATA_BLUE)
             .encode(x="time:T", y="low:Q", y2="high:Q")
         )
@@ -774,7 +774,7 @@ def figure_cold_nights() -> alt.TopLevelMixin:
         )
         domain = ["Observed (median of nights)", "A0 forecast", "A4 forecast"]
         panels.append(
-            alt.Chart(table)  # ty: ignore[unresolved-attribute]
+            alt.Chart(table)  # ty: ignore[missing-attribute]
             .mark_line(strokeWidth=1.8)
             .encode(
                 x=alt.X(

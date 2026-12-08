@@ -10,7 +10,7 @@ DATA_PATH_INTERNAL=... uv run --no-sync python ml-experiments/00465-*/e00465_swe
 """
 
 import polars as pl
-from e00465_fit import WORK_DIR  # ty: ignore[unresolved-import]
+from e00465_fit import WORK_DIR  # ty: ignore[import-not-found]
 from studies.eval_protocol.slices import MVA_ONLY_LABELS, SIGNED_MW_LABELS
 
 GROUP_OF = {

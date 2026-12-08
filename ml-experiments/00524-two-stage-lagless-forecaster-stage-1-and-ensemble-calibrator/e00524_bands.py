@@ -12,7 +12,7 @@ against L-Ww: 3 arms x 2 groups x 3 bands = 18. Every other contrast is descript
 import math
 from typing import Final
 
-import e00524_score as score  # ty: ignore[unresolved-import]
+import e00524_score as score  # ty: ignore[import-not-found]
 import numpy as np
 import polars as pl
 

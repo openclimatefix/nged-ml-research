@@ -4,7 +4,7 @@
 
 from __future__ import annotations
 
-import e00678_report as rep  # ty: ignore[unresolved-import]
+import e00678_report as rep  # ty: ignore[import-not-found]
 from e00676_posthoc import base
 
 rep.OUT = base.OUT

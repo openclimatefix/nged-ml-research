@@ -15,7 +15,7 @@ import e00244_model as model_module
 import e00244_predict as predict_module
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 MULTIPLIERS = (0, 1, 5, 25, 100)
 

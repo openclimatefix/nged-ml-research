@@ -31,13 +31,13 @@ def main(out: Path) -> None:
         color=alt.Color("arm:N", sort=names, scale=alt.Scale(domain=names, range=[ARMS[a] for a in ARMS if a in s[CELLS[0]]]),
                         legend=alt.Legend(title="Arm", orient="top", direction="vertical")),
     )  # fmt: skip
-    pts = base.mark_point(filled=True, size=60, aria=False).encode(  # ty: ignore[unresolved-attribute]
+    pts = base.mark_point(filled=True, size=60, aria=False).encode(  # ty: ignore[missing-attribute]
         x=alt.X(
             "paired:Q",
             title="Share of injected transfer megawatts paired correctly (more is better)",
         )
     )
-    bars = base.mark_rule(aria=False).encode(x="lo:Q", x2="hi:Q")  # ty: ignore[unresolved-attribute]
+    bars = base.mark_rule(aria=False).encode(x="lo:Q", x2="hi:Q")  # ty: ignore[missing-attribute]
     chart = (bars + pts).properties(
         width=680 - 130, height=340,
         title=alt.Title(

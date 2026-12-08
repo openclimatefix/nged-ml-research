@@ -4,8 +4,8 @@ PYTHONPATH=FOLDER_349:FOLDER_352
 uv run --no-sync python ml-experiments/00352-*/e00352_gate.py
 """
 
-import e00349_run as run349  # ty: ignore[unresolved-import]
-import e00349_run_common as run_common  # ty: ignore[unresolved-import]
+import e00349_run as run349  # ty: ignore[import-not-found]
+import e00349_run_common as run_common  # ty: ignore[import-not-found]
 import e00352_common as common
 import polars as pl
 

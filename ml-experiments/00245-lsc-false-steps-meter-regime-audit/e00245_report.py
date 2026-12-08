@@ -211,7 +211,7 @@ def figure_shares(*, table: pl.DataFrame) -> alt.TopLevelMixin:
     chart = (
         alt.Chart(long)
         .mark_point(filled=True, size=90)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("label:N", sort=order, title=None, axis=alt.Axis(labelLimit=300)),
             x=alt.X(
                 "share:Q",
@@ -271,7 +271,7 @@ def figure_example(
     neighbours = (
         alt.Chart(others)
         .mark_line(strokeWidth=1, opacity=0.8)
-        .encode(  # ty: ignore[unresolved-attribute]
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "day:Q",
                 title="Days from the first day of the month",
@@ -295,12 +295,12 @@ def figure_example(
         )
     )
     line = (
-        alt.Chart(own).mark_line(strokeWidth=2.5, color=ocf.BRAND_ORANGE).encode(x="day:Q", y="z:Q")  # ty: ignore[unresolved-attribute]
+        alt.Chart(own).mark_line(strokeWidth=2.5, color=ocf.BRAND_ORANGE).encode(x="day:Q", y="z:Q")  # ty: ignore[missing-attribute]
     )
     rule = (
         alt.Chart(pl.DataFrame({"day": [t0]}))
         .mark_rule(strokeDash=[4, 3], color="#444444")
-        .encode(x="day:Q")  # ty: ignore[unresolved-attribute]
+        .encode(x="day:Q")  # ty: ignore[missing-attribute]
     )
     return alt.layer(neighbours, line, rule).properties(
         width=WIDTH - 90,
