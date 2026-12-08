@@ -161,11 +161,19 @@ def believability(*, days: pl.DataFrame, arm: str, params: pl.DataFrame) -> dict
         the failing farm-days, and the share whose gap exceeds 2 points of capacity.
     """
     column = f"q99_peak_mw__{arm}"
+    if arm == "B":
+        cap_factor = pl.col("clip")
+    elif arm == "A":
+        cap_factor = pl.col("m")
+    elif arm.startswith("A"):
+        cap_factor = pl.lit(float(arm.removeprefix("A")))
+    else:
+        cap_factor = pl.lit(1.0)
     selected = (
         days.filter(pl.col("eligible") & pl.col("clear"))
         .join(
             params.select(
-                pl.col("time_series_id").cast(pl.Int8), "refit", "capacity_before_mw", "clip"
+                pl.col("time_series_id").cast(pl.Int8), "refit", "capacity_before_mw", "clip", "m"
             ),
             on=["time_series_id", "refit"],
             how="left",
@@ -177,7 +185,7 @@ def believability(*, days: pl.DataFrame, arm: str, params: pl.DataFrame) -> dict
                 (pl.col("obs_peak_mw") - pl.col(column)) / pl.col("capacity_mw") * 100.0
                 > GAP_POINTS
             ).cast(pl.Float64),
-            cap_mw=pl.col("capacity_before_mw") * (pl.col("clip") if arm == "B" else 1.0),
+            cap_mw=pl.col("capacity_before_mw") * cap_factor,
         )
         .with_columns(
             binding=(pl.col("peak") >= CLIP_BIND_SHARE * pl.col("cap_mw")).cast(pl.Float64)

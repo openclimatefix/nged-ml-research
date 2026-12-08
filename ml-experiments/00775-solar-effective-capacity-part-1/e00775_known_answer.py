@@ -7,10 +7,10 @@ No stored forecast and no observed power is read. The checks run before any real
    quadrature at sigma = 1e-9 equals R-po to 1e-9, which checks the bisection itself.
 2. **Quadrature against Monte Carlo.** Arm C's quadrature matches a Monte Carlo of 10^6 draws of S
    at every level, within 0.001 in fraction units on a synthetic three-component mixture with no
-   mass above 1.0, and within 0.005 on a mixture with 5% of its mass above 1.0, where the 21 nodes
-   put the cap's jump at 21 separate points. If the second check fails, the node count rises to
-   41 and the check repeats; the report says so. If 41 nodes also fail, the run stops until the
-   maintainer decides on `E00775_EXACT_ATOMS=1`, which integrates the cap's jump exactly.
+   mass above 1.0, and within 0.005 on a mixture with 5% of its mass above 1.0, at sigma 0.03,
+   0.08, and 0.10 (the largest grid value). The quadrature integrates the cap's atom exactly and
+   the continuous part by 21 nodes. A failed check reports the gap at 41 nodes; the node count
+   then rises to 41 in `e00775_common` and the compute estimate is redone before the full run.
 3. **A synthetic farm whose true capacity is 1.1 times `capacity_before`.** The parameter functions
    of `e00775_parameters` run on a synthetic power history whose last year is 10% higher than the
    years before, and the margin, the clip, and the spread each move the right way: arm A's margin
@@ -127,7 +127,6 @@ def quadrature_gap(
     mu: float,
     sigma: float,
     nodes: int,
-    exact_atoms: bool = False,
 ) -> float:
     """Return the largest gap between the quadrature and the Monte Carlo quantiles."""
     ours = predict.quadrature_quantiles(
@@ -137,7 +136,6 @@ def quadrature_gap(
         mu=np.array([mu]),
         sigma=sigma,
         nodes=nodes,
-        exact_atoms=exact_atoms,
     )[0]
     return float(
         np.abs(
@@ -149,10 +147,8 @@ def quadrature_gap(
 def check_quadrature() -> None:
     """Check 2: the quadrature against Monte Carlo, with and without mass above 1.0.
 
-    A case passes when the plan's quadrature with 21 nodes is within tolerance, or else with 41
-    nodes (the plan's remedy, which the report announces). When both miss, the case passes only
-    if `E00775_EXACT_ATOMS=1` selects the exact-atom form and that form is within tolerance; the
-    report says when the exact-atom form would pass.
+    A case passes when the quadrature with `QUADRATURE_NODES` nodes is within tolerance. A failure
+    reports the gap at 41 nodes, the plan's remedy, which needs a change to `QUADRATURE_NODES`.
     """
     cases: dict[str, tuple[dict[str, Any], float]] = {
         "no mass above 1": (
@@ -175,33 +171,17 @@ def check_quadrature() -> None:
         ),
     }
     for case, (mixture, tolerance) in cases.items():
-        for sigma in (0.03, 0.08):
+        for sigma in (0.03, 0.08, 0.10):
             gap = quadrature_gap(**mixture, sigma=sigma, nodes=paths.QUADRATURE_NODES)
-            exact = quadrature_gap(
-                **mixture,
-                sigma=sigma,
-                nodes=paths.QUADRATURE_NODES,
-                exact_atoms=True,  # ty: ignore[invalid-argument-type]
-            )
             name = f"quadrature, {case} (sigma {sigma})"
-            if paths.EXACT_ATOMS:
-                report(name=name + ", exact atoms", ok=exact < tolerance, detail=f"gap {exact:.5f}")
-                continue
-            if gap < tolerance:
-                report(name=name, ok=True, detail=f"gap {gap:.5f} with 21 nodes")
-                continue
-            wider = quadrature_gap(**mixture, sigma=sigma, nodes=41)  # ty: ignore[invalid-argument-type]
-            print(
-                f"NOTE: 21 nodes missed by {gap:.5f}; the node count rises to 41 (gap {wider:.5f}) "
-                "and the compute estimate must be redone before the full run",
-                flush=True,
-            )
-            report(
-                name=name + ", 41 nodes",
-                ok=wider < tolerance,
-                detail=f"gap {wider:.5f}; the exact-atom form (E00775_EXACT_ATOMS=1) has gap "
-                f"{exact:.5f}",
-            )
+            detail = f"gap {gap:.5f} with {paths.QUADRATURE_NODES} nodes"
+            if gap >= tolerance:
+                wider = quadrature_gap(**mixture, sigma=sigma, nodes=41)  # ty: ignore[invalid-argument-type]
+                detail += (
+                    f"; 41 nodes give {wider:.5f}. Raise QUADRATURE_NODES to 41 and redo the "
+                    "compute estimate before the full run"
+                )
+            report(name=name, ok=gap < tolerance, detail=detail)
 
 
 def synthetic_power(

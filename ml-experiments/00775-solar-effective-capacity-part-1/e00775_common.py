@@ -89,6 +89,8 @@ if len({FAILURE_EXIT_CODE, GPU_BUSY_EXIT_CODE, MARKER_EXIT_CODE, BUDGET_EXIT_COD
 
 CORE_HOURS_STOP: Final[float] = 20.0
 """The plan's stop line: after this many CPU-core-hours the worker asks the manager."""
+CORE_HOURS_WARN: Final[float] = 15.0
+"""At this many CPU-core-hours the worker sends the manager a message and carries on."""
 
 REFITS: Final[tuple[datetime, ...]] = old_fit.REFITS[:3]
 """Refits 1 to 3; refit 4's origins start in August 2026 and no valid time of them is scored."""
@@ -113,13 +115,7 @@ MARGIN_STEPS: Final[tuple[float, ...]] = tuple(round(1.0 + 0.005 * k, 3) for k i
 MARGIN_SHARE_MAX: Final[float] = 0.0005
 """Arm A's margin is the smallest on the grid with at most 0.05% of held-out half-hours above."""
 QUADRATURE_NODES: Final[int] = 21
-EXACT_ATOMS: Final[bool] = os.environ.get("E00775_EXACT_ATOMS", "0") == "1"
-"""Arm C integrates the atom at the cap exactly instead of by the 21 nodes (off by default).
-
-The plan's quadrature puts the atom's mass at 21 separate points, and its check on a mixture with
-5% of its mass above the cap can fail at a large spread (`e00775_known_answer.py` reports it). The
-choice goes into every per-seed table's code-hash stamp.
-"""
+"""Gauss-Hermite nodes for the continuous part of arm C's CDF; the atom at the cap is exact."""
 CLEAR_K: Final[float] = 0.75
 CLOUDY_K: Final[float] = 0.4
 MIN_CLEAR_FARM_DAYS: Final[int] = 60
@@ -299,17 +295,21 @@ def table_path(*, file: str, variant: str, refit: datetime, seed: int) -> Path:
 
 
 def require_marker(*, phase: str) -> None:
-    """Raise unless the phase's review marker exists, so a script never runs past its review.
+    """Exit with `MARKER_EXIT_CODE` unless the phase's review marker exists.
+
+    A script run outside `e00775_phases.sh` refuses its phase in the same way as the phases script,
+    so a stage never runs past its review.
 
     Args:
         phase: The phase name from `PHASES`.
-
-    Raises:
-        PermissionError: If `<data folder>/review_markers/<phase>.ok` is missing.
     """
     if not (MARKER_DIR / f"{phase}.ok").exists():
-        msg = f"no review marker {MARKER_DIR / f'{phase}.ok'}; the phase does not start"
-        raise PermissionError(msg)
+        print(
+            f"no review marker {MARKER_DIR / f'{phase}.ok'}; the phase does not start",
+            file=sys.stderr,
+            flush=True,
+        )
+        sys.exit(MARKER_EXIT_CODE)
 
 
 def guarded_main(main: Callable[[], None]) -> None:

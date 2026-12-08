@@ -13,9 +13,13 @@
 # launcher never waits for the GPU. With phase names given, only those phases run, in the order
 # above. Each phase appends one line (phase, device, start and end in UTC, seconds, peak resident
 # memory in KB, status) to <data folder>/time_log.csv, a failed phase included, and the predict
-# phases print the CPU-core-hours that `job_log.csv` records. Every Python step runs in a
-# memory-capped systemd scope on the slot's cores (default 0-7) with one BLAS thread, through
-# `.venv/bin/python` (never `uv run`, which moves its child out of the scope).
+# phases print the CPU-core-hours that `job_log.csv` records. Every Python step runs in its own
+# systemd scope capped at 12 GB with no swap, pinned to the slot's cores 8-15 with one BLAS thread,
+# through `.venv/bin/python` (never `uv run`, which moves its child out of the scope). Before each
+# phase the script waits until `free -g` shows at least 25 GB available. After each phase it prints
+# the run's CPU-core-hours (the predict jobs' own seconds, plus every other phase's wall seconds
+# times its worker count); at 15 it prints a line to message the manager, and at 20 it stops
+# before the next phase with exit code 8.
 #
 # --smoke runs every phase once on validation rows only: one farm (SMOKE_SITE, default F), two
 # seeds of PM30 at refit 1, the origins 2025-09-15 to 2025-11-04 (valid times before 2025-11-01 are
@@ -54,7 +58,7 @@ export NGED_S3_BUCKET_SECRET="${NGED_S3_BUCKET_SECRET:-dummy}"
 export MLFLOW_DISABLE_AGENT_HINT=1
 export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 export PYTHONPATH="$E666_DIR:$E668_DIR:$E742_DIR:$E745_DIR:$EXP_DIR"
-CORES="${E775_CORES:-0-7}"
+CORES="8-15"
 WORKERS="${E775_WORKERS:-8}"
 
 SMOKE=0
@@ -92,16 +96,21 @@ else
     CHARTS=()
 fi
 
-CAP_PARAMETERS=8G
-CAP_KNOWN=8G
-CAP_IDENTITY=8G
-CAP_PREDICT=24G
-CAP_LOOK=16G
-CAP_SCORE=32G
-CAP_CHARTS=16G
-if ((SMOKE)); then
-    CAP_PREDICT=12G
+# The manager's slot rule: at most 12 GB per scope and at most 8 workers on cores 8-15.
+CAP_PARAMETERS=12G
+CAP_KNOWN=12G
+CAP_IDENTITY=12G
+CAP_PREDICT=12G
+CAP_LOOK=12G
+CAP_SCORE=12G
+CAP_CHARTS=12G
+if ((WORKERS > 8)); then
+    echo "e00775_phases.sh: at most 8 workers on cores 8-15, not $WORKERS" >&2
+    exit 3
 fi
+MIN_FREE_GB=25
+CORE_HOURS_WARN=15
+CORE_HOURS_STOP=20
 
 mkdir -p "$DATA_DIR/review_markers"
 TIME_LOG="$DATA_DIR/time_log.csv"
@@ -128,6 +137,45 @@ log() {
     echo "$1" >>"$DATA_DIR/run_log.txt"
 }
 
+wait_for_memory() {
+    # Wait until `free -g` shows at least MIN_FREE_GB available, as the manager's slot rule asks.
+    local available
+    while true; do
+        available="$(free -g | awk '/^Mem:/{print $7}')"
+        if ((available >= MIN_FREE_GB)); then
+            return 0
+        fi
+        log "e00775_phases.sh: $available GB available, under $MIN_FREE_GB GB; waiting 60 s"
+        sleep 60
+    done
+}
+
+core_hours() {
+    # Predict jobs' own seconds from job_log.csv, plus every other ok phase's wall seconds times
+    # the workers it ran (the score phase runs WORKERS, the others one).
+    local predict=0 other=0
+    if [[ -f "$DATA_DIR/job_log.csv" ]]; then
+        predict="$(awk -F, 'NR>1{s+=$8} END{printf "%.4f", s/3600}' "$DATA_DIR/job_log.csv")"
+    fi
+    other="$(awk -F, -v w="$WORKERS" 'NR>1 && $1 !~ /^predict/ && $5 != "" {
+        s += ($1 == "score" ? w : 1) * $5 } END{printf "%.4f", s/3600}' "$TIME_LOG")"
+    awk -v a="$predict" -v b="$other" 'BEGIN{printf "%.2f", a + b}'
+}
+
+check_core_hours() {
+    local used
+    used="$(core_hours)"
+    echo "CPU-core-hours so far: $used (message line $CORE_HOURS_WARN, stop line $CORE_HOURS_STOP)" |
+        tee -a "$DATA_DIR/run_log.txt"
+    if awk -v u="$used" -v s="$CORE_HOURS_STOP" 'BEGIN{exit !(u >= s)}'; then
+        log "e00775_phases.sh: the stop line of $CORE_HOURS_STOP CPU-core-hours is reached; ask the manager"
+        exit 8
+    fi
+    if awk -v u="$used" -v s="$CORE_HOURS_WARN" 'BEGIN{exit !(u >= s)}'; then
+        log "MESSAGE THE MANAGER: $used CPU-core-hours used, past the $CORE_HOURS_WARN-hour line"
+    fi
+}
+
 run_phase() {
     # run_phase <phase> <memory cap> <script> [arguments...]
     PHASE="$1"
@@ -140,6 +188,8 @@ run_phase() {
         log "e00775_phases.sh: no review marker $DATA_DIR/review_markers/$PHASE.ok; stopping"
         exit 5
     fi
+    check_core_hours
+    wait_for_memory
     local start end peak_file status
     start="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     PHASE_START="$start"
@@ -168,10 +218,7 @@ run_phase() {
     echo "$PHASE,CPU,$start,$end,$seconds,$peak,ok" >>"$TIME_LOG"
     PHASE_START=""
     echo "== $PHASE done in $seconds s, peak $peak KB" | tee -a "$DATA_DIR/run_log.txt"
-    if [[ -f "$DATA_DIR/job_log.csv" ]]; then
-        awk -F, 'NR>1{s+=$8} END{printf "predict jobs so far: %.2f CPU-core-hours\n", s/3600}' \
-            "$DATA_DIR/job_log.csv" | tee -a "$DATA_DIR/run_log.txt"
-    fi
+    check_core_hours
 }
 
 run_phase parameters "$CAP_PARAMETERS" e00775_parameters.py "${PARAMETERS[@]}"

@@ -254,13 +254,20 @@ day.
   the quantiles that the cap had cut, and the bisection bracket of `mixture_quantiles` (2.0 either
   side of the mixture's centre) holds every cap arm B can set.
 - **C (capacity distribution).** Predict-only with the capacity treated as `capacity_before` times
-  S, where log S is normal with mean 0 and standard deviation sigma_f,r. Let F be the CDF of the
-  neural network's mixture in fractions of `capacity_before`, as `mixture_quantiles` clamps it: 0
-  below 0, the mixture's CDF from 0 to 1, and 1 at and above 1. The predictive CDF of each seed is
-  G(y) = sum over j of w_j F(y / s_j), with s_j = exp(sqrt(2) sigma_f,r x_j) and w_j = h_j /
-  sqrt(pi) from the 21 nodes x_j and weights h_j of Gauss-Hermite quadrature
-  (`numpy.polynomial.hermite.hermgauss(21)`). Each of the 11 quantiles is found by 40 steps of
-  bisection on G over [0, max_j s_j], then the 11 are sorted, as `predict_quantiles` sorts them.
+  S, where log S is normal with mean 0 and standard deviation sigma_f,r. Let M be the CDF of the
+  neural network's mixture in fractions of `capacity_before`, and F the CDF of the mixture as
+  `mixture_quantiles` clamps it: 0 below 0, M from 0 to 1, and 1 at and above 1, so F has an atom
+  of mass 1 - M(1) at 1. The predictive CDF of each seed is G(y) = E[F(y / S)], which for y above
+  0 is G(y) = (1 - M(1)) Phi(ln(y) / sigma_f,r) + sum over j of w_j M(min(y / s_j, 1)), where Phi
+  is the standard normal CDF, s_j = exp(sqrt(2) sigma_f,r x_j), and w_j = h_j / sqrt(pi) from the
+  21 nodes x_j and weights h_j of Gauss-Hermite quadrature
+  (`numpy.polynomial.hermite.hermgauss(21)`). The first term integrates the atom at the cap
+  exactly; the nodes integrate only the continuous part. Putting the atom through the nodes
+  instead spreads its mass over 21 separate steps, and missed a Monte Carlo of a mixture with 5% of
+  its mass above 1.0 by 0.007 in fraction units at 21 and at 41 nodes, against 0.0014 or less for
+  the exact atom. Each of the 11 quantiles is found by
+  40 steps of bisection on G over [0, max_j s_j], then the 11 are sorted, as `predict_quantiles`
+  sorts them.
   sigma_f,r is the sample standard deviation (one degree of freedom removed) of the log of the
   99.9th percentile of all non-null half-hours in each non-overlapping 365-day block [r - 365 d, r),
   [r - 730 d, r - 365 d), and so on back to the start of the cleaned record, counting only blocks
@@ -468,11 +475,10 @@ mark that draws a farm's series.
 **Three known-answer checks run before any real number:** arm A at m = 1, arm B at a cap of 1.0, and
 arm C at sigma = 0 each reproduce R-po exactly; arm C's quadrature matches a Monte Carlo of 10^6
 draws of S at every level, within 0.001 in fraction units on a synthetic three-component mixture
-with no mass above 1.0, and within 0.005 on a synthetic mixture with 5% of its mass above 1.0,
-where the 21 nodes put the cap's jump at 21 separate points; and a synthetic farm whose true
-capacity is 1.1 times `capacity_before` shows arm B's cap and arm A's margin moving the right way.
-If the second quadrature check fails, the node count rises to 41 and the compute estimate is
-redone before the full run.
+with no mass above 1.0, and within 0.005 on a synthetic mixture with 5% of its mass above 1.0, at
+sigma 0.03, 0.08, and 0.10; and a synthetic farm whose true capacity is 1.1 times
+`capacity_before` shows arm B's cap and arm A's margin moving the right way. If a quadrature check
+fails, the node count rises to 41 and the compute estimate is redone before the full run.
 
 **The smoke test runs every arm on the real files and the real device (CPU) before the full
 run.** It uses two PM30 seeds of refit 1 and one farm, writes to `.claude/scratch/`, and reads no
@@ -487,19 +493,31 @@ the traceback, and an exit code that differs from the launcher's GPU-busy refusa
 
 **The run needs no GPU.** Predict-only covers 90 neural networks each of PM30 and C30 and 9 each of
 IX and 666 (refits 1 to 3), on about 125,000 to 185,000 rows per network and refit. The estimate is
-about 3 seconds of bisection per neural network for R-po and B, and about 1 minute for each run of
-arm C with 21 nodes. Arm C runs at the pre-registered sigma and at the 3 grid values, so about 14
-CPU-core-hours in all, run as 8 single-thread workers inside the slot the manager assigns. The
-worker sends the manager a "jobs starting" line with the job count, the projected CPU-core-hours,
-the memory caps, and the cores. The stop line is 20 CPU-core-hours, after which the worker asks the
-manager. The per-phase time log records each job's device, start, and end.
+about 3 seconds of bisection per neural network for R-po and B. Arm C measured 19 seconds per
+20,000 synthetic rows on one core of the workstation, so about 2 to 3 minutes per run of arm C.
+Arm C runs at the pre-registered sigma and at the 3 grid values on PM30 and C30, and at the
+pre-registered sigma on IX and 666: 738 runs, about 25 to 35 CPU-core-hours, run as at most 8
+single-thread workers on cores 8 to 15. **That estimate is above the stop line of 20
+CPU-core-hours**, so the predict-only stage of the arms starts only after the smoke test has
+measured the time per run and the manager has agreed a stop line that covers it, or after the
+descriptive sigma grid is cut. The worker sends the manager a "jobs starting" line with the job
+count, the projected CPU-core-hours, the memory cap, and the cores, and a message at 15
+CPU-core-hours. At 20 the code stops before the next job and the worker asks the manager; a higher
+line that the manager agrees is a one-line change to `CORE_HOURS_STOP`, re-checked like any other
+edit to reviewed code. The per-phase time log records each job's device, start, and end.
 
-**The expected peak memory is under 2 GB per worker, capped at 6 GB.** A served file's headline rows
-hold about 435,000 rows by 11 quantiles in float64, about 40 MB; 30 seeds' per-seed tables of one
-refit hold about 185,000 rows by 11 quantiles each, about 500 MB together; one neural network's
-predict-only frame holds 185,000 rows by 18 inputs; arm C's quadrature runs in chunks of 20,000
-rows by 21 nodes by 3 components, about 10 MB per array; and the bootstrap's loss frame holds about
-435,000 rows per arm. Scoring streams one file at a time, and the measured peak goes on the page.
+**Every phase runs in its own systemd scope capped at 12 GB with no swap, and the expected peak is
+about 10 GB for the predict-only phases and under 4 GB for the others.** Each phase starts only
+when `free -g` shows at least 25 GB available. A predict-only worker scans one farm's inputs at a
+time with only the 22 columns the network reads, so it never holds a whole input file, and holds
+about 185,000 rows by 18 inputs (about 30 MB), the mixture's 9 parameters per row (about 13 MB), and
+arm C's quadrature in chunks of 20,000 rows by 21 nodes by 3 components (about 10 MB per array);
+with PyTorch loaded, one worker peaked at 0.9 GB on synthetic rows, so 8 workers take about 8 to
+10 GB of the 12 GB scope. If the smoke test measures more than 1.4 GB per worker, the run uses 6
+workers. Serving runs after the workers exit, and holds 30 seeds' per-seed tables of one refit,
+about 185,000 rows by 18 columns each, about 1 GB together. A served file's headline rows hold about
+435,000 rows by 11 quantiles in float64, about 40 MB, and the bootstrap's loss frame about 435,000
+rows per arm. Scoring streams one file at a time, and the measured peak goes on the page.
 
 ## Order of work and reviews
 

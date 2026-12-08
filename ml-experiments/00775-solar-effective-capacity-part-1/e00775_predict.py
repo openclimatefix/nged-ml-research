@@ -16,8 +16,9 @@ per-seed tables follow the stored fit files' layout (`series`, `time_series_id`,
   afterwards, so that a cap of 1.0 reproduces R-po bit for bit.
 - **Arm C (variants `C`, `Cg0.02`, `Cg0.05`, `Cg0.10`):** the capacity is `capacity_before` times S,
   where log S is normal with mean 0 and standard deviation sigma. `quadrature_quantiles` finds each
-  quantile by 40 steps of bisection on the predictive CDF G(y) = sum_j w_j F(y / s_j), with the 21
-  nodes of Gauss-Hermite quadrature, then sorts the 11. At sigma = 0 the code takes R-po's path.
+  quantile by 40 steps of bisection on the predictive CDF G(y) = E[F(y / S)], with the atom of the
+  clamped mixture at the cap integrated exactly and the continuous part by the 21 nodes of
+  Gauss-Hermite quadrature, then sorts the 11. At sigma = 0 the code takes R-po's path.
 - **Arm A** needs no per-seed table: every quantile times m_r equals the served forecast times m_r,
   so `serve` scales the served R0 by refit (the mean and the sort commute with a positive scale).
 
@@ -30,8 +31,8 @@ then the night clamp; for the 666 file also experiment 668's clamp), partial gri
     export DATA_PATH_INTERNAL=<path to the internal data folder>
     PYTHONPATH=ml-experiments/00666-<slug>:ml-experiments/00668-<slug>:ml-experiments/00742-<slug>:\
 ml-experiments/00745-<slug>:ml-experiments/00775-<slug> OMP_NUM_THREADS=1 \
-        systemd-run --user --scope -p MemoryMax=16G -p MemorySwapMax=0 \
-        .venv/bin/python ml-experiments/00775-*/e00775_predict.py --stage rpo|arms \
+        systemd-run --user --scope -p MemoryMax=12G -p MemorySwapMax=0 -p OOMPolicy=continue \
+        taskset -c 8-15 .venv/bin/python ml-experiments/00775-*/e00775_predict.py --stage rpo|arms \
         [--files PM30] [--refits 2025-11-01] [--seeds 100 101] [--sites F] [--workers 8] \
         [--origin-from 2025-09-15 --origin-to 2025-11-04]
 """
@@ -57,7 +58,6 @@ import e00666_network as network
 import e00666_solar_fit as old_fit
 import e00745_common as e745_paths  # ty: ignore[unresolved-import]
 import e00745_export as e745_export  # ty: ignore[unresolved-import]
-import e00745_solar_fit as e745_fit  # ty: ignore[unresolved-import]
 import e00775_common as paths
 import numpy as np
 import polars as pl
@@ -69,9 +69,8 @@ from studies.pv_dataset import pv_sites
 e745_paths.require_attributes(
     required={
         network: ("MixtureHead", "DEVICE", "predict_quantiles", "mixture_quantiles"),
-        e745_fit: ("load_rows",),
         e745_export: ("served_solar", "daylight_flags", "SOLAR_KEYS"),
-        old_fit: ("COLUMNS", "month_add", "REFIT_MONTHS"),
+        old_fit: ("COLUMNS", "month_add", "REFIT_MONTHS", "MAX_LEAD_HOURS"),
     }
 )
 torch.set_num_threads(1)
@@ -113,35 +112,41 @@ def quadrature_quantiles(
     sigma: float,
     levels: tuple[float, ...] = paths.LEVELS,
     nodes: int = paths.QUADRATURE_NODES,
-    exact_atoms: bool = False,
 ) -> np.ndarray:
     """Return the sorted quantiles of arm C's predictive distribution, in fractions.
 
-    Let F be the CDF of the network's mixture in fractions of `capacity_before`, as
-    `mixture_quantiles` clamps it: 0 below 0, the mixture's CDF from 0 to 1, and 1 at and above 1.
-    The predictive CDF is G(y) = sum_j w_j F(y / s_j), with s_j = exp(sqrt(2) sigma x_j) and
-    w_j = h_j / sqrt(pi) from the nodes x_j and weights h_j of Gauss-Hermite quadrature. Each level
-    is found by 40 steps of bisection on G over [0, max_j s_j].
+    Let M be the CDF of the network's mixture in fractions of `capacity_before`, and F the CDF of
+    the mixture clamped to [0, 1], as `mixture_quantiles` clamps it: 0 below 0, M from 0 to 1, and
+    1 at and above 1. F has an atom of mass M(0) at 0 and an atom of mass 1 - M(1) at 1. With the
+    capacity scale S, where log S is normal with mean 0 and standard deviation sigma, the predictive
+    CDF is G(y) = E[F(y / S)]. For y > 0, F(y / S) = M(min(y / S, 1)) + (1 - M(1)) 1[S <= y], so
 
-    The clamp puts an atom of mass M(0) at 0 and an atom of mass 1 - M(1) at 1, where M is the
-    mixture's CDF. With `exact_atoms` the 21 nodes integrate only the continuous part and the atom
-    at 1 is integrated exactly: G(y) = M(0) + (1 - M(1)) Phi(ln(y) / sigma) + sum_j w_j (M(min(y /
-    s_j, 1)) - M(0)). The two forms are the same G; the second removes the 21 separate steps that
-    the first puts at the atom.
+        G(y) = (1 - M(1)) Phi(ln(y) / sigma) + sum_j w_j M(min(y / s_j, 1)),
+
+    with s_j = exp(sqrt(2) sigma x_j) and w_j = h_j / sqrt(pi) from the nodes x_j and weights h_j
+    of Gauss-Hermite quadrature. The atom at 1 is integrated exactly by the normal CDF Phi, and the
+    nodes integrate only the continuous part, so the atom's mass is not spread over 21 separate
+    steps. The atom at 0 needs no term: M(min(0 / s_j, 1)) = M(0) at every node. Each level is
+    found by 40 steps of bisection on G over [0, max_j s_j].
 
     Args:
         weights: The mixture weights, shape (rows, 3).
         means: The component means of the residual from `mu`, shape (rows, 3).
         stds: The component standard deviations, shape (rows, 3).
         mu: The mixture's centre per row, shape (rows,).
-        sigma: The standard deviation of log S; 0 returns the quantiles of F itself.
+        sigma: The standard deviation of log S, above 0 (`predict_spread` routes 0 to R-po).
         levels: The quantile levels.
         nodes: The number of Gauss-Hermite nodes.
-        exact_atoms: Integrate the atom at the cap exactly instead of by the nodes.
 
     Returns:
         The quantiles, shape (rows, levels), sorted along the last axis.
+
+    Raises:
+        ValueError: If `sigma` is not above 0.
     """
+    if not sigma > 0.0:
+        msg = f"sigma must be above 0, got {sigma}"
+        raise ValueError(msg)
     x, h = hermgauss(nodes)
     scale = np.exp(np.sqrt(2.0) * sigma * x)
     node_weight = h / np.sqrt(np.pi)
@@ -149,24 +154,19 @@ def quadrature_quantiles(
     for first in range(0, len(mu), QUADRATURE_CHUNK):
         sl = slice(first, first + QUADRATURE_CHUNK)
         w, m, s, c = weights[sl], means[sl], stds[sl], mu[sl]
-        low = (w * ndtr((0.0 - c[:, None] - m) / s)).sum(axis=1)
         high = (w * ndtr((1.0 - c[:, None] - m) / s)).sum(axis=1)
         for k, level in enumerate(levels):
             lo = np.zeros(len(c))
             hi = np.full(len(c), float(scale.max()))
             for _ in range(BISECTION_STEPS):
                 mid = 0.5 * (lo + hi)
-                y = mid[:, None] / scale[None, :]
-                inside = np.minimum(y, 1.0) if exact_atoms else y
+                inside = np.minimum(mid[:, None] / scale[None, :], 1.0)
                 mixture = (
                     w[:, None, :]
                     * ndtr((inside[:, :, None] - c[:, None, None] - m[:, None, :]) / s[:, None, :])
                 ).sum(axis=2)
-                if exact_atoms:
-                    atom = (1.0 - high) * ndtr(np.log(mid) / sigma)
-                    cdf = low + atom + ((mixture - low[:, None]) * node_weight[None, :]).sum(axis=1)
-                else:
-                    cdf = (np.where(y >= 1.0, 1.0, mixture) * node_weight[None, :]).sum(axis=1)
+                atom = (1.0 - high) * ndtr(np.log(mid) / sigma)
+                cdf = atom + (mixture * node_weight[None, :]).sum(axis=1)
                 below = cdf < level
                 lo, hi = np.where(below, mid, lo), np.where(below, hi, mid)
             out[sl, k] = 0.5 * (lo + hi)
@@ -232,7 +232,6 @@ def predict_spread(
                 stds=s[rows],
                 mu=mu[rows],
                 sigma=float(value),
-                exact_atoms=paths.EXACT_ATOMS,
             ).astype(np.float32)
     return np.sort(result, axis=1)
 
@@ -260,16 +259,34 @@ def window_of(*, job: Job) -> tuple[datetime, datetime]:
 def target_rows(
     *, file: str, refit: datetime, sites: tuple[str, ...], first: datetime, last: datetime
 ) -> pl.DataFrame:
-    """Return the file's daylight rows with lead below 348 h of the origins in [first, last)."""
+    """Return the file's daylight rows with lead below 348 h of the origins in [first, last).
+
+    The rows are those of `e00745_solar_fit.load_rows` (the same filter, null check, and sort), but
+    each farm's file is scanned with the filter pushed down and only the columns the network reads,
+    so a worker never holds a farm's whole file, and the inputs' `actual` column is never read.
+    """
     spec = paths.FILES[file]
-    rows = e745_fit.load_rows(
-        inputs=spec.inputs,
-        sites=list(sites),
-        daylight=spec.daylight,
-        init_from=first,
-        init_to=last,
+    keep = (
+        pl.col(spec.daylight)
+        & (pl.col("lead_hours") < old_fit.MAX_LEAD_HOURS)
+        & (pl.col("init_time") >= first)
+        & (pl.col("init_time") < last)
     )
-    rows = rows.filter((pl.col("init_time") >= first) & (pl.col("init_time") < last))
+    columns = ["series", "time_series_id", "init_time", "time", *old_fit.COLUMNS, "pl_mean"]
+    rows = pl.concat(
+        [
+            pl.scan_parquet(spec.inputs / f"{s}.parquet")
+            .filter(keep)
+            .select(list(dict.fromkeys(columns)))
+            .collect()
+            for s in sites
+        ]
+    )
+    missing = rows.select(pl.col(list(old_fit.COLUMNS)).null_count()).row(0)
+    if any(missing):
+        msg = f"{spec.daylight} rows with missing inputs: {missing}"
+        raise ValueError(msg)
+    rows = rows.sort("series", "init_time", "time")
     if rows.height == 0:
         msg = f"{file} refit {refit:%Y-%m-%d}: no target rows in [{first}, {last})"
         raise ValueError(msg)
@@ -287,7 +304,7 @@ def stamp_of(*, job: Job, variant: str) -> str:
     state = paths.FILES[job.file].model_path(job.refit, job.seed)
     parameters = hashlib.sha256(paths.PARAMETERS_PATH.read_bytes()).hexdigest()
     options = (
-        f"{paths.EXACT_ATOMS} {job.file} {job.refit} {job.seed} {variant} {job.sites} "
+        f"{job.file} {job.refit} {job.seed} {variant} {job.sites} "
         f"{window_of(job=job)} "
         f"{state.stat().st_size} {parameters}"
     )
@@ -314,8 +331,8 @@ def identity_stats(*, job: Job, table: pl.DataFrame) -> dict[str, float | int]:
         The row count, the maximum and mean absolute differences, and the capacity gap.
 
     Raises:
-        ValueError: If the stored table holds a row that R-po's table lacks, or the stored
-            `new_mw` differs from `capacity_before`.
+        ValueError: If the stored table holds a row that R-po's table lacks, or, over a full
+            window, the two tables differ in row count.
     """
     stored_path = (
         paths.FILES[job.file].fit_dir / f"refit={job.refit:%Y-%m-%d}_seed={job.seed}.parquet"
@@ -485,10 +502,13 @@ def jobs_for(*, args: argparse.Namespace) -> list[Job]:
 
 
 def projected_core_hours(*, jobs: list[Job]) -> float:
-    """Return the plan's estimate: 3 s per R-po or B variant and 60 s per arm C variant per job."""
+    """Return the plan's estimate: 3 s per R-po or B variant and 150 s per arm C variant per job.
+
+    Arm C's 150 s is the measured 19 s per 20,000 synthetic rows scaled to about 155,000 rows.
+    """
     seconds = sum(
         3.0 * sum(v in ("Rpo", "B") for v in j.variants)
-        + 60.0 * sum(v.startswith("C") for v in j.variants)
+        + 150.0 * sum(v.startswith("C") for v in j.variants)
         for j in jobs
     )
     return seconds / 3600.0
@@ -657,17 +677,26 @@ def main() -> None:
     print(
         f"JOBS STARTING: {len(jobs)} jobs of stage {args.stage}, projected "
         f"{projected_core_hours(jobs=jobs):.1f} CPU-core-hours, stop line "
-        f"{paths.CORE_HOURS_STOP:.0f}, {args.workers} single-thread workers, memory cap per "
-        f"worker 6 GB, device CPU",
+        f"{paths.CORE_HOURS_STOP:.0f} (message at {paths.CORE_HOURS_WARN:.0f}), {args.workers} "
+        f"single-thread workers in one memory-capped scope (12 GB for all workers), device CPU",
         flush=True,
     )
     started = time.time()
+    warned = core_hours_used() >= paths.CORE_HOURS_WARN
     with multiprocessing.get_context("spawn").Pool(args.workers, maxtasksperchild=40) as pool:
         results = []
         for done, result in enumerate(pool.imap_unordered(guarded_job, jobs), start=1):
             results.append(result)
             if done % 10 == 0 or done == len(jobs):
                 print(f"{done}/{len(jobs)} jobs, {time.time() - started:.0f} s", flush=True)
+            if not warned and core_hours_used() >= paths.CORE_HOURS_WARN:
+                warned = True
+                print(
+                    f"MESSAGE THE MANAGER: {core_hours_used():.1f} CPU-core-hours used, past the "
+                    f"{paths.CORE_HOURS_WARN:.0f}-hour message line; the stop line is "
+                    f"{paths.CORE_HOURS_STOP:.0f}",
+                    flush=True,
+                )
     if any(r.get("skipped") for r in results):
         print(
             f"CPU-core-hour stop line reached ({core_hours_used():.1f} h); ask the manager "

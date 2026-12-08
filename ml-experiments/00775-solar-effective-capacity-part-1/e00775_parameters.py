@@ -322,17 +322,19 @@ def main() -> None:
             time_series_id=row["time_series_id"], refit=row["refit"], old_mw=row["old_mw"]
         )["new_mw"]
         if abs(reference - row["capacity_before_mw"]) > 1e-9 * reference:
-            msg = f"capacity_before differs from experiment 666's for farm {row['site']}"
+            msg = "capacity_before differs from experiment 666's for a farm"
             raise AssertionError(msg)
     print(
         "## Parameters per farm and refit (interim; capacity in MW is private, so this table "
-        "prints ratios)"
+        "prints ratios, and each farm by its private chart label)"
     )
+    labels = paths.farm_labels(time_series_ids=sites["time_series_id"].to_list())
     shown = table.with_columns(
+        farm=pl.col("time_series_id").replace_strict(labels, return_dtype=pl.String),
         capacity_over_stored=pl.col("capacity_before_mw") / pl.col("old_mw"),
         clip_over_capacity=pl.col("clip"),
     ).select(
-        "site",
+        "farm",
         "refit",
         "capacity_over_stored",
         "m",
@@ -345,7 +347,7 @@ def main() -> None:
         "sigma_fallback",
     )
     with pl.Config(tbl_rows=60, tbl_cols=20):
-        print(shown.sort("refit", "site"))
+        print(shown.sort("refit", "farm"))
     print(f"latest power read per parameter: before each refit (max {table['latest_read'].max()})")
     paths.PARAMETERS_PATH.parent.mkdir(parents=True, exist_ok=True)
     tmp = paths.PARAMETERS_PATH.with_suffix(".tmp")
