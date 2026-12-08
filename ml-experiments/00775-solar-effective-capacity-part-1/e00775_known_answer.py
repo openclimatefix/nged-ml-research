@@ -42,8 +42,8 @@ import e00775_parameters as parameters
 import e00775_predict as predict
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
-from torch import nn  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
+from torch import nn  # ty: ignore[import-not-found]
 
 LATITUDE = 52.0
 LONGITUDE = -1.0

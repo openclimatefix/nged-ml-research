@@ -38,8 +38,8 @@ from typing import Final
 os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 
 import altair as alt
-import e00742_charts as e742_charts  # ty: ignore[unresolved-import]
-import e00745_common as e745_paths  # ty: ignore[unresolved-import]
+import e00742_charts as e742_charts  # ty: ignore[import-not-found]
+import e00745_common as e745_paths  # ty: ignore[import-not-found]
 import e00775_common as paths
 import e00775_rows as rows_lib
 import e00775_score as score
@@ -108,7 +108,7 @@ def raw_data_chart(*, look: pl.DataFrame, labels: dict[int, str]) -> alt.VConcat
             ]
         )
         bars = (
-            alt.Chart(farm.select("ratio"))  # ty: ignore[unresolved-attribute]
+            alt.Chart(farm.select("ratio"))  # ty: ignore[missing-attribute]
             .mark_bar(color=ocf.GREY_2, aria=False)
             .encode(
                 x=alt.X(
@@ -120,7 +120,7 @@ def raw_data_chart(*, look: pl.DataFrame, labels: dict[int, str]) -> alt.VConcat
             )
         )
         lines = (
-            alt.Chart(rules)  # ty: ignore[unresolved-attribute]
+            alt.Chart(rules)  # ty: ignore[missing-attribute]
             .mark_rule(strokeWidth=2)
             .encode(
                 x="x:Q",
@@ -221,7 +221,7 @@ def gallery_chart(*, file: str, picked: pl.DataFrame, smoke: bool) -> alt.VConca
         observed = observed_day(day=day, smoke=smoke)
         r_name = ARM_NAMES["R"]
         band = (
-            alt.Chart(forecast.filter(pl.col("arm") == r_name))  # ty: ignore[unresolved-attribute]
+            alt.Chart(forecast.filter(pl.col("arm") == r_name))  # ty: ignore[missing-attribute]
             .mark_area(opacity=0.25, color=ocf.GREY_2, aria=False)
             .encode(
                 x=alt.X("hour:Q", scale=HOUR_SCALE, axis=HOUR_AXIS),
@@ -230,17 +230,17 @@ def gallery_chart(*, file: str, picked: pl.DataFrame, smoke: bool) -> alt.VConca
             )
         )
         median = (
-            alt.Chart(forecast.filter(pl.col("arm") == r_name))  # ty: ignore[unresolved-attribute]
+            alt.Chart(forecast.filter(pl.col("arm") == r_name))  # ty: ignore[missing-attribute]
             .mark_line(color=ocf.BLACK_1, strokeDash=[4, 3], aria=False, clip=True)
             .encode(x="hour:Q", y="q50:Q")
         )
         q99 = (
-            alt.Chart(forecast)  # ty: ignore[unresolved-attribute]
+            alt.Chart(forecast)  # ty: ignore[missing-attribute]
             .mark_line(aria=False, clip=True)
             .encode(x="hour:Q", y=alt.Y("q99:Q"), color=colour_scale())
         )
         dots = (
-            alt.Chart(observed)  # ty: ignore[unresolved-attribute]
+            alt.Chart(observed)  # ty: ignore[missing-attribute]
             .mark_circle(color=ocf.BLACK_1, size=22, aria=False, clip=True)
             .encode(x="hour:Q", y="observed:Q")
         )
@@ -250,7 +250,7 @@ def gallery_chart(*, file: str, picked: pl.DataFrame, smoke: bool) -> alt.VConca
             )
         )
     return (
-        alt.vconcat(*panels)
+        alt.vconcat(*panels)  # ty: ignore[missing-attribute]
         .resolve_scale(color="shared")
         .properties(
             title=alt.TitleParams(
@@ -313,10 +313,10 @@ def tail_chart(*, contrasts: pl.DataFrame, files: list[str]) -> alt.VConcatChart
             ),
         )
         layers = [
-            alt.Chart(data)  # ty: ignore[unresolved-attribute]
+            alt.Chart(data)  # ty: ignore[missing-attribute]
             .mark_rule(aria=False)
             .encode(x="lo:Q", x2="hi:Q", y=y, color=colour_scale()),
-            alt.Chart(data)  # ty: ignore[unresolved-attribute]
+            alt.Chart(data)  # ty: ignore[missing-attribute]
             .mark_circle(size=60, aria=False)
             .encode(
                 x=alt.X("point:Q", title=title, scale=alt.Scale(zero=True)),
@@ -326,18 +326,18 @@ def tail_chart(*, contrasts: pl.DataFrame, files: list[str]) -> alt.VConcatChart
         ]
         if rule is not None:
             layers.append(
-                alt.Chart(pl.DataFrame({"x": [rule], "label": [rule_label]}))  # ty: ignore[unresolved-attribute]
+                alt.Chart(pl.DataFrame({"x": [rule], "label": [rule_label]}))  # ty: ignore[missing-attribute]
                 .mark_rule(strokeDash=[4, 3], color=ocf.GREY_1)
                 .encode(x="x:Q")
             )
             layers.append(
-                alt.Chart(pl.DataFrame({"x": [rule], "label": [rule_label]}))  # ty: ignore[unresolved-attribute]
+                alt.Chart(pl.DataFrame({"x": [rule], "label": [rule_label]}))  # ty: ignore[missing-attribute]
                 .mark_text(align="left", dx=4, dy=-4, color=ocf.GREY_1, baseline="bottom")
                 .encode(x="x:Q", text="label:N", y=alt.value(0))
             )
         panels.append(alt.layer(*layers).properties(width=PLOT_WIDTH, height=36 * len(files)))
     return (
-        alt.vconcat(*panels)
+        alt.vconcat(*panels)  # ty: ignore[missing-attribute]
         .resolve_scale(color="shared")
         .properties(
             title=alt.TitleParams(
@@ -412,7 +412,7 @@ def response_chart(*, files: tuple[str, ...] = paths.GRID_FILES) -> alt.VConcatC
         for metric in ("T", "CRPS", "Believability share"):
             part = data.filter(pl.col("family") == family)
             line = (
-                alt.Chart(part.filter(~pl.col("pre")))  # ty: ignore[unresolved-attribute]
+                alt.Chart(part.filter(~pl.col("pre")))  # ty: ignore[missing-attribute]
                 .mark_line(point=True, aria=False)
                 .encode(
                     x=alt.X("x:Q", title=x_title, scale=alt.Scale(zero=False)),
@@ -427,13 +427,13 @@ def response_chart(*, files: tuple[str, ...] = paths.GRID_FILES) -> alt.VConcatC
                 )
             )
             marked = (
-                alt.Chart(part.filter(pl.col("pre")))  # ty: ignore[unresolved-attribute]
+                alt.Chart(part.filter(pl.col("pre")))  # ty: ignore[missing-attribute]
                 .mark_point(shape="diamond", size=140, filled=True, aria=False)
                 .encode(x="x:Q", y=f"{metric}:Q", color="file:N")
             )
             panels.append(alt.layer(line, marked).properties(width=PLOT_WIDTH, height=110))
     return (
-        alt.vconcat(*panels)
+        alt.vconcat(*panels)  # ty: ignore[missing-attribute]
         .resolve_scale(color="shared")
         .properties(
             title=alt.TitleParams(
@@ -480,7 +480,7 @@ def clip_chart(*, files: tuple[str, ...] = paths.GRID_FILES) -> alt.VConcatChart
             )
         )
         panels.append(
-            alt.Chart(data)  # ty: ignore[unresolved-attribute]
+            alt.Chart(data)  # ty: ignore[missing-attribute]
             .mark_bar(aria=False)
             .encode(
                 x=alt.X(
@@ -504,7 +504,7 @@ def clip_chart(*, files: tuple[str, ...] = paths.GRID_FILES) -> alt.VConcatChart
             .properties(width=PLOT_WIDTH, height=130, title=file)
         )
     return (
-        alt.vconcat(*panels)
+        alt.vconcat(*panels)  # ty: ignore[missing-attribute]
         .resolve_scale(color="shared")
         .properties(
             title=alt.TitleParams(
@@ -560,22 +560,22 @@ def horizon_chart(*, day: dict, best_arm: str, smoke: bool) -> alt.VConcatChart:
             axis=alt.Axis(values=list(range(0, 15, 2))),
         )
         band = (
-            alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+            alt.Chart(frame)  # ty: ignore[missing-attribute]
             .mark_area(opacity=0.25, color=ARM_COLOURS[arm], aria=False)
             .encode(x=x, y="q05:Q", y2="q95:Q")
         )
         q99 = (
-            alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+            alt.Chart(frame)  # ty: ignore[missing-attribute]
             .mark_line(color=ARM_COLOURS[arm], strokeWidth=1, aria=False)
             .encode(x="days:Q", y="q99:Q")
         )
         q50 = (
-            alt.Chart(frame)  # ty: ignore[unresolved-attribute]
+            alt.Chart(frame)  # ty: ignore[missing-attribute]
             .mark_line(color=ARM_COLOURS[arm], strokeDash=[4, 3], aria=False)
             .encode(x="days:Q", y="q50:Q")
         )
         dots = (
-            alt.Chart(obs)  # ty: ignore[unresolved-attribute]
+            alt.Chart(obs)  # ty: ignore[missing-attribute]
             .mark_circle(color=ocf.BLACK_1, size=8, aria=False)
             .encode(x="days:Q", y="observed:Q")
         )

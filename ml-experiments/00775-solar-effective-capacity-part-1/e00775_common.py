@@ -31,8 +31,8 @@ from typing import Final
 
 import e00666_common as common
 import e00666_solar_fit as old_fit
-import e00742_common as e742_paths  # ty: ignore[unresolved-import]
-import e00745_common as e745_paths  # ty: ignore[unresolved-import]
+import e00742_common as e742_paths  # ty: ignore[import-not-found]
+import e00745_common as e745_paths  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 e745_paths.require_attributes(

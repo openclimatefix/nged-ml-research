@@ -101,7 +101,7 @@ def capacity_before_mw(*, power: pl.DataFrame, refit: datetime) -> tuple[float, 
         start=refit - timedelta(days=CAPACITY_DAYS),
         end=refit,
     )
-    return percentile(values=rows["power"].to_numpy()), rows["time"].max()  # ty: ignore[invalid-return-type]
+    return percentile(values=rows["power"].to_numpy()), rows["time"].max()  # ty: ignore[invalid-explicit-return]
 
 
 def margin_counts(
@@ -141,8 +141,8 @@ def pooled_margin(*, counts: list[MarginCounts]) -> tuple[float, bool, np.ndarra
     share = sum(c.exceed for c in counts) / total
     ok = np.flatnonzero(share <= paths.MARGIN_SHARE_MAX)
     if len(ok) == 0:
-        return FALLBACK_MARGIN, False, share  # ty: ignore[invalid-return-type]
-    return paths.MARGIN_STEPS[int(ok[0])], True, share  # ty: ignore[invalid-return-type]
+        return FALLBACK_MARGIN, False, share  # ty: ignore[invalid-explicit-return]
+    return paths.MARGIN_STEPS[int(ok[0])], True, share  # ty: ignore[invalid-explicit-return]
 
 
 def clip_ratio(
@@ -170,8 +170,8 @@ def clip_ratio(
         .filter(pl.col("n") >= MIN_DAY_HALF_HOURS)
     )
     if third.height == 0:
-        return 1.0, rows["time"].max()  # ty: ignore[invalid-return-type]
-    return max(float(third["third"].max()) / capacity_mw, 1.0), rows["time"].max()  # ty: ignore[invalid-argument-type, invalid-return-type]
+        return 1.0, rows["time"].max()  # ty: ignore[invalid-explicit-return]
+    return max(float(third["third"].max()) / capacity_mw, 1.0), rows["time"].max()  # ty: ignore[invalid-argument-type, invalid-explicit-return]
 
 
 def spread(
@@ -202,8 +202,8 @@ def spread(
         logs.append(float(np.log(percentile(values=rows["power"].to_numpy()))))
         latest = max(latest, rows["time"].max())  # ty: ignore[invalid-argument-type]
     if len(logs) < MIN_BLOCKS:
-        return None, len(logs), latest  # ty: ignore[invalid-return-type]
-    return float(np.std(logs, ddof=1)), len(logs), latest  # ty: ignore[invalid-return-type]
+        return None, len(logs), latest  # ty: ignore[invalid-explicit-return]
+    return float(np.std(logs, ddof=1)), len(logs), latest  # ty: ignore[invalid-explicit-return]
 
 
 def parameter_table(

@@ -59,12 +59,12 @@ for _name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
 
 import e00666_network as network
 import e00666_solar_fit as old_fit
-import e00745_common as e745_paths  # ty: ignore[unresolved-import]
-import e00745_export as e745_export  # ty: ignore[unresolved-import]
+import e00745_common as e745_paths  # ty: ignore[import-not-found]
+import e00745_export as e745_export  # ty: ignore[import-not-found]
 import e00775_common as paths
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from numpy.polynomial.hermite import hermgauss
 from scipy.special import ndtr
 from studies.pv_dataset import pv_sites
@@ -603,7 +603,7 @@ def served_frames(
         )
     frame = pl.concat(pieces).sort("time_series_id", "nwp_init_time", "valid_time")
     if file == "666":
-        import e00668_clamp_fixes as clamp  # ty: ignore[unresolved-import]
+        import e00668_clamp_fixes as clamp  # ty: ignore[import-not-found]
 
         frame = clamp.clamp_solar(frame=frame)[0]
     return frame
@@ -718,8 +718,8 @@ def controls(*, results: list[dict[str, object]]) -> dict[str, object]:
     worst = max(s["max_abs"] for s in stats)  # ty: ignore[invalid-argument-type, not-subscriptable]
     ratios: dict[str, float] = {}
     for s in stats:
-        ratios.update(s.get("ratios", {}))  # ty: ignore[unresolved-attribute]
-    ratios_ok = all(s.get("ratio_ok", True) for s in stats)  # ty: ignore[unresolved-attribute]
+        ratios.update(s.get("ratios", {}))  # ty: ignore[missing-attribute]
+    ratios_ok = all(s.get("ratio_ok", True) for s in stats)  # ty: ignore[missing-attribute]
     verdict: dict[str, object] = {
         "tables": len(stats),
         "max_abs": worst,

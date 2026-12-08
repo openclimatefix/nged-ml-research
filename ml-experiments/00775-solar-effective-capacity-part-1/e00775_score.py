@@ -41,7 +41,7 @@ os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 for _name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
     os.environ.setdefault(_name, "1")
 
-import e00745_common as e745_paths  # ty: ignore[unresolved-import]
+import e00745_common as e745_paths  # ty: ignore[import-not-found]
 import e00775_common as paths
 import e00775_rows as rows_lib
 import numpy as np
@@ -725,8 +725,8 @@ def full(*, smoke: bool, workers: int, resamples: int) -> None:
             farms = belief.get("farms", {})
             by_farm = ", ".join(
                 f"{labels[k]} {v[1]:.3f} (n {v[0]})"
-                for k, v in sorted(farms.items(), key=lambda kv: labels[kv[0]])  # ty: ignore[unresolved-attribute]
-            )  # ty: ignore[invalid-argument-type, unresolved-attribute]
+                for k, v in sorted(farms.items(), key=lambda kv: labels[kv[0]])  # ty: ignore[missing-attribute]
+            )  # ty: ignore[invalid-argument-type, missing-attribute]
             out.append(
                 f"{paths.arm_label(arm)}: n {belief.get('n')}, share {belief.get('share')}, "
                 f"gap above 2 points {belief.get('gap2_share')}, "
