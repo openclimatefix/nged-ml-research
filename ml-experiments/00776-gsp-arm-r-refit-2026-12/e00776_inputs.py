@@ -132,7 +132,6 @@ def frames(*, workers: int) -> None:
 
 def summaries() -> None:
     import e00087_common as common  # ty: ignore[unresolved-import]
-    import e00397_prep as prep  # ty: ignore[unresolved-import]
     import e00633_nodes as n633  # ty: ignore[unresolved-import]
 
     out = INPUTS / "ens_summary_nodes"
@@ -153,7 +152,6 @@ def summaries() -> None:
     print("node summaries:", len(files), "files, from", days[0], "to", days[-1], "gaps", gaps)
     assert days[-1] == LAST_RUN.date(), days[-1]
     assert not gaps, gaps
-    _ = prep
 
 
 # --- tables -------------------------------------------------------------------------------------

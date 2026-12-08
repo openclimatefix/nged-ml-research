@@ -15,14 +15,14 @@ installed arm R and before experiment 669's closure is imported:
 - the refit: `e00397_prep.refit_of` and `e00669_fold.month_start` return `E00776_REFIT_TIME` for the
   month 2026-12 (the first of the month for every other month), and the fold's month list is
   ("2026-12",);
-- `E00776_TEST_FROM` (an ISO date), when set, opens the scored window of the fold at that date, so the
+- `E00776_TEST_FROM` (an ISO date, required; 2026-12-01), opens the scored window of the fold at that date, so the
   prediction pass of the export reaches origins before the refit time (as experiment 774 does);
 - the manifest names experiment 776 and `model_release` is 1; the refit time and cut-off in the
   manifest are rewritten afterwards by `e00776_finalise.py`;
 - `e00740_fit.stored_difference` returns 0.0, because experiment 669 stored no forecast for 2026-12.
 
 Usage: python e00776_run.py {fit|bundle} [the arguments of e00740_fit.py or e00740_bundle.py]
-Environment: `E00776_REFIT_TIME` (e.g. 2026-12-08T00:00:00+00:00), `DATA_PATH_INTERNAL`.
+Environment: `E00776_TEST_FROM`, `E00776_ROOT` (a scratch folder for a smoke run), `E00776_REFIT_TIME` (e.g. 2026-12-08T00:00:00+00:00), `DATA_PATH_INTERNAL`.
 """
 
 import os
@@ -39,16 +39,22 @@ MONTH = "2026-12"
 REFIT_TIME = datetime.fromisoformat(os.environ["E00776_REFIT_TIME"])
 assert REFIT_TIME.tzinfo is not None and REFIT_TIME.strftime("%Y-%m") == MONTH, REFIT_TIME
 
-os.environ["E00740_ROOT"] = str(ROOT)
+ARM_ROOT = Path(os.environ.get("E00776_ROOT") or ROOT)
+"""Where arm R's own files go: this experiment's data folder, or a scratch folder in a smoke run."""
+os.environ["E00740_ROOT"] = str(ARM_ROOT)
 import e00740_common as mine  # noqa: E402  # ty: ignore[unresolved-import]
 
 mine.MONTHS = (MONTH,)
+mine.SMOKE_MONTH = MONTH
 mine.NAME = "00776-gsp-arm-r-refit-2026-12"
 
 _observed = mine.arm_root(arm="R") / "inputs" / "observed.parquet"
 _observed.parent.mkdir(parents=True, exist_ok=True)
-if not _observed.exists():
+if not _observed.is_symlink():
     _observed.symlink_to(E774_WORK / "observed.parquet")
+_raw_test = mine.arm_root(arm="R") / "inputs" / "raw_test"
+if not _raw_test.exists():  # a smoke run under a scratch root reads the real test matrices
+    _raw_test.symlink_to(ROOT / "arm_R" / "inputs" / "raw_test")
 
 _original_install_arm = mine.install_arm
 
@@ -72,7 +78,7 @@ def _patch_closure() -> None:
 
     prep.refit_of = refit_of
     fold.month_start = lambda *, month: refit_of(month=month)  # ty: ignore[invalid-assignment]
-    test_from = os.environ.get("E00776_TEST_FROM")
+    test_from = os.environ["E00776_TEST_FROM"]  # required: fit, readout, and export all read it
     if test_from:
         start = datetime.fromisoformat(test_from).replace(tzinfo=UTC)
         installed = fold.install
@@ -130,4 +136,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-    _ = Path

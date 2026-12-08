@@ -14,6 +14,7 @@ Usage: python e00776_finalise.py BUNDLE_DIR --refit-time 2026-12-08T00:00:00+00:
 import argparse
 import hashlib
 import json
+import os
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -35,6 +36,7 @@ def main() -> None:
     bundle = Path(args.bundle).resolve()
     refit = datetime.fromisoformat(args.refit_time)
     assert refit.tzinfo is not None
+    assert os.environ.get("E00776_REFIT_TIME") == args.refit_time, "differs from the fit's refit time"
     manifest = json.loads((bundle / "manifest.json").read_text())
     assert manifest["refit_month"] == refit.strftime("%Y-%m"), manifest["refit_month"]
     assert manifest["model_release"] == 1, manifest["model_release"]
@@ -47,6 +49,11 @@ def main() -> None:
     readme = (bundle / "README.md").read_text()
     assert OLD_LINE in readme, "README.md no longer holds the model_release sentence"
     (bundle / "README.md").write_text(readme.replace(OLD_LINE, NEW_LINE))
+    readme = (bundle / "README.md").read_text().replace(
+        "refit of research experiment 740's lag network",
+        "refit of research experiment 776's lag network (recipe of experiment 740's arm R)",
+    )
+    (bundle / "README.md").write_text(readme)
     manifest["sha256"]["README.md"] = sha256(path=bundle / "README.md")
     manifest["finalised_utc"] = datetime.now(UTC).isoformat(timespec="seconds")
     (bundle / "manifest.json").write_text(json.dumps(manifest, indent=1) + "\n")
