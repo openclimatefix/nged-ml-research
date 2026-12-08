@@ -33,11 +33,39 @@ for _x in (x667, x677):
     _x.GRID_END = GRID_END  # ty: ignore[invalid-assignment]
 
 if os.environ.get("E00774_REFIT_TIME"):
+    import e00397_prep as prep  # ty: ignore[unresolved-import]
+    import e00428_data as data  # ty: ignore[unresolved-import]
     import e00677_fold as fold  # ty: ignore[unresolved-import]
 
-    fold.FINAL_START = datetime.fromisoformat(os.environ["E00774_REFIT_TIME"])  # ty: ignore[invalid-assignment]
-    assert fold.FINAL_START.tzinfo is not None
-    print("E00774 refit time", fold.FINAL_START, flush=True)
+    REFIT_TIME: Final[datetime] = datetime.fromisoformat(os.environ["E00774_REFIT_TIME"])
+    assert REFIT_TIME.tzinfo is not None
+    fold.FINAL_START = REFIT_TIME  # ty: ignore[invalid-assignment]
+    _first_of_month_refit_of = prep.refit_of
+
+    def refit_of(*, month: str) -> datetime:
+        """Return the refit time for the fold's month, and the first of the month for any other month.
+
+        `e00397_prep.refit_of` feeds `e00510_common.month_start`, which every cut-off of experiments
+        510, 559, 574, and 511 derives from: the base rows, standardiser, pre-training, step 2, and
+        the day suffix of the fine-tune file names.
+        """
+        return REFIT_TIME if month == fold.FINAL_MONTH else _first_of_month_refit_of(month=month)
+
+    prep.refit_of = refit_of  # ty: ignore[invalid-assignment]
+    if os.environ.get("E00774_TEST_FROM"):
+        # The prediction pass of `e00774_capture.py` scores origins from the first of the month, which
+        # are before the refit time, so the test rows alone use the first-of-month start.
+        _build_test = data.build_test
+
+        def build_test(*, month, standardiser):
+            prep.refit_of = _first_of_month_refit_of  # ty: ignore[invalid-assignment]
+            try:
+                return _build_test(month=month, standardiser=standardiser)
+            finally:
+                prep.refit_of = refit_of  # ty: ignore[invalid-assignment]
+
+        data.build_test = build_test
+    print("E00774 refit time", REFIT_TIME, flush=True)
 
 if os.environ.get("E00704_ARM"):
     import e00704_arm as arm  # ty: ignore[unresolved-import]

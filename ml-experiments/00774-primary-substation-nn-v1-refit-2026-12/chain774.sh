@@ -19,7 +19,7 @@ export E00774_REFIT_TIME
 R=$BASE/arms/$ARM
 export E00704_ARM=$ARM E00677_ROOT=$R E00677_SPAN=1 E00677_MONTH=$M
 export CHAIN677=$R/chains/5/$M/work STATS677=$R/chains/5/$M/work
-STEPS=${*:-pretrain step2 fit pfit}
+STEPS=${*:-pretrain step2 fit}  # no pfit: the prediction pass is e00774_capture.py, over origins before the refit time
 A="--months $M --seeds ${SEEDS:-0 1 2}"
 PY=$D/../../.venv/bin/python
 set -e
@@ -71,6 +71,6 @@ for s in $STEPS; do
   echo "$ARM $M $s done $(date -u +%T)"
 done
 # nothing may be written under the original experiments' data folders (other sessions may also write there: a warning, not a failure)
-for o in 00667 00677; do
+for o in 00560 00574 00591 00418 00667 00677 00704 00607; do
   find $DATA_PATH_INTERNAL/ml-experiments/$o-* -newer $R/logs/.start_${M}_$$ -type f 2>/dev/null | head -5 | sed "s/^/WARNING: file written under experiment $o: /"
 done

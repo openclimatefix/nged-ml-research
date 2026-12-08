@@ -56,6 +56,7 @@ os.environ.update(
     CHAIN677=ARGS.chain_work,
     STATS677=ARGS.stats_work,
     E00774_REFIT_TIME=ARGS.refit_time,
+    E00774_TEST_FROM=ARGS.month + "-01",
 )
 SCRATCH = Path(ARGS.scratch)
 MODELS = SCRATCH / "arms" / "k1_5w_sp1" / "work" / "models" / "P5"

@@ -49,9 +49,10 @@ step-5 recipe with experiment 704's arm B at a refit time of 2026-12-08 00:00 UT
   each month from 2019-09, so the December knot has a week of December targets behind it. Experiment
   677's backtest validated month-start refits only, so this configuration has not been backtested.
 - **Data.** Cleaned power reaches 2026-12-08 02:00 UTC and ECMWF ENS runs reach 2026-12-07. ERA5 and
-  the CAMS tables reach 2026-12-02 and 2026-12-03, because ERA5 arrives about 5 days late. The
-  network pre-trains on ERA5 and CAMS, so its pre-training rows end on 2026-12-02. The fine-tune
-  rows read ENS weather and run to the refit time.
+  the CAMS tables reach 2026-12-02 and 2026-12-03, because ERA5 arrives about 5 days late. Experiment
+  677's pre-training rows are a stored table that ends in July 2026, and its fine-tune rows read ENS
+  weather and cleaned power up to the refit time, so the late ERA5 limits only the weather-column
+  tables, whose CAMS columns arm B sets to zero.
 - **Method.** `e00774_build.py`, `e00774_derive_era5.py`, `e00774_fetch_*`, `e00774_tables.py`, and
   `e00774_raw.py` extend the inputs of experiment 607, 667, and 704; `chain774.sh` runs experiment
   677's pretrain, step 2, and fit with arm B and the refit time; the export reuses experiments 705,
