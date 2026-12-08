@@ -1,0 +1,45 @@
+"""Experiment 774: point the input readers of experiments 667, 677, and 704 at this experiment's extended inputs.
+
+Importing this module patches module-level constants of `e00667_extend`, `e00677_extend`,
+`e00667_tables`, and `e00704_arm`, so that the chain of experiment 677 (with experiment 704's arm B)
+reads the ensemble summaries, ERA5 tables, observed power, raw matrices, and weather-column tables
+that `e00774_build.py`, `e00774_derive_era5.py`, `e00774_fetch_cams_demand.py`, and `e00774_tables.py`
+wrote under `data/ml-experiments/00774-*/`. No earlier experiment's file is written.
+
+`E00774_REFIT_TIME` (an ISO timestamp such as 2026-12-08T00:00:00+00:00) replaces the first-of-month
+cut-off of `e00677_fold`: its `FINAL_START` is the refit time, so every training row is cut at the
+refit time (and 3.5 h earlier for targets, by experiment 677's rule).
+"""
+
+import os
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Final
+
+import e00667_extend as x667  # ty: ignore[unresolved-import]
+import e00677_extend as x677  # ty: ignore[unresolved-import]
+from studies.sources import ML_EXPERIMENTS_DATA_DIR
+
+ROOT: Final[Path] = next(ML_EXPERIMENTS_DATA_DIR.glob("00774-*"))
+WORK: Final[Path] = ROOT / "work"
+INPUTS: Final[Path] = ROOT / "inputs"
+GRID_END: Final[datetime] = datetime(2026, 12, 31, 23, 30, tzinfo=UTC)
+"""The last origin (2026-12-07 09:00) plus 351 hours is 2026-12-22; the grid is rounded up to the month end."""
+
+for _x in (x667, x677):
+    _x.E607 = WORK  # ty: ignore[invalid-assignment]
+    _x.OUT_ROOT = ROOT  # ty: ignore[invalid-assignment]
+    _x.RAW_DIR = INPUTS / "raw"  # ty: ignore[invalid-assignment]
+    _x.GRID_END = GRID_END  # ty: ignore[invalid-assignment]
+
+if os.environ.get("E00774_REFIT_TIME"):
+    import e00677_fold as fold  # ty: ignore[unresolved-import]
+
+    fold.FINAL_START = datetime.fromisoformat(os.environ["E00774_REFIT_TIME"])  # ty: ignore[invalid-assignment]
+    assert fold.FINAL_START.tzinfo is not None
+    print("E00774 refit time", fold.FINAL_START, flush=True)
+
+if os.environ.get("E00704_ARM"):
+    import e00704_arm as arm  # ty: ignore[unresolved-import]
+
+    arm.TABLES = INPUTS / f"trailing437_{arm.ARM}"  # ty: ignore[invalid-assignment]
