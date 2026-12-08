@@ -251,7 +251,9 @@ run_phase() {
 run_phase parameters "$CAP_PARAMETERS" e00775_parameters.py "${PARAMETERS[@]}"
 run_phase known_answer "$CAP_KNOWN" e00775_known_answer.py
 IDENTITY_QUERY="${E00775_IDENTITY_QUERY:-$REAL_DATA_DIR/private/identity_query.json}"
-if [[ ! -f "$IDENTITY_QUERY" ]]; then
+if [[ ${#SELECTED[@]} -gt 0 ]] && [[ ! " ${SELECTED[*]} " =~ " file_identity " ]]; then
+    :
+elif [[ ! -f "$IDENTITY_QUERY" ]]; then
     log "file_identity skipped (smoke=$SMOKE): the private identity query file is absent; the question of which stored file the user read was settled outside this run, and the headline stays on the experiment 745 files"
 else
     run_phase file_identity "$CAP_IDENTITY" e00775_file_identity.py

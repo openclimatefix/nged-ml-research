@@ -617,8 +617,8 @@ def serve(*, args: argparse.Namespace) -> None:
             )
             served = served_frames(file=file, variant=variant, refits=refits, seeds=variant_seeds)
             write_served(frame=served, file=file, arm=arm, stamp=stamp)
-            if variant == "Rpo" and file in paths.SIGMA_GRID_FILES:
-                few = [s for s in seeds if s in paths.SIGMA_GRID_SEEDS]
+            few = [s for s in seeds if s in paths.SIGMA_GRID_SEEDS]
+            if variant == "Rpo" and file in paths.SIGMA_GRID_FILES and few:
                 write_served(
                     frame=served_frames(file=file, variant=variant, refits=refits, seeds=few),
                     file=file,

@@ -506,10 +506,10 @@ on the 10 lowest seed ids, 100 to 109, at 3 refits: 90 runs. The total is 288 ru
 18 CPU-core-hours, run as at most 5 single-thread workers on cores 8 to 15.
 
 **The descriptive sigma grid was cut to 10 PM30 seeds before any real-data number was seen.** The
-full grid (the 3 values on all 30 seeds of PM30 and of C30, and on IX and 666) would have been 738
-runs, about 47 CPU-core-hours (range 38 to 57) at the measured time per run, more than twice the
-stop line. The cut leaves the nine deciding intervals unchanged, because the headline contrasts use
-only the pre-registered sigma.
+full grid (the 3 values on all 30 seeds of PM30 and of C30, beside the 198 runs at the
+pre-registered sigma) would have been 738 runs, about 47 CPU-core-hours (range 38 to 57) at the
+measured time per run, more than twice the stop line. The cut leaves the nine deciding intervals
+unchanged, because the headline contrasts use only the pre-registered sigma.
 
 **The stop line stays at 20 CPU-core-hours, and the manager approved the cut and kept that line.**
 The worker sends the manager a "jobs starting" line with the job count, the projected
@@ -608,7 +608,8 @@ of the upper quantiles conditioned on K_ens and fitted on earlier months.
       experiments 666, 742, and 745, using experiment 666's network code; writes per-seed tables and
       the served forecast per file and arm.
     - `e00775_known_answer.py`: the R-po identity checks, the quadrature checks against Monte
-      Carlo, and the synthetic-capacity check.
+      Carlo, the synthetic-capacity check, and the check that the sigma grid runs on PM30's 10
+      lowest seeds only, for 288 runs of arm C in all.
     - `e00775_file_identity.py`: the check of which stored file the user read, from the private
       q50 values and q99 peaks; prints to the private report only.
     - `e00775_score.py`: the slices, K_ens, the metrics, the nine deciding intervals and K4, the
