@@ -124,9 +124,9 @@ subtitle, axis titles, and legend alone:
 
 ## Legends
 
-**Explain every mark that carries information in the legend, with a glyph that looks like the mark.**
-A reader must never have to guess what a grey circle, a dashed line, or a shaded band stands for.
-Gridlines, alternating row stripes, and axes need no entry. Everything else the reader is meant to
+**Explain every informative mark in the legend, with a glyph that looks like the mark.** A reader
+must never have to guess what a grey circle, a dashed line, or a shaded band stands for. Gridlines,
+alternating row stripes, and axes need no entry. Everything else the reader is meant to
 read does, and the glyph in the legend is a short sample of that mark:
 
 - a dashed or dotted line gets a short line with the same colour, dash pattern, and width;
