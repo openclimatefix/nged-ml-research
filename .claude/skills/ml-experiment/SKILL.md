@@ -307,6 +307,16 @@ practice itself.** State in the plan which of them the experiment follows.
 - **Record the new hash of every edited reviewed script, and get a re-check limited to the diff
   before the script runs again.** A change to a loader also gets a read-only equivalence check
   before the edit.
+- **A review marker hashes the files the experiment edits, not the files it only imports.**
+  Keep the gate for new fit code: a phase refuses to run without a marker, and the marker records
+  the hash of every script in the experiment's own folder. For a refit that reuses an earlier
+  experiment's reviewed code unchanged, do not hash the earlier experiment's import closure. Instead
+  record the commit of the code that is reused and list the files that differ from the reviewed
+  commit. A read-only reviewer reads only those differences and writes a verdict file in the
+  experiment's folder. Once the verdict says that no changed line is reachable from the experiment's
+  entry points, or that every changed line computes the same values, the worker writes the new
+  experiment's own marker, citing the verdict file. If the verdict is not a pass, the worker stops
+  and tells the manager.
 - **Test a harness at mid-day onsets, and check its output against an oracle.** A unit test that
   places an event at midnight can hide a divisor that starts the day at midnight instead of at the
   event's first half-hour, and a divisor that started the day at midnight inflated one earlier
