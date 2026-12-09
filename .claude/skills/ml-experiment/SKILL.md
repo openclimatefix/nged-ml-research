@@ -347,7 +347,8 @@ practice itself.** State in the plan which of them the experiment follows.
 - **Keep working through a large context.** Claude Code compacts the session's context
   automatically as it nears 400,000 tokens, so a session does not stop or hand over because its
   context is large. Keep a short `HANDOVER.md` in the experiment folder, updated after each phase,
-  each fit launch, and each review, and read it after a compaction. The manager starts a successor session only for a strong reason.
+  each fit launch, and each review, and read it after a compaction. The manager starts a successor
+  session only for a strong reason.
 
 ## Use the compute the slot gives you
 
