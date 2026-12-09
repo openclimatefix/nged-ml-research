@@ -25,7 +25,8 @@ size: >-
   666, 742, 745, and 775, whose functions this folder imports unedited, and whose callers are
   listed in those experiments' Files sections. (4) Touches no serving path and no degradation rule.
   (5) Changes no contract. Review tier: full (new fit code), so every phase has a review marker.
-  Reviews: a Fable plan review (done, triaged below); an Opus agent writes the code; one Opus code
+  Reviews: a Fable plan review and an Opus plan re-review (both done, triaged below); an Opus agent
+  writes the code; one Opus code
   review of the new scripts, which also reads experiment 745's reused files in full; one read-only
   Opus reuse verdict file; Sonnet re-checks of every later diff; a Sonnet review of the write-up
   against the printed report; and a Sonnet prose review.
@@ -54,7 +55,8 @@ prediction: >-
   resampling of seeds and 14-day blocks of origins: (1) the control refit R2 does not reproduce
   experiment 745's stored PM30 per-seed quantiles bit for bit, because the dependency upgrade of
   2026-12-08 moved `torch` from 2.14.1 to 2.15.0 and the CUDA libraries from 13.0 to 13.2, but R2's
-  served daylight CRPS is within 0.01 points of PM30's 3.1032; (2) R2's believability share is 5%
+  served daylight CRPS is within the reproduction tolerance of PM30's 3.1032, a tolerance computed
+  from PM30's own seed spread and frozen before any fit; (2) R2's believability share is 5%
   to 8%, near part 1's 6.7%; (3) arm TA's believability share is 2% to 4%, and the interval of TA
   minus R2 lies wholly below zero; (4) TA minus R2 in overall daylight CRPS is between -0.002 and
   +0.004 points, and its interval includes zero; (5) TA minus R2 in the upper-tail pinball loss T
@@ -64,20 +66,22 @@ prediction: >-
   interval includes zero, because part 1's interval for the same margin against the unchanged
   forecast was 0.045 points wide; (8) arm TA and arm PB, the control refit's neural networks run
   again with their cap raised from 1.0 to 1.025, are equivalent by the pre-registered rule (the 95%
-  interval of TA minus PB inside ±0.005 points of CRPS and ±1.5 points of the believability share),
-  and arm PB's verdict line is `supported`; (9) the predicted verdict on the hypothesis is `partly
+  interval of TA minus PB inside the equivalence margins in CRPS and in the believability share,
+  margins computed from retraining noise and frozen before any fit), and arm PB's verdict line is
+  `supported`; (9) the predicted verdict on the hypothesis is `partly
   supported`, which part 1's result makes close to certain before any fit; (10) arm C's learned
   spread ends below 0.02 in log units at five or more of the six farms, arm C's T is within 0.005
-  points of R2's, and arm C's verdict line is `not supported`; (11) arm D passes the corrected
+  points of R2's, and arm C's verdict line is `not supported`; (11) arm D passes the
   synthetic-farm check, its per-farm scale differs from 1 by more than 3% at two or more farms,
   which reflects each farm's yield against the pooled neural network rather than its capacity, and
   the interval of D minus PD in the believability share includes zero; (12) arm E's per-farm scale
   matches arm D's within 1% at five or more farms, and arm E's verdict line matches arm D's; (13)
   arm F's estimator passes every bar (planted 8% steps found within 15 update days at least 80% of
-  the time at four or more farms, at most 1 false step a year, 85% to 95% coverage of planted
-  truth, the real fall that experiment 618 dated found and no step where experiment 618 found none,
-  and 80% to 97% out-of-sample coverage), F minus R2 in CRPS lies between -0.01 and +0.01 points,
-  F minus R2 in the believability share lies between -1.5 and +1.5 points, and arm F's verdict line
+  the time at three or more farms, at most 1 false step a year, 85% to 95% coverage of planted
+  truth by the 90% interval of the level, the real fall that experiment 618 dated found and no
+  step where experiment 618 found none, and 80% to 97% out-of-sample coverage by the 90% predictive
+  interval), F minus R2 in CRPS lies between -0.01 and +0.01 points, F minus R2 in the
+  believability share lies between -1.5 and +1.5 points, and arm F's verdict line
   is `supported` (no harm) without a gain; (14) arm F's capacity at the latest refit differs from
   `capacity_before` by 3% or more at no more than two farms, the number of farms at which experiment
   618 found a step.
@@ -89,55 +93,73 @@ decision_rule: >-
   the mean of the q95 and q99 pinball losses on the rows of those farm-days; CRPS is the 11-level
   daylight CRPS on all headline rows; all scores are of the served (seed-averaged) forecast, in
   points of the stored effective capacity. Twenty-eight deciding intervals form the Bonferroni
-  family, so every interval is 99.82% (1 - 0.05/28), from 30,000 joint resamples of the seeds (the
-  same drawn seeds for every arm) and of 14-day blocks of origins, read at the 0.0893rd and
-  99.9107th percentiles (26 draws a tail): for each of arms TA, C, D, and E, the arm minus R2 in B,
-  CRPS, the q01 pinball loss, and T, and the arm minus PA in CRPS (20 intervals); and for each of
-  arms PB and F, the arm minus R2 in B, CRPS, the q01 pinball loss, and T (8 intervals). A contrast
-  with a 20-seed arm uses R2's seeds 100 to 119 and PA built from them; a pair stopped by the GPU
-  line uses only the seeds complete at all three refits. The family stays at 28 if an arm does not
-  fit. For arm TA the intervals are K1-B, K1-CRPS, K1-q01, K1-T, and K2-CRPS. The harm guard of an
-  arm X passes when all of these hold: the upper end of X minus R2 in CRPS is below +0.02 points
-  and its lower end is not above zero; the upper end of X minus R2 in q01 pinball is below +0.05
-  points; the upper end of X minus R2 in T is below +5% of R2's T; X's pooled share of headline
-  rows above q99 is at least 0.5%; and no farm has X minus R2 in CRPS above +0.05 points with a 95%
-  interval wholly above zero. Verdict on the hypothesis (arm TA), first match: (a) a control fails
-  (R2's served daylight CRPS differs from PM30's 3.1032 by more than 0.01 points, any part-1 margin
-  is not 1.025, the fit script at a margin of 1.0 does not reproduce the default path on the smoke
-  test to 1e-6, or R2's failing farm-days fall in fewer than 6 of the 18 blocks): `inconclusive`,
-  and the run stops; (b) the lower end of K1-B is above zero, or the lower end of K1-CRPS is above
-  +0.02: `refuted`; (c) the upper end of K1-B is below zero, the harm guard passes, and the upper
-  end of K2-CRPS is below zero: `supported`; (d) the upper end of K1-B is below zero and the harm
-  guard passes, but the upper end of K2-CRPS is not below zero: `partly supported`; (e) every other
-  case: `not supported`. A `supported` or `partly supported` verdict is stated as resting on the
-  farm-days part 1 already used, with a port conditional on confirmation from 2026-07-01. Part 1's
-  believability bar (a pooled share at or below 5% and no farm with at least 10 farm-days above
-  10%) is printed for every arm and decides nothing. Arms C, D, and E each get their own verdict
-  line by the same mapping, with the arm in place of TA. Arm D fits only if it passes the corrected
-  synthetic-farm check, and otherwise its line is `inconclusive (location not identified)`. Arm E
-  fits whatever the check shows, and if arm E fails the check its line is `inconclusive (location
-  not identified)` with its numbers printed as descriptive. A `supported` or `partly supported`
-  line for arm D or E is labelled "from the per-farm scale" unless the arm minus its no-fit control
-  (PD or PE) in B, printed at 99.82% outside the family, lies wholly below zero. Arm PB's line,
-  first match: (b) as for TA, with PB in place of TA: `refuted`; (c) the upper end of PB minus R2
-  in B is below zero and the harm guard passes with PB: `supported`; (d) every other case: `not
-  supported`. Arms TA and PB are equivalent when the 95% interval of TA minus PB lies inside ±0.005
-  points of CRPS and inside ±1.5 points of B; equivalence reads as "a port needs only a raised
-  cap". Arm F's line, first match: (a) the capacity estimator fails any of its five bars, or the
-  anchor gate fails: `inconclusive`, and arm F is not fitted; (b) the activity gate fails:
-  `inconclusive (inactive)`; (c) the lower end of F minus R2 in B is above zero, or the lower end
-  of F minus R2 in CRPS is above +0.02: `refuted`; (d) the harm guard passes with arm F and the
-  upper end of F minus R2 in B is below +2.0 points: `supported`, read as "does no harm"; (e) every
-  other case: `not supported`. The verdict on the hypothesis stays arm TA's. No arm parameter,
-  threshold, slice, or example day changes after the first score; a change after it is post hoc.
+  family, so every interval is 99.82% (1 - 0.05/28). Every interval follows experiment 745's joint
+  bootstrap (`e00745_score.draw_difference`, `resample`, and `centred`): 2,000 seed draws, each
+  drawing the seed indices with replacement, the same indices for every arm of a seed set; then
+  40,000 resamples, each pairing a random stored seed draw with a draw of the 18 blocks of 14 days
+  of origins with replacement, with the seed deviation inflated by sqrt(n / (n - 1)) for n seeds;
+  and the interval centred on the point estimate, read from the 0.0893rd and 99.9107th percentiles
+  of the resamples (35 resamples a tail). The deciding intervals are: for each of arms TA, C, D,
+  and E, the arm minus R2 in B, CRPS, the q01 pinball loss, and T, and the arm minus PA in CRPS (20
+  intervals); and for each of arms PB and F, the arm minus R2 in B, CRPS, the q01 pinball loss, and
+  T (8 intervals). A contrast with a 20-seed arm uses R2's seeds 100 to 119 and PA built from them;
+  a pair stopped by the GPU line uses only the seeds complete at all three refits. The family stays
+  at 28 if an arm does not fit. For arm TA the intervals are K1-B, K1-CRPS, K1-q01, K1-T, and
+  K2-CRPS. The harm guard of an arm X passes when all of these hold: the upper end of X minus R2 in
+  CRPS is below +0.02 points and its lower end is not above zero; the upper end of X minus R2 in q01
+  pinball is below +0.05 points; the upper end of X minus R2 in T is below +5% of R2's T; X's pooled
+  share of headline rows above q99 is at least 0.5%; and no farm has X minus R2 in CRPS above +0.05
+  points with a 95% interval wholly above zero. Verdict on the hypothesis (arm TA), first match: (a)
+  a control fails (any part-1 margin is not 1.025, the fit script at a margin of 1.0 does not
+  reproduce experiment 745's `fit_and_predict` on the smoke test to 1e-6, or R2's failing farm-days
+  fall in fewer than 6 of the 18 blocks): `inconclusive`, and the run stops; (b) the lower end of
+  K1-B is above zero, or the lower end of K1-CRPS is above +0.02: `refuted`; (c) the upper end of
+  K1-B is below zero, the harm guard passes, and the upper end of K2-CRPS is below zero:
+  `supported`; (d) the upper end of K1-B is below zero and the harm guard passes, but the upper end
+  of K2-CRPS is not below zero: `partly supported`; (e) every other case: `not supported`. R2's
+  reproduction of experiment 745's stored PM30 decides no verdict: if R2's served daylight CRPS
+  differs from PM30's 3.1032 by more than the frozen reproduction tolerance (4 times the standard
+  deviation of the difference between two independent 30-seed served forecasts, from PM30's own
+  seed draws), only the reading of K5 (R2 minus PM30) is labelled "R2 does not reproduce PM30",
+  and every paired contrast inside this experiment stands. A `supported` or `partly supported`
+  verdict is stated as resting on the farm-days part 1 already used, with a port conditional on
+  confirmation from 2026-07-01. Part 1's believability bar (a pooled share at or below 5% and no
+  farm with at least 10 farm-days above 10%) is printed for every arm and decides nothing. Arms C,
+  D, and E each get their own verdict line by the same mapping, with the arm in place of TA. Arm D
+  fits only if it passes the synthetic-farm check, and otherwise its line is `inconclusive (scale
+  check failed)`. Arm E fits whatever the check shows, and if arm E fails the check its line is
+  `inconclusive (scale check failed)` with its numbers printed as descriptive. A `supported` or
+  `partly supported` line for arm D or E is labelled "from the per-farm scale" unless the arm minus
+  its no-fit control (PD or PE, the same forecast with the cap held at `capacity_before`) in B,
+  printed at 99.82% outside the family, lies wholly below zero. Arm PB's line, first match: (b) as
+  for TA, with PB in place of TA: `refuted`; (c) the upper end of PB minus R2 in B is below zero
+  and the harm guard passes with PB: `supported`; (d) every other case: `not supported`. Arms TA
+  and PB, first match: "equivalent" when the 95% interval of TA minus PB lies inside plus or minus
+  the CRPS margin and inside plus or minus the B margin, read as "a port needs only a raised cap";
+  "different" when the 95% interval of TA minus PB in CRPS or in B excludes zero, read as "the
+  better of the two by that interval is the one to port, if its line is `supported` or `partly
+  supported`"; "undetermined" otherwise, read as "the data cannot tell retraining from a raised
+  cap; port PB, the simpler change, if PB's line is `supported`". The CRPS margin is the larger of
+  0.005 points and the reproduction tolerance, and the B margin is the larger of 1.5 points and 4
+  times the standard deviation of the difference in B between two independent 30-seed served
+  forecasts, both from PM30's seed draws and frozen before any fit; the report prints each 95%
+  half-width beside its margin. Arm F's line, first match: (a) the capacity estimator fails any of
+  its five bars, or the anchor gate fails: `inconclusive`, and arm F is not fitted; (b) the activity
+  gate fails: `inconclusive (inactive)`; (c) the lower end of F minus R2 in B is above zero, or the
+  lower end of F minus R2 in CRPS is above +0.02: `refuted`; (d) the harm guard passes with arm F
+  and the upper end of F minus R2 in B is below +2.0 points: `supported`, read as "does no harm";
+  (e) every other case: `not supported`. The verdict on the hypothesis stays arm TA's. No arm
+  parameter, threshold, slice, or example day changes after the first score; a change after it is
+  post hoc.
 benchmark: >-
   R2, the control refit (experiment 745's PM30 recipe, seeds 100 to 129, run through this
   experiment's fit script at a margin of 1.0), as the paired reference of K1 and of every capacity
   arm; PA, part 1's arm A rule (every per-seed quantile of R2 times 1.025) as the paired reference
-  of K2; PE and PD, arms E's and D's neural networks predicted with the per-farm scale set to 1, as
-  the no-fit controls that separate a moved cap from a per-farm scale; experiment 745's stored PM30
-  per-seed tables as the reproduction control of R2; part 1's served R0 and arm A on PM30
-  (descriptive); and the climatology row as experiment 745's scorer builds it.
+  of K2; PE and PD, arms E's and D's forecasts with the learned per-farm scale applied and the cap
+  held at `capacity_before`, as the no-fit controls that separate a moved cap from a per-farm
+  scale; experiment 745's stored PM30 per-seed tables as the reproduction control of R2; part 1's
+  served R0 and arm A on PM30 (descriptive); and the climatology row as experiment 745's scorer
+  builds it.
 row_set_id: year_backtest_2025-11_to_2026-10_v1
 metric: >-
   The believability share B (forecast-clear day-ahead farm-days whose observed daily peak exceeds
@@ -186,7 +208,7 @@ same year of backtest (forecasts replayed for past dates).
 - **Arms D, E, and F are firm.** Arm D learns its per-farm scale afresh at each refit,
   warm-started from the previous refit's value, bounded to ±10%, with a normal prior of standard
   deviation 0.05, and fits only if a synthetic-farm check passes. Arm E fits whatever the check
-  shows, and its verdict line is `inconclusive (location not identified)` if the check fails.
+  shows, and its verdict line is `inconclusive (scale check failed)` if the check fails.
 - **Arm F is a time-varying effective capacity** that tracks panel degradation, strings taken
   offline, and commissioning in stages, on a scale of days to weeks. The capacity updates only on
   clear days on which the irradiance from the Copernicus Atmosphere Monitoring Service (CAMS) is
@@ -195,18 +217,39 @@ same year of backtest (forecasts replayed for past dates).
   separately.
 - **Arm F's capacity series is a deliverable for NGED,** as a distribution through recent history
   and at the latest forecast origin, checked by a known-answer test with planted capacity steps.
-- **The GPU stop line is 9.0 GPU-process-hours.** The worker warns the manager at 7.0, and tells
-  the manager before launch if the smoke test projects the planned fits above 9.0.
+- **The GPU stop line is 15.0 GPU-process-hours, which the manager approved in advance.** The
+  worker warns the manager at 11.0, and tells the manager before launch only if the smoke test
+  projects the planned fits above 15.0.
 - **Seeds.** Arms C, D, E, and F fit 20 seeds; R2 and TA fit 30 if the projection allows, as
   "Compute, memory, and the stop line" sets out.
-- **The CPU stop line is 30 CPU-core-hours.** This line is above the usual 16 and is flagged for
-  the maintainer.
+- **The CPU stop line is the usual 16 CPU-core-hours.**
 - **Review tier: full.** The fit code is new, so every phase has a review marker, and the
   experiment has exactly one Opus code review (plus one Opus reuse verdict file).
 - **Experiment 745's missing review marker** is replaced by a full read of experiment 745's reused
   files by the Opus code reviewer, on the three conditions in "Review markers".
 - **The 15-minute CAMS file is extended past 2026-06-30 for the NGED "capacity now" deliverable
   only,** after scoring, with every estimator parameter frozen; no scored row reads the extension.
+
+**The session set seven further design rules on 2026-12-09 while the maintainer was away, and each
+is flagged for the maintainer's later review.** Each rule answers a finding of the Opus plan
+re-review, as "Second plan review triage" records.
+
+- **PD and PE apply the learned scale and hold the cap at `capacity_before`.** PE's quantiles are
+  those of min(exp(lambda_f) Z, 1), and PD's are those of min(S Z, 1), so arm E minus PE and arm D
+  minus PD measure the moved cap alone.
+- **The intervals follow experiment 745's joint bootstrap exactly:** 2,000 seed draws, 40,000
+  block resamples, the sqrt(n / (n - 1)) inflation of the seed deviation, and the centred
+  interval.
+- **R2's reproduction tolerance comes from PM30's own seed spread, and is frozen before any fit.**
+  A failure labels the reading of R2 against PM30 only, and stops nothing.
+- **Arm F uses one CAMS clear-day test throughout,** reads one fit for both its level and its
+  anchor, counts the same three farms for its recall bar and its activity gate, and tunes and tests
+  its estimator with a saturation threshold frozen before the test part.
+- **Arms TA and PB are compared with equivalence margins set from retraining noise,** and the
+  comparison has a reading for every outcome.
+- **The saturation fits, and every other number, wait for the code review's marker.**
+- **Figures 7 and 8 stay private, and the page publishes only aggregates of arm F's capacity
+  series.**
 
 **Part 2 runs by maintainer decision on 2026-12-09, against the gate that part 1's plan set.** The
 part 1 plan said part 2 runs only on a verdict of `supported` or `partly supported`, and part 1's
@@ -332,21 +375,30 @@ for every other arm.
 - **E (learned per-farm scale only).** lambda_f is learned as in arm D, with the same bound, prior,
   and warm start, and sigma_f is 0, so S is a learned per-farm scale with no spread, and the loss
   needs no quadrature.
-- **PD and PE (no-fit controls).** Arm D's and arm E's own neural networks predicted with lambda_f
-  set to 0, so the cap sits at `capacity_before`: PD keeps arm D's learned spread, and PE has no
-  spread. Each fit script writes the control's tables beside the arm's own, on the GPU.
+- **PD and PE (no-fit controls).** Arm D's and arm E's own neural networks and learned parameters,
+  with the learned scale applied and the cap held at `capacity_before`. Arm E's forecast is
+  exp(lambda_f) times min(Z, 1), whose cap is exp(lambda_f); PE's quantiles are those of
+  min(exp(lambda_f) Z, 1), with Z the mixture draw before any clamp, which is
+  min(exp(lambda_f) q_Z, 1) for each quantile q_Z of the mixture. Arm D's forecast is S times
+  min(Z, 1); PD's quantiles are those of min(S Z, 1), found by the same quadrature with no atom at
+  the cap and then clamped at 1. The two forecasts of each pair differ only in the cap, which sits
+  at exp(lambda_f) (or S) in the arm and at 1.0 of `capacity_before` in its control. Each fit
+  process writes the control's tables beside the arm's own.
 
 **The prior's weight is pre-registered, and the capacity parameters carry no weight decay.** The
-neural network's loss is a mean over rows, so the prior term enters as lambda_f squared over (2 ×
-0.05²), divided by the farm's number of training rows at that refit, which makes the prior the
-proper Bayesian weight against the farm's data. The raw location and the raw spread parameters sit
-in an AdamW parameter group with a weight decay of 0.
+neural network's loss is a mean over the rows of a batch, which estimates the mean over all N
+training rows of the refit, so the proper Bayesian weight adds the prior term lambda_f squared over
+(2 × 0.05²), summed over farms and divided by N, to every batch's loss. At about 1.5 million
+training rows, that prior is negligible against each farm's data, and the ±10% bound, not the
+prior, is what limits lambda_f. The raw location and the raw spread parameters sit in a second
+AdamW parameter group with a weight decay of 0.
 
 **Each refit learns its own per-farm scale, warm-started from the previous refit's value, so the
 scale never looks ahead.** A single lambda_f fitted jointly on the three refits' training rows would
 let refit 1 read power from after its own refit date. At the first refit, lambda_f starts at 0. At
-refits 2 and 3, seed s starts from seed s's final lambda_f at the refit before, which read only
-power before that earlier refit. The prior stays centred on 0, so the warm start sets where the
+refits 2 and 3, seed s starts from seed s's lambda_f at the stored epoch of the refit before (the
+epoch whose weights that refit kept, not epoch 20), which read only power before that earlier
+refit. The prior stays centred on 0, so the warm start sets where the
 optimiser begins and not where the prior pulls.
 
 **The training loss identifies lambda_f as a per-farm yield scale, not as the farm's capacity.**
@@ -358,20 +410,26 @@ tilt, the ratio of direct-current to alternating-current rating, soiling, and an
 `pl_mean`. Arms D and E therefore give the neural network a one-number farm embedding, and three
 rules follow. The report calls lambda_f the "per-farm scale", prints exp(lambda_f) per farm at each
 refit, and flags any lambda_f within 0.005 of the ±0.10 bound. The no-fit controls separate the two
-effects: arm E minus PE measures the moved cap, and PE minus R2 measures the per-farm scale inside
-training (the same holds for arm D and PD). And a gain for arm D or E counts as a capacity effect
-only under the labelling rule in the decision rule.
+effects: arm E minus PE measures the moved cap, because the two forecasts share the neural network
+and the scale and differ only in the cap, and PE minus R2 measures the per-farm scale inside
+training together with retraining noise (the same holds for arm D and PD). And a gain for arm D
+or E counts as a capacity effect only under the labelling rule in the decision rule.
 
-**A corrected synthetic-farm check runs before arm D fits, and decides arm D's and arm E's
-lines.** The check fits arms D and E at the first refit, seeds 100 and 101, twice each: once
-unplanted, and once with two synthetic farms. The two synthetic farms are chosen by a rule fixed
-now: the two farms with the most training rows at the first refit, in part 1's label order. At
-the first, `capacity_before` is divided by 1.1, so the farm's true capacity is 1.1 times the stated
-capacity (log 1.1 = +0.095); at the second, `capacity_before` is multiplied by 1.1 (-0.095). The
-check scores the planted minus the unplanted lambda_f at the same seed, which removes each farm's
-yield scale. **The check passes for an arm when, at both seeds, the planted minus unplanted lambda_f
-is at least +0.045 at the first synthetic farm and at most -0.045 at the second**, which is at
-least half the true shift in the right direction. Arm D fits only if arm D passes.
+**A synthetic-farm check runs before arm D fits, and decides arm D's and arm E's lines.** The
+check fits arms D and E at the first refit, seeds 100 and 101, twice each: once unplanted, and
+once with two synthetic farms. The two synthetic farms are chosen by a rule fixed now, after the
+unplanted fits: the two farms with the most training rows at the first refit, among the farms whose
+unplanted lambda_f lies within ±0.04 at both seeds and both arms, so that a planted shift cannot
+reach the ±0.10 bound. At the first synthetic farm, `capacity_before` is divided by 1.05, so the
+farm's true capacity is 1.05 times the stated capacity (log 1.05 = +0.049); at the second,
+`capacity_before` is multiplied by 1.05 (-0.049). The check scores the planted minus the unplanted
+lambda_f at the same seed, which removes each farm's yield scale. **The check passes for an arm
+when, at both seeds, the planted minus unplanted lambda_f is at least +0.024 at the first synthetic
+farm and at most -0.024 at the second**, which is at least half the true shift in the right
+direction. Fewer than two eligible farms fail the check. Arm D fits only if arm D passes. A
+farm-blind neural network can follow a mislabelled capacity almost only through lambda_f, so a pass
+shows that the code path moves lambda_f with the stated capacity, not that lambda_f measures the
+capacity; a failure is labelled `inconclusive (scale check failed)`.
 
 **A capacity parameter is "not converged" when its value at the stored epoch and at epoch 20
 differ by more than 0.01.** The stopping windows (the 61 days before each refit) fall in September
@@ -422,29 +480,34 @@ the cleaned power. The inputs are:
 - **15-minute CAMS irradiance** at each farm (global horizontal irradiance and its clear-sky value),
   from experiment 744's validated file, which covers 2019-09-01 to 2026-06-30, averaged to
   half-hours. The 15-minute product follows the maintainer's rule of 2026-12-04 for all CAMS work.
-- **The clear-day test of each update day d.** From 2024-04-01, the first day with a stored ENS
-  run, the test is part 1's forecast clear-sky index K_ens of at least 0.75, from the 00 UTC ENS run
-  of day d-1, which was available more than 3 days before O. Before 2024-04-01 no ENS run is stored,
-  so the test is the CAMS clear-sky index of day d (CAMS global over CAMS clear-sky irradiance,
-  summed over the half-hours with the sun at least 10 degrees up) of at least 0.75. The report
-  prints the update days under each test, and, from 2024-04-01, how often the two tests agree.
-- **The saturation threshold of the refit that serves O**, derived only from data before that refit
-  date, which is at or before O.
+- **The clear-day test of each update day d, one test for the whole history:** the CAMS clear-sky
+  index of day d (CAMS global over CAMS clear-sky irradiance, summed over the half-hours with the
+  sun at least 10 degrees up) of at least 0.75. Day d is at most O's date minus 3 days, so the test
+  is known at O. ENS runs are stored only from 2024-04-01, so a test on the ENS forecast's clear-sky
+  index K_ens would change rule inside the known-answer test part. The report prints, from
+  2024-04-01, how often the CAMS test agrees with K_ens of at least 0.75 from the 00 UTC ENS run of
+  day d-1, and decides nothing with it.
+- **The saturation threshold of the refit that serves O**, derived only from data up to that refit
+  date minus 3 days.
+- **The reference plateau m_ref of the refit that serves O**, derived only from data up to that
+  refit date minus 3 days.
 
-**The scorer asserts the origin rule row by row before any score is printed.** For every origin of
-every forecast and every training row, the latest update day the estimate read is at most the
-origin's date minus 3 days, and the threshold's source window ends before the refit date. A training
-row of refit r uses the threshold of refit r, which reads data from after that training row's own
-origin but before r. That use reads nothing after the refit, which every training rule allows, and
-the write-up states the use.
+**The scorer asserts the origin rule before any score is printed, in two parts.** First, row by
+row, for every forecast row and every training row, the latest update day that the level m(O) read
+is at most the origin's date minus 3 days. Second, refit by refit, the saturation threshold and the
+reference plateau m_ref read nothing after the refit date minus 3 days; the per-row assert exempts
+these two by name. Every origin a refit serves is at or after the refit, so a forecast row's inputs
+all end at least 3 days before its origin. A training row of refit r uses refit r's threshold and
+m_ref, which read data from after that training row's own origin but before r, as `capacity_before`
+does; every training rule allows that use, and the write-up states it.
 
 #### The saturation threshold, derived from data before each refit
 
 **The threshold is the CAMS irradiance at which each farm's clear-sky output stops rising, found by
 a hinge fit that this plan fixes before any refit.** For each farm and each refit r:
 
-1. Take the half-hours in the 730 days before r with cleaned power present, a CAMS clear-sky index
-   of at least 0.9, and the sun at least 20 degrees up.
+1. Take the half-hours in the 730 days ending at r minus 3 days with cleaned power present, a CAMS
+   clear-sky index of at least 0.9, and the sun at least 20 degrees up.
 2. Bin those half-hours by CAMS global horizontal irradiance G in bins 25 W/m² wide from 100 W/m²,
    keep bins holding at least 30 half-hours, and take the 0.9 quantile of power over
    `capacity_before` in each bin.
@@ -458,48 +521,72 @@ a hinge fit that this plan fixes before any refit.** For each farm and each refi
 **"Comfortably above" is pre-registered as at least 1.15 times G_sat.** A clear winter day with the
 sun low does not reach that irradiance, so a winter day cannot update the capacity, as the
 maintainer required. The report prints each farm's G_sat, P, and a at each refit, and whether the
-farm saturates, before any code for arm F's training path is written.
+farm saturates.
+
+**The known-answer test uses one more threshold, frozen before its test part.** The threshold of
+refit 2025-11-01 reads 2023-11 to 2025-10, inside the known-answer test part, so the known-answer
+test, its tuning, and the real controls of bar 4 instead use the threshold that the same four steps
+give from the 730 days ending at 2022-12-31, which lie wholly in the tuning part. Call this the
+known-answer threshold. A farm that does not saturate at the known-answer threshold is not tested.
 
 #### The update rule
 
 **An update day is a clear day that holds at least 4 half-hours with CAMS irradiance at or above
 1.15 times G_sat.** The day's observation is z_d, the logarithm of the median cleaned power in
-megawatts over those half-hours.
+megawatts over those half-hours. Arm F's training and forecast rows served by refit r find their
+update days with refit r's threshold over the farm's whole history; the known-answer test finds its
+update days with the known-answer threshold.
 
 **The level at origin O is the last segment of experiment 618's change-point fit to the update
 days up to O's date minus 3 days.** The fit is `e00618_common.fit_levels`: an exact optimal
 partition of the z_d series into segments of at least 5 update days, with a penalty per step in
-units of the series' noise variance, values winsorised at 4 standard deviations. The fit is redone
-at every origin on the series as known then, so the estimate is causal. The level m(O) is the mean
-of z_d over the last segment. **On a day that is not an update day, the estimate does not change.**
-With fewer than 10 update days in the farm's history, arm F uses `capacity_before` with a spread of
-1e-6.
+units of the series' noise variance, values winsorised at 4 standard deviations. `fit_levels`
+re-segments the whole history on every call, so the fit is redone at every origin on the series as
+known then, and the estimate is causal. The level m(O) is the mean of z_d over the last segment.
+**On a day that is not an update day, the estimate does not change.** With fewer than 10 update
+days in the farm's history, arm F uses `capacity_before` with a spread of 1e-6.
 
 **Arm F's location is the plateau's change since the plateau that produced `capacity_before`, so
 arm F equals R2 at a farm whose plateau has not changed.** `capacity_before` is the 99.9th
 percentile of 730 days of cleaned power, roughly the 35 highest half-hours of two years, while
 exp(m) is a typical daily plateau, so m and log `capacity_before` differ even at an unchanged farm.
-The reference m_ref(r) is the highest segment level of the same fit to the update days in the 730
-days before refit r, which is the plateau that produced `capacity_before`. The location of a row
-with origin O served by refit r is mu = m(O) minus m_ref(r), and the cap sits near exp(mu) times
-`capacity_before`. With fewer than 10 update days in those 730 days, mu is 0 and the spread is
-1e-6.
+The reference m_ref(r) comes from the fit that serves the first origin of refit r: `fit_levels` on
+the update days up to r minus 3 days, with refit r's threshold. If one segment of that fit spans
+every update day in the 730 days before r, m_ref(r) is that segment's level, which is the last
+segment's level. Otherwise m_ref(r) is the level of the segment whose date range holds the most of
+the cleaned half-hours in those 730 days at or above `capacity_before`, because those half-hours set
+`capacity_before`; a day between two segments belongs to the earlier segment, and a tie goes to the
+later segment. The location of a row with origin O served by refit r is mu = m(O) minus m_ref(r),
+and the cap sits near exp(mu) times `capacity_before`. At the first origin of refit r, m(O) and
+m_ref(r) come from the same fit, so mu is exactly 0 at a farm with no step in the window. With
+fewer than 10 update days in those 730 days, mu is 0 and the spread is 1e-6. The anchor gate below
+is the backstop if a false step still biases m_ref.
 
-**The spread is predictive: the spread covers how high one day's plateau can go, not only the
-uncertainty of the segment's mean.** s(O) squared is (k times sigma) squared over the number of
-update days in the last segment, plus sigma squared, plus (0.033 times the years since the last
-update day) squared. Here sigma is the day-to-day noise standard deviation of z_d
-(`e00618_common.sigma_from_differences`), k is the widening factor, and the last term widens the
-interval during a winter with no update days, at experiment 618's drift scenario of a 10% fall
-over three years. The 90% predictive interval of a day's plateau is exp(m(O) ± 1.645 s(O)).
+**Arm F uses two intervals, and each check names the interval it scores.**
+
+- **The level interval** covers the segment's mean level: exp(m(O) ± 1.645 sqrt((k sigma)² / n +
+  drift²)), where n is the number of update days in the last segment, sigma is the day-to-day noise
+  standard deviation of z_d (`e00618_common.sigma_from_differences`), k is the widening factor, and
+  drift is 0.033 times the years since the last update day, which widens the interval during a
+  winter with no update days at experiment 618's drift scenario of a 10% fall over three years. At
+  zero drift and k of 1, the level interval's half-width is `e00618_common.segment_halfwidth`'s.
+  The level interval is the one that k's tuning, bar 3, and the deliverable's capacity interval
+  score, because a planted truth is a level.
+- **The predictive interval** covers one day's plateau: exp(m(O) ± 1.645 s(O)), with s(O) squared
+  equal to (k sigma)² / n + sigma² + drift². The predictive interval is the one that bar 5, the
+  anchor gate, and arm F's training loss read: arm F's spread S at a row is s(O). That choice treats
+  the day-to-day noise of the plateau, which the mixture already models, as capacity uncertainty.
+  The harm guard's T condition catches an upper tail made too wide by that choice; the anchor gate
+  checks only that the cap is not too low.
 
 **The penalty and k are tuned on the earlier part of the history and tested on the later part.**
 The tuning part is the update days from 2019-09-01 to 2022-12-31, and the test part runs from
-2023-01-01 to 2025-10-31; neither reads a headline month. On the tuning part, the penalty is the
-smallest on experiment 618's grid (3 to 60 times the noise variance) that keeps false steps at or
-below 1 a year on 7-day-block shuffles, and k is chosen from experiment 618's grid (1.0 to 3.5) so
-that the causal 90% interval covers the planted truth on 90% of update days. The five bars in
-"Known-answer test and real-data controls" are then scored on the test part with fresh plants.
+2023-01-01 to 2025-10-31; neither reads a headline month, and both use the known-answer threshold.
+On the tuning part, the penalty is the smallest on experiment 618's grid (3 to 60 times the noise
+variance) that keeps false steps at or below 1 a year on 7-day-block shuffles, and k is chosen from
+experiment 618's grid (1.0 to 3.5) so that the causal level interval covers the planted truth on
+90% of update days. The five bars in "Known-answer test and real-data controls" are then scored on
+the test part with fresh plants.
 
 #### How the capacity enters training and forecasting
 
@@ -511,53 +598,64 @@ serving. Arm F's seed s is paired with R2's seed s. Part 1's `predict_spread` lo
 spreads, which per-row values make unusable, so the per-row quantile code is new code in this
 experiment's folder.
 
-**A no-fit anchor gate runs before arm F trains.** For every farm and refit, the report prints
+**A no-fit anchor gate runs before arm F trains.** For every farm and refit r, the report prints
 exp(mu) at the refit date and, over the update days in the 730 days before the refit, two shares:
 the share whose observed peak (the largest cleaned half-hour) exceeds exp(mu(O) + 2.33 s(O)) times
-`capacity_before`, with O three days before the day, and the share whose observed peak exceeds
-`capacity_before`, R2's cap. **The gate fails, and arm F is not fitted, if arm F's pooled share
-exceeds R2's by more than 1 point, or arm F's share exceeds R2's by more than 5 points at any
-farm.**
+`capacity_before`, with O three days before the day and mu(O) = m(O) minus m_ref(r), and the share
+whose observed peak exceeds `capacity_before`, R2's cap. **The gate fails, and arm F is not fitted,
+if arm F's pooled share exceeds R2's by more than 1 point, or arm F's share exceeds R2's by more
+than 5 points at any farm.**
 
-**An activity gate stops arm F from earning `supported` by doing nothing.** Arm F's line is
-`inconclusive (inactive)` unless at least three farms saturate at every refit and at least 20% of
-the headline rows carry a location or a spread that differs from the fallback (mu of 0 and a spread
-of 1e-6). The saturation fits and the update-day counts run before any code for arm F's training
-path is written, because the counts also decide whether the known-answer test has enough update
-days.
+**A farm is active in arm F when it saturates at every refit and passes bar 1's recall at the
+known-answer threshold; every other farm takes the fallback** (mu of 0 and a spread of 1e-6) at
+every row. **An activity gate stops arm F from earning `supported` by doing nothing:** arm F's line
+is `inconclusive (inactive)` unless at least three farms are active and at least 20% of the
+headline rows carry a location or a spread that differs from the fallback. Bar 1 and the activity
+gate count the same farms and need the same number, three. The report prints the update-day counts
+per farm, month, and threshold, and the start-day counts of the known-answer test, before any bar
+is scored.
 
 #### Known-answer test and real-data controls
 
 **Before any fit of arm F, the estimator must pass five bars, written now.** The planted series are
-the real update-day observations of the test part, with the real steps removed by dividing by their
-own fitted levels, as experiment 618 built its injection base. The test plants, at start days with
-at least 45 update days after them in the test part:
+the real update-day observations of the test part, found with the known-answer threshold, with the
+real steps removed by dividing by their own fitted levels, as experiment 618 built its injection
+base. Experiment 618 found about 20 sunny days a year at most farms, so the test part's 2.8 years
+hold about 60 update days a farm, and the start days are therefore every update day of the test
+part with at least 15 update days after it in the test part, each used once per size and
+direction, drawn without replacement. A farm with fewer than 10 such start days is not tested. The
+test plants:
 
-- steps of 4%, 8%, 12%, and 20%, up and down, at 40 random start days per size at each farm;
-- a slow fall of 10% over three years, for degradation;
-- a staged commissioning of three 5% rises six weeks apart;
-- a string outage: an 8% fall that lasts three weeks and then recovers.
+- steps of 4%, 8%, 12%, and 20%, up and down, at every start day of each tested farm;
+- a slow fall at 10% over three years, from the test part's first update day to its last, for
+  degradation;
+- a staged commissioning of three 5% rises six weeks apart, from the first start day of each summer;
+- a string outage: an 8% fall that lasts three weeks and then recovers, from the same start days.
 
 **A planted step is "found" when the causal as-of median lies within half the planted step of the
 truth within 15 update days of the step's first update day.** The report prints recall against 5,
-10, 15, 20, 30, and 45 update days after the step, and the median calendar days those counts take.
-The five bars:
+10, 15, 20, 30, and 45 update days after the step, each over the start days with that many update
+days after them in the test part, with the count of those start days, and the median calendar days
+those counts take. The five bars:
 
-1. **Recall.** An 8% step is found at least 80% of the time at four or more of the six farms.
-2. **False steps.** At most 1 false step a year at every farm on 7-day-block shuffles of the test
-   part.
-3. **Coverage of planted truth.** The causal 90% interval of the level covers the planted truth on
-   85% to 95% of update days, pooled. The report also prints coverage on days with no update day in
-   the last 90 days, the winter hold, separately.
-4. **Real positive and negative controls.** Run causally on the real series to 2026-06-30, the
-   estimator's as-of median falls by at least half of 12.6% within 15 update days of the fall that
-   experiment 618 dated at one farm, and shows no step larger than 4% at the farms where experiment
-   618 found no step and had enough sunny days to test (three farms). The code maps experiment 618's
-   labels to part 1's through the private site list, and the page names neither mapping.
-5. **Out-of-sample predictive coverage.** Of the update days from 2025-11-01 to 2026-06-30, 80% to
-   97% have z_d inside the as-of 90% predictive interval made at an origin three days before the
-   day, pooled. This bar reads headline months for the estimator's own score only; the bar decides
-   whether arm F fits and tunes nothing.
+1. **Recall.** An 8% step is found at least 80% of the time at three or more tested farms. A tested
+   farm below 80% is not active in arm F.
+2. **False steps.** At most 1 false step a year at every tested farm on 7-day-block shuffles of the
+   test part.
+3. **Coverage of planted truth.** The causal level interval covers the planted truth on 85% to 95%
+   of update days, pooled over tested farms. The report also prints coverage on days with no update
+   day in the last 90 days, the winter hold, separately.
+4. **Real positive and negative controls.** Run causally on the real series to 2026-06-30 with the
+   known-answer threshold, the estimator's as-of median falls by at least half of 12.6% within 15
+   update days of the fall that experiment 618 dated at one farm, and shows no step larger than 4%
+   at the farms where experiment 618 found no step and had enough sunny days to test (three farms).
+   The code maps experiment 618's labels to part 1's through the private site list, and the page
+   names neither mapping.
+5. **Out-of-sample predictive coverage.** Of the update days from 2025-11-01 to 2026-06-30 at the
+   active farms, found with the threshold of the refit that serves each day, 80% to 97% have z_d
+   inside the as-of predictive interval made at an origin three days before the day, pooled. This
+   bar reads headline months for the estimator's own score only; the bar decides whether arm F fits
+   and tunes nothing.
 
 **A failure of any bar gives arm F the verdict line `inconclusive`, arm F is not fitted, and the
 capacity deliverable is reported as uncalibrated.** The report also prints the step-size error, the
@@ -583,15 +681,15 @@ only to NGED. The capacity is anchored to the plateau that produced each refit's
 so a median of 1.0 times `capacity_before` means "no change since that plateau". The tables, in
 the experiment's data folder:
 
-- **`capacity/estimates.parquet`:** one row per farm and day: the as-of median, 5% and 95%
-  quantiles in megawatts, m, mu, and s in log units, the median over `capacity_before` and over the
-  stored effective capacity, the update days in the last segment, the days since the last update
-  day, the date of the last step, the clear-day test used, and the refit whose threshold was used.
-  Days before 2025-11-01 use the first refit's threshold, which reads data up to 2025-11-01, and
-  the column says so.
+- **`capacity/estimates.parquet`:** one row per farm and day: the as-of median, the 5% and 95%
+  quantiles of the level interval and of the predictive interval in megawatts, m, mu, and s in log
+  units, the median over `capacity_before` and over the stored effective capacity, the update days
+  in the last segment, the days since the last update day, the date of the last step, whether the
+  farm is active, and the refit whose threshold was used. Days before 2025-11-01 use the first
+  refit's threshold, which reads data up to 2025-10-29, and the column says so.
 - **`capacity/now.parquet`:** one row per farm, at the latest origin the extended CAMS file allows
-  and at the latest refit (2026-05-01): the median and 90% interval in megawatts and as a share of
-  the stored effective capacity, and the days since the last update day.
+  and at the latest refit (2026-05-01): the median and the 90% level interval in megawatts and as a
+  share of the stored effective capacity, and the days since the last update day.
 - **`capacity/update_days.parquet`:** one row per farm and day: the clear-day test and its value,
   the count of half-hours above 1.15 times G_sat, whether the day updated the estimate, and z_d.
 - **`capacity/saturation.parquet`:** one row per farm and refit: G_sat, P, a, the kept bins, and
@@ -607,7 +705,7 @@ days. The extension is a small point fetch for six sites under the `data-downloa
 extension reads cleaned power from 2026-07-01, which no score of this experiment reads.
 
 **The deliverable's calibration is the known-answer test above.** The report gives the pooled and
-per-farm coverage of the causal 90% interval against planted truth, the recall of planted steps
+per-farm coverage of the causal level interval against planted truth, the recall of planted steps
 against update days, the lag, and the out-of-sample predictive coverage, so NGED can judge how far
 to trust a 90% interval of the capacity now.
 
@@ -674,25 +772,44 @@ arms PB and F. The family stays at 28 if arm D fails its check or a stop leaves 
 | KF1 | F minus R2 | B; CRPS; q01 pinball; T | Arm F's no-harm line |
 | K1-L (outside) | TA minus R2, block with most R2 failures left out | B | Printed at 99.82%; how much one block carries |
 | K2 (outside) | TA minus PA | B; T | Printed at 99.82%, decides nothing |
-| K3 (outside) | TA minus PB | B; CRPS; T | Printed at 95%; the equivalence rule |
+| K3 (outside) | TA minus PB | B; CRPS; T | Printed at 95% with each half-width beside its margin; the equivalence rule |
 | K4 (outside) | PA minus R2 | B; CRPS; T | Printed; repeats part 1's arm A on the refit |
-| K5 (outside) | R2 minus stored PM30 | CRPS; B | Printed; the size of a pure refit's change |
+| K5 (outside) | R2 minus stored PM30 | CRPS; B | Printed at 95%, seeds drawn independently; labelled if R2 misses the reproduction tolerance |
 | KP (outside) | D minus PD, PD minus R2; E minus PE, PE minus R2 | B; CRPS; T | Printed at 99.82%; moved cap against per-farm scale |
 | K6 (outside) | D minus C; E minus D | B; CRPS; T | Printed; what the scale and the spread add |
 | K7 (outside) | F minus C | B; CRPS; T | Printed; what a moving location adds to a spread |
 | K8 (outside) | F minus R2 on real-loss farm-months | CRPS; B; T | Printed at 95%; exploratory |
 
-**The intervals cover the retraining noise as well as the weather.** Arm TA and R2 are different
-neural networks, so a seed-free interval would be too narrow. Each of the 30,000 draws resamples
-the seed ids with replacement, using the same drawn ids for every arm, and the 18 blocks of 14 days
-of origins with replacement (block = floor((origin date - 2025-11-01) / 14 days), as part 1 defines
-the blocks). The draw rebuilds each arm's served forecast from the drawn seeds as experiment 745's
-export does (the mean of the seeds' quantiles level by level, sorted within the row, then the night
-clamp), and computes each paired difference. The interval is built as experiment 745's joint
-bootstrap builds it, from the 0.0893rd and 99.9107th percentiles of the draws, so each tail holds
-26 draws. B is resampled with one row per farm-day, keyed on the day's first daylight half-hour, as
-part 1's K4 did. T's draws use only the blocks that hold a forecast-clear day-ahead farm-day, and
-the report prints that count.
+**The intervals cover the retraining noise as well as the weather, by experiment 745's two-stage
+joint bootstrap.** Arm TA and R2 are different neural networks, so a seed-free interval would be
+too narrow. The scorer imports `e00745_score.resample` and `centred` unedited, replaces
+`draw_difference` with a version of the same design that stores each arm's block sums, and adds
+new per-block sums for B, T, and the q01 pinball loss to `block_metric_sums`' CRPS and MAE:
+
+- **Seed sets.** The 30-seed set holds R2, TA, PA, and PB on seeds 100 to 129; the 20-seed set
+  holds R2, PA, C, D, E, F, PD, and PE on seeds 100 to 119. Every arm of a set uses the same drawn
+  seed indices, so every contrast inside a set is paired seed by seed.
+- **Stage 1: 2,000 seed draws.** Each draw takes n seed indices with replacement (n = 30 or 20),
+  rebuilds each arm's served forecast from the drawn seeds as experiment 745's export does (the
+  weighted mean of the seeds' quantiles level by level, sorted within the row, then the night
+  clamp), and stores each arm's per-block sums of every metric. A difference's block sums are the
+  difference of the two arms' block sums, because the sums are linear.
+- **Stage 2: 40,000 resamples per contrast.** Each resample draws the 18 blocks of 14 days of
+  origins with replacement (block = floor((origin date - 2025-11-01) / 14 days), as part 1 defines
+  the blocks), pairs them with a random stored seed draw, and inflates that draw's seed deviation
+  from the all-seeds value by sqrt(n / (n - 1)). Each stored seed draw is reused about 20 times,
+  which this design accepts, as experiment 745 did.
+- **The interval** is centred on the point estimate (the all-seeds difference on all blocks): the
+  lower end is the point minus (the resamples' mean minus their 0.0893rd percentile), and the upper
+  end is the point plus (their 99.9107th percentile minus their mean). Each tail holds 35 of the
+  40,000 resamples. A 95% interval reads the 2.5th and 97.5th percentiles the same way.
+- **Metrics as ratios of block sums.** CRPS, the normalised MAE of the median, and the q01 pinball
+  loss are sums over rows divided by the row count of the drawn blocks. B is the count of failing
+  farm-days divided by the count of farm-days, with each farm-day placed in the block of its
+  origin, as part 1's K4 did. T is a sum over the rows of the forecast-clear day-ahead farm-days;
+  every block holds such a farm-day, which the block control asserts.
+- **Per-farm intervals** for the harm guard's farm condition use the same draws with each farm's
+  rows as their own metric.
 
 **The harm guard is part 1's, with T, a test for a statistically significant rise, and a per-farm
 check added.** The guard of an arm passes when all five conditions hold:
@@ -720,12 +837,20 @@ check added.** The guard of an arm passes when all five conditions hold:
 - **`not supported`:** every other case.
 - **Every `supported` or `partly supported` reading is stated as resting on part 1's farm-days,**
   with a port conditional on confirmation from 2026-07-01.
+- **R2 against PM30 decides no verdict.** If R2 misses the frozen reproduction tolerance, only the
+  reading of K5 is labelled "R2 does not reproduce PM30", and every paired contrast inside this
+  experiment stands, because every arm runs through the same script, device, and dependencies.
 - **Arm PB's line:** `supported` when PB is more believable than R2 and passes the harm guard.
-  Arms TA and PB are equivalent when the 95% interval of TA minus PB lies inside ±0.005 points of
-  CRPS and ±1.5 points of B.
+- **Arms TA and PB, first match:** "equivalent" when the 95% interval of TA minus PB lies inside
+  the CRPS margin and inside the B margin, read as "a port needs only a raised cap"; "different"
+  when the 95% interval in CRPS or in B excludes zero, read as "port the better of the two, if its
+  line is `supported` or `partly supported`"; and "undetermined" otherwise, read as "the data
+  cannot tell retraining from a raised cap; port PB, the simpler change, if PB's line is
+  `supported`". The margins come from retraining noise, as "Controls, known answers, and the smoke
+  test" sets out.
 - **Arms D's and E's lines:** a gain is labelled "from the per-farm scale" unless the arm minus its
-  no-fit control in B lies wholly below zero; a failed synthetic check gives `inconclusive
-  (location not identified)`.
+  no-fit control in B lies wholly below zero; a failed synthetic check gives `inconclusive (scale
+  check failed)`.
 - **Arm F's line:** `supported` means arm F passes the harm guard and the upper end of KF1-B is
   below +2.0 points, which reads as "does no harm"; a gain is reported if KF1-B or KF1-CRPS lies
   wholly below zero, and is not required. A failed estimator bar or anchor gate gives
@@ -737,25 +862,34 @@ labelled post hoc.** Every contrast prints the change in the normalised MAE of t
 ### Controls, known answers, and the smoke test
 
 **Seven controls run before any arm is read.** The run stops at `inconclusive` if any of the first
-four fails. A failure of one of the last three stops only the arm concerned, gives that arm the
-verdict line `inconclusive`, and leaves arm TA's run going.
+three fails. A failure of the fourth, the reproduction of PM30, labels the reading of K5 and stops
+nothing. A failure of one of the last three stops only the arm concerned, gives that arm the verdict
+line `inconclusive`, and leaves arm TA's run going.
 
 - **Margins.** Part 1's m_r is 1.025 at all three refits, asserted from part 1's stored
   `parameters.parquet`; this experiment computes no margin.
-- **Known answer for the margin code.** On the smoke test, the fit script at a margin of 1.0 and at
-  the default path give identical per-seed tables (to 1e-6 of `capacity_before`) for the same seed,
-  and the script at a margin of 1.025 writes no quantile above 1.025 times `capacity_before`.
-- **Reproduction of PM30.** R2's per-seed tables are compared with experiment 745's stored PM30
-  per-seed tables at every row and level, and the maximum and the mean absolute difference are
-  printed. The dependency upgrade of 2026-12-08 changed `torch` and the CUDA libraries, so a
-  bit-for-bit match is not expected. The control passes when R2's served daylight CRPS on the
-  headline rows is within 0.01 points of PM30's 3.1032, which is about five times the spread
-  between two 30-seed sets that experiment 745's seed-count curve implies (+0.0003 [-0.0016,
-  +0.0021] from 20 to 30 seeds); the report states how far R2 differs from PM30, and K5 measures
-  that difference. R2 must pass before any other arm is read.
-- **Blocks.** R2's failing farm-days fall in at least 6 of the 18 blocks. With 5, about 86 of the
-  30,000 draws would hold no failing farm-day, more than the 26 draws in a tail, so K1-B's upper end
-  could not fall below zero. Every one of the 18 blocks holds a forecast-clear day-ahead farm-day.
+- **Known answer for the margin code.** On the smoke test, the fit script at a margin of 1.0 and
+  experiment 745's `fit_and_predict`, imported and called in the same process on the same rows,
+  give identical per-seed tables (to 1e-6 of `capacity_before`) for the same seed, and the script
+  at a margin of 1.025 writes no quantile above 1.025 times `capacity_before`. The check never runs
+  `e00745_solar_fit.py`, which writes into experiment 745's data folder.
+- **Blocks.** R2's failing farm-days fall in at least 6 of the 18 blocks. With 5, about 114 of the
+  40,000 resamples would hold no failing farm-day, more than the 35 resamples in a tail, so K1-B's
+  upper end could not fall below zero; with 6, about 27 would. Every one of the 18 blocks holds a
+  forecast-clear day-ahead farm-day.
+- **Reproduction of PM30, with a tolerance frozen before any fit.** Before the smoke test, the
+  reviewed scorer draws 2,000 sets of 30 seeds with replacement from PM30's 30 stored per-seed
+  tables, rebuilds the served forecast of each set on the headline rows, and takes the standard
+  deviation of its daylight CRPS, inflated by sqrt(30 / 29). The reproduction tolerance is 4 times
+  sqrt(2) times that standard deviation: 4 standard deviations of the difference between two
+  independent 30-seed served forecasts, since the dependency upgrade may send seed s down a
+  different path from PM30's seed s. The same draws give the standard deviation of B, and the
+  scorer writes both, and the two equivalence margins of TA against PB (the larger of 0.005 points
+  and the reproduction tolerance in CRPS; the larger of 1.5 points and 4 times sqrt(2) times B's
+  standard deviation in B), to `review_markers/frozen_tolerances.json`, whose hash the fit marker
+  records. After the fits, R2's per-seed tables are compared with PM30's at every row and level,
+  the maximum and the mean absolute difference are printed, and the control passes when R2's served
+  daylight CRPS lies within the tolerance of PM30's 3.1032. K5 measures the difference.
 - **Known answers for the quadrature arms.** Before any real fit: at a spread of 1e-6 and a
   location of 0, the quadrature loss of arms C, D, and F equals the control's loss to 1e-5 per row.
   The quadrature likelihood matches an adaptive numerical integral to a relative tolerance of 1e-3
@@ -768,15 +902,18 @@ verdict line `inconclusive`, and leaves arm TA's run going.
   `quadrature_quantiles` on the same neural network and spread to 1e-6, and arm F's per-row values
   give the same loss as arm C's per-farm values when every row of a farm carries the same values.
   The report prints the smallest fitted component standard deviation per arm.
-- **Identifiability.** The corrected synthetic-farm check of arms D and E, and the two-start check
-  of arm C's spread.
+- **Identifiability.** The synthetic-farm check of arms D and E, and the two-start check of arm C's
+  spread.
 - **Arm F's estimator.** The five bars, the anchor gate, the activity gate, and an assert that every
   estimate obeys the three-day origin rule.
 
 **The smoke test runs every phase on the real files and the real devices before any fit whose
 numbers are quoted.** The smoke test fits one farm, seeds 100 and 101, every fitted arm, at one
 refit dated 2025-09-01 with ENS runs from 2025-05-01 to 2025-09-30, as experiment 745's smoke test
-did, for one epoch on the GPU, with two fit processes running at once. Then the smoke test runs arm
+did, for one epoch on the GPU, with two fit processes running at once. Part 1's
+`parameters.parquet` has no row for 2025-09-01, so the smoke test uses a margin of 1.025 and each
+farm's starting spread sigma_f from refit 2025-11-01; these values check the code path and enter no
+quoted number. Then the smoke test runs arm
 PB's prediction on the CPU, the PD and PE tables, arm F's estimator at that refit, the export, the
 scorer on origins before 2025-11-01 (which those neural networks trained on, so the scores check the
 code path and decide nothing), and the charts, all into `.claude/scratch/777-smoke/`. The smoke test
@@ -802,8 +939,9 @@ asserts each case before any score is printed.**
   year before each refit, and part 1's parameter table records the latest timestamp read. Arms D
   and E learn lambda_f from training rows before the refit, warm-started from an earlier refit.
 - **Capacity of arm F.** The estimate at origin O reads power, CAMS, and the clear-day test of
-  update days at most O's date minus 3 days, and a threshold and a reference plateau derived before
-  the refit; the scorer asserts both per origin, for forecast rows and training rows.
+  update days at most O's date minus 3 days, and a threshold and a reference plateau derived from
+  data up to the refit date minus 3 days; the scorer asserts the first per row, for forecast rows
+  and training rows, and the second per refit.
 - **Cleaned power.** The Opus code reviewer checks whether the cleaning behind
   `studies.power.scan_power` reads readings after a half-hour to flag that half-hour; if the
   cleaning does, the write-up states the look-ahead and the inputs it touches.
@@ -855,8 +993,11 @@ reviewed before the figures are first rendered.
    epoch for each fitted arm, seed 100 at each refit, with the stored epoch marked by a vertical
    rule that has its own legend entry. Arm TA's loss is in units of 1.025 times `capacity_before`
    and differs from the others by about log(1.025) per row, so the chart draws each arm on its own
-   panel. A second panel set draws arms D's and E's per-farm scales and arms C's and D's learned
-   spreads against the epoch, per farm under the anonymous labels, with the stored epoch marked.
+   panel. A second figure draws the learned capacity parameters against the epoch as six stacked
+   panels, one per farm under the anonymous labels, with the stored epoch marked: in each panel,
+   arm D's and arm E's per-farm scales as two solid lines in two colours, and arm C's and arm D's
+   learned spreads on a second axis as two dashed lines in two further colours, four colours in
+   all.
 4. **One forecast's 14-day horizon.** The forecast behind example day 3 over its 14 days, for R2,
    arm TA, and arm F, against observed power, so the reader sees whether the bands widen with lead.
 5. **How the saturation threshold is found.** One panel pooling every farm with no farm label: the
@@ -870,19 +1011,20 @@ reviewed before the figures are first rendered.
    and directions on the test part, with the 8%-step bar drawn as one labelled point (80% at 15
    update days) with its own legend entry; per-farm recall is in the report. (b) Four example runs
    (an 8% step down, the slow fall, the staged commissioning, and the string outage): the planted
-   truth as a dashed line, the causal median as a solid line in a second colour, and the causal 90%
-   interval as a band, against update days since the start of the run.
+   truth as a dashed line, the causal median as a solid line in a second colour, and the causal
+   level interval as a band, against update days since the start of the run.
 7. **Estimated effective capacity through time, the NGED deliverable.** One panel per farm under the
    shuffled labels, stacked: the causal median of the capacity over the stored effective capacity
-   as a solid line, its 90% interval as a band, the update-day observations as dots, and 1.0 (the
+   as a solid line, its level interval as a band, the update-day observations as dots, and 1.0 (the
    stored effective capacity) as a dashed rule, against years since that farm's own first update
    day. The axis carries no calendar date, and the page gives no start date.
 8. **The capacity now.** A dot-and-interval chart, one row per farm under the shuffled labels: the
-   median and 90% interval of the capacity over the stored effective capacity at the latest origin
+   median and level interval of the capacity over the stored effective capacity at the latest origin
    (a Data Blue filled dot with a capped interval) and at the latest refit (a Brand Orange hollow
    diamond with a capped interval), with 1.0 as a dashed rule.
 
-**Every chart is anonymised, and Figures 7 and 8 stay private until the maintainer decides.** The
+**Every chart is anonymised, Figures 7 and 8 stay private, and the page publishes only aggregates
+of arm F's capacity series.** The
 farm labels "Solar farm A" to "Solar farm F" are part 1's, drawn with
 `secrets.SystemRandom().shuffle` and read from part 1's private `labels.json`; no label derives
 from a seed in committed code. The CAMS file's own site labels differ from part 1's, so the code
@@ -892,13 +1034,16 @@ megawatts. No axis, title, or caption carries a calendar date, a generator name,
 a size; the example days carry no farm label; and `aria=False` is set on every mark that draws a
 farm's series. Experiment 618 published step sizes and timings under its own labels, so a step
 size and timing per anonymous farm in Figures 7 and 8 could link part 1's labels to experiment
-618's. Figures 7 and 8 are therefore written to the private `charts/` folder, and reach the page
-only in a form the maintainer approves.
+618's. Figures 7 and 8 are therefore written to the private `charts/` folder only. The page
+publishes aggregates over farms instead: the number of active farms, the number of farms whose
+capacity at the latest refit differs from `capacity_before` by 3% or more, and the pooled coverage
+and recall of the known-answer test. A later decision by the maintainer may publish Figures 7 and 8
+in another form.
 
 ### Compute, memory, and the stop line
 
 **The planned fits need 4.8 to 14.1 GPU-process-hours with R2 and TA at 30 seeds, and 4.4 to 13.2
-with every arm at 20 seeds, so the 9.0 stop line holds at the low end only.** The estimate rests on
+with every arm at 20 seeds, so the 15.0 stop line holds at both ends.** The estimate rests on
 experiment 745's PM30 fits, which took a mean of 25.7, 28.0, and 31.9 seconds per fit at the three
 refits (30 fits each, from the fit histories), a mean of 28.5 seconds. Ninety fits (30 seeds at 3
 refits) of a plain arm therefore take 0.71 GPU-process-hours, and 60 fits take 0.48. The low end
@@ -906,9 +1051,12 @@ uses those times. The high end applies two factors that compound: two concurrent
 each other's speed (a factor of 2 on every fit, which also covers experiment 609's time of about 1
 minute per fit) and the quadrature. Arms C, D, and F evaluate the mixture at 21 quadrature nodes
 for every training row, which is estimated, before any timing, to make each fit 1.5 (low) to 3
-(high) times as long as R2's. Arms C, D, and F also predict through the quadrature on the GPU
-inside the fit, about 0.17 GPU-process-hours per arm at 20 seeds (0.34 at the high end), and arm D
-predicts its control PD the same way. Arm E and its control PE need no quadrature. The smoke test,
+(high) times as long as R2's. Arms C, D, and F also predict inside the fit process: the GPU
+computes the mixture's weights, means, and standard deviations at each target row, and the CPU
+computes the quadrature quantiles by bisection in NumPy, as part 1's `predict_spread` does. The
+fit process holds the GPU meanwhile, so that prediction counts as GPU-process time, about 0.17
+GPU-process-hours per arm at 20 seeds (0.34 at the high end), and arm D predicts its control PD
+the same way. Arm E and its control PE need no quadrature. The smoke test,
 the synthetic-farm check (8 fits of arms D and E), and arm C's two-start check (2 fits) add about
 0.12 (low) to 0.4 (high).
 
@@ -916,24 +1064,25 @@ the synthetic-farm check (8 fits of arms D and E), and arm C's two-start check (
 |---|---|---|---|
 | R2 and TA on 30 seeds; C, D, E, and F on 20 (planned) | 420 | 4.8 | 14.1 |
 | Every arm on 20 seeds | 360 | 4.4 | 13.2 |
-| R2 and TA on 30; C, E, and F on 20; no arm D | 360 | 3.8 | 9.2 |
+| R2 and TA on 30; C, E, and F on 20; no arm D | 360 | 3.8 | 10.6 |
 | Every arm on 30 seeds (for reference) | 540 | 6.5 | 19.5 |
 
-**The stop line is 9.0 GPU-process-hours, by maintainer decision.** The rule, applied once the
-smoke test has timed one fit of each arm under concurrency:
+**The stop line is 15.0 GPU-process-hours, which the manager approved in advance.** The rule,
+applied once the smoke test has timed one fit of each arm under concurrency:
 
-- **If the planned row projects to 9.0 or less,** R2 and TA fit 30 seeds and arms C to F fit 20.
-- **Otherwise, if every arm on 20 seeds projects to 9.0 or less,** R2 and TA also fit 20 seeds.
+- **If the planned row projects to 15.0 or less,** R2 and TA fit 30 seeds and arms C to F fit 20.
+- **Otherwise, if every arm on 20 seeds projects to 15.0 or less,** R2 and TA also fit 20 seeds,
+  and the worker tells the manager.
 - **Otherwise the worker tells the manager before launch,** with the projection, and does not
   start the fits until the manager replies.
-- **During the fits,** the worker messages the manager when the time log passes 7.0, and at 9.0
+- **During the fits,** the worker messages the manager when the time log passes 11.0, and at 15.0
   every fit process stops before its next fit with exit code 8 and the worker asks the manager.
 
 **The stop line reads a shared ledger, not each process's own time.** The `--budget-seconds` guard
 of experiment 745's script counts only the fits of its own process. This experiment's fit script
 instead appends each finished fit's GPU-process-seconds to the shared `time_log.csv` with a file
 lock, and before each fit sums the ledger over every process, adding the elapsed time of fits still
-running, before comparing the total with 7.0 and 9.0.
+running, before comparing the total with 11.0 and 15.0.
 
 **The fits run in three pairs, R2 with TA, then F with E, then D with C, so a stop never strands
 arm TA's contrasts.** R2 and arm TA run as two concurrent processes that take the same seeds and
@@ -944,11 +1093,15 @@ E come second because arm F carries the NGED deliverable and arm E is the quicke
 fit. Arms D and C come last, and arm D only if it passed its synthetic-farm check; if arm D does not
 fit, arm C runs alone.
 
-**The CPU work needs about 25 CPU-core-hours, under the CPU stop line of 30, which is above the
-usual 16 and is flagged for the maintainer.** The joint bootstrap of 30,000 draws re-averages the
-seeds of nine arms (R2, TA, PB, C, D, E, F, PD, and PE; PA is derived from R2) over 434,600 rows
-per draw, at about 0.3 seconds per 30-seed arm per draw and 0.2 seconds per 20-seed arm, about 17.5
-CPU-core-hours on 4 single-thread workers on cores 8 to 15, about 4.4 hours of wall time. Arm F's
+**The CPU work needs about 10 CPU-core-hours, under the usual CPU stop line of 16.** The joint
+bootstrap re-averages seeds only in its 2,000 seed draws; its 40,000 block resamples per contrast
+are small matrix products over 18 blocks and take seconds. Each seed draw rebuilds 12 served
+forecasts over 434,600 rows (R2, TA, PA, and PB in the 30-seed set; R2, PA, C, D, E, F, PD, and PE
+in the 20-seed set), at about 0.3 seconds per 30-seed arm and 0.2 seconds per 20-seed arm, which is
+about 1.6 CPU-core-hours; doubled for the extra metrics and the per-farm sums, about 3
+CPU-core-hours on 4 single-thread workers on cores 8 to 15. The 2,000 seed-index sets of each seed
+set are drawn once and saved, so workers that each hold a few arms use the same indices. The frozen
+tolerances take one more pass of 2,000 draws over PM30, about 10 minutes. Arm F's
 known-answer test refits experiment 618's change-point model at every update day of every planted
 run; at experiment 618's count of about 150 update days per farm, about 6 CPU-core-hours is an
 upper bound for the planted runs, the placebo shuffles, and the tuning runs. Arm F's estimates at
@@ -962,25 +1115,25 @@ refits 1 to 3. A fit process holds the six farms' arm PM inputs (about 1.5 milli
 22 columns in 64-bit floats, about 0.3 GB, with copies), and arm F's per-row location and spread
 add two columns. The scorer holds each arm's per-seed quantiles on the headline rows in 32-bit
 floats, 30 seeds × 434,600 rows × 11 levels × 4 bytes, about 0.57 GB per 30-seed arm, so a contrast
-group of R2, PB, and two fitted arms takes about 2.3 GB per worker, and four bootstrap workers take
-about 9 to 10 GB. Each worker holds only the arms of the contrast group it is computing, and arm PA
-is computed from R2 inside the draw. Every Python command runs in `systemd-run --user --scope -p
-MemoryMax=16G -p MemorySwapMax=0 -p OOMPolicy=continue .venv/bin/python ...` with one thread for
+group of up to four arms takes about 2.3 GB per worker, and four bootstrap workers take about 9 to
+10 GB. Each worker holds only its own arms, and arm PA is computed from R2 inside the draw. Every
+Python command runs in `systemd-run --user --scope -p MemoryMax=16G -p MemorySwapMax=0 -p
+OOMPolicy=continue .venv/bin/python ...` with one thread for
 the Basic Linear Algebra Subprograms (BLAS) library, never under `uv run`, and a phase starts only
 when `free -g` shows at least 25 GB available. Two fit processes run at once, each well under the
 slot's 12 GB of GPU memory, after `nvidia-smi` confirms that no other session's share is exceeded.
 The measured peaks go on the page.
 
-**A per-phase time log records each phase's device, start, end, and status.** The phases are: smoke
-(GPU and CPU); arm F's saturation fits and update-day counts (CPU); arm F's known-answer test, real
-controls, out-of-sample coverage, and anchor gate (CPU); synthetic-farm and two-start checks (GPU);
-fit R2 and TA (GPU, concurrent); arm F's estimates at every origin (CPU); fit F and E (GPU,
-concurrent); fit D and C (GPU, concurrent); reproduction check (CPU); predict PB (CPU); export
-(CPU); score (CPU); charts (CPU); and the CAMS extension and the deliverable (CPU, after scoring).
-The log is summed into GPU-process-hours and CPU-core-hours after each phase. Before the first fit
-the worker sends the manager a "fits starting" line with the fit count (360 to 420), the projected
-GPU-process-hours recomputed from the smoke test's times, the memory caps (16 GB host per process,
-12 GB GPU per process), and the cores (8 to 15).
+**A per-phase time log records each phase's device, start, end, and status.** The phases are: the
+frozen tolerances (CPU); arm F's saturation fits and update-day counts (CPU); smoke (GPU and CPU);
+arm F's known-answer test, real controls, out-of-sample coverage, and anchor gate (CPU);
+synthetic-farm and two-start checks (GPU); fit R2 and TA (GPU, concurrent); arm F's estimates at
+every origin (CPU); fit F and E (GPU, concurrent); fit D and C (GPU, concurrent); reproduction check
+(CPU); predict PB (CPU); export (CPU); score (CPU); charts (CPU); and the CAMS extension and the
+deliverable (CPU, after scoring). The log is summed into GPU-process-hours and CPU-core-hours after
+each phase. Before the first fit the worker sends the manager a "fits starting" line with the fit
+count (360 to 420), the projected GPU-process-hours recomputed from the smoke test's times, the
+memory caps (16 GB host per process, 12 GB GPU per process), and the cores (8 to 15).
 
 ### Review markers
 
@@ -1031,8 +1184,9 @@ and 775 in the shared data folder:
 **The Opus code reviewer reads experiment 745's five reused files in full at `c6029ab36`, in place
 of the missing marker, on three conditions.** The manager accepted the replacement on 2026-12-09.
 First, the reuse verdict file says plainly that experiment 745 recorded no reviewed commit and
-cites the full read. Second, R2 passes the reproduction control against PM30's stored tables before
-any other arm is read; that control is also the equivalence evidence for the dependency upgrade.
+cites the full read. Second, the reproduction control of R2 against PM30's stored tables is the
+equivalence evidence for the dependency upgrade; a failure is labelled on K5 and reported to the
+manager, and stops nothing, by the session's decision of 2026-12-09, flagged for the maintainer.
 Third, the worker tells the manager that experiment 745's page still says "review pending".
 
 **The read-only Opus reuse reviewer runs `git diff <base>..HEAD` over each set of reused files,
@@ -1052,20 +1206,25 @@ denies a marker write, the worker stops and tells the manager.
 2026-12-09; the experiment has one Opus code review and one Opus reuse verdict, and no other Opus
 review of code.**
 
-1. **A fresh Fable agent reviews this plan** (done, triaged in "Plan review triage"), and the
-   worker commits the triaged plan.
-2. **The saturation fits and the update-day counts run** (CPU, no fit), because the counts decide
-   arm F's activity and whether the known-answer test has enough update days.
-3. **An Opus sub-agent writes the code** from this plan: `e00777_*.py` and `e00777_phases.sh`.
-4. **One fresh Opus agent reviews the code against this plan** (the margin's path through the
-   target and back to megawatts, the quadrature inside the loss and the per-row quantiles, the
-   prior's scale and the weight-decay groups, the bounds and warm start of the per-farm scale, arm
-   F's threshold, update rule, anchor, predictive spread, origin rule, and gates, the pairing of
-   seeds, the look-ahead asserts including the cleaned-power check, the reproduction control, the
-   shared GPU ledger, the joint bootstrap, the believability share, and the anonymisation of
+1. **A fresh Fable agent reviews this plan, then a fresh Opus agent re-reviews the revised plan**
+   (both done, triaged in "Plan review triage" and "Second plan review triage"), and the worker
+   commits the triaged plan.
+2. **An Opus sub-agent writes the code** from this plan, `e00777_*.py` and `e00777_phases.sh`,
+   following "Implementer's notes".
+3. **One fresh Opus agent reviews the code against this plan** (the margin's path through the
+   target and back to megawatts, the copied training loop and its second parameter group, the
+   quadrature inside the loss and the per-row quantiles, the prior's scale, the bounds and warm
+   start of the per-farm scale, the PD and PE caps, arm F's thresholds, update rule, anchor, two
+   intervals, origin rule, and gates, the pairing of seeds, the look-ahead asserts including the
+   cleaned-power check, the frozen tolerances, the reproduction control, the shared GPU ledger, the
+   joint bootstrap against `e00745_score.py`, the believability share, and the anonymisation of
    Figures 5 to 8), and reads experiment 745's five reused files in full. Fixes get a fresh Sonnet
    re-check of the diff.
-5. **A read-only Opus agent writes the reuse verdict** described under "Review markers".
+4. **A read-only Opus agent writes the reuse verdict** described under "Review markers", and the
+   worker writes the code-review marker. No number of this experiment exists before that marker.
+5. **The frozen tolerances, the saturation fits, and the update-day counts run** (CPU, no fit),
+   behind the marker. The counts apply the rules for tested and active farms written above, and
+   change no number in this plan.
 6. **The smoke test runs; the quadrature grid test, arm F's five bars and anchor gate, the
    synthetic-farm check, and arm C's two-start check run; the manager receives the "fits starting"
    line; and the fits run** in the order above.
@@ -1073,6 +1232,43 @@ review of code.**
    report, and another fresh Sonnet agent runs the prose review.** Any audit trigger gets a fresh
    audit agent. The finished page shrinks the plan to about a screen plus its Method and Files
    sections.
+
+### Implementer's notes
+
+**These notes tell the coding agent where this plan departs from the code it reuses.**
+
+- **Arms R2 and TA call experiment 742's unedited training loop**
+  (`e00742_solar_fit.fit_network_with_history`, through experiment 745's `fit_and_predict` path),
+  with the target divided by `capacity_before` (R2) or by m_r times `capacity_before` (TA).
+- **Arms C, D, E, and F need a copy of that loop in this experiment's folder.** The copy carries a
+  farm index for every row, per-row tensors for the location and the spread (arm F) or a gather of
+  the per-farm parameters (arms C, D, and E), the quadrature loss in place of `model.nll` (arm E's
+  loss needs no quadrature), the prior term, and a second AdamW parameter group with a weight decay
+  of 0 for the raw location and raw spread. The stopping-window loss, the stored-epoch rule, and the
+  batch order stay as in experiment 742's loop.
+- **Seed pairing needs deterministic parameter creation.** The copy calls `torch.manual_seed(seed)`
+  and creates `MixtureHead` exactly as experiment 742's loop does, and only then creates the
+  capacity parameters from fixed values with no random draw, so seed s's network weights and batch
+  order match R2's seed s. The per-farm value of each row is built by a product with a one-hot farm
+  matrix, not an index gather, because a gather's backward pass on CUDA uses atomic additions whose
+  order varies; the fits run under `torch.use_deterministic_algorithms(True)`. If a kernel refuses
+  deterministic mode, two repeat smoke fits measure the difference, and the report states it as a
+  tolerance.
+- **The warm start carries the stored-epoch value.** At refits 2 and 3, each capacity parameter
+  starts from its value at the stored epoch of the refit before, read from that refit's saved
+  parameter history, not from epoch 20.
+- **The default path of the margin known answer is experiment 745's `fit_and_predict`, imported and
+  called in process.** No phase runs `e00745_solar_fit.py`, which claims files in experiment 745's
+  data folder and would skip a fit whose smoke stamp matches.
+- **The quadrature quantiles run on the CPU, as in part 1.** Part 1's `quadrature_quantiles` is
+  NumPy; this experiment's per-row version extends it to a nonzero location and a per-row spread,
+  and is tested against part 1's function to 1e-6 at a location of 0. The training loss's
+  quadrature runs in `torch` on the GPU.
+- **The smoke refit 2025-09-01 has no row in part 1's `parameters.parquet`,** so the smoke test uses
+  a margin of 1.025 and each farm's starting spread from refit 2025-11-01.
+- **The scorer's interval code follows `e00745_score.py`** as "Planned contrasts, intervals, and the
+  harm guard" sets out, with new block sums for B (one row per farm-day), T, and the q01 pinball
+  loss.
 
 ### Standing practices and earlier advice
 
@@ -1139,11 +1335,10 @@ capacity. A farm whose inverters derate in hot weather shows a lower summer plat
 reads as capacity. A farm that loses enough strings no longer saturates at the threshold set before
 the loss, so its update days thin out until the next refit's threshold.
 
-**Arm F reads archived CAMS values, which may differ from the values CAMS served at the time, and
-mixes two clear-day tests.** A production estimator would read the values served at the time. The
-clear-day test before 2024-04-01 is CAMS's own clear-sky index rather than the ENS forecast, so the
-early update days follow a different rule from the later ones, and the report prints how often the
-two tests agree where both exist.
+**Arm F reads archived CAMS values, which may differ from the values CAMS served at the time.** A
+production estimator would read the values served at the time. Arm F's clear-day test reads CAMS
+for the whole history, so every update day follows one rule, and the report prints how often that
+test agrees with the ENS forecast's clear-sky index from 2024-04-01.
 
 ## Plan review triage
 
@@ -1172,6 +1367,34 @@ part 1's stored tables, and the code before acting, and all but one were applied
 | Minor: unequal seeds, size, prediction 6, PB path, `e00775_predict.py`, archived CAMS, cleaning look-ahead, stale handover, figure legends, prose | Yes | Each applied |
 | Minor: run arm F as part 3 | Yes, as an observation | Rejected: arm F is firm in this experiment by maintainer decision |
 | Found in triage: no ENS run is stored before 2024-04-01, so the forecast-clear test cannot date update days before then | Yes: experiment 745's inputs start 2024-04-01 | CAMS clear-sky test before 2024-04-01, flagged for the maintainer |
+
+## Second plan review triage
+
+**A fresh Opus agent re-reviewed the revised plan on 2026-12-09; every finding was checked against
+the source of experiments 618, 742, 745, and 775 before acting, and every finding was accepted.**
+The review is `ml-experiments/00777-solar-effective-capacity-part-2-training-rule/plan_review_opus.md`.
+The fixes supersede the first triage's entries for M1, M2, M6, M8, and the block control.
+
+| Finding | Verified | Action |
+|---|---|---|
+| X1 PD and PE with lambda_f of 0 also move the median | Yes: arm E's mixture is in units of exp(lambda_f) times `capacity_before`, so lambda_f of 0 rescales every quantile | PD and PE apply the scale and hold the cap at `capacity_before`: min(exp(lambda_f) Z, 1) and min(S Z, 1) |
+| X2 bootstrap differs from `e00745_score.py` | Yes: `draw_difference`, `resample`, and `centred` use 2,000 seed draws, 40,000 block resamples, sqrt(n / (n - 1)) inflation, and a centred interval; `block_metric_sums` has CRPS and MAE only | 745's design adopted with new block sums for B, T, and q01; 35 resamples a tail; block control recomputed (6 blocks still the minimum); CPU estimate redone at about 10 core-hours, so the CPU line returns to 16 |
+| X3 reproduction tolerance of 0.01 can fail on noise | Yes: the seed-count curve compares nested sets, and experiment 742's 0.04 a refit period at three seeds implies about 0.01 between two independent 30-seed sets | Tolerance computed from PM30's seed draws (4 standard deviations of an independent 30-against-30 difference), frozen before any fit; a failure labels K5 only |
+| X4 arm F's anchor is the highest segment, and "the same fit" is undefined | Yes: a maximum over segments selects upward, and `fit_levels` re-segments the whole series on every call | m_ref from the fit that serves refit r's first origin: the segment spanning the window, else the segment holding most half-hours at or above `capacity_before` |
+| X5 recall needs four farms, the activity gate three; too few start days | Yes: experiment 618 found 65 to 162 sunny days a farm in about 7 years, and 11% recall at 8% at its sparse farm | Both count three active farms; start days are every update day with 15 update days after it, without replacement; a farm with fewer than 10 is not tested and takes the fallback |
+| X6 coverage bars do not name their interval | Yes: `segment_halfwidth` is a level interval, and s(O) adds sigma squared | Level interval for k's tuning, bar 3, and the deliverable; predictive interval for bar 5, the anchor gate, and arm F's S, with the consequence stated |
+| X7 saturation fits run before the code review | Yes: the order put them in step 2 | Every number, the saturation fits included, waits for the code-review marker |
+| X8 TA against PB has no "not equivalent" reading | Yes | Three readings (equivalent, different, undetermined) with a port rule each; margins from PM30's seed spread, frozen before any fit; half-widths printed |
+| Minor: compute table, no-arm-D row | Yes: 2.85 + 0.95 + 5.7 + 0.68 + 0.4 = 10.6 | Row corrected; stop line 15.0, warning at 11.0 |
+| Minor: prior weight | Yes: a row-mean loss needs the divisor N, not the farm's rows | Prior divided by N; the bound does the work |
+| Minor: synthetic check can fail from the bound | Yes: at a farm whose unplanted lambda_f exceeds about +0.055, the ±0.10 bound stops the planted lambda_f from moving the required +0.045 | Plant ±5%, require ±0.024, choose farms with unplanted lambda_f within ±0.04; label renamed `inconclusive (scale check failed)` |
+| Minor: origin assert contradicts the anchor | Yes | Threshold and m_ref read to the refit minus 3 days, asserted per refit and exempted by name from the per-row assert |
+| Minor: threshold window overlaps the test part | Yes: refit 1's window is 2023-11 to 2025-10 | Known-answer threshold frozen on the 730 days to 2022-12-31 |
+| Minor: two clear-day tests | Yes: ENS inputs start 2024-04-01 | One CAMS test throughout; agreement with K_ens printed from 2024-04-01 |
+| Minor: implementer gaps (training loop, default path, CPU quadrature, smoke values, seed pairing, warm start) | Yes: `fit_network_with_history` builds one AdamW over `model.parameters()`; `quadrature_quantiles` is NumPy; `parameters.parquet` holds refits 2025-11-01, 2026-02-01, and 2026-05-01 only | "Implementer's notes" added |
+| Minor: Figure 3 draws six per-farm lines | Yes | One panel per farm, four colours |
+| Minor: stale `HANDOVER.md` | Yes | Refreshed (kept out of git) |
+| For the maintainer: Figures 7 and 8 | Decided by the session, flagged | Private; the page publishes aggregates only |
 
 ## Method
 
@@ -1205,20 +1428,22 @@ part 1's stored tables, and the code before acting, and all but one were applied
       and exit codes, and the attribute-existence check.
     - `e00777_quadrature.py`: the quadrature loss and the per-row quantiles with a location and a
       spread per row, and the grid known-answer test.
-    - `e00777_fit.py`: a copy of experiment 745's `e00745_solar_fit.py` driver with a `--margin`
-      option that divides the training target by the margin times `capacity_before` and multiplies
-      the clamped quantiles back, a `--capacity` option for arms C, D, and E that adds the per-farm
-      scale and spread parameters, the warm start, the bound, the scaled prior, the weight-decay
-      groups, and the PD and PE tables, and a `--capacity-table` option for arm F that reads a
-      per-row location and spread; writes per-seed tables, loss histories, learned parameters at
+    - `e00777_fit.py`: a driver modelled on experiment 745's `e00745_solar_fit.py` that writes only
+      to this experiment's data folder, with a `--margin` option (arms R2 and TA, through experiment
+      742's unedited training loop) that divides the training target by the margin times
+      `capacity_before` and multiplies the clamped quantiles back, a `--capacity` option for arms C,
+      D, and E (through this experiment's copy of the loop) that adds the per-farm scale and spread
+      parameters, the warm start, the bound, the prior, the second parameter group, and the PD and
+      PE tables, and a `--capacity-table` option for arm F that reads a per-row location and spread;
+      writes per-seed tables, loss histories, learned parameters at
       every epoch, and neural network states to this experiment's data folder, and stops at the
       GPU-hours line read from the shared ledger.
     - `e00777_identifiability.py`: the synthetic-farm check of arms D and E and the two-start check
       of arm C.
     - `e00777_capacity.py`: arm F's saturation fits, update days, causal change-point estimates at
-      every origin and training row, the anchor, the predictive spread, the anchor and activity
-      gates, and the deliverable tables, importing `e00618_common.fit_levels`,
-      `sigma_from_differences`, and `segment_halfwidth`.
+      every origin and training row, the anchor, the level and predictive intervals, the anchor and
+      activity gates, the known-answer threshold, and the deliverable tables, importing
+      `e00618_common.fit_levels`, `sigma_from_differences`, and `segment_halfwidth`.
     - `e00777_capacity_known_answer.py`: arm F's time split, planted steps, slow fall, staged
       commissioning, string outage, placebo shuffles, the penalty and widening choice, the real
       controls, the out-of-sample coverage, and the five bars, with experiment 618's injection and
@@ -1227,7 +1452,8 @@ part 1's stored tables, and the code before acting, and all but one were applied
     - `e00777_reproduce.py`: compares R2's per-seed tables with PM30's stored tables.
     - `e00777_export.py`: builds the served forecasts of every arm with experiment 745's export
       code.
-    - `e00777_score.py`: the controls, the joint bootstrap, the 28 deciding intervals, the outside
+    - `e00777_score.py`: the frozen tolerances, the controls, the joint bootstrap, the 28 deciding
+      intervals, the outside
       contrasts, the real-loss farm-months, the tail tables, the slices, every verdict line, and the
       printed report.
     - `e00777_charts.py`: Figures 1 to 8 under part 1's anonymous labels.
@@ -1237,7 +1463,7 @@ part 1's stored tables, and the code before acting, and all but one were applied
   `fits/<arm>/`, `models/<arm>/`, `predict/PB/`, `served/<arm>/`, `capacity/` (the deliverable
   tables `estimates.parquet`, `now.parquet`, `update_days.parquet`, `saturation.parquet`, and
   `known_answer.parquet`), `identifiability/`, `scores/`, `charts/`, `review_markers/` (with
-  `reuse_verdict.txt`), `time_log.csv`, `run_log.txt`, and `failures/`.
+  `reuse_verdict.txt` and `frozen_tolerances.json`), `time_log.csv`, `run_log.txt`, and `failures/`.
 - **Read:** experiment 745's `solar_inputs/PM/` and `fits/PM30/`; part 1's `parameters.parquet`,
   `scores/base_rows.parquet`, `scores/farm_days.parquet`, `served/PM30/`, and
   `private/labels.json`; the shared backtest folder's `series_capacity.parquet`; and the 15-minute
