@@ -9,8 +9,11 @@ nothing here writes into their folders.
 The guards that every script of this experiment uses:
 
 - **Review markers.** `require_marker` exits with `MARKER_EXIT_CODE` (5) unless
-  `review_markers/<phase>.ok` exists and every `sha256  file` line in it matches the file in this
-  folder now, so a script edited after its review refuses to run until the marker is rewritten.
+  `review_markers/<phase>.ok` lists every script of this folder (and any data file the phase
+  needs, such as the frozen tolerances) with its SHA-256 now, so a script edited after its review
+  refuses to run until the marker is rewritten.
+- **Claimed outputs.** Every table a later phase reads is written only through `claim_outputs` and
+  `stamp_outputs`, so a rerun with other code or inputs refuses to overwrite it.
 - **Failure record.** `guarded_main` writes the message, the traceback, the command line, and the
   time to `failures/` and exits with `FAILURE_EXIT_CODE` (3). The code differs from
   `GPU_BUSY_EXIT_CODE` (4), the code of the launcher that refuses to start a GPU phase while the
@@ -368,36 +371,89 @@ def capacity_table(*, refit: datetime, sites: pl.DataFrame) -> dict[str, FarmCap
     return out
 
 
-def require_marker(*, phase: str) -> None:
-    """Exit with `MARKER_EXIT_CODE` unless the phase's review marker exists and its hashes match.
+FROZEN_TOLERANCES: Final[str] = "review_markers/frozen_tolerances.json"
+"""The frozen tolerances, relative to the data folder; every fit outside the smoke needs them."""
 
-    A marker is `review_markers/<phase>.ok`. Each line of the form `<sha256>  <file name>` names a
-    file of this folder that the review covered, and the file's hash now must equal it, so an edit
-    after the review stops the phase until a re-check writes a new marker.
 
-    A smoke run (`E00777_DATA_DIR` set) reads the single marker `smoke.ok` for every phase.
+def marker_refusal(*, marker: Path, data_files: tuple[str, ...] = ()) -> str | None:
+    """Return why a review marker does not let its phase start, or None when it does.
+
+    A marker passes only when it lists every `e00777_*.py` file of this folder, `e00777_phases.sh`,
+    and each of `data_files` (paths relative to the data folder), each with the file's SHA-256 now.
+
+    Args:
+        marker: The marker file.
+        data_files: Data files the phase's marker must also hash.
+
+    Returns:
+        The reason for the refusal, or None.
+    """
+    if not marker.exists():
+        return f"no review marker {marker}"
+    listed: dict[str, str] = {}
+    for line in marker.read_text().splitlines():
+        parts = line.split()
+        if len(parts) == 2 and len(parts[0]) == 64:
+            listed[parts[1]] = parts[0]
+    required = [p.name for p in sorted(CODE_DIR.glob("e00777_*.py"))]
+    required += ["e00777_phases.sh", *data_files]
+    missing = [name for name in required if name not in listed]
+    if missing:
+        return f"review marker {marker} does not list {missing}"
+    for name, digest in listed.items():
+        path = CODE_DIR / name if (CODE_DIR / name).exists() else DATA_DIR / name
+        if not path.exists() or file_sha256(path) != digest:
+            return f"review marker {marker} names {name} with a hash that differs from the file now"
+    return None
+
+
+def require_marker(*, phase: str, data_files: tuple[str, ...] = ()) -> None:
+    """Exit with `MARKER_EXIT_CODE` unless the phase's review marker passes `marker_refusal`.
+
+    A marker is `review_markers/<phase>.ok`, so an edit after the review stops the phase until a
+    re-check writes a new marker. A smoke run (`E00777_DATA_DIR` set) reads the single marker
+    `smoke.ok` for every phase.
 
     Args:
         phase: The phase name from `PHASES`.
+        data_files: Data files (relative to the data folder) the marker must also hash.
     """
     marker = MARKER_DIR / f"{'smoke' if IS_SMOKE else phase}.ok"
-    if not marker.exists():
-        print(f"no review marker {marker}; the phase does not start", file=sys.stderr, flush=True)
+    refusal = marker_refusal(marker=marker, data_files=data_files)
+    if refusal is not None:
+        print(f"{refusal}; the phase does not start", file=sys.stderr, flush=True)
         sys.exit(MARKER_EXIT_CODE)
-    for line in marker.read_text().splitlines():
-        parts = line.split()
-        if len(parts) != 2 or len(parts[0]) != 64:
-            continue
-        digest, name = parts
-        path = CODE_DIR / name
-        if not path.exists() or hashlib.sha256(path.read_bytes()).hexdigest() != digest:
-            print(
-                f"review marker {marker} names {name} with a hash that differs from the file now; "
-                "the phase does not start",
-                file=sys.stderr,
-                flush=True,
-            )
-            sys.exit(MARKER_EXIT_CODE)
+
+
+def inputs_digest(*, files: list[Path]) -> str:
+    """Return one SHA-256 over the names and contents of `files`, raising if one is missing."""
+    digest = hashlib.sha256()
+    for path in files:
+        if not path.exists():
+            msg = f"input {path} is missing"
+            raise FileNotFoundError(msg)
+        digest.update(f"{path.name}:{file_sha256(path)};".encode())
+    return digest.hexdigest()
+
+
+def claim_outputs(*, outputs: list[Path], stamp: str) -> bool:
+    """Return True when every output must be written, False when every one exists with `stamp`.
+
+    Raises:
+        RefuseOverwriteError: When an output exists with another stamp or none, or only some
+            outputs exist.
+    """
+    claims = [e745_paths.claim(path=path, stamp=stamp) for path in outputs]
+    if any(claims) and not all(claims):
+        msg = f"only some of {[p.name for p in outputs]} exist with this stamp; delete them by hand"
+        raise e745_paths.RefuseOverwriteError(msg)
+    return all(claims)
+
+
+def stamp_outputs(*, outputs: list[Path], stamp: str) -> None:
+    """Write each output's stamp, after the output itself."""
+    for path in outputs:
+        e745_paths.write_stamp(path=path, stamp=stamp)
 
 
 def guarded_main(main: Callable[[], None]) -> None:
@@ -427,7 +483,7 @@ def guarded_main(main: Callable[[], None]) -> None:
 
 LEDGER_HEADER: Final[str] = (
     "pid,arm,refit,seed,device,start_utc,end_utc,seconds,train_rows,epochs,target_rows,"
-    "train_seconds,status\n"
+    "train_seconds,predict_seconds,status\n"
 )
 
 
@@ -518,6 +574,7 @@ class FitRecord:
     epochs: int = 0
     target_rows: int = 0
     train_seconds: float = 0.0
+    predict_seconds: float = 0.0
 
 
 @contextlib.contextmanager
@@ -551,7 +608,7 @@ def gpu_fit(*, arm: str, refit: datetime, seed: int, device: str) -> Generator[F
             f"{datetime.fromtimestamp(start, tz=UTC):%Y-%m-%dT%H:%M:%SZ},"
             f"{datetime.fromtimestamp(end, tz=UTC):%Y-%m-%dT%H:%M:%SZ},{end - start:.1f},"
             f"{record.train_rows},{record.epochs},{record.target_rows},"
-            f"{record.train_seconds:.1f},{status}\n"
+            f"{record.train_seconds:.1f},{record.predict_seconds:.1f},{status}\n"
         )
         with _ledger_lock():
             if not GPU_LEDGER_PATH.exists():

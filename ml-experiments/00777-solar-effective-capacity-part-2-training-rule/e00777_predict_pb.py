@@ -7,7 +7,9 @@
 
 Importing `e00775_predict` hides the GPU from this process, so PB runs on the CPU. Each table
 follows the fit layout of `e00777_fit.py`, with `unit_mw` the unit of the quantiles' cap
-(m_r `capacity_before`), under `fits/PA` and `fits/PB`.
+(m_r `capacity_before`), under `fits/PA` and `fits/PB`. Each pair of tables is claimed and
+stamped with this folder's code, the margin, and the hashes of R2's table and network it reads;
+a pair that exists with the same stamp is skipped, and one with another stamp stops the run.
 
     PYTHONPATH=<618, 666, 742, 745, 775, and 777 folders> \
         systemd-run --user --scope -p MemoryMax=16G -p MemorySwapMax=0 -p OOMPolicy=continue \
@@ -60,6 +62,22 @@ def main() -> None:
         x = target.select(list(fit.old.COLUMNS)).to_numpy().astype(np.float64)
         mu = target["pl_mean"].to_numpy().astype(np.float64)
         for seed in args.seeds:
+            outputs = [paths.table_path(arm=a, refit=refit, seed=seed) for a in ("PA", "PB")]
+            stamp = e745_paths.code_stamp(
+                scripts=[
+                    paths.CODE_DIR / "e00777_predict_pb.py",
+                    paths.CODE_DIR / "e00777_common.py",
+                    paths.CODE_DIR / "e00777_fit.py",
+                    Path(e775_predict.__file__),
+                ],
+                options=f"smoke={args.smoke} margin={margin!r} inputs="
+                + paths.inputs_digest(
+                    files=[r2.table(refit=refit, seed=seed), r2.state(refit=refit, seed=seed)]
+                ),
+            )
+            if not paths.claim_outputs(outputs=outputs, stamp=stamp):
+                print(f"PA and PB refit {refit:%Y-%m-%d} seed {seed} exist; skipped", flush=True)
+                continue
             stored = pl.read_parquet(r2.table(refit=refit, seed=seed))
             keys = ["series", "init_time", "time"]
             if not stored.select(keys).equals(target.select(keys)):
@@ -69,7 +87,7 @@ def main() -> None:
                 [pl.col(q) * margin for q in paths.QUANTILES],
                 unit_mw=pl.col("unit_mw") * margin,
             )
-            paths.write_parquet(path=paths.table_path(arm="PA", refit=refit, seed=seed), frame=pa)
+            fit.check_cap(table=pa, name=f"PA refit {refit:%Y-%m-%d} seed {seed}")
             payload = torch.load(
                 r2.state(refit=refit, seed=seed), map_location="cpu", weights_only=True
             )
@@ -86,32 +104,13 @@ def main() -> None:
             table = fit.mw_table(
                 target=target, fraction=fraction, unit=new_mw, new_mw=new_mw, refit=refit, seed=seed
             ).with_columns(unit_mw=target["series"].replace_strict(unit, return_dtype=pl.Float64))
-            paths.write_parquet(
-                path=paths.table_path(arm="PB", refit=refit, seed=seed), frame=table
-            )
+            fit.check_cap(table=table, name=f"PB refit {refit:%Y-%m-%d} seed {seed}")
+            paths.write_parquet(path=outputs[0], frame=pa)
+            paths.write_parquet(path=outputs[1], frame=table)
+            paths.stamp_outputs(outputs=outputs, stamp=stamp)
             print(
                 f"PA and PB refit {refit:%Y-%m-%d} seed {seed}: {table.height:,} rows", flush=True
             )
-            for arm in ("TA", "PA", "PB"):
-                check_cap(path=paths.table_path(arm=arm, refit=refit, seed=seed))
-
-
-def check_cap(*, path: Path) -> None:
-    """Assert that no quantile of a table exceeds its `unit_mw` (m_r `capacity_before`).
-
-    Raises:
-        AssertionError: If a quantile lies above the unit by more than a relative 1e-6.
-    """
-    if not path.exists():
-        return
-    table = pl.read_parquet(path)
-    worst = table.select(
-        pl.max_horizontal([pl.col(q) / pl.col("unit_mw") for q in paths.QUANTILES]).max()
-    ).item()
-    print(f"{path.parent.name} {path.name}: largest quantile over its unit {worst:.6f}", flush=True)
-    if worst > 1 + 1e-6:
-        msg = f"{path}: a quantile is {worst:.6f} times its unit"
-        raise AssertionError(msg)
 
 
 if __name__ == "__main__":

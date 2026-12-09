@@ -125,6 +125,35 @@ GATES_PATH: Final[Path] = paths.CAPACITY_DIR / "gates.json"
 SATURATION_PATH: Final[Path] = paths.CAPACITY_DIR / "saturation.parquet"
 UPDATE_DAYS_PATH: Final[Path] = paths.CAPACITY_DIR / "update_days.parquet"
 ROWS_DIR: Final[Path] = paths.CAPACITY_DIR / "rows"
+ESTIMATES_PATH: Final[Path] = paths.CAPACITY_DIR / "estimates.parquet"
+NOW_PATH: Final[Path] = paths.CAPACITY_DIR / "now.parquet"
+STAGE_SCRIPTS: Final[tuple[Path, ...]] = (
+    paths.CODE_DIR / "e00777_capacity.py",
+    paths.CODE_DIR / "e00777_capacity_known_answer.py",
+    paths.CODE_DIR / "e00777_common.py",
+    Path(e618.__file__),
+)
+
+
+def rows_path(*, refit: datetime) -> Path:
+    """Return arm F's per-origin location and spread table of one refit."""
+    return ROWS_DIR / f"refit={refit:%Y-%m-%d}.parquet"
+
+
+def stage_stamp(*, stage: str, smoke: bool, inputs: list[Path]) -> str:
+    """Return the stamp of one stage's outputs: this folder's code, the options, and the inputs."""
+    digest = paths.inputs_digest(files=inputs)
+    return e745_paths.code_stamp(
+        scripts=STAGE_SCRIPTS, options=f"stage={stage} smoke={smoke} inputs={digest}"
+    )
+
+
+def claimed(*, outputs: list[Path], stamp: str) -> bool:
+    """Return True when a stage must write its outputs; print a line when they exist already."""
+    if paths.claim_outputs(outputs=outputs, stamp=stamp):
+        return True
+    print(f"{[p.name for p in outputs]} exist with this stamp; the stage is skipped", flush=True)
+    return False
 
 
 def refit_version(refit: datetime) -> str:
@@ -556,6 +585,10 @@ def reference_plateau(
 
 def write_saturation(*, smoke: bool) -> None:
     """Fit every threshold, write the thresholds and update days, and print the counts."""
+    outputs = [SATURATION_PATH, UPDATE_DAYS_PATH]
+    stamp = stage_stamp(stage="saturation", smoke=smoke, inputs=[paths.CAMS_PATH])
+    if not claimed(outputs=outputs, stamp=stamp):
+        return
     sites = pv_sites()
     labels = chart_labels(sites=sites)
     frame = farm_frame(sites=sites, end=CAMS_END)
@@ -612,6 +645,7 @@ def write_saturation(*, smoke: bool) -> None:
     paths.write_parquet(path=SATURATION_PATH, frame=table)
     every = pl.concat(days_out) if days_out else pl.DataFrame()
     paths.write_parquet(path=UPDATE_DAYS_PATH, frame=every)
+    paths.stamp_outputs(outputs=outputs, stamp=stamp)
     shown = table.with_columns(
         farm=pl.col("site").replace_strict(labels, return_dtype=pl.String)
     ).select(
@@ -870,9 +904,9 @@ def anchor_gate(*, states: list[RefitFarm], widen: float) -> dict[str, object]:
 
     For every farm and refit r, over the update days d in the 730 days before r (refit r's
     threshold), the share whose observed peak exceeds exp(mu(O) + 2.33 s(O)) `capacity_before`
-    with O = d, read from update days to d minus 3 days, and the share whose peak exceeds
-    `capacity_before` (R2's cap). A farm that takes the fallback uses mu = 0 and the fallback
-    spread.
+    with O = d minus 3 days (so the estimate reads update days to d minus 6 days), and the share
+    whose peak exceeds `capacity_before` (R2's cap). A farm that takes the fallback uses mu = 0
+    and the fallback spread.
     """
     peaks = daily_peaks(sites=pv_sites())
     readings: list[AnchorFarm] = []
@@ -882,8 +916,10 @@ def anchor_gate(*, states: list[RefitFarm], widen: float) -> dict[str, object]:
         window = days[(days >= origin - np.timedelta64(WINDOW_DAYS, "D")) & (days < origin)]
         if len(window) == 0:
             continue
-        frame = rows_for(state=state, origins=window, widen=widen)
-        joined = frame.with_columns(day=pl.col("origin_date")).join(
+        frame = rows_for(
+            state=state, origins=window - np.timedelta64(ORIGIN_GAP_DAYS, "D"), widen=widen
+        )
+        joined = frame.with_columns(day=pl.Series(window.astype("datetime64[D]"))).join(
             peaks.filter(pl.col("site") == state.site).select("day", "peak"),
             on="day",
             how="left",
@@ -931,8 +967,8 @@ def bar5(*, states: list[RefitFarm], widen: float) -> dict[str, object]:
     """Return bar 5: out-of-sample predictive coverage of z_d at the farms that do not fall back.
 
     Each update day d from refit r to the end of refit r's quarter (to 2026-06-30 across the
-    refits) is predicted from update days to d minus 3 days at refit r's threshold; the interval
-    is m +- 1.645 s(d).
+    refits) is predicted at the origin O = d minus 3 days (from update days to d minus 6 days) at
+    refit r's threshold; the interval is m(O) +- 1.645 s(O).
     """
     hits = 0
     total = 0
@@ -947,7 +983,9 @@ def bar5(*, states: list[RefitFarm], widen: float) -> dict[str, object]:
         )
         if not keep.any():
             continue
-        estimate = estimate_at(fits=state.fits, origins=days[keep], widen=widen)
+        estimate = estimate_at(
+            fits=state.fits, origins=days[keep] - np.timedelta64(ORIGIN_GAP_DAYS, "D"), widen=widen
+        )
         known = estimate.known
         inside = np.abs(z[keep] - estimate.level) <= e618.Z90 * estimate.spread
         farm = per_farm.setdefault(state.site, [0, 0])
@@ -982,8 +1020,41 @@ def estimate_rows(*, states: list[RefitFarm], widen: float, smoke: bool) -> pl.D
     return pl.concat(frames, how="vertical_relaxed")
 
 
+def headline_share_away(*, rows: pl.DataFrame) -> float:
+    """Return the share of part 1's headline rows whose arm F values differ from the fallback.
+
+    Each headline row (part 1's `base_rows`, 434,600 rows) takes the estimate of its farm at its
+    NWP run's date from the refit that serves the run.
+    """
+    sites = pv_sites().select(pl.col("time_series_id").cast(pl.Int64), "site")
+    counts = (
+        pl.read_parquet(paths.E775_BASE_ROWS_PATH, columns=["time_series_id", "nwp_init_time"])
+        .with_columns(
+            pl.col("time_series_id").cast(pl.Int64), origin_date=pl.col("nwp_init_time").dt.date()
+        )
+        .group_by("time_series_id", "origin_date")
+        .agg(rows=pl.len())
+        .join(sites, on="time_series_id")
+    )
+    served = rows.filter(
+        (pl.col("origin_date") >= pl.col("refit").dt.date())
+        & (pl.col("origin_date") < paths.HEADLINE_END.date())
+    ).select("site", "origin_date", away=pl.col("fallback").is_null())
+    joined = counts.join(served, on=["site", "origin_date"], how="left")
+    if joined["away"].null_count():
+        msg = f"{joined['away'].null_count()} headline farm-days have no arm F estimate"
+        raise AssertionError(msg)
+    total = int(joined["rows"].sum())
+    return float(joined.filter(pl.col("away"))["rows"].sum()) / max(total, 1)
+
+
 def write_gates(*, smoke: bool) -> None:
     """Write bars 1 to 5, the anchor gate, the activity gate, and the active farms."""
+    stamp = stage_stamp(
+        stage="gates", smoke=smoke, inputs=[SUMMARY_PATH, SATURATION_PATH, UPDATE_DAYS_PATH]
+    )
+    if not claimed(outputs=[GATES_PATH], stamp=stamp):
+        return
     summary = load_summary()
     saturation = thresholds()
     saturating = {
@@ -1003,8 +1074,7 @@ def write_gates(*, smoke: bool) -> None:
     anchor = anchor_gate(states=states, widen=summary.widen)
     bar_five = bar5(states=states, widen=summary.widen)
     rows = estimate_rows(states=states, widen=summary.widen, smoke=smoke)
-    headline = rows.filter(pl.col("origin_date") >= pl.col("refit").dt.date())
-    away = float(headline.select(pl.col("fallback").is_null().mean()).item() or 0.0)
+    away = headline_share_away(rows=rows) if not smoke else float("nan")
     activity = len(active) >= ACTIVE_FARMS_MIN and away >= ACTIVE_ROW_SHARE_MIN
     bars = summary.bars | {"bar5": bool(bar_five["passes"])}
     if smoke:
@@ -1029,6 +1099,7 @@ def write_gates(*, smoke: bool) -> None:
         },
     }
     paths.write_json(path=GATES_PATH, payload=payload)
+    paths.stamp_outputs(outputs=[GATES_PATH], stamp=stamp)
     print(
         json.dumps(
             {k: v for k, v in payload.items() if k != "anchor_records"}, indent=2, default=str
@@ -1038,6 +1109,14 @@ def write_gates(*, smoke: bool) -> None:
 
 def write_estimates(*, smoke: bool) -> None:
     """Write each refit's per-origin location and spread, asserting the reads per refit."""
+    outputs = [rows_path(refit=r) for r in run_refits(smoke=smoke)]
+    stamp = stage_stamp(
+        stage="estimates",
+        smoke=smoke,
+        inputs=[GATES_PATH, SUMMARY_PATH, SATURATION_PATH, UPDATE_DAYS_PATH],
+    )
+    if not claimed(outputs=outputs, stamp=stamp):
+        return
     summary = load_summary()
     active = load_active()
     saturation = thresholds()
@@ -1048,6 +1127,8 @@ def write_estimates(*, smoke: bool) -> None:
             msg = f"refit {refit:%Y-%m-%d}: a threshold read past the refit minus 3 days"
             raise AssertionError(msg)
     states = refit_states(smoke=smoke, active=active, penalty=summary.penalty)
+    for state in states:
+        assert_anchor_reads(state=state)
     rows = estimate_rows(states=states, widen=summary.widen, smoke=smoke)
     late = rows.filter(
         pl.col("last_update_day").is_not_null()
@@ -1056,8 +1137,11 @@ def write_estimates(*, smoke: bool) -> None:
     if late.height:
         msg = f"{late.height} estimate rows read an update day after their origin minus 3 days"
         raise AssertionError(msg)
-    for (refit,), part in rows.partition_by("refit", as_dict=True).items():
-        paths.write_parquet(path=ROWS_DIR / f"refit={refit:%Y-%m-%d}.parquet", frame=part)
+    for refit in run_refits(smoke=smoke):
+        paths.write_parquet(
+            path=rows_path(refit=refit), frame=rows.filter(pl.col("refit") == refit)
+        )
+    paths.stamp_outputs(outputs=outputs, stamp=stamp)
     summary_table = (
         rows.group_by("refit", "site")
         .agg(
@@ -1073,9 +1157,24 @@ def write_estimates(*, smoke: bool) -> None:
         print(summary_table)
 
 
+def assert_anchor_reads(*, state: RefitFarm) -> None:
+    """Assert that the fit behind m_ref(r) read no update day after the refit minus 3 days.
+
+    Raises:
+        AssertionError: If the anchor's fit holds a later update day.
+    """
+    if state.fits is None:
+        return
+    k = int(str(state.anchor_record["k"]))
+    limit = np.datetime64(state.refit.date(), "D") - np.timedelta64(ORIGIN_GAP_DAYS, "D")
+    if k and state.fits.days[k - 1] > limit:
+        msg = f"{state.site} {state.refit:%Y-%m-%d}: m_ref read update day {state.fits.days[k - 1]}"
+        raise AssertionError(msg)
+
+
 def read_estimates(*, refit: datetime) -> pl.DataFrame:
     """Return arm F's stored location and spread of one refit, keyed by site and origin date."""
-    return pl.read_parquet(ROWS_DIR / f"refit={refit:%Y-%m-%d}.parquet")
+    return pl.read_parquet(rows_path(refit=refit))
 
 
 def write_deliverable(*, smoke: bool) -> None:
@@ -1085,6 +1184,13 @@ def write_deliverable(*, smoke: bool) -> None:
     and the capacity in MW is exp(mu) `capacity_before` with its predictive 5% and 95% points
     exp(mu -+ 1.645 s) `capacity_before`, and the level's 90% interval from `level_half`.
     """
+    stamp = stage_stamp(
+        stage="deliverable",
+        smoke=smoke,
+        inputs=[rows_path(refit=r) for r in run_refits(smoke=smoke)],
+    )
+    if not claimed(outputs=[ESTIMATES_PATH, NOW_PATH], stamp=stamp):
+        return
     sites = pv_sites()
     pieces = []
     for refit in run_refits(smoke=smoke):
@@ -1104,9 +1210,10 @@ def write_deliverable(*, smoke: bool) -> None:
             )
         )
     table = pl.concat(pieces).sort("site", "origin_date")
-    paths.write_parquet(path=paths.CAPACITY_DIR / "estimates.parquet", frame=table)
+    paths.write_parquet(path=ESTIMATES_PATH, frame=table)
     now = table.group_by("site").agg(pl.all().sort_by("origin_date").last()).sort("site")
-    paths.write_parquet(path=paths.CAPACITY_DIR / "now.parquet", frame=now)
+    paths.write_parquet(path=NOW_PATH, frame=now)
+    paths.stamp_outputs(outputs=[ESTIMATES_PATH, NOW_PATH], stamp=stamp)
     print(
         now.select(
             "site", "origin_date", "median_mw", "predictive_p05_mw", "predictive_p95_mw", "fallback"

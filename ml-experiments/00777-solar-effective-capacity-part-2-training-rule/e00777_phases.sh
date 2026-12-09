@@ -9,12 +9,12 @@
 # fit_D_C, predict_pb, deliverable. (tolerances, reproduce, export, score, and charts have no code
 # yet; the script logs that it skips them.) Before a phase starts the script checks for
 # <data folder>/review_markers/<phase>.ok, and each Python step checks again that every file hash
-# the marker lists equals the file now (exit 5 otherwise). A failed phase exits with code 3, a
+# the marker lists equals the file now (exit 5 otherwise, passed through). A failed phase exits 3, a
 # budget stop with 8, a failed `nvidia-smi` query with 6, and a load wait that ran out with 9;
 # none equals 4, the exit code with which a GPU phase refuses to start while another process holds
 # the GPU. Each phase appends one line (phase, device, start and end in UTC, seconds, status) to
-# <data folder>/time_log.csv; each GPU fit also appends a line to gpu_ledger.csv, which the fits
-# read for the stop line of 15.0 GPU-process-hours. A GPU phase runs two fit processes at once,
+# <data folder>/time_log.csv; each GPU fit also appends a line (with its training and prediction
+# seconds) to gpu_ledger.csv, which the fits read for the stop line of 15.0 GPU-process-hours. A GPU phase runs two fit processes at once,
 # each in its own systemd scope capped at 16 GB with no swap, and starts the pair only when
 # `e00777_ledger.py` projects that the pair stays under the stop line from the smoke ledger.
 # The CPU phases hide the GPU. Every Python step runs through `.venv/bin/python` (never `uv run`,
@@ -23,7 +23,9 @@
 #
 # --smoke runs every implemented step once at the smoke refit 2025-09-01 (ENS runs from 2025-05-01
 # to 2025-09-30), 1 epoch, one farm (SMOKE_SITE, default A), seeds 100 and 101, into
-# .claude/scratch/777-smoke, behind the single marker review_markers/smoke.ok there.
+# .claude/scratch/777-smoke, behind the single marker review_markers/smoke.ok there. It adds the
+# two-refit warm-start check on synthetic CPU rows, the identifiability phase on two farms
+# (SMOKE_SITE and SMOKE_SITE_2, default B), and repeat fits of R2 and C compared with the first.
 
 set -Eeuo pipefail
 on_error() {
@@ -71,16 +73,15 @@ if ((SMOKE)); then
     export E00777_DATA_DIR="$DATA_DIR"
     SITE="${SMOKE_SITE:-A}"
     FIT=(--smoke --epochs 1 --sites "$SITE" --seeds 100 101)
+    REFIT_1=(--smoke --epochs 1 --sites "$SITE" "${SMOKE_SITE_2:-B}" --seeds 100 101)
     SMOKE_FLAG=(--smoke)
-    KNOWN=(--smoke --stride 10)
 else
     DATA_DIR="$DATA_PATH_INTERNAL/ml-experiments/$SLUG"
     unset E00777_DATA_DIR
     FIT=()
+    REFIT_1=(--refits 2025-11-01 --seeds 100 101)
     SMOKE_FLAG=()
-    KNOWN=(--stride 3)
 fi
-REFIT_1=(--refits 2025-11-01 --seeds 100 101)
 
 CAP=16G
 MIN_FREE_GB=25
@@ -178,6 +179,12 @@ step() {
 }
 
 finish() {
+    if [[ "$1" == 5 ]]; then
+        echo "$PHASE,$PHASE_DEVICE,$PHASE_START,$(date -u +%Y-%m-%dT%H:%M:%SZ),,hash-mismatch" \
+            >>"$TIME_LOG"
+        log "e00777_phases.sh: $PHASE: a file differs from its review marker's hash; stopping"
+        exit 5
+    fi
     if [[ "$1" == 8 ]]; then
         echo "$PHASE,$PHASE_DEVICE,$PHASE_START,$(date -u +%Y-%m-%dT%H:%M:%SZ),,budget-stop" \
             >>"$TIME_LOG"
@@ -205,6 +212,9 @@ pair() {
     status_b=$?
     set -e
     log "e00777_phases.sh: fit ${a[*]} exited $status_a; fit ${b[*]} exited $status_b"
+    if [[ "$status_a" == 5 || "$status_b" == 5 ]]; then
+        finish 5
+    fi
     if [[ "$status_a" == 8 || "$status_b" == 8 ]]; then
         finish 8
     fi
@@ -228,6 +238,7 @@ if ((SMOKE)); then
     step e00777_quadrature.py
     step e00777_capacity.py --stage selftest
     step e00777_capacity_known_answer.py --synthetic
+    step e00777_fit.py --check two-refits --smoke
     end_phase
 fi
 
@@ -239,7 +250,7 @@ fi
 
 if selected known_answer; then
     begin_phase known_answer CPU
-    step e00777_capacity_known_answer.py "${KNOWN[@]}"
+    step e00777_capacity_known_answer.py "${SMOKE_FLAG[@]}"
     step e00777_capacity.py --stage gates "${SMOKE_FLAG[@]}"
     end_phase
 fi
@@ -248,7 +259,9 @@ if ((SMOKE)); then
     begin_phase margin_identity GPU
     pair "--arm TA --check margin-identity ${FIT[*]}" "--arm R2 ${FIT[*]}"
     end_phase
-elif selected identifiability; then
+fi
+
+if selected identifiability; then
     begin_phase identifiability GPU
     pair "--arm D --variant unplanted ${REFIT_1[*]}" "--arm E --variant unplanted ${REFIT_1[*]}"
     step e00777_identifiability.py --stage select
@@ -269,6 +282,9 @@ if selected fit_R2_TA; then
     project R2 TA
     if ((SMOKE)); then
         pair "--arm TA ${FIT[*]}" "--arm C ${FIT[*]}"
+        pair "--arm R2 --variant repeat ${FIT[*]}" "--arm C --variant repeat ${FIT[*]}"
+        step e00777_fit.py --check repeat --arm R2 "${FIT[@]}"
+        step e00777_fit.py --check repeat --arm C "${FIT[@]}"
     else
         pair "--arm R2" "--arm TA"
     fi
@@ -292,7 +308,7 @@ if selected fit_D_C; then
     begin_phase fit_D_C GPU
     project D C
     if ((SMOKE)); then
-        pair "--arm D ${FIT[*]}" "--arm D --variant smoke_planted --plant $SITE=1.05 ${FIT[*]}"
+        pair "--arm D ${FIT[*]}" "--arm C --variant smoke_d_c ${FIT[*]}"
     else
         pair "--arm D" "--arm C"
     fi

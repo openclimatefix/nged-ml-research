@@ -365,10 +365,11 @@ fraction of `capacity_before`, y, as y = S times Z, where Z follows the neural n
 and log S is normal with a per-farm location lambda_f and spread sigma_f. The training loss is the
 negative log likelihood of y, kept in the fixed units of `capacity_before`, so that every arm's
 loss is comparable, and S is integrated out by 21-node Gauss-Hermite quadrature, as in part 1's
-arm C. The predicted quantiles extend part 1's arm C quantiles (`e00775_predict.quadrature_quantiles`)
-to a nonzero location: Z is clamped at 1.0, the cap's atom is integrated exactly, and each quantile
-is found by 40 bisection steps. Scoring still divides megawatts by the stored effective capacity, as
-for every other arm.
+arm C. The predicted quantiles extend part 1's arm C quantiles
+(`e00775_predict.quadrature_quantiles`) to a nonzero location: Z is clamped at 1.0, the cap's atom
+is integrated exactly, a mixture component narrower than the spread is integrated over Z rather
+than over S, and each quantile is found by 40 bisection steps. Scoring still divides megawatts by
+the stored effective capacity, as for every other arm.
 
 - **C (fixed location, learned spread).** lambda_f = 0, so the capacity's centre is
   `capacity_before`. sigma_f is learned per farm through a softplus, initialised at part 1's
@@ -902,8 +903,13 @@ line `inconclusive`, and leaves arm TA's run going.
   locations of -0.1, 0, and +0.1. If the grid fails, the code integrates over the mixture component
   wherever the component is narrower than the spread (Gauss-Hermite nodes on the component's
   normal, with the log-normal density of S in closed form), or raises the node count, and the grid
-  is rerun before any fit. The predicted quantiles at a location of 0 match part 1's
-  `quadrature_quantiles` on the same neural network and spread to 1e-6, and arm F's per-row values
+  is rerun before any fit. Part 1's `quadrature_quantiles` integrates every component over S, which
+  misplaces the quantiles of a component narrower than the spread by up to 0.017 of
+  `capacity_before` against a Monte Carlo reference (standard deviation 0.0025, spread 0.1). This
+  experiment's quantiles therefore integrate such a component over Z. With that switch off, the
+  predicted quantiles at a location of 0 match part 1's `quadrature_quantiles` on the same neural
+  network and spread to 1e-6; with the switch on, the CDF at each predicted quantile lies within
+  1e-3 of a Monte Carlo CDF of 4 million draws, narrow components included. Arm F's per-row values
   give the same loss as arm C's per-farm values when every row of a farm carries the same values.
   The report prints the smallest fitted component standard deviation per arm.
 - **Identifiability.** The synthetic-farm check of arms D and E, and the two-start check of arm C's
@@ -1046,7 +1052,7 @@ in another form.
 
 ### Compute, memory, and the stop line
 
-**The planned fits need 4.8 to 14.1 GPU-process-hours with R2 and TA at 30 seeds, and 4.4 to 13.2
+**The planned fits need 4.7 to 13.9 GPU-process-hours with R2 and TA at 30 seeds, and 4.3 to 13.0
 with every arm at 20 seeds, so the 15.0 stop line holds at both ends.** The estimate rests on
 experiment 745's PM30 fits, which took a mean of 25.7, 28.0, and 31.9 seconds per fit at the three
 refits (30 fits each, from the fit histories), a mean of 28.5 seconds. Ninety fits (30 seeds at 3
@@ -1056,20 +1062,20 @@ each other's speed (a factor of 2 on every fit, which also covers experiment 609
 minute per fit) and the quadrature. Arms C, D, and F evaluate the mixture at 21 quadrature nodes
 for every training row, which is estimated, before any timing, to make each fit 1.5 (low) to 3
 (high) times as long as R2's. Arms C, D, and F also predict inside the fit process: the GPU
-computes the mixture's weights, means, and standard deviations at each target row, and the CPU
-computes the quadrature quantiles by bisection in NumPy, as part 1's `predict_spread` does. The
-fit process holds the GPU meanwhile, so that prediction counts as GPU-process time, about 0.17
-GPU-process-hours per arm at 20 seeds (0.34 at the high end), and arm D predicts its control PD
-the same way. Arm E and its control PE need no quadrature. The smoke test,
+computes the mixture's weights, means, and standard deviations at each target row, and then the
+quadrature quantiles by bisection in 64-bit `torch`, which took 0.9 seconds per 20,000 rows on the
+GPU (100 seconds on one CPU thread). The three refits hold 562,830 target rows per seed, so that
+prediction takes about 0.14 GPU-process-hours per arm at 20 seeds (0.28 at the high end), and arm
+D predicts its control PD the same way. Arm E and its control PE need no quadrature. The smoke test,
 the synthetic-farm check (8 fits of arms D and E), and arm C's two-start check (2 fits) add about
 0.12 (low) to 0.4 (high).
 
 | Arms and seeds | Fits | GPU-process-hours, low | GPU-process-hours, high |
 |---|---|---|---|
-| R2 and TA on 30 seeds; C, D, E, and F on 20 (planned) | 420 | 4.8 | 14.1 |
-| Every arm on 20 seeds | 360 | 4.4 | 13.2 |
-| R2 and TA on 30; C, E, and F on 20; no arm D | 360 | 3.8 | 10.6 |
-| Every arm on 30 seeds (for reference) | 540 | 6.5 | 19.5 |
+| R2 and TA on 30 seeds; C, D, E, and F on 20 (planned) | 420 | 4.7 | 13.9 |
+| Every arm on 20 seeds | 360 | 4.3 | 13.0 |
+| R2 and TA on 30; C, E, and F on 20; no arm D | 360 | 3.7 | 10.5 |
+| Every arm on 30 seeds (for reference) | 540 | 6.3 | 19.1 |
 
 **The stop line is 15.0 GPU-process-hours, which the manager approved in advance.** The rule,
 applied once the smoke test has timed one fit of each arm under concurrency:
@@ -1084,7 +1090,7 @@ applied once the smoke test has timed one fit of each arm under concurrency:
 
 **The stop line reads a shared ledger, not each process's own time.** The `--budget-seconds` guard
 of experiment 745's script counts only the fits of its own process. This experiment's fit script
-instead appends each finished fit's GPU-process-seconds to the shared `time_log.csv` with a file
+instead appends each finished fit's GPU-process-seconds to the shared `gpu_ledger.csv` with a file
 lock, and before each fit sums the ledger over every process, adding the elapsed time of fits still
 running, before comparing the total with 11.0 and 15.0.
 
@@ -1092,7 +1098,8 @@ running, before comparing the total with 11.0 and 15.0.
 arm TA's contrasts.** R2 and arm TA run as two concurrent processes that take the same seeds and
 refits in the same order, refit by refit and seed by seed, so a stop at any point leaves R2 and arm
 TA with the same completed seeds, and arms PA and PB are built from R2 without a fit. A pair starts
-only if the time log and the smoke-test times project the pair to finish under the line. Arms F and
+only if the ledger, plus the smoke test's training seconds per row per epoch times 20 epochs and its
+prediction seconds per target row, projects the pair to finish under the line. Arms F and
 E come second because arm F carries the NGED deliverable and arm E is the quickest capacity arm to
 fit. Arms D and C come last, and arm D only if it passed its synthetic-farm check; if arm D does not
 fit, arm C runs alone.
@@ -1264,10 +1271,12 @@ review of code.**
 - **The default path of the margin known answer is experiment 745's `fit_and_predict`, imported and
   called in process.** No phase runs `e00745_solar_fit.py`, which claims files in experiment 745's
   data folder and would skip a fit whose smoke stamp matches.
-- **The quadrature quantiles run on the CPU, as in part 1.** Part 1's `quadrature_quantiles` is
-  NumPy; this experiment's per-row version extends it to a nonzero location and a per-row spread,
-  and is tested against part 1's function to 1e-6 at a location of 0. The training loss's
-  quadrature runs in `torch` on the GPU.
+- **The quadrature quantiles run in 64-bit `torch` on the GPU, unlike part 1.** Part 1's
+  `quadrature_quantiles` is NumPy and took 19.5 seconds per 20,000 rows; this experiment's per-row
+  version extends it to a nonzero location, a per-row spread, and narrow components, takes 0.9
+  seconds per 20,000 rows on the GPU, and is tested against part 1's function to 1e-6 at a location
+  of 0 with the narrow-component switch off. The training loss's quadrature also runs in `torch` on
+  the GPU.
 - **The smoke refit 2025-09-01 has no row in part 1's `parameters.parquet`,** so the smoke test uses
   a margin of 1.025 and each farm's starting spread from refit 2025-11-01.
 - **The scorer's interval code follows `e00745_score.py`** as "Planned contrasts, intervals, and the
@@ -1467,7 +1476,8 @@ The fixes supersede the first triage's entries for M1, M2, M6, M8, and the block
   `fits/<arm>/`, `models/<arm>/`, `predict/PB/`, `served/<arm>/`, `capacity/` (the deliverable
   tables `estimates.parquet`, `now.parquet`, `update_days.parquet`, `saturation.parquet`, and
   `known_answer.parquet`), `identifiability/`, `scores/`, `charts/`, `review_markers/` (with
-  `reuse_verdict.txt` and `frozen_tolerances.json`), `time_log.csv`, `run_log.txt`, and `failures/`.
+  `reuse_verdict.txt` and `frozen_tolerances.json`), `time_log.csv`, `gpu_ledger.csv` (the GPU
+  ledger of every fit), `run_log.txt`, and `failures/`.
 - **Read:** experiment 745's `solar_inputs/PM/` and `fits/PM30/`; part 1's `parameters.parquet`,
   `scores/base_rows.parquet`, `scores/farm_days.parquet`, `served/PM30/`, and
   `private/labels.json`; the shared backtest folder's `series_capacity.parquet`; and the 15-minute

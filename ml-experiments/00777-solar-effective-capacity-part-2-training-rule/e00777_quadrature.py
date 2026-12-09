@@ -13,13 +13,20 @@ component's mean, in fractions) and log S is normal with location `loc` and spre
   in closed form, p_S(y / z) / z = exp(-(ln y - ln z - loc)^2 / (2 spread^2)) / (y spread
   sqrt(2 pi)). A zero spread (arm E) uses the exact density exp(-loc) f_Z(y exp(-loc)).
 - **Quantiles with an atom at the cap (arms C, D, and F).** Z is clamped to [0, 1] as
-  `e00666_network.mixture_quantiles` clamps it, so F, the clamped CDF, has an atom of mass
-  1 - M(1) at 1, and G(y) = (1 - M(1)) Phi((ln y - loc) / spread) + sum_j w_j M(min(y / s_j, 1)),
-  with s_j = exp(loc + sqrt(2) spread x_j). This is part 1's `e00775_predict.quadrature_quantiles`
-  with a location and a spread per row; at a location of 0 the arithmetic is the same, step for
-  step. Each level is found by 40 bisection steps on [0, max_j s_j].
+  `e00666_network.mixture_quantiles` clamps it, so the clamped CDF has an atom of mass 1 - M(1) at
+  1, and G(y) = sum_k w_k [M_k(0) + P(0 < Z_k < 1, S Z_k <= y) + (1 - M_k(1)) Phi((ln y - loc) /
+  spread)]. The middle term of a wide component is integrated over u = ln S (32 Gauss-Legendre
+  nodes on [max(ln y, loc - 8 spread), loc + 8 spread], the part with S <= y in closed form, so
+  the integrand has no kink at S = y); a component with sd_k < 1.5 max(c_k, 0) spread is
+  integrated over Z instead (32 Gauss-Legendre nodes on its +-8 sd clipped to [0, 1], with
+  P(S <= y / z) in closed form). Part 1's `e00775_predict.quadrature_quantiles` integrates every
+  component over S with 21 Gauss-Hermite nodes; its quantiles of a narrow component are wrong by up
+  to 0.017 of capacity (Monte Carlo, sd 0.0025, spread 0.1). With the switch off, the arithmetic
+  here is part 1's. All 11 levels are bisected together, 40 steps on [0, exp(loc + 8 spread)], in
+  64-bit `torch` (on the GPU in a fit: 0.9 s per 20,000 rows).
 - **Quantiles with the cap held at `capacity_before` (PD).** min(S Z, 1) with Z unclamped above:
-  G(y) = sum_j w_j M(y / s_j) on [0, 1], bisected on [0, 1], so a level above G(1) gives 1.
+  the same CDF without the atom and with the interior 0 < Z, bisected on [0, 1], so a level above
+  G(1) gives 1.
 
 `CapacityParameters` holds the per-farm raw location and raw spread of arms C, D, and E, created
 from fixed values with no random draw, so a fit's network weights and batch order match R2's seed.
@@ -29,7 +36,9 @@ backward pass on CUDA adds in a varying order.
 Run as a script, the module runs the plan's known-answer tests on the CPU and exits non-zero on a
 failure: the quadrature loss at a spread of 1e-6 and a location of 0 equals the control's loss to
 1e-5 per row; the quadrature likelihood equals an adaptive integral to a relative 1e-3 on the
-plan's grid; the quantiles at a location of 0 equal part 1's `quadrature_quantiles` to 1e-6; and
+plan's grid; with the switch to nodes on Z turned off, the quantiles at a location of 0 equal part
+1's `quadrature_quantiles` to 1e-6; with the switch on, the CDF at each quantile is within 1e-3 of
+a Monte Carlo CDF of 4 million draws, narrow components included; and
 arm F's per-row values give arm C's per-farm loss when every row of a farm carries the same values.
 
     export DATA_PATH_INTERNAL=<path to the internal data folder>
@@ -58,7 +67,12 @@ from torch import nn
 NODES: Final[int] = 21
 """Gauss-Hermite nodes, as part 1's arm C."""
 BISECTION_STEPS: Final[int] = 40
-QUANTILE_CHUNK: Final[int] = 20_000
+QUANTILE_CHUNK: Final[int] = 10_000
+Z_NODES: Final[int] = 32
+"""Gauss-Legendre nodes over ln S (wide components) or Z (narrow ones) in the quantiles."""
+PD_SNAP: Final[float] = 1e-9
+NARROW_FACTOR: Final[float] = 1.5
+"""A component is integrated over Z in the quantiles when sd_k < 1.5 max(c_k, 0) spread."""
 """Rows per bisection chunk, as part 1's `QUADRATURE_CHUNK`."""
 OUTSIDE_SUPPORT: Final[float] = -1e4
 """Log term given to a node on Z at or below 0, where y = S Z has no density for y > 0."""
@@ -275,6 +289,86 @@ def mixture_cdf(
     ).sum(axis=2)
 
 
+def _normal_cdf(value: torch.Tensor) -> torch.Tensor:
+    """Return the standard normal CDF."""
+    return 0.5 * torch.erfc(-value / math.sqrt(2.0))
+
+
+def _scaled_cdf(
+    *,
+    y: torch.Tensor,
+    w: torch.Tensor,
+    centre: torch.Tensor,
+    sd: torch.Tensor,
+    loc: torch.Tensor,
+    spread: torch.Tensor,
+    narrow: torch.Tensor,
+    cap_atom: bool,
+    legacy: bool,
+    gh_nodes: torch.Tensor,
+    gh_weights: torch.Tensor,
+    gl_nodes: torch.Tensor,
+    gl_weights: torch.Tensor,
+) -> torch.Tensor:
+    """Return the CDF of S min(max(Z, 0), 1) (or of min(S max(Z, 0), 1) for PD) at y, (rows, L).
+
+    Per component: the mass at or below 0, plus the interior (0 < Z < 1, or 0 < Z for PD) with
+    S Z <= y, plus (arms C, D, and F) the atom at the cap times P(S <= y). The interior of a wide
+    component is integrated over u = ln S by Gauss-Legendre nodes on [loc - 8 spread, loc + 8
+    spread]; with the cap, the part with S <= y, where min(y / S, 1) = 1, is in closed form and
+    the nodes cover only u > ln y, so the integrand has no kink. The interior of a narrow
+    component is integrated over Z by Gauss-Legendre nodes on its +-8 sd clipped to the support.
+    `legacy` uses part 1's arithmetic instead: Gauss-Hermite nodes on S for every component.
+    """
+    yy = y[:, :, None]  # (rows, L, 1)
+    c, s = centre[:, None, :], sd[:, None, :]  # (rows, 1, 3)
+    row_loc, row_spread = loc[:, None, None], spread[:, None, None]
+    lo_mass = _normal_cdf(-c / s)
+    log_y = torch.log(yy.clamp_min(1e-300))
+    p_s_below_y = _normal_cdf((log_y - row_loc) / row_spread)  # (rows, L, 1)
+    atom = (1.0 - _normal_cdf((1.0 - c) / s)) * p_s_below_y if cap_atom else 0.0
+    if legacy:
+        scale = torch.exp(loc[:, None] + math.sqrt(2.0) * spread[:, None] * gh_nodes[None, :])
+        ratio = yy[..., None] / scale[:, None, None, :]
+        if cap_atom:
+            ratio = ratio.clamp(max=1.0)
+        inside = (
+            (_normal_cdf((ratio - c[..., None]) / s[..., None]) - lo_mass[..., None]) * gh_weights
+        ).sum(dim=-1)
+        return (w[:, None, :] * (lo_mass + inside + atom)).sum(dim=-1)
+    # Wide components: nodes on u = ln S.
+    u_lo = row_loc - 8.0 * row_spread
+    u_hi = row_loc + 8.0 * row_spread
+    if cap_atom:
+        u_lo = torch.maximum(u_lo, log_y)
+    u_half = torch.clamp(u_hi - u_lo, min=0.0) / 2.0  # (rows, L, 1)
+    u = (u_lo + u_hi)[..., None] / 2.0 + u_half[..., None] * gl_nodes  # (rows, L, 1, I)
+    u_density = torch.exp(-0.5 * ((u - row_loc[..., None]) / row_spread[..., None]) ** 2) / (
+        row_spread[..., None] * math.sqrt(2.0 * math.pi)
+    )
+    ratio = yy[..., None] * torch.exp(-u)
+    m_ratio = _normal_cdf((ratio - c[..., None]) / s[..., None]) - lo_mass[..., None]
+    inside_s = (u_density * m_ratio * gl_weights).sum(dim=-1) * u_half
+    if cap_atom:
+        inside_s = inside_s + p_s_below_y * (_normal_cdf((1.0 - c) / s) - lo_mass)
+    # Narrow components: nodes on Z.
+    top = 1.0 if cap_atom else math.inf
+    a = torch.clamp(c - 8.0 * s, min=0.0)
+    b = torch.clamp(c + 8.0 * s, max=top)
+    half = torch.clamp(b - a, min=0.0) / 2.0
+    z = (a + b)[..., None] / 2.0 + half[..., None] * gl_nodes  # (rows, 1, 3, I)
+    density = torch.exp(-0.5 * ((z - c[..., None]) / s[..., None]) ** 2) / (
+        s[..., None] * math.sqrt(2.0 * math.pi)
+    )
+    p_s = _normal_cdf(
+        (log_y[..., None] - torch.log(z.clamp_min(1e-300)) - row_loc[..., None])
+        / row_spread[..., None]
+    )
+    inside_z = (density * p_s * gl_weights).sum(dim=-1) * half
+    inside = torch.where(narrow[:, None, :], inside_z, inside_s)
+    return (w[:, None, :] * (lo_mass + inside + atom)).sum(dim=-1)
+
+
 def scaled_quantiles(
     *,
     weights: np.ndarray,
@@ -285,9 +379,17 @@ def scaled_quantiles(
     spread: np.ndarray,
     levels: tuple[float, ...],
     cap_atom: bool,
+    device: torch.device | str = "cpu",
+    dtype: torch.dtype = torch.float64,
+    switch: bool = True,
     nodes: int = NODES,
 ) -> np.ndarray:
     """Return the sorted quantiles of S Z, in fractions of `capacity_before`.
+
+    A component k is narrow when sd_k < NARROW_FACTOR max(c_k, 0) spread, where c_k is its centre:
+    the width over Z that the nodes on S resolve is about c_k spread, so a narrower component is
+    integrated over Z instead, exactly as the loss switches. All levels are bisected at once, 40
+    steps on [0, exp(loc + 8 spread)] (on [0, 1] for PD), in `torch` on `device`.
 
     Args:
         weights: The mixture weights, shape (rows, 3).
@@ -299,7 +401,11 @@ def scaled_quantiles(
         levels: The quantile levels.
         cap_atom: True for S min(max(Z, 0), 1) (arms C, D, and F), whose CDF has the atom at the
             cap; False for min(max(S Z, 0), 1) (PD), the cap held at 1.
-        nodes: The Gauss-Hermite node count.
+        device: Where the bisection runs.
+        dtype: The float type of the bisection.
+        switch: False uses part 1's arithmetic (Gauss-Hermite nodes on S for every component),
+            for the test against part 1.
+        nodes: The Gauss-Hermite node count over S.
 
     Returns:
         The quantiles, shape (rows, levels), sorted along the last axis.
@@ -311,41 +417,50 @@ def scaled_quantiles(
         msg = "every spread must be above 0"
         raise ValueError(msg)
     x, h = hermgauss(nodes)
-    node_weight = h / np.sqrt(np.pi)
+    g, gw = np.polynomial.legendre.leggauss(Z_NODES)
+
+    def put(array: np.ndarray) -> torch.Tensor:
+        return torch.as_tensor(np.ascontiguousarray(array), dtype=dtype, device=device)
+
+    gh_nodes, gh_weights = put(x), put(h / np.sqrt(np.pi))
+    gl_nodes, gl_weights = put(g), put(gw)
+    target = put(np.asarray(levels))[None, :]
     out = np.empty((len(mu), len(levels)))
     for first in range(0, len(mu), QUANTILE_CHUNK):
         sl = slice(first, first + QUANTILE_CHUNK)
-        w, m, s, c = weights[sl], means[sl], stds[sl], mu[sl]
-        row_loc, row_spread = loc[sl], spread[sl]
-        scale = np.exp(row_loc[:, None] + np.sqrt(2.0) * row_spread[:, None] * x[None, :])
-        high = (w * ndtr((1.0 - c[:, None] - m) / s)).sum(axis=1)
-        for k, level in enumerate(levels):
-            lo = np.zeros(len(c))
-            hi = scale.max(axis=1) if cap_atom else np.ones(len(c))
-            for _ in range(BISECTION_STEPS):
-                mid = 0.5 * (lo + hi)
-                if cap_atom:
-                    inside = np.minimum(mid[:, None] / scale, 1.0)
-                    mixture = (
-                        w[:, None, :]
-                        * ndtr(
-                            (inside[:, :, None] - c[:, None, None] - m[:, None, :]) / s[:, None, :]
-                        )
-                    ).sum(axis=2)
-                    atom = (1.0 - high) * ndtr((np.log(mid) - row_loc) / row_spread)
-                    cdf = atom + (mixture * node_weight[None, :]).sum(axis=1)
-                else:
-                    inside = mid[:, None] / scale
-                    mixture = (
-                        w[:, None, :]
-                        * ndtr(
-                            (inside[:, :, None] - c[:, None, None] - m[:, None, :]) / s[:, None, :]
-                        )
-                    ).sum(axis=2)
-                    cdf = (mixture * node_weight[None, :]).sum(axis=1)
-                below = cdf < level
-                lo, hi = np.where(below, mid, lo), np.where(below, hi, mid)
-            out[sl, k] = 0.5 * (lo + hi)
+        w, sd = put(weights[sl]), put(stds[sl])
+        centre = put(mu[sl][:, None] + means[sl])
+        row_loc, row_spread = put(loc[sl]), put(spread[sl])
+        narrow = sd < NARROW_FACTOR * centre.clamp_min(0.0) * row_spread[:, None]
+        rows = len(row_loc)
+        lo = torch.zeros((rows, len(levels)), dtype=dtype, device=device)
+        top = torch.exp(row_loc + 8.0 * row_spread) if cap_atom else torch.ones_like(row_loc)
+        hi = top[:, None].expand(rows, len(levels)).clone()
+        for _ in range(BISECTION_STEPS):
+            mid = 0.5 * (lo + hi)
+            cdf = _scaled_cdf(
+                y=mid,
+                w=w,
+                centre=centre,
+                sd=sd,
+                loc=row_loc,
+                spread=row_spread,
+                narrow=narrow,
+                cap_atom=cap_atom,
+                legacy=not switch,
+                gh_nodes=gh_nodes,
+                gh_weights=gh_weights,
+                gl_nodes=gl_nodes,
+                gl_weights=gl_weights,
+            )
+            below = cdf < target
+            lo, hi = torch.where(below, mid, lo), torch.where(below, hi, mid)
+        out[sl] = (0.5 * (lo + hi)).cpu().numpy()
+    # Z <= 0 puts an atom at 0, and min(S Z, 1) (PD) an atom at 1: a level inside an atom
+    # bisects to within 2^-40 of it, and is the atom's value.
+    out = np.where(out < PD_SNAP, 0.0, out)
+    if not cap_atom:
+        out = np.where(out > 1.0 - PD_SNAP, 1.0, out)
     return np.sort(out, axis=1)
 
 
@@ -513,9 +628,72 @@ def check_part1_quantiles(*, rng: np.random.Generator) -> dict[str, float]:
             spread=np.full(len(mu), sigma),
             levels=part1.paths.LEVELS,
             cap_atom=True,
+            switch=False,
         )
         worst = max(worst, float(np.abs(theirs - ours).max()))
     return {"max_abs": worst}
+
+
+MC_DRAWS: Final[int] = 4_000_000
+MC_TOLERANCE: Final[float] = 1e-3
+LEVELS_11: Final[tuple[float, ...]] = (0.01, 0.05, 0.1, 0.2, 0.3, 0.5, 0.7, 0.8, 0.9, 0.95, 0.99)
+
+
+def check_monte_carlo(*, rng: np.random.Generator) -> dict[str, object]:
+    """Return the largest gap between each level and the Monte Carlo CDF at its quantile.
+
+    One component at a time (sd 0.0025 to 0.1, centres 0.6, 0.99, and 1.0, spreads 0.02 to 0.1,
+    locations 0 and 0.1), with the atom at the cap and without, plus random three-component rows.
+    """
+    worst: dict[str, float] = {"cap_atom": 0.0, "pd": 0.0}
+    failures = []
+    cases = [
+        (np.array([1.0, 0.0, 0.0]), np.array([0.0, 0.0, 0.0]), np.array([sd, 0.1, 0.1]), c)
+        for sd in (0.0025, 0.005, 0.01, 0.03, 0.1)
+        for c in (0.6, 0.99, 1.0)
+    ]
+    w3, m3, s3, c3 = _random_mixture(rng=rng, rows=4)
+    cases += [(w3[i], m3[i], s3[i], float(c3[i])) for i in range(4)]
+    for weights, means, stds, centre in cases:
+        for spread in (0.02, 0.05, 0.1):
+            for loc in (0.0, 0.1):
+                component = rng.choice(3, size=MC_DRAWS, p=weights)
+                z = centre + means[component] + stds[component] * rng.standard_normal(MC_DRAWS)
+                s = np.exp(loc + spread * rng.standard_normal(MC_DRAWS))
+                for cap_atom in (True, False):
+                    y = s * np.clip(z, 0.0, 1.0) if cap_atom else np.clip(s * z, 0.0, 1.0)
+                    q = scaled_quantiles(
+                        weights=weights[None, :],
+                        means=means[None, :],
+                        stds=stds[None, :],
+                        mu=np.array([centre]),
+                        loc=np.array([loc]),
+                        spread=np.array([spread]),
+                        levels=LEVELS_11,
+                        cap_atom=cap_atom,
+                    )[0]
+                    y.sort()
+                    below = np.searchsorted(y, q, side="right") / MC_DRAWS
+                    at = np.searchsorted(y, q, side="left") / MC_DRAWS
+                    # An atom makes the CDF jump: the level must lie within [F(q-), F(q)].
+                    gap = np.maximum(
+                        np.maximum(np.array(LEVELS_11) - below, at - np.array(LEVELS_11)), 0
+                    )
+                    largest = float(gap.max())
+                    key = "cap_atom" if cap_atom else "pd"
+                    worst[key] = max(worst[key], largest)
+                    if largest > MC_TOLERANCE:
+                        failures.append(
+                            {
+                                "sd": stds.tolist(),
+                                "centre": centre,
+                                "spread": spread,
+                                "loc": loc,
+                                "cap_atom": cap_atom,
+                                "gap": largest,
+                            }
+                        )
+    return {"cases": len(cases) * 12, "max_gap": worst, "failures": failures[:20]}
 
 
 def check_row_against_farm(*, rng: np.random.Generator) -> dict[str, float]:
@@ -564,6 +742,7 @@ def main() -> None:
         "zero_spread": check_zero_spread(rng=rng),
         "grid": check_grid(),
         "part1_quantiles": check_part1_quantiles(rng=rng),
+        "monte_carlo": check_monte_carlo(rng=rng),
         "row_against_farm": check_row_against_farm(rng=rng),
     }
     passes = {
@@ -578,6 +757,7 @@ def main() -> None:
         <= 1e-5,
         "grid": results["grid"]["failure_count"] == 0,
         "part1_quantiles": results["part1_quantiles"]["max_abs"] <= 1e-6,
+        "monte_carlo": not results["monte_carlo"]["failures"],
         "row_against_farm": results["row_against_farm"]["max_abs"] <= 1e-10,
     }
     results["passes"] = passes

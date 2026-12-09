@@ -1,12 +1,15 @@
 # ruff: noqa: E402
 """Project a pair of fit processes' GPU-process-hours from the smoke ledger, before they start.
 
-The smoke test's ledger (`<smoke folder>/gpu_ledger.csv`) gives each arm's seconds per training
-row per epoch. A full fit of the arm takes that rate times the refit's training rows times 20
-epochs, summed over the arm's seeds and the three refits. The pair's projection plus the hours
-the main ledger already holds is compared with the stop line of 15.0 GPU-process-hours; above
-it the script exits with `BUDGET_EXIT_CODE` (8), and `e00777_phases.sh` does not start the pair.
-An arm that is absent from the smoke ledger takes the slowest smoke rate of any arm.
+The smoke test's ledger (`<smoke folder>/gpu_ledger.csv`) gives each arm's training seconds per
+training row per epoch and its prediction seconds per target row. A smoke fit runs one or two
+epochs, so its total time is not extrapolated: a full fit of the arm takes the training rate
+times the refit's training rows times 20 epochs, plus the prediction rate times the refit's
+target rows, summed over the arm's seeds and the three refits. A process's first fit carries the
+CUDA start-up, so it is left out wherever the process made another fit. The pair's projection
+plus the hours the main ledger already holds is compared with the stop line of 15.0
+GPU-process-hours; above it the script exits with `BUDGET_EXIT_CODE` (8), and `e00777_phases.sh`
+does not start the pair. An arm absent from the smoke ledger takes the slowest rates of any arm.
 
     PYTHONPATH=<618, 666, 742, 745, 775, and 777 folders> \
         .venv/bin/python ml-experiments/00777-*/e00777_ledger.py --smoke-ledger <path> R2 TA
@@ -27,26 +30,38 @@ import polars as pl
 from studies.pv_dataset import pv_sites
 
 
-def smoke_rates(*, ledger: Path) -> dict[str, float]:
-    """Return each arm's seconds per training row per epoch in the smoke ledger."""
-    table = pl.read_csv(ledger).filter(
-        (pl.col("status") == "ok") & (pl.col("train_rows") > 0) & (pl.col("epochs") > 0)
+def smoke_rates(*, ledger: Path) -> dict[str, tuple[float, float]]:
+    """Return each arm's (training seconds per row per epoch, prediction seconds per row)."""
+    table = (
+        pl.read_csv(ledger)
+        .filter(
+            (pl.col("status") == "ok")
+            & (pl.col("train_rows") > 0)
+            & (pl.col("epochs") > 0)
+            & (pl.col("target_rows") > 0)
+        )
+        .sort("start_utc")
+        .with_columns(order=pl.int_range(pl.len()).over("pid"), fits=pl.len().over("pid"))
+        .filter((pl.col("order") > 0) | (pl.col("fits") == 1))
     )
     rates = table.group_by("arm").agg(
-        rate=(pl.col("seconds") / (pl.col("train_rows") * pl.col("epochs"))).max()
+        train=(pl.col("train_seconds") / (pl.col("train_rows") * pl.col("epochs"))).max(),
+        predict=(pl.col("predict_seconds") / pl.col("target_rows")).max(),
     )
-    return {str(r["arm"]): float(r["rate"]) for r in rates.iter_rows(named=True)}
+    return {
+        str(r["arm"]): (float(r["train"]), float(r["predict"])) for r in rates.iter_rows(named=True)
+    }
 
 
-def full_training_rows() -> dict[str, int]:
-    """Return the training-row count of each refit at all six farms."""
+def full_rows() -> dict[str, tuple[int, int]]:
+    """Return the (training, target) row counts of each refit at all six farms."""
     sites = pv_sites()
     frame = fit.load_frame(sites=sorted(sites["site"].to_list()), smoke=False)
     out = {}
     for refit in paths.REFITS:
         caps = paths.capacity_table(refit=refit, sites=sites)
-        train, _ = fit.split_rows(frame=frame, refit=refit, caps=caps, plants={}, smoke=False)
-        out[f"{refit:%Y-%m-%d}"] = train.height
+        train, target = fit.split_rows(frame=frame, refit=refit, caps=caps, plants={}, smoke=False)
+        out[f"{refit:%Y-%m-%d}"] = (train.height, target.height)
     return out
 
 
@@ -57,12 +72,16 @@ def main() -> None:
     parser.add_argument("arms", nargs="+", choices=paths.FITTED_ARMS)
     args = parser.parse_args()
     rates = smoke_rates(ledger=args.smoke_ledger)
-    slowest = max(rates.values())
-    rows = full_training_rows()
+    slowest = (max(r[0] for r in rates.values()), max(r[1] for r in rates.values()))
+    rows = full_rows()
     projected = 0.0
     for arm in args.arms:
-        rate = rates.get(arm, slowest)
-        seconds = sum(rate * n * old.EPOCHS for n in rows.values()) * len(paths.ARM_SEEDS[arm])
+        train_rate, predict_rate = rates.get(arm, slowest)
+        per_seed = sum(
+            train_rate * train * old.EPOCHS + predict_rate * target
+            for train, target in rows.values()
+        )
+        seconds = per_seed * len(paths.ARM_SEEDS[arm])
         projected += seconds / 3600
         print(f"arm {arm}: {seconds / 3600:.2f} GPU-process-hours projected", flush=True)
     used = paths.ledger_hours()
