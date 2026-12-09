@@ -926,7 +926,8 @@ def cap_factors(*, arm: str) -> dict[tuple[int, int], float]:
     ids = analysis.series_ids(arm=arm)
     collected: dict[tuple[int, int], list[float]] = {}
     for r, refit in enumerate(paths.REFITS):
-        for path in sorted(paths.fit_dir(arm=arm).glob(f"refit={refit:%Y-%m-%d}_seed=*.json")):
+        pattern = f"refit={refit:%Y-%m-%d}_seed=[0-9][0-9][0-9].json"
+        for path in sorted(paths.fit_dir(arm=arm).glob(pattern)):
             history = json.loads(path.read_text())
             for farm, location in zip(
                 history["farms"], history["parameters"]["location"], strict=True
@@ -1049,7 +1050,7 @@ def capacity_parameters(*, labels: dict[int, str]) -> pl.DataFrame:
         if not folder.exists():
             continue
         ids = analysis.series_ids(arm=arm) if any(folder.glob("*.parquet")) else {}
-        for path in sorted(folder.glob("refit=*_seed=*.json")):
+        for path in sorted(folder.glob("refit=*_seed=[0-9][0-9][0-9].json")):
             history = json.loads(path.read_text())
             stored = history.get("parameters") or {}
             last = (history.get("parameters_per_epoch") or [{}])[-1]
@@ -1086,7 +1087,7 @@ def smallest_component_lines() -> list[str]:
     for arm in ("C", "D", "E", "F"):
         found: list[float] = []
         missing = 0
-        for path in sorted(paths.fit_dir(arm=arm).glob("refit=*_seed=*.json")):
+        for path in sorted(paths.fit_dir(arm=arm).glob("refit=*_seed=[0-9][0-9][0-9].json")):
             value = json.loads(path.read_text()).get("smallest_component_sd")
             if value is None:
                 missing += 1
