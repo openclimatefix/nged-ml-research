@@ -56,11 +56,14 @@ Stages, each behind its review marker:
 - `selftest`: synthetic known answers of the hinge fit, the update-day rule, the anchor, and the
   origin assert, on the CPU, reading no real data.
 
-    export DATA_PATH_INTERNAL=<path to the internal data folder>
-    PYTHONPATH=<618, 666, 742, 745, and 777 folders> OMP_NUM_THREADS=1 \
+```bash
+export DATA_PATH_INTERNAL="<the internal data folder>"
+export PYTHONPATH="<the 618, 666, 742, 745, and 777 folders>"
+OMP_NUM_THREADS=1 \
         systemd-run --user --scope -p MemoryMax=16G -p MemorySwapMax=0 -p OOMPolicy=continue \
         .venv/bin/python ml-experiments/00777-*/e00777_capacity.py \
         --stage saturation|gates|estimates|deliverable|selftest [--smoke]
+```
 """
 
 import argparse
@@ -192,6 +195,10 @@ def half_hourly_cams(*, sites: Sequence[str], end: datetime) -> pl.DataFrame:
 
     The 15-minute rows end at `time`; the half-hour ending at T is the mean of the rows ending at
     T - 15 min and T, kept only when both are present.
+
+    Args:
+        sites: The farms' site names.
+        end: The last time to include.
 
     Returns:
         `site`, `time`, `ghi`, and `clear_sky` in W/m2.
@@ -538,6 +545,11 @@ def estimate_at(*, fits: AsOfFits, origins: np.ndarray, widen: float) -> Estimat
 def assert_origin_rule(*, origins: np.ndarray, last_day: np.ndarray, known: np.ndarray) -> None:
     """Assert row by row that each known estimate's latest update day is 3 or more days before.
 
+    Args:
+        origins: The origin dates, one per row.
+        last_day: The latest update day that each estimate read, one per row.
+        known: Whether each row has a known estimate.
+
     Raises:
         AssertionError: If an estimate read an update day later than its origin's date minus 3.
     """
@@ -827,6 +839,11 @@ def refit_farm(
 
 def rows_for(*, state: RefitFarm, origins: np.ndarray, widen: float) -> pl.DataFrame:
     """Return arm F's location and spread at each origin date for one farm and refit.
+
+    Args:
+        state: One farm's fits at one refit.
+        origins: The origin dates to estimate for.
+        widen: The factor that widens the spread.
 
     Returns:
         `site`, `refit`, `origin_date`, `mu`, `spread`, `level_half`, `m`, `m_ref`, `n_last`,
@@ -1184,6 +1201,9 @@ def write_estimates(*, smoke: bool) -> None:
 def assert_anchor_reads(*, state: RefitFarm) -> None:
     """Assert that the fit behind m_ref(r) read no update day after the refit minus 3 days.
 
+    Args:
+        state: One farm's fits at one refit.
+
     Raises:
         AssertionError: If the anchor's fit holds a later update day.
     """
@@ -1207,6 +1227,9 @@ def last_step_dates(*, state: RefitFarm, known: np.ndarray) -> np.ndarray:
     Args:
         state: One farm's fits at one refit.
         known: The count of update days each origin's fit read (`known_update_days`).
+
+    Returns:
+        The first update day of the last segment of each fit, one per origin.
     """
     out = np.full(len(known), np.datetime64("NaT"), dtype="datetime64[D]")
     if state.fits is None:
@@ -1254,6 +1277,9 @@ def deliverable_tables(*, smoke: bool) -> tuple[pl.DataFrame, pl.DataFrame]:
     m_ref sets mu. Every farm is estimated whether or not arm F counts it as active, and the
     `active` column says which farms arm F used. A row that takes the fallback (no saturation at
     its refit, or fewer than 10 update days known) carries the reason and no capacity in MW.
+
+    Args:
+        smoke: Whether this is the smoke run, which starts at its first origin.
 
     Returns:
         `estimates`, one row per farm and day, and `now`, one row per farm at the latest origin

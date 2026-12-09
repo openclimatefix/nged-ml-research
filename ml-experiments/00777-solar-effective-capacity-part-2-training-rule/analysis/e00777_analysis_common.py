@@ -210,6 +210,9 @@ def row_space(*, reference: Path) -> RowSpace:
     Args:
         reference: The fit folder whose seed-100 tables give the day-ahead keys (R2's by default).
 
+    Returns:
+        The row space.
+
     Raises:
         AssertionError: If the counts differ from the plan, or a row lacks a daylight flag.
     """
@@ -290,6 +293,14 @@ class Cube:
 
 def arm_cube(*, arm: str, seeds: tuple[int, ...], space: RowSpace) -> Cube:
     """Return an arm's cube, reading one table at a time.
+
+    Args:
+        arm: The arm's name.
+        seeds: The seeds whose tables are read.
+        space: The row space that each table must cover exactly once.
+
+    Returns:
+        The arm's cube.
 
     Raises:
         AssertionError: If a seed does not cover every row of the row space exactly once.

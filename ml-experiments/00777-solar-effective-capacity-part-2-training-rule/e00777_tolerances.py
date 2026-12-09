@@ -129,6 +129,14 @@ def read_fit(path: Path) -> pl.DataFrame:
 def build_cube(*, files: list[Path], base: pl.DataFrame, days: pl.DataFrame) -> Cube:
     """Return the per-seed quantiles on the headline rows and the scored farm-days' rows.
 
+    Args:
+        files: The per-seed table files.
+        base: The headline rows.
+        days: The scored farm-days.
+
+    Returns:
+        The cube of per-seed quantiles.
+
     Raises:
         AssertionError: If a headline row or a seed is missing, or the counts differ from the plan.
     """

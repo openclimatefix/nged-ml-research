@@ -242,6 +242,9 @@ def scoring_of(
         loss_rows: Headline rows in a real-loss farm-month.
         loss_days: Farm-days in a real-loss farm-month.
         labels: Part 1's farm labels.
+
+    Returns:
+        The scoring.
     """
     base = space.base
     everything = np.ones(base.height, dtype=bool)
@@ -615,6 +618,9 @@ def planned_contrasts(*, sets: dict[str, SeedSet], leave_out: int) -> list[Contr
     Args:
         sets: The seed sets.
         leave_out: The block K1-L drops (the block holding most of R2's failing farm-days).
+
+    Returns:
+        The planned contrasts, in plan order.
     """
     deciding = ("B", "crps", "pin01", "T")
     wanted = [

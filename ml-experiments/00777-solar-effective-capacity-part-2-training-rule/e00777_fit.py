@@ -158,6 +158,13 @@ def outputs_of(*, arm: str, variant: str | None) -> Outputs:
 def load_frame(*, sites: list[str], smoke: bool) -> pl.DataFrame:
     """Return PM30's rows of the farms, with the smoke test's runs only under `--smoke`.
 
+    Args:
+        sites: The farms' site names.
+        smoke: Whether to keep only the smoke test's runs.
+
+    Returns:
+        PM30's rows of the farms.
+
     Raises:
         FileNotFoundError: If an input file has no stamp, as experiment 745's own fit refuses.
     """
@@ -188,6 +195,16 @@ def split_rows(
 ) -> tuple[pl.DataFrame, pl.DataFrame]:
     """Return the training rows (with `scaled`, power over `capacity_before`) and target rows.
 
+    Args:
+        frame: PM30's rows of the farms.
+        refit: The refit time.
+        caps: Each farm's capacity history, by site name.
+        plants: Each farm's plant size in MW, by site name.
+        smoke: Whether this is the smoke run.
+
+    Returns:
+        The training rows and the target rows.
+
     Raises:
         AssertionError: If a training half-hour is not before the refit minus one day, or a
             training run is on or after the refit.
@@ -215,6 +232,13 @@ def split_rows(
 
 def attach_f(*, rows: pl.DataFrame, refit: datetime) -> pl.DataFrame:
     """Join arm F's location and spread by farm and origin date, asserting the origin rule.
+
+    Args:
+        rows: The rows to attach the estimates to.
+        refit: The refit time that the estimates serve.
+
+    Returns:
+        The rows with arm F's location and spread attached.
 
     Raises:
         AssertionError: If a row has no estimate, or its estimate read an update day later than
@@ -302,6 +326,17 @@ def fit_capacity_network(  # noqa: PLR0915 - one training loop, copied from 742
     dict[str, object],
 ]:
     """Train as experiment 742's `fit_network_with_history` does, with the capacity parameters.
+
+    Args:
+        arm: The arm's name.
+        data: The tensors that the network reads, by name.
+        is_fit: Whether each row is in the fitting half.
+        is_stop: Whether each row is in the early-stopping half.
+        n_inputs: The number of input features.
+        location: The starting location parameter, one per farm.
+        spread: The spread, one per row.
+        epochs: The maximum number of epochs.
+        seed: The random seed.
 
     Returns:
         The network and parameters at the best epoch, the network state, and the history.
@@ -508,6 +543,10 @@ def mw_table(
 def check_cap(*, table: pl.DataFrame, name: str) -> float:
     """Assert that no quantile exceeds `unit_mw` (m_r `capacity_before` for TA, PA, and PB).
 
+    Args:
+        table: The quantile table to check.
+        name: The name of the table, used in the error message.
+
     Returns:
         The largest quantile over its unit.
 
@@ -532,6 +571,16 @@ def start_location(
     """Return arm D's or E's starting lambda: 0 at refit 1, else the refit before's stored value.
 
     Arms C and F learn no location, so they start (and stay) at 0 at every refit.
+
+    Args:
+        arm: The arm's name.
+        outputs: The experiment's output paths.
+        refit: The refit time.
+        seed: The random seed.
+        farms: The farms' site names.
+
+    Returns:
+        The starting lambda, one value per farm.
 
     Raises:
         FileNotFoundError: If the previous refit's history is missing.

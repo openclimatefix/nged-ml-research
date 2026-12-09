@@ -441,6 +441,13 @@ def inputs_digest(*, files: list[Path]) -> str:
 def claim_outputs(*, outputs: list[Path], stamp: str) -> bool:
     """Return True when every output must be written, False when every one exists with `stamp`.
 
+    Args:
+        outputs: The files the run writes.
+        stamp: The stamp that identifies this run's configuration.
+
+    Returns:
+        True when every output must be written, False when every output exists with `stamp`.
+
     Raises:
         RefuseOverwriteError: When an output exists with another stamp or none, or only some
             outputs exist.

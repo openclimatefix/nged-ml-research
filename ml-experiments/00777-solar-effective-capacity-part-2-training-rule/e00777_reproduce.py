@@ -55,6 +55,13 @@ OUTPUT: Final[Path] = paths.CHECKS_DIR / "reproduce.json"
 def table_differences(*, r2: list[Path], pm30: list[Path]) -> dict[str, float]:
     """Return the largest and the mean absolute quantile difference (MW) over every table pair.
 
+    Args:
+        r2: The tables from experiment R2's fit.
+        pm30: The tables from the PM30 fit.
+
+    Returns:
+        The largest and the mean absolute quantile difference, in MW.
+
     Raises:
         AssertionError: If a pair's rows differ.
     """
