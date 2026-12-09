@@ -658,6 +658,8 @@ include = [
     "ml-experiments/00732-msa-d8-untangling-network-synthetic-injections/tests/*.py",
     "ml-experiments/00771-gsp-network-pooled-across-many-gsps/e00771_figures.py",
     "ml-experiments/00771-gsp-network-pooled-across-many-gsps/tests/test_e00771_chain.py",
+    "ml-experiments/00777-solar-effective-capacity-part-2-training-rule/*.py",
+    "ml-experiments/00777-solar-effective-capacity-part-2-training-rule/analysis/*.py",
 ]
 
 [tool.ty.overrides.rules]
