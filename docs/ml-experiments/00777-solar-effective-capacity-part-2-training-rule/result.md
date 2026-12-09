@@ -220,7 +220,7 @@ take_home_message: >-
   high percentile of the farm's earlier output) cuts the share of clear-forecast days on which a
   farm's observed peak beats the forecast's 99% limit from 6.5% to about 2%, and leaves the overall
   forecast error unchanged. Retraining the neural network with the margin gives the same gain as
-  raising the cap on the existing networks, so the cap is what matters and the cheaper change is the
+  raising the cap on the existing networks, so the cap is what matters and the simpler change is the
   one to adopt, after a check on data from July 2026 onwards: the 477 farm-days that measure the
   gain are the ones on which the margin was chosen, and about three-quarters of the gain sits in one
   fortnight of spring. Learning a per-farm scale or a capacity spread did not improve on the raised
@@ -287,7 +287,7 @@ the day's largest q99, from 6.5% to 2.3%, and it leaves the overall error unchan
 the continuous ranked probability score, CRPS, is +0.0001 points of capacity, 99.82% interval
 -0.0004 to +0.0006). Retraining the neural network with the margin (arm TA) gives the same
 believability (2.1%), so the retraining adds nothing detectable beyond the raised cap, within
-equivalence margins of 0.029 CRPS points and 1.73 B points. The cheaper change, the raised cap, is
+equivalence margins of 0.029 CRPS points and 1.73 B points. The simpler change, the raised cap, is
 the one to adopt in the production forecast, but only after it is confirmed on forecast target times
 from 2026-07-01 onwards. The confirmation matters, because the 477 farm-days that measure B are the
 farm-days on which part 1 chose the margin, and about three-quarters of the gain sits in one
@@ -383,6 +383,10 @@ marks the bar the estimator needed. Figure 6b shows four planted runs. Two priva
 estimated capacity through time for each farm and the capacity now, are not published, because a
 step size and timing per anonymous farm could link this page to experiment 618's labels.
 
+**No published figure names a generator.** Figures 1 to 6 show aggregates over the six farms, or one
+forecast with no date, farm label, identifier, size, or coordinates. The farm-level figures stay in the
+private data folder.
+
 ## Checks, triggers, and disclosures
 
 - **The median forecast minus the mean forecast, per farm, is +0.72 to +0.97 points of capacity at
@@ -397,7 +401,7 @@ step size and timing per anonymous farm could link this page to experiment 618's
   mean forecast -0.0038, all inside their intervals. PA minus R2: CRPS +0.0115, MAE of the median
   +0.0320, MAE of the mean forecast -0.056, so lifting the whole forecast helps the mean forecast
   and hurts the median.
-- **Seven audit triggers were checked, and five fired in some form.** The Opus results audit
+- **Seven audit triggers were checked, and four fired (triggers 1, 2, 3, and 5).** The Opus results audit
   (`results_audit_opus.md`) re-derived the contrasts from the stored per-seed tables and found no
   wrong contrast.
     - **Trigger 1 (a control fails) fired for arm F only.** The margins, the smoke known answer, the
@@ -652,7 +656,7 @@ plan, outside the family.
   log.
 - `analysis/e00777_export.py`, `analysis/e00777_score.py`, `analysis/e00777_charts.py`, and
   `analysis/e00777_analysis_common.py`: the served forecasts, the controls, the bootstrap, every
-  verdict line, the printed report, and Figures 1 to 8.
+  verdict line, the printed report, and Figures 1 to 6. Figures 7 and 8 stay private.
 - `ml-experiments/00777-solar-effective-capacity-part-2-training-rule/code_review_opus.md` to
   `code_review_opus_round7.md`, `plan_review_fable.md`, `plan_review_opus.md`, and
   `results_audit_opus.md`: the review files.
