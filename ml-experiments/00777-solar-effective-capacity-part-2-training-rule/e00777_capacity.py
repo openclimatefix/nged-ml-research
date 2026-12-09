@@ -50,7 +50,9 @@ Stages, each behind its review marker:
   the first ENS run to the end of the refit's quarter, to `capacity/rows/refit=<date>.parquet`,
   with the origin rule asserted row by row and the threshold and anchor's reads asserted per refit.
 - `deliverable` (phase `deliverable`, after scoring): `capacity/estimates.parquet` and
-  `capacity/now.parquet`, the daily capacity distribution of each farm for NGED.
+  `capacity/now.parquet`, the daily capacity distribution of each farm for NGED from 2019-09-01 to
+  the end of the update days (the CAMS file plus the origin rule's 3 days). Every saturating farm
+  is estimated, active or not; days before 2025-11-01 take refit 1's threshold and anchor.
 - `selftest`: synthetic known answers of the hinge fit, the update-day rule, the anchor, and the
   origin assert, on the CPU, reading no real data.
 
@@ -130,6 +132,8 @@ SATURATION_PATH: Final[Path] = paths.CAPACITY_DIR / "saturation.parquet"
 UPDATE_DAYS_PATH: Final[Path] = paths.CAPACITY_DIR / "update_days.parquet"
 ROWS_DIR: Final[Path] = paths.CAPACITY_DIR / "rows"
 ESTIMATES_PATH: Final[Path] = paths.CAPACITY_DIR / "estimates.parquet"
+DELIVERABLE_START: Final[datetime] = datetime(2019, 9, 1, tzinfo=UTC)
+"""The first day of the deliverable's daily capacity distribution."""
 NOW_PATH: Final[Path] = paths.CAPACITY_DIR / "now.parquet"
 STAGE_SCRIPTS: Final[tuple[Path, ...]] = (
     paths.CODE_DIR / "e00777_capacity.py",
@@ -1197,48 +1201,193 @@ def read_estimates(*, refit: datetime) -> pl.DataFrame:
     return pl.read_parquet(rows_path(refit=refit))
 
 
-def write_deliverable(*, smoke: bool) -> None:
-    """Write each farm's daily capacity distribution through time and the distribution now.
+def last_step_dates(*, state: RefitFarm, known: np.ndarray) -> np.ndarray:
+    """Return the first update day of the last segment of each as-of fit, NaT with no step.
 
-    Each farm-day takes the refit that serves its date (the last refit at or before the date),
-    and the capacity in MW is exp(mu) `capacity_before` with its predictive 5% and 95% points
-    exp(mu -+ 1.645 s) `capacity_before`, and the level's 90% interval from `level_half`.
+    Args:
+        state: One farm's fits at one refit.
+        known: The count of update days each origin's fit read (`known_update_days`).
     """
+    out = np.full(len(known), np.datetime64("NaT"), dtype="datetime64[D]")
+    if state.fits is None:
+        return out
+    for i, k in enumerate(known.tolist()):
+        if k >= MIN_UPDATE_DAYS and state.fits.steps[k]:
+            out[i] = state.fits.days[state.fits.steps[k][-1]]
+    return out
+
+
+def now_part(*, frame: pl.DataFrame, prefix: str) -> pl.DataFrame:
+    """Return each farm's last row of `frame`, its columns prefixed with `prefix`.
+
+    The row holds the median and the 90% level interval in MW and as a share of the stored
+    effective capacity, and the days since the last update day.
+    """
+    return (
+        frame.group_by("site", "time_series_id")
+        .agg(pl.all().sort_by("origin_date").last())
+        .select(
+            "site",
+            "time_series_id",
+            *(
+                pl.col(c).alias(f"{prefix}_{c}")
+                for c in ("origin_date", "median_mw", "level_p05_mw", "level_p95_mw")
+            ),
+            *(
+                (pl.col(c) / pl.col("stored_capacity_mw")).alias(
+                    f"{prefix}_{c.removesuffix('_mw')}_share"
+                )
+                for c in ("median_mw", "level_p05_mw", "level_p95_mw")
+            ),
+            pl.col("days_since_last_update_day").alias(f"{prefix}_days_since_last_update_day"),
+        )
+        .sort("site")
+    )
+
+
+def deliverable_tables(*, smoke: bool) -> tuple[pl.DataFrame, pl.DataFrame]:
+    """Return the deliverable's daily estimates and its capacity now, without writing them.
+
+    Every day from 2019-09-01 (the smoke run's first origin in a smoke run) to 3 days after the last
+    day of the update days takes the refit that serves it: the last refit at or before the day, and
+    refit 1 for a day before refit 1, whose threshold reads data to 2025-10-29 and whose anchor
+    m_ref sets mu. Every farm is estimated whether or not arm F counts it as active, and the
+    `active` column says which farms arm F used. A row that takes the fallback (no saturation at
+    its refit, or fewer than 10 update days known) carries the reason and no capacity in MW.
+
+    Returns:
+        `estimates`, one row per farm and day, and `now`, one row per farm at the latest origin
+        and at the latest refit.
+    """
+    summary = load_summary()
+    active = {str(s) for s in json.loads(GATES_PATH.read_text())["active_farms"]}
+    sites = pv_sites()
+    refits = run_refits(smoke=smoke)
+    states = refit_states(smoke=smoke, active=sites["site"].to_list(), penalty=summary.penalty)
+    last_day = pl.read_parquet(UPDATE_DAYS_PATH, columns=["day"])["day"].max()
+    if not isinstance(last_day, date):
+        msg = "the update days are empty"
+        raise TypeError(msg)
+    end = datetime.combine(last_day, datetime.min.time(), tzinfo=UTC) + timedelta(
+        days=ORIGIN_GAP_DAYS + 1
+    )
+    origins = origin_days(start=paths.SMOKE_INIT_FROM if smoke else DELIVERABLE_START, end=end)
+    serving = np.maximum(
+        np.searchsorted(
+            np.asarray([r.date() for r in refits], dtype="datetime64[D]"), origins, side="right"
+        )
+        - 1,
+        0,
+    )
+    first_refit = refits[0]
+    pieces = []
+    for state in states:
+        mine = origins[serving == refits.index(state.refit)]
+        if not len(mine):
+            continue
+        capacity = paths.capacity_table(refit=state.refit, sites=sites)[state.site]
+        rows = rows_for(state=state, origins=mine, widen=summary.widen)
+        steps = last_step_dates(state=state, known=rows["known_update_days"].to_numpy())
+        estimated = pl.col("fallback").is_null()
+        cap = pl.lit(capacity.new_mw)
+
+        def mw(log_value: pl.Expr, cap: pl.Expr = cap, estimated: pl.Expr = estimated) -> pl.Expr:
+            return pl.when(estimated).then(log_value.exp() * cap)
+
+        pieces.append(
+            rows.with_columns(
+                time_series_id=pl.lit(capacity.time_series_id, dtype=pl.Int64),
+                threshold_refit=pl.lit(state.refit.date()),
+                threshold_note=pl.when(pl.col("origin_date") < first_refit.date()).then(
+                    pl.lit(
+                        f"before refit 1: refit 1's threshold and anchor (data to "
+                        f"{(first_refit - timedelta(days=ORIGIN_GAP_DAYS)).date()})"
+                    )
+                ),
+                active=pl.lit(state.site in active),
+                s=pl.col("spread"),
+                capacity_before_mw=cap,
+                stored_capacity_mw=pl.lit(capacity.old_mw),
+                median_mw=mw(pl.col("mu")),
+                level_p05_mw=mw(pl.col("mu") - pl.col("level_half")),
+                level_p95_mw=mw(pl.col("mu") + pl.col("level_half")),
+                predictive_p05_mw=mw(pl.col("mu") - e618.Z90 * pl.col("spread")),
+                predictive_p95_mw=mw(pl.col("mu") + e618.Z90 * pl.col("spread")),
+                update_days_in_last_segment=pl.col("n_last"),
+                days_since_last_update_day=(
+                    pl.col("origin_date") - pl.col("last_update_day")
+                ).dt.total_days(),
+                last_step_date=pl.Series(steps),
+            ).with_columns(
+                median_over_capacity_before=pl.col("median_mw") / pl.col("capacity_before_mw"),
+                median_over_stored=pl.col("median_mw") / pl.col("stored_capacity_mw"),
+            )
+        )
+    estimates = (
+        pl.concat(pieces)
+        .select(
+            "site",
+            "time_series_id",
+            "origin_date",
+            "median_mw",
+            "level_p05_mw",
+            "level_p95_mw",
+            "predictive_p05_mw",
+            "predictive_p95_mw",
+            "m",
+            "mu",
+            "s",
+            "m_ref",
+            "level_half",
+            "median_over_capacity_before",
+            "median_over_stored",
+            "capacity_before_mw",
+            "stored_capacity_mw",
+            "update_days_in_last_segment",
+            "known_update_days",
+            "last_update_day",
+            "days_since_last_update_day",
+            "last_step_date",
+            "active",
+            "threshold_refit",
+            "threshold_note",
+            "fallback",
+        )
+        .sort("site", "origin_date")
+    )
+    if estimates.select(pl.struct("site", "origin_date").is_duplicated().any()).item():
+        msg = "a farm has two deliverable rows on one day"
+        raise AssertionError(msg)
+    late = estimates.filter(
+        pl.col("last_update_day") > pl.col("origin_date") - pl.duration(days=ORIGIN_GAP_DAYS)
+    )
+    if late.height:
+        msg = f"{late.height} deliverable rows read an update day after their origin minus 3 days"
+        raise AssertionError(msg)
+    latest_refit = estimates.filter(pl.col("origin_date") == refits[-1].date())
+    now = now_part(frame=estimates, prefix="latest_origin").join(
+        now_part(frame=latest_refit, prefix="latest_refit"),
+        on=["site", "time_series_id"],
+        how="left",
+    )
+    return estimates, now
+
+
+def write_deliverable(*, smoke: bool) -> None:
+    """Write each farm's daily capacity distribution through time and the distribution now."""
     stamp = stage_stamp(
         stage="deliverable",
         smoke=smoke,
-        inputs=[rows_path(refit=r) for r in run_refits(smoke=smoke)],
+        inputs=[GATES_PATH, SUMMARY_PATH, SATURATION_PATH, UPDATE_DAYS_PATH],
     )
     if not claimed(outputs=[ESTIMATES_PATH, NOW_PATH], stamp=stamp):
         return
-    sites = pv_sites()
-    pieces = []
-    for refit in run_refits(smoke=smoke):
-        capacity = paths.capacity_table(refit=refit, sites=sites)
-        rows = read_estimates(refit=refit).filter(pl.col("origin_date") >= refit.date())
-        cap = pl.col("site").replace_strict(
-            {s: c.new_mw for s, c in capacity.items()}, return_dtype=pl.Float64
-        )
-        pieces.append(
-            rows.with_columns(
-                capacity_before_mw=cap,
-                median_mw=pl.col("mu").exp() * cap,
-                predictive_p05_mw=(pl.col("mu") - e618.Z90 * pl.col("spread")).exp() * cap,
-                predictive_p95_mw=(pl.col("mu") + e618.Z90 * pl.col("spread")).exp() * cap,
-                level_p05_mw=(pl.col("mu") - pl.col("level_half")).exp() * cap,
-                level_p95_mw=(pl.col("mu") + pl.col("level_half")).exp() * cap,
-            )
-        )
-    table = pl.concat(pieces).sort("site", "origin_date")
-    paths.write_parquet(path=ESTIMATES_PATH, frame=table)
-    now = table.group_by("site").agg(pl.all().sort_by("origin_date").last()).sort("site")
+    estimates, now = deliverable_tables(smoke=smoke)
+    paths.write_parquet(path=ESTIMATES_PATH, frame=estimates)
     paths.write_parquet(path=NOW_PATH, frame=now)
     paths.stamp_outputs(outputs=[ESTIMATES_PATH, NOW_PATH], stamp=stamp)
-    print(
-        now.select(
-            "site", "origin_date", "median_mw", "predictive_p05_mw", "predictive_p95_mw", "fallback"
-        )
-    )
+    with pl.Config(tbl_cols=20):
+        print(now.drop("site", "time_series_id"))
 
 
 def require(*, ok: bool, what: object) -> None:
