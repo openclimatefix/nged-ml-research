@@ -288,8 +288,8 @@ forecast (R, black), arm A (blue), arm B (orange), and arm C (green). On example
 sits about 0.14 of capacity above the stored q99, and on the other five days the four q99 lines lie
 within about 0.05 of one another (read from the chart). Observed power comes closest to the q99
 lines near midday on example day 6, and sits well below them on days 1 to 4. The days carry no farm
-label and no date. In the exported chart the legend draws R with a dashed line like the median, and
-R's black q99 line is not visible.
+label and no date. The key above the panels shows a sample of every mark, and R's q99 is the solid
+black line.
 
 ![Upper-tail scores of each arm in each stored file](charts/fig3_upper_tail.svg)
 
@@ -297,10 +297,10 @@ R's black q99 line is not visible.
 below the stored forecast's on PM30 and overlap it on C30, IX, and 666.** Every arm's T interval
 overlaps the stored forecast's. Each row is a stored file (PM30 is the headline), each dot is one
 arm, and each line is a 95% interval from 14-day blocks of origins. The chart's subtitle names
-dotted rules at the nominal 1% and at the 5% of the believability bar, but the rules and their
-labels are invisible in the exported PNG, so read the two levels off the axes. Arm A lowers the
-share above q99 and the believability share the most, and raises T in every file. Arm B changes the
-share above q99 from 1.35% to 1.21% on PM30 and leaves T within 0.002 points of the stored forecast.
+dashed rules at the nominal 1% and at the 5% of the believability bar, and the key names them. Arm A
+lowers the share above q99 and the believability share the most, and raises T in every file. Arm B
+changes the share above q99 from 1.35% to 1.21% on PM30 and leaves T within 0.002 points of the
+stored forecast.
 
 ![One forecast over 14 days, stored and arm A](charts/fig6_horizon.svg)
 

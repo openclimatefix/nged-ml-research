@@ -33,7 +33,7 @@ import argparse
 import json
 import os
 from datetime import timedelta
-from typing import Final
+from typing import Final, NamedTuple
 
 os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 
@@ -73,14 +73,132 @@ HOUR_AXIS: Final[alt.Axis] = alt.Axis(
 )
 HOUR_SCALE: Final[alt.Scale] = alt.Scale(domain=[4, 20], nice=False)
 LANE_STEP: Final[float] = 0.12
+KEY_FONT_PX: Final[int] = 10
+KEY_CHAR_PX: Final[float] = 5.3
+"""The width of one character of the key's monospace text at `KEY_FONT_PX`, from a render."""
+KEY_ROW_PX: Final[int] = 16
+KEY_GLYPH_PX: Final[int] = 26
+"""The width of a line glyph, and of a swatch, in the key."""
+KEY_GAP_PX: Final[int] = 18
+BAND_COLOUR: Final[str] = ocf.GREY_3
+BAND_OPACITY: Final[float] = 0.6
+DASH: Final[list[int]] = [4, 3]
+REFERENCE_COLOUR: Final[str] = ocf.BLACK_1
+
+
+class Glyph(NamedTuple):
+    """One entry of a key: a glyph drawn exactly as its mark is drawn, and its label."""
+
+    kind: str
+    """One of `dot`, `diamond`, `line`, `vline`, `dotline`, `swatch`, or `text`."""
+    label: str
+    colour: str = ocf.BLACK_1
+    dash: tuple[int, ...] | None = None
+    opacity: float = 1.0
+    size: int = 50
+    stroke: int = 2
+    """The stroke width of a line glyph, as drawn in the plot."""
+    """The area of a `dot` or a `diamond`, in square pixels, as drawn in the plot."""
+
+
+def key_row(*, rows: list[list[Glyph]]) -> alt.LayerChart:
+    """Return a key of glyphs, one row per list, each glyph drawn as the mark it explains.
+
+    Altair cannot put a dashed line, a circle, and a shaded swatch in one legend row at the width
+    of the plot, so the key is a short chart of its own that sits above the panels.
+    """
+    anchor = pl.DataFrame({"x": [0]})
+    layers = []
+    for row_index, row in enumerate(rows):
+        y = KEY_ROW_PX * (row_index + 0.5)
+        x = 0.0
+        for glyph in row:
+            width = {"text": 0, "vline": 8, "dot": 12, "diamond": 12}.get(glyph.kind, KEY_GLYPH_PX)
+            mid = x + width / 2
+            base = alt.Chart(anchor)  # ty: ignore[missing-attribute]
+            if glyph.kind in ("dot", "diamond", "dotline"):
+                if glyph.kind == "dotline":
+                    layers.append(
+                        base.mark_rule(
+                            color=glyph.colour, strokeWidth=glyph.stroke, aria=False
+                        ).encode(  # ty: ignore[missing-attribute]
+                            x=alt.value(x), x2=alt.value(x + width), y=alt.value(y)
+                        )
+                    )
+                layers.append(
+                    base.mark_point(  # ty: ignore[missing-attribute]
+                        shape="diamond" if glyph.kind == "diamond" else "circle",
+                        filled=True,
+                        size=glyph.size,
+                        color=glyph.colour,
+                        aria=False,
+                    ).encode(x=alt.value(mid), y=alt.value(y))
+                )
+            elif glyph.kind == "line":
+                layers.append(
+                    base.mark_rule(  # ty: ignore[missing-attribute]
+                        color=glyph.colour,
+                        strokeWidth=glyph.stroke,
+                        strokeDash=list(glyph.dash) if glyph.dash else [1, 0],
+                        aria=False,
+                    ).encode(x=alt.value(x), x2=alt.value(x + width), y=alt.value(y))
+                )
+            elif glyph.kind == "vline":
+                layers.append(
+                    base.mark_rule(  # ty: ignore[missing-attribute]
+                        color=glyph.colour,
+                        strokeWidth=glyph.stroke,
+                        strokeDash=list(glyph.dash) if glyph.dash else [1, 0],
+                        aria=False,
+                    ).encode(
+                        x=alt.value(mid),
+                        y=alt.value(y - KEY_ROW_PX / 2 + 2),
+                        y2=alt.value(y + KEY_ROW_PX / 2 - 2),
+                    )
+                )
+            elif glyph.kind == "swatch":
+                layers.append(
+                    base.mark_rect(color=glyph.colour, opacity=glyph.opacity, aria=False).encode(  # ty: ignore[missing-attribute]
+                        x=alt.value(x),
+                        x2=alt.value(x + width),
+                        y=alt.value(y - KEY_ROW_PX / 2 + 3),
+                        y2=alt.value(y + KEY_ROW_PX / 2 - 3),
+                    )
+                )
+            label_x = x + (width + 6 if width else 0)
+            layers.append(
+                base.mark_text(  # ty: ignore[missing-attribute]
+                    align="left",
+                    baseline="middle",
+                    fontSize=KEY_FONT_PX,
+                    color=ocf.BLACK_1,
+                    aria=False,
+                ).encode(x=alt.value(label_x), y=alt.value(y), text=alt.value(glyph.label))
+            )
+            x = label_x + KEY_CHAR_PX * len(glyph.label) + KEY_GAP_PX
+    return alt.layer(*layers).properties(width=PLOT_WIDTH, height=KEY_ROW_PX * len(rows))  # ty: ignore[invalid-explicit-return]
+
+
+def arm_glyphs(
+    *,
+    kind: str = "line",
+    arms: tuple[str, ...] = tuple(ARM_COLOURS),
+    size: int = 50,
+    stroke: int = 2,
+) -> list[Glyph]:
+    """Return one glyph per arm, in the arm's colour."""
+    return [
+        Glyph(kind=kind, label=ARM_NAMES[a], colour=ARM_COLOURS[a], size=size, stroke=stroke)
+        for a in arms
+    ]
 
 
 def colour_scale(*, arms: tuple[str, ...] = tuple(ARM_COLOURS)) -> alt.Color:
-    """Return the colour encoding of the arms, with a key above the plot."""
+    """Return the colour encoding of the arms; the figure's `key_row` explains the colours."""
     return alt.Color(
         "arm:N",
         scale=alt.Scale(domain=[ARM_NAMES[a] for a in arms], range=[ARM_COLOURS[a] for a in arms]),
-        legend=alt.Legend(title=None, orient="top", direction="horizontal", columns=4),
+        legend=None,
     )
 
 
@@ -130,12 +248,24 @@ def raw_data_chart(*, look: pl.DataFrame, labels: dict[int, str]) -> alt.VConcat
                         domain=["1.0 (the stored cap)", "margin m (arm A)", "clip c (arm B)"],
                         range=[ocf.BLACK_1, ocf.DATA_BLUE, ocf.BRAND_ORANGE],
                     ),
-                    legend=alt.Legend(title=None, orient="top", direction="horizontal"),
+                    legend=None,
                 ),
             )
         )
         panels.append(alt.layer(bars, lines).properties(width=PLOT_WIDTH, height=90, title=label))
-    return alt.vconcat(*panels).properties(
+    key = key_row(
+        rows=[
+            [
+                Glyph(kind="swatch", label="Bars: farm-days", colour=ocf.GREY_2),
+                Glyph(kind="vline", label="Rule: the stored cap, 1.0", colour=ocf.BLACK_1),
+            ],
+            [
+                Glyph(kind="vline", label="Rule: margin m (arm A)", colour=ocf.DATA_BLUE),
+                Glyph(kind="vline", label="Rule: clip c (arm B)", colour=ocf.BRAND_ORANGE),
+            ],
+        ]
+    )
+    return alt.vconcat(key, *panels).properties(
         title=alt.TitleParams(
             "Observed clear-day peaks reach past the stored cap at some farms",
             subtitle=wrap(
@@ -222,7 +352,7 @@ def gallery_chart(*, file: str, picked: pl.DataFrame, smoke: bool) -> alt.VConca
         r_name = ARM_NAMES["R"]
         band = (
             alt.Chart(forecast.filter(pl.col("arm") == r_name))  # ty: ignore[missing-attribute]
-            .mark_area(opacity=0.25, color=ocf.GREY_2, aria=False)
+            .mark_area(opacity=BAND_OPACITY, color=BAND_COLOUR, aria=False, clip=True)
             .encode(
                 x=alt.X("hour:Q", scale=HOUR_SCALE, axis=HOUR_AXIS),
                 y=alt.Y("q05:Q", title="Power / capacity"),
@@ -231,7 +361,7 @@ def gallery_chart(*, file: str, picked: pl.DataFrame, smoke: bool) -> alt.VConca
         )
         median = (
             alt.Chart(forecast.filter(pl.col("arm") == r_name))  # ty: ignore[missing-attribute]
-            .mark_line(color=ocf.BLACK_1, strokeDash=[4, 3], aria=False, clip=True)
+            .mark_line(color=ocf.BLACK_1, strokeDash=DASH, aria=False, clip=True)
             .encode(x="hour:Q", y="q50:Q")
         )
         q99 = (
@@ -249,8 +379,24 @@ def gallery_chart(*, file: str, picked: pl.DataFrame, smoke: bool) -> alt.VConca
                 width=PLOT_WIDTH, height=130, title=f"example day {day['example']}"
             )
         )
+    key = key_row(
+        rows=[
+            [
+                Glyph(kind="dot", label="Dots: observed power", size=22),
+                Glyph(kind="line", label="Dashed line: R's median", dash=tuple(DASH)),
+                Glyph(
+                    kind="swatch",
+                    label="Grey shade: R's q05 to q95",
+                    colour=BAND_COLOUR,
+                    opacity=BAND_OPACITY,
+                ),
+            ],
+            [Glyph(kind="text", label="Solid lines: q99 of"), *arm_glyphs(arms=("R", "A"))],
+            arm_glyphs(arms=("B", "C")),
+        ]
+    )
     return (
-        alt.vconcat(*panels)  # ty: ignore[missing-attribute]
+        alt.vconcat(key, *panels)  # ty: ignore[missing-attribute]
         .resolve_scale(color="shared")
         .properties(
             title=alt.TitleParams(
@@ -327,17 +473,41 @@ def tail_chart(*, contrasts: pl.DataFrame, files: list[str]) -> alt.VConcatChart
         if rule is not None:
             layers.append(
                 alt.Chart(pl.DataFrame({"x": [rule], "label": [rule_label]}))  # ty: ignore[missing-attribute]
-                .mark_rule(strokeDash=[4, 3], color=ocf.GREY_1)
+                .mark_rule(strokeDash=DASH, color=REFERENCE_COLOUR, strokeWidth=1, aria=False)
                 .encode(x="x:Q")
             )
             layers.append(
                 alt.Chart(pl.DataFrame({"x": [rule], "label": [rule_label]}))  # ty: ignore[missing-attribute]
-                .mark_text(align="left", dx=4, dy=-4, color=ocf.GREY_1, baseline="bottom")
+                .mark_text(
+                    align="left", dx=4, dy=-4, color=REFERENCE_COLOUR, baseline="bottom", aria=False
+                )
                 .encode(x="x:Q", text="label:N", y=alt.value(0))
             )
         panels.append(alt.layer(*layers).properties(width=PLOT_WIDTH, height=36 * len(files)))
+    key = key_row(
+        rows=[
+            [
+                Glyph(kind="dot", label="Dot: pooled value on the headline rows", size=60),
+                Glyph(
+                    kind="line",
+                    label="Line: 95% interval from resampling 14-day blocks of origins",
+                    stroke=1,
+                ),
+            ],
+            [
+                Glyph(
+                    kind="vline",
+                    label="Dashed rule: the nominal level or the bar, labelled in the panel",
+                    colour=REFERENCE_COLOUR,
+                    dash=tuple(DASH),
+                    stroke=1,
+                )
+            ],
+            arm_glyphs(kind="dotline", size=60, stroke=1),
+        ]
+    )
     return (
-        alt.vconcat(*panels)  # ty: ignore[missing-attribute]
+        alt.vconcat(key, *panels)  # ty: ignore[missing-attribute]
         .resolve_scale(color="shared")
         .properties(
             title=alt.TitleParams(
@@ -347,7 +517,7 @@ def tail_chart(*, contrasts: pl.DataFrame, files: list[str]) -> alt.VConcatChart
                         (
                             "Dot: pooled value on the headline rows. Line: 95% "
                             "interval from resampling 14-day blocks of origins. "
-                            "Dotted rule: the nominal level or the bar. Smaller is "
+                            "Dashed rule: the nominal level or the bar. Smaller is "
                             "better in every panel. PM30 is the headline file; arms "
                             "A, B, and C exist only on files whose networks were "
                             "stored."
@@ -422,7 +592,7 @@ def response_chart(*, files: tuple[str, ...] = paths.GRID_FILES) -> alt.VConcatC
                         scale=alt.Scale(
                             domain=list(files), range=[ocf.DATA_BLUE, ocf.BRAND_ORANGE]
                         ),
-                        legend=alt.Legend(title=None, orient="top", direction="horizontal"),
+                        legend=None,
                     ),
                 )
             )
@@ -432,8 +602,18 @@ def response_chart(*, files: tuple[str, ...] = paths.GRID_FILES) -> alt.VConcatC
                 .encode(x="x:Q", y=f"{metric}:Q", color="file:N")
             )
             panels.append(alt.layer(line, marked).properties(width=PLOT_WIDTH, height=110))
+    key = key_row(
+        rows=[
+            [
+                Glyph(kind="dotline", label="PM30", colour=ocf.DATA_BLUE),
+                Glyph(kind="dotline", label="C30", colour=ocf.BRAND_ORANGE),
+                Glyph(kind="dot", label="Circle: a grid setting", size=30),
+                Glyph(kind="diamond", label="Diamond: the pre-registered setting", size=140),
+            ]
+        ]
+    )
     return (
-        alt.vconcat(*panels)  # ty: ignore[missing-attribute]
+        alt.vconcat(key, *panels)  # ty: ignore[missing-attribute]
         .resolve_scale(color="shared")
         .properties(
             title=alt.TitleParams(
@@ -498,7 +678,13 @@ def clip_chart(*, files: tuple[str, ...] = paths.GRID_FILES) -> alt.VConcatChart
                         ],
                         range=[ocf.BRAND_ORANGE, ocf.DATA_BLUE_LIGHT],
                     ),
-                    legend=alt.Legend(title=None, orient="top", direction="horizontal"),
+                    legend=alt.Legend(
+                        title=None,
+                        orient="top",
+                        direction="horizontal",
+                        labelLimit=PLOT_WIDTH,
+                        symbolType="square",
+                    ),
                 ),
             )
             .properties(width=PLOT_WIDTH, height=130, title=file)
@@ -584,7 +770,23 @@ def horizon_chart(*, day: dict, best_arm: str, smoke: bool) -> alt.VConcatChart:
                 width=PLOT_WIDTH, height=130, title=ARM_NAMES[arm]
             )
         )
-    return alt.vconcat(*panels).properties(
+    key = key_row(
+        rows=[
+            [
+                Glyph(kind="dot", label="Dots: observed power", size=8),
+                Glyph(kind="line", label="Dashed line: median", dash=tuple(DASH)),
+                Glyph(kind="line", label="Solid line: q99", stroke=1),
+                Glyph(
+                    kind="swatch",
+                    label="Shade: q05 to q95",
+                    colour=ocf.BLACK_1,
+                    opacity=0.25,
+                ),
+            ],
+            [Glyph(kind="text", label="Lines and shade take the colour of the panel's arm")],
+        ]
+    )
+    return alt.vconcat(key, *panels).properties(
         title=alt.TitleParams(
             "Whether the bands widen with lead time, for example day 3",
             subtitle=wrap(
