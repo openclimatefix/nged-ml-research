@@ -173,11 +173,13 @@ merge rules, and the local CI checks. Tell every planner to read
   permission denial. Until the maintainer writes the `.ids/<id>` marker, every session takes its id
   from the manager, because `reserve_experiment` cannot see the state log.
 - **A script that runs phases must refuse to start a phase before that phase's review marker
-  exists.** Ask the session to write the marker check into the script. Disclose any such breach in
-  the PR body and in `result.md`, treat the outputs as unreviewed until the review passes, and start
-  no later phase before the review passes.
+  exists, except in the light tier of the `ml-experiment` skill.** Ask the session to write the
+  marker check into the script. Disclose any phase that started before its marker existed in the PR
+  body and in `result.md`, treat the outputs as unreviewed until the review passes, and start no
+  later phase before the review passes.
 - **Check the rules in the `ml-experiment` skill's "Standing practices" section** for edits to a
-  reviewed script (hash and diff-limited re-check) and for the per-phase time log. The manager
+  reviewed script (hash and diff-limited re-check), for a refit that reuses reviewed code (a verdict
+  file, and in the full tier a marker that cites it), and for the per-phase time log. The manager
   compares the session's GPU-process-hour sum with the experiment's stop line.
 - **Name sessions after their role.** A title beginning "Design:" or "Discuss:" marks an interactive
   session; every other session the manager creates is a worker.
@@ -199,12 +201,14 @@ state with `gh pr view`, and the log files in the experiment's data folder.
   that it starts without waiting for a "go". A brief carries an approval only where the maintainer
   gave it for that task, and lists the steps that still need a "go", such as spending over £30 or
   exceeding the slot.
-- **Write a handover brief for a long-lived worker, and start a successor by about 375,000 of
-  400,000 tokens.** Ask for a refreshed handover at about 330,000 and stop new work at about
-  375,000, because a busy session's context grows by about 70,000 tokens an hour. The successor
-  reads the handover and checks the running jobs first. Sub-agents are fresh agents and do not carry
-  over, so the handover names the work each one was doing. Give a follow-up to the worker that
-  already has the context only while its context is well under the limit.
+- **Do not start a successor because a worker's context is large.** Claude Code compacts a
+  session's context automatically as it nears 400,000 tokens, so a worker keeps going through
+  compaction. Start a successor only for a strong reason, such as a session that has lost its
+  working state after compaction, a stalled session (after the steps above and with the
+  maintainer's yes), or a session archived before its work finished. Ask the worker to keep a short
+  `HANDOVER.md` in its experiment folder, as a record that survives compaction, and to read the file
+  after any compaction. Sub-agents are fresh agents and do not carry over into a successor, so a
+  handover names the work each sub-agent was doing.
 - **Compare each session's CPU and GPU use with its slot.** A fit that has run for an hour on a
   fraction of its cores and almost no GPU is probably serial. Message the session to parallelise it,
   and say so in `briefs/common.md` for the next sessions.
