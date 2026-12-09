@@ -89,11 +89,15 @@ def main() -> None:
         rows.append(keys)
     both = pl.concat(rows).join(observed, on=["time_series_id", "valid_time"], how="left")
     both = both.with_columns(
-        ((pl.col("valid_time").dt.date() - pl.col("contract_origin").dt.date()).dt.total_days() == 1)
-        .alias("day_ahead")
+        (
+            (pl.col("valid_time").dt.date() - pl.col("contract_origin").dt.date()).dt.total_days()
+            == 1
+        ).alias("day_ahead")
     )
     mid = names[names.index("q50")]
-    result: dict = {"origins": both["contract_origin"].dt.date().unique().sort().cast(str).to_list()}
+    result: dict = {
+        "origins": both["contract_origin"].dt.date().unique().sort().cast(str).to_list()
+    }
     for sid in sorted(cap):
         sub = both.filter(pl.col("time_series_id") == sid)
         day = sub.filter(pl.col("day_ahead"))

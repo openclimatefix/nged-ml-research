@@ -308,7 +308,11 @@ def check_observed() -> None:
     for c in cols:
         d = (j[c].fill_null(1e9) - j[c + "_740"].fill_null(1e9)).abs().max()
         print(c, "largest difference", d)
-    print("series 28 mean power, 774 / 740:", a.filter(pl.col("time_series_id") == 28)["power"].mean(), b.filter(pl.col("time_series_id") == 28)["power"].mean())
+    print(
+        "series 28 mean power, 774 / 740:",
+        a.filter(pl.col("time_series_id") == 28)["power"].mean(),
+        b.filter(pl.col("time_series_id") == 28)["power"].mean(),
+    )
     print("last valid time 774:", a["valid_time"].max(), "740:", b["valid_time"].max())
 
 
@@ -316,7 +320,16 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "command",
-        choices=("frames", "cams", "summaries", "tables", "check-tables", "raw", "raw-test", "check-observed"),
+        choices=(
+            "frames",
+            "cams",
+            "summaries",
+            "tables",
+            "check-tables",
+            "raw",
+            "raw-test",
+            "check-observed",
+        ),
     )
     parser.add_argument("--workers", type=int, default=6)
     args = parser.parse_args()

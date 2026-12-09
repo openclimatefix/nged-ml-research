@@ -20,7 +20,11 @@ for f in sorted(old.rglob("*.parquet")):
     for c in a.columns:
         if a[c].dtype.is_float():
             x, y = a[c].to_numpy(), b[c].to_numpy()
-            d = float("inf") if (np.isnan(x) != np.isnan(y)).any() else float(np.nanmax(np.abs(x - y), initial=0.0))
+            d = (
+                float("inf")
+                if (np.isnan(x) != np.isnan(y)).any()
+                else float(np.nanmax(np.abs(x - y), initial=0.0))
+            )
         else:
             d = 0.0 if a[c].equals(b[c]) else float("inf")
         worst[f"{kind}:{c}"] = max(worst.get(f"{kind}:{c}", 0.0), d)
@@ -31,6 +35,12 @@ for f in sorted(old.rglob("*.npz")) + sorted(old.rglob("*.json")):
     g = new / f.relative_to(old)
     if f.suffix == ".npz":
         a, b = np.load(f), np.load(g)
-        print(f.name, max(float(np.abs(a[k].astype(np.float64) - b[k].astype(np.float64)).max()) for k in a.files))
+        print(
+            f.name,
+            max(
+                float(np.abs(a[k].astype(np.float64) - b[k].astype(np.float64)).max())
+                for k in a.files
+            ),
+        )
     else:
         print(f.name, "identical" if f.read_bytes() == g.read_bytes() else "DIFFERS")
