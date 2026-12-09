@@ -54,9 +54,9 @@ headline: >-
   fixtures, but its day-ahead median differs from the 2026-10 bundle's by 17.9 points of capacity at
   series 27 and 4.2 at series 28, and series 28's median bias is -7.3 MW, not within 5 MW of zero.
 lessons: >-
-  The refit ran in about 8 minutes of GPU time once the inputs existed. The two review markers of
-  experiment 740 hash its whole closure, so any dependency upgrade invalidates them, and a rerun
-  needs a marker written for the new folder.
+  The refit ran in about 8 minutes of wall-clock time (about 6.5 on the GPU) once the inputs
+  existed. The two review markers of experiment 740 hash its whole closure, so any dependency
+  upgrade invalidates them, and a rerun needs a marker written for the new folder.
 take_home_message: >-
   The grid supply point forecast for Walpole 132kV (series 27) and Bicker Fen 132kV (series 28) now
   has a bundle refitted on readings up to 7 December 2026 instead of 30 September 2026. The new
@@ -67,10 +67,10 @@ advice:
   - >-
     Do not install the 2026-12 bundle on the strength of this experiment alone: the day-ahead median
     moved by 17.9 points of capacity at series 27 against the 2026-10 bundle, and nothing here says
-    which bundle is closer to the truth out of sample (Checks).
+    which bundle is closer to the truth out of sample (Comparison with the 2026-10 bundle).
   - >-
     Score the October and November origins before adopting, because only the first week of December
-    was run (Checks).
+    was run (Comparison with the 2026-10 bundle).
 production_status: candidate
 adopted_in: none
 ---
@@ -90,9 +90,9 @@ dependency stack, a rerun of experiment 740's export reproduced its stored fixtu
 difference 0). P1 held: `reference_check.py` passes on the new bundle. P2 failed: the day-ahead
 median differs from the 2026-10 bundle's by 17.9 points of capacity (percentage points of each
 series' capacity) on average at series 27 and 4.2 at series 28, against a predicted 2. P3 failed on
-the one week we measured: series 28's median bias is -7.3 MW on the five fixture origins and -6.8 MW
-on all seven December origins, outside the predicted 5 MW and of the opposite sign to experiment
-740's +13 MW.
+the one week we measured (untested on October and November): series 28's median bias is -7.3 MW on
+the five fixture origins and -6.8 MW on all seven December origins, both in-sample, outside the
+predicted 5 MW and of the opposite sign to experiment 740's +13 MW.
 
 ## Comparison with the 2026-10 bundle
 
@@ -114,9 +114,9 @@ holds none for these dates). Error is against the cleaned readings (right-signed
 - **What the table counts.** The 890 half-hours of each series that have a cleaned reading; bias is
   the median of forecast minus reading, so a positive value means the forecast is too high.
 - **The new bundle is in-sample.** Every fixture origin lies inside the fine-tune window, so the
-  2026-12 weights trained on most of these half-hours. The new bundle's lead says nothing about next
-  week's skill. The old bundle is out of sample here, and its inputs lie beyond its last offset
-  knot, so some of the difference may come from that extrapolation; we did not test that.
+  2026-12 weights trained on most of these half-hours. The new bundle's lower error says nothing
+  about next week's skill. The old bundle is out of sample here, and its inputs lie beyond its last
+  offset knot, so some of the difference may come from that extrapolation; we did not test that.
 - **Day-ahead difference.** Over the 240 day-ahead half-hours of each series, the mean absolute
   difference of the median is 17.9 points of capacity at series 27 (mean signed -17.9, largest 81.0)
   and 4.2 at series 28 (mean signed -1.1, largest 23.8).
@@ -159,16 +159,16 @@ holds none for these dates). Error is against the cleaned readings (right-signed
 - **Interpolation of the ensemble inputs.** Experiment 740 read ensemble summaries built by
   [experiment 633](../00633-bakeoff-final-test-bg2-and-lag-enabled-bsp-gsp-network/result.md)'s
   frames, which use production's `_upsample_nwp_to_half_hourly`, a smooth interpolation, not a step
-  hold. The plan stated otherwise; the interpolation is kept as it was.
-- **Refit time.** 2026-12-08 00:00 UTC, with the training cut-off at 2026-12-07 20:30 UTC. This
-  follows [experiment 774](../00774-primary-substation-nn-v1-refit-2026-12/result.md) and its
+  hold.
+- **Refit time.** 2026-12-08 00:00 UTC, with the training cut-off at 2026-12-07 20:30 UTC. The refit
+  time follows [experiment 774](../00774-primary-substation-nn-v1-refit-2026-12/result.md) and its
   observed readings, which end at 2026-12-08 02:00 UTC. The CAMS tables ended 2026-12-03, so CAMS
   was topped up to 2026-12-08 00:00 UTC from the Atmosphere Data Store with experiment 774's fetch
   script; the new raw files sit in the shared CAMS folder. ERA5 reaches 2026-12-02 23:00 UTC.
 - **Patches.** `e00776_run.py` redirects experiment 740's root, the refit function, and the fold
   start at runtime, so no earlier experiment's code changed.
 - **Compute.** Pre-training 109 s, step 2 100 s, fine-tune 93 s, the 13-level readout 90 s, and the
-  origin test 86 s: about 8 minutes, 0.1 GPU-hours, against a stop line of 2.
+  origin test 86 s: about 8 minutes of wall-clock time and 0.1 GPU-hours, against a stop line of 2.
 - **Export.** Bundle format 2, `model_release` 1, five fixture origins, `reference_check.py`, from a
   clean commit (no dirty tracked files). `e00776_finalise.py` rewrites the refit time and cut-off
   fields, because experiment 740's exporter writes the first of the month.
