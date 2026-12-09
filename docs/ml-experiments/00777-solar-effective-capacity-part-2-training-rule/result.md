@@ -121,36 +121,37 @@ decision_rule: >-
   differs from PM30's 3.1032 by more than the frozen reproduction tolerance (4 times the standard
   deviation of the difference between two independent 30-seed served forecasts, from PM30's own
   seed draws), only the reading of K5 (R2 minus PM30) is labelled "R2 does not reproduce PM30",
-  and every paired contrast inside this experiment stands. A `supported` or `partly supported`
-  verdict is stated as resting on the farm-days part 1 already used, with a port conditional on
-  confirmation from 2026-07-01. Part 1's believability bar (a pooled share at or below 5% and no
-  farm with at least 10 farm-days above 10%) is printed for every arm and decides nothing. Arms C,
-  D, and E each get their own verdict line by the same mapping, with the arm in place of TA. Arm D
-  fits only if it passes the synthetic-farm check, and otherwise its line is `inconclusive (scale
-  check failed)`. Arm E fits whatever the check shows, and if arm E fails the check its line is
-  `inconclusive (scale check failed)` with its numbers printed as descriptive. A `supported` or
-  `partly supported` line for arm D or E is labelled "from the per-farm scale" unless the arm minus
-  its no-fit control (PD or PE, the same forecast with the cap held at `capacity_before`) in B,
-  printed at 99.82% outside the family, lies wholly below zero. Arm PB's line, first match: (b) as
-  for TA, with PB in place of TA: `refuted`; (c) the upper end of PB minus R2 in B is below zero
-  and the harm guard passes with PB: `supported`; (d) every other case: `not supported`. Arms TA
-  and PB, first match: "equivalent" when the 95% interval of TA minus PB lies inside plus or minus
-  the CRPS margin and inside plus or minus the B margin, read as "a port needs only a raised cap";
-  "different" when the 95% interval of TA minus PB in CRPS or in B excludes zero, read as "the
-  better of the two by that interval is the one to port, if its line is `supported` or `partly
-  supported`"; "undetermined" otherwise, read as "the data cannot tell retraining from a raised
-  cap; port PB, the simpler change, if PB's line is `supported`". The CRPS margin is the larger of
-  0.005 points and the reproduction tolerance, and the B margin is the larger of 1.5 points and 4
-  times the standard deviation of the difference in B between two independent 30-seed served
-  forecasts, both from PM30's seed draws and frozen before any fit; the report prints each 95%
-  half-width beside its margin. Arm F's line, first match: (a) the capacity estimator fails any of
-  its five bars, or the anchor gate fails: `inconclusive`, and arm F is not fitted; (b) the activity
-  gate fails: `inconclusive (inactive)`; (c) the lower end of F minus R2 in B is above zero, or the
-  lower end of F minus R2 in CRPS is above +0.02: `refuted`; (d) the harm guard passes with arm F
-  and the upper end of F minus R2 in B is below +2.0 points: `supported`, read as "does no harm";
-  (e) every other case: `not supported`. The verdict on the hypothesis stays arm TA's. No arm
-  parameter, threshold, slice, or example day changes after the first score; a change after it is
-  post hoc.
+  and every paired contrast inside this experiment stands. A separate, tighter stop threshold (3
+  such standard deviations) halts the run before arms F, E, D, and C fit. A `supported` or `partly
+  supported` verdict is stated as resting on the farm-days part 1 already used, with a port
+  conditional on confirmation from 2026-07-01. Part 1's believability bar (a pooled share at or
+  below 5% and no farm with at least 10 farm-days above 10%) is printed for every arm and decides
+  nothing. Arms C, D, and E each get their own verdict line by the same mapping, with the arm in
+  place of TA. Arm D fits only if it passes the synthetic-farm check, and otherwise its line is
+  `inconclusive (scale check failed)`. Arm E fits whatever the check shows, and if arm E fails the
+  check its line is `inconclusive (scale check failed)` with its numbers printed as descriptive. A
+  `supported` or `partly supported` line for arm D or E is labelled "from the per-farm scale" unless
+  the arm minus its no-fit control (PD or PE, the same forecast with the cap held at
+  `capacity_before`) in B, printed at 99.82% outside the family, lies wholly below zero. Arm PB's
+  line, first match: (b) as for TA, with PB in place of TA: `refuted`; (c) the upper end of PB minus
+  R2 in B is below zero and the harm guard passes with PB: `supported`; (d) every other case: `not
+  supported`. Arms TA and PB, first match: "equivalent" when the 95% interval of TA minus PB lies
+  inside plus or minus the CRPS margin and inside plus or minus the B margin, read as "a port needs
+  only a raised cap"; "different" when the 95% interval of TA minus PB in CRPS or in B excludes
+  zero, read as "the better of the two by that interval is the one to port, if its line is
+  `supported` or `partly supported`"; "undetermined" otherwise, read as "the data cannot tell
+  retraining from a raised cap; port PB, the simpler change, if PB's line is `supported`". The CRPS
+  margin is the larger of 0.005 points and the reproduction tolerance, and the B margin is the
+  larger of 1.5 points and 4 times the standard deviation of the difference in B between two
+  independent 30-seed served forecasts, both from PM30's seed draws and frozen before any fit; the
+  report prints each 95% half-width beside its margin. Arm F's line, first match: (a) the capacity
+  estimator fails any of its five bars, or the anchor gate fails: `inconclusive`, and arm F is not
+  fitted; (b) the activity gate fails: `inconclusive (inactive)`; (c) the lower end of F minus R2 in
+  B is above zero, or the lower end of F minus R2 in CRPS is above +0.02: `refuted`; (d) the harm
+  guard passes with arm F and the upper end of F minus R2 in B is below +2.0 points: `supported`,
+  read as "does no harm"; (e) every other case: `not supported`. The verdict on the hypothesis stays
+  arm TA's. No arm parameter, threshold, slice, or example day changes after the first score; a
+  change after it is post hoc.
 benchmark: >-
   R2, the control refit (experiment 745's PM30 recipe, seeds 100 to 129, run through this
   experiment's fit script at a margin of 1.0), as the paired reference of K1 and of every capacity
@@ -241,11 +242,14 @@ re-review, as "Second plan review triage" records.
 - **The intervals follow experiment 745's joint bootstrap exactly:** 2,000 seed draws, 40,000
   block resamples, the sqrt(n / (n - 1)) inflation of the seed deviation, and the centred
   interval.
-- **R2's reproduction tolerance comes from PM30's own seed spread, and is frozen before any fit.**
-  A deviation of R2 from PM30 up to 3 seed standard deviations labels the reading of R2 against
-  PM30 only. A deviation of more than about 3 seed standard deviations stops the run, and the
-  worker messages the manager, because a reproduction that far off means the recipe is not
-  experiment 745's.
+- **R2's reproduction tolerance and stop threshold come from PM30's own seed spread, and are
+  frozen before any fit.** Both are multiples of the standard deviation of the difference between
+  two independent 30-seed served forecasts in daylight CRPS. A deviation of R2 from PM30 above 3 of
+  those standard deviations (the stop threshold, 0.0218 points) stops the run after R2 and TA have
+  fitted, and the worker messages the manager, because a reproduction that far off means the
+  recipe is not experiment 745's. The looser reproduction tolerance, 4 of those standard deviations
+  (0.0290 points), only labels the reading of K5, so a deviation between 0.0218 and 0.0290 stops
+  the run although K5's label would pass.
 - **Arm F uses one CAMS clear-day test throughout,** reads one fit for both its level and its
   anchor, counts the same three farms for its recall bar and its activity gate, and tunes and tests
   its estimator with a saturation threshold frozen before the test part.
@@ -845,7 +849,8 @@ check added.** The guard of an arm passes when all five conditions hold:
   with a port conditional on confirmation from 2026-07-01.
 - **R2 against PM30 decides no verdict.** If R2 misses the frozen reproduction tolerance, only the
   reading of K5 is labelled "R2 does not reproduce PM30", and every paired contrast inside this
-  experiment stands, because every arm runs through the same script, device, and dependencies.
+  experiment stands, because every arm runs through the same script, device, and dependencies. A
+  deviation above the tighter stop threshold stops the run instead, before any other arm fits.
 - **Arm PB's line:** `supported` when PB is more believable than R2 and passes the harm guard.
 - **Arms TA and PB, first match:** "equivalent" when the 95% interval of TA minus PB lies inside
   the CRPS margin and inside the B margin, read as "a port needs only a raised cap"; "different"
@@ -868,9 +873,10 @@ labelled post hoc.** Every contrast prints the change in the normalised MAE of t
 ### Controls, known answers, and the smoke test
 
 **Seven controls run before any arm is read.** The run stops at `inconclusive` if any of the first
-three fails. A failure of the fourth, the reproduction of PM30, labels the reading of K5 and stops
-nothing. A failure of one of the last three stops only the arm concerned, gives that arm the verdict
-line `inconclusive`, and leaves arm TA's run going.
+three fails. A failure of the fourth, the reproduction of PM30, labels the reading of K5; a
+deviation above the tighter stop threshold stops the run before arms F, E, D, and C fit. A failure
+of one of the last three stops only the arm concerned, gives that arm the verdict line
+`inconclusive`, and leaves arm TA's run going.
 
 - **Margins.** Part 1's m_r is 1.025 at all three refits, asserted from part 1's stored
   `parameters.parquet`; this experiment computes no margin.
@@ -892,10 +898,12 @@ line `inconclusive`, and leaves arm TA's run going.
   different path from PM30's seed s. The same draws give the standard deviation of B, and the
   scorer writes both, and the two equivalence margins of TA against PB (the larger of 0.005 points
   and the reproduction tolerance in CRPS; the larger of 1.5 points and 4 times sqrt(2) times B's
-  standard deviation in B), to `review_markers/frozen_tolerances.json`, whose hash the fit marker
-  records. After the fits, R2's per-seed tables are compared with PM30's at every row and level,
-  the maximum and the mean absolute difference are printed, and the control passes when R2's served
-  daylight CRPS lies within the tolerance of PM30's 3.1032. K5 measures the difference.
+  standard deviation in B), and the stop threshold (3 times sqrt(2) times the CRPS standard
+  deviation), to `review_markers/frozen_tolerances.json`, whose hash the fit marker records. After
+  R2 and TA fit, and before any other arm, R2's per-seed tables are compared with PM30's at every
+  row and level, the maximum and the mean absolute difference are printed, and the control passes
+  when R2's served daylight CRPS lies within the tolerance of PM30's 3.1032. A deviation above the
+  stop threshold stops the run. K5 measures the difference.
 - **Known answers for the quadrature arms.** Before any real fit: at a spread of 1e-6 and a
   location of 0, the quadrature loss of arms C, D, and F equals the control's loss to 1e-5 per row.
   The quadrature likelihood matches an adaptive numerical integral to a relative tolerance of 1e-3
@@ -1198,9 +1206,9 @@ and 775 in the shared data folder:
 full, because experiment 745 recorded no reviewed commit.** The reuse verdict file says so plainly,
 names the SHA-256 of each file read, and cites the full read. The reproduction control of R2
 against PM30's stored tables is the equivalence evidence for the dependency upgrade: a deviation
-of up to 3 seed standard deviations is labelled on K5 and reported to the manager, and a larger
-deviation stops the run. The worker also tells the manager that experiment 745's page still says
-"review pending".
+up to the stop threshold (3 standard deviations of a 30-against-30 difference, 0.0218 points) is
+reported to the manager, and a larger deviation stops the run. The worker also tells the manager
+that experiment 745's page still says "review pending".
 
 **The read-only Opus reuse reviewer runs `git diff <base>..HEAD` over each set of reused files,
 `pyproject.toml`, and `uv.lock`, and writes `review_markers/reuse_verdict.txt` in this experiment's
@@ -1249,6 +1257,10 @@ review of code.**
 ### Implementer's notes
 
 **These notes tell the coding agent where this plan departs from the code it reuses.**
+
+- **The scorer, export, charts, and CAMS-extension code live in `analysis/`,** a subfolder that the
+  fit phases' review markers do not hash, so writing them never stops a running fit phase. Those
+  phases get their own review marker and Opus review.
 
 - **Arms R2 and TA call experiment 742's unedited training loop**
   (`e00742_solar_fit.fit_network_with_history`, through experiment 745's `fit_and_predict` path),
@@ -1464,14 +1476,18 @@ The fixes supersede the first triage's entries for M1, M2, M6, M8, and the block
       controls, the out-of-sample coverage, and the five bars, with experiment 618's injection and
       shuffle logic copied in.
     - `e00777_predict_pb.py`: runs R2's neural networks in prediction only with the cap at 1.025.
-    - `e00777_reproduce.py`: compares R2's per-seed tables with PM30's stored tables.
-    - `e00777_export.py`: builds the served forecasts of every arm with experiment 745's export
-      code.
-    - `e00777_score.py`: the frozen tolerances, the controls, the joint bootstrap, the 28 deciding
-      intervals, the outside
-      contrasts, the real-loss farm-months, the tail tables, the slices, every verdict line, and the
-      printed report.
-    - `e00777_charts.py`: Figures 1 to 8 under part 1's anonymous labels.
+    - `e00777_tolerances.py`: the frozen tolerances, margins, and stop threshold from PM30's seed
+      draws.
+    - `e00777_reproduce.py`: compares R2's per-seed tables with PM30's stored tables, labels K5,
+      and stops the run above the stop threshold.
+    - In the subfolder `analysis/`, written after the fits and behind their own review marker and
+      Opus review: `e00777_export.py` (the served forecasts of every arm with experiment 745's
+      export code), `e00777_score.py` (the controls, the joint bootstrap, the 28 deciding
+      intervals, the outside contrasts, the real-loss farm-months, the tail tables, the slices,
+      every verdict line, and the printed report), `e00777_charts.py` (Figures 1 to 8 under part
+      1's anonymous labels), and the CAMS-extension code. The review markers of the fit phases
+      hash every `e00777_*.py` file directly in the experiment folder, so code in `analysis/`
+      leaves running phases' markers valid.
     - `e00777_phases.sh`: runs the phases behind their review markers, with the memory caps, the
       free-memory check, and the per-phase time log.
 - **Data (private)**, under `data/ml-experiments/00777-solar-effective-capacity-part-2-training-rule/`:

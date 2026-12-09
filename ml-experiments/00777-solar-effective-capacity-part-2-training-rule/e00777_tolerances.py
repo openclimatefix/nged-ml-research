@@ -19,13 +19,16 @@ The standard deviation of each over the draws, times sqrt(30 / 29), is the seed 
 
 - the reproduction tolerance of R2 against PM30's daylight CRPS: 4 sqrt(2) times the CRPS spread;
 - the TA-against-PB margin in CRPS: the larger of 0.005 points and the reproduction tolerance;
-- the TA-against-PB margin in B: the larger of 1.5 points and 4 sqrt(2) times B's spread.
+- the TA-against-PB margin in B: the larger of 1.5 points and 4 sqrt(2) times B's spread;
+- the stop threshold of the reproduction: 3 sqrt(2) times the CRPS spread, about 3 standard
+  deviations of a 30-against-30 difference. R2 missing PM30 by more stops the run
+  (`e00777_reproduce.py`), even though the looser reproduction tolerance would pass K5.
 
 Before the draws, the all-seeds forecast must give part 1's PM30 daylight CRPS of 3.1032 (to 5e-4)
 and its B of 6.7% (to 0.05 points), which checks the rebuild. The script writes
 `review_markers/frozen_tolerances.json` atomically, claimed and stamped with this folder's code
 and the hashes of every table it reads, behind the `tolerances` review marker. `--print-only`
-computes and prints the numbers without the marker and writes nothing.
+computes and prints the numbers without the marker and writes nothing, not even a failure record.
 
     export DATA_PATH_INTERNAL=<path to the internal data folder>
     PYTHONPATH=<618, 666, 742, 745, 775, and 777 folders> \
@@ -37,6 +40,7 @@ import argparse
 import json
 import math
 import os
+import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -65,6 +69,8 @@ SEEDS: Final[tuple[int, ...]] = tuple(range(100, 130))
 DRAWS: Final[int] = 2_000
 RANDOM_SEED: Final[int] = 777
 FACTOR: Final[float] = 4.0 * math.sqrt(2.0)
+STOP_FACTOR: Final[float] = 3.0 * math.sqrt(2.0)
+"""R2's run stops when R2 misses PM30 by more than 3 sqrt(2) CRPS spreads (about 3 seed sds)."""
 CRPS_FLOOR: Final[float] = 0.005
 B_FLOOR: Final[float] = 1.5
 PM30_CRPS: Final[float] = 3.1032
@@ -100,13 +106,9 @@ class Cube:
     """Each scored farm-day's observed peak in MW."""
 
 
-def fit_files() -> list[Path]:
-    """Return PM30's 90 stored tables: refits 1 to 3, seeds 100 to 129."""
-    return [
-        paths.PM30_FIT_DIR / f"refit={r:%Y-%m-%d}_seed={s}.parquet"
-        for r in paths.REFITS
-        for s in SEEDS
-    ]
+def fit_files(folder: Path = paths.PM30_FIT_DIR) -> list[Path]:
+    """Return an arm's 90 fit-layout tables (PM30's by default): refits 1 to 3, seeds 100 to 129."""
+    return [folder / f"refit={r:%Y-%m-%d}_seed={s}.parquet" for r in paths.REFITS for s in SEEDS]
 
 
 def read_fit(path: Path) -> pl.DataFrame:
@@ -239,6 +241,7 @@ def tolerances(*, cube: Cube) -> dict[str, object]:
         "reproduction_tolerance_crps": reproduction,
         "ta_pb_margin_crps": max(CRPS_FLOOR, reproduction),
         "ta_pb_margin_b_points": max(B_FLOOR, FACTOR * sd_b),
+        "reproduction_stop_crps": STOP_FACTOR * sd_crps,
         "draw_seconds": time.time() - started,
     }
 
@@ -258,6 +261,8 @@ def main() -> None:
             scripts=[
                 paths.CODE_DIR / "e00777_tolerances.py",
                 paths.CODE_DIR / "e00777_common.py",
+                Path(common.__file__),
+                Path(e745_paths.__file__),
                 Path(e745_export.__file__),
                 Path(e742_export.__file__),
             ],
@@ -281,4 +286,7 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    paths.guarded_main(main)
+    if "--print-only" in sys.argv:
+        main()
+    else:
+        paths.guarded_main(main)

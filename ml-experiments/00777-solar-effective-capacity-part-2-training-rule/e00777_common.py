@@ -127,6 +127,8 @@ GPU_BUSY_EXIT_CODE: Final[int] = 4
 """The exit code of `e00777_phases.sh` when the GPU stays busy; a failure never returns it."""
 MARKER_EXIT_CODE: Final[int] = 5
 GPU_QUERY_EXIT_CODE: Final[int] = 6
+REPRODUCTION_STOP_EXIT_CODE: Final[int] = 7
+"""R2 misses PM30's daylight CRPS by more than the frozen stop threshold; the run stops."""
 BUDGET_EXIT_CODE: Final[int] = 8
 LOAD_EXIT_CODE: Final[int] = 9
 if (

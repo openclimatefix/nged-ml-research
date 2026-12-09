@@ -6,13 +6,14 @@
 #       [--smoke] [phase ...]
 #
 # The phases, in order: tolerances (not in the smoke run), saturation, known_answer,
-# identifiability, fit_R2_TA, estimates, fit_F_E, fit_D_C, predict_pb, deliverable. (reproduce,
-# export, score, and charts have no code yet; the script logs that it skips them.) Before a phase starts the script checks for
-# <data folder>/review_markers/<phase>.ok, and each Python step checks again that every file hash
-# the marker lists equals the file now (exit 5 otherwise, passed through). A failed phase exits 3, a
-# budget stop with 8, a failed `nvidia-smi` query with 6, and a load wait that ran out with 9;
-# none equals 4, the exit code with which a GPU phase refuses to start while another process holds
-# the GPU. Each phase appends one line (phase, device, start and end in UTC, seconds, status) to
+# identifiability, fit_R2_TA, reproduce (not in the smoke run), estimates, fit_F_E, fit_D_C,
+# predict_pb, deliverable. (export, score, and charts have no code here yet: they go in
+# analysis/ behind their own marker; the script logs that it skips them.) Before a phase starts the
+# script checks for <data folder>/review_markers/<phase>.ok, and each Python step checks again that
+# every file hash the marker lists equals the file now (exit 5 otherwise, passed through). A failed
+# phase exits 3, R2 missing PM30 by more than the frozen stop threshold 7, a budget stop with 8,
+# a failed `nvidia-smi` query with 6, and a load wait that ran out with 9; none equals 4, the
+# exit code with which a GPU phase refuses to start while another process holds the GPU. Each phase appends one line (phase, device, start and end in UTC, seconds, status) to
 # <data folder>/time_log.csv; each GPU fit also appends a line (with its training and prediction
 # seconds) to gpu_ledger.csv, which the fits read for the stop line of 15.0 GPU-process-hours. A GPU phase runs two fit processes at once,
 # each in its own systemd scope capped at 16 GB with no swap, and starts the pair only when
@@ -186,6 +187,12 @@ finish() {
         log "e00777_phases.sh: $PHASE: a file differs from its review marker's hash; stopping"
         exit 5
     fi
+    if [[ "$1" == 7 ]]; then
+        echo "$PHASE,$PHASE_DEVICE,$PHASE_START,$(date -u +%Y-%m-%dT%H:%M:%SZ),,reproduction-stop" \
+            >>"$TIME_LOG"
+        log "e00777_phases.sh: R2 misses PM30 beyond the stop threshold; stopping; tell the manager"
+        exit 7
+    fi
     if [[ "$1" == 8 ]]; then
         echo "$PHASE,$PHASE_DEVICE,$PHASE_START,$(date -u +%Y-%m-%dT%H:%M:%SZ),,budget-stop" \
             >>"$TIME_LOG"
@@ -297,6 +304,12 @@ if selected fit_R2_TA; then
     end_phase
 fi
 
+if ((!SMOKE)) && selected reproduce; then
+    begin_phase reproduce CPU
+    step e00777_reproduce.py
+    end_phase
+fi
+
 if selected estimates; then
     begin_phase estimates CPU
     step e00777_capacity.py --stage estimates "${SMOKE_FLAG[@]}"
@@ -323,7 +336,6 @@ if selected fit_D_C; then
     end_phase
 fi
 
-if selected reproduce; then skipped reproduce; fi
 
 if selected predict_pb; then
     begin_phase predict_pb CPU
