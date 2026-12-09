@@ -1,10 +1,10 @@
-"""Experiment 776: set the refit time, training cut-off, and release number in the finished bundle (CPU).
+"""Experiment 776: set the refit time, cut-off, and release number in the finished bundle (CPU).
 
 `e00740_bundle.py` writes `refit_time_utc` as 00:00 UTC on the first of the refit month and
 `training_cutoff_utc` as 3.5 hours earlier, because experiment 740 refitted on the first of the
 month. Experiment 776 refits at `--refit-time` (a later day of the month), so this step rewrites the
 two fields and the cut-off rule, sets `model_release` to 1 (as `e00776_run.py` already did, checked
-here), rewrites the sentence of the bundle's README that explains the field, and refreshes the SHA-256
+here), rewrites the README sentence that explains the field, and refreshes the SHA-256
 of every file whose bytes changed. The knot positions are unaffected: knot k is the first of month k
 (experiment 774 found the same).
 

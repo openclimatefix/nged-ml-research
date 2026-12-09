@@ -1,7 +1,7 @@
-"""Experiment 776 gate P0: compare the rerun bundle's golden fixtures with experiment 740's stored ones.
+"""Experiment 776 gate P0: compare the rerun bundle's golden fixtures with experiment 740's.
 
 Usage: python gate_compare.py OLD_BUNDLE NEW_BUNDLE
-Prints, per fixture file and column, the largest absolute difference (and whether the frames are equal).
+Prints, per fixture file and column, the largest absolute difference and whether frames are equal.
 """
 
 import sys
@@ -15,7 +15,8 @@ worst: dict[str, float] = {}
 for f in sorted(old.rglob("*.parquet")):
     g = new / f.relative_to(old)
     a, b = pl.read_parquet(f), pl.read_parquet(g)
-    assert a.columns == b.columns and a.height == b.height, (f, a.shape, b.shape)
+    assert a.columns == b.columns, (f, a.columns, b.columns)
+    assert a.height == b.height, (f, a.shape, b.shape)
     kind = "inputs" if "input_matrix" in f.name else f.stem
     for c in a.columns:
         if a[c].dtype.is_float():

@@ -1,4 +1,4 @@
-# ruff: noqa: D103, E501, PLR0915
+# ruff: noqa: D103, E501
 """Experiment 776: extend the inputs of the 2 grid supply points to 2026-12-07 (CPU, weather and power).
 
 Copies the build steps of experiment 633 (`e00633_frames.py`, `e00633_nodes.py`, `e00633_tables.py`)
@@ -28,6 +28,7 @@ Commands (run with the `PYTHONPATH` that `ml-experiments/00524*/env.sh` sets):
 """
 
 import argparse
+import itertools
 import os
 import sys
 import time
@@ -66,7 +67,7 @@ def cams() -> None:
     old = pl.read_parquet(E774_WORK / "cams_demand_points_extended.parquet")
     new = pl.read_parquet(ROOT / "work" / "cams_demand_points_2026-12-03_2026-12-07.parquet")
     assert new.columns == old.columns, (new.columns, old.columns)
-    assert new["time"].min() > old["time"].max(), (new["time"].min(), old["time"].max())
+    assert new["time"].min() > old["time"].max(), (new["time"].min(), old["time"].max())  # ty: ignore[unsupported-operator]
     both = pl.concat([old, new]).sort("site", "time")
     assert both.select(pl.struct("site", "time").is_duplicated().any()).item() is False
     per_site = both.group_by("site").agg(pl.col("time").max().alias("last"), pl.len().alias("n"))
@@ -82,7 +83,7 @@ def new_runs() -> list[datetime]:
 
 def redirect() -> None:
     """Point experiment 87's loaders at this experiment's observed power, ERA5 table, and grid."""
-    import e00087_common as common  # ty: ignore[unresolved-import]
+    import e00087_common as common  # ty: ignore[import-not-found]
 
     common.GRID_END = GRID_END
     common.ERA5_PATH = ERA5
@@ -93,8 +94,8 @@ def redirect() -> None:
 
 
 def build_frame(*, run: datetime) -> str:
-    import e00048_build_frames as bf  # ty: ignore[unresolved-import]
-    import e00087_common as common  # ty: ignore[unresolved-import]
+    import e00048_build_frames as bf  # ty: ignore[import-not-found]
+    import e00087_common as common  # ty: ignore[import-not-found]
 
     target = FRAMES / f"init={run:%Y-%m-%d}.parquet"
     if target.exists():
@@ -131,8 +132,8 @@ def frames(*, workers: int) -> None:
 
 
 def summaries() -> None:
-    import e00087_common as common  # ty: ignore[unresolved-import]
-    import e00633_nodes as n633  # ty: ignore[unresolved-import]
+    import e00087_common as common  # ty: ignore[import-not-found]
+    import e00633_nodes as n633  # ty: ignore[import-not-found]
 
     out = INPUTS / "ens_summary_nodes"
     out.mkdir(parents=True, exist_ok=True)
@@ -147,8 +148,8 @@ def summaries() -> None:
         frame = pl.read_parquet(FRAMES / f"init={run:%Y-%m-%d}.parquet")
         common.atomic_write(frame=n633.summarise_run(frame=frame), target=target)
     files = sorted(out.glob("init=*.parquet"))
-    days = [datetime.strptime(f.stem.removeprefix("init="), "%Y-%m-%d").date() for f in files]
-    gaps = [(a, b) for a, b in zip(days, days[1:], strict=False) if (b - a).days != 1]
+    days = [datetime.strptime(f.stem.removeprefix("init="), "%Y-%m-%d").date() for f in files]  # noqa: DTZ007
+    gaps = [(a, b) for a, b in itertools.pairwise(days) if (b - a).days != 1]
     print("node summaries:", len(files), "files, from", days[0], "to", days[-1], "gaps", gaps)
     assert days[-1] == LAST_RUN.date(), days[-1]
     assert not gaps, gaps
@@ -158,9 +159,9 @@ def summaries() -> None:
 
 
 def _setup_tables() -> None:
-    import e00418_prep as prep418  # ty: ignore[unresolved-import]
-    import e00437_features as f437  # ty: ignore[unresolved-import]
-    import e00622_b1 as b1  # ty: ignore[unresolved-import]
+    import e00418_prep as prep418  # ty: ignore[import-not-found]
+    import e00437_features as f437  # ty: ignore[import-not-found]
+    import e00622_b1 as b1  # ty: ignore[import-not-found]
 
     redirect()
     b1.install_for_build()
@@ -172,7 +173,7 @@ def _setup_tables() -> None:
 
 
 def tables() -> None:
-    import e00437_features as f437  # ty: ignore[unresolved-import]
+    import e00437_features as f437  # ty: ignore[import-not-found]
 
     _setup_tables()
     out = INPUTS / "trailing437_nodes"
@@ -194,7 +195,7 @@ def tables() -> None:
 
 
 def check_tables() -> None:
-    import e00437_features as f437  # ty: ignore[unresolved-import]
+    import e00437_features as f437  # ty: ignore[import-not-found]
 
     _setup_tables()
     cols = [*f437.INPUT_COLUMNS, *f437.DIAGNOSTIC_COLUMNS]
@@ -215,7 +216,7 @@ def check_tables() -> None:
             row["site"], "stored", old.height, "rebuilt", new.height, "new", new.height - old.height,
             "columns that differ:", bad, "last origin", new["origin_us"].max(), flush=True,
         )  # fmt: skip
-        worst_all = max(worst_all, max(worst.values()))
+        worst_all = max(worst_all, *worst.values())
     print("MAX DIFF on stored keys:", worst_all)
 
 
@@ -224,9 +225,9 @@ def check_tables() -> None:
 
 def _site_rows(*, site: str, first_origin: datetime, finite_power: bool) -> dict[str, np.ndarray]:
     """Return one node's rows for the runs with origin from `first_origin` (a copy of experiment 633's `build_site`)."""
-    import e00087_common as common  # ty: ignore[unresolved-import]
-    import e00087_fit_demand as fd  # ty: ignore[unresolved-import]
-    import e00397_prep as prep  # ty: ignore[unresolved-import]
+    import e00087_common as common  # ty: ignore[import-not-found]
+    import e00087_fit_demand as fd  # ty: ignore[import-not-found]
+    import e00397_prep as prep  # ty: ignore[import-not-found]
 
     redirect()
     series, arrays = fd._series_and_arrays()

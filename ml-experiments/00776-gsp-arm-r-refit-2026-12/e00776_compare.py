@@ -23,7 +23,7 @@ import polars as pl
 
 HERE: Final = Path(__file__).resolve().parent
 sys.path.insert(0, str(next(HERE.parent.glob("00740-*"))))
-import reference_check as rc  # noqa: E402
+import reference_check as rc  # noqa: E402  # ty: ignore[import-not-found]
 
 DATA: Final = Path(os.environ["DATA_PATH_INTERNAL"]) / "ml-experiments"
 NEW: Final = DATA / "00776-gsp-arm-r-refit-2026-12"
@@ -49,7 +49,7 @@ def main() -> None:
         p["time_series_id"] for p in new["primaries"]["primaries"]
     ]
     assert old["columns"] == new["columns"]
-    # Old weights see the new bundle's expected-weather rows, standardised with the old standardisers.
+    # Old weights see the new bundle's expected-weather rows, standardised with the old scalings.
     table, _ = rc.expected_table(bundle={**old, "expected": new["expected"]})
     names = rc.level_names(config=new["config"])
     levels = np.asarray(new["config"]["quantile_levels"])

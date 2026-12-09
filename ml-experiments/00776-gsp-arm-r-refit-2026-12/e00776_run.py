@@ -1,4 +1,4 @@
-# ruff: noqa: ANN001, ANN201, ANN202, D103, E501
+# ruff: noqa: ANN001, ANN202, D103, E501
 """Experiment 776: run experiment 740's arm R fit and export code, refitted at a later time (GPU or CPU).
 
 Experiment 740's scripts are imported unchanged (they are hashed by gates, so no file of theirs is
@@ -37,12 +37,13 @@ E774_WORK = next(ML_EXPERIMENTS_DATA_DIR.glob("00774-*")) / "work"
 GRID_END = datetime(2026, 12, 31, 23, 30, tzinfo=UTC)
 MONTH = "2026-12"
 REFIT_TIME = datetime.fromisoformat(os.environ["E00776_REFIT_TIME"])
-assert REFIT_TIME.tzinfo is not None and REFIT_TIME.strftime("%Y-%m") == MONTH, REFIT_TIME
+assert REFIT_TIME.tzinfo is not None, REFIT_TIME
+assert REFIT_TIME.strftime("%Y-%m") == MONTH, REFIT_TIME
 
 ARM_ROOT = Path(os.environ.get("E00776_ROOT") or ROOT)
 """Where arm R's own files go: this experiment's data folder, or a scratch folder in a smoke run."""
 os.environ["E00740_ROOT"] = str(ARM_ROOT)
-import e00740_common as mine  # noqa: E402  # ty: ignore[unresolved-import]
+import e00740_common as mine  # noqa: E402  # ty: ignore[import-not-found]
 
 mine.MONTHS = (MONTH,)
 mine.SMOKE_MONTH = MONTH
@@ -62,10 +63,10 @@ _original_install_arm = mine.install_arm
 
 
 def _patch_closure() -> None:
-    import e00397_prep as prep  # ty: ignore[unresolved-import]
-    import e00633_common as k633  # ty: ignore[unresolved-import]
-    import e00669_common as k  # ty: ignore[unresolved-import]
-    import e00669_fold as fold  # ty: ignore[unresolved-import]
+    import e00397_prep as prep  # ty: ignore[import-not-found]
+    import e00633_common as k633  # ty: ignore[import-not-found]
+    import e00669_common as k  # ty: ignore[import-not-found]
+    import e00669_fold as fold  # ty: ignore[import-not-found]
 
     k633.ROOT = ROOT
     k633.FRAMES = ROOT / "frames"
@@ -137,12 +138,12 @@ def main() -> None:
         return
     sys.argv = [f"e00740_{which}.py", *rest]
     if which == "fit":
-        import e00740_fit as fit  # ty: ignore[unresolved-import]
+        import e00740_fit as fit  # ty: ignore[import-not-found]
 
         fit.stored_difference = lambda **_: 0.0  # ty: ignore[invalid-assignment]
         fit.main()
     elif which == "bundle":
-        import e00740_bundle as bundle  # ty: ignore[unresolved-import]
+        import e00740_bundle as bundle  # ty: ignore[import-not-found]
 
         bundle.MODEL_RELEASE = 1
         bundle.main()
