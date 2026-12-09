@@ -456,11 +456,13 @@ the story without the prose around it.
 - **Every figure stands alone, so that someone could screenshot it and share it on Slack.** The
   title, subtitle, axis titles, and legend give everything needed to read the figure: what is
   plotted and in which unit, which direction is better, what each colour or line means, the scope,
-  and what an interval or a reference line shows. Where a figure explains its colours in text
-  above the plot instead of in a legend, colour each phrase the same colour as the line or mark it
-  names: write "our solar power forecast" in the forecast's colour and "CAMS irradiance" in the
-  colour of the CAMS line, so the eye finds the matching text at once. Use a legend where the
-  series are too many for text, and never leave a colour unexplained.
+  and what an interval or a reference line shows. Every mark that carries information has a legend
+  entry whose glyph matches the mark (see the `dataviz` skill's "Legends" section). Where a figure
+  draws only solid lines of different colours, it may explain the colours in text above the plot
+  instead of in a legend, and it colours each phrase the same colour as the line it names: write
+  "our solar power forecast" in the forecast's colour and "CAMS irradiance" in the colour of the
+  CAMS line, so the eye finds the matching text at once. A dashed line, a dotted line, a point, a
+  band, or an interval always gets a legend entry, and no colour is left unexplained.
 - **Review the text of every figure before the figure is first rendered.** The text inside a
   figure is prose that readers see first and may see alone: the title, the subtitle lines, the
   axis titles, the legend entries, the coloured key phrases, the annotations, and the captions.
@@ -547,10 +549,11 @@ the story without the prose around it.
   "Hour ending (UTC)". Render every figure to PNG and look at it before committing.
 - **Take every number a chart shares with the page from the report**, so the chart cannot disagree
   with the page.
-- **Show a product-type legend only where a chart holds more than one product type.** Where a chart
-  holds one type, colour the condition instead, such as the half of the year, and give the condition
-  its own point shape too, per `dataviz`'s colour-first rule. `interval_panel` colours the
-  conditions and keeps their shapes on any panel of one product type.
+- **Show a product-type legend only where a chart holds more than one product type.** Every other
+  mark still has its own legend entry. Where a chart holds one type, colour the condition instead,
+  such as the half of the year, and give the condition its own point shape too, per `dataviz`'s
+  colour-first rule. `interval_panel` colours the conditions and keeps their shapes on any panel of
+  one product type.
 
 ## Writing the page
 
