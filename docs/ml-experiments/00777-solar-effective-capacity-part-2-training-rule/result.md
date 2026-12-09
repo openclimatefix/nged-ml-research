@@ -225,8 +225,9 @@ same year of backtest (forecasts replayed for past dates).
 - **The CPU stop line is the usual 16 CPU-core-hours.**
 - **Review tier: full.** The fit code is new, so every phase has a review marker, and the
   experiment has exactly one Opus code review (plus one Opus reuse verdict file).
-- **Experiment 745's missing review marker** is replaced by a full read of experiment 745's reused
-  files by the Opus code reviewer, on the three conditions in "Review markers".
+- **Experiment 745's fit code counts as unreviewed for the gate,** because its data folder holds no
+  marker that names a reviewed commit. The Opus code review covers every experiment 745 file that
+  this experiment imports or copies, and the verdict file names the hash of each file it read.
 - **The 15-minute CAMS file is extended past 2026-06-30 for the NGED "capacity now" deliverable
   only,** after scoring, with every estimator parameter frozen; no scored row reads the extension.
 
@@ -241,7 +242,10 @@ re-review, as "Second plan review triage" records.
   block resamples, the sqrt(n / (n - 1)) inflation of the seed deviation, and the centred
   interval.
 - **R2's reproduction tolerance comes from PM30's own seed spread, and is frozen before any fit.**
-  A failure labels the reading of R2 against PM30 only, and stops nothing.
+  A deviation of R2 from PM30 up to 3 seed standard deviations labels the reading of R2 against
+  PM30 only. A deviation of more than about 3 seed standard deviations stops the run, and the
+  worker messages the manager, because a reproduction that far off means the recipe is not
+  experiment 745's.
 - **Arm F uses one CAMS clear-day test throughout,** reads one fit for both its level and its
   anchor, counts the same three farms for its recall bar and its activity gate, and tunes and tests
   its estimator with a saturation threshold frozen before the test part.
@@ -1181,13 +1185,13 @@ and 775 in the shared data folder:
   dependency, among them `torch` from 2.14.1 to 2.15.0, the CUDA libraries from 13.0 to 13.2,
   `numpy` from 2.5.4 to 2.5.5, and `polars` from 2.1.0 to 2.2.0. Every fit reaches those lines.
 
-**The Opus code reviewer reads experiment 745's five reused files in full at `c6029ab36`, in place
-of the missing marker, on three conditions.** The manager accepted the replacement on 2026-12-09.
-First, the reuse verdict file says plainly that experiment 745 recorded no reviewed commit and
-cites the full read. Second, the reproduction control of R2 against PM30's stored tables is the
-equivalence evidence for the dependency upgrade; a failure is labelled on K5 and reported to the
-manager, and stops nothing, by the session's decision of 2026-12-09, flagged for the maintainer.
-Third, the worker tells the manager that experiment 745's page still says "review pending".
+**The Opus code review reads every experiment 745 file that this experiment imports or copies, in
+full, because experiment 745 recorded no reviewed commit.** The reuse verdict file says so plainly,
+names the SHA-256 of each file read, and cites the full read. The reproduction control of R2
+against PM30's stored tables is the equivalence evidence for the dependency upgrade: a deviation
+of up to 3 seed standard deviations is labelled on K5 and reported to the manager, and a larger
+deviation stops the run. The worker also tells the manager that experiment 745's page still says
+"review pending".
 
 **The read-only Opus reuse reviewer runs `git diff <base>..HEAD` over each set of reused files,
 `pyproject.toml`, and `uv.lock`, and writes `review_markers/reuse_verdict.txt` in this experiment's
