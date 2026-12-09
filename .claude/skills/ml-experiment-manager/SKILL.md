@@ -174,12 +174,12 @@ merge rules, and the local CI checks. Tell every planner to read
   from the manager, because `reserve_experiment` cannot see the state log.
 - **A script that runs phases must refuse to start a phase before that phase's review marker
   exists, except in the light tier of the `ml-experiment` skill.** Ask the session to write the
-  marker check into the script. Disclose any such breach in the PR body and in `result.md`, treat
-  the outputs as unreviewed until the review passes, and start no later phase before the review
-  passes.
+  marker check into the script. Disclose any phase that started before its marker existed in the PR
+  body and in `result.md`, treat the outputs as unreviewed until the review passes, and start no
+  later phase before the review passes.
 - **Check the rules in the `ml-experiment` skill's "Standing practices" section** for edits to a
   reviewed script (hash and diff-limited re-check), for a refit that reuses reviewed code (a verdict
-  file and a marker that cites it), and for the per-phase time log. The manager
+  file, and in the full tier a marker that cites it), and for the per-phase time log. The manager
   compares the session's GPU-process-hour sum with the experiment's stop line.
 - **Name sessions after their role.** A title beginning "Design:" or "Discuss:" marks an interactive
   session; every other session the manager creates is a worker.
