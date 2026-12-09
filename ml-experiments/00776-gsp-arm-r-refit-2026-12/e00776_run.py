@@ -21,7 +21,7 @@ installed arm R and before experiment 669's closure is imported:
   manifest are rewritten afterwards by `e00776_finalise.py`;
 - `e00740_fit.stored_difference` returns 0.0, because experiment 669 stored no forecast for 2026-12.
 
-Usage: python e00776_run.py {fit|bundle} [the arguments of e00740_fit.py or e00740_bundle.py]
+Usage: python e00776_run.py {fit|bundle|mark} [the arguments of e00740_fit.py or e00740_bundle.py]
 Environment: `E00776_TEST_FROM`, `E00776_ROOT` (a scratch folder for a smoke run), `E00776_REFIT_TIME` (e.g. 2026-12-08T00:00:00+00:00), `DATA_PATH_INTERNAL`.
 """
 
@@ -46,6 +46,8 @@ import e00740_common as mine  # noqa: E402  # ty: ignore[unresolved-import]
 
 mine.MONTHS = (MONTH,)
 mine.SMOKE_MONTH = MONTH
+mine.REVIEWS_DIR = ROOT / "reviews"
+"""Experiment 776's own review markers; experiment 740's hash scripts that edits since have changed."""
 mine.NAME = "00776-gsp-arm-r-refit-2026-12"
 
 _observed = mine.arm_root(arm="R") / "inputs" / "observed.parquet"
@@ -118,6 +120,21 @@ mine.install_arm = install_arm
 
 def main() -> None:
     which, rest = sys.argv[1], sys.argv[2:]
+    if which == "mark":  # python e00776_run.py mark MARKER VERDICT_FILE...
+        import json
+
+        for verdict in rest[1:]:
+            assert Path(verdict).exists(), verdict
+        mine.REVIEWS_DIR.mkdir(parents=True, exist_ok=True)
+        body = {
+            "scripts": mine.script_hashes(),
+            "basis": rest[1:],
+            "approved_by": "the maintainer, in chat on 2026-12-09",
+            "written_utc": datetime.now(UTC).isoformat(timespec="seconds"),
+        }
+        (mine.REVIEWS_DIR / f"{rest[0]}.json").write_text(json.dumps(body, indent=1))
+        print("wrote marker", rest[0])
+        return
     sys.argv = [f"e00740_{which}.py", *rest]
     if which == "fit":
         import e00740_fit as fit  # ty: ignore[unresolved-import]
