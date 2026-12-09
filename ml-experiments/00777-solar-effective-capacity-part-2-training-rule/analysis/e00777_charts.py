@@ -25,8 +25,9 @@ carry no farm label; and every mark that draws a farm's series sets `aria=False`
    over the six farms of arm D's and E's per-farm scale exp(lambda_f) (solid) and of arm C's and
    D's spread sigma_f (dashed, right axis) against the epoch at refit 1, seed 100, the stored epoch
    as a dot; no single farm's parameter is drawn.
-4. `fig4_horizon`: the forecast behind example day 3 over its 14 days, R2's band, and the median
-   of R2, TA, and F against observed power, by days since the origin.
+4. `fig4_horizon`: the forecast behind example day 3 over its 14 days: each arm's q05-to-q95 band
+   in the arm's colour and its median (R2, TA, and F where exported), one panel per arm on shared
+   axes, against observed power, by days since the origin.
 5. `fig5_saturation`: every saturating farm's bin quantiles over its hinge height against
    irradiance over its G_sat, the normalised hinge, and rules at 1.0 and 1.15.
 6. `fig6_known_answer`: (a) recall of planted steps against update days by step size with bar
@@ -94,6 +95,7 @@ e745_paths.require_attributes(
             "ESTIMATES_PATH",
             "NOW_PATH",
             "COMFORT_FACTOR",
+            "KNOWN_ANSWER_VERSION",
             "refit_version",
         ),
         e618: ("Z90",),
@@ -142,6 +144,8 @@ KEY_GLYPH_PX: Final[int] = 26
 KEY_GAP_PX: Final[int] = 18
 BAND_COLOUR: Final[str] = ocf.GREY_3
 BAND_OPACITY: Final[float] = 0.6
+HORIZON_BAND_OPACITY: Final[float] = 0.3
+"""Each arm's q05-to-q95 band in Figure 4, light enough that the median shows through."""
 DASH: Final[list[int]] = [4, 3]
 DOT_DASH: Final[list[int]] = [2, 2]
 STORED_EPOCH_STROKE: Final[float] = 2.0
@@ -532,45 +536,66 @@ def horizon(*, picked: pl.DataFrame, arms: tuple[str, ...]) -> alt.VConcatChart:
         days_since
     )
     observed = day_observed(day=day, whole_run=True).with_columns(days_since)
-    reference = forecast.filter(pl.col("arm") == ARM_NAMES["R2"])
     x = alt.X(
         "days:Q",
         scale=alt.Scale(domain=[0, 14], nice=False),
         axis=alt.Axis(values=list(range(0, 15, 2)), title="Days since the forecast origin"),
     )
-    plot = alt.layer(
-        alt.Chart(
-            reference, mark=mark("area", color=BAND_COLOUR, opacity=BAND_OPACITY, clip=True)
-        ).encode(x=x, y=alt.Y("q05:Q", title="Power / stored capacity"), y2="q95:Q"),
-        alt.Chart(forecast, mark=mark("line", strokeWidth=1.2, clip=True)).encode(
-            x=x, y="q50:Q", color=colour_scale(arms=arms)
-        ),
-        alt.Chart(
-            observed,
-            mark=mark("circle", color=ocf.BLACK_1, opacity=OBSERVED_OPACITY, size=12, clip=True),
-        ).encode(x=x, y="observed:Q"),
-    ).properties(width=PLOT_WIDTH, height=220)
+    top = top_of(forecasts=[forecast], observed=[observed])
+    y = alt.Y(
+        "q05:Q", title="Power / stored capacity", scale=alt.Scale(domain=[0, top], nice=False)
+    )
+    panels = [
+        alt.LayerChart(
+            layer=[
+                alt.Chart(
+                    forecast.filter(pl.col("arm") == ARM_NAMES[a]),
+                    mark=mark(
+                        "area", color=ARM_COLOURS[a], opacity=HORIZON_BAND_OPACITY, clip=True
+                    ),
+                ).encode(x=x, y=y, y2="q95:Q"),
+                alt.Chart(
+                    forecast.filter(pl.col("arm") == ARM_NAMES[a]),
+                    mark=mark("line", color=ARM_COLOURS[a], strokeWidth=1.2, clip=True),
+                ).encode(x=x, y="q50:Q"),
+                alt.Chart(
+                    observed,
+                    mark=mark(
+                        "circle", color=ocf.BLACK_1, opacity=OBSERVED_OPACITY, size=12, clip=True
+                    ),
+                ).encode(x=x, y="observed:Q"),
+            ],
+            width=PLOT_WIDTH,
+            height=150,
+            title=f"Arm {ARM_NAMES[a]}",
+        )
+        for a in arms
+    ]
     key = key_row(
         rows=[
-            [
-                Glyph(kind="dot", label="observed power", opacity=OBSERVED_OPACITY, size=12),
-                Glyph(
-                    kind="swatch",
-                    label="R2's q05 to q95",
-                    colour=BAND_COLOUR,
-                    opacity=BAND_OPACITY,
-                ),
-            ],
-            [Glyph(kind="text", label="median of"), *arm_glyphs(arms=arms, stroke=1.2)],
+            [Glyph(kind="dot", label="observed power", opacity=OBSERVED_OPACITY, size=12)],
+            *(
+                [
+                    Glyph(
+                        kind="swatch",
+                        label=f"{ARM_NAMES[a]}: q05 to q95",
+                        colour=ARM_COLOURS[a],
+                        opacity=HORIZON_BAND_OPACITY,
+                    ),
+                    Glyph(kind="line", label="median", colour=ARM_COLOURS[a], stroke=1.2),
+                ]
+                for a in arms
+            ),
         ]
     )
-    return alt.vconcat(key, plot).properties(
+    return alt.vconcat(key, *panels).properties(
         title=title(
             text="One forecast's 14-day horizon (the forecast behind example day 3)",
             lines=[
                 (
-                    "Power as a share of the stored effective capacity. Observed power exists only "
-                    "on the headline rows, so night half-hours carry no dot."
+                    "Power as a share of the stored effective capacity; one panel per arm on the "
+                    "same axes, so the widths of the q05-to-q95 bands compare by lead. Observed "
+                    "power exists only on the headline rows, so night half-hours carry no dot."
                 )
             ],
         )
@@ -604,6 +629,9 @@ def tail_chart(
         contrasts: The scorer's contrast table.
         systems: (arm, label of its absolute row) in row order.
         name: The figure's group, for the title.
+
+    Returns:
+        A vertical concatenation of the four panels.
     """
     present = [
         (arm, label) for arm, label in systems if contrasts.filter(pl.col("label") == label).height
@@ -931,9 +959,10 @@ def parameter_chart() -> alt.VConcatChart | None:
 
 def saturation_chart() -> alt.VConcatChart:
     """Figure 5: bin quantiles over the hinge height against irradiance over G_sat, all farms."""
-    table = pl.read_parquet(paths.CAPACITY_DIR / "saturation.parquet").filter(
-        pl.col("saturates") & (pl.col("version") != "known_answer")
-    )
+    stored = pl.read_parquet(paths.CAPACITY_DIR / "saturation.parquet").filter(pl.col("saturates"))
+    table = stored.filter(pl.col("version") != capacity.KNOWN_ANSWER_VERSION)
+    count = stored.filter(pl.col("version") == capacity.KNOWN_ANSWER_VERSION)["site"].n_unique()
+    known = f"{count} {'farm' if count == 1 else 'farms'}"
     points = [
         {"x": g / row["g_sat"], "y": q / row["height"]}
         for row in table.iter_rows(named=True)
@@ -966,7 +995,10 @@ def saturation_chart() -> alt.VConcatChart:
             [
                 Glyph(
                     kind="dot",
-                    label="one irradiance bin of one farm and refit",
+                    label=(
+                        f"one irradiance bin, pooled over the {table.height} refit thresholds "
+                        f"that saturate ({table['site'].n_unique()} farms)"
+                    ),
                     colour=ocf.DATA_BLUE,
                     size=14,
                     opacity=0.6,
@@ -991,8 +1023,10 @@ def saturation_chart() -> alt.VConcatChart:
             text="How the saturation threshold is found",
             lines=[
                 (
-                    f"Every saturating farm and refit pooled, with no farm label ({table.height} "
-                    f"fits). G_sat ranges from {float(np.min(g_sat.to_numpy())):.0f} to "
+                    f"Every refit threshold that saturates pooled, with no farm label: "
+                    f"{table.height} fits at {table['site'].n_unique()} farms; at the known-answer "
+                    f"threshold {known} saturate{'s' if count == 1 else ''}. G_sat ranges from "
+                    f"{float(np.min(g_sat.to_numpy())):.0f} to "
                     f"{float(np.max(g_sat.to_numpy())):.0f} W/m² over the fits. Half-hours with a "
                     "clear-sky "
                     "index of at least 0.9 and the sun at least 20 degrees up."

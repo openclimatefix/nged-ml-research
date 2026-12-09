@@ -69,6 +69,10 @@ and terms are in the [glossary](../glossary.md).
   such farm-days among 1,437, and 477 of them have at least 90% of their daylight half-hours
   observed. The believability share is the share of those farm-days on which the observed daily
   peak beats the forecast's largest q99 of the day (exp 775; 6 solar farms, one year; established).
+- **A harm guard of +0.02 points of CRPS at 99.82% cannot be passed by an arm that retrains the
+  neural network.** The seed noise of two 30-seed forecasts, 0.0073 points, gives a half-width of
+  about 0.0226, so compare against a control that reuses the same networks, or use the noise to set
+  the limit (exp 777; 6 solar farms, 30 seeds; established).
 
 ## Tails and curtailment
 
@@ -205,4 +209,4 @@ metrics](https://openclimatefix.github.io/nged-substation-forecast/roadmap/cost-
   whether or not the families are coupled, so it cannot test cross-family dependence (exp 436; 44
   Tuesday runs, 10 months; provisional).
 
-Last checked against experiment 775.
+Last checked against experiment 777.
