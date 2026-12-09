@@ -588,7 +588,8 @@ is the backstop if a false step still biases m_ref.
 The tuning part is the update days from 2019-09-01 to 2022-12-31, and the test part runs from
 2023-01-01 to 2025-10-31; neither reads a headline month, and both use the known-answer threshold.
 On the tuning part, the penalty is the smallest on experiment 618's grid (3 to 60 times the noise
-variance) that keeps false steps at or below 1 a year on 7-day-block shuffles, and k is chosen from
+variance) that keeps false steps at or below 1 a year on 7-day-block shuffles at every tuned farm,
+as bar 2 reads every farm, and k is chosen from
 experiment 618's grid (1.0 to 3.5) so that the causal level interval covers the planted truth on
 90% of update days. The five bars in "Known-answer test and real-data controls" are then scored on
 the test part with fresh plants.
@@ -920,7 +921,8 @@ line `inconclusive`, and leaves arm TA's run going.
 **The smoke test runs every phase on the real files and the real devices before any fit whose
 numbers are quoted.** The smoke test fits one farm, seeds 100 and 101, every fitted arm, at one
 refit dated 2025-09-01 with ENS runs from 2025-05-01 to 2025-09-30, as experiment 745's smoke test
-did, for one epoch on the GPU, with two fit processes running at once. Part 1's
+did, for two epochs on the GPU (and again for one epoch, so the difference gives the time per
+epoch), with two fit processes running at once. Part 1's
 `parameters.parquet` has no row for 2025-09-01, so the smoke test uses a margin of 1.025 and each
 farm's starting spread sigma_f from refit 2025-11-01; these values check the code path and enter no
 quoted number. Then the smoke test runs arm
@@ -1052,7 +1054,7 @@ in another form.
 
 ### Compute, memory, and the stop line
 
-**The planned fits need 4.7 to 13.9 GPU-process-hours with R2 and TA at 30 seeds, and 4.3 to 13.0
+**The planned fits need 4.7 to 13.9 GPU-process-hours with R2 and TA at 30 seeds, and 4.2 to 12.9
 with every arm at 20 seeds, so the 15.0 stop line holds at both ends.** The estimate rests on
 experiment 745's PM30 fits, which took a mean of 25.7, 28.0, and 31.9 seconds per fit at the three
 refits (30 fits each, from the fit histories), a mean of 28.5 seconds. Ninety fits (30 seeds at 3
@@ -1073,9 +1075,9 @@ the synthetic-farm check (8 fits of arms D and E), and arm C's two-start check (
 | Arms and seeds | Fits | GPU-process-hours, low | GPU-process-hours, high |
 |---|---|---|---|
 | R2 and TA on 30 seeds; C, D, E, and F on 20 (planned) | 420 | 4.7 | 13.9 |
-| Every arm on 20 seeds | 360 | 4.3 | 13.0 |
+| Every arm on 20 seeds | 360 | 4.2 | 12.9 |
 | R2 and TA on 30; C, E, and F on 20; no arm D | 360 | 3.7 | 10.5 |
-| Every arm on 30 seeds (for reference) | 540 | 6.3 | 19.1 |
+| Every arm on 30 seeds (for reference) | 540 | 6.3 | 19.2 |
 
 **The stop line is 15.0 GPU-process-hours, which the manager approved in advance.** The rule,
 applied once the smoke test has timed one fit of each arm under concurrency:
@@ -1098,11 +1100,11 @@ running, before comparing the total with 11.0 and 15.0.
 arm TA's contrasts.** R2 and arm TA run as two concurrent processes that take the same seeds and
 refits in the same order, refit by refit and seed by seed, so a stop at any point leaves R2 and arm
 TA with the same completed seeds, and arms PA and PB are built from R2 without a fit. A pair starts
-only if the ledger, plus the smoke test's training seconds per row per epoch times 20 epochs and its
-prediction seconds per target row, projects the pair to finish under the line. Arms F and
-E come second because arm F carries the NGED deliverable and arm E is the quickest capacity arm to
-fit. Arms D and C come last, and arm D only if it passed its synthetic-farm check; if arm D does not
-fit, arm C runs alone.
+only if the ledger, plus the smoke test's training seconds per row per epoch (the difference between
+its 2-epoch and 1-epoch fits) times 20 epochs and its prediction seconds per target row, projects
+the pair to finish under the line. Arms F and E come second because arm F carries the NGED
+deliverable and arm E is the quickest capacity arm to fit. Arms D and C come last, and arm D only if
+it passed its synthetic-farm check; if arm D does not fit, arm C runs alone.
 
 **The CPU work needs about 10 CPU-core-hours, under the usual CPU stop line of 16.** The joint
 bootstrap re-averages seeds only in its 2,000 seed draws; its 40,000 block resamples per contrast

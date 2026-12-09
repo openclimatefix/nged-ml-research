@@ -68,12 +68,12 @@ NODES: Final[int] = 21
 """Gauss-Hermite nodes, as part 1's arm C."""
 BISECTION_STEPS: Final[int] = 40
 QUANTILE_CHUNK: Final[int] = 10_000
+"""Rows per bisection chunk, as part 1's `QUADRATURE_CHUNK`."""
 Z_NODES: Final[int] = 32
 """Gauss-Legendre nodes over ln S (wide components) or Z (narrow ones) in the quantiles."""
 PD_SNAP: Final[float] = 1e-9
 NARROW_FACTOR: Final[float] = 1.5
 """A component is integrated over Z in the quantiles when sd_k < 1.5 max(c_k, 0) spread."""
-"""Rows per bisection chunk, as part 1's `QUADRATURE_CHUNK`."""
 OUTSIDE_SUPPORT: Final[float] = -1e4
 """Log term given to a node on Z at or below 0, where y = S Z has no density for y > 0."""
 LOG_2PI: Final[float] = math.log(2.0 * math.pi)

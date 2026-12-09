@@ -2,14 +2,18 @@
 """Project a pair of fit processes' GPU-process-hours from the smoke ledger, before they start.
 
 The smoke test's ledger (`<smoke folder>/gpu_ledger.csv`) gives each arm's training seconds per
-training row per epoch and its prediction seconds per target row. A smoke fit runs one or two
-epochs, so its total time is not extrapolated: a full fit of the arm takes the training rate
-times the refit's training rows times 20 epochs, plus the prediction rate times the refit's
-target rows, summed over the arm's seeds and the three refits. A process's first fit carries the
-CUDA start-up, so it is left out wherever the process made another fit. The pair's projection
-plus the hours the main ledger already holds is compared with the stop line of 15.0
-GPU-process-hours; above it the script exits with `BUDGET_EXIT_CODE` (8), and `e00777_phases.sh`
-does not start the pair. An arm absent from the smoke ledger takes the slowest rates of any arm.
+training row per epoch and its prediction seconds per target row. The smoke test fits every arm at
+2 epochs and again at 1 epoch (the `one_epoch` variant) on the same rows, so the training rate is
+the difference between the two, divided by the rows, and leaves out the cost per fit of building
+the tensors and the network; an arm without both falls back to its total training seconds per row
+per epoch, which over-projects. A full fit of the arm takes the training rate times the refit's
+training rows times 20 epochs, plus the prediction rate times the refit's target rows, summed over
+the arm's seeds and the three refits. A process's first fit carries the CUDA start-up, so it is
+left out wherever the process made another fit. The script runs behind the pair's review marker.
+The pair's projection plus the hours the main ledger already holds is compared with the stop line
+of 15.0 GPU-process-hours; above it the script exits with `BUDGET_EXIT_CODE` (8), and
+`e00777_phases.sh` does not start the pair. An arm absent from the smoke ledger takes the slowest
+rates of any arm.
 
     PYTHONPATH=<618, 666, 742, 745, 775, and 777 folders> \
         .venv/bin/python ml-experiments/00777-*/e00777_ledger.py --smoke-ledger <path> R2 TA
@@ -43,13 +47,25 @@ def smoke_rates(*, ledger: Path) -> dict[str, tuple[float, float]]:
         .sort("start_utc")
         .with_columns(order=pl.int_range(pl.len()).over("pid"), fits=pl.len().over("pid"))
         .filter((pl.col("order") > 0) | (pl.col("fits") == 1))
+        .with_columns(base=pl.col("arm").str.split("_").list.first())
     )
-    rates = table.group_by("arm").agg(
+    means = table.group_by("base", "train_rows", "epochs").agg(train=pl.col("train_seconds").mean())
+    difference = (
+        means.filter(pl.col("epochs") == 2)
+        .join(means.filter(pl.col("epochs") == 1), on=["base", "train_rows"], suffix="_one")
+        .with_columns(rate=(pl.col("train") - pl.col("train_one")) / pl.col("train_rows"))
+        .filter(pl.col("rate") > 0)
+        .group_by("base")
+        .agg(pl.col("rate").max())
+    )
+    by_difference = {str(r["base"]): float(r["rate"]) for r in difference.iter_rows(named=True)}
+    rates = table.group_by("base").agg(
         train=(pl.col("train_seconds") / (pl.col("train_rows") * pl.col("epochs"))).max(),
         predict=(pl.col("predict_seconds") / pl.col("target_rows")).max(),
     )
     return {
-        str(r["arm"]): (float(r["train"]), float(r["predict"])) for r in rates.iter_rows(named=True)
+        str(r["base"]): (by_difference.get(str(r["base"]), float(r["train"])), float(r["predict"]))
+        for r in rates.iter_rows(named=True)
     }
 
 
@@ -71,6 +87,9 @@ def main() -> None:
     parser.add_argument("--smoke-ledger", type=Path, required=True)
     parser.add_argument("arms", nargs="+", choices=paths.FITTED_ARMS)
     args = parser.parse_args()
+    paths.require_marker(
+        phase=fit.phase_of(arm=args.arms[0], variant=None, smoke=False, check=None)
+    )
     rates = smoke_rates(ledger=args.smoke_ledger)
     slowest = (max(r[0] for r in rates.values()), max(r[1] for r in rates.values()))
     rows = full_rows()

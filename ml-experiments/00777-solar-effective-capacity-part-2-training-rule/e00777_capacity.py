@@ -40,7 +40,8 @@ Stages, each behind its review marker:
 
 - `saturation` (phase `saturation`): the thresholds of every refit and the known-answer threshold
   to `capacity/saturation.parquet`, the update days to `capacity/update_days.parquet`, and the
-  update-day counts per farm, month, and threshold printed.
+  update-day counts per farm, month, and threshold printed. The outputs' stamp hashes the CAMS
+  file, the cleaned power store's Delta version, and the PV site list.
 - `gates` (phase `known_answer`, after `e00777_capacity_known_answer.py`): bar 5 (out-of-sample
   predictive coverage at the active farms), the anchor gate, and the activity gate, written with
   bars 1 to 4 to `capacity/gates.json`, which decides whether arm F fits.
@@ -60,6 +61,7 @@ Stages, each behind its review marker:
 """
 
 import argparse
+import hashlib
 import json
 import os
 from collections.abc import Sequence
@@ -71,12 +73,13 @@ from typing import Final, Literal
 for _name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
     os.environ.setdefault(_name, "1")
 
+import deltalake
 import e00618_common as e618
 import e00745_common as e745_paths
 import e00777_common as paths
 import numpy as np
 import polars as pl
-from studies.power import scan_power
+from studies.power import CLEANED_POWER_DELTA_URI, scan_power
 from studies.pv_dataset import pv_sites
 from studies.solar import zenith
 
@@ -140,12 +143,19 @@ def rows_path(*, refit: datetime) -> Path:
     return ROWS_DIR / f"refit={refit:%Y-%m-%d}.parquet"
 
 
-def stage_stamp(*, stage: str, smoke: bool, inputs: list[Path]) -> str:
+def stage_stamp(*, stage: str, smoke: bool, inputs: list[Path], extra: str = "") -> str:
     """Return the stamp of one stage's outputs: this folder's code, the options, and the inputs."""
     digest = paths.inputs_digest(files=inputs)
     return e745_paths.code_stamp(
-        scripts=STAGE_SCRIPTS, options=f"stage={stage} smoke={smoke} inputs={digest}"
+        scripts=STAGE_SCRIPTS, options=f"stage={stage} smoke={smoke} inputs={digest} {extra}"
     )
+
+
+def power_and_sites_token() -> str:
+    """Return the cleaned power store's Delta version and the SHA-256 of the PV site list."""
+    version = deltalake.DeltaTable(str(CLEANED_POWER_DELTA_URI)).version()
+    sites = hashlib.sha256(pv_sites().write_csv().encode()).hexdigest()
+    return f"power_version={version} sites={sites}"
 
 
 def claimed(*, outputs: list[Path], stamp: str) -> bool:
@@ -586,7 +596,9 @@ def reference_plateau(
 def write_saturation(*, smoke: bool) -> None:
     """Fit every threshold, write the thresholds and update days, and print the counts."""
     outputs = [SATURATION_PATH, UPDATE_DAYS_PATH]
-    stamp = stage_stamp(stage="saturation", smoke=smoke, inputs=[paths.CAMS_PATH])
+    stamp = stage_stamp(
+        stage="saturation", smoke=smoke, inputs=[paths.CAMS_PATH], extra=power_and_sites_token()
+    )
     if not claimed(outputs=outputs, stamp=stamp):
         return
     sites = pv_sites()

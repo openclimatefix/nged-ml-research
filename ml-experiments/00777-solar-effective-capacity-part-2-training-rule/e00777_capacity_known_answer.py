@@ -11,8 +11,9 @@ base series in front of it as history.
 - **Start days.** Every update day of the part with at least 15 update days after it in the part
   (and 10 update days of history before it). A farm with fewer than 10 start days in the test
   part is untested.
-- **Planted scenarios.** Steps of +-4%, 8%, 12%, and 20% at every start day; a slow 10% fall over
-  3 years from the part's first update day to its last; and, from the first start day of each
+- **Planted scenarios.** Steps of +-4%, 8%, 12%, and 20% at every start day; a slow fall of 10%
+  per 3 years from the part's first update day to its last (about 9.3% by the end of the 2.8-year
+  test part); and, from the first start day of each
   summer (June to August), commissioning in three 5% rises 6 weeks apart (levels 1.05, 1.10, and
   1.15) and a string outage of -8% for 3 weeks. Each run is tracked to the end of the part.
 - **Found.** A step is found within h update days when an as-of level read from the first j
@@ -20,8 +21,10 @@ base series in front of it as history.
   log terms. Recall at 5, 10, 15, 20, 30, and 45 update days is over the start days with that
   many update days after them in the part, printed with the count and the median calendar days
   those update days take; bar 1 reads 15.
-- **Penalty.** The smallest of experiment 618's grid whose mean count of steps a year, over 20
-  shuffles per farm of the tuning base in blocks of 7 update days, is at most 1.
+- **Penalty.** The smallest of experiment 618's grid whose count of steps a year, over 40
+  shuffles per farm of the tuning base in blocks of 7 update days, is at most 1 at every tuned
+  farm (the largest per-farm rate), as bar 2 reads every farm. The per-farm, per-penalty rates are
+  printed before the test part is scored.
 - **k.** The value of experiment 618's inflation grid whose level-interval coverage of the truth,
   over every planted run of the tuning part, is closest to 90%.
 - **Bars.** 1: recall of the 8% step (both signs) of at least 80% at 3 or more tested farms
@@ -93,7 +96,7 @@ FOUND_HORIZON: Final[int] = 15
 MIN_AFTER: Final[int] = 15
 MIN_START_DAYS: Final[int] = 10
 SHUFFLE_BLOCK: Final[int] = 7
-TUNE_SHUFFLES: Final[int] = 20
+TUNE_SHUFFLES: Final[int] = 40
 TEST_SHUFFLES: Final[int] = 40
 FALSE_STEPS_PER_YEAR: Final[float] = 1.0
 COVERAGE_TARGET: Final[float] = 0.90
@@ -417,13 +420,18 @@ def run(
     parts = {farm: split(farm=farm, days=d, z=z) for farm, (d, z) in series.items()}
     tuned = {farm: p for farm, p in parts.items() if len(p["tune"].days) >= 2 * SHUFFLE_BLOCK}
     rates: dict[float, float] = {}
+    farm_rates: dict[str, dict[str, float]] = {}
     for penalty in e618.PENALTY_GRID:
-        per_farm = [
-            shuffled_steps(base=p["tune"].base, penalty=penalty, shuffles=TUNE_SHUFFLES, rng=rng)
+        per_farm = {
+            farm: shuffled_steps(
+                base=p["tune"].base, penalty=penalty, shuffles=TUNE_SHUFFLES, rng=rng
+            )
             / years_of(days=p["tune"].days)
-            for p in tuned.values()
-        ]
-        rates[penalty] = float(np.mean(per_farm)) if per_farm else float("nan")
+            for farm, p in tuned.items()
+        }
+        farm_rates[str(penalty)] = per_farm
+        rates[penalty] = max(per_farm.values()) if per_farm else float("nan")
+    print(f"tuning false steps a year by penalty and farm: {farm_rates}", flush=True)
     eligible = [p for p, r in rates.items() if r <= FALSE_STEPS_PER_YEAR]
     penalty = min(eligible) if eligible else max(e618.PENALTY_GRID)
     start_counts = {
@@ -437,7 +445,8 @@ def run(
     filled = [t for t in tables if t.height]
     summary: dict[str, object] = {
         "penalty": penalty,
-        "tuning_false_steps_per_year": {str(k): v for k, v in rates.items()},
+        "tuning_false_steps_per_year_largest": {str(k): v for k, v in rates.items()},
+        "tuning_false_steps_per_year_by_farm": farm_rates,
         "start_days": start_counts,
         "tested_farms": sorted(tested),
         "untested_farms": sorted(set(series) - set(tested)),

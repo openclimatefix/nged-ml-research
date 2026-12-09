@@ -28,7 +28,7 @@ refit). No input reads weather after the run's initialisation time; the inputs a
   sigma_f,r of the refit. `--second-start` starts arm C's spread at 0.03 instead, or at 0.06
   at a farm whose part 1 value is within 0.01 of 0.03 (arm C's two-start check).
 - **Quantiles.** The quantiles of S Z are bisected in `torch` on the fit's device
-  (`e00777_quadrature.scaled_quantiles`, 32-bit on the GPU): arms C, D, and F with the atom at
+  (`e00777_quadrature.scaled_quantiles`, 64-bit): arms C, D, and F with the atom at
   the cap, PD with the cap held at `capacity_before`. Arm E is exp(lambda) min(max(q_Z, 0), 1)
   and PE min(exp(lambda) max(q_Z, 0), 1). PD and PE are written, and stamped, before D's and E's
   own tables, so a crash between the writes never leaves a stamped arm without its control.

@@ -22,7 +22,7 @@
 # until `free -g` shows at least 25 GB available and the 1-minute load average is at most 24.
 #
 # --smoke runs every implemented step once at the smoke refit 2025-09-01 (ENS runs from 2025-05-01
-# to 2025-09-30), 1 epoch, one farm (SMOKE_SITE, default A), seeds 100 and 101, into
+# to 2025-09-30), 2 epochs (and every arm again at 1 epoch, for the ledger's rate), one farm (SMOKE_SITE, default A), seeds 100 and 101, into
 # .claude/scratch/777-smoke, behind the single marker review_markers/smoke.ok there. It adds the
 # two-refit warm-start check on synthetic CPU rows, the identifiability phase on two farms
 # (SMOKE_SITE and SMOKE_SITE_2, default B), and repeat fits of R2 and C compared with the first.
@@ -72,7 +72,8 @@ if ((SMOKE)); then
     DATA_DIR="$SMOKE_DIR"
     export E00777_DATA_DIR="$DATA_DIR"
     SITE="${SMOKE_SITE:-A}"
-    FIT=(--smoke --epochs 1 --sites "$SITE" --seeds 100 101)
+    FIT=(--smoke --epochs 2 --sites "$SITE" --seeds 100 101)
+    ONE="--variant one_epoch --smoke --epochs 1 --sites $SITE --seeds 100 101"
     REFIT_1=(--smoke --epochs 1 --sites "$SITE" "${SMOKE_SITE_2:-B}" --seeds 100 101)
     SMOKE_FLAG=(--smoke)
 else
@@ -282,6 +283,7 @@ if selected fit_R2_TA; then
     project R2 TA
     if ((SMOKE)); then
         pair "--arm TA ${FIT[*]}" "--arm C ${FIT[*]}"
+        pair "--arm R2 $ONE" "--arm TA $ONE"
         pair "--arm R2 --variant repeat ${FIT[*]}" "--arm C --variant repeat ${FIT[*]}"
         step e00777_fit.py --check repeat --arm R2 "${FIT[@]}"
         step e00777_fit.py --check repeat --arm C "${FIT[@]}"
@@ -301,6 +303,7 @@ if selected fit_F_E; then
     begin_phase fit_F_E GPU
     project F E
     pair "--arm F ${FIT[*]}" "--arm E ${FIT[*]}"
+    if ((SMOKE)); then pair "--arm F $ONE" "--arm E $ONE"; fi
     end_phase
 fi
 
@@ -309,6 +312,7 @@ if selected fit_D_C; then
     project D C
     if ((SMOKE)); then
         pair "--arm D ${FIT[*]}" "--arm C --variant smoke_d_c ${FIT[*]}"
+        pair "--arm D $ONE" "--arm C $ONE"
     else
         pair "--arm D" "--arm C"
     fi
