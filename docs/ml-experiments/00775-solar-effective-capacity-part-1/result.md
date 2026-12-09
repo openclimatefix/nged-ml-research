@@ -299,7 +299,8 @@ overlaps the stored forecast's. Each row is a stored file (PM30 is the headline)
 arm, and each line is a 95% interval from 14-day blocks of origins. The chart's subtitle names
 dashed rules at the nominal 1% and at the 5% of the believability bar, and the key names them. Arm A
 lowers the share above q99 and the believability share the most, and raises T in every file. Arm B
-changes the share above q99 from 1.35% to 1.21% on PM30 and leaves T within 0.002 points of the stored forecast.
+changes the share above q99 from 1.35% to 1.21% on PM30 and leaves T within 0.002 points of the
+stored forecast.
 
 ![One forecast over 14 days, stored and arm A](charts/fig6_horizon.svg)
 
