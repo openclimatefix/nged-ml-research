@@ -177,7 +177,8 @@ merge rules, and the local CI checks. Tell every planner to read
   the PR body and in `result.md`, treat the outputs as unreviewed until the review passes, and start
   no later phase before the review passes.
 - **Check the rules in the `ml-experiment` skill's "Standing practices" section** for edits to a
-  reviewed script (hash and diff-limited re-check) and for the per-phase time log. The manager
+  reviewed script (hash and diff-limited re-check), for a refit that reuses reviewed code (a verdict
+  file and a marker that cites it), and for the per-phase time log. The manager
   compares the session's GPU-process-hour sum with the experiment's stop line.
 - **Name sessions after their role.** A title beginning "Design:" or "Discuss:" marks an interactive
   session; every other session the manager creates is a worker.
@@ -202,10 +203,11 @@ state with `gh pr view`, and the log files in the experiment's data folder.
 - **Do not start a successor because a worker's context is large.** Claude Code compacts a
   session's context automatically as it nears 400,000 tokens, so a worker keeps going through
   compaction. Start a successor only for a strong reason, such as a session that has lost its
-  working state after compaction, a stalled session that a nudge does not move, or an archived
-  session. Ask the worker to keep a short `HANDOVER.md` in its experiment folder, as a record that
-  survives compaction, and read it after any compaction. Sub-agents are fresh agents and do not carry
-  over into a successor, so a handover names the work each one was doing.
+  working state after compaction, a stalled session (after the steps above and with the
+  maintainer's yes), or a session archived before its work finished. Ask the worker to keep a short
+  `HANDOVER.md` in its experiment folder, as a record that survives compaction, and to read the file
+  after any compaction. Sub-agents are fresh agents and do not carry over into a successor, so a
+  handover names the work each sub-agent was doing.
 - **Compare each session's CPU and GPU use with its slot.** A fit that has run for an hour on a
   fraction of its cores and almost no GPU is probably serial. Message the session to parallelise it,
   and say so in `briefs/common.md` for the next sessions.

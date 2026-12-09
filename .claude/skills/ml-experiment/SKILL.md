@@ -307,16 +307,24 @@ practice itself.** State in the plan which of them the experiment follows.
 - **Record the new hash of every edited reviewed script, and get a re-check limited to the diff
   before the script runs again.** A change to a loader also gets a read-only equivalence check
   before the edit.
-- **A review marker hashes the files the experiment edits, not the files it only imports.**
-  Keep the gate for new fit code: a phase refuses to run without a marker, and the marker records
-  the hash of every script in the experiment's own folder. For a refit that reuses an earlier
-  experiment's reviewed code unchanged, do not hash the earlier experiment's import closure. Instead
-  record the commit of the code that is reused and list the files that differ from the reviewed
-  commit. A read-only reviewer reads only those differences and writes a verdict file in the
-  experiment's folder. Once the verdict says that no changed line is reachable from the experiment's
-  entry points, or that every changed line computes the same values, the worker writes the new
-  experiment's own marker, citing the verdict file. If the verdict is not a pass, the worker stops
-  and tells the manager.
+- **A review marker hashes the files the experiment adds or edits, not the files it only imports.**
+  Keep the gate for new fit code. A phase refuses to run without a marker, and the marker records
+  the hash of every file the experiment adds or edits, in its own folder or elsewhere. The
+  experiment's own scripts, such as its driver, its configuration, its seeds, and its training
+  windows, still get the normal phase review.
+- **A refit that reuses an earlier experiment's reviewed code without editing it does not hash the
+  earlier experiment's import closure.** Instead, the reviewed commit is the commit named in the
+  earlier experiment's own review marker. A read-only Opus reviewer runs `git diff <reviewed
+  commit>..HEAD` over the reused files, over `pyproject.toml`, and over `uv.lock`, and writes a
+  verdict file in the new experiment's folder. The verdict file records that command, so the
+  worker's own list of changed files is never the evidence. A change to a pinned package counts as
+  a changed line. The verdict file gives, for each changed line, either the evidence that no entry
+  point of the experiment reaches the line or the evidence that the line computes the same values:
+  a comment, a type hint, a renamed local variable, a `# ty: ignore`, or an equivalence test run on
+  stored inputs. When in doubt, treat a line as reachable. The verdict file ends with a line that
+  reads `PASS` or `FAIL`. After a `PASS`, the worker writes the new experiment's own marker, which
+  cites the verdict file and the review of the experiment's own scripts. After a `FAIL`, the worker
+  stops and tells the manager.
 - **Test a harness at mid-day onsets, and check its output against an oracle.** A unit test that
   places an event at midnight can hide a divisor that starts the day at midnight instead of at the
   event's first half-hour, and a divisor that started the day at midnight inflated one earlier
@@ -338,8 +346,8 @@ practice itself.** State in the plan which of them the experiment follows.
   values.
 - **Keep working through a large context.** Claude Code compacts the session's context
   automatically as it nears 400,000 tokens, so a session does not stop or hand over because its
-  context is large. Keep a short `HANDOVER.md` in the experiment folder, updated after each step,
-  and read it after a compaction. The manager starts a successor session only for a strong reason.
+  context is large. Keep a short `HANDOVER.md` in the experiment folder, updated after each phase,
+  each fit launch, and each review, and read it after a compaction. The manager starts a successor session only for a strong reason.
 
 ## Use the compute the slot gives you
 
