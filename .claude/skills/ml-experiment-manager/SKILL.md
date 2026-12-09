@@ -173,9 +173,10 @@ merge rules, and the local CI checks. Tell every planner to read
   permission denial. Until the maintainer writes the `.ids/<id>` marker, every session takes its id
   from the manager, because `reserve_experiment` cannot see the state log.
 - **A script that runs phases must refuse to start a phase before that phase's review marker
-  exists.** Ask the session to write the marker check into the script. Disclose any such breach in
-  the PR body and in `result.md`, treat the outputs as unreviewed until the review passes, and start
-  no later phase before the review passes.
+  exists, except in the light tier of the `ml-experiment` skill.** Ask the session to write the
+  marker check into the script. Disclose any such breach in the PR body and in `result.md`, treat
+  the outputs as unreviewed until the review passes, and start no later phase before the review
+  passes.
 - **Check the rules in the `ml-experiment` skill's "Standing practices" section** for edits to a
   reviewed script (hash and diff-limited re-check), for a refit that reuses reviewed code (a verdict
   file and a marker that cites it), and for the per-phase time log. The manager
