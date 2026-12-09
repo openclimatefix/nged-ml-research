@@ -550,9 +550,10 @@ the story without the prose around it.
 - **Take every number a chart shares with the page from the report**, so the chart cannot disagree
   with the page.
 - **Show a product-type legend only where a chart holds more than one product type.** Every other
-  mark still has its own legend entry. Where a chart holds one type, colour the condition instead, such as the half of the year, and give the condition
-  its own point shape too, per `dataviz`'s colour-first rule. `interval_panel` colours the
-  conditions and keeps their shapes on any panel of one product type.
+  mark still has its own legend entry. Where a chart holds one type, colour the condition instead,
+  such as the half of the year, and give the condition its own point shape too, per `dataviz`'s
+  colour-first rule. `interval_panel` colours the conditions and keeps their shapes on any panel of
+  one product type.
 
 ## Writing the page
 
