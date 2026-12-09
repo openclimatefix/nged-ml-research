@@ -608,6 +608,7 @@ def write_saturation(*, smoke: bool) -> None:
     )
     if not claimed(outputs=outputs, stamp=stamp):
         return
+    version = power_version()
     sites = pv_sites()
     labels = chart_labels(sites=sites)
     frame = farm_frame(sites=sites, end=CAMS_END)
@@ -664,7 +665,7 @@ def write_saturation(*, smoke: bool) -> None:
     paths.write_parquet(path=SATURATION_PATH, frame=table)
     every = pl.concat(days_out) if days_out else pl.DataFrame()
     paths.write_parquet(path=UPDATE_DAYS_PATH, frame=every)
-    paths.stamp_outputs(outputs=outputs, stamp=stamp, extra={"power_version": power_version()})
+    paths.stamp_outputs(outputs=outputs, stamp=stamp, extra={"power_version": version})
     shown = table.with_columns(
         farm=pl.col("site").replace_strict(labels, return_dtype=pl.String)
     ).select(

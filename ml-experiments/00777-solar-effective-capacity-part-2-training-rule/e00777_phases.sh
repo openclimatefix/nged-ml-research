@@ -5,9 +5,9 @@
 #   ml-experiments/00777-solar-effective-capacity-part-2-training-rule/e00777_phases.sh \
 #       [--smoke] [phase ...]
 #
-# The phases, in order: saturation, known_answer, identifiability, fit_R2_TA, estimates, fit_F_E,
-# fit_D_C, predict_pb, deliverable. (tolerances, reproduce, export, score, and charts have no code
-# yet; the script logs that it skips them.) Before a phase starts the script checks for
+# The phases, in order: tolerances (not in the smoke run), saturation, known_answer,
+# identifiability, fit_R2_TA, estimates, fit_F_E, fit_D_C, predict_pb, deliverable. (reproduce,
+# export, score, and charts have no code yet; the script logs that it skips them.) Before a phase starts the script checks for
 # <data folder>/review_markers/<phase>.ok, and each Python step checks again that every file hash
 # the marker lists equals the file now (exit 5 otherwise, passed through). A failed phase exits 3, a
 # budget stop with 8, a failed `nvidia-smi` query with 6, and a load wait that ran out with 9;
@@ -232,7 +232,11 @@ skipped() {
     log "e00777_phases.sh: phase $1 has no code yet; skipped"
 }
 
-if selected tolerances; then skipped tolerances; fi
+if ((!SMOKE)) && selected tolerances; then
+    begin_phase tolerances CPU
+    step e00777_tolerances.py
+    end_phase
+fi
 
 if ((SMOKE)); then
     begin_phase smoke CPU
