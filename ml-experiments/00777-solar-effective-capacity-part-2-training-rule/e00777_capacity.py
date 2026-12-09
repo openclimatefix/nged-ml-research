@@ -41,7 +41,8 @@ Stages, each behind its review marker:
 - `saturation` (phase `saturation`): the thresholds of every refit and the known-answer threshold
   to `capacity/saturation.parquet`, the update days to `capacity/update_days.parquet`, and the
   update-day counts per farm, month, and threshold printed. The outputs' stamp hashes the CAMS
-  file, the cleaned power store's Delta version, and the PV site list.
+  file and the PV site list; the cleaned power store's Delta version is recorded in the stamp's
+  sidecar for information only.
 - `gates` (phase `known_answer`, after `e00777_capacity_known_answer.py`): bar 5 (out-of-sample
   predictive coverage at the active farms), the anchor gate, and the activity gate, written with
   bars 1 to 4 to `capacity/gates.json`, which decides whether arm F fits.
@@ -151,11 +152,17 @@ def stage_stamp(*, stage: str, smoke: bool, inputs: list[Path], extra: str = "")
     )
 
 
-def power_and_sites_token() -> str:
-    """Return the cleaned power store's Delta version and the SHA-256 of the PV site list."""
-    version = deltalake.DeltaTable(str(CLEANED_POWER_DELTA_URI)).version()
-    sites = hashlib.sha256(pv_sites().write_csv().encode()).hexdigest()
-    return f"power_version={version} sites={sites}"
+def sites_token() -> str:
+    """Return the SHA-256 of the PV site list, a fixed file, for the saturation stamp."""
+    return f"sites={hashlib.sha256(pv_sites().write_csv().encode()).hexdigest()}"
+
+
+def power_version() -> int:
+    """Return the cleaned power store's Delta version, recorded beside the stamp, not in it.
+
+    The store gets a commit every 6 to 12 hours, so a version in the stamp would refuse a rerun.
+    """
+    return deltalake.DeltaTable(str(CLEANED_POWER_DELTA_URI)).version()
 
 
 def claimed(*, outputs: list[Path], stamp: str) -> bool:
@@ -597,7 +604,7 @@ def write_saturation(*, smoke: bool) -> None:
     """Fit every threshold, write the thresholds and update days, and print the counts."""
     outputs = [SATURATION_PATH, UPDATE_DAYS_PATH]
     stamp = stage_stamp(
-        stage="saturation", smoke=smoke, inputs=[paths.CAMS_PATH], extra=power_and_sites_token()
+        stage="saturation", smoke=smoke, inputs=[paths.CAMS_PATH], extra=sites_token()
     )
     if not claimed(outputs=outputs, stamp=stamp):
         return
@@ -657,7 +664,7 @@ def write_saturation(*, smoke: bool) -> None:
     paths.write_parquet(path=SATURATION_PATH, frame=table)
     every = pl.concat(days_out) if days_out else pl.DataFrame()
     paths.write_parquet(path=UPDATE_DAYS_PATH, frame=every)
-    paths.stamp_outputs(outputs=outputs, stamp=stamp)
+    paths.stamp_outputs(outputs=outputs, stamp=stamp, extra={"power_version": power_version()})
     shown = table.with_columns(
         farm=pl.col("site").replace_strict(labels, return_dtype=pl.String)
     ).select(

@@ -450,10 +450,12 @@ def claim_outputs(*, outputs: list[Path], stamp: str) -> bool:
     return all(claims)
 
 
-def stamp_outputs(*, outputs: list[Path], stamp: str) -> None:
-    """Write each output's stamp, after the output itself."""
+def stamp_outputs(
+    *, outputs: list[Path], stamp: str, extra: dict[str, object] | None = None
+) -> None:
+    """Write each output's stamp, after the output itself; `extra` is recorded, never compared."""
     for path in outputs:
-        e745_paths.write_stamp(path=path, stamp=stamp)
+        e745_paths.write_stamp(path=path, stamp=stamp, extra=extra)
 
 
 def guarded_main(main: Callable[[], None]) -> None:
@@ -608,7 +610,7 @@ def gpu_fit(*, arm: str, refit: datetime, seed: int, device: str) -> Generator[F
             f"{datetime.fromtimestamp(start, tz=UTC):%Y-%m-%dT%H:%M:%SZ},"
             f"{datetime.fromtimestamp(end, tz=UTC):%Y-%m-%dT%H:%M:%SZ},{end - start:.1f},"
             f"{record.train_rows},{record.epochs},{record.target_rows},"
-            f"{record.train_seconds:.1f},{record.predict_seconds:.1f},{status}\n"
+            f"{record.train_seconds:.3f},{record.predict_seconds:.3f},{status}\n"
         )
         with _ledger_lock():
             if not GPU_LEDGER_PATH.exists():
