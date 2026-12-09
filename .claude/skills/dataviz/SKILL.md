@@ -118,9 +118,27 @@ subtitle, axis titles, and legend alone:
 - which direction is better, in words: "Mean absolute error (% of capacity; smaller is better)", or
   "Mean absolute error minus ERA5's (points of capacity; more negative is better)";
 - what zero means, on a labelled reference rule ("same as ERA5");
-- what a dot, a line, and a shade mean ("Dot: estimate. Line: 95% interval from resampling whole
-  months");
+- what a dot, a line, and a shade mean, each as its own legend entry (see "Legends" below);
 - the scope: which generators, which region, and which period.
+
+## Legends
+
+**Explain every mark in the legend, with a glyph that looks like the mark.** A reader must never
+have to guess what a grey circle, a dashed line, or a shaded band stands for. Each mark that
+carries information gets its own legend entry, and the glyph in the legend is a short sample of
+that mark:
+
+- a dashed line gets a short dashed line in the same colour and dash pattern;
+- a dot gets a dot of the same colour and size;
+- a shaded band gets a swatch of the same shade;
+- a reference rule gets a short line of the same style, labelled with what it marks.
+
+A subtitle sentence ("Dots: observed power") does not replace the legend entry. Use it as well when
+the legend entry needs a longer explanation. In Altair, give each mark its own constant-field
+encoding with an explicit scale `domain` and `range` on `color`, `strokeDash`, or `shape`, so that
+the legend draws the glyph. Where Altair cannot draw a glyph, such as a band, add a layer of the
+same colour at the same opacity with a legend entry. After drawing the chart, render it and check
+every legend glyph against its mark. A chart that leaves a mark unexplained is not finished.
 
 ## Anonymising an NGED metered generator's time series
 
