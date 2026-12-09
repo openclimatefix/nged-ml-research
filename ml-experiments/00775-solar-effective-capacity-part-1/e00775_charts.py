@@ -96,6 +96,8 @@ class Glyph(NamedTuple):
     dash: tuple[int, ...] | None = None
     opacity: float = 1.0
     size: int = 50
+    stroke: int = 2
+    """The stroke width of a line glyph, as drawn in the plot."""
     """The area of a `dot` or a `diamond`, in square pixels, as drawn in the plot."""
 
 
@@ -117,7 +119,9 @@ def key_row(*, rows: list[list[Glyph]]) -> alt.LayerChart:
             if glyph.kind in ("dot", "diamond", "dotline"):
                 if glyph.kind == "dotline":
                     layers.append(
-                        base.mark_rule(color=glyph.colour, strokeWidth=2, aria=False).encode(  # ty: ignore[missing-attribute]
+                        base.mark_rule(
+                            color=glyph.colour, strokeWidth=glyph.stroke, aria=False
+                        ).encode(  # ty: ignore[missing-attribute]
                             x=alt.value(x), x2=alt.value(x + width), y=alt.value(y)
                         )
                     )
@@ -134,7 +138,7 @@ def key_row(*, rows: list[list[Glyph]]) -> alt.LayerChart:
                 layers.append(
                     base.mark_rule(  # ty: ignore[missing-attribute]
                         color=glyph.colour,
-                        strokeWidth=2,
+                        strokeWidth=glyph.stroke,
                         strokeDash=list(glyph.dash) if glyph.dash else [1, 0],
                         aria=False,
                     ).encode(x=alt.value(x), x2=alt.value(x + width), y=alt.value(y))
@@ -143,7 +147,7 @@ def key_row(*, rows: list[list[Glyph]]) -> alt.LayerChart:
                 layers.append(
                     base.mark_rule(  # ty: ignore[missing-attribute]
                         color=glyph.colour,
-                        strokeWidth=2,
+                        strokeWidth=glyph.stroke,
                         strokeDash=list(glyph.dash) if glyph.dash else [1, 0],
                         aria=False,
                     ).encode(
@@ -175,9 +179,18 @@ def key_row(*, rows: list[list[Glyph]]) -> alt.LayerChart:
     return alt.layer(*layers).properties(width=PLOT_WIDTH, height=KEY_ROW_PX * len(rows))  # ty: ignore[invalid-explicit-return]
 
 
-def arm_glyphs(*, kind: str = "line", arms: tuple[str, ...] = tuple(ARM_COLOURS)) -> list[Glyph]:
+def arm_glyphs(
+    *,
+    kind: str = "line",
+    arms: tuple[str, ...] = tuple(ARM_COLOURS),
+    size: int = 50,
+    stroke: int = 2,
+) -> list[Glyph]:
     """Return one glyph per arm, in the arm's colour."""
-    return [Glyph(kind=kind, label=ARM_NAMES[a], colour=ARM_COLOURS[a]) for a in arms]
+    return [
+        Glyph(kind=kind, label=ARM_NAMES[a], colour=ARM_COLOURS[a], size=size, stroke=stroke)
+        for a in arms
+    ]
 
 
 def colour_scale(*, arms: tuple[str, ...] = tuple(ARM_COLOURS)) -> alt.Color:
@@ -369,7 +382,7 @@ def gallery_chart(*, file: str, picked: pl.DataFrame, smoke: bool) -> alt.VConca
     key = key_row(
         rows=[
             [
-                Glyph(kind="dot", label="Dots: observed power", size=30),
+                Glyph(kind="dot", label="Dots: observed power", size=22),
                 Glyph(kind="line", label="Dashed line: R's median", dash=tuple(DASH)),
                 Glyph(
                     kind="swatch",
@@ -478,6 +491,7 @@ def tail_chart(*, contrasts: pl.DataFrame, files: list[str]) -> alt.VConcatChart
                 Glyph(
                     kind="line",
                     label="Line: 95% interval from resampling 14-day blocks of origins",
+                    stroke=1,
                 ),
             ],
             [
@@ -486,9 +500,10 @@ def tail_chart(*, contrasts: pl.DataFrame, files: list[str]) -> alt.VConcatChart
                     label="Dashed rule: the nominal level or the bar, labelled in the panel",
                     colour=REFERENCE_COLOUR,
                     dash=tuple(DASH),
+                    stroke=1,
                 )
             ],
-            arm_glyphs(kind="dotline"),
+            arm_glyphs(kind="dotline", size=60, stroke=1),
         ]
     )
     return (
@@ -758,14 +773,14 @@ def horizon_chart(*, day: dict, best_arm: str, smoke: bool) -> alt.VConcatChart:
     key = key_row(
         rows=[
             [
-                Glyph(kind="dot", label="Dots: observed power", size=12),
+                Glyph(kind="dot", label="Dots: observed power", size=8),
                 Glyph(kind="line", label="Dashed line: median", dash=tuple(DASH)),
-                Glyph(kind="line", label="Solid line: q99"),
+                Glyph(kind="line", label="Solid line: q99", stroke=1),
                 Glyph(
                     kind="swatch",
                     label="Shade: q05 to q95",
-                    colour=ocf.GREY_3,
-                    opacity=BAND_OPACITY,
+                    colour=ocf.BLACK_1,
+                    opacity=0.25,
                 ),
             ],
             [Glyph(kind="text", label="Lines and shade take the colour of the panel's arm")],
