@@ -59,10 +59,10 @@ settled before the reproduce code is reviewed (minor 1).
    gives 3 sd = 0.0218. Both are below the 0.0290 tolerance, so read literally, the run would
    stop at deviations the control passes. The one reading that fits the rest of the plan is a
    stop threshold above the tolerance. The reproduce code must use these constants:
-   - `reproduction_tolerance_crps` (0.029009), read from `frozen_tolerances.json` and never
+    - `reproduction_tolerance_crps` (0.029009), read from `frozen_tolerances.json` and never
      recomputed, for the pass-or-label decision on K5;
-   - the reference PM30 3.1032, or the JSON's `all_seeds_crps` 3.103156 (the two differ by 4e-5);
-   - a stop threshold written into the plan and the code before any R2 score is read. One choice
+    - the reference PM30 3.1032, or the JSON's `all_seeds_crps` 3.103156 (the two differ by 4e-5);
+    - a stop threshold written into the plan and the code before any R2 score is read. One choice
      is a multiple of the frozen tolerance, such as 2 × 0.0290. A second choice is 3 times the
      single-seed standard deviation of PM30's CRPS, computed from PM30's tables alone. The
      manager or the maintainer chooses.

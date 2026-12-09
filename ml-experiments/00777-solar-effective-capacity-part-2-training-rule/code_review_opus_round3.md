@@ -22,7 +22,8 @@ version>` into the stamp of `saturation.parquet` and `update_days.parquet`. The 
 `NGED/cleaned_power_time_series.delta` is at version 703. Its history shows a `WRITE` and a
 `VACUUM` every 6 to 12 hours (versions 648 to 703 between 2026-12-04 and 2026-12-09). Neither kind
 A `VACUUM` commit changes no rows. The saturation stage reads rows only up to a fixed end date
-(`:190`), so a `WRITE` of recent data probably leaves those rows unchanged. `write_saturation` checks its claim before computing anything. On a run after a new
+(`:190`), so a `WRITE` of recent data probably leaves those rows unchanged. `write_saturation`
+checks its claim before computing anything. On a run after a new
 version, `e745_paths.claim` raises `RefuseOverwriteError` ("Delete it ... by hand"), and the step
 exits 3. A run of `e00777_phases.sh` with no phase named re-runs saturation first. The script is
 meant to resume that way after an exit of 4 (GPU busy), 8 (budget), or 9 (load wait), so a resume
