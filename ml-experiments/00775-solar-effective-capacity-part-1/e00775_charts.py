@@ -117,12 +117,12 @@ def key_row(*, rows: list[list[Glyph]]) -> alt.LayerChart:
             if glyph.kind in ("dot", "diamond", "dotline"):
                 if glyph.kind == "dotline":
                     layers.append(
-                        base.mark_rule(color=glyph.colour, strokeWidth=2, aria=False).encode(
+                        base.mark_rule(color=glyph.colour, strokeWidth=2, aria=False).encode(  # ty: ignore[missing-attribute]
                             x=alt.value(x), x2=alt.value(x + width), y=alt.value(y)
                         )
                     )
                 layers.append(
-                    base.mark_point(
+                    base.mark_point(  # ty: ignore[missing-attribute]
                         shape="diamond" if glyph.kind == "diamond" else "circle",
                         filled=True,
                         size=glyph.size,
@@ -132,7 +132,7 @@ def key_row(*, rows: list[list[Glyph]]) -> alt.LayerChart:
                 )
             elif glyph.kind == "line":
                 layers.append(
-                    base.mark_rule(
+                    base.mark_rule(  # ty: ignore[missing-attribute]
                         color=glyph.colour,
                         strokeWidth=2,
                         strokeDash=list(glyph.dash) if glyph.dash else [1, 0],
@@ -141,7 +141,7 @@ def key_row(*, rows: list[list[Glyph]]) -> alt.LayerChart:
                 )
             elif glyph.kind == "vline":
                 layers.append(
-                    base.mark_rule(
+                    base.mark_rule(  # ty: ignore[missing-attribute]
                         color=glyph.colour,
                         strokeWidth=2,
                         strokeDash=list(glyph.dash) if glyph.dash else [1, 0],
@@ -154,7 +154,7 @@ def key_row(*, rows: list[list[Glyph]]) -> alt.LayerChart:
                 )
             elif glyph.kind == "swatch":
                 layers.append(
-                    base.mark_rect(color=glyph.colour, opacity=glyph.opacity, aria=False).encode(
+                    base.mark_rect(color=glyph.colour, opacity=glyph.opacity, aria=False).encode(  # ty: ignore[missing-attribute]
                         x=alt.value(x),
                         x2=alt.value(x + width),
                         y=alt.value(y - KEY_ROW_PX / 2 + 3),
@@ -163,7 +163,7 @@ def key_row(*, rows: list[list[Glyph]]) -> alt.LayerChart:
                 )
             label_x = x + (width + 6 if width else 0)
             layers.append(
-                base.mark_text(
+                base.mark_text(  # ty: ignore[missing-attribute]
                     align="left",
                     baseline="middle",
                     fontSize=KEY_FONT_PX,
@@ -172,7 +172,7 @@ def key_row(*, rows: list[list[Glyph]]) -> alt.LayerChart:
                 ).encode(x=alt.value(label_x), y=alt.value(y), text=alt.value(glyph.label))
             )
             x = label_x + KEY_CHAR_PX * len(glyph.label) + KEY_GAP_PX
-    return alt.layer(*layers).properties(width=PLOT_WIDTH, height=KEY_ROW_PX * len(rows))
+    return alt.layer(*layers).properties(width=PLOT_WIDTH, height=KEY_ROW_PX * len(rows))  # ty: ignore[invalid-explicit-return]
 
 
 def arm_glyphs(*, kind: str = "line", arms: tuple[str, ...] = tuple(ARM_COLOURS)) -> list[Glyph]:
@@ -465,7 +465,9 @@ def tail_chart(*, contrasts: pl.DataFrame, files: list[str]) -> alt.VConcatChart
             )
             layers.append(
                 alt.Chart(pl.DataFrame({"x": [rule], "label": [rule_label]}))  # ty: ignore[missing-attribute]
-                .mark_text(align="left", dx=4, dy=-4, color=REFERENCE_COLOUR, baseline="bottom", aria=False)
+                .mark_text(
+                    align="left", dx=4, dy=-4, color=REFERENCE_COLOUR, baseline="bottom", aria=False
+                )
                 .encode(x="x:Q", text="label:N", y=alt.value(0))
             )
         panels.append(alt.layer(*layers).properties(width=PLOT_WIDTH, height=36 * len(files)))
@@ -661,7 +663,13 @@ def clip_chart(*, files: tuple[str, ...] = paths.GRID_FILES) -> alt.VConcatChart
                         ],
                         range=[ocf.BRAND_ORANGE, ocf.DATA_BLUE_LIGHT],
                     ),
-                    legend=alt.Legend(title=None, orient="top", direction="horizontal"),
+                    legend=alt.Legend(
+                        title=None,
+                        orient="top",
+                        direction="horizontal",
+                        labelLimit=PLOT_WIDTH,
+                        symbolType="square",
+                    ),
                 ),
             )
             .properties(width=PLOT_WIDTH, height=130, title=file)
