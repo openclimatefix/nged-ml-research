@@ -325,6 +325,30 @@ practice itself.** State in the plan which of them the experiment follows.
   reads `PASS` or `FAIL`. After a `PASS`, the worker writes the new experiment's own marker, which
   cites the verdict file and the review of the experiment's own scripts. After a `FAIL`, the worker
   stops and tells the manager.
+- **The review gate has two tiers, set by the plan's GPU-process-hours and by whether the fit code
+  is new.** The tiers differ in markers and not in reviews: a marker records that a review happened,
+  and the review is what catches mistakes. The plan names the tier before any run, and the manager
+  confirms the tier in the brief (the maintainer confirms it where no manager runs). Where both
+  tiers could apply, the full tier wins. The smoke test of the "Standing practices" section runs in
+  both tiers.
+    - **Light tier: a verdict file and no markers.** The tier overrides the marker steps of the
+      three bullets above. It covers two cases. One is a refit that reuses reviewed fit code
+      without editing it, whose plan puts all the refits of that code in one brief or series under
+      about 1 GPU-process-hour. The other is CPU-only scoring and analysis that fit no model of any
+      kind. The read-only Opus reviewer of the reuse bullet writes the verdict file, ending in
+      `PASS` or `FAIL`, and for scoring and analysis that reviewer reads the new scorer and driver
+      code. The verdict file states the tier, the plan's GPU-process-hour estimate, and the commit
+      or the file hashes it reviewed. The scripts need no marker check, and a worker starts the run
+      after a `PASS`.
+    - **Full tier: every marker.** The tier covers any new or edited fit code, and any run whose
+      plan puts it above about 1 GPU-process-hour. The scripts check each phase's marker as the
+      "Never let a script run a stage past its review gate" bullet says, and the Opus code review
+      of new fit code stays.
+    - **A light-tier run has a hard cap.** The launcher sets the cap at about 1 GPU-process-hour,
+      for example with `systemd-run`'s `RuntimeMaxSec=`, so a wrong estimate ends the run. Outputs
+      produced past the cap are unreviewed. An edit after the `PASS` voids the verdict. In both
+      cases the worker stops, tells the manager, and does not restart until the full tier's
+      reviews and markers exist.
 - **Test a harness at mid-day onsets, and check its output against an oracle.** A unit test that
   places an event at midnight can hide a divisor that starts the day at midnight instead of at the
   event's first half-hour, and a divisor that started the day at midnight inflated one earlier
