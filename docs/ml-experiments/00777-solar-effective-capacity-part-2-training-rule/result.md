@@ -621,9 +621,10 @@ known-answer threshold; every other farm takes the fallback** (mu of 0 and a spr
 every row. **An activity gate stops arm F from earning `supported` by doing nothing:** arm F's line
 is `inconclusive (inactive)` unless at least three farms are active and at least 20% of the
 headline rows carry a location or a spread that differs from the fallback. Bar 1 and the activity
-gate count the same farms and need the same number, three. The report prints the update-day counts
-per farm, month, and threshold, and the start-day counts of the known-answer test, before any bar
-is scored.
+gate count the same farms and need the same number, three. Because a farm must pass bar 1 to be
+active, a failed bar 1 implies a failed activity gate. The report prints the update-day counts per
+farm, month, and threshold, and the start-day counts of the known-answer test, before any bar is
+scored.
 
 #### Known-answer test and real-data controls
 
@@ -865,7 +866,10 @@ check added.** The guard of an arm passes when all five conditions hold:
 - **Arm F's line:** `supported` means arm F passes the harm guard and the upper end of KF1-B is
   below +2.0 points, which reads as "does no harm"; a gain is reported if KF1-B or KF1-CRPS lies
   wholly below zero, and is not required. A failed estimator bar or anchor gate gives
-  `inconclusive`, and a failed activity gate gives `inconclusive (inactive)`.
+  `inconclusive`, and a failed activity gate gives `inconclusive (inactive)`. A farm is active only
+  if it passes bar 1, so a failed bar 1 also fails the activity gate. Arm F's line then reads
+  `inconclusive`, the first match, and prints beside it both the failed bars and the failed
+  activity gate.
 
 **The pre-registered numbers are reported first, and every number designed after the first score is
 labelled post hoc.** Every contrast prints the change in the normalised MAE of the median beside it.

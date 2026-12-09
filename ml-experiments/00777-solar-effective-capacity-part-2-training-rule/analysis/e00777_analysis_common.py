@@ -115,6 +115,8 @@ CUBE_SEEDS: Final[dict[str, tuple[int, ...]]] = {
 """The seeds each arm's cube holds; R2 and PA serve the 20-seed set from their first 20 seeds."""
 HEADLINE_ROWS: Final[int] = 434_600
 FARM_DAYS: Final[int] = 477
+T_ROWS: Final[int] = 11_138
+"""Headline rows flagged `clear` whose farm-day is one of the 477 eligible farm-days: T's rows."""
 DAY_AHEAD_DAYS: Final[tuple[float, float]] = (0.5, 1.5)
 """Lead from the 12:00 UTC origin, in days, of a day-ahead half-hour (12 to 36 hours)."""
 KEYS: Final[list[str]] = ["time_series_id", "valid_time", "nwp_init_time"]
@@ -194,6 +196,12 @@ class RowSpace:
     """The farm-day (0 to 476) of each entry of `day_row`."""
     obs_peak: np.ndarray
     """Each scored farm-day's observed peak in MW."""
+    t_rows: np.ndarray
+    """True at the headline rows that T reads: part 1's `clear` rows of the 477 scored farm-days.
+
+    Part 1's `clear` flag also marks 52 forecast-clear farm-days that fail the 90% observation
+    test; the plan's `decision_rule` defines T on the 477 eligible farm-days only.
+    """
 
 
 def row_space(*, reference: Path) -> RowSpace:
@@ -236,6 +244,21 @@ def row_space(*, reference: Path) -> RowSpace:
     zero = ~flagged["daylight"].to_numpy() | e742_export.night_mask(frame=flagged)
     based = base.select(*KEYS, "capacity_mw", "actual").join(keys, on=KEYS, how="left")
     dayed = day_ahead.join(keys, on=KEYS, how="left")
+    t_rows = (
+        base.select(*FARM_DAY, "clear")
+        .join(
+            days.select(FARM_DAY).with_columns(scored=True),
+            on=FARM_DAY,
+            how="left",
+            maintain_order="left",
+        )
+        .select(pl.col("clear") & pl.col("scored").fill_null(value=False))["clear"]
+        .to_numpy()
+    )
+    t_days = base.filter(pl.Series(t_rows)).select(FARM_DAY).unique().height
+    if int(t_rows.sum()) != T_ROWS or t_days != FARM_DAYS:
+        msg = f"T reads {int(t_rows.sum())} rows on {t_days} farm-days, not 11,138 on 477"
+        raise AssertionError(msg)
     return RowSpace(
         keys=keys,
         zero=zero,
@@ -247,6 +270,7 @@ def row_space(*, reference: Path) -> RowSpace:
         day_row=dayed["row"].to_numpy(),
         day_index=dayed["day"].to_numpy(),
         obs_peak=days["obs_peak_mw"].to_numpy().astype(np.float64),
+        t_rows=t_rows,
     )
 
 

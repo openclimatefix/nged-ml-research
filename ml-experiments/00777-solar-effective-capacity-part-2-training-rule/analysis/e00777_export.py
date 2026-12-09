@@ -24,7 +24,7 @@ Peak memory is about 7.5 GB, measured on R2: one 30-seed arm's 11 million table 
 mean, and the daylight flags of the PM inputs. The arms are written one at a time.
 
     export DATA_PATH_INTERNAL=<path to the internal data folder>
-    PYTHONPATH=<618, 666, 742, 745, 775, and 777 folders>:<777 folder>/analysis \
+    PYTHONPATH=<618, 666, 742, 743, 745, 775, and 777 folders>:<777 folder>/analysis \
         systemd-run --user --scope -p MemoryMax=16G -p MemorySwapMax=0 -p OOMPolicy=continue \
         .venv/bin/python ml-experiments/00777-*/analysis/e00777_export.py [--arms R2 TA] \
         [--check-dir <a scratch folder>]

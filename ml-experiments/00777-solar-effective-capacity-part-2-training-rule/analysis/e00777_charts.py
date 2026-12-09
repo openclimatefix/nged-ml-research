@@ -3,7 +3,8 @@
 
 The charts follow the repository's `dataviz` skill: colours from `plotting.ocf_theme`, colour first,
 width `studies.charts.CONTENT_WIDTH_PX`, keys above the plot, SVG through `svgo` (experiment 742's
-`save`, which also writes a PNG to check the render), and every chart self-contained. Each key is a
+`optimise`; a PNG to check the render goes to the private `charts/png/`, never to `docs/`), and
+every chart self-contained. Each key is a
 small chart of its own, drawn with the same marks as the plot (part 1's `key_row`), so every glyph
 matches its mark: a dashed line is a short dashed line, a band a swatch of the same shade, a rule a
 short rule, an interval a short bar with a dot. Farms carry part 1's labels "Solar farm A" to
@@ -20,16 +21,17 @@ carry no farm label; and every mark that draws a farm's series sets `aria=False`
    119, C, D, E, F): B, the share above q99, T, and CRPS with 95% intervals, one striped row per
    system as in experiment 700's `dot_chart`.
 3. `fig3_loss`: training and stopping-window loss against the epoch, seed 100, one panel per
-   fitted arm, a colour per refit, the stored epoch as a dotted rule. `fig3_parameters`: arm D's
-   and E's per-farm scale exp(lambda_f) (solid) and arm C's and D's spread sigma_f (dashed, right
-   axis) against the epoch at refit 1, seed 100, one panel per farm, the stored epoch as a dot.
+   fitted arm, a colour per refit, the stored epoch as a dotted rule. `fig3_parameters`: the mean
+   over the six farms of arm D's and E's per-farm scale exp(lambda_f) (solid) and of arm C's and
+   D's spread sigma_f (dashed, right axis) against the epoch at refit 1, seed 100, the stored epoch
+   as a dot; no single farm's parameter is drawn.
 4. `fig4_horizon`: the forecast behind example day 3 over its 14 days, R2's band, and the median
    of R2, TA, and F against observed power, by days since the origin.
 5. `fig5_saturation`: every saturating farm's bin quantiles over its hinge height against
    irradiance over its G_sat, the normalised hinge, and rules at 1.0 and 1.15.
-6. `fig6_known_answer`: (a) recall of planted steps against update days by step size with the
-   8% bar; (b) four example runs of the test part: the truth, the causal median, its level
-   interval.
+6. `fig6_known_answer`: (a) recall of planted steps against update days by step size with bar
+   1 (80% by 15 update days) and whether it passed; (b) four example runs of the test part: the
+   truth, the causal median, and its level interval at the origin 3 days after each update day.
 7. `fig7_capacity` (private): each farm's causal median and level interval of the capacity over
    the stored effective capacity, the update-day observations, and 1.0, against years since the
    farm's first update day.
@@ -43,19 +45,21 @@ Purple, D Data Sky, E Data Green, F Brand Orange; PB and E, PA and F, and PM30 a
 but never a chart.
 
     export DATA_PATH_INTERNAL=<path to the internal data folder>
-    PYTHONPATH=<618, 666, 742, 745, 775, and 777 folders>:<777 folder>/analysis \
+    PYTHONPATH=<618, 666, 742, 743, 745, 775, and 777 folders>:<777 folder>/analysis \
         systemd-run --user --scope -p MemoryMax=16G -p MemorySwapMax=0 -p OOMPolicy=continue \
         .venv/bin/python ml-experiments/00777-*/analysis/e00777_charts.py [--figures 1 2] \
         [--check-dir <a scratch folder>]
 
 `--check-dir` reads the export and the scores from the scratch folder that the export and the
 scorer wrote with the same option, and writes every figure to `<folder>/charts/`, without the
-review marker. Peak memory is under 2 GB: each figure reads only the rows it draws.
+review marker, a claim, or a stamp. Otherwise the run claims, and after drawing stamps, a manifest
+in the private `charts/` folder (`manifest_figures_<figures>.json`, the SHA-256 of every SVG and
+PNG written), whose stamp hashes the scripts and every input file the figures read. Peak memory is
+under 2 GB: each figure reads only the rows it draws.
 """
 
 import argparse
 import json
-import math
 import os
 from pathlib import Path
 from typing import Any, Final, Literal, NamedTuple
@@ -81,7 +85,7 @@ from studies import charts
 
 e745_paths.require_attributes(
     required={
-        e742_charts: ("save",),
+        e742_charts: ("optimise",),
         charts: ("CONTENT_WIDTH_PX", "wrapped"),
         known_answer: ("recall_table",),
         capacity: (
@@ -90,6 +94,7 @@ e745_paths.require_attributes(
             "ESTIMATES_PATH",
             "NOW_PATH",
             "COMFORT_FACTOR",
+            "refit_version",
         ),
         e618: ("Z90",),
     }
@@ -139,7 +144,12 @@ BAND_COLOUR: Final[str] = ocf.GREY_3
 BAND_OPACITY: Final[float] = 0.6
 DASH: Final[list[int]] = [4, 3]
 DOT_DASH: Final[list[int]] = [2, 2]
+STORED_EPOCH_STROKE: Final[float] = 2.0
 REFERENCE_COLOUR: Final[str] = ocf.BLACK_1
+STYLE_COLOUR: Final[str] = ocf.ENSEMBLE_LINE
+"""The grey of a key glyph that explains a line style or a mark worn by every arm's colour."""
+INTERVAL_CAP: Final[str] = "butt"
+"""The stroke cap of every interval rule, in the plot and in the key alike."""
 STRIPE_COLOUR: Final[str] = "#EDEDED"
 OBSERVED_SIZE: Final[int] = 22
 OBSERVED_OPACITY: Final[float] = 0.45
@@ -156,6 +166,7 @@ MARKER_FILES: Final[tuple[str, ...]] = (
     "analysis/e00777_charts.py",
     "analysis/e00777_analysis_common.py",
 )
+SVG_LIMIT_BYTES: Final[int] = 500_000
 
 
 class Glyph(NamedTuple):
@@ -172,6 +183,8 @@ class Glyph(NamedTuple):
     stroke: float = 2.0
     """The stroke width of a line, as drawn in the plot."""
     shape: str = "circle"
+    filled: bool = True
+    """Whether a dot, or an interval's dot, is filled (`hollow` is always unfilled)."""
 
 
 def mark(kind: MarkType, **properties: Any) -> alt.MarkDef:
@@ -200,7 +213,13 @@ def key_row(*, rows: list[list[Glyph]]) -> alt.LayerChart:
                 if glyph.kind == "interval":
                     layers.append(
                         alt.Chart(
-                            anchor, mark=mark("rule", color=glyph.colour, strokeWidth=glyph.stroke)
+                            anchor,
+                            mark=mark(
+                                "rule",
+                                color=glyph.colour,
+                                strokeWidth=glyph.stroke,
+                                strokeCap=INTERVAL_CAP,
+                            ),
                         ).encode(x=alt.value(x), x2=alt.value(x + width), y=alt.value(y))
                     )
                 layers.append(
@@ -209,7 +228,7 @@ def key_row(*, rows: list[list[Glyph]]) -> alt.LayerChart:
                         mark=mark(
                             "point",
                             shape=glyph.shape,
-                            filled=glyph.kind != "hollow",
+                            filled=glyph.filled and glyph.kind != "hollow",
                             size=glyph.size,
                             color=glyph.colour,
                             opacity=glyph.opacity,
@@ -474,8 +493,14 @@ def overlay(*, arms: tuple[str, ...], picked: pl.DataFrame, name: str) -> alt.VC
                 Glyph(
                     kind="dot", label="observed power", opacity=OBSERVED_OPACITY, size=OBSERVED_SIZE
                 ),
-                Glyph(kind="line", label="dashed: median (q50)", dash=tuple(DASH)),
-                Glyph(kind="line", label="solid: q99"),
+                Glyph(
+                    kind="line",
+                    label="dashed: median (q50)",
+                    colour=STYLE_COLOUR,
+                    dash=tuple(DASH),
+                ),
+                Glyph(kind="line", label="solid: q99", colour=STYLE_COLOUR),
+                Glyph(kind="text", label="(each in its arm's colour)"),
             ],
             arm_glyphs(arms=arms[:2]),
             arm_glyphs(arms=arms[2:]),
@@ -619,7 +644,7 @@ def tail_chart(
                 x=alt.value(0),
                 x2=alt.value(PLOT_WIDTH - 120),
             ),
-            alt.Chart(data, mark=mark("rule", strokeWidth=1.5)).encode(
+            alt.Chart(data, mark=mark("rule", strokeWidth=1.5, strokeCap=INTERVAL_CAP)).encode(
                 x=alt.X("lower_95:Q", title=metric_title, scale=alt.Scale(zero=False)),
                 x2="upper_95:Q",
                 y=alt.Y("row:Q", scale=y_scale, axis=axis),
@@ -651,7 +676,8 @@ def tail_chart(
             [
                 Glyph(
                     kind="interval",
-                    label="dot and line: value and 95% interval",
+                    label="dot and line: value and 95% interval, in the arm's colour",
+                    colour=STYLE_COLOUR,
                     stroke=1.5,
                     size=60,
                 ),
@@ -734,21 +760,29 @@ def loss_chart(*, arms: tuple[str, ...]) -> alt.VConcatChart:
                     mark=mark("line", strokeDash=DASH),
                 ).encode(x=x, y="loss:Q", color=colour),
                 alt.Chart(
-                    pl.DataFrame(stored), mark=mark("rule", strokeDash=DOT_DASH, strokeWidth=2)
+                    pl.DataFrame(stored),
+                    mark=mark("rule", strokeDash=DOT_DASH, strokeWidth=STORED_EPOCH_STROKE),
                 ).encode(x="epoch:Q", color=colour),
             ).properties(width=PLOT_WIDTH, height=120, title=f"Arm {ARM_NAMES[arm]}")
         )
     key = key_row(
         rows=[
             [
-                Glyph(kind="line", label="solid: training loss"),
-                Glyph(kind="line", label="dashed: stopping-window loss", dash=tuple(DASH)),
+                Glyph(kind="line", label="solid: training loss", colour=STYLE_COLOUR),
+                Glyph(
+                    kind="line",
+                    label="dashed: stopping-window loss",
+                    colour=STYLE_COLOUR,
+                    dash=tuple(DASH),
+                ),
                 Glyph(
                     kind="vline",
-                    label="dotted rule: stored epoch, in its refit's colour",
+                    label="dotted rule: stored epoch",
+                    colour=STYLE_COLOUR,
                     dash=tuple(DOT_DASH),
-                    stroke=1.5,
+                    stroke=STORED_EPOCH_STROKE,
                 ),
+                Glyph(kind="text", label="(each in its refit's colour)"),
             ],
             [
                 Glyph(kind="line", label=name, colour=c)
@@ -771,83 +805,94 @@ def loss_chart(*, arms: tuple[str, ...]) -> alt.VConcatChart:
     )
 
 
-def parameter_chart(*, labels: dict[int, str]) -> alt.VConcatChart | None:
-    """Figure 3's second chart: the learned capacity parameters by epoch, a panel per farm."""
+def parameter_chart() -> alt.VConcatChart | None:
+    """Figure 3's second chart: the learned capacity parameters by epoch, averaged over farms.
+
+    Only the mean over the six farms is drawn, so no single farm's scale or spread (and no farm at
+    the bound of its scale) can be read from a public chart.
+    """
     series = [
-        ("D", "location", "D's per-farm scale", ocf.DATA_SKY, None),
-        ("E", "location", "E's per-farm scale", ocf.BRAND_ORANGE, None),
-        ("C", "spread", "C's spread", ocf.DATA_GREEN, DASH),
-        ("D", "spread", "D's spread", ocf.DATA_PURPLE, DASH),
+        ("D", "location", "D's scale", ARM_COLOURS["D"], "scale"),
+        ("E", "location", "E's scale", ARM_COLOURS["E"], "scale"),
+        ("C", "spread", "C's spread", ARM_COLOURS["C"], "spread"),
+        ("D", "spread", "D's spread", ARM_COLOURS["D"], "spread"),
     ]
-    records, stored = [], []
-    for arm, name, label, _, _ in series:
+    records = []
+    for arm, name, label, _, axis in series:
         record = history(arm=arm, refit_index=0)
         if record is None or name not in record.get("parameters", {}):
             continue
-        ids = analysis.series_ids(arm=arm)
         for e, values in enumerate(record["parameters_per_epoch"]):
-            for f, farm in enumerate(record["farms"]):
-                value = float(values[name][f])
-                records.append(
-                    {
-                        "farm": labels[ids[farm]],
-                        "series": label,
-                        "epoch": e + 1,
-                        "value": math.exp(value) if name == "location" else value,
-                        "stored": e + 1 == record["best_epoch"],
-                        "axis": "scale" if name == "location" else "spread",
-                    }
-                )
+            raw = np.asarray(values[name], dtype=np.float64)
+            records.append(
+                {
+                    "series": label,
+                    "epoch": e + 1,
+                    "value": float(np.mean(np.exp(raw) if name == "location" else raw)),
+                    "stored": e + 1 == record["best_epoch"],
+                    "axis": axis,
+                }
+            )
     if not records:
         return None
     data = pl.DataFrame(records)
-    stored = data.filter(pl.col("stored"))
-    domain = [s[2] for s in series]
     colour = alt.Color(
-        "series:N", scale=alt.Scale(domain=domain, range=[s[3] for s in series]), legend=None
+        "series:N",
+        scale=alt.Scale(domain=[s[2] for s in series], range=[s[3] for s in series]),
+        legend=None,
     )
     x = alt.X("epoch:Q", title="Epoch", scale=alt.Scale(domain=[1, 20], nice=False))
-    panels = []
-    for farm in sorted(data["farm"].unique().to_list()):
-        scale = data.filter((pl.col("farm") == farm) & (pl.col("axis") == "scale"))
-        spread = data.filter((pl.col("farm") == farm) & (pl.col("axis") == "spread"))
-        left = alt.layer(
+    scale = data.filter(pl.col("axis") == "scale")
+    spread = data.filter(pl.col("axis") == "spread")
+    left = alt.LayerChart(
+        layer=[
             alt.Chart(scale, mark=mark("line")).encode(
                 x=x,
-                y=alt.Y("value:Q", title="Per-farm scale exp(lambda)", scale=alt.Scale(zero=False)),
+                y=alt.Y(
+                    "value:Q",
+                    title="Mean per-farm scale exp(lambda)",
+                    scale=alt.Scale(zero=False),
+                ),
                 color=colour,
             ),
-            alt.Chart(
-                stored.filter((pl.col("farm") == farm) & (pl.col("axis") == "scale")),
-                mark=mark("circle", size=40),
-            ).encode(x=x, y="value:Q", color=colour),
-        )
-        right = alt.layer(
+            alt.Chart(scale.filter(pl.col("stored")), mark=mark("circle", size=40)).encode(
+                x=x, y="value:Q", color=colour
+            ),
+        ]
+    )
+    right = alt.LayerChart(
+        layer=[
             alt.Chart(spread, mark=mark("line", strokeDash=DASH)).encode(
                 x=x,
-                y=alt.Y("value:Q", title="Spread sigma (log units)", axis=alt.Axis(orient="right")),
+                y=alt.Y(
+                    "value:Q",
+                    title="Mean spread sigma (log units)",
+                    axis=alt.Axis(orient="right"),
+                ),
                 color=colour,
             ),
-            alt.Chart(
-                stored.filter((pl.col("farm") == farm) & (pl.col("axis") == "spread")),
-                mark=mark("circle", size=40),
-            ).encode(x=x, y="value:Q", color=colour),
-        )
-        panels.append(
-            alt.LayerChart(
-                layer=[left, right],
-                resolve=alt.Resolve(scale=alt.ScaleResolveMap(y="independent")),
-                width=PLOT_WIDTH - 40,
-                height=90,
-                title=farm,
-            )
-        )
+            alt.Chart(spread.filter(pl.col("stored")), mark=mark("circle", size=40)).encode(
+                x=x, y="value:Q", color=colour
+            ),
+        ]
+    )
+    plot = alt.LayerChart(
+        layer=[left, right],
+        resolve=alt.Resolve(scale=alt.ScaleResolveMap(y="independent")),
+        width=PLOT_WIDTH - 40,
+        height=160,
+    )
     key = key_row(
         rows=[
             [
                 Glyph(kind="line", label=series[0][2], colour=series[0][3]),
                 Glyph(kind="line", label=series[1][2], colour=series[1][3]),
-                Glyph(kind="dot", label="stored epoch", size=40),
+                Glyph(
+                    kind="dot",
+                    label="stored epoch, in the line's colour",
+                    colour=STYLE_COLOUR,
+                    size=40,
+                ),
             ],
             [
                 Glyph(
@@ -865,13 +910,14 @@ def parameter_chart(*, labels: dict[int, str]) -> alt.VConcatChart | None:
             ],
         ]
     )
-    return alt.vconcat(key, *panels).properties(
+    return alt.vconcat(key, plot).properties(
         title=title(
-            text="Learned capacity parameters by epoch, refit 1, seed 100",
+            text="Learned capacity parameters by epoch, refit 1, seed 100, mean over six farms",
             lines=[
                 (
-                    "Solid lines: the per-farm scale (1.0 means the farm's capacity_before) on the "
-                    "left axis. Dashed lines: the spread of the log capacity on the right axis."
+                    "Solid lines: the mean per-farm scale (1.0 means each farm's capacity_before) "
+                    "on the left axis. Dashed lines: the mean spread of the log capacity on the "
+                    "right axis. Arm colours as in every chart."
                 )
             ],
         )
@@ -947,7 +993,7 @@ def saturation_chart() -> alt.VConcatChart:
                 (
                     f"Every saturating farm and refit pooled, with no farm label ({table.height} "
                     f"fits). G_sat ranges from {float(np.min(g_sat.to_numpy())):.0f} to "
-                    f"{float(np.max(g_sat.to_numpy())):.0f} W/m2 over the fits. Half-hours with a "
+                    f"{float(np.max(g_sat.to_numpy())):.0f} W/m² over the fits. Half-hours with a "
                     "clear-sky "
                     "index of at least 0.9 and the sun at least 20 degrees up."
                 )
@@ -980,7 +1026,9 @@ def known_answer_chart(*, gates: dict) -> alt.VConcatChart:
     )
     bar = pl.DataFrame({"horizon": [BAR_HORIZON], "recall": [BAR_RECALL]})
     part_a = alt.layer(
-        alt.Chart(recall, mark=mark("line", point=True)).encode(
+        alt.Chart(
+            recall, mark=mark("line", point=alt.OverlayMarkDef(aria=False, filled=True))
+        ).encode(
             x=x,
             y=alt.Y(
                 "recall:Q",
@@ -993,7 +1041,12 @@ def known_answer_chart(*, gates: dict) -> alt.VConcatChart:
             bar, mark=mark("point", shape="diamond", filled=True, size=90, color=ocf.BLACK_1)
         ).encode(x=x, y="recall:Q"),
     ).properties(
-        width=PLOT_WIDTH, height=180, title="(a) Recall of planted steps, both signs, test part"
+        width=PLOT_WIDTH,
+        height=180,
+        title=(
+            "(a) Recall of planted steps, both signs, test part: bar 1 "
+            + ("passes" if gates["bars"].get("bar1", False) else "FAILED")
+        ),
     )
     test = table.filter(pl.col("part") == "test")
     widen = float(gates["widen"])
@@ -1069,8 +1122,21 @@ def known_answer_chart(*, gates: dict) -> alt.VConcatChart:
             lines=[
                 (
                     "Planted on each tested farm's own update-day series (test part), pooled over "
-                    "farms and step directions in (a). Each run in (b) is the middle start day of "
-                    "its scenario."
+                    "farms and step directions in (a). Bar 1 "
+                    + (
+                        "passes"
+                        if gates["bars"].get("bar1", False)
+                        else "(80% recall by 15 update days) failed"
+                    )
+                    + ", so "
+                    + (
+                        "the farms that pass it can be active in arm F."
+                        if gates["bars"].get("bar1", False)
+                        else "arm F is inconclusive and its activity gate fails too."
+                    )
+                    + " Each run in (b) is the middle start day of its scenario; its interval is "
+                    "the one served at the origin 3 days after each update day, as the bar-2 "
+                    "coverage reads it, so its drift term covers those 3 days."
                 )
             ],
         )
@@ -1085,11 +1151,28 @@ def site_capacity() -> dict[str, tuple[int, float]]:
     }
 
 
+def serving_version(updates: pl.DataFrame) -> pl.DataFrame:
+    """Keep each update day once: at the threshold of the refit that serves the day.
+
+    A day before refit 1 takes refit 1's threshold, as the deliverable's estimates do.
+    """
+    refits = [r.date() for r in paths.REFITS]
+    versions = [capacity.refit_version(r) for r in paths.REFITS]
+    index = np.maximum(
+        np.searchsorted(
+            np.asarray(refits, dtype="datetime64[D]"), updates["day"].to_numpy(), side="right"
+        )
+        - 1,
+        0,
+    )
+    return updates.filter(pl.col("version") == pl.Series([versions[i] for i in index]))
+
+
 def capacity_chart(*, labels: dict[int, str]) -> alt.VConcatChart:
     """Figure 7 (private): each farm's causal capacity over the stored capacity through time."""
     estimates = pl.read_parquet(capacity.ESTIMATES_PATH)
-    updates = pl.read_parquet(paths.CAPACITY_DIR / "update_days.parquet").filter(
-        pl.col("update") & (pl.col("version") != "known_answer")
+    updates = serving_version(
+        pl.read_parquet(paths.CAPACITY_DIR / "update_days.parquet").filter(pl.col("update"))
     )
     sites = site_capacity()
     panels = []
@@ -1152,27 +1235,20 @@ def capacity_chart(*, labels: dict[int, str]) -> alt.VConcatChart:
 
 def now_chart(*, labels: dict[int, str]) -> alt.VConcatChart:
     """Figure 8 (private): the capacity at the latest origin and at the latest refit, per farm."""
-    estimates = pl.read_parquet(capacity.ESTIMATES_PATH)
     now = pl.read_parquet(capacity.NOW_PATH)
-    latest_refit = paths.REFITS[-1].date()
-    sites = site_capacity()
-    rows = []
-    for name, frame in (
-        ("latest origin", now),
-        ("latest refit", estimates.filter(pl.col("origin_date") == latest_refit)),
-    ):
-        for r in frame.iter_rows(named=True):
-            ts_id, stored = sites[r["site"]]
-            rows.append(
-                {
-                    "farm": labels[ts_id],
-                    "when": name,
-                    "median": r["median_mw"] / stored,
-                    "low": r["level_p05_mw"] / stored,
-                    "high": r["level_p95_mw"] / stored,
-                    "offset": -0.15 if name == "latest origin" else 0.15,
-                }
-            )
+    rows = [
+        {
+            "farm": labels[int(r["time_series_id"])],
+            "when": name,
+            "median": r[f"{prefix}_median_share"],
+            "low": r[f"{prefix}_level_p05_share"],
+            "high": r[f"{prefix}_level_p95_share"],
+            "offset": -0.15 if name == "latest origin" else 0.15,
+        }
+        for r in now.iter_rows(named=True)
+        for name, prefix in (("latest origin", "latest_origin"), ("latest refit", "latest_refit"))
+        if r[f"{prefix}_median_share"] is not None
+    ]
     data = pl.DataFrame(rows)
     farms = sorted(data["farm"].unique().to_list())
     data = data.with_columns(
@@ -1195,7 +1271,9 @@ def now_chart(*, labels: dict[int, str]) -> alt.VConcatChart:
     ):
         part = data.filter(pl.col("when") == name)
         layers += [
-            alt.Chart(part, mark=mark("rule", color=colour, strokeWidth=1.5)).encode(
+            alt.Chart(
+                part, mark=mark("rule", color=colour, strokeWidth=1.5, strokeCap=INTERVAL_CAP)
+            ).encode(
                 x=alt.X(
                     "low:Q",
                     title="Capacity / stored effective capacity",
@@ -1233,6 +1311,7 @@ def now_chart(*, labels: dict[int, str]) -> alt.VConcatChart:
                     stroke=1.5,
                     size=70,
                     shape="diamond",
+                    filled=False,
                 )
             ],
         ]
@@ -1252,6 +1331,52 @@ def now_chart(*, labels: dict[int, str]) -> alt.VConcatChart:
 # ---------------------------------------------------------------------------------------------
 
 
+def save(*, chart: alt.TopLevelMixin, name: str, public: bool, written: list[Path]) -> None:
+    """Write a chart's optimised SVG to the docs or private folder, and its PNG to the private one.
+
+    The PNG only checks the render, so it never goes to `docs/`: it goes to `charts/png/`.
+    """
+    folder = analysis.FOLDERS.page if public else analysis.FOLDERS.private_charts
+    pngs = analysis.FOLDERS.private_charts / "png"
+    folder.mkdir(parents=True, exist_ok=True)
+    pngs.mkdir(parents=True, exist_ok=True)
+    svg = folder / f"{name}.svg"
+    png = pngs / f"{name}.png"
+    chart.save(svg)
+    chart.save(png, scale_factor=1.0)
+    e742_charts.optimise(svg)
+    size = svg.stat().st_size
+    if size >= SVG_LIMIT_BYTES:
+        msg = f"{name}.svg is {size:,} bytes, over the 500 KB limit"
+        raise AssertionError(msg)
+    written += [svg, png]
+    print(f"wrote {svg} ({size / 1000:.0f} KB) and {png}", flush=True)
+
+
+def chart_inputs() -> list[Path]:
+    """Return every input file that exists among those the figures read."""
+    candidates = [
+        *(served_path(a) for a in (*analysis.ARMS, "R2-20", "PA-20")),
+        analysis.FOLDERS.scores / "farm_days.parquet",
+        analysis.FOLDERS.scores / "contrasts.parquet",
+        paths.E775_BASE_ROWS_PATH,
+        paths.E775_LABELS_PATH,
+        *(
+            paths.CAPACITY_DIR / n
+            for n in ("saturation.parquet", "update_days.parquet", "known_answer.parquet")
+        ),
+        paths.CAPACITY_DIR / "gates.json",
+        capacity.ESTIMATES_PATH,
+        capacity.NOW_PATH,
+        *(
+            paths.table_path(arm=a, refit=r, seed=100).with_suffix(".json")
+            for a in paths.FITTED_ARMS
+            for r in paths.REFITS
+        ),
+    ]
+    return sorted({p for p in candidates if p.exists()})
+
+
 def available(arms: tuple[str, ...]) -> tuple[str, ...]:
     """Return the arms whose served forecast exists."""
     return tuple(a for a in arms if served_path(a).exists())
@@ -1269,15 +1394,37 @@ def main() -> None:  # noqa: PLR0912, PLR0915 - one figure per branch
         analysis.use_check_dir(args.check_dir)
     else:
         paths.require_marker(phase="charts", data_files=MARKER_FILES)
-    public = analysis.FOLDERS.page
-    private = analysis.FOLDERS.private_charts
+    figures = sorted(set(args.figures))
+    manifest = analysis.FOLDERS.private_charts / (
+        "manifest_figures_" + "-".join(map(str, figures)) + ".json"
+    )
+    stamp = ""
+    if not analysis.FOLDERS.check:
+        stamp = e745_paths.code_stamp(
+            scripts=[
+                Path(__file__),
+                analysis.ANALYSIS_DIR / "e00777_analysis_common.py",
+                paths.CODE_DIR / "e00777_common.py",
+                Path(capacity.__file__),
+                Path(known_answer.__file__),
+                Path(e742_charts.__file__),
+            ],
+            options=f"figures={figures} inputs=" + paths.inputs_digest(files=chart_inputs()),
+        )
+        if not paths.claim_outputs(outputs=[manifest], stamp=stamp):
+            print("these figures exist with this stamp; kept", flush=True)
+            return
+    written: list[Path] = []
     labels = analysis.labels()
     scored = (analysis.FOLDERS.scores / "farm_days.parquet").exists() and served_path("R2").exists()
     picked = pick_days() if scored else None
     if 1 in args.figures and picked is not None:
         for arm in available(("R2", "TA", "PA", "PB", "C", "D", "E", "F")):
-            e742_charts.save(
-                chart=gallery(arm=arm, picked=picked), name=f"fig1_gallery_{arm}", folder=public
+            save(
+                chart=gallery(arm=arm, picked=picked),
+                name=f"fig1_gallery_{arm}",
+                public=True,
+                written=written,
             )
         for arms, name in (
             (("R2", "TA", "PA", "PB"), "margin"),
@@ -1285,10 +1432,11 @@ def main() -> None:  # noqa: PLR0912, PLR0915 - one figure per branch
         ):
             present = available(arms)
             if len(present) > 1:
-                e742_charts.save(
+                save(
                     chart=overlay(arms=present, picked=picked, name=name),
                     name=f"fig1_overlay_{name}",
-                    folder=public,
+                    public=True,
+                    written=written,
                 )
     contrasts_path = analysis.FOLDERS.scores / "contrasts.parquet"
     if 2 in args.figures and contrasts_path.exists():
@@ -1299,44 +1447,56 @@ def main() -> None:  # noqa: PLR0912, PLR0915 - one figure per branch
         cap = [("R2-20", "absolute R2 (20)")] + [
             (a, f"absolute {a} (20)") for a in ("C", "D", "E", "F")
         ]
-        e742_charts.save(
+        save(
             chart=tail_chart(contrasts=contrasts, systems=margin, name="margin arms"),
             name="fig2_tail_margin",
-            folder=public,
+            public=True,
+            written=written,
         )
         if contrasts.filter(pl.col("seed_set") == "20").height:
-            e742_charts.save(
+            save(
                 chart=tail_chart(contrasts=contrasts, systems=cap, name="capacity arms"),
                 name="fig2_tail_capacity",
-                folder=public,
+                public=True,
+                written=written,
             )
     if 3 in args.figures:
         fitted = tuple(a for a in paths.FITTED_ARMS if history(arm=a, refit_index=0) is not None)
-        e742_charts.save(chart=loss_chart(arms=fitted), name="fig3_loss", folder=public)
-        parameters = parameter_chart(labels=labels)
+        save(chart=loss_chart(arms=fitted), name="fig3_loss", public=True, written=written)
+        parameters = parameter_chart()
         if parameters is not None:
-            e742_charts.save(chart=parameters, name="fig3_parameters", folder=public)
+            save(chart=parameters, name="fig3_parameters", public=True, written=written)
     if 4 in args.figures and picked is not None:
-        e742_charts.save(
+        save(
             chart=horizon(picked=picked, arms=available(("R2", "TA", "F"))),
             name="fig4_horizon",
-            folder=public,
+            public=True,
+            written=written,
         )
     if 5 in args.figures:
-        e742_charts.save(chart=saturation_chart(), name="fig5_saturation", folder=public)
+        save(chart=saturation_chart(), name="fig5_saturation", public=True, written=written)
     if 6 in args.figures:
         gates = json.loads((paths.CAPACITY_DIR / "gates.json").read_text())
-        e742_charts.save(
-            chart=known_answer_chart(gates=gates), name="fig6_known_answer", folder=public
+        save(
+            chart=known_answer_chart(gates=gates),
+            name="fig6_known_answer",
+            public=True,
+            written=written,
         )
     if capacity.ESTIMATES_PATH.exists():
         if 7 in args.figures:
-            e742_charts.save(
-                chart=capacity_chart(labels=labels), name="fig7_capacity", folder=private
+            save(
+                chart=capacity_chart(labels=labels),
+                name="fig7_capacity",
+                public=False,
+                written=written,
             )
         if 8 in args.figures and capacity.NOW_PATH.exists():
-            e742_charts.save(
-                chart=now_chart(labels=labels), name="fig8_capacity_now", folder=private
+            save(
+                chart=now_chart(labels=labels),
+                name="fig8_capacity_now",
+                public=False,
+                written=written,
             )
     else:
         print(
@@ -1348,6 +1508,11 @@ def main() -> None:  # noqa: PLR0912, PLR0915 - one figure per branch
             "Figures 1 and 4 wait for the export of R2 and the scorer's farm_days.parquet",
             flush=True,
         )
+    record = {path.name: paths.file_sha256(path) for path in written}
+    analysis.FOLDERS.private_charts.mkdir(parents=True, exist_ok=True)
+    paths.write_json(path=manifest, payload={"figures": figures, "files": record})
+    if not analysis.FOLDERS.check:
+        paths.stamp_outputs(outputs=[manifest], stamp=stamp)
 
 
 if __name__ == "__main__":
