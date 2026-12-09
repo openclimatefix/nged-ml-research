@@ -118,27 +118,43 @@ subtitle, axis titles, and legend alone:
 - which direction is better, in words: "Mean absolute error (% of capacity; smaller is better)", or
   "Mean absolute error minus ERA5's (points of capacity; more negative is better)";
 - what zero means, on a labelled reference rule ("same as ERA5");
-- what a dot, a line, and a shade mean, each as its own legend entry (see "Legends" below);
+- what a dot, a line, and a shade mean, each as its own legend entry (see "Legends" below), with the
+  zero line also labelled on the plot;
 - the scope: which generators, which region, and which period.
 
 ## Legends
 
-**Explain every mark in the legend, with a glyph that looks like the mark.** A reader must never
-have to guess what a grey circle, a dashed line, or a shaded band stands for. Each mark that
-carries information gets its own legend entry, and the glyph in the legend is a short sample of
-that mark:
+**Explain every mark that carries information in the legend, with a glyph that looks like the mark.**
+A reader must never have to guess what a grey circle, a dashed line, or a shaded band stands for.
+Gridlines, alternating row stripes, and axes need no entry. Everything else the reader is meant to
+read does, and the glyph in the legend is a short sample of that mark:
 
-- a dashed line gets a short dashed line in the same colour and dash pattern;
-- a dot gets a dot of the same colour and size;
-- a shaded band gets a swatch of the same shade;
-- a reference rule gets a short line of the same style, labelled with what it marks.
+- a dashed or dotted line gets a short line with the same colour, dash pattern, and width;
+- a dot or another point shape gets that shape at the same colour and size;
+- a shaded band, a highlighted period, or a shaded background gets a swatch of the same shade;
+- a reference rule gets a short line of the same style, labelled with what it marks;
+- an interval bar or whisker gets a short bar with caps;
+- a size or opacity encoding gets a short ladder of its steps, and a continuous colour scale gets
+  a gradient bar.
 
-A subtitle sentence ("Dots: observed power") does not replace the legend entry. Use it as well when
-the legend entry needs a longer explanation. In Altair, give each mark its own constant-field
-encoding with an explicit scale `domain` and `range` on `color`, `strokeDash`, or `shape`, so that
-the legend draws the glyph. Where Altair cannot draw a glyph, such as a band, add a layer of the
-same colour at the same opacity with a legend entry. After drawing the chart, render it and check
-every legend glyph against its mark. A chart that leaves a mark unexplained is not finished.
+**A sentence in the subtitle or a label on the mark does not replace the legend entry.** Add a
+subtitle sentence as well when the legend entry needs a longer explanation. A label placed on a
+reference rule is still needed to say what zero or the bar means, and the legend entry then names
+the rule's style.
+
+**In Altair, encode every channel that sets the mark apart, because the legend draws only encoded
+channels.** A dash set as a mark property (`mark_rule(strokeDash=[5, 4])`) is left out of the legend
+glyph, so the glyph comes out as a solid line. Give each mark a constant field, with the same title
+and an explicit scale `domain` and `range`, on every channel that distinguishes it: colour and dash
+for a dashed line, colour and shape for a point. Vega-Lite then merges the channels into one entry.
+Set the legend's `symbolDash`, `symbolStrokeWidth`, `symbolSize`, `symbolType`, and `symbolOpacity`
+to match the mark where the default glyph differs: the default point glyph is a circle of fixed
+size, so a band needs `symbolType="square"` with the band's opacity. These settings apply to a whole
+legend, so a figure that mixes a band, a dashed line, and points needs one legend for each kind of
+mark, placed together above the plot.
+
+**Render the chart and check each legend glyph against its mark before the chart is finished.** A
+chart that leaves a mark unexplained is not finished.
 
 ## Anonymising an NGED metered generator's time series
 
