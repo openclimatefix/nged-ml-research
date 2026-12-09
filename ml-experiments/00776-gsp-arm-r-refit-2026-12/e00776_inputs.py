@@ -18,13 +18,13 @@ Commands (run with the `PYTHONPATH` that `ml-experiments/00524*/env.sh` sets):
   rebuilt over the extended summaries and the CAMS demand-point table that experiment 774 extended to
   2026-12-03, with the grid to 2026-12-31. `check-tables` compares every key that experiment 633's
   stored table also holds.
-- `raw`: the raw training matrix of D1 and D6 (`inputs/raw/summary`), experiment 633's matrix plus the
-  rows of the runs after 2026-10-31.
-- `raw-test`: the test matrix (every half-hour) of D1 and D6 for the origins 2026-12-01 to 2026-12-07
-  (`arm_R/inputs/raw_test/summary`, where experiment 669's fold code reads it), for the prediction pass
-  of the fixtures.
-- `check-observed`: experiment 774's observed-power grid equals experiment 740's arm R grid on every key
-  both hold (series 27 and 28).
+- `raw`: the raw training matrix of D1 and D6 (`inputs/raw/summary`), experiment 633's matrix
+  plus the rows of the runs after 2026-10-31.
+- `raw-test`: the test matrix (every half-hour) of D1 and D6 for the origins 2026-12-01 to
+  2026-12-07 (`arm_R/inputs/raw_test/summary`, where experiment 669's fold code reads it), for the
+  prediction pass of the fixtures.
+- `check-observed`: experiment 774's observed-power grid equals experiment 740's arm R grid on
+  every key both hold (series 27 and 28).
 """
 
 import argparse

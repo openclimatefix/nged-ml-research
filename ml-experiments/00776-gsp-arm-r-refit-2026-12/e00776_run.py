@@ -15,14 +15,18 @@ installed arm R and before experiment 669's closure is imported:
 - the refit: `e00397_prep.refit_of` and `e00669_fold.month_start` return `E00776_REFIT_TIME` for the
   month 2026-12 (the first of the month for every other month), and the fold's month list is
   ("2026-12",);
-- `E00776_TEST_FROM` (an ISO date, required; 2026-12-01), opens the scored window of the fold at that date, so the
-  prediction pass of the export reaches origins before the refit time (as experiment 774 does);
+- `E00776_TEST_FROM` (an ISO date, required; 2026-12-01), opens the scored window of the fold at
+  that date, so the prediction pass of the export reaches origins before the refit time (as
+  experiment 774 does);
 - the manifest names experiment 776 and `model_release` is 1; the refit time and cut-off in the
   manifest are rewritten afterwards by `e00776_finalise.py`;
 - `e00740_fit.stored_difference` returns 0.0, because experiment 669 stored no forecast for 2026-12.
 
-Usage: python e00776_run.py {fit|bundle|mark} [the arguments of e00740_fit.py or e00740_bundle.py]
-Environment: `E00776_TEST_FROM`, `E00776_ROOT` (a scratch folder for a smoke run), `E00776_REFIT_TIME` (e.g. 2026-12-08T00:00:00+00:00), `DATA_PATH_INTERNAL`.
+Usage: python e00776_run.py {fit|bundle|mark} [the arguments of e00740_fit.py or
+e00740_bundle.py]
+
+Environment: `E00776_TEST_FROM`, `E00776_ROOT` (a scratch folder for a smoke run),
+`E00776_REFIT_TIME` (e.g. 2026-12-08T00:00:00+00:00), `DATA_PATH_INTERNAL`.
 """
 
 import os

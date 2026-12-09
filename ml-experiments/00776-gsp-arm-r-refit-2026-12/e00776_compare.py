@@ -5,6 +5,7 @@ fixture rows: the old standardisers and knots standardise the rows, and the expe
 table is rebuilt from the new bundle's rows with the old standardisers.
 
 Reports, as JSON on stdout and in `--out`:
+
 - the day-ahead median difference between old and new weights, in percentage points of capacity;
 - the median absolute error and the mean pinball loss against the cleaned readings, per
   series, for the old bundle (out of sample for these origins) and the new bundle (in sample);
