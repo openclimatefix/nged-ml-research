@@ -199,12 +199,13 @@ state with `gh pr view`, and the log files in the experiment's data folder.
   that it starts without waiting for a "go". A brief carries an approval only where the maintainer
   gave it for that task, and lists the steps that still need a "go", such as spending over £30 or
   exceeding the slot.
-- **Write a handover brief for a long-lived worker, and start a successor by about 375,000 of
-  400,000 tokens.** Ask for a refreshed handover at about 330,000 and stop new work at about
-  375,000, because a busy session's context grows by about 70,000 tokens an hour. The successor
-  reads the handover and checks the running jobs first. Sub-agents are fresh agents and do not carry
-  over, so the handover names the work each one was doing. Give a follow-up to the worker that
-  already has the context only while its context is well under the limit.
+- **Do not start a successor because a worker's context is large.** Claude Code compacts a
+  session's context automatically as it nears 400,000 tokens, so a worker keeps going through
+  compaction. Start a successor only for a strong reason, such as a session that has lost its
+  working state after compaction, a stalled session that a nudge does not move, or an archived
+  session. Ask the worker to keep a short `HANDOVER.md` in its experiment folder, as a record that
+  survives compaction, and read it after any compaction. Sub-agents are fresh agents and do not carry
+  over into a successor, so a handover names the work each one was doing.
 - **Compare each session's CPU and GPU use with its slot.** A fit that has run for an hour on a
   fraction of its cores and almost no GPU is probably serial. Message the session to parallelise it,
   and say so in `briefs/common.md` for the next sessions.
