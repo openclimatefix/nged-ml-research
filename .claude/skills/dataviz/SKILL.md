@@ -153,6 +153,18 @@ size, so a band needs `symbolType="square"` with the band's opacity. These setti
 legend, so a figure that mixes a band, a dashed line, and points needs one legend for each kind of
 mark, placed together above the plot.
 
+**Where one Altair legend cannot draw every mark, build the key as a short chart of its own above
+the panels.** Vega-Lite cannot put a dashed line, a circle, a diamond, a vertical tick, and a
+shaded swatch into one horizontal legend row at the width of the plot. Draw each glyph with the
+same colour, dash, opacity, stroke width, and size constants as the mark it explains, and lay the
+glyphs and their labels out in rows. `key_row` in
+`ml-experiments/00775-solar-effective-capacity-part-1/e00775_charts.py` is a working version: it
+takes a list of `Glyph` entries (`dot`, `diamond`, `line`, `vline`, `dotline`, `swatch`, or `text`)
+and returns a layered chart that `alt.vconcat` stacks above the panels. Take the glyph constants
+from the same module-level names that the marks use, so that a change to a mark changes its key.
+Reach for this only when one or more legends per mark kind, as in the paragraph above, cannot
+show every mark.
+
 **Render the chart and check each legend glyph against its mark before the chart is finished.** A
 chart that leaves a mark unexplained is not finished.
 
