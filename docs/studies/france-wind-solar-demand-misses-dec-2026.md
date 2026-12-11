@@ -1440,24 +1440,28 @@ Set `DATA_PATH_INTERNAL` and the three dummy `NGED_S3_BUCKET_*` variables as `CL
 put `S=$DATA_PATH_INTERNAL/studies/per_study/france_dec_2026_misses`, and run, in order, with
 `PYTHONPATH=studies/france_dec_2026_misses`:
 
-```bash uv run python studies/france_dec_2026_misses/fetch_data.py uv run python
-studies/france_dec_2026_misses/fetch_extra.py uv run python
-studies/france_dec_2026_misses/fetch_more.py --part all uv run python
-studies/france_dec_2026_misses/fetch_satellite.py --output-dir $S/inputs/satellite \ --eco2mix-dir
-$S/inputs/eco2mix --entsoe-dir $S/inputs/entsoe uv run python
-studies/france_dec_2026_misses/build_eco2mix_hourly.py uv run python
-studies/france_dec_2026_misses/entsoe_check.py uv run python
-studies/france_dec_2026_misses/build_demand_inputs.py uv run --no-sync python
-studies/france_dec_2026_misses/fit_demand.py uv run --no-sync python
-studies/france_dec_2026_misses/fit_demand.py --part-a-d2 uv run --no-sync python
-studies/france_dec_2026_misses/fit_solar.py uv run python
-studies/france_dec_2026_misses/solar_radiation_vs_satellite.py uv run python
-studies/france_dec_2026_misses/explain_demand_miss.py --data-dir $S --output-dir $S uv run python
-studies/france_dec_2026_misses/wind_solar_winters.py --data-dir $S --output-dir $S/figures uv run
-python studies/france_dec_2026_misses/chart_satellite.py --data-dir $S/inputs/satellite \
---entsoe-hourly $S/entsoe_hourly.parquet --output-dir $S/figures uv run python
-studies/france_dec_2026_misses/chart_prices.py --data-dir $S --output-dir $S/figures uv run python
-studies/france_dec_2026_misses/chart_results.py --data-dir $S \ --output-dir $S/figures/results ```
+```bash
+uv run python studies/france_dec_2026_misses/fetch_data.py
+uv run python studies/france_dec_2026_misses/fetch_extra.py
+uv run python studies/france_dec_2026_misses/fetch_more.py --part all
+uv run python studies/france_dec_2026_misses/fetch_satellite.py --output-dir $S/inputs/satellite \
+  --eco2mix-dir $S/inputs/eco2mix --entsoe-dir $S/inputs/entsoe
+uv run python studies/france_dec_2026_misses/build_eco2mix_hourly.py
+uv run python studies/france_dec_2026_misses/entsoe_check.py
+uv run python studies/france_dec_2026_misses/build_demand_inputs.py
+uv run --no-sync python studies/france_dec_2026_misses/fit_demand.py
+uv run --no-sync python studies/france_dec_2026_misses/fit_demand.py --part-a-d2
+uv run --no-sync python studies/france_dec_2026_misses/fit_solar.py
+uv run python studies/france_dec_2026_misses/solar_radiation_vs_satellite.py
+uv run python studies/france_dec_2026_misses/explain_demand_miss.py --data-dir $S --output-dir $S
+uv run python studies/france_dec_2026_misses/data_problem_checks.py
+uv run python studies/france_dec_2026_misses/wind_solar_winters.py --data-dir $S --output-dir $S/figures
+uv run python studies/france_dec_2026_misses/chart_satellite.py --data-dir $S/inputs/satellite \
+  --entsoe-hourly $S/entsoe_hourly.parquet --output-dir $S/figures
+uv run python studies/france_dec_2026_misses/chart_prices.py --data-dir $S --output-dir $S/figures
+uv run python studies/france_dec_2026_misses/chart_results.py --data-dir $S \
+  --output-dir $S/figures/results
+```
 
 **The ENTSO-E CSV exports were downloaded by hand** from the Transparency Platform's website into
 `$S/inputs/entsoe` and `$S/inputs/entsoe_prices`, before `entsoe_check.py` runs.
