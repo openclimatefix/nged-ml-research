@@ -107,10 +107,11 @@ every hour of two years.
       days ending at 06:00 UTC on the day before.
     - The weather table holds, for each series (France and the 12 regions), each origin, and each
       target hour: the population-weighted ENS mean and member spread of each variable, interpolated
-      from 3-hourly leads to hours, and the measured weather from the stations up to 2 hours before
-      the origin. The ENS temperature, dew point, and short-wave radiation carry a correction to the
-      stations' level: the mean of ENS minus stations, per region, variable, and hour of the day,
-      over the 28 days ending 2 days before the target day.
+      from 3-hourly leads to half-hours by the series plan's rule for each variable and averaged
+      to hours, the temperature-history columns of experiment 779, and the measured weather from
+      the stations up to 2 hours before the origin. The ENS temperature, dew point, and short-wave
+      radiation carry a correction to the stations' level: the mean of ENS minus stations, per
+      region, variable, and hour of the day, over the 28 days ending 2 days before the target day.
     - The COVID-19 lockdowns (17 March to 10 May 2020, 30 October to 14 December 2020, and 3 April
       to 2 May 2021) are flagged so that every training set drops them.
 6. **Runs the look-ahead test** for each origin (08:00 and 09:00 UTC on the day before). The test

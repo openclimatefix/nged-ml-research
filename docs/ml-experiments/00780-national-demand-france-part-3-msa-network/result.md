@@ -96,7 +96,8 @@ choosing similar days matters.
   of the French day in order; column 25 exists only on the day the clocks go back, and the missing
   hour on the day the clocks go forward is masked. Row 1, the day before the target, is visible
   only up to 06:00 UTC, 2 hours before the origin.
-- **Token inputs:** the target row reads experiment 779's inputs: the population-weighted ENS
+- **Token inputs:** the target row reads experiment 779's inputs, the temperature-history columns
+  included: the population-weighted ENS
   mean and member spread of the 8 variables from the 00:00 UTC run of two days before the target
   day, and the date-time columns. Each history row reads the population-weighted ENS mean of the 8
   variables from the first 24 hours of that day's own 00:00 UTC run, the date-time columns, and

@@ -90,6 +90,37 @@ The changes:
   cells. K1's seven ensemble-spread columns become the spread across the 51 members of the
   regional means. The 925 hPa temperature minus the 2 m temperature marks an inversion, the set-up
   for fog and low cloud.
+- **Each ENS variable is interpolated in time by a rule matched to what its values measure, and no
+  value is held flat across a 3-hour window.** Earlier experiments found that the wrong rule puts
+  steps or corners into a forecast at the 3-hourly stamps ([data-processing
+  page](data-processing.md)). Each member's population-weighted regional value is interpolated to
+  half-hours, the two half-hours of each target hour are averaged, and the member spread is taken
+  after interpolation. The rules, by variable:
+    - **2 m temperature, 2 m dew point, and 925 hPa temperature** are values at the stamp, so a
+      piecewise cubic Hermite interpolating polynomial (PCHIP) through the stamps, which cannot
+      overshoot between stamps and so leaves the daily minimum and maximum where the stamps put
+      them.
+    - **The two 10 m wind components** take a PCHIP through the stamps, with wind speed derived
+      after ([experiment 745](00745-ens-interpolation-fast-path-for-shipping-models/result.md)).
+    - **Short-wave radiation** is a mean over the 3 hours ending at the stamp, so production's
+      `_resample_radiation` (`ml_core.features._radiation`) at each region's population-weighted
+      centre keeps each window's mean and follows the sun's height inside the window ([experiment
+      661](00661-pv-ens-time-resolution-shortwave-interpolation-audit-and-bias-adapter/result.md);
+      [experiment 744](00744-ens-half-hourly-interpolation-against-observed-weather/result.md)
+      found no smoother method as accurate). Never linear interpolation, and never the window mean
+      spread by the sun's angle with a constant clear-sky index ([experiment 742](00742-solar-backtest-with-interpolated-cloudiness/result.md)).
+    - **Long-wave radiation** is a window mean too, so a PCHIP through the window midpoints, as
+      `_resample_radiation` does.
+    - **Precipitation** is a window mean, so a PCHIP through the window midpoints, clipped at zero
+      ([experiment 742](00742-solar-backtest-with-interpolated-cloudiness/result.md)), not
+      production's anchoring at the stamp.
+
+  The averaged variables have no value at lead 0, so a column built from the first 24 hours of a run
+  reads their windows ending at leads 3 to 27 hours. A test on stored runs checks that the
+  half-hourly short-wave curve averages back to each window's value, that no interpolated column
+  jumps at the stamps by more than at the neighbouring half-hours, and that temperature stays
+  within the range of its two neighbouring stamps. Part 1's write-up plots one day of each variable
+  with its stamps.
 - **The forecast issued at 08:00 UTC reads the 00:00 UTC ENS run of two days before the target
   day, and the twin issued at 09:00 UTC reads the run of the day before.** K1 treats the 00:00 UTC
   run as available 9 hours after it starts, at 09:00 UTC, which is after an 08:00 UTC origin. The
@@ -282,7 +313,10 @@ France and its 12 regions, beats the GAM with a Kalman filter on national MAE.**
 forecast is K1's own output for the France series. The contrasts also set K1 against RTE and the
 debiased RTE forecast, and the 09:00 UTC twin against RTE. A control without the day-of-year column
 checks that the network has not memorised the calendar, and a control without the 925 hPa columns
-measures what the column chosen after the fog episode adds.
+measures what the column chosen after the fog episode adds. K1 reads a set of temperature-history
+columns by default (temperature smoothed over half a day to 4 days, heating and cooling
+degree-hours, and the target day's forecast minimum and maximum), and a control without them
+measures what they add.
 
 **Part 3 ([experiment 780 (national demand France part 3: the axial-attention neural network on
 France and its regions)](00780-national-demand-france-part-3-msa-network/result.md)) asks whether
@@ -340,7 +374,7 @@ review marker before it starts. The ML research manager gives each part its comp
 | Part | Fits | Device | Estimate | Stop line |
 |---|---|---|---|---|
 | 778 | ENS download; the positive control; 24 GAM folds at each of 2 origins | CPU and network | 4 to 8 hours of download, under 2 CPU-hours of fitting | 16 hours of download, 6 CPU-hours |
-| 779 | 24 folds, 3 seeds, 2 origins (144 chains); 4-fold, 1-seed calendar, 925 hPa, and station pre-training controls (12 chains); after the verdict, 12 earlier folds, 3 seeds, for part 4 (36 chains): 192 chains | GPU | about 15 GPU-process-hours | 24 GPU-process-hours |
+| 779 | 24 folds, 3 seeds, 2 origins (144 chains); 4-fold, 1-seed calendar, 925 hPa, temperature-history, and station pre-training controls (16 chains); after the verdict, 12 earlier folds, 3 seeds, for part 4 (36 chains): 196 chains | GPU | about 15 GPU-process-hours | 24 GPU-process-hours |
 | 780 | 24 folds, 3 seeds, 3 arms (216 chains); the full placebo on the 4 screen months, 3 seeds (12 chains): 228 two-step chains | GPU | about 55 GPU-process-hours | 70 GPU-process-hours |
 | 781 | 24 folds, 3 seeds, 3 arms: 216 small fits | GPU or CPU | under 2 GPU-process-hours | 3 GPU-process-hours |
 | Sealed | the finalist and its 925 hPa control, 6 refits, both origins | GPU | about 5 GPU-process-hours | 8 GPU-process-hours |

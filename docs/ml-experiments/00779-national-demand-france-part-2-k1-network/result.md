@@ -9,9 +9,10 @@ also_relevant_to: [demand-inputs, production-reference-and-best-guess]
 status: planned
 kind: other
 size: >-
-  Anything else (not simple). (1) What gets stored: 192 two-step training chains of a neural network
+  Anything else (not simple). (1) What gets stored: 196 two-step training chains of a neural network
   (24 scored monthly folds, 3 seeds, and 2 origins; a calendar control, a control without the 925
-  hPa columns, and a control pre-trained on station weather, each on 4 folds with 1 seed; and, after
+  hPa columns, a control without the temperature-history columns, and a control pre-trained on
+  station weather, each on 4 folds with 1 seed; and, after
   the verdict, 12 earlier folds with 3 seeds for experiment 781), their forecasts for France and the
   12 regions, and the scores, all private. (2) More than one defensible design: yes (the pooled
   series, the weather columns, the lag freshness, the scale of the target), so each choice is fixed
@@ -31,7 +32,8 @@ prediction: >-
   sign. C3 (K1 minus the debiased RTE forecast): 0% to 15% of the debiased forecast's MAE above
   C2's share, because the debiased forecast is the harder benchmark. C4 (the 09:00 UTC twin minus
   RTE): 2 to 6 percentage points of RTE's MAE below C2. The calendar control's MAE is within 2% of
-  K1's on the four screen months, and the control without the 925 hPa columns within 1%.
+  K1's on the four screen months, and the control without the 925 hPa columns within 1%. The
+  control without the temperature-history columns has an MAE 0% to 3% above K1's.
 decision_rule: >-
   Four planned contrasts, each read through a 98.75% interval (Bonferroni across four) from 20,000
   resamples of whole calendar months of target days and the seeds 0, 1, and 2 through
@@ -79,7 +81,7 @@ variables and more hours of past demand than the GAM, which follows the paper's 
 
 ## Method (planned)
 
-The bullets describe K1 and then the differences of the 09:00 UTC twin and the three controls.
+The bullets describe K1 and then the differences of the 09:00 UTC twin and the four controls.
 
 ### Architecture
 
@@ -96,9 +98,21 @@ The bullets describe K1 and then the differences of the 09:00 UTC twin and the t
 - **Weather encoder inputs:** for each series, the population-weighted ENS mean over the series'
   area of all 8 variables (2 m temperature, 2 m dew point, downward short-wave and long-wave
   radiation, the two 10 m wind components, precipitation, and the 925 hPa temperature), and the
-  925 hPa temperature minus the 2 m temperature. The encoder also reads the trailing-temperature
-  and solar-gain columns, built from the first 24 hours of each earlier day's ENS run and from
-  the current run after, so every weather column comes from one product.
+  925 hPa temperature minus the 2 m temperature.
+- **Temperature-history inputs to the weather encoder:** French demand responds strongly to
+  temperature, and buildings warm and cool over days, so K1 also reads, per series, the
+  population-weighted 2 m temperature smoothed exponentially with half-lives of 12 hours, 1.5
+  days, and 4 days; the heating degree-hours below 15 °C and the cooling degree-hours above 22 °C
+  summed over the 24 hours and the 72 hours before the target hour; the target day's forecast
+  minimum and maximum temperature; the change in daily mean temperature from the day before the
+  target day to the target day; and the mean short-wave radiation over the 24 hours before the
+  target hour. The columns are built from the ensemble mean of the first 24 hours of each earlier
+  day's 00:00 UTC ENS run, with a 14-day warm-up, and from the current run after, so every weather
+  column comes from one product and every value is known at the origin.
+- **Time interpolation:** experiment 778's weather table interpolates each member's 3-hourly
+  values to half-hours by the series plan's rule for each variable, averages the two half-hours of
+  each target hour, and takes the member spread after interpolation. No value is held flat across a
+  3-hour window.
 - **Mixer inputs beside the encoders:** the spread across the 51 members of each of the 8
   variables, and the lead time, as K1 feeds its ensemble-spread columns.
 - **Date-time inputs:** hour of the French day, day of the week, the 11 French public holidays,
@@ -118,6 +132,9 @@ The bullets describe K1 and then the differences of the 09:00 UTC twin and the t
   Christmas, and the sun's height stay, because the knots are how K1 follows a slow change in
   level and the other two carry physics and holidays; the control tests only the column that can
   tie a level to a date most directly.
+- **Temperature-history control:** K1 without the temperature-history columns. The columns were
+  added in planning, so the control measures what they add, on all rows and on the coldest tenth
+  of days. An MAE more than 5% below K1's triggers an audit.
 - **925 hPa control:** K1 without the 925 hPa temperature and the inversion column. The column was
   chosen after the fog episode of 7 December 2026, so the control is also scored on the sealed
   block if K1 or a network built on K1's inputs is the finalist.
@@ -147,7 +164,7 @@ The bullets describe K1 and then the differences of the 09:00 UTC twin and the t
 - **Folds and seeds:** a refit on the first day of each of the 24 months from July 2024 to June
   2026, at each origin, seeds 0, 1, and 2. After the verdict, the 08:00 UTC fits are extended to the
   12 months from July 2023, which are never scored and give experiment 781 regional forecasts made
-  without seeing their own month. The three controls run on the four screen months with seed 0.
+  without seeing their own month. The four controls run on the four screen months with seed 0.
 - **Compute:** about 15 GPU-process-hours, stop line 24, after one chain is measured. Every fitted
   network and its loss history is saved.
 
