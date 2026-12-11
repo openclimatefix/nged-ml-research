@@ -355,8 +355,8 @@ def correct_shifted(*, series: pl.DataFrame, windows: pl.DataFrame, column: str)
 
     A window's lag is negative when the series is stamped late (see `day_lags`). Inside the window
     the value stamped `t` becomes the value stamped `t - lag`, so with lag -1 the value of `t + 1`
-    moves to `t`. The last `abs(lag)` hours of the window's last day have no source hour and become
-    null.
+    moves to `t`. The shift is by time, not by row, so a gap in the series cannot misplace a value.
+    The last `abs(lag)` hours of the window's last day have no valid source hour and become null.
 
     Args:
         series: Columns `time` and `column`.
@@ -371,15 +371,22 @@ def correct_shifted(*, series: pl.DataFrame, windows: pl.DataFrame, column: str)
         lag = row["lag"]
         start = datetime.combine(row["first_day"], datetime.min.time())
         end = datetime.combine(row["last_day"], datetime.min.time()) + timedelta(days=1)
+        source = result.select(
+            (pl.col("time") + pl.duration(hours=lag)).alias("time"), pl.col(column).alias("_moved")
+        )
         inside = pl.col("time").is_between(start, end, closed="left")
         last_hours = pl.col("time") >= end - timedelta(hours=abs(lag))
-        result = result.with_columns(
-            pl.when(inside & last_hours)
-            .then(None)
-            .when(inside)
-            .then(pl.col(column).shift(lag))
-            .otherwise(pl.col(column))
-            .alias(column)
+        result = (
+            result.join(source, on="time", how="left")
+            .with_columns(
+                pl.when(inside & last_hours)
+                .then(None)
+                .when(inside)
+                .then(pl.col("_moved"))
+                .otherwise(pl.col(column))
+                .alias(column)
+            )
+            .drop("_moved")
         )
     return result
 
@@ -443,7 +450,10 @@ def survey_lags() -> pl.DataFrame:
 
     Actual series are compared with eCO2mix's measured solar, wind, or consumption, and day-ahead
     series with the same measurements or, for load, RTE's own `prevision_j1`. The printout names the
-    first and last day of every shifted window. Run it after any new ENTSO-E download.
+    first and last day of every shifted window. Run it after any new ENTSO-E download. It tries
+    whole-hour lags only, so a series about 30 minutes late (ENTSO-E's copy of RTE's solar and wind
+    forecasts from 2023 to June 2025) shows up as scattered lag -1 days; those windows are not
+    one-hour shifts and `corrected_generation` does not use them.
 
     Returns:
         One row per window, over every series.
@@ -462,14 +472,74 @@ def detected_windows() -> pl.DataFrame:
     return survey_lags()
 
 
+ENTSOE_SOLAR_ACTUAL_LATE: Final[tuple[date, date]] = (date(2023, 8, 25), date(2024, 4, 1))
+"""UTC days whose ENTSO-E actual solar is stamped one hour late, found by solar-noon symmetry (no
+reference needed): intermittent from 25 August to 14 September 2023, every day from 15 September 2023
+to 1 April 2024. The survey sees only the part from 1 January 2024, where eCO2mix starts."""
+ENTSOE_WIND_ACTUAL_LATE: Final[tuple[date, date]] = (date(2023, 9, 15), date(2024, 4, 1))
+"""UTC days whose ENTSO-E onshore wind actual is stamped one hour late. Inferred by analogy with the
+solar window (the survey sees 1 January to 1 April 2024; ENTSO-E's own day-ahead wind suggests a start
+in September 2023, a weak signal). Offshore wind actual shows no shift."""
+RTE_SOLAR_FORECAST_LATE: Final[tuple[date, date]] = (date(2025, 7, 4), date(2026, 1, 8))
+"""The one window in which ENTSO-E's copy of RTE's solar forecasts is a clean hour late. From January
+2023 to June 2025 the forecasts are about 30 minutes late, and wind forecasts are 30 to 60 minutes
+late before 2026, which a one-hour shift cannot correct, so those months stay as stamped. From 9
+January 2026 the forecasts are on time."""
+
+
+def _fixed_window(*, kind: str, column: str) -> tuple[date, date] | None:
+    """Return the one-hour correction window of a series, or None where it is left as stamped."""
+    if kind == "SOLAR" and column == "actual_gw":
+        return ENTSOE_SOLAR_ACTUAL_LATE
+    if kind == "SOLAR":
+        return RTE_SOLAR_FORECAST_LATE
+    if kind == "ONSHORE" and column == "actual_gw":
+        return ENTSOE_WIND_ACTUAL_LATE
+    return None
+
+
+def applied_windows() -> pl.DataFrame:
+    """List the windows that `corrected_generation` moves, with a note on how each was found.
+
+    Returns:
+        Columns `series`, `lag`, `first_day`, `last_day` (inclusive UTC dates), and `note`.
+    """
+    rows = []
+    for kind, label in (("SOLAR", "solar"), ("ONSHORE", "onshore wind")):
+        for column, suffix in (
+            ("da_gw", "day-ahead"),
+            ("id_gw", "intraday"),
+            ("actual_gw", "actual"),
+        ):
+            window = _fixed_window(kind=kind, column=column)
+            if window is None:
+                continue
+            inferred = kind == "ONSHORE"
+            rows.append(
+                {
+                    "series": f"{label} {suffix}",
+                    "lag": -1,
+                    "first_day": window[0],
+                    "last_day": window[1],
+                    "note": "inferred by analogy with solar"
+                    if inferred
+                    else "measured against eCO2mix and solar noon",
+                }
+            )
+    return pl.DataFrame(rows)
+
+
 def corrected_generation(*, kind: str) -> pl.DataFrame:
-    """Read one generation kind with every detected shift corrected.
+    """Read one generation kind with the established one-hour shifts corrected.
 
     Call `entsoe_check.corrected_generation(kind="SOLAR")` (or `"ONSHORE"`, `"OFFSHORE"`). The result
-    has the columns of `read_generation` (`time`, `da_gw`, `id_gw`, `actual_gw`; UTC hour starts), and
-    each column is moved back by the lag of every window that `survey_lags` finds for it, so a
-    forecast stamped one hour late inside a window is stamped correctly. The first call runs the
-    survey, which takes a few seconds and prints the windows.
+    has the columns of `read_generation` (`time`, `da_gw`, `id_gw`, `actual_gw`; UTC hour starts).
+    Only the fixed windows of `applied_windows` are moved back one hour: the solar actual (25 August
+    2023 to 1 April 2024), the onshore wind actual (15 September 2023 to 1 April 2024, inferred), and
+    the solar day-ahead and intraday forecasts (4 July 2025 to 8 January 2026). Wind forecasts are
+    not corrected. A half-hour offset remains in ENTSO-E's copy of RTE's solar forecasts from 2023 to
+    June 2025 and a 30 to 60 minute offset in its wind forecasts before 2026; a caller that compares
+    forecasts across winters must say so. The last hour of a window becomes null.
 
     Args:
         kind: `SOLAR`, `ONSHORE`, or `OFFSHORE`.
@@ -478,13 +548,11 @@ def corrected_generation(*, kind: str) -> pl.DataFrame:
         The corrected hourly frame.
     """
     frame = read_generation(kind=kind)
-    label = {"SOLAR": "solar", "ONSHORE": "onshore wind", "OFFSHORE": "offshore wind"}[kind]
-    windows = detected_windows()
-    for column, suffix in (("da_gw", "day-ahead"), ("id_gw", "intraday"), ("actual_gw", "actual")):
-        mine = windows.filter(pl.col("series") == f"{label} {suffix}")
-        if suffix == "intraday" and mine.height == 0:
-            # Intraday forecasts move with the day-ahead forecast of the same kind.
-            mine = windows.filter(pl.col("series") == f"{label} day-ahead")
+    for column in ("da_gw", "id_gw", "actual_gw"):
+        window = _fixed_window(kind=kind, column=column)
+        if window is None:
+            continue
+        mine = pl.DataFrame({"lag": [-1], "first_day": [window[0]], "last_day": [window[1]]})
         frame = correct_shifted(series=frame, windows=mine, column=column)
     return frame
 

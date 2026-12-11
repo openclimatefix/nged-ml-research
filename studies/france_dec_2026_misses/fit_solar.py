@@ -114,7 +114,9 @@ RTE_SOLAR_ALIGNED_FROM: Final[date] = date(2026, 1, 9)
 """ENTSO-E's copy of RTE's day-ahead and intraday solar forecasts is stamped one hour late from 4
 July 2025 to 8 January 2026 (`entsoe_check.survey_lags` prints the windows, found against eCO2mix's
 measured solar). Days before this one leave every normal-day set, so no comparison with RTE uses
-the misaligned forecast."""
+the misaligned forecast.
+Before July 2025 the forecast is about half an hour late, not on time, from January 2023 to June 2025;
+that offset stays in every comparison and cannot be removed by a one-hour shift."""
 SKIPPED: Final[list[dict[str, object]]] = []
 """Every (arm, region, month) that was not fitted for lack of training rows."""
 GATE_G: Final[float] = 1.5
@@ -903,6 +905,72 @@ def december_sensitivity(*, days: pl.DataFrame) -> pl.DataFrame:
     )
 
 
+def eco2mix_basis_table(
+    *, national: pl.DataFrame, entsoe: pl.DataFrame, days: pl.DataFrame
+) -> pl.DataFrame:
+    """Score the primary forecast and RTE's against ENTSO-E's actual and against eCO2mix's solar.
+
+    The hours are the midday hours (starting 10 to 14 UTC) of the scored normal winter days. Our
+    forecast learns eCO2mix's level, and RTE's forecast sits on ENTSO-E's level, so the ratio of
+    the two errors depends on which measure is the truth. `eco2mix_minus_entsoe_gw` is the gap
+    between the two measures over the same hours.
+
+    Args:
+        national: The national table.
+        entsoe: The output of `read_entsoe_solar`.
+        days: The day scores.
+
+    Returns:
+        One row per month and basis, then `all`, with both forecasts' MAE and bias, their ratio,
+        and the gap between the two measures.
+    """
+    from build_demand_inputs import read_eco2mix_national
+
+    condition = pl.all_horizontal(pl.col(column) == value for column, value in PRIMARY.items())
+    scored = days.filter(condition & pl.col("normal_winter_day") & (pl.col("purpose") == "test"))
+    eco = read_eco2mix_national().select(
+        pl.col("time").alias("start"), pl.col("eco2mix_solar_gw").alias("eco_raw_gw")
+    )
+    hours = (
+        national.filter(pl.all_horizontal(pl.col(c) == v for c, v in PRIMARY.items()))
+        .filter(pl.col("purpose") == "test")
+        .join(entsoe, on="time")
+        .with_columns(start=pl.col("time") - pl.duration(hours=1))
+        .with_columns(day=pl.col("start").dt.date(), start_hour=pl.col("start").dt.hour())
+        .filter(
+            pl.col("day").is_in(scored["day"].implode())
+            & pl.col("start_hour").is_between(*MIDDAY_HOURS)
+        )
+        .join(eco, on="start")
+        .drop_nulls(["entsoe_actual_gw", "rte_da_gw", "eco_raw_gw"])
+        .with_columns(month=pl.col("start").dt.strftime("%Y-%m"))
+    )
+    records = []
+    for month, frame in [*hours.group_by("month"), ("all", hours)]:
+        for basis, truth in (
+            ("ENTSO-E actual", "entsoe_actual_gw"),
+            ("eCO2mix consolidated", "eco_raw_gw"),
+        ):
+            ours = frame["pred_gw"] - frame[truth]
+            rte = frame["rte_da_gw"] - frame[truth]
+            records.append(
+                {
+                    "month": month if isinstance(month, str) else month[0],
+                    "basis": basis,
+                    "n_days": frame["day"].n_unique(),
+                    "our_mae_gw": float(ours.abs().mean()),  # ty: ignore[invalid-argument-type]
+                    "rte_mae_gw": float(rte.abs().mean()),  # ty: ignore[invalid-argument-type]
+                    "ratio_to_rte": float(ours.abs().mean()) / float(rte.abs().mean()),  # ty: ignore[invalid-argument-type]
+                    "our_bias_gw": float(ours.mean()),  # ty: ignore[invalid-argument-type]
+                    "rte_bias_gw": float(rte.mean()),  # ty: ignore[invalid-argument-type]
+                    "eco2mix_minus_entsoe_gw": float(
+                        (frame["eco_raw_gw"] - frame["entsoe_actual_gw"]).mean()  # ty: ignore[invalid-argument-type]
+                    ),
+                }
+            )
+    return pl.DataFrame(records).sort("month", "basis")
+
+
 def basis_table(*, national: pl.DataFrame, entsoe: pl.DataFrame) -> pl.DataFrame:
     """Compare the sum of the regions' eCO2mix output with ENTSO-E's actual solar generation.
 
@@ -1579,6 +1647,7 @@ def analyse() -> list[str]:
     sensitivity = december_sensitivity(days=days)
     basis = basis_table(national=national, entsoe=entsoe)
     icon = icon_d2_table(regional=predictions)
+    eco_basis = eco2mix_basis_table(national=national, entsoe=entsoe, days=days)
     robust = robustness_table(days=days)
     ratio_path = output_path(name="table_solar_basis_ratio.csv")
     ratio_table = pl.read_csv(ratio_path) if ratio_path.exists() else pl.DataFrame()
@@ -1598,6 +1667,7 @@ def analyse() -> list[str]:
         ("scores", scores),
         ("events", events),
         ("december_sensitivity", sensitivity),
+        ("eco2mix_basis", eco_basis),
         ("basis", basis),
         ("icon_d2", icon),
         ("robustness", robust),
@@ -1714,6 +1784,15 @@ def analyse() -> list[str]:
         f"{MIN_INTERVAL_WEEKS} blocks and is blank below that.",
         "",
         markdown_table(frame=sensitivity, digits=3),
+        "",
+        "## Scored against eCO2mix as well as against ENTSO-E (sensitivity)",
+        "",
+        "Our forecast sits on eCO2mix's level and RTE's on ENTSO-E's; in January and February 2026 the "
+        "two measures differ by 0.7 to 1.2 GW at midday, which is most of the gap between the two "
+        "forecasts. The ratio of our error to RTE's is therefore far lower when eCO2mix is the truth. "
+        "The page does not quote the ratio against ENTSO-E without this table.",
+        "",
+        markdown_table(frame=eco_basis, digits=3),
         "",
         "## Standing bias of each forecast",
         "",

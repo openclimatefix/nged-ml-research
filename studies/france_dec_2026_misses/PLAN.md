@@ -296,7 +296,9 @@ Review: `.claude/worktrees/briefs/france_v4_code_review_report.md`.
     per-month lag check. (b) ENTSO-E's copy of RTE's day-ahead and intraday solar forecasts is
     stamped one hour late from 4 July 2025 to 8 January 2026; days before 9 January 2026 leave every
     solar normal-day set, December 2025 is not a solar test month, and `MAX_LOST_DAYS` stays 3. The
-    shift is not corrected in the solar scores, because that would edit RTE's published forecast;
+    From January 2023 to June 2025 the same forecast is about half an hour late, not on time, which a
+    one-hour shift cannot correct; only 9 January 2026 onward is on time. ENTSO-E's measured solar is
+    one hour late from 25 August 2023 to 1 April 2024. The shift is not corrected in the solar scores, because that would edit RTE's published forecast;
     `entsoe_check.corrected_generation` offers a corrected series for other scripts.
 34. **The demand gate** reads the row `ENTSO-E days` (every year in which both the target and RTE's
     forecast are ENTSO-E's), not `2026 ENTSO-E days` as item 24 said. Reason: item 24 named the 2026

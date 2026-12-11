@@ -1384,17 +1384,14 @@ def analyse_part_a(*, frame: pl.DataFrame) -> list[str]:  # noqa: PLR0912, PLR09
         "",
         markdown_table(frame=gate, digits=3) if gate is not None else "(no rows)",
         "",
-        "Gate passed: "
+        "Gate on the row `ENTSO-E days`: "
+        + ("passed" if gate_ok else "failed")
+        + f". Gate on the row `2026 ENTSO-E days`: {'passed' if gate_2026_ok else 'failed'}. "
         + (
-            "yes, contrast (a) is a planned result."
-            if gate_ok
-            else "no, contrast (a) is indicative only."
-        )
-        + f" On 2026 days alone the gate {'also passes' if gate_2026_ok else 'fails'}"
-        + (
-            "; the two rows disagree, so contrast (a) is indicative, and the page presents it so."
-            if not gate_rows_agree
-            else "."
+            "Both pass, so contrast (a) is a planned result."
+            if gate_ok and gate_2026_ok
+            else "Contrast (a) is indicative only"
+            + (", because the two rows disagree." if not gate_rows_agree else ".")
         )
         + " The gate reads the row `ENTSO-E days`, where the target and RTE's forecast both "
         "come from ENTSO-E in any year, and the row `2026 ENTSO-E days` keeps 2026 only. The row `all normal "
