@@ -209,4 +209,13 @@ metrics](https://openclimatefix.github.io/nged-substation-forecast/roadmap/cost-
   whether or not the families are coupled, so it cannot test cross-family dependence (exp 436; 44
   Tuesday runs, 10 months; provisional).
 
+- **Wind arms trained with idle half-hours set to zero gain almost only on the flagged rows.** Arm Z
+  beat the raw-power arm by 0.0128 points on the cleaned-zero rows [-0.0331, +0.0060], including
+  0.3311 on the flagged rows themselves, and scored +0.0114 on the unflagged rows (exp 784; 8
+  refits, 5 seeds, 301,194 half-hours; provisional).
+- **Five seeds do not settle a wind contrast of 0.03 points.** Arm Z's cleaned-zero difference
+  from the raw-power arm ran from -0.0327 to +0.0146 over seeds 100 to 104 (exp 784; provisional).
+- **A wind arm trained with idle targets at zero raised the q99 exceedance on raw rows from 1.5%
+  to 2.1%** (exp 784; 301,194 half-hours; provisional).
+
 Last checked against experiment 777.
