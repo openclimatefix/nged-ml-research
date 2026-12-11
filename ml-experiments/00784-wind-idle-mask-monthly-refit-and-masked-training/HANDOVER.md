@@ -6,6 +6,13 @@
   `e00784_masks.py` (`--reproduce-210` gate passed; `--as-of 2026-12-01` written).
 - Opus read-only review of the two data scripts: PASS; the important findings are fixed.
 - Not yet reviewed: `e00784_masks.py` (CPU-only, light-tier verdict file still to write).
+- A3 done (`e00784_fallback.py`): ensemble-mean wind agrees with ERA5 on the low-wind flag for 92% to
+  95% of half-hours (kappa 0.50 to 0.84, bias -0.06 to -0.51 m/s) at leads of 9 to 33 hours.
+- H2 done (`e00784_h2.py`): the mask rebuilt at a refit flags only 88.6% to 89% of the all-data
+  mask's flagged half-hours for the refits of 2025-11 to 2026-03, 93% for 2026-04 to 2026-07, 95%
+  for 2026-08, and 99.9% or more from 2026-09. The prediction of 95% fails for 9 of 14 refits.
+  The as-of mask is a subset of M_final in every refit but 2026-09, because the fitted threshold
+  rises as data accumulate (W3: 4.2 to 4.6 m/s).
 - Next: A2 to A5 (texture rules, pseudo-label scores, 5-day fallback), then Part B
   after the full review gate and the manager's GPU confirmation.
 - Finding: a production cleaning rule, added after experiment 210 ran, flags 4,320 half-hours per
