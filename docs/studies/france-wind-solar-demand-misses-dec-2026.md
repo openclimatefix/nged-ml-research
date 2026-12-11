@@ -567,7 +567,9 @@ borrow information from 2026.
     forecasts at two days ahead. We report each lead's training rows, and compare the two leads only
     on days both scored.
 12. **ODRÉ's consolidated regional éCO2mix files hold no rows for Centre-Val de Loire before 2025.**
-    The regional tests therefore have 103 normal days for that region against 162 for the others.
+    The regional baseline therefore has 103 normal days for that region against 162 for the others.
+    The straight-line fits of the regional cut need regional temperatures too, which leaves 103
+    normal days in every region.
 13. **Two smaller oddities.** ENTSO-E's measured solar output shows about 0.2 to 0.25 GW in winter
     at the hours starting 06:00, 07:00, 17:00, and 18:00 UTC, when the forecast and éCO2mix are both
     near zero. ENTSO-E's onshore wind output for the hour starting 13:00 UTC on 12 February 2026
@@ -1031,13 +1033,14 @@ failed would explain only a small part of the excess. The question is listed for
 below.
 
 **A regional cut does not separate the explanations.** For each of the 12 regions, a straight line
-fitted across normal winter weekdays predicts midday consumption from the midday temperature, the
-72-hour mean temperature, and the day of the week. Monday's consumption minus that prediction, per
-head of population, is the region's unexplained demand. Across the 12 regions, the unexplained
-demand has a rank correlation with ARPEGE's regional temperature anomaly of 0.76 when the line is
-fed ARPEGE's forecast temperature, and of 0.68 when it is fed measured temperature. The 0.76 is
-partly built in: a region whose forecast was too warm gets a lower predicted consumption, and so a
-larger unexplained demand. Neither correlation is given an interval here.
+fitted across the 103 normal winter weekdays with regional temperature data predicts midday
+consumption from the midday temperature, the 72-hour mean temperature, and the day of the week.
+Monday's consumption minus that prediction, per head of population, is the region's unexplained
+demand. Across the 12 regions, the unexplained demand has a rank correlation with ARPEGE's regional
+temperature anomaly of 0.76 when the line is fed ARPEGE's forecast temperature, and of 0.68 when it
+is fed measured temperature. The 0.76 is partly built in: a region whose forecast was too warm gets
+a lower predicted consumption, and so a larger unexplained demand. Neither correlation is given an
+interval here.
 
 #### Changing how the toy demand model reads temperature or sunshine did not close Monday's miss (exploratory, planned after the event)
 
@@ -1104,8 +1107,9 @@ range was set too low; the range was a check on the code, not an input to any re
 how much demand its straight-line model left unexplained.** The straight line is the one fitted for
 each region in the regional cut above, on midday temperature, the 72-hour mean temperature, and the
 day of the week. Each region's midday clearness on Monday (satellite sunlight divided by
-cloudless-sky sunlight, hours starting 10:00 to 14:00 UTC) is compared with its mean over 145 normal
-winter weekdays. The regional cut's other 17 baseline days fall before the satellite record begins.
+cloudless-sky sunlight, hours starting 10:00 to 14:00 UTC) is compared with its mean over the 145 of
+the 162 normal winter weekdays that have satellite data; the other 17 fall before the satellite
+record begins.
 The unexplained demand is the measured-temperature version from the regional cut above.
 
 ![Figure 10: for each of France's 12 regions, Monday's midday clearness minus its usual value,
