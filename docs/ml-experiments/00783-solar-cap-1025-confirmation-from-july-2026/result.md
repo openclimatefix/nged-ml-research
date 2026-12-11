@@ -234,9 +234,10 @@ power. The bands widen with lead, and the two q99 lines differ only where the ca
 
 By calendar month, R0 fails on 3 farm-days in July (all removed), 1 in August, 1 in September, and 3
 in October, and PB changed none after July. Of R0's 8 failing farm-days, 4 had a q99 peak at the
-cap, which by construction is the only kind the cap change can fix. **Dropping the block with the most failing
-farm-days leaves the gain at -1.40 points.** The block with the most failing farm-days holds 3 of them and PB removes none, and the interval
-without it is [-3.23, +0.15], so the gain does not rest on one block here.
+cap, which by construction is the only kind the cap change can fix. **Dropping the block with the
+most failing farm-days leaves the gain at -1.40 points.** The block with the most failing farm-days
+holds 3 of them and PB removes none, and the interval without it is [-3.23, +0.15], so the gain does
+not rest on one block here.
 
 ## Checks and disclosures
 
