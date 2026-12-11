@@ -430,6 +430,34 @@ from the earlier experiment's own review marker, and writes a verdict file endin
   diagnostic, the coverage and q01 and q05 tables by lead band, and the climatology fitted per
   monthly refit are not built. Each was descriptive and decided nothing.
 
+## Development-block results (printed 2026-12-11, before the confirmatory block)
+
+**No arm lowered the seasonal bias SB in the development block (origins from 2025-11-01 to
+2026-06-16), so the verdict state is `not supported` and the decision rule scores no confirmatory
+arm.** The printed facts are committed as `development_facts.json` in the code folder. SB is the
+mean over the 8 origin months of the absolute pooled error of the median in points of capacity, and
+the interval of each difference to Q0 is at 99.615%.
+
+| Arm | SB | SB minus Q0 (interval) | SB_high | Daylight CRPS |
+|---|---:|---|---:|---:|
+| Q0 (quarterly refits, no calendar) | 3.19 | reference | 4.19 | 3.127 |
+| M0 (monthly refits, no calendar) | 3.28 | +0.08 (-0.13 to +0.32) | 4.45 | 3.131 |
+| QC (quarterly, calendar) | 3.81 | +0.61 (+0.04 to +1.09) | 5.99 | 3.126 |
+| MC (monthly, calendar) | 3.58 | +0.38 (-0.03 to +0.87) | 5.44 | 3.127 |
+| NP placebo (monthly, permuted calendar) | 2.93 | -0.26 (-0.84 to +0.30) | 3.99 | 3.155 |
+
+- **Controls pass.** The fit identity gap to experiment 745's rerun is 0, the known-answer checks
+  pass, Q0's CRPS is 3.127 against 3.132 for experiment 745's PM30, Q0's SB is 3.19 against 3.30,
+  and every development month holds at least 3 non-empty blocks.
+- **Refit age does not explain the bias.** The mean absolute error of the median in family N0 is
+  within 0.2 points between ages 0, 1, and 2 (contrast A +0.17, interval -0.29 to +0.42). March's
+  error is +8.9, +7.9, and +8.0 points at ages 0, 1, and 2.
+- **The calendar input raised the spring bias.** February and March errors rise from +3.6 and +7.9
+  (Q0) to +5.5 and +9.4 (MC). The interaction (MC minus QC) minus (M0 minus Q0) is -0.30
+  (interval -0.46 to -0.10), which is descriptive.
+- **The harm guard's CRPS interval is wider than its limit** (0.03 against 0.02 points), so the
+  guard is undecided for every arm, and the interpretation does not depend on it.
+
 ## Method
 
 To be written with the results. The plan above holds the design.
