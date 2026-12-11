@@ -163,12 +163,14 @@ N_COLUMNS: Final[int] = 12
 STATIC_COLUMNS: Final[tuple[str, ...]] = ("temperature_daily_max", "temperature_12h", "clearness")
 """The swapped columns that do not depend on the fold."""
 VARIANT_LABELS: Final[dict[str, str]] = {
-    "base": "Base (unchanged model)",
+    "base": "Base",
     "heating_weighted": "Fitted region weights",
     "daily_max": "Daily maximum",
     "smoothed_12h": "12-hour mean",
     "clearness": "Clearness",
 }
+FIGURE_ROW_LABELS: Final[dict[str, str]] = {**VARIANT_LABELS, "base": "Base (unchanged model)"}
+"""The row labels of the figure. `VARIANT_LABELS` feeds the event table, which keeps "Base"."""
 REFERENCE_VARIANT: Final[str] = "consumption_weights"
 REFERENCE_LABEL: Final[str] = "Reference: fixed consumption weights, every winter"
 REFERENCE_PREDICTIONS_NAME: Final[str] = "predictions_demand_a.parquet"
@@ -229,7 +231,7 @@ TUESDAY_LABEL: Final[str] = "Tuesday 8 December"
 P95_LABEL: Final[str] = "95th percentile of normal weekdays"
 ZERO_LEFT_LABEL: Final[str] = "Model's usual midday error (zero)"
 DIFFERENCE_LABEL: Final[str] = "Mean difference from base"
-INTERVAL_LABEL: Final[str] = "95% interval (resampling whole weeks)"
+INTERVAL_LABEL: Final[str] = "95% interval (weeks resampled)"
 ZERO_RIGHT_LABEL: Final[str] = "Same error as the base (zero)"
 LEFT_AXIS_TITLE: Final[list[str]] = [
     "Midday miss: demand above forecast,",
@@ -241,24 +243,36 @@ RIGHT_AXIS_TITLE: Final[list[str]] = [
     "minus the base's (GW;",
     "negative is better)",
 ]
-FIGURE_TITLE: Final[str] = (
-    "None of four one-input changes to the toy demand model brought Monday's midday miss inside "
-    "its normal range"
-)
+FIGURE_TITLES: Final[dict[str, str]] = {
+    "primary": (
+        "None of four one-input changes to the toy demand model brought Monday's midday miss "
+        "inside its normal range"
+    ),
+    "sensitivity": (
+        "Monday's and Tuesday's midday miss of the toy demand model and of fitted region weights, "
+        "under the alternative hyperparameters"
+    ),
+}
 SUBTITLE_HYPERPARAMETERS: Final[dict[str, str]] = {
     "primary": "the page's primary hyperparameters",
     "sensitivity": "the alternative (sensitivity) hyperparameters",
 }
 FIGURE_SUBTITLE: Final[str] = (
     'France, demand models trained on measured weather, using {hyperparameters}. "Base" is the '
-    "unchanged model, which uses population-weighted station temperature. Each other row changes "
-    "one input: fitted region weights replace the population weights, the day's maximum or the "
-    "12-hour mean replaces the 24-hour mean, and satellite sunlight divided by cloudless-sky "
-    "sunlight replaces satellite sunlight. Left: the midday error (hours starting 10:00 to 14:00 "
-    "UTC) of Monday 7 and Tuesday 8 December 2026, minus the model's mean midday error on the 145 "
-    "normal winter weekdays. Right: the mean absolute midday error on the 144 normal winter "
-    "weekdays with ENTSO-E data, minus the base model's. Exploratory, planned after the event."
+    "unchanged model, which uses population-weighted station temperature. {other_rows} Left: the "
+    "midday error (hours starting 10:00 to 14:00 UTC) of Monday 7 and Tuesday 8 December 2026, "
+    "minus the model's mean midday error on the 145 normal winter weekdays. Right: the mean "
+    "absolute midday error on the 144 normal winter weekdays with ENTSO-E data, minus the base "
+    "model's. Exploratory, planned after the event."
 )
+OTHER_ROWS_CLAUSES: Final[dict[str, str]] = {
+    "primary": (
+        "Each other row changes one input: fitted region weights replace the population weights, "
+        "the day's maximum or the 12-hour mean replaces the 24-hour mean, and satellite sunlight "
+        "divided by cloudless-sky sunlight replaces satellite sunlight."
+    ),
+    "sensitivity": "The other row replaces the population weights with fitted region weights.",
+}
 TITLE_LINE_CHARS: Final[int] = 100
 SUBTITLE_LINE_CHARS: Final[int] = 125
 LEFT_PLOT_PX: Final[int] = 250
@@ -1807,12 +1821,8 @@ def base_miss(*, verdict: pl.DataFrame) -> float:
 
 
 def _wrap(*, text: str, width: int) -> list[str]:
-    """Wrap `text` to `width` characters, keeping a space at the end of every line but the last.
-
-    Vega writes each line as a `tspan`, and a reader that joins the `tspan` texts needs the space.
-    """
-    lines = textwrap.wrap(text, width, break_on_hyphens=False)
-    return [line + " " for line in lines[:-1]] + lines[-1:]
+    """Wrap `text` to `width` characters."""
+    return textwrap.wrap(text, width, break_on_hyphens=False)
 
 
 def legend_y(*, rows: int) -> int:
@@ -1853,14 +1863,24 @@ def figure(
         name: The file name without extension.
         setting: The hyperparameter setting, which the subtitle names.
     """
+    shown = [name_ for name_ in D6_VARIANTS if name_ in set(event["variant"].to_list())]
     rows = pl.DataFrame(
         {
-            "variant": list(D6_VARIANTS),
-            "i": list(range(len(D6_VARIANTS))),
-            "label": [VARIANT_LABELS[name_] for name_ in D6_VARIANTS],
+            "variant": shown,
+            "i": list(range(len(shown))),
+            "label": [FIGURE_ROW_LABELS[name_] for name_ in shown],
         }
     )
     scope = event.filter(pl.col("scope") == ALL_NORMAL_SCOPE).join(rows, on="variant", how="inner")
+    inside = scope.filter(
+        (pl.col("date") == EVENT_DATES[0])
+        & (pl.col("miss_from_usual_gw") <= pl.col("normal_p95_from_usual_gw"))
+    )
+    if setting == "primary" and inside.height:
+        raise RuntimeError(
+            f"The title says that no variant brought Monday's miss inside its normal range, but "
+            f"{inside['variant'].to_list()} did"
+        )
     dots = pl.concat(
         [
             scope.filter(pl.col("date") == day).select(
@@ -1891,10 +1911,10 @@ def figure(
             y=pl.col("i").cast(pl.Float64),
         )
     )
-    row_count = len(D6_VARIANTS)
+    row_count = len(shown)
     label_expr = " : ".join(
-        f"datum.value == {i} ? {json.dumps(VARIANT_LABELS[name_])}"
-        for i, name_ in enumerate(D6_VARIANTS)
+        f"datum.value == {i} ? {json.dumps(FIGURE_ROW_LABELS[name_])}"
+        for i, name_ in enumerate(shown)
     )
     y_scale = alt.Scale(domain=[row_count - 0.5, -0.5])
     height = ROW_PX * row_count
@@ -1986,7 +2006,7 @@ def figure(
                     titleFontSize=11,
                     labelFontSize=11,
                     tickCount=4,
-                    format=".1f",
+                    format=".2f",
                 ),
             ),
             y=alt.Y("y:Q", scale=y_scale, axis=y_axis(labels=False)),
@@ -2043,9 +2063,12 @@ def figure(
         .properties(width=RIGHT_PLOT_PX, height=height)
     )
     title = alt.TitleParams(
-        _wrap(text=FIGURE_TITLE, width=TITLE_LINE_CHARS),
+        _wrap(text=FIGURE_TITLES[setting], width=TITLE_LINE_CHARS),
         subtitle=_wrap(
-            text=FIGURE_SUBTITLE.format(hyperparameters=SUBTITLE_HYPERPARAMETERS[setting]),
+            text=FIGURE_SUBTITLE.format(
+                hyperparameters=SUBTITLE_HYPERPARAMETERS[setting],
+                other_rows=OTHER_ROWS_CLAUSES[setting],
+            ),
             width=SUBTITLE_LINE_CHARS,
         ),
         anchor="start",

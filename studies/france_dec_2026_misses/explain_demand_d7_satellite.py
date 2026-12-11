@@ -66,6 +66,8 @@ LABEL_HOURS: Final[tuple[int, int]] = (11, 15)
 """The hour-ending labels of the midday hours: the demand hours starting 10:00 to 14:00 UTC."""
 N_LABELS: Final[int] = LABEL_HOURS[1] - LABEL_HOURS[0] + 1
 D7_TABLE: Final[str] = "table_explain_d7_regions.csv"
+LINE_DAYS_COLUMN: Final[str] = "r6_baseline_days_with_measured_temperature"
+"""The column of `D7_TABLE` that counts the days that each region's straight line is fitted on."""
 D7_COLUMNS: Final[tuple[str, ...]] = (
     "residual_measured_driven_w_per_head",
     "residual_forecast_driven_w_per_head",
@@ -94,10 +96,11 @@ FIGURE_TITLE: Final[str] = (
 FIGURE_SUBTITLE: Final[str] = (
     "France, 12 regions, one dot each. Horizontal: the region's midday clearness on Monday "
     "(satellite sunlight divided by cloudless-sky sunlight, hours starting 10:00 to 14:00 UTC, on "
-    "a scale where 1 is a cloudless sky) minus its mean on the 145 normal winter weekdays; to the "
-    "left is cloudier than usual. Vertical: Monday's midday consumption per head of population "
-    "minus the prediction of a straight line fitted per region on midday temperature, 72-hour "
-    "mean temperature, and day of week, over those weekdays; positive when demand was higher than "
+    "a scale where 1 is a cloudless sky) minus its mean on the {clearness_days} normal winter "
+    "weekdays with satellite data; to the left is cloudier than usual. Vertical: Monday's midday "
+    "consumption per head of population minus the prediction of a straight line fitted per region "
+    "on midday temperature, 72-hour mean temperature, and day of week, over the {line_days} "
+    "normal winter weekdays with regional temperature data; positive when demand was higher than "
     "predicted. 12 points: a description with little statistical power. Exploratory, planned "
     "after the event."
 )
@@ -137,13 +140,14 @@ LABEL_PLACEMENTS: Final[tuple[dict[str, PlacementType], dict[str, PlacementType]
     {
         "Bourgogne-Franche-Comté": ("left", LABEL_DX_PX, -LABEL_BELOW_DY_PX),
         "Hauts-de-France": ("left", LABEL_DX_PX, LABEL_BELOW_DY_PX),
+        "Île-de-France": ("left", LABEL_DX_PX, -LABEL_BELOW_DY_PX),
     },
 )
 """For each of the two panels, the label placement of the regions whose default label (to the right
 of the dot) overlaps a neighbouring dot or label: the alignment and the x and y offsets in pixels.
 The crowded regions are Île-de-France, Hauts-de-France, and Auvergne-Rhône-Alpes in the upper
 panel (where Normandie's label would cross the zero rule), and Bourgogne-Franche-Comté next to
-Auvergne-Rhône-Alpes in the lower panel."""
+Auvergne-Rhône-Alpes, and Île-de-France above Hauts-de-France, in the lower panel."""
 LEGEND_ROW_PX: Final[int] = 16
 LEGEND_PAD_PX: Final[int] = 14
 TITLE_OFFSET_PX: Final[int] = 8
@@ -263,7 +267,7 @@ def read_d7_columns(*, data_dir: Path) -> pl.DataFrame:
         data_dir: The study data folder.
 
     Returns:
-        `region_code` and `D7_COLUMNS`, as `explain_demand_miss.py` wrote them.
+        `region_code`, `D7_COLUMNS`, and `LINE_DAYS_COLUMN`, as `explain_demand_miss.py` wrote them.
 
     Raises:
         RuntimeError: If the table does not hold exactly the 12 regions.
@@ -272,7 +276,7 @@ def read_d7_columns(*, data_dir: Path) -> pl.DataFrame:
     codes = table["region_code"].to_list()
     if len(codes) != N_REGIONS or set(codes) != set(REGIONS):
         raise RuntimeError(f"{D7_TABLE} has regions {sorted(codes)}, not the {N_REGIONS} regions")
-    return table.select("region_code", *D7_COLUMNS)
+    return table.select("region_code", *D7_COLUMNS, LINE_DAYS_COLUMN)
 
 
 def rho_with_interval(*, x: np.ndarray, y: np.ndarray) -> tuple[float, float, float]:
@@ -376,15 +380,28 @@ def leave_one_out_table(*, table: pl.DataFrame) -> pl.DataFrame:
 # ---------------------------------------------------------------------------------------------
 
 
+def common_day_count(*, table: pl.DataFrame, column: str) -> int:
+    """Return the day count in `column`, which every region must share.
+
+    Raises:
+        RuntimeError: If the regions' counts differ.
+    """
+    counts = table[column].unique().to_list()
+    if len(counts) != 1:
+        raise RuntimeError(f"The regions' `{column}` differ: {sorted(counts)}")
+    return int(counts[0])
+
+
 def report_lines(
-    *, table: pl.DataFrame, correlations: pl.DataFrame, baseline_days: int
+    *, table: pl.DataFrame, correlations: pl.DataFrame, baseline_days: int, line_days: int
 ) -> list[str]:
     """Return the report: the table, the correlations, the leave-one-out values, and the readings.
 
     Args:
         table: The output table.
         correlations: The output of `correlation_table`.
-        baseline_days: The number of R1 days.
+        baseline_days: The number of R1 days with satellite data in every region.
+        line_days: The number of R1 days that each region's straight line is fitted on.
 
     Returns:
         The report lines.
@@ -419,9 +436,10 @@ def report_lines(
             "The "
             f"anomaly is Monday 7 December 2026's clearness minus the mean over the "
             f"{baseline_days} "
-            "baseline days of D7 (row set R1), keeping the days with all five satellite hours in "
-            "the "
-            "region. A negative anomaly is a cloudier Monday than usual."
+            "baseline days of D7 (row set R1) that have all five satellite hours in the region. "
+            "A negative anomaly is a cloudier Monday than usual. The unexplained demand in the "
+            f"table comes from a straight line fitted over the {line_days} baseline days that "
+            "have regional temperature data."
         ),
         "",
         "## Per region",
@@ -482,12 +500,8 @@ def report_lines(
 
 
 def _wrap(*, text: str, width: int) -> list[str]:
-    """Wrap `text` to `width` characters, keeping a space at the end of every line but the last.
-
-    Vega writes each line as a `tspan`, and a reader that joins the `tspan` texts needs the space.
-    """
-    lines = textwrap.wrap(text, width, break_on_hyphens=False)
-    return [line + " " for line in lines[:-1]] + lines[-1:]
+    """Wrap `text` to `width` characters."""
+    return textwrap.wrap(text, width, break_on_hyphens=False)
 
 
 def _legend(*, symbol: str, row: int, size: int, stroke: float) -> alt.Legend:
@@ -638,7 +652,13 @@ def figure(*, table: pl.DataFrame, output_dir: Path) -> None:
     )
     title = alt.TitleParams(
         _wrap(text=FIGURE_TITLE, width=TITLE_LINE_CHARS),
-        subtitle=_wrap(text=FIGURE_SUBTITLE, width=SUBTITLE_LINE_CHARS),
+        subtitle=_wrap(
+            text=FIGURE_SUBTITLE.format(
+                clearness_days=common_day_count(table=table, column="baseline_days"),
+                line_days=common_day_count(table=table, column=LINE_DAYS_COLUMN),
+            ),
+            width=SUBTITLE_LINE_CHARS,
+        ),
         anchor="start",
         fontSize=14,
         subtitleFontSize=11,
@@ -681,7 +701,12 @@ def main() -> None:
     if table.height != N_REGIONS:
         raise RuntimeError(f"The joined table has {table.height} regions, not {N_REGIONS}")
     correlations = correlation_table(table=table)
-    lines = report_lines(table=table, correlations=correlations, baseline_days=len(baseline_days))
+    lines = report_lines(
+        table=table,
+        correlations=correlations,
+        baseline_days=common_day_count(table=table, column="baseline_days"),
+        line_days=common_day_count(table=table, column=LINE_DAYS_COLUMN),
+    )
     table.write_csv(paths["table"])
     paths["report"].write_text("\n".join(lines))
     print("\n".join(lines))
