@@ -1,34 +1,40 @@
 # What was unusual about the forecasts behind NESO's margin notices of 7 and 8 December 2026?
 
-*Draft written 11 December 2026. ERA5 re-run pending (15 December). ERA5 is the European Centre
-for Medium-Range Weather Forecasts' reconstruction of past weather.*
+*Draft written 11 December 2026. ERA5 re-run pending (15 December): ERA5 is the European Centre for
+Medium-Range Weather Forecasts' reconstruction of past weather, and it does not yet cover 5 to 12
+December.*
 
 ## Summary
 
-**NESO (the National Energy System Operator, which operates Great Britain's electricity system in
-real time) issued seven Electricity Margin Notices on 7 and 8 December 2026 (20 since 1 November);
-this page compares the public forecasts behind them with ordinary winter weekdays ("comparison
-days"). Before the first notice for each day, the forecast margin of spare capacity fell, and the
-forecast of transmission demand (which includes scheduled exports) rose, after noon on the day
-before by more than on comparison days of similar temperature (exploratory).** NESO's own wording
-is that such a notice is issued "to encourage market actions to increase System Margins". The data
-are consistent with exports being scheduled after noon on the day before. The indicated margin (a
-margin forecast published through Elexon, the company that runs Great Britain's electricity
-settlement) moves one-for-one with scheduled exports in the published data, so the public data
-cannot show how much of the margin's fall was lower declared generation (post hoc). The study does
-not show why declared availability may have fallen.
+**Between noon on the day before and the first notice for each of 7 and 8 December 2026, the
+forecast margin of spare capacity fell, and the forecast of transmission demand (which includes
+scheduled exports) rose, by more than on winter weekdays of similar temperature (exploratory).**
+NESO (the National Energy System Operator, which operates Great Britain's electricity system in
+real time) issued seven Electricity Margin Notices on those two days, and 20 since 1 November. This
+page compares the public forecasts behind the notices with ordinary winter weekdays ("comparison
+days"). Labels in brackets say whether an analysis was planned before any result existed, was
+exploratory, or was chosen after seeing the results (post hoc).
 
-**Outturn errors in demand and wind cannot explain why the notices were issued, and they do not
-explain the cancellations either.** A notice is issued from forecasts. Wind came in below its
-forecast on both mornings, which made the margin tighter, not looser. Each notice was cancelled or
-replaced before its period ended, which is consistent with what NESO says the notices are for. The
-data do not show why the margin recovered. This page uses only public national data and no
-Flexpectation forecast. NESO's margin calculation and its reasons for each reissue are not public,
-and could change these findings.
+**The fall in either margin does not by itself show that declared generation fell.** NESO's own
+wording is that an Electricity Margin Notice is issued "to encourage market actions to increase
+System Margins". The data are consistent with exports being scheduled after noon on the day before.
+The indicated margin (a margin forecast published through Elexon, the company that runs Great
+Britain's electricity settlement) moves one-for-one with scheduled exports in the published data
+(post hoc), so the public data cannot show how much of the indicated margin's fall was lower
+declared generation. The study does not show whether declared availability fell, or why.
+
+**Errors in demand and wind outturn (the measured values) against their forecasts explain neither
+why the notices were issued nor why they were cancelled.** A notice is issued from forecasts. Wind
+came in below its forecast on both mornings, which made the margin tighter, not looser. Each notice
+was cancelled or replaced before its period ended, which is consistent with what NESO says the
+notices are for. The data do not show why the margin recovered. The study uses only public national
+data and no forecast from Flexpectation, this project's substation forecasting service. NESO's
+margin calculation and its reasons for each reissue are not public, and could change these
+findings.
 
 ![Figure 1: Great Britain's wind generation and national demand from 6 to 9 December 2026 against
 their day-ahead forecasts, with the seven notice periods of 7 and 8 December drawn above; wind came
-in about 1,200 MW below its forecast on both notice
+in about 1,200 megawatts (MW) below its forecast on both notice
 mornings.](assets/neso-supply-alerts-dec-2026/fig-01-timeline.svg)
 
 *Contains BMRS data © Elexon Limited copyright and database right 2026.*
@@ -41,38 +47,51 @@ Measured demand follows its forecast closely. The figure is background: the chan
 shown in Figure 5 is the finding.
 
 - **What changed after noon on the day before?** The lowest half-hour of the de-rated margin (a
-  published forecast of spare capacity, read at 13:00 on the day before) fell by 5,806 MW before
-  the first notice for 7 December and by 4,702 MW before the first notice for 8 December. Each fall
-  was larger than on any of the 91 comparison days (Figure 5, exploratory). The fall in the margin
-  is what a notice signals, so the fall is not an independent finding. The forecast of
-  transmission demand rose by 4,392 MW and 5,132 MW, more than on any of the 40 comparison days
-  nearest in temperature. The national demand forecast moved by +753 MW and 0 MW, and the wind
-  forecast by -431 MW and +40 MW.
-- **Do the public data show that declared generation fell?** No. Across 436,294 pairs of
-  consecutive issues of the indicated margin, its change follows the change in scheduled exports
-  with a slope of -0.92, and the de-rated margin does not follow exports (r² of 0.009). Added back
-  to the transmission demand forecast, the indicated margin fell by 1,543 MW and 2,661 MW while it
-  rose by about 2 GW on comparison days (Figures 5 and 6, post hoc).
-- **Was demand or wind the surprise?** Wind was lower than forecast in direction, not in size. On
-  both mornings the mean wind error from 07:00 to 12:00 was -1,232 MW and -1,179 MW, more negative
-  than on 36 and 31 of the 40 comparison days nearest in temperature. In absolute size, those
-  misses were larger than on only 20 and 16 of 40 days (Figure 3, planned for the sign and
-  exploratory for the size). Demand was +575 MW and -107 MW against forecast, higher than on 32
-  and 20 of 40 days in sign and larger in size than on 14 and 0.
+  published forecast of spare capacity) fell by 5,806 MW between its 13:00 version on the day
+  before and the first notice for 7 December, and by 4,702 MW before the first notice for 8
+  December. Each fall was larger than on any of the 91 comparison days (Figure 5, exploratory). The
+  fall in the margin is what a notice signals, so the fall is not an independent finding. The
+  forecast of transmission demand rose by 4,392 MW and 5,132 MW, more than on any of the 40
+  comparison days nearest in temperature. The national demand forecast moved by +753 MW and 0 MW,
+  and the wind forecast by -431 MW and +40 MW.
+- **Do the public data show that declared generation fell?** Not conclusively. Across 428,356
+  pairs of consecutive issues, the change in the indicated margin follows the change in scheduled
+  exports with a slope of -0.93 (post hoc). With the transmission demand forecast added back, the
+  indicated margin fell by 1,543 MW and 2,661 MW, while the same sum rose by a median of about 2
+  gigawatts (GW) on comparison days (Figure 5, exploratory). In the indicated-margin issues
+  published at 15:17 and 15:18 on 6 and 7 December, the indicated margin fell by 2,187 MW and 1,895
+  MW with no change in either demand forecast (post hoc). Read on its own, the data fit a
+  definition of the indicated margin as maximum export limits minus the transmission demand
+  forecast better than Elexon's published definition, which names the national demand forecast.
+  Under that reading, the sum in the figure is the sum of declared maximum export limits, and it
+  fell. The maximum export limits of interconnector units may sit inside the sum, and the public
+  data cannot show whether they do or why the sum fell.
+- **Does the de-rated margin follow exports?** Partly. Once the response in the de-rated margin
+  is lined up with the issue that caused it, the change in the de-rated margin follows exports with
+  a coefficient of -0.36 and national demand with -0.97 (r² of 0.16). Those coefficients imply
+  about 2.1 GW of the 5.9 GW fall in the window mean on 7 December (post hoc, and an extrapolation
+  from half-hourly coefficients to a window mean).
+- **Was demand or wind the surprise?** The wind miss was unusual in its direction, not in its
+  size. On both mornings the mean wind error from 07:00 to 12:00 was -1,232 MW and -1,179 MW, more
+  negative than on 36 and 31 of the 40 comparison days nearest in temperature. In absolute size,
+  those misses were larger than on only 20 and 16 of 40 days (Figure 3, planned for the sign and
+  exploratory for the size). Demand was +575 MW and -107 MW against forecast, higher than on 32 and
+  20 of 40 days in sign and larger in size than on 14 and 0.
 - **What did the forecasts look like when the first morning notices were issued?** At the first
   notice of each morning, the wind forecast and the de-rated margin were each smaller than on at
   least 32 of the 40 comparison days nearest in temperature, and the demand forecast was above the
   median (Figure 4, planned). The three evening notices of 8 December do not fit this pattern.
 - **Do the public flow data show who asked for emergency assistance?** No. A neighbouring system
-  operator asked twice for a 500 MW cut in Great Britain's net flow on 7 December, and the notices
-  do not name the operator. The test could not have detected a 500 MW drop on most links, and no
-  neighbouring operator shows a matching drop in both windows (Figure 8, planned). The hypothesis
-  that the requester was RTE (Réseau de Transport d'Électricité, France's transmission operator) is
-  neither supported nor refuted. [The France study](france-wind-solar-demand-misses-dec-2026.md)
-  covers France's forecasts on 7 December.
-- **What can these data and methods support?** Comparisons of forecasts and outturn with past
-  weekdays of similar temperature in Great Britain. The data cannot show cause. They do not control
-  for continental drivers of exports, and no result is corrected for multiple comparisons.
+  operator asked twice for a 500 MW cut in Great Britain's net flow on 7 December, and the two
+  request messages do not name the operator. The test could not have detected a 500 MW drop on most
+  of the operator groups, and no neighbouring operator shows a matching drop in both windows
+  (Figure 8, planned). The hypothesis that the requester was RTE (Réseau de Transport
+  d'Électricité, France's transmission operator) is neither supported nor refuted. [The France
+  study](france-wind-solar-demand-misses-dec-2026.md) covers France's forecasts on 7 December.
+- **What can these data and methods support?** They support comparisons of forecasts and outturn
+  with past weekdays of similar temperature in Great Britain. The data cannot show cause. The
+  comparisons do not control for continental drivers of exports, and no result is corrected for
+  multiple comparisons.
 
 > **How this page was made.** The research question came from a human. Everything else — the code
 > behind every result, the analysis, the figures, and the text — was written by Claude, Anthropic's
@@ -95,12 +114,13 @@ rows N17, N19, N20 for the exceptions. -->
 
 ## Further findings
 
-- **At 13:00 on the day before, 7 December's de-rated margin was ordinary and its wind forecast was
-  low.** The lowest half-hour of the de-rated margin (15,638 MW) was larger than on 38 of 91
-  comparison days, and the wind forecast (7,688 MW) was smaller than on 77 of 95. Every day in
-  [Figure 7](#margin-and-wind-on-7-and-8-december-compared-with-the-november-notice-days) is read at
-  the same time. The de-rated margin is read at 13:00 for every day, because earlier issues reach
-  only part of the next day.
+- **Read on the day before (the de-rated margin at 13:00, the wind forecast at 12:00), 7
+  December's de-rated margin was ordinary and its wind forecast was low.** The lowest half-hour of
+  the de-rated margin (15,638 MW) was larger than on 38 of 91 comparison days, and the wind
+  forecast (7,688 MW) was smaller than on 77 of 95. Every day in [Figure
+  7](#margin-and-wind-on-7-and-8-december-compared-with-the-november-notice-days) is read at the
+  same time. The de-rated margin is read at 13:00 for every day, because earlier issues reach only
+  part of the next day.
 - **Net flow on the interconnectors was an export on both notice mornings, unlike most comparison
   weekdays.** From 07:00 to 12:00, mean net flow was 1,319 MW out of Great Britain on 7 December
   and 1,530 MW out on 8 December, against a comparison median of 1,685 MW in. Net imports from
@@ -119,12 +139,12 @@ rows N17, N19, N20 for the exceptions. -->
 ## Introduction
 
 **NESO publishes an Electricity Margin Notice when it expects the margin between available
-generation and demand to fall short of its requirement, and its wording says the notice is meant to
-encourage the market to add capacity.** A notice states a period, a "system margin shortfall", a
-contingency requirement, and the megawatts of generation excluded from the available margin because
-of system constraints. NESO does not publish the reserve requirement or the full set of inputs
-behind each notice's shortfall. Elexon publishes the system warnings that NESO sends it, which this
-study reads. Great Britain (GB) is the area these notices cover.
+generation and demand to fall short of NESO's requirement.** The notice's own wording says it is
+issued "to encourage market actions to increase System Margins". A notice states a period, a
+"system margin shortfall", a contingency requirement, and the megawatts of generation excluded from
+the available margin because of system constraints. NESO does not publish the reserve requirement
+or the full set of inputs behind each notice's shortfall. Elexon publishes the system warnings that
+NESO sends it, which this study reads. Great Britain (GB) is the area these notices cover.
 
 **This page asks which public forecast inputs were unusual when the notices of 7 and 8 December
 were issued, and how the inputs changed after noon on the day before.** The study's questions are:
@@ -173,20 +193,21 @@ N04, N07, N09, N12, N14, N16, N17, N19) have no cancellation message of their ow
 reissue for the same period and five have an inferred end. -->
 
 **Each notice was cancelled or replaced before its period ended, which is consistent with what NESO
-says the notices are for; the data do not show why the margin recovered.** The last notice for each
-period (N15, N18, and N20) was cancelled before the period ended. N20 was cancelled two hours
-before its period began. The notice N17 for 12:00 to 21:00 on 8 December was replaced, not
-cancelled, by a notice for 18:00 to 21:00, and its end is inferred. N20's stated shortfall (1,304
-MW) was larger than N19's (961 MW). The study sees only public forecasts and outturn, so it cannot
-see the actions NESO took, the offers that generators made, or the reasons for any reissue.
+says the notices are for.** The last notice for each period (N15, N18, and N20) was cancelled
+before the period ended. N20 was cancelled two hours before its period began. The notice N17 for
+12:00 to 21:00 on 8 December was replaced, not cancelled, by a notice for 18:00 to 21:00, and its
+end is inferred. N20's stated shortfall (1,304 MW) was larger than N19's (961 MW), so the margin
+for 18:00 to 21:00 did not recover steadily before the cancellation. The study sees only public
+forecasts and outturn, so it cannot see the actions NESO took, the offers that generators made, or
+the reasons for any reissue.
 
 **Two requests for emergency assistance on 7 December also appear in the warnings feed.** The first
-was published at 17:48, after its window (12:30 to 14:00) ended, and the second at 17:49, during its
-window (17:00 to 18:00). Each says that a request for emergency assistance "has been agreed on a GB
-connected Interconnector", that "the requesting party was External TSO", and that "GB net flow will
-decrease by 500 MW". The notices do not name the neighbouring operator. The maintainer's working
-hypothesis was that the requester was RTE. An assistance request lowers GB's net import, so a
-matching step is about -500 MW.
+was published at 17:48, after its window (12:30 to 14:00) ended, and the second at 17:49, during
+its window (17:00 to 18:00). Each says that a request for emergency assistance "has been agreed on
+a GB connected Interconnector", that "the requesting party was External TSO", and that "GB net flow
+will decrease by 500 MW". Both texts state an issue time of 18:00, and neither request message
+names the neighbouring operator. The study's starting hypothesis was that the requester was RTE. An
+assistance request lowers GB's net import, so a matching step is about -500 MW.
 
 ## Data and methods
 
@@ -198,7 +219,7 @@ The licence wording below was read from each provider's own page on 11 December 
 | Source | What the study read | Licence and attribution |
 |---|---|---|
 | [Elexon BMRS Insights API](https://bmrs.elexon.co.uk/api-documentation) (Balancing Mechanism Reporting Service) | Warnings (`SYSWARN`), day-ahead national and transmission demand forecasts (`NDF`, `TSDF`), initial demand outturn (`INDO`, `ITSDO`), wind forecast (`WINDFOR`), actual wind generation (`AGWS`), generation by fuel (`FUELHH`), interconnector outturn, indicated margin (`MELNGC`), de-rated margin and loss-of-load probability (`LOLPDRM`), 2 to 14 day availability by fuel (`FOU2T14D`), 2 to 14 day demand surplus (`OCNMFD`), and outage messages that generators publish under the Regulation on Wholesale Energy Market Integrity and Transparency (REMIT) | [Elexon's licence to use BMRS open data](https://www.elexon.co.uk/bsc/data/balancing-mechanism-reporting-agent/copyright-licence-bmrs-data/): a worldwide, royalty-free, perpetual, non-exclusive licence, on condition of the attribution statement and of not suggesting official status. *Contains BMRS data © Elexon Limited copyright and database right 2026.* |
-| [Open-Meteo](https://open-meteo.com/) archive and Previous Runs APIs | Hourly 2 m temperature at 11 regional points in Great Britain: ERA5 values, and the forecasts issued one and two days earlier | [CC BY 4.0](https://open-meteo.com/en/licence) for the data. The free API is for non-commercial use ([terms](https://open-meteo.com/en/terms)). Weather data by [Open-Meteo.com](https://open-meteo.com/). |
+| [Open-Meteo](https://open-meteo.com/) archive and Previous Runs APIs | Hourly 2 m temperature at 12 points in 11 regions of Great Britain: ERA5 values, and the forecasts issued one and two days earlier | [CC BY 4.0](https://open-meteo.com/en/licence) for the data. The free API is for non-commercial use ([terms](https://open-meteo.com/en/terms)). Weather data by [Open-Meteo.com](https://open-meteo.com/). |
 | [ERA5 reanalysis](https://cds.climate.copernicus.eu/datasets/reanalysis-era5-single-levels), Copernicus Climate Change Service, read through Open-Meteo | The observed temperature behind the comparison days | Listed as CC-BY on the Copernicus Climate Data Store; cite [doi:10.24381/cds.adbb2d47](https://doi.org/10.24381/cds.adbb2d47). |
 
 *Table 2: the public sources, and the licence of each.*
@@ -207,11 +228,12 @@ The licence wording below was read from each provider's own page on 11 December 
 Operators for Electricity, which publishes continental data), or any restricted or paid data.** The
 notices reach the study through Elexon's warnings feed. Open-Meteo's ERA5 values for 5 to 12
 December were not yet published when the page was written. *ERA5 re-run pending (15 December).* For
-those days the study uses the Open-Meteo forecast of daily mean temperature issued two days earlier,
-which differs from ERA5 by 0.65 °C (root mean square) over the 189 comparison days that have both.
+those days the study uses the Open-Meteo forecast of daily mean temperature issued two days
+earlier, which differs from ERA5 by 0.65 °C (root mean square) over the 189 comparison days that
+have both.
 
-**The day's temperature is a population-weighted mean over 11 regional points.** The weights are
-approximate mid-2022 regional populations from the Office for National Statistics, and Scotland
+**The day's temperature is a population-weighted mean over 12 points in 11 regions.** The weights
+are approximate mid-2022 regional populations from the Office for National Statistics, and Scotland
 has two points. ERA5 for recent months is preliminary (ERA5T), which rarely differs from the final
 version for 2 m temperature.
 
@@ -225,20 +247,22 @@ wind generation averaged over the two half-hours that start at `t` minus 30 minu
 which is an offset of -1 half-hours. The study uses that offset and shows offset 0 as a check
 (Figure 3's section).
 
-**Each forecast half-hour is read from the latest issue published at or before a stated cutoff.** An
-early issue of the day-ahead demand forecast holds only part of the next day (Figure 2), so a
+**Each forecast half-hour is read from the latest issue published at or before a stated cutoff.**
+An early issue of the day-ahead demand forecast holds only part of the next day (Figure 2), so a
 single issue cannot be used. For the day-ahead comparison the cutoff is 12:00 on the day before.
 The exception is the de-rated margin, whose issues up to 11:34 on the day before reach only 03:30
 on the next day, so the study reads it at 13:00 on the day before for every day, notice days
 included. The wind forecast is read at 12:00. For the notice comparison the cutoff is the notice's
 own cutoff, and every comparison day is read at the same time of day as the notice, so that the
-comparison days carry the same vintage of forecast.
+comparison days carry forecasts of the same vintage (the same time of issue relative to the day
+forecast).
 
 **Demand is compared like for like.** The national demand forecast (`NDF`) is compared with initial
 national outturn (`INDO`), and the transmission demand forecast (`TSDF`, which includes exports,
 pumping, and station load) with its own outturn (`ITSDO`). Both outturn series are initial
-estimates. National demand excludes embedded wind and solar, so a miss in embedded generation
-appears as a demand miss, and the study reads no embedded forecast.
+estimates. National demand is measured net of embedded wind and solar (generation connected to the
+distribution network), so a miss in embedded generation appears as a demand miss. The study reads
+no forecast of embedded generation.
 
 **The margin inputs are published Elexon series, and the study does not know NESO's calculation.**
 The de-rated margin (`LOLPDRM`) is a published margin used for scarcity pricing. The study does not
@@ -253,25 +277,31 @@ indicated margin as a measure of declared generation.
 **Comparison days are weekdays from November to February, without holidays and without notice
 days.** For forecast errors, the study uses the winters of 2023/24, 2024/25, and 2025/26, and 1
 November to 4 December 2026: 249 days. For levels (wind, margin, demand, and flow in megawatts) it
-uses the weekdays from 1 November 2025, because fleet growth and new interconnectors make older
-winters unlike: 95 days. The study excludes 7 public holidays in England, Wales, and Scotland, 24
-December to 1 January, and every day with an Electricity Margin Notice or a Capacity Market Notice
-(the five November days, 7 and 8 December, 8 January 2025, and 3 December 2024).
-
-**The number of comparison days behind a rank varies between inputs, and the page states the count
-with each rank.** A day with a gap in a series drops out of the comparison days for every input
-that reads the gap. The gaps are listed in the data faults below. Nearest-40 sets can hold 38 to 40
-days for the same reason, and the margin comparisons use 91 days, because a day lacking a
-half-hour of a margin series by the cutoff drops out.
+uses the weekdays from 1 November 2025, because growth in the wind fleet and new interconnectors
+make older winters unlike the current one: 95 days. The study excludes 7 public holidays in
+England, Wales, and Scotland, 24 December to 1 January, and every day with an Electricity Margin
+Notice or a Capacity Market Notice (the five November days, 7 and 8 December, 8 January 2025, and 3
+December 2024).
 
 **Temperature enters as nearness.** The 40 comparison days nearest in daily mean temperature to a
 notice day are its nearest-40 set, and the page reports a rank such as "larger than 36 of 40 days"
 rather than a percentile. The comparisons of levels use sets whose largest temperature gaps are 2.0
 °C and 1.9 °C for 7 and 8 December, and the comparisons of forecast errors use their own sets,
-whose largest gaps are at most 0.90 °C and 0.88 °C for the wind error (0.85 °C and 0.87 °C for the
+whose largest gaps are 0.90 °C and 0.88 °C for the wind error (0.85 °C and 0.87 °C for the
 demand error; Figure 9). Where the page says "comparison days" without "nearest", it means all of
 them. Conditioning on Great Britain's temperature does not control the weather in neighbouring
 countries, which also drives exports.
+
+**The number of comparison days behind a rank varies between inputs, and the page states the count
+with each rank.** A day with a gap in a series drops out of the comparison days for every input
+that reads the gap. The gaps are listed in the data faults below.
+
+**Two rules choose the nearest 40 days. The tables of changes (Figure 5) fix the 40 levels days
+nearest in temperature whether or not a day has the metric, so a set can hold 38 to 40 days with
+the metric. The tables of ranks (Figures 3 and 4) re-select the 40 nearest among the days that have
+the metric.** For wind outturn, the first rule gives 33 of 39 days on 7 December and 32 of 37 on 8
+December, where the second rule gives 34 of 40 on both. The margin comparisons use 91 days, because
+a day lacking a half-hour of a margin series by the cutoff drops out.
 
 ### Planned, exploratory, and post hoc analyses
 
@@ -279,18 +309,19 @@ countries, which also drives exports.
 planned contrasts. They are: (f) the inputs at each notice's cutoff against comparison days; (a)
 the day-ahead demand forecast error; (b) the wind forecast error; (c) wind outturn against the
 levels comparison days; (d) the net-flow step of each neighbouring operator in the two request
-windows; and (e) each driver against the other notice days. Every other number is exploratory, and
-a comparison chosen after seeing results is labelled post hoc. The changes after noon (Figure 5)
-are exploratory. The regression on measured net flow, and the analyses of the indicated margin
-against scheduled exports (Figure 6), are post hoc.
+windows; and (e) each driver against the other notice days. A comparison added after the plan but
+before the results it reports were seen is exploratory, and a comparison chosen after seeing those
+results is post hoc. The changes after noon (Figure 5) are exploratory. The regression on measured
+net flow, and the analyses of the indicated margin against scheduled exports (Figure 6), are post
+hoc.
 
 **The study fits no forecasting model and has no confidence intervals.** The only statistics are
 ranks against comparison days and some regressions over comparison days or over pairs of
-consecutive issues. The ranks cover weather days of one winter or three, not differences between
-years or regions. The study makes no correction for multiple comparisons: an exploratory comparison
-with no real effect behind it has a nominal 1 in 20 chance of ranking outside the middle 95% of the
-comparison days, the number of such spurious comparisons is unknown, and the comparisons share
-their days, so spurious results cluster.
+consecutive issues. The ranks compare days within one winter or within three winters, and say
+nothing about differences between years or regions. The study makes no correction for multiple
+comparisons. An exploratory comparison with no real effect behind it has a nominal 1 in 20 chance
+of ranking outside the middle 95% of the comparison days. The number of spurious comparisons on the
+page is unknown, and because the comparisons share their days, spurious results cluster.
 
 **The study draws no conclusion about cause.** NESO does not publish its reserve requirement or the
 full calculation of a shortfall, so the page states which inputs changed and goes no further.
@@ -310,7 +341,7 @@ day is first available a little before 12:00.** The study therefore reads each h
 latest issue published by 12:00. The same rule applies to the wind forecast and the transmission
 demand forecast. The issue at 11:00 on the day before held 10 of the 48 half-hours of the next day
 for both notice days and for 4 December, and the median over the 400 days of the validation was 10.
-This is a data check, with no contrast.
+Figure 2 is a data check, with no planned contrast.
 
 <!-- Figure 2: report.md "NDF half-hours of day D held by the latest issue at 11:00 UTC on D-1"
 (10 for 4, 7, and 8 December; median 10.0) and report_validation.md "Data problems found", item 6
@@ -337,17 +368,18 @@ nearest days (planned contrast (c)).
 **The demand error was ordinary in size on 7 December and the smallest of any comparison day on 8
 December.** The demand error was +575 MW on 7 December and -107 MW on 8 December. In sign, +575 MW
 was higher than on 32 of the 40 nearest days, and -107 MW was higher than on 20 (planned contrast
-(a)). In absolute size, 575 MW was larger than on 14 of the 40 nearest days, and 113 MW on 8
-December was smaller than on every one of the 249 comparison days (exploratory).
+(a)). In absolute size, 575 MW was larger than on 14 of the 40 nearest days, and the mean absolute
+error on 8 December, 113 MW (the signed mean was -107 MW), was smaller than on every one of the 249
+comparison days (exploratory).
 
-**The wind figure is metered output after curtailment, so the figure is not proof of weak wind.**
+**Wind outturn is metered output after curtailment, so a low outturn is not proof of weak wind.**
 The metered outturn `AGWS` includes embedded wind and falls when wind farms are told to reduce
 output. `WINDFOR` is within 2% of `AGWS` onshore plus offshore and 12% above `FUELHH` wind, so the
 study pairs `WINDFOR` with `AGWS`. The mean difference between the two series is about 221 MW,
 which the wind error carries, and the page cannot separate a wind forecast miss from curtailment.
 The size of the miss depends on the label offset: with the offset set to 0, the errors are -1,130
-MW and -1,043 MW, so the miss is 1.0 to 1.2 GW. With the temperature forecast from one day earlier
-instead of two days earlier choosing the nearest 40 days, the wind error is more negative than on
+MW and -1,043 MW, so the miss is 1.0 to 1.2 GW. When the nearest 40 days are chosen with the
+temperature forecast issued one day earlier instead of two, the wind error is more negative than on
 30 and 29 of 40.
 
 <!-- Figure 3 and its paragraphs: report.md "Part C, contrasts (a) and (b) (planned)", "Part C
@@ -370,22 +402,22 @@ lowest quarter of the nearest comparison days, and the demand forecast was above
 the first notice of 7 December (cutoff 23:20 on 6 December), the lowest half-hour de-rated margin
 was 9,832 MW, smaller than on 36 of 40 nearest days, and the wind forecast was 7,257 MW, smaller
 than on 33 of 40. The demand forecast was 36,686 MW, larger than on 28 of 40. For the first notice
-of 8 December (cutoff 21:15 on 7 December), the margin was 10,704 MW (smaller than on 34 of 40), the
-wind forecast 7,744 MW (smaller than on 32 of 40), and the demand forecast 36,500 MW (larger than on
-31 of 40). All of this is planned contrast (f). The indicated margin (`MELNGC`) was not in the
-lowest quarter: it was larger than on 22 of 40 nearest days on 7 December and on 17 of 40 on 8
-December. Declared availability of generators other than wind and "other" (`FOU2T14D`, issued at
-23:00 two days before) was larger than on 11 of 40 days on 7 December and on 8 of 40 on 8 December,
-so the availability was in the lowest quarter on 8 December but not on 7 December. The total
-leaves out `OTHER`, Elexon's catch-all fuel category.
+of 8 December (cutoff 21:15 on 7 December), the margin was 10,704 MW (smaller than on 34 of 40),
+the wind forecast 7,744 MW (smaller than on 32 of 40), and the demand forecast 36,500 MW (larger
+than on 31 of 40). All of these comparisons are planned contrast (f). The indicated margin
+(`MELNGC`) was not in the lowest quarter: it was larger than on 22 of 40 nearest days on 7 December
+and on 17 of 40 on 8 December. Declared availability of all generators except wind and Elexon's
+catch-all `OTHER` fuel category (`FOU2T14D`, issued at 23:00 two days before) was larger than on 11
+of 40 days on 7 December and on 8 of 40 on 8 December, so the availability was in the lowest
+quarter on 8 December but not on 7 December.
 
 **The pattern holds for the four morning notices only.** N14, N15, N16, and N18 each have a wind
-forecast and de-rated margin smaller than on at least 32 of 40 nearest days, which puts both in
-the lowest fifth of those days. The three evening notices do not fit: for N17, N19, and N20 the
-wind forecast and the de-rated margin were smaller than on only 13 to 23 of 40 days, so they were
-not in the lowest quarter. With the temperature forecast from one day earlier instead of two days
-earlier choosing the nearest 40 days, the first notices' margin and wind forecast were smaller
-than on at least 34 of 40 days.
+forecast and de-rated margin smaller than on at least 32 of 40 nearest days, which puts both in the
+lowest fifth of those days. The three evening notices do not fit: for N17, N19, and N20 the wind
+forecast and the de-rated margin were smaller than on only 13 to 23 of 40 days, so neither was in
+the lowest quarter. When the nearest 40 days are chosen with the temperature forecast issued one
+day earlier instead of two, the first notices' margin and wind forecast were smaller than on at
+least 34 of 40 days.
 
 **The wind and margin readings agree with the notices' purpose, and they do not show cause.** A low
 forecast of wind and of margin is the situation in which NESO says it issues a notice, so the
@@ -411,8 +443,8 @@ margin.](assets/neso-supply-alerts-dec-2026/fig-05-forecast-vintage.svg)
 
 *Contains BMRS data © Elexon Limited copyright and database right 2026.*
 
-**Between the day-ahead version and the notice cutoff, the de-rated margin fell, and the forecast of
-transmission demand rose, by more than on any of the 39 or 40 comparison days nearest in
+**Between the day-ahead version and the notice cutoff, the de-rated margin fell, and the forecast
+of transmission demand rose, by more than on any of the 39 or 40 comparison days nearest in
 temperature.** This analysis is exploratory, because the plan named no contrast for the change. The
 day-ahead version is the 12:00 version on the day before, and the 13:00 version for the de-rated
 margin. The cutoff is the earlier of the notice's stated issue time and its publication time. On 7
@@ -424,45 +456,51 @@ than on all 91 comparison days and all 39 nearest days. The transmission demand 
 more than on 93 and 94 of the 95 comparison days and on all 40 nearest days.
 
 **The fall in the margin is what a notice signals, so the fall is not an independent finding.** The
-informative parts are the components. The national demand forecast changed by +753 MW on 7 December
-(a larger change than on 33 of 40 nearest days in absolute size) and by 0 MW on 8 December, and the
-wind forecast changed by -431 MW and +40 MW.
+changes in the forecasts behind the margin are more informative. The national demand forecast
+changed by +753 MW on 7 December (a larger change than on 33 of 40 nearest days in absolute size)
+and by 0 MW on 8 December, and the wind forecast changed by -431 MW and +40 MW.
 
-**Most of the rise in the transmission demand forecast is exports scheduled after noon, with
-pumping and station load, and little of it is a rise in national demand.** At 12:00 the forecast of
-transmission demand exceeded the forecast of national demand by only 1,341 MW (7 December) and 604
-MW (8 December), and by 4,980 MW and 5,737 MW at the cutoffs of the first notices. The difference
-rose by 3,639 MW and 5,132 MW, while the national demand forecast rose by 753 MW and 0 MW. On
-comparison days the transmission demand forecast also rises after noon, by a median of +1,931 MW
-and +1,962 MW over all 95 days and +2,227 MW and +1,975 MW over the nearest 40 days. The rises of
-4,392 MW and 5,132 MW were larger than on 93 and 94 of the 95 comparison days. The days with larger
-rises were colder days of heavy export, which lie outside the nearest-40 sets: 20 November 2025
-(+5,712 MW, 1.0 °C, mean net flow -3,530 MW) and 5 January 2026 (+4,549 MW, -1.5 °C, -3,033 MW).
+**Most of the rise in the transmission demand forecast is in the part that national demand leaves
+out (exports, pumping, and station load), and little of the rise is in national demand.** At 12:00
+the forecast of transmission demand exceeded the forecast of national demand by only 1,341 MW (7
+December) and 604 MW (8 December), and by 4,980 MW and 5,737 MW at the cutoffs of the first
+notices. The difference rose by 3,639 MW and 5,132 MW, while the national demand forecast rose by
+753 MW and 0 MW. On comparison days the transmission demand forecast also rises after noon, by a
+median of +1,931 MW and +1,962 MW over all 95 days and +2,227 MW and +1,975 MW over the nearest 40
+days. The rises of 4,392 MW and 5,132 MW were larger than on 93 and 94 of the 95 comparison days.
+Two days had a larger rise than 7 December: 20 November 2025 (+5,712 MW, 1.0 °C, mean net flow
+-3,530 MW) and 5 January 2026 (+4,549 MW, -1.5 °C, -3,033 MW). For 8 December only 20 November 2025
+was larger. Both days were colder days of heavy export, and both lie outside the nearest-40 sets.
 
-**The indicated margin fell by more than on 90 of 91 comparison days for 7 December and more than on
-all 91 for 8 December.** One day, 5 November 2026 (-6,621 MW, 8.9 °C), had a larger fall in the
+**The indicated margin fell by more than on 90 of 91 comparison days for 7 December and more than
+on all 91 for 8 December.** One day, 5 November 2026 (-6,621 MW, 8.9 °C), had a larger fall in the
 indicated margin than 7 December's. The next section shows that the indicated margin follows
 scheduled exports, so the fall in the indicated margin cannot be read as a fall in declared
-generation. Panel E of Figure 5 adds the transmission demand forecast back to the indicated margin,
-which is the variant that counts scheduled exports as exports and not as lost generation. The sum
-fell by 1,543 MW (7 December) and 2,661 MW (8 December), while on comparison days the sum rose by a
-median of +2,188 MW and +2,128 MW over the nearest days. The fall was larger than on 87 of 91
+generation.
+
+**With the transmission demand forecast added back, the indicated margin still fell, while on
+comparison days the same sum rose.** Panel E of Figure 5 adds the transmission demand forecast back
+to the indicated margin, which counts scheduled exports as exports and not as lost generation. The
+sum fell by 1,543 MW (7 December) and 2,661 MW (8 December), while on comparison days the sum rose
+by a median of +2,188 MW and +2,128 MW over the nearest days. The fall was larger than on 87 of 91
 comparison days and on 38 of the 39 nearest days for 7 December, and larger than on all 91 and all
-39 for 8 December. The sum is not a clean measure of declared generation either, because the
-maximum export limits of interconnector units may sit inside it, and the public data cannot show
-whether they do.
+39 for 8 December. The sum is not a clean measure of declared generation, because the maximum
+export limits of interconnector units may sit inside it, and the public data cannot show whether
+they do.
 
 **The measured net flow explains part of the rise in the transmission demand forecast, and not
 all.** This analysis was chosen after seeing the results (post hoc). Over comparison days, the
-change in the transmission demand forecast correlates with the mean measured net flow over the
-same window (r = -0.74 for 7 December's window, slope -0.32 MW per MW). After allowing for the
-flow, the change on 7 December was 1,283 MW above the fitted value, larger than on 92 of 94
-comparison days, and on 8 December it was 1,913 MW above, larger than on 94 of 94. The de-rated
-margin's change correlates weakly with net flow (r = 0.35), and after allowing for the flow, 7
-December's change was 4,762 MW below the fitted value, lower than on all 90 comparison days, and
-8 December's was 3,686 MW below, also lower than on all 90. The predictor is the outturn flow
-level, which follows the notices and partly responds to them, and not the scheduled flow, so the
-regression describes association, not cause.
+change in the transmission demand forecast correlates with the mean measured net flow over the same
+window (r = -0.74 for 7 December's window, slope -0.32 MW per MW). After allowing for the flow, the
+change on 7 December was 1,283 MW above the fitted value, larger than on 92 of 94 comparison days,
+and on 8 December it was 1,913 MW above, larger than on 94 of 94.
+
+**After allowing for measured net flow, the de-rated margin's fall was still larger than on every
+comparison day (post hoc).** The change in the de-rated margin correlates weakly with net flow (r =
+0.35). After allowing for the flow, 7 December's change was 4,762 MW below the fitted value, lower
+than on all 90 comparison days, and 8 December's was 3,686 MW below, also lower than on all 90. The
+predictor is the outturn flow level, not the scheduled flow. The outturn flow follows the notices
+and partly responds to them, so the regression describes association, not cause.
 
 **The rise in the transmission demand forecast is consistent with higher scheduled exports, but the
 data do not show exports directly.** Measured net flow was an export on both mornings. From 07:00
@@ -471,17 +509,18 @@ December (a negative number is power flowing out of Great Britain), against a co
 +1,685 MW, and lower than on 81 and 84 of 94 comparison days. Net flow to France (RTE's links) was
 -1,527 MW and -1,715 MW, against a median of +2,499 MW: net imports from France were lower, which
 means exports to France were higher, than on 94 of 95 comparison days on both mornings. Flows to
-the Netherlands were -400 MW and -601 MW and to Belgium -427 MW and -243 MW. These flows show what
-flowed, not why, and they cannot say whether exports were scheduled before a notice or after it.
-Declared interconnector availability, which is published before the notice, was 9,100 MW at 12:00
-on the day before, 750 MW below the comparison median and smaller than on 66 of 95 days.
+the Netherlands were -400 MW and -601 MW and to Belgium -427 MW and -243 MW. The measured flows
+show what flowed, not why. The measured flows cannot show whether exports were scheduled before a
+notice or after it. Declared interconnector availability, which is published before the notice, was
+9,100 MW for both notice days, read at 12:00 on the day before, 750 MW below the comparison median
+and smaller than on 66 of 95 days.
 
-**With the temperature forecast from one day earlier instead of two days earlier choosing the
-nearest 40 days, the changes remain larger than on all or nearly all of the comparison days in the
-set.** The de-rated margin fell by more than on all 38 nearest days, and the transmission demand
-forecast rose by more than on all 40. The sum in panel E fell by more than on 35 of 38 days for 7
-December and on all 38 for 8 December. The all-days counts do not depend on the temperature.
-*ERA5 re-run pending (15 December).*
+**When the nearest 40 days are chosen with the temperature forecast issued one day earlier instead
+of two, the changes remain larger than on all or nearly all of the comparison days in the set.**
+The de-rated margin fell by more than on all 38 nearest days, and the transmission demand forecast
+rose by more than on all 40. The sum in panel E fell by more than on 35 of 38 days for 7 December
+and on all 38 for 8 December. The all-days counts do not depend on the temperature. *ERA5 re-run
+pending (15 December).*
 
 <!-- Figure 5 and its text: report.md "Part B (exploratory): change in each input from 12:00 on D-1
 to the notice cutoff" (N14 and N16 rows: value_d1_1200, value_at_cutoff, change_mw, n_above_all and
@@ -513,45 +552,74 @@ December.](assets/neso-supply-alerts-dec-2026/fig-06-issue-timeline.svg)
 *Contains BMRS data © Elexon Limited copyright and database right 2026.*
 
 **In the published data, the indicated margin moves one-for-one with scheduled exports, and the
-de-rated margin does not (post hoc).** Scheduled exports here are the transmission demand forecast
-minus the national demand forecast. Over 436,294 pairs of consecutive issues of the indicated
-margin since 1 November 2025, the change in the indicated margin equals -0.92 times the change in
-that difference, minus 1.00 times the change in the national demand forecast, with an r² of 0.27.
-In the 14,244 pairs where the national demand forecast did not change and the transmission demand
-forecast moved by more than 500 MW, the median ratio of the change in the indicated margin to the
-change in the transmission demand forecast is -1.00. The de-rated margin does not follow exports:
-its r² against the same two changes is 0.009, and the median ratio in the 14,244 pairs is -0.02.
-The pairs are not independent, because each issue enters several pairs, so the coefficients
+de-rated margin follows exports only in part (post hoc).** Scheduled exports here stand for the
+transmission demand forecast minus the national demand forecast, a difference that also holds
+pumping and station load. Over 428,356 pairs of consecutive issues of the indicated margin since 1
+November 2025, the change in the indicated margin equals -0.93 times the change in scheduled
+exports, minus 1.00 times the change in the national demand forecast, with an r² of 0.27. Regressed
+on the two forecasts separately, the change has a coefficient of -0.93 on the transmission demand
+forecast and -0.08 on the national demand forecast. In the 14,224 pairs where the national demand
+forecast did not change and the transmission demand forecast moved by more than 500 MW, the median
+ratio of the change in the indicated margin to the change in the transmission demand forecast is
+-1.00. The pairs are not independent, because each issue enters several pairs, so the coefficients
 describe the published data and carry no standard errors.
+
+**The de-rated margin responds to an issue of the demand forecasts one pair later, and lined up
+that way it follows exports in part.** The demand forecasts and the indicated margin publish at
+about 17 and 47 minutes past the hour, and the de-rated margin at about 5 and 35 minutes past, so
+the de-rated margin that responds to an issue appears only in the next pair. Lined up that way, its
+change follows exports with a coefficient of -0.36 and national demand with -0.97, with an r² of
+0.16 (the median ratio to the change in the transmission demand forecast is -0.12). A first
+regression paired each de-rated margin with the indicated-margin issue of the same pair, and gave
+an r² of 0.009 because the publication times do not match. The aligned coefficients imply 2,051 MW
+of the 5,861 MW fall in the window mean of the de-rated margin on 7 December, and 1,862 MW of 4,704
+MW on 8 December. These figures extrapolate from half-hourly coefficients to a window mean.
 
 **Issue by issue, the indicated margin stepped down by about the size of the step in the
 transmission demand forecast in three of the four steps larger than 1,000 MW.** On 6 December,
 before the first notice for 7 December, in the issue published at 13:18 the forecast of
 transmission demand minus national demand rose from 1,341 MW to 3,138 MW, and the window mean of
 the indicated margin fell from 34,519 MW to 32,741 MW. At 13:48 the difference rose to 4,772 MW,
-and the indicated margin fell by only 512 MW, to 32,229 MW. On 7 December, before the first notice
-for 8 December, the difference rose from 604 MW to 1,135 MW at 12:48 and to 3,750 MW at 13:18 (the
-indicated margin fell from 35,130 MW to 32,519 MW), then to 5,417 MW at 13:48 (the indicated margin
-fell from 32,519 MW to 30,839 MW). The lowest half-hour of the de-rated margin fell in the first
-de-rated margin issue after the 13:18 issue, from 15,571 MW to 12,789 MW at 13:35 on 6 December and
-from 15,438 MW to 12,463 MW at 13:36 on 7 December. The de-rated margin does not follow exports in
-the pooled data, so the data cannot say what else moved in that issue.
+and the indicated margin fell by only 512 MW, to 32,229 MW: this is the one step of the four that
+the indicated margin did not match. On 7 December, before the first notice for 8 December, the
+difference rose from 604 MW to 1,135 MW at 12:48 and to 3,750 MW at 13:18 (the indicated margin
+fell from 35,130 MW to 32,519 MW), then to 5,417 MW at 13:48 (the indicated margin fell from 32,519
+MW to 30,839 MW). The lowest half-hour of the de-rated margin fell in the first de-rated margin
+issue after the 13:18 issue, from 15,571 MW to 12,789 MW at 13:35 on 6 December and from 15,438 MW
+to 12,463 MW at 13:36 on 7 December. Part of that fall may follow the step in exports, and the
+public data do not show which input moved the rest.
 
-**Across comparison days, the indicated margin's fall after allowing for exports remained larger
-than on most days, which leaves room for lower declared generation and for any other input that
-moved.** Across the 91 comparison days, the change in the window mean of the indicated margin
-regressed on the change in the window mean of the difference has a slope of -1.4 (r = -0.68 for 7
-December and -0.71 for 8 December). The notice days' indicated margin fell by 5,936 MW and 7,793 MW
-against exports that rose by 3,639 MW and 5,132 MW, which is 3,506 MW and 3,233 MW below the
-fitted value, lower than on 89 and 88 of the 91 comparison days. The same analysis for the evening
-notices N19 and N20 leaves residuals of -1,666 MW and -1,468 MW, lower than on 75 and 70 of 91 days.
-The two regressions differ in slope, and neither shows which part of the fall was lower declared
-generation, so the public data cannot separate that part from export scheduling.
+**The indicated margin also stepped down with no change in either demand forecast.** In the issues
+published at 15:17 on 6 December and 15:18 on 7 December, the window mean of the indicated margin
+fell by 2,187 MW and 1,895 MW, and neither the national demand forecast nor the transmission demand
+forecast changed (post hoc). Such a step is not a response to exports, and the public data do not
+show what moved the indicated margin.
+
+**After allowing for scheduled exports, the indicated margin's fall remained larger than on most
+comparison days, which leaves room for lower declared generation and for any other input that
+moved.** At the issue-to-issue coefficients (-0.93 on exports and -1.01 on national demand), the
+remainder of the indicated margin's change is -1,808 MW on 7 December and -3,040 MW on 8 December,
+lower than on 88 of 91 comparison days and on all 91. Panel E of Figure 5 differs from these
+remainders by about 270 MW and 380 MW, because panel E uses a slope of -1, so the remainders and
+panel E are not the same quantity. Across the 91 comparison days, the change in the window mean of
+the indicated margin regressed on the change in scheduled exports has a steeper slope of -1.4 (r =
+-0.68 for 7 December and -0.71 for 8 December). At that slope the notice days' indicated margin
+fell by 5,936 MW and 7,793 MW against exports that rose by 3,639 MW and 5,132 MW, which is 3,506 MW
+and 3,233 MW below the fitted value, lower than on 89 and 88 of the 91 comparison days. The same
+analysis for the evening notices N19 and N20 leaves residuals of -1,666 MW and -1,468 MW, lower
+than on 75 and 70 of 91 days. The issue-to-issue regression (slope -0.93) and the cross-day
+regression (slope -1.4) differ. Neither shows which part of the fall was lower declared generation,
+so the public data cannot separate that part from export scheduling.
 
 <!-- Figure 6 and its text: report.md "Part B (post hoc): the indicated margin against scheduled
-exports": "Issue-to-issue regression" (n_pairs 436294; d_melngc intercept 16.4, coef_d_exports
--0.9241, coef_d_ndf -1.0, r_squared 0.273; d_lolp_dm coef_d_exports -0.1254, r_squared 0.009367; 14244
-pairs, median ratios -1.00 and -0.02); "Cross-day regression" (N14 r -0.6844, N16 r -0.7095, slope
+exports": "Issue-to-issue regression" (n_pairs 428356; d_melngc coef_d_exports -0.926, coef_d_ndf
+-1.0, r_squared 0.2742; d_lolp_dm_aligned coef_d_exports -0.3628, coef_d_ndf -0.9695, r_squared
+0.1559, median_ratio_to_d_tsdf -0.1198; same-pair d_lolp_dm r_squared 0.009391; 14224 pairs, median
+ratio -1.0; "on TSDF and NDF": coef_d_tsdf -0.926, coef_d_ndf -0.08012); "Part of the de-rated
+margin fall implied by the aligned fit" (N14 -2,051 of -5,861; N16 -1,862 of -4,704); "Remainder of
+the change in melngc_mean" (remainder -1,808 and -3,040, n_above 88 and 91, panel E -1,543 and
+-2,661); "Steps ... 15:00 to 15:59" (d_melngc_mean -2,187 and -1,895, d_ndf_mean 0, d_tsdf_mean 0);
+"Cross-day regression" (N14 r -0.6844, N16 r -0.7095, slope
 -1.4, notice_change_exports_mw 3,639 and 5,132, notice_change_melngc_mean_mw -5,936 and -7,793,
 notice_residual_mw -3,506 and -3,233, n_residual_below 2 and 3 of 91, so lower than 89 and 88; N19
 -1,666 with n_residual_above 75, N20 -1,468 with 70); "Issue timeline" for N14 (13:05 to 13:18 and
@@ -566,29 +634,33 @@ error.](assets/neso-supply-alerts-dec-2026/fig-07-november-notices.svg)
 
 *Contains BMRS data © Elexon Limited copyright and database right 2026.*
 
-**Read at 12:00 on the day before, 7 and 8 December were within the November notice days' range on
-most inputs.** Every day in Figure 7 is read at 12:00 on the day before (13:00 for the de-rated
-margin) over its own notice window, so the ranks are like for like across days but differ from
-Figure 4, which reads each notice at its own cutoff. The de-rated margin of 7 December (15,638 MW,
-13:00 version) was larger than on 38 of 91 comparison days, and the wind forecast (7,688 MW) was
-smaller than on 77 of 95. Each rank rests on 96 to 100 days for the demand forecast, the wind
-forecast, and the two margins, and on 244 to 247 days for the wind forecast error.
+**Read at 12:00 on the day before, 7 December's de-rated margin was ordinary against comparison
+days and its wind forecast was low, so 7 and 8 December were tight in some of the same ways as the
+November notice days, not demonstrably for the same reasons.** Every day in Figure 7 is read at
+12:00 on the day before (13:00 for the de-rated margin) over its own notice window, so the ranks
+are like for like across days but differ from Figure 4, which reads each notice at its own cutoff.
+The de-rated margin of 7 December (15,638 MW, 13:00 version) was larger than on 38 of 91 comparison
+days, and the wind forecast (7,688 MW) was smaller than on 77 of 95. Each rank for the demand
+forecast, the wind forecast, and the two margins rests on 91 to 95 comparison days alone, or 96 to
+100 days with the other November notice days. Each rank for the wind forecast error rests on 240 to
+242 comparison days alone, or 244 to 247 days with the November notice days.
 
 **For the wind forecast error, 3 of the other 5 notice days had a larger wind shortfall than 7
 December, and 2 of the other 4 had a larger shortfall than 8 December.** The wind forecast error is
-planned contrast (e). When 7 or 8 December is ranked, the other November days are read over that
-December day's window: 07:00 to 12:00 for 7 December, and 07:00 to 21:00 for 8 December, with a
-wind error of -2,029 MW. The grey dots in the figure are each drawn over their own window. On 8
-December four November days have a wind error, because 27 November falls in the gap in the metered
-wind series (data fault 1). With five November days and two December days, the figure is a
-description and not a test.
+planned contrast (e). When 7 or 8 December is ranked, the November days are read over that December
+day's window: 07:00 to 12:00 for 7 December, and 07:00 to 21:00 for 8 December, over which 8
+December's wind error was -2,029 MW. The grey dots in the figure are each drawn over their own
+window. On 8 December four November days have a wind error, because 27 November falls in the gap in
+the metered wind series (data fault 1). With five November days and two December days, the figure
+is a description and not a test.
 
 <!-- Figure 7: report.md "Part E, contrast (e) (planned)", rows 2026-12-07 and 2026-12-08 (value,
 n_above_band, M_band, n_below_nov, n_above_nov, M_nov). lolp_dm_min 2026-12-07: n_above_band 53,
 M_band 91, so larger than 38; windfor_mean 2026-12-07 n_above_band 77 of 95; wind_err_mean 2026-12-07
-n_below_nov 3 of 5, 2026-12-08 n_below_nov 2 of 4 (value -2,029). M_both 96 to 100 for ndf_mean,
-windfor_mean, lolp_dm_min, melngc_min and 244 to 247 for wind_err_mean (the drawn figure text says
-95 to 100 and 242 to 247). -->
+n_below_nov 3 of 5, 2026-12-08 n_below_nov 2 of 4 (value -2,029). M_band 91 to 95 and M_both 96 to
+100 for
+ndf_mean, windfor_mean, lolp_dm_min, melngc_min; M_band 240 to 242 and M_both 244 to 247 for
+wind_err_mean (December rows only; the figure text and the brief give other ranges). -->
 
 ### Whether the flow data show who asked for emergency assistance
 
@@ -600,27 +672,27 @@ days.](assets/neso-supply-alerts-dec-2026/fig-08-interconnector-steps.svg)
 
 **No single neighbouring operator's flow dropped by about 500 MW in both request windows, and the
 public flow data cannot show which operator asked.** The study's rule, written into the plan before
-any result, said a group's step was consistent with the request only if that group alone ranked
-beyond every comparison day and matched 500 MW within 100 MW. No group satisfied the rule in either
+any result, said the step of a group (the interconnectors to one neighbouring operator, or all
+interconnectors together) was consistent with the request only if that group alone ranked beyond
+every comparison day and matched 500 MW within 100 MW. No group satisfied the rule in either
 window. An assistance request lowers GB's net import, so the expected sign of the step is negative.
 In the first window (12:30 to 14:00), net flow over all interconnectors together rose by 495 MW,
 the opposite sign, and the rise is within the comparison range: a larger rise occurred on 21 of 248
 comparison days. In the second window (17:00 to 18:00), Elia's (Belgium's) net flow changed by -510
 MW, a larger drop than on 244 of 249 comparison days. The change is within 100 MW of 500 MW, but it
 did not rank beyond all comparison days. In the first window Elia's flow rose by 175 MW. The study
-makes 16 group-window tests, which are eight groups (all interconnectors together being one) in two
-windows, so one result near a 2.5% tail is not surprising: the chance of at least one is about 1 in
-3.
+makes 16 group-window tests: 8 groups (all interconnectors together being one) in 2 windows.
+Results near a 2.5% tail are therefore not surprising, because the chance of at least one is about
+1 in 3.
 
-**The test could not have detected a 500 MW drop on most of the groups.** For a negative step, at
-least one comparison day's drop exceeds 600 MW, so even an exact 500 MW drop could not rank beyond
-every comparison day, for all interconnectors together, Elia, Energinet (Denmark), RTE, and TenneT
-(the Netherlands) in both windows. In the second window the comparison ranges are -2,738 to +1,070
-MW for RTE and -1,157 to +1,273 MW for Elia. A column of the study's results marks nine of
-the 16 rows as unable to pass, and not ten, because the column also allows a step of +500 MW, which
-Elia's first-window comparison range (-636 to +375 MW) permits. Some operators connect through several
-interconnectors: RTE's group is IFA, IFA2, and ElecLink. An assistance request is a trade against a
-schedule, and may be hidden in outturn that also reflects market trades.
+**The test could not have detected a 500 MW drop in 10 of the 16 group-window rows.** In those 10
+rows at least one comparison day's drop exceeds 600 MW, so even an exact 500 MW drop could not rank
+beyond every comparison day. The 10 rows are all interconnectors together, Elia (Belgium),
+Energinet (Denmark), RTE, and TenneT (the Netherlands), each in both windows. In the second window
+the comparison ranges are -2,738 to +1,070 MW for RTE and -1,157 to +1,273 MW for Elia. Some
+operators connect through several interconnectors: RTE's group is IFA, IFA2, and ElecLink. An
+assistance request is a trade against a schedule, and may be hidden in outturn that also reflects
+market trades.
 
 **The hypothesis that the requester was RTE is neither supported nor refuted.** RTE's flow changed
 by +151 MW and +147 MW in the two windows, within the range of comparison days, and the test could
@@ -628,14 +700,15 @@ not have seen a 500 MW drop there. Elia's drop of 510 MW in the second window is
 neutrally: many flows change by hundreds of megawatts in an hour for market reasons. The routine
 messages in which NESO and RTE publish prices for transactions between the two operators are not
 evidence of the request. [The France study](france-wind-solar-demand-misses-dec-2026.md) describes
-France's demand and solar forecast misses that Monday, which it treats separately.
+France's wind, solar, and demand forecast misses that Monday.
 
 <!-- Figure 8: report.md "Part D, contrast (d): step of each group on 7 December (planned)": ALL
 +495 (n_above 21 of 248), RTE +151 and +147, Elia +175 and -510 (n_below 5, n_above 244 of 249),
 rule_could_pass "no" for ALL, Energinet, RTE, TenneT (window 1) and ALL, Elia, Energinet, RTE,
-TenneT (window 2) = 9 rows; band_min below -600: those nine plus Elia in window 1 (-636, band_max
-375, rule_could_pass "yes", because a +500 step could pass) = 10 rows; the drawn figure text says "9
-of 16 rows" and describes them as rows where a comparison day's drop exceeds 600 MW, which is 10.
+TenneT (window 2) = 9 rows; the report's "Rows ... with a comparison-day drop above 600 MW" and "Rows
+where an exact 500 MW drop could not rank beyond every comparison day" both give 10 of 16 (the tenth
+is Elia in window 1: band_min -636, band_max 375, so the column says "yes" because a +500 step could
+pass).
 16 tests = 8 groups x 2 windows; 1 - 0.975^16 = 0.33. -->
 
 ### The comparison days are of similar temperature
@@ -645,17 +718,17 @@ December 2026 marked.](assets/neso-supply-alerts-dec-2026/fig-09-comparison-days
 
 *Temperature: Open-Meteo (ERA5 reanalysis and Previous Runs), CC BY 4.0.*
 
-**The 40 comparison days nearest in temperature to 7 and 8 December are within 2.0 and 1.9 degrees
-of them for the level comparisons, and within at most 0.90 and 0.88 degrees for the forecast-error
+**The 40 comparison days nearest in temperature to 7 and 8 December are within 2.0 °C and 1.9 °C of
+them for the level comparisons, and within 0.90 °C and 0.88 °C for the forecast-error
 comparisons.** Two kinds of set exist because forecast errors use only days with a forecast
-temperature. The temperature of the two December days is a forecast from two days earlier, not ERA5.
-*ERA5 re-run pending (15 December).* The two-day-ahead forecast gives 6.0 °C for 7 December and
-the one-day-ahead forecast gives 7.9 °C, and 7.2 °C against 8.2 °C for 8 December. A difference of
-1.9 °C is about the size of the largest gap inside a level set (2.0 °C), so the choice of forecast
-moves which days are nearest. The choice moves some ranks (for example, the 7 December de-rated
-margin at 13:00 on the day before goes from larger than 22 of 40 to larger than 15 of 40), and
-leaves the wind shortfall and the demand error in the same part of the range. This is a method
-check, with no contrast.
+temperature. The temperature of the two December days is a forecast from two days earlier, not
+ERA5. *ERA5 re-run pending (15 December).* The two-day-ahead forecast gives 6.0 °C for 7 December
+and the one-day-ahead forecast gives 7.9 °C, and 7.2 °C against 8.2 °C for 8 December. A difference
+of 1.9 °C is about the size of the largest gap inside a level set (2.0 °C), so the choice of
+forecast moves which days are nearest. The choice moves some ranks (for example, the 7 December
+de-rated margin at 13:00 on the day before goes from larger than 22 of 40 to larger than 15 of 40),
+and leaves the wind shortfall and the demand error in the same part of the range. Figure 9 is a
+method check, with no planned contrast.
 
 <!-- Figure 9 and sensitivity: report.md "Temperature of each notice day (descriptive)" (previous_day2
 6.0 and 7.2; previous_day1 7.9 and 8.2), "Nearest-40 temperature sets (descriptive)" (gaps 2.0 and
@@ -666,56 +739,57 @@ previous_day2 minus ERA5 rms 0.653 over 189 days. -->
 ## Data features and faults found
 
 **Every data feature and fault found in the raw data is listed below with how it was detected and
-what the study did.** The numbering follows no source file. Counts come from the study's validation
-and results reports, which Data and code availability names.
+what the study did.** Counts come from the study's validation and results reports, which [Data and
+code availability](#data-and-code-availability) names.
 
 ### Faults in the published data
 
 1. **`AGWS` has no data from 13:30 on 27 November to 08:30 on 4 December (327 half-hours) and
-   single missing half-hours elsewhere.** Detected by anti-joining the half-hour grid with the rows.
-   The data fetched on 11 December still lacked these half-hours. A half-hour counts only if onshore
-   and offshore wind are both present, and a day whose window touches a gap is dropped from that wind
-   metric's comparison days. The notice windows of 27 November from 13:30 have no wind outturn.
-2. **Seven interconnector half-hours exceed the link's nominal rating by more than 14%.** They are
-   `INTVKL` at 11:00 and 11:30 on 27 November 2025 (2,480 MW and 1,938 MW against a 1,400 MW
-   rating), `INTFR` on 23 January 2024 (2,630 MW and 2,582 MW), `INTELEC` at 12:00 on 3 December 2026
-   (1,428 MW), and `INTNED` on 14 November 2023 (1,402 MW and 1,384 MW). Detected by comparing each
-   value with a plausible range per series. The study sets them to null, so a group's flow is null
-   for that half-hour and any day whose window contains it drops out of that group's comparison
-   days.
-3. **`NDF`, `TSDF`, and `MELNGC` hold 1,485 duplicate rows each.** Each row is an exact copy of
-   another on publication time and start time. Detected by counting duplicated keys. The study drops
-   them. A `LOLPDRM` start time can appear once per publishing period within one issue; the study
-   keeps the latest.
-4. **An early issue of `NDF`, `TSDF`, and `MELNGC` holds only part of the next day.** The issue at
-   11:00 on the day before held a median of 10 of 48 half-hours, over 400 days. Detected by
+   single missing half-hours elsewhere.** We found the gap by listing the half-hours of the
+   expected grid that have no row. The data fetched on 11 December still lacked these half-hours. A
+   half-hour counts only if onshore and offshore wind are both present, and a day whose window
+   touches a gap is dropped from that wind metric's comparison days. The notice windows of 27
+   November from 13:30 have no wind outturn.
+2. **Seven interconnector half-hours exceed the link's nominal rating by more than 15%.** The
+   smallest excess among them is 29%. They are `INTVKL` at 11:00 and 11:30 on 27 November 2025
+   (2,480 MW and 1,938 MW against a 1,400 MW rating), `INTFR` on 23 January 2024 (2,630 MW and
+   2,582 MW), `INTELEC` at 12:00 on 3 December 2026 (1,428 MW), and `INTNED` on 14 November 2023
+   (1,402 MW and 1,384 MW). We found them by comparing each value with a plausible range per
+   series. The study sets them to null, so a group's flow is null for that half-hour and any day
+   whose window contains it drops out of that group's comparison days.
+3. **`NDF`, `TSDF`, and `MELNGC` hold 1,485 duplicate rows each.** Each duplicate row repeats
+   the publication time and start time of another row. We found them by counting duplicated keys.
+   The study drops them. A `LOLPDRM` start time can appear once per publishing period within one
+   issue; the study keeps the latest.
+4. **An early issue of `NDF`, `TSDF`, and `MELNGC` holds only part of the next day.** The issue
+   at 11:00 on the day before held a median of 10 of 48 half-hours, over 400 days. We found this by
    selecting the latest issue at the cutoff and counting rows. The study reads each half-hour from
-   its own latest issue by 12:00 and prints the days that still lack a half-hour (none for `NDF` and
-   `TSDF`, 7 of 256 for `MELNGC` and `LOLPDRM`).
+   its own latest issue by 12:00 and prints the days that still lack a half-hour (none for `NDF`
+   and `TSDF`, 7 of 256 for `MELNGC` and `LOLPDRM`).
 5. **`LOLPDRM` issues reach only part of the next day.** Issues up to 11:34 on the day before reach
    only 03:30 on the next day, so the study reads the day-ahead `LOLPDRM` at 13:00 on the day
    before for every day, notice days included. The version at a notice's cutoff is the latest issue
    by the cutoff.
-6. **REMIT message identifiers are shared by unrelated messages.** 34 message identifiers (`mrid`)
-   cover different assets, so an identifier is unique only within a participant's messages, and a
-   message is keyed on identifier, participant, asset, and unit. Detected by counting distinct assets
-   per identifier. The latest revision published before the cutoff is used, and only active
-   revisions of production unavailability events count.
-7. **For 49 REMIT messages the revisions that the API returns have gaps.** One message, for example,
-   is held with 57 of the revision numbers from 1 to 59. The study cannot tell whether a missing
-   number was never published or lies outside the listing window, so the latest revision at a cutoff
-   can be an older one that no longer reflects the message. Detected by comparing the number of
-   revisions held with the gap between the first and last revision number. The study cannot repair
-   this.
+6. **REMIT message identifiers are shared by unrelated messages.** Of the message identifiers
+   (`mrid`), 34 cover different assets, so an identifier is unique only within a participant's
+   messages, and a message is keyed on identifier, participant, asset, and unit. We found this by
+   counting distinct assets per identifier. The latest revision published before the cutoff is
+   used, and only active revisions of production unavailability events count.
+7. **For 49 REMIT messages the revisions that the API returns have gaps.** One message, for
+   example, is held with 57 of the revision numbers from 1 to 59. The study cannot tell whether a
+   missing number was never published or lies outside the listing window, so the latest revision at
+   a cutoff can be an older one that no longer reflects the message. We found this by comparing the
+   number of revisions held with the gap between the first and last revision number. The study
+   cannot repair this.
 8. **REMIT capacities are inconsistent.** In 1,946 rows normal minus available differs from the
    published unavailable capacity by more than 1 MW, 38 rows have available above normal capacity,
    and 3 have negative capacities. The study takes the unavailable capacity as published.
    Permanent closures and pre-commissioning, which are not outages, are dropped (events ending on
    or after 1 January 2030, or whose cause names a station closure).
 9. **Declared availability of the `OTHER` fuel category rises from about 2,000 MW in winter
-   2025/26 to about 5,000 MW in November 2026.** Detected by tabulating the category by month. The
-   study reads the rise as a change in the category's contents and ranks `OTHER` only against days
-   from 1 November 2026.
+   2025/26 to about 5,000 MW in November 2026.** We found this by tabulating the category by month.
+   The study reads the rise as a change in the category's contents and ranks `OTHER` only against
+   days from 1 November 2026.
 10. **`NDF` and `TSDF` do not cover the same issues.** About 18,800 half-hour rows and 314 issues
     appear only in `NDF`, and about 18,900 rows and 315 issues appear only in `TSDF`. The study
     treats the two series separately.
@@ -727,24 +801,24 @@ and results reports, which Data and code availability names.
 ### Publication conventions the study had to handle
 
 1. **Ten of the 20 notices have no cancellation message of their own.** They are N01, N02, N04,
-   N07, N09, N12, N14, N16, N17, and N19. Five (N02, N12, N14, N16, and N19) end at a reissue for the
-   same period. The other five have an end inferred from the first later shorter notice or the first
-   overlapping cancellation. Detected by joining notices and cancellations on the stated period. The
-   study treats any change measured until a notice's end as exploratory and does not use such
-   changes on this page.
-2. **A notice's publication time differs from the time stated in its text.** The difference ranges
-   from -2 to 12 minutes for notices (and up to 88 minutes for cancellations). Detected by parsing
-   the stated "Issued at" time. The study takes the earlier of the two as the cutoff.
-3. **`WINDFOR` is not on the scope of `FUELHH` wind, and its hourly label is shifted.** `WINDFOR` is
-   within 2% of `AGWS` (onshore plus offshore) but 12% above `FUELHH` wind, so the study pairs it
-   with `AGWS`. The forecast labelled `t` matches generation averaged over the two half-hours that
-   start at `t` minus 30 minutes and at `t`, so the hour is centred on its label. The study scans
-   the offset and uses -1 half-hours. Detected by comparing the 3-hour-lead forecast with outturn
-   and by the shift table.
+   N07, N09, N12, N14, N16, N17, and N19. Five (N02, N12, N14, N16, and N19) end at a reissue for
+   the same period. The other five have an end inferred from the first later shorter notice or the
+   first overlapping cancellation. We found this by joining notices and cancellations on the stated
+   period. The study treats any change measured until a notice's end as exploratory and does not
+   use those changes on this page.
+2. **A notice's publication time differs from the time stated in its text.** The difference
+   ranges from -2 to 12 minutes for notices (and up to 88 minutes for cancellations). We found this
+   by parsing the stated "Issued at" time. The study takes the earlier of the two as the cutoff.
+3. **`WINDFOR` does not cover the same wind generation as `FUELHH`, and its hourly label is
+   shifted.** `WINDFOR` is within 2% of `AGWS` (onshore plus offshore) but 12% above `FUELHH` wind,
+   so the study pairs it with `AGWS`. The forecast labelled `t` matches generation averaged over
+   the two half-hours that start at `t` minus 30 minutes and at `t`, so the hour is centred on its
+   label. The study scans the offset and uses -1 half-hours. We found this by comparing the
+   3-hour-lead forecast with outturn and by the shift table.
 4. **ERA5 temperature is missing for 5 to 12 December 2026.** ERA5 trails real time by about 5
-   days. The study uses the two-day-ahead forecast for the two notice days, and `previous_day2`
-   starts in February 2024, so the nearest-40 sets for forecast errors lose 60 days before that
-   date. *ERA5 re-run pending (15 December).*
+   days. The study uses the two-day-ahead forecast for the two notice days, and Open-Meteo's
+   archive of two-day-ahead forecasts starts in February 2024, so the nearest-40 sets for forecast
+   errors lose 60 days before that date. *ERA5 re-run pending (15 December).*
 5. **`INDO` and `ITSDO` are initial outturn.** A miss in embedded generation appears as a demand
    miss. The study cannot separate the two.
 
@@ -761,20 +835,22 @@ between 1 and 59). -->
 that moved after noon on the day before, and the public data cannot separate lower declared
 generation from scheduled exports.** On both December notice days, the margin forecasts fell, and
 the forecast of transmission demand including exports rose, by more than on any nearest-temperature
-comparison day, while the national demand forecast and the wind forecast moved little or in the
-ordinary range. The indicated margin moves one-for-one with scheduled exports in the published
-data, so the data are consistent with exports being scheduled after noon. Across comparison days,
-the indicated margin's fall after allowing for exports stays larger than on most days, which leaves
-room for lower declared generation and for other inputs, and the data neither show nor rule out
-either. The reading would change if NESO's own record of the inputs and reasons for each reissue
-were available.
+comparison day. The national demand forecast changed by +753 MW (larger than on 33 of 40 nearest
+days in absolute size) and 0 MW, and the wind forecast by -431 MW and +40 MW. The indicated margin
+moves one-for-one with scheduled exports in the published data, so the data are consistent with
+exports being scheduled after noon. Two readings remain. If the indicated margin is maximum export
+limits minus the transmission demand forecast, as the data fit better, the sum of limits fell by
+1,543 MW and 2,661 MW while it rose by about 2 GW on comparison days, and the public data cannot
+show whether interconnector units account for the fall. The indicated margin also stepped down with
+no change in either demand forecast at 15:17 and 15:18 on the afternoons before the notices. The
+reading could change if NESO's own record of the inputs, and of its reasons for each reissue, were
+published.
 
-**For anyone asking what outturn can explain, the answer is little about these notices.** Wind came
-in 1.0 to 1.2 GW below its forecast on both mornings, which made the margin tighter after the
-notices were issued, and the demand error was ordinary or small. Neither explains the
-cancellations, and the data do not show what did. The study does not know the margin NESO saw,
-because NESO's calculation and the instructions it issued are not public. The question belongs to
-NESO's control room.
+**Outturn explains little about these notices.** Wind came in 1.0 to 1.2 GW below its forecast on
+both mornings, which made the margin tighter after the notices were issued, and the demand error
+was ordinary or small. Neither explains the cancellations, and the data do not show what did. The
+study does not know the margin NESO saw, because NESO's calculation and the instructions it issued
+are not public. Only NESO's control room records the margin it saw and the instructions it issued.
 
 **For NESO, Elexon, and generators, the data are consistent with the notices doing what NESO says
 they are for.** Each notice was cancelled or replaced before its period ended. The shortfall
@@ -788,9 +864,10 @@ produced the recovery.
   find a pattern, and each rank rests on 38 to 249 comparison days from one to three winters.
 - **The comparison is ranks, not tests.** There are no confidence intervals, no correction for
   multiple comparisons, and the comparison days share their weather.
-- **Hindsight.** The study chose the two days after the event. The exploratory analyses (the
-  changes since noon and the flows) were chosen after the first results. The regression on net
-  flow and the analyses of the indicated margin against scheduled exports are post hoc.
+- **Hindsight.** The study chose to examine 7 and 8 December after the notices had been issued.
+  The exploratory analyses (the changes since noon and the flows) were chosen after the first
+  results. The regression on net flow and the analyses of the indicated margin against scheduled
+  exports are post hoc.
 - **No cause.** NESO's reserve requirement and the full set of inputs to each shortfall are not
   public. The page cannot say which input drove a notice, and does not know whether NESO's
   calculation uses the de-rated margin that Elexon publishes.
@@ -816,6 +893,17 @@ produced the recovery.
   test of the emergency-assistance requests could not see a 500 MW drop on most groups, and an
   assistance request is a trade against a schedule that may be hidden in outturn.
 
+## Proposed follow-up study
+
+**A follow-up study could separate export scheduling from declared generation, and this page
+commits the project to nothing.** The suggestion has three steps. First, replicate the
+issue-by-issue analysis of Figure 6 over every Electricity Margin Notice and every winter day since
+2023. Second, check the definition of the indicated margin with Elexon or NESO. Third, split
+generator units from interconnector units using the Balancing Mechanism physical data (the maximum
+export limit of each unit), so that the sum of limits in Figure 5 can be rebuilt without the
+interconnectors. The cost would be about one workstation day and one Sonnet session. The run would
+repeat after the ERA5 re-run on 15 December.
+
 ## Scope
 
 The page covers Great Britain's national demand, wind, margin, and interconnector flows around the
@@ -827,19 +915,19 @@ operation of the system on the day.
 ## Data and code availability
 
 **Every input is public, and Table 2 gives each source's link and licence.** The appendix below
-shows how to fetch each input. The code is in this repository under `studies/neso_dec_2026_alerts/`,
-at the commit that merges this page. The plan is `PLAN.md` in that folder. Every number on the page
-comes from `report.md` and the results tables that `analyse.py` writes, and from `report_validation.md`
-for the data checks; the HTML comments in this page's source name the table of each number. The page
-fits no forecasting model, so no XGBoost or other settings apply, and no result was posted to a
-leaderboard.
+shows how to fetch each input. The code is in this repository under
+`studies/neso_dec_2026_alerts/`, at the commit that merges this page. The plan is `PLAN.md` in that
+folder. Every number on the page comes from `report.md` and the results tables that `analyse.py`
+writes, and from `report_validation.md` for the data checks; the HTML comments in this page's
+source name the table of each number. The page fits no forecasting model, and no result was posted
+to a leaderboard.
 
 ## Appendix: how we downloaded the data
 
 **Every source is free and needs no key.** Each snippet fetches a small slice with the study's own
-parameters and needs `httpx`. The Elexon API answers HTTP 200 with an empty list for data it has not
-published yet, so wait a day before fetching the latest day. Attribute the data as the licences in
-Table 2 say.
+parameters and needs `httpx`. The Elexon API answers HTTP 200 with an empty list for data it has
+not published yet, so wait a day before fetching the latest day. Attribute the data as the licences
+in Table 2 say.
 
 **Elexon BMRS Insights API.** The study sends `settlementDateFrom` and `settlementDateTo` for
 `FUELHH` and for the interconnector path, and `publishDateTimeFrom` and `publishDateTimeTo` for
@@ -881,8 +969,8 @@ flows = httpx.get(
 
 The other datasets the study reads are `NDF`, `INDO`, `ITSDO`, `WINDFOR`, `AGWS`, `MELNGC`,
 `LOLPDRM`, `FOU2T14D`, and `OCNMFD`, at `/datasets/<name>` with the publish-time parameters, and
-`FUELHH` at `/datasets/FUELHH` with the settlement-date parameters. The maximum range per request is
-1 day for `NDF`, `TSDF`, and `MELNGC`, 12 hours for `LOLPDRM`, and 7 days for `AGWS`, `FUELHH`,
+`FUELHH` at `/datasets/FUELHH` with the settlement-date parameters. The maximum range per request
+is 1 day for `NDF`, `TSDF`, and `MELNGC`, 12 hours for `LOLPDRM`, and 7 days for `AGWS`, `FUELHH`,
 `OCNMFD`, and the interconnector path, and the study pauses 0.3 seconds between requests.
 
 **REMIT outage messages.** List the revisions whose event overlaps a window (at most 7 days per
@@ -912,7 +1000,7 @@ messages = httpx.get(f"{API}/remit", params={"messageId": [str(i) for i in ids]}
 
 **Open-Meteo.** Take the hourly 2 m temperature at each regional point from the archive API (ERA5),
 and the forecasts issued one and two days earlier from the Previous Runs API. The study uses
-11 points whose coordinates are in `CITIES` in `studies/neso_dec_2026_alerts/fetch_elexon.py`.
+12 points whose coordinates are in `CITIES` in `studies/neso_dec_2026_alerts/fetch_elexon.py`.
 The example uses one point.
 
 ```python

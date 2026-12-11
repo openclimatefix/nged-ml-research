@@ -27,9 +27,11 @@ regions or climates, so a result may not hold elsewhere.
   2026?](france-wind-solar-demand-misses-dec-2026.md) — draft, in progress: how far French demand,
   solar, and wind output departed from RTE's day-ahead forecasts, and why.
 - [What was unusual about the forecasts behind NESO's margin notices of 7 and
-  8 December 2026?](neso-supply-alerts-dec-2026.md) — draft: demand was within its usual range and
-  wind came in about 1.2 GW below forecast, and the margin forecasts fell after noon on the day
-  before each notice.
+  8 December 2026?](neso-supply-alerts-dec-2026.md) — draft: wind came in about 1.2 GW below
+  forecast and demand was within its usual range, and the margin forecasts fell and the forecast of
+  transmission demand (which includes scheduled exports) rose after noon on the day before each
+  notice, more than on comparison days. The public data cannot separate lower declared generation
+  from export scheduling.
 - [Does a weather product's beam/diffuse split help a PV forecast?](beam-diffuse-split.md) — on a 5
   km satellite retrieval the published direct-beam field cuts photovoltaic (PV) power error by 1.8%
   beyond what a separation model recovers from the total irradiance; on a 31 km reanalysis no effect

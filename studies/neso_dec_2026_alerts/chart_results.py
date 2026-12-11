@@ -533,6 +533,15 @@ def rank_panel(
         dy = -13 * (tier + 1)
         chosen = tiered.filter(pl.col("tier") == tier)
         layers.append(
+            alt.Chart(chosen.filter(pl.col("text") != ""))
+            .mark_rule(color="#8C8C8C", strokeWidth=0.8, yOffset=-6, y2Offset=dy + 5)
+            .encode(  # ty: ignore[missing-attribute]
+                x=alt.X("percent:Q", scale=scale_x, axis=x_axis),
+                y=alt.Y("row:Q", scale=scale_y, axis=y_axis),
+                y2=alt.Y2("row:Q"),
+            )
+        )
+        layers.append(
             alt.Chart(chosen)
             .mark_text(dy=dy, fontSize=10, color=COLOUR_TEXT)
             .encode(  # ty: ignore[missing-attribute]
@@ -894,6 +903,10 @@ STRIP_ENTRIES: Final[tuple[Entry, ...]] = (
 )
 
 
+VINTAGE_ENTRIES: Final[tuple[Entry, ...]] = (
+    Entry("dot", COLOUR_COMPARISON, "One of the 39 or 40 nearest-temperature comparison days"),
+    *STRIP_ENTRIES[1:],
+)
 VINTAGE_SPEC: Final[tuple[tuple[str, str], ...]] = (
     (
         "ndf_mean",
@@ -919,8 +932,8 @@ VINTAGE_SPEC: Final[tuple[tuple[str, str], ...]] = (
         "implied_mel_tsdf_mean",
         (
             "E: Indicated margin plus the transmission demand forecast, an approximate sum of "
-            "maximum export limits that counts scheduled exports as lost capacity "
-            "(megawatts; higher means more declared capacity)"
+            "maximum export limits that counts scheduled exports as exports, not as lost "
+            "capacity (megawatts; higher means more declared capacity)"
         ),
     ),
 )
@@ -952,7 +965,7 @@ def _regression_rows(*, results_dir: Path) -> tuple[dict, dict]:
     regression = read(name="issue_to_issue_regression", results_dir=results_dir)
     return (
         regression.filter(pl.col("dependent") == "d_melngc").row(0, named=True),
-        regression.filter(pl.col("dependent") == "d_lolp_dm").row(0, named=True),
+        regression.filter(pl.col("dependent") == "d_lolp_dm_aligned").row(0, named=True),
     )
 
 
@@ -1081,8 +1094,12 @@ def figure_5(*, results_dir: Path) -> Figure:
         "issues, the slope of its change on the change in the transmission demand forecast minus "
         f"the demand forecast is {margin_fit['coef_d_exports']:.2f}. The public data therefore "
         "cannot separate lower declared generation from exports scheduled after noon, and "
-        "panel E does not show that declared generation fell. The de-rated margin does not "
-        f"follow exports (r2 {derated_fit['r_squared']:.3f}). The de-rated margin is a published "
+        "panel E does not show that declared generation fell. The de-rated margin is "
+        "published about 13 minutes before the indicated margin, so its response to a change "
+        "appears one issue later. Aligned that way, its change has coefficients "
+        f"{derated_fit['coef_d_exports']:.2f} on the change in exports and "
+        f"{derated_fit['coef_d_ndf']:.2f} on the change in the demand forecast (r² "
+        f"{derated_fit['r_squared']:.3f}). The de-rated margin is a published "
         "margin used for scarcity pricing, and the study does not know whether NESO's notice "
         "calculation uses the same inputs. Each notice day is compared with its own set of "
         "about 40 comparison days nearest in temperature, so each panel has two sets. "
@@ -1092,7 +1109,7 @@ def figure_5(*, results_dir: Path) -> Figure:
     )
     return Figure(
         "fig-05-forecast-vintage",
-        assemble(panels=panels, title=title, subtitle=subtitle, entries=STRIP_ENTRIES),
+        assemble(panels=panels, title=title, subtitle=subtitle, entries=VINTAGE_ENTRIES),
         title,
         subtitle,
     )
@@ -1313,6 +1330,29 @@ def figure_4(*, results_dir: Path) -> Figure:
         finding=finding,
         descriptive="The inputs at each notice's cutoff, ranked against comparison days",
     )
+    quarter_days = [
+        f"{day.day} December"
+        for day, row in zip((DEC7, DEC8), availability, strict=True)
+        if rank_percent(row=row, below="n_below_near", size="M_near") <= LOWEST_QUARTER_PERCENT
+    ]
+    availability_text = (
+        f"Non-wind availability was larger than on {availability[0]['n_below_near']} of "
+        f"{availability[0]['M_near']} days on 7 December and {availability[1]['n_below_near']} of "
+        f"{availability[1]['M_near']} on 8 December, so it was in the lowest quarter on "
+        + (" and ".join(quarter_days) if quarter_days else "neither morning")
+        + (" only." if len(quarter_days) == 1 else ".")
+    )
+    if len(evening_outside) == len(EVENING_NOTICES) * 2:
+        evening_text = (
+            f"for the evening notices {_join_names(EVENING_NOTICES)}, neither the wind forecast "
+            "nor the de-rated margin is in the lowest quarter. "
+        )
+    elif evening_outside:
+        evening_text = (
+            f"the evening notices outside the lowest quarter are {', '.join(evening_outside)}. "
+        )
+    else:
+        evening_text = "no evening notice falls outside it. "
     subtitle = (
         "Each input is the latest value published on Elexon's data portal by the notice cutoff, "
         "averaged over the notice period (for the margins, the lowest half-hour), for 7 December "
@@ -1321,15 +1361,10 @@ def figure_4(*, results_dir: Path) -> Figure:
         "sets of 40) that had a smaller value, and the words beside it give the count. A position "
         "near 0 percent means smaller than almost every comparison day. For the margins, smaller "
         "means less spare capacity. The study does not know whether NESO's notice "
-        "calculation uses the same inputs. Non-wind availability ranked "
-        f"{availability[0]['n_below_near']} and {availability[1]['n_below_near']} of 40, so it is "
-        "not in the lowest quarter on both mornings. The pattern covers the four morning "
-        "notices only; "
-        + (
-            f"the evening notices outside the lowest quarter are {', '.join(evening_outside)}. "
-            if evening_outside
-            else "no evening notice falls outside it. "
-        )
+        "calculation uses the same inputs. "
+        + availability_text
+        + " The pattern covers the four morning notices only; "
+        + evening_text
         + "Planned contrast (f). Contains BMRS data © Elexon Limited copyright and database "
         "right 2026."
     )
@@ -1378,6 +1413,8 @@ TIMELINE_SERIES: Final[tuple[tuple[str, str, str], ...]] = (
 )
 BIG_STEP_MW: Final[float] = 1000.0
 """An issue counts as a large step when the transmission demand forecast moves by more than this."""
+LATE_STEP_MW: Final[float] = 1500.0
+"""A fall in the indicated margin with no change in either demand forecast counts when larger."""
 MIRROR_TOLERANCE: Final[float] = 0.1
 """A step mirrors another when the two changes cancel to within this share of the larger."""
 
@@ -1392,6 +1429,8 @@ def figure_6(*, results_dir: Path) -> Figure:
     panels: list[alt.LayerChart] = []
     mirrored = 0
     large = 0
+    late_steps: list[tuple[datetime, float]] = []
+    ndf_moves: list[float] = []
     for index, (day, notice) in enumerate(MORNING_NOTICES.items()):
         frame = timeline.filter(pl.col("notice_id") == notice).sort("publish_time")
         steps = frame.with_columns(
@@ -1403,6 +1442,15 @@ def figure_6(*, results_dir: Path) -> Figure:
         )
         large += steps.height
         mirrored += mirrored_here.height
+        quiet = frame.with_columns(
+            d_margin=pl.col("melngc_mean").diff(),
+            d_tsdf=pl.col("tsdf_mean").diff(),
+            d_ndf=pl.col("ndf_mean").diff(),
+        ).filter(
+            (pl.col("d_margin") < -LATE_STEP_MW) & (pl.col("d_tsdf") == 0) & (pl.col("d_ndf") == 0)
+        )
+        late_steps.extend(quiet.select("publish_time", "d_margin").iter_rows())
+        ndf_moves.append(frame["ndf_mean"][-1] - frame["ndf_mean"][0])
         long = (
             frame.select(
                 "hour",
@@ -1489,6 +1537,15 @@ def figure_6(*, results_dir: Path) -> Figure:
             "The forecasts and margins at each issue between 12:00 on the day before and the notice"
         ),
     )
+    late_text = (
+        "The indicated margin also stepped down by "
+        + " and ".join(
+            f"{-step:,.0f} MW at {time:%H:%M} on {time.day} December" for time, step in late_steps
+        )
+        + " (the afternoons before the notice days), with no step in either demand forecast."
+        if late_steps
+        else ""
+    )
     subtitle = (
         "Each line is the mean over the notice window of 07:00 to 12:00 of the value in the "
         "latest published issue, from 12:00 on the day before to the notice cutoff (dashed "
@@ -1496,10 +1553,15 @@ def figure_6(*, results_dir: Path) -> Figure:
         "together with the demand forecast; the de-rated margin is published separately, about "
         "5 minutes after each half-hour. The dotted lines mark the issues in which the "
         "transmission "
-        f"demand forecast moved by more than {BIG_STEP_MW:,.0f} MW. A step in one forecast and "
-        "the opposite step in the margin in the same issue is what exports scheduled after noon "
+        f"demand forecast moved by more than {BIG_STEP_MW:,.0f} MW. The national demand forecast "
+        f"changed by {ndf_moves[0]:+,.0f} and {ndf_moves[1]:+,.0f} MW over the period, so the "
+        "transmission demand forecast minus the national demand forecast carries the rise. A "
+        "step up in the transmission demand forecast and an equal step down in the indicated "
+        "margin in the same issue is what exports scheduled after noon "
         "would produce, and the published data cannot show whether declared generation also "
-        "changed. Post hoc and descriptive: this figure was drawn after the main contrasts, and "
+        "changed. "
+        + late_text
+        + " Post hoc and descriptive: this figure was drawn after the main contrasts, and "
         "no contrast was planned for it. Contains BMRS data © Elexon Limited copyright and "
         "database right 2026."
     )
@@ -1527,6 +1589,8 @@ def figure_7(*, results_dir: Path) -> Figure:
     percent_of: dict[tuple[str, date], float] = {}
     sizes: list[int] = []
     error_sizes: list[int] = []
+    band_sizes: list[int] = []
+    error_band: list[int] = []
     for index, (metric, _label, _note) in enumerate(FIGURE_6_ROWS):
         for day in days:
             rows = part_e.filter((pl.col("day") == day) & (pl.col("metric") == metric))
@@ -1539,6 +1603,7 @@ def figure_7(*, results_dir: Path) -> Figure:
             percent = rank_percent(row=row, below="n_below_both", size="M_both")
             percent_of[(metric, day)] = percent
             (error_sizes if metric == "wind_err_mean" else sizes).append(row["M_both"])
+            (error_band if metric == "wind_err_mean" else band_sizes).append(row["M_band"])
             records.append(
                 {
                     "row": index,
@@ -1558,7 +1623,9 @@ def figure_7(*, results_dir: Path) -> Figure:
             "value"
         ].item()
     )
-    n_band = f"{min(sizes)} to {max(sizes)}"
+    n_band = f"{min(band_sizes)} to {max(band_sizes)}"
+    n_band_all = f"{min(sizes)} to {max(sizes)}"
+    n_error_band = f"{min(error_band)} to {max(error_band)}"
     n_error = f"{min(error_sizes)} to {max(error_sizes)}"
     november_low_wind = sum(
         percent_of[("windfor_mean", day)] < SIGNIFICANT_RANK_PERCENT for day in NOVEMBER_DAYS
@@ -1579,9 +1646,11 @@ def figure_7(*, results_dir: Path) -> Figure:
     )
     subtitle = (
         f"Each dot is the mean over that day's notice window, ranked against {n_band} comparison "
-        f"days since November 2025 for the first four rows and {n_error} comparison days since "
-        "November 2023 for the wind forecast error, plus the November notice days other than the "
-        "one ranked. The count differs a little between inputs, because a day without a value is "
+        f"days since November 2025 for the first four rows and {n_error_band} since November "
+        "2023 for the wind forecast error, plus the November notice days other than the one "
+        f"ranked ({n_band_all} and {n_error} days in all); read at 12:00 on the day before (the "
+        "de-rated margin at 13:00). The count differs a little between inputs, because a day "
+        "without a value is "
         "dropped from that input's band (27 November has no wind outturn). Smaller means less "
         "(less wind, less margin, less demand). With only five November notice days and two "
         "December notice days, "
@@ -1724,12 +1793,23 @@ def figure_8(*, results_dir: Path) -> Figure:
     first_total = steps.filter(
         (pl.col("group") == "ALL") & (pl.col("window") == "12:30-14:00")
     ).row(0, named=True)
-    big_drops = steps.filter(pl.col("rule_could_pass") == "no").height
+    big_drops = steps.filter(pl.col("band_min") < REQUEST_DROP_MW[0]).height
+    cannot_rank = steps.filter(pl.col("band_min") < -500.0).height
+    drop_text = (
+        f"In {big_drops} of {steps.height} rows at least one comparison day's drop exceeds 600 MW, "
+        "so even an exact 500 MW drop could not rank beyond every comparison day"
+        if big_drops == cannot_rank
+        else (
+            f"In {big_drops} of {steps.height} rows at least one comparison day's drop exceeds "
+            f"600 MW, and in {cannot_rank} of {steps.height} an exact 500 MW drop could not rank "
+            "beyond every comparison day"
+        )
+    )
     matched = " ".join(
         f"{row['group']}'s flow in the {row['window']} window changed by {row['step_mw']:,.0f} "
         f"megawatts, within 100 megawatts of a 500 megawatt drop; its drop was larger than on "
         f"{row['n_above']} of {row['M']} comparison days. It is one of {n_tests} group-window "
-        f"tests, so one result near a 2.5 percent tail is not surprising (the chance of at least "
+        f"tests, so results near a 2.5 percent tail are not surprising (the chance of at least "
         f"one is about {chance:.0%})."
         for row in matches.filter(pl.col("group") != "ALL").iter_rows(named=True)
     )
@@ -1756,10 +1836,10 @@ def figure_8(*, results_dir: Path) -> Figure:
         "the half-hourly interconnector outturn that BMRS publishes and say what flowed, not "
         "why. Many flows change by hundreds of megawatts in an hour for ordinary "
         "market reasons, and some operators connect to GB through two or more interconnectors "
-        f"(RTE: IFA, IFA2, and ElecLink). In {big_drops} of {steps.height} rows at least one "
-        "comparison day's drop exceeds 600 MW (the rows are 8 groups, all interconnectors "
-        "together being one, in 2 windows), so even an exact 500 MW drop could not rank "
-        "beyond every comparison day. The figure does not say which operator made either "
+        "(RTE: IFA, IFA2, and ElecLink). "
+        + drop_text
+        + " (the rows are 8 groups, all interconnectors together being one, in 2 windows). "
+        "The figure does not say which operator made either "
         "request. Each dot is ranked against that window's comparison days (all of them, not "
         "only the nearest in temperature). "
         + matched
@@ -1909,7 +1989,8 @@ def figure_9(*, results_dir: Path) -> Figure:
         "days of similar temperature"
     )
     subtitle = (
-        "Daily mean temperature in Great Britain, population-weighted over one point per region "
+        "Daily mean temperature in Great Britain, population-weighted over 12 points, one per "
+        "region and two in Scotland "
         "(approximate weights from Office for National Statistics mid-2022 estimates), for the "
         "weekdays from November to February in the winters 2023/24 to 2025/26 and from 1 "
         "November to 4 December 2026, without holidays, 24 December to 1 January, or any notice "

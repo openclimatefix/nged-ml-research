@@ -191,8 +191,9 @@ TSDF_LABEL: Final[str] = "transmission demand including exports, pumping and sta
 WIND_NOTE: Final[str] = (
     "Wind error is outturn after curtailment minus forecast: `AGWS` is metered output and falls "
     "when wind is constrained off, so a negative wind error can be curtailment as well as a "
-    "forecast miss. `WINDFOR` also covers only the wind farms metered in the Balancing "
-    "Mechanism. Wind MW is quoted relative to the band median (`value_minus_median_all`)."
+    "forecast miss. `WINDFOR` is within 2% of `AGWS` onshore plus offshore wind and 12% above "
+    "`FUELHH` wind, so it is not limited to the wind farms metered in the Balancing Mechanism. "
+    "Wind MW is quoted relative to the band median (`value_minus_median_all`)."
 )
 TSDF_NOTE: Final[str] = (
     f"`tsdf_*` columns and `ITSDO` are {TSDF_LABEL}. They are not comparable with national "
@@ -860,10 +861,10 @@ def scan_wind_offset(*, series: Series, days: Sequence[date], report: Report) ->
     report.problem(
         text=(
             f"`WINDFOR`'s hourly label matches `AGWS` read {best} half-hours after the label "
-            "(scan above), so wind errors use that offset. `WINDFOR` covers the wind farms "
-            "metered in the Balancing Mechanism; `AGWS` includes embedded wind, so the wind "
-            "error carries a level difference (the mean difference column above) and any miss "
-            "of embedded wind appears as a wind forecast miss."
+            "(scan above), so wind errors use that offset. `WINDFOR` is within 2% of `AGWS` "
+            "onshore plus offshore wind and 12% above `FUELHH` wind, so it does not cover only "
+            "the wind farms metered in the Balancing Mechanism. The wind error carries the "
+            "remaining level difference (the mean difference column above)."
         )
     )
     return int(best)
@@ -1700,12 +1701,33 @@ def load_flows(*, report: Report) -> pl.DataFrame:
     report.problem(
         text=(
             f"`interconnectors`: {too_big.height} half-hour values exceed the interconnector's "
-            f"nominal rating by more than {int((RATING_TOLERANCE - 1) * 100)}% (for example "
+            f"nominal rating by more than {round((RATING_TOLERANCE - 1) * 100)}% (for example "
             "INTVKL 2,480 MW against a 1,400 MW rating). They are set to null, so a group's "
             "flow is null for that half-hour, and any day whose window contains it drops out "
             "of that group's band."
         )
     )
+    over = too_big.select(
+        "start_time",
+        "interconnector_name",
+        "generation",
+        "rating",
+        (pl.col("generation").abs() / pl.col("rating")).alias("ratio_to_rating"),
+    ).sort("start_time", "interconnector_name")
+    if not over.is_empty():
+        smallest_excess = (min(over["ratio_to_rating"].to_list()) - 1) * 100
+        report.add(
+            f"`validate_raw.py`'s `RATING_TOLERANCE` is {RATING_TOLERANCE}, so a value is nulled "
+            "when it exceeds the nominal rating in `INTERCONNECTOR_RATING_MW` by more than "
+            f"{round((RATING_TOLERANCE - 1) * 100)}%. The smallest excess among the "
+            f"{over.height} nulled half-hours is {smallest_excess:.0f}% "
+            "(`ratio_to_rating` minus 1)."
+        )
+        report.table(
+            title="Interconnector half-hours above the rating tolerance (nulled)",
+            frame=over,
+            name="interconnector_over_rating",
+        )
     raw = raw.with_columns(
         flow=pl.when(pl.col("generation").abs() > pl.col("rating") * RATING_TOLERANCE)
         .then(None)
@@ -2017,9 +2039,178 @@ def vintage_change_section(*, ctx: Context, vintage: pl.DataFrame) -> None:
     )
     exceeding_days_section(ctx=ctx, vintage=vintage, sets=sets)
     flow_regression_section(ctx=ctx, vintage=vintage)
-    issue_to_issue_section(ctx=ctx)
-    cross_day_section(ctx=ctx, vintage=vintage)
-    issue_timeline_section(ctx=ctx)
+    fits = issue_to_issue_section(ctx=ctx)
+    implied_part_section(ctx=ctx, vintage=vintage, fits=fits)
+    cross_rows = cross_day_section(ctx=ctx, vintage=vintage)
+    remainder_section(ctx=ctx, vintage=vintage, fits=fits, cross=cross_rows, sets=sets)
+    timeline = issue_timeline_section(ctx=ctx)
+    timeline_steps_section(ctx=ctx, timeline=timeline)
+    published_set_section(ctx=ctx, sets=sets)
+
+
+def remainder_section(
+    *,
+    ctx: Context,
+    vintage: pl.DataFrame,
+    fits: pl.DataFrame,
+    cross: pl.DataFrame,
+    sets: Mapping[date, set[date]],
+) -> None:
+    """Print the change in `MELNGC` left after removing the part that exports and demand explain."""
+    coef = fits.filter(pl.col("dependent") == "d_melngc").row(0, named=True)
+    rows: list[dict[str, object]] = []
+    metrics = ["melngc_mean", "ndf_mean", "tsdf_minus_ndf_mean"]
+    panel_e = vintage_change_rows(ctx=ctx, vintage=vintage, sets=sets).filter(
+        pl.col("metric") == "implied_mel_tsdf_mean"
+    )
+    for notice in ctx.notices.filter(pl.col("day").is_in(list(DEC_DAYS))).iter_rows(named=True):
+        base = vintage.filter(
+            (pl.col("notice_id") == notice["notice_id"])
+            & (pl.col("window") == notice["window"])
+            & pl.col("metric").is_in(metrics)
+        )
+        wide = base.pivot(
+            on="metric", index=["day", "is_notice_day"], values=["value_d1_1200", "value_at_cutoff"]
+        ).drop_nulls()
+        for column in metrics:
+            wide = wide.with_columns(
+                (pl.col(f"value_at_cutoff_{column}") - pl.col(f"value_d1_1200_{column}")).alias(
+                    f"d_{column}"
+                )
+            )
+        wide = wide.with_columns(
+            remainder=pl.col("d_melngc_mean")
+            - coef["coef_d_exports"] * pl.col("d_tsdf_minus_ndf_mean")
+            - coef["coef_d_ndf"] * pl.col("d_ndf_mean")
+        )
+        mine = wide.filter(pl.col("is_notice_day"))
+        band = wide.filter(~pl.col("is_notice_day"))
+        if mine.is_empty():
+            continue
+        value = float(mine["remainder"][0])
+        values = band["remainder"].to_list()
+        edge = panel_e.filter(pl.col("notice_id") == notice["notice_id"])
+        cross_row = cross.filter(pl.col("notice_id") == notice["notice_id"])
+        rows.append(
+            {
+                "notice_id": notice["notice_id"],
+                "window": notice["window"],
+                "change_melngc_mean_mw": float(mine["d_melngc_mean"][0]),
+                "change_exports_mw": float(mine["d_tsdf_minus_ndf_mean"][0]),
+                "change_ndf_mw": float(mine["d_ndf_mean"][0]),
+                "remainder_mw": value,
+                "n_below": sum(1 for v in values if v < value),
+                "n_above": sum(1 for v in values if v > value),
+                "M": len(values),
+                "panel_e_change_mw": edge["change_mw"][0] if not edge.is_empty() else None,
+                "panel_e_n_above_all": edge["n_above_all"][0] if not edge.is_empty() else None,
+                "panel_e_M_all": edge["M_all"][0] if not edge.is_empty() else None,
+                "cross_day_slope": cross_row["slope_mw_per_mw"][0]
+                if not cross_row.is_empty()
+                else None,
+                "cross_day_residual_mw": (
+                    cross_row["notice_residual_mw"][0] if not cross_row.is_empty() else None
+                ),
+                "cross_day_n_residual_above": (
+                    cross_row["n_residual_above"][0] if not cross_row.is_empty() else None
+                ),
+                "cross_day_n_days": cross_row["n_days"][0] if not cross_row.is_empty() else None,
+            }
+        )
+    ctx.report.add(
+        "Post hoc. The remainder of each notice's change in the window mean of `MELNGC` after "
+        f"removing {coef['coef_d_exports']:.3f} times the change in `TSDF` minus `NDF` and "
+        f"{coef['coef_d_ndf']:.3f} times the change in `NDF` (the issue-to-issue coefficients), "
+        "ranked against the comparison days' remainders. With a slope of about -1 on `NDF` and "
+        "-0.926 on exports, the remainder differs from the change in `MELNGC` plus `TSDF` "
+        "(panel E, `panel_e_*`) by 0.074 times the change in exports, because panel E uses a "
+        "slope of -1. "
+        "The `cross_day_*` columns give the residual "
+        "from the cross-day slope (a slope steeper than the issue-to-issue one) and its rank."
+    )
+    ctx.report.table(
+        title="Remainder of the change in `melngc_mean` after exports and demand (post hoc)",
+        frame=pl.DataFrame(rows, infer_schema_length=None),
+        name="melngc_remainder",
+    )
+
+
+def timeline_steps_section(*, ctx: Context, timeline: pl.DataFrame) -> None:
+    """Print the steps of the window means at issues published between 15:00 and 15:59 UTC."""
+    columns = ["ndf_mean", "tsdf_mean", "melngc_mean", "melngc_min", "lolp_dm_mean", "lolp_dm_min"]
+    steps = (
+        timeline.sort("notice_id", "publish_time")
+        .with_columns(*(pl.col(c).diff().over("notice_id").alias(f"d_{c}") for c in columns))
+        .filter(pl.col("publish_time").dt.hour() == 15)
+        .select(
+            "notice_id",
+            "publish_time",
+            "arrivals",
+            *(f"d_{c}" for c in columns),
+            "melngc_mean",
+            "melngc_min",
+        )
+    )
+    ctx.report.add(
+        "Post hoc and descriptive. The step in each window mean at each issue time between 15:00 "
+        "and 15:59 UTC, read from the issue timeline (this issue minus the previous time in the "
+        "timeline). The `MELNGC` issues published at about 15:17 and 15:18 on 7 and 8 December "
+        "are in these rows."
+    )
+    ctx.report.table(
+        title="Steps in the notice-window means at issues published 15:00 to 15:59 (post hoc)",
+        frame=steps,
+        name="issue_timeline_steps_15h",
+    )
+
+
+def published_set_section(*, ctx: Context, sets: Mapping[date, set[date]]) -> None:
+    """Count the wind outturn comparison days under both nearest-40 rules."""
+    rows: list[dict[str, object]] = []
+    notices = ctx.notices.filter(pl.col("day").is_in(list(DEC_DAYS)))
+    subjects = subjects_from_day_long(ctx=ctx, metrics=["wind_outturn_mean"], notices=notices)
+    ranked = rank_with(ctx=ctx, subjects=subjects, temperatures=notice_temperatures(ctx=ctx))
+    for notice in notices.iter_rows(named=True):
+        mine = subjects.filter(pl.col("subject") == notice["notice_id"])
+        if mine.is_empty() or mine["value"][0] is None:
+            continue
+        value = float(mine["value"][0])
+        window_values = ctx.day_long.filter(
+            (pl.col("metric") == "wind_outturn_mean")
+            & (pl.col("window") == notice["window"])
+            & pl.col("value").is_not_null()
+        )
+        fixed = window_values.filter(pl.col("key").is_in(sorted(sets[notice["day"]])))
+        values = fixed["value"].to_list()
+        rule = ranked.filter(
+            (pl.col("subject") == notice["notice_id"]) & (pl.col("metric") == "wind_outturn_mean")
+        )
+        rows.append(
+            {
+                "notice_id": notice["notice_id"],
+                "day": notice["day"],
+                "window": notice["window"],
+                "fixed_set_days": len(sets[notice["day"]]),
+                "fixed_set_with_metric": len(values),
+                "fixed_n_below": sum(1 for v in values if v < value),
+                "fixed_n_above": sum(1 for v in values if v > value),
+                "reselected_M_near": rule["M_near"][0] if not rule.is_empty() else None,
+                "reselected_n_below": rule["n_below_near"][0] if not rule.is_empty() else None,
+                "reselected_n_above": rule["n_above_near"][0] if not rule.is_empty() else None,
+            }
+        )
+    ctx.report.add(
+        "Two nearest-40 rules are in use. The change tables and `nearest40_sets` fix the 40 "
+        "levels-band days nearest in temperature, whether or not a day has the metric, so the "
+        "set that a metric ranks against can hold fewer than 40 days. The rank tables "
+        "(`rank_rows`) re-select the 40 nearest among the days that have the metric. The wind "
+        "outturn counts under each rule are below."
+    )
+    ctx.report.table(
+        title="Wind outturn: comparison days under the fixed and the re-selected nearest-40 rule",
+        frame=pl.DataFrame(rows, infer_schema_length=None),
+        name="wind_outturn_published_sets",
+    )
 
 
 def solve_linear(*, matrix: list[list[float]], rhs: list[float]) -> list[float]:
@@ -2092,57 +2283,138 @@ def issue_pairs(*, ctx: Context) -> pl.DataFrame:
         forecast=series.lolp.select("publish_time", "start_time", "lolp_dm"),
         targets=joined,
     )
-    joined = joined.drop_nulls(["ndf", "tsdf", "melngc", "lolp_dm"]).sort("start_time", "cutoff")
+    joined = joined.sort("start_time", "cutoff").with_columns(
+        lolp_dm_next=pl.col("lolp_dm").shift(-1).over("start_time")
+    )
+    joined = joined.drop_nulls(["ndf", "tsdf", "melngc", "lolp_dm"])
     return (
         joined.with_columns(
             d_melngc=pl.col("melngc") - pl.col("melngc").shift(1).over("start_time"),
             d_ndf=pl.col("ndf") - pl.col("ndf").shift(1).over("start_time"),
             d_tsdf=pl.col("tsdf") - pl.col("tsdf").shift(1).over("start_time"),
             d_lolp_dm=pl.col("lolp_dm") - pl.col("lolp_dm").shift(1).over("start_time"),
+            d_lolp_dm_aligned=pl.col("lolp_dm_next") - pl.col("lolp_dm"),
         )
         .with_columns(d_exports=pl.col("d_tsdf") - pl.col("d_ndf"))
-        .drop_nulls(["d_melngc", "d_ndf", "d_tsdf", "d_lolp_dm"])
+        .drop_nulls(["d_melngc", "d_ndf", "d_tsdf", "d_lolp_dm", "d_lolp_dm_aligned"])
     )
 
 
-def issue_to_issue_section(*, ctx: Context) -> None:
-    """Report how MELNGC and LOLPDRM move with NDF and with the TSDF minus NDF difference."""
+def issue_to_issue_section(*, ctx: Context) -> pl.DataFrame:
+    """Report how MELNGC and LOLPDRM move with NDF and with the TSDF minus NDF difference.
+
+    Returns:
+        The fitted coefficients, one row per dependent change.
+    """
     report = ctx.report
     pairs = issue_pairs(ctx=ctx)
+    dependents = ("d_melngc", "d_lolp_dm", "d_lolp_dm_aligned")
     rows = [
         {"dependent": target, **ols(frame=pairs, y=target, xs=["d_exports", "d_ndf"])}
-        for target in ("d_melngc", "d_lolp_dm")
+        for target in dependents
     ]
     moved = pairs.filter((pl.col("d_ndf") == 0) & (pl.col("d_tsdf").abs() > 500))
-    ratio = (moved["d_melngc"] / moved["d_tsdf"]).median()
-    ratio_lolp = (moved["d_lolp_dm"] / moved["d_tsdf"]).median()
+    ratios = {target: (moved[target] / moved["d_tsdf"]).median() for target in dependents}
     report.heading(text="Part B (post hoc): the indicated margin against scheduled exports")
     report.add(
         "Post hoc and descriptive. For each half-hour from 1 November 2025, every `MELNGC` issue "
         "is paired with the previous `MELNGC` issue for the same half-hour, and the latest "
         "`NDF`, `TSDF` and `LOLPDRM` issues at or before each of the two are attached. "
-        "`d_exports` is the change in `TSDF` minus the change in `NDF`. The first table regresses "
-        "the change in `MELNGC` and in the `LOLPDRM` de-rated margin of the half-hour on "
-        "`d_exports` and the change in `NDF`, each with an intercept, by least squares over all "
-        "pairs. The pairs are not independent (the same issue enters several pairs), so the "
-        "coefficients describe the published data and carry no standard errors."
+        "`d_exports` is the change in `TSDF` minus the change in `NDF`. `MELNGC`, `NDF` and "
+        "`TSDF` publish at about :17 and :47 past the hour and `LOLPDRM` at about :05 and :35, "
+        "so the de-rated margin that responds to a change in `NDF` and `TSDF` published in one "
+        "pair appears only in the next pair. `d_lolp_dm` is the change in the de-rated margin "
+        "within the same pair (the latest `LOLPDRM` issue at or before each `MELNGC` issue), and "
+        "`d_lolp_dm_aligned` is the change from the latest `LOLPDRM` issue at or before this "
+        "pair's later `MELNGC` issue to the latest at or before the next `MELNGC` issue, which "
+        "is where the response appears. The first table regresses each change on `d_exports` "
+        "and the change in `NDF`, with an intercept, by least squares over all pairs. The pairs "
+        "are not independent (the same issue enters several pairs), so the coefficients "
+        "describe the published data and carry no standard errors."
     )
-    table = pl.DataFrame(rows, infer_schema_length=None)
+    table = pl.DataFrame(rows, infer_schema_length=None).with_columns(
+        median_ratio_to_d_tsdf=pl.col("dependent").replace_strict(ratios, return_dtype=pl.Float64)
+    )
     report.table(
         title="Issue-to-issue regression of the change in `MELNGC` and `LOLPDRM` (post hoc)",
         frame=table,
         name="issue_to_issue_regression",
     )
     report.add(
-        f"Among {moved.height} pairs where `NDF` did not change and `TSDF` moved by more than "
-        f"500 MW, the median of the change in `MELNGC` divided by the change in `TSDF` is "
-        f"{ratio:.2f}, and the median of the change in the `LOLPDRM` de-rated margin divided by "
-        f"the change in `TSDF` is {ratio_lolp:.2f}."
+        f"`median_ratio_to_d_tsdf` is the median of each change divided by the change in `TSDF`, "
+        f"over the {moved.height} pairs where `NDF` did not change and `TSDF` moved by more than "
+        "500 MW."
+    )
+    definition = pl.DataFrame(
+        [
+            {"dependent": "d_melngc", **ols(frame=pairs, y="d_melngc", xs=["d_tsdf", "d_ndf"])},
+        ],
+        infer_schema_length=None,
+    )
+    report.add(
+        "Evidence on the definition of `MELNGC` from the data alone, with no claim about how NESO "
+        "calculates it: a margin equal to a sum of maximum export limits minus the transmission "
+        "demand forecast would give coefficients of -1 on `TSDF` and 0 on `NDF`; minus the "
+        "national demand forecast would give 0 on `TSDF` and -1 on `NDF`. The regression of "
+        "the change in `MELNGC` on the changes in `TSDF` and `NDF` is below."
+    )
+    report.table(
+        title="Issue-to-issue regression of the change in `MELNGC` on `TSDF` and `NDF` (post hoc)",
+        frame=definition,
+        name="issue_to_issue_definition_check",
     )
     save(frame=pairs.head(1_000_000), name="issue_pairs")
+    return table
 
 
-def cross_day_section(*, ctx: Context, vintage: pl.DataFrame) -> None:
+def implied_part_section(*, ctx: Context, vintage: pl.DataFrame, fits: pl.DataFrame) -> None:
+    """Print the part of each notice's de-rated margin fall that exports and demand account for."""
+    coef = fits.filter(pl.col("dependent") == "d_lolp_dm_aligned").row(0, named=True)
+    rows: list[dict[str, object]] = []
+    for notice in ctx.notices.filter(pl.col("day").is_in(list(DEC_DAYS))).iter_rows(named=True):
+        base = vintage.filter(
+            (pl.col("notice_id") == notice["notice_id"])
+            & (pl.col("window") == notice["window"])
+            & pl.col("is_notice_day")
+            & pl.col("metric").is_in(
+                ["ndf_mean", "tsdf_minus_ndf_mean", "lolp_dm_mean", "lolp_dm_min"]
+            )
+        ).with_columns(change=pl.col("value_at_cutoff") - pl.col("value_d1_1200"))
+        changes = dict(base.select("metric", "change").iter_rows())
+        if len(changes) < 4 or any(v is None for v in changes.values()):
+            continue
+        implied = (
+            coef["coef_d_exports"] * changes["tsdf_minus_ndf_mean"]
+            + coef["coef_d_ndf"] * changes["ndf_mean"]
+        )
+        rows.append(
+            {
+                "notice_id": notice["notice_id"],
+                "window": notice["window"],
+                "change_exports_mw": changes["tsdf_minus_ndf_mean"],
+                "change_ndf_mw": changes["ndf_mean"],
+                "implied_by_aligned_fit_mw": implied,
+                "change_lolp_dm_mean_mw": changes["lolp_dm_mean"],
+                "change_lolp_dm_min_mw": changes["lolp_dm_min"],
+                "implied_share_of_min_change": implied / changes["lolp_dm_min"],
+            }
+        )
+    ctx.report.add(
+        "Post hoc. The part of each notice's fall in the de-rated margin that the aligned "
+        "issue-to-issue coefficients (on `d_exports` and the change in `NDF`) account for, "
+        "applying them to the notice's own change in `TSDF` minus `NDF` and in `NDF` (window "
+        "means, cutoff version minus 12:00 version). The coefficients come from half-hourly "
+        "changes between consecutive issues, so applying them to a window mean over several "
+        "issues is an extrapolation."
+    )
+    ctx.report.table(
+        title="Part of the de-rated margin fall implied by the aligned fit (post hoc)",
+        frame=pl.DataFrame(rows, infer_schema_length=None),
+        name="implied_lolp_fall",
+    )
+
+
+def cross_day_section(*, ctx: Context, vintage: pl.DataFrame) -> pl.DataFrame:
     """Regress the change in `melngc_mean` on the change in TSDF minus NDF across days."""
     report = ctx.report
     rows: list[dict[str, object]] = []
@@ -2241,9 +2513,10 @@ def cross_day_section(*, ctx: Context, vintage: pl.DataFrame) -> None:
         frame=pl.DataFrame(levels, infer_schema_length=None),
         name="cross_day_levels_correlation",
     )
+    return pl.DataFrame(rows, infer_schema_length=None)
 
 
-def issue_timeline_section(*, ctx: Context) -> None:
+def issue_timeline_section(*, ctx: Context) -> pl.DataFrame:
     """Report the notice-window means of each input at every issue time before the cutoff."""
     report = ctx.report
     series = ctx.series
@@ -2327,6 +2600,7 @@ def issue_timeline_section(*, ctx: Context) -> None:
         frame=timeline,
         name="issue_timeline",
     )
+    return timeline
 
 
 def exceeding_days_section(
@@ -3087,6 +3361,16 @@ def part_d(*, ctx: Context, flows: pl.DataFrame) -> None:
             f"than {row['n_above']} (comparison range {row['band_min']:+,.0f} to "
             f"{row['band_max']:+,.0f} MW; rule could pass: {row['rule_could_pass']})."
         )
+    report.add(
+        "Rows (group and window, including `ALL`) with a comparison-day drop above 600 MW "
+        f"(`band_min` below -600): {table.filter(pl.col('band_min') < -600).height} of "
+        f"{table.height}."
+    )
+    report.add(
+        "Rows where an exact 500 MW drop could not rank beyond every comparison day "
+        f"(`band_min` at or below -500): "
+        f"{table.filter(pl.col('band_min') <= -EMERGENCY_MW).height} of {table.height}."
+    )
     verdicts: list[str] = []
     satisfied: list[set[str]] = []
     for window, _ in EMERGENCY_WINDOWS:
@@ -3812,11 +4096,15 @@ def run() -> None:
         flows=flows,
         report=report,
     )
+    both_days = sorted(set(sets.levels_days) | set(sets.error_days))
+    diffs = [prev2[d] - era5[d] for d in both_days if d in prev2 and d in era5]
+    prev2_rms = math.sqrt(sum(v * v for v in diffs) / len(diffs))
     report.problem(
         text=(
             "Temperature: `era5_mean_c` is missing for 5 to 12 December 2026 (ERA5 trails real "
             "time by about 5 days), so the levels-band temperature of 7 and 8 December is the "
-            "`previous_day2` forecast (rms difference from ERA5 0.69 degC in the validation). "
+            f"`previous_day2` forecast (rms difference from ERA5 {prev2_rms:.2f} degC over the "
+            "band days). "
             "`previous_day2` starts in February 2024, so forecast-error nearest-40 bands lose "
             "the days before then (their count is the difference between `M_all` and the band "
             "size)."

@@ -1,5 +1,7 @@
 # Figure text for the NESO December 2026 supply-alerts study
 
+> Superseded planning text. `figtext_drawn.md` holds the words as drawn.
+
 This file holds every word that appears inside the eight figures, collected before any figure is
 rendered. Every number a figure prints is read from `results/*.parquet`; none is typed in the chart
 script. The numbers quoted in square brackets below are the current table values, given so that the
