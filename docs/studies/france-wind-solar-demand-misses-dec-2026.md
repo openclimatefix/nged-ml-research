@@ -282,12 +282,12 @@ corrected](#data-problems-we-found-and-corrected)).
 **Each regional model learns the region's output as a fraction of a stand-in for the region's
 installed capacity, and the training rows use a stand-in centred on each row's day.** The stand-in
 is the 99.5th percentile of the region's hourly output over 365 days. A stand-in taken over the 365
-days before each day lags the growth of the solar fleet, which grew quickly through 2025. Spring 2025 output divided by
-that trailing stand-in gives fractions that are too high, and a toy model trained on those
-fractions forecasts too much winter output. Each training row is therefore divided by the
-365-day stand-in centred on its own day, using only hours up to the training cutoff before the
-test month; a day within 182 days of that cutoff takes the stand-in at the cutoff. A forecast row
-uses the trailing stand-in as of the day before, which is all a forecaster would know.
+days before each day lags the growth of the solar fleet, which grew quickly through 2025. Spring
+2025 output divided by that trailing stand-in gives fractions that are too high, and a toy model
+trained on those fractions forecasts too much winter output. Each training row is therefore divided
+by the 365-day stand-in centred on its own day, using only hours up to the training cutoff before
+the test month; a day within 182 days of that cutoff takes the stand-in at the cutoff. A forecast
+row uses the trailing stand-in as of the day before, which is all a forecaster would know.
 
 ### Planned and exploratory results
 

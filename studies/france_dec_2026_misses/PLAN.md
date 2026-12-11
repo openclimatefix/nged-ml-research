@@ -1,3 +1,4 @@
+<!-- pyml disable md029-->
 # Plan v2: demand forecasts for France around 7 December 2026
 
 Version 2 folds in the first plan review (`france_demand_plan_review_report.md`, findings 1 to 12
@@ -138,7 +139,7 @@ seeds), as for the solar contrasts.
 
 ---
 
-# Plan v3 changes (supersede v2 where they conflict)
+## Plan v3 changes (supersede v2 where they conflict)
 
 From the v2 review (`france_demand_plan_v2_review_report.md`, all findings accepted) and the
 mining of this repository's demand experiments (`france_demand_insights_report.md`):
@@ -199,7 +200,7 @@ mining of this repository's demand experiments (`france_demand_insights_report.m
 
 ---
 
-# Plan v3 additions after the maintainer's replies (10 December)
+## Plan v3 additions after the maintainer's replies (10 December)
 
 14. **ENTSO-E is down; build with the fallback target now.** 2024–2025 load = eCO2mix `cons-def`
     corrected onto the ENTSO-E basis by an hour × month + solar-output adjustment fitted on January
@@ -222,10 +223,11 @@ mining of this repository's demand experiments (`france_demand_insights_report.m
     The Historical Forecast API ("freshest run") appears only as a stand-in for observed wind in
     the solar/wind mapping and as the pre-issue-time part of the temperature splice.
 
-# Page requirements added by the maintainer (10 December)
+## Page requirements added by the maintainer (10 December)
 
 18. **Cite every source liberally.** Every dataset (ENTSO-E, eCO2mix, Météo-France stations, METAR via
-    IEM, Open-Meteo per weather model with each model's originating centre, Dynamical.org WeatherNext 3
+    IEM, Open-Meteo per weather model with each model's originating centre, Dynamical.org
+    WeatherNext 3
     and AIFS, NASA GIBS imagery, LSA SAF, CAMS, Energy-Charts/SMARD, geo.api.gouv.fr, Tempo calendar,
     school-holiday calendar) is linked where first used, with its licence and required attribution.
 19. **Appendix: how we downloaded the data.** A short code snippet per source (URL pattern or API
@@ -254,7 +256,7 @@ mining of this repository's demand experiments (`france_demand_insights_report.m
     legends name them as such (e.g. "our simple study forecast"). No sentence may read as a claim that
     OCF's products beat or match RTE.
 
-# Plan v4 (11 December, after the first science reviews; supersedes earlier items where they conflict)
+## Plan v4 (11 December, after the first science reviews; supersedes earlier items where they conflict)
 
 Both science reviews: `.claude/worktrees/briefs/france_science_review1_demand.md` and `..._solar.md`.
 The demand specification changes below were chosen by a reviewer who had seen Monday's numbers; the
@@ -285,20 +287,21 @@ measured-weather miss as a range across specifications, never one number.
     as the advantaged bound again; state the number of ISO-week blocks; reword the ICON-D2 table.
 32. **`report.md`'s solar numbers** are not quoted on the page unless rebuilt on the ENTSO-E basis.
 
-# Plan v5 (11 December, after the v4 code review; supersedes earlier items where they conflict)
+## Plan v5 (11 December, after the v4 code review; supersedes earlier items where they conflict)
 
 Review: `.claude/worktrees/briefs/france_v4_code_review_report.md`.
 
 33. **ENTSO-E timestamp corrections.** ENTSO-E's archive carries one-hour shifts that the code
-    detects against eCO2mix and prints (`entsoe_check.survey_lags`, which names the first and last day
-    of every shifted window). Two matter here. (a) ENTSO-E's actual load is stamped one hour late from
-    1 February to 31 March 2024; `read_entsoe_load` moves it back, and the build report prints a
-    per-month lag check. (b) ENTSO-E's copy of RTE's day-ahead and intraday solar forecasts is
-    stamped one hour late from 4 July 2025 to 8 January 2026; days before 9 January 2026 leave every
-    solar normal-day set, December 2025 is not a solar test month, and `MAX_LOST_DAYS` stays 3. The
-    From January 2023 to June 2025 the same forecast is about half an hour late, not on time, which a
-    one-hour shift cannot correct; only 9 January 2026 onward is on time. ENTSO-E's measured solar is
-    one hour late from 25 August 2023 to 1 April 2024. The shift is not corrected in the solar scores, because that would edit RTE's published forecast;
+    detects against eCO2mix and prints (`entsoe_check.survey_lags`, which names the first and last
+    day of every shifted window). Two matter here. (a) ENTSO-E's actual load is stamped one hour
+    late from 1 February to 31 March 2024; `read_entsoe_load` moves it back, and the build report
+    prints a per-month lag check. (b) ENTSO-E's copy of RTE's day-ahead and intraday solar forecasts
+    is stamped one hour late from 4 July 2025 to 8 January 2026; days before 9 January 2026 leave
+    every solar normal-day set, December 2025 is not a solar test month, and
+    `MAX_LOST_DAYS` stays 3. The From January 2023 to June 2025 the same forecast is about half an
+    hour late, not on time, which a one-hour shift cannot correct; only 9 January 2026 onward is on
+    time. ENTSO-E's measured solar is one hour late from 25 August 2023 to 1 April 2024. The shift
+    is not corrected in the solar scores, because that would edit RTE's published forecast;
     `entsoe_check.corrected_generation` offers a corrected series for other scripts.
 34. **The demand gate** reads the row `ENTSO-E days` (every year in which both the target and RTE's
     forecast are ENTSO-E's), not `2026 ENTSO-E days` as item 24 said. Reason: item 24 named the 2026
