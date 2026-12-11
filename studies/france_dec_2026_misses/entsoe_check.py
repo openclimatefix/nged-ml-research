@@ -14,7 +14,8 @@ Writes `report_entsoe.md`, `entsoe_hourly.parquet`, `entsoe_daily.parquet`, and
 `entsoe_event_table.csv` under the study's data folder.
 """
 
-from datetime import date
+import re
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Final
 
@@ -31,6 +32,8 @@ the first days of December."""
 MIDDAY: Final[tuple[int, int]] = (10, 14)
 GW: Final[float] = 1000.0
 QUARTERS_PER_HOUR: Final[int] = 4
+SECONDS_COLONS: Final[int] = 2
+"""A label with seconds has two colons."""
 
 
 def _start(*, column: str) -> pl.Expr:
@@ -49,26 +52,67 @@ def _start(*, column: str) -> pl.Expr:
     )
 
 
+def utc_times(*, frame: pl.DataFrame, path: Path) -> tuple[pl.Series, timedelta]:
+    """Return the UTC start of every row of an ENTSO-E file, and the file's cadence.
+
+    A file whose first column is `MTU (UTC)` is parsed from its labels. A file labelled `MTU
+    (CET/CEST)` is local time and repeats the fall-back hour with identical labels, so its labels
+    are not parsed. The first interval's UTC start is the `yyyymmddHHMM` stamp in the file name, and
+    the rows are consecutive intervals of the cadence that the first label gives.
+
+    Args:
+        frame: The file's rows, read with every column as a string.
+        path: The file, named `..._<start>-<end>.csv`.
+
+    Returns:
+        One UTC `Datetime` per row, and the interval length.
+    """
+    column = frame.columns[0]
+    if "UTC" in column:
+        times = frame.select(_start(column=column).alias("time"))["time"]
+        return times, times[1] - times[0]
+    start_text, end_text = frame[column][0].split(" - ")
+    fmt = "%d/%m/%Y %H:%M:%S" if start_text.count(":") == SECONDS_COLONS else "%d/%m/%Y %H:%M"
+    step = datetime.strptime(end_text, fmt) - datetime.strptime(start_text, fmt)  # noqa: DTZ007
+    stamp = re.search(r"_(\d{12})-", path.name)
+    if stamp is None:
+        raise ValueError(f"No start stamp in the name of {path.name}")
+    origin = datetime.strptime(stamp.group(1), "%Y%m%d%H%M")  # noqa: DTZ007
+    times = pl.Series(
+        "time", [origin + step * i for i in range(frame.height)], dtype=pl.Datetime("us")
+    )
+    return times, step
+
+
 def read_generation(*, kind: str) -> pl.DataFrame:
-    """Read one generation file as hourly gigawatts: day-ahead, intraday, and actual."""
-    path = next(ENTSOE_DIR.glob(f"GUI_WIND_SOLAR_GENERATION_FORECAST_{kind}_*.csv"))
-    frame = pl.read_csv(path, infer_schema_length=0)
-    return frame.select(
-        _start(column="MTU (UTC)").alias("time"),
-        *[
-            (pl.col(source).cast(pl.Float64, strict=False) / GW).alias(f"{name}_gw")
-            for source, name in (
-                ("Day-ahead (MW)", "da"),
-                ("Intraday (MW)", "id"),
-                ("Actual (MW)", "actual"),
+    """Read every file of one generation kind as hourly gigawatts: day-ahead, intraday, and actual."""
+    pieces = []
+    for path in sorted(ENTSOE_DIR.glob(f"GUI_WIND_SOLAR_GENERATION_FORECAST_{kind}_*.csv")):
+        frame = pl.read_csv(path, infer_schema_length=0)
+        times, _ = utc_times(frame=frame, path=path)
+        pieces.append(
+            frame.select(
+                times.alias("time"),
+                *[
+                    (pl.col(source).cast(pl.Float64, strict=False) / GW).alias(f"{name}_gw")
+                    for source, name in (
+                        ("Day-ahead (MW)", "da"),
+                        ("Intraday (MW)", "id"),
+                        ("Actual (MW)", "actual"),
+                    )
+                ],
             )
-        ],
+        )
+    if not pieces:
+        raise FileNotFoundError(f"No {kind} generation file in {ENTSOE_DIR}")
+    return (
+        pl.concat(pieces).unique(subset=["time"], keep="first", maintain_order=False).sort("time")
     )
 
 
 def read_load() -> pl.DataFrame:
     """Read the load file as hourly gigawatts, averaging the four quarter-hours of each hour."""
-    path = next(ENTSOE_DIR.glob("GUI_TOTAL_LOAD_DAYAHEAD_*.csv"))
+    path = next(ENTSOE_DIR.glob("GUI_TOTAL_LOAD_DAYAHEAD_2026*.csv"))  # the 2026 file, labelled UTC
     frame = pl.read_csv(path, infer_schema_length=0)
     quarter = frame.select(
         _start(column="MTU (UTC)").alias("time"),

@@ -238,6 +238,115 @@ def make_regressor(
     )
 
 
+HEATING_THRESHOLD_C: Final[float] = 15.0
+"""The heating-degree threshold of the linear base under the trees (plan v4, item 24)."""
+
+
+class HeatingBaseModel:
+    """A linear heating-degree base with an XGBoost regressor fitted to its residual.
+
+    The base is a least-squares fit of load on a constant, `max(0, 15 - T)`, and `max(0, 15 - T72)`,
+    where `T` is the temperature column and `T72` its 72-hour trailing mean. The fit uses only the
+    rows passed to `fit`, so each fold or refit has its own base. The trees fit the residual, and the
+    prediction is the base plus the trees, so the forecast keeps responding below the coldest
+    temperatures in the training rows, where a tree is flat.
+    """
+
+    def __init__(
+        self, *, regressor: xgb.XGBRegressor, temperature_index: int = 0, mean72_index: int = 2
+    ) -> None:
+        """Wrap `regressor`; the two indices name the temperature columns of the feature matrix."""
+        self.regressor = regressor
+        self.temperature_index = temperature_index
+        self.mean72_index = mean72_index
+        self.coefficients = np.zeros(3)
+
+    def _design(self, *, features: np.ndarray) -> np.ndarray:
+        """Return the design matrix of the base: a constant and two heating degrees."""
+        temperature = features[:, self.temperature_index]
+        mean72 = features[:, self.mean72_index]
+        return np.column_stack(
+            [
+                np.ones(len(features)),
+                np.maximum(0.0, HEATING_THRESHOLD_C - temperature),
+                np.maximum(0.0, HEATING_THRESHOLD_C - mean72),
+            ]
+        )
+
+    def fit(
+        self, features: np.ndarray, target: np.ndarray, sample_weight: np.ndarray | None = None
+    ) -> HeatingBaseModel:
+        """Fit the base by (weighted) least squares, then fit the trees to the residual."""
+        design = self._design(features=features)
+        root = np.sqrt(sample_weight) if sample_weight is not None else np.ones(len(target))
+        self.coefficients = np.linalg.lstsq(design * root[:, None], target * root, rcond=None)[0]
+        self.regressor.fit(
+            features, target - design @ self.coefficients, sample_weight=sample_weight
+        )
+        return self
+
+    def predict(self, features: np.ndarray) -> np.ndarray:
+        """Return the base plus the trees' prediction (added to every column of a quantile fit)."""
+        base = self._design(features=features) @ self.coefficients
+        trees = np.asarray(self.regressor.predict(features))
+        return trees + (base[:, None] if trees.ndim == 2 else base)
+
+    def set_params(self, **parameters: object) -> HeatingBaseModel:
+        """Pass parameters (such as `device`) to the wrapped regressor."""
+        self.regressor.set_params(**parameters)
+        return self
+
+
+def missing_rte_load_days(*, frame: pl.DataFrame) -> list[date]:
+    """Return the days on which RTE's day-ahead load forecast is missing or all zero at midday.
+
+    A forecast that was not published is no forecast, and a normal-day set that scores it as one
+    flatters or penalises RTE by one artefact. The rule reads RTE's column only, so a day is dropped
+    for every arm.
+
+    Args:
+        frame: Columns `paris_date`, `time`, and `rte_da_gw`.
+
+    Returns:
+        The dates to drop, and the function prints them.
+    """
+    midday = frame.filter(pl.col("time").dt.hour().is_between(*MIDDAY_HOURS))
+    daily = midday.group_by("paris_date").agg(
+        pl.col("rte_da_gw").fill_nan(None).fill_null(0.0).abs().max().alias("largest")
+    )
+    dropped = sorted(daily.filter(pl.col("largest") <= 0.0)["paris_date"].to_list())
+    print(f"Days dropped from the demand normal-day sets (RTE load forecast missing): {dropped}")
+    return dropped
+
+
+def missing_rte_solar_days(*, frame: pl.DataFrame, minimum_actual_gw: float = 0.5) -> list[date]:
+    """Return the days on which RTE's day-ahead solar forecast is zero in daylight.
+
+    A day counts if RTE's forecast is zero or null at every midday hour while the actual output
+    exceeds `minimum_actual_gw` at some midday hour. The rule reads RTE's column and the actual
+    only, so a day is dropped for every arm.
+
+    Args:
+        frame: Columns `day`, `start_hour`, `rte_da_gw`, and `entsoe_actual_gw`, one row per hour.
+        minimum_actual_gw: The output that proves the sun was up.
+
+    Returns:
+        The dates to drop, and the function prints them.
+    """
+    midday = frame.filter(pl.col("start_hour").is_between(*MIDDAY_HOURS))
+    daily = midday.group_by("day").agg(
+        pl.col("rte_da_gw").fill_null(0.0).abs().max().alias("rte_largest"),
+        pl.col("entsoe_actual_gw").max().alias("actual_largest"),
+    )
+    dropped = sorted(
+        daily.filter(
+            (pl.col("rte_largest") <= 0.0) & (pl.col("actual_largest") > minimum_actual_gw)
+        )["day"].to_list()
+    )
+    print(f"Days dropped from the solar normal-day sets (RTE solar forecast missing): {dropped}")
+    return dropped
+
+
 def markdown_table(*, frame: pl.DataFrame, digits: int = 2) -> str:
     """Render a Polars frame as a Markdown table, rounding floats to `digits` places.
 

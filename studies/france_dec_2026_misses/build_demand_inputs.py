@@ -33,7 +33,7 @@ from typing import Final
 import httpx
 import numpy as np
 import polars as pl
-from entsoe_check import ENTSOE_DIR, _start
+from entsoe_check import ENTSOE_DIR, utc_times
 from fetch_data import REGIONS
 from france_demand_shared import (
     DEMAND_INPUTS_PATH,
@@ -382,32 +382,31 @@ def selftest() -> None:
 # ---------------------------------------------------------------------------------------------
 
 
-def read_entsoe_load() -> pl.DataFrame:
-    """Read every ENTSO-E load file in `inputs/entsoe/` as hourly gigawatts.
+def _read_entsoe_file(*, path: Path) -> pl.DataFrame:
+    """Read one ENTSO-E load file as hourly gigawatts, with times in UTC.
 
-    The quarter-hours of an hour are averaged, and an hour with fewer than four is dropped. A year
-    on disk other than 2026 appears here by itself.
+    A file whose first column is `MTU (UTC)` is parsed from its labels. A file labelled `MTU
+    (CET/CEST)` repeats the fall-back hour with identical labels, so the labels are not parsed.
+    The first interval's UTC start is the `yyyymmddHHMM` stamp in the file name, and the rows are
+    consecutive intervals of the cadence that the first label gives.
+
+    Args:
+        path: A `GUI_TOTAL_LOAD_DAYAHEAD_<start>-<end>.csv` file.
 
     Returns:
-        Columns `time`, `entsoe_actual_gw`, and `entsoe_da_gw`, one row per hour.
+        Columns `time`, `entsoe_actual_gw`, and `entsoe_da_gw`; an hour that lacks a value in any
+        of its intervals is null.
     """
-    paths = sorted(ENTSOE_DIR.glob("GUI_TOTAL_LOAD_DAYAHEAD_*.csv"))
-    if not paths:
-        raise FileNotFoundError(f"No GUI_TOTAL_LOAD_DAYAHEAD_*.csv file in {ENTSOE_DIR}")
-    quarter = pl.concat(
-        [
-            pl.read_csv(path, infer_schema_length=0).select(
-                _start(column="MTU (UTC)").alias("time"),
-                pl.col("Actual Total Load (MW)").cast(pl.Float64, strict=False).alias("actual"),
-                pl.col("Day-ahead Total Load Forecast (MW)")
-                .cast(pl.Float64, strict=False)
-                .alias("da"),
-            )
-            for path in paths
-        ]
-    ).unique(subset=["time"], keep="first", maintain_order=False)
+    frame = pl.read_csv(path, infer_schema_length=0)
+    times, step = utc_times(frame=frame, path=path)
+    per_hour = 3600 // int(step.total_seconds())
     return (
-        quarter.group_by(pl.col("time").dt.truncate("1h"))
+        frame.select(
+            times.alias("time"),
+            pl.col("Actual Total Load (MW)").cast(pl.Float64, strict=False).alias("actual"),
+            pl.col("Day-ahead Total Load Forecast (MW)").cast(pl.Float64, strict=False).alias("da"),
+        )
+        .group_by(pl.col("time").dt.truncate("1h"))
         .agg(
             (pl.col("actual").mean() / GW).alias("entsoe_actual_gw"),
             (pl.col("da").mean() / GW).alias("entsoe_da_gw"),
@@ -415,10 +414,27 @@ def read_entsoe_load() -> pl.DataFrame:
             pl.col("da").count().alias("n_da"),
         )
         .with_columns(
-            entsoe_actual_gw=pl.when(pl.col("n_actual") == 4).then(pl.col("entsoe_actual_gw")),
-            entsoe_da_gw=pl.when(pl.col("n_da") == 4).then(pl.col("entsoe_da_gw")),
+            entsoe_actual_gw=pl.when(pl.col("n_actual") == per_hour).then(
+                pl.col("entsoe_actual_gw")
+            ),
+            entsoe_da_gw=pl.when(pl.col("n_da") == per_hour).then(pl.col("entsoe_da_gw")),
         )
         .drop("n_actual", "n_da")
+    )
+
+
+def read_entsoe_load() -> pl.DataFrame:
+    """Read every ENTSO-E load file in `inputs/entsoe/` as hourly gigawatts in UTC.
+
+    Returns:
+        Columns `time`, `entsoe_actual_gw`, and `entsoe_da_gw`, one row per hour.
+    """
+    paths = sorted(ENTSOE_DIR.glob("GUI_TOTAL_LOAD_DAYAHEAD_*.csv"))
+    if not paths:
+        raise FileNotFoundError(f"No GUI_TOTAL_LOAD_DAYAHEAD_*.csv file in {ENTSOE_DIR}")
+    return (
+        pl.concat([_read_entsoe_file(path=path) for path in paths])
+        .unique(subset=["time"], keep="first", maintain_order=False)
         .sort("time")
     )
 
@@ -704,6 +720,7 @@ def build_target(*, grid: pl.DataFrame) -> tuple[pl.DataFrame, list[str]]:
         "rte_source",
         pl.col("cons_def_gw").alias("demand_cons_def_gw"),
         pl.col("entsoe_actual_gw").alias("demand_entsoe_gw"),
+        pl.col("cons_def_corrected_gw").alias("demand_corrected_gw"),
     ), lines
 
 
@@ -1027,8 +1044,10 @@ def calendar_columns(*, dates: list[date]) -> pl.DataFrame:
 
     Returns:
         One row per date with `holiday` (public holiday 1, bridge day 2, else 0), `days_to_holiday`
-        (signed days to the nearest public holiday, positive when it lies ahead, capped at plus or
-        minus 7), `christmas_window` (days from 25 December within plus or minus 14, else null),
+        (days to the nearest public holiday, unsigned and capped at 7, the plan's version 4),
+        `days_to_holiday_signed` (the same, signed and positive when the holiday lies ahead, capped
+        at plus or minus 7, the original plan's column, kept for the `as_planned` variant),
+        `christmas_window` (days from 25 December within plus or minus 14, else null),
         and `christmas_period` (24 December to 1 January).
     """
     holidays: set[date] = set()
@@ -1052,7 +1071,8 @@ def calendar_columns(*, dates: list[date]) -> pl.DataFrame:
             {
                 "paris_date": day,
                 "holiday": 1 if day in holidays else (2 if bridge else 0),
-                "days_to_holiday": float(np.clip(nearest, -7, 7)),
+                "days_to_holiday": float(min(abs(nearest), 7)),
+                "days_to_holiday_signed": float(np.clip(nearest, -7, 7)),
                 "christmas_window": float(christmas_offsets[0]) if christmas_offsets else None,
                 "christmas_period": (day.month == 12 and day.day >= 24)
                 or (day.month == 1 and day.day == 1),
@@ -1480,7 +1500,7 @@ def main() -> None:  # noqa: PLR0915
         "",
         "## Target minus RTE's forecast, midday on weekdays, by month",
         "",
-        "The 2024 and 2025 target is cons-def corrected onto the ENTSO-E basis, and the correction has a "
+        "Where ENTSO-E's 2024 and 2025 load is on disk and passes the basis test, it is the target; otherwise the target is cons-def corrected onto the ENTSO-E basis, and the correction has a "
         "held-out error of about 0.5 to 1 GW at midday. This table anchors the target on RTE's "
         "forecast: a month whose bias differs from the same month of 2026 (ENTSO-E) is a month where "
         "the correction is suspect. Gigawatts.",

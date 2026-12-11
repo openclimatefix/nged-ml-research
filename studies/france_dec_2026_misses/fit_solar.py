@@ -22,9 +22,9 @@ the sum of the regions' output scaled onto ENTSO-E's basis, because ENTSO-E's 20
 is not on disk.
 
 **The named primary forecast** is the `all` group, `d2`, `mean_all`, fitted on `d2` forecasts, primary
-setting (`PRIMARY`). At day-ahead, `d1` is roughly like-for-like with RTE's solar forecast, which
-ENTSO-E's regulation sets for publication by 18:00 Brussels time on D minus 1, so `d2` is the
-conservative lead and `d1` is reported beside it, not as an advantage.
+setting (`PRIMARY`). RTE's solar forecast is published by 18:00 Brussels time on D minus 1, so a
+`d1` forecast (issued at 08:00 UTC on D minus 1) is the advantaged bound: it has the sharper
+weather information. `d2` is the conservative lead, and `d1` is reported beside it as that bound.
 
 Writes `predictions_solar_<group>.parquet` after each group (a run that stops resumes from the groups
 already written), the `table_solar_*.csv` tables, and `report_solar.md`, all in `--output-dir`.
@@ -41,6 +41,7 @@ import numpy as np
 import polars as pl
 from build_and_fit import read_power_files, with_capacity
 from build_demand_inputs import forecast_long
+from entsoe_check import read_generation
 from fetch_data import REGIONS
 from fit_demand import duplicate_pair_lines
 from france_demand_shared import (
@@ -59,6 +60,7 @@ from france_demand_shared import (
     iso_week_key,
     make_regressor,
     markdown_table,
+    missing_rte_solar_days,
     percentile_among,
 )
 from studies.pv_physics import solar_position
@@ -106,11 +108,15 @@ PRIMARY_D2_MODELS: Final[frozenset[str]] = frozenset(
 `_previous_day2` radiation)."""
 MIN_SELECTION_SHARE: Final[float] = 0.8
 """A selection month set must hold this share of its midday hours for every arm."""
-MAX_LOST_DAYS: Final[int] = 3
-"""A winter test month may lose at most this many days to the common-days rule."""
+MAX_LOST_DAYS: Final[int] = 5
+"""A winter test month may lose at most this many days to the common-days rule. December 2025 loses
+5 days (13 to 17 December), on which the `d1` forecasts of some `all`-group weather models are missing;
+the lost days are printed in the report."""
 SKIPPED: Final[list[dict[str, object]]] = []
 """Every (arm, region, month) that was not fitted for lack of training rows."""
 GATE_G: Final[float] = 1.5
+MIN_INTERVAL_WEEKS: Final[int] = 6
+"""A paired interval needs at least this many ISO-week blocks; with fewer, the interval is null."""
 MIN_TRAIN_ROWS: Final[int] = 500
 """A region needs this many training rows to be fitted."""
 SELECTION_MONTHS: Final[dict[str, tuple[date, ...]]] = {
@@ -122,11 +128,17 @@ SELECTION_MONTHS: Final[dict[str, tuple[date, ...]]] = {
 capacity proxy before 2 March 2025 (the proxy needs 60 days of output), so no earlier month is
 available."""
 WINTER_TEST_MONTHS: Final[tuple[date, ...]] = (
+    date(2025, 12, 1),
     date(2026, 1, 1),
     date(2026, 2, 1),
     date(2026, 12, 1),
 )
-ALL_TEST_MONTHS: Final[tuple[date, ...]] = tuple(date(2026, month, 1) for month in range(1, 13))
+"""The winter 2025-26 months and December 2026. Winter 2024-25 is not scored: the group `all` has no
+history before March 2025, and the weather models are chosen on October and November 2025."""
+ALL_TEST_MONTHS: Final[tuple[date, ...]] = (
+    date(2025, 12, 1),
+    *(date(2026, month, 1) for month in range(1, 13)),
+)
 WINTER_MONTHS: Final[tuple[int, ...]] = (12, 1, 2)
 ICON_D2_WINDOW_START: Final[date] = date(2025, 11, 1)
 """ICON-D2's comparison with the all-model mean covers days from this one."""
@@ -177,12 +189,10 @@ def read_entsoe_solar() -> pl.DataFrame:
     Returns:
         Columns `time` (hour-ending label), `entsoe_actual_gw`, and `rte_da_gw`.
     """
-    if not ENTSOE_HOURLY_PATH.exists():
-        raise FileNotFoundError(f"{ENTSOE_HOURLY_PATH} is missing. Run entsoe_check.py first.")
-    return pl.read_parquet(ENTSOE_HOURLY_PATH).select(
+    return read_generation(kind="SOLAR").select(
         (pl.col("time") + pl.duration(hours=1)).alias("time"),
-        pl.col("solar_actual_gw").alias("entsoe_actual_gw"),
-        pl.col("solar_da_gw").alias("rte_da_gw"),
+        pl.col("actual_gw").alias("entsoe_actual_gw"),
+        pl.col("da_gw").alias("rte_da_gw"),
     )
 
 
@@ -191,9 +201,9 @@ def read_actuals(*, entsoe: pl.DataFrame) -> tuple[pl.DataFrame, float, pl.DataF
 
     The consolidated eCO2mix regional solar (`cons-def`, every hour before September 2026) is 10 to
     15% above ENTSO-E's actual solar. Its stamps are moved 30 minutes earlier by
-    `read_power_files`. Each consolidated hour of 2026 is scaled by the hourly ratio of ENTSO-E's
-    national solar to the sum of the 12 regions, and every other consolidated hour by the constant
-    ratio of March to August 2026. The real-time (`tr`) hours are left as they are. An hour that
+    `read_power_files`. Each consolidated hour for which ENTSO-E's solar exists (2024 to 2026) is
+    scaled by the hourly ratio of ENTSO-E's national solar to the sum of the 12 regions, and every
+    other consolidated hour by the constant ratio of March to August 2026. The real-time (`tr`) hours are left as they are. An hour that
     mixes the two bases is dropped. An hour reaches training only for a test month that starts
     after it, so no future hourly ratio enters a training target; the constant ratio is fitted on
     March to August 2026, which is later than the January 2026 test month.
@@ -255,7 +265,8 @@ def read_actuals(*, entsoe: pl.DataFrame) -> tuple[pl.DataFrame, float, pl.DataF
     hour_ratio = national.select(
         "time",
         (pl.col("entsoe_actual_gw") * GW / pl.col("eco_mw")).clip(0.5, 1.5).alias("hour_ratio"),
-    ).filter(pl.col("time") >= datetime(2026, 1, 1))
+    )
+    print_basis_change(national=national, ratio=ratio)
     corrected = hourly.join(hour_ratio, on="time", how="left").with_columns(
         target_basis=pl.when(pl.col("priority") == 1)
         .then(pl.lit("eco2mix_tr"))
@@ -288,6 +299,42 @@ def read_actuals(*, entsoe: pl.DataFrame) -> tuple[pl.DataFrame, float, pl.DataF
         ),
         ratio,
         held_out,
+    )
+
+
+def print_basis_change(*, national: pl.DataFrame, ratio: float) -> None:
+    """Print and save how much the hourly ENTSO-E ratio changes the target against the constant ratio.
+
+    Args:
+        national: Hours with `time`, `eco_mw`, and `entsoe_actual_gw`.
+        ratio: The constant ratio.
+    """
+    changed = (
+        national.with_columns(
+            hour_ratio=(pl.col("entsoe_actual_gw") * GW / pl.col("eco_mw")).clip(0.5, 1.5)
+        )
+        .group_by(pl.col("time").dt.year().alias("year"))
+        .agg(
+            pl.len().alias("hours"),
+            pl.col("hour_ratio").mean().alias("mean_hourly_ratio"),
+            (pl.col("hour_ratio") - ratio).abs().mean().alias("mean_abs_ratio_change"),
+            (
+                (pl.col("eco_mw") * pl.col("hour_ratio")).sum() / (pl.col("eco_mw") * ratio).sum()
+                - 1.0
+            ).alias("energy_change_share"),
+            (pl.col("eco_mw") * (pl.col("hour_ratio") - ratio))
+            .abs()
+            .mean()
+            .alias("mean_abs_change_mw"),
+        )
+        .with_columns(constant_ratio=pl.lit(ratio))
+        .sort("year")
+    )
+    changed.write_csv(output_path(name="table_solar_basis_change.csv"))
+    print(
+        "Hourly ENTSO-E ratio against the constant ratio, by year (hours with ENTSO-E and "
+        "all regions):\n" + markdown_table(frame=changed, digits=3),
+        flush=True,
     )
 
 
@@ -557,12 +604,16 @@ def national_table(*, predictions: pl.DataFrame) -> pl.DataFrame:
     """
     if predictions.height == 0:
         return predictions
-    regional = predictions.group_by(
-        "group", "lead", "arm", "train_lead", "setting", "purpose", "month", "region", "time"
-    ).agg(
-        pl.col("pred_mw").mean(),
-        pl.col("actual_mw").first(),
-        pl.col("seed").n_unique().alias("n_seeds"),
+    regional = (
+        predictions.group_by(
+            "group", "lead", "arm", "train_lead", "setting", "purpose", "month", "region", "time"
+        )
+        .agg(
+            pl.col("pred_mw").mean(),
+            pl.col("actual_mw").first(),
+            pl.col("seed").n_unique().alias("n_seeds"),
+        )
+        .with_columns(abs_regional_mw=(pl.col("pred_mw") - pl.col("actual_mw")).abs())
     )
     return (
         regional.group_by(
@@ -571,6 +622,7 @@ def national_table(*, predictions: pl.DataFrame) -> pl.DataFrame:
         .agg(
             (pl.col("pred_mw").sum() / 1000.0).alias("pred_gw"),
             (pl.col("actual_mw").sum() / 1000.0).alias("eco2mix_gw"),
+            (pl.col("abs_regional_mw").sum() / 1000.0).alias("abs_regional_sum_gw"),
             pl.col("region").n_unique().alias("n_regions"),
         )
         .filter(pl.col("n_regions") == len(REGIONS))
@@ -594,6 +646,12 @@ def day_scores(*, national: pl.DataFrame, entsoe: pl.DataFrame) -> pl.DataFrame:
         One row per arm, setting, purpose, lead, and day.
     """
     keys = ["group", "lead", "arm", "train_lead", "setting", "purpose"]
+    hours = national.select("time").unique().join(entsoe, on="time", how="left")
+    dropped_days = missing_rte_solar_days(
+        frame=hours.with_columns(
+            start=pl.col("time") - pl.duration(hours=1),
+        ).with_columns(day=pl.col("start").dt.date(), start_hour=pl.col("start").dt.hour())
+    )
     joined = (
         national.join(entsoe, on="time", how="inner")
         .drop_nulls(["entsoe_actual_gw", "rte_da_gw"])
@@ -617,15 +675,22 @@ def day_scores(*, national: pl.DataFrame, entsoe: pl.DataFrame) -> pl.DataFrame:
             pl.col("rte_error_gw").abs().mean().alias("abs_rte_error_gw"),
             pl.col("error_own_basis_gw").abs().mean().alias("abs_error_own_basis_gw"),
             pl.col("entsoe_actual_gw").mean().alias("actual_gw"),
+            pl.col("abs_regional_sum_gw").mean().alias("abs_regional_sum_midday_gw"),
         )
         .filter(pl.col("n_midday") == MIDDAY_HOURS[1] - MIDDAY_HOURS[0] + 1)
     )
+    hourly = joined.group_by(*keys, "day").agg(
+        pl.col("error_gw").abs().mean().alias("hourly_mae_gw"),
+        pl.col("rte_error_gw").abs().mean().alias("rte_hourly_mae_gw"),
+    )
     return (
         midday.join(complete, on=[*keys, "day"])
+        .join(hourly, on=[*keys, "day"])
         .with_columns(
             normal_winter_day=(pl.col("n_hours") == 24)
             & pl.col("day").dt.month().is_in(WINTER_MONTHS)
             & ~pl.col("day").is_in(list(EVENT_DATES))
+            & ~pl.col("day").is_in(dropped_days)
             & (pl.col("purpose") == "test"),
             is_event_day=pl.col("day").is_in(list(EVENT_DATES)),
         )
@@ -677,6 +742,13 @@ def choose_best_two(
     return (ranking["arm"][0], ranking["arm"][1]) if ranking.height >= 2 else None
 
 
+SCORE_SCOPES: Final[dict[str, pl.Expr]] = {
+    "all scored days": pl.lit(True),
+    "2026 days": pl.col("day").dt.year() == 2026,
+}
+"""`all scored days` adds December 2025 (the start of winter 2025-26) to the 2026 days."""
+
+
 def score_table(*, days: pl.DataFrame) -> pl.DataFrame:
     """Compute the planned scores: midday MAE on normal winter days, and the paired difference.
 
@@ -689,9 +761,18 @@ def score_table(*, days: pl.DataFrame) -> pl.DataFrame:
     Returns:
         One row per arm, lead, setting, and training lead.
     """
+    records = []
+    for scope, condition in SCORE_SCOPES.items():
+        records += score_records(
+            normal=days.filter(pl.col("normal_winter_day") & condition), scope=scope
+        )
+    return pl.DataFrame(records).sort("scope", "group", "lead", "setting", "mae_gw")
+
+
+def score_records(*, normal: pl.DataFrame, scope: str) -> list[dict[str, object]]:
+    """Score every arm on the given normal days, one record per arm."""
     keys = ["group", "lead", "arm", "train_lead", "setting"]
     records = []
-    normal = days.filter(pl.col("normal_winter_day"))
     for key_values, rows in normal.group_by(keys):
         if rows.height < 4:
             continue
@@ -700,22 +781,28 @@ def score_table(*, days: pl.DataFrame) -> pl.DataFrame:
             weeks=iso_week_key(dates=rows["day"]),
         )
         mae, rte_mae = float(rows["abs_error_gw"].mean()), float(rows["abs_rte_error_gw"].mean())  # ty: ignore[invalid-argument-type]
+        enough_weeks = interval["n_weeks"] >= MIN_INTERVAL_WEEKS
         records.append(
             {
+                "scope": scope,
                 **dict(zip(keys, key_values, strict=True)),
+                "lead_status": "advantaged bound" if key_values[1] == "d1" else "conservative lead",
                 "n_days": rows.height,
+                "n_iso_weeks": interval["n_weeks"],
+                "bias_gw": float(rows["error_gw"].mean()),  # ty: ignore[invalid-argument-type]
+                "rte_bias_gw": float(rows["rte_error_gw"].mean()),  # ty: ignore[invalid-argument-type]
                 "mae_gw": mae,
                 "rte_mae_gw": rte_mae,
                 "ratio_to_rte": mae / rte_mae,
                 "difference_gw": interval["mean"],
-                "low_gw": interval["low"],
-                "high_gw": interval["high"],
-                "significant_5pct": interval["significant"],
+                "low_gw": interval["low"] if enough_weeks else None,
+                "high_gw": interval["high"] if enough_weeks else None,
+                "significant_5pct": interval["significant"] and enough_weeks,
                 "mae_own_basis_gw": float(rows["abs_error_own_basis_gw"].mean()),  # ty: ignore[invalid-argument-type]
                 "gate_g_passed": mae <= GATE_G * rte_mae,
             }
         )
-    return pl.DataFrame(records).sort("group", "lead", "setting", "mae_gw")
+    return records
 
 
 def event_table(*, days: pl.DataFrame) -> pl.DataFrame:
@@ -742,8 +829,14 @@ def event_table(*, days: pl.DataFrame) -> pl.DataFrame:
                 {
                     **dict(zip(keys, key_values, strict=True)),
                     "date": day,
+                    "lead_status": "advantaged bound"
+                    if key_values[1] == "d1"
+                    else "conservative lead",
                     "error_gw": float(event["error_gw"][0]),
                     "rte_error_gw": float(event["rte_error_gw"][0]),
+                    "hourly_mae_gw": float(event["hourly_mae_gw"][0]),
+                    "rte_hourly_mae_gw": float(event["rte_hourly_mae_gw"][0]),
+                    "abs_regional_sum_midday_gw": float(event["abs_regional_sum_midday_gw"][0]),
                     "percentile_signed": percentile_among(
                         normal=normal["error_gw"].to_numpy(), value=float(event["error_gw"][0])
                     ),
@@ -757,23 +850,54 @@ def event_table(*, days: pl.DataFrame) -> pl.DataFrame:
     return pl.DataFrame(records).sort("group", "lead", "setting", "date", "error_gw")
 
 
-def ranking_table(*, scores: pl.DataFrame, events: pl.DataFrame) -> pl.DataFrame:
-    """Compute (g), exploratory: which input missed least on Monday, among arms inside the gate."""
-    gated = scores.filter(
-        (pl.col("setting") == "primary")
-        & pl.col("gate_g_passed")
-        & pl.col("group").is_in(list(GROUP_SETTINGS))
-    ).select("group", "lead", "arm", "train_lead", "mae_gw")
-    monday = events.filter(
-        (pl.col("date") == EVENT_DATES[0]) & (pl.col("setting") == "primary")
-    ).select("group", "lead", "arm", "train_lead", "error_gw")
-    joined = gated.join(monday, on=["group", "lead", "arm", "train_lead"]).with_columns(
-        abs_monday_error_gw=pl.col("error_gw").abs()
+SENSITIVITY_DAY_SETS: Final[dict[str, list[date]]] = {
+    "all normal winter days": [],
+    "without 6 December": [date(2026, 12, 6)],
+    "without 1 to 6 December": [date(2026, 12, day) for day in range(1, 7)],
+}
+"""Plan item 30: the normal-day sets with and without the days at the start of the December 2026
+episode, which are part of the forecasts' own scored history only in the later days of an expanding
+window."""
+
+
+def december_sensitivity(*, days: pl.DataFrame) -> pl.DataFrame:
+    """Score the primary forecast on the normal winter days with and without early December days.
+
+    Args:
+        days: The day scores.
+
+    Returns:
+        One row per day set, with the primary forecast's and RTE's midday MAE and the paired
+        difference.
+    """
+    pieces = []
+    for label, dropped in SENSITIVITY_DAY_SETS.items():
+        masked = days.with_columns(
+            normal_winter_day=pl.col("normal_winter_day") & ~pl.col("day").is_in(dropped)
+        )
+        table = score_table(days=masked).filter(pl.col("scope") == "all scored days")
+        if table.height == 0:
+            continue
+        pieces.append(
+            mark_primary(table=table)
+            .filter(pl.col("is_primary"))
+            .with_columns(day_set=pl.lit(label))
+        )
+    if not pieces:
+        return pl.DataFrame()
+    return pl.concat(pieces, how="diagonal_relaxed").select(
+        "day_set",
+        "n_days",
+        "n_iso_weeks",
+        "mae_gw",
+        "rte_mae_gw",
+        "ratio_to_rte",
+        "difference_gw",
+        "low_gw",
+        "high_gw",
+        "bias_gw",
+        "rte_bias_gw",
     )
-    return joined.with_columns(
-        normal_rank=pl.col("mae_gw").rank().over("group", "lead"),
-        monday_rank=pl.col("abs_monday_error_gw").rank().over("group", "lead"),
-    ).sort("group", "lead", "monday_rank")
 
 
 def basis_table(*, national: pl.DataFrame, entsoe: pl.DataFrame) -> pl.DataFrame:
@@ -1443,12 +1567,13 @@ def analyse() -> list[str]:
     if events.height and events.filter(pl.col("is_primary")).height < len(EVENT_DATES):
         raise RuntimeError(f"The named primary forecast {PRIMARY} lacks a row on an event day.")
     lead_comparison = scores.filter(
-        (pl.col("group") == PRIMARY["group"])
+        (pl.col("scope") == "all scored days")
+        & (pl.col("group") == PRIMARY["group"])
         & pl.col("arm").is_in(["mean_all", "mean_d2_members"])
         & (pl.col("setting") == PRIMARY["setting"])
         & (pl.col("train_lead") == pl.col("lead"))
     )
-    ranking = ranking_table(scores=scores, events=events)
+    sensitivity = december_sensitivity(days=days)
     basis = basis_table(national=national, entsoe=entsoe)
     icon = icon_d2_table(regional=predictions)
     robust = robustness_table(days=days)
@@ -1469,7 +1594,7 @@ def analyse() -> list[str]:
     for name, table in (
         ("scores", scores),
         ("events", events),
-        ("ranking", ranking),
+        ("december_sensitivity", sensitivity),
         ("basis", basis),
         ("icon_d2", icon),
         ("robustness", robust),
@@ -1491,9 +1616,10 @@ def analyse() -> list[str]:
         "arrived. Midday is the hours starting 10 to 14 UTC. Actual is ENTSO-E's generation for France. "
         f"The primary forecast, named before any result, is `{PRIMARY['arm']}` of group "
         f"`{PRIMARY['group']}` at `{PRIMARY['lead']}`, fitted on `{PRIMARY['train_lead']}` forecasts, "
-        f"setting `{PRIMARY['setting']}` (`is_primary` in the tables). At day-ahead, `d1` is roughly "
-        "like-for-like with RTE's solar forecast, which ENTSO-E's regulation requires by 18:00 "
-        "Brussels time on D minus 1, so `d2` is the conservative lead and `d1` is reported beside it.",
+        f"setting `{PRIMARY['setting']}` (`is_primary` in the tables). RTE's solar forecast is "
+        "published by 18:00 Brussels time on D minus 1, so a `d1` forecast (issued at 08:00 UTC on "
+        "D minus 1) is the advantaged bound, with sharper weather information than RTE had at its own "
+        "deadline. `d2` is the conservative lead, and the column `lead_status` labels each row.",
         "",
         "## Feature columns of every arm",
         "",
@@ -1519,12 +1645,13 @@ def analyse() -> list[str]:
         "",
         "The consolidated eCO2mix regional solar (every hour before September 2026) is 10 to 15% "
         "above ENTSO-E's actual solar, and its stamps are 30 minutes late. The stamps are moved by "
-        "`read_power_files`. Each consolidated hour of 2026 is scaled by that hour's ratio of ENTSO-E "
-        "to the regional sum, and each earlier hour by one constant ratio fitted on March to August "
-        "2026. The held-out table is that constant ratio applied to January and February 2026 (bias "
-        "and mean absolute error against ENTSO-E at the midday hours, GW). The constant ratio uses "
-        "hours later than the January 2026 test month, so training targets before 2026 carry a "
-        "little information from the future ratio, which scales a level and not a weather episode.",
+        "`read_power_files`. Each consolidated hour for which ENTSO-E's solar exists (2024 to 2026) is "
+        "scaled by that hour's ratio of ENTSO-E to the regional sum, and any other hour by one "
+        "constant ratio fitted on March to August 2026. The hourly ratio of an hour uses only that "
+        "hour's output, so no later hour enters a training target. `table_solar_basis_change.csv` "
+        "gives, by year, how much the hourly ratio moves the target against the constant ratio. "
+        "The held-out table is the constant ratio applied to January and February 2026 (bias and "
+        "mean absolute error against ENTSO-E at the midday hours, GW).",
         "",
         markdown_table(frame=ratio_table, digits=3),
         "",
@@ -1563,19 +1690,51 @@ def analyse() -> list[str]:
         "",
         "## Planned: error on 7 and 8 December, and its percentile among normal winter days",
         "",
+        "Each weather model's result on Monday is one episode, one day of one weather situation, and "
+        "is described as that, not as a ranking of the models: three of the 12 regions' clouds, not "
+        "a sample of days. Beside the midday error the table gives the mean absolute error over all "
+        "24 hours of the day (`hourly_mae_gw`, and RTE's `rte_hourly_mae_gw`) and the sum over the "
+        "regions of the absolute midday error, on the regions' own output (`abs_regional_sum_midday_gw`), "
+        "which cannot cancel between regions as the national error can.",
+        "",
         markdown_table(frame=events, digits=2),
         "",
-        "## Exploratory: which input missed least on Monday 7 December",
+        "## Six December sensitivity: the primary forecast with and without early December days",
         "",
-        "Only arms within 1.5 times RTE's normal-day MAE are ranked.",
+        "The December 2026 days up to 6 December are scored by models that have been refitted on "
+        "autumn data. The primary forecast's scores on the normal winter days, with and without those "
+        "days, show how much of the result they carry. `n_iso_weeks` counts the ISO-week blocks "
+        "that the bootstrap resamples; an interval needs at least "
+        f"{MIN_INTERVAL_WEEKS} blocks and is blank below that.",
         "",
-        markdown_table(frame=ranking, digits=2),
+        markdown_table(frame=sensitivity, digits=3),
         "",
-        "## ICON-D2 on the regions it covers (day-ahead lead, absolute error as a share of capacity)",
+        "## Standing bias of each forecast",
         "",
-        "ICON-D2 has no forecast for the whole country, so it has no national comparison with RTE.",
+        "`bias_gw` and `rte_bias_gw` in the planned table are the mean midday error (forecast minus "
+        "actual) on the normal winter days. Monday's error is read against that bias: a forecast "
+        "that is 0.5 GW high on every normal day missed by less than its Monday error suggests.",
+        "",
+        "## ICON-D2 on the regions it covers (day-ahead lead `d1`, absolute error as a share of capacity)",
+        "",
+        "ICON-D2 covers only part of the country and has no national forecast, so there is no "
+        "comparison with RTE. The table compares ICON-D2 with the all-model mean on the same regions "
+        "and the same daytime hours of normal winter days, at the advantaged `d1` lead; it says "
+        "whether ICON-D2's finer grid helps in the regions it covers, and nothing about the nation.",
         "",
         markdown_table(frame=icon, digits=4),
+        "",
+        "## Radiation against satellite",
+        "",
+        "`solar_radiation_vs_satellite.py` writes `table_solar_radiation_vs_satellite.csv`: each weather "
+        "model's midday forecast radiation minus the SARAH-3 satellite radiation on 6 to 8 December "
+        "2026, as a z-score against the same model's December, January, and February days.",
+        "",
+        "## Numbers from `report.md`",
+        "",
+        "The solar numbers in the study's earlier `report.md` are on the raw consolidated eCO2mix "
+        "basis, about 9% above ENTSO-E's generation, so the study page does not quote them. Every "
+        "number here is against ENTSO-E's actual solar generation.",
         "",
         "## Fits skipped for lack of training rows (selection months only; a test month raises)",
         "",

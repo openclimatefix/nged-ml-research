@@ -45,12 +45,14 @@ from france_demand_shared import (
     SETTINGS,
     STUDY_DIR,
     WEATHER_VARIABLES,
+    HeatingBaseModel,
     Setting,
     forecast_column,
     iso_week_bootstrap,
     iso_week_key,
     make_regressor,
     markdown_table,
+    missing_rte_load_days,
     percentile_among,
     pinball_loss,
     read_demand_inputs,
@@ -95,9 +97,19 @@ BASE_FULL: Final[tuple[str, ...]] = (
     "christmas_window",
     "solar_elevation",
     "tempo",
+)
+"""The calendar columns of specification version 4 (plan item 24): `days_to_holiday` is unsigned and
+capped at 7, and there is no `trend`. A linear heating-degree base sits under the trees."""
+BASE_NO_TEMPO: Final[tuple[str, ...]] = tuple(name for name in BASE_FULL if name != "tempo")
+BASE_FULL_AS_PLANNED: Final[tuple[str, ...]] = (
+    *("days_to_holiday_signed" if name == "days_to_holiday" else name for name in BASE_FULL),
     "trend",
 )
-BASE_NO_TEMPO: Final[tuple[str, ...]] = tuple(name for name in BASE_FULL if name != "tempo")
+"""The original plan's calendar columns (signed `days_to_holiday`, and `trend`), without a linear base,
+for the labelled `as_planned` row."""
+BASE_NO_TEMPO_AS_PLANNED: Final[tuple[str, ...]] = tuple(
+    name for name in BASE_FULL_AS_PLANNED if name != "tempo"
+)
 BASE_DAY_OF_YEAR: Final[tuple[str, ...]] = (
     "hour",
     "day_of_week",
@@ -105,7 +117,6 @@ BASE_DAY_OF_YEAR: Final[tuple[str, ...]] = (
     "days_to_holiday",
     "day_of_year",
     "tempo",
-    "trend",
 )
 """The robustness run's calendar: `day_of_year` instead of the school-holiday, Christmas, and
 solar-elevation columns."""
@@ -128,6 +139,11 @@ class Variant(NamedTuple):
     placebo: bool
     entsoe_only: bool = False
     """Train and test only on hours whose target is ENTSO-E's own load (January to November 2026)."""
+    corrected_target: bool = False
+    """Train on `demand_corrected_gw`, the consolidated series corrected onto the ENTSO-E basis, where it exists, and
+    score against the same `demand_gw` as every other variant (a labelled sensitivity)."""
+    heating_base: bool = True
+    """Whether a linear heating-degree base sits under the trees (version 4); false for `as_planned`."""
 
 
 PART_A_VARIANTS: Final[dict[str, Variant]] = {
@@ -137,15 +153,27 @@ PART_A_VARIANTS: Final[dict[str, Variant]] = {
     "consumption_weights": Variant("consumption_weights", BASE_FULL, "cons", placebo=False),
     "placebo_trailing": Variant("placebo_trailing", BASE_FULL, "pop", placebo=True),
     "entsoe_only": Variant("entsoe_only", BASE_FULL, "pop", placebo=False, entsoe_only=True),
+    "corrected_target": Variant(
+        "corrected_target", BASE_FULL, "pop", placebo=False, corrected_target=True
+    ),
+    "as_planned": Variant(
+        "as_planned", BASE_FULL_AS_PLANNED, "pop", placebo=False, heating_base=False
+    ),
 }
+"""`as_planned` is the original version 3 specification, kept as a labelled row beside version 4."""
 SENSITIVITY_VARIANTS: Final[tuple[str, ...]] = ("base", "no_tempo")
 """The variants that also run under the second hyperparameter setting: the planned contrasts' own
 models, with and without `tempo`."""
-SLOPE_VARIANTS: Final[tuple[str, ...]] = (*SENSITIVITY_VARIANTS, "entsoe_only")
+SLOPE_VARIANTS: Final[tuple[str, ...]] = (
+    *SENSITIVITY_VARIANTS,
+    "entsoe_only",
+    "corrected_target",
+    "as_planned",
+)
 """The variants whose temperature slope is measured. `entsoe_only` trains on 2026 hours whose target
-is ENTSO-E's own load, so a slope that moves by more than its fold spread means the corrected 2024
-and 2025 target shapes the slope."""
-FULL_ARM_VARIANTS: Final[tuple[str, ...]] = ("base",)
+is ENTSO-E's own load, and `corrected_target` trains on the corrected consolidated series, so a
+slope that moves by more than its fold spread means the 2024 and 2025 target shapes the slope."""
+FULL_ARM_VARIANTS: Final[tuple[str, ...]] = ("base", "as_planned")
 """Only the base variant predicts every arm (including `_temperature_only` and `_radiation_only`);
 the robustness variants predict the observed arm and the eight weather models' full arms."""
 
@@ -242,6 +270,10 @@ def add_combination(
     return frame.with_columns(*expressions)
 
 
+DROPPED_DAYS: Final[list[date]] = []
+"""The days that `prepare_frame` removed from the normal-day sets because RTE's forecast is missing."""
+
+
 def prepare_frame(*, frame: pl.DataFrame) -> pl.DataFrame:
     """Add `hour` and `day_of_year`, cast every feature to Float64, and run the leakage checks.
 
@@ -256,6 +288,13 @@ def prepare_frame(*, frame: pl.DataFrame) -> pl.DataFrame:
         hour=pl.col("local_hour").cast(pl.Float64),
         day_of_year=pl.col("paris_date").dt.ordinal_day().cast(pl.Float64),
     ).with_columns(cs.numeric().cast(pl.Float64))
+    # Item 29: a day with no RTE load forecast leaves every normal-day set, for every arm.
+    dropped = missing_rte_load_days(frame=frame)
+    frame = frame.with_columns(
+        normal_winter_weekday=pl.col("normal_winter_weekday") & ~pl.col("paris_date").is_in(dropped)
+    )
+    DROPPED_DAYS.clear()
+    DROPPED_DAYS.extend(dropped)
     if not TRAILING_MEANS:
         frame = frame.with_columns(
             *(
@@ -315,9 +354,15 @@ def fit_regressor(
     seed: int,
     device: str,
     weights: np.ndarray | None = None,
+    heating_base: bool = True,
 ) -> object:
-    """Fit one XGBoost regressor, with optional per-row weights."""
-    model = make_regressor(setting=setting, seed=seed, device=device)
+    """Fit one XGBoost regressor, with optional per-row weights and a linear heating-degree base.
+
+    With the base, the first and third feature columns must be the temperature and its 72-hour
+    trailing mean, as in every arm's weather columns.
+    """
+    regressor = make_regressor(setting=setting, seed=seed, device=device)
+    model = HeatingBaseModel(regressor=regressor) if heating_base else regressor
     model.fit(features, target, sample_weight=weights)
     model.set_params(device="cpu")  # small prediction batches are faster on the CPU
     return model
@@ -341,6 +386,17 @@ def next_month(*, month: date) -> date:
 # ---------------------------------------------------------------------------------------------
 # Part A: fitting
 # ---------------------------------------------------------------------------------------------
+
+
+ENTSOE_2026_YEAR: Final[int] = 2026
+"""The year of the 2026-only gate row and score scope."""
+
+
+def training_target(*, train: pl.DataFrame, variant: Variant) -> np.ndarray:
+    """Return the training target: `demand_gw`, or the corrected series for `corrected_target`."""
+    if variant.corrected_target and "demand_corrected_gw" in train.columns:
+        return train.select(pl.coalesce("demand_corrected_gw", "demand_gw")).to_series().to_numpy()
+    return train["demand_gw"].to_numpy()
 
 
 def entsoe_month(*, frame: pl.DataFrame, month: date | None) -> bool:
@@ -439,10 +495,11 @@ def run_part_a(*, frame: pl.DataFrame, device: str, quick: bool) -> None:  # noq
                 for seed in seeds:
                     model = fit_regressor(
                         features=train.select(observed_columns).to_numpy(),
-                        target=train["demand_gw"].to_numpy(),
+                        target=training_target(train=train, variant=variant),
                         setting=setting,
                         seed=seed,
                         device=device,
+                        heating_base=variant.heating_base,
                     )
                     for arm in variant_arms:
                         columns = part_a_columns(arm=arm, variant=variant)
@@ -756,7 +813,11 @@ def gate_table(*, wide: pl.DataFrame) -> pl.DataFrame:
     records = []
     for scope, condition in (
         ("all normal winter weekdays", pl.lit(True)),
-        ("2026 ENTSO-E days only", pl.col("entsoe_day")),
+        ("ENTSO-E days", pl.col("entsoe_day")),
+        (
+            "2026 ENTSO-E days",
+            pl.col("entsoe_day") & (pl.col("paris_date").dt.year() == ENTSOE_2026_YEAR),
+        ),
     ):
         daily = daily_midday(frame=rows.filter(condition), columns=["abs_obs", "abs_rte"]).filter(
             pl.col("normal_winter_weekday")
@@ -851,7 +912,7 @@ def robustness_table(*, averaged: pl.DataFrame, truth: pl.DataFrame, setting: st
         wide = wide_predictions(averaged=averaged, truth=truth, variant=variant, setting=setting)
         if wide.height == 0 or "observed" not in wide.columns:
             continue
-        if variant == "base":
+        if variant in ("base", "as_planned"):
             table = identity_table(wide=wide, setting=setting, variant=variant)
         else:
             reduced = wide.select(
@@ -915,7 +976,7 @@ def own_error_table(*, wide: pl.DataFrame) -> pl.DataFrame:
     )
     daily = daily_midday(frame=rows, columns=["observed_error_gw", "rte_error_gw"])
     normal = daily.filter(pl.col("normal_winter_weekday"))
-    # The 2024 and 2025 days carry the corrected target, so RTE's error there carries its bias.
+    # Days where either the target or the RTE forecast is not ENTSO-E's are left out of this scope.
     normal_2026 = normal.filter(pl.col("entsoe_day"))
     normal_mondays = normal.filter(pl.col("day_of_week") == 1)
     records = []
@@ -931,6 +992,9 @@ def own_error_table(*, wide: pl.DataFrame) -> pl.DataFrame:
                     "series": name.removesuffix("_error_gw"),
                     "event_error_gw": float(event[name][0]),
                     **summary,
+                    # Raw and relative to the series' usual midday bias on normal winter weekdays.
+                    "event_error_minus_normal_mean_gw": float(event[name][0])
+                    - summary["normal_mean_gw"],
                     "percentile_among_normal_mondays": percentile_among(
                         normal=normal_mondays[name].to_numpy(), value=float(event[name][0])
                     ),
@@ -1114,10 +1178,94 @@ def station_forecast_errors() -> pl.DataFrame:
                     ),
                 }
             )
+    table = pl.DataFrame(records)
+    if table.height == 0:
+        return table
+    # Contrast (d) split (item 26): the analysis row is the analysis minus the stations (the part
+    # that fog and inversions near the ground can explain); a weather model's own error minus the
+    # analysis row is forecast minus analysis (the part a weather centre can improve).
+    analysis = table.filter(pl.col("model") == "analysis").select(
+        "date", pl.col("excess_c").alias("analysis_minus_station_excess_c")
+    )
+    return (
+        table.join(analysis, on="date", how="left")
+        .with_columns(
+            forecast_minus_analysis_excess_c=pl.when(pl.col("model") == "analysis")
+            .then(None)
+            .otherwise(pl.col("excess_c") - pl.col("analysis_minus_station_excess_c"))
+        )
+        .sort("date", "model")
+    )
+
+
+def temperature_bracket(
+    *, frame: pl.DataFrame, identity: pl.DataFrame, sustained_slope: float
+) -> pl.DataFrame:
+    """Bracket the temperature part of contrast (a): its model-specific figure and an upper bound.
+
+    The lower figure is contrast (a)'s temperature part. The upper figure is the sustained slope
+    times the day's population-weighted forecast excess (forecast minus measured temperature at
+    midday, minus its mean over the same normal winter weekdays). The true value depends on how fast
+    demand responds to temperature, which these data cannot pin down. The upper figure is a bound,
+    because the 72-hour mean was known at the issue time.
+
+    Args:
+        frame: The prepared frame.
+        identity: Contrast (a) for the base variant and the primary setting.
+        sustained_slope: The mean normal-day slope in GW per degree Celsius.
+
+    Returns:
+        One row per weather model and event day.
+    """
+    records = []
+    midday = frame.filter(pl.col("time").dt.hour().is_between(*MIDDAY_HOURS))
+    for row in identity.filter(pl.col("row_set") == "all8").iter_rows(named=True):
+        column = weather_columns(
+            temperature_source=row["model"], radiation_source=row["model"], lead="d1"
+        )[0]
+        daily = (
+            midday.filter(pl.col(column).is_not_null() & pl.col("temperature").is_not_null())
+            .group_by("paris_date")
+            .agg(
+                (pl.col(column) - pl.col("temperature")).mean().alias("error_c"),
+                pl.col("normal_winter_weekday").first(),
+                pl.len().alias("n"),
+            )
+            .filter(pl.col("n") == MIDDAY_HOURS[1] - MIDDAY_HOURS[0] + 1)
+        )
+        normal = daily.filter(pl.col("normal_winter_weekday"))
+        event = daily.filter(pl.col("paris_date") == row["date"])
+        if normal.height == 0 or event.height == 0:
+            continue
+        excess = float(event["error_c"][0]) - float(normal["error_c"].mean())  # ty: ignore[invalid-argument-type]
+        records.append(
+            {
+                "model": row["model"],
+                "date": row["date"],
+                "forecast_excess_c": excess,
+                "temperature_part_excess_gw": row["temperature_part_excess_gw"],
+                "sustained_slope_times_excess_gw": sustained_slope * excess,
+            }
+        )
     return pl.DataFrame(records)
 
 
-def analyse_part_a(*, frame: pl.DataFrame) -> list[str]:
+def without_days(*, wide: pl.DataFrame, days: list[date]) -> pl.DataFrame:
+    """Return `wide` with the given days taken out of the normal-day set (a sensitivity row)."""
+    return wide.with_columns(
+        normal_winter_weekday=pl.col("normal_winter_weekday") & ~pl.col("paris_date").is_in(days)
+    )
+
+
+SENSITIVITY_DAY_SETS: Final[dict[str, list[date]]] = {
+    "without 6 December (a Sunday, so no change to a weekday set)": [date(2026, 12, 6)],
+    "without 1 to 6 December": [date(2026, 12, day) for day in range(1, 7)],
+}
+"""Plan item 30: the normal-day sets with and without the days at the start of the December 2026
+episode."""
+
+
+def analyse_part_a(*, frame: pl.DataFrame) -> list[str]:  # noqa: PLR0912, PLR0915
     """Build Part A's tables from the saved predictions, and return the report lines."""
     predictions = pl.read_parquet(output_path(name="predictions_demand_a.parquet"))
     slopes = pl.read_parquet(output_path(name="sensitivity_demand_a.parquet"))
@@ -1139,7 +1287,9 @@ def analyse_part_a(*, frame: pl.DataFrame) -> list[str]:
         "are the weather columns (temperature, its 24-hour and 72-hour trailing means, radiation).",
         "",
     ]
-    base_lengths = {len(part_a_columns(arm=arm, variant=PART_A_VARIANTS["base"])) for arm in arms}
+    for variant in PART_A_VARIANTS.values():
+        if len({len(part_a_columns(arm=arm, variant=variant)) for arm in arms}) != 1:
+            raise RuntimeError(f"Part A's arms of variant {variant.name} differ in column count")
     for variant in PART_A_VARIANTS.values():
         lines.append(
             f"- Variant `{variant.name}` ({len(part_a_columns(arm=arms[0], variant=variant))} columns):"
@@ -1150,8 +1300,6 @@ def analyse_part_a(*, frame: pl.DataFrame) -> list[str]:
             lines.append(
                 f"    - `{arm.name}`: {', '.join(part_a_columns(arm=arm, variant=variant))}"
             )
-    if len(base_lengths) != 1:
-        raise RuntimeError("Part A's base arms do not have equal column counts")
     lines.append("")
     tables: dict[str, pl.DataFrame] = {}
     for setting in sorted(averaged["setting"].unique().to_list()):
@@ -1162,6 +1310,21 @@ def analyse_part_a(*, frame: pl.DataFrame) -> list[str]:
         tables[f"identity_{setting}"] = identity
         if setting == "primary":
             tables["gate"] = gate_table(wide=wide)
+            sensitivity_gates = [
+                gate_table(wide=without_days(wide=wide, days=days)).with_columns(
+                    sensitivity=pl.lit(label)
+                )
+                for label, days in SENSITIVITY_DAY_SETS.items()
+            ]
+            tables["gate_sensitivity"] = pl.concat(sensitivity_gates, how="diagonal_relaxed")
+            as_planned_wide = wide_predictions(
+                averaged=averaged, truth=truth, variant="as_planned", setting="primary"
+            )
+            if as_planned_wide.height and "observed" in as_planned_wide.columns:
+                tables["gate_as_planned"] = gate_table(wide=as_planned_wide)
+                tables["identity_as_planned"] = identity_table(
+                    wide=as_planned_wide, setting=setting, variant="as_planned"
+                )
             tables["own_error"] = own_error_table(wide=wide)
             placebo_wide = wide_predictions(
                 averaged=averaged, truth=truth, variant="placebo_trailing", setting="primary"
@@ -1176,14 +1339,36 @@ def analyse_part_a(*, frame: pl.DataFrame) -> list[str]:
     ).with_columns(variant=pl.lit("base_2026_folds"))
     tables["slopes"] = slope_summary(slopes=pl.concat([slopes, same_days]))
     tables["station_forecast_errors"] = station_forecast_errors()
-    for name, table in tables.items():
-        table.write_csv(output_path(name=f"table_demand_a_{name}.csv"))
     gate = tables.get("gate")
     gate_ok = False
     if gate is not None and gate.height:
-        entsoe_row = gate.filter(pl.col("scope") == "2026 ENTSO-E days only")
+        entsoe_row = gate.filter(pl.col("scope") == "ENTSO-E days")
         gate_ok = bool(entsoe_row.height and entsoe_row["gate_passed"][0])
+    sustained = slopes.filter(
+        (pl.col("variant") == "base")
+        & (pl.col("setting") == "primary")
+        & (pl.col("group") == "normal_winter_weekday")
+        & (pl.col("delta") == 1.0)
+    )["slope_gw_per_c"]
+    sustained_slope = float(sustained.mean()) if sustained.len() else float("nan")  # ty: ignore[invalid-argument-type]
+    if gate_ok and "identity_primary" in tables:
+        tables["temperature_bracket"] = temperature_bracket(
+            frame=frame, identity=tables["identity_primary"], sustained_slope=sustained_slope
+        )
+    for name, table in tables.items():
+        table.write_csv(output_path(name=f"table_demand_a_{name}.csv"))
     lines += [
+        "### Specification",
+        "",
+        "Version 4 of the demand specification, chosen by a reviewer who had seen Monday's numbers: "
+        "`days_to_holiday` is unsigned and capped at 7, `trend` is dropped, and a linear heating-degree "
+        "base (least squares of load on `max(0, 15 - T)` and `max(0, 15 - T72)`, fitted on each fold's "
+        "training rows only) sits under the trees, which fit its residual. The original specification "
+        "is the variant `as_planned` (signed `days_to_holiday`, `trend`, no base), shown beside "
+        "version 4. Every statement about Monday's measured-weather miss is a range across "
+        "specifications, never one number. Days on which RTE's load forecast is missing leave every "
+        f"normal-day set: {', '.join(str(day) for day in DROPPED_DAYS) or 'none'}.",
+        "",
         "### Credibility gate (plan: observed arm's midday MAE at most 1.25 times RTE's)",
         "",
         markdown_table(frame=gate, digits=3) if gate is not None else "(no rows)",
@@ -1194,13 +1379,34 @@ def analyse_part_a(*, frame: pl.DataFrame) -> list[str]:
             if gate_ok
             else "no, contrast (a) is indicative only."
         )
-        + " The gate reads the row `2026 ENTSO-E days only`, where the target and RTE's forecast both "
-        "come from ENTSO-E. The row `all normal winter weekdays` adds the 2024 and 2025 days, whose "
-        "target is the corrected consolidated series: the models learn that series' errors and RTE "
-        "does not, so the row favours our models and is shown for information only.",
+        + " The gate reads the row `ENTSO-E days`, where the target and RTE's forecast both "
+        "come from ENTSO-E in any year, and the row `2026 ENTSO-E days` keeps 2026 only. The row `all normal "
+        "winter weekdays` adds days whose target is not ENTSO-E's own load (those with a missing "
+        "ENTSO-E hour use the corrected consolidated series), so it is shown for information.",
         "",
     ]
-    for setting in ("primary", "sensitivity"):
+    if "gate_sensitivity" in tables:
+        lines += [
+            "Gate with and without the first days of December 2026 (plan item 30):",
+            "",
+            markdown_table(frame=tables["gate_sensitivity"], digits=3),
+            "",
+        ]
+    if "gate_as_planned" in tables:
+        lines += [
+            "The same gate for the original specification (`as_planned`):",
+            "",
+            markdown_table(frame=tables["gate_as_planned"], digits=3),
+            "",
+        ]
+    if not gate_ok:
+        lines += [
+            "### Contrast (a): dropped",
+            "",
+            "Version 4 does not pass the gate on the ENTSO-E row, so contrast (a) is not shown.",
+            "",
+        ]
+    for setting in ("primary", "sensitivity") if gate_ok else ():
         key = f"identity_{setting}"
         if key not in tables or tables[key].height == 0:
             continue
@@ -1214,8 +1420,33 @@ def analyse_part_a(*, frame: pl.DataFrame) -> list[str]:
             markdown_table(frame=tables[key], digits=2),
             "",
         ]
+    if gate_ok and "temperature_bracket" in tables:
+        lines += [
+            "### Contrast (a): the temperature part as a range",
+            "",
+            "The lower figure is contrast (a)'s `temperature_part_excess_gw` for the model. The upper "
+            f"figure is the sustained slope ({sustained_slope:.2f} GW per degree Celsius, the mean over "
+            "normal winter weekdays) times the day's population-weighted forecast excess "
+            "(`forecast_excess_c`). The true value depends on how fast demand responds to "
+            "temperature, which these data cannot pin down, so quote the range and not the lower "
+            "figure alone. The upper figure is a bound, because the 72-hour mean was known.",
+            "",
+            markdown_table(frame=tables["temperature_bracket"], digits=2),
+            "",
+        ]
+    if "identity_as_planned" in tables:
+        lines += [
+            "### Contrast (a) under the original specification (`as_planned`), for comparison",
+            "",
+            markdown_table(frame=tables["identity_as_planned"], digits=2),
+            "",
+        ]
     lines += [
         "### Contrast (c): Part A's own midday error with measured weather, and RTE's",
+        "",
+        "`event_error_gw` is the raw error and `event_error_minus_normal_mean_gw` is the error relative to "
+        "the series' usual midday bias on normal winter weekdays (RTE's forecast runs about 1 GW above "
+        "the settled load on those days). Quote both. The settled value of 7 December is a real-time estimate.",
         "",
         markdown_table(frame=tables["own_error"], digits=2),
         "",
@@ -1236,6 +1467,11 @@ def analyse_part_a(*, frame: pl.DataFrame) -> list[str]:
         "",
         "### Contrast (d): day-ahead temperature forecast error at the stations (forecast minus measured, C)",
         "",
+        "`analysis_minus_station_excess_c` is the IFS analysis minus the stations (the part that fog "
+        "and inversions near the ground can explain, a matter of where the forecast is read). "
+        "`forecast_minus_analysis_excess_c` is the weather model's own error, the part a weather "
+        "centre can improve. The two sum to `excess_c`.",
+        "",
         markdown_table(frame=tables["station_forecast_errors"], digits=2),
         "",
         "### Trailing means against the shuffled-day placebo, coldest third of normal winter weekdays",
@@ -1251,9 +1487,10 @@ def analyse_part_a(*, frame: pl.DataFrame) -> list[str]:
         "",
         "### Robustness variants: weather-part excess of every weather model",
         "",
-        "Variants: `entsoe_only` (trains and tests on 2026 hours whose target is ENTSO-E's own load; if its "
+        "Variants: `entsoe_only` (trains and tests on hours whose target is ENTSO-E's own load; if its "
         "slope differs from the `base_2026_folds` slope, which is the base variant's slope on the same 2026 folds, "
-        "by more than the fold spread, the corrected 2024 and 2025 target shapes the slope), `no_tempo`, `day_of_year` (instead of the school-holiday, Christmas, and solar-elevation "
+        "by more than the fold spread, the older years shape the slope), `corrected_target` (a labelled sensitivity: "
+        "trains on the consolidated series corrected onto the ENTSO-E basis instead of ENTSO-E's own 2024 and 2025 load), `no_tempo`, `day_of_year` (instead of the school-holiday, Christmas, and solar-elevation "
         "columns), `consumption_weights` (regions weighted by winter consumption), `placebo_trailing`. "
         "These are exploratory.",
         "",
@@ -1292,22 +1529,27 @@ class Group(NamedTuple):
     first_scored: date
 
 
-def part_b_columns(*, source: str, lead: str, with_tempo: bool) -> tuple[str, ...]:
+def part_b_columns(
+    *, source: str, lead: str, with_tempo: bool, as_planned: bool = False
+) -> tuple[str, ...]:
     """Return a Part B arm's feature columns: four weather columns, the calendar, and three lags.
 
-    Part B's columns are Part A's without `tempo`, plus the three raw demand lags: 15 columns, and 16
-    in the labelled with-`tempo` row.
+    Part B's columns are Part A's without `tempo`, plus the three raw demand lags: 14 columns, and 15
+    in the labelled with-`tempo` row (the `as_planned` row has `trend` as well, 15 columns).
 
     Args:
         source: A weather model or a combination.
         lead: `d1` or `d2`.
         with_tempo: Whether the labelled with-`tempo` row's extra column is added.
+        as_planned: Whether to use the original plan's calendar columns (signed `days_to_holiday`
+            and `trend`) in place of version 4's.
 
     Returns:
         The column names.
     """
     weather = weather_columns(temperature_source=source, radiation_source=source, lead=lead)
-    columns = (*weather, *BASE_NO_TEMPO, *LAG_COLUMNS)
+    base = BASE_NO_TEMPO_AS_PLANNED if as_planned else BASE_NO_TEMPO
+    columns = (*weather, *base, *LAG_COLUMNS)
     return (*columns, "tempo") if with_tempo else columns
 
 
@@ -1522,7 +1764,10 @@ def group_frame(
     required = {
         column
         for source in (*group.models, *combinations)
-        for column in part_b_columns(source=source, lead=group.lead, with_tempo=True)
+        for as_planned in (False, True)
+        for column in part_b_columns(
+            source=source, lead=group.lead, with_tempo=True, as_planned=as_planned
+        )
     }
     return out.filter(valid_rows(frame=out, columns=tuple(sorted(required))))
 
@@ -1542,6 +1787,7 @@ def fit_part_b_arm(
     device: str,
     month_start: date,
     recency: bool,
+    heating_base: bool = True,
 ) -> np.ndarray:
     """Fit one expanding-window model and predict one month."""
     weights = None
@@ -1555,6 +1801,7 @@ def fit_part_b_arm(
         seed=seed,
         device=device,
         weights=weights,
+        heating_base=heating_base,
     )
     return model.predict(test.select(columns).to_numpy())  # ty: ignore[missing-attribute]
 
@@ -1607,7 +1854,10 @@ def run_group(
             continue
         for run in arm_runs:
             columns = part_b_columns(
-                source=run.source, lead=group.lead, with_tempo=run.variant == "with_tempo"
+                source=run.source,
+                lead=group.lead,
+                with_tempo=run.variant == "with_tempo",
+                as_planned=run.variant == "as_planned",
             )
             for setting_name in run.settings:
                 for seed in seeds:
@@ -1620,6 +1870,7 @@ def run_group(
                         device=device,
                         month_start=month,
                         recency=run.weighting == "recency",
+                        heating_base=run.variant != "as_planned",
                     )
                     outputs.append(
                         test.select(
@@ -1755,6 +2006,9 @@ def run_part_b(*, frame: pl.DataFrame, device: str, quick: bool) -> None:
         combinations = group_combinations(group=group, groups=groups)
         first_runs = [ArmRun(model, "unweighted", "no_tempo", both) for model in group.models]
         first_runs += [ArmRun(name, "unweighted", "no_tempo", both) for name in combinations]
+        if group.tier == 2:
+            # The original version 3 specification, labelled `as_planned`, beside version 4.
+            first_runs.append(ArmRun("mean_all", "unweighted", "as_planned", primary_only))
         if is_primary:
             first_runs += [
                 ArmRun(source, "recency", "no_tempo", primary_only)
@@ -1859,11 +2113,13 @@ def run_quantile_model(
             continue
         per_seed = []
         for seed in seeds:
-            model = make_regressor(
-                setting=SETTINGS["primary"],
-                seed=seed,
-                device=device,
-                quantile_levels=QUANTILE_LEVELS,
+            model = HeatingBaseModel(
+                regressor=make_regressor(
+                    setting=SETTINGS["primary"],
+                    seed=seed,
+                    device=device,
+                    quantile_levels=QUANTILE_LEVELS,
+                )
             )
             model.fit(train.select(columns).to_numpy(), train["demand_gw"].to_numpy())
             model.set_params(device="cpu")
@@ -1906,8 +2162,8 @@ def score_table(*, days: pl.DataFrame) -> pl.DataFrame:
 
     One row per arm, setting, weighting, variant, and scope. The paired difference is the arm's
     minus RTE's midday absolute error per day, with an ISO-week block bootstrap interval.
-    Scopes: `all` (every scored normal winter weekday), `entsoe_2026` (days whose target and RTE
-    forecast both come from ENTSO-E), and `after_selection` (days after the
+    Scopes: `all` (every scored normal winter weekday), `entsoe_days` (days, in any year, whose target and RTE
+    forecast both come from ENTSO-E), `entsoe_2026` (the same days in 2026 only), and `after_selection` (days after the
     window that chose `best_two`: from 1 March 2026 in tier 1, from 1 December 2025 in tier 2).
     Tier 1 selects `best_two` on January and February 2026, the same days it scores, so its
     `best_two` rows are labelled `selected in-sample` in `selection_note`.
@@ -1921,7 +2177,8 @@ def score_table(*, days: pl.DataFrame) -> pl.DataFrame:
     keys = ["tier", "lead", "arm", "weighting", "variant", "setting"]
     scopes = {
         "all": pl.lit(True),
-        "entsoe_2026": pl.col("entsoe_day"),
+        "entsoe_days": pl.col("entsoe_day"),
+        "entsoe_2026": pl.col("entsoe_day") & (pl.col("paris_date").dt.year() == ENTSOE_2026_YEAR),
         "after_selection": pl.col("paris_date")
         >= pl.when(pl.col("tier") == 1).then(date(2026, 3, 1)).otherwise(date(2025, 12, 1)),
     }
@@ -2012,6 +2269,11 @@ def event_table(*, days: pl.DataFrame) -> pl.DataFrame:
                         normal=normal["abs_error_gw"].to_numpy(),
                         value=float(event["abs_error_gw"][0]),
                     ),
+                    # Raw and relative to the usual midday bias on the ENTSO-E normal days (item 27).
+                    "rte_error_minus_normal_mean_gw": float(event["rte_error_gw"][0])
+                    - float((normal_2026 if normal_2026.height else normal)["rte_error_gw"].mean()),  # ty: ignore[invalid-argument-type]
+                    "error_minus_normal_mean_gw": float(event["error_gw"][0])
+                    - float((normal_2026 if normal_2026.height else normal)["error_gw"].mean()),  # ty: ignore[invalid-argument-type]
                     "rte_percentile_signed": percentile_among(
                         normal=normal["rte_error_gw"].to_numpy(),
                         value=float(event["rte_error_gw"][0]),
@@ -2028,11 +2290,48 @@ def event_table(*, days: pl.DataFrame) -> pl.DataFrame:
     return pl.DataFrame(records).sort("tier", "lead", "date", "abs_error_gw")
 
 
+def december_sensitivity(*, days: pl.DataFrame) -> pl.DataFrame:
+    """Score the tier 2 primary arm with and without the first days of December 2026 (item 30).
+
+    Args:
+        days: The day scores.
+
+    Returns:
+        One row per day set, with the primary arm's score on the ENTSO-E days.
+    """
+    parts = []
+    for label, dropped in (
+        ("headline", []),
+        ("without 6 December", [date(2026, 12, 6)]),
+        ("without 1 to 6 December", [date(2026, 12, day) for day in range(1, 7)]),
+    ):
+        scored = score_table(days=without_days(wide=days, days=dropped)).filter(
+            (pl.col("tier") == 2)
+            & (pl.col("scope") == "entsoe_days")
+            & (pl.col("setting") == "primary")
+            & (pl.col("weighting") == "unweighted")
+            & (pl.col("variant") == "no_tempo")
+            & (pl.col("arm") == PRIMARY_ARM)
+        )
+        parts.append(scored.with_columns(day_set=pl.lit(label)))
+    return pl.concat(parts, how="diagonal_relaxed").select(
+        "day_set",
+        "lead",
+        "n_days",
+        "mae_gw",
+        "rte_mae_gw",
+        "ratio_to_rte",
+        "difference_gw",
+        "low_gw",
+        "high_gw",
+    )
+
+
 def ranking_table(*, scores: pl.DataFrame, events: pl.DataFrame) -> pl.DataFrame:
     """Compute (g), exploratory: which input missed least on 7 December, and the normal-day ranking.
 
     A group's ranking is reported only for arms whose normal-day MAE is within 1.5 times RTE's
-    (`gate_g_passed`), on the `entsoe_2026` days, where our models and RTE meet the same target. Tier 1's
+    (`gate_g_passed`), on the `entsoe_days` days, where our models and RTE meet the same target. Tier 1's
     `best_two` is left out, because its selection days are its scored days. The Spearman correlation compares the event-day and normal-day orders.
 
     Args:
@@ -2043,7 +2342,7 @@ def ranking_table(*, scores: pl.DataFrame, events: pl.DataFrame) -> pl.DataFrame
         One row per arm of the primary setting, unweighted, no-tempo rows that pass the gate.
     """
     base = scores.filter(
-        (pl.col("scope") == "entsoe_2026")
+        (pl.col("scope") == "entsoe_days")
         & (pl.col("setting") == "primary")
         & (pl.col("weighting") == "unweighted")
         & (pl.col("variant") == "no_tempo")
@@ -2073,7 +2372,7 @@ def agreement_table(*, scores: pl.DataFrame) -> pl.DataFrame:
     primary) agree in sign and significance, and where the
     primary and sensitivity settings agree. The scores must come from days that both leads share, and
     the `d1` comparator of `mean_all` is `mean_d2_members` (the models that `d2` holds). `best_two`
-    is left out, because its members differ by lead. Scope `entsoe_2026`.
+    is left out, because its members differ by lead. Scope `entsoe_days`.
 
     Args:
         scores: The score table, computed on days that both leads of a tier share.
@@ -2098,7 +2397,7 @@ def agreement_table(*, scores: pl.DataFrame) -> pl.DataFrame:
         .filter(pl.col("arm") != "best_two")
     )
     base = renamed.filter(
-        (pl.col("scope") == "entsoe_2026")
+        (pl.col("scope") == "entsoe_days")
         & (pl.col("weighting") == "unweighted")
         & (pl.col("variant") == "no_tempo")
     ).with_columns(
@@ -2268,7 +2567,7 @@ def band_report(
     """Score one band: coverage, pinball loss, and where the event days fall.
 
     The event-day positions are reported only if the band's 90% coverage at the midday hours of the
-    2026 ENTSO-E normal days lies in `CALIBRATED_COVERAGE`. Otherwise the position table holds a note.
+    ENTSO-E normal days lies in `CALIBRATED_COVERAGE`. Otherwise the position table holds a note.
 
     Args:
         wide: Columns `time`, `paris_date`, `scored_month`, `actual_gw`, and `q<level>`.
@@ -2286,9 +2585,9 @@ def band_report(
     for label, rows in (
         ("all hours", normal),
         ("midday hours", normal.filter(pl.col("time").dt.hour().is_between(*MIDDAY_HOURS))),
-        ("all hours, 2026 ENTSO-E days", normal_2026),
+        ("all hours, ENTSO-E days", normal_2026),
         (
-            "midday hours, 2026 ENTSO-E days",
+            "midday hours, ENTSO-E days",
             normal_2026.filter(pl.col("time").dt.hour().is_between(*MIDDAY_HOURS)),
         ),
     ):
@@ -2347,7 +2646,7 @@ def band_report(
             )
     coverage = pl.DataFrame(coverage_rows)
     gate = (
-        coverage.filter(pl.col("hours") == "midday hours, 2026 ENTSO-E days")
+        coverage.filter(pl.col("hours") == "midday hours, ENTSO-E days")
         if coverage.height
         else coverage
     )
@@ -2404,6 +2703,17 @@ def analyse_part_b(*, frame: pl.DataFrame) -> list[str]:
         markdown_table(frame=first_rows_table(frame=frame, groups=groups)),
         "",
     ]
+    lines += [
+        "### Specification",
+        "",
+        "Version 4 of the demand specification, chosen by a reviewer who had seen Monday's numbers: "
+        "`days_to_holiday` is unsigned and capped at 7, `trend` is dropped, and a linear heating-degree "
+        "base (fitted on each month's training rows only) sits under the trees. The original "
+        "specification is the arm `mean_all` with variant `as_planned` (signed `days_to_holiday`, "
+        "`trend`, no base, one more column), shown beside version 4 for tier 2. Days on which RTE's "
+        f"load forecast is missing leave every normal-day set: {', '.join(str(day) for day in DROPPED_DAYS) or 'none'}.",
+        "",
+    ]
     lines += ["### Feature columns of every arm", ""]
     lengths = set()
     for group in groups:
@@ -2422,6 +2732,11 @@ def analyse_part_b(*, frame: pl.DataFrame) -> list[str]:
         )
     if len(lengths) != 1:
         raise RuntimeError("Part B's arms do not have equal column counts")
+    lines.append(
+        f"- the `as_planned` row ({len(part_b_columns(source='mean_all', lead='d2', with_tempo=False, as_planned=True))} "
+        "columns): "
+        + ", ".join(part_b_columns(source="mean_all", lead="d2", with_tempo=False, as_planned=True))
+    )
     lines += [
         "",
         "### Weather models chosen as `best_two`",
@@ -2432,19 +2747,23 @@ def analyse_part_b(*, frame: pl.DataFrame) -> list[str]:
         "",
         "### Scores (e), planned: midday MAE on normal winter weekdays, and the paired difference with RTE",
         "",
-        "Difference = our midday absolute error minus RTE's, per day, with a 95% ISO-week block "
-        "bootstrap interval (2,000 resamples) over seed-averaged forecasts. A negative difference "
-        "means our forecast is closer to the settled demand. Primary setting, unweighted, no `tempo`. "
-        "The headline scope is `entsoe_2026`: the days whose target and RTE's forecast both come from "
-        "ENTSO-E, so our models and RTE meet the same target. Scope `all` adds the 2024 and 2025 days, "
-        "whose target is the corrected consolidated series; our models learn that series' errors and "
-        "RTE does not, so `all` favours our models and is secondary. The primary forecast, named "
-        f"before any result, is `{PRIMARY_ARM}` of tier {primary.tier}, `{primary.lead}`: the "
-        f"unweighted mean of {', '.join(primary.models)}, no `tempo`, trained from March 2024.",
+        "**The question of Part B is answered from tier 2 only** (two years of history). Tier 1 is "
+        "shown below only as the effect of a short training history. Difference = our midday absolute "
+        "error minus RTE's, per day, with a 95% ISO-week block bootstrap interval (2,000 resamples) "
+        "over seed-averaged forecasts. A negative difference means our forecast is closer to the "
+        "settled demand. Primary setting, unweighted, no `tempo`. The headline scope is `entsoe_days`: "
+        "the days whose target and RTE's forecast both come from ENTSO-E, so our models and RTE meet "
+        "the same target, in any year; scope `entsoe_2026` keeps 2026 only. Scope `all` adds days whose "
+        "target is the corrected consolidated series, where an ENTSO-E hour is missing, and is secondary. "
+        "The primary forecast, named before any result, is "
+        f"`{PRIMARY_ARM}` of tier {primary.tier}, `{primary.lead}`: the unweighted mean of "
+        f"{', '.join(primary.models)}, no `tempo`, trained from March 2024. These are simple study "
+        "forecasts, not Open Climate Fix's production forecasts.",
         "",
         markdown_table(
             frame=scores.filter(
-                (pl.col("scope") == "entsoe_2026")
+                (pl.col("tier") == 2)
+                & (pl.col("scope") == "entsoe_days")
                 & (pl.col("setting") == "primary")
                 & (pl.col("weighting") == "unweighted")
                 & (pl.col("variant") == "no_tempo")
@@ -2452,42 +2771,70 @@ def analyse_part_b(*, frame: pl.DataFrame) -> list[str]:
             digits=3,
         ),
         "",
-        "### The same scores under the second hyperparameter setting, the other scopes, and recency weighting",
+        "### Tier 1: the effect of a short training history (not an answer to the question)",
         "",
         markdown_table(
             frame=scores.filter(
-                (pl.col("setting") == "sensitivity")
-                | (pl.col("scope") != "entsoe_2026")
-                | (pl.col("weighting") == "recency")
-                | (pl.col("variant") == "with_tempo")
+                (pl.col("tier") == 1)
+                & (pl.col("scope") == "entsoe_days")
+                & (pl.col("setting") == "primary")
+                & (pl.col("weighting") == "unweighted")
+                & (pl.col("variant") == "no_tempo")
+                & (pl.col("arm") == PRIMARY_ARM)
+            ).drop("scope", "setting", "weighting", "variant"),
+            digits=3,
+        ),
+        "",
+        "### The same scores under the second hyperparameter setting, the other scopes, recency weighting, and the original specification (`as_planned`)",
+        "",
+        markdown_table(
+            frame=scores.filter(
+                (pl.col("tier") == 2)
+                & (
+                    (pl.col("setting") == "sensitivity")
+                    | (pl.col("scope") != "entsoe_days")
+                    | (pl.col("weighting") == "recency")
+                    | (pl.col("variant") != "no_tempo")
+                )
             ),
             digits=3,
         ),
         "",
-        "### Verdicts across lead and setting (a conclusion against RTE needs `d1` and `d2` to agree)",
+        "### Normal-day sensitivity to the first days of December 2026 (plan item 30)",
         "",
-        "Scope `entsoe_2026`, on the days that both leads of a tier have scored. At `d1` the comparator of "
-        "`mean_all` is `mean_d2_members`, the mean of the models that `d2` holds, so both leads use "
-        "the same weather models. `best_two` is left out because its members differ by lead.",
+        "Scope `entsoe_days`, tier 2, the primary arm. 6 December 2026 is a Sunday, so it is in no "
+        "weekday set and the first row equals the headline row. The second row also leaves out 1 to 5 "
+        "December.",
         "",
-        markdown_table(frame=agreement, digits=3),
+        markdown_table(frame=december_sensitivity(days=days), digits=3),
+        "",
+        "### Verdicts across lead and setting, tier 2 (a conclusion against RTE needs `d1` and `d2` to agree)",
+        "",
+        "Scope `entsoe_days`, on the days that both leads of a tier have scored. `best_two` is left out "
+        "because its members differ by lead.",
+        "",
+        markdown_table(frame=agreement.filter(pl.col("tier") == 2), digits=3),
         "",
         "### Scores (f), planned: error on 7 and 8 December (actual minus forecast, GW, midday mean)",
         "",
+        "`rte_error_gw` is RTE's raw error and `rte_error_minus_normal_mean_gw` is RTE's error relative "
+        "to its usual midday bias on the 2026 normal winter weekdays (RTE's forecast runs about 1 GW above "
+        "the settled load on those days); `error_minus_normal_mean_gw` is the same for our forecast. "
+        "Quote both. The settled value of 7 December is a real-time estimate. Tier 2 only.",
+        "",
         markdown_table(
             frame=events.filter(
-                (pl.col("setting") == "primary")
+                (pl.col("tier") == 2)
+                & (pl.col("setting") == "primary")
                 & (pl.col("weighting") == "unweighted")
-                & (pl.col("variant") == "no_tempo")
+                & pl.col("variant").is_in(["no_tempo", "as_planned"])
             ),
             digits=2,
         ),
         "",
-        "### Ranking (g), exploratory: which input missed least on 7 December",
-        "",
-        "Only arms within 1.5 times RTE's normal-day MAE are ranked.",
-        "",
-        markdown_table(frame=ranking, digits=2),
+        "No weather input stood out on 7 December: the arms of one tier lie within about the seed "
+        "spread of each other, so the inputs are not ranked (`table_demand_b_ranking.csv` keeps the "
+        "exploratory ranking).",
         "",
     ]
     if output_path(name="predictions_demand_b_quantiles.parquet").exists():
@@ -2553,8 +2900,7 @@ def analyse_part_b(*, frame: pl.DataFrame) -> list[str]:
             f"{CALIBRATED_COVERAGE[0]} and {CALIBRATED_COVERAGE[1]} (gate on midday, decided before the "
             "full run; residual pool unchanged). Each month's residuals leave out the day before the "
             "month starts, because the forecast for the month's first day is issued at 08:00 UTC on "
-            "that day. The 2026 bands rest mostly on residuals measured against the corrected "
-            "consolidated target of 2025. Compare this band with the quantile XGBoost on the 2026 rows "
+            "that day. The bands rest on residuals measured against ENTSO-E's load of 2024 and 2025. Compare this band with the quantile XGBoost on the 2026 rows "
             "only, because the all-hours rows of the two bands cover different hours:",
             "",
             markdown_table(frame=res_positions, digits=2),

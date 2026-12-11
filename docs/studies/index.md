@@ -23,6 +23,9 @@ to inform Flexpectation's choices.** Each study scores its weather products or m
 generators in Flexpectation's trial area in Lincolnshire. No study here compares results across many
 regions or climates, so a result may not hold elsewhere.
 
+- [Why did France's demand and solar forecasts miss on 7 and 8 December
+  2026?](france-wind-solar-demand-misses-dec-2026.md) — draft, in progress: how far French demand,
+  solar, and wind output departed from RTE's day-ahead forecasts, and why.
 - [Does a weather product's beam/diffuse split help a PV forecast?](beam-diffuse-split.md) — on a 5
   km satellite retrieval the published direct-beam field cuts photovoltaic (PV) power error by 1.8%
   beyond what a separation model recovers from the total irradiance; on a 31 km reanalysis no effect
