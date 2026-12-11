@@ -11,7 +11,7 @@ import sys
 from importlib.metadata import version
 from pathlib import Path
 
-PACKAGES = ("torch", "numpy", "polars", "pvlib", "scipy", "pandas", "pyarrow", "deltalake")
+PACKAGES = ("torch", "numpy", "polars", "pvlib", "scipy", "pandas", "pyarrow", "deltalake", "holidays", "python-dateutil")
 
 
 def main() -> None:
