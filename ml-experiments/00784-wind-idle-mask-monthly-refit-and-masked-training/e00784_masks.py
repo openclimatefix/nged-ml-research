@@ -189,9 +189,10 @@ def reproduce_210() -> int:
     """Check that the rule, run on experiment 210's own joined table, gives experiment 210's mask.
 
     The gate uses experiment 210's stored `joined.parquet` because the stored power has changed
-    since: the current power table lacks the 4,320 half-hours of each farm from 2019-09-17 to
-    2019-12-16 that experiment 210 used. The report also gives the mask that the current power
-    gives, and how much it differs, so the drift is on record.
+    since: a production cleaning rule now flags the 4,320 half-hours of each farm from 2019-09-17
+    to 2019-12-16 that experiment 210 used, so the current power table omits them. The report also
+    gives the mask that the current power gives, and how much it differs, so the cause is on
+    record.
 
     Returns:
         The process exit code: 0 if the masks are equal, 1 otherwise.
