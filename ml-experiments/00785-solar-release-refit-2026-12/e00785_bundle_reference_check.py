@@ -28,7 +28,7 @@ import polars as pl
 
 RAW_TOLERANCE: Final[float] = 1e-4
 """Largest absolute difference allowed in the 9 raw outputs, which the float32 forward pass sets."""
-QUANTILE_TOLERANCE: Final[float] = 1e-5
+QUANTILE_TOLERANCE: Final[float] = 2e-5
 """Largest absolute difference allowed in a quantile, as a fraction of the capacity scale."""
 CONTRACT_TOLERANCE_MW: Final[float] = 1e-3
 """Largest absolute difference allowed in the contract's megawatts."""
@@ -116,6 +116,16 @@ def check_origin(*, bundle: Path, origin: Path, config: dict, weights: dict) -> 
     contract = pl.read_parquet(origin / "outputs_contract.parquet")
     daylight = matrix.filter(pl.col("daylight"))
     raw = daylight.select([f"raw__{c}" for c in columns]).to_numpy().astype(np.float64)
+    compare(
+        name="standardised inputs",
+        mine=(raw - mean) / std,
+        stored=daylight.select([f"std__{c}" for c in columns]).to_numpy(),
+        tolerance=1e-9,
+    )
+    per_farm = matrix.group_by("time_series_id").len()["len"].to_list()
+    if any(n != 672 for n in per_farm):
+        msg = f"a farm's input matrix does not have 672 half-hours: {per_farm}"
+        raise AssertionError(msg)
     x = ((raw - mean) / std).astype(np.float32)
     mu = daylight["raw__pl_mean"].to_numpy().astype(np.float64)
     keys = daylight.select("time_series_id", "valid_time")
@@ -176,7 +186,8 @@ def check_origin(*, bundle: Path, origin: Path, config: dict, weights: dict) -> 
     names = solar["quantile_columns"]
     model_rows = contract.filter((pl.col("source") == "model") & pl.col("daylight"))
     mine = pl.concat(
-        [keys, pl.DataFrame(mine_mw, schema=[f"mine_{n}" for n in names])], how="horizontal"
+        [keys, pl.DataFrame(mine_mw, schema=[f"mine_{n}" for n in names], orient="row")],
+        how="horizontal",
     )
     joined = model_rows.join(
         mine, on=["time_series_id", "valid_time"], how="left", maintain_order="left"

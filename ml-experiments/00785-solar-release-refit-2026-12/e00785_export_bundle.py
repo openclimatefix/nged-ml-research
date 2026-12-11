@@ -13,8 +13,9 @@ inputs, and writes `bundle/2026-12/` in experiment 785's data folder:
   half-hourly values of every member, the input matrix, each seed's outputs, and the contract's
   megawatts.
 
-**The fixtures come from the exported files.** Every network output is computed from
-`weights/seed<N>.npz`, `standardisers.json`, and `columns.json` through experiment 666's
+**The fixtures come from the exported arrays.** Every network output is computed from the arrays
+that are then written to `weights/seed<N>.npz`, and from the standardiser of `standardisers.json`
+and the order of `columns.json`, through experiment 666's
 `MixtureHead` and a numpy bisection on the mixture's cumulative distribution that uses
 `scipy.special.ndtr`, as experiment 666's read-out does. Production's own read-out is not used.
 The half-hourly values and the inputs come from experiment 745's functions, which call production's
@@ -23,8 +24,8 @@ The half-hourly values and the inputs come from experiment 745's functions, whic
 **Checks recorded in the manifest.** The script compares its read-out with experiment 666's
 `mixture_quantiles`, compares the exported networks at cap 1.0 with the stored fit tables of all 20
 seeds on every release row, compares each fixture's inputs with the stored merged inputs, and runs
-the bundle's `reference_check.py` with a bare interpreter. It refuses to run when the research
-checkout has uncommitted changes under `ml-experiments/` or `docs/`, so the recorded commit names
+the bundle's `reference_check.py` with Python's isolated mode (`-I`). It refuses to run when the
+research checkout has uncommitted changes under `ml-experiments/` or `docs/`, so the recorded commit names
 this code. The bundle is written to `bundle/2026-12.partial` and renamed on success; a rerun
 refuses when `bundle/2026-12` is not empty.
 
@@ -167,6 +168,11 @@ def library_versions() -> dict[str, str]:
     return live
 
 
+def altitude_of(*, farm: dict) -> float:
+    """Return the altitude in metres that pvlib's `Location` looks up for a farm."""
+    return float(pvlib.location.Location(farm["latitude"], farm["longitude"]).altitude)
+
+
 def spa_constants() -> dict:
     """Return the defaults of pvlib's solar-position call, which fix the apparent zenith."""
     parameters = inspect.signature(pvlib.solarposition.get_solarposition).parameters
@@ -177,6 +183,10 @@ def spa_constants() -> dict:
             for name in ("pressure", "temperature", "delta_t", "method")
             if name in parameters
         },
+        "pressure": (
+            "a pressure of None is replaced by pvlib's alt2pres of the farm's altitude, which "
+            "Location looks up from pvlib's bundled map; farms.json records both per farm"
+        ),
         "evaluated_at": "the half-hour's end label minus 15 minutes, UTC",
         "daylight_when": "apparent_zenith below 90 degrees",
     }
@@ -188,7 +198,7 @@ def load_states() -> tuple[dict[int, dict[str, np.ndarray]], np.ndarray, np.ndar
     mean = std = None
     for seed in SEEDS:
         path = RUN_DIR / "models" / "PM30" / f"solar_PLP_PM30_{REFIT:%Y-%m-%d}_seed{seed}.pt"
-        saved = torch.load(path, weights_only=True)
+        saved = torch.load(path, weights_only=True, map_location="cpu")
         arrays = {k: v.numpy().astype(np.float32) for k, v in saved["state"].items()}
         states[seed] = {
             "w0": arrays["net.0.weight"],
@@ -483,7 +493,11 @@ def check_inputs_against_stored(*, matrix: pl.DataFrame, site: str, run: datetim
     for c in fit.COLUMNS:
         a = joined[f"raw__{c}"].to_numpy()
         b = joined[c].cast(pl.Float64).to_numpy()
-        worst = max(worst, float(np.max(np.abs(a - b) / np.maximum(1.0, np.abs(b)))))
+        difference = np.abs(a - b) / np.maximum(1.0, np.abs(b))
+        if not np.isfinite(difference).all():
+            msg = f"{site} {run:%Y-%m-%d}: column {c} has a non-finite difference"
+            raise AssertionError(msg)
+        worst = max(worst, float(difference.max()))
     if worst > INPUT_TOLERANCE:
         msg = f"{site} {run:%Y-%m-%d}: inputs differ from the stored rows by {worst:.2e}"
         raise AssertionError(msg)
@@ -542,11 +556,13 @@ def write_origin(
     mu = daylight["raw__pl_mean"].to_numpy()
     keys = daylight.select("time_series_id", "valid_time")
     native_frames, after_per_seed = [], []
+    above_cap = 0
     for seed, arrays in context["states"].items():
         raw_out, offsets = read_out(model=model_of(arrays=arrays), x_std=x_std, levels=LEVELS)
         before = mu[:, None] + offsets
         after = clamp_and_sort(quantiles=before, cap=QUANTILE_CAP)
         after_per_seed.append(after)
+        above_cap += int((before > QUANTILE_CAP).sum())
         native_frames.append(
             keys.with_columns(seed=pl.lit(seed).cast(pl.Int16))
             .with_columns(
@@ -597,6 +613,7 @@ def write_origin(
         "contract_origin_utc": f"{origin:%Y-%m-%dT%H:%MZ}",
         "from_previous_days_run": stale,
         "largest_relative_input_difference_from_stored": worst_input,
+        "quantiles_above_cap_before_clamp_all_seeds": above_cap,
     }
 
 
@@ -613,7 +630,8 @@ def check_readout(*, arrays: dict[str, np.ndarray], x_std: np.ndarray, mu: np.nd
         "mu": torch.tensor(mu, dtype=torch.float32),
     }
     theirs = network.mixture_quantiles(model=model, batch=batch, ceiling=float("inf"))
-    worst = float(np.max(np.abs(np.maximum(mu[:, None] + offsets, 0.0) - theirs)))
+    mu32 = mu.astype(np.float32).astype(np.float64)
+    worst = float(np.max(np.abs(np.maximum(mu32[:, None] + offsets, 0.0) - theirs)))
     if worst > 1e-9:
         msg = f"the read-out differs from experiment 666's by {worst:.2e}"
         raise AssertionError(msg)
@@ -670,7 +688,7 @@ def check_against_stored_fits(
     return {"rows_per_seed": frame.height, "seeds": len(states), "largest_difference": worst}
 
 
-def write_static_files(*, context: dict, versions: dict) -> dict:
+def write_static_files(*, context: dict) -> dict:
     """Write the weights, standardisers, columns, climatology, and farms; return the checks."""
     component = PARTIAL_DIR / "components" / "solar_plp"
     (component / "weights").mkdir(parents=True)
@@ -722,6 +740,8 @@ def write_static_files(*, context: dict, versions: dict) -> dict:
             "h3_cell": context["cells"][farm["site"]],
             "capacity_scale_mw": context["scales"][farm["time_series_id"]],
             "effective_capacity_mw": float(np.float32(farm["effective_capacity_mw"])),
+            "altitude_m": altitude_of(farm=farm),
+            "pressure_pa": float(pvlib.atmosphere.alt2pres(altitude_of(farm=farm))),
         }
         for farm in context["farms"]
     ]
@@ -781,6 +801,10 @@ def config_content() -> dict:
                 "post_processing": (
                     "each seed: clamp to 0 to quantile_cap and sort; average the seeds level by "
                     "level; sort again; multiply by capacity_scale_mw"
+                ),
+                "fixture_input_precision": (
+                    "relative_humidity, longwave, precipitation, and pressure_surface are "
+                    "float64 in the fixtures; the training store held them as float32"
                 ),
                 "arithmetic": (
                     "inputs standardised in float64 with a standard-deviation floor of "
@@ -861,7 +885,7 @@ def main() -> None:
             for f in farms
         },
     }
-    checks: dict = {"static": write_static_files(context=context, versions=versions)}
+    checks: dict = {"static": write_static_files(context=context)}
     sample = pl.read_parquet(INPUT_DIR / f"{farms[0]['site']}.parquet").filter(
         pl.col("daylight") & (pl.col("init_time") >= REFIT)
     )
@@ -899,7 +923,7 @@ def main() -> None:
         **git,
         "pinned_production_package_commit": pinned_production_commit(),
         "library_versions": versions,
-        "seeds": [SEEDS[0], SEEDS[-1]],
+        "seeds": list(SEEDS),
         "quantile_cap": QUANTILE_CAP,
         "fixture_origins": origins,
         "export_checks": checks,
